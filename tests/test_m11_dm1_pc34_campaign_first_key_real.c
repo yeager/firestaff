@@ -469,6 +469,26 @@ static int dm1fd_input_with_test_refill(M11_GameViewState *s,
     refill_party_for_test(s);
     return dm1wt_poison(s);
 }
+static int dm1fd_input_ticks_with_test_refill(M11_GameViewState *s,
+                                             M12_MenuInput action, int ticks)
+{
+    if (!s || ticks < 0) return 0;
+    for (int wait = 0; wait < 64 &&
+         (s->dm1V1MovementPipeline.disabledMovementTicks > 0 ||
+          s->dm1V1MovementPipeline.projectileDisabledMovementTicks > 0); ++wait)
+        if (!dm1fd_test_refill_idle_tick(s)) return 0;
+    uint32_t before = s->world.gameTick;
+    int result = M11_GameView_HandleInput(s, action);
+    refill_party_for_test(s);
+    while (ticks-- > 0)
+        if (!dm1fd_test_refill_idle_tick(s)) return 0;
+    fprintf(stderr, "ZOOOOM_TIMED action%d result%d before%u tick%u pose%d:%d,%d,d%d disabled%d/%d\n",
+        action, result, before, s->world.gameTick, s->world.party.mapIndex,
+        s->world.party.mapX, s->world.party.mapY, s->world.party.direction,
+        s->dm1V1MovementPipeline.disabledMovementTicks,
+        s->dm1V1MovementPipeline.projectileDisabledMovementTicks);
+    return result != M11_GAME_INPUT_IGNORED && dm1wt_poison(s);
+}
 static int dm1fd_walk_to_square_with_test_refill(
     M11_GameViewState *s, int map, int goalX, int goalY)
 {
@@ -505,6 +525,29 @@ static int dm1fd_walk_to_square_with_test_refill(
         if (s->dm1V1MovementPipeline.disabledMovementTicks > 0 ||
             s->dm1V1MovementPipeline.projectileDisabledMovementTicks > 0 ||
             !planned || action < 0 || action >= 6) {
+            if (map == 9 && !planned &&
+                getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_TO_F_COMBAT")) {
+                /* Greatstone PC34 map_10: the wall at (4,7) is bypassed
+                 * through the northern corridor. Report actual live tiles
+                 * and occupants before interpreting a failed route. */
+                static const int corridor[][2] = {
+                    {0,8},{0,7},{1,7},{2,7},{3,7},{3,6},{3,5},{3,4},
+                    {4,4},{5,4},{5,5},{5,6},{6,6},{7,6},{7,7},
+                    {8,7},{9,7},{10,7},{14,7},{14,8},{15,8},{15,9},
+                    {16,9},{17,9},{18,9},{18,10},{18,11},{19,12}
+                };
+                fprintf(stderr, "LEVEL10_ROUTE terrainReachable%d\n",
+                    dm1fd_plan_square(s, map, goalX, goalY, NULL, 1));
+                for (size_t i = 0; i < sizeof(corridor) / sizeof(corridor[0]); ++i) {
+                    int x = corridor[i][0], y = corridor[i][1];
+                    fprintf(stderr, "LEVEL10_ROUTE tile%d,%d byte%02x group%d live%d terrain%d\n",
+                        x, y, s->world.dungeon->tiles[map].squareData[
+                            x * s->world.dungeon->maps[map].height + y],
+                        dm1m4_group(s, map, x, y),
+                        dm1fd_plan_square(s, map, x, y, NULL, 0),
+                        dm1fd_plan_square(s, map, x, y, NULL, 1));
+                }
+            }
             if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_TO_F_COMBAT"))
                 fprintf(stderr,
                     "LEVEL9_E walk no-plan goal%d,%d at%d,%d,d%d action%d live%d movement%d/%d\n",
@@ -4566,6 +4609,12 @@ int main(void)
                                                                                 NULL, 0),
                                                                             dm1fd_plan_square(&state, 9, 24, 17,
                                                                                 NULL, 1));
+                                                                        fprintf(stderr,
+                                                                            "LEVEL10_KEYB north corridor goal10,7 live%d terrain%d eastLock19,12 live%d terrain%d\n",
+                                                                            dm1fd_plan_square(&state, 9, 10, 7, NULL, 0),
+                                                                            dm1fd_plan_square(&state, 9, 10, 7, NULL, 1),
+                                                                            dm1fd_plan_square(&state, 9, 19, 12, NULL, 0),
+                                                                            dm1fd_plan_square(&state, 9, 19, 12, NULL, 1));
                                                                         int returnBlockerX = -1, returnBlockerY = -1;
                                                                         int returnBlockerMap = locate_group(&state, 71,
                                                                             &returnBlockerX, &returnBlockerY, NULL);
@@ -4603,6 +4652,123 @@ int main(void)
                                                                                 state.world.party.mapX,
                                                                                 state.world.party.mapY,
                                                                                 state.world.party.direction);
+                                                                        }
+                                                                        /* Greatstone PC34 map_10 shows a floor actuator
+                                                                         * before the closed portcullis at (18,11).
+                                                                         * ReDMCSB MOVESENS.C F0276:1666-1689 triggers
+                                                                         * C003; F0272:1154 queues its delayed SET.
+                                                                         * A static route to the far lock cannot model
+                                                                         * its future effect: first visit the plate. */
+                                                                        if (getenv("FIRESTAFF_TEST_DM1_LEVEL10_EAST_PLATE_ROUTE")) {
+                                                                            dm1fd_report_square_route_blockers(&state, 9, 18, 10);
+                                                                            for (int attempt = 0; attempt < 8 &&
+                                                                                 !dm1fd_plan_square(&state, 9, 18, 10, NULL, 0); ++attempt) {
+                                                                                int blocker = -1;
+                                                                                for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
+                                                                                    int gx, gy;
+                                                                                    if (state.world.things->groups[gi].health[0] &&
+                                                                                        locate_group(&state, gi, &gx, &gy, NULL) == 9 &&
+                                                                                        dm1fd_pursue_group_with_test_refill(&state, 9, gi)) {
+                                                                                        blocker = gi;
+                                                                                        break;
+                                                                                    }
+                                                                                }
+                                                                                REQUIRE(blocker >= 0 &&
+                                                                                        dm1fd_kill_group_with_practiced_fireball(
+                                                                                            &state, frame, 9, blocker),
+                                                                                    "native combat clears a reachable live group before the east portcullis plate");
+                                                                            }
+                                                                            int plateReached = dm1fd_walk_to_square_with_test_refill(
+                                                                                &state, 9, 18, 10);
+                                                                            unsigned char *gate = &state.world.dungeon->tiles[9].squareData[
+                                                                                18 * state.world.dungeon->maps[9].height + 11];
+                                                                            for (int wait = 0; plateReached && wait < 32 &&
+                                                                                 (*gate & 7u) != 0; ++wait)
+                                                                                REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                                                    "native portcullis event advances after stepping onto the original plate");
+                                                                            fprintf(stderr,
+                                                                                "LEVEL10_EAST plateReached%d gate%02x live%d terrain%d\n",
+                                                                                plateReached, *gate,
+                                                                                dm1fd_plan_square(&state, 9, 19, 12, NULL, 0),
+                                                                                dm1fd_plan_square(&state, 9, 19, 12, NULL, 1));
+                                                                            REQUIRE(plateReached && (*gate & 7u) == 0 &&
+                                                                                    key_owner_count(&state, 0x2853) == 1 &&
+                                                                                    dm1fd_walk_to_square_with_test_refill(&state, 9, 19, 12) &&
+                                                                                    key_owner_count(&state, 0x2853) == 1,
+                                                                                "ordinary campaign movement reaches the east Key of B lock via its portcullis plate");
+                                                                            REQUIRE(dm1fd_face_with_test_refill(&state, 0),
+                                                                                "ordinary turn faces the original sensor295 keyhole");
+                                                                            M11_GameView_Draw(&state, frame, 320, 200);
+                                                                            int keyHero = -1, keySlot = -1;
+                                                                            for (int hero = 0;
+                                                                                 hero < state.world.party.championCount;
+                                                                                 ++hero)
+                                                                                for (int slot = CHAMPION_SLOT_BACKPACK_1;
+                                                                                     slot <= CHAMPION_SLOT_BACKPACK_17;
+                                                                                     ++slot)
+                                                                                    if ((state.world.party.champions[hero].inventory[slot] &
+                                                                                         0x3fffu) == 0x2853) {
+                                                                                        keyHero = hero;
+                                                                                        keySlot = slot;
+                                                                                    }
+                                                                            REQUIRE(keyHero >= 0 && keySlot >= 0 &&
+                                                                                    dm1heal_open_inventory(&state,
+                                                                                        frame, keyHero) &&
+                                                                                    dm1heal_click_slot(&state,
+                                                                                        frame, keySlot) &&
+                                                                                    (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                                        &state) & 0x3fffu) == 0x2853 &&
+                                                                                    dm1heal_close_inventory(&state,
+                                                                                        frame, keyHero),
+                                                                                "ordinary inventory input readies the second Key of B for the eastward lock");
+                                                                            unsigned char *eastKeyDoor =
+                                                                                &state.world.dungeon->tiles[9].squareData[
+                                                                                    20 * state.world.dungeon->maps[9].height + 12];
+                                                                            REQUIRE((*eastKeyDoor & 7u) == 4u &&
+                                                                                    M11_GameView_GetD1CWallOrnamentZone(
+                                                                                        &state, &zoneX, &zoneY,
+                                                                                        &zoneW, &zoneH) &&
+                                                                                    click(&state,
+                                                                                        zoneX + zoneW / 2,
+                                                                                        33 + zoneY + zoneH / 2),
+                                                                                "rendered wall lock sensor295 uses the second Key of B");
+                                                                            for (int tick = 0; tick < 16 &&
+                                                                                 (*eastKeyDoor & 7u); ++tick)
+                                                                                REQUIRE(dm1fd_test_refill_idle_tick(
+                                                                                            &state),
+                                                                                    "native east Key of B door event advances");
+                                                                            REQUIRE((*eastKeyDoor & 7u) == 0u &&
+                                                                                    key_owner_count(&state, 0x2853) == 0 &&
+                                                                                    dm1fd_input_with_test_refill(
+                                                                                        &state,
+                                                                                        M12_MENU_INPUT_TURN_RIGHT) &&
+                                                                                    dm1fd_input_with_test_refill(
+                                                                                        &state, M12_MENU_INPUT_UP) &&
+                                                                                    pose(&state, 9, 20, 12, 1),
+                                                                                "ordinary M11 movement crosses the eastward second Key of B door");
+                REQUIRE(dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_UP, 5) && pose(&state, 9, 21, 12, 1) &&
+                        dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_UP, 5) && pose(&state, 9, 22, 12, 1) &&
+                        dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_TURN_RIGHT, 5) &&
+                        pose(&state, 9, 22, 12, 2) &&
+                        dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_UP, 5) && pose(&state, 9, 22, 13, 2),
+                        "ordinary M11 movement reaches the north side of the Zoooom pads");
+                REQUIRE(dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_UP, 5) && pose(&state, 9, 23, 18, 1),
+                        "the first live Zoooom pressure tile teleports to its original target");
+                REQUIRE(dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_UP, 5) && pose(&state, 9, 23, 14, 0),
+                        "the second live Zoooom pressure tile applies its original target and rotation");
+                REQUIRE(dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_STRAFE_RIGHT, 2) &&
+                        pose(&state, 9, 22, 16, 3) &&
+                        dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_DOWN, 2) &&
+                        pose(&state, 9, 22, 18, 2) &&
+                        dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_STRAFE_LEFT, 2) &&
+                        pose(&state, 9, 24, 17, 1),
+                        "tick-timed ordinary M11 movement reaches the east side of the Zoooom loop");
+                REQUIRE(dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_UP, 0) &&
+                        pose(&state, 9, 25, 17, 1),
+                        "ordinary M11 movement steps off beside the original Zoooom treasure");
+                                                                            puts("PASS campaign crosses east Key of B door and Zoooom to the treasure square");
+                                                                            result = 0;
+                                                                            goto done;
                                                                         }
                                                                         int branchReturned =
                                                                             dm1fd_walk_to_square_with_test_refill(

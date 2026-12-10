@@ -6717,3 +6717,26 @@ not used as its final verification.
   eight door states and sensor targets for the remaining Level 9 puzzles.
   Original game data stayed local, and the full replay exits 0. See
   `docs/dm1/dm1_pc34_private_map5_campaign.md`.
+
+## 2026-12-10: campaign east Key of B lock and Zoooom treasure exit
+
+Original DOS PC34 media passed the campaign continuation registered as
+`m11_dm1_pc34_campaign_level10_east_plate_real`. After recovering the second
+Key of B and defeating group71, native Lo Ful Ir defeats blocking group78.
+Ordinary movement reaches `(18,10)` and original C003 sensor294 opens the
+portcullis `(18,11)` from `0x9c` to `0x98`. The campaign reaches `(19,12)`,
+readies its second Key of B through ordinary inventory input, consumes it at
+sensor295, and enters door `(20,12)`. Timed ordinary inputs then follow the
+Zoooom ring and step onto the treasure square `(25,17,d1)`.
+
+Verified locally with the original archive after a consistent Debug build on
+the build host; exit status 0. No party relocation is introduced in this
+continuation. Earlier campaign setup still uses test-only HP/mana refills and
+lethal-health cleanup of group125. This proves neither that group's native
+combat, the southern Zoooom exit, nor full Level 10 completion.
+
+References: [Greatstone PC34 map 10](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_10.html),
+[DMWeb Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/),
+and ReDMCSB `MOVESENS.C` F0276 (party sensor) and F0272 (delayed SET).
+The test planner does not simulate future floor-sensor effects, so it must visit
+the portcullis plate before planning beyond the initially closed door.
