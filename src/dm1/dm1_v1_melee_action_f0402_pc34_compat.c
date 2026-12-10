@@ -1848,7 +1848,7 @@ static int melee_timeline_cleanup_batch_plan_f0190_policy(
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
     if (!in) return 0;
-    if (in->eventCount < 0 || in->eventCount > TIMELINE_QUEUE_CAPACITY) {
+    if (in->eventCount < 0 || in->eventCount > TIMELINE_QUEUE_STORAGE_CAPACITY) {
         return 0;
     }
     if (in->killedCreatureIndex < 0 || in->killedCreatureIndex > 3) {

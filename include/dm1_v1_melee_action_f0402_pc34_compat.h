@@ -801,7 +801,7 @@ typedef struct {
 
 typedef struct {
     int eventCount;
-    struct TimelineEvent_Compat events[TIMELINE_QUEUE_CAPACITY];
+    struct TimelineEvent_Compat events[TIMELINE_QUEUE_STORAGE_CAPACITY];
     int targetMapIndex;
     int targetMapX;
     int targetMapY;
@@ -813,7 +813,7 @@ typedef struct {
     int oldEventCount;
     int newEventCount;
     int deletedEventCount;
-    struct TimelineEvent_Compat events[TIMELINE_QUEUE_CAPACITY];
+    struct TimelineEvent_Compat events[TIMELINE_QUEUE_STORAGE_CAPACITY];
 } DM1_MeleeF0190TimelineCleanupBatchPlanPc34;
 
 typedef struct {

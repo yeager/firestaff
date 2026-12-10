@@ -7270,3 +7270,28 @@ Clean Debug build passes. CTest registers one extra-Skeleton campaign with
 staged Level13 control exits 0 with its complete 345037-byte trace identical
 to the preceding control, including after the shared XP and melee-helper
 changes. Missing-media skips are not counted as campaign evidence.
+
+### PC34 new-game timeline capacity and Clockwise handoff
+
+The ordinary PC34 new-game owner now derives its event capacity from the
+original dungeon header and source pool reservations (`LOADSAVE.C:2040-2064`,
+`DUNGEON.C:62-78`, `TIMELINE.C F0233:65-66`). The retail English dungeon
+requires467 slots. Runtime admission, cleanup and hashing support the wider
+queue; the legacy256 serialization format remains11272 bytes and rejects
+extended-capacity export rather than truncating it.
+
+The focused capacity regression passes all467 ordered insertions/removals,
+fail-closed overflow, complete hashing above256 and the unchanged legacy
+wire boundary. An original-media HoC-start campaign with the prepared Arena
+shortcut confirms capacity467, passes the previously rejected Clockwise
+map9-to-map10 handoff and consumes the actual Clockwise Iron/Solid Keys.
+It exits1 later at tick79534 on a test's backward-step position assertion;
+this does not establish a completed Tomb-return campaign. Existing test
+HP/mana and late-route survival assists remain in use.
+
+The selected nearby core checks have33 passes and two negative C14 ownership
+failures. A separately compiled pre-change orchestrator reproduces both
+failures against the current headers/ABI: `unaffected-bad` rejects a C25
+insert even though the corrupt C14 would not move, and `bad-sentinel` repairs
+a queued C14 sentinel owner where the test expects rejection. They remain
+open source-contract issues, not passing checks or capacity regressions.

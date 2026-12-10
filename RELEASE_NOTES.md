@@ -2,6 +2,13 @@
 
 ## User-facing changes
 
+- `PC34 timeline capacity`: derive the new-game event limit from the original
+  dungeon header and source pool reservations. The retail English dungeon
+  requires 467 slots; the previous fixed 256-slot limit could reject a
+  destination-map handoff. Runtime hashing includes the complete queue.
+  Legacy save serialization remains unchanged; extended-queue save support
+  and other-edition capacity parity remain open.
+
 - `CSB player melee`: restore damage against original Atari campaign groups. Resolve
   active-group cells by the matching live group owner, and advance C11 action
   re-enablement on idle source ticks. The original-media campaign test now

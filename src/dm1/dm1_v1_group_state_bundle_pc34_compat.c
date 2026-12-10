@@ -373,7 +373,7 @@ int dm1_v1_group_stop_attacking_f0182_pc34(
     int mapY,
     DM1_V1_GroupSensorReceiptPc34Compat *outReceipt)
 {
-    struct TimelineEvent_Compat staged[TIMELINE_QUEUE_CAPACITY];
+    struct TimelineEvent_Compat staged[TIMELINE_QUEUE_STORAGE_CAPACITY];
     int groupIndex;
     int readIndex;
     int writeIndex = 0;
@@ -384,7 +384,7 @@ int dm1_v1_group_stop_attacking_f0182_pc34(
             world, activeGroupIndex, &groupIndex) ||
         !dm1_v1_map_coordinates_valid_pc34(world, mapIndex, mapX, mapY) ||
         world->timeline.count < 0 ||
-        world->timeline.count > TIMELINE_QUEUE_CAPACITY) return 0;
+        world->timeline.count > F0720c_TIMELINE_GetCapacity_Compat(&world->timeline)) return 0;
 
     /* F0181's exact C29..C41 square compaction is staged before the four
      * F0182 Aspect bytes publish.  A damaged timeline can never leave a
@@ -401,7 +401,7 @@ int dm1_v1_group_stop_attacking_f0182_pc34(
         }
         staged[writeIndex++] = *event;
     }
-    while (writeIndex < TIMELINE_QUEUE_CAPACITY) {
+    while (writeIndex < TIMELINE_QUEUE_STORAGE_CAPACITY) {
         memset(&staged[writeIndex], 0, sizeof(staged[writeIndex]));
         ++writeIndex;
     }

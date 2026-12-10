@@ -1418,17 +1418,81 @@ int F0891_ORCH_WorldHash_Compat(
 {
     int bufSize, written;
     unsigned char* buf;
+    struct GameWorld_Compat* legacyHashWorld = NULL;
+    const struct GameWorld_Compat* serializeWorld;
     uint32_t h;
+    int timelineCapacity;
+    int eventIndex;
     if (!world || !outHash) return 0;
-    bufSize = F0899_WORLD_SerializedSize_Compat(world);
-    if (bufSize <= 0) return 0;
+    timelineCapacity = F0720c_TIMELINE_GetCapacity_Compat(&world->timeline);
+    if (world->timeline.count < 0 || world->timeline.count > timelineCapacity ||
+        timelineCapacity < 1 ||
+        timelineCapacity > TIMELINE_QUEUE_STORAGE_CAPACITY) return 0;
+
+    /* F0897's legacy timeline section is fixed at 256 events. Preserve the
+     * exact historical hash for those worlds; for a wider runtime queue hash
+     * the same legacy world sections with an empty timeline, then append a
+     * canonical queue digest below. This is hash-only adaptation: the saved
+     * world and its wire framing are never changed here. */
+    serializeWorld = world;
+    if (timelineCapacity != TIMELINE_QUEUE_CAPACITY) {
+        legacyHashWorld = malloc(sizeof(*legacyHashWorld));
+        if (!legacyHashWorld) return 0;
+        *legacyHashWorld = *world;
+        legacyHashWorld->timeline.count = 0;
+        if (!F0720b_TIMELINE_SetCapacity_Compat(
+                &legacyHashWorld->timeline, TIMELINE_QUEUE_CAPACITY)) {
+            free(legacyHashWorld);
+            return 0;
+        }
+        memset(legacyHashWorld->timeline.events, 0,
+               sizeof(legacyHashWorld->timeline.events));
+        serializeWorld = legacyHashWorld;
+    }
+    bufSize = F0899_WORLD_SerializedSize_Compat(serializeWorld);
+    if (bufSize <= 0) {
+        free(legacyHashWorld);
+        return 0;
+    }
     buf = (unsigned char*)malloc((size_t)bufSize);
-    if (!buf) return 0;
-    if (!F0897_WORLD_Serialize_Compat(world, buf, bufSize, &written)) {
-        free(buf); return 0;
+    if (!buf) {
+        free(legacyHashWorld);
+        return 0;
+    }
+    if (!F0897_WORLD_Serialize_Compat(serializeWorld, buf, bufSize, &written)) {
+        free(buf);
+        free(legacyHashWorld);
+        return 0;
     }
     h = crc32_ieee(buf, (size_t)written);
     free(buf);
+    if (timelineCapacity != TIMELINE_QUEUE_CAPACITY) {
+        const uint32_t marker = 0x32514c54u; /* "TLQ2", little-endian */
+        const uint32_t fields[] = {
+            marker, (uint32_t)timelineCapacity,
+            (uint32_t)world->timeline.count
+        };
+        size_t fieldIndex;
+        for (fieldIndex = 0;
+             fieldIndex < sizeof(fields) / sizeof(fields[0]); ++fieldIndex) {
+            unsigned shift;
+            for (shift = 0; shift < 32u; shift += 8u)
+                h = (h ^ ((fields[fieldIndex] >> shift) & 255u)) * 16777619u;
+        }
+        for (eventIndex = 0; eventIndex < world->timeline.count; ++eventIndex) {
+            unsigned char eventBytes[TIMELINE_EVENT_SERIALIZED_SIZE];
+            int byteIndex;
+            if (!F0725_TIMELINE_EventSerialize_Compat(
+                    &world->timeline.events[eventIndex], eventBytes,
+                    (int)sizeof(eventBytes))) {
+                free(legacyHashWorld);
+                return 0;
+            }
+            for (byteIndex = 0; byteIndex < (int)sizeof(eventBytes); ++byteIndex)
+                h = (h ^ eventBytes[byteIndex]) * 16777619u;
+        }
+    }
+    free(legacyHashWorld);
     /* Native profiles are edition configuration, not a new save section.
      * Include canonical scalar values in GS hashes without changing any
      * existing default-world hash or hashing C struct padding. */
@@ -3906,7 +3970,7 @@ static int orch_delete_group_reaction_queue_f0181_compat(
     int writeIndex = 0;
 
     if (!queue || queue->count < 0 ||
-        queue->count > TIMELINE_QUEUE_CAPACITY) {
+        queue->count > F0720c_TIMELINE_GetCapacity_Compat(queue)) {
         return 0;
     }
     oldEventCount = queue->count;
@@ -7742,7 +7806,8 @@ static int orch_c13_apply_vi_altar_rebirth_compat(
         struct TimelineEvent_Compat explosion_advance;
         int explosion_slot = -1;
 
-        if (world->timeline.count > TIMELINE_QUEUE_CAPACITY - 2) return 0;
+        if (world->timeline.count >
+            F0720c_TIMELINE_GetCapacity_Compat(&world->timeline) - 2) return 0;
         memset(&input, 0, sizeof(input));
         input.explosionType = C100_EXPLOSION_REBIRTH_STEP1;
         input.mapIndex = ev->mapIndex;
@@ -7773,7 +7838,8 @@ static int orch_c13_apply_vi_altar_rebirth_compat(
         /* The original ends this branch if the matching bones have gone;
          * it does not revive a champion without the exact square-chain hit. */
         if (!orch_c13_find_vi_altar_bones_compat(world, ev, &bones)) return 1;
-        if (world->timeline.count >= TIMELINE_QUEUE_CAPACITY ||
+        if (world->timeline.count >=
+                F0720c_TIMELINE_GetCapacity_Compat(&world->timeline) ||
             !orch_unlink_thing_from_square_compat(world, ev->mapIndex,
                                                    ev->mapX, ev->mapY, bones)) {
             return 0;
@@ -7909,7 +7975,8 @@ static int orch_delete_projectile_event_f0214_compat(
 
     if (!world || projectileIndex < 0 ||
         world->timeline.count < 0 ||
-        world->timeline.count > TIMELINE_QUEUE_CAPACITY) {
+        world->timeline.count >
+            F0720c_TIMELINE_GetCapacity_Compat(&world->timeline)) {
         return 0;
     }
     eventIndex = -1;
@@ -8029,7 +8096,8 @@ int F0890g_ORCH_ValidateF0218ImpactOwner_Compat(
         !orch_validate_raw_projectile_f0219_compat(
             world->things, projectileIndex) ||
         world->timeline.count < 0 ||
-        world->timeline.count > TIMELINE_QUEUE_CAPACITY) {
+        world->timeline.count >
+            F0720c_TIMELINE_GetCapacity_Compat(&world->timeline)) {
         return 0;
     }
     projectile = &world->things->projectiles[projectileIndex];
@@ -8090,7 +8158,8 @@ static int orch_plan_projectile_move_insertion_f0219_compat(
     if(!world||!event||!staged||!planned||
        event->kind!=TIMELINE_EVENT_PROJECTILE_MOVE||event->aux0!=projectileIndex||
        projectileIndex<0||projectileIndex>=PROJECTILE_LIST_CAPACITY||
-       world->timeline.count<0||world->timeline.count>=TIMELINE_QUEUE_CAPACITY)return 0;
+       world->timeline.count<0||world->timeline.count>=
+           F0720c_TIMELINE_GetCapacity_Compat(&world->timeline))return 0;
     for(i=0;i<world->timeline.count;i++)
         if(world->timeline.events[i].kind==TIMELINE_EVENT_PROJECTILE_MOVE&&
            world->timeline.events[i].aux0==projectileIndex)return 0;
@@ -8154,7 +8223,8 @@ static int orch_native_c25_schedule_admissible_compat(
     int insertIndex, i;
     int planned[1024];
     if (!world || world->timeline.count < 0 ||
-        world->timeline.count >= TIMELINE_QUEUE_CAPACITY) return 0;
+        world->timeline.count >=
+            F0720c_TIMELINE_GetCapacity_Compat(&world->timeline)) return 0;
     if (!orch_plan_group_timeline_c14_indices_compat(world,&world->timeline,planned)) return 0;
     for (i = 1; i < world->timeline.count; ++i)
         if (world->timeline.events[i - 1].fireAtTick >
@@ -8266,8 +8336,10 @@ static int orch_plan_group_timeline_c14_indices_compat(
     int oldIndex;
     struct DungeonThings_Compat* things;
     if (!world || !staged || world->timeline.count < 0 ||
-        world->timeline.count > TIMELINE_QUEUE_CAPACITY || staged->count < 0 ||
-        staged->count > TIMELINE_QUEUE_CAPACITY) return 0;
+        world->timeline.count >
+            F0720c_TIMELINE_GetCapacity_Compat(&world->timeline) ||
+        staged->count < 0 || staged->count >
+            F0720c_TIMELINE_GetCapacity_Compat(staged)) return 0;
     for (oldIndex = 0; oldIndex < 1024; ++oldIndex) planned[oldIndex] = -1;
     things = world->things;
     if (!things || !things->rawThingData[THING_TYPE_PROJECTILE]) {
@@ -12558,7 +12630,10 @@ static int orch_f0267_party_floor_pass_compat(
         if (resolved.targetEventType >= DM1_EVENT_CORRIDOR &&
             resolved.targetEventType <= DM1_EVENT_DOOR) ++eventsNeeded;
     }
-    if (world->timeline.count > TIMELINE_QUEUE_CAPACITY - eventsNeeded) return 0;
+    if (eventsNeeded > F0720c_TIMELINE_GetCapacity_Compat(&world->timeline) ||
+        world->timeline.count >
+            F0720c_TIMELINE_GetCapacity_Compat(&world->timeline) - eventsNeeded)
+        return 0;
     orch_f0267_dispatch_sensor_results_compat(world, &triggers,
         mapIndex, mapX, mapY, &receipts);
     if (rotation && (rotation->textIndex == DM1_EFFECT_CLEAR ||
@@ -13669,43 +13744,54 @@ static void orch_cmd_attack_cleanup_f0190_creature_events_compat(
     int mapY,
     int killedCreatureIndex, int nativeMeleePc34)
 {
-    DM1_MeleeF0190TimelineCleanupBatchInputPc34 cleanupIn;
-    DM1_MeleeF0190TimelineCleanupBatchPlanPc34 cleanupPlan;
-    int i;
+    int oldEventCount;
+    int readIndex;
+    int writeIndex = 0;
+    int newEventCount;
 
     if (!world) return;
     if (killedCreatureIndex < 0 || killedCreatureIndex > 3) return;
-
-    memset(&cleanupIn, 0, sizeof(cleanupIn));
-    memset(&cleanupPlan, 0, sizeof(cleanupPlan));
-    cleanupIn.eventCount = world->timeline.count;
-    if (cleanupIn.eventCount < 0 ||
-        cleanupIn.eventCount > TIMELINE_QUEUE_CAPACITY) {
+    oldEventCount = world->timeline.count;
+    if (oldEventCount < 0 || oldEventCount >
+            F0720c_TIMELINE_GetCapacity_Compat(&world->timeline)) {
         return;
     }
-    for (i = 0; i < cleanupIn.eventCount; ++i) {
-        cleanupIn.events[i] = world->timeline.events[i];
+    /* Avoid the historical fixed-256 batch scratch arrays here. F0190's
+     * single-event planner has the same source decision and lets this caller
+     * compact the full per-world queue in place. */
+    for (readIndex = 0; readIndex < oldEventCount; ++readIndex) {
+        struct TimelineEvent_Compat event =
+            world->timeline.events[readIndex];
+        DM1_MeleeF0190TimelineCleanupInputPc34 cleanupIn;
+        DM1_MeleeF0190TimelineCleanupPlanPc34 cleanupPlan;
+        memset(&cleanupIn, 0, sizeof(cleanupIn));
+        memset(&cleanupPlan, 0, sizeof(cleanupPlan));
+        cleanupIn.eventKind = event.kind;
+        cleanupIn.eventMapIndex = event.mapIndex;
+        cleanupIn.eventMapX = event.mapX;
+        cleanupIn.eventMapY = event.mapY;
+        cleanupIn.eventType = event.aux2;
+        cleanupIn.targetMapIndex = mapIndex;
+        cleanupIn.targetMapX = mapX;
+        cleanupIn.targetMapY = mapY;
+        cleanupIn.killedCreatureIndex = killedCreatureIndex;
+        if ((nativeMeleePc34
+                ? dm1_v1_melee_timeline_cleanup_plan_f0190_source_i34e(
+                      &cleanupIn, &cleanupPlan)
+                : dm1_v1_melee_timeline_cleanup_plan_f0190_pc34(
+                      &cleanupIn, &cleanupPlan)) && cleanupPlan.valid) {
+            if (!cleanupPlan.shouldKeepEvent) continue;
+            event.aux2 = cleanupPlan.newEventType;
+        }
+        world->timeline.events[writeIndex++] = event;
     }
-    cleanupIn.targetMapIndex = mapIndex;
-    cleanupIn.targetMapX = mapX;
-    cleanupIn.targetMapY = mapY;
-    cleanupIn.killedCreatureIndex = killedCreatureIndex;
-
-    if (!(nativeMeleePc34
-            ? dm1_v1_melee_timeline_cleanup_batch_plan_f0190_source_i34e(&cleanupIn, &cleanupPlan)
-            : dm1_v1_melee_timeline_cleanup_batch_plan_f0190_pc34(&cleanupIn, &cleanupPlan)) ||
-        !cleanupPlan.valid) {
-        return;
+    newEventCount = writeIndex;
+    while (writeIndex < oldEventCount) {
+        memset(&world->timeline.events[writeIndex], 0,
+               sizeof(world->timeline.events[writeIndex]));
+        ++writeIndex;
     }
-    for (i = 0; i < cleanupPlan.newEventCount; ++i) {
-        world->timeline.events[i] = cleanupPlan.events[i];
-    }
-    while (i < cleanupPlan.oldEventCount) {
-        memset(&world->timeline.events[i], 0,
-               sizeof(world->timeline.events[i]));
-        ++i;
-    }
-    world->timeline.count = cleanupPlan.newEventCount;
+    world->timeline.count = newEventCount;
 }
 
 static void orch_cmd_attack_cleanup_f0190_killed_all_events_compat(
@@ -13714,51 +13800,53 @@ static void orch_cmd_attack_cleanup_f0190_killed_all_events_compat(
     int mapX,
     int mapY)
 {
-    DM1_MeleeF0190TimelineCleanupBatchInputPc34 cleanupIn;
-    DM1_MeleeF0190TimelineCleanupBatchPlanPc34 cleanupPlan;
+    int oldEventCount;
     int readIndex;
     int writeIndex = 0;
 
     if (!world) return;
-    memset(&cleanupIn, 0, sizeof(cleanupIn));
-    memset(&cleanupPlan, 0, sizeof(cleanupPlan));
-    cleanupIn.eventCount = world->timeline.count;
-    if (cleanupIn.eventCount < 0 ||
-        cleanupIn.eventCount > TIMELINE_QUEUE_CAPACITY) {
+    oldEventCount = world->timeline.count;
+    if (oldEventCount < 0 || oldEventCount >
+            F0720c_TIMELINE_GetCapacity_Compat(&world->timeline)) {
         return;
     }
-    for (readIndex = 0; readIndex < cleanupIn.eventCount; ++readIndex) {
-        cleanupIn.events[readIndex] = world->timeline.events[readIndex];
-    }
-    cleanupIn.targetMapIndex = mapIndex;
-    cleanupIn.targetMapX = mapX;
-    cleanupIn.targetMapY = mapY;
-    /* Use the current typed F0190 timeline receipt for its bounded queue
-     * validation and compaction contract. F0181 then removes the whole
-     * group range, not merely one creature's aspect/behavior entries. */
-    cleanupIn.killedCreatureIndex = 0;
-    if (!dm1_v1_melee_timeline_cleanup_batch_plan_f0190_pc34(
-            &cleanupIn, &cleanupPlan) || !cleanupPlan.valid) {
-        return;
-    }
-    for (readIndex = 0; readIndex < cleanupPlan.newEventCount; ++readIndex) {
-        const struct TimelineEvent_Compat* event =
-            &cleanupPlan.events[readIndex];
+    for (readIndex = 0; readIndex < oldEventCount; ++readIndex) {
+        struct TimelineEvent_Compat event =
+            world->timeline.events[readIndex];
+        DM1_MeleeF0190TimelineCleanupInputPc34 cleanupIn;
+        DM1_MeleeF0190TimelineCleanupPlanPc34 cleanupPlan;
+
+        memset(&cleanupIn, 0, sizeof(cleanupIn));
+        memset(&cleanupPlan, 0, sizeof(cleanupPlan));
+        cleanupIn.eventKind = event.kind;
+        cleanupIn.eventMapIndex = event.mapIndex;
+        cleanupIn.eventMapX = event.mapX;
+        cleanupIn.eventMapY = event.mapY;
+        cleanupIn.eventType = event.aux2;
+        cleanupIn.targetMapIndex = mapIndex;
+        cleanupIn.targetMapX = mapX;
+        cleanupIn.targetMapY = mapY;
+        cleanupIn.killedCreatureIndex = 0;
+        if (dm1_v1_melee_timeline_cleanup_plan_f0190_pc34(
+                &cleanupIn, &cleanupPlan) && cleanupPlan.valid) {
+            if (!cleanupPlan.shouldKeepEvent) continue;
+            event.aux2 = cleanupPlan.newEventType;
+        }
 
         /* ReDMCSB GROUP.C F0181 lines 340-371 deletes every C29..C41
          * entry on the dead group's square. This is intentionally broader
          * than F0190 killed-some's per-creature timeline compaction. */
-        if (event->kind == TIMELINE_EVENT_CREATURE_REACTION &&
-            event->mapIndex == mapIndex && event->mapX == mapX &&
-            event->mapY == mapY &&
-            event->aux2 >= DM1_EVENT_REACTION_DANGER_ON_SQUARE &&
-            event->aux2 <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
+        if (event.kind == TIMELINE_EVENT_CREATURE_REACTION &&
+            event.mapIndex == mapIndex && event.mapX == mapX &&
+            event.mapY == mapY &&
+            event.aux2 >= DM1_EVENT_REACTION_DANGER_ON_SQUARE &&
+            event.aux2 <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
             continue;
         }
-        world->timeline.events[writeIndex++] = *event;
+        world->timeline.events[writeIndex++] = event;
     }
     world->timeline.count = writeIndex;
-    while (writeIndex < cleanupPlan.oldEventCount) {
+    while (writeIndex < oldEventCount) {
         memset(&world->timeline.events[writeIndex], 0,
                sizeof(world->timeline.events[writeIndex]));
         ++writeIndex;
@@ -18730,7 +18818,8 @@ int F0322_ORCH_PoisonChampionWithContext_Compat(
         return 0;
     /* CHAMPION.C:1945-1946 rejects NONE/candidate before even dirtying stats. */
     if (championIndex == -1 || championIndex + 1 == candidateOrdinal) return 1;
-    if (remaining && world->timeline.count >= TIMELINE_QUEUE_CAPACITY) return 0;
+    if (remaining && world->timeline.count >=
+            F0720c_TIMELINE_GetCapacity_Compat(&world->timeline)) return 0;
     memset(&damage, 0, sizeof(damage));
     if (!orch_resolve_champion_damage_f0321_source_compat(world, championIndex,
             attack >> 6 ? attack >> 6 : 1, 0, COMBAT_ATTACK_NORMAL,
@@ -19409,7 +19498,9 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
          * F0003. Do not process another old-map event before that owner. */
         if (world->newPartyMapIndex >= 0 &&
             world->newPartyMapIndex != world->partyMapIndex) break;
-        if (dispatched > TIMELINE_QUEUE_CAPACITY * 2) break; /* safety */
+        if (dispatched >
+            F0720c_TIMELINE_GetCapacity_Compat(&world->timeline) * 2)
+            break; /* safety */
     }
     return dispatched;
 }

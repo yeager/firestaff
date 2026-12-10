@@ -3236,7 +3236,8 @@ static void m11_debug_dm1_world_state(const M11_GameViewState* state)
     groupCount = things ? things->groupCount : 0;
     if (groupCount < 0 || groupCount > 65536) groupCount = 0;
     timelineCount = world->timeline.count;
-    if (timelineCount < 0 || timelineCount > TIMELINE_QUEUE_CAPACITY)
+    if (timelineCount < 0 ||
+        timelineCount > F0720c_TIMELINE_GetCapacity_Compat(&world->timeline))
         timelineCount = 0;
 
 #define M11_DM1_DEBUG_HASH_WORD(value) do { \

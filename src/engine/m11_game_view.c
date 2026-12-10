@@ -24686,7 +24686,8 @@ static void m11_unpoison_champion_f0323(M11_GameViewState* state, int championIn
      * unrelated event payloads and their equal-time dispatch order. */
     {
         struct TimelineQueue_Compat* queue = &state->world.timeline;
-        if (queue->count >= 0 && queue->count <= TIMELINE_QUEUE_CAPACITY) {
+        if (queue->count >= 0 &&
+            queue->count <= F0720c_TIMELINE_GetCapacity_Compat(queue)) {
             int readIndex, retained = 0;
             int oldCount = queue->count;
             for (readIndex = 0; readIndex < oldCount; ++readIndex) {
@@ -32116,6 +32117,29 @@ int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
     if (!state->assetLoader.atariStDm1 &&
         !state->assetLoader.legacyDm1 && !state->assetLoader.dm1Amiga36 &&
         !spec->dm1Fmtowns) {
+        /* LOADSAVE.C:2040-2064 derives G0369 from the expanded C04/C14/C15
+         * pools; TIMELINE.C F0233:65-66 allocates that many EVENT slots.
+         * Bind only this PC34 new-game owner. Other editions and deferred
+         * save imports retain their existing capacity policies. */
+        /* Compat reserves these object slots lazily. Use the original
+         * header plus G0236's additions, not today's decoded pool sizes. */
+        static const int types[3] = {
+            THING_TYPE_GROUP, THING_TYPE_PROJECTILE, THING_TYPE_EXPLOSION
+        };
+        static const int additions[3] = {75, 60, 50};
+        static const int limits[3] = {1024, 1024, 768};
+        int eventMaximumCount = 100;
+        for (int pool = 0; pool < 3; ++pool) {
+            int count = state->world.dungeon->header.thingCounts[types[pool]] +
+                additions[pool];
+            eventMaximumCount += count > limits[pool] ? limits[pool] : count;
+        }
+        if (!F0720b_TIMELINE_SetCapacity_Compat(&state->world.timeline,
+                eventMaximumCount)) {
+            fprintf(stderr, "firestaff: PC34 source event capacity rejected: %d\n",
+                eventMaximumCount);
+            return 0;
+        }
         /* The ordinary DM1 IMG3 path is PC34 even when the caller starts
          * directly from a data directory and has no catalog hash receipt. */
         DM1_V1_VBlankTiming_ConfigurePc34(&state->vblankTiming);
@@ -51562,7 +51586,9 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
                          * or stale JUNK must remain on the ordinary drop
                          * path rather than creating an ownerless event. */
                         if (championIndex >= 0 &&
-                            state->world.timeline.count < TIMELINE_QUEUE_CAPACITY &&
+                            state->world.timeline.count >= 0 &&
+                            state->world.timeline.count <
+                                F0720c_TIMELINE_GetCapacity_Compat(&state->world.timeline) &&
                             m11_c080_drop_leader_hand_without_end(state, 4)) {
                             m11_set_status(state, "ALTAR", "CHAMPION BONES PLACED — REBIRTH");
                             /* ReDMCSB CLIKVIEW.C F0374: dropping bones at Vi Altar

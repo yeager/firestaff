@@ -29,7 +29,12 @@ static int timeline_event_is_valid(const struct TimelineEvent_Compat* event) {
 }
 
 static int timeline_queue_has_valid_count(const struct TimelineQueue_Compat* queue) {
-    return (queue->count >= 0) && (queue->count <= TIMELINE_QUEUE_CAPACITY);
+    int capacity;
+    if (!queue) return 0;
+    capacity = queue->capacity == 0
+        ? TIMELINE_QUEUE_CAPACITY : queue->capacity;
+    return capacity >= 1 && capacity <= TIMELINE_QUEUE_STORAGE_CAPACITY &&
+           queue->count >= 0 && queue->count <= capacity;
 }
 
 static int timeline_events_same_square_time(
@@ -153,7 +158,7 @@ static void timeline_insert_source_ordered_event(
     int first,
     int eventIndex)
 {
-    int slots[TIMELINE_QUEUE_CAPACITY];
+    int slots[TIMELINE_QUEUE_STORAGE_CAPACITY];
     int slotCount = 0;
     int index;
     int insertion;
@@ -201,7 +206,31 @@ int F0720_TIMELINE_Init_Compat(
     if (queue == 0) return 0;
     memset(queue, 0, sizeof(*queue));
     queue->nowTick = nowTick;
+    queue->capacity = TIMELINE_QUEUE_CAPACITY;
     return 1;
+}
+
+int F0720b_TIMELINE_SetCapacity_Compat(
+    struct TimelineQueue_Compat* queue,
+    int capacity)
+{
+    if (!queue || capacity < 1 ||
+        capacity > TIMELINE_QUEUE_STORAGE_CAPACITY ||
+        queue->count < 0 || queue->count > capacity) return 0;
+    queue->capacity = capacity;
+    return 1;
+}
+
+int F0720c_TIMELINE_GetCapacity_Compat(
+    const struct TimelineQueue_Compat* queue)
+{
+    int capacity;
+    if (!queue) return 0;
+    capacity = queue->capacity == 0
+        ? TIMELINE_QUEUE_CAPACITY : queue->capacity;
+    if (capacity < 1 || capacity > TIMELINE_QUEUE_STORAGE_CAPACITY ||
+        queue->count < 0 || queue->count > capacity) return 0;
+    return capacity;
 }
 
 int F0721_TIMELINE_Schedule_Compat(
@@ -213,7 +242,7 @@ int F0721_TIMELINE_Schedule_Compat(
     if (queue == 0 || !timeline_event_is_valid(event)) return 0;
     if (!timeline_queue_has_valid_count(queue)) return 0;
     if (timeline_try_merge_event(queue, event)) return 1;
-    if (queue->count >= TIMELINE_QUEUE_CAPACITY) return 0;
+    if (queue->count >= F0720c_TIMELINE_GetCapacity_Compat(queue)) return 0;
 
     insertIndex = queue->count;
     while (insertIndex > 0) {
@@ -332,6 +361,9 @@ int F0727_TIMELINE_QueueSerialize_Compat(
     int i;
     if (queue == 0 || outBuf == 0) return 0;
     if (!timeline_queue_has_valid_count(queue)) return 0;
+    if (F0720c_TIMELINE_GetCapacity_Compat(queue) !=
+            TIMELINE_QUEUE_CAPACITY ||
+        queue->count > TIMELINE_QUEUE_CAPACITY) return 0;
     if (outBufSize < TIMELINE_QUEUE_SERIALIZED_SIZE) return 0;
 
     memset(outBuf, 0, TIMELINE_QUEUE_SERIALIZED_SIZE);
@@ -358,6 +390,8 @@ int F0728_TIMELINE_QueueDeserialize_Compat(
     memset(queue, 0, sizeof(*queue));
     queue->nowTick = (uint32_t)read_i32_le(buf + 0);
     queue->count = read_i32_le(buf + 4);
+    if (queue->count < 0 || queue->count > TIMELINE_QUEUE_CAPACITY) return 0;
+    queue->capacity = TIMELINE_QUEUE_CAPACITY;
     if (!timeline_queue_has_valid_count(queue)) return 0;
     for (i = 0; i < queue->count; i++) {
         const unsigned char* slot = buf + 8 + (i * TIMELINE_EVENT_SERIALIZED_SIZE);
