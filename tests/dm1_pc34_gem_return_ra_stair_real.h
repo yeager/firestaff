@@ -2,6 +2,25 @@
 #ifndef DM1_PC34_GEM_RETURN_RA_STAIR_REAL_H
 #define DM1_PC34_GEM_RETURN_RA_STAIR_REAL_H
 
+static int dm1fd_campaign_group_defeated_and_unowned(
+    const M11_GameViewState *s, int groupIndex)
+{
+    if (!s || !s->world.things || groupIndex < 0 ||
+        groupIndex >= s->world.things->groupCount) return 0;
+    const struct DungeonGroup_Compat *group = &s->world.things->groups[groupIndex];
+    if (group->count > 3) return 0;
+    for (unsigned creature = 0; creature <= group->count; ++creature)
+        if (group->health[creature] != 0) return 0;
+    return locate_group(s, groupIndex, NULL, NULL, NULL) < 0;
+}
+static int dm1fd_campaign_nw_key_already_dropped(M11_GameViewState *s)
+{
+    return getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") &&
+        dm1fd_campaign_group_defeated_and_unowned(s, 74) &&
+        find_floor_thing(s, 8, 0x284b, NULL, NULL) &&
+        key_owner_count(s, 0x284b) == 1;
+}
+
 static int dm1fd_campaign_gem_return_to_ra_stair(
     M11_GameViewState *s, unsigned char *fb, unsigned short greenGem,
     unsigned short *outRaKey)
@@ -17,6 +36,13 @@ static int dm1fd_campaign_gem_return_to_ra_stair(
     (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") ? \
         dm1fd_kill_group_with_practiced_fireball(s, fb, 8, (group)) : \
         dm1fd_kill_group_with_native_fireball(s, fb, 8, (group)))
+    const int nativeRecruitedParty =
+        getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") != NULL ||
+        getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") != NULL;
+#define GEM_TO_RA_WALK(state, map, x, y) \
+    (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") \
+        ? dm1fd_walk_with_native_route_combat((state), fb, (map), (x), (y)) \
+        : dm1fd_walk_to_square_with_test_refill((state), (map), (x), (y)))
 #define GEM_TO_RA_REQUIRE(condition, message) \
     do { \
         if (!(condition)) { \
@@ -33,6 +59,19 @@ static int dm1fd_campaign_gem_return_to_ra_stair(
         s->world.things->sensors[254].value,
         s->world.things->sensors[377].sensorType,
         s->world.things->sensors[377].value);
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN")) {
+        /* The preserved campaign has different roaming positions. Fight
+         * actual blockers on the stair route instead of requiring pursuit
+         * of two groups that may no longer be reachable from this side. */
+        int stairRoute = dm1fd_walk_with_native_route_combat(s, fb, 8, 11, 12);
+        fprintf(stderr, "NATURAL_GEM stairRoute%d pose%d:%d,%d,d%d group71map%d group72map%d\n",
+            stairRoute, s->world.party.mapIndex, s->world.party.mapX,
+            s->world.party.mapY, s->world.party.direction,
+            locate_group(s, 71, NULL, NULL, NULL),
+            locate_group(s, 72, NULL, NULL, NULL));
+        GEM_TO_RA_REQUIRE(stairRoute,
+            "native route combat reaches the real Gem stair with the preserved campaign");
+    } else {
     /* Group 71 can roam onto the sole attack square for group 72
      * at (16,11). Clear the roaming Hellhound first so the
      * party can engage the group guarding the Gem stair. */
@@ -44,7 +83,8 @@ GEM_TO_RA_KILL_FIREBALL(71))) &&
                 s, 8, 72) &&
 GEM_TO_RA_KILL_FIREBALL(72),
         "native Lo Ful Ir clears roaming group71 then group72 from the route to the Green Gem stair");
-    int walkedGemStair = dm1fd_walk_to_square_with_test_refill(
+    }
+    int walkedGemStair = GEM_TO_RA_WALK(
         s, 8, 11, 12);
     int facedGemStair = walkedGemStair &&
         dm1fd_face_with_test_refill(s, 0);
@@ -89,7 +129,7 @@ GEM_TO_RA_KILL_FIREBALL(72),
         s->world.things->sensors[254].value,
         s->world.things->sensors[377].sensorType,
         s->world.things->sensors[377].value);
-    GEM_TO_RA_REQUIRE(dm1fd_walk_to_square_with_test_refill(
+    GEM_TO_RA_REQUIRE(GEM_TO_RA_WALK(
                 s, 7, 1, 2) &&
             dm1fd_face_with_test_refill(s, 0),
         "ordinary movement reaches the original open upper pit");
@@ -135,6 +175,12 @@ GEM_TO_RA_KILL_FIREBALL(72),
         "ordinary movement follows the open upper pit to the gem and Door98 landing");
     GEM_TO_RA_REQUIRE(dm1fd_face_with_test_refill(s, 2),
         "ordinary turn faces the native gem-opened Door98");
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN"))
+        for (int wait = 0; wait < 64 &&
+             (s->dm1V1MovementPipeline.disabledMovementTicks > 0 ||
+              s->dm1V1MovementPipeline.projectileDisabledMovementTicks > 0); ++wait)
+            GEM_TO_RA_REQUIRE(dm1fd_test_refill_idle_tick(s),
+                "native movement cooldown expires before crossing the gem-opened door");
     int doorInput = M11_GameView_HandleInput(
         s, M12_MENU_INPUT_UP);
     GEM_TO_RA_REQUIRE(doorInput != M11_GAME_INPUT_IGNORED &&
@@ -143,6 +189,12 @@ GEM_TO_RA_KILL_FIREBALL(72),
             s->world.party.mapY == 8,
         "ordinary movement enters Door98 after sensor253 opens it");
     idle(s, 4);
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN"))
+        for (int wait = 0; wait < 64 &&
+             (s->dm1V1MovementPipeline.disabledMovementTicks > 0 ||
+              s->dm1V1MovementPipeline.projectileDisabledMovementTicks > 0); ++wait)
+            GEM_TO_RA_REQUIRE(dm1fd_test_refill_idle_tick(s),
+                "native movement cooldown expires before crossing the gem-opened door");
     doorInput = M11_GameView_HandleInput(
         s, M12_MENU_INPUT_UP);
     GEM_TO_RA_REQUIRE(doorInput != M11_GAME_INPUT_IGNORED &&
@@ -187,7 +239,7 @@ GEM_TO_RA_KILL_FIREBALL(72),
             7 * s->world.dungeon->maps[8].height],
         s->world.things->groupCount);
     int walkedFireballApproach =
-        dm1fd_walk_to_square_with_test_refill(
+        GEM_TO_RA_WALK(
             s, 8, 16, 3);
     int facedFireballCorridor = walkedFireballApproach &&
         dm1fd_face_with_test_refill(s, 1);
@@ -236,7 +288,18 @@ GEM_TO_RA_KILL_FIREBALL(72),
                     NULL, 0),
             "ordinary route from the corridor approach reaches every mapped fireball plate");
     }
-    unsigned short firstPlateItem = THING_NONE;
+    unsigned short firstPlateItem = THING_NONE, secondPlateItem = THING_NONE;
+    unsigned short thirdPlateItem = THING_NONE, fourthPlateItem = THING_NONE;
+    unsigned short fifthPlateItem = THING_NONE, sixthPlateItem = THING_NONE;
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN")) {
+        unsigned short placedItems[6];
+        GEM_TO_RA_REQUIRE(dm1fd_place_native_six_plate_items(s, fb, placedItems),
+            "ordinary floor input places six unique campaign items on the original six pressure plates");
+        firstPlateItem = placedItems[0]; secondPlateItem = placedItems[1];
+        thirdPlateItem = placedItems[2]; fourthPlateItem = placedItems[3];
+        fifthPlateItem = placedItems[4]; sixthPlateItem = placedItems[5];
+    } else {
+    firstPlateItem = THING_NONE;
     GEM_TO_RA_REQUIRE(dm1fd_throw_inventory_thing(
                 s, fb, 0x2802u, 100,
                 &firstPlateItem) &&
@@ -301,7 +364,7 @@ GEM_TO_RA_KILL_FIREBALL(72),
             sawPlateFireball,
         "the authentic junk remains uniquely linked on the original first fireball plate");
     int fledFireballLane =
-        dm1fd_walk_to_square_with_test_refill(
+        GEM_TO_RA_WALK(
             s, 8, 16, 4);
     fprintf(stderr,
         "LEVEL9_FIREBALL west-lane step safe%d pose%d:%d,%d,d%d fireballs%u HP%u/%u/%u\n",
@@ -325,12 +388,12 @@ GEM_TO_RA_KILL_FIREBALL(72),
             !s->partyDead && !s->world.partyDead,
         "ordinary movement leaves the fireball lane while the authentic item continues to hold its plate");
     int secondPlateApproach =
-        dm1fd_walk_to_square_with_test_refill(
+        GEM_TO_RA_WALK(
             s, 8, 17, 4) &&
         dm1fd_face_with_test_refill(s, 1);
     uint32_t secondThrowTick =
         s->world.gameTick;
-    unsigned short secondPlateItem = THING_NONE;
+    secondPlateItem = THING_NONE;
     GEM_TO_RA_REQUIRE(secondPlateApproach &&
             dm1fd_throw_inventory_thing(
                 s, fb, 0x1827u, 100,
@@ -340,7 +403,7 @@ GEM_TO_RA_KILL_FIREBALL(72),
     int sawSecondPlateFireball = 0;
     int secondPlateFireballReceipt = 0;
     int secondPlateLanded = 0;
-    if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) {
+    if (nativeRecruitedParty) {
         for (int tick = 0; tick < 32; ++tick) {
             for (int slot = 0; slot < PROJECTILE_LIST_CAPACITY; ++slot)
                 if (s->world.projectiles.entries[slot].reserved3 &&
@@ -395,12 +458,12 @@ GEM_TO_RA_KILL_FIREBALL(72),
             secondPlateFireballReceipt,
         "the second authentic item lands on a distinct lower PC34 plate and triggers its own fireball");
     int thirdPlateApproach =
-        dm1fd_walk_to_square_with_test_refill(
-            s, 8, getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ? 18 : 19, 3) &&
+        GEM_TO_RA_WALK(
+            s, 8, nativeRecruitedParty ? 18 : 19, 3) &&
         dm1fd_face_with_test_refill(s, 1);
     uint32_t thirdThrowTick =
         s->world.gameTick;
-    unsigned short thirdPlateItem =
+    thirdPlateItem =
         s->world.party.champions[1].inventory[12];
     GEM_TO_RA_REQUIRE(thirdPlateApproach &&
             dm1fd_throw_inventory_thing(
@@ -451,15 +514,15 @@ GEM_TO_RA_KILL_FIREBALL(72),
             thirdPlateFireballReceipt,
         "the second authentic junk reaches an unoccupied upper PC34 plate and starts its own fireball");
     int fourthPlateApproach =
-        dm1fd_walk_to_square_with_test_refill(
-            s, 8, getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ? 18 : 19, 4) &&
+        GEM_TO_RA_WALK(
+            s, 8, nativeRecruitedParty ? 18 : 19, 4) &&
         dm1fd_face_with_test_refill(s, 1);
     uint32_t fourthThrowTick =
         s->world.gameTick;
-    unsigned short fourthPlateItem = THING_NONE;
+    fourthPlateItem = THING_NONE;
     GEM_TO_RA_REQUIRE(fourthPlateApproach &&
             dm1fd_throw_inventory_thing(
-                s, fb, getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ? 0x1810u : 0x2874u, 100,
+                s, fb, nativeRecruitedParty ? 0x1810u : 0x2874u, 100,
                 &fourthPlateItem),
         "normal movement and inventory inputs throw an authentic carried object along the lower row toward its open west plate");
     int fourthPlateX = -1, fourthPlateY = -1;
@@ -504,12 +567,12 @@ GEM_TO_RA_KILL_FIREBALL(72),
             fourthPlateFireballReceipt,
         "a third authentic object occupies another empty lower PC34 plate and starts a fireball");
     int fifthPlateApproach =
-        dm1fd_walk_to_square_with_test_refill(
-            s, 8, getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ? 21 : 18, 4) &&
-        dm1fd_face_with_test_refill(s, getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ? 3 : 1);
+        GEM_TO_RA_WALK(
+            s, 8, nativeRecruitedParty ? 21 : 18, 4) &&
+        dm1fd_face_with_test_refill(s, nativeRecruitedParty ? 3 : 1);
     uint32_t fifthThrowTick =
         s->world.gameTick;
-    unsigned short fifthPlateItem = THING_NONE;
+    fifthPlateItem = THING_NONE;
     GEM_TO_RA_REQUIRE(fifthPlateApproach &&
             dm1fd_throw_inventory_thing(
                 s, fb, 0x1441u, 100,
@@ -550,19 +613,19 @@ GEM_TO_RA_KILL_FIREBALL(72),
         s->world.party.mapY,
         s->world.party.direction);
     GEM_TO_RA_REQUIRE(fifthPlateLanded && fifthPlateX ==
-            (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ? 18 : 19) &&
+            (nativeRecruitedParty ? 18 : 19) &&
             fifthPlateY == 4 &&
             dm1cavern_owners(s,
                 fifthPlateItem & 0x3fffu) == 1 &&
             fifthPlateFireballReceipt,
         "a fourth authentic object occupies and triggers PC34 plate (20,4)");
     int sixthPlateApproach =
-        dm1fd_walk_to_square_with_test_refill(
-            s, 8, getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ? 17 : 18, 3) &&
+        GEM_TO_RA_WALK(
+            s, 8, nativeRecruitedParty ? 17 : 18, 3) &&
         dm1fd_face_with_test_refill(s, 1);
     uint32_t sixthThrowTick =
         s->world.gameTick;
-    unsigned short sixthPlateItem = THING_NONE;
+    sixthPlateItem = THING_NONE;
     GEM_TO_RA_REQUIRE(sixthPlateApproach &&
             dm1fd_throw_inventory_thing(
                 s, fb, 0x5455u, 100,
@@ -608,7 +671,7 @@ GEM_TO_RA_KILL_FIREBALL(72),
                 sixthPlateItem & 0x3fffu) == 1 &&
             sixthPlateFireballReceipt,
         "a fifth authentic object occupies and triggers the final unoccupied PC34 plate");
-    if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) {
+    if (nativeRecruitedParty) {
         unsigned heldPlates = 0;
         unsigned short items[] = { firstPlateItem, secondPlateItem,
             thirdPlateItem, fourthPlateItem, fifthPlateItem, sixthPlateItem };
@@ -623,8 +686,9 @@ GEM_TO_RA_KILL_FIREBALL(72),
         GEM_TO_RA_REQUIRE(heldPlates == 0x3fu,
             "the six original objects hold six distinct PC34 fireball plates");
     }
+    }
     int crossedFireballCorridor =
-        dm1fd_walk_to_square_with_test_refill(
+        GEM_TO_RA_WALK(
             s, 8, 21, 3);
     fprintf(stderr,
         "LEVEL9_FIREBALL corridor crossed%d pose%d:%d,%d,d%d alive%d/%d items%d%d%d%d%d%d\n",
@@ -660,9 +724,10 @@ GEM_TO_RA_KILL_FIREBALL(72),
             find_floor_thing(s, 8, fifthPlateItem,
                 NULL, NULL),
         "ordinary movement crosses the spent fireball corridor with each authentic item still holding its own plate");
-    GEM_TO_RA_REQUIRE(dm1fd_pursue_group_with_test_refill(
-                s, 8, 75) &&
-GEM_TO_RA_KILL_FIREBALL(75),
+    GEM_TO_RA_REQUIRE((getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") &&
+            dm1fd_campaign_group_defeated_and_unowned(s, 75)) ||
+            (dm1fd_pursue_group_with_test_refill(s, 8, 75) &&
+             GEM_TO_RA_KILL_FIREBALL(75)),
         "native Lo Ful Ir clears the live group guarding the northwest chamber approach");
     static const int nextPuzzleTargets[][2] = {
         {4, 2}, {3, 2}, {1, 1}, {0, 2},
@@ -691,7 +756,7 @@ GEM_TO_RA_KILL_FIREBALL(75),
             liveRoute, terrainRoute);
     }
     int walkedToPostCorridorArea =
-        dm1fd_walk_to_square_with_test_refill(
+        GEM_TO_RA_WALK(
             s, 8, 7, 0);
     fprintf(stderr,
         "LEVEL9_POST_FIREBALL areaApproach%d pose%d:%d,%d,d%d tile%02x sensor256%d sensor257%d\n",
@@ -710,7 +775,7 @@ GEM_TO_RA_KILL_FIREBALL(75),
             s->world.party.mapY == 0,
         "ordinary movement reaches the PC34 chamber beyond the fireball corridor");
     int walkedToNwSensor =
-        dm1fd_walk_to_square_with_test_refill(
+        GEM_TO_RA_WALK(
             s, 8, 3, 2);
     fprintf(stderr,
         "LEVEL9_NW approach result%d pose%d:%d,%d,d%d sensorType%d group74map%d\n",
@@ -746,7 +811,8 @@ GEM_TO_RA_KILL_FIREBALL(75),
             s->world.party.mapY == 2 &&
             dm1fd_face_with_test_refill(s, 1) &&
             s->world.things->sensors[282].sensorType == 1 &&
-            locate_group(s, 74, NULL, NULL, NULL) == 8,
+            (locate_group(s, 74, NULL, NULL, NULL) == 8 ||
+             dm1fd_campaign_nw_key_already_dropped(s)),
         "ordinary movement reaches the original sensor282 face and live NW Vexirk from the fireball corridor");
     unsigned char *nwSecretWall =
         &s->world.dungeon->tiles[8].squareData[
@@ -770,20 +836,22 @@ GEM_TO_RA_KILL_FIREBALL(75),
         s->world.things->groups[74].health[0],
         key_owner_count(s, 0x284bu));
     GEM_TO_RA_REQUIRE((*nwSecretWall & 4u) != 0 &&
-            locate_group(s, 74, NULL, NULL, NULL) == 8 &&
-            s->world.things->groups[74].slot == 0x284b &&
-            key_owner_count(s, 0x284b) == 0,
-        "natural sensor282 opens the original NW passage while the key-bearing Vexirk remains alive");
+            ((locate_group(s, 74, NULL, NULL, NULL) == 8 &&
+              s->world.things->groups[74].slot == 0x284b &&
+              key_owner_count(s, 0x284b) == 0) ||
+             dm1fd_campaign_nw_key_already_dropped(s)),
+        "sensor282 opens the original NW passage with the actual Vexirk or its unique native key drop");
     int reachedNwKeySquare =
-        dm1fd_walk_to_square_with_test_refill(
+        GEM_TO_RA_WALK(
             s, 8, 0, 0);
     GEM_TO_RA_REQUIRE(reachedNwKeySquare &&
-            locate_group(s, 74, NULL, NULL, NULL) == 8 &&
-            s->world.things->groups[74].health[0] > 0,
+            ((locate_group(s, 74, NULL, NULL, NULL) == 8 &&
+              s->world.things->groups[74].health[0] > 0) ||
+             dm1fd_campaign_nw_key_already_dropped(s)),
         "ordinary movement enters the NW chamber without editing the original Vexirk health or position");
-    GEM_TO_RA_REQUIRE(dm1fd_pursue_group_with_test_refill(
-                s, 8, 74) &&
-GEM_TO_RA_KILL_FIREBALL(74) &&
+    GEM_TO_RA_REQUIRE((dm1fd_campaign_nw_key_already_dropped(s) ||
+            (dm1fd_pursue_group_with_test_refill(s, 8, 74) &&
+             GEM_TO_RA_KILL_FIREBALL(74))) &&
             find_floor_thing(s, 8, 0x284b, NULL, NULL) &&
             key_owner_count(s, 0x284b) == 1,
         "native Lo Ful Ir defeats the live key-bearing NW Vexirk and drops the original Skeleton Key once");
@@ -816,7 +884,7 @@ GEM_TO_RA_KILL_FIREBALL(74) &&
             (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) & 0x3fffu) == 0x284fu &&
             dm1heal_close_inventory(s, fb, corbamiteChampion),
         "ordinary inventory input equips the authentic Corbamite while retaining the Skeleton Key");
-    int reachedCorbamiteAlcove = dm1fd_walk_to_square_with_test_refill(
+    int reachedCorbamiteAlcove = GEM_TO_RA_WALK(
         s, 8, 23, 15);
     static const int corbamiteRouteGroups[] = {75, 73, 72, 71, 76, 77, 59, 57, 70};
     for (size_t routeGroup = 0;
@@ -829,7 +897,7 @@ GEM_TO_RA_KILL_FIREBALL(74) &&
             continue;
         if (!dm1fd_kill_group_with_practiced_fireball(s, fb, 8, gi))
             continue;
-        reachedCorbamiteAlcove = dm1fd_walk_to_square_with_test_refill(
+        reachedCorbamiteAlcove = GEM_TO_RA_WALK(
             s, 8, 23, 15);
     }
     GEM_TO_RA_REQUIRE(reachedCorbamiteAlcove &&
@@ -867,7 +935,7 @@ GEM_TO_RA_KILL_FIREBALL(74) &&
             (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) & 0x3fffu) == 0x284bu &&
             dm1heal_close_inventory(s, fb, keyChampion),
         "ordinary inventory input re-equips the unique Skeleton Key");
-    int reachedSkeletonKeyhole = dm1fd_walk_to_square_with_test_refill(
+    int reachedSkeletonKeyhole = GEM_TO_RA_WALK(
         s, 8, 14, 25);
     static const int keyholeGroups[] = {77, 59, 57, 70};
     for (size_t routeGroup = 0;
@@ -880,7 +948,7 @@ GEM_TO_RA_KILL_FIREBALL(74) &&
             continue;
         if (!dm1fd_kill_group_with_practiced_fireball(s, fb, 8, gi))
             continue;
-        reachedSkeletonKeyhole = dm1fd_walk_to_square_with_test_refill(
+        reachedSkeletonKeyhole = GEM_TO_RA_WALK(
             s, 8, 14, 25);
     }
     GEM_TO_RA_REQUIRE(reachedSkeletonKeyhole &&
@@ -904,12 +972,12 @@ GEM_TO_RA_KILL_FIREBALL(74) &&
             s->world.things->sensors[267].sensorType == 0 &&
             DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE &&
             key_owner_count(s, 0x284bu) == 0 &&
-            dm1fd_walk_to_square_with_test_refill(s, 8, 16, 26) &&
+            GEM_TO_RA_WALK(s, 8, 16, 26) &&
             dm1fd_face_with_test_refill(s, 0),
         "ordinary movement crosses the unlocked Skeleton Stair wall after native key consumption");
     uint32_t skeletonStairTick = s->world.gameTick;
     int skeletonStairMoved;
-    if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE"))
+    if (nativeRecruitedParty)
         skeletonStairMoved = dm1fd_input_ticks_with_test_refill(
             s, M12_MENU_INPUT_UP, 5);
     else
@@ -922,7 +990,7 @@ GEM_TO_RA_KILL_FIREBALL(74) &&
         s->world.party.mapY, s->world.party.direction);
     GEM_TO_RA_REQUIRE(skeletonStairMoved && s->world.party.mapIndex == 7,
         "ordinary input takes the unlocked Skeleton Stairs up to Level 8");
-    GEM_TO_RA_REQUIRE(dm1fd_walk_to_square_with_test_refill(
+    GEM_TO_RA_REQUIRE(GEM_TO_RA_WALK(
                 s, 7, 8, 20) &&
             dm1fd_face_with_test_refill(s, 0),
         "ordinary movement reaches the north-facing approach to the paired Level 8 Skeleton return stair");
@@ -939,6 +1007,12 @@ GEM_TO_RA_KILL_FIREBALL(74) &&
             !skeletonReturn.stairUp &&
             skeletonReturn.toMapIndex == 8,
         "Greatstone PC34 map_8 confirms the Skeleton Stairs landing is the immediate Level 9 return stair");
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN"))
+        for (int wait = 0; wait < 64 &&
+             (s->dm1V1MovementPipeline.disabledMovementTicks > 0 ||
+              s->dm1V1MovementPipeline.projectileDisabledMovementTicks > 0); ++wait)
+            GEM_TO_RA_REQUIRE(dm1fd_test_refill_idle_tick(s),
+                "native movement cooldown expires before returning down the paired Skeleton stair");
     uint32_t level8ReturnTick = s->world.gameTick;
     int skeletonReturnInput = M11_GameView_HandleInput(
         s, M12_MENU_INPUT_UP);
@@ -992,7 +1066,7 @@ GEM_TO_RA_KILL_FIREBALL(74) &&
         &s->world.dungeon->tiles[8].squareData[
             13 * s->world.dungeon->maps[8].height + 19];
     int reachedRaPortcullis =
-        dm1fd_walk_to_square_with_test_refill(
+        GEM_TO_RA_WALK(
             s, 8, 14, 19);
     if (!reachedRaPortcullis &&
         s->world.things->groups[77].health[0] &&
@@ -1001,7 +1075,7 @@ GEM_TO_RA_KILL_FIREBALL(74) &&
                     s, fb, 8, 77),
             "native combat clears the original group77 guarding Door74");
         reachedRaPortcullis =
-            dm1fd_walk_to_square_with_test_refill(
+            GEM_TO_RA_WALK(
                 s, 8, 14, 19);
     }
     if (!reachedRaPortcullis) {
@@ -1035,7 +1109,7 @@ GEM_TO_RA_KILL_FIREBALL(74) &&
     GEM_TO_RA_REQUIRE((*raPortcullis & 7u) == 0,
         "the original portcullis opens through its rendered button");
     int reachedRaKeyWall =
-        dm1fd_walk_to_square_with_test_refill(
+        GEM_TO_RA_WALK(
             s, 8, 11, 17);
     GEM_TO_RA_REQUIRE(s->dm1ObjectNameTableValid &&
             raKey != THING_NONE &&
@@ -1061,10 +1135,10 @@ GEM_TO_RA_KILL_FIREBALL(74) &&
             !chain_has(s, 8, 11, 16, raKey),
         "ordinary rendered wall-item input picks up the original RA Key exactly once");
     int reachedDoorWestApproach =
-        dm1fd_walk_to_square_with_test_refill(
+        GEM_TO_RA_WALK(
             s, 8, 12, 19) &&
         dm1fd_face_with_test_refill(s, 1);
-    if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) {
+    if (nativeRecruitedParty) {
         fprintf(stderr, "LEVEL9_DOOR74_RETURN blocker%d tile%02x\n",
             dm1m4_group(s, 8, 13, 19),
             s->world.dungeon->tiles[8].squareData[
@@ -1090,12 +1164,12 @@ GEM_TO_RA_KILL_FIREBALL(74) &&
         refill_party_for_test(s);
     }
     GEM_TO_RA_REQUIRE(reachedDoorWestApproach &&
-            dm1fd_walk_to_square_with_test_refill(
+            GEM_TO_RA_WALK(
                 s, 8, 15, 17) &&
             dm1fd_face_with_test_refill(s, 3),
         "ordinary movement reaches the adjacent original Level 10 exit stair after taking the RA Key");
     uint32_t level9ExitTick = s->world.gameTick;
-    int level9ExitInput = getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ?
+    int level9ExitInput = nativeRecruitedParty ?
         dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_UP, 5) :
         (M11_GameView_HandleInput(s, M12_MENU_INPUT_UP) != M11_GAME_INPUT_IGNORED &&
          s->world.gameTick == level9ExitTick + 1u);
@@ -1109,6 +1183,7 @@ GEM_TO_RA_KILL_FIREBALL(74) &&
                 (raKey & 0x3fffu),
         "ordinary stair input leaves Level 9 for Level 10 carrying the unique RA Key");
     *outRaKey = raKey;
+#undef GEM_TO_RA_WALK
 #undef GEM_TO_RA_REQUIRE
 #undef GEM_TO_RA_KILL_FIREBALL
     return 1;

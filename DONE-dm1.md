@@ -7122,3 +7122,45 @@ in `tests/dm1_pc34_gem_return_ra_stair_real.h`. The unchanged staged variant
 still exits 0 with its entire 345037-byte trace identical to the preceding
 verified Level13 run. The helper can receive preserved live campaign state; the natural
 continuation through the gem puzzle remains open.
+
+
+## 2026-12-10: Hall of Champions through native Level10 Snake
+
+`m11_dm1_pc34_natural_gem_return_to_ra_snake_real` now passes with the
+original DOS PC34 archive (187.76 seconds). The existing campaign party
+continues from Hall of Champions through its earlier maps and original
+Ruster/Axe route, rather than entering the controlled map8-start branch.
+
+After dropping the Level10 chest through E, normal input uses the E lever
+a second time to close map8 pit `(9,7)` before leaving. The real chest/Gem
+return through F then joins the native upper-pit throw: Green Gem lands
+on the closed lower pit, original sensor253 retires and Door98 opens.
+Native cooldowns expire before the party crosses that threshold. Actual
+route combat clears the enemies that have roamed into this longer campaign.
+
+At map8's fireball field, normal inventory and F0374 front-floor input
+place six uniquely owned carried objects on `(18..20,3..4)`: handles
+`0xa802`, `0x9827`, `0x687b`, `0x9810`, `0x1441` and `0x5455`. Every
+placement verifies its exact floor link, positive floor material, new native
+fireball and final ownership; the final census finds six distinct plates.
+Throw strength/RNG is not altered. Native NW combat, Skeleton Key, Corbamite,
+paired Skeleton stairs, Door74 and the rendered RA alcove pickup follow.
+
+The party enters map9 `(16,12,d3)` with actual RA Key `0xa850`, then follows
+the original Snake waypoints using native combat when the live Skeleton
+blocks an earlier square. Group126 falls from 82 HP to 0 through seven paid
+Fireballs and is physically removed. The new Wooden Shield is `0x187c` at
+`(13,13)`, with one floor owner, matching raw/typed links and icon108/name.
+ReDMCSB DUNGEON.C G0245:518-520 specifies Armour subtype30, while GROUP.C
+F0186:610-630 obtains its record through F0166; a fixed handle `0x1879` is
+only valid for the separate staged allocation history. The natural check
+compares the real armour lifetimes before and after combat.
+
+At Snake endpoint map9 `(4,11,d3)`, both RA Keys (`0x28fe`, `0x2850`) and
+the original map3 Axe `0x141e` remain uniquely carried. The mandatory
+endpoint guard cannot accept an earlier successful exit. Test-only HP
+maximum 2000 and HP/mana refills apply after F; party positions, inventory,
+Fire experience and living groups are not reset by the join. This is
+campaign-state continuity with survival assistance, not cheat-free balance
+or a completed game. The existing staged Level13 regression still passes
+with an identical 345037-byte trace after these shared helper adaptations.

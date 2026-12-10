@@ -210,6 +210,25 @@ static int dm1_pc34_late_snake_real(
         (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) & 0x3fffu) !=
             (level9RaKey & 0x3fffu) || key_owner_count(s, level9RaKey) != 1)
         return 0;
+    const int nativeRecruitedParty =
+        getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") != NULL ||
+        getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") != NULL;
+    unsigned short shieldFloorBefore[1024];
+    unsigned char armourCarriedBefore[1024] = {0};
+    memset(shieldFloorBefore, 0xff, sizeof(shieldFloorBefore));
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN")) {
+        DM1_LATE_REQUIRE(s, s->world.things->armourCount <= 1024,
+            "the original armour pool fits canonical Thing indices");
+        for (int i = 0; i < s->world.things->armourCount; ++i) {
+            unsigned short thing = (unsigned short)(0x1800u | (unsigned)i);
+            int x = -1, y = -1;
+            armourCarriedBefore[i] = (unsigned char)dm1fd_inventory_has_thing(s, thing);
+            shieldFloorBefore[i] = 0xffffu;
+            if (s->world.things->armours[i].type == 30 &&
+                find_floor_thing(s, 9, thing, &x, &y))
+                shieldFloorBefore[i] = (unsigned short)((x << 8) | y);
+        }
+    }
     int firstSnakeWest =
         dm1fd_input_with_test_refill(s,
             M12_MENU_INPUT_UP);
@@ -301,7 +320,7 @@ static int dm1_pc34_late_snake_real(
     for (size_t step = 0;
          step < sizeof(level10SnakeRoute) /
              sizeof(level10SnakeRoute[0]); ++step) {
-        if (step == 6 && getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") &&
+        if (step == 6 && nativeRecruitedParty &&
             s->world.things->groups[126].health[0]) {
             for (int encounter = 0; encounter < 16 &&
                  s->world.things->groups[126].health[0]; ++encounter) {
@@ -388,7 +407,7 @@ static int dm1_pc34_late_snake_real(
             level10SnakeRoute[step].x,
             level10SnakeRoute[step].y,
             level10SnakeRoute[step].direction);
-        if (!atWaypoint && getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE"))
+        if (!atWaypoint && nativeRecruitedParty)
             atWaypoint = dm1fd_walk_with_native_route_combat(s, fb, 9,
                 level10SnakeRoute[step].x, level10SnakeRoute[step].y) &&
                 dm1fd_face_with_test_refill(s, level10SnakeRoute[step].direction);
@@ -421,16 +440,50 @@ static int dm1_pc34_late_snake_real(
             "ordinary M11 input follows the DMWeb Snake corridor waypoint with original Level 10 groups active");
     }
     int shieldX = -1, shieldY = -1;
+    unsigned short woodenShield = 0x1879u;
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN")) {
+        /* DUNGEON.C G0245:518-520 mandates Armour subtype30 per Skeleton.
+         * GROUP.C F0186:610-630 obtains its record through F0166; the Thing
+         * index therefore depends on earlier allocation/reclamation history. */
+        int newShields = 0;
+        DM1_LATE_REQUIRE(s, s->world.things->armourCount <= 1024,
+            "the final armour census fits canonical Thing indices");
+        woodenShield = THING_NONE;
+        for (int i = 0; i < s->world.things->armourCount; ++i) {
+            unsigned short thing = (unsigned short)(0x1800u | (unsigned)i);
+            int x = -1, y = -1;
+            const unsigned char *raw = s->world.things->rawThingData[THING_TYPE_ARMOUR] + i * 4;
+            if (s->world.things->armours[i].type != 30 || armourCarriedBefore[i] ||
+                !find_floor_thing(s, 9, thing, &x, &y) ||
+                shieldFloorBefore[i] == (unsigned short)((x << 8) | y)) continue;
+            DM1_LATE_REQUIRE(s, key_owner_count(s, thing) == 1 &&
+                    dm1topaz_word(raw) == s->world.things->armours[i].next &&
+                    (dm1topaz_word(raw + 2) & 0x7fu) == 30 &&
+                    M11_GameView_GetObjectIconIndexForThing(s, thing) == 108,
+                "the native Skeleton drop has one matching raw/typed Wooden Shield floor owner");
+            woodenShield = thing;
+            ++newShields;
+            fprintf(stderr, "NATURAL_SNAKE shield%04x at%d,%d owners%d\n",
+                thing, x, y, key_owner_count(s, thing));
+        }
+        fprintf(stderr, "NATURAL_SNAKE endpoint hand%04x RAowners%d SkeletonHP%u map%d newShields%d fixed1879Icon%d\n",
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),
+            key_owner_count(s, level9RaKey), s->world.things->groups[126].health[0],
+            locate_group(s, 126, NULL, NULL, NULL), newShields,
+            M11_GameView_GetObjectIconIndexForThing(s, 0x1879));
+        DM1_LATE_REQUIRE(s, newShields > 0 && woodenShield != THING_NONE,
+            "native Skeleton combat publishes its dynamically allocated mandatory Wooden Shield");
+    }
     DM1_LATE_REQUIRE(s, (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
                 s) & 0x3fffu) ==
                 (level9RaKey & 0x3fffu) &&
             key_owner_count(s, level9RaKey) == 1 &&
             s->world.things->groups[126].health[0] == 0 &&
-            find_floor_thing(s, 9, 0x1879,
+            find_floor_thing(s, 9, woodenShield,
                 &shieldX, &shieldY) &&
-            key_owner_count(s, 0x1879) == 1 &&
+            key_owner_count(s, woodenShield) == 1 &&
             M11_GameView_GetObjectIconIndexForThing(
-                s, 0x1879) == 108 &&
+                s, woodenShield) == 108 &&
             s->dm1ObjectNames[108] &&
             strcmp(s->dm1ObjectNames[108],
                 "WOODEN SHIELD") == 0,

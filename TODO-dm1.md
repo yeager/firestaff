@@ -6572,28 +6572,20 @@ Magnifier's Ruby Key puzzle and the return-route locks still need joined
 original-media proof.
 
 
-### Preserve the earlier natural campaign when joining late-game coverage
+### Continue the preserved natural campaign after Snake
 
-The natural `dm1_pc34_floor_descend_real(&state, 7)` handoff reaches map8
-with the genuinely recruited party and earlier inventory. Its
-`LEVEL9_AXE_RUSTER` continuation already equips the original map3 Axe via
-inventory input and fights original Ruster57; LONG/TO_D continue through
-B/C and D/E. The verified late helpers now exist in
-`tests/dm1_pc34_late_campaign_route_real.h`; connect them to this live
-continuation through actual travel. Do not enter `CHEAT_RUSTER_ROUTE`, recreate champions,
-replace inventory, reset living groups or assign a new party pose.
-`dm1_pc34_map2_time_essence_route_real` and map3 arrival already check unique
-original RA Key `0x28fe` ownership. Preserve that existing evidence and item
-through the join, alongside the original Axe and living map8 groups.
+The Hall-of-Champions-start route now passes through the original Level9
+Gem/pit, six plates, Corbamite, paired Skeleton stairs and actual RA pickup,
+then completes Level10 Snake at map9 `(4,11,d3)`. Earlier RA `0x28fe`,
+later RA `0x2850` and original Axe `0x141e` remain uniquely carried. See
+DONE-dm1.md for the original-media trace and test-only survival assistance.
 
-The natural TO_D stair instead reaches map9 `(12,0,d2)` and the Green Gem
-chest route. The verified late Snake block begins at map9 `(16,12,d3)`
-after the other original Level9 stair. Keep native travel between these
-checkpoints; do not assign a common pose. The dynamically recovered Level9
-RA Key is canonical `0x2850` (source handle `0xa850`, wall map8 `(11,16)`),
-not `0x28a8`, which belongs to the separate Level12 alcove. The shared late helpers receive the actual recovered handle and return
-the endpoint-evidence fields. Connect the natural checkpoint to their real
-entry poses while preserving earlier RA `0x28fe` separately.
+Connect this live endpoint to `dm1_pc34_late_keyb_to_level13_real`, preserving
+the same party and all original item lifetimes. Add the Ruby detour and
+require all three RA Keys, Ruby, Master Key and Axe at the real Level13
+arrival. Do not enter `CHEAT_RUSTER_ROUTE`, recreate champions, replace
+inventory, reset living groups or assign a new party pose. The source
+plan below records the later Tomb route but does not verify its gameplay.
 
 ### Source details for joining the verified Ruby detour
 
@@ -6632,3 +6624,14 @@ DONE-dm1.md for the original-media timing and scope. Integrate the same
 detour into the preserved natural campaign after its Gem/RA/Snake join.
 The Skeleton Key spent here requires another genuinely recovered Skeleton
 Key for the later Level13 shortcut; do not recreate or duplicate `0x28a5`.
+
+
+### Source plan for the Level13 return and Firestaff pickup
+
+[PC34 Tomb route research](docs/dm1/dm1_pc34_level13_tomb_route_research.md)
+records original lock handles, all six upward stair transitions, the three
+RA sockets, Ruby/Master doors and Firestaff/Winged Key locations. Each
+transition and input still needs a native campaign receipt. Recover another
+real Skeleton Key after spending `0x28a5` at the Level11 shortcut. Verify
+all three carried RA Keys before returning to the Tomb; do not insert the
+missing first key into the staged late route.

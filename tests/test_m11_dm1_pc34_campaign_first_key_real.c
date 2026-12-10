@@ -1028,6 +1028,7 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
     return dm1fd_walk_to_square_with_test_refill(s, map, x, y);
 }
 #include "dm1_pc34_late_campaign_route_real.h"
+#include "dm1_pc34_natural_plate_placement_real.h"
 #include "dm1_pc34_gem_return_ra_stair_real.h"
 
 int main(void)
@@ -1049,6 +1050,7 @@ int main(void)
     int masterKeyVerified = 0;
     int level13EntryVerified = 0;
     int gemReturnEndpointVerified = 0;
+    int naturalGemReturnRaSnakeVerified = 0;
     int level11RubyKeyVerified = 0;
     int level10KeyBVerified = 0;
     int level10EastPlateVerified = 0;
@@ -4852,6 +4854,17 @@ int main(void)
                         fallenChestX == 11 && fallenChestY == 2 &&
                         !chain_has(&state, 8, 9, 7, eChest),
                         "native E pit transfers the original chest to Level 10 (11,2)");
+                if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") &&
+                    getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_TO_LEVEL10_SNAKE")) {
+                    REQUIRE(dm1fd_face_with_test_refill(&state, 0) &&
+                            click(&state, 112, 82),
+                        "ordinary second E-lever input closes the landing pit for the later Green Gem throw");
+                    for (int tick = 0; tick < 16 && (*eGemPit & 8u); ++tick)
+                        REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                            "native second E-lever event closes the Green Gem landing pit");
+                    REQUIRE((*eGemPit & 8u) == 0,
+                        "the joined campaign leaves E with its Green Gem landing pit closed");
+                }
                 REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 8, 10, 4) &&
                         dm1fd_face_with_test_refill(&state, 2),
                         "ordinary campaign movement reaches the east stair after dropping the chest");
@@ -4969,6 +4982,57 @@ int main(void)
                         dm1fd_inventory_has_thing(&state, 0x28feu);
                     REQUIRE(gemReturnEndpointVerified,
                             "GEM_RETURN ends at map8 10,5 facing north with the Green Gem and the original Ra uniquely owned");
+                    if (getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_TO_LEVEL10_SNAKE")) {
+                        /* Authorized test-only survival assistance. Retain the
+                         * real party, inventory, skills, poison and positions. */
+                        for (int hero = 0; hero < state.world.party.championCount; ++hero) {
+                            REQUIRE(state.world.party.champions[hero].present &&
+                                    state.world.party.champions[hero].hp.current > 0,
+                                "the real campaign party is alive before late-route test assistance");
+                            fprintf(stderr, "NATURAL_GEM test-survival hero%d HPmax%u->2000\n",
+                                hero, state.world.party.champions[hero].hp.maximum);
+                            state.world.party.champions[hero].hp.maximum = 2000;
+                        }
+                        refill_party_for_test(&state);
+                        unsigned short raKey = THING_NONE;
+                        REQUIRE(dm1fd_campaign_gem_return_to_ra_stair(
+                                    &state, frame, 0x2848u, &raKey) &&
+                                raKey != THING_NONE && raKey != THING_ENDOFLIST &&
+                                key_owner_count(&state, raKey) == 1 &&
+                                pose(&state, 9, 16, 12, 3) &&
+                                (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                    &state) & 0x3fffu) == (raKey & 0x3fffu),
+                            "natural Green Gem return continues through the original puzzle and reaches the Level 10 stair with the unique RA Key");
+                        int group125X = -1, group125Y = -1;
+                        if (state.world.things->groups[125].health[0] &&
+                            locate_group(&state, 125, &group125X, &group125Y, NULL) == 9 &&
+                            abs(group125X - state.world.party.mapX) +
+                                abs(group125Y - state.world.party.mapY) <= 1) {
+                            REQUIRE(dm1fd_kill_group_with_native_spell(
+                                        &state, frame, 9, 125, 1) &&
+                                    locate_group(&state, 125, NULL, NULL, NULL) < 0 &&
+                                    key_owner_count(&state, raKey) == 1 &&
+                                    (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                        &state) & 0x3fffu) == (raKey & 0x3fffu),
+                                "native poison combat defeats the live Wizard Eye while retaining the original RA Key");
+                        }
+                        REQUIRE(dm1fd_walk_with_native_route_combat(
+                                    &state, frame, 9, 16, 12) &&
+                                dm1fd_face_with_test_refill(&state, 3) &&
+                                pose(&state, 9, 16, 12, 3) &&
+                                (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                    &state) & 0x3fffu) == (raKey & 0x3fffu) &&
+                                key_owner_count(&state, raKey) == 1 &&
+                                dm1_pc34_late_snake_real(&state, frame, raKey),
+                            "native route combat preserves the real entry pose and completes the Snake helper with the RA Key");
+                        REQUIRE(dm1fd_inventory_has_thing(&state, 0x28feu) &&
+                                dm1cavern_owners(&state, 0x28feu) == 1 &&
+                                dm1fd_inventory_has_thing(&state, 0x141eu) &&
+                                dm1cavern_owners(&state, 0x141eu) == 1,
+                            "the joined Snake route retains the earlier original RA Key and map3 Axe");
+                        naturalGemReturnRaSnakeVerified = 1;
+                        puts("PASS natural Green Gem return, Level 9 RA Key and Level 10 Snake");
+                    }
                     puts("PASS continuous campaign to Level 10 chest, extracts the original Green Gem and returns up F");
                 } else {
                     puts("PASS campaign reaches D, opens E pit, descends to Level 10 and picks up its original chest");
@@ -5137,6 +5201,11 @@ done:
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") &&
         !gemReturnEndpointVerified) {
         fprintf(stderr, "FAIL requested GEM_RETURN did not reach its live-state endpoint\n");
+        result = 1;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_TO_LEVEL10_SNAKE") &&
+        gemReturnEndpointVerified && !naturalGemReturnRaSnakeVerified) {
+        fprintf(stderr, "FAIL natural GEM_RETURN-to-RA/Snake route missed its mandatory endpoint\n");
         result = 1;
     }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_MASTER_KEY_ROUTE") && !masterKeyVerified) {

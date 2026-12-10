@@ -1,0 +1,127 @@
+/* Place six original carried weights through normal inventory/floor input,
+ * using CLIKVIEW.C F0374:131-240 rather than depending on F0375's
+ * strength/RNG throw range. The 120,133 input is also verified by the
+ * original-media Room Of The Gem and floor-object-sensor routes. */
+#ifndef DM1_PC34_NATURAL_SIX_PLATE_PLACEMENT_REAL_H
+#define DM1_PC34_NATURAL_SIX_PLATE_PLACEMENT_REAL_H
+
+#define DM1_NATIVE_PLATE_REQUIRE(s, condition, message) \
+    do { \
+        if (!(condition)) { \
+            fprintf(stderr, "FAIL native plate: %s tick%u pose%d:%d,%d,d%d\n", \
+                    (message), (s)->world.gameTick, \
+                    (s)->world.party.mapIndex, (s)->world.party.mapX, \
+                    (s)->world.party.mapY, (s)->world.party.direction); \
+            return 0; \
+        } \
+    } while (0)
+
+static int dm1fd_place_native_six_plate_items(
+    M11_GameViewState *s, unsigned char *fb, unsigned short outItems[6])
+{
+    static const unsigned short sourceItems[6] = {
+        0x2802u, 0x1827u, 0x287bu, 0x1810u, 0x1441u, 0x5455u
+    };
+    static const int target[6][2] = {
+        {18, 3}, {19, 3}, {20, 3},
+        {18, 4}, {19, 4}, {20, 4}
+    };
+
+    if (!s || !fb || !outItems || s->world.party.mapIndex != 8 ||
+        s->world.party.mapX != 16 || s->world.party.mapY != 3 ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE)
+        return 0;
+
+    for (int i = 0; i < 6; ++i) {
+        const int x = target[i][0];
+        const int y = target[i][1];
+        unsigned short item;
+        int frontX = -1, frontY = -1, frontElement = -1;
+        int frontItems = -1, frontSummary = -1;
+        int approached;
+        uint32_t dropTick;
+        int newLauncher = 0;
+        M11_Dm1FloorItemHostPresentationReceipt receipt;
+
+        DM1_NATIVE_PLATE_REQUIRE(s,
+            dm1cavern_owners(s, sourceItems[i]) == 1 &&
+            dm1fd_inventory_has_thing(s, sourceItems[i]),
+            "the exact original plate weight is carried uniquely before placement");
+
+        approached = dm1fd_walk_with_native_route_combat(s, fb, 8, x - 1, y) &&
+            dm1fd_face_with_test_refill(s, 1) &&
+            M11_GameView_ProbeViewportFloorItemCounts(
+                s, 1, 0, &frontX, &frontY, &frontElement,
+                &frontItems, &frontSummary) &&
+            frontX == x && frontY == y && frontItems == 0;
+        DM1_NATIVE_PLATE_REQUIRE(s, approached,
+            "native route reaches the west approach with the empty target as the rendered front floor square");
+
+        DM1_NATIVE_PLATE_REQUIRE(s, dm1gem_retrieve(s, fb, sourceItems[i]),
+            "ordinary inventory input retrieves the original weight after reaching its approach");
+        item = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+        DM1_NATIVE_PLATE_REQUIRE(s,
+            (item & 0x3fffu) == (sourceItems[i] & 0x3fffu) &&
+            dm1cavern_owners(s, item) == 1,
+            "the cursor owns the same unique source object after retrieval");
+        M11_GameView_Draw(s, fb, 320, 200);
+        dropTick = s->world.gameTick;
+        DM1_NATIVE_PLATE_REQUIRE(s,
+            dm1heal_click(s, fb, 120, 133) &&
+            s->world.gameTick == dropTick + 1u &&
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE &&
+            chain_has(s, 8, x, y, item) &&
+            dm1cavern_owners(s, item) == 1,
+            "ordinary rendered F0374 front-floor drop links this original item to its exact empty plate square");
+
+        M11_GameView_Draw(s, fb, 320, 200);
+        M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
+        DM1_NATIVE_PLATE_REQUIRE(s,
+            M11_GameView_ProbeViewportFloorItemCounts(
+                s, 1, 0, &frontX, &frontY, &frontElement,
+                &frontItems, &frontSummary) &&
+            frontX == x && frontY == y && frontItems > 0 &&
+            receipt.valid && receipt.floorItemLane &&
+            receipt.destinationW > 0 && receipt.destinationH > 0 &&
+            receipt.destinationPixelsChanged && chain_has(s, 8, x, y, item),
+            "the exact front floor retains the item and the current viewport has visible F0115 floor material");
+
+        for (int tick = 0; tick < 32 && !newLauncher; ++tick) {
+            for (int slot = 0; slot < PROJECTILE_LIST_CAPACITY; ++slot) {
+                const struct ProjectileInstance_Compat *projectile =
+                    &s->world.projectiles.entries[slot];
+                newLauncher |= projectile->reserved3 &&
+                    projectile->projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL &&
+                    projectile->launchedAtTick >= (int)dropTick;
+            }
+            if (!newLauncher)
+                DM1_NATIVE_PLATE_REQUIRE(s,
+                    dm1fd_test_refill_idle_tick(s),
+                    "native plate/launcher time advances while the authentic item remains on its tile");
+        }
+        DM1_NATIVE_PLATE_REQUIRE(s, newLauncher &&
+                chain_has(s, 8, x, y, item) &&
+                dm1cavern_owners(s, item) == 1,
+            "the newly activated plate produces a native fireball while retaining one real item owner");
+
+        outItems[i] = item;
+        fprintf(stderr,
+            "NATURAL_PLATE item%04x target%d,%d tick%u launcher%d floor%d,%d count%d receipt%dx%d\n",
+            item, x, y, s->world.gameTick, newLauncher,
+            frontX, frontY, frontItems, receipt.destinationW,
+            receipt.destinationH);
+    }
+
+    for (int i = 0; i < 6; ++i) {
+        int x = -1, y = -1;
+        DM1_NATIVE_PLATE_REQUIRE(s,
+            find_floor_thing(s, 8, outItems[i], &x, &y) &&
+            x == target[i][0] && y == target[i][1] &&
+            dm1cavern_owners(s, outItems[i]) == 1,
+            "the final source census finds each unique original on its distinct native fireball plate");
+    }
+    return 1;
+}
+
+#undef DM1_NATIVE_PLATE_REQUIRE
+#endif
