@@ -6578,8 +6578,9 @@ The natural `dm1_pc34_floor_descend_real(&state, 7)` handoff reaches map8
 with the genuinely recruited party and earlier inventory. Its
 `LEVEL9_AXE_RUSTER` continuation already equips the original map3 Axe via
 inventory input and fights original Ruster57; LONG/TO_D continue through
-B/C and D/E. Extract/reuse that live-state continuation when joining the
-late-game route. Do not enter `CHEAT_RUSTER_ROUTE`, recreate champions,
+B/C and D/E. The verified late helpers now exist in
+`tests/dm1_pc34_late_campaign_route_real.h`; connect them to this live
+continuation through actual travel. Do not enter `CHEAT_RUSTER_ROUTE`, recreate champions,
 replace inventory, reset living groups or assign a new party pose.
 `dm1_pc34_map2_time_essence_route_real` and map3 arrival already check unique
 original RA Key `0x28fe` ownership. Preserve that existing evidence and item
@@ -6590,9 +6591,9 @@ chest route. The verified late Snake block begins at map9 `(16,12,d3)`
 after the other original Level9 stair. Keep native travel between these
 checkpoints; do not assign a common pose. The dynamically recovered Level9
 RA Key is canonical `0x2850` (source handle `0xa850`, wall map8 `(11,16)`),
-not `0x28a8`, which belongs to the separate Level12 alcove. A shared late-
-route helper should receive that actual recovered handle and return the
-existing endpoint-evidence fields; preserve earlier RA `0x28fe` separately.
+not `0x28a8`, which belongs to the separate Level12 alcove. The shared late helpers receive the actual recovered handle and return
+the endpoint-evidence fields. Connect the natural checkpoint to their real
+entry poses while preserving earlier RA `0x28fe` separately.
 
 ### Source details for the remaining Level 11 Ruby Key detour
 

@@ -7036,3 +7036,36 @@ The controlled map8 start/Fire skill, HP/mana refills and earlier conditional
 group125 cleanup remain. This proves the exercised Level 9–13 segment with
 those test assists. Natural HoC campaign continuity, the Ruby Key detour,
 return to the Tomb of the Firestaff and the ending remain open.
+
+
+## 2026-12-10: reusable live-state late campaign checks
+
+The Snake and subsequent Key B-through-Level13 checks now live in
+`tests/dm1_pc34_late_campaign_route_real.h`. They receive the existing
+M11 state, framebuffer and actually recovered Level9 RA Thing. Entry
+checks require the real Snake stair pose or the post-Snake Key B approach;
+starting-party construction and the controlled map8 setup remain in the
+original caller. Completed endpoint evidence is returned explicitly and
+copied back before checking helper success, preserving partial progress
+when a later requested endpoint fails.
+
+The full original-PC34 Level13 run passes after extraction. Its complete
+345037-byte runtime trace is byte-for-byte identical to the preceding
+verified run, including all26 PASS messages, pit-cycle samples, five load
+transfers, timed bridge steps and key ownership. The older registered
+`campaign_level12_topaz_switch_real`, `campaign_level10_east_plate_real`
+and `campaign_level10_zoooom_door125_real` variants also pass, covering the
+placeholder-party path and the separate treasure/central-stair exits.
+The focused TRV2 build completes without warnings.
+
+The separate registered natural `level9_campaign_green_gem_return_real`
+variant also passes after extraction (140.35 seconds). It recruits in the
+Hall of Champions, preserves the earlier campaign state and reaches map8
+`(10,5)` through the original F stair with Green Gem `0x2848` in hand.
+This variant uses the documented later combat/resource test assists; it
+does not enter the controlled map8-start branch.
+
+This makes the verified late route callable from preserved live party
+state. The natural TO_D arrival remains a different checkpoint; ordinary
+travel to the real RA pickup and Snake entry still needs to be connected
+and verified. This extraction is not an uninterrupted HoC campaign pass.
