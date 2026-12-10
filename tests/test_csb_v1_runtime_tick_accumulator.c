@@ -3968,6 +3968,7 @@ static void test_c38_red_dragon_launches_source_projectile(void)
         const int move_index = find_queued_event_type(
             &profile, DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS);
         const uint32_t seed_before_impact = profile.csbwin_random_seed;
+        uint32_t sound_requests_before_impact = 0u;
         int saw_c48 = 0;
         int reached_party_square = 0;
         int saw_c49 = 0;
@@ -4016,6 +4017,7 @@ static void test_c38_red_dragon_launches_source_projectile(void)
             CHECK(reached_party_square && saw_c49 &&
                       profile.csbwin_random_seed == seed_before_impact,
                   "C48 enters the party square without impact or F0216 draws");
+            sound_requests_before_impact = profile.audio_runtime.totalRequests;
             profile.party_state.Champions[0].Cell =
                 (uint8_t)profile.projectiles.entries[0].cell;
             saw_c49 = 0;
@@ -4055,10 +4057,20 @@ static void test_c38_red_dragon_launches_source_projectile(void)
             health_after_c14_hit = profile.party_state.Champions[0].CurrentHealth;
             if (saw_c49 && profile.explosions.count > 0) {
                 const uint32_t seed_after_f0213 = profile.csbwin_random_seed;
+                const uint32_t sound_requests_after_f0213 =
+                    profile.audio_runtime.totalRequests;
+                const int expected_sound =
+                    profile.explosions.entries[0].attack > 80
+                        ? CSB_V1_SOUND_STRONG_EXPLOSION
+                        : CSB_V1_ATARI_ST_SOUND_WEAK_EXPLOSION;
                 CHECK(health_after_c14_hit < 500 &&
                           profile.explosions.entries[0].sourceC25Priority ==
                               EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34,
                       "F0213 applies the C15 fireball burst at creation and records its C25 receipt");
+                CHECK(sound_requests_after_f0213 ==
+                          sound_requests_before_impact + 1u &&
+                          profile.audio_runtime.pendingSoundIndex == expected_sound,
+                      "F0213 requests the correct Atari ST explosion sound exactly once at C15 creation");
                 CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
                       "C25 fireball runs on the tick following its F0213 creation");
                 CHECK(profile.party_state.Champions[0].CurrentHealth ==
@@ -4066,11 +4078,16 @@ static void test_c38_red_dragon_launches_source_projectile(void)
                       "C25 preserves F0213 damage without applying a duplicate party hit");
                 CHECK(profile.csbwin_random_seed != seed_after_f0213,
                       "C25 advances G0349 for its independent door/AoE draw");
+                CHECK(profile.audio_runtime.totalRequests ==
+                          sound_requests_after_f0213,
+                      "C25 does not replay the F0213 creation sound");
             } else {
                 CHECK(0, "F0213 creates and marks the C15 fireball burst");
+                CHECK(0, "F0213 requests one source explosion sound");
                 CHECK(0, "C25 executes once after F0213 creation");
                 CHECK(0, "C25 does not duplicate the F0213 party hit");
                 CHECK(0, "C25 consumes its independent G0349 draw");
+                CHECK(0, "C25 does not replay the F0213 creation sound");
             }
         }
     }
@@ -4211,6 +4228,44 @@ static void test_csb_f0216_natural_projectile_source_adapter(void)
               &projectile, CSB_V1_VARIANT_ST_F20E, 19u,
               PROJECTILE_RESULT_HIT_CREATURE, &rng, &receipt),
           "C04 DSA object projectiles are not misrouted into magical F0216");
+}
+
+static void test_csb_f0213_fire_resistance_uses_properties_nibble(void)
+{
+    struct DM1CreatureInfo_Compat creature_info;
+    struct ExplosionInstance_Compat explosion;
+    struct CellContentDigest_Compat digest;
+    struct ExplosionTickResult_Compat burst;
+    struct RngState_Compat rng;
+    uint32_t expected_seed = 31459u;
+    int expected_attack;
+    int fire_resistance;
+
+    printf("\n-- CSB F0213 fire resistance metadata field --\n");
+    CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(
+              CSB_CREATURE_TYPE_RED_DRAGON, &creature_info) == 1 &&
+              ((creature_info.properties >> 12) & 0x0f) == 11 &&
+              ((creature_info.resistances >> 4) & 0x0f) == 12,
+          "Red Dragon G0243 metadata distinguishes fire resistance in Properties from poison resistance in Resistances");
+
+    memset(&explosion, 0, sizeof(explosion));
+    memset(&digest, 0, sizeof(digest));
+    explosion.explosionType = C000_EXPLOSION_FIREBALL;
+    explosion.attack = 255;
+    digest.destHasCreatureGroup = 1;
+    digest.destCreatureType = CSB_CREATURE_TYPE_RED_DRAGON;
+    fire_resistance = (creature_info.properties >> 12) & 0x0f;
+    expected_attack = (explosion.attack >> 1) + 1;
+    expected_attack += test_source_random(&expected_seed, expected_attack) + 1;
+    expected_attack -= test_source_random(
+        &expected_seed, (fire_resistance << 1) + 1);
+    rng.seed = 31459u;
+    CHECK(F0213_EXPLOSION_ComputeInitialBurst_Compat(
+              &explosion, &digest, fire_resistance, &rng, &burst) &&
+              burst.emittedCombatActionGroupCount == 1 &&
+              burst.outActionGroup.rawAttackValue == expected_attack &&
+              rng.seed == expected_seed,
+          "F0213 uses the G0243 fire-resistance nibble and its source RNG draw");
 }
 
 static void test_csb_swamp_slime_creates_source_slime_thing(void)
@@ -5926,18 +5981,23 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
 
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     dungeon.square_first_thing_base = 66;
-    dungeon.square_first_thing_count = 1;
+    dungeon.square_first_thing_count = 2;
     dungeon.thing_data_bases[4] = 82;
     dungeon.thing_type_counts[4] = 1;
+    dungeon.thing_data_bases[14] = 98;
+    dungeon.thing_type_counts[14] = 1;
     raw[real_format_square_offset(1, 1)] = (uint8_t)((1u << 5) | 0x10u);
     test_put_le16(raw, 60 + 1 * 2, 0);
-    test_put_le16(raw, 66, (uint16_t)(4u << 10));
+    test_put_le16(raw, 66, (uint16_t)(14u << 10));
     test_put_le16(raw, 82, 0xfffeu);
     test_put_le16(raw, 84, 0xfffeu);
     raw[86] = 9u;
     raw[87] = 0xffu;
     test_put_le16(raw, 88, 300u);
     test_put_le16(raw, 96, 0u);
+    /* ReDMCSB F0175 walks past the preceding C14 Thing until it finds C04. */
+    test_put_le16(raw, 98, (uint16_t)(4u << 10));
+    test_put_le16(raw, 100, THING_NONE);
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
@@ -5975,7 +6035,7 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
     CHECK(profile.explosions.count == 0,
           "C25 group fireball despawns after one-shot advance");
     CHECK(group_hp_after < group_hp_before,
-          "C25 group fireball writes damage into real-format GROUP.Health");
+          "C25 finds a C04 behind a preceding C14 and damages real-format GROUP.Health");
 
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     dungeon.square_first_thing_base = 66;
@@ -10460,6 +10520,7 @@ int main(void)
     test_c38_poison_followup_and_c75_tick();
     test_c38_giggler_steals_hand_slots_into_group_slot_chain();
     test_c38_red_dragon_launches_source_projectile();
+    test_csb_f0213_fire_resistance_uses_properties_nibble();
     test_csb_f0216_natural_projectile_source_adapter();
     test_csb_swamp_slime_creates_source_slime_thing();
     test_csb_swamp_slime_c49_poison_effect();

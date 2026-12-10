@@ -2565,6 +2565,38 @@ and cross-platform gameplay remain unverified.
   compare each F0216/F0217 draw and damage result with a paired stock-game run,
   cover death side effects, or establish parity for other projectile types and
   platforms.
+
+## CSB F0213 immediate projectile explosion damage (2026-12-10)
+
+- CSB fireball/lightning C15 creation now resolves F0213's initial blast
+  immediately when the runtime has an authenticated CSB G0349 state and a
+  valid real-format explosion square. Party damage is processed before group
+  damage; group fire resistance comes from G0243 `Properties[15:12]` (the
+  adjacent `Resistances[7:4]` field is poison resistance), and nonmaterial
+  quartering follows the shared F0213 helper. The F0213 mutation is
+  transactional across the profile and raw dungeon bytes. The creation path
+  also requests the source explosion sound using the platform-specific weak,
+  strong, or spell sound ordinal.
+- The C25 target lookup now follows ReDMCSB F0175 through non-group Things
+  until it finds a C04 group, rather than assuming the group is first in the
+  square's Thing chain.
+- The following C25 still consumes its independent AoE RNG value and handles
+  door destruction, but an explosion receipt prevents it from applying the
+  initial party/group blast twice. C25 commits the shared G0349 state after its
+  remaining attack processing.
+- `test_csb_v1_runtime_tick_accumulator` checks a natural CSB C04 fireball
+  through C49, verifies immediate F0213 damage, receipt creation, and one
+  platform-correct creation sound, then confirms the next C25 does not
+  duplicate damage or replay the sound. It also checks a C04 behind a C14 in
+  the Thing chain and distinguishes the fire and poison resistance nibbles.
+  The focused CSB runtime suite passes 1,154 assertions, and the shared F0213
+  arithmetic test passes.
+- The authentic CSB FM Towns startup test passed against the local retail
+  archive and reached the original MINI.DAT dungeon handoff, including three
+  presentation-mode captures. This is startup/presentation evidence, not an
+  original-media combat encounter. Original-media F0213 damage/RNG comparison,
+  a matched stock-game run, death side effects, and nonmaterial resistance
+  integration remain open.
 # F31 FM Towns object full-raster comparison
 
 The FM Towns F0115 object path now applies the authenticated F31 depth buckets,

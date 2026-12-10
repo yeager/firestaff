@@ -151,6 +151,9 @@ static int csb_v1_runtime_apply_f0213_initial_burst(
     CSB_V1_RuntimeProfile *profile,
     struct ExplosionInstance_Compat *explosion,
     struct RngState_Compat *rng);
+static void csb_v1_runtime_request_f0213_creation_sound(
+    CSB_V1_RuntimeProfile *profile,
+    const struct ExplosionInstance_Compat *explosion);
 static int csb_v1_runtime_stage_csbwin_dsa_tracing(
     CSB_V1_RuntimeProfile *candidate);
 static int csb_v1_runtime_stage_csbwin_global_variables(
@@ -980,6 +983,44 @@ static int csb_v1_runtime_dsa_copy_actuator_payload(
         memcmp(source + 2, source_payload, 6u) != 0) return 0;
     memcpy(destination + 2, source_payload, 6u);
     return 1;
+}
+
+/* ReDMCSB PROJEXPL.C F0213 plays an explosion-class sound when the C15 Thing
+ * is created. The source sound ordinal for weak explosions and spell effects
+ * differs between Atari ST and the PC/Amiga/FM Towns tables. */
+static void csb_v1_runtime_request_f0213_creation_sound(
+    CSB_V1_RuntimeProfile *profile,
+    const struct ExplosionInstance_Compat *explosion)
+{
+    CsbV1AudioRequest sound;
+    int atari_st_sound_table;
+
+    if (!profile || !explosion ||
+        explosion->explosionType == C040_EXPLOSION_SMOKE) {
+        return;
+    }
+    atari_st_sound_table =
+        profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20J;
+    memset(&sound, 0, sizeof(sound));
+    if (explosion->explosionType == C000_EXPLOSION_FIREBALL ||
+        explosion->explosionType == C001_EXPLOSION_SLIME ||
+        explosion->explosionType == C002_EXPLOSION_LIGHTNING_BOLT) {
+        sound.soundIndex = (int16_t)(explosion->attack > 80
+            ? CSB_V1_SOUND_STRONG_EXPLOSION
+            : (atari_st_sound_table
+                   ? CSB_V1_ATARI_ST_SOUND_WEAK_EXPLOSION
+                   : CSB_V1_SOUND_WEAK_EXPLOSION));
+    } else {
+        sound.soundIndex = (int16_t)(atari_st_sound_table ? 13
+                                                           : CSB_V1_SOUND_SPELL);
+    }
+    sound.mapX = (int16_t)explosion->mapX;
+    sound.mapY = (int16_t)explosion->mapY;
+    sound.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+    (void)csb_v1_runtime_request_source_sound(profile, &sound);
 }
 
 typedef struct {
@@ -13081,6 +13122,8 @@ static int csb_v1_runtime_f0218_group_cell_impacts(
             if (F0821_EXPLOSION_Create_Compat(
                     &explosion_input, &profile->explosions,
                     &explosion_slot, &first_advance)) {
+                csb_v1_runtime_request_f0213_creation_sound(
+                    profile, &profile->explosions.entries[explosion_slot]);
                 (void)csb_v1_runtime_apply_f0213_initial_burst(
                     profile, &profile->explosions.entries[explosion_slot],
                     &rng);
@@ -21780,35 +21823,35 @@ static int csb_v1_runtime_build_explosion_digest(
         out->destPartyDirection = profile->party_dir & 3;
     }
     {
-        int first_thing = csb_v1_dungeon_get_first_thing(
-            dungeon,
-            explosion->mapIndex,
-            explosion->mapX,
-            explosion->mapY);
-        if (first_thing >= 0 &&
-            ((first_thing >> 10) & 0x0F) == 4) {
-            int thing_type = -1;
-            int thing_index = -1;
-            int thing_size = 0;
-            const uint8_t *group = csb_v1_dungeon_get_thing_record(
+        CSB_V1_F0175GroupThingReceiptPc34 group_receipt;
+        const uint8_t *group;
+        int thing_type = -1;
+        int thing_size = 0;
+        if (csb_v1_runtime_f0175_group_thing_receipt_pc34(
                 dungeon,
-                first_thing,
+                explosion->mapIndex,
+                explosion->mapX,
+                explosion->mapY,
+                &group_receipt)) {
+            group = csb_v1_dungeon_get_thing_record(
+                dungeon,
+                group_receipt.group_thing,
                 &thing_type,
-                &thing_index,
+                NULL,
                 &thing_size);
-            out->destHasCreatureGroup = 1;
-            out->destCreatureType =
-                (group && thing_type == 4 && thing_size > 4) ? group[4] : 0;
-            out->destCreatureCellMask = 0x0F;
-            {
-                const struct CreatureBehaviorProfile_Compat *creature_profile =
-                    CREATURE_GetProfile_Compat(out->destCreatureType);
-                out->destCreatureIsNonMaterial =
-                    creature_profile &&
-                    ((creature_profile->attributes &
-                      CREATURE_ATTR_MASK_NON_MATERIAL) != 0);
+            if (group && thing_type == 4 && thing_size >= 16) {
+                out->destHasCreatureGroup = 1;
+                out->destCreatureType = group[4];
+                out->destCreatureCellMask = 0x0F;
+                {
+                    const struct CreatureBehaviorProfile_Compat *creature_profile =
+                        CREATURE_GetProfile_Compat(out->destCreatureType);
+                    out->destCreatureIsNonMaterial =
+                        creature_profile &&
+                        ((creature_profile->attributes &
+                          CREATURE_ATTR_MASK_NON_MATERIAL) != 0);
+                }
             }
-            (void)thing_index;
         }
     }
     return 1;
@@ -21850,7 +21893,9 @@ static int csb_v1_runtime_apply_f0213_initial_burst(
             csb_v1_runtime_end_f0190_death_transaction(&transaction);
             return 0;
         }
-        fire_resistance = (creature_info.resistances >> 4) & 0x0f;
+        /* ReDMCSB DUNGEON.C G0243 stores M062_FIRE_RESISTANCE in
+         * Properties[15:12]. Resistances[7:4] is poison resistance. */
+        fire_resistance = (creature_info.properties >> 12) & 0x0f;
     }
     if (!F0213_EXPLOSION_ComputeInitialBurst_Compat(
             explosion, &digest, fire_resistance, &staged_rng, &burst)) {
@@ -22192,6 +22237,8 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
                 &profile->explosions,
                 &explosion_slot,
                 &first_advance)) {
+            csb_v1_runtime_request_f0213_creation_sound(
+                profile, &profile->explosions.entries[explosion_slot]);
             if (csb_v1_runtime_projectile_c15_c25_publish_matches_c14(
                     profile, projectile, slot, explosion_slot,
                     &first_advance)) {
