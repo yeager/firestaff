@@ -1047,6 +1047,7 @@ int main(void)
     int level12PitCycleVerified = 0;
     int masterKeyVerified = 0;
     int level13EntryVerified = 0;
+    int gemReturnEndpointVerified = 0;
     int level10KeyBVerified = 0;
     int level10EastPlateVerified = 0;
     int level10ZoooomVerified = 0;
@@ -6041,6 +6042,13 @@ int main(void)
                             (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
                                 &state) & 0x3fffu) == 0x2848u,
                             "the continuous campaign returns up original F with the Green Gem");
+                    gemReturnEndpointVerified =
+                        pose(&state, 8, 10, 5, 0) &&
+                        dm1cavern_owners(&state, 0x2848u) == 1 &&
+                        dm1cavern_owners(&state, 0x28feu) == 1 &&
+                        dm1fd_inventory_has_thing(&state, 0x28feu);
+                    REQUIRE(gemReturnEndpointVerified,
+                            "GEM_RETURN ends at map8 10,5 facing north with the Green Gem and the original Ra uniquely owned");
                     puts("PASS continuous campaign to Level 10 chest, extracts the original Green Gem and returns up F");
                 } else {
                     puts("PASS campaign reaches D, opens E pit, descends to Level 10 and picks up its original chest");
@@ -6202,6 +6210,11 @@ int main(void)
     puts("PASS cheated PC34 stair traversal through final map");
     result = 0;
 done:
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") &&
+        !gemReturnEndpointVerified) {
+        fprintf(stderr, "FAIL requested GEM_RETURN did not reach its live-state endpoint\n");
+        result = 1;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_MASTER_KEY_ROUTE") && !masterKeyVerified) {
         fprintf(stderr, "FAIL requested Master Key route did not reach its mandatory endpoint\n");
         result = 1;

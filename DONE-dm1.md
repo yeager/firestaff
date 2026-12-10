@@ -7069,3 +7069,21 @@ This makes the verified late route callable from preserved live party
 state. The natural TO_D arrival remains a different checkpoint; ordinary
 travel to the real RA pickup and Snake entry still needs to be connected
 and verified. This extraction is not an uninterrupted HoC campaign pass.
+
+
+## 2026-12-10: mandatory natural Green Gem return endpoint
+
+The registered Hall-of-Champions-start Green Gem return now records success
+only after the actual F-stair return to map8 `(10,5,d0)`, with original
+Green Gem `0x2848` uniquely owned in the leader hand and earlier original
+RA Key `0x28fe` still uniquely carried. A final guard rejects any earlier
+successful exit when this endpoint was requested.
+
+The complete original-PC34 replay passes with this guard (131.38 seconds).
+Its entire 350323-byte runtime trace is identical to the preceding successful
+natural Green Gem replay. A separate
+negative control requests both the early Hall of Champions census and
+the Green Gem endpoint: the census succeeds, but the missing later endpoint
+correctly forces exit1. The focused TRV2 build has no warnings. README
+now distinguishes this assisted continuous route from the separate staged
+Level9–13 run and the earlier scroll checkpoint.
