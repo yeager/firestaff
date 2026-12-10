@@ -6790,3 +6790,27 @@ original-media Debug run exited 0. Registered as
 Earlier campaign HP/mana refills and group125 lethal-health cleanup still
 apply. This establishes this campaign segment, not cheat-free completion,
 all Level 11 branches, or whole-game parity.
+
+## 2026-12-10: campaign Level 11 Cross Key recovery
+
+The original-PC34 campaign continues from Clockwise `(13,6)` to the north
+side of Door111 at `(19,7,d2)`, presses its rendered button, waits for native
+animation at `(19,8)`, and walks to `(19,11)`. Ordinary floor pickup and
+inventory input recover original Cross Key `0x2879` with exactly one owner.
+The local Debug run exited 0; registered as
+`m11_dm1_pc34_campaign_level11_cross_key_real`. Earlier campaign test cheats
+remain as documented above. Using the key, all three choice branches, the
+Magnifier/Ruby Key detour and the ordinary exit remain unverified here.
+
+## 2026-12-10: campaign western Cross Key branch
+
+After recovering Cross Key `0x2879`, ordinary inventory and rendered keyhole
+input at `(17,12,d0)` consume it at sensor315 and open door `(16,12)`.
+The continuous campaign clears live route blockers with native Lo Ful Ir
+and reaches `(10,25)`, the party plate for door `(11,25)`. The combat driver
+replans when a creature moves away during projectile/action cooldown;
+arrival remains mandatory. The original-media Debug run exited 0.
+Registered as `m11_dm1_pc34_campaign_level11_cross_key_west_real`.
+Earlier campaign test cheats still apply. The southern door traversal,
+Water Elemental fight, other Cross Key branches and final Level 11 exit
+are not established by this run.

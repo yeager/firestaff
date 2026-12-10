@@ -5070,6 +5070,90 @@ int main(void)
                             "ordinary campaign movement completes the Clockwise circuit and crosses its opened continuation wall");
                         puts("PASS campaign leaves Clockwise through the Solid Key passage");
 
+                        if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_CROSS_KEY_ROUTE")) {
+                            for (int attempt = 0; attempt < 16 &&
+                                 !dm1fd_walk_to_square_with_test_refill(&state, 10, 19, 7); ++attempt) {
+                                int blocker = dm1fd_report_square_route_blockers(&state, 10, 19, 7);
+                                REQUIRE(blocker >= 0 &&
+                                        dm1fd_pursue_group_with_test_refill(&state, 10, blocker) &&
+                                        dm1fd_kill_group_with_practiced_fireball(&state, frame, 10, blocker),
+                                    "native campaign combat clears the Cross Key room approach");
+                            }
+                            REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 10, 19, 7) &&
+                                    dm1fd_face_with_test_refill(&state, 2),
+                                "ordinary campaign movement reaches the Cross Key room door");
+                            unsigned char *crossDoor = &state.world.dungeon->tiles[10].squareData[
+                                19 * state.world.dungeon->maps[10].height + 8];
+                            fprintf(stderr, "CROSS_KEY_DOOR byte%02x button%d\n", *crossDoor,
+                                state.world.things->doors[111].button);
+                            REQUIRE(state.world.things->doors[111].button == 1 &&
+                                    click(&state, 167, 81),
+                                "ordinary rendered input activates the original Cross Key room door button");
+                            for (int wait = 0; wait < 64 && (*crossDoor & 7u); ++wait)
+                                REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                    "native animation opens the Cross Key room door");
+                            REQUIRE((*crossDoor & 7u) == 0 &&
+                                    dm1fd_walk_to_square_with_test_refill(&state, 10, 19, 11) &&
+                                    dm1fd_recover_floor_item(&state, frame, 10, 0x2879) &&
+                                    dm1fd_inventory_has_thing(&state, 0x2879) &&
+                                    key_owner_count(&state, 0x2879) == 1,
+                                "ordinary campaign movement and pickup recover the original Cross Key exactly once");
+                            puts("PASS campaign recovers Level 11 Cross Key through its original door");
+                            if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_CROSS_KEY_WEST_ROUTE")) {
+                                REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 10, 17, 12) &&
+                                        dm1fd_face_with_test_refill(&state, 0),
+                                    "ordinary movement reaches the western Cross Key lock approach");
+                                int crossHero = -1, crossSlot = -1;
+                                for (int hero = 0; hero < state.world.party.championCount; ++hero)
+                                    for (int slot = CHAMPION_SLOT_BACKPACK_1;
+                                         slot <= CHAMPION_SLOT_BACKPACK_17; ++slot)
+                                        if ((state.world.party.champions[hero].inventory[slot] & 0x3fffu) == 0x2879) {
+                                            crossHero = hero;
+                                            crossSlot = slot;
+                                        }
+                                REQUIRE(crossHero >= 0 && crossSlot >= 0 &&
+                                        dm1heal_open_inventory(&state, frame, crossHero) &&
+                                        dm1heal_click_slot(&state, frame, crossSlot) &&
+                                        dm1heal_close_inventory(&state, frame, crossHero),
+                                    "ordinary inventory input readies the original Cross Key");
+                                unsigned char *westDoor = &state.world.dungeon->tiles[10].squareData[
+                                    16 * state.world.dungeon->maps[10].height + 12];
+                                REQUIRE(M11_GameView_GetD1CWallOrnamentZone(&state,
+                                            &zoneX, &zoneY, &zoneW, &zoneH) &&
+                                        click(&state, zoneX + zoneW / 2, 33 + zoneY + zoneH / 2),
+                                    "ordinary rendered keyhole input uses the western Cross Key lock");
+                                for (int wait = 0; wait < 64 && (*westDoor & 7u); ++wait)
+                                    REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                        "native Cross Key effect opens the western branch door");
+                                REQUIRE((*westDoor & 7u) == 0 && key_owner_count(&state, 0x2879) == 0,
+                                    "the original Cross Key is consumed and the western branch opens");
+                                for (int attempt = 0; attempt < 64 &&
+                                     !dm1fd_walk_to_square_with_test_refill(&state, 10, 10, 25); ++attempt) {
+                                    int blocker = dm1fd_report_square_route_blockers(&state, 10, 10, 25);
+                                    int adjacent = blocker >= 0 &&
+                                        dm1fd_pursue_group_with_test_refill(&state, 10, blocker);
+                                    for (int wait = 0; blocker >= 0 && !adjacent && wait < 96; ++wait) {
+                                        REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                            "native ticks allow western branch blockers to approach");
+                                        int currentBlocker = dm1fd_report_square_route_blockers(
+                                            &state, 10, 10, 25);
+                                        if (currentBlocker >= 0) blocker = currentBlocker;
+                                        adjacent = dm1fd_pursue_group_with_test_refill(&state, 10, blocker);
+                                    }
+                                    int defeated = adjacent &&
+                                        dm1fd_kill_group_with_practiced_fireball(&state, frame, 10, blocker);
+                                    fprintf(stderr, "CROSS_KEY_WEST fight%d group%d adjacent%d defeated%d pose%d,%d\n",
+                                        attempt, blocker, adjacent, defeated,
+                                        state.world.party.mapX, state.world.party.mapY);
+                                    REQUIRE(dm1wt_poison(&state),
+                                        "western branch combat preserves runtime invariants");
+                                }
+                                REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 10, 10, 25),
+                                    "ordinary campaign movement reaches the southern passage door approach");
+                                puts("PASS campaign crosses the western Cross Key branch to the southern passage door");
+                            }
+                        }
+
                         puts("PASS campaign Magnifier pickup and ordinary Level 11 Clockwise entrance");
                         result = 0;
                         goto done;

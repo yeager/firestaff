@@ -6495,3 +6495,11 @@ Key `0x28a6` at `(25,4)` behind sensor143/fake wall `(24,4)`, Cross Key
 `(21,11)`, `(18,13)`. Also verify the carried Magnifier at eye sensor144
 `(21,24)` and Ruby Key `0x28a7` at `(22,19)`. These later interactions are
 reference findings, not yet joined original-media campaign evidence.
+
+The subsequent original-media campaign now recovers Cross Key `0x2879`,
+consumes it at the western lock, and reaches party plate `(10,25)` through
+live route combat; see DONE-dm1.md. Continue through its door `(11,25)`,
+then button doors `(10,27)` and `(16,30)` toward the ordinary exit. The
+separate plate `(11,23)` targets door `(12,23)` and is not the first gate on
+the western exit route. East/south choice branches and the optional
+Magnifier/Ruby Key route still require joined runtime verification.
