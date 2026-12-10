@@ -7087,3 +7087,38 @@ the Green Gem endpoint: the census succeeds, but the missing later endpoint
 correctly forces exit1. The focused TRV2 build has no warnings. README
 now distinguishes this assisted continuous route from the separate staged
 Level9–13 run and the earlier scroll checkpoint.
+
+
+## 2026-12-10: native Level11 Ruby detour through Level13
+
+The recruited-party main northern stair route preserves original Skeleton
+Key `0x28a5` and Magnifier `0x2912`. After the southern passage, rendered
+button input opens original Door138 `(16,28)` from `(15,28,d1)` and
+Door121 `(20,27)` from `(20,28,d0)`. Native C004 lock268 consumes the
+Skeleton Key and opens fake wall `(19,25)`. The real Magnifier activates
+Eye144 and opens `(21,23)`, then ordinary inventory input stows it before
+the original Ruby alcove pickup.
+
+Original TP138/140/141 start closed. Their C001 HOLD floor sensors queue
+SET one tick after entry; F0250 opens each pad and F0249 relocates the party
+without another movement input. The original-media trace follows map10
+`(22,23,d1)` at tick30246, `(22,22,d0)` at 30247, `(22,21,d0)` at 30248
+and `(22,20,d0)` at 30249. Rendered alcove input retrieves Ruby Key
+`0x28a7`, removes its wall ownership and retires once-only sensor647.
+Its removal SET starts the actual return: `(21,20,d3)` at 30251,
+`(20,20,d3)` at 30252, `(20,21,d2)` at 30253 and `(20,23,d2)` at 30254.
+Original TP144 sets absolute direction2; later relative-zero pads preserve
+it. Ruby and Magnifier each have one carried owner at the endpoint.
+
+Registered as `m11_dm1_pc34_campaign_level11_ruby_to_level13_real`.
+The full original-PC34 Debug run exits 0 through the Topaz, Emerald and RA route,
+the live pit crossing, Master Key and ordinary Level13 entry. The three
+bridge steps occur at 40707→40708, 40710→40711 and 40713→40714. The staged
+map8 start, Fire-skill setup, survival refills and earlier group125 cleanup
+remain; this does not establish an uninterrupted Hall-of-Champions route.
+
+The post-F-return gem/RA/stair sequence is now a separate live-state helper
+in `tests/dm1_pc34_gem_return_ra_stair_real.h`. The unchanged staged variant
+still exits 0 with its entire 345037-byte trace identical to the preceding
+verified Level13 run. The helper can receive preserved live campaign state; the natural
+continuation through the gem puzzle remains open.

@@ -6595,7 +6595,7 @@ not `0x28a8`, which belongs to the separate Level12 alcove. The shared late help
 the endpoint-evidence fields. Connect the natural checkpoint to their real
 entry poses while preserving earlier RA `0x28fe` separately.
 
-### Source details for the remaining Level 11 Ruby Key detour
+### Source details for joining the verified Ruby detour
 
 Bounded in-memory original-PC34 data and
 [Greatstone map11](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_11.html)
@@ -6603,15 +6603,32 @@ identify Skeleton lock268 (C004/data183) on map10 wall `(19,24)`, east face,
 targeting fake wall `(19,25)`. Sensor221/data176 at `(9,5)` is the already
 verified Clockwise Iron Key lock, not this Skeleton lock. From corridor
 `(20,24)`, turn west for lock268 and east for Eye144 on wall `(21,24)`.
-Eye144 is C002/data193, once-only SET target fake wall `(21,23)`, accepting
-the original carried Magnifier `0x2912`. Verify these front-wall input poses
-natively; static topology is not a rendered interaction pass.
+Eye144 is C002/data193, once-only SET target fake wall `(21,23)`.
+ReDMCSB MOVESENS.C F0275 treats this wall click as any held object;
+its data193 does not enforce a Magnifier match. Use the original carried
+Magnifier `0x2912` for the documented route. These front-wall inputs now
+pass in the separate staged route; repeat them in the preserved campaign.
 
 Teleporter138 at `(22,23)` targets `(22,22)` on the same map. Original Ruby
 Key is `0xa8a7` (identity `0x28a7`, icon189), south-facing on wall `(22,19)`;
-co-located C002 sensor647/data189 targets `(22,20)`. Verify actual wall
-pickup, the return teleporter's activation, unique Ruby ownership and its
-later original lock. The earlier RA Key is original `0xe8fe` (identity
+co-located C002 sensor647/data189 has revert=1 and targets `(22,20)`.
+Unlike the F0275 click branch, F0276 object-removal processing matches
+data189: removing Ruby satisfies `isAddition XOR revert` and SETs the
+return teleporter. No separate key presentation is required. Its original
+TP142 targets `(21,20)` with absolute direction3. Verify actual wall
+pickup, the return teleporter's activation and unique Ruby ownership in
+the joined campaign; the later original Ruby lock remains open. The earlier RA Key is original `0xe8fe` (identity
 `0x28fe`, icon190), west-facing on map2 wall `(28,30)`, approached from
 `(27,30,d1)`; its raw type byte `0x97` contains subtype23 plus doNotDiscard.
 These source details do not close the joined return-to-Firestaff route.
+
+
+### Ruby detour verified; preserve it in the joined campaign
+
+The separate staged main-route variant now verifies Door138 and Door121,
+Skeleton lock268, Eye144, Ruby pickup, the delayed HOLD-pad chains and
+return `(20,23,d2)`, then continues through Master Key to Level13. See
+DONE-dm1.md for the original-media timing and scope. Integrate the same
+detour into the preserved natural campaign after its Gem/RA/Snake join.
+The Skeleton Key spent here requires another genuinely recovered Skeleton
+Key for the later Level13 shortcut; do not recreate or duplicate `0x28a5`.

@@ -13,6 +13,7 @@ typedef struct Dm1Pc34LateRouteEvidence {
     int level11_cross_key;
     int level11_cross_key_west;
     int level11_main_exit;
+    int level11_ruby_key;
     int level12_topaz_switch;
     int topaz_key;
     int topaz_lock;
@@ -32,6 +33,174 @@ typedef struct Dm1Pc34LateRouteEvidence {
             goto dm1_late_route_fail; \
         } \
     } while (0)
+
+/* Opt-in Level 11 Ruby Key detour. Keep this helper separate from the
+ * default campaign until its native run is recorded. Route references:
+ * http://greatstone.free.fr/dm/d_mapfile.html and
+ * http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/
+ * (HTTP). ReDMCSB MOVESENS.C: F0275 C002 at 1405-07; F0276 C002 object
+ * handling at 1763-85; F0272 once-only/event dispatch at 1191-1206; F0267
+ * chained teleporter handling at 469-492. */
+static int dm1_pc34_level11_ruby_key_detour_real(
+    M11_GameViewState *s, unsigned char *fb)
+{
+    if (!s || !fb || s->world.party.mapIndex != 10 ||
+        key_owner_count(s, 0x28a5) != 1 ||
+        key_owner_count(s, 0x2912) != 1 ||
+        key_owner_count(s, 0x28a7) != 1 ||
+        dm1fd_inventory_has_thing(s, 0x28a7) ||
+        !chain_has(s, 10, 22, 19, 0x28a7))
+        return 0;
+
+    unsigned char *lockTarget = &s->world.dungeon->tiles[10].squareData[
+        19 * s->world.dungeon->maps[10].height + 25];
+    unsigned char *eyeTarget = &s->world.dungeon->tiles[10].squareData[
+        21 * s->world.dungeon->maps[10].height + 23];
+    static const int corridorDoors[2][5] = {
+        {138, 16, 28, 15, 28}, {121, 20, 27, 20, 28}
+    };
+    for (int doorStep = 0; doorStep < 2; ++doorStep) {
+        const int *routeDoor = corridorDoors[doorStep];
+        unsigned char *tile = &s->world.dungeon->tiles[10].squareData[
+            routeDoor[1] * s->world.dungeon->maps[10].height + routeDoor[2]];
+        DM1_LATE_REQUIRE(s,
+            dm1fd_walk_with_native_route_combat(s, fb, 10, routeDoor[3], routeDoor[4]) &&
+            dm1fd_face_with_test_refill(s, doorStep == 0 ? 1 : 0) &&
+            s->world.things->doors[routeDoor[0]].button == 1 && (*tile & 7u) == 4u &&
+            click(s, 167, 81),
+            "ordinary rendered button input opens the original Ruby corridor door");
+        for (int wait = 0; wait < 64 && (*tile & 7u); ++wait)
+            DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
+                "native animation opens the Ruby corridor door");
+        DM1_LATE_REQUIRE(s, (*tile & 7u) == 0,
+            "the original corridor door is fully open before traversal");
+    }
+    DM1_LATE_REQUIRE(s, dm1fd_walk_with_native_route_combat(s, fb, 10, 20, 24),
+        "native campaign movement reaches the east face of original Skeleton lock268");
+
+    int keyHero = -1, keySlot = -1;
+    for (int hero = 0; hero < s->world.party.championCount; ++hero)
+        for (int slot = CHAMPION_SLOT_BACKPACK_1;
+             slot <= CHAMPION_SLOT_BACKPACK_17; ++slot)
+            if ((s->world.party.champions[hero].inventory[slot] & 0x3fffu) == 0x28a5) {
+                keyHero = hero;
+                keySlot = slot;
+            }
+    int zoneX = 0, zoneY = 0, zoneW = 0, zoneH = 0;
+    DM1_LATE_REQUIRE(s, keyHero >= 0 && keySlot >= 0 &&
+            dm1heal_open_inventory(s, fb, keyHero) &&
+            dm1heal_click_slot(s, fb, keySlot) &&
+            dm1heal_close_inventory(s, fb, keyHero) &&
+            (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) & 0x3fffu) == 0x28a5 &&
+            dm1fd_face_with_test_refill(s, 3),
+        "ordinary inventory input readies the carried Skeleton Key");
+    M11_GameView_Draw(s, fb, 320, 200);
+    DM1_LATE_REQUIRE(s, M11_GameView_GetD1CWallOrnamentZone(s,
+                &zoneX, &zoneY, &zoneW, &zoneH) &&
+            click(s, zoneX + zoneW / 2, 33 + zoneY + zoneH / 2),
+        "ordinary rendered keyhole input uses the carried Skeleton Key");
+    for (int wait = 0; wait < 16 && !(*lockTarget & 4u); ++wait)
+        DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
+            "native C004 sensor268 opens its original fake-wall target");
+    DM1_LATE_REQUIRE(s, (*lockTarget & 4u) && key_owner_count(s, 0x28a5) == 0 &&
+            key_owner_count(s, 0x2912) == 1,
+        "the real Skeleton Key is consumed by lock268 while Magnifier remains carried");
+
+    DM1_LATE_REQUIRE(s, dm1fd_walk_with_native_route_combat(s, fb, 10, 20, 24),
+        "ordinary movement reaches the Eye144 approach after the Skeleton wall opens");
+    int magHero = -1, magSlot = -1;
+    for (int hero = 0; hero < s->world.party.championCount; ++hero)
+        for (int slot = CHAMPION_SLOT_BACKPACK_1;
+             slot <= CHAMPION_SLOT_BACKPACK_17; ++slot)
+            if ((s->world.party.champions[hero].inventory[slot] & 0x3fffu) == 0x2912) {
+                magHero = hero;
+                magSlot = slot;
+            }
+    DM1_LATE_REQUIRE(s, magHero >= 0 && magSlot >= 0 &&
+            dm1heal_open_inventory(s, fb, magHero) &&
+            dm1heal_click_slot(s, fb, magSlot) &&
+            dm1heal_close_inventory(s, fb, magHero) &&
+            (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) & 0x3fffu) == 0x2912 &&
+            dm1fd_face_with_test_refill(s, 1),
+        "ordinary inventory input readies the authentic Magnifier");
+    M11_GameView_Draw(s, fb, 320, 200);
+    DM1_LATE_REQUIRE(s, M11_GameView_GetD1CWallOrnamentZone(s,
+                &zoneX, &zoneY, &zoneW, &zoneH) &&
+            click(s, zoneX + zoneW / 2, 33 + zoneY + zoneH / 2),
+        "the authentic Magnifier activates Eye144 from its west-face approach");
+    for (int wait = 0; wait < 16 && !(*eyeTarget & 4u); ++wait)
+        DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
+            "native Eye144 opens its fake-wall passage");
+    DM1_LATE_REQUIRE(s, (*eyeTarget & 4u) && key_owner_count(s, 0x2912) == 1 &&
+            dm1gem_store(s, fb) &&
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE,
+        "ordinary inventory input stows the Magnifier before the Ruby alcove pickup");
+    int rubyApproach = dm1fd_walk_with_native_route_combat(s, fb, 10, 21, 23);
+    int rubyFacing = rubyApproach && dm1fd_face_with_test_refill(s, 1);
+    int rubyEntry = rubyFacing && dm1fd_input_with_test_refill(s, M12_MENU_INPUT_UP);
+    fprintf(stderr, "LEVEL11_RUBY entry approached%d faced%d input%d pose%d:%d,%d,d%d pads%02x/%02x/%02x/%02x\n",
+        rubyApproach, rubyFacing, rubyEntry, s->world.party.mapIndex,
+        s->world.party.mapX, s->world.party.mapY, s->world.party.direction,
+        s->world.dungeon->tiles[10].squareData[22 * s->world.dungeon->maps[10].height + 23],
+        s->world.dungeon->tiles[10].squareData[22 * s->world.dungeon->maps[10].height + 22],
+        s->world.dungeon->tiles[10].squareData[22 * s->world.dungeon->maps[10].height + 21],
+        s->world.dungeon->tiles[10].squareData[22 * s->world.dungeon->maps[10].height + 20]);
+    for (int wait = 0; rubyEntry && wait < 16 && !pose(s, 10, 22, 20, 0); ++wait) {
+        DM1_LATE_REQUIRE(s, s->world.party.mapIndex == 10 &&
+                s->world.party.mapX == 22 && s->world.party.mapY >= 20 &&
+                s->world.party.mapY <= 23 && dm1fd_test_refill_idle_tick(s),
+            "native delayed floor-pad HOLD events advance the original Ruby approach chain");
+        fprintf(stderr, "LEVEL11_RUBY approach tick%u pose%d:%d,%d,d%d\n",
+            s->world.gameTick, s->world.party.mapIndex, s->world.party.mapX,
+            s->world.party.mapY, s->world.party.direction);
+    }
+    DM1_LATE_REQUIRE(s, rubyEntry && pose(s, 10, 22, 20, 0),
+        "ordinary entry and delayed native floor-pad events reach the Ruby alcove");
+
+    DM1_LATE_REQUIRE(s, dm1fd_face_with_test_refill(s, 0) &&
+            chain_has(s, 10, 22, 19, 0x28a7),
+        "the original Ruby Key handle is present in its wall alcove before pickup");
+    M11_Dm1FloorItemHostPresentationReceipt rubyReceipt;
+    M11_GameView_Draw(s, fb, 320, 200);
+    M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&rubyReceipt);
+    DM1_LATE_REQUIRE(s, rubyReceipt.valid && !rubyReceipt.floorItemLane &&
+            rubyReceipt.destinationPixelsChanged && rubyReceipt.destinationW > 0 &&
+            rubyReceipt.destinationH > 0 && dm1heal_click(s, fb,
+                rubyReceipt.destinationX + rubyReceipt.destinationW / 2,
+                rubyReceipt.destinationY + rubyReceipt.destinationH / 2) &&
+            (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) & 0x3fffu) == 0x28a7 &&
+            !chain_has(s, 10, 22, 19, 0x28a7) && key_owner_count(s, 0x28a7) == 1 &&
+            s->world.things->sensors[647].sensorType == 0,
+        "rendered alcove pickup retrieves Ruby and retires its once-only removal sensor");
+    unsigned char *rubyReturnPad = &s->world.dungeon->tiles[10].squareData[
+        22 * s->world.dungeon->maps[10].height + 20];
+    for (int wait = 0; wait < 16 && !pose(s, 10, 20, 23, 2); ++wait) {
+        DM1_LATE_REQUIRE(s, s->world.party.mapIndex == 10 &&
+                s->world.party.mapX >= 20 && s->world.party.mapX <= 22 &&
+                s->world.party.mapY >= 20 && s->world.party.mapY <= 23 &&
+                dm1fd_test_refill_idle_tick(s),
+            "native Ruby removal and delayed floor-pad events advance the return chain");
+        fprintf(stderr, "LEVEL11_RUBY return tick%u pose%d:%d,%d,d%d\n",
+            s->world.gameTick, s->world.party.mapIndex, s->world.party.mapX,
+            s->world.party.mapY, s->world.party.direction);
+    }
+    DM1_LATE_REQUIRE(s, s->world.things->sensors[647].sensorType == 0 &&
+            pose(s, 10, 20, 23, 2) &&
+            (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) & 0x3fffu) == 0x28a7 &&
+            key_owner_count(s, 0x28a7) == 1 &&
+            dm1gem_store(s, fb) && dm1fd_inventory_has_thing(s, 0x28a7) &&
+            key_owner_count(s, 0x2912) == 1,
+        "native TP142 opening automatically returns the party with the original Ruby Key");
+    fprintf(stderr, "LEVEL11_RUBY endpoint pose%d:%d,%d,d%d RubyOwners%d MagnifierOwners%d TP142sensor%d pad%02x\n",
+        s->world.party.mapIndex, s->world.party.mapX, s->world.party.mapY,
+        s->world.party.direction, key_owner_count(s, 0x28a7),
+        key_owner_count(s, 0x2912), s->world.things->sensors[647].sensorType,
+        *rubyReturnPad);
+    puts("PASS native Level 11 Skeleton lock, Eye, Ruby alcove pickup and TP142 return");
+    return 1;
+dm1_late_route_fail:
+    return 0;
+}
 
 static int dm1_pc34_late_snake_real(
     M11_GameViewState *s, unsigned char *fb, unsigned short level9RaKey)
@@ -1067,8 +1236,15 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                 for (int wait = 0; wait < 64 && (*exitDoor & 7u); ++wait)
                                     DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
                                         "native animation opens Door137");
-                                DM1_LATE_REQUIRE(s, (*exitDoor & 7u) == 0 &&
-                                        dm1fd_walk_to_square_with_test_refill(s, 10, 24, 29) &&
+                                DM1_LATE_REQUIRE(s, (*exitDoor & 7u) == 0,
+                                    "native Door137 animation opens the main exit corridor");
+                                if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_RUBY_KEY_DETOUR")) {
+                                    DM1_LATE_REQUIRE(s,
+                                        dm1_pc34_level11_ruby_key_detour_real(s, fb),
+                                        "the separate Ruby detour finishes before the Level 12 stair");
+                                    evidence->level11_ruby_key = 1;
+                                }
+                                DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(s, 10, 24, 29) &&
                                         dm1fd_face_with_test_refill(s, 0) &&
                                         dm1fd_input_with_test_refill(s, M12_MENU_INPUT_UP),
                                     "ordinary movement crosses Door137 and enters the original Level 11 exit stair");
