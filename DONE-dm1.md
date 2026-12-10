@@ -6935,3 +6935,25 @@ passage door to be closed before the keyhole click. Controlled map8 start,
 Fire skill and HP/mana cheats remain as documented above. Emerald lock,
 RA Key, moving pits, Master Key and lower-level exit remain unverified in
 this joined route.
+
+
+## 2026-12-10: Level 12 Emerald lock and original RA alcove Key
+
+The recruited-party original-PC34 route now continues from the Emerald Key
+pickup to `(4,22,d3)`, east of wall `(3,22)`. It requires original sensor419,
+C004/data188, once-only SET target `(3,21)`, and closed Door142. Inventory
+UI readies the actual recovered key; rendered keyhole input consumes it.
+The run requires the door to open, sensor retirement, zero remaining key
+owners including monster/container chains, and an empty cursor. Native
+movement enters the opened door square `(3,21)`.
+
+Ordinary movement then reaches `(1,22,d2)`, facing the original north-facing
+RA Key alcove on wall `(1,23)`. Original `0x28a8` must be physically linked
+there, have icon190 and exactly one owner before input. A real alcove render
+receipt supplies the click position; the exact original key must reach the
+cursor and leave the wall chain. Inventory UI stows it, retaining exactly
+one owner. Registered as `m11_dm1_pc34_campaign_level12_ra_key_real`; the
+Debug original-media run exited 0. Controlled map8 starting pose/Fire skill,
+HP/mana refills and other preceding test-cheat limitations remain. This is
+not Master Key progression, return-to-Firestaff completion or whole-game
+parity.

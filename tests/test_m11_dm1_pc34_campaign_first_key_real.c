@@ -1030,6 +1030,7 @@ int main(void)
     int topazKeyVerified = 0;
     int topazLockVerified = 0;
     int emeraldKeyVerified = 0;
+    int level12RaKeyVerified = 0;
     int level10KeyBVerified = 0;
     int level10EastPlateVerified = 0;
     int level10ZoooomVerified = 0;
@@ -5729,6 +5730,64 @@ int main(void)
                                                                     "original death/drop and rendered pickup transfer the unique Emerald Key into inventory");
                                                                 puts("PASS campaign defeats original Armour20 and recovers its Emerald Key");
                                                                 emeraldKeyVerified = 1;
+                                                                if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_RA_KEY_ROUTE")) {
+                                                                    REQUIRE(dm1fd_walk_with_native_route_combat(&state, frame, 11, 4, 22) &&
+                                                                            dm1fd_face_with_test_refill(&state, 3),
+                                                                        "ordinary movement reaches the east face of the Emerald lock");
+                                                                    struct DungeonSensor_Compat *emeraldLock = &state.world.things->sensors[419];
+                                                                    unsigned char *emeraldDoor = &state.world.dungeon->tiles[11].squareData[
+                                                                        3 * state.world.dungeon->maps[11].height + 21];
+                                                                    REQUIRE(chain_has(&state, 11, 3, 22, 0x4da3u) &&
+                                                                            emeraldLock->sensorType == 4 && emeraldLock->sensorData == 188 &&
+                                                                            emeraldLock->onceOnly && emeraldLock->effect == 0 &&
+                                                                            emeraldLock->targetMapX == 3 && emeraldLock->targetMapY == 21 &&
+                                                                            (*emeraldDoor >> 5) == DUNGEON_ELEMENT_DOOR && (*emeraldDoor & 7u) == 4,
+                                                                        "original Emerald sensor419 targets the closed original Door142");
+                                                                    int emeraldHero = -1, emeraldSlot = -1;
+                                                                    for (int h = 0; h < state.world.party.championCount; ++h)
+                                                                        for (int slot = CHAMPION_SLOT_BACKPACK_1; slot <= CHAMPION_SLOT_BACKPACK_17; ++slot)
+                                                                            if ((state.world.party.champions[h].inventory[slot] & 0x3fffu) == 0x2898) {
+                                                                                emeraldHero = h;
+                                                                                emeraldSlot = slot;
+                                                                            }
+                                                                    REQUIRE(emeraldHero >= 0 && emeraldSlot >= 0 &&
+                                                                            dm1heal_open_inventory(&state, frame, emeraldHero) &&
+                                                                            dm1heal_click_slot(&state, frame, emeraldSlot) &&
+                                                                            dm1heal_close_inventory(&state, frame, emeraldHero) &&
+                                                                            M11_GameView_GetD1CWallOrnamentZone(&state, &zoneX, &zoneY, &zoneW, &zoneH) &&
+                                                                            click(&state, zoneX + zoneW / 2, 33 + zoneY + zoneH / 2),
+                                                                        "ordinary inventory and rendered keyhole input use the recovered Emerald Key");
+                                                                    for (int wait = 0; wait < 64 && (*emeraldDoor & 7u); ++wait)
+                                                                        REQUIRE(dm1fd_test_refill_idle_tick(&state), "native Emerald SET opens its passage door");
+                                                                    REQUIRE((*emeraldDoor & 7u) == 0 && emeraldLock->sensorType == 0 &&
+                                                                            dm1cavern_owners(&state, 0x2898) == 0 &&
+                                                                            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE &&
+                                                                            dm1fd_walk_with_native_route_combat(&state, frame, 11, 3, 21),
+                                                                        "Emerald Key is consumed once and ordinary movement crosses its opened original door");
+                                                                    puts("PASS campaign consumes original Emerald Key and crosses Door142");
+                                                                    REQUIRE(chain_has(&state, 11, 1, 23, 0x28a8) &&
+                                                                            M11_GameView_GetObjectIconIndexForThing(&state, 0x28a8) == 190 &&
+                                                                            dm1cavern_owners(&state, 0x28a8) == 1 &&
+                                                                            dm1fd_walk_with_native_route_combat(&state, frame, 11, 1, 22) &&
+                                                                            dm1fd_face_with_test_refill(&state, 2),
+                                                                        "ordinary movement reaches the original RA Key on its north alcove face");
+                                                                    M11_Dm1FloorItemHostPresentationReceipt level12RaReceipt;
+                                                                    M11_GameView_Draw(&state, frame, 320, 200);
+                                                                    M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&level12RaReceipt);
+                                                                    REQUIRE(level12RaReceipt.valid && !level12RaReceipt.floorItemLane &&
+                                                                            dm1heal_click(&state, frame,
+                                                                                level12RaReceipt.destinationX + level12RaReceipt.destinationW / 2,
+                                                                                level12RaReceipt.destinationY + level12RaReceipt.destinationH / 2) &&
+                                                                            (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x28a8 &&
+                                                                            !chain_has(&state, 11, 1, 23, 0x28a8) &&
+                                                                            dm1cavern_owners(&state, 0x28a8) == 1 &&
+                                                                            dm1gem_store(&state, frame) &&
+                                                                            dm1fd_inventory_has_thing(&state, 0x28a8) &&
+                                                                            dm1cavern_owners(&state, 0x28a8) == 1,
+                                                                        "rendered original alcove pickup and inventory UI carry the unique original Level12 RA Key");
+                                                                    puts("PASS campaign recovers original Level12 RA Key after the Emerald lock");
+                                                                    level12RaKeyVerified = 1;
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -7720,6 +7779,10 @@ int main(void)
     puts("PASS cheated PC34 stair traversal through final map");
     result = 0;
 done:
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_RA_KEY_ROUTE") && !level12RaKeyVerified) {
+        fprintf(stderr, "FAIL requested Level12 RA Key route did not reach its mandatory endpoint\n");
+        result = 1;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_EMERALD_KEY_ROUTE") && !emeraldKeyVerified) {
         fprintf(stderr, "FAIL requested Emerald Key route did not reach its mandatory endpoint\n");
         result = 1;

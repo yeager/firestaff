@@ -6541,6 +6541,33 @@ coverage joined to the earlier natural campaign.
 
 The subsequent native run defeats original Armour20 with IAIDO’s Katana
 and recovers its original Emerald Key `0x2898` with exactly one owner.
-Continue from that pickup: Emerald lock, RA Key, moving-pit crossing,
-Master Key and the ordinary lower-level exit still need joined native
+The subsequent native run consumes that Emerald Key in sensor419, crosses
+Door142 and recovers original Level12 RA Key `0x28a8` from its alcove using
+rendered input. Continue with the remaining switches, moving-pit crossing,
+Master Key and ordinary lower-level exit; those still need joined native
 runtime evidence.
+
+
+### Source route beyond the Level 12 keys (runtime evidence still required)
+
+[DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
+and [Greatstone PC34 map12](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_12.html)
+place the Master Key in the east-facing alcove at map11 `(11,12)`, approached
+from `(12,12,d3)`, after the moving-pit crossing. The original object is
+`0x6913` (identity `0x2913`, icon191), following inactive sensor654; the
+inactive sensor is not evidence that the alcove pickup is unavailable.
+Verify actual rendered pickup and retain unique ownership.
+
+The ordinary northern down stair is map11 `(10,12)`. ReDMCSB MOVESENS.C
+F0267:631-647 and DUNGEON.C F0154 map its absolute position to map12 stair
+`(5,2)`, with expected post-stair party arrival `(5,3,d0)`. This is source
+mapping, not a joined runtime pass. Stair movement itself has no Master Key
+inventory gate; collecting that key is required for later Firestaff progress.
+
+The walkthrough then returns through the Skeleton staircase to the Tomb of
+the Firestaff: verify three original RA Keys, the Ruby Key and Master Key
+before claiming that route. The current controlled map8 start does not prove
+ownership of the earlier RA Keys or Ruby Key. Join the earlier natural
+campaign or collect the actual remaining originals through native travel;
+do not inject replacement inventory. The carried Magnifier's Ruby Key
+puzzle and these return-route locks still need joined original-media proof.
