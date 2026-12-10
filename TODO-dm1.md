@@ -6543,9 +6543,11 @@ The subsequent native run defeats original Armour20 with IAIDO’s Katana
 and recovers its original Emerald Key `0x2898` with exactly one owner.
 The subsequent native run consumes that Emerald Key in sensor419, crosses
 Door142 and recovers original Level12 RA Key `0x28a8` from its alcove using
-rendered input. Continue with the remaining switches, moving-pit crossing,
-Master Key and ordinary lower-level exit; those still need joined native
-runtime evidence.
+rendered input. The next joined run verifies green sensor115 closing its
+originally open fake wall, then the red C001 bank opening Door115, closing
+Door117 and starting the original two-ticks-per-position pit cycle. The
+live pit crossing, Master Key and ordinary lower-level exit still need
+joined native runtime evidence.
 
 
 ### Source route beyond the Level 12 keys (runtime evidence still required)
@@ -6571,3 +6573,38 @@ ownership of the earlier RA Keys or Ruby Key. Join the earlier natural
 campaign or collect the actual remaining originals through native travel;
 do not inject replacement inventory. The carried Magnifier's Ruby Key
 puzzle and these return-route locks still need joined original-media proof.
+
+
+### Preserve the earlier natural campaign when joining late-game coverage
+
+The natural `dm1_pc34_floor_descend_real(&state, 7)` handoff reaches map8
+with the genuinely recruited party and earlier inventory. Its
+`LEVEL9_AXE_RUSTER` continuation already equips the original map3 Axe via
+inventory input and fights original Ruster57; LONG/TO_D continue through
+B/C and D/E. Extract/reuse that live-state continuation when joining the
+late-game route. Do not enter `CHEAT_RUSTER_ROUTE`, recreate champions,
+replace inventory, reset living groups or assign a new party pose.
+`dm1_pc34_map2_time_essence_route_real` and map3 arrival already check unique
+original RA Key `0x28fe` ownership. Preserve that existing evidence and item
+through the join, alongside the original Axe and living map8 groups.
+
+### Source details for the remaining Level 11 Ruby Key detour
+
+Bounded in-memory original-PC34 data and
+[Greatstone map11](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_11.html)
+identify Skeleton lock268 (C004/data183) on map10 wall `(19,24)`, east face,
+targeting fake wall `(19,25)`. Sensor221/data176 at `(9,5)` is the already
+verified Clockwise Iron Key lock, not this Skeleton lock. From corridor
+`(20,24)`, turn west for lock268 and east for Eye144 on wall `(21,24)`.
+Eye144 is C002/data193, once-only SET target fake wall `(21,23)`, accepting
+the original carried Magnifier `0x2912`. Verify these front-wall input poses
+natively; static topology is not a rendered interaction pass.
+
+Teleporter138 at `(22,23)` targets `(22,22)` on the same map. Original Ruby
+Key is `0xa8a7` (identity `0x28a7`, icon189), south-facing on wall `(22,19)`;
+co-located C002 sensor647/data189 targets `(22,20)`. Verify actual wall
+pickup, the return teleporter's activation, unique Ruby ownership and its
+later original lock. The earlier RA Key is original `0xe8fe` (identity
+`0x28fe`, icon190), west-facing on map2 wall `(28,30)`, approached from
+`(27,30,d1)`; its raw type byte `0x97` contains subtype23 plus doNotDiscard.
+These source details do not close the joined return-to-Firestaff route.

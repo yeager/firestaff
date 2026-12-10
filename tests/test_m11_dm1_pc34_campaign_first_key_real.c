@@ -897,11 +897,13 @@ static int dm1fd_kill_nonmaterial_with_native_des_ew(M11_GameViewState *s,
 {
     return dm1fd_kill_group_with_native_spell(s, fb, map, gi, 0);
 }
+static int dm1fd_topaz_armour_lethal_melee_seen;
 static int dm1fd_kill_group_with_native_melee(M11_GameViewState *s,
                                              unsigned char *fb, int map, int gi)
 {
     if (!s || !fb || gi < 0 || gi >= s->world.things->groupCount) return 0;
     struct DungeonGroup_Compat *group = &s->world.things->groups[gi];
+    const int originalCreatureType = group->creatureType;
     fprintf(stderr, "DM1_MELEE_BEGIN group%d map%d party%d,%d,d%d count%d\n",
         gi, map, s->world.party.mapX, s->world.party.mapY,
         s->world.party.direction, s->world.party.championCount);
@@ -975,10 +977,15 @@ static int dm1fd_kill_group_with_native_melee(M11_GameViewState *s,
         size_t count = DM1_RuntimeEventReceiptsSince_Compat(&s->world, &cursor,
             receipts, DM1_RUNTIME_EVENT_RECEIPT_CAPACITY, &dropped);
         for (size_t i = 0; i < count; ++i)
-            if (receipts[i].kind == DM1_RUNTIME_EVENT_PLAYER_ATTACK)
+            if (receipts[i].kind == DM1_RUNTIME_EVENT_PLAYER_ATTACK) {
                 fprintf(stderr, "DM1_MELEE_RECEIPT group%d damage%d HP%d->%d outcome%d\n",
                     receipts[i].groupIndex, receipts[i].damage, receipts[i].hpBefore,
                     receipts[i].hpAfter, receipts[i].outcome);
+                if (!dropped && map == 11 && gi == 54 &&
+                    originalCreatureType == CREATURE_TYPE_ANIMATED_ARMOUR &&
+                    receipts[i].groupIndex == gi && receipts[i].hpBefore > 0 && receipts[i].hpAfter == 0)
+                    dm1fd_topaz_armour_lethal_melee_seen = 1;
+            }
         if (!dm1fd_test_refill_idle_tick(s)) return 0;
     }
     return !group->health[0] && locate_group(s, gi, NULL, NULL, NULL) != map;
@@ -1005,6 +1012,9 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
             dm1fd_kill_nonmaterial_with_native_des_ew(s, fb, map, blocker) :
             type == CREATURE_TYPE_WIZARD_EYE ?
                 dm1fd_kill_group_with_native_spell(s, fb, map, blocker, 1) :
+            (type == CREATURE_TYPE_ANIMATED_ARMOUR &&
+             getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) ?
+                dm1fd_kill_group_with_native_melee(s, fb, map, blocker) :
                 dm1fd_kill_group_with_practiced_fireball(s, fb, map, blocker);
         if (!defeated && type == CREATURE_TYPE_WIZARD_EYE)
             defeated = dm1fd_kill_group_with_native_melee(s, fb, map, blocker);
@@ -1031,6 +1041,8 @@ int main(void)
     int topazLockVerified = 0;
     int emeraldKeyVerified = 0;
     int level12RaKeyVerified = 0;
+    int level12GreenButtonVerified = 0;
+    int level12PitCycleVerified = 0;
     int level10KeyBVerified = 0;
     int level10EastPlateVerified = 0;
     int level10ZoooomVerified = 0;
@@ -1041,6 +1053,13 @@ int main(void)
     int level12TopazSwitchVerified = 0;
     M11_GameView_Init(&state);
     REQUIRE(M11_GameView_StartDm1(&state, archive), "startup");
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_GREEN_BUTTON_ROUTE")) {
+        const struct DungeonSensor_Compat *sensor = &state.world.things->sensors[115];
+        fprintf(stderr, "LEVEL12_GREEN_INITIAL sensor115 type%d once%d effect%d value%d target%d,%d chain%d wall%02x\n",
+            sensor->sensorType, sensor->onceOnly, sensor->effect, sensor->value,
+            sensor->targetMapX, sensor->targetMapY, chain_has(&state, 11, 21, 7, 0x0c73u),
+            state.world.dungeon->tiles[11].squareData[24 * state.world.dungeon->maps[11].height + 9]);
+    }
     if (getenv("FIRESTAFF_TEST_DM1_HOC_MIRROR_CENSUS")) {
         /* Read-only source-media scan. ReDMCSB REVIVE.C F0280/F0282 binds
          * the front C127 mirror candidate to the real Hall-of-Champions pose. */
@@ -5656,10 +5675,16 @@ int main(void)
                                                     if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) {
                                                         REQUIRE(dm1fd_walk_with_native_route_combat(&state, frame, 11, 19, 23),
                                                             "ordinary movement returns to the opened Topaz room");
-                                                        REQUIRE(dm1fd_pursue_group_with_test_refill(&state, 11, 54),
-                                                            "ordinary movement reaches the Topaz-room Armour's live position");
-                                                        REQUIRE(dm1fd_kill_group_with_native_melee(&state, frame, 11, 54),
-                                                            "ordinary native melee defeats the original Topaz-room Animated Armour");
+                                                        if (state.world.things->groups[54].health[0]) {
+                                                            REQUIRE(state.world.things->groups[54].creatureType == CREATURE_TYPE_ANIMATED_ARMOUR &&
+                                                                    dm1fd_pursue_group_with_test_refill(&state, 11, 54) &&
+                                                                    dm1fd_kill_group_with_native_melee(&state, frame, 11, 54),
+                                                                "ordinary movement and melee defeat the original Topaz-room Animated Armour");
+                                                        }
+                                                        REQUIRE(dm1fd_topaz_armour_lethal_melee_seen &&
+                                                                !state.world.things->groups[54].health[0] &&
+                                                                locate_group(&state, 54, NULL, NULL, NULL) < 0,
+                                                            "a native lethal melee receipt and physical removal prove the original Topaz-room Armour defeat");
                                                         REQUIRE(dm1fd_recover_floor_item(&state, frame, 11, 0x2897) &&
                                                                 dm1fd_inventory_has_thing(&state, 0x2897) &&
                                                                 key_owner_count(&state, 0x2897) == 1,
@@ -5775,6 +5800,8 @@ int main(void)
                                                                     M11_GameView_Draw(&state, frame, 320, 200);
                                                                     M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&level12RaReceipt);
                                                                     REQUIRE(level12RaReceipt.valid && !level12RaReceipt.floorItemLane &&
+                                                                            level12RaReceipt.destinationPixelsChanged &&
+                                                                            level12RaReceipt.destinationW > 0 && level12RaReceipt.destinationH > 0 &&
                                                                             dm1heal_click(&state, frame,
                                                                                 level12RaReceipt.destinationX + level12RaReceipt.destinationW / 2,
                                                                                 level12RaReceipt.destinationY + level12RaReceipt.destinationH / 2) &&
@@ -5787,6 +5814,111 @@ int main(void)
                                                                         "rendered original alcove pickup and inventory UI carry the unique original Level12 RA Key");
                                                                     puts("PASS campaign recovers original Level12 RA Key after the Emerald lock");
                                                                     level12RaKeyVerified = 1;
+                                                                    if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_GREEN_BUTTON_ROUTE")) {
+                                                                        REQUIRE(dm1fd_walk_with_native_route_combat(&state, frame, 11, 21, 6) &&
+                                                                                dm1fd_face_with_test_refill(&state, 2),
+                                                                            "ordinary movement reaches the north face of the original green button");
+                                                                        struct DungeonSensor_Compat *greenButton = &state.world.things->sensors[115];
+                                                                        unsigned char *greenWall = &state.world.dungeon->tiles[11].squareData[
+                                                                            24 * state.world.dungeon->maps[11].height + 9];
+                                                                        fprintf(stderr, "LEVEL12_GREEN_BEFORE type%d once%d effect%d value%d target%d,%d chain%d wall%02x pose%d,%d,d%d\n",
+                                                                            greenButton->sensorType, greenButton->onceOnly, greenButton->effect, greenButton->value,
+                                                                            greenButton->targetMapX, greenButton->targetMapY,
+                                                                            chain_has(&state, 11, 21, 7, 0x0c73u), *greenWall,
+                                                                            state.world.party.mapX, state.world.party.mapY, state.world.party.direction);
+                                                                        REQUIRE(chain_has(&state, 11, 21, 7, 0x0c73u) &&
+                                                                                greenButton->sensorType == 1 && !greenButton->onceOnly &&
+                                                                                greenButton->effect == 2 && greenButton->value == 1 &&
+                                                                                greenButton->targetMapX == 24 && greenButton->targetMapY == 9 &&
+                                                                                (*greenWall >> 5) == DUNGEON_ELEMENT_FAKEWALL && (*greenWall & 4u) != 0,
+                                                                            "original green C001 sensor115 targets the originally open trick wall at 24,9");
+                                                                        REQUIRE(M11_GameView_GetD1CWallOrnamentZone(&state, &zoneX, &zoneY, &zoneW, &zoneH) &&
+                                                                                click(&state, zoneX + zoneW / 2, 33 + zoneY + zoneH / 2),
+                                                                            "ordinary rendered wall input presses the original green button once");
+                                                                        for (int wait = 0; wait < 16 && (*greenWall & 4u); ++wait)
+                                                                            REQUIRE(dm1fd_test_refill_idle_tick(&state), "native green-button toggle closes its originally open target");
+                                                                        REQUIRE((*greenWall >> 5) == DUNGEON_ELEMENT_FAKEWALL &&
+                                                                                (*greenWall & 4u) == 0 && greenButton->sensorType == 1 &&
+                                                                                !dm1fd_plan_square(&state, 11, 24, 9, NULL, 1) &&
+                                                                                dm1fd_walk_with_native_route_combat(&state, frame, 11, 24, 8) &&
+                                                                                dm1fd_inventory_has_thing(&state, 0x28a8) &&
+                                                                                dm1cavern_owners(&state, 0x28a8) == 1,
+                                                                            "the closed target blocks movement while the original northern corridor remains reachable with the RA Key");
+                                                                        puts("PASS campaign presses green sensor115 and closes its original trick wall");
+                                                                        level12GreenButtonVerified = 1;
+                                                                        if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_PIT_CYCLE_ROUTE")) {
+                                                                            unsigned char *rearDoor = &state.world.dungeon->tiles[11].squareData[
+                                                                                16 * state.world.dungeon->maps[11].height + 9];
+                                                                            unsigned char *pitDoor = &state.world.dungeon->tiles[11].squareData[
+                                                                                18 * state.world.dungeon->maps[11].height + 10];
+                                                                            REQUIRE((*rearDoor >> 5) == DUNGEON_ELEMENT_DOOR && (*rearDoor & 7u) == 0 &&
+                                                                                    (*pitDoor >> 5) == DUNGEON_ELEMENT_DOOR && (*pitDoor & 7u) == 4 &&
+                                                                                    dm1fd_walk_with_native_route_combat(&state, frame, 11, 16, 9) &&
+                                                                                    dm1fd_walk_with_native_route_combat(&state, frame, 11, 18, 9) &&
+                                                                                    dm1fd_face_with_test_refill(&state, 1),
+                                                                                "ordinary movement crosses the initially open rear door and reaches the west face of the pit controls");
+                                                                            struct DungeonSensor_Compat *seed = &state.world.things->sensors[332];
+                                                                            struct DungeonSensor_Compat *rotation = &state.world.things->sensors[341];
+                                                                            struct DungeonSensor_Compat *front = &state.world.things->sensors[342];
+                                                                            struct DungeonSensor_Compat *rear = &state.world.things->sensors[343];
+                                                                            REQUIRE(chain_has(&state, 11, 19, 9, 0xcd4cu) &&
+                                                                                    chain_has(&state, 11, 19, 9, 0xcd55u) &&
+                                                                                    chain_has(&state, 11, 19, 9, 0xcd56u) &&
+                                                                                    chain_has(&state, 11, 19, 9, 0xcd57u) &&
+                                                                                    seed->sensorType == 1 && seed->onceOnly && seed->effect == 1 && seed->value == 1 &&
+                                                                                    !seed->localEffect && seed->targetMapX == 19 && seed->targetMapY == 11 &&
+                                                                                    rotation->sensorType == 1 && rotation->onceOnly && rotation->localEffect && rotation->localMultiple == 1 &&
+                                                                                    front->sensorType == 1 && front->onceOnly && front->effect == 0 &&
+                                                                                    front->targetMapX == 18 && front->targetMapY == 10 &&
+                                                                                    rear->sensorType == 1 && rear->onceOnly && rear->effect == 1 &&
+                                                                                    rear->targetMapX == 16 && rear->targetMapY == 9,
+                                                                                "four original C001 controls seed the pit bank, rotate their local chain, open the front door and close the rear door");
+                                                                            REQUIRE(M11_GameView_GetD1CWallOrnamentZone(&state, &zoneX, &zoneY, &zoneW, &zoneH) &&
+                                                                                    click(&state, zoneX + zoneW / 2, 33 + zoneY + zoneH / 2),
+                                                                                "one ordinary rendered red-button click activates the four original west-face controls");
+                                                                            for (int wait = 0; wait < 64 &&
+                                                                                 ((*pitDoor & 7u) != 0 || (*rearDoor & 7u) != 4); ++wait)
+                                                                                REQUIRE(dm1fd_test_refill_idle_tick(&state), "native front/rear door effects advance after the pit-control click");
+                                                                            REQUIRE((*pitDoor & 7u) == 0 && (*rearDoor & 7u) == 4 &&
+                                                                                    seed->sensorType == 0 && rotation->sensorType == 0 &&
+                                                                                    front->sensorType == 0 && rear->sensorType == 0,
+                                                                                "the once-only controls retire, front Door115 opens and rear Door117 closes");
+                                                                            static const int movingPits[4][2] = {{15,11},{16,11},{16,12},{15,12}};
+                                                                            unsigned seen = 0, firstCycle[8] = {0};
+                                                                            for (int sample = 0; sample < 16; ++sample) {
+                                                                                unsigned mask = 0;
+                                                                                for (int pit = 0; pit < 4; ++pit) {
+                                                                                    unsigned char square = state.world.dungeon->tiles[11].squareData[
+                                                                                        movingPits[pit][0] * state.world.dungeon->maps[11].height + movingPits[pit][1]];
+                                                                                    REQUIRE((square >> 5) == DUNGEON_ELEMENT_PIT, "the four original moving-pit squares retain their pit type");
+                                                                                    if (square & 8u) mask |= 1u << pit;
+                                                                                }
+                                                                                fprintf(stderr, "LEVEL12_PIT_CYCLE sample%d tick%u mask%x\n", sample, state.world.gameTick, mask);
+                                                                                REQUIRE(mask && !(mask & (mask - 1)), "the native pit-bank output keeps exactly one of the four pits open");
+                                                                                if (sample < 8) firstCycle[sample] = mask;
+                                                                                else REQUIRE(mask == firstCycle[sample - 8], "native feedback repeats the original eight-tick pit cycle");
+                                                                                seen |= mask;
+                                                                                REQUIRE(dm1fd_test_refill_idle_tick(&state), "native C005 feedback and delayed pit events continue normally");
+                                                                            }
+                                                                            /* ReDMCSB TIMELINE.C F0248:1268-1309 advances the
+                                                                             * gate's Gray masks 0,1,3,2. Original C005 rows337-340
+                                                                             * map those to NW,NE,SE,SW, each for two ticks. */
+                                                                            static const unsigned expectedPitCycle[8] = {1,1,2,2,4,4,8,8};
+                                                                            int phaseMatched = 0;
+                                                                            for (int offset = 0; offset < 8; ++offset) {
+                                                                                int match = 1;
+                                                                                for (int sample = 0; sample < 8; ++sample)
+                                                                                    if (firstCycle[sample] != expectedPitCycle[(offset + sample) & 7]) match = 0;
+                                                                                phaseMatched |= match;
+                                                                            }
+                                                                            REQUIRE(phaseMatched, "the original one-open pit rotates NW, NE, SE, SW with two ticks per position");
+                                                                            REQUIRE(seen == 15u && dm1fd_inventory_has_thing(&state, 0x28a8) &&
+                                                                                    dm1cavern_owners(&state, 0x28a8) == 1,
+                                                                                "all four native pit phases were observed while retaining the unique original RA Key");
+                                                                            puts("PASS campaign red button opens Door115, closes Door117 and starts the original moving-pit cycle");
+                                                                            level12PitCycleVerified = 1;
+                                                                        }
+                                                                    }
                                                                 }
                                                             }
                                                         }
@@ -7779,6 +7911,14 @@ int main(void)
     puts("PASS cheated PC34 stair traversal through final map");
     result = 0;
 done:
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_PIT_CYCLE_ROUTE") && !level12PitCycleVerified) {
+        fprintf(stderr, "FAIL requested Level12 pit-cycle route did not reach its mandatory endpoint\n");
+        result = 1;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_GREEN_BUTTON_ROUTE") && !level12GreenButtonVerified) {
+        fprintf(stderr, "FAIL requested Level12 green-button route did not reach its mandatory endpoint\n");
+        result = 1;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_RA_KEY_ROUTE") && !level12RaKeyVerified) {
         fprintf(stderr, "FAIL requested Level12 RA Key route did not reach its mandatory endpoint\n");
         result = 1;

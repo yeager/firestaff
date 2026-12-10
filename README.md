@@ -43,7 +43,7 @@ is a narrower result than completing the original game.
 
 | Game | Verified scope | Main remaining work |
 |---|---|---|
-| Dungeon Master | Native startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS; current natural DOS PC34 campaign reaches Level 9, opens Door97 and retrieves and reads its original Lightning Bolt scroll. | Solve Level 9's Ruster/gem/pit route, finish the campaign and verify the FUSE-to-ending handoff, saves and remaining edition parity. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
+| Dungeon Master | Native startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS; current natural DOS PC34 campaign reaches Level 9, opens Door97 and retrieves and reads its original Lightning Bolt scroll. Separate staged tests with real recruits and survival cheats reach Level 12 moving-pit controls. | Join that staged route to the natural campaign, solve Level 9's Ruster/gem/pit route, finish the campaign and verify the FUSE-to-ending handoff, saves and remaining edition parity. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
 | Chaos Strikes Back | Bounded Atari ST, Amiga and FM Towns startup/runtime routes using their own original data; selected native viewport, object and actuator behavior. | Complete campaign, rendering, audio and edition-specific gameplay verification. [CSB work](TODO-csb.md), [verified results](DONE-csb.md). |
 | Dungeon Master II: Skullkeep | DOS, Amiga, FM Towns and Macintosh startup plus selected runtime routes; source-backed dungeon and save-data parsing. | Complete live command-panel and magic-map integration, combat and campaign/presentation parity. [DM2 work](TODO-dm2.md), [verified results](DONE-dm2.md). |
 | Dungeon Master Nexus | Saturn disc/resource parsing and bounded rendering of authentic title planes. | Native title/menu composition and the playable dungeon handoff remain gated. [Nexus work](TODO-nexus.md), [verified results](DONE-nexus.md). |
@@ -51,12 +51,18 @@ is a narrower result than completing the original game.
 
 Recent verified DM1 work includes:
 
+- A staged original-PC34 route recruits CHANI/IAIDO/WUUF through mirror input
+  and tests Level 9–12 with controlled starting pose/Fire skill and HP/mana
+  cheats. It recovers the original Topaz, Emerald and Level12 RA Keys,
+  uses the Topaz and Emerald locks and verifies the red button's doors and the
+  eight-tick cycle of moving pits. The actual pit crossing, Master Key, return to Firestaff and
+  natural-campaign join remain open. See [verified scope](DONE-dm1.md).
 - Natural DOS PC34 play continues through map7's Solid lock and map8 arrival.
   On Level 9 it recovers with Lo Vi, opens the west-side Door97 using its real
   button, crosses into the pocket and picks up, reads and stores the original
   `LIGHTNING BOLT / OH KATH RA` scroll. A real WUUF Poison Bolt reaches
   Ruster's square but causes no measured HP loss. Ruster and the onward route
-  remain unresolved; see [campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
+  remain unresolved in this natural run; see [campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
 - Native PC34 FUSE HNM creation, Chaos escape and physical continuation,
   plus authenticated projectile/creature/explosion type ordering with reciprocal
   C14 event indices. Focused Release and sanitizer controls pass for both
@@ -108,6 +114,7 @@ The public and experimental routes have different verification boundaries:
 | Preceding native F0266 snapshot (`5055d1499e`) | Completes Time, Teowand with native Ghost C25 death, western food, Door55 crushing, prisoner release and native map4 arrival at T27154 with HP53/41/40 and no poison. All four released Worms, 12 new-map active groups and 26 retained-item owners pass the entry census. | The Bow shortcut returns to map3 and stops at `(5,10,E)`, T27214, behind Worm33 at `(6,10)`. Bow, Mirror, map5, full campaign and natural ending remain open. See [current evidence](docs/dm1/prisoner_antivenin_native_campaign.md). |
 | Earlier native event-order snapshot (`9cfbb81ce`) | Completes Creature Cavern, Gem, Ra, Time's fourth Gold, map3 arrival, first supplies and first Gold/gate. | Stopped at a blocked southern Worm approach at T24650, map3 `(9,28,N)`, HP53/64/40. This predates the F0266 source-impact correction. See [route evidence](docs/dm1/time_eastern_lure_campaign.md). |
 | Earlier public integrated PC34 snapshot | Uses real input to lure the Trolins, recover the fourth Gold, enter map 3, reach Teowand and western food, and release the prisoner with source-owned food and monster lifetimes. | Predates the native event-order correction. Made actual Worm contact and completed the northern lure, then stopped at tick 26492 at `(4,6,E)` behind other living Worms. This does not verify the current runtime. |
+| Staged PC34 Level 9–12 route | Original mirror recruitment of CHANI/IAIDO/WUUF, both Keys of B, Skeleton Key, Magnifier, Clockwise, Cross Key, Topaz and Emerald keys and locks, Level12 RA alcove pickup, green toggle and moving-pit control doors/cycle. | Controlled map8 starting pose/Fire skill, HP/mana refills and earlier conditional group125 cleanup apply. This is not an uninterrupted HoC campaign. The live pit crossing, Master Key, return to Firestaff and ending remain open. See [verified results](DONE-dm1.md) and [remaining work](TODO-dm1.md). |
 | Current working-branch natural PC34 run | Reaches map7 and opens the Solid-key door, then arrives on map8 `(12,26,d2)` at T31218. Natural Lo Vi recovery raises CHANI to 18 HP. It crosses the fake wall `(8,30)`, opens Door97 from its real D1C button, crosses to `(10,23)`, and picks up, reads through the held inventory eye, and stores the original scroll `0x9c0d` with text `LIGHTNING BOLT / OH KATH RA.` The replay exits 0. | CHANI/IAIDO/WUUF have Air skill `4/1/1` and mana `10/8/22`; Lo-power Lightning needs Air 5 and 17 mana, so no cast or Ruster damage is verified. The eastern Door133, gem/pit sequence, map9–14 and ending remain open. Save/audio/presentation parity remain open. Original PC34 DOS data is read locally from the v34 ZIP. See [current campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md). |
 | Earlier private native-runtime experiment | Defeats the real map-4 Swamp Slime, solves the Riddle Room and recovers the northern grave’s second Iron key. A later source floor-row fix allows the actual paid Fireball that previously failed to link. | v21 stopped at tick 31555 at `(19,20,W)`, HP53/93/49, with a live Eye blocking the southern-grave approach. This frozen run predates the current working-branch route. |
 | Historical public-input replay (`893516026`) | Reached map 5 after the Riddle Room, three Iron Key locks and the timed Solid Key/Corn route. | This older result does not verify the current runtime. |

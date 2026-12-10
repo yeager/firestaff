@@ -6957,3 +6957,42 @@ Debug original-media run exited 0. Controlled map8 starting pose/Fire skill,
 HP/mana refills and other preceding test-cheat limitations remain. This is
 not Master Key progression, return-to-Firestaff completion or whole-game
 parity.
+
+
+## 2026-12-10: Level 12 green toggle and moving-pit controls
+
+The recruited-party route now handles Animated Armour with ordinary native
+melee rather than repeatedly casting ineffective Fireball. Original
+Animated Armour group62 is defeated on the path to the green button. Topaz Armour54
+may be encountered during normal approach; its endpoint now requires an
+actual lethal PLAYER_ATTACK receipt for map11/group54/original creature18,
+no lost receipts, zero HP and physical group removal. The Level12 RA Key
+pickup additionally requires a positive-size alcove render receipt with
+actual changed destination pixels.
+
+At `(21,6,d2)`, rendered input activates original repeatable C001 sensor115
+on north-facing wall `(21,7)`. Its target `(24,9)` starts as `0xc4`, an OPEN
+fake wall. The test requires the native toggle to close it to `0xc0`, keep
+that square impassable and allow ordinary travel to `(24,8)` with the RA
+Key. Earlier planning that this button opens the wall was incorrect.
+Registered as `m11_dm1_pc34_campaign_level12_green_button_real`.
+
+The joined route crosses initially open Door117 `(16,9)` and reaches
+`(18,9,d1)`. A single rendered wall click at `(19,9)` triggers the four
+original west-face C001 sensors: 332 CLEARs the gate bank `(19,11)`, 341
+queues local CLEAR rotation, 342 SET-opens front Door115 `(18,10)`, and 343
+CLEAR-closes rear Door117. All four once-only sensors must retire and both
+doors must reach their expected final states. ReDMCSB MOVESENS.C F0276
+processes all matching wall-cell sensors, not four separately selectable
+visual buttons.
+
+Sixteen consecutive native game ticks then require exactly one open pit
+among `(15,11)`, `(16,11)`, `(16,12)`, `(15,12)`, all four phases and an exact
+eight-tick repeat. Original C005 rows337-340 map Gray masks 0/1/3/2 to NW,
+NE, SE, SW, each lasting two ticks; the runtime trace matches that order.
+This follows TIMELINE.C F0248's gate processing and F0251's pit events.
+Registered as `m11_dm1_pc34_campaign_level12_pit_cycle_real`. The original-
+PC34 Debug run passed through the pit-controller endpoint. Controlled map8
+start, Fire skill and HP/mana cheats remain. Crossing the live pits,
+Master Key pickup, Level13 descent and the return to Firestaff are still
+separate gaps.
