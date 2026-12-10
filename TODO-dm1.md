@@ -6546,33 +6546,30 @@ Door142 and recovers original Level12 RA Key `0x28a8` from its alcove using
 rendered input. The next joined run verifies green sensor115 closing its
 originally open fake wall, then the red C001 bank opening Door115, closing
 Door117 and starting the original two-ticks-per-position pit cycle. The
-live pit crossing, Master Key and ordinary lower-level exit still need
-joined native runtime evidence.
+subsequent run shares real inventory load, crosses the live pits, recovers
+original Master Key `0x2913` and takes the ordinary northern exit to
+Level13. Continue with the Ruby Key detour and return to Firestaff while
+joining the earlier natural campaign; see DONE-dm1.md for controlled-start
+and resource-cheat limits.
 
 
-### Source route beyond the Level 12 keys (runtime evidence still required)
+### Return from Level 13 to the Tomb of the Firestaff
+
+The staged native run now crosses the moving pits, picks up original Master
+Key `0x2913` and verifies the ordinary northern stair landing plus separate
+walk-off on Level13. See DONE-dm1.md for exact poses and test-assist limits.
+At the Master checkpoint, original later RA Keys `0x2850` and `0x28a8` are
+both carried and uniquely owned.
 
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
-and [Greatstone PC34 map12](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_12.html)
-place the Master Key in the east-facing alcove at map11 `(11,12)`, approached
-from `(12,12,d3)`, after the moving-pit crossing. The original object is
-`0x6913` (identity `0x2913`, icon191), following inactive sensor654; the
-inactive sensor is not evidence that the alcove pickup is unavailable.
-Verify actual rendered pickup and retain unique ownership.
-
-The ordinary northern down stair is map11 `(10,12)`. ReDMCSB MOVESENS.C
-F0267:631-647 and DUNGEON.C F0154 map its absolute position to map12 stair
-`(5,2)`, with expected post-stair party arrival `(5,3,d0)`. This is source
-mapping, not a joined runtime pass. Stair movement itself has no Master Key
-inventory gate; collecting that key is required for later Firestaff progress.
-
-The walkthrough then returns through the Skeleton staircase to the Tomb of
-the Firestaff: verify three original RA Keys, the Ruby Key and Master Key
-before claiming that route. The current controlled map8 start does not prove
-ownership of the earlier RA Keys or Ruby Key. Join the earlier natural
-campaign or collect the actual remaining originals through native travel;
-do not inject replacement inventory. The carried Magnifier's Ruby Key
-puzzle and these return-route locks still need joined original-media proof.
+then returns through the Skeleton staircase to the Tomb of the Firestaff.
+Verify that native return route, all three original RA Keys, the Ruby Key
+and Master Key before claiming Tomb progression. The controlled map8 start
+does not establish retention of earliest RA `0x28fe` through this late run,
+or acquisition of Ruby Key. Join the earlier natural campaign or collect
+the actual remaining originals through native travel. The carried
+Magnifier's Ruby Key puzzle and the return-route locks still need joined
+original-media proof.
 
 
 ### Preserve the earlier natural campaign when joining late-game coverage
@@ -6587,6 +6584,15 @@ replace inventory, reset living groups or assign a new party pose.
 `dm1_pc34_map2_time_essence_route_real` and map3 arrival already check unique
 original RA Key `0x28fe` ownership. Preserve that existing evidence and item
 through the join, alongside the original Axe and living map8 groups.
+
+The natural TO_D stair instead reaches map9 `(12,0,d2)` and the Green Gem
+chest route. The verified late Snake block begins at map9 `(16,12,d3)`
+after the other original Level9 stair. Keep native travel between these
+checkpoints; do not assign a common pose. The dynamically recovered Level9
+RA Key is canonical `0x2850` (source handle `0xa850`, wall map8 `(11,16)`),
+not `0x28a8`, which belongs to the separate Level12 alcove. A shared late-
+route helper should receive that actual recovered handle and return the
+existing endpoint-evidence fields; preserve earlier RA `0x28fe` separately.
 
 ### Source details for the remaining Level 11 Ruby Key detour
 

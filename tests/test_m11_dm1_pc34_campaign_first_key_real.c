@@ -1043,6 +1043,8 @@ int main(void)
     int level12RaKeyVerified = 0;
     int level12GreenButtonVerified = 0;
     int level12PitCycleVerified = 0;
+    int masterKeyVerified = 0;
+    int level13EntryVerified = 0;
     int level10KeyBVerified = 0;
     int level10EastPlateVerified = 0;
     int level10ZoooomVerified = 0;
@@ -5917,6 +5919,159 @@ int main(void)
                                                                                 "all four native pit phases were observed while retaining the unique original RA Key");
                                                                             puts("PASS campaign red button opens Door115, closes Door117 and starts the original moving-pit cycle");
                                                                             level12PitCycleVerified = 1;
+                                                                            if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_MASTER_KEY_ROUTE")) {
+                                                                                REQUIRE(dm1fd_walk_with_native_route_combat(&state, frame, 11, 18, 12) &&
+                                                                                        dm1fd_walk_with_native_route_combat(&state, frame, 11, 17, 12) &&
+                                                                                        dm1fd_face_with_test_refill(&state, 3),
+                                                                                    "ordinary movement stages on the safe eastern floor facing the lower pit row");
+                                                                                /* Share genuinely carried weight through normal inventory
+                                                                                 * input. Keep IAIDO's original Katana equipped and preserve
+                                                                                 * every transferred object's unique physical identity. */
+                                                                                unsigned short retainedKatana = state.world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND];
+                                                                                for (int pass = 0; pass < 2; ++pass)
+                                                                                    for (int slot = 0; slot < CHAMPION_SLOT_COUNT &&
+                                                                                         (unsigned)state.world.party.champions[1].load * 8u >
+                                                                                            (unsigned)state.world.party.champions[1].maxLoad * 5u; ++slot) {
+                                                                                        int backpack = slot >= CHAMPION_SLOT_BACKPACK_1 && slot <= CHAMPION_SLOT_BACKPACK_17;
+                                                                                        if ((pass == 0) != backpack || slot == CHAMPION_SLOT_ACTION_HAND) continue;
+                                                                                        unsigned short item = state.world.party.champions[1].inventory[slot];
+                                                                                        if (item == THING_NONE || item == THING_ENDOFLIST) continue;
+                                                                                        int destination = -1;
+                                                                                        for (int candidate = CHAMPION_SLOT_BACKPACK_1; candidate <= CHAMPION_SLOT_BACKPACK_17; ++candidate)
+                                                                                            if (candidate != CHAMPION_SLOT_HAND_LEFT && candidate != CHAMPION_SLOT_HAND_RIGHT &&
+                                                                                                state.world.party.champions[0].inventory[candidate] == THING_NONE) {
+                                                                                                destination = candidate;
+                                                                                                break;
+                                                                                            }
+                                                                                        unsigned beforeSourceLoad = state.world.party.champions[1].load;
+                                                                                        unsigned beforeRecipientLoad = state.world.party.champions[0].load;
+                                                                                        REQUIRE(destination >= 0 && dm1cavern_owners(&state, item) == 1 &&
+                                                                                                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE &&
+                                                                                                dm1heal_open_inventory(&state, frame, 1) && dm1heal_click_slot(&state, frame, slot) &&
+                                                                                                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == item &&
+                                                                                                dm1heal_open_inventory(&state, frame, 0) && dm1heal_click_slot(&state, frame, destination) &&
+                                                                                                dm1heal_close_inventory(&state, frame, 0),
+                                                                                            "ordinary cross-champion inventory input redistributes a genuine carried object");
+                                                                                        REQUIRE(state.world.party.champions[1].inventory[slot] == THING_NONE &&
+                                                                                                state.world.party.champions[0].inventory[destination] == item &&
+                                                                                                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE &&
+                                                                                                dm1cavern_owners(&state, item) == 1 &&
+                                                                                                state.world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND] == retainedKatana &&
+                                                                                                state.world.party.champions[1].load + state.world.party.champions[0].load ==
+                                                                                                    beforeSourceLoad + beforeRecipientLoad,
+                                                                                            "the original item changes owner without loss, duplication, weight injection or replacing IAIDO's Katana");
+                                                                                        fprintf(stderr, "LEVEL12_LOAD_SHARE thing%04x slot%d->%d load%u/%u->%u/%u\n", item, slot, destination,
+                                                                                            beforeSourceLoad, beforeRecipientLoad, state.world.party.champions[1].load,
+                                                                                            state.world.party.champions[0].load);
+                                                                                    }
+                                                                                /* Measure the actual accepted-input interval on safe floor,
+                                                                                 * retaining F0310 load/wounds/boots and native cooldowns. */
+                                                                                REQUIRE(dm1fd_input_with_test_refill(&state, M12_MENU_INPUT_DOWN) &&
+                                                                                        pose(&state, 11, 18, 12, 3), "native backward input measures the first safe-floor movement");
+                                                                                uint32_t firstMoveTick = state.world.gameTick;
+                                                                                REQUIRE(dm1fd_input_with_test_refill(&state, M12_MENU_INPUT_UP) &&
+                                                                                        pose(&state, 11, 17, 12, 3), "native forward input returns to the real bridge staging floor");
+                                                                                unsigned movementInterval = state.world.gameTick - firstMoveTick;
+                                                                                fprintf(stderr, "LEVEL12_BRIDGE_SPEED interval%u gate%d tick%u\n", movementInterval,
+                                                                                    state.dm1V1MovementPipeline.disabledMovementTicks, state.world.gameTick);
+                                                                                for (int h = 0; h < state.world.party.championCount; ++h)
+                                                                                    fprintf(stderr, "LEVEL12_BRIDGE_HERO hero%d load%u max%u wounds%04x stamina%d/%d\n", h,
+                                                                                        state.world.party.champions[h].load, state.world.party.champions[h].maxLoad,
+                                                                                        state.world.party.champions[h].wounds, state.world.party.champions[h].stamina.current,
+                                                                                        state.world.party.champions[h].stamina.maximum);
+                                                                                REQUIRE(movementInterval >= 1 && movementInterval <= 3,
+                                                                                    "the genuinely carried load and wounds allow a source-timed lower-row crossing");
+                                                                                unsigned launchMask = movementInterval <= 2 ? 1u : 8u;
+                                                                                int ready = 0;
+                                                                                unsigned previousMask = launchMask;
+                                                                                for (int wait = 0; wait < 64; ++wait) {
+                                                                                    unsigned mask = 0;
+                                                                                    for (int pit = 0; pit < 4; ++pit)
+                                                                                        if (state.world.dungeon->tiles[11].squareData[
+                                                                                                movingPits[pit][0] * state.world.dungeon->maps[11].height + movingPits[pit][1]] & 8u)
+                                                                                            mask |= 1u << pit;
+                                                                                    if (mask == launchMask && previousMask != launchMask &&
+                                                                                        !state.dm1V1MovementPipeline.disabledMovementTicks &&
+                                                                                        !state.dm1V1MovementPipeline.projectileDisabledMovementTicks) { ready = 1; break; }
+                                                                                    previousMask = mask;
+                                                                                    REQUIRE(dm1fd_test_refill_idle_tick(&state) && pose(&state, 11, 17, 12, 3),
+                                                                                        "native feedback reaches the safe launch phase while the party waits on floor");
+                                                                                }
+                                                                                REQUIRE(ready, "the actual pit cycle and movement locks admit a safe native launch");
+                                                                                static const int bridgeSteps[3][2] = {{16,12},{15,12},{14,12}};
+                                                                                for (int step = 0; step < 3; ++step) {
+                                                                                    for (int wait = 0; wait < 64 &&
+                                                                                         (state.dm1V1MovementPipeline.disabledMovementTicks ||
+                                                                                          state.dm1V1MovementPipeline.projectileDisabledMovementTicks); ++wait)
+                                                                                        REQUIRE(dm1fd_test_refill_idle_tick(&state) &&
+                                                                                                pose(&state, 11, step ? bridgeSteps[step - 1][0] : 17, 12, 3),
+                                                                                            "the live cooldown expires without a pit opening beneath the party");
+                                                                                    unsigned char target = state.world.dungeon->tiles[11].squareData[
+                                                                                        bridgeSteps[step][0] * state.world.dungeon->maps[11].height + bridgeSteps[step][1]];
+                                                                                    if (step < 2) REQUIRE((target >> 5) == DUNGEON_ELEMENT_PIT && !(target & 8u),
+                                                                                        "the next actual bridge pit is closed before the ordinary move");
+                                                                                    uint32_t before = state.world.gameTick;
+                                                                                    REQUIRE(dm1fd_input_with_test_refill(&state, M12_MENU_INPUT_UP) &&
+                                                                                            pose(&state, 11, bridgeSteps[step][0], bridgeSteps[step][1], 3),
+                                                                                        "source-gated native steps cross the live lower pit row without a fall");
+                                                                                    fprintf(stderr, "LEVEL12_BRIDGE_STEP step%d tick%u->%u pose%d:%d,%d,d%d\n", step,
+                                                                                        before, state.world.gameTick, state.world.party.mapIndex, state.world.party.mapX,
+                                                                                        state.world.party.mapY, state.world.party.direction);
+                                                                                }
+                                                                                puts("PASS campaign crosses the live moving-pit bank with native movement timing");
+                                                                                REQUIRE(chain_has(&state, 11, 11, 12, 0x2913) &&
+                                                                                        M11_GameView_GetObjectIconIndexForThing(&state, 0x2913) == 191 &&
+                                                                                        dm1cavern_owners(&state, 0x2913) == 1 &&
+                                                                                        dm1fd_walk_with_native_route_combat(&state, frame, 11, 13, 12) &&
+                                                                                        dm1fd_walk_with_native_route_combat(&state, frame, 11, 12, 12) &&
+                                                                                        dm1fd_face_with_test_refill(&state, 3),
+                                                                                    "ordinary movement reaches the east face of the original Master Key alcove");
+                                                                                M11_Dm1FloorItemHostPresentationReceipt masterReceipt;
+                                                                                M11_GameView_Draw(&state, frame, 320, 200);
+                                                                                M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&masterReceipt);
+                                                                                REQUIRE(masterReceipt.valid && !masterReceipt.floorItemLane &&
+                                                                                        masterReceipt.destinationPixelsChanged && masterReceipt.destinationW > 0 && masterReceipt.destinationH > 0 &&
+                                                                                        dm1heal_click(&state, frame, masterReceipt.destinationX + masterReceipt.destinationW / 2,
+                                                                                            masterReceipt.destinationY + masterReceipt.destinationH / 2) &&
+                                                                                        (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x2913 &&
+                                                                                        !chain_has(&state, 11, 11, 12, 0x2913) && dm1cavern_owners(&state, 0x2913) == 1 &&
+                                                                                        dm1gem_store(&state, frame) && dm1fd_inventory_has_thing(&state, 0x2913) &&
+                                                                                        dm1cavern_owners(&state, 0x2913) == 1,
+                                                                                    "rendered original alcove pickup stows the unique original Master Key");
+                                                                                fprintf(stderr, "LEVEL12_MASTER_RA level9Carried%d owners%d level12Carried%d owners%d\n",
+                                                                                    dm1fd_inventory_has_thing(&state, 0x2850), dm1cavern_owners(&state, 0x2850),
+                                                                                    dm1fd_inventory_has_thing(&state, 0x28a8), dm1cavern_owners(&state, 0x28a8));
+                                                                                puts("PASS campaign recovers the original Master Key after the live pit crossing");
+                                                                                masterKeyVerified = 1;
+                                                                                if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_ENTRY_ROUTE")) {
+                                                                                    REQUIRE(dm1fd_walk_with_native_route_combat(&state, frame, 11, 10, 11) &&
+                                                                                            dm1fd_face_with_test_refill(&state, 2),
+                                                                                        "ordinary movement reaches the north approach of the original southern-facing down stair");
+                                                                                    unsigned char exitStair = state.world.dungeon->tiles[11].squareData[
+                                                                                        10 * state.world.dungeon->maps[11].height + 12];
+                                                                                    struct PartyState_Compat predictedExit = state.world.party;
+                                                                                    struct StairsTransitionResult_Compat predictedStair;
+                                                                                    predictedExit.mapX = 10;
+                                                                                    predictedExit.mapY = 12;
+                                                                                    REQUIRE((exitStair >> 5) == DUNGEON_ELEMENT_STAIRS && !(exitStair & 4u) &&
+                                                                                            F0705_MOVEMENT_ResolveStairsTransition_Compat(state.world.dungeon, &predictedExit, &predictedStair) &&
+                                                                                            predictedStair.toMapIndex == 12 && predictedStair.newMapX == 5 &&
+                                                                                            predictedStair.newMapY == 2 && predictedStair.newDirection == 2,
+                                                                                        "original stair offsets and orientation predict the ordinary Level13 arrival");
+                                                                                    /* CLIKMENU.C F0364:135-139 lands on the target
+                                                                                     * stairs facing F0155's exit direction. Walking off
+                                                                                     * is a separate F0366 input, with no direction flip. */
+                                                                                    REQUIRE(dm1fd_input_with_test_refill(&state, M12_MENU_INPUT_UP) &&
+                                                                                            pose(&state, 12, 5, 2, 2) &&
+                                                                                            dm1fd_input_with_test_refill(&state, M12_MENU_INPUT_UP) &&
+                                                                                            pose(&state, 12, 5, 3, 2) &&
+                                                                                            dm1fd_inventory_has_thing(&state, 0x2913) && dm1cavern_owners(&state, 0x2913) == 1 &&
+                                                                                            dm1fd_inventory_has_thing(&state, 0x28a8) && dm1cavern_owners(&state, 0x28a8) == 1,
+                                                                                        "ordinary northern stair descent reaches original Level13 arrival carrying Master and Level12 RA Keys");
+                                                                                    puts("PASS campaign descends the ordinary Level12 northern stair to Level13 with the Master Key");
+                                                                                    level13EntryVerified = 1;
+                                                                                }
+                                                                            }
                                                                         }
                                                                     }
                                                                 }
@@ -7911,6 +8066,14 @@ int main(void)
     puts("PASS cheated PC34 stair traversal through final map");
     result = 0;
 done:
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_MASTER_KEY_ROUTE") && !masterKeyVerified) {
+        fprintf(stderr, "FAIL requested Master Key route did not reach its mandatory endpoint\n");
+        result = 1;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_ENTRY_ROUTE") && !level13EntryVerified) {
+        fprintf(stderr, "FAIL requested Level13 entry route did not reach its mandatory endpoint\n");
+        result = 1;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_PIT_CYCLE_ROUTE") && !level12PitCycleVerified) {
         fprintf(stderr, "FAIL requested Level12 pit-cycle route did not reach its mandatory endpoint\n");
         result = 1;

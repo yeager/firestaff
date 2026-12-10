@@ -6996,3 +6996,43 @@ PC34 Debug run passed through the pit-controller endpoint. Controlled map8
 start, Fire skill and HP/mana cheats remain. Crossing the live pits,
 Master Key pickup, Level13 descent and the return to Firestaff are still
 separate gaps.
+
+
+## 2026-12-10: live pit crossing, Master Key and ordinary Level 13 entry
+
+The recruited-party route initially measured four ticks between accepted
+moves: IAIDO had zero stamina, foot wounds and load180/maxLoad200. Ordinary
+inventory input transfers five genuinely carried backpack objects to CHANI.
+Their combined load remains 241, IAIDO's original Katana stays equipped and
+each transferred Thing retains exactly one owner. IAIDO's load falls to 93,
+CHANI's rises to 148 and the measured native movement interval becomes three
+ticks; wounds, stamina and movement timers remain source-owned.
+
+From safe floor `(17,12,d3)`, the party waits for the start of the southwest-
+open pit phase, then uses ordinary cooldown-gated west steps through
+`(16,12)`, `(15,12)` and `(14,12)`. Each next pit must be closed at command
+acceptance, and each actual wait/step must preserve the expected map/pose
+without falling. The native trace records ticks 41481→41482, 41484→41485 and
+41487→41488 for those three steps. Ordinary movement continues via `(13,12)`
+to the original Master Key alcove approach `(12,12,d3)`.
+
+Original Master Key `0x6913` (identity `0x2913`, icon191) must still have one
+wall owner at `(11,12)`. Its actual alcove blit changes visible pixels;
+rendered input picks up that exact Thing, removes its wall link and stows
+it through inventory UI with one owner. At this checkpoint both original
+later RA Keys (`0x2850` and `0x28a8`) are carried and uniquely owned.
+Registered as `m11_dm1_pc34_campaign_level12_master_key_real`.
+
+The route then walks to `(10,11,d2)`, north of original down stair `(10,12)`;
+`(10,13)` is a wall, not an approach. A detached F0705 prediction checks the
+original level offsets and exit direction. Actual forward input lands on
+map12 `(5,2,d2)`, and a separate forward input walks off to `(5,3,d2)`.
+This matches ReDMCSB CLIKMENU.C F0364:135-139: taking stairs does not itself
+walk off or flip direction. Master Key and Level 12 RA Key remain uniquely
+carried. Registered as `m11_dm1_pc34_campaign_level13_entry_real`. The full
+original-PC34 Debug run exited 0, including every requested earlier endpoint.
+
+The controlled map8 start/Fire skill, HP/mana refills and earlier conditional
+group125 cleanup remain. This proves the exercised Level 9–13 segment with
+those test assists. Natural HoC campaign continuity, the Ruby Key detour,
+return to the Tomb of the Firestaff and the ending remain open.
