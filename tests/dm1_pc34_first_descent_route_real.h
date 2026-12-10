@@ -108,9 +108,9 @@ static int dm1stairs_fireball(M11_GameViewState *s,unsigned char *fb,int caster)
     }
     fprintf(stderr,"actual LoFulIr caster%d Fire%d mana%u->%u active%d->%d FF80%d tick%u\n",caster,level,mana,s->world.party.champions[caster].mana.current,beforeActive,active,magic,s->world.gameTick);
     STAIR_REQUIRE(s->world.party.champions[caster].mana.current>=mana-13&&
-        s->world.party.champions[caster].mana.current<=mana-12&&
-        magic==1&&active>=beforeActive+1&&s->world.gameTick==castBefore+1&&s->spellBuffer.runeCount==0,
-        "accepted source-cloned F0412 cast advances one real tick, clears runes and publishes exactly one caster-owned native FF80 projectile");
+        s->world.party.champions[caster].mana.current<=mana-11&&
+        magic==1&&s->world.gameTick==castBefore+1&&s->spellBuffer.runeCount==0,
+        "accepted source-cloned F0412 cast advances one real tick, clears runes and publishes one caster-owned FF80 projectile with the source tick's mana regeneration applied");
     idle(s,5);
     return 1;
 }

@@ -11,11 +11,27 @@ Stormring. On this continuous route the original E actuator sensor252 has also
 fired through normal movement, moving its chest to the `(9,7)` pit. Its original
 south-face button opens the pit and native falling-item handling moves the
 chest to Level 10 `(11,2)`. Ordinary movement descends the east stair and picks
-up the chest with its rendered floor-item input. This verifies the east stair
-transition to Level 10. The Green Gem remains inside; opening the chest and
-completing the return puzzle are not yet integrated into this continuous route.
-The distinct far-north secret passage (sensor282) remains unverified from a
-natural route and has not been matched to the walkthrough's passage.
+up the chest with its rendered floor-item input. The campaign now opens the
+chest through the normal inventory UI, takes the original Green Gem, and returns
+up F. Its continuation clears roaming group71 before group72, reaches the Gem
+stair, transfers the gem through the upper pit, and opens and crosses Door98.
+It recovers original dropped equipment at map8 `(2,16)` through rendered floor
+pickup, activates all six fireball plates with distinct native projectile
+receipts, crosses the corridor, and defeats group75 with Lo Ful Ir. From the
+NW entrance `(7,0)`, ordinary movement reaches the sensor282 approach `(3,2)`;
+its native wall event opens fakewall `(2,1)`. The route enters the chamber,
+defeats live key-bearing group74 with native Lo Ful Ir, and recovers the original
+Skeleton Key and Corbamite through rendered floor pickup. Ordinary inventory
+and wall input then use the Corbamite at sensor283 to open Door100; the party
+re-equips the Skeleton Key, opens sensor267's lock and ascends the original
+Skeleton Stairs to Level 8. Ordinary movement reaches the paired north-facing
+down stair at map7 `(8,19)` from `(8,20)` and returns to Level 9 at `(16,25,d2)`.
+The party defeats original group77 with native Lo Ful Ir, presses Door74's
+rendered button at `(13,19)`, enters the RA Key chamber, and picks up the key
+from wall `(11,16)` through ordinary rendered wall-item input. It then exits
+through the main Level 10 stair at `(14,17)`, arriving at `(16,12,d3)` with the
+key. The 37-second integrated campaign test uses test-only HP/mana refills
+during combat.
 
 The **Dungeon Master Encyclopaedia** at <http://dmweb.free.fr/>
 and **Greatstone's Swoosh Construction Kit** site at
@@ -426,7 +442,9 @@ The supplied [DM SCK catalog](http://greatstone.free.fr/dm/g_dm.html),
 [FTL format](http://greatstone.free.fr/dm/d_ftl.html),
 [PAK format](http://greatstone.free.fr/dm/d_pak.html), and
 [item formats](http://greatstone.free.fr/dm/d_items.html) returned HTTP 200 on
-2026-12-09. The catalog links to the PC34 `DUNGEON.DAT`, `GRAPHICS.DAT`,
+2026-12-10. The item page is a technical decoder note, not a catalog of
+gameplay items or their floor locations: its only described format is IMG5.
+The catalog links to the PC34 `DUNGEON.DAT`, `GRAPHICS.DAT`,
 `SONG.DAT`, `TITLE` and `END` extraction views. Its published counts (713,
 10, 59 and 934 records respectively for graphics, song, title and end) agree
 with the current PC34 extraction notes.
@@ -494,8 +512,12 @@ covers malformed lengths.
   original PC34 archive on 2026-12-09.
   HALK's Club remains a candidate for a faster strategy. Lo Zo's cast runtime
   is independently verified from a controlled pose, not as a natural bypass.
-- The remaining Level 9 sequence and natural route to its key and stair chambers
-  stay open until a continuous ordinary-input campaign replay proves them.
+- The continuous replay proves the NW chamber route, recovery of the Skeleton
+  Key and Corbamite, Door100, the Skeleton Stair lock, the paired Level 8 stair
+  return, Door74 and group77 combat, the RA Key pickup, and the main Level 10
+  exit `(14,17)` to `(16,12,d3)` carrying the key. Combat uses test-only HP/mana
+  refills. The separate Level 9 east-stair trip used for the Green Gem chest is
+  also verified.
 - The Ian Clark Level 9 order agrees semantically with the user-supplied
   Adventurer's Handbook and earlier route notes: Gem/pit loop, fireball pads,
   Corbamite/Skeleton Key, Skeleton stairs, then RA Key. The 3DH list is a

@@ -63,20 +63,29 @@ reaches `(0,27)`. The route continues on the main spine through Door122 `(3,22)`
 and Door132 `(7,12)` to D's north-button approach `(1,14)`. Native sensor351
 opens fakewall `(1,12)`, and ordinary movement enters the original item chamber
 at `(1,11)` and picks up its Torch, Drumstick and Stormring through normal
-inventory inputs. This verifies the D-room passage. The northwest sensor282
-chamber remains unverified from a natural route: its item-room approach is
-disconnected from D by the current walk-only map search, and its relationship
-to the “far-north passage” in Ian Clark's walkthrough is not established. The
-Level 9 east stair to Level 10 is verified on this continuous route, including
-pickup of the transferred chest. At this continuous-campaign checkpoint,
-ordinary movement has
-already consumed E's original sensor252: the original chest is on pit `(9,7)`
-instead of source `(28,0)`, and its Green Gem still has one owner. From the same
-campaign, the original wall button opens the pit and drops the chest to Level
-10 `(11,2)` through native falling-item resolution. The party then descends
-the east stair, arrives at `(12,0)`, and picks up the original chest by its
-rendered floor-item lane. Opening the chest and retrieving the Green Gem remain
-open; the Green Gem return puzzle is also incomplete.
+inventory inputs. This verifies the D-room passage. The later Gem/fireball
+campaign continuation reaches the northwest sensor282 chamber from the north
+corridor, not directly from D. Its relationship to the “far-north passage” in
+Ian Clark's walkthrough is not established. The
+Level 9 east stair to Level 10 is verified on this continuous route. E's
+original sensor252 moves the chest to pit `(9,7)`; its wall button opens the pit
+and native falling-item resolution sends the chest to Level 10 `(11,2)`. The
+party descends the east stair, arrives at `(12,0)`, and picks up the chest by
+its rendered floor-item lane. The latest continuous PC34 CTest opens it through
+the normal inventory UI, extracts the original Green Gem exactly once, and
+returns with it up F to Level 9 `(10,5)`. A campaign continuation clears roaming
+group71 before group72, reaches the Gem stair, transfers the gem through the
+upper pit, opens Door98, recovers original dropped items from map8 `(2,16)` with
+rendered floor pickup, activates all six fireball plates with six distinct
+native projectiles, and crosses the corridor. It then defeats group75 with
+native Lo Ful Ir, reaches the chamber at `(7,0)`, walks to the NW wall
+actuator `(3,2)`, opens fakewall `(2,1)` with sensor282, enters the chamber,
+and defeats live Vexirk group74 with native Lo Ful Ir. Ordinary rendered floor
+pickup recovers its Skeleton Key and the original Corbamite. It then uses
+ordinary inventory and wall input at sensor283 to open Door100, re-equips the
+Skeleton Key, opens sensor267's lock and ascends the original Skeleton Stairs
+to map index7 (Level 8). The complete run passed in 147.84 seconds; combat
+uses only test-only HP/mana refills.
 Group70 blocks the route at Door122. The continuation pays for 38 real Lo Ful Ir casts, with
 normal Fire practice and only HP/mana refills as test cheats, defeats the live
 group, reaches Door122 at `(3,23)`, and opens it through its south button, then
@@ -124,11 +133,19 @@ unreachable. The map census shows four downward stairs at `(10,5)`,
 access and pickup are unverified. The Level 9 walkthrough sequence includes
 the gem/pit route, fireball plates, the NW Skeleton-Key chamber and central
 stair lock, the Corbamite riddle, and the RA Key before descending to Level 10.
-These steps and the natural descent remain to be verified in a continuous
-original-media replay. Level 9 entry recovery passes; its safe-area extent
-and later recovery remain untested. Also return to map7 to verify its Skeleton
-stairs, then finish the original levels through the natural FUSE/ending
-handoff. Save, audio, visual and other-edition parity remain separate open
+The campaign now verifies the gem/pit and fireball route, opens the NW chamber,
+fights the key-bearing Vexirk, uses the Corbamite alcove, consumes the key at
+the Skeleton Stairs, and ascends to Level 8. Ordinary movement reaches the
+paired north-facing down stair at map7 `(8,19)` from `(8,20)` and returns to
+Level 9 at `(16,25,d2)`. The continuous test defeats original group77 with
+native Lo Ful Ir, opens Door74 at `(13,19)` through its rendered button, enters
+the RA Key chamber, takes the key from wall `(11,16)` through rendered input,
+and exits via main Level 10 stair `(14,17)` to `(16,12,d3)` carrying the key.
+The separate east stair used to retrieve the Green Gem chest on Level 10 is
+also verified.
+Level 9 entry recovery passes; its safe-area extent
+and later recovery remain untested. The next campaign work is to continue the
+original levels through the natural FUSE/ending handoff. Save, audio, visual and other-edition parity remain separate open
 work. RAR files remain out of scope. See the
 [campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md),
 [DMWeb walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
@@ -308,9 +325,18 @@ native Lo Ful Ir projectiles. Ordinary movement and rendered floor pickup
 retrieve the chest; the original Green Gem is taken through the normal chest
 inventory UI and carried back up F to map8 `(10,5)`. The preceding D/E setup
 and Fire skill/HP/mana refills are controlled test aids. This connects E→F→the
-Level 10 chest→F return in one PC34 run. The continuous regression extends it
-through the gem stair and Door98, but does not complete Level 9 from the Hall
-of Champions.
+Level 10 chest→F return in one PC34 run. The newer
+`m11_dm1_pc34_level9_campaign_green_gem_return_real` verifies the same chest,
+normal inventory extraction, and F return within the campaign from the Hall of
+Champions. It stops at Level 9 `(10,5)`. In
+`m11_dm1_pc34_level9_f_to_g_gem_door_real`, ordinary test-refilled Lo Ful Ir
+combat clears roaming group71 first, then group72; the party reaches the Gem
+stair, transfers the original Green Gem through the upper pit, and opens and
+crosses Door98 in this same campaign. It recovers dropped equipment at map8
+`(2,16)` with rendered floor input, activates all six plates with distinct
+native fireball receipts, crosses the spent corridor and kills group75. It
+reaches map8 `(7,0)`. Fire skill, HP and mana refills remain test-only aids;
+later Level 9 puzzles and the cheat-free campaign remain unverified.
 
 2026-12-09 Drrak map cross-check: its Level 9 note specifies the gem sequence:
 move the chest down the stair at `(08,22,10)`, retrieve it, ascend again at
@@ -320,9 +346,13 @@ Drrak's floor and coordinate grid differs from the original PC34 data, so its
 coordinates must not be copied directly. In PC34, stair `(11,11)` on map8
 resolves to map7 `(3,5)`, near the original gem pit, while the separate stair
 `(17,29)` resolves to `(9,23)` and is not the stair used by this gem sequence.
-After the authentic Green Gem return via F to `(10,5)`, ordinary movement and
-native Lo Ful Ir combat defeat blocking group72; the party reaches approach
-`(11,12)` and ascends to map7 `(3,5)`. The second E lever action closes map8
+In the continuous F→G campaign, ordinary movement and native Lo Ful Ir combat
+clear roaming group71 before group72; the party reaches approach `(11,12)` and
+ascends to map7 `(3,5)` with the authentic Green Gem. It drops the gem through
+the original upper pit, opens Door98, recovers dropped equipment at map8
+`(2,16)` through rendered floor input, activates all six fireball plates and
+crosses the corridor. Native Lo Ful Ir then defeats group75 guarding the NW
+chamber entrance, and the party reaches `(7,0)`. The second E lever action closes map8
 pit `(9,7)` after the chest falls. The route avoids map8 floor sensor `(10,8)`,
 whose C001 toggle would reopen the pit or close Door98. Throwing the authentic
 gem into map7 pit `(1,1)` now follows loaded F0267 through one pit and lands it

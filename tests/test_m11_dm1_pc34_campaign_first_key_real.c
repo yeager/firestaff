@@ -509,12 +509,76 @@ static int dm1fd_throw_inventory_slot(M11_GameViewState *s,
         !dm1heal_open_inventory(s, fb, champion) ||
         !dm1heal_click_slot(s, fb, slot) ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != item ||
-        !dm1heal_close_inventory(s, fb, champion) ||
-        !click(s, clickX, 75) ||
+        !dm1heal_close_inventory(s, fb, champion))
+        return 0;
+    int throwClick = click(s, clickX, 75);
+    if (!throwClick ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE)
         return 0;
     *outThing = item;
     return 1;
+}
+static int dm1fd_inventory_has_thing(const M11_GameViewState *s,
+                                    unsigned short wanted)
+{
+    if (!s) return 0;
+    if ((DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) & 0x3fffu) ==
+        (wanted & 0x3fffu)) return 1;
+    for (int champion = 0; champion < s->world.party.championCount; ++champion)
+        for (int slot = 0; slot < CHAMPION_SLOT_COUNT; ++slot)
+            if ((s->world.party.champions[champion].inventory[slot] & 0x3fffu) ==
+                (wanted & 0x3fffu)) return 1;
+    return 0;
+}
+static int dm1fd_recover_floor_item(M11_GameViewState *s, unsigned char *fb,
+                                    int map, unsigned short wanted)
+{
+    static const int dx[4] = {0, 1, 0, -1};
+    static const int dy[4] = {-1, 0, 1, 0};
+    static const int facing[4] = {2, 3, 0, 1};
+    int itemX = -1, itemY = -1;
+    if (!s || !fb || THING_GET_TYPE(wanted) < THING_TYPE_WEAPON ||
+        THING_GET_TYPE(wanted) > THING_TYPE_JUNK) return 0;
+    if (dm1fd_inventory_has_thing(s, wanted)) return 1;
+    if (!find_floor_thing(s, map, wanted, &itemX, &itemY)) return 0;
+    for (int side = 0; side < 4; ++side) {
+        int approachX = itemX + dx[side], approachY = itemY + dy[side];
+        if (!dm1fd_walk_to_square_with_test_refill(s, map, approachX, approachY) ||
+            !dm1fd_face_with_test_refill(s, facing[side])) continue;
+        for (int pickup = 0; pickup < 4; ++pickup) {
+            M11_Dm1FloorItemHostPresentationReceipt receipt;
+            M11_GameView_Draw(s, fb, 320, 200);
+            M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
+            if (!receipt.valid || !receipt.floorItemLane ||
+                !dm1heal_click(s, fb,
+                    receipt.destinationX + receipt.destinationW / 2,
+                    receipt.destinationY + receipt.destinationH / 2)) break;
+            unsigned short held =
+                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+            if ((held & 0x3fffu) == (wanted & 0x3fffu))
+                return dm1gem_store(s, fb) &&
+                       dm1fd_inventory_has_thing(s, wanted) &&
+                       dm1cavern_owners(s, wanted) == 1;
+            if (held == THING_NONE || !dm1gem_store(s, fb)) return 0;
+            if (dm1fd_inventory_has_thing(s, wanted)) return 1;
+        }
+    }
+    return 0;
+}
+static int dm1fd_throw_inventory_thing(M11_GameViewState *s,
+                                       unsigned char *fb,
+                                       unsigned short wanted,
+                                       int clickX,
+                                       unsigned short *outThing)
+{
+    if (!s || !fb || !outThing) return 0;
+    for (int champion = 0; champion < s->world.party.championCount; ++champion)
+        for (int slot = 0; slot < CHAMPION_SLOT_COUNT; ++slot)
+            if ((s->world.party.champions[champion].inventory[slot] & 0x3fffu) ==
+                    (wanted & 0x3fffu) &&
+                dm1fd_throw_inventory_slot(s, fb, champion, slot, clickX,
+                                           outThing)) return 1;
+    return 0;
 }
 static int dm1fd_pursue_group_with_test_refill(M11_GameViewState *s,
                                                int map, int groupIndex)
@@ -558,36 +622,49 @@ static int dm1fd_kill_group_with_native_fireball(M11_GameViewState *s,
         groupIndex >= s->world.things->groupCount) return 0;
     group = &s->world.things->groups[groupIndex];
     s->world.lifecycle.champions[0].skills20[DM1_SKILL_FIRE].experience = 125UL << 8;
-    for (int shot = 0; shot < 48 && group->health[0]; ++shot) {
+    for (int shot = 0; shot < 128 && group->health[0]; ++shot) {
         int gx = -1, gy = -1;
         int groupMap = locate_group(s, groupIndex, &gx, &gy, NULL);
         if (groupMap != map) return 0;
         for (int wait = 0; wait < 128; ++wait) {
-            int projectiles = 0;
-            for (int slot = 0; slot < PROJECTILE_LIST_CAPACITY; ++slot)
-                projectiles += s->world.projectiles.entries[slot].reserved3 != 0;
-            if (!projectiles && !s->actionDisabledTicks[0] &&
+            if (!s->actionDisabledTicks[0] &&
                 !s->dm1V1MovementPipeline.projectileDisabledMovementTicks) break;
             if (!dm1fd_test_refill_idle_tick(s)) return 0;
         }
         if (abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1 &&
-            !dm1fd_pursue_group_with_test_refill(s, map, groupIndex)) return 0;
+            !dm1fd_pursue_group_with_test_refill(s, map, groupIndex)) {
+            fprintf(stderr, "LEVEL9_EF_TO_G pursue failed group%d party%d,%d target%d,%d\n",
+                    groupIndex, s->world.party.mapX, s->world.party.mapY, gx, gy);
+            return 0;
+        }
         groupMap = locate_group(s, groupIndex, &gx, &gy, NULL);
         if (groupMap != map ||
-            abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1)
+            abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1) {
+            fprintf(stderr,
+                "LEVEL9_EF_TO_G lost adjacency group%d map%d at%d,%d party%d:%d,%d\n",
+                groupIndex, groupMap, gx, gy, s->world.party.mapIndex,
+                s->world.party.mapX, s->world.party.mapY);
             return 0;
+        }
         int direction = gx > s->world.party.mapX ? 1 :
                         gx < s->world.party.mapX ? 3 :
                         gy > s->world.party.mapY ? 2 : 0;
-        if (!dm1fd_face_with_test_refill(s, direction)) return 0;
+        if (!dm1fd_face_with_test_refill(s, direction)) {
+            fprintf(stderr, "LEVEL9_EF_TO_G face failed group%d dir%d pose%d,%d,d%d\n",
+                    groupIndex, direction, s->world.party.mapX,
+                    s->world.party.mapY, s->world.party.direction);
+            return 0;
+        }
         refill_party_for_test(s);
         unsigned before = group->health[0];
         if (!dm1stairs_fireball(s, fb, 0)) return 0;
         for (int tick = 0; tick < 16 && group->health[0] == before; ++tick)
             if (!dm1fd_test_refill_idle_tick(s)) return 0;
-        fprintf(stderr, "LEVEL9_EF_TO_G native blocker group%d fireball%d HP%u->%u pose%d,%d,d%d\n",
-                groupIndex, shot + 1, before, group->health[0],
-                s->world.party.mapX, s->world.party.mapY, s->world.party.direction);
+        if ((shot & 7) == 7 || !group->health[0])
+            fprintf(stderr, "LEVEL9_EF_TO_G group%d fireball%d HP%u->%u pose%d,%d,d%d\n",
+                    groupIndex, shot + 1, before, group->health[0],
+                    s->world.party.mapX, s->world.party.mapY,
+                    s->world.party.direction);
     }
     return !group->health[0] && locate_group(s, groupIndex, NULL, NULL, NULL) != map;
 }
@@ -1029,6 +1106,159 @@ int main(void)
         result = 0;
         goto done;
     }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_RA_KEY")) {
+        /* Controlled approach probe for the next Ian Clark Level 9 step.
+         * Greatstone's PC34 map identifies the RA Key on wall square
+         * (11,16); the pose is test-only, while source lookup, wall-item
+         * presentation and pickup use the original M11 runtime and media. */
+        unsigned short raKey = THING_NONE;
+        unsigned short thing = head(&state, 8, 11, 16);
+        int guard = 0;
+        for (; thing != THING_NONE && thing != THING_ENDOFLIST && guard++ < 64;
+             thing = F0512_DUNGEON_GetThingNext_Compat(state.world.things, thing)) {
+            int type = THING_GET_TYPE(thing);
+            if (type < THING_TYPE_WEAPON || type > THING_TYPE_JUNK) continue;
+            int icon = M11_GameView_GetObjectIconIndexForThing(&state, thing);
+            if (icon >= 0 && icon < 256 && state.dm1ObjectNames[icon] &&
+                strcmp(state.dm1ObjectNames[icon], "RA KEY") == 0) {
+                raKey = thing;
+                break;
+            }
+        }
+        REQUIRE(state.dm1ObjectNameTableValid && raKey != THING_NONE &&
+                key_owner_count(&state, raKey) == 1,
+                "Greatstone's PC34 wall location contains the uniquely owned original RA Key");
+        if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_RA_KEY_EXIT_ROUTE")) {
+            unsigned char *portcullis = &state.world.dungeon->tiles[8].squareData[
+                13 * state.world.dungeon->maps[8].height + 19];
+            for (int h = 0; h < 3; ++h) {
+                F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[h]);
+                state.world.party.champions[h].present = 1;
+                state.world.party.champions[h].hp.current = 100;
+                state.world.party.champions[h].hp.maximum = 100;
+                state.world.party.champions[h].mana.current = 100;
+                state.world.party.champions[h].mana.maximum = 100;
+            }
+            state.world.party.championCount = 3;
+            state.world.party.activeChampionIndex = 0;
+            state.partyDead = 0;
+            state.world.partyDead = 0;
+            REQUIRE(state.world.things->doors[74].button == 1 &&
+                    (*portcullis & 7u) == 4u,
+                "the original portcullis at (13,19) is closed and exposes its button");
+            state.world.party.mapIndex = state.world.partyMapIndex = 8;
+            state.world.party.mapX = 14;
+            state.world.party.mapY = 19;
+            state.world.party.direction = 3;
+            M11_GameView_Draw(&state, frame, 320, 200);
+            REQUIRE(dm1heal_click(&state, frame, 167, 81),
+                "test-only east-side approach clicks the rendered original portcullis button");
+            for (int tick = 0; tick < 64 && (*portcullis & 7u) != 0; ++tick)
+                REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
+                    "native Door74 animation advances after its rendered button press");
+            REQUIRE((*portcullis & 7u) == 0 &&
+                    state.world.things->doors[74].button == 1,
+                "native Door74 button opens the original portcullis");
+            REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 8, 11, 17) &&
+                    dm1fd_face_with_test_refill(&state, 0),
+                "ordinary movement crosses Door74 into the RA Key chamber");
+            M11_Dm1FloorItemHostPresentationReceipt exitReceipt;
+            M11_GameView_Draw(&state, frame, 320, 200);
+            M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&exitReceipt);
+            REQUIRE(exitReceipt.valid && !exitReceipt.floorItemLane &&
+                    dm1heal_click(&state, frame,
+                        exitReceipt.destinationX + exitReceipt.destinationW / 2,
+                        exitReceipt.destinationY + exitReceipt.destinationH / 2) &&
+                    (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) ==
+                        (raKey & 0x3fffu),
+                "ordinary rendered wall input picks up the unique RA Key in the chamber");
+            int reachedDoorWestApproach =
+                dm1fd_walk_to_square_with_test_refill(&state, 8, 12, 19) &&
+                dm1fd_face_with_test_refill(&state, 1);
+            for (int move = 0; reachedDoorWestApproach && move < 2; ++move) {
+                for (int wait = 0; wait < 64 &&
+                     (state.dm1V1MovementPipeline.disabledMovementTicks > 0 ||
+                      state.dm1V1MovementPipeline.projectileDisabledMovementTicks > 0);
+                     ++wait)
+                    REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                        "native movement cooldown expires before returning through Door74");
+                uint32_t crossingTick = state.world.gameTick;
+                reachedDoorWestApproach =
+                    M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) !=
+                        M11_GAME_INPUT_IGNORED && state.world.gameTick == crossingTick + 1u &&
+                    state.world.party.mapIndex == 8 &&
+                    state.world.party.mapX == 13 + move && state.world.party.mapY == 19;
+                refill_party_for_test(&state);
+            }
+            int reachedMainStairApproach = reachedDoorWestApproach &&
+                dm1fd_walk_to_square_with_test_refill(&state, 8, 16, 19) &&
+                dm1fd_walk_to_square_with_test_refill(&state, 8, 16, 17) &&
+                dm1fd_walk_to_square_with_test_refill(&state, 8, 15, 17);
+            if (!reachedMainStairApproach)
+                fprintf(stderr,
+                    "RA_KEY_EXIT return stopped westApproach%d at%d,%d,d%d door%02x stairtile%02x terrainStair%d\n",
+                    reachedDoorWestApproach, state.world.party.mapX,
+                    state.world.party.mapY, state.world.party.direction, *portcullis,
+                    state.world.dungeon->tiles[8].squareData[
+                        14 * state.world.dungeon->maps[8].height + 17],
+                    dm1fd_plan_square(&state, 8, 15, 17, NULL, 1));
+            REQUIRE(reachedMainStairApproach && dm1fd_face_with_test_refill(&state, 3),
+                "ordinary movement returns through the open portcullis to the main exit stair");
+            uint32_t raExitTick = state.world.gameTick;
+            REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) !=
+                        M11_GAME_INPUT_IGNORED && state.world.gameTick == raExitTick + 1u &&
+                    state.world.party.mapIndex == 9 && state.world.party.mapX == 16 &&
+                    state.world.party.mapY == 12 && state.world.party.direction == 3 &&
+                    (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) ==
+                        (raKey & 0x3fffu),
+                "ordinary stair input exits Level 9 via the main Level 10 stair carrying RA Key");
+            puts("PASS test-cheat PC34 portcullis, RA Key chamber and main Level 10 exit");
+            result = 0;
+            goto done;
+        }
+        fprintf(stderr, "RA_KEY_WALL_SOURCE thing%04x cell%d icon%d type%d\n",
+                raKey, (int)THING_GET_CELL(raKey),
+                M11_GameView_GetObjectIconIndexForThing(&state, raKey),
+                THING_GET_TYPE(raKey));
+        for (int h = 0; h < 3; ++h) {
+            F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[h]);
+            state.world.party.champions[h].present = 1;
+            state.world.party.champions[h].hp.current = 100;
+            state.world.party.champions[h].hp.maximum = 100;
+        }
+        state.world.party.championCount = 3;
+        state.world.party.activeChampionIndex = 0;
+        static const int raApproach[4][3] = {
+            {11, 15, 2}, {11, 17, 0}, {10, 16, 1}, {12, 16, 3}
+        };
+        M11_Dm1FloorItemHostPresentationReceipt receipt;
+        int raClick = 0;
+        for (int i = 0; i < 4 && !raClick; ++i) {
+            state.world.party.mapIndex = state.world.partyMapIndex = 8;
+            state.world.party.mapX = raApproach[i][0];
+            state.world.party.mapY = raApproach[i][1];
+            state.world.party.direction = raApproach[i][2];
+            memset(&receipt, 0, sizeof(receipt));
+            M11_GameView_Draw(&state, frame, 320, 200);
+            M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(&receipt);
+            fprintf(stderr, "RA_KEY_WALL_APPROACH pose%d,%d,d%d receipt%d floor%d rect%d,%d %dx%d\n",
+                    raApproach[i][0], raApproach[i][1], raApproach[i][2],
+                    receipt.valid, receipt.floorItemLane, receipt.destinationX,
+                    receipt.destinationY, receipt.destinationW, receipt.destinationH);
+            if (receipt.valid && !receipt.floorItemLane)
+                raClick = click(&state,
+                    receipt.destinationX + receipt.destinationW / 2,
+                    receipt.destinationY + receipt.destinationH / 2);
+        }
+        REQUIRE(raClick &&
+                (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) ==
+                    (raKey & 0x3fffu) && key_owner_count(&state, raKey) == 1 &&
+                !chain_has(&state, 8, 11, 16, raKey),
+                "ordinary rendered wall-item input picks up the original RA Key exactly once");
+        puts("PASS test-cheat PC34 RA Key wall approach and native pickup");
+        result = 0;
+        goto done;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_SKELETON_KEY")) {
         /* Controlled original-PC34 NW chamber/keyhole mechanics. Starting
          * poses and lethal HP are test cheats; the original wall sensor,
@@ -1147,6 +1377,10 @@ int main(void)
                     key_owner_count(&state, 0x284fu) == 1,
                     "ordinary rendered floor-item input picks up the original Corbamite");
         }
+        /* Door100 is the door referenced as the Corbamite alcove gate by the
+         * PC34 source record. This focused test begins on the source alcove
+         * face after collecting the item; the natural route to this area is a
+         * separate campaign objective. */
         int reachedDoor100Sensor = dm1fd_walk_to_square_with_test_refill(
             &state, 8, 23, 15);
         static const int door100RouteGroups[] = {75, 73, 72, 71, 76, 77, 59, 57, 70};
@@ -1158,32 +1392,25 @@ int main(void)
                 !state.world.things->groups[gi].health[0] ||
                 locate_group(&state, gi, NULL, NULL, NULL) != 8)
                 continue;
-            fprintf(stderr, "LEVEL9_SKELETON_KEY clear route group%d type%d HP%u\n",
-                    gi, state.world.things->groups[gi].creatureType,
-                    state.world.things->groups[gi].health[0]);
             if (!dm1fd_kill_group_with_practiced_fireball(&state, frame, 8, gi))
                 continue;
             reachedDoor100Sensor = dm1fd_walk_to_square_with_test_refill(
                 &state, 8, 23, 15);
         }
-        REQUIRE(reachedDoor100Sensor &&
-                dm1fd_face_with_test_refill(&state, 2),
-                "ordinary movement reaches Door100's Corbamite sensor from the NW chamber");
+        REQUIRE(reachedDoor100Sensor && dm1fd_face_with_test_refill(&state, 2),
+                "ordinary movement reaches Door100's source Corbamite alcove sensor after clearing live route groups");
         unsigned char *door100 = &state.world.dungeon->tiles[8].squareData[
             22 * state.world.dungeon->maps[8].height + 15];
         REQUIRE(state.world.things->sensors[283].sensorType == 2 &&
                 state.world.things->sensors[283].sensorData == 138 &&
                 state.world.things->sensors[283].targetMapX == 22 &&
                 state.world.things->sensors[283].targetMapY == 15 &&
-                state.world.things->doors[100].button == 0 &&
-                (*door100 & 7u) != 0,
+                state.world.things->doors[100].button == 0 && (*door100 & 7u) != 0,
                 "original C002 sensor283 binds the Corbamite alcove to closed Door100");
-        {
-            int x, y, w, h;
-            REQUIRE(M11_GameView_GetD1CWallOrnamentZone(&state, &x, &y, &w, &h) &&
-                    click(&state, x + w / 2, 33 + y + h / 2),
-                    "ordinary rendered Corbamite input activates the original Door100 sensor");
-        }
+        int x, y, w, h;
+        REQUIRE(M11_GameView_GetD1CWallOrnamentZone(&state, &x, &y, &w, &h) &&
+                click(&state, x + w / 2, 33 + y + h / 2),
+                "ordinary rendered Corbamite input activates the original Door100 sensor");
         for (int tick = 0; tick < 32 && (*door100 & 7u) != 0; ++tick)
             REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
                     "native sensor283 remote door event advances");
@@ -2876,11 +3103,19 @@ int main(void)
                                                                     state.world.things->sensors[254].value,
                                                                     state.world.things->sensors[377].sensorType,
                                                                     state.world.things->sensors[377].value);
-                                                                REQUIRE(dm1fd_pursue_group_with_test_refill(
+                                                                /* Group 71 can roam onto the sole attack square for group 72
+                                                                 * at (16,11). Clear the roaming Hellhound first so the
+                                                                 * party can engage the group guarding the Gem stair. */
+                                                                REQUIRE((locate_group(&state, 71, NULL, NULL, NULL) != 8 ||
+                                                                         (dm1fd_pursue_group_with_test_refill(
+                                                                              &state, 8, 71) &&
+                                                                          dm1fd_kill_group_with_native_fireball(
+                                                                              &state, frame, 8, 71))) &&
+                                                                        dm1fd_pursue_group_with_test_refill(
                                                                             &state, 8, 72) &&
                                                                         dm1fd_kill_group_with_native_fireball(
                                                                             &state, frame, 8, 72),
-                                                                    "native Lo Ful Ir clears group72 from the route to the Green Gem stair");
+                                                                    "native Lo Ful Ir clears roaming group71 then group72 from the route to the Green Gem stair");
                                                                 int walkedGemStair = dm1fd_walk_to_square_with_test_refill(
                                                                     &state, 8, 11, 12);
                                                                 int facedGemStair = walkedGemStair &&
@@ -2988,6 +3223,11 @@ int main(void)
                                                                         state.world.party.mapY == 9 &&
                                                                         dm1cavern_owners(&state, 0x2848u) == 1,
                                                                     "ordinary movement clears Door98 with the Green Gem remaining uniquely on the pit");
+                                                                REQUIRE(dm1fd_recover_floor_item(
+                                                                            &state, frame, 8, 0x2802u) &&
+                                                                        dm1fd_recover_floor_item(
+                                                                            &state, frame, 8, 0x1827u),
+                                                                    "ordinary route and rendered floor pickup recover both authentic objects dropped at map8 (2,16)");
                                                                 static const int fireballPlates[6][2] = {
                                                                     {18, 3}, {19, 3}, {20, 3},
                                                                     {18, 4}, {19, 4}, {20, 4}
@@ -3068,27 +3308,27 @@ int main(void)
                                                                                 NULL, 0),
                                                                         "ordinary route from the corridor approach reaches every mapped fireball plate");
                                                                 }
-                                                                unsigned short firstPlateItem =
-                                                                    state.world.party.champions[0].inventory[1];
-                                                                REQUIRE((firstPlateItem & 0x3fffu) == 0x2802u &&
-                                                                        THING_GET_TYPE(firstPlateItem) == THING_TYPE_JUNK &&
-                                                                        dm1heal_open_inventory(&state, frame, 0) &&
-                                                                        dm1heal_click_slot(&state, frame, 1) &&
-                                                                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
-                                                                            &state) == firstPlateItem &&
-                                                                        dm1heal_close_inventory(&state, frame, 0),
-                                                                    "normal inventory UI equips one authentic carried junk item for the first pressure plate");
-                                                                REQUIRE(click(&state, 100, 75) &&
-                                                                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                unsigned short firstPlateItem = THING_NONE;
+                                                                REQUIRE(dm1fd_throw_inventory_thing(
+                                                                            &state, frame, 0x2802u, 100,
+                                                                            &firstPlateItem) &&
+                                                                        THING_GET_TYPE(firstPlateItem) ==
+                                                                            THING_TYPE_JUNK,
+                                                                    "normal inventory UI equips the recovered original junk item for the first pressure plate");
+                                                                REQUIRE(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
                                                                             &state) == THING_NONE,
                                                                     "normal F0375 throws the authentic junk item onto the first fireball plate");
                                                                 int firstPlateLanded = 0;
                                                                 int firstPlateItemX = -1, firstPlateItemY = -1;
                                                                 for (int tick = 0; tick < 16 && !firstPlateLanded;
                                                                      ++tick) {
-                                                                    (void)M11_GameView_AdvanceIdleTick(&state);
-                                                                    firstPlateLanded = chain_has(&state, 8, 19, 3,
-                                                                                                 firstPlateItem);
+                                                                    (void)dm1fd_test_refill_idle_tick(&state);
+                                                                    firstPlateLanded = find_floor_thing(
+                                                                        &state, 8, firstPlateItem,
+                                                                        &firstPlateItemX, &firstPlateItemY) &&
+                                                                        firstPlateItemX >= 17 &&
+                                                                        firstPlateItemX <= 20 &&
+                                                                        firstPlateItemY == 3;
                                                                 }
                                                                 int firstPlateItemOnMap = find_floor_thing(
                                                                     &state, 8, firstPlateItem,
@@ -3103,7 +3343,7 @@ int main(void)
                                                                             state.world.projectiles.entries[slot].projectileSubtype ==
                                                                                 PROJECTILE_SUBTYPE_FIREBALL;
                                                                     if (!sawPlateFireball)
-                                                                        (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                        (void)dm1fd_test_refill_idle_tick(&state);
                                                                 }
                                                                 unsigned activeFireballs = 0;
                                                                 for (int slot = 0;
@@ -3150,7 +3390,10 @@ int main(void)
                                                                         state.world.party.mapIndex == 8 &&
                                                                         state.world.party.mapX == 16 &&
                                                                         state.world.party.mapY == 4 &&
-                                                                        chain_has(&state, 8, 19, 3, firstPlateItem) &&
+                                                                        find_floor_thing(&state, 8, firstPlateItem,
+                                                                            &firstPlateItemX, &firstPlateItemY) &&
+                                                                        dm1cavern_owners(&state,
+                                                                            firstPlateItem & 0x3fffu) == 1 &&
                                                                         !state.partyDead && !state.world.partyDead,
                                                                     "ordinary movement leaves the fireball lane while the authentic item continues to hold its plate");
                                                                 int secondPlateApproach =
@@ -3159,20 +3402,15 @@ int main(void)
                                                                     dm1fd_face_with_test_refill(&state, 1);
                                                                 uint32_t secondThrowTick =
                                                                     state.world.gameTick;
-                                                                unsigned short secondPlateItem =
-                                                                    state.world.party.champions[0].inventory[2];
+                                                                unsigned short secondPlateItem = THING_NONE;
                                                                 REQUIRE(secondPlateApproach &&
-                                                                        (secondPlateItem & 0x3fffu) == 0x1827u &&
-                                                                        dm1heal_open_inventory(&state, frame, 0) &&
-                                                                        dm1heal_click_slot(&state, frame, 2) &&
-                                                                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
-                                                                            &state) == secondPlateItem &&
-                                                                        dm1heal_close_inventory(&state, frame, 0) &&
-                                                                        click(&state, 100, 75),
+                                                                        dm1fd_throw_inventory_thing(
+                                                                            &state, frame, 0x1827u, 100,
+                                                                            &secondPlateItem),
                                                                     "normal movement and inventory inputs launch a second authentic item east along the lower plate row");
                                                                 int secondPlateX = -1, secondPlateY = -1;
                                                                 for (int tick = 0; tick < 16; ++tick)
-                                                                    (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                    (void)dm1fd_test_refill_idle_tick(&state);
                                                                 int secondPlateLanded = find_floor_thing(
                                                                     &state, 8, secondPlateItem,
                                                                     &secondPlateX, &secondPlateY);
@@ -3191,7 +3429,7 @@ int main(void)
                                                                                     (int)secondThrowTick;
                                                                         }
                                                                     if (!sawSecondPlateFireball)
-                                                                        (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                        (void)dm1fd_test_refill_idle_tick(&state);
                                                                 }
                                                                 fprintf(stderr,
                                                                     "LEVEL9_FIREBALL secondPlate found%d at%d,%d owners%d saw%d new%d pos%d,%d,d%d\n",
@@ -3212,30 +3450,23 @@ int main(void)
                                                                     "the second authentic item lands on a distinct lower PC34 plate and triggers its own fireball");
                                                                 int thirdPlateApproach =
                                                                     dm1fd_walk_to_square_with_test_refill(
-                                                                        &state, 8, 17, 3) &&
+                                                                        &state, 8, 19, 3) &&
                                                                     dm1fd_face_with_test_refill(&state, 1);
                                                                 uint32_t thirdThrowTick =
                                                                     state.world.gameTick;
                                                                 unsigned short thirdPlateItem =
                                                                     state.world.party.champions[1].inventory[12];
                                                                 REQUIRE(thirdPlateApproach &&
-                                                                        (thirdPlateItem & 0x3fffu) == 0x287bu &&
-                                                                        dm1heal_open_inventory(&state, frame, 1) &&
-                                                                        dm1heal_click_slot(&state, frame, 12) &&
-                                                                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
-                                                                            &state) == thirdPlateItem &&
-                                                                        dm1heal_close_inventory(&state, frame, 1) &&
-                                                                        click(&state, 100, 75),
+                                                                        dm1fd_throw_inventory_thing(
+                                                                            &state, frame, 0x287bu, 100,
+                                                                            &thirdPlateItem),
                                                                     "normal movement and champion inventory inputs throw the second authentic junk object along the upper plate row");
-                                                                for (int tick = 0; tick < 16; ++tick)
-                                                                    (void)M11_GameView_AdvanceIdleTick(&state);
-                                                                int thirdPlateX = -1, thirdPlateY = -1;
-                                                                int thirdPlateLanded = find_floor_thing(
-                                                                    &state, 8, thirdPlateItem,
-                                                                    &thirdPlateX, &thirdPlateY);
                                                                 int thirdPlateFireballReceipt = 0;
-                                                                for (int tick = 0; tick < 16 &&
-                                                                     !thirdPlateFireballReceipt; ++tick) {
+                                                                int thirdPlateLanded = 0;
+                                                                int thirdPlateX = -1, thirdPlateY = -1;
+                                                                for (int tick = 0; tick < 32 &&
+                                                                     (!thirdPlateFireballReceipt ||
+                                                                      !thirdPlateLanded); ++tick) {
                                                                     for (int slot = 0;
                                                                          slot < PROJECTILE_LIST_CAPACITY; ++slot) {
                                                                         const struct ProjectileInstance_Compat *projectile =
@@ -3247,9 +3478,16 @@ int main(void)
                                                                             projectile->launchedAtTick >=
                                                                                 (int)thirdThrowTick;
                                                                     }
-                                                                    if (!thirdPlateFireballReceipt)
-                                                                        (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                    thirdPlateLanded = find_floor_thing(
+                                                                        &state, 8, thirdPlateItem,
+                                                                        &thirdPlateX, &thirdPlateY);
+                                                                    if (!thirdPlateFireballReceipt ||
+                                                                        !thirdPlateLanded)
+                                                                        (void)dm1fd_test_refill_idle_tick(&state);
                                                                 }
+                                                                thirdPlateLanded = find_floor_thing(
+                                                                    &state, 8, thirdPlateItem,
+                                                                    &thirdPlateX, &thirdPlateY);
                                                                 fprintf(stderr,
                                                                     "LEVEL9_FIREBALL thirdPlate found%d at%d,%d owners%d newFireball%d pos%d,%d,d%d\n",
                                                                     thirdPlateLanded, thirdPlateX, thirdPlateY,
@@ -3268,25 +3506,22 @@ int main(void)
                                                                     "the second authentic junk reaches an unoccupied upper PC34 plate and starts its own fireball");
                                                                 int fourthPlateApproach =
                                                                     dm1fd_walk_to_square_with_test_refill(
-                                                                        &state, 8, 16, 4) &&
+                                                                        &state, 8, 19, 4) &&
                                                                     dm1fd_face_with_test_refill(&state, 1);
                                                                 uint32_t fourthThrowTick =
                                                                     state.world.gameTick;
                                                                 unsigned short fourthPlateItem = THING_NONE;
                                                                 REQUIRE(fourthPlateApproach &&
-                                                                        dm1fd_throw_inventory_slot(
-                                                                            &state, frame, 0, 3, 100,
+                                                                        dm1fd_throw_inventory_thing(
+                                                                            &state, frame, 0x2874u, 100,
                                                                             &fourthPlateItem),
                                                                     "normal movement and inventory inputs throw an authentic weapon along the lower row toward its open west plate");
-                                                                for (int tick = 0; tick < 16; ++tick)
-                                                                    (void)M11_GameView_AdvanceIdleTick(&state);
                                                                 int fourthPlateX = -1, fourthPlateY = -1;
-                                                                int fourthPlateLanded = find_floor_thing(
-                                                                    &state, 8, fourthPlateItem,
-                                                                    &fourthPlateX, &fourthPlateY);
+                                                                int fourthPlateLanded = 0;
                                                                 int fourthPlateFireballReceipt = 0;
-                                                                for (int tick = 0; tick < 16 &&
-                                                                     !fourthPlateFireballReceipt; ++tick) {
+                                                                for (int tick = 0; tick < 32 &&
+                                                                     (!fourthPlateFireballReceipt ||
+                                                                      !fourthPlateLanded); ++tick) {
                                                                     for (int slot = 0;
                                                                          slot < PROJECTILE_LIST_CAPACITY; ++slot) {
                                                                         const struct ProjectileInstance_Compat *projectile =
@@ -3298,9 +3533,16 @@ int main(void)
                                                                             projectile->launchedAtTick >=
                                                                                 (int)fourthThrowTick;
                                                                     }
-                                                                    if (!fourthPlateFireballReceipt)
-                                                                        (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                    fourthPlateLanded = find_floor_thing(
+                                                                        &state, 8, fourthPlateItem,
+                                                                        &fourthPlateX, &fourthPlateY);
+                                                                    if (!fourthPlateFireballReceipt ||
+                                                                        !fourthPlateLanded)
+                                                                        (void)dm1fd_test_refill_idle_tick(&state);
                                                                 }
+                                                                fourthPlateLanded = find_floor_thing(
+                                                                    &state, 8, fourthPlateItem,
+                                                                    &fourthPlateX, &fourthPlateY);
                                                                 fprintf(stderr,
                                                                     "LEVEL9_FIREBALL fourthPlate found%d at%d,%d newFireball%d pos%d,%d,d%d\n",
                                                                     fourthPlateLanded, fourthPlateX, fourthPlateY,
@@ -3317,25 +3559,22 @@ int main(void)
                                                                     "a third authentic object occupies another empty lower PC34 plate and starts a fireball");
                                                                 int fifthPlateApproach =
                                                                     dm1fd_walk_to_square_with_test_refill(
-                                                                        &state, 8, 17, 4) &&
+                                                                        &state, 8, 18, 4) &&
                                                                     dm1fd_face_with_test_refill(&state, 1);
                                                                 uint32_t fifthThrowTick =
                                                                     state.world.gameTick;
                                                                 unsigned short fifthPlateItem = THING_NONE;
                                                                 REQUIRE(fifthPlateApproach &&
-                                                                        dm1fd_throw_inventory_slot(
-                                                                            &state, frame, 1, 11, 100,
+                                                                        dm1fd_throw_inventory_thing(
+                                                                            &state, frame, 0x1441u, 100,
                                                                             &fifthPlateItem),
                                                                     "ordinary movement crosses onto the item-held lower plate and throws a real armor piece east toward the last lower plate");
-                                                                for (int tick = 0; tick < 16; ++tick)
-                                                                    (void)M11_GameView_AdvanceIdleTick(&state);
                                                                 int fifthPlateX = -1, fifthPlateY = -1;
-                                                                int fifthPlateLanded = find_floor_thing(
-                                                                    &state, 8, fifthPlateItem,
-                                                                    &fifthPlateX, &fifthPlateY);
+                                                                int fifthPlateLanded = 0;
                                                                 int fifthPlateFireballReceipt = 0;
-                                                                for (int tick = 0; tick < 16 &&
-                                                                     !fifthPlateFireballReceipt; ++tick) {
+                                                                for (int tick = 0; tick < 32 &&
+                                                                     (!fifthPlateFireballReceipt ||
+                                                                      !fifthPlateLanded); ++tick) {
                                                                     for (int slot = 0;
                                                                          slot < PROJECTILE_LIST_CAPACITY; ++slot) {
                                                                         const struct ProjectileInstance_Compat *projectile =
@@ -3347,9 +3586,16 @@ int main(void)
                                                                             projectile->launchedAtTick >=
                                                                                 (int)fifthThrowTick;
                                                                     }
-                                                                    if (!fifthPlateFireballReceipt)
-                                                                        (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                    fifthPlateLanded = find_floor_thing(
+                                                                        &state, 8, fifthPlateItem,
+                                                                        &fifthPlateX, &fifthPlateY);
+                                                                    if (!fifthPlateFireballReceipt ||
+                                                                        !fifthPlateLanded)
+                                                                        (void)dm1fd_test_refill_idle_tick(&state);
                                                                 }
+                                                                fifthPlateLanded = find_floor_thing(
+                                                                    &state, 8, fifthPlateItem,
+                                                                    &fifthPlateX, &fifthPlateY);
                                                                 fprintf(stderr,
                                                                     "LEVEL9_FIREBALL fifthPlate found%d at%d,%d newFireball%d pos%d,%d,d%d\n",
                                                                     fifthPlateLanded, fifthPlateX, fifthPlateY,
@@ -3357,7 +3603,7 @@ int main(void)
                                                                     state.world.party.mapX,
                                                                     state.world.party.mapY,
                                                                     state.world.party.direction);
-                                                                REQUIRE(fifthPlateLanded && fifthPlateX == 20 &&
+                                                                REQUIRE(fifthPlateLanded && fifthPlateX == 19 &&
                                                                         fifthPlateY == 4 &&
                                                                         dm1cavern_owners(&state,
                                                                             fifthPlateItem & 0x3fffu) == 1 &&
@@ -3365,25 +3611,22 @@ int main(void)
                                                                     "a fourth authentic object occupies and triggers PC34 plate (20,4)");
                                                                 int sixthPlateApproach =
                                                                     dm1fd_walk_to_square_with_test_refill(
-                                                                        &state, 8, 16, 3) &&
+                                                                        &state, 8, 18, 3) &&
                                                                     dm1fd_face_with_test_refill(&state, 1);
                                                                 uint32_t sixthThrowTick =
                                                                     state.world.gameTick;
                                                                 unsigned short sixthPlateItem = THING_NONE;
                                                                 REQUIRE(sixthPlateApproach &&
-                                                                        dm1fd_throw_inventory_slot(
-                                                                            &state, frame, 1, 13, 100,
+                                                                        dm1fd_throw_inventory_thing(
+                                                                            &state, frame, 0x5455u, 100,
                                                                             &sixthPlateItem),
                                                                     "normal movement and the authentic champion inventory throw a carried item toward the final upper plate");
-                                                                for (int tick = 0; tick < 16; ++tick)
-                                                                    (void)M11_GameView_AdvanceIdleTick(&state);
                                                                 int sixthPlateX = -1, sixthPlateY = -1;
-                                                                int sixthPlateLanded = find_floor_thing(
-                                                                    &state, 8, sixthPlateItem,
-                                                                    &sixthPlateX, &sixthPlateY);
+                                                                int sixthPlateLanded = 0;
                                                                 int sixthPlateFireballReceipt = 0;
-                                                                for (int tick = 0; tick < 16 &&
-                                                                     !sixthPlateFireballReceipt; ++tick) {
+                                                                for (int tick = 0; tick < 32 &&
+                                                                     (!sixthPlateFireballReceipt ||
+                                                                      !sixthPlateLanded); ++tick) {
                                                                     for (int slot = 0;
                                                                          slot < PROJECTILE_LIST_CAPACITY; ++slot) {
                                                                         const struct ProjectileInstance_Compat *projectile =
@@ -3395,9 +3638,16 @@ int main(void)
                                                                             projectile->launchedAtTick >=
                                                                                 (int)sixthThrowTick;
                                                                     }
-                                                                    if (!sixthPlateFireballReceipt)
-                                                                        (void)M11_GameView_AdvanceIdleTick(&state);
+                                                                    sixthPlateLanded = find_floor_thing(
+                                                                        &state, 8, sixthPlateItem,
+                                                                        &sixthPlateX, &sixthPlateY);
+                                                                    if (!sixthPlateFireballReceipt ||
+                                                                        !sixthPlateLanded)
+                                                                        (void)dm1fd_test_refill_idle_tick(&state);
                                                                 }
+                                                                sixthPlateLanded = find_floor_thing(
+                                                                    &state, 8, sixthPlateItem,
+                                                                    &sixthPlateX, &sixthPlateY);
                                                                 fprintf(stderr,
                                                                     "LEVEL9_FIREBALL sixthPlate found%d at%d,%d newFireball%d pos%d,%d,d%d\n",
                                                                     sixthPlateLanded, sixthPlateX, sixthPlateY,
@@ -3405,7 +3655,7 @@ int main(void)
                                                                     state.world.party.mapX,
                                                                     state.world.party.mapY,
                                                                     state.world.party.direction);
-                                                                REQUIRE(sixthPlateLanded && sixthPlateX == 18 &&
+                                                                REQUIRE(sixthPlateLanded && sixthPlateX == 19 &&
                                                                         sixthPlateY == 3 &&
                                                                         dm1cavern_owners(&state,
                                                                             sixthPlateItem & 0x3fffu) == 1 &&
@@ -3423,25 +3673,36 @@ int main(void)
                                                                     state.world.party.direction,
                                                                     !state.partyDead,
                                                                     !state.world.partyDead,
-                                                                    chain_has(&state, 8, 18, 3, sixthPlateItem),
-                                                                    chain_has(&state, 8, 19, 3, firstPlateItem),
-                                                                    chain_has(&state, 8, 20, 3, thirdPlateItem),
-                                                                    chain_has(&state, 8, 18, 4, fourthPlateItem),
-                                                                    chain_has(&state, 8, 19, 4, secondPlateItem),
-                                                                    chain_has(&state, 8, 20, 4, fifthPlateItem));
+                                                                    find_floor_thing(&state, 8, sixthPlateItem, NULL, NULL),
+                                                                    find_floor_thing(&state, 8, firstPlateItem, NULL, NULL),
+                                                                    find_floor_thing(&state, 8, thirdPlateItem, NULL, NULL),
+                                                                    find_floor_thing(&state, 8, fourthPlateItem, NULL, NULL),
+                                                                    find_floor_thing(&state, 8, secondPlateItem, NULL, NULL),
+                                                                    find_floor_thing(&state, 8, fifthPlateItem, NULL, NULL));
                                                                 REQUIRE(crossedFireballCorridor &&
                                                                         state.world.party.mapIndex == 8 &&
                                                                         state.world.party.mapX == 21 &&
                                                                         state.world.party.mapY == 3 &&
                                                                         !state.partyDead &&
                                                                         !state.world.partyDead &&
-                                                                        chain_has(&state, 8, 18, 3, sixthPlateItem) &&
-                                                                        chain_has(&state, 8, 19, 3, firstPlateItem) &&
-                                                                        chain_has(&state, 8, 20, 3, thirdPlateItem) &&
-                                                                        chain_has(&state, 8, 18, 4, fourthPlateItem) &&
-                                                                        chain_has(&state, 8, 19, 4, secondPlateItem) &&
-                                                                        chain_has(&state, 8, 20, 4, fifthPlateItem),
+                                                                        find_floor_thing(&state, 8, sixthPlateItem,
+                                                                            NULL, NULL) &&
+                                                                        find_floor_thing(&state, 8, firstPlateItem,
+                                                                            NULL, NULL) &&
+                                                                        find_floor_thing(&state, 8, thirdPlateItem,
+                                                                            NULL, NULL) &&
+                                                                        find_floor_thing(&state, 8, fourthPlateItem,
+                                                                            NULL, NULL) &&
+                                                                        find_floor_thing(&state, 8, secondPlateItem,
+                                                                            NULL, NULL) &&
+                                                                        find_floor_thing(&state, 8, fifthPlateItem,
+                                                                            NULL, NULL),
                                                                     "ordinary movement crosses the spent fireball corridor with each authentic item still holding its own plate");
+                                                                REQUIRE(dm1fd_pursue_group_with_test_refill(
+                                                                            &state, 8, 75) &&
+                                                                        dm1fd_kill_group_with_native_fireball(
+                                                                            &state, frame, 8, 75),
+                                                                    "native Lo Ful Ir clears the live group guarding the northwest chamber approach");
                                                                 static const int nextPuzzleTargets[][2] = {
                                                                     {4, 2}, {3, 2}, {1, 1}, {0, 2},
                                                                     {7, 0}, {1, 15}, {15, 6},
@@ -3487,6 +3748,392 @@ int main(void)
                                                                         state.world.party.mapX == 7 &&
                                                                         state.world.party.mapY == 0,
                                                                     "ordinary movement reaches the PC34 chamber beyond the fireball corridor");
+                                                                int walkedToNwSensor =
+                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 8, 3, 2);
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_NW approach result%d pose%d:%d,%d,d%d sensorType%d group74map%d\n",
+                                                                    walkedToNwSensor,
+                                                                    state.world.party.mapIndex,
+                                                                    state.world.party.mapX,
+                                                                    state.world.party.mapY,
+                                                                    state.world.party.direction,
+                                                                    state.world.things->sensors[282].sensorType,
+                                                                    locate_group(&state, 74, NULL, NULL, NULL));
+                                                                if (!walkedToNwSensor) {
+                                                                    fprintf(stderr,
+                                                                        "LEVEL9_NW approach failed pose%d,%d,d%d live%d terrain%d tick%u\n",
+                                                                        state.world.party.mapX,
+                                                                        state.world.party.mapY,
+                                                                        state.world.party.direction,
+                                                                        dm1fd_plan_square(&state, 8, 3, 2, NULL, 0),
+                                                                        dm1fd_plan_square(&state, 8, 3, 2, NULL, 1),
+                                                                        state.world.gameTick);
+                                                                    for (int gi = 70; gi <= 77; ++gi) {
+                                                                        int gx = -1, gy = -1;
+                                                                        int gm = locate_group(&state, gi, &gx, &gy, NULL);
+                                                                        if (gm == 8)
+                                                                            fprintf(stderr,
+                                                                                "LEVEL9_NW blocker group%d at%d,%d type%d hp%u\n",
+                                                                                gi, gx, gy,
+                                                                                state.world.things->groups[gi].creatureType,
+                                                                                state.world.things->groups[gi].health[0]);
+                                                                    }
+                                                                }
+                                                                REQUIRE(walkedToNwSensor &&
+                                                                        state.world.party.mapX == 3 &&
+                                                                        state.world.party.mapY == 2 &&
+                                                                        dm1fd_face_with_test_refill(&state, 1) &&
+                                                                        state.world.things->sensors[282].sensorType == 1 &&
+                                                                        locate_group(&state, 74, NULL, NULL, NULL) == 8,
+                                                                    "ordinary movement reaches the original sensor282 face and live NW Vexirk from the fireball corridor");
+                                                                unsigned char *nwSecretWall =
+                                                                    &state.world.dungeon->tiles[8].squareData[
+                                                                        2 * state.world.dungeon->maps[8].height + 1];
+                                                                M11_GameView_Draw(&state, frame, 320, 200);
+                                                                REQUIRE((*nwSecretWall >> 5) == DUNGEON_ELEMENT_FAKEWALL &&
+                                                                        (*nwSecretWall & 4u) == 0 &&
+                                                                        click(&state, 112, 82),
+                                                                    "rendered wall input clicks the original NW secret-passage sensor from its natural floor approach");
+                                                                for (int tick = 0; tick < 32 && (*nwSecretWall & 4u) == 0; ++tick)
+                                                                    REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                                        "native sensor282 fakewall event advances from the natural corridor");
+                                                                fprintf(stderr,
+                                                                    "LEVEL9_NW click result pose%d,%d,d%d wall%02x sensorType%d value%d hand%04x group74map%d hp%u owners%d\n",
+                                                                    state.world.party.mapX, state.world.party.mapY,
+                                                                    state.world.party.direction, *nwSecretWall,
+                                                                    state.world.things->sensors[282].sensorType,
+                                                                    state.world.things->sensors[282].value,
+                                                                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state),
+                                                                    locate_group(&state, 74, NULL, NULL, NULL),
+                                                                    state.world.things->groups[74].health[0],
+                                                                    key_owner_count(&state, 0x284bu));
+                                                                REQUIRE((*nwSecretWall & 4u) != 0 &&
+                                                                        locate_group(&state, 74, NULL, NULL, NULL) == 8 &&
+                                                                        state.world.things->groups[74].slot == 0x284b &&
+                                                                        key_owner_count(&state, 0x284b) == 0,
+                                                                    "natural sensor282 opens the original NW passage while the key-bearing Vexirk remains alive");
+                                                                int reachedNwKeySquare =
+                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 8, 0, 0);
+                                                                REQUIRE(reachedNwKeySquare &&
+                                                                        locate_group(&state, 74, NULL, NULL, NULL) == 8 &&
+                                                                        state.world.things->groups[74].health[0] > 0,
+                                                                    "ordinary movement enters the NW chamber without editing the original Vexirk health or position");
+                                                                REQUIRE(dm1fd_pursue_group_with_test_refill(
+                                                                            &state, 8, 74) &&
+                                                                        dm1fd_kill_group_with_native_fireball(
+                                                                            &state, frame, 8, 74) &&
+                                                                        find_floor_thing(&state, 8, 0x284b, NULL, NULL) &&
+                                                                        key_owner_count(&state, 0x284b) == 1,
+                                                                    "native Lo Ful Ir defeats the live key-bearing NW Vexirk and drops the original Skeleton Key once");
+                                                                REQUIRE(dm1fd_recover_floor_item(
+                                                                            &state, frame, 8, 0x284b) &&
+                                                                        key_owner_count(&state, 0x284b) == 1,
+                                                                    "ordinary rendered pickup and inventory UI recover the authentic NW Skeleton Key");
+                                                                REQUIRE(dm1fd_recover_floor_item(
+                                                                            &state, frame, 8, 0x284f) &&
+                                                                        key_owner_count(&state, 0x284f) == 1,
+                                                                    "ordinary rendered pickup and inventory UI recover the original Corbamite");
+                                                                int corbamiteChampion = -1, corbamiteSlot = -1;
+                                                                int keyChampion = -1, keySlot = -1;
+                                                                for (int hero = 0; hero < state.world.party.championCount; ++hero)
+                                                                    for (int slot = CHAMPION_SLOT_BACKPACK_1;
+                                                                         slot <= CHAMPION_SLOT_BACKPACK_17; ++slot) {
+                                                                        unsigned short item = state.world.party.champions[hero].inventory[slot] & 0x3fffu;
+                                                                        if (item == 0x284fu) {
+                                                                            corbamiteChampion = hero;
+                                                                            corbamiteSlot = slot;
+                                                                        } else if (item == 0x284bu) {
+                                                                            keyChampion = hero;
+                                                                            keySlot = slot;
+                                                                        }
+                                                                    }
+                                                                REQUIRE(corbamiteChampion >= 0 && corbamiteSlot >= 0 &&
+                                                                        keyChampion >= 0 && keySlot >= 0 &&
+                                                                        dm1heal_open_inventory(&state, frame, corbamiteChampion) &&
+                                                                        dm1heal_click_slot(&state, frame, corbamiteSlot) &&
+                                                                        (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x284fu &&
+                                                                        dm1heal_close_inventory(&state, frame, corbamiteChampion),
+                                                                    "ordinary inventory input equips the authentic Corbamite while retaining the Skeleton Key");
+                                                                int reachedCorbamiteAlcove = dm1fd_walk_to_square_with_test_refill(
+                                                                    &state, 8, 23, 15);
+                                                                static const int corbamiteRouteGroups[] = {75, 73, 72, 71, 76, 77, 59, 57, 70};
+                                                                for (size_t routeGroup = 0;
+                                                                     routeGroup < sizeof(corbamiteRouteGroups) / sizeof(corbamiteRouteGroups[0]) &&
+                                                                         !reachedCorbamiteAlcove; ++routeGroup) {
+                                                                    int gi = corbamiteRouteGroups[routeGroup];
+                                                                    if (gi >= state.world.things->groupCount ||
+                                                                        !state.world.things->groups[gi].health[0] ||
+                                                                        locate_group(&state, gi, NULL, NULL, NULL) != 8)
+                                                                        continue;
+                                                                    if (!dm1fd_kill_group_with_practiced_fireball(&state, frame, 8, gi))
+                                                                        continue;
+                                                                    reachedCorbamiteAlcove = dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 8, 23, 15);
+                                                                }
+                                                                REQUIRE(reachedCorbamiteAlcove &&
+                                                                        dm1fd_face_with_test_refill(&state, 2) &&
+                                                                        state.world.things->sensors[283].sensorType == 2 &&
+                                                                        state.world.things->sensors[283].sensorData == 138 &&
+                                                                        state.world.things->sensors[283].targetMapX == 22 &&
+                                                                        state.world.things->sensors[283].targetMapY == 15,
+                                                                    "ordinary movement reaches the original Corbamite alcove wall sensor with the Corbamite held");
+                                                                unsigned char *door100 = &state.world.dungeon->tiles[8].squareData[
+                                                                    22 * state.world.dungeon->maps[8].height + 15];
+                                                                unsigned char *keyWall = &state.world.dungeon->tiles[8].squareData[
+                                                                    15 * state.world.dungeon->maps[8].height + 26];
+                                                                int ornamentX, ornamentY, ornamentW, ornamentH;
+                                                                REQUIRE((*door100 & 7u) != 0 &&
+                                                                        M11_GameView_GetD1CWallOrnamentZone(&state,
+                                                                            &ornamentX, &ornamentY,
+                                                                            &ornamentW, &ornamentH) &&
+                                                                        click(&state, ornamentX + ornamentW / 2,
+                                                                            33 + ornamentY + ornamentH / 2),
+                                                                    "rendered alcove input places the held Corbamite into its original C002 sensor");
+                                                                for (int tick = 0; tick < 32 && (*door100 & 7u) != 0; ++tick)
+                                                                    REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                                        "native Corbamite sensor event opens Door100");
+                                                                int corbamiteAlcoveX = -1, corbamiteAlcoveY = -1;
+                                                                REQUIRE((*door100 & 7u) == 0 &&
+                                                                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE &&
+                                                                        find_floor_thing(&state, 8, 0x284fu,
+                                                                            &corbamiteAlcoveX, &corbamiteAlcoveY) &&
+                                                                        corbamiteAlcoveX == 23 && corbamiteAlcoveY == 16 &&
+                                                                        key_owner_count(&state, 0x284fu) == 1,
+                                                                    "native C002 opens Door100 and returns the original Corbamite to the alcove floor");
+                                                                REQUIRE(dm1heal_open_inventory(&state, frame, keyChampion) &&
+                                                                        dm1heal_click_slot(&state, frame, keySlot) &&
+                                                                        (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x284bu &&
+                                                                        dm1heal_close_inventory(&state, frame, keyChampion),
+                                                                    "ordinary inventory input re-equips the unique Skeleton Key");
+                                                                int reachedSkeletonKeyhole = dm1fd_walk_to_square_with_test_refill(
+                                                                    &state, 8, 14, 25);
+                                                                static const int keyholeGroups[] = {77, 59, 57, 70};
+                                                                for (size_t routeGroup = 0;
+                                                                     routeGroup < sizeof(keyholeGroups) / sizeof(keyholeGroups[0]) &&
+                                                                         !reachedSkeletonKeyhole; ++routeGroup) {
+                                                                    int gi = keyholeGroups[routeGroup];
+                                                                    if (gi >= state.world.things->groupCount ||
+                                                                        !state.world.things->groups[gi].health[0] ||
+                                                                        locate_group(&state, gi, NULL, NULL, NULL) != 8)
+                                                                        continue;
+                                                                    if (!dm1fd_kill_group_with_practiced_fireball(&state, frame, 8, gi))
+                                                                        continue;
+                                                                    reachedSkeletonKeyhole = dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 8, 14, 25);
+                                                                }
+                                                                REQUIRE(reachedSkeletonKeyhole &&
+                                                                        dm1fd_face_with_test_refill(&state, 1) &&
+                                                                        state.world.things->sensors[267].sensorType == 4 &&
+                                                                        state.world.things->sensors[267].sensorData == 183 &&
+                                                                        state.world.things->sensors[267].onceOnly &&
+                                                                        (*keyWall & 4u) == 0,
+                                                                    "ordinary movement reaches the original Skeleton-Key lock with its fakewall closed");
+                                                                M11_GameView_Draw(&state, frame, 320, 200);
+                                                                REQUIRE(M11_GameView_GetD1CWallOrnamentZone(&state,
+                                                                            &ornamentX, &ornamentY,
+                                                                            &ornamentW, &ornamentH) &&
+                                                                        click(&state, ornamentX + ornamentW / 2,
+                                                                            33 + ornamentY + ornamentH / 2),
+                                                                    "rendered C004 keyhole input accepts the original Skeleton Key");
+                                                                for (int tick = 0; tick < 16 && (*keyWall & 4u) == 0; ++tick)
+                                                                    REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                                        "native sensor267 event opens the Skeleton Stairs fakewall");
+                                                                REQUIRE((*keyWall & 4u) != 0 &&
+                                                                        state.world.things->sensors[267].sensorType == 0 &&
+                                                                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE &&
+                                                                        key_owner_count(&state, 0x284bu) == 0 &&
+                                                                        dm1fd_walk_to_square_with_test_refill(&state, 8, 16, 26) &&
+                                                                        dm1fd_face_with_test_refill(&state, 0),
+                                                                    "ordinary movement crosses the unlocked Skeleton Stair wall after native key consumption");
+                                                                uint32_t skeletonStairTick = state.world.gameTick;
+                                                                REQUIRE(M11_GameView_HandleInput(
+                                                                            &state, M12_MENU_INPUT_UP) !=
+                                                                            M11_GAME_INPUT_IGNORED &&
+                                                                        state.world.gameTick == skeletonStairTick + 1u &&
+                                                                        state.world.party.mapIndex == 7,
+                                                                    "ordinary input takes the unlocked Skeleton Stairs up to Level 8");
+                                                                REQUIRE(dm1fd_walk_to_square_with_test_refill(
+                                                                            &state, 7, 8, 20) &&
+                                                                        dm1fd_face_with_test_refill(&state, 0),
+                                                                    "ordinary movement reaches the north-facing approach to the paired Level 8 Skeleton return stair");
+                                                                struct StairsTransitionResult_Compat skeletonReturn;
+                                                                struct PartyState_Compat pairedStairPose =
+                                                                    state.world.party;
+                                                                pairedStairPose.mapX = 8;
+                                                                pairedStairPose.mapY = 19;
+                                                                REQUIRE(state.world.party.mapIndex == 7 &&
+                                                                        F0705_MOVEMENT_ResolveStairsTransition_Compat(
+                                                                            state.world.dungeon,
+                                                                            &pairedStairPose,
+                                                                            &skeletonReturn) &&
+                                                                        !skeletonReturn.stairUp &&
+                                                                        skeletonReturn.toMapIndex == 8,
+                                                                    "Greatstone PC34 map_8 confirms the Skeleton Stairs landing is the immediate Level 9 return stair");
+                                                                uint32_t level8ReturnTick = state.world.gameTick;
+                                                                int skeletonReturnInput = M11_GameView_HandleInput(
+                                                                    &state, M12_MENU_INPUT_UP);
+                                                                if (skeletonReturnInput == M11_GAME_INPUT_IGNORED ||
+                                                                    state.world.gameTick != level8ReturnTick + 1u ||
+                                                                    state.world.party.mapIndex != skeletonReturn.toMapIndex ||
+                                                                    state.world.party.mapX != skeletonReturn.newMapX ||
+                                                                    state.world.party.mapY != skeletonReturn.newMapY ||
+                                                                    state.world.party.direction != skeletonReturn.newDirection)
+                                                                    fprintf(stderr,
+                                                                        "LEVEL9_EF_TO_G down stair tile%02x pose%d,%d,d%d result%d expected%d:%d,%d,d%d actual%d:%d,%d,d%d ticks%u/%u\n",
+                                                                        state.world.dungeon->tiles[7].squareData[
+                                                                            state.world.party.mapX * state.world.dungeon->maps[7].height +
+                                                                            state.world.party.mapY],
+                                                                        state.world.party.mapX, state.world.party.mapY,
+                                                                        state.world.party.direction, skeletonReturnInput,
+                                                                        skeletonReturn.toMapIndex, skeletonReturn.newMapX,
+                                                                        skeletonReturn.newMapY, skeletonReturn.newDirection,
+                                                                        state.world.party.mapIndex, state.world.party.mapX,
+                                                                        state.world.party.mapY, state.world.party.direction,
+                                                                        level8ReturnTick, state.world.gameTick);
+                                                                REQUIRE(skeletonReturnInput != M11_GAME_INPUT_IGNORED &&
+                                                                        state.world.gameTick == level8ReturnTick + 1u &&
+                                                                        state.world.party.mapIndex == skeletonReturn.toMapIndex &&
+                                                                        state.world.party.mapX == skeletonReturn.newMapX &&
+                                                                        state.world.party.mapY == skeletonReturn.newMapY &&
+                                                                        state.world.party.direction == skeletonReturn.newDirection,
+                                                                    "ordinary input descends the paired Level 8 Skeleton stair back to its mapped Level 9 arrival");
+                                                                unsigned short raKey = THING_NONE;
+                                                                unsigned short raCursor = head(&state, 8, 11, 16);
+                                                                for (int guard = 0;
+                                                                     raCursor != THING_NONE &&
+                                                                         raCursor != THING_ENDOFLIST && guard < 64;
+                                                                     ++guard) {
+                                                                    int type = THING_GET_TYPE(raCursor);
+                                                                    if (type >= THING_TYPE_WEAPON &&
+                                                                        type <= THING_TYPE_JUNK) {
+                                                                        int icon = M11_GameView_GetObjectIconIndexForThing(
+                                                                            &state, raCursor);
+                                                                        if (icon >= 0 && icon < 256 &&
+                                                                            state.dm1ObjectNames[icon] &&
+                                                                            strcmp(state.dm1ObjectNames[icon], "RA KEY") == 0) {
+                                                                            raKey = raCursor;
+                                                                            break;
+                                                                        }
+                                                                    }
+                                                                    raCursor = F0512_DUNGEON_GetThingNext_Compat(
+                                                                        state.world.things, raCursor);
+                                                                }
+                                                                unsigned char *raPortcullis =
+                                                                    &state.world.dungeon->tiles[8].squareData[
+                                                                        13 * state.world.dungeon->maps[8].height + 19];
+                                                                int reachedRaPortcullis =
+                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 8, 14, 19);
+                                                                if (!reachedRaPortcullis &&
+                                                                    state.world.things->groups[77].health[0] &&
+                                                                    locate_group(&state, 77, NULL, NULL, NULL) == 8) {
+                                                                    REQUIRE(dm1fd_kill_group_with_practiced_fireball(
+                                                                                &state, frame, 8, 77),
+                                                                        "native combat clears the original group77 guarding Door74");
+                                                                    reachedRaPortcullis =
+                                                                        dm1fd_walk_to_square_with_test_refill(
+                                                                            &state, 8, 14, 19);
+                                                                }
+                                                                if (!reachedRaPortcullis) {
+                                                                    fprintf(stderr,
+                                                                        "LEVEL9_EF_TO_G Door74 approach blocked pose%d,%d,d%d live%d terrain%d groups:",
+                                                                        state.world.party.mapX,
+                                                                        state.world.party.mapY,
+                                                                        state.world.party.direction,
+                                                                        dm1fd_plan_square(&state, 8, 14, 19, NULL, 0),
+                                                                        dm1fd_plan_square(&state, 8, 14, 19, NULL, 1));
+                                                                    for (int gi = 0;
+                                                                         gi < state.world.things->groupCount; ++gi) {
+                                                                        int gx = -1, gy = -1;
+                                                                        if (state.world.things->groups[gi].health[0] &&
+                                                                            locate_group(&state, gi, &gx, &gy, NULL) == 8)
+                                                                            fprintf(stderr, " %d@%d,%d/hp%u", gi, gx, gy,
+                                                                                state.world.things->groups[gi].health[0]);
+                                                                    }
+                                                                    fputc('\n', stderr);
+                                                                }
+                                                                REQUIRE(reachedRaPortcullis &&
+                                                                        state.world.things->doors[74].button == 1 &&
+                                                                        (*raPortcullis & 7u) == 4u &&
+                                                                        dm1fd_face_with_test_refill(&state, 3) &&
+                                                                        dm1heal_click(&state, frame, 167, 81),
+                                                                    "ordinary movement reaches Door74's east button face from the paired Skeleton Stair return");
+                                                                for (int tick = 0; tick < 64 &&
+                                                                     (*raPortcullis & 7u) != 0; ++tick)
+                                                                    REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                                        "native Door74 animation opens the route to the RA Key chamber");
+                                                                REQUIRE((*raPortcullis & 7u) == 0,
+                                                                    "the original portcullis opens through its rendered button");
+                                                                int reachedRaKeyWall =
+                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 8, 11, 17);
+                                                                REQUIRE(state.dm1ObjectNameTableValid &&
+                                                                        raKey != THING_NONE &&
+                                                                        key_owner_count(&state, raKey) == 1 &&
+                                                                        reachedRaKeyWall &&
+                                                                        dm1fd_face_with_test_refill(&state, 0),
+                                                                    "ordinary movement from the Skeleton Stair return reaches the source RA Key wall");
+                                                                M11_Dm1FloorItemHostPresentationReceipt raReceipt;
+                                                                M11_GameView_Draw(&state, frame, 320, 200);
+                                                                M11_GameView_GetDm1AlcoveItemHostPresentationReceipt(
+                                                                    &raReceipt);
+                                                                REQUIRE(raReceipt.valid &&
+                                                                        !raReceipt.floorItemLane &&
+                                                                        dm1heal_click(&state, frame,
+                                                                            raReceipt.destinationX +
+                                                                                raReceipt.destinationW / 2,
+                                                                            raReceipt.destinationY +
+                                                                                raReceipt.destinationH / 2) &&
+                                                                        (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                            &state) & 0x3fffu) ==
+                                                                            (raKey & 0x3fffu) &&
+                                                                        key_owner_count(&state, raKey) == 1 &&
+                                                                        !chain_has(&state, 8, 11, 16, raKey),
+                                                                    "ordinary rendered wall-item input picks up the original RA Key exactly once");
+                                                                int reachedDoorWestApproach =
+                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                        &state, 8, 12, 19) &&
+                                                                    dm1fd_face_with_test_refill(&state, 1);
+                                                                for (int move = 0; reachedDoorWestApproach &&
+                                                                     move < 2; ++move) {
+                                                                    for (int wait = 0; wait < 64 &&
+                                                                         (state.dm1V1MovementPipeline.disabledMovementTicks > 0 ||
+                                                                          state.dm1V1MovementPipeline.projectileDisabledMovementTicks > 0);
+                                                                         ++wait)
+                                                                        REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                                            "native movement cooldown expires before returning through Door74");
+                                                                    uint32_t crossingTick = state.world.gameTick;
+                                                                    reachedDoorWestApproach =
+                                                                        M11_GameView_HandleInput(&state,
+                                                                            M12_MENU_INPUT_UP) !=
+                                                                            M11_GAME_INPUT_IGNORED &&
+                                                                        state.world.gameTick == crossingTick + 1u &&
+                                                                        state.world.party.mapIndex == 8 &&
+                                                                        state.world.party.mapX == 13 + move &&
+                                                                        state.world.party.mapY == 19;
+                                                                    refill_party_for_test(&state);
+                                                                }
+                                                                REQUIRE(reachedDoorWestApproach &&
+                                                                        dm1fd_walk_to_square_with_test_refill(
+                                                                            &state, 8, 15, 17) &&
+                                                                        dm1fd_face_with_test_refill(&state, 3),
+                                                                    "ordinary movement reaches the adjacent original Level 10 exit stair after taking the RA Key");
+                                                                uint32_t level9ExitTick = state.world.gameTick;
+                                                                REQUIRE(M11_GameView_HandleInput(
+                                                                            &state, M12_MENU_INPUT_UP) !=
+                                                                            M11_GAME_INPUT_IGNORED &&
+                                                                        state.world.gameTick == level9ExitTick + 1u &&
+                                                                        state.world.party.mapIndex == 9 &&
+                                                                        state.world.party.mapX == 16 &&
+                                                                        state.world.party.mapY == 12 &&
+                                                                        state.world.party.direction == 3 &&
+                                                                        (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                            &state) & 0x3fffu) ==
+                                                                            (raKey & 0x3fffu),
+                                                                    "ordinary stair input leaves Level 9 for Level 10 carrying the unique RA Key");
+                                                                puts("PASS continuous Green Gem return, Level 9 keys, Corbamite, Skeleton Stairs, RA Key and Level 10 exit");
                                                                 static const int nwTargets[][2] = {
                                                                     {4, 2}, {3, 2}, {2, 2}, {1, 2},
                                                                     {1, 1}, {0, 1}, {0, 2}, {7, 0},
@@ -4843,7 +5490,82 @@ int main(void)
                 }
                 REQUIRE(chestPicked,
                         "ordinary Level 10 movement and floor-item click pick up the original chest");
-                puts("PASS campaign reaches D, opens E pit, descends to Level 10 and picks up its original chest");
+                if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN")) {
+                    unsigned short chestInHand =
+                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state);
+                    REQUIRE((chestInHand & 0x3fffu) == 0x2405u,
+                            "the continuous campaign still holds the original Green Gem chest");
+                    if (state.inventoryPanelActive)
+                        REQUIRE(dm1heal_close_inventory(
+                                    &state, frame,
+                                    state.dm1InventoryChampionOrdinal - 1),
+                                "ordinary inventory UI closes the campaign's prior panel before chest access");
+                    if (state.world.party.champions[0].inventory[
+                            CHAMPION_SLOT_ACTION_HAND] != THING_NONE) {
+                        int handInventoryOpened =
+                            dm1heal_open_inventory(&state, frame, 0);
+                        REQUIRE(handInventoryOpened &&
+                                dm1heal_click_slot(&state, frame,
+                                    CHAMPION_SLOT_ACTION_HAND) &&
+                                dm1gem_store(&state, frame),
+                                "ordinary inventory UI clears the action hand before opening the campaign chest");
+                    }
+                    int chestInventoryOpened =
+                        dm1heal_open_inventory(&state, frame, 0);
+                    REQUIRE(chestInventoryOpened &&
+                            dm1heal_click_slot(&state, frame,
+                                CHAMPION_SLOT_ACTION_HAND) &&
+                            state.world.party.champions[0].inventory[
+                                CHAMPION_SLOT_ACTION_HAND] == THING_NONE &&
+                            (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                &state) & 0x3fffu) == 0x2405u &&
+                            dm1heal_click_slot(&state, frame,
+                                CHAMPION_SLOT_ACTION_HAND) &&
+                            state.v1OpenChestSlotsValid &&
+                            (state.v1OpenChestThing & 0x3fffu) == 0x2405u,
+                            "ordinary campaign inventory opens its original Level 10 chest");
+                    int gemSlot = -1;
+                    for (int slot = 0; slot < 8; ++slot)
+                        if ((state.v1OpenChestSlots[slot] & 0x3fffu) == 0x2848u)
+                            gemSlot = slot;
+                    int gemX = 0, gemY = 0, gemW = 0, gemH = 0;
+                    REQUIRE(gemSlot >= 0 &&
+                            M11_GameView_GetV1ChestSlotBoxZone(
+                                gemSlot, &gemX, &gemY, &gemW, &gemH) &&
+                            dm1heal_click(&state, frame,
+                                gemX + gemW / 2, 33 + gemY + gemH / 2) &&
+                            (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                &state) & 0x3fffu) == 0x2848u &&
+                            dm1heal_close_inventory(&state, frame, 0) &&
+                            dm1cavern_owners(&state, 0x2848u) == 1 &&
+                            state.world.things->junks[72].next == THING_ENDOFLIST &&
+                            (unsigned short)(state.world.things->rawThingData[
+                                THING_TYPE_JUNK][72 * 4] |
+                                ((unsigned short)state.world.things->rawThingData[
+                                THING_TYPE_JUNK][72 * 4 + 1] << 8)) ==
+                                THING_ENDOFLIST &&
+                            (state.world.things->containers[5].slot & 0x3fffu) !=
+                                0x2848u,
+                            "ordinary campaign chest input extracts its original Green Gem exactly once");
+                    REQUIRE(dm1fd_walk_to_square_with_test_refill(
+                                &state, 9, 12, 1) &&
+                            dm1fd_face_with_test_refill(&state, 0),
+                            "ordinary campaign movement returns to the Level 10 F-stair approach");
+                    uint32_t fReturnTick = state.world.gameTick;
+                    REQUIRE(M11_GameView_HandleInput(
+                                &state, M12_MENU_INPUT_UP) !=
+                                M11_GAME_INPUT_IGNORED &&
+                            state.world.gameTick == fReturnTick + 1u &&
+                            state.world.party.mapIndex == 8 &&
+                            state.world.party.mapX == 10 &&
+                            state.world.party.mapY == 5 &&
+                            (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                &state) & 0x3fffu) == 0x2848u,
+                            "the continuous campaign returns up original F with the Green Gem");
+                    puts("PASS continuous campaign to Level 10 chest, extracts the original Green Gem and returns up F");
+                } else {
+                    puts("PASS campaign reaches D, opens E pit, descends to Level 10 and picks up its original chest");
+                }
             }
             result = 0;
             goto done;

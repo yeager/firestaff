@@ -13870,6 +13870,18 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 120
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_TEST_DM1_LEVEL9_SKELETON_KEY=1"
         LABELS "dm1;dos;pc34;real-media;combat;items;sensors;test-cheat;skip-safe")
+    add_test(NAME m11_dm1_pc34_level9_ra_key_wall_pickup_real
+        COMMAND test_m11_dm1_pc34_campaign_first_key_real)
+    set_tests_properties(m11_dm1_pc34_level9_ra_key_wall_pickup_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_TEST_DM1_LEVEL9_RA_KEY=1"
+        LABELS "dm1;dos;pc34;real-media;items;wall-items;controlled-approach;test-cheat;skip-safe")
+    add_test(NAME m11_dm1_pc34_level9_portcullis_ra_key_main_exit_real
+        COMMAND test_m11_dm1_pc34_campaign_first_key_real)
+    set_tests_properties(m11_dm1_pc34_level9_portcullis_ra_key_main_exit_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 120
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_TEST_DM1_LEVEL9_RA_KEY=1;FIRESTAFF_TEST_DM1_LEVEL9_RA_KEY_EXIT_ROUTE=1"
+        LABELS "dm1;dos;pc34;real-media;movement;doors;stairs;items;campaign;controlled-approach;test-cheat;skip-safe")
     add_test(NAME m11_dm1_pc34_level9_d_to_e_chest_real
         COMMAND test_m11_dm1_pc34_campaign_first_key_real)
     set_tests_properties(m11_dm1_pc34_level9_d_to_e_chest_real PROPERTIES
@@ -13930,6 +13942,12 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 300
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER=1;FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_LONG=1;FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_TO_D=1"
         LABELS "dm1;dos;pc34;real-media;campaign;combat;doors;sensors;test-cheat;skip-safe")
+    add_test(NAME m11_dm1_pc34_level9_campaign_green_gem_return_real
+        COMMAND test_m11_dm1_pc34_campaign_first_key_real)
+    set_tests_properties(m11_dm1_pc34_level9_campaign_green_gem_return_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 600
+        ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip;FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER=1;FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_LONG=1;FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_TO_D=1;FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN=1"
+        LABELS "dm1;dos;pc34;real-media;campaign;combat;doors;sensors;stairs;inventory;items;test-cheat;skip-safe")
     add_test(NAME m11_dm1_pc34_hoc_halk_recruitment_real
         COMMAND test_m11_dm1_pc34_campaign_first_key_real)
     set_tests_properties(m11_dm1_pc34_hoc_halk_recruitment_real PROPERTIES
