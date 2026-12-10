@@ -10825,9 +10825,18 @@ static int csb_v1_runtime_drop_creature_fixed_possessions(
     struct RngState_Compat *rng)
 {
     struct CsbFixedDropContext ctx = {profile, dungeon, level, map_x, map_y, 0, 0xFFFFu};
+    const struct CreatureBehaviorProfile_Compat *creature_profile;
     int weapon_dropped = 0;
 
     if (!profile || !dungeon || !rng) return 0;
+    creature_profile = CREATURE_GetProfile_Compat(creature_type);
+    if (!creature_profile) return 0;
+    /* ReDMCSB GROUP.C F0186/F0188 only invoke fixed-possession handling
+     * when G0243.Attributes has DROP_FIXED_POSSESSIONS. In particular,
+     * do not emit F0186's classified drop sound for creatures such as C02. */
+    if ((creature_profile->attributes & CREATURE_ATTR_MASK_DROP_FIXED) == 0) {
+        return 1;
+    }
     /* GROUP.C F0186:610-643 consumes the caller's source RNG stream. */
     if (!F0824_DM1_GROUP_MaterializeFixedPossessionDrops_Compat(
             creature_type, source_cell, rng, csb_reserve_fixed_drop,

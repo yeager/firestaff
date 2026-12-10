@@ -5310,6 +5310,50 @@ static void test_c38_quarter_square_repositions_before_melee(void)
           "Black Flame healing consumes C14 without explosion or C30 reaction");
 }
 
+static void test_csb_f0213_giggler_death_has_no_fixed_drop_sound(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    uint32_t sound_requests_before;
+
+    printf("\n-- CSB F0213 Giggler death without fixed-drop sound --\n");
+    make_c38_wasp_projectile_fixture(
+        &profile, &dungeon, raw, 1, 1u, 0u);
+    /* Put the projectile's source square and the C02 target square in
+     * separate real-format Thing lists, as in the Black Flame C49 fixture. */
+    raw[86] = CSB_CREATURE_TYPE_GIGGLER;
+    raw[87] = 0xffu;
+    profile.party_x = 0;
+    profile.party_y = 0;
+    profile.variant_id = CSB_V1_VARIANT_ST_F20E;
+    /* Real-format square heads are indexed x * height + y. */
+    test_put_le16(raw, 66 + (1 * 5 + 0) * 2, THING_ENDOFLIST);
+    test_put_le16(raw, 66 + (1 * 5 + 1) * 2, (uint16_t)(4u << 10));
+    CHECK((CREATURE_GetProfile_Compat(CSB_CREATURE_TYPE_GIGGLER)->attributes &
+           CREATURE_ATTR_MASK_DROP_FIXED) == 0,
+          "C02 Giggler has no source fixed-possession attribute");
+
+    queue_c14_fireball_for_black_flame(&profile, raw);
+    sound_requests_before = profile.audio_runtime.totalRequests;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C02 F0213 fixture dispatches the first fireball movement");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C02 F0213 fixture dispatches the second fireball movement");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C02 fireball C49 impact creates and resolves its F0213 burst");
+    CHECK(profile.explosions.count > 0 &&
+              profile.explosions.entries[0].sourceC25Priority ==
+                  EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34,
+          "C02 fireball impact records the immediate F0213/C25 receipt");
+    CHECK(test_get_le16(raw, 82) == 0xffffu,
+          "lethal F0213 removes the single C02 group from its Thing slot");
+    CHECK(profile.audio_runtime.totalRequests == sound_requests_before + 1u &&
+              profile.audio_runtime.pendingSoundIndex ==
+                  CSB_V1_ATARI_ST_SOUND_WEAK_EXPLOSION,
+          "F0213 emits its explosion sound without an inapplicable fixed-drop thud");
+}
+
 static void test_c38_hidden_party_returns_to_group_approach(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -10656,6 +10700,7 @@ int main(void)
     test_c38_giggler_steals_hand_slots_into_group_slot_chain();
     test_c38_red_dragon_launches_source_projectile();
     test_csb_f0213_fire_resistance_uses_properties_nibble();
+    test_csb_f0213_giggler_death_has_no_fixed_drop_sound();
     test_csb_f0216_natural_projectile_source_adapter();
     test_csb_swamp_slime_creates_source_slime_thing();
     test_csb_swamp_slime_c49_poison_effect();

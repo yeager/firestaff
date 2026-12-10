@@ -2589,14 +2589,18 @@ and cross-platform gameplay remain unverified.
   platform-correct creation sound, then confirms the next C25 does not
   duplicate damage or replay the sound. It also checks a C04 behind a C14 in
   the Thing chain and distinguishes the fire and poison resistance nibbles.
-  The focused CSB runtime suite passes 1,154 assertions, and the shared F0213
-  arithmetic test passes.
+  A lethal C02 Giggler C49 fixture also confirms F0213 removes the group and
+  emits only the explosion sound: its missing `DROP_FIXED_POSSESSIONS`
+  attribute prevents the F0190 death path from materializing fixed drops or
+  requesting F0186's drop sound. Creatures with the attribute retain the
+  existing fixed-drop path. The focused CSB runtime suite passes 1,173
+  assertions; the shared F0213 arithmetic test passes as well.
 - The authentic CSB FM Towns startup test passed against the local retail
   archive and reached the original MINI.DAT dungeon handoff, including three
   presentation-mode captures. This is startup/presentation evidence, not an
   original-media combat encounter. Original-media F0213 damage/RNG comparison,
-  a matched stock-game run, death side effects, and nonmaterial resistance
-  integration remain open.
+  a matched stock-game run, other death-side-effect parity beyond this
+  fixed-possession guard, and nonmaterial resistance integration remain open.
 
 ## CSB C05 launcher projectile F0216 (2026-12-10)
 
