@@ -147,6 +147,10 @@ static int csb_v1_runtime_append_thing_to_square_tail(
     int map_x, int map_y);
 static int csb_v1_runtime_validate_square_thing_chain(
     const CSB_V1_DungeonData *dungeon, int level, int map_x, int map_y);
+static int csb_v1_runtime_apply_f0213_initial_burst(
+    CSB_V1_RuntimeProfile *profile,
+    struct ExplosionInstance_Compat *explosion,
+    struct RngState_Compat *rng);
 static int csb_v1_runtime_stage_csbwin_dsa_tracing(
     CSB_V1_RuntimeProfile *candidate);
 static int csb_v1_runtime_stage_csbwin_global_variables(
@@ -13077,6 +13081,9 @@ static int csb_v1_runtime_f0218_group_cell_impacts(
             if (F0821_EXPLOSION_Create_Compat(
                     &explosion_input, &profile->explosions,
                     &explosion_slot, &first_advance)) {
+                (void)csb_v1_runtime_apply_f0213_initial_burst(
+                    profile, &profile->explosions.entries[explosion_slot],
+                    &rng);
                 csb_v1_runtime_schedule_explosion_advance_event(
                     profile, &first_advance);
             }
@@ -21807,6 +21814,72 @@ static int csb_v1_runtime_build_explosion_digest(
     return 1;
 }
 
+/* ReDMCSB PROJEXPL.C F0213 resolves fireball/lightning damage when C15 is
+ * created, after its C25 has been scheduled. Keep the CSB damage mutation and
+ * G0349 draws in the same transaction so C25 cannot replay the burst. */
+static int csb_v1_runtime_apply_f0213_initial_burst(
+    CSB_V1_RuntimeProfile *profile,
+    struct ExplosionInstance_Compat *explosion,
+    struct RngState_Compat *rng)
+{
+    CSB_V1_F0190DeathTransactionPc34 transaction;
+    struct CellContentDigest_Compat digest;
+    struct ExplosionTickResult_Compat burst;
+    struct DM1CreatureInfo_Compat creature_info;
+    struct RngState_Compat staged_rng;
+    int fire_resistance = 0;
+    int applied;
+
+    if (!profile || !explosion || !rng) return 0;
+    if (explosion->explosionType != C000_EXPLOSION_FIREBALL &&
+        explosion->explosionType != C002_EXPLOSION_LIGHTNING_BOLT) {
+        return 1;
+    }
+    if (!profile->csbwin_random_seed_valid ||
+        !csb_v1_runtime_build_explosion_digest(profile, explosion, &digest) ||
+        !csb_v1_runtime_begin_f0190_death_transaction(
+            profile, profile->dungeon_handle, &transaction)) {
+        return 0;
+    }
+    staged_rng = *rng;
+    if (!digest.destHasChampion && digest.destHasCreatureGroup) {
+        if (!F0890d_ORCH_GetCreatureInfoPc34Compat(
+                digest.destCreatureType, &creature_info)) {
+            csb_v1_runtime_rollback_f0190_death_transaction(
+                profile, profile->dungeon_handle, &transaction);
+            csb_v1_runtime_end_f0190_death_transaction(&transaction);
+            return 0;
+        }
+        fire_resistance = (creature_info.resistances >> 4) & 0x0f;
+    }
+    if (!F0213_EXPLOSION_ComputeInitialBurst_Compat(
+            explosion, &digest, fire_resistance, &staged_rng, &burst)) {
+        csb_v1_runtime_rollback_f0190_death_transaction(
+            profile, profile->dungeon_handle, &transaction);
+        csb_v1_runtime_end_f0190_death_transaction(&transaction);
+        return 0;
+    }
+    if (burst.emittedCombatActionPartyCount > 0) {
+        (void)csb_v1_runtime_apply_explosion_party_action(
+            profile, &burst.outActionParty, &staged_rng);
+    }
+    if (burst.emittedCombatActionGroupCount > 0) {
+        applied = csb_v1_runtime_apply_explosion_group_action(
+            profile, &burst.outActionGroup, &staged_rng);
+        if (applied <= 0) {
+            csb_v1_runtime_rollback_f0190_death_transaction(
+                profile, profile->dungeon_handle, &transaction);
+            csb_v1_runtime_end_f0190_death_transaction(&transaction);
+            return 0;
+        }
+    }
+    *rng = staged_rng;
+    explosion->sourceC25Priority =
+        EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34;
+    csb_v1_runtime_end_f0190_death_transaction(&transaction);
+    return 1;
+}
+
 typedef struct {
     uint16_t event_index;
     CSB_V1_VariantId variant_id;
@@ -22122,6 +22195,9 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
             if (csb_v1_runtime_projectile_c15_c25_publish_matches_c14(
                     profile, projectile, slot, explosion_slot,
                     &first_advance)) {
+                (void)csb_v1_runtime_apply_f0213_initial_burst(
+                    profile, &profile->explosions.entries[explosion_slot],
+                    &rng);
                 csb_v1_runtime_schedule_explosion_advance_event(
                     profile,
                     &first_advance);
@@ -22288,12 +22364,18 @@ static void csb_v1_runtime_apply_explosion_timeline_record(
     /* ReDMCSB PROJEXPL.C F0220 is dispatched from TIMELINE.C F0261 C25.
      * CSB keeps real-format byte-map lookup here and delegates explosion
      * frame/attack/lifecycle parity to the shared M10 F0822 mirror. */
-    F0730_COMBAT_RngInit_Compat(
-        &rng,
-        profile->dungeon_seed ^ profile->game_time ^
-            ((uint32_t)explosion->mapX << 8) ^
-            ((uint32_t)explosion->mapY << 16) ^
-            (uint32_t)(slot << 24));
+    if (profile->csbwin_random_seed_valid &&
+        explosion->sourceC25Priority ==
+            EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34) {
+        rng.seed = profile->csbwin_random_seed;
+    } else {
+        F0730_COMBAT_RngInit_Compat(
+            &rng,
+            profile->dungeon_seed ^ profile->game_time ^
+                ((uint32_t)explosion->mapX << 8) ^
+                ((uint32_t)explosion->mapY << 16) ^
+                (uint32_t)(slot << 24));
+    }
     if (!F0822_EXPLOSION_Advance_Compat(
             explosion,
             &digest,
@@ -22316,6 +22398,11 @@ static void csb_v1_runtime_apply_explosion_timeline_record(
             profile,
             &tick_result.outActionGroup,
             &rng);
+    }
+    if (profile->csbwin_random_seed_valid &&
+        explosion->sourceC25Priority ==
+            EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34) {
+        profile->csbwin_random_seed = rng.seed;
     }
 
     if (tick_result.emittedDoorDestructionEvent) {

@@ -3972,6 +3972,7 @@ static void test_c38_red_dragon_launches_source_projectile(void)
         int reached_party_square = 0;
         int saw_c49 = 0;
         int tick;
+        int64_t health_after_c14_hit = -1;
 
         CHECK(move_index >= 0,
               "natural C04 C14 exposes its scheduled C48 source event");
@@ -4051,6 +4052,26 @@ static void test_c38_red_dragon_launches_source_projectile(void)
             CHECK(saw_c49 && profile.party_state.Champions[0].CurrentHealth < 500 &&
                       profile.csbwin_random_seed != seed_before_impact,
                   "C49 current-square hit applies F0216 damage and advances persistent G0349");
+            health_after_c14_hit = profile.party_state.Champions[0].CurrentHealth;
+            if (saw_c49 && profile.explosions.count > 0) {
+                const uint32_t seed_after_f0213 = profile.csbwin_random_seed;
+                CHECK(health_after_c14_hit < 500 &&
+                          profile.explosions.entries[0].sourceC25Priority ==
+                              EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34,
+                      "F0213 applies the C15 fireball burst at creation and records its C25 receipt");
+                CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+                      "C25 fireball runs on the tick following its F0213 creation");
+                CHECK(profile.party_state.Champions[0].CurrentHealth ==
+                          health_after_c14_hit,
+                      "C25 preserves F0213 damage without applying a duplicate party hit");
+                CHECK(profile.csbwin_random_seed != seed_after_f0213,
+                      "C25 advances G0349 for its independent door/AoE draw");
+            } else {
+                CHECK(0, "F0213 creates and marks the C15 fireball burst");
+                CHECK(0, "C25 executes once after F0213 creation");
+                CHECK(0, "C25 does not duplicate the F0213 party hit");
+                CHECK(0, "C25 consumes its independent G0349 draw");
+            }
         }
     }
 }
@@ -8237,9 +8258,9 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     CHECK(profile.projectiles.count == 0,
           "C49 party hit consumes the projectile");
     CHECK(profile.party_state.Champions[0].CurrentHealth == 0 &&
-              profile.party_state.Champions[1].CurrentHealth == 100 &&
+              profile.party_state.Champions[1].CurrentHealth < 100 &&
               profile.party_state.Champions[2].CurrentHealth < 100,
-          "C49 party hit skips a dead roster entry and damages the living champion in the hit cell");
+          "C49/F0213 skips dead champions and applies launcher damage plus party-square blast to living champions");
     CHECK(profile.party_state.Champions[2].MaximumDamageReceived > 0 &&
               profile.party_state.Champions[2].HideDamageReceivedEventIndex >= 0,
           "C49 champion damage uses the pending-damage path and schedules its HUD hide event");

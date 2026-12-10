@@ -44,6 +44,11 @@
 
 #define PROJECTILE_INSTANCE_SERIALIZED_SIZE        100  /* 25 int32 (added launcherStrength in v2.7.14) */
 #define EXPLOSION_INSTANCE_SERIALIZED_SIZE         72  /* 18 int32 */
+/* CSB's transient C15 has no raw PC34 owner. This marker reuses the otherwise
+ * ownerless C25 receipt to record that F0213 already applied its birth burst;
+ * F0220 must still draw its own AoE value and handle doors, but not hit the
+ * party/group a second time. */
+#define EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34 (-0x02130001)
 #define CELL_CONTENT_DIGEST_SERIALIZED_SIZE       100  /* 25 int32 */
 #define PROJECTILE_TICK_RESULT_SERIALIZED_SIZE    240  /* see §2.5 */
 #define EXPLOSION_TICK_RESULT_SERIALIZED_SIZE     184  /* see §2.6 */

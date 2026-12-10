@@ -1819,7 +1819,9 @@ int F0822_EXPLOSION_Advance_Compat(
     case C002_EXPLOSION_LIGHTNING_BOLT: {
         /* F0220:822-831: the burst already happened in F0213. This
          * independent RNG result is used only for a door at C25 time. */
-        if (in->sourceC15Fingerprint == 0u) {
+        if (in->sourceC15Fingerprint == 0u &&
+            in->sourceC25Priority !=
+                EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34) {
             /* Legacy ownerless consumers (including CSB's separate
              * runtime) have not adopted the source creation transaction.
              * Preserve their existing burst until that owner is migrated;
