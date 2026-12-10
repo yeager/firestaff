@@ -36,6 +36,7 @@
 #include "csb_v1_f0070_champion_formation_pc34_compat.h"
 #include "csb_v1_viewport_pc34_compat.h"
 #include "dm1_v1_creature_render_pc34_compat.h"
+#include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "csb_v1_startup_real_asset_receipt.h"
 #include "entrance_frontend_pc34_compat.h"
 #include "firestaff/dm1/v1/box_movement_arrows_pc34_compat.h"
@@ -603,6 +604,246 @@ static void expect_amiga_c010_action_menu_source_frame(M11_GameViewState *view,
                                                  c013->height),
                 label);
     view->actingChampionOrdinal = 0u;
+}
+
+/* ReDMCSB COORD.C F0638/F0635 resolves Amiga C696 C082..C084 as child
+ * action rows. Confirm the selected ADF's native geometry before injecting
+ * pointer input; the PC34 helper is only a comparison oracle here. */
+static int amiga_native_action_row_center(M11_GameViewState *view, int row,
+                                          int *out_x, int *out_y)
+{
+    static const unsigned int row_zones[3] = { 82u, 83u, 84u };
+    const M11_AssetSlot *c010;
+    CSB_V1_AmigaGraphicsItem item;
+    const uint8_t *graphics, *layout;
+    size_t graphics_size;
+    uint16_t type, parent;
+    int16_t anchor_x, anchor_y, row_x, row_y;
+    int16_t width, height;
+    int x, y, pc_x, pc_y, pc_w, pc_h;
+
+    if (!view || row < 0 || row >= 3 || !out_x || !out_y ||
+        !view->assetLoader.csbAmigaData ||
+        view->assetLoader.csbAmigaDataSize <= 0) return 0;
+    graphics = view->assetLoader.csbAmigaData;
+    graphics_size = (size_t)view->assetLoader.csbAmigaDataSize;
+    if (!csb_v1_amiga_graphics_item(graphics, graphics_size, 696u, &item) ||
+        item.compressedByteCount != item.decompressedByteCount ||
+        (size_t)item.dataOffset > graphics_size ||
+        (size_t)item.decompressedByteCount >
+            graphics_size - (size_t)item.dataOffset) return 0;
+    layout = graphics + item.dataOffset;
+    c010 = M11_AssetLoader_Load(&view->assetLoader, 10u);
+    if (!c010 || !c010->loaded || c010->width != 87u ||
+        c010->height != 45u ||
+        !amiga_layout_record(layout, item.decompressedByteCount, 10u,
+                             &type, &parent, &width, &height) ||
+        type != 9u || parent != 2u || width != (int16_t)c010->width ||
+        height != (int16_t)c010->height ||
+        !amiga_layout_record(layout, item.decompressedByteCount, 11u,
+                             &type, &parent, &anchor_x, &anchor_y) ||
+        type != 2u || parent != 10u || anchor_x != 319 || anchor_y != 77 ||
+        !amiga_layout_record(layout, item.decompressedByteCount, 81u,
+                             &type, &parent, &width, &height) ||
+        type != 9u || parent != 11u || width != 85 || height != 11 ||
+        !amiga_layout_record(layout, item.decompressedByteCount,
+                             row_zones[row], &type, &parent, &row_x, &row_y) ||
+        type != 1u || parent != 81u || row_x != 1 ||
+        row_y != (int16_t)(9 + row * 12)) return 0;
+
+    /* F0635 type 2 anchors the native C010 right edge at x=319. The child
+     * C082..C084 position and parent size then give the actual click bounds. */
+    x = (int)anchor_x - ((int)c010->width - 1) + row_x;
+    y = (int)anchor_y + row_y;
+    if (!M11_GameView_GetV1ActionMenuRowZone(row, &pc_x, &pc_y,
+                                              &pc_w, &pc_h) ||
+        pc_x != x || pc_y != y || pc_w != width || pc_h != height) return 0;
+    *out_x = x + width / 2;
+    *out_y = y + height / 2;
+    return 1;
+}
+
+static void expect_amiga_native_action_row_geometry(M11_GameViewState *view,
+                                                     const char *edition)
+{
+    static const int expected_x[3] = { 276, 276, 276 };
+    static const int expected_y[3] = { 91, 103, 115 };
+    int row;
+    for (row = 0; row < 3; ++row) {
+        int x = -1, y = -1;
+        const int valid = amiga_native_action_row_center(view, row, &x, &y) &&
+                          x == expected_x[row] && y == expected_y[row];
+        char message[128];
+        snprintf(message, sizeof(message),
+                 "%s C696 C%03d native action hitbox matches resolved center",
+                 edition, 82 + row);
+        expect_true(valid, message);
+    }
+}
+
+/* Controlled source scenario: the authenticated A31M map has original C04
+ * 0x1003 at (1,10) and the open approach tile at (1,11). The party is placed
+ * at that known melee stance after a native champion has been selected; all
+ * action selection and combat resolution still run through M11 pointer input
+ * and the live original runtime. ReDMCSB MENU.C F0389/F0391/F0407/F0402 and
+ * PROJEXPL.C F0231 own the route and the creature HP writeback. */
+static void expect_amiga_native_player_melee_damage(M11_GameViewState *view,
+                                                     const char *edition)
+{
+    static const uint16_t target_thing = 0x1003u;
+    CSB_V1_BootProfile *profile;
+    CSB_V1_RuntimeProfile *runtime;
+    CSB_V1_DungeonData *dungeon;
+    CSB_V1_RuntimeM11MirrorReceipt_PC34 mirror;
+    uint8_t actions[3];
+    uint8_t *group;
+    const int group_x = 1, group_y = 10;
+    int group_type = -1, group_size = 0;
+    int action_row = -1, action_x, action_y, action_w, action_h;
+    int row_x, row_y, first_thing, linked = 0, creature;
+    unsigned int hp_before = 0u, hp_after = 0u;
+    unsigned char framebuffer[320u * 200u];
+
+    if (!view || !(profile = (CSB_V1_BootProfile *)view->csbBootProfile) ||
+        !profile->runtime.party_state_valid ||
+        !(runtime = &profile->runtime) ||
+        !(dungeon = runtime->dungeon_handle) ||
+        runtime->party_state.ChampionCount < 1 ||
+        runtime->party_state.Champions[0].CurrentHealth <= 0) {
+        expect_true(0, "Amiga melee source scenario has a selected live champion");
+        return;
+    }
+    group = (uint8_t *)csb_v1_dungeon_get_thing_record(
+        dungeon, target_thing, &group_type, NULL, &group_size);
+    if (!group || group_type != CSB_THING_TYPE_GROUP || group_size < 16 ||
+        csb_v1_dungeon_get_square_type(dungeon, 1, group_x, group_y) != 1 ||
+        csb_v1_dungeon_get_square_type(dungeon, 1, 1, 11) != 1) {
+        expect_true(0, "Amiga melee source scenario retains adjacent original C04 and floor tiles");
+        return;
+    }
+    first_thing = csb_v1_dungeon_get_first_thing(dungeon, 1, group_x, group_y);
+    for (int guard = 0; guard < 128 && first_thing >= 0 &&
+         first_thing != THING_NONE && first_thing != THING_ENDOFLIST; ++guard) {
+        int type = -1, size = 0;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)first_thing, &type, NULL, &size);
+        if (!record || size < 2) break;
+        if ((uint16_t)first_thing == target_thing &&
+            type == CSB_THING_TYPE_GROUP && size >= 16) {
+            linked = 1;
+            break;
+        }
+        first_thing = (int)((uint16_t)record[0] |
+                            ((uint16_t)record[1] << 8));
+    }
+    expect_true(linked, "Amiga melee C04 0x1003 is linked on original map 1");
+    if (!linked) return;
+
+    runtime->current_level = 1;
+    runtime->party_x = 1;
+    runtime->party_y = 11;
+    runtime->party_dir = 0;
+    runtime->party_state.PartyMapX = 1;
+    runtime->party_state.PartyMapY = 11;
+    runtime->party_state.PartyDirection = 0;
+    /* F0145 state is seeded from this authentic record to isolate the
+     * F0407/F0402/F0231 player action from off-party C37 scheduling. */
+    {
+        CSB_V1_RuntimeActiveGroupState *active =
+            &runtime->active_group_state[0];
+        uint8_t directions = 0u;
+        if (!csb_v1_dungeon_get_group_directions_pc34(
+                group, group_size, &directions)) {
+            expect_true(0, "Amiga original C04 exposes F0145 direction bits");
+            return;
+        }
+        memset(active, 0, sizeof(*active));
+        active->valid = 1;
+        active->group_thing = target_thing;
+        active->map_index = 1;
+        active->map_x = group_x;
+        active->map_y = group_y;
+        active->cells = group[5];
+        active->directions = directions;
+        active->prior_map_x = group_x;
+        active->prior_map_y = group_y;
+        active->home_map_x = group_x;
+        active->home_map_y = group_y;
+        active->target_map_x = group_x;
+        active->target_map_y = group_y;
+        runtime->active_group_state_count = 1u;
+    }
+    csb_v1_dungeon_set_current(dungeon);
+    csb_v1_dungeon_set_current_level(1);
+    memset(&mirror, 0, sizeof(mirror));
+    if (!csb_v1_boot_runtime_m11_mirror_receipt_pc34(profile, &mirror) ||
+        !mirror.valid || !mirror.party.valid ||
+        mirror.party.party.championCount < 1 ||
+        !mirror.party.party.champions[0].present) {
+        expect_true(0, "Amiga melee M11 input view mirrors the selected source champion");
+        return;
+    }
+    view->csbState.level_loaded = mirror.view.level_loaded;
+    view->csbState.current_level = mirror.view.current_level;
+    view->csbState.party_x = mirror.view.party_x;
+    view->csbState.party_y = mirror.view.party_y;
+    view->csbState.party_dir = mirror.view.party_dir;
+    view->world.party = mirror.party.party;
+    view->world.gameTick = (uint32_t)runtime->game_time;
+    if (view->world.party.activeChampionIndex < 0)
+        view->world.party.activeChampionIndex = 0;
+    memset(framebuffer, 0, sizeof(framebuffer));
+    M11_GameView_Draw(view, framebuffer, 320, 200);
+    memset(actions, 0xff, sizeof(actions));
+    if (!M11_GameView_GetV1ActionIconCellZone(
+            0, &action_x, &action_y, &action_w, &action_h)) {
+        expect_true(0, "Amiga native C089 pointer bounds are available");
+        return;
+    }
+    if (M11_GameView_HandlePointerButton(
+                    view, action_x + action_w / 2,
+                    action_y + action_h / 2,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_IGNORED &&
+                M11_GameView_GetActingChampionOrdinal(view) == 1u &&
+                M11_GameView_GetActingActionIndices(view, actions)) {
+        expect_true(1, "Amiga native C089 pointer selects the source champion action list");
+    } else {
+        expect_true(0, "Amiga native C089 pointer selects the source champion action list");
+        return;
+    }
+    for (int row = 0; row < 3; ++row) {
+        if (actions[row] == DM1_ACTION_PUNCH) {
+            action_row = row;
+            break;
+        }
+    }
+    expect_true(action_row >= 0 &&
+                amiga_native_action_row_center(view, action_row,
+                                                &row_x, &row_y),
+                "Amiga C696 C082-C084 resolves the original PUNCH action row");
+    if (action_row < 0 ||
+        !amiga_native_action_row_center(view, action_row, &row_x, &row_y))
+        return;
+    M11_GameView_ClearActingChampion(view);
+    for (creature = 0; creature < 4; ++creature)
+        hp_before += (unsigned int)group[6 + creature * 2] |
+            ((unsigned int)group[7 + creature * 2] << 8);
+    expect_true(M11_GameView_HandlePointerButton(
+                    view, action_x + action_w / 2,
+                    action_y + action_h / 2,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_IGNORED &&
+                M11_GameView_HandlePointerButton(
+                    view, row_x, row_y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+                    M11_GAME_INPUT_IGNORED,
+                "Amiga C696 PUNCH reaches the source action dispatcher");
+    for (creature = 0; creature < 4; ++creature)
+        hp_after += (unsigned int)group[6 + creature * 2] |
+            ((unsigned int)group[7 + creature * 2] << 8);
+    expect_true(hp_after < hp_before,
+                "Amiga C696 PUNCH pointer input reduces original C04 HP");
+    if (hp_after < hp_before)
+        printf("PASS: %s native Amiga PUNCH damaged original C04 0x%04x (%u -> %u HP)\n",
+               edition, (unsigned int)target_thing, hp_before, hp_after);
 }
 
 /* CASTER.C F0394 owns C009 independently of ACTIDRAW.C's C010/C013
@@ -5569,6 +5810,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
         &view, "A31M F0115 overlay families decode directly from native IMG1");
     expect_amiga_c010_action_menu_source_frame(
         &view, "A31M action menu presents original Amiga C010 without PC34 chrome");
+    expect_amiga_native_action_row_geometry(&view, "A31M");
     expect_amiga_c005_credits_source_frame(
         &view, "A31M presents original C005 credits with the Amiga G0019 palette");
     expect_amiga_c017_inventory_source_frame(
@@ -5577,6 +5819,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
         &view, "A31M candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
         &view, "A31M APPB handoff reaches a live native C127 mirror");
+    expect_amiga_native_player_melee_damage(&view, "A31M");
     expect_amiga_f0349_empty_hand_route(
         &view, "A31M C545 pointer opens the source food/water panel");
     {
@@ -5759,6 +6002,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
         &view, "A35M F0115 overlay families decode directly from native IMG1");
     expect_amiga_c010_action_menu_source_frame(
         &view, "A35M action menu presents original Amiga C010 without PC34 chrome");
+    expect_amiga_native_action_row_geometry(&view, "A35M");
     expect_amiga_c005_credits_source_frame(
         &view, "A35M presents original C005 credits with the Amiga G0019 palette");
     expect_amiga_c017_inventory_source_frame(
@@ -5884,6 +6128,7 @@ static void run_real_amiga35_english_direct_handoff_if_available(void) {
         &view, "A35E F0115 overlay families decode directly from native IMG1");
     expect_amiga_c010_action_menu_source_frame(
         &view, "A35E action menu presents original Amiga C010 without PC34 chrome");
+    expect_amiga_native_action_row_geometry(&view, "A35E");
     expect_amiga_c009_spell_source_frame(
         &view, "A35E spell panel presents original Amiga C009 without PC34 chrome");
     expect_amiga_c005_credits_source_frame(
@@ -6000,6 +6245,7 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
         &view, "A31E F0115 overlay families decode directly from native IMG1");
     expect_amiga_c010_action_menu_source_frame(
         &view, "A31E action menu presents original Amiga C010 without PC34 chrome");
+    expect_amiga_native_action_row_geometry(&view, "A31E");
     expect_amiga_c009_spell_source_frame(
         &view, "A31E spell panel presents original Amiga C009 without PC34 chrome");
     expect_amiga_c017_inventory_source_frame(
