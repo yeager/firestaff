@@ -303,26 +303,23 @@ and central stair. Existing isolated probes are not evidence of this continuous
 route.
 
 The new `m11_dm1_pc34_campaign_level10_first_key_b_real` extends the campaign
-through native use of the second Key of B. Starting from the authentic PC34
-archive, it opens and enters the `(2,10)` branch with the first key, waits for
-group79 (Wizard Eye) to approach, defeats it with native Lo Ful Ir after
-test-only HP/mana refills, and recovers the dropped key using the rendered
+through the second Key of B and the original Snake reset. Starting from the
+authentic PC34 archive, it opens and enters the `(2,10)` branch with the first
+key, waits for group79 (Wizard Eye) to approach, defeats it with native Lo Ful Ir
+after test-only HP/mana refills, and recovers the dropped key using the rendered
 floor-item click and ordinary inventory input. Live group71 (another Wizard
 Eye) blocks the return; the test waits for it to approach and defeats it with
-native spells, then walks back to `(2,10)`. Greatstone's map identifies two
-separate Key of B wall sensors: sensor291 `(2,11)` opens the first door `(2,10)`;
-sensor292 `(2,13)` opens the second door `(2,14)`. The campaign now retrieves
-the second key from a champion's backpack, clicks the second rendered keyhole,
-verifies native consumption and door opening, and crosses `(2,14)` with normal
-movement. Reference: [Greatstone PC 3.4 Level 10 map](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_10.html)
+native spells, then walks back to `(2,10)`. It keeps the second Key of B in the
+champion's backpack, follows ordinary movement to Snake reset pad `(8,13)`,
+observes the original teleporter destination `(14,12)`, then walks to stair
+`(16,12)` and returns to Level 9 `(14,17,d1)` with the key still owned. This
+matches DMWeb's distinction between the Snake reset and the later Zoooom puzzle.
+References: [Greatstone PC 3.4 Level 10 map](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_10.html)
 and [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/).
-From that door's west side `(2,14)`, the current live and terrain-only
-planners still find no route to Door125's east-face approach `(8,23)` or Snake
-entry `(16,12)`. The complete eastern exit and Zoooom route remain open; the
-Level 10 campaign is not complete. The PC34 data also has a distinct eastward
-Key of B lock: sensor295 at `(19,11)` opens door `(20,12)`. That lock and the
-Zoooom path beyond it are verified only from controlled test positions; the
-campaign has not naturally reached this lock with its second key.
+The PC34 data also has a distinct eastward Key of B lock: sensor295 at `(19,11)`
+opens door `(20,12)`. That lock, Door125 and the Zoooom path are verified only
+from controlled test positions; the campaign has not naturally reached the
+eastward lock with its second key, and Level 10 completion remains open.
 
 The separate Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of
 the wall at `(9,22)`; it is not the stair used by the Green Gem sequence. With the three recruited living champions and 20 live

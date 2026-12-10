@@ -4553,199 +4553,35 @@ int main(void)
                                                                         int branchReturned =
                                                                             dm1fd_walk_to_square_with_test_refill(
                                                                                 &state, 9, 2, 10);
-                                                                        unsigned char *firstKeyDoor =
-                                                                            &state.world.dungeon->tiles[9].squareData[
-                                                                                2 * state.world.dungeon->maps[9].height + 10];
                                                                         fprintf(stderr,
-                                                                            "LEVEL10_KEYB return to first lock approach success%d pose%d,%d,d%d firstDoor%02x adjacent3,10=%d adjacent1,10=%d exit16,12=%d/%d\n",
+                                                                            "LEVEL10_KEYB return to first lock approach success%d pose%d,%d,d%d resetPadRoute%d\n",
                                                                             branchReturned, state.world.party.mapX,
                                                                             state.world.party.mapY,
                                                                             state.world.party.direction,
-                                                                            *firstKeyDoor,
-                                                                            dm1fd_plan_square(&state, 9, 3, 10, NULL, 1),
-                                                                            dm1fd_plan_square(&state, 9, 1, 10, NULL, 1),
-                                                                            dm1fd_plan_square(&state, 9, 16, 12, NULL, 0),
-                                                                            dm1fd_plan_square(&state, 9, 16, 12, NULL, 1));
-                                                                        int exitKeyChampion = -1;
-                                                                        int exitKeySlot = -1;
-                                                                        for (int hero = 0;
-                                                                             hero < state.world.party.championCount;
-                                                                             ++hero)
-                                                                            for (int slot = CHAMPION_SLOT_BACKPACK_1;
-                                                                                 slot <= CHAMPION_SLOT_BACKPACK_17;
-                                                                                 ++slot)
-                                                                                if ((state.world.party.champions[hero].inventory[slot] &
-                                                                                     0x3fffu) == 0x2853) {
-                                                                                    exitKeyChampion = hero;
-                                                                                    exitKeySlot = slot;
-                                                                                }
-                                                                        REQUIRE(branchReturned && exitKeyChampion >= 0 &&
-                                                                                exitKeySlot >= 0 &&
-                                                                                dm1heal_open_inventory(&state, frame,
-                                                                                    exitKeyChampion) &&
-                                                                                dm1heal_click_slot(&state, frame,
-                                                                                    exitKeySlot) &&
-                                                                                (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
-                                                                                    &state) & 0x3fffu) == 0x2853 &&
-                                                                                dm1heal_close_inventory(&state, frame,
-                                                                                    exitKeyChampion),
-                                                                            "ordinary inventory input retrieves the second Key of B for the other Choose a Door lock");
+                                                                            dm1fd_plan_square(&state, 9, 7, 13,
+                                                                                NULL, 1));
+                                                                        REQUIRE(branchReturned &&
+                                                                                key_owner_count(&state, 0x2853) == 1 &&
+                                                                                dm1fd_walk_to_square_with_test_refill(
+                                                                                    &state, 9, 7, 13),
+                                                                            "ordinary movement reaches the Snake reset teleporter approach while retaining the second Key of B");
+                                                                        REQUIRE(dm1fd_face_with_test_refill(&state, 1) &&
+                                                                                dm1fd_input_with_test_refill(
+                                                                                    &state, M12_MENU_INPUT_UP) &&
+                                                                                state.world.party.mapIndex == 9 &&
+                                                                                state.world.party.mapX == 14 &&
+                                                                                state.world.party.mapY == 12 &&
+                                                                                key_owner_count(&state, 0x2853) == 1,
+                                                                            "ordinary movement activates the Snake reset teleporter and preserves the second Key of B");
                                                                         REQUIRE(dm1fd_walk_to_square_with_test_refill(
-                                                                                    &state, 9, 3, 13) &&
-                                                                                dm1fd_face_with_test_refill(&state, 3),
-                                                                            "ordinary movement reaches the second Key of B wall lock from the east");
-                                                                        unsigned char *secondKeyDoor =
-                                                                            &state.world.dungeon->tiles[9].squareData[
-                                                                                2 * state.world.dungeon->maps[9].height + 14];
-                                                                        REQUIRE((*secondKeyDoor & 7u) == 4u &&
-                                                                                M11_GameView_GetD1CWallOrnamentZone(
-                                                                                    &state, &zoneX, &zoneY,
-                                                                                    &zoneW, &zoneH) &&
-                                                                                click(&state,
-                                                                                    zoneX + zoneW / 2,
-                                                                                    33 + zoneY + zoneH / 2),
-                                                                            "rendered wall lock sensor292 uses the second Key of B");
-                                                                        for (int tick = 0; tick < 16 &&
-                                                                             (*secondKeyDoor & 7u); ++tick)
-                                                                            REQUIRE(dm1fd_test_refill_idle_tick(
-                                                                                        &state),
-                                                                                "native second Key of B door event advances");
-                                                                        REQUIRE((*secondKeyDoor & 7u) == 0u &&
-                                                                                key_owner_count(&state, 0x2853) == 0 &&
-                                                                                dm1fd_walk_to_square_with_test_refill(
-                                                                                    &state, 9, 3, 14) &&
-                                                                                dm1fd_face_with_test_refill(&state, 3) &&
+                                                                                    &state, 9, 15, 12) &&
+                                                                                dm1fd_face_with_test_refill(&state, 1) &&
                                                                                 dm1fd_input_with_test_refill(
                                                                                     &state, M12_MENU_INPUT_UP) &&
-                                                                                pose(&state, 9, 2, 14, 3),
-                                                                            "ordinary movement crosses the second Key of B exit door");
-                                                                        puts("PASS second Key of B opens the other Choose a Door exit");
-                                                                        int door125Approach = branchReturned &&
-                                                                            dm1fd_walk_to_square_with_test_refill(
-                                                                                &state, 9, 8, 23);
-                                                                        int group125MapAfterKey = locate_group(
-                                                                            &state, 125, &group125X,
-                                                                            &group125Y, NULL);
-                                                                        fprintf(stderr,
-                                                                            "LEVEL10_KEYB Door125 east face route success%d plans%d/%d group125=%d@%d,%d pose%d,%d,d%d\n",
-                                                                            door125Approach,
-                                                                            dm1fd_plan_square(&state, 9, 8, 23, NULL, 0),
-                                                                            dm1fd_plan_square(&state, 9, 8, 23, NULL, 1),
-                                                                            group125MapAfterKey, group125X,
-                                                                            group125Y,
-                                                                            state.world.party.mapX,
-                                                                            state.world.party.mapY,
-                                                                            state.world.party.direction);
-                                                                        if (door125Approach &&
-                                                                            dm1fd_face_with_test_refill(&state, 3)) {
-                                                                            unsigned char *door125 =
-                                                                                &state.world.dungeon->tiles[9].squareData[
-                                                                                    7 * state.world.dungeon->maps[9].height + 23];
-                                                                            int opened = (*door125 & 7u) == 0u;
-                                                                            if (!opened &&
-                                                                                M11_GameView_GetD1CWallOrnamentZone(
-                                                                                    &state, &zoneX, &zoneY,
-                                                                                    &zoneW, &zoneH) &&
-                                                                                click(&state,
-                                                                                    zoneX + zoneW / 2,
-                                                                                    33 + zoneY + zoneH / 2)) {
-                                                                                for (int tick = 0; tick < 64 &&
-                                                                                     (*door125 & 7u); ++tick)
-                                                                                    (void)dm1fd_test_refill_idle_tick(&state);
-                                                                                opened = (*door125 & 7u) == 0u;
-                                                                            }
-                                                                            int crossed = opened &&
-                                                                                dm1fd_input_with_test_refill(
-                                                                                    &state, M12_MENU_INPUT_UP) &&
-                                                                                pose(&state, 9, 7, 23, 3) &&
-                                                                                dm1fd_input_with_test_refill(
-                                                                                    &state, M12_MENU_INPUT_UP) &&
-                                                                                pose(&state, 9, 6, 23, 3);
-                                                                            fprintf(stderr,
-                                                                                "LEVEL10_KEYB Door125 opened%d crossed%d originalgroups125health%u\n",
-                                                                                opened, crossed,
-                                                                                state.world.things->groups[125].health[0]);
-                                                                            if (crossed)
-                                                                                puts("PASS campaign return and native Door125 opening and crossing");
-                                                                        }
-                                                                        int snakeReturn =
-                                                                            dm1fd_walk_to_square_with_test_refill(
-                                                                                &state, 9, 16, 12);
-                                                                        fprintf(stderr,
-                                                                            "LEVEL10_KEYB return to Snake entry success%d pose%d,%d,d%d\n",
-                                                                            snakeReturn, state.world.party.mapX,
-                                                                            state.world.party.mapY,
-                                                                            state.world.party.direction);
-                                                                        if (snakeReturn) {
-                                                                            int secondKeyChampion = -1;
-                                                                            int secondKeySlot = -1;
-                                                                            for (int hero = 0;
-                                                                                 hero < state.world.party.championCount;
-                                                                                 ++hero)
-                                                                                for (int slot = CHAMPION_SLOT_BACKPACK_1;
-                                                                                     slot <= CHAMPION_SLOT_BACKPACK_17;
-                                                                                     ++slot)
-                                                                                    if ((state.world.party.champions[hero].inventory[slot] &
-                                                                                         0x3fffu) == 0x2853) {
-                                                                                        secondKeyChampion = hero;
-                                                                                        secondKeySlot = slot;
-                                                                                    }
-                                                                            int secondKeyInHand =
-                                                                                secondKeyChampion >= 0 &&
-                                                                                secondKeySlot >= 0 &&
-                                                                                dm1heal_open_inventory(&state,
-                                                                                    frame, secondKeyChampion) &&
-                                                                                dm1heal_click_slot(&state,
-                                                                                    frame, secondKeySlot) &&
-                                                                                (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
-                                                                                    &state) & 0x3fffu) == 0x2853 &&
-                                                                                dm1heal_close_inventory(&state,
-                                                                                    frame, secondKeyChampion);
-                                                                            int finalLockApproach = secondKeyInHand &&
-                                                                                dm1fd_walk_to_square_with_test_refill(
-                                                                                    &state, 9, 19, 12) &&
-                                                                                dm1fd_face_with_test_refill(&state, 0);
-                                                                            fprintf(stderr,
-                                                                                "LEVEL10_KEYB second Key of B held%d final lock approach%d pose%d,%d,d%d\n",
-                                                                                secondKeyInHand, finalLockApproach,
-                                                                                state.world.party.mapX,
-                                                                                state.world.party.mapY,
-                                                                                state.world.party.direction);
-                                                                            if (finalLockApproach) {
-                                                                                unsigned char *finalKeyDoor =
-                                                                                    &state.world.dungeon->tiles[9].squareData[
-                                                                                        20 * state.world.dungeon->maps[9].height + 12];
-                                                                                int finalKeyOpened =
-                                                                                    (*finalKeyDoor & 7u) == 0u;
-                                                                                if (!finalKeyOpened &&
-                                                                                    M11_GameView_GetD1CWallOrnamentZone(
-                                                                                        &state, &zoneX, &zoneY,
-                                                                                        &zoneW, &zoneH) &&
-                                                                                    click(&state,
-                                                                                        zoneX + zoneW / 2,
-                                                                                        33 + zoneY + zoneH / 2)) {
-                                                                                    for (int tick = 0; tick < 16 &&
-                                                                                         (*finalKeyDoor & 7u); ++tick)
-                                                                                        (void)dm1fd_test_refill_idle_tick(
-                                                                                            &state);
-                                                                                    finalKeyOpened =
-                                                                                        (*finalKeyDoor & 7u) == 0u;
-                                                                                }
-                                                                                fprintf(stderr,
-                                                                                    "LEVEL10_KEYB final second-key door opened%d owners%u\n",
-                                                                                    finalKeyOpened,
-                                                                                    key_owner_count(&state, 0x2853));
-                                                                                if (finalKeyOpened &&
-                                                                                    key_owner_count(&state, 0x2853) == 0 &&
-                                                                                    dm1fd_input_with_test_refill(
-                                                                                        &state,
-                                                                                        M12_MENU_INPUT_TURN_RIGHT) &&
-                                                                                    dm1fd_input_with_test_refill(
-                                                                                        &state, M12_MENU_INPUT_UP) &&
-                                                                                    pose(&state, 9, 20, 12, 1))
-                                                                                    puts("PASS continuous second Key of B use and final branch door crossing");
-                                                                            }
-                                                                        }
+                                                                                pose(&state, 8, 14, 17, 1) &&
+                                                                                key_owner_count(&state, 0x2853) == 1,
+                                                                            "ordinary stair input returns from the Snake reset landing to Level 9 with the second Key of B");
+                                                                        puts("PASS second Key of B retained across the original Snake reset and return stair");
                                                                         puts("PASS natural Wizard Eye approach, native combat and second Key of B recovery");
                                                                     } else {
                                                                         fprintf(stderr,
