@@ -2610,7 +2610,9 @@ and cross-platform gameplay remain unverified.
   against an independent G0349 oracle, rejects a weapon index outside the
   loaded table without advancing RNG, and drives a C05 launcher projectile
   through C49 into the party to verify champion damage and shared G0349
-  advancement. The focused CSB runtime suite passes 1,162 assertions.
+  advancement. Its C05 oracle covers representative Atari ST MEDIA029, Amiga
+  MEDIA722, and FM Towns MEDIA720/029 weight branches. The focused CSB runtime
+  suite passes 1,165 assertions.
 - The C05 checks use a synthetic dungeon fixture with original-format Thing
   records. A matched stock-game C05 combat comparison, an original-media C05
   combat encounter, and platform-specific live combat parity remain open.

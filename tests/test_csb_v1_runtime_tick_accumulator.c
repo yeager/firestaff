@@ -4095,12 +4095,23 @@ static void test_c38_red_dragon_launches_source_projectile(void)
 
 static void test_csb_f0216_natural_projectile_source_adapter(void)
 {
+    static const CSB_V1_VariantId c05_variants[] = {
+        CSB_V1_VARIANT_ST_F20E,
+        CSB_V1_VARIANT_AMIGA31_EN,
+        CSB_V1_VARIANT_FMTOWNS_EN
+    };
+    static const char *const c05_variant_names[] = {
+        "Atari ST MEDIA029",
+        "Amiga MEDIA722",
+        "FMTowns MEDIA720/029"
+    };
     CSB_V1_DungeonData dungeon;
     uint8_t dungeon_raw[128];
     struct ProjectileInstance_Compat projectile;
     struct RngState_Compat rng;
     DM1ProjectileImpactReceipt_Compat receipt;
     uint32_t expected_seed;
+    char c05_message[96];
     int attack;
     int expected_attack;
 
@@ -4236,33 +4247,52 @@ static void test_csb_f0216_natural_projectile_source_adapter(void)
     dungeon.thing_data_bases[THING_TYPE_WEAPON] = 82;
     dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
     test_put_le16(dungeon_raw, 82, THING_ENDOFLIST);
-    dungeon_raw[84] = 0; /* Original C05 Weapon.Type: dagger metadata row. */
+    dungeon_raw[84] = 5; /* Original C05 Weapon.Type, G0238 row 5. */
     memset(&projectile, 0, sizeof(projectile));
     projectile.ownerKind = PROJECTILE_OWNER_LAUNCHER;
     projectile.projectileCategory = PROJECTILE_CATEGORY_KINETIC;
     projectile.projectileSubtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
     projectile.reserved1 = (int16_t)(THING_TYPE_WEAPON << 10);
     projectile.kineticEnergy = 20;
-    projectile.attack = 20;
-    rng.seed = 0xC050u;
-    expected_seed = rng.seed;
-    /* ReDMCSB MEDIA529: F0158 type 0 has KineticEnergy=1; F0140 gives
-     * Weight=2 and F0216 adds half that weight before its common postlude. */
-    attack = 2;
-    attack = ((attack + projectile.kineticEnergy) >> 4) + 1;
-    attack += test_source_random(&expected_seed, (attack >> 1) + 1);
-    attack += test_source_random(&expected_seed, 4);
-    expected_attack = attack >> 1;
-    if (attack - (32 - (projectile.attack >> 3)) > expected_attack) {
-        expected_attack = attack - (32 - (projectile.attack >> 3));
+    projectile.attack = 80;
+    /* ReDMCSB G0238 row 5 (BOLT BLADE) is {Weight=30,
+     * KineticEnergy=110}. MEDIA529 adds half F0140 weight; MEDIA722 adds it all. */
+    for (size_t variant_index = 0;
+         variant_index < sizeof(c05_variants) / sizeof(c05_variants[0]);
+         ++variant_index) {
+        const int weight = 30;
+        const int kinetic_energy = 110;
+        const int impact_weight = variant_index == 1 ? weight : weight >> 1;
+        rng.seed = 0xC050u + (uint32_t)variant_index;
+        expected_seed = rng.seed;
+        attack = ((kinetic_energy + impact_weight +
+                   projectile.kineticEnergy) >> 4) + 1;
+        attack += test_source_random(&expected_seed, (attack >> 1) + 1);
+        attack += test_source_random(&expected_seed, 4);
+        expected_attack = attack >> 1;
+        if (attack - (32 - (projectile.attack >> 3)) > expected_attack) {
+            expected_attack = attack - (32 - (projectile.attack >> 3));
+        }
+        snprintf(c05_message, sizeof(c05_message),
+                 "C49 C05 F0158/F0140/F0216 oracle matches %s",
+                 c05_variant_names[variant_index]);
+        CHECK(csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
+                  &projectile, &dungeon, c05_variants[variant_index], 19u,
+                  PROJECTILE_RESULT_HIT_CREATURE, &rng, &receipt) &&
+                  receipt.impactAttack == expected_attack &&
+                  receipt.attackTypeCode == COMBAT_ATTACK_BLUNT &&
+                  rng.seed == expected_seed,
+              c05_message);
     }
-    CHECK(csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
+    dungeon.thing_data_bases[THING_TYPE_WEAPON] =
+        (int)sizeof(dungeon_raw) - 2;
+    rng.seed = 0xC050u;
+    CHECK(!csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
               &projectile, &dungeon, CSB_V1_VARIANT_ST_F20E, 19u,
               PROJECTILE_RESULT_HIT_CREATURE, &rng, &receipt) &&
-              receipt.impactAttack == expected_attack &&
-              receipt.attackTypeCode == COMBAT_ATTACK_BLUNT &&
-              rng.seed == expected_seed,
-          "C49 C05 weapon impact authenticates raw DUNGEON.DAT and matches F0158/F0140/F0216 draws");
+              rng.seed == 0xC050u,
+          "malformed C05 raw table fails closed before G0349");
+    dungeon.thing_data_bases[THING_TYPE_WEAPON] = 82;
     projectile.reserved1 = (int16_t)((THING_TYPE_WEAPON << 10) | 1u);
     rng.seed = 0xC050u;
     CHECK(!csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
