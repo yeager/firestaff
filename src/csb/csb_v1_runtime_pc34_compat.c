@@ -21903,9 +21903,10 @@ static int csb_v1_runtime_apply_f0213_initial_burst(
             csb_v1_runtime_end_f0190_death_transaction(&transaction);
             return 0;
         }
-        /* ReDMCSB DUNGEON.C G0243 stores M062_FIRE_RESISTANCE in
-         * Properties[15:12]. Resistances[7:4] is poison resistance. */
-        fire_resistance = (creature_info.properties >> 12) & 0x0f;
+        /* ReDMCSB PROJEXPL.C F0213 uses M060_FIRE_RESISTANCE on G0243's
+         * Resistances word (DEFS.H:1663: bits 7:4). Properties[15:12]
+         * stores M059 wariness and is not the fire-resistance source. */
+        fire_resistance = (creature_info.resistances >> 4) & 0x0f;
     }
     if (!F0213_EXPLOSION_ComputeInitialBurst_Compat(
             explosion, &digest, fire_resistance, &staged_rng, &burst)) {

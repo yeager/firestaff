@@ -4302,7 +4302,7 @@ static void test_csb_f0216_natural_projectile_source_adapter(void)
           "C05 association outside the authenticated dungeon table is rejected before G0349");
 }
 
-static void test_csb_f0213_fire_resistance_uses_properties_nibble(void)
+static void test_csb_f0213_fire_resistance_uses_resistances_nibble(void)
 {
     struct DM1CreatureInfo_Compat creature_info;
     struct ExplosionInstance_Compat explosion;
@@ -4316,9 +4316,11 @@ static void test_csb_f0213_fire_resistance_uses_properties_nibble(void)
     printf("\n-- CSB F0213 fire resistance metadata field --\n");
     CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(
               CSB_CREATURE_TYPE_RED_DRAGON, &creature_info) == 1 &&
-              ((creature_info.properties >> 12) & 0x0f) == 11 &&
-              ((creature_info.resistances >> 4) & 0x0f) == 12,
-          "Red Dragon G0243 metadata distinguishes fire resistance in Properties from poison resistance in Resistances");
+              creature_info.properties == 0xBFBC &&
+              creature_info.resistances == 0x06CD &&
+              ((creature_info.resistances >> 4) & 0x0f) == 12 &&
+              ((creature_info.properties >> 12) & 0x0f) == 11,
+          "Red Dragon G0243 fire resistance is M060 from Resistances[7:4], not Properties[15:12]");
 
     memset(&explosion, 0, sizeof(explosion));
     memset(&digest, 0, sizeof(digest));
@@ -4326,7 +4328,7 @@ static void test_csb_f0213_fire_resistance_uses_properties_nibble(void)
     explosion.attack = 255;
     digest.destHasCreatureGroup = 1;
     digest.destCreatureType = CSB_CREATURE_TYPE_RED_DRAGON;
-    fire_resistance = (creature_info.properties >> 12) & 0x0f;
+    fire_resistance = (creature_info.resistances >> 4) & 0x0f;
     expected_attack = (explosion.attack >> 1) + 1;
     expected_attack += test_source_random(&expected_seed, expected_attack) + 1;
     expected_attack -= test_source_random(
@@ -4337,7 +4339,7 @@ static void test_csb_f0213_fire_resistance_uses_properties_nibble(void)
               burst.emittedCombatActionGroupCount == 1 &&
               burst.outActionGroup.rawAttackValue == expected_attack &&
               rng.seed == expected_seed,
-          "F0213 uses the G0243 fire-resistance nibble and its source RNG draw");
+          "F0213 uses M060 from G0243 Resistances and its source RNG draw");
 }
 
 static void test_csb_swamp_slime_creates_source_slime_thing(void)
@@ -5352,6 +5354,69 @@ static void test_csb_f0213_giggler_death_has_no_fixed_drop_sound(void)
               profile.audio_runtime.pendingSoundIndex ==
                   CSB_V1_ATARI_ST_SOUND_WEAK_EXPLOSION,
           "F0213 emits its explosion sound without an inapplicable fixed-drop thud");
+}
+
+static void test_csb_f0213_c19_nonmaterial_live_damage(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    struct DM1CreatureInfo_Compat creature_info;
+    struct ProjectileInstance_Compat *projectile;
+    uint8_t raw[160];
+    uint16_t health_after_burst;
+
+    printf("\n-- CSB C19 nonmaterial F0213 C49/C15 integration --\n");
+    make_c38_wasp_projectile_fixture(
+        &profile, &dungeon, raw, 1, 1000u, 0u);
+    raw[86] = CREATURE_TYPE_MATERIALIZER;
+    raw[87] = 0xffu;
+    profile.party_x = 0;
+    profile.party_y = 0;
+    profile.variant_id = CSB_V1_VARIANT_ST_F20E;
+    /* Keep a separate source C14 list before the C19 group list. C19 is
+     * nonmaterial, so it admits the fireball; the closed door on that same
+     * square creates C15 there for F0213 to find the group. */
+    dungeon.square_first_thing_count = 2;
+    test_put_le16(raw, 66, THING_ENDOFLIST);
+    test_put_le16(raw, 68, (uint16_t)(4u << 10));
+    raw[real_format_square_offset(1, 0)] |= 0x10u;
+    raw[real_format_square_offset(1, 1)] =
+        (uint8_t)((4u << 5) | 4u | 0x10u);
+    CHECK(F0890d_ORCH_GetCreatureInfoPc34Compat(
+              CREATURE_TYPE_MATERIALIZER, &creature_info) == 1 &&
+              (creature_info.attributes & CREATURE_ATTR_MASK_NON_MATERIAL) != 0 &&
+              creature_info.properties == 0xAC97 &&
+              creature_info.resistances == 0x0F56 &&
+              ((creature_info.resistances >> 4) & 0x0f) == 5,
+          "C19 G0243 metadata selects M060 fire resistance 5 from Resistances[7:4]");
+    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 1) ==
+              (4u << 10),
+          "C19 group is linked to the door square's second real-format Thing list");
+
+    queue_c14_fireball_for_black_flame(&profile, raw);
+    projectile = &profile.projectiles.entries[0];
+    CHECK(projectile->slotIndex == 0 &&
+              projectile->projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL,
+          "C19 integration fixture creates one C14 fireball source");
+    projectile->kineticEnergy = 255;
+    raw[108 + projectile->slotIndex * 8 + 4] = 255u;
+
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C19 F0213 fixture dispatches the first fireball movement");
+    /* The next step passes through C19 and hits its co-located closed door;
+     * the live C49/C15 path then applies F0213 using G0243 metadata. */
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C19 fireball passes through the group and creates C15 at its door");
+    CHECK(profile.explosions.count > 0 &&
+              profile.explosions.entries[0].sourceC25Priority ==
+                  EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34,
+          "C19 C15 records its immediate-burst receipt for the following C25");
+    CHECK(test_get_le16(raw, 88) < 1000u,
+          "C19 live C49/C15 path applies F0213 damage using M060 resistance metadata");
+    health_after_burst = test_get_le16(raw, 88);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              test_get_le16(raw, 88) == health_after_burst,
+          "C19's following C25 does not apply the initial F0213 damage twice");
 }
 
 static void test_c38_hidden_party_returns_to_group_approach(void)
@@ -10699,8 +10764,9 @@ int main(void)
     test_c38_poison_followup_and_c75_tick();
     test_c38_giggler_steals_hand_slots_into_group_slot_chain();
     test_c38_red_dragon_launches_source_projectile();
-    test_csb_f0213_fire_resistance_uses_properties_nibble();
+    test_csb_f0213_fire_resistance_uses_resistances_nibble();
     test_csb_f0213_giggler_death_has_no_fixed_drop_sound();
+    test_csb_f0213_c19_nonmaterial_live_damage();
     test_csb_f0216_natural_projectile_source_adapter();
     test_csb_swamp_slime_creates_source_slime_thing();
     test_csb_swamp_slime_c49_poison_effect();

@@ -2571,9 +2571,9 @@ and cross-platform gameplay remain unverified.
 - CSB fireball/lightning C15 creation now resolves F0213's initial blast
   immediately when the runtime has an authenticated CSB G0349 state and a
   valid real-format explosion square. Party damage is processed before group
-  damage; group fire resistance comes from G0243 `Properties[15:12]` (the
-  adjacent `Resistances[7:4]` field is poison resistance), and nonmaterial
-  quartering follows the shared F0213 helper. The F0213 mutation is
+  damage; group fire resistance comes from G0243 `Resistances[7:4]` via
+  `M060_FIRE_RESISTANCE`; `Properties[15:12]` supplies M059 wariness.
+  Nonmaterial quartering follows the shared F0213 helper. The F0213 mutation is
   transactional across the profile and raw dungeon bytes. The creation path
   also requests the source explosion sound using the platform-specific weak,
   strong, or spell sound ordinal.
@@ -2588,19 +2588,22 @@ and cross-platform gameplay remain unverified.
   through C49, verifies immediate F0213 damage, receipt creation, and one
   platform-correct creation sound, then confirms the next C25 does not
   duplicate damage or replay the sound. It also checks a C04 behind a C14 in
-  the Thing chain and distinguishes the fire and poison resistance nibbles.
+  the Thing chain and distinguishes the fire and poison resistance nibbles. A
+  C19 Materializer fixture verifies nonmaterial quartering and fire resistance
+  through the live C49→C15 creation path. A separate direct F0213 arithmetic
+  test checks exact RNG use and the corrected resistance source field.
   A lethal C02 Giggler C49 fixture also confirms F0213 removes the group and
   emits only the explosion sound: its missing `DROP_FIXED_POSSESSIONS`
   attribute prevents the F0190 death path from materializing fixed drops or
   requesting F0186's drop sound. Creatures with the attribute retain the
-  existing fixed-drop path. The focused CSB runtime suite passes 1,173
-  assertions; the shared F0213 arithmetic test passes as well.
+  existing fixed-drop path. The focused CSB runtime suite covers the fixed-drop and C19 cases; the shared
+  F0213 arithmetic test independently checks exact RNG and resistance math.
 - The authentic CSB FM Towns startup test passed against the local retail
   archive and reached the original MINI.DAT dungeon handoff, including three
   presentation-mode captures. This is startup/presentation evidence, not an
   original-media combat encounter. Original-media F0213 damage/RNG comparison,
   a matched stock-game run, other death-side-effect parity beyond this
-  fixed-possession guard, and nonmaterial resistance integration remain open.
+  fixed-possession guard, and original-media nonmaterial damage/RNG comparison remain open.
 
 ## CSB C05 launcher projectile F0216 (2026-12-10)
 
