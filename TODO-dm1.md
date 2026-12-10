@@ -347,6 +347,35 @@ opens door `(20,12)`. That lock, Door125 and the Zoooom path are verified only
 from controlled test positions beyond their natural approach, and Level 10
 completion remains open.
 
+A 2026-12-10 live campaign probe tried DMWeb's eastward continuation after
+recovering the second Key of B from group79. The Wizard Eye begins at `(10,7)`
+but approaches the party entering its branch at `(2,10)`; the party then has to
+fight it near `(0,8)`. After the native Lo Ful Ir fight and ordinary floor
+pickup, both live and terrain-only movement planning reject the approach to
+`(19,12)`, south of sensor295. Trying to position for the east corridor before
+the fight also failed: ordinary movement could not reach `(9,7)` as group79
+advanced. This does not invalidate Greatstone's static corridor from `(10,7)`
+to sensor295; it shows that the tested branch entrance and the corridor have
+not been joined by a live route. Greatstone marks wall actuators at `(2,11)`
+and `(2,13)` as “Specific item / Removed [data:177]”; inspect those sensors and
+the exact map transitions before deciding whether this is a missing interaction
+or a route-map interpretation error. References: [DMWeb Ian Clark
+walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/),
+[Greatstone PC34 Level 10 map](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_10.html).
+The follow-up raw-data audit decoded all three local key sensors: #291 at
+`(2,11)` targets door `(2,10)`, #292 at `(2,13)` targets door `(2,14)`, and #295
+at `(19,11)` targets door `(20,12)`. Each is C004, Data 177, once-only; ReDMCSB
+`MOVESENS.C` F0271 compares the held item's type with Data and removes the key
+before F0272 applies the target effect. The `(2,14)` door does not form an
+eastward transition. The raw PC34 terrain audit finds the Key-of-B branch cut
+off from the eastern corridor, with no pit, stair, teleporter or connecting
+door in between. Thus the eastward corridor from `(10,7)` is individually
+reachable in the map data, but the campaign's second-key branch has no verified
+way into it. This conflicts with DMWeb's walkthrough progression; check whether
+the walkthrough describes another version or an unmodelled transition before
+calling it an engine defect. Raw records are in the original archive's
+`DATA/DUNGEON.DAT` sensor pool at byte offsets 12524, 12532 and 12556.
+
 The separate Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of
 the wall at `(9,22)`; it is not the stair used by the Green Gem sequence. With the three recruited living champions and 20 live
 groups, the ordinary group-aware planner and movement reached `(8,22)` without
