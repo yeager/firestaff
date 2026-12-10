@@ -4881,6 +4881,20 @@ int main(void)
                                                                                     "ordinary M11 movement crosses the eastward second Key of B door");
                                                                                 puts("PASS natural second Key of B east door entry");
                                                                             }
+                                                                            int door125Live =
+                                                                                dm1fd_plan_square(&state, 9, 8, 23,
+                                                                                    NULL, 0);
+                                                                            int door125Terrain =
+                                                                                dm1fd_plan_square(&state, 9, 8, 23,
+                                                                                    NULL, 1);
+                                                                            fprintf(stderr,
+                                                                                "LEVEL10_KEYB Door125 approach from alternate landing live%d terrain%d group125Map%d pose%d,%d,d%d\n",
+                                                                                door125Live, door125Terrain,
+                                                                                locate_group(&state, 125, NULL,
+                                                                                    NULL, NULL),
+                                                                                state.world.party.mapX,
+                                                                                state.world.party.mapY,
+                                                                                state.world.party.direction);
                                                                         }
                                                                         puts("PASS natural Wizard Eye approach, native combat and second Key of B recovery");
                                                                     } else {

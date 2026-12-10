@@ -325,11 +325,13 @@ the key retained. The approach to Door97 `(7,23)` and to the eastern Key of B
 sensor/door `(19,11)` / `(20,12)` is still not naturally reachable from that
 landing; Door125, Zoooom and Level 10 completion remain open.
 The campaign's group-aware planner and the terrain-only planner both reject
-the eastern lock approach from `(18,22)`. Door125 is a separate route: its
-focused test starts from a controlled pose, and live Wizard Eye group125 at
-`(15,21)` prevents the group-aware route to its button. The documented
-post-Door125 Skeleton Key route and Zoooom's south exit have not been joined
-to a natural campaign traversal.
+the eastern lock approach from `(18,22)` and the Door125 approach at `(8,23)`.
+The campaign also removes group125 earlier with a test-only lethal-health edit,
+so this run cannot verify its natural Wizard Eye fight. Door125 is a separate
+route: its focused test starts from a controlled pose, and live Wizard Eye
+group125 at `(15,21)` prevents the group-aware route to its button. The
+documented post-Door125 Skeleton Key route and Zoooom's south exit have not
+been joined to a natural campaign traversal.
 The PC34 data also has a distinct eastward Key of B lock: sensor295 at `(19,11)`
 opens door `(20,12)`. That lock, Door125 and the Zoooom path are verified only
 from controlled test positions beyond their natural approach, and Level 10
