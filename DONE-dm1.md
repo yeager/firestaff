@@ -6770,3 +6770,23 @@ Level 10 continuation under the existing earlier HP/mana refills and group125
 lethal-health cleanup; it does not prove a cheat-free campaign or whole-game
 completion. The route-blocker helper only probes copied party positions and
 restores them before actual ordinary-input movement and combat.
+
+## 2026-12-10: original PC34 campaign through Clockwise
+
+The continuous campaign now recovers the original Magnifier `0x2912` on
+Level 10 and takes the northern main stair into Level 11 at map10 `(4,0)`.
+Ordinary rendered pickup and inventory input recover Iron Key `0x2846`,
+consume it at sensor221 to open door `(10,6)`, open the original chest
+`0x2404`, and recover Solid Key `0x2847`. The key is consumed at sensor208
+to open fake wall `(12,6)`. Directional teleporter input completes all four
+Clockwise rooms, returns through the first two rooms, and walks through the
+opened continuation to `(13,6)`.
+
+Live Wasp groups55,39,26 enter the return route after the Solid Key also
+activates their corridor teleporters. Native Lo Ful Ir combat clears them;
+no creature placement or tile mutation is used for this new route. The
+original-media Debug run exited 0. Registered as
+`m11_dm1_pc34_campaign_level11_clockwise_real` with timeout420.
+Earlier campaign HP/mana refills and group125 lethal-health cleanup still
+apply. This establishes this campaign segment, not cheat-free completion,
+all Level 11 branches, or whole-game parity.

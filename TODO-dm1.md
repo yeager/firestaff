@@ -6483,3 +6483,15 @@ alcove depths, and both pile parities (2,160 renders); the live HoC alcove
 pickup/place test passes for map 0 at (4,17), graphic 362, zone 2553. This
 closes the F20/I34 source-table mismatch for alcove objects; executable-level
 pixel comparison and all other F20 scenery remain open.
+
+
+### Level 11 main-route continuation after Clockwise
+
+The original-PC34 campaign now reaches map10 `(13,6)` through the opened
+Solid Key passage; see DONE-dm1.md. Continue with the Cross Key branch and
+ordinary down stair `(24,28)`. Reference/raw-data audit identifies Skeleton
+Key `0x28a6` at `(25,4)` behind sensor143/fake wall `(24,4)`, Cross Key
+`0x2879` at `(19,11)`, and its three C004 choice locks at `(17,11)`,
+`(21,11)`, `(18,13)`. Also verify the carried Magnifier at eye sensor144
+`(21,24)` and Ruby Key `0x28a7` at `(22,19)`. These later interactions are
+reference findings, not yet joined original-media campaign evidence.

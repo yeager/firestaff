@@ -4841,6 +4841,239 @@ int main(void)
                             dm1fd_inventory_has_thing(&state, 0x28a5) &&
                             key_owner_count(&state, 0x28a5) == 1,
                         "ordinary campaign pickup recovers the original Skeleton Key exactly once");
+                    if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_MAIN_ROUTE")) {
+                        int magnifierApproach = dm1fd_walk_to_square_with_test_refill(
+                            &state, 9, 18, 3);
+                        fprintf(stderr, "LEVEL11_MAIN magnifierApproach%d terrain%d pose%d:%d,%d,d%d\n",
+                            magnifierApproach, dm1fd_plan_square(&state, 9, 18, 3, NULL, 1),
+                            state.world.party.mapIndex, state.world.party.mapX,
+                            state.world.party.mapY, state.world.party.direction);
+                        if (!magnifierApproach)
+                            dm1fd_report_square_route_blockers(&state, 9, 18, 3);
+                        REQUIRE(magnifierApproach,
+                            "ordinary campaign movement reaches the original Magnifier square before Level 11");
+                        REQUIRE(dm1fd_recover_floor_item(&state, frame, 9, 0x2912) &&
+                                dm1fd_inventory_has_thing(&state, 0x2912) &&
+                                key_owner_count(&state, 0x2912) == 1,
+                            "ordinary floor pickup and inventory input recover the authentic Magnifier");
+                        for (int attempt = 0; attempt < 16 &&
+                             !dm1fd_walk_to_square_with_test_refill(&state, 9, 5, 0); ++attempt) {
+                            int blocker = dm1fd_report_square_route_blockers(&state, 9, 5, 0);
+                            int adjacent = blocker >= 0 &&
+                                dm1fd_pursue_group_with_test_refill(&state, 9, blocker);
+                            for (int wait = 0; blocker >= 0 && !adjacent && wait < 96; ++wait) {
+                                REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                    "native campaign ticks allow the blocking group to approach");
+                                /* Pursuit advances the live world. A different
+                                 * group can enter the route before the original
+                                 * blocker becomes adjacent; select from the new
+                                 * party position instead of chasing stale data. */
+                                int currentBlocker = dm1fd_report_square_route_blockers(
+                                    &state, 9, 5, 0);
+                                if (currentBlocker >= 0) blocker = currentBlocker;
+                                adjacent = dm1fd_pursue_group_with_test_refill(&state, 9, blocker);
+                            }
+                            REQUIRE(adjacent && dm1fd_kill_group_with_practiced_fireball(
+                                        &state, frame, 9, blocker),
+                                "native campaign combat clears a reachable group on the northern main-stair route");
+                        }
+                        int mainStairApproach = dm1fd_walk_to_square_with_test_refill(
+                            &state, 9, 5, 0);
+                        fprintf(stderr, "LEVEL11_MAIN stairApproach%d terrain%d pose%d:%d,%d,d%d\n",
+                            mainStairApproach, dm1fd_plan_square(&state, 9, 5, 0, NULL, 1),
+                            state.world.party.mapIndex, state.world.party.mapX,
+                            state.world.party.mapY, state.world.party.direction);
+                        if (!mainStairApproach)
+                            dm1fd_report_square_route_blockers(&state, 9, 5, 0);
+                        REQUIRE(mainStairApproach &&
+                                dm1fd_face_with_test_refill(&state, 3) &&
+                                dm1fd_input_with_test_refill(&state, M12_MENU_INPUT_UP) &&
+                                pose(&state, 10, 4, 0, 3) &&
+                                dm1fd_inventory_has_thing(&state, 0x2912),
+                            "ordinary campaign descent reaches the Clockwise entrance carrying Magnifier");
+                        dm1fd_report_frontier(&state, 10);
+                        REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 10, 1, 0) &&
+                                dm1fd_face_with_test_refill(&state, 1) &&
+                                dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_DOWN, 5) &&
+                                state.world.party.mapIndex == 10 &&
+                                state.world.party.mapX == 6 && state.world.party.mapY == 0,
+                            "ordinary campaign movement enters the Clockwise teleporter and reaches the Iron Key square");
+                        REQUIRE(dm1fd_recover_floor_item(&state, frame, 10, 0x2846) &&
+                                dm1fd_inventory_has_thing(&state, 0x2846) &&
+                                key_owner_count(&state, 0x2846) == 1 &&
+                                dm1fd_inventory_has_thing(&state, 0x2912),
+                            "ordinary campaign pickup recovers Clockwise's Iron Key while retaining Magnifier");
+                        REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 10, 9, 0) &&
+                                dm1fd_face_with_test_refill(&state, 2) &&
+                                dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_UP, 5),
+                            "ordinary south-facing step activates the second Clockwise directional teleporter");
+                        fprintf(stderr, "CLOCKWISE_SECOND pose%d:%d,%d,d%d keyOwners%d\n",
+                            state.world.party.mapIndex, state.world.party.mapX,
+                            state.world.party.mapY, state.world.party.direction,
+                            key_owner_count(&state, 0x2846));
+                        REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 10, 9, 6) &&
+                                dm1fd_face_with_test_refill(&state, 0),
+                            "ordinary campaign movement reaches the Clockwise Iron Key lock");
+                        int ironHero = -1, ironSlot = -1;
+                        for (int hero = 0; hero < state.world.party.championCount; ++hero)
+                            for (int slot = CHAMPION_SLOT_BACKPACK_1;
+                                 slot <= CHAMPION_SLOT_BACKPACK_17; ++slot)
+                                if ((state.world.party.champions[hero].inventory[slot] & 0x3fffu) == 0x2846) {
+                                    ironHero = hero;
+                                    ironSlot = slot;
+                                }
+                        REQUIRE(ironHero >= 0 && ironSlot >= 0 &&
+                                dm1heal_open_inventory(&state, frame, ironHero) &&
+                                dm1heal_click_slot(&state, frame, ironSlot) &&
+                                dm1heal_close_inventory(&state, frame, ironHero),
+                            "ordinary inventory input readies the Clockwise Iron Key");
+                        unsigned char *clockwiseDoor = &state.world.dungeon->tiles[10].squareData[
+                            10 * state.world.dungeon->maps[10].height + 6];
+                        REQUIRE(M11_GameView_GetD1CWallOrnamentZone(&state,
+                                    &zoneX, &zoneY, &zoneW, &zoneH) &&
+                                click(&state, zoneX + zoneW / 2, 33 + zoneY + zoneH / 2),
+                            "ordinary rendered keyhole input activates sensor221");
+                        for (int wait = 0; wait < 64 && (*clockwiseDoor & 7u); ++wait)
+                            REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                "native delayed Iron Key door event advances");
+                        REQUIRE((*clockwiseDoor & 7u) == 0 && key_owner_count(&state, 0x2846) == 0 &&
+                                dm1fd_walk_to_square_with_test_refill(&state, 10, 11, 6),
+                            "ordinary campaign movement enters the Clockwise chest room");
+                        puts("PASS campaign Clockwise Iron Key lock and chest room entry");
+                        REQUIRE(dm1fd_recover_floor_item(&state, frame, 10, 0x2404),
+                            "ordinary campaign pickup recovers the original Clockwise chest");
+                        REQUIRE(dm1heal_open_inventory(&state, frame, 0), "open chest carrier inventory");
+                        if (state.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] != THING_NONE)
+                            REQUIRE(dm1heal_click_slot(&state, frame, CHAMPION_SLOT_ACTION_HAND) &&
+                                    dm1gem_store(&state, frame), "stow the action-hand item before chest access");
+                        int chestHero = -1, chestSlot = -1;
+                        for (int hero = 0; hero < state.world.party.championCount; ++hero)
+                            for (int slot = CHAMPION_SLOT_BACKPACK_1; slot <= CHAMPION_SLOT_BACKPACK_17; ++slot)
+                                if ((state.world.party.champions[hero].inventory[slot] & 0x3fffu) == 0x2404) {
+                                    chestHero = hero; chestSlot = slot;
+                                }
+                        REQUIRE(chestHero >= 0 && dm1heal_open_inventory(&state, frame, chestHero) &&
+                                dm1heal_click_slot(&state, frame, chestSlot) &&
+                                dm1heal_close_inventory(&state, frame, chestHero) &&
+                                dm1heal_open_inventory(&state, frame, 0) &&
+                                dm1heal_click_slot(&state, frame, CHAMPION_SLOT_ACTION_HAND) &&
+                                state.v1OpenChestSlotsValid,
+                            "ordinary inventory input opens the Clockwise chest panel");
+                        for (int slot = 0; slot < 8; ++slot)
+                            fprintf(stderr, "CLOCKWISE_CHEST slot%d thing%04x object%d\n", slot,
+                                state.v1OpenChestSlots[slot],
+                                dm1_v1_dungeon_get_object_type_pc34(state.world.things, state.v1OpenChestSlots[slot]));
+                        int solidX, solidY, solidW, solidH;
+                        REQUIRE((state.v1OpenChestSlots[0] & 0x3fffu) == 0x2847 &&
+                                M11_GameView_GetV1ChestSlotBoxZone(0,
+                                    &solidX, &solidY, &solidW, &solidH) &&
+                                dm1heal_click(&state, frame,
+                                    solidX + solidW / 2, 33 + solidY + solidH / 2) &&
+                                (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x2847 &&
+                                dm1heal_close_inventory(&state, frame, 0) &&
+                                dm1gem_store(&state, frame) &&
+                                dm1fd_inventory_has_thing(&state, 0x2847) &&
+                                key_owner_count(&state, 0x2847) == 1,
+                            "ordinary chest-slot input retrieves and stores Clockwise's original Solid Key exactly once");
+                        REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 10, 9, 9) &&
+                                dm1fd_face_with_test_refill(&state, 3) &&
+                                dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_UP, 5),
+                            "ordinary west-facing step activates Clockwise's third directional teleporter");
+                        fprintf(stderr, "CLOCKWISE_THIRD pose%d:%d,%d,d%d solidOwners%d\n",
+                            state.world.party.mapIndex, state.world.party.mapX,
+                            state.world.party.mapY, state.world.party.direction,
+                            key_owner_count(&state, 0x2847));
+                        REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 10, 0, 6) &&
+                                dm1fd_face_with_test_refill(&state, 0),
+                            "ordinary campaign movement reaches the Solid Key lock approach");
+                        int solidHero = -1, solidSlot = -1;
+                        for (int hero = 0; hero < state.world.party.championCount; ++hero)
+                            for (int slot = CHAMPION_SLOT_BACKPACK_1;
+                                 slot <= CHAMPION_SLOT_BACKPACK_17; ++slot)
+                                if ((state.world.party.champions[hero].inventory[slot] & 0x3fffu) == 0x2847) {
+                                    solidHero = hero;
+                                    solidSlot = slot;
+                                }
+                        REQUIRE(solidHero >= 0 && solidSlot >= 0 &&
+                                dm1heal_open_inventory(&state, frame, solidHero) &&
+                                dm1heal_click_slot(&state, frame, solidSlot) &&
+                                dm1heal_close_inventory(&state, frame, solidHero),
+                            "ordinary inventory input readies the Clockwise Solid Key");
+                        unsigned char *clockwiseWall = &state.world.dungeon->tiles[10].squareData[
+                            12 * state.world.dungeon->maps[10].height + 6];
+                        REQUIRE(M11_GameView_GetD1CWallOrnamentZone(&state,
+                                    &zoneX, &zoneY, &zoneW, &zoneH) &&
+                                click(&state, zoneX + zoneW / 2, 33 + zoneY + zoneH / 2),
+                            "ordinary rendered keyhole input uses Clockwise's Solid Key");
+                        for (int wait = 0; wait < 16 && !(*clockwiseWall & 4u); ++wait)
+                            REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                "native Solid Key effect opens the Clockwise continuation wall");
+                        REQUIRE((*clockwiseWall & 4u) && key_owner_count(&state, 0x2847) == 0,
+                            "original Solid Key is consumed and the continuation wall opens");
+                        puts("PASS campaign Clockwise Solid Key lock opens the continuation");
+                        int clockwiseBlocker = dm1m4_group(&state, 10, 0, 8);
+                        fprintf(stderr, "CLOCKWISE_RETURN blocker%d tile%02x\n",
+                            clockwiseBlocker,
+                            state.world.dungeon->tiles[10].squareData[8]);
+                        if (clockwiseBlocker >= 0)
+                            REQUIRE(dm1fd_pursue_group_with_test_refill(
+                                        &state, 10, clockwiseBlocker) &&
+                                    dm1fd_kill_group_with_practiced_fireball(
+                                        &state, frame, 10, clockwiseBlocker) &&
+                                    dm1fd_walk_to_square_with_test_refill(&state, 10, 0, 6),
+                                "native campaign combat clears the fourth Clockwise teleporter approach");
+                        REQUIRE(dm1fd_face_with_test_refill(&state, 0) &&
+                                dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_DOWN, 5) &&
+                                pose(&state, 10, 0, 7, 0),
+                            "ordinary backward step reaches the fourth Clockwise teleporter approach");
+                        clockwiseBlocker = dm1m4_group(&state, 10, 0, 8);
+                        fprintf(stderr, "CLOCKWISE_RETURN_IMMEDIATE blocker%d tile%02x\n",
+                            clockwiseBlocker,
+                            state.world.dungeon->tiles[10].squareData[8]);
+                        if (clockwiseBlocker >= 0)
+                            REQUIRE(dm1fd_kill_group_with_practiced_fireball(
+                                        &state, frame, 10, clockwiseBlocker) &&
+                                    dm1fd_face_with_test_refill(&state, 0),
+                                "native combat clears a creature entering the Clockwise return pad");
+                        REQUIRE(
+                                dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_DOWN, 5) &&
+                                pose(&state, 10, 0, 2, 0),
+                            "ordinary north-facing backward steps activate the fourth Clockwise teleporter");
+                        fprintf(stderr, "CLOCKWISE_FOURTH pose%d:%d,%d,d%d\n",
+                            state.world.party.mapIndex, state.world.party.mapX,
+                            state.world.party.mapY, state.world.party.direction);
+                        REQUIRE(dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_UP, 5) &&
+                                pose(&state, 10, 0, 1, 0),
+                            "ordinary campaign movement reaches the first Clockwise pad from the south");
+                        clockwiseBlocker = dm1m4_group(&state, 10, 0, 0);
+                        fprintf(stderr, "CLOCKWISE_NORTH_RETURN blocker%d\n", clockwiseBlocker);
+                        if (clockwiseBlocker >= 0)
+                            REQUIRE(dm1fd_kill_group_with_practiced_fireball(
+                                        &state, frame, 10, clockwiseBlocker),
+                                "native combat clears the first Clockwise pad from the southern approach");
+                        REQUIRE(dm1fd_face_with_test_refill(&state, 1) &&
+                                dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_STRAFE_LEFT, 5) &&
+                                pose(&state, 10, 6, 0, 1) &&
+                                dm1fd_walk_to_square_with_test_refill(&state, 10, 9, 0) &&
+                                dm1fd_face_with_test_refill(&state, 2) &&
+                                dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_UP, 5),
+                            "ordinary campaign movement returns to the eastern Clockwise room");
+                        for (int attempt = 0; attempt < 8 &&
+                             !dm1fd_walk_to_square_with_test_refill(&state, 10, 13, 6); ++attempt) {
+                            int blocker = dm1fd_report_square_route_blockers(&state, 10, 13, 6);
+                            REQUIRE(blocker >= 0 &&
+                                    dm1fd_pursue_group_with_test_refill(&state, 10, blocker) &&
+                                    dm1fd_kill_group_with_practiced_fireball(&state, frame, 10, blocker),
+                                "native campaign combat clears the opened Clockwise continuation");
+                        }
+                        REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 10, 13, 6),
+                            "ordinary campaign movement completes the Clockwise circuit and crosses its opened continuation wall");
+                        puts("PASS campaign leaves Clockwise through the Solid Key passage");
+
+                        puts("PASS campaign Magnifier pickup and ordinary Level 11 Clockwise entrance");
+                        result = 0;
+                        goto done;
+                    }
                     for (int attempt = 0; attempt < 16 &&
                          !dm1fd_walk_to_square_with_test_refill(&state, 9, 20, 22); ++attempt) {
                         int blocker = dm1fd_report_square_route_blockers(&state, 9, 20, 22);
@@ -4898,6 +5131,16 @@ int main(void)
                             pose(&state, 10, 18, 24, 2),
                         "ordinary campaign movement leaves Level 10 through its central stair to Level 11");
                     puts("PASS campaign Skeleton Key recovery, central lock and Level 11 descent");
+                    if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_ARRIVAL_CENSUS")) {
+                        dm1fd_report_frontier(&state, 10);
+                        dm1fd_report_down_stair_blockers(&state, 10, 11);
+                        REQUIRE(dm1fd_input_with_test_refill(&state, M12_MENU_INPUT_UP) &&
+                                pose(&state, 10, 18, 25, 2) &&
+                                dm1fd_input_with_test_refill(&state, M12_MENU_INPUT_UP) &&
+                                pose(&state, 11, 8, 16, 2),
+                            "ordinary campaign movement follows the central stair shaft through Level 11 to Level 12");
+                        puts("PASS campaign central stair shaft reaches Level 12; Level 11 main puzzles remain separate");
+                    }
                     puts("PASS campaign leaves Zoooom through its southern exit");
                     result = 0;
                     goto done;
