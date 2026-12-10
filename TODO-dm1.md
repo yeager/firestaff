@@ -319,7 +319,10 @@ and [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/so
 From that door's west side `(2,14)`, the current live and terrain-only
 planners still find no route to Door125's east-face approach `(8,23)` or Snake
 entry `(16,12)`. The complete eastern exit and Zoooom route remain open; the
-Level 10 campaign is not complete.
+Level 10 campaign is not complete. The PC34 data also has a distinct eastward
+Key of B lock: sensor295 at `(19,11)` opens door `(20,12)`. That lock and the
+Zoooom path beyond it are verified only from controlled test positions; the
+campaign has not naturally reached this lock with its second key.
 
 The separate Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of
 the wall at `(9,22)`; it is not the stair used by the Green Gem sequence. With the three recruited living champions and 20 live
