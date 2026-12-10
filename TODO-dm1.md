@@ -351,10 +351,9 @@ A 2026-12-10 live campaign probe tried DMWeb's eastward continuation after
 recovering the second Key of B from group79. The Wizard Eye begins at `(10,7)`
 but approaches the party entering its branch at `(2,10)`; the party then has to
 fight it near `(0,8)`. After the native Lo Ful Ir fight and ordinary floor
-pickup, both live and terrain-only movement planning reject the approach to
-`(19,12)`, south of sensor295. Trying to position for the east corridor before
-the fight also failed: ordinary movement could not reach `(9,7)` as group79
-advanced. This does not invalidate Greatstone's static corridor from `(10,7)`
+pickup, the live movement planner rejects the approach to `(19,12)`, south of
+sensor295; the raw terrain audit also finds no route from the branch to the east
+corridor. This does not invalidate Greatstone's static corridor from `(10,7)`
 to sensor295; it shows that the tested branch entrance and the corridor have
 not been joined by a live route. Greatstone marks wall actuators at `(2,11)`
 and `(2,13)` as “Specific item / Removed [data:177]”; inspect those sensors and
