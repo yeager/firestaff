@@ -6899,3 +6899,39 @@ physical removal. Rendered floor pickup recovers original Topaz Key
 now fail if execution takes an earlier diagnostic exit. This adds native
 original-media regression evidence, not a production gameplay change or
 proof of the remaining Level 12 route, final game or other editions.
+
+
+## 2026-12-10: original Level 12 Topaz lock and passage
+
+The recruited-party route continues from Armour54 and original Topaz Key
+recovery. Ordinary movement reaches `(5,26,d0)`; the test follows the
+original wall chain at `(5,25)` and requires one south-face C004 keyhole
+with data186, once-only behavior and target `(6,25)`. This matches sensor418
+and buttonless Door140 in the original map and
+[Greatstone PC34 map12](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_12.html).
+Inventory UI readies
+the recovered key, and rendered wall input activates that keyhole. The
+run requires native door animation to reach open, sensor retirement,
+exactly zero remaining key owners and an empty cursor. Ordinary movement
+then enters the opened door square `(6,25)` on map11. The original-PC34
+Debug run exited 0; registered as
+`m11_dm1_pc34_campaign_level12_topaz_lock_real`. The preceding controlled
+map8 start, Fire skill and survival-cheat limitations still apply. This
+does not establish Emerald/RA/Master Key progression or game completion.
+
+
+## 2026-12-10: original Level 12 Emerald Key death/drop
+
+`m11_dm1_pc34_campaign_level12_emerald_key_real` extends the same recruited-
+party route through the Topaz door. Before combat, it requires original
+Animated Armour20 to be alive and carrying original `0x2898`, rendered as
+Emerald Key icon188, with exactly one owner across floor, party, containers
+and monster possessions. Native pursuit and IAIDO's original Katana action
+UI defeat the Armour; success requires zero HP and no physical group owner.
+The original key must then appear on the floor, remain uniquely owned, and
+be recovered through rendered pickup into inventory. The original-PC34
+Debug run passed, including the strengthened Topaz check requiring its
+passage door to be closed before the keyhole click. Controlled map8 start,
+Fire skill and HP/mana cheats remain as documented above. Emerald lock,
+RA Key, moving pits, Master Key and lower-level exit remain unverified in
+this joined route.

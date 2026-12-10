@@ -6518,8 +6518,8 @@ pit targets `(10,26..29)`, and presses sensor381 at wall `(4,28)` from
 `(4,29,d0)` to open Topaz room Door141 `(19,22)`. See DONE-dm1.md for
 original-media proof and test-cheat limits. The subsequent recruited-party
 probe also defeats Animated Armour54 and recovers original Topaz Key
-`0x2897` (floor handle `0x6897`, object186); its lock and later route remain
-open. Previous notes identifying group133 as Oitu or
+`0x2897` (floor handle `0x6897`, object186); the subsequent native lock
+run consumes it and enters door `(6,25)`. Later progression remains open. Previous notes identifying group133 as Oitu or
 this plate's targets as `(15..16,11..12)` were incorrect.
 
 
@@ -6539,6 +6539,8 @@ Topaz Key recovery; see DONE-dm1.md for controlled-start and survival cheats.
 The staged Level 9 starting pose/skill still needs removal or separate
 coverage joined to the earlier natural campaign.
 
-Continue Level 12 from the recovered Topaz Key: original Topaz lock,
-Emerald Key/lock, RA Key, Master Key and the ordinary lower-level exit still
-need joined native runtime evidence.
+The subsequent native run defeats original Armour20 with IAIDO’s Katana
+and recovers its original Emerald Key `0x2898` with exactly one owner.
+Continue from that pickup: Emerald lock, RA Key, moving-pit crossing,
+Master Key and the ordinary lower-level exit still need joined native
+runtime evidence.

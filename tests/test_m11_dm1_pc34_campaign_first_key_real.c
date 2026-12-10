@@ -1028,6 +1028,8 @@ int main(void)
     M11_GameViewState state;
     int result = 1;
     int topazKeyVerified = 0;
+    int topazLockVerified = 0;
+    int emeraldKeyVerified = 0;
     int level10KeyBVerified = 0;
     int level10EastPlateVerified = 0;
     int level10ZoooomVerified = 0;
@@ -5663,6 +5665,72 @@ int main(void)
                                                             "ordinary floor pickup recovers the original Topaz Key exactly once");
                                                         puts("PASS campaign defeats Topaz-room Armour54 and recovers original Topaz Key");
                                                         topazKeyVerified = 1;
+                                                        if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_LOCK_ROUTE")) {
+                                                            REQUIRE(dm1fd_walk_with_native_route_combat(&state, frame, 11, 5, 26) &&
+                                                                    dm1fd_face_with_test_refill(&state, 0),
+                                                                "ordinary movement reaches the south face of the original Topaz lock");
+                                                            struct DungeonSensor_Compat *topazLock = NULL;
+                                                            for (unsigned short t = head(&state, 11, 5, 25), guard = 0;
+                                                                 t != THING_NONE && t != THING_ENDOFLIST && guard < 64;
+                                                                 t = F0512_DUNGEON_GetThingNext_Compat(state.world.things, t), ++guard) {
+                                                                if (THING_GET_TYPE(t) != THING_TYPE_SENSOR || THING_GET_CELL(t) != 2) continue;
+                                                                struct DungeonSensor_Compat *sensor = &state.world.things->sensors[THING_GET_INDEX(t)];
+                                                                if (sensor->sensorType == 4 && sensor->sensorData == 186) {
+                                                                    REQUIRE(!topazLock, "the original south wall has exactly one Topaz keyhole");
+                                                                    topazLock = sensor;
+                                                                }
+                                                            }
+                                                            REQUIRE(topazLock && topazLock->onceOnly &&
+                                                                    topazLock->targetMapX == 6 && topazLock->targetMapY == 25,
+                                                                "original C004 Topaz keyhole targets the adjacent passage door");
+                                                            int keyHero = -1, keySlot = -1;
+                                                            for (int h = 0; h < state.world.party.championCount; ++h)
+                                                                for (int slot = CHAMPION_SLOT_BACKPACK_1; slot <= CHAMPION_SLOT_BACKPACK_17; ++slot)
+                                                                    if ((state.world.party.champions[h].inventory[slot] & 0x3fffu) == 0x2897) {
+                                                                        keyHero = h;
+                                                                        keySlot = slot;
+                                                                    }
+                                                            REQUIRE(keyHero >= 0 && keySlot >= 0 &&
+                                                                    dm1heal_open_inventory(&state, frame, keyHero) &&
+                                                                    dm1heal_click_slot(&state, frame, keySlot) &&
+                                                                    dm1heal_close_inventory(&state, frame, keyHero),
+                                                                "ordinary inventory input readies the recovered original Topaz Key");
+                                                            unsigned char *passageDoor = &state.world.dungeon->tiles[11].squareData[
+                                                                6 * state.world.dungeon->maps[11].height + 25];
+                                                            REQUIRE((*passageDoor >> 5) == DUNGEON_ELEMENT_DOOR &&
+                                                                    (*passageDoor & 7u) != 0 &&
+                                                                    M11_GameView_GetD1CWallOrnamentZone(&state, &zoneX, &zoneY, &zoneW, &zoneH) &&
+                                                                    click(&state, zoneX + zoneW / 2, 33 + zoneY + zoneH / 2),
+                                                                "rendered C004 keyhole input uses the original Topaz Key");
+                                                            for (int wait = 0; wait < 64 && (*passageDoor & 7u); ++wait)
+                                                                REQUIRE(dm1fd_test_refill_idle_tick(&state), "native Topaz lock effect advances the passage door");
+                                                            REQUIRE((*passageDoor & 7u) == 0 && topazLock->sensorType == 0 &&
+                                                                    key_owner_count(&state, 0x2897) == 0 &&
+                                                                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE &&
+                                                                    dm1fd_walk_with_native_route_combat(&state, frame, 11, 6, 25),
+                                                                "Topaz Key is consumed once and ordinary movement enters the opened original passage");
+                                                            puts("PASS campaign consumes original Topaz Key and crosses its passage door");
+                                                            topazLockVerified = 1;
+                                                            if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_EMERALD_KEY_ROUTE")) {
+                                                                REQUIRE(state.world.things->groups[20].creatureType == CREATURE_TYPE_ANIMATED_ARMOUR &&
+                                                                        state.world.things->groups[20].health[0] > 0 &&
+                                                                        (state.world.things->groups[20].slot & 0x3fffu) == 0x2898 &&
+                                                                        M11_GameView_GetObjectIconIndexForThing(&state, 0x2898) == 188 &&
+                                                                        dm1cavern_owners(&state, 0x2898) == 1,
+                                                                    "the original live Armour20 carries the unique original Emerald Key");
+                                                                REQUIRE(dm1fd_pursue_group_with_test_refill(&state, 11, 20) &&
+                                                                        dm1fd_kill_group_with_native_melee(&state, frame, 11, 20),
+                                                                    "ordinary movement and action UI defeat the Emerald Key Armour through native melee");
+                                                                REQUIRE(find_floor_thing(&state, 11, 0x2898, NULL, NULL) &&
+                                                                        dm1cavern_owners(&state, 0x2898) == 1 &&
+                                                                        dm1fd_recover_floor_item(&state, frame, 11, 0x2898) &&
+                                                                        dm1fd_inventory_has_thing(&state, 0x2898) &&
+                                                                        dm1cavern_owners(&state, 0x2898) == 1,
+                                                                    "original death/drop and rendered pickup transfer the unique Emerald Key into inventory");
+                                                                puts("PASS campaign defeats original Armour20 and recovers its Emerald Key");
+                                                                emeraldKeyVerified = 1;
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -7652,6 +7720,14 @@ int main(void)
     puts("PASS cheated PC34 stair traversal through final map");
     result = 0;
 done:
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_EMERALD_KEY_ROUTE") && !emeraldKeyVerified) {
+        fprintf(stderr, "FAIL requested Emerald Key route did not reach its mandatory endpoint\n");
+        result = 1;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_LOCK_ROUTE") && !topazLockVerified) {
+        fprintf(stderr, "FAIL requested Topaz lock route did not reach its mandatory endpoint\n");
+        result = 1;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB") && !level10KeyBVerified) {
         fprintf(stderr, "FAIL requested Level 10 first Key of B endpoint was not reached\n");
         result = 1;
