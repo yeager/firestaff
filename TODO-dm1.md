@@ -115,11 +115,21 @@ campaign progression instead uses the verified Ruster combat route above.
 from its deliberately injected west-face pose `(6,12)`: the ordinary rendered
 button opens original Door132. Its stair-to-west-face movement is a terrain
 planner check with groups ignored; it does not simulate that approach or prove
-a natural route. The longer `m11_dm1_pc34_level9_f_to_g_gem_door_real` also
+a natural route. The longer `m11_dm1_pc34_campaign_level9_to_snake_real` also
 passes: after the test-cheat Ruster/B/D setup, it verifies the continuous F-to-G
 gem transfer, pit descent, Door98 passage, and F return. This narrows the
 remaining Level 9 uncertainty to the natural route through its early gates and
 Ruster encounter; it does not establish a cheat-free campaign.
+
+The latest extension follows the DMWeb Level 10 Snake corridor from that stair
+arrival to `(4,11,d3)` while retaining the RA Key and keeping original Level 10
+groups active, except group125: its wandering Wizard Eye blocked the first west
+tile in this run, so a test-only lethal-health edit invokes the native death/drop
+cleanup to clear it. At Snake step 6, the original Skeleton group126 is defeated
+with native Lo Ful Ir projectiles (8 shots; HP/mana refilled only for test
+survival); its unique Wooden Shield drop is verified at `(12,15)`. This
+establishes one Snake passage and one native fight, not the Zoooom route, the
+rest of Level 10, or a cheat-free campaign.
 
 The original inscription strings decode at `(7,30)` (“WHEN IS ROCK NOT ROCK”),
 `(17,5)` (“WHAT IS UNDER FOOT IS SOON OVERHEAD”) and `(23,14)` (“LIGHTER
@@ -285,6 +295,13 @@ places Zoooom after the second Key of B door. Next verify a natural step-off,
 normal Wizard Eye combat, the route beyond Door125 and the lower-floor stair;
 avoid the east-side return teleporter.
 
+The campaign run now covers the Snake corridor only after test-clearing Wizard
+Eye group125; group126's Skeleton combat is native and drops its original
+Wooden Shield. The open Level 10 priority is a natural, live-group route after
+Snake through the second Key of B, Door125 and Zoooom toward the Skeleton Key
+and central stair. Existing isolated probes are not evidence of this continuous
+route.
+
 The separate Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of
 the wall at `(9,22)`; it is not the stair used by the Green Gem sequence. With the three recruited living champions and 20 live
 groups, the ordinary group-aware planner and movement reached `(8,22)` without
@@ -308,7 +325,7 @@ through an up stair and falls through the original upper pit to the
 Level 10 chest at `(11,2)`. A separate controlled Level 10 replay opens that
 chest through the normal inventory panel, takes the authentic Green Gem and
 returns through the original F stairs to map8 `(10,5)`. These were initially separate replays; the new
-`m11_dm1_pc34_level9_f_to_g_gem_door_real` joins the return from Level 10,
+`m11_dm1_pc34_campaign_level9_to_snake_real` joins the return from Level 10,
 combat on Level 9, the Green Gem stair, pit transfer and Door98 in one PC34
 run. The route kills original group72 with native Lo Ful Ir projectiles and
 uses test-only HP/mana refills. Normal movement avoids the map8 `(10,8)` floor
@@ -329,7 +346,7 @@ Level 10 chest→F return in one PC34 run. The newer
 `m11_dm1_pc34_level9_campaign_green_gem_return_real` verifies the same chest,
 normal inventory extraction, and F return within the campaign from the Hall of
 Champions. It stops at Level 9 `(10,5)`. In
-`m11_dm1_pc34_level9_f_to_g_gem_door_real`, ordinary test-refilled Lo Ful Ir
+`m11_dm1_pc34_campaign_level9_to_snake_real`, ordinary test-refilled Lo Ful Ir
 combat clears roaming group71 first, then group72; the party reaches the Gem
 stair, transfers the original Green Gem through the upper pit, and opens and
 crosses Door98 in this same campaign. It recovers dropped equipment at map8
@@ -360,7 +377,7 @@ on map8 `(9,7)`. Sensor253 fires, Door98 `(9,8)` opens, and the gem remains
 uniquely owned. Ordinary movement then drops the party through map7's open pit
 to map8 `(9,7)` and passes through Door98 to `(9,9)`, leaving the gem uniquely
 on the landing square. The regression is registered as
-`m11_dm1_pc34_level9_f_to_g_gem_door_real`.
+`m11_dm1_pc34_campaign_level9_to_snake_real`.
 [Drrak interactive map repository](https://github.com/drrak/dungeon-master),
 [Gamer Walkthroughs, Level 9](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/).
 
@@ -590,7 +607,7 @@ handbook labels still need to be reconciled against the PC34 map before treating
 this stair as the only intended continuation.
 
 2026-12-09 F-to-G/B/D continuation recheck: reran
-`m11_dm1_pc34_level9_f_to_g_gem_door_real` against the local original PC34
+`m11_dm1_pc34_campaign_level9_to_snake_real` against the local original PC34
 archive. The continuous D-route checkpoint replay reaches E, uses the real F
 stair and real Level 10 chest, picks up the original Green Gem through the
 inventory UI, returns up F, and takes the ordinary Level 9 stair associated

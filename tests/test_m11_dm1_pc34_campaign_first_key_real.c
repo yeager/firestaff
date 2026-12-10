@@ -399,6 +399,22 @@ static int dm1fd_test_refill_idle_tick(M11_GameViewState *s)
     refill_party_for_test(s);
     return dm1wt_poison(s);
 }
+static int dm1fd_input_with_test_refill(M11_GameViewState *s,
+                                       M12_MenuInput input)
+{
+    if (!s) return 0;
+    for (int wait = 0; wait < 64 &&
+         (s->dm1V1MovementPipeline.disabledMovementTicks > 0 ||
+          s->dm1V1MovementPipeline.projectileDisabledMovementTicks > 0);
+         ++wait)
+        if (!dm1fd_test_refill_idle_tick(s)) return 0;
+    uint32_t tick = s->world.gameTick;
+    if (M11_GameView_HandleInput(s, input) == M11_GAME_INPUT_IGNORED ||
+        s->world.gameTick != tick + 1u || s->partyDead || s->world.partyDead)
+        return 0;
+    refill_party_for_test(s);
+    return dm1wt_poison(s);
+}
 static int dm1fd_walk_to_square_with_test_refill(
     M11_GameViewState *s, int map, int goalX, int goalY)
 {
@@ -3094,7 +3110,7 @@ int main(void)
                                                                     (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
                                                                         &state) & 0x3fffu) == 0x2848u,
                                                                 "the original F stair returns to Level 9 with the real Green Gem still carried");
-                                                            if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_E_F_ROUTE_TO_G_PROBE")) {
+                                                            if (getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_TO_LEVEL10_SNAKE")) {
                                                                 fprintf(stderr,
                                                                     "LEVEL9_EF_TO_G pit after F return %02x sensors254=%d/%d sensor377=%d/%d\n",
                                                                     state.world.dungeon->tiles[8].squareData[
@@ -4133,7 +4149,218 @@ int main(void)
                                                                             &state) & 0x3fffu) ==
                                                                             (raKey & 0x3fffu),
                                                                     "ordinary stair input leaves Level 9 for Level 10 carrying the unique RA Key");
-                                                                puts("PASS continuous Green Gem return, Level 9 keys, Corbamite, Skeleton Stairs, RA Key and Level 10 exit");
+                                                                int group125X = -1, group125Y = -1;
+                                                                if (locate_group(&state, 125,
+                                                                        &group125X, &group125Y, NULL) == 9 &&
+                                                                    state.world.things->groups[125].health[0] &&
+                                                                    abs(group125X - state.world.party.mapX) +
+                                                                        abs(group125Y - state.world.party.mapY) <= 1)
+                                                                {
+                                                                    unsigned short groupThing = head(&state, 9,
+                                                                        group125X, group125Y);
+                                                                    for (int guard = 0;
+                                                                         groupThing != THING_NONE &&
+                                                                             groupThing != THING_ENDOFLIST &&
+                                                                             guard < 64; ++guard) {
+                                                                        if (THING_GET_TYPE(groupThing) == THING_TYPE_GROUP &&
+                                                                            THING_GET_INDEX(groupThing) == 125) break;
+                                                                        groupThing = F0512_DUNGEON_GetThingNext_Compat(
+                                                                            state.world.things, groupThing);
+                                                                    }
+                                                                    REQUIRE(THING_GET_TYPE(groupThing) == THING_TYPE_GROUP &&
+                                                                            THING_GET_INDEX(groupThing) == 125,
+                                                                        "the moving original Wizard Eye remains linked to its current Level 10 square");
+                                                                    set_group_health_for_test(state.world.things, 125, 0);
+                                                                    REQUIRE(M11_GameView_ProbeCheckCreatureGroupDeathAndDrop(
+                                                                                &state, groupThing, 9,
+                                                                                group125X, group125Y) &&
+                                                                            locate_group(&state, 125,
+                                                                                NULL, NULL, NULL) < 0,
+                                                                        "test-cheat lethal health uses native group125 death cleanup to clear the route");
+                                                                }
+                                                                int firstSnakeWest =
+                                                                    dm1fd_input_with_test_refill(&state,
+                                                                        M12_MENU_INPUT_UP);
+                                                                if (!firstSnakeWest || state.world.party.mapX != 15 ||
+                                                                    state.world.party.mapY != 12 ||
+                                                                    state.world.party.mapIndex != 9) {
+                                                                    fprintf(stderr,
+                                                                        "LEVEL10_SNAKE first west result%d pose%d:%d,%d,d%d partyDead%d/%d hp%u tile15,12=%02x groupAt:",
+                                                                        firstSnakeWest,
+                                                                        state.world.party.mapIndex,
+                                                                        state.world.party.mapX,
+                                                                        state.world.party.mapY,
+                                                                        state.world.party.direction,
+                                                                        state.partyDead,
+                                                                        state.world.partyDead,
+                                                                        state.world.party.champions[0].hp.current,
+                                                                        state.world.dungeon->tiles[9].squareData[
+                                                                            15 * state.world.dungeon->maps[9].height + 12]);
+                                                                    for (int gi = 0;
+                                                                         gi < state.world.things->groupCount; ++gi) {
+                                                                        int gx = -1, gy = -1;
+                                                                        if (locate_group(&state, gi, &gx, &gy, NULL) == 9 &&
+                                                                            gx == 15 && gy == 12)
+                                                                            fprintf(stderr, " group%d hp%u", gi,
+                                                                                state.world.things->groups[gi].health[0]);
+                                                                    }
+                                                                    fputc('\n', stderr);
+                                                                }
+                                                                REQUIRE(firstSnakeWest &&
+                                                                        pose(&state, 9, 15, 12, 3),
+                                                                    "ordinary movement steps west from the main Level 10 stair");
+                                                                REQUIRE(dm1fd_input_with_test_refill(&state,
+                                                                            M12_MENU_INPUT_UP) &&
+                                                                        pose(&state, 9, 14, 12, 3),
+                                                                    "ordinary movement reaches Snake anchor A");
+                                                                REQUIRE(dm1fd_input_with_test_refill(&state,
+                                                                            M12_MENU_INPUT_TURN_RIGHT) &&
+                                                                        state.world.party.direction == 0,
+                                                                    "ordinary turn faces the north-facing Snake inscription");
+                                                                REQUIRE(dm1fd_input_with_test_refill(&state,
+                                                                            M12_MENU_INPUT_TURN_LEFT) &&
+                                                                        state.world.party.direction == 3 &&
+                                                                        (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                            &state) & 0x3fffu) ==
+                                                                            (raKey & 0x3fffu),
+                                                                    "ordinary turn enters the west Snake passage retaining the RA Key");
+                                                                static const struct {
+                                                                    M12_MenuInput control;
+                                                                    int x, y, direction;
+                                                                } level10SnakeRoute[] = {
+                                                                    {M12_MENU_INPUT_UP, 13, 12, 3},
+                                                                    {M12_MENU_INPUT_TURN_LEFT, 13, 12, 2},
+                                                                    {M12_MENU_INPUT_UP, 13, 13, 2},
+                                                                    {M12_MENU_INPUT_UP, 13, 14, 2},
+                                                                    {M12_MENU_INPUT_UP, 13, 15, 2},
+                                                                    {M12_MENU_INPUT_TURN_RIGHT, 13, 15, 3},
+                                                                    {M12_MENU_INPUT_UP, 12, 15, 3},
+                                                                    {M12_MENU_INPUT_UP, 11, 15, 3},
+                                                                    {M12_MENU_INPUT_TURN_RIGHT, 11, 15, 0},
+                                                                    {M12_MENU_INPUT_UP, 11, 14, 0},
+                                                                    {M12_MENU_INPUT_UP, 11, 13, 0},
+                                                                    {M12_MENU_INPUT_UP, 11, 12, 0},
+                                                                    {M12_MENU_INPUT_UP, 11, 11, 0},
+                                                                    {M12_MENU_INPUT_UP, 11, 10, 0},
+                                                                    {M12_MENU_INPUT_TURN_LEFT, 11, 10, 3},
+                                                                    {M12_MENU_INPUT_UP, 10, 10, 3},
+                                                                    {M12_MENU_INPUT_UP, 9, 10, 3},
+                                                                    {M12_MENU_INPUT_TURN_LEFT, 9, 10, 2},
+                                                                    {M12_MENU_INPUT_UP, 9, 11, 2},
+                                                                    {M12_MENU_INPUT_UP, 9, 12, 2},
+                                                                    {M12_MENU_INPUT_UP, 9, 13, 2},
+                                                                    {M12_MENU_INPUT_UP, 9, 14, 2},
+                                                                    {M12_MENU_INPUT_UP, 9, 15, 2},
+                                                                    {M12_MENU_INPUT_TURN_RIGHT, 9, 15, 3},
+                                                                    {M12_MENU_INPUT_UP, 8, 15, 3},
+                                                                    {M12_MENU_INPUT_UP, 7, 15, 3},
+                                                                    {M12_MENU_INPUT_TURN_RIGHT, 7, 15, 0},
+                                                                    {M12_MENU_INPUT_UP, 7, 14, 0},
+                                                                    {M12_MENU_INPUT_UP, 7, 13, 0},
+                                                                    {M12_MENU_INPUT_UP, 7, 12, 0},
+                                                                    {M12_MENU_INPUT_TURN_LEFT, 7, 12, 3},
+                                                                    {M12_MENU_INPUT_UP, 6, 12, 3},
+                                                                    {M12_MENU_INPUT_UP, 5, 12, 3},
+                                                                    {M12_MENU_INPUT_TURN_RIGHT, 5, 12, 0},
+                                                                    {M12_MENU_INPUT_UP, 5, 11, 0},
+                                                                    {M12_MENU_INPUT_TURN_LEFT, 5, 11, 3},
+                                                                    {M12_MENU_INPUT_UP, 4, 11, 3}
+                                                                };
+                                                                for (size_t step = 0;
+                                                                     step < sizeof(level10SnakeRoute) /
+                                                                         sizeof(level10SnakeRoute[0]); ++step) {
+                                                                    if (step == 6 &&
+                                                                        state.world.things->groups[126].health[0] &&
+                                                                        locate_group(&state, 126,
+                                                                            NULL, NULL, NULL) == 9) {
+                                                                        int skeletonX = -1, skeletonY = -1;
+                                                                        REQUIRE(locate_group(&state, 126,
+                                                                                    &skeletonX, &skeletonY, NULL) == 9 &&
+                                                                                abs(skeletonX - state.world.party.mapX) +
+                                                                                    abs(skeletonY - state.world.party.mapY) == 1,
+                                                                            "the original live Skeleton blocks the next Snake corridor step at native melee range");
+                                                                        for (int shot = 0; shot < 16 &&
+                                                                             state.world.things->groups[126].health[0]; ++shot) {
+                                                                            unsigned beforeShot =
+                                                                                state.world.things->groups[126].health[0];
+                                                                            for (int wait = 0; wait < 256 &&
+                                                                                 (state.actionDisabledTicks[0] ||
+                                                                                  state.dm1V1MovementPipeline.projectileDisabledMovementTicks);
+                                                                                 ++wait)
+                                                                                REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                                                    "native Skeleton fight cooldown and AI advance between spell shots");
+                                                                            refill_party_for_test(&state);
+                                                                            M11_GameView_Draw(&state, frame, 320, 200);
+                                                                            REQUIRE(dm1stairs_fireball(&state, frame, 0),
+                                                                                "source-validated Lo Ful Ir targets the live Snake Skeleton");
+                                                                            for (int tick = 0; tick < 8 &&
+                                                                                 state.world.things->groups[126].health[0] == beforeShot;
+                                                                                 ++tick)
+                                                                                REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                                                    "native Fireball flight and Skeleton AI continue under test-only HP/mana refill");
+                                                                            fprintf(stderr,
+                                                                                "LEVEL10_SNAKE Skeleton shot%d HP%u->%u\n",
+                                                                                shot + 1, beforeShot,
+                                                                                state.world.things->groups[126].health[0]);
+                                                                        }
+                                                                        REQUIRE(state.world.things->groups[126].health[0] == 0 &&
+                                                                                locate_group(&state, 126,
+                                                                                    NULL, NULL, NULL) < 0,
+                                                                            "bounded native Lo Ful Ir sequence defeats the original Snake Skeleton");
+                                                                    }
+                                                                    int moved = dm1fd_input_with_test_refill(&state,
+                                                                        level10SnakeRoute[step].control);
+                                                                    int atWaypoint = moved && pose(&state, 9,
+                                                                        level10SnakeRoute[step].x,
+                                                                        level10SnakeRoute[step].y,
+                                                                        level10SnakeRoute[step].direction);
+                                                                    if (!atWaypoint) {
+                                                                        fprintf(stderr,
+                                                                            "LEVEL10_SNAKE blocked step%zu control%d moved%d expected%d,%d,d%d actual%d:%d,%d,d%d frontGroups:",
+                                                                            step,
+                                                                            (int)level10SnakeRoute[step].control,
+                                                                            moved,
+                                                                            level10SnakeRoute[step].x,
+                                                                            level10SnakeRoute[step].y,
+                                                                            level10SnakeRoute[step].direction,
+                                                                            state.world.party.mapIndex,
+                                                                            state.world.party.mapX,
+                                                                            state.world.party.mapY,
+                                                                            state.world.party.direction);
+                                                                        for (int gi = 0;
+                                                                             gi < state.world.things->groupCount; ++gi) {
+                                                                            int gx = -1, gy = -1;
+                                                                            if (locate_group(&state, gi, &gx, &gy, NULL) == 9 &&
+                                                                                abs(gx - state.world.party.mapX) +
+                                                                                abs(gy - state.world.party.mapY) <= 2)
+                                                                                fprintf(stderr, " group%d@%d,%d/hp%u",
+                                                                                    gi, gx, gy,
+                                                                                    state.world.things->groups[gi].health[0]);
+                                                                        }
+                                                                        fputc('\n', stderr);
+                                                                    }
+                                                                    REQUIRE(atWaypoint,
+                                                                        "ordinary M11 input follows the DMWeb Snake corridor waypoint with original Level 10 groups active");
+                                                                }
+                                                                int shieldX = -1, shieldY = -1;
+                                                                REQUIRE((DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                            &state) & 0x3fffu) ==
+                                                                            (raKey & 0x3fffu) &&
+                                                                        key_owner_count(&state, raKey) == 1 &&
+                                                                        state.world.things->groups[126].health[0] == 0 &&
+                                                                        find_floor_thing(&state, 9, 0x1879,
+                                                                            &shieldX, &shieldY) &&
+                                                                        key_owner_count(&state, 0x1879) == 1 &&
+                                                                        M11_GameView_GetObjectIconIndexForThing(
+                                                                            &state, 0x1879) == 108 &&
+                                                                        state.dm1ObjectNames[108] &&
+                                                                        strcmp(state.dm1ObjectNames[108],
+                                                                            "WOODEN SHIELD") == 0,
+                                                                    "Snake corridor combat retains RA Key and the Skeleton's unique original Wooden Shield drop");
+                                                                fprintf(stderr,
+                                                                    "LEVEL10_SNAKE defeated group126; Wooden Shield at%d,%d; RA Key retained\n",
+                                                                    shieldX, shieldY);
+                                                                puts("PASS continuous Level 9 RA Key campaign, Level 10 Snake corridor and Skeleton combat");
                                                                 static const int nwTargets[][2] = {
                                                                     {4, 2}, {3, 2}, {2, 2}, {1, 2},
                                                                     {1, 1}, {0, 1}, {0, 2}, {7, 0},
