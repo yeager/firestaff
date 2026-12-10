@@ -324,6 +324,16 @@ Level 10 `(18,22,d2)`. This establishes a second natural Level 10 entry with
 the key retained. The approach to Door97 `(7,23)` and to the eastern Key of B
 sensor/door `(19,11)` / `(20,12)` is still not naturally reachable from that
 landing; Door125, Zoooom and Level 10 completion remain open.
+The other Level 9 return stair at `(19,29)` has only one approach square,
+`(18,29)`, and its source link lands on Level 10 `(21,24,d1)`. Greatstone's
+Level 10 map shows that landing has only the adjacent square `(22,24)` before
+the separate stair at `(23,24)`; its static terrain does not connect to
+Door125, Zoooom or the Skeleton-Key corridor. A static map audit also finds no
+route from the Snake return landing `(14,17)` to `(18,29)`, even with doors and
+the documented candidate fakewalls treated as passable. These are source-map
+findings, not a live traversal test. References: [Greatstone PC34 Level 9
+map](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_9.html) and
+[Greatstone PC34 Level 10 map](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_10.html).
 The campaign's group-aware planner and the terrain-only planner both reject
 the eastern lock approach from `(18,22)` and the Door125 approach at `(8,23)`.
 The campaign also removes group125 earlier with a test-only lethal-health edit,
