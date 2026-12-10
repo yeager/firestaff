@@ -1115,9 +1115,9 @@ int main(void)
         }
         /* Walkthrough route reference: return to the fireball section, use
          * the Corbamite at the "Lighter than a feather" actuator, then reach
-         * the Skeleton Stairs lock. This focused probe controls the remote
-         * sensor poses, but collects both original items through normal
-         * movement and rendered pickup/inventory input. */
+         * the Skeleton Stairs lock. This focused probe does not replay the
+         * whole route: it controls the NW starting pose and Vexirk death, then
+         * uses normal movement and rendered item input from the chamber. */
         REQUIRE(dm1gem_store(&state, frame),
                 "ordinary inventory UI stows the original Skeleton Key before collecting Corbamite");
         int keyChampion = -1, keySlot = -1;
@@ -1147,9 +1147,28 @@ int main(void)
                     key_owner_count(&state, 0x284fu) == 1,
                     "ordinary rendered floor-item input picks up the original Corbamite");
         }
-        state.world.party.mapX = 23;
-        state.world.party.mapY = 15;
-        state.world.party.direction = 2;
+        int reachedDoor100Sensor = dm1fd_walk_to_square_with_test_refill(
+            &state, 8, 23, 15);
+        static const int door100RouteGroups[] = {75, 73, 72, 71, 76, 77, 59, 57, 70};
+        for (size_t routeGroup = 0;
+             routeGroup < sizeof(door100RouteGroups) / sizeof(door100RouteGroups[0]) &&
+                 !reachedDoor100Sensor; ++routeGroup) {
+            int gi = door100RouteGroups[routeGroup];
+            if (gi >= state.world.things->groupCount ||
+                !state.world.things->groups[gi].health[0] ||
+                locate_group(&state, gi, NULL, NULL, NULL) != 8)
+                continue;
+            fprintf(stderr, "LEVEL9_SKELETON_KEY clear route group%d type%d HP%u\n",
+                    gi, state.world.things->groups[gi].creatureType,
+                    state.world.things->groups[gi].health[0]);
+            if (!dm1fd_kill_group_with_practiced_fireball(&state, frame, 8, gi))
+                continue;
+            reachedDoor100Sensor = dm1fd_walk_to_square_with_test_refill(
+                &state, 8, 23, 15);
+        }
+        REQUIRE(reachedDoor100Sensor &&
+                dm1fd_face_with_test_refill(&state, 2),
+                "ordinary movement reaches Door100's Corbamite sensor from the NW chamber");
         unsigned char *door100 = &state.world.dungeon->tiles[8].squareData[
             22 * state.world.dungeon->maps[8].height + 15];
         REQUIRE(state.world.things->sensors[283].sensorType == 2 &&
@@ -1181,17 +1200,34 @@ int main(void)
                 (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x284bu &&
                 dm1heal_close_inventory(&state, frame, keyChampion),
                 "ordinary inventory input retrieves the original Skeleton Key");
+        int reachedKeyhole = dm1fd_walk_to_square_with_test_refill(
+            &state, 8, 14, 25);
+        static const int keyholeRouteGroups[] = {77, 59, 57, 70};
+        for (size_t routeGroup = 0;
+             routeGroup < sizeof(keyholeRouteGroups) / sizeof(keyholeRouteGroups[0]) &&
+                 !reachedKeyhole; ++routeGroup) {
+            int gi = keyholeRouteGroups[routeGroup];
+            if (gi >= state.world.things->groupCount ||
+                !state.world.things->groups[gi].health[0] ||
+                locate_group(&state, gi, NULL, NULL, NULL) != 8)
+                continue;
+            fprintf(stderr, "LEVEL9_SKELETON_KEY clear keyhole group%d type%d HP%u\n",
+                    gi, state.world.things->groups[gi].creatureType,
+                    state.world.things->groups[gi].health[0]);
+            if (!dm1fd_kill_group_with_practiced_fireball(&state, frame, 8, gi))
+                continue;
+            reachedKeyhole = dm1fd_walk_to_square_with_test_refill(
+                &state, 8, 14, 25);
+        }
         REQUIRE(state.world.things->sensors[267].sensorType == 4 &&
                 state.world.things->sensors[267].sensorData == 183 &&
                 state.world.things->sensors[267].onceOnly &&
                 state.world.things->sensors[267].targetMapX == 15 &&
                 state.world.things->sensors[267].targetMapY == 26 &&
+                reachedKeyhole && dm1fd_face_with_test_refill(&state, 1) &&
                 (*keyWall >> 5) == DUNGEON_ELEMENT_FAKEWALL &&
                 (*keyWall & 4u) == 0,
-                "original sensor267 is the Skeleton-Key lock for fake wall15,26");
-        state.world.party.mapX = 14;
-        state.world.party.mapY = 25;
-        state.world.party.direction = 1;
+                "ordinary movement reaches original sensor267 with the Skeleton Key and a closed fake wall");
         M11_GameView_Draw(&state, frame, 320, 200);
         {
             int x, y, w, h;
@@ -1207,7 +1243,29 @@ int main(void)
                 DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE &&
                 key_owner_count(&state, 0x284b) == 0,
                 "native sensor267 consumes the Level 9 key and opens fake wall15,26");
-        puts("PASS controlled PC34 Level 9 NW key, Corbamite Door100 and central lock");
+        REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 8, 16, 26) &&
+                dm1fd_face_with_test_refill(&state, 0),
+                "ordinary movement crosses the unlocked Skeleton Stair wall to its north-facing approach");
+        struct PartyState_Compat expectedStairParty = state.world.party;
+        expectedStairParty.mapX = 16;
+        expectedStairParty.mapY = 25;
+        expectedStairParty.direction = 0;
+        struct StairsTransitionResult_Compat expectedStair;
+        REQUIRE(F0705_MOVEMENT_ResolveStairsTransition_Compat(
+                    state.world.dungeon, &expectedStairParty, &expectedStair) &&
+                expectedStair.transitioned && expectedStair.stairUp &&
+                expectedStair.fromMapIndex == 8 && expectedStair.toMapIndex == 7,
+                "the opened Skeleton Stairs resolve to the previous PC34 map");
+        uint32_t skeletonStairTick = state.world.gameTick;
+        REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) !=
+                    M11_GAME_INPUT_IGNORED &&
+                state.world.gameTick == skeletonStairTick + 1u &&
+                state.world.party.mapIndex == expectedStair.toMapIndex &&
+                state.world.party.mapX == expectedStair.newMapX &&
+                state.world.party.mapY == expectedStair.newMapY &&
+                state.world.party.direction == expectedStair.newDirection,
+                "ordinary stair input ascends from Level 9 to Level 8 through the opened Skeleton Stairs");
+        puts("PASS controlled PC34 Level 9 NW key, Corbamite route and Skeleton Stair ascent");
         result = 0;
         goto done;
     }
