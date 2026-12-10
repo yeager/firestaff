@@ -6835,3 +6835,24 @@ enters the original down stair `(24,28)` and arrives at map11 `(14,18,d0)`
 `m11_dm1_pc34_campaign_level11_main_exit_real`, timeout420. This proves the
 western main-route segment with the documented test cheats; it does not
 establish every Level 11 branch, cheat-free completion or whole-game parity.
+
+## 2026-12-10: campaign Level 12 Materializers and Topaz room switch
+
+The joined original-PC34 campaign continues from map11 `(14,18)` to party
+plate `(12,25)` and the approach `(19,23,d0)` below Topaz room Door141.
+Native Lo Des Ew defeats original Materializer133 (136HP to zero, physical
+group removed). On the return route, it also defeats Materializer132
+(134HP to zero, removed). These are C019 Materializers, not C021 Oitus.
+ReDMCSB DUNGEON.C gives C019 the non-material attribute; PROJEXPL.C F0217
+rejects ordinary Fireball against it. Native Des Ew damage and removal are
+required by this run, rather than inferred from successful rune input.
+
+The campaign revisits plate `(12,25)`, waits for sensors327-330 to toggle
+the actual four targets `(10,26..29)`, and requires every pit to be closed.
+Ordinary movement then reaches `(4,29,d0)`, the south face of wall `(4,28)`.
+Rendered wall input presses original once-only C001 sensor381; its SET opens
+buttonless Door141 at `(19,22)`. The Debug original-media run exited 0.
+Registered as `m11_dm1_pc34_campaign_level12_topaz_switch_real`, timeout420.
+Earlier campaign HP/mana refills and group125 cleanup still apply. The
+Topaz Key itself, Animated Armour combat and the remaining Level 12 route
+are not established by this segment.

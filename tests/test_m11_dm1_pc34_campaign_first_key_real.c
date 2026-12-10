@@ -826,7 +826,7 @@ static int dm1fd_kill_group_with_practiced_fireball(M11_GameViewState *s,
     }
     return !group->health[0] && locate_group(s, groupIndex, NULL, NULL, NULL) != map;
 }
-static int dm1fd_kill_water_with_native_des_ew(M11_GameViewState *s,
+static int dm1fd_kill_nonmaterial_with_native_des_ew(M11_GameViewState *s,
                                                unsigned char *fb, int map,
                                                int groupIndex)
 {
@@ -834,8 +834,9 @@ static int dm1fd_kill_water_with_native_des_ew(M11_GameViewState *s,
         return 0;
     struct DungeonGroup_Compat *group = &s->world.things->groups[groupIndex];
     /* ReDMCSB PROJEXPL.C F0217:532-533 rejects other projectile kinds
-     * against non-material creatures; Water Elemental is C020. */
-    if (group->creatureType != 20) return 0;
+     * against non-material creatures; C019 and C020 have attribute 0x0040. */
+    if (group->creatureType != CREATURE_TYPE_WATER_ELEMENTAL &&
+        group->creatureType != CREATURE_TYPE_MATERIALIZER) return 0;
     for (int attempt = 0; attempt < 128 && group->health[0]; ++attempt) {
         for (int wait = 0; wait < 128; ++wait) {
             int active = 0;
@@ -865,13 +866,37 @@ static int dm1fd_kill_water_with_native_des_ew(M11_GameViewState *s,
         for (int tick = 0; dm1des_ew_last_cast_created && tick < 64 &&
              projectile >= 0 && s->world.projectiles.entries[projectile].reserved3; ++tick)
             if (!dm1fd_test_refill_idle_tick(s)) return 0;
-        fprintf(stderr, "LEVEL11_WATER DesEw%d created%d HP%u->%u pose%d,%d\n",
-            attempt, dm1des_ew_last_cast_created, before, group->health[0],
+        fprintf(stderr, "DM1_NONMATERIAL group%d type%d DesEw%d created%d HP%u->%u pose%d,%d\n",
+            groupIndex, group->creatureType, attempt, dm1des_ew_last_cast_created, before, group->health[0],
             s->world.party.mapX, s->world.party.mapY);
     }
     int removed = locate_group(s, groupIndex, NULL, NULL, NULL) != map;
-    fprintf(stderr, "LEVEL11_WATER finalHP%u removed%d\n", group->health[0], removed);
+    fprintf(stderr, "DM1_NONMATERIAL group%d finalHP%u removed%d\n", groupIndex, group->health[0], removed);
     return !group->health[0] && removed;
+}
+static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
+                                               unsigned char *fb, int map,
+                                               int x, int y)
+{
+    for (int attempt = 0; attempt < 64; ++attempt) {
+        if (dm1fd_walk_to_square_with_test_refill(s, map, x, y)) return 1;
+        int blocker = dm1fd_report_square_route_blockers(s, map, x, y);
+        if (blocker < 0) return 0;
+        if (!dm1fd_pursue_group_with_test_refill(s, map, blocker)) {
+            for (int wait = 0; wait < 16; ++wait)
+                if (!dm1fd_test_refill_idle_tick(s)) return 0;
+            continue;
+        }
+        int type = s->world.things->groups[blocker].creatureType;
+        int defeated = (type == CREATURE_TYPE_MATERIALIZER ||
+                        type == CREATURE_TYPE_WATER_ELEMENTAL) ?
+            dm1fd_kill_nonmaterial_with_native_des_ew(s, fb, map, blocker) :
+            dm1fd_kill_group_with_practiced_fireball(s, fb, map, blocker);
+        fprintf(stderr, "DM1_ROUTE_COMBAT goal%d:%d,%d group%d type%d defeated%d\n",
+            map, x, y, blocker, type, defeated);
+        if (!dm1wt_poison(s)) return 0;
+    }
+    return dm1fd_walk_to_square_with_test_refill(s, map, x, y);
 }
 int main(void)
 {
@@ -5224,7 +5249,7 @@ int main(void)
                                         REQUIRE(state.world.things->groups[150].creatureType == 20 &&
                                                 state.world.things->groups[150].health[0] &&
                                                 dm1fd_pursue_group_with_test_refill(&state, 10, 150) &&
-                                                dm1fd_kill_water_with_native_des_ew(&state, frame, 10, 150),
+                                                dm1fd_kill_nonmaterial_with_native_des_ew(&state, frame, 10, 150),
                                             "native Des Ew combat defeats the original lower-corridor Water Elemental");
                                         for (int attempt = 0; attempt < 64 &&
                                              !dm1fd_walk_to_square_with_test_refill(&state, 10, 15, 30); ++attempt) {
@@ -5234,7 +5259,7 @@ int main(void)
                                             int adjacent = dm1fd_pursue_group_with_test_refill(&state, 10, blocker);
                                             int defeated = adjacent &&
                                                 (state.world.things->groups[blocker].creatureType == 20 ?
-                                                    dm1fd_kill_water_with_native_des_ew(&state, frame, 10, blocker) :
+                                                    dm1fd_kill_nonmaterial_with_native_des_ew(&state, frame, 10, blocker) :
                                                     dm1fd_kill_group_with_practiced_fireball(&state, frame, 10, blocker));
                                             fprintf(stderr, "LEVEL11_SOUTH fight%d group%d adjacent%d defeated%d\n",
                                                 attempt, blocker, adjacent, defeated);
@@ -5266,6 +5291,75 @@ int main(void)
                                                     state.world.party.mapX == 14 && state.world.party.mapY == 18,
                                                 "the original Level 11 exit reaches Level 12 at its authentic arrival square");
                                             puts("PASS campaign descends from Clockwise through the Level 11 main exit to Level 12");
+                                            if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_ROUTE")) {
+                                                dm1fd_report_frontier(&state, 11);
+                                                REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 11, 12, 25),
+                                                    "ordinary campaign movement reaches the Level 12 four-pit control plate");
+                                                for (int wait = 0; wait < 8; ++wait)
+                                                    REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                        "native floor-plate events settle on Level 12");
+                                                for (int y = 26; y <= 29; ++y) {
+                                                    unsigned char tile = state.world.dungeon->tiles[11].squareData[
+                                                        10 * state.world.dungeon->maps[11].height + y];
+                                                    fprintf(stderr, "LEVEL12_PLATE_TARGET 10,%d byte%02x\n", y, tile);
+                                                }
+                                                for (int attempt = 0; attempt < 32 &&
+                                                     !dm1fd_walk_to_square_with_test_refill(&state, 11, 19, 23); ++attempt) {
+                                                    int blocker = dm1fd_report_square_route_blockers(&state, 11, 19, 23);
+                                                    REQUIRE(blocker >= 0 &&
+                                                            dm1fd_pursue_group_with_test_refill(&state, 11, blocker),
+                                                        "ordinary movement reaches the Level 12 route blocker");
+                                                    int gx = -1, gy = -1;
+                                                    REQUIRE(locate_group(&state, blocker, &gx, &gy, NULL) == 11,
+                                                        "the Level 12 route blocker retains its physical owner");
+                                                    int direction = gx > state.world.party.mapX ? 1 :
+                                                        gx < state.world.party.mapX ? 3 :
+                                                        gy > state.world.party.mapY ? 2 : 0;
+                                                    REQUIRE(dm1fd_face_with_test_refill(&state, direction) &&
+                                                            (state.world.things->groups[blocker].creatureType == CREATURE_TYPE_MATERIALIZER ?
+                                                                dm1fd_kill_nonmaterial_with_native_des_ew(&state, frame, 11, blocker) :
+                                                                dm1fd_kill_group_with_practiced_fireball(&state, frame, 11, blocker)),
+                                                        "native campaign combat clears the Level 12 Topaz room approach");
+                                                }
+                                                int topazApproach = dm1fd_walk_to_square_with_test_refill(
+                                                    &state, 11, 19, 23);
+                                                if (!topazApproach)
+                                                    dm1fd_report_square_route_blockers(&state, 11, 19, 23);
+                                                REQUIRE(topazApproach && dm1fd_face_with_test_refill(&state, 0),
+                                                    "ordinary movement reaches the Topaz Key room door approach");
+                                                puts("PASS campaign reaches Level 12 pit plate and Topaz room door approach");
+                                                if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_SWITCH_ROUTE")) {
+                                                    REQUIRE(dm1fd_walk_with_native_route_combat(&state, frame, 11, 12, 25),
+                                                        "ordinary movement revisits the Level 12 pit control plate");
+                                                    for (int wait = 0; wait < 8; ++wait)
+                                                        REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                            "native plate events settle before the western crossing");
+                                                    for (int y = 26; y <= 29; ++y) {
+                                                        unsigned char tile = state.world.dungeon->tiles[11].squareData[
+                                                            10 * state.world.dungeon->maps[11].height + y];
+                                                        REQUIRE((tile >> 5) == DUNGEON_ELEMENT_PIT && !(tile & 8u),
+                                                            "the original control plate closes all four western crossing pits");
+                                                    }
+                                                    int switchApproach = dm1fd_walk_with_native_route_combat(
+                                                        &state, frame, 11, 4, 29);
+                                                    if (!switchApproach)
+                                                        dm1fd_report_square_route_blockers(&state, 11, 4, 29);
+                                                    REQUIRE(switchApproach && dm1fd_face_with_test_refill(&state, 0),
+                                                        "ordinary movement reaches the southern face of the original Topaz-room switch");
+                                                    unsigned char *topazDoor = &state.world.dungeon->tiles[11].squareData[
+                                                        19 * state.world.dungeon->maps[11].height + 22];
+                                                    REQUIRE(M11_GameView_GetD1CWallOrnamentZone(&state,
+                                                                &zoneX, &zoneY, &zoneW, &zoneH) &&
+                                                            click(&state, zoneX + zoneW / 2, 33 + zoneY + zoneH / 2),
+                                                        "ordinary rendered wall input presses original sensor381");
+                                                    for (int wait = 0; wait < 64 && (*topazDoor & 7u); ++wait)
+                                                        REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                            "native sensor381 SET opens the Topaz room door");
+                                                    REQUIRE((*topazDoor & 7u) == 0,
+                                                        "the western wall switch opens buttonless Door141 at 19,22");
+                                                    puts("PASS campaign closes the western crossing pits and opens Topaz room Door141");
+                                                }
+                                            }
                                         }
                                     }
                                 }

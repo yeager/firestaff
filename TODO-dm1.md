@@ -6511,3 +6511,12 @@ map11 `(14,18,d0)` (Level 12). See DONE-dm1.md for scope and test cheats.
 Continue the main campaign on Level 12. Level 11 alternative Cross Key
 branches, Skeleton Key/Magnifier/Ruby Key detours and cheat removal remain
 separate gaps; the western exit run does not close them.
+
+The subsequent joined Level 12 campaign now defeats Materializers133/132
+with ordinary Lo Des Ew, revisits plate `(12,25)` to close its actual four
+pit targets `(10,26..29)`, and presses sensor381 at wall `(4,28)` from
+`(4,29,d0)` to open Topaz room Door141 `(19,22)`. See DONE-dm1.md for
+original-media proof and test-cheat limits. Continue with Topaz Key
+`0x2897` (original floor handle `0x6897`, object186) at `(19,21)` and
+Animated Armour combat. Previous notes identifying group133 as Oitu or
+this plate's targets as `(15..16,11..12)` were incorrect.
