@@ -6503,3 +6503,11 @@ then button doors `(10,27)` and `(16,30)` toward the ordinary exit. The
 separate plate `(11,23)` targets door `(12,23)` and is not the first gate on
 the western exit route. East/south choice branches and the optional
 Magnifier/Ruby Key route still require joined runtime verification.
+
+The subsequent joined original-PC34 run now crosses doors `(11,25)`,
+`(10,27)` and `(16,30)`, defeats original Water Elemental150 with native
+Lo Des Ew (580HP to zero, removed), and takes ordinary stair `(24,28)` to
+map11 `(14,18,d0)` (Level 12). See DONE-dm1.md for scope and test cheats.
+Continue the main campaign on Level 12. Level 11 alternative Cross Key
+branches, Skeleton Key/Magnifier/Ruby Key detours and cheat removal remain
+separate gaps; the western exit run does not close them.

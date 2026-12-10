@@ -6814,3 +6814,24 @@ Registered as `m11_dm1_pc34_campaign_level11_cross_key_west_real`.
 Earlier campaign test cheats still apply. The southern door traversal,
 Water Elemental fight, other Cross Key branches and final Level 11 exit
 are not established by this run.
+
+## 2026-12-10: campaign Level 11 main exit and Water Elemental
+
+The continuous original-PC34 campaign now steps on sensor277 at `(10,25)`,
+waits for door `(11,25)` to open, crosses it, and presses Door136's rendered
+button from `(11,27,d3)`. After crossing to `(9,27)`, it pursues the original
+Water Elemental group150 (C020, original HP580). Thirteen ordinary Lo Des Ew
+casts reduce its HP to zero, and physical group lookup confirms removal.
+The native FF83 damage resolves after projectile retirement; the combat
+driver checks death after waiting for the next action deadline, before
+attempting another aim. No Water Elemental health or position is injected.
+Caster0, ordinary mana payments, native practice/XP and live AI are used;
+existing earlier campaign HP/mana refills and group125 cleanup still apply.
+
+Ordinary movement then reaches `(15,30)`, presses Door137's rendered button,
+waits for its animation, and crosses to `(24,29,d0)`. The next ordinary step
+enters the original down stair `(24,28)` and arrives at map11 `(14,18,d0)`
+(Level 12). The Debug original-media run exited 0. Registered as
+`m11_dm1_pc34_campaign_level11_main_exit_real`, timeout420. This proves the
+western main-route segment with the documented test cheats; it does not
+establish every Level 11 branch, cheat-free completion or whole-game parity.

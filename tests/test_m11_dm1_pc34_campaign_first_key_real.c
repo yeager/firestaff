@@ -826,6 +826,53 @@ static int dm1fd_kill_group_with_practiced_fireball(M11_GameViewState *s,
     }
     return !group->health[0] && locate_group(s, groupIndex, NULL, NULL, NULL) != map;
 }
+static int dm1fd_kill_water_with_native_des_ew(M11_GameViewState *s,
+                                               unsigned char *fb, int map,
+                                               int groupIndex)
+{
+    if (!s || !fb || groupIndex < 0 || groupIndex >= s->world.things->groupCount)
+        return 0;
+    struct DungeonGroup_Compat *group = &s->world.things->groups[groupIndex];
+    /* ReDMCSB PROJEXPL.C F0217:532-533 rejects other projectile kinds
+     * against non-material creatures; Water Elemental is C020. */
+    if (group->creatureType != 20) return 0;
+    for (int attempt = 0; attempt < 128 && group->health[0]; ++attempt) {
+        for (int wait = 0; wait < 128; ++wait) {
+            int active = 0;
+            for (int slot = 0; slot < PROJECTILE_LIST_CAPACITY; ++slot)
+                active += s->world.projectiles.entries[slot].reserved3 != 0;
+            if (!active && !s->actionDisabledTicks[0] &&
+                !s->dm1V1MovementPipeline.projectileDisabledMovementTicks) break;
+            if (!dm1fd_test_refill_idle_tick(s)) return 0;
+        }
+        /* FF83 damage can resolve after C14 retirement while waiting for
+         * the next native action deadline. Check death before aiming again. */
+        if (!group->health[0]) break;
+        int gx = -1, gy = -1;
+        if (locate_group(s, groupIndex, &gx, &gy, NULL) != map) return 0;
+        if (abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1) {
+            if (!dm1fd_pursue_group_with_test_refill(s, map, groupIndex)) return 0;
+            continue;
+        }
+        int direction = gx > s->world.party.mapX ? 1 :
+                        gx < s->world.party.mapX ? 3 :
+                        gy > s->world.party.mapY ? 2 : 0;
+        if (!dm1fd_face_with_test_refill(s, direction)) return 0;
+        refill_party_for_test(s);
+        unsigned before = group->health[0];
+        if (!dm1des_ew_cast_for_caster(s, fb, 0)) return 0;
+        int projectile = dm1des_ew_last_cast_projectile;
+        for (int tick = 0; dm1des_ew_last_cast_created && tick < 64 &&
+             projectile >= 0 && s->world.projectiles.entries[projectile].reserved3; ++tick)
+            if (!dm1fd_test_refill_idle_tick(s)) return 0;
+        fprintf(stderr, "LEVEL11_WATER DesEw%d created%d HP%u->%u pose%d,%d\n",
+            attempt, dm1des_ew_last_cast_created, before, group->health[0],
+            s->world.party.mapX, s->world.party.mapY);
+    }
+    int removed = locate_group(s, groupIndex, NULL, NULL, NULL) != map;
+    fprintf(stderr, "LEVEL11_WATER finalHP%u removed%d\n", group->health[0], removed);
+    return !group->health[0] && removed;
+}
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM1_PC34_ARCHIVE");
@@ -5151,6 +5198,77 @@ int main(void)
                                 REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 10, 10, 25),
                                     "ordinary campaign movement reaches the southern passage door approach");
                                 puts("PASS campaign crosses the western Cross Key branch to the southern passage door");
+                                if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_SOUTH_EXIT_ROUTE")) {
+                                    unsigned char *plateDoor = &state.world.dungeon->tiles[10].squareData[
+                                        11 * state.world.dungeon->maps[10].height + 25];
+                                    for (int wait = 0; wait < 64 && (*plateDoor & 7u); ++wait)
+                                        REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                            "native party-plate event opens the southern passage door");
+                                    REQUIRE((*plateDoor & 7u) == 0 &&
+                                            dm1fd_walk_to_square_with_test_refill(&state, 10, 11, 27) &&
+                                            dm1fd_face_with_test_refill(&state, 3),
+                                        "ordinary movement crosses the party-plate door to the southern button door");
+                                    unsigned char *southDoor = &state.world.dungeon->tiles[10].squareData[
+                                        10 * state.world.dungeon->maps[10].height + 27];
+                                    REQUIRE(state.world.things->doors[136].button == 1 &&
+                                            click(&state, 167, 81),
+                                        "ordinary rendered input presses the southern Door136 button");
+                                    for (int wait = 0; wait < 64 && (*southDoor & 7u); ++wait)
+                                        REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                            "native animation opens southern Door136");
+                                    REQUIRE((*southDoor & 7u) == 0 &&
+                                            dm1fd_walk_to_square_with_test_refill(&state, 10, 9, 27),
+                                        "ordinary campaign movement crosses southern Door136");
+                                    puts("PASS campaign crosses Level 11 southern pressure door and Door136");
+                                    if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_WATER_ROUTE")) {
+                                        REQUIRE(state.world.things->groups[150].creatureType == 20 &&
+                                                state.world.things->groups[150].health[0] &&
+                                                dm1fd_pursue_group_with_test_refill(&state, 10, 150) &&
+                                                dm1fd_kill_water_with_native_des_ew(&state, frame, 10, 150),
+                                            "native Des Ew combat defeats the original lower-corridor Water Elemental");
+                                        for (int attempt = 0; attempt < 64 &&
+                                             !dm1fd_walk_to_square_with_test_refill(&state, 10, 15, 30); ++attempt) {
+                                            int blocker = dm1fd_report_square_route_blockers(&state, 10, 15, 30);
+                                            REQUIRE(blocker >= 0,
+                                                "the southern exit route has a live creature blocker");
+                                            int adjacent = dm1fd_pursue_group_with_test_refill(&state, 10, blocker);
+                                            int defeated = adjacent &&
+                                                (state.world.things->groups[blocker].creatureType == 20 ?
+                                                    dm1fd_kill_water_with_native_des_ew(&state, frame, 10, blocker) :
+                                                    dm1fd_kill_group_with_practiced_fireball(&state, frame, 10, blocker));
+                                            fprintf(stderr, "LEVEL11_SOUTH fight%d group%d adjacent%d defeated%d\n",
+                                                attempt, blocker, adjacent, defeated);
+                                            REQUIRE(dm1wt_poison(&state),
+                                                "southern exit combat preserves runtime invariants");
+                                        }
+                                        REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 10, 15, 30),
+                                            "ordinary campaign movement clears the lower corridor to Door137");
+                                        puts("PASS campaign reaches Door137 after native lower-corridor combat");
+                                        if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_EXIT_STAIR_ROUTE")) {
+                                            REQUIRE(dm1fd_face_with_test_refill(&state, 1) &&
+                                                    state.world.things->doors[137].button == 1 &&
+                                                    click(&state, 167, 81),
+                                                "ordinary rendered input presses the original Door137 button");
+                                            unsigned char *exitDoor = &state.world.dungeon->tiles[10].squareData[
+                                                16 * state.world.dungeon->maps[10].height + 30];
+                                            for (int wait = 0; wait < 64 && (*exitDoor & 7u); ++wait)
+                                                REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                    "native animation opens Door137");
+                                            REQUIRE((*exitDoor & 7u) == 0 &&
+                                                    dm1fd_walk_to_square_with_test_refill(&state, 10, 24, 29) &&
+                                                    dm1fd_face_with_test_refill(&state, 0) &&
+                                                    dm1fd_input_with_test_refill(&state, M12_MENU_INPUT_UP),
+                                                "ordinary movement crosses Door137 and enters the original Level 11 exit stair");
+                                            fprintf(stderr, "LEVEL11_EXIT pose%d:%d,%d,d%d\n",
+                                                state.world.party.mapIndex, state.world.party.mapX,
+                                                state.world.party.mapY, state.world.party.direction);
+                                            REQUIRE(state.world.party.mapIndex == 11 &&
+                                                    state.world.party.mapX == 14 && state.world.party.mapY == 18,
+                                                "the original Level 11 exit reaches Level 12 at its authentic arrival square");
+                                            puts("PASS campaign descends from Clockwise through the Level 11 main exit to Level 12");
+                                        }
+                                    }
+                                }
                             }
                         }
 

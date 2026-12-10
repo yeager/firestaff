@@ -1,7 +1,7 @@
 #include "dm1_v1_champion_needs_pc34_compat.h"
-/* Source-derived Lo Des Ew UI path; not yet executed on original media.
- * The verified Teowand route bypasses Ghost32 alive; compilation does not
- * prove this conditional caster or native harm-non-material collision.
+/* Source-derived Lo Des Ew UI path, executed against original PC34
+ * Water Elemental150 in the Level 11 main-exit campaign. The Teowand
+ * route bypasses Ghost32 alive; that separate Ghost branch remains open.
  * MENU.C F0412 table11/Earth18 and
  * CHAMPION.C F0327 native FF83. No world/RNG/pose/stat injection.
  * Include after the campaign's existing UI, owner and source helpers. */
