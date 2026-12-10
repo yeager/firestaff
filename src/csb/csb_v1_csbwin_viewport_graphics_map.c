@@ -556,6 +556,33 @@ int csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
     return 1;
 }
 
+int csb_v1_csbwin_viewport_floor_footprints_draw_atari_st(
+    const CSB_V1_CSBWinViewportLayout022e *layout,
+    uint8_t relative_cell, int flip_center,
+    CSB_V1_CSBWinFloorDecorationDraw *out_draw)
+{
+    const CSB_V1_CSBWinFloorDecorationDescriptor *descriptor;
+
+    if (!out_draw) return 0;
+    memset(out_draw, 0, sizeof(*out_draw));
+    if (!layout || !layout->valid || relative_cell >= 9u) return 0;
+    descriptor = &layout->floor_decoration_descriptors[2][relative_cell];
+    if (descriptor->x1 > descriptor->x2 || descriptor->y1 > descriptor->y2 ||
+        descriptor->y2 >= 200u || descriptor->source_stride == 0u ||
+        descriptor->source_height == 0u ||
+        (unsigned int)(descriptor->x2 - descriptor->x1 + 1u) !=
+            (unsigned int)descriptor->source_stride * 2u ||
+        (unsigned int)(descriptor->y2 - descriptor->y1 + 1u) !=
+            descriptor->source_height) return 0;
+    out_draw->graphic_index = (uint16_t)(241u +
+        layout->relative_cell_graphic_increment[relative_cell]);
+    out_draw->mirrored = relative_cell % 3u == 2u ||
+        (relative_cell % 3u == 1u && flip_center);
+    out_draw->projection = *descriptor;
+    out_draw->valid = 1;
+    return 1;
+}
+
 int csb_v1_csbwin_viewport_floor_decoration_blit(
     const CSB_V1_CSBWinFloorDecorationDraw *draw,
     const uint8_t *source_pixels, uint16_t source_width,
@@ -574,17 +601,17 @@ int csb_v1_csbwin_viewport_floor_decoration_blit(
                  (int)draw->projection.x1 + 1;
     zone_height = (int)draw->projection.y2 -
                   (int)draw->projection.y1 + 1;
-    /* ReDMCSB MEDIA008 F0132 uses this exact native bitmap extent. G0206's
-     * ByteWidth is half the expanded indexed-pixel width; Height is the
-     * bitmap row count. The zone clips and locates that source, it does not
-     * scale it. */
+    /* ReDMCSB MEDIA008 F0132 receives the bitmap pointer and clips its
+     * top-left source span to G0206's ByteWidth/Height. Some Atari source
+     * records are larger backing sheets, so their decoded extent may exceed
+     * the selected native-bitmap crop. */
     if (zone_width <= 0 || zone_height <= 0 ||
         draw->projection.x1 >= frame_width ||
         draw->projection.y1 >= frame_height ||
         (int)draw->projection.x1 + zone_width <= 0 ||
         (int)draw->projection.y1 + zone_height <= 0 ||
-        zone_width != (int)source_width ||
-        zone_height != (int)source_height ||
+        zone_width > (int)source_width ||
+        zone_height > (int)source_height ||
         zone_width != (int)draw->projection.source_stride * 2 ||
         zone_height != (int)draw->projection.source_height ||
         draw->projection.source_stride == 0u ||
@@ -595,7 +622,7 @@ int csb_v1_csbwin_viewport_floor_decoration_blit(
         for (x = 0; x < zone_width; ++x) {
             const int destination_x = (int)draw->projection.x1 + x;
             const int source_pixel_x = draw->mirrored
-                ? (int)source_width - 1 - x : x;
+                ? zone_width - 1 - x : x;
             const uint8_t pixel = source_pixels[
                 (size_t)y * (size_t)source_width + (size_t)source_pixel_x];
             if (destination_x < 0 || destination_x >= frame_width ||

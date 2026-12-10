@@ -2244,6 +2244,13 @@ int csb_v1_boot_floor_ornament_ordinal_pc34(
     const CSB_V1_BootProfile *profile,
     int relative_forward,
     int relative_side);
+
+/* ReDMCSB DUNGEON.C F0172: resolve whether the visible square carries a
+ * current-party scent inside G0407's footprint window. */
+int csb_v1_boot_floor_footprints_visible_pc34(
+    const CSB_V1_BootProfile *profile,
+    int relative_forward,
+    int relative_side);
 int csb_v1_boot_graphics_dungeon_m11_entry_gate(const char *graphics_md5,
                                                 const char *dungeon_md5,
                                                 char *reason,

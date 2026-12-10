@@ -10481,6 +10481,73 @@ int csb_v1_boot_floor_ornament_ordinal_pc34(
     return ordinal;
 }
 
+int csb_v1_boot_floor_footprints_visible_pc34(
+    const CSB_V1_BootProfile *profile,
+    int relative_forward,
+    int relative_side)
+{
+    const CSB_V1_RuntimeProfile *runtime;
+    const CSB_V1_DungeonData *dungeon;
+    const DM1_V1_NeedsScentListPc34Compat *scents;
+    int map_x;
+    int map_y;
+    int raw_square;
+    int element;
+    int footprints_allowed = 0;
+    int scent_ordinal;
+
+    if (!profile) return 0;
+    runtime = &profile->runtime;
+    dungeon = runtime->dungeon_handle;
+    if (!dungeon || dungeon->square_bytes != 1 ||
+        runtime->current_level < 0 ||
+        runtime->current_level >= dungeon->level_count ||
+        csb_v1_dungeon_f0150_get_relative_location_pc34(
+            runtime->party_dir, relative_forward, relative_side,
+            runtime->party_x, runtime->party_y, &map_x, &map_y) != 0) {
+        return 0;
+    }
+
+    raw_square = csb_v1_dungeon_f0151_get_square_pc34(
+        dungeon, runtime->current_level, map_x, map_y);
+    if (raw_square < 0 || raw_square > 0xff) return 0;
+    element = (raw_square >> 5) & 0x07;
+    switch (element) {
+        case DUNGEON_ELEMENT_CORRIDOR:
+        case DUNGEON_ELEMENT_TELEPORTER:
+        case DUNGEON_ELEMENT_DOOR:
+            footprints_allowed = 1;
+            break;
+        case DUNGEON_ELEMENT_PIT:
+            /* F0172 allows footprints on closed pits (which render as
+             * corridors) and on open imaginary pits only. */
+            footprints_allowed = (raw_square & 0x08) == 0 ||
+                                 (raw_square & 0x01) != 0;
+            break;
+        case DUNGEON_ELEMENT_FAKEWALL:
+            /* Open fake walls fall through the corridor path. Closed fake
+             * walls take the wall path and never reach T0172049_Footprints. */
+            footprints_allowed = (raw_square & 0x04) != 0;
+            break;
+        default:
+            footprints_allowed = 0;
+            break;
+    }
+    if (!footprints_allowed) return 0;
+
+    scents = &runtime->pc34_party_scents;
+    if (scents->count > DM1_V1_NEEDS_SCENT_CAPACITY ||
+        scents->firstScentIndex > scents->count ||
+        scents->lastScentIndex > scents->count) return 0;
+    scent_ordinal = DM1_V1_Needs_GetScentOrdinalPc34Compat(
+        scents, (uint16_t)runtime->current_level,
+        (uint16_t)map_x, (uint16_t)map_y);
+    if (scent_ordinal <= 0) return 0;
+    --scent_ordinal; /* F0315 returns one-based; G0407's window is zero-based. */
+    return scent_ordinal >= (int)scents->firstScentIndex &&
+           scent_ordinal < (int)scents->lastScentIndex;
+}
+
 int csb_v1_boot_graphics_dungeon_m11_entry_gate(const char *graphics_md5,
                                                 const char *dungeon_md5,
                                                 char *reason,

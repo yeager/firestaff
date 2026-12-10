@@ -156,6 +156,8 @@ static void test_real_header_initial_party_pose(void)
     /* One real-format 10x1 map. InitialPartyLocation = 0x0809 encodes
      * x=9, y=0, direction=2 exactly as ReDMCSB LOADSAVE.C F0435. */
     bytes[4] = 1;
+    bytes[2] = 10;
+    bytes[3] = 0;
     bytes[8] = 0x09;
     bytes[9] = 0x08;
     bytes[44 + 8] = 0x40; /* width - 1 in MAP.A bits 6..10 */
@@ -179,6 +181,8 @@ static void test_map_floor_wall_door_nibble_decode(void)
      * ReDMCSB DEFS.H MAP.C and DUNVIEW.C F0094/F0095 consume the first
      * pair before the door selectors. */
     bytes[4] = 1;
+    bytes[2] = 10;
+    bytes[3] = 0;
     bytes[44 + 8] = 0x40;
     bytes[44 + 9] = 0x02;
     bytes[44 + 14] = 0x43;
@@ -202,6 +206,8 @@ static void test_map_coordinate_origin_uses_source_offsets(void)
      * bytes 6/7. Keep distinct values so a padding-byte substitution cannot
      * pass this source-format regression. */
     bytes[4] = 1;
+    bytes[2] = 10;
+    bytes[3] = 0;
     bytes[44 + 4] = 0x7e;
     bytes[44 + 5] = 0x7f;
     bytes[44 + 6] = 17;
@@ -214,6 +220,37 @@ static void test_map_coordinate_origin_uses_source_offsets(void)
     assert(dungeon.map_offset_x[0] == 17);
     assert(dungeon.map_offset_y[0] == 14);
     csb_v1_dungeon_free(&dungeon);
+}
+
+static void test_map_square_span_respects_header_raw_map_count(void)
+{
+    uint8_t bytes[90] = {0};
+    CSB_V1_DungeonData dungeon;
+
+    /* One 10x1 square map starts at byte 80. The header's declared raw-map
+     * region is ten bytes, even though the supplied buffer has room beyond it. */
+    bytes[2] = 10;
+    bytes[4] = 1;
+    bytes[44 + 8] = 0x40;
+    bytes[44 + 9] = 0x02;
+    bytes[80] = 0x20;
+    memset(&dungeon, 0, sizeof(dungeon));
+    assert(csb_v1_dungeon_load_source_bytes(
+               &dungeon, bytes, (int)sizeof(bytes)) == 0);
+    csb_v1_dungeon_free(&dungeon);
+
+    bytes[2] = 9;
+    memset(&dungeon, 0, sizeof(dungeon));
+    assert(csb_v1_dungeon_load_source_bytes(
+               &dungeon, bytes, (int)sizeof(bytes)) != 0);
+    assert(dungeon.raw_data == NULL);
+
+    bytes[2] = 10;
+    bytes[44] = 1; /* A 10-byte square map cannot begin one byte into region. */
+    memset(&dungeon, 0, sizeof(dungeon));
+    assert(csb_v1_dungeon_load_source_bytes(
+               &dungeon, bytes, (int)sizeof(bytes)) != 0);
+    assert(dungeon.raw_data == NULL);
 }
 
 int main(void)
@@ -238,7 +275,8 @@ int main(void)
     test_real_header_initial_party_pose();
     test_map_floor_wall_door_nibble_decode();
     test_map_coordinate_origin_uses_source_offsets();
+    test_map_square_span_respects_header_raw_map_count();
 
-    puts("ok: CSB dungeon loader (Q-CSB-04) 17 tests passed");
+    puts("ok: CSB dungeon loader (Q-CSB-04) 18 tests passed");
     return 0;
 }

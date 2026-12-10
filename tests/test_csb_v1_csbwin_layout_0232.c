@@ -179,7 +179,7 @@ static void check_real_floor_decoration_pixels(
     unsigned changed_pixels = 0u;
     unsigned y;
 
-    CHECK(draw && draw->valid && draw->graphic_index >= 247u &&
+    CHECK(draw && draw->valid && draw->graphic_index >= 241u &&
           draw->projection.source_stride != 0u &&
           draw->projection.source_height != 0u);
     if (!draw || !draw->valid) return;
@@ -218,7 +218,9 @@ static void check_real_floor_decoration_pixels(
     }
     if (opaque_pixels != 0u) {
         ++*opaque_count;
-        CHECK(changed_pixels != 0u);
+        /* ReDMCSB's far-centre footprint crop can be transparent while its
+         * larger backing graphic contains the other perspective marks. */
+        if (draw->graphic_index >= 247u) CHECK(changed_pixels != 0u);
     }
 }
 
@@ -300,6 +302,22 @@ static void check_real_floor_decorations(const char *graphics_path,
             if (draw.valid) check_real_floor_decoration_pixels(
                 &asset_loader, &draw, &resolved_count, &opaque_count);
         }
+        /* ReDMCSB DEFS.H's dedicated Atari footprint bank is graphics
+         * 241-246, with G0206 coordinate set 2. */
+        {
+            uint8_t relative_cell;
+            for (relative_cell = 0u; relative_cell < 9u; ++relative_cell) {
+                CSB_V1_CSBWinFloorDecorationDraw draw;
+                CHECK(csb_v1_csbwin_viewport_floor_footprints_draw_atari_st(
+                    &layout, relative_cell, 0, &draw));
+                CHECK(draw.valid && draw.graphic_index ==
+                      241u + layout.relative_cell_graphic_increment[
+                          relative_cell] &&
+                      draw.mirrored == (relative_cell % 3u == 2u));
+                if (draw.valid) check_real_floor_decoration_pixels(
+                    &asset_loader, &draw, &resolved_count, &opaque_count);
+            }
+        }
         dungeon.map_floor_ornament_count[0] = saved_count;
         dungeon.map_floor_ornament_indices[0][0] = saved_toc;
     }
@@ -311,6 +329,50 @@ static void check_real_floor_decorations(const char *graphics_path,
     }
     M11_AssetLoader_Shutdown(&asset_loader);
     csb_v1_dungeon_free(&dungeon);
+}
+
+static void check_footprint_window(void)
+{
+    CSB_V1_BootProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t map[25];
+    DM1_V1_NeedsScentPc34Compat *scent;
+
+    memset(&profile, 0, sizeof(profile));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(map, (uint8_t)(DUNGEON_ELEMENT_CORRIDOR << 5), sizeof(map));
+    dungeon.level_count = 1;
+    dungeon.square_bytes = 1;
+    dungeon.level_widths[0] = 5;
+    dungeon.level_heights[0] = 5;
+    dungeon.level_offsets[0] = 0;
+    dungeon.raw_size = (int)sizeof(map);
+    dungeon.raw_data = map;
+    profile.runtime.dungeon_handle = &dungeon;
+    profile.runtime.current_level = 0;
+    profile.runtime.party_x = 2;
+    profile.runtime.party_y = 2;
+    profile.runtime.party_dir = 0;
+    profile.runtime.pc34_party_scents.count = 1u;
+    profile.runtime.pc34_party_scents.firstScentIndex = 0u;
+    profile.runtime.pc34_party_scents.lastScentIndex = 1u;
+    scent = &profile.runtime.pc34_party_scents.entries[0];
+    scent->mapX = 2u;
+    scent->mapY = 1u;
+    scent->mapIndex = 0u;
+    CHECK(csb_v1_boot_floor_footprints_visible_pc34(&profile, 1, 0));
+    profile.runtime.pc34_party_scents.lastScentIndex = 0u;
+    CHECK(!csb_v1_boot_floor_footprints_visible_pc34(&profile, 1, 0));
+
+    profile.runtime.pc34_party_scents.lastScentIndex = 1u;
+    map[2u * 5u + 1u] = (uint8_t)(DUNGEON_ELEMENT_DOOR << 5);
+    CHECK(csb_v1_boot_floor_footprints_visible_pc34(&profile, 1, 0));
+    map[2u * 5u + 1u] = (uint8_t)((DUNGEON_ELEMENT_PIT << 5) | 0x08u);
+    CHECK(!csb_v1_boot_floor_footprints_visible_pc34(&profile, 1, 0));
+    map[2u * 5u + 1u] |= 0x01u; /* Open imaginary pits allow footprints. */
+    CHECK(csb_v1_boot_floor_footprints_visible_pc34(&profile, 1, 0));
+    map[2u * 5u + 1u] = (uint8_t)(DUNGEON_ELEMENT_STAIRS << 5);
+    CHECK(!csb_v1_boot_floor_footprints_visible_pc34(&profile, 1, 0));
 }
 
 static void check_real_false_wall_material(const char *dungeon_path)
@@ -1106,6 +1168,8 @@ int main(void)
     const char *real_graphics_dat;
     const char *real_dungeon_dat;
     int index;
+
+    check_footprint_window();
 
     memset(objdesc, 0, sizeof(objdesc));
     put_be16(objdesc, CSB_V1_CSBWIN_OBJDESC_022F_TABLE_OFFSET, 0x1234);

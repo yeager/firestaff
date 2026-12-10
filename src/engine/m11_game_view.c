@@ -7850,9 +7850,12 @@ static int m11_csb_atari_st_draw_floor_ornament(
 {
     const CSB_V1_BootProfile *profile;
     CSB_V1_CSBWinFloorDecorationDraw draw;
+    CSB_V1_CSBWinFloorDecorationDraw footprint_draw;
     const M11_AssetSlot *asset;
+    const M11_AssetSlot *footprint_asset;
     int relative_cell;
     int ordinal;
+    int footprints;
 
     if (!state || !dungeon || !runtime || !layout || !frame ||
         frame_width <= 0 || frame_height <= 0 ||
@@ -7865,50 +7868,85 @@ static int m11_csb_atari_st_draw_floor_ornament(
     if (forward < 1 || forward > 3 || right < -1 || right > 1) return 1;
     ordinal = csb_v1_boot_floor_ornament_ordinal_pc34(
         profile, forward, right);
-    if (ordinal <= 0) return 1;
+    footprints = csb_v1_boot_floor_footprints_visible_pc34(
+        profile, forward, right);
+    if (ordinal <= 0 && !footprints) return 1;
 
     /* F0108's native floor order is D3L/C/R, D2L/C/R, D1L/C/R. */
     relative_cell = (3 - forward) * 3 + right + 1;
-    if (relative_cell < 0 || relative_cell >= 9 ||
-        !csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
-            layout, dungeon, runtime->current_level, (uint16_t)ordinal,
-            (uint8_t)relative_cell, &draw) || !draw.valid) {
-        return 0;
-    }
-    if (!m11_csb_install_runtime_source_graphic(
-            state, draw.graphic_index)) return 0;
-    asset = M11_AssetLoader_Load(&state->assetLoader, draw.graphic_index);
-    if (!asset || !asset->loaded || !asset->pixels ||
-        asset->width == 0u || asset->height == 0u) return 0;
+    if (relative_cell < 0 || relative_cell >= 9) return 0;
+    if (ordinal > 0) {
+        if (!csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
+                layout, dungeon, runtime->current_level, (uint16_t)ordinal,
+                (uint8_t)relative_cell, &draw) || !draw.valid) return 0;
+        if (!m11_csb_install_runtime_source_graphic(
+                state, draw.graphic_index)) return 0;
+        asset = M11_AssetLoader_Load(&state->assetLoader, draw.graphic_index);
+        if (!asset || !asset->loaded || !asset->pixels ||
+            asset->width == 0u || asset->height == 0u) return 0;
 
-    if (!csb_v1_csbwin_viewport_floor_decoration_blit(
-            &draw, asset->pixels, asset->width, asset->height, 10u,
-            frame, frame_width, frame_height)) {
+        if (!csb_v1_csbwin_viewport_floor_decoration_blit(
+                &draw, asset->pixels, asset->width, asset->height, 10u,
+                frame, frame_width, frame_height)) {
+            if (state->debugMovementTraceEnabled) {
+                const int zone_width = (int)draw.projection.x2 -
+                                       (int)draw.projection.x1 + 1;
+                const int zone_height = (int)draw.projection.y2 -
+                                        (int)draw.projection.y1 + 1;
+                fprintf(stderr,
+                    "firestaff: viewport game=csb platform=atari "
+                    "pass=f0108-floor-ornament stage=source-mismatch "
+                    "graphic=%u ordinal=%d view=%d asset=%ux%u zone=%dx%d "
+                    "status=rejected\n",
+                    (unsigned)draw.graphic_index, ordinal, relative_cell,
+                    asset->width, asset->height, zone_width, zone_height);
+            }
+            return 0;
+        }
         if (state->debugMovementTraceEnabled) {
-            const int zone_width = (int)draw.projection.x2 -
-                                   (int)draw.projection.x1 + 1;
-            const int zone_height = (int)draw.projection.y2 -
-                                    (int)draw.projection.y1 + 1;
             fprintf(stderr,
                 "firestaff: viewport game=csb platform=atari "
-                "pass=f0108-floor-ornament stage=source-mismatch "
-                "graphic=%u ordinal=%d view=%d asset=%ux%u zone=%dx%d "
-                "status=rejected\n",
-                (unsigned)draw.graphic_index, ordinal, relative_cell,
-                asset->width, asset->height, zone_width, zone_height);
+                "pass=f0108-floor-ornament map=%d forward=%d side=%d "
+                "view=%d ordinal=%d graphic=%u mirrored=%d "
+                "bbox=%u,%u-%u,%u status=ok\n",
+                runtime->current_level, forward, right, relative_cell,
+                ordinal, (unsigned)draw.graphic_index, draw.mirrored,
+                draw.projection.x1, draw.projection.y1,
+                draw.projection.x2, draw.projection.y2);
         }
-        return 0;
     }
-    if (state->debugMovementTraceEnabled) {
-        fprintf(stderr,
-            "firestaff: viewport game=csb platform=atari "
-            "pass=f0108-floor-ornament map=%d forward=%d side=%d "
-            "view=%d ordinal=%d graphic=%u mirrored=%d "
-            "bbox=%u,%u-%u,%u status=ok\n",
-            runtime->current_level, forward, right, relative_cell, ordinal,
-            (unsigned)draw.graphic_index, draw.mirrored,
-            draw.projection.x1, draw.projection.y1,
-            draw.projection.x2, draw.projection.y2);
+
+    /* ReDMCSB F0108 recursively draws C15 after the ordinary floor
+     * ornament. Its centre bitmap is flipped when F0792 flips the floor. */
+    if (footprints) {
+        const int flip_center =
+            ((runtime->party_x + runtime->party_y + runtime->party_dir) & 1);
+        if (!csb_v1_csbwin_viewport_floor_footprints_draw_atari_st(
+                layout, (uint8_t)relative_cell, flip_center,
+                &footprint_draw) ||
+            !footprint_draw.valid) return 0;
+        if (!m11_csb_install_runtime_source_graphic(
+                state, footprint_draw.graphic_index)) return 0;
+        footprint_asset = M11_AssetLoader_Load(
+            &state->assetLoader, footprint_draw.graphic_index);
+        if (!footprint_asset || !footprint_asset->loaded ||
+            !footprint_asset->pixels || footprint_asset->width == 0u ||
+            footprint_asset->height == 0u ||
+            !csb_v1_csbwin_viewport_floor_decoration_blit(
+                &footprint_draw, footprint_asset->pixels,
+                footprint_asset->width, footprint_asset->height, 10u,
+                frame, frame_width, frame_height)) return 0;
+        if (state->debugMovementTraceEnabled) {
+            fprintf(stderr,
+                "firestaff: viewport game=csb platform=atari "
+                "pass=f0108-footprints map=%d view=%d graphic=%u mirrored=%d "
+                "bbox=%u,%u-%u,%u status=ok\n",
+                runtime->current_level, relative_cell,
+                (unsigned)footprint_draw.graphic_index,
+                footprint_draw.mirrored,
+                footprint_draw.projection.x1, footprint_draw.projection.y1,
+                footprint_draw.projection.x2, footprint_draw.projection.y2);
+        }
     }
     return 1;
 }

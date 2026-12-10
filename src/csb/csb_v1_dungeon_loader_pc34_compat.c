@@ -341,6 +341,7 @@ int csb_v1_dungeon_load(CSB_V1_DungeonData *out, const uint8_t *dat, int dat_siz
         int total_columns = 0;
         long thing_data_total = 0;
         uint16_t ornament_seed = rd16(decoded + 0);
+        uint16_t raw_map_data_byte_count = rd16(decoded + 2);
         uint16_t text_word_count = rd16(decoded + 6);
         uint16_t initial_party_location = rd16(decoded + 8);
         uint16_t square_first_thing_count = rd16(decoded + 10);
@@ -427,7 +428,11 @@ int csb_v1_dungeon_load(CSB_V1_DungeonData *out, const uint8_t *dat, int dat_siz
             out->text_data_base > decoded_size ||
             (long)out->text_data_base + (long)out->text_word_count * 2L >
                 decoded_size ||
-            raw_map_data_base < 0 || raw_map_data_base >= decoded_size) {
+            raw_map_data_base < 0 || raw_map_data_base >= decoded_size ||
+            raw_map_data_byte_count == 0u ||
+            (uint32_t)raw_map_data_base > (uint32_t)decoded_size ||
+            (uint32_t)raw_map_data_byte_count >
+                (uint32_t)decoded_size - (uint32_t)raw_map_data_base) {
             csb_v1_dungeon_free(out);
             free(decoded);
             return -2;
@@ -440,7 +445,9 @@ int csb_v1_dungeon_load(CSB_V1_DungeonData *out, const uint8_t *dat, int dat_siz
             uint32_t square_bytes = (uint32_t)out->level_widths[i] *
                                     (uint32_t)out->level_heights[i];
             uint32_t abs_offset = (uint32_t)raw_map_data_base + rel_offset;
-            if (abs_offset > (uint32_t)decoded_size ||
+            if (rel_offset > (uint32_t)raw_map_data_byte_count ||
+                square_bytes > (uint32_t)raw_map_data_byte_count - rel_offset ||
+                abs_offset > (uint32_t)decoded_size ||
                 square_bytes > (uint32_t)decoded_size ||
                 abs_offset + square_bytes > (uint32_t)decoded_size) {
                 csb_v1_dungeon_free(out);
@@ -461,6 +468,14 @@ int csb_v1_dungeon_load(CSB_V1_DungeonData *out, const uint8_t *dat, int dat_siz
                 (uint32_t)out->map_wall_ornament_count[i];
             int fc = out->map_floor_ornament_count[i];
             int j;
+            if (floor_offset > (uint32_t)raw_map_data_base +
+                                   (uint32_t)raw_map_data_byte_count ||
+                (uint32_t)fc > (uint32_t)raw_map_data_base +
+                                   (uint32_t)raw_map_data_byte_count - floor_offset) {
+                csb_v1_dungeon_free(out);
+                free(decoded);
+                return -2;
+            }
             for (j = 0; j < 16; j++) {
                 if (j < fc && floor_offset + (uint32_t)j <
                                   (uint32_t)decoded_size) {

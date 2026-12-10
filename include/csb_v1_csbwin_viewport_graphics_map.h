@@ -394,6 +394,13 @@ int csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
     const CSB_V1_DungeonData *dungeon, int level, uint16_t graphic_ordinal,
     uint8_t relative_cell, CSB_V1_CSBWinFloorDecorationDraw *out_draw);
 
+/* ReDMCSB DEFS.H M615 footprint bank (graphics 241-246), using G0206
+ * coordinate set 2. `flip_center` is G0076's parity-driven centre flip. */
+int csb_v1_csbwin_viewport_floor_footprints_draw_atari_st(
+    const CSB_V1_CSBWinViewportLayout022e *layout,
+    uint8_t relative_cell, int flip_center,
+    CSB_V1_CSBWinFloorDecorationDraw *out_draw);
+
 /* Apply one resolved native F0108 bitmap to the Atari 320x200 indexed page.
  * Source pixels are already expanded to pixels by the Atari ST asset loader;
  * C10 is transparent and the descriptor's right-side mirror is source-exact. */
