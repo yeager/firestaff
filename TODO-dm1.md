@@ -302,18 +302,24 @@ Snake through the second Key of B, Door125 and Zoooom toward the Skeleton Key
 and central stair. Existing isolated probes are not evidence of this continuous
 route.
 
-The new `m11_dm1_pc34_campaign_level10_first_key_b_real` extends that same
-campaign through normal inventory handling of the RA Key and the first Key of B,
-then uses the rendered native keyhole and ordinary
-movement to open and enter the north branch at `(2,10)`. Group79 remains alive
-and carries its original second Key of B. It moves to `(3,7)` during the replay.
-Although the group-aware planner initially reports a path to adjacent `(2,7)`,
-ordinary pursuit from the opened branch is blocked after M11 movement reaches
-`(0,8)`; the live planner then reports no route and the pursuit helper cannot
-reconnect. The test passes only the verified first-key/branch segment and logs
-this stop; it does not claim natural Wizard Eye combat, second-key recovery,
-Door125, Zoooom or Skeleton Key completion. The existing Door125/group125 and
-second-key probes remain test-position controlled.
+The new `m11_dm1_pc34_campaign_level10_first_key_b_real` extends the campaign
+through native use of the second Key of B. Starting from the authentic PC34
+archive, it opens and enters the `(2,10)` branch with the first key, waits for
+group79 (Wizard Eye) to approach, defeats it with native Lo Ful Ir after
+test-only HP/mana refills, and recovers the dropped key using the rendered
+floor-item click and ordinary inventory input. Live group71 (another Wizard
+Eye) blocks the return; the test waits for it to approach and defeats it with
+native spells, then walks back to `(2,10)`. Greatstone's map identifies two
+separate Key of B wall sensors: sensor291 `(2,11)` opens the first door `(2,10)`;
+sensor292 `(2,13)` opens the second door `(2,14)`. The campaign now retrieves
+the second key from a champion's backpack, clicks the second rendered keyhole,
+verifies native consumption and door opening, and crosses `(2,14)` with normal
+movement. Reference: [Greatstone PC 3.4 Level 10 map](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_10.html)
+and [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/).
+From that door's west side `(2,14)`, the current live and terrain-only
+planners still find no route to Door125's east-face approach `(8,23)` or Snake
+entry `(16,12)`. The complete eastern exit and Zoooom route remain open; the
+Level 10 campaign is not complete.
 
 The separate Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of
 the wall at `(9,22)`; it is not the stair used by the Green Gem sequence. With the three recruited living champions and 20 live
