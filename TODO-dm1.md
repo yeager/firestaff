@@ -6536,8 +6536,8 @@ The Topaz-key continuation now recruits IAIDO and WUUF via original mirror
 input, retains distinct native cells and original equipment, and rejects
 overlapping living cells. It passed through Armour54 defeat and original
 Topaz Key recovery; see DONE-dm1.md for controlled-start and survival cheats.
-The staged Level 9 starting pose/skill still needs removal or separate
-coverage joined to the earlier natural campaign.
+The separate HoC-start campaign now reaches Level13 without that staged
+starting pose/skill; see DONE-dm1.md for its resource-assistance limits.
 
 The subsequent native run defeats original Armour20 with IAIDO’s Katana
 and recovers its original Emerald Key `0x2898` with exactly one owner.
@@ -6548,90 +6548,47 @@ originally open fake wall, then the red C001 bank opening Door115, closing
 Door117 and starting the original two-ticks-per-position pit cycle. The
 subsequent run shares real inventory load, crosses the live pits, recovers
 original Master Key `0x2913` and takes the ordinary northern exit to
-Level13. Continue with the Ruby Key detour and return to Firestaff while
-joining the earlier natural campaign; see DONE-dm1.md for controlled-start
-and resource-cheat limits.
+Level13. The Ruby variant and the joined HoC-start route now also pass;
+see DONE-dm1.md for their different starting conditions and resource assists.
+Return to Firestaff and the ending remain open.
 
 
-### Return from Level 13 to the Tomb of the Firestaff
+### Continue the preserved campaign from Level13
 
-The staged native run now crosses the moving pits, picks up original Master
-Key `0x2913` and verifies the ordinary northern stair landing plus separate
-walk-off on Level13. See DONE-dm1.md for exact poses and test-assist limits.
-At the Master checkpoint, original later RA Keys `0x2850` and `0x28a8` are
-both carried and uniquely owned.
+The HoC-start original-PC34 route now reaches map12 `(5,3,d2)` with all
+three RA Keys (`0x28fe`, `0x2850`, `0x28a8`), Ruby Key `0x28a7`, Master
+Key `0x2913` and original Axe `0x141e` uniquely carried. See DONE-dm1.md
+for the continuous original-media run and its HP/mana/late-stamina assists.
+Continue from that actual state; preserve original item lifetimes, party
+and movement history. Normal food/stamina balance remains separate work.
 
-[DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
-then returns through the Skeleton staircase to the Tomb of the Firestaff.
-Verify that native return route, all three original RA Keys, the Ruby Key
-and Master Key before claiming Tomb progression. The controlled map8 start
-does not establish retention of earliest RA `0x28fe` through this late run,
-or acquisition of Ruby Key. Join the earlier natural campaign or collect
-the actual remaining originals through native travel. The carried
-Magnifier's Ruby Key puzzle and the return-route locks still need joined
-original-media proof.
+### Recover the additional original Skeleton Key
 
+The Ruby shortcut consumes `0x28a5`, so the Level13 return lock needs another
+real Skeleton Key. Original PC34 has `0x68a6` (identity `0x28a6`, icon183)
+on map10 floor `(25,4)`. From Clockwise's Solid-Key continuation, floor
+sensor142 at `(23,1)` is C003/data4: enter westbound from `(24,1,d3)`;
+eastbound entry does not satisfy `partyDirection + 1 == data`. Its delay3
+SET opens fakewall `(24,3)`. Approach switch143 on wall `(23,3)` from
+`(24,3,d3)`; its SET opens `(24,4)`, exposing the key to the east. Verify
+actual native receipts, floor pickup and unique carried ownership before
+using this proposed detour in the joined campaign.
 
-### Continue the preserved natural campaign after Snake
+References: [Greatstone Level11](http://greatstone.free.fr/dm/db_data/dm_amiga_20_en/dungeon.dat/map_11.html),
+original PC34 data and ReDMCSB MOVESENS.C F0276 C003 direction handling.
 
-The Hall-of-Champions-start route now passes through the original Level9
-Gem/pit, six plates, Corbamite, paired Skeleton stairs and actual RA pickup,
-then completes Level10 Snake at map9 `(4,11,d3)`. Earlier RA `0x28fe`,
-later RA `0x2850` and original Axe `0x141e` remain uniquely carried. See
-DONE-dm1.md for the original-media trace and test-only survival assistance.
-
-Connect this live endpoint to `dm1_pc34_late_keyb_to_level13_real`, preserving
-the same party and all original item lifetimes. Add the Ruby detour and
-require all three RA Keys, Ruby, Master Key and Axe at the real Level13
-arrival. Do not enter `CHEAT_RUSTER_ROUTE`, recreate champions, replace
-inventory, reset living groups or assign a new party pose. The source
-plan below records the later Tomb route but does not verify its gameplay.
-
-### Source details for joining the verified Ruby detour
-
-Bounded in-memory original-PC34 data and
-[Greatstone map11](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_11.html)
-identify Skeleton lock268 (C004/data183) on map10 wall `(19,24)`, east face,
-targeting fake wall `(19,25)`. Sensor221/data176 at `(9,5)` is the already
-verified Clockwise Iron Key lock, not this Skeleton lock. From corridor
-`(20,24)`, turn west for lock268 and east for Eye144 on wall `(21,24)`.
-Eye144 is C002/data193, once-only SET target fake wall `(21,23)`.
-ReDMCSB MOVESENS.C F0275 treats this wall click as any held object;
-its data193 does not enforce a Magnifier match. Use the original carried
-Magnifier `0x2912` for the documented route. These front-wall inputs now
-pass in the separate staged route; repeat them in the preserved campaign.
-
-Teleporter138 at `(22,23)` targets `(22,22)` on the same map. Original Ruby
-Key is `0xa8a7` (identity `0x28a7`, icon189), south-facing on wall `(22,19)`;
-co-located C002 sensor647/data189 has revert=1 and targets `(22,20)`.
-Unlike the F0275 click branch, F0276 object-removal processing matches
-data189: removing Ruby satisfies `isAddition XOR revert` and SETs the
-return teleporter. No separate key presentation is required. Its original
-TP142 targets `(21,20)` with absolute direction3. Verify actual wall
-pickup, the return teleporter's activation and unique Ruby ownership in
-the joined campaign; the later original Ruby lock remains open. The earlier RA Key is original `0xe8fe` (identity
-`0x28fe`, icon190), west-facing on map2 wall `(28,30)`, approached from
-`(27,30,d1)`; its raw type byte `0x97` contains subtype23 plus doNotDiscard.
-These source details do not close the joined return-to-Firestaff route.
-
-
-### Ruby detour verified; preserve it in the joined campaign
-
-The separate staged main-route variant now verifies Door138 and Door121,
-Skeleton lock268, Eye144, Ruby pickup, the delayed HOLD-pad chains and
-return `(20,23,d2)`, then continues through Master Key to Level13. See
-DONE-dm1.md for the original-media timing and scope. Integrate the same
-detour into the preserved natural campaign after its Gem/RA/Snake join.
-The Skeleton Key spent here requires another genuinely recovered Skeleton
-Key for the later Level13 shortcut; do not recreate or duplicate `0x28a5`.
-
-
-### Source plan for the Level13 return and Firestaff pickup
+### Return to Firestaff and finish the game
 
 [PC34 Tomb route research](docs/dm1/dm1_pc34_level13_tomb_route_research.md)
-records original lock handles, all six upward stair transitions, the three
-RA sockets, Ruby/Master doors and Firestaff/Winged Key locations. Each
-transition and input still needs a native campaign receipt. Recover another
-real Skeleton Key after spending `0x28a5` at the Level11 shortcut. Verify
-all three carried RA Keys before returning to the Tomb; do not insert the
-missing first key into the staged late route.
+records the original Level13 Skeleton lock, six upward stair transitions,
+three RA sockets, Ruby/Master doors and Firestaff/Winged Key locations.
+[DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
+provides the gameplay order. These return transitions and lock inputs still
+need joined native campaign proof. Use the actual three RA Keys and the
+original Ruby/Master Keys; do not insert replacements or stage a new pose.
+
+Then verify Winged Key recovery, the native Dragon-level route, Zo Kath Ra
+and the original Firestaff wall exchange, followed by Fluxcage/Fuse and the
+ending. Existing focused FUSE tests do not establish this campaign handoff.
+Keep remaining edition, presentation and normal-balance gaps open; savegame
+work remains deferred by the current project scope.

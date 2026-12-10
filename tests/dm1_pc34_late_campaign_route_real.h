@@ -34,6 +34,77 @@ typedef struct Dm1Pc34LateRouteEvidence {
         } \
     } while (0)
 
+static int dm1_pc34_share_carried_load_real(
+    M11_GameViewState *s, unsigned char *fb, const char *stage)
+{
+    if (!s || !fb || !stage) return 0;
+    /* CHAMPION.C F0310:1180-1215 adds a movement tick above 5/8
+     * maximum load. Share actual carried objects before the timed pads;
+     * inventory input preserves both item identities and total load. */
+    for (int pass = 0; pass < 3; ++pass)
+        for (int source = 0; source < s->world.party.championCount; ++source)
+            for (int slot = 0;
+                 slot < CHAMPION_SLOT_COUNT &&
+                 (unsigned)s->world.party.champions[source].load * 8u >
+                     (unsigned)s->world.party.champions[source].maxLoad * 5u; ++slot) {
+                int backpack = slot >= CHAMPION_SLOT_BACKPACK_1 &&
+                    slot <= CHAMPION_SLOT_BACKPACK_17 &&
+                    slot != CHAMPION_SLOT_HAND_LEFT && slot != CHAMPION_SLOT_HAND_RIGHT;
+                if (slot == CHAMPION_SLOT_ACTION_HAND || slot == CHAMPION_SLOT_FEET ||
+                    (pass == 0 ? !backpack : pass == 1 ?
+                        (backpack || slot == CHAMPION_SLOT_HAND_LEFT) :
+                        slot != CHAMPION_SLOT_HAND_LEFT)) continue;
+                unsigned short item = s->world.party.champions[source].inventory[slot];
+                if (item == THING_NONE || item == THING_ENDOFLIST) continue;
+                int itemWeight = 0;
+                DM1_LATE_REQUIRE(s, dm1_v1_dungeon_get_object_weight_f0140_pc34(
+                        s->world.things, item, &itemWeight) && itemWeight >= 0,
+                    "the genuine item's source F0140 weight is available before sharing");
+                int recipient = -1, destination = -1;
+                for (int hero = 0; hero < s->world.party.championCount; ++hero) {
+                    if (hero == source || !s->world.party.champions[hero].hp.current ||
+                        ((unsigned)s->world.party.champions[hero].load + (unsigned)itemWeight) * 8u >
+                            (unsigned)s->world.party.champions[hero].maxLoad * 5u) continue;
+                    for (int candidate = CHAMPION_SLOT_BACKPACK_1;
+                         candidate <= CHAMPION_SLOT_BACKPACK_17; ++candidate)
+                        if (candidate != CHAMPION_SLOT_HAND_LEFT && candidate != CHAMPION_SLOT_HAND_RIGHT &&
+                            s->world.party.champions[hero].inventory[candidate] == THING_NONE) {
+                            recipient = hero;
+                            destination = candidate;
+                            break;
+                        }
+                    if (recipient >= 0) break;
+                }
+                if (recipient < 0) continue;
+                unsigned totalLoad = s->world.party.champions[source].load +
+                    s->world.party.champions[recipient].load;
+                DM1_LATE_REQUIRE(s, dm1cavern_owners(s, item) == 1 &&
+                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE &&
+                        dm1heal_open_inventory(s, fb, source) && dm1heal_click_slot(s, fb, slot) &&
+                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == item &&
+                        dm1heal_open_inventory(s, fb, recipient) && dm1heal_click_slot(s, fb, destination) &&
+                        dm1heal_close_inventory(s, fb, recipient) &&
+                        s->world.party.champions[source].inventory[slot] == THING_NONE &&
+                        s->world.party.champions[recipient].inventory[destination] == item &&
+                        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE &&
+                        dm1cavern_owners(s, item) == 1 &&
+                        s->world.party.champions[source].load +
+                            s->world.party.champions[recipient].load == totalLoad,
+                    "ordinary inventory input shares genuine carried weight before a timed crossing");
+                fprintf(stderr, "NATURAL_%s_SHARE thing%04x hero%d->%d load%u/%u\n",
+                    stage, item, source, recipient, s->world.party.champions[source].load,
+                    s->world.party.champions[recipient].load);
+            }
+    for (int hero = 0; hero < s->world.party.championCount; ++hero)
+        fprintf(stderr, "NATURAL_%s_HERO hero%d load%u max%u wounds%04x stamina%d/%d\n",
+            stage, hero, s->world.party.champions[hero].load, s->world.party.champions[hero].maxLoad,
+            s->world.party.champions[hero].wounds, s->world.party.champions[hero].stamina.current,
+            s->world.party.champions[hero].stamina.maximum);
+    return 1;
+dm1_late_route_fail:
+    return 0;
+}
+
 /* Opt-in Level 11 Ruby Key detour. Keep this helper separate from the
  * default campaign until its native run is recorded. Route references:
  * http://greatstone.free.fr/dm/d_mapfile.html and
@@ -501,8 +572,12 @@ static int dm1_pc34_late_keyb_to_level13_real(
     M11_GameViewState *s, unsigned char *fb, unsigned short level9RaKey,
     Dm1Pc34LateRouteEvidence *evidence)
 {
-    if (!s || !evidence || level9RaKey == THING_NONE || level9RaKey == THING_ENDOFLIST)
+    if (!s || !fb || !evidence || level9RaKey == THING_NONE || level9RaKey == THING_ENDOFLIST)
         return 0;
+#define DM1_LATE_WALK_TO(state, map, x, y) \
+    (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") \
+        ? dm1fd_walk_with_native_route_combat((state), fb, (map), (x), (y)) \
+        : dm1fd_walk_to_square_with_test_refill((state), (map), (x), (y)))
     memset(evidence, 0, sizeof(*evidence));
     if (s->world.party.mapIndex != 9 || s->world.party.mapX != 4 ||
         s->world.party.mapY != 11 ||
@@ -518,7 +593,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                 dm1fd_inventory_has_thing(s, level9RaKey) &&
                                                                 key_owner_count(s, level9RaKey) == 1,
                                                             "ordinary inventory input stows the RA Key before the next floor pickup");
-                                                        DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(
+                                                        DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(
                                                                     s, 9, 3, 11),
                                                             "ordinary movement reaches the Key of B floor pile after Snake");
                                                         DM1_LATE_REQUIRE(s, dm1fd_recover_floor_item(
@@ -543,7 +618,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                     s) & 0x3fffu) == keyB &&
                                                                 dm1heal_close_inventory(s, fb, keyChampion),
                                                             "ordinary inventory input retrieves Key of B for its matching lock");
-                                                        DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(
+                                                        DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(
                                                                     s, 9, 3, 11) &&
                                                                 dm1fd_face_with_test_refill(s, 3),
                                                             "ordinary movement returns to the north-branch Key of B lock approach");
@@ -607,8 +682,9 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                         int wizardApproachPlanned =
                                                             dm1fd_plan_square(s, 9, 2, 7,
                                                                 NULL, 0);
-                                                        int wizardApproachWalked = wizardApproachPlanned &&
-                                                            dm1fd_walk_to_square_with_test_refill(
+                                                        int wizardApproachWalked = (wizardApproachPlanned ||
+                                                            getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN")) &&
+                                                            DM1_LATE_WALK_TO(
                                                                 s, 9, 2, 7);
                                                         int wizardApproachFaced = wizardApproachWalked &&
                                                             dm1fd_face_with_test_refill(s, 1);
@@ -616,6 +692,57 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                             !s->world.things->groups[79].health[0] &&
                                                             locate_group(s, 79, NULL, NULL, NULL) < 0 &&
                                                             find_floor_thing(s, 9, 0x2853, NULL, NULL);
+                                                        if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") &&
+                                                            !wizardAlreadyDefeated) {
+                                                            for (int encounter = 0; encounter < 24 &&
+                                                                 s->world.things->groups[79].health[0]; ++encounter) {
+                                                                int gx = -1, gy = -1;
+                                                                int liveMap = locate_group(s, 79, &gx, &gy, NULL);
+                                                                if (liveMap < 0) {
+                                                                    int deferred = 0;
+                                                                    for (int e = 0; e < s->world.timeline.count; ++e) {
+                                                                        const struct TimelineEvent_Compat *event = &s->world.timeline.events[e];
+                                                                        deferred += (event->kind == TIMELINE_EVENT_MOVE_GROUP_SILENT ||
+                                                                            event->kind == TIMELINE_EVENT_MOVE_GROUP_AUDIBLE) && event->aux0 == 79;
+                                                                    }
+                                                                    DM1_LATE_REQUIRE(s, deferred == 1 &&
+                                                                            DM1_LATE_WALK_TO(s, 9, 2, 10),
+                                                                        "ordinary retreat preserves the live Wizard Eye's unique deferred movement owner");
+                                                                    for (int wait = 0; wait < 32; ++wait)
+                                                                        DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
+                                                                            "native movement retries restore the deferred Wizard Eye");
+                                                                    continue;
+                                                                }
+                                                                DM1_LATE_REQUIRE(s, liveMap == 9,
+                                                                    "the original Wizard Eye remains on its real dungeon floor");
+                                                                int adjacent = abs(gx - s->world.party.mapX) +
+                                                                    abs(gy - s->world.party.mapY) == 1;
+                                                                fprintf(stderr, "NATURAL_KEYB pursue%d group79 at%d,%d HP%u party%d,%d adjacent%d\n",
+                                                                    encounter, gx, gy, s->world.things->groups[79].health[0],
+                                                                    s->world.party.mapX, s->world.party.mapY, adjacent);
+                                                                if (adjacent) {
+                                                                    int defeated = dm1fd_kill_group_with_native_spell(s, fb, 9, 79, 1);
+                                                                    if (!defeated && s->world.things->groups[79].health[0])
+                                                                        (void)dm1fd_kill_group_with_native_melee(s, fb, 9, 79);
+                                                                } else {
+                                                                    static const int dx[4] = {-1, 1, 0, 0};
+                                                                    static const int dy[4] = {0, 0, -1, 1};
+                                                                    int reachedApproach = 0;
+                                                                    for (int side = 0; side < 4 && !reachedApproach; ++side) {
+                                                                        int x = gx + dx[side], y = gy + dy[side];
+                                                                        if (dm1fd_plan_square(s, 9, x, y, NULL, 1))
+                                                                            reachedApproach = DM1_LATE_WALK_TO(s, 9, x, y);
+                                                                    }
+                                                                    if (!reachedApproach)
+                                                                        for (int wait = 0; wait < 8; ++wait)
+                                                                            DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
+                                                                                "native AI time allows a blocked Wizard Eye approach to change");
+                                                                }
+                                                            }
+                                                            wizardAlreadyDefeated = !s->world.things->groups[79].health[0] &&
+                                                                locate_group(s, 79, NULL, NULL, NULL) < 0 &&
+                                                                find_floor_thing(s, 9, 0x2853, NULL, NULL);
+                                                        }
                                                         int wizardPursued = wizardAlreadyDefeated || wizardApproachFaced ||
                                                             dm1fd_pursue_group_with_test_refill(
                                                                 s, 9, 79);
@@ -648,6 +775,8 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                 s->world.party.direction,
                                                                 locate_group(s, 79, &wizardX,
                                                                     &wizardY, NULL), wizardX, wizardY);
+                                                        DM1_LATE_REQUIRE(s, wizardPursued,
+                                                            "the requested second Key of B route reaches its original live Wizard Eye");
                                                         if (wizardPursued) {
                                                             int wizardDefeated = wizardAlreadyDefeated;
                                                             if (!wizardDefeated && wizardMap == 9) {
@@ -753,7 +882,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                 }
                                                                 int plateReached = getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ?
                                                                     dm1fd_walk_with_native_route_combat(s, fb, 9, 18, 10) :
-                                                                    dm1fd_walk_to_square_with_test_refill(s, 9, 18, 10);
+                                                                    DM1_LATE_WALK_TO(s, 9, 18, 10);
                                                                 unsigned char *gate = &s->world.dungeon->tiles[9].squareData[
                                                                     18 * s->world.dungeon->maps[9].height + 11];
                                                                 for (int wait = 0; plateReached && wait < 32 &&
@@ -767,7 +896,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                     dm1fd_plan_square(s, 9, 19, 12, NULL, 1));
                                                                 DM1_LATE_REQUIRE(s, plateReached && (*gate & 7u) == 0 &&
                                                                         key_owner_count(s, 0x2853) == 1 &&
-                                                                        dm1fd_walk_to_square_with_test_refill(s, 9, 19, 12) &&
+                                                                        DM1_LATE_WALK_TO(s, 9, 19, 12) &&
                                                                         key_owner_count(s, 0x2853) == 1,
                                                                     "ordinary campaign movement reaches the east Key of B lock via its portcullis plate");
                                                                 DM1_LATE_REQUIRE(s, dm1fd_face_with_test_refill(s, 0),
@@ -820,6 +949,9 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                             s, M12_MENU_INPUT_UP) &&
                                                                         pose(s, 9, 20, 12, 1),
                                                                     "ordinary M11 movement crosses the eastward second Key of B door");
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN"))
+        DM1_LATE_REQUIRE(s, dm1_pc34_share_carried_load_real(s, fb, "ZOOOOM"),
+            "ordinary inventory load sharing prepares the natural Zoooom crossing");
     DM1_LATE_REQUIRE(s, dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_UP, 5) && pose(s, 9, 21, 12, 1) &&
             dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_UP, 5) && pose(s, 9, 22, 12, 1) &&
             dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_TURN_RIGHT, 5) &&
@@ -843,7 +975,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
         fprintf(stderr, "ZOOOOM_SOUTH Door125 live%d terrain%d\n",
             dm1fd_plan_square(s, 9, 8, 23, NULL, 0),
             dm1fd_plan_square(s, 9, 8, 23, NULL, 1));
-        DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(s, 9, 8, 23) &&
+        DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(s, 9, 8, 23) &&
                 dm1fd_face_with_test_refill(s, 3),
                 "ordinary campaign movement reaches Door125 after leaving Zoooom south");
         unsigned char *door125 = &s->world.dungeon->tiles[9].squareData[
@@ -862,7 +994,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                 "ordinary campaign movement crosses Door125");
         for (int attempt = 0; attempt < 16 &&
              !getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") &&
-             !dm1fd_walk_to_square_with_test_refill(s, 9, 21, 7); ++attempt) {
+             !DM1_LATE_WALK_TO(s, 9, 21, 7); ++attempt) {
             int blocker = dm1fd_report_square_route_blockers(s, 9, 21, 7);
             int adjacent = blocker >= 0 &&
                 dm1fd_pursue_group_with_test_refill(s, 9, blocker);
@@ -884,7 +1016,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
         }
         int easternPassage = getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ?
             dm1fd_walk_with_native_route_combat(s, fb, 9, 21, 7) :
-            dm1fd_walk_to_square_with_test_refill(s, 9, 21, 7);
+            DM1_LATE_WALK_TO(s, 9, 21, 7);
         fprintf(stderr, "LEVEL10_AFTER125 easternPassage%d pose%d:%d,%d,d%d terrain%d\n",
             easternPassage, s->world.party.mapIndex,
             s->world.party.mapX, s->world.party.mapY,
@@ -894,7 +1026,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
             dm1fd_report_square_route_blockers(s, 9, 21, 7);
         DM1_LATE_REQUIRE(s, easternPassage,
             "ordinary campaign movement follows the perimeter after Door125 to the eastern generator square");
-        DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(s, 9, 22, 7) &&
+        DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(s, 9, 22, 7) &&
                 dm1fd_face_with_test_refill(s, 0),
             "ordinary campaign movement reaches sensor48's north-facing wall ornament");
         unsigned char *keyRoomWall = &s->world.dungeon->tiles[9].squareData[
@@ -918,7 +1050,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
         if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_MAIN_ROUTE")) {
             int magnifierApproach = getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ?
                 dm1fd_walk_with_native_route_combat(s, fb, 9, 18, 3) :
-                dm1fd_walk_to_square_with_test_refill(s, 9, 18, 3);
+                DM1_LATE_WALK_TO(s, 9, 18, 3);
             fprintf(stderr, "LEVEL11_MAIN magnifierApproach%d terrain%d pose%d:%d,%d,d%d\n",
                 magnifierApproach, dm1fd_plan_square(s, 9, 18, 3, NULL, 1),
                 s->world.party.mapIndex, s->world.party.mapX,
@@ -933,7 +1065,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                 "ordinary floor pickup and inventory input recover the authentic Magnifier");
             for (int attempt = 0; attempt < 16 &&
                  !getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") &&
-                 !dm1fd_walk_to_square_with_test_refill(s, 9, 5, 0); ++attempt) {
+                 !DM1_LATE_WALK_TO(s, 9, 5, 0); ++attempt) {
                 int blocker = dm1fd_report_square_route_blockers(s, 9, 5, 0);
                 int adjacent = blocker >= 0 &&
                     dm1fd_pursue_group_with_test_refill(s, 9, blocker);
@@ -955,7 +1087,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
             }
             int mainStairApproach = getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ?
                 dm1fd_walk_with_native_route_combat(s, fb, 9, 5, 0) :
-                dm1fd_walk_to_square_with_test_refill(s, 9, 5, 0);
+                DM1_LATE_WALK_TO(s, 9, 5, 0);
             fprintf(stderr, "LEVEL11_MAIN stairApproach%d terrain%d pose%d:%d,%d,d%d\n",
                 mainStairApproach, dm1fd_plan_square(s, 9, 5, 0, NULL, 1),
                 s->world.party.mapIndex, s->world.party.mapX,
@@ -971,7 +1103,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
             if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_MAIN_ROUTE"))
                 evidence->level10_zoooom = 1;
             dm1fd_report_frontier(s, 10);
-            DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(s, 10, 1, 0) &&
+            DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(s, 10, 1, 0) &&
                     dm1fd_face_with_test_refill(s, 1) &&
                     dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_DOWN, 5) &&
                     s->world.party.mapIndex == 10 &&
@@ -982,7 +1114,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                     key_owner_count(s, 0x2846) == 1 &&
                     dm1fd_inventory_has_thing(s, 0x2912),
                 "ordinary campaign pickup recovers Clockwise's Iron Key while retaining Magnifier");
-            DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(s, 10, 9, 0) &&
+            DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(s, 10, 9, 0) &&
                     dm1fd_face_with_test_refill(s, 2) &&
                     dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_UP, 5),
                 "ordinary south-facing step activates the second Clockwise directional teleporter");
@@ -990,7 +1122,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                 s->world.party.mapIndex, s->world.party.mapX,
                 s->world.party.mapY, s->world.party.direction,
                 key_owner_count(s, 0x2846));
-            DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(s, 10, 9, 6) &&
+            DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(s, 10, 9, 6) &&
                     dm1fd_face_with_test_refill(s, 0),
                 "ordinary campaign movement reaches the Clockwise Iron Key lock");
             int ironHero = -1, ironSlot = -1;
@@ -1016,7 +1148,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                 DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
                     "native delayed Iron Key door event advances");
             DM1_LATE_REQUIRE(s, (*clockwiseDoor & 7u) == 0 && key_owner_count(s, 0x2846) == 0 &&
-                    dm1fd_walk_to_square_with_test_refill(s, 10, 11, 6),
+                    DM1_LATE_WALK_TO(s, 10, 11, 6),
                 "ordinary campaign movement enters the Clockwise chest room");
             puts("PASS campaign Clockwise Iron Key lock and chest room entry");
             DM1_LATE_REQUIRE(s, dm1fd_recover_floor_item(s, fb, 10, 0x2404),
@@ -1054,7 +1186,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                     dm1fd_inventory_has_thing(s, 0x2847) &&
                     key_owner_count(s, 0x2847) == 1,
                 "ordinary chest-slot input retrieves and stores Clockwise's original Solid Key exactly once");
-            DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(s, 10, 9, 9) &&
+            DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(s, 10, 9, 9) &&
                     dm1fd_face_with_test_refill(s, 3) &&
                     dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_UP, 5),
                 "ordinary west-facing step activates Clockwise's third directional teleporter");
@@ -1062,7 +1194,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                 s->world.party.mapIndex, s->world.party.mapX,
                 s->world.party.mapY, s->world.party.direction,
                 key_owner_count(s, 0x2847));
-            DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(s, 10, 0, 6) &&
+            DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(s, 10, 0, 6) &&
                     dm1fd_face_with_test_refill(s, 0),
                 "ordinary campaign movement reaches the Solid Key lock approach");
             int solidHero = -1, solidSlot = -1;
@@ -1099,7 +1231,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                             s, 10, clockwiseBlocker) &&
                         dm1fd_kill_group_with_practiced_fireball(
                             s, fb, 10, clockwiseBlocker) &&
-                        dm1fd_walk_to_square_with_test_refill(s, 10, 0, 6),
+                        DM1_LATE_WALK_TO(s, 10, 0, 6),
                     "native campaign combat clears the fourth Clockwise teleporter approach");
             DM1_LATE_REQUIRE(s, dm1fd_face_with_test_refill(s, 0) &&
                     dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_DOWN, 5) &&
@@ -1133,33 +1265,33 @@ static int dm1_pc34_late_keyb_to_level13_real(
             DM1_LATE_REQUIRE(s, dm1fd_face_with_test_refill(s, 1) &&
                     dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_STRAFE_LEFT, 5) &&
                     pose(s, 10, 6, 0, 1) &&
-                    dm1fd_walk_to_square_with_test_refill(s, 10, 9, 0) &&
+                    DM1_LATE_WALK_TO(s, 10, 9, 0) &&
                     dm1fd_face_with_test_refill(s, 2) &&
                     dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_UP, 5),
                 "ordinary campaign movement returns to the eastern Clockwise room");
             for (int attempt = 0; attempt < 8 &&
-                 !dm1fd_walk_to_square_with_test_refill(s, 10, 13, 6); ++attempt) {
+                 !DM1_LATE_WALK_TO(s, 10, 13, 6); ++attempt) {
                 int blocker = dm1fd_report_square_route_blockers(s, 10, 13, 6);
                 DM1_LATE_REQUIRE(s, blocker >= 0 &&
                         dm1fd_pursue_group_with_test_refill(s, 10, blocker) &&
                         dm1fd_kill_group_with_practiced_fireball(s, fb, 10, blocker),
                     "native campaign combat clears the opened Clockwise continuation");
             }
-            DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(s, 10, 13, 6),
+            DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(s, 10, 13, 6),
                 "ordinary campaign movement completes the Clockwise circuit and crosses its opened continuation wall");
             puts("PASS campaign leaves Clockwise through the Solid Key passage");
             evidence->level11_clockwise = 1;
 
             if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_CROSS_KEY_ROUTE")) {
                 for (int attempt = 0; attempt < 16 &&
-                     !dm1fd_walk_to_square_with_test_refill(s, 10, 19, 7); ++attempt) {
+                     !DM1_LATE_WALK_TO(s, 10, 19, 7); ++attempt) {
                     int blocker = dm1fd_report_square_route_blockers(s, 10, 19, 7);
                     DM1_LATE_REQUIRE(s, blocker >= 0 &&
                             dm1fd_pursue_group_with_test_refill(s, 10, blocker) &&
                             dm1fd_kill_group_with_practiced_fireball(s, fb, 10, blocker),
                         "native campaign combat clears the Cross Key room approach");
                 }
-                DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(s, 10, 19, 7) &&
+                DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(s, 10, 19, 7) &&
                         dm1fd_face_with_test_refill(s, 2),
                     "ordinary campaign movement reaches the Cross Key room door");
                 unsigned char *crossDoor = &s->world.dungeon->tiles[10].squareData[
@@ -1173,7 +1305,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                     DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
                         "native animation opens the Cross Key room door");
                 DM1_LATE_REQUIRE(s, (*crossDoor & 7u) == 0 &&
-                        dm1fd_walk_to_square_with_test_refill(s, 10, 19, 11) &&
+                        DM1_LATE_WALK_TO(s, 10, 19, 11) &&
                         dm1fd_recover_floor_item(s, fb, 10, 0x2879) &&
                         dm1fd_inventory_has_thing(s, 0x2879) &&
                         key_owner_count(s, 0x2879) == 1,
@@ -1181,7 +1313,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                 puts("PASS campaign recovers Level 11 Cross Key through its original door");
                 evidence->level11_cross_key = 1;
                 if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_CROSS_KEY_WEST_ROUTE")) {
-                    DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(s, 10, 17, 12) &&
+                    DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(s, 10, 17, 12) &&
                             dm1fd_face_with_test_refill(s, 0),
                         "ordinary movement reaches the western Cross Key lock approach");
                     int crossHero = -1, crossSlot = -1;
@@ -1209,7 +1341,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                     DM1_LATE_REQUIRE(s, (*westDoor & 7u) == 0 && key_owner_count(s, 0x2879) == 0,
                         "the original Cross Key is consumed and the western branch opens");
                     for (int attempt = 0; attempt < 64 &&
-                         !dm1fd_walk_to_square_with_test_refill(s, 10, 10, 25); ++attempt) {
+                         !DM1_LATE_WALK_TO(s, 10, 10, 25); ++attempt) {
                         int blocker = dm1fd_report_square_route_blockers(s, 10, 10, 25);
                         int adjacent = blocker >= 0 &&
                             dm1fd_pursue_group_with_test_refill(s, 10, blocker);
@@ -1229,7 +1361,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                         DM1_LATE_REQUIRE(s, dm1wt_poison(s),
                             "western branch combat preserves runtime invariants");
                     }
-                    DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(s, 10, 10, 25),
+                    DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(s, 10, 10, 25),
                         "ordinary campaign movement reaches the southern passage door approach");
                     puts("PASS campaign crosses the western Cross Key branch to the southern passage door");
                     evidence->level11_cross_key_west = 1;
@@ -1240,7 +1372,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                             DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
                                 "native party-plate event opens the southern passage door");
                         DM1_LATE_REQUIRE(s, (*plateDoor & 7u) == 0 &&
-                                dm1fd_walk_to_square_with_test_refill(s, 10, 11, 27) &&
+                                DM1_LATE_WALK_TO(s, 10, 11, 27) &&
                                 dm1fd_face_with_test_refill(s, 3),
                             "ordinary movement crosses the party-plate door to the southern button door");
                         unsigned char *southDoor = &s->world.dungeon->tiles[10].squareData[
@@ -1252,7 +1384,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                             DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
                                 "native animation opens southern Door136");
                         DM1_LATE_REQUIRE(s, (*southDoor & 7u) == 0 &&
-                                dm1fd_walk_to_square_with_test_refill(s, 10, 9, 27),
+                                DM1_LATE_WALK_TO(s, 10, 9, 27),
                             "ordinary campaign movement crosses southern Door136");
                         puts("PASS campaign crosses Level 11 southern pressure door and Door136");
                         if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_WATER_ROUTE")) {
@@ -1262,7 +1394,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                     dm1fd_kill_nonmaterial_with_native_des_ew(s, fb, 10, 150),
                                 "native Des Ew combat defeats the original lower-corridor Water Elemental");
                             for (int attempt = 0; attempt < 64 &&
-                                 !dm1fd_walk_to_square_with_test_refill(s, 10, 15, 30); ++attempt) {
+                                 !DM1_LATE_WALK_TO(s, 10, 15, 30); ++attempt) {
                                 int blocker = dm1fd_report_square_route_blockers(s, 10, 15, 30);
                                 DM1_LATE_REQUIRE(s, blocker >= 0,
                                     "the southern exit route has a live creature blocker");
@@ -1276,7 +1408,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                 DM1_LATE_REQUIRE(s, dm1wt_poison(s),
                                     "southern exit combat preserves runtime invariants");
                             }
-                            DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(s, 10, 15, 30),
+                            DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(s, 10, 15, 30),
                                 "ordinary campaign movement clears the lower corridor to Door137");
                             puts("PASS campaign reaches Door137 after native lower-corridor combat");
                             if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_EXIT_STAIR_ROUTE")) {
@@ -1297,7 +1429,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                         "the separate Ruby detour finishes before the Level 12 stair");
                                     evidence->level11_ruby_key = 1;
                                 }
-                                DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(s, 10, 24, 29) &&
+                                DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(s, 10, 24, 29) &&
                                         dm1fd_face_with_test_refill(s, 0) &&
                                         dm1fd_input_with_test_refill(s, M12_MENU_INPUT_UP),
                                     "ordinary movement crosses Door137 and enters the original Level 11 exit stair");
@@ -1311,7 +1443,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                 evidence->level11_main_exit = 1;
                                 if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_ROUTE")) {
                                     dm1fd_report_frontier(s, 11);
-                                    DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(s, 11, 12, 25),
+                                    DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(s, 11, 12, 25),
                                         "ordinary campaign movement reaches the Level 12 four-pit control plate");
                                     for (int wait = 0; wait < 8; ++wait)
                                         DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
@@ -1322,7 +1454,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                         fprintf(stderr, "LEVEL12_PLATE_TARGET 10,%d byte%02x\n", y, tile);
                                     }
                                     for (int attempt = 0; attempt < 32 &&
-                                         !dm1fd_walk_to_square_with_test_refill(s, 11, 19, 23); ++attempt) {
+                                         !DM1_LATE_WALK_TO(s, 11, 19, 23); ++attempt) {
                                         int blocker = dm1fd_report_square_route_blockers(s, 11, 19, 23);
                                         DM1_LATE_REQUIRE(s, blocker >= 0 &&
                                                 dm1fd_pursue_group_with_test_refill(s, 11, blocker),
@@ -1339,7 +1471,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                     dm1fd_kill_group_with_practiced_fireball(s, fb, 11, blocker)),
                                             "native campaign combat clears the Level 12 Topaz room approach");
                                     }
-                                    int topazApproach = dm1fd_walk_to_square_with_test_refill(
+                                    int topazApproach = DM1_LATE_WALK_TO(
                                         s, 11, 19, 23);
                                     if (!topazApproach)
                                         dm1fd_report_square_route_blockers(s, 11, 19, 23);
@@ -1380,6 +1512,76 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                         if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) {
                                             DM1_LATE_REQUIRE(s, dm1fd_walk_with_native_route_combat(s, fb, 11, 19, 23),
                                                 "ordinary movement returns to the opened Topaz room");
+                                            if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN")) {
+                                                for (int encounter = 0; encounter < 32 &&
+                                                     s->world.things->groups[54].health[0]; ++encounter) {
+                                                    int gx = -1, gy = -1;
+                                                    int armourMap = locate_group(s, 54, &gx, &gy, NULL);
+                                                    fprintf(stderr, "NATURAL_TOPAZ encounter%d armourMap%d at%d,%d HP%u party%d,%d\n",
+                                                        encounter, armourMap, gx, gy, s->world.things->groups[54].health[0],
+                                                        s->world.party.mapX, s->world.party.mapY);
+                                                    if (armourMap < 0) {
+                                                        int deferred = 0, arrivalX = -1, arrivalY = -1, arrivalMap = -1;
+                                                        for (int e = 0; e < s->world.timeline.count; ++e) {
+                                                            const struct TimelineEvent_Compat *event = &s->world.timeline.events[e];
+                                                            if ((event->kind == TIMELINE_EVENT_MOVE_GROUP_SILENT ||
+                                                                 event->kind == TIMELINE_EVENT_MOVE_GROUP_AUDIBLE) && event->aux0 == 54) {
+                                                                ++deferred;
+                                                                arrivalMap = event->mapIndex;
+                                                                arrivalX = event->mapX;
+                                                                arrivalY = event->mapY;
+                                                                fprintf(stderr, "NATURAL_TOPAZ deferred kind%d map%d at%d,%d due%u now%u\n",
+                                                                    event->kind, arrivalMap, arrivalX, arrivalY,
+                                                                    event->fireAtTick, s->world.gameTick);
+                                                            }
+                                                        }
+                                                        DM1_LATE_REQUIRE(s, deferred == 1 && arrivalMap == 11,
+                                                            "the live detached Topaz Armour retains one native C60/C61 insertion owner");
+                                                        int arrivalBlocker = dm1m4_group(s, arrivalMap, arrivalX, arrivalY);
+                                                        fprintf(stderr, "NATURAL_TOPAZ arrivalBlocker%d type%d HP%u\n",
+                                                            arrivalBlocker, arrivalBlocker >= 0 ?
+                                                                s->world.things->groups[arrivalBlocker].creatureType : -1,
+                                                            arrivalBlocker >= 0 ? s->world.things->groups[arrivalBlocker].health[0] : 0);
+                                                        if (arrivalBlocker >= 0)
+                                                            DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(s, arrivalMap, arrivalX, arrivalY),
+                                                                "ordinary route combat clears the actual group blocking the Topaz Armour's insertion");
+                                                        if (!s->world.things->groups[54].health[0]) break;
+                                                        if (s->world.party.mapX == arrivalX && s->world.party.mapY == arrivalY) {
+                                                            static const int dx[4] = {-1, 1, 0, 0};
+                                                            static const int dy[4] = {0, 0, -1, 1};
+                                                            int vacated = 0;
+                                                            for (int side = 0; side < 4 && !vacated; ++side) {
+                                                                int x = arrivalX + dx[side], y = arrivalY + dy[side];
+                                                                if (dm1fd_plan_square(s, arrivalMap, x, y, NULL, 1))
+                                                                    vacated = DM1_LATE_WALK_TO(s, arrivalMap, x, y);
+                                                            }
+                                                            DM1_LATE_REQUIRE(s, vacated &&
+                                                                    (s->world.party.mapX != arrivalX || s->world.party.mapY != arrivalY),
+                                                                "ordinary movement vacates the event's actual arrival square after clearing its blocker");
+                                                        }
+                                                        for (int wait = 0; wait < 32; ++wait)
+                                                            DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
+                                                                "native C60/C61 retries restore the original Topaz Armour's physical owner");
+                                                        continue;
+                                                    }
+                                                    if (armourMap == 11 && abs(gx - s->world.party.mapX) +
+                                                            abs(gy - s->world.party.mapY) == 1) {
+                                                        (void)dm1fd_kill_group_with_native_melee(s, fb, 11, 54);
+                                                    } else if (armourMap == 11) {
+                                                        static const int dx[4] = {-1, 1, 0, 0};
+                                                        static const int dy[4] = {0, 0, -1, 1};
+                                                        int reached = 0;
+                                                        for (int side = 0; side < 4 && !reached &&
+                                                             s->world.things->groups[54].health[0]; ++side)
+                                                            if (dm1fd_plan_square(s, 11, gx + dx[side], gy + dy[side], NULL, 1))
+                                                                reached = DM1_LATE_WALK_TO(s, 11, gx + dx[side], gy + dy[side]);
+                                                    }
+                                                    if (s->world.things->groups[54].health[0])
+                                                        for (int wait = 0; wait < 8; ++wait)
+                                                            DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
+                                                                "native AI time lets the original Topaz Armour's approach change");
+                                                }
+                                            }
                                             if (s->world.things->groups[54].health[0]) {
                                                 DM1_LATE_REQUIRE(s, s->world.things->groups[54].creatureType == CREATURE_TYPE_ANIMATED_ARMOUR &&
                                                         dm1fd_pursue_group_with_test_refill(s, 11, 54) &&
@@ -1627,6 +1829,15 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                             dm1fd_walk_with_native_route_combat(s, fb, 11, 17, 12) &&
                                                                             dm1fd_face_with_test_refill(s, 3),
                                                                         "ordinary movement stages on the safe eastern floor facing the lower pit row");
+                                                                    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN")) {
+                                                                        dm1fd_refill_stamina_for_bridge = 1;
+                                                                        refill_party_for_test(s);
+                                                                        DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
+                                                                            "test-only stamina assistance lets the native F0309 refresh derive late carrying capacity");
+                                                                        fprintf(stderr, "NATURAL_BRIDGE_ASSIST stamina refills enabled; wounds and movement timers unchanged\n");
+                                                                        DM1_LATE_REQUIRE(s, dm1_pc34_share_carried_load_real(s, fb, "BRIDGE"),
+                                                                            "ordinary three-champion inventory sharing prepares the natural moving-pit crossing");
+                                                                    } else {
                                                                     /* Share genuinely carried weight through normal inventory
                                                                      * input. Keep IAIDO's original Katana equipped and preserve
                                                                      * every transferred object's unique physical identity. */
@@ -1667,6 +1878,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                                 beforeSourceLoad, beforeRecipientLoad, s->world.party.champions[1].load,
                                                                                 s->world.party.champions[0].load);
                                                                         }
+                                                                    }
                                                                     /* Measure the actual accepted-input interval on safe floor,
                                                                      * retaining F0310 load/wounds/boots and native cooldowns. */
                                                                     DM1_LATE_REQUIRE(s, dm1fd_input_with_test_refill(s, M12_MENU_INPUT_DOWN) &&
@@ -1793,7 +2005,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
             return 1;
         }
         for (int attempt = 0; attempt < 16 &&
-             !dm1fd_walk_to_square_with_test_refill(s, 9, 20, 22); ++attempt) {
+             !DM1_LATE_WALK_TO(s, 9, 20, 22); ++attempt) {
             int blocker = dm1fd_report_square_route_blockers(s, 9, 20, 22);
             int adjacent = blocker >= 0 &&
                 dm1fd_pursue_group_with_test_refill(s, 9, blocker);
@@ -1813,7 +2025,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                         s, fb, 9, blocker),
                 "native campaign combat clears a reachable group on the return route carrying the Skeleton Key");
         }
-        int centralApproach = dm1fd_walk_to_square_with_test_refill(s, 9, 20, 22);
+        int centralApproach = DM1_LATE_WALK_TO(s, 9, 20, 22);
         if (!centralApproach)
             dm1fd_report_square_route_blockers(s, 9, 20, 22);
         DM1_LATE_REQUIRE(s, centralApproach &&
@@ -1843,7 +2055,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
             DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
                 "native central keyhole SET opens the stair passage");
         DM1_LATE_REQUIRE(s, (*centralWall & 4u) && key_owner_count(s, 0x28a5) == 0 &&
-                dm1fd_walk_to_square_with_test_refill(s, 9, 18, 23) &&
+                DM1_LATE_WALK_TO(s, 9, 18, 23) &&
                 dm1fd_face_with_test_refill(s, 2) &&
                 dm1fd_input_with_test_refill(s, M12_MENU_INPUT_UP) &&
                 pose(s, 10, 18, 24, 2),
@@ -1874,7 +2086,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                 return 1;
                                                             }
                                                             int branchReturned =
-                                                                dm1fd_walk_to_square_with_test_refill(
+                                                                DM1_LATE_WALK_TO(
                                                                     s, 9, 2, 10);
                                                             fprintf(stderr,
                                                                 "LEVEL10_KEYB return to first lock approach success%d pose%d,%d,d%d resetPadRoute%d\n",
@@ -1885,7 +2097,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                     NULL, 1));
                                                             DM1_LATE_REQUIRE(s, branchReturned &&
                                                                     key_owner_count(s, 0x2853) == 1 &&
-                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                    DM1_LATE_WALK_TO(
                                                                         s, 9, 7, 13),
                                                                 "ordinary movement reaches the Snake reset teleporter approach while retaining the second Key of B");
                                                             DM1_LATE_REQUIRE(s, dm1fd_face_with_test_refill(s, 1) &&
@@ -1896,7 +2108,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                     s->world.party.mapY == 12 &&
                                                                     key_owner_count(s, 0x2853) == 1,
                                                                 "ordinary movement activates the Snake reset teleporter and preserves the second Key of B");
-                                                            DM1_LATE_REQUIRE(s, dm1fd_walk_to_square_with_test_refill(
+                                                            DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(
                                                                         s, 9, 15, 12) &&
                                                                     dm1fd_face_with_test_refill(s, 1) &&
                                                                     dm1fd_input_with_test_refill(
@@ -1906,7 +2118,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                 "ordinary stair input returns from the Snake reset landing to Level 9 with the second Key of B");
                                                             puts("PASS second Key of B retained across the original Snake reset and return stair");
                                                             int door97Approach =
-                                                                dm1fd_walk_to_square_with_test_refill(
+                                                                DM1_LATE_WALK_TO(
                                                                     s, 8, 7, 23);
                                                             fprintf(stderr,
                                                                 "LEVEL10_KEYB returned Level9 Door97 approach%d terrain%d pose%d,%d,d%d\n",
@@ -1934,7 +2146,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                                 NULL, NULL) < 0,
                                                                         "native Level 9 Lo Ful Ir combat clears live corridor group59");
                                                                     door97Approach =
-                                                                        dm1fd_walk_to_square_with_test_refill(
+                                                                        DM1_LATE_WALK_TO(
                                                                             s, 8, 7, 23);
                                                                     fprintf(stderr,
                                                                         "LEVEL10_KEYB Door97 approach after group59 combat%d pose%d,%d,d%d\n",
@@ -1961,7 +2173,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                                     NULL, NULL) < 0,
                                                                             "native Level 9 Lo Ful Ir combat clears live corridor group57");
                                                                         door97Approach =
-                                                                            dm1fd_walk_to_square_with_test_refill(
+                                                                            DM1_LATE_WALK_TO(
                                                                                 s, 8, 7, 23);
                                                                         fprintf(stderr,
                                                                             "LEVEL10_KEYB Door97 approach after group57 combat%d pose%d,%d,d%d\n",
@@ -1985,7 +2197,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                         "native Level 9 Door97 button event advances");
                                                                 if ((*door97 & 7u) == 0u) {
                                                                     puts("PASS returned Level9 campaign opens original Door97 with its rendered button");
-                                                                    (void)dm1fd_walk_to_square_with_test_refill(
+                                                                    (void)DM1_LATE_WALK_TO(
                                                                         s, 8, 10, 23);
                                                                 }
                                                             }
@@ -1994,7 +2206,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                     s, 8, 7, 23);
                                                             int altStairDirection = 0;
                                                             int altStairApproach =
-                                                                dm1fd_walk_to_square_with_test_refill(
+                                                                DM1_LATE_WALK_TO(
                                                                     s, 8, 16, 28);
                                                             fprintf(stderr,
                                                                 "LEVEL10_KEYB Level9 alternate stair approach%d plans%d/%d pose%d:%d,%d,d%d\n",
@@ -2026,7 +2238,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                                 NULL, NULL, NULL) < 0,
                                                                         "native Level 9 combat clears group73 guarding the alternate stair route");
                                                                     int crossedEntryWall =
-                                                                        dm1fd_walk_to_square_with_test_refill(
+                                                                        DM1_LATE_WALK_TO(
                                                                             s, 8, 8, 31);
                                                                     fprintf(stderr,
                                                                         "LEVEL10_KEYB entry fakewall route%d pose%d,%d,d%d tile%02x\n",
@@ -2058,7 +2270,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                             sx, sy, terrain, live,
                                                                             s->world.dungeon->tiles[8].squareData[
                                                                                 sx * s->world.dungeon->maps[8].height + sy]);
-                                                                        if (dm1fd_walk_to_square_with_test_refill(
+                                                                        if (DM1_LATE_WALK_TO(
                                                                                 s, 8, sx, sy)) {
                                                                             altStairApproach = 1;
                                                                             altStairDirection = stairApproaches[side][2];
@@ -2089,7 +2301,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                 int eastLockLive = dm1fd_plan_square(
                                                                     s, 9, 19, 12, NULL, 0);
                                                                 int eastLockApproach =
-                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                    DM1_LATE_WALK_TO(
                                                                         s, 9, 19, 12) &&
                                                                     dm1fd_face_with_test_refill(
                                                                         s, 0);
@@ -2181,5 +2393,6 @@ dm1_late_route_fail:
     return 0;
 }
 
+#undef DM1_LATE_WALK_TO
 #undef DM1_LATE_REQUIRE
 #endif

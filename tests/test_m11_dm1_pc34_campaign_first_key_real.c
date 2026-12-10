@@ -43,6 +43,10 @@ static void idle(M11_GameViewState *s, int n)
 /* Test-only resource refill for a native combat probe. Keep the original
  * champion, poison, creature and projectile state; refill all present heroes
  * after each real game tick so the party-survival guard can continue. */
+/* Additional stamina refills start at the natural campaign's late moving-pit
+ * approach and remain enabled through test exit. Survival assistance must not
+ * change wounds, inventory or movement timers. */
+static int dm1fd_refill_stamina_for_bridge;
 static void refill_party_for_test(M11_GameViewState *s)
 {
     if (!s) return;
@@ -51,6 +55,8 @@ static void refill_party_for_test(M11_GameViewState *s)
         if (!champion->present) continue;
         champion->hp.current = champion->hp.maximum;
         champion->mana.current = champion->mana.maximum;
+        if (dm1fd_refill_stamina_for_bridge)
+            champion->stamina.current = champion->stamina.maximum;
     }
 }
 static int input(M11_GameViewState *s, M12_MenuInput i)
@@ -995,15 +1001,59 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
                                                int x, int y)
 {
     int unchangedFights = 0;
-    for (int attempt = 0; attempt < 64; ++attempt) {
+    int continuousCampaign = map >= 9 &&
+        getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") != NULL;
+    for (int attempt = 0; attempt < (continuousCampaign ? 1024 : 64); ++attempt) {
         if (dm1fd_walk_to_square_with_test_refill(s, map, x, y)) return 1;
-        int blocker = dm1fd_report_square_route_blockers(s, map, x, y);
+        int blocker = -1;
+        if (continuousCampaign) {
+            /* Follow one actual terrain-path edge, then replan against the
+             * live world. Chasing a distant Giggler can lead past a different
+             * blocker; the next physical edge identifies whom to fight. */
+            static const int moves[6] = {MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD,
+                MOVE_LEFT, MOVE_TURN_RIGHT, MOVE_TURN_LEFT};
+            static const M12_MenuInput inputs[6] = {M12_MENU_INPUT_UP,
+                M12_MENU_INPUT_STRAFE_RIGHT, M12_MENU_INPUT_DOWN,
+                M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_TURN_RIGHT,
+                M12_MENU_INPUT_TURN_LEFT};
+            int action = -1;
+            struct PartyState_Compat predicted = s->world.party;
+            struct MovementResult_Compat edge;
+            if (!dm1fd_plan_square(s, map, x, y, &action, 1) || action < 0 || action >= 6 ||
+                !F0702_MOVEMENT_TryMove_Compat(s->world.dungeon, &predicted, moves[action], &edge) ||
+                edge.newMapIndex != map) return 0;
+            int nextX = edge.newMapX, nextY = edge.newMapY;
+            if (action < 4) {
+                predicted.mapIndex = map;
+                predicted.mapX = nextX;
+                predicted.mapY = nextY;
+                predicted.direction = edge.newDirection;
+                struct PostMoveResolution_Compat post;
+                if (!F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(s->world.dungeon,
+                        s->world.things, &predicted, s->world.gameTick, &post) ||
+                    post.finalMapIndex != map) return 0;
+                nextX = post.finalMapX;
+                nextY = post.finalMapY;
+                blocker = dm1m4_group(s, map, nextX, nextY);
+            }
+            if (blocker < 0) {
+                if (!dm1fd_input_with_test_refill(s, inputs[action]) ||
+                    s->world.party.mapIndex != map) return 0;
+                unchangedFights = 0;
+                continue;
+            }
+            fprintf(stderr, "DM1_NATIVE_ROUTE_EDGE goal%d:%d,%d party%d,%d blocker%d at%d,%d\n",
+                map, x, y, s->world.party.mapX, s->world.party.mapY, blocker, nextX, nextY);
+        } else {
+            blocker = dm1fd_report_square_route_blockers(s, map, x, y);
+        }
         if (blocker < 0) return 0;
         if (!dm1fd_pursue_group_with_test_refill(s, map, blocker)) {
             for (int wait = 0; wait < 16; ++wait)
                 if (!dm1fd_test_refill_idle_tick(s)) return 0;
             continue;
         }
+        int beforeX = s->world.party.mapX, beforeY = s->world.party.mapY;
         unsigned beforeHealth = s->world.things->groups[blocker].health[0];
         unsigned beforeCount = s->world.things->groups[blocker].count;
         int type = s->world.things->groups[blocker].creatureType;
@@ -1020,10 +1070,11 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
             defeated = dm1fd_kill_group_with_native_melee(s, fb, map, blocker);
         fprintf(stderr, "DM1_ROUTE_COMBAT goal%d:%d,%d group%d type%d defeated%d\n",
             map, x, y, blocker, type, defeated);
-        if (!defeated && beforeHealth == s->world.things->groups[blocker].health[0] &&
+        if (!defeated && beforeX == s->world.party.mapX && beforeY == s->world.party.mapY &&
+            beforeHealth == s->world.things->groups[blocker].health[0] &&
             beforeCount == s->world.things->groups[blocker].count) ++unchangedFights;
         else unchangedFights = 0;
-        if (unchangedFights >= 3 || !dm1wt_poison(s)) return 0;
+        if ((!continuousCampaign && unchangedFights >= 3) || !dm1wt_poison(s)) return 0;
     }
     return dm1fd_walk_to_square_with_test_refill(s, map, x, y);
 }
@@ -5032,6 +5083,52 @@ int main(void)
                             "the joined Snake route retains the earlier original RA Key and map3 Axe");
                         naturalGemReturnRaSnakeVerified = 1;
                         puts("PASS natural Green Gem return, Level 9 RA Key and Level 10 Snake");
+                        if (getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB")) {
+                            Dm1Pc34LateRouteEvidence lateEvidence = {0};
+                            int lateRouteCompleted = dm1_pc34_late_keyb_to_level13_real(
+                                &state, frame, raKey, &lateEvidence);
+                            level10KeyBVerified = lateEvidence.level10_key_b;
+                            level10EastPlateVerified = lateEvidence.level10_east_plate;
+                            level10ZoooomVerified = lateEvidence.level10_zoooom;
+                            level11ClockwiseVerified = lateEvidence.level11_clockwise;
+                            level11CrossKeyVerified = lateEvidence.level11_cross_key;
+                            level11CrossKeyWestVerified = lateEvidence.level11_cross_key_west;
+                            level11MainExitVerified = lateEvidence.level11_main_exit;
+                            level11RubyKeyVerified = lateEvidence.level11_ruby_key;
+                            level12TopazSwitchVerified = lateEvidence.level12_topaz_switch;
+                            topazKeyVerified = lateEvidence.topaz_key;
+                            topazLockVerified = lateEvidence.topaz_lock;
+                            emeraldKeyVerified = lateEvidence.emerald_key;
+                            level12RaKeyVerified = lateEvidence.level12_ra_key;
+                            level12GreenButtonVerified = lateEvidence.level12_green_button;
+                            level12PitCycleVerified = lateEvidence.level12_pit_cycle;
+                            masterKeyVerified = lateEvidence.master_key;
+                            level13EntryVerified = lateEvidence.level13_entry;
+                            fprintf(stderr,
+                                "NATURAL_LEVEL13 key-census pose%d:%d,%d,d%d RAprev%d/%d RAlevel9%d/%d RAlevel12%d/%d Ruby%d/%d Master%d/%d Axe%d/%d\n",
+                                state.world.party.mapIndex, state.world.party.mapX,
+                                state.world.party.mapY, state.world.party.direction,
+                                dm1fd_inventory_has_thing(&state, 0x28feu), dm1cavern_owners(&state, 0x28feu),
+                                dm1fd_inventory_has_thing(&state, raKey), dm1cavern_owners(&state, raKey),
+                                dm1fd_inventory_has_thing(&state, 0x28a8u), dm1cavern_owners(&state, 0x28a8u),
+                                dm1fd_inventory_has_thing(&state, 0x28a7u), dm1cavern_owners(&state, 0x28a7u),
+                                dm1fd_inventory_has_thing(&state, 0x2913u), dm1cavern_owners(&state, 0x2913u),
+                                dm1fd_inventory_has_thing(&state, 0x141eu), dm1cavern_owners(&state, 0x141eu));
+                            REQUIRE(lateRouteCompleted,
+                                "the natural live-state continuation completes its requested late endpoint");
+                            if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_ENTRY_ROUTE") &&
+                                getenv("FIRESTAFF_TEST_DM1_LEVEL11_RUBY_KEY_DETOUR")) {
+                                REQUIRE(level13EntryVerified &&
+                                        level11RubyKeyVerified && pose(&state, 12, 5, 3, 2) &&
+                                        dm1fd_inventory_has_thing(&state, 0x28feu) && dm1cavern_owners(&state, 0x28feu) == 1 &&
+                                        dm1fd_inventory_has_thing(&state, raKey) && dm1cavern_owners(&state, raKey) == 1 &&
+                                        dm1fd_inventory_has_thing(&state, 0x28a8u) && dm1cavern_owners(&state, 0x28a8u) == 1 &&
+                                        dm1fd_inventory_has_thing(&state, 0x28a7u) && dm1cavern_owners(&state, 0x28a7u) == 1 &&
+                                        dm1fd_inventory_has_thing(&state, 0x2913u) && dm1cavern_owners(&state, 0x2913u) == 1 &&
+                                        dm1fd_inventory_has_thing(&state, 0x141eu) && dm1cavern_owners(&state, 0x141eu) == 1,
+                                    "natural Level13/Ruby endpoint retains all five original keys and the earlier Axe exactly once");
+                            }
+                        }
                     }
                     puts("PASS continuous campaign to Level 10 chest, extracts the original Green Gem and returns up F");
                 } else {

@@ -7164,3 +7164,55 @@ Fire experience and living groups are not reset by the join. This is
 campaign-state continuity with survival assistance, not cheat-free balance
 or a completed game. The existing staged Level13 regression still passes
 with an identical 345037-byte trace after these shared helper adaptations.
+
+
+## 2026-12-10: continuous HoC campaign through Ruby and Level13
+
+`m11_dm1_pc34_natural_campaign_ruby_to_level13_real` passes with the local
+original DOS PC34 archive (216.62 seconds, exit 0). The same CHANI/IAIDO/WUUF
+party continues from Hall of Champions through the previously verified
+Gem/RA/Snake endpoint, both Keys of B, the east plate/lock, Zoooom,
+Clockwise/Cross and the original Ruby detour, then Topaz/Emerald, the
+Level12 RA alcove, live moving pits, Master Key and ordinary Level13 entry.
+No controlled map8 start, assigned Fire experience, replacement inventory,
+party-pose reset or direct living-group death is used by this joined route.
+
+Native route combat follows actual next terrain edges when moving groups
+block the live route. Wizard Eye79's original second Key of B drop is
+mandatory. On Level12, Armour54 was legitimately detached with one C60
+owner at `(24,25)`, blocked by original Oitu40 (324 HP). Ordinary combat
+clears that actual arrival, native insertion restores Armour54, and real
+melee produces its lethal receipt and original Topaz Key drop. Neither
+waiting at the unrelated room entrance nor recreating the creature is used.
+This matches ReDMCSB MOVESENS.C F0265:169-192/F0267:830-844 and TIMELINE.C
+F0252:1527-1567, whose blocked insertion retries every five ticks.
+
+Original [DMWeb walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/),
+[Greatstone format](http://greatstone.free.fr/dm/d_mapfile.html) and map/item
+references guide the route; actual DOS data and native receipts establish
+its edition-specific coordinates and effects. The Ruby detour retains
+Magnifier `0x2912` and consumes the original Skeleton Key at lock268.
+Normal inventory input shares genuine F0140 weights without changing item
+identity or total carried load. The late bridge's measured movement
+interval is three ticks; pit phases and native cooldowns are retained.
+
+At actual map12 `(5,3,d2)`, all three original RA Keys (`0x28fe`, `0x2850`,
+`0x28a8`), Ruby `0x28a7`, Master `0x2913` and earlier Axe `0x141e` are
+carried, each with exactly one owner. The natural caller copies all late
+endpoint evidence and rejects missing requested endpoints or a failed
+five-key/Axe census. This proves the live-state connection through Level13.
+
+Test assistance remains explicit: later HP maximum 2000 and HP/mana refills
+after F, then stamina refills from the late moving-pit approach through
+exit. Wounds, item weights, native movement timers and creature lifetimes
+are retained. This is assisted campaign continuity; normal resource balance,
+the return to Firestaff, Winged Key, Dragon/Power Gem and ending still need
+verification. The additional Skeleton Key is a source-backed plan only.
+
+The existing staged Level13 control also exits 0 after these changes; its
+complete 345037-byte trace is identical to the preceding verified control.
+The natural extension and stamina assistance are isolated from that path.
+Clean Debug target build and CMake configuration pass. CTest registers one
+natural Ruby-to-Level13 test with all 26 flags matching the original-media
+run, timeout 1800 and missing-media skip code 77. These skips do not count
+as game proof; the local original-media run above exits 0.
