@@ -34,6 +34,8 @@
 #include "csb_v1_inscription_presentation.h"
 #include "csb_v1_csbwin_layout_0232.h"
 #include "csb_v1_f0070_champion_formation_pc34_compat.h"
+#include "csb_v1_viewport_pc34_compat.h"
+#include "dm1_v1_creature_render_pc34_compat.h"
 #include "csb_v1_startup_real_asset_receipt.h"
 #include "entrance_frontend_pc34_compat.h"
 #include "firestaff/dm1/v1/box_movement_arrows_pc34_compat.h"
@@ -651,6 +653,248 @@ static void expect_amiga_f0115_native_overlay_families(
             asset->width > 0u && asset->height > 0u;
     }
     expect_true(valid, label);
+}
+
+typedef struct {
+    int level;
+    int map_x;
+    int map_y;
+    int party_x;
+    int party_y;
+    int party_direction;
+    uint16_t thing;
+} CsbAmigaVisibleGroupPose;
+
+/* Exercise the real Amiga F0115 path with one live source C04. The paired
+ * frames differ only by unlinking that original Thing; every changed pixel
+ * must lie inside F0115's G0224/C3200 native-bitmap placement. */
+static void expect_amiga_f0115_live_group_render(M11_GameViewState *view,
+                                                 const char *label)
+{
+    CSB_V1_BootProfile *profile;
+    CSB_V1_DungeonData *dungeon;
+    const CsbAmigaVisibleGroupPose pose = { 1, 1, 10, 1, 11, 0, 0x1003u };
+    CSB_V1_ViewportRuntimeThingOverlay overlays[128];
+    CSB_V1_ViewportRuntimeThingOverlay expected_overlays[4];
+    unsigned int native_graphics[4];
+    unsigned int sprite_graphics[4];
+    uint8_t without_group[320u * 200u];
+    uint8_t with_group[320u * 200u];
+    int old_level, old_x, old_y, old_direction;
+    int old_view_level, old_view_x, old_view_y, old_view_direction;
+    int expected_left[4], expected_top[4], expected_right[4], expected_bottom[4];
+    size_t overlay_count, expected_count = 0u, index;
+    unsigned changed = 0u;
+    int changed_in_expected_rect = 0;
+    int changed_outside_expected_rect = 0;
+    int group_draws_without = -1;
+    int group_draws_with = -1;
+    int group_type = -1, group_size = 0;
+    int removed = 0;
+    int thing = -1, guard, linked = 0;
+
+    if (!view || !(profile = (CSB_V1_BootProfile *)view->csbBootProfile) ||
+        !(dungeon = profile->runtime.dungeon_handle)) {
+        expect_true(0, label);
+        return;
+    }
+    /* A31M's original DUNGEON.DAT contains C04 0x1003 at map 1 (1,10).
+     * From the open tile (1,11), facing north, it is the live F0115 D1C
+     * group. Lock this media route directly instead of searching fixtures. */
+    thing = csb_v1_dungeon_get_first_thing(dungeon, pose.level,
+                                           pose.map_x, pose.map_y);
+    for (guard = 0; guard < 128 && thing >= 0 &&
+         thing != THING_NONE && thing != THING_ENDOFLIST; ++guard) {
+        int type = -1, size = 0;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)thing, &type, NULL, &size);
+        if (!record || size < 2) break;
+        if ((uint16_t)thing == pose.thing &&
+            type == CSB_THING_TYPE_GROUP && size >= 16) {
+            linked = 1;
+            break;
+        }
+        thing = (int)((uint16_t)record[0] | ((uint16_t)record[1] << 8));
+    }
+    if (!linked || csb_v1_dungeon_get_square_type(
+            dungeon, pose.level, pose.map_x, pose.map_y) != 1 ||
+        csb_v1_dungeon_get_square_type(
+            dungeon, pose.level, pose.party_x, pose.party_y) != 1) {
+        expect_true(0, label);
+        return;
+    }
+    old_level = profile->runtime.current_level;
+    old_x = profile->runtime.party_x;
+    old_y = profile->runtime.party_y;
+    old_direction = profile->runtime.party_dir;
+    old_view_level = view->world.party.mapIndex;
+    old_view_x = view->world.party.mapX;
+    old_view_y = view->world.party.mapY;
+    old_view_direction = view->world.party.direction;
+    profile->runtime.current_level = pose.level;
+    profile->runtime.party_x = pose.party_x;
+    profile->runtime.party_y = pose.party_y;
+    profile->runtime.party_dir = pose.party_direction;
+    view->world.party.mapIndex = pose.level;
+    view->world.party.mapX = pose.party_x;
+    view->world.party.mapY = pose.party_y;
+    view->world.party.direction = pose.party_direction;
+    csb_v1_dungeon_set_current(dungeon);
+    csb_v1_dungeon_set_current_level(pose.level);
+    overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
+        &profile->runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+    if (overlay_count > sizeof(overlays) / sizeof(overlays[0]))
+        overlay_count = sizeof(overlays) / sizeof(overlays[0]);
+    for (index = 0; index < overlay_count && expected_count < 4u; ++index) {
+        CSB_V1_ViewportRuntimeThingOverlay *overlay = &overlays[index];
+        const M11_AssetSlot *native;
+        CSB_V1_StartupGraphicDecodeReceipt_PC34 receipt;
+        unsigned char *decoded = NULL;
+        int decoded_width = 0, decoded_height = 0, mirrored = 0;
+        unsigned int native_graphic, sprite_graphic;
+        if (overlay->kind != CSB_V1_VIEWPORT_RUNTIME_OVERLAY_GROUP ||
+            overlay->thing != pose.thing) continue;
+        native_graphic = dm1_creature_native_sprite_for_view(
+            overlay->group_info.creature_type,
+            overlay->group_placement.sprite_direction,
+            pose.party_direction, 0);
+        sprite_graphic = dm1_creature_sprite_for_view(
+            overlay->group_info.creature_type,
+            overlay->group_placement.depth_index,
+            overlay->group_placement.sprite_direction,
+            pose.party_direction, 0, &mirrored);
+        memset(&receipt, 0, sizeof(receipt));
+        if (native_graphic < 584u || sprite_graphic < 584u ||
+            !csb_v1_boot_decode_graphics_dat_asset_pc34(
+                profile->graphics_path, native_graphic, &decoded,
+                &decoded_width, &decoded_height, &receipt) ||
+            !receipt.valid || !receipt.ended_at_record_boundary ||
+            receipt.compressed_record_sha256[0] == '\0') {
+            free(decoded);
+            continue;
+        }
+        native = M11_AssetLoader_Load(&view->assetLoader, native_graphic);
+        if (!native || !native->loaded || !native->pixels ||
+            native->width != (unsigned short)decoded_width ||
+            native->height != (unsigned short)decoded_height ||
+            memcmp(decoded, native->pixels,
+                   (size_t)decoded_width * (size_t)decoded_height) != 0) {
+            free(decoded);
+            continue;
+        }
+        free(decoded);
+        expected_overlays[expected_count] = *overlay;
+        native_graphics[expected_count] = native_graphic;
+        sprite_graphics[expected_count] = sprite_graphic;
+        ++expected_count;
+    }
+    if (expected_count > 0u &&
+        csb_dungeon_move_thing_default(pose.thing, pose.map_x, pose.map_y,
+                                       -1, -1) == 0) {
+        removed = 1;
+        memset(without_group, 0, sizeof(without_group));
+        M11_GameView_Draw(view, without_group, 320, 200);
+        group_draws_without = view->csbState.runtime_group_sprite_drawn_count;
+        if (csb_dungeon_move_thing_default(pose.thing, -1, -1,
+                                           pose.map_x, pose.map_y) == 0) {
+            removed = 0;
+            memset(with_group, 0, sizeof(with_group));
+            M11_GameView_Draw(view, with_group, 320, 200);
+            group_draws_with = view->csbState.runtime_group_sprite_drawn_count;
+            for (index = 0; index < expected_count; ++index) {
+                const M11_AssetSlot *sprite = M11_AssetLoader_Load(
+                    &view->assetLoader, sprite_graphics[index]);
+                const CSB_V1_ViewportRuntimeGroupOverlayPlacement *placement =
+                    &expected_overlays[index].group_placement;
+                int anchor_x, anchor_y;
+                if (!sprite || !sprite->loaded || !sprite->pixels ||
+                    sprite->width == 0u || sprite->height == 0u ||
+                    (placement->depth_index == 0 &&
+                     sprite->graphicIndex != native_graphics[index])) {
+                    expected_count = 0u;
+                    break;
+                }
+                anchor_x = placement->sprite_x + placement->sprite_w / 2;
+                anchor_y = placement->sprite_y + placement->sprite_h;
+                expected_left[index] = 48 + anchor_x - (int)sprite->width / 2;
+                expected_top[index] = 33 + anchor_y - (int)sprite->height;
+                expected_right[index] = expected_left[index] +
+                                        (int)sprite->width - 1;
+                expected_bottom[index] = expected_top[index] +
+                                         (int)sprite->height - 1;
+            }
+            for (index = 0; index < sizeof(with_group); ++index) {
+                int expected = 0;
+                size_t rect;
+                if (without_group[index] == with_group[index]) continue;
+                ++changed;
+                for (rect = 0; rect < expected_count; ++rect) {
+                    const int x = (int)(index % 320u);
+                    const int y = (int)(index / 320u);
+                    if (x >= expected_left[rect] &&
+                        x <= expected_right[rect] &&
+                        y >= expected_top[rect] &&
+                        y <= expected_bottom[rect]) {
+                        expected = 1;
+                        break;
+                    }
+                }
+                if (expected) ++changed_in_expected_rect;
+                else ++changed_outside_expected_rect;
+            }
+        }
+    }
+    if (removed && csb_dungeon_move_thing_default(
+            pose.thing, -1, -1, pose.map_x, pose.map_y) == 0) {
+        removed = 0;
+    }
+    csb_v1_dungeon_get_thing_record(dungeon, pose.thing, &group_type, NULL,
+                                    &group_size);
+    if (removed || group_type != CSB_THING_TYPE_GROUP || group_size < 16 ||
+        expected_count == 0u || changed == 0u || changed_in_expected_rect == 0 ||
+        changed_outside_expected_rect != 0 ||
+        view->csbState.runtime_group_sprite_drawn_count <= 0 ||
+        view->csbState.runtime_group_marker_drawn_count != 0) {
+        fprintf(stderr,
+                "Amiga F0115 C04 probe: pose=%d/%d,%d dir=%d thing=%04x "
+                "size=%d assets=%lu changed=%u inside=%d outside=%d "
+                "draws_without=%d draws_with=%d markers=%d\n",
+                pose.level, pose.map_x, pose.map_y, pose.party_direction,
+                (unsigned)pose.thing, group_size,
+                (unsigned long)expected_count, changed,
+                changed_in_expected_rect, changed_outside_expected_rect,
+                group_draws_without, group_draws_with,
+                view->csbState.runtime_group_marker_drawn_count);
+    }
+    expect_true(!removed && group_type == CSB_THING_TYPE_GROUP &&
+                    group_size >= 16 && expected_count > 0u && changed > 0u &&
+                    changed_in_expected_rect > 0 &&
+                    changed_outside_expected_rect == 0 &&
+                    group_draws_without >= 0 &&
+                    group_draws_with - group_draws_without ==
+                        (int)expected_count &&
+                    view->csbState.runtime_group_marker_drawn_count == 0,
+                label);
+    if (!removed && group_type == CSB_THING_TYPE_GROUP && group_size >= 16 &&
+        expected_count > 0u && changed > 0u && changed_in_expected_rect > 0 &&
+        changed_outside_expected_rect == 0 &&
+        group_draws_with - group_draws_without == (int)expected_count &&
+        view->csbState.runtime_group_marker_drawn_count == 0) {
+        printf("PASS: A31M F0115 draws C04 0x%04x on map %d at (%d,%d), "
+               "%lu source-checked creature sprites change %u native-rect pixels\n",
+               (unsigned)pose.thing, pose.level, pose.map_x, pose.map_y,
+               (unsigned long)expected_count, changed);
+    }
+    profile->runtime.current_level = old_level;
+    profile->runtime.party_x = old_x;
+    profile->runtime.party_y = old_y;
+    profile->runtime.party_dir = old_direction;
+    view->world.party.mapIndex = old_view_level;
+    view->world.party.mapX = old_view_x;
+    view->world.party.mapY = old_view_y;
+    view->world.party.direction = old_view_direction;
+    csb_v1_dungeon_set_current(dungeon);
+    csb_v1_dungeon_set_current_level(old_level);
 }
 
 /* ENTRANCE.C F0442 expands C005 directly and fades to DATA.C G0019.  The
@@ -5314,6 +5558,8 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     expect_amiga_native_d1c_mirror(
         &view, "A31M renders the authentic D1C Champion Mirror from M615 through C696");
     expect_amiga_native_footprints(&view, "A31M");
+    expect_amiga_f0115_live_group_render(
+        &view, "A31M F0115 draws a live original C04 group from native M618 media");
     expect_amiga_floor_pit_matrix(&view, "A31M");
     expect_amiga_c013_source_frame(
         &view, "A31M C03 presents original Amiga C013 without a PC34 runtime page");

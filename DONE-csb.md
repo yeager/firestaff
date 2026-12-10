@@ -1,3 +1,18 @@
+- 2026-12-10: Verify the A31M live Amiga F0115 creature pass with an
+  authenticated original C04 group. ReDMCSB `DUNVIEW.C:F0115:5201-5220`
+  traverses this pass, with MEDIA720 M618 beginning at graphic 584. The test
+  locks original C04 `0x1003` at map 1 `(1,10)`, independently decodes its
+  selected M618 rasters from the chosen ADF, and byte-compares them with the
+  loader's source assets. Paired production frames unlink and restore that
+  Thing; the source callback draw-count delta is exactly three, all 3,411
+  changed pixels stay inside the corresponding native C3200 placements, and
+  no marker is drawn. This exposed that the Amiga viewport discarded F0115
+  draw counts after a successful frame; M11 now publishes those counts to the
+  same runtime telemetry used by the PC34 and FM Towns routes. The
+  original-media test passes on A31M. It proves this C04 route only, not full
+  Amiga creature, combat, or pixel parity. Test:
+  `csb_v1_m11_launcher_handoff_boundary`.
+
 - 2026-12-10: Restore the Amiga CSB C15 floor-footprint draw in the live M11
   viewport. ReDMCSB `DUNGEON.C:F0172` marks visible current-party scents and
   `DUNVIEW.C:F0108` recursively draws `M639/M749-M753` after ordinary floor

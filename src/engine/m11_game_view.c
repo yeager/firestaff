@@ -10290,6 +10290,10 @@ static int m11_csb_render_amiga_runtime_viewport(M11_GameViewState *state,
         free(candidate);
         return 0;
     }
+    /* A31/A35 use the same source F0115 overlay transaction as the PC34 and
+     * FM Towns presenters. Publish its actual draw counts as well, so debug
+     * telemetry and original-media gates observe the native Amiga callbacks. */
+    m11_csb_runtime_overlay_stats_apply(state, &counts);
     /* ReDMCSB DUNVIEW.C F0107:3619-3638 draws the selected front C02
      * inscription from native M648 using the MEDIA720 F0635 line zones.
      * The Amiga runtime uses its separate viewport transaction above, so it
