@@ -506,6 +506,41 @@ The [FTL Adventurer's Handbook, Level 9](https://mocagh.org/ftl/dm-hintbook1-alt
 and [Gamer walkthrough, Level 9](https://gamerwalkthroughs.com/dungeon-master-walkthrough/level-9-pain-rats/)
 place the Skeleton Key chamber at I and its central-stair lock at L.
 
+2026-12-10 connected Gem-route probe (temporary, unregistered test variant)
+continued from Door98 through the open NW route, cleared the approach groups
+with native Lo Ful Ir projectiles, clicked sensor282, defeated Vexirk group74,
+and picked up its original Skeleton Key through the rendered floor lane. The
+follow-on walk to sensor267 failed from `(8,28)`; the route planner found no
+step, so the probe did not verify a continuous walk to/opening of the
+central-stair lock. Group77 was alive, but it is not established as the cause:
+a terrain-only search of Greatstone's PC34 map connects the NW chamber `(1,1)`
+to the keyhole approach `(14,25)` when doors and illusion walls are treated as
+passable, while `(8,28)` remains disconnected even under that assumption. The
+static path includes Door100 at `(22,15)`. Original-media census confirms
+Corbamite `0x284f` at `(3,1)`, sensor283 at `(23,16)` with C002/data138 targeting
+Door100, and the inscription “Lighter than a feather” at `(23,14)`. The route
+failure came from trying to continue through the southeast rat-generator
+branch. Ian Clark's walkthrough instead returns to the fireball puzzle, goes
+southwest to the Corbamite alcove, passes its door, then heads south to the
+Skeleton Stairs. ReDMCSB's C002 trigger checks for a non-empty leader hand but
+does not compare the held object with sensorData; the original map's data138
+matches Corbamite's object index, but it does not prove the original game
+requires that specific object. The focused real-media
+`m11_dm1_pc34_level9_skeleton_key_real` now collects Corbamite and the
+Skeleton Key through ordinary movement, rendered pickup and inventory input.
+From a test-controlled pose, clicking sensor283 with Corbamite opens Door100;
+the item remains uniquely owned and lands on the floor at `(23,16)`. The test
+then retrieves the stored Skeleton Key and opens sensor267's lock. This
+verifies both native puzzle interactions, not the natural route between them.
+The next route test must return from the NW chamber to the fireball puzzle and
+follow the Corbamite branch with ordinary movement.
+Separately, the
+`m11_dm1_pc34_level9_campaign_ruster_to_gem_return_real` CTest passed in
+152.87s, verifying the uninterrupted D-to-Level-10 chest/Gem pickup and return
+via F. Both routes use test-only HP/mana refills. Do not treat either as a
+cheat-free full Level 9 completion. The temporary combined probe source was not
+retained or registered as a CTest.
+
 2026-12-09 D-to-E real-media continuation: after the controlled-arrival probe
 opens the original B path, defeats groups57 and70 through native projectile
 combat, and uses the original Door122/Door132 inputs, ordinary movement reaches

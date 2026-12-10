@@ -9,16 +9,19 @@
  * DM Amiga v2.0 (the embedded executable code blobs that the
  * developers forgot to remove when porting from Atari ST).
  *
- * Image format (per greatstone-free-fr's d_items.html and the
- * Meynaf ReDMCSB commentary):
+ * Image format (per Greatstone's d_items.html):
  *
  *   - 4 bits per pixel (16 colors, palette index 0-15)
  *   - Each pixel's 4 bits are stored in 4 separate "planes"
- *   - The MSB (bit 3) is in the first plane
- *   - The LSB (bit 0) is in the last plane
+ *   - Plane bytes are concatenated in source order
+ *   - Greatstone's prose says the first plane is the MSB, but its
+ *     pseudocode and Java example assign plane Pli to output bit Pli
+ *   - This decoder follows the pseudocode/example assignment: the
+ *     first plane contributes bit 0 and the last contributes bit 3
+ *   - The bit significance has not been independently verified against
+ *     a known IMG5 asset and SCK output
  *   - Each plane contains all the pixels' bits at that position
- *   - Plane data is concatenated in MSB-to-LSB order
- *   - Total input size = ceil(n_pixels / 8) * 4 bytes
+ *   - Total input size = (n_pixels / 8) * 4 bytes for supported inputs
  *
  * Unlike IMG1/IMG2/IMG3/IMG4, IMG5 has no width/height header and
  * no RLE compression. The caller is responsible for knowing the
@@ -35,9 +38,11 @@
  * Thread safety: the decoder is pure (no globals, no malloc) and
  * can be called concurrently from multiple threads.
  *
- * Provenance: derived from Pierre Monnot's Swoosh Construction Kit
- * (greatstone-free-fr/dm/d_items.html) and cross-checked against
- * Meynaf's ReDMCSB decompilation (ATM7de_65816 platform notes).
+ * Provenance: layout and decode loop follow Pierre Monnot's Swoosh
+ * Construction Kit pseudocode/Java example
+ * (greatstone-free-fr/dm/d_items.html). The page's prose contradicts
+ * those examples on bit significance; no independent asset-level
+ * verification is currently claimed.
  * See docs/DMWEB_REFERENCE.md and docs/PLATFORM_MATRIX.md.
  */
 

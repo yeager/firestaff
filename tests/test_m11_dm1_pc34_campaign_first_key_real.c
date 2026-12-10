@@ -1113,6 +1113,74 @@ int main(void)
                     key_owner_count(&state, 0x284b) == 1,
                     "ordinary rendered floor-item input picks up the original Level 9 key");
         }
+        /* Walkthrough route reference: return to the fireball section, use
+         * the Corbamite at the "Lighter than a feather" actuator, then reach
+         * the Skeleton Stairs lock. This focused probe controls the remote
+         * sensor poses, but collects both original items through normal
+         * movement and rendered pickup/inventory input. */
+        REQUIRE(dm1gem_store(&state, frame),
+                "ordinary inventory UI stows the original Skeleton Key before collecting Corbamite");
+        int keyChampion = -1, keySlot = -1;
+        for (int hero = 0; hero < state.world.party.championCount; ++hero)
+            for (int slot = CHAMPION_SLOT_BACKPACK_1;
+                 slot <= CHAMPION_SLOT_BACKPACK_17; ++slot)
+                if (slot != CHAMPION_SLOT_HAND_LEFT &&
+                    slot != CHAMPION_SLOT_HAND_RIGHT &&
+                    (state.world.party.champions[hero].inventory[slot] & 0x3fffu) == 0x284bu) {
+                    keyChampion = hero;
+                    keySlot = slot;
+                }
+        REQUIRE(keyChampion >= 0 && keySlot >= 0 &&
+                dm1fd_walk_to_square_with_test_refill(&state, 8, 3, 1) &&
+                find_floor_thing(&state, 8, 0x284fu, NULL, NULL) &&
+                M11_GameView_GetObjectIconIndexForThing(&state, 0x284fu) == 138 &&
+                dm1_v1_dungeon_get_object_subtype_pc34(state.world.things, 0x284fu) == 47,
+                "ordinary movement reaches the original Corbamite at (3,1)");
+        {
+            M11_Dm1FloorItemHostPresentationReceipt receipt;
+            M11_GameView_Draw(&state, frame, 320, 200);
+            M11_GameView_GetDm1FloorItemHostPresentationReceipt(&receipt);
+            REQUIRE(receipt.valid && receipt.floorItemLane &&
+                    click(&state, receipt.destinationX + receipt.destinationW / 2,
+                          receipt.destinationY + receipt.destinationH / 2) &&
+                    (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x284fu &&
+                    key_owner_count(&state, 0x284fu) == 1,
+                    "ordinary rendered floor-item input picks up the original Corbamite");
+        }
+        state.world.party.mapX = 23;
+        state.world.party.mapY = 15;
+        state.world.party.direction = 2;
+        unsigned char *door100 = &state.world.dungeon->tiles[8].squareData[
+            22 * state.world.dungeon->maps[8].height + 15];
+        REQUIRE(state.world.things->sensors[283].sensorType == 2 &&
+                state.world.things->sensors[283].sensorData == 138 &&
+                state.world.things->sensors[283].targetMapX == 22 &&
+                state.world.things->sensors[283].targetMapY == 15 &&
+                state.world.things->doors[100].button == 0 &&
+                (*door100 & 7u) != 0,
+                "original C002 sensor283 binds the Corbamite alcove to closed Door100");
+        {
+            int x, y, w, h;
+            REQUIRE(M11_GameView_GetD1CWallOrnamentZone(&state, &x, &y, &w, &h) &&
+                    click(&state, x + w / 2, 33 + y + h / 2),
+                    "ordinary rendered Corbamite input activates the original Door100 sensor");
+        }
+        for (int tick = 0; tick < 32 && (*door100 & 7u) != 0; ++tick)
+            REQUIRE(M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_IGNORED,
+                    "native sensor283 remote door event advances");
+        int corbamiteDropX = -1, corbamiteDropY = -1;
+        REQUIRE((*door100 & 7u) == 0 &&
+                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE &&
+                find_floor_thing(&state, 8, 0x284fu, &corbamiteDropX, &corbamiteDropY) &&
+                key_owner_count(&state, 0x284fu) == 1,
+                "native C002 opens Door100 and preserves the Corbamite as a floor item");
+        fprintf(stderr, "LEVEL9_SKELETON_KEY Corbamite returned to floor%d,%d after Door100 click\n",
+                corbamiteDropX, corbamiteDropY);
+        REQUIRE(dm1heal_open_inventory(&state, frame, keyChampion) &&
+                dm1heal_click_slot(&state, frame, keySlot) &&
+                (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x284bu &&
+                dm1heal_close_inventory(&state, frame, keyChampion),
+                "ordinary inventory input retrieves the original Skeleton Key");
         REQUIRE(state.world.things->sensors[267].sensorType == 4 &&
                 state.world.things->sensors[267].sensorData == 183 &&
                 state.world.things->sensors[267].onceOnly &&
@@ -1139,7 +1207,7 @@ int main(void)
                 DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) == THING_NONE &&
                 key_owner_count(&state, 0x284b) == 0,
                 "native sensor267 consumes the Level 9 key and opens fake wall15,26");
-        puts("PASS controlled PC34 Level 9 NW Vexirk Skeleton Key drop, pickup and central lock");
+        puts("PASS controlled PC34 Level 9 NW key, Corbamite Door100 and central lock");
         result = 0;
         goto done;
     }
