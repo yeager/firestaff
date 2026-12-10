@@ -4361,6 +4361,150 @@ int main(void)
                                                                     "LEVEL10_SNAKE defeated group126; Wooden Shield at%d,%d; RA Key retained\n",
                                                                     shieldX, shieldY);
                                                                 puts("PASS continuous Level 9 RA Key campaign, Level 10 Snake corridor and Skeleton combat");
+                                                                if (getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB")) {
+                                                                    unsigned short keyB = 0x2851;
+                                                                    REQUIRE((DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                                &state) & 0x3fffu) ==
+                                                                                (raKey & 0x3fffu) &&
+                                                                            dm1gem_store(&state, frame) &&
+                                                                            dm1fd_inventory_has_thing(&state, raKey) &&
+                                                                            key_owner_count(&state, raKey) == 1,
+                                                                        "ordinary inventory input stows the RA Key before the next floor pickup");
+                                                                    REQUIRE(dm1fd_walk_to_square_with_test_refill(
+                                                                                &state, 9, 3, 11),
+                                                                        "ordinary movement reaches the Key of B floor pile after Snake");
+                                                                    REQUIRE(dm1fd_recover_floor_item(
+                                                                                &state, frame, 9, keyB) &&
+                                                                            dm1fd_inventory_has_thing(&state, keyB) &&
+                                                                            key_owner_count(&state, keyB) == 1,
+                                                                        "rendered floor pickup and inventory input recover the authentic first Key of B");
+                                                                    int keyChampion = -1, keySlot = -1;
+                                                                    for (int hero = 0; hero < state.world.party.championCount; ++hero)
+                                                                        for (int slot = CHAMPION_SLOT_BACKPACK_1;
+                                                                             slot <= CHAMPION_SLOT_BACKPACK_17; ++slot)
+                                                                            if ((state.world.party.champions[hero].inventory[slot] &
+                                                                                 0x3fffu) == keyB) {
+                                                                                keyChampion = hero;
+                                                                                keySlot = slot;
+                                                                            }
+                                                                    REQUIRE(keyChampion >= 0 && keySlot >= 0 &&
+                                                                            dm1heal_open_inventory(&state, frame, keyChampion) &&
+                                                                            dm1heal_click_slot(&state, frame, keySlot) &&
+                                                                            (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                                &state) & 0x3fffu) == keyB &&
+                                                                            dm1heal_close_inventory(&state, frame, keyChampion),
+                                                                        "ordinary inventory input retrieves Key of B for its matching lock");
+                                                                    REQUIRE(dm1fd_walk_to_square_with_test_refill(
+                                                                                &state, 9, 3, 11) &&
+                                                                            dm1fd_face_with_test_refill(&state, 3),
+                                                                        "ordinary movement returns to the north-branch Key of B lock approach");
+                                                                    unsigned char *branchDoor = &state.world.dungeon->tiles[9].squareData[
+                                                                        2 * state.world.dungeon->maps[9].height + 10];
+                                                                    int zoneX, zoneY, zoneW, zoneH;
+                                                                    REQUIRE((*branchDoor & 7u) == 4u &&
+                                                                            M11_GameView_GetD1CWallOrnamentZone(
+                                                                                &state, &zoneX, &zoneY, &zoneW, &zoneH) &&
+                                                                            click(&state, zoneX + zoneW / 2,
+                                                                                  33 + zoneY + zoneH / 2),
+                                                                        "rendered keyhole input uses the authentic Key of B at its branch door");
+                                                                    for (int tick = 0; tick < 16 && (*branchDoor & 7u); ++tick)
+                                                                        REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                                            "native Key of B door event advances");
+                                                                    REQUIRE((*branchDoor & 7u) == 0 &&
+                                                                            key_owner_count(&state, keyB) == 0 &&
+                                                                            dm1fd_input_with_test_refill(
+                                                                                &state, M12_MENU_INPUT_TURN_RIGHT) &&
+                                                                            pose(&state, 9, 3, 11, 0) &&
+                                                                            dm1fd_input_with_test_refill(
+                                                                                &state, M12_MENU_INPUT_UP) &&
+                                                                            pose(&state, 9, 3, 10, 0) &&
+                                                                            dm1fd_input_with_test_refill(
+                                                                                &state, M12_MENU_INPUT_TURN_LEFT) &&
+                                                                            dm1fd_input_with_test_refill(
+                                                                                &state, M12_MENU_INPUT_UP) &&
+                                                                            pose(&state, 9, 2, 10, 3),
+                                                                        "native lock consumes Key of B and ordinary movement enters the Wizard Eye branch");
+                                                                    int wizardX = -1, wizardY = -1;
+                                                                    int wizardMap = locate_group(&state, 79,
+                                                                        &wizardX, &wizardY, NULL);
+                                                                    fprintf(stderr,
+                                                                        "LEVEL10_KEYB branch entered at2,10; group79 map%d at%d,%d hp%u\n",
+                                                                        wizardMap, wizardX, wizardY,
+                                                                        state.world.things->groups[79].health[0]);
+                                                                    const int wizardApproaches[][2] = {
+                                                                        {wizardX - 1, wizardY}, {wizardX + 1, wizardY},
+                                                                        {wizardX, wizardY - 1}, {wizardX, wizardY + 1}
+                                                                    };
+                                                                    for (int side = 0; side < 4; ++side)
+                                                                        fprintf(stderr,
+                                                                            "LEVEL10_KEYB approach%d at%d,%d live%d terrain%d\n",
+                                                                            side, wizardApproaches[side][0],
+                                                                            wizardApproaches[side][1],
+                                                                            dm1fd_plan_square(&state, 9,
+                                                                                wizardApproaches[side][0],
+                                                                                wizardApproaches[side][1], NULL, 0),
+                                                                            dm1fd_plan_square(&state, 9,
+                                                                                wizardApproaches[side][0],
+                                                                                wizardApproaches[side][1], NULL, 1));
+                                                                    int wizardApproachPlanned =
+                                                                        dm1fd_plan_square(&state, 9, 2, 7,
+                                                                            NULL, 0);
+                                                                    int wizardApproachWalked = wizardApproachPlanned &&
+                                                                        dm1fd_walk_to_square_with_test_refill(
+                                                                            &state, 9, 2, 7);
+                                                                    int wizardApproachFaced = wizardApproachWalked &&
+                                                                        dm1fd_face_with_test_refill(&state, 1);
+                                                                    int wizardPursued = wizardApproachFaced ||
+                                                                        dm1fd_pursue_group_with_test_refill(
+                                                                            &state, 9, 79);
+                                                                    if (!wizardApproachFaced)
+                                                                        fprintf(stderr,
+                                                                            "LEVEL10_KEYB combat approach planned%d walked%d faced%d pursued%d pose%d:%d,%d,d%d group79=%d@%d,%d\n",
+                                                                            wizardApproachPlanned, wizardApproachWalked,
+                                                                            wizardApproachFaced, wizardPursued,
+                                                                            state.world.party.mapIndex,
+                                                                            state.world.party.mapX, state.world.party.mapY,
+                                                                            state.world.party.direction,
+                                                                            locate_group(&state, 79, &wizardX,
+                                                                                &wizardY, NULL), wizardX, wizardY);
+                                                                    if (wizardPursued) {
+                                                                        REQUIRE(wizardMap == 9 &&
+                                                                                dm1fd_kill_group_with_practiced_fireball(
+                                                                                    &state, frame, 9, 79) &&
+                                                                                locate_group(&state, 79, NULL,
+                                                                                    NULL, NULL) < 0 &&
+                                                                                find_floor_thing(&state, 9, 0x2853,
+                                                                                    NULL, NULL) &&
+                                                                                key_owner_count(&state, 0x2853) == 1,
+                                                                            "native Lo Ful Ir combat defeats the live Wizard Eye and drops its second original Key of B");
+                                                                        REQUIRE(dm1fd_recover_floor_item(
+                                                                                    &state, frame, 9, 0x2853) &&
+                                                                                dm1fd_inventory_has_thing(&state, 0x2853) &&
+                                                                                key_owner_count(&state, 0x2853) == 1 &&
+                                                                                dm1fd_inventory_has_thing(&state, raKey),
+                                                                            "ordinary rendered pickup and inventory input recover the second Key of B while retaining RA Key");
+                                                                        fprintf(stderr,
+                                                                            "LEVEL10_KEYB second key acquired; Door125 approach live%d terrain%d; Zoooom east tile live%d terrain%d\n",
+                                                                            dm1fd_plan_square(&state, 9, 8, 23,
+                                                                                NULL, 0),
+                                                                            dm1fd_plan_square(&state, 9, 8, 23,
+                                                                                NULL, 1),
+                                                                            dm1fd_plan_square(&state, 9, 24, 17,
+                                                                                NULL, 0),
+                                                                            dm1fd_plan_square(&state, 9, 24, 17,
+                                                                                NULL, 1));
+                                                                        puts("PASS natural Wizard Eye approach, native combat and second Key of B recovery");
+                                                                    } else {
+                                                                        fprintf(stderr,
+                                                                            "LEVEL10_KEYB live Wizard Eye remains at%d,%d; natural approach blocked at%d,%d,d%d\n",
+                                                                            wizardX, wizardY, state.world.party.mapX,
+                                                                            state.world.party.mapY,
+                                                                            state.world.party.direction);
+                                                                    }
+                                                                    puts("PASS continuous campaign to first Key of B, native lock and branch entry");
+                                                                    result = 0;
+                                                                    goto done;
+                                                                }
                                                                 static const int nwTargets[][2] = {
                                                                     {4, 2}, {3, 2}, {2, 2}, {1, 2},
                                                                     {1, 1}, {0, 1}, {0, 2}, {7, 0},

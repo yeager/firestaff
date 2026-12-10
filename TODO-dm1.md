@@ -302,6 +302,19 @@ Snake through the second Key of B, Door125 and Zoooom toward the Skeleton Key
 and central stair. Existing isolated probes are not evidence of this continuous
 route.
 
+The new `m11_dm1_pc34_campaign_level10_first_key_b_real` extends that same
+campaign through normal inventory handling of the RA Key and the first Key of B,
+then uses the rendered native keyhole and ordinary
+movement to open and enter the north branch at `(2,10)`. Group79 remains alive
+and carries its original second Key of B. It moves to `(3,7)` during the replay.
+Although the group-aware planner initially reports a path to adjacent `(2,7)`,
+ordinary pursuit from the opened branch is blocked after M11 movement reaches
+`(0,8)`; the live planner then reports no route and the pursuit helper cannot
+reconnect. The test passes only the verified first-key/branch segment and logs
+this stop; it does not claim natural Wizard Eye combat, second-key recovery,
+Door125, Zoooom or Skeleton Key completion. The existing Door125/group125 and
+second-key probes remain test-position controlled.
+
 The separate Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of
 the wall at `(9,22)`; it is not the stair used by the Green Gem sequence. With the three recruited living champions and 20 live
 groups, the ordinary group-aware planner and movement reached `(8,22)` without
