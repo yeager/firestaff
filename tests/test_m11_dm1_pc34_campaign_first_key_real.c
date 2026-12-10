@@ -268,7 +268,7 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_map5_solid_corn_real.h"
 #include "dm1_pc34_map5_descend_real.h"
 #include "dm1_pc34_floor_descend_real.h"
-static void dm1fd_report_square_route_blockers(M11_GameViewState *s,
+static int dm1fd_report_square_route_blockers(M11_GameViewState *s,
                                                 int map, int goalX, int goalY)
 {
     static const int moves[6] = {
@@ -277,7 +277,8 @@ static void dm1fd_report_square_route_blockers(M11_GameViewState *s,
     };
     struct PartyState_Compat savedParty;
     int savedPartyMapIndex;
-    if (!s || s->world.party.mapIndex != map) return;
+    int firstBlocker = -1;
+    if (!s || s->world.party.mapIndex != map) return -1;
     savedParty = s->world.party;
     savedPartyMapIndex = s->world.partyMapIndex;
     for (int step = 0; step < 256; ++step) {
@@ -307,6 +308,7 @@ static void dm1fd_report_square_route_blockers(M11_GameViewState *s,
             nextDirection = post.finalDirection;
         }
         int blocker = dm1m4_group(s, map, nextX, nextY);
+        if (blocker >= 0 && firstBlocker < 0) firstBlocker = blocker;
         if (blocker >= 0)
             fprintf(stderr,
                 "DM1 route %d:%d,%d -> %d,%d blocked by group%d type%d hp%u\n",
@@ -321,6 +323,7 @@ static void dm1fd_report_square_route_blockers(M11_GameViewState *s,
     }
     s->world.party = savedParty;
     s->world.partyMapIndex = savedPartyMapIndex;
+    return firstBlocker;
 }
 static void dm1fd_report_down_stair_blockers(M11_GameViewState *s,
                                               int fromMap, int toMap)
@@ -4759,8 +4762,147 @@ int main(void)
                 REQUIRE(dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_STRAFE_RIGHT, 2) &&
                         pose(&state, 9, 22, 16, 3) &&
                         dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_DOWN, 2) &&
-                        pose(&state, 9, 22, 18, 2) &&
-                        dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_STRAFE_LEFT, 2) &&
+                        pose(&state, 9, 22, 18, 2),
+                        "ordinary timed input reaches the southern edge of Zoooom");
+                if (getenv("FIRESTAFF_TEST_DM1_LEVEL10_ZOOOOM_SOUTH_CAMPAIGN")) {
+                    REQUIRE(dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_UP, 0) &&
+                            pose(&state, 9, 22, 19, 2),
+                            "ordinary campaign input steps off the southern Zoooom edge");
+                    fprintf(stderr, "ZOOOOM_SOUTH Door125 live%d terrain%d\n",
+                        dm1fd_plan_square(&state, 9, 8, 23, NULL, 0),
+                        dm1fd_plan_square(&state, 9, 8, 23, NULL, 1));
+                    REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 9, 8, 23) &&
+                            dm1fd_face_with_test_refill(&state, 3),
+                            "ordinary campaign movement reaches Door125 after leaving Zoooom south");
+                    unsigned char *door125 = &state.world.dungeon->tiles[9].squareData[
+                        7 * state.world.dungeon->maps[9].height + 23];
+                    REQUIRE((*door125 & 7u) == 4 &&
+                            dm1heal_click(&state, frame, 167, 81),
+                            "ordinary rendered pointer input activates Door125's button");
+                    for (int wait = 0; wait < 64 && (*door125 & 7u); ++wait)
+                        REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                            "native Door125 animation advances in the campaign");
+                    REQUIRE((*door125 & 7u) == 0 &&
+                            dm1fd_input_with_test_refill(&state, M12_MENU_INPUT_UP) &&
+                            pose(&state, 9, 7, 23, 3) &&
+                            dm1fd_input_with_test_refill(&state, M12_MENU_INPUT_UP) &&
+                            pose(&state, 9, 6, 23, 3),
+                            "ordinary campaign movement crosses Door125");
+                    for (int attempt = 0; attempt < 16 &&
+                         !dm1fd_walk_to_square_with_test_refill(&state, 9, 21, 7); ++attempt) {
+                        int blocker = dm1fd_report_square_route_blockers(&state, 9, 21, 7);
+                        int adjacent = blocker >= 0 &&
+                            dm1fd_pursue_group_with_test_refill(&state, 9, blocker);
+                        for (int wait = 0; blocker >= 0 && !adjacent && wait < 96; ++wait) {
+                            REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                "native campaign ticks allow the blocking group to approach");
+                            /* Pursuit advances the live world. A different
+                             * group can enter the route before the original
+                             * blocker becomes adjacent; select from the new
+                             * party position instead of chasing stale data. */
+                            int currentBlocker = dm1fd_report_square_route_blockers(
+                                &state, 9, 21, 7);
+                            if (currentBlocker >= 0) blocker = currentBlocker;
+                            adjacent = dm1fd_pursue_group_with_test_refill(&state, 9, blocker);
+                        }
+                        REQUIRE(adjacent && dm1fd_kill_group_with_practiced_fireball(
+                                    &state, frame, 9, blocker),
+                            "native campaign combat clears a reachable group on the perimeter after Door125");
+                    }
+                    int easternPassage = dm1fd_walk_to_square_with_test_refill(
+                        &state, 9, 21, 7);
+                    fprintf(stderr, "LEVEL10_AFTER125 easternPassage%d pose%d:%d,%d,d%d terrain%d\n",
+                        easternPassage, state.world.party.mapIndex,
+                        state.world.party.mapX, state.world.party.mapY,
+                        state.world.party.direction,
+                        dm1fd_plan_square(&state, 9, 21, 7, NULL, 1));
+                    if (!easternPassage)
+                        dm1fd_report_square_route_blockers(&state, 9, 21, 7);
+                    REQUIRE(easternPassage,
+                        "ordinary campaign movement follows the perimeter after Door125 to the eastern generator square");
+                    REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 9, 22, 7) &&
+                            dm1fd_face_with_test_refill(&state, 0),
+                        "ordinary campaign movement reaches sensor48's north-facing wall ornament");
+                    unsigned char *keyRoomWall = &state.world.dungeon->tiles[9].squareData[
+                        23 * state.world.dungeon->maps[9].height + 7];
+                    REQUIRE((*keyRoomWall & 4u) == 0 &&
+                            M11_GameView_GetD1CWallOrnamentZone(&state,
+                                &zoneX, &zoneY, &zoneW, &zoneH) &&
+                            click(&state, zoneX + zoneW / 2, 33 + zoneY + zoneH / 2),
+                        "ordinary rendered wall click activates original sensor48");
+                    for (int wait = 0; wait < 16 && !(*keyRoomWall & 4u); ++wait)
+                        REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                            "native sensor48 SET opens the Skeleton Key room");
+                    REQUIRE((*keyRoomWall & 4u) != 0 &&
+                            dm1fd_pursue_group_with_test_refill(&state, 9, 101) &&
+                            dm1fd_kill_group_with_practiced_fireball(&state, frame, 9, 101),
+                        "native campaign combat defeats original Skeleton Key carrier group101");
+                    REQUIRE(dm1fd_recover_floor_item(&state, frame, 9, 0x28a5) &&
+                            dm1fd_inventory_has_thing(&state, 0x28a5) &&
+                            key_owner_count(&state, 0x28a5) == 1,
+                        "ordinary campaign pickup recovers the original Skeleton Key exactly once");
+                    for (int attempt = 0; attempt < 16 &&
+                         !dm1fd_walk_to_square_with_test_refill(&state, 9, 20, 22); ++attempt) {
+                        int blocker = dm1fd_report_square_route_blockers(&state, 9, 20, 22);
+                        int adjacent = blocker >= 0 &&
+                            dm1fd_pursue_group_with_test_refill(&state, 9, blocker);
+                        for (int wait = 0; blocker >= 0 && !adjacent && wait < 96; ++wait) {
+                            REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                "native campaign ticks allow the blocking group to approach");
+                            /* Pursuit advances the live world. A different
+                             * group can enter the route before the original
+                             * blocker becomes adjacent; select from the new
+                             * party position instead of chasing stale data. */
+                            int currentBlocker = dm1fd_report_square_route_blockers(
+                                &state, 9, 20, 22);
+                            if (currentBlocker >= 0) blocker = currentBlocker;
+                            adjacent = dm1fd_pursue_group_with_test_refill(&state, 9, blocker);
+                        }
+                        REQUIRE(adjacent && dm1fd_kill_group_with_practiced_fireball(
+                                    &state, frame, 9, blocker),
+                            "native campaign combat clears a reachable group on the return route carrying the Skeleton Key");
+                    }
+                    int centralApproach = dm1fd_walk_to_square_with_test_refill(&state, 9, 20, 22);
+                    if (!centralApproach)
+                        dm1fd_report_square_route_blockers(&state, 9, 20, 22);
+                    REQUIRE(centralApproach &&
+                            dm1fd_face_with_test_refill(&state, 3),
+                        "ordinary campaign movement returns to the central Skeleton Key lock");
+                    int skeletonHero = -1, skeletonSlot = -1;
+                    for (int hero = 0; hero < state.world.party.championCount; ++hero)
+                        for (int slot = CHAMPION_SLOT_BACKPACK_1;
+                             slot <= CHAMPION_SLOT_BACKPACK_17; ++slot)
+                            if ((state.world.party.champions[hero].inventory[slot] & 0x3fffu) == 0x28a5) {
+                                skeletonHero = hero;
+                                skeletonSlot = slot;
+                            }
+                    REQUIRE(skeletonHero >= 0 && skeletonSlot >= 0 &&
+                            dm1heal_open_inventory(&state, frame, skeletonHero) &&
+                            dm1heal_click_slot(&state, frame, skeletonSlot) &&
+                            dm1heal_close_inventory(&state, frame, skeletonHero) &&
+                            (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x28a5,
+                        "ordinary inventory input readies the campaign's original Skeleton Key");
+                    unsigned char *centralWall = &state.world.dungeon->tiles[9].squareData[
+                        19 * state.world.dungeon->maps[9].height + 23];
+                    REQUIRE(M11_GameView_GetD1CWallOrnamentZone(&state,
+                                &zoneX, &zoneY, &zoneW, &zoneH) &&
+                            click(&state, zoneX + zoneW / 2, 33 + zoneY + zoneH / 2),
+                        "ordinary rendered keyhole input uses the campaign Skeleton Key");
+                    for (int wait = 0; wait < 16 && !(*centralWall & 4u); ++wait)
+                        REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                            "native central keyhole SET opens the stair passage");
+                    REQUIRE((*centralWall & 4u) && key_owner_count(&state, 0x28a5) == 0 &&
+                            dm1fd_walk_to_square_with_test_refill(&state, 9, 18, 23) &&
+                            dm1fd_face_with_test_refill(&state, 2) &&
+                            dm1fd_input_with_test_refill(&state, M12_MENU_INPUT_UP) &&
+                            pose(&state, 10, 18, 24, 2),
+                        "ordinary campaign movement leaves Level 10 through its central stair to Level 11");
+                    puts("PASS campaign Skeleton Key recovery, central lock and Level 11 descent");
+                    puts("PASS campaign leaves Zoooom through its southern exit");
+                    result = 0;
+                    goto done;
+                }
+                REQUIRE(dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_STRAFE_LEFT, 2) &&
                         pose(&state, 9, 24, 17, 1),
                         "tick-timed ordinary M11 movement reaches the east side of the Zoooom loop");
                 REQUIRE(dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_UP, 0) &&

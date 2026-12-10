@@ -6740,3 +6740,33 @@ References: [Greatstone PC34 map 10](http://greatstone.free.fr/dm/db_data/dm_pc_
 and ReDMCSB `MOVESENS.C` F0276 (party sensor) and F0272 (delayed SET).
 The test planner does not simulate future floor-sensor effects, so it must visit
 the portcullis plate before planning beyond the initially closed door.
+
+## 2026-12-10: campaign Zoooom south exit and Door125
+
+The same original-media campaign now steps south from `(22,18,d2)` to
+`(22,19,d2)`, walks to Door125's button approach `(8,23)`, activates its
+rendered center button, waits for the native door animation and crosses
+`(7,23)` to `(6,23,d3)`. The local original-PC34 run exited 0 after a consistent
+Debug rebuild. Registered as `m11_dm1_pc34_campaign_level10_zoooom_door125_real`.
+The earlier test-only resource refills and group125 cleanup still apply.
+Skeleton Key recovery and Level 10 completion remain open.
+
+## 2026-12-10: campaign Skeleton Key and Level 11 descent
+
+The south-exit campaign now continues from Door125 through the eastern
+perimeter with native Lo Ful Ir fights against live route blockers. It reaches
+`(21,7)`, approaches `(22,7,d0)`, clicks sensor48's wall ornament, and waits for
+the native SET to open fake wall `(23,7)`. Group101 is defeated from `(23,7)`
+with five Lo Ful Ir casts, reducing its original HP from 200 to 0. Rendered
+floor pickup and inventory input recover its original Skeleton Key `0x28a5`
+with exactly one owner.
+
+The campaign then clears live blockers on the return route, reaches the
+central keyhole from `(20,22,d3)`, readies the key through inventory input,
+consumes it at sensor47, waits for fake wall `(19,23)` to open, and walks down
+the original central stair to map10 `(18,24,d2)` (Level 11). The consistent
+Debug build and local original-PC34 run exited 0. This verifies the Skeleton Key central-stair
+Level 10 continuation under the existing earlier HP/mana refills and group125
+lethal-health cleanup; it does not prove a cheat-free campaign or whole-game
+completion. The route-blocker helper only probes copied party positions and
+restores them before actual ordinary-input movement and combat.

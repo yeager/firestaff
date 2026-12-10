@@ -356,9 +356,10 @@ The campaign defeats group78 with native Lo Ful Ir, visits party sensor294 at
 sensor295 and consumes the carried second Key of B at its rendered keyhole.
 Test-only HP/mana refills and the existing earlier group125 lethal-health
 cleanup remain in this campaign. This does not establish native group125
-combat or Level 10 completion. Next join the southern Zoooom departure to
-Door125 and the Skeleton Key route; the eastern treasure step-off alone does
-not establish that continuation.
+combat or Level 10 completion. The southern Zoooom departure, Door125, Skeleton Key recovery, central lock
+and descent to Level 11 are now joined in the original-media campaign; see
+DONE-dm1.md. Next continue the campaign from map10 `(18,24,d2)`. Native
+group125 combat and removal of earlier test setup remain separate gaps.
 
 The separate Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of
 the wall at `(9,22)`; it is not the stair used by the Green Gem sequence. With the three recruited living champions and 20 live
