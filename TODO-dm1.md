@@ -316,10 +316,24 @@ observes the original teleporter destination `(14,12)`, then walks to stair
 matches DMWeb's distinction between the Snake reset and the later Zoooom puzzle.
 References: [Greatstone PC 3.4 Level 10 map](http://greatstone.free.fr/dm/db_data/dm_pc_34/dungeon.dat/map_10.html)
 and [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/).
+After returning from the Snake stair, a natural continuation retains the
+second Key of B, defeats the live Level 9 groups on the alternate route with
+native Lo Ful Ir under test-only HP/mana refills, crosses the original fakewall
+at `(8,30)`, reaches the alternate up stair `(16,27)`, and descends back to
+Level 10 `(18,22,d2)`. This establishes a second natural Level 10 entry with
+the key retained. The approach to Door97 `(7,23)` and to the eastern Key of B
+sensor/door `(19,11)` / `(20,12)` is still not naturally reachable from that
+landing; Door125, Zoooom and Level 10 completion remain open.
+The campaign's group-aware planner and the terrain-only planner both reject
+the eastern lock approach from `(18,22)`. Door125 is a separate route: its
+focused test starts from a controlled pose, and live Wizard Eye group125 at
+`(15,21)` prevents the group-aware route to its button. The documented
+post-Door125 Skeleton Key route and Zoooom's south exit have not been joined
+to a natural campaign traversal.
 The PC34 data also has a distinct eastward Key of B lock: sensor295 at `(19,11)`
 opens door `(20,12)`. That lock, Door125 and the Zoooom path are verified only
-from controlled test positions; the campaign has not naturally reached the
-eastward lock with its second key, and Level 10 completion remains open.
+from controlled test positions beyond their natural approach, and Level 10
+completion remains open.
 
 The separate Level 9 up stair at `(17,29)` resolves to map7 `(9,23,d3)`, directly south of
 the wall at `(9,22)`; it is not the stair used by the Green Gem sequence. With the three recruited living champions and 20 live

@@ -268,6 +268,60 @@ static int locate_group(const M11_GameViewState *state, int wanted,
 #include "dm1_pc34_map5_solid_corn_real.h"
 #include "dm1_pc34_map5_descend_real.h"
 #include "dm1_pc34_floor_descend_real.h"
+static void dm1fd_report_square_route_blockers(M11_GameViewState *s,
+                                                int map, int goalX, int goalY)
+{
+    static const int moves[6] = {
+        MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD, MOVE_LEFT,
+        MOVE_TURN_RIGHT, MOVE_TURN_LEFT
+    };
+    struct PartyState_Compat savedParty;
+    int savedPartyMapIndex;
+    if (!s || s->world.party.mapIndex != map) return;
+    savedParty = s->world.party;
+    savedPartyMapIndex = s->world.partyMapIndex;
+    for (int step = 0; step < 256; ++step) {
+        int action = -1;
+        if (s->world.party.mapX == goalX && s->world.party.mapY == goalY) break;
+        if (!dm1fd_plan_square(s, map, goalX, goalY, &action, 1) ||
+            action < 0 || action >= 6) break;
+        struct PartyState_Compat nextParty = s->world.party;
+        struct MovementResult_Compat edge;
+        if (!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon, &nextParty,
+                                            moves[action], &edge) ||
+            edge.newMapIndex != map) break;
+        int nextX = edge.newMapX, nextY = edge.newMapY;
+        int nextDirection = edge.newDirection;
+        if (action < 4) {
+            nextParty.mapIndex = map;
+            nextParty.mapX = nextX;
+            nextParty.mapY = nextY;
+            nextParty.direction = nextDirection;
+            struct PostMoveResolution_Compat post;
+            if (!F0704_MOVEMENT_ResolvePostMoveEnvironment_Compat(
+                    s->world.dungeon, s->world.things, &nextParty,
+                    s->world.gameTick, &post) || post.finalMapIndex != map)
+                break;
+            nextX = post.finalMapX;
+            nextY = post.finalMapY;
+            nextDirection = post.finalDirection;
+        }
+        int blocker = dm1m4_group(s, map, nextX, nextY);
+        if (blocker >= 0)
+            fprintf(stderr,
+                "DM1 route %d:%d,%d -> %d,%d blocked by group%d type%d hp%u\n",
+                map, s->world.party.mapX, s->world.party.mapY,
+                nextX, nextY, blocker,
+                s->world.things->groups[blocker].creatureType,
+                s->world.things->groups[blocker].health[0]);
+        s->world.party.mapIndex = s->world.partyMapIndex = map;
+        s->world.party.mapX = nextX;
+        s->world.party.mapY = nextY;
+        s->world.party.direction = nextDirection;
+    }
+    s->world.party = savedParty;
+    s->world.partyMapIndex = savedPartyMapIndex;
+}
 static void dm1fd_report_down_stair_blockers(M11_GameViewState *s,
                                               int fromMap, int toMap)
 {
@@ -4582,6 +4636,252 @@ int main(void)
                                                                                 key_owner_count(&state, 0x2853) == 1,
                                                                             "ordinary stair input returns from the Snake reset landing to Level 9 with the second Key of B");
                                                                         puts("PASS second Key of B retained across the original Snake reset and return stair");
+                                                                        int door97Approach =
+                                                                            dm1fd_walk_to_square_with_test_refill(
+                                                                                &state, 8, 7, 23);
+                                                                        fprintf(stderr,
+                                                                            "LEVEL10_KEYB returned Level9 Door97 approach%d terrain%d pose%d,%d,d%d\n",
+                                                                            door97Approach,
+                                                                            dm1fd_plan_square(&state, 8, 7, 23,
+                                                                                NULL, 1),
+                                                                            state.world.party.mapX,
+                                                                            state.world.party.mapY,
+                                                                            state.world.party.direction);
+                                                                        if (!door97Approach) {
+                                                                            int blockerX = -1, blockerY = -1;
+                                                                            int blockerMap = locate_group(&state, 59,
+                                                                                &blockerX, &blockerY, NULL);
+                                                                            fprintf(stderr,
+                                                                                "LEVEL10_KEYB Door97 corridor group59 map%d at%d,%d type%d hp%u\n",
+                                                                                blockerMap, blockerX, blockerY,
+                                                                                state.world.things->groups[59].creatureType,
+                                                                                state.world.things->groups[59].health[0]);
+                                                                            if (blockerMap == 8 &&
+                                                                                dm1fd_pursue_group_with_test_refill(
+                                                                                    &state, 8, 59)) {
+                                                                                REQUIRE(dm1fd_kill_group_with_practiced_fireball(
+                                                                                            &state, frame, 8, 59) &&
+                                                                                        locate_group(&state, 59, NULL,
+                                                                                            NULL, NULL) < 0,
+                                                                                    "native Level 9 Lo Ful Ir combat clears live corridor group59");
+                                                                                door97Approach =
+                                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                                        &state, 8, 7, 23);
+                                                                                fprintf(stderr,
+                                                                                    "LEVEL10_KEYB Door97 approach after group59 combat%d pose%d,%d,d%d\n",
+                                                                                    door97Approach,
+                                                                                    state.world.party.mapX,
+                                                                                    state.world.party.mapY,
+                                                                                    state.world.party.direction);
+                                                                            }
+                                                                            if (!door97Approach) {
+                                                                                int rusterX = -1, rusterY = -1;
+                                                                                int rusterMap = locate_group(&state, 57,
+                                                                                    &rusterX, &rusterY, NULL);
+                                                                                fprintf(stderr,
+                                                                                    "LEVEL10_KEYB Door97 corridor group57 map%d at%d,%d type%d hp%u\n",
+                                                                                    rusterMap, rusterX, rusterY,
+                                                                                    state.world.things->groups[57].creatureType,
+                                                                                    state.world.things->groups[57].health[0]);
+                                                                                if (rusterMap == 8 &&
+                                                                                    dm1fd_pursue_group_with_test_refill(
+                                                                                        &state, 8, 57)) {
+                                                                                    REQUIRE(dm1fd_kill_group_with_practiced_fireball(
+                                                                                                &state, frame, 8, 57) &&
+                                                                                            locate_group(&state, 57, NULL,
+                                                                                                NULL, NULL) < 0,
+                                                                                        "native Level 9 Lo Ful Ir combat clears live corridor group57");
+                                                                                    door97Approach =
+                                                                                        dm1fd_walk_to_square_with_test_refill(
+                                                                                            &state, 8, 7, 23);
+                                                                                    fprintf(stderr,
+                                                                                        "LEVEL10_KEYB Door97 approach after group57 combat%d pose%d,%d,d%d\n",
+                                                                                        door97Approach,
+                                                                                        state.world.party.mapX,
+                                                                                        state.world.party.mapY,
+                                                                                        state.world.party.direction);
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                        if (door97Approach &&
+                                                                            dm1fd_face_with_test_refill(&state, 1) &&
+                                                                            click(&state, 167, 81)) {
+                                                                            unsigned char *door97 =
+                                                                                &state.world.dungeon->tiles[8].squareData[
+                                                                                    8 * state.world.dungeon->maps[8].height + 23];
+                                                                            for (int tick = 0; tick < 64 &&
+                                                                                 (*door97 & 7u); ++tick)
+                                                                                REQUIRE(dm1fd_test_refill_idle_tick(
+                                                                                            &state),
+                                                                                    "native Level 9 Door97 button event advances");
+                                                                            if ((*door97 & 7u) == 0u) {
+                                                                                puts("PASS returned Level9 campaign opens original Door97 with its rendered button");
+                                                                                (void)dm1fd_walk_to_square_with_test_refill(
+                                                                                    &state, 8, 10, 23);
+                                                                            }
+                                                                        }
+                                                                        if (!door97Approach)
+                                                                            dm1fd_report_square_route_blockers(
+                                                                                &state, 8, 7, 23);
+                                                                        int altStairDirection = 0;
+                                                                        int altStairApproach =
+                                                                            dm1fd_walk_to_square_with_test_refill(
+                                                                                &state, 8, 16, 28);
+                                                                        fprintf(stderr,
+                                                                            "LEVEL10_KEYB Level9 alternate stair approach%d plans%d/%d pose%d:%d,%d,d%d\n",
+                                                                            altStairApproach,
+                                                                            dm1fd_plan_square(&state, 8, 16, 28,
+                                                                                NULL, 0),
+                                                                            dm1fd_plan_square(&state, 8, 16, 28,
+                                                                                NULL, 1),
+                                                                            state.world.party.mapIndex,
+                                                                            state.world.party.mapX,
+                                                                            state.world.party.mapY,
+                                                                            state.world.party.direction);
+                                                                        if (!altStairApproach &&
+                                                                            locate_group(&state, 73,
+                                                                                NULL, NULL, NULL) == 8) {
+                                                                            int pursued =
+                                                                                dm1fd_pursue_group_with_test_refill(
+                                                                                    &state, 8, 73);
+                                                                            fprintf(stderr,
+                                                                                "LEVEL10_KEYB group73 Ruster pursuit%d pose%d,%d,d%d\n",
+                                                                                pursued,
+                                                                                state.world.party.mapX,
+                                                                                state.world.party.mapY,
+                                                                                state.world.party.direction);
+                                                                            if (pursued) {
+                                                                                REQUIRE(dm1fd_kill_group_with_practiced_fireball(
+                                                                                            &state, frame, 8, 73) &&
+                                                                                        locate_group(&state, 73,
+                                                                                            NULL, NULL, NULL) < 0,
+                                                                                    "native Level 9 combat clears group73 guarding the alternate stair route");
+                                                                                int crossedEntryWall =
+                                                                                    dm1fd_walk_to_square_with_test_refill(
+                                                                                        &state, 8, 8, 31);
+                                                                                fprintf(stderr,
+                                                                                    "LEVEL10_KEYB entry fakewall route%d pose%d,%d,d%d tile%02x\n",
+                                                                                    crossedEntryWall,
+                                                                                    state.world.party.mapX,
+                                                                                    state.world.party.mapY,
+                                                                                    state.world.party.direction,
+                                                                                    state.world.dungeon->tiles[8].squareData[
+                                                                                        8 * state.world.dungeon->maps[8].height + 30]);
+                                                                                static const int stairApproaches[][3] = {
+                                                                                    {16, 28, 0}, {16, 26, 2},
+                                                                                    {15, 27, 1}, {17, 27, 3}
+                                                                                };
+                                                                                altStairApproach = 0;
+                                                                                for (size_t side = 0;
+                                                                                     side < sizeof(stairApproaches) /
+                                                                                                sizeof(stairApproaches[0]);
+                                                                                     ++side) {
+                                                                                    int sx = stairApproaches[side][0];
+                                                                                    int sy = stairApproaches[side][1];
+                                                                                    int terrain = dm1fd_plan_square(
+                                                                                        &state, 8, sx, sy,
+                                                                                        NULL, 1);
+                                                                                    int live = dm1fd_plan_square(
+                                                                                        &state, 8, sx, sy,
+                                                                                        NULL, 0);
+                                                                                    fprintf(stderr,
+                                                                                        "LEVEL10_KEYB stair approach %d,%d terrain%d live%d tile%02x\n",
+                                                                                        sx, sy, terrain, live,
+                                                                                        state.world.dungeon->tiles[8].squareData[
+                                                                                            sx * state.world.dungeon->maps[8].height + sy]);
+                                                                                    if (dm1fd_walk_to_square_with_test_refill(
+                                                                                            &state, 8, sx, sy)) {
+                                                                                        altStairApproach = 1;
+                                                                                        altStairDirection = stairApproaches[side][2];
+                                                                                        break;
+                                                                                    }
+                                                                                }
+                                                                                fprintf(stderr,
+                                                                                    "LEVEL10_KEYB alternate stair after group73 approach%d pose%d,%d,d%d\n",
+                                                                                    altStairApproach,
+                                                                                    state.world.party.mapX,
+                                                                                    state.world.party.mapY,
+                                                                                    state.world.party.direction);
+                                                                                REQUIRE(altStairApproach,
+                                                                                    "native group73 combat and ordinary movement reach the alternate stair approach");
+                                                                            }
+                                                                        }
+                                                                        if (altStairApproach) {
+                                                                            REQUIRE(dm1fd_face_with_test_refill(
+                                                                                        &state, altStairDirection) &&
+                                                                                    dm1fd_input_with_test_refill(
+                                                                                        &state, M12_MENU_INPUT_UP) &&
+                                                                                    pose(&state, 9, 18, 22, 2) &&
+                                                                                    key_owner_count(&state, 0x2853) == 1,
+                                                                                "ordinary stair input enters Level 10 with the second Key of B retained");
+                                                                            puts("PASS natural Level9 alternate stair entry retains the second Key of B");
+                                                                            int eastLockTerrain = dm1fd_plan_square(
+                                                                                &state, 9, 19, 12, NULL, 1);
+                                                                            int eastLockLive = dm1fd_plan_square(
+                                                                                &state, 9, 19, 12, NULL, 0);
+                                                                            int eastLockApproach =
+                                                                                dm1fd_walk_to_square_with_test_refill(
+                                                                                    &state, 9, 19, 12) &&
+                                                                                dm1fd_face_with_test_refill(
+                                                                                    &state, 0);
+                                                                            fprintf(stderr,
+                                                                                "LEVEL10_KEYB natural east keyhole approach%d pose%d:%d,%d,d%d\n",
+                                                                                eastLockApproach,
+                                                                                state.world.party.mapIndex,
+                                                                                state.world.party.mapX,
+                                                                                state.world.party.mapY,
+                                                                                state.world.party.direction);
+                                                                            if (eastLockApproach) {
+                                                                                int keyHero = -1, keySlot = -1;
+                                                                                for (int hero = 0;
+                                                                                     hero < state.world.party.championCount;
+                                                                                     ++hero)
+                                                                                    for (int slot = CHAMPION_SLOT_BACKPACK_1;
+                                                                                         slot <= CHAMPION_SLOT_BACKPACK_17;
+                                                                                         ++slot)
+                                                                                        if ((state.world.party.champions[hero].inventory[slot] &
+                                                                                             0x3fffu) == 0x2853) {
+                                                                                            keyHero = hero;
+                                                                                            keySlot = slot;
+                                                                                        }
+                                                                                REQUIRE(keyHero >= 0 && keySlot >= 0 &&
+                                                                                        dm1heal_open_inventory(&state,
+                                                                                            frame, keyHero) &&
+                                                                                        dm1heal_click_slot(&state,
+                                                                                            frame, keySlot) &&
+                                                                                        (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                                            &state) & 0x3fffu) == 0x2853 &&
+                                                                                        dm1heal_close_inventory(&state,
+                                                                                            frame, keyHero),
+                                                                                    "ordinary inventory input readies the second Key of B for the eastward lock");
+                                                                                unsigned char *eastKeyDoor =
+                                                                                    &state.world.dungeon->tiles[9].squareData[
+                                                                                        20 * state.world.dungeon->maps[9].height + 12];
+                                                                                REQUIRE((*eastKeyDoor & 7u) == 4u &&
+                                                                                        M11_GameView_GetD1CWallOrnamentZone(
+                                                                                            &state, &zoneX, &zoneY,
+                                                                                            &zoneW, &zoneH) &&
+                                                                                        click(&state,
+                                                                                            zoneX + zoneW / 2,
+                                                                                            33 + zoneY + zoneH / 2),
+                                                                                    "rendered wall lock sensor295 uses the second Key of B");
+                                                                                for (int tick = 0; tick < 16 &&
+                                                                                     (*eastKeyDoor & 7u); ++tick)
+                                                                                    REQUIRE(dm1fd_test_refill_idle_tick(
+                                                                                                &state),
+                                                                                        "native east Key of B door event advances");
+                                                                                REQUIRE((*eastKeyDoor & 7u) == 0u &&
+                                                                                        key_owner_count(&state, 0x2853) == 0 &&
+                                                                                        dm1fd_input_with_test_refill(
+                                                                                            &state,
+                                                                                            M12_MENU_INPUT_TURN_RIGHT) &&
+                                                                                        dm1fd_input_with_test_refill(
+                                                                                            &state, M12_MENU_INPUT_UP) &&
+                                                                                        pose(&state, 9, 20, 12, 1),
+                                                                                    "ordinary M11 movement crosses the eastward second Key of B door");
+                                                                                puts("PASS natural second Key of B east door entry");
+                                                                            }
+                                                                        }
                                                                         puts("PASS natural Wizard Eye approach, native combat and second Key of B recovery");
                                                                     } else {
                                                                         fprintf(stderr,
