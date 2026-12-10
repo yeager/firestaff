@@ -386,6 +386,23 @@ int csb_v1_csbwin_viewport_floor_decoration_draw(
     const CSB_V1_DungeonData *dungeon, int level, uint16_t graphic_ordinal,
     uint8_t relative_cell, CSB_V1_CSBWinFloorDecorationDraw *out_draw);
 
+/* ReDMCSB MEDIA008/G20E F0108: Atari ST's G0195 maps every FloorDecoration
+ * TOC coordinate set to G0206 set 0. The TOC still selects the native bitmap
+ * base and G0191 view increment. */
+int csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
+    const CSB_V1_CSBWinViewportLayout022e *layout,
+    const CSB_V1_DungeonData *dungeon, int level, uint16_t graphic_ordinal,
+    uint8_t relative_cell, CSB_V1_CSBWinFloorDecorationDraw *out_draw);
+
+/* Apply one resolved native F0108 bitmap to the Atari 320x200 indexed page.
+ * Source pixels are already expanded to pixels by the Atari ST asset loader;
+ * C10 is transparent and the descriptor's right-side mirror is source-exact. */
+int csb_v1_csbwin_viewport_floor_decoration_blit(
+    const CSB_V1_CSBWinFloorDecorationDraw *draw,
+    const uint8_t *source_pixels, uint16_t source_width,
+    uint16_t source_height, uint8_t transparent_color,
+    uint8_t *frame, int frame_width, int frame_height);
+
 /* Viewport.cpp:2281-2289, 2378-2404. Builds the static track/frame commands
  * that surround a door panel at its native lane. F3L1/F3R1 only carry their
  * side frame; F1/F2 lateral lanes only carry tracks. */

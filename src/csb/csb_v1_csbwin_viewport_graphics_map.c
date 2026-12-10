@@ -515,6 +515,98 @@ int csb_v1_csbwin_viewport_floor_decoration_draw(
     return 1;
 }
 
+int csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
+    const CSB_V1_CSBWinViewportLayout022e *layout,
+    const CSB_V1_DungeonData *dungeon, int level, uint16_t graphic_ordinal,
+    uint8_t relative_cell, CSB_V1_CSBWinFloorDecorationDraw *out_draw)
+{
+    uint8_t toc_index;
+    const CSB_V1_CSBWinFloorDecorationDescriptor *descriptor;
+
+    if (!out_draw) return 0;
+    memset(out_draw, 0, sizeof(*out_draw));
+    if (!layout || !layout->valid || !dungeon || dungeon->square_bytes != 1 ||
+        level < 0 || level >= dungeon->level_count || graphic_ordinal == 0u ||
+        (graphic_ordinal & UINT16_C(0xc000)) != 0u || relative_cell >= 9u ||
+        graphic_ordinal > (uint16_t)dungeon->map_floor_ornament_count[level]) {
+        return 0;
+    }
+    toc_index = dungeon->map_floor_ornament_indices[level][graphic_ordinal - 1u];
+    if (toc_index >= CSB_V1_CSBWIN_LAYOUT_022E_FLOOR_DECORATION_TYPE_COUNT)
+        return 0;
+
+    /* ReDMCSB DUNVIEW.C G0195 sets all nine Atari floor-ornament coordinate
+     * set indices to zero. Do not select layout->floor_decoration_type here;
+     * that is the distinct CSBWin/non-Atari TOC path. */
+    descriptor = &layout->floor_decoration_descriptors[0][relative_cell];
+    if (descriptor->x1 > descriptor->x2 || descriptor->y1 > descriptor->y2 ||
+        descriptor->y2 >= 200u || descriptor->source_stride == 0u ||
+        descriptor->source_height == 0u ||
+        (unsigned int)(descriptor->x2 - descriptor->x1 + 1u) !=
+            (unsigned int)descriptor->source_stride * 2u ||
+        (unsigned int)(descriptor->y2 - descriptor->y1 + 1u) !=
+            descriptor->source_height) return 0;
+
+    out_draw->graphic_index = (uint16_t)(247u + 6u * (unsigned int)toc_index +
+        layout->relative_cell_graphic_increment[relative_cell]);
+    out_draw->mirrored = relative_cell == 2u || relative_cell == 5u ||
+        relative_cell == 8u;
+    out_draw->projection = *descriptor;
+    out_draw->valid = 1;
+    return 1;
+}
+
+int csb_v1_csbwin_viewport_floor_decoration_blit(
+    const CSB_V1_CSBWinFloorDecorationDraw *draw,
+    const uint8_t *source_pixels, uint16_t source_width,
+    uint16_t source_height, uint8_t transparent_color,
+    uint8_t *frame, int frame_width, int frame_height)
+{
+    int zone_width;
+    int zone_height;
+    int x;
+    int y;
+
+    if (!draw || !draw->valid || !source_pixels || source_width == 0u ||
+        source_height == 0u || !frame || frame_width <= 0 ||
+        frame_height <= 0) return 0;
+    zone_width = (int)draw->projection.x2 -
+                 (int)draw->projection.x1 + 1;
+    zone_height = (int)draw->projection.y2 -
+                  (int)draw->projection.y1 + 1;
+    /* ReDMCSB MEDIA008 F0132 uses this exact native bitmap extent. G0206's
+     * ByteWidth is half the expanded indexed-pixel width; Height is the
+     * bitmap row count. The zone clips and locates that source, it does not
+     * scale it. */
+    if (zone_width <= 0 || zone_height <= 0 ||
+        draw->projection.x1 >= frame_width ||
+        draw->projection.y1 >= frame_height ||
+        (int)draw->projection.x1 + zone_width <= 0 ||
+        (int)draw->projection.y1 + zone_height <= 0 ||
+        zone_width != (int)source_width ||
+        zone_height != (int)source_height ||
+        zone_width != (int)draw->projection.source_stride * 2 ||
+        zone_height != (int)draw->projection.source_height ||
+        draw->projection.source_stride == 0u ||
+        draw->projection.source_height == 0u) return 0;
+    for (y = 0; y < zone_height; ++y) {
+        const int destination_y = (int)draw->projection.y1 + y;
+        if (destination_y < 0 || destination_y >= frame_height) continue;
+        for (x = 0; x < zone_width; ++x) {
+            const int destination_x = (int)draw->projection.x1 + x;
+            const int source_pixel_x = draw->mirrored
+                ? (int)source_width - 1 - x : x;
+            const uint8_t pixel = source_pixels[
+                (size_t)y * (size_t)source_width + (size_t)source_pixel_x];
+            if (destination_x < 0 || destination_x >= frame_width ||
+                pixel == transparent_color) continue;
+            frame[(size_t)destination_y * (size_t)frame_width +
+                  (size_t)destination_x] = pixel & 0x0fu;
+        }
+    }
+    return 1;
+}
+
 int csb_v1_csbwin_viewport_layout_022e_read_graphics_dat(
     const char *graphics_dat_path, CSB_V1_CSBWinViewportLayout022e *out_layout)
 {

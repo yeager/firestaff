@@ -9,6 +9,7 @@
 #include "csb_v1_csbwin_viewport_graphics_map.h"
 #include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
 #include "csb_v1_boot.h"
+#include "asset_loader_m11.h"
 
 static int failures;
 
@@ -167,12 +168,69 @@ static void check_real_objdesc(const char *path)
     csb_atari_st_graphics_loader_close(&loader);
 }
 
+static void check_real_floor_decoration_pixels(
+    M11_AssetLoader *asset_loader,
+    const CSB_V1_CSBWinFloorDecorationDraw *draw,
+    unsigned *resolved_count, unsigned *opaque_count)
+{
+    const M11_AssetSlot *asset;
+    uint8_t frame[320u * 200u];
+    unsigned opaque_pixels = 0u;
+    unsigned changed_pixels = 0u;
+    unsigned y;
+
+    CHECK(draw && draw->valid && draw->graphic_index >= 247u &&
+          draw->projection.source_stride != 0u &&
+          draw->projection.source_height != 0u);
+    if (!draw || !draw->valid) return;
+    asset = M11_AssetLoader_Load(asset_loader, draw->graphic_index);
+    CHECK(asset && asset->loaded && asset->pixels);
+    if (!asset || !asset->loaded || !asset->pixels) return;
+    memset(frame, 0xee, sizeof(frame));
+    if (!csb_v1_csbwin_viewport_floor_decoration_blit(
+            draw, asset->pixels, asset->width, asset->height,
+            10u, frame, 320, 200)) {
+        fprintf(stderr,
+                "F0108 blit rejected graphic=%u source=%ux%u stride=%u height=%u zone=%u,%u-%u,%u mirror=%d\n",
+                draw->graphic_index, asset->width, asset->height,
+                draw->projection.source_stride,
+                draw->projection.source_height,
+                draw->projection.x1, draw->projection.y1,
+                draw->projection.x2, draw->projection.y2, draw->mirrored);
+        CHECK(0);
+    }
+    ++*resolved_count;
+    for (y = 0u; y < 200u; ++y) {
+        unsigned x;
+        for (x = 0u; x < 320u; ++x) {
+            const int inside = x >= draw->projection.x1 &&
+                x <= draw->projection.x2 && y >= draw->projection.y1 &&
+                y <= draw->projection.y2;
+            if (!inside) {
+                CHECK(frame[y * 320u + x] == 0xeeu);
+            } else if (frame[y * 320u + x] != 0xeeu) {
+                ++changed_pixels;
+            }
+        }
+    }
+    for (y = 0u; y < (unsigned)asset->width * asset->height; ++y) {
+        if (asset->pixels[y] != 10u) ++opaque_pixels;
+    }
+    if (opaque_pixels != 0u) {
+        ++*opaque_count;
+        CHECK(changed_pixels != 0u);
+    }
+}
+
 static void check_real_floor_decorations(const char *graphics_path,
                                          const char *dungeon_path)
 {
     CSB_V1_CSBWinViewportLayout022e layout;
     CSB_V1_DungeonData dungeon;
+    M11_AssetLoader asset_loader;
     int level;
+    unsigned resolved_count = 0u;
+    unsigned opaque_count = 0u;
 
     if (!graphics_path || !graphics_path[0] || !dungeon_path || !dungeon_path[0])
         return;
@@ -180,7 +238,9 @@ static void check_real_floor_decorations(const char *graphics_path,
     CHECK(csb_v1_csbwin_viewport_layout_022e_read_graphics_dat(
         graphics_path, &layout));
     CHECK(csb_v1_dungeon_load_from_file(&dungeon, dungeon_path) == 0);
-    if (!layout.valid || dungeon.square_bytes != 1) {
+    if (!layout.valid || dungeon.square_bytes != 1 ||
+        !M11_AssetLoader_InitCsbAtariStFromFile(
+            &asset_loader, graphics_path)) {
         csb_v1_dungeon_free(&dungeon);
         return;
     }
@@ -191,15 +251,65 @@ static void check_real_floor_decorations(const char *graphics_path,
             uint8_t relative_cell;
             CSB_V1_CSBWinFloorDecorationDraw draw;
             for (relative_cell = 0u; relative_cell < 9u; ++relative_cell) {
-                CHECK(csb_v1_csbwin_viewport_floor_decoration_draw(
+                CHECK(csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
                     &layout, &dungeon, level, (uint16_t)ordinal,
                     relative_cell, &draw));
-                CHECK(draw.valid && draw.graphic_index >= 247u &&
-                      draw.projection.source_stride != 0u &&
-                      draw.projection.source_height != 0u);
+                if (draw.valid) check_real_floor_decoration_pixels(
+                    &asset_loader, &draw, &resolved_count, &opaque_count);
             }
         }
     }
+    /* Some authentic CSB files contain no map-local floor-ornament TOC even
+     * though their original Atari graphics bank still owns F0108's complete
+     * type/position matrix. Exercise G0195 coordinate set 0 and G0191's nine
+     * source bitmap increments with the real decoded Atari art. */
+    if (resolved_count == 0u) {
+        uint8_t relative_cell;
+        for (relative_cell = 0u; relative_cell < 9u; ++relative_cell) {
+            CSB_V1_CSBWinFloorDecorationDraw draw;
+            memset(&draw, 0, sizeof(draw));
+            draw.valid = 1;
+            draw.graphic_index = (uint16_t)(247u +
+                layout.relative_cell_graphic_increment[relative_cell]);
+            draw.mirrored = relative_cell == 2u || relative_cell == 5u ||
+                            relative_cell == 8u;
+            draw.projection = layout.floor_decoration_descriptors[0][relative_cell];
+            check_real_floor_decoration_pixels(
+                &asset_loader, &draw, &resolved_count, &opaque_count);
+        }
+    }
+    if (dungeon.level_count > 0) {
+        const int saved_count = dungeon.map_floor_ornament_count[0];
+        const uint8_t saved_toc = dungeon.map_floor_ornament_indices[0][0];
+        static const uint8_t cells[] = {0u, 2u};
+        size_t cell_index;
+        /* G0195's Atari CSB mapping must keep TOC entry 1 on coordinate set 0.
+         * Its D3L and D3R source art both resolve to graphic 253; D3R mirrors. */
+        dungeon.map_floor_ornament_count[0] = 1;
+        dungeon.map_floor_ornament_indices[0][0] = 1u;
+        for (cell_index = 0u; cell_index < sizeof(cells); ++cell_index) {
+            CSB_V1_CSBWinFloorDecorationDraw draw;
+            const uint8_t cell = cells[cell_index];
+            CHECK(csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
+                &layout, &dungeon, 0, 1u, cell, &draw));
+            CHECK(draw.valid && draw.graphic_index == 253u &&
+                  draw.mirrored == (cell == 2u) &&
+                  memcmp(&draw.projection,
+                         &layout.floor_decoration_descriptors[0][cell],
+                         sizeof(draw.projection)) == 0);
+            if (draw.valid) check_real_floor_decoration_pixels(
+                &asset_loader, &draw, &resolved_count, &opaque_count);
+        }
+        dungeon.map_floor_ornament_count[0] = saved_count;
+        dungeon.map_floor_ornament_indices[0][0] = saved_toc;
+    }
+    CHECK(resolved_count > 0u);
+    CHECK(opaque_count > 0u);
+    if (resolved_count != 0u) {
+        printf("CSB Atari F0108 real-media draws=%u opaque=%u\n",
+               resolved_count, opaque_count);
+    }
+    M11_AssetLoader_Shutdown(&asset_loader);
     csb_v1_dungeon_free(&dungeon);
 }
 

@@ -64,6 +64,7 @@
 #include "csb_v1_csbwin_objdesc_022f.h"
 #include "csb_v1_atari_hud_bar_graphs.h"
 #include "csb_v1_csbwin_planar_bitmap.h"
+#include "csb_v1_csbwin_viewport_graphics_map.h"
 #include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
 #include "csb_v1_audio_runtime_pc34_compat.h"
 #include "csb_v1_atari_st_animation_assets.h"
@@ -7836,6 +7837,82 @@ static int m11_csb_atari_st_draw_wall_ornament(
     return 1;
 }
 
+/* ReDMCSB DUNVIEW.C F0108 resolves the current square's M558 ordinal,
+ * selects M616 + G0191[view], and clips the native bitmap through the
+ * matching C1500/G0206 floor zone with C10 transparency.  Atari's GRAPHICS.DAT
+ * item 558 carries those floor-zone descriptors; use them here instead of
+ * borrowing the PC34 viewport rectangles. */
+static int m11_csb_atari_st_draw_floor_ornament(
+    M11_GameViewState *state, const CSB_V1_DungeonData *dungeon,
+    const CSB_V1_RuntimeProfile *runtime,
+    const CSB_V1_CSBWinViewportLayout022e *layout, uint8_t *frame,
+    int frame_width, int frame_height, int forward, int right)
+{
+    const CSB_V1_BootProfile *profile;
+    CSB_V1_CSBWinFloorDecorationDraw draw;
+    const M11_AssetSlot *asset;
+    int relative_cell;
+    int ordinal;
+
+    if (!state || !dungeon || !runtime || !layout || !frame ||
+        frame_width <= 0 || frame_height <= 0 ||
+        !(profile = (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        return 0;
+    }
+    /* Atari ST MEDIA020's F0108/G0191 table has exactly nine floor views:
+     * D3L/C/R through D1L/C/R. F3L2/F3R2/F0 are static-edge routes and have
+     * no ordinary floor-ornament slot in this layout. */
+    if (forward < 1 || forward > 3 || right < -1 || right > 1) return 1;
+    ordinal = csb_v1_boot_floor_ornament_ordinal_pc34(
+        profile, forward, right);
+    if (ordinal <= 0) return 1;
+
+    /* F0108's native floor order is D3L/C/R, D2L/C/R, D1L/C/R. */
+    relative_cell = (3 - forward) * 3 + right + 1;
+    if (relative_cell < 0 || relative_cell >= 9 ||
+        !csb_v1_csbwin_viewport_floor_decoration_draw_atari_st(
+            layout, dungeon, runtime->current_level, (uint16_t)ordinal,
+            (uint8_t)relative_cell, &draw) || !draw.valid) {
+        return 0;
+    }
+    if (!m11_csb_install_runtime_source_graphic(
+            state, draw.graphic_index)) return 0;
+    asset = M11_AssetLoader_Load(&state->assetLoader, draw.graphic_index);
+    if (!asset || !asset->loaded || !asset->pixels ||
+        asset->width == 0u || asset->height == 0u) return 0;
+
+    if (!csb_v1_csbwin_viewport_floor_decoration_blit(
+            &draw, asset->pixels, asset->width, asset->height, 10u,
+            frame, frame_width, frame_height)) {
+        if (state->debugMovementTraceEnabled) {
+            const int zone_width = (int)draw.projection.x2 -
+                                   (int)draw.projection.x1 + 1;
+            const int zone_height = (int)draw.projection.y2 -
+                                    (int)draw.projection.y1 + 1;
+            fprintf(stderr,
+                "firestaff: viewport game=csb platform=atari "
+                "pass=f0108-floor-ornament stage=source-mismatch "
+                "graphic=%u ordinal=%d view=%d asset=%ux%u zone=%dx%d "
+                "status=rejected\n",
+                (unsigned)draw.graphic_index, ordinal, relative_cell,
+                asset->width, asset->height, zone_width, zone_height);
+        }
+        return 0;
+    }
+    if (state->debugMovementTraceEnabled) {
+        fprintf(stderr,
+            "firestaff: viewport game=csb platform=atari "
+            "pass=f0108-floor-ornament map=%d forward=%d side=%d "
+            "view=%d ordinal=%d graphic=%u mirrored=%d "
+            "bbox=%u,%u-%u,%u status=ok\n",
+            runtime->current_level, forward, right, relative_cell, ordinal,
+            (unsigned)draw.graphic_index, draw.mirrored,
+            draw.projection.x1, draw.projection.y1,
+            draw.projection.x2, draw.projection.y2);
+    }
+    return 1;
+}
+
 static int m11_csb_atari_st_draw_scheduled_cell(
     M11_GameViewState *state, const CSB_V1_DungeonData *dungeon,
     const CSB_V1_RuntimeProfile *runtime, uint8_t *viewport,
@@ -8227,6 +8304,11 @@ static int m11_csb_present_atari_st_runtime_viewport(
                 !m11_csb_blit_atari_st_viewport_graphic(
                     state, graphic, mirrored, &layout.floor_pit_rectangles[rect],
                     viewport, VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
+            if (!m11_csb_atari_st_draw_floor_ornament(
+                    state, dungeon, &profile->runtime, &layout, viewport,
+                    VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
+                    wall_locations[draw->wall].forward,
+                    wall_locations[draw->wall].right)) return 0;
             if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                     state, dungeon, &profile->runtime, viewport,
                     source_function, 0u) < 0) return 0;
@@ -8244,6 +8326,11 @@ static int m11_csb_present_atari_st_runtime_viewport(
                 !m11_csb_blit_atari_st_viewport_graphic(
                     state, graphic, mirrored, projection, viewport,
                     VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
+            if (!m11_csb_atari_st_draw_floor_ornament(
+                    state, dungeon, &profile->runtime, &layout, viewport,
+                    VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
+                    wall_locations[draw->wall].forward,
+                    wall_locations[draw->wall].right)) return 0;
             if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                     state, dungeon, &profile->runtime, viewport,
                     source_function, 0u) < 0) return 0;
@@ -8267,6 +8354,13 @@ static int m11_csb_present_atari_st_runtime_viewport(
             if (!m11_csb_door_panel_family_for_wall(draw->wall, &family)) {
                 continue;
             }
+            /* ReDMCSB DUNVIEW.C F0676/F0677 draws F0108 before the door's
+             * pass-1 F0115 partition, then paints the door and pass 2. */
+            if (!m11_csb_atari_st_draw_floor_ornament(
+                    state, dungeon, &profile->runtime, &layout, viewport,
+                    VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
+                    wall_locations[draw->wall].forward,
+                    wall_locations[draw->wall].right)) return 0;
             if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                     state, dungeon, &profile->runtime, viewport,
                     source_function, 1u) < 0) return 0;
@@ -8373,6 +8467,11 @@ static int m11_csb_present_atari_st_runtime_viewport(
                 (uint8_t)raw_square)) {
             /* Open, corridor, teleporter and side-door/stairs cells reach
              * F0115 without a stone wall bitmap. */
+            if (!m11_csb_atari_st_draw_floor_ornament(
+                    state, dungeon, &profile->runtime, &layout, viewport,
+                    VIEWPORT_WIDTH, VIEWPORT_HEIGHT,
+                    wall_locations[draw->wall].forward,
+                    wall_locations[draw->wall].right)) return 0;
             if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                     state, dungeon, &profile->runtime, viewport,
                     source_function, 0u) < 0) return 0;
