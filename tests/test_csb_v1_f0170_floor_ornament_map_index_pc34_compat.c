@@ -54,10 +54,24 @@ int main(void)
         csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(1), 0);
     expect_ordinal("G0191 D3L native variant increment",
         csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(2), 0);
+    expect_ordinal("G0191 D3C native variant increment",
+        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(3), 1);
     expect_ordinal("G0191 D3R native variant increment",
-        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(3), 0);
+        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(4), 0);
+    expect_ordinal("G0191 D2L native variant increment",
+        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(5), 2);
+    expect_ordinal("G0191 D2C native variant increment",
+        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(6), 3);
+    expect_ordinal("G0191 D2R native variant increment",
+        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(7), 2);
+    expect_ordinal("G0191 D1L native variant increment",
+        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(8), 4);
+    expect_ordinal("G0191 D1C native variant increment",
+        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(9), 5);
+    expect_ordinal("G0191 D1R native variant increment",
+        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(10), 4);
     expect_ordinal("G0191 variant resolver rejects an unknown view slot",
-        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(4), -1);
+        csb_v1_viewport_f0172_floor_ornament_variant_offset_pc34(11), -1);
 
     if (failures != 0) {
         printf("FAIL csb_v1_f0170_floor_ornament_map_index_pc34_compat: %d failures\n",
