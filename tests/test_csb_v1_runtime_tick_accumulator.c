@@ -4144,6 +4144,38 @@ static void test_csb_f0216_natural_projectile_source_adapter(void)
               receipt.impactAttack == 1 && receipt.poisonAttack == 80 &&
               rng.seed == 0x216u,
           "CSB F20E MEDIA020 poison bolt retains its legacy return");
+    projectile.projectileSubtype = PROJECTILE_SUBTYPE_LIGHTNING_BOLT;
+    projectile.kineticEnergy = 73;
+    projectile.attack = 200;
+    projectile.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+    projectile.reserved1 = 0xff82;
+    rng.seed = 0x216u;
+    expected_seed = rng.seed;
+    attack = test_source_random(&expected_seed, 16);
+    attack += test_source_random(&expected_seed, 16) + 10;
+    attack *= 5; /* F20E MEDIA029 launcher-associated C15 Thing. */
+    attack = ((attack + projectile.kineticEnergy) >> 4) + 1;
+    attack += test_source_random(&expected_seed, (attack >> 1) + 1);
+    attack += test_source_random(&expected_seed, 4);
+    expected_attack = attack - (32 - (projectile.attack >> 3));
+    if ((attack >> 1) > expected_attack) expected_attack = attack >> 1;
+    CHECK(csb_v1_runtime_projectile_impact_f0216_for_source(
+              &projectile, CSB_V1_VARIANT_ST_F20E, 19u,
+              PROJECTILE_RESULT_HIT_CHAMPION, &rng, &receipt) &&
+              receipt.impactAttack == expected_attack &&
+              receipt.attackTypeCode == COMBAT_ATTACK_LIGHTNING &&
+              rng.seed == expected_seed,
+          "C49 launcher lightning resolves F0216 from its exact C15 association");
+    projectile.reserved1 = 0xff80;
+    rng.seed = 0x216u;
+    expected_seed = rng.seed;
+    CHECK(!csb_v1_runtime_projectile_impact_f0216_for_source(
+              &projectile, CSB_V1_VARIANT_ST_F20E, 19u,
+              PROJECTILE_RESULT_HIT_CHAMPION, &rng, &receipt) &&
+              rng.seed == expected_seed,
+          "launcher C15/subtype mismatch is rejected without consuming G0349");
+    projectile.ownerKind = PROJECTILE_OWNER_CREATURE;
+    projectile.reserved1 = 0;
     CHECK(!csb_v1_runtime_projectile_impact_f0216_for_source(
               &projectile, CSB_V1_VARIANT_ST_F20E, 0xffffu,
               PROJECTILE_RESULT_HIT_CREATURE,

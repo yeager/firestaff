@@ -21811,7 +21811,7 @@ typedef struct {
     uint16_t event_index;
     CSB_V1_VariantId variant_id;
     int poison_attack;
-} CSB_V1_F0216ImpactContext;
+} CSB_V1_F0216ProjectileImpactContext;
 
 /* ReDMCSB PROJEXPL.C F0216 receives the source C14 slot and consumes the
  * common random stream only for impact branches that calculate an attack.
@@ -21830,14 +21830,32 @@ int csb_v1_runtime_projectile_impact_f0216_for_source(
     unsigned char raw_c14[8];
     DM1_F0216ImpactReceiptPc34 receipt;
     unsigned short source_thing;
+    unsigned short associated_thing;
     DM1_F0216SourceProfilePc34 source_profile = DM1_F0216_SOURCE_LEGACY;
     int media720_poison_bolt = 0;
 
     if (!out_receipt) return 0;
     memset(out_receipt, 0, sizeof(*out_receipt));
     if (!projectile || !rng || source_event_index == 0xffffu ||
-        projectile->ownerKind != PROJECTILE_OWNER_CREATURE ||
         projectile->projectileCategory != PROJECTILE_CATEGORY_MAGICAL) {
+        return 0;
+    }
+    /* F0212 stores the caller's exact Thing in C14.Slot. Natural C04 spells
+     * carry their C15 pseudo-Thing; launcher projectiles must prove the same
+     * association instead of borrowing the runtime subtype as authority. */
+    associated_thing = (unsigned short)projectile->reserved1;
+    if (projectile->ownerKind == PROJECTILE_OWNER_CREATURE) {
+        if (associated_thing != 0 && associated_thing != THING_NONE &&
+            associated_thing !=
+            (unsigned short)(0xff00u | projectile->projectileSubtype)) {
+            return 0;
+        }
+    } else if (projectile->ownerKind == PROJECTILE_OWNER_LAUNCHER) {
+        if (associated_thing !=
+            (unsigned short)(0xff00u | projectile->projectileSubtype)) {
+            return 0;
+        }
+    } else {
         return 0;
     }
     switch (variant_id) {
@@ -21882,8 +21900,10 @@ int csb_v1_runtime_projectile_impact_f0216_for_source(
     default:
         return 0;
     }
-    source_thing = (unsigned short)(0xff00u |
-                                     (unsigned short)projectile->projectileSubtype);
+    source_thing = projectile->ownerKind == PROJECTILE_OWNER_LAUNCHER
+        ? associated_thing
+        : (unsigned short)(0xff00u |
+                           (unsigned short)projectile->projectileSubtype);
     memset(&things, 0, sizeof(things));
     memset(&source_projectile, 0, sizeof(source_projectile));
     source_projectile.next = THING_ENDOFLIST;
@@ -21921,15 +21941,15 @@ int csb_v1_runtime_projectile_impact_f0216_for_source(
     return 1;
 }
 
-static int csb_v1_runtime_resolve_creature_projectile_impact_f0216(
+static int csb_v1_runtime_resolve_projectile_impact_f0216(
     void *opaque,
     const struct ProjectileInstance_Compat *projectile,
     int impact_target,
     struct RngState_Compat *rng,
     DM1ProjectileImpactReceipt_Compat *out_receipt)
 {
-    CSB_V1_F0216ImpactContext *context =
-        (CSB_V1_F0216ImpactContext *)opaque;
+    CSB_V1_F0216ProjectileImpactContext *context =
+        (CSB_V1_F0216ProjectileImpactContext *)opaque;
     int resolved;
     if (!context) return 0;
     resolved = csb_v1_runtime_projectile_impact_f0216_for_source(
@@ -21941,7 +21961,7 @@ static int csb_v1_runtime_resolve_creature_projectile_impact_f0216(
     return resolved;
 }
 
-static int csb_v1_runtime_creature_projectile_has_f0216_source(
+static int csb_v1_runtime_projectile_has_f0216_source(
     CSB_V1_VariantId variant_id,
     const struct ProjectileInstance_Compat *projectile)
 {
@@ -21961,7 +21981,8 @@ static int csb_v1_runtime_creature_projectile_has_f0216_source(
         return 0;
     }
     if (!projectile ||
-        projectile->ownerKind != PROJECTILE_OWNER_CREATURE ||
+        (projectile->ownerKind != PROJECTILE_OWNER_CREATURE &&
+         projectile->ownerKind != PROJECTILE_OWNER_LAUNCHER) ||
         projectile->projectileCategory != PROJECTILE_CATEGORY_MAGICAL) {
         return 0;
     }
@@ -21973,7 +21994,9 @@ static int csb_v1_runtime_creature_projectile_has_f0216_source(
     case PROJECTILE_SUBTYPE_OPEN_DOOR:
     case PROJECTILE_SUBTYPE_POISON_BOLT:
     case PROJECTILE_SUBTYPE_POISON_CLOUD:
-        return 1;
+        return projectile->ownerKind == PROJECTILE_OWNER_CREATURE ||
+            (unsigned short)projectile->reserved1 ==
+                (unsigned short)(0xff00u | projectile->projectileSubtype);
     default:
         /* C04 DSA object throws and non-spell C14s use their own C05 owner
          * path; do not make them fail F0219's spell-source admission. */
@@ -21991,7 +22014,7 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
     struct ProjectileTickResult_Compat tick_result;
     struct CellContentDigest_Compat digest;
     struct RngState_Compat rng;
-    CSB_V1_F0216ImpactContext impact_context;
+    CSB_V1_F0216ProjectileImpactContext impact_context;
     int uses_shared_rng;
     int slot;
 
@@ -22017,7 +22040,7 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
      * CSB's bounded runtime delegates the source projectile motion math to
      * M10 F0811, then owns only CSB real-format byte-map digesting and event
      * requeueing. */
-    uses_shared_rng = csb_v1_runtime_creature_projectile_has_f0216_source(
+    uses_shared_rng = csb_v1_runtime_projectile_has_f0216_source(
             profile->variant_id, projectile) &&
         profile->csbwin_random_seed_valid;
     /* F0219 checks the live C14 cell before advancing a C49 event. The
@@ -22061,7 +22084,7 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
         !F0219_PROJECTILE_ProcessEvents48To49ForSource_Compat(
             projectile, &digest, profile->game_time,
             profile->current_level, 0, &rng, &new_state, &tick_result,
-            csb_v1_runtime_resolve_creature_projectile_impact_f0216,
+            csb_v1_runtime_resolve_projectile_impact_f0216,
             &impact_context)) {
         (void)F0813_PROJECTILE_Despawn_Compat(&profile->projectiles, slot);
         return;
