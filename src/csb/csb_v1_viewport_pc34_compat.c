@@ -5557,6 +5557,16 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
                         cfg->dungeon_height, cfg->ornament_random_seed,
                         cfg->floor_ornament_random_count);
                 }
+                {
+                    const int footprints = ordinal & 0x8000;
+                    ordinal &= 0x7fff;
+                    if (footprints) {
+                        vp.floor_footprint_flags[fo_squares[fi].slot] = 1u;
+                        if (((party_x + party_y + party_dir) & 1) != 0) {
+                            vp.floor_footprint_flags[fo_squares[fi].slot] |= 2u;
+                        }
+                    }
+                }
                 if (ordinal > 0 && ordinal <=
                         cfg->floor_ornament_index_table_count) {
                     int global_idx = (int)cfg->floor_ornament_index_table[

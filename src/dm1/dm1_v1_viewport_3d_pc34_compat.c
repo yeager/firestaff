@@ -4237,15 +4237,16 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
           (zone_index == 861 || zone_index == 863)) ||
          ((graphic_index == 57 || graphic_index == 63) && zone_index == 862))) ||
         (state->floor_ornament_geometry_callback &&
-          zone_index >= 1500 && zone_index <= 1510 &&
-          graphic_index >= 385 && graphic_index <= 436)) {
+          zone_index >= 1500 && zone_index <= 1532 &&
+          ((graphic_index >= 385 && graphic_index <= 436) ||
+           (graphic_index >= 379 && graphic_index <= 384)))) {
         int destination_x = 0, destination_y = 0;
         DM1_ViewportFloorOrnamentGeometryCallback geometry =
-            zone_index >= 1500 && zone_index <= 1510
+            zone_index >= 1500 && zone_index <= 1532
                 ? state->floor_ornament_geometry_callback
                 : state->floor_pit_geometry_callback;
         void *geometry_user_data =
-            zone_index >= 1500 && zone_index <= 1510
+            zone_index >= 1500 && zone_index <= 1532
                 ? state->floor_ornament_geometry_user_data
                 : state->floor_pit_geometry_user_data;
         if (!geometry || !geometry(
@@ -4295,14 +4296,36 @@ static void dm1_viewport_3d_draw_csb_f31_floor_ornament(
     DM1_Viewport3DState *state, DM1_ViewSquareIndex square,
     int slot, int view_index, int flipped)
 {
-    const int graphic = state ? state->floor_ornament_indices[slot] : 0;
-    if (!state || graphic <= 0) return;
-    if (state->floor_ornament_geometry_callback) {
+    static const int footprint_increments[11] = {
+        0, 0, 0, 1, 0, 2, 3, 2, 4, 5, 4
+    };
+    int graphic;
+    if (!state || slot < 0 || slot >= 18 || view_index < 0 ||
+        view_index >= 11) return;
+    graphic = state->floor_ornament_indices[slot];
+    if (graphic > 0 && state->floor_ornament_geometry_callback) {
         (void)dm1_viewport_3d_draw_native_zone_graphic(
             state, square, graphic, flipped, 1500 + view_index);
-    } else if (view_index == 0 || view_index == 1 || view_index == 2 ||
-               view_index == 4) {
+    } else if (graphic > 0 &&
+               (view_index == 0 || view_index == 1 || view_index == 2 ||
+                view_index == 4)) {
         (void)dm1_viewport_3d_draw_floor_ornament(state, square, graphic);
+    }
+    /* ReDMCSB DUNVIEW.C F0108:3960-4008 recursively draws the six
+     * MEDIA720 C15 bitmaps after the ordinary floor ornament.  G0102[15]
+     * has no explicit MEDIA720 initializer, so its native F0635 zone uses
+     * the zero-initialized coordinate-set index. */
+    if ((state->floor_footprint_flags[slot] & 1u) != 0u &&
+        state->floor_ornament_geometry_callback) {
+        const int center_flip =
+            (state->floor_footprint_flags[slot] & 2u) != 0u;
+        const int footprint_graphic = 379 + footprint_increments[view_index];
+        const int footprint_flip = flipped ||
+            ((view_index == 3 || view_index == 6 || view_index == 9) &&
+             center_flip);
+        (void)dm1_viewport_3d_draw_native_zone_graphic(
+            state, square, footprint_graphic, footprint_flip,
+            1500 + view_index);
     }
 }
 

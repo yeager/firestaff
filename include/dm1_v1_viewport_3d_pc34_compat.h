@@ -988,6 +988,9 @@ typedef struct {
      * Used by F0108_DUNGEONVIEW_DrawFloorOrnament at D3L2/D3R2/D2L2/D2R2.
      * When floor_ornament_indices[i] == 0, no floor ornament is drawn. */
     int16_t  floor_ornament_indices[18];
+    /* CSB MEDIA720 F0108's recursive C15 layer. Bit 0 marks a visible
+     * footprint; bit 1 applies G0076's centre-floor mirror. */
+    uint8_t  floor_footprint_flags[18];
 
     /* Current party position + direction for coordinate transforms */
     int16_t  party_map_x;

@@ -930,6 +930,110 @@ static void expect_amiga_native_d1c_mirror(M11_GameViewState *view,
     csb_v1_dungeon_set_current_level(old_level);
 }
 
+/* ReDMCSB DUNGEON.C:F0172:2717 sets M558's high footprint bit, then
+ * DUNVIEW.C:F0108:3960-4008 recursively draws MEDIA720 M639/M749-M753. */
+static void expect_amiga_native_footprints(M11_GameViewState *view,
+                                           const char *label)
+{
+    static const int forward[11] = { 3, 3, 3, 3, 3, 2, 2, 2, 1, 1, 1 };
+    static const int side[11] = { -2, 2, -1, 0, 1, -1, 0, 1, -1, 0, 1 };
+    static const int increment[11] = { 0, 0, 0, 1, 0, 2, 3, 2, 4, 5, 4 };
+    CSB_V1_BootProfile *profile;
+    CSB_V1_DungeonData *dungeon;
+    DM1_V1_NeedsScentListPc34Compat saved_scents;
+    uint8_t before[320u * 200u], after[320u * 200u];
+    int passed = 0;
+
+    if (!view || !view->csbBootProfile) {
+        expect_true(0, "Amiga F0108 footprint route has a live profile");
+        return;
+    }
+    profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    dungeon = profile->runtime.dungeon_handle;
+    if (!dungeon) {
+        expect_true(0, "Amiga F0108 footprint route uses original dungeon data");
+        return;
+    }
+    saved_scents = profile->runtime.pc34_party_scents;
+    for (int slot = 2; slot < 11 && !passed; ++slot) {
+        DM1_V1_NeedsScentPc34Compat *scent;
+        const M11_AssetSlot *asset;
+        CSB_V1_AmigaGraphicsItem layout;
+        const uint8_t *layout_bytes;
+        int map_x, map_y, graphic, zone, origin_x = 0, origin_y = 0;
+        unsigned int changed_in_zone = 0u, changed_elsewhere = 0u;
+
+        if (csb_v1_dungeon_f0150_get_relative_location_pc34(
+                profile->runtime.party_dir, forward[slot], side[slot],
+                profile->runtime.party_x, profile->runtime.party_y,
+                &map_x, &map_y) != 0 ||
+            csb_v1_dungeon_get_square_type(dungeon,
+                profile->runtime.current_level, map_x, map_y) < 0) continue;
+        profile->runtime.pc34_party_scents.count = 1u;
+        profile->runtime.pc34_party_scents.firstScentIndex = 0u;
+        profile->runtime.pc34_party_scents.lastScentIndex = 1u;
+        scent = &profile->runtime.pc34_party_scents.entries[0];
+        memset(scent, 0, sizeof(*scent));
+        scent->mapX = (uint16_t)map_x;
+        scent->mapY = (uint16_t)map_y;
+        scent->mapIndex = (uint16_t)profile->runtime.current_level;
+        if (!csb_v1_boot_floor_footprints_visible_pc34(
+                profile, forward[slot], side[slot])) continue;
+
+        graphic = 379 + increment[slot];
+        zone = 1500 + slot;
+        asset = M11_AssetLoader_Load(&view->assetLoader, (unsigned)graphic);
+        layout_bytes = view->assetLoader.csbAmigaData;
+        if (!asset || !asset->loaded || !asset->pixels ||
+            !layout_bytes || view->assetLoader.csbAmigaDataSize <= 0 ||
+            !csb_v1_amiga_graphics_item(layout_bytes,
+                (size_t)view->assetLoader.csbAmigaDataSize, 696u, &layout) ||
+            layout.compressedByteCount != layout.decompressedByteCount ||
+            (size_t)layout.dataOffset >
+                (size_t)view->assetLoader.csbAmigaDataSize ||
+            (size_t)layout.decompressedByteCount >
+                (size_t)view->assetLoader.csbAmigaDataSize -
+                    (size_t)layout.dataOffset ||
+            !csb_v1_media720_f0635_amiga_floor_ornament_origin(
+                layout_bytes + layout.dataOffset,
+                layout.decompressedByteCount, graphic, zone,
+                (int)asset->width, (int)asset->height,
+                &origin_x, &origin_y)) continue;
+
+        profile->runtime.pc34_party_scents.count = 0u;
+        profile->runtime.pc34_party_scents.lastScentIndex = 0u;
+        memset(before, 0, sizeof(before));
+        M11_GameView_Draw(view, before, 320, 200);
+        profile->runtime.pc34_party_scents.count = 1u;
+        profile->runtime.pc34_party_scents.lastScentIndex = 1u;
+        memset(after, 0, sizeof(after));
+        M11_GameView_Draw(view, after, 320, 200);
+        for (int y = 0; y < 200; ++y) {
+            for (int x = 0; x < 320; ++x) {
+                const size_t offset = (size_t)y * 320u + (size_t)x;
+                if (before[offset] == after[offset]) continue;
+                if (x >= 48 + origin_x &&
+                    x < 48 + origin_x + (int)asset->width &&
+                    y >= 33 + origin_y &&
+                    y < 33 + origin_y + (int)asset->height) {
+                    ++changed_in_zone;
+                } else {
+                    ++changed_elsewhere;
+                }
+            }
+        }
+        passed = changed_in_zone > 0u && changed_elsewhere == 0u;
+        if (passed) {
+            printf("PASS: %s M11 draws original C15 graphic %d in C696 zone %d "
+                   "(%u changed pixels)\n", label, graphic, zone,
+                   changed_in_zone);
+        }
+    }
+    profile->runtime.pc34_party_scents = saved_scents;
+    expect_true(passed,
+        "Amiga M11 F0172 scent window reaches source C15 F0108 pixels only");
+}
+
 /* ReDMCSB COMMAND.C maps C070 to C545; Amiga's selected C696 owns its
  * viewport-relative rectangle through C105. Verify both the retail layout
  * record and the ordinary pointer dispatch before treating the shared
@@ -5209,6 +5313,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
         &view, "A31M enters native C004 Prison after KAOS.FTL");
     expect_amiga_native_d1c_mirror(
         &view, "A31M renders the authentic D1C Champion Mirror from M615 through C696");
+    expect_amiga_native_footprints(&view, "A31M");
     expect_amiga_floor_pit_matrix(&view, "A31M");
     expect_amiga_c013_source_frame(
         &view, "A31M C03 presents original Amiga C013 without a PC34 runtime page");
@@ -5395,6 +5500,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
                 "A35M English APPB release hands off through KAOS.FTL to C03_GAME");
     expect_amiga_prison_entrance_handoff(
         &view, "A35M enters native C004 Prison after APPB/KAOS.FTL");
+    expect_amiga_native_footprints(&view, "A35M");
     expect_amiga_floor_pit_matrix(&view, "A35M");
     expect_amiga_c013_source_frame(
         &view, "A35M C03 presents original Amiga C013 without a PC34 runtime page");
@@ -5516,6 +5622,7 @@ static void run_real_amiga35_english_direct_handoff_if_available(void) {
                 "A35E reaches C03_GAME without an A31/A35M/PC34 replacement screen");
     expect_amiga_prison_entrance_handoff(
         &view, "A35E enters native C004 Prison after its direct C03 handoff");
+    expect_amiga_native_footprints(&view, "A35E");
     expect_amiga_floor_pit_matrix(&view, "A35E");
     expect_amiga_c013_source_frame(
         &view, "A35E C03 presents original Amiga C013 without a PC34 runtime page");
@@ -5629,6 +5736,7 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
                 "A31E M11 binds M564 from DMCSB2 and G0490 from its hash-locked APPB without another platform fallback");
     expect_amiga_prison_entrance_handoff(
         &view, "A31E enters native C004 Prison after its direct C03 handoff");
+    expect_amiga_native_footprints(&view, "A31E");
     expect_amiga_c013_source_frame(
         &view, "A31E C03 presents original Amiga C013 without a PC34 runtime page");
     expect_amiga_f0115_native_overlay_families(

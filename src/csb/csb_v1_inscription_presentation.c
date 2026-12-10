@@ -488,18 +488,26 @@ static int media720_f0635_floor_ornament_origin(
     int relative_zone, view_index, coordinate_set, selector, source_delta;
 
     if (!layout || !out_x || !out_y || bitmap_width <= 0 ||
-        bitmap_height <= 0 || graphic_index < 385 ||
+        bitmap_height <= 0 || graphic_index < 379 ||
         zone_index < 1500 || zone_index > 1532) return 0;
     relative_zone = zone_index - 1500;
     coordinate_set = relative_zone / 11;
     view_index = relative_zone % 11;
     if (coordinate_set >= 9 || view_index < 0 || view_index >= 11)
         return 0;
-    source_delta = graphic_index - 385 - increments[view_index];
-    if (source_delta < 0 || source_delta % 6 != 0) return 0;
-    selector = source_delta / 6;
-    if (selector < 0 || selector >= 9 ||
-        coordinate_sets[selector] != coordinate_set) return 0;
+    if (graphic_index >= 379 && graphic_index <= 384) {
+        /* ReDMCSB DEFS.H MEDIA720 M639/M749-M753 (379-384) and DUNVIEW.C
+         * F0108:3960-4008: G0102[15] is not assigned by F0096, so its static
+         * zero-initialized coordinate selector resolves C15 through set 0. */
+        if (coordinate_set != 0 ||
+            graphic_index != 379 + increments[view_index]) return 0;
+    } else {
+        source_delta = graphic_index - 385 - increments[view_index];
+        if (source_delta < 0 || source_delta % 6 != 0) return 0;
+        selector = source_delta / 6;
+        if (selector < 0 || selector >= 9 ||
+            coordinate_sets[selector] != coordinate_set) return 0;
+    }
     return media720_f0635_bitmap_anchor(
         layout, layout_size, big_endian, zone_index,
         bitmap_width, bitmap_height, out_x, out_y);

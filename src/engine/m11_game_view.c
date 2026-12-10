@@ -1510,6 +1510,7 @@ static int m11_csb_fmtowns_floor_ornament_geometry(
 static int m11_csb_amiga_floor_ornament_geometry(
     void *user_data, int graphic_index, int zone_index,
     int bitmap_width, int bitmap_height, int *out_x, int *out_y);
+static int m11_csb_is_amiga_profile(const CSB_V1_BootProfile *profile);
 static int m11_csb_startup_package_identity_current(
     const M11_GameViewState *state);
 static int m11_count_source_action_menu_rows(
@@ -8777,10 +8778,20 @@ static int m11_csb_viewport_floor_ornament_ordinal(
 {
     const M11_GameViewState *state = (const M11_GameViewState *)user_data;
     const CSB_V1_BootProfile *profile;
+    int ordinal;
     if (!state || !state->csbBootProfile) return 0;
     profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
-    return csb_v1_boot_floor_ornament_ordinal_pc34(
+    ordinal = csb_v1_boot_floor_ornament_ordinal_pc34(
         profile, relative_forward, relative_side);
+    /* ReDMCSB DUNGEON.C:F0172:2717 sets M558's 0x8000 footprint bit
+     * independently of its ordinary ordinal; DUNVIEW.C:F0108:3960-4008
+     * consumes it recursively on the MEDIA720 Amiga path. */
+    if (m11_csb_is_amiga_profile(profile) &&
+        csb_v1_boot_floor_footprints_visible_pc34(
+            profile, relative_forward, relative_side)) {
+        ordinal |= 0x8000;
+    }
+    return ordinal;
 }
 
 static int m11_render_csb_boot_viewport(M11_GameViewState *state,
@@ -10255,6 +10266,9 @@ static int m11_csb_render_amiga_runtime_viewport(M11_GameViewState *state,
     binding.group_sprite_user = &sprite_context;
     binding.group_sprite_drawer_source_bound = 1;
     binding.real_graphics_session = 1;
+    binding.floor_ornament_ordinal_callback =
+        m11_csb_viewport_floor_ornament_ordinal;
+    binding.floor_ornament_ordinal_user_data = state;
     binding.graphic_provider_callback = m11_csb_amiga_viewport_graphic_provider;
     binding.graphic_provider_user_data = (void *)state;
     binding.floor_pit_geometry_callback =

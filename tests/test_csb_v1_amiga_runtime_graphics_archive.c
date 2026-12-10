@@ -169,7 +169,40 @@ static int verify_original_floor_ornament_zones(
     }
     printf("PASS: original Amiga C696 resolves %u F0108 placements; "
            "%u far-lane placements match source NULL\n", placements, source_null);
-    return placements == 81u && source_null == 18u;
+    if (placements != 81u || source_null != 18u) return 0;
+
+    /* ReDMCSB DEFS.H MEDIA720 M639/M749-M753 binds the C15 recursive
+     * footprint layer to graphics 379-384. G0102[15] remains zero-initialized
+     * in this media branch, so it uses the default F0635 floor zones. */
+    placements = 0u;
+    source_null = 0u;
+    for (int view = 0; view < 11; ++view) {
+        const int graphic = 379 + increments[view];
+        const int zone = 1500 + view;
+        uint16_t width = 0u, height = 0u;
+        int x = 0, y = 0;
+        const int decoded = csb_v1_amiga_graphics_decode_item(graphics, size,
+                (uint16_t)graphic, pixels, sizeof(pixels), &width, &height);
+        const int resolved = decoded &&
+            csb_v1_media720_f0635_amiga_floor_ornament_origin(
+                graphics + layout.dataOffset,
+                layout.decompressedByteCount, graphic, zone,
+                (int)width, (int)height, &x, &y);
+        if (!resolved) {
+            if (view > 1) {
+                fprintf(stderr,
+                    "FAIL: Amiga C696 missing C15 footprint view %d\n",
+                    view);
+                return 0;
+            }
+            ++source_null;
+        } else {
+            ++placements;
+        }
+    }
+    printf("PASS: original Amiga C696 resolves %u C15 footprint placements; "
+           "%u far-lane placements match source NULL\n", placements, source_null);
+    return placements == 9u && source_null == 2u;
 }
 
 static int verify_original_object_zones(

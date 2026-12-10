@@ -1,3 +1,35 @@
+- 2026-12-10: Restore the Amiga CSB C15 floor-footprint draw in the live M11
+  viewport. ReDMCSB `DUNGEON.C:F0172` marks visible current-party scents and
+  `DUNVIEW.C:F0108` recursively draws `M639/M749-M753` after ordinary floor
+  ornaments. Amiga MEDIA720 graphics 379-384 now resolve through the original
+  C696 F0635 floor zones and are submitted by the production CSB viewport;
+  G0102[15]'s zero-initialized MEDIA720 coordinate selector is preserved.
+  The A31M/A35M/A35E original-media M11 tests create one controlled scent on a
+  visible floor square; A31M verifies that native graphic 380 changes 51
+  pixels inside C696 zone 1503, with no pixels changed elsewhere. A separate
+  ZIP/ADF test verifies nine real C15 placements and the two far-lane
+  source-null cases. This proves controlled scent draws across those Amiga
+  variants and the A31M source geometry; natural scent accumulation, other
+  zones, Atari and a matched original executable capture remain open. Tests:
+  `csb_v1_amiga_runtime_graphics_real`,
+  `csb_v1_amiga31_m12_m11_real_media_handoff`,
+  `csb_v1_amiga35_original_adf_cli_boot`, and
+  `csb_v1_amiga35_english_original_adf_boot`.
+
+- 2026-12-10: Add Atari ST CSB footprints to the F0108 floor pass and bound
+  dungeon map reads by the header's `RawMapDataByteCount`. ReDMCSB
+  `DUNGEON.C:F0172` selects the scent window and `DUNVIEW.C:F0108` draws the
+  dedicated 241-246 bitmap bank using G0206 coordinate set 2. Original Atari
+  GRAPHICS.DAT/DUNGEON.DAT verifies the nine footprint projections and the
+  real-media renderer blits 20 floor ornaments/footprints without writes
+  outside their native boxes. Atari and Amiga original DUNGEON.DAT probes
+  both pass the stricter map-region bounds. This verifies source selection,
+  source crops, and the tested binary regions; natural scent accumulation and
+  matched original-executable pixel captures remain open. The dungeon loader
+  has 18 focused boundary tests. Test: `test_csb_v1_csbwin_layout_0232`,
+  `test_csb_v1_dungeon_loader_pc34_compat`, and
+  `test_csb_v1_amiga_dungeon_probe`.
+
 - 2026-12-09: Add Atari ST original-media D1C object receipts for DB6 armour
   and DB7 clothing. The Utility `MINI.DAT` test follows each Thing through
   F0141 ObjectInfo, the Atari G0237 aspect table, and G0209's native graphic,
