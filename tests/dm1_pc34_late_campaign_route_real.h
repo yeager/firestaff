@@ -10,6 +10,7 @@ typedef struct Dm1Pc34LateRouteEvidence {
     int level10_east_plate;
     int level10_zoooom;
     int level11_clockwise;
+    int level11_extra_skeleton_key;
     int level11_cross_key;
     int level11_cross_key_west;
     int level11_main_exit;
@@ -33,6 +34,22 @@ typedef struct Dm1Pc34LateRouteEvidence {
             goto dm1_late_route_fail; \
         } \
     } while (0)
+
+static int dm1late_square_state_event_count(
+    const M11_GameViewState *s, int map, int x, int y, int effect,
+    uint32_t fireAtTick)
+{
+    int count = 0;
+    if (!s) return -1;
+    for (int i = 0; i < s->world.timeline.count; ++i) {
+        const struct TimelineEvent_Compat *event = &s->world.timeline.events[i];
+        if (event->kind == TIMELINE_EVENT_SQUARE_STATE &&
+            event->mapIndex == map && event->mapX == x && event->mapY == y &&
+            event->aux1 == effect && event->fireAtTick == fireAtTick)
+            ++count;
+    }
+    return count;
+}
 
 static int dm1_pc34_share_carried_load_real(
     M11_GameViewState *s, unsigned char *fb, const char *stage)
@@ -1282,6 +1299,221 @@ static int dm1_pc34_late_keyb_to_level13_real(
             puts("PASS campaign leaves Clockwise through the Solid Key passage");
             evidence->level11_clockwise = 1;
 
+            if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_EXTRA_SKELETON_KEY")) {
+                const unsigned short extraSkeletonKey = 0x28a6u;
+                struct DungeonSensor_Compat *clockwisePlate =
+                    &s->world.things->sensors[142];
+                struct DungeonSensor_Compat *clockwiseSwitch =
+                    &s->world.things->sensors[143];
+                unsigned char *plateTarget = &s->world.dungeon->tiles[10].squareData[
+                    24 * s->world.dungeon->maps[10].height + 3];
+                unsigned char *keyTarget = &s->world.dungeon->tiles[10].squareData[
+                    24 * s->world.dungeon->maps[10].height + 4];
+                DM1_LATE_REQUIRE(s,
+                        s->world.party.mapIndex == 10 &&
+                        s->world.party.mapX == 13 && s->world.party.mapY == 6 &&
+                        chain_has(s, 10, 23, 1, 0x0c8eu) &&
+                        chain_has(s, 10, 23, 3, 0x4c8fu) &&
+                        clockwisePlate->sensorType == 3 &&
+                        clockwisePlate->sensorData == 4 &&
+                        clockwisePlate->onceOnly && clockwisePlate->effect == 0 &&
+                        clockwisePlate->value == 3 &&
+                        clockwisePlate->targetCell == 0 &&
+                        clockwisePlate->targetMapX == 24 &&
+                        clockwisePlate->targetMapY == 3 &&
+                        clockwiseSwitch->sensorType == 1 &&
+                        clockwiseSwitch->sensorData == 0 &&
+                        clockwiseSwitch->onceOnly && clockwiseSwitch->effect == 0 &&
+                        clockwiseSwitch->value == 1 &&
+                        clockwiseSwitch->targetCell == 0 &&
+                        clockwiseSwitch->targetMapX == 24 &&
+                        clockwiseSwitch->targetMapY == 4 &&
+                        (*plateTarget >> 5) == DUNGEON_ELEMENT_FAKEWALL &&
+                        (*plateTarget & 4u) == 0 &&
+                        (*keyTarget >> 5) == DUNGEON_ELEMENT_FAKEWALL &&
+                        (*keyTarget & 4u) == 0 &&
+                        key_owner_count(s, extraSkeletonKey) == 1 &&
+                        find_floor_thing(s, 10, extraSkeletonKey, NULL, NULL) &&
+                        dm1_v1_dungeon_get_object_subtype_pc34(
+                            s->world.things, extraSkeletonKey) == 16 &&
+                        M11_GameView_GetObjectIconIndexForThing(
+                            s, extraSkeletonKey) == 183 &&
+                        s->dm1ObjectNameTableValid &&
+                        s->dm1ObjectNames[183] &&
+                        strcmp(s->dm1ObjectNames[183], "SKELETON KEY") == 0,
+                    "original Clockwise C003 plate, C001 switch and unique key28a6 match PC34 source records");
+
+                /* Any non-west entry is rejected by F0276 C003: data4
+                 * requires partyDirection+1==4. The live route can arrive
+                 * from the north rather than the source-only eastbound plan. */
+                int nonWestPlateReached = DM1_LATE_WALK_TO(s, 10, 23, 1);
+                fprintf(stderr, "EXTRA_SKELETON negative entry reached%d direction%d sensor%d target%02x\n",
+                    nonWestPlateReached, s->world.party.direction,
+                    clockwisePlate->sensorType, *plateTarget);
+                DM1_LATE_REQUIRE(s,
+                        nonWestPlateReached && s->world.party.direction != 3 &&
+                        clockwisePlate->sensorType == 3 &&
+                        dm1late_square_state_event_count(s, 10, 24, 3, 0,
+                            s->world.gameTick + (uint32_t)clockwisePlate->value) == 0 &&
+                        ((*plateTarget & 4u) == 0),
+                    "ordinary non-west plate entry remains inactive because its F0276 direction does not match data4");
+                int falseDirectionReceipts = 0;
+                const struct SensorEffectList_Compat *plateEffects =
+                    &s->lastDm1V1MovementPipelineResult.core.enterEffects;
+                for (int i = 0; i < plateEffects->count; ++i)
+                    falseDirectionReceipts +=
+                        plateEffects->effects[i].sourceSensorIndex == 142;
+                DM1_LATE_REQUIRE(s, falseDirectionReceipts == 0 &&
+                        DM1_LATE_WALK_TO(s, 10, 24, 1) &&
+                        clockwisePlate->sensorType == 3 && (*plateTarget & 4u) == 0,
+                    "ordinary movement reaches the east side without consuming the direction-gated C003 plate");
+
+                DM1_LATE_REQUIRE(s, dm1fd_face_with_test_refill(s, 3) &&
+                        pose(s, 10, 24, 1, 3),
+                    "turn west at the original east approach to the data4 C003 plate");
+                /* Clear the real follower without stepping onto the still
+                 * unconsumed direction plate during combat. If it flees,
+                 * keep the party here and recheck the actual destination. */
+                for (int fight = 0; fight < 16; ++fight) {
+                    int blocker = dm1m4_group(s, 10, 23, 1);
+                    if (blocker < 0) break;
+                    fprintf(stderr, "EXTRA_SKELETON stationary blocker%d type%d HP%u\n",
+                        blocker, s->world.things->groups[blocker].creatureType,
+                        s->world.things->groups[blocker].health[0]);
+                    (void)dm1fd_kill_group_with_native_melee_mode(s, fb, 10, blocker, 0);
+                    DM1_LATE_REQUIRE(s, s->world.party.mapIndex == 10 &&
+                            s->world.party.mapX == 24 && s->world.party.mapY == 1 &&
+                            clockwisePlate->sensorType == 3 && (*plateTarget & 4u) == 0,
+                        "ordinary stationary combat preserves the real untriggered plate approach");
+                }
+                DM1_LATE_REQUIRE(s, dm1m4_group(s, 10, 23, 1) < 0 &&
+                        dm1fd_face_with_test_refill(s, 3),
+                    "native melee or the follower's own movement clears the actual westbound entry");
+                for (int wait = 0; wait < 64 &&
+                     (s->dm1V1MovementPipeline.disabledMovementTicks ||
+                      s->dm1V1MovementPipeline.projectileDisabledMovementTicks); ++wait)
+                    DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
+                        "native cooldown expires before recording the westbound plate command tick");
+                fprintf(stderr, "EXTRA_SKELETON west entry pending tick%u blocker%d disabled%d/%d\n",
+                    s->world.gameTick, dm1m4_group(s, 10, 23, 1),
+                    s->dm1V1MovementPipeline.disabledMovementTicks,
+                    s->dm1V1MovementPipeline.projectileDisabledMovementTicks);
+                const uint32_t plateCommandTick = s->world.gameTick;
+                DM1_LATE_REQUIRE(s,
+                        dm1fd_input_with_test_refill(s, M12_MENU_INPUT_UP) &&
+                        pose(s, 10, 23, 1, 3) &&
+                        s->world.gameTick == plateCommandTick + 1u,
+                    "ordinary westbound re-entry triggers original C003 sensor142");
+                plateEffects = &s->lastDm1V1MovementPipelineResult.core.enterEffects;
+                int plateReceiptCount = 0;
+                int plateReceiptValid = 0;
+                for (int i = 0; i < plateEffects->count; ++i) {
+                    const struct SensorEffect_Compat *effect = &plateEffects->effects[i];
+                    if (effect->sourceSensorIndex != 142) continue;
+                    ++plateReceiptCount;
+                    if (effect->kind == SENSOR_EFFECT_TOGGLE_REMOTE &&
+                        effect->sensorType == 3 && effect->sourceOnceOnly == 1 &&
+                        effect->sourceMapIndex == 10 && effect->sourceMapX == 23 &&
+                        effect->sourceMapY == 1 && effect->destMapIndex == 10 &&
+                        effect->destMapX == 24 && effect->destMapY == 3 &&
+                        effect->destCell == 0 && effect->textIndex == 0 &&
+                        effect->delayTicks == 3)
+                        plateReceiptValid = 1;
+                }
+                DM1_LATE_REQUIRE(s, plateReceiptCount == 1 && plateReceiptValid &&
+                        clockwisePlate->sensorType == 0 &&
+                        dm1late_square_state_event_count(s, 10, 24, 3, 0,
+                            plateCommandTick + 3u) == 1,
+                    "one native F0276 receipt owns sensor142 and schedules its delay3 SET for fakewall24,3");
+                for (int wait = 0; wait < 16 && (*plateTarget & 4u) == 0; ++wait)
+                    DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
+                        "native timeline ticks apply the delayed C003 fakewall SET");
+                DM1_LATE_REQUIRE(s, s->world.gameTick > plateCommandTick + 1u &&
+                        (*plateTarget >> 5) == DUNGEON_ELEMENT_FAKEWALL &&
+                        (*plateTarget & 4u) != 0 &&
+                        dm1late_square_state_event_count(s, 10, 24, 3, 0,
+                            plateCommandTick + 3u) == 0,
+                    "the actual delay3 event opens only the original target fakewall24,3");
+
+                DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(s, 10, 24, 3) &&
+                        dm1fd_face_with_test_refill(s, 3) &&
+                        pose(s, 10, 24, 3, 3) &&
+                        clockwiseSwitch->sensorType == 1 &&
+                        chain_has(s, 10, 23, 3, 0x4c8fu) &&
+                        (*keyTarget & 4u) == 0 &&
+                        M11_GameView_GetD1CWallOrnamentZone(s,
+                            &zoneX, &zoneY, &zoneW, &zoneH),
+                    "ordinary route crosses the opened plate fakewall and faces original switch0x4c8f from its east cell");
+                M11_GameView_Draw(s, fb, 320, 200);
+                const uint32_t switchCommandTick = s->world.gameTick;
+                DM1_LATE_REQUIRE(s,
+                        dm1late_square_state_event_count(s, 10, 24, 4, 0,
+                            switchCommandTick + (uint32_t)clockwiseSwitch->value) == 0 &&
+                        click(s, zoneX + zoneW / 2, 33 + zoneY + zoneH / 2) &&
+                        dm1late_square_state_event_count(s, 10, 24, 4, 0,
+                            switchCommandTick + (uint32_t)clockwiseSwitch->value) == 1,
+                    "rendered west-facing switch click queues one native SET for fakewall24,4");
+                for (int wait = 0; wait < 16 && (*keyTarget & 4u) == 0; ++wait)
+                    DM1_LATE_REQUIRE(s, dm1fd_test_refill_idle_tick(s),
+                        "native timeline ticks apply the switch SET to the Skeleton Key alcove wall");
+                DM1_LATE_REQUIRE(s, clockwiseSwitch->sensorType == 0 &&
+                        (*keyTarget >> 5) == DUNGEON_ELEMENT_FAKEWALL &&
+                        (*keyTarget & 4u) != 0 &&
+                        dm1late_square_state_event_count(s, 10, 24, 4, 0,
+                            switchCommandTick + (uint32_t)clockwiseSwitch->value) == 0 &&
+                        DM1_LATE_WALK_TO(s, 10, 24, 4) &&
+                        dm1fd_face_with_test_refill(s, 1) &&
+                        pose(s, 10, 24, 4, 1),
+                    "the authentic one-shot switch opens fakewall24,4 and exposes the floor-item approach from the west");
+
+                int keyX = -1, keyY = -1;
+                unsigned short handBeforeKey =
+                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+                DM1_LATE_REQUIRE(s, head(s, 10, 25, 4) == 0x68a6u &&
+                        find_floor_thing(s, 10, extraSkeletonKey, &keyX, &keyY) &&
+                        keyX == 25 && keyY == 4 &&
+                        key_owner_count(s, extraSkeletonKey) == 1 &&
+                        (handBeforeKey == THING_NONE ||
+                         handBeforeKey == THING_ENDOFLIST || dm1gem_store(s, fb)),
+                    "original full handle0x68a6 is the single floor owner at25,4 before visible pickup");
+                M11_Dm1FloorItemHostPresentationReceipt extraKeyPresentation;
+                M11_GameView_Draw(s, fb, 320, 200);
+                M11_GameView_GetDm1FloorItemHostPresentationReceipt(&extraKeyPresentation);
+                fprintf(stderr, "EXTRA_SKELETON floor valid%d lane%d pixels%d rect%d,%d,%d,%d hand%04x\n",
+                    extraKeyPresentation.valid, extraKeyPresentation.floorItemLane,
+                    extraKeyPresentation.destinationPixelsChanged,
+                    extraKeyPresentation.destinationX, extraKeyPresentation.destinationY,
+                    extraKeyPresentation.destinationW, extraKeyPresentation.destinationH,
+                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s));
+                /* F0115's host receipt already includes the viewport offset;
+                 * use its screen coordinates like dm1fd_recover_floor_item. */
+                DM1_LATE_REQUIRE(s, pose(s, 10, 24, 4, 1) &&
+                        extraKeyPresentation.valid && extraKeyPresentation.floorItemLane &&
+                        extraKeyPresentation.destinationPixelsChanged &&
+                        click(s, extraKeyPresentation.destinationX +
+                            extraKeyPresentation.destinationW / 2,
+                            extraKeyPresentation.destinationY +
+                            extraKeyPresentation.destinationH / 2) &&
+                        (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) & 0x3fffu) ==
+                            extraSkeletonKey &&
+                        !find_floor_thing(s, 10, extraSkeletonKey, NULL, NULL) &&
+                        key_owner_count(s, extraSkeletonKey) == 1,
+                    "rendered floor click from24,4,d1 transfers original key28a6 from floor to leader hand");
+                DM1_LATE_REQUIRE(s, dm1gem_store(s, fb) &&
+                        dm1fd_inventory_has_thing(s, extraSkeletonKey) &&
+                        key_owner_count(s, extraSkeletonKey) == 1 &&
+                        dm1cavern_owners(s, extraSkeletonKey) == 1,
+                    "ordinary inventory input stows original Skeleton Key28a6 with exactly one carried owner");
+                DM1_LATE_REQUIRE(s, DM1_LATE_WALK_TO(s, 10, 13, 6) &&
+                        dm1fd_inventory_has_thing(s, extraSkeletonKey) &&
+                        key_owner_count(s, extraSkeletonKey) == 1 &&
+                        s->world.party.mapIndex == 10 &&
+                        s->world.party.mapX == 13 && s->world.party.mapY == 6,
+                    "ordinary movement returns to the Clockwise continuation endpoint carrying the unique original Skeleton Key");
+                evidence->level11_extra_skeleton_key = 1;
+                puts("PASS campaign recovers original Level 11 Skeleton Key through native C003/C001 sensors");
+            }
+
             if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_CROSS_KEY_ROUTE")) {
                 for (int attempt = 0; attempt < 16 &&
                      !DM1_LATE_WALK_TO(s, 10, 19, 7); ++attempt) {
@@ -1645,15 +1877,25 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                 puts("PASS campaign consumes original Topaz Key and crosses its passage door");
                                                 evidence->topaz_lock = 1;
                                                 if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_EMERALD_KEY_ROUTE")) {
-                                                    DM1_LATE_REQUIRE(s, s->world.things->groups[20].creatureType == CREATURE_TYPE_ANIMATED_ARMOUR &&
-                                                            s->world.things->groups[20].health[0] > 0 &&
-                                                            (s->world.things->groups[20].slot & 0x3fffu) == 0x2898 &&
+                                                    int emeraldAlreadyDefeated = dm1fd_emerald_armour_lethal_melee_seen &&
+                                                        find_floor_thing(s, 11, 0x2898, NULL, NULL) &&
+                                                        dm1cavern_owners(s, 0x2898) == 1;
+                                                    if (!emeraldAlreadyDefeated) {
+                                                        DM1_LATE_REQUIRE(s, s->world.things->groups[20].creatureType == CREATURE_TYPE_ANIMATED_ARMOUR &&
+                                                                s->world.things->groups[20].health[0] > 0 &&
+                                                                (s->world.things->groups[20].slot & 0x3fffu) == 0x2898 &&
+                                                                M11_GameView_GetObjectIconIndexForThing(s, 0x2898) == 188 &&
+                                                                dm1cavern_owners(s, 0x2898) == 1,
+                                                            "the original live Armour20 carries the unique original Emerald Key");
+                                                        DM1_LATE_REQUIRE(s, dm1fd_pursue_group_with_test_refill(s, 11, 20) &&
+                                                                dm1fd_kill_group_with_native_melee(s, fb, 11, 20),
+                                                            "ordinary movement and action UI defeat the Emerald Key Armour through native melee");
+                                                    }
+                                                    DM1_LATE_REQUIRE(s, dm1fd_emerald_armour_lethal_melee_seen &&
                                                             M11_GameView_GetObjectIconIndexForThing(s, 0x2898) == 188 &&
+                                                            find_floor_thing(s, 11, 0x2898, NULL, NULL) &&
                                                             dm1cavern_owners(s, 0x2898) == 1,
-                                                        "the original live Armour20 carries the unique original Emerald Key");
-                                                    DM1_LATE_REQUIRE(s, dm1fd_pursue_group_with_test_refill(s, 11, 20) &&
-                                                            dm1fd_kill_group_with_native_melee(s, fb, 11, 20),
-                                                        "ordinary movement and action UI defeat the Emerald Key Armour through native melee");
+                                                        "the original Emerald carrier has a real lethal melee receipt and its unique floor drop");
                                                     DM1_LATE_REQUIRE(s, find_floor_thing(s, 11, 0x2898, NULL, NULL) &&
                                                             dm1cavern_owners(s, 0x2898) == 1 &&
                                                             dm1fd_recover_floor_item(s, fb, 11, 0x2898) &&

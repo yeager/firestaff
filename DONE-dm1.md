@@ -7216,3 +7216,57 @@ Clean Debug target build and CMake configuration pass. CTest registers one
 natural Ruby-to-Level13 test with all 26 flags matching the original-media
 run, timeout 1800 and missing-media skip code 77. These skips do not count
 as game proof; the local original-media run above exits 0.
+
+
+## 2026-12-10: additional original Skeleton Key retained through Level13
+
+`m11_dm1_pc34_natural_extra_skeleton_to_level13_real` passes with the local
+original DOS PC34 archive (297.11 seconds, exit 0). It inherits the joined
+HoC/Ruby-to-Level13 route and opts into the Clockwise Skeleton Key detour.
+The original plate at map10 `(23,1)` is C003/data4. A real southbound entry
+leaves it enabled and its target closed; after ordinary stationary melee
+clears following Giant Wasp26 (20 HP), westbound re-entry from `(24,1,d3)`
+produces exactly one F0276 source142 receipt, once-only SET with delay3.
+Native timeline ticks open fakewall `(24,3)`.
+
+From `(24,3,d3)`, rendered C001 switch143 on wall `(23,3)` queues its
+one-tick SET and opens `(24,4)`. From `(24,4,d1)`, the actual F0115 floor
+material visibly draws original handle `0x68a6` at `(25,4)`; its host
+rectangle is `(77,125,16,4)`. The real screen-coordinate click moves that
+item into the leader hand, removes floor ownership and normal inventory
+input stows it. Its identity is `0x28a6`, Junk subtype16, icon/name183.
+The host receipt already includes the viewport offset, as in the existing
+native floor-recovery helper. The route returns to Clockwise `(13,6)`.
+
+References: original PC34 data, ReDMCSB MOVESENS.C F0276 direction handling,
+[Greatstone Level11 layout](http://greatstone.free.fr/dm/db_data/dm_amiga_20_en/dungeon.dat/map_11.html)
+and [DMWeb walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/).
+The original-media run validates the DOS records; the Amiga map is
+corroborating layout evidence, not proof for every edition.
+
+The longer live route also exercises two legitimate timing differences.
+During a Des Ew cast, an incoming creature attack awards source M058
+PARRY7/FIGHTER0 experience. The test now independently predicts that award
+from the complete native attack receipt and original creature properties,
+requires a unique matching XP emission, and still compares all 20 skills
+exactly after F0331 temporary-XP decay. The caster's paid mana, FF83
+raw/typed/event ownership, one-tick cast and C11 deadline remain required.
+Armour20 can also be defeated during ordinary route combat before the
+Emerald-specific checkpoint. Its original unique carried key and actual
+positive-HP-to-zero melee receipt establish that lifetime; its real floor
+drop and rendered pickup remain mandatory. No creature is recreated.
+
+At actual Level13 map12 `(5,3,d2)`, the additional Skeleton Key is still
+carried with exactly one owner, as are RA Keys `0x28fe`, `0x2850`, `0x28a8`,
+Ruby `0x28a7`, Master `0x2913` and Axe `0x141e`. The final requested-endpoint
+guard rejects missing pickup evidence or lost/duplicated Skeleton ownership.
+HP/mana assistance and late stamina refills have the same scope as the
+preceding joined campaign. The later Skeleton lock and return to the Tomb,
+Firestaff/Winged Key, Dragon/Power Gem and ending remain unverified.
+
+
+Clean Debug build passes. CTest registers one extra-Skeleton campaign with
+27 test flags matching the local original-media invocation. The unchanged
+staged Level13 control exits 0 with its complete 345037-byte trace identical
+to the preceding control, including after the shared XP and melee-helper
+changes. Missing-media skips are not counted as campaign evidence.

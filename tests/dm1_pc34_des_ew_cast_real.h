@@ -11,6 +11,70 @@
 #define DES_EW_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Des Ew: %s tick%u\n",m,s->world.gameTick);return 0;}}while(0)
 static int dm1des_ew_last_cast_created;
 static int dm1des_ew_last_cast_projectile=-1;
+/* GROUP.C F0207:1691 updates G0361 before PROJEXPL.C F0230:1305-1414.
+ * DEFS.H:1658 defines M058; CHAMPION.C F0304:865-989 owns XP scaling.
+ * These award source CREATURE_INFO M058 experience to PARRY7/FIGHTER0 before
+ * damage, including misses. A live cast tick can therefore change skills
+ * beyond Earth/Wizard. Reconcile only receipt-owned attacks, validate each
+ * raw award against the original creature table and keep the full XP check. */
+static int dm1des_ew_predict_concurrent_parry_xp(
+    M11_GameViewState *s, int caster, uint64_t cursor,
+    struct ChampionLifecycleState_Compat *predictedLife)
+{
+    DM1RuntimeEventReceipt_Compat receipts[DM1_RUNTIME_EVENT_RECEIPT_CAPACITY];
+    unsigned char matched[TICK_EMISSION_CAPACITY] = {0};
+    uint64_t dropped = 0;
+    int awards = 0;
+    size_t count = DM1_RuntimeEventReceiptsSince_Compat(&s->world, &cursor,
+        receipts, DM1_RUNTIME_EVENT_RECEIPT_CAPACITY, &dropped);
+    DES_EW_REQUIRE(!dropped && cursor == s->world.dm1RuntimeEventSequence &&
+            s->lastTickResult.emissionCount >= 0 &&
+            s->lastTickResult.emissionCount <= TICK_EMISSION_CAPACITY,
+        "the cast tick's native attack and XP observations remain complete");
+    for (size_t i = 0; i < count; ++i) {
+        const DM1RuntimeEventReceipt_Compat *attack = &receipts[i];
+        struct DM1CreatureInfo_Compat info;
+        if (attack->kind != DM1_RUNTIME_EVENT_CREATURE_ATTACK ||
+            attack->championIndex != caster) continue;
+        DES_EW_REQUIRE(attack->mapIndex >= 0 &&
+                attack->mapIndex < s->world.dungeon->header.mapCount &&
+                F0890d_ORCH_GetCreatureInfoForWorld_Compat(&s->world,
+                    attack->creatureType, &info),
+            "a concurrent native attack retains its original creature XP context");
+        int experience = (info.properties >> 8) & 15;
+        if (!experience) continue;
+        int emission = -1;
+        for (int e = 0; e < s->lastTickResult.emissionCount; ++e) {
+            const struct TickEmission_Compat *award = &s->lastTickResult.emissions[e];
+            if (!matched[e] && award->kind == EMIT_XP_AWARD &&
+                award->payload[0] == caster && award->payload[1] == LIFECYCLE_SKILL_PARRY &&
+                award->payload[2] == experience) {
+                emission = e;
+                break;
+            }
+        }
+        DES_EW_REQUIRE(emission >= 0,
+            "each source F0230 attack owns one exact M058 Parry XP award");
+        matched[emission] = 1;
+        int beforeLevel = 0, afterLevel = 0;
+        (void)F0849_LIFECYCLE_AddSkillExperienceWithPolicy_Compat(predictedLife,
+            LIFECYCLE_SKILL_PARRY, experience,
+            s->world.dungeon->maps[attack->mapIndex].difficulty, attack->gameTick,
+            s->world.lifecycle.lastCreatureAttackTime, &beforeLevel, &afterLevel,
+            s->world.skillAccumulatorPolicy);
+        ++awards;
+    }
+    for (int e = 0; e < s->lastTickResult.emissionCount; ++e) {
+        const struct TickEmission_Compat *award = &s->lastTickResult.emissions[e];
+        DES_EW_REQUIRE(award->kind != EMIT_XP_AWARD || award->payload[0] != caster ||
+                award->payload[1] != LIFECYCLE_SKILL_PARRY || matched[e],
+            "no unrelated Parry award can bypass the exact spell/defense XP prediction");
+    }
+    if (awards)
+        fprintf(stderr, "Des Ew concurrent native Parry awards%d caster%d tick%u\n",
+            awards, caster, s->world.gameTick);
+    return 1;
+}
 static int dm1des_ew_cast_for_caster(M11_GameViewState *s,unsigned char *fb,int caster)
 {
     dm1des_ew_last_cast_created=0;dm1des_ew_last_cast_projectile=-1;
@@ -74,6 +138,7 @@ static int dm1des_ew_cast_for_caster(M11_GameViewState *s,unsigned char *fb,int 
     int sourceLaunchStep=dm1_spell_projectileStepEnergy(request.maximumMana);
     if(sourceLaunchKE<(sourceLaunchStep<<2)){sourceLaunchKE+=3;--sourceLaunchStep;}
     castBefore=s->world.gameTick;
+    uint64_t castReceiptCursor=s->world.dm1RuntimeEventSequence;
     DES_EW_REQUIRE(M11_GameView_HandlePointerButton(s,250,68,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED,
         "dispatch CAST immediately after the validated Draw without another RNG-consuming redraw");
     (void)M11_GameView_HandlePointerButtonRelease(s,250,68,M11_DM1_MOUSE_MASK_LEFT);
@@ -114,12 +179,21 @@ static int dm1des_ew_cast_for_caster(M11_GameViewState *s,unsigned char *fb,int 
         }
     }
     fprintf(stderr,"actual LoDesEw caster%d Earth%d mana%u->%u active%d->%d FF83%d tick%u\n",caster,level,mana,s->world.party.champions[caster].mana.current,beforeActive,active,magic,s->world.gameTick);
+    DES_EW_REQUIRE(dm1des_ew_predict_concurrent_parry_xp(s,caster,castReceiptCursor,&predictedLife),
+        "native concurrent defense XP is predicted separately from the paid spell");
     /* CHAMPION.C F0331:2357-2361 decrements temporary experience
      * during the accepted command tick's scheduled needs pass. */
     int needsPasses=DM1_V1_Needs_TimeEffectsPassCountForSource(
         castBefore+1,0,DM1_NEEDS_EDITION_LATER);
     while(needsPasses-->0)
         (void)F0847_LIFECYCLE_ApplyTemporaryXPDecay_Compat(&predictedLife);
+    for(int skill=0;skill<LIFECYCLE_SKILL_COUNT;skill++)
+        if(memcmp(&s->world.lifecycle.champions[caster].skills20[skill],
+                  &predictedLife.skills20[skill],sizeof(predictedLife.skills20[skill])))
+            fprintf(stderr,"Des Ew XP mismatch skill%d actual%d/%d expected%d/%d\n",skill,
+                s->world.lifecycle.champions[caster].skills20[skill].experience,
+                s->world.lifecycle.champions[caster].skills20[skill].temporaryExperience,
+                predictedLife.skills20[skill].experience,predictedLife.skills20[skill].temporaryExperience);
     DES_EW_REQUIRE(s->world.party.champions[caster].mana.current==mana-12&&
         magic==1&&s->world.gameTick==castBefore+1&&s->spellBuffer.runeCount==0&&
         memcmp(s->world.lifecycle.champions[caster].skills20,predictedLife.skills20,sizeof(predictedLife.skills20))==0,

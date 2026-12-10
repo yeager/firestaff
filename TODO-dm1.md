@@ -6562,20 +6562,18 @@ for the continuous original-media run and its HP/mana/late-stamina assists.
 Continue from that actual state; preserve original item lifetimes, party
 and movement history. Normal food/stamina balance remains separate work.
 
-### Recover the additional original Skeleton Key
+### Use the recovered Skeleton Key for the Level13 return
 
-The Ruby shortcut consumes `0x28a5`, so the Level13 return lock needs another
-real Skeleton Key. Original PC34 has `0x68a6` (identity `0x28a6`, icon183)
-on map10 floor `(25,4)`. From Clockwise's Solid-Key continuation, floor
-sensor142 at `(23,1)` is C003/data4: enter westbound from `(24,1,d3)`;
-eastbound entry does not satisfy `partyDirection + 1 == data`. Its delay3
-SET opens fakewall `(24,3)`. Approach switch143 on wall `(23,3)` from
-`(24,3,d3)`; its SET opens `(24,4)`, exposing the key to the east. Verify
-actual native receipts, floor pickup and unique carried ownership before
-using this proposed detour in the joined campaign.
+The joined HoC-start variant now recovers original Skeleton Key `0x28a6`
+through the real map10 C003 direction plate and C001 switch, then retains
+it at map12 `(5,3,d2)` alongside all five other keys and the Axe. See
+DONE-dm1.md for original-media proof and resource-assistance limits.
 
-References: [Greatstone Level11](http://greatstone.free.fr/dm/db_data/dm_amiga_20_en/dungeon.dat/map_11.html),
-original PC34 data and ReDMCSB MOVESENS.C F0276 C003 direction handling.
+Use that actual key at the west-facing Level13 lock `0xccb9` from `(0,8,d1)`;
+verify consumption, its once-only actuator and opened fakewall `(1,9)`.
+Then verify all six native upward stair transitions to Tomb entry map6
+`(27,26,d1)`, preserving the three RA Keys, Ruby, Master and Axe. The
+source-planned return is not yet a completed campaign segment.
 
 ### Return to Firestaff and finish the game
 

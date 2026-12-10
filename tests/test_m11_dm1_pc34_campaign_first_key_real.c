@@ -457,8 +457,17 @@ static int dm1fd_walk_to_square_probe_ignoring_groups(
 }
 static int dm1fd_test_refill_idle_tick(M11_GameViewState *s)
 {
-    if (M11_GameView_AdvanceIdleTick(s) == M11_GAME_INPUT_IGNORED ||
-        s->partyDead || s->world.partyDead) return 0;
+    uint32_t before = s->world.gameTick;
+    int result = M11_GameView_AdvanceIdleTick(s);
+    if (result == M11_GAME_INPUT_IGNORED || s->partyDead || s->world.partyDead) {
+        fprintf(stderr, "DM1_REFILL_IDLE rejected result%d tick%u->%u pose%d:%d,%d,d%d disabled%d/%d dead%d/%d emissions%d\n",
+            result, before, s->world.gameTick, s->world.party.mapIndex,
+            s->world.party.mapX, s->world.party.mapY, s->world.party.direction,
+            s->dm1V1MovementPipeline.disabledMovementTicks,
+            s->dm1V1MovementPipeline.projectileDisabledMovementTicks,
+            s->partyDead, s->world.partyDead, s->lastTickResult.emissionCount);
+        return 0;
+    }
     refill_party_for_test(s);
     return dm1wt_poison(s);
 }
@@ -472,9 +481,17 @@ static int dm1fd_input_with_test_refill(M11_GameViewState *s,
          ++wait)
         if (!dm1fd_test_refill_idle_tick(s)) return 0;
     uint32_t tick = s->world.gameTick;
-    if (M11_GameView_HandleInput(s, input) == M11_GAME_INPUT_IGNORED ||
-        s->world.gameTick != tick + 1u || s->partyDead || s->world.partyDead)
+    int result = M11_GameView_HandleInput(s, input);
+    if (result == M11_GAME_INPUT_IGNORED ||
+        s->world.gameTick != tick + 1u || s->partyDead || s->world.partyDead) {
+        fprintf(stderr, "DM1_REFILL_INPUT rejected action%d result%d tick%u->%u pose%d:%d,%d,d%d disabled%d/%d dead%d/%d emissions%d\n",
+            input, result, tick, s->world.gameTick, s->world.party.mapIndex,
+            s->world.party.mapX, s->world.party.mapY, s->world.party.direction,
+            s->dm1V1MovementPipeline.disabledMovementTicks,
+            s->dm1V1MovementPipeline.projectileDisabledMovementTicks,
+            s->partyDead, s->world.partyDead, s->lastTickResult.emissionCount);
         return 0;
+    }
     refill_party_for_test(s);
     return dm1wt_poison(s);
 }
@@ -904,12 +921,16 @@ static int dm1fd_kill_nonmaterial_with_native_des_ew(M11_GameViewState *s,
     return dm1fd_kill_group_with_native_spell(s, fb, map, gi, 0);
 }
 static int dm1fd_topaz_armour_lethal_melee_seen;
-static int dm1fd_kill_group_with_native_melee(M11_GameViewState *s,
-                                             unsigned char *fb, int map, int gi)
+static int dm1fd_emerald_armour_lethal_melee_seen;
+static int dm1fd_kill_group_with_native_melee_mode(M11_GameViewState *s,
+                                             unsigned char *fb, int map, int gi, int allowPursuit)
 {
     if (!s || !fb || gi < 0 || gi >= s->world.things->groupCount) return 0;
     struct DungeonGroup_Compat *group = &s->world.things->groups[gi];
     const int originalCreatureType = group->creatureType;
+    int originalEmeraldCarrier = map == 11 && gi == 20 &&
+        originalCreatureType == CREATURE_TYPE_ANIMATED_ARMOUR &&
+        (group->slot & 0x3fffu) == 0x2898u && dm1cavern_owners(s, 0x2898u) == 1;
     fprintf(stderr, "DM1_MELEE_BEGIN group%d map%d party%d,%d,d%d count%d\n",
         gi, map, s->world.party.mapX, s->world.party.mapY,
         s->world.party.direction, s->world.party.championCount);
@@ -922,7 +943,7 @@ static int dm1fd_kill_group_with_native_melee(M11_GameViewState *s,
         int gx = -1, gy = -1;
         if (locate_group(s, gi, &gx, &gy, NULL) != map) return 0;
         if (abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1) {
-            if (!dm1fd_pursue_group_with_test_refill(s, map, gi)) return 0;
+            if (!allowPursuit || !dm1fd_pursue_group_with_test_refill(s, map, gi)) return 0;
             continue;
         }
         int direction = gx > s->world.party.mapX ? 1 :
@@ -991,10 +1012,18 @@ static int dm1fd_kill_group_with_native_melee(M11_GameViewState *s,
                     originalCreatureType == CREATURE_TYPE_ANIMATED_ARMOUR &&
                     receipts[i].groupIndex == gi && receipts[i].hpBefore > 0 && receipts[i].hpAfter == 0)
                     dm1fd_topaz_armour_lethal_melee_seen = 1;
+                if (!dropped && originalEmeraldCarrier && receipts[i].groupIndex == gi &&
+                    receipts[i].hpBefore > 0 && receipts[i].hpAfter == 0)
+                    dm1fd_emerald_armour_lethal_melee_seen = 1;
             }
         if (!dm1fd_test_refill_idle_tick(s)) return 0;
     }
     return !group->health[0] && locate_group(s, gi, NULL, NULL, NULL) != map;
+}
+static int dm1fd_kill_group_with_native_melee(M11_GameViewState *s,
+                                             unsigned char *fb, int map, int gi)
+{
+    return dm1fd_kill_group_with_native_melee_mode(s, fb, map, gi, 1);
 }
 static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
                                                unsigned char *fb, int map,
@@ -1107,6 +1136,7 @@ int main(void)
     int level10EastPlateVerified = 0;
     int level10ZoooomVerified = 0;
     int level11ClockwiseVerified = 0;
+    int level11ExtraSkeletonKeyVerified = 0;
     int level11CrossKeyVerified = 0;
     int level11CrossKeyWestVerified = 0;
     int level11MainExitVerified = 0;
@@ -3569,6 +3599,7 @@ int main(void)
                                                                     level10EastPlateVerified = lateEvidence.level10_east_plate;
                                                                     level10ZoooomVerified = lateEvidence.level10_zoooom;
                                                                     level11ClockwiseVerified = lateEvidence.level11_clockwise;
+                                                                    level11ExtraSkeletonKeyVerified = lateEvidence.level11_extra_skeleton_key;
                                                                     level11CrossKeyVerified = lateEvidence.level11_cross_key;
                                                                     level11CrossKeyWestVerified = lateEvidence.level11_cross_key_west;
                                                                     level11MainExitVerified = lateEvidence.level11_main_exit;
@@ -5091,6 +5122,7 @@ int main(void)
                             level10EastPlateVerified = lateEvidence.level10_east_plate;
                             level10ZoooomVerified = lateEvidence.level10_zoooom;
                             level11ClockwiseVerified = lateEvidence.level11_clockwise;
+                            level11ExtraSkeletonKeyVerified = lateEvidence.level11_extra_skeleton_key;
                             level11CrossKeyVerified = lateEvidence.level11_cross_key;
                             level11CrossKeyWestVerified = lateEvidence.level11_cross_key_west;
                             level11MainExitVerified = lateEvidence.level11_main_exit;
@@ -5343,6 +5375,12 @@ done:
     }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL10_ZOOOOM_SOUTH_CAMPAIGN") && !level10ZoooomVerified) {
         fprintf(stderr, "FAIL requested Level 10 Zoooom route did not complete Skeleton Key recovery and Level 11 descent\n");
+        result = 1;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_EXTRA_SKELETON_KEY") &&
+        (!level11ExtraSkeletonKeyVerified || !dm1fd_inventory_has_thing(&state, 0x28a6u) ||
+         dm1cavern_owners(&state, 0x28a6u) != 1)) {
+        fprintf(stderr, "FAIL requested additional original Skeleton Key endpoint or retention was not reached\n");
         result = 1;
     }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_MAIN_ROUTE") && !level11ClockwiseVerified) {
