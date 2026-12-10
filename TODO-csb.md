@@ -617,17 +617,26 @@ S21E F0372 route only triggers an existing wall sensor. Source review used
 `CLIKVIEW.C:4-27,29-76,403-448`, and `MEDIA81.H:258`. The live F0113 renderer
 is now source-derived and its mask/no-mask pixel composition is checked
 against authentic `GRAPHICS.DAT`. The available authentic save still does not
-reach a C050 Fluxcage, so end-to-end C15 binding, RNG progression, and final
-in-game layering remain unverified.
+reach a C050 Fluxcage; a controlled original-media F0115/F0113 route now checks
+C15 binding and RNG progression. Natural campaign access and original-emulator
+frame comparison remain open.
 
 2026-10-30 CSB Atari MEDIA020 F0113 Fluxcage renderer: source-table planning,
 F0115 deferred C15-chain binding, and F0133/F0132 Atari pixel composition are
 implemented from ReDMCSB `DUNVIEW.C`, `BLITMASK.C`, `BLIT.C`, `DEFS.H`, and the
 G0188/G0163 tables. The plan test passes; the authentic Atari `GRAPHICS.DAT`
 asset/composition test checks masks 69–72, C074's 64 source units, masked D3L
-and unmasked D2C output fingerprints. This does not yet prove the runtime C15
-chain lookup, RNG state, draw ordering, or rendered result in a real C050 game
-scenario. Full CSB Atari viewport parity remains open.
+and unmasked D2C output fingerprints.
+
+Verified 2026-12-10: `csb_v1_atari_f0113_fluxcage_live_real` boots the original
+Atari ST 2.1 English package and sends a controlled C050 through the live M11
+F0115 per-square schedule into the deferred F0113 field pass. At D2C, original
+C074 pixels match the source-indexed composition and the RNG state advances by
+exactly the two source draws. A detached C15 record and a linked C050 outside
+the visible D3C range produce no pixels and consume no RNG. This closes the
+controlled live-route gap, but not a naturally played reachable Fluxcage
+scenario, original-emulator frame comparison, or full CSB Atari viewport
+parity.
 
 2026-10-30 CSB Atari-only return/rescan regression: the shared return-to-menu
 test now has an isolated mode that stages only the authentic Atari ST archive.

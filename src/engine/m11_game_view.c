@@ -88708,3 +88708,26 @@ int M11_GameView_TestProbeCsbAtariF0115Explosion(
         framebuffer_height, forward, side, view_square, door_pass,
         cell_order);
 }
+
+/* Test-only entry point: run the production ordered F0115 per-square pass,
+ * including the deferred C050/F0113 event. */
+int M11_GameView_TestProbeCsbAtariF0115Pass(
+    M11_GameViewState *state,
+    const CSB_V1_DungeonData *dungeon,
+    const CSB_V1_RuntimeProfile *runtime,
+    uint8_t *framebuffer,
+    int forward,
+    int side,
+    int view_square,
+    uint16_t cell_order,
+    uint8_t source_function,
+    int map_x,
+    int map_y,
+    int square_type,
+    int raw_square)
+{
+    if (!state || !dungeon || !runtime || !framebuffer) return -1;
+    return m11_csb_atari_st_draw_f0115_pass(
+        state, dungeon, runtime, framebuffer, forward, side, view_square,
+        cell_order, source_function, map_x, map_y, square_type, raw_square);
+}

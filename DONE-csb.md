@@ -352,6 +352,16 @@ visual parity.
   Amiga display or audible output; remaining editions are listed in
   `TODO-csb.md`.
 
+- 2026-12-10: Added an authentic-media integration gate for the CSB Atari
+  MEDIA020 C050 Fluxcage route. The test boots the original Atari ST 2.1
+  English package, runs the production M11 F0115 per-square schedule and its
+  deferred F0113 field pass, then compares the rendered C074 pixels and RNG
+  state with the source-derived expectations. The visible D2C route writes
+  1,281 pixels and consumes exactly two source RNG draws; detached C15 and
+  invisible D3C controls change neither pixels nor RNG. This verifies a
+  controlled live route, not a naturally played Fluxcage encounter or full
+  Atari visual parity.
+
 - 2026-10-30: Implemented the CSB Atari MEDIA020 F0113 Fluxcage field route.
   The F0115 pass rescans the authentic C15 chain, binds the last matching C050
   to its live runtime explosion, and applies ReDMCSB visibility, door-pass,

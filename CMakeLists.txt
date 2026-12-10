@@ -57825,6 +57825,26 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_atari_f0113_fluxcage_pl
         LABELS "csb;atari;f0113;fluxcage;source-plan;unit;skip-safe")
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_atari_f0113_fluxcage_live_real.c")
+    add_executable(test_csb_v1_atari_f0113_fluxcage_live_real
+        tests/test_csb_v1_atari_f0113_fluxcage_live_real.c)
+    target_include_directories(test_csb_v1_atari_f0113_fluxcage_live_real PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_v1_atari_f0113_fluxcage_live_real PRIVATE
+        firestaff_m11)
+    if(NOT MSVC)
+        target_compile_options(test_csb_v1_atari_f0113_fluxcage_live_real PRIVATE
+            -std=c99 -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME csb_v1_atari_f0113_fluxcage_live_real
+        COMMAND test_csb_v1_atari_f0113_fluxcage_live_real)
+    set_tests_properties(csb_v1_atari_f0113_fluxcage_live_real PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "csb;atari;viewport;f0115;f0113;real_media;controlled_scenario"
+        ENVIRONMENT
+            "FIRESTAFF_CSB_ATARI_GRAPHICS=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Chaos Strikes Back.stx/Chaos Strikes Back for Atari ST Game Disk v2.1 (English).stx::GRAPHICS.DAT")
+endif()
+
 # ReDMCSB DUNVIEW.C MEDIA020 F0115 G0211/G0212/G0216/G0225/G0226/G0228 explosion
 # source tables and F0114/F0115 source bitmap selection.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_atari_f0115_explosion_plan.c")
