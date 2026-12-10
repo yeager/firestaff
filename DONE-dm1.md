@@ -6856,3 +6856,16 @@ Registered as `m11_dm1_pc34_campaign_level12_topaz_switch_real`, timeout420.
 Earlier campaign HP/mana refills and group125 cleanup still apply. The
 Topaz Key itself, Animated Armour combat and the remaining Level 12 route
 are not established by this segment.
+
+## 2026-12-10: scope correction for staged Level 9–12 probes
+
+The late-game tests above start in the explicitly controlled Ruster branch:
+authentic CHANI is recruited, the party is staged on map8 with controlled
+Fire skill, and two empty placeholder companions were created. Their default
+cells overlap. Original-data interactions and native enemy damage recorded
+by those runs remain evidence for the named mechanisms under that setup;
+they do not prove an uninterrupted native Hall-of-Champions campaign or
+valid three-person melee formation. Earlier HP/mana and group125 caveats
+were incomplete without this starting-party limitation. See TODO-dm1.md
+for the ongoing replacement with original IAIDO/WUUF recruitment and the
+remaining need to join the earlier natural campaign.

@@ -6520,3 +6520,19 @@ original-media proof and test-cheat limits. Continue with Topaz Key
 `0x2897` (original floor handle `0x6897`, object186) at `(19,21)` and
 Animated Armour combat. Previous notes identifying group133 as Oitu or
 this plate's targets as `(15..16,11..12)` were incorrect.
+
+
+### Late-game probe party setup correction
+
+The Level 9 Ruster test branch used by the joined Level 10–12 probes
+recruits authentic CHANI, then creates two empty placeholder companions
+and stages the party on map8 with controlled Fire skill. Those placeholders
+have overlapping default formation cells and no original equipment. These
+runs therefore establish the documented original-data route/mechanisms
+under controlled setup, not an uninterrupted native HoC campaign. Earlier
+HP/mana/group125 caveats were incomplete without this setup limitation.
+The Topaz-key continuation is being changed to recruit IAIDO and WUUF via
+original mirror input, retain distinct native cells and original equipment,
+and reject overlapping living cells. That continuation remains unverified.
+The staged Level 9 starting pose/skill still needs removal or separate
+coverage joined to the earlier natural campaign.
