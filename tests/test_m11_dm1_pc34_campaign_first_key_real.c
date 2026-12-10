@@ -826,17 +826,20 @@ static int dm1fd_kill_group_with_practiced_fireball(M11_GameViewState *s,
     }
     return !group->health[0] && locate_group(s, groupIndex, NULL, NULL, NULL) != map;
 }
-static int dm1fd_kill_nonmaterial_with_native_des_ew(M11_GameViewState *s,
+static int dm1fd_kill_group_with_native_spell(M11_GameViewState *s,
                                                unsigned char *fb, int map,
-                                               int groupIndex)
+                                               int groupIndex, int poison)
 {
     if (!s || !fb || groupIndex < 0 || groupIndex >= s->world.things->groupCount)
         return 0;
     struct DungeonGroup_Compat *group = &s->world.things->groups[groupIndex];
     /* ReDMCSB PROJEXPL.C F0217:532-533 rejects other projectile kinds
      * against non-material creatures; C019 and C020 have attribute 0x0040. */
-    if (group->creatureType != CREATURE_TYPE_WATER_ELEMENTAL &&
-        group->creatureType != CREATURE_TYPE_MATERIALIZER) return 0;
+    if (poison ? group->creatureType != CREATURE_TYPE_WIZARD_EYE :
+        (group->creatureType != CREATURE_TYPE_WATER_ELEMENTAL &&
+         group->creatureType != CREATURE_TYPE_MATERIALIZER)) return 0;
+    unsigned previousHealth = group->health[0], previousCount = group->count;
+    int unchangedCasts = 0;
     for (int attempt = 0; attempt < 128 && group->health[0]; ++attempt) {
         for (int wait = 0; wait < 128; ++wait) {
             int active = 0;
@@ -849,6 +852,15 @@ static int dm1fd_kill_nonmaterial_with_native_des_ew(M11_GameViewState *s,
         /* FF83 damage can resolve after C14 retirement while waiting for
          * the next native action deadline. Check death before aiming again. */
         if (!group->health[0]) break;
+        if (group->health[0] != previousHealth || group->count != previousCount)
+            unchangedCasts = 0;
+        else if (attempt > 0) ++unchangedCasts;
+        if (unchangedCasts >= 8) {
+            fprintf(stderr, "DM1_NATIVE_SPELL group%d no damage after eight casts\n", groupIndex);
+            return 0;
+        }
+        previousHealth = group->health[0];
+        previousCount = group->count;
         int gx = -1, gy = -1;
         if (locate_group(s, groupIndex, &gx, &gy, NULL) != map) return 0;
         if (abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1) {
@@ -861,23 +873,121 @@ static int dm1fd_kill_nonmaterial_with_native_des_ew(M11_GameViewState *s,
         if (!dm1fd_face_with_test_refill(s, direction)) return 0;
         refill_party_for_test(s);
         unsigned before = group->health[0];
-        if (!dm1des_ew_cast_for_caster(s, fb, 0)) return 0;
-        int projectile = dm1des_ew_last_cast_projectile;
-        for (int tick = 0; dm1des_ew_last_cast_created && tick < 64 &&
+        fprintf(stderr, "DM1_NATIVE_AIM group%d target%d,%d tile%02x casterCell%d direction%d\n",
+            groupIndex, gx, gy,
+            s->world.dungeon->tiles[map].squareData[gx * s->world.dungeon->maps[map].height + gy],
+            s->world.party.champions[0].cell, s->world.party.direction);
+        if (!(poison ? dm1des_ven_cast_for_caster(s, fb, 0) :
+                       dm1des_ew_cast_for_caster(s, fb, 0))) return 0;
+        int created = poison ? dm1des_ven_last_cast_created : dm1des_ew_last_cast_created;
+        int projectile = poison ? dm1des_ven_last_cast_projectile : dm1des_ew_last_cast_projectile;
+        for (int tick = 0; created && tick < 64 &&
              projectile >= 0 && s->world.projectiles.entries[projectile].reserved3; ++tick)
             if (!dm1fd_test_refill_idle_tick(s)) return 0;
-        fprintf(stderr, "DM1_NONMATERIAL group%d type%d DesEw%d created%d HP%u->%u pose%d,%d\n",
-            groupIndex, group->creatureType, attempt, dm1des_ew_last_cast_created, before, group->health[0],
+        fprintf(stderr, "DM1_NATIVE_SPELL group%d type%d poison%d attempt%d created%d HP%u->%u pose%d,%d\n",
+            groupIndex, group->creatureType, poison, attempt, created, before, group->health[0],
             s->world.party.mapX, s->world.party.mapY);
     }
     int removed = locate_group(s, groupIndex, NULL, NULL, NULL) != map;
     fprintf(stderr, "DM1_NONMATERIAL group%d finalHP%u removed%d\n", groupIndex, group->health[0], removed);
     return !group->health[0] && removed;
 }
+static int dm1fd_kill_nonmaterial_with_native_des_ew(M11_GameViewState *s,
+                                                    unsigned char *fb, int map, int gi)
+{
+    return dm1fd_kill_group_with_native_spell(s, fb, map, gi, 0);
+}
+static int dm1fd_kill_group_with_native_melee(M11_GameViewState *s,
+                                             unsigned char *fb, int map, int gi)
+{
+    if (!s || !fb || gi < 0 || gi >= s->world.things->groupCount) return 0;
+    struct DungeonGroup_Compat *group = &s->world.things->groups[gi];
+    fprintf(stderr, "DM1_MELEE_BEGIN group%d map%d party%d,%d,d%d count%d\n",
+        gi, map, s->world.party.mapX, s->world.party.mapY,
+        s->world.party.direction, s->world.party.championCount);
+    for (int h = 0; h < s->world.party.championCount; ++h)
+        fprintf(stderr, "DM1_MELEE_ACTOR hero%d present%d HP%u cell%d dir%d hand%04x\n",
+            h, s->world.party.champions[h].present, s->world.party.champions[h].hp.current,
+            s->world.party.champions[h].cell, s->world.party.champions[h].direction,
+            s->world.party.champions[h].inventory[CHAMPION_SLOT_ACTION_HAND]);
+    for (int strike = 0; strike < 4096 && group->health[0]; ++strike) {
+        int gx = -1, gy = -1;
+        if (locate_group(s, gi, &gx, &gy, NULL) != map) return 0;
+        if (abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1) {
+            if (!dm1fd_pursue_group_with_test_refill(s, map, gi)) return 0;
+            continue;
+        }
+        int direction = gx > s->world.party.mapX ? 1 :
+                        gx < s->world.party.mapX ? 3 :
+                        gy > s->world.party.mapY ? 2 : 0;
+        if (!dm1fd_face_with_test_refill(s, direction)) return 0;
+        int hero = -1, bestStrength = -1;
+        for (int h = 0; h < s->world.party.championCount; ++h) {
+            const struct ChampionState_Compat *actor = &s->world.party.champions[h];
+            if (!actor->present || !actor->hp.current || s->actionDisabledTicks[h] ||
+                actor->direction != direction) continue;
+            /* MENU.C F0402:1031-1039: a rear actor can reach only when
+             * the corresponding front cell is unoccupied. */
+            int relative = (actor->cell + 4 - actor->direction) & 3;
+            int blocked = 0;
+            if (relative >= 2) {
+                int cell = (actor->cell + (relative == 2 ? 3 : 1)) & 3;
+                for (int other = 0; other < s->world.party.championCount; ++other)
+                    if (s->world.party.champions[other].present &&
+                        s->world.party.champions[other].hp.current &&
+                        s->world.party.champions[other].cell == cell) blocked = 1;
+            }
+            unsigned short hand = actor->inventory[CHAMPION_SLOT_ACTION_HAND];
+            int strength = actor->attributes[CHAMPION_ATTR_STRENGTH];
+            if (hand != THING_NONE && hand != THING_ENDOFLIST &&
+                THING_GET_TYPE(hand) == THING_TYPE_WEAPON) strength += 100;
+            else if (hand != THING_NONE && hand != THING_ENDOFLIST) strength -= 100;
+            if (!blocked && strength > bestStrength) {
+                hero = h;
+                bestStrength = strength;
+            }
+        }
+        if (hero < 0) {
+            if (!dm1fd_test_refill_idle_tick(s)) return 0;
+            continue;
+        }
+        int x, y, w, h;
+        unsigned char actions[3];
+        fprintf(stderr, "DM1_MELEE_SELECT hero%d strength%d\n", hero, bestStrength);
+        if (!M11_GameView_GetV1ActionIconCellZone(hero, &x, &y, &w, &h) ||
+            !dm1heal_click(s, fb, x + w / 2, y + h / 2) ||
+            !M11_GameView_GetActingActionIndices(s, actions)) return 0;
+        int row = -1, factor = -1;
+        for (int i = 0; i < 3; ++i)
+            if (dm1_v1_action_is_melee_contact_f0407_pc34(actions[i]) &&
+                dm1_v1_graphic560_action_damage_factor_get_pc34(actions[i]) > factor) {
+                row = i;
+                factor = dm1_v1_graphic560_action_damage_factor_get_pc34(actions[i]);
+            }
+        fprintf(stderr, "DM1_MELEE group%d hero%d hand%04x row%d factor%d HP%u\n",
+            gi, hero, s->world.party.champions[hero].inventory[CHAMPION_SLOT_ACTION_HAND],
+            row, factor, group->health[0]);
+        if (row < 0 || !M11_GameView_GetV1ActionMenuRowZone(row, &x, &y, &w, &h)) return 0;
+        uint64_t cursor = s->world.dm1RuntimeEventSequence;
+        if (!dm1heal_click(s, fb, x + w / 2, y + h / 2)) return 0;
+        DM1RuntimeEventReceipt_Compat receipts[DM1_RUNTIME_EVENT_RECEIPT_CAPACITY];
+        uint64_t dropped = 0;
+        size_t count = DM1_RuntimeEventReceiptsSince_Compat(&s->world, &cursor,
+            receipts, DM1_RUNTIME_EVENT_RECEIPT_CAPACITY, &dropped);
+        for (size_t i = 0; i < count; ++i)
+            if (receipts[i].kind == DM1_RUNTIME_EVENT_PLAYER_ATTACK)
+                fprintf(stderr, "DM1_MELEE_RECEIPT group%d damage%d HP%d->%d outcome%d\n",
+                    receipts[i].groupIndex, receipts[i].damage, receipts[i].hpBefore,
+                    receipts[i].hpAfter, receipts[i].outcome);
+        if (!dm1fd_test_refill_idle_tick(s)) return 0;
+    }
+    return !group->health[0] && locate_group(s, gi, NULL, NULL, NULL) != map;
+}
 static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
                                                unsigned char *fb, int map,
                                                int x, int y)
 {
+    int unchangedFights = 0;
     for (int attempt = 0; attempt < 64; ++attempt) {
         if (dm1fd_walk_to_square_with_test_refill(s, map, x, y)) return 1;
         int blocker = dm1fd_report_square_route_blockers(s, map, x, y);
@@ -887,14 +997,23 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
                 if (!dm1fd_test_refill_idle_tick(s)) return 0;
             continue;
         }
+        unsigned beforeHealth = s->world.things->groups[blocker].health[0];
+        unsigned beforeCount = s->world.things->groups[blocker].count;
         int type = s->world.things->groups[blocker].creatureType;
         int defeated = (type == CREATURE_TYPE_MATERIALIZER ||
                         type == CREATURE_TYPE_WATER_ELEMENTAL) ?
             dm1fd_kill_nonmaterial_with_native_des_ew(s, fb, map, blocker) :
-            dm1fd_kill_group_with_practiced_fireball(s, fb, map, blocker);
+            type == CREATURE_TYPE_WIZARD_EYE ?
+                dm1fd_kill_group_with_native_spell(s, fb, map, blocker, 1) :
+                dm1fd_kill_group_with_practiced_fireball(s, fb, map, blocker);
+        if (!defeated && type == CREATURE_TYPE_WIZARD_EYE)
+            defeated = dm1fd_kill_group_with_native_melee(s, fb, map, blocker);
         fprintf(stderr, "DM1_ROUTE_COMBAT goal%d:%d,%d group%d type%d defeated%d\n",
             map, x, y, blocker, type, defeated);
-        if (!dm1wt_poison(s)) return 0;
+        if (!defeated && beforeHealth == s->world.things->groups[blocker].health[0] &&
+            beforeCount == s->world.things->groups[blocker].count) ++unchangedFights;
+        else unchangedFights = 0;
+        if (unchangedFights >= 3 || !dm1wt_poison(s)) return 0;
     }
     return dm1fd_walk_to_square_with_test_refill(s, map, x, y);
 }
@@ -908,6 +1027,15 @@ int main(void)
     }
     M11_GameViewState state;
     int result = 1;
+    int topazKeyVerified = 0;
+    int level10KeyBVerified = 0;
+    int level10EastPlateVerified = 0;
+    int level10ZoooomVerified = 0;
+    int level11ClockwiseVerified = 0;
+    int level11CrossKeyVerified = 0;
+    int level11CrossKeyWestVerified = 0;
+    int level11MainExitVerified = 0;
+    int level12TopazSwitchVerified = 0;
     M11_GameView_Init(&state);
     REQUIRE(M11_GameView_StartDm1(&state, archive), "startup");
     if (getenv("FIRESTAFF_TEST_DM1_HOC_MIRROR_CENSUS")) {
@@ -2386,15 +2514,44 @@ int main(void)
         REQUIRE(click(&state, 112, 83) && state.candidateMirrorOrdinal == 5 &&
                 click(&state, 130, 115) && state.world.party.championCount == 1,
                 "recruit authentic CHANI before isolated combat probe");
-        for (int h = 1; h < 3; ++h) {
-            F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[h]);
-            state.world.party.champions[h].present = 1;
-            state.world.party.champions[h].hp.maximum = 100;
-            state.world.party.champions[h].hp.current = 100;
-            state.world.party.champions[h].mana.maximum = 100;
-            state.world.party.champions[h].mana.current = 100;
+        if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) {
+            REQUIRE(walk_map0_to(&state, 10, 4, 0) &&
+                    M11_GameView_GetFrontMirrorOrdinal(&state) == 14 &&
+                    click(&state, 112, 83) && state.candidateMirrorOrdinal == 14 &&
+                    click(&state, 130, 115) && state.world.party.championCount == 2,
+                "ordinary mirror input recruits original IAIDO and his equipment for the late-game melee probe");
+            int wx, wy, wd, ordinal;
+            REQUIRE(dm1heal_find_wuuf_pose(&state, &wx, &wy, &wd, &ordinal) &&
+                    walk_map0_to(&state, wx, wy, wd) &&
+                    M11_GameView_GetFrontMirrorOrdinal(&state) == ordinal &&
+                    click(&state, 112, 83) && state.candidateMirrorOrdinal == ordinal &&
+                    click(&state, 130, 115) && state.world.party.championCount == 3,
+                "ordinary mirror input recruits original WUUF with a distinct native formation cell");
+            for (int h = 0; h < 3; ++h)
+                fprintf(stderr, "LATE_NATIVE_PARTY hero%d cell%d dir%d hand%04x\n", h,
+                    state.world.party.champions[h].cell, state.world.party.champions[h].direction,
+                    state.world.party.champions[h].inventory[CHAMPION_SLOT_ACTION_HAND]);
+            /* Explicit survival cheat: post-tick refill cannot prevent a
+             * lethal native Vexirk fireball before its party-death effects.
+             * Keep original equipment, formation and enemy HP unchanged. */
+            for (int h = 0; h < 3; ++h) {
+                state.world.party.champions[h].hp.maximum = 2000;
+                state.world.party.champions[h].hp.current = 2000;
+            }
+        } else {
+            for (int h = 1; h < 3; ++h) {
+                F0600_CHAMPION_InitEmpty_Compat(&state.world.party.champions[h]);
+                state.world.party.champions[h].present = 1;
+                state.world.party.champions[h].hp.maximum = 100;
+                state.world.party.champions[h].hp.current = 100;
+                state.world.party.champions[h].mana.maximum = 100;
+                state.world.party.champions[h].mana.current = 100;
+            }
+            state.world.party.championCount = 3;
         }
-        state.world.party.championCount = 3;
+        if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE"))
+            REQUIRE(dm1fd_face_with_test_refill(&state, 1),
+                "ordinary turn preserves original champion-facing offsets before the controlled Ruster start");
         state.world.party.mapIndex = 8;
         int rusterX = -1, rusterY = -1;
         (void)locate_group(&state, 57, &rusterX, &rusterY, NULL);
@@ -2464,8 +2621,11 @@ int main(void)
                                                  approaches[i][1], NULL, 1);
                 fprintf(stderr, "CHEAT_RUSTER sensor424 approach%d,%d terrain%d\n",
                         approaches[i][0], approaches[i][1], terrain);
-                if (!terrain || !dm1fd_walk_to_square(&state, 8, approaches[i][0],
-                                                       approaches[i][1]) ||
+                int walked = terrain && (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ?
+                    dm1fd_walk_with_native_route_combat(&state, frame, 8,
+                        approaches[i][0], approaches[i][1]) :
+                    dm1fd_walk_to_square(&state, 8, approaches[i][0], approaches[i][1]));
+                if (!walked ||
                     !dm1cavern_face(&state, approaches[i][2])) continue;
                 reached = 1;
                 M11_GameView_Draw(&state, frame, 320, 200);
@@ -2756,8 +2916,9 @@ int main(void)
                                     }
                                 }
                             northPassageReached =
-                                dm1fd_walk_to_square_probe_ignoring_groups(
-                                    &state, 8, 1, 14);
+                                getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ?
+                                    dm1fd_walk_with_native_route_combat(&state, frame, 8, 1, 14) :
+                                    dm1fd_walk_to_square_probe_ignoring_groups(&state, 8, 1, 14);
                             fprintf(stderr,
                                 "POST_B post-Door132 north passage reached%d pose%d,%d,d%d\n",
                                 northPassageReached, state.world.party.mapX,
@@ -3597,27 +3758,45 @@ int main(void)
                                                                             &secondPlateItem),
                                                                     "normal movement and inventory inputs launch a second authentic item east along the lower plate row");
                                                                 int secondPlateX = -1, secondPlateY = -1;
-                                                                for (int tick = 0; tick < 16; ++tick)
-                                                                    (void)dm1fd_test_refill_idle_tick(&state);
-                                                                int secondPlateLanded = find_floor_thing(
-                                                                    &state, 8, secondPlateItem,
-                                                                    &secondPlateX, &secondPlateY);
                                                                 int sawSecondPlateFireball = 0;
                                                                 int secondPlateFireballReceipt = 0;
-                                                                for (int tick = 0; tick < 16 &&
-                                                                     !secondPlateFireballReceipt; ++tick) {
-                                                                    for (int slot = 0;
-                                                                         slot < PROJECTILE_LIST_CAPACITY; ++slot)
-                                                                        if (state.world.projectiles.entries[slot].reserved3 &&
-                                                                            state.world.projectiles.entries[slot].projectileSubtype ==
-                                                                                PROJECTILE_SUBTYPE_FIREBALL) {
-                                                                            sawSecondPlateFireball = 1;
-                                                                            secondPlateFireballReceipt |=
-                                                                                state.world.projectiles.entries[slot].launchedAtTick >=
-                                                                                    (int)secondThrowTick;
-                                                                        }
-                                                                    if (!sawSecondPlateFireball)
+                                                                int secondPlateLanded = 0;
+                                                                if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) {
+                                                                    for (int tick = 0; tick < 32; ++tick) {
+                                                                        for (int slot = 0; slot < PROJECTILE_LIST_CAPACITY; ++slot)
+                                                                            if (state.world.projectiles.entries[slot].reserved3 &&
+                                                                                state.world.projectiles.entries[slot].projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL) {
+                                                                                sawSecondPlateFireball = 1;
+                                                                                secondPlateFireballReceipt |=
+                                                                                    state.world.projectiles.entries[slot].launchedAtTick >= (int)secondThrowTick;
+                                                                            }
+                                                                        secondPlateLanded = find_floor_thing(&state, 8,
+                                                                            secondPlateItem, &secondPlateX, &secondPlateY);
+                                                                        if (secondPlateLanded && secondPlateFireballReceipt) break;
+                                                                        REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                                            "native time continues while awaiting the second plate item and its new fireball");
+                                                                    }
+                                                                } else {
+                                                                    for (int tick = 0; tick < 16; ++tick)
                                                                         (void)dm1fd_test_refill_idle_tick(&state);
+                                                                    secondPlateLanded = find_floor_thing(
+                                                                        &state, 8, secondPlateItem,
+                                                                        &secondPlateX, &secondPlateY);
+                                                                    for (int tick = 0; tick < 16 &&
+                                                                         !secondPlateFireballReceipt; ++tick) {
+                                                                        for (int slot = 0;
+                                                                             slot < PROJECTILE_LIST_CAPACITY; ++slot)
+                                                                            if (state.world.projectiles.entries[slot].reserved3 &&
+                                                                                state.world.projectiles.entries[slot].projectileSubtype ==
+                                                                                    PROJECTILE_SUBTYPE_FIREBALL) {
+                                                                                sawSecondPlateFireball = 1;
+                                                                                secondPlateFireballReceipt |=
+                                                                                    state.world.projectiles.entries[slot].launchedAtTick >=
+                                                                                        (int)secondThrowTick;
+                                                                            }
+                                                                        if (!sawSecondPlateFireball)
+                                                                            (void)dm1fd_test_refill_idle_tick(&state);
+                                                                    }
                                                                 }
                                                                 fprintf(stderr,
                                                                     "LEVEL9_FIREBALL secondPlate found%d at%d,%d owners%d saw%d new%d pos%d,%d,d%d\n",
@@ -3638,7 +3817,7 @@ int main(void)
                                                                     "the second authentic item lands on a distinct lower PC34 plate and triggers its own fireball");
                                                                 int thirdPlateApproach =
                                                                     dm1fd_walk_to_square_with_test_refill(
-                                                                        &state, 8, 19, 3) &&
+                                                                        &state, 8, getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ? 18 : 19, 3) &&
                                                                     dm1fd_face_with_test_refill(&state, 1);
                                                                 uint32_t thirdThrowTick =
                                                                     state.world.gameTick;
@@ -3694,16 +3873,16 @@ int main(void)
                                                                     "the second authentic junk reaches an unoccupied upper PC34 plate and starts its own fireball");
                                                                 int fourthPlateApproach =
                                                                     dm1fd_walk_to_square_with_test_refill(
-                                                                        &state, 8, 19, 4) &&
+                                                                        &state, 8, getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ? 18 : 19, 4) &&
                                                                     dm1fd_face_with_test_refill(&state, 1);
                                                                 uint32_t fourthThrowTick =
                                                                     state.world.gameTick;
                                                                 unsigned short fourthPlateItem = THING_NONE;
                                                                 REQUIRE(fourthPlateApproach &&
                                                                         dm1fd_throw_inventory_thing(
-                                                                            &state, frame, 0x2874u, 100,
+                                                                            &state, frame, getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ? 0x1810u : 0x2874u, 100,
                                                                             &fourthPlateItem),
-                                                                    "normal movement and inventory inputs throw an authentic weapon along the lower row toward its open west plate");
+                                                                    "normal movement and inventory inputs throw an authentic carried object along the lower row toward its open west plate");
                                                                 int fourthPlateX = -1, fourthPlateY = -1;
                                                                 int fourthPlateLanded = 0;
                                                                 int fourthPlateFireballReceipt = 0;
@@ -3747,8 +3926,8 @@ int main(void)
                                                                     "a third authentic object occupies another empty lower PC34 plate and starts a fireball");
                                                                 int fifthPlateApproach =
                                                                     dm1fd_walk_to_square_with_test_refill(
-                                                                        &state, 8, 18, 4) &&
-                                                                    dm1fd_face_with_test_refill(&state, 1);
+                                                                        &state, 8, getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ? 21 : 18, 4) &&
+                                                                    dm1fd_face_with_test_refill(&state, getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ? 3 : 1);
                                                                 uint32_t fifthThrowTick =
                                                                     state.world.gameTick;
                                                                 unsigned short fifthPlateItem = THING_NONE;
@@ -3756,7 +3935,7 @@ int main(void)
                                                                         dm1fd_throw_inventory_thing(
                                                                             &state, frame, 0x1441u, 100,
                                                                             &fifthPlateItem),
-                                                                    "ordinary movement crosses onto the item-held lower plate and throws a real armor piece east toward the last lower plate");
+                                                                    "ordinary movement and original inventory input throw the carried armor toward the lower plate");
                                                                 int fifthPlateX = -1, fifthPlateY = -1;
                                                                 int fifthPlateLanded = 0;
                                                                 int fifthPlateFireballReceipt = 0;
@@ -3791,7 +3970,8 @@ int main(void)
                                                                     state.world.party.mapX,
                                                                     state.world.party.mapY,
                                                                     state.world.party.direction);
-                                                                REQUIRE(fifthPlateLanded && fifthPlateX == 19 &&
+                                                                REQUIRE(fifthPlateLanded && fifthPlateX ==
+                                                                        (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ? 18 : 19) &&
                                                                         fifthPlateY == 4 &&
                                                                         dm1cavern_owners(&state,
                                                                             fifthPlateItem & 0x3fffu) == 1 &&
@@ -3799,7 +3979,7 @@ int main(void)
                                                                     "a fourth authentic object occupies and triggers PC34 plate (20,4)");
                                                                 int sixthPlateApproach =
                                                                     dm1fd_walk_to_square_with_test_refill(
-                                                                        &state, 8, 18, 3) &&
+                                                                        &state, 8, getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ? 17 : 18, 3) &&
                                                                     dm1fd_face_with_test_refill(&state, 1);
                                                                 uint32_t sixthThrowTick =
                                                                     state.world.gameTick;
@@ -3849,6 +4029,21 @@ int main(void)
                                                                             sixthPlateItem & 0x3fffu) == 1 &&
                                                                         sixthPlateFireballReceipt,
                                                                     "a fifth authentic object occupies and triggers the final unoccupied PC34 plate");
+                                                                if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) {
+                                                                    unsigned heldPlates = 0;
+                                                                    unsigned short items[] = { firstPlateItem, secondPlateItem,
+                                                                        thirdPlateItem, fourthPlateItem, fifthPlateItem, sixthPlateItem };
+                                                                    for (int i = 0; i < 6; ++i) {
+                                                                        int x = -1, y = -1;
+                                                                        REQUIRE(find_floor_thing(&state, 8, items[i], &x, &y) &&
+                                                                                x >= 18 && x <= 20 && y >= 3 && y <= 4 &&
+                                                                                dm1cavern_owners(&state, items[i] & 0x3fffu) == 1,
+                                                                            "each original plate item remains uniquely owned on the authentic six-plate field");
+                                                                        heldPlates |= 1u << ((y - 3) * 3 + x - 18);
+                                                                    }
+                                                                    REQUIRE(heldPlates == 0x3fu,
+                                                                        "the six original objects hold six distinct PC34 fireball plates");
+                                                                }
                                                                 int crossedFireballCorridor =
                                                                     dm1fd_walk_to_square_with_test_refill(
                                                                         &state, 8, 21, 3);
@@ -4136,11 +4331,19 @@ int main(void)
                                                                         dm1fd_face_with_test_refill(&state, 0),
                                                                     "ordinary movement crosses the unlocked Skeleton Stair wall after native key consumption");
                                                                 uint32_t skeletonStairTick = state.world.gameTick;
-                                                                REQUIRE(M11_GameView_HandleInput(
-                                                                            &state, M12_MENU_INPUT_UP) !=
-                                                                            M11_GAME_INPUT_IGNORED &&
-                                                                        state.world.gameTick == skeletonStairTick + 1u &&
-                                                                        state.world.party.mapIndex == 7,
+                                                                int skeletonStairMoved;
+                                                                if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE"))
+                                                                    skeletonStairMoved = dm1fd_input_ticks_with_test_refill(
+                                                                        &state, M12_MENU_INPUT_UP, 5);
+                                                                else
+                                                                    skeletonStairMoved = M11_GameView_HandleInput(
+                                                                        &state, M12_MENU_INPUT_UP) != M11_GAME_INPUT_IGNORED &&
+                                                                        state.world.gameTick == skeletonStairTick + 1u;
+                                                                fprintf(stderr, "LEVEL9_SKELETON_STAIR result%d tick%u->%u pose%d:%d,%d,d%d\n",
+                                                                    skeletonStairMoved, skeletonStairTick, state.world.gameTick,
+                                                                    state.world.party.mapIndex, state.world.party.mapX,
+                                                                    state.world.party.mapY, state.world.party.direction);
+                                                                REQUIRE(skeletonStairMoved && state.world.party.mapIndex == 7,
                                                                     "ordinary input takes the unlocked Skeleton Stairs up to Level 8");
                                                                 REQUIRE(dm1fd_walk_to_square_with_test_refill(
                                                                             &state, 7, 8, 20) &&
@@ -4284,6 +4487,14 @@ int main(void)
                                                                     dm1fd_walk_to_square_with_test_refill(
                                                                         &state, 8, 12, 19) &&
                                                                     dm1fd_face_with_test_refill(&state, 1);
+                                                                if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) {
+                                                                    fprintf(stderr, "LEVEL9_DOOR74_RETURN blocker%d tile%02x\n",
+                                                                        dm1m4_group(&state, 8, 13, 19),
+                                                                        state.world.dungeon->tiles[8].squareData[
+                                                                            13 * state.world.dungeon->maps[8].height + 19]);
+                                                                    reachedDoorWestApproach = reachedDoorWestApproach &&
+                                                                        dm1fd_walk_with_native_route_combat(&state, frame, 8, 14, 19);
+                                                                } else
                                                                 for (int move = 0; reachedDoorWestApproach &&
                                                                      move < 2; ++move) {
                                                                     for (int wait = 0; wait < 64 &&
@@ -4293,11 +4504,9 @@ int main(void)
                                                                         REQUIRE(dm1fd_test_refill_idle_tick(&state),
                                                                             "native movement cooldown expires before returning through Door74");
                                                                     uint32_t crossingTick = state.world.gameTick;
-                                                                    reachedDoorWestApproach =
-                                                                        M11_GameView_HandleInput(&state,
-                                                                            M12_MENU_INPUT_UP) !=
-                                                                            M11_GAME_INPUT_IGNORED &&
-                                                                        state.world.gameTick == crossingTick + 1u &&
+                                                                    int crossingInput = M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) != M11_GAME_INPUT_IGNORED &&
+                                                                        state.world.gameTick == crossingTick + 1u;
+                                                                    reachedDoorWestApproach = crossingInput &&
                                                                         state.world.party.mapIndex == 8 &&
                                                                         state.world.party.mapX == 13 + move &&
                                                                         state.world.party.mapY == 19;
@@ -4309,10 +4518,11 @@ int main(void)
                                                                         dm1fd_face_with_test_refill(&state, 3),
                                                                     "ordinary movement reaches the adjacent original Level 10 exit stair after taking the RA Key");
                                                                 uint32_t level9ExitTick = state.world.gameTick;
-                                                                REQUIRE(M11_GameView_HandleInput(
-                                                                            &state, M12_MENU_INPUT_UP) !=
-                                                                            M11_GAME_INPUT_IGNORED &&
-                                                                        state.world.gameTick == level9ExitTick + 1u &&
+                                                                int level9ExitInput = getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ?
+                                                                    dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_UP, 5) :
+                                                                    (M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) != M11_GAME_INPUT_IGNORED &&
+                                                                     state.world.gameTick == level9ExitTick + 1u);
+                                                                REQUIRE(level9ExitInput &&
                                                                         state.world.party.mapIndex == 9 &&
                                                                         state.world.party.mapX == 16 &&
                                                                         state.world.party.mapY == 12 &&
@@ -4441,6 +4651,48 @@ int main(void)
                                                                 for (size_t step = 0;
                                                                      step < sizeof(level10SnakeRoute) /
                                                                          sizeof(level10SnakeRoute[0]); ++step) {
+                                                                    if (step == 6 && getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") &&
+                                                                        state.world.things->groups[126].health[0]) {
+                                                                        for (int encounter = 0; encounter < 16 &&
+                                                                             state.world.things->groups[126].health[0]; ++encounter) {
+                                                                            int sx = -1, sy = -1;
+                                                                            int skeletonMap = locate_group(&state, 126, &sx, &sy, NULL);
+                                                                            const struct DungeonGroup_Compat *skeleton = &state.world.things->groups[126];
+                                                                            const unsigned char *skeletonRaw = state.world.things->rawThingData[THING_TYPE_GROUP] +
+                                                                                126 * s_thingDataByteCount[THING_TYPE_GROUP];
+                                                                            fprintf(stderr, "LEVEL10_SKELETON_OWNER map%d at%d,%d type%d count%d HP%u next%04x slot%04x rawNext%04x rawHP%u\n",
+                                                                                skeletonMap, sx, sy, skeleton->creatureType, skeleton->count,
+                                                                                skeleton->health[0], skeleton->next, skeleton->slot,
+                                                                                dm1topaz_word(skeletonRaw), dm1topaz_word(skeletonRaw + 6));
+                                                                            if (skeletonMap < 0) {
+                                                                                int deferred = 0;
+                                                                                for (int e = 0; e < state.world.timeline.count; ++e) {
+                                                                                    const struct TimelineEvent_Compat *event = &state.world.timeline.events[e];
+                                                                                    if ((event->kind == TIMELINE_EVENT_MOVE_GROUP_SILENT ||
+                                                                                         event->kind == TIMELINE_EVENT_MOVE_GROUP_AUDIBLE) && event->aux0 == 126)
+                                                                                        ++deferred;
+                                                                                }
+                                                                                REQUIRE(deferred == 1 &&
+                                                                                        dm1fd_walk_with_native_route_combat(&state, frame, 9, 13, 15),
+                                                                                    "ordinary retreat vacates a deferred group arrival while its unique native C60/C61 owner remains live");
+                                                                                for (int wait = 0; wait < 32; ++wait)
+                                                                                    REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                                                                        "native C60/C61 retries can insert the deferred Skeleton after the party retreats");
+                                                                                continue;
+                                                                            }
+                                                                            REQUIRE(skeletonMap == 9,
+                                                                                "the wandering original Snake Skeleton retains its physical map owner");
+                                                                            fprintf(stderr, "LEVEL10_SNAKE_PURSUIT group126 at%d,%d HP%u\n",
+                                                                                sx, sy, state.world.things->groups[126].health[0]);
+                                                                            REQUIRE(dm1fd_walk_with_native_route_combat(&state, frame, 9, sx, sy),
+                                                                                "ordinary movement and native route combat follow the Skeleton's current square");
+                                                                        }
+                                                                        REQUIRE(!state.world.things->groups[126].health[0] &&
+                                                                                locate_group(&state, 126, NULL, NULL, NULL) != 9 &&
+                                                                                dm1fd_walk_with_native_route_combat(&state, frame, 9, 13, 15) &&
+                                                                                dm1fd_face_with_test_refill(&state, 3),
+                                                                            "native pursuit defeats the original Skeleton before returning to the Snake waypoint");
+                                                                    }
                                                                     if (step == 6 &&
                                                                         state.world.things->groups[126].health[0] &&
                                                                         locate_group(&state, 126,
@@ -4486,6 +4738,10 @@ int main(void)
                                                                         level10SnakeRoute[step].x,
                                                                         level10SnakeRoute[step].y,
                                                                         level10SnakeRoute[step].direction);
+                                                                    if (!atWaypoint && getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE"))
+                                                                        atWaypoint = dm1fd_walk_with_native_route_combat(&state, frame, 9,
+                                                                            level10SnakeRoute[step].x, level10SnakeRoute[step].y) &&
+                                                                            dm1fd_face_with_test_refill(&state, level10SnakeRoute[step].direction);
                                                                     if (!atWaypoint) {
                                                                         fprintf(stderr,
                                                                             "LEVEL10_SNAKE blocked step%zu control%d moved%d expected%d,%d,d%d actual%d:%d,%d,d%d frontGroups:",
@@ -4550,6 +4806,7 @@ int main(void)
                                                                             dm1fd_inventory_has_thing(&state, keyB) &&
                                                                             key_owner_count(&state, keyB) == 1,
                                                                         "rendered floor pickup and inventory input recover the authentic first Key of B");
+                                                                    level10KeyBVerified = 1;
                                                                     int keyChampion = -1, keySlot = -1;
                                                                     for (int hero = 0; hero < state.world.party.championCount; ++hero)
                                                                         for (int slot = CHAMPION_SLOT_BACKPACK_1;
@@ -4582,20 +4839,29 @@ int main(void)
                                                                     for (int tick = 0; tick < 16 && (*branchDoor & 7u); ++tick)
                                                                         REQUIRE(dm1fd_test_refill_idle_tick(&state),
                                                                             "native Key of B door event advances");
-                                                                    REQUIRE((*branchDoor & 7u) == 0 &&
-                                                                            key_owner_count(&state, keyB) == 0 &&
-                                                                            dm1fd_input_with_test_refill(
-                                                                                &state, M12_MENU_INPUT_TURN_RIGHT) &&
-                                                                            pose(&state, 9, 3, 11, 0) &&
-                                                                            dm1fd_input_with_test_refill(
-                                                                                &state, M12_MENU_INPUT_UP) &&
-                                                                            pose(&state, 9, 3, 10, 0) &&
-                                                                            dm1fd_input_with_test_refill(
-                                                                                &state, M12_MENU_INPUT_TURN_LEFT) &&
-                                                                            dm1fd_input_with_test_refill(
-                                                                                &state, M12_MENU_INPUT_UP) &&
-                                                                            pose(&state, 9, 2, 10, 3),
-                                                                        "native lock consumes Key of B and ordinary movement enters the Wizard Eye branch");
+                                                                    REQUIRE((*branchDoor & 7u) == 0 && key_owner_count(&state, keyB) == 0,
+                                                                        "the original Key of B is consumed and its branch door finishes opening");
+                                                                    if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) {
+                                                                        REQUIRE(dm1fd_walk_with_native_route_combat(&state, frame, 9, 3, 10) &&
+                                                                                dm1fd_walk_with_native_route_combat(&state, frame, 9, 2, 10) &&
+                                                                                dm1fd_face_with_test_refill(&state, 3),
+                                                                            "ordinary movement and native combat enter the opened Wizard Eye branch");
+                                                                    } else {
+                                                                        REQUIRE((*branchDoor & 7u) == 0 &&
+                                                                                key_owner_count(&state, keyB) == 0 &&
+                                                                                dm1fd_input_with_test_refill(
+                                                                                    &state, M12_MENU_INPUT_TURN_RIGHT) &&
+                                                                                pose(&state, 9, 3, 11, 0) &&
+                                                                                dm1fd_input_with_test_refill(
+                                                                                    &state, M12_MENU_INPUT_UP) &&
+                                                                                pose(&state, 9, 3, 10, 0) &&
+                                                                                dm1fd_input_with_test_refill(
+                                                                                    &state, M12_MENU_INPUT_TURN_LEFT) &&
+                                                                                dm1fd_input_with_test_refill(
+                                                                                    &state, M12_MENU_INPUT_UP) &&
+                                                                                pose(&state, 9, 2, 10, 3),
+                                                                            "native lock consumes Key of B and ordinary movement enters the Wizard Eye branch");
+                                                                    }
                                                                     int wizardX = -1, wizardY = -1;
                                                                     int wizardMap = locate_group(&state, 79,
                                                                         &wizardX, &wizardY, NULL);
@@ -4626,7 +4892,11 @@ int main(void)
                                                                             &state, 9, 2, 7);
                                                                     int wizardApproachFaced = wizardApproachWalked &&
                                                                         dm1fd_face_with_test_refill(&state, 1);
-                                                                    int wizardPursued = wizardApproachFaced ||
+                                                                    int wizardAlreadyDefeated = getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") &&
+                                                                        !state.world.things->groups[79].health[0] &&
+                                                                        locate_group(&state, 79, NULL, NULL, NULL) < 0 &&
+                                                                        find_floor_thing(&state, 9, 0x2853, NULL, NULL);
+                                                                    int wizardPursued = wizardAlreadyDefeated || wizardApproachFaced ||
                                                                         dm1fd_pursue_group_with_test_refill(
                                                                             &state, 9, 79);
                                                                     if (!wizardPursued &&
@@ -4659,15 +4929,22 @@ int main(void)
                                                                             locate_group(&state, 79, &wizardX,
                                                                                 &wizardY, NULL), wizardX, wizardY);
                                                                     if (wizardPursued) {
-                                                                        REQUIRE(wizardMap == 9 &&
-                                                                                dm1fd_kill_group_with_practiced_fireball(
-                                                                                    &state, frame, 9, 79) &&
+                                                                        int wizardDefeated = wizardAlreadyDefeated;
+                                                                        if (!wizardDefeated && wizardMap == 9) {
+                                                                            if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) {
+                                                                                wizardDefeated = dm1fd_kill_group_with_native_spell(&state, frame, 9, 79, 1);
+                                                                                if (!wizardDefeated)
+                                                                                    wizardDefeated = dm1fd_kill_group_with_native_melee(&state, frame, 9, 79);
+                                                                            } else
+                                                                                wizardDefeated = dm1fd_kill_group_with_practiced_fireball(&state, frame, 9, 79);
+                                                                        }
+                                                                        REQUIRE(wizardDefeated &&
                                                                                 locate_group(&state, 79, NULL,
                                                                                     NULL, NULL) < 0 &&
                                                                                 find_floor_thing(&state, 9, 0x2853,
                                                                                     NULL, NULL) &&
                                                                                 key_owner_count(&state, 0x2853) == 1,
-                                                                            "native Lo Ful Ir combat defeats the live Wizard Eye and drops its second original Key of B");
+                                                                            "native combat defeats the original Wizard Eye and retains its unique second Key of B drop");
                                                                         REQUIRE(dm1fd_recover_floor_item(
                                                                                     &state, frame, 9, 0x2853) &&
                                                                                 dm1fd_inventory_has_thing(&state, 0x2853) &&
@@ -4737,6 +5014,7 @@ int main(void)
                                                                         if (getenv("FIRESTAFF_TEST_DM1_LEVEL10_EAST_PLATE_ROUTE")) {
                                                                             dm1fd_report_square_route_blockers(&state, 9, 18, 10);
                                                                             for (int attempt = 0; attempt < 8 &&
+                                                                                 !getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") &&
                                                                                  !dm1fd_plan_square(&state, 9, 18, 10, NULL, 0); ++attempt) {
                                                                                 int blocker = -1;
                                                                                 for (int gi = 0; gi < state.world.things->groupCount; ++gi) {
@@ -4753,8 +5031,9 @@ int main(void)
                                                                                             &state, frame, 9, blocker),
                                                                                     "native combat clears a reachable live group before the east portcullis plate");
                                                                             }
-                                                                            int plateReached = dm1fd_walk_to_square_with_test_refill(
-                                                                                &state, 9, 18, 10);
+                                                                            int plateReached = getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ?
+                                                                                dm1fd_walk_with_native_route_combat(&state, frame, 9, 18, 10) :
+                                                                                dm1fd_walk_to_square_with_test_refill(&state, 9, 18, 10);
                                                                             unsigned char *gate = &state.world.dungeon->tiles[9].squareData[
                                                                                 18 * state.world.dungeon->maps[9].height + 11];
                                                                             for (int wait = 0; plateReached && wait < 32 &&
@@ -4840,6 +5119,7 @@ int main(void)
                     REQUIRE(dm1fd_input_ticks_with_test_refill(&state, M12_MENU_INPUT_UP, 0) &&
                             pose(&state, 9, 22, 19, 2),
                             "ordinary campaign input steps off the southern Zoooom edge");
+                    level10EastPlateVerified = 1;
                     fprintf(stderr, "ZOOOOM_SOUTH Door125 live%d terrain%d\n",
                         dm1fd_plan_square(&state, 9, 8, 23, NULL, 0),
                         dm1fd_plan_square(&state, 9, 8, 23, NULL, 1));
@@ -4861,6 +5141,7 @@ int main(void)
                             pose(&state, 9, 6, 23, 3),
                             "ordinary campaign movement crosses Door125");
                     for (int attempt = 0; attempt < 16 &&
+                         !getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") &&
                          !dm1fd_walk_to_square_with_test_refill(&state, 9, 21, 7); ++attempt) {
                         int blocker = dm1fd_report_square_route_blockers(&state, 9, 21, 7);
                         int adjacent = blocker >= 0 &&
@@ -4881,8 +5162,9 @@ int main(void)
                                     &state, frame, 9, blocker),
                             "native campaign combat clears a reachable group on the perimeter after Door125");
                     }
-                    int easternPassage = dm1fd_walk_to_square_with_test_refill(
-                        &state, 9, 21, 7);
+                    int easternPassage = getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ?
+                        dm1fd_walk_with_native_route_combat(&state, frame, 9, 21, 7) :
+                        dm1fd_walk_to_square_with_test_refill(&state, 9, 21, 7);
                     fprintf(stderr, "LEVEL10_AFTER125 easternPassage%d pose%d:%d,%d,d%d terrain%d\n",
                         easternPassage, state.world.party.mapIndex,
                         state.world.party.mapX, state.world.party.mapY,
@@ -4914,8 +5196,9 @@ int main(void)
                             key_owner_count(&state, 0x28a5) == 1,
                         "ordinary campaign pickup recovers the original Skeleton Key exactly once");
                     if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_MAIN_ROUTE")) {
-                        int magnifierApproach = dm1fd_walk_to_square_with_test_refill(
-                            &state, 9, 18, 3);
+                        int magnifierApproach = getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ?
+                            dm1fd_walk_with_native_route_combat(&state, frame, 9, 18, 3) :
+                            dm1fd_walk_to_square_with_test_refill(&state, 9, 18, 3);
                         fprintf(stderr, "LEVEL11_MAIN magnifierApproach%d terrain%d pose%d:%d,%d,d%d\n",
                             magnifierApproach, dm1fd_plan_square(&state, 9, 18, 3, NULL, 1),
                             state.world.party.mapIndex, state.world.party.mapX,
@@ -4929,6 +5212,7 @@ int main(void)
                                 key_owner_count(&state, 0x2912) == 1,
                             "ordinary floor pickup and inventory input recover the authentic Magnifier");
                         for (int attempt = 0; attempt < 16 &&
+                             !getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") &&
                              !dm1fd_walk_to_square_with_test_refill(&state, 9, 5, 0); ++attempt) {
                             int blocker = dm1fd_report_square_route_blockers(&state, 9, 5, 0);
                             int adjacent = blocker >= 0 &&
@@ -4949,8 +5233,9 @@ int main(void)
                                         &state, frame, 9, blocker),
                                 "native campaign combat clears a reachable group on the northern main-stair route");
                         }
-                        int mainStairApproach = dm1fd_walk_to_square_with_test_refill(
-                            &state, 9, 5, 0);
+                        int mainStairApproach = getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ?
+                            dm1fd_walk_with_native_route_combat(&state, frame, 9, 5, 0) :
+                            dm1fd_walk_to_square_with_test_refill(&state, 9, 5, 0);
                         fprintf(stderr, "LEVEL11_MAIN stairApproach%d terrain%d pose%d:%d,%d,d%d\n",
                             mainStairApproach, dm1fd_plan_square(&state, 9, 5, 0, NULL, 1),
                             state.world.party.mapIndex, state.world.party.mapX,
@@ -4963,6 +5248,8 @@ int main(void)
                                 pose(&state, 10, 4, 0, 3) &&
                                 dm1fd_inventory_has_thing(&state, 0x2912),
                             "ordinary campaign descent reaches the Clockwise entrance carrying Magnifier");
+                        if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_MAIN_ROUTE"))
+                            level10ZoooomVerified = 1;
                         dm1fd_report_frontier(&state, 10);
                         REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 10, 1, 0) &&
                                 dm1fd_face_with_test_refill(&state, 1) &&
@@ -5141,6 +5428,7 @@ int main(void)
                         REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 10, 13, 6),
                             "ordinary campaign movement completes the Clockwise circuit and crosses its opened continuation wall");
                         puts("PASS campaign leaves Clockwise through the Solid Key passage");
+                        level11ClockwiseVerified = 1;
 
                         if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_CROSS_KEY_ROUTE")) {
                             for (int attempt = 0; attempt < 16 &&
@@ -5171,6 +5459,7 @@ int main(void)
                                     key_owner_count(&state, 0x2879) == 1,
                                 "ordinary campaign movement and pickup recover the original Cross Key exactly once");
                             puts("PASS campaign recovers Level 11 Cross Key through its original door");
+                            level11CrossKeyVerified = 1;
                             if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_CROSS_KEY_WEST_ROUTE")) {
                                 REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 10, 17, 12) &&
                                         dm1fd_face_with_test_refill(&state, 0),
@@ -5223,6 +5512,7 @@ int main(void)
                                 REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 10, 10, 25),
                                     "ordinary campaign movement reaches the southern passage door approach");
                                 puts("PASS campaign crosses the western Cross Key branch to the southern passage door");
+                                level11CrossKeyWestVerified = 1;
                                 if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_SOUTH_EXIT_ROUTE")) {
                                     unsigned char *plateDoor = &state.world.dungeon->tiles[10].squareData[
                                         11 * state.world.dungeon->maps[10].height + 25];
@@ -5291,6 +5581,7 @@ int main(void)
                                                     state.world.party.mapX == 14 && state.world.party.mapY == 18,
                                                 "the original Level 11 exit reaches Level 12 at its authentic arrival square");
                                             puts("PASS campaign descends from Clockwise through the Level 11 main exit to Level 12");
+                                            level11MainExitVerified = 1;
                                             if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_ROUTE")) {
                                                 dm1fd_report_frontier(&state, 11);
                                                 REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 11, 12, 25),
@@ -5358,6 +5649,21 @@ int main(void)
                                                     REQUIRE((*topazDoor & 7u) == 0,
                                                         "the western wall switch opens buttonless Door141 at 19,22");
                                                     puts("PASS campaign closes the western crossing pits and opens Topaz room Door141");
+                                                    level12TopazSwitchVerified = 1;
+                                                    if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) {
+                                                        REQUIRE(dm1fd_walk_with_native_route_combat(&state, frame, 11, 19, 23),
+                                                            "ordinary movement returns to the opened Topaz room");
+                                                        REQUIRE(dm1fd_pursue_group_with_test_refill(&state, 11, 54),
+                                                            "ordinary movement reaches the Topaz-room Armour's live position");
+                                                        REQUIRE(dm1fd_kill_group_with_native_melee(&state, frame, 11, 54),
+                                                            "ordinary native melee defeats the original Topaz-room Animated Armour");
+                                                        REQUIRE(dm1fd_recover_floor_item(&state, frame, 11, 0x2897) &&
+                                                                dm1fd_inventory_has_thing(&state, 0x2897) &&
+                                                                key_owner_count(&state, 0x2897) == 1,
+                                                            "ordinary floor pickup recovers the original Topaz Key exactly once");
+                                                        puts("PASS campaign defeats Topaz-room Armour54 and recovers original Topaz Key");
+                                                        topazKeyVerified = 1;
+                                                    }
                                                 }
                                             }
                                         }
@@ -5426,6 +5732,7 @@ int main(void)
                             dm1fd_input_with_test_refill(&state, M12_MENU_INPUT_UP) &&
                             pose(&state, 10, 18, 24, 2),
                         "ordinary campaign movement leaves Level 10 through its central stair to Level 11");
+                    level10ZoooomVerified = 1;
                     puts("PASS campaign Skeleton Key recovery, central lock and Level 11 descent");
                     if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_ARRIVAL_CENSUS")) {
                         dm1fd_report_frontier(&state, 10);
@@ -5448,6 +5755,7 @@ int main(void)
                         pose(&state, 9, 25, 17, 1),
                         "ordinary M11 movement steps off beside the original Zoooom treasure");
                                                                             puts("PASS campaign crosses east Key of B door and Zoooom to the treasure square");
+                                                                            level10EastPlateVerified = 1;
                                                                             result = 0;
                                                                             goto done;
                                                                         }
@@ -7344,6 +7652,42 @@ int main(void)
     puts("PASS cheated PC34 stair traversal through final map");
     result = 0;
 done:
+    if (getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB") && !level10KeyBVerified) {
+        fprintf(stderr, "FAIL requested Level 10 first Key of B endpoint was not reached\n");
+        result = 1;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL10_EAST_PLATE_ROUTE") && !level10EastPlateVerified) {
+        fprintf(stderr, "FAIL requested Level 10 Key Block and Zoooom treasure or southern-edge endpoint was not reached\n");
+        result = 1;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL10_ZOOOOM_SOUTH_CAMPAIGN") && !level10ZoooomVerified) {
+        fprintf(stderr, "FAIL requested Level 10 Zoooom route did not complete Skeleton Key recovery and Level 11 descent\n");
+        result = 1;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_MAIN_ROUTE") && !level11ClockwiseVerified) {
+        fprintf(stderr, "FAIL requested Level 11 Clockwise Solid Key passage endpoint was not reached\n");
+        result = 1;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_CROSS_KEY_ROUTE") && !level11CrossKeyVerified) {
+        fprintf(stderr, "FAIL requested Level 11 Cross Key endpoint was not reached\n");
+        result = 1;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_CROSS_KEY_WEST_ROUTE") && !level11CrossKeyWestVerified) {
+        fprintf(stderr, "FAIL requested Level 11 western Cross Key endpoint was not reached\n");
+        result = 1;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_EXIT_STAIR_ROUTE") && !level11MainExitVerified) {
+        fprintf(stderr, "FAIL requested Level 11 main exit stair endpoint was not reached\n");
+        result = 1;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_SWITCH_ROUTE") && !level12TopazSwitchVerified) {
+        fprintf(stderr, "FAIL requested Level 12 Topaz switch endpoint was not reached\n");
+        result = 1;
+    }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") && !topazKeyVerified) {
+        fprintf(stderr, "FAIL requested Topaz Key route did not reach its mandatory endpoint\n");
+        result = 1;
+    }
     M11_GameView_Shutdown(&state);
     return result;
 }

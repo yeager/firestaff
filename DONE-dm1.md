@@ -6869,3 +6869,33 @@ valid three-person melee formation. Earlier HP/mana and group125 caveats
 were incomplete without this starting-party limitation. See TODO-dm1.md
 for the ongoing replacement with original IAIDO/WUUF recruitment and the
 remaining need to join the earlier natural campaign.
+
+
+## 2026-12-10: recruited-party Level 9–12 route and Topaz Key
+
+`m11_dm1_pc34_campaign_level12_topaz_key_real` recruits original CHANI,
+IAIDO and WUUF through mirror input before the controlled map8 start.
+It preserves their native equipment and distinct formation cells; an
+invariant rejects overlapping living cells. The test sets each hero's
+maximum/current HP to 2000 and continues HP/mana refills. The controlled
+starting pose, Fire skill and earlier conditional group125 cleanup remain;
+this is not an uninterrupted or cheat-free Hall-of-Champions campaign.
+
+The original-PC34 Debug run passed from that start through both Keys of B,
+the east lock, Zoooom, Skeleton Key, Magnifier, Clockwise, Cross Key and
+western Level 11 exit to Level 12. Movement/combat follows live blockers
+rather than assuming their old scripted positions. Six original thrown
+items must occupy six distinct fireball plates. A detached Skeleton126 is
+accepted only with exactly one original C60/C61 deferred-move event, then
+must reappear and die through native combat. This follows ReDMCSB
+MOVESENS.C F0265/F0267 and TIMELINE.C F0252, rather than treating a pending
+move as a missing physical group.
+
+After Materializers133/132 and sensor381, normal movement returns to the
+opened Topaz room. IAIDO uses his original Katana through the action UI;
+attack receipts reduce original Armour54 to zero HP and require
+physical removal. Rendered floor pickup recovers original Topaz Key
+`0x2897` with exactly one inventory owner. Requested late-route endpoints
+now fail if execution takes an earlier diagnostic exit. This adds native
+original-media regression evidence, not a production gameplay change or
+proof of the remaining Level 12 route, final game or other editions.

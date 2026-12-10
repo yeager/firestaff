@@ -19,6 +19,34 @@
 #define WT_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Map3 Worms/Teowand: %s at %d:(%d,%d,d%d) tick%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}}while(0)
 static int dm1wt_poison(M11_GameViewState *s)
 {
+ if(getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) {
+  if(s->world.party.mapIndex==9&&s->world.things->groups[126].health[0]&&
+     s->world.things->groups[126].next!=THING_NONE&&locate_group(s,126,NULL,NULL,NULL)<0) {
+   int deferred=0;
+   for(int e=0;e<s->world.timeline.count;e++) {
+    const struct TimelineEvent_Compat *v=&s->world.timeline.events[e];
+    if((v->kind==TIMELINE_EVENT_MOVE_GROUP_SILENT||v->kind==TIMELINE_EVENT_MOVE_GROUP_AUDIBLE)&&v->aux0==126) {
+     deferred++;
+     if(deferred==1)fprintf(stderr,"SKELETON_DEFERRED_OWNER tick%u target%d:%d,%d fire%u\n",s->world.gameTick,v->mapIndex,v->mapX,v->mapY,v->fireAtTick);
+    }
+   }
+   if(deferred!=1) {
+    fprintf(stderr,"SKELETON_OWNER_LOST tick%u deferred%d HP%u next%04x\n",s->world.gameTick,deferred,s->world.things->groups[126].health[0],s->world.things->groups[126].next);
+    return 0;
+   }
+  }
+  unsigned occupied=0;
+  for(int h=0;h<s->world.party.championCount;h++) {
+   const struct ChampionState_Compat *hero=&s->world.party.champions[h];
+   if(!hero->present||!hero->hp.current)continue;
+   unsigned bit=1u<<(hero->cell&3);
+   if(occupied&bit) {
+    fprintf(stderr,"FORMATION_DUPLICATE hero%d cell%d map%d at%d,%d,d%d tick%u\n",h,hero->cell,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);
+    return 0;
+   }
+   occupied|=bit;
+  }
+ }
  WT_REQUIRE(dm1iron_party_alive(s)&&dm1m3_c14(s),"real native AI, poison and projectile lifetimes preserve the living original party");
  for(int h=0;h<3;h++) {
   int events=0;

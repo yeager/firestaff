@@ -6516,9 +6516,10 @@ The subsequent joined Level 12 campaign now defeats Materializers133/132
 with ordinary Lo Des Ew, revisits plate `(12,25)` to close its actual four
 pit targets `(10,26..29)`, and presses sensor381 at wall `(4,28)` from
 `(4,29,d0)` to open Topaz room Door141 `(19,22)`. See DONE-dm1.md for
-original-media proof and test-cheat limits. Continue with Topaz Key
-`0x2897` (original floor handle `0x6897`, object186) at `(19,21)` and
-Animated Armour combat. Previous notes identifying group133 as Oitu or
+original-media proof and test-cheat limits. The subsequent recruited-party
+probe also defeats Animated Armour54 and recovers original Topaz Key
+`0x2897` (floor handle `0x6897`, object186); its lock and later route remain
+open. Previous notes identifying group133 as Oitu or
 this plate's targets as `(15..16,11..12)` were incorrect.
 
 
@@ -6531,8 +6532,13 @@ have overlapping default formation cells and no original equipment. These
 runs therefore establish the documented original-data route/mechanisms
 under controlled setup, not an uninterrupted native HoC campaign. Earlier
 HP/mana/group125 caveats were incomplete without this setup limitation.
-The Topaz-key continuation is being changed to recruit IAIDO and WUUF via
-original mirror input, retain distinct native cells and original equipment,
-and reject overlapping living cells. That continuation remains unverified.
+The Topaz-key continuation now recruits IAIDO and WUUF via original mirror
+input, retains distinct native cells and original equipment, and rejects
+overlapping living cells. It passed through Armour54 defeat and original
+Topaz Key recovery; see DONE-dm1.md for controlled-start and survival cheats.
 The staged Level 9 starting pose/skill still needs removal or separate
 coverage joined to the earlier natural campaign.
+
+Continue Level 12 from the recovered Topaz Key: original Topaz lock,
+Emerald Key/lock, RA Key, Master Key and the ordinary lower-level exit still
+need joined native runtime evidence.
