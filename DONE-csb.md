@@ -9,8 +9,10 @@
   no marker is drawn. This exposed that the Amiga viewport discarded F0115
   draw counts after a successful frame; M11 now publishes those counts to the
   same runtime telemetry used by the PC34 and FM Towns routes. The
-  original-media test passes on A31M. It proves this C04 route only, not full
-  Amiga creature, combat, or pixel parity. Test:
+  original-media test passes on A31M, A35M, and A35E with the same 3,411-pixel
+  delta. A31E was skipped because no matching English-only A31 package was
+  available in the configured data directory. This proves the selected C04
+  route only, not full Amiga creature, combat, or pixel parity. Test:
   `csb_v1_m11_launcher_handoff_boundary`.
 
 - 2026-12-10: Restore the Amiga CSB C15 floor-footprint draw in the live M11

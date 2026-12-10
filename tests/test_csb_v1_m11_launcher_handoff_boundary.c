@@ -669,6 +669,7 @@ typedef struct {
  * frames differ only by unlinking that original Thing; every changed pixel
  * must lie inside F0115's G0224/C3200 native-bitmap placement. */
 static void expect_amiga_f0115_live_group_render(M11_GameViewState *view,
+                                                 const char *edition,
                                                  const char *label)
 {
     CSB_V1_BootProfile *profile;
@@ -698,8 +699,8 @@ static void expect_amiga_f0115_live_group_render(M11_GameViewState *view,
         expect_true(0, label);
         return;
     }
-    /* A31M's original DUNGEON.DAT contains C04 0x1003 at map 1 (1,10).
-     * From the open tile (1,11), facing north, it is the live F0115 D1C
+    /* The original Amiga campaign DUNGEON.DAT contains C04 0x1003 at map 1
+     * (1,10). From open tile (1,11), facing north, it is the live F0115 D1C
      * group. Lock this media route directly instead of searching fixtures. */
     thing = csb_v1_dungeon_get_first_thing(dungeon, pose.level,
                                            pose.map_x, pose.map_y);
@@ -880,9 +881,9 @@ static void expect_amiga_f0115_live_group_render(M11_GameViewState *view,
         changed_outside_expected_rect == 0 &&
         group_draws_with - group_draws_without == (int)expected_count &&
         view->csbState.runtime_group_marker_drawn_count == 0) {
-        printf("PASS: A31M F0115 draws C04 0x%04x on map %d at (%d,%d), "
+        printf("PASS: %s F0115 draws C04 0x%04x on map %d at (%d,%d), "
                "%lu source-checked creature sprites change %u native-rect pixels\n",
-               (unsigned)pose.thing, pose.level, pose.map_x, pose.map_y,
+               edition, (unsigned)pose.thing, pose.level, pose.map_x, pose.map_y,
                (unsigned long)expected_count, changed);
     }
     profile->runtime.current_level = old_level;
@@ -5559,7 +5560,8 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
         &view, "A31M renders the authentic D1C Champion Mirror from M615 through C696");
     expect_amiga_native_footprints(&view, "A31M");
     expect_amiga_f0115_live_group_render(
-        &view, "A31M F0115 draws a live original C04 group from native M618 media");
+        &view, "A31M",
+        "A31M F0115 draws a live original C04 group from native M618 media");
     expect_amiga_floor_pit_matrix(&view, "A31M");
     expect_amiga_c013_source_frame(
         &view, "A31M C03 presents original Amiga C013 without a PC34 runtime page");
@@ -5747,6 +5749,9 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
     expect_amiga_prison_entrance_handoff(
         &view, "A35M enters native C004 Prison after APPB/KAOS.FTL");
     expect_amiga_native_footprints(&view, "A35M");
+    expect_amiga_f0115_live_group_render(
+        &view, "A35M",
+        "A35M F0115 draws a live original C04 group from native M618 media");
     expect_amiga_floor_pit_matrix(&view, "A35M");
     expect_amiga_c013_source_frame(
         &view, "A35M C03 presents original Amiga C013 without a PC34 runtime page");
@@ -5869,6 +5874,9 @@ static void run_real_amiga35_english_direct_handoff_if_available(void) {
     expect_amiga_prison_entrance_handoff(
         &view, "A35E enters native C004 Prison after its direct C03 handoff");
     expect_amiga_native_footprints(&view, "A35E");
+    expect_amiga_f0115_live_group_render(
+        &view, "A35E",
+        "A35E F0115 draws a live original C04 group from native M618 media");
     expect_amiga_floor_pit_matrix(&view, "A35E");
     expect_amiga_c013_source_frame(
         &view, "A35E C03 presents original Amiga C013 without a PC34 runtime page");
@@ -5983,6 +5991,9 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
     expect_amiga_prison_entrance_handoff(
         &view, "A31E enters native C004 Prison after its direct C03 handoff");
     expect_amiga_native_footprints(&view, "A31E");
+    expect_amiga_f0115_live_group_render(
+        &view, "A31E",
+        "A31E F0115 draws a live original C04 group from native M618 media");
     expect_amiga_c013_source_frame(
         &view, "A31E C03 presents original Amiga C013 without a PC34 runtime page");
     expect_amiga_f0115_native_overlay_families(
