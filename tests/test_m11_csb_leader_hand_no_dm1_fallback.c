@@ -1051,6 +1051,18 @@ int main(void)
         profile.runtime.party_state.Champions[0].CurrentStamina = 100;
         profile.runtime.party_state.Champions[0]
             .Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_CUR] = 140;
+        /* ReDMCSB DUNGEON.C F0145 reads party-map creature cells from the
+         * active group, not directly from C04. Model the live group and fix
+         * the source G0349 seed so this single STAB has a deterministic hit. */
+        profile.runtime.active_group_state[0].valid = 1;
+        profile.runtime.active_group_state[0].group_thing =
+            (unsigned short)((THING_TYPE_GROUP << 10) | 0);
+        profile.runtime.active_group_state[0].map_index = 0;
+        profile.runtime.active_group_state[0].map_x = 1;
+        profile.runtime.active_group_state[0].map_y = 0;
+        profile.runtime.active_group_state[0].cells = 0xFFu;
+        profile.runtime.active_group_state[0].directions = 0u;
+        profile.runtime.csbwin_random_seed = 0x12345678u;
         check(M11_GameView_SetActingChampion(&state, 0),
               "CSB action menu reopens for melee action without DM1 world.things");
         check(M11_GameView_TriggerActionRow(&state, 1) == 1,

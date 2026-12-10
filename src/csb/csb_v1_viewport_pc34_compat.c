@@ -1962,9 +1962,12 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
         while (thing != THING_ENDOFLIST && thing != THING_NONE &&
                safety++ < 64) {
             CSB_V1_RuntimeGroupOverlayInfo group_info;
-            if (csb_v1_runtime_group_overlay_info(dungeon,
-                                                  thing,
-                                                  &group_info)) {
+            if (csb_v1_runtime_group_overlay_info_at_profile(
+                    runtime,
+                    thing,
+                    cell->map_x,
+                    cell->map_y,
+                    &group_info)) {
                 int slot;
                 for (slot = 0; slot < group_info.visible_count; ++slot) {
                     CSB_V1_ViewportRuntimeThingOverlay overlay;
@@ -1989,7 +1992,7 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
                     overlay.group_cell = group_cell;
                     overlay.group_info = group_info;
                     overlay.group_placement.sprite_direction =
-                        group_info.direction;
+                        group_info.directions[slot];
                     if (out_overlays && count < out_capacity) {
                         out_overlays[count] = overlay;
                     }

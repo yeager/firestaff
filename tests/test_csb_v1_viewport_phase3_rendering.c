@@ -3356,6 +3356,16 @@ static void test_csb_runtime_overlay_placement_contracts(void)
         runtime.party_x = 0;
         runtime.party_y = 0;
         runtime.party_dir = 1;
+        runtime.active_group_state_count = 1;
+        runtime.active_group_state[0].valid = 1;
+        runtime.active_group_state[0].group_thing = group;
+        runtime.active_group_state[0].map_index = 0;
+        runtime.active_group_state[0].map_x = 1;
+        runtime.active_group_state[0].map_y = 0;
+        runtime.active_group_state[0].cells = 0x08u;
+        /* Per-creature runtime directions deliberately differ from raw C04
+         * direction (0), matching ACTIVE_GROUP ownership in F0115. */
+        runtime.active_group_state[0].directions = 0x0eu;
 
         overlay_count = csb_v1_viewport_runtime_collect_thing_overlays(
             &runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
@@ -3401,7 +3411,7 @@ static void test_csb_runtime_overlay_placement_contracts(void)
         check_int("csb.runtime_thing_overlay_plan.first_group_type",
                   overlays[2].group_placement.sprite_creature_type, 6);
         check_int("csb.runtime_thing_overlay_plan.first_group_direction",
-                  overlays[2].group_placement.sprite_direction, 0);
+                  overlays[2].group_placement.sprite_direction, 2);
         check_int("csb.runtime_thing_overlay_plan.first_group_side",
                   overlays[2].group_placement.sprite_relative_side, 0);
         check_int("csb.runtime_thing_overlay_plan.second_group",
@@ -3410,6 +3420,8 @@ static void test_csb_runtime_overlay_placement_contracts(void)
                   overlays[3].group_slot_index, 1);
         check_int("csb.runtime_thing_overlay_plan.second_group_cell",
                   overlays[3].group_cell, 2);
+        check_int("csb.runtime_thing_overlay_plan.second_group_direction",
+                  overlays[3].group_placement.sprite_direction, 3);
         check_int("csb.runtime_thing_overlay_plan.group_marker_x",
                   overlays[3].group_placement.marker_screen_x, 148);
         check_int("csb.runtime_thing_overlay_plan.null_runtime",

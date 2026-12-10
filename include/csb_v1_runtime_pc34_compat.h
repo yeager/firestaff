@@ -860,6 +860,7 @@ typedef struct {
     int direction;
     int visible_count;
     int cells[4];
+    int directions[4];
 } CSB_V1_RuntimeGroupOverlayInfo;
 
 typedef struct {
@@ -2784,6 +2785,12 @@ int csb_v1_runtime_initialize_destination_groups(
 int csb_v1_runtime_group_overlay_info(
     const CSB_V1_DungeonData *dungeon,
     uint16_t group_thing,
+    CSB_V1_RuntimeGroupOverlayInfo *out_info);
+int csb_v1_runtime_group_overlay_info_at_profile(
+    const CSB_V1_RuntimeProfile *profile,
+    uint16_t group_thing,
+    int map_x,
+    int map_y,
     CSB_V1_RuntimeGroupOverlayInfo *out_info);
 
 /* Bounded champion action-hand THROW boundary for M11 CSB playability.
