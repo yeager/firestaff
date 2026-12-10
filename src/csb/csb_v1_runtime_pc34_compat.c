@@ -16363,52 +16363,6 @@ int csb_v1_runtime_group_overlay_info(
     return 1;
 }
 
-int csb_v1_runtime_group_overlay_info_at_profile(
-    const CSB_V1_RuntimeProfile *profile,
-    uint16_t group_thing,
-    int map_x,
-    int map_y,
-    CSB_V1_RuntimeGroupOverlayInfo *out_info)
-{
-    const CSB_V1_RuntimeActiveGroupState *active = NULL;
-    uint16_t i;
-
-    if (!profile || !profile->dungeon_handle || !out_info ||
-        !csb_v1_runtime_group_overlay_info(profile->dungeon_handle,
-                                           group_thing,
-                                           out_info)) {
-        return 0;
-    }
-
-    /* ReDMCSB DUNVIEW.C F0115 reads GROUP.Cells/Direction through the
-     * active-group owner on the party map (DUNGEON.C F0145/F0147).  The raw
-     * C04 record is only the fallback for groups without active state. */
-    for (i = 0u; i < CSB_V1_RUNTIME_ACTIVE_GROUP_CAP; ++i) {
-        const CSB_V1_RuntimeActiveGroupState *candidate =
-            &profile->active_group_state[i];
-        if (!candidate->valid || candidate->group_thing != group_thing ||
-            candidate->map_index != profile->current_level ||
-            candidate->map_x != map_x || candidate->map_y != map_y) {
-            continue;
-        }
-        if (active) {
-            /* Ambiguous ownership is not safe to render as authoritative. */
-            return 0;
-        }
-        active = candidate;
-    }
-    if (!active) return 1;
-
-    for (i = 0u; i < (uint16_t)out_info->visible_count; ++i) {
-        out_info->cells[i] = (active->cells >> (i << 1)) & 0x03u;
-        out_info->directions[i] = (active->directions >> (i << 1)) & 0x03u;
-    }
-    if (out_info->visible_count > 0) {
-        out_info->direction = out_info->directions[0];
-    }
-    return 1;
-}
-
 int csb_v1_runtime_write_container_slots(
     CSB_V1_RuntimeProfile *profile,
     uint16_t container_thing,

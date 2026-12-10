@@ -1870,6 +1870,50 @@ int csb_v1_viewport_f0115_object_shift_index(
     return index & 0x0f;
 }
 
+static int csb_v1_viewport_runtime_group_overlay_info(
+    const CSB_V1_RuntimeProfile *runtime,
+    uint16_t group_thing,
+    int map_x,
+    int map_y,
+    CSB_V1_RuntimeGroupOverlayInfo *out_info)
+{
+    const CSB_V1_RuntimeActiveGroupState *active = NULL;
+    uint16_t i;
+
+    if (!runtime || !runtime->dungeon_handle || !out_info ||
+        !csb_v1_runtime_group_overlay_info(runtime->dungeon_handle,
+                                           group_thing,
+                                           out_info)) {
+        return 0;
+    }
+
+    /* ReDMCSB DUNVIEW.C F0115 resolves party-map GROUP.Cells/Direction
+     * through ACTIVE_GROUP (DUNGEON.C F0145/F0147).  Keep this lookup local
+     * to the viewport so data-only test links do not pull in the full runtime
+     * object; off-party groups retain the raw C04 fallback from the helper. */
+    for (i = 0u; i < CSB_V1_RUNTIME_ACTIVE_GROUP_CAP; ++i) {
+        const CSB_V1_RuntimeActiveGroupState *candidate =
+            &runtime->active_group_state[i];
+        if (!candidate->valid || candidate->group_thing != group_thing ||
+            candidate->map_index != runtime->current_level ||
+            candidate->map_x != map_x || candidate->map_y != map_y) {
+            continue;
+        }
+        if (active) return 0;
+        active = candidate;
+    }
+    if (!active) return 1;
+
+    for (i = 0u; i < (uint16_t)out_info->visible_count; ++i) {
+        out_info->cells[i] = (active->cells >> (i << 1)) & 0x03u;
+        out_info->directions[i] = (active->directions >> (i << 1)) & 0x03u;
+    }
+    if (out_info->visible_count > 0) {
+        out_info->direction = out_info->directions[0];
+    }
+    return 1;
+}
+
 size_t csb_v1_viewport_runtime_collect_thing_overlays(
     const CSB_V1_RuntimeProfile *runtime,
     CSB_V1_ViewportRuntimeThingOverlay *out_overlays,
@@ -1962,7 +2006,7 @@ size_t csb_v1_viewport_runtime_collect_thing_overlays(
         while (thing != THING_ENDOFLIST && thing != THING_NONE &&
                safety++ < 64) {
             CSB_V1_RuntimeGroupOverlayInfo group_info;
-            if (csb_v1_runtime_group_overlay_info_at_profile(
+            if (csb_v1_viewport_runtime_group_overlay_info(
                     runtime,
                     thing,
                     cell->map_x,
