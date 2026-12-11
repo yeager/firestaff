@@ -16,6 +16,7 @@
 #include "dm1_pc34_door_square_native_timeline.h"
 #include "dm1_pc34_c12_native_timeline.h"
 #include "dm1_pc34_c70_native_timeline.h"
+#include "dm1_pc34_c71_native_timeline.h"
 #include "dm1_pc34_c13_native_pc34_compat.h"
 #include "dm1_v1_endgame_system_pc34_compat.h"
 
@@ -284,6 +285,10 @@ static int orch_native_door_square_queue_bindings_pc34(const struct TimelineQueu
         const struct DM1_Event_V1* source = &queue->nativePool.events[slot];
         const struct TimelineEvent_Compat* payload = &queue->events[slot];
         if (source->type == DM1_EVENT_NONE) continue;
+        if((source->type==DM1_EVENT_INVISIBILITY||
+            (payload->kind==TIMELINE_EVENT_STATUS_TIMEOUT&&
+             (payload->aux0==DM1_EVENT_INVISIBILITY||payload->aux2==DM1_EVENT_INVISIBILITY)))&&
+            !DM1_PC34_C71BindingMatches(source,payload))return 0;
         if ((source->type == DM1_EVENT_LIGHT || payload->kind == TIMELINE_EVENT_MAGIC_LIGHT_DECAY) &&
             !DM1_PC34_C70BindingMatches(source,payload)) return 0;
         if (source->type == DM1_EVENT_DOOR_ANIMATION ||
@@ -301,14 +306,21 @@ static int orch_native_door_square_queue_bindings_pc34(const struct TimelineQueu
 static int orch_native_door_square_bindings_pc34(const struct GameWorld_Compat* world)
 {
     if(!world||!orch_native_door_square_queue_bindings_pc34(&world->timeline))return 0;
-    if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
-        for(int slot=0;slot<world->timeline.capacity;slot++)
-            if(world->timeline.nativePool.events[slot].type==DM1_EVENT_LIGHT) {
+    if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&!DM1_PC34_C71WorldMatches(world))return 0;
+    if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        for(int slot=0;slot<world->timeline.capacity;slot++) {
+            if(world->timeline.nativePool.events[slot].type==DM1_EVENT_INVISIBILITY&&world->dungeon) {
+                int map=DM1_MAP_TIME_MAP(world->timeline.nativePool.events[slot].map_time);
+                if(!world->dungeon->loaded||!world->dungeon->maps||map>=world->dungeon->header.mapCount||
+                    world->partyMapIndex<0||world->partyMapIndex>=world->dungeon->header.mapCount)return 0;
+            }else if(world->timeline.nativePool.events[slot].type==DM1_EVENT_LIGHT) {
                 int map=DM1_MAP_TIME_MAP(world->timeline.nativePool.events[slot].map_time);
                 if(world->magic.magicalLightAmount<-32768||world->magic.magicalLightAmount>32767||
                     (world->dungeon&&(!world->dungeon->loaded||!world->dungeon->maps||map>=world->dungeon->header.mapCount||
                      world->partyMapIndex<0||world->partyMapIndex>=world->dungeon->header.mapCount)))return 0;
             }
+        }
+    }
     return 1;
 }
 
@@ -1567,6 +1579,7 @@ int F0898_WORLD_Deserialize_Compat(
     memset(world->pc34MovedFluxcages, 0, sizeof(world->pc34MovedFluxcages));
     memset(world->pc34ConsumedFluxcages, 0, sizeof(world->pc34ConsumedFluxcages));
     memset(&world->pc34C04Allocation,0,sizeof(world->pc34C04Allocation));
+    memset(&world->pc34C71Visibility,0,sizeof(world->pc34C71Visibility));
     if(!orch_native_door_square_bindings_pc34(world))return 0;
     if (world->things && world->things->loaded &&
         !orch_pc34_c25_snapshot_admissible(world)) {
@@ -2283,6 +2296,7 @@ void F0883_WORLD_Free_Compat(struct GameWorld_Compat* world) {
     memset(world->pc34MovedFluxcages, 0, sizeof(world->pc34MovedFluxcages));
     memset(world->pc34ConsumedFluxcages, 0, sizeof(world->pc34ConsumedFluxcages));
     memset(&world->pc34C04Allocation,0,sizeof(world->pc34C04Allocation));
+    memset(&world->pc34C71Visibility,0,sizeof(world->pc34C71Visibility));
     DM1_PC34_C12_Clear(world);
     if (world->ownsDungeon) {
         if (world->things) {
@@ -5295,8 +5309,8 @@ static int orch_f0200_get_distance_to_visible_party_compat(
                               &world->masterRng,
                               DM1_SMELL_RANGE(ctx->creatureInfo.ranges) + 1);
             if (F0732_COMBAT_RngRandom_Compat(&world->masterRng, 8) == 0) {
-                /* GROUP.C F0200:1398 M005_RANDOM(1) selects BASE.C
-                 * F0028:1710-1718 (I34 MEDIA205): shifted16 bit0. */
+                /* GROUP.C:1398 M005_RANDOM(1) calls the one-bit helper,
+                 * BASE.C F0028:1710-1718; its result is not modulo one. */
                 sightRange += F0732_COMBAT_RngRandom_Compat(
                     &world->masterRng, 2) + 5;
             }
@@ -5365,11 +5379,21 @@ int F0890f_ORCH_GetActiveGroupVisibleDistance_Compat(
             sourceContext.dungeonViewPaletteIndex = dungeonLight.paletteIndex;
         }
     }
-    if (!F0818a_DM1_GROUP_GetDistanceToVisiblePartyWithRoute_Compat(
-            &sourceContext, activeGroup, -1, &world->masterRng, &distance)) {
-        return 0;
+    uint32_t visibilityRngBefore=world->masterRng.seed;
+    int visible=F0818a_DM1_GROUP_GetDistanceToVisiblePartyWithRoute_Compat(
+        &sourceContext,activeGroup,-1,&world->masterRng,&distance);
+    if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeDispatchActive) {
+        DM1_PC34_C71VisibilityReceipt* observed=&world->pc34C71Visibility;
+        observed->sequence++;observed->sourceTick=world->gameTick;
+        observed->rngBefore=visibilityRngBefore;observed->rngAfter=world->masterRng.seed;
+        observed->eventType=sourceContext.eventType;
+        observed->groupIndex=activeGroup->groupThingIndex;
+        observed->distance=visible?distance:0;
+        observed->fromX=sourceContext.currentGroupMapX;observed->fromY=sourceContext.currentGroupMapY;
+        observed->toX=sourceContext.partyMapX;observed->toY=sourceContext.partyMapY;
+        observed->invisibilityCount=world->magic.event71CountInvisibility;
     }
-    return distance;
+    return visible?distance:0;
 }
 
 static int orch_cmd_attack_find_door_on_square_compat(
@@ -9910,6 +9934,52 @@ int DM1_PC34_C70CreateLightEvent(struct GameWorld_Compat* world,int power,int ti
     }
     emit(result,EMIT_DM1_PC34_C70_PALETTE_REFRESH,world->partyMapIndex,0,0,0);
     return 1;
+}
+
+static int orch_c71_can_create_pc34(const struct GameWorld_Compat* world,int ordinal)
+{
+    struct DM1_Event_V1 source;struct TimelineEvent_Compat payload;
+    return world&&F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
+        orch_native_input_boundary_ready_pc34(world)&&DM1_PC34_C71WorldMatches(world)&&
+        world->timeline.nowTick==world->gameTick&&world->partyMapIndex==world->party.mapIndex&&
+        world->timeline.count<world->timeline.capacity&&
+        (!world->dungeon||(world->dungeon->loaded&&world->dungeon->maps&&world->partyMapIndex>=0&&
+         world->partyMapIndex<world->dungeon->header.mapCount))&&
+        DM1_PC34_C71PackNew(ordinal,world->gameTick,world->partyMapIndex,&source,&payload);
+}
+int DM1_PC34_C71CreateInvisibility(struct GameWorld_Compat* world,int ordinal,
+    struct TickResult_Compat* result)
+{
+    struct DM1_Event_V1 source;struct TimelineEvent_Compat payload;
+    struct TimelineQueue_Compat staged;int physical,old;
+    if(!world)return 0;
+    if(!orch_c71_can_create_pc34(world,ordinal))goto fault;
+    old=world->magic.event71CountInvisibility;
+    if(!old&&(!result||result->emissionCount<0||result->emissionCount>=TICK_EMISSION_CAPACITY))goto fault;
+    if(!DM1_PC34_C71PackNew(ordinal,world->gameTick,world->partyMapIndex,&source,&payload))goto fault;
+    /* F0412:1956 postincrements the unsigned source byte, then draws only
+     * if old0. Both host mirrors represent that ONE byte, not timer count. */
+    world->magic.event71CountInvisibility=(old+1)&255;
+    world->lifecycle.status.invisibilityCount=(uint16_t)world->magic.event71CountInvisibility;
+    if(!old)emit(result,EMIT_DM1_PC34_C71_REDRAW,old,world->magic.event71CountInvisibility,(int32_t)world->gameTick,0);
+    staged=world->timeline;
+    if(!F0733_TIMELINE_NativeSchedule_Compat(&staged,&source,&payload,&physical)||
+        !F0890j_ORCH_CommitNonProjectileTimeline_Compat(world,&staged))goto fault;
+    return 1;
+fault:
+    world->pc34NativeTimelineFault=1;return 0;
+}
+int DM1_PC34_C71CanCast(const struct GameWorld_Compat* world,int ordinal,
+    int championIndex,int disabledTicks)
+{
+    struct GameWorld_Compat* candidate;struct TickResult_Compat output={0};int accepted;
+    if(!orch_c71_can_create_pc34(world,ordinal)||disabledTicks<0)return 0;
+    candidate=malloc(sizeof(*candidate));if(!candidate)return 0;*candidate=*world;
+    /* Real counter/event and F0330 staging on a value copy; native timeline
+     * commits never rebase/write borrowed C14/C15 source arrays. */
+    accepted=DM1_PC34_C71CreateInvisibility(candidate,ordinal,&output)&&
+        (!disabledTicks||DM1_PC34_C11_Schedule(candidate,championIndex,disabledTicks));
+    free(candidate);return accepted;
 }
 
 int F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
@@ -19918,6 +19988,9 @@ static int orch_handle_creature_reaction_event_compat(
     (void)F0209_DM1_GROUP_ReadHistory_Compat(world, groupIndex, &activeGroup);
     orch_read_group_aspects_compat(&activeGroup, ai);
 
+    /* The visibility observation belongs to this actual popped source EVENT.
+     * Populate its type before F0200, rather than after the visibility call. */
+    ctx.eventType = ev->aux2;
     ctx.distanceToVisibleParty =
         F0890f_ORCH_GetActiveGroupVisibleDistance_Compat(
             world, &ctx, &activeGroup);
@@ -21233,6 +21306,12 @@ cmd_attack_legacy_marker:
             struct SpellDefinition_Compat candidate;int power,ticks;
             int ordinal=(powerOrd>=1&&powerOrd<=6)?powerOrd:1;
             if(F0752b_MAGIC_LookupSpellByTableIndex_Compat(tableIdx,&candidate)&&
+                candidate.kind==C3_SPELL_KIND_OTHER_COMPAT&&candidate.type==C3_SPELL_TYPE_OTHER_INVISIBILITY_COMPAT&&
+                (!DM1_PC34_C71CanCast(world,ordinal,champIdx,candidate.disabledTicks)||!result||
+                 result->emissionCount<0||result->emissionCount>TICK_EMISSION_CAPACITY-5)) {
+                world->pc34NativeTimelineFault=1;return 0;
+            }
+            if(F0752b_MAGIC_LookupSpellByTableIndex_Compat(tableIdx,&candidate)&&
                 candidate.kind==C3_SPELL_KIND_OTHER_COMPAT&&
                 DM1_PC34_C70SpellParameters(candidate.type,ordinal,&power,&ticks)&&
                 (!DM1_PC34_C70CanCreateWithActionDisable(world,power,ticks,champIdx,candidate.disabledTicks)||!result||result->emissionCount<0||
@@ -21502,15 +21581,19 @@ cmd_attack_legacy_marker:
                     world, champIdx);
             }
 
-            /* Apply magic state deltas (light, shields, footprints, etc.) */
-            F0760_MAGIC_ApplyStateDelta_Compat(&effect, &world->magic);
+            /* Native C71 owns one unsigned source byte, not two generic
+             * int/uint16 counters. Its producer publishes the actual event. */
+            int nativeC71=F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
+                effect.spellKind==C3_SPELL_KIND_OTHER_COMPAT&&effect.spellType==C3_SPELL_TYPE_OTHER_INVISIBILITY_COMPAT;
+            if(nativeC71) {
+                if(!DM1_PC34_C71CreateInvisibility(world,effect.powerOrdinal,result))return 0;
+            } else F0760_MAGIC_ApplyStateDelta_Compat(&effect, &world->magic);
             if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
                 effect.followupEventKind==TIMELINE_EVENT_MAGIC_LIGHT_DECAY) {
                 unsigned amount=(unsigned)world->magic.magicalLightAmount&65535u;
                 world->magic.magicalLightAmount=amount>=32768u?(int)amount-65536:(int)amount;
             }
-            orch_mirror_other_spell_lifecycle_status_pc34_compat(
-                world, &effect);
+            if(!nativeC71)orch_mirror_other_spell_lifecycle_status_pc34_compat(world,&effect);
             spellExperience =
                 (receiptExperience >= 0 &&
                  (!input ||
@@ -21529,7 +21612,8 @@ cmd_attack_legacy_marker:
                 (effect.durationTicks > 0 ||
                  effect.followupEventKind == TIMELINE_EVENT_STATUS_TIMEOUT)) {
                 struct TimelineEvent_Compat tlEv;
-                if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
+                if(nativeC71) { /* Already published by the actual source producer above. */ }
+                else if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
                     effect.followupEventKind==TIMELINE_EVENT_MAGIC_LIGHT_DECAY) {
                     if(!DM1_PC34_C70CreateLightEvent(world,effect.followupEventAux0,effect.durationTicks,result))return 0;
                 } else if (F0763_MAGIC_BuildTimelineEvent_Compat(
@@ -21699,6 +21783,10 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                     (weaker&&world->gameTick>0xffffffu-4u)) {
                     world->pc34NativeTimelineFault=1;return -1;
                 }
+            }
+            if(source.type==DM1_EVENT_INVISIBILITY&&world->magic.event71CountInvisibility==1&&
+                (!result||result->emissionCount<0||result->emissionCount>=TICK_EMISSION_CAPACITY)) {
+                world->pc34NativeTimelineFault=1;return -1;
             }
             if (peek.kind == TIMELINE_EVENT_PROJECTILE_MOVE &&
                 (!context || !context->projectileSourceProfileBound ||
@@ -22108,6 +22196,16 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
             }
             /* fall through */
         case TIMELINE_EVENT_STATUS_TIMEOUT: {
+            if(native&&source.type==DM1_EVENT_INVISIBILITY) {
+                int old=world->magic.event71CountInvisibility;
+                handlerSucceeded=DM1_PC34_C71WorldMatches(world)&&DM1_PC34_C71BindingMatches(&source,&ev);
+                if(!handlerSucceeded)break;
+                int next=(old+255)&255;
+                world->magic.event71CountInvisibility=next;
+                world->lifecycle.status.invisibilityCount=(uint16_t)next;
+                if(!next)emit(result,EMIT_DM1_PC34_C71_REDRAW,old,next,(int32_t)world->gameTick,0);
+                break;
+            }
             struct TimelineEvent_Compat resched;
             struct TimelineEvent_Compat statusEvent;
             /* ReDMCSB TIMELINE.C F0254 consumes C12 through Priority only:

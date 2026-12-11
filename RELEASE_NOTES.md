@@ -2,9 +2,17 @@
 
 ## User-facing changes
 
+- `PC34 invisibility timeline`: publish and expire source C71 events from
+  paid casts, preserving byte wrap, physical owners and source-timed icon
+  material. Same-tick expiry and actual creature visibility components pass.
+  The 66-case cohort has 65 passes and one media skip (passed separately with
+  original data); fourteen focused sanitizer cases pass. Ordinary M11 remains
+  compact, and original-pixel/full native campaign parity remains open.
+
 - `PC34 invisible-party awareness`: restore the source random bit in both
   creature visibility paths while preserving RNG state and draw count.
-  Sixty-five selected regressions and thirteen focused sanitizer cases pass;
+  The 65-case cohort has 64 passes and one media skip; thirteen focused
+  sanitizer cases pass;
   full native campaign parity remains open.
 
 - `PC34 Fluxcage timeline`: publish real C15/C24 fields from source actions

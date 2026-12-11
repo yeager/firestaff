@@ -476,6 +476,41 @@ the graphics bytes actually consumed before native initialization rather than
 trusting a selected specification string. The existing virtual-byte and loose
 file authentication paths must converge on the same admitted program profile.
 
+### Native C71 invisibility events (2026-12-11)
+
+ReDMCSB `MENU.C F0412:1923,1950–1964,1991–1992` and
+`TIMELINE.C F0261:1953–1964` now have explicit native producer/consumer
+coverage. Paid Lo/Mon OH EW SAR uses physical C71 plus genuine F0330/C11
+new/update preview. One-free-slot rejection retains already paid rune costs;
+no rejected cast is declared free. Fresh Priority/B/C zero is explicit port
+initialization policy; current opaque bytes are preserved independently.
+The counter is the source unsigned byte, mirrored in lifecycle status, not
+a cardinality proof for outstanding events.
+
+Zero transitions emit source ICON requests and the current inventory owner's
+STATUS request. M11 keeps per-hero icon material across host frames and
+refreshes it only through the actual source owners. A genuine 1→0→255
+same-tick history verifies that deferred emission consumption uses the first
+redraw's event-time zero, not the final World byte. Actual renderer fill,
+material gate, palette remap and held formation pickup consume the cached
+material. The held bitmap path applies the native F0662 palette remap;
+complete original-pixel/pointer composition remains unproved.
+
+An actual F0195/C37/F0209 history behind a real open pit observes Screamer
+visibility rejection during the paid spell and returning visibility after
+expiry. A Black Flame fixture verifies SEE_INVISIBLE. The receipt is transient
+observation of the real native pop scope, never an admission input. The
+separate one-bit RNG fixture covers rare adjacent awareness. These are
+constructed source fixtures, not a loaded original dungeon or native boot.
+
+The normal 66-case cohort has 65 passes and one media skip; the compact
+original-data altar route passes locally in 5.33 seconds. Fourteen focused
+ASan/UBSan cases pass in 9.75 seconds with leak detection and halt-on-error.
+The broader probe is byte-identical to the preceding published runtime:
+485 passes, 115 existing failures and 31 skips. Remaining status families,
+source deletion, capacities, native startup and a fresh asserted-native
+HoC-to-END route are still open.
+
 ### Native C70 light events (2026-12-11)
 
 ReDMCSB 2021 `MENU.C F0404:1135–1140`, `F0412` and

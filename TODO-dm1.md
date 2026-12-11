@@ -10,17 +10,19 @@ DM1 playability and parity remain first, then CSB and DM2.
 
 ## Latest unassisted route and native prerequisites (2026-12-11)
 
-An unpublished normal-resource controller replay verifies the original
-zero-based map3 prisoner release and four-group transport, then prepares one
-paid Vi dose through real rune, flask and inventory input. Its latest logged
-run ends at T28685 when IAIDO dies between two living Worm groups. Source
-F0070 formation and earlier facing protect WUUF; the paid Vi dose is consumed
-through actual input. Actual inventory diagnostics establish a unique Moonstone
-on CHANI and unmodified Influence3 on WUUF. A genuine transfer and offered
-CALM attempt remain to be tested. Map4 and a fresh complete END remain unproved. Higher-level and assisted END results below are historical
+An unpublished normal-resource input replay verifies original zero-based map3
+prisoner release and four-group transport. Actual inventory input transfers
+the uniquely owned Moonstone and Teowand to WUUF, raising Influence to4 without
+training or seeded resources. The latest run observes one resisted, offered
+CALM at T28392: stamina479→477, cooldown9, unchanged GameTime and all three
+heroes alive. Its controller incorrectly required an immediate tick; the
+source-matched guard correction awaits replay. Map4 and a fresh complete END
+remain unproved. Higher-level and assisted END results below are historical
 snapshots. Ordinary M11 still uses the compact queue.
 
-The checked native C04 allocator and C70 light path have component coverage.
+The checked native C04 allocator, C70 light and C71 invisibility paths have
+component coverage. C72 potion shield and the remaining status families are
+not yet verified.
 Wire actual F0185/F0245/C65 source phases and killed/deferred completion next;
 resolve the F0183/F0195 raw ACTIVE-index projection separately. C60/C61 alias
 behavior needs edition-matched original-binary evidence. Complete remaining

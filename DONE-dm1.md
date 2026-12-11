@@ -1,3 +1,29 @@
+## Native PC34 C71 invisibility components (2026-12-11)
+
+Paid Lo/Mon OH EW SAR casts publish real physical C71 owners together with
+source C11 admission. The invisibility byte and lifecycle mirror wrap at 8
+bits; the byte is deliberately not equated with pending-event count. Current
+opaque Priority/B/C fields, sparse C14/C25 owners and consumed C24 history
+survive expiry. Missing output space rejects the mandatory zero transition
+before popping its owner.
+
+Actual M11 inventory/leader/facing requests own each hero's icon material.
+Paid 255→0 and expiry 0→255 preserve the preceding material. Two genuine
+same-tick expiries 1→0→255 retain the first source redraw's zero value instead
+of sampling the phase's final 255. Renderer fill, material admission, palette
+remap and formation pickup use the retained material. This is component
+state/render-path coverage, not an original-pixel or complete pointer proof.
+A real sparse C37/F0209 fixture observes Screamer visibility returning after
+expiry across an open-pit barrier; Black Flame sees through invisibility.
+
+The 66-case cohort has 65 passes and one original-media skip, plus standalone
+terrain. That compact original-data altar route passes locally in 5.33 seconds.
+Fourteen focused ASan/UBSan cases pass with leak detection and halt-on-error
+in 9.75 seconds. The broader probe remains byte-identical: 485 passes,
+115 existing failures and 31 asset skips. Ordinary M11 remains compact;
+remaining status families, native startup and a fresh complete campaign
+remain open. See [C71 boundaries](docs/dm1/dm1_pc34_native_timeline_integration.md#native-c71-invisibility-events-2026-12-11).
+
 ## PC34 invisible-party awareness random bit (2026-12-11)
 
 Both F0818a and the loaded-core F0200 path now use the source one-bit
@@ -9,9 +35,9 @@ The correction preserves the existing source LCG and draw count.
 An independent literal-LCG oracle fails against the preceding published
 runtime and passes with the two corrected calls. Actual F0195/C37/F0209
 history covers both bit values, physical ownership and descending attack
-fan-out. The unchanged visible-party control also passes. Sixty-five
-registered regressions and standalone terrain pass; thirteen focused
-ASan/UBSan cases pass with leak detection and halt-on-error. The broader
+fan-out. The unchanged visible-party control also passes. The 65-case cohort
+has 64 passes and one original-media skip; standalone terrain and thirteen
+focused ASan/UBSan cases pass with leak detection and halt-on-error. The broader
 probe is byte-identical: 485 passes, 115 existing failures and 31 asset skips.
 These component results do not establish full native startup or campaign
 parity.
@@ -7946,7 +7972,7 @@ pass after rebuilding the shared libraries and every selected test object for
 the changed World layout. All six focused tests also pass in a separate full
 ASan/UBSan build, with leak detection and halt-on-error enabled, including
 the large-pile and cyclic-chain paths. The broader M11 probe remains byte-identical to
-the preceding published control:485 passes,115 existing failures and31
+the preceding published control:485 passes, 115 existing failures and 31
 asset-dependent skips out of631 invariants. Its exit1 is not a full-suite pass.
 These are constructed component and regression results. Ordinary M11 still
 uses the compact scheduler; native startup, original-media native campaign,

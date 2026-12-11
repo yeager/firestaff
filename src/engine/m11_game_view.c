@@ -1,4 +1,5 @@
 #include "dm1_pc34_c70_native_timeline.h"
+#include "dm1_pc34_c71_native_timeline.h"
 #include "dm1_v1_movement_edition_policy_pc34_compat.h"
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_amiga_english_programs.h"
@@ -22507,6 +22508,38 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
                                              int actionIndex,
                                              int actingChampionIndex,
                                              int deferPhaseEnd);
+/* CHAMDRAW.C F0292:1020-1043 owns F0622/F0662. A byte wrap that
+ * does not request ICON must retain its last material, even across a host
+ * full-frame redraw. Inventory/leader/individual-facing source owners below
+ * refresh only the champion whose ICON the original actually redraws. */
+static void m11_c71_refresh_icon_count(M11_GameViewState* state,int hero,int invisible)
+{
+    uint8_t bit;
+    if(!state||!F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)||
+       hero<0||hero>=state->world.party.championCount||hero>=CHAMPION_MAX_PARTY)return;
+    bit=(uint8_t)(1u<<hero);
+    if(!state->world.party.champions[hero].present||!state->world.party.champions[hero].hp.current) {
+        state->dm1C71IconBoundMask&=(uint8_t)~bit;
+        state->dm1C71IconInvisibleMask&=(uint8_t)~bit;return;
+    }
+    state->dm1C71IconBoundMask|=bit;
+    if(invisible)state->dm1C71IconInvisibleMask|=bit;
+    else state->dm1C71IconInvisibleMask&=(uint8_t)~bit;
+}
+static void m11_c71_refresh_icon(M11_GameViewState* state,int hero)
+{
+    if(state)m11_c71_refresh_icon_count(state,hero,state->world.magic.event71CountInvisibility>0);
+}
+static int m11_v1_champion_icon_invisibility_remap(int paletteIndex);
+static int m11_c71_icon_invisible(const M11_GameViewState* state,int hero)
+{
+    if(state&&hero>=0&&hero<CHAMPION_MAX_PARTY&&
+       F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)&&
+       (state->dm1C71IconBoundMask&(1u<<hero)))
+        return !!(state->dm1C71IconInvisibleMask&(1u<<hero));
+    return state&&state->world.magic.event71CountInvisibility>0;
+}
+
 /* Native F0261 and queued F0218 transitions are synchronous source scopes.
  * Public input must not mutate frontend state before the core rejects them.
  * The core query is read-only and also rejects inconsistent future owners. */
@@ -25049,6 +25082,7 @@ static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex)
             if (m11_native_command_failed(state, "WAIT")) return;
         }
     }
+    m11_c71_refresh_icon(state,championIndex);
     champion->wounds = 0;
     champion->poisonDose = 0;
     /* ReDMCSB CHAMPION.C F0319:1621-1622 clears the dead caster's input. */
@@ -25071,6 +25105,7 @@ static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex)
          * aligns the replacement leader with the party direction. */
         state->world.party.champions[aliveIndex].direction =
             (unsigned char)(state->world.party.direction & 3);
+        m11_c71_refresh_icon(state,aliveIndex);
     }
     /* CHAMPION.C F0318/F0300:582 removes dropped inventory weight.
      * Publish after leader fallback so held weight follows the survivor. */
@@ -27013,6 +27048,11 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
 
     if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)&&spell.kind==C3_SPELL_KIND_OTHER_COMPAT) {
         int power,ticks,ordinal=state->spellBuffer.runes[0]-0x5F;
+        if(spell.type==C3_SPELL_TYPE_OTHER_INVISIBILITY_COMPAT&&
+            (!m11_native_f0224_profile_admit(state)||
+             !DM1_PC34_C71CanCast(&state->world,ordinal,casterIndex,spell.disabledTicks))) {
+            state->world.pc34NativeTimelineFault=1;return 0;
+        }
         if(DM1_PC34_C70SpellParameters(spell.type,ordinal,&power,&ticks)&&
             (!m11_native_f0224_profile_admit(state)||!DM1_PC34_C70CanCreateWithActionDisable(&state->world,power,ticks,casterIndex,spell.disabledTicks))) {
             state->world.pc34NativeTimelineFault=1;return 0;
@@ -27152,9 +27192,13 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
             input.reserved2 |= CMD_CAST_SPELL_RESERVED2_HAS_MAGIC_MAP;
         }
         state->lastTickResult.emissionCount = 0;
+        unsigned char beforeCastDirection=champ->direction;
         if (F0884_ORCH_ApplySourceFrameCommand_Compat(
                 &state->world, &input, &state->lastTickResult) != ORCH_FAIL) {
             liveTickAccepted = 1;
+            /* MENU.C F0412:1861-1870 requests ICON only when the actual
+             * successful projectile cast changes this champion's facing. */
+            if(champ->direction!=beforeCastDirection)m11_c71_refresh_icon(state,casterIndex);
             if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
                     "CAST")) return 0;
         } else if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
@@ -27343,9 +27387,10 @@ static void m11_apply_champion_time_effects_pass(
         }
         /* CHAMPION.C F0331:2477-2480 is passive facing recovery, not
          * F0406's action orientation. Leader and actor are not excluded. */
-        (void)DM1_CHAMPION_ResetQuietDirection_Compat(champ,
+        if(DM1_CHAMPION_ResetQuietDirection_Compat(champ,
             state->world.party.direction, isResting, state->world.gameTick,
-            state->world.lifecycle.lastCreatureAttackTime);
+            state->world.lifecycle.lastCreatureAttackTime))
+            m11_c71_refresh_icon(state,i);
     }
 }
 
@@ -27382,11 +27427,15 @@ static void m11_apply_champion_time_effects(M11_GameViewState* state)
     if (resting || state->candidateMirrorPanelActive) {
         M11_GameView_ClearActingChampion(state);
     }
+    unsigned char beforeFacing[CHAMPION_MAX_PARTY];
+    for(int hero=0;hero<CHAMPION_MAX_PARTY;hero++)beforeFacing[hero]=state->world.party.champions[hero].direction;
     (void)DM1_CHAMPION_RefreshDamageFacing_Compat(&state->world.party,
         state->actingChampionOrdinal, resting,
         /* G0299 is the one-based PARTY candidate, not portrait ordinal
          * (ELIJA's actual source portrait ordinal is zero). */
         state->candidateMirrorPanelActive ? state->candidateMirrorPartyIndex + 1 : 0);
+    for(int hero=0;hero<CHAMPION_MAX_PARTY;hero++)
+        if(beforeFacing[hero]!=state->world.party.champions[hero].direction)m11_c71_refresh_icon(state,hero);
     passes = DM1_V1_Needs_TimeEffectsPassCountForSource(state->world.gameTick, resting, policy);
     while (passes-- > 0) m11_apply_champion_time_effects_pass(state, policy, resting);
 }
@@ -28682,7 +28731,11 @@ static int m11_group_visible_party_distance_f0200(
     activeGroup.directions = group->direction;
     activeGroup.cells = group->cells;
 
-    for (i = 0; i < state->world.timeline.count; ++i) {
+    if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+        /* Source G0407 byte, not occupied timers: a legitimate wrap to0
+         * can coexist with256 C71s and sparse slots exceed activeCount. */
+        ctx.partyInvisibilityEventCount=state->world.magic.event71CountInvisibility;
+    }else for (i = 0; i < state->world.timeline.count; ++i) {
         if (state->world.timeline.events[i].aux2 == DM1_EVENT_INVISIBILITY) {
             ++ctx.partyInvisibilityEventCount;
         }
@@ -29890,6 +29943,38 @@ static void m11_process_emissions_only(M11_GameViewState* state,
                 }
                 break;
             }
+            case EMIT_DM1_PC34_C71_REDRAW: {
+                int old=(int)e->payload[0],next=(int)e->payload[1],ordinal=0;
+                if(!((old==0&&next==1)||(old==1&&next==0))||
+                    state->world.party.championCount<0||state->world.party.championCount>CHAMPION_MAX_PARTY) {
+                    state->world.pc34NativeTimelineFault=1;return;
+                }
+                if(state->inventoryPanelActive) {
+                    ordinal=state->dm1InventoryChampionOrdinal;
+                    if(ordinal<1||ordinal>state->world.party.championCount||
+                        !state->world.party.champions[ordinal-1].present) {
+                        state->world.pc34NativeTimelineFault=1;return;
+                    }
+                }
+                /* MENU.C:1956-1960 / TIMELINE.C:1958-1962 request current
+                 * inventory STATUS_BOX and every champion ICON. Statistics
+                 * are not source Attributes redraw bits. This is a concrete
+                 * source request receipt, not cached original pixel proof. */
+                state->dm1C71Redraw.sequence++;
+                state->dm1C71Redraw.sourceTick=(uint32_t)e->payload[2];
+                state->dm1C71Redraw.oldCount=(uint8_t)old;state->dm1C71Redraw.newCount=(uint8_t)next;
+                state->dm1C71Redraw.inventoryChampionOrdinal=(uint8_t)ordinal;
+                state->dm1C71Redraw.iconChampionMask=0;
+                for(int hero=0;hero<state->world.party.championCount;hero++)
+                    if(state->world.party.champions[hero].present) {
+                        state->dm1C71Redraw.iconChampionMask|=(uint8_t)(1u<<hero);
+                        /* Multiple same-time source events may already
+                         * have changed World again. This ICON belongs to
+                         * the emission's actual redraw-time byte. */
+                        m11_c71_refresh_icon_count(state,hero,next!=0);
+                    }
+                break;
+            }
             case EMIT_DM1_PC34_C70_PALETTE_REFRESH:
                 /* F0404/F0261 invokes F0337 even for zero power. The real
                  * next viewport draw recalculates its source palette. */
@@ -29901,6 +29986,7 @@ static void m11_process_emissions_only(M11_GameViewState* state,
                     state->world.party.champions[champion].present &&
                     state->world.party.champions[champion].hp.current) {
                     state->championDeathHandledMask &= (unsigned char)~(1u << champion);
+                    m11_c71_refresh_icon(state,champion);
                     state->championDamageTimer[champion] = 0;
                     state->championDamageAmount[champion] = 0;
                     /* F0283 redraws source action/status/icon/spell areas.
@@ -40132,6 +40218,7 @@ static int m11_recruit_dm1_front_mirror_text_string(
         (unsigned char)state->world.party.direction;
     state->world.party.champions[slot].maximumDamageReceived = 0;
     state->world.party.championCount++;
+    m11_c71_refresh_icon(state,slot);
     if (hasSourceLifecycle) {
         state->world.lifecycle.champions[slot] = sourceLifecycle;
     }
@@ -45746,12 +45833,15 @@ static M11_GameInputResult m11_dm1_formation_click(M11_GameViewState* state, int
         return M11_GAME_INPUT_IGNORED;
     }
     state->dm1HeldChampionIconOrdinal = formation.held_icon_ordinal;
+    if(receipt.picked_up)state->dm1C71HeldIconInvisible=(uint8_t)(state->world.magic.event71CountInvisibility>0);
     for (index = 0; index < count; ++index) {
         struct ChampionState_Compat* champion = &state->world.party.champions[living[index]];
         changed |= champion->cell != formation.cell[index] ||
                    champion->direction != formation.direction[index];
         champion->cell = formation.cell[index];
         champion->direction = formation.direction[index];
+        if(formation.attributes[index]&CSB_V1_F0070_ATTRIBUTE_ICON_DIRTY_PC34)
+            m11_c71_refresh_icon(state,living[index]);
     }
     if (changed)
         (void)F0891_ORCH_WorldHash_Compat(&state->world, &state->lastWorldHash);
@@ -63046,6 +63136,15 @@ int M11_GameView_GetLightLevel(const M11_GameViewState* state) {
     return m11_compute_light_level(state);
 }
 
+int M11_GameView_GetNativeC71RedrawReceipt(const M11_GameViewState* state,
+    DM1_PC34_C71RedrawReceipt* receipt)
+{
+    if(!state||!receipt)return 0;
+    const DM1_PC34_C71RedrawReceipt* current=&state->dm1C71Redraw;
+    if(!((current->oldCount==0&&current->newCount==1)||(current->oldCount==1&&current->newCount==0)))return 0;
+    *receipt=*current;return 1;
+}
+
 int M11_GameView_GetDungeonPaletteIndex(const M11_GameViewState* state) {
     return m11_compute_dungeon_palette_index(state);
 }
@@ -65512,7 +65611,7 @@ int M11_GameView_ProbeF0328ThrowAttack(
 }
 
 static void m11_set_champion_direction_to_party_f0406(
-    const M11_GameViewState* state,
+    M11_GameViewState* state,
     struct ChampionState_Compat* champ) {
     unsigned char partyDirection;
     if (!state || !champ) return;
@@ -65523,6 +65622,7 @@ static void m11_set_champion_direction_to_party_f0406(
      * ChampionState_Compat has no separate icon-dirty bit, so mirror the
      * source state mutation here and let normal redraw paths observe it. */
     champ->direction = partyDirection;
+    m11_c71_refresh_icon(state,(int)(champ-state->world.party.champions));
 }
 
 
@@ -70876,11 +70976,19 @@ static int m11_draw_dm1_formation_cursor(const M11_GameViewState* state,
                                dm1_v1_graphic_champion_icons_pc34());
     if (!strip || !strip->loaded || !strip->pixels || strip->width != 76 || strip->height != 14 ||
         !DM1_ChampionPanel_BuildIconBitmapModel(hero, state->world.party.champions[hero].direction,
-            state->world.party.direction, state->world.magic.event71CountInvisibility, &model)) return 1;
+            state->world.party.direction,
+            F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)?state->dm1C71HeldIconInvisible:
+                state->world.magic.event71CountInvisibility, &model)) return 1;
     for (int y = 0; y < 14; ++y) for (int x = 0; x < 18; ++x) {
         unsigned char pixel = strip->pixels[y * strip->width + model.sourceX + x] & 15;
         int dx = state->pointerX - 8 + x, dy = state->pointerY - 6 + y;
         if (pixel == model.transparentColor) pixel = (unsigned char)model.fillColor;
+        /* F0070 prepares through F0622/F0662 before the pointer blit.
+         * Preserve the pickup-time material, including palette3/5/10→0. */
+        if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)&&model.applyInvisibilityPalette) {
+            int remapped=m11_v1_champion_icon_invisibility_remap(pixel);
+            if(remapped>=0)pixel=(unsigned char)remapped;
+        }
         /* F0070 blits the prepared bitmap with C00 transparent into C12. */
         if (pixel != 0 && dx >= 0 && dy >= 0 && dx < width && dy < height)
             framebuffer[dy * width + dx] = pixel;
@@ -78301,6 +78409,7 @@ static int m11_cycle_active_champion(M11_GameViewState* state) {
                 state->world.party.champions[candidate].direction =
                     (unsigned char)state->world.party.direction;
             }
+            m11_c71_refresh_icon(state,candidate);
             /* ReDMCSB CLIKCHAM.C F0368:55-76 moves held-object load
              * from the previous leader to the new leader immediately. */
             m11_refresh_hash(state);
@@ -78337,6 +78446,7 @@ static int m11_set_active_champion(M11_GameViewState* state, int championIndex) 
     }
 
     state->world.party.activeChampionIndex = championIndex;
+    m11_c71_refresh_icon(state,championIndex);
     /* ReDMCSB CLIKCHAM.C F0368:55-76: publish the held-weight transfer
      * for direct leader selection as well as keyboard cycling. */
     if (m11_is_dm1_source_kind(state->sourceKind)) {
@@ -78456,6 +78566,7 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
 
     state->inventoryPanelActive = 1;
     state->inventorySelectedSlot = 0;
+    m11_c71_refresh_icon(state,championIndex);
     /* PANEL.C F0355 immediately reaches F0347 for the newly selected
      * champion.  With an empty action hand F0347 selects F0345's original
      * C020/C030/C031 FOOD/WATER page; waiting for a later click on the
@@ -78990,11 +79101,11 @@ static void m11_draw_v1_champion_icons(const M11_GameViewState* state,
             if (!DM1_ChampionPanel_BuildIconBitmapModel(
                     slot, (int)champ->direction & 3,
                     state->world.party.direction & 3,
-                    (int)state->world.magic.event71CountInvisibility,
+                    m11_c71_icon_invisible(state,slot),
                     &iconModel) ||
                 !dm1_v1_fmtowns_hud_champion_icon_color(
                     edition, slot,
-                    state->world.magic.event71CountInvisibility > 0,
+                    m11_c71_icon_invisible(state,slot),
                     &nativeFillColor)) continue;
             m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                           rect.x, rect.y, rect.width, rect.height,
@@ -79088,7 +79199,7 @@ static void m11_draw_v1_champion_icons(const M11_GameViewState* state,
                     slot,
                     (int)champ->direction & 0x03,
                     state->world.party.direction & 0x03,
-                    (int)state->world.magic.event71CountInvisibility,
+                    m11_c71_icon_invisible(state,slot),
                     &iconModel)) {
                 continue;
             }
@@ -80146,6 +80257,13 @@ static int m11_draw_dm1_v1_top_row_receipt(
             state, framebuffer, framebufferWidth, framebufferHeight);
         return 0;
     }
+    /* Source ICON material may predate the current wrapping byte. */
+    frame.invisibilityCount=0;
+    for(int hero=0;hero<frame.partyChampionCount;hero++) {
+        int invisible=m11_c71_icon_invisible(state,hero);
+        frame.slots[hero].iconFillColor=invisible?DM1_COLOR_DARK_GRAY:DM1_ChampionColor[hero];
+        if(frame.slots[hero].present&&frame.slots[hero].alive&&invisible)frame.invisibilityCount=1;
+    }
     if (!dm1_v1_champion_top_row_presentation_from_frame_pc34(
             &frame, &assets, &presentation) || !presentation.valid) {
         m11_debug_dm1_hud_visibility(state, NULL,
@@ -80373,12 +80491,18 @@ static int m11_draw_dm1_v1_top_row_receipt(
                     framebuffer, framebufferWidth, framebufferHeight,
                     operation->x, operation->y,
                     DM1_COLOR_DARKEST_GRAY);
-                if (frame.invisibilityCount > 0) {
+                if (m11_c71_icon_invisible(state,operation->championSlot)) {
                     m11_apply_v1_champion_icon_invisibility_remap(
                         framebuffer, framebufferWidth, framebufferHeight,
                         operation->x, operation->y,
                         operation->width, operation->height);
                 }
+                /* First successful source ICON composition binds unknown
+                 * frontend material. Subsequent host frames preserve it;
+                 * only the real F0292 ICON owners above refresh it. Like
+                 * the other renderer caches this is presentation-only. */
+                if(!(state->dm1C71IconBoundMask&(1u<<operation->championSlot)))
+                    m11_c71_refresh_icon((M11_GameViewState*)state,operation->championSlot);
                 break;
             }
 
@@ -87305,6 +87429,7 @@ int M11_GameView_ToggleInventoryPanel(M11_GameViewState* state) {
     state->v1FoodWaterPanelActive = 0;
     if (state->inventoryPanelActive) {
         state->inventorySelectedSlot = 0;
+        m11_c71_refresh_icon(state,state->world.party.activeChampionIndex);
     }
     return state->inventoryPanelActive;
 }

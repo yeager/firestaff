@@ -1,6 +1,8 @@
 #ifndef REDMCSB_MEMORY_TICK_ORCHESTRATOR_PC34_COMPAT_H
 #define REDMCSB_MEMORY_TICK_ORCHESTRATOR_PC34_COMPAT_H
 
+#include "dm1_pc34_c71_native_timeline.h"
+
 /* ReDMCSB F0433 C3 EVENT and C4 TIMELINE source receipts retained by a
  * successfully loaded world. This aggregate also serves generic M10 code. */
 /* ReDMCSB GLOBAL_DATA stores EventMaximumCount.  Real PC34 saves can retain
@@ -181,6 +183,7 @@ struct DM1GroupSmellDirectionPlan_Compat;
 #define EMIT_CREATURE_MOVED   0x14  /* payload: groupIndex, creatureType, newMapX, newMapY */
 #define EMIT_LEVEL_UP         0x15  /* champion, base skill, previous level, new level */
 #define EMIT_SOUND_REQUEST_IMMEDIATE 0x16 /* F0064 C00: sound, sourceX, sourceY, sourceMap */
+#define EMIT_DM1_PC34_C71_REDRAW 0x1A /* old/new byte count, source tick */
 #define EMIT_DM1_PC34_C70_PALETTE_REFRESH 0x19 /* payload: current party map */
 #define EMIT_DM1_PC34_C13_REVIVED 0x18 /* payload: source champion index */
 #define EMIT_CHAMPION_DAMAGED_SILENT 0x17 /* NORMAL poison: HUD damage, no invented C09 sound */
@@ -398,6 +401,7 @@ struct GameWorld_Compat {
     int32_t pc34NativeDispatchActive; /* synchronous F0261 scope, never a save field */
     struct DM1MovedFluxcageTransportPc34_Compat pc34MovedFluxcages[EXPLOSION_LIST_CAPACITY];
     struct DM1ConsumedFluxcageEventPc34_Compat pc34ConsumedFluxcages[EXPLOSION_LIST_CAPACITY];
+    DM1_PC34_C71VisibilityReceipt pc34C71Visibility;
     /* Real F0166(C04) allocation, transient until source initialization/link. */
     struct { int active; unsigned short thing; uint32_t reservedTick; } pc34C04Allocation;
     int32_t  partyDead;
@@ -994,6 +998,13 @@ int DM1_PC34_C70CanCreate(const struct GameWorld_Compat* world,int power,int tic
 int DM1_PC34_C70CanCreateWithActionDisable(const struct GameWorld_Compat* world,
     int power,int ticks,int championIndex,int disabledTicks);
 int DM1_PC34_C70CreateLightEvent(struct GameWorld_Compat* world,int power,int ticks,
+    struct TickResult_Compat* result);
+
+/* Actual F0412 C71 party-counter/event publication, with source byte wrap.
+ * UI output is mandatory only for the old0 transition. */
+int DM1_PC34_C71CanCast(const struct GameWorld_Compat* world,int ordinal,
+    int championIndex,int disabledTicks);
+int DM1_PC34_C71CreateInvisibility(struct GameWorld_Compat* world,int ordinal,
     struct TickResult_Compat* result);
 
 enum DM1_PC34_C04AllocationOutcome {

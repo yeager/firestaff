@@ -1,6 +1,8 @@
 #ifndef FIRESTAFF_M11_GAME_VIEW_H
 #define FIRESTAFF_M11_GAME_VIEW_H
 
+#include "dm1_pc34_c71_native_timeline.h"
+
 #include "dm1_v1_champion_needs_pc34_compat.h"
 #include "dm1_v1_action_list_pc34_compat.h"
 #include "dm1_v1_hoc_presented_frame_consumer_pc34_compat.h"
@@ -1172,6 +1174,11 @@ typedef struct {
     /* DRAWVIEW.C F0097 G2123 palette cache. Kept per game view, never as a
      * global host default, so a recreated/reloaded session starts at -1. */
     int dm1ViewportPresentedPaletteIndex;
+    DM1_PC34_C71RedrawReceipt dm1C71Redraw;
+    /* F0292 ICON material state, per champion identity, not formation cell. */
+    uint8_t dm1C71IconBoundMask;
+    uint8_t dm1C71IconInvisibleMask;
+    uint8_t dm1C71HeldIconInvisible;
     /* quitGuardActive: 1 while the GAME-NOT-SAVED prompt is on screen.  When
      * the user picks SAVE&QUIT the dialog handler honors this flag and runs
      * a save before returning to the launcher. */
@@ -2563,6 +2570,8 @@ int M11_GameView_GetLightLevel(const M11_GameViewState* state);
 
 /* Compute the source dungeon-view palette index (0=brightest, 5=darkest).
  * This is the same F0337-backed value the V1 viewport renderer applies. */
+int M11_GameView_GetNativeC71RedrawReceipt(const M11_GameViewState* state,
+    DM1_PC34_C71RedrawReceipt* receipt);
 int M11_GameView_GetDungeonPaletteIndex(const M11_GameViewState* state);
 
 /* ── Creature animation API ── */
