@@ -238,6 +238,12 @@
 
 ## Developer changes
 
+- `PC34 C04 allocation prerequisite`: add checked source allocation and
+  reclamation with explicit exhaustion/fault outcomes, genuine transient
+  reservations and verified floor/ACTIVE completion. Preserve unrelated
+  physical event owners during group reclamation. F0185/C65 integration,
+  native startup and full campaign parity remain open.
+
 - `M11 projectile fixtures`: retain the complete raw item property word in
   the legacy dense-table landing path. Normal pointer throws cover dense
   and original compact-SFT layouts; the compact F0514 path was already

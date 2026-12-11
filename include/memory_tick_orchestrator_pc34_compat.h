@@ -397,6 +397,8 @@ struct GameWorld_Compat {
     int32_t pc34NativeDispatchActive; /* synchronous F0261 scope, never a save field */
     struct DM1MovedFluxcageTransportPc34_Compat pc34MovedFluxcages[EXPLOSION_LIST_CAPACITY];
     struct DM1ConsumedFluxcageEventPc34_Compat pc34ConsumedFluxcages[EXPLOSION_LIST_CAPACITY];
+    /* Real F0166(C04) allocation, transient until source initialization/link. */
+    struct { int active; unsigned short thing; uint32_t reservedTick; } pc34C04Allocation;
     int32_t  partyDead;
     int32_t  gameWon;
     int32_t  partyMapIndex;
@@ -979,6 +981,24 @@ int F0212_ORCH_CreateSourceProjectile_Compat(
 int DM1_PC34_C24HasConsumedState(const struct GameWorld_Compat* world);
 int DM1_PC34_C24CreateFluxcage(struct GameWorld_Compat* world,
     int mapIndex, int mapX, int mapY, int* outCreated);
+
+/* Checked source F0166(C04), including I34E/I34M F0165 reclamation.
+ * EXHAUSTED is a validated source refusal, never an integration failure.
+ * A returned row is fully zeroed except Next=END and belongs to the caller. */
+enum DM1_PC34_C04AllocationOutcome {
+    DM1_PC34_C04_ALLOCATION_FAULT = 0,
+    DM1_PC34_C04_ALLOCATION_UNUSED = 1,
+    DM1_PC34_C04_ALLOCATION_RECLAIMED = 2,
+    DM1_PC34_C04_ALLOCATION_EXHAUSTED = 3
+};
+enum DM1_PC34_C04AllocationOutcome DM1_PC34_C04Allocate(
+    struct GameWorld_Compat* world, unsigned short* outThing,
+    struct TickResult_Compat* result);
+int DM1_PC34_C04CompleteAllocation(struct GameWorld_Compat* world,
+    unsigned short thing, int mapIndex, int mapX, int mapY);
+int DM1_PC34_C04CancelAllocation(struct GameWorld_Compat* world,
+    unsigned short thing);
+
 int F0887_ORCH_CreateSourceExplosion_Compat(
     struct GameWorld_Compat* world,
     const struct ExplosionCreateInput_Compat* sourceInput,

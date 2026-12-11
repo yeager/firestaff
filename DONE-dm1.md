@@ -1,3 +1,29 @@
+## Native PC34 checked C04 allocation prerequisite (2026-12-11)
+
+The native allocator now distinguishes unused, reclaimed, exhausted and
+faulted outcomes. It follows source F0165 map/square/Thing order and I34E/I34M
+protection/possession rules, then uses actual F0189 cleanup before the F0166
+full-row clear. Constructed actual F0195/C37, sparse C14, C25 and consumed
+GameWon C24 history verifies that reclaim retires the chosen group without
+combat drops, RNG, sound or unrelated owner changes.
+
+A genuine allocation receipt keeps the zeroed row transient. Exact unlinked
+cancellation and initialized single-floor-owner completion are checked;
+party completion verifies unique ACTIVE and its raw source index. Linked-row
+cancel, duplicate floor/ACTIVE, wrong raw index and malformed bounds reject.
+The positive party fixture explicitly constructs the F0185 boundary after
+actual F0514/F0195 history; it does not claim that constructor is integrated.
+
+The optimized cohort passes 60 registered cases with one media skip among
+61, plus standalone terrain. The skipped compact original-data altar route
+passes locally in 5.55 seconds. Eleven focused ASan/UBSan cases pass with
+leak detection and halt-on-error. The broader probe is byte-identical to the
+preceding snapshot: 485 passes, 115 existing failures and 31 asset skips.
+
+F0185/C65 wiring, killed/deferred C60/C61 completion, the existing F0183/F0195
+raw ACTIVE-index projection, capacities, native startup and a fresh complete
+campaign remain open. See [integration boundaries](docs/dm1/dm1_pc34_native_timeline_integration.md#checked-c04-allocation-boundary-2026-12-11).
+
 ## Native PC34 Fluxcage creation and expiry components (2026-12-11)
 
 F0224 now creates real cell0 C15/C24 owners with source T+100 expiry. M11

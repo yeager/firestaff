@@ -300,13 +300,34 @@ static int orch_native_door_square_bindings_pc34(const struct GameWorld_Compat* 
     return world && orch_native_door_square_queue_bindings_pc34(&world->timeline);
 }
 
+/* F0166(C04)'s zeroed allocated row is a source transient, never a
+ * resumable input/hash state, even if its real reservation receipt is lost. */
+static int orch_c04_allocation_has_state_pc34(const struct GameWorld_Compat* world)
+{
+    const unsigned char* receipt=(const unsigned char*)&world->pc34C04Allocation;
+    for(size_t i=0;i<sizeof(world->pc34C04Allocation);i++)if(receipt[i])return 1;
+    return 0;
+}
+static int orch_c04_stable_allocation_boundary_pc34(const struct GameWorld_Compat* world)
+{
+    if(orch_c04_allocation_has_state_pc34(world))return 0;
+    if(world->things&&world->things->loaded&&world->things->groups) {
+        if(world->things->groupCount<0||world->things->groupCount>1024)return 0;
+        for(int i=0;i<world->things->groupCount;i++) {
+            const struct DungeonGroup_Compat* g=&world->things->groups[i];
+            if(g->next!=THING_NONE&&!g->health[0]&&!g->health[1]&&!g->health[2]&&!g->health[3])return 0;
+        }
+    }
+    return 1;
+}
+
 /* A native command/phase boundary cannot resume a synchronous impact or
  * a terminal dispatch fault. Legacy input behavior is unchanged. */
 static int orch_native_input_boundary_ready_pc34(const struct GameWorld_Compat* world)
 {
     if (!world) return 0;
     if (!F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) return 1;
-    if (world->pc34NativeTimelineFault || world->pc34NativeDispatchActive ||
+    if (world->pc34NativeTimelineFault || world->pc34NativeDispatchActive || !orch_c04_stable_allocation_boundary_pc34(world) ||
         world->pc34CurrentProjectileEvent.phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) return 0;
     for (int owner = 0; owner < PROJECTILE_LIST_CAPACITY; ++owner)
         if (world->pc34QueuedProjectileImpacts[owner].phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) return 0;
@@ -1317,7 +1338,9 @@ int F0897_WORLD_Serialize_Compat(
     if (!world) return 0;
     for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
         if (world->pc34MovedFluxcages[i].active || world->pc34ConsumedFluxcages[i].owner.active) return 0;
-    if (DM1_PC34_C12_HasState(world) || DM1_PC34_C24HasConsumedState(world)) return 0;
+    if (DM1_PC34_C12_HasState(world) || DM1_PC34_C24HasConsumedState(world) ||
+        orch_c04_allocation_has_state_pc34(world) ||
+        (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&!orch_c04_stable_allocation_boundary_pc34(world))) return 0;
     return orch_world_serialize_with_timeline_authority_pc34(
         world, world, outBuf, outBufSize, outBytesWritten);
 }
@@ -1531,6 +1554,7 @@ int F0898_WORLD_Deserialize_Compat(
 
     memset(world->pc34MovedFluxcages, 0, sizeof(world->pc34MovedFluxcages));
     memset(world->pc34ConsumedFluxcages, 0, sizeof(world->pc34ConsumedFluxcages));
+    memset(&world->pc34C04Allocation,0,sizeof(world->pc34C04Allocation));
     if (world->things && world->things->loaded &&
         !orch_pc34_c25_snapshot_admissible(world)) {
         return 0;
@@ -1563,7 +1587,7 @@ int F0891_ORCH_WorldHash_Compat(
     int timelineCapacity;
     int nativeTimeline;
     int eventIndex;
-    if (!world || !outHash) return 0;
+    if (!world || !outHash || orch_c04_allocation_has_state_pc34(world)) return 0;
     nativeTimeline = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
     if (!orch_moved_fluxcages_admissible_pc34(world)) return 0;
     if (!DM1_PC34_C12_Validate(world)) return 0;
@@ -1571,7 +1595,7 @@ int F0891_ORCH_WorldHash_Compat(
      * resumable input-phase boundary. Do not silently omit its authority
      * (or a terminal source fault) from a successful stable-world hash. */
     if (nativeTimeline && (!F0729a_TIMELINE_ValidateNativePC34_Compat(&world->timeline) ||
-        world->pc34NativeTimelineFault || world->pc34NativeDispatchActive ||
+        world->pc34NativeTimelineFault || world->pc34NativeDispatchActive || !orch_c04_stable_allocation_boundary_pc34(world) ||
         !orch_native_door_square_bindings_pc34(world) ||
         world->pc34CurrentProjectileEvent.phase != DM1_CURRENT_PROJECTILE_EVENT_NONE)) return 0;
     if (nativeTimeline) for (int owner = 0; owner < PROJECTILE_LIST_CAPACITY; ++owner)
@@ -2245,6 +2269,7 @@ void F0883_WORLD_Free_Compat(struct GameWorld_Compat* world) {
     if (!world) return;
     memset(world->pc34MovedFluxcages, 0, sizeof(world->pc34MovedFluxcages));
     memset(world->pc34ConsumedFluxcages, 0, sizeof(world->pc34ConsumedFluxcages));
+    memset(&world->pc34C04Allocation,0,sizeof(world->pc34C04Allocation));
     DM1_PC34_C12_Clear(world);
     if (world->ownsDungeon) {
         if (world->things) {
@@ -9814,7 +9839,8 @@ int F0890k_ORCH_PreviewNativeDoorSquareSchedule_Compat(
     const struct GameWorld_Compat* world, const struct TimelineEvent_Compat* event)
 {
     struct TimelineQueue_Compat staged;
-    return DM1_PC34_C12_Validate(world) && DM1_PC34_C13Census(world) &&
+    return world && orch_c04_stable_allocation_boundary_pc34(world) &&
+        DM1_PC34_C12_Validate(world) && DM1_PC34_C13Census(world) &&
         orch_moved_fluxcages_admissible_pc34(world) &&
         orch_prepare_native_door_square_schedule_pc34(world, event, &staged);
 }
@@ -15902,6 +15928,10 @@ static int orch_delete_group_f0189_compat(
     memset(&removal, 0, sizeof(removal));
     (void)orch_f0267_sensor_pass_dispatch_compat(world,
         mapIndex, mapX, mapY, thing, 0, &removal);
+    if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
+        (removal.sensorDispatchOverflow||world->pc34NativeTimelineFault)) {
+        world->pc34NativeTimelineFault=1;return 0;
+    }
     orch_f0267_consume_slot_sensor_receipts_compat(world, &removal, result, 0);
     group->next = THING_NONE;
     orch_write_raw_group_compat(world->things, index);
@@ -15941,6 +15971,267 @@ int F0189_ORCH_DeleteGroup_Compat(
     if (mapIndex == world->partyMapIndex &&
         orch_find_active_group_state_index_compat(world, index) < 0) return 0;
     return orch_delete_group_f0189_compat(world, thing, mapIndex, mapX, mapY, result);
+}
+
+/* DUNGEON.C F0166:2115-2136 and F0165:1973-2073. C04 eligibility
+ * is identical for I34E/I34M (MEDIA720): a protected group or nonempty
+ * Slot cannot be reclaimed. Consequently F0188(mode -1) has no work:
+ * no fixed drops, Slot moves, sound or RNG are permitted for this path. */
+static int orch_c04_row_source_matches_pc34(const struct GameWorld_Compat* world,int index)
+{
+    const struct DungeonThings_Compat* things=world->things;
+    if(world->creatureAICount<0||world->creatureAICount>GAMEWORLD_CREATURE_AI_CAPACITY)return 0;
+    int active=orch_find_active_group_state_index_compat(world,index);
+    const struct DungeonGroup_Compat* g=&things->groups[index];
+    const unsigned char* raw=things->rawThingData[THING_TYPE_GROUP]+16u*index;
+    unsigned word=r_u16(raw+14);
+    if(r_u16(raw)!=g->next)return 0;
+    if(g->next==THING_NONE)return active<0; /* F0166 clears stale unused payload. */
+    if(r_u16(raw+2)!=g->slot||raw[4]!=g->creatureType||(active<0&&raw[5]!=g->cells)||
+        (word&15)!=g->behavior||((word>>5)&3)!=g->count||
+        ((word>>8)&3)!=g->direction||((word>>10)&1)!=g->doNotDiscard)return 0;
+    for(int k=0;k<4;k++)if(r_u16(raw+6+2*k)!=g->health[k])return 0;
+    return 1;
+}
+
+static int orch_c04_floor_owner_matches_pc34(const struct GameWorld_Compat* world,
+    unsigned short wanted,int map,int x,int y)
+{
+    unsigned short cursor=F0511_DUNGEON_GetSquareFirstThing_Compat(world->dungeon,world->things,map,x,y);
+    unsigned char seen[(1<<14)/8]={0};int matches=0,firstGroup=0;
+    while(cursor!=THING_ENDOFLIST) {
+        unsigned identity=cursor&0x3fffu;
+        if(cursor==THING_NONE||(seen[identity>>3]&(1u<<(identity&7))))return 0;
+        seen[identity>>3]|=(unsigned char)(1u<<(identity&7));
+        const unsigned char* raw=dm1_v1_dungeon_get_thing_data_pc34(world->things,cursor);
+        unsigned short next=orch_next_thing_compat(world->things,cursor);
+        if(!raw||r_u16(raw)!=next)return 0;
+        if(THING_GET_TYPE(cursor)==THING_TYPE_GROUP&&!firstGroup) {
+            if(cursor!=wanted)return 0;
+            firstGroup=1;
+        }
+        if((cursor&0x3fffu)==(wanted&0x3fffu))++matches;
+        cursor=next;
+    }
+    return firstGroup&&matches==1;
+}
+
+static int orch_c04_active_owner_matches_pc34(const struct GameWorld_Compat* world,int index,int map,int x,int y)
+{
+    int owner=-1;
+    if(world->creatureAICount<0||world->creatureAICount>GAMEWORLD_CREATURE_AI_CAPACITY||
+        world->pc34ActiveGroupSourceCount<0||world->pc34ActiveGroupSourceCount>GAMEWORLD_CREATURE_AI_CAPACITY)return 0;
+    for(int i=0;i<world->creatureAICount;i++)if(world->creatureAI[i].reserved0==index) {
+        if(owner>=0)return 0;
+        owner=i;
+    }
+    if(map!=world->partyMapIndex)return owner<0;
+    if(owner<0||owner>=world->pc34ActiveGroupSourceCount||
+        world->pc34ActiveGroupSourceSlotValid[owner]!=1||
+        world->pc34ActiveGroupSourceSlot[owner]<0||
+        world->pc34ActiveGroupSourceSlot[owner]>=DM1_PC34_ACTIVE_GROUP_CAPACITY||
+        world->creatureAI[owner].groupMapIndex!=map||world->creatureAI[owner].groupMapX!=x||
+        world->creatureAI[owner].groupMapY!=y||
+        world->creatureAI[owner].creatureType!=world->things->groups[index].creatureType)return 0;
+    for(int i=0;i<world->creatureAICount;i++)if(i!=owner&&
+        world->pc34ActiveGroupSourceSlotValid[i]&&
+        world->pc34ActiveGroupSourceSlot[i]==world->pc34ActiveGroupSourceSlot[owner])return 0;
+    return 1;
+}
+
+/* Verify ownership of an already-known identity, never discover a new
+ * allocation/location. SFT flags and cumulative columns must be physical. */
+static int orch_c04_floor_owner_count_pc34(const struct GameWorld_Compat* world,int index)
+{
+    const struct DungeonDatState_Compat* d=world->dungeon;
+    const struct DungeonThings_Compat* t=world->things;
+    int column=0,heads=0,matches=0;
+    if(!d||!d->loaded||!d->tilesLoaded||!d->maps||!d->tiles||
+        d->header.mapCount<=0||d->header.mapCount>255||!d->columnsCumulativeSquareFirstThingCount||
+        !t||!t->loaded||!t->squareFirstThings||d->header.squareFirstThingCount!=t->squareFirstThingCount)return -1;
+    for(int map=0;map<d->header.mapCount;map++) {
+        int width=d->maps[map].width,height=d->maps[map].height;
+        if(width<=0||height<=0||width>32||height>32||!d->tiles[map].squareData||
+            d->tiles[map].squareCount<width*height)return -1;
+        for(int x=0;x<width;x++) {
+            if(column>=d->dungeonColumnCount||d->columnsCumulativeSquareFirstThingCount[column++]!=heads)return -1;
+            for(int y=0;y<height;y++) {
+                if(!(d->tiles[map].squareData[x*height+y]&DUNGEON_SQUARE_MASK_THING_LIST))continue;
+                if(heads>=t->squareFirstThingCount)return -1;
+                unsigned short cursor=t->squareFirstThings[heads++];
+                unsigned char seen[(1<<14)/8]={0};int groups=0;
+                if(cursor==THING_ENDOFLIST)return -1;
+                while(cursor!=THING_ENDOFLIST) {
+                    unsigned identity=cursor&0x3fffu;
+                    if(cursor==THING_NONE||(seen[identity>>3]&(1u<<(identity&7))))return -1;
+                    seen[identity>>3]|=(unsigned char)(1u<<(identity&7));
+                    const unsigned char* raw=dm1_v1_dungeon_get_thing_data_pc34(t,cursor);
+                    unsigned short next=orch_next_thing_compat(t,cursor);
+                    if(!raw||r_u16(raw)!=next)return -1;
+                    if(THING_GET_TYPE(cursor)==THING_TYPE_GROUP) {
+                        if(++groups>1)return -1;
+                        if(THING_GET_INDEX(cursor)==index)++matches;
+                    }
+                    cursor=next;
+                }
+            }
+        }
+    }
+    return column==d->dungeonColumnCount?matches:-1;
+}
+
+enum DM1_PC34_C04AllocationOutcome DM1_PC34_C04Allocate(
+    struct GameWorld_Compat* world,unsigned short* outThing,struct TickResult_Compat* result)
+{
+    struct DungeonThings_Compat* things;
+    int count,index=-1,mapCount,partyMap,map,start,selectedMap=-1,selectedX=0,selectedY=0;
+    enum DM1_PC34_C04AllocationOutcome outcome=DM1_PC34_C04_ALLOCATION_UNUSED;
+    unsigned short selectedThing=THING_NONE;
+    if(outThing)*outThing=THING_NONE;
+    if(!world)return DM1_PC34_C04_ALLOCATION_FAULT;
+    if(!outThing||!result||!F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)||
+        world->creatureAICount<0||world->creatureAICount>GAMEWORLD_CREATURE_AI_CAPACITY||
+        world->pc34ActiveGroupSourceCount<0||world->pc34ActiveGroupSourceCount>GAMEWORLD_CREATURE_AI_CAPACITY||
+        !orch_native_input_boundary_ready_pc34(world)||!(things=world->things)||
+        !things->loaded||!world->dungeon||!world->dungeon->maps||
+        !things->groups||!things->rawThingData[THING_TYPE_GROUP]||
+        (count=things->groupCount)<=0||count>1024||
+        count!=things->thingCounts[THING_TYPE_GROUP]||
+        count!=world->dungeon->header.thingCounts[THING_TYPE_GROUP]||
+        (mapCount=world->dungeon->header.mapCount)<=0||mapCount>255||
+        (partyMap=world->partyMapIndex)<0||partyMap>=mapCount)goto fault;
+    for(int i=0;i<count;i++) {
+        if(!orch_c04_row_source_matches_pc34(world,i))goto fault;
+        if(index<0&&things->groups[i].next==THING_NONE)index=i;
+    }
+    if(index>=0) {if(orch_c04_floor_owner_count_pc34(world,index)!=0)goto fault;goto reserve;}
+    map=world->pc34F0165DiscardState.last_discarded_map[THING_TYPE_GROUP];
+    if(map>=mapCount)goto fault; /* source state starts zero, never clamps */
+    if(map==partyMap&&++map>=mapCount)map=0;
+    start=map;
+    for(int scans=0;scans<mapCount;scans++) {
+        const struct DungeonMapDesc_Compat* desc=&world->dungeon->maps[map];
+        if(!desc->width||!desc->height)goto fault;
+        for(int x=0;x<desc->width;x++)for(int y=0;y<desc->height;y++) {
+            unsigned char square;
+            if(!orch_read_square_byte_compat(world->dungeon,map,x,y,&square))goto fault;
+            if(!(square&DUNGEON_SQUARE_MASK_THING_LIST))continue;
+            if(map==partyMap&&(uint16_t)(x-world->party.mapX+5)<=10u&&
+                (uint16_t)(y-world->party.mapY+5)<=10u)continue;
+            unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(world->dungeon,things,map,x,y);
+            unsigned char seen[(1<<14)/8]={0};
+            while(thing!=THING_ENDOFLIST) {
+                unsigned identity=thing&0x3fffu;
+                if(thing==THING_NONE||(seen[identity>>3]&(1u<<(identity&7))))goto fault;
+                seen[identity>>3]|=(unsigned char)(1u<<(identity&7));
+                const unsigned char* raw=dm1_v1_dungeon_get_thing_data_pc34(things,thing);
+                unsigned short next=orch_next_thing_compat(things,thing);
+                if(!raw||r_u16(raw)!=next)goto fault;
+                int type=THING_GET_TYPE(thing),i=THING_GET_INDEX(thing);
+                if(type==THING_TYPE_SENSOR) {
+                    if(!orch_f0245_sensor_source_bound_compat(things,i))goto fault;
+                    if(things->sensors[i].sensorType)break;
+                }else if(type==THING_TYPE_GROUP) {
+                    if(i>=count||!orch_c04_row_source_matches_pc34(world,i)||
+                        (map!=partyMap&&orch_find_active_group_state_index_compat(world,i)>=0))goto fault;
+                    const struct DungeonGroup_Compat* g=&things->groups[i];
+                    if(!g->doNotDiscard&&g->slot==THING_ENDOFLIST) {
+                        if(!orch_c04_floor_owner_matches_pc34(world,thing,map,x,y)||
+                            !orch_c04_active_owner_matches_pc34(world,i,map,x,y)||
+                            orch_c04_floor_owner_count_pc34(world,i)!=1)goto fault;
+                        index=i;selectedThing=thing;selectedMap=map;selectedX=x;selectedY=y;
+                        goto reclaim;
+                    }
+                }
+                thing=next;
+            }
+        }
+        if(map==partyMap||mapCount<=1) {
+            world->pc34F0165DiscardState.last_discarded_map[THING_TYPE_GROUP]=(uint8_t)map;
+            return DM1_PC34_C04_ALLOCATION_EXHAUSTED;
+        }
+        do {if(++map>=mapCount)map=0;}while(map==partyMap);
+        if(map==start)map=partyMap;
+    }
+    goto fault;
+reclaim:
+    /* The source's temporary GCurrentMap has no host global counterpart:
+     * every owned operation receives selectedMap explicitly; party map is
+     * unchanged. F0189 owns real floor sensors, ACTIVE and physical events. */
+    if(selectedThing==THING_NONE||!F0189_ORCH_DeleteGroup_Compat(world,
+        selectedMap,selectedX,selectedY,result)||world->pc34NativeTimelineFault||
+        things->groups[index].next!=THING_NONE||
+        r_u16(things->rawThingData[THING_TYPE_GROUP]+16u*index)!=THING_NONE)goto fault;
+    world->pc34F0165DiscardState.last_discarded_map[THING_TYPE_GROUP]=(uint8_t)selectedMap;
+    outcome=DM1_PC34_C04_ALLOCATION_RECLAIMED;
+reserve:
+    memset(things->rawThingData[THING_TYPE_GROUP]+16u*index,0,16);
+    memset(&things->groups[index],0,sizeof(things->groups[index]));
+    things->groups[index].next=THING_ENDOFLIST;
+    w_u16(things->rawThingData[THING_TYPE_GROUP]+16u*index,THING_ENDOFLIST);
+    *outThing=(unsigned short)((THING_TYPE_GROUP<<10)|index);
+    world->pc34C04Allocation.active=1;
+    world->pc34C04Allocation.thing=*outThing;
+    world->pc34C04Allocation.reservedTick=world->gameTick;
+    return outcome;
+fault:
+    world->pc34NativeTimelineFault=1;
+    return DM1_PC34_C04_ALLOCATION_FAULT;
+}
+
+static int orch_c04_allocation_receipt_matches_pc34(const struct GameWorld_Compat* world,unsigned short thing)
+{
+    return world&&F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
+        !world->pc34NativeTimelineFault&&world->pc34C04Allocation.active==1&&
+        world->pc34C04Allocation.thing==thing&&world->pc34C04Allocation.reservedTick==world->gameTick&&
+        world->timeline.nowTick==world->gameTick&&
+        world->creatureAICount>=0&&world->creatureAICount<=GAMEWORLD_CREATURE_AI_CAPACITY&&
+        THING_GET_TYPE(thing)==THING_TYPE_GROUP&&THING_GET_CELL(thing)==0&&
+        world->things&&world->things->groups&&world->things->rawThingData[THING_TYPE_GROUP]&&
+        THING_GET_INDEX(thing)<world->things->groupCount&&
+        THING_GET_INDEX(thing)<world->things->thingCounts[THING_TYPE_GROUP];
+}
+int DM1_PC34_C04CancelAllocation(struct GameWorld_Compat* world,unsigned short thing)
+{
+    unsigned char empty[16]={0};
+    w_u16(empty,THING_ENDOFLIST);
+    if(!orch_c04_allocation_receipt_matches_pc34(world,thing)||
+        memcmp(world->things->rawThingData[THING_TYPE_GROUP]+16u*THING_GET_INDEX(thing),empty,16)||
+        !orch_c04_row_source_matches_pc34(world,THING_GET_INDEX(thing))||
+        orch_find_active_group_state_index_compat(world,THING_GET_INDEX(thing))>=0||
+        orch_c04_floor_owner_count_pc34(world,THING_GET_INDEX(thing))!=0)goto fault;
+    world->things->groups[THING_GET_INDEX(thing)].next=THING_NONE;
+    w_u16(world->things->rawThingData[THING_TYPE_GROUP]+16u*THING_GET_INDEX(thing),THING_NONE);
+    memset(&world->pc34C04Allocation,0,sizeof(world->pc34C04Allocation));return 1;
+fault:
+    if(world)world->pc34NativeTimelineFault=1;
+    return 0;
+}
+int DM1_PC34_C04CompleteAllocation(struct GameWorld_Compat* world,unsigned short thing,int map,int x,int y)
+{
+    if(!orch_c04_allocation_receipt_matches_pc34(world,thing)||!world->dungeon||
+        !world->dungeon->maps||map<0||map>=world->dungeon->header.mapCount||x<0||y<0||
+        x>=world->dungeon->maps[map].width||y>=world->dungeon->maps[map].height||
+        !orch_c04_row_source_matches_pc34(world,THING_GET_INDEX(thing))||
+        !orch_c04_floor_owner_matches_pc34(world,thing,map,x,y))goto fault;
+    const struct DungeonGroup_Compat* g=&world->things->groups[THING_GET_INDEX(thing)];
+    if(g->creatureType>=27||g->count>3||g->slot!=THING_ENDOFLIST||
+        !orch_c04_active_owner_matches_pc34(world,THING_GET_INDEX(thing),map,x,y)||
+        orch_c04_floor_owner_count_pc34(world,THING_GET_INDEX(thing))!=1)goto fault;
+    for(int k=0;k<=g->count;k++)if(!g->health[k])goto fault;
+    /* New source publication must store the actual ACTIVE source slot.
+     * Existing admitted F0183/F0195 host projections may still retain
+     * packed cells in raw byte5; that preallocation integration gap is
+     * deliberately not promoted into a valid new completion here. */
+    if(map==world->partyMapIndex) {
+        int owner=orch_find_active_group_state_index_compat(world,THING_GET_INDEX(thing));
+        if(world->things->rawThingData[THING_TYPE_GROUP][16u*THING_GET_INDEX(thing)+5u]!=
+            world->pc34ActiveGroupSourceSlot[owner])goto fault;
+    }
+    memset(&world->pc34C04Allocation,0,sizeof(world->pc34C04Allocation));return 1;
+fault:
+    if(world)world->pc34NativeTimelineFault=1;
+    return 0;
 }
 
 static int orch_f0267_party_clear_destination_group_compat(
@@ -21279,7 +21570,8 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
         if (world->pc34QueuedProjectileImpacts[owner].phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) return 0;
     if (world->pc34NativeDispatchActive) return 0;
     if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
-        (!orch_moved_fluxcages_admissible_pc34(world) || !DM1_PC34_C12_Validate(world) ||
+        (!orch_c04_stable_allocation_boundary_pc34(world) ||
+         !orch_moved_fluxcages_admissible_pc34(world) || !DM1_PC34_C12_Validate(world) ||
          !DM1_PC34_C13Census(world))) {
         world->pc34NativeTimelineFault = 1;
         return -1;

@@ -476,6 +476,45 @@ the graphics bytes actually consumed before native initialization rather than
 trusting a selected specification string. The existing virtual-byte and loose
 file authentication paths must converge on the same admitted program profile.
 
+### Checked C04 allocation boundary (2026-12-11)
+
+`DM1_PC34_C04Allocate` implements the F0166/F0165 prerequisite for future
+native F0185 generators. It distinguishes first unused row, reclaimed row,
+validated exhaustion and sticky integration failure. ReDMCSB 2021
+`DUNGEON.C F0165:1973–2073` scans maps, columns, squares and source chains;
+I34E/I34M exclude protected groups and groups with a nonempty possession Slot.
+The checked port follows that order with complete 14-bit chain bounds and
+explicit source-map arguments, preserving party map and LastDiscardedMap.
+
+`GROUP.C F0188:716–732` (mode -1) has no possessions, fixed drops, sound or RNG work.
+Actual F0189 (`GROUP.C:754–766`) clears health, removes the real floor owner and sensor effects,
+retires ACTIVE and deletes physical group events before F0166 clears the
+entire raw/typed C04 row and sets Next=END. Unrelated sparse C14, C25 and
+GameWon-consumed C24 owners remain intact in the constructed regression.
+
+The returned zero-health row is a synchronous reservation, not a resumable
+world. Its actual world-owned receipt blocks stable input, hash, legacy wire
+and timeline dispatch. Cancellation requires the exact unmodified, unlinked
+row without ACTIVE. Completion requires initialized raw/typed data, one
+physical floor owner and coherent unique ACTIVE on the party map. A copied
+world retains the receipt; successful legacy deserialize and Free clear it.
+Dropping the receipt alone cannot make an allocated zero-health row stable.
+
+The positive party-completion fixture uses actual F0514/F0195/C37 history and
+an explicitly constructed source-constructor raw ACTIVE alias. Existing
+F0183/F0195 host projection still retains packed raw C04 byte5 instead of
+publishing its source ACTIVE index; preallocation acceptance preserves that
+existing admitted projection. New party completion requires the actual raw
+source index. This narrow boundary test does not establish F0185 or bootstrap
+alias parity.
+
+The public allocator admits a stable input phase only. Actual F0245 dispatch
+will need a private entry authenticated by its real popped C05, plus proper
+F0185 RNG, publication and refusal ordering. Killed or deferred C60/C61
+completion needs its own source-owned disposition. Neither generator wiring,
+ordinary native startup nor complete original-program parity follows from
+this component.
+
 ### Producer and consumer readiness
 
 F0195's bootstrap is supported by the native group bridge: it visits the
