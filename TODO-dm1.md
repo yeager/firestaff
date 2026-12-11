@@ -13,9 +13,11 @@ DM1 playability and parity remain first, then CSB and DM2.
 An unpublished normal-resource controller replay verifies the original
 zero-based map3 prisoner release and four-group transport, then prepares one
 paid Vi dose through real rune, flask and inventory input. Its latest logged
-run ends at T28454 when WUUF dies on an approach step. A source F0070 formation
-and earlier-facing correction awaits a new replay. Map4 and a fresh complete
-END remain unproved. Higher-level and assisted END results below are historical
+run ends at T28685 when IAIDO dies between two living Worm groups. Source
+F0070 formation and earlier facing protect WUUF; the paid Vi dose is consumed
+through actual input. Actual inventory diagnostics establish a unique Moonstone
+on CHANI and unmodified Influence3 on WUUF. A genuine transfer and offered
+CALM attempt remain to be tested. Map4 and a fresh complete END remain unproved. Higher-level and assisted END results below are historical
 snapshots. Ordinary M11 still uses the compact queue.
 
 The checked native C04 allocator and C70 light path have component coverage.

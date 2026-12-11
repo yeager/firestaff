@@ -1,3 +1,21 @@
+## PC34 invisible-party awareness random bit (2026-12-11)
+
+Both F0818a and the loaded-core F0200 path now use the source one-bit
+random result when checking invisible-party awareness. ReDMCSB
+`GROUP.C F0200:1398`, `DEFS.H:4` and `BASE.C:1710–1718` distinguish this
+from modulo-one, which always returned zero while still advancing the RNG.
+The correction preserves the existing source LCG and draw count.
+
+An independent literal-LCG oracle fails against the preceding published
+runtime and passes with the two corrected calls. Actual F0195/C37/F0209
+history covers both bit values, physical ownership and descending attack
+fan-out. The unchanged visible-party control also passes. Sixty-five
+registered regressions and standalone terrain pass; thirteen focused
+ASan/UBSan cases pass with leak detection and halt-on-error. The broader
+probe is byte-identical: 485 passes, 115 existing failures and 31 asset skips.
+These component results do not establish full native startup or campaign
+parity.
+
 ## Native PC34 C70 light components (2026-12-11)
 
 Actual charged LIGHT pointer input and paid Lo/Mon Light, Darkness and

@@ -5295,8 +5295,10 @@ static int orch_f0200_get_distance_to_visible_party_compat(
                               &world->masterRng,
                               DM1_SMELL_RANGE(ctx->creatureInfo.ranges) + 1);
             if (F0732_COMBAT_RngRandom_Compat(&world->masterRng, 8) == 0) {
+                /* GROUP.C F0200:1398 M005_RANDOM(1) selects BASE.C
+                 * F0028:1710-1718 (I34 MEDIA205): shifted16 bit0. */
                 sightRange += F0732_COMBAT_RngRandom_Compat(
-                    &world->masterRng, 1) + 5;
+                    &world->masterRng, 2) + 5;
             }
         }
         if (distance > sightRange +

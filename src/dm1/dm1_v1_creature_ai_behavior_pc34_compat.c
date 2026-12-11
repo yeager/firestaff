@@ -1529,7 +1529,10 @@ int F0818a_DM1_GROUP_GetDistanceToVisiblePartyWithRoute_Compat(
                 sightRange += F0732_COMBAT_RngRandom_Compat(
                     rng, DM1_SMELL_RANGE(ctx->creatureInfo.ranges) + 1);
                 if (!F0732_COMBAT_RngRandom_Compat(rng, 8)) {
-                    sightRange += F0732_COMBAT_RngRandom_Compat(rng, 1) + 5;
+                    /* GROUP.C F0200:1398 M005_RANDOM(1) selects
+                     * BASE.C F0028:1710-1718 (I34 MEDIA205): one LCG
+                     * advance, then bit0 of the shifted16 result. */
+                    sightRange += F0732_COMBAT_RngRandom_Compat(rng, 2) + 5;
                 }
             }
             if (ctx->currentGroupDistanceToParty >

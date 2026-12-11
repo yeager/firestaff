@@ -203,7 +203,9 @@ static int run_actual_native_attack_fanout(void)
     return 1;
 }
 
+#ifndef FIRESTAFF_NATIVE_ATTACK_FANOUT_FIXTURE_ONLY
 int main(void)
 {
     return run_actual_native_attack_fanout() ? 0 : 1;
 }
+#endif

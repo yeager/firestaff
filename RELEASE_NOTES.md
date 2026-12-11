@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- `PC34 invisible-party awareness`: restore the source random bit in both
+  creature visibility paths while preserving RNG state and draw count.
+  Sixty-five selected regressions and thirteen focused sanitizer cases pass;
+  full native campaign parity remains open.
+
 - `PC34 Fluxcage timeline`: publish real C15/C24 fields from source actions
   with the original T+100 lifetime and Chaos-neighbor reactions. Preserve
   fields when GameWon consumes their events, including later transport and
