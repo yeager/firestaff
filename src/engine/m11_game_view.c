@@ -1,5 +1,6 @@
 #include "dm1_pc34_c70_native_timeline.h"
 #include "dm1_pc34_c71_native_timeline.h"
+#include "dm1_pc34_c72_native_timeline.h"
 #include "dm1_v1_movement_edition_policy_pc34_compat.h"
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_amiga_english_programs.h"
@@ -22561,6 +22562,35 @@ static int m11_native_f0224_profile_admit(M11_GameViewState* state)
     return 1;
 }
 
+static int m11_c72_party_or_champion_shield(const M11_GameViewState* state,int hero)
+{
+    return state&&DM1_PC34_C72HasShieldBorder(state->world.magic.partyShieldDefense,
+        hero>=0&&hero<state->world.party.championCount&&hero<CHAMPION_MAX_PARTY?
+            state->world.lifecycle.champions[hero].shieldDefense:0);
+}
+static int m11_c72_any_champion_shield(const M11_GameViewState* state)
+{
+    if(!state)return 0;
+    for(int hero=0;hero<state->world.party.championCount&&hero<CHAMPION_MAX_PARTY;hero++)
+        if(state->world.party.champions[hero].present&&state->world.party.champions[hero].hp.current&&
+           state->world.lifecycle.champions[hero].shieldDefense)return 1;
+    return 0;
+}
+static void m11_c72_record_status_redraw(M11_GameViewState* state,int hero,
+    int championShield,int partyShield,uint32_t sourceTick)
+{
+    if(!state||hero<0||hero>=state->world.party.championCount||hero>=CHAMPION_MAX_PARTY||
+       !state->world.party.champions[hero].present||championShield<-32768||championShield>32767||
+       partyShield<-32768||partyShield>32767) {
+        if(state)state->world.pc34NativeTimelineFault=1;
+        return;
+    }
+    state->dm1C72StatusRedraw.sequence++;state->dm1C72StatusRedraw.sourceTick=sourceTick;
+    state->dm1C72StatusRedraw.championMask=(uint8_t)(1u<<hero);
+    state->dm1C72StatusRedraw.championShieldDefense=(int16_t)championShield;
+    state->dm1C72StatusRedraw.partyShieldDefense=(int16_t)partyShield;
+}
+
 static int m11_native_c70_action_admit(M11_GameViewState* state,int action,int champion)
 {
     if(!state||action!=DM1_ACTION_LIGHT||!F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline))return 1;
@@ -29449,7 +29479,7 @@ static int m11_v1_mouth_live_inventory_transaction(
     int woundRandomMaskCount,
     DM1_V1_InventoryLiveUseReceiptPc34* outReceipt);
 
-static void m11_schedule_source_potion_status_event_pc34(
+static int m11_schedule_source_potion_status_event_pc34(
     M11_GameViewState* state,
     int championIndex,
     const DM1ConsumableResultPc34* result)
@@ -29460,9 +29490,18 @@ static void m11_schedule_source_potion_status_event_pc34(
         !result || !result->consumed ||
         result->eventType != DM1_EVENT_CHAMPION_SHIELD ||
         result->eventDelay <= 0 || result->amountApplied <= 0) {
-        return;
+        return 1;
     }
 
+    if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+        if(!DM1_PC34_C72PublishApplied(&state->world,championIndex,result->amountApplied))return 0;
+        /* F0346 first marks the recipient STATUS_BOX. This request is not
+         * an ICON refresh and does not mutate statistic attributes. */
+        m11_c72_record_status_redraw(state,championIndex,
+            state->world.lifecycle.champions[championIndex].shieldDefense,
+            state->world.magic.partyShieldDefense,state->world.gameTick);
+        return !state->world.pc34NativeTimelineFault;
+    }
     /* ReDMCSB PANEL.C F0346:1878-1887 stores YA's C72 with the
      * recipient as Priority and the applied delta as B.Defense.
      * TIMELINE.C F0261:1964-1967 subtracts that champion's shield. */
@@ -29479,6 +29518,7 @@ static void m11_schedule_source_potion_status_event_pc34(
     event.aux2 = result->eventType;
     event.aux4 = championIndex;
     (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(&state->world, &event);
+    return 1;
 }
 
 static int m11_apply_source_potion_effect_pc34(
@@ -29562,7 +29602,8 @@ static int m11_apply_source_potion_effect_pc34(
     champ->food = sourceChampion.food;
     champ->water = sourceChampion.water;
     state->world.lifecycle.champions[champ - state->world.party.champions].shieldDefense = sourceChampion.shieldDefense;
-    m11_schedule_source_potion_status_event_pc34(state, (int)(champ - state->world.party.champions), outResult);
+    if(!m11_schedule_source_potion_status_event_pc34(state,
+            (int)(champ-state->world.party.champions),outResult))return 0;
     return 1;
 }
 
@@ -29975,6 +30016,10 @@ static void m11_process_emissions_only(M11_GameViewState* state,
                     }
                 break;
             }
+            case EMIT_DM1_PC34_C72_STATUS_REDRAW:
+                m11_c72_record_status_redraw(state,(int)e->payload[0],(int)e->payload[1],
+                    (int)e->payload[2],(uint32_t)e->payload[3]);
+                break;
             case EMIT_DM1_PC34_C70_PALETTE_REFRESH:
                 /* F0404/F0261 invokes F0337 even for zero power. The real
                  * next viewport draw recalculates its source palette. */
@@ -71372,11 +71417,40 @@ static int m11_v1_mouth_live_inventory_transaction(
     DM1_V1_InventoryLiveTransactionPc34 transaction;
     uint16_t sourceSlots[DM1_PC34_INVENTORY_SLOT_COUNT];
     int sourceSlot;
+    int nativeC72Delta=0,nativeC72After=0;
 
     if (!state || !champ || !state->world.things || !inOutChampion ||
         !outReceipt || leaderThing == THING_NONE ||
         leaderThing == THING_ENDOFLIST) {
         return 0;
+    }
+
+    if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)&&
+       THING_GET_TYPE(leaderThing)==THING_TYPE_POTION) {
+        int row=THING_GET_INDEX(leaderThing),hero=(int)(champ-state->world.party.champions);
+        struct DungeonThings_Compat* things=state->world.things;
+        const unsigned char* raw=things->rawThingData[THING_TYPE_POTION];
+        if(hero<0||hero>=state->world.party.championCount||hero>=CHAMPION_MAX_PARTY) {
+            state->world.pc34NativeTimelineFault=1;return 0;
+        }
+        if(row>=0&&row<things->potionCount&&row<things->thingCounts[THING_TYPE_POTION]&&
+           things->potions&&raw) {
+            raw+=row*4;
+            if(things->potions[row].type==12||(raw[3]&127u)==12) {
+                int delta=DM1_PC34_C72AppliedDefense(raw[2],
+                    state->world.lifecycle.champions[hero].shieldDefense);
+                if(m11_native_input_blocked(state)||!m11_native_f0224_profile_admit(state)||
+                   raw[2]!=things->potions[row].power||(raw[3]&127u)!=things->potions[row].type||
+                   (raw[3]>>7)!=things->potions[row].doNotDiscard||
+                   (unsigned)(raw[0]|((unsigned)raw[1]<<8))!=things->potions[row].next||
+                   !delta||!DM1_PC34_C72CanPublish(&state->world,hero,delta)) {
+                    state->world.pc34NativeTimelineFault=1;return 0;
+                }
+                nativeC72Delta=delta;
+                if(!DM1_PC34_C72Subtract(state->world.lifecycle.champions[hero].shieldDefense,
+                        -delta,&nativeC72After)) {state->world.pc34NativeTimelineFault=1;return 0;}
+            }
+        }else {state->world.pc34NativeTimelineFault=1;return 0;}
     }
 
     /* G4055 is not a champion equipment slot.  F0349 consumes the mouse
@@ -71404,6 +71478,15 @@ static int m11_v1_mouth_live_inventory_transaction(
         return 0;
     }
 
+    if(nativeC72Delta) {
+        if(outReceipt->consumable.eventType!=DM1_EVENT_CHAMPION_SHIELD||
+           outReceipt->consumable.amountApplied!=nativeC72Delta) {
+            state->world.pc34NativeTimelineFault=1;return 0;
+        }
+        /* Canonicalize the source signed16 result explicitly, rather than
+         * depending on a host narrowing conversion after the source add. */
+        inOutChampion->shieldDefense=(int16_t)nativeC72After;
+    }
     /* The transaction commits the original bytes first.  Refresh the
      * decoded cache only from those committed bytes; no host item record is
      * allowed to become an alternate authority. */
@@ -71670,8 +71753,8 @@ static int m11_process_v1_mouth_click(M11_GameViewState* state) {
         }
         state->world.lifecycle.champions[champ - state->world.party.champions].shieldDefense =
             consumableChampion.shieldDefense;
-        m11_schedule_source_potion_status_event_pc34(
-            state, (int)(champ - state->world.party.champions), &consumableResult);
+        if(!m11_schedule_source_potion_status_event_pc34(
+            state,(int)(champ-state->world.party.champions),&consumableResult))return 0;
         if (consumableResult.removeLeaderHandObject) {
             DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
             if (state->dm1IigsActive) {
@@ -79841,7 +79924,7 @@ static void m11_draw_dm1_v1_f0659_shield_borders(
     count = dm1_v1_champion_status_shield_border_graphics_pc34(
         (int)state->world.magic.fireShieldDefense,
         (int)state->world.magic.spellShieldDefense,
-        (int)state->world.magic.partyShieldDefense, graphics);
+        m11_c72_party_or_champion_shield(state,championSlot), graphics);
     for (index = 0; index < count; ++index) {
         const M11_AssetSlot* slot;
         if (graphics[index] < receipt->shieldGraphicIndex ||
@@ -80305,7 +80388,7 @@ static int m11_draw_dm1_v1_top_row_receipt(
      * effects silently omitted. */
     if (((state->world.magic.fireShieldDefense > 0 ||
           state->world.magic.spellShieldDefense > 0 ||
-          state->world.magic.partyShieldDefense > 0) &&
+          state->world.magic.partyShieldDefense > 0 || m11_c72_any_champion_shield(state)) &&
          !shieldMaterialReady) ||
         (frame.invisibilityCount > 0 && !invisibilityMaterialReady)) {
         m11_debug_dm1_hud_visibility(state, NULL,
@@ -80777,7 +80860,7 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                     dm1_v1_champion_status_shield_border_graphics_pc34(
                         (int)state->world.magic.fireShieldDefense,
                         (int)state->world.magic.spellShieldDefense,
-                        (int)state->world.magic.partyShieldDefense,
+                        m11_c72_party_or_champion_shield(state,slot),
                         borderGraphics);
                 int borderOrdinal;
                 for (borderOrdinal = 0; borderOrdinal < borderCount; ++borderOrdinal) {

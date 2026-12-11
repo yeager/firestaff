@@ -476,6 +476,36 @@ the graphics bytes actually consumed before native initialization rather than
 trusting a selected specification string. The existing virtual-byte and loose
 file authentication paths must converge on the same admitted program profile.
 
+### Native C72 potion shield events (2026-12-11)
+
+ReDMCSB `PANEL.C F0346:1858,1878–1890`, `DEFS.H:693` and
+`TIMELINE.C F0261:1966–1971` define the actual YA BRO recipient, signed16
+ShieldDefense, applied-defense squared duration and physical C72 priority.
+Paid Lo/Mon cast plus another hero's real inventory/mouth input now exercises
+that complete component chain. Native mouth admission checks raw/decoded
+power/type/Next/flag, PC34 profile and actual capacity before changing the
+flask. A failure during actual publication stops subsequent sound/hash work;
+preflight is not a reservation or a claim that later failure is impossible.
+
+Current B.Defense is decoded as signed16, C remains opaque and the mandatory
+recipient STATUS request is checked before pop. Same-tick partial failure
+preserves an earlier completed source expiry rather than rolling it back.
+Sparse projectile/explosion and consumed Fluxcage histories remain intact.
+M11 records the real recipient's STATUS request without refreshing ICON or
+changing statistic attributes. The actual F0659 border/material path now
+includes nonzero personal shield, even when negative; positive party shield
+is a separate OR condition. These are source/component paths, not original
+pixel proof. A valid owned synthetic resident PCM bank proves the swallow
+route, without claiming original sample identity or device playback.
+
+Normal coverage has 66 passes and one original-media skip among 67 cases,
+plus standalone terrain. The skipped compact original-data altar route
+passes locally in 5.08 seconds. Fifteen focused ASan/UBSan cases pass in
+17.46 seconds with leak detection and halt-on-error. The broader probe is
+byte-identical to C71: 485 passes, 115 existing failures and 31 asset skips.
+C73/C74, remaining families, physical poison cancellation, capacities,
+native startup and a fresh asserted-native campaign remain open.
+
 ### Native C71 invisibility events (2026-12-11)
 
 ReDMCSB `MENU.C F0412:1923,1950–1964,1991–1992` and

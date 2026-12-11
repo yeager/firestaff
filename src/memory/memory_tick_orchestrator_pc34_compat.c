@@ -17,6 +17,7 @@
 #include "dm1_pc34_c12_native_timeline.h"
 #include "dm1_pc34_c70_native_timeline.h"
 #include "dm1_pc34_c71_native_timeline.h"
+#include "dm1_pc34_c72_native_timeline.h"
 #include "dm1_pc34_c13_native_pc34_compat.h"
 #include "dm1_v1_endgame_system_pc34_compat.h"
 
@@ -285,6 +286,10 @@ static int orch_native_door_square_queue_bindings_pc34(const struct TimelineQueu
         const struct DM1_Event_V1* source = &queue->nativePool.events[slot];
         const struct TimelineEvent_Compat* payload = &queue->events[slot];
         if (source->type == DM1_EVENT_NONE) continue;
+        if((source->type==DM1_EVENT_CHAMPION_SHIELD||
+            (payload->kind==TIMELINE_EVENT_STATUS_TIMEOUT&&
+             (payload->aux0==DM1_EVENT_CHAMPION_SHIELD||payload->aux2==DM1_EVENT_CHAMPION_SHIELD)))&&
+            !DM1_PC34_C72BindingMatches(source,payload))return 0;
         if((source->type==DM1_EVENT_INVISIBILITY||
             (payload->kind==TIMELINE_EVENT_STATUS_TIMEOUT&&
              (payload->aux0==DM1_EVENT_INVISIBILITY||payload->aux2==DM1_EVENT_INVISIBILITY)))&&
@@ -309,6 +314,12 @@ static int orch_native_door_square_bindings_pc34(const struct GameWorld_Compat* 
     if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&!DM1_PC34_C71WorldMatches(world))return 0;
     if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
         for(int slot=0;slot<world->timeline.capacity;slot++) {
+            if(world->timeline.nativePool.events[slot].type==DM1_EVENT_CHAMPION_SHIELD) {
+                const struct DM1_Event_V1* source=&world->timeline.nativePool.events[slot];
+                if(!DM1_PC34_C72OwnerMatches(world,source)||
+                   (world->dungeon&&(!world->dungeon->loaded||!world->dungeon->maps||
+                    DM1_MAP_TIME_MAP(source->map_time)>=world->dungeon->header.mapCount)))return 0;
+            }
             if(world->timeline.nativePool.events[slot].type==DM1_EVENT_INVISIBILITY&&world->dungeon) {
                 int map=DM1_MAP_TIME_MAP(world->timeline.nativePool.events[slot].map_time);
                 if(!world->dungeon->loaded||!world->dungeon->maps||map>=world->dungeon->header.mapCount||
@@ -9980,6 +9991,32 @@ int DM1_PC34_C71CanCast(const struct GameWorld_Compat* world,int ordinal,
     accepted=DM1_PC34_C71CreateInvisibility(candidate,ordinal,&output)&&
         (!disabledTicks||DM1_PC34_C11_Schedule(candidate,championIndex,disabledTicks));
     free(candidate);return accepted;
+}
+
+int DM1_PC34_C72CanPublish(const struct GameWorld_Compat* world,int champion,int defense)
+{
+    struct DM1_Event_V1 source;struct TimelineEvent_Compat payload;
+    return world&&F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
+        orch_native_input_boundary_ready_pc34(world)&&world->timeline.nowTick==world->gameTick&&
+        world->partyMapIndex==world->party.mapIndex&&world->timeline.count<world->timeline.capacity&&
+        DM1_PC34_C72PackNew(champion,defense,world->gameTick,world->partyMapIndex,&source,&payload)&&
+        DM1_PC34_C72OwnerMatches(world,&source)&&
+        (!world->dungeon||(world->dungeon->loaded&&world->dungeon->maps&&world->partyMapIndex>=0&&
+          world->partyMapIndex<world->dungeon->header.mapCount));
+}
+int DM1_PC34_C72PublishApplied(struct GameWorld_Compat* world,int champion,int defense)
+{
+    struct DM1_Event_V1 source;struct TimelineEvent_Compat payload;
+    struct TimelineQueue_Compat staged;int physical;
+    if(!world)return 0;
+    if(!DM1_PC34_C72CanPublish(world,champion,defense)||
+       !DM1_PC34_C72PackNew(champion,defense,world->gameTick,world->partyMapIndex,&source,&payload))goto fault;
+    staged=world->timeline;
+    if(!F0733_TIMELINE_NativeSchedule_Compat(&staged,&source,&payload,&physical)||
+       !F0890j_ORCH_CommitNonProjectileTimeline_Compat(world,&staged))goto fault;
+    return 1;
+fault:
+    world->pc34NativeTimelineFault=1;return 0;
 }
 
 int F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
@@ -21784,6 +21821,10 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                     world->pc34NativeTimelineFault=1;return -1;
                 }
             }
+            if(source.type==DM1_EVENT_CHAMPION_SHIELD&&
+                (!result||result->emissionCount<0||result->emissionCount>=TICK_EMISSION_CAPACITY)) {
+                world->pc34NativeTimelineFault=1;return -1;
+            }
             if(source.type==DM1_EVENT_INVISIBILITY&&world->magic.event71CountInvisibility==1&&
                 (!result||result->emissionCount<0||result->emissionCount>=TICK_EMISSION_CAPACITY)) {
                 world->pc34NativeTimelineFault=1;return -1;
@@ -22226,6 +22267,17 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                     emit(result, EMIT_CHAMPION_DAMAGE_HIDDEN,
                          ev.aux4, 0, 0, 0);
                 }
+                break;
+            }
+            if(native&&source.type==DM1_EVENT_CHAMPION_SHIELD) {
+                int next;
+                handlerSucceeded=DM1_PC34_C72BindingMatches(&source,&ev)&&
+                    DM1_PC34_C72OwnerMatches(world,&source)&&
+                    DM1_PC34_C72Subtract(world->lifecycle.champions[source.priority].shieldDefense,ev.aux1,&next);
+                if(!handlerSucceeded)break;
+                world->lifecycle.champions[source.priority].shieldDefense=(int16_t)next;
+                emit(result,EMIT_DM1_PC34_C72_STATUS_REDRAW,source.priority,next,
+                    world->magic.partyShieldDefense,(int32_t)world->gameTick);
                 break;
             }
             if (ev.aux0 == DM1_EVENT_CHAMPION_SHIELD &&

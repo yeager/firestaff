@@ -2,6 +2,13 @@
 
 ## User-facing changes
 
+- `PC34 potion shields`: publish native C72 for the actual YA BRO drinker
+  and preserve signed shield expiry and physical event owners. Display a
+  hero's personal shield in the real status-frame path. The 67-case cohort
+  has 66 passes and one media skip (passed separately with original data);
+  fifteen focused sanitizer cases pass. Full native campaign and original
+  pixel/sample-playback parity remain open.
+
 - `PC34 invisibility timeline`: publish and expire source C71 events from
   paid casts, preserving byte wrap, physical owners and source-timed icon
   material. Same-tick expiry and actual creature visibility components pass.

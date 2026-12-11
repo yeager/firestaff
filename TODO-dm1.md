@@ -10,19 +10,23 @@ DM1 playability and parity remain first, then CSB and DM2.
 
 ## Latest unassisted route and native prerequisites (2026-12-11)
 
-An unpublished normal-resource input replay verifies original zero-based map3
+An unpublished normal-resource replay verifies original zero-based map3
 prisoner release and four-group transport. Actual inventory input transfers
-the uniquely owned Moonstone and Teowand to WUUF, raising Influence to4 without
-training or seeded resources. The latest run observes one resisted, offered
-CALM at T28392: stamina479→477, cooldown9, unchanged GameTime and all three
-heroes alive. Its controller incorrectly required an immediate tick; the
-source-matched guard correction awaits replay. Map4 and a fresh complete END
-remain unproved. Higher-level and assisted END results below are historical
-snapshots. Ordinary M11 still uses the compact queue.
+the uniquely owned Moonstone and Teowand to WUUF, raising Influence to 4.
+One offered CALM is resisted with genuine stamina/cooldown costs; continuing
+combat still ends with IAIDO dead between two Worm groups. A pre-release
+recovery attempt then verifies 29 real REST ticks before existing C75 poison
+deals one damage to CHANI and IAIDO and wakes the party at T27648. All three
+remain alive (HP16/29/40); the controller stops rather than assuming safe rest.
+A paid antivenin recovery input remains to be tested with an explicit
+recipient C75 queue census, rather than only counter/dose checks. Compact
+F0323 already recognizes canonical75 through its enum alias. Map4 and a fresh
+complete END remain unproved.
+Higher-level and assisted END results below are historical snapshots.
+Ordinary M11 still uses the compact queue.
 
-The checked native C04 allocator, C70 light and C71 invisibility paths have
-component coverage. C72 potion shield and the remaining status families are
-not yet verified.
+The checked native C04 allocator and C70/C71/C72 status paths have component
+coverage. C73/C74 and the remaining status families are not yet verified.
 Wire actual F0185/F0245/C65 source phases and killed/deferred completion next;
 resolve the F0183/F0195 raw ACTIVE-index projection separately. C60/C61 alias
 behavior needs edition-matched original-binary evidence. Complete remaining

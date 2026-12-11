@@ -2,6 +2,7 @@
 #define FIRESTAFF_M11_GAME_VIEW_H
 
 #include "dm1_pc34_c71_native_timeline.h"
+#include "dm1_pc34_c72_native_timeline.h"
 
 #include "dm1_v1_champion_needs_pc34_compat.h"
 #include "dm1_v1_action_list_pc34_compat.h"
@@ -1175,6 +1176,7 @@ typedef struct {
      * global host default, so a recreated/reloaded session starts at -1. */
     int dm1ViewportPresentedPaletteIndex;
     DM1_PC34_C71RedrawReceipt dm1C71Redraw;
+    DM1_PC34_C72StatusRedrawReceipt dm1C72StatusRedraw;
     /* F0292 ICON material state, per champion identity, not formation cell. */
     uint8_t dm1C71IconBoundMask;
     uint8_t dm1C71IconInvisibleMask;

@@ -1,3 +1,29 @@
+## Native PC34 C72 potion shield components (2026-12-11)
+
+Actual paid Lo/Mon YA BRO creates a real potion; public inventory and mouth
+input then applies its shield to another hero and publishes that recipient's
+physical C72. The native mouth route checks profile, raw/decoded potion,
+future deadline and queue space before flask mutation. Later publication
+failure stops audible and hash tails without inventing rollback of earlier
+source effects. Empty-flask identity, power and do-not-discard survive.
+
+Expiry uses signed16 B.Defense, including zero/negative current payloads and
+wrap, preserves opaque C and rejects missing STATUS-output space before
+source owner removal. Successful expiry emits the targeted STATUS request.
+Same-tick partial failure retains the first completed expiry.
+Sparse C14/C25 and consumed C24 owners survive. M11's actual border renderer
+and material gate now use source F0659's partyShield>0 OR championShield!=0,
+including negative champion shield. The component swallow check uses owned
+synthetic PCM, not an original-sample or physical-playback claim.
+
+The 67-case cohort has 66 passes and one original-media skip, plus standalone
+terrain. That compact original-data altar route passes locally in 5.08 seconds.
+Fifteen focused ASan/UBSan cases pass with leak detection and halt-on-error
+in 17.46 seconds. The broader probe remains byte-identical: 485 passes,
+115 existing failures and 31 skips. Ordinary M11 stays compact; native C73/C74,
+remaining status families, startup and a fresh complete campaign remain open.
+See [C72 boundaries](docs/dm1/dm1_pc34_native_timeline_integration.md#native-c72-potion-shield-events-2026-12-11).
+
 ## Native PC34 C71 invisibility components (2026-12-11)
 
 Paid Lo/Mon OH EW SAR casts publish real physical C71 owners together with
