@@ -1726,7 +1726,17 @@ int M11_Audio_PlayDm1Pc34SoundBlaster(M11_AudioState* state,
     state->lastSoundIndex = soundIndex;
 #if M11_HAVE_SDL_AUDIO
     if (state->backend == M11_AUDIO_BACKEND_SDL3 && state->sdlStream) {
-        accepted = m11_sdl_queue_samples(state, samples, (int)count, state->sfxVolume);
+        /* ReDMCSB PC34 F8120 replaces the active sound: it overwrites the
+         * current sample pointer/count even when playback is already active
+         * (IBMIO.C:1989-1998). SDL's push stream otherwise appends, so clear
+         * its pending PCM before accepting this replacement. Fail closed if
+         * SDL cannot clear the old queue; never append a sound with unknown
+         * prior stream contents. Other edition-specific streams stay separate. */
+        if (SDL_ClearAudioStream((SDL_AudioStream*)state->sdlStream))
+            accepted = m11_sdl_queue_samples(state, samples, (int)count,
+                                              state->sfxVolume);
+        else
+            accepted = 0;
         if (accepted) ++state->playedMarkerCount;
     }
 #endif

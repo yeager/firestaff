@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- `PC34 Sound Blaster`: replace the active effect when a new source sound
+  starts, matching the original sample pointer/count ownership. This avoids
+  a growing FIFO of delayed effects during accelerated play. Other edition
+  transports and music streams retain their own ownership rules.
+
 - `PC34 timeline capacity`: derive the new-game event limit from the original
   dungeon header and source pool reservations. The retail English dungeon
   requires 467 slots; the previous fixed 256-slot limit could reject a

@@ -7295,3 +7295,20 @@ failures against the current headers/ABI: `unaffected-bad` rejects a C25
 insert even though the corrupt C14 would not move, and `bad-sentinel` repairs
 a queued C14 sentinel owner where the test expects rejection. They remain
 open source-contract issues, not passing checks or capacity regressions.
+
+### PC34 Sound Blaster sample replacement
+
+`IBMIO.C F8120:1989-1998` replaces the active sample pointer and remaining
+count even when a previous sample is still playing. The admitted PC34 SDL
+transport now clears pending SFX PCM before queuing the next source cue,
+and rejects the new cue if clearing fails. Sample decoding, source gain,
+resampling, cumulative enqueue counters and separate music/edition streams
+retain their existing behavior.
+
+The paused-device SDL dummy regression passes five source-volume cues,
+preservation of the pending cue on malformed input, partial-pack playback
+and three long replacement cues. Queue depth stays exactly one cue while
+the cumulative counter records every accepted cue. The PC34 source-owner
+checks (including I34M) and END-PCM check also pass: four focused checks.
+This establishes host replacement ownership; it does not prove original-
+binary waveform timing or full campaign audio parity.
