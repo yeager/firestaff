@@ -4152,7 +4152,7 @@ static int orch_cmd_attack_schedule_f0231_reaction_compat(
     reaction.aux0 = plan.groupIndex;
     reaction.aux1 = plan.creatureType;
     reaction.aux2 = plan.eventKind;
-    return F0721_TIMELINE_Schedule_Compat(&world->timeline, &reaction);
+    return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &reaction);
 }
 
 static void orch_cmd_attack_apply_group_kill_side_effects_plan_f0190_compat(
@@ -5390,7 +5390,7 @@ static int orch_dispatch_square_state_event_compat(
             !F0713_DOOR_BuildAnimationEvent_Compat(
                 ev->mapIndex, ev->mapX, ev->mapY, resolvedEffect,
                 ev->fireAtTick, &animation)) return 0;
-        return F0721_TIMELINE_Schedule_Compat(&world->timeline, &animation);
+        return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &animation);
     }
     case DM1_EVENT_FAKEWALL:
         /* ReDMCSB TIMELINE.C F0242:820-870 defers a CLEAR while either the
@@ -5406,7 +5406,7 @@ static int orch_dispatch_square_state_event_compat(
             world->party.mapX == ev->mapX && world->party.mapY == ev->mapY) {
             struct TimelineEvent_Compat retry = *ev;
             retry.fireAtTick = world->gameTick + 1u;
-            return F0721_TIMELINE_Schedule_Compat(&world->timeline, &retry);
+            return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &retry);
         }
         if (effect == DOOR_EFFECT_CLEAR &&
             orch_find_material_group_on_square_compat(
@@ -5414,7 +5414,7 @@ static int orch_dispatch_square_state_event_compat(
                 ev->mapY, NULL, NULL)) {
             struct TimelineEvent_Compat retry = *ev;
             retry.fireAtTick = world->gameTick + 1u;
-            return F0721_TIMELINE_Schedule_Compat(&world->timeline, &retry);
+            return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &retry);
         }
         if (effect == DOOR_EFFECT_SET) *square |= 0x04u;
         else *square &= (unsigned char)~0x04u;
@@ -6339,6 +6339,7 @@ static void orch_cleanup_invalid_action_enable_receipts_compat(
     struct GameWorld_Compat* world,
     int championIndex)
 {
+    struct TimelineQueue_Compat staged;
     int partyChampionCount;
     int newEventCount;
     int readIndex;
@@ -6350,9 +6351,10 @@ static void orch_cleanup_invalid_action_enable_receipts_compat(
     if (partyChampionCount > CHAMPION_MAX_PARTY) {
         partyChampionCount = CHAMPION_MAX_PARTY;
     }
-    for (readIndex = 0; readIndex < world->timeline.count; ++readIndex) {
+    staged = world->timeline;
+    for (readIndex = 0; readIndex < staged.count; ++readIndex) {
         const struct TimelineEvent_Compat* event =
-            &world->timeline.events[readIndex];
+            &staged.events[readIndex];
         if (event->kind == TIMELINE_EVENT_ENABLE_CHAMPION_ACTION &&
             event->aux0 == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
             event->aux2 == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
@@ -6361,14 +6363,15 @@ static void orch_cleanup_invalid_action_enable_receipts_compat(
              championIndex >= partyChampionCount)) {
             continue;
         }
-        world->timeline.events[writeIndex++] = *event;
+        staged.events[writeIndex++] = *event;
     }
     newEventCount = writeIndex;
-    while (writeIndex < world->timeline.count) {
-        memset(&world->timeline.events[writeIndex++], 0,
-               sizeof(world->timeline.events[0]));
+    while (writeIndex < staged.count) {
+        memset(&staged.events[writeIndex++], 0,
+               sizeof(staged.events[0]));
     }
-    world->timeline.count = newEventCount;
+    staged.count = newEventCount;
+    (void)F0890j_ORCH_CommitNonProjectileTimeline_Compat(world, &staged);
 }
 
 void DM1_V1_F0407_ClearRemovedChampionActionReceiptsPc34Compat(
@@ -6394,6 +6397,7 @@ int DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
     int ticks)
 {
     struct TimelineEvent_Compat event;
+    struct TimelineQueue_Compat staged;
     uint32_t targetTick;
     int i;
 
@@ -6403,8 +6407,9 @@ int DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
         return 0;
     }
     targetTick = world->gameTick + (uint32_t)ticks;
-    for (i = 0; i < world->timeline.count; ++i) {
-        struct TimelineEvent_Compat* prior = &world->timeline.events[i];
+    staged = world->timeline;
+    for (i = 0; i < staged.count; ++i) {
+        struct TimelineEvent_Compat* prior = &staged.events[i];
         uint32_t currentTick;
 
         if (prior->kind != TIMELINE_EVENT_ENABLE_CHAMPION_ACTION ||
@@ -6420,10 +6425,10 @@ int DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
             targetTick = currentTick + ((uint32_t)ticks >> 1);
         }
         memmove(prior, prior + 1,
-                (size_t)(world->timeline.count - i - 1) * sizeof(*prior));
-        --world->timeline.count;
-        memset(&world->timeline.events[world->timeline.count], 0,
-               sizeof(world->timeline.events[world->timeline.count]));
+                (size_t)(staged.count - i - 1) * sizeof(*prior));
+        --staged.count;
+        memset(&staged.events[staged.count], 0,
+               sizeof(staged.events[staged.count]));
         break;
     }
     memset(&event, 0, sizeof(event));
@@ -6438,7 +6443,8 @@ int DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
     event.aux1 = 0;
     event.aux2 = DM1_EVENT_ENABLE_CHAMPION_ACTION;
     event.aux4 = championIndex;
-    return F0721_TIMELINE_Schedule_Compat(&world->timeline, &event);
+    if (!F0721_TIMELINE_Schedule_Compat(&staged, &event)) return 0;
+    return F0890j_ORCH_CommitNonProjectileTimeline_Compat(world, &staged);
 }
 
 int DM1_V1_F0407_MarkPendingThrowActionHandPc34Compat(
@@ -6772,7 +6778,7 @@ static int orch_cmd_attack_f0407_closed_door_compat(
          * producer with F0407's closed-door branch. */
         thud.aux2 = DM1_EVENT_PLAY_SOUND;
         thud.aux4 = ORCH_SOUND_WOODEN_THUD_PRIORITY_PC34;
-        (void)F0721_TIMELINE_Schedule_Compat(&world->timeline, &thud);
+        (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &thud);
     }
 
     attack = orch_cmd_attack_f0312_strength_action_hand_compat(
@@ -6801,8 +6807,7 @@ static int orch_cmd_attack_f0407_closed_door_compat(
         destruction.mapX = destructionPlan.mapX;
         destruction.mapY = destructionPlan.mapY;
         destruction.aux0 = destructionPlan.destroyedDoorState;
-        (void)F0721_TIMELINE_Schedule_Compat(
-            &world->timeline, &destruction);
+        (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &destruction);
     }
     return 1;
 }
@@ -7826,9 +7831,9 @@ static int orch_c13_apply_vi_altar_rebirth_compat(
         next = *ev;
         next.fireAtTick = world->gameTick + 5u;
         next.aux1 = 1;
-        if (!F0721_TIMELINE_Schedule_Compat(&world->timeline,
-                                             &explosion_advance) ||
-            !F0721_TIMELINE_Schedule_Compat(&world->timeline, &next)) {
+        if (!F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
+                world, &explosion_advance) ||
+            !F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &next)) {
             return 0;
         }
         return 1;
@@ -7851,7 +7856,7 @@ static int orch_c13_apply_vi_altar_rebirth_compat(
         next = *ev;
         next.fireAtTick = world->gameTick + 1u;
         next.aux1 = 0;
-        return F0721_TIMELINE_Schedule_Compat(&world->timeline, &next);
+        return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &next);
     }
 
     /* ReDMCSB REVIVE.C F0283:915-937: relocate only if the old cell is
@@ -7921,6 +7926,7 @@ int DM1_V1_F0255_DispatchDueViAltarRebirthPc34Compat(
     if (!world) return 0;
     for (i = world->timeline.count - 1; i >= 0; --i) {
         struct TimelineEvent_Compat ev;
+        struct TimelineQueue_Compat staged;
 
         if (world->timeline.events[i].kind !=
                 TIMELINE_EVENT_VI_ALTAR_REBIRTH ||
@@ -7928,29 +7934,16 @@ int DM1_V1_F0255_DispatchDueViAltarRebirthPc34Compat(
             continue;
         }
         ev = world->timeline.events[i];
-        memmove(&world->timeline.events[i],
-                &world->timeline.events[i + 1],
-                (size_t)(world->timeline.count - i - 1) *
-                    sizeof(world->timeline.events[0]));
-        --world->timeline.count;
-        memset(&world->timeline.events[world->timeline.count], 0,
-               sizeof(world->timeline.events[0]));
-        /* ReDMCSB PROJEXPL.C F0214 C14 records index the queue
-         * physically: a mid-queue removal shifts only the receipts
-         * that were queued after it. */
-        if (world->things && world->things->projectiles) {
-            int p;
-            for (p = 0; p < world->things->projectileCount; ++p) {
-                struct DungeonProjectile_Compat* projectile =
-                    &world->things->projectiles[p];
-                if (projectile->eventIndex != 0xFFFFu &&
-                    (int)projectile->eventIndex > i) {
-                    --projectile->eventIndex;
-                    (void)orch_write_raw_projectile_f0219_compat(
-                        world->things, p);
-                }
-            }
-        }
+        staged = world->timeline;
+        memmove(&staged.events[i], &staged.events[i + 1],
+                (size_t)(staged.count - i - 1) * sizeof(staged.events[0]));
+        --staged.count;
+        memset(&staged.events[staged.count], 0, sizeof(staged.events[0]));
+        /* This removes C13 only. Rebase other physical C49 owners through
+         * the strict non-projectile commit; never infer or repair a stale
+         * raw/typed receipt from its former numeric index. */
+        if (!F0890j_ORCH_CommitNonProjectileTimeline_Compat(world, &staged))
+            return dispatched;
         if (orch_c13_apply_vi_altar_rebirth_compat(world, &ev)) {
             ++dispatched;
         }
@@ -8335,11 +8328,13 @@ static int orch_plan_group_timeline_c14_indices_compat(
 {
     int oldIndex;
     struct DungeonThings_Compat* things;
+    unsigned char seen[1024];
     if (!world || !staged || world->timeline.count < 0 ||
         world->timeline.count >
             F0720c_TIMELINE_GetCapacity_Compat(&world->timeline) ||
         staged->count < 0 || staged->count >
             F0720c_TIMELINE_GetCapacity_Compat(staged)) return 0;
+    memset(seen, 0, sizeof(seen));
     for (oldIndex = 0; oldIndex < 1024; ++oldIndex) planned[oldIndex] = -1;
     things = world->things;
     if (!things || !things->rawThingData[THING_TYPE_PROJECTILE]) {
@@ -8358,17 +8353,24 @@ static int orch_plan_group_timeline_c14_indices_compat(
             }
         /* F0180/F0181 never remove or mutate a C48/C49 event. */
         if (matches != 1 || newIndex < 0) return 0;
-        /* Identify the pending C14 by its unique queue owner and authentic
-         * raw payload. The host queue compacts on insertion/removal, so a
-         * stale but raw/decoded-consistent EventIndex can be repaired from
-         * this matched event; publication below writes its new physical
-         * index back to the C14. */
+        /* ReDMCSB PROJEXPL.C F0213 creates and links a C15/C25 then calls
+         * TIMELINE.C F0238; F0238 allocates a stable event-pool slot and
+         * inserts that slot into the ordered timeline (PC34 F0238:649-660).
+         * It does not rewrite an unrelated C14's EventIndex. This adapter's
+         * compact queue uses queue positions instead, so validate/rebase a
+         * C14 only when its existing C49 actually changes position. */
         slot = old->aux0;
         if (slot < 0 || slot >= 1024 || slot >= PROJECTILE_LIST_CAPACITY ||
             !things->projectiles || things->projectileCount < 0 ||
             things->projectileCount > 1024 ||
             things->thingCounts[THING_TYPE_PROJECTILE] != things->projectileCount ||
-            slot >= things->projectileCount || planned[slot] >= 0 ||
+            slot >= things->projectileCount || seen[slot]) return 0;
+        seen[slot] = 1;
+        if (newIndex == oldIndex) continue;
+        /* When host compaction moves the C49, require the stored raw and
+         * decoded index to authenticate its exact old position. Never repair
+         * an allocated sentinel or stale index from a queue-only match. */
+        if (things->projectiles[slot].eventIndex != (unsigned short)oldIndex ||
             !orch_validate_raw_projectile_f0219_compat(things, slot) ||
             things->projectiles[slot].next == THING_NONE) return 0;
         live = &world->projectiles.entries[slot];
@@ -8406,6 +8408,61 @@ static int orch_commit_group_timeline_c14_indices_compat(
 {
     int planned[1024];
     if (!orch_plan_group_timeline_c14_indices_compat(world, staged, planned)) return 0;
+    orch_publish_group_timeline_c14_indices_compat(world, staged, planned);
+    return 1;
+}
+
+/* A compact host-queue insertion can relocate every later C49 even when the
+ * source caller only creates a delayed square event. Keep that insertion and all
+ * authenticated raw/typed C14 rebases atomic; F0219 has a separate owner
+ * transaction because it must also bind the newly-created projectile. */
+int F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
+    struct GameWorld_Compat* world, const struct TimelineEvent_Compat* event)
+{
+    struct TimelineQueue_Compat staged;
+    if (!world || !event || event->kind == TIMELINE_EVENT_PROJECTILE_MOVE)
+        return 0;
+    staged = world->timeline;
+    return F0721_TIMELINE_Schedule_Compat(&staged, event) &&
+        F0890j_ORCH_CommitNonProjectileTimeline_Compat(world, &staged);
+}
+
+int F0890j_ORCH_CommitNonProjectileTimeline_Compat(
+    struct GameWorld_Compat* world,
+    const struct TimelineQueue_Compat* staged)
+{
+    int capacity, stagedCapacity, i, j, planned[1024];
+    if (!world || !staged) return 0;
+    capacity = F0720c_TIMELINE_GetCapacity_Compat(&world->timeline);
+    stagedCapacity = F0720c_TIMELINE_GetCapacity_Compat(staged);
+    if (capacity <= 0 || stagedCapacity != capacity ||
+        staged->nowTick != world->timeline.nowTick ||
+        world->timeline.count < 0 || world->timeline.count > capacity ||
+        staged->count < 0 || staged->count > capacity) return 0;
+
+    /* This adapter is not another C49 admission/removal path. Require the
+     * exact same multiset of projectile records before invoking the strict
+     * queue-position planner for other event edits. */
+    for (i = 0; i < world->timeline.count; ++i) {
+        int matches = 0;
+        const struct TimelineEvent_Compat* old = &world->timeline.events[i];
+        if (old->kind != TIMELINE_EVENT_PROJECTILE_MOVE) continue;
+        for (j = 0; j < staged->count; ++j)
+            if (staged->events[j].kind == TIMELINE_EVENT_PROJECTILE_MOVE &&
+                !memcmp(old, &staged->events[j], sizeof(*old))) ++matches;
+        if (matches != 1) return 0;
+    }
+    for (i = 0; i < staged->count; ++i) {
+        int matches = 0;
+        const struct TimelineEvent_Compat* next = &staged->events[i];
+        if (next->kind != TIMELINE_EVENT_PROJECTILE_MOVE) continue;
+        for (j = 0; j < world->timeline.count; ++j)
+            if (world->timeline.events[j].kind == TIMELINE_EVENT_PROJECTILE_MOVE &&
+                !memcmp(next, &world->timeline.events[j], sizeof(*next))) ++matches;
+        if (matches != 1) return 0;
+    }
+    if (!orch_plan_group_timeline_c14_indices_compat(world, staged, planned))
+        return 0;
     orch_publish_group_timeline_c14_indices_compat(world, staged, planned);
     return 1;
 }
@@ -10220,7 +10277,7 @@ static int orch_create_explosion_with_fallback_compat(
         struct TimelineEvent_Compat adv;
         int slot = -1;
         if (F0821_EXPLOSION_Create_Compat(input, &world->explosions, &slot, &adv)) {
-            return F0721_TIMELINE_Schedule_Compat(&world->timeline, &adv);
+            return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &adv);
         }
     }
     return 0;
@@ -10270,8 +10327,7 @@ static int orch_materialize_projectile_tick_explosion_with_target_compat(
                 &advanceEvent)) {
             return 0;
         }
-        return F0721_TIMELINE_Schedule_Compat(
-            &world->timeline, &advanceEvent);
+        return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &advanceEvent);
     }
 }
 
@@ -10401,8 +10457,7 @@ static int orch_schedule_projectile_door_impact_followup_compat(
                 &priority)) return 0;
         event.aux4 = priority;
     }
-    return F0721_TIMELINE_Schedule_Compat(
-        &world->timeline, &event);
+    return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &event);
 }
 
 struct OrchProjectileSourceImpactContext {
@@ -10937,8 +10992,7 @@ static int orch_apply_projectile_champion_action_compat(
         }
         if (poisonApply.schedulePoisonEvent) {
             int nextPoisonEventCount = 0;
-            (void)F0721_TIMELINE_Schedule_Compat(
-                &world->timeline, &poisonApply.poisonEvent);
+            (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &poisonApply.poisonEvent);
             if (!dm1_v1_projectile_champion_poison_event_count_after_pc34(
                     &poisonApply,
                     world->lifecycle.champions[championIndex].poisonEventCount,
@@ -11351,7 +11405,7 @@ static void orch_schedule_group_reaction_compat(
                              (255 - sourceInfo.movementTicks);
         }
     }
-    (void)F0721_TIMELINE_Schedule_Compat(&world->timeline, &reaction);
+    (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &reaction);
 }
 
 static int orch_build_explosion_digest_compat(
@@ -11606,8 +11660,7 @@ static int orch_handle_explosion_advance_event_compat(
                     event->mapIndex, event->mapX, event->mapY,
                     tickResult.outNextTick.aux0, 1)) return 0;
         } else {
-            (void)F0721_TIMELINE_Schedule_Compat(
-                &world->timeline, &tickResult.outNextTick);
+            (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &tickResult.outNextTick);
         }
     }
 
@@ -11634,8 +11687,7 @@ static int orch_handle_explosion_advance_event_compat(
             if (!orch_schedule_native_c25_compat(world, &tickResult.outNextTick))
                 return 0;
         } else {
-            (void)F0721_TIMELINE_Schedule_Compat(
-                &world->timeline, &tickResult.outNextTick);
+            (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &tickResult.outNextTick);
         }
     }
     return 1;
@@ -13691,7 +13743,7 @@ static void orch_cmd_attack_apply_f0190_possession_drop_plan_compat(
                 sound.mapX = applyPlan.mapX;
                 sound.mapY = applyPlan.mapY;
                 sound.aux0 = fixedDropSoundId;
-                (void)F0721_TIMELINE_Schedule_Compat(&world->timeline, &sound);
+                (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &sound);
             }
         }
     }
@@ -13713,7 +13765,7 @@ static void orch_cmd_attack_apply_f0190_possession_drop_plan_compat(
             sound.mapX = applyPlan.mapX;
             sound.mapY = applyPlan.mapY;
             sound.aux0 = slotDropSoundId;
-            (void)F0721_TIMELINE_Schedule_Compat(&world->timeline, &sound);
+            (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &sound);
         }
     }
     if (applyPlan.shouldDropCreatureFixedPossessions) {
@@ -13732,7 +13784,7 @@ static void orch_cmd_attack_apply_f0190_possession_drop_plan_compat(
             sound.mapX = applyPlan.mapX;
             sound.mapY = applyPlan.mapY;
             sound.aux0 = fixedDropSoundId;
-            (void)F0721_TIMELINE_Schedule_Compat(&world->timeline, &sound);
+            (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &sound);
         }
     }
 }
@@ -13744,6 +13796,7 @@ static void orch_cmd_attack_cleanup_f0190_creature_events_compat(
     int mapY,
     int killedCreatureIndex, int nativeMeleePc34)
 {
+    struct TimelineQueue_Compat staged;
     int oldEventCount;
     int readIndex;
     int writeIndex = 0;
@@ -13756,6 +13809,7 @@ static void orch_cmd_attack_cleanup_f0190_creature_events_compat(
             F0720c_TIMELINE_GetCapacity_Compat(&world->timeline)) {
         return;
     }
+    staged = world->timeline;
     /* Avoid the historical fixed-256 batch scratch arrays here. F0190's
      * single-event planner has the same source decision and lets this caller
      * compact the full per-world queue in place. */
@@ -13783,15 +13837,16 @@ static void orch_cmd_attack_cleanup_f0190_creature_events_compat(
             if (!cleanupPlan.shouldKeepEvent) continue;
             event.aux2 = cleanupPlan.newEventType;
         }
-        world->timeline.events[writeIndex++] = event;
+        staged.events[writeIndex++] = event;
     }
     newEventCount = writeIndex;
     while (writeIndex < oldEventCount) {
-        memset(&world->timeline.events[writeIndex], 0,
-               sizeof(world->timeline.events[writeIndex]));
+        memset(&staged.events[writeIndex], 0,
+               sizeof(staged.events[writeIndex]));
         ++writeIndex;
     }
-    world->timeline.count = newEventCount;
+    staged.count = newEventCount;
+    (void)F0890j_ORCH_CommitNonProjectileTimeline_Compat(world, &staged);
 }
 
 static void orch_cmd_attack_cleanup_f0190_killed_all_events_compat(
@@ -13800,6 +13855,7 @@ static void orch_cmd_attack_cleanup_f0190_killed_all_events_compat(
     int mapX,
     int mapY)
 {
+    struct TimelineQueue_Compat staged;
     int oldEventCount;
     int readIndex;
     int writeIndex = 0;
@@ -13810,6 +13866,7 @@ static void orch_cmd_attack_cleanup_f0190_killed_all_events_compat(
             F0720c_TIMELINE_GetCapacity_Compat(&world->timeline)) {
         return;
     }
+    staged = world->timeline;
     for (readIndex = 0; readIndex < oldEventCount; ++readIndex) {
         struct TimelineEvent_Compat event =
             world->timeline.events[readIndex];
@@ -13843,14 +13900,15 @@ static void orch_cmd_attack_cleanup_f0190_killed_all_events_compat(
             event.aux2 <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
             continue;
         }
-        world->timeline.events[writeIndex++] = event;
+        staged.events[writeIndex++] = event;
     }
-    world->timeline.count = writeIndex;
+    staged.count = writeIndex;
     while (writeIndex < oldEventCount) {
-        memset(&world->timeline.events[writeIndex], 0,
-               sizeof(world->timeline.events[writeIndex]));
+        memset(&staged.events[writeIndex], 0,
+               sizeof(staged.events[writeIndex]));
         ++writeIndex;
     }
+    (void)F0890j_ORCH_CommitNonProjectileTimeline_Compat(world, &staged);
 }
 
 static int orch_cmd_attack_apply_f0190_fear_compat(
@@ -14798,7 +14856,7 @@ static int orch_schedule_deferred_group_move_at_compat(
         if (!F0721_TIMELINE_Schedule_Compat(&staged,&deferred)) return 0;
         return orch_commit_group_timeline_c14_indices_compat(world,&staged);
     }
-    return F0721_TIMELINE_Schedule_Compat(&world->timeline, &deferred);
+    return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &deferred);
 }
 
 static int orch_schedule_deferred_group_move_compat(
@@ -15048,7 +15106,7 @@ static int orch_handle_deferred_group_move_event_compat(
             retry.fireAtTick = routePlan.retryFireAtTick;
             retry.mapX = routePlan.mapX;
             retry.mapY = routePlan.mapY;
-            return F0721_TIMELINE_Schedule_Compat(&world->timeline, &retry);
+            return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &retry);
         }
         if (routePlan.shouldEmitAudibleBuzz) {
             int buzzMapIndex =
@@ -17688,8 +17746,7 @@ static int orch_handle_group_generator_trigger_runtime_compat(
             world->things, sensorIndex, RUNTIME_SENSOR_TYPE_DISABLED);
     }
     if (generator.reEnableScheduled) {
-        (void)F0721_TIMELINE_Schedule_Compat(
-            &world->timeline, &generator.reEnableEvent);
+        (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &generator.reEnableEvent);
     }
 
     {
@@ -18744,7 +18801,7 @@ cmd_attack_legacy_marker:
                         &effect, world->party.mapIndex,
                         world->party.mapX, world->party.mapY,
                         0 /* partyCell */, world->gameTick, &tlEv)) {
-                    F0721_TIMELINE_Schedule_Compat(&world->timeline, &tlEv);
+                    F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &tlEv);
                 }
             }
 
@@ -18842,7 +18899,7 @@ int F0322_ORCH_PoisonChampionWithContext_Compat(
         event.aux0 = event.aux2 = DM1_EVENT_POISON_CHAMPION;
         event.aux1 = remaining;
         event.aux4 = championIndex;
-        if (!F0721_TIMELINE_Schedule_Compat(&world->timeline, &event)) return 0;
+        if (!F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &event)) return 0;
         world->lifecycle.champions[championIndex].poisonEventCount++;
     }
     orch_refresh_native_poison_marker_compat(world, championIndex);
@@ -18974,8 +19031,8 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                             next.cell       = ev.cell;
                             next.aux0       = obstruction.newDoorState;
                             next.aux1       = effect;
-                            (void)F0721_TIMELINE_Schedule_Compat(
-                                &world->timeline, &next);
+                            (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
+                                world, &next);
                         }
                         break;
                     }
@@ -19011,8 +19068,8 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                                 next.cell       = ev.cell;
                                 next.aux0       = step.newDoorState;
                                 next.aux1       = effect;
-                                (void)F0721_TIMELINE_Schedule_Compat(
-                                    &world->timeline, &next);
+                                (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
+                                    world, &next);
                             }
                         }
                     } else {
@@ -19125,7 +19182,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
             next.kind = TIMELINE_EVENT_HUNGER_THIRST;
             next.fireAtTick = world->gameTick + 64;
             next.mapIndex = world->partyMapIndex;
-            F0721_TIMELINE_Schedule_Compat(&world->timeline, &next);
+            F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &next);
             break;
         }
         case TIMELINE_EVENT_MAGIC_LIGHT_DECAY: {
@@ -19145,7 +19202,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                         lr.followupEvent.aux1 = DM1_EVENT_LIGHT;
                         lr.followupEvent.aux4 = 0;
                     }
-                    F0721_TIMELINE_Schedule_Compat(&world->timeline, &lr.followupEvent);
+                    F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &lr.followupEvent);
                 }
             }
             break;
@@ -19313,8 +19370,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                                 resched.aux2 = DM1_EVENT_POISON_CHAMPION;
                                 resched.aux4 = championIndex;
                             }
-                            (void)F0721_TIMELINE_Schedule_Compat(
-                                &world->timeline, &resched);
+                            (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &resched);
                         }
                     }
                 }
@@ -19423,8 +19479,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                     F0713_DOOR_BuildAnimationEvent_Compat(
                         ev.mapIndex, ev.mapX, ev.mapY, resolvedEffect,
                         ev.fireAtTick, &animEvent)) {
-                    (void)F0721_TIMELINE_Schedule_Compat(
-                        &world->timeline, &animEvent);
+                    (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &animEvent);
                 }
             } else {
                 (void)orch_dispatch_square_state_event_compat(

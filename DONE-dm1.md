@@ -7289,12 +7289,44 @@ It exits1 later at tick79534 on a test's backward-step position assertion;
 this does not establish a completed Tomb-return campaign. Existing test
 HP/mana and late-route survival assists remain in use.
 
-The selected nearby core checks have33 passes and two negative C14 ownership
-failures. A separately compiled pre-change orchestrator reproduces both
-failures against the current headers/ABI: `unaffected-bad` rejects a C25
-insert even though the corrupt C14 would not move, and `bad-sentinel` repairs
-a queued C14 sentinel owner where the test expects rejection. They remain
-open source-contract issues, not passing checks or capacity regressions.
+The first selected nearby core checks had 33 passes and two pre-existing
+C14 ownership failures. A separately compiled pre-change orchestrator
+reproduced both. The subsequent source-ownership correction below resolves
+those failures; they were not caused by the capacity change.
+
+### PC34 C14 queue-insertion ownership
+
+ReDMCSB `PROJEXPL.C F0213:129-165` inserts C25 through `TIMELINE.C
+F0238:649-660`, whose event-pool indices remain stable. The compact host
+queue therefore rebases a C14 only when its queued C49 changes position.
+The planner now preserves unaffected payloads and requires an affected
+C14's raw/decoded EventIndex to authenticate the exact old position before
+publishing its new index. A separate bounded seen array rejects duplicate
+owners even when an event does not move. No test expectations were changed.
+
+The focused 35 C25/C14, F0248 and group-timeline checks all pass, including
+`unaffected-bad` and `bad-sentinel`. Another 21 layout, CSB F0248 and exact
+C25-owner checks pass. The positive retired-sentinel case and rejection of
+queued/mixed-next sentinels remain covered. This proves these transaction
+contracts, not complete projectile parity across every edition or campaign.
+
+The live control then exposed a separate producer defect: delayed sensor
+insertion moved a C49 from queue position9 to10 without updating C14's
+stored9. Non-projectile insertions and stable removals now use staged
+world-aware commits, preserving the exact C49 multiset and updating only
+authenticated moved owners. F0330 replacement stages its removal and new
+deadline together. Projectile admission/removal retains its dedicated
+F0212/F0214/F0219 owner transactions.
+
+The expanded build passes the 35 queue/remote/group cases, 21 related
+layout/exact-owner cases, the new transactional scheduler test, five
+F0330/F0190/unpoison/capacity checks, the direct M11 cleanup check and four
+PC34 audio checks: 67 focused checks. The new scheduler test covers full-
+queue door merging, insertion/removal rebasing, overflow and rejection of
+altered C49 or stale C14 without mutation. It also checks unchanged C49
+payloads after later insertions and atomic rejection of clock/capacity
+mismatches. Live campaign integration is
+still being continued; these checks do not establish the Tomb endpoint.
 
 ### PC34 Sound Blaster sample replacement
 

@@ -40630,7 +40630,8 @@ if(BUILD_TESTING)
                  dm1_f0225_native_producer_composition_pc34_compat
                  dm1_f0266_native_move_pc34_compat
                  dm1_native_c25_timeline_order_pc34_compat
-                 dm1_timeline_source_capacity_pc34_compat)
+                 dm1_timeline_source_capacity_pc34_compat
+                 dm1_v1_c14_transactional_timeline_schedule_pc34_compat)
         add_executable(test_${stem} tests/test_${stem}.c)
         target_link_libraries(test_${stem} PRIVATE firestaff_m10)
         add_test(NAME ${stem} COMMAND test_${stem})

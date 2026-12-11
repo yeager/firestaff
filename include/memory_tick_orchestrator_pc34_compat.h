@@ -1052,6 +1052,21 @@ int F0890h_ORCH_AdmitF0219Reschedule_Compat(
     int projectileIndex,
     const struct TimelineEvent_Compat* event);
 
+/* Schedule a non-C49 event into the compact world queue as one transaction.
+ * Existing source C14/C49 owners are strictly authenticated and their raw
+ * and decoded queue indices are rebased only if the insertion moves them.
+ * A rejected insertion leaves the world unchanged. Projectile moves use
+ * their dedicated F0219 admission/publication path instead. */
+int F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
+    struct GameWorld_Compat* world,
+    const struct TimelineEvent_Compat* event);
+/* Commit a staged queue edit that preserves the exact C49 event multiset.
+ * This is for non-projectile removals/compactions; it cannot create, delete,
+ * or mutate projectile-move ownership. */
+int F0890j_ORCH_CommitNonProjectileTimeline_Compat(
+    struct GameWorld_Compat* world,
+    const struct TimelineQueue_Compat* staged);
+
 /* Publish the already-materialized PC34 G0407 scent ring for F0201.  The
  * caller must supply its canonical source fingerprint; malformed entries or
  * a mismatch fail before replacing the prior receipt. */

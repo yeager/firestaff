@@ -7,6 +7,12 @@
   a growing FIFO of delayed effects during accelerated play. Other edition
   transports and music streams retain their own ownership rules.
 
+- `PC34 projectile ownership`: leave untouched C14 records alone when a
+  timeline insertion does not move their C49. Sensor, action, status and
+  creature-event queue edits now rebase affected owners in the same staged
+  transaction. A moved owner's stored index must match its old position;
+  stale sentinels are rejected instead of silently repaired.
+
 - `PC34 timeline capacity`: derive the new-game event limit from the original
   dungeon header and source pool reservations. The retail English dungeon
   requires 467 slots; the previous fixed 256-slot limit could reject a

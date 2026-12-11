@@ -6593,13 +6593,6 @@ work remains deferred by the current project scope.
 
 ### Remaining timeline ownership and edition-capacity checks
 
-- Resolve the existing `dm1_v1_c25_c14_queue_unaffected-bad_pc34_compat`
-  failure against source F0213/F0238: current preflight authenticates even
-  unchanged C14 owners.
-- Resolve `dm1_v1_f0248_remote_c14_bad-sentinel_pc34_compat`: current planner
-  repairs EventIndexFFFF from a matching queued C49; source ownership and
-  the negative test require a stricter contract. Both failures reproduce
-  with the pre-capacity-change orchestrator.
 - Audit source-derived capacities for other editions and deferred save
   imports separately. The current binding covers ordinary PC34 new games;
   legacy import/export remains256.

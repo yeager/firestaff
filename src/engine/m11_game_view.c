@@ -605,6 +605,7 @@ static int DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
         int ticks,
         int sourceTickAlreadyConsumed) {
     struct TimelineEvent_Compat event;
+    struct TimelineQueue_Compat staged;
     uint32_t updatedSourceTime;
     int i;
     (void)sourceTickAlreadyConsumed; /* legacy private argument; all clocks are source T */
@@ -613,6 +614,9 @@ static int DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
         championIndex >= CHAMPION_MAX_PARTY || ticks <= 0) {
         return 0;
     }
+
+    if (F0720c_TIMELINE_GetCapacity_Compat(&world->timeline) <= 0) return 0;
+    staged = world->timeline;
 
     /* ReDMCSB CHAMPION.C F0330 keeps exactly one C11 receipt for a
      * champion.  Its replacement timing uses half the former remaining
@@ -630,9 +634,9 @@ static int DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
      * native export) carries in aux4 — never aux3. */
     event.aux4 = championIndex;
 
-    for (i = 0; i < world->timeline.count; ++i) {
+    for (i = 0; i < staged.count; ++i) {
         const struct TimelineEvent_Compat* prior =
-            &world->timeline.events[i];
+            &staged.events[i];
         if (prior->kind != TIMELINE_EVENT_ENABLE_CHAMPION_ACTION ||
             prior->aux0 != DM1_EVENT_ENABLE_CHAMPION_ACTION ||
             prior->aux2 != DM1_EVENT_ENABLE_CHAMPION_ACTION ||
@@ -650,10 +654,11 @@ static int DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
                     ((uint32_t)ticks >> 1);
             }
         }
-        memmove(&world->timeline.events[i], &world->timeline.events[i + 1],
-                (size_t)(world->timeline.count - i - 1) *
-                    sizeof(world->timeline.events[0]));
-        --world->timeline.count;
+        memmove(&staged.events[i], &staged.events[i + 1],
+                (size_t)(staged.count - i - 1) *
+                    sizeof(staged.events[0]));
+        --staged.count;
+        memset(&staged.events[staged.count], 0, sizeof(staged.events[0]));
         break;
     }
 
@@ -661,7 +666,8 @@ static int DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
      * directly. No queue/source-clock translation is necessary. */
     event.fireAtTick = updatedSourceTime;
 
-    return F0721_TIMELINE_Schedule_Compat(&world->timeline, &event);
+    return F0721_TIMELINE_Schedule_Compat(&staged, &event) &&
+        F0890j_ORCH_CommitNonProjectileTimeline_Compat(world, &staged);
 }
 
 static void DM1_V1_F0407_ClearRemovedChampionActionReceiptsPc34Compat(
@@ -22899,8 +22905,11 @@ static void m11_apply_sensor_effects_with_listener(
                             &deferEv.aux4)) {
                         break;
                     }
-                    (void)F0721_TIMELINE_Schedule_Compat(
-                        &state->world.timeline, &deferEv);
+                    /* F0238 keeps source EVENT-pool indices stable. The
+                     * host's ordered queue must rebase existing C14 owners
+                     * when this F0268 sensor event moves their C49 rows. */
+                    (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
+                        &state->world, &deferEv);
                 }
                 break;
             }
@@ -24685,7 +24694,9 @@ static void m11_unpoison_champion_f0323(M11_GameViewState* state, int championIn
      * The host queue is sorted/packed; stable compaction preserves all
      * unrelated event payloads and their equal-time dispatch order. */
     {
-        struct TimelineQueue_Compat* queue = &state->world.timeline;
+        struct TimelineQueue_Compat staged = state->world.timeline;
+        struct TimelineQueue_Compat* queue = &staged;
+        if (F0720c_TIMELINE_GetCapacity_Compat(queue) <= 0) return;
         if (queue->count >= 0 &&
             queue->count <= F0720c_TIMELINE_GetCapacity_Compat(queue)) {
             int readIndex, retained = 0;
@@ -24700,6 +24711,8 @@ static void m11_unpoison_champion_f0323(M11_GameViewState* state, int championIn
             memset(&queue->events[retained], 0,
                    (size_t)(oldCount - retained) * sizeof(queue->events[0]));
             queue->count = retained;
+            if (!F0890j_ORCH_CommitNonProjectileTimeline_Compat(
+                    &state->world, &staged)) return;
         }
     }
     state->world.lifecycle.champions[championIndex].poisonEventCount = 0;
@@ -27807,31 +27820,35 @@ static int m11_drop_group_slot_possessions_f0188(
 
 static void m11_delete_group_events_f0181(M11_GameViewState* state,
                                           int mapIndex, int mapX, int mapY) {
+    struct TimelineQueue_Compat staged;
     int readIndex;
     int writeIndex = 0;
     int oldCount;
 
     if (!state) return;
-    oldCount = state->world.timeline.count;
+    if (F0720c_TIMELINE_GetCapacity_Compat(&state->world.timeline) <= 0) return;
+    staged = state->world.timeline;
+    oldCount = staged.count;
     for (readIndex = 0; readIndex < oldCount; ++readIndex) {
-        struct TimelineEvent_Compat event = state->world.timeline.events[readIndex];
+        struct TimelineEvent_Compat event = staged.events[readIndex];
         if (event.mapIndex == mapIndex && event.mapX == mapX && event.mapY == mapY &&
             event.aux2 >= DM1_EVENT_REACTION_DANGER_ON_SQUARE &&
             event.aux2 <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) {
             continue;
         }
-        state->world.timeline.events[writeIndex++] = event;
+        staged.events[writeIndex++] = event;
     }
-    state->world.timeline.count = writeIndex;
+    staged.count = writeIndex;
     while (writeIndex < oldCount) {
-        memset(&state->world.timeline.events[writeIndex], 0,
-               sizeof(state->world.timeline.events[writeIndex]));
+        memset(&staged.events[writeIndex], 0,
+               sizeof(staged.events[writeIndex]));
         ++writeIndex;
     }
 
     /* ReDMCSB: GROUP.C F0181 lines 340-371 removes C29-C41 events at the
      * deleted group's square by map, location, and source event type; F0189
      * invokes it after the F0267 unlink. */
+    (void)F0890j_ORCH_CommitNonProjectileTimeline_Compat(&state->world, &staged);
 }
 
 static int m11_spawn_f0190_death_smoke(
@@ -29137,7 +29154,7 @@ static void m11_schedule_source_potion_status_event_pc34(
     event.aux1 = result->amountApplied;
     event.aux2 = result->eventType;
     event.aux4 = championIndex;
-    (void)F0721_TIMELINE_Schedule_Compat(&state->world.timeline, &event);
+    (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(&state->world, &event);
 }
 
 static int m11_apply_source_potion_effect_pc34(
@@ -51611,8 +51628,8 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
                                 rebirthEvent.aux0 = DM1_EVENT_VI_ALTAR_REBIRTH;
                                 rebirthEvent.aux1 = 2;
                                 rebirthEvent.aux4 = championIndex;
-                                if (!F0721_TIMELINE_Schedule_Compat(
-                                        &state->world.timeline, &rebirthEvent)) {
+                                if (!F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
+                                        &state->world, &rebirthEvent)) {
                                     /* Do not leave the hand item consumed if
                                      * the source timeline cannot accept the
                                      * transition. */
@@ -52074,7 +52091,7 @@ static int m11_toggle_front_door(M11_GameViewState* state) {
                 state->world.gameTick,
                 &animEvent)) {
             /* fireAtTick = gameTick + 1 — dispatches on the tick below. */
-            (void)F0721_TIMELINE_Schedule_Compat(&state->world.timeline, &animEvent);
+            (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(&state->world, &animEvent);
         }
     }
 
@@ -65141,7 +65158,7 @@ static int m11_spawn_f0190_death_smoke(
     if (F0821_EXPLOSION_Create_Compat(&smokePlan.createInput,
                                       &state->world.explosions,
                                       &slot, &eFirst)) {
-        return F0721_TIMELINE_Schedule_Compat(&state->world.timeline,
+        return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(&state->world,
                                               &eFirst);
     }
     return 0;
@@ -65153,14 +65170,17 @@ static void m11_cleanup_f0190_creature_events(
     int mapX,
     int mapY,
     int killedCreatureIndex) {
+    struct TimelineQueue_Compat staged;
     int readIndex;
     int writeIndex = 0;
     int oldCount;
     if (!state || killedCreatureIndex < 0 || killedCreatureIndex > 3) return;
 
-    oldCount = state->world.timeline.count;
+    if (F0720c_TIMELINE_GetCapacity_Compat(&state->world.timeline) <= 0) return;
+    staged = state->world.timeline;
+    oldCount = staged.count;
     for (readIndex = 0; readIndex < oldCount; ++readIndex) {
-        struct TimelineEvent_Compat ev = state->world.timeline.events[readIndex];
+        struct TimelineEvent_Compat ev = staged.events[readIndex];
         DM1_MeleeF0190TimelineCleanupInputPc34 cleanupIn;
         DM1_MeleeF0190TimelineCleanupPlanPc34 cleanupPlan;
 
@@ -65182,16 +65202,17 @@ static void m11_cleanup_f0190_creature_events(
             if (!cleanupPlan.shouldKeepEvent) continue;
             ev.aux2 = cleanupPlan.newEventType;
         }
-        state->world.timeline.events[writeIndex++] = ev;
+        staged.events[writeIndex++] = ev;
     }
     /* GROUP.C F0190:865-881 deletes killed-creature events. Preserve the
      * compacted queue count before using writeIndex to clear unused rows. */
-    state->world.timeline.count = writeIndex;
+    staged.count = writeIndex;
     while (writeIndex < oldCount) {
-        memset(&state->world.timeline.events[writeIndex], 0,
-               sizeof(state->world.timeline.events[writeIndex]));
+        memset(&staged.events[writeIndex], 0,
+               sizeof(staged.events[writeIndex]));
         ++writeIndex;
     }
+    (void)F0890j_ORCH_CommitNonProjectileTimeline_Compat(&state->world, &staged);
 }
 
 static int m11_apply_f0190_fear(
@@ -65488,7 +65509,7 @@ static int m11_spawn_fluxcage_f0224(M11_GameViewState* state,
     removeEvent.aux2 = reservation.thing;
     removeEvent.aux3 = (int)c15Fingerprint;
     removeEvent.aux4 = 0;
-    if (!F0721_TIMELINE_Schedule_Compat(&state->world.timeline, &removeEvent)) {
+    if (!F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(&state->world, &removeEvent)) {
         state->world.explosions = explosionsBefore;
         state->world.timeline = timelineBefore;
         (void)dm1_v1_c15_pool_rollback_pc34(&reservation);
@@ -66576,7 +66597,7 @@ static int m11_apply_party_shield_f0403(M11_GameViewState* state,
     /* ReDMCSB MENU.C F0403 lines 1099-1115 stores the shield defense in
      * the event and schedules C77/C78 at GameTime + adjusted ticks; the
      * TIMELINE.C C77/C78 handler later subtracts the same defense value. */
-    (void)F0721_TIMELINE_Schedule_Compat(&state->world.timeline, &expiryEvent);
+    (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(&state->world, &expiryEvent);
     return plan.successful;
 }
 
@@ -67026,7 +67047,7 @@ static void m11_schedule_open_door_spell_toggle(
             &animEvent)) {
         return;
     }
-    (void)F0721_TIMELINE_Schedule_Compat(&state->world.timeline, &animEvent);
+    (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(&state->world, &animEvent);
 }
 
 static void m11_schedule_projectile_door_destruction(
@@ -67042,7 +67063,7 @@ static void m11_schedule_projectile_door_destruction(
      * through F0232; Firestaff F0819 has already built the source-shaped
      * C02/TIMELINE_EVENT_DOOR_DESTRUCTION event, so M11 only enqueues it
      * for the normal F0887 timeline dispatcher to set door state C5. */
-    (void)F0721_TIMELINE_Schedule_Compat(&state->world.timeline,
+    (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(&state->world,
                                          &r->outNextTick);
 }
 
@@ -67790,7 +67811,7 @@ static void m11_schedule_creature_reaction_f0209(
                              (255 - sourceInfo.movementTicks);
         }
     }
-    (void)F0721_TIMELINE_Schedule_Compat(&state->world.timeline, &reaction);
+    (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(&state->world, &reaction);
 }
 
 static void m11_schedule_projectile_hit_creature_reaction(
@@ -67828,7 +67849,7 @@ static int m11_maybe_apply_projectile_poison_to_champion(
     }
 
     if (poisonApply.schedulePoisonEvent) {
-        (void)F0721_TIMELINE_Schedule_Compat(&state->world.timeline,
+        (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(&state->world,
                                              &poisonApply.poisonEvent);
         if (poisonApply.incrementPoisonEventCount &&
             state->world.lifecycle.champions[championIndex].poisonEventCount
@@ -67896,8 +67917,8 @@ static void m11_projectile_apply_impact(
                            &eFirst)) {
                 /* A decoded probe world has no C15 owner, but its C25
                  * advance must still accompany the bounded effect. */
-                (void)F0721_TIMELINE_Schedule_Compat(
-                    &state->world.timeline, &eFirst);
+                (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
+                    &state->world, &eFirst);
                 explosionCreated = 1;
             }
             if (explosionCreated && sourceSoundIndex >= 0) {
@@ -68959,7 +68980,7 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
             lightEvent.mapY = state->world.party.mapY;
             lightEvent.cell = -1;
             lightEvent.aux0 = lightPlan.eventLightPower;
-            (void)F0721_TIMELINE_Schedule_Compat(&state->world.timeline,
+            (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(&state->world,
                                                   &lightEvent);
             if (lightPlan.decrementsActionHandCharges) {
                 m11_decrement_action_hand_charges_f0405(state, championIndex);
@@ -69003,7 +69024,7 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
             thievesEyeEvent.cell = -1;
             thievesEyeEvent.aux0 = windowPlan.statusEventType;
             thievesEyeEvent.aux1 = 0;
-            (void)F0721_TIMELINE_Schedule_Compat(&state->world.timeline,
+            (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(&state->world,
                                                   &thievesEyeEvent);
             if (windowPlan.incrementsThievesEyeCount) {
                 state->world.lifecycle.status.thievesEyeCount++;
