@@ -2308,6 +2308,76 @@ static void test_process_wall_click_local_rotation_value(void) {
     F0726_SENSOR_ProcessWallClick_Compat(sensors, 2, data, 2, &ctx, &results);
     CHECK(results.count == 2 && results.rotationEffect == DM1_EFFECT_SET,
           "Wall local effects: final SET cancels an earlier pending rotation");
+
+    /* F0275 schedules the implicit C011 rotation only when its original
+     * object predicate passes, before HOLD can turn the click into CLEAR. */
+    memset(sensors, 0, sizeof(sensors));
+    memset(data, 0, sizeof(data));
+    sensors[0].found = 1; sensors[0].sensorIndex = 0; sensors[0].cell = 2;
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.mapX = 24; ctx.mapY = 3; ctx.cell = 2;
+    ctx.leaderIndex = 0; ctx.leaderEmptyHanded = 0;
+    ctx.leaderHandObjectType = 196;
+    data[0] = make_sensor(11, 197, DM1_EFFECT_HOLD,
+                          0, 0, 0, 0, 0, 0, 0, 0);
+    F0726_SENSOR_ProcessWallClick_Compat(sensors, 1, data, 1, &ctx, &results);
+    CHECK(results.count == 1 &&
+          results.results[0].resolvedEffect == DM1_EFFECT_CLEAR,
+          "C011 HOLD mismatch: source still triggers the resolved CLEAR");
+    CHECK(!results.rotationPending,
+          "C011 HOLD mismatch: no pre-resolution implicit rotation");
+
+    /* F0272 local effects happen after the conditional implicit call and
+     * remain authoritative even when the C011 object predicate failed. */
+    data[0].localEffect = 1;
+    data[0].localMultiple = DM1_EFFECT_SET;
+    F0726_SENSOR_ProcessWallClick_Compat(sensors, 1, data, 1, &ctx, &results);
+    CHECK(results.count == 1 && results.rotationPending &&
+          results.rotationEffect == DM1_EFFECT_SET,
+          "C011 HOLD mismatch: explicit local SET is still preserved");
+
+    /* Matching C011 inputs do schedule the ordinary source TOGGLE. */
+    data[0] = make_sensor(11, 197, DM1_EFFECT_SET,
+                          0, 0, 0, 0, 0, 0, 0, 0);
+    ctx.leaderHandObjectType = 197;
+    F0726_SENSOR_ProcessWallClick_Compat(sensors, 1, data, 1, &ctx, &results);
+    CHECK(results.count == 1 && results.rotationPending &&
+          results.rotationEffect == DM1_EFFECT_TOGGLE,
+          "C011 matching object: implicit TOGGLE remains scheduled");
+
+    data[0].revertEffect = 1;
+    data[0].effect = DM1_EFFECT_HOLD;
+    F0726_SENSOR_ProcessWallClick_Compat(sensors, 1, data, 1, &ctx, &results);
+    CHECK(results.count == 1 &&
+          results.results[0].resolvedEffect == DM1_EFFECT_CLEAR &&
+          !results.rotationPending,
+          "C011 reverted HOLD: matching object yields CLEAR without rotation");
+    ctx.leaderHandObjectType = 196;
+    data[0].effect = DM1_EFFECT_SET;
+    F0726_SENSOR_ProcessWallClick_Compat(sensors, 1, data, 1, &ctx, &results);
+    CHECK(results.count == 1 && results.rotationPending &&
+          results.rotationEffect == DM1_EFFECT_TOGGLE,
+          "C011 reverted predicate: different object schedules implicit TOGGLE");
+
+    /* C012 schedules its implicit toggle only for an initially empty hand.
+     * HOLD can still yield a triggered CLEAR with a held object. */
+    data[0] = make_sensor(12, 0, DM1_EFFECT_HOLD,
+                          0, 0, 0, 0, 0, 0, 0, 0);
+    ctx.leaderEmptyHanded = 0;
+    F0726_SENSOR_ProcessWallClick_Compat(sensors, 1, data, 1, &ctx, &results);
+    CHECK(results.count == 1 &&
+          results.results[0].resolvedEffect == DM1_EFFECT_CLEAR,
+          "C012 HOLD occupied hand: source still triggers the resolved CLEAR");
+    CHECK(!results.rotationPending,
+          "C012 HOLD occupied hand: no implicit rotation");
+
+    data[0].effect = DM1_EFFECT_SET;
+    ctx.leaderEmptyHanded = 1;
+    ctx.leaderHandObjectType = -1;
+    F0726_SENSOR_ProcessWallClick_Compat(sensors, 1, data, 1, &ctx, &results);
+    CHECK(results.count == 1 && results.rotationPending &&
+          results.rotationEffect == DM1_EFFECT_TOGGLE,
+          "C012 empty hand: implicit TOGGLE remains scheduled");
 }
 
 static void test_process_wall_click_rotation_per_cell_deferred(void) {

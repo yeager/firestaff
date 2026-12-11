@@ -51153,6 +51153,19 @@ static M11_GameInputResult m11_c080_process_front_wall_sensor_click(
                                                 frontCell.mapX,
                                                 frontCell.mapY,
                                                 sensorThing)) {
+                                            /* ReDMCSB MOVESENS.C F0275:1425:
+                                             * the successfully unlinked, non-head
+                                             * C017 record is retired with Next=FFFF
+                                             * (THING_NONE), making it available to
+                                             * DUNGEON.C F0166. F0515 leaves FFFE as
+                                             * an ordinary detached list tail, so
+                                             * finish the source retirement only
+                                             * after unlink succeeded. The head and
+                                             * failed-unlink branches stay linked. */
+                                            m11_set_next_thing(
+                                                state->world.things,
+                                                sensorThing,
+                                                THING_NONE);
                                             objectMutation = 1;
                                         }
                                         break;

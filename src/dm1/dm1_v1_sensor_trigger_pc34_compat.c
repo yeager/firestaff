@@ -1193,13 +1193,34 @@ int F0726_SENSOR_ProcessWallClick_Compat(
             continue;
 
         if (result.triggered && outList->count < SENSOR_TRIGGER_RESULT_MAX) {
+            int implicitRotation = 0;
             result.sensorIndex = sIdx;
 
-            /* Source: F0275 lines ~1429, ~1453, ~1461:
-             * Certain wall sensor types also trigger rotation. */
-            if (sensorData[sIdx].sensorType == DM1_SENSOR_WALL_CLICK_OBJ_REMOVED_ROTATE ||
-                sensorData[sIdx].sensorType == DM1_SENSOR_WALL_OBJECT_GENERATOR_ROTATE ||
-                sensorData[sIdx].sensorType == DM1_SENSOR_WALL_SINGLE_OBJECT_STORAGE_ROTATE) {
+            /* Match F0275's pre-HOLD conditions for its implicit F0270 call.
+             * C011 rotates only when its specific-object predicate matches;
+             * C012 only when the hand was empty; C013 has already passed its
+             * object/storage predicate in F0723 before a result is emitted.
+             * HOLD may later turn a nonmatching C011 or occupied-hand C012
+             * into a triggered CLEAR result, but must not retroactively
+             * schedule the implicit rotation. MOVESENS.C:1414-1415,1429-1454,
+             * 1456-1462,1464-1487. */
+            switch (sensorData[sIdx].sensorType) {
+                case DM1_SENSOR_WALL_CLICK_OBJ_REMOVED_ROTATE:
+                    implicitRotation =
+                        (((int)sensorData[sIdx].sensorData ==
+                          localCtx.leaderHandObjectType) !=
+                         (sensorData[sIdx].revertEffect != 0));
+                    break;
+                case DM1_SENSOR_WALL_OBJECT_GENERATOR_ROTATE:
+                    implicitRotation = localCtx.leaderEmptyHanded;
+                    break;
+                case DM1_SENSOR_WALL_SINGLE_OBJECT_STORAGE_ROTATE:
+                    implicitRotation = 1;
+                    break;
+                default:
+                    break;
+            }
+            if (implicitRotation) {
                 outList->rotationPending = 1;
                 outList->rotationEffect = DM1_EFFECT_TOGGLE;
                 outList->rotationMapX = ctx->mapX;

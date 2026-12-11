@@ -6555,20 +6555,15 @@ Return to Chaos and the ending remain open.
 
 ### Continue on the Dragon level and finish the game
 
-Wall-sensor follow-up: compare implicit C011/C012 rotations when HOLD
-resolves a non-trigger condition to CLEAR. Source F0275 only schedules
-C011 after the matching-object predicate and C012 with an empty hand;
-F0726 currently infers that call from the final triggered receipt.
+Also compare wall object predicates/storage lookup against F0032 base
+object type rather than F0033's dynamic presentation icon. M11 currently
+uses the icon helper for the held/square objects in the wall context;
+compass direction and charged-item icon variants need explicit coverage.
 
 The Zokathra live-tail allocation bug is fixed with baseline-failing and
 post-fix passing regressions (see DONE-dm1.md). Full-pool F0165 recycling
 through live sensor effects still needs integrated evidence; isolated
 discard-policy and allocator tests do not establish that handoff.
-
-Also verify C017 record retirement: MOVESENS.C F0275:1425 marks the removed
-sensor's Next as FFFF, while M11 currently unlinks it through the generic
-helper, which leaves FFFE. A successful puzzle exchange alone does not
-prove this raw free-record lifecycle.
 
 The continuous original-PC34 HoC route now completes the Dragon-level
 C001 bank, Square Key pickup/lock, genuine Zokathra cast and C017/C016

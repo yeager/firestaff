@@ -5,6 +5,9 @@
 - `PC34 wall sensors`: preserve each local SET/CLEAR/TOGGLE value and the
   original order of deferred effects. A local SET now cancels rotation as
   in F0270/F0271. This fixes the Amalgam being blocked after plasma input.
+  HOLD-to-CLEAR results also preserve the original conditional rotation
+  rules for object-removal and generator sensors. Successfully removed
+  C017 records are marked free so the original allocator can reuse them.
 
 - `PC34 Zokathra`: allocate through the original F0166/F0165 path. Casting
   no longer overwrites an allocated tail object in a container or a floor

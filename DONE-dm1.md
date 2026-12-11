@@ -1,3 +1,21 @@
+## PC34 wall-sensor retirement and HOLD predicates (2026-12-11)
+
+After a successful non-head C017 unlink, M11 now writes raw and decoded
+Next=FFFF as MOVESENS.C F0275:1425 requires. Head and failed-unlink branches
+retain their record. The compact Amalgam fixture verifies both clicks,
+then F0516 reuses exactly the freed sensor535 and clears its payload.
+Before this fix the fixture reports five failures; afterward the full M11
+suite reports 1895 passed / 0 failed.
+
+F0726 also uses F0275's pre-HOLD predicates for implicit rotation: C011
+applies the object/revert condition and C012 requires an empty hand.
+A later HOLD-to-CLEAR resolution does not retroactively request rotation.
+The regression covers matching, mismatching and reverted C011 inputs,
+occupied/empty C012 hands and explicit local SET precedence. Three checks
+fail before this fix; afterward the sensor suite reports 439 passed / 0
+failed. These are source comparisons and constructed runtime tests;
+they do not establish complete campaign or edition parity.
+
 ## PC34 Zokathra allocation preserves live objects (2026-12-11)
 
 Zokathra now uses the shared F0516 implementation of ReDMCSB DUNGEON.C

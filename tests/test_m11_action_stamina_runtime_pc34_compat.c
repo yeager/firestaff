@@ -7885,6 +7885,7 @@ static void test_amalgam_c016_exchange_after_c017_unlink_compact_sft(void) {
     const unsigned short completeStaff = 0x9450u;
     const unsigned short baseStaff = 0x1467u;
     const unsigned short plasma = 0xa801u;
+    unsigned short reusedSensor;
     int x, y, w, h;
     int wallBaseOwners = 0;
     int wallCompleteOwners = 0;
@@ -8068,11 +8069,11 @@ static void test_amalgam_c016_exchange_after_c017_unlink_compact_sft(void) {
               "after C017 removal C000 still links directly to C016");
     ASSERT_EQ(F0512_DUNGEON_GetThingNext_Compat(&things, c016), completeStaff,
               "after C017 removal C016 still links directly to the complete staff");
-    /* F0275 unlink removes C017 from the live chain. Its detached Next word
-     * is source-owned allocator state, so this regression checks reachability
-     * through the compact wall list rather than imposing a post-unlink value. */
-    ASSERT_EQ(sensors[535].sensorType, 17,
-              "C017's non-once-only source record remains typed after unlink");
+    /* F0275 unlinks this non-head C017 and retires its raw Next word as FFFF. */
+    ASSERT_EQ(sensors[535].next, THING_NONE,
+              "ReDMCSB F0275 retires the unlinked C017 record with Next=FFFF");
+    ASSERT_EQ(read_u16_le_for_test(rawSensors + 535 * 8), THING_NONE,
+              "C017 retirement writes the raw Next word as FFFF");
 
     ASSERT_EQ(M11_GameView_SetV1LeaderHandObject(&state, baseStaff), 1,
               "fixture supplies the original base Firestaff for the second source click");
@@ -8131,6 +8132,23 @@ static void test_amalgam_c016_exchange_after_c017_unlink_compact_sft(void) {
               "complete Firestaff has exactly one party owner in the leader cursor/inventory");
     ASSERT_EQ(partyBaseOwners, 0,
               "original base Firestaff has no duplicate party owner after wall exchange");
+
+    /* DUNGEON.C F0166/F0516 allocates only a record whose raw Next is FFFF.
+     * Every other sensor fixture record remains allocated with FFFE, so this
+     * verifies that the exact detached C017 slot, rather than an arbitrary
+     * unused record, becomes reusable after the source unlink. */
+    reusedSensor = F0516_DUNGEON_GetUnusedThing_Compat(
+        &things, THING_TYPE_SENSOR, NULL, NULL);
+    ASSERT_EQ(reusedSensor & 0x3fffu, c017 & 0x3fffu,
+              "F0516 reuses the C017 record retired by the successful wall click");
+    ASSERT_EQ(THING_GET_TYPE(reusedSensor), THING_TYPE_SENSOR,
+              "F0516 returns the retired slot as a sensor Thing");
+    ASSERT_EQ(sensors[535].next, THING_ENDOFLIST,
+              "reused C017 slot has a new allocated FFFE Next value");
+    ASSERT_EQ(sensors[535].sensorType, 0,
+              "F0516 clears the recycled sensor payload before allocation");
+    ASSERT_EQ(read_u16_le_for_test(rawSensors + 535 * 8), THING_ENDOFLIST,
+              "F0516 raw record now marks the recycled sensor allocated");
 }
 
 static void test_failed_practice_spell_awards_shifted_f0412_xp(void) {
