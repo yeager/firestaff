@@ -423,16 +423,50 @@ static int dm1heal_vi_resource_loop_for_recipient(M11_GameViewState *s, unsigned
     }
     /* The original HoC return walk naturally pays the cooldown. A later
      * local dose instead waits actual source ticks without moving/staging. */
+    uint64_t recoveryReceiptCursor = s->world.dm1RuntimeEventSequence;
     if (!resumeInitialRoute)
-        for (int tick = 0; tick < 256 && s->actionDisabledTicks[1] > 0 && !s->partyDead; ++tick)
+        for (int tick = 0; tick < 256 && s->actionDisabledTicks[1] > 0 && !s->partyDead; ++tick) {
+            unsigned short hp[3], poison[3];
+            for (int hero = 0; hero < 3; ++hero) {
+                hp[hero] = s->world.party.champions[hero].hp.current;
+                poison[hero] = s->world.party.champions[hero].poisonDose;
+            }
             (void)M11_GameView_AdvanceIdleTick(s);
+            if (getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))
+                for (int hero = 0; hero < 3; ++hero) {
+                    const struct ChampionState_Compat *champion = &s->world.party.champions[hero];
+                    if (hp[hero] != champion->hp.current)
+                        fprintf(stderr, "VI_RECOVERY_HP tick%u hero%d HP%u->%u poison%u->%u food%d water%d\n",
+                            s->world.gameTick, hero, hp[hero], champion->hp.current,
+                            poison[hero], champion->poisonDose, champion->food, champion->water);
+                }
+        }
+    if (getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
+        DM1RuntimeEventReceipt_Compat events[DM1_RUNTIME_EVENT_RECEIPT_CAPACITY];
+        uint64_t dropped = 0;
+        size_t count = DM1_RuntimeEventReceiptsSince_Compat(
+            &s->world, &recoveryReceiptCursor, events,
+            DM1_RUNTIME_EVENT_RECEIPT_CAPACITY, &dropped);
+        for (size_t i = 0; i < count; ++i) {
+            const DM1RuntimeEventReceipt_Compat *e = &events[i];
+            fprintf(stderr, "VI_RECOVERY_EVENT kind%d tick%u group%d type%d hero%d damage%d HP%d->%d from%d,%d to%d,%d dropped%llu\n",
+                e->kind, e->gameTick, e->groupIndex, e->creatureType,
+                e->championIndex, e->damage, e->hpBefore, e->hpAfter,
+                e->fromX, e->fromY, e->toX, e->toY, (unsigned long long)dropped);
+        }
+    }
     if (key_owner_count(s, flaskThing) != 1 || key_owner_count(s, outgoing) != 1 ||
         recipient->hp.current < expectedHp || s->world.party.champions[0].hp.current == 0 ||
         iaido->hp.current == 0 || wuuf->hp.current == 0 ||
         s->world.things->groups[169].health[0] != 0 ||
         key_owner_count(s, (THING_TYPE_GROUP << 10) | 169) != 0 ||
         s->actionDisabledTicks[1] != 0) {
-        fprintf(stderr, "healing loop lost ownership, health, dead-monster state or cast cooldown\n");
+        fprintf(stderr, "healing loop lost ownership, health, dead-monster state or cast cooldown: HP%u/%u/%u recipient%d expected%d flaskOwners%d gearOwners%d group169HP%u owners%d cooldown%u tick%u\n",
+            s->world.party.champions[0].hp.current, iaido->hp.current, wuuf->hp.current,
+            recipientIndex, expectedHp, key_owner_count(s, flaskThing), key_owner_count(s, outgoing),
+            s->world.things->groups[169].health[0],
+            key_owner_count(s, (THING_TYPE_GROUP << 10) | 169),
+            s->actionDisabledTicks[1], s->world.gameTick);
         return 0;
     }
     return 1;

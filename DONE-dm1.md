@@ -7577,3 +7577,20 @@ actions. SDL dummy video verifies actual playback/renderer transport,
 not physical display or speaker output. Normal balance, original-binary
 presentation/timing comparisons, other editions and broader DM1 parity
 remain open. Savegame work remains deferred. No release was created.
+
+
+### Normal-resource campaign diagnostics
+
+The optional `FIRESTAFF_TEST_DM1_NORMAL_RESOURCES` flag suppresses the
+campaign's central HP/mana and late-stamina refills and its two late maximum
+HP increases. The default assisted route retains its prior resource policy.
+A first-refill receipt identifies the actual assistance boundary rather than
+inferring it from a later route name. Potion recovery diagnostics record HP,
+poison dose and sequenced native combat events without changing game state.
+
+The original-PC34 no-refill control reaches map7 `(2,11)`, tick31186, with
+CHANI/IAIDO/WUUF at53/45/1 HP. WUUF dies at31189; the route rejects the
+loss at31190 and all requested unreached endpoints fail. This is a verified
+negative control, not an unassisted campaign pass. Its local run exits1 in
+100.81 seconds, peak RSS41008KiB. The TRV2 diagnostic builds pass. Ordinary
+healing, rest and encounter-controller extensions remain work in progress.

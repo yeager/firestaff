@@ -6578,6 +6578,14 @@ timing; verify other editions independently. The bounded test controller
 must remain fail-closed when native movement or cage ownership is invalid.
 Savegame work stays deferred.
 
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` disables central test refills and
+the two maximum-HP increases in the continuous Axe/Gem/Tomb route. The
+first no-refill replay reaches Arena map7 `(2,11)` at tick31186 with
+HP53/45/1; WUUF dies during the following approach at31189, and strict
+survival/ending guards fail. Extend the controller's ordinary recovery and
+combat tactics. This failed controller run does not establish an engine
+balance defect or a completed unassisted campaign.
+
 [PC34 route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md) and
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
 record the route and source contracts. Preserve original item lifetimes,

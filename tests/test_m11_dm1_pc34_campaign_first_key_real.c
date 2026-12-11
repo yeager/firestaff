@@ -48,9 +48,21 @@ static void idle(M11_GameViewState *s, int n)
  * change wounds, inventory or movement timers. */
 static int dm1fd_refill_stamina_for_bridge;
 static int dm1fd_tomb_return_hunt;
+static int dm1fd_test_resource_assists_enabled(void)
+{
+    return getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") == NULL;
+}
 static void refill_party_for_test(M11_GameViewState *s)
 {
+    static int policyLogged;
     if (!s) return;
+    if (!policyLogged) {
+        fprintf(stderr, "NATURAL_RESOURCE_POLICY assists%d firstRefillAttempt%d:%d,%d tick%u\n",
+            dm1fd_test_resource_assists_enabled(), s->world.party.mapIndex,
+            s->world.party.mapX, s->world.party.mapY, s->world.gameTick);
+        policyLogged = 1;
+    }
+    if (!dm1fd_test_resource_assists_enabled()) return;
     for (int i = 0; i < s->world.party.championCount && i < 4; ++i) {
         struct ChampionState_Compat *champion = &s->world.party.champions[i];
         if (!champion->present) continue;
@@ -4852,7 +4864,8 @@ int main(void)
                     "all original heroes remain alive before the optional earlier survival assist");
                 for (int hero = 0; hero < state.world.party.championCount; ++hero) {
                     struct ChampionState_Compat *champion = &state.world.party.champions[hero];
-                    if (champion->present && champion->hp.maximum < 2000) {
+                    if (dm1fd_test_resource_assists_enabled() &&
+                        champion->present && champion->hp.maximum < 2000) {
                         fprintf(stderr, "ARENA_CONTINUATION test-survival hero%d HPmax%u->2000\n",
                             hero, champion->hp.maximum);
                         champion->hp.maximum = 2000;
@@ -5245,9 +5258,11 @@ int main(void)
                             REQUIRE(state.world.party.champions[hero].present &&
                                     state.world.party.champions[hero].hp.current > 0,
                                 "the real campaign party is alive before late-route test assistance");
-                            fprintf(stderr, "NATURAL_GEM test-survival hero%d HPmax%u->2000\n",
-                                hero, state.world.party.champions[hero].hp.maximum);
-                            state.world.party.champions[hero].hp.maximum = 2000;
+                            if (dm1fd_test_resource_assists_enabled()) {
+                                fprintf(stderr, "NATURAL_GEM test-survival hero%d HPmax%u->2000\n",
+                                    hero, state.world.party.champions[hero].hp.maximum);
+                                state.world.party.champions[hero].hp.maximum = 2000;
+                            }
                         }
                         refill_party_for_test(&state);
                         unsigned short raKey = THING_NONE;

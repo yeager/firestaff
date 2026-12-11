@@ -38,6 +38,10 @@
   without interruption. HP/mana and late-stamina assists remain active;
   normal balance, physical display/audio checks and other editions remain open.
 
+- `PC34 resource diagnostics`: add an optional campaign mode that removes
+  test refills and late maximum-HP increases while retaining strict survival
+  and ending checks. The unassisted campaign controller remains incomplete.
+
 - `PC34 projectile ownership`: leave untouched C14 records alone when a
   timeline insertion does not move their C49. Sensor, action, status and
   creature-event queue edits now rebase affected owners in the same staged
