@@ -32,8 +32,11 @@
   and uses it at the Level14 lock. It then uses the original Square Key,
   casts Zokathra and exchanges the base Firestaff for the original complete
   Firestaff through the Amalgam. The possession trap, original Red Dragon
-  fight and up-stair return to the Chaos level also pass. Lord Chaos,
-  Fluxcage/Fuse and the ending remain open.
+  fight and up-stair return to the Chaos level also pass. The route now
+  traps live Lord Chaos using Fluxcage/Fuse, runs all 43 F0446 updates and
+  completes authenticated END playback: 900 frames and 43 queued sounds,
+  without interruption. HP/mana and late-stamina assists remain active;
+  normal balance, physical display/audio checks and other editions remain open.
 
 - `PC34 projectile ownership`: leave untouched C14 records alone when a
   timeline insertion does not move their C49. Sensor, action, status and

@@ -2,7 +2,15 @@
 
 ## Current status
 
-The continuous Hall-of-Champions campaign now completes the Level14 Amalgam and possession trap, defeats the original Red Dragon, and returns by the original up-stair to the Chaos level at map12 `(6,11,d3)`, tick74882. The original-PC34 replay exits0 in239.19 seconds, peak RSS41696KiB, with the existing resource assists. Complete Firestaff `0x1450` and Axe `0x141e` are uniquely carried; base Firestaff `0x1467` has one Amalgam wall owner. The Lord Chaos encounter, Fluxcage/Fuse and ending remain open. Earlier checkpoint timings and scope are recorded in DONE-dm1.md.
+The assisted original-PC34 Hall-of-Champions campaign now completes the
+Amalgam, possession trap, Red Dragon fight and return to Chaos, then native
+Fluxcage/Fuse, all 43 F0446 updates and authenticated END playback. The full
+replay exits0 in 390.10 seconds, peak RSS 44700 KiB. The END receipt contains
+900 frames and 43 queued sounds, completed1/interrupted0; phase4 is reached
+at tick76314. HP/mana and late-stamina assists apply. SDL dummy video does
+not establish physical presentation/audio or normal resource balance.
+Other-edition parity remains open; earlier checkpoint timings are in
+DONE-dm1.md.
 
 The earlier Arena visit is now verified in the same campaign: the party took Skeleton Key `0x28cf` from the original chest, then consumed it through native C003/C004 interactions to open the two Arena shortcut fake walls `(6,20)` and `(10,18)`. On return from Level 13, both walls remained open at the Arena landing `(8,19,d2)`. Native movement reached the real party-entry plate at `(14,20)`, which toggled the final stair pit `(13,20)` from `0x58` to `0x50`; the party then used the original stair `(12,20)` and arrived in the Tomb at `(27,26,d1)`.
 
@@ -152,6 +160,8 @@ The party defeats original Red Dragon97/type24 with ordinary Fireball and
 Axe inputs, walks to Dragon `(7,9)`, faces west and takes up-stair `(6,9)`.
 The actual transition arrives at Chaos map12 `(6,11,d3)`, tick74882, retaining
 the complete staff and Axe and the base staff's old-map wall ownership.
-Continue from this live state to find Lord Chaos and test native Fluxcage,
-Fuse and F0446 completion. The earlier proposed approach to TP80 from
+The subsequent native replay finds Chaos at `(14,6)`, follows its actual
+movement and traps it at `(15,7)` with wall `(15,6)` and three C15 cages.
+Rendered Fuse starts at tick76271;43 draw/sound/PIT steps reach 76314 and
+the shared authenticated END player completes 900 frames/43 sounds. The earlier proposed approach to TP80 from
 `(23,2)` was invalid: that tile is a wall.

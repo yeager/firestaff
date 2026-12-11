@@ -6550,10 +6550,10 @@ subsequent run shares real inventory load, crosses the live pits, recovers
 original Master Key `0x2913` and takes the ordinary northern exit to
 Level13. The Ruby variant and the joined HoC-start route now also pass;
 see DONE-dm1.md for their different starting conditions and resource assists.
-Return to Chaos and the ending remain open.
+The later assisted HoC-to-END replay now passes; see DONE-dm1.md.
 
 
-### Finish the Chaos encounter and ending
+### Normal balance and broader ending verification
 
 The Zokathra live-tail allocation bug is fixed with baseline-failing and
 post-fix passing regressions (see DONE-dm1.md). Full-pool F0165 recycling
@@ -6567,18 +6567,21 @@ through the real up-stair to map12 `(6,11,d3)`, tick74882. Complete Firestaff
 retains its Amalgam wall owner. See DONE-dm1.md for the passing replay and
 resource assistance limits.
 
-Continue from that actual state: find live Lord Chaos, verify Fluxcage/Fuse
-and the native ending. The inactive C000 at Dragon `(12,1)` is not a remote
-unlock, and isolated TP80 transports the hidden object rather than the
-walking party. Existing focused tests do not establish the remaining joined
-handoffs.
+The assisted English PC34 campaign now continues from that state through
+live Chaos, actual Fluxcage/Fuse, all 43 F0446 updates and full authenticated
+900-frame/43-sound END playback. See DONE-dm1.md for the registered test,
+receipt, resource assists and SDL dummy transport limits.
+
+Remaining work: complete the route under normal food/water/stamina and
+combat balance; compare physical presentation/audio and original-program
+timing; verify other editions independently. The bounded test controller
+must remain fail-closed when native movement or cage ownership is invalid.
+Savegame work stays deferred.
 
 [PC34 route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md) and
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
-record the verified route and source-planned continuation. Preserve original
-item lifetimes, party and movement history; do not insert replacement
-keys or stage a new pose. Normal food/stamina balance, remaining editions
-and presentation remain open. Savegame work stays deferred.
+record the route and source contracts. Preserve original item lifetimes,
+party and movement history when extending verification.
 
 ### Remaining timeline ownership and edition-capacity checks
 

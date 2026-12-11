@@ -13804,6 +13804,14 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_DM1_PC34_ARCHIVE=${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip"
         LABELS "dm1;dos;pc34;real-media;inventory;death;skip-safe")
 
+    add_executable(test_dm1_pc34_native_end_player_m11_rejection
+        tests/test_dm1_pc34_native_end_player_m11_rejection.c)
+    target_link_libraries(test_dm1_pc34_native_end_player_m11_rejection PRIVATE firestaff_m11)
+    add_test(NAME dm1_pc34_native_end_player_m11_rejection
+        COMMAND test_dm1_pc34_native_end_player_m11_rejection)
+    set_tests_properties(dm1_pc34_native_end_player_m11_rejection PROPERTIES
+        TIMEOUT 30 LABELS "dm1;dos;pc34;ending;validation")
+
     add_executable(test_m11_dm1_pc34_campaign_first_key_real
         tests/test_m11_dm1_pc34_campaign_first_key_real.c)
     target_link_libraries(test_m11_dm1_pc34_campaign_first_key_real PRIVATE firestaff_m11)
@@ -14077,6 +14085,15 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 1800
         ENVIRONMENT "${dm1_pc34_natural_tomb_return_environment}"
         LABELS "dm1;dos;pc34;real-media;campaign;movement;combat;inventory;items;level13;level14;stairs;complete-firestaff;natural-route;test-cheat;skip-safe")
+    list(APPEND dm1_pc34_natural_tomb_return_environment
+        "FIRESTAFF_TEST_DM1_CHAOS_FUSE_ROUTE=1"
+        "SDL_VIDEODRIVER=dummy")
+    add_test(NAME m11_dm1_pc34_natural_chaos_fuse_end_real
+        COMMAND test_m11_dm1_pc34_campaign_first_key_real)
+    set_tests_properties(m11_dm1_pc34_natural_chaos_fuse_end_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 1800
+        ENVIRONMENT "${dm1_pc34_natural_tomb_return_environment}"
+        LABELS "dm1;dos;pc34;real-media;campaign;chaos;fluxcage;fuse;ending;natural-route;test-cheat;skip-safe")
     unset(dm1_pc34_natural_tomb_return_environment)
     add_test(NAME m11_dm1_pc34_level9_door132_west_face_real
         COMMAND test_m11_dm1_pc34_campaign_first_key_real)

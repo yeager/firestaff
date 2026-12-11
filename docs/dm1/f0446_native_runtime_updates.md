@@ -3,7 +3,11 @@
 The working change replaces admitted I34E/I34M's immediate mutation/replay
 with 43 source-ordered updates and connects the final F0666/END boundary to
 native frame, palette and PCM presentation. Component and original-media
-playback checks pass; natural full-campaign ending verification remains open.
+playback checks pass. The assisted English PC34 HoC-to-END campaign now
+also passes: all 43 F0446 updates and 900 END frames/43 queued sounds, with
+completed1/interrupted0 and phase4 at tick76314. See
+[full campaign evidence and limits](../../DONE-dm1.md). Normal resource
+balance, physical output and other-edition campaign verification remain open.
 
 ## Runtime order
 

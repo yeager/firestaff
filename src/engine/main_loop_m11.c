@@ -44,6 +44,7 @@
 #include "dm1_v1_fmtowns_title.h"
 #include "dm1_v1_i34e_title_anim_pc34.h"
 #include "dm1_v1_i34e_end_playback_pc34.h"
+#include "dm1_pc34_native_end_player_m11.h"
 #include "dm1_v1_f0446_cage_cleanup_pc34_compat.h"
 #include "dm1_v1_selector_pc34_compat.h"
 #include "dm1_v1_dos_pc34_real_data_manifest.h"
@@ -7769,9 +7770,9 @@ static int m11_pc34_end_sound_done(void* user) {
     M11_Pc34EndHost* host = user;
     return M11_Audio_SfxDrained(&host->view->audioState);
 }
-static int m11_play_dm1_pc34_end(M11_GameViewState* view,
-    M12_StartupMenuState* menuState, int debug) {
-    const char* graphicsPath = view->assetLoader.graphicsDatPath;
+int M11_PlayDm1Pc34NativeEnd(M11_GameViewState* view,
+    const M12_StartupMenuState* menuState, int debug) {
+    const char* graphicsPath;
     uint8_t *script = NULL, *graphics = NULL;
     size_t scriptSize = 0, graphicsSize = 0;
     M11_Pc34EndHost host = {view, 0, 0};
@@ -7783,7 +7784,9 @@ static int m11_play_dm1_pc34_end(M11_GameViewState* view,
     M11_GameViewState* oldView = g_m11_intro_game_view;
     const M12_StartupMenuState* oldMenu = g_m11_intro_menu;
     int result = 0;
-    if (!dm1_v1_f0446_source_program_admitted_pc34(view->bootAssetMd5)) return 0;
+    if (!view || view->dm1Pc34F0446Phase != 3 ||
+        !dm1_v1_f0446_source_program_admitted_pc34(view->bootAssetMd5)) return 0;
+    graphicsPath = view->assetLoader.graphicsDatPath;
     /* Use the exact locator retained by the live startup receipt. A later
      * catalogue refresh or version selection cannot replace its owner. */
     if (!m11_dm1_pc34_end_read_authentic(graphicsPath, view->bootAssetMd5, &script, &scriptSize) ||
@@ -7807,8 +7810,11 @@ static int m11_play_dm1_pc34_end(M11_GameViewState* view,
     g_m11_intro_menu = oldMenu;
     if (!m11_dm1_end_candidate_matches_pc34(script, scriptSize) ||
         !asset_memory_matches_md5(graphics, graphicsSize, view->bootAssetMd5)) result = 0;
-    if (result == 1 && (receipt.frames != 900 || receipt.sounds != 43 ||
-            receipt.resources != 7 || receipt.erases != 2 || receipt.counter_waits != 900)) result = 0;
+    if (result == 1 && (!receipt.completed || receipt.interrupted ||
+            receipt.frames != 900 || receipt.sounds != 43 ||
+            receipt.resources != 7 || receipt.erases != 2 ||
+            receipt.counter_waits != 900)) result = 0;
+    if (result == 1) view->dm1Pc34F0446Phase = 4;
     if (debug) fprintf(stderr,
         "firestaff: native-end game=dm1 result=%d frames=%u sounds=%u queued=%u presents=%u completed=%d interrupted=%d\n",
         result, receipt.frames, receipt.sounds, host.queued, receipt.presents,
@@ -16263,7 +16269,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                 break;
             }
             if (gameView.dm1Pc34F0446Phase == 3) {
-                int ending = m11_play_dm1_pc34_end(&gameView, &menuState, o->debug);
+                int ending = M11_PlayDm1Pc34NativeEnd(&gameView, &menuState, o->debug);
                 gameFrameNeedsPresent = 0;
                 idleAccumulatorMs = 0;
                 lastLoopTick = SDL_GetTicks();
@@ -16274,7 +16280,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                     quitRequested = 1;
                     break;
                 }
-                gameView.dm1Pc34F0446Phase = ending == 1 ? 4 : 5;
+                if (ending != 1) gameView.dm1Pc34F0446Phase = 5;
                 M11_Render_ClearIndexedPaletteRgb6();
                 pointerResult = M11_GAME_INPUT_RETURN_TO_MENU;
                 goto native_end_return_to_menu;

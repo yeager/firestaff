@@ -7538,3 +7538,40 @@ seconds, peak RSS 41696 KiB. HP/mana and late-stamina assists remain active;
 movement, item ownership, XP and enemy health advance through native actions.
 The Lord Chaos encounter, Fluxcage/Fuse, ending and normal balance remain
 open. Missing-media skips do not count as evidence.
+
+
+### Assisted original PC34 campaign through Chaos and native END
+
+The Hall-of-Champions replay now reaches the actual live C23 group95 at
+map12 `(14,6)`, tick74882. Normal inventory input equips the original complete
+Firestaff. A bounded controller follows C23 through native movement and
+rendered action-menu clicks, recounting its physical location and actual
+C15 cages after every approach/action. Each cage must have a unique linked
+raw/decoded C15, matching active C50 projection and exact future C24 owner
+(Thing, fingerprint, slot, coordinates and priority). Orphan projections or
+timers cannot establish a trapped Chaos.
+
+The first corner-only pilot correctly failed because the live square had
+three F0223-allowed neighbors. The passing controller replans as Chaos moves.
+At tick76269, Chaos is at `(15,7)` with original wall `(15,6)` and three
+actual cages at `(16,7)`, `(15,8)` and `(14,7)`. The real FUSE menu action at
+tick76271 starts F0446; all 43 draw/sound/PIT updates reach tick76314.
+The shared main-loop END player then authenticates the preserved media and
+completes 900 frames,43 sounds,7 resources,2 erases and 900 counter waits.
+Its receipt reports result1, queued43, presents1037, completed1,
+interrupted0. Only full completion assigns phase4; a skip cannot pass.
+
+`m11_dm1_pc34_natural_chaos_fuse_end_real` requires the entire preserved
+campaign and this final endpoint. Its 34 route flags, SDL audio and dummy
+video settings match the private original-media runner. The passing run
+exits0 in 390.10 seconds with peak RSS 44700 KiB. A separate registered
+`dm1_pc34_native_end_player_m11_rejection` test passes for null state,
+wrong phase, missing authenticated media and attempted phase4 replay.
+The normal TRV2 build and final dependent-header rebuild both pass.
+
+HP/mana and late-stamina resource assists remain active; party position,
+inventory, skill progression and enemy health advance through native game
+actions. SDL dummy video verifies actual playback/renderer transport,
+not physical display or speaker output. Normal balance, original-binary
+presentation/timing comparisons, other editions and broader DM1 parity
+remain open. Savegame work remains deferred. No release was created.

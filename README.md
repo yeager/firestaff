@@ -31,8 +31,9 @@ verified native handoff. Full campaign, save and visual parity remain active wor
    ```
 
 Start with the edition-specific status below before choosing a campaign.
-Current builds support bounded native routes; no complete campaign is yet
-verified. Original game files are required; a BIOS or emulator is not.
+The DOS PC34 DM1 campaign is verified from Hall of Champions through the
+ending with HP/mana and late-stamina test assists. Other campaigns remain
+bounded routes. Original game files are required; a BIOS or emulator is not.
 
 ## Current status
 
@@ -43,7 +44,7 @@ is a narrower result than completing the original game.
 
 | Game | Verified scope | Main remaining work |
 |---|---|---|
-| Dungeon Master | Native startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS. The continuous DOS PC34 Hall-of-Champions route returns to the Tomb, opens the original RA/Ruby/Master locks, retrieves the original Firestaff and Winged Key, and returns to Level14 to open the Winged/Square locks and acquire the original complete Firestaff through Zokathra and the Amalgam, then verifies the possession trap and returns to the Chaos level by its original stair. HP/mana and late-stamina test assists apply. | Lord Chaos encounter, Fluxcage/Fuse, ending, normal resource balance and remaining edition parity. Savegame work is deferred. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
+| Dungeon Master | Native startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS. The continuous DOS PC34 Hall-of-Champions route returns to the Tomb, opens the original RA/Ruby/Master locks, retrieves the original Firestaff and Winged Key, and returns to Level14 to open the Winged/Square locks and acquire the original complete Firestaff through Zokathra and the Amalgam, then verifies the possession trap, returns to Chaos, uses native Fluxcage/Fuse and completes authenticated END playback (900 frames, 43 sounds). HP/mana and late-stamina test assists apply; SDL dummy video verifies transport rather than a physical display. | Normal resource balance, physical presentation/audio checks and remaining edition parity. Savegame work is deferred. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
 | Chaos Strikes Back | Bounded Atari ST, Amiga and FM Towns startup/runtime routes using their own original data; selected native viewport, object and actuator behavior. | Complete campaign, rendering, audio and edition-specific gameplay verification. [CSB work](TODO-csb.md), [verified results](DONE-csb.md). |
 | Dungeon Master II: Skullkeep | DOS, Amiga, FM Towns and Macintosh startup plus selected runtime routes; source-backed dungeon and save-data parsing. | Complete live command-panel and magic-map integration, combat and campaign/presentation parity. [DM2 work](TODO-dm2.md), [verified results](DONE-dm2.md). |
 | Dungeon Master Nexus | Saturn disc/resource parsing and bounded rendering of authentic title planes. | Native title/menu composition and the playable dungeon handoff remain gated. [Nexus work](TODO-nexus.md), [verified results](DONE-nexus.md). |
@@ -59,7 +60,7 @@ Recent verified DM1 work includes:
   the live crossing, original Master Key pickup and ordinary Level13 entry.
   It also verifies the Skeleton lock, Magnifier/Eye, original Ruby pickup
   and timed return teleporters before Level12. The joined HoC route below
-  now retrieves Winged/Square Keys and completes the Amalgam Firestaff exchange; the ending remains open.
+  now retrieves Winged/Square Keys, completes the Amalgam exchange and reaches the ending with resource assistance.
   See [verified scope](DONE-dm1.md).
 - The DOS PC34 route from Hall of Champions now continues through
   Gem/RA, Snake, Zoooom, Clockwise, Ruby, Topaz, Emerald and the moving pits,
@@ -69,11 +70,11 @@ Recent verified DM1 work includes:
   uses Winged/Square Keys and casts Zokathra at the Amalgam to exchange the
   original Firestaff for the original complete Firestaff. The Axe remains
   uniquely carried. Later HP/mana and late-stamina test assists apply; normal
-  balance, Lord Chaos, Fluxcage/Fuse and the ending remain open. See [verified scope](DONE-dm1.md).
+  balance and broader edition/presentation parity remain open. The same campaign now traps Chaos through native Fluxcage/Fuse and completes authenticated END playback. See [verified scope](DONE-dm1.md).
 - Native PC34 FUSE HNM creation, Chaos escape and physical continuation,
   plus authenticated projectile/creature/explosion type ordering with reciprocal
   C14 event indices. Focused Release and sanitizer controls pass for both
-  admitted PC34 editions; the natural ending remains unverified. See
+  admitted PC34 editions. The assisted English PC34 campaign now reaches the native ending. See
   [native FUSE scope](docs/dm1/f0225_native_escape.md).
 - English DOS PC34 source melee at the live command boundary, including
   strength, stamina, luck, weapon identity and creature death/fear ordering.
@@ -84,8 +85,9 @@ Recent verified DM1 work includes:
 - Source-ordered PC34 FUSE updates through timeline, draw, pending sound and
   PIT waits, connected to authenticated native END playback. Local SDL dummy
   transport checks all 900 original END frames and queues 43 source PCM cues
-  in Release and ASan/UBSan. Natural campaign-to-END completion, physical
-  presentation/audio and original-binary timing parity remain unverified.
+  in Release and ASan/UBSan. A complete assisted HoC-to-END replay now passes
+  through the shared main-loop player. Physical presentation/audio and
+  original-binary timing parity remain unverified.
   See [ending evidence and limits](docs/dm1/f0446_native_runtime_updates.md).
 
 Source-backed off-party movement uses edition-specific timing, bounded
