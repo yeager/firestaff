@@ -7,6 +7,12 @@
   a growing FIFO of delayed effects during accelerated play. Other edition
   transports and music streams retain their own ownership rules.
 
+- `PC34 campaign verification`: the assisted Hall-of-Champions route now
+  returns from Level13 through six native stairs to the Tomb, preserving
+  the three RA Keys, Ruby, Master and Axe. The earlier Arena shortcut and
+  return pit plate are exercised through normal input. Tomb locks and the
+  ending remain under verification.
+
 - `PC34 projectile ownership`: leave untouched C14 records alone when a
   timeline insertion does not move their C49. Sensor, action, status and
   creature-event queue edits now rebase affected owners in the same staged

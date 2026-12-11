@@ -304,7 +304,7 @@ static int dm1_pc34_late_snake_real(
     unsigned short shieldFloorBefore[1024];
     unsigned char armourCarriedBefore[1024] = {0};
     memset(shieldFloorBefore, 0xff, sizeof(shieldFloorBefore));
-    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN")) {
+    if (nativeRecruitedParty) {
         DM1_LATE_REQUIRE(s, s->world.things->armourCount <= 1024,
             "the original armour pool fits canonical Thing indices");
         for (int i = 0; i < s->world.things->armourCount; ++i) {
@@ -317,9 +317,19 @@ static int dm1_pc34_late_snake_real(
                 shieldFloorBefore[i] = (unsigned short)((x << 8) | y);
         }
     }
-    int firstSnakeWest =
-        dm1fd_input_with_test_refill(s,
-            M12_MENU_INPUT_UP);
+    int firstSnakeWest;
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE") &&
+        dm1m4_group(s, 9, 15, 12) >= 0) {
+        /* The longer Arena history can bring the original Skeleton to the
+         * entry stair. Snapshot drop ownership above before fighting it;
+         * keep its genuine death/drop and every later Snake guard live. */
+        fprintf(stderr, "ARENA_CONTINUATION Snake entry blocker%d\n",
+            dm1m4_group(s, 9, 15, 12));
+        firstSnakeWest = dm1fd_walk_with_native_route_combat(s, fb, 9, 15, 12) &&
+            dm1fd_face_with_test_refill(s, 3);
+    } else {
+        firstSnakeWest = dm1fd_input_with_test_refill(s, M12_MENU_INPUT_UP);
+    }
     if (!firstSnakeWest || s->world.party.mapX != 15 ||
         s->world.party.mapY != 12 ||
         s->world.party.mapIndex != 9) {
@@ -348,10 +358,16 @@ static int dm1_pc34_late_snake_real(
     DM1_LATE_REQUIRE(s, firstSnakeWest &&
             pose(s, 9, 15, 12, 3),
         "ordinary movement steps west from the main Level 10 stair");
-    DM1_LATE_REQUIRE(s, dm1fd_input_with_test_refill(s,
-                M12_MENU_INPUT_UP) &&
-            pose(s, 9, 14, 12, 3),
-        "ordinary movement reaches Snake anchor A");
+    int reachedSnakeAnchor = dm1fd_input_with_test_refill(s, M12_MENU_INPUT_UP) &&
+        pose(s, 9, 14, 12, 3);
+    if (!reachedSnakeAnchor && nativeRecruitedParty) {
+        fprintf(stderr, "SNAKE_ANCHOR native blocker%d at14,12 tick%u\n",
+            dm1m4_group(s, 9, 14, 12), s->world.gameTick);
+        reachedSnakeAnchor = dm1fd_walk_with_native_route_combat(s, fb, 9, 14, 12) &&
+            dm1fd_face_with_test_refill(s, 3);
+    }
+    DM1_LATE_REQUIRE(s, reachedSnakeAnchor && pose(s, 9, 14, 12, 3),
+        "native movement and combat reach Snake anchor A after the pre-combat shield census");
     DM1_LATE_REQUIRE(s, dm1fd_input_with_test_refill(s,
                 M12_MENU_INPUT_TURN_RIGHT) &&
             s->world.party.direction == 0,
@@ -529,7 +545,7 @@ static int dm1_pc34_late_snake_real(
     }
     int shieldX = -1, shieldY = -1;
     unsigned short woodenShield = 0x1879u;
-    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN")) {
+    if (nativeRecruitedParty) {
         /* DUNGEON.C G0245:518-520 mandates Armour subtype30 per Skeleton.
          * GROUP.C F0186:610-630 obtains its record through F0166; the Thing
          * index therefore depends on earlier allocation/reclamation history. */
@@ -700,7 +716,8 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                             dm1fd_plan_square(s, 9, 2, 7,
                                                                 NULL, 0);
                                                         int wizardApproachWalked = (wizardApproachPlanned ||
-                                                            getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN")) &&
+                                                            getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") ||
+                                                            getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) &&
                                                             DM1_LATE_WALK_TO(
                                                                 s, 9, 2, 7);
                                                         int wizardApproachFaced = wizardApproachWalked &&
@@ -709,7 +726,8 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                             !s->world.things->groups[79].health[0] &&
                                                             locate_group(s, 79, NULL, NULL, NULL) < 0 &&
                                                             find_floor_thing(s, 9, 0x2853, NULL, NULL);
-                                                        if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") &&
+                                                        if ((getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") ||
+                                                             getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) &&
                                                             !wizardAlreadyDefeated) {
                                                             for (int encounter = 0; encounter < 24 &&
                                                                  s->world.things->groups[79].health[0]; ++encounter) {
@@ -1250,10 +1268,18 @@ static int dm1_pc34_late_keyb_to_level13_real(
                             s, fb, 10, clockwiseBlocker) &&
                         DM1_LATE_WALK_TO(s, 10, 0, 6),
                     "native campaign combat clears the fourth Clockwise teleporter approach");
-            DM1_LATE_REQUIRE(s, dm1fd_face_with_test_refill(s, 0) &&
-                    dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_DOWN, 5) &&
+            /* The longer Arena-prepared history can leave a live group on
+             * the approach itself, independently of the pad at0,8. Follow
+             * real movement/combat to that square before facing north; the
+             * directional teleporter input and exact landing remain below. */
+            DM1_LATE_REQUIRE(s,
+                    (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")
+                        ? (dm1fd_walk_with_native_route_combat(s, fb, 10, 0, 7) &&
+                           dm1fd_face_with_test_refill(s, 0))
+                        : (dm1fd_face_with_test_refill(s, 0) &&
+                           dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_DOWN, 5))) &&
                     pose(s, 10, 0, 7, 0),
-                "ordinary backward step reaches the fourth Clockwise teleporter approach");
+                "native movement reaches the fourth Clockwise teleporter approach");
             clockwiseBlocker = dm1m4_group(s, 10, 0, 8);
             fprintf(stderr, "CLOCKWISE_RETURN_IMMEDIATE blocker%d tile%02x\n",
                 clockwiseBlocker,
@@ -1270,9 +1296,13 @@ static int dm1_pc34_late_keyb_to_level13_real(
             fprintf(stderr, "CLOCKWISE_FOURTH pose%d:%d,%d,d%d\n",
                 s->world.party.mapIndex, s->world.party.mapX,
                 s->world.party.mapY, s->world.party.direction);
-            DM1_LATE_REQUIRE(s, dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_UP, 5) &&
+            DM1_LATE_REQUIRE(s,
+                    (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")
+                        ? (dm1fd_walk_with_native_route_combat(s, fb, 10, 0, 1) &&
+                           dm1fd_face_with_test_refill(s, 0))
+                        : dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_UP, 5)) &&
                     pose(s, 10, 0, 1, 0),
-                "ordinary campaign movement reaches the first Clockwise pad from the south");
+                "native campaign movement reaches the first Clockwise pad from the south");
             clockwiseBlocker = dm1m4_group(s, 10, 0, 0);
             fprintf(stderr, "CLOCKWISE_NORTH_RETURN blocker%d\n", clockwiseBlocker);
             if (clockwiseBlocker >= 0)
@@ -1283,9 +1313,23 @@ static int dm1_pc34_late_keyb_to_level13_real(
                     dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_STRAFE_LEFT, 5) &&
                     pose(s, 10, 6, 0, 1) &&
                     DM1_LATE_WALK_TO(s, 10, 9, 0) &&
-                    dm1fd_face_with_test_refill(s, 2) &&
+                    dm1fd_face_with_test_refill(s, 2),
+                "native campaign movement reaches the eastern Clockwise pad approach");
+            if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")) {
+                /* A live group can block entry. Clearing it and taking the
+                 * real step transfers immediately to9,7: the generic square
+                 * walker may return0 because9,1 is not a stopping square. */
+                int approachResult = dm1fd_walk_with_native_route_combat(s, fb, 10, 9, 1);
+                fprintf(stderr, "CLOCKWISE_EAST nativeApproach%d landing%d:%d,%d,d%d tick%u\n",
+                    approachResult, s->world.party.mapIndex, s->world.party.mapX,
+                    s->world.party.mapY, s->world.party.direction, s->world.gameTick);
+                DM1_LATE_REQUIRE(s, pose(s, 10, 9, 7, 2),
+                    "native eastern Clockwise pad input reaches its exact teleporter landing");
+            } else {
+                DM1_LATE_REQUIRE(s,
                     dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_UP, 5),
-                "ordinary campaign movement returns to the eastern Clockwise room");
+                    "ordinary campaign movement returns to the eastern Clockwise room");
+            }
             for (int attempt = 0; attempt < 8 &&
                  !DM1_LATE_WALK_TO(s, 10, 13, 6); ++attempt) {
                 int blocker = dm1fd_report_square_route_blockers(s, 10, 13, 6);
@@ -2080,46 +2124,8 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                         DM1_LATE_REQUIRE(s, dm1_pc34_share_carried_load_real(s, fb, "BRIDGE"),
                                                                             "ordinary three-champion inventory sharing prepares the natural moving-pit crossing");
                                                                     } else {
-                                                                    /* Share genuinely carried weight through normal inventory
-                                                                     * input. Keep IAIDO's original Katana equipped and preserve
-                                                                     * every transferred object's unique physical identity. */
-                                                                    unsigned short retainedKatana = s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND];
-                                                                    for (int pass = 0; pass < 2; ++pass)
-                                                                        for (int slot = 0; slot < CHAMPION_SLOT_COUNT &&
-                                                                             (unsigned)s->world.party.champions[1].load * 8u >
-                                                                                (unsigned)s->world.party.champions[1].maxLoad * 5u; ++slot) {
-                                                                            int backpack = slot >= CHAMPION_SLOT_BACKPACK_1 && slot <= CHAMPION_SLOT_BACKPACK_17;
-                                                                            if ((pass == 0) != backpack || slot == CHAMPION_SLOT_ACTION_HAND) continue;
-                                                                            unsigned short item = s->world.party.champions[1].inventory[slot];
-                                                                            if (item == THING_NONE || item == THING_ENDOFLIST) continue;
-                                                                            int destination = -1;
-                                                                            for (int candidate = CHAMPION_SLOT_BACKPACK_1; candidate <= CHAMPION_SLOT_BACKPACK_17; ++candidate)
-                                                                                if (candidate != CHAMPION_SLOT_HAND_LEFT && candidate != CHAMPION_SLOT_HAND_RIGHT &&
-                                                                                    s->world.party.champions[0].inventory[candidate] == THING_NONE) {
-                                                                                    destination = candidate;
-                                                                                    break;
-                                                                                }
-                                                                            unsigned beforeSourceLoad = s->world.party.champions[1].load;
-                                                                            unsigned beforeRecipientLoad = s->world.party.champions[0].load;
-                                                                            DM1_LATE_REQUIRE(s, destination >= 0 && dm1cavern_owners(s, item) == 1 &&
-                                                                                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE &&
-                                                                                    dm1heal_open_inventory(s, fb, 1) && dm1heal_click_slot(s, fb, slot) &&
-                                                                                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == item &&
-                                                                                    dm1heal_open_inventory(s, fb, 0) && dm1heal_click_slot(s, fb, destination) &&
-                                                                                    dm1heal_close_inventory(s, fb, 0),
-                                                                                "ordinary cross-champion inventory input redistributes a genuine carried object");
-                                                                            DM1_LATE_REQUIRE(s, s->world.party.champions[1].inventory[slot] == THING_NONE &&
-                                                                                    s->world.party.champions[0].inventory[destination] == item &&
-                                                                                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE &&
-                                                                                    dm1cavern_owners(s, item) == 1 &&
-                                                                                    s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND] == retainedKatana &&
-                                                                                    s->world.party.champions[1].load + s->world.party.champions[0].load ==
-                                                                                        beforeSourceLoad + beforeRecipientLoad,
-                                                                                "the original item changes owner without loss, duplication, weight injection or replacing IAIDO's Katana");
-                                                                            fprintf(stderr, "LEVEL12_LOAD_SHARE thing%04x slot%d->%d load%u/%u->%u/%u\n", item, slot, destination,
-                                                                                beforeSourceLoad, beforeRecipientLoad, s->world.party.champions[1].load,
-                                                                                s->world.party.champions[0].load);
-                                                                        }
+                                                                        DM1_LATE_REQUIRE(s, dm1_pc34_share_carried_load_real(s, fb, "BRIDGE"),
+                                                                            "ordinary inventory input balances actual carried load across the recruited party");
                                                                     }
                                                                     /* Measure the actual accepted-input interval on safe floor,
                                                                      * retaining F0310 load/wounds/boots and native cooldowns. */

@@ -6569,11 +6569,11 @@ through the real map10 C003 direction plate and C001 switch, then retains
 it at map12 `(5,3,d2)` alongside all five other keys and the Axe. See
 DONE-dm1.md for original-media proof and resource-assistance limits.
 
-Use that actual key at the west-facing Level13 lock `0xccb9` from `(0,8,d1)`;
-verify consumption, its once-only actuator and opened fakewall `(1,9)`.
-Then verify all six native upward stair transitions to Tomb entry map6
-`(27,26,d1)`, preserving the three RA Keys, Ruby, Master and Axe. The
-source-planned return is not yet a completed campaign segment.
+The joined original-media route now consumes that key at the Level13
+lock and completes all six native upward stairs to Tomb entry map6
+`(27,26,d1)`, retaining the three RA Keys, Ruby, Master and Axe. Arena's
+repeatable plate231 closes the live pit before the final stair. See
+DONE-dm1.md for the passing campaign and resource-assistance limits.
 
 ### Return to Firestaff and finish the game
 
@@ -6581,7 +6581,7 @@ source-planned return is not yet a completed campaign segment.
 records the original Level13 Skeleton lock, six upward stair transitions,
 three RA sockets, Ruby/Master doors and Firestaff/Winged Key locations.
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
-provides the gameplay order. These return transitions and lock inputs still
+provides the gameplay order. The return transitions are now verified; the Tomb lock inputs still
 need joined native campaign proof. Use the actual three RA Keys and the
 original Ruby/Master Keys; do not insert replacements or stage a new pose.
 

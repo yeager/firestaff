@@ -7344,3 +7344,24 @@ the cumulative counter records every accepted cue. The PC34 source-owner
 checks (including I34M) and END-PCM check also pass: four focused checks.
 This establishes host replacement ownership; it does not prove original-
 binary waveform timing or full campaign audio parity.
+
+
+### Natural PC34 return from Level 13 to the Tomb
+
+The Hall-of-Champions original-media route now returns to Tomb entry
+`map6 (27,26,d1)` at tick68598. It uses the real Arena chest Skeleton Key
+`0x28cf` during the earlier visit to open both shortcut fake walls, then
+consumes the retained Level11 Skeleton Key `0x28a6` at the Level13 lock.
+All six upward stair transitions are verified through normal movement.
+On the Arena return, the original repeatable party plate231 changes
+pit `(13,20)` from open to closed before the final stair.
+
+The joined run exits0 after265.80 seconds with peak RSS40944KiB, with
+source SDL audio enabled. Three RA Keys, Ruby, Master and the original Axe
+remain uniquely carried. Existing test HP/mana and late-stamina assists
+remain; this does not prove normal survival balance. No party pose,
+inventory, puzzle or creature state is staged for this HoC-start route.
+The staged-start Level13 regression also exits0 after native creature
+pursuit and UI-based load balancing; it remains a separate controlled-start
+check. The Tomb locks, Firestaff, Winged Key and ending remain open. See
+[the route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md).

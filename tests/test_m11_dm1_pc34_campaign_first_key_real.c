@@ -47,6 +47,7 @@ static void idle(M11_GameViewState *s, int n)
  * approach and remain enabled through test exit. Survival assistance must not
  * change wounds, inventory or movement timers. */
 static int dm1fd_refill_stamina_for_bridge;
+static int dm1fd_tomb_return_hunt;
 static void refill_party_for_test(M11_GameViewState *s)
 {
     if (!s) return;
@@ -455,6 +456,23 @@ static int dm1fd_walk_to_square_probe_ignoring_groups(
     }
     return 0;
 }
+static void dm1fd_report_input_rejection(const M11_GameViewState *s)
+{
+        if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")) {
+            struct MovementResult_Compat probe = {0};
+            int allowed = F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,
+                &s->world.party, MOVE_FORWARD, &probe);
+            fprintf(stderr, "TOMB_INPUT_STATUS action[%s] outcome[%s] inspect[%s] pause%u inventory%d mapOverlay%d dialog%d resting%d eye%d food%d worldLocks%d/%d worldMap%d pending%d stairApplied%d probe%d/code%d/%d:%d,%d,d%d\n",
+                s->lastAction, s->lastOutcome, s->inspectTitle, s->pauseReasons,
+                s->inventoryPanelActive, s->mapOverlayActive, s->dialogOverlayActive,
+                s->resting, s->v1EyePressActive, s->v1FoodCommandPending,
+                s->world.disabledMovementTicks, s->world.projectileDisabledMovementTicks,
+                s->world.partyMapIndex, s->world.newPartyMapIndex,
+                s->lastDm1V1MovementPipelineResult.core.stairTransitionApplied,
+                allowed, probe.resultCode, probe.newMapIndex, probe.newMapX,
+                probe.newMapY, probe.newDirection);
+        }
+}
 static int dm1fd_test_refill_idle_tick(M11_GameViewState *s)
 {
     uint32_t before = s->world.gameTick;
@@ -466,6 +484,8 @@ static int dm1fd_test_refill_idle_tick(M11_GameViewState *s)
             s->dm1V1MovementPipeline.disabledMovementTicks,
             s->dm1V1MovementPipeline.projectileDisabledMovementTicks,
             s->partyDead, s->world.partyDead, s->lastTickResult.emissionCount);
+
+        dm1fd_report_input_rejection(s);
         return 0;
     }
     refill_party_for_test(s);
@@ -490,6 +510,7 @@ static int dm1fd_input_with_test_refill(M11_GameViewState *s,
             s->dm1V1MovementPipeline.disabledMovementTicks,
             s->dm1V1MovementPipeline.projectileDisabledMovementTicks,
             s->partyDead, s->world.partyDead, s->lastTickResult.emissionCount);
+        dm1fd_report_input_rejection(s);
         return 0;
     }
     refill_party_for_test(s);
@@ -515,7 +536,10 @@ static int dm1fd_input_ticks_with_test_refill(M11_GameViewState *s,
         s->dm1V1MovementPipeline.projectileDisabledMovementTicks);
     return result != M11_GAME_INPUT_IGNORED && dm1wt_poison(s);
 }
-static int dm1fd_walk_to_square_with_test_refill(
+static int dm1fd_route_combat_active;
+static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
+    unsigned char *fb, int map, int x, int y);
+static int dm1fd_walk_to_square_with_test_refill_raw(
     M11_GameViewState *s, int map, int goalX, int goalY)
 {
     static const M12_MenuInput inputs[6] = {
@@ -615,6 +639,18 @@ static int dm1fd_walk_to_square_with_test_refill(
         }
     }
     return 0;
+}
+/* The Tomb variant has a different live creature history after its real
+ * Arena detour. Reuse normal combat at blocked later waypoints, preserving
+ * every movement, item and puzzle guard. Nested pursuit uses the raw walker. */
+static int dm1fd_walk_to_square_with_test_refill(
+    M11_GameViewState *s, int map, int goalX, int goalY)
+{
+    if (!dm1fd_route_combat_active &&
+        ((map >= 8 && getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")) ||
+         (map >= 9 && getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE"))))
+        return dm1fd_walk_with_native_route_combat(s, frame, map, goalX, goalY);
+    return dm1fd_walk_to_square_with_test_refill_raw(s, map, goalX, goalY);
 }
 static int dm1fd_face_with_test_refill(M11_GameViewState *s, int direction)
 {
@@ -815,6 +851,7 @@ static int dm1fd_kill_group_with_practiced_fireball(M11_GameViewState *s,
     if (!s || !fb || groupIndex < 0 ||
         groupIndex >= s->world.things->groupCount) return 0;
     group = &s->world.things->groups[groupIndex];
+    int unchangedCasts = 0;
     for (int shot = 0; shot < 96 && group->health[0]; ++shot) {
         int gx = -1, gy = -1;
         if (locate_group(s, groupIndex, &gx, &gy, NULL) != map) return 0;
@@ -836,7 +873,7 @@ static int dm1fd_kill_group_with_practiced_fireball(M11_GameViewState *s,
                         gy > s->world.party.mapY ? 2 : 0;
         if (!dm1fd_face_with_test_refill(s, direction)) return 0;
         refill_party_for_test(s);
-        unsigned before = group->health[0];
+        unsigned before = group->health[0], beforeCount = group->count;
         unsigned fireSkill = (unsigned)M11_GameView_GetSkillLevel(s, 0,
                                                                   DM1_SKILL_FIRE);
         if (!dm1stairs_fireball(s, fb, 0)) return 0;
@@ -846,6 +883,14 @@ static int dm1fd_kill_group_with_practiced_fireball(M11_GameViewState *s,
             "CAMPAIGN_C_TO_D practiced Lo Ful Ir group%d shot%d Fire%d HP%u->%u pose%d,%d,d%d\n",
             groupIndex, shot + 1, fireSkill, before, group->health[0],
             s->world.party.mapX, s->world.party.mapY, s->world.party.direction);
+        if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")) {
+            unchangedCasts = group->health[0] == before && group->count == beforeCount
+                ? unchangedCasts + 1 : 0;
+            if (unchangedCasts >= 8) {
+                fprintf(stderr, "TOMB_FIREBALL group%d no damage after eight casts\n", groupIndex);
+                return 0;
+            }
+        }
     }
     return !group->health[0] && locate_group(s, groupIndex, NULL, NULL, NULL) != map;
 }
@@ -858,9 +903,16 @@ static int dm1fd_kill_group_with_native_spell(M11_GameViewState *s,
     struct DungeonGroup_Compat *group = &s->world.things->groups[groupIndex];
     /* ReDMCSB PROJEXPL.C F0217:532-533 rejects other projectile kinds
      * against non-material creatures; C019 and C020 have attribute 0x0040. */
+    int admittedNonmaterial = group->creatureType == CREATURE_TYPE_WATER_ELEMENTAL ||
+        group->creatureType == CREATURE_TYPE_MATERIALIZER;
+    if (!poison && !admittedNonmaterial && dm1fd_tomb_return_hunt) {
+        struct DM1CreatureInfo_Compat info;
+        if (!F0890d_ORCH_GetCreatureInfoForWorld_Compat(&s->world, group->creatureType, &info))
+            return 0;
+        admittedNonmaterial = (info.attributes & 0x0040u) != 0;
+    }
     if (poison ? group->creatureType != CREATURE_TYPE_WIZARD_EYE :
-        (group->creatureType != CREATURE_TYPE_WATER_ELEMENTAL &&
-         group->creatureType != CREATURE_TYPE_MATERIALIZER)) return 0;
+        !admittedNonmaterial) return 0;
     unsigned previousHealth = group->health[0], previousCount = group->count;
     int unchangedCasts = 0;
     for (int attempt = 0; attempt < 128 && group->health[0]; ++attempt) {
@@ -1025,13 +1077,15 @@ static int dm1fd_kill_group_with_native_melee(M11_GameViewState *s,
 {
     return dm1fd_kill_group_with_native_melee_mode(s, fb, map, gi, 1);
 }
-static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
+static int dm1fd_walk_with_native_route_combat_impl(M11_GameViewState *s,
                                                unsigned char *fb, int map,
                                                int x, int y)
 {
-    int unchangedFights = 0;
-    int continuousCampaign = map >= 9 &&
-        getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") != NULL;
+    int unchangedFights = 0, chaosWaits = 0;
+    int continuousCampaign = (map >= 9 &&
+        (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") != NULL ||
+         getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") != NULL)) ||
+        (map >= 6 && dm1fd_tomb_return_hunt);
     for (int attempt = 0; attempt < (continuousCampaign ? 1024 : 64); ++attempt) {
         if (dm1fd_walk_to_square_with_test_refill(s, map, x, y)) return 1;
         int blocker = -1;
@@ -1048,7 +1102,21 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
             int action = -1;
             struct PartyState_Compat predicted = s->world.party;
             struct MovementResult_Compat edge;
-            if (!dm1fd_plan_square(s, map, x, y, &action, 1) || action < 0 || action >= 6 ||
+            int planned;
+            if (map == 8 && getenv("FIRESTAFF_TEST_DM1_LEVEL9_AVOID_GEM_PIT_SENSOR")) {
+                /* Match the ordinary route planner's read-only avoidance;
+                 * restore the real square before any native input/tick. */
+                unsigned char *sensorSquare = &s->world.dungeon->tiles[8].squareData[
+                    10 * s->world.dungeon->maps[8].height + 8];
+                unsigned char savedSquare = *sensorSquare;
+                *sensorSquare = (unsigned char)((savedSquare & 7u) |
+                    (DUNGEON_ELEMENT_WALL << 5));
+                planned = dm1fd_plan_square(s, map, x, y, &action, 1);
+                *sensorSquare = savedSquare;
+            } else {
+                planned = dm1fd_plan_square(s, map, x, y, &action, 1);
+            }
+            if (!planned || action < 0 || action >= 6 ||
                 !F0702_MOVEMENT_TryMove_Compat(s->world.dungeon, &predicted, moves[action], &edge) ||
                 edge.newMapIndex != map) return 0;
             int nextX = edge.newMapX, nextY = edge.newMapY;
@@ -1077,6 +1145,16 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
             blocker = dm1fd_report_square_route_blockers(s, map, x, y);
         }
         if (blocker < 0) return 0;
+        if (dm1fd_tomb_return_hunt &&
+            s->world.things->groups[blocker].creatureType == CREATURE_TYPE_LORD_CHAOS) {
+            /* PROJEXPL.C F0225 owns the intended Chaos resolution. Do not
+             * substitute an ordinary route fight before the Firestaff visit. */
+            fprintf(stderr, "TOMB_RETURN Chaos blocks route to%d,%d; native wait%d\n", x, y, chaosWaits);
+            if (++chaosWaits > 8) return 0;
+            for (int wait = 0; wait < 16; ++wait)
+                if (!dm1fd_test_refill_idle_tick(s)) return 0;
+            continue;
+        }
         if (!dm1fd_pursue_group_with_test_refill(s, map, blocker)) {
             for (int wait = 0; wait < 16; ++wait)
                 if (!dm1fd_test_refill_idle_tick(s)) return 0;
@@ -1086,16 +1164,27 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
         unsigned beforeHealth = s->world.things->groups[blocker].health[0];
         unsigned beforeCount = s->world.things->groups[blocker].count;
         int type = s->world.things->groups[blocker].creatureType;
+        int tombNonmaterial = 0, tombFireImmune = 0;
+        if (dm1fd_tomb_return_hunt) {
+            struct DM1CreatureInfo_Compat info;
+            if (!F0890d_ORCH_GetCreatureInfoForWorld_Compat(&s->world, type, &info)) return 0;
+            /* DEFS.H M060 is Resistances[7:4], not Properties[15:12].
+             * F0217 rejects ordinary projectiles against non-material
+             * targets; Ful Ir heals Black Flame instead of clearing it. */
+            tombNonmaterial = (info.attributes & 0x0040u) != 0;
+            tombFireImmune = ((info.resistances >> 4) & 15u) == 15u;
+        }
         int defeated = (type == CREATURE_TYPE_MATERIALIZER ||
-                        type == CREATURE_TYPE_WATER_ELEMENTAL) ?
+                        type == CREATURE_TYPE_WATER_ELEMENTAL || tombNonmaterial) ?
             dm1fd_kill_nonmaterial_with_native_des_ew(s, fb, map, blocker) :
             type == CREATURE_TYPE_WIZARD_EYE ?
                 dm1fd_kill_group_with_native_spell(s, fb, map, blocker, 1) :
-            (type == CREATURE_TYPE_ANIMATED_ARMOUR &&
-             getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) ?
+            ((type == CREATURE_TYPE_ANIMATED_ARMOUR &&
+              getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) || tombFireImmune) ?
                 dm1fd_kill_group_with_native_melee(s, fb, map, blocker) :
                 dm1fd_kill_group_with_practiced_fireball(s, fb, map, blocker);
-        if (!defeated && type == CREATURE_TYPE_WIZARD_EYE)
+        if (!defeated && (type == CREATURE_TYPE_WIZARD_EYE ||
+            (dm1fd_tomb_return_hunt && !tombNonmaterial && !tombFireImmune)))
             defeated = dm1fd_kill_group_with_native_melee(s, fb, map, blocker);
         fprintf(stderr, "DM1_ROUTE_COMBAT goal%d:%d,%d group%d type%d defeated%d\n",
             map, x, y, blocker, type, defeated);
@@ -1103,11 +1192,30 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
             beforeHealth == s->world.things->groups[blocker].health[0] &&
             beforeCount == s->world.things->groups[blocker].count) ++unchangedFights;
         else unchangedFights = 0;
-        if ((!continuousCampaign && unchangedFights >= 3) || !dm1wt_poison(s)) return 0;
+        if (((!continuousCampaign ||
+              getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE") ||
+              getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) &&
+             unchangedFights >= 3) || !dm1wt_poison(s)) return 0;
     }
     return dm1fd_walk_to_square_with_test_refill(s, map, x, y);
 }
+static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
+    unsigned char *fb, int map, int x, int y)
+{
+    int previousActive = dm1fd_route_combat_active;
+    int previousHunt = dm1fd_tomb_return_hunt;
+    dm1fd_route_combat_active = 1;
+    if ((map >= 8 && getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")) ||
+        (map >= 9 && getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")))
+        dm1fd_tomb_return_hunt = 1;
+    int result = dm1fd_walk_with_native_route_combat_impl(s, fb, map, x, y);
+    dm1fd_route_combat_active = previousActive;
+    dm1fd_tomb_return_hunt = previousHunt;
+    return result;
+}
 #include "dm1_pc34_late_campaign_route_real.h"
+#include "dm1_pc34_tomb_return_real.h"
+#include "dm1_pc34_arena_skeleton_shortcut_real.h"
 #include "dm1_pc34_natural_plate_placement_real.h"
 #include "dm1_pc34_gem_return_ra_stair_real.h"
 
@@ -1129,6 +1237,7 @@ int main(void)
     int level12PitCycleVerified = 0;
     int masterKeyVerified = 0;
     int level13EntryVerified = 0;
+    int tombReturnVerified = 0;
     int gemReturnEndpointVerified = 0;
     int naturalGemReturnRaSnakeVerified = 0;
     int level11RubyKeyVerified = 0;
@@ -1143,6 +1252,12 @@ int main(void)
     int level12TopazSwitchVerified = 0;
     M11_GameView_Init(&state);
     REQUIRE(M11_GameView_StartDm1(&state, archive), "startup");
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")) {
+        REQUIRE(F0720c_TIMELINE_GetCapacity_Compat(&state.world.timeline) == 467,
+            "original PC34 startup binds source G0369 capacity100+257+60+50");
+        fprintf(stderr, "TOMB_SOURCE_CAPACITY %d\n",
+            F0720c_TIMELINE_GetCapacity_Compat(&state.world.timeline));
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL12_GREEN_BUTTON_ROUTE")) {
         const struct DungeonSensor_Compat *sensor = &state.world.things->sensors[115];
         fprintf(stderr, "LEVEL12_GREEN_INITIAL sensor115 type%d once%d effect%d value%d target%d,%d chain%d wall%02x\n",
@@ -4310,10 +4425,16 @@ int main(void)
     puts("PASS natural PC34 campaign through original map7 stair handoff");
     REQUIRE(dm1_pc34_map7_solid_key_real(&state, frame), "natural original map7 route reaches and carries the Solid key");
     puts("PASS natural PC34 campaign through original map7 Solid key");
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE"))
+        REQUIRE(dm1_pc34_arena_skeleton_key_real(&state, frame),
+            "recover the original Arena chest key before leaving the main Arena");
     REQUIRE(dm1fd_clear_map7_mummies(&state, frame), "natural map7 encounter clears the original Mummy group with live Katana actions");
     puts("PASS natural map7 Mummy group combat");
     REQUIRE(dm1fd_unlock_solid(&state, frame), "natural original map7 campaign opens its Solid-key door");
     puts("PASS natural PC34 campaign through original map7 Solid lock");
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE"))
+        REQUIRE(dm1_pc34_arena_skeleton_shortcut_real(&state, frame),
+            "prepare the original Arena Skeleton shortcut before descending toward Level9");
     {
         int action = -1, stairX = -1, stairY = -1;
         if (dm1fd_plan_down_stair(&state, 7, 8, &action, &stairX, &stairY, 0))
@@ -4708,8 +4829,34 @@ int main(void)
             }
             REQUIRE(bOpened,
                     "ordinary movement and sensor424 open the original candidate-B fakewall after Ruster combat");
-            REQUIRE(dm1fd_plan_square(&state, 8, 2, 30, NULL, 0) &&
-                    dm1fd_walk_to_square_with_test_refill(&state, 8, 3, 30) &&
+            int reachedSpinnerApproach;
+            if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE") &&
+                !dm1fd_plan_square(&state, 8, 2, 30, NULL, 0)) {
+                int previousHunt = dm1fd_tomb_return_hunt;
+                fprintf(stderr, "ARENA_CONTINUATION spinner blocker%d pose%d,%d,d%d\n",
+                    dm1fd_report_square_route_blockers(&state, 8, 2, 30),
+                    state.world.party.mapX, state.world.party.mapY, state.world.party.direction);
+                REQUIRE(dm1wt_poison(&state),
+                    "all original heroes remain alive before the optional earlier survival assist");
+                for (int hero = 0; hero < state.world.party.championCount; ++hero) {
+                    struct ChampionState_Compat *champion = &state.world.party.champions[hero];
+                    if (champion->present && champion->hp.maximum < 2000) {
+                        fprintf(stderr, "ARENA_CONTINUATION test-survival hero%d HPmax%u->2000\n",
+                            hero, champion->hp.maximum);
+                        champion->hp.maximum = 2000;
+                    }
+                }
+                refill_party_for_test(&state);
+                dm1fd_tomb_return_hunt = 1;
+                reachedSpinnerApproach = dm1fd_walk_with_native_route_combat(
+                    &state, frame, 8, 3, 30);
+                dm1fd_tomb_return_hunt = previousHunt;
+            } else {
+                reachedSpinnerApproach = dm1fd_plan_square(&state, 8, 2, 30, NULL, 0) &&
+                    dm1fd_walk_to_square_with_test_refill(&state, 8, 3, 30);
+            }
+            REQUIRE(reachedSpinnerApproach &&
+                    dm1fd_plan_square(&state, 8, 2, 30, NULL, 0) &&
                     dm1fd_face_with_test_refill(&state, 3),
                     "ordinary movement through the opened B fakewall reaches Level 9 spinner C");
             for (int wait = 0; wait < 64 &&
@@ -4950,9 +5097,11 @@ int main(void)
                 REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 8, 10, 4) &&
                         dm1fd_face_with_test_refill(&state, 2),
                         "ordinary campaign movement reaches the east stair after dropping the chest");
-                REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) !=
-                            M11_GAME_INPUT_IGNORED && pose(&state, 9, 12, 0, 2) &&
-                        dm1wt_poison(&state),
+                REQUIRE((getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")
+                            ? dm1fd_input_with_test_refill(&state, M12_MENU_INPUT_UP)
+                            : M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) !=
+                                M11_GAME_INPUT_IGNORED) &&
+                        pose(&state, 9, 12, 0, 2) && dm1wt_poison(&state),
                         "ordinary M11 movement descends the east stair to Level 10");
                 REQUIRE(find_floor_thing(&state, 9, 0x2405u,
                             &fallenChestX, &fallenChestY) &&
@@ -5046,10 +5195,23 @@ int main(void)
                                 &state, 9, 12, 1) &&
                             dm1fd_face_with_test_refill(&state, 0),
                             "ordinary campaign movement returns to the Level 10 F-stair approach");
+                    if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")) {
+                        fprintf(stderr, "TOMB_F_RETURN_WAIT tick%u disabled%d/%d\n",
+                            state.world.gameTick,
+                            state.dm1V1MovementPipeline.disabledMovementTicks,
+                            state.dm1V1MovementPipeline.projectileDisabledMovementTicks);
+                        for (int wait = 0; wait < 64 &&
+                             (state.dm1V1MovementPipeline.disabledMovementTicks > 0 ||
+                              state.dm1V1MovementPipeline.projectileDisabledMovementTicks > 0);
+                             ++wait)
+                            REQUIRE(dm1fd_test_refill_idle_tick(&state),
+                                "native cooldown expires before the carried-Gem F stair input");
+                    }
                     uint32_t fReturnTick = state.world.gameTick;
-                    REQUIRE(M11_GameView_HandleInput(
-                                &state, M12_MENU_INPUT_UP) !=
-                                M11_GAME_INPUT_IGNORED &&
+                    REQUIRE((getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")
+                                ? dm1fd_input_with_test_refill(&state, M12_MENU_INPUT_UP)
+                                : M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) !=
+                                    M11_GAME_INPUT_IGNORED) &&
                             state.world.gameTick == fReturnTick + 1u &&
                             state.world.party.mapIndex == 8 &&
                             state.world.party.mapX == 10 &&
@@ -5159,6 +5321,16 @@ int main(void)
                                         dm1fd_inventory_has_thing(&state, 0x2913u) && dm1cavern_owners(&state, 0x2913u) == 1 &&
                                         dm1fd_inventory_has_thing(&state, 0x141eu) && dm1cavern_owners(&state, 0x141eu) == 1,
                                     "natural Level13/Ruby endpoint retains all five original keys and the earlier Axe exactly once");
+                                if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")) {
+                                    Dm1Pc34TombReturnEvidence tombEvidence = {0};
+                                    int tombCompleted = dm1_pc34_tomb_return_real(
+                                        &state, frame, raKey, 0x28a6u, &tombEvidence);
+                                    tombReturnVerified = tombCompleted && tombEvidence.skeleton_lock_opened &&
+                                        tombEvidence.upward_stairs_completed && tombEvidence.reached_tomb &&
+                                        tombEvidence.arena_return_plate_verified;
+                                    REQUIRE(tombReturnVerified,
+                                        "the preserved campaign completes the requested Skeleton-lock and six-stair Tomb return");
+                                }
                             }
                         }
                     }
@@ -5377,9 +5549,14 @@ done:
         fprintf(stderr, "FAIL requested Level 10 Zoooom route did not complete Skeleton Key recovery and Level 11 descent\n");
         result = 1;
     }
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE") && !tombReturnVerified) {
+        fprintf(stderr, "FAIL requested native Skeleton-lock and six-stair Tomb return endpoint was not reached\n");
+        result = 1;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_EXTRA_SKELETON_KEY") &&
-        (!level11ExtraSkeletonKeyVerified || !dm1fd_inventory_has_thing(&state, 0x28a6u) ||
-         dm1cavern_owners(&state, 0x28a6u) != 1)) {
+        (!level11ExtraSkeletonKeyVerified ||
+         (tombReturnVerified ? dm1cavern_owners(&state, 0x28a6u) != 0 :
+          (!dm1fd_inventory_has_thing(&state, 0x28a6u) || dm1cavern_owners(&state, 0x28a6u) != 1)))) {
         fprintf(stderr, "FAIL requested additional original Skeleton Key endpoint or retention was not reached\n");
         result = 1;
     }

@@ -281,12 +281,17 @@ GEM_TO_RA_KILL_FIREBALL(72),
         }
     }
     for (int plate = 0; plate < 6; ++plate) {
+        /* Roaming occupants cannot prove a future route impossible. The
+         * Tomb campaign verifies terrain here, then uses real movement and
+         * combat for each throw approach below. All six original item/plate
+         * owners and fresh fireball receipts remain mandatory. */
+        int terrainOnly = getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE") != NULL;
         GEM_TO_RA_REQUIRE(dm1fd_plan_square(
                     s, 8,
                     fireballPlates[plate][0],
                     fireballPlates[plate][1],
-                    NULL, 0),
-            "ordinary route from the corridor approach reaches every mapped fireball plate");
+                    NULL, terrainOnly),
+            "original corridor terrain connects every mapped fireball plate before native approaches and throws");
     }
     unsigned short firstPlateItem = THING_NONE, secondPlateItem = THING_NONE;
     unsigned short thirdPlateItem = THING_NONE, fourthPlateItem = THING_NONE;
@@ -724,11 +729,25 @@ GEM_TO_RA_KILL_FIREBALL(72),
             find_floor_thing(s, 8, fifthPlateItem,
                 NULL, NULL),
         "ordinary movement crosses the spent fireball corridor with each authentic item still holding its own plate");
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")) {
+        int groupX = -1, groupY = -1;
+        int groupMap = locate_group(s, 75, &groupX, &groupY, NULL);
+        fprintf(stderr, "ARENA_CONTINUATION northwest group75 map%d at%d,%d HP%u\n",
+            groupMap, groupX, groupY, s->world.things->groups[75].health[0]);
+        /* The Arena detour changes roaming positions. Fight the actual
+         * blockers on the required corridor instead of pursuing a group
+         * that can be unreachable from this side of the dungeon. */
+        GEM_TO_RA_REQUIRE(GEM_TO_RA_WALK(s, 8, 7, 0) &&
+            s->world.party.mapIndex == 8 && s->world.party.mapX == 7 &&
+            s->world.party.mapY == 0 && dm1wt_poison(s),
+            "native route combat reaches the actual northwest chamber approach with all heroes alive");
+    } else {
     GEM_TO_RA_REQUIRE((getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") &&
             dm1fd_campaign_group_defeated_and_unowned(s, 75)) ||
             (dm1fd_pursue_group_with_test_refill(s, 8, 75) &&
              GEM_TO_RA_KILL_FIREBALL(75)),
         "native Lo Ful Ir clears the live group guarding the northwest chamber approach");
+    }
     static const int nextPuzzleTargets[][2] = {
         {4, 2}, {3, 2}, {1, 1}, {0, 2},
         {7, 0}, {1, 15}, {15, 6},
@@ -844,12 +863,39 @@ GEM_TO_RA_KILL_FIREBALL(72),
     int reachedNwKeySquare =
         GEM_TO_RA_WALK(
             s, 8, 0, 0);
+    int nwKeyDroppedDuringEntry = 0;
+    if (!reachedNwKeySquare &&
+        !getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN")) {
+        int carrierX = -1, carrierY = -1, dropX = -1, dropY = -1;
+        /* The staged control can now meet its live carrier at the doorway.
+         * Fight through actual input before entering; do not broaden the
+         * continuous-campaign early-death predicate or install a pose/key. */
+        GEM_TO_RA_REQUIRE((*nwSecretWall & 4u) != 0 &&
+            pose(s, 8, 3, 2, 1) &&
+            locate_group(s, 74, &carrierX, &carrierY, NULL) == 8 &&
+            carrierX == 0 && carrierY == 1 &&
+            s->world.things->groups[74].health[0] > 0 &&
+            s->world.things->groups[74].slot == 0x284bu &&
+            key_owner_count(s, 0x284bu) == 0 &&
+            !find_floor_thing(s, 8, 0x284bu, NULL, NULL),
+            "staged NW entry is blocked by its observed live original Vexirk/key owner");
+        GEM_TO_RA_REQUIRE(dm1fd_pursue_group_with_test_refill(s, 8, 74) &&
+            dm1fd_kill_group_with_practiced_fireball(s, fb, 8, 74) &&
+            dm1fd_campaign_group_defeated_and_unowned(s, 74) &&
+            find_floor_thing(s, 8, 0x284bu, &dropX, &dropY) &&
+            key_owner_count(s, 0x284bu) == 1,
+            "native staged-entry combat retires the real carrier and drops its unique original Skeleton Key");
+        nwKeyDroppedDuringEntry = 1;
+        fprintf(stderr, "NW_ENTRY_NATIVE_COMBAT group74 retired key284b at%d,%d owners1 tick%u\n",
+            dropX, dropY, s->world.gameTick);
+        reachedNwKeySquare = GEM_TO_RA_WALK(s, 8, 0, 0);
+    }
     GEM_TO_RA_REQUIRE(reachedNwKeySquare &&
             ((locate_group(s, 74, NULL, NULL, NULL) == 8 &&
               s->world.things->groups[74].health[0] > 0) ||
-             dm1fd_campaign_nw_key_already_dropped(s)),
+             nwKeyDroppedDuringEntry || dm1fd_campaign_nw_key_already_dropped(s)),
         "ordinary movement enters the NW chamber without editing the original Vexirk health or position");
-    GEM_TO_RA_REQUIRE((dm1fd_campaign_nw_key_already_dropped(s) ||
+    GEM_TO_RA_REQUIRE((nwKeyDroppedDuringEntry || dm1fd_campaign_nw_key_already_dropped(s) ||
             (dm1fd_pursue_group_with_test_refill(s, 8, 74) &&
              GEM_TO_RA_KILL_FIREBALL(74))) &&
             find_floor_thing(s, 8, 0x284b, NULL, NULL) &&
