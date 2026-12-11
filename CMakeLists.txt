@@ -14037,6 +14037,14 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 1800
         ENVIRONMENT "${dm1_pc34_natural_tomb_return_environment}"
         LABELS "dm1;dos;pc34;real-media;campaign;movement;combat;stairs;doors;inventory;items;level13;tomb;natural-route;test-cheat;skip-safe")
+    list(APPEND dm1_pc34_natural_tomb_return_environment
+        "FIRESTAFF_TEST_DM1_TOMB_FIRESTAFF_ROUTE=1")
+    add_test(NAME m11_dm1_pc34_natural_tomb_firestaff_real
+        COMMAND test_m11_dm1_pc34_campaign_first_key_real)
+    set_tests_properties(m11_dm1_pc34_natural_tomb_firestaff_real PROPERTIES
+        SKIP_RETURN_CODE 77 TIMEOUT 1800
+        ENVIRONMENT "${dm1_pc34_natural_tomb_return_environment}"
+        LABELS "dm1;dos;pc34;real-media;campaign;movement;combat;doors;inventory;items;tomb;firestaff;natural-route;test-cheat;skip-safe")
     unset(dm1_pc34_natural_tomb_return_environment)
     add_test(NAME m11_dm1_pc34_level9_door132_west_face_real
         COMMAND test_m11_dm1_pc34_campaign_first_key_real)

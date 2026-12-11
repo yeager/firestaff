@@ -7363,5 +7363,29 @@ remain; this does not prove normal survival balance. No party pose,
 inventory, puzzle or creature state is staged for this HoC-start route.
 The staged-start Level13 regression also exits0 after native creature
 pursuit and UI-based load balancing; it remains a separate controlled-start
-check. The Tomb locks, Firestaff, Winged Key and ending remain open. See
+check. The next section extends this checkpoint through the Tomb locks
+and Firestaff. Winged Key and the ending remain open. See
 [the route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md).
+
+
+### Natural PC34 Tomb locks and original Firestaff
+
+The HoC-start original-media campaign now retrieves original weapon
+`0x1467` from wall `(14,16)` through rendered pickup and stores it in the
+party. The endpoint is map6 `(14,15,d2)`, tick69297, with exactly one
+Firestaff owner and the original Axe retained. This replay exits0
+in244.79 seconds, peak RSS41628KiB; existing HP/mana and late-stamina
+assists and source SDL audio remain enabled.
+
+The native route consumes the three carried RA Keys at sensors649/201/276,
+then Ruby at sensor314 without retiring its repeatable C004. It opens
+Door155 `(23,1)` with its real button, presses sensor331 to open the scroll
+room, and takes four original scrolls before the extra RA Key `0x287a`
+through ordinary alcove clicks. That key is consumed at fourth socket149;
+Master is consumed at east sensor183. All door openings, key removals,
+wall-to-hand transfers and unique owners are checked in the joined run.
+No inventory, party pose or puzzle state is staged for this continuation.
+
+This verifies the unpowered Firestaff pickup. Winged Key, Level14,
+Zokathra/Amalgam, powered Firestaff, Chaos and the ending remain open, as do
+normal resource balance and broader edition/presentation parity.

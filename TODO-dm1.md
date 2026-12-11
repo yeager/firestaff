@@ -6553,43 +6553,25 @@ see DONE-dm1.md for their different starting conditions and resource assists.
 Return to Firestaff and the ending remain open.
 
 
-### Continue the preserved campaign from Level13
+### Continue from the recovered Firestaff and finish the game
 
-The HoC-start original-PC34 route now reaches map12 `(5,3,d2)` with all
-three RA Keys (`0x28fe`, `0x2850`, `0x28a8`), Ruby Key `0x28a7`, Master
-Key `0x2913` and original Axe `0x141e` uniquely carried. See DONE-dm1.md
-for the continuous original-media run and its HP/mana/late-stamina assists.
-Continue from that actual state; preserve original item lifetimes, party
-and movement history. Normal food/stamina balance remains separate work.
+The continuous original-PC34 HoC route now reaches Tomb map6 `(14,15,d2)`
+at tick69297 with original Firestaff `0x1467` and Axe `0x141e` uniquely
+carried. All four RA Keys, Ruby and Master were consumed through native
+locks. See DONE-dm1.md for the passing campaign and resource assists.
 
-### Use the recovered Skeleton Key for the Level13 return
+Continue from that actual state: open the western passage and Winged Key
+alcove through their original buttons, recover Winged Key `0x2884`, return
+to Level13 and descend to Level14. Verify the Winged lock, Square Key,
+Zokathra and original Amalgam/Firestaff exchange, then Fluxcage/Fuse and
+the ending. Existing focused tests do not establish these joined handoffs.
 
-The joined HoC-start variant now recovers original Skeleton Key `0x28a6`
-through the real map10 C003 direction plate and C001 switch, then retains
-it at map12 `(5,3,d2)` alongside all five other keys and the Axe. See
-DONE-dm1.md for original-media proof and resource-assistance limits.
-
-The joined original-media route now consumes that key at the Level13
-lock and completes all six native upward stairs to Tomb entry map6
-`(27,26,d1)`, retaining the three RA Keys, Ruby, Master and Axe. Arena's
-repeatable plate231 closes the live pit before the final stair. See
-DONE-dm1.md for the passing campaign and resource-assistance limits.
-
-### Return to Firestaff and finish the game
-
-[PC34 Tomb route research](docs/dm1/dm1_pc34_level13_tomb_route_research.md)
-records the original Level13 Skeleton lock, six upward stair transitions,
-three RA sockets, Ruby/Master doors and Firestaff/Winged Key locations.
+[PC34 route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md) and
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
-provides the gameplay order. The return transitions are now verified; the Tomb lock inputs still
-need joined native campaign proof. Use the actual three RA Keys and the
-original Ruby/Master Keys; do not insert replacements or stage a new pose.
-
-Then verify Winged Key recovery, the native Dragon-level route, Zo Kath Ra
-and the original Firestaff wall exchange, followed by Fluxcage/Fuse and the
-ending. Existing focused FUSE tests do not establish this campaign handoff.
-Keep remaining edition, presentation and normal-balance gaps open; savegame
-work remains deferred by the current project scope.
+record the verified route and source-planned continuation. Preserve original
+item lifetimes, party and movement history; do not insert replacement
+keys or stage a new pose. Normal food/stamina balance, remaining editions
+and presentation remain open. Savegame work stays deferred.
 
 ### Remaining timeline ownership and edition-capacity checks
 
