@@ -24913,26 +24913,27 @@ static unsigned short m11_find_first_item_on_square(
     return THING_NONE;
 }
 
-/* ReDMCSB F0273 returns the first floor object whose source icon/type matches
+/* ReDMCSB F0273 returns the first floor object whose F0032 base type matches
  * the wall-storage sensor. Keep the lookup on the loaded Thing chain; a
- * decoded icon without a matching live record is not a valid transfer target.
+ * decoded object type without a matching live record is not a valid transfer target.
  * ReDMCSB MOVESENS.C F0273:1222-1226 also requires the clicked cell.
  */
-static unsigned short m11_find_item_with_icon_on_square(
+static unsigned short m11_find_item_with_type_on_square(
     const M11_GameViewState* state,
     int mapIndex,
     int mapX,
     int mapY,
-    int iconIndex,
+    int objectType,
     int clickedCell) {
     unsigned short thing;
     int safety = 0;
 
-    if (!state || !state->world.things || iconIndex < 0) return THING_NONE;
+    if (!state || !state->world.things || objectType < 0) return THING_NONE;
     thing = m11_square_chain_head(&state->world, mapIndex, mapX, mapY);
     while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
         if (dm1_v1_thing_type_is_floor_item_pc34(THING_GET_TYPE(thing)) &&
-            M11_GameView_GetObjectIconIndexForThing(state, thing) == iconIndex &&
+            dm1_v1_dungeon_get_object_type_pc34(state->world.things, thing) ==
+                objectType &&
             (int)THING_GET_CELL(thing) == clickedCell) {
             return thing;
         }
@@ -24943,7 +24944,10 @@ static unsigned short m11_find_item_with_icon_on_square(
 
 /* Apply one F0275 wall-object transaction against the authentic M11 Thing
  * chain. Each branch is atomic from the caller's point of view: if a link or
- * hand update fails, the original chain and leader hand are restored. */
+ * hand update fails, the original chain and leader hand are restored.
+ * MOVESENS.C F0275:1466-1499 compares the F0032 ObjectInfo.Type value;
+ * F0033 dynamic icon
+ * variants are reserved for drawing and hit presentation. */
 static int m11_apply_wall_sensor_object_transfer(
     M11_GameViewState* state,
     int mapX,
@@ -24963,7 +24967,7 @@ static int m11_apply_wall_sensor_object_transfer(
 
     if (result->wallStorageObjectTaken) {
         if (hand != THING_NONE && hand != THING_ENDOFLIST) return 0;
-        item = m11_find_item_with_icon_on_square(
+        item = m11_find_item_with_type_on_square(
             state, state->world.party.mapIndex, mapX, mapY,
             result->wallStorageObjectType, clickedCell);
         if (item == THING_NONE ||
@@ -24983,7 +24987,7 @@ static int m11_apply_wall_sensor_object_transfer(
 
     if (result->wallStorageObjectStored) {
         if (hand == THING_NONE || hand == THING_ENDOFLIST ||
-            M11_GameView_GetObjectIconIndexForThing(state, hand) !=
+            dm1_v1_dungeon_get_object_type_pc34(state->world.things, hand) !=
                 result->wallStorageObjectType) {
             return 0;
         }
@@ -25003,7 +25007,7 @@ static int m11_apply_wall_sensor_object_transfer(
             &state->world, state->world.party.mapIndex, mapX, mapY);
         if (item == THING_NONE ||
             (result->wallObjectTypeTaken >= 0 &&
-             M11_GameView_GetObjectIconIndexForThing(state, item) !=
+             dm1_v1_dungeon_get_object_type_pc34(state->world.things, item) !=
                  result->wallObjectTypeTaken) ||
             !m11_unlink_thing_from_square(&state->world,
                                            state->world.party.mapIndex,
@@ -51028,10 +51032,13 @@ static M11_GameInputResult m11_c080_process_front_wall_sensor_click(
                     ctx.cell = (state->world.party.direction + 2) & 3;
                     ctx.leaderEmptyHanded =
                         (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) == THING_NONE) ? 1 : 0;
-                    /* ReDMCSB F0275: sensor data is compared against
-                     * F032_OBJECT_GetType (icon index), not THING_GET_TYPE. */
+                    /* ReDMCSB MOVESENS.C F0275:1414,1466-1493 compares sensorData with
+                     * F0032_OBJECT_GetType, the ObjectInfo base type. F0033
+                     * dynamic icon variants remain for presentation only. */
                     ctx.leaderHandObjectType = ctx.leaderEmptyHanded ? -1 :
-                        DM1_V1_M11Runtime_GetLeaderHandObjectIconIndexPc34Compat(state);
+                        dm1_v1_dungeon_get_object_type_pc34(
+                            state->world.things,
+                            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state));
                     ctx.leaderIndex = state->world.party.activeChampionIndex;
                     ctx.sensorCountInCell = sensCount;
                     /* ReDMCSB F0275 C013/C016: populate square-object
@@ -51046,11 +51053,11 @@ static M11_GameInputResult m11_c080_process_front_wall_sensor_click(
                                sqSafety++ < 64) {
                             int sqType = THING_GET_TYPE(sqThing);
                             if (sqType > THING_TYPE_GROUP && sqType < THING_TYPE_PROJECTILE) {
-                                int sqIcon = M11_GameView_GetObjectIconIndexForThing(
-                                    state, sqThing);
+                                int sqObjectType = dm1_v1_dungeon_get_object_type_pc34(
+                                    state->world.things, sqThing);
                                 ctx.squareHasObject = 1;
                                 if (ctx.squareObjectType < 0)
-                                    ctx.squareObjectType = sqIcon;
+                                    ctx.squareObjectType = sqObjectType;
                                 /* ReDMCSB MOVESENS.C F0273:1222-1226 and
                                  * F0275:1464-1473: C013 storage only sees the
                                  * clicked cell. C016's first-object context
@@ -51063,7 +51070,8 @@ static M11_GameInputResult m11_c080_process_front_wall_sensor_click(
                                             (int)THING_GET_CELL(sqThing) == ctx.cell &&
                                             sensorsOnSq[si2].sensorType ==
                                                 DM1_SENSOR_WALL_SINGLE_OBJECT_STORAGE_ROTATE &&
-                                            (int)sensorsOnSq[si2].sensorData == sqIcon) {
+                                            (int)sensorsOnSq[si2].sensorData ==
+                                                sqObjectType) {
                                             ctx.cellHasStorageObjectOfType = 1;
                                         }
                                     }
@@ -67313,8 +67321,11 @@ static int m11_link_projectile_thing_to_square_tail(
         attachReceipt.chainOverflow) {
         return 0;
     }
-    m11_set_object_drop_next(world->things, attachReceipt.baseThing,
-                             THING_ENDOFLIST);
+    /* ReDMCSB PROJEXPL.C F0215:248-261 sends Projectile.Slot and its cell
+     * bits through F0267 for floor attachment; DUNGEON.C F0163:1796-1838
+     * changes the list's Next links. Keep the serialized weapon/armour/junk
+     * property word intact: charge, poison, protection, broken and lit state
+     * are unrelated to list attachment. */
     m11_set_next_thing(world->things, attachReceipt.baseThing,
                        THING_ENDOFLIST);
     if (attachReceipt.shouldSetSquareFirstThing) {

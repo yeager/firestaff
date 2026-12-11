@@ -1,3 +1,23 @@
+## PC34 wall object types and projectile property preservation (2026-12-11)
+
+Wall predicates, storage lookup and exchanger transfer checks now use
+F0032 ObjectInfo.Type. F0033 remains the presentation icon. This matches
+MOVESENS.C F0273:1224 and F0275:1414,1466–1493: compass direction and charge
+variants must not change which underlying object a wall sensor accepts.
+Compact-SFT M11 pointer tests exercise compass base0/icon1, charged weapon
+base23/icon24 and waterskin base8/icon9. Pickup/deposit preserve the exact
+object, raw properties and unique ownership. All twelve affected checks
+fail against the previous engine and pass with the correction.
+
+The legacy dense-table projectile attachment also preserves the complete
+raw property word instead of rebuilding subtype/cursed alone. A normal
+pointer throw across open floor into a wall checks `0xcf88` before and
+after impact. Both dense and original compact-SFT variants run: the compact
+F0514 path already preserved the word before this fix, and only the dense
+control failed. This is not evidence of flag loss in the original-media
+campaign. The full constructed M11 suite reports 1937 passed / 13 failed
+before these fixes and 1950 passed / 0 failed afterward.
+
 ## PC34 wall-sensor retirement and HOLD predicates (2026-12-11)
 
 After a successful non-head C017 unlink, M11 now writes raw and decoded

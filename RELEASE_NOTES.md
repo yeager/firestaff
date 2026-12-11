@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- `PC34 wall object matching`: match compasses and charged items by their
+  underlying object type. A direction or charge icon change no longer
+  prevents a valid wall-storage or exchanger interaction.
+
 - `PC34 wall sensors`: preserve each local SET/CLEAR/TOGGLE value and the
   original order of deferred effects. A local SET now cancels rotation as
   in F0270/F0271. This fixes the Amalgam being blocked after plasma input.
@@ -145,6 +149,11 @@
   campaign and complete map-crossing verification remain open.
 
 ## Developer changes
+
+- `M11 projectile fixtures`: retain the complete raw item property word in
+  the legacy dense-table landing path. Normal pointer throws cover dense
+  and original compact-SFT layouts; the compact F0514 path was already
+  preserving the properties.
 
 - `DM1 primary caster recovery`: restore the trained caster before Creature Cavern fights and use
   live unoccupied retreat routes while retaining native event/owner checks.

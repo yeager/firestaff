@@ -6555,16 +6555,6 @@ Return to Chaos and the ending remain open.
 
 ### Finish the Chaos encounter and ending
 
-Also compare wall object predicates/storage lookup against F0032 base
-object type rather than F0033's dynamic presentation icon. M11 currently
-uses the icon helper for the held/square objects in the wall context;
-compass direction and charged-item icon variants need explicit coverage.
-
-Preserve weapon/armour/junk raw property bits when a projectile attaches to
-floor: the current M11 Next helper rebuilds only subtype/cursed, losing
-charges, protection and other flags. Verify a normal throw/impact against
-a wall or empty floor where no source attack should consume those bits.
-
 The Zokathra live-tail allocation bug is fixed with baseline-failing and
 post-fix passing regressions (see DONE-dm1.md). Full-pool F0165 recycling
 through live sensor effects still needs integrated evidence; isolated

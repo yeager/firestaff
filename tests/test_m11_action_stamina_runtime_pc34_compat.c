@@ -26,6 +26,7 @@
 #include "dm1_v1_skill_experience_pc34_compat.h"
 #include "dm1_v1_side_door_render_pc34_compat.h"
 #include "dm1_v1_spell_casting_pc34_compat.h"
+#include "dm1_v1_sensor_trigger_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_sound_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
@@ -5707,6 +5708,342 @@ static void test_thrown_potion_wall_impact_consumes_potion_thing(void) {
               "thrown potion impact preserves raw potion type byte");
 }
 
+static void test_wall_storage_base_type_pointer_case(int thingType,
+                                                    int objectSubtype,
+                                                    unsigned short properties,
+                                                    int expectedBaseType,
+                                                    int expectedIcon,
+                                                    const char* caseName) {
+    static M11_GameViewState state;
+    struct DungeonDatState_Compat dungeon;
+    struct DungeonMapDesc_Compat maps[1];
+    struct DungeonMapTiles_Compat tiles[1];
+    struct DungeonThings_Compat things;
+    struct DungeonSensor_Compat sensors[1];
+    struct DungeonWeapon_Compat weapons[1];
+    struct DungeonJunk_Compat junks[1];
+    unsigned char squareData[9];
+    unsigned short squareFirstThings[1];
+    unsigned short columnsCumulativeSquareFirstThingCount[3] = {0, 0, 0};
+    unsigned char rawSensors[8];
+    unsigned char rawWeapons[4];
+    unsigned char rawJunks[4];
+    unsigned char framebuffer[320 * 200 * 4];
+    unsigned short sensorThing;
+    unsigned short itemThing;
+    unsigned short rawProperties;
+    int x, y, w, h;
+    int input;
+    int inventoryOwners = 0;
+    int floorOwners = 0;
+    int i;
+
+    seed_state(&state, 100, 200);
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(maps, 0, sizeof(maps));
+    memset(tiles, 0, sizeof(tiles));
+    memset(&things, 0, sizeof(things));
+    memset(sensors, 0, sizeof(sensors));
+    memset(weapons, 0, sizeof(weapons));
+    memset(junks, 0, sizeof(junks));
+    memset(rawSensors, 0xff, sizeof(rawSensors));
+    memset(rawWeapons, 0xff, sizeof(rawWeapons));
+    memset(rawJunks, 0xff, sizeof(rawJunks));
+    memset(squareData, 0, sizeof(squareData));
+
+    /* A source-format compact SFT with the storage wall at (2,1), east of
+     * the party. The clicked face and the sensor/item cell are all 3. */
+    for (i = 0; i < 9; ++i)
+        squareData[i] = square_for_test(DUNGEON_ELEMENT_CORRIDOR, 0);
+    squareData[7] = square_for_test(
+        DUNGEON_ELEMENT_WALL, DUNGEON_SQUARE_MASK_THING_LIST);
+    dungeon.loaded = 1;
+    dungeon.tilesLoaded = 1;
+    dungeon.header.mapCount = 1;
+    dungeon.header.squareFirstThingCount = 1;
+    dungeon.header.thingCounts[THING_TYPE_SENSOR] = 1;
+    dungeon.header.thingCounts[THING_TYPE_WEAPON] = 1;
+    dungeon.header.thingCounts[THING_TYPE_JUNK] = 1;
+    dungeon.maps = maps;
+    dungeon.tiles = tiles;
+    dungeon.columnsCumulativeSquareFirstThingCount =
+        columnsCumulativeSquareFirstThingCount;
+    dungeon.dungeonColumnCount = 3;
+    maps[0].width = 3;
+    maps[0].height = 3;
+    tiles[0].squareData = squareData;
+    tiles[0].squareCount = 9;
+
+    sensorThing = (unsigned short)((3u << 14) |
+                                   make_thing(THING_TYPE_SENSOR, 0));
+    itemThing = (unsigned short)((3u << 14) |
+        make_thing(thingType, 0));
+    squareFirstThings[0] = sensorThing;
+
+    sensors[0].next = itemThing;
+    sensors[0].sensorType = DM1_SENSOR_WALL_SINGLE_OBJECT_STORAGE_ROTATE;
+    sensors[0].sensorData = (unsigned short)expectedBaseType;
+    sensors[0].effect = DM1_EFFECT_TOGGLE;
+    sensors[0].value = 1;
+    sensors[0].localEffect = 1;
+    sensors[0].ornamentOrdinal = 1;
+    rawSensors[0] = (unsigned char)(itemThing & 0xffu);
+    rawSensors[1] = (unsigned char)(itemThing >> 8);
+    {
+        unsigned short typeData = (unsigned short)(
+            sensors[0].sensorType | (sensors[0].sensorData << 7));
+        unsigned short flags = (unsigned short)(
+            (sensors[0].effect << 3) | (sensors[0].value << 7) |
+            (sensors[0].localEffect << 11) |
+            (sensors[0].ornamentOrdinal << 12));
+        rawSensors[2] = (unsigned char)(typeData & 0xffu);
+        rawSensors[3] = (unsigned char)(typeData >> 8);
+        rawSensors[4] = (unsigned char)(flags & 0xffu);
+        rawSensors[5] = (unsigned char)(flags >> 8);
+        rawSensors[6] = 0;
+        rawSensors[7] = 0;
+    }
+
+    if (thingType == THING_TYPE_WEAPON) {
+        weapons[0].next = THING_ENDOFLIST;
+        weapons[0].type = (unsigned char)objectSubtype;
+        weapons[0].chargeCount = (unsigned char)((properties >> 10) & 0x0fu);
+        weapons[0].doNotDiscard = (unsigned char)((properties >> 7) & 1u);
+        weapons[0].cursed = (unsigned char)((properties >> 8) & 1u);
+        weapons[0].poisoned = (unsigned char)((properties >> 9) & 1u);
+        weapons[0].broken = (unsigned char)((properties >> 14) & 1u);
+        weapons[0].lit = (unsigned char)((properties >> 15) & 1u);
+        rawWeapons[0] = 0xfeu;
+        rawWeapons[1] = 0xffu;
+        rawWeapons[2] = (unsigned char)(properties & 0xffu);
+        rawWeapons[3] = (unsigned char)(properties >> 8);
+        things.weapons = weapons;
+        things.weaponCount = things.thingCounts[THING_TYPE_WEAPON] = 1;
+        things.rawThingData[THING_TYPE_WEAPON] = rawWeapons;
+    } else {
+        junks[0].next = THING_ENDOFLIST;
+        junks[0].type = (unsigned char)objectSubtype;
+        junks[0].chargeCount = (unsigned char)((properties >> 14) & 3u);
+        junks[0].doNotDiscard = (unsigned char)((properties >> 7) & 1u);
+        junks[0].cursed = (unsigned char)((properties >> 8) & 1u);
+        rawJunks[0] = 0xfeu;
+        rawJunks[1] = 0xffu;
+        rawJunks[2] = (unsigned char)(properties & 0xffu);
+        rawJunks[3] = (unsigned char)(properties >> 8);
+        things.junks = junks;
+        things.junkCount = things.thingCounts[THING_TYPE_JUNK] = 1;
+        things.rawThingData[THING_TYPE_JUNK] = rawJunks;
+    }
+    rawProperties = properties;
+    things.loaded = 1;
+    things.squareFirstThings = squareFirstThings;
+    things.squareFirstThingCount = 1;
+    things.sensors = sensors;
+    things.sensorCount = things.thingCounts[THING_TYPE_SENSOR] = 1;
+    things.rawThingData[THING_TYPE_SENSOR] = rawSensors;
+
+    state.sourceKind = M11_GAME_SOURCE_DIRECT_DUNGEON;
+    strcpy(state.sourceId, "dm1");
+    state.world.dungeon = &dungeon;
+    state.world.things = &things;
+    state.world.party.activeChampionIndex = 0;
+    state.world.party.mapIndex = state.world.partyMapIndex = 0;
+    state.world.party.mapX = 1;
+    state.world.party.mapY = 1;
+    state.world.party.direction = 1;
+    state.world.party.champions[0].direction = 1;
+
+    ASSERT_EQ(dm1_v1_dungeon_get_object_type_pc34(&things, itemThing),
+              expectedBaseType,
+              "wall-storage regression resolves the F0032 base type");
+    ASSERT_EQ(M11_GameView_GetObjectIconIndexForThing(&state, itemThing),
+              expectedIcon,
+              "wall-storage regression confirms the distinct F0033 display icon");
+    M11_GameView_Draw(&state, framebuffer, 320, 200);
+    ASSERT_EQ(M11_GameView_GetD1CWallOrnamentZone(&state, &x, &y, &w, &h), 1,
+              "wall-storage regression exposes the rendered ornament click zone");
+    input = M11_GameView_HandlePointer(&state, x + w / 2,
+                                      33 + y + h / 2, 1);
+    ASSERT_EQ(input, M11_GAME_INPUT_REDRAW,
+              "normal C080 pointer click picks up the matching base-type object");
+    ASSERT_EQ(M11_GameView_GetV1LeaderHandThing(&state) & 0x3fffu,
+              itemThing & 0x3fffu,
+              "C013 pickup transfers the exact matching object into leader cursor");
+    ASSERT_EQ(read_u16_le_for_test(
+                  thingType == THING_TYPE_WEAPON ? rawWeapons + 2 : rawJunks + 2),
+              rawProperties,
+              "C013 pickup preserves raw item property bits");
+    {
+        unsigned short current = F0511_DUNGEON_GetSquareFirstThing_Compat(
+            &dungeon, &things, 0, 2, 1);
+        int floorOwnersAfterPickup = 0;
+        int safety = 0;
+        while (current != THING_NONE && current != THING_ENDOFLIST &&
+               safety++ < 8) {
+            if ((current & 0x3fffu) == (itemThing & 0x3fffu))
+                ++floorOwnersAfterPickup;
+            current = F0512_DUNGEON_GetThingNext_Compat(&things, current);
+        }
+        ASSERT_EQ(floorOwnersAfterPickup, 0,
+                  "C013 pickup removes the item from the wall list");
+    }
+    for (i = 0; i < CHAMPION_SLOT_COUNT; ++i) {
+        if ((state.world.party.champions[0].inventory[i] & 0x3fffu) ==
+            (itemThing & 0x3fffu)) ++inventoryOwners;
+    }
+    ASSERT_EQ(inventoryOwners, 0,
+              "C013 pickup transfers ownership to cursor without inventory duplication");
+    inventoryOwners = 0;
+
+    M11_GameView_Draw(&state, framebuffer, 320, 200);
+    input = M11_GameView_HandlePointer(&state, x + w / 2,
+                                      33 + y + h / 2, 1);
+    ASSERT_EQ(input, M11_GAME_INPUT_REDRAW,
+              "normal C080 pointer click stores the cursor item by base type");
+    ASSERT_EQ(M11_GameView_GetV1LeaderHandThing(&state), THING_NONE,
+              "C013 deposit clears the leader cursor");
+    ASSERT_EQ(read_u16_le_for_test(
+                  thingType == THING_TYPE_WEAPON ? rawWeapons + 2 : rawJunks + 2),
+              rawProperties,
+              "C013 deposit preserves raw item property bits");
+    {
+        unsigned short current = F0511_DUNGEON_GetSquareFirstThing_Compat(
+            &dungeon, &things, 0, 2, 1);
+        int safety = 0;
+        while (current != THING_NONE && current != THING_ENDOFLIST &&
+               safety++ < 8) {
+            if ((current & 0x3fffu) == (itemThing & 0x3fffu)) ++floorOwners;
+            current = F0512_DUNGEON_GetThingNext_Compat(&things, current);
+        }
+    }
+    for (i = 0; i < CHAMPION_SLOT_COUNT; ++i) {
+        if ((state.world.party.champions[0].inventory[i] & 0x3fffu) ==
+            (itemThing & 0x3fffu)) ++inventoryOwners;
+    }
+    ASSERT_EQ(floorOwners, 1,
+              "C013 deposit leaves exactly one copy in the wall SFT chain");
+    ASSERT_EQ(inventoryOwners, 0,
+              "C013 deposit leaves no duplicate in champion inventory");
+    if (caseName) fprintf(stderr, "M11_C013_BASE_TYPE_CASE %s complete\n", caseName);
+}
+
+static void test_wall_storage_uses_f0032_with_normal_pointer(void) {
+    test_wall_storage_base_type_pointer_case(
+        THING_TYPE_JUNK, 0, 0x0000u, 0, 1, "compass-direction");
+    test_wall_storage_base_type_pointer_case(
+        THING_TYPE_WEAPON, 5, 0x0405u, 23, 24, "charged-weapon");
+    test_wall_storage_base_type_pointer_case(
+        THING_TYPE_JUNK, 1, 0x4001u, 8, 9, "charged-waterskin");
+}
+
+static void test_normal_throw_wall_impact_preserves_weapon_properties(int compact) {
+    static M11_GameViewState state;
+    struct DungeonDatState_Compat dungeon;
+    struct DungeonMapDesc_Compat maps[1];
+    struct DungeonMapTiles_Compat tiles[1];
+    struct DungeonThings_Compat things;
+    struct DungeonWeapon_Compat weapons[1];
+    unsigned char squareData[4];
+    unsigned short squareFirstThings[4];
+    unsigned short columnBases[4] = {0, 0, 0, 0};
+    unsigned char rawWeaponData[4];
+    unsigned char framebuffer[320 * 200 * 4];
+    unsigned short thrownThing = make_thing(THING_TYPE_WEAPON, 0);
+    unsigned short propertyWord = 0xcf88u; /* DoNotDiscard, cursed, poisoned,
+                                             * three charges, broken, lit. */
+    uint32_t tickBefore;
+    int tries;
+
+    seed_state(&state, 100, 100);
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(maps, 0, sizeof(maps));
+    memset(tiles, 0, sizeof(tiles));
+    memset(&things, 0, sizeof(things));
+    memset(weapons, 0, sizeof(weapons));
+    memset(rawWeaponData, 0, sizeof(rawWeaponData));
+    squareData[0] = square_for_test(DUNGEON_ELEMENT_WALL, 0);
+    for (int i = 1; i < 4; ++i)
+        squareData[i] = square_for_test(DUNGEON_ELEMENT_CORRIDOR, 0);
+    for (int i = 0; i < 4; ++i)
+        squareFirstThings[i] = compact ? THING_NONE : THING_ENDOFLIST;
+    dungeon.loaded = 1;
+    dungeon.header.squareFirstThingCount = 4;
+    dungeon.header.thingCounts[THING_TYPE_WEAPON] = 1;
+    if (compact) {
+        dungeon.columnsCumulativeSquareFirstThingCount = columnBases;
+        dungeon.dungeonColumnCount = 4;
+    }
+    dungeon.header.mapCount = 1;
+    dungeon.maps = maps;
+    dungeon.tiles = tiles;
+    dungeon.tilesLoaded = 1;
+    maps[0].width = 4;
+    maps[0].height = 1;
+    tiles[0].squareData = squareData;
+    tiles[0].squareCount = 4;
+
+    weapons[0].type = 8; /* ReDMCSB C08_WEAPON_DAGGER. */
+    weapons[0].next = THING_ENDOFLIST;
+    weapons[0].doNotDiscard = 1;
+    weapons[0].cursed = 1;
+    weapons[0].poisoned = 1;
+    weapons[0].chargeCount = 3;
+    weapons[0].broken = 1;
+    weapons[0].lit = 1;
+    rawWeaponData[0] = (unsigned char)(THING_ENDOFLIST & 0xffu);
+    rawWeaponData[1] = (unsigned char)(THING_ENDOFLIST >> 8);
+    rawWeaponData[2] = (unsigned char)(propertyWord & 0xffu);
+    rawWeaponData[3] = (unsigned char)(propertyWord >> 8);
+    things.loaded = 1;
+    things.squareFirstThings = squareFirstThings;
+    things.squareFirstThingCount = 4;
+    things.weapons = weapons;
+    things.weaponCount = things.thingCounts[THING_TYPE_WEAPON] = 1;
+    things.rawThingData[THING_TYPE_WEAPON] = rawWeaponData;
+
+    state.world.dungeon = &dungeon;
+    state.world.things = &things;
+    state.world.party.mapIndex = state.world.partyMapIndex = 0;
+    state.world.party.mapX = 3;
+    state.world.party.mapY = 0;
+    state.world.party.direction = 3;
+    state.world.party.champions[0].cell = 0;
+    state.world.party.champions[0].attributes[CHAMPION_ATTR_STRENGTH] = 40;
+    state.world.party.champions[0].maxLoad = 420;
+    state.world.lifecycle.lastCreatureAttackTime = 50;
+    (void)F0730_COMBAT_RngInit_Compat(&state.world.masterRng, 1u);
+    ASSERT_EQ(M11_GameView_SetV1LeaderHandObject(&state, thrownThing), 1,
+              "normal throw fixture places the flagged original dagger in leader cursor");
+    M11_GameView_Draw(&state, framebuffer, 320, 200);
+    tickBefore = state.world.gameTick;
+    ASSERT_EQ(M11_GameView_HandlePointer(&state, 120, 53, 1),
+              M11_GAME_INPUT_REDRAW,
+              "normal C080 pointer input launches the flagged dagger");
+    ASSERT_EQ(M11_GameView_GetProjectileCount(&state), 1,
+              "normal pointer input creates one projectile before impact");
+    ASSERT_EQ(M11_GameView_GetV1LeaderHandThing(&state), THING_NONE,
+              "normal pointer throw removes the real dagger from leader cursor");
+    ASSERT_EQ(state.world.gameTick, tickBefore + 1u,
+              "normal pointer throw consumes its source input phase");
+
+    /* Advance the naturally launched projectile at its scheduled ticks. The
+     * physical west wall is empty: no creature or champion can be hit, so the
+     * original associated weapon should return to the source square unchanged. */
+    for (tries = 0; tries < 32 && M11_GameView_GetProjectileCount(&state) > 0;
+         ++tries) {
+        ++state.world.gameTick;
+        M11_GameView_AdvanceProjectilesOnce(&state);
+    }
+    ASSERT_EQ(M11_GameView_GetProjectileCount(&state), 0,
+              "normally thrown dagger impacts the physical wall");
+    ASSERT_EQ((compact ? F0511_DUNGEON_GetSquareFirstThing_Compat(
+                           &dungeon, &things, 0, 1, 0) : squareFirstThings[1]) &
+                  0x3fffu, thrownThing,
+              "wall impact materializes the same dagger on its source floor square");
+    ASSERT_EQ(read_u16_le_for_test(rawWeaponData + 2), propertyWord,
+              "normal wall impact preserves weapon poison, charge, and protection bits");
+}
+
 static void test_thrown_weapon_wall_impact_materializes_source_square(void) {
     static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
@@ -10996,6 +11333,9 @@ int main(void) {
     test_projectile_empty_party_cell_does_not_hit_champion();
     test_projectile_champion_hit_can_kill_party();
     test_thrown_potion_wall_impact_consumes_potion_thing();
+    test_wall_storage_uses_f0032_with_normal_pointer();
+    test_normal_throw_wall_impact_preserves_weapon_properties(0);
+    test_normal_throw_wall_impact_preserves_weapon_properties(1);
     test_thrown_weapon_wall_impact_materializes_source_square();
     test_thrown_weapon_wall_impact_appends_source_square_raw_tail();
     test_leader_hand_throw_uses_f0328_temporary_action_hand(0);
