@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- `PC34 wall sensors`: preserve each local SET/CLEAR/TOGGLE value and the
+  original order of deferred effects. A local SET now cancels rotation as
+  in F0270/F0271. This fixes the Amalgam being blocked after plasma input.
+
 - `PC34 Zokathra`: allocate through the original F0166/F0165 path. Casting
   no longer overwrites an allocated tail object in a container or a floor
   chain with different cell bits. The final three Junk records remain
@@ -18,8 +22,9 @@
   input. The Arena shortcut, return pit, Danger door and scroll room are
   included. The same route recovers the original Winged Key through both
   passage switches and floor pickup, returns through the original stairs
-  and uses it at the Level14 lock. Square Key, powered Firestaff and the
-  ending remain open.
+  and uses it at the Level14 lock. It then uses the original Square Key,
+  casts Zokathra and exchanges the base Firestaff for the original complete
+  Firestaff through the Amalgam. Return to Chaos and the ending remain open.
 
 - `PC34 projectile ownership`: leave untouched C14 records alone when a
   timeline insertion does not move their C49. Sensor, action, status and

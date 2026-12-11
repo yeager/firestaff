@@ -1195,15 +1195,6 @@ int F0726_SENSOR_ProcessWallClick_Compat(
         if (result.triggered && outList->count < SENSOR_TRIGGER_RESULT_MAX) {
             result.sensorIndex = sIdx;
 
-            /* Track rotation from wall sensors that request it */
-            if (result.isLocal && result.effectKind == SENSOR_EFFECT_ROTATION) {
-                outList->rotationPending = 1;
-                outList->rotationEffect = DM1_EFFECT_TOGGLE;
-                outList->rotationMapX = result.targetMapX;
-                outList->rotationMapY = result.targetMapY;
-                outList->rotationCell = ctx->cell;
-            }
-
             /* Source: F0275 lines ~1429, ~1453, ~1461:
              * Certain wall sensor types also trigger rotation. */
             if (sensorData[sIdx].sensorType == DM1_SENSOR_WALL_CLICK_OBJ_REMOVED_ROTATE ||
@@ -1215,6 +1206,19 @@ int F0726_SENSOR_ProcessWallClick_Compat(
                 outList->rotationMapY = ctx->mapY;
                 outList->rotationCell = localCtx.cell;
                 outList->rotationDeferredUntilAfterResultCount = outList->count + 1;
+            }
+
+            /* ReDMCSB MOVESENS.C F0275:1429-1480 schedules the implicit
+             * C011/C012/C013 TOGGLE before F0272:1195-1196 stores
+             * the sensor's local effect. The last non-XP value wins;
+             * F0271:1122-1126 rotates only CLEAR/TOGGLE, so SET cancels
+             * rotation (notably the Amalgam's C017 plasma consumer). */
+            if (result.isLocal && result.effectKind == SENSOR_EFFECT_ROTATION) {
+                outList->rotationPending = 1;
+                outList->rotationEffect = result.localEffectValue;
+                outList->rotationMapX = result.targetMapX;
+                outList->rotationMapY = result.targetMapY;
+                outList->rotationCell = ctx->cell;
             }
 
             outList->results[outList->count++] = result;

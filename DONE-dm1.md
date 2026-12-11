@@ -7440,3 +7440,35 @@ resource assists and source SDL audio. The alternate Level13 stair `(6,11)`
 was observed to land correctly at `(13,6,9,d1)` in a separate map component;
 it does not lead to the locked passage's approach. Square Key, Amalgam,
 Firestaff completion and the ending remain unverified in a joined replay.
+
+
+### Natural PC34 Amalgam and complete Firestaff
+
+The continuous original-media HoC campaign opens the active C001 bank at
+map13 wall `(18,5)`, collects Ashes `0x285a` and Square Key `0x285e` by
+normal floor pickup, and consumes the key at sensor287 to open Door88.
+At `(24,4,d0)`, a genuine Lo/Zo/Kath/Ra cast creates Zokathra `0x2846`
+(subtype51, F0032 type197) with exactly one ready-hand owner at tick70399.
+The next wall click consumes it and unlinks C017 at tick70400. A second
+click exchanges original Firestaff `0x1467` for the pre-existing complete
+Firestaff `0x1450`, disables once-only C016 and advances to tick70401.
+The complete staff is stowed through inventory input; it and Axe `0x141e`
+are uniquely carried, while the base staff has one wall owner.
+
+This replay exposed an incorrect forced TOGGLE in F0726: C017's local SET
+rotated C000 behind C016, making the exchanger fail its last-sensor gate.
+The fix preserves the actual local effect and the source order: implicit
+C011/C012/C013 TOGGLE precedes the later F0272 local effect. MOVESENS.C
+F0270/F0271 (1085–1150), F0272 (1195–1196) and F0275 (1429–1480/1539)
+define the behavior. Four new regression checks fail before the fix;
+the corrected sensor suite reports 430 passed / 0 failed. A compact-SFT
+M11 fixture separately exercises both pointer clicks with the original
+sensor metadata and verifies the exchange, final rotation, once-only
+disable and unique owners; the full M11 suite reports 1889 passed / 0 failed.
+
+`m11_dm1_pc34_natural_dragon_amalgam_real` requires all prior native route
+flags and the final exchange/ownership evidence. Its 32 route flags match
+the private runner. The passing replay exits0 in217.47 seconds with peak
+RSS41156KiB and source SDL audio. Existing HP/mana and late-stamina assists
+apply. Return to Chaos, Fluxcage/Fuse, ending and normal resource balance
+remain open; C017 raw record retirement is tracked separately in TODO.

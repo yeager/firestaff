@@ -7863,6 +7863,276 @@ static void test_cast_zokathra_spell_materializes_ready_hand_junk(void) {
               "Zokathra cast applies exact F0412 Wizard spell XP");
 }
 
+static void test_amalgam_c016_exchange_after_c017_unlink_compact_sft(void) {
+    static M11_GameViewState state;
+    struct DungeonDatState_Compat dungeon;
+    struct DungeonMapDesc_Compat maps[1];
+    struct DungeonMapTiles_Compat tiles[1];
+    struct DungeonThings_Compat things;
+    struct DungeonSensor_Compat sensors[536];
+    struct DungeonWeapon_Compat weapons[104];
+    struct DungeonJunk_Compat junks[2];
+    unsigned char squareData[9];
+    unsigned short squareFirstThings[1];
+    unsigned short columnsCumulativeSquareFirstThingCount[3] = {0, 0, 1};
+    unsigned char rawSensors[536 * 8];
+    unsigned char rawWeapons[104 * 4];
+    unsigned char rawJunks[2 * 4];
+    unsigned char framebuffer[320 * 200 * 4];
+    const unsigned short c000 = 0x8c93u;
+    const unsigned short c016 = 0x8c92u;
+    const unsigned short c017 = 0x8e17u;
+    const unsigned short completeStaff = 0x9450u;
+    const unsigned short baseStaff = 0x1467u;
+    const unsigned short plasma = 0xa801u;
+    int x, y, w, h;
+    int wallBaseOwners = 0;
+    int wallCompleteOwners = 0;
+    int partyBaseOwners = 0;
+    int partyCompleteOwners = 0;
+    int wallWalk = 0;
+    unsigned short wallThing;
+    M11_GameInputResult input;
+    int i;
+
+    seed_state(&state, 100, 70400);
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(maps, 0, sizeof(maps));
+    memset(tiles, 0, sizeof(tiles));
+    memset(&things, 0, sizeof(things));
+    memset(squareData, 0, sizeof(squareData));
+    memset(squareFirstThings, 0xff, sizeof(squareFirstThings));
+    memset(sensors, 0, sizeof(sensors));
+    memset(rawSensors, 0xff, sizeof(rawSensors));
+    memset(weapons, 0, sizeof(weapons));
+    memset(rawWeapons, 0xff, sizeof(rawWeapons));
+    memset(junks, 0, sizeof(junks));
+    memset(rawJunks, 0xff, sizeof(rawJunks));
+
+    /* A real PC34-style compact SFT: only the wall square has an entry.
+     * The cumulative array is column metadata, not a dense per-square table.
+     * Map storage is column-major, so the north wall is square (1*3 + 1). */
+    for (i = 0; i < 9; ++i)
+        squareData[i] = square_for_test(DUNGEON_ELEMENT_CORRIDOR, 0);
+    squareData[4] = square_for_test(
+        DUNGEON_ELEMENT_WALL, DUNGEON_SQUARE_MASK_THING_LIST);
+    squareFirstThings[0] = c000;
+    dungeon.loaded = 1;
+    dungeon.tilesLoaded = 1;
+    dungeon.header.mapCount = 1;
+    dungeon.header.squareFirstThingCount = 1;
+    dungeon.header.thingCounts[THING_TYPE_SENSOR] = 536;
+    dungeon.header.thingCounts[THING_TYPE_WEAPON] = 104;
+    dungeon.header.thingCounts[THING_TYPE_JUNK] = 2;
+    dungeon.maps = maps;
+    dungeon.tiles = tiles;
+    dungeon.columnsCumulativeSquareFirstThingCount =
+        columnsCumulativeSquareFirstThingCount;
+    dungeon.dungeonColumnCount = 3;
+    maps[0].width = 3;
+    maps[0].height = 3;
+    tiles[0].squareData = squareData;
+    tiles[0].squareCount = 9;
+
+    /* Raw and decoded sensor records agree for the complete Amalgam chain:
+     * inactive C000, once-only C016/data 27, then C017/data 197. All three
+     * are cell 2, the north-facing wall surface seen from party direction 0. */
+    for (i = 0; i < 536; ++i)
+        sensors[i].next = THING_ENDOFLIST;
+    sensors[147].next = c016;
+    sensors[147].onceOnly = 1;
+    sensors[147].effect = 0;
+    sensors[147].value = 1;
+    sensors[147].localEffect = 1;
+    sensors[147].ornamentOrdinal = 8;
+    sensors[146].next = c017;
+    sensors[146].sensorType = 16;
+    sensors[146].sensorData = 27;
+    sensors[146].onceOnly = 1;
+    sensors[146].effect = 0; /* Original sensor effect: SET. */
+    sensors[146].value = 1;
+    sensors[146].localEffect = 1;
+    sensors[146].targetCell = 1;
+    sensors[146].localMultiple = 1;
+    sensors[146].ornamentOrdinal = 9;
+    sensors[535].next = completeStaff;
+    sensors[535].sensorType = 17;
+    sensors[535].sensorData = 197;
+    sensors[535].effect = 0; /* Original sensor effect: SET. */
+    sensors[535].value = 1;
+    sensors[535].localEffect = 1;
+    sensors[535].ornamentOrdinal = 10;
+    for (i = 0; i < 536; ++i) {
+        unsigned char* raw = rawSensors + i * 8;
+        unsigned short typeData = (unsigned short)(
+            sensors[i].sensorType | (sensors[i].sensorData << 7));
+        unsigned short flags = (unsigned short)(
+            (sensors[i].onceOnly << 2) |
+            (sensors[i].effect << 3) |
+            (sensors[i].value << 7) |
+            (sensors[i].localEffect << 11) |
+            (sensors[i].ornamentOrdinal << 12));
+        raw[0] = (unsigned char)(sensors[i].next & 0xffu);
+        raw[1] = (unsigned char)(sensors[i].next >> 8);
+        raw[2] = (unsigned char)(typeData & 0xffu);
+        raw[3] = (unsigned char)(typeData >> 8);
+        raw[4] = (unsigned char)(flags & 0xffu);
+        raw[5] = (unsigned char)(flags >> 8);
+        raw[6] = (unsigned char)(sensors[i].targetCell << 4);
+        raw[7] = 0;
+    }
+
+    /* Weapon 80 is the original complete Firestaff (subtype 45/icon 28);
+     * weapon 103 is the carried base Firestaff (subtype 7/icon 27). */
+    for (i = 0; i < 104; ++i)
+        weapons[i].next = THING_ENDOFLIST;
+    weapons[80].type = 45;
+    weapons[103].type = 7;
+    for (i = 0; i < 104; ++i) {
+        rawWeapons[i * 4] = (unsigned char)(weapons[i].next & 0xffu);
+        rawWeapons[i * 4 + 1] = (unsigned char)(weapons[i].next >> 8);
+        rawWeapons[i * 4 + 2] = weapons[i].type;
+        rawWeapons[i * 4 + 3] = 0;
+    }
+    junks[0].next = THING_ENDOFLIST;
+    junks[1].next = THING_ENDOFLIST;
+    junks[1].type = 51;
+    rawJunks[0] = rawJunks[4] = 0xfeu;
+    rawJunks[1] = rawJunks[5] = 0xffu;
+    rawJunks[6] = 51;
+    rawJunks[7] = 0;
+
+    things.loaded = 1;
+    things.squareFirstThings = squareFirstThings;
+    things.squareFirstThingCount = 1;
+    things.sensors = sensors;
+    things.sensorCount = things.thingCounts[THING_TYPE_SENSOR] = 536;
+    things.weapons = weapons;
+    things.weaponCount = things.thingCounts[THING_TYPE_WEAPON] = 104;
+    things.junks = junks;
+    things.junkCount = things.thingCounts[THING_TYPE_JUNK] = 2;
+    things.rawThingData[THING_TYPE_SENSOR] = rawSensors;
+    things.rawThingData[THING_TYPE_WEAPON] = rawWeapons;
+    things.rawThingData[THING_TYPE_JUNK] = rawJunks;
+
+    state.active = 1;
+    state.sourceKind = M11_GAME_SOURCE_DIRECT_DUNGEON;
+    strcpy(state.sourceId, "dm1");
+    state.world.dungeon = &dungeon;
+    state.world.things = &things;
+    state.world.party.championCount = 1;
+    state.world.party.activeChampionIndex = 0;
+    state.world.party.mapIndex = state.world.partyMapIndex = 0;
+    state.world.party.mapX = 1;
+    state.world.party.mapY = 2;
+    state.world.party.direction = 0;
+    state.world.party.champions[0].direction = 0;
+    state.world.party.champions[0].present = 1;
+    ASSERT_EQ(M11_GameView_SetV1LeaderHandObject(&state, plasma), 1,
+              "synthetic authentic-chain fixture starts with the actual Zokathra icon in leader cursor");
+
+    ASSERT_EQ(F0510_DUNGEON_GetSquareFirstThingIndex_Compat(
+                  &dungeon, 0, 1, 1), 0,
+              "Amalgam wall resolves through the compact column-prefix SFT path");
+    ASSERT_EQ(F0511_DUNGEON_GetSquareFirstThing_Compat(
+                  &dungeon, &things, 0, 1, 1), c000,
+              "compact wall chain begins at original inactive C000 handle");
+    ASSERT_EQ(F0512_DUNGEON_GetThingNext_Compat(&things, c000), c016,
+              "C000 links to the original C016 exchanger");
+    ASSERT_EQ(F0512_DUNGEON_GetThingNext_Compat(&things, c016), c017,
+              "C016 links to the original C017 remover before plasma input");
+    ASSERT_EQ(F0512_DUNGEON_GetThingNext_Compat(&things, c017), completeStaff,
+              "C017 links to the original complete Firestaff");
+    ASSERT_EQ(dm1_v1_dungeon_get_object_type_pc34(&things, baseStaff), 27,
+              "base Firestaff resolves to F0032 icon 27");
+    ASSERT_EQ(dm1_v1_dungeon_get_object_type_pc34(&things, completeStaff), 28,
+              "complete Firestaff resolves to F0032 icon 28");
+    ASSERT_EQ(dm1_v1_dungeon_get_object_type_pc34(&things, plasma), 197,
+              "Zokathra junk resolves to F0032 icon 197");
+
+    M11_GameView_Draw(&state, framebuffer, 320, 200);
+    ASSERT_EQ(M11_GameView_GetD1CWallOrnamentZone(&state, &x, &y, &w, &h), 1,
+              "front north wall exposes its rendered D1C ornament zone");
+    ASSERT_EQ(w > 0 && h > 0, 1,
+              "rendered Amalgam click zone has positive dimensions");
+    input = M11_GameView_HandlePointer(&state, x + w / 2,
+                                      33 + y + h / 2, 1);
+    ASSERT_EQ(input, M11_GAME_INPUT_REDRAW,
+              "normal pointer input consumes plasma through C017 on the north wall");
+    ASSERT_EQ(M11_GameView_GetV1LeaderHandThing(&state), THING_NONE,
+              "C017 consumes the actual cursor-held Zokathra thing");
+    ASSERT_EQ(F0511_DUNGEON_GetSquareFirstThing_Compat(
+                  &dungeon, &things, 0, 1, 1), c000,
+              "C017 unlink preserves the compact wall SFT head");
+    ASSERT_EQ(F0512_DUNGEON_GetThingNext_Compat(&things, c000), c016,
+              "after C017 removal C000 still links directly to C016");
+    ASSERT_EQ(F0512_DUNGEON_GetThingNext_Compat(&things, c016), completeStaff,
+              "after C017 removal C016 still links directly to the complete staff");
+    /* F0275 unlink removes C017 from the live chain. Its detached Next word
+     * is source-owned allocator state, so this regression checks reachability
+     * through the compact wall list rather than imposing a post-unlink value. */
+    ASSERT_EQ(sensors[535].sensorType, 17,
+              "C017's non-once-only source record remains typed after unlink");
+
+    ASSERT_EQ(M11_GameView_SetV1LeaderHandObject(&state, baseStaff), 1,
+              "fixture supplies the original base Firestaff for the second source click");
+    M11_GameView_Draw(&state, framebuffer, 320, 200);
+    ASSERT_EQ(M11_GameView_GetD1CWallOrnamentZone(&state, &x, &y, &w, &h), 1,
+              "Amalgam wall remains rendered after C017 unlink");
+    input = M11_GameView_HandlePointer(&state, x + w / 2,
+                                      33 + y + h / 2, 1);
+    fprintf(stderr,
+            "AMALGAM_C016_POST_C017 input%d cursor%04x C016type%d C016next%04x wallhead%04x tick%u\n",
+            input, M11_GameView_GetV1LeaderHandThing(&state),
+            sensors[146].sensorType,
+            F0512_DUNGEON_GetThingNext_Compat(&things, c016),
+            F0511_DUNGEON_GetSquareFirstThing_Compat(
+                &dungeon, &things, 0, 1, 1), state.world.gameTick);
+    ASSERT_EQ(input, M11_GAME_INPUT_REDRAW,
+              "normal pointer input reaches the C016 exchange after C017 unlink");
+    ASSERT_EQ(M11_GameView_GetV1LeaderHandThing(&state) & 0x3fffu,
+              completeStaff & 0x3fffu,
+              "C016 gives the original wall complete Firestaff to the leader");
+    /* F0271 applies C016's local CLEAR/rotation after the exchange. The
+     * chain rotates from C000->C016 to C016->C000; compare original object
+     * identity separately from its wall-cell bits. */
+    ASSERT_EQ(F0511_DUNGEON_GetSquareFirstThing_Compat(
+                  &dungeon, &things, 0, 1, 1), c016,
+              "C016 local CLEAR rotates its disabled sensor to the wall-chain head");
+    ASSERT_EQ(F0512_DUNGEON_GetThingNext_Compat(&things, c016), c000,
+              "C016 rotation keeps the inactive C000 sensor linked behind it");
+    ASSERT_EQ(sensors[146].sensorType, 0,
+              "once-only C016 disables after its successful exchange");
+    ASSERT_EQ(rawSensors[146 * 8 + 2] & 0x7fu, 0,
+              "C016 disabled type is written back to source raw sensor data");
+    wallThing = F0512_DUNGEON_GetThingNext_Compat(&things, c000);
+    ASSERT_EQ(wallThing & 0x3fffu, baseStaff & 0x3fffu,
+              "original base Firestaff is linked after the rotated sensors");
+    while (wallThing != THING_ENDOFLIST && wallThing != THING_NONE &&
+           wallWalk++ < 8) {
+        if ((wallThing & 0x3fffu) == (baseStaff & 0x3fffu)) ++wallBaseOwners;
+        if ((wallThing & 0x3fffu) == (completeStaff & 0x3fffu)) ++wallCompleteOwners;
+        wallThing = F0512_DUNGEON_GetThingNext_Compat(&things, wallThing);
+    }
+    partyCompleteOwners = ((M11_GameView_GetV1LeaderHandThing(&state) & 0x3fffu) ==
+                           (completeStaff & 0x3fffu));
+    partyBaseOwners = ((M11_GameView_GetV1LeaderHandThing(&state) & 0x3fffu) ==
+                       (baseStaff & 0x3fffu));
+    for (i = 0; i < CHAMPION_SLOT_COUNT; ++i) {
+        unsigned short owned = state.world.party.champions[0].inventory[i];
+        if ((owned & 0x3fffu) == (completeStaff & 0x3fffu)) ++partyCompleteOwners;
+        if ((owned & 0x3fffu) == (baseStaff & 0x3fffu)) ++partyBaseOwners;
+    }
+    ASSERT_EQ(wallBaseOwners, 1,
+              "original base Firestaff has exactly one owner in the wall chain");
+    ASSERT_EQ(wallCompleteOwners, 0,
+              "complete Firestaff is no longer owned by the wall chain");
+    ASSERT_EQ(partyCompleteOwners, 1,
+              "complete Firestaff has exactly one party owner in the leader cursor/inventory");
+    ASSERT_EQ(partyBaseOwners, 0,
+              "original base Firestaff has no duplicate party owner after wall exchange");
+}
+
 static void test_failed_practice_spell_awards_shifted_f0412_xp(void) {
     static M11_GameViewState state;
     struct RngState_Compat expectedRng;
@@ -10739,6 +11009,7 @@ int main(void) {
     test_invoke_projectile_create_failure_halves_action_xp();
     test_cast_potion_spell_mutates_empty_flask();
     test_cast_zokathra_spell_materializes_ready_hand_junk();
+    test_amalgam_c016_exchange_after_c017_unlink_compact_sft();
     test_failed_practice_spell_awards_shifted_f0412_xp();
     test_spellshield_low_mana_halves_disable_and_quarters_xp();
     test_fireshield_low_mana_schedules_c78_failure_tail();

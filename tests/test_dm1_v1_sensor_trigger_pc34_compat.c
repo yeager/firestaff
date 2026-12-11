@@ -2265,6 +2265,51 @@ static void test_process_wall_click(void) {
  *  C011 schedules F0270 at 1429-1454, and F0271 applies the pending
  *  rotation after the full sensor scan at 1549.
  * ---------------------------------------------------------------- */
+static void test_process_wall_click_local_rotation_value(void) {
+    struct SensorOnSquare_Compat sensors[3];
+    struct DungeonSensor_Compat data[3];
+    struct WallSensorContext_Compat ctx;
+    struct SensorTriggerResultList_Compat results;
+    memset(sensors, 0, sizeof(sensors));
+    memset(data, 0, sizeof(data));
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.mapX = 24; ctx.mapY = 3; ctx.cell = 2;
+    ctx.leaderIndex = 0; ctx.leaderHandObjectType = 197;
+    ctx.squareHasObject = 1; ctx.squareObjectType = 28;
+    for (int i = 0; i < 3; ++i) {
+        sensors[i].found = 1; sensors[i].sensorIndex = i;
+        sensors[i].cell = 2;
+    }
+    data[0] = make_sensor(0, 0, DM1_EFFECT_SET, 0, 0, 0, 0, 0, 0, 0, 0);
+    data[1] = make_sensor(16, 27, DM1_EFFECT_SET, 0, 1, 0, 0, 1, 0, 0, 1);
+    data[2] = make_sensor(17, 197, DM1_EFFECT_SET, 0, 0, 0, 0, 1, 0, 0, 0);
+    /* Original Amalgam C000 -> C016 -> C017. F0270 stores the local
+     * effect unchanged; F0271 rotates only for CLEAR/TOGGLE, never SET. */
+    for (int effect = DM1_EFFECT_SET; effect <= DM1_EFFECT_TOGGLE; ++effect) {
+        data[2].localMultiple = effect;
+        F0726_SENSOR_ProcessWallClick_Compat(sensors, 3, data, 3, &ctx, &results);
+        CHECK(results.count == 1 && results.results[0].sensorIndex == 2 &&
+              results.results[0].sensorRemoveFromSquare,
+              "Amalgam C017: only plasma consumer triggers before unlink");
+        CHECK(results.rotationPending && results.rotationEffect == effect,
+              "Amalgam C017: preserve SET/CLEAR/TOGGLE for deferred F0271");
+    }
+    /* F0275 schedules C011's implicit TOGGLE before F0272 dispatches
+     * its local effect. The later SET must overwrite that pending value. */
+    data[1] = make_sensor(11, 197, DM1_EFFECT_SET, 0, 0, 0, 0, 1, 0, 0, 0);
+    F0726_SENSOR_ProcessWallClick_Compat(sensors, 2, data, 2, &ctx, &results);
+    CHECK(results.count == 1 && results.rotationPending &&
+          results.rotationEffect == DM1_EFFECT_SET,
+          "C011: later local SET overrides its implicit TOGGLE");
+    /* Across sensors, the final non-XP F0270 call wins as well. */
+    data[0] = make_sensor(1, 0, DM1_EFFECT_SET, 0, 0, 0, 0, 1, 0, 0, 0);
+    data[0].localMultiple = DM1_EFFECT_TOGGLE;
+    data[1] = data[0]; data[1].localMultiple = DM1_EFFECT_SET;
+    F0726_SENSOR_ProcessWallClick_Compat(sensors, 2, data, 2, &ctx, &results);
+    CHECK(results.count == 2 && results.rotationEffect == DM1_EFFECT_SET,
+          "Wall local effects: final SET cancels an earlier pending rotation");
+}
+
 static void test_process_wall_click_rotation_per_cell_deferred(void) {
     struct SensorOnSquare_Compat sensors[SENSOR_ENUM_CAPACITY];
     struct DungeonSensor_Compat sensorData[2];
@@ -2801,6 +2846,7 @@ int main(void) {
     test_wall_endgame_event();
     test_process_floor_square();
     test_process_wall_click();
+    test_process_wall_click_local_rotation_value();
     test_process_wall_click_rotation_per_cell_deferred();
     test_floor_version_checker();
     test_floor_sensor_edition_policy();

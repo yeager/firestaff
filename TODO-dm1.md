@@ -1370,9 +1370,9 @@ admitted PC34 graphics identities, with runtime mirror retirement and
 queued C24/C14 owner preservation controls (ENDGAME.C:853-875). Complete
 original-media lifetime verification remains open; other editions retain
 their existing cleanup path. Verify Chaos's cage/double-step reaction and real timer processing
-between F0445/F0446 mutations. The C016 Amalgam exchange exists, but the
-natural RA/Master/Winged/Square/Zo Kath Ra/Firestaff/Chaos route and final
-presentation still need a complete original-media replay.
+between F0445/F0446 mutations. The natural HoC route through RA/Master/
+Winged/Square, Zo Kath Ra and the C016 Amalgam exchange now passes. Its
+continuation to Chaos and final presentation still need original-media proof.
 
 PC34 additionally requires its actual edition-specific ending flow:
 F0445 resets the input-wait flags, processes timeline/draw/pending sound,
@@ -6550,28 +6550,37 @@ subsequent run shares real inventory load, crosses the live pits, recovers
 original Master Key `0x2913` and takes the ordinary northern exit to
 Level13. The Ruby variant and the joined HoC-start route now also pass;
 see DONE-dm1.md for their different starting conditions and resource assists.
-Return to Firestaff and the ending remain open.
+Return to Chaos and the ending remain open.
 
 
 ### Continue on the Dragon level and finish the game
+
+Wall-sensor follow-up: compare implicit C011/C012 rotations when HOLD
+resolves a non-trigger condition to CLEAR. Source F0275 only schedules
+C011 after the matching-object predicate and C012 with an empty hand;
+F0726 currently infers that call from the final triggered receipt.
 
 The Zokathra live-tail allocation bug is fixed with baseline-failing and
 post-fix passing regressions (see DONE-dm1.md). Full-pool F0165 recycling
 through live sensor effects still needs integrated evidence; isolated
 discard-policy and allocator tests do not establish that handoff.
 
-The continuous original-PC34 HoC route now reaches Level14 map13
-`(3,9,d1)` at tick70237 after the real return stairs and Winged lock.
-Firestaff `0x1467` and Axe `0x141e` are uniquely carried; Winged Key was
-consumed and target fake wall `(2,9)` opened. See DONE-dm1.md for the
-passing campaign and resource-assistance limits.
+Also verify C017 record retirement: MOVESENS.C F0275:1425 marks the removed
+sensor's Next as FFFF, while M11 currently unlinks it through the generic
+helper, which leaves FFFE. A successful puzzle exchange alone does not
+prove this raw free-record lifecycle.
 
-Continue from that actual state: open the active wall18,5 C001 bank from
-`(17,5,d1)`, collect the Square Key from `(18,8)`, open its original door,
-cast Zokathra and exercise the C017/C016 Amalgam exchange. Then verify the
-return to Lord Chaos, Fluxcage/Fuse and the ending. The inactive C000 at
-`(12,1)` is not evidence for a remote unlock action. Existing focused tests
-do not establish the remaining joined handoffs.
+The continuous original-PC34 HoC route now completes the Dragon-level
+C001 bank, Square Key pickup/lock, genuine Zokathra cast and C017/C016
+Amalgam exchange. Endpoint map13 `(24,4,d0)`, tick70401: complete Firestaff
+`0x1450` and Axe `0x141e` are uniquely carried; base Firestaff `0x1467`
+has one wall owner. See DONE-dm1.md for the passing replay and resource
+assistance limits.
+
+Continue from that actual state: verify the complete-staff possession
+plate, return to Lord Chaos, Fluxcage/Fuse and the ending. The inactive
+C000 at `(12,1)` is not evidence for a remote unlock action. Existing
+focused tests do not establish the remaining joined handoffs.
 
 [PC34 route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md) and
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)

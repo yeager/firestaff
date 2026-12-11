@@ -2,7 +2,7 @@
 
 ## Current status
 
-The continuous Hall-of-Champions campaign now reaches Level14 at runtime map13 `(3,9,d1)`, tick70237, after the Tomb, Winged Key pickup, six downward stairs and Winged lock. The latest original-PC34 replay exits0 in216.07 seconds with peak RSS41176KiB and the existing resource assists. Firestaff `0x1467` and Axe `0x141e` remain uniquely carried; Winged Key is consumed and fake wall `(2,9)` changes from `0xc8` to `0xcc`. Square Key, the Dragon interior, Amalgam exchange and ending remain unverified. Earlier checkpoint timings and scope are recorded in DONE-dm1.md.
+The continuous Hall-of-Champions campaign now completes the Level14 Amalgam at map13 `(24,4,d0)`, tick70401, after the Tomb, Winged/Square locks and a genuine Zokathra cast. The original-PC34 replay exits0 in217.47 seconds, peak RSS41156KiB, with the existing resource assists. Complete Firestaff `0x1450` and Axe `0x141e` are uniquely carried; base Firestaff `0x1467` has one wall owner. Return to Chaos and the ending remain open. Earlier checkpoint timings and scope are recorded in DONE-dm1.md.
 
 The earlier Arena visit is now verified in the same campaign: the party took Skeleton Key `0x28cf` from the original chest, then consumed it through native C003/C004 interactions to open the two Arena shortcut fake walls `(6,20)` and `(10,18)`. On return from Level 13, both walls remained open at the Arena landing `(8,19,d2)`. Native movement reached the real party-entry plate at `(14,20)`, which toggled the final stair pit `(13,20)` from `0x58` to `0x50`; the party then used the original stair `(12,20)` and arrived in the Tomb at `(27,26,d1)`.
 
@@ -111,16 +111,28 @@ The following raw records are decoded from the original PC34 data; none of these
 
 | Step | PC34 record and location | Source-plan interaction |
 |---|---|---|
-| Square Key | `0x285e`, Junk index 94, subtype 12, F0032 item type 179; floor at `(18,8)`, before Ashes `0x285a` (Junk subtype 4) | Approach from `(18,7,d2)` and pick up the actual Square Key, then use it at the Dragon-side door. The pickup and lock use remain untested. |
-| Square-Key door | sensor `0x8d1f`, index 287, wall `(23,8)`, C004 / data 179, SET, once-only; target door `(24,8)`, target byte `0x9c` | Approach `(23,9,d0)` facing north. Verify actual key consumption and door state change in the game. |
-| Amalgam wall chain | At `(24,3)`: `0x8c93` C000 → `0x8c92` C016 / data 27 / SET / once-only / local-only / target cell 1 → `0x8e17` C017 / data 197 / SET / `onceOnly=0` / local-only / target cell 0 | This is the raw sensor order and metadata, not a proven two-click recipe. Confirm C000/C016/C017 runtime semantics, exact object exchange, and rendered input order against PC34 before encoding a native route. |
-| Initial and complete Firestaff records | Original incomplete Firestaff `0x1467`, subtype 7, F0032 item type 27; separate complete-form item `0x9450`, weapon index 80, subtype 45, F0032 item type 28 | The complete form exists as a distinct source item. No native puzzle completion or conversion from the incomplete form to the complete one has been verified. |
-| Zo Kath Ra output | Junk subtype 51 / F0032 item type 197 is absent from the initial map contents; successful `OTHER_ZOKATHRA` dispatch reaches `memory_tick_orchestrator_pc34_compat.c` around line 18773 and the materializer helper around lines 2724–2760 | Runtime materialization is implemented; `test_m11_action_stamina_runtime_pc34_compat.c` around line 7705 verifies the raw subtype and ready-hand/floor-drop outcomes. Original Level 14 casting, ownership in that route and subsequent Amalgam exchanges remain unverified. Any proposed two-click plasma/Firestaff sequence is still a source hypothesis until a genuine cast and each native exchange are observed. |
+| Square Key | `0x285e`, Junk index 94, subtype 12, F0032 item type 179; floor at `(18,8)`, before Ashes `0x285a` (Junk subtype 4) | Approach from `(18,7,d2)` and pick up the actual Square Key, then use it at the Dragon-side door. The joined replay picks up the key normally and consumes it at sensor287. |
+| Square-Key door | sensor `0x8d1f`, index 287, wall `(23,8)`, C004 / data 179, SET, once-only; target door `(24,8)`, target byte `0x9c` | Approach `(23,9,d0)` facing north. The native lock consumes `0x285e` and opens Door88 at tick70377. |
+| Amalgam wall chain | At `(24,3)`: `0x8c93` C000 → `0x8c92` C016 / data 27 / SET / once-only / local-only / target cell 1 → `0x8e17` C017 / data 197 / SET / `onceOnly=0` / local-only / target cell 0 | Native input consumes genuine Zokathra through C017 at tick70400, then exchanges the actual base staff through C016 at tick70401. Local SET preserves the post-C017 list order. |
+| Initial and complete Firestaff records | Original incomplete Firestaff `0x1467`, subtype 7, F0032 item type 27; separate complete-form item `0x9450`, weapon index 80, subtype 45, F0032 item type 28 | The native C016 exchange transfers the distinct original complete item to the party and the original base item to the wall; each retains one owner. |
+| Zo Kath Ra output | Junk subtype 51 / F0032 item type 197 is absent from the initial map contents; successful `OTHER_ZOKATHRA` dispatch reaches `memory_tick_orchestrator_pc34_compat.c` around line 18773 and the materializer helper around lines 2724–2760 | The joined replay casts the four runes normally, verifies the source emission, raw subtype and unique ready-hand owner, then consumes the created plasma at the Amalgam. Focused M11/orchestrator tests separately cover allocation and placement. |
 
-DMWeb describes casting Zo Kath Ra and putting the plasma into the Amalgam, then putting the Firestaff in to receive the upgraded Firestaff. This walkthrough is a source reference for intended order only; the raw PC34 chain above and the actual engine/UI handoffs still need an original-media run. Greatstone's Amiga map is edition-level corroboration, not a substitute for PC34 runtime evidence.
+DMWeb describes casting Zo Kath Ra and putting the plasma into the Amalgam, then putting the Firestaff in to receive the upgraded Firestaff. Greatstone's Amiga map is edition-level corroboration, not a substitute for PC34 runtime evidence.
+
+The subsequent HoC-start original-PC34 replay verifies the active C001 bank,
+Ashes/Square Key floor pickup and Square Key door, then reaches `(24,4,d0)`.
+A genuine Lo/Zo/Kath/Ra cast creates Thing `0x2846` (Junk subtype51,
+F0032 type197, one ready-hand owner) at tick70399. A rendered wall click
+consumes it and unlinks C017 at tick70400. The corrected F0726 preserves
+C017's local SET, so the remaining chain stays C000 → C016 → complete
+Firestaff. The next click exchanges base `0x1467` for complete `0x9450`
+(same object identity as `0x1450`) and disables C016 at tick70401. The
+complete staff is stowed normally, the base staff has one wall owner and
+the Axe remains uniquely carried. Return to Chaos and the ending remain
+unverified.
 
 ## Source interpretation and remaining work
 
 ReDMCSB `DEFS.H` identifies wall sensor type 4 as `C004_CLICK_WITH_SPECIFIC_OBJECT_REMOVED`; the shared sensor record stores type/data separately from target coordinates and target cell. Require native key removal and the remote door/fake-wall mutation for each lock. Firestaff's decoder evidence is in [the sensor audit](../dm1-v1-dungeon-audit/dungeon_sensors.md); original visible wall interaction follows the rendered viewport input route audited in [the input-route report](../reports/dm1-v1-original-input-route-redmcsb-audit-2026-05-05.md).
 
-Continue from the verified Level 14 entrance corridor at runtime map 13 `(3,9,d1)`, preserving the actual pose, inventory and groups. The other Level 13 stair landing `(6,9,d1)` is a separate component; do not assume it reaches the tested corridor. The Square Key route, Dragon interior, Zo Kath Ra/Power Gem exchange, Firestaff upgrade and ending remain source-only or unverified against original PC34 media; keep each as a separate guarded native checkpoint.
+Continue from the verified Level 14 entrance corridor at runtime map 13 `(3,9,d1)`, preserving the actual pose, inventory and groups. The other Level 13 stair landing `(6,9,d1)` is a separate component; do not assume it reaches the tested corridor. The Square Key route, Dragon interior, Zo Kath Ra and Amalgam Firestaff exchange now pass in that joined replay. Continue from the actual complete-staff state to verify the return to Chaos and the ending.
