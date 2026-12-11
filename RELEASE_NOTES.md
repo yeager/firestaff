@@ -2,6 +2,12 @@
 
 ## User-facing changes
 
+- `PC34 queued projectile impacts`: authenticate physical owners before
+  collision processing, preserve explosion events during projectile retirement
+  and stop native input clocks on dispatch faults. Forty-one selected
+  regressions pass. Ordinary M11 still uses the compact queue; these component
+  checks do not establish native campaign parity.
+
 - `PC34 projectile timeline`: add opt-in physical C48/C49 dispatch with
   authenticated current-owner checkpoints, source C25 publication and exact
   slot-reuse protection. Failed flight linking restores the EVENT, heap,

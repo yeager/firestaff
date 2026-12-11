@@ -6597,17 +6597,54 @@ The active M11 scheduler still lacks physical EVENT-slot/C4 heap history.
 The explicit helper/backend now preserves MEDIA707 ordering, physical merges
 and LIFO reuse. Native F0212 birth and C11 lifecycle component tests pass.
 Current F0219 physical dispatch, checkpointed transitions and C25 slot reuse
-now pass constructed runtime tests. Migrate still-queued F0218 impacts and
-remaining producers/consumers, propagate native dispatch faults at input-phase
-boundaries, then bind the pool before the first admitted PC34 event.
-Audit the runtime projectile projection bound against source C14 capacities;
-current component tests use low source indices.
+now pass constructed runtime tests. Still-queued F0266/F0218 ownership,
+source/destination group impacts and input-phase fault/clock gates also pass.
+Migrate remaining producers/consumers, then bind the pool before the first
+admitted PC34 event. Extend the runtime projectile projection beyond 60:
+original new-game allocation adds 60 to the initial C14 count (up to 1024),
+so a custom dungeon with one initially free C14 has 61 allocatable records.
+The factory DOS campaign has zero initial C14 records and therefore 60.
+Original execution of the custom-dungeon counterexample remains unverified.
+Also extend the explosion runtime projection: EXPLOSION_LIST_CAPACITY is 32,
+while the factory fresh PC34 C15 pool expands to 50. A campaign that never
+fills those records does not establish source allocation parity. Audit the
+512-record native EVENT storage against permitted expanded custom counts;
+never silently clamp source pools or restrict admission to the factory dungeon.
 See [native timeline integration](docs/dm1/dm1_pc34_native_timeline_integration.md).
 A corrected standalone helper alone does not close this runtime gap.
 
 - Audit source-derived capacities for other editions and deferred save
   imports separately. The current binding covers ordinary PC34 new games;
   legacy import/export remains256.
+
+#### Full C14 allocation, reclamation and physical fallback
+
+Implement Firestaff's missing source exhaustion path. ReDMCSB 2021
+`DUNGEON.C F0166:2122–2129` calls F0165 when no free C14 remains;
+F0165 can retire a distant projectile and return its row. Only if allocation
+still returns `THING_NONE` does `PROJEXPL.C F0212:62–69` use F0267 to drop a
+physical associated Thing at the launch square/cell; Fontanel explosion
+Things are not dropped. These paths already exist in ReDMCSB. Firestaff's
+`dm1_v1_c14_pool_reserve_pc34` returns directly on a full pool, while PC34
+throw/shoot callers retain hand objects and physical launchers have no
+corresponding fallback after unlink/allocation. The separate S12E zero-table
+throw behavior does not establish I34 parity.
+
+Distinguish confirmed C14 exhaustion after reclamation from timeline-full,
+corrupt-owner and failed-link/publication rejection. Those failures must not
+fabricate a floor drop. Existing native-birth full-pool tests use magical
+`FF83`; they do not prove physical fallback or F0165 reclamation. Add actual
+physical throw/shoot/launcher exhaustion coverage while retaining atomic
+timeline/corrupt-owner rejection checks.
+
+Reclamation needs its own authenticated transaction: F0165:2019–2028 deletes
+the queued EVENT first, unlinks C14, then calls F0215 and returns the row.
+That is different from F0218 impact retirement, which deletes the EVENT last.
+Do not fabricate an impact checkpoint for reclamation. Carry explicit outcomes
+for free/reclaimed reservation, exhaustion after the source scan, admission
+rejection and terminal fault; distinguish projectile creation, physical floor
+drop and omitted Fontanel in callers. A full EVENT pool before reclamation may
+become non-full when F0214 removes the reclaimed projectile's event.
 
 ### Broad M11 probe baseline (2026-12-11)
 

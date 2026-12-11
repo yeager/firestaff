@@ -91,8 +91,10 @@ Recent verified DM1 work includes:
   See [ending evidence and limits](docs/dm1/f0446_native_runtime_updates.md).
 
 An opt-in PC34 timeline backend now passes constructed tests for physical
-projectile dispatch, C25 slot reuse, C11 timing and failure rollback. Ordinary
-M11 still uses the compact scheduler; native startup and full campaign parity
+projectile dispatch, still-queued impacts during group movement, C25 slot
+reuse, C11 timing, failure rollback and input fault/clock gates. Forty-one
+selected regressions pass. Ordinary M11 still uses the compact scheduler;
+native startup, custom-dungeon capacity handling and full campaign parity
 remain open. See [integration evidence and gaps](docs/dm1/dm1_pc34_native_timeline_integration.md).
 
 Source-backed off-party movement uses edition-specific timing, bounded

@@ -49,9 +49,37 @@ All 38 selected timeline/C14/C25/F0248/group/C11/tick regressions pass on TRV2;
 the existing F0209 terrain executable also passes. The new broad comparison
 reports 485/631 passed, 31 skips and 115 failures. Its sole changed invariant
 is the corrected `INV_GV_07M` source-audio assertion; no engine behavior was
-changed to satisfy it. Native queued F0218 impact ownership, remaining event
-families, startup admission, main-loop fault propagation and an asserted-native
-original campaign remain open. Ordinary M11 still uses the compact backend.
+changed to satisfy it. At that checkpoint, queued F0218 ownership and main-loop fault propagation
+were still open; the following section records subsequent component coverage.
+Remaining event families, startup admission and an asserted-native original
+campaign remain open. Ordinary M11 still uses the compact backend.
+
+### Still-queued projectile impacts and input boundaries
+
+F0266 validates native C48/C49 physical ownership before collision RNG. Its
+queued checkpoint requires the frozen EVENT/payload to remain occupied, unlike
+the current-event checkpoint, whose slot has already been freed. F0215 runs
+before deletion of the still-queued EVENT; F0214 removes that exact owner only
+after retirement. Source/destination group impacts retain the original stale
+C14.EventIndex and preserve new C25 owners. C48 whole-square skipping and an
+already-full C15 pool are covered through actual source-shaped runtime calls.
+
+Floor append/unlink/rollback operations snapshot only active checkpoints and
+accept precisely the authenticated Next transition. The legacy backend needs
+no checkpoint allocation. Hashing and reentrant dispatch reject unfinished
+queued transactions. Input gates reject latched faults before forced RNG,
+damage and callbacks; end-of-input validates the projectile census before
+advancing the native queue and world clocks together. A malformed future owner
+cannot advance time, but this is not proof that arbitrary earlier input
+preludes are read-only when discovering that malformed owner.
+
+All 41 selected registered regressions plus the existing terrain executable
+pass. A fresh public-source-only ASan/UBSan build passes all three current and
+queued projectile tests with leak detection and halt-on-error enabled.
+The fresh broad candidate output is byte-identical to the preceding
+current-dispatch candidate (485/631, 31 skips, 115 failures). Ordinary M11 still
+uses the compact backend. No asserted-native original-media campaign or native
+save representation has been verified.
 
 ### Initial broad-probe failure triage
 
@@ -120,6 +148,46 @@ These are additional live-backend requirements. Component API work that
 rejects merges transactionally is an intermediate step, not an admitted
 replacement for the original scheduler.
 
+## C14 capacity: campaign evidence and custom-dungeon gap
+
+Sixty is a source new-game addition, not a universal projectile limit.
+ReDMCSB 2021 `DUNGEON.C G0236:62–78`, under the I34E/I34M source branch,
+sets `AdditionalThingCounts[14]` to 60. `LOADSAVE.C F0434:2044–2072`
+reads the initial header count and, for a new game, allocates
+`min(1024, initialCount + 60)` C14 records. It reads the initial records and
+initializes the additional records' Next words to `THING_NONE`.
+`DUNGEON.C F0166:2102–2122` scans the complete expanded header count;
+it does not impose a separate limit of 60. `DEFS.H:400,997` provides a
+ten-bit THING index and 16-bit header counts.
+
+A bounded, read-only inspection of the original English DOS dungeon,
+MD5 `766450c940651fc021c92fe5d0d0b3a6`, verified 14 maps and initial
+C14/C15 counts of zero. Its initial group count is 182. The source additions
+therefore yield 257 groups, 60 projectiles and 50 explosions, giving the
+source new-game EVENT capacity `100 + 257 + 60 + 50 = 467`. No game-data
+file was extracted or transferred for this inspection.
+
+A custom dungeon containing one initial **free** C14 record with
+`Next = THING_NONE`, with otherwise equivalent valid counts and checksums,
+is a static source counterexample: F0434 expands it to 61 free C14 records
+and an EVENT capacity of 468; F0166 can allocate ordinal 60. This does not
+require an initial active projectile without an EVENT. Save loading bypasses
+the new-game addition and reads the saved header count instead. The custom
+counterexample has not been executed in an original binary, and a separate
+I34M program-profile runtime check remains unverified.
+
+Firestaff's `PROJECTILE_LIST_CAPACITY = 60` is therefore sufficient for the
+verified factory campaign pool, but remains a native-admission/parity gap for
+such custom data. Do not describe that host projection bound as a universal
+source limit or silently truncate an admitted larger C14 pool.
+
+The explosion projection also needs a capacity audit: the host
+`EXPLOSION_LIST_CAPACITY` is 32, while the factory fresh PC34 C15 pool has 50
+records. Native EVENT storage is currently 512. Neither host limit is a
+universal source limit; an admitted campaign staying below it cannot prove
+exhaustion parity. Expand the representations and verify source allocation
+and reclamation instead of silently clamping custom dungeons.
+
 ## Runtime representation
 
 Use one active source pool and C4 heap with a host payload sidecar indexed by
@@ -177,14 +245,15 @@ continued flight re-adds it and stores F0238's returned slot in C14.EventIndex
 C14 still retains that old index. The active-world census now uses a
 world-owned, by-value current-event receipt, not a requirement that the old
 pool slot remain empty or still contain C49. An arbitrary FFFF index never
-authenticates an orphan. This covers the current popped owner; the separate
-still-queued F0218 impact path has not yet been migrated.
+authenticates an orphan. The separate
+still-queued F0218 impact path now uses its own per-owner checkpoint array;
+its EVENT remains occupied until F0214 removes it after F0215.
 
 Keep the two impact call paths distinct. F0219 calls F0217 directly and
 returns on impact; it does not call F0214 to delete the already-extracted
 EVENT again. F0218 handles an externally struck, still-queued projectile and
 calls F0214 to delete that projectile's queued EVENT. The host's shared
-impact helper must preserve this distinction when migrated. Do not introduce
+impact helper preserves this distinction in the opt-in native path. Do not introduce
 a second deletion of a reused slot or describe such a host-only deletion as
 original behavior. Clear the current-event receipt in a common dispatcher
 epilogue after every handler exit, and reject a queued duplicate owner.
@@ -208,6 +277,48 @@ profile and initialize the source pool after dungeon header expansion but
 before the first F0195 producer. The selected graphics/program hash is the
 profile evidence; a missing hash is not permission to infer native ordering
 from IMG3 or byte order. The existing other-edition loaders remain separate.
+
+The current fresh-pool F0506 expansion in M11 also runs after F0195. Move
+that expansion to the admitted fresh-load boundary before calculating native
+EVENT capacity; do not add fresh counts twice. For loose files, authenticate
+the graphics bytes actually consumed before native initialization rather than
+trusting a selected specification string. The existing virtual-byte and loose
+file authentication paths must converge on the same admitted program profile.
+
+### Producer and consumer readiness
+
+F0195's bootstrap is supported by the native group bridge: it visits the
+party map in source square order, performs F0181/F0183, then calls
+`orch_schedule_generated_group_wandering_event_compat`. The native branch of
+`orch_schedule_group_wander_with_c14_indices_compat` publishes one C37 per
+group at GameTime+1, with source priority and C.Ticks=0. F0183/F0179's startup
+sounds are mode1 requests, not additional C20 events. See ReDMCSB 2021
+`GROUP.C F0180:328-338`, `F0183:414-447` and `F0195:1115-1127`.
+
+This does not make subsequent group activity ready. Direct compact scheduling
+remains in `F0180_DM1_GROUP_StartWanderingOnLoadedChain_Compat`,
+`orch_f0209_begin_attack_compat` and `F0401_DM1_GROUP_CommitFrightened_Compat`.
+Those staged F0180/F0209 transitions must use native physical operations too.
+The generic `F0890i_ORCH_ScheduleEventWithC14Rebase_Compat` still calls F0721,
+which rejects native queues. Its live door/square C01/C02/C05-C10, C13,
+C24, C60/C61/C65 and C70/status callers therefore need explicit source-event
+packing and ownership rules. C11, C20, C25 and C48/C49 component bridges do
+not provide a generic conversion for those families. C12's source producer
+and in-place replacement semantics also require an explicit runtime audit.
+
+Consumers also need source-controlled removal and replacement: for example,
+`m11_unpoison_champion_f0323` still compacts C75 payloads, and
+`m11_source_frame_timeline_prelude` dispatches C13 through a separate prelude
+rather than the actual native heap root. Audit remaining activeCount-indexed
+scans; preserve each original F0236 update versus F0237/F0238 replacement.
+
+Before enabling ordinary boot, pass the profile authenticated from the
+graphics bytes actually consumed into both F0882 load paths, reserve the
+fresh pools with F0506 before the first producer, and initialize native EVENT
+capacity from those expanded C04/C14/C15 counts. An explicit custom dungeon
+with the same admitted program profile must not require the factory dungeon
+MD5. Startup tests must assert native C37 slot/heap history from that first
+F0195 call, then exercise the remaining source producers and consumers.
 
 ## Admission and verification
 

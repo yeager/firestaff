@@ -1,3 +1,29 @@
+## Native queued-projectile impact ownership (2026-12-11)
+
+F0266 now authenticates still-queued C48/C49 owners against physical EVENT,
+raw/decoded C14, live runtime and floor links before collision RNG or mutation.
+Queued impact checkpoints remain distinct from the current popped event.
+F0215 retires the projectile while its EVENT is still occupied; F0214 then
+removes that exact event. Actual F0267 group-move tests verify source and
+destination impacts, C48 whole-square skipping, C25 slot reuse and exhaustion
+of the C15 pool without damaging an existing explosion.
+
+World-aware floor-link transactions preserve authenticated C14.Next changes
+and restore active checkpoints on rollback. Native input boundaries stop on
+latched faults and active transactions. Successful native empty ticks advance
+world, timeline and EVENT-pool clocks together; malformed future projectile
+owners reject the end-of-input clock advance. This does not claim that an
+arbitrary input prelude is read-only before discovering a malformed future owner.
+
+All 41 selected registered regressions and the existing F0209 terrain executable
+pass on TRV2. A fresh public-source-only ASan/UBSan build also passes the three
+current/queued projectile tests with leak detection and halt-on-error enabled.
+The broad M11 candidate output is byte-identical to the preceding
+current-projectile batch: 485/631 passed, 31 skipped, 115 existing failures.
+These are constructed component/runtime tests. Ordinary M11 admission,
+remaining event families, larger custom-dungeon C14 capacities and an
+asserted-native original-media campaign remain open.
+
 ## Native current-projectile dispatch and C25 slot reuse (2026-12-11)
 
 The opt-in F0887/F0219 path now uses physical C4 extraction and a by-value

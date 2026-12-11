@@ -330,19 +330,27 @@ enum DM1G0380RuntimePhase {
 /* TIMELINE.C F0239 frees the physical EVENT before F0261 dispatches its
  * copied value. C14.EventIndex stays unchanged until F0219 requeues it.
  * This by-value receipt authenticates that one temporarily unqueued owner;
- * it must never be reconstructed from a vacant slot or an FFFF index. */
+ * it must never be reconstructed from a vacant slot or an FFFF index.
+ * Queued F0218 impacts use the same checkpoint layout in a separate array;
+ * their source EVENT must remain present until the explicit F0214 delete. */
 enum DM1CurrentProjectileEventPhasePc34_Compat {
     DM1_CURRENT_PROJECTILE_EVENT_NONE = 0,
     DM1_CURRENT_PROJECTILE_EVENT_POPPED = 1,
     DM1_CURRENT_PROJECTILE_EVENT_RETIRING = 2,
     DM1_CURRENT_PROJECTILE_EVENT_CONSUMED = 3
 };
-struct DM1CurrentProjectileEventPc34_Compat {
+enum DM1QueuedProjectileImpactPhasePc34_Compat {
+    DM1_QUEUED_PROJECTILE_IMPACT_NONE = DM1_CURRENT_PROJECTILE_EVENT_NONE,
+    DM1_QUEUED_PROJECTILE_IMPACT_LINKED = DM1_CURRENT_PROJECTILE_EVENT_POPPED,
+    DM1_QUEUED_PROJECTILE_IMPACT_RETIRING = DM1_CURRENT_PROJECTILE_EVENT_RETIRING,
+    DM1_QUEUED_PROJECTILE_IMPACT_FREED = DM1_CURRENT_PROJECTILE_EVENT_CONSUMED
+};
+struct DM1ProjectileEventReceiptPc34_Compat {
     int32_t phase;
     int32_t physicalSlot;
     int32_t projectileIndex;
-    struct DM1_Event_V1 poppedSource;
-    struct TimelineEvent_Compat poppedPayload;
+    struct DM1_Event_V1 sourceEvent;
+    struct TimelineEvent_Compat eventPayload;
     struct DungeonProjectile_Compat acceptedOwner;
     struct ProjectileInstance_Compat acceptedLive;
     unsigned char acceptedRaw[8];
@@ -351,7 +359,10 @@ struct GameWorld_Compat {
     /* ---- Orchestrator scalars (mirror GAMELOOP.C globals) ---- */
     /* Public boundary: GameTime of the OPEN F0380 input phase. */
     uint32_t gameTick;
-    struct DM1CurrentProjectileEventPc34_Compat pc34CurrentProjectileEvent;
+    struct DM1ProjectileEventReceiptPc34_Compat pc34CurrentProjectileEvent;
+    /* Still-queued F0218 owners retain their EVENT until F0214. This bound
+     * is the admitted runtime projection, not a claim about all editions. */
+    struct DM1ProjectileEventReceiptPc34_Compat pc34QueuedProjectileImpacts[PROJECTILE_LIST_CAPACITY];
     int32_t pc34NativeTimelineFault; /* terminal native handler failure; no legacy fallback */
     int32_t  partyDead;
     int32_t  gameWon;

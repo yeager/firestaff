@@ -322,7 +322,7 @@ static int test_failed_native_flight_relink_restores_pop(void)
     struct TickResult_Compat result;
     struct DM1_Event_V1 c20, otherSource, afterSource;
     struct TimelineEvent_Compat c20Payload, otherPayload, afterPayload;
-    static const struct DM1CurrentProjectileEventPc34_Compat noCurrent = {0};
+    static const struct DM1ProjectileEventReceiptPc34_Compat noCurrent = {0};
     static Fixture before;
     const unsigned short firstThing = (THING_TYPE_PROJECTILE << 10) | (1u << 14);
     const unsigned short secondThing = firstThing | 1u;
