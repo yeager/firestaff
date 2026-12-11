@@ -473,6 +473,10 @@ Some tests need original game data and skip when that corpus is not present.
 For the reproducible DM1 → CSB → DM2 workflow, evidence requirements and
 media/build separation, see the [campaign test procedure](docs/testing/campaign_parity_procedure.md).
 
+The approved [DM1 Modern design](docs/design/DM1_MODERN_APPROACH.md) records
+the exploration, inventory and optional map/journal target and its implementation
+stages. These are design requirements, not completed runtime features.
+
 ## How the project is built
 
 The launcher selects a game and its verified data. The game layer then owns

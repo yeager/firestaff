@@ -1,3 +1,13 @@
+## Approved Modern presentation target (2026-12-11)
+
+Implement the approved [DM1 Modern design](docs/design/DM1_MODERN_APPROACH.md)
+after the gameplay foundation: exploration/combat, inventory/containers and
+optional map/journal. The plan distinguishes the final detailed viewport from
+an initial UI prototype, source-owned rules from Custom variants, and actual
+rendering from inert V2 interfaces. The user approved the mockups as the visual
+target; no Modern implementation or full visual coverage is claimed.
+DM1 playability and parity remain first, then CSB and DM2.
+
 ## Current natural PC34 continuation (2026-12-08)
 
 The current working-branch natural DOS PC34 input replay exits 0 after reaching
