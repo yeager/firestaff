@@ -1,3 +1,29 @@
+## Native PC34 Fluxcage creation and expiry components (2026-12-11)
+
+F0224 now creates real cell0 C15/C24 owners with source T+100 expiry. M11
+profile checks precede source action costs, while legitimate wall/stair/raw-full
+no-ops retain those costs. Actual complete-Firestaff pointer input selects the
+offered Fluxcage row and verifies publication, time, stamina and ownership.
+
+F0261 now distinguishes ordinary unlink/free from GameWon consumption, which
+retains the field. Durable consumed-owner receipts support physical EVENT-slot
+reuse, stable hash/clone, later F0267 movement and unrelated floor Next changes.
+The old M11 frontend fails the same indexed-action oracle against the current
+core, while the corrected frontend passes; this is explicitly a hybrid control.
+Four-direction/exactly-two-other-cages Chaos reactions use genuine F0195/CM3
+producers. Raw/source identity is tested independently from runtime slot index.
+
+The final cohort has 59 passes and one media skip among 60 registered cases,
+plus standalone terrain. The skipped compact original-data altar route passes
+locally in 10.14 seconds. Ten focused ASan/UBSan tests pass with leak detection
+and halt-on-error. The broader probe remains 485 passes, 115 existing failures
+and 31 asset skips, byte-identical to the preceding source snapshot.
+
+These are constructed component/input results. Moved C24 expiry without
+GameWon still rejects before the unsupported BUG0_23 transition. Runtime32 C15
+pressure, remaining event families, native startup and a new full campaign
+remain open. See [integration evidence](docs/dm1/dm1_pc34_native_timeline_integration.md).
+
 ## Native PC34 damage-hide and Vi altar components (2026-12-11)
 
 F0889 now produces source-timed C12 damage-hide events at open T, with

@@ -148,9 +148,62 @@ same corpus, environment, stack and dummy transport: 485 passes, 115 existing
 failures and 31 asset skips. That comparison is not a full-suite or campaign
 PASS. Original-world exports reject native pools because compact scans cannot
 preserve physical EVENT/free-list history; compact export controls still pass.
-Native save support remains deferred. Ordinary M11 is still compact, and fresh
-native C24, other event families, expanded capacities, pre-F0195 admission and
-an asserted-native full campaign remain open.
+Native save support remains deferred. Ordinary M11 is still compact. The
+following section records subsequent native C24 component work; remaining
+families, expanded capacities, pre-F0195 admission and an asserted-native full
+campaign remain open.
+
+### Fresh Fluxcages and GameWon consumption
+
+The native F0224 path now allocates a real zeroed C15, links its cell0 Thing,
+sets Type50 and publishes C24 at current T+100 with the exact source Thing in
+C.Slot. It does not substitute a C25 lifetime, F0213 sound or host-only effect.
+Source wall/stair and genuinely exhausted raw-C15 cases are no-ops, including
+when the EVENT pool is full. A free raw C15 with a full runtime32 projection
+is still a terminal port limit, not source exhaustion. Admitted M11 F0407
+keeps the legitimate no-op's source action costs and stops on integration
+failure. Unknown profiles are rejected before those costs.
+
+The source action is exercised both through the indexed production entry and
+through public pointer input: a real raw/typed complete Firestaff exposes its
+source [27,43,35] action set, and choosing Fluxcage publishes the C24 with paid
+stamina, cooldown, GT progression and unchanged staff ownership. This fixture
+uses constructed source records and the existing PC action tables, not a
+seeded offered-action list or a renderer callback.
+
+Normal F0261 expiry pops the exact physical EVENT, unlinks its C15, sets only
+its raw/typed Next to FFFF and releases the host projection. When GameWon is
+true the original source instead consumes C24 without unlinking or freeing
+the field. That transition now mints a durable consumed-owner receipt from
+the actual pop, preserving the C15/live/floor state. A consumed physical slot
+may be reused by an unrelated event. Hashing, cloning, input boundaries and
+later actual F0267 movement validate this distinct ownership state; unrelated
+same-floor append/unlink can change Next without manufacturing a new owner.
+Legacy/native-original exports stay closed to unrepresentable state, and
+legacy deserialization clears the private receipt.
+
+Seventeen added cases cover a constructed raw-C15/runtime-slot mismatch and
+actual F0195 Chaos bootstrap followed by F0224: all four cardinal directions
+with zero through three other cages. The real CM3/C29 reaction appears only
+for exactly two other cages, with source fields/timing and unchanged RNG.
+The host-layout preparation is not evidence for a native importer or ordinary
+startup. A hybrid regression compiles M11 from `2956954d9` against the same
+current core/headers and runs the unchanged `actual_m11_action(1,0)` oracle.
+The old frontend fails behaviorally and the current frontend passes; this is
+a focused frontend control, not a complete prepatch engine comparison.
+
+The final optimized cohort has 59 passes and one original-media skip among
+60 registered cases, plus standalone terrain. The skipped compact altar route
+passes separately on local original PC34 data in 10.14 seconds. Ten focused
+ASan/UBSan tests pass with leak detection and halt-on-error, including the
+Firestaff pointer case. The broad probe remains byte-identical to `2956954d9`:
+485 passes, 115 existing failures and 31 asset skips.
+
+This does not complete native C24 parity. A moved C24 with GameWon false
+still stops before pop because historical BUG0_23's dangling/orphaned links
+are not modeled. GameWon avoids that unlink in the original and is now covered
+even for a previously moved cage. Expanded C15 capacity, ordinary native boot,
+remaining event families and a fresh asserted-native campaign remain open.
 
 ### Initial broad-probe failure triage
 
@@ -445,12 +498,11 @@ publication afterward; preview does not reserve a slot or make a later
 failure impossible. Public native input and clocks reject unfinished/faulted
 dispatch before frontend mutation.
 
-Fresh C24, C60/C61/C65 and C70/status producers and consumers still
-need their own source fields and ownership rules. Native C12/C13 coverage is
-recorded above; it does not migrate those remaining families. Pending C24
-transport
-provenance is not native M11 C24 producer integration or historical expiry
-parity. The generic adapter does not invent a conversion for these families.
+C60/C61/C65 and C70/status producers and consumers still need their own
+source fields and ownership rules. Native C12/C13 and fresh C24 coverage is
+recorded above; it does not migrate those remaining families or complete
+historical moved-C24 expiry parity. The generic adapter does not invent a
+conversion for unsupported families.
 
 Consumers also need source-controlled removal and replacement: for example,
 `m11_unpoison_champion_f0323` still compacts C75 payloads, and

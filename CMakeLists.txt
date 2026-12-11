@@ -67359,3 +67359,15 @@ if(BUILD_TESTING AND TARGET firestaff_m11 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR
     add_test(NAME dm1_native_c13_altar_pc34_compat COMMAND test_dm1_native_c13_altar_pc34_compat)
     set_tests_properties(dm1_native_c13_altar_pc34_compat PROPERTIES TIMEOUT 30)
 endif()
+
+if(BUILD_TESTING AND TARGET firestaff_m11)
+    add_executable(test_dm1_native_c24_fluxcage_pc34_compat tests/test_dm1_native_c24_fluxcage_pc34_compat.c)
+    target_link_libraries(test_dm1_native_c24_fluxcage_pc34_compat PRIVATE firestaff_m11 firestaff_m12)
+    target_include_directories(test_dm1_native_c24_fluxcage_pc34_compat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_dm1_native_c24_fluxcage_pc34_compat PRIVATE -Wall -Wextra -Werror)
+    endif()
+    add_test(NAME dm1_native_c24_fluxcage_pc34_compat COMMAND test_dm1_native_c24_fluxcage_pc34_compat)
+    set_tests_properties(dm1_native_c24_fluxcage_pc34_compat PROPERTIES TIMEOUT 60
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy" LABELS "dm1;pc34;native;timeline;synthetic")
+endif()

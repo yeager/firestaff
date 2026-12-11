@@ -22515,6 +22515,18 @@ static int m11_native_input_blocked(const M11_GameViewState* state)
         !F0884_ORCH_SourceInputBoundaryReady_Compat(&state->world);
 }
 
+/* F0407 Fluxcage must select its real PC34 program before costs/RNG or
+ * champion-direction changes, not merely when F0224 is finally called. */
+static int m11_native_f0224_profile_admit(M11_GameViewState* state)
+{
+    if(state&&F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)&&
+        (strcmp(state->sourceId,"dm1") || !m11_pc34_source_sound_admitted(state) ||
+         !DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5))) {
+        state->world.pc34NativeTimelineFault=1;return 0;
+    }
+    return 1;
+}
+
 static int m11_native_command_failed(M11_GameViewState* state, const char* label)
 {
     if (!state || !F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) ||
@@ -65860,6 +65872,17 @@ static int m11_spawn_fluxcage_f0224(M11_GameViewState* state,
     int squareType;
     int slot = -1;
     if (!state || !state->world.dungeon || !state->world.things) return 0;
+    if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+        int created=0;
+        if(strcmp(state->sourceId,"dm1") || !m11_pc34_source_sound_admitted(state) ||
+            !DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5) ||
+            !DM1_PC34_C24CreateFluxcage(&state->world,mapIndex,mapX,mapY,&created)) {
+            state->world.pc34NativeTimelineFault=1;
+            return 0;
+        }
+        return created;
+    }
+
     if (m11_get_square_byte(&state->world, mapIndex, mapX, mapY, &square)) {
         squareType = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
         if (squareType == DUNGEON_ELEMENT_WALL ||
@@ -66455,6 +66478,7 @@ static int m11_perform_fluxcage_action(M11_GameViewState* state,
                                        int mapY) {
     if (!state) return 0;
     if (!m11_spawn_fluxcage_f0224(state, mapIndex, mapX, mapY)) {
+        if(m11_native_command_failed(state,"FLUXCAGE"))return 0;
         /* ReDMCSB: MENU.C F0407 lines 1488-1497 leaves
          * AL1245_B_ActionPerformed TRUE around the void F0224 call.
          * PROJEXPL.C F0224 can still return early for wall/stairs or no
@@ -70222,6 +70246,7 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
      * MENU.C F0391:803-841 passes G0506's actor to F0407 without
      * changing the leader. Carry the attacker explicitly in TickInput's
      * commandArg1; never repurpose leader/hand ownership, even temporarily. */
+    if(chosen==DM1_ACTION_FLUXCAGE&&!m11_native_f0224_profile_admit(state))return 0;
     if (!m11_apply_action_begin_plan_f0407(
             state, championIndex, chosen, &beginPlan)) {
         M11_GameView_ClearActingChampion(state);
@@ -70313,6 +70338,7 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
                                                  chosen, champName,
                                                  &actionExperienceGain,
                                                  &cancelActionDisable);
+        if(m11_native_command_failed(state,"ACTION"))return 0;
         if (performed && state->dm1Pc34F0446Phase) {
             m11_refresh_hash(state);
             state->lastTickResult.worldHashPost = state->lastWorldHash;
@@ -70379,6 +70405,7 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
                                               int championIndex,
                                               int actionIndex) {
     if (m11_native_input_blocked(state)) return 0;
+    if(actionIndex==DM1_ACTION_FLUXCAGE&&!m11_native_f0224_profile_admit(state))return 0;
     const struct ChampionState_Compat* champ;
     const char* actionName;
     char champName[16];
@@ -70438,6 +70465,7 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
                                              champName,
                                              &actionExperienceGain,
                                              &cancelActionDisable);
+    if(m11_native_command_failed(state,"ACTION"))return 0;
     if (performed && state->dm1Pc34F0446Phase) {
         m11_refresh_hash(state);
         state->lastTickResult.worldHashPost = state->lastWorldHash;

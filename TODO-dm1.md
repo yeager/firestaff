@@ -6590,8 +6590,8 @@ must remain fail-closed when native movement or cage ownership is invalid.
 Savegame work stays deferred.
 
 Revalidate a complete HoC-to-END replay after the current source-correct door
-orientation/obstruction-timing changes. The latest experimental normal run
-passes the Rockpile, actual prisoner release and four-Worm transport, paid
+orientation/obstruction-timing changes. Experimental normal run19 passes
+the Rockpile, actual prisoner release and four-Worm transport, paid
 antivenin, pit-barrier rest and Door58. It stops at tick29049 with all heroes
 alive (HP31/43/40) and all four resident owners valid: Worm33 blocks the next
 tactical lure waypoint while Worm36 is adjacent. Extend bounded alternative
@@ -6601,6 +6601,13 @@ Worm bypass. Extend actual survival, recovery and route replanning rather
 than restore incorrect door timing, seed NPC state or count an unreached
 ending as passed. These negative results concern the current test controller;
 they do not independently diagnose an engine combat-balance error.
+
+Later continuous normal-resource attempts authenticate real damage to the resident
+Worms but stop at tick28587 in a dead end with all heroes alive and the fighter
+below the controller's stamina threshold. Diagnostics also exposed a controller
+filter rejecting the already destroyed Door58 even though F0702 admits that
+passage. The corrected filter and bounded escape planning need another real
+run; no full-route or normal-balance completion is implied by these experiments.
 
 `FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` disables central test refills and
 the two maximum-HP increases in the continuous Axe/Gem/Tomb route. The
@@ -6627,9 +6634,9 @@ F0180 loaded-chain wandering, F0401 frightened cleanup and F0209 attack fanout
 also pass physical-queue component tests. C01/C02/C05–C10 scheduling and
 continuations, pending C14/C25 transport, F0190 cleanup and frontend fault
 gates have component coverage. Native C12 damage graphics and actual M11
-C13 altar input/dispatch now pass the expanded normal cohort (58 passes and
-one media skip, separately passed locally), plus nine focused ASan/UBSan
-checks. Pending moved C24
+C13 altar input/dispatch and fresh C24 creation, expiry and GameWon retention
+now pass the expanded normal cohort (59 passes and one media skip, separately
+passed locally), plus ten focused ASan/UBSan checks. Pending moved C24
 has explicit provenance, while its historical expiry remains unsupported as
 recorded below. These component results do not enable ordinary native boot.
 Migrate remaining producers/consumers, then bind the pool before the first
@@ -6690,13 +6697,19 @@ hashing. A temporary exception for only the current move is insufficient.
 Do not authenticate an arbitrary C15 merely by finding it elsewhere.
 
 Pending transport admission is not complete expiry parity.
-`F0261:1906–1916` tries to unlink at the old square, then marks C15.Next=FFFF
+With GameWon false, `F0261:1906–1916` tries to unlink at the old square, then
+marks C15.Next=FFFF
 even when that unlink did not remove the moved record. Represent and verify
 the resulting historical floor links, orphaning and allocator reuse before
 claiming this source case. A sticky native fault at an unsupported expiry
 must be reported as a gap; relocating C24 or silently consuming it is not a
 source-faithful substitute. This behavior already exists in ReDMCSB and is
 not a missing ReDMCSB function.
+
+GameWon is a separate source branch: it consumes C24 without unlinking or
+freeing the field. That case, including a previously moved field, now has an
+authenticated durable owner, hash/clone, slot-reuse and later transport tests.
+It does not represent the historical GameWon-false dangling-link corruption.
 
 ### Deferred C60/C61 insertion and source representation evidence
 

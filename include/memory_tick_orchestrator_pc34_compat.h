@@ -378,6 +378,12 @@ struct DM1ChampionDamageEventOwnerPc34_Compat {
     struct DM1_Event_V1 sourceEvent;
     struct TimelineEvent_Compat eventPayload;
 };
+/* Only an authenticated F0261 C24 pop with GameWon can mint this owner.
+ * EVENT is consumed while the C15/floor/live state intentionally survives. */
+struct DM1ConsumedFluxcageEventPc34_Compat {
+    struct DM1MovedFluxcageTransportPc34_Compat owner;
+    uint32_t consumedTick;
+};
 struct GameWorld_Compat {
     /* ---- Orchestrator scalars (mirror GAMELOOP.C globals) ---- */
     /* Public boundary: GameTime of the OPEN F0380 input phase. */
@@ -390,6 +396,7 @@ struct GameWorld_Compat {
     struct DM1ChampionDamageEventOwnerPc34_Compat pc34ChampionDamageEvents[CHAMPION_MAX_PARTY];
     int32_t pc34NativeDispatchActive; /* synchronous F0261 scope, never a save field */
     struct DM1MovedFluxcageTransportPc34_Compat pc34MovedFluxcages[EXPLOSION_LIST_CAPACITY];
+    struct DM1ConsumedFluxcageEventPc34_Compat pc34ConsumedFluxcages[EXPLOSION_LIST_CAPACITY];
     int32_t  partyDead;
     int32_t  gameWon;
     int32_t  partyMapIndex;
@@ -967,6 +974,11 @@ int F0212_ORCH_CreateSourceProjectile_Compat(
  * Worlds with raw Thing data fail closed when that transaction cannot be
  * completed; ownerless fallback is retained only for synthetic/legacy worlds
  * that carry no raw Thing table. */
+/* Native F0224: return1 for created or source wall/stairs/raw-pool-full
+ * no-op (outCreated=0). Failure is sticky; never a compact C24 fallback. */
+int DM1_PC34_C24HasConsumedState(const struct GameWorld_Compat* world);
+int DM1_PC34_C24CreateFluxcage(struct GameWorld_Compat* world,
+    int mapIndex, int mapX, int mapY, int* outCreated);
 int F0887_ORCH_CreateSourceExplosion_Compat(
     struct GameWorld_Compat* world,
     const struct ExplosionCreateInput_Compat* sourceInput,

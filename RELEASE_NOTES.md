@@ -2,6 +2,13 @@
 
 ## User-facing changes
 
+- `PC34 Fluxcage timeline`: publish real C15/C24 fields from source actions
+  with the original T+100 lifetime and Chaos-neighbor reactions. Preserve
+  fields when GameWon consumes their events, including later transport and
+  physical-slot reuse. Firestaff pointer input and ten focused sanitizer
+  checks pass. Ordinary M11 remains compact; moved-field expiry without
+  GameWon, expanded capacities and full native campaign parity remain open.
+
 - `PC34 damage and altar timeline`: tie native damage graphics to source C12
   ticks and route admitted Vi altar input through actual C13/C15/C25 rebirth.
   Reject unbound input before consuming the hand object; preserve physical

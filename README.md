@@ -95,13 +95,14 @@ An opt-in PC34 timeline backend now passes constructed tests for physical
 projectile dispatch, still-queued impacts during group movement, C25 slot
 reuse, C11 timing, group continuation, door/square continuations, pending
 teleporter transport, group-death cleanup, source-timed damage graphics,
-Vi altar rebirth and input fault/clock gates. The expanded normal cohort has
-58 passes and one original-media skip; the skipped altar route passes locally
-with authenticated data. Nine focused ASan/UBSan checks also pass. Deferred
-group moves now check
-the original destination blocker before teleporter processing. Ordinary M11 still uses the compact scheduler;
-native startup, moved Fluxcage expiry, custom-dungeon capacity handling and full campaign parity
-remain open. See [integration evidence and gaps](docs/dm1/dm1_pc34_native_timeline_integration.md).
+Vi altar rebirth, fresh Fluxcages, GameWon field retention and input fault/clock
+gates. The expanded normal cohort has 59 passes and one original-media skip;
+the skipped altar route passes locally with authenticated data. Ten focused
+ASan/UBSan checks also pass. Deferred group moves check the original target
+blocker before teleporter processing. Ordinary M11 still uses the compact
+scheduler. Native startup, moved Fluxcage expiry without GameWon,
+custom-dungeon capacity handling and full campaign parity remain open. See
+[integration evidence and gaps](docs/dm1/dm1_pc34_native_timeline_integration.md).
 
 Source-backed off-party movement uses edition-specific timing, bounded
 teleporter checks and the original current-group/fluxcage process state.
