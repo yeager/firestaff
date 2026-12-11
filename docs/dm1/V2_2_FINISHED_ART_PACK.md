@@ -1,138 +1,143 @@
-# DM1 V2.2 finished-art pack — review schema
+# DM1 V2.2 art pack: current admission contract
 
-## Purpose
+This document describes the implemented gates, not a completed DM1 art set.
+The seven required samples below do not cover every creature, champion, wall,
+object, animation or UI state. Approval of the direction in
+[DM1 Modern approach](../design/DM1_MODERN_APPROACH.md) does not constitute
+review of an installed asset pack.
 
-DM1 V2.2 selection can only activate when an operator-reviewed
-finished-art pack is installed and its `finish_receipt.json`
-proves every required slot has been human-reviewed. This document
-specifies the required manifest, the receipt schema, and the
-selection gate that Firestaff uses to admit or reject a pack.
+## Files and required slots
 
-Without an admitted pack, V2.2 selection falls back to the V2.1
-EPX presentation route over the original V1 pixels (see
-`docs/plans/DM1_V2_PLAN.md`).
+The pack root normally is `~/.firestaff/assets/dm1/modern/`. It contains
+`modern_asset_manifest.json`, optional `finish_receipt.json`, category
+subdirectories containing PNGs, and the separately prepared
+`v22_inplace_cache.bin` used by the in-place pixel consumer.
 
-## Pack layout
+The authoritative slot tables are `REQUIRED_SLOTS` in
+[the preparation script](../../scripts/build_dm1_v22_complete_artpack.py) and
+`k_slot_table` in [the material gate](../../src/dm1v2/dm1_v22_finished_art_material_gate_pc34.c).
 
-```
-firestaff-dm1-v22-artpack/
-    manifest.json           # required slots + checksums
-    finish_receipt.json     # operator-reviewed slot approvals
-    art/
-        wall_d0.png
-        wall_d1.png
-        wall_d2.png
-        wall_d3.png
-        floor.png
-        ceiling.png
-        teleporter_field.png
-        ...
-```
+| Category | Required ID and default PNG basename |
+| --- | --- |
+| `wall_shapes` | `wall_d3_carved_hero_01` |
+| `floor_shapes` | `floor_plain_hero_01` |
+| `floor_shapes` | `floor_pit_hero_01` |
+| `creature_shapes` | `creature_demon_hero_01` |
+| `champion_portraits` | `champion_warrior_hero_01` |
+| `door_shapes` | `door_hero_01` |
+| `field_shapes` | `field_teleporter_hero_01` |
 
-Each PNG covers a specific F0107..F0115 material slot the M11
-V2.2 consumer reads. The full slot list matches
-`scripts/build_dm1_v22_complete_artpack.py`.
-
-## manifest.json schema
+Each default filename is the ID followed by `.png`, under its category.
+The manifest uses category arrays, not a single `slots` array. For example,
+this is one entry, not a complete manifest:
 
 ```json
 {
-    "version": 2,
-    "pack_name": "firestaff-dm1-v22-pc34-source",
-    "created": "2026-07-16",
-    "slots": [
-        {
-            "id": "wall_d0",
-            "file": "art/wall_d0.png",
-            "sha256": "<64 hex>",
-            "width": 224,
-            "height": 136,
-            "source": "hash-verified PC3.4 GRAPHICS.DAT"
-        },
-        {
-            "id": "teleporter_field",
-            "file": "art/teleporter_field.png",
-            "sha256": "<64 hex>",
-            "width": 224,
-            "height": 136,
-            "source": "operator-drawn"
-        }
-    ]
+  "manifestVersion": "1.5.0",
+  "packId": "firestaff-dm1-v22-modern",
+  "finishedArtGate": "DM1_V22_FAMG_MATERIAL_COUNT",
+  "finishedArtRequiredSlots": ["wall_d3_carved_hero_01"],
+  "wall_shapes": [
+    {
+      "id": "wall_d3_carved_hero_01",
+      "source_file": "wall_d3_carved_hero_01.png",
+      "width": 224,
+      "height": 136,
+      "generator": "original_graphics_dat_10x_palette_expansion"
+    }
+  ]
 }
 ```
 
-Required slots (all seven runtime-gated V2.2 materials):
+Dimensions are examples; actual positive dimensions must match the PNG IHDR.
+The runtime material gate requires each tracked entry's ID, generator,
+source_file, width and height, an existing category-relative file, and a
+matching PNG signature/IHDR size. Currently **only** the exact generator
+`original_graphics_dat_10x_palette_expansion` classifies as `REAL`; other
+labels, including PBR and AI labels, remain blocked. A label and PNG header
+check do not themselves authenticate pixel provenance or visual quality.
 
-  1. `wall_d0`   — D0 wall crop
-  2. `wall_d1`   — D1 wall crop
-  3. `wall_d2`   — D2 wall crop
-  4. `wall_d3`   — D3 wall crop
-  5. `floor`     — floor tile
-  6. `ceiling`   — ceiling tile
-  7. `teleporter_field` — teleporter field overlay
+## Receipt and its limits
 
-Missing slots block V2.2 admission. Partial packs cause fallback
-to V2.1.
-
-## finish_receipt.json schema
+[The receipt gate](../../src/dm1v2/dm1_v22_finished_pack_receipt_pc34.c)
+reads `finish_receipt.json` beside the manifest. The script emits this schema:
 
 ```json
 {
-    "version": 1,
-    "pack_manifest_sha256": "<sha256 of manifest.json>",
-    "reviewed_by": "operator@example",
-    "review_date": "2026-08-07",
-    "slots_approved": [
-        {
-            "id": "wall_d0",
-            "expected_sha256": "<must match manifest.json entry>",
-            "approved": true,
-            "notes": "Matches PC3.4 crop within 1px tolerance"
-        }
-    ]
+  "receiptVersion": "1.0.0",
+  "manifestPath": "/installed/pack/modern_asset_manifest.json",
+  "manifestHashFnv1a": "12345678",
+  "reviewer": "operator",
+  "reviewedAtUtc": "2026-12-11T12:00:00Z",
+  "gateTarget": "FINISHED_REAL",
+  "reviewedSlots": [
+    "wall_d3_carved_hero_01", "floor_plain_hero_01", "floor_pit_hero_01",
+    "creature_demon_hero_01", "champion_warrior_hero_01", "door_hero_01",
+    "field_teleporter_hero_01"
+  ],
+  "notes": "Review evidence belongs here."
 }
 ```
 
-Selection gate rules:
+`manifestHashFnv1a` is eight hexadecimal digits for FNV-1a 32-bit over the
+exact manifest file bytes (offset basis 2166136261, multiplier 16777619,
+modulo 2^32). It is not SHA-256 or a per-PNG checksum. Promotion requires a
+parseable receipt with a nonzero matching manifest hash, every required ID
+in `reviewedSlots`, and the sibling material gate already `FINISHED_REAL`.
+Missing, malformed, stale, non-real-material and partial receipts have
+separate rejection states. The current parser does not enforce the version,
+reviewer, timestamp, manifestPath or gateTarget metadata as review credentials;
+it hashes the manifest at the resolved pack root, not an arbitrary receipt path.
 
-  * `pack_manifest_sha256` must match the actual manifest.json
-    file's hash. Any drift rejects the pack.
-  * Every slot in manifest.json must appear in `slots_approved`
-    with `approved: true`. Otherwise falls back to V2.1.
-  * Each `expected_sha256` must match the manifest's `sha256`
-    for that slot. A hash drift rejects the pack even if the
-    receipt claims approval.
+There is no signature, reviewer authentication, per-image content binding or
+proof that a person inspected the art. The receipt records an assertion about
+a manifest. Editing PNG pixels without changing their dimensions and manifest
+is outside this hash check. A script-generated receipt is not evidence that
+human review occurred.
 
-## Firestaff-side gate
+## What the preparation script actually does
 
-`src/dm1v2/dm1_v2_finish_receipt_gate.c` (existing) reads
-`finish_receipt.json` from the installed pack root, verifies the
-above rules, and publishes a `DM1_V2_FinishReceiptState` that the
-M11 V2.2 boot consumer reads via
-`dm1_v2_finish_receipt_state_valid_pc34()`.
+`build_dm1_v22_complete_artpack.py` requires an existing manifest and all seven
+existing PNGs. It does not decode `GRAPHICS.DAT`, generate the complete artwork,
+build the runtime cache, or perform visual review. Its default `--modern-dir`
+is the pack root above. `--install-generated-teleporter PATH` copies an
+already supplied PNG into the field slot; it does not generate that image.
 
-If the state is invalid or missing, `m11_v22_boot_admit()` rejects
-V2.2 and admits V2.1 instead. There is no synthetic fallback —
-V2.2 either has a byte-verified reviewed pack or it does not draw.
+The script upserts the seven entries, reads PNG header dimensions, sets the
+manifest metadata, writes the manifest, then validates required files and
+metadata. `--write-receipt` writes the receipt with `--reviewer` (defaulting to
+`USER`, then `operator`). Without that flag no receipt is written.
 
-## Building a pack
+Crucially, the script currently sets `pbr_hero` for six slots and `gpt-image-2`
+for the teleporter. These labels pass its local validation but fail the current
+runtime's source-derived-only `REAL` predicate. Successful script output,
+even with a receipt, therefore does not demonstrate runtime admission. Changing
+labels alone would not establish provenance or complete the Modern art work.
 
-`scripts/build_dm1_v22_complete_artpack.py` composes a source-
-derived pack from the hash-verified PC 3.4 `GRAPHICS.DAT`, writes
-manifest.json + all seven slot PNGs, and writes a matching
-`finish_receipt.json` naming the operator that ran the script.
-The output pack is installed under
-`~/.firestaff/dm1_v22_pack/` and picked up by boot.
+## Pack lookup, cache and presentation
 
-## Why the review is required
+[The shared resolver](../../src/shared/fs_portable_compat.c),
+`FSP_ResolveGameModernAssetDir`, derives the asset root from the selected DM1
+data directory. Data beneath the configured default originals root, including
+its physical symlink target, maps back to that configured profile's logical
+asset directory. Custom roots prefer an existing logical sibling manifest,
+then an existing physical sibling manifest, otherwise return the logical path.
+The material, receipt and modern-asset path setters share this resolver; there
+is no search for a `firestaff-dm1-v22-artpack/manifest.json` package.
 
-The V2.2 art is a modernised presentation, not the original PC 3.4
-pixels. Any modernised art risks drift from the source geometry
-that the M11 runtime enforces. The `finish_receipt.json` review
-step is the operator's contractual sign-off that each slot was
-compared to the original PC 3.4 material and is authorised for
-V2.2 selection.
+[The modern asset selector](../../src/dm1v2/dm1_v2_modern_assets_pc34.c)
+requires both the material gate and receipt promotion. Its
+`m11_v22_best_available_shape_source` additionally checks the installed flag:
+V2.2 falls through to V2.1 when unavailable, and a cold EPX cache falls through
+to the V2.0 filtered source presentation.
 
-No script can substitute for the review. The receipt exists so
-Firestaff can prove that a human validated the pack before any
-V2.2 pixel reaches the framebuffer.
+[The in-place consumer](../../src/dm1v2/m11_v22_inplace_draw_pc34.c),
+`m11_v22_inplace_draw_init`, independently requires both gates before loading
+`v22_inplace_cache.bin` from the selected modern root (or the default HOME path
+when no root is set). The binary transports RGBA pixels; PNG presence alone
+does not populate it. The loader supports the installed cache layout with
+sibling-manifest ID remapping and a legacy test layout, and validates binary
+bounds. Neither the manifest receipt nor the preparation script binds the
+cache bytes to the PNG contents. Cache availability and correct rendering
+therefore require separate verification. No admission here establishes a
+complete Modern DM1 art pack or gameplay parity.

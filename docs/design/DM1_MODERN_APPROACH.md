@@ -99,8 +99,13 @@ Relevant code: [phase boundary](../../src/dm1v2/dm1_v2_phase_gate_pc34.c),
 [in-place renderer](../../src/dm1v2/m11_v22_inplace_draw_pc34.c).
 The in-place renderer currently maps cached color art back into an indexed
 framebuffer; enabling it does not supply the mockups' high-resolution color
-rendering. Historical art-pack documents also need reconciliation with the
-actual manifest/receipt consumers before implementing a new pack contract.
+rendering. The corrected [art-pack contract](../dm1/V2_2_FINISHED_ART_PACK.md)
+documents another required change: the current material gate only accepts a
+source-derived generator label, while the preparation script emits PBR/AI
+labels that cannot pass that gate. The approved Modern artwork needs a
+separate, explicit provenance/admission contract and correctly bound pixel
+cache. Relabeling generated art as source-derived, or writing a review receipt
+automatically, does not complete that work or establish original parity.
 
 ## Build sequence and acceptance
 
