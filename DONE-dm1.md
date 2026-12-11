@@ -5,6 +5,8 @@ Documented the DM1 test workflow for reuse with CSB and DM2 in
 including reference/edition locks, actual input routes, assisted versus
 unassisted evidence, concurrent CAST phases, verification commands and an
 evidence-record template. Replaced the obsolete DM2 stub/extraction guide.
+Added a per-edition acceptance checklist and route ledger for CSB/DM2 reuse,
+and made historical END evidence explicitly snapshot-specific.
 Named registrations and local links were checked; this documentation does
 not add campaign or platform parity evidence.
 

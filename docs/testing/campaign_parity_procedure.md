@@ -4,9 +4,11 @@ Use this procedure for DM1, then CSB, then DM2. It describes the workflow used
 for the DM1 campaign work, including its limitations; it does not declare the
 other campaigns complete. Read [AGENTS.md](../../AGENTS.md) before running it.
 
-As of 2026-12-11, the DOS PC34 DM1 replay has reached authenticated END playback
-from Hall of Champions with HP/mana and late-stamina test assists. Completion
-without those assists remains open. Ordinary M11 still uses the compact event
+A historical DOS PC34 DM1 replay on source snapshot `e7e2975d2` reached
+authenticated END playback from Hall of Champions with HP/mana and late-stamina
+test assists. Later runtime changes require a fresh complete replay; that result
+does not certify the current source snapshot. Completion without those assists
+remains open. Ordinary M11 still uses the compact event
 queue; opt-in physical-queue component tests are separate evidence. CSB and DM2
 have bounded startup and runtime results, not verified complete campaigns.
 Use [DONE-dm1](../../DONE-dm1.md), [DONE-csb](../../DONE-csb.md),
@@ -224,8 +226,10 @@ partial results.
 
 Verify the actual ending state and playback, not merely possession of the
 last item or a nearby coordinate. Record frames, audio requests and interruption
-state. SDL dummy drivers verify state/transport, not physical display, speakers,
-latency or human input. Capture the latter separately with authentic runtime
+state. SDL dummy drivers can verify exercised state/transport when actual
+renderer/audio submission receipts are present; setting driver variables alone
+does not prove initialization or playback. They do not verify physical display,
+speakers, latency or human input. Capture the latter separately with authentic runtime
 frames and device/configuration details; never use generated screenshots.
 
 ## 6. Apply the workflow to CSB and DM2
@@ -251,6 +255,51 @@ For example, the current map-click work still has variant-specific event IDs
 and missing production integration; a source helper or generic host map overlay
 is not the actual DM2 UI. Follow [TODO-dm2](../../TODO-dm2.md) and
 [DONE-dm2](../../DONE-dm2.md), not historical claims of a stub-only test suite.
+
+### Per-game campaign acceptance sheet
+
+Copy this checklist into the private evidence record for each edition. Mark
+items PASS, FAIL, SKIP or NOT RUN, with a log reference; leave missing proof open.
+Use separate sheets for assisted and normal-resource routes, and for different
+platforms. The same checklist does not imply shared engine semantics.
+
+- [ ] Authenticated edition and consumed data identities recorded; source and
+  executable hashes match the frozen candidate.
+- [ ] Production frontend admission, actual start, party provenance and event
+  backend recorded. Component tests do not substitute for this path. Any imported
+  fixture or controlled setup is identified rather than called a native start.
+- [ ] Continuous production input reaches each required region; map numbering,
+  branches, revisits and transport destinations are recorded in a route ledger.
+- [ ] Required keys, items, locks and puzzles have real ownership and consumption
+  receipts; no position, inventory, XP, enemy or puzzle-state injection occurs.
+- [ ] Combat, spells, resource use, death and drops are exercised against actual
+  owners; resource assists and other interventions are individually logged.
+- [ ] Edition-specific systems are covered: CSB party/start and return/transport
+  chains; DM2 command panel, shops, minions and map interactions where required
+  by the chosen route. Unexercised optional systems remain separately open.
+- [ ] The actual ending and its playback complete, with frame/audio receipts and
+  interruption state. Every early-exit branch is excluded from a full-route PASS.
+- [ ] Relevant component regressions, baseline comparison and required sanitizer
+  checks pass; unchanged failures and missing-media skips are listed explicitly.
+- [ ] Physical display/audio/input coverage is recorded separately from dummy
+  drivers. Full platform parity is not inferred from a headless campaign PASS.
+- [ ] Logs, effective flags, timeouts, first failure and cleanup receipts are
+  preserved; public summaries contain no private media or connection details.
+
+A route ledger can use one row per required transition:
+
+```text
+Waypoint | engine map / printed level | input | actual tick / pose / RNG
+         | item / NPC / event owner | expected transition | observed receipt
+         | resources / assists | PASS / FAIL / NOT REACHED | private log offset
+```
+
+A failed waypoint leaves dependent later waypoints NOT REACHED. Classify the
+first failure as a controller problem, runtime mismatch, reference ambiguity,
+missing data or environmental failure before changing gameplay. After a runtime
+fix, rerun its focused regression and affected route segment, then rerun the
+whole continuous route on the final candidate before renewing an ending claim.
+Segment success alone does not preserve the old full-route certification.
 
 ## 7. Compare, publish and clean up
 
