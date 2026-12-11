@@ -7568,6 +7568,8 @@ exits0 in 390.10 seconds with peak RSS 44700 KiB. A separate registered
 `dm1_pc34_native_end_player_m11_rejection` test passes for null state,
 wrong phase, missing authenticated media and attempted phase4 replay.
 The normal TRV2 build and final dependent-header rebuild both pass.
+The regenerated startup catalogs pass `po/update.sh --check`; all 21 catalog
+diffs contain source-reference changes only, with identical translations.
 
 HP/mana and late-stamina resource assists remain active; party position,
 inventory, skill progression and enemy health advance through native game
