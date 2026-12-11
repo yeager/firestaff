@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- `Testing documentation`: document the campaign verification procedure for
+  DM1, CSB and DM2, with reproducible commands, evidence requirements and
+  resource-assist boundaries. Replace obsolete DM2 test instructions.
+
 - `DM1 deferred group movement`: check the original target blocker before
   processing teleporters or pits. Waiting groups no longer bypass a blocking
   party through a teleporter. Preserve copied-event retry times, Chaos's

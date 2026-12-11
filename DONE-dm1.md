@@ -1,3 +1,13 @@
+## Reusable campaign verification procedure (2026-12-11)
+
+Documented the DM1 test workflow for reuse with CSB and DM2 in
+[the campaign test procedure](docs/testing/campaign_parity_procedure.md),
+including reference/edition locks, actual input routes, assisted versus
+unassisted evidence, concurrent CAST phases, verification commands and an
+evidence-record template. Replaced the obsolete DM2 stub/extraction guide.
+Named registrations and local links were checked; this documentation does
+not add campaign or platform parity evidence.
+
 ## Native group continuation and deferred-move blocking (2026-12-11)
 
 F0180 loaded-chain wandering, F0401 frightened cleanup and F0209 attack fanout

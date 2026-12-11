@@ -1,0 +1,284 @@
+# Campaign playability and parity test procedure
+
+Use this procedure for DM1, then CSB, then DM2. It describes the workflow used
+for the DM1 campaign work, including its limitations; it does not declare the
+other campaigns complete. Read [AGENTS.md](../../AGENTS.md) before running it.
+
+As of 2026-12-11, the DOS PC34 DM1 replay has reached authenticated END playback
+from Hall of Champions with HP/mana and late-stamina test assists. Completion
+without those assists remains open. Ordinary M11 still uses the compact event
+queue; opt-in physical-queue component tests are separate evidence. CSB and DM2
+have bounded startup and runtime results, not verified complete campaigns.
+Use [DONE-dm1](../../DONE-dm1.md), [DONE-csb](../../DONE-csb.md),
+[DONE-dm2](../../DONE-dm2.md) and their matching TODO files for current results.
+Savegame feature work and RAR handling are deferred.
+
+## 1. Pin the edition and the claim
+
+Record the source commit, dirty source hashes, platform/language/revision,
+container identity and the admitted program, graphics and dungeon hashes.
+A container hash alone does not establish which member the runtime consumed.
+Use the production bounded reader and edition admission; keep archives in
+memory without extracting or caching game data at runtime. Reject missing or
+mismatched required data instead of borrowing another edition's assets.
+
+Define a small claim first: for example, a real key opens its original lock,
+a projectile retains its owner across an event insertion, or a continuous
+input route reaches a stair. Specify the initial state, input, expected
+transition and endpoint. Distinguish zero-based engine map indices from the
+printed level numbers before translating a walkthrough.
+
+Keep these evidence classes separate:
+
+| Evidence | What it establishes |
+| --- | --- |
+| Source comparison | A contract in a named source revision and platform branch. |
+| Constructed fixture | Behavior of the exercised component/runtime path under explicit input state. |
+| Original-media controlled scenario | Authentic records/assets in a stated, possibly modified starting scenario. |
+| Continuous campaign replay | Progress from the stated start through actual gameplay input and persistent history. |
+| Original-program trace | Behavior of the identified original binary in the observed case. |
+| Physical capture | Actual display/audio/input behavior on the identified device and configuration. |
+
+A hash match, startup, a controlled scenario or a dummy-driver run does not
+establish all of the later rows.
+
+## 2. Establish independent reference evidence
+
+For DM1/CSB, use ReDMCSB 2021 and record the selected MEDIA/platform branch,
+file, function and line range. The local source location and HTTP archive are
+listed in [AGENTS.md](../../AGENTS.md). Do not transfer DOS PC34 timing,
+heap policy, capacity or object layout to an Atari/Amiga/FM Towns CSB edition
+without its own evidence.
+
+For DM2, pin the SKProject variant and file/function: SKULL.ASM, SKULLWIN,
+SKWIN and SKWINSPX revisions are different references. A port's event ID or
+UI geometry is not automatically the DOS contract. Use an authenticated
+original-program trace to resolve disputed behavior; a source comment or
+symbol name alone is insufficient. See the [DM2 testing entry point](../dm2/dm2_testing.md).
+
+Use [DMWeb](http://dmweb.free.fr/) and
+[Greatstone](http://greatstone.free.fr/dm/g_dm.html) over HTTP for maps,
+formats, objects and gameplay references, together with the edition's manual
+and walkthrough. The [project guide](../PROJECT_GUIDE.md#gameplay-references)
+links the DM1 handbook and Ian Clark walkthrough. Keep downloaded reference
+material in ignored local storage; cite it without publishing original assets.
+Record source ambiguities, historical bugs and proposed corrections separately
+in the [ReDMCSB report](../reference/REDMCSB_MISSING_SOURCE_PATCH_REPORT.md).
+Do not silently replace unverified historical behavior with a preferred rule.
+
+## 3. Build public source and discover the actual tests
+
+Full builds, sanitizer builds, large selections and disassembly run on the
+dedicated build host. Keep original media and BIOS local; never copy them to
+the build host or an external service to satisfy a test. Public source and
+compiled Firestaff executables can move between the build and media machines.
+Local execution is limited to short original-media or interactive checks.
+
+On the build host, from the public checkout:
+
+```bash
+parity_root="$PWD/.codex-scratch/campaign-parity"
+build_dir="$parity_root/build"
+mkdir -p "$parity_root/compiler-tmp"
+export TMPDIR="$parity_root/compiler-tmp"
+cmake -S . -B "$build_dir" -G Ninja \
+  -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Debug
+cmake --build "$build_dir" --target test_dm1_native_group_continuation_pc34_compat -j1
+ctest --test-dir "$build_dir" \
+  -R '^dm1_native_group_continuation_pc34_compat$' --output-on-failure -j1
+```
+
+Build named targets, not the unqualified thousands-target default. Use `-j1`
+for builds and at most `-j2` for tests. Use a task directory or `/dev/shm`, never
+`/tmp`. CMake may discover already-present private data; do not populate that
+location by transferring original media. A missing conditional target is a
+recorded coverage gap, not a reason to synthesize its missing corpus.
+
+Discover names, commands, labels and registered environment before execution:
+
+```bash
+rg -n 'add_test|add_executable|FIRESTAFF_.*ARCHIVE' CMakeLists.txt
+ctest --test-dir "$build_dir" -N -R '^(csb_v1_|dm2_v1_)'
+ctest --test-dir "$build_dir" --show-only=json-v1 \
+  -R '^m11_dm1_pc34_natural_chaos_fuse_end_real$' \
+  > "$parity_root/registration.json"
+```
+
+CTest names can differ from executable target names. Inspect the selected test
+source as well as its registration: some media tests return 77 when missing,
+while others print `SKIP` and return 0. Read the log even when CTest is green.
+
+Run media tests where their registered environment points to the user's local
+corpus. When relocating a built executable, use that executable directly with
+the same reviewed test flags and explicit local archive paths; a remote build's
+CTest environment can contain paths that do not exist on the media machine.
+Preserve its registration JSON as private evidence. For example, the existing
+DM2 admission check can run locally as:
+
+```bash
+FIRESTAFF_DM2_DOS_ARCHIVE="$HOME/.firestaff/data/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip" \
+  "$TEST_BIN"
+```
+
+Replace the archive filename with the authenticated supported archive actually
+installed on the media machine. Here `TEST_BIN` must be the built
+`test_dm2_v1_g1_direct_door_runtime_real_data` executable. This particular test
+checks that the real File_header cannot enter the legacy G1 door path; it is
+not a playable door or campaign test.
+
+## 4. Prove the component before extending the route
+
+Write a focused regression from the reference contract. Exercise the real
+producer and consumer, not a test callback returning the desired result.
+Show the old implementation fails behaviorally, preserve that log, then run
+the same case against the correction. A build failure or absent media is not
+a behavioral RED result. Keep the fixture/source hashes with both runs.
+
+For an edition that uses physical event slots, test sparse slots beyond active
+count, deletion/reuse, exact free-list/heap history, source union fields,
+priority, time and object-to-event ownership. Check raw, decoded and live state
+plus physical floor/list ownership. Include rejection before mutation and
+rollback or explicit terminal failure after a partial transition. Choose these
+invariants from that edition's source; do not impose DM1 PC34's rules on DM2.
+
+Respect phase ordering in the oracle. In the DM1 CAST path, synchronous F0412
+birth precedes end-of-input F0261 dispatch. Older due projectiles may therefore
+advance or retire during the same command. Verify the one new publication and
+the older objects' actual dispatch/continuation/retirement receipts separately;
+neither a global `Fireballs == 1` assertion nor an unchanged-old-state assertion
+proves correct concurrent casting.
+
+Run the smallest relevant tests, then expand coverage when shared paths change.
+For memory/ownership changes, use a separate sanitizer build on the build host:
+
+```bash
+san_dir="$parity_root/asan"
+cmake -S . -B "$san_dir" -G Ninja -DBUILD_TESTING=ON \
+  -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_C_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' \
+  -DCMAKE_CXX_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' \
+  -DCMAKE_EXE_LINKER_FLAGS='-fsanitize=address,undefined'
+cmake --build "$san_dir" --target "$TEST_TARGET" -j1
+ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
+UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
+  ctest --test-dir "$san_dir" -R "$EXACT_TEST_REGEX" --output-on-failure -j1
+```
+
+Set `TEST_TARGET` and the anchored regex from the discovered registration.
+Do not describe a sanitized component as a sanitized full campaign.
+
+## 5. Extend a continuous input replay
+
+Start from the game's authenticated native start and record its actual party,
+resources and inventory. Recruit, equip, cast, move, use items and operate
+puzzles through production input/source owners. The route controller may read
+state to plan, but must not install party positions, XP, inventory, enemy
+progress or bypassed puzzle state. Planning projections belong in a separate
+query state; any existing temporary diagnostic projection must be identified
+and shown to restore all live state without an input or tick in between.
+
+After every meaningful waypoint, record:
+
+- map/index, position/facing, tick, RNG and event backend/profile;
+- living champions, HP/maxHP, mana, stamina, food/water, relevant skills and cooldowns;
+- key/item identity, original owner, pickup/storage/consumption and uniqueness;
+- original NPC identity, health/count, actual movement, death and drops;
+- the real door, sensor, lock, stair or transport mutation and its endpoint.
+
+Replan after actual movement and combat. An ignored command or a failed path
+is not passage. Check source action timing, paid practice failure, mana and
+movement gates. A route bot that waits next to an enemy or repeatedly misses
+while retreating does not establish an engine balance defect. Diagnose the
+first failed transition before interpreting the later missing endpoints.
+
+Keep assisted and unassisted runs separate. HP/mana/stamina test assists can
+establish later route and ending behavior, but log every intervention and do
+not call that normal resource balance. For the DM1 campaign executable,
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` disables the current central refills
+and guarded maximum-HP boosts. Audit reachable helpers and all other flags;
+that flag alone is not proof that no other seed/cheat branch ran. Preserve the
+complete effective flag set, including inherited variables and CTest overrides.
+
+The existing DM1 endpoint is CTest
+`m11_dm1_pc34_natural_chaos_fuse_end_real`, executable target
+`test_m11_dm1_pc34_campaign_first_key_real`. Its registered environment selects
+the long route and it is labelled `test-cheat`; invoking that executable with
+only the archive variable does not reproduce the full registered campaign.
+An unassisted run must use the reviewed route flags plus the normal-resource
+policy and prove its own endpoint. Treat optional early-success branches as
+partial results.
+
+Verify the actual ending state and playback, not merely possession of the
+last item or a nearby coordinate. Record frames, audio requests and interruption
+state. SDL dummy drivers verify state/transport, not physical display, speakers,
+latency or human input. Capture the latter separately with authentic runtime
+frames and device/configuration details; never use generated screenshots.
+
+## 6. Apply the workflow to CSB and DM2
+
+| Game | Existing entry points to inspect | Next campaign adaptation |
+| --- | --- | --- |
+| CSB | `csb_v1_real_media_hash_lock`, `csb_v1_atari_stx_native_cli_boot`, `csb_v1_atari_campaign_group_events_real`, `csb_v1_f0248_c006_countdown_runtime_pc34_compat` | Select one authenticated edition/start. Record whether a utility/native save or a controlled scenario supplies the party. Extend actual command-driven progress across puzzles, keys, NPCs and transports to that edition's real ending. |
+| DM2 | `dm2_v1_skproject_core`, `dm2_v1_gdat_querydb_receipts`, `dm2_v1_g1_direct_door_runtime_real_data`, `dm2_v1_g1_direct_actuator_runtime_real_data`, `dm2_v1_fmtowns_native_cli_boot` | Pin the matching SKProject/runtime variant and authenticated File_header/GDAT path. Establish live command-panel, combat, inventory, shop/minion/map and transport owners before asserting a continuous campaign. |
+
+These are discovery examples, not a combined completion gate. Build targets
+from the CTest command, since CLI scripts generally require `firestaff` rather
+than an identically named `test_*` target. CSB's Atari campaign-group test is
+explicitly a controlled scenario: its media-backed group/party placement is
+not an untouched campaign. Its `FIRESTAFF_CSB_ATARI_STX` and
+`FIRESTAFF_CSB_ATARI_MINI` inputs must refer to the local user's authorized
+files; the native-save fixture does not reopen deferred save feature work.
+
+For CSB, keep platform-specific AI, RNG, projectile cadence, event ordering,
+map transport and initial party ownership distinct from DM1. Check
+[TODO-csb](../../TODO-csb.md) for missing authentic return/transport chains.
+For DM2, keep DOS, Amiga, FM Towns and Macintosh input/data differences explicit.
+For example, the current map-click work still has variant-specific event IDs
+and missing production integration; a source helper or generic host map overlay
+is not the actual DM2 UI. Follow [TODO-dm2](../../TODO-dm2.md) and
+[DONE-dm2](../../DONE-dm2.md), not historical claims of a stub-only test suite.
+
+## 7. Compare, publish and clean up
+
+Retain a built control from the preceding source snapshot before relinking the
+candidate. Run both with the same data, effective environment, stack/resource
+limits, working-directory layout and SDL transport. Compare invariant IDs and
+full output; report pass/fail/skip totals and every change. Unchanged failures
+and missing-asset skips remain open, even when the comparison is byte-identical.
+
+Update DONE with verified results, TODO with remaining gaps and release notes
+with user-visible changes. Keep public evidence free of secrets, connection
+details, game files and BIOS. Run Gitleaks with redacted output before commit
+and push. The main agent publishes coherent verified batches; subagents do not
+push. Check the preceding Actions run is terminal before another push and
+inspect the new run afterward. A push is not permission to tag or release.
+
+Track each started process by its live handle/PID. Poll a running process rather
+than restarting it because observation timed out. Use bounded test timeouts,
+terminate and reap your own hung processes, and leave other agents' processes
+alone. After completion, preserve small logs/manifests and remove reproducible
+binaries, temporary source checkouts and build directories that are no longer
+in use. Confirm temporary links to the private corpus are gone without deleting
+the corpus itself.
+
+## Evidence record
+
+Keep the detailed record in ignored task storage; publish a redacted summary.
+
+```text
+Claim / evidence class:
+Game / platform / language / revision:
+Source commit / branch / dirty source SHA-256 manifest:
+Consumed program / graphics / dungeon identities and reference revision:
+Reference function / branch / lines; map-number conversion:
+Build target / compiler / options / test command / timeout / resource limit:
+Effective environment and route flags (private paths redacted in public):
+Start state / route waypoints / required endpoint:
+Assists, seeds or controlled setup (each one, or audited absence):
+First failure or actual endpoint; party resources / NPC / item / puzzle evidence:
+PASS / FAIL / SKIP counts and changed invariant IDs:
+RED control / GREEN candidate logs and binary hashes:
+Renderer/audio transport / physical capture coverage:
+Remaining gaps and limits of the claim:
+Started processes reaped / temporary links removed / artifacts cleaned:
+```
