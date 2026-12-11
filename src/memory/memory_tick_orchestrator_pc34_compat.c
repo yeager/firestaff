@@ -15,6 +15,7 @@
 #include "dm1_pc34_c11_native_timeline.h"
 #include "dm1_pc34_door_square_native_timeline.h"
 #include "dm1_pc34_c12_native_timeline.h"
+#include "dm1_pc34_c70_native_timeline.h"
 #include "dm1_pc34_c13_native_pc34_compat.h"
 #include "dm1_v1_endgame_system_pc34_compat.h"
 
@@ -283,6 +284,8 @@ static int orch_native_door_square_queue_bindings_pc34(const struct TimelineQueu
         const struct DM1_Event_V1* source = &queue->nativePool.events[slot];
         const struct TimelineEvent_Compat* payload = &queue->events[slot];
         if (source->type == DM1_EVENT_NONE) continue;
+        if ((source->type == DM1_EVENT_LIGHT || payload->kind == TIMELINE_EVENT_MAGIC_LIGHT_DECAY) &&
+            !DM1_PC34_C70BindingMatches(source,payload)) return 0;
         if (source->type == DM1_EVENT_DOOR_ANIMATION ||
             source->type == DM1_EVENT_DOOR_DESTRUCTION ||
             (source->type >= DM1_EVENT_CORRIDOR && source->type <= DM1_EVENT_DOOR) ||
@@ -297,7 +300,16 @@ static int orch_native_door_square_queue_bindings_pc34(const struct TimelineQueu
 
 static int orch_native_door_square_bindings_pc34(const struct GameWorld_Compat* world)
 {
-    return world && orch_native_door_square_queue_bindings_pc34(&world->timeline);
+    if(!world||!orch_native_door_square_queue_bindings_pc34(&world->timeline))return 0;
+    if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
+        for(int slot=0;slot<world->timeline.capacity;slot++)
+            if(world->timeline.nativePool.events[slot].type==DM1_EVENT_LIGHT) {
+                int map=DM1_MAP_TIME_MAP(world->timeline.nativePool.events[slot].map_time);
+                if(world->magic.magicalLightAmount<-32768||world->magic.magicalLightAmount>32767||
+                    (world->dungeon&&(!world->dungeon->loaded||!world->dungeon->maps||map>=world->dungeon->header.mapCount||
+                     world->partyMapIndex<0||world->partyMapIndex>=world->dungeon->header.mapCount)))return 0;
+            }
+    return 1;
 }
 
 /* F0166(C04)'s zeroed allocated row is a source transient, never a
@@ -1335,7 +1347,7 @@ int F0897_WORLD_Serialize_Compat(
     const struct GameWorld_Compat* world,
     unsigned char* outBuf, int outBufSize, int* outBytesWritten)
 {
-    if (!world) return 0;
+    if (!world || !orch_native_door_square_bindings_pc34(world)) return 0;
     for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
         if (world->pc34MovedFluxcages[i].active || world->pc34ConsumedFluxcages[i].owner.active) return 0;
     if (DM1_PC34_C12_HasState(world) || DM1_PC34_C24HasConsumedState(world) ||
@@ -1555,6 +1567,7 @@ int F0898_WORLD_Deserialize_Compat(
     memset(world->pc34MovedFluxcages, 0, sizeof(world->pc34MovedFluxcages));
     memset(world->pc34ConsumedFluxcages, 0, sizeof(world->pc34ConsumedFluxcages));
     memset(&world->pc34C04Allocation,0,sizeof(world->pc34C04Allocation));
+    if(!orch_native_door_square_bindings_pc34(world))return 0;
     if (world->things && world->things->loaded &&
         !orch_pc34_c25_snapshot_admissible(world)) {
         return 0;
@@ -6932,8 +6945,11 @@ static void orch_f0330_schedule_action_disabled_emissions_compat(
     for (i = 0; i < result->emissionCount; ++i) {
         const struct TickEmission_Compat* emission = &result->emissions[i];
         if (emission->kind != EMIT_ACTION_DISABLED) continue;
-        (void)DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
+        int scheduled=DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
             world, emission->payload[0], emission->payload[1]);
+        if(!scheduled&&F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+            world->pc34NativeTimelineFault=1;return;
+        }
     }
 }
 
@@ -9843,6 +9859,55 @@ int F0890k_ORCH_PreviewNativeDoorSquareSchedule_Compat(
         DM1_PC34_C12_Validate(world) && DM1_PC34_C13Census(world) &&
         orch_moved_fluxcages_admissible_pc34(world) &&
         orch_prepare_native_door_square_schedule_pc34(world, event, &staged);
+}
+
+static int orch_c70_schedule_native_pc34(struct GameWorld_Compat* world,int power,int ticks)
+{
+    struct DM1_Event_V1 source;struct TimelineEvent_Compat payload;
+    struct TimelineQueue_Compat staged;int physical;
+    if(!world||world->pc34NativeTimelineFault||world->partyMapIndex!=world->party.mapIndex||
+        !F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)||
+        world->timeline.nowTick!=world->gameTick||
+        !DM1_PC34_C70PackNew(power,ticks,world->gameTick,world->partyMapIndex,&source,&payload))return 0;
+    staged=world->timeline;
+    return F0733_TIMELINE_NativeSchedule_Compat(&staged,&source,&payload,&physical)&&
+        F0890j_ORCH_CommitNonProjectileTimeline_Compat(world,&staged);
+}
+int DM1_PC34_C70CanCreate(const struct GameWorld_Compat* world,int power,int ticks)
+{
+    struct DM1_Event_V1 source;struct TimelineEvent_Compat payload;
+    return world&&F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
+        orch_native_input_boundary_ready_pc34(world)&&world->timeline.nowTick==world->gameTick&&
+        world->partyMapIndex==world->party.mapIndex&&world->timeline.count<world->timeline.capacity&&
+        (!world->dungeon||(world->dungeon->loaded&&world->dungeon->maps&&world->partyMapIndex>=0&&
+          world->partyMapIndex<world->dungeon->header.mapCount))&&
+        world->magic.magicalLightAmount>=-32768&&world->magic.magicalLightAmount<=32767&&
+        DM1_PC34_C70PackNew(power,ticks,world->gameTick,world->partyMapIndex,&source,&payload);
+}
+int DM1_PC34_C70CanCreateWithActionDisable(const struct GameWorld_Compat* world,
+    int power,int ticks,int championIndex,int disabledTicks)
+{
+    struct GameWorld_Compat* candidate;int accepted;
+    if(!DM1_PC34_C70CanCreate(world,power,ticks)||disabledTicks<0)return 0;
+    candidate=malloc(sizeof(*candidate));if(!candidate)return 0;
+    *candidate=*world;
+    /* Both native commits update only candidate.timeline. The native C14
+     * planner leaves all rebase indices -1: borrowed raw/typed C14/C15,
+     * SFT and source proof arrays are read-only, with no RNG or emissions. */
+    accepted=orch_c70_schedule_native_pc34(candidate,power,ticks)&&
+        (!disabledTicks||DM1_PC34_C11_Schedule(candidate,championIndex,disabledTicks));
+    free(candidate);return accepted;
+}
+int DM1_PC34_C70CreateLightEvent(struct GameWorld_Compat* world,int power,int ticks,
+    struct TickResult_Compat* result)
+{
+    if(!world)return 0;
+    if(!DM1_PC34_C70CanCreate(world,power,ticks)||!result||result->emissionCount<0||
+        result->emissionCount>=TICK_EMISSION_CAPACITY||!orch_c70_schedule_native_pc34(world,power,ticks)) {
+        world->pc34NativeTimelineFault=1;return 0;
+    }
+    emit(result,EMIT_DM1_PC34_C70_PALETTE_REFRESH,world->partyMapIndex,0,0,0);
+    return 1;
 }
 
 int F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
@@ -21162,6 +21227,17 @@ cmd_attack_legacy_marker:
         int failedCastSkillIndex = -1;
         uint32_t spellRngRaw;
 
+        if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+            struct SpellDefinition_Compat candidate;int power,ticks;
+            int ordinal=(powerOrd>=1&&powerOrd<=6)?powerOrd:1;
+            if(F0752b_MAGIC_LookupSpellByTableIndex_Compat(tableIdx,&candidate)&&
+                candidate.kind==C3_SPELL_KIND_OTHER_COMPAT&&
+                DM1_PC34_C70SpellParameters(candidate.type,ordinal,&power,&ticks)&&
+                (!DM1_PC34_C70CanCreateWithActionDisable(world,power,ticks,champIdx,candidate.disabledTicks)||!result||result->emissionCount<0||
+                 result->emissionCount>TICK_EMISSION_CAPACITY-5)) {
+                world->pc34NativeTimelineFault=1;return 0;
+            }
+        }
         emit(result, EMIT_SOUND_REQUEST, tableIdx,
              world->party.mapX, world->party.mapY, world->party.mapIndex);
 
@@ -21426,6 +21502,11 @@ cmd_attack_legacy_marker:
 
             /* Apply magic state deltas (light, shields, footprints, etc.) */
             F0760_MAGIC_ApplyStateDelta_Compat(&effect, &world->magic);
+            if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
+                effect.followupEventKind==TIMELINE_EVENT_MAGIC_LIGHT_DECAY) {
+                unsigned amount=(unsigned)world->magic.magicalLightAmount&65535u;
+                world->magic.magicalLightAmount=amount>=32768u?(int)amount-65536:(int)amount;
+            }
             orch_mirror_other_spell_lifecycle_status_pc34_compat(
                 world, &effect);
             spellExperience =
@@ -21446,7 +21527,10 @@ cmd_attack_legacy_marker:
                 (effect.durationTicks > 0 ||
                  effect.followupEventKind == TIMELINE_EVENT_STATUS_TIMEOUT)) {
                 struct TimelineEvent_Compat tlEv;
-                if (F0763_MAGIC_BuildTimelineEvent_Compat(
+                if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
+                    effect.followupEventKind==TIMELINE_EVENT_MAGIC_LIGHT_DECAY) {
+                    if(!DM1_PC34_C70CreateLightEvent(world,effect.followupEventAux0,effect.durationTicks,result))return 0;
+                } else if (F0763_MAGIC_BuildTimelineEvent_Compat(
                         &effect, world->party.mapIndex,
                         world->party.mapX, world->party.mapY,
                         0 /* partyCell */, world->gameTick, &tlEv)) {
@@ -21571,6 +21655,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
     if (world->pc34NativeDispatchActive) return 0;
     if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
         (!orch_c04_stable_allocation_boundary_pc34(world) ||
+         !orch_native_door_square_bindings_pc34(world) ||
          !orch_moved_fluxcages_admissible_pc34(world) || !DM1_PC34_C12_Validate(world) ||
          !DM1_PC34_C13Census(world))) {
         world->pc34NativeTimelineFault = 1;
@@ -21603,6 +21688,15 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                    result->emissionCount >= TICK_EMISSION_CAPACITY))))) {
                 world->pc34NativeTimelineFault = 1;
                 return -1;
+            }
+            if(source.type==DM1_EVENT_LIGHT) {
+                int nextAmount,weaker;
+                if(!result||result->emissionCount<0||result->emissionCount>=TICK_EMISSION_CAPACITY||
+                    !DM1_PC34_C70BindingMatches(&source,&peek)||
+                    !DM1_PC34_C70Plan(peek.aux0,world->magic.magicalLightAmount,&nextAmount,&weaker)||
+                    (weaker&&world->gameTick>0xffffffu-4u)) {
+                    world->pc34NativeTimelineFault=1;return -1;
+                }
             }
             if (peek.kind == TIMELINE_EVENT_PROJECTILE_MOVE &&
                 (!context || !context->projectileSourceProfileBound ||
@@ -21968,6 +22062,16 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
             break;
         }
         case TIMELINE_EVENT_MAGIC_LIGHT_DECAY: {
+            if(native) {
+                int nextAmount,weaker;
+                handlerSucceeded=DM1_PC34_C70BindingMatches(&source,&ev)&&
+                    DM1_PC34_C70Plan(ev.aux0,world->magic.magicalLightAmount,&nextAmount,&weaker);
+                if(!handlerSucceeded)break;
+                world->magic.magicalLightAmount=nextAmount;
+                if(weaker&&!orch_c70_schedule_native_pc34(world,weaker,4)) {handlerSucceeded=0;break;}
+                emit(result,EMIT_DM1_PC34_C70_PALETTE_REFRESH,world->partyMapIndex,0,0,0);
+                break;
+            }
             struct LightDecayResult_Compat lr;
             memset(&lr, 0, sizeof(lr));
             if (F0864_RUNTIME_HandleLightDecay_Compat(ev.aux0, world->gameTick,
@@ -22813,7 +22917,9 @@ int F0884_ORCH_ApplySourceFrameCommandWithSourceMeleePc34_Compat(
     if (input->command != CMD_NONE) {
         orch_apply_player_input_internal(world, input, outResult,
             context && context->pc34ProgramAdmitted);
+        if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeTimelineFault)return ORCH_FAIL;
         orch_f0330_schedule_action_disabled_emissions_compat(world, outResult);
+        if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeTimelineFault)return ORCH_FAIL;
     }
     /* F0272 only queues; the StopWaiting owner decides when F0261 runs. */
     outResult->postTick = world->gameTick;

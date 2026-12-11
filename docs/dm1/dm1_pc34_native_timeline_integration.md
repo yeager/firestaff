@@ -476,6 +476,40 @@ the graphics bytes actually consumed before native initialization rather than
 trusting a selected specification string. The existing virtual-byte and loose
 file authentication paths must converge on the same admitted program profile.
 
+### Native C70 light events (2026-12-11)
+
+ReDMCSB 2021 `MENU.C F0404:1135–1140`, `F0412` and
+`TIMELINE.C F0257:1747–1765/F0261:1948–1951` own the light path. C70 uses
+signed16 B.LightPower; current Priority and C remain opaque but retained in
+the physical queue and runtime hash. New events use Priority0 and defined
+unused C=0 as a port policy, not an assertion about original stack bytes.
+
+Actual pop applies the source table difference with signed16 light-amount
+wrap. A weaker event is NEW at actual GameTime+4 on the current party map;
+it does not copy an overdue deadline, old map or opaque predecessor bytes.
+Zero is a valid no-op that still refreshes the palette. Values outside the
+source table's admitted -15..15 interval fail before pop instead of clamping.
+The palette receipt invalidates M11's presented-palette cache for the next
+draw; complete original pixel/palette capture remains separate evidence.
+
+Charged LIGHT pointer input and paid Light/Darkness/MagicTorch rune input
+use the source producer. Native rune entry binds the consumed PC34 profile
+and rejects an unfinished/faulted queue before mana debit. Later cast
+admission precedes practice RNG, XP and cast effects; mana already paid by
+F0399 rune selection is not rolled back when cast admission fails.
+
+Producer admission stages actual C70 and F0330 C11 operations on a borrowed,
+heap-allocated World copy. It handles a new C11 or its source half-distance
+remove/reinsert update and leaves real raw Things, floor links, RNG and queue
+unchanged. One free slot without a C11 owner rejects before new action/cast
+costs. A real existing C11 can reuse its own physical slot. The C70 action/cast paths stop later tails and clocks on actual native C11
+failure; source spell XP already awarded before F0330 remains an explicit
+partial fatal transition.
+
+These are opt-in component and frontend boundaries. Remaining status
+families, native capacities, ordinary native startup and a new complete
+original-media campaign remain open; the ordinary M11 queue is compact.
+
 ### Checked C04 allocation boundary (2026-12-11)
 
 `DM1_PC34_C04Allocate` implements the F0166/F0165 prerequisite for future
@@ -537,8 +571,8 @@ publication afterward; preview does not reserve a slot or make a later
 failure impossible. Public native input and clocks reject unfinished/faulted
 dispatch before frontend mutation.
 
-C60/C61/C65 and C70/status producers and consumers still need their own
-source fields and ownership rules. Native C12/C13 and fresh C24 coverage is
+C60/C61/C65 and remaining status families (71–75 and 77–79) still need their
+own source fields and ownership rules. No C76 handler is inferred. Native C12/C13 and fresh C24 coverage is
 recorded above; it does not migrate those remaining families or complete
 historical moved-C24 expiry parity. The generic adapter does not invent a
 conversion for unsupported families.

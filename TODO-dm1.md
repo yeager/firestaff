@@ -10,21 +10,21 @@ DM1 playability and parity remain first, then CSB and DM2.
 
 ## Latest unassisted route and native prerequisites (2026-12-11)
 
-An unpublished normal-resource controller replay reaches the original zero-based map3
-prisoner release and four-group transport proof, then the southern lure route.
-The latest run stops at `(0,12,N)`, T29476, with CHANI/IAIDO/WUUF alive at
-HP30/20/40 and no pending poison. Its tactical controller cannot find a
-retreat or the required stair route; map4 and a fresh complete END replay
-remain unproved. Earlier higher-level and assisted END results below are
-historical snapshots. Ordinary M11 still uses the compact queue.
+An unpublished normal-resource controller replay verifies the original
+zero-based map3 prisoner release and four-group transport, then prepares one
+paid Vi dose through real rune, flask and inventory input. Its latest logged
+run ends at T28454 when WUUF dies on an approach step. A source F0070 formation
+and earlier-facing correction awaits a new replay. Map4 and a fresh complete
+END remain unproved. Higher-level and assisted END results below are historical
+snapshots. Ordinary M11 still uses the compact queue.
 
-The checked native C04 allocator is a component prerequisite. Wire actual
-F0185/F0245/C65 source phases and killed/deferred completion next; resolve the
-F0183/F0195 raw ACTIVE-index projection separately. C60/C61 alias behavior
-still needs edition-matched original-binary evidence. Complete remaining
+The checked native C04 allocator and C70 light path have component coverage.
+Wire actual F0185/F0245/C65 source phases and killed/deferred completion next;
+resolve the F0183/F0195 raw ACTIVE-index projection separately. C60/C61 alias
+behavior needs edition-matched original-binary evidence. Complete remaining
 status producers/consumers, physical F0323 deletion, capacities and startup
-before asserting an ordinary native campaign. Preserve the existing strict
-resident-lifetime and source-owned damage/drop checks in the route work.
+before asserting an ordinary native campaign. Preserve the strict resident
+lifetime and source-owned damage/drop checks in the route work.
 
 ## Current natural PC34 continuation (2026-12-08)
 

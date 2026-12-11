@@ -1,3 +1,33 @@
+## Native PC34 C70 light components (2026-12-11)
+
+Actual charged LIGHT pointer input and paid Lo/Mon Light, Darkness and
+MagicTorch casts publish physical source C70 events. Signed16 decay and
+wrap, opaque current Priority/C, fresh successor fields, overdue deadlines
+and current party-map selection are checked. Zero-power expiry still emits
+the source palette refresh. A real presenter on an owned synthetic image
+establishes a known cache, then actual M11 idle phases invalidate it through
+the C70 consumer; this is component presentation evidence, not original
+pixels or a full Draw capture.
+
+Combined C70/F0330 preview checks both mandatory events with genuine source
+new/update operations on a heap World copy. It handles exactly one free slot
+and existing physical C11 reuse without touching borrowed Things or floor
+links. Actual native C11 failure stops the C70 action/cast tails and clocks.
+The same public EnterRune fault oracle passes on the corrected frontend and
+fails on a hybrid with only the preceding frontend replaced; the current
+core, headers and selector remain identical. This is a hybrid control.
+
+The optimized 62-case cohort has 61 passes and one media skip, plus standalone
+terrain. The final expanded C70 target passes separately. The skipped compact
+original-data altar route passes locally in 4.87 seconds. Twelve focused
+ASan/UBSan cases pass with leak detection and halt-on-error in 4.26 seconds.
+The broader probe is byte-identical to the preceding snapshot: 485 passes,
+115 existing failures and 31 asset skips.
+
+Ordinary M11 remains compact. Remaining status families, C60/C61/C65,
+capacities, native startup and a fresh complete original-media campaign
+remain open. See [C70 integration boundaries](docs/dm1/dm1_pc34_native_timeline_integration.md#native-c70-light-events-2026-12-11).
+
 ## Native PC34 checked C04 allocation prerequisite (2026-12-11)
 
 The native allocator now distinguishes unused, reclaimed, exhausted and

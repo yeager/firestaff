@@ -238,6 +238,13 @@
 
 ## Developer changes
 
+- `PC34 C70 light timeline`: publish and consume physical light events from
+  charged LIGHT actions and paid light spells. Preserve source signed decay,
+  deadline/map selection and palette invalidation. Joint C70/C11 admission
+  handles queue pressure and existing cooldown owners; native failures stop
+  the affected tails. Twelve focused sanitizer cases pass. Ordinary native
+  startup and complete campaign parity remain open.
+
 - `PC34 C04 allocation prerequisite`: add checked source allocation and
   reclamation with explicit exhaustion/fault outcomes, genuine transient
   reservations and verified floor/ACTIVE completion. Preserve unrelated

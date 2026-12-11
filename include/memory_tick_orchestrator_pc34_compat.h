@@ -181,6 +181,7 @@ struct DM1GroupSmellDirectionPlan_Compat;
 #define EMIT_CREATURE_MOVED   0x14  /* payload: groupIndex, creatureType, newMapX, newMapY */
 #define EMIT_LEVEL_UP         0x15  /* champion, base skill, previous level, new level */
 #define EMIT_SOUND_REQUEST_IMMEDIATE 0x16 /* F0064 C00: sound, sourceX, sourceY, sourceMap */
+#define EMIT_DM1_PC34_C70_PALETTE_REFRESH 0x19 /* payload: current party map */
 #define EMIT_DM1_PC34_C13_REVIVED 0x18 /* payload: source champion index */
 #define EMIT_CHAMPION_DAMAGED_SILENT 0x17 /* NORMAL poison: HUD damage, no invented C09 sound */
 
@@ -985,6 +986,16 @@ int DM1_PC34_C24CreateFluxcage(struct GameWorld_Compat* world,
 /* Checked source F0166(C04), including I34E/I34M F0165 reclamation.
  * EXHAUSTED is a validated source refusal, never an integration failure.
  * A returned row is fully zeroed except Next=END and belongs to the caller. */
+/* Actual native F0404 producer. Preview is pure; publication failures latch
+ * the native terminal fault. The caller owns its preceding light delta. */
+int DM1_PC34_C70CanCreate(const struct GameWorld_Compat* world,int power,int ticks);
+/* Pure source-order preview of C70 then actual F0330, including an
+ * existing same-champion C11's remove/reinsert and half-distance rule. */
+int DM1_PC34_C70CanCreateWithActionDisable(const struct GameWorld_Compat* world,
+    int power,int ticks,int championIndex,int disabledTicks);
+int DM1_PC34_C70CreateLightEvent(struct GameWorld_Compat* world,int power,int ticks,
+    struct TickResult_Compat* result);
+
 enum DM1_PC34_C04AllocationOutcome {
     DM1_PC34_C04_ALLOCATION_FAULT = 0,
     DM1_PC34_C04_ALLOCATION_UNUSED = 1,

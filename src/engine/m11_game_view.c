@@ -1,3 +1,4 @@
+#include "dm1_pc34_c70_native_timeline.h"
 #include "dm1_v1_movement_edition_policy_pc34_compat.h"
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_amiga_english_programs.h"
@@ -22527,6 +22528,17 @@ static int m11_native_f0224_profile_admit(M11_GameViewState* state)
     return 1;
 }
 
+static int m11_native_c70_action_admit(M11_GameViewState* state,int action,int champion)
+{
+    if(!state||action!=DM1_ACTION_LIGHT||!F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline))return 1;
+    if(champion<0||champion>=state->world.party.championCount||champion>=CHAMPION_MAX_PARTY)return 1;
+    if(!m11_native_f0224_profile_admit(state)||!DM1_PC34_C70CanCreateWithActionDisable(&state->world,-2,2500,
+        champion,dm1_v1_action_disabled_ticks_f0407_pc34(DM1_ACTION_LIGHT))) {
+        state->world.pc34NativeTimelineFault=1;return 0;
+    }
+    return 1;
+}
+
 static int m11_native_command_failed(M11_GameViewState* state, const char* label)
 {
     if (!state || !F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) ||
@@ -26304,7 +26316,12 @@ static void m11_dm2_sync_spell_mana_to_view(M11_GameViewState *state,
 }
 
 int M11_GameView_EnterRune(M11_GameViewState* state, int symbolIndex) {
+    if(m11_native_input_blocked(state))return 0;
     if (state && m11_is_dm1_source_kind(state->sourceKind)) {
+        /* F0399 pays before the eventual spell is known. A native DM1
+         * producer must select its actual PC34 program before that debit. */
+        if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)&&
+            !m11_native_f0224_profile_admit(state))return 0;
         DM1_V1_G0485SymbolManaCostPc34 cost;
         int caster = state->dm1SpellCasting.magicCasterIndex;
         int step = state->spellRuneRow;
@@ -26994,6 +27011,13 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
         return 1; /* consumed the input even though spell failed */
     }
 
+    if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)&&spell.kind==C3_SPELL_KIND_OTHER_COMPAT) {
+        int power,ticks,ordinal=state->spellBuffer.runes[0]-0x5F;
+        if(DM1_PC34_C70SpellParameters(spell.type,ordinal,&power,&ticks)&&
+            (!m11_native_f0224_profile_admit(state)||!DM1_PC34_C70CanCreateWithActionDisable(&state->world,power,ticks,casterIndex,spell.disabledTicks))) {
+            state->world.pc34NativeTimelineFault=1;return 0;
+        }
+    }
     /* Compute mana cost */
     /* DM1 paid F0399 rune-by-rune, including failed/recanted sequences.
      * MENU.C F0412:1824-1853 has no second mana budget/debit at cast. */
@@ -29866,6 +29890,11 @@ static void m11_process_emissions_only(M11_GameViewState* state,
                 }
                 break;
             }
+            case EMIT_DM1_PC34_C70_PALETTE_REFRESH:
+                /* F0404/F0261 invokes F0337 even for zero power. The real
+                 * next viewport draw recalculates its source palette. */
+                state->dm1ViewportPresentedPaletteIndex=-1;
+                break;
             case EMIT_DM1_PC34_C13_REVIVED: {
                 int champion = (int)e->payload[0];
                 if (champion >= 0 && champion < CHAMPION_MAX_PARTY &&
@@ -64960,8 +64989,11 @@ static int m11_apply_action_completion_plan_f0407(
              * G0491 duration.  C11 starts with SlotOrdinal zero; THROW may
              * replace it with the action-hand ordinal after its F0328 route. */
             state->actionEnableSlotOrdinal[championIndex] = 0u;
-            (void)DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
+            int scheduled=DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
                 &state->world, championIndex, plan.disabledTicks, 1);
+            if(!scheduled&&F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+                state->world.pc34NativeTimelineFault=1;return 0;
+            }
         }
     }
     /* ReDMCSB MENU.C F0407:1620-1625: the F0330 action lock precedes the
@@ -69426,6 +69458,20 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                 !lightPlan.valid) {
                 return 0;
             }
+            if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+                struct TickResult_Compat palette={0};
+                if(!m11_native_c70_action_admit(state,DM1_ACTION_LIGHT,championIndex))return 0;
+                unsigned amount=(unsigned)(state->world.magic.magicalLightAmount+
+                    lightPlan.magicalLightAmountDelta)&65535u;
+                state->world.magic.magicalLightAmount=amount>=32768u?(int)amount-65536:(int)amount;
+                if(!DM1_PC34_C70CreateLightEvent(&state->world,lightPlan.eventLightPower,
+                    lightPlan.eventDelayTicks,&palette))return 0;
+                state->dm1ViewportPresentedPaletteIndex=-1;
+                if(lightPlan.decrementsActionHandCharges)m11_decrement_action_hand_charges_f0405(state,championIndex);
+                m11_log_event(state,M11_COLOR_LIGHT_GREEN,"T%u: %s CREATES MAGICAL LIGHT",
+                    (unsigned)state->world.gameTick,champName);
+                return 1;
+            }
             state->world.magic.magicalLightAmount +=
                 lightPlan.magicalLightAmountDelta;
             memset(&lightEvent, 0, sizeof(lightEvent));
@@ -70247,6 +70293,7 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
      * changing the leader. Carry the attacker explicitly in TickInput's
      * commandArg1; never repurpose leader/hand ownership, even temporarily. */
     if(chosen==DM1_ACTION_FLUXCAGE&&!m11_native_f0224_profile_admit(state))return 0;
+    if(!m11_native_c70_action_admit(state,chosen,championIndex))return 0;
     if (!m11_apply_action_begin_plan_f0407(
             state, championIndex, chosen, &beginPlan)) {
         M11_GameView_ClearActingChampion(state);
@@ -70406,6 +70453,7 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
                                               int actionIndex) {
     if (m11_native_input_blocked(state)) return 0;
     if(actionIndex==DM1_ACTION_FLUXCAGE&&!m11_native_f0224_profile_admit(state))return 0;
+    if(!m11_native_c70_action_admit(state,actionIndex,championIndex))return 0;
     const struct ChampionState_Compat* champ;
     const char* actionName;
     char champName[16];
