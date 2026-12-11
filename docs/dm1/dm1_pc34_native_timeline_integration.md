@@ -476,6 +476,39 @@ the graphics bytes actually consumed before native initialization rather than
 trusting a selected specification string. The existing virtual-byte and loose
 file authentication paths must converge on the same admitted program profile.
 
+### Native C73/C74 and WINDOW events (2026-12-11)
+
+ReDMCSB `MENU.C F0412:1767–1772,1922–1924,1945–1949,1965–1992,2034–2039`,
+`F0407:1272,1540–1547`, `DEFS.H:856,858,895` and
+`TIMELINE.C F0261:1972–1983` distinguish these source contracts. Actual paid
+Lo/Mon ThievesEye/PartyShield input and charged Conduit type 40/action set 33
+pointer input now exercise physical C73/C74 with actual F0330/C11 admission.
+The offered WINDOW row is read from the real returned menu, not seeded.
+
+Paid C73 increments its unsigned byte before publication; WINDOW publishes
+before incrementing. Current Priority/B/C stay opaque; fresh unused zero
+bytes are explicit port policy. WINDOW preflight predicts the source stamina
+bit and duration draw on a local RNG copy, then uses a heap World clone for
+real C73 plus C11 scheduling. Runtime retains its own original RNG draws.
+
+C74 quarters the applied signed16 defense when old defense exceeds 50, but
+retains the original unmodified power-squared duration. Current Priority/C
+stay opaque. Birth and expiry carry actual all-STATUS requests; mandatory
+expiry output space is checked before pop. The M11 consumer records the
+source event's defense value rather than sampling a later World. These
+STATUS requests do not refresh C71 cached ICON material. Same-tick partial
+failure preserves earlier completed source effects.
+
+The normal 69-case cohort has 68 passes and one media skip, plus standalone
+terrain. The skipped compact original-data altar route passes locally in
+4.58 seconds. Seventeen focused ASan/UBSan cases pass in 32.17 seconds with
+leak detection and halt-on-error. The broader probe is byte-identical to
+published C72: 485 passes, 115 existing failures and 31 skips. Sparse C14/C25,
+C72 and consumed C24 histories remain intact. ThievesEye raster/original
+pixels, remaining families, physical F0323, capacities, native startup and
+an asserted-native full campaign remain open. No ordinary native boot is
+claimed by these constructed fixtures.
+
 ### Native C72 potion shield events (2026-12-11)
 
 ReDMCSB `PANEL.C F0346:1858,1878–1890`, `DEFS.H:693` and

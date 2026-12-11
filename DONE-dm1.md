@@ -1,3 +1,29 @@
+## Native PC34 C73/C74 and WINDOW components (2026-12-11)
+
+Paid Lo/Mon ThievesEye and PartyShield casts now publish physical C73/C74
+with genuine C11 joint admission. A real charged Conduit offers WINDOW in
+its source menu; pointer selection uses the real stamina/RNG/charge path.
+Pre-cost WINDOW preview advances only a local RNG copy, then checks the
+actual source publication and C11 on a heap World copy.
+
+C73 preserves the source byte wrap and opaque current Priority/B/C. The paid
+spell increments before publication; WINDOW publishes before incrementing.
+C74 preserves signed16 defense and B, opaque Priority/C and source quartering
+when old defense exceeds 50, while keeping the original unreduced duration.
+Mandatory STATUS-output capacity is checked before expiry pop. Same-tick
+partial failure retains completed source effects, with no fabricated rollback.
+Actual status requests preserve C71 icon material and unrelated C14/C25/C72
+and consumed Fluxcage histories.
+
+The 69-case cohort has 68 passes and one original-media skip, plus standalone
+terrain. That compact original-data altar route passes locally in 4.58 seconds.
+Seventeen focused ASan/UBSan cases pass with leak detection and halt-on-error
+in 32.17 seconds. The broader probe remains byte-identical: 485 passes,
+115 existing failures and 31 asset skips. These are source/component results;
+ThievesEye raster/original pixels, remaining status families, native startup
+and a fresh complete campaign remain open. Ordinary M11 stays compact.
+See [C73/C74 boundaries](docs/dm1/dm1_pc34_native_timeline_integration.md#native-c73c74-and-window-events-2026-12-11).
+
 ## Compact PC34 antivenin regression (2026-12-11)
 
 A test-only regression verifies existing F0323 behavior through genuine

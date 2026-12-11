@@ -1,6 +1,7 @@
 #include "dm1_pc34_c70_native_timeline.h"
 #include "dm1_pc34_c71_native_timeline.h"
 #include "dm1_pc34_c72_native_timeline.h"
+#include "dm1_pc34_c73_c74_native_timeline.h"
 #include "dm1_v1_movement_edition_policy_pc34_compat.h"
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_amiga_english_programs.h"
@@ -22591,6 +22592,46 @@ static void m11_c72_record_status_redraw(M11_GameViewState* state,int hero,
     state->dm1C72StatusRedraw.partyShieldDefense=(int16_t)partyShield;
 }
 
+/* MENU.C:1540-1547, DUNGEON.C G0237:144 and MENU.C G0489 set33:
+ * the charged Conduit (C05/type40) offers WINDOW. Admit its exact raw/typed
+ * owner, then preview the actual F0407 stamina-bit and WINDOW RNG on a copy. */
+static int m11_native_c73_window_admit(M11_GameViewState* state,int action,int hero)
+{
+    DM1_ActionF0407BeginInputPc34 input={0};DM1_ActionF0407BeginPlanPc34 begin;
+    struct RngState_Compat rng;const struct DungeonThings_Compat* things;
+    const struct DungeonWeapon_Compat* weapon;const unsigned char* raw;
+    if(!state||action!=DM1_ACTION_WINDOW||!F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline))return 1;
+    if(!state->active||hero<0||hero>=state->world.party.championCount||hero>=CHAMPION_MAX_PARTY)return 1;
+    if(state->candidateMirrorPanelActive||state->dm1Pc34F0446Phase||state->actionDisabledTicks[hero]||
+       !state->world.party.champions[hero].present||!state->world.party.champions[hero].hp.current)return 1;
+    if(!m11_native_f0224_profile_admit(state))return 0;
+    unsigned short thing=state->world.party.champions[hero].inventory[CHAMPION_SLOT_ACTION_HAND];
+    int row=THING_GET_INDEX(thing);things=state->world.things;
+    if(THING_GET_TYPE(thing)!=THING_TYPE_WEAPON||!things||!things->loaded||!things->weapons||
+       !things->rawThingData[5]||row>=things->weaponCount||row>=things->thingCounts[5])goto fault;
+    weapon=&things->weapons[row];raw=things->rawThingData[5]+row*4;
+    unsigned word=(unsigned)weapon->type|((unsigned)weapon->doNotDiscard<<7)|((unsigned)weapon->cursed<<8)|
+        ((unsigned)weapon->poisoned<<9)|((unsigned)weapon->chargeCount<<10)|((unsigned)weapon->broken<<14)|((unsigned)weapon->lit<<15);
+    if(weapon->next==THING_NONE||weapon->type!=40||weapon->chargeCount<1||weapon->chargeCount>15||weapon->doNotDiscard>1||
+       weapon->cursed>1||weapon->poisoned>1||weapon->broken>1||weapon->lit>1||
+       weapon->next!=(unsigned)(raw[0]|((unsigned)raw[1]<<8))||word!=(unsigned)(raw[2]|((unsigned)raw[3]<<8)))goto fault;
+    input.actionIndex=action;input.championIndex=hero;input.gameTick=state->world.gameTick;
+    input.currentStamina=state->world.party.champions[hero].stamina.current;
+    input.maximumStamina=state->world.party.champions[hero].stamina.maximum;
+    input.currentHealth=state->world.party.champions[hero].hp.current;
+    rng=state->world.masterRng;
+    if(!dm1_v1_action_begin_plan_source_stamina_f0407_pc34(&input,
+            F0732_COMBAT_RngRandom_Compat(&rng,2),&begin)||!begin.valid)goto fault;
+    int skill=M11_GameView_GetSkillLevel(state,hero,DM1_SKILL_IDX_EARTH);
+    int range=dm1_v1_action_window_random_range_f0407_pc34(skill);
+    if(range<=0)goto fault;
+    int ticks=F0732_COMBAT_RngRandom_Compat(&rng,range)+5;
+    if(!DM1_PC34_C73CanWindow(&state->world,ticks,hero,begin.disabledTicks))goto fault;
+    return 1;
+fault:
+    state->world.pc34NativeTimelineFault=1;return 0;
+}
+
 static int m11_native_c70_action_admit(M11_GameViewState* state,int action,int champion)
 {
     if(!state||action!=DM1_ACTION_LIGHT||!F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline))return 1;
@@ -27078,6 +27119,13 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
 
     if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)&&spell.kind==C3_SPELL_KIND_OTHER_COMPAT) {
         int power,ticks,ordinal=state->spellBuffer.runes[0]-0x5F;
+        if((spell.type==C2_SPELL_TYPE_OTHER_THIEVES_EYE_COMPAT||spell.type==C4_SPELL_TYPE_OTHER_PARTY_SHIELD_COMPAT)&&
+            (!m11_native_f0224_profile_admit(state)||
+             (spell.type==C2_SPELL_TYPE_OTHER_THIEVES_EYE_COMPAT?
+              !DM1_PC34_C73CanCast(&state->world,ordinal,casterIndex,spell.disabledTicks):
+              !DM1_PC34_C74CanCast(&state->world,ordinal,casterIndex,spell.disabledTicks)))) {
+            state->world.pc34NativeTimelineFault=1;return 0;
+        }
         if(spell.type==C3_SPELL_TYPE_OTHER_INVISIBILITY_COMPAT&&
             (!m11_native_f0224_profile_admit(state)||
              !DM1_PC34_C71CanCast(&state->world,ordinal,casterIndex,spell.disabledTicks))) {
@@ -30014,6 +30062,16 @@ static void m11_process_emissions_only(M11_GameViewState* state,
                          * the emission's actual redraw-time byte. */
                         m11_c71_refresh_icon_count(state,hero,next!=0);
                     }
+                break;
+            }
+            case EMIT_DM1_PC34_C74_STATUS_REDRAW: {
+                int defense=(int)e->payload[0];
+                if(defense<-32768||defense>32767||state->world.party.championCount<0||
+                   state->world.party.championCount>CHAMPION_MAX_PARTY) {state->world.pc34NativeTimelineFault=1;return;}
+                state->dm1C74StatusRedraw.sequence++;state->dm1C74StatusRedraw.sourceTick=(uint32_t)e->payload[1];
+                state->dm1C74StatusRedraw.partyShieldDefense=(int16_t)defense;state->dm1C74StatusRedraw.championMask=0;
+                for(int hero=0;hero<state->world.party.championCount;hero++)if(state->world.party.champions[hero].present)
+                    state->dm1C74StatusRedraw.championMask|=(uint8_t)(1u<<hero);
                 break;
             }
             case EMIT_DM1_PC34_C72_STATUS_REDRAW:
@@ -69662,6 +69720,11 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                     &windowIn, &windowPlan) || !windowPlan.valid) {
                 return 0;
             }
+            if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+                if(!DM1_PC34_C73CreateWindow(&state->world,windowPlan.durationTicks))return 0;
+                if(windowPlan.decrementsActionHandCharges)m11_decrement_action_hand_charges_f0405(state,championIndex);
+                return 1;
+            }
             memset(&thievesEyeEvent, 0, sizeof(thievesEyeEvent));
             thievesEyeEvent.kind = TIMELINE_EVENT_STATUS_TIMEOUT;
             thievesEyeEvent.fireAtTick =
@@ -70438,7 +70501,8 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
      * changing the leader. Carry the attacker explicitly in TickInput's
      * commandArg1; never repurpose leader/hand ownership, even temporarily. */
     if(chosen==DM1_ACTION_FLUXCAGE&&!m11_native_f0224_profile_admit(state))return 0;
-    if(!m11_native_c70_action_admit(state,chosen,championIndex))return 0;
+    if(!m11_native_c70_action_admit(state,chosen,championIndex)||
+       !m11_native_c73_window_admit(state,chosen,championIndex))return 0;
     if (!m11_apply_action_begin_plan_f0407(
             state, championIndex, chosen, &beginPlan)) {
         M11_GameView_ClearActingChampion(state);
@@ -70598,7 +70662,8 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
                                               int actionIndex) {
     if (m11_native_input_blocked(state)) return 0;
     if(actionIndex==DM1_ACTION_FLUXCAGE&&!m11_native_f0224_profile_admit(state))return 0;
-    if(!m11_native_c70_action_admit(state,actionIndex,championIndex))return 0;
+    if(!m11_native_c70_action_admit(state,actionIndex,championIndex)||
+       !m11_native_c73_window_admit(state,actionIndex,championIndex))return 0;
     const struct ChampionState_Compat* champ;
     const char* actionName;
     char champName[16];

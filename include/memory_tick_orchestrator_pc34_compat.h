@@ -3,6 +3,7 @@
 
 #include "dm1_pc34_c71_native_timeline.h"
 #include "dm1_pc34_c72_native_timeline.h"
+#include "dm1_pc34_c73_c74_native_timeline.h"
 
 /* ReDMCSB F0433 C3 EVENT and C4 TIMELINE source receipts retained by a
  * successfully loaded world. This aggregate also serves generic M10 code. */
@@ -184,6 +185,7 @@ struct DM1GroupSmellDirectionPlan_Compat;
 #define EMIT_CREATURE_MOVED   0x14  /* payload: groupIndex, creatureType, newMapX, newMapY */
 #define EMIT_LEVEL_UP         0x15  /* champion, base skill, previous level, new level */
 #define EMIT_SOUND_REQUEST_IMMEDIATE 0x16 /* F0064 C00: sound, sourceX, sourceY, sourceMap */
+#define EMIT_DM1_PC34_C74_STATUS_REDRAW 0x1C /* signed party shield, source tick */
 #define EMIT_DM1_PC34_C72_STATUS_REDRAW 0x1B /* hero, champion/party shield, source tick */
 #define EMIT_DM1_PC34_C71_REDRAW 0x1A /* old/new byte count, source tick */
 #define EMIT_DM1_PC34_C70_PALETTE_REFRESH 0x19 /* payload: current party map */

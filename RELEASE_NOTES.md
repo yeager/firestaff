@@ -2,6 +2,13 @@
 
 ## User-facing changes
 
+- `PC34 ThievesEye, WINDOW and party shield`: publish physical C73/C74 from
+  paid casts and the real charged Conduit action. Preserve byte/signed wrap,
+  source publication order and unreduced shield duration. The 69-case cohort
+  has 68 passes and one media skip (passed separately with original data);
+  seventeen focused sanitizer cases pass. Full raster/native campaign parity
+  remains open; ordinary M11 still uses the compact queue.
+
 - `Antivenin regression`: verify existing compact poison cancellation through
   paid potion and mouth input, retained projectile/explosion owners and later
   source ticks. Normal and sanitizer checks pass without engine changes.

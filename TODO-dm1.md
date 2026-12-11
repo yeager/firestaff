@@ -23,8 +23,8 @@ ledger before it can join this replay. Map4 and a fresh complete END remain
 unproved. Higher-level and assisted END results below are historical
 snapshots. Ordinary M11 still uses the compact queue.
 
-The checked native C04 allocator and C70/C71/C72 status paths have component
-coverage. C73/C74 and the remaining status families are not yet verified.
+The checked native C04 allocator and C70–C74 status paths have component
+coverage. C75, C77/C78/C79 and physical poison cancellation remain open.
 Wire actual F0185/F0245/C65 source phases and killed/deferred completion next;
 resolve the F0183/F0195 raw ACTIVE-index projection separately. C60/C61 alias
 behavior needs edition-matched original-binary evidence. Complete remaining

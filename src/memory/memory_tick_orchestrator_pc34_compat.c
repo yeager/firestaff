@@ -18,6 +18,7 @@
 #include "dm1_pc34_c70_native_timeline.h"
 #include "dm1_pc34_c71_native_timeline.h"
 #include "dm1_pc34_c72_native_timeline.h"
+#include "dm1_pc34_c73_c74_native_timeline.h"
 #include "dm1_pc34_c13_native_pc34_compat.h"
 #include "dm1_v1_endgame_system_pc34_compat.h"
 
@@ -286,6 +287,11 @@ static int orch_native_door_square_queue_bindings_pc34(const struct TimelineQueu
         const struct DM1_Event_V1* source = &queue->nativePool.events[slot];
         const struct TimelineEvent_Compat* payload = &queue->events[slot];
         if (source->type == DM1_EVENT_NONE) continue;
+        if((source->type==DM1_EVENT_THIEVES_EYE||source->type==DM1_EVENT_PARTY_SHIELD||
+            (payload->kind==TIMELINE_EVENT_STATUS_TIMEOUT&&
+             (payload->aux0==DM1_EVENT_THIEVES_EYE||payload->aux2==DM1_EVENT_THIEVES_EYE||
+              payload->aux0==DM1_EVENT_PARTY_SHIELD||payload->aux2==DM1_EVENT_PARTY_SHIELD)))&&
+            !DM1_PC34_C73C74BindingMatches(source,payload))return 0;
         if((source->type==DM1_EVENT_CHAMPION_SHIELD||
             (payload->kind==TIMELINE_EVENT_STATUS_TIMEOUT&&
              (payload->aux0==DM1_EVENT_CHAMPION_SHIELD||payload->aux2==DM1_EVENT_CHAMPION_SHIELD)))&&
@@ -312,8 +318,14 @@ static int orch_native_door_square_bindings_pc34(const struct GameWorld_Compat* 
 {
     if(!world||!orch_native_door_square_queue_bindings_pc34(&world->timeline))return 0;
     if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&!DM1_PC34_C71WorldMatches(world))return 0;
+    if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&!DM1_PC34_C73C74WorldMatches(world))return 0;
     if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
         for(int slot=0;slot<world->timeline.capacity;slot++) {
+            if((world->timeline.nativePool.events[slot].type==DM1_EVENT_THIEVES_EYE||
+                world->timeline.nativePool.events[slot].type==DM1_EVENT_PARTY_SHIELD)&&world->dungeon) {
+                int map=DM1_MAP_TIME_MAP(world->timeline.nativePool.events[slot].map_time);
+                if(!world->dungeon->loaded||!world->dungeon->maps||map>=world->dungeon->header.mapCount)return 0;
+            }
             if(world->timeline.nativePool.events[slot].type==DM1_EVENT_CHAMPION_SHIELD) {
                 const struct DM1_Event_V1* source=&world->timeline.nativePool.events[slot];
                 if(!DM1_PC34_C72OwnerMatches(world,source)||
@@ -10018,6 +10030,81 @@ int DM1_PC34_C72PublishApplied(struct GameWorld_Compat* world,int champion,int d
 fault:
     world->pc34NativeTimelineFault=1;return 0;
 }
+
+static int orch_c73_c74_can_publish_pc34(const struct GameWorld_Compat* world)
+{
+    return world&&F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
+        orch_native_input_boundary_ready_pc34(world)&&DM1_PC34_C73C74WorldMatches(world)&&
+        world->timeline.nowTick==world->gameTick&&world->partyMapIndex==world->party.mapIndex&&
+        world->timeline.count<world->timeline.capacity&&
+        (!world->dungeon||(world->dungeon->loaded&&world->dungeon->maps&&world->partyMapIndex>=0&&
+          world->partyMapIndex<world->dungeon->header.mapCount));
+}
+static int orch_c73_c74_publish_pc34(struct GameWorld_Compat* world,const struct DM1_Event_V1* source,
+    const struct TimelineEvent_Compat* payload)
+{
+    struct TimelineQueue_Compat staged=world->timeline;int physical;
+    return F0733_TIMELINE_NativeSchedule_Compat(&staged,source,payload,&physical)&&
+        F0890j_ORCH_CommitNonProjectileTimeline_Compat(world,&staged);
+}
+static void orch_c73_increment_pc34(struct GameWorld_Compat* world)
+{
+    world->magic.event73CountThievesEye=(world->magic.event73CountThievesEye+1)&255;
+    world->lifecycle.status.thievesEyeCount=(uint16_t)world->magic.event73CountThievesEye;
+}
+static int orch_c73_create_pc34(struct GameWorld_Compat* world,int ticks,int window)
+{
+    struct DM1_Event_V1 source;struct TimelineEvent_Compat payload;
+    if(!world)return 0;
+    if(!orch_c73_c74_can_publish_pc34(world)||
+       !DM1_PC34_C73PackNew(ticks,world->gameTick,world->partyMapIndex,&source,&payload))goto fault;
+    /* F0412:1947 increments BEFORE F0238; F0407:1545-1546 WINDOW
+     * publishes BEFORE increment. Counter mirrors are ONE source byte. */
+    if(!window)orch_c73_increment_pc34(world);
+    if(!orch_c73_c74_publish_pc34(world,&source,&payload))goto fault;
+    if(window)orch_c73_increment_pc34(world);
+    return 1;
+fault:
+    world->pc34NativeTimelineFault=1;return 0;
+}
+int DM1_PC34_C73CreateSpell(struct GameWorld_Compat* world,int ordinal)
+{return orch_c73_create_pc34(world,DM1_PC34_C73SpellTicks(ordinal),0);}
+int DM1_PC34_C73CreateWindow(struct GameWorld_Compat* world,int ticks)
+{return orch_c73_create_pc34(world,ticks,1);}
+int DM1_PC34_C74CreateShield(struct GameWorld_Compat* world,int ordinal,struct TickResult_Compat* result)
+{
+    struct DM1_Event_V1 source;struct TimelineEvent_Compat payload;int delta,ticks,after;
+    if(!world)return 0;
+    if(!orch_c73_c74_can_publish_pc34(world)||!result||result->emissionCount<0||result->emissionCount>=TICK_EMISSION_CAPACITY||
+       !DM1_PC34_C74Plan(ordinal,world->magic.partyShieldDefense,&delta,&ticks,&after)||
+       !DM1_PC34_C74PackNew(delta,ticks,world->gameTick,world->partyMapIndex,&source,&payload))goto fault;
+    world->magic.partyShieldDefense=after;world->lifecycle.status.partyShieldDefense=(int16_t)after;
+    /* F0412:1971-1976 source mutation and STATUS_BOX request precede F0238. */
+    emit(result,EMIT_DM1_PC34_C74_STATUS_REDRAW,after,(int32_t)world->gameTick,0,0);
+    if(!orch_c73_c74_publish_pc34(world,&source,&payload))goto fault;
+    return 1;
+fault:
+    world->pc34NativeTimelineFault=1;return 0;
+}
+static int orch_c73_c74_can_cast_pc34(const struct GameWorld_Compat* world,int ordinal,int ticks,
+    int champion,int disabledTicks,int type)
+{
+    struct GameWorld_Compat* candidate;struct TickResult_Compat output={0};int accepted;
+    if(!orch_c73_c74_can_publish_pc34(world)||disabledTicks<0)return 0;
+    candidate=malloc(sizeof(*candidate));if(!candidate)return 0;*candidate=*world;
+    /* Real source branch + F0330 staging on a value copy; native C14 planner
+     * uses -1 rebases, so borrowed floor/raw/live source arrays stay readonly. */
+    accepted=(type==74?DM1_PC34_C74CreateShield(candidate,ordinal,&output):
+        type==73?DM1_PC34_C73CreateSpell(candidate,ordinal):DM1_PC34_C73CreateWindow(candidate,ticks))&&
+        (!disabledTicks||DM1_PC34_C11_Schedule(candidate,champion,disabledTicks));
+    free(candidate);return accepted;
+}
+int DM1_PC34_C73CanCast(const struct GameWorld_Compat* world,int ordinal,int champion,int disabledTicks)
+{return orch_c73_c74_can_cast_pc34(world,ordinal,0,champion,disabledTicks,73);}
+int DM1_PC34_C73CanWindow(const struct GameWorld_Compat* world,int ticks,int champion,int disabledTicks)
+{return orch_c73_c74_can_cast_pc34(world,0,ticks,champion,disabledTicks,0);}
+int DM1_PC34_C74CanCast(const struct GameWorld_Compat* world,int ordinal,int champion,int disabledTicks)
+{return orch_c73_c74_can_cast_pc34(world,ordinal,0,champion,disabledTicks,74);}
 
 int F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
     struct GameWorld_Compat* world, const struct TimelineEvent_Compat* event)
@@ -21348,6 +21435,15 @@ cmd_attack_legacy_marker:
                  result->emissionCount<0||result->emissionCount>TICK_EMISSION_CAPACITY-5)) {
                 world->pc34NativeTimelineFault=1;return 0;
             }
+            if(F0752b_MAGIC_LookupSpellByTableIndex_Compat(tableIdx,&candidate)&&candidate.kind==C3_SPELL_KIND_OTHER_COMPAT&&
+                ((candidate.type==C2_SPELL_TYPE_OTHER_THIEVES_EYE_COMPAT&&
+                  !DM1_PC34_C73CanCast(world,ordinal,champIdx,candidate.disabledTicks))||
+                 (candidate.type==C4_SPELL_TYPE_OTHER_PARTY_SHIELD_COMPAT&&
+                  !DM1_PC34_C74CanCast(world,ordinal,champIdx,candidate.disabledTicks))||
+                 ((candidate.type==C2_SPELL_TYPE_OTHER_THIEVES_EYE_COMPAT||candidate.type==C4_SPELL_TYPE_OTHER_PARTY_SHIELD_COMPAT)&&
+                  (!result||result->emissionCount<0||result->emissionCount>TICK_EMISSION_CAPACITY-5)))) {
+                world->pc34NativeTimelineFault=1;return 0;
+            }
             if(F0752b_MAGIC_LookupSpellByTableIndex_Compat(tableIdx,&candidate)&&
                 candidate.kind==C3_SPELL_KIND_OTHER_COMPAT&&
                 DM1_PC34_C70SpellParameters(candidate.type,ordinal,&power,&ticks)&&
@@ -21620,17 +21716,23 @@ cmd_attack_legacy_marker:
 
             /* Native C71 owns one unsigned source byte, not two generic
              * int/uint16 counters. Its producer publishes the actual event. */
-            int nativeC71=F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
-                effect.spellKind==C3_SPELL_KIND_OTHER_COMPAT&&effect.spellType==C3_SPELL_TYPE_OTHER_INVISIBILITY_COMPAT;
-            if(nativeC71) {
+            int nativeOtherType=F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
+                effect.spellKind==C3_SPELL_KIND_OTHER_COMPAT?effect.spellType:-1;
+            int nativeSourceStatus=nativeOtherType==C3_SPELL_TYPE_OTHER_INVISIBILITY_COMPAT||
+                nativeOtherType==C2_SPELL_TYPE_OTHER_THIEVES_EYE_COMPAT||nativeOtherType==C4_SPELL_TYPE_OTHER_PARTY_SHIELD_COMPAT;
+            if(nativeOtherType==C3_SPELL_TYPE_OTHER_INVISIBILITY_COMPAT) {
                 if(!DM1_PC34_C71CreateInvisibility(world,effect.powerOrdinal,result))return 0;
-            } else F0760_MAGIC_ApplyStateDelta_Compat(&effect, &world->magic);
+            }else if(nativeOtherType==C2_SPELL_TYPE_OTHER_THIEVES_EYE_COMPAT) {
+                if(!DM1_PC34_C73CreateSpell(world,effect.powerOrdinal))return 0;
+            }else if(nativeOtherType==C4_SPELL_TYPE_OTHER_PARTY_SHIELD_COMPAT) {
+                if(!DM1_PC34_C74CreateShield(world,effect.powerOrdinal,result))return 0;
+            }else F0760_MAGIC_ApplyStateDelta_Compat(&effect,&world->magic);
             if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
                 effect.followupEventKind==TIMELINE_EVENT_MAGIC_LIGHT_DECAY) {
                 unsigned amount=(unsigned)world->magic.magicalLightAmount&65535u;
                 world->magic.magicalLightAmount=amount>=32768u?(int)amount-65536:(int)amount;
             }
-            if(!nativeC71)orch_mirror_other_spell_lifecycle_status_pc34_compat(world,&effect);
+            if(!nativeSourceStatus)orch_mirror_other_spell_lifecycle_status_pc34_compat(world,&effect);
             spellExperience =
                 (receiptExperience >= 0 &&
                  (!input ||
@@ -21649,7 +21751,7 @@ cmd_attack_legacy_marker:
                 (effect.durationTicks > 0 ||
                  effect.followupEventKind == TIMELINE_EVENT_STATUS_TIMEOUT)) {
                 struct TimelineEvent_Compat tlEv;
-                if(nativeC71) { /* Already published by the actual source producer above. */ }
+                if(nativeSourceStatus) { /* Already published by the actual source producer above. */ }
                 else if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
                     effect.followupEventKind==TIMELINE_EVENT_MAGIC_LIGHT_DECAY) {
                     if(!DM1_PC34_C70CreateLightEvent(world,effect.followupEventAux0,effect.durationTicks,result))return 0;
@@ -21820,6 +21922,10 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                     (weaker&&world->gameTick>0xffffffu-4u)) {
                     world->pc34NativeTimelineFault=1;return -1;
                 }
+            }
+            if(source.type==DM1_EVENT_PARTY_SHIELD&&
+                (!result||result->emissionCount<0||result->emissionCount>=TICK_EMISSION_CAPACITY)) {
+                world->pc34NativeTimelineFault=1;return -1;
             }
             if(source.type==DM1_EVENT_CHAMPION_SHIELD&&
                 (!result||result->emissionCount<0||result->emissionCount>=TICK_EMISSION_CAPACITY)) {
@@ -22266,6 +22372,21 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                     world->party.champions[ev.aux4].present) {
                     emit(result, EMIT_CHAMPION_DAMAGE_HIDDEN,
                          ev.aux4, 0, 0, 0);
+                }
+                break;
+            }
+            if(native&&(source.type==DM1_EVENT_THIEVES_EYE||source.type==DM1_EVENT_PARTY_SHIELD)) {
+                handlerSucceeded=DM1_PC34_C73C74WorldMatches(world)&&DM1_PC34_C73C74BindingMatches(&source,&ev);
+                if(!handlerSucceeded)break;
+                if(source.type==DM1_EVENT_THIEVES_EYE) {
+                    world->magic.event73CountThievesEye=(world->magic.event73CountThievesEye+255)&255;
+                    world->lifecycle.status.thievesEyeCount=(uint16_t)world->magic.event73CountThievesEye;
+                }else {
+                    int after;
+                    handlerSucceeded=DM1_PC34_C72Subtract(world->magic.partyShieldDefense,ev.aux1,&after);
+                    if(!handlerSucceeded)break;
+                    world->magic.partyShieldDefense=after;world->lifecycle.status.partyShieldDefense=(int16_t)after;
+                    emit(result,EMIT_DM1_PC34_C74_STATUS_REDRAW,after,(int32_t)world->gameTick,0,0);
                 }
                 break;
             }
