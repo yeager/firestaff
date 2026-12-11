@@ -11,7 +11,9 @@
   returns through six stairs to the Tomb, opens all four RA locks and the
   Ruby/Master locks, and retrieves the original Firestaff through normal
   input. The Arena shortcut, return pit, Danger door and scroll room are
-  included. Winged Key, powered Firestaff and the ending remain open.
+  included. The same route recovers the original Winged Key through both
+  passage switches and floor pickup. Level14, powered Firestaff and the
+  ending remain open.
 
 - `PC34 projectile ownership`: leave untouched C14 records alone when a
   timeline insertion does not move their C49. Sensor, action, status and

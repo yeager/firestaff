@@ -2,7 +2,7 @@
 
 ## Current status
 
-The natural Hall-of-Champions campaign has now passed the original Tomb route through the Firestaff pickup. Attempt25 (exit 0; 265.80 seconds; peak RSS 40,944 KiB) verified all six upward stair transitions from Level 13 and reached Tomb runtime map 6 `(27,26,d1)` at tick 68598 with three RA Keys, Ruby Key, Master Key and Axe. Original-media attempt2 of the joined Tomb/Firestaff route passed (exit 0; 244.79 seconds; peak RSS 41,628 KiB), ending at map 6 `(14,15,d2)` tick 69297. It verified the three RA locks, Ruby door and scroll/button branch, fourth RA Key and socket, east Master Key door, and original Firestaff pickup. The original Firestaff `0x1467` and Axe `0x141e` were each uniquely carried at the endpoint. The Winged Key passage, Level 14/Dragon route, Power Gem exchange and ending remain unverified.
+The natural Hall-of-Champions campaign has passed the original Tomb route through the Winged Key pickup. Attempt25 (exit 0; 265.80 seconds; peak RSS 40,944 KiB) verified all six upward stair transitions from Level 13 and reached Tomb runtime map 6 `(27,26,d1)` at tick 68598 with three RA Keys, Ruby Key, Master Key and Axe. Original-media attempt2 of the joined Tomb/Firestaff route passed (exit 0; 244.79 seconds; peak RSS 41,628 KiB), ending at map 6 `(14,15,d2)` tick 69297 with original Firestaff `0x1467` and Axe `0x141e` uniquely carried. Winged Key attempt1 also passed (exit 0; 231.65 seconds; peak RSS 41,448 KiB), ending at map 6 `(0,2,d0)` tick 69925. It opened the two native passage targets, recovered and stowed Winged Key `0x2884`, and retained Firestaff and Axe as unique carried items. The return stairs, Level 14/Dragon route, Power Gem exchange and ending remain unverified.
 
 The earlier Arena visit is now verified in the same campaign: the party took Skeleton Key `0x28cf` from the original chest, then consumed it through native C003/C004 interactions to open the two Arena shortcut fake walls `(6,20)` and `(10,18)`. On return from Level 13, both walls remained open at the Arena landing `(8,19,d2)`. Native movement reached the real party-entry plate at `(14,20)`, which toggled the final stair pit `(13,20)` from `0x58` to `0x50`; the party then used the original stair `(12,20)` and arrived in the Tomb at `(27,26,d1)`.
 
@@ -69,7 +69,7 @@ PC34 sensor231 is a repeatable C003/data-0 party-entry plate at Arena `(14,20)`,
 
 Attempt2 exercised this route in the original PC34 media from the live Tomb arrival. The three carried RA Keys opened their eastern sockets; the Ruby Key opened the repeatable Ruby door; native movement and wall interactions opened the ordinary door at `(23,1)` and scroll-button branch (button Thing `0x0331`, fake wall `(28,5)`). The run collected original scroll Things `0x1c16`, `0x1c18`, `0x1c19` and `0x1c1a`, then the additional RA Key `0x287a`; the fourth RA socket consumed key `0x149` and opened its target. The eastern Master Key sensor `0x4cb7` opened door `(15,15)`. A rendered wall pickup removed original Firestaff `0x1467` from `(14,16)` and left it uniquely carried. See the attempt log `.codex-scratch/natural-tomb-firestaff.log`; this is native run evidence, distinct from the map/source references below.
 
-The northern/western route to the Winged Key is still a source-plan: Ian Clark's order is to recover it through the passage/button sequence, then return to the Level 13 stairs. No native evidence yet verifies that passage, the Winged Key pickup, or the Level 14 entry.
+Winged Key attempt1 verified the native western passage and pickup. Button Thing `0x8d3c` (index 316) opened target `(3,1)` and retired at tick 69782; button Thing `0xcd8c` (index 396) opened target `(0,2)` and retired at tick 69894. The actual floor Winged Key `0x2884` was picked up, stowed, and uniquely owned; the original Firestaff `0x1467` and Axe `0x141e` remained uniquely carried. The party ended at map 6 `(0,2,d0)` tick 69925. See `.codex-scratch/natural-tomb-winged-key.log`. This proves the passage and key pickup only: no return stair or Level 14 transition has yet been verified.
 
 | Purpose | Sensor/item at runtime map 6 | PC34 handle and decoded detail | Interaction approach / target |
 |---|---|---|---|
@@ -80,7 +80,7 @@ The northern/western route to the Winged Key is still a source-plan: Ian Clark's
 | Optional Turquoise-key doors | `(8,4)`, `(12,4)`, `(16,4)`, `(20,4)` | sensors `0x8CB2`/178, `0x8CB4`/180, `0x8CB5`/181, `0x8CB6`/182; type 4, data 180; target one cell west | Optional loot branch; one Turquoise Key, not required for Firestaff. |
 | Master-key chamber, either side | `(13,16)` or `(15,16)` | `0xCE9C`/668 has Thing-cell 3; `0x4CB7`/183 has Thing-cell 1. Both type 4, data 191; targets `(13,15)` and `(15,15)`, target cell 0. | East lock verified in attempt2: approach `(16,16,d3)`, opened door `(15,15)`. West lock not needed. |
 | Firestaff | `(14,16)` wall | original weapon Thing `0x1467` (weapon index 103) | Verified in attempt2 by rendered wall-item pickup from `(14,15)`; original item uniquely carried at endpoint. |
-| Winged Key | `(0,1)` floor | identity `0x2884`, map-chain handle `0xA884`, index 132 | Source-plan only: reach through Ian's western passage/button sequence and pick up from an adjacent passable square. |
+| Winged Key | `(0,1)` floor | identity `0x2884`, map-chain handle `0xA884`, index 132 | Verified in attempt1 after the two passage buttons; picked up and stowed with one unique party owner. |
 
 The same native run recorded ordinary door `(23,1)` opening, scroll button Thing `0x0331` opening fake wall `(28,5)`, and pickup of original scrolls `0x1c16`, `0x1c18`, `0x1c19`, `0x1c1a`. The end checkpoint is map 6 `(14,15,d2)`, tick 69297, with Firestaff and Axe uniquely carried. The attempt does not establish a Level 14 transition or Firestaff completion.
 
@@ -88,7 +88,7 @@ The two natural Arena-to-Tomb stairs are runtime map 7 `(7,23)→map6 (22,29,d3)
 
 ## Return from the Tomb and entry to Level 14
 
-The proposed return from Tomb to Arena and descent back to Level 13 follows paired PC34 stairs:
+The proposed return from Tomb to Arena and descent back to Level 13 follows paired PC34 stairs. These six down-stair transitions are static resolver evidence only; they have not been traversed in the native campaign:
 
 | Transition | Stair entered | Resolved landing |
 |---|---|---|
@@ -99,12 +99,28 @@ The proposed return from Tomb to Arena and descent back to Level 13 follows pair
 | Level 11 → 12 | `(10,18,26)` | `(11,8,16,d2)` |
 | Level 12 → 13 | `(11,8,18)` | `(12,3,8,d2)` |
 
-At runtime map 12, stair `(6,11)` resolves to Level 14 runtime map 13 `(6,9,d1)`; alternative stair `(3,10)` resolves to `(3,8,d2)`. These transitions are decoded from PC34 source data and remain to be played and receipt-verified as part of the complete route.
+At runtime map 12, stair `(6,11)` resolves to Level 14 runtime map 13 `(6,9,d1)`; alternative stair `(3,10)` resolves to `(3,8,d2)`. Both Level 13-to-Level 14 landings are static resolver evidence only and remain to be played and receipt-verified.
 
-The Winged lock is on runtime map 13 `(4,9)`: sensor Thing `0xCC74` (index 116), type 4, data 185, once-only, target `(2,9)`, target cell 1. Its wall face requires approach `(3,9,d1)`, facing east; the south neighbor `(4,10)` does not face the sensor. Use the actual Winged Key and verify the target passage opens. The wall lever at `(12,1)` is sensor `0x4E84` (index 644) for revealing the main Dragon level after entry. Greatstone also shows later three-sensor door `(22,6)` (data 125/126/127), beyond the Level 14 entry checkpoint.
+The Winged lock is on runtime map 13 `(4,9)`: sensor Thing `0xCC74` (index 116), C004 / data 185, SET, once-only, target fake wall `(2,9)`, target cell 1 (target byte `0xc8`). Its wall face requires approach `(3,9,d1)`, facing east; the south neighbor `(4,10)` does not face the sensor. The fake-wall mutation and Winged Key consumption remain unverified in a native run.
+
+The wall sensor at `(12,1)`, Thing `0x4E84` (index 644), decodes as C000/type 0, inactive, local-only, with raw target `(0,0)` and no active remote target. Its only adjacent approach is `(13,1,d3)`. Although Greatstone describes a lever here, the PC34 sensor record alone does not establish a Dragon-area reveal action; verify its actual rendered interaction and state effect before assigning one. Greatstone also shows a later three-sensor door `(22,6)` (data 125/126/127), beyond the Level 14 entry checkpoint.
+
+### Level 14 Power Gem and Firestaff exchange: PC34 source plan only
+
+The following raw records are decoded from the original PC34 data; none of these interactions has been verified in a native run. Do not treat this table as proof of the route or puzzle behavior.
+
+| Step | PC34 record and location | Source-plan interaction |
+|---|---|---|
+| Square Key | `0x285e`, Junk index 94, subtype 12, F0032 item type 179; floor at `(18,8)`, before Ashes `0x285a` (Junk subtype 4) | Approach from `(18,7,d2)` and pick up the actual Square Key, then use it at the Dragon-side door. The pickup and lock use remain untested. |
+| Square-Key door | sensor `0x8d1f`, index 287, wall `(23,8)`, C004 / data 179, SET, once-only; target door `(24,8)`, target byte `0x9c` | Approach `(23,9,d0)` facing north. Verify actual key consumption and door state change in the game. |
+| Amalgam wall chain | At `(24,3)`: `0x8c93` C000 → `0x8c92` C016 / data 27 / SET / once-only / local-only / target cell 1 → `0x8e17` C017 / data 197 / SET / repeatable / local-only / target cell 0 | This is the raw sensor order and metadata, not a proven two-click recipe. Confirm C000/C016/C017 runtime semantics, exact object exchange, and rendered input order against PC34 before encoding a native route. |
+| Initial and complete Firestaff records | Original incomplete Firestaff `0x1467`, subtype 7, F0032 item type 27; separate complete-form item `0x9450`, weapon index 80, subtype 45, F0032 item type 28 | The complete form exists as a distinct source item. No native puzzle completion or conversion from the incomplete form to the complete one has been verified. |
+| Zo Kath Ra output | Junk subtype 51 / F0032 item type 197 is absent from the initial map contents; successful `OTHER_ZOKATHRA` dispatch reaches `memory_tick_orchestrator_pc34_compat.c` around line 18773 and the materializer helper around lines 2724–2760 | Runtime materialization is implemented; `test_m11_action_stamina_runtime_pc34_compat.c` around line 7705 verifies the raw subtype and ready-hand/floor-drop outcomes. Original Level 14 casting, ownership in that route and subsequent Amalgam exchanges remain unverified. Any proposed two-click plasma/Firestaff sequence is still a source hypothesis until a genuine cast and each native exchange are observed. |
+
+DMWeb describes casting Zo Kath Ra and putting the plasma into the Amalgam, then putting the Firestaff in to receive the upgraded Firestaff. This walkthrough is a source reference for intended order only; the raw PC34 chain above and the actual engine/UI handoffs still need an original-media run. Greatstone's Amiga map is edition-level corroboration, not a substitute for PC34 runtime evidence.
 
 ## Source interpretation and remaining work
 
 ReDMCSB `DEFS.H` identifies wall sensor type 4 as `C004_CLICK_WITH_SPECIFIC_OBJECT_REMOVED`; the shared sensor record stores type/data separately from target coordinates and target cell. Require native key removal and the remote door/fake-wall mutation for each lock. Firestaff's decoder evidence is in [the sensor audit](../dm1-v1-dungeon-audit/dungeon_sensors.md); original visible wall interaction follows the rendered viewport input route audited in [the input-route report](../reports/dm1-v1-original-input-route-redmcsb-audit-2026-05-05.md).
 
-Continue from the verified Firestaff checkpoint through the western Tomb passage to the Winged Key, preserving the actual pose, inventory and groups. Then verify the real Level 13 stair return, Winged Key C004 interaction and Level 14 handoff. The Square Key, Zo Kath Ra/Power Gem, Firestaff upgrade, Dragon encounter and ending remain source-only or unverified against original PC34 media; keep each as a separate guarded native checkpoint.
+Continue from the verified Winged Key checkpoint at Tomb map 6 `(0,2,d0)`, preserving the actual pose, inventory and groups. Verify the return stair route to Level 13 and the Winged Key C004 fake-wall interaction, then the Level 14 handoff. The Square Key route, Zo Kath Ra/Power Gem exchange, Firestaff upgrade, Dragon encounter and ending remain source-only or unverified against original PC34 media; keep each as a separate guarded native checkpoint.

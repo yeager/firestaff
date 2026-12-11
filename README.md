@@ -43,7 +43,7 @@ is a narrower result than completing the original game.
 
 | Game | Verified scope | Main remaining work |
 |---|---|---|
-| Dungeon Master | Native startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS. The continuous DOS PC34 Hall-of-Champions route returns to the Tomb, opens the original RA/Ruby/Master locks and retrieves the original Firestaff. HP/mana and late-stamina test assists apply. | Winged Key, Level14, powered Firestaff, ending, normal resource balance and remaining edition parity. Savegame work is deferred. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
+| Dungeon Master | Native startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS. The continuous DOS PC34 Hall-of-Champions route returns to the Tomb, opens the original RA/Ruby/Master locks and retrieves the original Firestaff and Winged Key. HP/mana and late-stamina test assists apply. | Level14, powered Firestaff, ending, normal resource balance and remaining edition parity. Savegame work is deferred. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
 | Chaos Strikes Back | Bounded Atari ST, Amiga and FM Towns startup/runtime routes using their own original data; selected native viewport, object and actuator behavior. | Complete campaign, rendering, audio and edition-specific gameplay verification. [CSB work](TODO-csb.md), [verified results](DONE-csb.md). |
 | Dungeon Master II: Skullkeep | DOS, Amiga, FM Towns and Macintosh startup plus selected runtime routes; source-backed dungeon and save-data parsing. | Complete live command-panel and magic-map integration, combat and campaign/presentation parity. [DM2 work](TODO-dm2.md), [verified results](DONE-dm2.md). |
 | Dungeon Master Nexus | Saturn disc/resource parsing and bounded rendering of authentic title planes. | Native title/menu composition and the playable dungeon handoff remain gated. [Nexus work](TODO-nexus.md), [verified results](DONE-nexus.md). |
@@ -59,7 +59,7 @@ Recent verified DM1 work includes:
   the live crossing, original Master Key pickup and ordinary Level13 entry.
   It also verifies the Skeleton lock, Magnifier/Eye, original Ruby pickup
   and timed return teleporters before Level12. The joined HoC route below
-  now retrieves the original Firestaff; Winged Key and the ending remain open.
+  now retrieves Firestaff and Winged Key; Level14 and the ending remain open.
   See [verified scope](DONE-dm1.md).
 - The DOS PC34 route from Hall of Champions now continues through
   Gem/RA, Snake, Zoooom, Clockwise, Ruby, Topaz, Emerald and the moving pits,
@@ -121,7 +121,7 @@ The public and experimental routes have different verification boundaries:
 | Earlier native event-order snapshot (`9cfbb81ce`) | Completes Creature Cavern, Gem, Ra, Time's fourth Gold, map3 arrival, first supplies and first Gold/gate. | Stopped at a blocked southern Worm approach at T24650, map3 `(9,28,N)`, HP53/64/40. This predates the F0266 source-impact correction. See [route evidence](docs/dm1/time_eastern_lure_campaign.md). |
 | Earlier public integrated PC34 snapshot | Uses real input to lure the Trolins, recover the fourth Gold, enter map 3, reach Teowand and western food, and release the prisoner with source-owned food and monster lifetimes. | Predates the native event-order correction. Made actual Worm contact and completed the northern lure, then stopped at tick 26492 at `(4,6,E)` behind other living Worms. This does not verify the current runtime. |
 | Staged PC34 Level 9–13 route | Original mirror recruitment of CHANI/IAIDO/WUUF, both Keys of B, Skeleton Key, Magnifier, Clockwise, Cross Key, Ruby Key, Topaz and Emerald keys and locks, Level12 RA alcove pickup, green toggle, moving-pit controls/crossing, original Master Key and ordinary Level13 entry. | Controlled map8 starting pose/Fire skill, HP/mana refills and earlier conditional group125 cleanup apply. This staged variant uses a controlled start. The joined HoC route is recorded below; return to Firestaff and ending remain open. See [verified results](DONE-dm1.md) and [remaining work](TODO-dm1.md). |
-| Current PC34 campaign from Hall of Champions | Completes the continuous Ruby/Topaz/Emerald and moving-pit route, reaches Level13, returns through six stairs and retrieves the original Firestaff `0x1467` at Tomb map6 `(14,15,d2)`, tick69297. Four original RA Keys, Ruby and Master are consumed at their actual locks; Firestaff and the original Axe `0x141e` are uniquely carried. | Later HP/mana and late-stamina refills apply. Winged Key, Level14, powered Firestaff, ending, normal resource balance and remaining edition parity remain open. See [verified results](DONE-dm1.md). |
+| Current PC34 campaign from Hall of Champions | Completes the continuous Ruby/Topaz/Emerald and moving-pit route, returns from Level13, opens the original Tomb locks, and retrieves Firestaff `0x1467` and Winged Key `0x2884`. Endpoint map6 `(0,2,d0)`, tick69925; Firestaff, Winged Key and Axe `0x141e` are uniquely carried. | Later HP/mana and late-stamina refills apply. Level14, powered Firestaff, ending, normal resource balance and remaining edition parity remain open. See [verified results](DONE-dm1.md). |
 | Earlier natural PC34 scroll checkpoint | Reaches map7 and opens the Solid-key door, then arrives on map8 `(12,26,d2)` at T31218. Natural Lo Vi recovery raises CHANI to 18 HP. It crosses the fake wall `(8,30)`, opens Door97 from its real D1C button, crosses to `(10,23)`, and picks up, reads through the held inventory eye, and stores the original scroll `0x9c0d` with text `LIGHTNING BOLT / OH KATH RA.` The replay exits 0. | CHANI/IAIDO/WUUF have Air skill `4/1/1` and mana `10/8/22`; Lo-power Lightning needs Air 5 and 17 mana, so no cast or Ruster damage is verified. The eastern Door133, gem/pit sequence, map9–14 and ending remain open. Save/audio/presentation parity remain open. Original PC34 DOS data is read locally from the v34 ZIP. See [current campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md). |
 | Earlier private native-runtime experiment | Defeats the real map-4 Swamp Slime, solves the Riddle Room and recovers the northern grave’s second Iron key. A later source floor-row fix allows the actual paid Fireball that previously failed to link. | v21 stopped at tick 31555 at `(19,20,W)`, HP53/93/49, with a live Eye blocking the southern-grave approach. This frozen run predates the current working-branch route. |
 | Historical public-input replay (`893516026`) | Reached map 5 after the Riddle Room, three Iron Key locks and the timed Solid Key/Corn route. | This older result does not verify the current runtime. |
@@ -132,12 +132,12 @@ The PC34 transactional floor-row fix reclaims emptied creature squares instead
 of exhausting the fixed object table; rejected moves retain their original
 owner and cell bits. See the [verification scope](docs/dm1/dm1_pc34_floor_row_compaction.md).
 
-The latest Hall-of-Champions-start replay exits 0 after retrieving the
-original Firestaff at Tomb map6 `(14,15,d2)`, tick69297. It verifies all four
-RA locks, Ruby, the Danger corridor/scroll room and the east Master lock
-through normal input. Firestaff and the original Axe remain uniquely
-carried. Later HP/mana and late-stamina test assists apply. Winged Key,
-Level14, powered Firestaff and the ending remain open.
+The latest Hall-of-Champions-start replay exits 0 with original Firestaff,
+Winged Key and Axe uniquely carried at Tomb map6 `(0,2,d0)`, tick69925.
+It verifies the Tomb locks, Danger corridor/scroll room, Firestaff pickup,
+both Winged passage switches and the original Winged Key floor pickup.
+Later HP/mana and late-stamina test assists apply. The Level14 route,
+powered Firestaff and ending remain open.
 Earlier private v21 results and the older scroll checkpoint are documented in
 [campaign experiment evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
 The preceding arithmetic regression is documented in

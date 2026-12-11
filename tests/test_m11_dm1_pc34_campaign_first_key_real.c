@@ -1216,6 +1216,7 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
 #include "dm1_pc34_late_campaign_route_real.h"
 #include "dm1_pc34_tomb_return_real.h"
 #include "dm1_pc34_tomb_firestaff_real.h"
+#include "dm1_pc34_tomb_winged_key_real.h"
 #include "dm1_pc34_arena_skeleton_shortcut_real.h"
 #include "dm1_pc34_natural_plate_placement_real.h"
 #include "dm1_pc34_gem_return_ra_stair_real.h"
@@ -1240,6 +1241,7 @@ int main(void)
     int level13EntryVerified = 0;
     int tombReturnVerified = 0;
     int tombFirestaffVerified = 0;
+    int tombWingedKeyVerified = 0;
     int gemReturnEndpointVerified = 0;
     int naturalGemReturnRaSnakeVerified = 0;
     int level11RubyKeyVerified = 0;
@@ -5354,6 +5356,19 @@ int main(void)
                                             state.world.party.direction, state.world.gameTick);
                                         REQUIRE(tombFirestaffVerified,
                                             "the preserved Tomb campaign consumes its original locks and retrieves the original Firestaff");
+                                        if (getenv("FIRESTAFF_TEST_DM1_TOMB_WINGED_KEY_ROUTE")) {
+                                            Dm1Pc34TombWingedKeyEvidence wingedEvidence = {0};
+                                            previousHunt = dm1fd_tomb_return_hunt;
+                                            dm1fd_tomb_return_hunt = 1;
+                                            int wingedResult = dm1_pc34_tomb_winged_key_real(
+                                                &state, frame, &wingedEvidence);
+                                            dm1fd_tomb_return_hunt = previousHunt;
+                                            tombWingedKeyVerified = wingedResult &&
+                                                wingedEvidence.westPassageOpen && wingedEvidence.wingedAlcoveOpen &&
+                                                wingedEvidence.originalWingedKeyRetrieved;
+                                            REQUIRE(tombWingedKeyVerified,
+                                                "the preserved Firestaff campaign recovers the original Winged Key through native buttons and floor pickup");
+                                        }
                                     }
                                 }
                             }
@@ -5520,6 +5535,10 @@ int main(void)
     puts("PASS cheated PC34 stair traversal through final map");
     result = 0;
 done:
+    if (getenv("FIRESTAFF_TEST_DM1_TOMB_WINGED_KEY_ROUTE") && !tombWingedKeyVerified) {
+        fprintf(stderr, "FAIL requested native Tomb Winged Key endpoint was not reached\n");
+        result = 1;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_TOMB_FIRESTAFF_ROUTE") && !tombFirestaffVerified) {
         fprintf(stderr, "FAIL requested native Tomb locks and original Firestaff endpoint was not reached\n");
         result = 1;

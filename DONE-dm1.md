@@ -7363,8 +7363,8 @@ remain; this does not prove normal survival balance. No party pose,
 inventory, puzzle or creature state is staged for this HoC-start route.
 The staged-start Level13 regression also exits0 after native creature
 pursuit and UI-based load balancing; it remains a separate controlled-start
-check. The next section extends this checkpoint through the Tomb locks
-and Firestaff. Winged Key and the ending remain open. See
+check. The later sections extend this checkpoint through the Tomb locks,
+Firestaff and Winged Key. The ending remains open. See
 [the route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md).
 
 
@@ -7386,6 +7386,24 @@ Master is consumed at east sensor183. All door openings, key removals,
 wall-to-hand transfers and unique owners are checked in the joined run.
 No inventory, party pose or puzzle state is staged for this continuation.
 
-This verifies the unpowered Firestaff pickup. Winged Key, Level14,
-Zokathra/Amalgam, powered Firestaff, Chaos and the ending remain open, as do
+This verifies the unpowered Firestaff pickup; the next section adds Winged
+Key. Level14, Zokathra/Amalgam, powered Firestaff, Chaos and the ending remain
+open, as do
 normal resource balance and broader edition/presentation parity.
+
+
+### Natural PC34 Winged Key after Firestaff
+
+The same HoC-start route now continues from the Firestaff to the original
+Winged Key `0x2884`. Native clicks retire button316 and open fake wall
+`(3,1)` at tick69782, then retire button396 and open `(0,2)` at tick69894.
+Rendered floor pickup removes the actual key from `(0,1)` and stores it in
+inventory. The final pose is map6 `(0,2,d0)`, tick69925; Winged Key,
+Firestaff and Axe are uniquely carried and the leader cursor is empty.
+
+The original-media replay exits0 in231.65 seconds, peak RSS41448KiB,
+with the existing resource assists and source SDL audio. The registered
+CTest inherits the verified Firestaff prefix and requires both switches
+and the exact key pickup; missing-media skips are not counted as evidence.
+The six downward stairs, Level14 route, powered Firestaff and ending still
+require joined native proof.

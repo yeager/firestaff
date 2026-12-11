@@ -6553,18 +6553,19 @@ see DONE-dm1.md for their different starting conditions and resource assists.
 Return to Firestaff and the ending remain open.
 
 
-### Continue from the recovered Firestaff and finish the game
+### Continue from the Winged Key and finish the game
 
-The continuous original-PC34 HoC route now reaches Tomb map6 `(14,15,d2)`
-at tick69297 with original Firestaff `0x1467` and Axe `0x141e` uniquely
-carried. All four RA Keys, Ruby and Master were consumed through native
-locks. See DONE-dm1.md for the passing campaign and resource assists.
+The continuous original-PC34 HoC route now reaches Tomb map6 `(0,2,d0)`
+at tick69925 with original Firestaff `0x1467`, Winged Key `0x2884` and
+Axe `0x141e` uniquely carried. All Tomb locks, both western-passage buttons
+and the Winged floor pickup pass. See DONE-dm1.md for resource-assist limits.
 
-Continue from that actual state: open the western passage and Winged Key
-alcove through their original buttons, recover Winged Key `0x2884`, return
-to Level13 and descend to Level14. Verify the Winged lock, Square Key,
-Zokathra and original Amalgam/Firestaff exchange, then Fluxcage/Fuse and
-the ending. Existing focused tests do not establish these joined handoffs.
+Continue from that actual state: return through the six original downward
+stairs to Level13 and descend to Level14. Verify the Winged lock, Square
+Key, Zokathra and original C017/C016 Amalgam exchange, then Fluxcage/Fuse
+and the ending. Existing focused tests do not establish these joined
+handoffs. Check PC34 raw sensor data before assuming Greatstone's lever
+ornament at `(12,1)` performs an active unlock action.
 
 [PC34 route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md) and
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)
