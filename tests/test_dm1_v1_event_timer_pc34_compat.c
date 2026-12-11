@@ -188,6 +188,141 @@ static void test_heap_ordering_by_priority_and_index(void) {
 }
 
 /* ----------------------------------------------------------------
+ *  Test 3c: MEDIA707 address tie clause after physical slot reuse
+ * ----------------------------------------------------------------
+ * ReDMCSB TIMELINE.C MEDIA707 F0234 compares event slots after matching
+ * time and type, even if priority differs. This deliberately non-strict
+ * relation makes the reused lower slot win here after F0237/F0238 mutate
+ * the physical pool and C4 heap.
+ */
+static void test_pc34_same_type_slot_reuse_heap_history(void) {
+    struct DM1_EventQueue_V1 queue;
+    struct DM1_EventQueue_V1 restoredQueue;
+    struct DM1_EventQueue_V1 legacyQueue;
+    struct DM1_Event_V1 ev, out;
+    unsigned char wire[DM1_EVENT_QUEUE_SERIALIZED_SIZE];
+    int reusedSlot0;
+    int survivingSlot1;
+
+    dm1v1_event_queue_init(&queue, 0);
+
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_MOVE_PROJECTILE;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, 500);
+    ev.priority = 0;
+    TEST_ASSERT_INT_EQ(dm1v1_event_add(&queue, &ev), 0,
+                       "first physical slot is zero");
+
+    ev.priority = 2;
+    survivingSlot1 = dm1v1_event_add(&queue, &ev);
+    TEST_ASSERT_INT_EQ(survivingSlot1, 1,
+                       "second physical slot is one");
+    TEST_ASSERT_INT_EQ(queue.timeline[0], 1,
+                       "higher priority slot one initially reaches heap root");
+    TEST_ASSERT(!dm1v1_event_queue_set_ordering_policy(
+                    &queue, DM1_EVENT_ORDER_PC34_MEDIA707),
+                "ordering policy cannot change while the queue is nonempty");
+
+    TEST_ASSERT(dm1v1_event_delete(&queue, 0),
+                "F0237 removes original slot zero");
+    TEST_ASSERT_INT_EQ(queue.eventCount, 1,
+                       "one physical event remains after deletion");
+    TEST_ASSERT_INT_EQ(queue.timeline[0], 1,
+                       "surviving slot one remains heap root");
+
+    ev.priority = 1;
+    reusedSlot0 = dm1v1_event_add(&queue, &ev);
+    TEST_ASSERT_INT_EQ(reusedSlot0, 0,
+                       "F0238 reuses the lowest free physical slot");
+    TEST_ASSERT_INT_EQ(queue.timeline[0], 1,
+                       "default MEDIA203 policy preserves strict priority ordering");
+    TEST_ASSERT(dm1v1_event_extract_first(&queue, &out),
+                "strict policy extracts slot one first");
+    TEST_ASSERT_INT_EQ(out.priority, 2,
+                       "default MEDIA203 policy keeps higher priority first");
+    TEST_ASSERT(dm1v1_event_extract_first(&queue, &out),
+                "strict policy extracts reused slot next");
+    TEST_ASSERT_INT_EQ(out.priority, 1,
+                       "strict policy leaves lower priority second");
+
+    /* PC34 is opt-in and must be bound before F0238 creates heap history. */
+    TEST_ASSERT(dm1v1_event_queue_init(&queue, 0),
+                "reinitialize an empty queue for PC34 policy");
+    TEST_ASSERT(dm1v1_event_queue_set_ordering_policy(
+                    &queue, DM1_EVENT_ORDER_PC34_MEDIA707),
+                "bind MEDIA707 policy before inserting events");
+    ev.priority = 0;
+    TEST_ASSERT_INT_EQ(dm1v1_event_add(&queue, &ev), 0,
+                       "PC34 first physical slot is zero");
+    ev.priority = 2;
+    survivingSlot1 = dm1v1_event_add(&queue, &ev);
+    TEST_ASSERT_INT_EQ(survivingSlot1, 1,
+                       "PC34 second physical slot is one");
+    TEST_ASSERT_INT_EQ(queue.timeline[0], 1,
+                       "priority comparison initially promotes slot one");
+    TEST_ASSERT(dm1v1_event_delete(&queue, 0),
+                "PC34 F0237 removes original slot zero");
+    ev.priority = 1;
+    reusedSlot0 = dm1v1_event_add(&queue, &ev);
+    TEST_ASSERT_INT_EQ(reusedSlot0, 0,
+                       "PC34 F0238 reuses the lowest free physical slot");
+    TEST_ASSERT_INT_EQ(queue.timeline[0], 0,
+                       "MEDIA707 address clause moves reused slot zero to root");
+    TEST_ASSERT_INT_EQ(queue.timeline[1], 1,
+                       "slot one remains the other C4 heap entry");
+
+    TEST_ASSERT(dm1v1_event_queue_serialize(
+                    &queue, wire, (int)sizeof(wire)),
+                "serialize the source C4 heap and physical event slots");
+    TEST_ASSERT(dm1v1_event_queue_deserialize(
+                    &legacyQueue, wire, (int)sizeof(wire)),
+                "legacy import keeps its old entry point");
+    TEST_ASSERT_INT_EQ(legacyQueue.orderingPolicy,
+                       DM1_EVENT_ORDER_MEDIA203_STRICT,
+                       "legacy import defaults to MEDIA203 without wire changes");
+    TEST_ASSERT_INT_EQ(legacyQueue.timeline[0], 0,
+                       "legacy import does not reheapify serialized C4 slot zero");
+    TEST_ASSERT_INT_EQ(legacyQueue.timeline[1], 1,
+                       "legacy import preserves serialized C4 slot one");
+    TEST_ASSERT(dm1v1_event_queue_deserialize_with_ordering_policy(
+                    &restoredQueue, wire, (int)sizeof(wire),
+                    DM1_EVENT_ORDER_PC34_MEDIA707),
+                "profile-aware PC34 import binds MEDIA707 explicitly");
+    TEST_ASSERT_INT_EQ(restoredQueue.orderingPolicy,
+                       DM1_EVENT_ORDER_PC34_MEDIA707,
+                       "profile-aware import retains its non-wire policy");
+    TEST_ASSERT_INT_EQ(restoredQueue.timeline[0], 0,
+                       "PC34 import preserves serialized C4 root");
+    TEST_ASSERT_INT_EQ(restoredQueue.timeline[1], 1,
+                       "PC34 import preserves serialized C4 child");
+
+    TEST_ASSERT(dm1v1_event_extract_first(&restoredQueue, &out),
+                "extract reused slot first");
+    TEST_ASSERT_INT_EQ(out.priority, 1,
+                       "reused slot priority one is popped before slot-one priority two");
+    TEST_ASSERT_INT_EQ(dm1v1_event_get_timeline_index(
+                           &restoredQueue, reusedSlot0), -1,
+                       "reused slot was retired from the heap");
+
+    /* Import must govern subsequent F0238 mutations, not only preserve the
+     * already serialized root. Reuse the now-free slot in both profiles. */
+    TEST_ASSERT(dm1v1_event_delete(&legacyQueue, 0),
+                "legacy import deletes the serialized lower slot");
+    ev.priority = 1;
+    TEST_ASSERT_INT_EQ(dm1v1_event_add(&legacyQueue, &ev), 0,
+                       "legacy import reuses physical slot zero");
+    TEST_ASSERT_INT_EQ(legacyQueue.timeline[0], 1,
+                       "legacy import continues with strict priority semantics");
+    TEST_ASSERT_INT_EQ(dm1v1_event_add(&restoredQueue, &ev), 0,
+                       "PC34 import reuses extracted physical slot zero");
+    TEST_ASSERT_INT_EQ(restoredQueue.timeline[0], 0,
+                       "PC34 import continues with MEDIA707 address semantics");
+
+    tests_passed++;
+    printf("PASS: test_pc34_same_type_slot_reuse_heap_history\n");
+}
+
+/* ----------------------------------------------------------------
  *  Test 4: Door event merge
  * ---------------------------------------------------------------- */
 static void test_door_event_merge(void) {
@@ -781,6 +916,7 @@ int main(void) {
     test_heap_ordering_by_time();
     test_heap_ordering_by_type();
     test_heap_ordering_by_priority_and_index();
+    test_pc34_same_type_slot_reuse_heap_history();
     test_door_event_merge();
     test_f0238_none_reject_and_wall_cell_merge();
     test_delete_and_heap_integrity();

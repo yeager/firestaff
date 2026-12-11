@@ -14,8 +14,8 @@
  *   TIMELINE.C:1-30   — Global variables: G0370_ps_Events, G0371_pui_Timeline,
  *                        G0372_ui_EventCount, G0373_ui_FirstUnusedEventIndex
  *   TIMELINE.C:F0233  — Initialize: allocate events + timeline arrays, zero all types
- *   TIMELINE.C:F0234  — IsEventABeforeEventB: time first, then type (descending),
- *                        then priority (descending), then address (ascending)
+ *   TIMELINE.C:F0234  — IsEventABeforeEventB: time first, then platform-specific
+ *                        Type/Priority/address ordering
  *   TIMELINE.C:F0236  — FixPlacement: binary heap sift-up then sift-down
  *   TIMELINE.C:F0237  — DeleteEvent: mark NONE, decrements count, fixes heap
  *   TIMELINE.C:F0238  — AddEvent: merge door/corridor duplicates, insert into heap
@@ -27,7 +27,9 @@
  * Architecture:
  *   - Binary min-heap in timeline[] (indices into events[])
  *   - Separate events[] array with free-slot tracking
- *   - Event comparison: time -> type (higher first) -> priority -> index
+ *   - Event comparison is instance-policy controlled. MEDIA203 strict
+ *     ordering remains the backward-compatible default; PC34 MEDIA707 keeps
+ *     its non-strict address clause after matching time and type.
  *   - Original DM1 V1 event types preserved as constants
  *   - Merge logic for door/corridor/wall events matching original
  */
@@ -101,6 +103,12 @@
 #define DM1_EVENT_MAX_COUNT   512
 #define DM1_EVENT_SERIALIZED_SIZE  16
 
+/* F0234 differs between the generic MEDIA203 path and PC34 MEDIA707. */
+enum DM1_EventOrderPolicy_V1 {
+    DM1_EVENT_ORDER_MEDIA203_STRICT = 0,
+    DM1_EVENT_ORDER_PC34_MEDIA707 = 1
+};
+
 /* ================================================================
  *  DM1_Event_V1 — matches ReDMCSB EVENT struct (DEFS.H:880-920)
  * ================================================================ */
@@ -124,6 +132,7 @@ struct DM1_EventQueue_V1 {
     int      eventCount;
     int      firstUnusedIndex;
     int      maxEvents;
+    int      orderingPolicy; /* enum DM1_EventOrderPolicy_V1 */
     struct DM1_Event_V1  events[DM1_EVENT_MAX_COUNT];
     uint16_t timeline[DM1_EVENT_MAX_COUNT];
 };
@@ -185,6 +194,23 @@ struct DM1_TickDispatchResult_V1 {
 int dm1v1_event_queue_init(
     struct DM1_EventQueue_V1* queue,
     uint32_t initialGameTick);
+
+/* Bind F0234 semantics for this queue before adding events. A policy change
+ * is rejected while any live heap entries remain, avoiding a fabricated
+ * reordering of the existing C4 history. The policy is not serialized;
+ * importers retain MEDIA203 default until their platform owner binds PC34. */
+int dm1v1_event_queue_set_ordering_policy(
+    struct DM1_EventQueue_V1* queue,
+    enum DM1_EventOrderPolicy_V1 policy);
+
+/* Explicit-profile import for callers that know the source edition. This
+ * preserves the serialized C4 order exactly and binds the supplied policy
+ * without rebuilding the heap. The legacy importer remains MEDIA203-default. */
+int dm1v1_event_queue_deserialize_with_ordering_policy(
+    struct DM1_EventQueue_V1* queue,
+    const unsigned char* buf,
+    int bufSize,
+    enum DM1_EventOrderPolicy_V1 policy);
 
 int dm1v1_event_add(
     struct DM1_EventQueue_V1* queue,

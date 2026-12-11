@@ -6593,6 +6593,13 @@ party and movement history when extending verification.
 
 ### Remaining timeline ownership and edition-capacity checks
 
+The active M11 scheduler still lacks physical EVENT-slot/C4 heap history.
+The detached timer also needs explicit MEDIA707 ordering; its old strict
+comparison fails the slot-reuse oracle. Integrate the source pool, migrate
+all producers/consumers and bind it before the first admitted PC34 event.
+See [native timeline integration](docs/dm1/dm1_pc34_native_timeline_integration.md).
+A corrected standalone helper alone does not close this runtime gap.
+
 - Audit source-derived capacities for other editions and deferred save
   imports separately. The current binding covers ordinary PC34 new games;
   legacy import/export remains256.

@@ -47,22 +47,28 @@ static int32_t r_i32(const unsigned char* p) { return (int32_t)r_u32(p); }
 /* ================================================================
  *  F0234 — IsEventABeforeEventB
  *
- *  ReDMCSB TIMELINE.C: Compare by time first. If simultaneous,
- *  higher Type_Priority value wins (processed first). If still
- *  tied, lower memory address (= lower index) wins.
+ *  Both source paths compare time first and then Type. MEDIA203 next uses
+ *  the packed Type_Priority value and compares the address only for a full
+ *  packed-value tie. PC34 MEDIA707 instead ORs the priority comparison with
+ *  the address comparison after time and Type match. This means the PC34
+ *  relation is non-strict and can be true in both directions when priority
+ *  and physical slot order disagree; do not normalize it into a total sort.
  *
  *  Type_Priority is a uint16_t where Type is the high byte and
  *  Priority is the low byte on big-endian (original 68k layout).
  *  For comparison purposes: type > priority ordering means type
  *  is compared first (higher type = earlier), then priority.
  *
- *  Source: TIMELINE.C lines for MEDIA203/204 (C code path):
+ *  Source: TIMELINE.C MEDIA203 path:
  *    return (TIME(A) < TIME(B)) ||
  *           (simultaneous && (A->Type_Priority > B->Type_Priority)) ||
  *           (simultaneous && (A->Type_Priority == B->Type_Priority) && (A <= B));
+ *  Source: TIMELINE.C MEDIA707 PC34, F0234:149-151:
+ *    same time and same type, then priority comparison OR (A <= B).
  * ================================================================ */
 
 static int dm1v1_event_is_before(
+    const struct DM1_EventQueue_V1* queue,
     const struct DM1_Event_V1* a, int indexA,
     const struct DM1_Event_V1* b, int indexB)
 {
@@ -73,7 +79,16 @@ static int dm1v1_event_is_before(
     if (timeA < timeB) return 1;
     if (timeA != timeB) return 0;
 
-    /* Simultaneous — compare Type_Priority (type is high byte, priority is low) */
+    if (a->type > b->type) return 1;
+    if (a->type < b->type) return 0;
+
+    if (queue && queue->orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707) {
+        /* MEDIA707 F0234: address clause is gated by same Type, not by
+         * priority equality. Keep the source's non-strict OR semantics. */
+        return (a->priority > b->priority) || (indexA <= indexB);
+    }
+
+    /* Backward-compatible MEDIA203: compare the full Type_Priority word. */
     tpA = (uint16_t)((uint16_t)a->type << 8) | (uint16_t)a->priority;
     tpB = (uint16_t)((uint16_t)b->type << 8) | (uint16_t)b->priority;
     if (tpA > tpB) return 1;
@@ -110,7 +125,7 @@ static void dm1v1_event_fix_placement(
     /* Sift up */
     while (timelineIndex > 0) {
         parentIndex = (timelineIndex - 1) >> 1;
-        if (dm1v1_event_is_before(
+        if (dm1v1_event_is_before(queue,
                 &queue->events[eventIndex], eventIndex,
                 &queue->events[queue->timeline[parentIndex]],
                 queue->timeline[parentIndex])) {
@@ -133,14 +148,14 @@ static void dm1v1_event_fix_placement(
         childIndex = (timelineIndex << 1) + 1;  /* Left child */
         /* Pick the earlier child */
         if ((childIndex + 1) < queue->eventCount &&
-            dm1v1_event_is_before(
+            dm1v1_event_is_before(queue,
                 &queue->events[queue->timeline[childIndex + 1]],
                 queue->timeline[childIndex + 1],
                 &queue->events[queue->timeline[childIndex]],
                 queue->timeline[childIndex])) {
             childIndex++;
         }
-        if (dm1v1_event_is_before(
+        if (dm1v1_event_is_before(queue,
                 &queue->events[queue->timeline[childIndex]],
                 queue->timeline[childIndex],
                 &queue->events[eventIndex], eventIndex)) {
@@ -166,11 +181,25 @@ int dm1v1_event_queue_init(
     memset(queue, 0, sizeof(*queue));
     queue->gameTick = initialGameTick;
     queue->maxEvents = DM1_EVENT_MAX_COUNT;
+    queue->orderingPolicy = DM1_EVENT_ORDER_MEDIA203_STRICT;
     queue->eventCount = 0;
     queue->firstUnusedIndex = 0;
     for (i = 0; i < DM1_EVENT_MAX_COUNT; i++) {
         queue->events[i].type = DM1_EVENT_NONE;
     }
+    return 1;
+}
+
+int dm1v1_event_queue_set_ordering_policy(
+    struct DM1_EventQueue_V1* queue,
+    enum DM1_EventOrderPolicy_V1 policy)
+{
+    if (!queue || queue->eventCount != 0) return 0;
+    if (policy != DM1_EVENT_ORDER_MEDIA203_STRICT &&
+        policy != DM1_EVENT_ORDER_PC34_MEDIA707) {
+        return 0;
+    }
+    queue->orderingPolicy = (int)policy;
     return 1;
 }
 
@@ -687,6 +716,25 @@ int dm1v1_event_queue_deserialize(
         off += 2;
     }
 
+    return 1;
+}
+
+int dm1v1_event_queue_deserialize_with_ordering_policy(
+    struct DM1_EventQueue_V1* queue,
+    const unsigned char* buf,
+    int bufSize,
+    enum DM1_EventOrderPolicy_V1 policy)
+{
+    if (policy != DM1_EVENT_ORDER_MEDIA203_STRICT &&
+        policy != DM1_EVENT_ORDER_PC34_MEDIA707) {
+        return 0;
+    }
+    if (!dm1v1_event_queue_deserialize(queue, buf, bufSize)) return 0;
+
+    /* F0802/source save bytes carry the physical C4 array, not this host
+     * profile. Bind the caller's known edition without reheapifying or
+     * replacing the serialized slot-history order. */
+    queue->orderingPolicy = (int)policy;
     return 1;
 }
 

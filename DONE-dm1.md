@@ -1,3 +1,18 @@
+## PC34 event-helper ordering policy (2026-12-11)
+
+The standalone F0234/F0236–F0239 event helper now selects the MEDIA707
+comparison explicitly per queue. Its address clause applies after equal time
+and type even when priorities differ. MEDIA203 remains the default for
+existing consumers. Nonempty queues reject policy changes; profile-aware
+import preserves the serialized C4 heap without rebuilding it.
+
+The physical-slot reuse regression failed against the previous helper
+(18 passing cases, one failure). The focused TRV2
+`dm1_v1_event_timer_source_lock` check now passes, including continued
+insertion after importing both profiles. No original media was transferred.
+This verifies the helper only: M11 still uses the compact queue, and
+[live integration](docs/dm1/dm1_pc34_native_timeline_integration.md) remains open.
+
 ## PC34 wall object types and projectile property preservation (2026-12-11)
 
 Wall predicates, storage lookup and exchanger transfer checks now use

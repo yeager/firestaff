@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- `PC34 event helper`: preserve the MEDIA707 physical-slot comparison in
+  an explicit queue policy while retaining MEDIA203 as the default. A
+  deletion/reuse regression and continued operations after import pass.
+  The active M11 scheduler still requires native pool/heap integration.
+
 - `PC34 wall object matching`: match compasses and charged items by their
   underlying object type. A direction or charge icon change no longer
   prevents a valid wall-storage or exchanger interaction.
