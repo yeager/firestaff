@@ -28,6 +28,7 @@
 #include "dm1_v1_spell_casting_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_sound_pc34_compat.h"
+#include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "dm1_v1_viewport_fakewall_pc34_compat.h"
 #include "dm1_v1_viewport_runtime_materialization_pc34_compat.h"
@@ -7713,8 +7714,10 @@ static void test_cast_potion_spell_mutates_empty_flask(void) {
 static void test_cast_zokathra_spell_materializes_ready_hand_junk(void) {
     static M11_GameViewState state;
     struct DungeonThings_Compat things;
-    struct DungeonJunk_Compat junks[1];
-    unsigned char rawJunkData[4];
+    struct DungeonContainer_Compat containers[1];
+    struct DungeonJunk_Compat junks[5];
+    unsigned char rawContainerData[8];
+    unsigned char rawJunkData[20];
     int sawSpellEffect;
     int fighterXpBefore;
     int swingXpBefore;
@@ -7725,21 +7728,47 @@ static void test_cast_zokathra_spell_materializes_ready_hand_junk(void) {
 
     seed_state(&state, 100, 43);
     memset(&things, 0, sizeof(things));
+    memset(containers, 0, sizeof(containers));
     memset(junks, 0, sizeof(junks));
+    memset(rawContainerData, 0, sizeof(rawContainerData));
     memset(rawJunkData, 0, sizeof(rawJunkData));
 
     for (i = 0; i < CHAMPION_SLOT_COUNT; ++i) {
         state.world.party.champions[0].inventory[i] = THING_NONE;
     }
-    junks[0].next = THING_NONE;
-    rawJunkData[0] = 0xFFu;
-    rawJunkData[1] = 0xFFu;
+    /* F0166 must not treat a container child (Next=FFFE) as a free slot.
+     * The old local allocator did, because it checked only party/square
+     * roots. Junk 1 is the only free ordinary slot in a five-record pool;
+     * records 2..4 are the source-reserved bone tail. */
+    containers[0].next = THING_ENDOFLIST;
+    containers[0].slot = make_thing(THING_TYPE_JUNK, 0);
+    junks[0].next = THING_ENDOFLIST;
+    junks[0].type = 12;
+    junks[1].next = THING_NONE;
+    junks[2].next = junks[3].next = junks[4].next = THING_NONE;
+    rawContainerData[0] = (unsigned char)(THING_ENDOFLIST & 0xffu);
+    rawContainerData[1] = (unsigned char)(THING_ENDOFLIST >> 8);
+    rawContainerData[2] = (unsigned char)(containers[0].slot & 0xffu);
+    rawContainerData[3] = (unsigned char)(containers[0].slot >> 8);
+    rawJunkData[0] = (unsigned char)(THING_ENDOFLIST & 0xffu);
+    rawJunkData[1] = (unsigned char)(THING_ENDOFLIST >> 8);
+    rawJunkData[2] = 12;
+    for (i = 1; i < 5; ++i) {
+        rawJunkData[i * 4] = (unsigned char)(THING_NONE & 0xffu);
+        rawJunkData[i * 4 + 1] = (unsigned char)(THING_NONE >> 8);
+    }
     things.loaded = 1;
+    things.containers = containers;
+    things.containerCount = 1;
+    things.rawThingData[THING_TYPE_CONTAINER] = rawContainerData;
+    things.thingCounts[THING_TYPE_CONTAINER] = 1;
     things.junks = junks;
-    things.junkCount = 1;
+    things.junkCount = 5;
     things.rawThingData[THING_TYPE_JUNK] = rawJunkData;
-    things.thingCounts[THING_TYPE_JUNK] = 1;
+    things.thingCounts[THING_TYPE_JUNK] = 5;
     state.world.things = &things;
+    state.world.party.champions[0].inventory[CHAMPION_SLOT_BACKPACK_1] =
+        make_thing(THING_TYPE_CONTAINER, 0);
     state.world.party.champions[0].mana.current = 100;
     state.world.party.champions[0].mana.maximum = 100;
     state.world.party.champions[0].attributes[CHAMPION_ATTR_WISDOM] = 100;
@@ -7768,20 +7797,37 @@ static void test_cast_zokathra_spell_materializes_ready_hand_junk(void) {
     ASSERT_EQ(M11_GameView_CastSpell(&state), 1,
               "Zokathra spell casts");
 
-    ASSERT_EQ(junks[0].type, 51,
-              "Zokathra materializes source C51 junk type");
+    ASSERT_EQ(junks[0].type, 12,
+              "F0166 preserves the junk still owned by a container chain");
     ASSERT_EQ(junks[0].next, THING_ENDOFLIST,
+              "container child raw/decoded ownership link remains intact");
+    ASSERT_EQ(containers[0].slot, make_thing(THING_TYPE_JUNK, 0),
+              "F0166 leaves the container contents chain unchanged");
+    ASSERT_EQ(rawContainerData[2], (unsigned char)(make_thing(THING_TYPE_JUNK, 0) & 0xffu),
+              "F0166 preserves the raw container child reference");
+    ASSERT_EQ(rawContainerData[3], (unsigned char)(make_thing(THING_TYPE_JUNK, 0) >> 8),
+              "F0166 preserves the raw container child reference high byte");
+    ASSERT_EQ(junks[1].type, 51,
+              "Zokathra materializes source C51 junk type");
+    ASSERT_EQ(junks[1].next, THING_ENDOFLIST,
               "Zokathra materialized junk is unlinked in hand");
     ASSERT_EQ(state.world.party.champions[0]
                   .inventory[CHAMPION_SLOT_HAND_LEFT],
-              make_thing(THING_TYPE_JUNK, 0),
+              make_thing(THING_TYPE_JUNK, 1),
               "Zokathra prioritizes ready hand");
     ASSERT_EQ(rawJunkData[0], 0xFE,
-              "Zokathra raw junk next low byte is end-of-list");
+              "container-owned raw junk Next remains source end-of-list");
     ASSERT_EQ(rawJunkData[1], 0xFF,
+              "container-owned raw junk high Next byte remains unchanged");
+    ASSERT_EQ(rawJunkData[4], 0xFE,
+              "Zokathra raw junk next low byte is end-of-list");
+    ASSERT_EQ(rawJunkData[5], 0xFF,
               "Zokathra raw junk next high byte is end-of-list");
-    ASSERT_EQ(rawJunkData[2], 51,
+    ASSERT_EQ(rawJunkData[6], 51,
               "Zokathra raw junk type byte is C51");
+    ASSERT_EQ(dm1_v1_dungeon_get_object_type_pc34(
+                  &things, make_thing(THING_TYPE_JUNK, 1)), 197,
+              "F0032 resolves the allocated Zokathra to source object type 197");
     sawSpellEffect = 0;
     for (i = 0; i < state.lastTickResult.emissionCount; ++i) {
         if (state.lastTickResult.emissions[i].kind == EMIT_SPELL_EFFECT &&

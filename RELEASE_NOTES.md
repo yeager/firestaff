@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- `PC34 Zokathra`: allocate through the original F0166/F0165 path. Casting
+  no longer overwrites an allocated tail object in a container or a floor
+  chain with different cell bits. The final three Junk records remain
+  reserved for champion bones.
+
 - `PC34 Sound Blaster`: replace the active effect when a new source sound
   starts, matching the original sample pointer/count ownership. This avoids
   a growing FIFO of delayed effects during accelerated play. Other edition

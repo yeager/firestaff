@@ -1,3 +1,20 @@
+## PC34 Zokathra allocation preserves live objects (2026-12-11)
+
+Zokathra now uses the shared F0516 implementation of ReDMCSB DUNGEON.C
+F0166 (2077–2137), including the existing F0165 discard callback. Only raw
+Next=FFFF records are free; allocated FFFE tails remain live, and the final
+three Junk records are reserved for champion bones. The previous private
+scan accepted allocated tails and missed container children and cell aliases.
+
+Before the fix, the updated M11 test reported seven failures and the
+orchestrator's occupied-pool assertion failed. After the fix, M11 reports
+1859 passed / 0 failed. Four focused CTests pass: the orchestrator skill
+query suite, F0510/F0516 raw-list/allocation coverage, F0165 discard policy
+and CSB F0166 allocation. The new cases preserve a container child, a
+protected cell-aliased floor tail, and the reserved pool during exhaustion.
+They also check actual Zokathra type 197 and ready-hand placement. This does
+not establish the entire Amalgam route or full-pool sensor-effect parity.
+
 ## PC34 Level 10 Door125 button behavior (2026-12-09)
 
 Focused real-media tests cover Door125's button and a route to it. They use a

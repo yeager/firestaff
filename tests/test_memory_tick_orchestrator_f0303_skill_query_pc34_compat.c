@@ -948,8 +948,8 @@ static void test_orch_zokathra_spell_materializes_in_ready_hand(void) {
     struct GameWorld_Compat world;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[2];
-    struct DungeonJunk_Compat junks[2];
-    unsigned char rawJunkData[8];
+    struct DungeonJunk_Compat junks[5];
+    unsigned char rawJunkData[20];
     struct TickInput_Compat input;
     struct TickResult_Compat result;
     unsigned short zokathraThing = make_thing(THING_TYPE_JUNK, 0);
@@ -967,7 +967,9 @@ static void test_orch_zokathra_spell_materializes_in_ready_hand(void) {
     rawJunkData[4] = 0xFFu;
     rawJunkData[5] = 0xFFu;
     things.rawThingData[THING_TYPE_JUNK] = rawJunkData;
-    things.thingCounts[THING_TYPE_JUNK] = 2;
+    things.thingCounts[THING_TYPE_JUNK] = 5;
+    things.junkCount = 5;
+    things.loaded = 1;
 
     memset(&input, 0, sizeof(input));
     memset(&result, 0, sizeof(result));
@@ -993,13 +995,13 @@ static void test_orch_zokathra_spell_falls_back_to_party_square(void) {
     struct GameWorld_Compat world;
     struct DungeonThings_Compat things;
     struct DungeonWeapon_Compat weapons[2];
-    struct DungeonJunk_Compat junks[2];
+    struct DungeonJunk_Compat junks[5];
     struct DungeonDatState_Compat dungeon;
     struct DungeonMapDesc_Compat maps[1];
     struct DungeonMapTiles_Compat tiles[1];
     unsigned char squareData[1];
     unsigned short squareFirstThings[1];
-    unsigned char rawJunkData[8];
+    unsigned char rawJunkData[20];
     struct TickInput_Compat input;
     struct TickResult_Compat result;
     unsigned short zokathraThing = make_thing(THING_TYPE_JUNK, 0);
@@ -1040,7 +1042,9 @@ static void test_orch_zokathra_spell_falls_back_to_party_square(void) {
     things.squareFirstThings = squareFirstThings;
     things.squareFirstThingCount = 1;
     things.rawThingData[THING_TYPE_JUNK] = rawJunkData;
-    things.thingCounts[THING_TYPE_JUNK] = 2;
+    things.thingCounts[THING_TYPE_JUNK] = 5;
+    things.junkCount = 5;
+    things.loaded = 1;
 
     memset(&input, 0, sizeof(input));
     memset(&result, 0, sizeof(result));
@@ -1061,6 +1065,141 @@ static void test_orch_zokathra_spell_falls_back_to_party_square(void) {
     assert(rawJunkData[1] == 0xFFu);
     assert(rawJunkData[2] == 51u);
     assert(rawJunkData[3] == 0u);
+}
+
+static void test_orch_zokathra_respects_three_reserved_bone_records(void) {
+    struct GameWorld_Compat world;
+    struct DungeonThings_Compat things;
+    struct DungeonWeapon_Compat weapons[2];
+    struct DungeonJunk_Compat junks[5];
+    unsigned char rawJunkData[20];
+    struct TickInput_Compat input;
+    struct TickResult_Compat result;
+    int i;
+
+    init_world(&world, &things, weapons, junks);
+    make_spell_caster(&world, DM1_SKILL_IDX_WIZARD);
+    memset(junks, 0, sizeof(junks));
+    memset(rawJunkData, 0, sizeof(rawJunkData));
+    /* Two ordinary records are occupied; the remaining three are the
+     * reserved bone tail and must not be allocated by ordinary F0166. */
+    for (i = 0; i < 5; ++i) {
+        junks[i].next = THING_NONE;
+        rawJunkData[i * 4] = 0xFFu;
+        rawJunkData[i * 4 + 1] = 0xFFu;
+    }
+    junks[0].next = junks[1].next = THING_ENDOFLIST;
+    rawJunkData[0] = rawJunkData[4] = 0xFEu;
+    rawJunkData[1] = rawJunkData[5] = 0xFFu;
+    junks[0].type = 41;
+    junks[1].type = 37;
+    rawJunkData[2] = 41;
+    rawJunkData[6] = 37;
+    things.junkCount = 5;
+    things.thingCounts[THING_TYPE_JUNK] = 5;
+    things.rawThingData[THING_TYPE_JUNK] = rawJunkData;
+    things.loaded = 1;
+
+    memset(&input, 0, sizeof(input));
+    memset(&result, 0, sizeof(result));
+    input.command = CMD_CAST_SPELL;
+    input.commandArg1 = 0;
+    input.commandArg2 = 24;
+    input.reserved = 1;
+
+    /* F0412 reports the successfully cast spell even when F0166 finds no
+     * eligible record; pool exhaustion must not steal a reserved bone or
+     * one of the two occupied ordinary records. */
+    assert(F0888_ORCH_ApplyPlayerInput_Compat(&world, &input, &result) == 1);
+    assert(junks[0].type == 41 && junks[0].next == THING_ENDOFLIST);
+    assert(junks[1].type == 37 && junks[1].next == THING_ENDOFLIST);
+    assert(world.party.champions[0].inventory[CHAMPION_SLOT_HAND_LEFT] ==
+           THING_NONE);
+    assert(world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] ==
+           THING_NONE);
+    for (i = 2; i < 5; ++i) {
+        assert(junks[i].next == THING_NONE);
+        assert(rawJunkData[i * 4] == 0xFFu);
+        assert(rawJunkData[i * 4 + 1] == 0xFFu);
+    }
+}
+
+static void test_orch_zokathra_preserves_cell_aliased_floor_junk(void) {
+    struct GameWorld_Compat world;
+    struct DungeonThings_Compat things;
+    struct DungeonWeapon_Compat weapons[2];
+    struct DungeonJunk_Compat junks[5];
+    struct DungeonDatState_Compat dungeon;
+    struct DungeonMapDesc_Compat maps[1];
+    struct DungeonMapTiles_Compat tiles[1];
+    unsigned char squareData[1];
+    unsigned short squareFirstThings[1];
+    unsigned char rawJunkData[20];
+    struct TickInput_Compat input;
+    struct TickResult_Compat result;
+    unsigned short aliasThing = (unsigned short)(make_thing(THING_TYPE_JUNK, 0) |
+                                                   (2u << 14));
+    int i;
+
+    init_world(&world, &things, weapons, junks);
+    make_spell_caster(&world, DM1_SKILL_IDX_WIZARD);
+    memset(junks, 0, sizeof(junks));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(maps, 0, sizeof(maps));
+    memset(tiles, 0, sizeof(tiles));
+    memset(squareData, 0, sizeof(squareData));
+    memset(rawJunkData, 0, sizeof(rawJunkData));
+
+    junks[0].next = THING_ENDOFLIST;
+    junks[0].type = 45;
+    junks[0].doNotDiscard = 1;
+    junks[1].next = junks[2].next = junks[3].next = junks[4].next = THING_NONE;
+    rawJunkData[0] = 0xFEu;
+    rawJunkData[1] = 0xFFu;
+    rawJunkData[2] = 45u | 0x80u;
+    rawJunkData[3] = 0u;
+    for (i = 1; i < 5; ++i) {
+        rawJunkData[i * 4] = 0xFFu;
+        rawJunkData[i * 4 + 1] = 0xFFu;
+    }
+    squareData[0] = DUNGEON_SQUARE_MASK_THING_LIST;
+    squareFirstThings[0] = aliasThing;
+    dungeon.header.mapCount = 1;
+    dungeon.maps = maps;
+    dungeon.tiles = tiles;
+    dungeon.tilesLoaded = 1;
+    maps[0].width = 1;
+    maps[0].height = 1;
+    tiles[0].squareData = squareData;
+    tiles[0].squareCount = 1;
+    things.squareFirstThings = squareFirstThings;
+    things.squareFirstThingCount = 1;
+    things.junkCount = 5;
+    things.junks = junks;
+    things.loaded = 1;
+    things.rawThingData[THING_TYPE_JUNK] = rawJunkData;
+    things.thingCounts[THING_TYPE_JUNK] = 5;
+    world.dungeon = &dungeon;
+    world.party.mapIndex = 0;
+    world.party.mapX = 0;
+    world.party.mapY = 0;
+
+    memset(&input, 0, sizeof(input));
+    memset(&result, 0, sizeof(result));
+    input.command = CMD_CAST_SPELL;
+    input.commandArg1 = 0;
+    input.commandArg2 = 24;
+    input.reserved = 1;
+    assert(F0888_ORCH_ApplyPlayerInput_Compat(&world, &input, &result) == 1);
+
+    assert(squareFirstThings[0] == aliasThing);
+    assert(junks[0].next == THING_ENDOFLIST && junks[0].type == 45 &&
+           junks[0].doNotDiscard == 1);
+    assert(rawJunkData[0] == 0xFEu && rawJunkData[1] == 0xFFu &&
+           rawJunkData[2] == (45u | 0x80u) && rawJunkData[3] == 0u);
+    assert(world.party.champions[0].inventory[CHAMPION_SLOT_HAND_LEFT] ==
+           make_thing(THING_TYPE_JUNK, 1));
+    assert(junks[1].type == 51 && junks[1].next == THING_ENDOFLIST);
 }
 
 static void test_orch_f0312_skill_bonus_uses_live_f0303_values(void) {
@@ -8246,6 +8385,8 @@ int main(void) {
     test_orch_potion_spell_mutates_empty_flask_in_hand();
     test_orch_zokathra_spell_materializes_in_ready_hand();
     test_orch_zokathra_spell_falls_back_to_party_square();
+    test_orch_zokathra_respects_three_reserved_bone_records();
+    test_orch_zokathra_preserves_cell_aliased_floor_junk();
     test_orch_f0312_skill_bonus_uses_live_f0303_values();
     test_combat_f0313_wound_defense_final_shift_and_clamp();
     test_orch_turn_rotates_champion_cell_and_direction();

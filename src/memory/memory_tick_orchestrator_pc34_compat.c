@@ -139,6 +139,9 @@ enum {
     ORCH_BLACK_FLAME_MAX_HEALTH_PC34 = 1000
 };
 
+static unsigned short orch_f0165_discard_for_f0166(void* opaque,
+                                                   unsigned short thingType);
+
 static const int s_orch_light_power_to_amount_pc34[16] = {
     0, 5, 12, 24, 33, 40, 46, 51, 59, 68, 76, 82, 89, 94, 97, 100
 };
@@ -2501,65 +2504,6 @@ static void orch_write_raw_junk_compat(
     w_u16(raw + 2, bitfield);
 }
 
-static int orch_thing_is_in_champion_inventory_compat(
-    const struct GameWorld_Compat* world,
-    unsigned short thing)
-{
-    int championIndex;
-    int slotIndex;
-    if (!world || thing == THING_NONE || thing == THING_ENDOFLIST) return 0;
-    for (championIndex = 0; championIndex < CHAMPION_MAX_PARTY; ++championIndex) {
-        const struct ChampionState_Compat* champion =
-            &world->party.champions[championIndex];
-        if (!champion->present) continue;
-        for (slotIndex = 0; slotIndex < CHAMPION_SLOT_COUNT; ++slotIndex) {
-            if (champion->inventory[slotIndex] == thing) return 1;
-        }
-    }
-    return 0;
-}
-
-static int orch_thing_is_in_square_lists_compat(
-    const struct DungeonThings_Compat* things,
-    unsigned short needle)
-{
-    int listIndex;
-    if (!things || !things->squareFirstThings ||
-        needle == THING_NONE || needle == THING_ENDOFLIST) {
-        return 0;
-    }
-    for (listIndex = 0; listIndex < things->squareFirstThingCount; ++listIndex) {
-        unsigned short thing = things->squareFirstThings[listIndex];
-        int safety = 0;
-        while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
-            if (thing == needle) return 1;
-            thing = orch_next_thing_compat(things, thing);
-        }
-    }
-    return 0;
-}
-
-static int orch_find_unused_junk_slot_f0166_compat(
-    struct GameWorld_Compat* world,
-    unsigned short* outThing)
-{
-    int i;
-    if (!world || !world->things || !world->things->junks ||
-        world->things->junkCount <= 0 || !outThing) {
-        return 0;
-    }
-    for (i = 0; i < world->things->junkCount; ++i) {
-        unsigned short thing = orch_make_thing_ref_compat(THING_TYPE_JUNK, i);
-        unsigned short next = world->things->junks[i].next;
-        if (next != THING_NONE && next != THING_ENDOFLIST) continue;
-        if (orch_thing_is_in_champion_inventory_compat(world, thing)) continue;
-        if (orch_thing_is_in_square_lists_compat(world->things, thing)) continue;
-        *outThing = thing;
-        return 1;
-    }
-    return 0;
-}
-
 static int orch_cmd_cast_spell_empty_flask_slot_compat(
     const struct TickInput_Compat* input)
 {
@@ -2730,7 +2674,14 @@ static int orch_cmd_cast_spell_materialize_zokathra_f0412_compat(
     if (championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY) return 0;
     champion = &world->party.champions[championIndex];
     if (!champion->present) return 0;
-    if (!orch_find_unused_junk_slot_f0166_compat(world, &thing)) return 0;
+    /* ReDMCSB DUNGEON.C F0166:2077-2137 accepts only raw Next==FFFF,
+     * reserves the final three junk records for bones, clears/decode-resets
+     * the selected record, and calls F0165 when that ordinary pool is full.
+     * Reuse the shared source allocator so nested ownership chains and cell
+     * aliases cannot make a live record look free. */
+    thing = F0516_DUNGEON_GetUnusedThing_Compat(
+        world->things, THING_TYPE_JUNK, orch_f0165_discard_for_f0166, world);
+    if (thing == THING_NONE) return 0;
 
     junkIndex = (int)THING_GET_INDEX(thing);
     if (junkIndex < 0 || junkIndex >= world->things->junkCount) return 0;

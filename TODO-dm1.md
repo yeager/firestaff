@@ -6555,6 +6555,11 @@ Return to Firestaff and the ending remain open.
 
 ### Continue on the Dragon level and finish the game
 
+The Zokathra live-tail allocation bug is fixed with baseline-failing and
+post-fix passing regressions (see DONE-dm1.md). Full-pool F0165 recycling
+through live sensor effects still needs integrated evidence; isolated
+discard-policy and allocator tests do not establish that handoff.
+
 The continuous original-PC34 HoC route now reaches Level14 map13
 `(3,9,d1)` at tick70237 after the real return stairs and Winged lock.
 Firestaff `0x1467` and Axe `0x141e` are uniquely carried; Winged Key was
