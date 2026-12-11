@@ -102,6 +102,7 @@
  * entries.  Real original saves can exceed the earlier 256-row host cap. */
 #define DM1_EVENT_MAX_COUNT   512
 #define DM1_EVENT_SERIALIZED_SIZE  16
+#define DM1_EVENT_FREE_SLOT_END 0xffffu
 
 /* F0234 differs between the generic MEDIA203 path and PC34 MEDIA707. */
 enum DM1_EventOrderPolicy_V1 {
@@ -133,6 +134,15 @@ struct DM1_EventQueue_V1 {
     int      firstUnusedIndex;
     int      maxEvents;
     int      orderingPolicy; /* enum DM1_EventOrderPolicy_V1 */
+    /* PC34 F0237/F0238 allocator sidecar. The source free chain is LIFO and
+     * lives in unused EVENT rows; keep it outside DM1_Event_V1 so the event
+     * record/wire shape stays unchanged. `pc34FreeListValid` is false after
+     * the legacy helper serializer/importer because that wire carries no chain.
+     * A full PC34 queue may also exceed this helper wire's firstUnused range;
+     * source-save import/export remains deferred. */
+    int      pc34FreeListValid;
+    int      allocationHistoryPresent;
+    uint16_t pc34FreeNext[DM1_EVENT_MAX_COUNT];
     struct DM1_Event_V1  events[DM1_EVENT_MAX_COUNT];
     uint16_t timeline[DM1_EVENT_MAX_COUNT];
 };
@@ -195,17 +205,22 @@ int dm1v1_event_queue_init(
     struct DM1_EventQueue_V1* queue,
     uint32_t initialGameTick);
 
-/* Bind F0234 semantics for this queue before adding events. A policy change
- * is rejected while any live heap entries remain, avoiding a fabricated
- * reordering of the existing C4 history. The policy is not serialized;
- * importers retain MEDIA203 default until their platform owner binds PC34. */
+/* Bind F0234 and F0238/F0237 policy before the first queue mutation. PC34
+ * uses physical-slot merge scans and a LIFO free chain. A policy change is
+ * rejected once allocation/deletion history exists. The legacy helper wire
+ * does not contain the PC34 unused-slot chain or source capacity. Partial
+ * profile imports can be inspected/extracted, but F0238 allocation fails
+ * closed until a source-aware importer supplies that history. Full PC34
+ * helper-wire round trips are not guaranteed and source-save parity is deferred. */
 int dm1v1_event_queue_set_ordering_policy(
     struct DM1_EventQueue_V1* queue,
     enum DM1_EventOrderPolicy_V1 policy);
 
 /* Explicit-profile import for callers that know the source edition. This
- * preserves the serialized C4 order exactly and binds the supplied policy
- * without rebuilding the heap. The legacy importer remains MEDIA203-default. */
+ * preserves serialized C4 order and binds the policy without rebuilding the
+ * heap. Since the helper wire omits PC34's free-chain links and capacity, a
+ * PC34 import is not allowed to allocate until a source-aware importer
+ * restores that history. The legacy importer remains MEDIA203-default. */
 int dm1v1_event_queue_deserialize_with_ordering_policy(
     struct DM1_EventQueue_V1* queue,
     const unsigned char* buf,

@@ -172,6 +172,19 @@ static void dm1v1_event_fix_placement(
  *  F0233 — Initialize
  * ================================================================ */
 
+static void dm1v1_event_init_pc34_free_list(
+    struct DM1_EventQueue_V1* queue)
+{
+    int i;
+    if (!queue) return;
+    for (i = 0; i < queue->maxEvents; ++i) {
+        queue->pc34FreeNext[i] = i + 1 < queue->maxEvents
+            ? (uint16_t)(i + 1) : (uint16_t)DM1_EVENT_FREE_SLOT_END;
+    }
+    queue->firstUnusedIndex = queue->maxEvents > 0 ? 0 : -1;
+    queue->pc34FreeListValid = 1;
+}
+
 int dm1v1_event_queue_init(
     struct DM1_EventQueue_V1* queue,
     uint32_t initialGameTick)
@@ -184,9 +197,13 @@ int dm1v1_event_queue_init(
     queue->orderingPolicy = DM1_EVENT_ORDER_MEDIA203_STRICT;
     queue->eventCount = 0;
     queue->firstUnusedIndex = 0;
+    queue->pc34FreeListValid = 0;
+    queue->allocationHistoryPresent = 0;
     for (i = 0; i < DM1_EVENT_MAX_COUNT; i++) {
         queue->events[i].type = DM1_EVENT_NONE;
     }
+    /* PC34's free chain is constructed only when its explicit policy is
+     * bound. MEDIA203 remains on its original lowest-free scan. */
     return 1;
 }
 
@@ -194,12 +211,24 @@ int dm1v1_event_queue_set_ordering_policy(
     struct DM1_EventQueue_V1* queue,
     enum DM1_EventOrderPolicy_V1 policy)
 {
-    if (!queue || queue->eventCount != 0) return 0;
+    int i;
+    if (!queue || queue->eventCount != 0 || queue->allocationHistoryPresent ||
+        queue->firstUnusedIndex != 0 || queue->maxEvents <= 0 ||
+        queue->maxEvents > DM1_EVENT_MAX_COUNT) return 0;
     if (policy != DM1_EVENT_ORDER_MEDIA203_STRICT &&
         policy != DM1_EVENT_ORDER_PC34_MEDIA707) {
         return 0;
     }
+    for (i = 0; i < queue->maxEvents; ++i) {
+        if (queue->events[i].type != DM1_EVENT_NONE) return 0;
+    }
     queue->orderingPolicy = (int)policy;
+    if (policy == DM1_EVENT_ORDER_PC34_MEDIA707) {
+        dm1v1_event_init_pc34_free_list(queue);
+        queue->allocationHistoryPresent = 0;
+    } else {
+        queue->pc34FreeListValid = 0;
+    }
     return 1;
 }
 
@@ -256,12 +285,25 @@ int dm1v1_event_delete(
     timelineIndex = dm1v1_event_get_timeline_index(queue, eventIndex);
     if (timelineIndex < 0) return 0;
 
-    queue->events[eventIndex].type = DM1_EVENT_NONE;
-
-    /* Track first unused: ReDMCSB keeps lowest free index */
-    if (eventIndex < queue->firstUnusedIndex) {
-        queue->firstUnusedIndex = eventIndex;
+    /* F0237 pushes a freed PC34 physical slot onto the unused-chain head.
+     * An imported legacy helper image has no such chain; preserve that
+     * unknown state and let F0238 fail closed rather than inventing links. */
+    if (queue->orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707) {
+        if (queue->pc34FreeListValid) {
+            queue->pc34FreeNext[eventIndex] =
+                (uint16_t)queue->firstUnusedIndex;
+            queue->firstUnusedIndex = eventIndex;
+        }
+        queue->allocationHistoryPresent = 1;
+    } else {
+        /* MEDIA203 keeps its existing lowest-free-index policy. */
+        if (eventIndex < queue->firstUnusedIndex) {
+            queue->firstUnusedIndex = eventIndex;
+        }
+        queue->allocationHistoryPresent = 1;
     }
+
+    queue->events[eventIndex].type = DM1_EVENT_NONE;
 
     lastEventCount = --queue->eventCount;
     if (lastEventCount == 0) return 1;
@@ -340,9 +382,15 @@ int dm1v1_event_add(
 {
     int newIndex;
     int i;
+    int scanCount;
     struct DM1_Event_V1 ev;
 
     if (!queue || !event) return -1;
+
+    if (queue->orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707 &&
+        !queue->pc34FreeListValid) {
+        return -1;
+    }
 
     ev = *event;
     if (ev.type == DM1_EVENT_NONE) return -1;
@@ -350,11 +398,14 @@ int dm1v1_event_add(
     if (queue->eventCount >= queue->maxEvents) return -1;
 
     /* --- Merge logic for corridor/wall/door square events (C05..C10) --- */
-    /* BUG-029 fix: scan only active timeline entries, not all slots */
     if (ev.type >= DM1_EVENT_CORRIDOR && ev.type <= DM1_EVENT_DOOR) {
-        for (int ti = 0; ti < queue->eventCount; ti++) {
-            i = queue->timeline[ti];
+        scanCount = queue->orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707
+            ? queue->maxEvents : queue->eventCount;
+        for (int ti = 0; ti < scanCount; ti++) {
+            i = queue->orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707
+                ? ti : queue->timeline[ti];
             struct DM1_Event_V1* existing = &queue->events[i];
+            if (existing->type == DM1_EVENT_NONE) continue;
             if (existing->type >= DM1_EVENT_CORRIDOR && existing->type <= DM1_EVENT_DOOR) {
                 if (ev.map_time == existing->map_time &&
                     ev.b_mapX == existing->b_mapX &&
@@ -380,9 +431,13 @@ int dm1v1_event_add(
     }
     /* --- Merge logic for DOOR_ANIMATION (C01) --- */
     else if (ev.type == DM1_EVENT_DOOR_ANIMATION) {
-        for (int ti = 0; ti < queue->eventCount; ti++) {
-            i = queue->timeline[ti];
+        scanCount = queue->orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707
+            ? queue->maxEvents : queue->eventCount;
+        for (int ti = 0; ti < scanCount; ti++) {
+            i = queue->orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707
+                ? ti : queue->timeline[ti];
             struct DM1_Event_V1* existing = &queue->events[i];
+            if (existing->type == DM1_EVENT_NONE) continue;
             /* Only consider DOOR and DOOR_ANIMATION events (ReDMCSB TIMELINE.C F0238) */
             if (existing->type != DM1_EVENT_DOOR &&
                 existing->type != DM1_EVENT_DOOR_ANIMATION) {
@@ -419,17 +474,29 @@ int dm1v1_event_add(
         }
     }
 
-    /* Find free slot */
-    newIndex = queue->firstUnusedIndex;
-    if (newIndex >= queue->maxEvents) return -1;
+    /* F0238 pops the PC34 unused chain (LIFO). MEDIA203 retains its legacy
+     * first-unused/lowest-free behavior. */
+    if (queue->orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707) {
+        newIndex = queue->firstUnusedIndex;
+        if (newIndex < 0 || newIndex >= queue->maxEvents ||
+            queue->events[newIndex].type != DM1_EVENT_NONE) return -1;
+        queue->firstUnusedIndex = queue->pc34FreeNext[newIndex];
+        queue->pc34FreeNext[newIndex] = DM1_EVENT_FREE_SLOT_END;
+    } else {
+        newIndex = queue->firstUnusedIndex;
+        if (newIndex < 0 || newIndex >= queue->maxEvents) return -1;
+    }
 
     queue->events[newIndex] = ev;
+    queue->allocationHistoryPresent = 1;
 
-    /* Advance firstUnusedIndex to next free slot */
-    do {
-        queue->firstUnusedIndex++;
-        if (queue->firstUnusedIndex >= queue->maxEvents) break;
-    } while (queue->events[queue->firstUnusedIndex].type != DM1_EVENT_NONE);
+    if (queue->orderingPolicy != DM1_EVENT_ORDER_PC34_MEDIA707) {
+        /* Advance firstUnusedIndex to next free slot (legacy policy). */
+        do {
+            queue->firstUnusedIndex++;
+            if (queue->firstUnusedIndex >= queue->maxEvents) break;
+        } while (queue->events[queue->firstUnusedIndex].type != DM1_EVENT_NONE);
+    }
 
     /* Insert into timeline heap (eventCount incremented BEFORE fix_placement,
      * matching ReDMCSB where F0236 reads the global G0372_ui_EventCount
@@ -690,6 +757,9 @@ int dm1v1_event_queue_deserialize(
 
     memset(queue, 0, sizeof(*queue));
     queue->maxEvents = DM1_EVENT_MAX_COUNT;
+    /* A serialized image has allocation history even when eventCount is
+     * zero. The format does not preserve the PC34 unused-slot links. */
+    queue->allocationHistoryPresent = 1;
 
     queue->gameTick = r_u32(buf + 0);
     queue->eventCount = r_i32(buf + 4);
@@ -735,6 +805,11 @@ int dm1v1_event_queue_deserialize_with_ordering_policy(
      * profile. Bind the caller's known edition without reheapifying or
      * replacing the serialized slot-history order. */
     queue->orderingPolicy = (int)policy;
+    if (policy == DM1_EVENT_ORDER_PC34_MEDIA707) {
+        /* This helper wire has no NextUnusedEventIndex rows. */
+        queue->pc34FreeListValid = 0;
+        queue->allocationHistoryPresent = 1;
+    }
     return 1;
 }
 

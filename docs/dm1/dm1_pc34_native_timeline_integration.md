@@ -19,6 +19,29 @@ helper reproduces the mismatch:18 of19 internal cases pass, but its heap root
 is1 instead of0. MEDIA203's packed Type/Priority comparison remains a separate
 policy; it must not change merely because PC34 needs MEDIA707 behavior.
 
+## Additional pool and merge contracts
+
+The 2021 ReDMCSB archive's `TIMELINE.C F0233:81–95`,
+`F0237:393–412` and `F0238:649–660` show that I34E/I34M use a
+linked free list. Deletion pushes its physical slot onto the head; allocation
+pops that head. This is LIFO reuse, not a search for the smallest free slot.
+A single deleted-slot oracle does not distinguish these behaviors. Delete
+slots 0 then 1 and require the next allocations to return 1 then 0.
+
+`F0652:423–483` scans physical EVENT records up to the largest-used ordinal.
+It does not scan C4 heap order. A valid distinguishing sequence allocates
+C29 at slot 0/tick 1, then C05 at slot 1/tick 5/location (4,4). Extract C29
+and allocate C01 at slot 0/tick 5 at that location. C05 precedes C01 in C4,
+but an incoming C10 TOGGLE must encounter physical slot 0 first: resolve
+against C01, delete it and allocate C10 into slot 0, preserving C05 at slot 1.
+A heap-order merge incorrectly modifies C05 instead. Full-capacity rejection
+occurs before merge in F0238; C02 removes every conflicting C01/C10 at the
+same map/location even when their ticks differ.
+
+These are additional live-backend requirements. Component API work that
+rejects merges transactionally is an intermediate step, not an admitted
+replacement for the original scheduler.
+
 ## Runtime representation
 
 Use one active source pool and C4 heap with a host payload sidecar indexed by
@@ -53,6 +76,17 @@ compact entries. They need physical-slot operations, as do group-event cleanup
 and every remaining direct producer. Map every admitted source type and its
 actual priority, including C11/C20/status events, rather than extending only
 the current C25/C49/square/reaction ordering subset.
+
+## Startup boundary
+
+The existing capacity bind in `m11_game_view.c` occurs after the F0882 load
+has already invoked F0195. Replacing that late capacity setter with native
+initialization would discard or fabricate the startup event history. Both
+file and bounded-buffer F0882 loaders must receive the admitted program
+profile and initialize the source pool after dungeon header expansion but
+before the first F0195 producer. The selected graphics/program hash is the
+profile evidence; a missing hash is not permission to infer native ordering
+from IMG3 or byte order. The existing other-edition loaders remain separate.
 
 ## Admission and verification
 

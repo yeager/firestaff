@@ -1,3 +1,19 @@
+## PC34 physical merge scans and unused-slot chain (2026-12-11)
+
+The explicit PC34 event-helper profile now follows the I34E/I34M
+F0652 physical-slot scan and the F0237/F0238 LIFO unused-slot chain.
+Default MEDIA203 consumers retain their previous allocator and traversal.
+Two API-driven regressions failed against the old helper: the C01/C05/C10
+collision returned slot 1 instead of slot 0, and deleting slots 0 then 1
+left slot 0 rather than slot 1 at the allocation head. With the correction,
+the focused TRV2 helper test passes all 21 cases.
+
+The helper wire omits PC34 free-list history and source capacity. Profile
+import preserves C4 for inspection/extraction but cannot continue PC34
+allocation without that history. It does not reconstruct a guessed chain;
+full native save integration remains deferred. The live M11 pool/heap
+integration remains open.
+
 ## PC34 event-helper ordering policy (2026-12-11)
 
 The standalone F0234/F0236–F0239 event helper now selects the MEDIA707

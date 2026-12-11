@@ -304,8 +304,9 @@ static void test_pc34_same_type_slot_reuse_heap_history(void) {
                            &restoredQueue, reusedSlot0), -1,
                        "reused slot was retired from the heap");
 
-    /* Import must govern subsequent F0238 mutations, not only preserve the
-     * already serialized root. Reuse the now-free slot in both profiles. */
+    /* The helper wire preserves C4 but omits PC34's unused-slot links. MEDIA203
+     * can continue with its legacy allocator; PC34 must fail closed instead
+     * of inventing source allocation history. */
     TEST_ASSERT(dm1v1_event_delete(&legacyQueue, 0),
                 "legacy import deletes the serialized lower slot");
     ev.priority = 1;
@@ -313,13 +314,114 @@ static void test_pc34_same_type_slot_reuse_heap_history(void) {
                        "legacy import reuses physical slot zero");
     TEST_ASSERT_INT_EQ(legacyQueue.timeline[0], 1,
                        "legacy import continues with strict priority semantics");
-    TEST_ASSERT_INT_EQ(dm1v1_event_add(&restoredQueue, &ev), 0,
-                       "PC34 import reuses extracted physical slot zero");
-    TEST_ASSERT_INT_EQ(restoredQueue.timeline[0], 0,
-                       "PC34 import continues with MEDIA707 address semantics");
+    TEST_ASSERT_INT_EQ(dm1v1_event_add(&restoredQueue, &ev), -1,
+                       "PC34 import rejects allocation without free-chain history");
 
     tests_passed++;
     printf("PASS: test_pc34_same_type_slot_reuse_heap_history\n");
+}
+
+/* ReDMCSB I34E/I34M TIMELINE.C F0652 scans the physical EVENT pool in slot
+ * order. A hole reused by C01 can therefore be examined before a C05 that
+ * is earlier in the heap; F0238's C10 insertion deletes C01 and inserts C10
+ * in that slot instead of merging the C05. */
+static void test_pc34_f0238_physical_merge_order(void) {
+    struct DM1_EventQueue_V1 queue;
+    struct DM1_Event_V1 ev, out;
+    int returnedSlot;
+
+    TEST_ASSERT(dm1v1_event_queue_init(&queue, 0), "PC34 queue init");
+    TEST_ASSERT(dm1v1_event_queue_set_ordering_policy(
+                    &queue, DM1_EVENT_ORDER_PC34_MEDIA707),
+                "bind PC34 before F0238 producers");
+
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, 1);
+    TEST_ASSERT_INT_EQ(dm1v1_event_add(&queue, &ev), 0,
+                       "disposable C29 occupies physical slot zero");
+
+    ev.type = DM1_EVENT_CORRIDOR;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, 5);
+    ev.b_mapX = 4;
+    ev.b_mapY = 4;
+    ev.c_effect = DM1_EFFECT_SET;
+    TEST_ASSERT_INT_EQ(dm1v1_event_add(&queue, &ev), 1,
+                       "C05 occupies physical slot one");
+    TEST_ASSERT(dm1v1_event_extract_first(&queue, &out),
+                "extract the earlier C29 and free physical slot zero");
+    TEST_ASSERT_INT_EQ(out.type, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE,
+                       "the C29 is the event extracted");
+
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_DOOR_ANIMATION;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, 5);
+    ev.b_mapX = 4;
+    ev.b_mapY = 4;
+    ev.c_effect = DM1_EFFECT_SET;
+    TEST_ASSERT_INT_EQ(dm1v1_event_add(&queue, &ev), 0,
+                       "C01 reuses physical slot zero without merging C05");
+    TEST_ASSERT_INT_EQ(queue.timeline[0], 1,
+                       "C05 slot one precedes the lower-type C01 slot zero in heap");
+
+    ev.type = DM1_EVENT_DOOR;
+    ev.c_effect = DM1_EFFECT_TOGGLE;
+    returnedSlot = dm1v1_event_add(&queue, &ev);
+    TEST_ASSERT_INT_EQ(returnedSlot, 0,
+                       "F0652's physical scan handles C01 slot zero first");
+    TEST_ASSERT_INT_EQ(queue.eventCount, 2,
+                       "C01 is replaced by C10 while C05 remains active");
+    TEST_ASSERT_INT_EQ(queue.events[0].type, DM1_EVENT_DOOR,
+                       "the reused slot now owns the incoming C10");
+    TEST_ASSERT_INT_EQ(queue.events[0].c_effect, DM1_EFFECT_CLEAR,
+                       "incoming toggle resolves against C01 before its deletion");
+    TEST_ASSERT_INT_EQ(queue.events[1].type, DM1_EVENT_CORRIDOR,
+                       "physical slot one C05 remains unchanged");
+    TEST_ASSERT_INT_EQ(queue.events[1].c_effect, DM1_EFFECT_SET,
+                       "C05 effect is not overwritten by the C10 insertion");
+
+    tests_passed++;
+    printf("PASS: test_pc34_f0238_physical_merge_order\n");
+}
+
+/* I34E/I34M F0237 pushes a deleted EVENT slot onto the free-list head.
+ * Reuse is LIFO, unlike the MEDIA203 lowest-free scan. */
+static void test_pc34_event_free_list_lifo(void) {
+    struct DM1_EventQueue_V1 queue;
+    struct DM1_Event_V1 ev;
+    int reused;
+
+    TEST_ASSERT(dm1v1_event_queue_init(&queue, 0), "PC34 queue init");
+    TEST_ASSERT(dm1v1_event_queue_set_ordering_policy(
+                    &queue, DM1_EVENT_ORDER_PC34_MEDIA707),
+                "bind PC34 before F0238 producers");
+
+    memset(&ev, 0, sizeof(ev));
+    ev.type = DM1_EVENT_PLAY_SOUND;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, 2);
+    TEST_ASSERT_INT_EQ(dm1v1_event_add(&queue, &ev), 0,
+                       "first C20 uses slot zero");
+    ev.map_time = DM1_MAP_TIME_MAKE(0, 3);
+    TEST_ASSERT_INT_EQ(dm1v1_event_add(&queue, &ev), 1,
+                       "second C20 uses slot one");
+    ev.map_time = DM1_MAP_TIME_MAKE(0, 4);
+    TEST_ASSERT_INT_EQ(dm1v1_event_add(&queue, &ev), 2,
+                       "third C20 uses slot two");
+
+    TEST_ASSERT(dm1v1_event_delete(&queue, 0), "delete physical slot zero");
+    TEST_ASSERT(dm1v1_event_delete(&queue, 1), "then delete physical slot one");
+    TEST_ASSERT_INT_EQ(queue.firstUnusedIndex, 1,
+                       "last deleted slot is free-list head");
+    ev.type = DM1_EVENT_LIGHT;
+    ev.map_time = DM1_MAP_TIME_MAKE(0, 5);
+    reused = dm1v1_event_add(&queue, &ev);
+    TEST_ASSERT_INT_EQ(reused, 1,
+                       "first allocation pops slot one (LIFO), not lowest slot zero");
+    TEST_ASSERT_INT_EQ(queue.firstUnusedIndex, 0,
+                       "slot zero is next in the retained free-list chain");
+
+    tests_passed++;
+    printf("PASS: test_pc34_event_free_list_lifo\n");
 }
 
 /* ----------------------------------------------------------------
@@ -917,6 +1019,8 @@ int main(void) {
     test_heap_ordering_by_type();
     test_heap_ordering_by_priority_and_index();
     test_pc34_same_type_slot_reuse_heap_history();
+    test_pc34_f0238_physical_merge_order();
+    test_pc34_event_free_list_lifo();
     test_door_event_merge();
     test_f0238_none_reject_and_wall_cell_merge();
     test_delete_and_heap_integrity();

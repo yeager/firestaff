@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- `PC34 event-pool rules`: use physical-slot order for F0652 merges and
+  reuse freed slots in source LIFO order in the explicit PC34 helper profile.
+  Both distinguishing regressions fail before the fix and pass afterward.
+  Native scheduler integration in M11 remains open.
+
 - `PC34 event helper`: preserve the MEDIA707 physical-slot comparison in
   an explicit queue policy while retaining MEDIA203 as the default. A
   deletion/reuse regression and continued operations after import pass.
