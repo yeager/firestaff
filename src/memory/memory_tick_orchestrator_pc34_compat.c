@@ -9400,19 +9400,26 @@ int F0890j_ORCH_CommitNonProjectileTimeline_Compat(
     return 1;
 }
 
-static int orch_schedule_group_wander_with_c14_indices_compat(
-    struct GameWorld_Compat* world, const struct TimelineEvent_Compat* event)
+/* Stage one source F0208/F0238 insertion without publishing the queue.
+ * F0209:2103-2127 creates a descending creature fanout; every insertion
+ * must mutate the same private physical heap before the single commit. */
+static int orch_stage_group_source_event_pc34(
+    const struct GameWorld_Compat* world, struct TimelineQueue_Compat* staged,
+    const struct TimelineEvent_Compat* event)
 {
-    struct TimelineQueue_Compat staged;
-    if (!world || !event) return 0;
-    staged = world->timeline;
+    if (!world || !staged || !event ||
+        F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) !=
+            F0729_TIMELINE_IsNativePC34_Compat(staged)) return 0;
     if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
         struct DM1_Event_V1 source;
         int physicalSlot;
         /* GROUP.C F0180:332-338 and F0209 retain B.Location, C.Ticks
          * and the source priority. Missing priority metadata is not a
          * license to manufacture native C4 history with priority zero. */
-        if (event->kind != TIMELINE_EVENT_CREATURE_REACTION ||
+        if (world->pc34NativeTimelineFault ||
+            event->fireAtTick > 0x00ffffffu ||
+            staged->nowTick != world->timeline.nowTick ||
+            event->kind != TIMELINE_EVENT_CREATURE_REACTION ||
             event->aux2 < DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE ||
             event->aux2 > DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3 ||
             !(event->aux4 & TIMELINE_AUX4_SOURCE_PRIORITY_VALID) ||
@@ -9433,10 +9440,18 @@ static int orch_schedule_group_wander_with_c14_indices_compat(
         source.c_cell = (unsigned char)event->aux3;
         source.c_effect = (unsigned char)((unsigned)event->aux3 >> 8);
         return F0733_TIMELINE_NativeSchedule_Compat(
-                &staged, &source, event, &physicalSlot) &&
-            orch_commit_group_timeline_c14_indices_compat(world, &staged);
+                staged, &source, event, &physicalSlot);
     }
-    return F0721_TIMELINE_Schedule_Compat(&staged, event) &&
+    return F0721_TIMELINE_Schedule_Compat(staged, event);
+}
+
+static int orch_schedule_group_wander_with_c14_indices_compat(
+    struct GameWorld_Compat* world, const struct TimelineEvent_Compat* event)
+{
+    struct TimelineQueue_Compat staged;
+    if (!world || !event) return 0;
+    staged = world->timeline;
+    return orch_stage_group_source_event_pc34(world, &staged, event) &&
         orch_commit_group_timeline_c14_indices_compat(world, &staged);
 }
 
@@ -15390,6 +15405,8 @@ static int orch_try_lord_chaos_random_adjacent_retry_compat(
     DM1_V1_LordChaosAdjacentRetryPlanPc34 plan;
 
     if (!world || !group || !ev || !outMapX || !outMapY) return 0;
+    /* TIMELINE.C F0252:1539 short-circuits the RNG behind the C23 test. */
+    if (group->creatureType != CREATURE_TYPE_LORD_CHAOS) return 0;
     randomGate = F0732_COMBAT_RngRandom_Compat(&world->masterRng, 4);
     memset(&plan, 0, sizeof(plan));
     if (!DM1_V1_PlanLordChaosAdjacentRetryF0252Pc34Compat(
@@ -16205,7 +16222,7 @@ static int orch_handle_deferred_group_move_event_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
     struct TickResult_Compat* result,
-    int sourceSquareKnown)
+    int sourceSquareKnown, const DM1RuntimeContext_Compat* context)
 {
     int groupIndex;
     int targetMapX;
@@ -16222,15 +16239,23 @@ static int orch_handle_deferred_group_move_event_compat(
     targetMapX = ev->mapX;
     targetMapY = ev->mapY;
 
-    /* ReDMCSB TIMELINE.C:F0252:1527-1567 inserts the deferred group
-     * only when the destination is clear.  If C23 Lord Chaos is blocked,
-     * lines 1536-1555 give one 1/4-chance random adjacent insertion
-     * attempt before the lines 1565-1567 retry at +5 ticks.  When clear,
-     * line 1534 re-enters MOVESENS.C:F0267 with a non-square source, which
-     * also skips MOVESENS.C:F0266 projectile impact/removal via the
-     * SourceMapX >= 0 guard at F0267:432-435.  The teleporter destination
-     * helper above covers the narrow C006 group teleporter/cross-map subcase
-     * before the final insertion. */
+    /* TIMELINE.C F0252:1527-1567 checks the EVENT's B.Location before
+     * F0267 may inspect a teleporter or pit. Its blocked retry copies the
+     * original EVENT and adds five to EVENT time, not current GameTime.
+     * Only C23 may draw the one random adjacent attempt. */
+    if (orch_square_has_group_or_party_compat(
+            world, ev->mapIndex, ev->mapX, ev->mapY)) {
+        if (!orch_try_lord_chaos_random_adjacent_retry_compat(
+                world, group, ev, &targetMapX, &targetMapY)) {
+            retry.fireAtTick = ev->fireAtTick + 5u;
+            return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &retry);
+        }
+    }
+    /* F0252:1530-1534 requests the audible buzz at the admitted EVENT
+     * square (or Chaos's adjacent square), before F0267 transforms it. */
+    if (ev->kind == TIMELINE_EVENT_MOVE_GROUP_AUDIBLE &&
+        !F0064_ORCH_RequestSourceSoundWithContext_Compat(world, DM1_SND_BUZZ, 1,
+            ev->mapIndex, targetMapX, targetMapY, result, context)) return 0;
     (void)orch_resolve_group_f0267_teleporter_destination_compat(
         world, groupIndex, &retry.mapIndex, &targetMapX, &targetMapY,
         &teleporterBuzzes);
@@ -16239,9 +16264,6 @@ static int orch_handle_deferred_group_move_event_compat(
         int creatureAllowed = 0;
         int destinationBlocked = 0;
         int finalKillCell = EXPLOSION_CELL_CENTERED;
-        int chaosAdjacentAvailable = 0;
-        int chaosAdjacentMapX = targetMapX;
-        int chaosAdjacentMapY = targetMapY;
         unsigned char movingFixedDropCells[4];
         int movingFixedDropCellCount = 0;
         DM1_V1_GroupMoveRoutePlanPc34 routePlan;
@@ -16264,19 +16286,11 @@ static int orch_handle_deferred_group_move_event_compat(
             !fallKilledGroup && creatureAllowed &&
             orch_square_has_group_or_party_compat(
                 world, retry.mapIndex, targetMapX, targetMapY);
-        if (destinationBlocked &&
-            orch_try_lord_chaos_random_adjacent_retry_compat(
-                world, group, ev, &chaosAdjacentMapX, &chaosAdjacentMapY) &&
-            !orch_square_has_group_or_party_compat(
-                world, ev->mapIndex, chaosAdjacentMapX, chaosAdjacentMapY)) {
-            chaosAdjacentAvailable = 1;
-        }
         memset(&routePlan, 0, sizeof(routePlan));
         if (!DM1_V1_PlanDeferredGroupMoveRouteF0267Pc34Compat(
                 fallKilledGroup, creatureAllowed, destinationBlocked,
-                ev->kind == TIMELINE_EVENT_MOVE_GROUP_AUDIBLE,
-                chaosAdjacentAvailable, ev->fireAtTick, targetMapX,
-                targetMapY, chaosAdjacentMapX, chaosAdjacentMapY,
+                0, 0, ev->fireAtTick, targetMapX,
+                targetMapY, targetMapX, targetMapY,
                 &routePlan) ||
             !routePlan.valid) {
             return 0;
@@ -17325,7 +17339,7 @@ int F0180_DM1_GROUP_StartWanderingOnLoadedChain_Compat(
     staged=world->timeline;
     /* Modern reject-before-publish policy: validate real comparator/C14
      * relocation first. No mutable source state is published on rejection. */
-    if(!F0721_TIMELINE_Schedule_Compat(&staged,&event)||
+    if(!orch_stage_group_source_event_pc34(world,&staged,&event)||
        !orch_plan_group_timeline_c14_indices_compat(world,&staged,planned))return 0;
     /* GROUP.C:328-338 commits Behavior BEFORE AddEvent. The queue above is
      * still a private validation copy, not a published native event. */
@@ -17490,7 +17504,7 @@ static int orch_f0209_begin_attack_compat(
         next.aux4 = 0x100;
         next.aux4 |= TIMELINE_AUX4_SOURCE_PRIORITY_VALID |
                      (255 - ctx->creatureInfo.movementTicks);
-        if (!F0721_TIMELINE_Schedule_Compat(&queue, &next)) return 0;
+        if (!orch_stage_group_source_event_pc34(world, &queue, &next)) return 0;
     }
     if (!orch_commit_group_timeline_c14_indices_compat(world,&queue)) return 0;
     world->masterRng = rng;
@@ -17824,7 +17838,7 @@ int F0401_DM1_GROUP_CommitFrightened_Compat(
         stagedTimeline = world->timeline;
         if (!orch_delete_group_reaction_queue_f0181_compat(
                 &stagedTimeline, mapIndex, mapX, mapY) ||
-            !F0721_TIMELINE_Schedule_Compat(&stagedTimeline, &wander)) return 0;
+            !orch_stage_group_source_event_pc34(world, &stagedTimeline, &wander)) return 0;
         memset(&active, 0, sizeof(active));
         orch_read_group_aspects_compat(&active, ai);
         /* F0182's aspect half belongs to the same admitted transaction.
@@ -20705,7 +20719,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
         case TIMELINE_EVENT_MOVE_GROUP_SILENT:
         case TIMELINE_EVENT_MOVE_GROUP_AUDIBLE:
             (void)orch_handle_deferred_group_move_event_compat(
-                world, &ev, result, 0);
+                world, &ev, result, 0, context);
             break;
         case TIMELINE_EVENT_SQUARE_STATE:
             (void)orch_dispatch_square_state_event_compat(world, &ev, result, context);

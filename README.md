@@ -92,8 +92,9 @@ Recent verified DM1 work includes:
 
 An opt-in PC34 timeline backend now passes constructed tests for physical
 projectile dispatch, still-queued impacts during group movement, C25 slot
-reuse, C11 timing, failure rollback and input fault/clock gates. Forty-one
-selected regressions pass. Ordinary M11 still uses the compact scheduler;
+reuse, C11 timing, group continuation, failure rollback and input fault/clock
+gates. Forty-four selected regressions pass. Deferred group moves now check
+the original destination blocker before teleporter processing. Ordinary M11 still uses the compact scheduler;
 native startup, custom-dungeon capacity handling and full campaign parity
 remain open. See [integration evidence and gaps](docs/dm1/dm1_pc34_native_timeline_integration.md).
 

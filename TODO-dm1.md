@@ -6599,7 +6599,8 @@ and LIFO reuse. Native F0212 birth and C11 lifecycle component tests pass.
 Current F0219 physical dispatch, checkpointed transitions and C25 slot reuse
 now pass constructed runtime tests. Still-queued F0266/F0218 ownership,
 source/destination group impacts and input-phase fault/clock gates also pass.
-Migrate remaining producers/consumers, then bind the pool before the first
+F0180 loaded-chain wandering, F0401 frightened cleanup and F0209 attack fanout
+also pass physical-queue component tests. Migrate remaining producers/consumers, then bind the pool before the first
 admitted PC34 event. Extend the runtime projectile projection beyond 60:
 original new-game allocation adds 60 to the initial C14 count (up to 1024),
 so a custom dungeon with one initially free C14 has 61 allocatable records.
@@ -6645,6 +6646,24 @@ for free/reclaimed reservation, exhaustion after the source scan, admission
 rejection and terminal fault; distinguish projectile creation, physical floor
 drop and omitted Fontanel in callers. A full EVENT pool before reclamation may
 become non-full when F0214 removes the reclaimed projectile's event.
+
+### Deferred C60/C61 insertion and source representation evidence
+
+The compact F0252 blocker-before-teleporter regression reproduces both C60
+and C61 failures before the fix; the corrected entry gate passes the original
+constructed case. Complete native C60/C61 producers and consumers still need
+physical source/payload authentication, the packed C04 THING and a legitimate
+detached owner with no ACTIVE entry. Handle failed retry publication explicitly
+instead of silently discarding the popped event. A clear F0252 destination must
+continue through actual F0267 insertion/sensors/sound, not merely list linking.
+A destination blocked only after F0267 transforms it needs F0265's new event
+at current GameTime+5; distinguish that from F0252's copied EVENT time+5.
+
+The ReDMCSB detached-teleporter ACTIVE alias is statically documented in the
+[source-gap report](docs/reference/REDMCSB_MISSING_SOURCE_PATCH_REPORT.md).
+Original I34 execution has not established whether it is a historical bug or
+a decompilation omission. Do not invent ACTIVE ownership or a different source
+map to make the current host getters accept that path.
 
 ### Broad M11 probe baseline (2026-12-11)
 

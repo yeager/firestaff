@@ -1,3 +1,28 @@
+## Native group continuation and deferred-move blocking (2026-12-11)
+
+F0180 loaded-chain wandering, F0401 frightened cleanup and F0209 attack fanout
+now stage source C29-C41 events in the private physical queue. Actual F0195
+bootstrap tests verify sparse/LIFO slots, unchanged raw/decoded/live C14 owners,
+full-queue and malformed-owner rejection, and the two-creature descending
+F0179/F0208 attack fanout with exact source events, aspects, RNG and heap history.
+
+The ordinary F0252 C60/C61 consumer now checks the EVENT destination before
+teleporter/pit processing. Blocked non-Chaos groups consume no RNG or sound;
+retries retain EVENT time+5, including overdue events. C61 requests its mode1
+buzz at the admitted EVENT/Chaos-adjacent square before F0267 transformation.
+A real F0267-created detached C60 reproduces the previous blocker bypass;
+the corrected runtime passes both C60 and source-shaped C61, repeated retry,
+clear C61 sound order and Chaos random-gate failure/success cases.
+
+All 44 selected registered regressions and the standalone F0209 terrain test
+pass on TRV2. The broad M11 comparison is byte-identical to the preceding
+published component batch: 485/631 passed, 31 skipped, 115 existing failures.
+These are constructed component/runtime proofs. Ordinary M11 still uses the
+compact queue. Full native C60/C61 ownership/insertion, remaining event families,
+source capacity migration and an asserted-native original campaign remain open.
+The detached-teleporter ACTIVE alias in ReDMCSB is a separately documented
+source finding with original-binary behavior unverified.
+
 ## Native queued-projectile impact ownership (2026-12-11)
 
 F0266 now authenticates still-queued C48/C49 owners against physical EVENT,

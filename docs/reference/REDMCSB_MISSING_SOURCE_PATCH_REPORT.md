@@ -970,6 +970,43 @@ original target binary was modified or rebuilt for this proposal.
 
 ## Other ReDMCSB annotations to investigate
 
+### Detached C60/C61 teleporter ACTIVE alias: original binary UNVERIFIED
+
+The 2021 source has a statically verified representation edge, not yet an
+original-binary bug reproduction or an upstream patch. `DEFS.H:1315–1316`
+aliases `ActiveGroupIndex` to C04's `Cells` byte. `GROUP.C F0184:473–478`
+restores packed Cells and Direction into C04, then marks its ACTIVE entry
+free. A blocked move invokes this removal before creating C60/C61
+(`MOVESENS.C F0267:831–843`). Once the EVENT destination clears,
+`TIMELINE.C F0252:1530–1534` calls F0267 with SourceX=-1 and no ACTIVE owner.
+
+F0267 nevertheless retains CurrentMap as sourceMap (`MOVESENS.C:439–440`)
+and passes that sourceMap to teleporter rotation F0262 (`:524`). F0145/F0147
+select ACTIVE solely when the supplied map equals partyMap
+(`DUNGEON.C:1274–1276,1303–1304`); F0146/F0148 use the same rule for writes
+(`:1289–1292,1323–1326`). F0262 calls these getters and setters
+(`MOVESENS.C:77–100`). Thus detached packed Cells can be interpreted as an
+ACTIVE index: centered Cells=0xFF selects entry 255, while other packed
+values can select another group's entry. F0183 insertion occurs later
+(`MOVESENS.C:864–865`) and cannot authenticate the earlier accesses.
+
+Proposed API direction, pending binary evidence: carry an explicit
+`hasACTIVERepresentation` fact through F0262 and the cell/direction
+getters/setters. Read and write standalone C04 fields when detached; return
+an ACTIVE owner from F0262 only when that representation and owner are
+actually present. Do not fabricate an ACTIVE entry or substitute sourceMap=-1
+to satisfy a getter. This is a candidate correction, not an applied patch
+or evidence for a Firestaff engine fix.
+
+An original I34 trace must distinguish a historical bug from a decompilation
+omission. Produce C60 through a real blocked move onto a closed creature-only
+teleporter, open it while the group waits, then clear the blocker before its
+retry. Trace C04's aliased byte after F0184, sourceMap/SourceX at F0267 and
+the effective ACTIVE addresses read and written by F0262's helpers. Check
+both centered Cells=0xFF and packed cells matching an occupied ACTIVE slot.
+Until that trace exists, no original-runtime parity or patch-validation
+claim follows from this source path.
+
 | Source | Candidate | Next evidence needed |
 | --- | --- | --- |
 | `GRF1.C`, `VDEO1.C`, `VDEO2.C` | Graphics/display paths contain platform assembly boundaries. | Retain the target ABI and authentic framebuffer/media evidence; no portable patch follows from the callable names alone. |

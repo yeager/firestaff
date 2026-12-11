@@ -2,6 +2,14 @@
 
 ## User-facing changes
 
+- `DM1 deferred group movement`: check the original target blocker before
+  processing teleporters or pits. Waiting groups no longer bypass a blocking
+  party through a teleporter. Preserve copied-event retry times, Chaos's
+  conditional RNG and the source order/location of audible arrival requests.
+- `PC34 group timeline`: stage wandering, frightened cleanup and descending
+  attack events in the physical queue. Forty-four selected regressions pass;
+  ordinary M11 admission and full native campaign verification remain open.
+
 - `PC34 queued projectile impacts`: authenticate physical owners before
   collision processing, preserve explosion events during projectile retirement
   and stop native input clocks on dispatch faults. Forty-one selected

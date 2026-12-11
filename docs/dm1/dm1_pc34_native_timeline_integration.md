@@ -81,6 +81,28 @@ current-dispatch candidate (485/631, 31 skips, 115 failures). Ordinary M11 still
 uses the compact backend. No asserted-native original-media campaign or native
 save representation has been verified.
 
+### Group continuation and compact F0252 correction
+
+F0180 loaded-chain wandering, F0401 ATTACK-to-FLEE cleanup and F0209's
+attack fanout now use the same private source-event insertion helper. Actual
+F0195/F0180/F0401 tests verify sparse/LIFO history, C14 preservation and
+transactional rejection. A real C37 extraction into a two-creature attack
+checks descending F0179/F0208 insertion against exact physical EVENT/C4/free
+history, source fields, aspects and RNG.
+
+The compact F0252 entry path also now checks original EVENT B.Location
+before TP/pit resolution, draws the random gate only for Chaos, and retains
+copied EVENT time+5 on blocked retries. C61's mode1 buzz precedes F0267 at the
+admitted EVENT/adjacent square. The actual F0267-created detached-owner test
+fails before the correction and passes afterward, including overdue/repeated
+retry, clear C61 sound order and Chaos failure/success cases. This does not
+complete native C60/C61 admission or the detached F0267 insertion route.
+
+All 44 selected registered regressions plus standalone terrain pass. The
+fresh broad M11 output is byte-identical to the preceding published batch
+(485/631, 31 skips, 115 failures). These constructed checks do not establish
+native-backend original-media campaign or physical presentation parity.
+
 ### Initial broad-probe failure triage
 
 The first three reported failures do not establish source-parity defects:
@@ -187,6 +209,44 @@ records. Native EVENT storage is currently 512. Neither host limit is a
 universal source limit; an admitted campaign staying below it cannot prove
 exhaustion parity. Expand the representations and verify source allocation
 and reclamation instead of silently clamping custom dungeons.
+
+### Capacity architecture plan
+
+ReDMCSB 2021 `LOADSAVE.C F0434:2040–2064` derives new-game EVENT capacity
+as `100 + C04 + C14 + C15`, with allocation ceilings of 1024 C04, 1024 C14
+and 768 C15 records (`:2046`), hence at most 2916 EVENT rows under that
+formula. `TIMELINE.C F0233:65–66` allocates the EVENT table and uint16 heap
+at the derived size. These are new-game allocation bounds, not a verified
+universal cap for imported saves. The unconditional additional-record loop
+at `LOADSAVE.C:2070–2072` also means that safe original-binary execution of
+custom counts near those ceilings remains unverified.
+
+Keep the legacy inline lists, defaults and wire formats: 60 projectiles,
+32 explosions, 256 timeline payload rows and the separate fixed 512-row
+DM1 queue helper wire. Native storage should be heap-owned and sized from
+authenticated source pool counts and EVENT capacity, without clamping or a
+factory-dungeon MD5 requirement. Use physical C14/C15 indices for live
+projection and ownership receipts; retain source EVENT rows, payload
+sidecars, heap and free-chain history at their physical indices. C04 data
+already lives in `DungeonThings`; its 1024-record pool must not expand the
+separate PC34 resident ACTIVE_GROUP limit of 110.
+
+Introduce explicit native views, clone/dispose and transaction operations
+before replacing inline arrays. `F0880b_WORLD_Clone_Compat` currently makes
+a structural copy, and orchestrator transactions copy worlds and queues by
+value: adding owning pointers alone would make staged writes affect the
+original. Allocate snapshots for touched native state instead of expanding
+every stack world. Preserve legacy hashes; extend native canonical hashing
+to cover all live projection fields and the existing TLQ3 physical allocator
+history. Keep source-save import/export buffers separate from legacy wire.
+
+The migration crosses `memory_projectile`, `memory_timeline`,
+`dm1_v1_event_timer`, orchestrator receipts/census/staging/hash/lifecycle,
+original-save handoff and native export, and M11/viewport render consumers.
+Their fixed bounds and direct array access must move together; raising the
+shared macros would change legacy serialization and also affect CSB/DM2.
+Boundary, sparse-slot, clone-isolation and rollback tests are required before
+claiming support for the larger admitted pools.
 
 ## Runtime representation
 
@@ -295,10 +355,9 @@ group at GameTime+1, with source priority and C.Ticks=0. F0183/F0179's startup
 sounds are mode1 requests, not additional C20 events. See ReDMCSB 2021
 `GROUP.C F0180:328-338`, `F0183:414-447` and `F0195:1115-1127`.
 
-This does not make subsequent group activity ready. Direct compact scheduling
-remains in `F0180_DM1_GROUP_StartWanderingOnLoadedChain_Compat`,
-`orch_f0209_begin_attack_compat` and `F0401_DM1_GROUP_CommitFrightened_Compat`.
-Those staged F0180/F0209 transitions must use native physical operations too.
+Subsequent F0180 loaded-chain, F0209 attack fanout and F0401 frightened
+transitions now use private native physical insertion and pass constructed
+runtime tests. This does not make all subsequent group/event activity ready.
 The generic `F0890i_ORCH_ScheduleEventWithC14Rebase_Compat` still calls F0721,
 which rejects native queues. Its live door/square C01/C02/C05-C10, C13,
 C24, C60/C61/C65 and C70/status callers therefore need explicit source-event
