@@ -1217,6 +1217,7 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
 #include "dm1_pc34_tomb_return_real.h"
 #include "dm1_pc34_tomb_firestaff_real.h"
 #include "dm1_pc34_tomb_winged_key_real.h"
+#include "dm1_pc34_winged_to_dragon_real.h"
 #include "dm1_pc34_arena_skeleton_shortcut_real.h"
 #include "dm1_pc34_natural_plate_placement_real.h"
 #include "dm1_pc34_gem_return_ra_stair_real.h"
@@ -1242,6 +1243,7 @@ int main(void)
     int tombReturnVerified = 0;
     int tombFirestaffVerified = 0;
     int tombWingedKeyVerified = 0;
+    int wingedDragonVerified = 0;
     int gemReturnEndpointVerified = 0;
     int naturalGemReturnRaSnakeVerified = 0;
     int level11RubyKeyVerified = 0;
@@ -5368,6 +5370,19 @@ int main(void)
                                                 wingedEvidence.originalWingedKeyRetrieved;
                                             REQUIRE(tombWingedKeyVerified,
                                                 "the preserved Firestaff campaign recovers the original Winged Key through native buttons and floor pickup");
+                                            if (getenv("FIRESTAFF_TEST_DM1_WINGED_TO_DRAGON_ROUTE")) {
+                                                Dm1Pc34WingedDragonEvidence dragonEvidence = {0};
+                                                previousHunt = dm1fd_tomb_return_hunt;
+                                                dm1fd_tomb_return_hunt = 1;
+                                                int dragonResult = dm1_pc34_winged_to_dragon_real(
+                                                    &state, frame, &dragonEvidence);
+                                                dm1fd_tomb_return_hunt = previousHunt;
+                                                wingedDragonVerified = dragonResult &&
+                                                    dragonEvidence.stairsCompleted == 6 &&
+                                                    dragonEvidence.reachedDragonMap && dragonEvidence.wingedLockOpened;
+                                                REQUIRE(wingedDragonVerified,
+                                                    "the preserved campaign returns to Level13, descends to Level14 and opens the original Winged lock");
+                                            }
                                         }
                                     }
                                 }
@@ -5535,6 +5550,10 @@ int main(void)
     puts("PASS cheated PC34 stair traversal through final map");
     result = 0;
 done:
+    if (getenv("FIRESTAFF_TEST_DM1_WINGED_TO_DRAGON_ROUTE") && !wingedDragonVerified) {
+        fprintf(stderr, "FAIL requested native Dragon-level Winged-lock endpoint was not reached\n");
+        result = 1;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_TOMB_WINGED_KEY_ROUTE") && !tombWingedKeyVerified) {
         fprintf(stderr, "FAIL requested native Tomb Winged Key endpoint was not reached\n");
         result = 1;

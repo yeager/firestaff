@@ -12,7 +12,8 @@
   Ruby/Master locks, and retrieves the original Firestaff through normal
   input. The Arena shortcut, return pit, Danger door and scroll room are
   included. The same route recovers the original Winged Key through both
-  passage switches and floor pickup. Level14, powered Firestaff and the
+  passage switches and floor pickup, returns through the original stairs
+  and uses it at the Level14 lock. Square Key, powered Firestaff and the
   ending remain open.
 
 - `PC34 projectile ownership`: leave untouched C14 records alone when a

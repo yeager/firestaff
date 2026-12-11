@@ -6553,19 +6553,20 @@ see DONE-dm1.md for their different starting conditions and resource assists.
 Return to Firestaff and the ending remain open.
 
 
-### Continue from the Winged Key and finish the game
+### Continue on the Dragon level and finish the game
 
-The continuous original-PC34 HoC route now reaches Tomb map6 `(0,2,d0)`
-at tick69925 with original Firestaff `0x1467`, Winged Key `0x2884` and
-Axe `0x141e` uniquely carried. All Tomb locks, both western-passage buttons
-and the Winged floor pickup pass. See DONE-dm1.md for resource-assist limits.
+The continuous original-PC34 HoC route now reaches Level14 map13
+`(3,9,d1)` at tick70237 after the real return stairs and Winged lock.
+Firestaff `0x1467` and Axe `0x141e` are uniquely carried; Winged Key was
+consumed and target fake wall `(2,9)` opened. See DONE-dm1.md for the
+passing campaign and resource-assistance limits.
 
-Continue from that actual state: return through the six original downward
-stairs to Level13 and descend to Level14. Verify the Winged lock, Square
-Key, Zokathra and original C017/C016 Amalgam exchange, then Fluxcage/Fuse
-and the ending. Existing focused tests do not establish these joined
-handoffs. Check PC34 raw sensor data before assuming Greatstone's lever
-ornament at `(12,1)` performs an active unlock action.
+Continue from that actual state: open the active wall18,5 C001 bank from
+`(17,5,d1)`, collect the Square Key from `(18,8)`, open its original door,
+cast Zokathra and exercise the C017/C016 Amalgam exchange. Then verify the
+return to Lord Chaos, Fluxcage/Fuse and the ending. The inactive C000 at
+`(12,1)` is not evidence for a remote unlock action. Existing focused tests
+do not establish the remaining joined handoffs.
 
 [PC34 route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md) and
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)

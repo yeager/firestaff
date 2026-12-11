@@ -7407,3 +7407,19 @@ CTest inherits the verified Firestaff prefix and requires both switches
 and the exact key pickup; missing-media skips are not counted as evidence.
 The six downward stairs, Level14 route, powered Firestaff and ending still
 require joined native proof.
+
+
+### Natural PC34 return to Level14 and Winged lock
+
+The HoC-start original-media replay now completes the six downward stairs
+from the Tomb to Level13, preserving original Firestaff and Axe. It uses
+Level13 stair `(3,10)` to land at map13 `(3,8,d2)`, then reaches the original
+Winged lock from `(3,9,d1)`. Sensor116/`0xcc74` consumes key `0x2884`,
+retires, and opens fake wall `(2,9)` from `0xc8` to `0xcc` at tick70237.
+Firestaff `0x1467` and Axe `0x141e` remain uniquely carried.
+
+The replay exits0 in216.07 seconds, peak RSS41176KiB, with the existing
+resource assists and source SDL audio. The alternate Level13 stair `(6,11)`
+was observed to land correctly at `(13,6,9,d1)` in a separate map component;
+it does not lead to the locked passage's approach. Square Key, Amalgam,
+Firestaff completion and the ending remain unverified in a joined replay.
