@@ -12,6 +12,7 @@
  */
 
 #include "memory_tick_orchestrator_pc34_compat.h"
+#include "dm1_pc34_c11_native_timeline.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -235,6 +236,9 @@ static int orch_schedule_projectile_move_f0219_compat(
     struct GameWorld_Compat* world,
     int projectileIndex,
     const struct TimelineEvent_Compat* event);
+static int orch_plan_native_nonprojectile_c14_compat(
+    const struct GameWorld_Compat* world,
+    const struct TimelineQueue_Compat* staged);
 static int orch_projectile_move_schedule_admissible_f0219_compat(
     const struct GameWorld_Compat* world,
     int projectileIndex,
@@ -5890,6 +5894,82 @@ static void orch_bind_source_first_projectile_event_f0212_compat(
     event->aux4=0; /* Original F0212 EVENT.Priority, never guessed owner. */
 }
 
+/* PROJEXPL.C F0212:43-92 links the reserved C14 before publishing its
+ * first C48/C49 and stores F0238's physical slot in EventIndex. This helper
+ * is called only inside the reservation transaction below, never as an
+ * exception for an arbitrary allocated C14 with an FFFF event index. */
+static int orch_publish_native_projectile_birth_f0212_compat(
+    struct GameWorld_Compat* world, int projectileIndex,
+    const struct TimelineEvent_Compat* event)
+{
+    struct TimelineQueue_Compat staged, before;
+    struct DM1_Event_V1 source;
+    const struct ProjectileInstance_Compat* live;
+    struct DungeonProjectile_Compat* owner;
+    unsigned char* raw;
+    unsigned int thing, motion;
+    int physicalSlot;
+
+    if (!world || !event ||
+        !F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) ||
+        !world->things || !world->things->projectiles ||
+        !world->things->rawThingData[THING_TYPE_PROJECTILE] ||
+        projectileIndex < 0 || projectileIndex >= PROJECTILE_LIST_CAPACITY ||
+        projectileIndex >= world->things->projectileCount ||
+        event->kind != TIMELINE_EVENT_PROJECTILE_MOVE ||
+        event->aux0 != projectileIndex || event->aux4 != 0) return 0;
+    live = &world->projectiles.entries[projectileIndex];
+    owner = &world->things->projectiles[projectileIndex];
+    raw = world->things->rawThingData[THING_TYPE_PROJECTILE] +
+        (size_t)projectileIndex * 8u;
+    if (!live->reserved3 || live->slotIndex != projectileIndex ||
+        owner->eventIndex != 0xffffu || r_u16(raw + 6) != 0xffffu ||
+        live->mapIndex < 0 || live->mapIndex > 255 ||
+        live->mapX < 0 || live->mapX > 31 || live->mapY < 0 || live->mapY > 31 ||
+        live->cell < 0 || live->cell > 3 ||
+        live->direction < 0 || live->direction > 3 ||
+        live->stepEnergy < 0 || live->stepEnergy > 15 ||
+        event->fireAtTick > 0x00ffffffu ||
+        event->fireAtTick != (uint32_t)live->scheduledAtTick ||
+        event->fireAtTick != world->gameTick + 1u ||
+        event->mapIndex != live->mapIndex || event->mapX != live->mapX ||
+        event->mapY != live->mapY || event->cell != live->cell ||
+        event->aux2 != (live->firstMoveGraceFlag
+            ? DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS : DM1_EVENT_MOVE_PROJECTILE))
+        return 0;
+    thing = (unsigned int)(THING_TYPE_PROJECTILE << 10) |
+        (unsigned int)projectileIndex | ((unsigned int)live->cell << 14);
+    if ((unsigned int)event->aux1 != thing) return 0;
+    motion = (unsigned int)live->mapX | ((unsigned int)live->mapY << 5) |
+        ((unsigned int)live->direction << 10) | ((unsigned int)live->stepEnergy << 12);
+    memset(&source, 0, sizeof(source));
+    source.map_time = DM1_MAP_TIME_MAKE(live->mapIndex, event->fireAtTick);
+    source.type = (unsigned char)event->aux2;
+    source.b_mapX = (unsigned char)thing;
+    source.b_mapY = (unsigned char)(thing >> 8);
+    source.c_cell = (unsigned char)motion;
+    source.c_effect = (unsigned char)(motion >> 8);
+    before = world->timeline;
+    staged = before;
+    if (!F0733_TIMELINE_NativeSchedule_Compat(
+            &staged, &source, event, &physicalSlot)) return 0;
+
+    owner->eventIndex = (unsigned short)physicalSlot;
+    raw[6] = (unsigned char)physicalSlot;
+    raw[7] = (unsigned char)((unsigned int)physicalSlot >> 8);
+    world->timeline = staged;
+    /* Validate the completed graph, including both directions of every old
+     * C14 owner. No compact rebase or non-projectile admission is involved.
+     * The caller owns rollback of reservation, floor link and runtime list. */
+    if (!orch_plan_native_nonprojectile_c14_compat(world, &world->timeline)) {
+        world->timeline = before;
+        owner->eventIndex = 0xffffu;
+        raw[6] = raw[7] = 0xffu;
+        return 0;
+    }
+    return 1;
+}
+
 /* PROJEXPL.C F0212:55-92 owns champion/creature C48 and launcher C49
  * publication. Preserve the caller's firstMoveGraceFlag: do not infer a
  * launcher from the frontend. C14/SFT/runtime/event form one transaction;
@@ -5903,33 +5983,54 @@ int F0212_ORCH_CreateSourceProjectile_Compat(
     struct ProjectileList_Compat projectilesBefore;
     struct TimelineQueue_Compat timelineBefore;
     struct TimelineEvent_Compat firstMove;
+    struct ProjectileCreateInput_Compat normalizedInput;
+    const struct ProjectileCreateInput_Compat* createInput = input;
     int slot = -1;
 
     if (outSlot) *outSlot = -1;
     if (!world || !input || !world->dungeon || !world->things ||
         !world->things->loaded || input->associatedThing < 0 ||
         input->associatedThing > 0xffff || input->associatedThing == THING_NONE ||
-        input->associatedThing == THING_ENDOFLIST ||
-        !dm1_v1_c14_pool_reserve_pc34(world->things, &c14)) {
-        return 0;
+        input->associatedThing == THING_ENDOFLIST) return 0;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        int capacity = F0720c_TIMELINE_GetCapacity_Compat(&world->timeline);
+        if (capacity <= 0 || world->timeline.count >= capacity ||
+            world->timeline.nowTick != world->gameTick ||
+            input->currentTick < 0 || (uint32_t)input->currentTick != world->gameTick ||
+            world->gameTick >= 0x00ffffffu ||
+            input->stepEnergy < 0 || input->stepEnergy > 255 ||
+            !orch_plan_native_nonprojectile_c14_compat(world, &world->timeline))
+            return 0;
+        /* PROJEXPL.C F0212:90 assigns the byte argument to DEFS.H
+         * EVENT.C.Projectile.StepEnergy:4. Keep that truncation in the
+         * native runtime mirror; F0810's generic field is byte-wide. */
+        normalizedInput = *input;
+        normalizedInput.stepEnergy = input->stepEnergy & 15;
+        createInput = &normalizedInput;
     }
+    if (!dm1_v1_c14_pool_reserve_pc34(world->things, &c14)) return 0;
     projectilesBefore = world->projectiles;
     timelineBefore = world->timeline;
     memset(&firstMove, 0, sizeof(firstMove));
     if (!F0810_PROJECTILE_Create_Compat(
-            input, &world->projectiles, &slot, &firstMove) ||
+            createInput, &world->projectiles, &slot, &firstMove) ||
         THING_GET_INDEX(c14.thing) != slot) {
         world->projectiles = projectilesBefore;
         (void)dm1_v1_c14_pool_rollback_pc34(&c14);
         return 0;
+    }
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        /* Native THING 0 is a reference, not F0810's generic zero sentinel. */
+        world->projectiles.entries[slot].reserved1 = input->associatedThing;
     }
     orch_bind_source_first_projectile_event_f0212_compat(input,c14.thing,&firstMove);
     if (!dm1_v1_c14_pool_initialize_and_link_pc34(
             &c14, world->dungeon, (unsigned short)input->associatedThing,
             input->kineticEnergy, input->attack, 0xffffu, input->cell,
             input->mapIndex, input->mapX, input->mapY) ||
-        !orch_schedule_projectile_move_f0219_compat(
-            world, slot, &firstMove)) {
+        !(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)
+            ? orch_publish_native_projectile_birth_f0212_compat(world, slot, &firstMove)
+            : orch_schedule_projectile_move_f0219_compat(world, slot, &firstMove))) {
         world->projectiles = projectilesBefore;
         world->timeline = timelineBefore;
         if (c14.active) (void)dm1_v1_c14_pool_rollback_pc34(&c14);
@@ -6352,6 +6453,10 @@ static void orch_cleanup_invalid_action_enable_receipts_compat(
     int writeIndex = 0;
 
     if (!world || championIndex < 0) return;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        (void)DM1_PC34_C11_ClearRemovedOwner(world, championIndex);
+        return;
+    }
     partyChampionCount = world->party.championCount;
     if (partyChampionCount < 0) partyChampionCount = 0;
     if (partyChampionCount > CHAMPION_MAX_PARTY) {
@@ -6412,6 +6517,8 @@ int DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
         orch_cleanup_invalid_action_enable_receipts_compat(world, championIndex);
         return 0;
     }
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
+        return DM1_PC34_C11_Schedule(world, championIndex, ticks);
     targetTick = world->gameTick + (uint32_t)ticks;
     staged = world->timeline;
     for (i = 0; i < staged.count; ++i) {
@@ -6465,6 +6572,8 @@ int DM1_V1_F0407_MarkPendingThrowActionHandPc34Compat(
         orch_cleanup_invalid_action_enable_receipts_compat(world, championIndex);
         return 0;
     }
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
+        return DM1_PC34_C11_MarkActionHand(world, championIndex);
     /* ReDMCSB MENU.C F0407:1613-1617 reaches this only after F0328 has
      * accepted the action-hand throw. It writes the indexed F0330 event's
      * B.SlotOrdinal to M000_INDEX_TO_ORDINAL(C01_SLOT_ACTION_HAND) == 2.
@@ -17449,7 +17558,10 @@ static int orch_handle_creature_reaction_event_compat(
     }
     ctx.currentTickLow = (int)world->gameTick;
     ctx.eventType = ev->aux2;
-    ctx.eventTicks = (ev->aux4 & 0x100) ? ev->aux3 : (int)ev->fireAtTick;
+    /* ReDMCSB 2021 DEFS.H:913 EVENT.C.Ticks is one unsigned byte. aux3 retains the full
+     * raw C word for source ownership, including its opaque second byte;
+     * only the low byte participates in GROUP.C F0209 time arithmetic. */
+    ctx.eventTicks = (ev->aux4 & 0x100) ? (ev->aux3 & 0xff) : (int)ev->fireAtTick;
 
     cellsBeforeBehavior = activeGroup.cells;
     creatureCountBeforeBehavior = (int)group->count;

@@ -88,9 +88,15 @@ owner validation. During F0261, keep the extracted slot and current EVENT
 available to validate the in-flight projectile before its source reschedule.
 C15/C24/C25 retain their separate Thing/fingerprint ownership contracts.
 
-C11 cancellation, rescheduling and throw-owner edits currently scan or move
-compact entries. They need physical-slot operations, as do group-event cleanup
-and every remaining direct producer. Map every admitted source type and its
+C11 now has explicit native physical-slot schedule, reschedule, throw-owner
+and removed-owner operations. Its constructed regression exercises actual
+F0212 projectile births, sparse slots, half-distance timing, opaque-byte
+preservation and atomic rejection. Native F0212 publishes C48/C49 and binds
+the returned physical slot to raw and decoded C14; its regression covers
+LIFO reuse, four-bit StepEnergy, full-pool rejection and link rollback.
+These are component proofs; native F0219 continuation and in-flight dispatch
+remain incomplete. Migrate every remaining direct producer and map each
+admitted source type and its
 actual priority, including C11/C20/status events, rather than extending only
 the current C25/C49/square/reaction ordering subset.
 

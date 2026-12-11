@@ -7431,6 +7431,8 @@ list(REMOVE_ITEM M10_SOURCES
 
 add_library(firestaff_m10 STATIC
     ${M10_SOURCES}
+    # Shared physical C11 lifecycle used by the M10 and M11 native bridges.
+    src/dm1/dm1_pc34_c11_native_timeline.c
     # The production Atari ST CSB raster decoder rejects executable
     # GRAPHICS.DAT records through this source-backed item table.
     src/csb/csb_hidden_code_skip_table.c
@@ -38490,6 +38492,45 @@ if(NOT TARGET test_dm1_native_timeline_backend_pc34_compat)
         NAME dm1_native_timeline_backend_pc34_contract
         COMMAND test_dm1_native_timeline_backend_pc34_compat
     )
+endif()
+
+if(BUILD_TESTING AND NOT TARGET test_dm1_v1_f0209_source_c_ticks_runtime_pc34_compat)
+    add_executable(test_dm1_v1_f0209_source_c_ticks_runtime_pc34_compat
+        tests/test_dm1_v1_f0209_source_c_ticks_runtime_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_f0209_source_c_ticks_runtime_pc34_compat PRIVATE firestaff_m10)
+    if(NOT MSVC)
+        target_compile_options(test_dm1_v1_f0209_source_c_ticks_runtime_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(NAME dm1_v1_f0209_source_c_ticks_runtime_pc34_compat
+        COMMAND test_dm1_v1_f0209_source_c_ticks_runtime_pc34_compat)
+    set_tests_properties(dm1_v1_f0209_source_c_ticks_runtime_pc34_compat PROPERTIES
+        TIMEOUT 30 LABELS "dm1;pc34;timeline;synthetic;source-runtime")
+endif()
+
+if(BUILD_TESTING AND NOT TARGET test_dm1_native_projectile_birth_pc34_compat)
+    add_executable(test_dm1_native_projectile_birth_pc34_compat
+        tests/test_dm1_native_projectile_birth_pc34_compat.c)
+    target_link_libraries(test_dm1_native_projectile_birth_pc34_compat PRIVATE firestaff_m10)
+    if(NOT MSVC)
+        target_compile_options(test_dm1_native_projectile_birth_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(NAME dm1_native_projectile_birth_pc34_compat
+        COMMAND test_dm1_native_projectile_birth_pc34_compat)
+    set_tests_properties(dm1_native_projectile_birth_pc34_compat PROPERTIES
+        TIMEOUT 30 LABELS "dm1;pc34;timeline;synthetic;source-producer")
+endif()
+
+if(BUILD_TESTING AND NOT TARGET test_dm1_pc34_c11_native_timeline)
+    add_executable(test_dm1_pc34_c11_native_timeline
+        tests/test_dm1_pc34_c11_native_timeline.c)
+    target_link_libraries(test_dm1_pc34_c11_native_timeline PRIVATE firestaff_m10)
+    if(NOT MSVC)
+        target_compile_options(test_dm1_pc34_c11_native_timeline PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(NAME dm1_pc34_c11_native_timeline
+        COMMAND test_dm1_pc34_c11_native_timeline)
+    set_tests_properties(dm1_pc34_c11_native_timeline PROPERTIES
+        TIMEOUT 30 LABELS "dm1;pc34;timeline;synthetic;source-producer")
 endif()
 
 # ── DM1 V1 Object/Item Interaction source-lock gate ──────────────────

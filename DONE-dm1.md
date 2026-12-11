@@ -1,3 +1,34 @@
+## Source EVENT.C.Ticks byte-width runtime regression (2026-12-11)
+
+ReDMCSB 2021 DEFS.H:913 declares EVENT.C.Ticks as one unsigned byte. The
+F0887/F0209 bridge now reads only that byte while retaining the complete raw
+C word in the event receipt. In the constructed same-map C04/ACTIVE fixture,
+0x0022 and 0x8522 must produce identical F0208 continuation time/state and
+remainder; 0x0023 must increment the remainder by one. The unchanged 8c38
+runtime fails behaviorally with remainder 34081 instead of 33 for 0x8522;
+the corrected runtime passes, including exact source timing and WANDER guards.
+
+All 37 selected native-backend, C11, C14/C20/C25, group and F0248 regressions
+pass on TRV2, as does the existing F0209 terrain executable. The broad M11
+probe produces byte-identical 633-line output to the isolated 8c38 baseline:
+484/631 passed, 31 asset skips and 116 existing failures. These component
+checks do not establish native-backend admission or campaign parity.
+
+## Native PC34 projectile birth and C11 lifecycle components (2026-12-11)
+
+Native F0212 now allocates the first C48/C49 in the physical EVENT pool and
+binds F0238's returned slot to both raw and decoded C14.EventIndex. The
+constructed TRV2 regression passes for sparse-slot ownership, LIFO reuse,
+source four-bit StepEnergy, preservation of existing owners, full-pool
+rejection and failed floor-link rollback.
+
+The shared native C11 lifecycle preserves physical slots, source half-distance
+rescheduling and opaque B/C bytes when marking the action hand after a throw.
+Its constructed TRV2 regression passes for actual F0212-created owners,
+sparse slots, timing branches, stale-owner rejection and removed champions.
+These are component proofs. Ordinary M11 still uses the compact backend;
+native startup, in-flight F0219 continuation and a native campaign remain open.
+
 ## Opt-in PC34 pool/heap components and producer bridges (2026-12-11)
 
 Added an explicit native EVENT pool/C4 backend with physical-slot payloads,

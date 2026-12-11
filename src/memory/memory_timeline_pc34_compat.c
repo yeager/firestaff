@@ -775,7 +775,6 @@ int F0737_TIMELINE_NativeUpdateSlot_Compat(
     int repairPlacement)
 {
     struct DM1_EventQueue_V1 savedPool;
-    struct DM1_Event_V1 oldSource;
     struct TimelineEvent_Compat oldPayload;
     if (!timeline_native_queue_is_valid(queue) ||
         physicalSlot < 0 || physicalSlot >= queue->capacity ||
@@ -785,7 +784,6 @@ int F0737_TIMELINE_NativeUpdateSlot_Compat(
         dm1v1_event_get_timeline_index(&queue->nativePool,
                                        physicalSlot) < 0) return 0;
 
-    oldSource = queue->nativePool.events[physicalSlot];
     oldPayload = queue->events[physicalSlot];
     savedPool = queue->nativePool;
     queue->nativePool.events[physicalSlot] = *sourceEvent;

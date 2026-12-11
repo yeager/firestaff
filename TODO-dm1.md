@@ -6594,9 +6594,10 @@ party and movement history when extending verification.
 ### Remaining timeline ownership and edition-capacity checks
 
 The active M11 scheduler still lacks physical EVENT-slot/C4 heap history.
-The detached timer also needs explicit MEDIA707 ordering; its old strict
-comparison fails the slot-reuse oracle. Integrate the source pool, migrate
-all producers/consumers and bind it before the first admitted PC34 event.
+The explicit helper/backend now preserves MEDIA707 ordering, physical merges
+and LIFO reuse. Native F0212 birth and C11 lifecycle component tests pass.
+Complete in-flight F0219 ownership and the remaining producers/consumers,
+then bind the source pool before the first admitted PC34 event.
 See [native timeline integration](docs/dm1/dm1_pc34_native_timeline_integration.md).
 A corrected standalone helper alone does not close this runtime gap.
 

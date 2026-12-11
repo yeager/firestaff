@@ -2,6 +2,17 @@
 
 ## User-facing changes
 
+- `PC34 creature timing`: read the source C.Ticks field as one byte while
+  retaining the full raw event word. An opaque high byte no longer inflates
+  the F0209/F0208 continuation delay. A constructed runtime regression fails
+  on the previous implementation and passes with the correction.
+
+- `PC34 timeline producers`: add native physical-slot projectile birth and
+  shared C11 action timing/throw-owner operations. Focused constructed
+  tests pass; ordinary M11 still uses the compact queue and native projectile
+  continuation remains open. Remove an unused rollback variable that caused
+  the macOS warning-as-error build to fail.
+
 - `PC34 timeline components`: add an opt-in physical EVENT pool/C4 backend,
   transactional door merges, stable C14 ownership and history-aware hashing.
   Focused source-shaped producer tests cover delayed hurt sounds and group

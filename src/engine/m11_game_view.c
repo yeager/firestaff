@@ -8,6 +8,7 @@
 #include "redmcsb_f0791_dungeonview_draw_bitmap_xx_pc34_compat.h"
 #include "m11_loose_sibling.h"
 #include "dm1_v1_native_dungeon_compat.h"
+#include "dm1_pc34_c11_native_timeline.h"
 #include "dm1_v1_iigs_graphics_dat.h"
 #include "dm1_v1_fmtowns_hud_layout.h"
 #include "soundtrack_selector_m11.h"
@@ -610,6 +611,10 @@ static int DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
     int i;
     (void)sourceTickAlreadyConsumed; /* legacy private argument; all clocks are source T */
 
+    if (world && F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        return DM1_PC34_C11_Schedule(world, championIndex, ticks);
+    }
+
     if (!world || championIndex < 0 ||
         championIndex >= CHAMPION_MAX_PARTY || ticks <= 0) {
         return 0;
@@ -673,6 +678,10 @@ static int DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
 static void DM1_V1_F0407_ClearRemovedChampionActionReceiptsPc34Compat(
         struct GameWorld_Compat* world,
         int championIndex) {
+    if (world && F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        (void)DM1_PC34_C11_ClearRemovedOwner(world, championIndex);
+        return;
+    }
     (void)world;
     (void)championIndex;
 }
@@ -681,6 +690,9 @@ static int DM1_V1_F0407_MarkPendingThrowActionHandPc34Compat(
         struct GameWorld_Compat* world,
         int championIndex) {
     int i;
+    if (world && F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        return DM1_PC34_C11_MarkActionHand(world, championIndex);
+    }
     if (!world || championIndex < 0 ||
         championIndex >= CHAMPION_MAX_PARTY) {
         return 0;
@@ -700,6 +712,106 @@ static int DM1_V1_F0407_MarkPendingThrowActionHandPc34Compat(
         return 1;
     }
     return 0;
+}
+
+typedef struct M11TimelineOccupiedIteratorPc34 {
+    int nextPhysical;
+    int visited;
+    int native;
+} M11TimelineOccupiedIteratorPc34;
+
+static int m11_timeline_occupied_iterator_begin_pc34(
+        const struct TimelineQueue_Compat* queue,
+        M11TimelineOccupiedIteratorPc34* iterator) {
+    int capacity;
+    if (!queue || !iterator) return 0;
+    capacity = F0720c_TIMELINE_GetCapacity_Compat(queue);
+    if (capacity <= 0 || queue->count < 0 || queue->count > capacity) return 0;
+    iterator->nextPhysical = 0;
+    iterator->visited = 0;
+    iterator->native = F0729_TIMELINE_IsNativePC34_Compat(queue);
+    return 1;
+}
+
+/* Return 1 for an occupied event, 0 at a consistent end, and -1 for a bad
+ * native/legacy queue. Native C4 is scanned by physical EVENT slot; the
+ * legacy compact queue retains its old ordinal traversal. */
+static int m11_timeline_occupied_iterator_next_pc34(
+        const struct TimelineQueue_Compat* queue,
+        M11TimelineOccupiedIteratorPc34* iterator,
+        int* outPhysical,
+        const struct TimelineEvent_Compat** outEvent) {
+    if (!queue || !iterator || !outPhysical || !outEvent ||
+        iterator->visited < 0 || iterator->visited > queue->count) return -1;
+    if (iterator->visited == queue->count) return 0;
+    if (iterator->native) {
+        struct DM1_Event_V1 source;
+        struct TimelineEvent_Compat payload;
+        int physical;
+        if (!F0732_TIMELINE_NativeNextSlot_Compat(
+                queue, iterator->nextPhysical, &physical, &source, &payload) ||
+            physical < iterator->nextPhysical || physical >= queue->capacity) return -1;
+        iterator->nextPhysical = physical + 1;
+        *outPhysical = physical;
+        *outEvent = &queue->events[physical];
+    } else {
+        int physical = iterator->nextPhysical++;
+        if (physical < 0 || physical >= queue->count) return -1;
+        *outPhysical = physical;
+        *outEvent = &queue->events[physical];
+    }
+    ++iterator->visited;
+    return 1;
+}
+
+static int m11_timeline_c11_owner_matches_pc34(
+        const struct TimelineQueue_Compat* queue,
+        int physical,
+        const struct TimelineEvent_Compat* payload,
+        int championIndex) {
+    if (!queue || !payload || championIndex < 0 ||
+        championIndex >= CHAMPION_MAX_PARTY ||
+        payload->kind != TIMELINE_EVENT_ENABLE_CHAMPION_ACTION ||
+        payload->aux0 != DM1_EVENT_ENABLE_CHAMPION_ACTION ||
+        payload->aux2 != DM1_EVENT_ENABLE_CHAMPION_ACTION ||
+        payload->aux4 != championIndex) return 0;
+    if (F0729_TIMELINE_IsNativePC34_Compat(queue)) {
+        struct DM1_Event_V1 source;
+        struct TimelineEvent_Compat decoded;
+        if (!F0731_TIMELINE_NativeSlotLookup_Compat(
+                queue, physical, &source, &decoded)) return 0;
+        return source.type == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+               source.priority == (unsigned int)championIndex &&
+               source.b_mapX == (unsigned int)payload->aux1 &&
+               (source.b_mapX == 0u ||
+                source.b_mapX == DM1_PC34_C01_ACTION_HAND_SLOT_ORDINAL) &&
+               source.map_time == DM1_MAP_TIME_MAKE(
+                   payload->mapIndex, payload->fireAtTick) &&
+               source.b_mapY == (unsigned int)payload->mapX &&
+               source.c_cell == (unsigned int)payload->mapY &&
+               source.c_effect == (unsigned int)payload->cell &&
+               decoded.aux4 == payload->aux4;
+    }
+    return 1;
+}
+
+static int m11_timeline_c11_owner_count_pc34(
+        const struct TimelineQueue_Compat* queue,
+        int championIndex,
+        int* outCount) {
+    M11TimelineOccupiedIteratorPc34 iterator;
+    const struct TimelineEvent_Compat* event;
+    int physical, count = 0, next;
+    if (!outCount || !m11_timeline_occupied_iterator_begin_pc34(queue, &iterator))
+        return 0;
+    while ((next = m11_timeline_occupied_iterator_next_pc34(
+                queue, &iterator, &physical, &event)) > 0) {
+        if (m11_timeline_c11_owner_matches_pc34(
+                queue, physical, event, championIndex)) ++count;
+    }
+    if (next < 0 || iterator.visited != queue->count) return 0;
+    *outCount = count;
+    return 1;
 }
 
 typedef struct DM1_SpellThievesEyeViewportMaterialRoutePc34 {
@@ -20034,6 +20146,7 @@ static void m11_discard_transient_dm1_action_effects_after_resume(
     M11_GameViewState* state)
 {
     int i;
+    int c11Counts[CHAMPION_MAX_PARTY] = {0};
     if (!state) return;
     {
         char graphicsMd5[33];
@@ -20048,24 +20161,17 @@ static void m11_discard_transient_dm1_action_effects_after_resume(
      * Drop pre-resume host projections. Preserve an imported C11's source
      * ActionIndex/ActionDefense until that authenticated timeline receipt is
      * due; transient-only locks without C11 are cleaned below as before. */
-    for (i = 0; i < state->world.party.championCount && i < CHAMPION_MAX_PARTY; ++i) {
-        int c11_count = 0;
-        int event_index;
-        for (event_index = 0;
-             event_index < state->world.timeline.count; ++event_index) {
-            const struct TimelineEvent_Compat* event =
-                &state->world.timeline.events[event_index];
-            if (event->kind == TIMELINE_EVENT_ENABLE_CHAMPION_ACTION &&
-                event->aux0 == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
-                event->aux2 == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
-                event->aux4 == i) {
-                ++c11_count;
-            }
-        }
+    if (state->world.party.championCount < 0 ||
+        state->world.party.championCount > CHAMPION_MAX_PARTY) return;
+    for (i = 0; i < state->world.party.championCount; ++i) {
+        if (!m11_timeline_c11_owner_count_pc34(
+                &state->world.timeline, i, &c11Counts[i])) return;
+    }
+    for (i = 0; i < state->world.party.championCount; ++i) {
         /* An authenticated saved C11 owns the action-defense cleanup when
          * it becomes due. Preserve C2's ActionIndex/ActionDefense until that
          * event, then rebuild the M11 lock owner below. */
-        if (c11_count == 1) continue;
+        if (c11Counts[i] == 1) continue;
         if (state->world.party.champions[i].actionIndex < 44u) {
             DM1_ActionDefenseInputPc34 input;
             DM1_ActionDefensePlanPc34 plan;
@@ -20085,35 +20191,26 @@ static void m11_discard_transient_dm1_action_effects_after_resume(
     memset(state->actionDisabledIndex, 0xFF, sizeof(state->actionDisabledIndex));
     memset(state->actionEnableSlotOrdinal, 0xFF, sizeof(state->actionEnableSlotOrdinal));
     memset(state->pendingShootReadyHandRefill, 0, sizeof(state->pendingShootReadyHandRefill));
-    for (i = 0; i < state->world.timeline.count; ++i) {
-        const struct TimelineEvent_Compat* event =
-            &state->world.timeline.events[i];
+    {
+        M11TimelineOccupiedIteratorPc34 iterator;
+        const struct TimelineEvent_Compat* event;
+        int physical, next;
+        if (!m11_timeline_occupied_iterator_begin_pc34(
+                &state->world.timeline, &iterator)) return;
+        while ((next = m11_timeline_occupied_iterator_next_pc34(
+                    &state->world.timeline, &iterator,
+                    &physical, &event)) > 0) {
         const int championIndex = event->aux4;
         uint32_t remaining;
-        if (event->kind != TIMELINE_EVENT_ENABLE_CHAMPION_ACTION ||
-            event->aux0 != DM1_EVENT_ENABLE_CHAMPION_ACTION ||
-            event->aux2 != DM1_EVENT_ENABLE_CHAMPION_ACTION ||
-            championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY ||
+        if (championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY ||
+            !m11_timeline_c11_owner_matches_pc34(
+                &state->world.timeline, physical, event, championIndex) ||
             championIndex >= state->world.party.championCount ||
             (event->aux1 != 0 &&
              event->aux1 != DM1_PC34_C01_ACTION_HAND_SLOT_ORDINAL)) {
             continue;
         }
-        {
-            int matches = 0;
-            int scan;
-            for (scan = 0; scan < state->world.timeline.count; ++scan) {
-                const struct TimelineEvent_Compat* other =
-                    &state->world.timeline.events[scan];
-                if (other->kind == TIMELINE_EVENT_ENABLE_CHAMPION_ACTION &&
-                    other->aux0 == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
-                    other->aux2 == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
-                    other->aux4 == championIndex) {
-                    ++matches;
-                }
-            }
-            if (matches != 1) continue;
-        }
+        if (c11Counts[championIndex] != 1) continue;
         remaining = event->fireAtTick > state->world.gameTick
             ? event->fireAtTick - state->world.gameTick : 1u;
         state->actionDisabledTicks[championIndex] =
@@ -20124,6 +20221,8 @@ static void m11_discard_transient_dm1_action_effects_after_resume(
                 : 0xFFu;
         state->actionEnableSlotOrdinal[championIndex] =
             (unsigned char)event->aux1;
+        }
+        if (next < 0 || iterator.visited != state->world.timeline.count) return;
     }
 }
 
@@ -22468,24 +22567,29 @@ static void m11_decrement_action_disabled_ticks(M11_GameViewState* state) {
      * UI lock mirror aligned with that already-authenticated C11 receipt,
      * rather than starting a second host countdown.  F0253 remains the only
      * path allowed to clear the action state when the event becomes due. */
-    for (i = 0; i < state->world.timeline.count; ++i) {
-        const struct TimelineEvent_Compat* event =
-            &state->world.timeline.events[i];
+    {
+        M11TimelineOccupiedIteratorPc34 iterator;
+        const struct TimelineEvent_Compat* event;
+        int physical, next;
+        if (!m11_timeline_occupied_iterator_begin_pc34(
+                &state->world.timeline, &iterator)) return;
+        while ((next = m11_timeline_occupied_iterator_next_pc34(
+                    &state->world.timeline, &iterator,
+                    &physical, &event)) > 0) {
         int championIndex;
         uint32_t remaining;
-        if (event->kind != TIMELINE_EVENT_ENABLE_CHAMPION_ACTION ||
-            event->aux0 != DM1_EVENT_ENABLE_CHAMPION_ACTION ||
-            event->aux2 != DM1_EVENT_ENABLE_CHAMPION_ACTION) {
-            continue;
-        }
         championIndex = event->aux4;
         if (championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY ||
+            !m11_timeline_c11_owner_matches_pc34(
+                &state->world.timeline, physical, event, championIndex) ||
             event->fireAtTick <= state->world.gameTick) {
             continue;
         }
         remaining = event->fireAtTick - state->world.gameTick;
         state->actionDisabledTicks[championIndex] =
             remaining > 255u ? 255u : (unsigned char)remaining;
+        }
+        if (next < 0 || iterator.visited != state->world.timeline.count) return;
     }
     for (i = 0; i < advancePlan.expiredCount; ++i) {
         int championIndex = advancePlan.expiredChampionIndex[i];
