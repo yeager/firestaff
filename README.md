@@ -62,7 +62,7 @@ Recent verified DM1 work includes:
   and timed return teleporters before Level12. The joined HoC route below
   now retrieves Winged/Square Keys, completes the Amalgam exchange and reaches the ending with resource assistance.
   See [verified scope](DONE-dm1.md).
-- The DOS PC34 route from Hall of Champions now continues through
+- The recorded assisted DOS PC34 replay (`e7e2975d2`) runs from Hall of Champions through
   Gem/RA, Snake, Zoooom, Clockwise, Ruby, Topaz, Emerald and the moving pits,
   returns from Level13 through six stairs and retrieves the original Firestaff
   in the Tomb. The original Arena chest and Level13 Skeleton Keys, four RA
@@ -70,11 +70,11 @@ Recent verified DM1 work includes:
   uses Winged/Square Keys and casts Zokathra at the Amalgam to exchange the
   original Firestaff for the original complete Firestaff. The Axe remains
   uniquely carried. Later HP/mana and late-stamina test assists apply; normal
-  balance and broader edition/presentation parity remain open. The same campaign now traps Chaos through native Fluxcage/Fuse and completes authenticated END playback. See [verified scope](DONE-dm1.md).
+  balance and broader edition/presentation parity remain open. That replay traps Chaos through native Fluxcage/Fuse and completes authenticated END playback. See [verified scope](DONE-dm1.md).
 - Native PC34 FUSE HNM creation, Chaos escape and physical continuation,
   plus authenticated projectile/creature/explosion type ordering with reciprocal
   C14 event indices. Focused Release and sanitizer controls pass for both
-  admitted PC34 editions. The assisted English PC34 campaign now reaches the native ending. See
+  admitted PC34 editions. The recorded assisted English PC34 replay reached the native ending. See
   [native FUSE scope](docs/dm1/f0225_native_escape.md).
 - English DOS PC34 source melee at the live command boundary, including
   strength, stamina, luck, weapon identity and creature death/fear ordering.
@@ -85,16 +85,20 @@ Recent verified DM1 work includes:
 - Source-ordered PC34 FUSE updates through timeline, draw, pending sound and
   PIT waits, connected to authenticated native END playback. Local SDL dummy
   transport checks all 900 original END frames and queues 43 source PCM cues
-  in Release and ASan/UBSan. A complete assisted HoC-to-END replay now passes
-  through the shared main-loop player. Physical presentation/audio and
+  in Release and ASan/UBSan. A recorded assisted HoC-to-END replay passed
+  through the shared main-loop player; current changes need full-route
+  revalidation. Physical presentation/audio and
   original-binary timing parity remain unverified.
   See [ending evidence and limits](docs/dm1/f0446_native_runtime_updates.md).
 
 An opt-in PC34 timeline backend now passes constructed tests for physical
 projectile dispatch, still-queued impacts during group movement, C25 slot
 reuse, C11 timing, group continuation, door/square continuations, pending
-teleporter transport, group-death cleanup and input fault/clock gates.
-Fifty selected regressions pass. Deferred group moves now check
+teleporter transport, group-death cleanup, source-timed damage graphics,
+Vi altar rebirth and input fault/clock gates. The expanded normal cohort has
+58 passes and one original-media skip; the skipped altar route passes locally
+with authenticated data. Nine focused ASan/UBSan checks also pass. Deferred
+group moves now check
 the original destination blocker before teleporter processing. Ordinary M11 still uses the compact scheduler;
 native startup, moved Fluxcage expiry, custom-dungeon capacity handling and full campaign parity
 remain open. See [integration evidence and gaps](docs/dm1/dm1_pc34_native_timeline_integration.md).

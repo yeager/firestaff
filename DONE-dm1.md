@@ -1,3 +1,25 @@
+## Native PC34 damage-hide and Vi altar components (2026-12-11)
+
+F0889 now produces source-timed C12 damage-hide events at open T, with
+same-physical-owner repair, opaque-byte preservation, dead-owner retirement
+and frame-independent M11 graphics. Native altar pointer input binds its
+PC34 profile before hand/F0267 mutation, then genuine C13/C15/C25 events
+perform the source 2/1/0 sequence and F0283 revival. The unknown-profile click
+has a behavioral failing control and passing corrected production path.
+
+The optimized cohort passes 58 registered cases with one original-media skip,
+plus standalone terrain. The skipped original-data compact altar route passes
+locally in 5.23 seconds. Nine focused ASan/UBSan cases pass with leak detection
+and halt-on-error. The new frontend fixtures now perform production shutdown;
+the sanitizer exposed audio leaks in their earlier repeated initialization.
+The broader probe remains byte-identical to ced2f3736: 485 passes, 115 existing
+failures and 31 asset skips. Native original-world exports are rejected rather
+than inventing compact EVENT/free-list history; compact controls still pass.
+
+These are component results, not ordinary native startup or a fresh complete
+campaign. C15 runtime pressure, other families, expanded capacities and moved
+Fluxcage expiry remain open. See [integration evidence and gaps](docs/dm1/dm1_pc34_native_timeline_integration.md).
+
 ## Reusable campaign verification procedure (2026-12-11)
 
 Documented the DM1 test workflow for reuse with CSB and DM2 in

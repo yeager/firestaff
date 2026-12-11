@@ -1,3 +1,4 @@
+#include "dm1_pc34_c12_native_timeline.h"
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 /*
  * memory_savegame_pc34_native_export_pc34_compat.c
@@ -2991,6 +2992,10 @@ int F0802_SAVEGAME_ExportPC34FromWorld_Compat(
     if (world == 0 || outBuf == 0) {
         return SAVEGAME_PC34_ERROR_NULL_ARG;
     }
+    /* This exporter still writes compact [0,count) records. Native C4,
+     * sparse EVENT identity and allocator history are not representable. */
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) ||
+        DM1_PC34_C12_HasState(world)) return SAVEGAME_PC34_ERROR_INTERNAL;
     if (!pack_active_groups_from_world(world,
                                        activeGroupsPart,
                                        (int)sizeof(activeGroupsPart),
@@ -3041,6 +3046,10 @@ int F0803_SAVEGAME_ExportVanillaPC34FromWorld_Compat(
 
     if (outBytesWritten != 0) *outBytesWritten = 0;
     if (world == 0 || outBuf == 0) return SAVEGAME_PC34_ERROR_NULL_ARG;
+    /* This exporter still writes compact [0,count) records. Native C4,
+     * sparse EVENT identity and allocator history are not representable. */
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) ||
+        DM1_PC34_C12_HasState(world)) return SAVEGAME_PC34_ERROR_INTERNAL;
     if (!pack_active_groups_from_world(world, activeGroupsPart,
                                        (int)sizeof(activeGroupsPart),
                                        &activeGroupsLen,

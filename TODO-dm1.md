@@ -6591,8 +6591,12 @@ Savegame work stays deferred.
 
 Revalidate a complete HoC-to-END replay after the current source-correct door
 orientation/obstruction-timing changes. The latest experimental normal run
-passes the Rockpile and prisoner contact/antivenin sections, then loses CHANI
-in the southern lure at tick28495. The assisted rerun stops in the Teowand
+passes the Rockpile, actual prisoner release and four-Worm transport, paid
+antivenin, pit-barrier rest and Door58. It stops at tick29049 with all heroes
+alive (HP31/43/40) and all four resident owners valid: Worm33 blocks the next
+tactical lure waypoint while Worm36 is adjacent. Extend bounded alternative
+waypoints rather than wait beside that creature or treat a lure preference as
+an obligatory puzzle endpoint. The assisted rerun still stops in the Teowand
 Worm bypass. Extend actual survival, recovery and route replanning rather
 than restore incorrect door timing, seed NPC state or count an unreached
 ending as passed. These negative results concern the current test controller;
@@ -6622,7 +6626,10 @@ source/destination group impacts and input-phase fault/clock gates also pass.
 F0180 loaded-chain wandering, F0401 frightened cleanup and F0209 attack fanout
 also pass physical-queue component tests. C01/C02/C05–C10 scheduling and
 continuations, pending C14/C25 transport, F0190 cleanup and frontend fault
-gates now pass the expanded 50-test regression selection. Pending moved C24
+gates have component coverage. Native C12 damage graphics and actual M11
+C13 altar input/dispatch now pass the expanded normal cohort (58 passes and
+one media skip, separately passed locally), plus nine focused ASan/UBSan
+checks. Pending moved C24
 has explicit provenance, while its historical expiry remains unsupported as
 recorded below. These component results do not enable ordinary native boot.
 Migrate remaining producers/consumers, then bind the pool before the first
@@ -6640,7 +6647,8 @@ See [native timeline integration](docs/dm1/dm1_pc34_native_timeline_integration.
 A corrected standalone helper alone does not close this runtime gap.
 
 - Audit source-derived capacities for other editions and deferred save
-  imports separately. The current binding covers ordinary PC34 new games;
+  imports separately. PC34 fresh-pool capacity calculations have source
+  evidence, but ordinary native admission before F0195 remains open;
   legacy import/export remains256.
 
 #### Full C14 allocation, reclamation and physical fallback

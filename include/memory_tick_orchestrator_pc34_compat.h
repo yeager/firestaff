@@ -181,6 +181,7 @@ struct DM1GroupSmellDirectionPlan_Compat;
 #define EMIT_CREATURE_MOVED   0x14  /* payload: groupIndex, creatureType, newMapX, newMapY */
 #define EMIT_LEVEL_UP         0x15  /* champion, base skill, previous level, new level */
 #define EMIT_SOUND_REQUEST_IMMEDIATE 0x16 /* F0064 C00: sound, sourceX, sourceY, sourceMap */
+#define EMIT_DM1_PC34_C13_REVIVED 0x18 /* payload: source champion index */
 #define EMIT_CHAMPION_DAMAGED_SILENT 0x17 /* NORMAL poison: HUD damage, no invented C09 sound */
 
 /* EMIT_SPELL_EFFECT payload[3] keeps the F0412 power ordinal in the
@@ -368,6 +369,15 @@ struct DM1MovedFluxcageTransportPc34_Compat {
     int32_t floorMapIndex, floorMapX, floorMapY;
     uint32_t transportCount, firstTransportTick, lastTransportTick;
 };
+/* F0320/F0254 native C12 owner. Zero means no pending damage graphic.
+ * Own Map_Time/Type/Priority and physical identity, never opaque B/C;
+ * rescheduling preserves those bytes from the current physical EVENT. */
+struct DM1ChampionDamageEventOwnerPc34_Compat {
+    int32_t active;
+    int32_t physicalSlot;
+    struct DM1_Event_V1 sourceEvent;
+    struct TimelineEvent_Compat eventPayload;
+};
 struct GameWorld_Compat {
     /* ---- Orchestrator scalars (mirror GAMELOOP.C globals) ---- */
     /* Public boundary: GameTime of the OPEN F0380 input phase. */
@@ -377,6 +387,7 @@ struct GameWorld_Compat {
      * is the admitted runtime projection, not a claim about all editions. */
     struct DM1ProjectileEventReceiptPc34_Compat pc34QueuedProjectileImpacts[PROJECTILE_LIST_CAPACITY];
     int32_t pc34NativeTimelineFault; /* terminal native handler failure; no legacy fallback */
+    struct DM1ChampionDamageEventOwnerPc34_Compat pc34ChampionDamageEvents[CHAMPION_MAX_PARTY];
     int32_t pc34NativeDispatchActive; /* synchronous F0261 scope, never a save field */
     struct DM1MovedFluxcageTransportPc34_Compat pc34MovedFluxcages[EXPLOSION_LIST_CAPACITY];
     int32_t  partyDead;
@@ -704,6 +715,8 @@ typedef struct DM1RuntimeContext_Compat {
     int candidateChampionOrdinal;
     /* Explicit F0216 program policy; zero-bound isolated callers retain
      * the legacy projectile API. This is not World/save/hash state. */
+    /* Live I34E F0255/F0283 ownership; zero never consumes native C13. */
+    int DM1_PC34_C13ProfileBound;
     int projectileSourceProfileBound;
     int projectileSourceProfile;
     const DM1SourceSoundRuntime_Compat* sourceSoundRuntime;

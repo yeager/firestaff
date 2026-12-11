@@ -103,6 +103,55 @@ fresh broad M11 output is byte-identical to the preceding published batch
 (485/631, 31 skips, 115 failures). These constructed checks do not establish
 native-backend original-media campaign or physical presentation parity.
 
+### Native damage hide and Vi altar lifecycles
+
+Native F0889 now applies each champion's pending damage total at open source
+T, after F0261 and before GameTime advances. Nonlethal F0320 damage creates
+C12 at T+5 or repairs the same physical EVENT for repeated damage. It preserves
+current opaque B/C bytes on repair; fresh undefined B/C use an explicit zero
+policy rather than a claim about original stack contents. Dead champions do
+not create new damage/down results; an older C12 owner survives death until
+the actual F0254 pop clears it. Native damage graphics follow this EVENT, not
+animation-frame counts. Required damage/down/hide output capacity is checked
+before the corresponding mutation/pop.
+
+Native C13 now starts at the real M11 altar pointer path. Its admitted PC34
+profile and source-sound owner are checked before hand removal/F0267. The
+actual bones drop publishes T+1/step2; F0255 creates genuine C15/C25 and sound,
+then allocates copied-EVENT successors at originalTime+5 and +1. Matching
+bones are unlinked and reclaimed before F0283 revival. Missing bones stop
+legitimately. Genuine raw C15 exhaustion skips F0213 but retains source C13
+progress. Runtime32 pressure with a free raw C15 remains a terminal port limit,
+not full allocation parity. Required revival output is checked before step0
+pop. Compact/imported C13 remains on its separate existing path.
+
+The new pointer fixture fails behaviorally against the preceding frontend:
+unknown-profile input consumes the hand/changes the world instead of rejecting
+before mutation. With the correction, the same actual pointer path verifies
+rejection and the admitted 2/1/0 sequence, including C15/C25, physical ordering,
+source times, bones reclamation and frontend revival state. Other fixtures
+cover sparse slots, same-owner repair at full queue, dead-owner clearing,
+opaque-byte retention, mixed lethal/nonlethal totals, output exhaustion and
+fresh-input fault boundaries. These are constructed source-shaped scenarios.
+
+The normal optimized cohort has 58 passes and one original-media skip among
+59 registered cases, plus a passing standalone F0209 terrain executable. The
+skipped compact altar route passes separately on local authenticated PC34
+media: original HoC recruitment, F0319 bones pickup and pointer-driven rebirth
+complete in 5.23 seconds. It does not activate ordinary native boot. Nine
+focused ASan/UBSan tests pass with leak detection and halt-on-error enabled.
+Two newly exercised frontend fixtures now use production teardown between
+initializations; the sanitizer first exposed their leaked generated audio.
+
+The broad candidate probe is byte-identical to published `ced2f3736` under the
+same corpus, environment, stack and dummy transport: 485 passes, 115 existing
+failures and 31 asset skips. That comparison is not a full-suite or campaign
+PASS. Original-world exports reject native pools because compact scans cannot
+preserve physical EVENT/free-list history; compact export controls still pass.
+Native save support remains deferred. Ordinary M11 is still compact, and fresh
+native C24, other event families, expanded capacities, pre-F0195 admission and
+an asserted-native full campaign remain open.
+
 ### Initial broad-probe failure triage
 
 The first three reported failures do not establish source-parity defects:
@@ -396,32 +445,33 @@ publication afterward; preview does not reserve a slot or make a later
 failure impossible. Public native input and clocks reject unfinished/faulted
 dispatch before frontend mutation.
 
-C12/C13, fresh C24, C60/C61/C65 and C70/status producers and consumers still
-need their own source fields and ownership rules. Pending C24 transport
+Fresh C24, C60/C61/C65 and C70/status producers and consumers still
+need their own source fields and ownership rules. Native C12/C13 coverage is
+recorded above; it does not migrate those remaining families. Pending C24
+transport
 provenance is not native M11 C24 producer integration or historical expiry
 parity. The generic adapter does not invent a conversion for these families.
 
 Consumers also need source-controlled removal and replacement: for example,
 `m11_unpoison_champion_f0323` still compacts C75 payloads, and
-`m11_source_frame_timeline_prelude` dispatches C13 through a separate prelude
-rather than the actual native heap root. Audit remaining activeCount-indexed
-scans; preserve each original F0236 update versus F0237/F0238 replacement.
+`m11_source_frame_timeline_prelude` retains its C13 prelude only for compact
+queues; the native branch now dispatches the actual physical heap root. Audit
+remaining activeCount-indexed scans; preserve each original F0236 update versus F0237/F0238 replacement.
 
 For C12, `CHAMPION.C F0320:1780–1793` runs after timeline dispatch and before
 GameTime increments. First nonlethal damage allocates a C12 at T+5 with the
 champion as priority; further damage updates that same physical EVENT with
 F0236 and preserves its unused B/C bytes. M11's post-End damage-emission
-callback is too late to produce this EVENT. F0254 clears the source owner
-even for a dead champion, and native flash lifetime must follow that EVENT,
-not the existing animation-frame countdown. A source-shaped panel helper
-alone does not provide production C12 ownership.
+callback is too late to produce this EVENT, so the native producer is in
+F0889. F0254 clears the source owner even for a dead champion, and native
+flash lifetime now follows that EVENT rather than animation-frame countdown.
 
 For C13, `CLIKVIEW.C F0374:173–186` drops real bones before publishing
 T+1/step2. `TIMELINE.C F0255:1660–1699` creates the source C15 rebirth effect,
 re-adds the copied EVENT at originalTime+5/step1, reclaims matching bones and
-re-adds at originalTime+1/step0 before F0283 revival. Replace the compact
-prelude's reverse scan and no-op general consumer with actual heap-root
-dispatch. Successor allocation must follow F0238 after the current pop;
+re-adds at originalTime+1/step0 before F0283 revival. Native dispatch now
+uses the actual heap root, separate from the compact prelude. Successor
+allocation follows F0238 after the current pop;
 do not force the old slot, use current GameTime for overdue continuations,
 or substitute a runtime-only explosion without C15/C25 ownership.
 

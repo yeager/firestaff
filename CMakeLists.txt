@@ -7434,6 +7434,7 @@ add_library(firestaff_m10 STATIC
     # Shared physical C11 lifecycle used by the M10 and M11 native bridges.
     src/dm1/dm1_pc34_c11_native_timeline.c
     src/dm1/dm1_pc34_door_square_native_timeline.c
+    src/dm1/dm1_pc34_c12_native_timeline.c
     # The production Atari ST CSB raster decoder rejects executable
     # GRAPHICS.DAT records through this source-backed item table.
     src/csb/csb_hidden_code_skip_table.c
@@ -67327,4 +67328,34 @@ if(BUILD_TESTING AND TARGET firestaff_m12 AND TARGET firestaff_m11
     set_tests_properties(m11_f0407_hit_common_tail_pc34 PROPERTIES
         TIMEOUT 60 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
         LABELS "dm1;pc34;action;source-helper;synthetic")
+endif()
+
+# Constructed producer/consumer evidence; no original-media campaign claim.
+if(BUILD_TESTING)
+    add_executable(test_dm1_native_damage_hide_pc34_compat
+        tests/test_dm1_native_damage_hide_pc34_compat.c)
+    target_link_libraries(test_dm1_native_damage_hide_pc34_compat PRIVATE firestaff_m10)
+    add_test(NAME dm1_native_damage_hide_pc34_compat
+        COMMAND test_dm1_native_damage_hide_pc34_compat)
+    set_tests_properties(dm1_native_damage_hide_pc34_compat PROPERTIES
+        TIMEOUT 30 LABELS "dm1;pc34;native;timeline;synthetic")
+    add_executable(test_m11_dm1_native_damage_hide_clock_pc34_compat
+        tests/test_m11_dm1_native_damage_hide_clock_pc34_compat.c)
+    target_link_libraries(test_m11_dm1_native_damage_hide_clock_pc34_compat PRIVATE firestaff_m11)
+    add_test(NAME m11_dm1_native_damage_hide_clock_pc34_compat
+        COMMAND test_m11_dm1_native_damage_hide_clock_pc34_compat)
+    set_tests_properties(m11_dm1_native_damage_hide_clock_pc34_compat PROPERTIES
+        TIMEOUT 30 LABELS "dm1;pc34;native;timeline;synthetic")
+endif()
+
+# Native C13 actual F0267 bones drop, heap lifecycle, C15/C25 and M11 redraw.
+if(BUILD_TESTING AND TARGET firestaff_m11 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm1_native_c13_altar_pc34_compat.c")
+    add_executable(test_dm1_native_c13_altar_pc34_compat tests/test_dm1_native_c13_altar_pc34_compat.c)
+    target_link_libraries(test_dm1_native_c13_altar_pc34_compat PRIVATE firestaff_m11 firestaff_m12)
+    target_include_directories(test_dm1_native_c13_altar_pc34_compat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_dm1_native_c13_altar_pc34_compat PRIVATE -Wall -Wextra -Werror)
+    endif()
+    add_test(NAME dm1_native_c13_altar_pc34_compat COMMAND test_dm1_native_c13_altar_pc34_compat)
+    set_tests_properties(dm1_native_c13_altar_pc34_compat PROPERTIES TIMEOUT 30)
 endif()

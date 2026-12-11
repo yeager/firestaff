@@ -9,6 +9,8 @@
 #include "m11_loose_sibling.h"
 #include "dm1_v1_native_dungeon_compat.h"
 #include "dm1_pc34_c11_native_timeline.h"
+#include "dm1_pc34_c12_native_timeline.h"
+#include "dm1_pc34_c13_native_pc34_compat.h"
 #include "dm1_v1_iigs_graphics_dat.h"
 #include "dm1_v1_fmtowns_hud_layout.h"
 #include "soundtrack_selector_m11.h"
@@ -20138,7 +20140,8 @@ static void m11_mark_explored(M11_GameViewState* state);
 /* ReDMCSB TIMELINE.C F0255:1665-1699 owns live C13 progression on every
  * real DM1 tick. The generic M10 save boundary only consumes these receipts. */
 static void m11_dispatch_due_dm1_rebirth(M11_GameViewState *state) {
-    if (state && strcmp(state->sourceId, "dm1") == 0)
+    if (state && strcmp(state->sourceId, "dm1") == 0 &&
+        !F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline))
         (void)DM1_V1_F0255_DispatchDueViAltarRebirthPc34Compat(&state->world);
 }
 
@@ -29851,6 +29854,21 @@ static void m11_process_emissions_only(M11_GameViewState* state,
                 }
                 break;
             }
+            case EMIT_DM1_PC34_C13_REVIVED: {
+                int champion = (int)e->payload[0];
+                if (champion >= 0 && champion < CHAMPION_MAX_PARTY &&
+                    state->world.party.champions[champion].present &&
+                    state->world.party.champions[champion].hp.current) {
+                    state->championDeathHandledMask &= (unsigned char)~(1u << champion);
+                    state->championDamageTimer[champion] = 0;
+                    state->championDamageAmount[champion] = 0;
+                    /* F0283 redraws source action/status/icon/spell areas.
+                     * M11 draws them from the authoritative World on its
+                     * next redraw; preserve wounds, poison and action time. */
+                    m11_set_status(state, "ALTAR", "CHAMPION REBORN");
+                }
+                break;
+            }
             case EMIT_CHAMPION_DAMAGE_HIDDEN: {
                 int champIdx = (int)e->payload[0];
                 /* TIMELINE.C F0254 redraws the exact champion panel and
@@ -38992,6 +39010,12 @@ static void m11_source_runtime_context(M11_GameViewState* state,
             context->projectileSourceProfile = profile;
         }
     }
+    context->DM1_PC34_C13ProfileBound =
+        strcmp(state->sourceId, "dm1") == 0 &&
+        context->projectileSourceProfileBound &&
+        context->projectileSourceProfile == DM1_F0216_SOURCE_PC34 &&
+        DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5) &&
+        state->world.dm1RebirthBonesPolicy == DM1_REBIRTH_BONES_RECLAIM;
     context->user = state;
     context->partyMoveCommitted = m11_source_party_move_committed;
     m11_pc34_source_sound_bind(state, context);
@@ -51938,6 +51962,18 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
                         : -1;
                     if (facingViAltar &&
                         dropIcon == 147) { /* C147_ICON_JUNK_CHAMPION_BONES */
+                        /* Bind the native F0374/F0255 program policy before
+                         * F0298/F0267 can remove the hand or publish floor
+                         * sensor effects. A native queue alone is not an
+                         * admitted PC34 graphics/program owner. */
+                        if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
+                            (strcmp(state->sourceId, "dm1") != 0 ||
+                             !DM1_PC34_C13ProfileFromGraphicsMd5(state->bootAssetMd5) ||
+                             state->world.dm1RebirthBonesPolicy != DM1_REBIRTH_BONES_RECLAIM ||
+                             !m11_pc34_source_sound_admitted(state))) {
+                            state->world.pc34NativeTimelineFault = 1;
+                            return M11_GAME_INPUT_IGNORED;
+                        }
                         int dropIndex = THING_GET_INDEX(dropThing);
                         int championIndex = -1;
                         const struct DungeonJunk_Compat* bones = NULL;
@@ -51946,7 +51982,8 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
                             dropIndex >= 0 && dropIndex < state->world.things->junkCount) {
                             bones = &state->world.things->junks[dropIndex];
                             if (bones->type == DM1_JUNK_TYPE_BONES &&
-                                bones->doNotDiscard &&
+                                (bones->doNotDiscard || F0729_TIMELINE_IsNativePC34_Compat(
+                                    &state->world.timeline)) &&
                                 bones->chargeCount < CHAMPION_MAX_PARTY &&
                                 bones->chargeCount < state->world.party.championCount &&
                                 state->world.party.champions[bones->chargeCount].present) {
@@ -51960,8 +51997,9 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
                          * path rather than creating an ownerless event. */
                         if (championIndex >= 0 &&
                             state->world.timeline.count >= 0 &&
-                            state->world.timeline.count <
-                                F0720c_TIMELINE_GetCapacity_Compat(&state->world.timeline) &&
+                            (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) ||
+                             state->world.timeline.count <
+                                F0720c_TIMELINE_GetCapacity_Compat(&state->world.timeline)) &&
                             m11_c080_drop_leader_hand_without_end(state, 4)) {
                             m11_set_status(state, "ALTAR", "CHAMPION BONES PLACED — REBIRTH");
                             /* ReDMCSB CLIKVIEW.C F0374: dropping bones at Vi Altar
@@ -51984,7 +52022,14 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
                                 rebirthEvent.aux0 = DM1_EVENT_VI_ALTAR_REBIRTH;
                                 rebirthEvent.aux1 = 2;
                                 rebirthEvent.aux4 = championIndex;
-                                if (!F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
+                                if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+                                    if (!DM1_PC34_C13ScheduleAfterBonesDrop(&state->world,
+                                            dropThing, rebirthEvent.mapIndex, rebirthEvent.mapX,
+                                            rebirthEvent.mapY, rebirthEvent.cell)) {
+                                        state->world.pc34NativeTimelineFault = 1;
+                                        return M11_GAME_INPUT_IGNORED;
+                                    }
+                                } else if (!F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
                                         &state->world, &rebirthEvent)) {
                                     /* Do not leave the hand item consumed if
                                      * the source timeline cannot accept the
@@ -52009,8 +52054,15 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
                             }
                             memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
                             if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
-                                    "DROP")) return 0;
+                                    "DROP")) return M11_GAME_INPUT_IGNORED;
                             return M11_GAME_INPUT_REDRAW;
+                        }
+                        if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
+                            (championIndex >= 0 || state->world.pc34NativeTimelineFault)) {
+                            /* The native altar drop was attempted once. Do
+                             * not retry it through the ordinary alcove tail. */
+                            state->world.pc34NativeTimelineFault = 1;
+                            return M11_GAME_INPUT_IGNORED;
                         }
                     }
                 }
@@ -87037,9 +87089,11 @@ void M11_GameView_TickAnimation(M11_GameViewState* state) {
          * renderer its display cadence independently of the 55ms V1 tick. */
         csb_v2_runtime_render_frame(state->animTick * 16u);
     }
-    { int ci; for (ci = 0; ci < 4; ++ci) {
-        if (state->championDamageTimer[ci] > 0) state->championDamageTimer[ci]--;
-    }}
+    /* Native F0254, not host frame cadence, owns the damage graphic. */
+    if (!F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+        for (int ci = 0; ci < 4; ++ci)
+            if (state->championDamageTimer[ci] > 0) state->championDamageTimer[ci]--;
+    }
     if (m11_is_dm1_source_kind(state->sourceKind)) {
         dm1_v1_text_set_game_time(&state->dm1V1TextMessage,
                                   (long)state->world.gameTick);
@@ -87067,6 +87121,13 @@ void M11_GameView_NotifyChampionDamage(M11_GameViewState* state,
                                        int championSlot,
                                        int damageAmount) {
     if (!state || championSlot < 0 || championSlot >= 4) return;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+        /* Producer ran at F0320's open T. Never allocate from this later
+         * presentation callback (End already exposed T+1). */
+        if (state->world.pc34NativeTimelineFault || !DM1_PC34_C12_Validate(&state->world) ||
+            !state->world.party.champions[championSlot].hp.current ||
+            !state->world.pc34ChampionDamageEvents[championSlot].active) return;
+    }
     state->championDamageTimer[championSlot] = M11_CHAMPION_DAMAGE_OVERLAY_DURATION;
     state->championDamageAmount[championSlot] = damageAmount;
 }

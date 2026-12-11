@@ -2,6 +2,14 @@
 
 ## User-facing changes
 
+- `PC34 damage and altar timeline`: tie native damage graphics to source C12
+  ticks and route admitted Vi altar input through actual C13/C15/C25 rebirth.
+  Reject unbound input before consuming the hand object; preserve physical
+  EVENT ownership and copied source deadlines. The normal component cohort
+  has 58 passes and one media skip (separately passed locally), and nine
+  focused ASan/UBSan checks pass. Ordinary M11 remains compact; this does not
+  establish complete native startup or campaign parity.
+
 - `PC34 door and square timeline`: preserve physical EVENT ownership and
   source continuation fields across doors, sensors, teleporter transport and
   group-death cleanup. Reject native frontend reentry and stop failed sensor

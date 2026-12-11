@@ -14,6 +14,8 @@
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "dm1_pc34_c11_native_timeline.h"
 #include "dm1_pc34_door_square_native_timeline.h"
+#include "dm1_pc34_c12_native_timeline.h"
+#include "dm1_pc34_c13_native_pc34_compat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -306,7 +308,8 @@ static int orch_native_input_boundary_ready_pc34(const struct GameWorld_Compat* 
         world->pc34CurrentProjectileEvent.phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) return 0;
     for (int owner = 0; owner < PROJECTILE_LIST_CAPACITY; ++owner)
         if (world->pc34QueuedProjectileImpacts[owner].phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) return 0;
-    return orch_moved_fluxcages_admissible_pc34(world) &&
+    return DM1_PC34_C12_Validate(world) && DM1_PC34_C13Census(world) &&
+        orch_moved_fluxcages_admissible_pc34(world) &&
         orch_native_door_square_bindings_pc34(world) &&
         orch_plan_native_nonprojectile_c14_compat(world, &world->timeline);
 }
@@ -1298,6 +1301,7 @@ int F0897_WORLD_Serialize_Compat(
     if (!world) return 0;
     for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
         if (world->pc34MovedFluxcages[i].active) return 0;
+    if (DM1_PC34_C12_HasState(world)) return 0;
     return orch_world_serialize_with_timeline_authority_pc34(
         world, world, outBuf, outBufSize, outBytesWritten);
 }
@@ -1521,6 +1525,7 @@ int F0898_WORLD_Deserialize_Compat(
     memset(world->pc34QueuedProjectileImpacts, 0, sizeof(world->pc34QueuedProjectileImpacts));
     world->pc34NativeTimelineFault = 0;
     world->pc34NativeDispatchActive = 0;
+    DM1_PC34_C12_Clear(world);
     if (outBytesRead) *outBytesRead = off;
     return 1;
 }
@@ -1544,6 +1549,7 @@ int F0891_ORCH_WorldHash_Compat(
     if (!world || !outHash) return 0;
     nativeTimeline = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
     if (!orch_moved_fluxcages_admissible_pc34(world)) return 0;
+    if (!DM1_PC34_C12_Validate(world)) return 0;
     /* F0239/F0261's current EVENT is a handler-local source state, not a
      * resumable input-phase boundary. Do not silently omit its authority
      * (or a terminal source fault) from a successful stable-world hash. */
@@ -1553,6 +1559,7 @@ int F0891_ORCH_WorldHash_Compat(
         world->pc34CurrentProjectileEvent.phase != DM1_CURRENT_PROJECTILE_EVENT_NONE)) return 0;
     if (nativeTimeline) for (int owner = 0; owner < PROJECTILE_LIST_CAPACITY; ++owner)
         if (world->pc34QueuedProjectileImpacts[owner].phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) return 0;
+    if (nativeTimeline && !DM1_PC34_C13Census(world)) return 0;
     timelineCapacity = F0720c_TIMELINE_GetCapacity_Compat(&world->timeline);
     if (world->timeline.count < 0 || world->timeline.count > timelineCapacity ||
         timelineCapacity < 1 ||
@@ -1659,6 +1666,20 @@ int F0891_ORCH_WorldHash_Compat(
             ORCH_HASH_NATIVE_WORD(proof->transportCount); ORCH_HASH_NATIVE_WORD(proof->firstTransportTick);
             ORCH_HASH_NATIVE_WORD(proof->lastTransportTick);
         }
+        }
+        /* C12 ownership is functional native state, not padding/wire data.
+         * Source EVENT bytes and payload are already in the queue digest. */
+        if (DM1_PC34_C12_HasState(world)) {
+            ORCH_HASH_NATIVE_WORD(0x31443243u); /* C2D1 */
+            for (int hero = 0; hero < CHAMPION_MAX_PARTY; ++hero) {
+                const struct DM1ChampionDamageEventOwnerPc34_Compat *owner =
+                    &world->pc34ChampionDamageEvents[hero];
+                ORCH_HASH_NATIVE_WORD(owner->active);
+                if (owner->active) {
+                    ORCH_HASH_NATIVE_WORD(hero);
+                    ORCH_HASH_NATIVE_WORD(owner->physicalSlot);
+                }
+            }
         }
 #undef ORCH_HASH_NATIVE_WORD
     } else if (timelineCapacity != TIMELINE_QUEUE_CAPACITY) {
@@ -2186,6 +2207,7 @@ int F0882J_WORLD_InitFromDungeonDatBufferFmTownsJpWithResult_Compat(
 void F0883_WORLD_Free_Compat(struct GameWorld_Compat* world) {
     if (!world) return;
     memset(world->pc34MovedFluxcages, 0, sizeof(world->pc34MovedFluxcages));
+    DM1_PC34_C12_Clear(world);
     if (world->ownsDungeon) {
         if (world->things) {
             F0504_DUNGEON_FreeThingData_Compat(world->things);
@@ -8234,6 +8256,118 @@ static int orch_c25_prepare_continuation_owner_compat(
     return 0;
 }
 
+/* Native C13 never uses the imported/compact prelude. Authenticate the
+ * entire physical C13 cohort before a pop or a new F0238 publication. */
+int DM1_PC34_C13Census(const struct GameWorld_Compat* world)
+{
+    int physical = 0;
+    struct DM1_Event_V1 source;
+    struct TimelineEvent_Compat payload;
+    if (!world || !F0729a_TIMELINE_ValidateNativePC34_Compat(&world->timeline)) return 0;
+    while (F0732_TIMELINE_NativeNextSlot_Compat(&world->timeline, physical,
+            &physical, &source, &payload)) {
+        if ((source.type == DM1_EVENT_VI_ALTAR_REBIRTH ||
+             payload.kind == TIMELINE_EVENT_VI_ALTAR_REBIRTH) &&
+            !DM1_PC34_C13SourceMatches(world, &source, &payload)) return 0;
+        ++physical;
+    }
+    return 1;
+}
+
+static int DM1_PC34_C13Publish(struct GameWorld_Compat* world,
+    const struct DM1_Event_V1* source, const struct TimelineEvent_Compat* payload)
+{
+    struct TimelineQueue_Compat staged;
+    int physical;
+    if (!world || world->pc34NativeTimelineFault ||
+        !DM1_PC34_C13SourceMatches(world, source, payload) ||
+        !DM1_PC34_C13Census(world)) return 0;
+    staged = world->timeline;
+    return F0733_TIMELINE_NativeSchedule_Compat(&staged, source, payload, &physical) &&
+        F0890j_ORCH_CommitNonProjectileTimeline_Compat(world, &staged);
+}
+
+/* Return -1 for a corrupt physical chain, 0 for source missing-bones, 1
+ * for the exact icon147/charge/cell hit. No global ownership search. */
+static int DM1_PC34_C13FindBones(const struct GameWorld_Compat* world,
+    const struct TimelineEvent_Compat* event, unsigned short* outThing,
+    unsigned short wanted)
+{
+    unsigned short thing, found = THING_NONE;
+    int count = 0;
+    unsigned char square;
+    int sftIndex;
+    if (!world || !world->things || !world->things->loaded ||
+        !orch_read_square_byte_compat(world->dungeon, event->mapIndex,
+            event->mapX, event->mapY, &square)) return -1;
+    if (!(square & DUNGEON_SQUARE_MASK_THING_LIST)) {
+        *outThing = THING_NONE;
+        return 0;
+    }
+    sftIndex = orch_square_first_thing_list_index_compat(world->dungeon,
+        event->mapIndex, event->mapX, event->mapY);
+    if (!world->things->squareFirstThings || sftIndex < 0 ||
+        sftIndex >= world->things->squareFirstThingCount) return -1;
+    thing = world->things->squareFirstThings[sftIndex];
+    if (thing == THING_NONE) return -1;
+    while (thing != THING_ENDOFLIST && thing != THING_NONE && count++ < (1 << 14)) {
+        const unsigned char* raw = dm1_v1_dungeon_get_thing_data_pc34(world->things, thing);
+        unsigned short next = orch_next_thing_compat(world->things, thing);
+        int index = THING_GET_INDEX(thing);
+        if (!raw || (unsigned short)(raw[0] | ((unsigned short)raw[1] << 8)) != next) return -1;
+        if (THING_GET_TYPE(thing) == THING_TYPE_JUNK) {
+            const struct DungeonJunk_Compat* junk;
+            unsigned short bits = (unsigned short)(raw[2] | ((unsigned short)raw[3] << 8));
+            if (!world->things->junks || index >= world->things->junkCount) return -1;
+            junk = &world->things->junks[index];
+            if ((bits & 127) != junk->type || ((bits >> 7) & 1) != junk->doNotDiscard ||
+                ((bits >> 8) & 1) != junk->cursed || ((bits >> 14) & 3) != junk->chargeCount) return -1;
+            if (found == THING_NONE && THING_GET_CELL(thing) == (unsigned)event->cell &&
+                junk->type == DM1_JUNK_TYPE_BONES && junk->chargeCount == event->aux4 &&
+                (wanted == THING_NONE || (wanted & 0x3fffu) == (thing & 0x3fffu))) found = thing;
+        }
+        thing = next;
+    }
+    /* An empty SFT is legitimate after the bones were picked up. */
+    if (count && thing != THING_ENDOFLIST) return -1;
+    *outThing = found;
+    return found == THING_NONE ? 0 : 1;
+}
+
+int DM1_PC34_C13ScheduleAfterBonesDrop(struct GameWorld_Compat* world,
+    unsigned short bones, int mapIndex, int mapX, int mapY, int cell)
+{
+    struct DM1_Event_V1 source = {0};
+    struct TimelineEvent_Compat event = {0};
+    unsigned short actual;
+    int index = THING_GET_INDEX(bones), ok = 0;
+    if (!world || !F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) return 0;
+    if (!world->things || !world->things->junks || THING_GET_TYPE(bones) != THING_TYPE_JUNK ||
+        index >= world->things->junkCount || mapIndex < 0 || mapIndex > 255 ||
+        mapX < 0 || mapX > 255 || mapY < 0 || mapY > 255 || cell < 0 || cell > 3 ||
+        world->gameTick >= 0x00ffffffu) goto done;
+    source.map_time = DM1_MAP_TIME_MAKE(mapIndex, world->gameTick + 1u);
+    source.type = DM1_EVENT_VI_ALTAR_REBIRTH;
+    source.priority = world->things->junks[index].chargeCount;
+    source.b_mapX = (unsigned char)mapX; source.b_mapY = (unsigned char)mapY;
+    source.c_cell = (unsigned char)cell; source.c_effect = 2;
+    event.kind = TIMELINE_EVENT_VI_ALTAR_REBIRTH;
+    event.fireAtTick = world->gameTick + 1u;
+    event.mapIndex = mapIndex; event.mapX = mapX; event.mapY = mapY; event.cell = cell;
+    event.aux0 = DM1_EVENT_VI_ALTAR_REBIRTH; event.aux1 = 2; event.aux4 = source.priority;
+    if (DM1_PC34_C13SourceMatches(world, &source, &event) &&
+        DM1_PC34_C13FindBones(world, &event, &actual, bones) == 1 &&
+        (actual & 0x3fffu) == (bones & 0x3fffu))
+        ok = DM1_PC34_C13Publish(world, &source, &event);
+ done:
+    if (!ok) world->pc34NativeTimelineFault = 1;
+    return ok;
+}
+
+static int DM1_PC34_C13Dispatch(struct GameWorld_Compat*,
+    const struct DM1_Event_V1*, const struct TimelineEvent_Compat*,
+    struct TickResult_Compat*, const DM1RuntimeContext_Compat*);
+
 static int orch_c13_apply_vi_altar_rebirth_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev)
@@ -8371,7 +8505,7 @@ int DM1_V1_F0255_DispatchDueViAltarRebirthPc34Compat(
     int dispatched = 0;
     int i;
 
-    if (!world) return 0;
+    if (!world || F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) return 0;
     for (i = world->timeline.count - 1; i >= 0; --i) {
         struct TimelineEvent_Compat ev;
         struct TimelineQueue_Compat staged;
@@ -9572,7 +9706,8 @@ int F0890k_ORCH_PreviewNativeDoorSquareSchedule_Compat(
     const struct GameWorld_Compat* world, const struct TimelineEvent_Compat* event)
 {
     struct TimelineQueue_Compat staged;
-    return orch_moved_fluxcages_admissible_pc34(world) &&
+    return DM1_PC34_C12_Validate(world) && DM1_PC34_C13Census(world) &&
+        orch_moved_fluxcages_admissible_pc34(world) &&
         orch_prepare_native_door_square_schedule_pc34(world, event, &staged);
 }
 
@@ -11439,6 +11574,130 @@ int F0887_ORCH_CreateSourceExplosion_Compat(
     int c15Cell)
 {
     return orch_create_source_explosion_prelink_compat(world,sourceInput,c15Cell,NULL,NULL,NULL);
+}
+
+/* Prove actual F0166 exhaustion, not a runtime projection/queue limit.
+ * Every allocated raw row must have exactly one authenticated physical
+ * C24/C25 owner. Full raw/typed/live and floor validation stays with the
+ * existing C15 authority; arbitrary orphan rows cannot suppress F0213. */
+static int DM1_PC34_C13C15PoolState(const struct GameWorld_Compat* world, int* freeC15)
+{
+    const struct DungeonThings_Compat* things = world->things;
+    int count;
+    *freeC15 = 0;
+    if (!things || !things->loaded || !world->dungeon ||
+        !things->explosions || !things->rawThingData[THING_TYPE_EXPLOSION] ||
+        (count = things->explosionCount) <= 0 || count > 1024 ||
+        count != things->thingCounts[THING_TYPE_EXPLOSION] ||
+        count != world->dungeon->header.thingCounts[THING_TYPE_EXPLOSION] ||
+        !orch_pc34_c25_snapshot_admissible(world)) return 0;
+    for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
+        if (world->explosions.entries[i].reserved0 &&
+            (!world->explosions.entries[i].sourceC15Fingerprint ||
+             world->explosions.entries[i].slotIndex != i)) return 0;
+    for (int i = 0; i < count; ++i) {
+        const unsigned char* raw = things->rawThingData[THING_TYPE_EXPLOSION] + (size_t)i * 4u;
+        const struct DungeonExplosion_Compat* typed = &things->explosions[i];
+        unsigned short rawNext = (unsigned short)(raw[0] | ((unsigned short)raw[1] << 8));
+        int matches = 0, physical = 0;
+        struct DM1_Event_V1 source;
+        struct TimelineEvent_Compat payload;
+        if (rawNext != typed->next) return 0;
+        if (rawNext == THING_NONE) { *freeC15 = 1; continue; }
+        if ((raw[2] & 127) != typed->type || (raw[2] >> 7) != typed->centered ||
+            raw[3] != typed->attack) return 0;
+        while (F0732_TIMELINE_NativeNextSlot_Compat(&world->timeline, physical,
+                &physical, &source, &payload)) {
+            unsigned short thing = (unsigned short)(source.c_cell | ((unsigned short)source.c_effect << 8));
+            if ((source.type == DM1_EVENT_EXPLOSION || source.type == DM1_EVENT_REMOVE_FLUXCAGE) &&
+                THING_GET_TYPE(thing) == THING_TYPE_EXPLOSION && THING_GET_INDEX(thing) == (unsigned)i) {
+                if (source.map_time != DM1_MAP_TIME_MAKE(payload.mapIndex, payload.fireAtTick) ||
+                    source.b_mapX != payload.mapX || source.b_mapY != payload.mapY ||
+                    payload.aux0 < 0 || payload.aux0 >= EXPLOSION_LIST_CAPACITY ||
+                    !world->explosions.entries[payload.aux0].reserved0) return 0;
+                if (source.type == DM1_EVENT_EXPLOSION) {
+                    unsigned short actual; unsigned char priority;
+                    if (payload.kind != TIMELINE_EVENT_EXPLOSION_ADVANCE ||
+                        !dm1_v1_c25_owner_receipt_unpack_pc34(payload.aux4, &actual, &priority) ||
+                        actual != thing || priority != source.priority ||
+                        !orch_c25_event_source_bound_compat(world, &payload)) return 0;
+                } else if (payload.kind != TIMELINE_EVENT_REMOVE_FLUXCAGE ||
+                    source.priority || payload.aux2 != thing) return 0;
+                ++matches;
+            }
+            ++physical;
+        }
+        if (matches != 1) return 0;
+    }
+    return 1;
+}
+
+struct DM1_PC34_C13Sound {
+    struct GameWorld_Compat* world;
+    struct TickResult_Compat* result;
+    const DM1RuntimeContext_Compat* context;
+    int map, x, y;
+};
+static int DM1_PC34_C13PrelinkSound(void* user)
+{
+    struct DM1_PC34_C13Sound* sound = user;
+    return F0064_ORCH_RequestSourceSoundWithContext_Compat(sound->world,
+        DM1_SND_SPELL, 1, sound->map, sound->x, sound->y,
+        sound->result, sound->context);
+}
+
+static int DM1_PC34_C13Dispatch(struct GameWorld_Compat* world,
+    const struct DM1_Event_V1* source, const struct TimelineEvent_Compat* event,
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* context)
+{
+    struct DM1_Event_V1 nextSource;
+    struct TimelineEvent_Compat next;
+    unsigned short bones;
+    uint32_t delay;
+    int found;
+    if (!context || !context->DM1_PC34_C13ProfileBound ||
+        !context->sourceSoundRuntime || !context->sourceSoundRuntime->request ||
+        world->dm1RebirthBonesPolicy != DM1_REBIRTH_BONES_RECLAIM ||
+        !DM1_PC34_C13SourceMatches(world, source, event)) return 0;
+    if (source->c_effect == 0) {
+        if (!DM1_PC34_C13Revive(world, source->priority)) return 0;
+        emit(result, EMIT_DM1_PC34_C13_REVIVED, source->priority, 0, 0, 0);
+        return 1;
+    }
+    if (source->c_effect == 2) {
+        struct ExplosionCreateInput_Compat input = {0};
+        struct DM1_PC34_C13Sound sound = {world, result, context,
+            event->mapIndex, event->mapX, event->mapY};
+        int freeC15 = 0;
+        if (!DM1_PC34_C13C15PoolState(world, &freeC15)) return 0;
+        /* F0166 cannot reclaim C15; genuine raw exhaustion alone skips
+         * F0213. Runtime32/native EVENT pressure remains a hard failure. */
+        if (freeC15) {
+            input.explosionType = C100_EXPLOSION_REBIRTH_STEP1;
+            input.mapIndex = event->mapIndex; input.mapX = event->mapX; input.mapY = event->mapY;
+            input.cell = event->cell; input.currentTick = (int)world->gameTick;
+            input.ownerKind = -1; input.ownerIndex = source->priority; input.creatorProjectileSlot = -1;
+            if (!orch_create_source_explosion_prelink_compat(world, &input,
+                    event->cell, DM1_PC34_C13PrelinkSound, &sound, NULL)) return 0;
+        }
+        delay = 5;
+    } else {
+        found = DM1_PC34_C13FindBones(world, event, &bones, THING_NONE);
+        if (found < 0) return 0;
+        if (!found) return 1;
+        if (!orch_unlink_thing_from_square_compat(world, event->mapIndex,
+                event->mapX, event->mapY, bones) ||
+            !orch_set_next_thing_compat(world->things, bones, THING_NONE)) return 0;
+        delay = 1;
+    }
+    /* F0255 modifies its copied EVENT, not GameTime, and F0238 allocates
+     * normally after the pop. Any committed prior source effects remain
+     * visible if this final insertion fails; the caller latches a fault. */
+    if (event->fireAtTick > 0x00ffffffu - delay) return 0;
+    nextSource = *source; next = *event;
+    nextSource.map_time += delay; --nextSource.c_effect;
+    next.fireAtTick += delay; --next.aux1;
+    return DM1_PC34_C13Publish(world, &nextSource, &next);
 }
 
 struct OrchFuseHnmSoundPc34 {
@@ -20788,7 +21047,8 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
         if (world->pc34QueuedProjectileImpacts[owner].phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) return 0;
     if (world->pc34NativeDispatchActive) return 0;
     if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
-        !orch_moved_fluxcages_admissible_pc34(world)) {
+        (!orch_moved_fluxcages_admissible_pc34(world) || !DM1_PC34_C12_Validate(world) ||
+         !DM1_PC34_C13Census(world))) {
         world->pc34NativeTimelineFault = 1;
         return -1;
     }
@@ -20809,6 +21069,16 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                 !orch_native_door_square_bindings_pc34(world) ||
                 !F0735_TIMELINE_NativePeek_Compat(&world->timeline, &physical, &source, &peek) ||
                 peek.fireAtTick > world->gameTick) break;
+            if (!DM1_PC34_C13Census(world) ||
+                (peek.kind == TIMELINE_EVENT_VI_ALTAR_REBIRTH &&
+                 (!context || !context->DM1_PC34_C13ProfileBound ||
+                  !context->sourceSoundRuntime || !context->sourceSoundRuntime->request ||
+                  world->dm1RebirthBonesPolicy != DM1_REBIRTH_BONES_RECLAIM ||
+                  (source.c_effect == 0 && (!result || result->emissionCount < 0 ||
+                   result->emissionCount >= TICK_EMISSION_CAPACITY))))) {
+                world->pc34NativeTimelineFault = 1;
+                return -1;
+            }
             if (peek.kind == TIMELINE_EVENT_PROJECTILE_MOVE &&
                 (!context || !context->projectileSourceProfileBound ||
                  context->projectileSourceProfile != DM1_F0216_SOURCE_PC34)) break;
@@ -20819,6 +21089,15 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                  * orphan/cloning corruption (TIMELINE.C:1444,1906-1916).
                  * Do not claim that corrupted graph is representable here:
                  * terminal unsupported transition BEFORE F0239/F0736. */
+                world->pc34NativeTimelineFault = 1;
+                return -1;
+            }
+            /* Validate before F0239 frees the exact owner. Canonical hide
+             * cannot be silently discarded through a full emission ledger. */
+            if (!DM1_PC34_C12_Validate(world) ||
+                (source.type == DM1_EVENT_HIDE_DAMAGE_RECEIVED &&
+                 (!result || result->emissionCount < 0 ||
+                  result->emissionCount >= TICK_EMISSION_CAPACITY))) {
                 world->pc34NativeTimelineFault = 1;
                 return -1;
             }
@@ -21090,6 +21369,11 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
             }
             break;
         case TIMELINE_EVENT_VI_ALTAR_REBIRTH:
+            if (native) {
+                handlerSucceeded = DM1_PC34_C13Dispatch(world, &source, &ev, result, context);
+                if (!handlerSucceeded) world->pc34NativeTimelineFault = 1;
+                break;
+            }
             /* ReDMCSB TIMELINE.C F0255 owns the C13 rebirth state machine
              * for live play.  An F0435-admitted C13 record is an external
              * receipt: the handoff boundary must not synthesize a rebirth
@@ -21183,6 +21467,15 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
              * clear the source damage indicator in M11 and do not route its
              * undefined B/C union bytes through spell-status lifecycle. */
             if (ev.aux0 == DM1_EVENT_HIDE_DAMAGE_RECEIVED) {
+                if (native) {
+                    if (!DM1_PC34_C12_Consume(world, physical, &source, &ev)) {
+                        world->pc34NativeTimelineFault = 1;
+                        handlerSucceeded = 0;
+                        break;
+                    }
+                    emit(result, EMIT_CHAMPION_DAMAGE_HIDDEN, ev.aux4, 0, 0, 0);
+                    break;
+                }
                 if (ev.aux4 >= 0 && ev.aux4 < CHAMPION_MAX_PARTY &&
                     world->party.champions[ev.aux4].present) {
                     emit(result, EMIT_CHAMPION_DAMAGE_HIDDEN,
@@ -21501,7 +21794,8 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
         case TIMELINE_EVENT_EXPLOSION_ADVANCE:
             /* ReDMCSB PROJEXPL.C F0220: event 25 advances or removes one
              * explosion and reschedules persistent clouds/smoke. */
-            (void)orch_handle_explosion_advance_event_compat(world, &ev, result);
+            handlerSucceeded = orch_handle_explosion_advance_event_compat(world, &ev, result);
+            if (native && !handlerSucceeded) world->pc34NativeTimelineFault = 1;
             break;
         default:
             /* v1 accepts these events as a no-op state-advance: the
@@ -21567,13 +21861,94 @@ int F0887_ORCH_DispatchTimelineEvents_Compat(
     return F0887_ORCH_DispatchTimelineEventsWithContext_Compat(world, result, NULL);
 }
 
+/* Admit the bounded host output ledger before native F0320 commits HP or
+ * C12. This is a fail-closed port limit, not source pressure-capacity parity:
+ * original F0320 draws immediately instead of buffering 128 emissions. */
+static int orch_native_pending_damage_output_admissible_pc34(
+    const struct GameWorld_Compat *world,const struct TickResult_Compat *result)
+{
+    int total[CHAMPION_MAX_PARTY],required=0;
+    for(int hero=0;hero<CHAMPION_MAX_PARTY;hero++) {
+        total[hero]=world->pendingChampionCombat[hero].damageApplied;
+        if(total[hero]<0 || (total[hero]>0 &&
+           (hero>=world->party.championCount || !world->party.champions[hero].present ||
+            world->pendingChampionCombat[hero].poisonAttackPending<0)))return 0;
+    }
+    if(world->pendingCombat.damageApplied<0)return 0;
+    if(world->pendingCombat.damageApplied>0) {
+        int hero=world->party.activeChampionIndex;
+        (void)orch_read_pending_damage_receipt_compat(
+            world->pendingCombatTargetReceipt,&hero,NULL);
+        if(hero<0||hero>=world->party.championCount||hero>=CHAMPION_MAX_PARTY||
+           !world->party.champions[hero].present||world->pendingCombat.poisonAttackPending<0||
+           world->pendingChampionCombat[hero].poisonAttackPending<0||
+           total[hero]>INT_MAX-world->pendingCombat.damageApplied||
+           world->pendingChampionCombat[hero].poisonAttackPending>
+               INT_MAX-world->pendingCombat.poisonAttackPending)return 0;
+        total[hero]+=world->pendingCombat.damageApplied;
+    }
+    for(int hero=0;hero<CHAMPION_MAX_PARTY;hero++) {
+        unsigned hp=world->party.champions[hero].hp.current;
+        /* F0320:1724-1727 clears damage to an already dead champion
+         * without scheduling C12 or drawing another damage/down result. */
+        if(total[hero]>0&&world->party.champions[hero].present&&hp>0)
+            required+=1+((unsigned)total[hero]>=hp);
+    }
+    if(!required)return 1;
+    return result&&result->emissionCount>=0&&result->emissionCount<=TICK_EMISSION_CAPACITY&&
+        required<=TICK_EMISSION_CAPACITY-result->emissionCount;
+}
+
 void F0889_ORCH_ApplyPendingDamage_Compat(
     struct GameWorld_Compat* world,
     struct TickResult_Compat* result)
 {
     int i, alive = 0;
     if (!world) return;
-    (void)result;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        if (world->pc34NativeTimelineFault) return;
+        if (!DM1_PC34_C12_Validate(world) ||
+            !orch_native_pending_damage_output_admissible_pc34(world,result)) {
+            world->pc34NativeTimelineFault = 1;
+            return;
+        }
+        /* Native F0320 consumes one F0321 total per champion, not one
+         * primary hit followed by a second compatibility hit. Aggregate
+         * the old single-result adapter before any HP/C12 publication:
+         * combined lethal damage must never first allocate a new C12. */
+        if (world->pendingCombat.damageApplied > 0) {
+            int hero = world->party.activeChampionIndex;
+            struct CombatResult_Compat merged;
+            (void)orch_read_pending_damage_receipt_compat(
+                world->pendingCombatTargetReceipt, &hero, NULL);
+            if (hero < 0 || hero >= world->party.championCount ||
+                hero >= CHAMPION_MAX_PARTY || !world->party.champions[hero].present ||
+                world->pendingChampionCombat[hero].damageApplied < 0 ||
+                world->pendingChampionCombat[hero].poisonAttackPending < 0 ||
+                world->pendingCombat.poisonAttackPending < 0 ||
+                world->pendingChampionCombat[hero].damageApplied >
+                    INT_MAX - world->pendingCombat.damageApplied ||
+                world->pendingChampionCombat[hero].poisonAttackPending >
+                    INT_MAX - world->pendingCombat.poisonAttackPending) {
+                world->pc34NativeTimelineFault = 1;
+                return;
+            }
+            merged = world->pendingChampionCombat[hero];
+            if (merged.damageApplied == 0)
+                world->pendingChampionCombatTargetReceipt[hero] =
+                    world->pendingCombatTargetReceipt;
+            /* The legacy adapter's damage emission was audible. */
+            world->pendingChampionCombatTargetReceipt[hero] &=
+                ~ORCH_PENDING_DAMAGE_NO_SOUND_PC34;
+            merged.damageApplied += world->pendingCombat.damageApplied;
+            merged.poisonAttackPending += world->pendingCombat.poisonAttackPending;
+            merged.woundMaskAdded |= world->pendingCombat.woundMaskAdded;
+            merged.outcome = world->pendingCombat.outcome;
+            world->pendingChampionCombat[hero] = merged;
+            memset(&world->pendingCombat, 0, sizeof(world->pendingCombat));
+            world->pendingCombatTargetReceipt = 0;
+        }
+    }
     /* ReDMCSB CHAMPION.C F0320:1720-1727 loops over all champions after
      * the timeline pass. Each entry is a total of every F0321 call made
      * during this tick, with wounds ORed before HP is reduced. */
@@ -21584,13 +21959,24 @@ void F0889_ORCH_ApplyPendingDamage_Compat(
         if (pending->damageApplied <= 0) continue;
         (void)orch_read_pending_damage_receipt_compat(
             world->pendingChampionCombatTargetReceipt[i], NULL, &targetCell);
-        if (world->party.champions[i].present) {
+        if (world->party.champions[i].present &&
+            (!F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) ||
+             world->party.champions[i].hp.current>0)) {
             int hpBefore = world->party.champions[i].hp.current;
             F0737_COMBAT_ApplyDamageToChampion_Compat(
                 pending, &world->party.champions[i], &killed);
             if (pending->poisonAttackPending > 0) {
                 world->party.champions[i].poisonDose +=
                     (unsigned short)pending->poisonAttackPending;
+            }
+            /* F0320:1780-1793 is still at open source T here. Failure
+             * after HP mutation is terminal; never fabricate a rollback or
+             * continue remaining champions, presentation, or GameTime. */
+            if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+                hpBefore > 0 && !killed &&
+                !DM1_PC34_C12_Schedule(world, i)) {
+                world->pc34NativeTimelineFault = 1;
+                return;
             }
             emit(result,
                  world->pendingChampionCombatTargetReceipt[i] & ORCH_PENDING_DAMAGE_NO_SOUND_PC34
@@ -21643,6 +22029,12 @@ void F0889_ORCH_ApplyPendingDamage_Compat(
             if (world->pendingCombat.poisonAttackPending > 0) {
                 world->party.champions[idx].poisonDose +=
                     (unsigned short)world->pendingCombat.poisonAttackPending;
+            }
+            if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+                hpBefore > 0 && !killed &&
+                !DM1_PC34_C12_Schedule(world, idx)) {
+                world->pc34NativeTimelineFault = 1;
+                return;
             }
             emit(result, EMIT_CHAMPION_DAMAGED, idx, targetCell,
                  world->pendingCombat.damageApplied,
@@ -21781,6 +22173,8 @@ int F0884_ORCH_EndSourceInputPhaseWithContext_Compat(
 
     /* Step 4: apply pending damage */
     F0889_ORCH_ApplyPendingDamage_Compat(world, outResult);
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+        world->pc34NativeTimelineFault) return ORCH_FAIL;
     /* F0320 calls F0319 before GameTime++. Its inventory/bones drops
      * can enqueue F0272 events at this same T, but F0261 has finished:
      * never redispatch those newly created events in this End. */
