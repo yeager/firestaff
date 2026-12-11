@@ -1,5 +1,11 @@
 # PC34 prisoner contact and antivenin
 
+Historical 2026-12-07 original-media route evidence using ordinary compact
+M11. References to original source functions and native object ownership
+below do not establish physical EVENT/C4 backend coverage. Physical native
+F0323 cancellation and a fresh current-source campaign remain open; see
+[TODO-dm1](../../TODO-dm1.md).
+
 The original-data continuation passes the native prisoner release and takes
 real sight contact from `(0,4,S)` without trying to walk through the Worm at
 `(0,5)`. An empty floor beyond that occupied neck is visited only when the
@@ -14,15 +20,17 @@ hand and flask owners are restored through inventory input; no cooldown or
 resource state is supplied by the test.
 
 After actual Worm34 ATTACK sight contact at T26128, IAIDO drinks the prepared
-antivenin through the inventory mouth. Native F0323 cancels both of his C75
-chains. HP33 is unchanged; other recipients' poison counts, tick and RNG
-are preserved. The same original flask becomes empty type20 and returns to
-WUUF with one owner. The existing poison-event census checks the result.
+antivenin through the inventory mouth. The existing compact-queue F0323 path
+cancels both of his C75 chains. HP33 is unchanged; other recipients' poison
+counts, tick and RNG are preserved. The same original flask becomes empty
+type20 and returns to WUUF with one owner. The existing poison-event census
+checks the result.
 This verifies an existing engine feature on original data; it adds no engine
 code or missing-function claim against ReDMCSB.
 
 Source: MENU.C:44-49,72 and F0399/F0411/F0412 own the rune costs and spell;
-PANEL.C F0349:1872-1873 calls CHAMPION.C F0323:1970-1988 for native unpoison.
+PANEL.C F0349:1872-1873 calls CHAMPION.C F0323:1970-1988 for source-defined
+unpoisoning.
 
 ## Preceding ring frontier
 
