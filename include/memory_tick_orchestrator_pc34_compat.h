@@ -355,6 +355,19 @@ struct DM1ProjectileEventReceiptPc34_Compat {
     struct ProjectileInstance_Compat acceptedLive;
     unsigned char acceptedRaw[8];
 };
+/* Observed F0249 BUG0_23 transport authority, valid only while its exact
+ * queued C24 still exists. C24 EVENT/live remain frozen at the old square.
+ * This is native runtime provenance, not an original/legacy save field. */
+struct DM1MovedFluxcageTransportPc34_Compat {
+    int32_t active;
+    int32_t physicalSlot;
+    struct DM1_Event_V1 sourceEvent;
+    struct TimelineEvent_Compat eventPayload;
+    struct ExplosionInstance_Compat frozenLive;
+    unsigned short floorThing;
+    int32_t floorMapIndex, floorMapX, floorMapY;
+    uint32_t transportCount, firstTransportTick, lastTransportTick;
+};
 struct GameWorld_Compat {
     /* ---- Orchestrator scalars (mirror GAMELOOP.C globals) ---- */
     /* Public boundary: GameTime of the OPEN F0380 input phase. */
@@ -364,6 +377,8 @@ struct GameWorld_Compat {
      * is the admitted runtime projection, not a claim about all editions. */
     struct DM1ProjectileEventReceiptPc34_Compat pc34QueuedProjectileImpacts[PROJECTILE_LIST_CAPACITY];
     int32_t pc34NativeTimelineFault; /* terminal native handler failure; no legacy fallback */
+    int32_t pc34NativeDispatchActive; /* synchronous F0261 scope, never a save field */
+    struct DM1MovedFluxcageTransportPc34_Compat pc34MovedFluxcages[EXPLOSION_LIST_CAPACITY];
     int32_t  partyDead;
     int32_t  gameWon;
     int32_t  partyMapIndex;
@@ -1095,6 +1110,18 @@ int F0890h_ORCH_AdmitF0219Reschedule_Compat(
  * their dedicated F0219 admission/publication path instead. */
 int F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
     struct GameWorld_Compat* world,
+    const struct TimelineEvent_Compat* event);
+/* Read-only source-phase boundary check before frontend side effects.
+ * Native worlds require stable current owners and coherent supported EVENT
+ * bindings; this neither reserves events nor changes a failure into success. */
+int F0884_ORCH_SourceInputBoundaryReady_Compat(
+    const struct GameWorld_Compat* world);
+
+/* Read-only native door/square admission through the same staging/census
+ * as F0890i. No reservation survives this call; actual publication must
+ * still be checked after synchronous source sound/UI work. */
+int F0890k_ORCH_PreviewNativeDoorSquareSchedule_Compat(
+    const struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* event);
 /* Commit a staged queue edit that preserves the exact C49 event multiset.
  * This is for non-projectile removals/compactions; it cannot create, delete,

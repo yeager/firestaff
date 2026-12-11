@@ -65,6 +65,10 @@ material in ignored local storage; cite it without publishing original assets.
 Record source ambiguities, historical bugs and proposed corrections separately
 in the [ReDMCSB report](../reference/REDMCSB_MISSING_SOURCE_PATCH_REPORT.md).
 Do not silently replace unverified historical behavior with a preferred rule.
+The [pcrecomp assessment](../reference/pcrecomp_dm1_assessment.md) records a
+pinned, exercised synthetic DOS/MZ analysis path and the remaining boundary
+to original-program evidence. Tool output is not a substitute for an
+authenticated edition or an observed execution trace.
 
 ## 3. Build public source and discover the actual tests
 
@@ -93,6 +97,16 @@ for builds and at most `-j2` for tests. Use a task directory or `/dev/shm`, neve
 `/tmp`. CMake may discover already-present private data; do not populate that
 location by transferring original media. A missing conditional target is a
 recorded coverage gap, not a reason to synthesize its missing corpus.
+
+After transferring a changed snapshot into an existing build tree, verify
+the destination source hashes and that the changed translation units really
+recompile. Preserving a source timestamp can leave it older than an object
+built from an earlier snapshot, especially when an edit happened while that
+earlier build was running. A successful incremental build can then reuse stale
+code. Give transferred changes fresh destination timestamps, invalidate their
+affected objects, or use a clean build. Keep each build's source snapshot
+stable and record its manifest; matching source files alone do not prove the
+executable contains them.
 
 Discover names, commands, labels and registered environment before execution:
 

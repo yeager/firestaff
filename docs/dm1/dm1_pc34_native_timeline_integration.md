@@ -283,8 +283,9 @@ F0212 projectile births, sparse slots, half-distance timing, opaque-byte
 preservation and atomic rejection. Native F0212 publishes C48/C49 and binds
 the returned physical slot to raw and decoded C14; its regression covers
 LIFO reuse, four-bit StepEnergy, full-pool rejection and link rollback.
-These are component proofs; native F0219 continuation and in-flight dispatch
-remain incomplete. Migrate every remaining direct producer and map each
+Native F0219 continuation, in-flight dispatch and still-queued F0218 impacts
+also have constructed runtime coverage. Ordinary M11 admission remains open.
+Migrate every remaining direct producer and map each
 admitted source type and its
 actual priority, including C11/C20/status events, rather than extending only
 the current C25/C49/square/reaction ordering subset.
@@ -295,6 +296,34 @@ That is a source-controlled load transition, not permission to rebuild live
 LIFO history after an arbitrary compact-queue conversion. Deferred save
 integration must bind the actual source capacity and explicit load boundary
 before applying F0651; the generic helper wire alone does not provide them.
+
+### Transported C24 is a separate historical state
+
+ReDMCSB 2021 `TIMELINE.C F0249:1420–1452` repairs an existing C14 EVENT at
+its physical `EventIndex` and scans physical C25 records matching the old
+explosion THING. It does not repair C24. Source BUG0_23 at line 1446 describes
+the resulting moved Fluxcage with a removal EVENT still naming the old square.
+Changing that EVENT into C25, relocating its original coordinates, or accepting
+an arbitrary C15 found elsewhere would replace the source contract.
+
+A transported C24 therefore needs durable provenance from the actual admitted
+F0267 transition: the exact queued C24, frozen runtime receipt and the verified
+new C15 floor owner. A one-call exception is insufficient: the next transport,
+world hash or ownership census must still admit that authenticated pending
+state. Repeated transport must extend the same proven history, and reused
+physical EVENT/C15 slots must not inherit its authority. Such provenance must
+follow by-value clones, participate in native hashes and reject legacy wire
+export that cannot represent it.
+
+Pending-state admission does not resolve expiry parity. At
+`TIMELINE.C F0261:1906–1916`, the source tries to unlink at the old coordinates
+and then writes C15.Next=FFFF even if the moved record was not found there.
+BUG0_23 documents the resulting persistent floor link, orphaned objects and
+cloning after reuse. Those historical graph states need their own bounded,
+source-backed representation and original-program verification. A terminal
+native fault before consuming such an unsupported expiry is a stated coverage
+gap, not source expiry behavior or a repair policy. Keep ordinary native boot
+disabled until all required producers and consumers are admitted.
 
 ## In-flight projectile ownership
 
@@ -358,18 +387,43 @@ sounds are mode1 requests, not additional C20 events. See ReDMCSB 2021
 Subsequent F0180 loaded-chain, F0209 attack fanout and F0401 frightened
 transitions now use private native physical insertion and pass constructed
 runtime tests. This does not make all subsequent group/event activity ready.
-The generic `F0890i_ORCH_ScheduleEventWithC14Rebase_Compat` still calls F0721,
-which rejects native queues. Its live door/square C01/C02/C05-C10, C13,
-C24, C60/C61/C65 and C70/status callers therefore need explicit source-event
-packing and ownership rules. C11, C20, C25 and C48/C49 component bridges do
-not provide a generic conversion for those families. C12's source producer
-and in-place replacement semantics also require an explicit runtime audit.
+`F0890i_ORCH_ScheduleEventWithC14Rebase_Compat` now stages native
+C01/C02/C05–C10 through explicit source packing and physical insertion.
+Door/square continuations, F0190 group-death cleanup and pending C14/C25
+transport have constructed runtime coverage. M11 sensor/door producers
+preview admission before audible/OnceOnly effects and check the actual
+publication afterward; preview does not reserve a slot or make a later
+failure impossible. Public native input and clocks reject unfinished/faulted
+dispatch before frontend mutation.
+
+C12/C13, fresh C24, C60/C61/C65 and C70/status producers and consumers still
+need their own source fields and ownership rules. Pending C24 transport
+provenance is not native M11 C24 producer integration or historical expiry
+parity. The generic adapter does not invent a conversion for these families.
 
 Consumers also need source-controlled removal and replacement: for example,
 `m11_unpoison_champion_f0323` still compacts C75 payloads, and
 `m11_source_frame_timeline_prelude` dispatches C13 through a separate prelude
 rather than the actual native heap root. Audit remaining activeCount-indexed
 scans; preserve each original F0236 update versus F0237/F0238 replacement.
+
+For C12, `CHAMPION.C F0320:1780–1793` runs after timeline dispatch and before
+GameTime increments. First nonlethal damage allocates a C12 at T+5 with the
+champion as priority; further damage updates that same physical EVENT with
+F0236 and preserves its unused B/C bytes. M11's post-End damage-emission
+callback is too late to produce this EVENT. F0254 clears the source owner
+even for a dead champion, and native flash lifetime must follow that EVENT,
+not the existing animation-frame countdown. A source-shaped panel helper
+alone does not provide production C12 ownership.
+
+For C13, `CLIKVIEW.C F0374:173–186` drops real bones before publishing
+T+1/step2. `TIMELINE.C F0255:1660–1699` creates the source C15 rebirth effect,
+re-adds the copied EVENT at originalTime+5/step1, reclaims matching bones and
+re-adds at originalTime+1/step0 before F0283 revival. Replace the compact
+prelude's reverse scan and no-op general consumer with actual heap-root
+dispatch. Successor allocation must follow F0238 after the current pop;
+do not force the old slot, use current GameTime for overdue continuations,
+or substitute a runtime-only explosion without C15/C25 ownership.
 
 Before enabling ordinary boot, pass the profile authenticated from the
 graphics bytes actually consumed into both F0882 load paths, reserve the

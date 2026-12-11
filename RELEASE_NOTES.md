@@ -2,6 +2,18 @@
 
 ## User-facing changes
 
+- `PC34 door and square timeline`: preserve physical EVENT ownership and
+  source continuation fields across doors, sensors, teleporter transport and
+  group-death cleanup. Reject native frontend reentry and stop failed sensor
+  publication. Fifty selected regressions pass; ordinary M11 remains compact.
+  Moved Fluxcage expiry and complete native campaign parity remain open.
+- `PC34 large floor piles`: remove F0249's64-object transport cutoff.
+  A70-object producer/consumer regression and cyclic-chain rejection pass,
+  including ASan/UBSan. Pending original-media campaign revalidation is
+  recorded separately from these component results.
+- `DM1 closing doors`: use the actual door's vertical flag and the source
+  obstruction delay; retain an empty party's positional obstruction.
+
 - `Testing documentation`: document the campaign verification procedure for
   DM1, CSB and DM2, with reproducible commands, evidence requirements and
   resource-assist boundaries. Replace obsolete DM2 test instructions.

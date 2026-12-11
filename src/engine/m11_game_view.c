@@ -22503,6 +22503,45 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
                                              int actionIndex,
                                              int actingChampionIndex,
                                              int deferPhaseEnd);
+/* Native F0261 and queued F0218 transitions are synchronous source scopes.
+ * Public input must not mutate frontend state before the core rejects them.
+ * The core query is read-only and also rejects inconsistent future owners. */
+static int m11_native_input_blocked(const M11_GameViewState* state)
+{
+    return state && F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
+        !F0884_ORCH_SourceInputBoundaryReady_Compat(&state->world);
+}
+
+static int m11_native_command_failed(M11_GameViewState* state, const char* label)
+{
+    if (!state || !F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) ||
+        !state->world.pc34NativeTimelineFault) return 0;
+    m11_set_status(state, label, "TICK REJECTED");
+    return 1;
+}
+
+/* A zero End result can also be the legitimate death/victory handoff.
+ * Keep those emissions, but never run another command tail after a fault.
+ * Reentrant source callbacks return silently without changing UI/status. */
+static int m11_native_phase_rejected(M11_GameViewState* state,
+    int phaseEnded, const char* label)
+{
+    if (!state || !F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) return 0;
+    if (m11_native_command_failed(state, label)) return 1;
+    if (state->world.pc34NativeDispatchActive ||
+        state->world.pc34CurrentProjectileEvent.phase != DM1_CURRENT_PROJECTILE_EVENT_NONE)
+        return 1;
+    for (int owner = 0; owner < PROJECTILE_LIST_CAPACITY; ++owner)
+        if (state->world.pc34QueuedProjectileImpacts[owner].phase != DM1_CURRENT_PROJECTILE_EVENT_NONE)
+            return 1;
+    if (!phaseEnded && !state->partyDead && !state->world.partyDead &&
+        !state->gameWon && !state->world.gameWon) {
+        state->world.pc34NativeTimelineFault = 1;
+        return m11_native_command_failed(state, label);
+    }
+    return 0;
+}
+
 static int m11_end_source_input_phase(M11_GameViewState* state);
 static M11_GameInputResult m11_advance_native_f0446_pc34(
     M11_GameViewState* state, uint32_t elapsedMs);
@@ -22914,6 +22953,45 @@ static void m11_request_iigs_sensor_receipt_sounds(
     }
 }
 
+/* Preflight only the native queue. Source sound/OnceOnly effects still
+ * precede the actual F0268 commit, as MOVESENS.C F0276/F0272 require. */
+static int m11_native_door_square_admission(
+    M11_GameViewState* state, const struct TimelineEvent_Compat* event)
+{
+    if (!state) return 0;
+    if (!F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) return 1;
+    if (!F0890k_ORCH_PreviewNativeDoorSquareSchedule_Compat(&state->world, event)) {
+        state->world.pc34NativeTimelineFault = 1;
+        return 0;
+    }
+    return 1;
+}
+
+
+/* Build the source F0268 receipt before any audible/OnceOnly side effect.
+ * Do not allow signed delay addition to wrap into an apparently valid tick. */
+static int m11_native_remote_sensor_event(M11_GameViewState* state,
+    const struct SensorEffect_Compat* effect, struct TimelineEvent_Compat* event)
+{
+    unsigned char square;
+    int element, type;
+    int map = effect->destMapIndex >= 0 ? effect->destMapIndex : state->world.party.mapIndex;
+    if (effect->delayTicks < 0 || state->world.gameTick > UINT32_C(0x00ffffff) ||
+        (uint32_t)effect->delayTicks > UINT32_C(0x00ffffff) - state->world.gameTick ||
+        !m11_get_square_byte(&state->world, map, effect->destMapX, effect->destMapY, &square)) return 0;
+    element = (square & DUNGEON_SQUARE_MASK_TYPE) >> 5;
+    type = F0727_SENSOR_SquareTypeToEventType_Compat(element);
+    if (type <= 0 || !state->world.dungeon) return 0;
+    memset(event, 0, sizeof(*event));
+    event->kind = TIMELINE_EVENT_SQUARE_STATE;
+    event->fireAtTick = state->world.gameTick + (uint32_t)effect->delayTicks;
+    event->mapIndex = map; event->mapX = effect->destMapX; event->mapY = effect->destMapY;
+    event->cell = element == DUNGEON_ELEMENT_WALL ? effect->destCell : 0;
+    event->aux0 = type; event->aux1 = effect->textIndex;
+    return DM1_V1_F0268_EventPriority_Compat(effect->textIndex,
+        state->world.dungeon->dm1SensorF0268PriorityByEffect, &event->aux4);
+}
+
 static void m11_apply_sensor_effects_with_listener(
     M11_GameViewState* state,
     struct SensorEffectList_Compat* effects,
@@ -22921,6 +22999,8 @@ static void m11_apply_sensor_effects_with_listener(
     const struct SensorEffect_Compat* lastLocalEffect = NULL;
     int i;
     if (!state || !effects || !listener || effects->count <= 0) return;
+    const int native = F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline);
+    if (native && state->world.pc34NativeTimelineFault) return;
     m11_request_iigs_sensor_receipt_sounds(state, effects, listener);
 
     /* The source sensor pass runs with G0411 stable through dispatch. Snapshot
@@ -22930,6 +23010,7 @@ static void m11_apply_sensor_effects_with_listener(
 
     for (i = 0; i < effects->count && i < SENSOR_EFFECT_LIST_MAX_COUNT; ++i) {
         const struct SensorEffect_Compat* e = &effects->effects[i];
+        struct TimelineEvent_Compat nativeRemoteEvent;
 
         /* F0272:1191-1193 disables before the next F0276 enumeration.
          * A stale prebuilt receipt must not replay its sound/local/remote
@@ -22940,6 +23021,13 @@ static void m11_apply_sensor_effects_with_listener(
              e->sourceSensorIndex >= state->world.things->sensorCount ||
              state->world.things->sensors[e->sourceSensorIndex].sensorType ==
                  DM1_SENSOR_DISABLED)) continue;
+
+        if (native && e->kind == SENSOR_EFFECT_TOGGLE_REMOTE &&
+            (!m11_native_remote_sensor_event(state, e, &nativeRemoteEvent) ||
+             !m11_native_door_square_admission(state, &nativeRemoteEvent))) {
+            state->world.pc34NativeTimelineFault = 1;
+            return;
+        }
 
         /* MOVESENS.C F0276:1782-1789 requests C01 at the source square,
          * then F0272 disables the owner before local or remote dispatch. */
@@ -22971,6 +23059,14 @@ static void m11_apply_sensor_effects_with_listener(
         }
 
         case SENSOR_EFFECT_TOGGLE_REMOTE: {
+            if (native) {
+                if (!F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
+                        &state->world, &nativeRemoteEvent)) {
+                    state->world.pc34NativeTimelineFault = 1;
+                    return;
+                }
+                break;
+            }
             /* MOVESENS.C F0272:1194-1210 always hands remote effects
              * to F0268 at GameTime+Value, including zero. The next frame's
              * timeline phase owns F0242/F0251 occupancy and square changes. */
@@ -23090,6 +23186,7 @@ static void m11_apply_sensor_effects(M11_GameViewState* state,
 {
     if (!state) return;
     m11_apply_sensor_effects_with_listener(state, effects, &state->world.party);
+    if (m11_native_command_failed(state, "WAIT")) return;
 }
 
 /* ReDMCSB MOVESENS.C F0276 runs the floor sensor pass for object/group
@@ -23111,6 +23208,7 @@ static void m11_process_dm1_floor_thing_change(M11_GameViewState* state,
                 mapX == state->world.party.mapX && mapY == state->world.party.mapY,
             &effects)) {
         m11_apply_sensor_effects(state, &effects);
+        if (m11_native_command_failed(state, "WAIT")) return;
     }
 }
 
@@ -24891,6 +24989,7 @@ static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex)
                                                ((unsigned short)(champion->cell & 3) << 14)),
                                            state->world.party.mapX,
                                            state->world.party.mapY);
+        if (m11_native_command_failed(state, "WAIT")) return;
     }
 
     /* F0319 allocates an actual unused JUNK record; lack of one leaves the
@@ -24920,6 +25019,7 @@ static void m11_kill_champion_f0319(M11_GameViewState* state, int championIndex)
             (void)m11_drop_detached_thing_to_square(state, bones,
                                                state->world.party.mapX,
                                                state->world.party.mapY);
+            if (m11_native_command_failed(state, "WAIT")) return;
         }
     }
     champion->wounds = 0;
@@ -25353,6 +25453,7 @@ int M11_GameView_ProbeF0352PotionEyeDescription(
  * ================================================================ */
 
 int M11_GameView_PickupItem(M11_GameViewState* state) {
+    if (m11_native_input_blocked(state)) return 0;
     unsigned short item;
     struct ChampionState_Compat* champ;
     char itemName[48];
@@ -25446,6 +25547,7 @@ int M11_GameView_PickupItem(M11_GameViewState* state) {
     m11_process_dm1_floor_thing_change(state,
         state->world.party.mapIndex, state->world.party.mapX,
         state->world.party.mapY, item, 0);
+    if (m11_native_command_failed(state, "WAIT")) return 0;
     m11_get_source_item_name(state, state->world.things, item, itemName, sizeof(itemName));
     m11_log_event(state, M11_COLOR_LIGHT_GREEN, "T%u: HELD %s",
                   (unsigned int)state->world.gameTick, itemName);
@@ -25457,7 +25559,8 @@ int M11_GameView_PickupItem(M11_GameViewState* state) {
      * owner uses its own private helper and does not enter this function. */
     if (m11_is_dm1_source_kind(state->sourceKind)) {
         memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-        (void)m11_end_source_input_phase(state);
+        if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                "PICKUP")) return 0;
     }
     return 1;
 }
@@ -25549,6 +25652,7 @@ static int m11_drop_detached_thing_to_square(M11_GameViewState* state,
                 local.effects[0].textIndex = receipt->value;
                 local.effects[0].destCell = -1;
                 m11_apply_sensor_effects(state, &local);
+                if (m11_native_command_failed(state, "WAIT")) return 0;
             }
         }
         return 1;
@@ -25557,10 +25661,12 @@ static int m11_drop_detached_thing_to_square(M11_GameViewState* state,
             state->world.party.mapIndex, mapX, mapY, thing)) return 0;
     m11_process_dm1_floor_thing_change(state, state->world.party.mapIndex,
         mapX, mapY, thing, 1);
+    if (m11_native_command_failed(state, "WAIT")) return 0;
     return 1;
 }
 
 int M11_GameView_DropItem(M11_GameViewState* state) {
+    if (m11_native_input_blocked(state)) return 0;
     struct ChampionState_Compat* champ;
     unsigned short item = THING_NONE;
     int dropSlot = -1;
@@ -25604,6 +25710,9 @@ int M11_GameView_DropItem(M11_GameViewState* state) {
         if (!m11_drop_detached_thing_to_square(state, item,
                                          state->world.party.mapX,
                                          state->world.party.mapY)) {
+            /* Sensor failure may follow a committed source link. Do not
+             * duplicate that object by restoring its former hand/slot. */
+            if (m11_native_command_failed(state, "DROP")) return 0;
             m11_debug_trace_floor_drop(state, "mouse-hand", item,
                                        beforeHead, 0);
             (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, item);
@@ -25622,7 +25731,8 @@ int M11_GameView_DropItem(M11_GameViewState* state) {
         /* F0374:188 sets StopWaiting after successful object placement. */
         if (m11_is_dm1_source_kind(state->sourceKind)) {
             memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-            (void)m11_end_source_input_phase(state);
+            if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                    "DROP")) return 0;
         }
         return 1;
     }
@@ -25666,6 +25776,9 @@ int M11_GameView_DropItem(M11_GameViewState* state) {
         if (!m11_drop_detached_thing_to_square(state, item,
                                          state->world.party.mapX,
                                          state->world.party.mapY)) {
+            /* Sensor failure may follow a committed source link. Do not
+             * duplicate that object by restoring its former hand/slot. */
+            if (m11_native_command_failed(state, "DROP")) return 0;
             m11_debug_trace_floor_drop(state, "inventory", item,
                                        beforeHead, 0);
             /* Restore if chain operation fails */
@@ -25689,7 +25802,8 @@ int M11_GameView_DropItem(M11_GameViewState* state) {
     m11_refresh_hash(state);
     if (m11_is_dm1_source_kind(state->sourceKind)) {
         memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-        (void)m11_end_source_input_phase(state);
+        if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                "DROP")) return 0;
     }
     return 1;
 }
@@ -26693,6 +26807,7 @@ static int m11_csb_fmtowns_spell_table_contains(
 }
 
 int M11_GameView_CastSpell(M11_GameViewState* state) {
+    if (m11_native_input_blocked(state)) return 0;
     DM1_V1_SpellPanelStatePc34 panel =
         m11_dm1_spell_panel_state_pc34(state);
     struct ChampionState_Compat* champ;
@@ -27001,7 +27116,12 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
         if (F0884_ORCH_ApplySourceFrameCommand_Compat(
                 &state->world, &input, &state->lastTickResult) != ORCH_FAIL) {
             liveTickAccepted = 1;
-            (void)m11_end_source_input_phase(state);
+            if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                    "CAST")) return 0;
+        } else if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+            state->world.pc34NativeTimelineFault = 1;
+            (void)m11_native_command_failed(state, "CAST");
+            return 0;
         }
     }
     m11_log_event(state, M11_COLOR_GREEN, "T%u: %s CAST SPELL #%d (COST %d MANA)",
@@ -27272,6 +27392,7 @@ static void m11_check_party_death(M11_GameViewState* state) {
                           "T%u: %s HAS FALLEN!",
                           (unsigned int)state->world.gameTick, dName);
             m11_kill_champion_f0319(state, i);
+            if (m11_native_command_failed(state, "WAIT")) return;
         }
     }
     if (!anyAlive && state->world.party.championCount > 0) {
@@ -27911,6 +28032,7 @@ static int m11_drop_group_slot_possessions_f0188(
                 localEffects.effects[0].textIndex = receipt->value;
                 localEffects.effects[0].destCell = -1;
                 m11_apply_sensor_effects(state, &localEffects);
+                if (m11_native_command_failed(state, "WAIT")) return 0;
             }
         }
     }
@@ -28063,6 +28185,7 @@ static int m11_check_group_death_and_drop(
     if (dropApply.shouldDropGroupSlotPossessions) {
         (void)m11_drop_group_slot_possessions_f0188(
             state, g, dropApply.mapIndex, dropApply.mapX, dropApply.mapY);
+        if (m11_native_command_failed(state, "WAIT")) return 0;
     }
 
     {
@@ -28089,6 +28212,7 @@ static int m11_check_group_death_and_drop(
         m11_process_dm1_floor_thing_change(
             state, killedAllApply.mapIndex, killedAllApply.mapX,
             killedAllApply.mapY, killedAllApply.groupThing, 0);
+        if (m11_native_command_failed(state, "WAIT")) return 0;
     }
     if (killedAllApply.shouldClearGroupNext) {
         m11_set_raw_next_thing(state->world.things, killedAllApply.groupThing,
@@ -29950,8 +30074,9 @@ static void m11_process_emissions_only(M11_GameViewState* state,
 }
 
 void M11_GameView_ProcessTickEmissions(M11_GameViewState* state) {
-    if (!state) return;
+    if (!state || m11_native_input_blocked(state)) return;
     m11_process_emissions_only(state,&state->lastTickResult);
+    if (m11_native_command_failed(state, "WAIT")) return;
 
     /* V1 projectile cycle: after the M10 orchestrator has advanced
      * one tick and its emissions have been processed, step each live
@@ -29959,6 +30084,7 @@ void M11_GameView_ProcessTickEmissions(M11_GameViewState* state) {
      * instead of freezing at its spawn cell.  Runs exactly once per
      * orchestrator tick; no-op when no projectiles are live. */
     m11_advance_projectiles_v1(state, 0);
+    if (m11_native_command_failed(state, "WAIT")) return;
 
     /* V1 explosion cycle: after projectiles have stepped (and may have
      * spawned new first-frame explosions on impact), advance every
@@ -29968,6 +30094,7 @@ void M11_GameView_ProcessTickEmissions(M11_GameViewState* state) {
      * emit their damage action on the first advance and despawn the
      * slot) rather than leaving a single frozen burst frame. */
     m11_advance_explosions_v1(state);
+    if (m11_native_command_failed(state, "WAIT")) return;
     if (state->dm1IigsActive)
         (void)dm1_v1_iigs_audio_pending_flush(&state->dm1IigsPendingSounds,
             m11_iigs_play_pending,state);
@@ -37776,6 +37903,7 @@ static int m11_dm1_pc34_endgame_vblank_clock(
 
 M11_GameInputResult M11_GameView_AdvanceDm1Pc34EndgameClockMs(
     M11_GameViewState* state, uint32_t elapsedMs) {
+    if (m11_native_input_blocked(state)) return M11_GAME_INPUT_IGNORED;
     const uint64_t threshold = 1000u;
     uint64_t added, edges;
     M11_GameInputResult result = M11_GAME_INPUT_IGNORED;
@@ -37796,7 +37924,7 @@ M11_GameInputResult M11_GameView_AdvanceDm1Pc34EndgameClockMs(
     return result;
 }
 
-M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state) {
+static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* state) {
     int mouthRedraw;
     if (!state || !state->active || M11_GameView_IsPaused(state) ||
         (state->dm1IigsActive && state->dm1IigsFrozen)) {
@@ -38337,6 +38465,17 @@ M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state) {
     return M11_GAME_INPUT_REDRAW;
 }
 
+/* A nested source callback can reject after public ingress. Preserve its
+ * terminal native failure instead of translating a child FALSE to REDRAW. */
+M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
+{
+    M11_GameInputResult result;
+    if (m11_native_input_blocked(state)) return M11_GAME_INPUT_IGNORED;
+    result = m11_advance_idle_tick_unchecked(state);
+    if (m11_native_command_failed(state, "WAIT")) return M11_GAME_INPUT_IGNORED;
+    return result;
+}
+
 int M11_GameView_InputConsumesDm1V1SourceTick(const M11_GameViewState* state,
                                               M12_MenuInput input) {
     if (state && state->v1FoodCommandPending) return 0;
@@ -38453,6 +38592,7 @@ static void m11_publish_dm1_v1_movement_outcome(M11_GameViewState* state)
 static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
                                             const char* actionLabel,
                                             int elapsedWait) {
+    if (m11_native_input_blocked(state)) return 0;
     struct PartyState_Compat beforeParty;
     struct Dm1V1MovementPipelinePc34Compat beforePipeline;
     int pipelineProcessed;
@@ -38519,8 +38659,10 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
      * Source leave precedes destination enter before the shared End(T). */
     m11_apply_sensor_effects_with_listener(state,
         &state->lastDm1V1MovementPipelineResult.core.leaveEffects, &beforeParty);
+    if (m11_native_command_failed(state, "WAIT")) return 0;
     m11_apply_sensor_effects(state,
         &state->lastDm1V1MovementPipelineResult.core.enterEffects);
+    if (m11_native_command_failed(state, "WAIT")) return 0;
 
     if (state->dm1IigsActive) {
         /* Preserve the source loop's pending-sound flush in TickAnimation.
@@ -38640,7 +38782,8 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
     phaseEnded = elapsedWait ||
         state->lastDm1V1MovementPipelineResult.core.stopWaitingForPlayerInput;
     if (phaseEnded)
-        (void)m11_end_source_input_phase(state);
+        if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                actionLabel)) return 0;
     /* GAMELOOP.C:124-126 burns native hand torches after GameTime++. */
     if (state->dm1IigsActive) m11_dm1_refresh_carried_loads(state);
     if (state->dm1MusicSourceBound && state->dm1MusicOn) {
@@ -38858,7 +39001,7 @@ static int m11_end_source_input_phase(M11_GameViewState* state)
 {
     struct DM1RuntimeContext_Compat runtimeContext;
     int rc;
-    if (!state || !state->active) return 0;
+    if (!state || !state->active || m11_native_input_blocked(state)) return 0;
     m11_source_runtime_context(state, &runtimeContext);
     m11_publish_current_party_scents(state);
     /* C13 remains M11-owned. The shared cyclic boundary sees the final
@@ -38866,14 +39009,26 @@ static int m11_end_source_input_phase(M11_GameViewState* state)
     rc = F0884_ORCH_EndSourceInputPhaseWithContext_Compat(&state->world,
         &state->lastTickResult, m11_source_frame_timeline_prelude,
         m11_source_frame_after_pending_damage, state, &runtimeContext);
+    if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
+        (rc == ORCH_FAIL || state->world.pc34NativeTimelineFault ||
+         !F0884_ORCH_SourceInputBoundaryReady_Compat(&state->world))) {
+        state->world.pc34NativeTimelineFault = 1;
+        (void)m11_native_command_failed(state, "WAIT");
+        return 0;
+    }
+    /* ORCH_PARTY_DEAD / ORCH_GAME_WON still own their real terminal
+     * emissions. They are distinct from an incomplete native source phase. */
     M11_GameView_ProcessTickEmissions(state);
+    if (m11_native_command_failed(state, "WAIT")) return 0;
     m11_check_party_death(state);
+    if (m11_native_command_failed(state, "WAIT")) return 0;
     state->lastWorldHash = state->lastTickResult.worldHashPost;
     if (rc != ORCH_OK || state->partyDead || state->world.partyDead) return 0;
     DM1_V1_MovementPipeline_DecrementCooldownsPc34Compat(
         &state->dm1V1MovementPipeline);
     m11_decrement_action_disabled_ticks(state);
     m11_apply_champion_time_effects(state);
+    if (m11_native_command_failed(state, "WAIT")) return 0;
     m11_refresh_hash(state);
     state->lastTickResult.worldHashPost = state->lastWorldHash;
     return 1;
@@ -38966,6 +39121,7 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
                                              int actionIndex,
                                              int actingChampionIndex,
                                              int deferPhaseEnd) {
+    if (m11_native_input_blocked(state)) return 0;
     struct TickInput_Compat input;
     struct PartyState_Compat beforeParty;
     uint32_t beforeTick;
@@ -39035,6 +39191,8 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
                 oldCandidateMarkerCreatureIndex);
         }
         if (orchResult == ORCH_FAIL) {
+            if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline))
+                state->world.pc34NativeTimelineFault = 1;
             m11_set_status(state, actionLabel, "TICK REJECTED");
             return 0;
         }
@@ -39047,7 +39205,8 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
         M11_GameView_ProcessTickEmissions(state);
         return 1;
     }
-    (void)m11_end_source_input_phase(state);
+    if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+            actionLabel)) return 0;
     state->lastWorldHash = state->lastTickResult.worldHashPost;
 
     /* Process emissions into the message log (also sets gameWon/partyDead
@@ -42774,7 +42933,7 @@ static uint32_t m11_quit_guard_clock(const M11_GameViewState* state)
     return (uint32_t)state->world.gameTick;
 }
 
-M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state,
+static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                                              M12_MenuInput input) {
     if (state && (state->pauseReasons & M11_GAME_PAUSE_REASON_FOCUS))
         return M11_GAME_INPUT_IGNORED;
@@ -44379,6 +44538,17 @@ M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state,
     }
     return M11_GAME_INPUT_REDRAW;
 }
+
+/* A nested source callback can reject after public ingress. Preserve its
+ * terminal native failure instead of translating a child FALSE to REDRAW. */
+M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuInput input)
+{
+    M11_GameInputResult result;
+    if (m11_native_input_blocked(state)) return M11_GAME_INPUT_IGNORED;
+    result = m11_handle_input_unchecked(state, input);
+    if (m11_native_command_failed(state, "WAIT")) return M11_GAME_INPUT_IGNORED;
+    return result;
+}
 static int m11_object_icon_index_for_thing(const M11_GameViewState* state, const struct DungeonThings_Compat* things, unsigned short thing);
 
 static int m11_process_v1_mouth_click(M11_GameViewState* state);
@@ -45179,6 +45349,7 @@ static int m11_start_i34e_food_command(M11_GameViewState* state,
 }
 
 M11_GameInputResult M11_GameView_AdvanceFoodSourceVblank(M11_GameViewState* state) {
+    if (m11_native_input_blocked(state)) return M11_GAME_INPUT_IGNORED;
     if (!state || !state->active || M11_GameView_IsPaused(state) ||
         !state->v1FoodCommandPending)
         return M11_GAME_INPUT_IGNORED;
@@ -45268,6 +45439,7 @@ int M11_GameView_AcknowledgeFoodPresentation(M11_GameViewState* state,
 
 M11_GameInputResult M11_GameView_AdvanceFoodClockMs(M11_GameViewState* state,
                                                   uint32_t elapsedMs) {
+    if (m11_native_input_blocked(state)) return M11_GAME_INPUT_IGNORED;
     uint64_t threshold, wholeEdges, added;
     M11_GameInputResult result = M11_GAME_INPUT_IGNORED;
     if (!state || !state->active || M11_GameView_IsPaused(state) ||
@@ -45301,6 +45473,7 @@ M11_GameInputResult M11_GameView_HandlePointer(M11_GameViewState* state,
                                                int x,
                                                int y,
                                                int primaryButton) {
+    if (m11_native_input_blocked(state)) return M11_GAME_INPUT_IGNORED;
     M11_GameInputResult r = M11_GameView_HandlePointerButton(
         state,
         x,
@@ -45313,6 +45486,7 @@ M11_GameInputResult M11_GameView_HandlePointer(M11_GameViewState* state,
      * verify the world snapshot.  REDRAW-only clicks that didn't
      * mutate the world still trigger a hash refresh — F0891 is
      * idempotent and cheap. */
+    if (m11_native_command_failed(state, "WAIT")) return M11_GAME_INPUT_IGNORED;
     if (r == M11_GAME_INPUT_REDRAW && state) {
         m11_refresh_world_hash_after_click(state);
     }
@@ -45358,6 +45532,7 @@ M11_GameInputResult M11_GameView_HandleTouchEvent(M11_GameViewState* state,
                                                   int y,
                                                   uint32_t nowMs)
 {
+    if (m11_native_input_blocked(state)) return M11_GAME_INPUT_IGNORED;
     FsGestureFeedEvent event;
     FsGestureType gesture = FS_GG_GESTURE_NONE;
     FsGestureGameCommand command;
@@ -45523,6 +45698,7 @@ static M11_GameInputResult m11_dm1_formation_click(M11_GameViewState* state, int
 M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
                                                    int x,
                                                    int y) {
+    if (m11_native_input_blocked(state)) return M11_GAME_INPUT_IGNORED;
     M12_MenuInput previous_theron_control = M12_MENU_INPUT_NONE;
     M12_MenuInput current_theron_control = M12_MENU_INPUT_NONE;
     int track_theron_control = 0;
@@ -45570,7 +45746,7 @@ M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
     return M11_GAME_INPUT_IGNORED;
 }
 
-M11_GameInputResult M11_GameView_HandlePointerButtonRelease(
+static M11_GameInputResult m11_handle_pointer_release_unchecked(
     M11_GameViewState* state,
     int x,
     int y,
@@ -45721,6 +45897,17 @@ M11_GameInputResult M11_GameView_HandlePointerButtonRelease(
         return M11_GAME_INPUT_IGNORED;
     }
     return M11_GAME_INPUT_REDRAW;
+}
+
+/* A nested source callback can reject after public ingress. Preserve its
+ * terminal native failure instead of translating a child FALSE to REDRAW. */
+M11_GameInputResult M11_GameView_HandlePointerButtonRelease(M11_GameViewState* state, int x, int y, int buttonMask)
+{
+    M11_GameInputResult result;
+    if (m11_native_input_blocked(state)) return M11_GAME_INPUT_IGNORED;
+    result = m11_handle_pointer_release_unchecked(state, x, y, buttonMask);
+    if (m11_native_command_failed(state, "WAIT")) return M11_GAME_INPUT_IGNORED;
+    return result;
 }
 
 /* CSB 2.x Atari ST keeps G0447's status clicks and C007..C010 inventory
@@ -46005,7 +46192,7 @@ static int m11_csb_fmtowns_top_row_pointer(
     return 0;
 }
 
-M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state,
+static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState* state,
                                                      int x,
                                                      int y,
                                                      int buttonMask) {
@@ -47835,6 +48022,17 @@ M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state,
     return M11_GAME_INPUT_IGNORED;
 }
 
+/* A nested source callback can reject after public ingress. Preserve its
+ * terminal native failure instead of translating a child FALSE to REDRAW. */
+M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, int x, int y, int buttonMask)
+{
+    M11_GameInputResult result;
+    if (m11_native_input_blocked(state)) return M11_GAME_INPUT_IGNORED;
+    result = m11_handle_pointer_button_unchecked(state, x, y, buttonMask);
+    if (m11_native_command_failed(state, "WAIT")) return M11_GAME_INPUT_IGNORED;
+    return result;
+}
+
 /* Update lastWorldHash after a click that mutated the world.
  * The click paths (inventory pickup, slot place, chest open, etc.)
  * modify world state but do not run a full tick; the tick is what
@@ -48014,6 +48212,28 @@ typedef struct M11_ViewportCell {
     DM1_V1_ChampionMirrorRuntimeRenderDecisionPc34 dm1RuntimeRenderDecision;
     DM1_F0115RuntimeSummaryPc34 summary;
 } M11_ViewportCell;
+
+static int m11_native_front_door_admission(M11_GameViewState* state)
+{
+    struct M11_ViewportCell front;
+    struct TimelineEvent_Compat event;
+    int effect;
+    if (!state) return 0;
+    if (!F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) return 1;
+    if (state->world.pc34NativeTimelineFault) return 0;
+    if (!m11_get_front_cell(state, &front) || !front.valid ||
+        front.elementType != DUNGEON_ELEMENT_DOOR) return 0;
+    if (!F0714_DOOR_ResolveAnimationEffect_Compat(state->world.dungeon,
+            state->world.party.mapIndex, front.mapX, front.mapY,
+            DOOR_EFFECT_TOGGLE, &effect, NULL)) return 1;
+    if (!F0713_DOOR_BuildAnimationEvent_Compat(state->world.party.mapIndex,
+            front.mapX, front.mapY, effect, state->world.gameTick, &event)) {
+        state->world.pc34NativeTimelineFault = 1;
+        return 0;
+    }
+    return m11_native_door_square_admission(state, &event);
+}
+
 
 static int m11_viewport_cell_is_wall_free(const M11_ViewportCell* cell);
 
@@ -50788,6 +51008,7 @@ static int m11_c080_grab_leader_hand(M11_GameViewState* state,
     }
     m11_process_dm1_floor_thing_change(state,
         state->world.party.mapIndex, targetMapX, targetMapY, item, 0);
+    if (m11_native_command_failed(state, "WAIT")) return 0;
 
     {
         char itemName[48];
@@ -50797,7 +51018,8 @@ static int m11_c080_grab_leader_hand(M11_GameViewState* state,
     m11_refresh_hash(state);
     /* F0373:128 ends the input phase after the real floor pickup. */
     memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-    (void)m11_end_source_input_phase(state);
+    if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+            "PICKUP")) return 0;
     return 1;
 }
 
@@ -50844,12 +51066,14 @@ static int m11_c080_grab_rendered_pile_target(M11_GameViewState* state,
         m11_process_dm1_floor_thing_change(state,
             target->mapIndex, target->mapX, target->mapY,
             target->thing, 0);
+        if (m11_native_command_failed(state, "WAIT")) return 0;
         m11_get_source_item_name(state, state->world.things, target->thing,
                                  itemName, sizeof(itemName));
         m11_set_status(state, "PICKUP", itemName);
         m11_refresh_hash(state);
         memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-        (void)m11_end_source_input_phase(state);
+        if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                "PICKUP")) return 0;
         return 1;
     }
     return 0;
@@ -50895,7 +51119,8 @@ static int m11_c080_drop_leader_hand_without_end(M11_GameViewState* state,
 
     if (!m11_drop_detached_thing_to_square(state,
                                      placedItem, targetMapX, targetMapY)) {
-        /* Rollback */
+        if (m11_native_command_failed(state, "DROP")) return 0;
+        /* Rollback only a rejected link, never a partial native transition. */
         DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, item);
         return 0;
     }
@@ -50914,7 +51139,8 @@ static int m11_c080_drop_leader_hand(M11_GameViewState* state, int viewCell)
     if (!m11_c080_drop_leader_hand_without_end(state, viewCell)) return 0;
     /* F0374:188 sets StopWaiting after the drop and optional C13 enqueue. */
     memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-    (void)m11_end_source_input_phase(state);
+    if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+            "DROP")) return 0;
     return 1;
 }
 
@@ -51367,6 +51593,7 @@ static M11_GameInputResult m11_c080_process_front_wall_sensor_click(
                             }
                         }
                         m11_apply_sensor_effects(state, &effects);
+                        if (m11_native_command_failed(state, "WAIT")) return 0;
                         /* ReDMCSB F0275 defers the last local wall-sensor
                          * rotation until every matching sensor has run. */
                         if (rotationPending &&
@@ -51389,7 +51616,8 @@ static M11_GameInputResult m11_c080_process_front_wall_sensor_click(
                         /* F0372:25 assigns F0275's TRUE to StopWaiting.
                          * Its effects and final rotation precede F0261(T). */
                         memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-                        (void)m11_end_source_input_phase(state);
+                        if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                                "WALL")) return 0;
                         m11_set_status(state, "WALL", "SENSOR ACTIVATED");
                         return M11_GAME_INPUT_REDRAW;
                     }
@@ -51469,6 +51697,9 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
                  * EVENT_DOOR.  The D1C bitmap zone is 160..175,44..52;
                  * the wall-ornament box is only for front-wall ornaments. */
                 if (m11_point_in_source_box(localX, localY, kDoorButtonD1CBox)) {
+                    if (!m11_native_front_door_admission(state)) {
+                        return M11_GAME_INPUT_IGNORED;
+                    }
                     m11_audio_emit_source_sound(state, 1, M11_AUDIO_MARKER_DOOR);
                     if (!m11_toggle_front_door(state)) {
                         return M11_GAME_INPUT_IGNORED;
@@ -51777,7 +52008,8 @@ static M11_GameInputResult m11_process_v1_c080_click(M11_GameViewState* state,
                                 m11_refresh_hash(state);
                             }
                             memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-                            (void)m11_end_source_input_phase(state);
+                            if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                                    "DROP")) return 0;
                             return M11_GAME_INPUT_REDRAW;
                         }
                     }
@@ -52168,6 +52400,9 @@ static int m11_toggle_front_door(M11_GameViewState* state) {
         return 0;
     }
 
+    const int native = F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline);
+    if (native && !m11_native_front_door_admission(state)) return 0;
+
     if (action.kind == DOOR_ACTION_DESTROYED) {
         m11_set_status(state, "DOOR", "DOOR DESTROYED");
         m11_set_inspect_readout(state, "FRONT DOOR", "DESTROYED, NO LONGER BLOCKING THE PASSAGE");
@@ -52215,8 +52450,15 @@ static int m11_toggle_front_door(M11_GameViewState* state) {
                 doorEffect,
                 state->world.gameTick,
                 &animEvent)) {
-            /* fireAtTick = gameTick + 1 — dispatches on the tick below. */
-            (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(&state->world, &animEvent);
+            /* F0713 uses the current open input clock, including zero delay. */
+            int scheduled = F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(&state->world, &animEvent);
+            if (native && !scheduled) {
+                state->world.pc34NativeTimelineFault = 1;
+                return 0;
+            }
+        } else if (native) {
+            state->world.pc34NativeTimelineFault = 1;
+            return 0;
         }
     }
 
@@ -52240,7 +52482,16 @@ static int m11_toggle_front_door(M11_GameViewState* state) {
             doorTickAccepted = 1;
         }
     }
-    (void)m11_end_source_input_phase(state);
+    if (native && !doorTickAccepted) {
+        state->world.pc34NativeTimelineFault = 1;
+        return 0;
+    }
+    int phaseEnded = m11_end_source_input_phase(state);
+    if (native && !phaseEnded) {
+        if (!state->partyDead && !state->world.partyDead && !state->world.gameWon)
+            state->world.pc34NativeTimelineFault = 1;
+        return 0;
+    }
     state->lastWorldHash = state->lastTickResult.worldHashPost;
     if (doorTickAccepted) m11_check_party_death(state);
     m11_refresh_hash(state);
@@ -68388,6 +68639,7 @@ static void m11_advance_projectiles_v1(M11_GameViewState* state,
 /* Probe-visible wrapper so game_view_probe.c can drive the advance
  * deterministically without needing to replay an orchestrator tick. */
 void M11_GameView_AdvanceProjectilesOnce(M11_GameViewState* state) {
+    if (m11_native_input_blocked(state)) return;
     m11_advance_projectiles_v1(state, 1);
 }
 
@@ -68715,6 +68967,7 @@ static void m11_advance_explosions_v1(M11_GameViewState* state) {
 /* Probe-visible wrapper so game_view_probe.c can drive the explosion
  * advance deterministically without replaying an orchestrator tick. */
 void M11_GameView_AdvanceExplosionsOnce(M11_GameViewState* state) {
+    if (m11_native_input_blocked(state)) return;
     m11_advance_explosions_v1(state);
 }
 
@@ -69806,6 +70059,7 @@ static int m11_perform_climb_down_f0407(M11_GameViewState* state,
 
 int M11_GameView_TriggerActionRow(M11_GameViewState* state,
                                   int actionListIndex) {
+    if (m11_native_input_blocked(state)) return 0;
     int championIndex;
     unsigned char actions[3];
     int gotActions;
@@ -70019,6 +70273,7 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
             &actionExperienceGain, disabledTicks);
     }
 action_tail_award_and_clear:
+    if (m11_native_command_failed(state, "ACTION")) return 0;
     m11_award_action_xp_f0407(
         state, championIndex, chosen, actionExperienceGain);
 
@@ -70033,7 +70288,8 @@ action_tail_award_and_clear:
     if (performed && !state->gameWon &&
         state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) {
         state->lastTickResult.emissionCount = 0;
-        (void)m11_end_source_input_phase(state);
+        if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                "ACTION")) return 0;
         phaseConsumed = 1;
         m11_process_creature_ticks(state);
         M11_GameView_TickAnimation(state);
@@ -70070,6 +70326,7 @@ int M11_GameView_GetProjectileCount(const M11_GameViewState* state) {
 int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
                                               int championIndex,
                                               int actionIndex) {
+    if (m11_native_input_blocked(state)) return 0;
     const struct ChampionState_Compat* champ;
     const char* actionName;
     char champName[16];
@@ -70161,6 +70418,7 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
             &actionExperienceGain,
             (unsigned char)beginPlan.disabledTicks);
     }
+    if (m11_native_command_failed(state, "ACTION")) return 0;
     m11_award_action_xp_f0407(
         state, championIndex, (unsigned char)actionIndex, actionExperienceGain);
     M11_GameView_ClearActingChampion(state);
@@ -70168,7 +70426,8 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
      * once, after its completion/C11 tail. FALSE retains the open phase. */
     if (performed && !state->gameWon) {
         memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
-        (void)m11_end_source_input_phase(state);
+        if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                "ACTION")) return 0;
         m11_process_creature_ticks(state);
         M11_GameView_TickAnimation(state);
         m11_check_party_death(state);
@@ -86759,6 +87018,7 @@ void M11_GameView_DrawNexusPointerOverlay(const M11_GameViewState* state,
 /* ── Creature animation implementation ── */
 
 void M11_GameView_TickAnimation(M11_GameViewState* state) {
+    if (m11_native_input_blocked(state)) return;
     if (!state) return;
     state->animTick++;
     if (state->damageFlashTimer > 0) state->damageFlashTimer--;
@@ -88828,6 +89088,7 @@ int M11_GameView_ApplyDm1StartupF0267PartyPlacement(
         state->dm1StartupPartyPlacementMapX = placedParty.mapX;
         state->dm1StartupPartyPlacementMapY = placedParty.mapY;
         m11_apply_sensor_effects(state, &enterEffects);
+        if (m11_native_command_failed(state, "WAIT")) return 0;
         m11_mark_explored(state);
         m11_refresh_hash(state);
     }

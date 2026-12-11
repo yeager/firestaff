@@ -7773,3 +7773,77 @@ loss at31190 and all requested unreached endpoints fail. This is a verified
 negative control, not an unassisted campaign pass. Its local run exits1 in
 100.81 seconds, peak RSS41008KiB. The TRV2 diagnostic builds pass. Ordinary
 healing, rest and encounter-controller extensions remain work in progress.
+
+
+### Native PC34 door, square and pending transport components
+
+The opt-in physical queue now packs fresh C01/C02/C05–C10 source records
+and checks their source/payload bindings before dispatch. C10-to-C01 and
+blocked C01/C07 continuations preserve the copied EVENT's original time,
+priority and unused union bytes; source replacement uses the real physical
+allocator. Legitimate already-satisfied door operations remain no-ops.
+Closing obstruction uses C00.Vertical independently of the square orientation.
+An empty party still blocks at its source position without damage or RNG;
+creature obstruction retains the source's full two-tick retry delay.
+Final door steps also make their source rattle request.
+
+Door damage uses checked native group reactions and physical F0190 cleanup.
+The regression covers sparse C37/C14 ownership, complete group removal,
+surviving-creature event conversion and off-party cleanup. F0249/F0267
+transport updates pending C14 and matching C25 records in their existing
+physical slots, preserving EVENT time, type, priority, heap/free-slot history
+and projectile energy/attack/grace. C15 sensor publication failure stops the
+transport with a sticky fault before later destination linking.
+
+Moved C24 preserves its original EVENT and runtime projection, with durable
+provenance from the actual admitted floor move. The constructed test covers
+later C14 movement, repeated C15 movement, clone/free isolation, canonical
+hashing, rejected legacy serialization and eleven corrupted/reused-owner
+cases. Historical BUG0_23 expiry is explicitly unsupported: the native
+dispatcher faults before popping that due C24. This does not implement the
+original orphan/cloning corruption or establish full C24 lifecycle parity.
+
+M11 public input, pointer, animation and clock paths reject preexisting native
+faults, reentry and malformed pending bindings before changing UI or World
+state. Newly failing commands stop their remaining frontend tails and retain
+already committed source mutations rather than report success or fake rollback.
+
+F0249 no longer truncates an ordinary floor pile at64 Things. Its bounded
+heap snapshot covers the14-bit type/index identity space and rejects repeated
+identities before moving objects. A genuine70-object C08 case fails on the
+previous limit and passes with all source identities, rotated cells and
+raw/typed links retained at the destination. A separate deliberately cyclic
+chain verifies terminal failure after the actual C08 pop/open, without
+pretending those source changes rolled back. This is constructed evidence,
+not an original-media maximum-pool or separate self-teleporter proof.
+
+All 50 selected registered regressions and the standalone F0209 terrain test
+pass after rebuilding the shared libraries and every selected test object for
+the changed World layout. All six focused tests also pass in a separate full
+ASan/UBSan build, with leak detection and halt-on-error enabled, including
+the large-pile and cyclic-chain paths. The broader M11 probe remains byte-identical to
+the preceding published control:485 passes,115 existing failures and31
+asset-dependent skips out of631 invariants. Its exit1 is not a full-suite pass.
+These are constructed component and regression results. Ordinary M11 still
+uses the compact scheduler; native startup, original-media native campaign,
+larger source capacities and historical C24 expiry remain open. See
+[integration limits](docs/dm1/dm1_pc34_native_timeline_integration.md).
+
+The recorded assisted HoC-to-END pass above is the earlier
+`e7e2975d2` replay. Current door timing changes require further long-route
+controller work: the latest normal-resource diagnostic reaches the prisoner
+room's southern lure, then loses CHANI at tick28495; the assisted rerun stops
+in the earlier Teowand Worm bypass. These are negative replay results, not
+new ending proofs or completed normal-resource balance.
+
+
+### Optional pcrecomp reference-tool check
+
+Pinned pcrecomp revision `a23ba8b9f765946714590b475222050608df9bfa`
+passes a synthetic DOS/MZ decoder, boundary and function-map check using
+Python3 alone. The real decoder/analyzer CLI paths also pass on the authored
+45-byte fixture; invalid/truncated images are rejected. No original program
+or BIOS bytes were read or transferred, and no lifted instruction execution
+or game parity is claimed. Temporary tool source/fixture files were removed
+after preserving the small logs and hashes. See the
+[reproducible assessment](docs/reference/pcrecomp_dm1_assessment.md).

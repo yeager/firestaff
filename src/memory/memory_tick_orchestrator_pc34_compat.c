@@ -13,6 +13,7 @@
 
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "dm1_pc34_c11_native_timeline.h"
+#include "dm1_pc34_door_square_native_timeline.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -260,17 +261,59 @@ static int orch_find_teleporter_on_square_compat(
     int mapX,
     int mapY,
     struct DungeonTeleporter_Compat* outTeleporter);
+static int orch_plan_native_nonprojectile_c14_compat(
+    const struct GameWorld_Compat*, const struct TimelineQueue_Compat*);
+
+/* Validate the full physical pool once, then inspect occupied rows directly.
+ * Functional source/payload disagreement is invalid even before it is due. */
+static int orch_moved_fluxcages_admissible_pc34(const struct GameWorld_Compat* world);
+static int orch_projectile_source_event_equal_pc34(const struct DM1_Event_V1*, const struct DM1_Event_V1*);
+static int orch_moved_fluxcage_proof_matches_pc34(const struct GameWorld_Compat* world,
+    const struct TimelineEvent_Compat* event);
+static int orch_native_door_square_queue_bindings_pc34(const struct TimelineQueue_Compat* queue)
+{
+    if (!queue) return 0;
+    if (!F0729_TIMELINE_IsNativePC34_Compat(queue)) return 1;
+    if (!F0729a_TIMELINE_ValidateNativePC34_Compat(queue)) return 0;
+    for (int slot = 0; slot < queue->capacity; ++slot) {
+        const struct DM1_Event_V1* source = &queue->nativePool.events[slot];
+        const struct TimelineEvent_Compat* payload = &queue->events[slot];
+        if (source->type == DM1_EVENT_NONE) continue;
+        if (source->type == DM1_EVENT_DOOR_ANIMATION ||
+            source->type == DM1_EVENT_DOOR_DESTRUCTION ||
+            (source->type >= DM1_EVENT_CORRIDOR && source->type <= DM1_EVENT_DOOR) ||
+            payload->kind == TIMELINE_EVENT_DOOR_ANIMATE ||
+            payload->kind == TIMELINE_EVENT_DOOR_DESTRUCTION ||
+            payload->kind == TIMELINE_EVENT_SQUARE_STATE ||
+            payload->kind == TIMELINE_EVENT_SENSOR_DELAYED)
+            if (!DM1_PC34_DoorSquare_BindingMatches(source, payload)) return 0;
+    }
+    return 1;
+}
+
+static int orch_native_door_square_bindings_pc34(const struct GameWorld_Compat* world)
+{
+    return world && orch_native_door_square_queue_bindings_pc34(&world->timeline);
+}
+
 /* A native command/phase boundary cannot resume a synchronous impact or
  * a terminal dispatch fault. Legacy input behavior is unchanged. */
 static int orch_native_input_boundary_ready_pc34(const struct GameWorld_Compat* world)
 {
     if (!world) return 0;
     if (!F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) return 1;
-    if (world->pc34NativeTimelineFault ||
+    if (world->pc34NativeTimelineFault || world->pc34NativeDispatchActive ||
         world->pc34CurrentProjectileEvent.phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) return 0;
     for (int owner = 0; owner < PROJECTILE_LIST_CAPACITY; ++owner)
         if (world->pc34QueuedProjectileImpacts[owner].phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) return 0;
-    return 1;
+    return orch_moved_fluxcages_admissible_pc34(world) &&
+        orch_native_door_square_bindings_pc34(world) &&
+        orch_plan_native_nonprojectile_c14_compat(world, &world->timeline);
+}
+
+int F0884_ORCH_SourceInputBoundaryReady_Compat(const struct GameWorld_Compat* world)
+{
+    return orch_native_input_boundary_ready_pc34(world);
 }
 
 static int orch_delete_native_queued_projectile_event_pc34(
@@ -1044,7 +1087,8 @@ static int orch_pc34_c25_snapshot_admissible(
 {
     int i, native, slots;
 
-    if (!world || !world->things || !world->things->loaded) return 0;
+    if (!world || !world->things || !world->things->loaded ||
+        !orch_moved_fluxcages_admissible_pc34(world)) return 0;
     native = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
     if (native && !F0729a_TIMELINE_ValidateNativePC34_Compat(&world->timeline)) return 0;
     slots = native ? world->timeline.capacity : world->timeline.count;
@@ -1251,6 +1295,9 @@ int F0897_WORLD_Serialize_Compat(
     const struct GameWorld_Compat* world,
     unsigned char* outBuf, int outBufSize, int* outBytesWritten)
 {
+    if (!world) return 0;
+    for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
+        if (world->pc34MovedFluxcages[i].active) return 0;
     return orch_world_serialize_with_timeline_authority_pc34(
         world, world, outBuf, outBufSize, outBytesWritten);
 }
@@ -1462,6 +1509,7 @@ int F0898_WORLD_Deserialize_Compat(
     world->things  = keep_things;
     world->ownsDungeon = keep_owns;
 
+    memset(world->pc34MovedFluxcages, 0, sizeof(world->pc34MovedFluxcages));
     if (world->things && world->things->loaded &&
         !orch_pc34_c25_snapshot_admissible(world)) {
         return 0;
@@ -1472,6 +1520,7 @@ int F0898_WORLD_Deserialize_Compat(
     memset(&world->pc34CurrentProjectileEvent, 0, sizeof(world->pc34CurrentProjectileEvent));
     memset(world->pc34QueuedProjectileImpacts, 0, sizeof(world->pc34QueuedProjectileImpacts));
     world->pc34NativeTimelineFault = 0;
+    world->pc34NativeDispatchActive = 0;
     if (outBytesRead) *outBytesRead = off;
     return 1;
 }
@@ -1494,11 +1543,13 @@ int F0891_ORCH_WorldHash_Compat(
     int eventIndex;
     if (!world || !outHash) return 0;
     nativeTimeline = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
+    if (!orch_moved_fluxcages_admissible_pc34(world)) return 0;
     /* F0239/F0261's current EVENT is a handler-local source state, not a
      * resumable input-phase boundary. Do not silently omit its authority
      * (or a terminal source fault) from a successful stable-world hash. */
     if (nativeTimeline && (!F0729a_TIMELINE_ValidateNativePC34_Compat(&world->timeline) ||
-        world->pc34NativeTimelineFault ||
+        world->pc34NativeTimelineFault || world->pc34NativeDispatchActive ||
+        !orch_native_door_square_bindings_pc34(world) ||
         world->pc34CurrentProjectileEvent.phase != DM1_CURRENT_PROJECTILE_EVENT_NONE)) return 0;
     if (nativeTimeline) for (int owner = 0; owner < PROJECTILE_LIST_CAPACITY; ++owner)
         if (world->pc34QueuedProjectileImpacts[owner].phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) return 0;
@@ -1589,6 +1640,25 @@ int F0891_ORCH_WorldHash_Compat(
                 for (byteIndex = 0; byteIndex < (int)sizeof(payload); ++byteIndex)
                     h = (h ^ payload[byteIndex]) * 16777619u;
             }
+        }
+        /* Pending BUG0_23 transport authority is functional native state.
+         * Its frozen EVENT/live are already hashed above/in the base
+         * projection; hash the additional proven floor/history explicitly. */
+        int movedFluxcages = 0;
+        for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i)
+            movedFluxcages += world->pc34MovedFluxcages[i].active != 0;
+        if (movedFluxcages) {
+        ORCH_HASH_NATIVE_WORD(0x3143464du); /* MFC1 */
+        ORCH_HASH_NATIVE_WORD(movedFluxcages);
+        for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
+            const struct DM1MovedFluxcageTransportPc34_Compat* proof = &world->pc34MovedFluxcages[i];
+            if (!proof->active) continue;
+            ORCH_HASH_NATIVE_WORD(i); ORCH_HASH_NATIVE_WORD(proof->physicalSlot);
+            ORCH_HASH_NATIVE_WORD(proof->floorThing); ORCH_HASH_NATIVE_WORD(proof->floorMapIndex);
+            ORCH_HASH_NATIVE_WORD(proof->floorMapX); ORCH_HASH_NATIVE_WORD(proof->floorMapY);
+            ORCH_HASH_NATIVE_WORD(proof->transportCount); ORCH_HASH_NATIVE_WORD(proof->firstTransportTick);
+            ORCH_HASH_NATIVE_WORD(proof->lastTransportTick);
+        }
         }
 #undef ORCH_HASH_NATIVE_WORD
     } else if (timelineCapacity != TIMELINE_QUEUE_CAPACITY) {
@@ -2115,6 +2185,7 @@ int F0882J_WORLD_InitFromDungeonDatBufferFmTownsJpWithResult_Compat(
 
 void F0883_WORLD_Free_Compat(struct GameWorld_Compat* world) {
     if (!world) return;
+    memset(world->pc34MovedFluxcages, 0, sizeof(world->pc34MovedFluxcages));
     if (world->ownsDungeon) {
         if (world->things) {
             F0504_DUNGEON_FreeThingData_Compat(world->things);
@@ -5458,12 +5529,55 @@ static int orch_f0267_party_environment_compat(
     return 1;
 }
 
+/* F0241/F0242/F0244 reinsert their copied EVENT, preserving its Priority
+ * and unowned union bytes. The template is the actual F0239 stack copy;
+ * neither a free slot nor a freshly packed host payload can replace it. */
+static int orch_continue_door_square_event_pc34(
+    struct GameWorld_Compat* world, const struct DM1_Event_V1* originalSource,
+    const struct TimelineEvent_Compat* original,
+    const struct TimelineEvent_Compat* continuation)
+{
+    struct DM1_Event_V1 source;
+    struct TimelineQueue_Compat staged;
+    int physical;
+    if (!world || !original || !continuation) return 0;
+    if (!originalSource) return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, continuation);
+    if (!F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) ||
+        !world->pc34NativeDispatchActive || world->pc34NativeTimelineFault ||
+        !DM1_PC34_DoorSquare_BindingMatches(originalSource, original) ||
+        continuation->mapIndex != original->mapIndex ||
+        continuation->mapX != original->mapX || continuation->mapY != original->mapY ||
+        continuation->aux4 != original->aux4 || continuation->fireAtTick > 0x00ffffffu)
+        return 0;
+    source = *originalSource;
+    if (source.type == DM1_EVENT_DOOR) {
+        if (continuation->kind != TIMELINE_EVENT_DOOR_ANIMATE ||
+            continuation->fireAtTick != original->fireAtTick ||
+            (original->aux1 != DM1_EFFECT_TOGGLE && continuation->aux1 != original->aux1)) return 0;
+        source.type = DM1_EVENT_DOOR_ANIMATION;
+        source.c_effect = (unsigned char)continuation->aux1;
+    } else if (source.type == DM1_EVENT_DOOR_ANIMATION) {
+        if (continuation->kind != original->kind || continuation->aux1 != original->aux1 ||
+            (continuation->fireAtTick != original->fireAtTick + 1u &&
+             continuation->fireAtTick != original->fireAtTick + 2u)) return 0;
+    } else if (source.type == DM1_EVENT_FAKEWALL) {
+        if (continuation->kind != original->kind || continuation->aux0 != original->aux0 ||
+            continuation->aux1 != original->aux1 ||
+            continuation->fireAtTick != original->fireAtTick + 1u) return 0;
+    } else return 0;
+    source.map_time = DM1_MAP_TIME_MAKE(continuation->mapIndex, continuation->fireAtTick);
+    if (!DM1_PC34_DoorSquare_BindingMatches(&source, continuation)) return 0;
+    staged = world->timeline;
+    return F0733_TIMELINE_NativeSchedule_Compat(&staged, &source, continuation, &physical) &&
+        F0890j_ORCH_CommitNonProjectileTimeline_Compat(world, &staged);
+}
+
 /* Native C05..C10 square effects extracted by F0261. */
 static int orch_dispatch_square_state_event_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
     struct TickResult_Compat* result,
-    const DM1RuntimeContext_Compat* context)
+    const DM1RuntimeContext_Compat* context, const struct DM1_Event_V1* originalSource)
 {
     const struct DungeonMapDesc_Compat* map;
     struct DungeonMapTiles_Compat* tiles;
@@ -5495,14 +5609,19 @@ static int orch_dispatch_square_state_event_compat(
         /* F0244 only resolves the requested effect and requeues the same
          * record as C01; F0241 owns the actual state transition. */
         if (!orch_f0245_f0248_door_source_bound_compat(
-                world, ev->mapIndex, ev->mapX, ev->mapY) ||
-            !F0714_DOOR_ResolveAnimationEffect_Compat(
+                world, ev->mapIndex, ev->mapX, ev->mapY)) return 0;
+        /* TIMELINE.C F0244:894-905 consumes these events normally. */
+        if ((*square & 7) == 5 ||
+            (effect == DOOR_EFFECT_SET && (*square & 7) == 0) ||
+            (effect == DOOR_EFFECT_CLEAR && (*square & 7) == 4)) return 1;
+        if (!F0714_DOOR_ResolveAnimationEffect_Compat(
                 world->dungeon, ev->mapIndex, ev->mapX, ev->mapY,
                 effect, &resolvedEffect, NULL) ||
             !F0713_DOOR_BuildAnimationEvent_Compat(
                 ev->mapIndex, ev->mapX, ev->mapY, resolvedEffect,
                 ev->fireAtTick, &animation)) return 0;
-        return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &animation);
+        animation.aux4 = ev->aux4;
+        return orch_continue_door_square_event_pc34(world, originalSource, ev, &animation);
     }
     case DM1_EVENT_FAKEWALL:
         /* ReDMCSB TIMELINE.C F0242:820-870 defers a CLEAR while either the
@@ -5517,16 +5636,16 @@ static int orch_dispatch_square_state_event_compat(
         if (effect == DOOR_EFFECT_CLEAR && world->party.mapIndex == ev->mapIndex &&
             world->party.mapX == ev->mapX && world->party.mapY == ev->mapY) {
             struct TimelineEvent_Compat retry = *ev;
-            retry.fireAtTick = world->gameTick + 1u;
-            return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &retry);
+            retry.fireAtTick = originalSource ? ev->fireAtTick + 1u : world->gameTick + 1u;
+            return orch_continue_door_square_event_pc34(world, originalSource, ev, &retry);
         }
         if (effect == DOOR_EFFECT_CLEAR &&
             orch_find_material_group_on_square_compat(
                 world->dungeon, world->things, ev->mapIndex, ev->mapX,
                 ev->mapY, NULL, NULL)) {
             struct TimelineEvent_Compat retry = *ev;
-            retry.fireAtTick = world->gameTick + 1u;
-            return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &retry);
+            retry.fireAtTick = originalSource ? ev->fireAtTick + 1u : world->gameTick + 1u;
+            return orch_continue_door_square_event_pc34(world, originalSource, ev, &retry);
         }
         if (effect == DOOR_EFFECT_SET) *square |= 0x04u;
         else *square &= (unsigned char)~0x04u;
@@ -7884,6 +8003,97 @@ static int orch_c25_event_source_bound_compat(
     return orch_c25_find_source_thing_compat(world, ev, NULL);
 }
 
+/* Durable authority exists only after a preauthenticated, observed F0267
+ * transport. Never discover a moved C24 by searching unrelated squares. */
+static int orch_moved_fluxcage_proof_matches_pc34(
+    const struct GameWorld_Compat* world, const struct TimelineEvent_Compat* event)
+{
+    struct DM1_Event_V1 queued;
+    struct TimelineEvent_Compat payload;
+    const struct DM1MovedFluxcageTransportPc34_Compat* proof;
+    unsigned short original, cursor;
+    int index, matches = 0, guard = 0;
+    if (!world || !event || !F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) ||
+        event->aux0 < 0 || event->aux0 >= EXPLOSION_LIST_CAPACITY || !world->dungeon ||
+        !world->dungeon->maps || !world->things || !world->things->loaded ||
+        !world->things->explosions || !world->things->rawThingData[THING_TYPE_EXPLOSION]) return 0;
+    proof = &world->pc34MovedFluxcages[event->aux0];
+    if (proof->active != 1 || !proof->transportCount ||
+        proof->firstTransportTick > proof->lastTransportTick || proof->lastTransportTick > world->gameTick ||
+        proof->physicalSlot < 0 || proof->physicalSlot >= world->timeline.capacity ||
+        proof->sourceEvent.type != DM1_EVENT_REMOVE_FLUXCAGE ||
+        proof->eventPayload.kind != TIMELINE_EVENT_REMOVE_FLUXCAGE ||
+        memcmp(event, &proof->eventPayload, sizeof(*event)) ||
+        memcmp(&world->explosions.entries[event->aux0], &proof->frozenLive, sizeof(proof->frozenLive)) ||
+        !F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline, proof->physicalSlot, &queued, &payload) ||
+        !orch_projectile_source_event_equal_pc34(&queued, &proof->sourceEvent) ||
+        memcmp(&payload, event, sizeof(payload))) return 0;
+    original = (unsigned short)(queued.c_cell | ((unsigned)queued.c_effect << 8));
+    index = THING_GET_INDEX(original);
+    if (THING_GET_TYPE(original) != THING_TYPE_EXPLOSION || THING_GET_CELL(original) != 0 ||
+        event->aux2 != original || event->aux1 != C050_EXPLOSION_FLUXCAGE || event->cell != 0 ||
+        queued.priority != 0 || event->aux4 != 0 || queued.b_mapX != event->mapX || queued.b_mapY != event->mapY ||
+        DM1_MAP_TIME_MAP(queued.map_time) != event->mapIndex ||
+        DM1_MAP_TIME_TIME(queued.map_time) != event->fireAtTick ||
+        (proof->floorThing & 0x3fffu) != (original & 0x3fffu) ||
+        index >= world->things->explosionCount || index >= world->things->thingCounts[THING_TYPE_EXPLOSION] ||
+        proof->floorMapIndex < 0 || proof->floorMapIndex >= world->dungeon->header.mapCount ||
+        proof->floorMapX < 0 || proof->floorMapY < 0 ||
+        proof->floorMapX >= world->dungeon->maps[proof->floorMapIndex].width ||
+        proof->floorMapY >= world->dungeon->maps[proof->floorMapIndex].height ||
+        !proof->frozenLive.reserved0 || proof->frozenLive.slotIndex != event->aux0 ||
+        proof->frozenLive.explosionType != C050_EXPLOSION_FLUXCAGE ||
+        proof->frozenLive.mapIndex != event->mapIndex || proof->frozenLive.mapX != event->mapX ||
+        proof->frozenLive.mapY != event->mapY || proof->frozenLive.sourceC25Priority != 0 ||
+        proof->frozenLive.sourceC15Fingerprint != (uint32_t)event->aux3) return 0;
+    const unsigned char* raw = world->things->rawThingData[THING_TYPE_EXPLOSION] + index * 4;
+    const struct DungeonExplosion_Compat* typed = &world->things->explosions[index];
+    if (r_u16(raw) == THING_NONE || r_u16(raw) != typed->next || typed->type != C050_EXPLOSION_FLUXCAGE ||
+        (raw[2] & 127) != typed->type || (raw[2] >> 7) != typed->centered || raw[3] != typed->attack ||
+        dm1_v1_c24_fluxcage_owner_fingerprint_pc34(raw, 4u) != (uint32_t)event->aux3) return 0;
+    cursor = F0511_DUNGEON_GetSquareFirstThing_Compat(world->dungeon, world->things,
+        proof->floorMapIndex, proof->floorMapX, proof->floorMapY);
+    while (cursor != THING_ENDOFLIST && cursor != THING_NONE && guard++ < (1 << 14)) {
+        const unsigned char* owner = dm1_v1_dungeon_get_thing_data_pc34(world->things, cursor);
+        unsigned short next = orch_next_thing_compat(world->things, cursor);
+        if (!owner || r_u16(owner) != next) return 0;
+        if (cursor == proof->floorThing) ++matches;
+        cursor = next;
+    }
+    return cursor == THING_ENDOFLIST && matches == 1;
+}
+static int orch_moved_fluxcages_admissible_pc34(const struct GameWorld_Compat* world)
+{
+    struct DM1MovedFluxcageTransportPc34_Compat zero;
+    if (!world) return 0;
+    memset(&zero, 0, sizeof(zero));
+    for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
+        const struct DM1MovedFluxcageTransportPc34_Compat* proof = &world->pc34MovedFluxcages[i];
+        if (!proof->active) {
+            if (memcmp(proof, &zero, sizeof(zero))) return 0;
+        } else if (proof->eventPayload.aux0 != i ||
+            !orch_moved_fluxcage_proof_matches_pc34(world, &proof->eventPayload)) return 0;
+    }
+    /* Clearing provenance cannot turn an actually moved owner into an
+     * admissible old-position C24. Validate every physical pending C24
+     * against either its original floor owner or its observed proof. */
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        if (!F0729a_TIMELINE_ValidateNativePC34_Compat(&world->timeline)) return 0;
+        for (int physical = 0; physical < world->timeline.capacity; ++physical) {
+            struct DM1_Event_V1 source; struct TimelineEvent_Compat payload;
+            if (!F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline, physical, &source, &payload) ||
+                source.type != DM1_EVENT_REMOVE_FLUXCAGE) continue;
+            if (payload.kind != TIMELINE_EVENT_REMOVE_FLUXCAGE || source.priority != 0 || payload.aux4 != 0 ||
+                DM1_MAP_TIME_MAP(source.map_time) != payload.mapIndex ||
+                DM1_MAP_TIME_TIME(source.map_time) != payload.fireAtTick ||
+                source.b_mapX != payload.mapX || source.b_mapY != payload.mapY ||
+                (source.c_cell | ((unsigned)source.c_effect << 8)) != payload.aux2 ||
+                !orch_c24_event_source_bound_compat(world, &payload)) return 0;
+        }
+    }
+    return 1;
+}
+
 /* ReDMCSB PROJEXPL.C F0224 keeps C24's C15 Slot until the timer removes the
  * fluxcage. Unlike C25, C24 has no continuation priority; its zero priority
  * and exact raw C15 record are the only admissible F0828/F0829 owner. */
@@ -7904,6 +8114,9 @@ static int orch_c24_event_source_bound_compat(
     enum { C24_BARE_THING_CAPACITY = 1 << 14 };
     int safety = 0;
 
+    if (world && ev && ev->aux0 >= 0 && ev->aux0 < EXPLOSION_LIST_CAPACITY &&
+        world->pc34MovedFluxcages[ev->aux0].active)
+        return orch_moved_fluxcage_proof_matches_pc34(world, ev);
     if (!world || !world->dungeon || !world->things || !ev ||
         !world->things->loaded || !world->things->explosions ||
         !world->things->rawThingData[THING_TYPE_EXPLOSION] ||
@@ -9109,8 +9322,8 @@ static int orch_plan_native_nonprojectile_c14_compat(
     unsigned char seen[1024] = {0};
     int slot, capacity = F0720c_TIMELINE_GetCapacity_Compat(oldQueue);
     if (world->pc34NativeTimelineFault || capacity < 1 || capacity > TIMELINE_QUEUE_STORAGE_CAPACITY ||
-        !F0729a_TIMELINE_ValidateNativePC34_Compat(oldQueue) ||
-        !F0729a_TIMELINE_ValidateNativePC34_Compat(staged) ||
+        !orch_native_door_square_queue_bindings_pc34(oldQueue) ||
+        !orch_native_door_square_queue_bindings_pc34(staged) ||
         F0720c_TIMELINE_GetCapacity_Compat(staged) != capacity ||
         staged->nowTick != oldQueue->nowTick) return 0;
     if (world->pc34CurrentProjectileEvent.phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) {
@@ -9341,6 +9554,28 @@ static int orch_commit_group_timeline_c14_indices_compat(
  * source caller only creates a delayed square event. Keep that insertion and all
  * authenticated raw/typed C14 rebases atomic; F0219 has a separate owner
  * transaction because it must also bind the newly-created projectile. */
+static int orch_prepare_native_door_square_schedule_pc34(
+    const struct GameWorld_Compat* world, const struct TimelineEvent_Compat* event,
+    struct TimelineQueue_Compat* staged)
+{
+    struct DM1_Event_V1 source;
+    int physical;
+    if (!world || !event || !staged || world->pc34NativeTimelineFault ||
+        !F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) ||
+        !DM1_PC34_DoorSquare_PackNew(event, &source)) return 0;
+    *staged = world->timeline;
+    return F0733_TIMELINE_NativeSchedule_Compat(staged, &source, event, &physical) &&
+        orch_plan_native_nonprojectile_c14_compat(world, staged);
+}
+
+int F0890k_ORCH_PreviewNativeDoorSquareSchedule_Compat(
+    const struct GameWorld_Compat* world, const struct TimelineEvent_Compat* event)
+{
+    struct TimelineQueue_Compat staged;
+    return orch_moved_fluxcages_admissible_pc34(world) &&
+        orch_prepare_native_door_square_schedule_pc34(world, event, &staged);
+}
+
 int F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
     struct GameWorld_Compat* world, const struct TimelineEvent_Compat* event)
 {
@@ -9348,6 +9583,12 @@ int F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
     if (!world || !event || event->kind == TIMELINE_EVENT_PROJECTILE_MOVE)
         return 0;
     staged = world->timeline;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        /* TIMELINE.C F0238 owns C01/C02/C05-C10 collision handling and
+         * physical free-list history. Stage it before publishing C14 owners. */
+        if (!orch_prepare_native_door_square_schedule_pc34(world, event, &staged)) return 0;
+        return F0890j_ORCH_CommitNonProjectileTimeline_Compat(world, &staged);
+    }
     return F0721_TIMELINE_Schedule_Compat(&staged, event) &&
         F0890j_ORCH_CommitNonProjectileTimeline_Compat(world, &staged);
 }
@@ -11112,6 +11353,10 @@ static int orch_create_source_explosion_prelink_compat(
         world->gameTick >= 0x00ffffffu) {
         return 0;
     }
+    /* A pending moved C24 still owns its allocated C15 generation. Reject
+     * stale/retired provenance before any C15 reservation can reuse it. */
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+        !orch_moved_fluxcages_admissible_pc34(world)) return 0;
     if (burstTarget) {
         unsigned char square;
         if (!orch_read_square_byte_compat(world->dungeon,
@@ -12516,14 +12761,14 @@ static int orch_apply_projectile_group_action_compat(
     return associatedThingMovedToGroup ? 2 : 1;
 }
 
-static void orch_schedule_group_reaction_compat(
+static int orch_schedule_group_reaction_checked_compat(
     struct GameWorld_Compat* world,
     int groupIndex,
     const struct DungeonGroup_Compat* group,
     const struct CombatAction_Compat* action,
     int reactionKind)
 {
-    int activeIndex;
+    int activeIndex, native;
     int ticksSinceLastMove = 0;
     const struct CreatureBehaviorProfile_Compat* profile;
     struct DM1GroupBehaviorContext_Compat ctx;
@@ -12531,8 +12776,48 @@ static void orch_schedule_group_reaction_compat(
     struct DM1BehaviorResult_Compat behavior;
     struct DM1BehaviorReactionSchedulePlan_Compat schedulePlan;
     struct TimelineEvent_Compat reaction;
+    struct DM1CreatureInfo_Compat sourceInfo;
 
-    if (!world || !group || !action || groupIndex < 0) return;
+    if (!world || !action) return 0;
+    native = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
+    /* GROUP.C F0209:1908-1910 returns before F0175, ACTIVE access or RNG
+     * for CM1/CM2/CM3 on another map. Such a source no-op does not require
+     * an invented resident representation or even a surviving C04. */
+    if (native && reactionKind >= DM1_CM3_REACTION_DANGER_ON_SQUARE &&
+        reactionKind <= DM1_CM1_REACTION_PARTY_IS_ADJACENT &&
+        !world->pc34NativeTimelineFault && world->dungeon &&
+        action->targetMapIndex >= 0 && action->targetMapIndex < world->dungeon->header.mapCount &&
+        action->targetMapIndex != world->partyMapIndex) return 1;
+    if (!group || groupIndex < 0) return 0;
+    if (native) {
+        /* Admit the real current-map C04/SFT/ACTIVE source before any
+         * behavior call can consume RNG. raw[5] may be an ACTIVE index,
+         * not the decoded packed cells; do not compare those aliases. */
+        if (world->pc34NativeTimelineFault ||
+            reactionKind < DM1_CM3_REACTION_DANGER_ON_SQUARE ||
+            reactionKind > DM1_CM1_REACTION_PARTY_IS_ADJACENT ||
+            world->creatureAICount < 0 || world->creatureAICount > GAMEWORLD_CREATURE_AI_CAPACITY ||
+            !F0890b_ORCH_AdmitF0231ReactionSource_Compat(world, groupIndex,
+                action->targetMapIndex, action->targetMapX, action->targetMapY) ||
+            group != &world->things->groups[groupIndex] ||
+            action->targetMapIndex != world->partyMapIndex ||
+            action->targetMapIndex != world->party.mapIndex ||
+            !F0890d_ORCH_GetCreatureInfoForWorld_Compat(world, group->creatureType, &sourceInfo) ||
+            sourceInfo.movementTicks < 0 || sourceInfo.movementTicks > 255) return 0;
+        const unsigned char* raw = world->things->rawThingData[THING_TYPE_GROUP] + groupIndex * 16;
+        if (group->count > 3 || ((r_u16(raw + 14) >> 5) & 3) != group->count) return 0;
+        for (int creature = 0; creature <= group->count; ++creature)
+            if (r_u16(raw + 6 + creature * 2) != group->health[creature]) return 0;
+        int owners = 0;
+        for (int owner = 0; owner < world->creatureAICount; ++owner)
+            if (world->creatureAI[owner].reserved0 == groupIndex) {
+                if (world->creatureAI[owner].groupMapIndex != action->targetMapIndex ||
+                    world->creatureAI[owner].groupMapX != action->targetMapX ||
+                    world->creatureAI[owner].groupMapY != action->targetMapY) return 0;
+                ++owners;
+            }
+        if (owners != 1) return 0;
+    }
 
     activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
     profile = F0890e_ORCH_GetCreatureProfileForWorld_Compat(world, (int)group->creatureType);
@@ -12556,6 +12841,14 @@ static void orch_schedule_group_reaction_compat(
     ctx.creatureCount = group->count;
     ctx.movementTicks = profile ? profile->movementTicks : 1;
     if (ctx.movementTicks < 1) ctx.movementTicks = 1;
+    if (native) {
+        ctx.creatureInfo = sourceInfo;
+        ctx.movementTicks = sourceInfo.movementTicks == 255 ? 100 : sourceInfo.movementTicks;
+        ctx.freezeLifeTicks = world->freezeLifeTicks;
+        ctx.isArchenemy = (sourceInfo.attributes & 0x2000u) != 0;
+        /* GROUP.C F0209:1946-1950 ignores Chaos reactions after END. */
+        if (ctx.isArchenemy && world->gameWon) return 1;
+    }
     if (activeIndex >= 0 && world->creatureAI[activeIndex].lastSeenPartyTick >= 0) {
         ticksSinceLastMove = (int)world->gameTick -
             world->creatureAI[activeIndex].lastSeenPartyTick;
@@ -12564,7 +12857,7 @@ static void orch_schedule_group_reaction_compat(
     ctx.ticksSinceLastMove = ticksSinceLastMove;
     ctx.currentTickLow = (int)world->gameTick;
     ctx.eventType = reactionKind;
-    ctx.eventTicks = (int)world->gameTick;
+    ctx.eventTicks = native ? 0 : (int)world->gameTick;
 
     activeGroup.groupThingIndex = groupIndex;
     activeGroup.cells = group->cells;
@@ -12579,22 +12872,20 @@ static void orch_schedule_group_reaction_compat(
         /* GROUP.C:1955-1957 subtracts byte-shaped LastMoveTime. */
         ctx.ticksSinceLastMove = (int)(uint8_t)(
             (uint8_t)world->gameTick - (uint8_t)activeGroup.lastMoveTime);
-    }
+    } else if (native) return 0;
 
     /* ReDMCSB GROUP.C:F0209 creates a concrete C29-C31 reaction from the
      * source event kind.  Projectile impacts pass CM2; F0241 door hazards
      * pass CM3 after F0191 leaves a survivor. */
     if (!F0810_DM1_GROUP_DispatchBehavior_Compat(
             &ctx, &activeGroup, &world->masterRng, &behavior)) {
-        return;
+        return 0;
     }
     if (!F0810c_DM1_GROUP_PlanReactionSchedule_Compat(
             &behavior, groupIndex, (int)group->creatureType,
             action->targetMapIndex, action->targetMapX, action->targetMapY,
-            world->gameTick, &schedulePlan) ||
-        !schedulePlan.shouldSchedule) {
-        return;
-    }
+            world->gameTick, &schedulePlan)) return 0;
+    if (!schedulePlan.shouldSchedule) return 1;
 
     memset(&reaction, 0, sizeof(reaction));
     reaction.kind = TIMELINE_EVENT_CREATURE_REACTION;
@@ -12605,8 +12896,18 @@ static void orch_schedule_group_reaction_compat(
     reaction.aux0 = schedulePlan.groupIndex;
     reaction.aux1 = schedulePlan.creatureType;
     reaction.aux2 = schedulePlan.eventType;
+    if (native) {
+        /* GROUP.C F0209:1972-1979 maps CM3/CM2/CM1 to C29/C30/C31
+         * without RNG. BUG0_68 leaves C.Ticks uninitialized; retain the
+         * port's defined zero policy, never absolute GameTime. Priority
+         * uses the unnormalized source MovementTicks (including 255). */
+        if (reaction.aux2 != reactionKind + DM1_EVENT_UPDATE_ASPECT_GROUP) return 0;
+        reaction.aux3 = 0;
+        reaction.aux4 = 0x100 | TIMELINE_AUX4_SOURCE_PRIORITY_VALID |
+                        (255 - sourceInfo.movementTicks);
+        return orch_schedule_group_wander_with_c14_indices_compat(world, &reaction);
+    }
     if (reaction.aux2 == DM1_EVENT_REACTION_DANGER_ON_SQUARE) {
-        struct DM1CreatureInfo_Compat sourceInfo;
         /* GROUP.C F0209:1972-1978 documents BUG0_68: generated reaction
          * C.Ticks is uninitialized in the original. Preserve Firestaff's
          * existing defined zero, explicitly native rather than the absolute
@@ -12622,7 +12923,20 @@ static void orch_schedule_group_reaction_compat(
                              (255 - sourceInfo.movementTicks);
         }
     }
-    (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &reaction);
+    return F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &reaction);
+}
+
+static void orch_schedule_group_reaction_compat(
+    struct GameWorld_Compat* world,
+    int groupIndex,
+    const struct DungeonGroup_Compat* group,
+    const struct CombatAction_Compat* action,
+    int reactionKind)
+{
+    if (!orch_schedule_group_reaction_checked_compat(world, groupIndex, group,
+            action, reactionKind) && world &&
+        F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
+        world->pc34NativeTimelineFault = 1;
 }
 
 static int orch_build_explosion_digest_compat(
@@ -14061,6 +14375,145 @@ static int orch_f0267_resolve_non_group_chain_compat(
     return 1;
 }
 
+/* F0249:1420-1452 rewrites the queued owner in place AFTER F0267 moves
+ * its floor record. This local before-image is not a current EVENT receipt. */
+static int orch_publish_native_thing_transport_pc34(
+    struct GameWorld_Compat* world, const struct GameWorld_Compat* before,
+    const unsigned char oldRaw[8], unsigned short oldThing,
+    const struct F0267ThingMoveResultPc34Compat* move)
+{
+    struct GameWorld_Compat* candidate;
+    int type = THING_GET_TYPE(oldThing), index = THING_GET_INDEX(oldThing), changed = 0;
+    int ok = 0;
+    if (!world || !before || !move || world->pc34NativeTimelineFault ||
+        memcmp(&world->projectiles, &before->projectiles, sizeof(world->projectiles)) ||
+        memcmp(&world->explosions, &before->explosions, sizeof(world->explosions)) ||
+        (move->finalThing & 0x3fffu) != (oldThing & 0x3fffu) ||
+        move->finalMapIndex < 0 || move->finalMapIndex > 255 ||
+        !orch_f0267_thing_is_present_on_square_compat(world, move->finalMapIndex,
+            move->finalMapX, move->finalMapY, move->finalThing)) return 0;
+    candidate = malloc(sizeof(*candidate));
+    if (!candidate) return 0;
+    *candidate = *world;
+    if (type == THING_TYPE_PROJECTILE) {
+        struct DM1_Event_V1 source;
+        struct TimelineEvent_Compat payload;
+        const unsigned char* raw = world->things->rawThingData[type] + index * 8;
+        int physical = r_u16(oldRaw + 6);
+        if (index >= PROJECTILE_LIST_CAPACITY || memcmp(raw + 2, oldRaw + 2, 6) ||
+            move->finalMapX < 0 || move->finalMapX > 31 || move->finalMapY < 0 || move->finalMapY > 31 ||
+            !move->projectileTeleporterDirectionValid ||
+            !F0731_TIMELINE_NativeSlotLookup_Compat(&before->timeline, physical, &source, &payload) ||
+            (source.type != DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS && source.type != DM1_EVENT_MOVE_PROJECTILE)) goto done;
+        struct DM1_Event_V1 currentSource; struct TimelineEvent_Compat currentPayload;
+        if (!F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline, physical, &currentSource, &currentPayload) ||
+            !orch_projectile_source_event_equal_pc34(&source, &currentSource) ||
+            memcmp(&payload, &currentPayload, sizeof(payload))) goto done;
+        unsigned word = source.c_cell | ((unsigned)source.c_effect << 8);
+        word = (word & 0xf000u) | (unsigned)move->finalMapX |
+            ((unsigned)move->finalMapY << 5) | ((unsigned)(move->projectileTeleporterDirection & 3) << 10);
+        source.map_time = DM1_MAP_TIME_MAKE(move->finalMapIndex, DM1_MAP_TIME_TIME(source.map_time));
+        source.b_mapX = (unsigned char)move->finalThing;
+        source.b_mapY = (unsigned char)(move->finalThing >> 8);
+        source.c_cell = (unsigned char)word; source.c_effect = (unsigned char)(word >> 8);
+        payload.mapIndex = move->finalMapIndex; payload.mapX = move->finalMapX;
+        payload.mapY = move->finalMapY; payload.cell = THING_GET_CELL(move->finalThing);
+        payload.aux1 = move->finalThing;
+        struct ProjectileInstance_Compat* live = &candidate->projectiles.entries[index];
+        live->mapIndex = payload.mapIndex; live->mapX = payload.mapX; live->mapY = payload.mapY;
+        live->cell = payload.cell; live->direction = move->projectileTeleporterDirection;
+        if (!F0737_TIMELINE_NativeUpdateSlot_Compat(&candidate->timeline, physical, &source, &payload, 0)) goto done;
+        changed = 1;
+    } else if (type == THING_TYPE_EXPLOSION) {
+        const unsigned char* raw = world->things->rawThingData[type] + index * 4;
+        if (memcmp(raw + 2, oldRaw + 2, 2)) goto done;
+        for (int physical = 0; physical < before->timeline.capacity; ++physical) {
+            struct DM1_Event_V1 source;
+            struct TimelineEvent_Compat payload;
+            unsigned char priority;
+            unsigned short exact;
+            if (!F0731_TIMELINE_NativeSlotLookup_Compat(&before->timeline, physical, &source, &payload) ||
+                source.type != DM1_EVENT_EXPLOSION ||
+                (source.c_cell | ((unsigned)source.c_effect << 8)) != oldThing) continue;
+            struct DM1_Event_V1 currentSource; struct TimelineEvent_Compat currentPayload;
+            if (!F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline, physical, &currentSource, &currentPayload) ||
+                !orch_projectile_source_event_equal_pc34(&source, &currentSource) ||
+                memcmp(&payload, &currentPayload, sizeof(payload))) goto done;
+            if (payload.aux0 < 0 || payload.aux0 >= EXPLOSION_LIST_CAPACITY ||
+                !dm1_v1_c25_owner_receipt_unpack_pc34(payload.aux4, &exact, &priority) ||
+                exact != oldThing || priority != source.priority) goto done;
+            source.map_time = DM1_MAP_TIME_MAKE(move->finalMapIndex, DM1_MAP_TIME_TIME(source.map_time));
+            source.b_mapX = (unsigned char)move->finalMapX; source.b_mapY = (unsigned char)move->finalMapY;
+            source.c_cell = (unsigned char)move->finalThing; source.c_effect = (unsigned char)(move->finalThing >> 8);
+            payload.mapIndex = move->finalMapIndex; payload.mapX = move->finalMapX;
+            payload.mapY = move->finalMapY; payload.cell = THING_GET_CELL(move->finalThing);
+            if (!dm1_v1_c25_owner_receipt_pack_pc34(move->finalThing, priority, &payload.aux4)) goto done;
+            struct ExplosionInstance_Compat* live = &candidate->explosions.entries[payload.aux0];
+            live->mapIndex = payload.mapIndex; live->mapX = payload.mapX; live->mapY = payload.mapY;
+            live->cell = payload.cell; live->sourceC25Priority = payload.aux4;
+            live->sourceC15Fingerprint = dm1_v1_c15_layout_fingerprint_pc34(raw, 4u);
+            payload.aux3 = (int)live->sourceC15Fingerprint;
+            if (!live->sourceC15Fingerprint ||
+                !F0737_TIMELINE_NativeUpdateSlot_Compat(&candidate->timeline, physical, &source, &payload, 0) ||
+                !orch_c25_event_source_bound_compat(candidate, &payload)) goto done;
+            ++changed;
+        }
+        /* Original BUG0_23: C24 and its runtime receipt retain their old
+         * coordinates. Do not repair them by pretending they were C25. */
+        for (int physical = 0; physical < before->timeline.capacity; ++physical) {
+            struct DM1_Event_V1 source, current;
+            struct TimelineEvent_Compat payload, currentPayload;
+            if (!F0731_TIMELINE_NativeSlotLookup_Compat(&before->timeline, physical, &source, &payload) ||
+                source.type != DM1_EVENT_REMOVE_FLUXCAGE) continue;
+            if (payload.aux0 < 0 || payload.aux0 >= EXPLOSION_LIST_CAPACITY) goto done;
+            const struct DM1MovedFluxcageTransportPc34_Compat* old = &before->pc34MovedFluxcages[payload.aux0];
+            if (old->active ? old->floorThing != oldThing :
+                (source.c_cell | ((unsigned)source.c_effect << 8)) != oldThing) continue;
+            if (!F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline, physical, &current, &currentPayload) ||
+                !orch_projectile_source_event_equal_pc34(&source, &current) ||
+                memcmp(&payload, &currentPayload, sizeof(payload))) goto done;
+            struct DM1MovedFluxcageTransportPc34_Compat* proof = &candidate->pc34MovedFluxcages[payload.aux0];
+            if (!old->active) {
+                memset(proof, 0, sizeof(*proof));
+                proof->active = 1; proof->physicalSlot = physical;
+                proof->sourceEvent = source; proof->eventPayload = payload;
+                proof->frozenLive = before->explosions.entries[payload.aux0];
+                proof->firstTransportTick = world->gameTick;
+            } else if (old->transportCount == UINT32_MAX) goto done;
+            proof->floorThing = move->finalThing; proof->floorMapIndex = move->finalMapIndex;
+            proof->floorMapX = move->finalMapX; proof->floorMapY = move->finalMapY;
+            proof->transportCount = old->active ? old->transportCount + 1u : 1u;
+            proof->lastTransportTick = world->gameTick;
+            if (!orch_moved_fluxcage_proof_matches_pc34(candidate, &payload)) goto done;
+        }
+    } else goto done;
+    /* F0737 repair=0 must preserve TIME/Type/Priority and every heap/free
+     * slot. Only the authenticated owner's B/C/map-byte fields changed. */
+    if (candidate->timeline.count != world->timeline.count ||
+        memcmp(candidate->timeline.nativePool.timeline, world->timeline.nativePool.timeline,
+            sizeof(candidate->timeline.nativePool.timeline)) ||
+        candidate->timeline.nativePool.firstUnusedIndex != world->timeline.nativePool.firstUnusedIndex ||
+        memcmp(candidate->timeline.nativePool.pc34FreeNext, world->timeline.nativePool.pc34FreeNext,
+            sizeof(candidate->timeline.nativePool.pc34FreeNext)) ||
+        !orch_plan_native_nonprojectile_c14_compat(candidate, &candidate->timeline)) goto done;
+    for (int physical = 0; physical < candidate->timeline.capacity; ++physical) {
+        struct DM1_Event_V1 source; struct TimelineEvent_Compat payload;
+        if (!F0731_TIMELINE_NativeSlotLookup_Compat(&candidate->timeline, physical, &source, &payload)) continue;
+        if (source.type == DM1_EVENT_EXPLOSION && !orch_c25_event_source_bound_compat(candidate, &payload)) goto done;
+        if (source.type == DM1_EVENT_REMOVE_FLUXCAGE &&
+            !orch_c24_event_source_bound_compat(candidate, &payload)) goto done;
+    }
+    if (!orch_moved_fluxcages_admissible_pc34(candidate)) goto done;
+    world->timeline = candidate->timeline;
+    world->projectiles = candidate->projectiles;
+    world->explosions = candidate->explosions;
+    memcpy(world->pc34MovedFluxcages, candidate->pc34MovedFluxcages, sizeof(world->pc34MovedFluxcages));
+    ok = 1;
+done:
+    free(candidate);
+    return ok ? changed + 1 : 0;
+}
+
 static int orch_f0267_move_owned_thing_compat(
     struct GameWorld_Compat* world,
     const struct F0267ThingMoveRequestPc34Compat* request,
@@ -14072,6 +14525,9 @@ static int orch_f0267_move_owned_thing_compat(
     int type;
     int thingIndex;
     int movedC25RuntimeIndex = -1;
+    struct GameWorld_Compat* nativeBefore = NULL;
+    unsigned char nativeRawBefore[8];
+    int nativeTransport;
 
     memset(&result, 0, sizeof(result));
     if (!world || !world->dungeon || !world->things || !request ||
@@ -14084,6 +14540,14 @@ static int orch_f0267_move_owned_thing_compat(
     type = THING_GET_TYPE(request->thing);
     thingIndex = THING_GET_INDEX(request->thing);
     result.thingType = type;
+    nativeTransport = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+        sourceKind == ORCH_F0267_SOURCE_SQUARE &&
+        (type == THING_TYPE_PROJECTILE || type == THING_TYPE_EXPLOSION);
+    if (nativeTransport &&
+        (!orch_plan_native_nonprojectile_c14_compat(world, &world->timeline) ||
+         !orch_pc34_c25_snapshot_admissible(world) ||
+         (type == THING_TYPE_PROJECTILE && !F0890g_ORCH_ValidateF0218ImpactOwner_Compat(world, thingIndex))))
+        return 0;
     if (type == THING_TYPE_PROJECTILE) {
         int projectileIndex = THING_GET_INDEX(request->thing);
         if (projectileIndex >= 0 && projectileIndex < PROJECTILE_LIST_CAPACITY) {
@@ -14146,7 +14610,35 @@ static int orch_f0267_move_owned_thing_compat(
     /* F0249:1434-1452 relocates C25.C.Slot. Authenticate the matching
      * compact runtime projection before unlinking, while its source square
      * still owns that exact C15. Projection slots need not equal C15 slots. */
-    if (type == THING_TYPE_EXPLOSION && sourceKind == ORCH_F0267_SOURCE_SQUARE) {
+    if (nativeTransport && type == THING_TYPE_EXPLOSION) {
+        int owners = 0;
+        for (int physical = 0; physical < world->timeline.capacity; ++physical) {
+            struct DM1_Event_V1 source; struct TimelineEvent_Compat payload;
+            unsigned short exact; unsigned char priority;
+            if (!F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline, physical, &source, &payload)) continue;
+            if (source.type == DM1_EVENT_EXPLOSION) {
+                if (!dm1_v1_c25_owner_receipt_unpack_pc34(payload.aux4, &exact, &priority) ||
+                    source.priority != priority ||
+                    (source.c_cell | ((unsigned)source.c_effect << 8)) != exact ||
+                    source.b_mapX != payload.mapX || source.b_mapY != payload.mapY ||
+                    DM1_MAP_TIME_MAP(source.map_time) != payload.mapIndex ||
+                    DM1_MAP_TIME_TIME(source.map_time) != payload.fireAtTick ||
+                    !orch_c25_event_source_bound_compat(world, &payload)) return 0;
+                owners += exact == request->thing;
+            } else if (source.type == DM1_EVENT_REMOVE_FLUXCAGE) {
+                if (payload.aux0 < 0 || payload.aux0 >= EXPLOSION_LIST_CAPACITY) return 0;
+                const struct DM1MovedFluxcageTransportPc34_Compat* proof = &world->pc34MovedFluxcages[payload.aux0];
+                int matches = proof->active ? proof->floorThing == request->thing :
+                    (source.c_cell | ((unsigned)source.c_effect << 8)) == request->thing;
+                if (matches) {
+                    if (!orch_c24_event_source_bound_compat(world, &payload)) return 0;
+                    ++owners;
+                }
+            }
+        }
+        if (owners != 1) return 0;
+    }
+    if (!nativeTransport && type == THING_TYPE_EXPLOSION && sourceKind == ORCH_F0267_SOURCE_SQUARE) {
         for (int i = 0; i < world->timeline.count; ++i) {
             unsigned short sourceThing;
             const struct TimelineEvent_Compat *event = &world->timeline.events[i];
@@ -14234,15 +14726,30 @@ static int orch_f0267_move_owned_thing_compat(
     /* ReDMCSB MOVESENS.C:F0267 lines 799-807 runs F0276 before the
      * source unlink for ordinary things. C14 always levitates; C15 follows
      * its independently bound F0264 edition policy at departure. */
+    if (nativeTransport) {
+        nativeBefore = malloc(sizeof(*nativeBefore));
+        if (!nativeBefore) return 0;
+        *nativeBefore = *world;
+        memcpy(nativeRawBefore, world->things->rawThingData[type] +
+            thingIndex * s_orch_thing_data_byte_count[type], s_orch_thing_data_byte_count[type]);
+    }
     if (sourceKind == ORCH_F0267_SOURCE_SQUARE && !result.levitates) {
         result.sourceSensorPasses = orch_f0267_sensor_pass_dispatch_compat(
             world, resolvedRequest.sourceMapIndex, resolvedRequest.sourceMapX,
             resolvedRequest.sourceMapY, resolvedRequest.thing, 0, &result);
+        if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+            (result.sensorDispatchOverflow || world->pc34NativeTimelineFault)) {
+            world->pc34NativeTimelineFault = 1;
+            free(nativeBefore);
+            if (outResult) *outResult = result;
+            return 0;
+        }
     }
     if (sourceKind == ORCH_F0267_SOURCE_SQUARE &&
         !orch_unlink_thing_from_square_compat(
             world, resolvedRequest.sourceMapIndex, resolvedRequest.sourceMapX,
             resolvedRequest.sourceMapY, resolvedRequest.thing)) {
+        if (nativeBefore) { world->pc34NativeTimelineFault = 1; free(nativeBefore); }
         if (outResult) *outResult = result;
         return 0;
     }
@@ -14255,6 +14762,13 @@ static int orch_f0267_move_owned_thing_compat(
         result.destinationSensorPasses = orch_f0267_sensor_pass_dispatch_compat(
             world, resolvedRequest.destinationMapIndex, resolvedRequest.destinationMapX,
             resolvedRequest.destinationMapY, resolvedRequest.thing, 1, &result);
+        if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+            (result.sensorDispatchOverflow || world->pc34NativeTimelineFault)) {
+            world->pc34NativeTimelineFault = 1;
+            free(nativeBefore);
+            if (outResult) *outResult = result;
+            return 0;
+        }
     }
     if (!(sourceKind != ORCH_F0267_SOURCE_SQUARE &&
           world->dungeon->columnsCumulativeSquareFirstThingCount
@@ -14266,6 +14780,12 @@ static int orch_f0267_move_owned_thing_compat(
             resolvedRequest.destinationMapY, resolvedRequest.thing))) {
         /* A failed destination link is not allowed to discard an original
          * Thing. Restore its source position before reporting failure. */
+        if (nativeBefore) {
+            world->pc34NativeTimelineFault = 1;
+            free(nativeBefore);
+            if (outResult) *outResult = result;
+            return 0;
+        }
         if (sourceKind == ORCH_F0267_SOURCE_SQUARE)
             (void)orch_link_thing_to_square_tail_compat(
             world, resolvedRequest.sourceMapIndex, resolvedRequest.sourceMapX,
@@ -14276,6 +14796,19 @@ static int orch_f0267_move_owned_thing_compat(
     }
     result.destinationLinked = 1;
     result.moved = 1;
+    if (nativeBefore) {
+        int published = orch_publish_native_thing_transport_pc34(world, nativeBefore,
+            nativeRawBefore, request->thing, &result);
+        free(nativeBefore);
+        if (!published) {
+            world->pc34NativeTimelineFault = 1;
+            if (outResult) *outResult = result;
+            return 0;
+        }
+        result.timelineRelocationCount = published - 1;
+        if (outResult) *outResult = result;
+        return 1;
+    }
     if (type == THING_TYPE_PROJECTILE || type == THING_TYPE_EXPLOSION) {
         result.timelineRelocationCount =
             DM1_V1_F0249_RelocateTimelineForMovedThingPc34Compat(
@@ -14388,10 +14921,11 @@ int F0267_MOVE_DropProjectileSlotThingOnLoadedChain_Compat(
         world, request, outResult, ORCH_F0267_SOURCE_PROJECTILE_SLOT);
 }
 
-/* ReDMCSB TIMELINE.C F0249:1352-1465 snapshots the source square before
- * moving its Things through F0267, because a move can unlink a later entry
- * or loop back onto the same square. Party and GROUP use their own F0267
- * branches; this helper owns only the ordinary type C05..C15 chain that the
+/* ReDMCSB TIMELINE.C F0249:1398-1414 processes the group first, then
+ * counts the remaining objects and saves Next before each F0267 move.
+ * Freeze those identities in chain order so a self-teleporter processes
+ * each original owner once, without an arbitrary floor-pile limit.
+ * Party and GROUP use their own F0267 branches; this helper owns only the ordinary type C05..C15 chain that the
  * public F0267 object route can faithfully materialize today. */
 static int orch_f0249_move_non_group_square_things_compat(
     struct GameWorld_Compat* world,
@@ -14400,11 +14934,12 @@ static int orch_f0249_move_non_group_square_things_compat(
     int mapY,
     struct TickResult_Compat* result)
 {
-    unsigned short snapshot[64];
+    enum { THING_IDENTITY_COUNT = 1 << 14 };
+    unsigned short* snapshot;
+    unsigned char seen[THING_IDENTITY_COUNT / 8];
     unsigned short thing;
     int squareFirstThingIndex;
     int snapshotCount = 0;
-    int safety = 0;
     int i;
     unsigned char square;
 
@@ -14425,11 +14960,28 @@ static int orch_f0249_move_non_group_square_things_compat(
         return 0;
     }
 
+    /* The complete type/index identity space bounds both the allocation and
+     * the walk. Keep the 32 KiB snapshot off nested F0267/sensor stacks. */
+    snapshot = (unsigned short*)malloc(THING_IDENTITY_COUNT * sizeof(*snapshot));
+    if (!snapshot) {
+        if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
+            world->pc34NativeTimelineFault = 1;
+        return 0;
+    }
+    memset(seen, 0, sizeof(seen));
     thing = world->things->squareFirstThings[squareFirstThingIndex];
-    while (thing != THING_NONE && thing != THING_ENDOFLIST &&
-           safety++ < (int)(sizeof(snapshot) / sizeof(snapshot[0]))) {
+    while (thing != THING_NONE && thing != THING_ENDOFLIST) {
+        unsigned int identity = thing & 0x3FFFu;
         int type = THING_GET_TYPE(thing);
-        unsigned short nextThing = orch_next_thing_compat(world->things, thing);
+        unsigned short nextThing;
+        if (seen[identity >> 3] & (1u << (identity & 7))) {
+            if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
+                world->pc34NativeTimelineFault = 1;
+            free(snapshot);
+            return 0;
+        }
+        seen[identity >> 3] |= (unsigned char)(1u << (identity & 7));
+        nextThing = orch_next_thing_compat(world->things, thing);
 
         /* F0249 moves the GROUP before later Things. Its active-group,
          * fall-damage and timeline work belongs to the existing group F0267
@@ -14440,6 +14992,13 @@ static int orch_f0249_move_non_group_square_things_compat(
         thing = nextThing;
     }
 
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+        thing != THING_ENDOFLIST) {
+        /* THING_NONE is a free record, not a valid floor-list terminator. */
+        world->pc34NativeTimelineFault = 1;
+        free(snapshot);
+        return 0;
+    }
     for (i = 0; i < snapshotCount; ++i) {
         struct F0267ThingMoveRequestPc34Compat request;
         struct F0267ThingMoveResultPc34Compat moveResult;
@@ -14457,12 +15016,31 @@ static int orch_f0249_move_non_group_square_things_compat(
         /* A prior F0249 move can have consumed this snapshot entry. F0267
          * validates source membership and makes that case a no-op. */
         if (!F0267_MOVE_MoveThingOnLoadedChain_Compat(
-                world, &request, &moveResult) || !moveResult.moved) continue;
+                world, &request, &moveResult) || !moveResult.moved) {
+            if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+                int index = THING_GET_INDEX(snapshot[i]);
+                /* Only a real earlier F0219/F0266 retirement can explain
+                 * a now-consumed C14 snapshot. Admission/link/publication
+                 * failures are terminal, not invented successful no-ops. */
+                if (!world->pc34NativeTimelineFault && thingType == THING_TYPE_PROJECTILE &&
+                    index < PROJECTILE_LIST_CAPACITY && index < world->things->projectileCount &&
+                    world->pc34M10ProjectileDispatchTick == world->gameTick &&
+                    (world->pc34M10ProjectileDispatchMask & (UINT64_C(1) << index)) &&
+                    !world->projectiles.entries[index].reserved3 &&
+                    world->things->projectiles[index].next == THING_NONE &&
+                    orch_plan_native_nonprojectile_c14_compat(world, &world->timeline)) continue;
+                world->pc34NativeTimelineFault = 1;
+                free(snapshot);
+                return 0;
+            }
+            continue;
+        }
         /* MOVESENS.C F0276:1782 emits the audible move receipt even for
          * ordinary C05..C10 Things moved by TIMELINE.C F0249. */
         orch_f0267_consume_slot_sensor_receipts_compat(world, &moveResult, result, 0);
-        if (thingType == DM1_F0249_THING_PROJECTILE_PC34 ||
-            thingType == DM1_F0249_THING_EXPLOSION_PC34) {
+        if (!F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+            (thingType == DM1_F0249_THING_PROJECTILE_PC34 ||
+             thingType == DM1_F0249_THING_EXPLOSION_PC34)) {
             /* ReDMCSB TIMELINE.C F0249:1420-1452 repairs runtime event
              * coordinates only after F0267 has published the final chain
              * location and cell. Fluxcage removal remains source-faithfully
@@ -14474,6 +15052,7 @@ static int orch_f0249_move_non_group_square_things_compat(
                 THING_GET_CELL(moveResult.finalThing));
         }
     }
+    free(snapshot);
     return 1;
 }
 
@@ -15003,6 +15582,67 @@ static void orch_cmd_attack_apply_f0190_possession_drop_plan_compat(
     }
 }
 
+/* GROUP.C F0181:360-366 and F0190:861-879 visit physical EVENT rows in
+ * ascending order. Slot deletion/reuse and F0236 repair are source state;
+ * compact payload positions are never event identities in this branch. */
+static int orch_cleanup_native_group_death_events_pc34(
+    struct GameWorld_Compat* world, struct TimelineQueue_Compat* staged,
+    int mapIndex, int mapX, int mapY, int killedCreatureIndex, int killedAll)
+{
+    int matches = 0;
+    if (!world || !staged || world->pc34NativeTimelineFault ||
+        !world->dungeon || !world->dungeon->maps ||
+        mapIndex < 0 || mapIndex >= world->dungeon->header.mapCount ||
+        mapX < 0 || mapY < 0 || mapX >= world->dungeon->maps[mapIndex].width ||
+        mapY >= world->dungeon->maps[mapIndex].height ||
+        (!killedAll && (killedCreatureIndex < 0 || killedCreatureIndex > 3)) ||
+        !F0729a_TIMELINE_ValidateNativePC34_Compat(&world->timeline)) return 0;
+    *staged = world->timeline;
+    for (int physical = 0; physical < staged->capacity; ++physical) {
+        struct DM1_Event_V1 source;
+        struct TimelineEvent_Compat payload;
+        DM1_MeleeF0190TimelineCleanupInputPc34 input;
+        DM1_MeleeF0190TimelineCleanupPlanPc34 plan;
+        if (!F0731_TIMELINE_NativeSlotLookup_Compat(staged, physical, &source, &payload)) continue;
+        if (source.type < DM1_EVENT_REACTION_DANGER_ON_SQUARE ||
+            source.type > DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3) continue;
+        /* Authoritative map/XY come from source EVENT.B.Location and the
+         * real F0190 caller's square, including after C04/ACTIVE retirement. */
+        if (payload.kind != TIMELINE_EVENT_CREATURE_REACTION || payload.aux2 != source.type ||
+            payload.fireAtTick != DM1_MAP_TIME_TIME(source.map_time) ||
+            payload.mapIndex != DM1_MAP_TIME_MAP(source.map_time) ||
+            payload.mapX != source.b_mapX || payload.mapY != source.b_mapY ||
+            payload.aux3 != (source.c_cell | ((unsigned)source.c_effect << 8)) ||
+            !(payload.aux4 & TIMELINE_AUX4_SOURCE_PRIORITY_VALID) ||
+            (payload.aux4 & 255) != source.priority) return 0;
+        if (DM1_MAP_TIME_MAP(source.map_time) != mapIndex ||
+            source.b_mapX != mapX || source.b_mapY != mapY) continue;
+        if (killedAll) { ++matches; continue; }
+        memset(&input, 0, sizeof(input));
+        input.eventKind = payload.kind;
+        input.eventMapIndex = DM1_MAP_TIME_MAP(source.map_time);
+        input.eventMapX = source.b_mapX; input.eventMapY = source.b_mapY;
+        input.eventType = source.type;
+        input.targetMapIndex = mapIndex; input.targetMapX = mapX; input.targetMapY = mapY;
+        input.killedCreatureIndex = killedCreatureIndex;
+        /* This includes the verified I34E unsigned C37->C36 edge. The
+         * ATTACK-only call gate belongs to F0190's actual state planner. */
+        if (!dm1_v1_melee_timeline_cleanup_plan_f0190_source_i34e(&input, &plan) ||
+            !plan.valid) return 0;
+        if (!plan.shouldKeepEvent) {
+            if (!F0734_TIMELINE_NativeRemove_Compat(staged, physical, NULL, NULL)) return 0;
+        } else if (plan.newEventType != source.type) {
+            source.type = (unsigned char)plan.newEventType;
+            payload.aux2 = plan.newEventType;
+            if (!F0737_TIMELINE_NativeUpdateSlot_Compat(staged, physical,
+                    &source, &payload, 1)) return 0;
+        }
+    }
+    if (killedAll && F0739_TIMELINE_NativeDeleteGroupEventsF0181_Compat(
+            staged, mapIndex, mapX, mapY) != matches) return 0;
+    return F0890j_ORCH_CommitNonProjectileTimeline_Compat(world, staged);
+}
+
 static void orch_cmd_attack_cleanup_f0190_creature_events_compat(
     struct GameWorld_Compat* world,
     int mapIndex,
@@ -15017,6 +15657,12 @@ static void orch_cmd_attack_cleanup_f0190_creature_events_compat(
     int newEventCount;
 
     if (!world) return;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        if (!orch_cleanup_native_group_death_events_pc34(world, &staged,
+                mapIndex, mapX, mapY, killedCreatureIndex, 0))
+            world->pc34NativeTimelineFault = 1;
+        return;
+    }
     if (killedCreatureIndex < 0 || killedCreatureIndex > 3) return;
     oldEventCount = world->timeline.count;
     if (oldEventCount < 0 || oldEventCount >
@@ -15075,6 +15721,12 @@ static void orch_cmd_attack_cleanup_f0190_killed_all_events_compat(
     int writeIndex = 0;
 
     if (!world) return;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        if (!orch_cleanup_native_group_death_events_pc34(world, &staged,
+                mapIndex, mapX, mapY, 0, 1))
+            world->pc34NativeTimelineFault = 1;
+        return;
+    }
     oldEventCount = world->timeline.count;
     if (oldEventCount < 0 || oldEventCount >
             F0720c_TIMELINE_GetCapacity_Compat(&world->timeline)) {
@@ -20131,12 +20783,17 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
     if (!world) return 0;
     if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
         world->pc34NativeTimelineFault) return -1;
-    world->pc34M10ProjectileDispatchMask = 0;
-    world->pc34M10ProjectileDispatchTick = world->gameTick;
-
     if (world->pc34CurrentProjectileEvent.phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) return 0;
     for (int owner = 0; owner < PROJECTILE_LIST_CAPACITY; ++owner)
         if (world->pc34QueuedProjectileImpacts[owner].phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) return 0;
+    if (world->pc34NativeDispatchActive) return 0;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+        !orch_moved_fluxcages_admissible_pc34(world)) {
+        world->pc34NativeTimelineFault = 1;
+        return -1;
+    }
+    world->pc34M10ProjectileDispatchMask = 0;
+    world->pc34M10ProjectileDispatchTick = world->gameTick;
     for (;;) {
         int native = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
         int physical = -1, handlerSucceeded = 1;
@@ -20149,11 +20806,22 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
         if (native) {
             if (world->timeline.nowTick != world->gameTick ||
                 !orch_plan_native_nonprojectile_c14_compat(world, &world->timeline) ||
+                !orch_native_door_square_bindings_pc34(world) ||
                 !F0735_TIMELINE_NativePeek_Compat(&world->timeline, &physical, &source, &peek) ||
                 peek.fireAtTick > world->gameTick) break;
             if (peek.kind == TIMELINE_EVENT_PROJECTILE_MOVE &&
                 (!context || !context->projectileSourceProfileBound ||
                  context->projectileSourceProfile != DM1_F0216_SOURCE_PC34)) break;
+            if (source.type == DM1_EVENT_REMOVE_FLUXCAGE && peek.aux0 >= 0 &&
+                peek.aux0 < EXPLOSION_LIST_CAPACITY && world->pc34MovedFluxcages[peek.aux0].active) {
+                /* TODO BUG0_23 expiry: original attempts unlink at stale
+                 * B.Location then marks C15 free in its new chain, causing
+                 * orphan/cloning corruption (TIMELINE.C:1444,1906-1916).
+                 * Do not claim that corrupted graph is representable here:
+                 * terminal unsupported transition BEFORE F0239/F0736. */
+                world->pc34NativeTimelineFault = 1;
+                return -1;
+            }
             memcpy(&beforePop, &world->timeline, sizeof(beforePop));
             rngBefore = world->masterRng;
             if (!F0736_TIMELINE_NativePop_Compat(&world->timeline, &physical, &source, &ev)) break;
@@ -20174,6 +20842,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                 }
                 memcpy(&initialCurrent, receipt, sizeof(initialCurrent));
             }
+            world->pc34NativeDispatchActive = 1;
         } else {
             if (!F0722_TIMELINE_Peek_Compat(&world->timeline, &peek) ||
                 peek.fireAtTick > world->gameTick ||
@@ -20197,6 +20866,10 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
              *          square).
              *   aux1 = effect (DOOR_EFFECT_SET=opening, DOOR_EFFECT_CLEAR=closing).
              */
+            if (native && !orch_f0245_f0248_door_source_bound_compat(
+                    world, ev.mapIndex, ev.mapX, ev.mapY)) {
+                handlerSucceeded = 0; break;
+            }
             if (world->dungeon) {
                 struct DoorAnimationStep_Compat step;
                 int effect = ev.aux1;
@@ -20218,18 +20891,27 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                     int hasMaterialCreature = orch_find_material_group_on_square_compat(
                         world->dungeon, world->things, ev.mapIndex, ev.mapX, ev.mapY,
                         &groupIndex, &creatureHeight);
+                    int sourceVertical = step.doorVertical, doorIndex = -1;
+                    /* F0241:756-781 uses C00.Vertical, not the square's
+                     * unrelated north/south bit exposed by legacy F0712. */
+                    if (orch_f0245_f0248_door_source_bound_compat(
+                            world, ev.mapIndex, ev.mapX, ev.mapY) &&
+                        orch_cmd_attack_find_door_on_square_compat(
+                            world, ev.mapIndex, ev.mapX, ev.mapY, &doorIndex))
+                        sourceVertical = world->things->doors[doorIndex].vertical;
                     int partyOnDoor = (world->party.mapIndex == ev.mapIndex &&
                                        world->party.mapX == ev.mapX &&
                                        world->party.mapY == ev.mapY);
                     if (F0717_DOOR_ResolveClosingObstruction_Compat(
-                            step.oldDoorState, step.doorVertical,
+                            step.oldDoorState, sourceVertical,
                             partyOnDoor, world->party.championCount,
                             hasMaterialCreature,
                             creatureHeight, &obstruction) &&
                         obstruction.kind != DOOR_OBSTRUCTION_NONE) {
+                        int obstructionSound = obstruction.kind == DOOR_OBSTRUCTION_CREATURE;
                         if (obstruction.kind == DOOR_OBSTRUCTION_PARTY) {
                             int guard = 0;
-                            while (guard++ < 5) {
+                            while (world->party.championCount > 0 && guard++ < 5) {
                                 struct DoorAnimationStep_Compat openStep;
                                 memset(&openStep, 0, sizeof(openStep));
                                 if (!F0712_DOOR_StepAnimation_Compat(
@@ -20238,23 +20920,26 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                                 if (openStep.newDoorState == obstruction.newDoorState ||
                                     openStep.kind == DOOR_ANIM_STEP_REACHED_TARGET) break;
                             }
-                            (void)orch_apply_door_party_damage_f0324_compat(
-                                world, obstruction.damageAmount,
-                                obstruction.woundMask, result);
-                            emit(result, EMIT_DAMAGE_DEALT,
-                                 obstruction.damageAmount, obstruction.woundMask,
-                                 world->party.championCount, ev.mapIndex);
+                            if (world->party.championCount > 0)
+                                obstructionSound = orch_apply_door_party_damage_f0324_compat(
+                                    world, obstruction.damageAmount,
+                                    obstruction.woundMask, result);
+                            if (!native || world->party.championCount > 0)
+                                emit(result, EMIT_DAMAGE_DEALT,
+                                     obstruction.damageAmount, obstruction.woundMask,
+                                     world->party.championCount, ev.mapIndex);
                         } else if (obstruction.kind == DOOR_OBSTRUCTION_CREATURE) {
                             int killedAll = 0;
                             struct CombatAction_Compat dangerAction;
-                            (void)F0712_DOOR_StepAnimation_Compat(
+                            if (!native) (void)F0712_DOOR_StepAnimation_Compat(
                                 world->dungeon, ev.mapIndex, ev.mapX, ev.mapY,
                                 DOOR_EFFECT_SET, 1, &step);
                             if (world->things && groupIndex >= 0 &&
                                 groupIndex < world->things->groupCount) {
-                                (void)orch_apply_door_group_damage_f0191_compat(
+                                int damageOk = orch_apply_door_group_damage_f0191_compat(
                                     world, groupIndex, ev.mapIndex, ev.mapX, ev.mapY,
                                     obstruction.damageAmount, &killedAll, result);
+                                if (native && (!damageOk || world->pc34NativeTimelineFault)) { handlerSucceeded = 0; break; }
                                 if (!killedAll) {
                                     memset(&dangerAction, 0, sizeof(dangerAction));
                                     dangerAction.targetMapIndex = ev.mapIndex;
@@ -20262,26 +20947,34 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                                     dangerAction.targetMapY = ev.mapY;
                                     /* ReDMCSB TIMELINE.C F0241:789 invokes
                                      * GROUP.C F0209 CM3 only for survivors. */
-                                    orch_schedule_group_reaction_compat(
+                                    int reactionOk = orch_schedule_group_reaction_checked_compat(
                                         world, groupIndex,
                                         &world->things->groups[groupIndex],
                                         &dangerAction,
                                         DM1_CM3_REACTION_DANGER_ON_SQUARE);
+                                    if (native && !reactionOk) { handlerSucceeded = 0; break; }
                                 }
                             }
+                            /* F0241:783-794 damages/reacts before reopening. */
+                            if (native && !F0712_DOOR_StepAnimation_Compat(
+                                    world->dungeon, ev.mapIndex, ev.mapX, ev.mapY,
+                                    DOOR_EFFECT_SET, 1, &step)) { handlerSucceeded = 0; break; }
                             emit(result, EMIT_DAMAGE_DEALT,
                                  obstruction.damageAmount, obstruction.woundMask,
                                  groupIndex, ev.mapIndex);
                         }
                         emit(result, EMIT_DOOR_STATE, ev.mapX, ev.mapY,
                              obstruction.newDoorState, ev.mapIndex);
-                        emit(result, EMIT_SOUND_REQUEST,
+                        if (native) {
+                            if (obstructionSound && !F0064_ORCH_RequestSourceSoundWithContext_Compat(
+                                    world, obstruction.soundId, 1, ev.mapIndex,
+                                    ev.mapX, ev.mapY, result, context)) { handlerSucceeded = 0; break; }
+                        } else emit(result, EMIT_SOUND_REQUEST,
                              obstruction.soundId, ev.mapX, ev.mapY, ev.mapIndex);
                         {
-                            struct TimelineEvent_Compat next;
-                            memset(&next, 0, sizeof(next));
+                            struct TimelineEvent_Compat next = ev;
                             next.kind       = TIMELINE_EVENT_DOOR_ANIMATE;
-                            next.fireAtTick = world->gameTick +
+                            next.fireAtTick = (native ? ev.fireAtTick : world->gameTick) +
                                 (uint32_t)obstruction.rescheduleDelayTicks;
                             next.mapIndex   = ev.mapIndex;
                             next.mapX       = ev.mapX;
@@ -20289,8 +20982,8 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                             next.cell       = ev.cell;
                             next.aux0       = obstruction.newDoorState;
                             next.aux1       = effect;
-                            (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
-                                world, &next);
+                            handlerSucceeded = orch_continue_door_square_event_pc34(
+                                world, native ? &source : NULL, &ev, &next);
                         }
                         break;
                     }
@@ -20307,35 +21000,41 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                         /* Rattle sound on every non-final step, mirroring
                          * F0064_SOUND_RequestPlay(C02_SOUND_DOOR_RATTLE)
                          * in F0241. */
+                        /* F0241:803-815 rattles on every changed step,
+                         * including the final opening/closing step. */
+                        if (native && step.newDoorState != step.oldDoorState &&
+                            !F0064_ORCH_RequestSourceSoundWithContext_Compat(world,
+                                2, 1, ev.mapIndex, ev.mapX, ev.mapY, result, context)) {
+                            handlerSucceeded = 0; break;
+                        }
                         if (step.kind == DOOR_ANIM_STEP_ADVANCED) {
-                            emit(result, EMIT_SOUND_REQUEST,
-                                 /* rattle sound id stand-in */ 2,
-                                 ev.mapX, ev.mapY, ev.mapIndex);
+                            if (!native) emit(result, EMIT_SOUND_REQUEST,
+                                 2, ev.mapX, ev.mapY, ev.mapIndex);
                             /* Reschedule the same event one tick in the
                              * future, preserving effect.  Mirror of the
                              * F0238_TIMELINE_AddEvent_GetEventIndex_CPSE
                              * tail call in F0241. */
                             {
-                                struct TimelineEvent_Compat next;
-                                memset(&next, 0, sizeof(next));
+                                struct TimelineEvent_Compat next = ev;
                                 next.kind       = TIMELINE_EVENT_DOOR_ANIMATE;
-                                next.fireAtTick = world->gameTick + 1;
+                                next.fireAtTick = (native ? ev.fireAtTick : world->gameTick) + 1u;
                                 next.mapIndex   = ev.mapIndex;
                                 next.mapX       = ev.mapX;
                                 next.mapY       = ev.mapY;
                                 next.cell       = ev.cell;
                                 next.aux0       = step.newDoorState;
                                 next.aux1       = effect;
-                                (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(
-                                    world, &next);
+                                handlerSucceeded = orch_continue_door_square_event_pc34(
+                                    world, native ? &source : NULL, &ev, &next);
                             }
                         }
                     } else {
                         /* NO_CHANGE — destroyed door or invalid state.
                          * Emit nothing and do not reschedule. */
                     }
-                }
+                } else if (native) handlerSucceeded = 0;
             } else {
+                if (native) { handlerSucceeded = 0; break; }
                 /* Defensive fallback when the dungeon pointer is NULL
                  * (headless unit-scope orchestrator): preserve the
                  * legacy marker emission so earlier M10 probes that
@@ -20354,7 +21053,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                     world, ev.mapIndex, ev.mapX, ev.mapY, 5)) {
                 emit(result, EMIT_DOOR_STATE, ev.mapX, ev.mapY, 5,
                      ev.mapIndex);
-            }
+            } else if (native) handlerSucceeded = 0;
             break;
         case TIMELINE_EVENT_ENABLE_CHAMPION_ACTION:
             /* ReDMCSB TIMELINE.C C11:1927-1932 first invokes F0253 for
@@ -20722,12 +21421,16 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                 world, &ev, result, 0, context);
             break;
         case TIMELINE_EVENT_SQUARE_STATE:
-            (void)orch_dispatch_square_state_event_compat(world, &ev, result, context);
+            handlerSucceeded = orch_dispatch_square_state_event_compat(
+                world, &ev, result, context, native ? &source : NULL);
             break;
         case TIMELINE_EVENT_MOVE_TIMER:
             break;
         case TIMELINE_EVENT_SENSOR_DELAYED:
-            if (ev.aux0 == DM1_EVENT_DOOR) {
+            if (native) {
+                handlerSucceeded = orch_dispatch_square_state_event_compat(
+                    world, &ev, result, context, &source);
+            } else if (ev.aux0 == DM1_EVENT_DOOR) {
                 int resolvedEffect = -1;
                 struct TimelineEvent_Compat animEvent;
                 int doorEffect = ev.aux1;
@@ -20741,7 +21444,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                 }
             } else {
                 (void)orch_dispatch_square_state_event_compat(
-                    world, &ev, result, context);
+                    world, &ev, result, context, NULL);
             }
             break;
         case TIMELINE_EVENT_CREATURE_TICK:
@@ -20808,6 +21511,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
             break;
         }
         if (native && world->pc34NativeTimelineFault) {
+            world->pc34NativeDispatchActive = 0;
             memset(&world->pc34CurrentProjectileEvent, 0, sizeof(world->pc34CurrentProjectileEvent));
             return -1;
         }
@@ -20826,6 +21530,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                 world->masterRng = rngBefore;
                 world->pc34M10ProjectileDispatchMask = dispatchMaskBefore;
                 world->pc34M10ProjectileDispatchTick = dispatchTickBefore;
+                world->pc34NativeDispatchActive = 0;
                 memset(&world->pc34CurrentProjectileEvent, 0, sizeof(world->pc34CurrentProjectileEvent));
                 --dispatched;
                 break;
@@ -20833,13 +21538,18 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
             /* An incomplete source transition is terminal. Never report a
              * successful pop and resume with a missing owner or compact queue. */
             world->pc34NativeTimelineFault = 1;
+            world->pc34NativeDispatchActive = 0;
             memset(&world->pc34CurrentProjectileEvent, 0, sizeof(world->pc34CurrentProjectileEvent));
             return -1;
         }
         /* F0261 owns the copied current EVENT for this handler only, even
          * when transport or an unsupported producer stops this pass. */
         memset(&world->pc34CurrentProjectileEvent, 0, sizeof(world->pc34CurrentProjectileEvent));
-        if (native && !handlerSucceeded) break;
+        world->pc34NativeDispatchActive = 0;
+        if (native && !handlerSucceeded) {
+            world->pc34NativeTimelineFault = 1;
+            return -1;
+        }
         /* TIMELINE F0261 returns to GAMELOOP when party transport needs
          * F0003. Do not process another old-map event before that owner. */
         if (world->newPartyMapIndex >= 0 &&

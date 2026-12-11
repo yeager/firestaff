@@ -7433,6 +7433,7 @@ add_library(firestaff_m10 STATIC
     ${M10_SOURCES}
     # Shared physical C11 lifecycle used by the M10 and M11 native bridges.
     src/dm1/dm1_pc34_c11_native_timeline.c
+    src/dm1/dm1_pc34_door_square_native_timeline.c
     # The production Atari ST CSB raster decoder rejects executable
     # GRAPHICS.DAT records through this source-backed item table.
     src/csb/csb_hidden_code_skip_table.c
@@ -38492,6 +38493,71 @@ if(NOT TARGET test_dm1_native_timeline_backend_pc34_compat)
         NAME dm1_native_timeline_backend_pc34_contract
         COMMAND test_dm1_native_timeline_backend_pc34_compat
     )
+endif()
+
+if(BUILD_TESTING AND NOT TARGET test_dm1_native_square_transport_pc34_compat)
+    add_executable(test_dm1_native_square_transport_pc34_compat
+        tests/test_dm1_native_square_transport_pc34_compat.c)
+    target_link_libraries(test_dm1_native_square_transport_pc34_compat PRIVATE firestaff_m10)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm1_native_square_transport_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(NAME dm1_native_square_transport_pc34_compat
+        COMMAND test_dm1_native_square_transport_pc34_compat)
+    set_tests_properties(dm1_native_square_transport_pc34_compat PROPERTIES
+        TIMEOUT 30 LABELS "dm1;pc34;timeline;synthetic;source-runtime")
+endif()
+
+if(BUILD_TESTING AND NOT TARGET test_m11_dm1_native_timeline_fault_gates_pc34_compat)
+    add_executable(test_m11_dm1_native_timeline_fault_gates_pc34_compat
+        tests/test_m11_dm1_native_timeline_fault_gates_pc34_compat.c)
+    target_link_libraries(test_m11_dm1_native_timeline_fault_gates_pc34_compat PRIVATE firestaff_m11)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_m11_dm1_native_timeline_fault_gates_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(NAME m11_dm1_native_timeline_fault_gates_pc34_compat
+        COMMAND test_m11_dm1_native_timeline_fault_gates_pc34_compat)
+    set_tests_properties(m11_dm1_native_timeline_fault_gates_pc34_compat PROPERTIES
+        TIMEOUT 30 LABELS "dm1;pc34;timeline;synthetic;source-runtime")
+endif()
+
+if(BUILD_TESTING AND NOT TARGET test_dm1_native_group_death_cleanup_pc34_compat)
+    add_executable(test_dm1_native_group_death_cleanup_pc34_compat
+        tests/test_dm1_native_group_death_cleanup_pc34_compat.c)
+    target_link_libraries(test_dm1_native_group_death_cleanup_pc34_compat PRIVATE firestaff_m10)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm1_native_group_death_cleanup_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(NAME dm1_native_group_death_cleanup_pc34_compat
+        COMMAND test_dm1_native_group_death_cleanup_pc34_compat)
+    set_tests_properties(dm1_native_group_death_cleanup_pc34_compat PROPERTIES
+        TIMEOUT 30 LABELS "dm1;pc34;timeline;synthetic;source-runtime")
+endif()
+
+if(BUILD_TESTING AND NOT TARGET test_dm1_native_door_square_schedule_pc34_compat)
+    add_executable(test_dm1_native_door_square_schedule_pc34_compat
+        tests/test_dm1_native_door_square_schedule_pc34_compat.c)
+    target_link_libraries(test_dm1_native_door_square_schedule_pc34_compat PRIVATE firestaff_m10)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm1_native_door_square_schedule_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(NAME dm1_native_door_square_schedule_pc34_compat
+        COMMAND test_dm1_native_door_square_schedule_pc34_compat)
+    set_tests_properties(dm1_native_door_square_schedule_pc34_compat PROPERTIES
+        TIMEOUT 30 LABELS "dm1;pc34;timeline;synthetic;source-runtime")
+endif()
+
+if(BUILD_TESTING AND NOT TARGET test_dm1_native_door_square_dispatch_pc34_compat)
+    add_executable(test_dm1_native_door_square_dispatch_pc34_compat
+        tests/test_dm1_native_door_square_dispatch_pc34_compat.c)
+    target_link_libraries(test_dm1_native_door_square_dispatch_pc34_compat PRIVATE firestaff_m10)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm1_native_door_square_dispatch_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(NAME dm1_native_door_square_dispatch_pc34_compat
+        COMMAND test_dm1_native_door_square_dispatch_pc34_compat)
+    set_tests_properties(dm1_native_door_square_dispatch_pc34_compat PROPERTIES
+        TIMEOUT 30 LABELS "dm1;pc34;timeline;synthetic;source-runtime")
 endif()
 
 if(BUILD_TESTING AND NOT TARGET test_dm1_native_group_attack_fanout_pc34_compat)

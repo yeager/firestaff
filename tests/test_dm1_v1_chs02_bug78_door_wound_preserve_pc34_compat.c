@@ -92,11 +92,12 @@ int main(void) {
     CHECK(r.kind == DOOR_OBSTRUCTION_NONE,
           "T5: destroyed door -> no obstruction");
 
-    /* T6: partyChampionCount=0 -> no obstruction (no one to wound). */
+    /* T6: F0241:759-774 still holds the door for an empty party;
+     * ChampionCount guards damage, not the position-based obstruction. */
     memset(&r, 0, sizeof(r));
     F0717_DOOR_ResolveClosingObstruction_Compat(1, 0, 1, 0, 0, 0, &r);
-    CHECK(r.kind == DOOR_OBSTRUCTION_NONE,
-          "T6: empty party -> no obstruction");
+    CHECK(r.kind == DOOR_OBSTRUCTION_PARTY && r.rescheduleDelayTicks == 2,
+          "T6: empty party -> blocked door, no damage fanout");
 
     /* T7: party not on door -> no obstruction. */
     memset(&r, 0, sizeof(r));

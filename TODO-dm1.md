@@ -6550,7 +6550,8 @@ subsequent run shares real inventory load, crosses the live pits, recovers
 original Master Key `0x2913` and takes the ordinary northern exit to
 Level13. The Ruby variant and the joined HoC-start route now also pass;
 see DONE-dm1.md for their different starting conditions and resource assists.
-The later assisted HoC-to-END replay now passes; see DONE-dm1.md.
+The recorded assisted HoC-to-END replay at `e7e2975d2` passes;
+see DONE-dm1.md and the current revalidation gap below.
 
 
 ### Normal balance and broader ending verification
@@ -6567,7 +6568,7 @@ through the real up-stair to map12 `(6,11,d3)`, tick74882. Complete Firestaff
 retains its Amalgam wall owner. See DONE-dm1.md for the passing replay and
 resource assistance limits.
 
-The assisted English PC34 campaign now continues from that state through
+The recorded assisted English PC34 campaign continues from that state through
 live Chaos, actual Fluxcage/Fuse, all 43 F0446 updates and full authenticated
 900-frame/43-sound END playback. See DONE-dm1.md for the registered test,
 receipt, resource assists and SDL dummy transport limits.
@@ -6577,6 +6578,15 @@ combat balance; compare physical presentation/audio and original-program
 timing; verify other editions independently. The bounded test controller
 must remain fail-closed when native movement or cage ownership is invalid.
 Savegame work stays deferred.
+
+Revalidate a complete HoC-to-END replay after the current source-correct door
+orientation/obstruction-timing changes. The latest experimental normal run
+passes the Rockpile and prisoner contact/antivenin sections, then loses CHANI
+in the southern lure at tick28495. The assisted rerun stops in the Teowand
+Worm bypass. Extend actual survival, recovery and route replanning rather
+than restore incorrect door timing, seed NPC state or count an unreached
+ending as passed. These negative results concern the current test controller;
+they do not independently diagnose an engine combat-balance error.
 
 `FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` disables central test refills and
 the two maximum-HP increases in the continuous Axe/Gem/Tomb route. The
@@ -6600,7 +6610,12 @@ Current F0219 physical dispatch, checkpointed transitions and C25 slot reuse
 now pass constructed runtime tests. Still-queued F0266/F0218 ownership,
 source/destination group impacts and input-phase fault/clock gates also pass.
 F0180 loaded-chain wandering, F0401 frightened cleanup and F0209 attack fanout
-also pass physical-queue component tests. Migrate remaining producers/consumers, then bind the pool before the first
+also pass physical-queue component tests. C01/C02/C05–C10 scheduling and
+continuations, pending C14/C25 transport, F0190 cleanup and frontend fault
+gates now pass the expanded 50-test regression selection. Pending moved C24
+has explicit provenance, while its historical expiry remains unsupported as
+recorded below. These component results do not enable ordinary native boot.
+Migrate remaining producers/consumers, then bind the pool before the first
 admitted PC34 event. Extend the runtime projectile projection beyond 60:
 original new-game allocation adds 60 to the initial C14 count (up to 1024),
 so a custom dungeon with one initially free C14 has 61 allocatable records.
@@ -6646,6 +6661,24 @@ for free/reclaimed reservation, exhaustion after the source scan, admission
 rejection and terminal fault; distinguish projectile creation, physical floor
 drop and omitted Fontanel in callers. A full EVENT pool before reclamation may
 become non-full when F0214 removes the reclaimed projectile's event.
+
+### Transported Fluxcage expiry remains a separate parity gap
+
+ReDMCSB 2021 `TIMELINE.C F0249:1444–1452` deliberately matches C25 only;
+its BUG0_23 comment documents that C24 keeps its old coordinates when the
+Fluxcage moves. Preserve the original C24 EVENT/runtime receipt, and carry
+actual transport provenance through subsequent native ownership checks and
+hashing. A temporary exception for only the current move is insufficient.
+Do not authenticate an arbitrary C15 merely by finding it elsewhere.
+
+Pending transport admission is not complete expiry parity.
+`F0261:1906–1916` tries to unlink at the old square, then marks C15.Next=FFFF
+even when that unlink did not remove the moved record. Represent and verify
+the resulting historical floor links, orphaning and allocator reuse before
+claiming this source case. A sticky native fault at an unsupported expiry
+must be reported as a gap; relocating C24 or silently consuming it is not a
+source-faithful substitute. This behavior already exists in ReDMCSB and is
+not a missing ReDMCSB function.
 
 ### Deferred C60/C61 insertion and source representation evidence
 

@@ -336,9 +336,11 @@ int F0717_DOOR_ResolveClosingObstruction_Compat(
      * (the common pre-increment at line 752 plus the extra increment at
      * line 772).  The PC 3.4 wound expression intentionally preserves
      * BUG0_78 precedence: it always resolves to HEAD for both orientations. */
-    if (partyOnDoorSquare && partyChampionCount > 0 && doorState != 0) {
+    /* F0241:759-774 blocks even an empty party. ChampionCount guards
+     * damage, not the obstruction/retry; the caller owns that damage gate. */
+    if (partyOnDoorSquare && doorState != 0) {
         outResult->kind = DOOR_OBSTRUCTION_PARTY;
-        outResult->newDoorState = 0;
+        outResult->newDoorState = partyChampionCount > 0 ? 0 : doorState;
         outResult->rescheduleDelayTicks = 2;
         outResult->damageAmount = 5;
         outResult->woundMask = DOOR_OBSTRUCTION_WOUND_HEAD;
@@ -356,7 +358,8 @@ int F0717_DOOR_ResolveClosingObstruction_Compat(
         if (doorState >= threshold) {
             outResult->kind = DOOR_OBSTRUCTION_CREATURE;
             outResult->newDoorState = (doorState == 0) ? 0 : doorState - 1;
-            outResult->rescheduleDelayTicks = 1;
+            /* F0241:752 plus :795 increments the copied EVENT twice. */
+            outResult->rescheduleDelayTicks = 2;
             outResult->damageAmount = 5;
             outResult->woundMask = 0;
             /* ReDMCSB TIMELINE.C:F0241 line 782: request wooden-thud
