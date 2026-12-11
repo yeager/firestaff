@@ -6603,3 +6603,15 @@ A corrected standalone helper alone does not close this runtime gap.
 - Audit source-derived capacities for other editions and deferred save
   imports separately. The current binding covers ordinary PC34 new games;
   legacy import/export remains256.
+
+### Broad M11 probe baseline (2026-12-11)
+
+The broad game-view probe reports 116 failed invariants and 31 asset skips
+with the staged DATA fixture. An isolated build of main `8c38eee60` and the
+physical-queue component candidate produce byte-identical output (484/631
+passed); no additional reported invariant fails in the candidate. Audit the
+remaining expectations against original/reference behavior before changing
+game logic or treating this probe as a complete parity gate. The one-shot
+view fixtures now use static storage so the probe starts with the normal
+8192-KiB stack. Native pool/heap startup and complete campaign verification
+remain open in the integration plan.

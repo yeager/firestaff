@@ -2,6 +2,12 @@
 
 ## User-facing changes
 
+- `PC34 timeline components`: add an opt-in physical EVENT pool/C4 backend,
+  transactional door merges, stable C14 ownership and history-aware hashing.
+  Focused source-shaped producer tests cover delayed hurt sounds and group
+  startup. Ordinary M11 still uses the compact queue; full native startup
+  and campaign verification remain open.
+
 - `PC34 event-pool rules`: use physical-slot order for F0652 merges and
   reuse freed slots in source LIFO order in the explicit PC34 helper profile.
   Both distinguishing regressions fail before the fix and pass afterward.

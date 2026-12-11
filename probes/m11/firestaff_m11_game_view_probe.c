@@ -2482,8 +2482,8 @@ static void probe_free_synthetic_view(M11_GameViewState* state) {
 int main(int argc, char** argv) {
     const char* dataDir = NULL;
     M12_StartupMenuState menuState;
-    M11_GameViewState gameView;
-    M11_GameViewState syntheticView;
+    static M11_GameViewState gameView;
+    static M11_GameViewState syntheticView;
     ProbeTally tally = {0, 0, 0};
     unsigned char framebuffer[320 * 200];
     unsigned char turnedFramebuffer[320 * 200];
@@ -2545,7 +2545,8 @@ int main(int argc, char** argv) {
     }
 
     {
-        M11_GameViewState v1ClearView = gameView;
+        static M11_GameViewState v1ClearView;
+        v1ClearView = gameView;
         unsigned char fbV1Clear[320 * 200];
         unsigned char fbDebugClear[320 * 200];
         v1ClearView.showDebugHUD = 0;
@@ -2751,9 +2752,9 @@ int main(int argc, char** argv) {
                          space == DM1_V1_MOUSE_SPACE_VIEWPORT_PC34 && zoneId == 546,
                      "DM1 inventory table routes C546 eye zone to command C071");
         {
-            M11_GameViewState rightToggle;
-            M11_GameViewState rightClose;
-            M11_GameViewState rightChampion;
+            static M11_GameViewState rightToggle;
+            static M11_GameViewState rightClose;
+            static M11_GameViewState rightChampion;
             int sx, sy, sw, sh;
             memcpy(&rightToggle, &gameView, sizeof(rightToggle));
             rightToggle.showDebugHUD = 0;
@@ -2827,7 +2828,7 @@ int main(int argc, char** argv) {
                      "M11 mirror catalog exposes display title by ordinal");
     }
     {
-        M11_GameViewState recruitView;
+        static M11_GameViewState recruitView;
         memset(&recruitView, 0, sizeof(recruitView));
         M11_GameView_Init(&recruitView);
         recruitView.showDebugHUD = 0;
@@ -2848,7 +2849,7 @@ int main(int argc, char** argv) {
         M11_GameView_Shutdown(&recruitView);
     }
     {
-        M11_GameViewState mirrorView;
+        static M11_GameViewState mirrorView;
         int found = 0;
         int mapIdx;
         int foundMapIdx = -1;
@@ -2940,8 +2941,8 @@ int main(int argc, char** argv) {
                          mirrorView.candidateMirrorOrdinal == mirrorOrdinal,
                      "M11 mirror click opens a source-backed resurrect/reincarnate candidate panel");
         {
-            M11_GameViewState pointerMirror;
-            M11_GameViewState pointerMirrorMiss;
+            static M11_GameViewState pointerMirror;
+            static M11_GameViewState pointerMirrorMiss;
             memcpy(&pointerMirrorMiss, &mirrorView, sizeof(pointerMirrorMiss));
             pointerMirrorMiss.world.party.championCount = 0;
             memset(pointerMirrorMiss.world.party.champions, 0, sizeof(pointerMirrorMiss.world.party.champions));
@@ -2965,7 +2966,7 @@ int main(int argc, char** argv) {
                              pointerMirror.candidateMirrorOrdinal == mirrorOrdinal,
                          "source portrait click center x111/y82 opens the mirror candidate panel when a mirror TextString is in the front cell");
             {
-                M11_GameViewState pointerArrow;
+                static M11_GameViewState pointerArrow;
                 int arrowX = -1, arrowY = -1, arrowW = -1, arrowH = -1;
                 memcpy(&pointerArrow, &pointerMirrorMiss, sizeof(pointerArrow));
                 (void)probe_GetV1MovementArrowZone(2, &arrowX, &arrowY, &arrowW, &arrowH);
@@ -2980,7 +2981,7 @@ int main(int argc, char** argv) {
             }
         }
         {
-            M11_GameViewState pointerMirrorReincarnate;
+            static M11_GameViewState pointerMirrorReincarnate;
             memcpy(&pointerMirrorReincarnate, &mirrorView, sizeof(pointerMirrorReincarnate));
             pointerMirrorReincarnate.world.things = NULL;
             probe_record(&tally,
@@ -2994,7 +2995,7 @@ int main(int argc, char** argv) {
                          "source C161 reincarnate center x186/y115 opens the rename flow without all-dead Game Over");
         }
         {
-            M11_GameViewState pointerMirrorResurrect;
+            static M11_GameViewState pointerMirrorResurrect;
             M11_GameInputResult resurrectClickResult;
             memcpy(&pointerMirrorResurrect, &mirrorView, sizeof(pointerMirrorResurrect));
             pointerMirrorResurrect.world.party.championCount = 0;
@@ -3025,7 +3026,7 @@ int main(int argc, char** argv) {
     }
     probe_record_hall_champion_mirror_portraits(&tally, &gameView);
     {
-        M11_GameViewState mirrorFront;
+        static M11_GameViewState mirrorFront;
         int baseFront;
         int ornGraphic = 259 + 43 * 2 + 1;
         const M11_AssetSlot* ornSlot;
@@ -3078,7 +3079,7 @@ int main(int argc, char** argv) {
          * follow ReDMCSB DUNVIEW.C:3592/3619-3638.  The front-wall path
          * decodes C0_TEXT_TYPE_INSCRIPTION and draws only M648 glyph cells;
          * it must not substitute Firestaff's generic UI/font renderer. */
-        M11_GameViewState inscView;
+        static M11_GameViewState inscView;
         unsigned char inscFb[320 * 200];
         memset(inscFb, 0, sizeof(inscFb));
         memset(&inscView, 0, sizeof(inscView));
@@ -3258,7 +3259,7 @@ int main(int argc, char** argv) {
                  "movement changes the rendered pseudo-viewport with real world movement");
 
     {
-        M11_GameViewState releaseViewport;
+        static M11_GameViewState releaseViewport;
         unsigned char releaseInitial[320 * 200];
         unsigned char releaseTurned[320 * 200];
         unsigned char releaseMoved[320 * 200];
@@ -3422,11 +3423,11 @@ int main(int argc, char** argv) {
                  "clicking the on-screen action button drives the real front-cell attack flow");
 
     {
-        M11_GameViewState doorButtonMiss;
-        M11_GameViewState doorButtonHit;
-        M11_GameViewState doorButtonWrongItem;
-        M11_GameViewState doorButtonLeftEdge;
-        M11_GameViewState doorButtonBottomEdge;
+        static M11_GameViewState doorButtonMiss;
+        static M11_GameViewState doorButtonHit;
+        static M11_GameViewState doorButtonWrongItem;
+        static M11_GameViewState doorButtonLeftEdge;
+        static M11_GameViewState doorButtonBottomEdge;
         (void)probe_init_synthetic_view(&doorButtonMiss);
         doorButtonMiss.showDebugHUD = 0;
         doorButtonMiss.world.party.direction = DIR_EAST;
@@ -3611,7 +3612,7 @@ int main(int argc, char** argv) {
                  "A strafes relative to facing and moves into the left lane through the real tick path");
 
     {
-        M11_GameViewState arrowView;
+        static M11_GameViewState arrowView;
         memset(&arrowView, 0, sizeof(arrowView));
         (void)probe_init_synthetic_view(&arrowView);
         arrowView.showDebugHUD = 0;
@@ -3779,7 +3780,7 @@ int main(int argc, char** argv) {
                  "escape opens the source-style return confirmation and YES returns to the launcher");
 
     {
-        M11_GameViewState quitView;
+        static M11_GameViewState quitView;
         int hx, hy, hw, hh;
         memcpy(&quitView, &gameView, sizeof(quitView));
         M11_GameView_ShowDialogOverlayChoices(&quitView,
@@ -3937,7 +3938,8 @@ int main(int argc, char** argv) {
         /* The source-faithful V1 branch leaves unrecruited slots undrawn
          * (BLACK); the debug HUD surface intentionally draws structural
          * empty cells.  Assert the source path on a no-debug copy. */
-        M11_GameViewState noDebugView = syntheticView;
+        static M11_GameViewState noDebugView;
+        noDebugView = syntheticView;
         unsigned char noDebugFramebuffer[320 * 200];
         noDebugView.showDebugHUD = 0;
         memset(noDebugFramebuffer, 0, sizeof(noDebugFramebuffer));
@@ -4037,7 +4039,8 @@ int main(int argc, char** argv) {
                          slotBoxZonesOk,
                          "V1 status hand slot-box zones expose 18x18 C033/C034/C035 overdraw at hand origins");
             {
-                M11_GameViewState fallbackHandView = syntheticView;
+                static M11_GameViewState fallbackHandView;
+                fallbackHandView = syntheticView;
                 unsigned char fallbackHandFramebuffer[320 * 200];
                 fallbackHandView.assetsAvailable = 0;
                 fallbackHandView.originalFontAvailable = 0;
@@ -4088,7 +4091,8 @@ int main(int argc, char** argv) {
                          "V1 status name text zones expose layout-696 C163..C166 ids and geometry");
         }
         {
-            M11_GameViewState fallbackDeadBoxView = syntheticView;
+            static M11_GameViewState fallbackDeadBoxView;
+            fallbackDeadBoxView = syntheticView;
             unsigned char fallbackDeadBoxFramebuffer[320 * 200];
             int deadBoxX, deadBoxY, deadBoxW, deadBoxH;
             fallbackDeadBoxView.assetsAvailable = 0;
@@ -4157,7 +4161,8 @@ int main(int argc, char** argv) {
                                            PROBE_COLOR_ORANGE) > 0U,
                      "V1 champion HUD renders source-colored names inside the compact status name zones");
         {
-            M11_GameViewState deadStatusView = syntheticView;
+            static M11_GameViewState deadStatusView;
+            deadStatusView = syntheticView;
             unsigned char deadStatusFramebuffer[320 * 200];
             deadStatusView.world.party.champions[1].hp.current = 0;
             memset(deadStatusFramebuffer, 0, sizeof(deadStatusFramebuffer));
@@ -4171,7 +4176,8 @@ int main(int argc, char** argv) {
                          "V1 dead champion HUD prints source centered name in C13 lightest gray");
         }
         {
-            M11_GameViewState fourChampionView = syntheticView;
+            static M11_GameViewState fourChampionView;
+            fourChampionView = syntheticView;
             unsigned char fourChampionFramebuffer[320 * 200];
             int invI;
             int slot2BoxX, slot2BoxY, slot2BoxW, slot2BoxH;
@@ -4318,7 +4324,8 @@ int main(int argc, char** argv) {
     syntheticView.world.party.champions[0].wounds = 0;
 
     {
-        M11_GameViewState leaderHandView = syntheticView;
+        static M11_GameViewState leaderHandView;
+        leaderHandView = syntheticView;
         unsigned char leaderHandFramebuffer[320 * 200];
         char leaderHandName[16];
         int leaderNameX, leaderNameY, leaderNameW, leaderNameH;
@@ -4379,7 +4386,8 @@ int main(int argc, char** argv) {
     }
 
     {
-        M11_GameViewState baseGraphicView = syntheticView;
+        static M11_GameViewState baseGraphicView;
+        baseGraphicView = syntheticView;
         int aliveBase = probe_dm1_status_box_base_graphic(&baseGraphicView, 0);
         baseGraphicView.world.party.champions[0].hp.current = 0;
         probe_record(&tally,
@@ -4390,7 +4398,8 @@ int main(int argc, char** argv) {
     }
 
     {
-        M11_GameViewState shieldGraphicView = syntheticView;
+        static M11_GameViewState shieldGraphicView;
+        shieldGraphicView = syntheticView;
         int noneBorder = probe_dm1_status_shield_top_graphic(&shieldGraphicView);
         shieldGraphicView.world.magic.partyShieldDefense = 1;
         int partyBorder = probe_dm1_status_shield_top_graphic(&shieldGraphicView);
@@ -4708,7 +4717,7 @@ int main(int argc, char** argv) {
         unsigned char foodBefore;
         unsigned char foodAfter;
         int tickI;
-        M11_GameViewState survivalView;
+        static M11_GameViewState survivalView;
         memset(&survivalView, 0, sizeof(survivalView));
         (void)probe_init_synthetic_view(&survivalView);
         foodBefore = survivalView.world.party.champions[0].food;
@@ -4725,7 +4734,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_26: Party death detection after zeroing all champion HP */
     {
-        M11_GameViewState deathView;
+        static M11_GameViewState deathView;
         memset(&deathView, 0, sizeof(deathView));
         (void)probe_init_synthetic_view(&deathView);
         deathView.world.party.champions[0].hp.current = 0;
@@ -4741,7 +4750,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_27: Item pickup from current cell */
     {
-        M11_GameViewState pickupView;
+        static M11_GameViewState pickupView;
         int invBefore;
         int invAfter;
         unsigned short weaponThing = 0;
@@ -4887,7 +4896,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_33: Creature on adjacent square moves toward party */
     {
-        M11_GameViewState creatureView;
+        static M11_GameViewState creatureView;
 
         memset(&creatureView, 0, sizeof(creatureView));
         (void)probe_init_synthetic_view(&creatureView);
@@ -4927,7 +4936,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_34: Creature on party square deals autonomous damage */
     {
-        M11_GameViewState dmgView;
+        static M11_GameViewState dmgView;
         unsigned short hpBefore;
         unsigned short hpAfter;
         int tickI;
@@ -4992,7 +5001,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_36: Creatures out of sight range do not move */
     {
-        M11_GameViewState farView;
+        static M11_GameViewState farView;
         memset(&farView, 0, sizeof(farView));
         (void)probe_init_synthetic_view(&farView);
 
@@ -5041,7 +5050,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_37: Dead creature group does not move or attack */
     {
-        M11_GameViewState deadView;
+        static M11_GameViewState deadView;
         unsigned short hpBefore;
         memset(&deadView, 0, sizeof(deadView));
         (void)probe_init_synthetic_view(&deadView);
@@ -5082,7 +5091,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_38: Creature movement blocked by wall */
     {
-        M11_GameViewState wallView;
+        static M11_GameViewState wallView;
         memset(&wallView, 0, sizeof(wallView));
         (void)probe_init_synthetic_view(&wallView);
 
@@ -5144,7 +5153,7 @@ int main(int argc, char** argv) {
      * viewport path to F0511 on map 1, where dense map-square indexing would
      * read the wrong entry and miss the visible floor item. */
     {
-        M11_GameViewState compactView;
+        static M11_GameViewState compactView;
         int mapX = -1;
         int mapY = -1;
         int elementType = -1;
@@ -5189,7 +5198,7 @@ int main(int argc, char** argv) {
      * DM1 zone-blit work for pits/stairs/teleporter fields has a small,
      * deterministic visual proof beyond the normal party screenshot. */
     {
-        M11_GameViewState focusView;
+        static M11_GameViewState focusView;
         unsigned char baseFb[320 * 200];
         unsigned char pitFb[320 * 200];
         unsigned char invisiblePitFb[320 * 200];
@@ -6012,7 +6021,7 @@ int main(int argc, char** argv) {
      * Pit and teleporter transition invariants (INV_GV_39 .. INV_GV_45)
      * ================================================================ */
     {
-        M11_GameViewState pitView;
+        static M11_GameViewState pitView;
         struct DungeonDatState_Compat* pDungeon;
         struct DungeonThings_Compat* pThings;
         int pSquareCount0 = 9; /* 3x3 map 0 */
@@ -6240,7 +6249,7 @@ int main(int argc, char** argv) {
      * Spell casting UI invariants
      * ================================================================ */
     {
-        M11_GameViewState spellView;
+        static M11_GameViewState spellView;
         M11_GameView_Init(&spellView);
         spellView.active = 1;
         snprintf(spellView.title, sizeof(spellView.title), "SPELL TEST");
@@ -6377,7 +6386,7 @@ int main(int argc, char** argv) {
          *
          * We use spell table index 6 (Oh Ir Ra = Light, kind=OTHER,
          * type=C0_SPELL_TYPE_OTHER_LIGHT_COMPAT). */
-        M11_GameViewState sv;
+        static M11_GameViewState sv;
         struct TickInput_Compat castInput;
         int foundSpellEffect;
         int i;
@@ -6514,7 +6523,7 @@ int main(int argc, char** argv) {
      * Stair-up transition invariants (INV_GV_66 .. INV_GV_69)
      * ================================================================ */
     {
-        M11_GameViewState stairView;
+        static M11_GameViewState stairView;
         struct DungeonDatState_Compat* sDungeon;
         struct DungeonThings_Compat* sThings;
         int sSquareCount0 = 9; /* 3x3 map 0 */
@@ -6685,7 +6694,7 @@ int main(int argc, char** argv) {
      * XP/leveling integration invariants (INV_GV_70 .. INV_GV_74)
      * ================================================================ */
     {
-        M11_GameViewState xpView;
+        static M11_GameViewState xpView;
         struct DungeonDatState_Compat* xDungeon;
         struct DungeonThings_Compat* xThings;
         int xSquareCount = 9; /* 3x3 */
@@ -6891,7 +6900,7 @@ int main(int argc, char** argv) {
      * UseItem / potion use invariants (INV_GV_77 .. INV_GV_82)
      */
     {
-        M11_GameViewState potView;
+        static M11_GameViewState potView;
         struct DungeonDatState_Compat* pDungeon;
         struct DungeonThings_Compat* pThings;
 
@@ -7086,7 +7095,7 @@ int main(int argc, char** argv) {
      * ================================================================ */
     {
         /* Re-open game view with real dungeon to test asset loading */
-        M11_GameViewState assetView;
+        static M11_GameViewState assetView;
         M11_GameView_Init(&assetView);
         assetView.showDebugHUD = 1; /* probes verify all HUD elements */
         (void)M11_GameView_OpenSelectedMenuEntry(&assetView, &menuState);
@@ -8020,7 +8029,7 @@ int main(int argc, char** argv) {
      * DM1 F0337 light receipt tests
      * ================================================================ */
     {
-        M11_GameViewState torchView;
+        static M11_GameViewState torchView;
         struct DungeonThings_Compat torchThings;
         struct DungeonWeapon_Compat torchWeapons[2];
 
@@ -8086,7 +8095,7 @@ int main(int argc, char** argv) {
 
     /* ── Creature Animation Invariants ── */
     {
-        M11_GameViewState animView;
+        static M11_GameViewState animView;
         memset(&animView, 0, sizeof(animView));
 
         /* INV_GV_131: Initial animTick is 0. */
@@ -8149,7 +8158,7 @@ int main(int argc, char** argv) {
 
         /* INV_GV_139: damageFlashTimer does not go negative. */
         {
-            M11_GameViewState zv;
+            static M11_GameViewState zv;
             memset(&zv, 0, sizeof(zv));
             M11_GameView_TickAnimation(&zv); /* timer already 0 */
             probe_record(&tally,
@@ -8171,7 +8180,7 @@ int main(int argc, char** argv) {
 
         /* INV_GV_141: CreatureAnimFrame cycles over time. */
         {
-            M11_GameViewState cycleView;
+            static M11_GameViewState cycleView;
             int sawZero = 0, sawOne = 0;
             int t;
             memset(&cycleView, 0, sizeof(cycleView));
@@ -8191,7 +8200,7 @@ int main(int argc, char** argv) {
         {
             /* At a specific tick, creature type 0 and type 1 should
              * eventually differ due to phase offset. */
-            M11_GameViewState phaseView;
+            static M11_GameViewState phaseView;
             int diffSeen = 0;
             int t;
             memset(&phaseView, 0, sizeof(phaseView));
@@ -8209,7 +8218,7 @@ int main(int argc, char** argv) {
 
         /* INV_GV_143: Damage flash timer fully decays to 0. */
         {
-            M11_GameViewState decayView;
+            static M11_GameViewState decayView;
             int t;
             memset(&decayView, 0, sizeof(decayView));
             M11_GameView_NotifyDamageFlash(&decayView, 3);
@@ -8226,7 +8235,7 @@ int main(int argc, char** argv) {
         /* INV_GV_144: Draw with active damage flash produces red pixels
          * in the viewport border. */
         {
-            M11_GameViewState flashView;
+            static M11_GameViewState flashView;
             unsigned char fb[64000];
             int hasRed = 0;
             int px;
@@ -8251,7 +8260,7 @@ int main(int argc, char** argv) {
         /* INV_GV_145: Draw with active attack cue produces yellow pixels
          * in the viewport center. */
         {
-            M11_GameViewState cueView;
+            static M11_GameViewState cueView;
             unsigned char fb[64000];
             int hasYellow = 0;
             int py, px2;
@@ -8301,7 +8310,7 @@ int main(int argc, char** argv) {
     /* INV_GV_148: GetAttackCueCreatureType returns set creature type
      * when attack cue is active. */
     {
-        M11_GameViewState cueView;
+        static M11_GameViewState cueView;
         memset(&cueView, 0, sizeof(cueView));
         cueView.active = 1;
         cueView.attackCueTimer = 3;
@@ -8315,7 +8324,7 @@ int main(int argc, char** argv) {
     /* INV_GV_149: GetAttackCueCreatureType returns the type set
      * by NotifyDamageFlash. */
     {
-        M11_GameViewState flashView;
+        static M11_GameViewState flashView;
         memset(&flashView, 0, sizeof(flashView));
         flashView.active = 1;
         M11_GameView_NotifyDamageFlash(&flashView, 12);
@@ -8330,7 +8339,7 @@ int main(int argc, char** argv) {
      * visible pixels in the left side pane.  Without GRAPHICS.DAT
      * this hits the primitive fallback (green rectangle). */
     {
-        M11_GameViewState sideView;
+        static M11_GameViewState sideView;
         unsigned char fb[64000];
         int hasSideCreature = 0;
         int py, px2;
@@ -8426,7 +8435,7 @@ int main(int argc, char** argv) {
      * decoded level is > 0, while the colour index remains the original
      * asset value. */
     {
-        M11_GameViewState dimView;
+        static M11_GameViewState dimView;
         unsigned char fb_dim[320 * 200];
         int foundEncodedLevel = 0;
         int foundPreservedIndex = 0;
@@ -8827,7 +8836,7 @@ int main(int argc, char** argv) {
         if (gameView.originalFontAvailable) {
             unsigned char fb_with[320 * 200];
             unsigned char fb_without[320 * 200];
-            M11_GameViewState noFontView;
+            static M11_GameViewState noFontView;
             int diff = 0, i;
 
             /* Render with original font */
@@ -8874,7 +8883,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_164: Setting gameWon flag is queryable. */
     {
-        M11_GameViewState endgameView;
+        static M11_GameViewState endgameView;
         memcpy(&endgameView, &gameView, sizeof(endgameView));
         endgameView.gameWon = 1;
         endgameView.gameWonTick = 42;
@@ -8887,7 +8896,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_165: Endgame Draw renders victory overlay. */
     {
-        M11_GameViewState endgameView;
+        static M11_GameViewState endgameView;
         unsigned char fb_won[320 * 200];
         unsigned char fb_normal[320 * 200];
         int diff = 0, i;
@@ -8909,8 +8918,8 @@ int main(int argc, char** argv) {
 
     /* INV_GV_165B: V1 endgame overlay suppresses debug-only tick/help text. */
     {
-        M11_GameViewState endgameDefault;
-        M11_GameViewState endgameDebug;
+        static M11_GameViewState endgameDefault;
+        static M11_GameViewState endgameDebug;
         unsigned char fb_default[320 * 200];
         unsigned char fb_debug[320 * 200];
         int diff = 0, i;
@@ -8937,7 +8946,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_165C: V1 endgame uses source The End graphic. */
     {
-        M11_GameViewState endgameView;
+        static M11_GameViewState endgameView;
         unsigned char fb_won[320 * 200];
         const M11_AssetSlot* theEnd;
         int matches = 0;
@@ -8969,7 +8978,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_165D: V1 endgame uses source champion mirror graphic zones. */
     {
-        M11_GameViewState endgameView;
+        static M11_GameViewState endgameView;
         unsigned char fb_won[320 * 200];
         const M11_AssetSlot* mirror;
         int matches = 0;
@@ -9001,7 +9010,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_165H: V1 endgame blits source champion portrait into C416. */
     {
-        M11_GameViewState endgameView;
+        static M11_GameViewState endgameView;
         unsigned char fb_won[320 * 200];
         const M11_AssetSlot* portraits;
         int matches = 0;
@@ -9035,7 +9044,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_165E: V1 endgame prints champion name at source coordinate. */
     {
-        M11_GameViewState endgameView;
+        static M11_GameViewState endgameView;
         unsigned char fb_won[320 * 200];
         unsigned int nameGold;
         memcpy(&endgameView, &gameView, sizeof(endgameView));
@@ -9061,7 +9070,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_165I: V1 endgame prints source champion title after name. */
     {
-        M11_GameViewState endgameView;
+        static M11_GameViewState endgameView;
         unsigned char fb_won[320 * 200];
         unsigned int titleGold;
         memcpy(&endgameView, &gameView, sizeof(endgameView));
@@ -9088,7 +9097,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_165L: V1 endgame no longer invents canonical titles from name alone. */
     {
-        M11_GameViewState endgameView;
+        static M11_GameViewState endgameView;
         unsigned char fb_won[320 * 200];
         unsigned int titleGold;
         memcpy(&endgameView, &gameView, sizeof(endgameView));
@@ -9115,7 +9124,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_165K: V1 endgame prefers raw Champion.Title bytes when present. */
     {
-        M11_GameViewState endgameView;
+        static M11_GameViewState endgameView;
         unsigned char fb_won[320 * 200];
         unsigned int titleGold;
         memcpy(&endgameView, &gameView, sizeof(endgameView));
@@ -9153,7 +9162,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_165F: V1 endgame prints source skill title line. */
     {
-        M11_GameViewState endgameView;
+        static M11_GameViewState endgameView;
         unsigned char fb_won[320 * 200];
         unsigned int skillText;
         memcpy(&endgameView, &gameView, sizeof(endgameView));
@@ -9189,7 +9198,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_165J: Endgame skill levels ignore temporary XP. */
     {
-        M11_GameViewState endgameView;
+        static M11_GameViewState endgameView;
         unsigned char fb_temp[320 * 200];
         unsigned char fb_perm[320 * 200];
         unsigned int tempText;
@@ -9219,7 +9228,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_166: HandleInput in gameWon state ignores movement. */
     {
-        M11_GameViewState endgameView;
+        static M11_GameViewState endgameView;
         memcpy(&endgameView, &gameView, sizeof(endgameView));
         endgameView.gameWon = 1;
         probe_record(&tally,
@@ -9230,7 +9239,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_167: HandleInput in gameWon state accepts ESC. */
     {
-        M11_GameViewState endgameView;
+        static M11_GameViewState endgameView;
         memcpy(&endgameView, &gameView, sizeof(endgameView));
         endgameView.gameWon = 1;
         probe_record(&tally,
@@ -9241,7 +9250,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_168: AdvanceIdleTick blocked when gameWon. */
     {
-        M11_GameViewState endgameView;
+        static M11_GameViewState endgameView;
         memcpy(&endgameView, &gameView, sizeof(endgameView));
         endgameView.gameWon = 1;
         probe_record(&tally,
@@ -9258,7 +9267,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_170: ShowDialogOverlay activates overlay. */
     {
-        M11_GameViewState dlgView;
+        static M11_GameViewState dlgView;
         memcpy(&dlgView, &gameView, sizeof(dlgView));
         probe_record(&tally,
                      "INV_GV_170",
@@ -9269,7 +9278,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_171: DismissDialogOverlay clears overlay. */
     {
-        M11_GameViewState dlgView;
+        static M11_GameViewState dlgView;
         memcpy(&dlgView, &gameView, sizeof(dlgView));
         M11_GameView_ShowDialogOverlay(&dlgView, "TEST");
         probe_record(&tally,
@@ -9281,7 +9290,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_172: Dialog overlay Draw renders differently. */
     {
-        M11_GameViewState dlgView;
+        static M11_GameViewState dlgView;
         unsigned char fb_dlg[320 * 200];
         unsigned char fb_normal[320 * 200];
         int diff = 0, i;
@@ -9302,8 +9311,8 @@ int main(int argc, char** argv) {
 
     /* INV_GV_172B: V1 dialog overlay suppresses placeholder title/footer. */
     {
-        M11_GameViewState dlgDefault;
-        M11_GameViewState dlgDebug;
+        static M11_GameViewState dlgDefault;
+        static M11_GameViewState dlgDebug;
         unsigned char fb_default[320 * 200];
         unsigned char fb_debug[320 * 200];
         int diff = 0, i;
@@ -9328,7 +9337,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_173: HandleInput dismisses dialog overlay. */
     {
-        M11_GameViewState dlgView;
+        static M11_GameViewState dlgView;
         memcpy(&dlgView, &gameView, sizeof(dlgView));
         M11_GameView_ShowDialogOverlay(&dlgView, "TEST");
         probe_record(&tally,
@@ -9340,7 +9349,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_172C: V1 dialog overlay uses source C000 dialog backdrop. */
     {
-        M11_GameViewState dlgView;
+        static M11_GameViewState dlgView;
         unsigned char fb_dlg[320 * 200];
         const M11_AssetSlot* dialogSlot;
         int matches = 0;
@@ -9372,7 +9381,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_172D: V1 dialog overlay prints source version-zone text. */
     {
-        M11_GameViewState dlgView;
+        static M11_GameViewState dlgView;
         unsigned char fb_dlg[320 * 200];
         unsigned int versionPixels;
         memcpy(&dlgView, &gameView, sizeof(dlgView));
@@ -9402,7 +9411,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_172E: V1 dialog message is centered on source viewport. */
     {
-        M11_GameViewState dlgView;
+        static M11_GameViewState dlgView;
         unsigned char fb_dlg[320 * 200];
         unsigned int centerWhite;
         unsigned int oldLeftWhite;
@@ -9433,7 +9442,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_172F: V1 single-choice dialog message uses source C469 vertical zone. */
     {
-        M11_GameViewState dlgView;
+        static M11_GameViewState dlgView;
         unsigned char fb_dlg[320 * 200];
         unsigned int c469BandWhite;
         unsigned int oldBandWhite;
@@ -9464,7 +9473,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_172G: V1 long dialog message uses source-width two-line split. */
     {
-        M11_GameViewState dlgView;
+        static M11_GameViewState dlgView;
         unsigned char fb_dlg[320 * 200];
         unsigned int firstLineWhite;
         unsigned int secondLineWhite;
@@ -9504,7 +9513,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_172H: V1 source dialog renders bottom choice text zone C462. */
     {
-        M11_GameViewState dlgView;
+        static M11_GameViewState dlgView;
         unsigned char fb_dlg[320 * 200];
         unsigned int bottomChoiceWhite;
         unsigned int offBandWhite;
@@ -9535,7 +9544,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_172I: V1 two-choice dialog uses source C471/C463/C462 zones. */
     {
-        M11_GameViewState dlgView;
+        static M11_GameViewState dlgView;
         unsigned char fb_dlg[320 * 200];
         unsigned int c471MessageWhite;
         unsigned int c469OldMessageWhite;
@@ -9583,7 +9592,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_172J: V1 three-choice dialog uses source C463/C466/C467 zones. */
     {
-        M11_GameViewState dlgView;
+        static M11_GameViewState dlgView;
         unsigned char fb_dlg[320 * 200];
         unsigned int topChoiceWhite;
         unsigned int bottomLeftWhite;
@@ -9622,7 +9631,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_172K: V1 four-choice dialog uses source C464-C467 zones. */
     {
-        M11_GameViewState dlgView;
+        static M11_GameViewState dlgView;
         unsigned char fb_dlg[320 * 200];
         unsigned int topLeftWhite;
         unsigned int topRightWhite;
@@ -9670,7 +9679,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_172L: V1 dialog accept selects first source choice. */
     {
-        M11_GameViewState dlgView;
+        static M11_GameViewState dlgView;
         memcpy(&dlgView, &gameView, sizeof(dlgView));
         M11_GameView_ShowDialogOverlayChoices(&dlgView, "PIT", "YES", "NO", NULL, NULL);
         probe_record(&tally,
@@ -9683,7 +9692,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_172M: V1 dialog mouse hit selects source choice zone. */
     {
-        M11_GameViewState dlgView;
+        static M11_GameViewState dlgView;
         memcpy(&dlgView, &gameView, sizeof(dlgView));
         M11_GameView_ShowDialogOverlayChoices(&dlgView, "PIT", "A", "B", "C", "D");
         probe_record(&tally,
@@ -9696,7 +9705,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_172N: V1 single-choice dialog applies source M621/C451 patch. */
     {
-        M11_GameViewState dlgView;
+        static M11_GameViewState dlgView;
         unsigned char fb_dlg[320 * 200];
         const M11_AssetSlot* dialogSlot;
         int matches = 0;
@@ -9726,8 +9735,8 @@ int main(int argc, char** argv) {
 
     /* INV_GV_172O: V1 two/four-choice dialogs apply source patch graphics. */
     {
-        M11_GameViewState twoView;
-        M11_GameViewState fourView;
+        static M11_GameViewState twoView;
+        static M11_GameViewState fourView;
         unsigned char fb_two[320 * 200];
         unsigned char fb_four[320 * 200];
         const M11_AssetSlot* dialogSlot;
@@ -9765,7 +9774,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_174: AdvanceIdleTick blocked during dialog overlay. */
     {
-        M11_GameViewState dlgView;
+        static M11_GameViewState dlgView;
         memcpy(&dlgView, &gameView, sizeof(dlgView));
         M11_GameView_ShowDialogOverlay(&dlgView, "TEST");
         probe_record(&tally,
@@ -9776,7 +9785,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_175: EMIT_GAME_WON emission sets gameWon flag. */
     {
-        M11_GameViewState wonView;
+        static M11_GameViewState wonView;
         memcpy(&wonView, &gameView, sizeof(wonView));
         wonView.world.gameWon = 1;
         wonView.lastTickResult.emissionCount = 1;
@@ -9790,7 +9799,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_176: EMIT_PARTY_DEAD emission sets partyDead flag. */
     {
-        M11_GameViewState deadView;
+        static M11_GameViewState deadView;
         memcpy(&deadView, &gameView, sizeof(deadView));
         deadView.lastTickResult.emissionCount = 1;
         deadView.lastTickResult.emissions[0].kind = EMIT_PARTY_DEAD;
@@ -9817,7 +9826,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_178: Map overlay is initially inactive. */
     {
-        M11_GameViewState mv;
+        static M11_GameViewState mv;
         memcpy(&mv, &gameView, sizeof(mv));
         probe_record(&tally,
                      "INV_GV_178",
@@ -9827,7 +9836,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_179: ToggleMapOverlay activates map. */
     {
-        M11_GameViewState mv;
+        static M11_GameViewState mv;
         memcpy(&mv, &gameView, sizeof(mv));
         probe_record(&tally,
                      "INV_GV_179",
@@ -9838,7 +9847,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_180: ToggleMapOverlay twice deactivates map. */
     {
-        M11_GameViewState mv;
+        static M11_GameViewState mv;
         memcpy(&mv, &gameView, sizeof(mv));
         M11_GameView_ToggleMapOverlay(&mv);
         M11_GameView_ToggleMapOverlay(&mv);
@@ -9850,7 +9859,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_181: MAP_TOGGLE input activates debug map overlay. */
     {
-        M11_GameViewState mv;
+        static M11_GameViewState mv;
         memcpy(&mv, &gameView, sizeof(mv));
         mv.showDebugHUD = 1;
         M11_GameView_HandleInput(&mv, M12_MENU_INPUT_MAP_TOGGLE);
@@ -9862,7 +9871,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_181B: default V1 parity input ignores invented map overlay. */
     {
-        M11_GameViewState mv;
+        static M11_GameViewState mv;
         memcpy(&mv, &gameView, sizeof(mv));
         mv.showDebugHUD = 0;
         probe_record(&tally,
@@ -9874,7 +9883,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_182: Movement blocked while map overlay active. */
     {
-        M11_GameViewState mv;
+        static M11_GameViewState mv;
         uint32_t tickBefore;
         memcpy(&mv, &gameView, sizeof(mv));
         mv.mapOverlayActive = 1;
@@ -9888,7 +9897,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_183: ESC closes map overlay without leaving game. */
     {
-        M11_GameViewState mv;
+        static M11_GameViewState mv;
         memcpy(&mv, &gameView, sizeof(mv));
         mv.mapOverlayActive = 1;
         probe_record(&tally,
@@ -9900,7 +9909,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_184: Map overlay renders differently from normal view. */
     {
-        M11_GameViewState mv;
+        static M11_GameViewState mv;
         unsigned char fb_map[320 * 200];
         unsigned char fb_normal[320 * 200];
         int diff = 0;
@@ -9922,7 +9931,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_185: AdvanceIdleTick blocked during map overlay. */
     {
-        M11_GameViewState mv;
+        static M11_GameViewState mv;
         memcpy(&mv, &gameView, sizeof(mv));
         mv.mapOverlayActive = 1;
         probe_record(&tally,
@@ -9933,7 +9942,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_186: MAP_TOGGLE while map active deactivates it. */
     {
-        M11_GameViewState mv;
+        static M11_GameViewState mv;
         memcpy(&mv, &gameView, sizeof(mv));
         mv.showDebugHUD = 1;
         mv.mapOverlayActive = 1;
@@ -9950,7 +9959,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_187: Inventory panel is initially inactive. */
     {
-        M11_GameViewState iv;
+        static M11_GameViewState iv;
         memcpy(&iv, &gameView, sizeof(iv));
         probe_record(&tally,
                      "INV_GV_187",
@@ -9960,7 +9969,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_188: ToggleInventoryPanel activates inventory. */
     {
-        M11_GameViewState iv;
+        static M11_GameViewState iv;
         memcpy(&iv, &gameView, sizeof(iv));
         probe_record(&tally,
                      "INV_GV_188",
@@ -9971,7 +9980,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_189: ToggleInventoryPanel twice deactivates inventory. */
     {
-        M11_GameViewState iv;
+        static M11_GameViewState iv;
         memcpy(&iv, &gameView, sizeof(iv));
         M11_GameView_ToggleInventoryPanel(&iv);
         M11_GameView_ToggleInventoryPanel(&iv);
@@ -9983,7 +9992,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_190: INVENTORY_TOGGLE input activates inventory panel. */
     {
-        M11_GameViewState iv;
+        static M11_GameViewState iv;
         memcpy(&iv, &gameView, sizeof(iv));
         M11_GameView_HandleInput(&iv, M12_MENU_INPUT_INVENTORY_TOGGLE);
         probe_record(&tally,
@@ -9994,8 +10003,8 @@ int main(int argc, char** argv) {
 
     /* INV_GV_191: Inventory panel renders differently from normal view. */
     {
-        M11_GameViewState iv;
-        M11_GameViewState iv2;
+        static M11_GameViewState iv;
+        static M11_GameViewState iv2;
         unsigned char fb_inv[320 * 200];
         unsigned char fb_normal[320 * 200];
         int diff = 0;
@@ -10023,8 +10032,8 @@ int main(int argc, char** argv) {
      * source viewport replacement rectangle, not the old full-screen
      * Firestaff chrome surface. */
     {
-        M11_GameViewState normal;
-        M11_GameViewState inv;
+        static M11_GameViewState normal;
+        static M11_GameViewState inv;
         unsigned char fb_normal[320 * 200];
         unsigned char fb_inv[320 * 200];
         int outsideDiff = 0;
@@ -10058,8 +10067,8 @@ int main(int argc, char** argv) {
     /* INV_GV_360: Normal V1 inventory draws ready-hand object icon into
      * source slot box 8 / C507 without touching other UI regions. */
     {
-        M11_GameViewState emptyInv;
-        M11_GameViewState itemInv;
+        static M11_GameViewState emptyInv;
+        static M11_GameViewState itemInv;
         struct DungeonThings_Compat localThings;
         struct DungeonWeapon_Compat weapon;
         unsigned char fb_empty[320 * 200];
@@ -10115,8 +10124,8 @@ int main(int argc, char** argv) {
     /* INV_GV_361: Normal V1 inventory draws head equipment icon into
      * source slot box 10 / C509 without moving outside that slot. */
     {
-        M11_GameViewState emptyInv;
-        M11_GameViewState itemInv;
+        static M11_GameViewState emptyInv;
+        static M11_GameViewState itemInv;
         struct DungeonThings_Compat localThings;
         struct DungeonArmour_Compat armour;
         unsigned char fb_empty[320 * 200];
@@ -10195,7 +10204,7 @@ int main(int argc, char** argv) {
      * populate the dedicated transient leader-hand object instead of only
      * exposing the test setter. */
     {
-        M11_GameViewState clickInv;
+        static M11_GameViewState clickInv;
         struct DungeonThings_Compat localThings;
         struct DungeonWeapon_Compat weapon;
         unsigned short readyThing = (unsigned short)((THING_TYPE_WEAPON << 10) | 0);
@@ -10244,7 +10253,7 @@ int main(int argc, char** argv) {
      * valid empty slot and reject an invalid slot, matching F0302's
      * G0237.AllowedSlots & G0038.SlotMasks gate. */
     {
-        M11_GameViewState placeInv;
+        static M11_GameViewState placeInv;
         struct DungeonThings_Compat localThings;
         struct DungeonWeapon_Compat weapons[2];
         unsigned short daggerThing = (unsigned short)((THING_TYPE_WEAPON << 10) | 0);
@@ -10302,7 +10311,7 @@ int main(int argc, char** argv) {
      * the matching extended backpack slot instead of stopping at the old
      * eight-slot Firestaff bridge. */
     {
-        M11_GameViewState clickInv;
+        static M11_GameViewState clickInv;
         unsigned short backpackThing = (unsigned short)((THING_TYPE_WEAPON << 10) | 0);
         int ok = 1;
         int sourceSlotBox;
@@ -10356,8 +10365,8 @@ int main(int argc, char** argv) {
     /* INV_GV_363: Normal V1 inventory draws pouch/quiver/backpack dynamic
      * icons only inside their source C513/C514/C527 slot boxes. */
     {
-        M11_GameViewState emptyInv;
-        M11_GameViewState itemInv;
+        static M11_GameViewState emptyInv;
+        static M11_GameViewState itemInv;
         struct DungeonThings_Compat localThings;
         struct DungeonWeapon_Compat weapon;
         unsigned char fb_empty[320 * 200];
@@ -10420,7 +10429,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_192: Movement blocked while inventory panel active. */
     {
-        M11_GameViewState iv;
+        static M11_GameViewState iv;
         uint32_t tickBefore;
         memcpy(&iv, &gameView, sizeof(iv));
         iv.inventoryPanelActive = 1;
@@ -10434,7 +10443,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_193: ESC closes inventory panel. */
     {
-        M11_GameViewState iv;
+        static M11_GameViewState iv;
         memcpy(&iv, &gameView, sizeof(iv));
         iv.inventoryPanelActive = 1;
         probe_record(&tally,
@@ -10446,7 +10455,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_194: AdvanceIdleTick blocked during inventory panel. */
     {
-        M11_GameViewState iv;
+        static M11_GameViewState iv;
         memcpy(&iv, &gameView, sizeof(iv));
         iv.inventoryPanelActive = 1;
         probe_record(&tally,
@@ -10457,7 +10466,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_195: Selected slot starts at 0 when inventory opens. */
     {
-        M11_GameViewState iv;
+        static M11_GameViewState iv;
         memcpy(&iv, &gameView, sizeof(iv));
         M11_GameView_ToggleInventoryPanel(&iv);
         probe_record(&tally,
@@ -10468,7 +10477,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_196: DOWN input in inventory advances selected slot. */
     {
-        M11_GameViewState iv;
+        static M11_GameViewState iv;
         memcpy(&iv, &gameView, sizeof(iv));
         iv.inventoryPanelActive = 1;
         iv.inventorySelectedSlot = 0;
@@ -10481,7 +10490,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_197: MAP_TOGGLE closes inventory and opens debug map. */
     {
-        M11_GameViewState iv;
+        static M11_GameViewState iv;
         memcpy(&iv, &gameView, sizeof(iv));
         iv.showDebugHUD = 1;
         iv.inventoryPanelActive = 1;
@@ -10494,7 +10503,7 @@ int main(int argc, char** argv) {
 
     /* INV_GV_198: INVENTORY_TOGGLE closes map and opens inventory. */
     {
-        M11_GameViewState iv;
+        static M11_GameViewState iv;
         memcpy(&iv, &gameView, sizeof(iv));
         iv.mapOverlayActive = 1;
         M11_GameView_HandleInput(&iv, M12_MENU_INPUT_INVENTORY_TOGGLE);
@@ -10937,7 +10946,7 @@ int main(int argc, char** argv) {
 
     /* ── Screenshot: dump inventory panel to PGM for visual verification ── */
     {
-        M11_GameViewState ssView;
+        static M11_GameViewState ssView;
         unsigned char ssFb[320 * 200];
         const char* ssDir = getenv("PROBE_SCREENSHOT_DIR");
         memcpy(&ssView, &gameView, sizeof(ssView));
@@ -10974,7 +10983,7 @@ int main(int argc, char** argv) {
 
     /* ── Screenshot: dump party HUD with status box frames to PGM ── */
     {
-        M11_GameViewState ssView;
+        static M11_GameViewState ssView;
         unsigned char ssFb[320 * 200];
         const char* ssDir = getenv("PROBE_SCREENSHOT_DIR");
         memcpy(&ssView, &gameView, sizeof(ssView));
@@ -11008,7 +11017,7 @@ int main(int argc, char** argv) {
 
     /* ── Screenshot: dump the prioritized four-champion V1 HUD ── */
     {
-        M11_GameViewState ssView;
+        static M11_GameViewState ssView;
         unsigned char ssFb[320 * 200];
         const char* ssDir = getenv("PROBE_SCREENSHOT_DIR");
         int invI;
@@ -11067,7 +11076,7 @@ int main(int argc, char** argv) {
 
     /* ── Screenshot: dump map overlay to PGM for visual verification ── */
     {
-        M11_GameViewState ssView;
+        static M11_GameViewState ssView;
         unsigned char ssFb[320 * 200];
         const char* ssDir = getenv("PROBE_SCREENSHOT_DIR");
         memcpy(&ssView, &gameView, sizeof(ssView));
@@ -11114,7 +11123,7 @@ int main(int argc, char** argv) {
 
     /* ── Screenshot: party HUD with shield border and poison overlay ── */
     {
-        M11_GameViewState shView;
+        static M11_GameViewState shView;
         unsigned char shFb[320 * 200];
         const char* ssDir = getenv("PROBE_SCREENSHOT_DIR");
         memcpy(&shView, &gameView, sizeof(shView));
@@ -11363,7 +11372,7 @@ int main(int argc, char** argv) {
      * checking that the creature area has more filled pixels than a
      * single-group scenario. */
     {
-        M11_GameViewState multiView;
+        static M11_GameViewState multiView;
         unsigned char fb1[320 * 200];
         int singlePixels = 0;
         int px;
@@ -11436,7 +11445,7 @@ int main(int argc, char** argv) {
 
     /* ── Screenshot: combat damage overlay (graphic 14 + graphic 16) ── */
     {
-        M11_GameViewState dmgView;
+        static M11_GameViewState dmgView;
         unsigned char dmgFb[320 * 200];
         const char* ssDir = getenv("PROBE_SCREENSHOT_DIR");
         memcpy(&dmgView, &gameView, sizeof(dmgView));
@@ -11945,7 +11954,7 @@ int main(int argc, char** argv) {
      * drive M11_GameView_Draw with a synthesized party and check
      * the right-column framebuffer directly. */
     {
-        M11_GameViewState iconView;
+        static M11_GameViewState iconView;
         unsigned char fb[320 * 200];
         int slot;
         int cyanCellsDrawn;
@@ -12082,7 +12091,7 @@ int main(int argc, char** argv) {
              * dungeon whose corridor cells are visible.  A fresh init
              * also keeps earlier tests' panel/overlay state out of the
              * F0098/F0099 normal V1 draw path. */
-            M11_GameViewState parityView;
+            static M11_GameViewState parityView;
             memset(&parityView, 0, sizeof(parityView));
             (void)probe_init_synthetic_view(&parityView);
             parityView.showDebugHUD = 0;
@@ -12179,7 +12188,8 @@ int main(int argc, char** argv) {
         }
 
         {
-            M11_GameViewState hatchView = iconView;
+            static M11_GameViewState hatchView;
+            hatchView = iconView;
             int hatchIdle = M11_GameView_ShouldHatchV1ActionIconCells(&hatchView);
             hatchView.resting = 1;
             int hatchResting = M11_GameView_ShouldHatchV1ActionIconCells(&hatchView);
@@ -12279,7 +12289,7 @@ int main(int argc, char** argv) {
         }
 
         {
-            M11_GameViewState messageView;
+            static M11_GameViewState messageView;
             unsigned char fb_msg[320 * 200];
             size_t visibleYellow;
             size_t topRowYellow;
@@ -12662,7 +12672,8 @@ int main(int argc, char** argv) {
         }
 
         {
-            M11_GameViewState spellView = iconView;
+            static M11_GameViewState spellView;
+            spellView = iconView;
             unsigned char fbSpell[320 * 200];
             int x, y;
             int selectedBrown = 0;
@@ -12767,7 +12778,8 @@ int main(int argc, char** argv) {
         }
 
         {
-            M11_GameViewState pointerView = iconView;
+            static M11_GameViewState pointerView;
+            pointerView = iconView;
             int invSlot;
             struct ChampionState_Compat* c = &pointerView.world.party.champions[3];
             pointerView.world.party.championCount = 4;
@@ -12841,9 +12853,12 @@ int main(int argc, char** argv) {
         }
 
         {
-            M11_GameViewState hatchBaseView = iconView;
-            M11_GameViewState restView = iconView;
-            M11_GameViewState candidateView = iconView;
+            static M11_GameViewState hatchBaseView;
+            hatchBaseView = iconView;
+            static M11_GameViewState restView;
+            restView = iconView;
+            static M11_GameViewState candidateView;
+            candidateView = iconView;
             struct DungeonThings_Compat localThings;
             struct DungeonWeapon_Compat weapon;
             unsigned char fbHatchBase[320 * 200];
@@ -13293,7 +13308,7 @@ int main(int argc, char** argv) {
      * pattern, and that the action index resolution matches the
      * source-backed G0489_as_Graphic560_ActionSets table. */
     {
-        M11_GameViewState menuView;
+        static M11_GameViewState menuView;
         unsigned char fbIcon[320 * 200];
         unsigned char fbMenu[320 * 200];
         unsigned char actions[3];
@@ -14118,7 +14133,7 @@ int main(int argc, char** argv) {
              * These invariants pin those two different target rules and
              * F0224/F0225's observable runtime side effects. */
             {
-                M11_GameViewState f0407View;
+                static M11_GameViewState f0407View;
                 int performed;
                 uint32_t tickBefore;
                 int beforeCount;
@@ -14263,7 +14278,7 @@ int main(int argc, char** argv) {
      * projectile eventually detonates, everything else wall.
      * =============================================================== */
     {
-        M11_GameViewState flightView;
+        static M11_GameViewState flightView;
         struct DungeonDatState_Compat* fDungeon;
         struct DungeonThings_Compat* fThings;
         const int mapW = 5;

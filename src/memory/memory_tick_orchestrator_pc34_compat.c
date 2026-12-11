@@ -1425,31 +1425,30 @@ int F0891_ORCH_WorldHash_Compat(
     const struct GameWorld_Compat* serializeWorld;
     uint32_t h;
     int timelineCapacity;
+    int nativeTimeline;
     int eventIndex;
     if (!world || !outHash) return 0;
+    nativeTimeline = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
     timelineCapacity = F0720c_TIMELINE_GetCapacity_Compat(&world->timeline);
     if (world->timeline.count < 0 || world->timeline.count > timelineCapacity ||
         timelineCapacity < 1 ||
         timelineCapacity > TIMELINE_QUEUE_STORAGE_CAPACITY) return 0;
 
     /* F0897's legacy timeline section is fixed at 256 events. Preserve the
-     * exact historical hash for those worlds; for a wider runtime queue hash
+     * exact historical hash for those worlds; for native or wider queues hash
      * the same legacy world sections with an empty timeline, then append a
      * canonical queue digest below. This is hash-only adaptation: the saved
      * world and its wire framing are never changed here. */
     serializeWorld = world;
-    if (timelineCapacity != TIMELINE_QUEUE_CAPACITY) {
+    if (nativeTimeline || timelineCapacity != TIMELINE_QUEUE_CAPACITY) {
         legacyHashWorld = malloc(sizeof(*legacyHashWorld));
         if (!legacyHashWorld) return 0;
         *legacyHashWorld = *world;
-        legacyHashWorld->timeline.count = 0;
-        if (!F0720b_TIMELINE_SetCapacity_Compat(
-                &legacyHashWorld->timeline, TIMELINE_QUEUE_CAPACITY)) {
+        if (!F0720_TIMELINE_Init_Compat(
+                &legacyHashWorld->timeline, world->timeline.nowTick)) {
             free(legacyHashWorld);
             return 0;
         }
-        memset(legacyHashWorld->timeline.events, 0,
-               sizeof(legacyHashWorld->timeline.events));
         serializeWorld = legacyHashWorld;
     }
     bufSize = F0899_WORLD_SerializedSize_Compat(serializeWorld);
@@ -1469,7 +1468,53 @@ int F0891_ORCH_WorldHash_Compat(
     }
     h = crc32_ieee(buf, (size_t)written);
     free(buf);
-    if (timelineCapacity != TIMELINE_QUEUE_CAPACITY) {
+    if (nativeTimeline) {
+        const struct DM1_EventQueue_V1* pool = &world->timeline.nativePool;
+        /* F0236-F0238 history is functional state: C4 physical slot order
+         * and the LIFO free chain can change the next dispatched/allocated
+         * owner even with identical logical active events. Hash canonical
+         * fields, never host padding or unused EVENT payload remnants. */
+#define ORCH_HASH_NATIVE_WORD(value) do { \
+        uint32_t word_ = (uint32_t)(value); \
+        unsigned shift_; \
+        for (shift_ = 0; shift_ < 32u; shift_ += 8u) \
+            h = (h ^ ((word_ >> shift_) & 255u)) * 16777619u; \
+    } while (0)
+        ORCH_HASH_NATIVE_WORD(0x33514c54u); /* TLQ3 */
+        ORCH_HASH_NATIVE_WORD(timelineCapacity);
+        ORCH_HASH_NATIVE_WORD(pool->gameTick);
+        ORCH_HASH_NATIVE_WORD(pool->eventCount);
+        ORCH_HASH_NATIVE_WORD(pool->firstUnusedIndex);
+        ORCH_HASH_NATIVE_WORD(pool->orderingPolicy);
+        ORCH_HASH_NATIVE_WORD(pool->pc34FreeListValid);
+        ORCH_HASH_NATIVE_WORD(pool->allocationHistoryPresent);
+        for (eventIndex = 0; eventIndex < pool->eventCount; ++eventIndex)
+            ORCH_HASH_NATIVE_WORD(pool->timeline[eventIndex]);
+        for (eventIndex = 0; eventIndex < timelineCapacity; ++eventIndex) {
+            const struct DM1_Event_V1* event = &pool->events[eventIndex];
+            ORCH_HASH_NATIVE_WORD(event->type);
+            ORCH_HASH_NATIVE_WORD(pool->pc34FreeNext[eventIndex]);
+            if (event->type != DM1_EVENT_NONE) {
+                unsigned char payload[TIMELINE_EVENT_SERIALIZED_SIZE];
+                int byteIndex;
+                ORCH_HASH_NATIVE_WORD(event->map_time);
+                ORCH_HASH_NATIVE_WORD(event->priority);
+                ORCH_HASH_NATIVE_WORD(event->b_mapX);
+                ORCH_HASH_NATIVE_WORD(event->b_mapY);
+                ORCH_HASH_NATIVE_WORD(event->c_cell);
+                ORCH_HASH_NATIVE_WORD(event->c_effect);
+                if (!F0725_TIMELINE_EventSerialize_Compat(
+                        &world->timeline.events[eventIndex], payload,
+                        (int)sizeof(payload))) {
+                    free(legacyHashWorld);
+                    return 0;
+                }
+                for (byteIndex = 0; byteIndex < (int)sizeof(payload); ++byteIndex)
+                    h = (h ^ payload[byteIndex]) * 16777619u;
+            }
+        }
+#undef ORCH_HASH_NATIVE_WORD
+    } else if (timelineCapacity != TIMELINE_QUEUE_CAPACITY) {
         const uint32_t marker = 0x32514c54u; /* "TLQ2", little-endian */
         const uint32_t fields[] = {
             marker, (uint32_t)timelineCapacity,
@@ -3923,6 +3968,16 @@ static int orch_delete_group_reaction_queue_f0181_compat(
     if (!queue || queue->count < 0 ||
         queue->count > F0720c_TIMELINE_GetCapacity_Compat(queue)) {
         return 0;
+    }
+    if (F0729_TIMELINE_IsNativePC34_Compat(queue)) {
+        if (F0720c_TIMELINE_GetCapacity_Compat(queue) <= 0 ||
+            mapIndex < 0 || mapIndex > 255 || mapX < 0 || mapX > 255 ||
+            mapY < 0 || mapY > 255) return 0;
+        /* GROUP.C F0181:340-371 deletes in physical EVENT order, leaving
+         * unrelated C14 owners at their original slots. */
+        (void)F0739_TIMELINE_NativeDeleteGroupEventsF0181_Compat(
+            queue, mapIndex, mapX, mapY);
+        return 1;
     }
     oldEventCount = queue->count;
     for (readIndex = 0; readIndex < oldEventCount; ++readIndex) {
@@ -8246,6 +8301,36 @@ static int orch_schedule_native_c25_compat(
 static int orch_schedule_native_c20_compat(
     struct GameWorld_Compat *world, const struct TimelineEvent_Compat *event)
 {
+    if (world && F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        struct TimelineQueue_Compat staged;
+        struct DM1_Event_V1 source;
+        int priority = -1, semantic, physicalSlot;
+        /* SOUND.C F0064:1523-1543: B.Location and signed C.SoundIndex,
+         * with SOUND_DATA.Priority. F0230's authenticated hurt receipt
+         * retains the native index separately from its host sound meaning. */
+        if (!event || event->kind != TIMELINE_EVENT_PLAY_SOUND ||
+            event->aux2 != DM1_EVENT_PLAY_SOUND ||
+            event->aux3 != DM1_ATARI_C20_RECEIPT || event->cell != 0 ||
+            event->mapIndex < 0 || event->mapIndex > 255 ||
+            event->mapX < 0 || event->mapX > 255 ||
+            event->mapY < 0 || event->mapY > 255 ||
+            event->aux1 < 0 || event->aux1 > 0x7fff) return 0;
+        semantic = DM1_AtariSoundReceipt(event->aux1, &priority);
+        if (semantic < 0 || event->aux0 != semantic ||
+            priority < 0 || priority > 255 || event->aux4 != priority) return 0;
+        memset(&source, 0, sizeof(source));
+        source.map_time = DM1_MAP_TIME_MAKE(event->mapIndex, event->fireAtTick);
+        source.type = DM1_EVENT_PLAY_SOUND;
+        source.priority = (unsigned char)priority;
+        source.b_mapX = (unsigned char)event->mapX;
+        source.b_mapY = (unsigned char)event->mapY;
+        source.c_cell = (unsigned char)event->aux1;
+        source.c_effect = (unsigned char)((unsigned)event->aux1 >> 8);
+        staged = world->timeline;
+        return F0733_TIMELINE_NativeSchedule_Compat(
+                &staged, &source, event, &physicalSlot) &&
+            F0890j_ORCH_CommitNonProjectileTimeline_Compat(world, &staged);
+    }
     /* SOUND.C F0064's C20 and PROJEXPL.C F0213's C25 do not merge.
      * Both must preserve the exact live C14 owner across host insertion. */
     return event && event->kind == TIMELINE_EVENT_PLAY_SOUND &&
@@ -8273,6 +8358,121 @@ static int orch_projectile_instance_active_compat(
  * the existing F0721 comparator first on a clone (including same-time source
  * type/priority), then authenticate each C48/C49 whose physical index moves.
  * Do not infer the result from a time-only insertion position. */
+/* TIMELINE.C F0237/F0238 and PROJEXPL.C F0214/F0219 retain physical
+ * EVENT identities. A native non-projectile transaction must leave every
+ * C48/C49 at the same slot, including source bytes, rather than rebase C14.
+ * Check both pools: an added projectile is not a non-projectile edit. */
+static int orch_plan_native_nonprojectile_c14_compat(
+    const struct GameWorld_Compat* world,
+    const struct TimelineQueue_Compat* staged)
+{
+    const struct TimelineQueue_Compat* oldQueue = &world->timeline;
+    const struct DungeonThings_Compat* things = world->things;
+    unsigned char seen[1024] = {0};
+    int slot, capacity = F0720c_TIMELINE_GetCapacity_Compat(oldQueue);
+    if (capacity < 1 || capacity > TIMELINE_QUEUE_STORAGE_CAPACITY ||
+        !F0729_TIMELINE_IsNativePC34_Compat(oldQueue) ||
+        !F0729_TIMELINE_IsNativePC34_Compat(staged) ||
+        F0720c_TIMELINE_GetCapacity_Compat(staged) != capacity ||
+        staged->nowTick != oldQueue->nowTick) return 0;
+    for (slot = 0; slot < capacity; ++slot) {
+        struct DM1_Event_V1 oldSource, newSource;
+        struct TimelineEvent_Compat oldPayload, newPayload;
+        const struct DungeonProjectile_Compat* rawOwner;
+        const struct ProjectileInstance_Compat* live;
+        int owner, oldProjectile, newProjectile;
+        int oldPresent = F0731_TIMELINE_NativeSlotLookup_Compat(
+            oldQueue, slot, &oldSource, &oldPayload);
+        int newPresent = F0731_TIMELINE_NativeSlotLookup_Compat(
+            staged, slot, &newSource, &newPayload);
+        oldProjectile = oldPresent &&
+            (oldPayload.kind == TIMELINE_EVENT_PROJECTILE_MOVE ||
+             oldSource.type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS ||
+             oldSource.type == DM1_EVENT_MOVE_PROJECTILE);
+        newProjectile = newPresent &&
+            (newPayload.kind == TIMELINE_EVENT_PROJECTILE_MOVE ||
+             newSource.type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS ||
+             newSource.type == DM1_EVENT_MOVE_PROJECTILE);
+        if (!oldProjectile && !newProjectile) continue;
+        if (!oldProjectile || !newProjectile ||
+            oldPayload.kind != TIMELINE_EVENT_PROJECTILE_MOVE ||
+            (oldSource.type != DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS &&
+             oldSource.type != DM1_EVENT_MOVE_PROJECTILE) ||
+            memcmp(&oldPayload, &newPayload, sizeof(oldPayload)) ||
+            oldSource.map_time != newSource.map_time ||
+            oldSource.type != newSource.type ||
+            oldSource.priority != newSource.priority ||
+            oldSource.b_mapX != newSource.b_mapX ||
+            oldSource.b_mapY != newSource.b_mapY ||
+            oldSource.c_cell != newSource.c_cell ||
+            oldSource.c_effect != newSource.c_effect) return 0;
+        owner = oldPayload.aux0;
+        if (owner < 0 || owner >= 1024 || owner >= PROJECTILE_LIST_CAPACITY ||
+            seen[owner] || !things || !things->projectiles ||
+            !things->rawThingData[THING_TYPE_PROJECTILE] ||
+            things->projectileCount < 0 || things->projectileCount > 1024 ||
+            things->thingCounts[THING_TYPE_PROJECTILE] != things->projectileCount ||
+            owner >= things->projectileCount ||
+            !orch_validate_raw_projectile_f0219_compat(things, owner)) return 0;
+        seen[owner] = 1;
+        rawOwner = &things->projectiles[owner];
+        live = &world->projectiles.entries[owner];
+        if (rawOwner->next == THING_NONE || rawOwner->eventIndex != slot ||
+            !live->reserved3 || live->slotIndex != owner ||
+            live->reserved1 != rawOwner->slot ||
+            oldPayload.fireAtTick != (uint32_t)live->scheduledAtTick ||
+            oldPayload.mapIndex != live->mapIndex ||
+            oldPayload.mapX != live->mapX || oldPayload.mapY != live->mapY ||
+            oldPayload.cell != live->cell) return 0;
+        /* PROJEXPL.C F0212/F0219: B is the projectile THING, C its
+         * packed X/Y/direction/step-energy word (not MapXY bytes). */
+        if (oldSource.type != oldPayload.aux2 ||
+            oldPayload.aux4 < 0 || oldPayload.aux4 > 255 ||
+            oldSource.priority != oldPayload.aux4 ||
+            oldSource.map_time != DM1_MAP_TIME_MAKE(
+                oldPayload.mapIndex, oldPayload.fireAtTick) ||
+            (unsigned)oldPayload.aux1 !=
+                ((unsigned)(THING_TYPE_PROJECTILE << 10) |
+                 (unsigned)owner | ((unsigned)live->cell << 14)) ||
+            (unsigned)(oldSource.b_mapX | ((unsigned)oldSource.b_mapY << 8)) !=
+                (unsigned)oldPayload.aux1 ||
+            (unsigned)(oldSource.c_cell | ((unsigned)oldSource.c_effect << 8)) !=
+                ((unsigned)live->mapX | ((unsigned)live->mapY << 5) |
+                 ((unsigned)live->direction << 10) |
+                 ((unsigned)live->stepEnergy << 12))) return 0;
+    }
+    /* Also census the reverse direction: dropping a C49 from both input
+     * queues must not hide an allocated C14. Native dispatch will require
+     * an explicit authenticated in-flight exception, never an FFFF guess. */
+    if (things && things->projectileCount > 0 &&
+        !things->rawThingData[THING_TYPE_PROJECTILE]) return 0;
+    if (things && things->rawThingData[THING_TYPE_PROJECTILE]) {
+        int owner;
+        if (things->projectileCount < 0 || things->projectileCount > 1024 ||
+            things->thingCounts[THING_TYPE_PROJECTILE] != things->projectileCount ||
+            (things->projectileCount && !things->projectiles)) return 0;
+        for (owner = 0; owner < things->projectileCount; ++owner) {
+            const unsigned char* raw = things->rawThingData[THING_TYPE_PROJECTILE] +
+                (size_t)owner * 8u;
+            if (things->projectiles[owner].next == THING_NONE &&
+                r_u16(raw) == THING_NONE) continue;
+            if (!seen[owner] ||
+                !orch_validate_raw_projectile_f0219_compat(things, owner)) return 0;
+        }
+    }
+    {
+        int owner;
+        for (owner = 0; owner < PROJECTILE_LIST_CAPACITY; ++owner) {
+            const struct ProjectileInstance_Compat* live =
+                &world->projectiles.entries[owner];
+            if (!live->reserved3) continue;
+            if (!things || owner >= things->projectileCount || !seen[owner] ||
+                live->slotIndex != owner) return 0;
+        }
+    }
+    return 1;
+}
+
 static int orch_plan_group_timeline_c14_indices_compat(
     const struct GameWorld_Compat* world,
     const struct TimelineQueue_Compat* staged, int planned[1024])
@@ -8287,6 +8487,9 @@ static int orch_plan_group_timeline_c14_indices_compat(
             F0720c_TIMELINE_GetCapacity_Compat(staged)) return 0;
     memset(seen, 0, sizeof(seen));
     for (oldIndex = 0; oldIndex < 1024; ++oldIndex) planned[oldIndex] = -1;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) ||
+        F0729_TIMELINE_IsNativePC34_Compat(staged))
+        return orch_plan_native_nonprojectile_c14_compat(world, staged);
     things = world->things;
     if (!things || !things->rawThingData[THING_TYPE_PROJECTILE]) {
         return 1;
@@ -8391,6 +8594,14 @@ int F0890j_ORCH_CommitNonProjectileTimeline_Compat(
         world->timeline.count < 0 || world->timeline.count > capacity ||
         staged->count < 0 || staged->count > capacity) return 0;
 
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) ||
+        F0729_TIMELINE_IsNativePC34_Compat(staged)) {
+        if (!orch_plan_group_timeline_c14_indices_compat(world, staged, planned))
+            return 0;
+        orch_publish_group_timeline_c14_indices_compat(world, staged, planned);
+        return 1;
+    }
+
     /* This adapter is not another C49 admission/removal path. Require the
      * exact same multiset of projectile records before invoking the strict
      * queue-position planner for other event edits. */
@@ -8424,6 +8635,36 @@ static int orch_schedule_group_wander_with_c14_indices_compat(
     struct TimelineQueue_Compat staged;
     if (!world || !event) return 0;
     staged = world->timeline;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        struct DM1_Event_V1 source;
+        int physicalSlot;
+        /* GROUP.C F0180:332-338 and F0209 retain B.Location, C.Ticks
+         * and the source priority. Missing priority metadata is not a
+         * license to manufacture native C4 history with priority zero. */
+        if (event->kind != TIMELINE_EVENT_CREATURE_REACTION ||
+            event->aux2 < DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE ||
+            event->aux2 > DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3 ||
+            !(event->aux4 & TIMELINE_AUX4_SOURCE_PRIORITY_VALID) ||
+            event->aux3 < 0 || event->aux3 > 0xffff ||
+            event->mapIndex < 0 || event->mapIndex > 255 ||
+            event->mapX < 0 || event->mapX > 255 ||
+            event->mapY < 0 || event->mapY > 255 ||
+            !world->things || !world->things->groups || event->aux0 < 0 ||
+            event->aux0 >= world->things->groupCount ||
+            world->things->groups[event->aux0].creatureType != event->aux1)
+            return 0;
+        memset(&source, 0, sizeof(source));
+        source.map_time = DM1_MAP_TIME_MAKE(event->mapIndex, event->fireAtTick);
+        source.type = (unsigned char)event->aux2;
+        source.priority = (unsigned char)(event->aux4 & 0xff);
+        source.b_mapX = (unsigned char)event->mapX;
+        source.b_mapY = (unsigned char)event->mapY;
+        source.c_cell = (unsigned char)event->aux3;
+        source.c_effect = (unsigned char)((unsigned)event->aux3 >> 8);
+        return F0733_TIMELINE_NativeSchedule_Compat(
+                &staged, &source, event, &physicalSlot) &&
+            orch_commit_group_timeline_c14_indices_compat(world, &staged);
+    }
     return F0721_TIMELINE_Schedule_Compat(&staged, event) &&
         orch_commit_group_timeline_c14_indices_compat(world, &staged);
 }

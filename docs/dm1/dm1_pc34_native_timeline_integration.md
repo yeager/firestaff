@@ -3,6 +3,23 @@
 Status: open. M11 still dispatches the compact compatibility queue. Correcting
 the detached event-timer helper does not establish live scheduler parity.
 
+## Component verification snapshot
+
+The physical-backend contract, actual C20/C14/hash transaction test and
+F0181/F0182/F0195 group test pass on TRV2. The group fixture includes genuine
+raw/decoded/runtime C14 bindings and checks that cleanup preserves them at
+physical indices beyond activeCount. Thirty-one existing M10 regression cases
+also pass, including the 467-slot hash boundary and C14/C25/wall transactions.
+
+The broad M11 probe remains non-green. An isolated source build of main
+`8c38eee60` and the candidate, both using the same off-stack probe fixtures,
+compiler configuration, 8192-KiB stack, SDL dummy transport and pre-existing
+DATA directory, produce byte-identical 633-line output. Each reports 484/631
+passed, 31 asset skips and 116 failures. These unchanged failures require a
+separate reference audit; this comparison proves no additional reported
+invariant regression in the checked conditions. It is not a native-backend
+campaign or physical display/audio test.
+
 ## Source evidence
 
 ReDMCSB `TIMELINE.C F0234:145–151`, MEDIA707, compares simultaneous events
@@ -76,6 +93,42 @@ compact entries. They need physical-slot operations, as do group-event cleanup
 and every remaining direct producer. Map every admitted source type and its
 actual priority, including C11/C20/status events, rather than extending only
 the current C25/C49/square/reaction ordering subset.
+
+The existing `redmcsb_f0651_timeline_free_list_pc34_compat` component
+separately models F0651's ascending free-list rebuild on an admitted load.
+That is a source-controlled load transition, not permission to rebuild live
+LIFO history after an arbitrary compact-queue conversion. Deferred save
+integration must bind the actual source capacity and explicit load boundary
+before applying F0651; the generic helper wire alone does not provide them.
+
+## In-flight projectile ownership
+
+`TIMELINE.C F0239:678–679` copies the heap-root EVENT and frees its physical
+slot before F0261 dispatches the copy. F0219 then works on its local EVENT;
+continued flight re-adds it and stores F0238's returned slot in C14.EventIndex
+(`PROJEXPL.C:679–762`). A nested C20/C25 can reuse the extracted slot while
+C14 still retains that old index. The active-world census therefore needs a
+world-owned, by-value current-event receipt, not a requirement that the old
+pool slot remain empty or still contain C49. An arbitrary FFFF index must
+never authenticate an orphan.
+
+Keep the two impact call paths distinct. F0219 calls F0217 directly and
+returns on impact; it does not call F0214 to delete the already-extracted
+EVENT again. F0218 handles an externally struck, still-queued projectile and
+calls F0214 to delete that projectile's queued EVENT. The host's shared
+impact helper must preserve this distinction when migrated. Do not introduce
+a second deletion of a reused slot or describe such a host-only deletion as
+original behavior. Clear the current-event receipt in a common dispatcher
+epilogue after every handler exit, and reject a queued duplicate owner.
+
+## Non-EVENT host timers
+
+The active PC34 M11 path applies F0331 hunger/thirst/stamina effects from the
+source input-loop cadence, not a HUNGER_THIRST queue record. MOVE_TIMER has
+no active M11 scheduler call, and the generic CREATURE_TICK path is bypassed
+for DM1; F0195/F0209 use source C29–C41 reactions instead. These dormant host
+kinds must not be assigned invented C3 types merely to make admission pass.
+Legacy fixtures and other runtime profiles retain their separate behavior.
 
 ## Startup boundary
 

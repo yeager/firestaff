@@ -9,6 +9,16 @@
 #define DM1_V1_THING_END_PC34 0xfffeu
 #define DM1_V1_THING_NONE_PC34 0xffffu
 
+static int dm1_v1_source_event_equal_pc34(
+    const struct DM1_Event_V1 *left,
+    const struct DM1_Event_V1 *right)
+{
+    return left && right && left->map_time == right->map_time &&
+           left->type == right->type && left->priority == right->priority &&
+           left->b_mapX == right->b_mapX && left->b_mapY == right->b_mapY &&
+           left->c_cell == right->c_cell && left->c_effect == right->c_effect;
+}
+
 static const unsigned char dm1_v1_thing_record_bytes_pc34[16] = {
     4u, 6u, 4u, 8u, 16u, 4u, 4u, 4u,
     4u, 8u, 4u, 0u, 0u, 0u, 8u, 4u
@@ -380,6 +390,112 @@ int dm1_v1_group_stop_attacking_f0182_pc34(
     int removed = 0;
 
     if (outReceipt) memset(outReceipt, 0, sizeof(*outReceipt));
+
+    /* ReDMCSB GROUP.C F0181:340-371 scans the source EVENT array in
+     * increasing physical index order and calls F0237 for each matching
+     * C29..C41 record. Native C4's heap is only an index over those physical
+     * records: do not compact the event pool or its sidecar, since C14 owns
+     * physical event IDs. Stage the complete queue and publish it together
+     * with the F0182 Aspect-byte update only after every F0734 succeeds. */
+    if (world && F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        struct TimelineQueue_Compat stagedQueue;
+        struct DM1_Event_V1 sourceEvent;
+        struct TimelineEvent_Compat payload;
+        struct DM1_Event_V1 removedSource;
+        struct TimelineEvent_Compat removedPayload;
+        uint8_t stagedAspect[4];
+        int capacity;
+        int physicalSlot;
+        int firstPhysicalSlot = 0;
+        int observed = 0;
+        int nativeRemoved = 0;
+        int priorReactionCount;
+        int activeIndex;
+
+        if (!world || !dm1_v1_validate_active_group_owner_pc34(
+                world, activeGroupIndex, &groupIndex) ||
+            !dm1_v1_map_coordinates_valid_pc34(world, mapIndex, mapX, mapY)) {
+            return 0;
+        }
+        capacity = F0720c_TIMELINE_GetCapacity_Compat(&world->timeline);
+        if (capacity <= 0 || capacity > TIMELINE_QUEUE_STORAGE_CAPACITY ||
+            world->timeline.count < 0 || world->timeline.count > capacity ||
+            activeGroupIndex < 0 ||
+            activeGroupIndex >= world->creatureAICount ||
+            activeGroupIndex >= DM1_PC34_ACTIVE_GROUP_CAPACITY) return 0;
+
+        activeIndex = dm1_v1_group_state_find_active_pc34(world, groupIndex);
+        if (activeIndex != activeGroupIndex) return 0;
+        memcpy(stagedAspect, world->creatureAI[activeGroupIndex].aspect,
+               sizeof(stagedAspect));
+        for (readIndex = 0; readIndex < 4; ++readIndex)
+            stagedAspect[readIndex] &= ~0x80;
+
+        stagedQueue = world->timeline;
+        priorReactionCount = stagedQueue.count;
+        while (firstPhysicalSlot < capacity) {
+            int matched;
+            if (!F0732_TIMELINE_NativeNextSlot_Compat(
+                    &stagedQueue, firstPhysicalSlot, &physicalSlot,
+                    &sourceEvent, &payload)) break;
+            if (physicalSlot < firstPhysicalSlot || physicalSlot >= capacity)
+                return 0;
+            ++observed;
+            firstPhysicalSlot = physicalSlot + 1;
+
+            matched = sourceEvent.type >=
+                    DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
+                sourceEvent.type <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3 &&
+                DM1_MAP_TIME_MAP(sourceEvent.map_time) == (uint8_t)mapIndex &&
+                sourceEvent.b_mapX == (uint8_t)mapX &&
+                sourceEvent.b_mapY == (uint8_t)mapY;
+            if (!matched) continue;
+
+            /* The source filter sees only the raw Event. The host sidecar
+             * must still identify that same source reaction before F0734
+             * removes both owners; malformed pairing aborts the transaction. */
+            if (payload.kind != TIMELINE_EVENT_CREATURE_REACTION ||
+                payload.mapIndex != mapIndex || payload.mapX != mapX ||
+                payload.mapY != mapY || payload.aux2 != sourceEvent.type ||
+                payload.fireAtTick != DM1_MAP_TIME_TIME(sourceEvent.map_time) ||
+                payload.aux3 != ((int)sourceEvent.c_cell |
+                    ((int)sourceEvent.c_effect << 8)) ||
+                (((payload.aux4 & TIMELINE_AUX4_SOURCE_PRIORITY_VALID) != 0) &&
+                 (payload.aux4 & 0xff) != sourceEvent.priority)) return 0;
+            if (!F0734_TIMELINE_NativeRemove_Compat(
+                    &stagedQueue, physicalSlot, &removedSource,
+                    &removedPayload) ||
+                !dm1_v1_source_event_equal_pc34(
+                    &removedSource, &sourceEvent) ||
+                memcmp(&removedPayload, &payload, sizeof(payload)) != 0)
+                return 0;
+            ++nativeRemoved;
+        }
+        if (observed != priorReactionCount ||
+            stagedQueue.count != priorReactionCount - nativeRemoved ||
+            F0720c_TIMELINE_GetCapacity_Compat(&stagedQueue) != capacity) return 0;
+
+        /* There are no fallible operations after this point. Both authored
+         * updates become visible as one source transaction. */
+        world->timeline = stagedQueue;
+        memcpy(world->creatureAI[activeGroupIndex].aspect, stagedAspect,
+               sizeof(stagedAspect));
+        if (outReceipt) {
+            outReceipt->valid = 1;
+            outReceipt->mapIndex = mapIndex;
+            outReceipt->mapX = mapX;
+            outReceipt->mapY = mapY;
+            outReceipt->activeGroupIndex = activeGroupIndex;
+            outReceipt->groupIndex = groupIndex;
+            outReceipt->removedReactionCount = nativeRemoved;
+            outReceipt->matchedThing = (uint16_t)(
+                (THING_TYPE_GROUP << 10) | groupIndex);
+            outReceipt->sourceSymbol =
+                "GROUP.C F0182/F0181 -> C4 physical-slot F0734 transaction";
+        }
+        return 1;
+    }
+
     if (!world || !dm1_v1_validate_active_group_owner_pc34(
             world, activeGroupIndex, &groupIndex) ||
         !dm1_v1_map_coordinates_valid_pc34(world, mapIndex, mapX, mapY) ||

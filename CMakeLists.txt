@@ -38476,6 +38476,22 @@ if(NOT TARGET test_dm1_v1_event_timer_pc34_compat)
     )
 endif()
 
+# ── Opt-in PC34 native EVENT-pool/C4 backend contract ─────────────────
+if(NOT TARGET test_dm1_native_timeline_backend_pc34_compat)
+    add_executable(test_dm1_native_timeline_backend_pc34_compat
+        tests/test_dm1_native_timeline_backend_pc34_compat.c
+        src/memory/memory_timeline_pc34_compat.c
+        src/dm1/dm1_v1_event_timer_pc34_compat.c
+    )
+    if(NOT MSVC)
+        target_compile_options(test_dm1_native_timeline_backend_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(
+        NAME dm1_native_timeline_backend_pc34_contract
+        COMMAND test_dm1_native_timeline_backend_pc34_compat
+    )
+endif()
+
 # ── DM1 V1 Object/Item Interaction source-lock gate ──────────────────
 if(NOT TARGET test_dm1_v1_object_interaction_pc34_compat)
     add_executable(test_dm1_v1_object_interaction_pc34_compat

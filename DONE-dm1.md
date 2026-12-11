@@ -1,3 +1,34 @@
+## Opt-in PC34 pool/heap components and producer bridges (2026-12-11)
+
+Added an explicit native EVENT pool/C4 backend with physical-slot payloads,
+MEDIA707 ordering, source LIFO reuse and physical F0652 merge traversal.
+C01/C05–C10 effect updates and replacements, C02 conflict retirement,
+source-controlled placement repair and structural pool/heap/free-list
+validation are transactional. Legacy scheduling and wire APIs do not silently
+flatten a native queue. Hashing includes C4 and allocator history, so empty
+logical queues with different next allocation slots remain distinguishable.
+
+The native bridge now admits actual F0230 delayed hurt sounds with source
+B.Location/C.SoundIndex and F0195-generated C37 with source C.Ticks and
+creature-derived priority. Non-projectile transactions preserve physical
+C48/C49 owners and validate raw, decoded and live C14 in both directions.
+Native F0181/F0182 cleanup scans physical slots, preserves actual C14 records
+and changes only the four Aspect bytes; its regression also guards the next
+active-group record against overwrite.
+
+The focused backend, transactional C14/C20/hash and group/F0195 tests pass
+on TRV2. These are constructed component/producer checks, not original-media
+campaign evidence. Native startup admission, remaining producer/consumer
+migration and the in-flight projectile receipt are still open; ordinary M11
+continues using the compact backend. The 31 selected existing M10 regressions
+also pass. The broad M11 probe now starts under the default stack limit after
+moving its large one-shot view fixtures out of automatic storage, but reports
+116 failed invariants with the existing staged DATA set. An isolated build of
+main `8c38eee60`, with the same probe storage fix, produces byte-identical
+633-line output: 484/631 passed, 31 asset skips and 116 failures. This batch
+introduces no observed probe invariant differences; the broad M11 gate remains
+non-green and complete gameplay/presentation parity remains open.
+
 ## PC34 physical merge scans and unused-slot chain (2026-12-11)
 
 The explicit PC34 event-helper profile now follows the I34E/I34M

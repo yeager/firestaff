@@ -18,6 +18,7 @@
  */
 
 #include <stdint.h>
+#include "dm1_v1_event_timer_pc34_compat.h"
 
 #define TIMELINE_EVENT_INVALID         (-1)
 #define TIMELINE_EVENT_CREATURE_TICK    1
@@ -52,6 +53,9 @@
 #define TIMELINE_EVENT_SERIALIZED_SIZE 44
 #define TIMELINE_QUEUE_SERIALIZED_SIZE (8 + (TIMELINE_QUEUE_CAPACITY * TIMELINE_EVENT_SERIALIZED_SIZE))
 
+#define TIMELINE_BACKEND_LEGACY_COMPAT 0
+#define TIMELINE_BACKEND_PC34_NATIVE 1
+
 struct TimelineEvent_Compat {
     int kind;
     uint32_t fireAtTick;
@@ -78,7 +82,12 @@ struct TimelineQueue_Compat {
      * zero-initialized fixtures. PC34 new-game callers bind the dynamic
      * source capacity before scheduling. Physical storage remains bounded. */
     int capacity;
+    /* Legacy payload records remain in this array. In native mode this same
+     * array is the sidecar indexed by physical source EVENT slot. */
     struct TimelineEvent_Compat events[TIMELINE_QUEUE_STORAGE_CAPACITY];
+    /* Appended to preserve the offsets of the legacy queue prefix above. */
+    int backend;
+    struct DM1_EventQueue_V1 nativePool;
 };
 
 int F0720_TIMELINE_Init_Compat(
@@ -128,5 +137,75 @@ int F0728_TIMELINE_QueueDeserialize_Compat(
     struct TimelineQueue_Compat* queue,
     const unsigned char* buf,
     int bufSize);
+
+/* Opt-in PC34 native event-pool/C4 backend. The legacy F0720-F0728 entry
+ * points keep their existing backend and 256-event wire contract. Native
+ * scheduling requires an explicit source EVENT and a host payload; unknown
+ * event-to-payload mappings are not inferred here. */
+int F0729_TIMELINE_IsNativePC34_Compat(
+    const struct TimelineQueue_Compat* queue);
+int F0730_TIMELINE_InitNativePC34_Compat(
+    struct TimelineQueue_Compat* queue,
+    uint32_t nowTick,
+    int sourceCapacity);
+int F0731_TIMELINE_NativeSlotLookup_Compat(
+    const struct TimelineQueue_Compat* queue,
+    int physicalSlot,
+    struct DM1_Event_V1* outSourceEvent,
+    struct TimelineEvent_Compat* outPayload);
+/* firstPhysicalSlot is inclusive; outPhysicalSlot receives the next occupied
+ * slot in source pool order. */
+int F0732_TIMELINE_NativeNextSlot_Compat(
+    const struct TimelineQueue_Compat* queue,
+    int firstPhysicalSlot,
+    int* outPhysicalSlot,
+    struct DM1_Event_V1* outSourceEvent,
+    struct TimelineEvent_Compat* outPayload);
+/* F0238 is evaluated transactionally on a copy. Authenticated C01/C02/C05-C10
+ * collisions update or retire the matching source-slot sidecars under their
+ * event-specific mapping rules; unsupported or mismatched mappings fail
+ * without publishing the pool, heap, or sidecar changes. */
+int F0733_TIMELINE_NativeSchedule_Compat(
+    struct TimelineQueue_Compat* queue,
+    const struct DM1_Event_V1* sourceEvent,
+    const struct TimelineEvent_Compat* payload,
+    int* outPhysicalSlot);
+/* Removal outputs are optional for cancellation callers that only need the
+ * F0237 side effect. */
+int F0734_TIMELINE_NativeRemove_Compat(
+    struct TimelineQueue_Compat* queue,
+    int physicalSlot,
+    struct DM1_Event_V1* outSourceEvent,
+    struct TimelineEvent_Compat* outPayload);
+int F0735_TIMELINE_NativePeek_Compat(
+    const struct TimelineQueue_Compat* queue,
+    int* outPhysicalSlot,
+    struct DM1_Event_V1* outSourceEvent,
+    struct TimelineEvent_Compat* outPayload);
+/* Pop captures the C4 root slot before F0239 retires it, so callers may keep
+ * the in-flight source event/slot for dispatch validation and rescheduling. */
+int F0736_TIMELINE_NativePop_Compat(
+    struct TimelineQueue_Compat* queue,
+    int* outPhysicalSlot,
+    struct DM1_Event_V1* outSourceEvent,
+    struct TimelineEvent_Compat* outPayload);
+/* Update raw source event and sidecar together; F0236 runs only when the
+ * source caller explicitly requests repairPlacement. */
+int F0737_TIMELINE_NativeUpdateSlot_Compat(
+    struct TimelineQueue_Compat* queue,
+    int physicalSlot,
+    const struct DM1_Event_V1* sourceEvent,
+    const struct TimelineEvent_Compat* payload,
+    int repairPlacement);
+int F0738_TIMELINE_NativeRepairPlacement_Compat(
+    struct TimelineQueue_Compat* queue,
+    int physicalSlot);
+/* F0181 scans the physical EVENT pool in ascending slot order; this wrapper
+ * applies that source cleanup and retires matching sidecar entries atomically. */
+int F0739_TIMELINE_NativeDeleteGroupEventsF0181_Compat(
+    struct TimelineQueue_Compat* queue,
+    int currentMapIndex,
+    int mapX,
+    int mapY);
 
 #endif
