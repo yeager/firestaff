@@ -1219,6 +1219,7 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
 #include "dm1_pc34_tomb_winged_key_real.h"
 #include "dm1_pc34_winged_to_dragon_real.h"
 #include "dm1_pc34_dragon_amalgam_real.h"
+#include "dm1_pc34_complete_staff_chaos_return_real.h"
 #include "dm1_pc34_arena_skeleton_shortcut_real.h"
 #include "dm1_pc34_natural_plate_placement_real.h"
 #include "dm1_pc34_gem_return_ra_stair_real.h"
@@ -1246,6 +1247,7 @@ int main(void)
     int tombWingedKeyVerified = 0;
     int wingedDragonVerified = 0;
     int dragonAmalgamVerified = 0;
+    int staffChaosReturnVerified = 0;
     int gemReturnEndpointVerified = 0;
     int naturalGemReturnRaSnakeVerified = 0;
     int level11RubyKeyVerified = 0;
@@ -5398,6 +5400,12 @@ int main(void)
                                                         amalgamEvidence.originalFirestaffExchanged && amalgamEvidence.completeFirestaffRecovered;
                                                     REQUIRE(dragonAmalgamVerified,
                                                         "the preserved campaign casts Zokathra and exchanges its original Firestaff for the original complete Firestaff");
+                                                    if (getenv("FIRESTAFF_TEST_DM1_STAFF_CHAOS_RETURN_ROUTE")) {
+                                                        staffChaosReturnVerified = dm1_pc34_complete_staff_chaos_return_real(
+                                                            &state, frame);
+                                                        REQUIRE(staffChaosReturnVerified,
+                                                            "the complete Firestaff activates its original plate and returns through the original Chaos up-stair");
+                                                    }
                                                 }
                                             }
                                         }
@@ -5567,6 +5575,10 @@ int main(void)
     puts("PASS cheated PC34 stair traversal through final map");
     result = 0;
 done:
+    if (getenv("FIRESTAFF_TEST_DM1_STAFF_CHAOS_RETURN_ROUTE") && !staffChaosReturnVerified) {
+        fprintf(stderr, "FAIL requested native complete-staff return to Chaos was not reached\n");
+        result = 1;
+    }
     if (getenv("FIRESTAFF_TEST_DM1_DRAGON_AMALGAM_ROUTE") && !dragonAmalgamVerified) {
         fprintf(stderr, "FAIL requested native Dragon Amalgam and complete Firestaff endpoint was not reached\n");
         result = 1;

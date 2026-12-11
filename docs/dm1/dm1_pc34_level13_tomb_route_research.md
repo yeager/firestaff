@@ -2,7 +2,7 @@
 
 ## Current status
 
-The continuous Hall-of-Champions campaign now completes the Level14 Amalgam at map13 `(24,4,d0)`, tick70401, after the Tomb, Winged/Square locks and a genuine Zokathra cast. The original-PC34 replay exits0 in217.47 seconds, peak RSS41156KiB, with the existing resource assists. Complete Firestaff `0x1450` and Axe `0x141e` are uniquely carried; base Firestaff `0x1467` has one wall owner. Return to Chaos and the ending remain open. Earlier checkpoint timings and scope are recorded in DONE-dm1.md.
+The continuous Hall-of-Champions campaign now completes the Level14 Amalgam and possession trap, defeats the original Red Dragon, and returns by the original up-stair to the Chaos level at map12 `(6,11,d3)`, tick74882. The original-PC34 replay exits0 in239.19 seconds, peak RSS41696KiB, with the existing resource assists. Complete Firestaff `0x1450` and Axe `0x141e` are uniquely carried; base Firestaff `0x1467` has one Amalgam wall owner. The Lord Chaos encounter, Fluxcage/Fuse and ending remain open. Earlier checkpoint timings and scope are recorded in DONE-dm1.md.
 
 The earlier Arena visit is now verified in the same campaign: the party took Skeleton Key `0x28cf` from the original chest, then consumed it through native C003/C004 interactions to open the two Arena shortcut fake walls `(6,20)` and `(10,18)`. On return from Level 13, both walls remained open at the Arena landing `(8,19,d2)`. Native movement reached the real party-entry plate at `(14,20)`, which toggled the final stair pit `(13,20)` from `0x58` to `0x50`; the party then used the original stair `(12,20)` and arrived in the Tomb at `(27,26,d1)`.
 
@@ -128,11 +128,30 @@ C017's local SET, so the remaining chain stays C000 → C016 → complete
 Firestaff. The next click exchanges base `0x1467` for complete `0x9450`
 (same object identity as `0x1450`) and disables C016 at tick70401. The
 complete staff is stowed normally, the base staff has one wall owner and
-the Axe remains uniquely carried. Return to Chaos and the ending remain
-unverified.
+the Axe remains uniquely carried. The next joined replay verifies the
+possession trap and stair return described below.
 
 ## Source interpretation and remaining work
 
 ReDMCSB `DEFS.H` identifies wall sensor type 4 as `C004_CLICK_WITH_SPECIFIC_OBJECT_REMOVED`; the shared sensor record stores type/data separately from target coordinates and target cell. Require native key removal and the remote door/fake-wall mutation for each lock. Firestaff's decoder evidence is in [the sensor audit](../dm1-v1-dungeon-audit/dungeon_sensors.md); original visible wall interaction follows the rendered viewport input route audited in [the input-route report](../reports/dm1-v1-original-input-route-redmcsb-audit-2026-05-05.md).
 
-Continue from the verified Level 14 entrance corridor at runtime map 13 `(3,9,d1)`, preserving the actual pose, inventory and groups. The other Level 13 stair landing `(6,9,d1)` is a separate component; do not assume it reaches the tested corridor. The Square Key route, Dragon interior, Zo Kath Ra and Amalgam Firestaff exchange now pass in that joined replay. Continue from the actual complete-staff state to verify the return to Chaos and the ending.
+The joined route uses the lock-side stair from map12 `(3,10)` for the first Dragon entrance. After completing the Amalgam and possession trap, it returns through the alternate Dragon stair `(6,9)` to map12 `(6,11,d3)`. Continue from that actual Chaos-level state to find live Lord Chaos and verify Fluxcage/Fuse and the native ending.
+
+
+## Verified possession trap and stair return
+
+The complete-staff C008 at map13 `(24,7)` opens isolated TP80 at `(23,1)`.
+F0250/F0249 move its original protected Junk `0x28b0` through F0267 to the
+isolated destination map12 `(5,9)`. The native replay verifies one owner,
+unchanged subtype6/protection, C001433/432 retirement and both target fake
+walls closing at `(3,9)` and `(8,8)` at tick70412. Repeated C003 CLEAR leaves
+Dragon Door `(22,5)` closed4. Both teleporter tiles have four wall neighbours;
+they implement remote object-driven effects, not a walkable party return.
+
+The party defeats original Red Dragon97/type24 with ordinary Fireball and
+Axe inputs, walks to Dragon `(7,9)`, faces west and takes up-stair `(6,9)`.
+The actual transition arrives at Chaos map12 `(6,11,d3)`, tick74882, retaining
+the complete staff and Axe and the base staff's old-map wall ownership.
+Continue from this live state to find Lord Chaos and test native Fluxcage,
+Fuse and F0446 completion. The earlier proposed approach to TP80 from
+`(23,2)` was invalid: that tile is a wall.

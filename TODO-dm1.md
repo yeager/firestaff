@@ -6553,29 +6553,35 @@ see DONE-dm1.md for their different starting conditions and resource assists.
 Return to Chaos and the ending remain open.
 
 
-### Continue on the Dragon level and finish the game
+### Finish the Chaos encounter and ending
 
 Also compare wall object predicates/storage lookup against F0032 base
 object type rather than F0033's dynamic presentation icon. M11 currently
 uses the icon helper for the held/square objects in the wall context;
 compass direction and charged-item icon variants need explicit coverage.
 
+Preserve weapon/armour/junk raw property bits when a projectile attaches to
+floor: the current M11 Next helper rebuilds only subtype/cursed, losing
+charges, protection and other flags. Verify a normal throw/impact against
+a wall or empty floor where no source attack should consume those bits.
+
 The Zokathra live-tail allocation bug is fixed with baseline-failing and
 post-fix passing regressions (see DONE-dm1.md). Full-pool F0165 recycling
 through live sensor effects still needs integrated evidence; isolated
 discard-policy and allocator tests do not establish that handoff.
 
-The continuous original-PC34 HoC route now completes the Dragon-level
-C001 bank, Square Key pickup/lock, genuine Zokathra cast and C017/C016
-Amalgam exchange. Endpoint map13 `(24,4,d0)`, tick70401: complete Firestaff
+The continuous original-PC34 HoC route now completes the Amalgam,
+complete-staff possession trap and original Red Dragon fight, then returns
+through the real up-stair to map12 `(6,11,d3)`, tick74882. Complete Firestaff
 `0x1450` and Axe `0x141e` are uniquely carried; base Firestaff `0x1467`
-has one wall owner. See DONE-dm1.md for the passing replay and resource
-assistance limits.
+retains its Amalgam wall owner. See DONE-dm1.md for the passing replay and
+resource assistance limits.
 
-Continue from that actual state: verify the complete-staff possession
-plate, return to Lord Chaos, Fluxcage/Fuse and the ending. The inactive
-C000 at `(12,1)` is not evidence for a remote unlock action. Existing
-focused tests do not establish the remaining joined handoffs.
+Continue from that actual state: find live Lord Chaos, verify Fluxcage/Fuse
+and the native ending. The inactive C000 at Dragon `(12,1)` is not a remote
+unlock, and isolated TP80 transports the hidden object rather than the
+walking party. Existing focused tests do not establish the remaining joined
+handoffs.
 
 [PC34 route evidence](docs/dm1/dm1_pc34_level13_tomb_route_research.md) and
 [DMWeb's Ian Clark walkthrough](http://dmweb.free.fr/games/dungeon-master/solutions/walkthrough-ian-clark/)

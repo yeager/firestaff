@@ -27,7 +27,9 @@
   passage switches and floor pickup, returns through the original stairs
   and uses it at the Level14 lock. It then uses the original Square Key,
   casts Zokathra and exchanges the base Firestaff for the original complete
-  Firestaff through the Amalgam. Return to Chaos and the ending remain open.
+  Firestaff through the Amalgam. The possession trap, original Red Dragon
+  fight and up-stair return to the Chaos level also pass. Lord Chaos,
+  Fluxcage/Fuse and the ending remain open.
 
 - `PC34 projectile ownership`: leave untouched C14 records alone when a
   timeline insertion does not move their C49. Sensor, action, status and

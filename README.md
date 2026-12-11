@@ -43,7 +43,7 @@ is a narrower result than completing the original game.
 
 | Game | Verified scope | Main remaining work |
 |---|---|---|
-| Dungeon Master | Native startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS. The continuous DOS PC34 Hall-of-Champions route returns to the Tomb, opens the original RA/Ruby/Master locks, retrieves the original Firestaff and Winged Key, and returns to Level14 to open the Winged/Square locks and acquire the original complete Firestaff through Zokathra and the Amalgam. HP/mana and late-stamina test assists apply. | Return to Chaos, ending, normal resource balance and remaining edition parity. Savegame work is deferred. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
+| Dungeon Master | Native startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS. The continuous DOS PC34 Hall-of-Champions route returns to the Tomb, opens the original RA/Ruby/Master locks, retrieves the original Firestaff and Winged Key, and returns to Level14 to open the Winged/Square locks and acquire the original complete Firestaff through Zokathra and the Amalgam, then verifies the possession trap and returns to the Chaos level by its original stair. HP/mana and late-stamina test assists apply. | Lord Chaos encounter, Fluxcage/Fuse, ending, normal resource balance and remaining edition parity. Savegame work is deferred. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
 | Chaos Strikes Back | Bounded Atari ST, Amiga and FM Towns startup/runtime routes using their own original data; selected native viewport, object and actuator behavior. | Complete campaign, rendering, audio and edition-specific gameplay verification. [CSB work](TODO-csb.md), [verified results](DONE-csb.md). |
 | Dungeon Master II: Skullkeep | DOS, Amiga, FM Towns and Macintosh startup plus selected runtime routes; source-backed dungeon and save-data parsing. | Complete live command-panel and magic-map integration, combat and campaign/presentation parity. [DM2 work](TODO-dm2.md), [verified results](DONE-dm2.md). |
 | Dungeon Master Nexus | Saturn disc/resource parsing and bounded rendering of authentic title planes. | Native title/menu composition and the playable dungeon handoff remain gated. [Nexus work](TODO-nexus.md), [verified results](DONE-nexus.md). |
@@ -69,7 +69,7 @@ Recent verified DM1 work includes:
   uses Winged/Square Keys and casts Zokathra at the Amalgam to exchange the
   original Firestaff for the original complete Firestaff. The Axe remains
   uniquely carried. Later HP/mana and late-stamina test assists apply; normal
-  balance, return to Chaos and the ending remain open. See [verified scope](DONE-dm1.md).
+  balance, Lord Chaos, Fluxcage/Fuse and the ending remain open. See [verified scope](DONE-dm1.md).
 - Native PC34 FUSE HNM creation, Chaos escape and physical continuation,
   plus authenticated projectile/creature/explosion type ordering with reciprocal
   C14 event indices. Focused Release and sanitizer controls pass for both
@@ -122,7 +122,7 @@ The public and experimental routes have different verification boundaries:
 | Earlier native event-order snapshot (`9cfbb81ce`) | Completes Creature Cavern, Gem, Ra, Time's fourth Gold, map3 arrival, first supplies and first Gold/gate. | Stopped at a blocked southern Worm approach at T24650, map3 `(9,28,N)`, HP53/64/40. This predates the F0266 source-impact correction. See [route evidence](docs/dm1/time_eastern_lure_campaign.md). |
 | Earlier public integrated PC34 snapshot | Uses real input to lure the Trolins, recover the fourth Gold, enter map 3, reach Teowand and western food, and release the prisoner with source-owned food and monster lifetimes. | Predates the native event-order correction. Made actual Worm contact and completed the northern lure, then stopped at tick 26492 at `(4,6,E)` behind other living Worms. This does not verify the current runtime. |
 | Staged PC34 Level 9–13 route | Original mirror recruitment of CHANI/IAIDO/WUUF, both Keys of B, Skeleton Key, Magnifier, Clockwise, Cross Key, Ruby Key, Topaz and Emerald keys and locks, Level12 RA alcove pickup, green toggle, moving-pit controls/crossing, original Master Key and ordinary Level13 entry. | Controlled map8 starting pose/Fire skill, HP/mana refills and earlier conditional group125 cleanup apply. This staged variant uses a controlled start. The joined HoC route is recorded below; return to Firestaff and ending remain open. See [verified results](DONE-dm1.md) and [remaining work](TODO-dm1.md). |
-| Current PC34 campaign from Hall of Champions | Completes the continuous Ruby/Topaz/Emerald and Tomb route, retrieves Firestaff and Winged Key, then returns down six stairs and enters Level14 through map12 `(3,10)`. The Winged Key is consumed at its original C004 and fake wall `(2,9)` opens. The Square Key opens its door, and a genuine Zokathra cast permits the Amalgam exchange. Endpoint map13 `(24,4,d0)`, tick70401; complete Firestaff `0x1450` and Axe `0x141e` are uniquely carried, with base Firestaff `0x1467` on the wall. | Later HP/mana and late-stamina refills apply. Return to Chaos, ending, normal resource balance and remaining edition parity remain open. See [verified results](DONE-dm1.md). |
+| Current PC34 campaign from Hall of Champions | Completes the continuous Ruby/Topaz/Emerald and Tomb route, retrieves Firestaff and Winged Key, then returns down six stairs and enters Level14 through map12 `(3,10)`. The Winged Key is consumed at its original C004 and fake wall `(2,9)` opens. The Square Key opens its door, and a genuine Zokathra cast permits the Amalgam exchange. The possession trap and original up-stair then return to map12 `(6,11,d3)`, tick74882; complete Firestaff `0x1450` and Axe `0x141e` are uniquely carried, with base Firestaff `0x1467` on the wall. | Later HP/mana and late-stamina refills apply. Lord Chaos, Fluxcage/Fuse, ending, normal resource balance and remaining edition parity remain open. See [verified results](DONE-dm1.md). |
 | Earlier natural PC34 scroll checkpoint | Reaches map7 and opens the Solid-key door, then arrives on map8 `(12,26,d2)` at T31218. Natural Lo Vi recovery raises CHANI to 18 HP. It crosses the fake wall `(8,30)`, opens Door97 from its real D1C button, crosses to `(10,23)`, and picks up, reads through the held inventory eye, and stores the original scroll `0x9c0d` with text `LIGHTNING BOLT / OH KATH RA.` The replay exits 0. | CHANI/IAIDO/WUUF have Air skill `4/1/1` and mana `10/8/22`; Lo-power Lightning needs Air 5 and 17 mana, so no cast or Ruster damage is verified. The eastern Door133, gem/pit sequence, map9–14 and ending remain open. Save/audio/presentation parity remain open. Original PC34 DOS data is read locally from the v34 ZIP. See [current campaign evidence](docs/dm1/dm1_pc34_private_map5_campaign.md). |
 | Earlier private native-runtime experiment | Defeats the real map-4 Swamp Slime, solves the Riddle Room and recovers the northern grave’s second Iron key. A later source floor-row fix allows the actual paid Fireball that previously failed to link. | v21 stopped at tick 31555 at `(19,20,W)`, HP53/93/49, with a live Eye blocking the southern-grave approach. This frozen run predates the current working-branch route. |
 | Historical public-input replay (`893516026`) | Reached map 5 after the Riddle Room, three Iron Key locks and the timed Solid Key/Corn route. | This older result does not verify the current runtime. |
@@ -133,13 +133,13 @@ The PC34 transactional floor-row fix reclaims emptied creature squares instead
 of exhausting the fixed object table; rejected moves retain their original
 owner and cell bits. See the [verification scope](docs/dm1/dm1_pc34_floor_row_compaction.md).
 
-The latest Hall-of-Champions-start replay exits 0 on Level14 at map13
-`(24,4,d0)`, tick70401, after the Winged/Square locks and Amalgam. A genuine
-Zokathra cast creates the plasma consumed by C017; C016 then exchanges base
-Firestaff `0x1467` for the original complete Firestaff `0x1450`. The complete
-staff and Axe remain uniquely carried, while the base staff is on the wall.
-Later HP/mana and late-stamina test assists apply. Return to Chaos and the
-ending remain open.
+The latest Hall-of-Champions-start replay exits 0 on the Chaos level at map12
+`(6,11,d3)`, tick74882. After the Amalgam, it verifies the complete-staff
+possession trap, defeats the original Red Dragon and returns by the original
+up-stair. Complete Firestaff `0x1450` and Axe `0x141e` remain uniquely
+carried; base Firestaff `0x1467` remains on the Amalgam wall. Later HP/mana
+and late-stamina test assists apply. Lord Chaos, Fluxcage/Fuse and the ending
+remain open.
 Earlier private v21 results and the older scroll checkpoint are documented in
 [campaign experiment evidence](docs/dm1/dm1_pc34_private_map5_campaign.md).
 The preceding arithmetic regression is documented in

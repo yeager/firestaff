@@ -7489,4 +7489,32 @@ flags and the final exchange/ownership evidence. Its 32 route flags match
 the private runner. The passing replay exits0 in217.47 seconds with peak
 RSS41156KiB and source SDL audio. Existing HP/mana and late-stamina assists
 apply. Return to Chaos, Fluxcage/Fuse, ending and normal resource balance
-remain open; C017 raw record retirement is tracked separately in TODO.
+remain open at this checkpoint; the later retirement checks are recorded above.
+
+
+### Natural PC34 possession trap and return to the Chaos level
+
+The HoC-start original-media replay now continues from the complete staff
+through its possession plate at map13 `(24,7)`. C008 sensor539 disables,
+TP80 opens, and the original protected Junk `0x28b0` moves from its isolated
+Dragon tile `(23,1)` to map12 `(5,9)` with exactly one owner. That arrival
+retires C001 sensors433/432 and closes both originally open fake walls at
+map12 `(3,9)` and `(8,8)`. Junk subtype6 and DoNotDiscard remain intact.
+The separate C003 CLEAR leaves already closed Door `(22,5)` at state4.
+This proves the F0250 → F0249 → F0267 → F0276 remote mechanism; TP80 and
+its destination are enclosed by walls and are not ordinary walking routes.
+
+Normal Fireball/Axe inputs defeat original Red Dragon group97/type24.
+The party then walks to `(7,9)`, faces west and takes the real up-stair at
+map13 `(6,9)` to map12 `(6,11,d3)`. The actual one-tick map handoff matches
+F0705's source prediction. Complete Firestaff `0x1450` and Axe `0x141e`
+retain one party owner each; base staff `0x1467` retains its one wall owner.
+The final game tick is 74882.
+
+`m11_dm1_pc34_natural_staff_chaos_return_real` requires the entire preserved
+prefix, possession trap and real stair handoff. Its 33 route flags and SDL
+audio setting match the private runner. The passing replay exits 0 in 239.19
+seconds, peak RSS 41696 KiB. HP/mana and late-stamina assists remain active;
+movement, item ownership, XP and enemy health advance through native actions.
+The Lord Chaos encounter, Fluxcage/Fuse, ending and normal balance remain
+open. Missing-media skips do not count as evidence.
