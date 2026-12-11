@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- `Antivenin regression`: verify existing compact poison cancellation through
+  paid potion and mouth input, retained projectile/explosion owners and later
+  source ticks. Normal and sanitizer checks pass without engine changes.
+
 - `PC34 potion shields`: publish native C72 for the actual YA BRO drinker
   and preserve signed shield expiry and physical event owners. Display a
   hero's personal shield in the real status-frame path. The 67-case cohort

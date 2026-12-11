@@ -12,18 +12,16 @@ DM1 playability and parity remain first, then CSB and DM2.
 
 An unpublished normal-resource replay verifies original zero-based map3
 prisoner release and four-group transport. Actual inventory input transfers
-the uniquely owned Moonstone and Teowand to WUUF, raising Influence to 4.
-One offered CALM is resisted with genuine stamina/cooldown costs; continuing
-combat still ends with IAIDO dead between two Worm groups. A pre-release
-recovery attempt then verifies 29 real REST ticks before existing C75 poison
-deals one damage to CHANI and IAIDO and wakes the party at T27648. All three
-remain alive (HP16/29/40); the controller stops rather than assuming safe rest.
-A paid antivenin recovery input remains to be tested with an explicit
-recipient C75 queue census, rather than only counter/dose checks. Compact
-F0323 already recognizes canonical75 through its enum alias. Map4 and a fresh
-complete END remain unproved.
-Higher-level and assisted END results below are historical snapshots.
-Ordinary M11 still uses the compact queue.
+the uniquely owned Moonstone and Teowand to WUUF. Two paid Lo VI BRO doses
+then remove the recipients' actual C75 events while preserving the other
+hero's chain. A protected 255-tick REST completes without damage or owner
+failure. The subsequent fight reaches T28838 with all three alive
+(HP52/13/40), but exhausts its 256-decision budget and IAIDO's stamina.
+Worm33 still has two creatures with HP119/121; more budget alone is not a
+verified solution. One genuine Fireball needs a strict per-creature impact
+ledger before it can join this replay. Map4 and a fresh complete END remain
+unproved. Higher-level and assisted END results below are historical
+snapshots. Ordinary M11 still uses the compact queue.
 
 The checked native C04 allocator and C70/C71/C72 status paths have component
 coverage. C73/C74 and the remaining status families are not yet verified.

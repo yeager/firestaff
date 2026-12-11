@@ -1,3 +1,18 @@
+## Compact PC34 antivenin regression (2026-12-11)
+
+A test-only regression verifies existing F0323 behavior through genuine
+F0322 poison chains, paid Lo VI BRO and another hero's public mouth input.
+Both recipient C75 deadlines disappear while another hero's exact payloads
+remain. Real compact C14 raw/runtime indices rebase and C25 ownership stays
+intact. Subsequent source phases damage the still-poisoned control hero
+without poisoning or damaging the cured recipient.
+
+The normal case passes in 1.03 seconds and ASan/UBSan with leak detection
+and halt-on-error passes in 1.25 seconds. The shared runtime archives are
+byte-identical before and after the test-only sanitizer build. No engine
+behavior changes or failing baseline are claimed. Native physical F0323
+and the source death-at-zero-byte-count exception remain open.
+
 ## Native PC34 C72 potion shield components (2026-12-11)
 
 Actual paid Lo/Mon YA BRO creates a real potion; public inventory and mouth
