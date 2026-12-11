@@ -144,6 +144,10 @@ int F0728_TIMELINE_QueueDeserialize_Compat(
  * event-to-payload mappings are not inferred here. */
 int F0729_TIMELINE_IsNativePC34_Compat(
     const struct TimelineQueue_Compat* queue);
+/* Validate the complete pool/C4/free-chain before inspecting its slots.
+ * Unlike a failed lookup, this also distinguishes a valid empty queue. */
+int F0729a_TIMELINE_ValidateNativePC34_Compat(
+    const struct TimelineQueue_Compat* queue);
 int F0730_TIMELINE_InitNativePC34_Compat(
     struct TimelineQueue_Compat* queue,
     uint32_t nowTick,

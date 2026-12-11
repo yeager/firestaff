@@ -1,3 +1,28 @@
+## Native current-projectile dispatch and C25 slot reuse (2026-12-11)
+
+The opt-in F0887/F0219 path now uses physical C4 extraction and a by-value
+current-event checkpoint. Constructed tests exercise actual C48-to-C49
+motion, C49 decay, strict owner/profile/SFT rejection and requeue binding.
+An actual fireball wall hit reuses the popped slot for C25; retiring C14
+preserves that new event and the original stale EventIndex. F0215 frees the
+current C14 last, after Slot movement, while authenticated link checkpoints
+allow C15 publication to update its preceding C14.Next.
+
+A synthetic full-SFT failure verifies rollback of both floor writes and the
+popped EVENT/C4/free history/RNG. Stable hashing rejects invalid empty pools,
+in-flight receipts and dispatch faults; a live sparse C25 hashes through its
+real source authority without flattening native state into a save format.
+All 38 selected source-shaped regressions and the existing F0209 terrain
+executable pass on TRV2. These are synthetic component/runtime proofs, not a
+native-backend original-media campaign. Queued F0218, remaining families,
+startup admission and main-loop fault propagation remain open.
+
+A source-audio probe assertion now checks MARKER_NONE and original door-rattle
+index 2 instead of a legacy host DOOR marker. Compared with isolated 8c38,
+this is the sole broad-probe change: 485/631 passed, 31 skipped, 115 failed.
+The side-panel stub and minimap/asset-fixture problems are documented for
+further reference audit; their failures are not accepted as renderer proof.
+
 ## Source EVENT.C.Ticks byte-width runtime regression (2026-12-11)
 
 ReDMCSB 2021 DEFS.H:913 declares EVENT.C.Ticks as one unsigned byte. The

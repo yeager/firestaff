@@ -11,7 +11,7 @@ raw/decoded/runtime C14 bindings and checks that cleanup preserves them at
 physical indices beyond activeCount. Thirty-one existing M10 regression cases
 also pass, including the 467-slot hash boundary and C14/C25/wall transactions.
 
-The broad M11 probe remains non-green. An isolated source build of main
+The initial broad M11 component comparison was non-green. An isolated source build of main
 `8c38eee60` and the candidate, both using the same off-stack probe fixtures,
 compiler configuration, 8192-KiB stack, SDL dummy transport and pre-existing
 DATA directory, produce byte-identical 633-line output. Each reports 484/631
@@ -19,6 +19,67 @@ passed, 31 asset skips and 116 failures. These unchanged failures require a
 separate reference audit; this comparison proves no additional reported
 invariant regression in the checked conditions. It is not a native-backend
 campaign or physical display/audio test.
+
+### Current projectile dispatch component
+
+The opt-in F0887 backend now extracts the actual C4 root/physical slot and
+keeps one by-value current EVENT receipt. C48/C49 entry requires the explicit
+PC34 projectile profile and matching source, raw, decoded, runtime and SFT
+owners. Authenticated F0216/F0219 transitions refresh the checkpoint; unrelated
+commits cannot refresh a divergent owner or substitute an FFFF index.
+Continued flight stores F0238's new physical slot without compact rebasing.
+
+The constructed runtime test passes C48-to-C49 flight, C49 decay/motion,
+rejection of eight corrupt-owner cases and three missing/wrong-profile cases.
+An actual wall-hit fireball creates C15/C25 on the popped slot while its C14
+still holds that old index. The C25 survives current-projectile retirement;
+F0215 keeps Next=END through object movement and frees it last, preserving the
+stale EventIndex. The test observes the completed transaction, not a separately
+captured intermediate F0267 callback state.
+
+A full destination SFT fixture verifies exact rollback of floor links,
+EVENT/C4/free history and RNG on failed flight relinking. Other incomplete
+native projectile handlers return a latched dispatch fault rather than a
+successful pop or compact fallback. Stable hashing rejects in-flight/faulted
+worlds and invalid empty pools. For a live sparse C25 it authenticates against
+the actual queue while retaining all explosion fields in the hash-only legacy
+projection; this does not enable native saves.
+
+All 38 selected timeline/C14/C25/F0248/group/C11/tick regressions pass on TRV2;
+the existing F0209 terrain executable also passes. The new broad comparison
+reports 485/631 passed, 31 skips and 115 failures. Its sole changed invariant
+is the corrected `INV_GV_07M` source-audio assertion; no engine behavior was
+changed to satisfy it. Native queued F0218 impact ownership, remaining event
+families, startup admission, main-loop fault propagation and an asserted-native
+original campaign remain open. Ordinary M11 still uses the compact backend.
+
+### Initial broad-probe failure triage
+
+The first three reported failures do not establish source-parity defects:
+
+- `INV_GV_07M` requires the host `M11_AUDIO_MARKER_DOOR` after a source
+  door-rattle request. Original `TIMELINE.C F0241:808` requests sound index 2.
+  The DM1 branch of `m11_audio_emit_source_sound_with_volume` routes through
+  source-owned playback; `M11_Audio_EmitSourceSoundIndex` passes
+  `M11_AUDIO_MARKER_NONE` and does not manufacture a host marker. The
+  probe-only correction expects no generated marker and retains the source
+  index assertion. It changes no engine behavior and passes the new comparison.
+- `INV_GV_11` calls `probe_dm1_side_door_panel_blit`, which is a probe-local
+  stub returning the asserted coordinates unconditionally. Those assertions
+  therefore do not exercise the D1R renderer. Its remaining pixel-count test
+  uses the synthetic view, whose `probe_try_load_original_font` attempts a
+  direct `GRAPHICS.DAT` path under the supplied data root. The comparison
+  fixture exposes that file under a `DATA` subdirectory instead. Missing
+  source graphics leave the cleared viewport untouched; the pixel count is
+  not evidence of an incorrect source side-door panel. Replace this stub
+  with an actual renderer receipt and an admitted source-asset fixture.
+- `INV_GV_12` combines another source-graphics pixel threshold with a legacy
+  minimap-inset expectation. `M11_GameView_Draw` does not draw the minimap;
+  the main loop calls `DM1_V1_Minimap_RenderPc34Compat` separately. That
+  overlay also requires the QoL option to be enabled and is disallowed by
+  `DM1_V1_Minimap_SourceAllowsDiagnosticOverlay` for the synthetic fixture's
+  `M11_GAME_SOURCE_DIRECT_DUNGEON` mode. This is not an original-renderer
+  parity requirement.
 
 ## Source evidence
 
@@ -113,10 +174,11 @@ before applying F0651; the generic helper wire alone does not provide them.
 slot before F0261 dispatches the copy. F0219 then works on its local EVENT;
 continued flight re-adds it and stores F0238's returned slot in C14.EventIndex
 (`PROJEXPL.C:679–762`). A nested C20/C25 can reuse the extracted slot while
-C14 still retains that old index. The active-world census therefore needs a
+C14 still retains that old index. The active-world census now uses a
 world-owned, by-value current-event receipt, not a requirement that the old
-pool slot remain empty or still contain C49. An arbitrary FFFF index must
-never authenticate an orphan.
+pool slot remain empty or still contain C49. An arbitrary FFFF index never
+authenticates an orphan. This covers the current popped owner; the separate
+still-queued F0218 impact path has not yet been migrated.
 
 Keep the two impact call paths distinct. F0219 calls F0217 directly and
 returns on impact; it does not call F0214 to delete the already-extracted

@@ -3582,7 +3582,10 @@ int main(int argc, char** argv) {
     probe_record(&tally,
                  "INV_GV_07M",
                  syntheticView.audioEventCount > 0 &&
-                     syntheticView.audioState.lastMarker == M11_AUDIO_MARKER_DOOR &&
+                     /* TIMELINE.C F0241 requests source C02 sound 2.
+                      * DM1 source audio deliberately emits MARKER_NONE;
+                      * the legacy host DOOR marker is not that contract. */
+                     syntheticView.audioState.lastMarker == M11_AUDIO_MARKER_NONE &&
                      syntheticView.audioState.lastSoundIndex == 2,
                  "door interaction preserves ReDMCSB C02 door-rattle source sound index");
 

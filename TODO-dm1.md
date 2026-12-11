@@ -6596,8 +6596,12 @@ party and movement history when extending verification.
 The active M11 scheduler still lacks physical EVENT-slot/C4 heap history.
 The explicit helper/backend now preserves MEDIA707 ordering, physical merges
 and LIFO reuse. Native F0212 birth and C11 lifecycle component tests pass.
-Complete in-flight F0219 ownership and the remaining producers/consumers,
-then bind the source pool before the first admitted PC34 event.
+Current F0219 physical dispatch, checkpointed transitions and C25 slot reuse
+now pass constructed runtime tests. Migrate still-queued F0218 impacts and
+remaining producers/consumers, propagate native dispatch faults at input-phase
+boundaries, then bind the pool before the first admitted PC34 event.
+Audit the runtime projectile projection bound against source C14 capacities;
+current component tests use low source indices.
 See [native timeline integration](docs/dm1/dm1_pc34_native_timeline_integration.md).
 A corrected standalone helper alone does not close this runtime gap.
 
@@ -6607,12 +6611,13 @@ A corrected standalone helper alone does not close this runtime gap.
 
 ### Broad M11 probe baseline (2026-12-11)
 
-The broad game-view probe reports 116 failed invariants and 31 asset skips
-with the staged DATA fixture. An isolated build of main `8c38eee60` and the
-physical-queue component candidate produce byte-identical output (484/631
-passed); no additional reported invariant fails in the candidate. Audit the
-remaining expectations against original/reference behavior before changing
-game logic or treating this probe as a complete parity gate. The one-shot
-view fixtures now use static storage so the probe starts with the normal
-8192-KiB stack. Native pool/heap startup and complete campaign verification
-remain open in the integration plan.
+The initial component comparison against isolated main `8c38eee60` produced
+byte-identical 484/631 passed, 31 asset skips and 116 failures. After correcting
+only the obsolete host-marker requirement in `INV_GV_07M`, the current probe
+reports 485/631 passed, 31 skips and 115 failures. No other invariant changes.
+`INV_GV_11` uses a side-panel stub and a fixture missing its direct graphics
+path; `INV_GV_12` expects a separately drawn, disabled minimap. Replace these
+with actual renderer/source-fixture evidence. Audit remaining expectations
+against references before changing game logic or treating this as a complete
+parity gate. Native startup and an asserted-native original campaign remain
+open in the integration plan.

@@ -327,10 +327,32 @@ enum DM1G0380RuntimePhase {
     DM1_G0380_PHASE_BOOT_ZERO = 1,
     DM1_G0380_PHASE_PARTY_1997 = 2
 };
+/* TIMELINE.C F0239 frees the physical EVENT before F0261 dispatches its
+ * copied value. C14.EventIndex stays unchanged until F0219 requeues it.
+ * This by-value receipt authenticates that one temporarily unqueued owner;
+ * it must never be reconstructed from a vacant slot or an FFFF index. */
+enum DM1CurrentProjectileEventPhasePc34_Compat {
+    DM1_CURRENT_PROJECTILE_EVENT_NONE = 0,
+    DM1_CURRENT_PROJECTILE_EVENT_POPPED = 1,
+    DM1_CURRENT_PROJECTILE_EVENT_RETIRING = 2,
+    DM1_CURRENT_PROJECTILE_EVENT_CONSUMED = 3
+};
+struct DM1CurrentProjectileEventPc34_Compat {
+    int32_t phase;
+    int32_t physicalSlot;
+    int32_t projectileIndex;
+    struct DM1_Event_V1 poppedSource;
+    struct TimelineEvent_Compat poppedPayload;
+    struct DungeonProjectile_Compat acceptedOwner;
+    struct ProjectileInstance_Compat acceptedLive;
+    unsigned char acceptedRaw[8];
+};
 struct GameWorld_Compat {
     /* ---- Orchestrator scalars (mirror GAMELOOP.C globals) ---- */
     /* Public boundary: GameTime of the OPEN F0380 input phase. */
     uint32_t gameTick;
+    struct DM1CurrentProjectileEventPc34_Compat pc34CurrentProjectileEvent;
+    int32_t pc34NativeTimelineFault; /* terminal native handler failure; no legacy fallback */
     int32_t  partyDead;
     int32_t  gameWon;
     int32_t  partyMapIndex;
@@ -879,6 +901,9 @@ int F0189_ORCH_DeleteGroup_Compat(
 int F0887_ORCH_DispatchTimelineEvents_Compat(
     struct GameWorld_Compat* world,
     struct TickResult_Compat* result);
+/* Returns the dispatched count. Native source-handler failure returns -1
+ * and latches pc34NativeTimelineFault; a rolled-back flight rejection counts
+ * no event. A new world must be initialized before a terminal fault resumes. */
 int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
     struct GameWorld_Compat* world, struct TickResult_Compat* result,
     const DM1RuntimeContext_Compat* context);

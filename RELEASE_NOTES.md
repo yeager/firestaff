@@ -2,6 +2,15 @@
 
 ## User-facing changes
 
+- `PC34 projectile timeline`: add opt-in physical C48/C49 dispatch with
+  authenticated current-owner checkpoints, source C25 publication and exact
+  slot-reuse protection. Failed flight linking restores the EVENT, heap,
+  free list and floor links. Thirty-eight selected regressions pass; ordinary
+  M11 remains on the compact queue pending complete native integration.
+- `DM1 probe`: check source door-rattle audio without requiring a legacy
+  host marker. Document obsolete side-panel/minimap fixture expectations;
+  the broader probe still has 115 failures and is not a full parity gate.
+
 - `PC34 creature timing`: read the source C.Ticks field as one byte while
   retaining the full raw event word. An opaque high byte no longer inflates
   the F0209/F0208 continuation delay. A constructed runtime regression fails

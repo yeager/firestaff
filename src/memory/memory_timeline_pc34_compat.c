@@ -365,6 +365,12 @@ int F0729_TIMELINE_IsNativePC34_Compat(
     return queue && queue->backend == TIMELINE_BACKEND_PC34_NATIVE;
 }
 
+int F0729a_TIMELINE_ValidateNativePC34_Compat(
+    const struct TimelineQueue_Compat* queue)
+{
+    return timeline_native_queue_is_valid(queue);
+}
+
 int F0730_TIMELINE_InitNativePC34_Compat(
     struct TimelineQueue_Compat* queue,
     uint32_t nowTick,

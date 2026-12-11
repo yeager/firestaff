@@ -38494,6 +38494,19 @@ if(NOT TARGET test_dm1_native_timeline_backend_pc34_compat)
     )
 endif()
 
+if(BUILD_TESTING AND NOT TARGET test_dm1_native_projectile_dispatch_pc34_compat)
+    add_executable(test_dm1_native_projectile_dispatch_pc34_compat
+        tests/test_dm1_native_projectile_dispatch_pc34_compat.c)
+    target_link_libraries(test_dm1_native_projectile_dispatch_pc34_compat PRIVATE firestaff_m10)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm1_native_projectile_dispatch_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(NAME dm1_native_projectile_dispatch_pc34_compat
+        COMMAND test_dm1_native_projectile_dispatch_pc34_compat)
+    set_tests_properties(dm1_native_projectile_dispatch_pc34_compat PROPERTIES
+        TIMEOUT 30 LABELS "dm1;pc34;timeline;synthetic;source-runtime")
+endif()
+
 if(BUILD_TESTING AND NOT TARGET test_dm1_v1_f0209_source_c_ticks_runtime_pc34_compat)
     add_executable(test_dm1_v1_f0209_source_c_ticks_runtime_pc34_compat
         tests/test_dm1_v1_f0209_source_c_ticks_runtime_pc34_compat.c)

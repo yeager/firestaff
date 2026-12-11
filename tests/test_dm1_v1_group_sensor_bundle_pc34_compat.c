@@ -203,6 +203,7 @@ int main(void)
     struct DungeonThings_Compat nativeThings;
     struct DungeonGroup_Compat nativeGroups[1];
     unsigned short nativeFirstThings[1];
+    unsigned short nativeColumns[3] = {0, 0, 1};
     unsigned char nativeGroupRaw[16];
     unsigned char nativeWeaponRaw[8];
     struct TimelineQueue_Compat nativeBefore;
@@ -253,6 +254,11 @@ int main(void)
     make_world(&nativeWorld, &nativeDungeon, nativeMaps, nativeTiles,
                nativeSquares, &nativeThings, nativeGroups,
                nativeFirstThings, nativeGroupRaw, nativeWeaponRaw);
+    /* One occupied square at (1,1): source F0160 resolves its SFT head
+     * through the three column bases, rather than a flat fixture index. */
+    nativeDungeon.columnsCumulativeSquareFirstThingCount = nativeColumns;
+    nativeDungeon.dungeonColumnCount = 3;
+    nativeDungeon.header.squareFirstThingCount = 1;
     CHECK(F0730_TIMELINE_InitNativePC34_Compat(
               &nativeWorld.timeline, 50, 320),
           "native F0182 fixture binds a 320-slot PC34 EVENT pool");
@@ -318,6 +324,8 @@ int main(void)
         live->reserved3 = 1;
         live->slotIndex = owner;
         live->reserved1 = nativeC14[owner].slot;
+        live->kineticEnergy = 80;
+        live->attack = 40;
         live->mapIndex = 0;
         live->mapX = live->mapY = 1;
         live->cell = 0;
