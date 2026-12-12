@@ -1,3 +1,13 @@
+## Native projectile follow-up (2026-12-12)
+
+Complete actual F0183/F0195 raw ACTIVE-index projection and native startup
+admission after the checked damage-publication correction. Its constructed
+fixture supplies that projection boundary; local source-slot bounds do not
+replace complete ACTIVE-owner admission. Keep killed/deferred completion,
+capacities and the continuous original-media campaign open. Per-creature
+Fireball cause/death/drop observations and their controller integration still
+require runtime verification before they can support campaign transitions.
+
 ## Approved Modern presentation target (2026-12-11)
 
 Implement the approved [DM1 Modern design](docs/design/DM1_MODERN_APPROACH.md)

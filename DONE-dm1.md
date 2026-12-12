@@ -1,3 +1,29 @@
+## Native PC34 projectile damage publication (2026-12-12)
+
+Surviving projectile damage now publishes raw C04 health before the actual
+CM2 reaction. The local damage writer preserves a native party-map group's
+actual ACTIVE source-slot alias in byte5, including the final F0191 burst
+publication. Compact and off-party groups retain packed cells. Invalid
+explicit source-slot mappings never fall back to a host-row index here;
+the existing admission/fault policy and general map-transition writer remain
+separate.
+
+The final constructed regression fails against published `e6169e5b7` and
+passes with the correction. It verifies native, compact and off-party hits,
+actual C15/C25 creation, C14 retirement, retained C37 history and two invalid
+source-slot boundaries. Twelve registered normal tests and one standalone
+terrain case pass. The new regression plus twelve focused ASan/UBSan checks
+pass with leak detection and halt-on-error. The broader probe is byte-identical
+to the baseline: 485 passes, 115 existing failures and 31 skips. The compact
+original-data altar route passes locally in 4.98 seconds with its unchanged
+gameplay log.
+
+The fixture explicitly supplies raw byte5's constructor-boundary
+postcondition after genuine F0195 ACTIVE creation. Actual F0183/F0195
+projection, ordinary native startup, complete death/drop coverage and a fresh
+full campaign remain open. No Fireball observation subsystem or campaign
+controller changes are included.
+
 ## Native PC34 C73/C74 and WINDOW components (2026-12-11)
 
 Paid Lo/Mon ThievesEye and PartyShield casts now publish physical C73/C74

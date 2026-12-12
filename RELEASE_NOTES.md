@@ -2,6 +2,12 @@
 
 ## User-facing changes
 
+- `PC34 native projectile impacts`: publish surviving damage before CM2
+  reaction admission and preserve the party-map ACTIVE-index alias. Never
+  substitute a host-row index for an invalid explicit mapping in this local
+  writer. Thirteen normal and thirteen focused sanitizer checks pass;
+  constructor/startup integration and a fresh full DM1 campaign remain open.
+
 - `PC34 ThievesEye, WINDOW and party shield`: publish physical C73/C74 from
   paid casts and the real charged Conduit action. Preserve byte/signed wrap,
   source publication order and unreduced shield duration. The 69-case cohort

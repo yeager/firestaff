@@ -67439,3 +67439,15 @@ if(BUILD_TESTING AND TARGET firestaff_m11)
     # Allow sanitizer overhead for the actual frontend expiry phases.
     set_tests_properties(dm1_native_c73_c74_status_pc34_compat PROPERTIES TIMEOUT 180 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy" LABELS "dm1;pc34;native;timeline;synthetic")
 endif()
+
+if(BUILD_TESTING)
+    add_executable(test_dm1_native_projectile_cm2_publication_pc34_compat
+        tests/test_dm1_native_projectile_cm2_publication_pc34_compat.c)
+    target_link_libraries(test_dm1_native_projectile_cm2_publication_pc34_compat PRIVATE firestaff_m10)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm1_native_projectile_cm2_publication_pc34_compat PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME dm1_native_projectile_cm2_publication_pc34_compat
+        COMMAND test_dm1_native_projectile_cm2_publication_pc34_compat)
+    set_tests_properties(dm1_native_projectile_cm2_publication_pc34_compat PROPERTIES TIMEOUT 60 LABELS "dm1;pc34;native;synthetic")
+endif()

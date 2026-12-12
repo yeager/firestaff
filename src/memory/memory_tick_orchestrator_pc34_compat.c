@@ -13328,6 +13328,41 @@ static int orch_maybe_attach_projectile_weapon_to_group_slot_compat(
     return 0;
 }
 
+/* PROJEXPL.C F0217:534-536 calls CM2 after F0190 has written source HP.
+ * GROUP.C F0183:434-435 stores the party-map ACTIVE index in C04 byte 5;
+ * packed cells live in ACTIVE_GROUP, unlike the off-party C04 union.
+ * Keep this damage publication local: the general things-only writer also
+ * serves map admission/removal, whose source union transitions are separate. */
+static void orch_publish_damage_group_raw_pc34_compat(
+    struct GameWorld_Compat* world, int groupIndex)
+{
+    int activeIndex, sourceSlot = -1;
+    if (!world || !world->things) return;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+        world->creatureAICount >= 0 &&
+        world->creatureAICount <= GAMEWORLD_CREATURE_AI_CAPACITY) {
+        activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
+        if (activeIndex >= 0 && activeIndex < GAMEWORLD_CREATURE_AI_CAPACITY &&
+            world->creatureAI[activeIndex].groupMapIndex == world->partyMapIndex &&
+            world->pc34ActiveGroupSourceSlotValid[activeIndex] == 1 &&
+            world->pc34ActiveGroupSourceSlot[activeIndex] >= 0 &&
+            world->pc34ActiveGroupSourceSlot[activeIndex] < DM1_PC34_ACTIVE_GROUP_CAPACITY)
+            sourceSlot = world->pc34ActiveGroupSourceSlot[activeIndex];
+        /* An invalid mapping keeps the existing raw-writer behavior. Do
+         * not use the legacy source-slot helper's host-index fallback to
+         * invent native source ownership; admission policy is separate. */
+    }
+    orch_write_raw_group_compat(world->things, groupIndex);
+    if (sourceSlot >= 0 && sourceSlot < DM1_PC34_ACTIVE_GROUP_CAPACITY &&
+        world->things->groups && groupIndex >= 0 &&
+        groupIndex < world->things->groupCount &&
+        groupIndex < world->things->thingCounts[THING_TYPE_GROUP] &&
+        world->things->groups[groupIndex].next != THING_NONE &&
+        world->things->rawThingData[THING_TYPE_GROUP])
+        world->things->rawThingData[THING_TYPE_GROUP][groupIndex * 16 + 5] =
+            (unsigned char)sourceSlot;
+}
+
 static int orch_apply_projectile_group_action_compat(
     struct GameWorld_Compat* world,
     const struct CombatAction_Compat* action,
@@ -13382,7 +13417,7 @@ static int orch_apply_projectile_group_action_compat(
     if (actionPlan.healsBlackFlame) {
         group->health[actionPlan.slotIndex] =
             (unsigned short)actionPlan.newHealth;
-        orch_write_raw_group_compat(world->things, groupIndex);
+        orch_publish_damage_group_raw_pc34_compat(world, groupIndex);
         return 1;
     }
     if (!actionPlan.shouldApplyDamage || actionPlan.slotIndex < 0) {
@@ -13487,6 +13522,14 @@ static int orch_apply_projectile_group_action_compat(
         }
         if (applyPlan.outcomeCode != COMBAT_OUTCOME_KILLED_ALL_CREATURES &&
             aftermath.scheduleReaction) {
+            if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+                int activeIndex = world->creatureAICount >= 0 &&
+                    world->creatureAICount <= GAMEWORLD_CREATURE_AI_CAPACITY
+                    ? orch_find_active_group_state_index_compat(world, groupIndex) : -1;
+                if (activeIndex >= 0)
+                    world->creatureAI[activeIndex].groupCells = group->cells;
+                orch_publish_damage_group_raw_pc34_compat(world, groupIndex);
+            }
             orch_schedule_group_reaction_compat(
                 world, groupIndex, group, action,
                 DM1_CM2_REACTION_HIT_BY_PROJECTILE);
@@ -13499,6 +13542,14 @@ static int orch_apply_projectile_group_action_compat(
             }
         }
         if (aftermath.scheduleReaction) {
+            if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+                int activeIndex = world->creatureAICount >= 0 &&
+                    world->creatureAICount <= GAMEWORLD_CREATURE_AI_CAPACITY
+                    ? orch_find_active_group_state_index_compat(world, groupIndex) : -1;
+                if (activeIndex >= 0)
+                    world->creatureAI[activeIndex].groupCells = group->cells;
+                orch_publish_damage_group_raw_pc34_compat(world, groupIndex);
+            }
             orch_schedule_group_reaction_compat(
                 world, groupIndex, group, action,
                 DM1_CM2_REACTION_HIT_BY_PROJECTILE);
@@ -13514,7 +13565,7 @@ static int orch_apply_projectile_group_action_compat(
          * normalized active mirror consumed by map removal in sync. */
         if (activeIndex >= 0) world->creatureAI[activeIndex].groupCells = group->cells;
     }
-    orch_write_raw_group_compat(world->things, groupIndex);
+    orch_publish_damage_group_raw_pc34_compat(world, groupIndex);
     return associatedThingMovedToGroup ? 2 : 1;
 }
 
@@ -14221,7 +14272,7 @@ static int orch_apply_door_group_damage_f0191_compat(
             break;
         }
     }
-    orch_write_raw_group_compat(world->things, groupIndex);
+    orch_publish_damage_group_raw_pc34_compat(world, groupIndex);
     if (outKilledAll) *outKilledAll = killedAll;
     (void)mapIndex;
     (void)mapX;

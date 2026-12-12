@@ -476,6 +476,39 @@ the graphics bytes actually consumed before native initialization rather than
 trusting a selected specification string. The existing virtual-byte and loose
 file authentication paths must converge on the same admitted program profile.
 
+### Surviving C14 damage before CM2 (2026-12-12)
+
+ReDMCSB `PROJEXPL.C F0217:534–536` schedules CM2 after F0190 has written
+health (`GROUP.C F0190:923`). `GROUP.C F0183:434–435` stores the actual
+party-map ACTIVE index in C04 byte5; packed cells live in ACTIVE_GROUP.
+The local damage-publication helper now writes health before reaction
+admission and preserves that alias, including the final shared F0191 write.
+It uses only a valid, bounded explicit source-slot mapping, without the
+legacy host-index fallback. Compact/off-party handling and the general
+constructor/map-transition writer retain their separate contracts.
+
+`dm1_native_projectile_cm2_publication_pc34_compat` exercises actual
+F0212/F0887, surviving damage, CM2/C25, C14 cleanup and retained source
+owners. The identical final test object fails against isolated published
+`e6169e5b7` under ASan/UBSan: dispatch returns -1 with a sticky fault after
+HP500→497 and raw byte5 becomes255. The corrected runtime passes, including
+negative and upper-bound invalid source-slot cases. Twelve registered normal
+tests plus the standalone `pit-levitating` terrain case pass; thirteen focused
+sanitizer checks pass with leak detection and UB halt enabled.
+
+The broader probe remains byte-identical to the baseline: 485 passes,
+115 existing failures and 31 skips. The compact original-data altar route
+passes locally in 4.98 seconds, with unchanged log SHA-256
+`382f2a49a84184756e04b0d298051f409bcb0099f91a2f8eccf5a7ff02609570`.
+These results do not turn the broader probe into a full parity gate.
+
+The fixture creates a genuine bootstrap C37 and defers it to isolate the
+impact. Its explicit pre-hit raw byte5 assignment supplies an unwired
+constructor postcondition; it does not prove F0183/F0195 projection or native
+boot. Native and compact reactions need not consume identical RNG. This
+change includes no observation ring, new campaign credits, original-pixel
+proof or complete campaign result. Ordinary M11 remains compact.
+
 ### Native C73/C74 and WINDOW events (2026-12-11)
 
 ReDMCSB `MENU.C F0412:1767–1772,1922–1924,1945–1949,1965–1992,2034–2039`,
