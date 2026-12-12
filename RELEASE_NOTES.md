@@ -2,6 +2,13 @@
 
 ## User-facing changes
 
+- `Opt-in DM1 native startup probe`: construct a 467-slot native
+  EVENT pool before initial producers for authenticated factory English DOS 3.4
+  NEWGAME. A local original-media probe reaches the first map with 15 physical
+  groups, matching ACTIVE/C37 owners and eight fault-free ticks. C37 events
+  remain queued; default startup, dispatched AI/native combat, full campaign,
+  custom data, capacity 2916 and remaining editions are not verified here.
+
 - `DM1 native creature death`: stop group cleanup and later smoke when a
   death-triggered sensor cannot publish its event. Publish source HP clearing
   without overwriting the native ACTIVE-slot alias. Normal and sanitizer

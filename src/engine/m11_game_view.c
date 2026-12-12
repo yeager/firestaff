@@ -31567,9 +31567,23 @@ int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
     int dm1InitialSoundSourceBound = 0;
     int dm1Pc34ExplicitDungeon = 0;
     int dm1Amiga36LanguageWorld = 0;
+    const char* nativeBootFlag = getenv("FIRESTAFF_TEST_DM1_NATIVE_BOOT");
+    int nativePc34NewGame = nativeBootFlag && strcmp(nativeBootFlag, "1") == 0;
     const char* dm1DefaultDungeonMember = "DUNGEON.DAT";
     const char* dm1DefaultDungeonMd5 = "766450c940651fc021c92fe5d0d0b3a6";
     if (!state || !spec || !spec->title) {
+        return 0;
+    }
+    if (nativeBootFlag && (!nativePc34NewGame || !spec->gameId ||
+            strcmp(spec->gameId, "dm1") != 0 || spec->dm1Fmtowns ||
+            !spec->verifiedAssetMd5 ||
+            strcmp(spec->verifiedAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") != 0 ||
+            !spec->verifiedAssetPath || !spec->verifiedAssetPath[0] ||
+            spec->presentationMode != M12_PRESENTATION_V1_ORIGINAL ||
+            (spec->savePath && spec->savePath[0]) ||
+            (spec->entranceResumeSavePath && spec->entranceResumeSavePath[0]) ||
+            (spec->csbImportDm1SavePath && spec->csbImportDm1SavePath[0]))) {
+        fprintf(stderr, "firestaff: native boot test requires original DM1 I34E NEWGAME, no save/import\n");
         return 0;
     }
     /* A source F0389 snapshot belongs to one launched dungeon/edition. */
@@ -32517,6 +32531,32 @@ int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
                  graphicsVirtual);
         state->assetsAvailable = 1;
     }
+    if (nativePc34NewGame) {
+        char graphicsMd5[33];
+        /* Authenticate the exact selected owner that the existing binder
+         * below must also consume, not merely IMG3 or a catalog label.
+         * Virtual graphics may already be bound; loose graphics bind later.
+         * Initial support is original English I34E only. */
+        if (!asset_file_md5_hex(spec->verifiedAssetPath, graphicsMd5) ||
+            strcmp(graphicsMd5, "fa6b1aa29e191418713bf2cda93d962e") != 0 ||
+            state->assetLoader.atariStDm1 || state->assetLoader.legacyDm1 ||
+            state->assetLoader.dm1Amiga36 || state->assetLoader.dm1Fmtowns) {
+            free(dm1VirtualDungeonBytes);
+            fprintf(stderr, "firestaff: native boot test rejected non-I34E graphics owner\n");
+            return 0;
+        }
+        /* Ordinary files and already admitted virtual members share one
+         * bounded in-memory constructor; no extraction or media rewrite. */
+        if ((!dm1VirtualDungeonBytes && !asset_read_path_alloc(dungeonPath,
+                &dm1VirtualDungeonBytes, &dm1VirtualDungeonSize)) ||
+            dm1VirtualDungeonSize > INT_MAX ||
+            !asset_memory_matches_md5(dm1VirtualDungeonBytes, dm1VirtualDungeonSize,
+                "766450c940651fc021c92fe5d0d0b3a6")) {
+            free(dm1VirtualDungeonBytes);
+            fprintf(stderr, "firestaff: native boot test rejected non-original I34E dungeon owner\n");
+            return 0;
+        }
+    }
     /* F0882 enters NEWMAP.C F0003 / GROUP.C F0195 before the caller presents
      * the startup sequence. Preserve its sound requests only when a matching
      * owner exists: I34 SND3, native Atari ST, supported big-endian Amiga,
@@ -32527,7 +32567,11 @@ int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
         state->assetLoader.dm1Amiga36 ||
         state->assetLoader.dm1Fmtowns ||
         (state->assetLoader.legacyDm1 && state->assetLoader.legacyBigEndian);
-    if (dm1VirtualDungeonBytes) {
+    if (nativePc34NewGame) {
+        dm1FmtownsBufferLoaded = F0882N_WORLD_InitPc34NativeNewGameBufferWithResult_Compat(
+            dm1VirtualDungeonBytes, (int)dm1VirtualDungeonSize, 0xF1A5U,
+            &state->world, dm1InitialSoundSourceBound ? &state->lastTickResult : NULL);
+    } else if (dm1VirtualDungeonBytes) {
         /* Amiga GRAPHICS.DAT uses a big-endian legacy layout, but the
          * authenticated DUNGEON.DAT's F0434 checksum trailer and scalar
          * fields are little-endian. Keep dungeon parsing independent of the
@@ -32647,12 +32691,19 @@ int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
                 additions[pool];
             eventMaximumCount += count > limits[pool] ? limits[pool] : count;
         }
-        if (!F0720b_TIMELINE_SetCapacity_Compat(&state->world.timeline,
-                eventMaximumCount)) {
+        if (nativePc34NewGame
+                ? (!F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) ||
+                   !F0729a_TIMELINE_ValidateNativePC34_Compat(&state->world.timeline) ||
+                   F0720c_TIMELINE_GetCapacity_Compat(&state->world.timeline) != eventMaximumCount)
+                : !F0720b_TIMELINE_SetCapacity_Compat(&state->world.timeline,
+                      eventMaximumCount)) {
             fprintf(stderr, "firestaff: PC34 source event capacity rejected: %d\n",
                 eventMaximumCount);
             return 0;
         }
+        if (nativePc34NewGame)
+            fprintf(stderr, "DM1_NATIVE_BOOT authenticated I34E NEWGAME capacity%d queued%d backend%d\n",
+                eventMaximumCount, state->world.timeline.count, state->world.timeline.backend);
         /* The ordinary DM1 IMG3 path is PC34 even when the caller starts
          * directly from a data directory and has no catalog hash receipt. */
         DM1_V1_VBlankTiming_ConfigurePc34(&state->vblankTiming);

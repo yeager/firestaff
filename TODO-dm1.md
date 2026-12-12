@@ -1,17 +1,20 @@
 ## Campaign resource balance and remaining parity (2026-12-12)
 
-The assisted Hall-of-Champions route reaches authenticated END. The current
-normal-resource probe passes the earlier fatal stair approach and recovery
-counter stop. It now stops on map3 at T31214, all alive, HP43/16/40 and IAIDO
-stamina67/763. No map4 handoff or complete normal-resource replay is claimed.
+The assisted Hall-of-Champions route reaches authenticated END. An
+unpublished emergency-strike controller candidate passes the normal probe's
+previous artificial reserve stop. At map3 `(6,21,E)`, T31216, its real offered
+MELEE25 pays 30 stamina (67 to 37), deals 3 damage and starts a cooldown of 19 ticks.
+Actual Worm34 attacks kill IAIDO at source T31231; the controller stops at
+T31232, HP44/0/40. The run exits with status 1 and is reaped. That run proves
+neither a normal-resource map4 handoff nor a full replay or native startup.
 
-The immediate blocker is an artificial controller reserve: a trapped actor
-with no cooldown refuses to strike below one-eighth maximum stamina. Original
-F0306 scales fatigue rather than banning the action. Permit a real offered
-attack when its complete source cost is affordable, preserving strict damage
-and ownership receipts. Include both F0407's base plus random bit and F0231's
-hit/miss stamina cost; do not assume the action-table base is the full cost.
-Continue safe escape, finite paid healing and ordinary resource use.
+The public controller still retains the one-eighth stamina reserve; the
+candidate is held unpublished because affordability alone did not make the
+exposed cooldown survivable. Next evaluate finite paid healing/protection and
+actual offered attack choice before committing to contact, with real escape
+attempts, full F0407/F0231 costs and strict damage/ownership receipts. Do not
+turn this negative observation into an engine damage bug or a completed
+normal-resource route.
 
 Bounded recovery phases now follow actual awake F0331 cadence without resource
 injection or counter resets. The map5 recovery plan must account for the
@@ -22,20 +25,19 @@ below is historical. DM1 remains first, followed by CSB and DM2.
 
 ## Native PC34 startup integration (2026-12-12)
 
-The core now publishes current-map ACTIVE aliases and off-map packed cells
-through its full writers. Genuine F0195 admission, F0180 reset, F0003 map
-cycles and free-row preservation have constructed coverage. M11 startup is
-still legacy: choose native initialization in the authenticated PC34 NEWGAME
-construction path before F0195 creates C37 events. A late F0730 reset after
-loading would discard already-produced events.
+Opt-in authenticated factory English I34E NEWGAME now constructs the native
+pool before F0196/F0195 and validates source capacity 467. A local original-ZIP
+probe reaches actual map1 with 15 physical groups, 15 ACTIVE owners and 15 C37
+events, then advances eight native ticks without fault. All 15 C37 remain
+queued: dispatched AI and native combat have not been verified by this probe.
+Default M11 construction remains legacy.
 
-Derive capacity from the original header and LOADSAVE.C/DUNGEON.C expansion
-policy, not lazily grown pools or a clamp. The admitted EN header gives
-100 + 257 C04 + 60 C14 + 50 C15 = 467. M11's existing capacity setter only
-accepts legacy; native startup must validate its already-correct capacity.
-Keep save/import, unsupported editions and source-unowned legacy/probe
-overrides separate and fail closed. Verify original-media native startup
-before enabling or claiming a native M11 campaign.
+Complete ordinary startup integration and a fresh native campaign before
+claiming native playability or parity. Keep save/import, unsupported editions,
+custom dungeons and source-unowned probes separate and fail closed. Capacity 2916
+is not admitted or tested by this factory-data result. Never reset a populated
+legacy timeline to switch backends; initial source producers must use the
+selected native pool from construction.
 
 ## Native sensor continuation gaps (2026-12-12)
 

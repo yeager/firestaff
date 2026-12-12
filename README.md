@@ -55,9 +55,11 @@ Recent verified DM1 work includes:
 
 - Core native PC34 monster writeback preserves the ACTIVE union across
   admission, updates, map changes and free rows. Eight constructed controls
-  pass without manually repairing the admission byte. M11 still starts with
-  its legacy queue; native startup integration remains open. See [verified
-  scope](DONE-dm1.md) and [remaining work](TODO-dm1.md).
+  pass without manually repairing the admission byte. Default M11 startup
+  remains legacy. An opt-in original English I34E NEWGAME probe verifies
+  native capacity 467, 15 actual first-map ACTIVE/C37 owners and eight ticks;
+  it does not establish dispatched AI or a native campaign. See [the probe
+  command](#native-i34e-startup-probe) and [remaining work](TODO-dm1.md).
 - A staged original-PC34 route recruits CHANI/IAIDO/WUUF through mirror input
   and tests Level 9–13 with controlled starting pose/Fire skill and HP/mana
   cheats. It recovers the original Topaz, Emerald and Level12 RA Keys,
@@ -212,6 +214,28 @@ physical input, display and audio require separate verification. Detailed
 platform boundaries and reference-capture evidence are in
 [Platform status](docs/PLATFORM_STATUS.md),
 [Project status](docs/PROJECT_STATUS.md) and each game's TODO/DONE records.
+
+### Native I34E startup probe
+
+This opt-in test uses the existing campaign executable but exits after genuine
+Hall recruitment, first-map admission and eight real ticks. It authenticates
+the original English DOS 3.4 owners, selects native capacity 467 before event
+production, and checks physical/raw/ACTIVE/event ownership. It does not run
+combat or END. Default startup remains unchanged; custom data, capacity 2916
+and other editions are outside this result.
+
+```sh
+python3 tools/run_assisted_campaign.py \
+  --binary build/test_m11_dm1_pc34_campaign_first_key_real \
+  --profile tests/profiles/dm1_pc34_native_first_map_probe.json \
+  --archive "$HOME/.firestaff/data/dm1/Dungeon-Master_DOS_EN_Version-34.zip" \
+  --workdir .codex-scratch/native-first-map --timeout 120
+```
+
+The runner supplies both explicit profile flags after removing inherited
+Firestaff flags, uses dummy SDL drivers, and reaps its child. Missing original
+media skips with 77. The recorded Linux run passes in 6.364 s; its 15 initial C37
+events remain queued through all eight ticks, so AI dispatch is unproven.
 
 ### Language selection
 

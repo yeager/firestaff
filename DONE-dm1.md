@@ -1,3 +1,28 @@
+## Opt-in original I34E native NEWGAME construction (2026-12-12)
+
+An explicit test flag now selects the native EVENT pool before F0196/F0195
+and their initial producers. The admitted factory English DOS 3.4 graphics
+and dungeon owners are authenticated separately. Original source counts give
+467 slots; already-produced events are never discarded by a late reset.
+Default, save/import and other-edition construction remain separate.
+
+A local original-ZIP probe recruits the original Hall champion through mouse
+input and takes ordinary movement to the first stair. At actual map1 admission
+T305, all 15 physical groups have matching ACTIVE owners and 15 genuine C37
+events in the native pool. Eight actual ticks reach T313 without a native
+fault; all 15 C37 events remain queued. This proves initial publication and
+continued native state, not dispatched AI or native combat. Raw C04 byte5
+is checked against its ACTIVE source-slot alias, separately from typed cells.
+
+The run exits 0 in 6.364 s and its owned child is reaped. Archive, binary and
+profile hashes are unchanged. The build reuses retained runtime archives and
+rebuilds the core, M11 and test translation units. Raw log SHA256:
+`65b6be5303c2791bc3c9eff2b6c19e9088de8e491ff59857ec12264cbe233b27`.
+The [two-key profile](tests/profiles/dm1_pc34_native_first_map_probe.json) and
+[README command](README.md#native-i34e-startup-probe) reproduce this bounded
+scope. Ordinary native startup, full native campaign, custom dungeons,
+capacity 2916 and remaining editions are not established.
+
 ## Native ACTIVE union survives core writeback (2026-12-12)
 
 Actual F0183/F0195 activation now publishes the stable ACTIVE source slot in
@@ -17,10 +42,10 @@ were compiled; other archive members and PUBLIC ABI remain unchanged.
 
 Reference: ReDMCSB GROUP.C F0183:434–435, F0184:477–478 and F0189:759–766.
 This closes the core full-writer projection gap, not full native startup.
-M11 still constructs a legacy queue; authenticated native NEWGAME selection
-before initial event producers and source-unowned probe handling remain open.
-No original-media/native-boot or complete campaign result follows from these
-constructed components.
+Default M11 construction remains legacy. The separate opt-in factory I34E
+startup probe above now verifies native construction before initial producers;
+source-unowned probes and complete native campaign coverage remain open.
+The constructed controls alone do not establish original-media coverage.
 
 ## Normal-resource recovery follows the source pulse (2026-12-12)
 

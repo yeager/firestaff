@@ -35,9 +35,11 @@ static inline int dm1_real_typed_next(const struct DungeonThings_Compat *t,
 static inline unsigned dm1_real_word(const unsigned char *p)
 {return (unsigned)p[0]|((unsigned)p[1]<<8);}
 
-static inline int dm1_real_group_owner_census(
+/* Native active C04 byte5 aliases ACTIVE slot, while typed cells retain
+ * formation. Callers must explicitly supply the source byte expected. */
+static inline int dm1_real_group_owner_census_with_raw_cells(
     const struct DungeonDatState_Compat *d,const struct DungeonThings_Compat *t,
-    int wanted,int expectedMap,int expectedX,int expectedY)
+    int wanted,int expectedMap,int expectedX,int expectedY,int expectedRawCells)
 {
     unsigned char seen[1<<14]={0};
     int capacity=0,owners=0,nodes=0;
@@ -63,7 +65,7 @@ static inline int dm1_real_group_owner_census(
                 const struct DungeonGroup_Compat *g=&t->groups[wanted];
                 unsigned props=dm1_real_word(raw+14);
                 if(m!=expectedMap||x!=expectedX||y!=expectedY||
-                   dm1_real_word(raw+2)!=g->slot||raw[4]!=g->creatureType||raw[5]!=g->cells||
+                   dm1_real_word(raw+2)!=g->slot||raw[4]!=g->creatureType||raw[5]!=expectedRawCells||
                    (props&15)!=g->behavior||((props>>5)&3)!=g->count||
                    ((props>>8)&3)!=g->direction||((props>>10)&1)!=g->doNotDiscard)return 0;
                 /* Stale unused Health slots are legal; require congruence,
@@ -77,5 +79,14 @@ static inline int dm1_real_group_owner_census(
     fprintf(stderr,"physical/raw/typed census C04%d owners%d at%d:%d,%d uniqueFloorNodes%d\n",
             wanted,owners,expectedMap,expectedX,expectedY,nodes);
     return owners==1;
+}
+/* Preserve legacy callers' existing raw/typed cells expectation. */
+static inline int dm1_real_group_owner_census(
+    const struct DungeonDatState_Compat *d,const struct DungeonThings_Compat *t,
+    int wanted,int expectedMap,int expectedX,int expectedY)
+{
+    if (!t || !t->groups || wanted < 0 || wanted >= t->groupCount) return 0;
+    return dm1_real_group_owner_census_with_raw_cells(
+        d, t, wanted, expectedMap, expectedX, expectedY, t->groups[wanted].cells);
 }
 #endif

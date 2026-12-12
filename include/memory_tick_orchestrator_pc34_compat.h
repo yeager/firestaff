@@ -594,6 +594,15 @@ int F0882_WORLD_InitFromDungeonDatBufferWithResult_Compat(
     uint32_t seed,
     struct GameWorld_Compat* outWorld,
     struct TickResult_Compat* result);
+/* Narrow test/boot boundary: caller must authenticate original I34E NEWGAME
+ * graphics and dungeon identity. Selects native source-derived EVENT capacity
+ * before F0196/F0195. Existing generic/save/edition loaders stay legacy. */
+int F0882N_WORLD_InitPc34NativeNewGameBufferWithResult_Compat(
+    const unsigned char* dungeonBytes,
+    int dungeonByteCount,
+    uint32_t seed,
+    struct GameWorld_Compat* outWorld,
+    struct TickResult_Compat* result);
 /* The caller authenticates the native program owner that supplied 27 rows.
  * Copies its profile after default initialization and before active groups.
  * The input is the complete native LE body including its checksum. */

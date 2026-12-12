@@ -2017,7 +2017,8 @@ static void init_save_header(struct GameWorld_Compat* w) {
 }
 
 static int world_init_default_with_seed_policy_compat(
-    struct GameWorld_Compat* world, uint32_t seed, int preserveZeroSeed)
+    struct GameWorld_Compat* world, uint32_t seed, int preserveZeroSeed,
+    int nativeSourceCapacity)
 {
     int i;
     if (!world) return 0;
@@ -2051,7 +2052,12 @@ static int world_init_default_with_seed_policy_compat(
     world->lastProjectileDisabledMovementDirection = 0;
     world->pendingCombatTargetReceipt = 0;
 
-    F0720_TIMELINE_Init_Compat(&world->timeline, 0);
+    /* Select the empty NEWGAME heap before F0196/F0195 or any producer.
+     * Never reinterpret or clear an already populated compact timeline. */
+    if (nativeSourceCapacity > 0) {
+        if (!F0730_TIMELINE_InitNativePC34_Compat(
+                &world->timeline, 0, nativeSourceCapacity)) return 0;
+    } else F0720_TIMELINE_Init_Compat(&world->timeline, 0);
     F0730_COMBAT_RngInit_Compat(
         &world->masterRng,
         preserveZeroSeed ? seed : (seed ? seed : 1u));
@@ -2080,7 +2086,7 @@ static int world_init_default_with_seed_policy_compat(
 }
 
 int F0881_WORLD_InitDefault_Compat(struct GameWorld_Compat* world, uint32_t seed) {
-    return world_init_default_with_seed_policy_compat(world, seed, 0);
+    return world_init_default_with_seed_policy_compat(world, seed, 0, 0);
 }
 
 int F0882_WORLD_InitFromDungeonDatWithResult_Compat(
@@ -2209,13 +2215,14 @@ static int world_init_from_dungeon_dat_buffer_compat(
     struct GameWorld_Compat* outWorld,
     int originalBodyFormat,
     const DM1_V1_IigsCreatureInfo* nativeRows,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result,
+    int nativePc34NewGame)
 {
     struct DungeonDatState_Compat* dungeon = NULL;
     struct DungeonThings_Compat* things = NULL;
     struct TickResult_Compat stagedResult;
     int direction = 0, py = 0, px = 0;
-    int dungeon_loaded = 0;
+    int dungeon_loaded = 0, nativeCapacity = 0;
 
     if (!dungeonBytes || dungeonByteCount <= 0 || !outWorld) return 0;
     if (result) memset(&stagedResult, 0, sizeof(stagedResult));
@@ -2236,6 +2243,23 @@ static int world_init_from_dungeon_dat_buffer_compat(
             dungeonBytes, dungeonByteCount, dungeon, things);
     }
     if (!dungeon_loaded) goto fail;
+    if (nativePc34NewGame) {
+        /* Authenticated I34E NEWGAME only. The caller owns media identity;
+         * save/runtime mirrors, multilingual and other-edition bodies are
+         * not admitted by this constructor. LOADSAVE.C:2040-2064 uses the
+         * original header plus G0236, not lazily expanded host pools. */
+        static const int types[3] = {4, 14, 15};
+        static const int additions[3] = {75, 60, 50};
+        static const int limits[3] = {1024, 1024, 768};
+        if (originalBodyFormat != 0 || nativeRows) goto fail;
+        nativeCapacity = 100;
+        for (int n = 0; n < 3; ++n) {
+            int count = dungeon->header.thingCounts[types[n]] + additions[n];
+            nativeCapacity += count > limits[n] ? limits[n] : count;
+        }
+        if (nativeCapacity < 1 ||
+            nativeCapacity > TIMELINE_QUEUE_STORAGE_CAPACITY) goto fail;
+    }
     (void)F0502b_DUNGEON_CheckBug0_08SftOverfill_Compat(dungeon, things);
     memset(outWorld, 0, sizeof(*outWorld));
     outWorld->dungeon = dungeon;
@@ -2243,9 +2267,8 @@ static int world_init_from_dungeon_dat_buffer_compat(
     outWorld->ownsDungeon = 1;
     outWorld->dungeonFingerprint = dungeon_file_fingerprint(
         "dm1-fmtowns-dungeon-buffer");
-    if (!(nativeRows
-              ? world_init_default_with_seed_policy_compat(outWorld, seed, 1)
-              : F0881_WORLD_InitDefault_Compat(outWorld, seed))) goto fail;
+    if (!world_init_default_with_seed_policy_compat(
+            outWorld, seed, nativeRows ? 1 : 0, nativeCapacity)) goto fail;
     if (nativeRows && !orch_bind_iigs_creature_profile(outWorld, nativeRows)) goto fail;
     F0501_DUNGEON_DecodePartyLocation_Compat(
         dungeon->header.initialPartyLocation, &direction, &py, &px);
@@ -2269,7 +2292,7 @@ fail:
         F0504_DUNGEON_FreeThingData_Compat(things);
         free(things);
     }
-    if (nativeRows && outWorld) memset(outWorld, 0, sizeof(*outWorld));
+    if ((nativeRows || nativePc34NewGame) && outWorld) memset(outWorld, 0, sizeof(*outWorld));
     return 0;
 }
 
@@ -2280,7 +2303,7 @@ int F0882G_WORLD_InitFromIigsDungeonDatBuffer_Compat(
 {
     if (!rows || rowCount != 27U) return 0;
     return world_init_from_dungeon_dat_buffer_compat(
-        dungeonBytes, dungeonByteCount, seed, outWorld, 0, rows, NULL);
+        dungeonBytes, dungeonByteCount, seed, outWorld, 0, rows, NULL, 0);
 }
 
 int F0882G_WORLD_InitFromIigsDungeonDatBufferWithResult_Compat(
@@ -2291,7 +2314,7 @@ int F0882G_WORLD_InitFromIigsDungeonDatBufferWithResult_Compat(
 {
     if (!rows || rowCount != 27U) return 0;
     return world_init_from_dungeon_dat_buffer_compat(
-        dungeonBytes, dungeonByteCount, seed, outWorld, 0, rows, result);
+        dungeonBytes, dungeonByteCount, seed, outWorld, 0, rows, result, 0);
 }
 
 int F0882_WORLD_InitFromDungeonDatBuffer_Compat(
@@ -2301,7 +2324,7 @@ int F0882_WORLD_InitFromDungeonDatBuffer_Compat(
     struct GameWorld_Compat* outWorld)
 {
     return world_init_from_dungeon_dat_buffer_compat(
-        dungeonBytes, dungeonByteCount, seed, outWorld, 0, NULL, NULL);
+        dungeonBytes, dungeonByteCount, seed, outWorld, 0, NULL, NULL, 0);
 }
 
 int F0882_WORLD_InitFromAuthenticatedRuntimeDungeonBodyBuffer_Compat(
@@ -2311,7 +2334,7 @@ int F0882_WORLD_InitFromAuthenticatedRuntimeDungeonBodyBuffer_Compat(
     struct GameWorld_Compat* outWorld)
 {
     return world_init_from_dungeon_dat_buffer_compat(
-        dungeonBytes, dungeonByteCount, seed, outWorld, 3, NULL, NULL);
+        dungeonBytes, dungeonByteCount, seed, outWorld, 3, NULL, NULL, 0);
 }
 
 int F0882_WORLD_InitFromDungeonDatBufferWithResult_Compat(
@@ -2320,7 +2343,16 @@ int F0882_WORLD_InitFromDungeonDatBufferWithResult_Compat(
     struct TickResult_Compat* result)
 {
     return world_init_from_dungeon_dat_buffer_compat(
-        dungeonBytes, dungeonByteCount, seed, outWorld, 0, NULL, result);
+        dungeonBytes, dungeonByteCount, seed, outWorld, 0, NULL, result, 0);
+}
+
+int F0882N_WORLD_InitPc34NativeNewGameBufferWithResult_Compat(
+    const unsigned char* dungeonBytes, int dungeonByteCount, uint32_t seed,
+    struct GameWorld_Compat* outWorld,
+    struct TickResult_Compat* result)
+{
+    return world_init_from_dungeon_dat_buffer_compat(
+        dungeonBytes, dungeonByteCount, seed, outWorld, 0, NULL, result, 1);
 }
 
 int F0882M_WORLD_InitFromPcMultilangBodyBuffer_Compat(
@@ -2330,7 +2362,7 @@ int F0882M_WORLD_InitFromPcMultilangBodyBuffer_Compat(
     struct GameWorld_Compat* outWorld)
 {
     return world_init_from_dungeon_dat_buffer_compat(
-        dungeonBytes, dungeonByteCount, seed, outWorld, 2, NULL, NULL);
+        dungeonBytes, dungeonByteCount, seed, outWorld, 2, NULL, NULL, 0);
 }
 
 int F0882M_WORLD_InitFromPcMultilangBodyBufferWithResult_Compat(
@@ -2339,7 +2371,7 @@ int F0882M_WORLD_InitFromPcMultilangBodyBufferWithResult_Compat(
     struct TickResult_Compat* result)
 {
     return world_init_from_dungeon_dat_buffer_compat(
-        dungeonBytes, dungeonByteCount, seed, outWorld, 2, NULL, result);
+        dungeonBytes, dungeonByteCount, seed, outWorld, 2, NULL, result, 0);
 }
 
 int F0882J_WORLD_InitFromDungeonDatBufferFmTownsJp_Compat(
@@ -2349,7 +2381,7 @@ int F0882J_WORLD_InitFromDungeonDatBufferFmTownsJp_Compat(
     struct GameWorld_Compat* outWorld)
 {
     return world_init_from_dungeon_dat_buffer_compat(
-        dungeonBytes, dungeonByteCount, seed, outWorld, 1, NULL, NULL);
+        dungeonBytes, dungeonByteCount, seed, outWorld, 1, NULL, NULL, 0);
 }
 
 int F0882J_WORLD_InitFromDungeonDatBufferFmTownsJpWithResult_Compat(
@@ -2358,7 +2390,7 @@ int F0882J_WORLD_InitFromDungeonDatBufferFmTownsJpWithResult_Compat(
     struct TickResult_Compat* result)
 {
     return world_init_from_dungeon_dat_buffer_compat(
-        dungeonBytes, dungeonByteCount, seed, outWorld, 1, NULL, result);
+        dungeonBytes, dungeonByteCount, seed, outWorld, 1, NULL, result, 0);
 }
 
 void F0883_WORLD_Free_Compat(struct GameWorld_Compat* world) {

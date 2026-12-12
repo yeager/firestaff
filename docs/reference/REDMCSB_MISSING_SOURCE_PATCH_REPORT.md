@@ -38,9 +38,19 @@ GROUP.C F0183:434–435 moves packed Cells into ACTIVE_GROUP and puts the
 ACTIVE index into the current-map C04 union; F0184:477–478 restores Cells
 off-map. F0189:759–766 does not restore Cells on a freed row. Firestaff now
 preserves these arms across core full-record writers and map commits. Eight
-constructed controls pass without a post-admission raw repair. M11 native
-startup integration is still open; no missing upstream function or ReDMCSB
-patch is identified for this correction.
+constructed controls pass without a post-admission raw repair. Ordinary M11
+native startup integration remains open; the separate opt-in factory probe
+below is bounded evidence. No missing upstream function or ReDMCSB patch is
+identified for this correction.
+
+The opt-in native NEWGAME construction is also a Firestaff integration
+correction, not a missing ReDMCSB function. LOADSAVE.C:2040–2064 derives the
+source EVENT allocation from original expanded thing counts. Firestaff now
+selects the 467-slot native pool before F0196/F0195 for authenticated factory
+English I34E only. A local original-media probe produces 15 actual first-map
+ACTIVE/C37 owners and advances eight fault-free ticks; all 15 C37 remain
+queued. This is not AI-dispatch, combat, full-campaign, custom-data,
+capacity 2916 or other-edition evidence. No upstream source patch is warranted.
 
 The source files used for the findings have these local SHA-256 identities:
 `BASE.C` `d0dd42b1443d171cb56e59e9e1c63fee4c0308b8dc2cbafcca403ff2bfa26b31`,

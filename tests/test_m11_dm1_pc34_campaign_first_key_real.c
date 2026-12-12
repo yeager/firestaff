@@ -7,6 +7,8 @@
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
 #include "m11_game_view.h"
+#include "asset_find_by_hash.h"
+#include "dm1_pc34_physical_group_census_real.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "memory_movement_pc34_compat.h"
 #include "firestaff/dm1/v1/G0491_pc34_compat.h"
@@ -396,6 +398,134 @@ static int locate_group(const M11_GameViewState *state, int wanted,
                 }
             }
     return -1;
+}
+
+static int dm1fd_start_probe_or_legacy(M11_GameViewState *s, const char *archive)
+{
+    const char *native = getenv("FIRESTAFF_TEST_DM1_NATIVE_BOOT");
+    const char *md5 = "fa6b1aa29e191418713bf2cda93d962e";
+    char graphics[ASSET_PATH_MAX];
+    M11_GameLaunchSpec spec;
+
+    if (!native) return M11_GameView_StartDm1(s, archive);
+    if (strcmp(native, "1") != 0) return 0;
+    if (!asset_find_by_md5(archive, md5, graphics, (int)sizeof(graphics), 8))
+        return 0;
+    memset(&spec, 0, sizeof(spec));
+    spec.title = "DUNGEON MASTER";
+    spec.gameId = "dm1";
+    spec.dataDir = archive;
+    spec.sourceId = "dm1";
+    spec.rendererBackend = M12_RENDERER_BACKEND_AUTO;
+    spec.sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
+    spec.presentationMode = M12_PRESENTATION_V1_ORIGINAL;
+    spec.verifiedAssetMd5 = md5;
+    spec.verifiedAssetPath = graphics;
+    /* The native M11 gate rehashes the exact discovered owner and dungeon;
+     * no guessed archive member, save, extraction or legacy fallback. */
+    return M11_GameView_Start(s, &spec);
+}
+
+/* Narrow authenticated startup probe. Empty HoC ACTIVE/C37 is valid;
+ * no party, group, event or clock is supplied by this read-only census. */
+static int dm1fd_native_startup_probe(M11_GameViewState *s, int positive)
+{
+    const char *native = getenv("FIRESTAFF_TEST_DM1_NATIVE_BOOT");
+
+    if (!native || strcmp(native, "1") != 0) return 0;
+    for (int phase = 0; phase <= 8; ++phase) {
+        struct GameWorld_Compat *w = &s->world;
+        int physical = 0;
+        int active = 0;
+        int c37 = 0;
+        int occupied = 0;
+        int slot = 0;
+        unsigned char seen[1024] = {0};
+        struct DM1_Event_V1 source;
+        struct TimelineEvent_Compat event;
+
+        if (!w->dungeon || !w->things || w->things->groupCount > 1024 ||
+            !F0729_TIMELINE_IsNativePC34_Compat(&w->timeline) ||
+            !F0729a_TIMELINE_ValidateNativePC34_Compat(&w->timeline) ||
+            F0720c_TIMELINE_GetCapacity_Compat(&w->timeline) != 467 ||
+            w->pc34NativeTimelineFault) return 0;
+        for (int group = 0; group < w->things->groupCount; ++group) {
+            if (w->things->groups[group].health[0] &&
+                locate_group(s, group, NULL, NULL, NULL) == w->partyMapIndex)
+                ++physical;
+        }
+        if (w->creatureAICount < 0 ||
+            w->creatureAICount > DM1_PC34_ACTIVE_GROUP_CAPACITY) return 0;
+        for (int i = 0; i < w->creatureAICount; ++i) {
+            const struct CreatureAIState_Compat *ai = &w->creatureAI[i];
+            int x = -1;
+            int y = -1;
+            int group = ai->reserved0;
+
+            if (group < 0 || group >= w->things->groupCount || seen[group]++ ||
+                !w->things->groups[group].health[0] ||
+                !w->pc34ActiveGroupSourceSlotValid[i] ||
+                locate_group(s, group, &x, &y, NULL) != w->partyMapIndex ||
+                ai->groupMapIndex != w->partyMapIndex ||
+                ai->groupMapX != x || ai->groupMapY != y) return 0;
+            /* Native raw C04 byte5 aliases ACTIVE slot; typed cells keep
+             * formation and must not be compared to that source alias. */
+            const unsigned char *raw = dm1_v1_dungeon_get_thing_data_pc34(
+                w->things, (unsigned short)((THING_TYPE_GROUP << 10) | group));
+            int sourceSlot = w->pc34ActiveGroupSourceSlot[i];
+            if (!raw || raw[5] != sourceSlot) return 0;
+            if (phase == 0 && !dm1_real_group_owner_census_with_raw_cells(
+                    w->dungeon, w->things, group, w->partyMapIndex, x, y,
+                    sourceSlot)) return 0;
+            ++active;
+        }
+        if (active != physical || active != w->pc34ActiveGroupSourceCount)
+            return 0;
+        while (F0732_TIMELINE_NativeNextSlot_Compat(
+                &w->timeline, slot, &slot, &source, &event)) {
+            ++occupied;
+            if (source.type == 37) {
+                int x = -1;
+                int y = -1;
+                int group = event.aux0;
+
+                if (event.kind != TIMELINE_EVENT_CREATURE_REACTION ||
+                    event.aux2 != 37 || group < 0 || group >= w->things->groupCount ||
+                    !w->things->groups[group].health[0] ||
+                    locate_group(s, group, &x, &y, NULL) != event.mapIndex ||
+                    x != event.mapX || y != event.mapY ||
+                    source.b_mapX != event.mapX || source.b_mapY != event.mapY)
+                    return 0;
+                ++c37;
+            }
+            ++slot;
+        }
+        /* F0195/F0180 produces initial C37 before any subsequent idle;
+         * later native C29-C41 transitions need not preserve its type37. */
+        if (positive && phase == 0 &&
+            (w->partyMapIndex != 1 || w->party.mapIndex != 1 ||
+             physical <= 0 || active <= 0 || c37 <= 0)) return 0;
+        /* NextSlot returning false at capacity is normal termination. */
+        if (occupied != w->timeline.count) return 0;
+        fprintf(stderr, "NATIVE_STARTUP_PROBE phase%d tick%u native1 capacity467 "
+                "occupied%d C37%d ACTIVE%d physicalCurrentMap%d fault%d\n",
+                phase, w->gameTick, occupied, c37, active, physical,
+                w->pc34NativeTimelineFault);
+        if (phase < 8) {
+            uint32_t tick = w->gameTick;
+            if (M11_GameView_AdvanceIdleTick(s) == M11_GAME_INPUT_IGNORED ||
+                w->gameTick != tick + 1) {
+                fprintf(stderr, "FAIL native startup real idle phase%d tick%u->%u "
+                        "champions%d; no clock override\n",
+                        phase, tick, w->gameTick, w->party.championCount);
+                return 0;
+            }
+        }
+    }
+    puts(positive
+        ? "PASS native first-map admission with original ACTIVE/C37 and eight actual ticks"
+        : "PASS authenticated native I34E NEWGAME and eight actual idle ticks; startup scope only");
+    return 1;
 }
 
 #define REQUIRE(x, msg)                                                                            \
@@ -1688,7 +1818,12 @@ int main(void)
     int level11MainExitVerified = 0;
     int level12TopazSwitchVerified = 0;
     M11_GameView_Init(&state);
-    REQUIRE(M11_GameView_StartDm1(&state, archive), "startup");
+    REQUIRE(dm1fd_start_probe_or_legacy(&state, archive), "startup");
+    if (getenv("FIRESTAFF_TEST_DM1_NATIVE_STARTUP_ONLY")) {
+        int startupOk = dm1fd_native_startup_probe(&state, 0);
+        M11_GameView_Shutdown(&state);
+        return startupOk ? 0 : 1; /* No campaign, assists or ending assertions. */
+    }
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")) {
         REQUIRE(F0720c_TIMELINE_GetCapacity_Compat(&state.world.timeline) == 467,
             "original PC34 startup binds source G0369 capacity100+257+60+50");
@@ -4611,6 +4746,37 @@ int main(void)
         REQUIRE(input(&state, route_to_c127[i]), "HoC input");
     REQUIRE(click(&state, 112, 83) && state.candidateMirrorOrdinal == 5, "original C127 candidate");
     REQUIRE(click(&state, 130, 115) && state.world.party.championCount == 1, "C040 recruit");
+    if (getenv("FIRESTAFF_TEST_DM1_NATIVE_FIRST_MAP_ONLY")) {
+        static const M12_MenuInput firstStair[] = {
+            M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_UP
+        };
+        int admitted = 0;
+        int probeOk = 1;
+
+        for (size_t i = 0; i < sizeof(route_to_scroll) / sizeof(*route_to_scroll); ++i) {
+            if (!input(&state, route_to_scroll[i])) {
+                probeOk = 0;
+                break;
+            }
+        }
+        if (!pose(&state, 0, 4, 15, 0)) probeOk = 0;
+        for (size_t i = 0; probeOk && i < sizeof(firstStair) / sizeof(*firstStair); ++i) {
+            if (M11_GameView_HandleInput(&state, firstStair[i]) == M11_GAME_INPUT_IGNORED) {
+                probeOk = 0;
+                break;
+            }
+            if (state.world.party.mapIndex == 1) {
+                admitted = 1;
+                break; /* Census initial F0195 C37 before any post-stair idle. */
+            }
+            idle(&state, 5);
+        }
+        probeOk = probeOk && admitted && dm1fd_native_startup_probe(&state, 1);
+        if (!probeOk)
+            fputs("FAIL native first-map producer admission; no pose/event override\n", stderr);
+        M11_GameView_Shutdown(&state);
+        return probeOk ? 0 : 1;
+    }
     REQUIRE(walk_map0_to(&state, 10, 4, 0), "normal input route to original IAIDO mirror");
     REQUIRE(M11_GameView_GetFrontMirrorOrdinal(&state) == 14 &&
                 click(&state, 112, 83) && state.candidateMirrorOrdinal == 14,
