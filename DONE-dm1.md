@@ -1,3 +1,24 @@
+## Normal-resource recovery follows the source pulse (2026-12-12)
+
+The prisoner controller now treats genuine stamina recovery as an explicit
+phase ending at the next awake F0331 pulse, at most 64 ordinary ticks. Every
+tick runs actual AI, checks receipts, living heroes and resident ownership,
+and observes finite food/water. An adjacent threat interrupts the phase.
+Waiting does not reset the no-damage counter; each phase is one decision with
+a separate real-tick bound. No resource or clock field is assigned.
+
+An original-media normal-resource probe verifies 123 phases and 2,120 real
+recovery ticks. All phase caps are within 64, every idle advances exactly one
+tick and each phase retains its no-progress value. The earlier T29788
+recovery-budget stop is passed. The test TU compiles and links against the
+retained public runtime; the assisted path remains outside the new branch.
+
+The overall probe still exits 1: at T31214 all three are alive, HP43/16/40,
+IAIDO stamina67/763, but retreat is blocked and the controller's one-eighth
+stamina reserve refuses a strike. Map4 and complete normal-resource traversal
+remain open. The process was reaped. Reference: ReDMCSB GAMELOOP.C:130–138
+MEDIA240/I34E and CHAMPION.C F0331:2362–2412.
+
 ## Normal-resource prisoner stair handoff (2026-12-12)
 
 The controller now checks current creature contact before its next actual

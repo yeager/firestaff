@@ -1,23 +1,24 @@
 ## Campaign resource balance and remaining parity (2026-12-12)
 
 The assisted Hall-of-Champions route reaches authenticated END. The current
-normal-resource controller avoids the previously fatal prisoner stair step,
-but still stops on map3 at T29788 with all three alive, HP32/16/40 and IAIDO
-stamina84/763. No map4 handoff or complete normal-resource replay is claimed.
+normal-resource probe passes the earlier fatal stair approach and recovery
+counter stop. It now stops on map3 at T31214, all alive, HP43/16/40 and IAIDO
+stamina67/763. No map4 handoff or complete normal-resource replay is claimed.
 
-Implement explicit bounded recovery phases using actual F0331 cadence and
-finite food/water. At T29760 a genuine pulse restores stamina66->86; after
-a retreat it is84. The next awake pulse is T29824, after the current
-no-damage decision guard expires. Preserve the guard for actual decisions
-and separately bound/observe every real recovery tick; do not inject stamina
-or simply increase the constant. Continue safe escape, healing and finite
-paid casting. The map5 recovery plan must account for the active monster
-teleporter into `(15,22)`; that square is not a proven safe rest site.
+The immediate blocker is an artificial controller reserve: a trapped actor
+with no cooldown refuses to strike below one-eighth maximum stamina. Original
+F0306 scales fatigue rather than banning the action. Permit a real offered
+attack when its complete source cost is affordable, preserving strict damage
+and ownership receipts. Include both F0407's base plus random bit and F0231's
+hit/miss stamina cost; do not assume the action-table base is the full cost.
+Continue safe escape, finite paid healing and ordinary resource use.
 
-Normal-resource play, manual launcher/UI coverage, physical display/audio,
-original-binary timing and remaining editions stay open. The older private
-CALM/pre-release REST attempt below is historical and is not the public
-normal probe. DM1 remains first, followed by CSB and DM2.
+Bounded recovery phases now follow actual awake F0331 cadence without resource
+injection or counter resets. The map5 recovery plan must account for the
+active monster teleporter into `(15,22)`; that square is not a proven safe
+rest site. Manual UI, physical display/audio, original-binary timing and
+remaining editions stay open. The older private CALM/pre-release REST attempt
+below is historical. DM1 remains first, followed by CSB and DM2.
 
 ## Native sensor continuation gaps (2026-12-12)
 

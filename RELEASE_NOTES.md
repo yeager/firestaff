@@ -305,6 +305,11 @@
 
 ## Developer changes
 
+- `Normal-resource recovery`: group awake stamina waits into explicit
+  source-cadence phases with per-tick AI, receipt and resource checks. Keep
+  the damage-progress guard and a separate tick cap. The probe passes its
+  former recovery stop; blocked-retreat attack policy remains incomplete.
+
 - `Normal-resource DM1 probe`: replan the prisoner stair's next step
   after movement gates and avoid current creature contact. The recorded
   fatal approach is avoided; a later recovery-budget stop remains open.

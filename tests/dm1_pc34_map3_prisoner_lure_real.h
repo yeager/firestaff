@@ -519,6 +519,7 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
  uint64_t totalBound=256*(initialPool+1);
  if(totalBound>(uint64_t)INT_MAX)PRISONER_COMBAT_FAIL("checked finite decision counter range");
  unsigned noProgress=0;
+ uint64_t recoveryTicks=0; /* Explicit real ticks, separate from controller decisions. */
  fprintf(stderr,"PRISONER combat progress admission activeHP%llu noDamageLimit256 totalBound%llu T%u\n",
   (unsigned long long)initialPool,(unsigned long long)totalBound,s->world.gameTick);
  unsigned char visits[32][32]={{0}};
@@ -571,6 +572,52 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
    * time/food/water; moving every decision spends the recovery again.
    * Current separation is an observation, never a promise of AI safety. */
   int recoveryNearest=dm1wt_nearest(s,px,py);
+  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")&&!s->resting&&
+     !s->world.partyIsResting&&!s->world.lifecycle.rest.isResting&&
+     s->world.party.champions[1].stamina.current<s->world.party.champions[1].stamina.maximum/8&&
+     distance>=2&&recoveryNearest>=2) {
+   /* GAMELOOP.C:130-138 MEDIA240 includes I34E: awake F0331 is due
+    * on GameTime&63==0. This declared phase consumes one controller
+    * decision, never resets noProgress, and counts every actual idle.
+    * CHAMPION.C F0331:2362-2412 pays recovery from finite food/water. */
+   unsigned stamina=s->world.party.champions[1].stamina.current;
+   unsigned cap=64u-(s->world.gameTick&63u),elapsed=0;
+   int adjacent=0;
+   fprintf(stderr,"PRISONER normal recovery phase begin decision%d nonprogress%u tickCap%u stamina%u/%u recoveryTicks%llu T%u\n",
+    decision,noProgress,cap,stamina,s->world.party.champions[1].stamina.maximum,
+    (unsigned long long)recoveryTicks,s->world.gameTick);
+   for(;elapsed<cap;elapsed++) {
+    int nearest=dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY);
+    uint64_t pool=0;
+    if(!dm1iron_party_alive(s)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s)||
+       !dm1prisoner_active_hp_pool(s,&pool)||pool!=currentPool)
+     PRISONER_COMBAT_FAIL("normal cadence recovery pre-tick living/ledger");
+    if(nearest<2){adjacent=1;break;}
+    uint64_t cursor=s->world.dm1RuntimeEventSequence;
+    uint32_t tick=s->world.gameTick;
+    unsigned before=s->world.party.champions[1].stamina.current;
+    int idle=M11_GameView_AdvanceIdleTick(s);
+    ++recoveryTicks;
+    int receipts=dm1prisoner_tail_events(s,cursor);
+    fprintf(stderr,"PRISONER normal recovery actual tick decision%d phaseTick%u/%u nonprogress%u nearest%d->%d stamina%u->%u/%u food%d water%d cumulativeTicks%llu T%u->%u\n",
+     decision,elapsed+1,cap,noProgress,nearest,dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY),
+     before,s->world.party.champions[1].stamina.current,s->world.party.champions[1].stamina.maximum,
+     s->world.party.champions[1].food,s->world.party.champions[1].water,
+     (unsigned long long)recoveryTicks,tick,s->world.gameTick);
+    if(!receipts||idle==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1||
+       s->world.party.mapIndex!=3||!dm1iron_party_alive(s)||!dm1wt_poison(s)||
+       !dm1prisoner_resident_lifetimes(s)||!dm1prisoner_active_hp_pool(s,&pool)||pool!=currentPool||
+       recoveryTicks>totalBound*64)
+     PRISONER_COMBAT_FAIL("normal cadence recovery actual tick/ledger/bound");
+   }
+   if(elapsed==cap&&s->world.party.champions[1].stamina.current<=stamina)
+    PRISONER_COMBAT_FAIL("normal due F0331 pulse gave no actual stamina gain");
+   if(dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY)<2)adjacent=1;
+   fprintf(stderr,"PRISONER normal recovery phase end decision%d elapsed%u cap%u adjacent%d stamina%u->%u nonprogress%u T%u\n",
+    decision,elapsed,cap,adjacent,stamina,s->world.party.champions[1].stamina.current,noProgress,s->world.gameTick);
+   retreat=adjacent?1:0;
+   continue; /* Requery actual threats/paths; adjacent resumes ordinary retreat. */
+  }
   if(!ready&&distance>=2&&recoveryNearest>=2) {
    unsigned stamina=s->world.party.champions[1].stamina.current;
    unsigned cooldown=s->actionDisabledTicks[1];

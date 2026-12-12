@@ -31,8 +31,8 @@ campaign executable, edition and endpoint flags before reusing this runner.
 and runner with `NORMAL_RESOURCES=1` and all four resource-assist flags absent.
 Use it as `--profile` in the [runner command](../dm1/dm1_pc34_assisted_full_ending.md).
 It retains the requested ending assertions and is not registered as a passing
-CTest: the recorded run currently exits 1 on map3 during finite stamina
-recovery. A missing later endpoint must remain failure. Do not interpret an
+CTest: the recorded run currently exits 1 on map3 when a blocked retreat meets
+the controller's conservative attack-reserve rule. A missing later endpoint must remain failure. Do not interpret an
 explicit profile, a bounded prefix or the runner's output label as proof of
 a normal-resource campaign. Original media remains local.
 
