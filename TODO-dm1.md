@@ -28,12 +28,14 @@ below is historical. DM1 remains first, followed by CSB and DM2.
 Opt-in authenticated factory English I34E NEWGAME now constructs the native
 pool before F0196/F0195 and validates source capacity 467. A local original-ZIP
 probe reaches actual map1 with 15 physical groups, 15 ACTIVE owners and 15 C37
-events, then advances eight native ticks without fault. The C37 count stays
-at 15; event identity, AI dispatch and native combat are not established.
-Default M11 construction remains legacy.
+events, then advances eight native ticks without fault. A later bounded
+normal-resource run performs real Mummy combat, original key/lock interaction
+and first Gold gate passage at tick 699 with two living champions. The
+native capacity 467 endpoint has fourteen physical/raw/ACTIVE owners and fourteen validated C37
+rows, without fault. Default M11 construction remains legacy.
 
 Complete ordinary startup integration and a fresh native campaign before
-claiming native playability or parity. Keep save/import, unsupported editions,
+claiming full native playability or parity. Keep save/import, unsupported editions,
 custom dungeons and source-unowned probes separate and fail closed. Capacity 2916
 is not admitted or tested by this factory-data result. Never reset a populated
 legacy timeline to switch backends; initial source producers must use the
@@ -48,9 +50,12 @@ Invalid source-slot ownership rejects without mutation. This closes the shared
 validator mismatch, not full movement parity.
 
 Exercise the actual M11 Chaos-escape and teleporter-continuation callers next;
-these paths have source-only caller coverage. Original-media native gameplay,
-full campaign, physical restore/partial-publication and generic WANDER
-continuation RNG order remain open. No raw alias repair should be needed.
+these paths have source-only caller coverage. The separate first-Gold run
+establishes bounded original-media native gameplay, not those late callers or
+a full campaign. Physical restore/partial-publication and generic WANDER
+continuation RNG order remain open. Later full-route test readers need native
+physical-slot/raw-union adaptations; live ACTIVE count must not be equated
+with retained source-slot storage. No raw alias repair should be needed.
 
 ## Native sensor continuation gaps (2026-12-12)
 

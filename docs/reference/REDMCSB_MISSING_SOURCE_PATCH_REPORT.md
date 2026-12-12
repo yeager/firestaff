@@ -79,6 +79,19 @@ by these controls. No original-media gameplay, native campaign, sanitizer or
 full rebuild is established. ReDMCSB already defines the union correctly;
 no missing upstream function or patch for Christophe follows from this defect.
 
+The original-media native first-Gold result is bounded gameplay verification,
+not a newly identified ReDMCSB defect. The initial post-combat test incorrectly
+required live ACTIVE rows to equal retained source-slot storage. GROUP.C
+F0189:762–765 retires a slot and reduces live count without shrinking capacity;
+Firestaff's reader now respects that distinction, keeps unique/bounded source
+slots and leaves queued-C37 checks unchanged. The identical 21-row gameplay
+trace passes real Mummy death, original key/lock use and first-Gold passage
+at tick 699 with two living champions and 14 validated native owners.
+No gameplay, resource, NPC, RNG or clock mutation was added by the reader correction.
+Dummy SDL/retained archives limit the result; full native campaign and later
+route-reader adaptation remain open. No upstream source bug, missing function
+or patch for Christophe follows from the false live/storage equality.
+
 The source files used for the findings have these local SHA-256 identities:
 `BASE.C` `d0dd42b1443d171cb56e59e9e1c63fee4c0308b8dc2cbafcca403ff2bfa26b31`,
 `IBMIO.C` `2e56d93e2e6a61168279b6723ade3686d65c325fdad73f80622bdeea88cda3bb`,

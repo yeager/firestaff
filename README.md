@@ -53,6 +53,11 @@ is a narrower result than completing the original game.
 
 Recent verified DM1 work includes:
 
+- An original English DOS 3.4 native run reaches the first Gold gate with
+  normal resources: real Mummy combat/death, original key pickup and lock
+  consumption, two living champions at tick 699 and a fault-free native
+  capacity 467 endpoint census. This is bounded gameplay, not a full native campaign.
+  [Reproduce the first-Gold probe](#native-i34e-first-gold-probe).
 - The loaded native group validator now accepts the authenticated ACTIVE-slot
   union without raw-byte repair. Two native and eleven existing compact
   controls pass; the same test object fails the baseline. Actual M11 Chaos
@@ -246,6 +251,29 @@ The runner supplies both explicit profile flags after removing inherited
 Firestaff flags, uses dummy SDL drivers, and reaps its child. Missing original
 media skips with 77. The recorded Linux run passes in 6.364 s; the C37 count
 stays at 15 through all eight ticks. Event identity and AI dispatch were not tracked.
+
+### Native I34E first-Gold probe
+
+This separate profile runs real Hall recruitment, action-menu Mummy combat,
+original key/lock interaction and first Gold gate passage with normal resources.
+The recorded run ends at tick 699, map1 `(1,3,S)`, with two living champions,
+fourteen physical/raw/ACTIVE owners, fourteen validated C37 rows, capacity
+467 and no native fault.
+
+```sh
+python3 tools/run_assisted_campaign.py \
+  --binary build/test_m11_dm1_pc34_campaign_first_key_real \
+  --profile tests/profiles/dm1_pc34_native_first_key_probe.json \
+  --archive "$HOME/.firestaff/data/dm1/Dungeon-Master_DOS_EN_Version-34.zip" \
+  --workdir .codex-scratch/native-first-gold --timeout 120
+```
+
+The four-key profile disables resource assistance. The runner clears inherited
+Firestaff flags, uses dummy SDL and reaps its child; missing original media
+skips with 77. The recorded run exits 0 in 17.15926949 seconds using retained
+runtime archives. This does not establish a full native campaign, normal-resource
+game completion, a full rebuild or physical display/audio behavior. Later full-route
+readers still need native slot/union adaptation. [Scope and remaining work](TODO-dm1.md).
 
 ### Language selection
 

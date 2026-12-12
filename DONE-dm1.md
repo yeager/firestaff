@@ -1,3 +1,26 @@
+## Original I34E native first Gold gate, normal resources (2026-12-12)
+
+A local original-DOS-data run recruits two champions, kills Mummy 169 through
+real action-menu combat at tick 574, picks up the original key `0xa854`,
+verifies its unique ownership and consumption at the original lock, and passes the first
+Gold gate. It ends at tick 699, map1 `(1,3,S)`, with both champions alive and
+normal resources. Native capacity 467 has no fault; fourteen physical/raw/typed
+and ACTIVE owners and fourteen queued C37 rows pass the endpoint census.
+No observation ticks are added there.
+
+The first attempt performed the identical 21-row gameplay trace but failed
+an incorrect test equality between live ACTIVE rows and retained source-slot
+storage. The reader now distinguishes those counts and validates bounded,
+unique source slots; queued-C37 ownership checks are unchanged. No gameplay,
+NPC, resource, RNG or clock write was added by this reader correction.
+
+The successful run exits 0 in 17.15926949 seconds and its child is reaped.
+Raw log SHA256 `e8e87369fbf783cbf61243362b68315756dbfbe5be40bc3a1d5deb2538776244`.
+It uses dummy SDL and retained runtime archives with changed core/campaign-test
+units, not a full production rebuild or physical display/audio test. This is
+actual bounded native gameplay, not normal-resource game completion or a full
+native campaign. Later full-route readers still need native slot/union review.
+
 ## Loaded native group ownership (2026-12-12)
 
 The shared loaded-group validator now admits the current-map native C04

@@ -2,6 +2,15 @@
 
 ## User-facing changes
 
+- `DM1 native first Gold gate`: an original English DOS 3.4 run now verifies
+  real Mummy combat/death, original key/lock use and first-gate passage with
+  normal resources. Both champions survive to tick 699; native capacity 467
+  has no fault. Fourteen physical/raw/ACTIVE owners and fourteen C37 rows
+  pass the endpoint census.
+  The test reader distinguishes live groups from retained source-slot storage.
+  Dummy SDL and retained archives were used; full native campaign, normal-resource
+  game completion, later route readers and physical presentation remain open.
+
 - `DM1 loaded native group ownership`: validate current-map C04 byte5 against
   its authenticated ACTIVE source slot while retaining packed typed formation
   and legacy/off-map behavior. Two native and eleven compact controls pass;
