@@ -7,6 +7,13 @@ locally installed ZIP under `.firestaff` (program revision not authenticated)
 **Status:** report and Firestaff-side patch only; the external ReDMCSB archive
 was not modified.
 
+The native remote-square correction recorded on 2026-12-12 is a Firestaff
+routing defect, not a missing ReDMCSB function. MOVESENS.C F0272:1194–1206
+calls F0268:1013–1037 to publish a square EVENT. Firestaff now uses its
+canonical square scheduler for that native route; no upstream patch is
+warranted. Focused normal/sanitizer controls cover publication and a full
+queue, not complete native campaign or all fatal-return paths.
+
 The source files used for the findings have these local SHA-256 identities:
 `BASE.C` `d0dd42b1443d171cb56e59e9e1c63fee4c0308b8dc2cbafcca403ff2bfa26b31`,
 `IBMIO.C` `2e56d93e2e6a61168279b6723ade3686d65c325fdad73f80622bdeea88cda3bb`,

@@ -112,6 +112,11 @@ tests pass; one known compact C37 baseline failure is excluded and remains open.
 not establish the remaining native AI, ordinary native startup or a fresh full
 campaign; see [verified components](DONE-dm1.md) and [open work](TODO-dm1.md).
 
+Native remote sensor events now use the square scheduler. Focused normal and
+sanitizer baseline/candidate controls verify actual group-deletion-triggered
+publication, retained C14 ownership and full-queue partial effects. These
+constructed components do not establish native startup or campaign parity.
+
 Source-backed off-party movement uses edition-specific timing, bounded
 teleporter checks and the original current-group/fluxcage process state.
 The combined off-party/moving-explosion snapshot passes 265 selected

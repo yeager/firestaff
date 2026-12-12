@@ -2,6 +2,14 @@
 
 ## User-facing changes
 
+- `DM1 native sensors`: publish remote square events through the canonical
+  square scheduler instead of rejecting them as creature reactions. Focused
+  normal and sanitizer baseline/candidate controls verify actual group-deletion-triggered
+  publication, retained projectile owners and full-queue partial effects.
+  All 46 registered cases across 14 selected normal targets pass without skips.
+  Compact behavior and English PC34 priority policy remain unchanged; native
+  startup and complete campaign parity remain open.
+
 - `PC34 source sounds and native reactions`: preserve canonical delayed-thud
   priority, party-square door-action sound and original full-queue effect order.
   Admit native creature reactions through their actual ACTIVE source owner and

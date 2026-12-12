@@ -67533,3 +67533,16 @@ if(BUILD_TESTING)
         TIMEOUT 180 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
         LABELS "dm1;pc34;native;source-guard;synthetic")
 endif()
+
+if(BUILD_TESTING)
+    add_executable(test_dm1_native_remote_square_f0189_pc34_compat
+        tests/test_dm1_native_remote_square_f0189_pc34_compat.c)
+    target_link_libraries(test_dm1_native_remote_square_f0189_pc34_compat PRIVATE firestaff_m10)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm1_native_remote_square_f0189_pc34_compat PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME dm1_native_remote_square_f0189_pc34_compat COMMAND test_dm1_native_remote_square_f0189_pc34_compat)
+    set_tests_properties(dm1_native_remote_square_f0189_pc34_compat PROPERTIES
+        TIMEOUT 30 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;native;compact;source-sensor;synthetic")
+endif()

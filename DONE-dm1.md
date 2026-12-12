@@ -1,3 +1,22 @@
+## Native remote-square sensor publication (2026-12-12)
+
+Native F0267 sensor results now use the canonical square-event scheduler.
+The previous group-reaction-only scheduler rejected remote square events after
+OnceOnly sensor mutation. Compact scheduling is unchanged. The constructed
+F0189 regression verifies actual group deletion with a genuine queued C37,
+C05/CLEAR at tick115, preservation
+of an unrelated future C14, and a genuinely full physical queue retaining the
+source-ordered mutation prefix. English PC34 priority0 remains unchanged.
+
+The identical test object fails on the published baseline and passes with the
+correction in both normal and ASan/UBSan builds, without sanitizer reports.
+The normal CMake integration builds the registered target; all 46 registered
+cases across 14 selected targets pass against the corrected libraries, with
+no skips. This is a focused cohort, not a full-suite result.
+These are source-component tests, not original-media campaign evidence.
+Ordinary native startup, remaining fatal-return propagation and full DM1
+campaign parity remain open. ReDMCSB already implements this publication.
+
 ## PC34 source sounds and native CM2 attack entry (2026-12-12)
 
 Delayed metallic/wooden thuds now carry source C20 priorities 11/10. Off-party

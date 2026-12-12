@@ -15072,7 +15072,12 @@ static void orch_f0267_dispatch_sensor_results_compat(
             event.aux0 = resolved.targetEventType;
             event.aux1 = resolved.resolvedEffect;
             event.aux4 = priority;
-            if (!orch_schedule_group_wander_with_c14_indices_compat(world, &event)) {
+            /* MOVESENS.C F0272:1194-1206 -> F0268:1013-1037 publishes a
+             * square EVENT. Native uses canonical F0238/C14-preserving
+             * insertion; compact retains its previous path. */
+            if (!(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)
+                    ? F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &event)
+                    : orch_schedule_group_wander_with_c14_indices_compat(world, &event))) {
                 moveResult->sensorDispatchOverflow = 1;
             }
         }

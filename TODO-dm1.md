@@ -1,3 +1,13 @@
+## Native sensor continuation gaps (2026-12-12)
+
+After the verified remote-square publication correction, audit F0190 killed-all
+local sensor-result handling, sound/XP failure forwarding, rotations, F0165
+reclamation and movement rollback/preflights separately. Direct F0189 full-queue
+coverage does not prove all F0276 fatal paths. Preserve the admitted English
+PC34 priority0 policy; another edition's priority branch is not evidence for
+changing it. Complete startup/ACTIVE projection and original-media campaign
+verification before declaring native playability or parity.
+
 ## Source CM2 and regression follow-up (2026-12-12)
 
 Extend the bounded native first reaction roll of zero blocked-party slice to the remaining
