@@ -4510,7 +4510,8 @@ static int orch_cmd_attack_schedule_f0231_reaction_compat(
 
 static void orch_cmd_attack_apply_group_kill_side_effects_plan_f0190_compat(
     struct GameWorld_Compat* world,
-    const DM1_MeleeF0190KilledAllStatePlanPc34* plan);
+    const DM1_MeleeF0190KilledAllStatePlanPc34* plan,
+    struct TickResult_Compat* result);
 static int orch_group_floor_weight_context_f0276_compat(
     const struct GameWorld_Compat* world,
     int mapIndex, int mapX, int mapY, int groupIndex,
@@ -4532,7 +4533,8 @@ static int orch_f0267_sensor_pass_dispatch_compat(
 
 static void orch_cmd_attack_apply_group_kill_side_effects_plan_f0190_compat(
     struct GameWorld_Compat* world,
-    const DM1_MeleeF0190KilledAllStatePlanPc34* plan)
+    const DM1_MeleeF0190KilledAllStatePlanPc34* plan,
+    struct TickResult_Compat* result)
 {
     DM1_MeleeF0190KilledAllStateApplyPlanPc34 applyPlan;
 
@@ -4569,6 +4571,11 @@ static void orch_cmd_attack_apply_group_kill_side_effects_plan_f0190_compat(
         (void)orch_f0267_sensor_pass_dispatch_compat(
             world, applyPlan.mapIndex, applyPlan.mapX, applyPlan.mapY,
             applyPlan.groupThing, 0, &sourceRemovalResult);
+        /* F0276's sound/F0270 prefix precedes fatal F0238; this local
+         * receipt owner must publish it before F0189 cleanup can stop. */
+        if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
+            orch_f0267_consume_slot_sensor_receipts_compat(
+                world, &sourceRemovalResult, result, 0);
         if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
             (sourceRemovalResult.sensorDispatchOverflow || world->pc34NativeTimelineFault)) {
             /* F0238 is fatal here: retain the F0188/F0189 prefix, but
@@ -15106,6 +15113,12 @@ static void orch_f0267_dispatch_sensor_results_compat(
                     ? F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &event)
                     : orch_schedule_group_wander_with_c14_indices_compat(world, &event))) {
                 moveResult->sensorDispatchOverflow = 1;
+                /* ReDMCSB TIMELINE.C F0238:623-637 (MEDIA720 includes
+                 * I34E): a full native queue stops in F0019. F0276 must
+                 * not visit later sensors after that non-returning call.
+                 * Retain receipts already produced by the source prefix. */
+                if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
+                    return;
             }
         }
     }
@@ -15188,7 +15201,11 @@ static int orch_f0267_sensor_pass_dispatch_compat(
 dispatch_object_results:
     orch_f0267_dispatch_sensor_results_compat(
         world, &results, mapIndex, mapX, mapY, moveResult);
-    if (results.rotationPending &&
+    /* MOVESENS.C F0276:1795 is reached only after all F0272 calls
+     * return; native F0238 failure retains the prefix without rotation. */
+    if (!(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+          (moveResult->sensorDispatchOverflow || world->pc34NativeTimelineFault)) &&
+        results.rotationPending &&
         (results.rotationEffect == DM1_EFFECT_CLEAR ||
          results.rotationEffect == DM1_EFFECT_TOGGLE) &&
         F0271_SENSOR_ProcessRotation_Compat(
@@ -15278,11 +15295,18 @@ static int orch_f0267_party_floor_pass_compat(
         return 0;
     orch_f0267_dispatch_sensor_results_compat(world, &triggers,
         mapIndex, mapX, mapY, &receipts);
-    if (rotation && (rotation->textIndex == DM1_EFFECT_CLEAR ||
+    if (!(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+          (receipts.sensorDispatchOverflow || world->pc34NativeTimelineFault)) &&
+        rotation && (rotation->textIndex == DM1_EFFECT_CLEAR ||
                      rotation->textIndex == DM1_EFFECT_TOGGLE))
         (void)F0271_SENSOR_ProcessRotation_Compat(world,
             mapIndex, mapX, mapY, rotation->destCell, rotation->textIndex);
     orch_f0267_consume_slot_sensor_receipts_compat(world, &receipts, result, 0);
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+        (receipts.sensorDispatchOverflow || world->pc34NativeTimelineFault)) {
+        world->pc34NativeTimelineFault = 1;
+        return 0;
+    }
     return 1;
 }
 
@@ -16497,11 +16521,17 @@ static int orch_delete_group_f0189_compat(
     memset(&removal, 0, sizeof(removal));
     (void)orch_f0267_sensor_pass_dispatch_compat(world,
         mapIndex, mapX, mapY, thing, 0, &removal);
+    /* MOVESENS.C F0276:1782-1784 has already applied earlier sound
+     * and F0270 XP before a later F0268/F0238 failure. Consume this local
+     * owner's native prefix before stopping F0189's cleanup. */
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
+        orch_f0267_consume_slot_sensor_receipts_compat(world, &removal, result, 0);
     if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
         (removal.sensorDispatchOverflow||world->pc34NativeTimelineFault)) {
         world->pc34NativeTimelineFault=1;return 0;
     }
-    orch_f0267_consume_slot_sensor_receipts_compat(world, &removal, result, 0);
+    if (!F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
+        orch_f0267_consume_slot_sensor_receipts_compat(world, &removal, result, 0);
     group->next = THING_NONE;
     orch_write_raw_group_compat(world->things, index);
     if (mapIndex == world->partyMapIndex) orch_remove_active_group_state_compat(world, index);
@@ -17268,7 +17298,7 @@ static int orch_cmd_attack_apply_f0190_mutation_dispatch_policy_compat(
     }
     if (applyPlan.shouldApplyKilledAllSideEffects) {
         orch_cmd_attack_apply_group_kill_side_effects_plan_f0190_compat(
-            world, &applyPlan.killedAllStatePlan);
+            world, &applyPlan.killedAllStatePlan, result);
         if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
             world->pc34NativeTimelineFault) return 0;
     }
@@ -18569,7 +18599,9 @@ static int orch_reaction_group_floor_sensor_pass_f0276_compat(
         return 0;
     }
     orch_f0267_dispatch_sensor_results_compat(world, &triggers, mapIndex, mapX, mapY, move);
-    if (triggers.rotationPending &&
+    if (!(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+          (move->sensorDispatchOverflow || world->pc34NativeTimelineFault)) &&
+        triggers.rotationPending &&
         (triggers.rotationEffect == DM1_EFFECT_CLEAR || triggers.rotationEffect == DM1_EFFECT_TOGGLE) &&
         F0271_SENSOR_ProcessRotation_Compat(world, mapIndex, triggers.rotationMapX,
             triggers.rotationMapY, triggers.rotationCell, triggers.rotationEffect)) {

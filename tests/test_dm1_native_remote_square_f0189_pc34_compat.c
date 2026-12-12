@@ -8,12 +8,14 @@ static struct DungeonGroup_Compat remoteGroup;
 static unsigned char remoteRawGroup[16];
 static struct DungeonSensor_Compat remoteSensor;
 static unsigned char remoteRawSensor[8];
+static struct DungeonExplosion_Compat cutC15[4];
+static unsigned char cutRawC15[16];
 static void rw(unsigned char* p,unsigned v){p[0]=(unsigned char)v;p[1]=(unsigned char)(v>>8);}
-static int remote_fixture(int native,int full)
+static int remote_fixture(int native,int full,int burst)
 {
  struct Dm1SensorEditionPolicy_Compat policy;struct TickResult_Compat boot={0};
  struct ProjectileCreateInput_Compat launch;int slot;
- CHECK(init_fixture(full?2:8,3));
+ CHECK(init_fixture(full?(burst?3:2):8,3));
  CHECK(DM1_V1_SensorEditionPolicy_ResolveGraphicsMd5_Compat("fa6b1aa29e191418713bf2cda93d962e",&policy));
  CHECK(policy.f0268PriorityByEffect==0); /* actual registered EN-PC profile policy */
  f.dungeon.dm1SensorEditionPolicyBound=1;
@@ -22,10 +24,10 @@ static int remote_fixture(int native,int full)
  f.dungeon.dm1SensorFloorC009VersionLimit=policy.floorC009VersionLimit;
  f.dungeon.dm1SensorF0268PriorityByEffect=policy.f0268PriorityByEffect;
  memset(&remoteGroup,0,sizeof(remoteGroup));memset(remoteRawGroup,0,16);
- remoteGroup.next=remoteGroup.slot=THING_ENDOFLIST;remoteGroup.creatureType=15;
- remoteGroup.cells=255;remoteGroup.health[0]=100;
+ remoteGroup.next=remoteGroup.slot=THING_ENDOFLIST;remoteGroup.creatureType=(unsigned char)(burst?0:15);
+ remoteGroup.cells=255;remoteGroup.health[0]=(unsigned short)(burst?1:100);
  rw(remoteRawGroup,THING_ENDOFLIST);rw(remoteRawGroup+2,THING_ENDOFLIST);
- remoteRawGroup[4]=15;remoteRawGroup[5]=255;rw(remoteRawGroup+6,100);
+ remoteRawGroup[4]=remoteGroup.creatureType;remoteRawGroup[5]=255;rw(remoteRawGroup+6,remoteGroup.health[0]);
  f.things.groups=&remoteGroup;f.things.groupCount=f.things.thingCounts[4]=f.dungeon.header.thingCounts[4]=1;
  f.things.rawThingData[4]=remoteRawGroup;
  memset(&remoteSensor,0,sizeof(remoteSensor));memset(remoteRawSensor,0,8);
@@ -36,15 +38,19 @@ static int remote_fixture(int native,int full)
  rw(remoteRawSensor+4,(1u<<2)|(DM1_EFFECT_HOLD<<3)|(15u<<7));rw(remoteRawSensor+6,1u<<11);
  f.things.sensors=&remoteSensor;f.things.sensorCount=f.things.thingCounts[3]=f.dungeon.header.thingCounts[3]=1;
  f.things.rawThingData[3]=remoteRawSensor;
- f.map.creatureTypeCount=1;f.map.allowedCreatureTypes[0]=15;
+ f.map.creatureTypeCount=1;f.map.allowedCreatureTypes[0]=remoteGroup.creatureType;
  CHECK(F0514_DUNGEON_LinkThingToList_Compat(&f.dungeon,&f.things,4<<10,THING_ENDOFLIST,0,0,0));
  CHECK(F0514_DUNGEON_LinkThingToList_Compat(&f.dungeon,&f.things,3<<10,THING_ENDOFLIST,0,0,0));
+ memset(cutC15,0,sizeof(cutC15));memset(cutRawC15,255,sizeof(cutRawC15));
+ for(int n=0;n<4;n++){cutC15[n].next=THING_NONE;cutC15[n].type=127;cutC15[n].centered=1;cutC15[n].attack=255;}
+ f.things.explosions=cutC15;f.things.explosionCount=f.things.thingCounts[15]=f.dungeon.header.thingCounts[15]=4;
+ f.things.rawThingData[15]=cutRawC15;
  memset(&f.world,0,sizeof(f.world));f.world.dungeon=&f.dungeon;f.world.things=&f.things;
  CHECK(F0881_WORLD_InitDefault_Compat(&f.world,1));
  f.world.gameTick=100;f.world.partyMapIndex=f.world.party.mapIndex=0;
  f.world.party.mapX=0;f.world.party.mapY=1;f.world.party.championCount=1;
  f.world.party.champions[0].present=1;f.world.party.champions[0].hp.current=100;
- CHECK(native?F0730_TIMELINE_InitNativePC34_Compat(&f.world.timeline,100,full?2:8):F0720_TIMELINE_Init_Compat(&f.world.timeline,100));
+ CHECK(native?F0730_TIMELINE_InitNativePC34_Compat(&f.world.timeline,100,full?(burst?3:2):8):F0720_TIMELINE_Init_Compat(&f.world.timeline,100));
  CHECK(F0196_DM1_GROUP_InitializeActiveGroups_Compat(&f.world));
  CHECK(F0195_DM1_GROUP_AddAllActiveGroupsWithResult_Compat(&f.world,&boot)==1);
  if(native){
@@ -65,7 +71,7 @@ static int remote_case(int native,int full)
  struct DM1_Event_V1 c14Event,c37Event,source;struct TimelineEvent_Compat c14Payload,c37Payload,payload;
  struct DungeonProjectile_Compat c14;struct ProjectileInstance_Compat live;unsigned char raw14[8];
  struct TickResult_Compat result={0};int c14Slot,c37Slot=-1,count=0,rc;unsigned seed;
- CHECK(!remote_fixture(native,full));
+ CHECK(!remote_fixture(native,full,0));
  c14=f.c14[0];live=f.world.projectiles.entries[0];memcpy(raw14,f.rawC14[0],8);
  c14Slot=c14.eventIndex;before=f.world.timeline;seed=f.world.masterRng.seed;
  if(native){
@@ -116,8 +122,103 @@ static int remote_case(int native,int full)
  }
  F0883_WORLD_Free_Compat(&f.world);return 0;
 }
+
+/* MOVESENS.C F0276:1771-1793 requests sound, calls F0272, then advances
+ * to the next sensor and finally F0271. F0272:1191-1207 disables OnceOnly
+ * before F0270/F0268; F0270:1091-1097 awards local10 XP immediately.
+ * TIMELINE.C MEDIA720_I34E branch:623-637 stops at F0238 queue-full:635.
+ * A local XP/sound prefix, remote failure, then local rotation must retain
+ * that prefix but neither visit the final sensor nor rotate the list.
+ * Constructed source fixture; no original-media/native-boot claim. */
+static int sensor_cut_case(int full,int burst)
+{
+ static struct DungeonSensor_Compat sensors[3];
+ static unsigned char raw[3][8];
+ static struct TimelineQueue_Compat before;
+ struct TickResult_Compat result={0};
+ struct ExplosionCreateInput_Compat input={0};
+ unsigned char lastRaw[8];struct DungeonSensor_Compat last;
+ struct DungeonProjectile_Compat c14;struct ProjectileInstance_Compat live;
+ unsigned char raw14[8];int rc,sounds=0,remote=0;
+ CHECK(!remote_fixture(1,full,burst));
+ /* PREINPUT native floor chain: C04 -> XP -> remote -> rotation. */
+ CHECK(F0511_DUNGEON_GetSquareFirstThing_Compat(&f.dungeon,&f.things,0,0,0)==(4<<10)&&
+  remoteGroup.next==(3<<10));
+ memset(sensors,0,sizeof(sensors));memset(raw,0,sizeof(raw));
+ for(int n=0;n<3;n++){
+  sensors[n]=remoteSensor;sensors[n].next=n<2?(unsigned short)((3<<10)|(n+1)):THING_ENDOFLIST;
+  sensors[n].localEffect=n!=1;sensors[n].audible=n!=2;
+  sensors[n].localMultiple=n==0?DM1_EFFECT_ADD_300XP_STEAL_SKILL:n==2?DM1_EFFECT_TOGGLE:128;
+  rw(raw[n],sensors[n].next);rw(raw[n]+2,DM1_SENSOR_FLOOR_CREATURE);
+  rw(raw[n]+4,(1u<<2)|(DM1_EFFECT_HOLD<<3)|(sensors[n].audible<<6)|(15u<<7)|(sensors[n].localEffect<<11));
+  rw(raw[n]+6,sensors[n].localEffect?(unsigned)sensors[n].localMultiple<<4:1u<<11);
+ }
+ f.things.sensors=sensors;f.things.sensorCount=f.things.thingCounts[3]=f.dungeon.header.thingCounts[3]=3;
+ f.things.rawThingData[3]=&raw[0][0];
+ f.map.difficulty=1;f.world.lifecycle.lastCreatureAttackTime=0;
+ CHECK(!f.world.lifecycle.champions[0].skills20[LIFECYCLE_SKILL_STEAL].experience&&
+  !f.world.lifecycle.champions[0].skills20[LIFECYCLE_SKILL_NINJA].experience);
+ last=sensors[2];memcpy(lastRaw,raw[2],8);
+ /* F0213 links first-free C15 slot0/cell0 (0x3c00) before F0190.
+  * This source-predicted prior link changes only the last sensor Next. */
+ if(burst){last.next=15<<10;rw(lastRaw,15<<10);}
+ before=f.world.timeline;
+ c14=f.c14[0];live=f.world.projectiles.entries[0];memcpy(raw14,f.rawC14[0],8);
+ if(burst){
+  /* Existing source explosion kernel enters F0191 -> F0190 -> F0267;
+   * its actual C25 fills the third native slot before the fatal sensor. */
+  input.explosionType=C000_EXPLOSION_FIREBALL;input.attack=255;
+  input.mapIndex=input.mapX=input.mapY=0;input.currentTick=100;input.centered=1;
+  input.ownerKind=PROJECTILE_OWNER_CHAMPION;input.ownerIndex=0;input.creatorProjectileSlot=-1;
+  rc=F0887_ORCH_CreateSourceExplosion_Compat(&f.world,&input,0);
+ }else rc=F0189_ORCH_DeleteGroup_Compat(&f.world,0,0,0,&result);
+ CHECK(!remoteGroup.health[0]&&!read_u16(remoteRawGroup+6));
+ CHECK(sensors[0].sensorType==DM1_SENSOR_DISABLED&&sensors[1].sensorType==DM1_SENSOR_DISABLED&&
+  !(read_u16(raw[0]+2)&127u)&&!(read_u16(raw[1]+2)&127u));
+ /* F0269 offers300 to the sole living hero. CHAMPION.C F0304:866-885
+  * halves it: at T100, lastAttack0 < (uint32)(100-150) is true by source
+  * unsigned wrap; recent0 > (100-25) is false. Exact permanent XP is150. */
+ fprintf(stderr,"SENSOR_CUT actual full%d burst%d Steal%ld Ninja%ld projection%lu T%u lastAttack%u\n",
+  full,burst,(long)f.world.lifecycle.champions[0].skills20[LIFECYCLE_SKILL_STEAL].experience,
+  (long)f.world.lifecycle.champions[0].skills20[LIFECYCLE_SKILL_NINJA].experience,
+  f.world.party.champions[0].skillExperience[LIFECYCLE_SKILL_NINJA],
+  f.world.gameTick,f.world.lifecycle.lastCreatureAttackTime);
+ CHECK(f.world.gameTick==100&&f.world.lifecycle.lastCreatureAttackTime==0&&
+  f.world.lifecycle.champions[0].skills20[LIFECYCLE_SKILL_STEAL].experience==150&&
+  f.world.lifecycle.champions[0].skills20[LIFECYCLE_SKILL_NINJA].experience==150&&
+  f.world.party.champions[0].skillExperience[LIFECYCLE_SKILL_NINJA]==150);
+ for(int i=0;i<result.emissionCount;i++)sounds+=result.emissions[i].kind==EMIT_SOUND_REQUEST&&
+  result.emissions[i].payload[0]==DM1_SND_SWITCH;
+ /* The public direct-explosion API has no TickResult output. F0189
+  * observes both source sounds; F0190 independently observes live XP. */
+ if(!burst)CHECK(sounds==2);
+ CHECK(!memcmp(&c14,&f.c14[0],sizeof(c14))&&!memcmp(raw14,f.rawC14[0],8)&&
+  !memcmp(&live,&f.world.projectiles.entries[0],sizeof(live)));
+ for(int n=0;n<f.world.timeline.capacity;n++){
+  struct DM1_Event_V1 source;struct TimelineEvent_Compat payload;
+  if(F0731_TIMELINE_NativeSlotLookup_Compat(&f.world.timeline,n,&source,&payload)&&source.type==DM1_EVENT_CORRIDOR)remote++;
+ }
+ if(full){
+  CHECK(!rc&&f.world.pc34NativeTimelineFault&&!remote&&remoteGroup.next!=THING_NONE&&f.world.creatureAICount==1);
+  CHECK(!memcmp(&last,&sensors[2],sizeof(last))&&!memcmp(lastRaw,raw[2],8));
+  CHECK(F0511_DUNGEON_GetSquareFirstThing_Compat(&f.dungeon,&f.things,0,0,0)==(3<<10)&&
+   sensors[0].next==((3<<10)|1)&&sensors[1].next==((3<<10)|2)&&sensors[2].next==(burst?(15<<10):THING_ENDOFLIST));
+  if(!burst)CHECK(!memcmp(&before,&f.world.timeline,sizeof(before)));
+  else CHECK(f.world.timeline.count==3);
+ }else{
+  CHECK(rc&&!f.world.pc34NativeTimelineFault&&remote==1&&remoteGroup.next==THING_NONE&&f.world.creatureAICount==0);
+  CHECK(sensors[2].sensorType==DM1_SENSOR_DISABLED&&!(read_u16(raw[2]+2)&127u));
+  /* F0271 rotates exactly once after the complete successful sensor pass. */
+  CHECK(F0511_DUNGEON_GetSquareFirstThing_Compat(&f.dungeon,&f.things,0,0,0)==((3<<10)|1)&&
+   sensors[1].next==((3<<10)|2)&&sensors[2].next==(3<<10)&&sensors[0].next==(burst?(15<<10):THING_ENDOFLIST));
+ }
+ F0883_WORLD_Free_Compat(&f.world);return 0;
+}
+
 int main(void)
 {
  CHECK(!remote_case(0,0));CHECK(!remote_case(1,0));CHECK(!remote_case(1,1));
+ CHECK(!sensor_cut_case(0,0));CHECK(!sensor_cut_case(1,0));
+ CHECK(!sensor_cut_case(0,1));CHECK(!sensor_cut_case(1,1));
  puts("PASS source remote C05 through real F0189; constructed public-layout component");return 0;
 }

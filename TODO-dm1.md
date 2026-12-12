@@ -14,15 +14,16 @@ DM1 remains first, followed by CSB and DM2.
 
 ## Native sensor continuation gaps (2026-12-12)
 
-The bounded F0190 outer failure cut and F0189 health-only publication now have
-normal/sanitizer component coverage. Complete per-sensor failure ordering:
-a failed native F0238 must prevent later sensors' OnceOnly mutations and
-post-dispatch rotation, while retaining earlier source sound/XP effects.
-The current C007 pressure case has one nonaudible sensor; it does not prove
-those nested paths. Audit F0165 reclamation and movement rollback/preflights
-separately. Preserve the admitted English PC34 priority0 policy. Complete
-startup/ACTIVE projection and original-media campaign verification before
-claiming native playability or parity.
+Failed native insertion now stops later sensors and final rotation. Direct
+F0189/F0190 owners preserve the produced sound/XP prefix in the focused
+constructed cohort. Complete the remaining generic F0267 failure receipt
+owners and reaction departure/arrival XP handling. Keep original sound-before-
+OnceOnly ordering, receipt-buffer exhaustion, party preflight/rollback and
+wall paths separate; they are not established by this correction.
+
+Audit F0165 reclamation and movement rollback separately. Preserve the admitted
+English PC34 priority0 policy. Complete startup/ACTIVE projection and original-
+media native campaign coverage before claiming full native playability or parity.
 
 ## Source CM2 and regression follow-up (2026-12-12)
 

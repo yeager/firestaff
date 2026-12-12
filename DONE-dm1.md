@@ -1,3 +1,25 @@
+## Native sensor failure stops later effects (2026-12-12)
+
+A failed native F0238 insertion now stops the current sensor loop before any
+later OnceOnly sensor is disabled. The three common dispatch callers suppress
+the final F0271 rotation after that failure. Direct F0189 deletion and F0190
+killed-all handling consume their already-produced sound/XP prefix before
+stopping cleanup; compact behavior is unchanged.
+
+Seven constructed cases pass with the correction. The same final test object
+fails on the public baseline. They include native room/full-queue cases through
+actual F0189 and Fireball/F0190, plus the existing compact/native controls.
+The full cases retain the untouched later sensor and original sensor order;
+success cases disable it and rotate once. Direct F0189 checks switch sound
+emissions and XP; the explosion API exposes live XP, not a TickResult output.
+The fixture retains source F0304 startup scaling and the real C15 floor suffix.
+
+Reference: ReDMCSB MOVESENS.C F0272/F0276 and TIMELINE.C F0238's separate
+MEDIA720/I34E full-capacity branch. This is a source component result, not
+native boot, a new campaign replay or physical audio verification. Generic
+F0267 and reaction XP receipt ownership, sound-failure ordering, party
+preflights and wall paths remain open.
+
 ## Fresh assisted PC34 Hall-of-Champions-to-END replay (2026-12-12)
 
 The cleaned campaign controller and checked-in assistance profile pass a new

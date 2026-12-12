@@ -305,6 +305,11 @@
 
 ## Developer changes
 
+- `Native DM1 sensors`: stop later sensors and deferred rotation after a
+  failed timeline insertion. Preserve the produced sound/XP prefix in direct
+  deletion and killed-all paths. Seven constructed controls pass; native
+  startup and remaining receipt-owner paths stay open.
+
 - `DM1 assisted campaign`: add a reproducible opt-in HoC-to-END profile
   with isolated test-mode settings, bounded execution and process cleanup.
   The cleaned original-media controller passes through native Fuse and END

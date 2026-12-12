@@ -24,6 +24,15 @@ and sanitizer controls cover this bounded source prefix; later-sensor/rotation
 and other fatal paths remain open. No missing ReDMCSB function is identified
 and no upstream patch is warranted for this correction.
 
+The later-sensor correction is another Firestaff port defect. MOVESENS.C
+F0276:1771–1796 calls F0272 for each sensor, then performs final F0271 rotation.
+TIMELINE.C F0238:623–637 has a separate MEDIA720 branch including I34E: its
+full-capacity guard calls F0019. Firestaff now stops that native continuation
+and preserves direct F0189/F0190 receipt prefixes. Seven constructed cases
+pass, including full/room controls; the same test object fails on the public
+baseline. Generic F0267/reaction receipt ownership and sound-order gaps remain
+open. No missing upstream function or ReDMCSB patch is identified here.
+
 The source files used for the findings have these local SHA-256 identities:
 `BASE.C` `d0dd42b1443d171cb56e59e9e1c63fee4c0308b8dc2cbafcca403ff2bfa26b31`,
 `IBMIO.C` `2e56d93e2e6a61168279b6723ade3686d65c325fdad73f80622bdeea88cda3bb`,
