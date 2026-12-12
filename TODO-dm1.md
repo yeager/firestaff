@@ -1,3 +1,16 @@
+## Native continuation before the first map2 stairs (2026-12-12)
+
+A private native controller collects genuine food before AND55, preserving the
+existing Slice-owner/original-portal/gate checks. Its original-media run passes
+AND, object transport/Gold57 and Copper/fountain. It next stops on the
+pre-stairs controller `deaths==count` check at map1 `(6,19,N)`, tick 6260.
+The local kill count stays zero without an own-attack log; final selected-group
+and loop-exit state are missing. Group sizes four/two are already supported.
+Record that state before changing engine behavior or controller policy. Map2, later route and
+full native campaign remain unverified. The controller/profile stays unpublished.
+The earlier post-AND return-walk cause remains unclassified; that detour was
+avoided by ordinary inventory strategy, not an engine fix or relaxed check.
+
 ## Native melee follow-up (2026-12-12)
 
 The ACTIVE-slot admission and ordinary living-target REST ordering pass three

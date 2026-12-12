@@ -237,6 +237,9 @@ static int orch_f0249_move_non_group_square_things_compat(
     int mapX,
     int mapY,
     struct TickResult_Compat* result);
+static int orch_prepare_native_door_square_schedule_pc34(
+    const struct GameWorld_Compat* world, const struct TimelineEvent_Compat* event,
+    struct TimelineQueue_Compat* staged);
 static int orch_dispatch_wall_event_f0248_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
@@ -7133,6 +7136,7 @@ static int orch_dispatch_wall_event_f0248_compat(
     int rotationEffect = DM1_EFFECT_NONE;
     int safety = 0;
     int applied = 0;
+    int native;
 
     if (!world || !world->dungeon || !world->things || !ev ||
         !world->things->loaded || !world->things->squareFirstThings ||
@@ -7141,6 +7145,7 @@ static int orch_dispatch_wall_event_f0248_compat(
             world, ev->mapIndex, ev->mapX, ev->mapY) != DM1_SQUARE_WALL) {
         return 0;
     }
+    native = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
     squareIndex = orch_square_first_thing_list_index_compat(
         world->dungeon, ev->mapIndex, ev->mapX, ev->mapY);
     if (squareIndex < 0 || squareIndex >= world->things->squareFirstThingCount) {
@@ -7230,25 +7235,50 @@ static int orch_dispatch_wall_event_f0248_compat(
                     applied = 1;
                 }
             }
+            if (evaluated && native) {
+                /* TIMELINE.C F0248:1211/1288 commits C006/C005 Data
+                 * before F0272. MOVESENS.C F0272:1191 disables OnceOnly
+                 * before its outgoing F0268/F0238 can fail. Retain that
+                 * source prefix, including on a full native event pool. */
+                if (trigger.sensorDataChanged) {
+                    sensor->sensorData = (unsigned short)trigger.sensorDataAfter;
+                    if (world->things->rawThingData[THING_TYPE_SENSOR] &&
+                        thingIndex < world->things->thingCounts[THING_TYPE_SENSOR]) {
+                        unsigned char* raw = world->things->rawThingData[THING_TYPE_SENSOR] +
+                            thingIndex * s_orch_thing_data_byte_count[THING_TYPE_SENSOR] + 2;
+                        w_u16(raw, (uint16_t)((r_u16(raw) & 0x007fu) |
+                            ((sensor->sensorData & 0x01ffu) << 7)));
+                    }
+                    applied = 1;
+                }
+                if (trigger.triggered && trigger.sensorDisabled)
+                    applied |= F0272_SENSOR_DisableOnceOnly_Compat(world, thingIndex);
+            }
             if (evaluated && trigger.triggered && !trigger.isLocal) {
                 struct TimelineEvent_Compat outgoing;
                 wallRemoteTimeline = world->timeline;
-                /* F0248:1211/1288 and F0272 require the C006 count or
-                 * C005 mask transition and its outgoing effect. Admit the
-                 * actual F0721 permutation and affected C14 owners before
-                 * updating the native counter or mask.
-                 * Earlier wall owners and the dispatcher pop are outside
-                 * this per-sensor transaction, not rolled back here. */
-                if (!orch_f0248_build_remote_effect_compat(world, ev, &trigger, &outgoing) ||
-                    !F0721_TIMELINE_Schedule_Compat(&wallRemoteTimeline, &outgoing) ||
-                    !orch_plan_group_timeline_c14_indices_compat(world,
-                        &wallRemoteTimeline, wallRemotePlannedC14)) {
+                /* Keep the existing compact permutation/C14 transaction.
+                 * Native source Data/OnceOnly prefix was committed above;
+                 * only its outgoing EVENT allocation is staged here. */
+                if (native) {
+                    /* Canonical source packing/F0238 allocation preserves
+                     * physical C14 event slots. No compact rebase or repair. */
+                    if (!orch_f0248_build_remote_effect_compat(world, ev, &trigger, &outgoing) ||
+                        !orch_prepare_native_door_square_schedule_pc34(
+                            world, &outgoing, &wallRemoteTimeline)) {
+                        world->pc34NativeTimelineFault = 1;
+                        return 0; /* Fatal source cut: no later owner/rotation. */
+                    }
+                } else if (!orch_f0248_build_remote_effect_compat(world, ev, &trigger, &outgoing) ||
+                           !F0721_TIMELINE_Schedule_Compat(&wallRemoteTimeline, &outgoing) ||
+                           !orch_plan_group_timeline_c14_indices_compat(world,
+                               &wallRemoteTimeline, wallRemotePlannedC14)) {
                     thing = next;
                     continue;
                 }
             }
             if (evaluated) {
-                if (trigger.sensorDataChanged) {
+                if (!native && trigger.sensorDataChanged) {
                     sensor->sensorData = (unsigned short)trigger.sensorDataAfter;
                     /* TIMELINE.C F0248:1211 (C006) and :1288 (C005)
                      * M041_SET_DATA change only the nine data bits in
@@ -7262,7 +7292,7 @@ static int orch_dispatch_wall_event_f0248_compat(
                     }
                     applied = 1;
                 }
-                if (trigger.triggered && trigger.sensorDisabled) {
+                if (!native && trigger.triggered && trigger.sensorDisabled) {
                     /* F0272 M044 clears only Type, retaining Data/Remote. */
                     applied |= F0272_SENSOR_DisableOnceOnly_Compat(world, thingIndex);
                 }
@@ -7275,8 +7305,11 @@ static int orch_dispatch_wall_event_f0248_compat(
                     rotationEffect = trigger.localEffectValue;
                 }
                 if (trigger.triggered && !trigger.isLocal) {
-                    orch_publish_group_timeline_c14_indices_compat(world,
-                        &wallRemoteTimeline, wallRemotePlannedC14);
+                    if (native)
+                        world->timeline = wallRemoteTimeline;
+                    else
+                        orch_publish_group_timeline_c14_indices_compat(world,
+                            &wallRemoteTimeline, wallRemotePlannedC14);
                     applied = 1;
                 }
             }

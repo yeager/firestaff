@@ -1,3 +1,53 @@
+## Native continuation with food collected before AND (2026-12-12)
+
+A private controller candidate collects actual Screamer160 food through normal
+pickup/inventory UI before crossing AND55. The existing later Slice-owner
+check then avoids the previously failed food-return detour. No game state,
+resources, budgets or ownership/portal/gate oracles are injected or relaxed.
+The local original-I34E run passes both AND inputs, actual object transport,
+Gold57 and the Copper/fountain route; its latter endpoint is map1 `(16,26,W)`,
+tick 5303, HP47/48/40. Native capacity 467 and normal resources are retained.
+
+The first later failure is the pre-stairs controller death-count check at
+map1 `(6,19,N)`, tick 6260. Its local count remains zero without any own-attack
+log; the selected group/loop-exit state was not recorded. No native ownership
+or group-size bug is established. Map2 is NOT REACHED. Exit 1 after 98.67986358 seconds, child reaped. Raw log SHA256
+`aebc837b88df4eb73160b760f81bac4d577a7086fadb16ad4bc4237fa6efbe5c`.
+The controller/profile remains unpublished pending its required endpoint.
+This dummy-SDL, retained-library run proves neither full native campaign nor
+complete combat/resource parity.
+
+## Native F0248 AND/countdown publication (2026-12-12)
+
+Native C005/C006 wall signals now publish outgoing square events through the
+canonical native allocator. The former path called legacy-only F0721 and
+rejected every such native remote result. Following TIMELINE.C F0248:1211/1288
+and MOVESENS.C F0272:1191–1207, Data and OnceOnly changes commit before
+outgoing publication. A failed native insertion retains that source prefix
+and earlier events, marks a terminal fault and stops later sensors/rotation.
+The existing compact transaction and rebase behavior are unchanged.
+
+The identical constructed test object fails the old engine's first native
+AND case and passes four candidate controls: actual native C06 updates AND
+`0x30` to `0x31` and dispatches its zero-delay C10 against a real raw/typed C00
+owner; a two-slot full-pool case preserves both visited countdown/OnceOnly
+prefixes and the first remote event while leaving the third sensor untouched;
+the two existing compact controls also pass. One core and one test unit were
+compiled against retained archives. Only the core archive member changed.
+Physical C14 stability is source-audited through the canonical helper, without
+a C14 fixture in these controls. No sanitizer or full rebuild was run.
+
+A subsequent local original-I34E run verifies both actual AND55 inputs:
+raw/typed `0x31` at tick 3884, then `0x33` and first door-animation state 3
+at tick 3946, followed by real door passage. Normal resources and dummy SDL
+were used. Two genuine food Slices are then collected through UI with unique owners.
+The next stop is the return-walk check at map1 `(18,17,N)`, tick 4100; the
+cached route cannot step south into `(18,18)`. Door/NPC/fault state at that
+step is not recorded, so its exact world cause remains unclassified. Map2 is
+NOT REACHED. Exit 1 after 85.018178992 seconds, child reaped.
+Raw log SHA256 `a987d1c14185836e83903763b182dedef21791e6e31c86fafccff2ab56df44db`.
+This establishes the bounded AND transition, not full native campaign parity.
+
 ## Native creature melee admission and REST wake
 
 Current-map native C38–C41 melee admission now compares raw C04 byte5 with the

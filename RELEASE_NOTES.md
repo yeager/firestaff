@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- `DM1 native AND/countdown signals`: use native event publication and retain
+  source Data/OnceOnly changes on terminal queue failure. Four focused cases
+  pass; original DOS data verifies both AND55 inputs and real door passage.
+  Full native campaign and the remaining route are unverified.
+
 - `DM1 native melee`: authenticate C04 byte5 as its actual ACTIVE source slot
   and wake a living ordinary melee target before PARRY and hit calculation.
   Three constructed cases pass, including empty-target REST preservation.
