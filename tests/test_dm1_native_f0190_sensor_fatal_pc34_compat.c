@@ -124,13 +124,14 @@ static int remote_case(int native,int full)
  }
  F0883_WORLD_Free_Compat(&f.world);return 0;
 }
-/* Genuine F0213/C25 publication fills the final slot before initial-burst
+/* Actor type0 is C00_CREATURE_GIANT_SCORPION_SCORPION (DEFS.H:1339).
+ * Genuine F0213/C25 publication fills the final slot before initial-burst
  * F0191 calls F0190/F0189. No paid-cast or direct-hit claim is made. */
 static unsigned original_random(uint32_t* seed,unsigned modulus)
 {
  *seed=*seed*UINT32_C(3141592621)+11u;return ((*seed>>8)&65535u)%modulus;
 }
-static int mummy_burst_case(int full)
+static int scorpion_burst_case(int full)
 {
  struct ExplosionCreateInput_Compat input={0};struct DM1CreatureInfo_Compat info;
  struct DM1_Event_V1 beforeC14,beforeC37,source;struct TimelineEvent_Compat beforePayload14,beforePayload37,payload;
@@ -198,6 +199,6 @@ int main(int argc,char** argv)
  if(strcmp(select,"shared")){
   CHECK(!remote_case(0,0));CHECK(!remote_case(1,0));CHECK(!remote_case(1,1));
  }
- if(strcmp(select,"direct")){CHECK(!mummy_burst_case(0));CHECK(!mummy_burst_case(1));}
+ if(strcmp(select,"direct")){CHECK(!scorpion_burst_case(0));CHECK(!scorpion_burst_case(1));}
  puts("PASS actual F0189 health-only publication and F0190 sensor fatal prefix; constructed public source component");return 0;
 }

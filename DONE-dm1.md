@@ -8,7 +8,7 @@ F0164 unlink sets Next to END; this is distinct from the final free marker NONE.
 Compact behavior is unchanged.
 
 Constructed components use actual F0189 deletion and an actual F0213 Fireball
-burst against one material Mummy with empty possessions. Genuine C37, future
+burst against one material Giant Scorpion with empty possessions. Genuine C37, future
 C14 and newly published C25 fill the physical queue before the C007 sensor
 request. The fatal case retains health clear, unlink, OnceOnly disable, all
 three physical events, ACTIVE and the independently derived RNG prefix; it
