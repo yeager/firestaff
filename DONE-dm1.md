@@ -1,3 +1,12 @@
+## Native ignored wall C06 signals (2026-12-13)
+
+Validated disabled/other-cell F0248 chains now complete without a native fault.
+Pre-mutation classification preserves every applicable producer's existing failure
+path. The same constructed object reproduces the first no-op failure on the old
+runtime and passes disabled-only, other-cell launcher and malformed-owner cases
+with the fix. C007 allocation exhaustion and C014 empty ammunition remain open.
+See [scope and evidence](docs/dm1/dm1_pc34_native_timeline_integration.md).
+
 ## Native disabled-generator C05 (2026-12-13)
 
 A validated corridor signal containing only disabled sensors now succeeds as

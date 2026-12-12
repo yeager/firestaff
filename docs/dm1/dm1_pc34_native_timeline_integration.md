@@ -5,6 +5,22 @@ authenticated English I34E startup uses the physical native queue; bounded
 original-media map2 evidence and constructed components are recorded below.
 Full native campaign and default-startup integration remain open.
 
+## Ignored wall signals (2026-12-13)
+
+Native F0248 accepts a validated wall signal when its whole Thing chain has
+no applicable owner. A read-only check classifies disabled sensors and other-cell
+owners before traversal. An applicable producer cannot become a no-op after
+OnceOnly mutation; existing failure cuts and compact results remain intact.
+
+One constructed test object fails on the preceding runtime's first ignored-owner
+case and passes three cases with the correction: disabled-only wall, other-cell
+explosion launcher, and rejection of a raw/typed owner mismatch. Actual source
+C06 dispatch preserves RNG, source records, the resident group and its pending
+event. No projectile or sound is invented. Actual dependencies and retained
+library hashes were checked; no new sanitizer/full-production-build claim applies.
+C007 allocation exhaustion and the original empty C014 ammunition bug remain
+separate work. This component does not establish a full native campaign.
+
 ## Disabled-generator corridor signals (2026-12-13)
 
 Original F0245 walks the corridor and returns normally when every sensor is

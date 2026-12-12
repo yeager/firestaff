@@ -330,6 +330,12 @@ jobs:
           ctest --test-dir build --output-on-failure --no-tests=error
           -R '^dm1_native_c65_generator_pc34_compat$'
 
+      - name: Run required native ignored wall signals
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^dm1_native_wall_ignored_noop_pc34_compat$'
+
       - name: Run required native player melee C31 routing
         if: matrix.full_ctest
         run: >-

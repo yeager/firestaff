@@ -67655,3 +67655,17 @@ if(BUILD_TESTING AND NOT TARGET test_dm1_native_partial_direction_projection_pc3
     set_tests_properties(dm1_native_partial_direction_projection_pc34_compat PROPERTIES
         TIMEOUT 30 LABELS "dm1;pc34;native;projectile;door;teleporter;source-runtime;synthetic")
 endif()
+
+# Native F0248 validated disabled/other-cell wall owners are ignored.
+if(BUILD_TESTING AND NOT TARGET test_dm1_native_wall_ignored_noop_pc34_compat)
+    add_executable(test_dm1_native_wall_ignored_noop_pc34_compat
+        tests/test_dm1_native_wall_ignored_noop_pc34_compat.c)
+    target_link_libraries(test_dm1_native_wall_ignored_noop_pc34_compat PRIVATE firestaff_m10)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm1_native_wall_ignored_noop_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(NAME dm1_native_wall_ignored_noop_pc34_compat
+        COMMAND test_dm1_native_wall_ignored_noop_pc34_compat)
+    set_tests_properties(dm1_native_wall_ignored_noop_pc34_compat PROPERTIES
+        TIMEOUT 30 LABELS "dm1;pc34;native;timeline;wall;source-runtime;synthetic")
+endif()

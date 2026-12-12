@@ -7253,6 +7253,43 @@ static void orch_f0330_schedule_action_disabled_emissions_compat(
  * order, changes only TextStrings on the event cell, evaluates C005/C006,
  * consumes C007/C009 F0167 materialized, C008/C010 explosion, and C014/C015
  * live-object launchers, then calls F0271 once after the batch. */
+/* Prove only the source F0248 ignored-owner case. A possible producer
+ * is NOT a successful no-op: retain every existing helper failure cut. */
+static int orch_f0248_native_ignored_chain_pc34(
+    const struct GameWorld_Compat* world, const struct TimelineEvent_Compat* ev,
+    int squareIndex)
+{
+    unsigned short thing = world->things->squareFirstThings[squareIndex];
+    int safety = 0;
+    while (thing != THING_ENDOFLIST) {
+        const unsigned char* raw;
+        unsigned short next;
+        int type, index, sensorType;
+        if (thing == THING_NONE || safety++ >= 64) return 0;
+        type = THING_GET_TYPE(thing); index = THING_GET_INDEX(thing);
+        raw = dm1_v1_dungeon_get_thing_data_pc34(world->things, thing);
+        next = orch_next_thing_compat(world->things, thing);
+        if (!raw || r_u16(raw) != next) return 0;
+        if (type == THING_TYPE_TEXTSTRING) {
+            if (!orch_f0245_text_source_bound_compat(world->things, index) ||
+                THING_GET_CELL(thing) == (unsigned int)(ev->cell & 3)) return 0;
+        } else if (type == THING_TYPE_SENSOR) {
+            if (!orch_f0245_sensor_source_bound_compat(world->things, index)) return 0;
+            sensorType = world->things->sensors[index].sensorType;
+            if (sensorType == DM1_SENSOR_WALL_COUNTDOWN ||
+                sensorType == DM1_SENSOR_WALL_AND_OR_GATE ||
+                sensorType == DM1_SENSOR_WALL_END_GAME ||
+                ((((sensorType >= DM1_SENSOR_WALL_SINGLE_PROJ_LAUNCHER_NEW_OBJ &&
+                    sensorType <= DM1_SENSOR_WALL_DOUBLE_PROJ_LAUNCHER_EXPLOSION) ||
+                   sensorType == DM1_SENSOR_WALL_SINGLE_PROJ_LAUNCHER_SQUARE_OBJ ||
+                   sensorType == DM1_SENSOR_WALL_DOUBLE_PROJ_LAUNCHER_SQUARE_OBJ)) &&
+                 THING_GET_CELL(thing) == (unsigned int)(ev->cell & 3))) return 0;
+        }
+        thing = next;
+    }
+    return 1;
+}
+
 static int orch_dispatch_wall_event_f0248_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
@@ -7264,6 +7301,7 @@ static int orch_dispatch_wall_event_f0248_compat(
     int safety = 0;
     int applied = 0;
     int native;
+    int nativeIgnored = 0;
 
     if (!world || !world->dungeon || !world->things || !ev ||
         !world->things->loaded || !world->things->squareFirstThings ||
@@ -7279,6 +7317,9 @@ static int orch_dispatch_wall_event_f0248_compat(
         return 0;
     }
 
+    /* Classify before any OnceOnly/launcher mutation can hide an owner. */
+    if (native)
+        nativeIgnored = orch_f0248_native_ignored_chain_pc34(world, ev, squareIndex);
     thing = world->things->squareFirstThings[squareIndex];
     while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
         int type = THING_GET_TYPE(thing);
@@ -7449,6 +7490,10 @@ static int orch_dispatch_wall_event_f0248_compat(
             world, ev->mapIndex, ev->mapX, ev->mapY, ev->cell,
             rotationEffect);
     }
+    /* F0248 is void in the source: disabled/other-cell owners are ignored.
+     * Do not turn a possible producer's failed helper into success. */
+    if (native && !applied && nativeIgnored &&
+        !world->pc34NativeTimelineFault) return 1;
     return applied;
 }
 
