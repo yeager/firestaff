@@ -1,3 +1,11 @@
+## Native disabled-generator C05 (2026-12-13)
+
+A validated corridor signal containing only disabled sensors now succeeds as
+original F0245 does. The same constructed C65 test object fails on the previous
+runtime and passes with the fix, preserving the generated group, source records,
+RNG, sounds and real future C37/C65 events. Both retained normal/full-pool cases
+also pass. This is component evidence; full native campaign remains open.
+
 ## Native ACTIVE direction projections (2026-12-12)
 
 Native F0183 keeps the per-creature packed direction byte separately from

@@ -5,6 +5,23 @@ authenticated English I34E startup uses the physical native queue; bounded
 original-media map2 evidence and constructed components are recorded below.
 Full native campaign and default-startup integration remain open.
 
+## Disabled-generator corridor signals (2026-12-13)
+
+Original F0245 walks the corridor and returns normally when every sensor is
+already disabled. Native C05 dispatch now treats that validated traversal as
+success. Previously the helper's zero changed-owner result caused a terminal
+native timeline fault. Existing validation and actual generator failure cuts
+remain intact; compact callers retain their previous result.
+
+One constructed C65 test object reproduces the failure on the preceding runtime
+and passes all three cases with the correction. Its new case generates a real
+group, disables the source generator, then dispatches another canonical C05
+before the real C65 deadline. Group ownership, raw sensor/group records, RNG,
+sounds and exact pending C37/C65 events are preserved. The existing normal and
+full-pool cases also pass. This uses retained libraries, without a new full
+production build or sanitizer claim. Original-media campaign verification is
+separate.
+
 ## Native ACTIVE direction projections (2026-12-12)
 
 Native F0183 keeps the per-creature packed direction byte separately from

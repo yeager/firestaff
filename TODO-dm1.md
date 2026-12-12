@@ -13,9 +13,11 @@ publication is corrected and passes middle/LAST partial-death controls plus
 the two existing survivor/freeze cases. The related core native direction corrections now pass three projectile,
 door and TP cases plus thirteen retained controls. A new original-media full
 assisted run passes all map1 stages and map2 chest/Matrix Gold/first lock,
-then stops on Cavern's retired-projectile ownership guard at tick8631,
-map2 (17,16,S), native1/fault0 with all three champions alive. Classify that
-exact C14 predicate against source free-row semantics before another replay.
+then passes the source-corrected free-C14 ownership checks and additional
+Cavern fights before a native fault at tick10807, map2 (20,17,N), with all
+three champions alive. A disabled-generator C05 no-op reproduces the failure
+in a short component; its correction passes the same object and both retained
+C65 cases. Revalidate the continuous original-media route after that correction.
 Keep source ownership, real item/puzzle checks and unused HP lanes intact.
 M11's two legacy F0147 consumers still need native packed-direction reads;
 separate sparse-slot and mixed-turn controls remain open.

@@ -6290,7 +6290,10 @@ static int orch_dispatch_corridor_event_f0245_compat(
         }
         thing = next;
     }
-    return applied;
+    /* Original F0245 is a void traversal: a valid corridor containing
+     * only disabled sensors is a successful native no-op. Legacy callers
+     * retain the historical count-like applied result. */
+    return F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) ? 1 : applied;
 }
 
 static int orch_f0248_target_square_type_compat(

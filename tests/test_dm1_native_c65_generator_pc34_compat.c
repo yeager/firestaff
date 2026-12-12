@@ -12,7 +12,7 @@ static unsigned n65_word(const unsigned char *p)
     return (unsigned)p[0] | ((unsigned)p[1]<<8);
 }
 
-static int n65_prepare(struct GameWorld_Compat *world,int capacity,int full)
+static int n65_prepare_with_ticks(struct GameWorld_Compat *world,int capacity,int full,int ticks)
 {
     struct TickResult_Compat boot={0};
     struct DungeonThings_Compat *things;
@@ -30,7 +30,7 @@ static int n65_prepare(struct GameWorld_Compat *world,int capacity,int full)
     things->sensors[1].sensorData=0; /* Original single Scorpion. */
     things->sensors[1].value=1;
     things->sensors[1].audible=1;
-    things->sensors[1].localMultiple=1|(1<<4); /* health1, ticks1 */
+    things->sensors[1].localMultiple=1|(ticks<<4); /* Cold health1/ticks. */
     things->sensors[2].sensorType=full ? RUNTIME_SENSOR_TYPE_FLOOR_GROUP_GENERATOR : RUNTIME_SENSOR_TYPE_DISABLED;
     things->sensors[2].sensorData=23;
     things->sensors[2].value=1;
@@ -47,6 +47,11 @@ static int n65_prepare(struct GameWorld_Compat *world,int capacity,int full)
         return 0;
     }
     return 1;
+}
+
+static int n65_prepare(struct GameWorld_Compat *world,int capacity,int full)
+{
+    return n65_prepare_with_ticks(world,capacity,full,1);
 }
 
 static int n65_sender(struct GameWorld_Compat *world)
@@ -181,7 +186,59 @@ done:
     return ok;
 }
 
+static int n65_disabled_noop(void)
+{
+    static struct GameWorld_Compat world;
+    struct TickResult_Compat result={0};
+    struct N65SoundCapture capture={0};
+    DM1SourceSoundRuntime_Compat sound={0};
+    DM1RuntimeContext_Compat context={0};
+    struct DungeonGroup_Compat groupBefore;
+    struct DM1_Event_V1 source,c65Before={0},c37Before={0};
+    struct TimelineEvent_Compat payload;
+    unsigned char sensorBefore[24],rawGroupBefore[16];
+    uint32_t rngBefore;
+    int physical=-1,c65=0,c37=0,ok=1;
+    if(!n65_prepare_with_ticks(&world,8,0,8))return 0;
+    sound.user=&capture;sound.request=n65_sound_request;
+    context.leaderHandThing=THING_NONE;context.sourceSoundRuntime=&sound;
+    N65_CHECK(n65_sender(&world),"genuine first C05 at current source time");
+    N65_CHECK(F0887_ORCH_DispatchTimelineEventsWithContext_Compat(&world,&result,&context)==1&&
+        !world.pc34NativeTimelineFault&&n65_generated_owner(&world)&&capture.count==2&&!capture.invalid,
+        "actual C05 creates group and disables generator before its future C65");
+    N65_CHECK(world.gameTick==100&&world.things->sensors[1].sensorType==RUNTIME_SENSOR_TYPE_DISABLED,
+        "direct source dispatcher does not advance source time");
+    for(int first=0;F0732_TIMELINE_NativeNextSlot_Compat(&world.timeline,first,&physical,&source,&payload);first=physical+1) {
+        if(source.type==DM1_EVENT_ENABLE_GROUP_GENERATOR){c65Before=source;++c65;}
+        if(source.type==DM1_EVENT_UPDATE_BEHAVIOR_GROUP){c37Before=source;++c37;}
+    }
+    N65_CHECK(c65==1&&c37==1&&DM1_MAP_TIME_TIME(c65Before.map_time)==108&&
+        DM1_MAP_TIME_TIME(c37Before.map_time)==101,"real C65 and C37 remain genuinely future");
+    rngBefore=world.masterRng.seed;groupBefore=world.things->groups[0];
+    memcpy(sensorBefore,world.things->rawThingData[THING_TYPE_SENSOR],24);
+    memcpy(rawGroupBefore,world.things->rawThingData[THING_TYPE_GROUP],16);
+    N65_CHECK(n65_sender(&world),"second canonical C05 while actual generator is disabled");
+    memset(&result,0,sizeof(result));
+    N65_CHECK(F0887_ORCH_DispatchTimelineEventsWithContext_Compat(&world,&result,&context)==1&&
+        !world.pc34NativeTimelineFault,"disabled-only native corridor is a successful no-op");
+    N65_CHECK(world.gameTick==100&&world.masterRng.seed==rngBefore&&capture.count==2&&
+        !memcmp(&groupBefore,&world.things->groups[0],sizeof(groupBefore))&&
+        !memcmp(sensorBefore,world.things->rawThingData[THING_TYPE_SENSOR],24)&&
+        !memcmp(rawGroupBefore,world.things->rawThingData[THING_TYPE_GROUP],16)&&
+        n65_generated_owner(&world),"no-op preserves group, source sensors, RNG and sounds");
+    c65=c37=0;
+    for(int first=0;F0732_TIMELINE_NativeNextSlot_Compat(&world.timeline,first,&physical,&source,&payload);first=physical+1) {
+        if(source.type==DM1_EVENT_ENABLE_GROUP_GENERATOR){N65_CHECK(!memcmp(&source,&c65Before,sizeof(source)),"retained exact C65");++c65;}
+        if(source.type==DM1_EVENT_UPDATE_BEHAVIOR_GROUP){N65_CHECK(!memcmp(&source,&c37Before,sizeof(source)),"retained exact C37");++c37;}
+    }
+    N65_CHECK(c65==1&&c37==1&&world.timeline.count==2&&F0729a_TIMELINE_ValidateNativePC34_Compat(&world.timeline),
+        "no-op consumes only its C05 and retains exact occupied C37/C65 owners");
+    puts("PASS native disabled-generator C05 successful no-op");
+done:
+    F0883_WORLD_Free_Compat(&world);return ok;
+}
+
 int main(void)
 {
-    return n65_case(0)&&n65_case(1)?0:1;
+    return n65_case(0)&&n65_case(1)&&n65_disabled_noop()?0:1;
 }
