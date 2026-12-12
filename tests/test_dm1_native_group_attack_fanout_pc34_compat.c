@@ -203,9 +203,111 @@ static int run_actual_native_attack_fanout(void)
     return 1;
 }
 
+
+
 #ifndef FIRESTAFF_NATIVE_ATTACK_FANOUT_FIXTURE_ONLY
+/* GROUP.C F0183/F0195 owns raw byte5 as an ACTIVE slot, independently
+ * of the centered formation255. F0209/F0208 produce C38 themselves.
+ * PROJEXPL.C F0230:1340-1347 wakes a living target before parry/hit RNG;
+ * GROUP.C F0207 updates the attack marker even when F0286 finds no target.
+ * Fixed pre-admission input only: no post-admission queue, clock or RNG edits.
+ */
+static int actual_centered_skeleton_rest_attack(int livingTarget)
+{
+    struct TickInput_Compat input;
+    struct TickResult_Compat result;
+    struct DM1_Event_V1 source;
+    struct TimelineEvent_Compat payload;
+    DM1RuntimeEventReceipt_Compat receipts[16];
+    uint64_t cursor, dropped = 0;
+    uint32_t previousAttack;
+    size_t count;
+    int physical = -1, foundC38 = 0, attacks = 0;
+
+    RT_CHECK(rt_init(&f, 0));
+    f.groups[0].creatureType = CREATURE_TYPE_SKELETON;
+    f.groups[0].count = 0;
+    f.groups[0].cells = 255;
+    f.groups[0].direction = DIR_NORTH;
+    f.maps[0].allowedCreatureTypes[0] = CREATURE_TYPE_SKELETON;
+    rt_group_raw(&f, 0); /* Declared source fixture, BEFORE F0195. */
+    f.world.party.mapX = 1;
+    f.world.party.mapY = 0;
+    f.world.party.championCount = livingTarget ? 1 : 0;
+    for (int i = 0; i < CHAMPION_MAX_PARTY; ++i)
+        F0600_CHAMPION_InitEmpty_Compat(&f.world.party.champions[i]);
+    if (livingTarget) {
+        struct ChampionState_Compat *champion = &f.world.party.champions[0];
+        champion->present = 1;
+        champion->hp.current = champion->hp.maximum = 200;
+        champion->stamina.current = champion->stamina.maximum = 400;
+        champion->food = champion->water = 1500;
+        for (int i = 0; i < CHAMPION_ATTR_COUNT; ++i)
+            champion->attributes[i] = champion->attributeMaximums[i] = 30;
+    }
+    RT_CHECK(F0859_LIFECYCLE_Init_Compat(&f.world.lifecycle, &f.world.party));
+    f.world.partyIsResting = f.world.lifecycle.rest.isResting = 1;
+    f.world.masterRng.seed = 2;
+    RT_CHECK(F0196_DM1_GROUP_InitializeActiveGroups_Compat(&f.world));
+    RT_CHECK(F0730_TIMELINE_InitNativePC34_Compat(&f.world.timeline, 100, 8));
+    memset(&result, 0, sizeof(result));
+    RT_CHECK(F0195_DM1_GROUP_AddAllActiveGroupsWithResult_Compat(
+        &f.world, &result) == 1);
+    RT_CHECK(source_c37_at(0) && f.world.creatureAICount == 1 &&
+             f.world.pc34ActiveGroupSourceSlotValid[0] &&
+             f.world.pc34ActiveGroupSourceSlot[0] == 0 &&
+             f.rawGroups[5] == 0 && f.groups[0].cells == 255 &&
+             f.world.creatureAI[0].groupCells == 255);
+    memset(&input, 0, sizeof(input));
+    input.command = CMD_NONE;
+    for (int tick = 0; tick < 2; ++tick)
+        RT_CHECK(F0884_ORCH_AdvanceOneTick_Compat(&f.world, &input, &result) == ORCH_OK);
+    RT_CHECK(f.world.gameTick == 102 && !f.world.pc34NativeTimelineFault);
+    for (int first = 0; F0732_TIMELINE_NativeNextSlot_Compat(
+             &f.world.timeline, first, &physical, &source, &payload);
+         first = physical + 1) {
+        if (source.type != DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) continue;
+        RT_CHECK(source.map_time == DM1_MAP_TIME_MAKE(0, 102) &&
+                 source.b_mapX == 1 && source.b_mapY == 1 &&
+                 payload.kind == TIMELINE_EVENT_CREATURE_REACTION &&
+                 payload.aux0 == 0 && payload.aux1 == CREATURE_TYPE_SKELETON);
+        ++foundC38;
+    }
+    RT_CHECK(foundC38 == 1);
+    cursor = f.world.dm1RuntimeEventSequence;
+    previousAttack = f.world.lifecycle.lastCreatureAttackTime;
+    RT_CHECK(F0884_ORCH_AdvanceOneTick_Compat(&f.world, &input, &result) == ORCH_OK);
+    RT_CHECK(f.world.gameTick == 103 && !f.world.pc34NativeTimelineFault &&
+             f.world.lifecycle.lastCreatureAttackTime == 102 && previousAttack != 102);
+    count = DM1_RuntimeEventReceiptsSince_Compat(&f.world, &cursor, receipts, 16, &dropped);
+    RT_CHECK(!dropped && count < 16);
+    for (size_t i = 0; i < count; ++i) {
+        const DM1RuntimeEventReceipt_Compat *receipt = &receipts[i];
+        if (receipt->kind != DM1_RUNTIME_EVENT_CREATURE_ATTACK) continue;
+        RT_CHECK(livingTarget && receipt->gameTick == 102 && receipt->groupIndex == 0 &&
+                 receipt->creatureIndex == 0 && receipt->creatureType == CREATURE_TYPE_SKELETON &&
+                 receipt->championIndex == 0 && receipt->fromX == 1 && receipt->fromY == 1 &&
+                 receipt->toX == 1 && receipt->toY == 0 && receipt->hpBefore == 200 &&
+                 receipt->hpAfter == -1 && receipt->damage >= 0 &&
+                 f.world.party.champions[0].hp.current == 200 - receipt->damage);
+        ++attacks;
+    }
+    RT_CHECK(attacks == (livingTarget ? 1 : 0));
+    RT_CHECK(f.world.partyIsResting == !livingTarget &&
+             f.world.lifecycle.rest.isResting == !livingTarget &&
+             rt_group_owners(&f, 0, 1, 1) == 1 && rt_ai_owners(&f) == 1 &&
+             f.world.pc34ActiveGroupSourceSlotValid[0] &&
+             f.rawGroups[5] == f.world.pc34ActiveGroupSourceSlot[0] &&
+             f.groups[0].cells == 255 && f.world.creatureAI[0].groupCells == 255);
+    puts(livingTarget ? "PASS native admitted centered Skeleton C38 living REST wake receipt" :
+                        "PASS native admitted centered Skeleton C38 empty target preserves REST");
+    return 1;
+}
+
 int main(void)
 {
-    return run_actual_native_attack_fanout() ? 0 : 1;
+    return run_actual_native_attack_fanout() &&
+           actual_centered_skeleton_rest_attack(1) &&
+           actual_centered_skeleton_rest_attack(0) ? 0 : 1;
 }
 #endif

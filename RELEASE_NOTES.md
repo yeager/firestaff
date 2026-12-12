@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- `DM1 native melee`: authenticate C04 byte5 as its actual ACTIVE source slot
+  and wake a living ordinary melee target before PARRY and hit calculation.
+  Three constructed cases pass, including empty-target REST preservation.
+  Giggler theft, derived dexterity/RNG and full native campaign remain open.
+
 - `DM1 native first Gold gate`: an original English DOS 3.4 run now verifies
   real Mummy combat/death, original key/lock use and first-gate passage with
   normal resources. Both champions survive to tick 699; native capacity 467

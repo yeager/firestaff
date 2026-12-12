@@ -1,3 +1,16 @@
+## Native melee follow-up (2026-12-12)
+
+The ACTIVE-slot admission and ordinary living-target REST ordering pass three
+constructed actual-dispatch cases. The first Map2 probe stopped at map1
+`(3,13,E)`, tick 2153: an attack timestamp did not prove a targeted attack or
+wake. With the corrected engine the unchanged oracle verifies an actual zero-damage
+Screamer attack waking the party at source tick 2151. The next stop is the
+first AND55 input check at tick 3883, map1 `(14,19,W)`: the queued input0
+signal has not changed raw/typed data `0x30` to `0x31` after its bounded wait.
+The other switch and door passage are NOT REACHED. Classify dispatch timing
+and ownership before another run; map2 remains unverified. Giggler F0193
+theft and F0311 derived dexterity/RNG remain separate open gaps.
+
 ## Campaign resource balance and remaining parity (2026-12-12)
 
 The assisted Hall-of-Champions route reaches authenticated END. An

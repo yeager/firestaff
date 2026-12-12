@@ -20008,10 +20008,35 @@ static int orch_apply_f0207_creature_attack_compat(
         targetAdmission.partyMapY = world->party.mapY;
         targetAdmission.creatureIndex = creatureIndex;
         targetAdmission.rng = &world->masterRng;
-        if (!dm1_v1_melee_target_admit_f0229_f0230_pc34(
-                &targetAdmission, &targetReceipt) || !targetReceipt.valid) {
-            return 1;
+        int targetAdmitted;
+        if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+            int owner;
+            /* F0183 publishes a real ACTIVE source slot, not a host row or
+             * packed Cells. Authenticate that actual floor/ACTIVE owner
+             * before selecting the native raw-union arm for F0229. */
+            if (world->pc34ActiveGroupSourceCount < 0 ||
+                world->pc34ActiveGroupSourceCount > DM1_PC34_ACTIVE_GROUP_CAPACITY ||
+                world->creatureAICount < 0 ||
+                world->creatureAICount > world->pc34ActiveGroupSourceCount ||
+                ev->mapIndex != world->partyMapIndex) return 1;
+            owner = orch_find_active_group_state_index_compat(world, ev->aux0);
+            if (owner < 0 ||
+                owner >= world->creatureAICount ||
+                !orch_c04_row_source_matches_pc34(world, ev->aux0) ||
+                !orch_c04_floor_owner_matches_pc34(world,
+                    orch_make_thing_ref_compat(THING_TYPE_GROUP, ev->aux0),
+                    ev->mapIndex, ev->mapX, ev->mapY) ||
+                !orch_c04_active_owner_matches_pc34(world, ev->aux0,
+                    ev->mapIndex, ev->mapX, ev->mapY) ||
+                world->pc34ActiveGroupSourceSlot[owner] >= world->pc34ActiveGroupSourceCount ||
+                world->creatureAI[owner].groupCells != group->cells) return 1;
+            targetAdmitted = dm1_v1_melee_target_admit_native_f0229_f0230_pc34(
+                &targetAdmission, world->pc34ActiveGroupSourceSlot[owner], &targetReceipt);
+        } else {
+            targetAdmitted = dm1_v1_melee_target_admit_f0229_f0230_pc34(
+                &targetAdmission, &targetReceipt);
         }
+        if (!targetAdmitted || !targetReceipt.valid) return 1;
 
         /* GROUP.C F0207 derives the party-facing target cell before it
          * branches between ranged and melee. */
@@ -20041,6 +20066,11 @@ static int orch_apply_f0207_creature_attack_compat(
             if (targetChampion < 0) return 1;
         }
 
+        /* F0230:1340-1347 rejects an invalid/dead champion before wake. */
+        if (targetChampion < 0 || targetChampion >= CHAMPION_MAX_PARTY ||
+            targetChampion >= world->party.championCount ||
+            !world->party.champions[targetChampion].present ||
+            world->party.champions[targetChampion].hp.current <= 0) return 1;
         memset(&attacker, 0, sizeof(attacker));
         memset(&defender, 0, sizeof(defender));
         memset(&combat, 0, sizeof(combat));
@@ -20052,6 +20082,16 @@ static int orch_apply_f0207_creature_attack_compat(
         sourceDamage.championIndex = targetChampion;
         sourceDamage.candidateOrdinal = runtimeContext
             ? runtimeContext->candidateChampionOrdinal : 0;
+        /* F0230:1346-1347 calls F0314 before PARRY and hit RNG, even
+         * when the subsequent attempt misses. Keep only a wake receipt;
+         * the post-PARRY defender snapshot must observe resting == 0. */
+        /* Giggler's original F0193 branch is not an F0230 wake owner. */
+        int wasResting = group->creatureType != DM1_CREATURE_TYPE_GIGGLER &&
+            (world->partyIsResting || world->lifecycle.rest.isResting);
+        if (wasResting) {
+            world->partyIsResting = 0;
+            world->lifecycle.rest.isResting = 0;
+        }
         /* PROJEXPL.C F0230 awards PARRY before its hit/damage work. A
          * real level-up affects this attack; F0304 excludes the candidate. */
         if (targetChampion + 1 != sourceDamage.candidateOrdinal &&
@@ -20066,6 +20106,8 @@ static int orch_apply_f0207_creature_attack_compat(
                 &sourceDamage, &postlude)) {
             return 0;
         }
+        /* Preserve the earlier source wake independently of hit/damage. */
+        combat.wakeFromRest |= wasResting;
         orch_writeback_cmd_attack_luck_compat(world, targetChampion, &defender);
         if (combat.wakeFromRest) {
             world->partyIsResting = 0;

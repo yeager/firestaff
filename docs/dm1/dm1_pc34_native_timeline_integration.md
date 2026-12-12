@@ -869,3 +869,42 @@ continuations. A failed insertion retains prior events, direction/aspect/RNG
 mutations and the unvisited suffix. No immediate champion attack is inferred.
 Unsupported terrain/semantic cases use the previous fallback; complete AI and
 ordinary native bootstrap remain open.
+
+## Native creature melee admission and REST wake
+
+Current-map native C38–C41 melee admission now compares raw C04 byte5 with the
+authenticated ACTIVE source slot. The typed Cells field continues to describe
+formation. The core validates the actual floor/ACTIVE owner, slot bounds and
+uniqueness, raw metadata and health before selecting this union arm. The
+existing compact admission API and receipt layout remain unchanged.
+
+For a valid living ordinary melee target, F0207 now clears both runtime REST
+flags before F0230 PARRY experience and the defender snapshot. This follows
+ReDMCSB PROJEXPL.C F0230:1340–1351 and preserves wake on a subsequent miss.
+Invalid/dead targets return before this wake, and the projectile path returns
+earlier. The new unconditional wake excludes Giggler.
+
+The same constructed test object fails baseline admission at the C38 attack
+receipt and passes all three corrected cases: existing fanout, living REST wake,
+and empty target preserving REST. Actual F0195 admission, native C37 dispatch
+and source-produced C38 are used. Only two runtime units and two focused test
+units were compiled against retained archives; all other archive members and
+baseline libraries remained unchanged. The three existing compact admission
+controls also pass on both engines with the same object; compact F0207 wake is
+not covered. No sanitizer or full-production rebuild was run.
+
+A subsequent local original-I34E run verifies a real Screamer C38 receipt at
+source tick 2151 and REST wake despite zero damage. With normal resources it
+continues through the Iron/Key Of B gates. It stops at tick 3883, map1
+`(14,19,W)`, at the first AND55 input check: the queued input0 signal has not
+changed raw/typed data `0x30` to `0x31` after the bounded dispatch wait; map2 is
+not reached. Exit 1 after 67.052626607 seconds, child reaped. Raw log SHA256
+`a189c80ba44fd9927a3e4c4a28247718977213e1760a91f56af518567cfa815e`. The
+unchanged route oracle remains under investigation. Dummy SDL and retained
+libraries were used; no full native campaign is claimed.
+
+Remaining limits: Giggler still follows the pre-existing generic melee pipeline
+rather than the original GROUP.C F0193 theft branch; this change does not
+establish Giggler theft/wake parity. F0311 derived dexterity and its three
+source RNG draws remain unresolved, so exact source damage and final RNG-stream
+parity are not claimed.

@@ -1,6 +1,7 @@
 #include "dm1_v1_melee_target_admission_pc34_compat.h"
 
 #include <string.h>
+#include "memory_tick_orchestrator_pc34_compat.h" /* source ACTIVE capacity */
 
 static uint32_t dm1_v1_melee_target_fnv1a_pc34(const unsigned char *bytes,
                                                 size_t byteCount)
@@ -15,9 +16,10 @@ static uint32_t dm1_v1_melee_target_fnv1a_pc34(const unsigned char *bytes,
     return hash;
 }
 
-int dm1_v1_melee_target_admit_f0229_f0230_pc34(
+static int dm1_v1_melee_target_admit_raw_arm_pc34(
     const DM1_MeleeTargetAdmissionInputPc34 *input,
-    DM1_MeleeTargetAdmissionReceiptPc34 *outReceipt)
+    DM1_MeleeTargetAdmissionReceiptPc34 *outReceipt,
+    int nativeActiveSlot, int nativeArm)
 {
     DM1_MeleeTargetAdmissionReceiptPc34 receipt;
     const unsigned char *raw;
@@ -30,7 +32,9 @@ int dm1_v1_melee_target_admit_f0229_f0230_pc34(
         "ReDMCSB PROJEXPL.C F0229:1284-1305/F0230:1325-1402; "
         "GROUP.C F0207 C38-C41; DEFS.H C04/C29-C41";
     *outReceipt = receipt;
-    if (!input || !input->things || !input->things->loaded ||
+    if ((nativeArm && (nativeActiveSlot < 0 ||
+                       nativeActiveSlot >= DM1_PC34_ACTIVE_GROUP_CAPACITY)) ||
+        !input || !input->things || !input->things->loaded ||
         !input->group || !input->activeGroup || !input->event || !input->rng ||
         input->groupIndex < 0 || input->groupIndex >= input->things->groupCount ||
         input->things->thingCounts[THING_TYPE_GROUP] != input->things->groupCount ||
@@ -57,7 +61,8 @@ int dm1_v1_melee_target_admit_f0229_f0230_pc34(
             input->group->next ||
         (unsigned short)(raw[2] | ((unsigned short)raw[3] << 8)) !=
             input->group->slot ||
-        raw[4] != input->group->creatureType || raw[5] != input->group->cells ||
+        raw[4] != input->group->creatureType ||
+        raw[5] != (nativeArm ? nativeActiveSlot : input->group->cells) ||
         (raw[15] & 3u) != (input->group->direction & 3u)) {
         return 1;
     }
@@ -89,4 +94,19 @@ int dm1_v1_melee_target_admit_f0229_f0230_pc34(
     receipt.targetMapY = input->partyMapY;
     *outReceipt = receipt;
     return 1;
+}
+
+int dm1_v1_melee_target_admit_f0229_f0230_pc34(
+    const DM1_MeleeTargetAdmissionInputPc34 *input,
+    DM1_MeleeTargetAdmissionReceiptPc34 *outReceipt)
+{
+    return dm1_v1_melee_target_admit_raw_arm_pc34(input, outReceipt, 0, 0);
+}
+
+int dm1_v1_melee_target_admit_native_f0229_f0230_pc34(
+    const DM1_MeleeTargetAdmissionInputPc34 *input, int activeSourceSlot,
+    DM1_MeleeTargetAdmissionReceiptPc34 *outReceipt)
+{
+    return dm1_v1_melee_target_admit_raw_arm_pc34(
+        input, outReceipt, activeSourceSlot, 1);
 }

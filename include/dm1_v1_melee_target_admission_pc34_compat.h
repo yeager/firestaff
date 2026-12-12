@@ -42,6 +42,13 @@ int dm1_v1_melee_target_admit_f0229_f0230_pc34(
     const DM1_MeleeTargetAdmissionInputPc34 *input,
     DM1_MeleeTargetAdmissionReceiptPc34 *outReceipt);
 
+/* Native current-map arm only: caller has authenticated the actual unique
+ * floor/ACTIVE owner and its source slot. This retains the real raw5 guard;
+ * packed typed formation and the existing Input/Receipt ABI are unchanged. */
+int dm1_v1_melee_target_admit_native_f0229_f0230_pc34(
+    const DM1_MeleeTargetAdmissionInputPc34 *input, int activeSourceSlot,
+    DM1_MeleeTargetAdmissionReceiptPc34 *outReceipt);
+
 #ifdef __cplusplus
 }
 #endif
