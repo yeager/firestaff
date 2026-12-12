@@ -1,3 +1,18 @@
+## PC34 NW pursuit key-drop recheck (2026-12-12)
+
+The NW Vexirk continuation now rechecks its existing original-key drop
+predicate after pursuit. Pursuit may perform real route combat and correctly
+return false when the carrier no longer has a location. The caller previously
+treated that result as failure before observing the completed key drop.
+
+An original-data assisted replay observed the retired carrier with no physical,
+AI or reaction owner and its unchanged original Skeleton Key on map8 `(1,6)`
+with exactly one floor and total owner. The public entry compiles and links
+with only this header changed; the generic pursuit and final floor/unique-owner
+requirements are unchanged. The replay continued to map9 Zoooom and stopped
+at its fixed timed crossing. Full public replay, normal resources and END
+remain open. See the [evidence and scope](docs/dm1/dm1_pc34_nw_pursuit_key_drop.md).
+
 ## PC34 map5 campaign-test boundaries (2026-12-12)
 
 The return from the northern grave now replans against the living Skeleton44

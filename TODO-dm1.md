@@ -1,15 +1,18 @@
 ## Fresh campaign replay and resource balance (2026-12-12)
 
 Complete the current Hall-of-Champions-to-END replay and normal-resource
-verification. The latest separate assisted controller reaches map8, then
-stops at the NW Vexirk key-drop guard after pursuit combat retires the
-carrier. Observe the actual original Skeleton Key floor owner before
-accepting that outcome; zero creature HP alone is insufficient.
+verification. The latest separate assisted controller verifies the NW Vexirk's
+original Skeleton Key drop and continues to map9 Zoooom. Its fixed timed
+crossing stops with feet wounds and exhausted party stamina: the real movement
+gate delays the next input beyond the assumed teleporter phase. Verify actual
+recovery or phase-aware navigation without editing wounds, poses or timers.
 
 The two public map5 test corrections have original-data assisted suffix
 witnesses and an independent public-entry compile/link check. They do not
 publish or verify the larger experimental controller, CALM/REST branches or
-resource assists. See the [verification boundary](docs/dm1/dm1_pc34_map5_live_retry_and_stair_boundary.md).
+resource assists. The separate public NW recheck also retains the original
+floor and unique-key owner requirements. See the [map5 verification boundary](docs/dm1/dm1_pc34_map5_live_retry_and_stair_boundary.md)
+and [NW key evidence](docs/dm1/dm1_pc34_nw_pursuit_key_drop.md).
 
 ## Native sensor continuation gaps (2026-12-12)
 

@@ -21,6 +21,41 @@ static int dm1fd_campaign_nw_key_already_dropped(M11_GameViewState *s)
         key_owner_count(s, 0x284b) == 1;
 }
 
+/* Read-only lifetime/drop diagnostics. Never invoke live AI visibility or
+ * manufacture a source key when ordinary route combat retires its owner. */
+static void dm1fd_nw_drop_diagnostic(M11_GameViewState *s,const char *phase,int pursueResult,int killResult)
+{
+    const struct DungeonGroup_Compat *g=&s->world.things->groups[74];
+    const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+74*16;
+    const struct DungeonJunk_Compat *key=&s->world.things->junks[75];
+    const unsigned char *keyRaw=s->world.things->rawThingData[THING_TYPE_JUNK]+75*4;
+    int gx=-1,gy=-1,fx=-1,fy=-1,active=0,pending=0;unsigned cells=0;
+    int groupMap=locate_group(s,74,&gx,&gy,&cells);
+    int floor=find_floor_thing(s,8,0x284b,&fx,&fy);
+    for(int i=0;i<s->world.creatureAICount;i++)
+        active+=s->world.creatureAI[i].groupMapIndex==8&&s->world.creatureAI[i].reserved0==74;
+    for(int i=0;i<s->world.timeline.count;i++) {
+        const struct TimelineEvent_Compat *e=&s->world.timeline.events[i];
+        if(e->kind==TIMELINE_EVENT_CREATURE_REACTION&&e->mapIndex==8&&e->aux0==74) {
+            ++pending;
+            fprintf(stderr,"NW_DROP actual pending phase%s kind%d due%u map%d:%d,%d cell%d aux%d/%d/%d/%d/%d T%u\n",
+                phase,e->kind,e->fireAtTick,e->mapIndex,e->mapX,e->mapY,e->cell,
+                e->aux0,e->aux1,e->aux2,e->aux3,e->aux4,s->world.gameTick);
+        }
+    }
+    fprintf(stderr,"NW_DROP actual phase%s pursue%d kill%d party%d:%d,%d,d%d group74 map%d:%d,%d type%u count%u HP%u/%u/%u/%u Next%04x Slot%04x cells%02x physicalOwners%d AIowners%d reactions%d raw16",
+        phase,pursueResult,killResult,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,
+        s->world.party.direction,groupMap,gx,gy,(unsigned)g->creatureType,(unsigned)g->count,
+        g->health[0],g->health[1],g->health[2],g->health[3],g->next,g->slot,cells,
+        key_owner_count(s,0x104a),active,pending);
+    for(int i=0;i<16;i++)fprintf(stderr,"%02x",raw[i]);
+    fprintf(stderr," key284b raw4%02x%02x%02x%02x rawNext%04x typedNext%04x rawSubtype%u typedSubtype%u objectSubtype%d payload%04x floor8%d at%d,%d physicalOwners%d allOwners%d droppedPredicate%d T%u\n",
+        keyRaw[0],keyRaw[1],keyRaw[2],keyRaw[3],dm1topaz_word(keyRaw),key->next,
+        dm1topaz_word(keyRaw+2)&127u,(unsigned)key->type,
+        dm1_v1_dungeon_get_object_subtype_pc34(s->world.things,0x284b),dm1topaz_word(keyRaw+2),
+        floor,fx,fy,key_owner_count(s,0x284b),dm1cavern_owners(s,0x284b),
+        dm1fd_campaign_nw_key_already_dropped(s),s->world.gameTick);
+}
 static int dm1fd_campaign_gem_return_to_ra_stair(
     M11_GameViewState *s, unsigned char *fb, unsigned short greenGem,
     unsigned short *outRaKey)
@@ -895,9 +930,22 @@ GEM_TO_RA_KILL_FIREBALL(72),
               s->world.things->groups[74].health[0] > 0) ||
              nwKeyDroppedDuringEntry || dm1fd_campaign_nw_key_already_dropped(s)),
         "ordinary movement enters the NW chamber without editing the original Vexirk health or position");
-    GEM_TO_RA_REQUIRE((nwKeyDroppedDuringEntry || dm1fd_campaign_nw_key_already_dropped(s) ||
-            (dm1fd_pursue_group_with_test_refill(s, 8, 74) &&
-             GEM_TO_RA_KILL_FIREBALL(74))) &&
+    int nwNativeCombatOrDrop=nwKeyDroppedDuringEntry||dm1fd_campaign_nw_key_already_dropped(s);
+    dm1fd_nw_drop_diagnostic(s,"before-pursuit",-1,-1);
+    if(!nwNativeCombatOrDrop) {
+        int pursued=dm1fd_pursue_group_with_test_refill(s,8,74);
+        /* Pursuit can execute real route combat. Requery its original drop
+         * BEFORE treating a retired target's pursuit result as failure. */
+        int droppedAfterPursuit=dm1fd_campaign_nw_key_already_dropped(s);
+        dm1fd_nw_drop_diagnostic(s,"after-pursuit",pursued,-1);
+        if(droppedAfterPursuit)nwNativeCombatOrDrop=1;
+        else {
+            int killed=pursued&&GEM_TO_RA_KILL_FIREBALL(74);
+            dm1fd_nw_drop_diagnostic(s,"after-kill",pursued,killed);
+            nwNativeCombatOrDrop=killed;
+        }
+    }
+    GEM_TO_RA_REQUIRE(nwNativeCombatOrDrop&&
             find_floor_thing(s, 8, 0x284b, NULL, NULL) &&
             key_owner_count(s, 0x284b) == 1,
         "native Lo Ful Ir defeats the live key-bearing NW Vexirk and drops the original Skeleton Key once");

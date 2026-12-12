@@ -35,8 +35,8 @@ unpublished controller prefix and explicit test resource assistance.
   were map6 `(25,25,N)`, `partyMapIndex=6`, `newPartyMapIndex=-1`. Rotation and
   the owner census of five living map6 groups passed.
 - That replay continued through map7 into map8 and exited 1 at T40781 in the
-  NW Vexirk key-drop guard. It was not an END pass. The original key drop after
-  pursuit combat remains unverified.
+  NW Vexirk key-drop guard. It was not an END pass. A later replay
+  [observed that original key drop](dm1_pc34_nw_pursuit_key_drop.md).
 
 The assisted replay executable SHA256 was
 `87ae633c19644077b127cc394575bd40350111b655968da40520c66dda62e845`.
