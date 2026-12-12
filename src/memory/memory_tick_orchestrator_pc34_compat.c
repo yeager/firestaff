@@ -18,6 +18,7 @@
 #include "dm1_pc34_c70_native_timeline.h"
 #include "dm1_pc34_c71_native_timeline.h"
 #include "dm1_pc34_c75_native_timeline.h"
+#include "dm1_pc34_c77_c79_native_timeline.h"
 #include "dm1_pc34_c72_native_timeline.h"
 #include "dm1_pc34_c73_c74_native_timeline.h"
 #include "dm1_pc34_c13_native_pc34_compat.h"
@@ -331,6 +332,34 @@ static int orch_c65_binding_matches_pc34(const struct DM1_Event_V1* source,
         source->b_mapX == event->mapX && source->b_mapY == event->mapY;
 }
 
+/* MENU.C F0403/F0412 and TIMELINE.C:1985-2000. B.Defense is signed
+ * WORD for C77/78; C79 owns neither B nor C. Fresh unused bytes are zero
+ * port policy, never a claim about original uninitialized stack contents. */
+static int orch_c77_c79_binding_pc34(const struct DM1_Event_V1* source,
+    const struct TimelineEvent_Compat* payload)
+{
+    int defense;
+    if(!source || !payload || source->type<DM1_EVENT_SPELLSHIELD ||
+       source->type>DM1_EVENT_FOOTPRINTS || source->priority!=0)return 0;
+    defense=source->type==DM1_EVENT_FOOTPRINTS?0:
+        (int)(int16_t)(source->b_mapX|((unsigned)source->b_mapY<<8));
+    return payload->kind==TIMELINE_EVENT_STATUS_TIMEOUT &&
+        payload->aux0==source->type && payload->aux2==source->type &&
+        payload->aux1==defense && !payload->aux3 && !payload->aux4 &&
+        !payload->mapX && !payload->mapY && !payload->cell &&
+        payload->mapIndex==DM1_MAP_TIME_MAP(source->map_time) &&
+        payload->fireAtTick==DM1_MAP_TIME_TIME(source->map_time);
+}
+static int orch_c77_c79_world_pc34(const struct GameWorld_Compat* world)
+{
+    return world && world->magic.spellShieldDefense>=-32768 && world->magic.spellShieldDefense<=32767 &&
+        world->magic.fireShieldDefense>=-32768 && world->magic.fireShieldDefense<=32767 &&
+        world->lifecycle.status.partySpellShieldDefense==world->magic.spellShieldDefense &&
+        world->lifecycle.status.partyFireShieldDefense==world->magic.fireShieldDefense &&
+        world->magic.event79CountFootprints>=0 && world->magic.event79CountFootprints<=255 &&
+        world->lifecycle.status.footprintsCount==world->magic.event79CountFootprints;
+}
+
 static int orch_native_door_square_queue_bindings_pc34(const struct TimelineQueue_Compat* queue)
 {
     if (!queue) return 0;
@@ -340,6 +369,11 @@ static int orch_native_door_square_queue_bindings_pc34(const struct TimelineQueu
         const struct DM1_Event_V1* source = &queue->nativePool.events[slot];
         const struct TimelineEvent_Compat* payload = &queue->events[slot];
         if (source->type == DM1_EVENT_NONE) continue;
+        if (((source->type>=DM1_EVENT_SPELLSHIELD && source->type<=DM1_EVENT_FOOTPRINTS) ||
+             (payload->kind==TIMELINE_EVENT_STATUS_TIMEOUT &&
+              ((payload->aux0>=DM1_EVENT_SPELLSHIELD && payload->aux0<=DM1_EVENT_FOOTPRINTS) ||
+               (payload->aux2>=DM1_EVENT_SPELLSHIELD && payload->aux2<=DM1_EVENT_FOOTPRINTS)))) &&
+            !orch_c77_c79_binding_pc34(source,payload))return 0;
         if ((source->type == DM1_EVENT_MOVE_GROUP_SILENT ||
              source->type == DM1_EVENT_MOVE_GROUP_AUDIBLE ||
              payload->kind == TIMELINE_EVENT_MOVE_GROUP_SILENT ||
@@ -383,6 +417,7 @@ static int orch_native_door_square_queue_bindings_pc34(const struct TimelineQueu
 static int orch_native_door_square_bindings_pc34(const struct GameWorld_Compat* world)
 {
     if(!world||!orch_native_door_square_queue_bindings_pc34(&world->timeline))return 0;
+    if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&!orch_c77_c79_world_pc34(world))return 0;
     if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
        !orch_c60_world_bindings_pc34(world))return 0;
     if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&!DM1_PC34_C71WorldMatches(world))return 0;
@@ -3325,6 +3360,8 @@ static void orch_mirror_other_spell_lifecycle_status_pc34_compat(
             break;
     }
 }
+
+static int orch_c79_create_footprints_pc34(struct GameWorld_Compat*,int);
 
 int F0888_ORCH_GetChampionF0303SkillLevel_Compat(
     const struct GameWorld_Compat* world,
@@ -11057,6 +11094,61 @@ static void orch_compact_active_group_after_f0190_killed_some_compat(
     }
     /* F0184/F0148 expose only creature zero in raw GROUP.Direction. */
     group->direction = (unsigned char)(ai->groupDirection & 0x03);
+}
+
+/* GROUP.C F0190:892-904 publishes F0146/F0148 and shifted ACTIVE
+ * aspects after a real partial death. GROUP.Direction remains its stored
+ * arm; native packed directions belong to pc34ActiveGroupDirections. */
+static int orch_publish_native_player_partial_f0190_pc34(
+    struct GameWorld_Compat* world,int groupIndex,int map,int x,int y,
+    int killed,int originalCount,unsigned priorCells)
+{
+    struct DungeonGroup_Compat* group;
+    struct CreatureAIState_Compat* active;
+    unsigned cells,directions;
+    int owner,slot;
+    if(!world || !F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) ||
+       world->pc34NativeTimelineFault || !world->things || !world->things->groups ||
+       groupIndex<0 || groupIndex>=world->things->groupCount ||
+       originalCount<1 || originalCount>3 || killed<0 || killed>originalCount ||
+       world->creatureAICount<0 || world->creatureAICount>GAMEWORLD_CREATURE_AI_CAPACITY ||
+       world->pc34ActiveGroupSourceCount<0 || world->pc34ActiveGroupSourceCount>DM1_PC34_ACTIVE_GROUP_CAPACITY ||
+       map!=world->partyMapIndex ||
+       !F0890b_ORCH_AdmitF0231ReactionSource_Compat(world,groupIndex,map,x,y))return 0;
+    group=&world->things->groups[groupIndex];
+    owner=orch_find_active_group_state_index_compat(world,groupIndex);
+    if(owner<0 || owner>=world->pc34ActiveGroupSourceCount ||
+       world->pc34ActiveGroupSourceSlotValid[owner]!=1 || group->count!=originalCount-1)return 0;
+    slot=world->pc34ActiveGroupSourceSlot[owner];active=&world->creatureAI[owner];
+    directions=world->pc34ActiveGroupDirections[owner];
+    if(slot<0 || slot>=DM1_PC34_ACTIVE_GROUP_CAPACITY ||
+       world->things->rawThingData[4][16*groupIndex+5]!=slot ||
+       active->groupMapIndex!=map || active->groupMapX!=x || active->groupMapY!=y ||
+       active->creatureType!=group->creatureType || priorCells>255 ||
+       active->groupCells!=(int)priorCells ||
+       active->groupDirection!=(int)(directions&3) ||
+       !world->pc34ActiveGroupHistory[owner].valid ||
+       world->pc34ActiveGroupHistory[owner].groupThingIndex!=groupIndex)return 0;
+    for(int other=0;other<world->creatureAICount;other++)if(other!=owner &&
+        (world->creatureAI[other].reserved0==groupIndex ||
+         (world->pc34ActiveGroupSourceSlotValid[other] && world->pc34ActiveGroupSourceSlot[other]==slot)))return 0;
+    /* Authenticate the exact typed mutation already performed by F0738,
+     * using this existing ACTIVE allocation's prior source formation. */
+    cells=priorCells;
+    for(int i=killed;i<originalCount;i++)
+        cells=(cells&~(3u<<(2*i)))|(((cells>>(2*(i+1)))&3u)<<(2*i));
+    cells&=0x3fu;
+    if(cells!=group->cells)return 0;
+    for(int i=killed;i<originalCount;i++) {
+        directions=(directions&~(3u<<(2*i)))|(((directions>>(2*(i+1)))&3u)<<(2*i));
+        active->aspect[i]=active->aspect[i+1];
+    }
+    /* LAST killed lane has an empty shift loop, but still publishes the
+     * original masked formation. Never return before the F0146 edge. */
+    active->groupCells=(int)cells;
+    world->pc34ActiveGroupDirections[owner]=(uint8_t)directions;
+    active->groupDirection=(int)(directions&3u);
+    return 1;
 }
 
 static int orch_maybe_attach_projectile_weapon_to_group_slot_compat(
@@ -22366,6 +22458,7 @@ static int orch_apply_player_input_internal(
                     aftermathIn.currentTick = world->gameTick;
                     aftermathIn.fallbackCombatOutcome = combatResult.outcome;
                     if (runtimeApplyPlan.shouldApplyGroupDamage) {
+                        unsigned originalGroupCells=world->things->groups[groupIndex].cells;
                         memset(&groupDamageResult, 0, sizeof(groupDamageResult));
                         groupDamageResult.outcome =
                             runtimeApplyPlan.groupDamageFallbackOutcome;
@@ -22401,6 +22494,13 @@ static int orch_apply_player_input_internal(
                                     &aftermathApplyPlan
                                         .mutationDispatchPlan, result, nativeMeleePc34);
                             if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeTimelineFault)return 0;
+                        }
+                        if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+                           damageApplyPlan.outcome==COMBAT_OUTCOME_KILLED_SOME_CREATURES &&
+                           !orch_publish_native_player_partial_f0190_pc34(world,groupIndex,
+                                aftermathIn.targetMapIndex,aftermathIn.targetMapX,aftermathIn.targetMapY,
+                                creatureIndex,originalGroupCount,originalGroupCells)) {
+                            world->pc34NativeTimelineFault=1;return 0;
                         }
                         if (killedAllAfterplay.shouldPresentSourceSmoke) {
                             (void)orch_create_explosion_with_fallback_compat(
@@ -22872,18 +22972,25 @@ cmd_attack_legacy_marker:
                     world, champIdx);
             }
 
-            /* Native C71 owns one unsigned source byte, not two generic
-             * int/uint16 counters. Its producer publishes the actual event. */
+            /* Native status families own source byte/WORD state and their
+             * actual EVENT. Generic effect mirroring would apply them twice. */
             int nativeOtherType=F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
                 effect.spellKind==C3_SPELL_KIND_OTHER_COMPAT?effect.spellType:-1;
             int nativeSourceStatus=nativeOtherType==C3_SPELL_TYPE_OTHER_INVISIBILITY_COMPAT||
-                nativeOtherType==C2_SPELL_TYPE_OTHER_THIEVES_EYE_COMPAT||nativeOtherType==C4_SPELL_TYPE_OTHER_PARTY_SHIELD_COMPAT;
+                nativeOtherType==C2_SPELL_TYPE_OTHER_THIEVES_EYE_COMPAT||nativeOtherType==C4_SPELL_TYPE_OTHER_PARTY_SHIELD_COMPAT||
+                nativeOtherType==C6_SPELL_TYPE_OTHER_FOOTPRINTS_COMPAT||nativeOtherType==C8_SPELL_TYPE_OTHER_FIRESHIELD_COMPAT;
             if(nativeOtherType==C3_SPELL_TYPE_OTHER_INVISIBILITY_COMPAT) {
                 if(!DM1_PC34_C71CreateInvisibility(world,effect.powerOrdinal,result))return 0;
             }else if(nativeOtherType==C2_SPELL_TYPE_OTHER_THIEVES_EYE_COMPAT) {
                 if(!DM1_PC34_C73CreateSpell(world,effect.powerOrdinal))return 0;
             }else if(nativeOtherType==C4_SPELL_TYPE_OTHER_PARTY_SHIELD_COMPAT) {
                 if(!DM1_PC34_C74CreateShield(world,effect.powerOrdinal,result))return 0;
+            }else if(nativeOtherType==C6_SPELL_TYPE_OTHER_FOOTPRINTS_COMPAT) {
+                if(!orch_c79_create_footprints_pc34(world,effect.powerOrdinal))return 0;
+            }else if(nativeOtherType==C8_SPELL_TYPE_OTHER_FIRESHIELD_COMPAT) {
+                int successful;
+                if(effect.durationTicks<0 || effect.durationTicks>65535 ||
+                   !DM1_PC34_C77C78CreateShield(world,champIdx,0,(uint16_t)effect.durationTicks,0,&successful))return 0;
             }else F0760_MAGIC_ApplyStateDelta_Compat(&effect,&world->magic);
             if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
                 effect.followupEventKind==TIMELINE_EVENT_MAGIC_LIGHT_DECAY) {
@@ -23010,6 +23117,84 @@ int DM1_PC34_C75CancelChampion(struct GameWorld_Compat* world, int champion)
     world->lifecycle.champions[champion].poisonEventCount = 0;
     orch_refresh_native_poison_marker_compat(world, champion);
     return 1;
+}
+
+/* New native family publication never rebases unrelated physical C14 slots. */
+static int orch_c77_c79_schedule_pc34(struct GameWorld_Compat* world,int type,
+    int defense,unsigned ticks)
+{
+    struct DM1_Event_V1 source={0};
+    struct TimelineEvent_Compat payload={0};
+    struct TimelineQueue_Compat staged;
+    int physical;
+    if(type<DM1_EVENT_SPELLSHIELD || type>DM1_EVENT_FOOTPRINTS ||
+       !world->dungeon || !world->dungeon->loaded || !world->dungeon->maps ||
+       world->partyMapIndex<0 || world->partyMapIndex>=world->dungeon->header.mapCount ||
+       world->partyMapIndex>255 || world->gameTick>0xffffffu || ticks>0xffffffu-world->gameTick)return 0;
+    source.type=(unsigned char)type;source.map_time=DM1_MAP_TIME_MAKE(world->partyMapIndex,world->gameTick+ticks);
+    if(type!=DM1_EVENT_FOOTPRINTS) {
+        source.b_mapX=(unsigned char)defense;source.b_mapY=(unsigned char)((unsigned)defense>>8);
+    }
+    payload.kind=TIMELINE_EVENT_STATUS_TIMEOUT;payload.fireAtTick=DM1_MAP_TIME_TIME(source.map_time);
+    payload.mapIndex=world->partyMapIndex;payload.aux0=payload.aux2=type;payload.aux1=defense;
+    staged=world->timeline;
+    return orch_c77_c79_binding_pc34(&source,&payload) &&
+        F0733_TIMELINE_NativeSchedule_Compat(&staged,&source,&payload,&physical) &&
+        F0890j_ORCH_CommitNonProjectileTimeline_Compat(world,&staged);
+}
+int DM1_PC34_C77C78CreateShield(struct GameWorld_Compat* world,int champion,
+    int spellShield,uint16_t ticks,int useMana,int* successful)
+{
+    int* field;
+    int after,defense;
+    unsigned mana;
+    if(successful)*successful=0;
+    if(!world)return 0;
+    if(!successful || (spellShield!=0 && spellShield!=1) || (useMana!=0 && useMana!=1) ||
+       !F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) || world->pc34NativeTimelineFault ||
+       !orch_native_door_square_bindings_pc34(world) || champion<0 ||
+       champion>=world->party.championCount || champion>=CHAMPION_MAX_PARTY ||
+       !world->party.champions[champion].present)goto fault;
+    *successful=1;
+    mana=world->party.champions[champion].mana.current;
+    /* MENU.C F0403:1080-1097: zero mana returns before any event;
+     * partial nonzero mana halves WORD ticks but still publishes defense. */
+    if(useMana) {
+        if(!mana){*successful=0;return 1;}
+        if(mana<4){ticks>>=1;mana=0;*successful=0;}else mana-=4;
+        world->party.champions[champion].mana.current=(uint16_t)mana;
+    }
+    field=spellShield?&world->magic.spellShieldDefense:&world->magic.fireShieldDefense;
+    defense=ticks>>5;if(*field>50)defense>>=2;
+    if(!DM1_PC34_C72Subtract(*field,-defense,&after))goto fault;
+    *field=after;
+    if(spellShield)world->lifecycle.status.partySpellShieldDefense=(int16_t)after;
+    else world->lifecycle.status.partyFireShieldDefense=(int16_t)after;
+    /* Source defense/mana are already paid before the F0238/F0019 cut. */
+    if(!orch_c77_c79_schedule_pc34(world,spellShield?DM1_EVENT_SPELLSHIELD:DM1_EVENT_FIRESHIELD,
+            defense,ticks))goto fault;
+    return 1;
+fault:
+    world->pc34NativeTimelineFault=1;return 0;
+}
+static int orch_c79_create_footprints_pc34(struct GameWorld_Compat* world,int ordinal)
+{
+    unsigned power;
+    if(!world)return 0;
+    if(!F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) || world->pc34NativeTimelineFault ||
+       !orch_native_door_square_bindings_pc34(world) || ordinal<1 || ordinal>6 ||
+       world->magic.scentCount<0 || world->magic.scentCount>255)goto fault;
+    power=(unsigned)(ordinal+1)<<2;
+    /* MENU.C F0412:1979-1994: one byte, then scent window, then EVENT. */
+    world->magic.event79CountFootprints=(world->magic.event79CountFootprints+1)&255;
+    world->lifecycle.status.footprintsCount=(uint16_t)world->magic.event79CountFootprints;
+    world->magic.magicFootprintsActive=world->magic.event79CountFootprints!=0;
+    world->magic.firstScentIndex=world->magic.scentCount;
+    world->magic.lastScentIndex=ordinal<3?world->magic.firstScentIndex:0;
+    if(!orch_c77_c79_schedule_pc34(world,DM1_EVENT_FOOTPRINTS,0,power*power))goto fault;
+    return 1;
+fault:
+    world->pc34NativeTimelineFault=1;return 0;
 }
 
 int F0322_ORCH_PoisonChampionWithContext_Compat(
@@ -23653,6 +23838,25 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                  * lockstep without interpreting C as another payload. */
                 world->magic.partyShieldDefense -= (int16_t)ev.aux1;
                 world->lifecycle.status.partyShieldDefense -= (int16_t)ev.aux1;
+                break;
+            }
+            if(native && source.type>=DM1_EVENT_SPELLSHIELD && source.type<=DM1_EVENT_FOOTPRINTS) {
+                handlerSucceeded=orch_c77_c79_world_pc34(world)&&orch_c77_c79_binding_pc34(&source,&ev);
+                if(!handlerSucceeded)break;
+                if(source.type==DM1_EVENT_FOOTPRINTS) {
+                    world->magic.event79CountFootprints=(world->magic.event79CountFootprints+255)&255;
+                    world->lifecycle.status.footprintsCount=(uint16_t)world->magic.event79CountFootprints;
+                    world->magic.magicFootprintsActive=world->magic.event79CountFootprints!=0;
+                }else {
+                    int after;
+                    int* field=source.type==DM1_EVENT_SPELLSHIELD?
+                        &world->magic.spellShieldDefense:&world->magic.fireShieldDefense;
+                    handlerSucceeded=DM1_PC34_C72Subtract(*field,ev.aux1,&after);
+                    if(!handlerSucceeded)break;
+                    *field=after;
+                    if(source.type==DM1_EVENT_SPELLSHIELD)world->lifecycle.status.partySpellShieldDefense=(int16_t)after;
+                    else world->lifecycle.status.partyFireShieldDefense=(int16_t)after;
+                }
                 break;
             }
             if (ev.aux0 == DM1_EVENT_SPELLSHIELD &&

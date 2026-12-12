@@ -312,6 +312,12 @@ jobs:
           system_path="$(cygpath -u "$SYSTEMROOT")/System32"
           PATH="$system_path" "$stage/firestaff.exe" --help
 
+      - name: Run required native C77 C78 C79 status integration
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^m11_dm1_native_c77_c79_pc34_compat$'
+
       - name: Run required native C65 generator integration
         if: matrix.full_ctest
         run: >-

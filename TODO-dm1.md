@@ -1,29 +1,27 @@
-## Continue native traversal beyond map2 (2026-12-12)
+## Current native campaign verification (2026-12-12)
 
-The explicit assisted native probe reaches map2 `(1,30,E)`, tick6741, with
-three living champions and a valid native census. Continue map/puzzle/event
-coverage with the approved temporary assists; do not optimize the normal
-combat bot. Batch remaining sparse-slot/C14/C04 reader conversions and audit
-reachable legacy-only producers before the next broad route. Full native END
-and normal-resource completion remain unverified. Earlier normal failures
-below are historical and do not invalidate this explicitly assisted result.
+The published map2 result was recorded on c538, before surviving player attacks
+started producing their source C31 reactions. Preserve it as snapshot evidence.
+The current unpublished full assisted profile activates HP support after the
+original first/second recruitment assertions. It clears Mummy, WUUF/Vi,
+Topaz/Emerald/Iron and the three-pad puzzle, then stops at tick2740 when one
+Screamer dies in a four-member group. All three champions remain alive.
 
-## Native event-family follow-up (2026-12-12)
+A short real-input component reproduces typed formation B1-to-2D while ACTIVE
+retains B1; the actual next C31 is popped and faults at tick109. Source F0190
+publication is corrected and passes middle/LAST partial-death controls plus
+the two existing survivor/freeze cases. Complete the other known native
+packed/scalar direction corrections before the next original-media traversal.
+Keep source ownership, real item/puzzle checks and unused HP lanes intact.
+The source audit also finds packed/scalar projection gaps at F0183 startup,
+F0205 turns and teleporter rotation; verify those alongside projectile/F0191.
 
-The first full-profile run on the combined event-family runtime stops in the
-first Mummy fight at tick638: CHANI dies before the post-WUUF assist boundary.
-Native backend1/fault0; the child exits1 and is reaped. Move the FULL-only
-resource-assist boundary before that fight, after original champion checks,
-and retain the original normal-resource path and strict gameplay oracles.
-
-C60/C61, surviving player-melee C31, C65 and C75/F0323 now pass five focused
-targets. Continue the broad assisted native campaign with the prepared sparse
-reader batch. The prior map2 proof predates these runtime changes; verify the
-new route before extending its gameplay claim. Add missing C60 full-pool/
-off-map, earlier C65 wander-failure, poison death-cleanup and C31 all-killed/
-full-pool/Archenemy controls when addressing those paths. Native C77/C78/C79
-shield/footprints publication still has source-confirmed gaps. Default startup,
-normal resources and full native completion remain open.
+Native C77/C78/C79 shield/footprints publication and expiry pass nine
+constructed cases, including payment, WORD/byte wrap and full-queue prefixes.
+Exact redraw timing and broader scent-window cases remain open. The pit
+partial-death transport path still needs its separate source publication and
+unused-HP correction. Do not equate any of these components with a full native
+campaign. Default startup and normal-resource completion remain open.
 
 ## Combat and resource follow-up (2026-12-12)
 

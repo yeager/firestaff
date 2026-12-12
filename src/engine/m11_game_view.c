@@ -7,6 +7,7 @@
 #include "csb_v1_amiga_english_programs.h"
 #include "m11_game_view.h"
 #include "dm1_pc34_c75_native_timeline.h"
+#include "dm1_pc34_c77_c79_native_timeline.h"
 #include "memory_graphics_dat_state_pc34_compat.h"
 #include "memory_graphics_dat_select_pc34_compat.h"
 #include "memory_graphics_dat_pc34_compat.h"
@@ -27141,6 +27142,10 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
         if(spell.type==C3_SPELL_TYPE_OTHER_INVISIBILITY_COMPAT&&
             (!m11_native_f0224_profile_admit(state)||
              !DM1_PC34_C71CanCast(&state->world,ordinal,casterIndex,spell.disabledTicks))) {
+            state->world.pc34NativeTimelineFault=1;return 0;
+        }
+        if((spell.type==C6_SPELL_TYPE_OTHER_FOOTPRINTS_COMPAT ||
+            spell.type==C8_SPELL_TYPE_OTHER_FIRESHIELD_COMPAT) && !m11_native_f0224_profile_admit(state)) {
             state->world.pc34NativeTimelineFault=1;return 0;
         }
         if(DM1_PC34_C70SpellParameters(spell.type,ordinal,&power,&ticks)&&
@@ -67357,6 +67362,15 @@ static int m11_apply_party_shield_f0403(M11_GameViewState* state,
     if (championIndex >= state->world.party.championCount) return 0;
     champion = &state->world.party.champions[championIndex];
     if (!champion->present) return 0;
+    if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+        int successful;
+        if(!m11_native_f0224_profile_admit(state) || ticks<0 || ticks>65535 ||
+           !DM1_PC34_C77C78CreateShield(&state->world,championIndex,spellShield,
+                (uint16_t)ticks,useMana,&successful)) {
+            state->world.pc34NativeTimelineFault=1;return 0;
+        }
+        return successful;
+    }
     shieldDefense = spellShield ? &state->world.magic.spellShieldDefense
                                 : &state->world.magic.fireShieldDefense;
     memset(&input, 0, sizeof(input));
@@ -69935,6 +69949,8 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
              * and disabled ticks. */
             int successful = m11_apply_party_shield_f0403(
                 state, championIndex, chosen == 33, 280, 1);
+            if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
+               state->world.pc34NativeTimelineFault)return 0; /* F0238/F0019 cuts F0407's later tail. */
             if (chosen == 33) {
                 m11_log_event(state, M11_COLOR_LIGHT_BLUE,
                               "T%u: %s RAISES SPELL SHIELD",

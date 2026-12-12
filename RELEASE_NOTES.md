@@ -2,6 +2,14 @@
 
 ## User-facing changes
 
+- `DM1 partial creature death`: publish the surviving native ACTIVE formation
+  after player melee so the next C31 continues. Middle/last and existing
+  survivor/freeze controls pass; full campaign remains open.
+
+- `DM1 native shields and footprints`: restore source event publication and
+  expiry, partial-mana shield behavior and byte/WORD wrap. Nine focused cases
+  pass; physical redraw timing and full campaign coverage remain open.
+
 - `DM1 native event families`: restore deferred group landing/retry, generator
   re-enable, player-melee reactions and complete poison/antivenin event ownership.
   Five focused targets pass. World/View/Context layouts are unchanged; full

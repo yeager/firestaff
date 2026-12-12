@@ -5,6 +5,38 @@ authenticated English I34E startup uses the physical native queue; bounded
 original-media map2 evidence and constructed components are recorded below.
 Full native campaign and default-startup integration remain open.
 
+## Native player-melee partial death (2026-12-12)
+
+Source F0190 publishes the surviving ACTIVE formation, packed directions,
+scalar facing and shifted aspect lanes. Prior formation is authenticated before
+actual F0738 mutation. Stored GROUP.Direction, raw ACTIVE-slot alias, history,
+unused HP and RNG are preserved. The last lane also publishes formation.
+
+A short real-input baseline reproduced B1-to-2D while ACTIVE stayed B1; the
+actual next C31 was popped and faulted at tick109. Corrected middle B1-to-2D
+and last 78-to-38 controls advance to tick110 without fault. The two existing
+survivor/freeze cases and nine shield/footprints cases also pass, the latter
+with the same compiled test object. The expanded middle/last test has no
+identical-object baseline comparison. Mixed-direction/aspect vectors, other
+partial-damage callers and a fresh original-media campaign remain open.
+
+## Native spell/fire shields and footprints (2026-12-12)
+
+Actual offered shield actions and paid rune spells now publish physical
+C77/C78/C79 events. Shared F0403 handles zero/partial mana, source WORD defense
+and full-queue effect order. Footprints update their byte count and scent
+window before publication. Expiry reads the actual source event; unrelated
+C14 owners retain physical identity. Compact and save/import paths are unchanged.
+
+Nine constructed cases pass: offered shields, partial/zero mana, signed wrap
+and expiry, paid fire-shield/footprints casts, a declared cold byte255 boundary
+and full-queue prefixes. That byte boundary does not reconstruct 255 prior
+casts. Actual dependencies, archive membership and unchanged World/View/Context
+layouts were checked. Two runtime units and one test unit were built against
+retained libraries. Original-media, sanitizer/full-build, exact redraw timing,
+broader scent-window and full F0412/campaign coverage remain open. ReDMCSB
+already implements these behaviors.
+
 ## Native deferred moves, generators, melee reactions and poison (2026-12-12)
 
 Native C60/C61 retain the complete source GROUP Thing while detached, retry

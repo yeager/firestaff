@@ -54,6 +54,13 @@ is a narrower result than completing the original game.
 
 Recent verified DM1 work includes:
 
+- Player melee preserves surviving native creature formations after partial
+  death, including removal of the last slot. Four focused controls pass.
+
+- Native spell/fire shields and footprints publish and expire their physical
+  events, with nine constructed controls for payment, wrap and full-queue
+  effects. See [verified scope](DONE-dm1.md).
+
 - Native deferred group moves, generator re-enable, surviving-target player
   reactions and poison/antivenin ownership pass five focused targets. Full
   native campaign remains unverified; see [evidence and gaps](docs/dm1/dm1_pc34_native_timeline_integration.md).
