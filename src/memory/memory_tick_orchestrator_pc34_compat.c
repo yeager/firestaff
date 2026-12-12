@@ -19429,7 +19429,7 @@ static int orch_f0267_loaded_group_owner_compat(
     const unsigned char* raw=world->things->rawThingData[4]+16*index;
     unsigned bits=r_u16(raw+14);
     if(r_u16(raw)!=group->next||r_u16(raw+2)!=group->slot||raw[4]!=group->creatureType||
-       raw[5]!=group->cells||(bits&15)!=group->behavior||((bits>>5)&3)!=group->count||
+       (bits&15)!=group->behavior||((bits>>5)&3)!=group->count||
        ((bits>>8)&3)!=group->direction||((bits>>10)&1)!=group->doNotDiscard)return 0;
     for(int c=0;c<4;c++)if(r_u16(raw+6+2*c)!=group->health[c])return 0;
     cursor=F0511_DUNGEON_GetSquareFirstThing_Compat(world->dungeon,world->things,map,x,y);
@@ -19452,6 +19452,14 @@ static int orch_f0267_loaded_group_owner_compat(
              (world->pc34ActiveGroupSourceSlotValid[i]&&
               world->pc34ActiveGroupSourceSlot[i]==world->pc34ActiveGroupSourceSlot[active])))return 0;
     }
+    /* ReDMCSB GROUP.C F0183:434-435 puts the ACTIVE source slot in
+     * current-map C04 byte5; F0184:477-478 restores packed Cells off-map.
+     * Typed cells retain formation. Select the union arm only after the
+     * actual floor/ACTIVE owner and duplicate mapping checks above pass. */
+    unsigned expectedRawCells=group->cells;
+    if(map==world->partyMapIndex&&F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
+        expectedRawCells=(unsigned)world->pc34ActiveGroupSourceSlot[active];
+    if(raw[5]!=expectedRawCells)return 0;
     *outIndex=index;*outActive=active;return 1;
 }
 

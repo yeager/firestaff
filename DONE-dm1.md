@@ -1,3 +1,20 @@
+## Loaded native group ownership (2026-12-12)
+
+The shared loaded-group validator now admits the current-map native C04
+byte5 ACTIVE-slot union after authenticating its actual floor/ACTIVE owner.
+Typed formation stays packed; legacy and off-map owners retain the packed
+Cells contract. Original GROUP.C F0183:434–435 and F0184:477–478 define those arms.
+
+Two new native controls start with genuine F0195 admission, without raw-byte
+repair. Actual F0180 and physical F0267 movement preserve unique floor/ACTIVE
+ownership and produce the new-square C37; an invalid source slot makes both
+APIs reject without mutation. All eleven existing compact controls also pass.
+The same test object fails the baseline at the first F0180 call and passes
+all thirteen cases with the correction. Retained archives were used with core
+and test translation-unit rebuilds, not a full rebuild or sanitizer run.
+M11 Chaos-escape and teleporter callers are source-audited only: no actual M11
+escape, original-media gameplay or native campaign is established here.
+
 ## Native C37 sensor failure: terminal cut and XP prefix (2026-12-12)
 
 A genuine F0195-admitted C37 is popped and selects a legal ordinary move.

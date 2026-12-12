@@ -39,6 +39,19 @@ is not admitted or tested by this factory-data result. Never reset a populated
 legacy timeline to switch backends; initial source producers must use the
 selected native pool from construction.
 
+## Loaded native movement callers (2026-12-12)
+
+The loaded-owner C04 union validator now passes two genuine-admission native
+controls and eleven existing compact controls. Current-map native byte5 is
+its authenticated ACTIVE source slot; typed formation remains packed.
+Invalid source-slot ownership rejects without mutation. This closes the shared
+validator mismatch, not full movement parity.
+
+Exercise the actual M11 Chaos-escape and teleporter-continuation callers next;
+these paths have source-only caller coverage. Original-media native gameplay,
+full campaign, physical restore/partial-publication and generic WANDER
+continuation RNG order remain open. No raw alias repair should be needed.
+
 ## Native sensor continuation gaps (2026-12-12)
 
 Failed native F0268 insertion now marks the continuation terminal, and

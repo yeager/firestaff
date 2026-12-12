@@ -2,6 +2,13 @@
 
 ## User-facing changes
 
+- `DM1 loaded native group ownership`: validate current-map C04 byte5 against
+  its authenticated ACTIVE source slot while retaining packed typed formation
+  and legacy/off-map behavior. Two native and eleven compact controls pass;
+  invalid source slots reject without mutation and no raw repair is used.
+  M11 escape/teleporter callers have source-only coverage. No original-media
+  gameplay, native campaign, sanitizer or full-rebuild result is claimed.
+
 - `DM1 native sensor failure prefix`: make failed F0268 publication terminal
   and retain earlier reaction-owner XP exactly once without replaying sound.
   The same retained test object fails the public baseline's terminal-cut

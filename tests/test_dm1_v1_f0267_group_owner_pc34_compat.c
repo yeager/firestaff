@@ -283,8 +283,81 @@ static int malformed_c14(void)
     RT_CHECK(!memcmp(&active,f.world.creatureAI,sizeof(active))&&!memcmp(raw,f.rawGroups,16));
     RT_CHECK(!memcmp(&rng,&f.world.masterRng,sizeof(rng)));return 1;
 }
+/* Constructed public owner APIs, not M11 Chaos escape or media proof.
+ * GROUP.C F0183:434-435 owns raw5=ACTIVE slot; typed formation stays255. */
+static int admitted_native_owner(void)
+{
+    struct TickResult_Compat boot = {0};
+
+    RT_CHECK(rt_init(&f, 0));
+    /* Discard the fixture's manual ACTIVE state before genuine admission. */
+    RT_CHECK(F0196_DM1_GROUP_InitializeActiveGroups_Compat(&f.world));
+    RT_CHECK(F0730_TIMELINE_InitNativePC34_Compat(&f.world.timeline, 100, 8));
+    f.world.party.mapX = 0;
+    f.world.party.mapY = 0;
+    RT_CHECK(F0195_DM1_GROUP_AddAllActiveGroupsWithResult_Compat(&f.world, &boot) == 1);
+    RT_CHECK(F0729a_TIMELINE_ValidateNativePC34_Compat(&f.world.timeline));
+    RT_CHECK(f.world.creatureAICount == 1 && f.world.pc34ActiveGroupSourceCount == 1);
+    RT_CHECK(f.world.pc34ActiveGroupSourceSlotValid[0] == 1 &&
+             f.world.pc34ActiveGroupSourceSlot[0] == 0 && f.rawGroups[5] == 0);
+    RT_CHECK(f.groups[0].cells == 255 && f.world.creatureAI[0].groupCells == 255);
+    RT_CHECK(rt_group_owners(&f, 0, 1, 1) == 1 && rt_ai_owners(&f) == 1);
+    memset(&context, 0, sizeof(context));
+    return 1;
+}
+
+static int native_loaded_union_owner(void)
+{
+    struct RngState_Compat rng;
+    int sourceReturn = -1;
+    int produced = 0;
+
+    RT_CHECK(admitted_native_owner());
+    rng = f.world.masterRng;
+    RT_CHECK(F0180_DM1_GROUP_StartWanderingOnLoadedChain_Compat(
+        &f.world, THING_TYPE_GROUP << 10, 0, 1, 1));
+    RT_CHECK(move_to(1, 0, &sourceReturn) && sourceReturn == 0);
+    RT_CHECK(rt_group_owners(&f, 0, 1, 1) == 0 && rt_group_owners(&f, 0, 1, 0) == 1);
+    RT_CHECK(rt_ai_owners(&f) == 1 && f.world.creatureAI[0].groupMapX == 1 &&
+             f.world.creatureAI[0].groupMapY == 0);
+    RT_CHECK(f.rawGroups[5] == 0 && f.groups[0].cells == 255 &&
+             f.world.creatureAI[0].groupCells == 255);
+    RT_CHECK(F0180_DM1_GROUP_StartWanderingOnLoadedChain_Compat(
+        &f.world, THING_TYPE_GROUP << 10, 0, 1, 0));
+    for (int first = 0, slot = -1; first < 8; first = slot + 1) {
+        struct DM1_Event_V1 source;
+        struct TimelineEvent_Compat payload;
+        if (!F0732_TIMELINE_NativeNextSlot_Compat(
+                &f.world.timeline, first, &slot, &source, &payload)) break;
+        produced += source.type == DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
+                    source.map_time == DM1_MAP_TIME_MAKE(0, 101) &&
+                    source.b_mapX == 1 && source.b_mapY == 0 &&
+                    payload.kind == TIMELINE_EVENT_CREATURE_REACTION && payload.aux0 == 0;
+    }
+    RT_CHECK(produced == 1 && F0729a_TIMELINE_ValidateNativePC34_Compat(&f.world.timeline));
+    RT_CHECK(!memcmp(&rng, &f.world.masterRng, sizeof(rng)));
+    return 1;
+}
+
+static int native_loaded_bad_slot_rejected(void)
+{
+    static ResidentTpFixture before;
+    int sourceReturn = -1;
+
+    RT_CHECK(admitted_native_owner());
+    /* Fault input only: keep actual floor, raw/typed group and health intact. */
+    f.world.pc34ActiveGroupSourceSlot[0] = DM1_PC34_ACTIVE_GROUP_CAPACITY;
+    memcpy(&before, &f, sizeof(before));
+    RT_CHECK(!F0180_DM1_GROUP_StartWanderingOnLoadedChain_Compat(
+        &f.world, THING_TYPE_GROUP << 10, 0, 1, 1));
+    RT_CHECK(!memcmp(&before, &f, sizeof(f)));
+    RT_CHECK(!move_to(1, 0, &sourceReturn) && sourceReturn == -1);
+    RT_CHECK(!memcmp(&before, &f, sizeof(f)));
+    return 1;
+}
+
 int main(void)
 {
-    if(!ordinary()||!occupied()||!attacking_tp()||!invalid_owner()||!sensors_and_sound()||!f0180_tie()||!occupied_c60_loaded_pending()||!sound_reject()||!queue_full()||!f0180_full()||!malformed_c14())return 1;
+    if(!native_loaded_union_owner()||!native_loaded_bad_slot_rejected()||!ordinary()||!occupied()||!attacking_tp()||!invalid_owner()||!sensors_and_sound()||!f0180_tie()||!occupied_c60_loaded_pending()||!sound_reject()||!queue_full()||!f0180_full()||!malformed_c14())return 1;
     puts("F0267 explicit group owner synthetic contracts PASS");return 0;
 }

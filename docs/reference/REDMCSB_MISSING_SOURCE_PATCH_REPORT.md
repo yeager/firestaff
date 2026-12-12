@@ -65,6 +65,20 @@ remain open. No original-media/native-campaign, sanitizer or full-rebuild
 claim follows. ReDMCSB already contains both source behaviors: no missing
 upstream function or patch for Christophe is identified by this port bug.
 
+The loaded-group admission correction is also a Firestaff port defect.
+Original GROUP.C F0183:434–435 stores the ACTIVE index in current-map C04
+byte5, while F0184:477–478 restores packed Cells off-map. Firestaff's shared
+loaded-owner validator previously required the packed arm even for a genuine
+native ACTIVE owner. It now selects the correct arm only after validating
+actual floor/ACTIVE identity and source-slot ownership; other checks and
+legacy/off-map contracts remain. Two native and eleven compact controls pass
+with the same test object whose baseline rejects the first F0180 after genuine
+F0195 admission. No raw repair is used; invalid slots reject without mutation.
+Production M11 Chaos-escape/teleporter callers are source-audited, not executed
+by these controls. No original-media gameplay, native campaign, sanitizer or
+full rebuild is established. ReDMCSB already defines the union correctly;
+no missing upstream function or patch for Christophe follows from this defect.
+
 The source files used for the findings have these local SHA-256 identities:
 `BASE.C` `d0dd42b1443d171cb56e59e9e1c63fee4c0308b8dc2cbafcca403ff2bfa26b31`,
 `IBMIO.C` `2e56d93e2e6a61168279b6723ade3686d65c325fdad73f80622bdeea88cda3bb`,

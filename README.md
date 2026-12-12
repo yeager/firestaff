@@ -53,6 +53,10 @@ is a narrower result than completing the original game.
 
 Recent verified DM1 work includes:
 
+- The loaded native group validator now accepts the authenticated ACTIVE-slot
+  union without raw-byte repair. Two native and eleven existing compact
+  controls pass; the same test object fails the baseline. Actual M11 Chaos
+  escape, teleporter execution and a native campaign remain unverified.
 - A constructed native C37 move now preserves its sound/XP prefix and stops
   on a full-queue sensor publication failure. One retained test object fails
   on the baseline and passes nine cases with the combined terminal-cut and
