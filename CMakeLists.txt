@@ -67451,3 +67451,16 @@ if(BUILD_TESTING)
         COMMAND test_dm1_native_projectile_cm2_publication_pc34_compat)
     set_tests_properties(dm1_native_projectile_cm2_publication_pc34_compat PROPERTIES TIMEOUT 60 LABELS "dm1;pc34;native;synthetic")
 endif()
+
+if(BUILD_TESTING)
+    add_executable(test_m11_dm1_paid_projectile_pc34_compat
+        tests/test_m11_dm1_paid_projectile_pc34_compat.c)
+    target_link_libraries(test_m11_dm1_paid_projectile_pc34_compat PRIVATE firestaff_m11 firestaff_m12)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_m11_dm1_paid_projectile_pc34_compat PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME m11_dm1_paid_projectile_pc34_compat COMMAND test_m11_dm1_paid_projectile_pc34_compat)
+    set_tests_properties(m11_dm1_paid_projectile_pc34_compat PROPERTIES
+        TIMEOUT 120 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;native;compact;source-producer;synthetic")
+endif()

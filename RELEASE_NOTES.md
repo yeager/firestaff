@@ -2,6 +2,12 @@
 
 ## User-facing changes
 
+- `PC34 paid projectile birth`: use source F0212 for admitted native and
+  English compact casts, including legitimate full-pool NoBirth costs,
+  cooldown and movement effects. Normal and sanitizer public-input tests pass;
+  eligible reclamation, expanded capacity and native campaign integration
+  remain open.
+
 - `PC34 native projectile impacts`: publish surviving damage before CM2
   reaction admission and preserve the party-map ACTIVE-index alias. Never
   substitute a host-row index for an invalid explicit mapping in this local

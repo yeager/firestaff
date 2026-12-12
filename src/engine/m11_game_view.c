@@ -27117,6 +27117,12 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
         return 1; /* consumed the input even though spell failed */
     }
 
+    if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)&&
+        spell.kind==C2_SPELL_KIND_PROJECTILE_COMPAT&&
+        (!m11_native_f0224_profile_admit(state)||
+         !DM1_PC34_CanCastSourceProjectileWithActionDisable(&state->world,casterIndex,spell.disabledTicks))) {
+        state->world.pc34NativeTimelineFault=1;return 0;
+    }
     if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)&&spell.kind==C3_SPELL_KIND_OTHER_COMPAT) {
         int power,ticks,ordinal=state->spellBuffer.runes[0]-0x5F;
         if((spell.type==C2_SPELL_TYPE_OTHER_THIEVES_EYE_COMPAT||spell.type==C4_SPELL_TYPE_OTHER_PARTY_SHIELD_COMPAT)&&
@@ -27271,8 +27277,15 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
         }
         state->lastTickResult.emissionCount = 0;
         unsigned char beforeCastDirection=champ->direction;
-        if (F0884_ORCH_ApplySourceFrameCommand_Compat(
-                &state->world, &input, &state->lastTickResult) != ORCH_FAIL) {
+        /* Reuse the established authenticated executable-profile owner.
+         * Do not infer the PC34 F0326 movement contract from sourceId or a
+         * generic World kind. Unknown compact editions retain their route. */
+        DM1SourceMeleeCommandContextPc34 sourceContext = {0};
+        if (spell.kind == C2_SPELL_KIND_PROJECTILE_COMPAT)
+            sourceContext.pc34ProgramAdmitted =
+                dm1_v1_melee_source_program_admitted_pc34(state->bootAssetMd5);
+        if (F0884_ORCH_ApplySourceFrameCommandWithSourceMeleePc34_Compat(
+                &state->world, &input, &state->lastTickResult, &sourceContext) != ORCH_FAIL) {
             liveTickAccepted = 1;
             /* MENU.C F0412:1861-1870 requests ICON only when the actual
              * successful projectile cast changes this champion's facing. */

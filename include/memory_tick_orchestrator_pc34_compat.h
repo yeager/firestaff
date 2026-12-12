@@ -975,6 +975,11 @@ int F0887_ORCH_CommitPartyMapEntryWithContext_Compat(
  * associatedThing must be a genuine 16-bit object or magical Thing, not NONE.
  * Failure restores the native reservation, runtime list and timeline; no
  * RNG is consumed. Legacy worlds without raw C14 use their separate owner. */
+/* Pure native joint C14/C11 admission; original raw allocation NONE is
+ * distinguished from invalid ownership or unsupported reclaim pressure. */
+int DM1_PC34_CanCastSourceProjectileWithActionDisable(
+    const struct GameWorld_Compat* world, int championIndex, int disabledTicks);
+
 int F0212_ORCH_CreateSourceProjectile_Compat(
     struct GameWorld_Compat* world,
     const struct ProjectileCreateInput_Compat* input,
@@ -1038,7 +1043,9 @@ int F0887_ORCH_CreateSourceExplosion_Compat(
 int DM1_V1_F0255_DispatchDueViAltarRebirthPc34Compat(
     struct GameWorld_Compat* world);
 
-/* New additive type: existing RuntimeContext ABI remains unchanged. */
+/* Additive program-admission context; existing RuntimeContext ABI is unchanged.
+ * In addition to F0380 melee, authenticated PC34 C2 casts use the same owner
+ * for F0326's movement contract. Unknown compact editions pass zero. */
 typedef struct { int pc34ProgramAdmitted; } DM1SourceMeleeCommandContextPc34;
 
 int F0888_ORCH_ApplyPlayerInputForSourceMeleePc34_Compat(

@@ -9933,6 +9933,155 @@ int DM1_PC34_C70CanCreate(const struct GameWorld_Compat* world,int power,int tic
         world->magic.magicalLightAmount>=-32768&&world->magic.magicalLightAmount<=32767&&
         DM1_PC34_C70PackNew(power,ticks,world->gameTick,world->partyMapIndex,&source,&payload);
 }
+/* Source allocation outcomes, not a projection-capacity guess. F0166 asks
+ * F0165 when raw C14 is full; PROJEXPL.C F0212:61-68 may then return without
+ * birth. CHAMPION.C F0327:2102-2106 (I34E/I34M) still returns TRUE. */
+static int orch_paid_projectile_pool_state_pc34(const struct GameWorld_Compat* world)
+{
+    const struct DungeonThings_Compat* t;
+    const struct DungeonDatState_Compat* d;
+    unsigned char seen[(1 << 14) / 8] = {0}, owners[1024] = {0};
+    int count, firstFree = -1, runtimeFree = -1, active = 0;
+    int columns = 0, heads = 0, eligible = 0;
+    if (!world || !(t = world->things) || !(d = world->dungeon) ||
+        !t->loaded || !d->loaded || !d->tilesLoaded || !t->projectiles ||
+        !t->rawThingData[THING_TYPE_PROJECTILE] ||
+        (count = t->projectileCount) <= 0 || count > 1024 ||
+        count != t->thingCounts[THING_TYPE_PROJECTILE] ||
+        count != d->header.thingCounts[THING_TYPE_PROJECTILE] ||
+        !d->maps || world->partyMapIndex != world->party.mapIndex ||
+        world->partyMapIndex < 0 || world->partyMapIndex >= d->header.mapCount ||
+        world->party.mapX < 0 || world->party.mapY < 0 ||
+        world->party.mapX >= d->maps[world->partyMapIndex].width ||
+        world->party.mapY >= d->maps[world->partyMapIndex].height ||
+        world->timeline.count < 0 || world->timeline.count >
+            F0720c_TIMELINE_GetCapacity_Compat(&world->timeline)) return -1;
+    if (!F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        /* F0890g deliberately accepts legacy missing owners elsewhere. This
+         * allocation proof instead requires an exact EVENT/C14 bijection. */
+        for (int q = 0; q < world->timeline.count; ++q) {
+            const struct TimelineEvent_Compat* ev = &world->timeline.events[q];
+            const struct DungeonProjectile_Compat* row;
+            const struct ProjectileInstance_Compat* live;
+            int i;
+            if (ev->kind != TIMELINE_EVENT_PROJECTILE_MOVE) continue;
+            i = ev->aux0;
+            if (i < 0 || i >= count || i >= PROJECTILE_LIST_CAPACITY) return -1;
+            row = &t->projectiles[i]; live = &world->projectiles.entries[i];
+            if (row->next == THING_NONE || row->eventIndex != q ||
+                !live->reserved3 || live->slotIndex != i || live->cell < 0 || live->cell > 3 ||
+                ev->mapIndex != live->mapIndex || ev->mapX != live->mapX ||
+                ev->mapY != live->mapY || ev->cell != live->cell ||
+                ev->fireAtTick != (uint32_t)live->scheduledAtTick ||
+                ev->aux1 != (int)((THING_TYPE_PROJECTILE << 10) | i | (live->cell << 14)) ||
+                ev->aux2 != (live->firstMoveGraceFlag ?
+                    DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS : DM1_EVENT_MOVE_PROJECTILE) ||
+                ev->aux3 != live->projectileSubtype || ev->aux4 != 0) return -1;
+        }
+        for (int i = 0; i < count; ++i) {
+            int q = t->projectiles[i].eventIndex;
+            if (t->projectiles[i].next != THING_NONE &&
+                (q < 0 || q >= world->timeline.count ||
+                 world->timeline.events[q].kind != TIMELINE_EVENT_PROJECTILE_MOVE ||
+                 world->timeline.events[q].aux0 != i)) return -1;
+        }
+    }
+    for (int i = 0; i < count; ++i) {
+        if (!orch_validate_raw_projectile_f0219_compat(t, i)) return -1;
+        if (t->projectiles[i].next == THING_NONE) {
+            if (firstFree < 0) firstFree = i;
+        } else if (!F0890g_ORCH_ValidateF0218ImpactOwner_Compat(world, i)) return -1;
+    }
+    for (int i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
+        if (world->projectiles.entries[i].reserved3) {
+            if (i >= count || t->projectiles[i].next == THING_NONE) return -1;
+            ++active;
+        } else if (runtimeFree < 0) runtimeFree = i;
+    }
+    if (active != world->projectiles.count) return -1;
+    if (firstFree >= 0)
+        return firstFree < PROJECTILE_LIST_CAPACITY && firstFree == runtimeFree ? 1 : -1;
+    /* A full runtime projection with free original rows is NOT F0166 NONE.
+     * Prove each actually allocated row and the complete physical floor graph
+     * before classifying a genuine no-discard source allocation miss. */
+    if (active != count || count > PROJECTILE_LIST_CAPACITY || !d->maps || !d->tiles ||
+        d->header.mapCount <= 0 || d->header.mapCount > 255 ||
+        !d->columnsCumulativeSquareFirstThingCount || !t->squareFirstThings ||
+        t->squareFirstThingCount != d->header.squareFirstThingCount ||
+        world->partyMapIndex < 0 || world->partyMapIndex >= d->header.mapCount ||
+        world->pc34F0165DiscardState.last_discarded_map[THING_TYPE_PROJECTILE] >= d->header.mapCount)
+        return -1;
+    for (int map = 0; map < d->header.mapCount; ++map) {
+        int width = d->maps[map].width, height = d->maps[map].height;
+        if (width <= 0 || width > 32 || height <= 0 || height > 32 ||
+            !d->tiles[map].squareData || d->tiles[map].squareCount < width * height) return -1;
+        for (int x = 0; x < width; ++x) {
+            if (columns >= d->dungeonColumnCount ||
+                d->columnsCumulativeSquareFirstThingCount[columns++] != heads) return -1;
+            for (int y = 0; y < height; ++y) {
+                unsigned short thing;
+                int sensorBarrier = 0;
+                int protectedSquare = map == world->partyMapIndex &&
+                    (unsigned)(x - world->party.mapX + 5) <= 10u &&
+                    (unsigned)(y - world->party.mapY + 5) <= 10u;
+                if (!(d->tiles[map].squareData[x * height + y] & DUNGEON_SQUARE_MASK_THING_LIST)) continue;
+                if (heads >= t->squareFirstThingCount) return -1;
+                thing = t->squareFirstThings[heads++];
+                while (thing != THING_ENDOFLIST) {
+                    unsigned bare = thing & 0x3fffu;
+                    const unsigned char* raw;
+                    unsigned short next;
+                    if (thing == THING_NONE || (seen[bare >> 3] & (1u << (bare & 7)))) return -1;
+                    seen[bare >> 3] |= (unsigned char)(1u << (bare & 7));
+                    raw = dm1_v1_dungeon_get_thing_data_pc34(t, thing);
+                    next = F0512_DUNGEON_GetThingNext_Compat(t, thing);
+                    if (!raw || r_u16(raw) != next) return -1;
+                    if (THING_GET_TYPE(thing) == THING_TYPE_SENSOR && (r_u16(raw + 2) & 127u))
+                        sensorBarrier = 1; /* DUNGEON.C F0165:1997-2001. */
+                    if (THING_GET_TYPE(thing) == THING_TYPE_PROJECTILE) {
+                        unsigned i = THING_GET_INDEX(thing);
+                        const struct ProjectileInstance_Compat* live;
+                        if (i >= (unsigned)count || ++owners[i] != 1) return -1;
+                        live = &world->projectiles.entries[i];
+                        if (live->mapIndex != map || live->mapX != x || live->mapY != y ||
+                            live->cell != THING_GET_CELL(thing)) return -1;
+                        if (!protectedSquare && !sensorBarrier) eligible = 1;
+                    }
+                    thing = next;
+                }
+            }
+        }
+    }
+    if (columns != d->dungeonColumnCount || heads != t->squareFirstThingCount) return -1;
+    for (int i = 0; i < count; ++i) if (owners[i] != 1) return -1;
+    /* Eligible reclaim requires F0214/F0164/F0215 and is a separate open
+     * allocator port. Never mislabel that case as original allocation NONE. */
+    return eligible ? -1 : 0;
+}
+
+int DM1_PC34_CanCastSourceProjectileWithActionDisable(
+    const struct GameWorld_Compat* world, int championIndex, int disabledTicks)
+{
+    struct GameWorld_Compat* probe;
+    int state, accepted;
+    if (!world || !F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) ||
+        !orch_native_input_boundary_ready_pc34(world) || disabledTicks < 0 ||
+        world->gameTick >= 0x00ffffffu || world->timeline.nowTick != world->gameTick ||
+        world->partyMapIndex != world->party.mapIndex ||
+        (state = orch_paid_projectile_pool_state_pc34(world)) < 0) return 0;
+    probe = malloc(sizeof(*probe));
+    if (!probe) return 0;
+    *probe = *world;
+    /* Admission only: actual C11 on a private inline World does not write
+     * borrowed raw pools/SFT. Its count plus one possible C14 proves joint
+     * heap capacity, including source half-distance/remove/reinsert C11.
+     * Real source order remains C14, XP, then F0330, not this probe order. */
+    accepted = (!disabledTicks || DM1_PC34_C11_Schedule(probe, championIndex, disabledTicks)) &&
+        (!state || probe->timeline.count < probe->timeline.capacity);
+    free(probe);
+    return accepted;
+}
+
 int DM1_PC34_C70CanCreateWithActionDisable(const struct GameWorld_Compat* world,
     int power,int ticks,int championIndex,int disabledTicks)
 {
@@ -21479,6 +21628,12 @@ cmd_attack_legacy_marker:
 
         if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
             struct SpellDefinition_Compat candidate;int power,ticks;
+            if(F0752b_MAGIC_LookupSpellByTableIndex_Compat(tableIdx,&candidate)&&
+                candidate.kind==C2_SPELL_KIND_PROJECTILE_COMPAT&&
+                (!DM1_PC34_CanCastSourceProjectileWithActionDisable(world,champIdx,candidate.disabledTicks)||
+                 !result||result->emissionCount<0||result->emissionCount>TICK_EMISSION_CAPACITY-5)) {
+                world->pc34NativeTimelineFault=1;return 0;
+            }
             int ordinal=(powerOrd>=1&&powerOrd<=6)?powerOrd:1;
             if(F0752b_MAGIC_LookupSpellByTableIndex_Compat(tableIdx,&candidate)&&
                 candidate.kind==C3_SPELL_KIND_OTHER_COMPAT&&candidate.type==C3_SPELL_TYPE_OTHER_INVISIBILITY_COMPAT&&
@@ -21641,6 +21796,29 @@ cmd_attack_legacy_marker:
             if (!dm1_v1_build_spell_projectile_create_input_f0327_pc34(
                     &receipt, &projectileContext, &projectileInput)) {
                 return 0;
+            }
+            /* CHAMPION.C F0326:2070 sets this I34 movement gate even
+             * when F0212 legitimately returns without birth. F0412 still
+             * awards XP and disables the action after that source no-op. */
+            int sourceProjectilePc34 = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) || nativeMeleePc34;
+            int poolState = sourceProjectilePc34 ? orch_paid_projectile_pool_state_pc34(world) : -1;
+            if (poolState == 0) {
+                world->pc34F0165DiscardState.last_discarded_map[THING_TYPE_PROJECTILE] =
+                    (unsigned char)world->partyMapIndex;
+                world->projectileDisabledMovementTicks = 4;
+                world->lastProjectileDisabledMovementDirection = projectileInput.direction;
+                break;
+            }
+            if (sourceProjectilePc34) {
+                if (poolState < 0 || !F0212_ORCH_CreateSourceProjectile_Compat(
+                        world, &projectileInput, &projectileSlot)) {
+                    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
+                        world->pc34NativeTimelineFault = 1;
+                    return 0;
+                }
+                world->projectileDisabledMovementTicks = 4;
+                world->lastProjectileDisabledMovementDirection = projectileInput.direction;
+                break;
             }
             projectilesBefore = world->projectiles;
             timelineBefore = world->timeline;

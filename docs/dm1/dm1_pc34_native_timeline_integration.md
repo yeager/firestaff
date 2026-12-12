@@ -3,6 +3,39 @@
 Status: open. M11 still dispatches the compact compatibility queue. Correcting
 the detached event-timer helper does not establish live scheduler parity.
 
+## Paid C2 producer and legitimate NoBirth (2026-12-12)
+
+MENU F0412 calls F0327 after rune payment and caster-facing synchronization;
+CHAMPION F0327/F0326 and PROJEXPL F0212 own projectile parameters and birth.
+F0326 sets movement gate4 even if allocation returns NONE. F0412 still awards
+XP and schedules C11. The native and explicitly program-admitted English PC34
+compact paths now use that producer; native M11 retains its existing strict
+program/graphics admission. No World or RuntimeContext layout changes apply.
+
+Native preflight schedules actual C11 on a private inline heap World, then
+admits one additional EVENT only when a C14 can be born. Real publication
+order remains C14, XP, C11. Full raw exhaustion requires coherent raw, typed,
+live and EVENT ownership plus a bounded physical-floor census respecting
+party proximity and enabled sensors. Only verified no-eligible exhaustion
+receives NoBirth continuation and the source discard cursor update. Eligible
+reclamation, runtime-full/raw-free mismatch and corrupt ownership remain
+separate rejected cases.
+
+The constructed public-input regression checks native/compact Lo and Mon,
+weak Poison Bolt birth, full source60 NoBirth, joint capacity, C11 reuse and
+actual retirement. Final test `d5b4099d` uses identical sanitizer object
+`b656fa12` for public `9b8eb4e08` (native birth fails after compact controls)
+and candidate (passes). The independent normal CTest passes in 1.85 seconds;
+its binary is `60d574732092106be5d3e4b0f9e795727d4d89177489da97054946183fbed14c`.
+All 27 related normal cases pass after rebuilding sixteen test targets;
+this includes the full twelve-case terrain matrix. The broader probe is
+byte-identical (485 passes, 115 existing failures,
+31 skips), and the compact original-data altar route passes locally with
+its unchanged log. This is component evidence, not native startup, C75
+Poison Bolt aftermath, observer/campaign kill credit or full-game parity.
+ReDMCSB already implements this producer; no upstream missing-function patch
+is warranted for this correction.
+
 ## Component verification snapshot
 
 The physical-backend contract, actual C20/C14/hash transaction test and

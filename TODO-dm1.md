@@ -1,3 +1,12 @@
+## Paid projectile follow-up (2026-12-12)
+
+Paid PC34 C2 birth and the source-full/no-eligible NoBirth case have normal
+and sanitizer component coverage. Complete actual F0165 C14 reclamation and
+the host runtime-full/raw-free capacity gap. Neither is allocation NONE.
+Verify the merged Fireball observations through actual public casts, then
+integrate per-creature damage/death evidence into the normal-resource route.
+Native startup, remaining statuses and a fresh complete campaign stay open.
+
 ## Native projectile follow-up (2026-12-12)
 
 Complete actual F0183/F0195 raw ACTIVE-index projection and native startup

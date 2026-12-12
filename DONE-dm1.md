@@ -1,3 +1,30 @@
+## Paid PC34 projectile birth (2026-12-12)
+
+Paid Lo/Mon Ful Ir now reaches source F0212 instead of asking the flight
+continuation scheduler to create a projectile. This applies to strict native
+PC34 and compact English PC34 admitted by the existing program-MD5 check.
+Unknown compact profiles retain their previous path. Public-input tests check
+rune costs13/47, source energy72/192, attack90, step2, C14/C48 ownership,
+XP/C11 and actual retirement. Weak Lo Des Ven separately verifies energy24→27,
+step9→8 and poisonAttack27 at birth; native C75 aftermath remains open.
+
+A valid full source pool with no eligible reclaim still pays XP/C11 and sets
+source movement gate4 (3 after End's periodic decrement). Native preflight
+checks joint C14/C11 capacity on a private World without mutating borrowed
+records. It distinguishes this legitimate NoBirth from malformed ownership,
+eligible reclamation and a full host projection with free raw records.
+
+The same final test object fails against published `9b8eb4e08` and passes
+under ASan/UBSan with leak detection and halt-on-error. The registered normal
+test passes after a dependency-aware rebuild. All 27 focused normal cases
+pass in 18.35 seconds, including the twelve terrain cases and projectile,
+group, door, allocator, shield/status and compact antivenin regressions.
+The broader probe remains
+byte-identical: 485 passes, 115 existing failures and 31 skips. The compact
+original-data altar route passes locally in 4.17 seconds with its unchanged
+log. These are component checks; native startup, eligible reclamation and a
+fresh complete campaign remain open. ReDMCSB already contains this behavior.
+
 ## Native PC34 projectile damage publication (2026-12-12)
 
 Surviving projectile damage now publishes raw C04 health before the actual
