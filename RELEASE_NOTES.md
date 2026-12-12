@@ -305,6 +305,11 @@
 
 ## Developer changes
 
+- `Native C04 projection`: share World-aware full-record serialization
+  across core callers. Preserve current ACTIVE aliases, off-map packed cells
+  and untouched free-row union bytes. Real admission and map-cycle component
+  tests pass; M11 native startup selection remains pending.
+
 - `Normal-resource recovery`: group awake stamina waits into explicit
   source-cadence phases with per-tick AI, receipt and resource checks. Keep
   the damage-progress guard and a separate tick cap. The probe passes its

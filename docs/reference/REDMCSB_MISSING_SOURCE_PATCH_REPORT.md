@@ -33,6 +33,15 @@ pass, including full/room controls; the same test object fails on the public
 baseline. Generic F0267/reaction receipt ownership and sound-order gaps remain
 open. No missing upstream function or ReDMCSB patch is identified here.
 
+The native ACTIVE projection correction is likewise a Firestaff port defect.
+GROUP.C F0183:434–435 moves packed Cells into ACTIVE_GROUP and puts the
+ACTIVE index into the current-map C04 union; F0184:477–478 restores Cells
+off-map. F0189:759–766 does not restore Cells on a freed row. Firestaff now
+preserves these arms across core full-record writers and map commits. Eight
+constructed controls pass without a post-admission raw repair. M11 native
+startup integration is still open; no missing upstream function or ReDMCSB
+patch is identified for this correction.
+
 The source files used for the findings have these local SHA-256 identities:
 `BASE.C` `d0dd42b1443d171cb56e59e9e1c63fee4c0308b8dc2cbafcca403ff2bfa26b31`,
 `IBMIO.C` `2e56d93e2e6a61168279b6723ade3686d65c325fdad73f80622bdeea88cda3bb`,

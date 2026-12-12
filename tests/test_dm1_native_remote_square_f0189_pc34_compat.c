@@ -4,6 +4,7 @@
 #include "test_dm1_native_projectile_birth_pc34_compat.c"
 #undef main
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
+#include "dm1_v1_resident_tp_fixture.h"
 static struct DungeonGroup_Compat remoteGroup;
 static unsigned char remoteRawGroup[16];
 static struct DungeonSensor_Compat remoteSensor;
@@ -55,9 +56,10 @@ static int remote_fixture(int native,int full,int burst)
  CHECK(F0195_DM1_GROUP_AddAllActiveGroupsWithResult_Compat(&f.world,&boot)==1);
  if(native){
   CHECK(f.world.pc34ActiveGroupSourceSlotValid[0]==1&&f.world.pc34ActiveGroupSourceSlot[0]==0);
-  /* Declared PREINPUT native GROUP union boundary; F0183 projection remains
-   * separately open. No mutation after F0189/input is used to pass proof. */
-  remoteRawGroup[5]=(unsigned char)f.world.pc34ActiveGroupSourceSlot[0];
+  /* Real F0195/F0183 publishes the source union; this fixture does not
+   * install the expected byte after admission. Packed typed Cells survive. */
+  CHECK(remoteRawGroup[5]==f.world.pc34ActiveGroupSourceSlot[0]&&
+        remoteGroup.cells==255&&f.world.creatureAI[0].groupCells==255);
  }
  /* Genuine unrelated future projectile; no artificial queue filler. */
  make_launch(&launch,1,0);launch.mapX=launch.mapY=1;
@@ -70,8 +72,9 @@ static int remote_case(int native,int full)
  static struct TimelineQueue_Compat before;
  struct DM1_Event_V1 c14Event,c37Event,source;struct TimelineEvent_Compat c14Payload,c37Payload,payload;
  struct DungeonProjectile_Compat c14;struct ProjectileInstance_Compat live;unsigned char raw14[8];
- struct TickResult_Compat result={0};int c14Slot,c37Slot=-1,count=0,rc;unsigned seed;
+ struct TickResult_Compat result={0};int c14Slot,c37Slot=-1,count=0,rc;unsigned seed;unsigned char sourceAlias;
  CHECK(!remote_fixture(native,full,0));
+ sourceAlias=remoteRawGroup[5];
  c14=f.c14[0];live=f.world.projectiles.entries[0];memcpy(raw14,f.rawC14[0],8);
  c14Slot=c14.eventIndex;before=f.world.timeline;seed=f.world.masterRng.seed;
  if(native){
@@ -80,6 +83,8 @@ static int remote_case(int native,int full)
   CHECK(c37Slot>=0);
  }
  rc=F0189_ORCH_DeleteGroup_Compat(&f.world,0,0,0,&result);
+ /* Source F0189 retains the admitted byte5 even after C04.Next is free. */
+ if(native)CHECK(sourceAlias==0&&remoteRawGroup[5]==sourceAlias);
  CHECK(remoteSensor.sensorType==DM1_SENSOR_DISABLED&&(read_u16(remoteRawSensor+2)&127u)==0);
  CHECK(!remoteGroup.health[0]&&!read_u16(remoteRawGroup+6));
  CHECK(!memcmp(&live,&f.world.projectiles.entries[0],sizeof(live)));
@@ -215,9 +220,50 @@ static int sensor_cut_case(int full,int burst)
  F0883_WORLD_Free_Compat(&f.world);return 0;
 }
 
+
+/* GROUP.C F0183:434-438 stores packed Cells in ACTIVE_GROUP and puts its
+ * source index in C04 byte5; F0184:473 restores Cells on removal. F0180:
+ * 328-338 resets FLEE and writes the full source group without losing that
+ * union. NEWMAP.C F0003 commits the outgoing/incoming map ownership.
+ * Reuse the existing two-map fixture; no post-admission raw repair. */
+static int active_alias_map_cycle_case(void)
+{
+ static ResidentTpFixture cycle;
+ struct TickResult_Compat result={0};
+ CHECK(rt_init(&cycle,0));
+ /* Declared preinput off-map representation and genuine F0180 reset case. */
+ cycle.world.party.mapX=cycle.world.party.mapY=0;
+ cycle.groups[0].behavior=DM1_BEHAVIOR_FLEE;
+ rt_group_raw(&cycle,0);
+ CHECK(cycle.rawGroups[5]==255&&cycle.groups[0].cells==255);
+ CHECK(F0730_TIMELINE_InitNativePC34_Compat(&cycle.world.timeline,100,8));
+ CHECK(F0196_DM1_GROUP_InitializeActiveGroups_Compat(&cycle.world));
+ CHECK(F0195_DM1_GROUP_AddAllActiveGroupsWithResult_Compat(&cycle.world,&result)==1);
+ CHECK(cycle.world.creatureAICount==1&&cycle.world.pc34ActiveGroupSourceSlotValid[0]&&
+  cycle.world.pc34ActiveGroupSourceSlot[0]==0&&cycle.rawGroups[5]==0&&
+  cycle.groups[0].cells==255&&cycle.world.creatureAI[0].groupCells==255);
+ CHECK(cycle.groups[0].behavior==DM1_BEHAVIOR_WANDER&&
+  (rt_read(cycle.rawGroups+14)&15u)==DM1_BEHAVIOR_WANDER&&
+  cycle.world.creatureAI[0].stateKind==AI_STATE_WANDER);
+ CHECK(F0003_WORLD_TransitionPartyMapWithResult_Compat(&cycle.world,1,&result));
+ CHECK(cycle.world.partyMapIndex==1&&cycle.world.party.mapIndex==1&&
+  cycle.world.creatureAICount==0&&cycle.rawGroups[5]==255&&cycle.groups[0].cells==255);
+ CHECK(F0003_WORLD_TransitionPartyMapWithResult_Compat(&cycle.world,0,&result));
+ CHECK(cycle.world.partyMapIndex==0&&cycle.world.party.mapIndex==0&&
+  cycle.world.creatureAICount==1&&cycle.world.pc34ActiveGroupSourceSlotValid[0]&&
+  cycle.world.pc34ActiveGroupSourceSlot[0]==0&&cycle.rawGroups[5]==0&&
+  cycle.groups[0].cells==255&&cycle.world.creatureAI[0].groupCells==255);
+ CHECK(cycle.groups[0].health[0]==100&&rt_read(cycle.rawGroups+6)==100&&
+  rt_read(cycle.rawGroups)==cycle.groups[0].next&&rt_read(cycle.rawGroups+2)==THING_ENDOFLIST&&
+  cycle.rawGroups[4]==CREATURE_TYPE_WIZARD_EYE&&
+  cycle.world.gameTick==100&&!cycle.world.pc34NativeTimelineFault);
+ F0883_WORLD_Free_Compat(&cycle.world);return 0;
+}
+
 int main(void)
 {
  CHECK(!remote_case(0,0));CHECK(!remote_case(1,0));CHECK(!remote_case(1,1));
+ CHECK(!active_alias_map_cycle_case());
  CHECK(!sensor_cut_case(0,0));CHECK(!sensor_cut_case(1,0));
  CHECK(!sensor_cut_case(0,1));CHECK(!sensor_cut_case(1,1));
  puts("PASS source remote C05 through real F0189; constructed public-layout component");return 0;

@@ -1,3 +1,27 @@
+## Native ACTIVE union survives core writeback (2026-12-12)
+
+Actual F0183/F0195 activation now publishes the stable ACTIVE source slot in
+C04 byte5 while retaining packed cells in the typed group and ACTIVE cache.
+All World-owned full-record writes in the core use the same serializer:
+current-map owners retain that alias, off-map owners publish packed cells,
+and free NextNONE rows retain their existing union byte. Possession Slot is
+unchanged. F0003 commits using the new staged owner mapping after F0184 has
+restored departing groups' cells. Compact serialization remains unchanged.
+
+The regression no longer installs raw byte5 after admission: it asserts the
+real F0195 result. Eight constructed cases pass, including F0180's behavior
+reset, actual F0003 departure/return, F0189 free-byte preservation and the
+existing compact/native sensor controls. The same final test object fails on
+the public baseline at genuine F0195 admission. One core TU and one test TU
+were compiled; other archive members and PUBLIC ABI remain unchanged.
+
+Reference: ReDMCSB GROUP.C F0183:434–435, F0184:477–478 and F0189:759–766.
+This closes the core full-writer projection gap, not full native startup.
+M11 still constructs a legacy queue; authenticated native NEWGAME selection
+before initial event producers and source-unowned probe handling remain open.
+No original-media/native-boot or complete campaign result follows from these
+constructed components.
+
 ## Normal-resource recovery follows the source pulse (2026-12-12)
 
 The prisoner controller now treats genuine stamina recovery as an explicit

@@ -2661,6 +2661,10 @@ static void orch_write_raw_next_compat(
           orch_next_thing_compat(things, thing));
 }
 
+/* All World-owned C04 publications share the native union owner below. */
+static void orch_write_group_raw_for_map_pc34_compat(
+    struct GameWorld_Compat* world, int groupIndex);
+
 static void orch_write_raw_group_compat(
     struct DungeonThings_Compat* things,
     int groupIndex)
@@ -4591,7 +4595,7 @@ static void orch_cmd_attack_apply_group_kill_side_effects_plan_f0190_compat(
             applyPlan.clearedNextThing;
         /* ReDMCSB GROUP.C F0189:760-761 clears GROUP.Next but leaves
          * GROUP.Slot as written by F0188's moves. Persist raw C04 for export. */
-        orch_write_raw_group_compat(world->things, applyPlan.groupIndex);
+        orch_write_group_raw_for_map_pc34_compat(world, applyPlan.groupIndex);
     }
     /* ReDMCSB GROUP.C F0189 lines 759-766 retires ACTIVE_GROUP only while
      * the killed group is on the party's current map. The unlink, Next clear,
@@ -7835,7 +7839,7 @@ static int orch_resolve_group_f0267_teleporter_destination_compat(
             if (*inOutMapIndex == world->partyMapIndex && activeIndex < 0) {
                 group->direction = (unsigned char)(rotatedDirections & 0x03u);
                 group->cells = (unsigned char)(rotatedCells & 0xffu);
-                orch_write_raw_group_compat(world->things, groupIndex);
+                orch_write_group_raw_for_map_pc34_compat(world, groupIndex);
             } else if (!dm1_v1_dungeon_set_group_directions_f0148_pc34(
                            world->things, world->creatureAI, world->creatureAICount,
                            world->partyMapIndex, *inOutMapIndex, groupIndex,
@@ -11197,8 +11201,8 @@ authenticated_projectile_scan_complete:
                             world, &request, &moved) || !moved.moved) return 0;
                     orch_f0267_consume_slot_sensor_receipts_compat(world, &moved, result, 0);
                 }
-                orch_write_raw_group_compat(
-                    world->things, (int)(group - world->things->groups));
+                orch_write_group_raw_for_map_pc34_compat(
+                    world, (int)(group - world->things->groups));
                 if (outcome == 2) {
                     if (outKilledGroup) *outKilledGroup = 1;
                     return 1;
@@ -13579,18 +13583,35 @@ static int orch_maybe_attach_projectile_weapon_to_group_slot_compat(
     return 0;
 }
 
-/* PROJEXPL.C F0217:534-536 calls CM2 after F0190 has written source HP.
- * GROUP.C F0183:434-435 stores the party-map ACTIVE index in C04 byte 5;
- * packed cells live in ACTIVE_GROUP, unlike the off-party C04 union.
- * Keep this damage publication local: the general things-only writer also
- * serves map admission/removal, whose source union transitions are separate. */
-static void orch_publish_damage_group_raw_pc34_compat(
+/* GROUP.C F0183:434-435 stores the party-map ACTIVE source slot in C04
+ * byte5; F0184:477-478 restores packed Cells when ACTIVE is removed.
+ * Publish actual typed fields, then the native current-map union arm using
+ * only an existing authenticated source slot. Compact retains its full writer.
+ * The things-only primitive remains inside this writer and compact map commit. */
+static void orch_write_group_raw_for_map_pc34_compat(
     struct GameWorld_Compat* world, int groupIndex)
 {
     int activeIndex, sourceSlot = -1;
+    int native, preserveFreeUnion = 0;
+    unsigned char* unionByte = NULL;
+    unsigned char priorUnion = 0;
     if (!world || !world->things) return;
-    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
-        world->creatureAICount >= 0 &&
+    native = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
+    if (world->things->groups && groupIndex >= 0 &&
+        groupIndex < world->things->groupCount &&
+        groupIndex < world->things->thingCounts[THING_TYPE_GROUP] &&
+        world->things->rawThingData[THING_TYPE_GROUP]) {
+        unionByte = world->things->rawThingData[THING_TYPE_GROUP] +
+                    groupIndex * 16 + 5;
+        /* F0189:759-766 clears Health/Next and retires ACTIVE, but never
+         * restores packed Cells (unlike F0184). Free C04 payload is stale
+         * until F0166 reuse: preserve the actual existing source union byte. */
+        if (native && world->things->groups[groupIndex].next == THING_NONE) {
+            preserveFreeUnion = 1;
+            priorUnion = *unionByte;
+        }
+    }
+    if (native && world->creatureAICount >= 0 &&
         world->creatureAICount <= GAMEWORLD_CREATURE_AI_CAPACITY) {
         activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
         if (activeIndex >= 0 && activeIndex < GAMEWORLD_CREATURE_AI_CAPACITY &&
@@ -13599,19 +13620,22 @@ static void orch_publish_damage_group_raw_pc34_compat(
             world->pc34ActiveGroupSourceSlot[activeIndex] >= 0 &&
             world->pc34ActiveGroupSourceSlot[activeIndex] < DM1_PC34_ACTIVE_GROUP_CAPACITY)
             sourceSlot = world->pc34ActiveGroupSourceSlot[activeIndex];
-        /* An invalid mapping keeps the existing raw-writer behavior. Do
-         * not use the legacy source-slot helper's host-index fallback to
-         * invent native source ownership; admission policy is separate. */
+        /* Never use the legacy host-index fallback to invent a native
+         * source slot. Admission/retirement owns the actual mapping. */
     }
     orch_write_raw_group_compat(world->things, groupIndex);
-    if (sourceSlot >= 0 && sourceSlot < DM1_PC34_ACTIVE_GROUP_CAPACITY &&
-        world->things->groups && groupIndex >= 0 &&
-        groupIndex < world->things->groupCount &&
-        groupIndex < world->things->thingCounts[THING_TYPE_GROUP] &&
-        world->things->groups[groupIndex].next != THING_NONE &&
-        world->things->rawThingData[THING_TYPE_GROUP])
-        world->things->rawThingData[THING_TYPE_GROUP][groupIndex * 16 + 5] =
-            (unsigned char)sourceSlot;
+    if (native && unionByte) {
+        if (preserveFreeUnion) *unionByte = priorUnion;
+        else if (sourceSlot >= 0 && sourceSlot < DM1_PC34_ACTIVE_GROUP_CAPACITY)
+            *unionByte = (unsigned char)sourceSlot;
+    }
+}
+
+/* PROJEXPL.C F0217:534-536 calls CM2 after actual F0190 HP writes. */
+static void orch_publish_damage_group_raw_pc34_compat(
+    struct GameWorld_Compat* world, int groupIndex)
+{
+    orch_write_group_raw_for_map_pc34_compat(world, groupIndex);
 }
 
 static int orch_apply_projectile_group_action_compat(
@@ -16516,7 +16540,7 @@ static int orch_delete_group_f0189_compat(
         if (!orch_publish_f0189_health_only_pc34(world,index)) {
             world->pc34NativeTimelineFault=1;return 0;
         }
-    } else orch_write_raw_group_compat(world->things, index);
+    } else orch_write_group_raw_for_map_pc34_compat(world, index);
     if (!orch_unlink_thing_from_square_compat(world, mapIndex, mapX, mapY, thing)) return 0;
     memset(&removal, 0, sizeof(removal));
     (void)orch_f0267_sensor_pass_dispatch_compat(world,
@@ -16533,7 +16557,7 @@ static int orch_delete_group_f0189_compat(
     if (!F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
         orch_f0267_consume_slot_sensor_receipts_compat(world, &removal, result, 0);
     group->next = THING_NONE;
-    orch_write_raw_group_compat(world->things, index);
+    orch_write_group_raw_for_map_pc34_compat(world, index);
     if (mapIndex == world->partyMapIndex) orch_remove_active_group_state_compat(world, index);
     return orch_delete_group_reaction_events_f0181_compat(world, mapIndex, mapX, mapY);
 }
@@ -16819,9 +16843,8 @@ int DM1_PC34_C04CompleteAllocation(struct GameWorld_Compat* world,unsigned short
         orch_c04_floor_owner_count_pc34(world,THING_GET_INDEX(thing))!=1)goto fault;
     for(int k=0;k<=g->count;k++)if(!g->health[k])goto fault;
     /* New source publication must store the actual ACTIVE source slot.
-     * Existing admitted F0183/F0195 host projections may still retain
-     * packed cells in raw byte5; that preallocation integration gap is
-     * deliberately not promoted into a valid new completion here. */
+     * F0183/F0195 now owns that transition. Require its actual current
+     * source bytes here; never reconstruct an alias from typed Cells. */
     if(map==world->partyMapIndex) {
         int owner=orch_find_active_group_state_index_compat(world,THING_GET_INDEX(thing));
         if(world->things->rawThingData[THING_TYPE_GROUP][16u*THING_GET_INDEX(thing)+5u]!=
@@ -17603,6 +17626,10 @@ static int orch_add_generated_group_active_state_compat(
     world->pc34ActiveGroupHistory[world->creatureAICount - 1].priorMapY = (uint8_t)mapY;
     world->pc34ActiveGroupHistory[world->creatureAICount - 1].lastMoveTime =
         (uint8_t)(world->gameTick - 127u);
+    /* Actual F0183 union publication, before F0180 can fail. The typed
+     * group and ACTIVE projection keep packed cells and possession Slot. */
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
+        orch_write_group_raw_for_map_pc34_compat(world, groupIndex);
     return 1;
 }
 
@@ -17662,7 +17689,8 @@ static void orch_schedule_generated_group_wandering_event_compat(
          * a formerly detached FLEE/ATTACK group through F0183. */
         if (activeIndex >= 0)
             world->creatureAI[activeIndex].stateKind = AI_STATE_WANDER;
-        orch_write_raw_group_compat(world->things, groupIndex);
+        /* F0180 changes Behavior, not the current-map ACTIVE union arm. */
+        orch_write_group_raw_for_map_pc34_compat(world, groupIndex);
     }
 }
 
@@ -17954,8 +17982,19 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
     if (world->things->groupCount > 0) {
         memcpy(world->things->groups, stagedGroups,
                (size_t)world->things->groupCount * sizeof(*stagedGroups));
-        for (i = 0; i < world->things->groupCount; ++i)
-            orch_write_raw_group_compat(world->things, i);
+        if (F0729_TIMELINE_IsNativePC34_Compat(&staged.timeline)) {
+            /* Commit only after the complete F0194/F0195 transaction.
+             * Departing owners get restored packed cells; destination
+             * owners get their newly allocated stable ACTIVE source slot.
+             * Never consult the old world's still-uncommitted ACTIVE rows. */
+            stagedThings.rawThingData[THING_TYPE_GROUP] =
+                world->things->rawThingData[THING_TYPE_GROUP];
+            for (i = 0; i < world->things->groupCount; ++i)
+                orch_write_group_raw_for_map_pc34_compat(&staged, i);
+        } else {
+            for (i = 0; i < world->things->groupCount; ++i)
+                orch_write_raw_group_compat(world->things, i);
+        }
     }
     if (stagedRawProjectiles) {
         memcpy(world->things->projectiles, stagedProjectiles,
@@ -18173,7 +18212,7 @@ static int orch_materialize_generated_group_compat(
     group->count = (unsigned char)(generator->spawnedCreatureCount & 0x03);
     group->direction = (unsigned char)(generator->spawnedDirection & 0x03);
     group->doNotDiscard = 0;
-    orch_write_raw_group_compat(world->things, groupIndex);
+    orch_write_group_raw_for_map_pc34_compat(world, groupIndex);
 
     /* ReDMCSB GROUP.C:F0185:543-545 keeps the initialized group slot
      * referenced by the deferred move event instead of linking it when
@@ -18762,7 +18801,7 @@ static int orch_group_destination_physical_f0267_compat(
                 move->sourceMapX, move->sourceMapY)) return ORCH_REACTION_MOVE_REJECTED;
         orch_remove_active_group_state_compat(world, groupIndex);
         group->next = THING_NONE;
-        orch_write_raw_group_compat(world->things, groupIndex);
+        orch_write_group_raw_for_map_pc34_compat(world, groupIndex);
         return ORCH_REACTION_MOVE_SOURCE_RETURN;
     }
     (void)orch_drop_moving_fixed_possessions_compat(world, group->creatureType,
@@ -18783,7 +18822,7 @@ static int orch_group_destination_physical_f0267_compat(
                 move->groupThing,lastAudible,!requireSpecial)) return ORCH_REACTION_MOVE_REJECTED;
         if (requireSpecial) orch_remove_active_group_state_compat(world, groupIndex);
         group->next = THING_ENDOFLIST;
-        orch_write_raw_group_compat(world->things, groupIndex);
+        orch_write_group_raw_for_map_pc34_compat(world, groupIndex);
         orch_f0267_consume_slot_sensor_receipts_compat(world, &sensors, result, runtimeContext && runtimeContext->sourceSoundRuntime);
         return ORCH_REACTION_MOVE_SOURCE_RETURN;
     }
@@ -18821,7 +18860,7 @@ static int orch_group_destination_physical_f0267_compat(
             if (!requireSpecial) {
                 /* Publish decoded TP rotation before authenticating the new
                  * physical chain; this is C04 projection, not event creation. */
-                orch_write_raw_group_compat(world->things,groupIndex);
+                orch_write_group_raw_for_map_pc34_compat(world,groupIndex);
                 if (!F0180_DM1_GROUP_StartWanderingOnLoadedChain_Compat(
                         world,move->groupThing,mapIndex,mapX,mapY)) return ORCH_REACTION_MOVE_REJECTED;
             } else {
@@ -18845,7 +18884,7 @@ static int orch_group_destination_physical_f0267_compat(
         if (activeIndex >= 0 && group->behavior == DM1_BEHAVIOR_WANDER)
             world->creatureAI[activeIndex].stateKind = AI_STATE_WANDER;
     }
-    orch_write_raw_group_compat(world->things, groupIndex);
+    orch_write_group_raw_for_map_pc34_compat(world, groupIndex);
     return requireSpecial || teleported || mapIndex != move->sourceMapIndex
         ? ORCH_REACTION_MOVE_SOURCE_RETURN : ORCH_REACTION_MOVE_LOCAL;
 }
@@ -19132,7 +19171,7 @@ static int orch_apply_f0206_active_group_directions_compat(
     /* F0206 updates C04's primary direction together with ACTIVE_GROUP's
      * packed F0205 directions. C30 can take this route after a projectile
      * impact, before the next C38 reads the active-group receipt. */
-    orch_write_raw_group_compat(world->things, activeGroup->groupThingIndex);
+    orch_write_group_raw_for_map_pc34_compat(world, activeGroup->groupThingIndex);
     return 1;
 }
 
@@ -19176,7 +19215,7 @@ static int orch_apply_f0205_creature_turn_retry_compat(
     ai->groupDirection = group->direction;
     if (activeIndex < world->pc34ActiveGroupSourceCount)
         world->pc34ActiveGroupDirections[activeIndex] = (unsigned char)staged.directions;
-    orch_write_raw_group_compat(world->things, activeGroup->groupThingIndex);
+    orch_write_group_raw_for_map_pc34_compat(world, activeGroup->groupThingIndex);
     return 1;
 }
 
@@ -19414,7 +19453,7 @@ int F0180_DM1_GROUP_StartWanderingOnLoadedChain_Compat(
     if(group->behavior>=DM1_BEHAVIOR_USELESS4){
         group->behavior=DM1_BEHAVIOR_WANDER;
         if(active>=0)world->creatureAI[active].stateKind=AI_STATE_WANDER;
-        orch_write_raw_group_compat(world->things,index);
+        orch_write_group_raw_for_map_pc34_compat(world,index);
     }
     orch_publish_group_timeline_c14_indices_compat(world,&staged,planned);
     return 1;
@@ -19587,7 +19626,7 @@ static int orch_f0209_begin_attack_compat(
     orch_write_group_aspects_compat(ai, &staged);
     group->behavior = DM1_BEHAVIOR_ATTACK;
     group->direction = staged.directions & 3;
-    orch_write_raw_group_compat(world->things, staged.groupThingIndex);
+    orch_write_group_raw_for_map_pc34_compat(world, staged.groupThingIndex);
     orch_emit_f0179_sounds_compat(world, ev, result, &sounds);
     return 1;
 }
@@ -20075,7 +20114,7 @@ int F0401_DM1_GROUP_CommitFrightened_Compat(
     group->behavior = DM1_BEHAVIOR_FLEE;
     ai->stateKind = AI_STATE_FLEE;
     ai->fearCounter = delayFleeingFromTarget & 0xff;
-    orch_write_raw_group_compat(world->things, groupIndex);
+    orch_write_group_raw_for_map_pc34_compat(world, groupIndex);
     return 1;
 }
 
@@ -21043,7 +21082,7 @@ static int orch_handle_creature_reaction_event_compat(
         }
         activeGroup.cells = group->cells;
         ai->groupCells = group->cells;
-        orch_write_raw_group_compat(world->things, groupIndex);
+        orch_write_group_raw_for_map_pc34_compat(world, groupIndex);
     }
 
     if (!orch_apply_f0207_creature_attack_compat(
@@ -21096,7 +21135,7 @@ apply_behavior:
     orch_write_group_aspects_compat(ai, &activeGroup);
     group->behavior = (unsigned char)applyPlan.groupBehavior;
     /* GROUP.C assigns the native C04 Behavior even without a physical move. */
-    orch_write_raw_group_compat(world->things, groupIndex);
+    orch_write_group_raw_for_map_pc34_compat(world, groupIndex);
 
     if (behavior.actionKind == DM1_ACTION_MOVE ||
         behavior.actionKind == DM1_ACTION_FLEE_MOVE) {
@@ -21832,8 +21871,8 @@ static int orch_apply_player_input_internal(
                                 aftermathApplyPlan.smokeCreateInput.cell);
                         }
                         if (aftermathApplyPlan.shouldWriteRawGroup) {
-                            orch_write_raw_group_compat(
-                                world->things,
+                            orch_write_group_raw_for_map_pc34_compat(
+                                world,
                                 aftermathApplyPlan.rawGroupWritebackPlan
                                     .groupIndex);
                         }

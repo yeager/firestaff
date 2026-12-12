@@ -20,6 +20,23 @@ rest site. Manual UI, physical display/audio, original-binary timing and
 remaining editions stay open. The older private CALM/pre-release REST attempt
 below is historical. DM1 remains first, followed by CSB and DM2.
 
+## Native PC34 startup integration (2026-12-12)
+
+The core now publishes current-map ACTIVE aliases and off-map packed cells
+through its full writers. Genuine F0195 admission, F0180 reset, F0003 map
+cycles and free-row preservation have constructed coverage. M11 startup is
+still legacy: choose native initialization in the authenticated PC34 NEWGAME
+construction path before F0195 creates C37 events. A late F0730 reset after
+loading would discard already-produced events.
+
+Derive capacity from the original header and LOADSAVE.C/DUNGEON.C expansion
+policy, not lazily grown pools or a clamp. The admitted EN header gives
+100 + 257 C04 + 60 C14 + 50 C15 = 467. M11's existing capacity setter only
+accepts legacy; native startup must validate its already-correct capacity.
+Keep save/import, unsupported editions and source-unowned legacy/probe
+overrides separate and fail closed. Verify original-media native startup
+before enabling or claiming a native M11 campaign.
+
 ## Native sensor continuation gaps (2026-12-12)
 
 Failed native insertion now stops later sensors and final rotation. Direct
@@ -30,7 +47,7 @@ OnceOnly ordering, receipt-buffer exhaustion, party preflight/rollback and
 wall paths separate; they are not established by this correction.
 
 Audit F0165 reclamation and movement rollback separately. Preserve the admitted
-English PC34 priority0 policy. Complete startup/ACTIVE projection and original-
+English PC34 priority0 policy. Complete native startup integration and original-
 media native campaign coverage before claiming full native playability or parity.
 
 ## Source CM2 and regression follow-up (2026-12-12)
@@ -39,8 +56,7 @@ Extend the bounded native first reaction roll of zero blocked-party slice to the
 F0209 semantic/terrain branches using independent source RNG/heap oracles.
 Preserve genuine partial publication on full native capacity. Verify unchanged
 NOT_SELECTED fallback behavior separately; selection does not prove that the
-legacy fallback itself matches original AI. Complete ordinary native startup
-and F0183/F0195 raw ACTIVE projection before claiming a native campaign.
+legacy fallback itself matches original AI. Complete ordinary native startup integration before claiming a native campaign.
 
 The existing compact packed-directions C37 test fails identically on public2445
 and the corrected candidate. Its inherited target(-1,-1), party-on-wall setup
@@ -61,8 +77,8 @@ Native startup, remaining statuses and a fresh complete campaign stay open.
 
 ## Native projectile follow-up (2026-12-12)
 
-Complete actual F0183/F0195 raw ACTIVE-index projection and native startup
-admission after the checked damage-publication correction. Its constructed
+Complete native startup admission after the checked damage-publication
+correction and core ACTIVE-index projection. Its constructed
 fixture supplies that projection boundary; local source-slot bounds do not
 replace complete ACTIVE-owner admission. Keep killed/deferred completion,
 capacities and the continuous original-media campaign open. Per-creature

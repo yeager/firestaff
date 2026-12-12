@@ -53,6 +53,11 @@ is a narrower result than completing the original game.
 
 Recent verified DM1 work includes:
 
+- Core native PC34 monster writeback preserves the ACTIVE union across
+  admission, updates, map changes and free rows. Eight constructed controls
+  pass without manually repairing the admission byte. M11 still starts with
+  its legacy queue; native startup integration remains open. See [verified
+  scope](DONE-dm1.md) and [remaining work](TODO-dm1.md).
 - A staged original-PC34 route recruits CHANI/IAIDO/WUUF through mirror input
   and tests Level 9–13 with controlled starting pose/Fire skill and HP/mana
   cheats. It recovers the original Topaz, Emerald and Level12 RA Keys,
