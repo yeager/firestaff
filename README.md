@@ -149,13 +149,18 @@ by its test gate. Full IIGS rendering parity remains open. See
 
 The public and experimental routes have different verification boundaries:
 
-The recorded assisted ending is from replay `e7e2975d2`. The current door
-timing correction still needs a fresh complete replay: experimental
-controllers currently stop on map3. The native component checks above do
-not establish a new Hall-of-Champions-to-END pass.
+The recorded assisted ending is from replay `e7e2975d2`. A fresh complete
+public replay remains open. The latest separate unpublished assisted
+controller reaches map8, then stops at the NW Vexirk key-drop guard after
+pursuit combat retires the carrier. The public map5 retry and stair-timing
+test corrections have [bounded original-data witnesses and a public-entry
+integration build](docs/dm1/dm1_pc34_map5_live_retry_and_stair_boundary.md).
+They do not establish a new Hall-of-Champions-to-END pass or normal-resource
+parity.
 
 | Route | Last verified result | Limitation |
 |---|---|---|
+| Current public runtime with a separate unpublished assisted controller (2026-12-12) | Reaches map6, map7 and map8 through ordinary stair inputs; passes the Solid key/lock and Mummy combat, Ruster, Door133, B fakewall, C spinner and Door122. The exact public map5 headers pass their living-blocker and one-command stair checks. | Uses early HP, stamina and mana test assistance. Stops at map8 T40781 after Vexirk74 reaches zero HP during pursuit; its original key drop still needs observation. No full public replay, normal-resource or END claim. |
 | Earlier APPROACH component snapshot | The source F0228 target-direction call is restored; 2,915 behavior assertions pass in Release and with the behavior/helper translation unit instrumented by ASan/UBSan. | Recovery and live route selection pass Creature Cavern, Gem and Ra pickup with HP53/68/40. Time's food ownership check passes; its northern Trolin lure then loses IAIDO at map2 `(18,2,E)`, T24275, HP53/0/40. Later maps and the natural ending need revalidation. See [evidence](docs/dm1/approach_target_rng.md). |
 | Preceding native F0266 snapshot (`5055d1499e`) | Completes Time, Teowand with native Ghost C25 death, western food, Door55 crushing, prisoner release and native map4 arrival at T27154 with HP53/41/40 and no poison. All four released Worms, 12 new-map active groups and 26 retained-item owners pass the entry census. | The Bow shortcut returns to map3 and stops at `(5,10,E)`, T27214, behind Worm33 at `(6,10)`. Bow, Mirror, map5, full campaign and natural ending remain open. See [current evidence](docs/dm1/prisoner_antivenin_native_campaign.md). |
 | Earlier native event-order snapshot (`9cfbb81ce`) | Completes Creature Cavern, Gem, Ra, Time's fourth Gold, map3 arrival, first supplies and first Gold/gate. | Stopped at a blocked southern Worm approach at T24650, map3 `(9,28,N)`, HP53/64/40. This predates the F0266 source-impact correction. See [route evidence](docs/dm1/time_eastern_lure_campaign.md). |
@@ -172,7 +177,7 @@ The PC34 transactional floor-row fix reclaims emptied creature squares instead
 of exhausting the fixed object table; rejected moves retain their original
 owner and cell bits. See the [verification scope](docs/dm1/dm1_pc34_floor_row_compaction.md).
 
-The latest Hall-of-Champions-start replay exits 0 on the Chaos level at map12
+The earlier Hall-of-Champions-start replay exits 0 on the Chaos level at map12
 `(6,11,d3)`, tick74882. After the Amalgam, it verifies the complete-staff
 possession trap, defeats the original Red Dragon and returns by the original
 up-stair. Complete Firestaff `0x1450` and Axe `0x141e` remain uniquely

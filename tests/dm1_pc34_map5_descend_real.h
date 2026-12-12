@@ -156,12 +156,30 @@ static int dm1_pc34_map5_descend_real(M11_GameViewState *s,unsigned char *fb)
  for(int ti=0;ti<s->world.things->teleporterCount;ti++){const struct DungeonTeleporter_Compat *tp=&s->world.things->teleporters[ti];int sx=-1,sy=-1;for(int xx=0;xx<map->width&&sx<0;xx++)for(int yy=0;yy<map->height;yy++)if(chain_has(s,5,xx,yy,(unsigned short)(0x0400|ti))){sx=xx;sy=yy;break;}if(sx>=0){fprintf(stderr,"Map5 TP%d at%d,%d active%d flagscope%d toMap%d:%d,%d rot%d abs%d audible%d\n",ti,sx,sy,(s->world.dungeon->tiles[5].squareData[sx*map->height+sy]&8)!=0,tp->scope,tp->targetMapIndex,tp->targetMapX,tp->targetMapY,tp->rotation,tp->absoluteRotation,tp->audible);}}
  fprintf(stderr,"Map5 descent candidate stair%d,%d approach%d,%d,d%d reach%d\n",stairX,stairY,ax,ay,ad,stairX>=0);M5D_REQUIRE(stairX>=0,"loaded PC34 F0154/F0155 data identifies a reachable real down stair to map6");
  if(!dm1m5_walk(s,fb,ax,ay,ad)){fprintf(stderr,"Map5 descent: FAILED approach target%d,%d,d%d stair%d,%d at party%d,%d,d%d GT%u\n",ax,ay,ad,stairX,stairY,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);return 0;}
+ /* Finish actual GAMELOOP movement gates before the command receipt.
+  * Recompute F0702/F0705 and formation only from this reached boundary. */
+ uint32_t gateBefore=s->world.gameTick;
+ unsigned moveGateBefore=s->dm1V1MovementPipeline.disabledMovementTicks;
+ unsigned projectileGateBefore=s->dm1V1MovementPipeline.projectileDisabledMovementTicks;
+ int gateReady=dm1cavern_wait_step_gate(s);
+ fprintf(stderr,"Map5 actual stair gate T%u->%u movement%u->%u projectile%u->%u ready%d party%d:%d,%d,d%d\n",
+  gateBefore,s->world.gameTick,moveGateBefore,(unsigned)s->dm1V1MovementPipeline.disabledMovementTicks,
+  projectileGateBefore,(unsigned)s->dm1V1MovementPipeline.projectileDisabledMovementTicks,gateReady,
+  s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction);
+ M5D_REQUIRE(gateReady&&dm1wt_poison(s),"actual final movement gates and native party status settle before a fresh stair command preview");
  struct MovementResult_Compat edge;struct PartyState_Compat p=s->world.party;struct StairsTransitionResult_Compat stairs;
  M5D_REQUIRE(F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&p,MOVE_FORWARD,&edge)&&edge.newMapIndex==5&&edge.newMapX==stairX&&edge.newMapY==stairY,"actual final stair edge matches the original map tile");
  p.mapX=edge.newMapX;p.mapY=edge.newMapY;p.direction=edge.newDirection;
  M5D_REQUIRE(F0705_MOVEMENT_ResolveStairsTransition_Compat(s->world.dungeon,&p,&stairs)&&stairs.transitioned&&!stairs.stairUp&&stairs.fromMapIndex==5&&stairs.toMapIndex==6,"source F0154/F0155 resolves this real staircase downward to map6");
  unsigned char cells[3],directions[3];int delta=(stairs.newDirection+4-s->world.party.direction)&3;for(int h=0;h<3;h++){cells[h]=s->world.party.champions[h].cell;directions[h]=s->world.party.champions[h].direction;}
- uint32_t tick=s->world.gameTick;M5D_REQUIRE(dm1cavern_wait_step_gate(s)&&M11_GameView_HandleInput(s,M12_MENU_INPUT_UP)!=M11_GAME_INPUT_IGNORED&&pose(s,6,stairs.newMapX,stairs.newMapY,stairs.newDirection)&&s->world.gameTick==tick+1&&s->world.partyMapIndex==6&&s->world.newPartyMapIndex==-1&&dm1wt_poison(s),"ordinary stair input performs the genuine F0364/F0003 map6 handoff");
+ uint32_t tick=s->world.gameTick;
+ int stairInput=M11_GameView_HandleInput(s,M12_MENU_INPUT_UP);
+ fprintf(stderr,"Map5 actual stair command T%u->%u input%d ignored%d expectedMap6:%d,%d,d%d actualMap%d:%d,%d,d%d partyMapIndex%d expected6 newPartyMapIndex%d expected-1 moveGate%u projectileGate%u\n",
+  tick,s->world.gameTick,stairInput,M11_GAME_INPUT_IGNORED,stairs.newMapX,stairs.newMapY,stairs.newDirection,
+  s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+  s->world.partyMapIndex,s->world.newPartyMapIndex,(unsigned)s->dm1V1MovementPipeline.disabledMovementTicks,
+  (unsigned)s->dm1V1MovementPipeline.projectileDisabledMovementTicks);
+ M5D_REQUIRE(stairInput!=M11_GAME_INPUT_IGNORED&&pose(s,6,stairs.newMapX,stairs.newMapY,stairs.newDirection)&&s->world.gameTick==tick+1&&s->world.partyMapIndex==6&&s->world.newPartyMapIndex==-1&&dm1wt_poison(s),"ordinary stair input performs the genuine F0364/F0003 map6 handoff");
  for(int h=0;h<3;h++)M5D_REQUIRE(s->world.party.champions[h].cell==((cells[h]+delta)&3)&&s->world.party.champions[h].direction==((directions[h]+delta)&3),"native stairs handoff rotates every actual champion cell and direction");
  int groups=0;for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]){int gx,gy;unsigned gc;if(locate_group(s,gi,&gx,&gy,&gc)==6){const unsigned char *raw=s->world.things->rawThingData[4]+gi*16;M5D_REQUIRE(dm1cavern_owners(s,(unsigned short)(0x1000|gi))==1&&s->world.things->groups[gi].count==((dm1topaz_word(raw+14)>>5)&3),"each initially live map6 creature retains one raw/typed/physical source owner");groups++;}}
  fprintf(stderr,"Map6 actual native arrival %d,%d,d%d GT%u initialLiveGroups%d\n",s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,groups);

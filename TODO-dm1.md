@@ -1,3 +1,16 @@
+## Fresh campaign replay and resource balance (2026-12-12)
+
+Complete the current Hall-of-Champions-to-END replay and normal-resource
+verification. The latest separate assisted controller reaches map8, then
+stops at the NW Vexirk key-drop guard after pursuit combat retires the
+carrier. Observe the actual original Skeleton Key floor owner before
+accepting that outcome; zero creature HP alone is insufficient.
+
+The two public map5 test corrections have original-data assisted suffix
+witnesses and an independent public-entry compile/link check. They do not
+publish or verify the larger experimental controller, CALM/REST branches or
+resource assists. See the [verification boundary](docs/dm1/dm1_pc34_map5_live_retry_and_stair_boundary.md).
+
 ## Native sensor continuation gaps (2026-12-12)
 
 The bounded F0190 outer failure cut and F0189 health-only publication now have

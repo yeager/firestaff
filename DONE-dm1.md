@@ -1,3 +1,18 @@
+## PC34 map5 campaign-test boundaries (2026-12-12)
+
+The return from the northern grave now replans against the living Skeleton44
+instead of demanding an immediately free destination. An original-data
+assisted replay waited four real AI ticks, preserved its HP and unique owner,
+then followed ordinary commands through the existing Door73 sequence.
+
+The final stair receipt now starts after the actual movement gates expire.
+The same replay verified gate T31523->31524, command T31524->31525, the exact
+map6 destination, champion rotation and five living creature owners. An
+independent build of the unchanged public campaign entry with only these two
+headers compiles and links against the unchanged public runtime archives.
+The assisted prefix remains unpublished; full public replay, normal-resource
+traversal and END remain open. See the [evidence and scope](docs/dm1/dm1_pc34_map5_live_retry_and_stair_boundary.md).
+
 ## Native F0190 sensor-failure boundary (2026-12-12)
 
 Native sole-group death now forwards a failed sensor publication before freeing

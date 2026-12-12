@@ -305,6 +305,11 @@
 
 ## Developer changes
 
+- `PC34 campaign tests`: replan the occupied map5 reverse-door approach
+  through real AI ticks and start the final stair receipt after movement
+  gates settle. Public-entry compile/link and original-data assisted suffix
+  checks pass; complete campaign and normal-resource verification remain open.
+
 - `PC34 C70 light timeline`: publish and consume physical light events from
   charged LIGHT actions and paid light spells. Preserve source signed decay,
   deadline/map selection and palette invalidation. Joint C70/C11 admission
