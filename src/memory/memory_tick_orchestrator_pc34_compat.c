@@ -2693,6 +2693,23 @@ static void orch_write_raw_group_compat(
     w_u16(raw + 14, bitfield);
 }
 
+/* GROUP.C F0189:759-766 clears only Health before F0267. Native GROUP byte5
+ * remains its actual ACTIVE source slot while the group is still alive as
+ * an allocated row, including a terminal sensor-publication prefix. */
+static int orch_publish_f0189_health_only_pc34(
+    struct GameWorld_Compat* world, int groupIndex)
+{
+    const struct DungeonThings_Compat* things;
+    unsigned char* raw;
+    if (!world || !(things=world->things) || !things->groups ||
+        !things->rawThingData[THING_TYPE_GROUP] || groupIndex < 0 ||
+        groupIndex >= things->groupCount ||
+        groupIndex >= things->thingCounts[THING_TYPE_GROUP]) return 0;
+    raw=things->rawThingData[THING_TYPE_GROUP]+16u*(unsigned)groupIndex;
+    for (int c=0;c<4;c++) w_u16(raw+6+2*c,things->groups[groupIndex].health[c]);
+    return 1;
+}
+
 static void orch_write_raw_weapon_compat(
     struct DungeonThings_Compat* things,
     int weaponIndex)
@@ -4534,6 +4551,10 @@ static void orch_cmd_attack_apply_group_kill_side_effects_plan_f0190_compat(
          * F0267 unlinks the group, even after F0190 killed its members. */
         memset(world->things->groups[applyPlan.groupIndex].health, 0,
                sizeof(world->things->groups[applyPlan.groupIndex].health));
+        if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+            !orch_publish_f0189_health_only_pc34(world,applyPlan.groupIndex)) {
+            world->pc34NativeTimelineFault=1;return;
+        }
     }
     if (applyPlan.shouldUnlinkGroupFromSquare) {
         (void)orch_unlink_thing_from_square_compat(
@@ -4548,6 +4569,12 @@ static void orch_cmd_attack_apply_group_kill_side_effects_plan_f0190_compat(
         (void)orch_f0267_sensor_pass_dispatch_compat(
             world, applyPlan.mapIndex, applyPlan.mapX, applyPlan.mapY,
             applyPlan.groupThing, 0, &sourceRemovalResult);
+        if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+            (sourceRemovalResult.sensorDispatchOverflow || world->pc34NativeTimelineFault)) {
+            /* F0238 is fatal here: retain the F0188/F0189 prefix, but
+             * do not free Next/ACTIVE/events or continue to smoke. */
+            world->pc34NativeTimelineFault=1;return;
+        }
     }
     if (applyPlan.shouldClearGroupNext &&
         applyPlan.groupIndex >= 0 &&
@@ -16461,7 +16488,11 @@ static int orch_delete_group_f0189_compat(
     memset(group->health, 0, sizeof(group->health));
     /* Raw and decoded C04 are the same source object. Publish the cleared
      * health before F0276 inspects the departing group. */
-    orch_write_raw_group_compat(world->things, index);
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        if (!orch_publish_f0189_health_only_pc34(world,index)) {
+            world->pc34NativeTimelineFault=1;return 0;
+        }
+    } else orch_write_raw_group_compat(world->things, index);
     if (!orch_unlink_thing_from_square_compat(world, mapIndex, mapX, mapY, thing)) return 0;
     memset(&removal, 0, sizeof(removal));
     (void)orch_f0267_sensor_pass_dispatch_compat(world,
@@ -17238,6 +17269,8 @@ static int orch_cmd_attack_apply_f0190_mutation_dispatch_policy_compat(
     if (applyPlan.shouldApplyKilledAllSideEffects) {
         orch_cmd_attack_apply_group_kill_side_effects_plan_f0190_compat(
             world, &applyPlan.killedAllStatePlan);
+        if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+            world->pc34NativeTimelineFault) return 0;
     }
     return fearTriggered;
 }

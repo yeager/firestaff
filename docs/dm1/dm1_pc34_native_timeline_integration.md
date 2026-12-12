@@ -3,6 +3,34 @@
 Status: open. M11 still dispatches the compact compatibility queue. Correcting
 the detached event-timer helper does not establish live scheduler parity.
 
+## Native F0190 sensor-failure boundary (2026-12-12)
+
+Native sole-group death now forwards a failed sensor publication before freeing
+C04.Next, retiring ACTIVE, deleting C37 or creating death smoke. Both actual
+F0189 entry paths publish only the four raw HP words at the source health-clear
+step, preserving the allocated row's native ACTIVE-slot alias. The later real
+F0164 unlink sets Next to END; this is distinct from the final free marker NONE.
+Compact behavior is unchanged.
+
+Constructed components use actual F0189 deletion and an actual F0213 Fireball
+burst against one material Mummy with empty possessions. Genuine C37, future
+C14 and newly published C25 fill the physical queue before the C007 sensor
+request. The fatal case retains health clear, unlink, OnceOnly disable, all
+three physical events, ACTIVE and the independently derived RNG prefix; it
+publishes no remote C05 or later smoke. Positive controls complete cleanup.
+These are source components, not paid-cast, native startup or campaign evidence.
+
+The identical final test object fails on the published baseline at each of the
+two independent boundaries and passes all five cases with this correction in
+normal and ASan/UBSan builds. The unchanged delayed-thud suite also passes in
+both configurations without sanitizer reports. All 55 registered cases across
+23 selected normal targets pass without skips after normal CMake integration.
+This remains a focused cohort, not a full-suite result. The earlier F0188 sound failure
+still retains rawHP1: F0189 has not run there. Sensor failure after the actual
+F0189 clear instead retains rawHP0. ReDMCSB already contains this ordering.
+Remaining per-sensor sound/XP forwarding, later-sensor and rotation fatal cuts,
+reclamation, native startup and complete campaign parity remain open.
+
 ## Native remote-square sensor publication (2026-12-12)
 
 Native F0267 sensor results now use the canonical square-event scheduler.

@@ -14,6 +14,16 @@ canonical square scheduler for that native route; no upstream patch is
 warranted. Focused normal/sanitizer controls cover publication and a full
 queue, not complete native campaign or all fatal-return paths.
 
+The native F0190 sensor-failure correction is also a Firestaff port defect.
+GROUP.C F0190:831–840 calls F0188 before F0189; F0189:759–766 clears health
+before F0267 and frees the row only after it returns. DUNGEON.C F0164:1919–1920
+sets an unlinked row's Next to END, not the later free marker NONE. Firestaff's
+raw/typed split now publishes that health step without replacing the native
+ACTIVE alias, and its outer killed-all path stops on sensor failure. Normal
+and sanitizer controls cover this bounded source prefix; later-sensor/rotation
+and other fatal paths remain open. No missing ReDMCSB function is identified
+and no upstream patch is warranted for this correction.
+
 The source files used for the findings have these local SHA-256 identities:
 `BASE.C` `d0dd42b1443d171cb56e59e9e1c63fee4c0308b8dc2cbafcca403ff2bfa26b31`,
 `IBMIO.C` `2e56d93e2e6a61168279b6723ade3686d65c325fdad73f80622bdeea88cda3bb`,

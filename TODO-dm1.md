@@ -1,12 +1,14 @@
 ## Native sensor continuation gaps (2026-12-12)
 
-After the verified remote-square publication correction, audit F0190 killed-all
-local sensor-result handling, sound/XP failure forwarding, rotations, F0165
-reclamation and movement rollback/preflights separately. Direct F0189 full-queue
-coverage does not prove all F0276 fatal paths. Preserve the admitted English
-PC34 priority0 policy; another edition's priority branch is not evidence for
-changing it. Complete startup/ACTIVE projection and original-media campaign
-verification before declaring native playability or parity.
+The bounded F0190 outer failure cut and F0189 health-only publication now have
+normal/sanitizer component coverage. Complete per-sensor failure ordering:
+a failed native F0238 must prevent later sensors' OnceOnly mutations and
+post-dispatch rotation, while retaining earlier source sound/XP effects.
+The current C007 pressure case has one nonaudible sensor; it does not prove
+those nested paths. Audit F0165 reclamation and movement rollback/preflights
+separately. Preserve the admitted English PC34 priority0 policy. Complete
+startup/ACTIVE projection and original-media campaign verification before
+claiming native playability or parity.
 
 ## Source CM2 and regression follow-up (2026-12-12)
 

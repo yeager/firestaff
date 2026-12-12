@@ -117,6 +117,11 @@ sanitizer baseline/candidate controls verify actual group-deletion-triggered
 publication, retained C14 ownership and full-queue partial effects. These
 constructed components do not establish native startup or campaign parity.
 
+Native group death also stops cleanup after a failed sensor publication and
+preserves the source HP/ACTIVE alias at that boundary. Focused normal and
+sanitizer components distinguish this from an earlier drop-sound failure;
+full native startup, nested sensor fatal paths and campaign parity remain open.
+
 Source-backed off-party movement uses edition-specific timing, bounded
 teleporter checks and the original current-group/fluxcage process state.
 The combined off-party/moving-explosion snapshot passes 265 selected

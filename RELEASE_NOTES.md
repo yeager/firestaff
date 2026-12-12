@@ -2,6 +2,14 @@
 
 ## User-facing changes
 
+- `DM1 native creature death`: stop group cleanup and later smoke when a
+  death-triggered sensor cannot publish its event. Publish source HP clearing
+  without overwriting the native ACTIVE-slot alias. Normal and sanitizer
+  baseline/candidate controls pass, including the unchanged earlier thud-failure
+  prefix. All 55 registered cases across 23 selected normal targets pass without
+  skips. Nested sensor fatal paths, native startup and campaign parity remain
+  open.
+
 - `DM1 native sensors`: publish remote square events through the canonical
   square scheduler instead of rejecting them as creature reactions. Focused
   normal and sanitizer baseline/candidate controls verify actual group-deletion-triggered
