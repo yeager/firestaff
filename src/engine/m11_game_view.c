@@ -6,6 +6,7 @@
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_amiga_english_programs.h"
 #include "m11_game_view.h"
+#include "dm1_pc34_c75_native_timeline.h"
 #include "memory_graphics_dat_state_pc34_compat.h"
 #include "memory_graphics_dat_select_pc34_compat.h"
 #include "memory_graphics_dat_pc34_compat.h"
@@ -25022,6 +25023,11 @@ static int m11_has_champion_bones_f0319(const M11_GameViewState *state,
 
 static void m11_unpoison_champion_f0323(M11_GameViewState* state, int championIndex) {
     if (!state || championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY) return;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+        if (!DM1_PC34_C75CancelChampion(&state->world, championIndex))
+            state->world.pc34NativeTimelineFault = 1;
+        return;
+    }
     /* ReDMCSB CHAMPION.C F0319:1651-1653 calls F0323:1986-1990:
      * remove every C75 owned by this champion, not just its counter.
      * The host queue is sorted/packed; stable compaction preserves all

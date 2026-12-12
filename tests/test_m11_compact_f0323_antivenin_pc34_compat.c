@@ -3,6 +3,7 @@
  * public inventory/mouth input. No native F0323 or original-media claim. */
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "m11_game_view.h"
+#include "dm1_pc34_c75_native_timeline.h"
 #include "dm1_v1_resident_tp_fixture.h"
 static ResidentTpFixture f;
 static struct DungeonPotion_Compat potion;
@@ -142,8 +143,87 @@ done:
 #undef REQUIRE
  RT_CHECK(ok);return 1;
 }
+/* Native cancellation companion: genuine F0322 and F0212 producers, then
+ * public inventory/mouth antivenin. The decoded potion is a PRE-INPUT type10
+ * fixture; this is not a paid-brewing or original-media claim. */
+static int native_antivenin_regression(void)
+{
+ int ok=0;struct TickResult_Compat producer={0};unsigned short flask=THING_TYPE_POTION<<10;
+ RT_CHECK(rt_init(&f,0));
+ /* Declare a source world with no C04/NPC before native admission. Keep
+  * the real TP and free raw C14 pool; never clear a live native queue. */
+ f.tp.next=THING_ENDOFLIST;rt_word(f.rawTp,THING_ENDOFLIST);
+ f.things.groupCount=f.things.thingCounts[THING_TYPE_GROUP]=f.dungeon.header.thingCounts[THING_TYPE_GROUP]=0;
+ RT_CHECK(F0196_DM1_GROUP_InitializeActiveGroups_Compat(&f.world));
+ f.world.party.championCount=2;f.world.party.activeChampionIndex=0;
+ for(int hero=0;hero<2;hero++){
+  struct ChampionState_Compat *h=&f.world.party.champions[hero];
+  F0600_CHAMPION_InitEmpty_Compat(h);h->present=1;h->cell=(unsigned char)hero;
+  h->hp.current=h->hp.maximum=100;h->stamina.current=h->stamina.maximum=500;
+  h->mana.current=h->mana.maximum=200;h->food=h->water=1500;
+  for(int stat=0;stat<CHAMPION_ATTR_COUNT;stat++)h->attributes[stat]=100;
+ }
+ RT_CHECK(F0859_LIFECYCLE_Init_Compat(&f.world.lifecycle,&f.world.party));
+ memset(&potion,0,sizeof(potion));potion.next=THING_ENDOFLIST;potion.type=10;potion.power=50;
+ rt_word(rawPotion,THING_ENDOFLIST);rawPotion[2]=50;rawPotion[3]=10;
+ f.things.potions=&potion;f.things.potionCount=f.things.thingCounts[8]=f.dungeon.header.thingCounts[8]=1;
+ f.things.rawThingData[8]=rawPotion;f.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]=flask;
+ RT_CHECK(F0730_TIMELINE_InitNativePC34_Compat(&f.world.timeline,100,8));
+ M11_GameView_Init(&view);view.active=1;view.world=f.world;view.world.ownsDungeon=0;
+ view.sourceKind=M11_GAME_SOURCE_BUILTIN_CATALOG;strcpy(view.sourceId,"dm1");
+ strcpy(view.bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e");
+#define NATIVE_CURE(c) do{if(!(c)){fprintf(stderr,"native antivenin line%d T%u fault%d\n",__LINE__,view.world.gameTick,view.world.pc34NativeTimelineFault);goto native_done;}}while(0)
+ NATIVE_CURE(F0322_ORCH_PoisonChampionWithContext_Compat(&view.world,1,3,&producer,NULL)&&
+  F0322_ORCH_PoisonChampionWithContext_Compat(&view.world,1,4,&producer,NULL)&&
+  F0322_ORCH_PoisonChampionWithContext_Compat(&view.world,0,2,&producer,NULL));
+ struct ProjectileCreateInput_Compat input={0};int slot=-1;
+ input.category=PROJECTILE_CATEGORY_MAGICAL;input.subtype=PROJECTILE_SUBTYPE_HARM_NON_MATERIAL;
+ input.ownerKind=PROJECTILE_OWNER_CHAMPION;input.ownerIndex=0;input.mapIndex=1;input.direction=1;input.cell=1;
+ input.kineticEnergy=80;input.attack=40;input.stepEnergy=10;input.firstMoveGraceFlag=1;
+ input.currentTick=(int)view.world.gameTick;input.associatedThing=0xff83;
+ NATIVE_CURE(F0212_ORCH_CreateSourceProjectile_Compat(&view.world,&input,&slot)&&slot==0);
+ NATIVE_CURE(inventory(0)&&hand()&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&view)==flask&&inventory(1));
+ struct DM1_Event_V1 beforeSource[8],source;
+ struct TimelineEvent_Compat beforePayload[8],payload;
+ unsigned char present[8]={0},removeTarget[8]={0},raw14[8];int targetSlot=-1,targetCount=0,projectileSlot=-1;
+ for(int i=0;i<8;i++)if(F0731_TIMELINE_NativeSlotLookup_Compat(&view.world.timeline,i,&source,&payload)){
+  NATIVE_CURE(source.type!=DM1_EVENT_POISON_CHAMPION||DM1_PC34_C75BindingMatches(&source,&payload));
+  beforeSource[i]=source;beforePayload[i]=payload;present[i]=1;
+  if(source.type==DM1_EVENT_POISON_CHAMPION&&source.priority==1){targetSlot=i;removeTarget[i]=1;targetCount++;}
+  if(payload.kind==TIMELINE_EVENT_PROJECTILE_MOVE&&payload.aux0==0)projectileSlot=i;
+ }
+ NATIVE_CURE(targetSlot>=0&&targetCount==2&&projectileSlot>targetSlot&&view.world.timeline.count==4&&
+  f.c14.eventIndex==projectileSlot&&rt_read(f.rawC14+6)==(unsigned)projectileSlot);
+ memcpy(raw14,f.rawC14,8);struct DungeonProjectile_Compat typed14=f.c14;
+ struct ProjectileInstance_Compat live14=view.world.projectiles.entries[0];
+ uint32_t tick=view.world.gameTick;struct RngState_Compat rng=view.world.masterRng;
+ NATIVE_CURE(click(64,54,M11_DM1_MOUSE_MASK_LEFT)&&potion.type==20&&(rawPotion[3]&127)==20&&
+  view.world.gameTick==tick&&!memcmp(&rng,&view.world.masterRng,sizeof(rng))&&
+  !view.world.pc34NativeTimelineFault&&view.world.timeline.count==2&&
+  !view.world.lifecycle.champions[1].poisonEventCount&&!view.world.party.champions[1].poisonDose&&
+  view.world.lifecycle.champions[0].poisonEventCount==1&&view.world.party.champions[0].poisonDose==1);
+ for(int i=0;i<8;i++){
+  int actual=F0731_TIMELINE_NativeSlotLookup_Compat(&view.world.timeline,i,&source,&payload);
+  if(removeTarget[i]){NATIVE_CURE(!actual);continue;}
+  NATIVE_CURE(actual==present[i]);
+  if(!actual)continue;
+  NATIVE_CURE(source.map_time==beforeSource[i].map_time&&source.type==beforeSource[i].type&&
+   source.priority==beforeSource[i].priority&&source.b_mapX==beforeSource[i].b_mapX&&
+   source.b_mapY==beforeSource[i].b_mapY&&source.c_cell==beforeSource[i].c_cell&&
+   source.c_effect==beforeSource[i].c_effect&&!memcmp(&beforePayload[i],&payload,sizeof(payload)));
+ }
+ NATIVE_CURE(!memcmp(raw14,f.rawC14,8)&&!memcmp(&typed14,&f.c14,sizeof(typed14))&&
+  !memcmp(&live14,&view.world.projectiles.entries[0],sizeof(live14))&&
+  F0729a_TIMELINE_ValidateNativePC34_Compat(&view.world.timeline));
+ ok=1;
+native_done:
+ M11_GameView_Shutdown(&view);
+#undef NATIVE_CURE
+ RT_CHECK(ok);puts("PASS actual native public antivenin physically cancels C75 and preserves genuine C14 slot");return 1;
+}
+
 int main(void)
 {
- if(!regression())return 1;
+ if(!native_antivenin_regression()||!regression())return 1;
  puts("PASS existing compact F0323 canonical75 paid antivenin cancellation/owners/clock");return 0;
 }

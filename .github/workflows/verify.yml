@@ -312,6 +312,18 @@ jobs:
           system_path="$(cygpath -u "$SYSTEMROOT")/System32"
           PATH="$system_path" "$stage/firestaff.exe" --help
 
+      - name: Run required native C65 generator integration
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^dm1_native_c65_generator_pc34_compat$'
+
+      - name: Run required native player melee C31 routing
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^m11_dm1_native_player_c31_pc34_compat$'
+
       - name: Run required I34E F0311/F0230 reference vectors
         if: matrix.full_ctest
         run: >-

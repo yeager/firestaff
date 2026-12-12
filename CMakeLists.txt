@@ -67596,3 +67596,34 @@ if(BUILD_TESTING AND NOT TARGET test_dm1_v1_f0230_i34e_reference_vectors_pc34_co
     set_tests_properties(dm1_v1_f0230_i34e_reference_vectors_pc34_compat PROPERTIES
         TIMEOUT 30 LABELS "dm1;pc34;combat;synthetic;source-runtime")
 endif()
+
+# Native C75 Priority/Attack codec.
+target_sources(firestaff_m10 PRIVATE src/dm1/dm1_pc34_c75_native_timeline.c)
+
+# Actual native C05/F0185/C37/C65; old compact generator target is retained.
+if(BUILD_TESTING AND NOT TARGET test_dm1_native_c65_generator_pc34_compat)
+    add_executable(test_dm1_native_c65_generator_pc34_compat
+        tests/test_dm1_native_c65_generator_pc34_compat.c)
+    target_link_libraries(test_dm1_native_c65_generator_pc34_compat PRIVATE firestaff_m10)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm1_native_c65_generator_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(NAME dm1_native_c65_generator_pc34_compat
+        COMMAND test_dm1_native_c65_generator_pc34_compat)
+    set_tests_properties(dm1_native_c65_generator_pc34_compat PROPERTIES
+        TIMEOUT 30 LABELS "dm1;pc34;native;generator;synthetic;source-runtime")
+endif()
+
+# Actual offered M11 source melee into canonical native C31; no private core TU.
+if(BUILD_TESTING AND TARGET firestaff_m11)
+    add_executable(test_m11_dm1_native_player_c31_pc34_compat tests/test_m11_dm1_native_player_c31_pc34_compat.c)
+    target_link_libraries(test_m11_dm1_native_player_c31_pc34_compat PRIVATE firestaff_m11 firestaff_m12)
+    target_include_directories(test_m11_dm1_native_player_c31_pc34_compat PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_m11_dm1_native_player_c31_pc34_compat PRIVATE -Wall -Wextra -Werror)
+    endif()
+    add_test(NAME m11_dm1_native_player_c31_pc34_compat COMMAND test_m11_dm1_native_player_c31_pc34_compat)
+    set_tests_properties(m11_dm1_native_player_c31_pc34_compat PROPERTIES TIMEOUT 60
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;native;timeline;combat;synthetic;source-runtime")
+endif()

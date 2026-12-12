@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- `DM1 native event families`: restore deferred group landing/retry, generator
+  re-enable, player-melee reactions and complete poison/antivenin event ownership.
+  Five focused targets pass. World/View/Context layouts are unchanged; full
+  native campaign and the remaining status producers stay open.
+
 - `DM1 assisted native descent`: original DOS data reaches the first map2
   stairs with three living champions and a valid native queue/owner census.
   The explicit test profile uses logged HP/mana and one stamina refill;
@@ -22,7 +27,8 @@
 - `DM1 native melee`: authenticate C04 byte5 as its actual ACTIVE source slot
   and wake a living ordinary melee target before PARRY and hit calculation.
   Three constructed cases pass, including empty-target REST preservation.
-  Giggler theft, derived dexterity/RNG and full native campaign remain open.
+  Giggler theft and full native campaign remain open; the English I34E
+  derived-Dexterity correction is described above.
 
 - `DM1 native first Gold gate`: an original English DOS 3.4 run now verifies
   real Mummy combat/death, original key/lock use and first-gate passage with

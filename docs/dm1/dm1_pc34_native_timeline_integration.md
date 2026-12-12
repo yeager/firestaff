@@ -1,7 +1,40 @@
 # PC34 native timeline integration
 
-Status: open. M11 still dispatches the compact compatibility queue. Correcting
-the detached event-timer helper does not establish live scheduler parity.
+Status: open. Default M11 uses the compact compatibility queue. The opt-in
+authenticated English I34E startup uses the physical native queue; bounded
+original-media map2 evidence and constructed components are recorded below.
+Full native campaign and default-startup integration remain open.
+
+## Native deferred moves, generators, melee reactions and poison (2026-12-12)
+
+Native C60/C61 retain the complete source GROUP Thing while detached, retry
+from the incoming deadline and land through source admission/link/wander
+phases. C61 buzz occurs only on an admitted landing. Player melee publishes
+its surviving-target C31 reaction through checked F0209; terminal publication
+failure preserves the paid damage/XP/stamina prefix.
+
+Native C65 follows real generator creation and sound before disabling the
+sensor and scheduling re-enable. Expiry enables the first disabled generator
+in the actual square list. Earlier native placement/scheduling failures stop
+the later sensor prefix. Native C75 carries champion Priority and WORD Attack,
+preserves decrement/byte-count/full-pool ordering and continues on the current
+party map. Actual mouth-input antivenin physically removes the recipient's
+C75 events while preserving another champion's chain and an unrelated C14.
+
+Five focused targets pass: F0267 group owner, F0322 poison runtime, M11
+antivenin, native C65 generator and M11 player C31. The old Worm test's
+sleeping-defender oracle failed byte-identically against public and corrected
+runtime libraries. It now observes source F0314 wake before PARRY and checks
+the actual wake explicitly; damage, wounds, poison and RNG assertions remain.
+
+Three runtime units and five test units were built using retained libraries.
+World147112, RuntimeContext56 and View1873280 remain unchanged. Actual compiler
+dependencies and archive membership were checked; the other thirteen libraries
+were retained unchanged. These are constructed components, without a new
+sanitizer/full-build or original-media campaign claim. C60 full-pool/off-map,
+C65 earlier wander-publication failure, poison death cleanup, C31 all-killed/
+full-pool/Archenemy and complete native campaign coverage remain open.
+ReDMCSB already contains these behaviors; these are Firestaff port corrections.
 
 ## Native F0190 sensor-failure boundary (2026-12-12)
 

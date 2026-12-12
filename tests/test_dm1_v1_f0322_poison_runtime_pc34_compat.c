@@ -9,6 +9,8 @@
 #include "memory_mov05_f0284_cell_rotation_pc34_compat.h"
 #include "dm1_v1_event_timer_pc34_compat.h"
 #include "dm1_v1_sound_pc34_compat.h"
+#include "dm1_pc34_c75_native_timeline.h"
+#include "dm1_pc34_door_square_native_timeline.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -126,7 +128,8 @@ static int bite_oracle(Fixture* f,uint32_t seed,int* damage,int* wounds,int* poi
     defender.dexterity=defender.statisticVitality=defender.statisticAntifire=
         defender.statisticAntimagic=defender.statisticWisdom=50;
     defender.skillLevelParry=F0888_ORCH_GetChampionF0303SkillLevel_Compat(&f->world,0,DM1_SKILL_IDX_PARRY);
-    defender.isResting=1;
+    /* PROJEXPL.C F0230 wakes through F0314 before PARRY/snapshot. */
+    defender.isResting=0;
     attacker.poisonAttack=0;
     if(!F0736_COMBAT_ResolveCreatureMelee_Compat(&attacker,&defender,&rng,&combat) || combat.damageApplied<=0) return 0;
     *damage=combat.damageApplied;
@@ -170,6 +173,8 @@ static int test_native_worm_bite(void)
     (void)F0887_ORCH_DispatchTimelineEvents_Compat(&f.world,&result);
     ok &= expect(f.world.dm1RuntimeEventCount>0 && f.world.pendingChampionCombat[0].damageApplied>0,
                  "actual authenticated C38 publishes and stages a positive Worm melee hit");
+    ok &= expect(!f.world.partyIsResting && !f.world.lifecycle.rest.isResting,
+                 "actual F0230 wakes before its defender snapshot");
     ok &= expect(f.world.masterRng.seed==finalSeed,"Worm bite retains exact source prefix/poison coin/F0179 RNG");
     ok &= expect(f.world.pendingChampionCombat[0].woundMaskAdded==wounds,
                  "native F0321 stages only realized wounds before the F0230 poison coin");
@@ -325,8 +330,167 @@ static int test_source_postlude_boundaries(void)
     return ok;
 }
 
+/* Genuine native backend extensions. Existing compact cases below retain
+ * their original source contracts. No old-baseline linked/additive-API claim. */
+static int c75_cold_native(Fixture *f,int capacity)
+{
+    memset(f,0,sizeof(*f));
+    f->dungeon.loaded=f->dungeon.tilesLoaded=1;f->dungeon.header.mapCount=2;
+    f->dungeon.maps=f->maps;f->dungeon.tiles=f->tiles;
+    f->dungeon.columnsCumulativeSquareFirstThingCount=f->columns;
+    f->dungeon.dungeonColumnCount=6;
+    for(int m=0;m<2;m++){
+        f->maps[m].width=f->maps[m].height=3;f->maps[m].difficulty=1;
+        memset(f->squares[m],DUNGEON_ELEMENT_CORRIDOR<<5,9);
+        f->tiles[m].squareData=f->squares[m];f->tiles[m].squareCount=9;
+    }
+    f->things.loaded=1;f->things.squareFirstThings=f->heads;
+    f->world.dungeon=&f->dungeon;f->world.things=&f->things;
+    f->world.gameTick=100;f->world.newPartyMapIndex=-1;
+    f->world.party.mapX=f->world.party.mapY=1;
+    f->world.party.championCount=2;f->world.masterRng.seed=2;
+    for(int hero=0;hero<CHAMPION_MAX_PARTY;hero++){
+        struct ChampionState_Compat *h=&f->world.party.champions[hero];
+        F0600_CHAMPION_InitEmpty_Compat(h);
+        if(hero>=2)continue;
+        h->present=1;h->cell=(unsigned char)hero;
+        h->hp.current=h->hp.maximum=500;
+        h->stamina.current=h->stamina.maximum=500;
+        for(int stat=0;stat<CHAMPION_ATTR_COUNT;stat++)h->attributes[stat]=50;
+    }
+    return F0859_LIFECYCLE_Init_Compat(&f->world.lifecycle,&f->world.party)&&
+        F0730_TIMELINE_InitNativePC34_Compat(&f->world.timeline,100,capacity);
+}
+static int c75_sources_equal(const struct DM1_Event_V1 *a,const struct DM1_Event_V1 *b)
+{
+    return a->map_time==b->map_time&&a->type==b->type&&a->priority==b->priority&&
+        a->b_mapX==b->b_mapX&&a->b_mapY==b->b_mapY&&
+        a->c_cell==b->c_cell&&a->c_effect==b->c_effect;
+}
+static int c75_find(Fixture *f,int hero,int *physical,struct DM1_Event_V1 *source,
+    struct TimelineEvent_Compat *payload)
+{
+    int count=0,slot;
+    struct DM1_Event_V1 s;struct TimelineEvent_Compat e;
+    if(!F0729a_TIMELINE_ValidateNativePC34_Compat(&f->world.timeline))return -1;
+    for(int first=0;F0732_TIMELINE_NativeNextSlot_Compat(&f->world.timeline,first,&slot,&s,&e);first=slot+1){
+        if(s.type!=DM1_EVENT_POISON_CHAMPION)continue;
+        if(!DM1_PC34_C75BindingMatches(&s,&e))return -1;
+        if(s.priority!=hero)continue;
+        if(physical)*physical=slot;
+        if(source)*source=s;
+        if(payload)*payload=e;
+        count++;
+    }
+    return count;
+}
+static int c75_future(Fixture *f,int ordinal)
+{
+    struct TimelineEvent_Compat e={0};struct DM1_Event_V1 s;int physical;
+    e.kind=TIMELINE_EVENT_SQUARE_STATE;e.fireAtTick=1000u+(unsigned)ordinal;
+    e.mapX=ordinal&1;e.mapY=2;e.aux0=DM1_EVENT_CORRIDOR;e.aux1=DM1_EFFECT_SET;
+    return DM1_PC34_DoorSquare_PackNew(&e,&s)&&
+        F0733_TIMELINE_NativeSchedule_Compat(&f->world.timeline,&s,&e,&physical);
+}
+static int test_actual_native_c75_lifetime(void)
+{
+    static Fixture f;struct TickResult_Compat r={0};
+    struct DM1_Event_V1 s;struct TimelineEvent_Compat e;uint32_t seed;
+    if(!c75_cold_native(&f,8))return 0;
+    seed=f.world.masterRng.seed;
+#define NATIVE_C75(c) do{if(!expect((c),"actual native C75 lifetime line")){fprintf(stderr,"line%d\n",__LINE__);return 0;}}while(0)
+    NATIVE_C75(F0322_ORCH_PoisonChampionWithContext_Compat(&f.world,1,3,&r,NULL));
+    NATIVE_C75(c75_find(&f,1,NULL,&s,&e)==1&&s.priority==1&&s.type==75&&
+        s.map_time==DM1_MAP_TIME_MAKE(0,136)&&s.b_mapX==2&&!s.b_mapY&&
+        !s.c_cell&&!s.c_effect&&e.aux1==2&&e.aux4==1);
+    NATIVE_C75(f.world.pendingChampionCombat[1].damageApplied==1&&
+        f.world.lifecycle.champions[1].poisonEventCount==1&&f.world.party.champions[1].poisonDose==1);
+    /* Real map handoff, not an edited queued map or retimed poison event. */
+    NATIVE_C75(F0003_WORLD_TransitionPartyMapWithResult_Compat(&f.world,1,&r)&&f.world.partyMapIndex==1);
+    NATIVE_C75(F0724_TIMELINE_Tick_Compat(&f.world.timeline,36));f.world.gameTick=136;
+    NATIVE_C75(F0887_ORCH_DispatchTimelineEvents_Compat(&f.world,&r)==1&&!f.world.pc34NativeTimelineFault);
+    NATIVE_C75(c75_find(&f,1,NULL,&s,&e)==1&&s.map_time==DM1_MAP_TIME_MAKE(1,172)&&
+        s.b_mapX==1&&!s.b_mapY&&f.world.lifecycle.champions[1].poisonEventCount==1&&
+        f.world.pendingChampionCombat[1].damageApplied==2);
+    NATIVE_C75(F0724_TIMELINE_Tick_Compat(&f.world.timeline,36));f.world.gameTick=172;
+    NATIVE_C75(F0887_ORCH_DispatchTimelineEvents_Compat(&f.world,&r)==1&&
+        !f.world.timeline.count&&!f.world.lifecycle.champions[1].poisonEventCount&&
+        !f.world.party.champions[1].poisonDose&&f.world.pendingChampionCombat[1].damageApplied==3&&
+        f.world.masterRng.seed==seed);
+    puts("PASS actual native C75 Priority/B16, pop/counter and current-map continuation");
+#undef NATIVE_C75
+    return 1;
+}
+static int test_actual_native_c75_boundaries(void)
+{
+    static Fixture f,before;struct TickResult_Compat r={0};
+    struct DM1_Event_V1 s;struct TimelineEvent_Compat e;
+    DM1RuntimeContext_Compat context={0};context.leaderHandThing=THING_NONE;
+    if(!c75_cold_native(&f,2)||!c75_future(&f,0)||!c75_future(&f,1))return 0;
+    context.candidateChampionOrdinal=1;before=f;
+    if(!expect(F0322_ORCH_PoisonChampionWithContext_Compat(&f.world,-1,0,&r,NULL)&&
+        F0322_ORCH_PoisonChampionWithContext_Compat(&f.world,0,0,&r,&context)&&
+        !memcmp(&before,&f,sizeof(f)),"NONE/candidate reject before full-pool damage/count"))return 0;
+    if(!expect(F0322_ORCH_PoisonChampionWithContext_Compat(&f.world,0,1,&r,NULL)&&
+        f.world.pendingChampionCombat[0].damageApplied==1&&!f.world.pc34NativeTimelineFault&&
+        !f.world.lifecycle.champions[0].poisonEventCount&&f.world.timeline.count==2,
+        "Attack1 damages successfully even when native pool is full"))return 0;
+    if(!c75_cold_native(&f,2))return 0;
+    if(!expect(F0322_ORCH_PoisonChampionWithContext_Compat(&f.world,0,0,&r,NULL)&&
+        c75_find(&f,0,NULL,&s,&e)==1&&s.b_mapX==255&&s.b_mapY==255&&e.aux1==65535&&
+        f.world.pendingChampionCombat[0].damageApplied==1,
+        "Attack0 wraps unsigned16 and publishes actual B.Attackffff"))return 0;
+    if(!c75_cold_native(&f,2))return 0;
+    f.world.party.champions[0].hp.current=0; /* Declared dead input before producer. */
+    if(!expect(F0322_ORCH_PoisonChampionWithContext_Compat(&f.world,0,2,&r,NULL)&&
+        !f.world.pendingChampionCombat[0].damageApplied&&c75_find(&f,0,NULL,&s,&e)==1&&
+        f.world.lifecycle.champions[0].poisonEventCount==1&&s.b_mapX==1,
+        "F0321 dead guard does not invent an F0322 chain guard"))return 0;
+    puts("PASS native C75 Attack1/full-pool, Attack0, dead and NONE/candidate boundaries");return 1;
+}
+static int test_actual_native_c75_full_prefix(void)
+{
+    static Fixture f;
+    struct TickResult_Compat r={0};struct DM1_Event_V1 s[2],actual;
+    struct TimelineEvent_Compat e[2],payload;
+    if(!c75_cold_native(&f,2)||!c75_future(&f,0)||!c75_future(&f,1))return 0;
+    for(int i=0;i<2;i++)if(!F0731_TIMELINE_NativeSlotLookup_Compat(&f.world.timeline,i,&s[i],&e[i]))return 0;
+    if(!expect(!F0322_ORCH_PoisonChampionWithContext_Compat(&f.world,0,128,&r,NULL)&&
+        f.world.pc34NativeTimelineFault&&f.world.pendingChampionCombat[0].damageApplied==2&&
+        f.world.lifecycle.champions[0].poisonEventCount==1&&f.world.party.champions[0].poisonDose==1&&
+        f.world.timeline.count==2,"full-pool terminal cut retains NORMAL damage and preincrement prefix"))return 0;
+    for(int i=0;i<2;i++)if(!expect(F0731_TIMELINE_NativeSlotLookup_Compat(&f.world.timeline,i,&actual,&payload)&&
+        c75_sources_equal(&s[i],&actual)&&!memcmp(&e[i],&payload,sizeof(payload)),"unrelated full-pool physical owners unchanged"))return 0;
+    if(!c75_cold_native(&f,256))return 0;
+    for(int i=0;i<255;i++)if(!F0322_ORCH_PoisonChampionWithContext_Compat(&f.world,0,2,&r,NULL))return 0;
+    if(!expect(f.world.lifecycle.champions[0].poisonEventCount==255&&c75_find(&f,0,NULL,NULL,NULL)==255&&
+        c75_future(&f,0),"255 independent genuine chains precede full-pool byte wrap"))return 0;
+    if(!expect(!F0322_ORCH_PoisonChampionWithContext_Compat(&f.world,0,128,&r,NULL)&&
+        f.world.pc34NativeTimelineFault&&!f.world.lifecycle.champions[0].poisonEventCount&&
+        !f.world.party.champions[0].poisonDose&&f.world.pendingChampionCombat[0].damageApplied==257&&
+        f.world.timeline.count==256&&c75_find(&f,0,NULL,NULL,NULL)==255,
+        "source uint8 counter wraps before fatal AddEvent; no manufactured chain or counter cap"))return 0;
+    puts("PASS native C75 full-pool committed damage/counter prefix and byte wrap");return 1;
+}
+static int test_actual_native_c75_bad_binding(void)
+{
+    static Fixture f;struct TickResult_Compat r={0};int slot=-1;
+    if(!c75_cold_native(&f,2)||!F0322_ORCH_PoisonChampionWithContext_Compat(&f.world,0,3,&r,NULL)||
+       c75_find(&f,0,&slot,NULL,NULL)!=1)return 0;
+    /* Deliberately corrupt one admitted sidecar as negative input only. */
+    f.world.timeline.events[slot].aux1++;
+    if(!expect(F0887_ORCH_DispatchTimelineEvents_Compat(&f.world,&r)==-1&&
+        f.world.pc34NativeTimelineFault&&f.world.timeline.count==1&&
+        f.world.lifecycle.champions[0].poisonEventCount==1&&
+        f.world.pendingChampionCombat[0].damageApplied==1,
+        "owned B.Attack mismatch is rejected before counter/dispatch mutation"))return 0;
+    puts("PASS native C75 malformed owned binding fails before dispatch");return 1;
+}
+
 int main(void)
 {
+    if(!test_actual_native_c75_lifetime()||!test_actual_native_c75_boundaries()||
+       !test_actual_native_c75_full_prefix()||!test_actual_native_c75_bad_binding())return 1;
     int ok=test_native_worm_bite();
     ok &= test_native_c75(128,0,0);
     ok &= test_native_c75(64,1,1);

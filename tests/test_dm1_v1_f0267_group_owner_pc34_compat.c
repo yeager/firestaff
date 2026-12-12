@@ -1,6 +1,7 @@
 /* Synthetic native owner contracts; no original-media parity claim. */
 #include "dm1_v1_resident_tp_fixture.h"
 #include "dm1_v1_f0267_group_physical_pc34_compat.h"
+#include "dm1_v1_sound_pc34_compat.h"
 static ResidentTpFixture f;
 static struct TickResult_Compat result;
 static DM1RuntimeContext_Compat context;
@@ -356,8 +357,137 @@ static int native_loaded_bad_slot_rejected(void)
     return 1;
 }
 
+/* Native deferred ownership: all pose/raw/TP declarations below precede
+ * F0195. After admission only real F0267, frame input and timeline pop act. */
+static int deferred_buzzes, deferred_bad_sound;
+static int deferred_sound(void *owner,struct GameWorld_Compat *world,
+                          const DM1SourceSoundRequest_Compat *request)
+{
+    if(owner!=&f || world!=&f.world || request->gameTick!=world->gameTick) {
+        deferred_bad_sound=1;return 0;
+    }
+    if(request->soundIndex==DM1_SND_BUZZ) {
+        ++deferred_buzzes;
+        /* F0252 buzz and F0267 TP buzz both precede physical insertion. */
+        if(request->mode!=1 || request->sourceMapIndex!=0 ||
+           request->sourceX!=1 || request->sourceY!=0 ||
+           rt_group_owners(&f,0,1,0)!=0)deferred_bad_sound=1;
+    }
+    return 1;
+}
+static int deferred_setup(int audible)
+{
+    struct TickResult_Compat boot={0};
+    RT_CHECK(rt_init(&f,0));
+    f.world.party.mapX=1;f.world.party.mapY=0;f.world.party.direction=DIR_NORTH;
+    f.world.party.champions[0].stamina.current=f.world.party.champions[0].stamina.maximum=400;
+    f.world.party.champions[0].food=f.world.party.champions[0].water=1500;
+    if(audible) {
+        f.squares[0][4]|=8;f.tp.audible=1;
+        rt_word(f.rawTp+2,1|(1<<10)|(3<<13)|(1<<15));
+    }
+    RT_CHECK(F0859_LIFECYCLE_Init_Compat(&f.world.lifecycle,&f.world.party));
+    RT_CHECK(F0196_DM1_GROUP_InitializeActiveGroups_Compat(&f.world));
+    RT_CHECK(F0730_TIMELINE_InitNativePC34_Compat(&f.world.timeline,100,8));
+    RT_CHECK(F0195_DM1_GROUP_AddAllActiveGroupsWithResult_Compat(&f.world,&boot)==1);
+    RT_CHECK(f.rawGroups[5]==0&&f.groups[0].cells==255&&rt_ai_owners(&f)==1);
+    memset(&context,0,sizeof(context));context.leaderHandThing=THING_NONE;
+    context.projectileSourceProfileBound=1;context.projectileSourceProfile=DM1_F0216_SOURCE_PC34;
+    audio.user=&f;audio.request=deferred_sound;context.sourceSoundRuntime=&audio;
+    deferred_buzzes=deferred_bad_sound=0;
+    return 1;
+}
+/* Physical native slots are sparse after F0181; never use count as a slot bound. */
+static int deferred_find(int type,struct DM1_Event_V1 *source,
+                         struct TimelineEvent_Compat *payload,int *foundSlot)
+{
+    int physical=-1,found=0;
+    struct DM1_Event_V1 candidate;
+    struct TimelineEvent_Compat sidecar;
+    for(int first=0;F0732_TIMELINE_NativeNextSlot_Compat(
+            &f.world.timeline,first,&physical,&candidate,&sidecar);first=physical+1) {
+        if(candidate.type==type) {
+            ++found;*source=candidate;*payload=sidecar;*foundSlot=physical;
+        }
+    }
+    return found;
+}
+static int deferred_owner_at(int type,unsigned due)
+{
+    struct DM1_Event_V1 source={0};struct TimelineEvent_Compat payload={0};int slot=-1;
+    RT_CHECK(deferred_find(type,&source,&payload,&slot)==1&&slot>=0);
+    RT_CHECK(source.map_time==DM1_MAP_TIME_MAKE(0,due)&&source.priority==0&&
+        source.b_mapX==1&&source.b_mapY==0&&source.c_cell==0&&source.c_effect==0x10);
+    RT_CHECK(payload.fireAtTick==due&&payload.mapIndex==0&&payload.mapX==1&&payload.mapY==0&&
+        payload.aux0==0&&payload.aux1==(THING_TYPE_GROUP<<10)&&payload.aux2==type);
+    RT_CHECK(f.groups[0].next==THING_ENDOFLIST&&rt_read(f.rawGroups)==THING_ENDOFLIST&&
+        f.groups[0].health[0]==100&&rt_read(f.rawGroups+6)==100&&
+        f.groups[0].slot==THING_ENDOFLIST&&rt_read(f.rawGroups+2)==THING_ENDOFLIST&&
+        f.groups[0].cells==255&&f.rawGroups[5]==255&&rt_ai_owners(&f)==0);
+    RT_CHECK(rt_group_owners(&f,0,1,1)==0&&rt_group_owners(&f,0,1,0)==0&&
+        rt_reactions(&f,0,1,1)==0&&!f.world.pc34NativeTimelineFault);
+    RT_CHECK(F0729a_TIMELINE_ValidateNativePC34_Compat(&f.world.timeline));
+    return 1;
+}
+static int native_c60_birth_preserves_c14(void)
+{
+    struct DM1_Event_V1 source={0},afterSource={0};
+    struct TimelineEvent_Compat payload={0},afterPayload={0};
+    struct DungeonProjectile_Compat typed;struct ProjectileList_Compat runtime;
+    unsigned char raw[8];int beforeSlot=-1,afterSlot=-1,sourceReturn=-1;
+    RT_CHECK(deferred_setup(0)&&rt_launch(&f));
+    RT_CHECK(deferred_find(DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS,&source,&payload,&beforeSlot)==1);
+    typed=f.c14;runtime=f.world.projectiles;memcpy(raw,f.rawC14,8);
+    RT_CHECK(move_to(1,0,&sourceReturn)&&sourceReturn==1);
+    RT_CHECK(deferred_owner_at(DM1_EVENT_MOVE_GROUP_SILENT,105));
+    RT_CHECK(deferred_find(DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS,&afterSource,&afterPayload,&afterSlot)==1);
+    RT_CHECK(beforeSlot==afterSlot&&f.c14.eventIndex==beforeSlot&&
+        !memcmp(&source,&afterSource,sizeof(source))&&!memcmp(&payload,&afterPayload,sizeof(payload))&&
+        !memcmp(&typed,&f.c14,sizeof(typed))&&!memcmp(&runtime,&f.world.projectiles,sizeof(runtime))&&
+        !memcmp(raw,f.rawC14,8));
+    RT_CHECK(deferred_buzzes==0&&!deferred_bad_sound&&f.world.gameTick==100);
+    return 1;
+}
+static int deferred_phase(int command)
+{
+    struct TickInput_Compat input={0};int rc;
+    input.command=command;memset(&result,0,sizeof(result));result.preTick=f.world.gameTick;
+    rc=F0884_ORCH_ApplySourceFrameCommand_Compat(&f.world,&input,&result);
+    RT_CHECK(rc==ORCH_OK);
+    RT_CHECK(F0884_ORCH_EndSourceInputPhaseWithContext_Compat(
+        &f.world,&result,NULL,NULL,NULL,&context)==ORCH_OK);
+    return 1;
+}
+static int native_deferred_retry_landing(int audible)
+{
+    int sourceReturn=-1,type=audible?DM1_EVENT_MOVE_GROUP_AUDIBLE:DM1_EVENT_MOVE_GROUP_SILENT;
+    struct DM1_Event_V1 source={0};struct TimelineEvent_Compat payload={0};int slot=-1;
+    RT_CHECK(deferred_setup(audible));
+    RT_CHECK(move_to(1,audible?1:0,&sourceReturn)&&sourceReturn==1);
+    RT_CHECK(deferred_owner_at(type,105));
+    RT_CHECK(deferred_buzzes==audible&&!deferred_bad_sound);
+    /* The actual event @105 is popped in the open phase105, then time106. */
+    for(int step=0;step<6;step++)RT_CHECK(deferred_phase(CMD_NONE));
+    RT_CHECK(f.world.gameTick==106&&deferred_owner_at(type,110));
+    RT_CHECK(deferred_buzzes==audible&&!deferred_bad_sound);
+    /* Real west input releases (1,0), without pose/timer/resource stores. */
+    RT_CHECK(deferred_phase(CMD_MOVE_WEST));
+    RT_CHECK(f.world.party.mapX==0&&f.world.party.mapY==0);
+    for(int step=0;step<4;step++)RT_CHECK(deferred_phase(CMD_NONE));
+    RT_CHECK(f.world.gameTick==111&&!f.world.pc34NativeTimelineFault);
+    RT_CHECK(deferred_find(type,&source,&payload,&slot)==0&&
+        rt_group_owners(&f,0,1,0)==1&&rt_group_owners(&f,0,1,1)==0&&rt_ai_owners(&f)==1);
+    RT_CHECK(f.world.pc34ActiveGroupSourceSlotValid[0]&&
+        f.rawGroups[5]==f.world.pc34ActiveGroupSourceSlot[0]&&
+        f.groups[0].cells==255&&f.world.creatureAI[0].groupCells==255);
+    RT_CHECK(deferred_find(DM1_EVENT_UPDATE_BEHAVIOR_GROUP,&source,&payload,&slot)==1&&
+        source.map_time==DM1_MAP_TIME_MAKE(0,111)&&source.b_mapX==1&&source.b_mapY==0);
+    RT_CHECK(deferred_buzzes==2*audible&&!deferred_bad_sound);
+    return 1;
+}
+
 int main(void)
 {
-    if(!native_loaded_union_owner()||!native_loaded_bad_slot_rejected()||!ordinary()||!occupied()||!attacking_tp()||!invalid_owner()||!sensors_and_sound()||!f0180_tie()||!occupied_c60_loaded_pending()||!sound_reject()||!queue_full()||!f0180_full()||!malformed_c14())return 1;
+    if(!native_c60_birth_preserves_c14()||!native_deferred_retry_landing(0)||!native_deferred_retry_landing(1)||!native_loaded_union_owner()||!native_loaded_bad_slot_rejected()||!ordinary()||!occupied()||!attacking_tp()||!invalid_owner()||!sensors_and_sound()||!f0180_tie()||!occupied_c60_loaded_pending()||!sound_reject()||!queue_full()||!f0180_full()||!malformed_c14())return 1;
     puts("F0267 explicit group owner synthetic contracts PASS");return 0;
 }

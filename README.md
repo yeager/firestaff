@@ -54,6 +54,10 @@ is a narrower result than completing the original game.
 
 Recent verified DM1 work includes:
 
+- Native deferred group moves, generator re-enable, surviving-target player
+  reactions and poison/antivenin ownership pass five focused targets. Full
+  native campaign remains unverified; see [evidence and gaps](docs/dm1/dm1_pc34_native_timeline_integration.md).
+
 - An explicit assisted native EVENT-pool run reaches map2 `(1,30,E)` at
   tick6741 with three living champions and a valid native ownership census.
   Original locks, object transport, combat, magic and stairs are checked.

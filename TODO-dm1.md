@@ -8,66 +8,43 @@ reachable legacy-only producers before the next broad route. Full native END
 and normal-resource completion remain unverified. Earlier normal failures
 below are historical and do not invalidate this explicitly assisted result.
 
-## Next DM1 progression check (2026-12-12)
+## Native event-family follow-up (2026-12-12)
 
-The English I34E F0311 gate passes reference vectors and actual C38 controls.
-Normal native progression reaches Copper/fountain, then CHANI dies before the
-first stairs at tick7058. Stop optimizing that normal-resource combat bot.
-Reuse the authorized, explicitly logged HP/mana assists for map/puzzle/event
-progression. Preserve item, owner and puzzle oracles. Map2 and full native END
-remain unverified; older ending records are snapshot-specific. Other-edition
-DEX policies, complete F0230 damage and Giggler theft remain separate work.
+The first full-profile run on the combined event-family runtime stops in the
+first Mummy fight at tick638: CHANI dies before the post-WUUF assist boundary.
+Native backend1/fault0; the child exits1 and is reaped. Move the FULL-only
+resource-assist boundary before that fight, after original champion checks,
+and retain the original normal-resource path and strict gameplay oracles.
 
-## Native continuation before the first map2 stairs (2026-12-12)
+C60/C61, surviving player-melee C31, C65 and C75/F0323 now pass five focused
+targets. Continue the broad assisted native campaign with the prepared sparse
+reader batch. The prior map2 proof predates these runtime changes; verify the
+new route before extending its gameplay claim. Add missing C60 full-pool/
+off-map, earlier C65 wander-failure, poison death-cleanup and C31 all-killed/
+full-pool/Archenemy controls when addressing those paths. Native C77/C78/C79
+shield/footprints publication still has source-confirmed gaps. Default startup,
+normal resources and full native completion remain open.
 
-A private native controller collects genuine food before AND55, preserving the
-existing Slice-owner/original-portal/gate checks. Its original-media run passes
-AND, object transport/Gold57 and Copper/fountain. It next stops on the
-pre-stairs controller `deaths==count` check at map1 `(6,19,N)`, tick 6260.
-The local kill count stays zero without an own-attack log; final selected-group
-and loop-exit state are missing. Group sizes four/two are already supported.
-Record that state before changing engine behavior or controller policy. Map2, later route and
-full native campaign remain unverified. The controller/profile stays unpublished.
-The earlier post-AND return-walk cause remains unclassified; that detour was
-avoided by ordinary inventory strategy, not an engine fix or relaxed check.
+## Combat and resource follow-up (2026-12-12)
 
-## Native melee follow-up (2026-12-12)
+English I34E F0311 derived Dexterity and RNG ordering pass reference vectors
+and actual C38 controls. Complete F0230 damage, Giggler F0193 theft and
+other-edition policies remain open. Do not repeat the superseded REST-wake,
+AND55 or first-descent investigations: the published assisted map2 run passes
+those boundaries, including real food collection before AND55 and original
+Gold57 object transport. See [verified results](DONE-dm1.md).
 
-The ACTIVE-slot admission and ordinary living-target REST ordering pass three
-constructed actual-dispatch cases. The first Map2 probe stopped at map1
-`(3,13,E)`, tick 2153: an attack timestamp did not prove a targeted attack or
-wake. With the corrected engine the unchanged oracle verifies an actual zero-damage
-Screamer attack waking the party at source tick 2151. The next stop is the
-first AND55 input check at tick 3883, map1 `(14,19,W)`: the queued input0
-signal has not changed raw/typed data `0x30` to `0x31` after its bounded wait.
-The other switch and door passage are NOT REACHED. Classify dispatch timing
-and ownership before another run; map2 remains unverified. Giggler F0193
-theft and F0311 derived dexterity/RNG remain separate open gaps.
+Normal-resource completion remains unproved. The current native controller
+loses CHANI before the first stairs at tick7058; an older compact-controller
+experiment loses IAIDO to Worm34 after paying a real MELEE25 cost. These are
+negative controller observations, not proof of an engine damage bug. Stop
+optimizing those combat bots while native map/puzzle/event coverage is
+incomplete. Use the explicitly logged, authorized resource assists for that
+coverage and retain strict item, owner and puzzle checks.
 
-## Campaign resource balance and remaining parity (2026-12-12)
-
-The assisted Hall-of-Champions route reaches authenticated END. An
-unpublished emergency-strike controller candidate passes the normal probe's
-previous artificial reserve stop. At map3 `(6,21,E)`, T31216, its real offered
-MELEE25 pays 30 stamina (67 to 37), deals 3 damage and starts a cooldown of 19 ticks.
-Actual Worm34 attacks kill IAIDO at source T31231; the controller stops at
-T31232, HP44/0/40. The run exits with status 1 and is reaped. That run proves
-neither a normal-resource map4 handoff nor a full replay or native startup.
-
-The public controller still retains the one-eighth stamina reserve; the
-candidate is held unpublished because affordability alone did not make the
-exposed cooldown survivable. Next evaluate finite paid healing/protection and
-actual offered attack choice before committing to contact, with real escape
-attempts, full F0407/F0231 costs and strict damage/ownership receipts. Do not
-turn this negative observation into an engine damage bug or a completed
-normal-resource route.
-
-Bounded recovery phases now follow actual awake F0331 cadence without resource
-injection or counter resets. The map5 recovery plan must account for the
-active monster teleporter into `(15,22)`; that square is not a proven safe
-rest site. Manual UI, physical display/audio, original-binary timing and
-remaining editions stay open. The older private CALM/pre-release REST attempt
-below is historical. DM1 remains first, followed by CSB and DM2.
+Manual UI, physical display/audio, original-binary timing and remaining
+editions stay open. Default M11 construction remains compact; a historical
+assisted END replay does not establish a fresh native END result.
 
 ## Native PC34 startup integration (2026-12-12)
 
