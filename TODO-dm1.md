@@ -28,8 +28,8 @@ below is historical. DM1 remains first, followed by CSB and DM2.
 Opt-in authenticated factory English I34E NEWGAME now constructs the native
 pool before F0196/F0195 and validates source capacity 467. A local original-ZIP
 probe reaches actual map1 with 15 physical groups, 15 ACTIVE owners and 15 C37
-events, then advances eight native ticks without fault. All 15 C37 remain
-queued: dispatched AI and native combat have not been verified by this probe.
+events, then advances eight native ticks without fault. The C37 count stays
+at 15; event identity, AI dispatch and native combat are not established.
 Default M11 construction remains legacy.
 
 Complete ordinary startup integration and a fresh native campaign before
@@ -41,12 +41,17 @@ selected native pool from construction.
 
 ## Native sensor continuation gaps (2026-12-12)
 
-Failed native insertion now stops later sensors and final rotation. Direct
-F0189/F0190 owners preserve the produced sound/XP prefix in the focused
-constructed cohort. Complete the remaining generic F0267 failure receipt
-owners and reaction departure/arrival XP handling. Keep original sound-before-
-OnceOnly ordering, receipt-buffer exhaustion, party preflight/rollback and
-wall paths separate; they are not established by this correction.
+Failed native F0268 insertion now marks the continuation terminal, and
+reaction-owner failure branches deliver their existing XP prefix once. A
+combined nine-case constructed control covers a genuine admitted C37 move,
+retained C20/first remote, three switch sounds and 150 source-scaled Steal XP.
+It does not establish all F0267 owners or native campaign parity.
+
+Keep physical unlink/link ordering and arrival-failure source restoration
+(Plan B), generic WANDER's next-deadline RNG draw before physical F0267,
+and generic F0249/F0215/F0188 failure receipt ownership open. Original
+sound-before-OnceOnly ordering, receipt-buffer exhaustion, party
+preflight/rollback and wall paths need separate coverage.
 
 Audit F0165 reclamation and movement rollback separately. Preserve the admitted
 English PC34 priority0 policy. Complete native startup integration and original-

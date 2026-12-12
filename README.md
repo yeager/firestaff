@@ -53,6 +53,12 @@ is a narrower result than completing the original game.
 
 Recent verified DM1 work includes:
 
+- A constructed native C37 move now preserves its sound/XP prefix and stops
+  on a full-queue sensor publication failure. One retained test object fails
+  on the baseline and passes nine cases with the combined terminal-cut and
+  XP corrections. This is component evidence, not a native campaign pass;
+  physical rollback and continuation RNG gaps remain open. See
+  [verified results](DONE-dm1.md) and [remaining work](TODO-dm1.md).
 - Core native PC34 monster writeback preserves the ACTIVE union across
   admission, updates, map changes and free rows. Eight constructed controls
   pass without manually repairing the admission byte. Default M11 startup
@@ -234,8 +240,8 @@ python3 tools/run_assisted_campaign.py \
 
 The runner supplies both explicit profile flags after removing inherited
 Firestaff flags, uses dummy SDL drivers, and reaps its child. Missing original
-media skips with 77. The recorded Linux run passes in 6.364 s; its 15 initial C37
-events remain queued through all eight ticks, so AI dispatch is unproven.
+media skips with 77. The recorded Linux run passes in 6.364 s; the C37 count
+stays at 15 through all eight ticks. Event identity and AI dispatch were not tracked.
 
 ### Language selection
 

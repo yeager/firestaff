@@ -2,11 +2,19 @@
 
 ## User-facing changes
 
+- `DM1 native sensor failure prefix`: make failed F0268 publication terminal
+  and retain earlier reaction-owner XP exactly once without replaying sound.
+  The same retained test object fails the public baseline's terminal-cut
+  assertion and passes nine constructed cases with both fixes. No original
+  media, native campaign, sanitizer or full-rebuild result is claimed here.
+  Physical restoration, continuation RNG order and other receipt owners
+  remain open.
+
 - `Opt-in DM1 native startup probe`: construct a 467-slot native
   EVENT pool before initial producers for authenticated factory English DOS 3.4
   NEWGAME. A local original-media probe reaches the first map with 15 physical
-  groups, matching ACTIVE/C37 owners and eight fault-free ticks. C37 events
-  remain queued; default startup, dispatched AI/native combat, full campaign,
+  groups, matching ACTIVE/C37 owners and eight fault-free ticks. The C37
+  count stays at 15; default startup, dispatched AI/native combat, full campaign,
   custom data, capacity 2916 and remaining editions are not verified here.
 
 - `DM1 native creature death`: stop group cleanup and later smoke when a

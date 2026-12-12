@@ -260,8 +260,128 @@ static int active_alias_map_cycle_case(void)
  F0883_WORLD_Free_Compat(&cycle.world);return 0;
 }
 
+/* Constructed native C37 owner regression; no original-media run claim.
+ * F0183/F0179 admission and F0180 create C37; F0230/F0064 creates a
+ * genuine same-time C20. F0234 orders C37 before C20, freeing exactly one
+ * slot. F0270 XP and one F0268 remote succeed before the distinct arrival
+ * remote hits F0238 fatal. Physical unlink/restore gap B is not an oracle. */
+static int prefix_switches, prefix_bad_sound;
+static int prefix_sound(void *user,struct GameWorld_Compat *world,
+                        const DM1SourceSoundRequest_Compat *sound)
+{
+ if(user!=&f.world||world!=&f.world||sound->gameTick!=101||sound->mode!=1||
+    sound->sourceMapIndex!=0) { prefix_bad_sound=1;return 0; }
+ if(sound->soundIndex==DM1_SND_SWITCH){
+  int x=prefix_switches<2?0:1;
+  if(sound->sourceX!=x||sound->sourceY!=0||prefix_switches>=3)prefix_bad_sound=1;
+  ++prefix_switches;
+ }
+ return !prefix_bad_sound;
+}
+static int reaction_xp_prefix_case(void)
+{
+ static struct DungeonSensor_Compat sensors[4];
+ static unsigned char raw[4][8];
+ struct Dm1SensorEditionPolicy_Compat policy;
+ struct TickResult_Compat boot={0},result={0};
+ DM1SourceSoundRuntime_Compat audio={&f.world,prefix_sound,NULL};
+ DM1RuntimeContext_Compat context={0};
+ struct DM1_Event_V1 c37={0},c20={0},source;
+ struct TimelineEvent_Compat p20={0},payload;
+ unsigned char untouched[8];int c37slot=-1,c20slot=-1,remote=0,reaction=0,rc;
+ CHECK(init_fixture(2,3));
+ CHECK(DM1_V1_SensorEditionPolicy_ResolveGraphicsMd5_Compat("fa6b1aa29e191418713bf2cda93d962e",&policy));
+ f.dungeon.dm1SensorEditionPolicyBound=1;
+ f.dungeon.dm1SensorFloorC005PartyTypeFix=policy.floorC005PartyTypeFix;
+ f.dungeon.dm1SensorFloorC009Supported=policy.floorC009Supported;
+ f.dungeon.dm1SensorFloorC009VersionLimit=policy.floorC009VersionLimit;
+ f.dungeon.dm1SensorF0268PriorityByEffect=policy.f0268PriorityByEffect;
+ f.map.difficulty=1;f.map.creatureTypeCount=1;f.map.allowedCreatureTypes[0]=12;
+ /* All raw/typed declarations precede actual admission. Skeleton has no
+  * SIDE_ATTACK, faces north away from diagonal party, and Ranges1013 has
+  * zero smell. South is wall, west/north out of bounds; east is legal. */
+ f.squares[1]=DUNGEON_ELEMENT_WALL<<5;
+ memset(&remoteGroup,0,sizeof(remoteGroup));memset(remoteRawGroup,0,16);
+ remoteGroup.next=remoteGroup.slot=THING_ENDOFLIST;remoteGroup.creatureType=12;
+ remoteGroup.cells=255;remoteGroup.health[0]=100;
+ rw(remoteRawGroup,THING_ENDOFLIST);rw(remoteRawGroup+2,THING_ENDOFLIST);
+ remoteRawGroup[4]=12;remoteRawGroup[5]=255;rw(remoteRawGroup+6,100);
+ f.things.groups=&remoteGroup;f.things.groupCount=f.things.thingCounts[4]=f.dungeon.header.thingCounts[4]=1;
+ f.things.rawThingData[4]=remoteRawGroup;
+ memset(sensors,0,sizeof(sensors));memset(raw,0,sizeof(raw));
+ for(int n=0;n<4;n++){
+  sensors[n].next=(n==0||n==2)?(unsigned short)((3<<10)|(n+1)):THING_ENDOFLIST;
+  sensors[n].sensorType=DM1_SENSOR_FLOOR_CREATURE;sensors[n].onceOnly=1;
+  sensors[n].effect=DM1_EFFECT_HOLD;sensors[n].value=12;
+  sensors[n].localEffect=n==0||n==3;sensors[n].audible=n!=3;
+  sensors[n].localMultiple=n==0?DM1_EFFECT_ADD_300XP_STEAL_SKILL:n==3?DM1_EFFECT_TOGGLE:128;
+  sensors[n].targetMapX=n==1?1:0;sensors[n].targetMapY=n==1?1:0;
+  rw(raw[n],sensors[n].next);rw(raw[n]+2,DM1_SENSOR_FLOOR_CREATURE);
+  rw(raw[n]+4,(1u<<2)|(DM1_EFFECT_HOLD<<3)|(sensors[n].audible<<6)|(12u<<7)|(sensors[n].localEffect<<11));
+  rw(raw[n]+6,sensors[n].localEffect?(unsigned)sensors[n].localMultiple<<4:
+    ((unsigned)sensors[n].targetMapX<<6)|((unsigned)sensors[n].targetMapY<<11));
+ }
+ f.things.sensors=sensors;f.things.sensorCount=f.things.thingCounts[3]=f.dungeon.header.thingCounts[3]=4;
+ f.things.rawThingData[3]=&raw[0][0];
+ CHECK(F0514_DUNGEON_LinkThingToList_Compat(&f.dungeon,&f.things,4<<10,THING_ENDOFLIST,0,0,0));
+ CHECK(F0514_DUNGEON_LinkThingToList_Compat(&f.dungeon,&f.things,3<<10,THING_ENDOFLIST,0,0,0));
+ CHECK(F0514_DUNGEON_LinkThingToList_Compat(&f.dungeon,&f.things,(3<<10)|1,THING_ENDOFLIST,0,0,0));
+ CHECK(F0514_DUNGEON_LinkThingToList_Compat(&f.dungeon,&f.things,(3<<10)|2,THING_ENDOFLIST,0,1,0));
+ CHECK(F0514_DUNGEON_LinkThingToList_Compat(&f.dungeon,&f.things,(3<<10)|3,THING_ENDOFLIST,0,1,0));
+ f.world.party.mapX=f.world.party.mapY=1;f.world.party.championCount=1;
+ f.world.party.champions[0].hp.current=f.world.party.champions[0].hp.maximum=100;
+ f.world.lifecycle.lastCreatureAttackTime=0;f.world.masterRng.seed=2;
+ CHECK(F0196_DM1_GROUP_InitializeActiveGroups_Compat(&f.world));
+ CHECK(F0195_DM1_GROUP_AddAllActiveGroupsWithResult_Compat(&f.world,&boot)==1);
+ /* Original F0179 draws horizontal/sign, vertical/sign, deadline: five
+  * LCG draws from seed2. No diagnostic RNG call supplies this oracle. */
+ CHECK(f.world.masterRng.seed==UINT32_C(0xed7e9539));
+ CHECK(remoteRawGroup[5]==0&&remoteGroup.cells==255&&f.world.creatureAI[0].groupCells==255);
+ CHECK(DM1_V1_F0230_ScheduleChampionHurtC20Pc34Compat(&f.world,0));
+ for(int n=0;n<2;n++){
+  CHECK(F0731_TIMELINE_NativeSlotLookup_Compat(&f.world.timeline,n,&source,&payload));
+  if(source.type==37){c37=source;c37slot=n;}
+  if(source.type==20){c20=source;p20=payload;c20slot=n;}
+ }
+ CHECK(c37slot>=0&&c20slot>=0&&c37slot!=c20slot&&f.world.timeline.count==2);
+ CHECK(c37.map_time==101&&c37.b_mapX==0&&c37.b_mapY==0&&c20.map_time==101);
+ memcpy(untouched,raw[3],8);prefix_switches=prefix_bad_sound=0;
+ context.sourceSoundRuntime=&audio;
+ /* Advance to the genuine admitted deadline, then use actual dispatcher.
+  * F0228 diagonal coin is draw6; WANDER gate draw7=1/start draw8=3.
+  * W,N blocked then E open. F0183 lastMove=100-127 gives elapsed128. */
+ CHECK(F0724_TIMELINE_Tick_Compat(&f.world.timeline,1));
+ f.world.gameTick=101;
+ rc=F0887_ORCH_DispatchTimelineEventsWithContext_Compat(&f.world,&result,&context);
+ fprintf(stderr,"REACTION_XP_PREFIX rc%d fault%d Steal%ld sounds%d queue%d\n",rc,
+  f.world.pc34NativeTimelineFault,(long)f.world.lifecycle.champions[0].skills20[LIFECYCLE_SKILL_STEAL].experience,
+  prefix_switches,f.world.timeline.count);
+ CHECK(rc==-1&&f.world.pc34NativeTimelineFault&&!prefix_bad_sound&&prefix_switches==3);
+ CHECK(sensors[0].sensorType==DM1_SENSOR_DISABLED&&sensors[1].sensorType==DM1_SENSOR_DISABLED&&
+       sensors[2].sensorType==DM1_SENSOR_DISABLED&&!memcmp(untouched,raw[3],8));
+ CHECK(f.world.timeline.count==2);
+ for(int n=0;n<2;n++){
+  CHECK(F0731_TIMELINE_NativeSlotLookup_Compat(&f.world.timeline,n,&source,&payload));
+  if(source.type==20)CHECK(n==c20slot&&!memcmp(&c20,&source,sizeof(c20))&&!memcmp(&p20,&payload,sizeof(p20)));
+  else {CHECK(source.type==DM1_EVENT_CORRIDOR&&source.map_time==113&&source.b_mapX==1&&source.b_mapY==1&&
+         source.c_effect==DM1_EFFECT_CLEAR&&n==c37slot);remote++;}
+  reaction+=payload.kind==TIMELINE_EVENT_CREATURE_REACTION;
+ }
+ CHECK(remote==1&&!reaction); /* No failed remote or later C37 requeue. */
+ /* MOVESENS F0269:300/one living hero. CHAMPION F0304: at T101,
+  * lastAttack0 < uint32(101-150): halve300; difficulty1; 0>76 false.
+  * Permanent Steal and its Ninja base must each gain150, exactly once. */
+ CHECK(f.world.lifecycle.champions[0].skills20[LIFECYCLE_SKILL_STEAL].experience==150&&
+       f.world.lifecycle.champions[0].skills20[LIFECYCLE_SKILL_NINJA].experience==150&&
+       f.world.party.champions[0].skillExperience[LIFECYCLE_SKILL_NINJA]==150);
+ /* Do not assert corrected destination ownership: Plan B's source restore
+  * remains an independent known engine gap, identical in this paired test. */
+ F0883_WORLD_Free_Compat(&f.world);return 0;
+}
+
 int main(void)
 {
+ CHECK(!reaction_xp_prefix_case());
  CHECK(!remote_case(0,0));CHECK(!remote_case(1,0));CHECK(!remote_case(1,1));
  CHECK(!active_alias_map_cycle_case());
  CHECK(!sensor_cut_case(0,0));CHECK(!sensor_cut_case(1,0));

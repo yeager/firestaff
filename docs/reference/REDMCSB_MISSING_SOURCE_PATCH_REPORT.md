@@ -48,9 +48,22 @@ correction, not a missing ReDMCSB function. LOADSAVE.C:2040–2064 derives the
 source EVENT allocation from original expanded thing counts. Firestaff now
 selects the 467-slot native pool before F0196/F0195 for authenticated factory
 English I34E only. A local original-media probe produces 15 actual first-map
-ACTIVE/C37 owners and advances eight fault-free ticks; all 15 C37 remain
-queued. This is not AI-dispatch, combat, full-campaign, custom-data,
-capacity 2916 or other-edition evidence. No upstream source patch is warranted.
+ACTIVE/C37 owners and advances eight fault-free ticks; the C37 count stays
+at 15. Event identity and dispatch were not tracked. This does not establish
+combat, full-campaign, custom-data, capacity 2916 or other-edition parity. No upstream source patch is warranted.
+
+The native C37 failure-prefix correction is another Firestaff port defect.
+MOVESENS.C F0270:1090–1092 awards XP before a later F0268 call;
+TIMELINE.C F0238:635 calls non-returning F0019 when full. Firestaff previously
+lost the reaction-owner XP prefix and continued to the next C20 after that
+failed insertion. The combined correction marks the native failure terminal
+and delivers existing XP receipts once, skipping already-owned sound. Nine
+constructed cases pass with the same test object whose public baseline fails
+at the terminal-cut assertion; this is not an isolated XP-only differential.
+Physical restoration, WANDER continuation RNG and other generic receipt owners
+remain open. No original-media/native-campaign, sanitizer or full-rebuild
+claim follows. ReDMCSB already contains both source behaviors: no missing
+upstream function or patch for Christophe is identified by this port bug.
 
 The source files used for the findings have these local SHA-256 identities:
 `BASE.C` `d0dd42b1443d171cb56e59e9e1c63fee4c0308b8dc2cbafcca403ff2bfa26b31`,

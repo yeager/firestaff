@@ -15173,8 +15173,12 @@ static void orch_f0267_dispatch_sensor_results_compat(
                  * I34E): a full native queue stops in F0019. F0276 must
                  * not visit later sensors after that non-returning call.
                  * Retain receipts already produced by the source prefix. */
-                if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
+                if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+                    /* F0238:635 calls non-returning F0019. Preserve the
+                     * committed prefix, but never dispatch another EVENT. */
+                    world->pc34NativeTimelineFault = 1;
                     return;
+                }
             }
         }
     }
@@ -18842,8 +18846,15 @@ static int orch_group_destination_physical_f0267_compat(
      * transfers blocked final insertion to the detached C60/C61 owner. */
     if (!orch_group_departure_physical_f0267_compat(world,groupIndex,move->groupThing,
             move->sourceMapIndex,move->sourceMapX,move->sourceMapY,levitates,1,
-            &sensors,&soundCursor,&unlinkReceipt,result,runtimeContext))
+            &sensors,&soundCursor,&unlinkReceipt,result,runtimeContext)) {
+        /* F0270:1090-1092 awarded this prefix before a later F0268 /
+         * F0238:635 fatal cut. This owner returns before its success drain.
+         * sourceAudioConsumed=1 suppresses SOUND: only existing XP is awarded. */
+        if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+            (sensors.sensorDispatchOverflow || world->pc34NativeTimelineFault))
+            orch_f0267_consume_slot_sensor_receipts_compat(world, &sensors, result, 1);
         return ORCH_REACTION_MOVE_REJECTED;
+    }
     if (orch_square_has_group_or_party_compat(world, mapIndex, mapX, mapY)) {
         if (!orch_delete_group_reaction_events_f0181_compat(world, move->sourceMapIndex,
                 move->sourceMapX, move->sourceMapY)) return ORCH_REACTION_MOVE_REJECTED;
@@ -18859,8 +18870,13 @@ static int orch_group_destination_physical_f0267_compat(
         return ORCH_REACTION_MOVE_SOURCE_RETURN;
     }
     if (!orch_group_arrival_physical_f0267_compat(world,groupIndex,move->groupThing,mapIndex,mapX,mapY,
-            info,1,1,&sensors,&soundCursor,&unlinkReceipt,result,runtimeContext))
+            info,1,1,&sensors,&soundCursor,&unlinkReceipt,result,runtimeContext)) {
+        /* One accumulated source/destination XP prefix; no SOUND replay. */
+        if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+            (sensors.sensorDispatchOverflow || world->pc34NativeTimelineFault))
+            orch_f0267_consume_slot_sensor_receipts_compat(world, &sensors, result, 1);
         return ORCH_REACTION_MOVE_REJECTED;
+    }
     orch_f0267_consume_slot_sensor_receipts_compat(world, &sensors, result, runtimeContext && runtimeContext->sourceSoundRuntime);
     if (requireSpecial) orch_group_move_observation_compat(result, groupIndex, group->creatureType, mapX, mapY, runtimeContext);
     if (mapIndex != world->partyMapIndex) {
@@ -19073,8 +19089,15 @@ static int orch_apply_creature_tick_group_move_f0267_compat(
         !orch_group_arrival_physical_f0267_compat(world,groupIndex,
             orch_make_thing_ref_compat(THING_TYPE_GROUP,groupIndex),applyPlan.activeMapIndex,applyPlan.activeMapX,applyPlan.activeMapY,&creatureInfo,
             applyPlan.shouldLinkDestination,applyPlan.shouldUnlinkSource,
-            &sensors,&soundCursor,&unlinkReceipt,result,runtimeContext))
+            &sensors,&soundCursor,&unlinkReceipt,result,runtimeContext)) {
+        /* F0270:1090-1092 awarded this prefix before a later F0268 /
+         * F0238:635 fatal cut. This owner returns before its success drain.
+         * sourceAudioConsumed=1 suppresses SOUND: only existing XP is awarded. */
+        if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+            (sensors.sensorDispatchOverflow || world->pc34NativeTimelineFault))
+            orch_f0267_consume_slot_sensor_receipts_compat(world, &sensors, result, 1);
         return ORCH_REACTION_MOVE_REJECTED;
+    }
     orch_f0267_consume_slot_sensor_receipts_compat(world, &sensors, result, runtimeContext && runtimeContext->sourceSoundRuntime);
     /* F0209:1923-1931 translates an off-map group without F0206: its
      * raw packed facing/cells remain unchanged on an ordinary move. */

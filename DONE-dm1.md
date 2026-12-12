@@ -1,3 +1,20 @@
+## Native C37 sensor failure: terminal cut and XP prefix (2026-12-12)
+
+A genuine F0195-admitted C37 is popped and selects a legal ordinary move.
+Its source XP/remote prefix succeeds, then a distinct arrival remote meets a
+full native queue. Firestaff now marks that failed F0268 publication terminal
+and delivers the existing reaction-owner XP prefix once, without replaying
+sound. The earlier C20 and first remote remain queued; the later sensor and
+C37 requeue do not run.
+
+The same retained test object fails on the public baseline at the terminal-cut
+assertion (`rc2/fault0/Steal0/sounds3/queue1`) and passes all nine constructed
+cases with both corrections (`rc-1/fault1/Steal150/sounds3/queue2`). This is a
+combined two-fix result, not an isolated XP-only differential. No baseline
+rerun, original media, native campaign, sanitizer run or full rebuild is
+claimed. Physical source restoration, WANDER continuation RNG order and
+other generic F0267 receipt owners remain open.
+
 ## Opt-in original I34E native NEWGAME construction (2026-12-12)
 
 An explicit test flag now selects the native EVENT pool before F0196/F0195
@@ -10,8 +27,8 @@ A local original-ZIP probe recruits the original Hall champion through mouse
 input and takes ordinary movement to the first stair. At actual map1 admission
 T305, all 15 physical groups have matching ACTIVE owners and 15 genuine C37
 events in the native pool. Eight actual ticks reach T313 without a native
-fault; all 15 C37 events remain queued. This proves initial publication and
-continued native state, not dispatched AI or native combat. Raw C04 byte5
+fault; the C37 count stays at 15. The census proves initial publication and
+coherent native state, without tracking event identity or AI dispatch. Raw C04 byte5
 is checked against its ACTIVE source-slot alias, separately from typed cells.
 
 The run exits 0 in 6.364 s and its owned child is reaped. Archive, binary and
