@@ -93,6 +93,26 @@ static int dm1m3_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,i
  static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
  struct DungeonGroup_Compat *g=&s->world.things->groups[gi];int initial=g->count+1,deaths=0;
  M3_REQUIRE(g->creatureType==7&&g->health[0]>0&&dm1m3_live(s,gi),"actual reachable map3 frontier belongs to a genuinely living original Rockpile");
+ /* The DMWeb Rockpile census includes generator (03,07,23)(1): a
+  * recycled native C04 is a new observed lifetime, not a seeded original.
+  * Use the shared actual strike/retreat policy instead of spending spell
+  * practice and full cooldown waits beside this live blocking creature. */
+ if(s->world.party.mapIndex==3) {
+  M3_REQUIRE(dm1fd_map3_rockpile_kite(s,fb,3,gi,goalX,goalY,&deaths)&&
+             dm1iron_party_alive(s)&&dm1m3_c14(s),
+   "observed Rockpile resolves through genuine Katana input, retreat and live-path replanning");
+  if(g->health[0]) {
+   M3_REQUIRE(dm1m3_live(s,gi)&&dm1m3_walk_one(s,goalX,goalY,goalDirection,0),
+    "a living Rockpile bypass exposes a genuine onward path without claiming a kill");
+   return 1;
+  }
+  const unsigned char *deadRaw=s->world.things->rawThingData[THING_TYPE_GROUP]+gi*16;
+  M3_REQUIRE(deaths==initial&&g->next==THING_NONE&&dm1topaz_word(deadRaw)==THING_NONE&&
+      dm1topaz_word(deadRaw+6)==0&&dm1cavern_owners(s,(unsigned short)(0x1000|gi))==0,
+   "each actual Katana lethal receipt and source Boulder birth precedes complete native Rockpile retirement");
+  if(gi==29)dm1m3_dead29=1;
+  return 1;
+ }
  for(int turn=0;turn<512&&g->health[0];turn++){
   M3_REQUIRE(dm1iron_party_alive(s)&&dm1m3_c14(s),"all original champions and C14 lifetime owners survive real frontier combat");
   if(turn&&dm1m3_walk_one(s,goalX,goalY,goalDirection,0))return dm1m3_live(s,gi);

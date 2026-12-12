@@ -31,9 +31,9 @@ verified native handoff. Full campaign, save and visual parity remain active wor
    ```
 
 Start with the edition-specific status below before choosing a campaign.
-An earlier DOS PC34 DM1 snapshot reaches the ending from Hall of Champions
-with HP/mana and late-stamina test assists. A fresh complete campaign on the
-current runtime remains open. Other campaigns remain bounded routes. Original
+A fresh DOS PC34 DM1 replay reaches the ending from Hall of Champions with
+explicit HP/mana/stamina test assists. Normal-resource play and full parity
+remain open. Other campaigns remain bounded routes. Original
 game files are required; a BIOS or emulator is not.
 
 ## Current status
@@ -45,7 +45,7 @@ is a narrower result than completing the original game.
 
 | Game | Verified scope | Main remaining work |
 |---|---|---|
-| Dungeon Master | Game startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS. An earlier assisted DOS PC34 Hall-of-Champions snapshot returns to the Tomb, opens the original RA/Ruby/Master locks, retrieves the original Firestaff and Winged Key, and returns to Level14 to open the Winged/Square locks and acquire the original complete Firestaff through Zokathra and the Amalgam, then verifies the possession trap, returns to Chaos, uses native Fluxcage/Fuse and completes authenticated END playback (900 frames, 43 sounds). HP/mana and late-stamina test assists apply; SDL dummy video verifies transport rather than a physical display. | Original event scheduling, normal resource balance, physical presentation/audio checks and remaining edition parity. Savegame work is deferred. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
+| Dungeon Master | Game startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS. A fresh assisted DOS PC34 Hall-of-Champions replay returns to the Tomb, opens the original RA/Ruby/Master locks, retrieves the original Firestaff and Winged Key, and returns to Level14 to open the Winged/Square locks and acquire the original complete Firestaff through Zokathra and the Amalgam, then verifies the possession trap, returns to Chaos, uses native Fluxcage/Fuse and completes authenticated END playback (900 frames, 43 sounds). HP/mana and late-stamina test assists apply; SDL dummy video verifies transport rather than a physical display. | Original event scheduling, normal resource balance, physical presentation/audio checks and remaining edition parity. Savegame work is deferred. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
 | Chaos Strikes Back | Bounded Atari ST, Amiga and FM Towns startup/runtime routes using their own original data; selected native viewport, object and actuator behavior. | Complete campaign, rendering, audio and edition-specific gameplay verification. [CSB work](TODO-csb.md), [verified results](DONE-csb.md). |
 | Dungeon Master II: Skullkeep | DOS, Amiga, FM Towns and Macintosh startup plus selected runtime routes; source-backed dungeon and save-data parsing. | Complete live command-panel and magic-map integration, combat and campaign/presentation parity. [DM2 work](TODO-dm2.md), [verified results](DONE-dm2.md). |
 | Dungeon Master Nexus | Saturn disc/resource parsing and bounded rendering of authentic title planes. | Native title/menu composition and the playable dungeon handoff remain gated. [Nexus work](TODO-nexus.md), [verified results](DONE-nexus.md). |
@@ -86,9 +86,8 @@ Recent verified DM1 work includes:
 - Source-ordered PC34 FUSE updates through timeline, draw, pending sound and
   PIT waits, connected to authenticated native END playback. Local SDL dummy
   transport checks all 900 original END frames and queues 43 source PCM cues
-  in Release and ASan/UBSan. A recorded assisted HoC-to-END replay passed
-  through the shared main-loop player; current changes need full-route
-  revalidation. Physical presentation/audio and
+  in Release and ASan/UBSan. The fresh assisted HoC-to-END replay passes
+  through the shared main-loop player. Physical presentation/audio and
   original-binary timing parity remain unverified.
   See [ending evidence and limits](docs/dm1/f0446_native_runtime_updates.md).
 
@@ -149,19 +148,16 @@ by its test gate. Full IIGS rendering parity remains open. See
 
 The public and experimental routes have different verification boundaries:
 
-The recorded assisted ending is from replay `e7e2975d2`. A fresh complete
-public replay remains open. The latest separate unpublished assisted
-controller verifies the original NW Skeleton Key drop and reaches Zoooom on
-map9, where the fixed timed crossing stops with wounds and exhausted stamina.
-The [NW post-pursuit recheck](docs/dm1/dm1_pc34_nw_pursuit_key_drop.md), public map5 retry and stair-timing
-test corrections have [bounded original-data witnesses and a public-entry
-integration build](docs/dm1/dm1_pc34_map5_live_retry_and_stair_boundary.md).
-They do not establish a new Hall-of-Champions-to-END pass or normal-resource
-parity.
+A fresh local DOS PC34 replay of the published test sources reaches native
+Chaos Fuse and authenticated END from Hall of Champions. It uses explicit
+HP/mana/stamina assistance and dummy SDL video/audio. The runtime uses the
+retained, unchanged public archives; this is not a full rebuild of every
+current-main production file. Normal-resource play and broader parity remain
+open. See [the test, evidence and limits](docs/dm1/dm1_pc34_assisted_full_ending.md).
 
 | Route | Last verified result | Limitation |
 |---|---|---|
-| Current public runtime with a separate unpublished assisted controller (2026-12-12) | Reaches map6–8 through ordinary stairs, verifies Vexirk74's original Skeleton Key drop and pickup, then continues with the RA Key to map9 Zoooom. The exact public map5 and NW headers have original-data assisted witnesses and public-entry integration builds. | Uses early HP, stamina and mana test assistance. Stops at map9 T45096 in the fixed Zoooom timing sequence, with feet wounds and exhausted stamina. No full public replay, normal-resource or END claim. |
+| Fresh assisted PC34 campaign (2026-12-12) | Continuous HoC-to-END, native phase4 at T69396; 900 frames, 43 queued sounds, completed and uninterrupted. Exit 0; process reaped. | Explicit resource assists; dummy-driver transport. Normal resources, physical presentation/audio, manual UX and remaining editions are unverified. |
 | Earlier APPROACH component snapshot | The source F0228 target-direction call is restored; 2,915 behavior assertions pass in Release and with the behavior/helper translation unit instrumented by ASan/UBSan. | Recovery and live route selection pass Creature Cavern, Gem and Ra pickup with HP53/68/40. Time's food ownership check passes; its northern Trolin lure then loses IAIDO at map2 `(18,2,E)`, T24275, HP53/0/40. Later maps and the natural ending need revalidation. See [evidence](docs/dm1/approach_target_rng.md). |
 | Preceding native F0266 snapshot (`5055d1499e`) | Completes Time, Teowand with native Ghost C25 death, western food, Door55 crushing, prisoner release and native map4 arrival at T27154 with HP53/41/40 and no poison. All four released Worms, 12 new-map active groups and 26 retained-item owners pass the entry census. | The Bow shortcut returns to map3 and stops at `(5,10,E)`, T27214, behind Worm33 at `(6,10)`. Bow, Mirror, map5, full campaign and natural ending remain open. See [current evidence](docs/dm1/prisoner_antivenin_native_campaign.md). |
 | Earlier native event-order snapshot (`9cfbb81ce`) | Completes Creature Cavern, Gem, Ra, Time's fourth Gold, map3 arrival, first supplies and first Gold/gate. | Stopped at a blocked southern Worm approach at T24650, map3 `(9,28,N)`, HP53/64/40. This predates the F0266 source-impact correction. See [route evidence](docs/dm1/time_eastern_lure_campaign.md). |

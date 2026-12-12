@@ -1,18 +1,16 @@
-## Fresh campaign replay and resource balance (2026-12-12)
+## Campaign resource balance and remaining parity (2026-12-12)
 
-Complete the current Hall-of-Champions-to-END replay and normal-resource
-verification. The latest separate assisted controller verifies the NW Vexirk's
-original Skeleton Key drop and continues to map9 Zoooom. Its fixed timed
-crossing stops with feet wounds and exhausted party stamina: the real movement
-gate delays the next input beyond the assumed teleporter phase. Verify actual
-recovery or phase-aware navigation without editing wounds, poses or timers.
+The assisted Hall-of-Champions route reaches authenticated END. Continue with
+normal-resource play: replace test recovery with actual safe movement, rest,
+food, healing and finite paid casting, preserving living creature owners and
+original item provenance. The map5 recovery plan must account for the active
+monster teleporter into `(15,22)`; that square is not a proven safe rest site.
 
-The two public map5 test corrections have original-data assisted suffix
-witnesses and an independent public-entry compile/link check. They do not
-publish or verify the larger experimental controller, CALM/REST branches or
-resource assists. The separate public NW recheck also retains the original
-floor and unique-key owner requirements. See the [map5 verification boundary](docs/dm1/dm1_pc34_map5_live_retry_and_stair_boundary.md)
-and [NW key evidence](docs/dm1/dm1_pc34_nw_pursuit_key_drop.md).
+The full-ending profile deliberately retains HP/mana/stamina assists. Passing
+it does not establish normal-resource balance, manual launcher/UI coverage,
+physical display/audio behavior, original-binary timing or remaining edition
+parity. See [the reproducible test and its limits](docs/dm1/dm1_pc34_assisted_full_ending.md).
+DM1 remains first, followed by CSB and DM2.
 
 ## Native sensor continuation gaps (2026-12-12)
 

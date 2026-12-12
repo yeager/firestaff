@@ -12,6 +12,16 @@ static int dm1stairs_collect_verified_food(M11_GameViewState *s,unsigned char *f
 #define COP_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Copper/fountain route: %s at %d:(%d,%d,d%d) tick%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);return 0;}}while(0)
 static int dm1copper_last_cast_created;
 static int dm1copper_last_cast_projectile=-1;
+static int dm1copper_projectile_event(M11_GameViewState *s,int slot,
+ struct TimelineEvent_Compat *payload,struct DM1_Event_V1 *source)
+{
+ unsigned event=s->world.things->projectiles[slot].eventIndex;
+ memset(source,0,sizeof(*source));
+ if(F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline))
+  return F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,event,source,payload);
+ if(event>=(unsigned)s->world.timeline.count)return 0;
+ *payload=s->world.timeline.events[event];return 1;
+}
 static int dm1copper_fireball_for_caster_after_ticks(M11_GameViewState *s,unsigned char *fb,int caster,int postTicks)
 {
     COP_REQUIRE(postTicks==0||postTicks==5,"player policy selects immediate control or the existing five-tick observation");
@@ -63,41 +73,190 @@ static int dm1copper_fireball_for_caster_after_ticks(M11_GameViewState *s,unsign
             s->world.dungeon->maps[s->world.party.mapIndex].difficulty,s->world.gameTick,
             s->world.lifecycle.lastCreatureAttackTime,&beforeLevel,&afterLevel,s->world.skillAccumulatorPolicy);
     }
+    /* F0412 -> F0327 -> F0326 -> F0212 publishes one new owner, not one
+     * globally unique FF80. M11 then closes the source phase: its existing
+     * due flights may advance/impact at T before GameTime becomes T+1.
+     * Snapshot old ownership here and require actual dispatch receipts for
+     * progress; undelivered owners keep their payload despite index rebasing. */
+    struct ProjectileList_Compat liveBefore=s->world.projectiles;
+    unsigned char rawBefore[PROJECTILE_LIST_CAPACITY][8];
+    struct TimelineEvent_Compat eventsBefore[PROJECTILE_LIST_CAPACITY];
+    struct DM1_Event_V1 sourceBefore[PROJECTILE_LIST_CAPACITY];
+    int firstNative=-1,firstRuntime=-1;
+    COP_REQUIRE(s->world.things->projectileCount>0&&
+        s->world.things->projectileCount<=PROJECTILE_LIST_CAPACITY&&
+        s->world.things->projectiles&&s->world.things->rawThingData[THING_TYPE_PROJECTILE],
+        "actual campaign C14 pool fits this bounded runtime fixture");
+    beforeActive=0;
+    for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++) {
+        if(!liveBefore.entries[i].reserved3&&firstRuntime<0)firstRuntime=i;
+        if(i<s->world.things->projectileCount) {
+            memcpy(rawBefore[i],s->world.things->rawThingData[THING_TYPE_PROJECTILE]+i*8,8);
+            if(dm1topaz_word(rawBefore[i])==THING_NONE&&firstNative<0)firstNative=i;
+        }
+        if(liveBefore.entries[i].reserved3) {
+            beforeActive++;
+            COP_REQUIRE(i<s->world.things->projectileCount&&
+                dm1topaz_word(rawBefore[i])!=THING_NONE&&
+                dm1copper_projectile_event(s,i,&eventsBefore[i],&sourceBefore[i])&&
+                eventsBefore[i].kind==TIMELINE_EVENT_PROJECTILE_MOVE&&eventsBefore[i].aux0==i,
+                "pre-existing projectile has its own actual C14 and scheduled flight payload");
+        }
+    }
+    COP_REQUIRE(!accepted||(firstNative>=0&&firstNative==firstRuntime),
+        "successful cast has the actual first-free source/runtime C14 reservation");
     castBefore=s->world.gameTick;
     COP_REQUIRE(M11_GameView_HandlePointerButton(s,250,68,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED,
         "dispatch CAST immediately after the validated Draw without another RNG-consuming redraw");
     (void)M11_GameView_HandlePointerButtonRelease(s,250,68,M11_DM1_MOUSE_MASK_LEFT);
-    if(!accepted) {
-        int activeAfter=0;for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++)activeAfter+=s->world.projectiles.entries[i].reserved3!=0;
-        COP_REQUIRE(s->world.party.champions[caster].mana.current==mana-13&&
-            memcmp(s->world.lifecycle.champions[caster].skills20,predictedLife.skills20,sizeof(predictedLife.skills20))==0&&
-            s->spellBuffer.runeCount==0&&activeAfter==beforeActive,
-            "source-predicted real practice failure keeps paid mana, exact F0412 XP and no new Fireball");
-        if(postTicks)idle(s,postTicks);
-        return 1;
-    }
-    int active=0,magic=0;
-    for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++)if(s->world.projectiles.entries[i].reserved3) {
-        active++;
-        COP_REQUIRE(i<s->world.things->projectileCount,"active projectile has a bounded genuine native pool slot");
-        const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_PROJECTILE]+i*8;
-        fprintf(stderr,"actual rune C14 slot%d subtype%d runtimeThing%04x rawNext%04x rawSlot%04x event%u typedSlot%04x\n",i,s->world.projectiles.entries[i].projectileSubtype,(unsigned short)s->world.projectiles.entries[i].reserved1,dm1topaz_word(raw),dm1topaz_word(raw+2),dm1topaz_word(raw+6),s->world.things->projectiles[i].slot);
-        if(dm1topaz_word(raw+2)==0xff80) {
-            COP_REQUIRE(dm1topaz_word(raw)!=THING_NONE&&
-                dm1topaz_word(raw+2)==0xff80&&dm1topaz_word(raw+6)==s->world.things->projectiles[i].eventIndex&&
-                s->world.projectiles.entries[i].projectileSubtype==128&&key_owner_count(s,(unsigned short)(0x3800|i))==1&&
-                dm1topaz_word(raw+6)<s->world.timeline.count&&
-                s->world.timeline.events[dm1topaz_word(raw+6)].kind==TIMELINE_EVENT_PROJECTILE_MOVE&&
-                s->world.timeline.events[dm1topaz_word(raw+6)].aux0==i&&
-                s->world.timeline.events[dm1topaz_word(raw+6)].fireAtTick==castBefore+1,
-                "real successful rune Fireball retains native raw/typed FF80 C14 event ownership");
+    int active=0,magic=0,retired=0,otherBirths=0;
+    int newSlot=accepted?firstNative:-1;
+    unsigned short newThing=newSlot>=0?(unsigned short)((THING_TYPE_PROJECTILE<<10)|newSlot|
+        ((s->world.projectiles.entries[newSlot].cell&3)<<14)):THING_NONE;
+    for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++) {
+        if(s->world.projectiles.entries[i].reserved3)active++;
+        if(liveBefore.entries[i].reserved3) {
+            struct TimelineEvent_Compat payload;struct DM1_Event_V1 source;
+            const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_PROJECTILE]+i*8;
+            unsigned short oldNext=dm1topaz_word(rawBefore[i]),next=dm1topaz_word(raw);
+            const struct ProjectileInstance_Compat *old=&liveBefore.entries[i];
+            const struct ProjectileInstance_Compat *live=&s->world.projectiles.entries[i];
+            const struct DungeonProjectile_Compat *typed=&s->world.things->projectiles[i];
+            int dispatched=s->world.pc34M10ProjectileDispatchTick==castBefore&&
+                (s->world.pc34M10ProjectileDispatchMask&(UINT64_C(1)<<i))!=0;
+            /* M11 CAST applies its synchronous F0212 birth, then End runs
+             * F0261 at T before exposing T+1. The M10 dispatch mask is an
+             * actual transition receipt, not a checkpoint supplied here. */
+            if(dispatched) {
+                int queued=0;
+                int rows=F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline)?
+                    F0720c_TIMELINE_GetCapacity_Compat(&s->world.timeline):s->world.timeline.count;
+                for(int row=0;row<rows;row++) {
+                    struct TimelineEvent_Compat ev;struct DM1_Event_V1 se;
+                    if(F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline)) {
+                        if(!F0731_TIMELINE_NativeSlotLookup_Compat(&s->world.timeline,row,&se,&ev))continue;
+                    }else ev=s->world.timeline.events[row];
+                    queued+=ev.kind==TIMELINE_EVENT_PROJECTILE_MOVE&&ev.aux0==i;
+                }
+                if(!live->reserved3) {
+                    COP_REQUIRE(next==THING_NONE&&typed->next==THING_NONE&&queued==0&&
+                        key_owner_count(s,(unsigned short)((THING_TYPE_PROJECTILE<<10)|i))==0,
+                        "actual F0219/F0266 dispatch retires its old C14 with no live, SFT or queued-flight owner; stale EventIndex is not fabricated");
+                    retired++;
+                }else {
+                    COP_REQUIRE(eventsBefore[i].fireAtTick<=castBefore&&queued==1&&
+                        live->slotIndex==i&&live->ownerKind==old->ownerKind&&live->ownerIndex==old->ownerIndex&&
+                        live->projectileCategory==old->projectileCategory&&live->projectileSubtype==old->projectileSubtype&&
+                        live->launchedAtTick==old->launchedAtTick&&live->reserved1==old->reserved1&&
+                        live->stepEnergy==old->stepEnergy&&live->firstMoveGraceFlag==0&&
+                        live->kineticEnergy<=old->kineticEnergy&&
+                        live->attack<=old->attack&&next!=THING_NONE&&next==typed->next&&
+                        dm1topaz_word(raw+2)==typed->slot&&typed->slot==(unsigned short)live->reserved1&&
+                        raw[4]==typed->kineticEnergy&&typed->kineticEnergy==live->kineticEnergy&&
+                        raw[5]==typed->attack&&typed->attack==live->attack&&
+                        dm1topaz_word(raw+6)==typed->eventIndex&&
+                        dm1copper_projectile_event(s,i,&payload,&source)&&
+                        payload.kind==TIMELINE_EVENT_PROJECTILE_MOVE&&payload.aux0==i&&
+                        payload.fireAtTick>castBefore&&payload.mapIndex==live->mapIndex&&
+                        payload.mapX==live->mapX&&payload.mapY==live->mapY&&payload.cell==live->cell&&
+                        key_owner_count(s,(unsigned short)((THING_TYPE_PROJECTILE<<10)|i))==1,
+                        "a genuinely due old C48/C49 continues the same owner with raw/typed/live and exactly one future flight EVENT");
+                    if(F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline))
+                        COP_REQUIRE(source.type==DM1_EVENT_MOVE_PROJECTILE&&
+                            (source.b_mapX|((unsigned)source.b_mapY<<8))==
+                                (unsigned)((THING_TYPE_PROJECTILE<<10)|i|((live->cell&3)<<14))&&
+                            DM1_MAP_TIME_TIME(source.map_time)==(payload.fireAtTick&0xffffffu)&&
+                            DM1_MAP_TIME_MAP(source.map_time)==live->mapIndex,
+                            "continued native C49 binds the same physical C14 and actual future Map_Time");
+                }
+                fprintf(stderr,"actual CAST end-phase oldC14%d dispatched1 retired%d due%u T%u\n",
+                    i,!live->reserved3,eventsBefore[i].fireAtTick,castBefore);
+                continue;
+            }
+            /* Appending a new C14 on the same square may change only the
+             * previous tail's Next. No old live owner is replaced/reset. */
+            COP_REQUIRE(!memcmp(old,&s->world.projectiles.entries[i],sizeof(*old))&&
+                !memcmp(rawBefore[i]+2,raw+2,4)&&
+                (next==oldNext||(accepted&&oldNext==THING_ENDOFLIST&&next==newThing&&
+                 old->mapIndex==s->world.party.mapIndex&&old->mapX==s->world.party.mapX&&
+                 old->mapY==s->world.party.mapY))&&
+                next==s->world.things->projectiles[i].next&&
+                dm1topaz_word(raw+2)==s->world.things->projectiles[i].slot&&
+                raw[4]==s->world.things->projectiles[i].kineticEnergy&&
+                raw[5]==s->world.things->projectiles[i].attack&&
+                dm1topaz_word(raw+6)==s->world.things->projectiles[i].eventIndex&&
+                dm1copper_projectile_event(s,i,&payload,&source)&&
+                !memcmp(&payload,&eventsBefore[i],sizeof(payload))&&
+                !memcmp(&source,&sourceBefore[i],sizeof(source))&&
+                key_owner_count(s,(unsigned short)((THING_TYPE_PROJECTILE<<10)|i))==1,
+                "CAST preserves every pre-existing live/raw C14 owner and its exact flight EVENT despite compact index rebasing");
+        }else if(s->world.projectiles.entries[i].reserved3) {
+            struct TimelineEvent_Compat payload;struct DM1_Event_V1 source;
+            if(i!=newSlot) {
+                int launched=0;
+                const struct ProjectileInstance_Compat *live=&s->world.projectiles.entries[i];
+                const struct DungeonProjectile_Compat *typed=&s->world.things->projectiles[i];
+                const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_PROJECTILE]+i*8;
+                for(int e=0;e<s->lastTickResult.emissionCount;e++) {
+                    const struct TickEmission_Compat *em=&s->lastTickResult.emissions[e];
+                    launched+=em->kind==EMIT_CREATURE_ATTACK&&em->payload[3]==1&&
+                        em->payload[2]==i&&em->payload[0]==live->ownerIndex;
+                }
+                COP_REQUIRE(launched==1&&live->ownerKind==PROJECTILE_OWNER_CREATURE&&
+                    live->launchedAtTick==(int)castBefore&&dm1topaz_word(rawBefore[i])==THING_NONE&&
+                    dm1topaz_word(raw)!=THING_NONE&&dm1topaz_word(raw)==typed->next&&
+                    dm1topaz_word(raw+2)==typed->slot&&typed->slot==(unsigned short)live->reserved1&&
+                    raw[4]==typed->kineticEnergy&&typed->kineticEnergy==live->kineticEnergy&&
+                    raw[5]==typed->attack&&typed->attack==live->attack&&
+                    dm1topaz_word(raw+6)==typed->eventIndex&&
+                    dm1copper_projectile_event(s,i,&payload,&source)&&
+                    payload.kind==TIMELINE_EVENT_PROJECTILE_MOVE&&payload.aux0==i&&
+                    payload.fireAtTick>castBefore&&key_owner_count(s,(unsigned short)((THING_TYPE_PROJECTILE<<10)|i))==1,
+                    "an additional end-phase creature projectile requires its actual slot-specific launch emission and owned future C14 EVENT");
+                otherBirths++;
+                continue;
+            }
+            COP_REQUIRE(accepted&&i==newSlot&&dm1topaz_word(rawBefore[i])==THING_NONE,
+                "exactly the pre-cast first-free C14 becomes a new runtime owner");
+            const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_PROJECTILE]+i*8;
+            const struct DungeonProjectile_Compat *typed=&s->world.things->projectiles[i];
+            const struct ProjectileInstance_Compat *live=&s->world.projectiles.entries[i];
+            COP_REQUIRE(dm1topaz_word(raw)!=THING_NONE&&dm1topaz_word(raw)==typed->next&&
+                dm1topaz_word(raw+2)==0xff80&&typed->slot==0xff80&&
+                raw[4]==typed->kineticEnergy&&raw[5]==typed->attack&&
+                dm1topaz_word(raw+6)==typed->eventIndex&&
+                live->slotIndex==i&&live->reserved1==0xff80&&live->projectileSubtype==128&&
+                live->mapIndex==s->world.party.mapIndex&&live->mapX==s->world.party.mapX&&
+                live->mapY==s->world.party.mapY&&live->direction==champ->direction&&
+                live->cell==(((champ->cell-champ->direction+1)&2)/2+champ->direction)%4&&
+                live->kineticEnergy==typed->kineticEnergy&&live->attack==typed->attack&&
+                key_owner_count(s,newThing)==1&&dm1copper_projectile_event(s,i,&payload,&source)&&
+                payload.kind==TIMELINE_EVENT_PROJECTILE_MOVE&&payload.aux0==i&&
+                payload.fireAtTick==castBefore+1,
+                "the one newly published FF80 has exact source F0326 cell/direction, raw/typed/live and actual scheduled EVENT ownership");
+            if(F0729_TIMELINE_IsNativePC34_Compat(&s->world.timeline))
+                COP_REQUIRE(source.type==DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS&&
+                    source.priority==0&&source.b_mapX==(newThing&255u)&&
+                    source.b_mapY==(newThing>>8)&&
+                    DM1_MAP_TIME_TIME(source.map_time)==((castBefore+1)&0xffffffu)&&
+                    DM1_MAP_TIME_MAP(source.map_time)==s->world.party.mapIndex,
+                    "native first-flight C48 retains the actual new packed THING and source Map_Time/priority");
             dm1copper_last_cast_projectile=i;
             magic++;
         }
     }
+    if(!accepted) {
+        int activeAfter=0;for(int i=0;i<PROJECTILE_LIST_CAPACITY;i++)activeAfter+=s->world.projectiles.entries[i].reserved3!=0;
+        COP_REQUIRE(s->world.party.champions[caster].mana.current==mana-13&&
+            memcmp(s->world.lifecycle.champions[caster].skills20,predictedLife.skills20,sizeof(predictedLife.skills20))==0&&
+            s->spellBuffer.runeCount==0&&magic==0&&activeAfter==beforeActive-retired+otherBirths,
+            "source-predicted real practice failure keeps paid mana, exact F0412 XP and no new Fireball");
+        if(postTicks)idle(s,postTicks);
+        return 1;
+    }
     fprintf(stderr,"actual LoFulIr caster%d Fire%d mana%u->%u active%d->%d FF80%d tick%u\n",caster,level,mana,s->world.party.champions[caster].mana.current,beforeActive,active,magic,s->world.gameTick);
     COP_REQUIRE(s->world.party.champions[caster].mana.current==mana-13&&
-        magic==1&&active==beforeActive+1&&s->world.gameTick==castBefore+1&&s->spellBuffer.runeCount==0,
+        magic==1&&active==beforeActive-retired+otherBirths+1&&s->world.gameTick==castBefore+1&&s->spellBuffer.runeCount==0,
         "accepted source-cloned F0412 cast advances one real tick, clears runes and publishes exactly one native FF80 projectile");
     dm1copper_last_cast_created=1;
     if(postTicks)idle(s,postTicks);

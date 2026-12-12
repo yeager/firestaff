@@ -3,6 +3,9 @@ project(Firestaff VERSION 3.0.429 LANGUAGES C)
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
+option(FIRESTAFF_ENABLE_ASSISTED_ENDING_TEST
+    "Register the long original-media assisted full-ending campaign test" OFF)
+
 # Keep project-owned RGB artwork compact in Git while preserving the
 # existing compiled symbols and exact pixel bytes on every supported host.
 set(FIRESTAFF_RAIL_GENERATED_C
@@ -14102,6 +14105,26 @@ if(BUILD_TESTING)
         SKIP_RETURN_CODE 77 TIMEOUT 1800
         ENVIRONMENT "${dm1_pc34_natural_tomb_return_environment}"
         LABELS "dm1;dos;pc34;real-media;campaign;chaos;fluxcage;fuse;ending;natural-route;test-cheat;skip-safe")
+    if(FIRESTAFF_ENABLE_ASSISTED_ENDING_TEST)
+        set(dm1_pc34_assisted_archive
+            "${FIRESTAFF_DM1_WORKSPACE_DATA_DIR}/Dungeon-Master_DOS_EN_Version-34.zip")
+        if(FIRESTAFF_DM1_PC34_ARCHIVE)
+            set(dm1_pc34_assisted_archive "${FIRESTAFF_DM1_PC34_ARCHIVE}")
+        endif()
+        add_test(NAME m11_dm1_pc34_assisted_full_ending_real
+            COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/run_assisted_campaign.py"
+                --binary "$<TARGET_FILE:test_m11_dm1_pc34_campaign_first_key_real>"
+                --profile "${CMAKE_CURRENT_SOURCE_DIR}/tests/profiles/dm1_pc34_assisted_full_ending.json"
+                --archive "${dm1_pc34_assisted_archive}"
+                --archive-env FIRESTAFF_DM1_PC34_ARCHIVE
+                --workdir "${CMAKE_CURRENT_BINARY_DIR}/test-runtime/assisted-full-ending"
+                --timeout 1800)
+        set_tests_properties(m11_dm1_pc34_assisted_full_ending_real PROPERTIES
+            SKIP_RETURN_CODE 77 TIMEOUT 1800 RUN_SERIAL TRUE PROCESSORS 1
+            LABELS "dm1;dos;pc34;real-media;campaign;ending;assisted;test-cheat;skip-safe")
+        unset(dm1_pc34_assisted_archive)
+    endif()
     unset(dm1_pc34_natural_tomb_return_environment)
     add_test(NAME m11_dm1_pc34_level9_door132_west_face_real
         COMMAND test_m11_dm1_pc34_campaign_first_key_real)

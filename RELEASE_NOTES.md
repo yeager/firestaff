@@ -305,6 +305,12 @@
 
 ## Developer changes
 
+- `DM1 assisted campaign`: add a reproducible opt-in HoC-to-END profile
+  with isolated test-mode settings, bounded execution and process cleanup.
+  The cleaned original-media controller passes through native Fuse and END
+  (900 frames, 43 sounds). Resource assists are explicit; normal-resource
+  play, physical presentation/audio and edition parity remain open.
+
 - `PC34 campaign tests`: replan the occupied map5 reverse-door approach
   through real AI ticks and start the final stair receipt after movement
   gates settle. Recheck the original NW Skeleton Key drop after pursuit

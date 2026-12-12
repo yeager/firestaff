@@ -208,9 +208,23 @@ static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
  dm1west_worm_death_tick=s->world.gameTick;
  /* This is a captured retirement boundary. Later native F0185 may reuse
   * the freed C04 slot; it must not be required to stay dead at the endpoint. */
- if((dm1m3_square(s,11,18)&7)==4)WEST_FOOD_REQUIRE(dm1heal_click(s,fb,167,81),"ordinary source button reopens the now-cleared door");
- for(int tick=0;tick<64&&(dm1m3_square(s,11,18)&7);tick++)WEST_FOOD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"actual source door animation completes after the real group death");
- return (dm1m3_square(s,11,18)&7)==0;
+ /* The last genuine crushing hit may leave F0244 midway through closing.
+  * Let that animation reach an endpoint before deciding whether the player
+  * needs to press the button; waiting only for OPEN can strand a CLOSED
+  * door forever after an otherwise complete native Worm retirement. */
+ for(int tick=0;tick<64&&(dm1m3_square(s,11,18)&7)!=0&&
+     (dm1m3_square(s,11,18)&7)!=4;tick++)
+  WEST_FOOD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"ordinary phases finish the in-flight Door57 animation after actual Worm retirement");
+ fprintf(stderr,"WESTDOOR57 settled state%d party%d:%d,%d,d%d GT%u\n",dm1m3_square(s,11,18)&7,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);
+ WEST_FOOD_REQUIRE((dm1m3_square(s,11,18)&7)==0||(dm1m3_square(s,11,18)&7)==4,"bounded source animation reaches an actual open or closed Door57 endpoint");
+ if((dm1m3_square(s,11,18)&7)==4) {
+  WEST_FOOD_REQUIRE(pose(s,3,12,18,3)&&dm1heal_click(s,fb,167,81),"ordinary source button input from the genuine east approach reopens the now-cleared Door57");
+  for(int tick=0;tick<64&&(dm1m3_square(s,11,18)&7);tick++)
+   WEST_FOOD_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"actual source Door57 opening phases preserve the living party and finite resources");
+ }
+ fprintf(stderr,"WESTDOOR57 passage state%d GT%u\n",dm1m3_square(s,11,18)&7,s->world.gameTick);
+ WEST_FOOD_REQUIRE((dm1m3_square(s,11,18)&7)==0,"the real Door57 button and bounded animation expose an actually open passage");
+ return 1;
 }
 static int dm1west_eat_cursor(M11_GameViewState *s,unsigned char *fb,unsigned short food,int recipient)
 {

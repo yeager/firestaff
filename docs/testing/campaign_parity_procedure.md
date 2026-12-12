@@ -4,16 +4,26 @@ Use this procedure for DM1, then CSB, then DM2. It describes the workflow used
 for the DM1 campaign work, including its limitations; it does not declare the
 other campaigns complete. Read [AGENTS.md](../../AGENTS.md) before running it.
 
-A historical DOS PC34 DM1 replay on source snapshot `e7e2975d2` reached
-authenticated END playback from Hall of Champions with HP/mana and late-stamina
-test assists. Later runtime changes require a fresh complete replay; that result
-does not certify the current source snapshot. Completion without those assists
-remains open. Ordinary M11 still uses the compact event
-queue; opt-in physical-queue component tests are separate evidence. CSB and DM2
-have bounded startup and runtime results, not verified complete campaigns.
+A fresh assisted DOS PC34 DM1 replay reaches authenticated END from Hall of
+Champions using the explicit full-ending profile. It uses retained public
+runtime archives and HP/mana/stamina assists. This does not certify normal
+resources, every current-main production file or physical presentation parity.
+Ordinary M11 still uses the compact event queue; opt-in physical-queue
+component tests are separate evidence. CSB and DM2 have bounded startup and
+runtime results, not verified complete campaigns.
 Use [DONE-dm1](../../DONE-dm1.md), [DONE-csb](../../DONE-csb.md),
 [DONE-dm2](../../DONE-dm2.md) and their matching TODO files for current results.
 Savegame feature work and RAR handling are deferred.
+
+## Reproduce the explicit assisted DM1 ending profile
+
+Use the [full-ending instructions](../dm1/dm1_pc34_assisted_full_ending.md)
+for the checked-in profile and runner. It clears inherited test modes, retains
+raw output and hashes, bounds the run and reaps the owned child. The profile
+reuses the campaign executable and its real endpoint assertions. Record
+assistance explicitly; an assisted END result does not close normal-resource,
+presentation or edition parity. Later CSB/DM2 profiles need their own verified
+campaign executable, edition and endpoint flags before reusing this runner.
 
 ## 1. Pin the edition and the claim
 

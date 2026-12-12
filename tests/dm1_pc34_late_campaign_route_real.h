@@ -987,6 +987,8 @@ static int dm1_pc34_late_keyb_to_level13_real(
     if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN"))
         DM1_LATE_REQUIRE(s, dm1_pc34_share_carried_load_real(s, fb, "ZOOOOM"),
             "ordinary inventory load sharing prepares the natural Zoooom crossing");
+    DM1_LATE_REQUIRE(s, dm1fd_apply_stamina_assist_for_test(s,"zoooom-crossing-boundary"),
+        "explicit current-stamina assistance requires all three original heroes alive before the complete timed crossing decision");
     DM1_LATE_REQUIRE(s, dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_UP, 5) && pose(s, 9, 21, 12, 1) &&
             dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_UP, 5) && pose(s, 9, 22, 12, 1) &&
             dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_TURN_RIGHT, 5) &&

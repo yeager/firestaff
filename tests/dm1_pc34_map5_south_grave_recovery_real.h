@@ -37,6 +37,8 @@ static int dm1sg_recover(M11_GameViewState *s,unsigned char *fb)
  * approaches; a range guard wakes the party before it gets adjacent. */
 static int dm1sg_rest_for_eye(M11_GameViewState *s)
 {
+ SG_REQUIRE(dm1fd_apply_mana_assist_for_test(s,"south-eye-rest-boundary"),
+  "explicit current-mana assistance requires the original three heroes alive before this complete recovery decision");
  unsigned mana=0;for(int h=0;h<3;h++)mana+=s->world.party.champions[h].mana.current;
  unsigned initialMana=mana;
  if(mana>=42)return 1;

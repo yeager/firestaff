@@ -9,6 +9,7 @@
 #include "m11_game_view.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "memory_movement_pc34_compat.h"
+#include "firestaff/dm1/v1/G0491_pc34_compat.h"
 #include "menu_input_m12.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,6 +53,17 @@ static int dm1fd_test_resource_assists_enabled(void)
 {
     return getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") == NULL;
 }
+/* Observe the legacy death-history limit without changing refill behavior. */
+static void dm1fd_zero_hp_before_assist_for_test(
+    const M11_GameViewState *s,const char *phase,int hero)
+{
+    const struct ChampionState_Compat *champ=&s->world.party.champions[hero];
+    if(champ->present&&!champ->hp.current)
+        fprintf(stderr,"ZERO_HP_BEFORE_ASSIST phase%s hero%d HP%u/%u partyDead%d worldPartyDead%d pose%d:%d,%d,d%d T%u\n",
+            phase,hero,(unsigned)champ->hp.current,(unsigned)champ->hp.maximum,
+            s->partyDead,s->world.partyDead,s->world.party.mapIndex,
+            s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);
+}
 static void refill_party_for_test(M11_GameViewState *s)
 {
     static int policyLogged;
@@ -66,11 +78,155 @@ static void refill_party_for_test(M11_GameViewState *s)
     for (int i = 0; i < s->world.party.championCount && i < 4; ++i) {
         struct ChampionState_Compat *champion = &s->world.party.champions[i];
         if (!champion->present) continue;
+        dm1fd_zero_hp_before_assist_for_test(s,"legacy-refill",i);
         champion->hp.current = champion->hp.maximum;
         champion->mana.current = champion->mana.maximum;
         if (dm1fd_refill_stamina_for_bridge)
             champion->stamina.current = champion->stamina.maximum;
     }
+}
+/* Explicit test-only survival assistance at a complete controller decision
+ * boundary. It leaves every earlier campaign action unchanged and never runs
+ * inside paid rune input, attack receipts or source timeline dispatch. */
+static int dm1fd_apply_early_combat_assist_for_test(
+    M11_GameViewState *s, const char *boundary)
+{
+    static int activationLogged;
+    if (!getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST") ||
+        !dm1fd_test_resource_assists_enabled()) return 1;
+    if (!s || s->partyDead || s->world.partyDead ||
+        s->world.party.championCount != 3) return 0;
+    /* Validate the whole original party before writing any assisted value.
+     * A hero killed by an actual preceding source action remains a failure. */
+    for (int h = 0; h < 3; ++h) {
+        const struct ChampionState_Compat *hero = &s->world.party.champions[h];
+        dm1fd_zero_hp_before_assist_for_test(s,"early-combat-admission",h);
+        if (!hero->present || !hero->hp.current || !hero->hp.maximum ||
+            !hero->stamina.maximum) return 0;
+    }
+    if (!activationLogged) {
+        fprintf(stderr, "EARLY_COMBAT_ASSIST enabled boundary%s pose%d:%d,%d,d%d T%u policyHPmax2000/staminaCurrentToExistingMax/manaUnchanged\n",
+            boundary, s->world.party.mapIndex, s->world.party.mapX,
+            s->world.party.mapY, s->world.party.direction, s->world.gameTick);
+        activationLogged = 1;
+    }
+    for (int h = 0; h < 3; ++h) {
+        struct ChampionState_Compat *hero = &s->world.party.champions[h];
+        unsigned hpBefore = hero->hp.current, maximumBefore = hero->hp.maximum;
+        unsigned staminaBefore = hero->stamina.current;
+        if (hero->hp.maximum < 2000) hero->hp.maximum = 2000;
+        hero->hp.current = hero->hp.maximum;
+        hero->stamina.current = hero->stamina.maximum;
+        if (hpBefore != hero->hp.current || maximumBefore != hero->hp.maximum ||
+            staminaBefore != hero->stamina.current) {
+            fprintf(stderr, "EARLY_COMBAT_ASSIST boundary%s hero%d HP%u/%u->%u/%u stamina%u->%u existingStaminaMax%u mana%u/%u unchanged T%u\n",
+                boundary, h, hpBefore, maximumBefore, (unsigned)hero->hp.current,
+                (unsigned)hero->hp.maximum, staminaBefore,
+                (unsigned)hero->stamina.current, (unsigned)hero->stamina.maximum,
+                (unsigned)hero->mana.current, (unsigned)hero->mana.maximum,
+                s->world.gameTick);
+        }
+    }
+    return 1;
+}
+/* Explicit traversal assistance only at named complete decision boundaries.
+ * Actual paid rune sequences never call this helper between their inputs. */
+static int dm1fd_apply_mana_assist_for_test(M11_GameViewState *s,const char *phase)
+{
+    static int activationLogged;
+    if (!getenv("FIRESTAFF_TEST_DM1_MANA_ASSIST") ||
+        !dm1fd_test_resource_assists_enabled()) return 1;
+    if (!s || s->partyDead || s->world.partyDead ||
+        s->world.party.championCount != 3) return 0;
+    /* Validate every original hero before any assisted current-mana write.
+     * A native maximum of zero is valid and grants no assisted mana. */
+    for (int h = 0; h < 3; ++h) {
+        const struct ChampionState_Compat *hero = &s->world.party.champions[h];
+        if (!hero->present || !hero->hp.current) return 0;
+    }
+    if (!activationLogged) {
+        fprintf(stderr, "MANA_ASSIST enabled phase%s currentToUnchangedMax only pose%d:%d,%d,d%d T%u\n",
+            phase, s->world.party.mapIndex, s->world.party.mapX,
+            s->world.party.mapY, s->world.party.direction, s->world.gameTick);
+        activationLogged = 1;
+    }
+    for (int h = 0; h < 3; ++h) {
+        struct ChampionState_Compat *hero = &s->world.party.champions[h];
+        if (hero->mana.current < hero->mana.maximum) {
+            unsigned before = hero->mana.current;
+            hero->mana.current = hero->mana.maximum;
+            fprintf(stderr, "MANA_ASSIST phase%s hero%d mana%u->%u unchangedMax%u pose%d:%d,%d,d%d T%u\n",
+                phase, h, before, (unsigned)hero->mana.current,
+                (unsigned)hero->mana.maximum, s->world.party.mapIndex,
+                s->world.party.mapX, s->world.party.mapY,
+                s->world.party.direction, s->world.gameTick);
+        }
+    }
+    return 1;
+}
+/* Read-only CHAMPION.C F0306/F0309:1078-1103/1157-1177 capacity,
+ * then exact F0310:1180-1215 step timing. Never refresh the live cache. */
+static unsigned dm1fd_stamina_assist_movement_snapshot_for_test(
+    M11_GameViewState *s,int hero,unsigned *derivedMax)
+{
+    const struct ChampionState_Compat *champ=&s->world.party.champions[hero];
+    int feetIcon=M11_GameView_GetObjectIconIndexForThing(s,champ->inventory[CHAMPION_SLOT_FEET]);
+    unsigned maximum=F0309_CHAMPION_GetMaximumLoadForSource_Compat(
+        champ,feetIcon,s->world.pc34F0306FirstOperandFirst);
+    *derivedMax=maximum;
+    if(!maximum)return 0; /* Report unavailable rather than invent capacity. */
+    unsigned ticks,woundTicks;
+    if(maximum>champ->load) {
+        ticks=2;
+        if((unsigned long long)champ->load*8u>(unsigned long long)maximum*5u)++ticks;
+        woundTicks=1;
+    }else {
+        ticks=4+((unsigned)champ->load-maximum)*4u/maximum;
+        woundTicks=2;
+    }
+    if(champ->wounds&0x0020u)ticks+=woundTicks;
+    if(feetIcon==194&&ticks)--ticks;
+    return ticks;
+}
+/* Explicit one-boundary traversal aid, never an intra-action refill. */
+static int dm1fd_apply_stamina_assist_for_test(M11_GameViewState *s,const char *phase)
+{
+    static int activationLogged;
+    if(!getenv("FIRESTAFF_TEST_DM1_STAMINA_ASSIST")||
+       !dm1fd_test_resource_assists_enabled())return 1;
+    if(!s||s->partyDead||s->world.partyDead||s->world.party.championCount!=3)return 0;
+    for(int h=0;h<3;h++) {
+        const struct ChampionState_Compat *hero=&s->world.party.champions[h];
+        if(!hero->present||!hero->hp.current||!hero->stamina.maximum)return 0;
+    }
+    if(!activationLogged) {
+        fprintf(stderr,"STAMINA_ASSIST enabled phase%s currentToUnchangedMax only pose%d:%d,%d,d%d T%u\n",
+            phase,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,
+            s->world.party.direction,s->world.gameTick);
+        activationLogged=1;
+    }
+    unsigned partyAfterTicks=0,unavailable=0;
+    for(int h=0;h<3;h++) {
+        struct ChampionState_Compat *hero=&s->world.party.champions[h];
+        unsigned before=hero->stamina.current,maxBefore=0,maxAfter=0;
+        unsigned ticksBefore=dm1fd_stamina_assist_movement_snapshot_for_test(s,h,&maxBefore);
+        if(hero->stamina.current<hero->stamina.maximum) {
+            hero->stamina.current=hero->stamina.maximum;
+            fprintf(stderr,"STAMINA_ASSIST phase%s hero%d stamina%u->%u unchangedMax%u wounds%04x pose%d:%d,%d,d%d T%u\n",
+                phase,h,before,(unsigned)hero->stamina.current,(unsigned)hero->stamina.maximum,
+                hero->wounds,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,
+                s->world.party.direction,s->world.gameTick);
+        }
+        unsigned ticksAfter=dm1fd_stamina_assist_movement_snapshot_for_test(s,h,&maxAfter);
+        if(!ticksAfter)++unavailable;
+        if(ticksAfter>partyAfterTicks)partyAfterTicks=ticksAfter;
+        fprintf(stderr,"STAMINA_ASSIST movement phase%s hero%d load%u cachedMax%u derivedMax%u->%u sourceF0306FirstOperand%d wounds%04x nativeTicks%u->%u T%u\n",
+            phase,h,hero->load,hero->maxLoad,maxBefore,maxAfter,s->world.pc34F0306FirstOperandFirst,
+            hero->wounds,ticksBefore,ticksAfter,s->world.gameTick);
+    }
+    fprintf(stderr,"STAMINA_ASSIST movement summary phase%s partyNativeTicks%u above3%d unavailable%u fixedRouteUnchanged1 T%u\n",
+        phase,partyAfterTicks,partyAfterTicks>3,unavailable,s->world.gameTick);
+    return 1;
 }
 static int input(M11_GameViewState *s, M12_MenuInput i)
 {
@@ -250,6 +406,8 @@ static int locate_group(const M11_GameViewState *state, int wanted,
             goto done;                                                                             \
         }                                                                                          \
     } while (0)
+static int dm1fd_map3_rockpile_kite(M11_GameViewState *s,
+    unsigned char *fb,int map,int gi,int goalX,int goalY,int *rockpileDeaths);
 #include "dm1_pc34_healing_route_real.h"
 #include "dm1_pc34_topaz_route_real.h"
 #include "dm1_pc34_gold_emerald_route_real.h"
@@ -1088,6 +1246,261 @@ static int dm1fd_kill_group_with_native_melee(M11_GameViewState *s,
                                              unsigned char *fb, int map, int gi)
 {
     return dm1fd_kill_group_with_native_melee_mode(s, fb, map, gi, 1);
+}
+/* One genuine Katana menu action, with no post-strike idle loop. MENU.C
+ * F0402:1031-1041 requires an unblocked front cell; F0407:1620-1624 owns
+ * the action's actual cooldown/stamina. Damage is observed, never supplied. */
+static int dm1fd_normal_katana_once(M11_GameViewState *s,unsigned char *fb,int gi,
+                                  int *rockpileDeaths)
+{
+    int x,y,w,h,row=-1,best=-1;
+    unsigned char actions[3];
+    const struct ChampionState_Compat *actor=&s->world.party.champions[1];
+    if(s->actionDisabledTicks[1]||!actor->hp.current||
+       (actor->inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fffu)!=0x1406u||
+       ((actor->cell+4-actor->direction)&3)>=2||
+       actor->stamina.current<actor->stamina.maximum/8)return 0;
+    if(!M11_GameView_GetV1ActionIconCellZone(1,&x,&y,&w,&h)||
+       !dm1heal_click(s,fb,x+w/2,y+h/2)||
+       !M11_GameView_GetActingActionIndices(s,actions))return 0;
+    for(int i=0;i<3;i++)if(dm1_v1_action_is_melee_contact_f0407_pc34(actions[i])) {
+        int ticks=dm1_v1_graphic560_action_disabled_ticks_get_pc34(actions[i]);
+        int damage=dm1_v1_graphic560_action_damage_factor_get_pc34(actions[i]);
+        int score=ticks>=0?damage*100/(ticks+1):-1;
+        /* Prefer the genuinely exposed Katana MELEE action whose damage
+         * was observed on this Skeleton; fallback rows still come from
+         * the real skill-gated menu and source timing/damage tables. */
+        if(actions[i]==DM1_ACTION_MELEE&&ticks>=0)score+=10000;
+        if(score>best){best=score;row=i;}
+    }
+    if(row<0||!M11_GameView_GetV1ActionMenuRowZone(row,&x,&y,&w,&h))return 0;
+    int rockpile=s->world.things->groups[gi].creatureType==CREATURE_TYPE_ROCKPILE;
+    int beforeCount=s->world.things->groups[gi].count+1,gx=-1,gy=-1;
+    int groupCountBefore=s->world.things->groupCount;
+    unsigned short otherHealth[1024][4];unsigned char otherCount[1024],otherType[1024];
+    if(rockpile) {
+        if(!rockpileDeaths||s->world.things->groupCount>1024||
+           s->world.things->junkCount>1024||locate_group(s,gi,&gx,&gy,NULL)!=3)return 0;
+        for(int group=0;group<s->world.things->groupCount;group++) {
+            memcpy(otherHealth[group],s->world.things->groups[group].health,sizeof(otherHealth[group]));
+            otherCount[group]=s->world.things->groups[group].count;
+            otherType[group]=s->world.things->groups[group].creatureType;
+        }
+        memset(dm1m3_unused_junk,0,sizeof(dm1m3_unused_junk));
+        for(int i=0;i<s->world.things->junkCount-3;i++)
+            dm1m3_unused_junk[i]=s->world.things->junks[i].next==THING_NONE&&
+                dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+i*4)==THING_NONE;
+    }
+    uint64_t cursor=s->world.dm1RuntimeEventSequence,dropped=0;
+    if(!dm1heal_click(s,fb,x+w/2,y+h/2))return 0;
+    DM1RuntimeEventReceipt_Compat receipts[DM1_RUNTIME_EVENT_RECEIPT_CAPACITY];
+    size_t count=DM1_RuntimeEventReceiptsSince_Compat(&s->world,&cursor,receipts,
+        DM1_RUNTIME_EVENT_RECEIPT_CAPACITY,&dropped);
+    int observed=0,lethal=0;
+    for(size_t i=0;i<count;i++)if(receipts[i].kind==DM1_RUNTIME_EVENT_PLAYER_ATTACK&&
+        receipts[i].championIndex==1&&receipts[i].groupIndex==gi) {
+        observed++;
+        lethal+=receipts[i].hpBefore>0&&receipts[i].hpAfter<=0;
+        fprintf(stderr,"NORMAL_KITE Katana group%d action%d damage%d HP%d->%d outcome%d cooldown%u GT%u\n",
+            gi,actions[row],receipts[i].damage,receipts[i].hpBefore,receipts[i].hpAfter,
+            receipts[i].outcome,s->actionDisabledTicks[1],s->world.gameTick);
+    }
+    if(dropped||observed!=1||!dm1wt_poison(s))return 0;
+    if(rockpile) {
+        int afterCount=s->world.things->groups[gi].health[0]?
+            s->world.things->groups[gi].count+1:0;
+        if(afterCount>beforeCount)return 0;
+        if(afterCount<beforeCount) {
+            if(beforeCount-afterCount!=1||lethal!=1||
+               s->world.things->groupCount!=groupCountBefore)return 0;
+            /* A second group's simultaneous death would make the free-JUNK
+             * census ambiguous. Preserve that unresolved case as failure. */
+            for(int group=0;group<s->world.things->groupCount;group++)if(group!=gi&&
+                (otherType[group]!=s->world.things->groups[group].creatureType||
+                 otherCount[group]!=s->world.things->groups[group].count||
+                 memcmp(otherHealth[group],s->world.things->groups[group].health,sizeof(otherHealth[group]))))return 0;
+            if(!dm1m3_boulders(s,gi,gx,gy))return 0;
+            ++*rockpileDeaths;
+        }else if(lethal)return 0;
+    }
+    return 1;
+}
+/* Observed map3 Rockpile strike/retreat policy under either resource mode.
+ * MENU.C F0412:1822,2039 disables the chosen
+ * champion, not the whole party; movement still obeys its own real gates.
+ * One actual strike returns immediately to ordinary movement, never a
+ * 42-tick adjacent cooldown wait. This controller supplies no combat outcome. */
+static int dm1fd_map3_rockpile_kite(M11_GameViewState *s,
+                                    unsigned char *fb, int map, int gi,int goalX,int goalY,
+                                    int *rockpileDeaths)
+{
+    static const int moves[4] = {MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD, MOVE_LEFT};
+    static const M12_MenuInput inputs[4] = {M12_MENU_INPUT_UP,
+        M12_MENU_INPUT_STRAFE_RIGHT, M12_MENU_INPUT_DOWN, M12_MENU_INPUT_STRAFE_LEFT};
+    const struct DungeonMapDesc_Compat *desc = &s->world.dungeon->maps[map];
+    int retreat = 0, lastCaster = -1,heals=0;
+    unsigned short visits[32][32]={{0}};
+    int ruster=s->world.things->groups[gi].creatureType==CREATURE_TYPE_RUSTER;
+    int rockpile=map==3&&s->world.things->groups[gi].creatureType==CREATURE_TYPE_ROCKPILE;
+    if(rockpileDeaths)*rockpileDeaths=0;
+    if (!rockpile) return 0;
+    if (!dm1wt_front_formation(s, fb)) return 0;
+    if(desc->width>32||desc->height>32)return 0;
+    for (int decision = 0; decision < 768; ++decision) {
+        int gx = -1, gy = -1, caster = -1;
+        if (!dm1wt_poison(s) || s->world.party.mapIndex != map) return 0;
+        if (!s->world.things->groups[gi].health[0])
+            return locate_group(s, gi, NULL, NULL, NULL) != map;
+        if (locate_group(s, gi, &gx, &gy, NULL) != map) return 0;
+        /* Success is a genuine open onward path, not compulsory monster
+         * death. The caller follows it with ordinary one-edge movement. */
+        if(dm1fd_plan_square(s,map,goalX,goalY,NULL,0)) {
+            fprintf(stderr,"NORMAL_KITE live route opens goal%d,%d group%d stillHP%u GT%u\n",
+                goalX,goalY,gi,s->world.things->groups[gi].health[0],s->world.gameTick);
+            return 1;
+        }
+        /* Source projectile/movement locks are unavoidable; champion
+         * action cooldowns do not enter this wait condition. */
+        if (s->dm1V1MovementPipeline.disabledMovementTicks ||
+            s->dm1V1MovementPipeline.projectileDisabledMovementTicks) {
+            if (!dm1fd_test_refill_idle_tick(s)) return 0;
+            continue;
+        }
+        for (int offset = 1; offset <= 3; ++offset) {
+            int hero = (lastCaster + offset + 3) % 3;
+            const struct ChampionState_Compat *c = &s->world.party.champions[hero];
+            /* Keep one real Lo Vi's mana on the priest when possible. */
+            if (hero!=1&&M11_GameView_GetSkillLevel(s,hero,DM1_SKILL_FIRE)>=4&&
+                c->present && c->hp.current && !s->actionDisabledTicks[hero] &&
+                c->mana.current >= (hero == 1 ? 17u : 13u)) {
+                caster = hero;
+                break;
+            }
+        }
+        /* The existing real map8 poison probe scales impact1 to zero
+         * against Defense100. Preserve scarce casting resources here;
+         * the Ruster policy uses Katana contact and a genuine route escape. */
+        /* Rockpile deaths below require this Katana's actual lethal receipt
+         * and the matching free-JUNK census. Do not mix in spell deaths. */
+        if(ruster||rockpile)caster=-1;
+        int px = s->world.party.mapX, py = s->world.party.mapY;
+        int distance = abs(gx - px) + abs(gy - py);
+        if (!distance) return 0;
+        int meleeReady=!s->actionDisabledTicks[1]&&
+            (s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fffu)==0x1406u&&
+            s->world.party.champions[1].stamina.current>=s->world.party.champions[1].stamina.maximum/8;
+        if(!retreat&&distance==1&&meleeReady) {
+            int face=gx>px?1:gx<px?3:gy>py?2:0;
+            if(s->world.party.direction!=face) {
+                if(!dm1fd_face_with_test_refill(s,face)||!dm1wt_front_formation(s,fb))return 0;
+                continue;
+            }
+            if(!dm1fd_normal_katana_once(s,fb,gi,rockpileDeaths))return 0;
+            retreat=1;
+            continue;
+        }
+        /* The existing paid Vi helper includes source cooldown time. Only
+         * use it with a genuinely observed large separation from EVERY
+         * live group, never while a front hero is being face-tanked. */
+        if(heals<2&&s->world.party.champions[2].hp.current*2u<
+            s->world.party.champions[2].hp.maximum&&
+            s->world.party.champions[1].mana.current>=4&&!s->actionDisabledTicks[1]) {
+            int nearest=distance;
+            for(int other=0;other<s->world.things->groupCount;other++) {
+                int ox,oy;
+                if(s->world.things->groups[other].health[0]&&locate_group(s,other,&ox,&oy,NULL)==map) {
+                    int gap=abs(ox-px)+abs(oy-py);if(gap<nearest)nearest=gap;
+                }
+            }
+            if(nearest>=8) {
+                if(!dm1heal_vi_resource_loop_for_recipient(s,fb,0,2)||!dm1wt_poison(s))return 0;
+                heals++;
+                continue;
+            }
+        }
+        int aligned = gx == px || gy == py;
+        int clear = aligned;
+        int dx = (gx > px) - (gx < px), dy = (gy > py) - (gy < py);
+        if (aligned) for (int x = px + dx, y = py + dy; x != gx || y != gy; x += dx, y += dy) {
+            unsigned square = s->world.dungeon->tiles[map].squareData[x * desc->height + y];
+            int element = square >> 5;
+            if ((element != DUNGEON_ELEMENT_CORRIDOR &&
+                 !(element == DUNGEON_ELEMENT_DOOR && (square & 7u) == 0)) ||
+                dm1m4_group(s, map, x, y) >= 0) { clear = 0; break; }
+        }
+        if (!retreat && !meleeReady && caster >= 0 && distance==2 && clear) {
+            /* Unreachable for the admitted Rockpile: caster was reset to -1.
+             * The unverified normal Skeleton/Ruster spell tactic stays private. */
+        }
+        int chosen = -1, best = -100000, bestRange = distance;
+        for (int action = 0; action < 4; ++action) {
+            struct PartyState_Compat predicted = s->world.party;
+            struct MovementResult_Compat edge;
+            if (!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon, &predicted,
+                    moves[action], &edge) || edge.resultCode != MOVE_OK ||
+                edge.newMapIndex != map) continue;
+            int x = edge.newMapX, y = edge.newMapY;
+            if (x < 0 || y < 0 || x >= desc->width || y >= desc->height ||
+                dm1m4_group(s, map, x, y) >= 0) continue;
+            unsigned square = s->world.dungeon->tiles[map].squareData[x * desc->height + y];
+            int element = square >> 5;
+            /* No speculative pit, TP, stairs or fake-wall transport. */
+            if (element != DUNGEON_ELEMENT_CORRIDOR &&
+                !(element == DUNGEON_ELEMENT_DOOR && (square & 7u) == 0)) continue;
+            int range = abs(gx - x) + abs(gy - y), nearest = range,otherNearest=999;
+            for (int other = 0; other < s->world.things->groupCount; ++other) {
+                int ox, oy;
+                if (other != gi && s->world.things->groups[other].health[0] &&
+                    locate_group(s, other, &ox, &oy, NULL) == map) {
+                    int gap = abs(ox - x) + abs(oy - y);
+                    if (gap < nearest) nearest = gap;
+                    if (gap < otherNearest) otherNearest = gap;
+                }
+            }
+            int approach=!retreat&&meleeReady;
+            if(otherNearest<2)continue;
+            if (nearest < 2&&!(approach&&range==1&&nearest==1)) continue;
+            /* Prefer a local strike/retreat rhythm and onward progress;
+             * bounded visit penalties prevent the old 5,7/5,8 oscillation. */
+            int desired=approach?1:2;
+            int score=-abs(range-desired)*24-(abs(goalX-x)+abs(goalY-y))*2-
+                (visits[x][y]>12?12:visits[x][y])*8;
+            int exits=0;
+            static const int ex[4]={0,1,0,-1},ey[4]={-1,0,1,0};
+            for(int e=0;e<4;e++) {
+                int xx=x+ex[e],yy=y+ey[e];
+                if(xx>=0&&yy>=0&&xx<desc->width&&yy<desc->height&&
+                   (s->world.dungeon->tiles[map].squareData[xx*desc->height+yy]>>5)==DUNGEON_ELEMENT_CORRIDOR&&
+                   dm1m4_group(s,map,xx,yy)<0)exits++;
+            }
+            if(exits<2)score-=32;
+            if (retreat || distance < 2) {
+                if (range > distance) score += 80;
+                else if (range < distance) score -= 80;
+            }
+            if (score > best) { best = score; chosen = action; bestRange = range; }
+        }
+        /* At safe range, wait one actual phase for mana/another caster or
+         * let the chaser expose a new shot. Never sleep in this live fight. */
+        if (chosen < 0 || (!retreat && !meleeReady && distance>=2&&distance<=3)) {
+            if (!dm1fd_test_refill_idle_tick(s)) return 0;
+            continue;
+        }
+        if (!dm1fd_input_with_test_refill(s, inputs[chosen]) ||
+            s->world.party.mapIndex != map ||
+            (s->world.party.mapX == px && s->world.party.mapY == py)) return 0;
+        fprintf(stderr, "NORMAL_KITE move group%d %d,%d->%d,%d range%d->%d GT%u\n",
+            gi, px, py, s->world.party.mapX, s->world.party.mapY,
+            distance, bestRange, s->world.gameTick);
+        if(visits[s->world.party.mapX][s->world.party.mapY]<65535)
+            visits[s->world.party.mapX][s->world.party.mapY]++;
+        retreat = 0;
+    }
+    fprintf(stderr, "NORMAL_KITE bounded stop group%d HP%u GT%u mana%u/%u/%u\n",
+        gi, s->world.things->groups[gi].health[0], s->world.gameTick,
+        s->world.party.champions[0].mana.current, s->world.party.champions[1].mana.current,
+        s->world.party.champions[2].mana.current);
+    return 0;
 }
 static int dm1fd_walk_with_native_route_combat_impl(M11_GameViewState *s,
                                                unsigned char *fb, int map,
@@ -4427,8 +4840,8 @@ int main(void)
             "natural map3 Axe door, timed party HOLD transport, Wasp and first Gold gate escape");
     puts("PASS natural PC34 campaign through original map3 first Gold and gate escape");
     REQUIRE(dm1_pc34_map3_worms_teowand_route_real(&state, frame),
-            "natural map3 Teowand through original doors, source-live Worm bypass and native Ghost C25 death");
-    puts("PASS natural PC34 campaign to original map3 Teowand with living original Worms and native Ghost C25 death");
+            "natural map3 Teowand through original doors, source-live Worm bypass and Ghost32 death via native C25 explosion");
+    puts("PASS natural PC34 campaign to original map3 Teowand with living original Worms and Ghost32 death via native C25 explosion");
     REQUIRE(dm1_pc34_map3_west_food_route_real(&state, frame),
             "natural map3 west-food checkpoint: real doors, complete generated Worm retirement, source-verified Rounds and original ration");
     puts("PASS natural PC34 campaign through original map3 west food and source-owned Worm retirement");
@@ -4868,6 +5281,7 @@ int main(void)
                         champion->present && champion->hp.maximum < 2000) {
                         fprintf(stderr, "ARENA_CONTINUATION test-survival hero%d HPmax%u->2000\n",
                             hero, champion->hp.maximum);
+                        dm1fd_zero_hp_before_assist_for_test(&state,"spinner-HPmax",hero);
                         champion->hp.maximum = 2000;
                     }
                 }
@@ -5261,6 +5675,7 @@ int main(void)
                             if (dm1fd_test_resource_assists_enabled()) {
                                 fprintf(stderr, "NATURAL_GEM test-survival hero%d HPmax%u->2000\n",
                                     hero, state.world.party.champions[hero].hp.maximum);
+                                dm1fd_zero_hp_before_assist_for_test(&state,"late-snake-HPmax",hero);
                                 state.world.party.champions[hero].hp.maximum = 2000;
                             }
                         }

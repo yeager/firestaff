@@ -1,8 +1,9 @@
-/* Verified original-PC34 prisoner release and source-live Worm bypass.
+/* Original-PC34 prisoner release and exact initial four-group transport.
  * Source: TIMELINE F0249 / MOVESENS F0267-F0276, GROUP F0186/F0190,
- * MENU F0407, CLIKMENU F0364 and NEWMAP F0003. The four released two-Worm
- * groups stay alive. Real blocking Rockpile, Door55 Worm and prisoner
- * deaths retain their separate native lifetimes and aftermath.
+ * MENU F0407, CLIKMENU F0364 and NEWMAP F0003. Later resident melee uses
+ * strict actual-attack/lifetime evidence; its resident-death branch has
+ * not yet been observed in a campaign run. Blocking Rockpile, Door55 Worm
+ * and prisoner deaths retain their separate lifetimes and aftermath.
  * Original finite foods, throw-Star and every retained key/item keep exact
  * native owners. No later map4 puzzle or DM1 ending is claimed here. */
 #ifndef DM1_PC34_MAP3_PRISONER_ROUTE_REAL_H
@@ -199,7 +200,7 @@ static int dm1_prisoner_door55_crush(M11_GameViewState *s,unsigned char *fb)
 /* Navigation probe only: native live groups block every planned edge. */
 static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char *fb)
 {
- dm1prisoner_lured_group=-1;
+ dm1prisoner_lured_group=-1;dm1prisoner_ledger_active=0;dm1prisoner_vi_prepared=dm1prisoner_vi_drunk=0;
  if(!dm1_pc34_map3_door55_route_real(s,fb))return 0;
  unsigned short retained[3*CHAMPION_SLOT_COUNT];int retainedCount=0;
  for(int h=0;h<3;h++)for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++){unsigned short t=s->world.party.champions[h].inventory[slot];if(t!=THING_NONE){if(dm1cavern_owners(s,t)!=1)return 0;retained[retainedCount++]=t;}}
@@ -318,7 +319,7 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
  fprintf(stderr,"PRISONER actual pit-barrier REST done GT%u stamina%u/%u food%d/%d/%d\n",s->world.gameTick,s->world.party.champions[1].stamina.current,s->world.party.champions[1].stamina.maximum,s->world.party.champions[0].food,s->world.party.champions[1].food,s->world.party.champions[2].food);
  if(s->world.things->potions[21].type==20&&s->world.party.champions[1].mana.current>=4)if(!dm1cavern_brew_ready_vi(s,fb))return 0;
  if(!dm1p_walk(s,fb,0,3,2)||!dm1prisoner_axe_door(s,fb,58,0,4,0,3,2))return 0;
- if(!dm1prisoner_east_corridor(s,fb))return 0;
+ if(!dm1prisoner_begin_ledger(s)||!dm1prisoner_east_corridor(s,fb))return 0;
  if(!dm1p_walk(s,fb,6,7,2)||!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s))return 0;
  struct MovementResult_Compat edge;struct PartyState_Compat projected=s->world.party;
  struct StairsTransitionResult_Compat stairs;
@@ -380,7 +381,7 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
  if(groups<=0||s->world.creatureAICount!=groups)return 0;
  for(int k=0;k<retainedCount;k++)if(dm1cavern_owners(s,retained[k])!=1)return 0;
  if(dm1cavern_owners(s,0x287c)!=1||dm1cavern_owners(s,0x28fe)!=1||dm1cavern_owners(s,0x143d)!=1||dm1cavern_owners(s,0x2015)!=1||!chain_has(s,2,17,4,0x1462)||dm1cavern_owners(s,0x1462)!=1||dm1cavern_owners(s,0x144a)!=1||!chain_has(s,3,7,5,0x144a))return 0;
- for(int gi=33;gi<=37;gi++){if(gi==35)continue;if(!dm1m3_live(s,gi))return 0;}
+ if(!dm1prisoner_resident_lifetimes(s))return 0;
  fprintf(stderr,"PRISONER PASS actual map4arrival1,8W commandT%u postT%u HP%u/%u/%u nativeGroups%d retained%d Gold/Ra/Teowand/flask/StarsOwners1\n",stairT,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,groups,retainedCount);
  for(int h=0;h<3;h++)fprintf(stderr,"PRISONER FINAL hero%d HP%u/%u mana%u/%u stamina%u/%u food%d water%d cell%d dir%d wounds%u poisonCount%u\n",h,s->world.party.champions[h].hp.current,s->world.party.champions[h].hp.maximum,s->world.party.champions[h].mana.current,s->world.party.champions[h].mana.maximum,s->world.party.champions[h].stamina.current,s->world.party.champions[h].stamina.maximum,s->world.party.champions[h].food,s->world.party.champions[h].water,s->world.party.champions[h].cell,s->world.party.champions[h].direction,s->world.party.champions[h].wounds,s->world.lifecycle.champions[h].poisonEventCount);
  return 1;

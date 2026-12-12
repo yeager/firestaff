@@ -1,3 +1,20 @@
+## Fresh assisted PC34 Hall-of-Champions-to-END replay (2026-12-12)
+
+The cleaned campaign controller and checked-in assistance profile pass a new
+local original-media replay: exit 0 in 404.152 seconds, native END phase4 at
+tick69396, 900 frames and 43 queued sounds, completed1/interrupted0. The child
+was reaped. No FAIL or ZERO_HP_BEFORE_ASSIST diagnostic occurred. This records
+observations at the instrumented assist sites, not every possible death history.
+
+The test TU compiles and links with 60 test dependencies against the unchanged
+public runtime archives. CMake configuration discovers exactly one optional
+full-ending registration; the runner's missing-media, environment, timeout and
+process-cleanup fixtures pass. The original archive remained unchanged.
+
+Explicit HP/mana/stamina assists and restored temporary planning writes apply.
+Normal-resource play, physical presentation/audio, manual UX and remaining
+editions stay open. [Reproduction and evidence](docs/dm1/dm1_pc34_assisted_full_ending.md).
+
 ## PC34 NW pursuit key-drop recheck (2026-12-12)
 
 The NW Vexirk continuation now rechecks its existing original-key drop
