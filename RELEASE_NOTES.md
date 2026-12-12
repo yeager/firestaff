@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- `DM1 native creature directions`: keep packed member directions and scalar
+  AI facing coherent through startup, partial projectile/door deaths and
+  teleporters. Three new plus thirteen retained controls pass.
+
 - `DM1 partial creature death`: publish the surviving native ACTIVE formation
   after player melee so the next C31 continues. Middle/last and existing
   survivor/freeze controls pass; full campaign remains open.

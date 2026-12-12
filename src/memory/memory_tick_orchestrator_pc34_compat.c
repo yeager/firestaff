@@ -7988,6 +7988,42 @@ static int orch_find_teleporter_on_square_compat(
     return 0;
 }
 
+/* Native F0147/F0148 use the authenticated ACTIVE directions byte, not
+ * the scalar AI projection. Do not invent a slot for legacy/unadmitted rows. */
+static int orch_native_active_directions_owner_pc34_compat(
+    const struct GameWorld_Compat* world, int groupIndex, int mapIndex)
+{
+    const unsigned char* raw;
+    int activeIndex, slot, other;
+    if (!world || !world->things || !world->things->groups ||
+        groupIndex < 0 || groupIndex >= world->things->groupCount ||
+        groupIndex > 0x3ff || mapIndex != world->partyMapIndex ||
+        world->creatureAICount < 0 ||
+        world->creatureAICount > DM1_PC34_ACTIVE_GROUP_CAPACITY ||
+        world->pc34ActiveGroupSourceCount < 0 ||
+        world->pc34ActiveGroupSourceCount > DM1_PC34_ACTIVE_GROUP_CAPACITY)
+        return -1;
+    activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
+    if (activeIndex < 0 || activeIndex >= world->pc34ActiveGroupSourceCount ||
+        world->creatureAI[activeIndex].groupMapIndex != mapIndex ||
+        world->pc34ActiveGroupSourceSlotValid[activeIndex] != 1)
+        return -1;
+    slot = world->pc34ActiveGroupSourceSlot[activeIndex];
+    raw = dm1_v1_dungeon_get_thing_data_pc34(world->things,
+        (unsigned short)((THING_TYPE_GROUP << 10) | groupIndex));
+    if (slot < 0 || slot >= DM1_PC34_ACTIVE_GROUP_CAPACITY || !raw ||
+        raw[5] != slot)
+        return -1;
+    for (other = 0; other < world->creatureAICount; ++other) {
+        if (other != activeIndex &&
+            (world->creatureAI[other].reserved0 == groupIndex ||
+             (world->pc34ActiveGroupSourceSlotValid[other] == 1 &&
+              world->pc34ActiveGroupSourceSlot[other] == slot)))
+            return -1;
+    }
+    return activeIndex;
+}
+
 static int orch_resolve_group_f0267_teleporter_destination_compat(
     struct GameWorld_Compat* world,
     int groupIndex,
@@ -8084,6 +8120,13 @@ static int orch_resolve_group_f0267_teleporter_destination_compat(
                 };
                 directions = directionsByIndex[group->direction & 0x03u];
                 cells = group->cells;
+            } else if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+                       *inOutMapIndex == world->partyMapIndex) {
+                activeIndex = orch_native_active_directions_owner_pc34_compat(
+                    world, groupIndex, *inOutMapIndex);
+                if (activeIndex < 0) return 0;
+                directions = world->pc34ActiveGroupDirections[activeIndex];
+                cells = world->creatureAI[activeIndex].groupCells;
             } else if (!dm1_v1_dungeon_get_group_directions_f0147_pc34(
                            world->things, world->creatureAI, world->creatureAICount,
                            world->partyMapIndex, *inOutMapIndex, groupIndex,
@@ -8104,6 +8147,16 @@ static int orch_resolve_group_f0267_teleporter_destination_compat(
                 group->direction = (unsigned char)(rotatedDirections & 0x03u);
                 group->cells = (unsigned char)(rotatedCells & 0xffu);
                 orch_write_group_raw_for_map_pc34_compat(world, groupIndex);
+            } else if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+                       *inOutMapIndex == world->partyMapIndex) {
+                world->pc34ActiveGroupDirections[activeIndex] =
+                    (unsigned char)rotatedDirections;
+                world->creatureAI[activeIndex].groupDirection =
+                    (int)(rotatedDirections & 3u);
+                if (!dm1_v1_dungeon_set_group_cells_f0146_pc34(
+                        world->things, world->creatureAI, world->creatureAICount,
+                        world->partyMapIndex, *inOutMapIndex, groupIndex,
+                        rotatedCells)) return 0;
             } else if (!dm1_v1_dungeon_set_group_directions_f0148_pc34(
                            world->things, world->creatureAI, world->creatureAICount,
                            world->partyMapIndex, *inOutMapIndex, groupIndex,
@@ -11003,21 +11056,36 @@ static int orch_apply_f0205_active_creature_direction_compat(
     int creatureIndex,
     int creatureSize)
 {
-    int sourceSlot;
+    int sourceSlot, nativeActiveIndex = -1;
     if (!world || !ai || !group || !activeGroup || direction < 0 || direction > 3 ||
         (sourceSlot = orch_find_active_group_state_index_compat(
              world, activeGroup->groupThingIndex)) < 0) {
         return 0;
     }
-    sourceSlot = orch_active_group_source_slot_compat(world, sourceSlot);
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+        ai->groupMapIndex == world->partyMapIndex) {
+        nativeActiveIndex = orch_native_active_directions_owner_pc34_compat(
+            world, activeGroup->groupThingIndex, ai->groupMapIndex);
+        if (nativeActiveIndex < 0 || ai != &world->creatureAI[nativeActiveIndex])
+            return 0;
+        sourceSlot = world->pc34ActiveGroupSourceSlot[nativeActiveIndex];
+    } else {
+        sourceSlot = orch_active_group_source_slot_compat(world, sourceSlot);
+    }
     if (!orch_f0205_set_direction_with_source_owner_compat(
             activeGroup, direction, creatureIndex, creatureSize,
             (int)group->count, &world->masterRng, sourceSlot, world->gameTick,
             &world->pc34F0205LastHalfPairOwnerValid,
             &world->pc34F0205LastHalfPairOwnerSlot,
             &world->pc34F0205LastHalfPairOwnerTick)) return 0;
-    ai->groupDirection = activeGroup->directions & 0xff;
-    group->direction = (unsigned char)(activeGroup->directions & 0x03);
+    if (nativeActiveIndex >= 0) {
+        world->pc34ActiveGroupDirections[nativeActiveIndex] =
+            (unsigned char)activeGroup->directions;
+        ai->groupDirection = activeGroup->directions & 3;
+    } else {
+        ai->groupDirection = activeGroup->directions & 0xff;
+        group->direction = (unsigned char)(activeGroup->directions & 0x03);
+    }
     return 1;
 }
 
@@ -14051,10 +14119,14 @@ static int orch_apply_projectile_group_action_compat(
                 directions = (directions & ~(3u << (i * 2))) | (value << (i * 2));
                 ai->aspect[i] = ai->aspect[i + 1];
             }
-            ai->groupDirection = (int)directions;
+            /* Native stores packed directions separately from scalar AI facing.
+             * GROUP.Direction stays its source stored/off-map arm. */
+            int nativeParty = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+                action->targetMapIndex == world->partyMapIndex;
+            ai->groupDirection = (int)(nativeParty ? directions & 3u : directions);
             if (activeIndex < world->pc34ActiveGroupSourceCount)
                 world->pc34ActiveGroupDirections[activeIndex] = (unsigned char)directions;
-            group->direction = directions & 3u;
+            if (!nativeParty) group->direction = directions & 3u;
         }
     }
     memset(&aftermath, 0, sizeof(aftermath));
@@ -14803,10 +14875,14 @@ static int orch_apply_door_group_damage_f0191_compat(
                     ai->aspect[i] = ai->aspect[i + 1];
                 }
                 ai->groupCells = group->cells;
-                ai->groupDirection = (int)directions;
+                /* Native stores packed directions separately from scalar AI facing.
+                 * GROUP.Direction stays its source stored/off-map arm. */
+                int nativeParty = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+                    mapIndex == world->partyMapIndex;
+                ai->groupDirection = (int)(nativeParty ? directions & 3u : directions);
                 if (activeIndex < world->pc34ActiveGroupSourceCount)
                     world->pc34ActiveGroupDirections[activeIndex] = (unsigned char)directions;
-                group->direction = directions & 3u;
+                if (!nativeParty) group->direction = directions & 3u;
             }
         }
         if (outcome == COMBAT_OUTCOME_KILLED_SOME_CREATURES ||
@@ -17934,6 +18010,11 @@ static int orch_add_generated_group_active_state_compat(
      * not promote gaps belonging to unadmitted legacy AI into source rows. */
     world->pc34ActiveGroupDirections[world->creatureAICount - 1] =
         (uint8_t)ai->groupDirection;
+    /* F0183 keeps the per-creature packed byte in ACTIVE directions;
+     * the native AI direction projection is the first creature's scalar. */
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+        mapIndex == world->partyMapIndex)
+        ai->groupDirection &= 3;
     world->pc34ActiveGroupHomeMapX[world->creatureAICount - 1] = (uint8_t)mapX;
     world->pc34ActiveGroupHomeMapY[world->creatureAICount - 1] = (uint8_t)mapY;
     world->pc34ActiveGroupSourceSlot[world->creatureAICount - 1] =
@@ -19180,6 +19261,12 @@ static int orch_group_destination_physical_f0267_compat(
             if (detached) {
                 directions=(unsigned)orch_pack_group_directions_compat(group->direction,group->count);
                 cells=group->cells;
+            } else if (move->sourceMapIndex == world->partyMapIndex) {
+                activeIndex = orch_native_active_directions_owner_pc34_compat(
+                    world, groupIndex, move->sourceMapIndex);
+                if (activeIndex < 0) return ORCH_REACTION_MOVE_REJECTED;
+                directions = world->pc34ActiveGroupDirections[activeIndex];
+                cells = world->creatureAI[activeIndex].groupCells;
             } else if (!dm1_v1_dungeon_get_group_directions_f0147_pc34(
                     world->things, world->creatureAI, world->creatureAICount,
                     world->partyMapIndex, move->sourceMapIndex, groupIndex, &directions) ||
@@ -19194,14 +19281,25 @@ static int orch_group_destination_physical_f0267_compat(
                     &rotation, group->count, info->attributes & DM1_ATTR_SIZE_MASK,
                     directions, cells, &rotatedDirections, &rotatedCells))
                 return ORCH_REACTION_MOVE_REJECTED;
-            if (!detached && (!dm1_v1_dungeon_set_group_directions_f0148_pc34(
-                    world->things, world->creatureAI, world->creatureAICount,
-                    world->partyMapIndex, move->sourceMapIndex, groupIndex, rotatedDirections) ||
-                !dm1_v1_dungeon_set_group_cells_f0146_pc34(
-                    world->things, world->creatureAI, world->creatureAICount,
-                    world->partyMapIndex, move->sourceMapIndex, groupIndex, rotatedCells)))
-                return ORCH_REACTION_MOVE_REJECTED;
-            group->direction = (unsigned char)(rotatedDirections & 3);
+            if (!detached && move->sourceMapIndex == world->partyMapIndex) {
+                world->pc34ActiveGroupDirections[activeIndex] =
+                    (unsigned char)rotatedDirections;
+                world->creatureAI[activeIndex].groupDirection =
+                    (int)(rotatedDirections & 3u);
+                if (!dm1_v1_dungeon_set_group_cells_f0146_pc34(
+                        world->things, world->creatureAI, world->creatureAICount,
+                        world->partyMapIndex, move->sourceMapIndex, groupIndex,
+                        rotatedCells)) return ORCH_REACTION_MOVE_REJECTED;
+            } else {
+                if (!detached && (!dm1_v1_dungeon_set_group_directions_f0148_pc34(
+                        world->things, world->creatureAI, world->creatureAICount,
+                        world->partyMapIndex, move->sourceMapIndex, groupIndex, rotatedDirections) ||
+                    !dm1_v1_dungeon_set_group_cells_f0146_pc34(
+                        world->things, world->creatureAI, world->creatureAICount,
+                        world->partyMapIndex, move->sourceMapIndex, groupIndex, rotatedCells)))
+                    return ORCH_REACTION_MOVE_REJECTED;
+                group->direction = (unsigned char)(rotatedDirections & 3);
+            }
             group->cells = (unsigned char)rotatedCells;
             if (activeIndex >= 0)
                 world->pc34ActiveGroupDirections[activeIndex] = (unsigned char)rotatedDirections;

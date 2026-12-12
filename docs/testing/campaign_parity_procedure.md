@@ -4,12 +4,12 @@ Use this procedure for DM1, then CSB, then DM2. It describes the workflow used
 for the DM1 campaign work, including its limitations; it does not declare the
 other campaigns complete. Read [AGENTS.md](../../AGENTS.md) before running it.
 
-A fresh assisted DOS PC34 DM1 replay reaches authenticated END from Hall of
-Champions using the explicit full-ending profile. It uses retained public
+An earlier assisted DOS PC34 DM1 snapshot reaches authenticated END from Hall
+of Champions using the explicit full-ending profile. It uses retained public
 runtime archives and HP/mana/stamina assists. This does not certify normal
 resources, every current-main production file or physical presentation parity.
-Ordinary M11 still uses the compact event queue; opt-in physical-queue
-component tests are separate evidence. CSB and DM2 have bounded startup and
+Default M11 still uses the compact event queue. A fresh opt-in physical-queue
+campaign is under verification; its components and prefixes are separate evidence. CSB and DM2 have bounded startup and
 runtime results, not verified complete campaigns.
 Use [DONE-dm1](../../DONE-dm1.md), [DONE-csb](../../DONE-csb.md),
 [DONE-dm2](../../DONE-dm2.md) and their matching TODO files for current results.
@@ -164,6 +164,14 @@ checks that the real File_header cannot enter the legacy G1 door path; it is
 not a playable door or campaign test.
 
 ## 4. Prove the component before extending the route
+
+Identify the source phase that owns each asserted change before choosing the
+fixture. English PC34 Harm Non-Material has zero direct F0216/F0217 impact;
+its later C25/F0191 owns damage. A direct-hit partial-death test instead needs
+a source-proven physical impact with independent damage bounds. A wrong
+phase expectation is a fixture error, not evidence for changing runtime damage.
+Keep scalar facing, packed member directions, host rows and source slot IDs
+distinct; use nonzero vectors and preserve real allocation history.
 
 Write a focused regression from the reference contract. Exercise the real
 producer and consumer, not a test callback returning the desired result.

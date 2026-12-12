@@ -318,6 +318,12 @@ jobs:
           ctest --test-dir build --output-on-failure --no-tests=error
           -R '^m11_dm1_native_c77_c79_pc34_compat$'
 
+      - name: Run required native direction projection
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^dm1_native_partial_direction_projection_pc34_compat$'
+
       - name: Run required native C65 generator integration
         if: matrix.full_ctest
         run: >-

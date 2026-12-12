@@ -1,3 +1,36 @@
+## Native ACTIVE direction projections (2026-12-12)
+
+Native F0183 keeps the per-creature packed direction byte separately from
+AI's scalar facing. Non-North multi-member groups now initialize coherently.
+Partial projectile/F0191 damage, F0205 turns and both core teleporter routes
+retain that separation and preserve the stored GROUP.Direction. Teleporters
+read the authenticated ACTIVE byte; host row count and source slot capacity
+remain separate bounds. Compact, detached and off-map behavior is retained.
+
+Three constructed cases pass: a real queued physical dagger partially kills
+a Mummy group through F0212/F0267/F0266/F0217; a real C01 closing door uses
+F0241/F0191; and a real self-TP rotates packed55-to-AA/cellsE4-to39 while
+scalar1 becomes2 and stored direction stays1. Source phases continue without
+fault. Four existing player-melee and nine status cases pass by relinking
+their unchanged test objects. Initial baseline scalar85/packed55 evidence is
+retained. A Harm Non-Material fixture correctly did no direct damage: source
+F0216 returns zero there, and C25 owns the later damage. That expectation was
+corrected in the test, with no runtime damage change or seed search.
+
+World147112, Context56 and View1873280 remain unchanged. Actual dependencies,
+core archive replacement and retained library hashes were checked. These are
+normal retained-library components, without new sanitizer/full-build evidence.
+Separate mixed-turn/sparse-slot vectors, M11's remaining packed-direction
+consumers, pit partial transport and full original-media parity remain open.
+
+The local assisted native run on these retained libraries passes the complete
+map1 prefix and map2 central chest/Matrix Gold/first exit lock. It stops on the
+Cavern retired-C14 guard at tick8631, map2 (17,16,S), native1/fault0, all three
+champions alive. Exit1 after140.224766291 seconds; child reaped. Raw log SHA256
+`40c02056ab6e74844c6c0e41ffb30d8c84df62592539e7f11363e1af91bf1411`.
+The original archive/profile/binary hashes are unchanged. This is a bounded
+assisted prefix; the Cavern guard and later campaign remain unresolved.
+
 ## Native player-melee partial death (2026-12-12)
 
 Source F0190 publishes the surviving ACTIVE formation, packed directions,

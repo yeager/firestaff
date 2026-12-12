@@ -54,6 +54,10 @@ is a narrower result than completing the original game.
 
 Recent verified DM1 work includes:
 
+- Native direction projections stay coherent for non-North groups, partial
+  projectile/door deaths and teleporter rotation. Three new cases and thirteen
+  retained controls pass; full native campaign remains under verification.
+
 - Player melee preserves surviving native creature formations after partial
   death, including removal of the last slot. Four focused controls pass.
 

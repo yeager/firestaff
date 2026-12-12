@@ -10,11 +10,15 @@ Screamer dies in a four-member group. All three champions remain alive.
 A short real-input component reproduces typed formation B1-to-2D while ACTIVE
 retains B1; the actual next C31 is popped and faults at tick109. Source F0190
 publication is corrected and passes middle/LAST partial-death controls plus
-the two existing survivor/freeze cases. Complete the other known native
-packed/scalar direction corrections before the next original-media traversal.
+the two existing survivor/freeze cases. The related core native direction corrections now pass three projectile,
+door and TP cases plus thirteen retained controls. A new original-media full
+assisted run passes all map1 stages and map2 chest/Matrix Gold/first lock,
+then stops on Cavern's retired-projectile ownership guard at tick8631,
+map2 (17,16,S), native1/fault0 with all three champions alive. Classify that
+exact C14 predicate against source free-row semantics before another replay.
 Keep source ownership, real item/puzzle checks and unused HP lanes intact.
-The source audit also finds packed/scalar projection gaps at F0183 startup,
-F0205 turns and teleporter rotation; verify those alongside projectile/F0191.
+M11's two legacy F0147 consumers still need native packed-direction reads;
+separate sparse-slot and mixed-turn controls remain open.
 
 Native C77/C78/C79 shield/footprints publication and expiry pass nine
 constructed cases, including payment, WORD/byte wrap and full-queue prefixes.
