@@ -20132,13 +20132,35 @@ static int orch_apply_f0207_creature_attack_compat(
                 targetChampion, creatureIndex, NULL, result)) return 0;
         memset(&postlude, 0, sizeof(postlude));
         if (!orch_build_defender_champion_snapshot_compat(
-                world, targetChampion, attacker.attackType, &defender) ||
-            !F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
+                world, targetChampion, attacker.attackType, &defender)) return 0;
+        int meleeResolved;
+        if (runtimeContext && runtimeContext->f0230I34EProgramAdmitted == 1 &&
+            group->creatureType != DM1_CREATURE_TYPE_GIGGLER) {
+            DM1F0230DexteritySourceInputPc34_Compat dexteritySource = {0};
+            /* F0230's live PARRY award precedes F0311: use the actual
+             * post-award champion values, feet icon and F0309 policy. */
+            if (!defender.isResting && attacker.dexterity != 255) {
+                const struct ChampionState_Compat* champion =
+                    &world->party.champions[targetChampion];
+                dexteritySource.currentDexterity = champion->attributes[CHAMPION_ATTR_DEXTERITY];
+                dexteritySource.load = champion->load;
+                dexteritySource.maximumLoad = F0309_CHAMPION_GetMaximumLoadForSource_Compat(
+                    champion, dm1_v1_dungeon_get_object_icon_index_pc34(world->things,
+                        champion->inventory[CHAMPION_SLOT_FEET], world->party.direction),
+                    world->pc34F0306FirstOperandFirst);
+                dexteritySource.resting = world->partyIsResting || world->lifecycle.rest.isResting;
+            }
+            meleeResolved = F0736_COMBAT_ResolveCreatureMeleeForI34ESource_Compat(
                 &attacker, &defender, &world->masterRng, &combat,
                 orch_resolve_f0230_champion_damage_source_compat,
-                &sourceDamage, &postlude)) {
-            return 0;
+                &sourceDamage, &postlude, &dexteritySource);
+        } else {
+            meleeResolved = F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
+                &attacker, &defender, &world->masterRng, &combat,
+                orch_resolve_f0230_champion_damage_source_compat,
+                &sourceDamage, &postlude);
         }
+        if (!meleeResolved) return 0;
         /* Preserve the earlier source wake independently of hit/damage. */
         combat.wakeFromRest |= wasResting;
         orch_writeback_cmd_attack_luck_compat(world, targetChampion, &defender);

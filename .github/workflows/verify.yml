@@ -312,6 +312,12 @@ jobs:
           system_path="$(cygpath -u "$SYSTEMROOT")/System32"
           PATH="$system_path" "$stage/firestaff.exe" --help
 
+      - name: Run required I34E F0311/F0230 reference vectors
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^dm1_v1_f0230_i34e_reference_vectors_pc34_compat$'
+
       - name: Run DM1/CSB/DM2 launcher click contract (all platforms)
         run: ./build/test_menu_hit_launch_direct_click_m12${{ matrix.exe }}
 

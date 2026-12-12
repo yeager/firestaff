@@ -384,6 +384,16 @@ typedef struct DM1CreatureMeleePostlude_Compat {
     int adjustedPoisonAttack; /* zero is a valid accepted F0307 result */
 } DM1CreatureMeleePostlude_Compat;
 
+/* Authenticated English I34E F0311 inputs, borrowed for one F0230 call.
+ * No serialized snapshot or World fields. Required only when the hit gate
+ * reaches F0311; resting/creature-DEX255 short circuits consume no samples. */
+typedef struct DM1F0230DexteritySourceInputPc34_Compat {
+    int currentDexterity;
+    int load;
+    int maximumLoad;
+    int resting;
+} DM1F0230DexteritySourceInputPc34_Compat;
+
 /* PROJEXPL.C F0230:1387-1407: invoke the native damage owner before the
  * poison coin/F0307. Missing callback/postlude fails closed; no legacy
  * damage or scalar poison fallback is used on this source boundary. */
@@ -395,6 +405,17 @@ int F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
     DM1ChampionDamageResolver_Compat resolveDamage,
     void* context,
     DM1CreatureMeleePostlude_Compat* postlude);
+
+/* Additive I34E-only F0230 gate: F0311's base/upper/lower samples precede
+ * threshold RANDOM32 and its CMP/JB uses unsigned WORD operands. Other
+ * source/standalone callers keep the existing entry points unchanged. */
+int F0736_COMBAT_ResolveCreatureMeleeForI34ESource_Compat(
+    const struct CombatantCreatureSnapshot_Compat* attacker,
+    struct CombatantChampionSnapshot_Compat* defender,
+    struct RngState_Compat* rng, struct CombatResult_Compat* out,
+    DM1ChampionDamageResolver_Compat resolveDamage, void* context,
+    DM1CreatureMeleePostlude_Compat* postlude,
+    const DM1F0230DexteritySourceInputPc34_Compat* dexteritySource);
 
 /* ==========================================================
  * Group D — Application (F0737–F0738). Pure mutators.

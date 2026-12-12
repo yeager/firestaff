@@ -939,3 +939,36 @@ step is not recorded, so its exact world cause remains unclassified. Map2 is
 NOT REACHED. Exit 1 after 85.018178992 seconds, child reaped.
 Raw log SHA256 `a987d1c14185836e83903763b182dedef21791e6e31c86fafccff2ab56df44db`.
 This establishes the bounded AND transition, not full native campaign parity.
+
+## English I34E F0311 creature hit gate (2026-12-12)
+
+Authenticated English DOS creature melee now uses actual post-PARRY Dexterity,
+load and source F0309 maximum load. F0311 consumes base/upper/lower RANDOM8
+before threshold RANDOM32; the comparison uses unsigned WORD operands.
+Original FIRES instructions at decoded-image E170–E1F9 and 278D–27AF establish
+that order. Read-only snapshots consume no RNG. REST/creature-DEX255 skip the
+calculation; Giggler and other-edition/unbound callers keep their previous path.
+
+Independent instruction/reference vectors pass, including load, bounds,
+unsigned negative threshold, equality, Luck and skipped/invalid inputs. Four
+actual F0195→native C37→C38 cases pass, including a declared I34E policy. The
+new API has no old-baseline link comparison. Three runtime units and two test
+units were rebuilt coherently: Context56, World147112 and View1873280. Only
+two M10 archive members and one M11 member changed; other members/libraries
+were verified unchanged. Engine/context clients must be rebuilt together;
+old Context48 constructor objects must not be mixed with the new core.
+
+A local original-media native run with normal resources passes AND55, the
+object portal/Gold57 and Copper/fountain, the latter at tick 5815, HP65/48/40.
+It stops with CHANI dead before the first stairs at map1 `(7,23,N)`, tick7058.
+Exit 1 after119.104114929 seconds, child reaped. Log SHA256
+`e0d0789d8c19fe046308566c194cbc3f5310c54563774718321fc8b3c6b36d38`.
+Map2 and normal-resource completion are not verified. Further progression
+checks will use explicitly logged, temporary HP/mana assists rather than
+optimizing the normal-resource test controller.
+
+This verifies the bounded I34E hit gate, not all F0230 damage, whole-world RNG,
+other editions or Giggler theft. Earlier assisted END at19a and older native
+prefixes are evidence for their recorded snapshots, not renewed full-route
+certification after this shared NPC-RNG change. Dummy SDL and retained
+libraries were used; no sanitizer or full production rebuild was run.

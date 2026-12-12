@@ -2,6 +2,12 @@
 
 ## User-facing changes
 
+- `DM1 English DOS creature melee`: use source-derived Dexterity, actual load
+  and the original F0311 RNG/unsigned-comparison order after PARRY. Reference
+  vectors and four native C38 controls pass. Context clients require a coherent
+  rebuild; World/View/save layouts are unchanged. Full current-route and
+  other-edition parity remain unverified.
+
 - `DM1 native AND/countdown signals`: use native event publication and retain
   source Data/OnceOnly changes on terminal queue failure. Four focused cases
   pass; original DOS data verifies both AND55 inputs and real door passage.

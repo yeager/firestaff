@@ -67582,3 +67582,17 @@ if(BUILD_TESTING)
         TIMEOUT 30 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
         LABELS "dm1;pc34;native;compact;source-fatal;synthetic")
 endif()
+
+# Original I34E instruction-derived F0311/F0230 gate vectors; synthetic only.
+if(BUILD_TESTING AND NOT TARGET test_dm1_v1_f0230_i34e_reference_vectors_pc34_compat)
+    add_executable(test_dm1_v1_f0230_i34e_reference_vectors_pc34_compat
+        tests/test_dm1_v1_f0230_i34e_reference_vectors_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_f0230_i34e_reference_vectors_pc34_compat PRIVATE firestaff_m10)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm1_v1_f0230_i34e_reference_vectors_pc34_compat PRIVATE -Wall -Wextra -O2)
+    endif()
+    add_test(NAME dm1_v1_f0230_i34e_reference_vectors_pc34_compat
+        COMMAND test_dm1_v1_f0230_i34e_reference_vectors_pc34_compat)
+    set_tests_properties(dm1_v1_f0230_i34e_reference_vectors_pc34_compat PROPERTIES
+        TIMEOUT 30 LABELS "dm1;pc34;combat;synthetic;source-runtime")
+endif()

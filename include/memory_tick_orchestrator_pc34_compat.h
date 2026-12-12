@@ -747,6 +747,10 @@ typedef struct DM1RuntimeContext_Compat {
     int projectileSourceProfileBound;
     int projectileSourceProfile;
     const DM1SourceSoundRuntime_Compat* sourceSoundRuntime;
+    /* Borrowed exact EN I34E program policy, rebound by the frontend.
+     * Explicit member, never old padding: context constructors and clients
+     * must be rebuilt together (LP64 48 -> 56); no old48 object may be mixed. */
+    int f0230I34EProgramAdmitted;
 } DM1RuntimeContext_Compat;
 
 /* Mode0/1 request only. Delayed C20 allocation remains with its original

@@ -39304,6 +39304,11 @@ static void m11_source_runtime_context(M11_GameViewState* state,
             context->projectileSourceProfile = profile;
         }
     }
+    /* F0230/F0311 compiler order is independently authenticated I34E,
+     * not the broader projectile policy or merely a native backend. */
+    context->f0230I34EProgramAdmitted =
+        strcmp(state->sourceId, "dm1") == 0 &&
+        dm1_v1_melee_source_program_admitted_pc34(state->bootAssetMd5);
     context->DM1_PC34_C13ProfileBound =
         strcmp(state->sourceId, "dm1") == 0 &&
         context->projectileSourceProfileBound &&

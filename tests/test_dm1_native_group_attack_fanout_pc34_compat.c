@@ -206,19 +206,39 @@ static int run_actual_native_attack_fanout(void)
 
 
 #ifndef FIRESTAFF_NATIVE_ATTACK_FANOUT_FIXTURE_ONLY
+/* AdvanceOneTick is ApplySourceFrameCommand + EndSourceInputPhase with
+ * zero forced-RNG input. Use the same owners for this explicit bound-policy
+ * CMD_NONE case, passing the borrowed context only to the actual End phase. */
+static int actual_c38_source_phase(struct GameWorld_Compat *world,
+    const struct TickInput_Compat *input, struct TickResult_Compat *result,
+    const DM1RuntimeContext_Compat *context)
+{
+    int rc;
+    if (!context) return F0884_ORCH_AdvanceOneTick_Compat(world, input, result);
+    if (input->command != CMD_NONE || input->forcedRngAdvance != 0) return ORCH_FAIL;
+    memset(result, 0, sizeof(*result));
+    result->preTick = world->gameTick; /* Diagnostic result, not a World store. */
+    rc = F0884_ORCH_ApplySourceFrameCommand_Compat(world, input, result);
+    if (rc != ORCH_OK) return rc;
+    return F0884_ORCH_EndSourceInputPhaseWithContext_Compat(
+        world, result, NULL, NULL, NULL, context);
+}
+
 /* GROUP.C F0183/F0195 owns raw byte5 as an ACTIVE slot, independently
  * of the centered formation255. F0209/F0208 produce C38 themselves.
  * PROJEXPL.C F0230:1340-1347 wakes a living target before parry/hit RNG;
  * GROUP.C F0207 updates the attack marker even when F0286 finds no target.
  * Fixed pre-admission input only: no post-admission queue, clock or RNG edits.
  */
-static int actual_centered_skeleton_rest_attack(int livingTarget)
+static int actual_centered_skeleton_rest_attack_with_policy(int livingTarget, int programBound)
 {
     struct TickInput_Compat input;
     struct TickResult_Compat result;
     struct DM1_Event_V1 source;
     struct TimelineEvent_Compat payload;
     DM1RuntimeEventReceipt_Compat receipts[16];
+    DM1RuntimeContext_Compat context = {0}; /* Recompile with the explicit56 ABI. */
+    const DM1RuntimeContext_Compat *phaseContext = programBound ? &context : NULL;
     uint64_t cursor, dropped = 0;
     uint32_t previousAttack;
     size_t count;
@@ -248,6 +268,12 @@ static int actual_centered_skeleton_rest_attack(int livingTarget)
     RT_CHECK(F0859_LIFECYCLE_Init_Compat(&f.world.lifecycle, &f.world.party));
     f.world.partyIsResting = f.world.lifecycle.rest.isResting = 1;
     f.world.masterRng.seed = 2;
+    if (programBound) {
+        RT_CHECK(programBound == 1 && livingTarget);
+        context.leaderHandThing = THING_NONE;
+        context.f0230I34EProgramAdmitted = 1;
+        f.world.pc34F0306FirstOperandFirst = 0; /* Declared I34E policy, pre-admission. */
+    }
     RT_CHECK(F0196_DM1_GROUP_InitializeActiveGroups_Compat(&f.world));
     RT_CHECK(F0730_TIMELINE_InitNativePC34_Compat(&f.world.timeline, 100, 8));
     memset(&result, 0, sizeof(result));
@@ -261,7 +287,7 @@ static int actual_centered_skeleton_rest_attack(int livingTarget)
     memset(&input, 0, sizeof(input));
     input.command = CMD_NONE;
     for (int tick = 0; tick < 2; ++tick)
-        RT_CHECK(F0884_ORCH_AdvanceOneTick_Compat(&f.world, &input, &result) == ORCH_OK);
+        RT_CHECK(actual_c38_source_phase(&f.world, &input, &result, phaseContext) == ORCH_OK);
     RT_CHECK(f.world.gameTick == 102 && !f.world.pc34NativeTimelineFault);
     for (int first = 0; F0732_TIMELINE_NativeNextSlot_Compat(
              &f.world.timeline, first, &physical, &source, &payload);
@@ -276,7 +302,7 @@ static int actual_centered_skeleton_rest_attack(int livingTarget)
     RT_CHECK(foundC38 == 1);
     cursor = f.world.dm1RuntimeEventSequence;
     previousAttack = f.world.lifecycle.lastCreatureAttackTime;
-    RT_CHECK(F0884_ORCH_AdvanceOneTick_Compat(&f.world, &input, &result) == ORCH_OK);
+    RT_CHECK(actual_c38_source_phase(&f.world, &input, &result, phaseContext) == ORCH_OK);
     RT_CHECK(f.world.gameTick == 103 && !f.world.pc34NativeTimelineFault &&
              f.world.lifecycle.lastCreatureAttackTime == 102 && previousAttack != 102);
     count = DM1_RuntimeEventReceiptsSince_Compat(&f.world, &cursor, receipts, 16, &dropped);
@@ -299,15 +325,23 @@ static int actual_centered_skeleton_rest_attack(int livingTarget)
              f.world.pc34ActiveGroupSourceSlotValid[0] &&
              f.rawGroups[5] == f.world.pc34ActiveGroupSourceSlot[0] &&
              f.groups[0].cells == 255 && f.world.creatureAI[0].groupCells == 255);
-    puts(livingTarget ? "PASS native admitted centered Skeleton C38 living REST wake receipt" :
+    puts(programBound ? "PASS I34E-bound native C38 actual living REST wake and attack receipt" :
+         livingTarget ? "PASS native admitted centered Skeleton C38 living REST wake receipt" :
                         "PASS native admitted centered Skeleton C38 empty target preserves REST");
     return 1;
+}
+
+/* The three existing cases retain their original unbound execution path. */
+static int actual_centered_skeleton_rest_attack(int livingTarget)
+{
+    return actual_centered_skeleton_rest_attack_with_policy(livingTarget, 0);
 }
 
 int main(void)
 {
     return run_actual_native_attack_fanout() &&
            actual_centered_skeleton_rest_attack(1) &&
-           actual_centered_skeleton_rest_attack(0) ? 0 : 1;
+           actual_centered_skeleton_rest_attack(0) &&
+           actual_centered_skeleton_rest_attack_with_policy(1, 1) ? 0 : 1;
 }
 #endif

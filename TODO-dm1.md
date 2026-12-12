@@ -1,3 +1,13 @@
+## Next DM1 progression check (2026-12-12)
+
+The English I34E F0311 gate passes reference vectors and actual C38 controls.
+Normal native progression reaches Copper/fountain, then CHANI dies before the
+first stairs at tick7058. Stop optimizing that normal-resource combat bot.
+Reuse the authorized, explicitly logged HP/mana assists for map/puzzle/event
+progression. Preserve item, owner and puzzle oracles. Map2 and full native END
+remain unverified; older ending records are snapshot-specific. Other-edition
+DEX policies, complete F0230 damage and Giggler theft remain separate work.
+
 ## Native continuation before the first map2 stairs (2026-12-12)
 
 A private native controller collects genuine food before AND55, preserving the

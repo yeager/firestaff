@@ -31,9 +31,10 @@ verified native handoff. Full campaign, save and visual parity remain active wor
    ```
 
 Start with the edition-specific status below before choosing a campaign.
-A fresh DOS PC34 DM1 replay reaches the ending from Hall of Champions with
-explicit HP/mana/stamina test assists. Normal-resource play and full parity
-remain open. Other campaigns remain bounded routes. Original
+An earlier DOS PC34 DM1 source snapshot reaches the ending from Hall of Champions
+with explicit HP/mana/stamina test assists. The current English creature-melee
+RNG correction has focused coverage and a bounded original-media run; that old
+ending is not renewed certification of the changed engine. Full parity remains open. Other campaigns remain bounded routes. Original
 game files are required; a BIOS or emulator is not.
 
 ## Current status
@@ -45,13 +46,19 @@ is a narrower result than completing the original game.
 
 | Game | Verified scope | Main remaining work |
 |---|---|---|
-| Dungeon Master | Game startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS. A fresh assisted DOS PC34 Hall-of-Champions replay returns to the Tomb, opens the original RA/Ruby/Master locks, retrieves the original Firestaff and Winged Key, and returns to Level14 to open the Winged/Square locks and acquire the original complete Firestaff through Zokathra and the Amalgam, then verifies the possession trap, returns to Chaos, uses native Fluxcage/Fuse and completes authenticated END playback (900 frames, 43 sounds). HP/mana and late-stamina test assists apply; SDL dummy video verifies transport rather than a physical display. | Original event scheduling, normal resource balance, physical presentation/audio checks and remaining edition parity. Savegame work is deferred. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
+| Dungeon Master | Game startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS. An earlier source snapshot's assisted DOS PC34 Hall-of-Champions replay returns to the Tomb, opens the original RA/Ruby/Master locks, retrieves the original Firestaff and Winged Key, and returns to Level14 to open the Winged/Square locks and acquire the original complete Firestaff through Zokathra and the Amalgam, then verifies the possession trap, returns to Chaos, uses native Fluxcage/Fuse and completes authenticated END playback (900 frames, 43 sounds). HP/mana and late-stamina test assists apply; SDL dummy video verifies transport rather than a physical display. | Original event scheduling, normal resource balance, physical presentation/audio checks and remaining edition parity. Savegame work is deferred. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
 | Chaos Strikes Back | Bounded Atari ST, Amiga and FM Towns startup/runtime routes using their own original data; selected native viewport, object and actuator behavior. | Complete campaign, rendering, audio and edition-specific gameplay verification. [CSB work](TODO-csb.md), [verified results](DONE-csb.md). |
 | Dungeon Master II: Skullkeep | DOS, Amiga, FM Towns and Macintosh startup plus selected runtime routes; source-backed dungeon and save-data parsing. | Complete live command-panel and magic-map integration, combat and campaign/presentation parity. [DM2 work](TODO-dm2.md), [verified results](DONE-dm2.md). |
 | Dungeon Master Nexus | Saturn disc/resource parsing and bounded rendering of authentic title planes. | Native title/menu composition and the playable dungeon handoff remain gated. [Nexus work](TODO-nexus.md), [verified results](DONE-nexus.md). |
 | Theron's Quest | Original US/JP dungeon sources load; selected native US Continue, movement-command and item routes. JP CUE audio/name-bank admission has focused original-media coverage. | Source-bound fresh-start pose, state-driven dungeon presentation, combat and broader campaign parity. JP emulator observations do not establish a native playable fresh start. [Theron work](TODO-theron.md), [verified results](DONE-theron.md). |
 
 Recent verified DM1 work includes:
+
+- English I34E creature melee now follows the original derived-Dexterity/RNG
+  hit gate. Reference vectors and four real native C38 fixture cases pass.
+  Normal-resource original-media progression reaches Copper/fountain, then
+  stops before the first stairs; further map/puzzle checks will use explicit
+  temporary assists. Full current native END remains unverified.
 
 - An original English DOS 3.4 native run reaches the first Gold gate with
   normal resources: real Mummy combat/death, original key pickup and lock
