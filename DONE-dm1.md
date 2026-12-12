@@ -1,3 +1,24 @@
+## Normal-resource prisoner stair handoff (2026-12-12)
+
+The controller now checks current creature contact before its next actual
+step toward the map3 stair. It expires movement gates before planning, leaves
+future steps for later observations and prevents a turn on the spot from
+bypassing that first-step check. Deliberate lure waypoints and the assisted
+profile retain their earlier policy. No resource, creature or timer is edited.
+
+A local original-media baseline returned from combat at T28542 with IAIDO
+at 16 HP, then walked from `(8,9)` to `(9,9)`, next to Worm33 at `(10,9)`.
+The resulting attack killed IAIDO at T28544. With the correction, the same
+normal-resource prefix instead moves through `(8,8)`, `(9,8)` and `(9,7)`
+with all three alive. One test TU compiles and links against the retained
+public runtime, including the verified native sensor correction.
+
+This is a bounded navigation result, not a normal campaign pass. The replay
+later exits 1 at T29788 with HP32/16/40 and IAIDO stamina84/763: its
+256-decision no-damage guard expires during genuine recovery. All processes
+were reaped. The explicit normal probe profile retains full endpoint checks
+and is documented as incomplete in the [test procedure](docs/testing/campaign_parity_procedure.md).
+
 ## Native sensor failure stops later effects (2026-12-12)
 
 A failed native F0238 insertion now stops the current sensor loop before any

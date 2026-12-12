@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run an explicit assisted profile against one existing campaign executable.
+"""Run an explicit profile against one existing campaign executable.
 
 Only POSIX owned-process-group cleanup is supported. Game assertions remain
 inside the executable; this runner neither replaces them nor interprets PASS
@@ -78,7 +78,7 @@ def main():
     profile_path = args.profile.resolve()
     archive = args.archive.resolve()
     result = {
-        "scope": "explicit assisted campaign; not normal-resource parity",
+        "scope": "explicit campaign profile; executable owns gameplay assertions",
         "runDirectory": str(directory),
         "binary": str(binary), "profile": str(profile_path),
         "archive": str(archive), "timeoutSeconds": args.timeout,
@@ -151,7 +151,7 @@ def main():
         deadline = started + args.timeout - 5
         next_notice = started + 60
         timed_out = False
-        print("Assisted campaign log: " + str(directory / "run.log"), flush=True)
+        print("Campaign log: " + str(directory / "run.log"), flush=True)
         while process.poll() is None:
             now = time.monotonic()
             if received_signal[0] is not None or now >= deadline:
@@ -166,7 +166,7 @@ def main():
                 else:
                     selector.unregister(key.fileobj)
             if now >= next_notice:
-                print("Assisted campaign running: %.0fs" % (now - started),
+                print("Campaign running: %.0fs" % (now - started),
                       flush=True)
                 next_notice = now + 60
         child_exit = process.poll()
@@ -226,7 +226,7 @@ def main():
             signal.signal(number, old)
         result.update(exit=exit_code, elapsedSeconds=time.monotonic() - started)
         write_result(directory, result)
-        print("Assisted campaign result: " + str(directory / "result.json"), flush=True)
+        print("Campaign result: " + str(directory / "result.json"), flush=True)
     return exit_code
 
 

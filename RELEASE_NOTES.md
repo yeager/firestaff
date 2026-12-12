@@ -305,6 +305,11 @@
 
 ## Developer changes
 
+- `Normal-resource DM1 probe`: replan the prisoner stair's next step
+  after movement gates and avoid current creature contact. The recorded
+  fatal approach is avoided; a later recovery-budget stop remains open.
+  Add its explicit diagnostic profile without registering a passing CTest.
+
 - `Native DM1 sensors`: stop later sensors and deferred rotation after a
   failed timeline insertion. Preserve the produced sound/XP prefix in direct
   deletion and killed-all paths. Seven constructed controls pass; native

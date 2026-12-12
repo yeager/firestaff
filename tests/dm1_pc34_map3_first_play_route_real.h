@@ -26,13 +26,25 @@ static int dm1m3_live(M11_GameViewState *s,int gi)
 }
 /* Read-only F0702 planning, followed by one real input. Replan against
  * actual C04 occupancy after every move; never install a projected pose. */
-static int dm1m3_walk_one(M11_GameViewState *s,int gx,int gy,int gd,int execute)
+static int dm1m3_walk_one_policy(M11_GameViewState *s,int gx,int gy,int gd,int execute,int avoidAdjacent)
 {
  enum{SIDE=32,N=SIDE*SIDE*4};
  static const int moves[6]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT,MOVE_TURN_RIGHT,MOVE_TURN_LEFT};
  static const M12_MenuInput commands[6]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT,M12_MENU_INPUT_TURN_RIGHT,M12_MENU_INPUT_TURN_LEFT};
  int queue[N],previous[N],via[N],head=0,tail=0,goal=-1;
  M3_REQUIRE(s->world.party.mapIndex==3,"map3 planner operates only on the genuinely reached current map");
+ /* Normal escape must observe current C04 positions after real gates.
+  * Contact is a snapshot observation, never a promise of AI safety. */
+ if(avoidAdjacent&&execute)
+  M3_REQUIRE(dm1cavern_wait_step_gate(s),"normal handoff expires real gates before planning");
+ unsigned char contact[SIDE][SIDE]={{0}};
+ if(avoidAdjacent)for(int group=0;group<s->world.things->groupCount;group++) {
+  int x,y;
+  if(!s->world.things->groups[group].health[0]||locate_group(s,group,&x,&y,NULL)!=3)continue;
+  for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++)
+   if(abs(dx)+abs(dy)<=1&&x+dx>=0&&x+dx<SIDE&&y+dy>=0&&y+dy<SIDE)
+    contact[x+dx][y+dy]=1;
+ }
 #define M3_NODE(x,y,d) (((((y)*SIDE)+(x))<<2)|((d)&3))
  int start=M3_NODE(s->world.party.mapX,s->world.party.mapY,s->world.party.direction);
  for(int i=0;i<N;i++)previous[i]=-2;
@@ -41,10 +53,17 @@ static int dm1m3_walk_one(M11_GameViewState *s,int gx,int gy,int gd,int execute)
   if(x==gx&&y==gy&&d==gd){goal=node;break;}
   projected.mapX=x;projected.mapY=y;projected.direction=d;
   for(int k=0;k<6;k++){struct MovementResult_Compat r;
+   /* All four translations are available: do not evade first-edge
+    * contact checks by repeatedly turning before a future unsafe step.
+    * At the actual goal coordinate, retain the final facing command. */
+   if(avoidAdjacent&&node==start&&k>=4&&(x!=gx||y!=gy))continue;
    if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&projected,moves[k],&r)||r.newMapIndex!=3)continue;
    if(k<4){unsigned char sq=dm1m3_square(s,r.newMapX,r.newMapY);int e=sq>>5;
     if(e==DUNGEON_ELEMENT_STAIRS||(e==DUNGEON_ELEMENT_PIT&&(sq&8)&&!(sq&1))||
      (e==DUNGEON_ELEMENT_TELEPORTER&&(sq&8))||dm1m3_group(s,r.newMapX,r.newMapY)>=0)continue;}
+   /* Only the first actual command is selected from this snapshot.
+    * Future edges remain occupancy-only and are replanned next phase. */
+   if(avoidAdjacent&&node==start&&contact[r.newMapX][r.newMapY])continue;
    int next=M3_NODE(r.newMapX,r.newMapY,r.newDirection);if(previous[next]==-2){previous[next]=node;via[next]=k;queue[tail++]=next;}
   }
  }
@@ -61,6 +80,10 @@ static int dm1m3_walk_one(M11_GameViewState *s,int gx,int gy,int gd,int execute)
  M3_REQUIRE(reached||realBlock,"actual movement reaches its pose or observes a genuine newly arrived C04 blocker");
 #undef M3_NODE
  return 1;
+}
+static int dm1m3_walk_one(M11_GameViewState *s,int gx,int gy,int gd,int execute)
+{
+ return dm1m3_walk_one_policy(s,gx,gy,gd,execute,0);
 }
 static int dm1m3_c14(M11_GameViewState *s)
 {

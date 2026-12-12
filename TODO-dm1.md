@@ -1,16 +1,23 @@
 ## Campaign resource balance and remaining parity (2026-12-12)
 
-The assisted Hall-of-Champions route reaches authenticated END. Continue with
-normal-resource play: replace test recovery with actual safe movement, rest,
-food, healing and finite paid casting, preserving living creature owners and
-original item provenance. The map5 recovery plan must account for the active
-monster teleporter into `(15,22)`; that square is not a proven safe rest site.
+The assisted Hall-of-Champions route reaches authenticated END. The current
+normal-resource controller avoids the previously fatal prisoner stair step,
+but still stops on map3 at T29788 with all three alive, HP32/16/40 and IAIDO
+stamina84/763. No map4 handoff or complete normal-resource replay is claimed.
 
-The full-ending profile deliberately retains HP/mana/stamina assists. Passing
-it does not establish normal-resource balance, manual launcher/UI coverage,
-physical display/audio behavior, original-binary timing or remaining edition
-parity. See [the reproducible test and its limits](docs/dm1/dm1_pc34_assisted_full_ending.md).
-DM1 remains first, followed by CSB and DM2.
+Implement explicit bounded recovery phases using actual F0331 cadence and
+finite food/water. At T29760 a genuine pulse restores stamina66->86; after
+a retreat it is84. The next awake pulse is T29824, after the current
+no-damage decision guard expires. Preserve the guard for actual decisions
+and separately bound/observe every real recovery tick; do not inject stamina
+or simply increase the constant. Continue safe escape, healing and finite
+paid casting. The map5 recovery plan must account for the active monster
+teleporter into `(15,22)`; that square is not a proven safe rest site.
+
+Normal-resource play, manual launcher/UI coverage, physical display/audio,
+original-binary timing and remaining editions stay open. The older private
+CALM/pre-release REST attempt below is historical and is not the public
+normal probe. DM1 remains first, followed by CSB and DM2.
 
 ## Native sensor continuation gaps (2026-12-12)
 

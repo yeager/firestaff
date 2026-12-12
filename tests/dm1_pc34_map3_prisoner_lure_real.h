@@ -499,6 +499,13 @@ static int dm1prisoner_apply_stamina_assist_for_test(M11_GameViewState *s,int de
  }
  return 1;
 }
+/* Only the normal-resource stair handoff avoids current first-edge
+ * contact. Deliberate lure waypoints retain their original leash policy. */
+static int dm1prisoner_escape_one(M11_GameViewState *s,int x,int y,int d,int execute)
+{
+ return dm1m3_walk_one_policy(s,x,y,d,execute,
+  getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")!=NULL&&x==6&&y==6&&d==1);
+}
 static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int gi,
  int goalX,int goalY,int goalDirection)
 {
@@ -528,8 +535,8 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
   fprintf(stderr,"PRISONER combat progress decision%d nonprogress%u acceptedDamage%llu remainingHP%llu initialHP%llu totalBound%llu T%u\n",
    decision,noProgress,(unsigned long long)acceptedDamage,(unsigned long long)currentPool,
    (unsigned long long)initialPool,(unsigned long long)totalBound,s->world.gameTick);
-  int waypointOpen=dm1m3_walk_one(s,goalX,goalY,goalDirection,0);
-  int stairOpen=dm1m3_walk_one(s,6,6,1,0);
+  int waypointOpen=dm1prisoner_escape_one(s,goalX,goalY,goalDirection,0);
+  int stairOpen=dm1prisoner_escape_one(s,6,6,1,0);
   if(waypointOpen||stairOpen){
    fprintf(stderr,"PRISONER combat actual escape available decision%d requested%d,%d,d%d path%d stairPath%d party%d,%d,d%d T%u\n",
     decision,goalX,goalY,goalDirection,waypointOpen,stairOpen,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);
@@ -896,14 +903,14 @@ static int dm1prisoner_lure_walk(M11_GameViewState *s,unsigned char *fb,int x,in
      s->world.party.mapY<0||s->world.party.mapY>=32)return 0;
   if(visited[s->world.party.mapX][s->world.party.mapY]<255)
    ++visited[s->world.party.mapX][s->world.party.mapY];
-  if(dm1m3_walk_one(s,6,6,1,0)){
+  if(dm1prisoner_escape_one(s,6,6,1,0)){
    fprintf(stderr,"PRISONER actual stair corridor becomes reachable party%d,%d T%u\n",s->world.party.mapX,s->world.party.mapY,s->world.gameTick);
-   if(!dm1m3_walk_one(s,6,6,1,1)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
+   if(!dm1prisoner_escape_one(s,6,6,1,1)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
    if(s->world.party.mapX==6&&s->world.party.mapY==6&&s->world.party.direction==1)return 2;
    continue; /* One real edge; observe the next source owner before another. */
   }
   /* This guard is independent of the selected chaser's leash. */
-  if(!dm1m3_walk_one(s,x,y,d,0)){
+  if(!dm1prisoner_escape_one(s,x,y,d,0)){
    if(++blockedAttempts>32||!dm1prisoner_blocked_waypoint_edge(s,fb,x,y,d,visited,blockedAttempts))return 0;
    continue;
   }
@@ -923,11 +930,11 @@ static int dm1prisoner_lure_walk(M11_GameViewState *s,unsigned char *fb,int x,in
   for(int h=0;h<3;h++)if((!dm1prisoner_vi_prepared||dm1prisoner_vi_drunk)&&s->world.party.champions[h].hp.current<s->world.party.champions[h].hp.maximum/2&&s->world.things->potions[21].type==14)
    if(!dm1cavern_drink_ready_vi(s,fb,h))return 0;
   /* Actual AI phases may have blocked the previously open waypoint. */
-  if(!dm1m3_walk_one(s,x,y,d,0)){
+  if(!dm1prisoner_escape_one(s,x,y,d,0)){
    if(++blockedAttempts>32||!dm1prisoner_blocked_waypoint_edge(s,fb,x,y,d,visited,blockedAttempts))return 0;
    continue;
   }
-  if(!dm1m3_walk_one(s,x,y,d,1)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
+  if(!dm1prisoner_escape_one(s,x,y,d,1)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
  }
  return pose(s,3,x,y,d);
 }
@@ -992,8 +999,8 @@ static int dm1prisoner_east_corridor(M11_GameViewState *s,unsigned char *fb)
   }
   if(!dm1prisoner_fighter_formation(s,fb)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
   if(pose(s,3,6,6,1))return 1;
-  if(dm1m3_walk_one(s,6,6,1,0)){
-   int advanced=dm1m3_walk_one(s,6,6,1,1);
+  if(dm1prisoner_escape_one(s,6,6,1,0)){
+   int advanced=dm1prisoner_escape_one(s,6,6,1,1);
    if(!dm1prisoner_tail_events(s,cursor)||!advanced||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
    if(pose(s,3,6,6,1))return 1;
    continue; /* A nearby group does not prohibit a genuine onward edge. */
