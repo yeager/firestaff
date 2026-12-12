@@ -26,12 +26,16 @@ static int dm1emerald_pad_effects(const struct SensorEffectList_Compat *list, in
 
 static int dm1emerald_no_target_clear(const M11_GameViewState *s)
 {
-    for (int i = 0; i < s->world.timeline.count; ++i) {
-        const struct TimelineEvent_Compat *event = &s->world.timeline.events[i];
+    struct Dm1ProbeEventReader reader = {0};
+    struct TimelineEvent_Compat payload;
+    int status;
+    while ((status = dm1probe_next_event(s, &reader, &payload)) > 0) {
+        const struct TimelineEvent_Compat *event = &payload;
         if (event->kind == TIMELINE_EVENT_SQUARE_STATE && event->mapIndex == 1 &&
             event->mapX == 5 && event->mapY == 15 && event->aux1 == 1)
             return 0;
     }
+    if (status < 0) return 0;
     return 1;
 }
 

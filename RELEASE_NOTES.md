@@ -2,6 +2,12 @@
 
 ## User-facing changes
 
+- `DM1 assisted native descent`: original DOS data reaches the first map2
+  stairs with three living champions and a valid native queue/owner census.
+  The explicit test profile uses logged HP/mana and one stamina refill;
+  item, combat, spell and puzzle checks remain strict. Normal-resource and
+  full native completion are not established.
+
 - `DM1 English DOS creature melee`: use source-derived Dexterity, actual load
   and the original F0311 RNG/unsigned-comparison order after PARRY. Reference
   vectors and four native C38 controls pass. Context clients require a coherent

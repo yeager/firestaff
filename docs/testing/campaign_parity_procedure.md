@@ -366,3 +366,14 @@ Renderer/audio transport / physical capture coverage:
 Remaining gaps and limits of the claim:
 Started processes reaped / temporary links removed / artifacts cleaned:
 ```
+
+## Efficient progression checks
+
+Use authorized, explicitly logged resource assists for map, puzzle and event
+coverage when normal-resource combat is not the question under test. Keep
+normal and assisted profiles distinct; retain every item, owner and puzzle
+assertion. Fix engine behavior with the smallest source-backed component
+check, then test a new route milestone. Batch equivalent sparse-slot and union
+reader corrections after source review. Do not repeatedly replay unchanged
+prefixes or optimize a combat controller when assists can isolate traversal.
+Renew full-ending claims only with a continuous run of the final source cohort.

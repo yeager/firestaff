@@ -612,6 +612,69 @@ static int dm1fd_native_state_probe(M11_GameViewState *s, int positive, int idle
     } while (0)
 static int dm1fd_map3_rockpile_kite(M11_GameViewState *s,
     unsigned char *fb,int map,int gi,int goalX,int goalY,int *rockpileDeaths);
+/* Test readers: native payloads use occupied physical slots, while compact
+ * event order remains unchanged. No timeline or gameplay state is written. */
+struct Dm1ProbeEventReader {
+    int next;
+    int visited;
+};
+static int dm1probe_next_event(const M11_GameViewState *s,
+                              struct Dm1ProbeEventReader *reader,
+                              struct TimelineEvent_Compat *payload)
+{
+    const struct TimelineQueue_Compat *queue = &s->world.timeline;
+    int native = F0729_TIMELINE_IsNativePC34_Compat(queue);
+    if (native && !F0729a_TIMELINE_ValidateNativePC34_Compat(queue)) return -1;
+    if (reader->visited == queue->count) return 0;
+    if (reader->visited < 0 || reader->visited > queue->count) return -1;
+    if (native) {
+        struct DM1_Event_V1 source;
+        int physical = -1;
+        if (!F0732_TIMELINE_NativeNextSlot_Compat(
+                queue, reader->next, &physical, &source, payload)) return -1;
+        reader->next = physical + 1;
+    } else {
+        *payload = queue->events[reader->next++];
+    }
+    ++reader->visited;
+    return 1;
+}
+
+/* GROUP.C F0183:434-435 / F0184:477-478: only a live current-map native
+ * group uses its actual ACTIVE source slot in raw C04 byte5. */
+static int dm1probe_group_raw_cells_match(const M11_GameViewState *s, int group, int map)
+{
+    const struct GameWorld_Compat *w = &s->world;
+    if (group < 0 || group >= w->things->groupCount) return 0;
+    const unsigned char *raw = dm1_v1_dungeon_get_thing_data_pc34(
+        w->things, (unsigned short)((THING_TYPE_GROUP << 10) | group));
+    if (!raw) return 0;
+    if (!F0729_TIMELINE_IsNativePC34_Compat(&w->timeline) || map != w->partyMapIndex)
+        return raw[5] == w->things->groups[group].cells;
+    if (w->pc34ActiveGroupSourceCount < 0 ||
+        w->pc34ActiveGroupSourceCount > DM1_PC34_ACTIVE_GROUP_CAPACITY ||
+        w->creatureAICount < 0 || w->creatureAICount > w->pc34ActiveGroupSourceCount)
+        return 0;
+    int x = -1;
+    int y = -1;
+    int active = -1;
+    if (locate_group(s, group, &x, &y, NULL) != map) return 0;
+    for (int i = 0; i < w->creatureAICount; ++i) {
+        const struct CreatureAIState_Compat *ai = &w->creatureAI[i];
+        if (ai->reserved0 != group) continue;
+        if (active >= 0 || ai->groupMapIndex != map || ai->groupMapX != x || ai->groupMapY != y)
+            return 0;
+        active = i;
+    }
+    if (active < 0 || w->pc34ActiveGroupSourceSlotValid[active] != 1) return 0;
+    int slot = w->pc34ActiveGroupSourceSlot[active];
+    if (slot < 0 || slot >= w->pc34ActiveGroupSourceCount) return 0;
+    for (int i = 0; i < w->creatureAICount; ++i)
+        if (i != active && w->pc34ActiveGroupSourceSlotValid[i] &&
+            w->pc34ActiveGroupSourceSlot[i] == slot) return 0;
+    return raw[5] == slot;
+}
+
 #include "dm1_pc34_healing_route_real.h"
 #include "dm1_pc34_topaz_route_real.h"
 #include "dm1_pc34_gold_emerald_route_real.h"
@@ -1863,15 +1926,36 @@ int main(void)
         return 77;
     }
     const char *firstKeyFlag = getenv("FIRESTAFF_TEST_DM1_NATIVE_FIRST_KEY_ONLY");
+    const char *map2Flag = getenv("FIRESTAFF_TEST_DM1_NATIVE_MAP2_ONLY");
     const char *nativeBoot = getenv("FIRESTAFF_TEST_DM1_NATIVE_BOOT");
     const char *normal = getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES");
+    const char *nativeAssisted = getenv("FIRESTAFF_TEST_DM1_NATIVE_ASSISTED");
+    if (nativeAssisted &&
+        (strcmp(nativeAssisted, "1") != 0 || !nativeBoot || strcmp(nativeBoot, "1") != 0 ||
+         !map2Flag || strcmp(map2Flag, "1") != 0 || normal ||
+         !getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST") ||
+         strcmp(getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST"), "1") != 0 ||
+         !getenv("FIRESTAFF_TEST_DM1_MANA_ASSIST") ||
+         strcmp(getenv("FIRESTAFF_TEST_DM1_MANA_ASSIST"), "1") != 0)) {
+        fputs("FAIL assisted native map2 profile requires exact native/endpoint/HP/mana flags and no NORMAL_RESOURCES\n", stderr);
+        return 2;
+    }
     if (firstKeyFlag &&
         (strcmp(firstKeyFlag, "1") != 0 || !nativeBoot || strcmp(nativeBoot, "1") != 0 ||
          !normal || strcmp(normal, "1") != 0 ||
          getenv("FIRESTAFF_TEST_DM1_NATIVE_STARTUP_ONLY") ||
          getenv("FIRESTAFF_TEST_DM1_NATIVE_FIRST_MAP_ONLY") ||
-         getenv("FIRESTAFF_TEST_DM1_CHAOS_FUSE_ROUTE"))) {
+         getenv("FIRESTAFF_TEST_DM1_CHAOS_FUSE_ROUTE") || map2Flag)) {
         fputs("FAIL native first-key profile requires exact native/normal flags and its own endpoint\n", stderr);
+        return 2;
+    }
+    if (map2Flag &&
+        (strcmp(map2Flag, "1") != 0 || !nativeBoot || strcmp(nativeBoot, "1") != 0 ||
+         (!nativeAssisted && (!normal || strcmp(normal, "1") != 0)) || firstKeyFlag ||
+         getenv("FIRESTAFF_TEST_DM1_NATIVE_STARTUP_ONLY") ||
+         getenv("FIRESTAFF_TEST_DM1_NATIVE_FIRST_MAP_ONLY") ||
+         getenv("FIRESTAFF_TEST_DM1_CHAOS_FUSE_ROUTE"))) {
+        fputs("FAIL native map2 profile requires exact native/resource policy flags and its own endpoint\n", stderr);
         return 2;
     }
     M11_GameViewState state;
@@ -5056,9 +5140,36 @@ int main(void)
     REQUIRE(dm1_pc34_copper_fountain_route_real(&state, frame),
             "natural Copper pickup, original fountain fill/drink and reusable gate passage");
     puts("PASS natural PC34 campaign through original Copper/fountain gate");
+    if (nativeAssisted) {
+        /* Explicit assisted traversal at a complete route boundary, before
+         * any descent combat/rune input. Existing helpers reject dead heroes. */
+        REQUIRE(dm1fd_apply_early_combat_assist_for_test(&state, "pre-first-descent") &&
+                dm1fd_apply_mana_assist_for_test(&state, "pre-first-descent"),
+                "explicit native traversal HP/mana assistance admits only the living original party");
+    }
     REQUIRE(dm1_pc34_first_descent_route_real(&state, frame),
             "natural four-Screamer/button/Mummy route and actual first map2 descent");
     puts("PASS natural PC34 campaign through first actual map2 descent");
+    if (map2Flag) {
+        int alive = dm1iron_party_alive(&state);
+        int nativeOk = alive && pose(&state, 2, 1, 30, 1) &&
+                       state.world.partyMapIndex == 2 && state.world.newPartyMapIndex == -1 &&
+                       state.world.gameTick > firstKeyStartTick &&
+                       dm1fd_native_state_probe(&state, 0, 0);
+        fprintf(stderr, "NATIVE_MAP2_ENDPOINT tick%u->%u pose%d:%d,%d,d%d "
+                "party%d alive%d nativeCensus%d\n", firstKeyStartTick,
+                state.world.gameTick, state.world.party.mapIndex,
+                state.world.party.mapX, state.world.party.mapY, state.world.party.direction,
+                state.world.party.championCount, alive, nativeOk);
+        if (nativeOk)
+            puts(nativeAssisted
+                ? "PASS ASSISTED native first map2 descent: real map1 locks, combat, magic and source stairs; explicit HP/mana assistance"
+                : "PASS native first map2 descent: real map1 locks, combat, magic and source stairs; normal resources");
+        else
+            fputs("FAIL native first map2 live/native ownership endpoint\n", stderr);
+        M11_GameView_Shutdown(&state);
+        return nativeOk ? 0 : 1;
+    }
     REQUIRE(dm1_pc34_map2_central_chest_route_real(&state, frame),
             "natural map2 central chest pickup and original six-content UI chain");
     puts("PASS natural PC34 campaign through original map2 central chest");

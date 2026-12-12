@@ -23,13 +23,17 @@ static unsigned char dm1gold_square(const M11_GameViewState *s, int x, int y)
 static int dm1gold_events(const M11_GameViewState *s, int x, int y, int effect, uint32_t when)
 {
     int count = 0;
-    for (int i = 0; i < s->world.timeline.count; ++i) {
-        const struct TimelineEvent_Compat *event = &s->world.timeline.events[i];
+    struct Dm1ProbeEventReader reader = {0};
+    struct TimelineEvent_Compat payload;
+    int status;
+    while ((status = dm1probe_next_event(s, &reader, &payload)) > 0) {
+        const struct TimelineEvent_Compat *event = &payload;
         if (event->kind == TIMELINE_EVENT_SQUARE_STATE && event->mapIndex == 1 &&
             event->mapX == x && event->mapY == y && event->aux1 == effect &&
             event->fireAtTick == when)
             ++count;
     }
+    if (status < 0) return -1;
     return count;
 }
 

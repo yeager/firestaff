@@ -1,3 +1,13 @@
+## Continue native traversal beyond map2 (2026-12-12)
+
+The explicit assisted native probe reaches map2 `(1,30,E)`, tick6741, with
+three living champions and a valid native census. Continue map/puzzle/event
+coverage with the approved temporary assists; do not optimize the normal
+combat bot. Batch remaining sparse-slot/C14/C04 reader conversions and audit
+reachable legacy-only producers before the next broad route. Full native END
+and normal-resource completion remain unverified. Earlier normal failures
+below are historical and do not invalidate this explicitly assisted result.
+
 ## Next DM1 progression check (2026-12-12)
 
 The English I34E F0311 gate passes reference vectors and actual C38 controls.

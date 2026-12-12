@@ -1,3 +1,29 @@
+## Assisted native first map2 descent (2026-12-12)
+
+Original English DOS data now passes the continuous native route from Hall of
+Champions through the first descent: map2 `(1,30,E)`, tick6741, three living
+champions and a passing native ownership/queue census. The original locks,
+object portal, AND inputs, Copper/fountain, combat, magic and stairs retain
+their actual item/event/creature checks. No extra endpoint ticks are added.
+
+The explicit assisted profile invokes existing helpers once after Copper and
+before the descent: all three champions receive HP/current maximum2000 and
+current stamina is restored to each unchanged maximum; WUUF mana15→30 while
+its maximum stays30. No revival is allowed. NORMAL_RESOURCES is absent, and
+the endpoint is labelled ASSISTED. This is traversal evidence, not normal
+resource balance or full native campaign completion. The normal probe remains
+separate and its earlier party-death result is retained.
+
+Exit0 after133.887697679 seconds; child reaped. Raw log SHA256
+`ba4d6f2e6d3d7bd93703b84c4e892ff5e0d452d81e0c294b6f6a52e3af725300`.
+Original ZIP and profile hashes are unchanged. Dummy SDL and retained libraries
+were used, with coherent Context56 runtime. Only the campaign test unit was
+rebuilt for this assisted run. Reproduce with
+`tests/profiles/dm1_pc34_native_map2_assisted_probe.json` and the existing
+profile runner. Native sparse-event readers use actual occupied slots and
+C14 indices; C04 checks use the authenticated ACTIVE-slot union. Genuine food
+is collected before crossing AND55, preserving the later Slice-owner check.
+
 ## English I34E F0311 creature hit gate (2026-12-12)
 
 Authenticated English DOS creature melee now uses actual post-PARRY Dexterity,

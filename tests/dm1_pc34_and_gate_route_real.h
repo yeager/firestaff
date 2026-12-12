@@ -43,11 +43,15 @@ static int dm1and_mummy5(M11_GameViewState *s,unsigned char *fb)
 static int dm1and_wall_events(const M11_GameViewState *s,int cell,uint32_t when)
 {
     int count=0;
-    for(int i=0;i<s->world.timeline.count;i++) {
-        const struct TimelineEvent_Compat *e=&s->world.timeline.events[i];
+    struct Dm1ProbeEventReader reader = {0};
+    struct TimelineEvent_Compat payload;
+    int status;
+    while ((status = dm1probe_next_event(s, &reader, &payload)) > 0) {
+        const struct TimelineEvent_Compat *e = &payload;
         if(e->kind==TIMELINE_EVENT_SQUARE_STATE&&e->mapIndex==1&&e->mapX==17&&e->mapY==20&&
             e->cell==cell&&e->aux1==2&&e->fireAtTick==when)count++;
     }
+    if (status < 0) return -1;
     return count;
 }
 
@@ -117,9 +121,14 @@ static int dm1_pc34_and_gate_route_real(M11_GameViewState *s,unsigned char *fb)
             pose(s,1,25,12,2)&&dm1iron_party_alive(s),
             "another genuine local Vi dose uses the existing flask and restores original equipment before live corridor hazards");
     }
-    AND_REQUIRE(dm1and_mummy5(s,fb)&&dm1iron_fight_screamer_count(s,fb,160,katana,2)&&
-        dm1heal_walk(s,1,20,17,2)&&dm1gold_lever(s,fb,20,18,0x0c33,0x0ddd,18,18),
-        "follow and defeat the actual Mummy5/two-Screamer160 owners before ordinary source51 lever input");
+    AND_REQUIRE(dm1and_mummy5(s,fb)&&dm1iron_fight_screamer_count(s,fb,160,katana,2),
+        "follow and defeat the actual Mummy5/two-Screamer160 owners through ordinary paid actions");
+    /* Recover genuine food while still on the actual death-floor side.
+     * The later object-portal route needs an owned Slice; crossing the AND
+     * door first would require an unnecessary return through live pads. */
+    AND_REQUIRE(dm1hold_collect_food(s,fb)&&dm1heal_walk(s,1,20,17,2)&&
+        dm1gold_lever(s,fb,20,18,0x0c33,0x0ddd,18,18),
+        "recover genuine death-floor food before the ordinary source51 lever and both AND inputs");
     for(int tick=0;tick<16&&(dm1gold_square(s,18,18)&7);tick++)(void)M11_GameView_AdvanceIdleTick(s);
     AND_REQUIRE((dm1gold_square(s,18,18)&7)==0&&dm1heal_walk(s,1,20,16,2)&&
         dm1gold_steps(s,M12_MENU_INPUT_STRAFE_RIGHT,3)&&dm1gold_steps(s,M12_MENU_INPUT_UP,1)&&

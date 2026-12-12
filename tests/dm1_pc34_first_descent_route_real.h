@@ -95,13 +95,14 @@ static int dm1stairs_fireball(M11_GameViewState *s,unsigned char *fb,int caster)
            s->world.projectiles.entries[i].ownerKind==PROJECTILE_OWNER_CHAMPION &&
            s->world.projectiles.entries[i].ownerIndex==caster) {
             dm1stairs_trace_c14_owners(s,"aftercast",i);
+            struct TimelineEvent_Compat projectileEvent;
+            struct DM1_Event_V1 projectileSource;
+            int eventOwned = dm1copper_projectile_event(s, i, &projectileEvent, &projectileSource);
             STAIR_REQUIRE(dm1topaz_word(raw)!=THING_NONE&&
                 dm1topaz_word(raw+2)==0xff80&&dm1topaz_word(raw+6)==s->world.things->projectiles[i].eventIndex&&
                 s->world.projectiles.entries[i].projectileSubtype==128&&key_owner_count(s,(unsigned short)(0x3800|i))==1&&
-                dm1topaz_word(raw+6)<s->world.timeline.count&&
-                s->world.timeline.events[dm1topaz_word(raw+6)].kind==TIMELINE_EVENT_PROJECTILE_MOVE&&
-                s->world.timeline.events[dm1topaz_word(raw+6)].aux0==i&&
-                s->world.timeline.events[dm1topaz_word(raw+6)].fireAtTick==castBefore+1,
+                eventOwned&&projectileEvent.kind==TIMELINE_EVENT_PROJECTILE_MOVE&&
+                projectileEvent.aux0==i&&projectileEvent.fireAtTick==castBefore+1,
                 "real successful rune Fireball retains native raw/typed FF80 C14 event ownership");
             magic++;
         }
@@ -122,8 +123,9 @@ static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,in
     struct DungeonGroup_Compat *g=&s->world.things->groups[index];
     STAIR_REQUIRE(g->creatureType==10&&g->count+1==count&&g->health[0]>0&&key_owner_count(s,(unsigned short)(0x1000|index))==1,
         "the actual indexed Mummy group retains its source active count and one physical owner");
-    int deaths=0;
-    for(int turn=0;turn<256&&g->health[0];turn++) {
+    int deaths=0,turn=0,approachCalls=0,approachPoseChanges=0;
+    int lastTargetMap=-1,lastTargetX=-1,lastTargetY=-1;
+    for(;turn<256&&g->health[0];turn++) {
         if(dm1stairs_walk_one(s,dm1stairs_goal_x,dm1stairs_goal_y,dm1stairs_goal_direction,0)) {
             dm1stairs_mummy_deaths[index-8]+=deaths;
             STAIR_REQUIRE(dm1stairs_mummy_deaths[index-8]+g->count+1==(index==8?4:2),
@@ -133,6 +135,7 @@ static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,in
         STAIR_REQUIRE(dm1iron_party_alive(s),"party survives the actual corridor Mummy");
         for(int i=0;i<256&&s->actionDisabledTicks[1];i++)(void)M11_GameView_AdvanceIdleTick(s);
         int x=-1,y=-1;unsigned cells=0;int map=locate_group(s,index,&x,&y,&cells);
+        lastTargetMap=map;lastTargetX=x;lastTargetY=y;
         struct ChampionState_Compat *actor=&s->world.party.champions[1];
         static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
         STAIR_REQUIRE(map==1&&dm1iron_actor_can_reach(s)&&actor->hp.current>0&&
@@ -140,7 +143,12 @@ static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,in
             "actual Mummy position and source-unblocked IAIDO retain the real Katana");
         int d=actor->direction&3;
         if(s->world.party.mapX+dx[d]!=x||s->world.party.mapY+dy[d]!=y) {
+            int beforeMap=s->world.party.mapIndex,beforeX=s->world.party.mapX;
+            int beforeY=s->world.party.mapY,beforeDirection=s->world.party.direction;
+            approachCalls++;
             STAIR_REQUIRE(dm1iron_approach_one_input(s,x,y),"follow the actual corridor Mummy through normal collision-aware input");
+            approachPoseChanges+=beforeMap!=s->world.party.mapIndex||beforeX!=s->world.party.mapX||
+                beforeY!=s->world.party.mapY||beforeDirection!=s->world.party.direction;
             continue;
         }
         int caster=s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]?0:
@@ -163,8 +171,25 @@ static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,in
         deaths+=beforeCount-afterCount;
         idle(s,5);
     }
-    STAIR_REQUIRE(deaths==count&&!g->health[0]&&g->next==THING_NONE&&key_owner_count(s,(unsigned short)(0x1000|index))==0&&
-        dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+index*16)==THING_NONE&&dm1iron_party_alive(s),
+    int deathProof=deaths==count&&!g->health[0]&&g->next==THING_NONE&&key_owner_count(s,(unsigned short)(0x1000|index))==0&&
+        dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+index*16)==THING_NONE&&dm1iron_party_alive(s);
+    if(!deathProof) {
+        int actualX=-1,actualY=-1;
+        unsigned actualCells=0;
+        int actualMap=locate_group(s,index,&actualX,&actualY,&actualCells);
+        unsigned rawNext=dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+index*16);
+        const struct ChampionState_Compat *actor=&s->world.party.champions[1];
+        fprintf(stderr,"MUMMY_FRONTIER_FAILURE index%d originalCount%d localDeaths%d turns%d limit256 approachCalls%d approachPoseChanges%d lastTarget%d:%d,%d actualTarget%d:%d,%d cells%02x tick%u\n",
+            index,count,deaths,turn,approachCalls,approachPoseChanges,lastTargetMap,lastTargetX,lastTargetY,
+            actualMap,actualX,actualY,actualCells,s->world.gameTick);
+        fprintf(stderr,"MUMMY_FRONTIER_STATE index%d count%u HP%u/%u/%u/%u typedNext%04x rawNext%04x nextEqual%d physicalOwners%d party%d:%d,%d,d%d actorCell%u actorDir%u partyHP%u/%u/%u nativeFault%d\n",
+            index,g->count,g->health[0],g->health[1],g->health[2],g->health[3],g->next,rawNext,
+            rawNext==g->next,key_owner_count(s,(unsigned short)(0x1000|index)),s->world.party.mapIndex,
+            s->world.party.mapX,s->world.party.mapY,s->world.party.direction,actor->cell,actor->direction,
+            s->world.party.champions[0].hp.current,actor->hp.current,s->world.party.champions[2].hp.current,
+            s->world.pc34NativeTimelineFault);
+    }
+    STAIR_REQUIRE(deathProof,
         "the actual Mummy dies through ordinary actions and loses raw/typed physical ownership");
     dm1stairs_mummy_deaths[index-8]+=deaths;
     STAIR_REQUIRE(dm1stairs_mummy_deaths[index-8]==(index==8?4:2),"every creature in the killed original Mummy group has an actual source-proven cumulative death");
@@ -461,7 +486,7 @@ static int dm1_pc34_first_descent_route_real(M11_GameViewState *s,unsigned char 
             key_owner_count(s,(unsigned short)(0x1000|gi))==0,"each genuinely killed northern Mummy group retains its exact source-proven raw/typed retirement");
         else {
             STAIR_REQUIRE(g->health[0]>0&&dm1stairs_mummy_deaths[i]+g->count+1==(i==0?4:2)&&dm1topaz_word(raw)==g->next&&key_owner_count(s,(unsigned short)(0x1000|gi))==1&&
-                raw[4]==g->creatureType&&raw[5]==g->cells&&((dm1topaz_word(raw+14)>>5)&3)==g->count,
+                raw[4]==g->creatureType&&dm1probe_group_raw_cells_match(s,gi,1)&&((dm1topaz_word(raw+14)>>5)&3)==g->count,
                 "a genuinely bypassed living northern Mummy group retains its source raw/typed state and unique physical owner without a kill claim");
             for(int creature=0;creature<4;creature++)STAIR_REQUIRE(dm1topaz_word(raw+6+creature*2)==g->health[creature],"all actual bypassed Mummy health lanes remain source-owned");
         }

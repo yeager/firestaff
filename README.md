@@ -54,6 +54,14 @@ is a narrower result than completing the original game.
 
 Recent verified DM1 work includes:
 
+- An explicit assisted native EVENT-pool run reaches map2 `(1,30,E)` at
+  tick6741 with three living champions and a valid native ownership census.
+  Original locks, object transport, combat, magic and stairs are checked.
+  HP/mana and one stamina refill are logged test assists. Use the profile
+  `tests/profiles/dm1_pc34_native_map2_assisted_probe.json` with the existing
+  [campaign runner](tools/run_assisted_campaign.py). Full native END and
+  normal-resource completion remain open.
+
 - English I34E creature melee now follows the original derived-Dexterity/RNG
   hit gate. Reference vectors and four real native C38 fixture cases pass.
   Normal-resource original-media progression reaches Copper/fountain, then
