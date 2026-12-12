@@ -141,7 +141,7 @@ enum {
     ORCH_CREATURE_BLACK_FLAME_PC34 = 11,
     ORCH_SOUND_WOODEN_THUD_PC34 = 4,
     /* ReDMCSB DATA.C G0060 I34E C04_SOUND_WOODEN_THUD priority. */
-    ORCH_SOUND_WOODEN_THUD_PRIORITY_PC34 = 70,
+    ORCH_SOUND_WOODEN_THUD_PRIORITY_PC34 = 10,
     ORCH_POTION_EMPTY_FLASK_PC34 = 20,
     ORCH_JUNK_ZOKATHRA_PC34 = 51,
     ORCH_TORCH_DECAY_TICK_MASK_PC34 = 511,
@@ -871,6 +871,53 @@ static void orch_stage_champion_combat_silent_compat(
 
 static int orch_schedule_native_c20_compat(
     struct GameWorld_Compat *world, const struct TimelineEvent_Compat *event);
+
+enum OrchSourceThudPublication_Compat {
+    ORCH_SOURCE_THUD_FAILED=0,
+    ORCH_SOURCE_THUD_PUBLISHED=1,
+    ORCH_SOURCE_THUD_LEGIT_SOURCE_SKIP=2
+};
+
+/* GROUP.C F0186:645/F0188:734 and MENU.C F0407:1316 pass ORIGINAL
+ * SoundIndex0/4 and mode2, not a host-semantic inverse. DATA.C I34E/I34M
+ * priorities are11/10; original I34E decoded FIRES independently confirms
+ * those rows. This shared0/4 subset matches the existing C20 carrier;
+ * it does NOT admit the complete Atari sound policy for PC. */
+static enum OrchSourceThudPublication_Compat orch_publish_source_thud_mode2_pc34(
+    struct GameWorld_Compat* world,const struct TimelineEvent_Compat* request,
+    struct TimelineEvent_Compat* outCommitted)
+{
+    struct TimelineEvent_Compat event;
+    int native,priority;
+    if(outCommitted)memset(outCommitted,0,sizeof(*outCommitted));
+    if(!world||!request||request->kind!=TIMELINE_EVENT_PLAY_SOUND||
+       (request->aux0!=DM1_SND_METALLIC_THUD&&request->aux0!=DM1_SND_WOODEN_THUD))
+        return ORCH_SOURCE_THUD_FAILED;
+    /* SOUND.C F0064:1523-1530 returns BEFORE SoundData/time/heap when
+     * mode!=0 and CurrentMap!=PartyMap. No queue/capacity/time admission
+     * is performed for that legitimate source no-op. */
+    if(request->mapIndex!=world->partyMapIndex)return ORCH_SOURCE_THUD_LEGIT_SOURCE_SKIP;
+    native=F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
+    priority=request->aux0==DM1_SND_METALLIC_THUD?11:10;
+    if(request->cell!=0||request->aux1!=0||request->aux3!=0||
+       !((request->aux2==0&&request->aux4==0)||
+         (request->aux2==DM1_EVENT_PLAY_SOUND&&request->aux4==priority))||
+       request->fireAtTick!=world->gameTick+1u||
+       request->mapIndex<0||request->mapIndex>255||request->mapX<0||request->mapX>255||
+       request->mapY<0||request->mapY>255)return ORCH_SOURCE_THUD_FAILED;
+    if(native&&(world->pc34NativeTimelineFault||world->gameTick>=0x00ffffffu||
+       world->timeline.nowTick!=world->gameTick||
+       world->timeline.nativePool.gameTick!=world->gameTick))return ORCH_SOURCE_THUD_FAILED;
+    event=*request;
+    event.aux1=request->aux0; /* Exact original SoundIndex, never inferred. */
+    event.aux2=DM1_EVENT_PLAY_SOUND;
+    event.aux3=DM1_ATARI_C20_RECEIPT; /* Existing carrier, proven subset only. */
+    event.aux4=priority;
+    /* Both backends retain source priority, including equal-time0 versus4. */
+    if(!orch_schedule_native_c20_compat(world,&event))return ORCH_SOURCE_THUD_FAILED;
+    if(outCommitted)*outCommitted=event;
+    return ORCH_SOURCE_THUD_PUBLISHED;
+}
 
 int DM1_V1_F0230_ScheduleChampionHurtC20Pc34Compat(
     struct GameWorld_Compat* world, int championIndex)
@@ -7182,7 +7229,8 @@ static int orch_cmd_attack_f0407_closed_door_compat(
     int hasActionHandWeapon,
     int actionIndex,
     int targetDirection,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext)
 {
     const struct DungeonMapDesc_Compat* map;
     struct DungeonMapTiles_Compat* tiles;
@@ -7251,6 +7299,13 @@ static int orch_cmd_attack_f0407_closed_door_compat(
         return 1;
     }
 
+    /* MENU.C F0407:1312 requests mode1 combat BEFORE disable6/strength. */
+    if(!F0064_ORCH_RequestSourceSoundWithContext_Compat(world,DM1_SND_COMBAT,1,
+            world->partyMapIndex,world->party.mapX,world->party.mapY,result,runtimeContext)) {
+        if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
+            world->pc34NativeTimelineFault=1;
+        return 0;
+    }
     doorPlanIn.observedWoodenThudSound = 1;
     (void)dm1_v1_action_closed_door_melee_plan_f0407_pc34(
         &doorPlanIn, &doorPlan);
@@ -7265,26 +7320,6 @@ static int orch_cmd_attack_f0407_closed_door_compat(
         result->closedDoorMelee.disabledTicks = doorPlan.disabledTicksOverride;
     }
 
-    /* ReDMCSB MENU.C F0407 lines 1308-1317 handles closed-door melee
-     * before F0402/F0231 creature melee.  DM1 owns the branch action/delay
-     * plan; M10 keeps live door lookup, F0312 strength, and event scheduling. */
-    {
-        struct TimelineEvent_Compat thud;
-        memset(&thud, 0, sizeof(thud));
-        thud.kind = TIMELINE_EVENT_PLAY_SOUND;
-        thud.fireAtTick = world->gameTick + 1u;
-        thud.mapIndex = mapIndex;
-        thud.mapX = mapX;
-        thud.mapY = mapY;
-        thud.aux0 = ORCH_SOUND_WOODEN_THUD_PC34;
-        /* ReDMCSB SOUND.C F0064:1536-1543 schedules the delayed thud as
-         * native C20 with B.Location, C.SoundIndex and Sound->Priority.
-         * Keep the full receipt so M11 cannot confuse another sound-4
-         * producer with F0407's closed-door branch. */
-        thud.aux2 = DM1_EVENT_PLAY_SOUND;
-        thud.aux4 = ORCH_SOUND_WOODEN_THUD_PRIORITY_PC34;
-        (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &thud);
-    }
 
     attack = orch_cmd_attack_f0312_strength_action_hand_compat(
         world, champion, (int)input->commandArg1, weaponInfo,
@@ -7312,8 +7347,37 @@ static int orch_cmd_attack_f0407_closed_door_compat(
         destruction.mapX = destructionPlan.mapX;
         destruction.mapY = destructionPlan.mapY;
         destruction.aux0 = destructionPlan.destroyedDoorState;
-        (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &destruction);
+        if(!F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world,&destruction)&&
+           F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+            /* F0232→F0238 fatal precedes the later F0064 wood request. */
+            world->pc34NativeTimelineFault=1;return 0;
+        }
     }
+    /* ReDMCSB MENU.C F0407 lines 1308-1317 handles closed-door melee
+     * before F0402/F0231 creature melee.  DM1 owns the branch action/delay
+     * plan; M10 keeps live door lookup, F0312 strength, and event scheduling. */
+    {
+        struct TimelineEvent_Compat thud;
+        memset(&thud, 0, sizeof(thud));
+        thud.kind = TIMELINE_EVENT_PLAY_SOUND;
+        thud.fireAtTick = world->gameTick + 1u;
+        thud.mapIndex = world->partyMapIndex;
+        thud.mapX = world->party.mapX;
+        thud.mapY = world->party.mapY;
+        thud.aux0 = ORCH_SOUND_WOODEN_THUD_PC34;
+        /* ReDMCSB SOUND.C F0064:1536-1543 schedules the delayed thud as
+         * native C20 with B.Location, C.SoundIndex and Sound->Priority.
+         * Keep the full receipt so M11 cannot confuse another sound-4
+         * producer with F0407's closed-door branch. */
+        thud.aux2 = DM1_EVENT_PLAY_SOUND;
+        thud.aux4 = ORCH_SOUND_WOODEN_THUD_PRIORITY_PC34;
+        if(orch_publish_source_thud_mode2_pc34(world,&thud,NULL)==ORCH_SOURCE_THUD_FAILED&&
+           F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+            /* I34 F0238:635 is fatal HERE, after strength/C02 publication. */
+            world->pc34NativeTimelineFault=1;return 0;
+        }
+    }
+
     return 1;
 }
 
@@ -11061,6 +11125,7 @@ authenticated_projectile_scan_complete:
                      * a success code; a calm survivor is still a valid hit. */
                     (void)orch_cmd_attack_apply_f0190_mutation_dispatch_compat(
                         world, group, &dispatchPlan, result);
+            if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeTimelineFault)return 0;
                 }
                 /* ReDMCSB PROJEXPL.C:F0217 calls F0209 C30 after every
                  * creature impact except a whole-group kill.  This includes
@@ -12099,6 +12164,7 @@ static int orch_create_source_explosion_prelink_compat(
      * failed allocation must not consume damage RNG or hurt any target. */
     (void)orch_apply_initial_explosion_burst_compat(
         world, &world->explosions.entries[explosionSlot], burstTarget);
+    if(native&&world->pc34NativeTimelineFault)return 0;
     return 1;
 
 rollback:
@@ -12856,6 +12922,7 @@ static int orch_process_native_f0266_impact_compat(
         const struct OrchExplosionBurstTarget_Compat target = {groupMapX, groupMapY};
         (void)orch_materialize_projectile_tick_explosion_with_target_compat(
             world, &source.impact, projectileIndex, &impact, &target);
+        if(native&&world->pc34NativeTimelineFault)goto queued_failure;
     }
     /* PROJEXPL.C F0217:559-600: physical/Slime impacts request a thud;
      * Black Flame's Fireball branch jumps past both explosion and sound.
@@ -13115,6 +13182,7 @@ static int orch_handle_projectile_move_event_compat(
         if (tickResult.emittedExplosion) {
             (void)orch_materialize_projectile_tick_explosion_compat(
                 world, impactProjectile, projectileIndex, &tickResult);
+            if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeTimelineFault)return 0;
         }
         if (tickResult.resultKind == PROJECTILE_RESULT_HIT_WALL &&
             tickResult.emittedSoundRequest) {
@@ -13650,6 +13718,7 @@ static int orch_apply_projectile_group_action_compat(
         if (f0231ApplyPlan.shouldApplyMutationDispatch) {
             (void)orch_cmd_attack_apply_f0190_mutation_dispatch_compat(
                 world, group, &f0231ApplyPlan.mutationDispatchPlan, result);
+            if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeTimelineFault)return 0;
         }
         if (killedAllAfterplay.shouldPresentSourceSmoke) {
             (void)orch_create_explosion_with_fallback_compat(
@@ -14052,6 +14121,7 @@ static int orch_apply_initial_explosion_burst_compat(
     if (burst.emittedCombatActionGroupCount)
         (void)orch_apply_explosion_group_action_compat(
             world, &burst.outActionGroup, NULL);
+    if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeTimelineFault)return 0;
     return 1;
 }
 
@@ -14138,6 +14208,7 @@ static int orch_handle_explosion_advance_event_compat(
     if (tickResult.emittedCombatActionGroupCount > 0) {
         (void)orch_apply_explosion_group_action_compat(
             world, &tickResult.outActionGroup, result);
+        if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeTimelineFault)return 0;
     }
 
     if (tickResult.emittedDoorDestructionEvent) {
@@ -14394,6 +14465,7 @@ static int orch_apply_door_group_damage_f0191_compat(
             }
             (void)orch_cmd_attack_apply_f0190_mutation_dispatch_compat(
                 world, group, &dispatchPlan, result);
+            if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeTimelineFault)return 0;
 
             memset(&smokeIn, 0, sizeof(smokeIn));
             memset(&smokePlan, 0, sizeof(smokePlan));
@@ -16779,7 +16851,11 @@ static void orch_cmd_attack_apply_f0190_possession_drop_plan_compat(
                 sound.mapX = applyPlan.mapX;
                 sound.mapY = applyPlan.mapY;
                 sound.aux0 = fixedDropSoundId;
-                (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &sound);
+                if(orch_publish_source_thud_mode2_pc34(world,&sound,NULL)==ORCH_SOURCE_THUD_FAILED&&
+                   F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+                    /* I34 F0238 is fatal: prior HP/drops stay, no later tail. */
+                    world->pc34NativeTimelineFault=1;return;
+                }
             }
         }
     }
@@ -16801,7 +16877,11 @@ static void orch_cmd_attack_apply_f0190_possession_drop_plan_compat(
             sound.mapX = applyPlan.mapX;
             sound.mapY = applyPlan.mapY;
             sound.aux0 = slotDropSoundId;
-            (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &sound);
+            if(orch_publish_source_thud_mode2_pc34(world,&sound,NULL)==ORCH_SOURCE_THUD_FAILED&&
+                   F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+                    /* I34 F0238 is fatal: prior HP/drops stay, no later tail. */
+                    world->pc34NativeTimelineFault=1;return;
+                }
         }
     }
     if (applyPlan.shouldDropCreatureFixedPossessions) {
@@ -16820,7 +16900,11 @@ static void orch_cmd_attack_apply_f0190_possession_drop_plan_compat(
             sound.mapX = applyPlan.mapX;
             sound.mapY = applyPlan.mapY;
             sound.aux0 = fixedDropSoundId;
-            (void)F0890i_ORCH_ScheduleEventWithC14Rebase_Compat(world, &sound);
+            if(orch_publish_source_thud_mode2_pc34(world,&sound,NULL)==ORCH_SOURCE_THUD_FAILED&&
+                   F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+                    /* I34 F0238 is fatal: prior HP/drops stay, no later tail. */
+                    world->pc34NativeTimelineFault=1;return;
+                }
         }
     }
 }
@@ -17135,6 +17219,7 @@ static int orch_cmd_attack_apply_f0190_mutation_dispatch_policy_compat(
     if (applyPlan.shouldDropPossessions) {
         orch_cmd_attack_apply_f0190_possession_drop_plan_compat(
             world, group, &applyPlan.possessionDropPlan, result);
+        if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeTimelineFault)return 0;
     }
     if (applyPlan.shouldApplyKilledSomeState) {
         (void)orch_cmd_attack_apply_killed_some_receipt_compat(
@@ -19106,15 +19191,33 @@ static int orch_f0209_authenticate_reaction_source_compat(
 
     thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
         world->dungeon, world->things, ev->mapIndex, ev->mapX, ev->mapY);
-    while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
-        if (THING_GET_TYPE(thing) == THING_TYPE_GROUP &&
-            THING_GET_INDEX(thing) == groupIndex) {
-            ++groupMatches;
-            actualThing = thing;
+    if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        unsigned char seen[2048]={0};
+        /* Source F0175 walks the actual valid chain, not a 64-row host
+         * prefix. Native ingress already authenticated source ownership. */
+        while(thing!=THING_ENDOFLIST) {
+            int type=THING_GET_TYPE(thing),index=THING_GET_INDEX(thing);
+            unsigned identity=thing&0x3fffu;
+            if(thing==THING_NONE||++safety>(1<<14)||type<0||type>=16||
+               index<0||index>=world->things->thingCounts[type]||
+               !world->things->rawThingData[type]||
+               (seen[identity>>3]&(1u<<(identity&7))))return 0;
+            seen[identity>>3]|=(unsigned char)(1u<<(identity&7));
+            if(type==THING_TYPE_GROUP&&index==groupIndex){++groupMatches;actualThing=thing;}
+            thing=F0512_DUNGEON_GetThingNext_Compat(world->things,thing);
         }
-        thing = orch_next_thing_compat(world->things, thing);
+        if(groupMatches!=1)return 0;
+    } else {
+        while (thing != THING_NONE && thing != THING_ENDOFLIST && safety++ < 64) {
+            if (THING_GET_TYPE(thing) == THING_TYPE_GROUP &&
+                THING_GET_INDEX(thing) == groupIndex) {
+                ++groupMatches;
+                actualThing = thing;
+            }
+            thing = orch_next_thing_compat(world->things, thing);
+        }
+        if (groupMatches != 1 || safety >= 64) return 0;
     }
-    if (groupMatches != 1 || safety >= 64) return 0;
     if (outActualThing) *outActualThing = actualThing;
     return 1;
 }
@@ -19417,6 +19520,159 @@ static int orch_f0209_begin_attack_compat(
     orch_write_raw_group_compat(world->things, staged.groupThingIndex);
     orch_emit_f0179_sounds_compat(world, ev, result, &sounds);
     return 1;
+}
+
+/* GROUP.C F0209:2024-2049/T0209058:2154-2199. This capability is
+ * native non-Chaos WANDER/APPROACH, RANDOM4==0, basic wall/stairs/corridor
+ * terrain, reaching party blocking before any legal move. Other valid
+ * branches retain their old route; no map/type/seed-specific admission. */
+struct OrchCm2BlockedFactsPc34 {
+    /* -1 unsupported, 0 blocked terrain/group, 1 legal, 2 party blocked. */
+    int direction[4];
+};
+static void orch_cm2_blocked_facts_pc34(const struct GameWorld_Compat* world,
+    const struct DM1GroupBehaviorContext_Compat* ctx,
+    struct OrchCm2BlockedFactsPc34* facts)
+{
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    const struct DungeonMapDesc_Compat* map=&world->dungeon->maps[ctx->currentMapIndex];
+    for(int dir=0;dir<4;dir++) {
+        struct DM1GroupMovementFacts_Compat loaded;
+        unsigned char square;
+        int x=ctx->currentGroupMapX+dx[dir],y=ctx->currentGroupMapY+dy[dir],element;
+        facts->direction[dir]=-1;
+        if(x<0||y<0||x>=map->width||y>=map->height) { facts->direction[dir]=0;continue; }
+        if(!orch_read_square_byte_compat(world->dungeon,ctx->currentMapIndex,x,y,&square))continue;
+        element=(square&DUNGEON_SQUARE_MASK_TYPE)>>5;
+        if(element==DUNGEON_ELEMENT_WALL||element==DUNGEON_ELEMENT_STAIRS) {
+            facts->direction[dir]=0;continue;
+        }
+        /* Pit (including levitation), fakewall, door and teleporter policy
+         * are not inferred from the older approximate loaded facts. */
+        if(element!=DUNGEON_ELEMENT_CORRIDOR)continue;
+        /* F0202:1536 checks party before door/group floor-list lookup. */
+        if(ctx->currentMapIndex==world->partyMapIndex&&x==world->party.mapX&&y==world->party.mapY) {
+            facts->direction[dir]=2;continue;
+        }
+        if(!orch_build_group_movement_facts_compat(world,ctx->currentMapIndex,x,y,&loaded)||
+           !loaded.available||!loaded.inBounds)continue;
+        facts->direction[dir]=loaded.occupiedByGroup?0:1;
+    }
+}
+static int orch_cm2_blocked_select_pc34(const struct DM1GroupBehaviorContext_Compat* ctx,
+    const struct DM1ActiveGroup_Compat* active,const struct OrchCm2BlockedFactsPc34* facts,
+    struct RngState_Compat* rng)
+{
+    static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
+    int start,dir,testedKnown=0;
+    if(ctx->eventType!=DM1_EVENT_REACTION_HIT_BY_PROJECTILE||ctx->isArchenemy||
+       (ctx->groupBehavior!=DM1_BEHAVIOR_WANDER&&ctx->groupBehavior!=DM1_BEHAVIOR_APPROACH)||
+       ctx->creatureInfo.attackTicks==255||ctx->creatureInfo.movementTicks==255)return 0;
+    /* GROUP.C F0179:265-285 Couatl nonattack-flip sound is issued inside
+     * aspect RNG, before the final timer draw. The pure receipt API cannot
+     * represent that callback point; retain this valid branch's old route. */
+    if(ctx->creatureType==CREATURE_TYPE_COUATL&&(ctx->creatureInfo.graphicInfo&0x0004))return 0;
+    if(F0732_COMBAT_RngRandom_Compat(rng,4)!=0)return 0;
+    start=dir=F0732_COMBAT_RngRandom_Compat(rng,4);
+    do {
+        int x=ctx->currentGroupMapX+dx[dir],y=ctx->currentGroupMapY+dy[dir];
+        /* Source prior-square condition short-circuits the RANDOM4. */
+        if(x!=active->priorMapX||y!=active->priorMapY||F0732_COMBAT_RngRandom_Compat(rng,4)==0) {
+            if(facts->direction[dir]<0||facts->direction[dir]==1)return 0;
+            /* F0202:1486 resets G0390 when actually called. */
+            testedKnown=1;
+            if(facts->direction[dir]==2)return 1;
+        } else if(!testedKnown) {
+            /* T0209058:2190 reads persistent G0390 even when this prior
+             * gate skips F0202. World has no authoritative initial G0390;
+             * do not invent false or enter the new source slice. */
+            return 0;
+        }
+        dir=(dir+1)&3;
+    } while(dir!=start);
+    return 0;
+}
+
+/* GROUP.C T0209044:2108-2128 source-order native continuation. Queue
+ * failures are fatal at that call, retaining prior cleanup/behavior/RNG/
+ * ACTIVE changes and earlier creature events. No retry or World rollback. */
+static int orch_cm2_blocked_attack_pc34(struct GameWorld_Compat* world,
+    const struct TimelineEvent_Compat* ev,struct DungeonGroup_Compat* group,
+    struct CreatureAIState_Compat* ai,int activeIndex,
+    const struct DM1GroupBehaviorContext_Compat* ctx,struct DM1ActiveGroup_Compat* active,
+    const struct OrchCm2BlockedFactsPc34* facts,struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext)
+{
+    struct TimelineQueue_Compat cleaned=world->timeline;
+    unsigned char* raw=world->things->rawThingData[4]+16*active->groupThingIndex;
+    int sourceSlot=world->pc34ActiveGroupSourceSlot[activeIndex];
+    if(!orch_cm2_blocked_select_pc34(ctx,active,facts,&world->masterRng))goto failed;
+    /* Source flags tested/blocking are local to this source search; only
+     * party blocking reaches here. No actual F0267 move has happened. */
+    {
+        int expected=0,deleted;
+        for(int p=0;p<cleaned.capacity;p++) {
+            const struct DM1_Event_V1* old=&cleaned.nativePool.events[p];
+            if(old->type>=29&&old->type<=41&&DM1_MAP_TIME_MAP(old->map_time)==ev->mapIndex&&
+               old->b_mapX==ev->mapX&&old->b_mapY==ev->mapY)++expected;
+        }
+        deleted=F0739_TIMELINE_NativeDeleteGroupEventsF0181_Compat(
+            &cleaned,ev->mapIndex,ev->mapX,ev->mapY);
+        if(deleted!=expected||!orch_commit_group_timeline_c14_indices_compat(world,&cleaned))goto failed;
+    }
+    active->targetMapX=ctx->partyMapX;active->targetMapY=ctx->partyMapY;
+    ai->lastSeenPartyMapX=ctx->partyMapX;ai->lastSeenPartyMapY=ctx->partyMapY;
+    ai->stateKind=AI_STATE_ATTACK;group->behavior=DM1_BEHAVIOR_ATTACK;
+    /* Source GROUP.Behavior only: preserve ACTIVE index byte5, stored
+     * GROUP.Direction and every other source C04 bit/field. */
+    w_u16(raw+14,(uint16_t)((r_u16(raw+14)&0xfff0u)|DM1_BEHAVIOR_ATTACK));
+    for(int i=group->count;i>=0;i--) {
+        DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 aspect;
+        struct DM1GroupAddEventPlan_Compat plan;
+        struct TimelineEvent_Compat next;
+        uint32_t time=world->gameTick+1u;
+        if(((active->directions>>(i*2))&3)!=ctx->currentGroupPrimaryDirToParty&&
+           !(i&&F0732_COMBAT_RngRandom_Compat(&world->masterRng,2))) {
+            if(!orch_f0205_set_direction_with_source_owner_compat(active,
+                ctx->currentGroupPrimaryDirToParty,i,ctx->creatureSize,group->count,
+                &world->masterRng,sourceSlot,world->gameTick,
+                &world->pc34F0205LastHalfPairOwnerValid,&world->pc34F0205LastHalfPairOwnerSlot,
+                &world->pc34F0205LastHalfPairOwnerTick))goto failed;
+            /* F0205 has committed its ACTIVE turn before delay RNG. */
+            world->pc34ActiveGroupDirections[activeIndex]=(unsigned char)active->directions;
+            ai->groupDirection=active->directions&3;
+            time=world->gameTick+F0732_COMBAT_RngRandom_Compat(&world->masterRng,4)+2u;
+        }
+        {
+            int delay=(ctx->creatureInfo.attackTicks>>1)+F0732_COMBAT_RngRandom_Compat(&world->masterRng,4);
+            if(delay>ctx->eventTicks)delay=ctx->eventTicks;
+            time+=(uint32_t)delay;
+        }
+        if(!F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(active,group,&ctx->creatureInfo,
+            i,0,world->gameTick,&world->masterRng,&aspect)||!aspect.valid)goto failed;
+        orch_write_group_aspects_compat(ai,active);
+        if(aspect.emitted_sound_count<0||aspect.emitted_sound_count>
+            (int)(sizeof(aspect.emitted_sound_indices)/sizeof(aspect.emitted_sound_indices[0])))goto failed;
+        /* Supported nonattacking F0179 branches emit no sound; keep any
+         * actual receipt request before F0208/F0238, never a generic cue. */
+        for(int n=0;n<aspect.emitted_sound_count;n++) {
+            int sound=aspect.emitted_sound_indices[n];
+            if(sound==DM1_SND_MOVE_COUATL_WASP&&(world->partyIsResting||world->lifecycle.rest.isResting))continue;
+            if(!F0064_ORCH_RequestSourceSoundWithContext_Compat(world,sound,1,
+                ev->mapIndex,ev->mapX,ev->mapY,result,runtimeContext))goto failed;
+        }
+        if(!F0208_DM1_GROUP_BuildAddEventPlan_Compat(DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0+i,
+            time,aspect.next_update_time,&plan)||!plan.valid)goto failed;
+        memset(&next,0,sizeof(next));next.kind=TIMELINE_EVENT_CREATURE_REACTION;
+        next.fireAtTick=plan.mapTime;next.mapIndex=ev->mapIndex;next.mapX=ev->mapX;next.mapY=ev->mapY;
+        next.aux0=active->groupThingIndex;next.aux1=group->creatureType;next.aux2=plan.eventType;
+        next.aux3=plan.ticks;next.aux4=0x100|TIMELINE_AUX4_SOURCE_PRIORITY_VALID|
+            (255-ctx->creatureInfo.movementTicks);
+        if(!orch_schedule_group_wander_with_c14_indices_compat(world,&next))goto failed;
+    }
+    return 1;
+failed:
+    world->pc34NativeTimelineFault=1;return 0;
 }
 
 static void orch_emit_f0207_attack_sound_compat(
@@ -20315,6 +20571,20 @@ static int orch_handle_creature_reaction_event_compat(
     /* The visibility observation belongs to this actual popped source EVENT.
      * Populate its type before F0200, rather than after the visibility call. */
     ctx.eventType = ev->aux2;
+    if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
+       ctx.eventType==DM1_EVENT_REACTION_HIT_BY_PROJECTILE&&!ctx.isArchenemy&&
+       (ctx.groupBehavior==DM1_BEHAVIOR_WANDER||ctx.groupBehavior==DM1_BEHAVIOR_APPROACH)) {
+        struct OrchCm2BlockedFactsPc34 blockedFacts;
+        struct RngState_Compat preview=world->masterRng;
+        orch_cm2_blocked_facts_pc34(world,&ctx,&blockedFacts);
+        if(orch_cm2_blocked_select_pc34(&ctx,&activeGroup,&blockedFacts,&preview)) {
+            /* Selection mutates only a copied RNG/local facts. Real owner
+             * repeats source decisions; no preview state is installed. */
+            ctx.eventTicks=(ev->aux4&0x100)?(ev->aux3&0xff):(int)ev->fireAtTick;
+            return orch_cm2_blocked_attack_pc34(world,ev,group,ai,activeIndex,
+                &ctx,&activeGroup,&blockedFacts,result,runtimeContext);
+        }
+    }
     ctx.distanceToVisibleParty =
         F0890f_ORCH_GetActiveGroupVisibleDistance_Compat(
             world, &ctx, &activeGroup);
@@ -21002,7 +21272,8 @@ static int orch_resolve_cmd_melee_runtime_compat(
 static int orch_apply_player_input_internal(
     struct GameWorld_Compat* world,
     const struct TickInput_Compat* input,
-    struct TickResult_Compat* result, int nativeMeleePc34)
+    struct TickResult_Compat* result, int nativeMeleePc34,
+    const DM1RuntimeContext_Compat* runtimeContext)
 {
     if (result) memset(&result->closedDoorMelee, 0, sizeof(result->closedDoorMelee));
     if (!world || !input) return 0;
@@ -21282,11 +21553,10 @@ static int orch_apply_player_input_internal(
                 weaponType = world->things->weapons[weaponThingIndex].type;
             }
             weaponClass = weaponInfo.weaponClass;
-            if (orch_cmd_attack_f0407_closed_door_compat(
-                    world, input, &weaponInfo, hasWeaponInfo, actionIndex,
-                    targetDirection, result)) {
-                return 1;
-            }
+            int closedDoorHandled=orch_cmd_attack_f0407_closed_door_compat(
+                    world,input,&weaponInfo,hasWeaponInfo,actionIndex,targetDirection,result,runtimeContext);
+            if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeTimelineFault)return 0;
+            if(closedDoorHandled)return 1;
             targetResolved = orch_cmd_attack_resolve_target_compat(
                 world, input, &decodePlan, nativeMeleePc34, &groupIndex, &creatureIndex);
             if (targetResolved) {
@@ -21478,6 +21748,7 @@ static int orch_apply_player_input_internal(
                                     world, &world->things->groups[groupIndex],
                                     &aftermathApplyPlan
                                         .mutationDispatchPlan, result, nativeMeleePc34);
+                            if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeTimelineFault)return 0;
                         }
                         if (killedAllAfterplay.shouldPresentSourceSmoke) {
                             (void)orch_create_explosion_with_fallback_compat(
@@ -22485,7 +22756,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
              * with a non-negative SoundIndex and its native receipt.  Keep
              * the older generic sound path for non-save callers, but do not
              * let a malformed claimed C20 reach the emission surface.
-             * In particular, F0407's C04 uses SOUND_DATA.Priority (70),
+             * In particular, F0407's C04 uses I34E SOUND_DATA.Priority (10),
              * never a champion owner: a C11 owner encoded there is stale
              * imported data, not a second source C04. */
             if (ev.aux2 == DM1_EVENT_PLAY_SOUND &&
@@ -22924,6 +23195,19 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                 }
                 memset(&losInput, 0, sizeof(losInput));
                 memset(&losReceipt, 0, sizeof(losReceipt));
+                if(native) {
+                    enum DM1NativeGroupLosAdmissionPc34 admission=
+                        dm1_v1_group_los_direction_admit_native_f0227_f0228_pc34(
+                            world,&source,&ev,&losReceipt);
+                    if(admission==DM1_NATIVE_GROUP_LOS_INVALID) {
+                        handlerSucceeded=0;world->pc34NativeTimelineFault=1;
+                    } else if(admission==DM1_NATIVE_GROUP_LOS_VALID) {
+                        handlerSucceeded=orch_handle_creature_reaction_event_compat(
+                            world,&ev,result,context);
+                        if(!handlerSucceeded)world->pc34NativeTimelineFault=1;
+                    }
+                    break;
+                }
                 if (activeIndex < 0 ||
                     activeIndex >= world->pc34ActiveGroupSourceCount) {
                     break;
@@ -23393,11 +23677,11 @@ int F0884_ORCH_EndSourceInputPhase_Compat(
 
 int F0888_ORCH_ApplyPlayerInput_Compat(struct GameWorld_Compat* world,
     const struct TickInput_Compat* input, struct TickResult_Compat* result)
-{ return orch_apply_player_input_internal(world, input, result, 0); }
+{ return orch_apply_player_input_internal(world, input, result, 0, NULL); }
 int F0888_ORCH_ApplyPlayerInputForSourceMeleePc34_Compat(
     struct GameWorld_Compat* world, const struct TickInput_Compat* input,
     struct TickResult_Compat* result)
-{ return orch_apply_player_input_internal(world, input, result, 1); }
+{ return orch_apply_player_input_internal(world, input, result, 1, NULL); }
 
 int F0884_ORCH_ApplySourceFrameCommand_Compat(
     struct GameWorld_Compat* world, const struct TickInput_Compat* input,
@@ -23410,6 +23694,19 @@ int F0884_ORCH_ApplySourceFrameCommandWithSourceMeleePc34_Compat(
     struct TickResult_Compat* outResult,
     const DM1SourceMeleeCommandContextPc34* context)
 {
+    return F0884_ORCH_ApplySourceFrameCommandWithSourceMeleeAndRuntimePc34_Compat(
+        world,input,outResult,context,NULL);
+}
+
+/* Additive runtime owner: legacy callers cannot accidentally supply an
+ * uninitialized pointer through the existing one-int admission context. */
+int F0884_ORCH_ApplySourceFrameCommandWithSourceMeleeAndRuntimePc34_Compat(
+    struct GameWorld_Compat* world,
+    const struct TickInput_Compat* input,
+    struct TickResult_Compat* outResult,
+    const DM1SourceMeleeCommandContextPc34* context,
+    const DM1RuntimeContext_Compat* runtimeContext)
+{
     if (outResult) memset(&outResult->closedDoorMelee, 0, sizeof(outResult->closedDoorMelee));
     if (!world || !input || !outResult || !orch_native_input_boundary_ready_pc34(world)) return ORCH_FAIL;
     outResult->preTick = world->gameTick;
@@ -23418,7 +23715,7 @@ int F0884_ORCH_ApplySourceFrameCommandWithSourceMeleePc34_Compat(
     if (world->gameWon) return ORCH_GAME_WON;
     if (input->command != CMD_NONE) {
         orch_apply_player_input_internal(world, input, outResult,
-            context && context->pc34ProgramAdmitted);
+            context && context->pc34ProgramAdmitted,runtimeContext);
         if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeTimelineFault)return ORCH_FAIL;
         orch_f0330_schedule_action_disabled_emissions_compat(world, outResult);
         if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&world->pc34NativeTimelineFault)return ORCH_FAIL;

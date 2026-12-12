@@ -780,9 +780,11 @@ queue into invented source history. Legacy fixtures and other editions keep
 their existing backend until separately admitted. Program ordering policy is
 not a new field in the original event wire format.
 
-Keep staging transactions atomic across source pool, free-slot state, heap,
-sidecar and raw C14 bindings. Include functional slot/heap history in runtime
-hashes. The legacy256-entry serializer cannot preserve this state by packing
+Private preflight/staging before the first source effect must remain atomic
+across source pool, free-slot state, heap, sidecar and raw C14 bindings. Live
+F0238 publication, F0181 cleanup and per-creature fanout retain their already
+committed source prefix on failure; do not roll those effects back. Include
+functional slot/heap history in runtime hashes. The legacy256-entry serializer cannot preserve this state by packing
 only active events; native save integration remains separately deferred.
 
 Required evidence includes the slot-reuse oracle, unchanged MEDIA203 behavior,
@@ -792,3 +794,31 @@ create and dispatch same-tick, same-type events of different priorities with
 real deletion/reuse. Existing cross-type ordering fixtures are regressions,
 not proof of physical history. Finally rerun the original HoC-to-END campaign
 with an asserted active native backend and no fallback to compact dispatch.
+
+## Source sound and CM2 boundaries (2026-12-12)
+
+F0064 mode2 metallic/wooden sounds retain source priorities 11/10 and are
+scheduled even when a same-map listener is distant. Off-party requests stop
+before publication. F0407 uses party coordinates for combat and delayed wood;
+its F0232 door target follows the acting champion. Full native publication
+failure occurs at the actual source call, after any earlier source effects.
+Do not wrap these live effects in a rollback transaction.
+
+For C29–C31 on the party map, raw C04 byte 5 is the ACTIVE_GROUP source slot,
+not packed cells. Admission binds the actual popped EVENT and payload to a
+unique loaded raw/typed C04, ACTIVE row and move history. Invalid ownership is
+a sticky fault before RNG or later heap drain. Off-party/no-group source ignores
+are distinct. A won archenemy also returns before ACTIVE/history validation,
+F0228 and RNG, following original GROUP.C F0209:1946-1953. A declared winning
+World component checks actual dispatch with the genuine impact-produced C30
+still queued; this does not prove a replayed FUSE victory. Ordinary creatures
+still require ACTIVE ownership. Compact callers keep their original
+packed-cell API.
+
+The selected non-Chaos WANDER/APPROACH first reaction roll of zero branch previews only
+source-simple geometry using copied RNG. Actual F0209 repeats the source draws,
+performs F0181 physical cleanup and publishes descending per-creature attack
+continuations. A failed insertion retains prior events, direction/aspect/RNG
+mutations and the unvisited suffix. No immediate champion attack is inferred.
+Unsupported terrain/semantic cases use the previous fallback; complete AI and
+ordinary native bootstrap remain open.

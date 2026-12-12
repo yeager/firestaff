@@ -1,6 +1,6 @@
 # ReDMCSB source-gap and patch report
 
-**Review date:** 2026-12-05
+**Review date:** 2026-12-12
 **Reference:** ReDMCSB source archive and Apple IIgs disk images found in the
 locally installed ZIP under `.firestaff` (program revision not authenticated)
 **Scope:** source defects and omissions relevant to Firestaff DM1/CSB work.
@@ -32,6 +32,43 @@ Additional source identities inspected for the 2026-12-05 native creature review
 and `DUNGEON.C` `57b2aba28bab373ce1cd0e09b906def30b7754210a7634595029c0611d79259c`.
 
 ## Findings
+
+### PC34 sound, ACTIVE admission and CM2: Firestaff port gaps
+
+The 2026-12-12 sound/reaction audit found no missing upstream implementation
+in these paths. No ReDMCSB patch is proposed for them:
+
+- `SOUND.C F0064:1523-1544` already ignores off-party delayed requests before
+  sound lookup and publishes C20 with the source sound priority before its
+  later listener-distance logic. Local bounded decoding of the English PC34 program's
+  numeric sound table matches all 35 source rows, including metallic/wooden
+  priorities 11/10. The audit tool keeps media in memory.
+- `MENU.C F0407:1311-1317` already requests combat and delayed wood at the
+  party square; only F0232 uses the champion-facing door target.
+- `GROUP.C F0209:1946-1953` already returns for a won archenemy before
+  ACTIVE_GROUP access, flux reset, F0228 or RNG. Native C04 byte 5's ACTIVE
+  source-slot semantics and sparse owner chain also belong in the port's
+  admission layer; comparing that byte with packed cells was a Firestaff bug.
+- `GROUP.C F0209:2108-2128` already deletes old group events and enters
+  attack through descending per-creature direction/aspect/event publication.
+  A full queue retains the prefix already performed. The bounded Firestaff
+  correction and its partial/full tests restore that existing behavior.
+
+Normal and sanitizer constructed components verify these port corrections,
+including real paid-impact event production. A declared winning World is not
+a naturally replayed FUSE victory, and the bounded CM2 branch does not prove
+all AI. The older compact C37 regression remains a separate baseline question:
+its mandatory-only-exit assertion lacks an independently proved APPROACH target.
+Neither changing that expectation to match the port nor adding exhaustive
+exit search upstream is justified.
+
+Additional source identities: `SOUND.C`
+`a070a349962a988a23988a906b81400ab23fed77abf02b35db3fd1f903896a54`,
+`DATA.C` `47b8070a78d9cf4bf26881680bc10cfc46babb4ac55afa859354a888415e4266`,
+and `PROJEXPL.C`
+`646ef22e6cc9f2b7e67770e78c20713f762193b64e9fc8bc945774e225e785e0`.
+The GROUP/MENU identities above are unchanged. No original media or BIOS is
+included in the patch/report.
 
 ### PC34 F0234 needs heap history, not a strict priority sort
 

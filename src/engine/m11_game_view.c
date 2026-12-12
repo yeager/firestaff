@@ -39382,6 +39382,27 @@ static void m11_restore_candidate_attack_marker_after_tick(
     state->world.candidateAttackInvulnerableCreatureIndex = oldCreatureIndex;
 }
 
+/* Bind the actual closed-door command's first combat request, not merely
+ * sound13 or a stale actor. End may transport the party after this request. */
+static int m11_closed_door_owns_first_combat_request(
+    const struct TickResult_Compat* receipt,int actor,const struct PartyState_Compat* before,
+    int sourceRuntimeBound)
+{
+    if(!receipt||!before||!receipt->closedDoorMelee.valid||
+       receipt->closedDoorMelee.championIndex!=actor||receipt->emissionCount<0||
+       receipt->emissionCount>TICK_EMISSION_CAPACITY)return 0;
+    /* Valid receipt follows the synchronous C01 request. Its bound owner
+     * is consumed by source F0065, never a duplicate generic emission. */
+    if(sourceRuntimeBound)return 1;
+    for(int n=0;n<receipt->emissionCount;n++) {
+        const struct TickEmission_Compat* event=&receipt->emissions[n];
+        if(event->kind==EMIT_SOUND_REQUEST&&event->payload[0]==DM1_SND_COMBAT&&
+           event->payload[1]==before->mapX&&event->payload[2]==before->mapY&&
+           event->payload[3]==before->mapIndex)return 1;
+    }
+    return 0;
+}
+
 static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
                                              uint8_t command,
                                              const char* actionLabel,
@@ -39393,6 +39414,7 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
     struct PartyState_Compat beforeParty;
     uint32_t beforeTick;
     uint32_t beforeHash;
+    int commandSoundRuntimeBound = 0;
     int oldCandidateMarkerEnabled = 0;
     int oldCandidateMarkerGroupIndex = -1;
     int oldCandidateMarkerCreatureIndex = -1;
@@ -39446,10 +39468,13 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
         /* Execute F0380 at the already open input clock, then close it. */
         /* Explicit program-bound, additive context; other editions keep legacy. */
         DM1SourceMeleeCommandContextPc34 sourceContext;
+        DM1RuntimeContext_Compat commandRuntime;
+        m11_source_runtime_context(state,&commandRuntime);
+        commandSoundRuntimeBound=commandRuntime.sourceSoundRuntime!=NULL;
         sourceContext.pc34ProgramAdmitted =
             dm1_v1_melee_source_program_admitted_pc34(state->bootAssetMd5);
-        int orchResult = F0884_ORCH_ApplySourceFrameCommandWithSourceMeleePc34_Compat(
-            &state->world, &input, &state->lastTickResult, &sourceContext);
+        int orchResult = F0884_ORCH_ApplySourceFrameCommandWithSourceMeleeAndRuntimePc34_Compat(
+            &state->world, &input, &state->lastTickResult, &sourceContext,&commandRuntime);
         if (command == CMD_ATTACK) {
             m11_restore_candidate_attack_marker_after_tick(
                 state,
@@ -39478,8 +39503,10 @@ static int m11_apply_tick_with_attack_action(M11_GameViewState* state,
 
     /* Process emissions into the message log (also sets gameWon/partyDead
      * via EMIT_GAME_WON / EMIT_PARTY_DEAD handling). */
-    if (command == CMD_ATTACK) {
+    if (command == CMD_ATTACK&&!m11_closed_door_owns_first_combat_request(
+            &state->lastTickResult,input.commandArg1,&beforeParty,commandSoundRuntimeBound)) {
         m11_audio_emit_source_sound(state, 13, M11_AUDIO_MARKER_COMBAT);
+        ++state->audioEventCount; /* A real request, as in ProcessTickEmissions. */
     }
 
     /* GAMELOOP.C:131-143: one live owner serves idle, rest and actions;
@@ -70560,8 +70587,14 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
         /* Advance one tick with CMD_ATTACK while preserving F0391's chosen
          * F0407 action index.  M10 owns front-square group/creature
          * selection through its ReDMCSB F0177/F0229 auto-target bridge. */
-        (void)m11_apply_tick_with_attack_action(
-            state, CMD_ATTACK, "ATTACK", (int)chosen, championIndex, 1);
+        {
+            int accepted=m11_apply_tick_with_attack_action(
+                state,CMD_ATTACK,"ATTACK",(int)chosen,championIndex,1);
+            /* Fresh required-source failure precedes materialization,
+             * stamina/C11/XP completion tails. */
+            if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)&&
+               (!accepted||state->world.pc34NativeTimelineFault))return 0;
+        }
         commandReceipt = state->lastTickResult;
         (void)m11_last_attack_tick_observed_damage(
             state, &observedDamage, &observedCombatOutcome);

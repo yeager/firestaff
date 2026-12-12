@@ -2,6 +2,14 @@
 
 ## User-facing changes
 
+- `PC34 source sounds and native reactions`: preserve canonical delayed-thud
+  priority, party-square door-action sound and original full-queue effect order.
+  Admit native creature reactions through their actual ACTIVE source owner and
+  restore a bounded blocked-party attack-entry branch. Normal and sanitizer
+  components pass, along with 37 selected final normal tests. One known compact
+  baseline failure is excluded and remains open. Full native AI, startup and a fresh complete DM1 campaign
+  remain open.
+
 - `PC34 paid projectile birth`: use source F0212 for admitted native and
   English compact casts, including legitimate full-pool NoBirth costs,
   cooldown and movement effects. Normal and sanitizer public-input tests pass;

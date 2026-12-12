@@ -31,20 +31,21 @@ verified native handoff. Full campaign, save and visual parity remain active wor
    ```
 
 Start with the edition-specific status below before choosing a campaign.
-The DOS PC34 DM1 campaign is verified from Hall of Champions through the
-ending with HP/mana and late-stamina test assists. Other campaigns remain
-bounded routes. Original game files are required; a BIOS or emulator is not.
+An earlier DOS PC34 DM1 snapshot reaches the ending from Hall of Champions
+with HP/mana and late-stamina test assists. A fresh complete campaign on the
+current runtime remains open. Other campaigns remain bounded routes. Original
+game files are required; a BIOS or emulator is not.
 
 ## Current status
 
-DM1 status reviewed 2026-12-11. DM1 playability is the current priority. Firestaff is under
+DM1 status reviewed 2026-12-12. DM1 playability is the current priority. Firestaff is under
 active development; no game has verified complete campaign, presentation and
 save parity across all its editions. Recognising media or reaching a runtime
 is a narrower result than completing the original game.
 
 | Game | Verified scope | Main remaining work |
 |---|---|---|
-| Dungeon Master | Native startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS. The continuous DOS PC34 Hall-of-Champions route returns to the Tomb, opens the original RA/Ruby/Master locks, retrieves the original Firestaff and Winged Key, and returns to Level14 to open the Winged/Square locks and acquire the original complete Firestaff through Zokathra and the Amalgam, then verifies the possession trap, returns to Chaos, uses native Fluxcage/Fuse and completes authenticated END playback (900 frames, 43 sounds). HP/mana and late-stamina test assists apply; SDL dummy video verifies transport rather than a physical display. | Original event scheduling, normal resource balance, physical presentation/audio checks and remaining edition parity. Savegame work is deferred. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
+| Dungeon Master | Game startup on DOS, Atari ST, Amiga, FM Towns and Apple IIGS. An earlier assisted DOS PC34 Hall-of-Champions snapshot returns to the Tomb, opens the original RA/Ruby/Master locks, retrieves the original Firestaff and Winged Key, and returns to Level14 to open the Winged/Square locks and acquire the original complete Firestaff through Zokathra and the Amalgam, then verifies the possession trap, returns to Chaos, uses native Fluxcage/Fuse and completes authenticated END playback (900 frames, 43 sounds). HP/mana and late-stamina test assists apply; SDL dummy video verifies transport rather than a physical display. | Original event scheduling, normal resource balance, physical presentation/audio checks and remaining edition parity. Savegame work is deferred. [DM1 work](TODO-dm1.md), [verified results](DONE-dm1.md). |
 | Chaos Strikes Back | Bounded Atari ST, Amiga and FM Towns startup/runtime routes using their own original data; selected native viewport, object and actuator behavior. | Complete campaign, rendering, audio and edition-specific gameplay verification. [CSB work](TODO-csb.md), [verified results](DONE-csb.md). |
 | Dungeon Master II: Skullkeep | DOS, Amiga, FM Towns and Macintosh startup plus selected runtime routes; source-backed dungeon and save-data parsing. | Complete live command-panel and magic-map integration, combat and campaign/presentation parity. [DM2 work](TODO-dm2.md), [verified results](DONE-dm2.md). |
 | Dungeon Master Nexus | Saturn disc/resource parsing and bounded rendering of authentic title planes. | Native title/menu composition and the playable dungeon handoff remain gated. [Nexus work](TODO-nexus.md), [verified results](DONE-nexus.md). |
@@ -103,6 +104,13 @@ blocker before teleporter processing. Ordinary M11 still uses the compact
 scheduler. Native startup, moved Fluxcage expiry without GameWon,
 custom-dungeon capacity handling and full campaign parity remain open. See
 [integration evidence and gaps](docs/dm1/dm1_pc34_native_timeline_integration.md).
+
+The current source-sound/reaction correction verifies canonical delayed-thud
+priority and party-square door-action sound, native ACTIVE-slot admission and
+a bounded blocked-party attack-entry branch. All 37 selected final normal
+tests pass; one known compact C37 baseline failure is excluded and remains open. This does
+not establish the remaining native AI, ordinary native startup or a fresh full
+campaign; see [verified components](DONE-dm1.md) and [open work](TODO-dm1.md).
 
 Source-backed off-party movement uses edition-specific timing, bounded
 teleporter checks and the original current-group/fluxcage process state.

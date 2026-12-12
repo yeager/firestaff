@@ -5,6 +5,7 @@
 #include <string.h>
 #include "dm1_v1_event_timer_pc34_compat.h"
 #include "memory_timeline_pc34_compat.h"
+#include "dm1_v1_sound_pc34_compat.h"
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 
 static void write_i32_le(unsigned char* p, int value) {
@@ -213,6 +214,17 @@ static int timeline_source_order_fields(
            event->aux4<0||event->aux4>255)return 0;
         *out_type=event->aux2;*out_priority_valid=1;*out_priority=event->aux4;
         return 1;
+    }
+    if(event->kind==TIMELINE_EVENT_PLAY_SOUND) {
+        /* SAME canonical carrier predicate as the existing C20 consumer:
+         * preserve mixed hurt/thud order, not only0/4. Producer sound
+         * admission is unchanged; untyped legacy C20 remains unordered. */
+        int priority=-1,semantic=DM1_AtariSoundReceipt(event->aux1,&priority);
+        if(semantic<0||priority<0||event->aux0!=semantic||event->aux2!=DM1_EVENT_PLAY_SOUND||
+           event->aux3!=DM1_ATARI_C20_RECEIPT||event->aux4!=priority||event->cell!=0||
+           event->mapIndex<0||event->mapIndex>255||event->mapX<0||event->mapX>255||
+           event->mapY<0||event->mapY>255)return 0;
+        *out_type=DM1_EVENT_PLAY_SOUND;*out_priority_valid=1;*out_priority=priority;return 1;
     }
     if (event->kind == TIMELINE_EVENT_EXPLOSION_ADVANCE) {
         unsigned short nativeThing;

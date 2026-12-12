@@ -850,7 +850,7 @@ static void test_melee_action_row_closed_door_targets_pref0407_champion_directio
         prior.fireAtTick = 47u + (unsigned)i;
         prior.mapX = 1; prior.mapY = 2;
         prior.aux0 = DM1_SND_WOODEN_THUD;
-        prior.aux2 = DM1_EVENT_PLAY_SOUND; prior.aux4 = 70;
+        prior.aux2 = DM1_EVENT_PLAY_SOUND; prior.aux4 = 10;
         ASSERT_EQ(F0721_TIMELINE_Schedule_Compat(&state.world.timeline, &prior), 1,
                   "future native C20 traffic precedes the door command");
     }
@@ -873,8 +873,12 @@ static void test_melee_action_row_closed_door_targets_pref0407_champion_directio
             (int)event->fireAtTick == 9) {
             sawDestruction = 1;
         }
+        /* MENU.C F0407:1316 requests the delayed wooden thud at the
+         * PARTY square, independently of the champion-facing door target. */
         if (event->kind == TIMELINE_EVENT_PLAY_SOUND &&
-            event->mapX == 1 && event->mapY == 2 &&
+            event->mapX == 1 && event->mapY == 1 &&
+            event->aux0 == DM1_SND_WOODEN_THUD &&
+            event->aux2 == DM1_EVENT_PLAY_SOUND && event->aux4 == 10 &&
             (int)event->fireAtTick == 8) {
             sawThud = 1;
         }
@@ -882,7 +886,7 @@ static void test_melee_action_row_closed_door_targets_pref0407_champion_directio
     ASSERT_EQ(sawDestruction, 1,
               "champion-facing SWING schedules south door destruction");
     ASSERT_EQ(sawThud, 1,
-              "champion-facing SWING schedules south door thud");
+              "champion-facing SWING schedules canonical thud at party square");
     ASSERT_EQ((squareData[(1 * 3) + 2] & 0x07), 4,
               "F0232 door destruction remains scheduled before dispatch");
 
@@ -959,7 +963,7 @@ static void test_closed_door_receipt_rejects_unrelated_thuds(void)
             memset(&old,0,sizeof(old)); old.kind=TIMELINE_EVENT_PLAY_SOUND;
             old.fireAtTick=57u+(unsigned)i; old.mapX=1; old.mapY=2;
             old.aux0=DM1_SND_WOODEN_THUD;
-            if(kind!=3) { old.aux2=DM1_EVENT_PLAY_SOUND; old.aux4=70; }
+            if(kind!=3) { old.aux2=DM1_EVENT_PLAY_SOUND; old.aux4=10; }
             ASSERT_EQ(F0721_TIMELINE_Schedule_Compat(&state.world.timeline,&old),1,
                       "unrelated future thuds enter native sorted queue");
         }
@@ -991,7 +995,7 @@ static void test_closed_door_receipt_rejects_unrelated_thuds(void)
             const struct TimelineEvent_Compat* e=&state.world.timeline.events[i];
             destruction+=e->kind==TIMELINE_EVENT_DOOR_DESTRUCTION;
             newThuds+=e->kind==TIMELINE_EVENT_PLAY_SOUND && e->fireAtTick==18 &&
-                e->aux0==DM1_SND_WOODEN_THUD && e->aux2==DM1_EVENT_PLAY_SOUND && e->aux4==70;
+                e->aux0==DM1_SND_WOODEN_THUD && e->aux2==DM1_EVENT_PLAY_SOUND && e->aux4==10;
             oldThuds+=e->kind==TIMELINE_EVENT_PLAY_SOUND && e->fireAtTick>=57;
         }
         ASSERT_EQ(destruction,0,"unbreakable/iron door and empty front create no C02");

@@ -1,3 +1,51 @@
+## PC34 source sounds and native CM2 attack entry (2026-12-12)
+
+Delayed metallic/wooden thuds now carry source C20 priorities 11/10. Off-party
+requests return before allocation; same-map distance does not suppress the
+EVENT. F0407 requests combat and delayed wood at the party square while C02
+still targets the champion-facing door. Compact canonical sound sorting is
+corrected without changing native MEDIA707 physical-slot ordering. Native
+full-pool failures retain effects already performed at the source boundary.
+
+Native C29–C31 admission reads raw C04 byte 5 as an ACTIVE source slot, checks
+its unique owner/history and validates the actual popped EVENT/payload. Invalid
+ownership stops before RNG or later dispatch; off-party and empty-square
+source ignores remain skips. The separate compact API keeps packed-cell
+semantics. The native shared handler can traverse a valid sparse SFT chain
+beyond 64 entries. Archenemy GameWon ignore precedes ACTIVE/history validation, matching source ordering;
+ordinary creatures retain full owner checks. Same-object normal and sanitizer
+dispatch controls fail with the prior helper and pass with this correction. The
+winning World is declared after a real paid-impact C30 producer, not a
+naturally replayed FUSE victory.
+
+For non-Chaos WANDER/APPROACH reactions whose first reaction roll is zero,
+a bounded F0209 path now follows source movement tests until the party blocks
+movement. It performs F0181 cleanup and descending F0205/F0179/F0208
+attack-entry publication. Preview copies RNG; actual per-slot
+failure preserves its completed prefix. GROUP.Direction and raw ACTIVE-slot
+alias remain independent. Other semantic/terrain branches keep their existing
+fallback and remain open. Normal and sanitizer pressure components verify four
+quarter-size Skeletons with a full queue: two per-creature events publish,
+then the third publication fails after its direction/aspect/RNG changes,
+leaving the final creature untouched. Two/three-resident success controls
+start with a real resident on the incoming projectile cell. A NOT_SELECTED
+input-classifier check does not verify the legacy fallback's behavior.
+
+Actual paid-cast/action component tests pass with ASan/UBSan and matching normal
+builds, including partial death, off-party and full-heap source prefixes. The
+same test objects distinguish published behavior from the correction. All
+37 selected registered normal tests pass against the final libraries, including
+the source-corrected SWING sound assertion. One older compact C37 test is
+excluded after exact public-baseline and candidate controls produced identical
+failures. It remains open; this is not a full-suite pass. That older fixture lacks a proven
+APPROACH target and puts the party on a wall, so mandatory south movement is
+not a source invariant. Local in-memory decoding verifies all 35 rows in the English PC34 program
+sound table against source constants. The compact original-data HoC recruitment,
+bones pickup and Vi altar input route also passes locally in 4.73 seconds with
+its unchanged gameplay log. SDL dummy video/audio verifies transport, not
+physical presentation. These are bounded port corrections, not native
+startup or a fresh complete DM1 campaign. ReDMCSB already contains the behavior.
+
 ## Paid PC34 projectile birth (2026-12-12)
 
 Paid Lo/Mon Ful Ir now reaches source F0212 instead of asking the flight

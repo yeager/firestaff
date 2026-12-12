@@ -67464,3 +67464,72 @@ if(BUILD_TESTING)
         TIMEOUT 120 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
         LABELS "dm1;pc34;native;compact;source-producer;synthetic")
 endif()
+
+if(BUILD_TESTING)
+    add_executable(test_dm1_native_delayed_thud_pc34_compat
+        tests/test_dm1_native_delayed_thud_pc34_compat.c)
+    target_link_libraries(test_dm1_native_delayed_thud_pc34_compat PRIVATE firestaff_m11 firestaff_m12)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm1_native_delayed_thud_pc34_compat PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME dm1_native_delayed_thud_pc34_compat COMMAND test_dm1_native_delayed_thud_pc34_compat)
+    set_tests_properties(dm1_native_delayed_thud_pc34_compat PROPERTIES
+        TIMEOUT 180 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;native;compact;source-sound;synthetic")
+endif()
+
+if(BUILD_TESTING)
+    add_executable(test_dm1_native_c30_active_alias_pc34_compat
+        tests/test_dm1_native_c30_active_alias_pc34_compat.c)
+    target_link_libraries(test_dm1_native_c30_active_alias_pc34_compat PRIVATE firestaff_m11 firestaff_m12)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm1_native_c30_active_alias_pc34_compat PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME dm1_native_c30_active_alias_pc34_compat COMMAND test_dm1_native_c30_active_alias_pc34_compat)
+    set_tests_properties(dm1_native_c30_active_alias_pc34_compat PROPERTIES
+        TIMEOUT 180 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;native;admission;synthetic")
+endif()
+
+# Standalone assert-backed M11 F0407/C04 receipt regression. Keep assertions
+# enabled in Release so UI calls inside assert are actually executed.
+if(BUILD_TESTING)
+    add_executable(test_dm1_v1_f0407_c04_receipt_pc34_compat
+        tests/test_dm1_v1_f0407_c04_receipt_pc34_compat.c)
+    target_link_libraries(test_dm1_v1_f0407_c04_receipt_pc34_compat PRIVATE firestaff_m11 firestaff_m12)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm1_v1_f0407_c04_receipt_pc34_compat PRIVATE -Wall -Wextra -Werror -O2 -UNDEBUG)
+    elseif(MSVC)
+        target_compile_options(test_dm1_v1_f0407_c04_receipt_pc34_compat PRIVATE /W4 /WX /O2 /UNDEBUG)
+    endif()
+    add_test(NAME dm1_v1_f0407_c04_receipt_pc34_compat COMMAND test_dm1_v1_f0407_c04_receipt_pc34_compat)
+    set_tests_properties(dm1_v1_f0407_c04_receipt_pc34_compat PROPERTIES
+        TIMEOUT 60 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;compact;source-sound;action;synthetic")
+endif()
+
+if(BUILD_TESTING)
+    add_executable(test_dm1_native_cm2_fanout_pressure_pc34_compat
+        tests/test_dm1_native_cm2_fanout_pressure_pc34_compat.c)
+    target_link_libraries(test_dm1_native_cm2_fanout_pressure_pc34_compat PRIVATE firestaff_m11 firestaff_m12)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm1_native_cm2_fanout_pressure_pc34_compat PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME dm1_native_cm2_fanout_pressure_pc34_compat COMMAND test_dm1_native_cm2_fanout_pressure_pc34_compat)
+    set_tests_properties(dm1_native_cm2_fanout_pressure_pc34_compat PROPERTIES
+        TIMEOUT 180 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;native;source-fanout;synthetic")
+endif()
+
+if(BUILD_TESTING)
+    add_executable(test_dm1_native_gamewon_early_guard_pc34_compat
+        tests/test_dm1_native_gamewon_early_guard_pc34_compat.c)
+    target_link_libraries(test_dm1_native_gamewon_early_guard_pc34_compat PRIVATE firestaff_m11 firestaff_m12)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm1_native_gamewon_early_guard_pc34_compat PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME dm1_native_gamewon_early_guard_pc34_compat COMMAND test_dm1_native_gamewon_early_guard_pc34_compat)
+    set_tests_properties(dm1_native_gamewon_early_guard_pc34_compat PROPERTIES
+        TIMEOUT 180 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;native;source-guard;synthetic")
+endif()

@@ -1055,6 +1055,12 @@ int F0884_ORCH_ApplySourceFrameCommandWithSourceMeleePc34_Compat(
     struct GameWorld_Compat* world, const struct TickInput_Compat* input,
     struct TickResult_Compat* result, const DM1SourceMeleeCommandContextPc34* context);
 
+/* Optional source sound/runtime owner; old APIs above explicitly pass NULL. */
+int F0884_ORCH_ApplySourceFrameCommandWithSourceMeleeAndRuntimePc34_Compat(
+    struct GameWorld_Compat* world, const struct TickInput_Compat* input,
+    struct TickResult_Compat* result, const DM1SourceMeleeCommandContextPc34* context,
+    const DM1RuntimeContext_Compat* runtimeContext);
+
 int F0888_ORCH_ApplyPlayerInput_Compat(
     struct GameWorld_Compat* world,
     const struct TickInput_Compat* input,

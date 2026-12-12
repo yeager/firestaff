@@ -8,6 +8,16 @@
 #include <assert.h>
 #include <string.h>
 
+/* These M10 entry points are deliberately declared only in this test.
+ * M11 has private wrappers with the same names, so they cannot be added
+ * to a shared public header without changing those wrappers. */
+extern void DM1_V1_F0407_ClearRemovedChampionActionReceiptsPc34Compat(
+    struct GameWorld_Compat* world, int championIndex);
+extern int DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
+    struct GameWorld_Compat* world, int championIndex, int ticks);
+extern int DM1_V1_F0407_MarkPendingThrowActionHandPc34Compat(
+    struct GameWorld_Compat* world, int championIndex);
+
 static unsigned short make_thing(int type, int index)
 {
     return (unsigned short)(((type & 0x0f) << 10) | (index & 0x03ff));
@@ -29,6 +39,9 @@ int main(void)
     struct DungeonDoor_Compat doors[1];
     unsigned char squareData[9];
     unsigned short squareFirstThings[1];
+    unsigned short columns[3] = {0, 0, 1};
+    unsigned char rawWeapons[4];
+    unsigned char rawDoors[4];
     unsigned char actions[3];
     int swingRow = -1;
     (void)swingRow;
@@ -48,6 +61,9 @@ int main(void)
     struct ChampionState_Compat reRecruitedChampion;
     struct TimelineEvent_Compat forgedOwnerC04;
     struct TimelineEvent_Compat movedOwnerC04;
+    struct TimelineEvent_Compat genuineC20;
+    uint32_t commandTick;
+    int sawSouthDoor = 0;
 
     memset(&state, 0, sizeof(state));
     memset(&dungeon, 0, sizeof(dungeon));
@@ -59,8 +75,65 @@ int main(void)
     memset(squareData, 0, sizeof(squareData));
     memset(squareFirstThings, 0, sizeof(squareFirstThings));
     M11_GameView_Init(&state);
+    /* Declared compact I34E component: no media/native-boot claim. */
+    state.sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
+    strcpy(state.sourceId, "dm1");
+    strcpy(state.bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e");
+    dungeon.loaded = 1;
+    dungeon.header.mapCount = 1;
+    dungeon.header.squareFirstThingCount = 1;
+    dungeon.header.thingCounts[THING_TYPE_DOOR] = 1;
+    dungeon.header.thingCounts[THING_TYPE_WEAPON] = 1;
+    dungeon.columnsCumulativeSquareFirstThingCount = columns;
+    dungeon.dungeonColumnCount = 3;
+    dungeon.maps = maps;
+    dungeon.tiles = tiles;
+    dungeon.tilesLoaded = 1;
+    maps[0].width = 3;
+    maps[0].height = 3;
+    maps[0].doorSet0 = 1;
+    tiles[0].squareData = squareData;
+    tiles[0].squareCount = 9;
+    for (i = 0; i < 9; ++i)
+        squareData[i] = square_for_test(DUNGEON_ELEMENT_CORRIDOR, 0);
+    squareData[(1 * 3) + 2] = square_for_test(
+        DUNGEON_ELEMENT_DOOR, DUNGEON_SQUARE_MASK_THING_LIST | 4);
+    squareFirstThings[0] = make_thing(THING_TYPE_DOOR, 0);
+    weapons[0].next = THING_ENDOFLIST;
+    weapons[0].type = 2; /* ActionSet 5 includes SWING. */
+    /* MEDIA016 raw Next/Type; the inventory weapon is not a floor owner. */
+    rawWeapons[0] = 0xfe;
+    rawWeapons[1] = 0xff;
+    rawWeapons[2] = 2;
+    rawWeapons[3] = 0;
+    rawDoors[0] = 0xfe;
+    rawDoors[1] = 0xff;
+    rawDoors[2] = 0;
+    rawDoors[3] = 1; /* MeleeDestructible bit8, matching typed row. */
+    doors[0].next = THING_ENDOFLIST;
+    doors[0].type = 0;
+    doors[0].meleeDestructible = 1;
+    things.loaded = 1;
+    things.squareFirstThings = squareFirstThings;
+    things.squareFirstThingCount = 1;
+    things.weapons = weapons;
+    things.weaponCount = things.thingCounts[THING_TYPE_WEAPON] = 1;
+    things.rawThingData[THING_TYPE_WEAPON] = rawWeapons;
+    things.doors = doors;
+    things.doorCount = things.thingCounts[THING_TYPE_DOOR] = 1;
+    things.rawThingData[THING_TYPE_DOOR] = rawDoors;
+    state.world.dungeon = &dungeon;
+    state.world.things = &things;
+    assert(F0881_WORLD_InitDefault_Compat(&state.world, 1));
+    assert(state.world.dungeon == &dungeon && state.world.things == &things);
+    assert(F0720_TIMELINE_Init_Compat(&state.world.timeline, 7u));
     state.active = 1;
     state.world.gameTick = 7u;
+    for (int c = 0; c < CHAMPION_MAX_PARTY; ++c) {
+        state.world.party.champions[c].present = 0;
+        for (int slot = 0; slot < CHAMPION_SLOT_COUNT; ++slot)
+            state.world.party.champions[c].inventory[slot] = THING_NONE;
+    }
     state.world.party.championCount = 1;
     state.world.party.mapIndex = 0;
     state.world.partyMapIndex = 0;
@@ -91,31 +164,9 @@ int main(void)
     state.world.lifecycle.champions[0]
         .skills20[DM1_SKILL_IDX_SWING].experience = 500;
 
-    dungeon.header.mapCount = 1;
-    dungeon.maps = maps;
-    dungeon.tiles = tiles;
-    dungeon.tilesLoaded = 1;
-    maps[0].width = 3;
-    maps[0].height = 3;
-    maps[0].doorSet0 = 1;
-    tiles[0].squareData = squareData;
-    tiles[0].squareCount = 9;
-    squareData[(1 * 3) + 2] = square_for_test(
-        DUNGEON_ELEMENT_DOOR, DUNGEON_SQUARE_MASK_THING_LIST | 4);
-    squareFirstThings[0] = make_thing(THING_TYPE_DOOR, 0);
-    weapons[0].type = 2; /* ActionSet 5 includes SWING. */
-    doors[0].next = THING_ENDOFLIST;
-    doors[0].type = 0;
-    doors[0].meleeDestructible = 1;
-    things.loaded = 1;
-    things.squareFirstThings = squareFirstThings;
-    things.squareFirstThingCount = 1;
-    things.weapons = weapons;
-    things.weaponCount = 1;
-    things.doors = doors;
-    things.doorCount = 1;
-    state.world.dungeon = &dungeon;
-    state.world.things = &things;
+    assert(state.world.timeline.nowTick == state.world.gameTick);
+    memset(&genuineC20, 0, sizeof(genuineC20));
+    commandTick = state.world.gameTick;
 
     assert(M11_GameView_SetActingChampion(&state, 0) == 1);
     assert(M11_GameView_GetActingActionIndices(&state, actions) == 1);
@@ -132,15 +183,21 @@ int main(void)
         const struct TimelineEvent_Compat *event =
             &state.world.timeline.events[i];
         if (event->kind == TIMELINE_EVENT_PLAY_SOUND &&
-            event->mapIndex == 0 && event->mapX == 1 && event->mapY == 2 &&
-            event->fireAtTick == 8u) {
+            event->mapIndex == 0 && event->mapX == 1 && event->mapY == 1 &&
+            event->fireAtTick == commandTick + 1u) {
             assert(event->aux0 == DM1_SND_WOODEN_THUD);
-            assert(event->aux1 == 0);
+            assert(event->aux1 == DM1_SND_WOODEN_THUD);
             assert(event->aux2 == DM1_EVENT_PLAY_SOUND);
-            assert(event->aux3 == 0);
-            assert(event->aux4 == 70);
+            assert(event->aux3 == DM1_ATARI_C20_RECEIPT);
+            assert(event->aux4 == 10);
             assert(event->cell == 0);
+            genuineC20 = *event;
             sawNativeC20 = 1;
+        }
+        if (event->kind == TIMELINE_EVENT_DOOR_DESTRUCTION) {
+            assert(event->mapIndex == 0 && event->mapX == 1 && event->mapY == 2);
+            assert(event->fireAtTick == commandTick + 2u);
+            sawSouthDoor = 1;
         }
         if (event->kind == TIMELINE_EVENT_ENABLE_CHAMPION_ACTION &&
             event->aux0 == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
@@ -151,9 +208,15 @@ int main(void)
         }
     }
     assert(sawNativeC20 == 1);
-    assert(sawHistoricC11 == 1);
-    assert(historicC11FireAtTick > state.world.gameTick);
-    assert(state.actionDisabledTicks[0] == 6u);
+    assert(sawHistoricC11 == 1 && sawSouthDoor == 1);
+    /* MENU.C F0407:1312 disable6 is committed at command time T;
+     * CHAMPION.C F0330:2233-2255 schedules T+6. F0391 TRUE closes
+     * one source phase, so the returned UI mirror has five ticks left. */
+    assert(historicC11FireAtTick == commandTick + 6u);
+    assert(state.world.gameTick == commandTick + 1u);
+    /* The compact queue keeps its last dispatch clock here; only native
+     * End advances that mirror. Recovery uses authoritative World time. */
+    assert(state.actionDisabledTicks[0] == historicC11FireAtTick - state.world.gameTick);
     /* MENU.C F0407:1312-1317 and :1620-1622 create this C04/C11 pair from
      * one valid action.  SOUND.C F0064 stores C04 as location/sound only,
      * while CHAMPION.C F0330 stores the champion in C11 Priority.  Losing
@@ -162,15 +225,11 @@ int main(void)
      * real F0643 party-slot rollback rather than mutating count directly. */
     /* A second C04 due beside C11 cannot carry a champion owner: C20's
      * aux4 is SOUND_DATA.Priority.  This forged receipt substitutes owner
-     * zero for F0407's source priority 70, and must be consumed silently. */
-    memset(&forgedOwnerC04, 0, sizeof(forgedOwnerC04));
-    forgedOwnerC04.kind = TIMELINE_EVENT_PLAY_SOUND;
+     * zero for F0407's source priority10, and must be consumed silently. */
+    /* Explicit malformed timer control copied from the real C20: only
+     * its claimed champion-owner priority is invalid, not its carrier. */
+    forgedOwnerC04 = genuineC20;
     forgedOwnerC04.fireAtTick = historicC11FireAtTick;
-    forgedOwnerC04.mapIndex = state.world.party.mapIndex;
-    forgedOwnerC04.mapX = 1;
-    forgedOwnerC04.mapY = 2;
-    forgedOwnerC04.aux0 = DM1_SND_WOODEN_THUD;
-    forgedOwnerC04.aux2 = DM1_EVENT_PLAY_SOUND;
     forgedOwnerC04.aux4 = 0; /* Claimed C11 owner, not C20 sound priority. */
     assert(F0721_TIMELINE_Schedule_Compat(
                &state.world.timeline, &forgedOwnerC04) == 1);
@@ -218,6 +277,8 @@ int main(void)
     state.world.party.championCount = 1;
     state.world.party.activeChampionIndex = 0;
     memset(&dispatchResult, 0, sizeof(dispatchResult));
+    assert(F0724_TIMELINE_Tick_Compat(&state.world.timeline,
+               historicC11FireAtTick + 1u - state.world.timeline.nowTick));
     state.world.gameTick = historicC11FireAtTick + 1u;
     assert(F0887_ORCH_DispatchTimelineEvents_Compat(
                &state.world, &dispatchResult) == 3);
@@ -227,7 +288,7 @@ int main(void)
             &dispatchResult.emissions[i];
         if (emission->kind == EMIT_SOUND_REQUEST &&
             emission->payload[0] == DM1_SND_WOODEN_THUD &&
-            emission->payload[1] == 1 && emission->payload[2] == 2 &&
+            emission->payload[1] == 1 && emission->payload[2] == 1 &&
             emission->payload[3] == 0) {
             sawSoundAfterStaleC11 = 1;
         }
@@ -281,19 +342,15 @@ int main(void)
         (int)state.world.gameTick + 1;
     assert(DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
                &state.world, 0, 1) == 1);
-    memset(&movedOwnerC04, 0, sizeof(movedOwnerC04));
-    movedOwnerC04.kind = TIMELINE_EVENT_PLAY_SOUND;
+    /* Positive timer control uses the first genuinely published C20,
+     * retaining exact source index/carrier/priority independently of cells. */
+    movedOwnerC04 = genuineC20;
     movedOwnerC04.fireAtTick = state.world.gameTick + 1u;
-    movedOwnerC04.mapIndex = state.world.party.mapIndex;
-    movedOwnerC04.mapX = 1;
-    movedOwnerC04.mapY = 2;
-    movedOwnerC04.aux0 = DM1_SND_WOODEN_THUD;
-    movedOwnerC04.aux2 = DM1_EVENT_PLAY_SOUND;
-    movedOwnerC04.aux4 = 70;
     assert(F0721_TIMELINE_Schedule_Compat(
                &state.world.timeline, &movedOwnerC04) == 1);
     state.world.party.champions[0].cell = 1;
     state.world.party.champions[1].cell = 0;
+    assert(F0724_TIMELINE_Tick_Compat(&state.world.timeline, 1u));
     state.world.gameTick++;
     memset(&dispatchResult, 0, sizeof(dispatchResult));
     assert(F0887_ORCH_DispatchTimelineEvents_Compat(
@@ -308,7 +365,7 @@ int main(void)
         }
         if (emission->kind == EMIT_SOUND_REQUEST &&
             emission->payload[0] == DM1_SND_WOODEN_THUD &&
-            emission->payload[1] == 1 && emission->payload[2] == 2 &&
+            emission->payload[1] == 1 && emission->payload[2] == 1 &&
             emission->payload[3] == 0) {
             sawSoundAfterPartyCellMove = 1;
         }
@@ -319,5 +376,6 @@ int main(void)
     assert(state.world.party.champions[1].cell == 0);
     assert(state.world.projectiles.entries[0].ownerIndex == 0);
     assert(state.world.timeline.count == 0);
+    M11_GameView_Shutdown(&state);
     return 0;
 }

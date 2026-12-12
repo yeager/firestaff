@@ -39,6 +39,22 @@ int dm1_v1_group_los_direction_admit_f0227_f0228_pc34(
     const DM1_GroupLosDirectionAdmissionInputPc34 *input,
     DM1_GroupLosDirectionAdmissionReceiptPc34 *outReceipt);
 
+/* Native source C04 byte5 is ACTIVE_GROUP index, not packed cells.
+ * Borrowed, read-only popped EVENT/payload; no World/queue/RNG mutation. */
+struct GameWorld_Compat;
+struct DM1_Event_V1;
+enum DM1NativeGroupLosAdmissionPc34 {
+    DM1_NATIVE_GROUP_LOS_INVALID = 0,
+    DM1_NATIVE_GROUP_LOS_VALID = 1,
+    DM1_NATIVE_GROUP_LOS_LEGIT_SOURCE_IGNORE = 2
+};
+enum DM1NativeGroupLosAdmissionPc34
+dm1_v1_group_los_direction_admit_native_f0227_f0228_pc34(
+    const struct GameWorld_Compat* world,
+    const struct DM1_Event_V1* source,
+    const struct TimelineEvent_Compat* payload,
+    DM1_GroupLosDirectionAdmissionReceiptPc34* outReceipt);
+
 #ifdef __cplusplus
 }
 #endif

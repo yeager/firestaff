@@ -1,3 +1,20 @@
+## Source CM2 and regression follow-up (2026-12-12)
+
+Extend the bounded native first reaction roll of zero blocked-party slice to the remaining
+F0209 semantic/terrain branches using independent source RNG/heap oracles.
+Preserve genuine partial publication on full native capacity. Verify unchanged
+NOT_SELECTED fallback behavior separately; selection does not prove that the
+legacy fallback itself matches original AI. Complete ordinary native startup
+and F0183/F0195 raw ACTIVE projection before claiming a native campaign.
+
+The existing compact packed-directions C37 test fails identically on public2445
+and the corrected candidate. Its inherited target(-1,-1), party-on-wall setup
+and assumption that the only exit must be taken do not prove the required south
+move. Keep the issue open. Build a coherent PREINPUT APPROACH target and valid
+party tile, then derive F0200/F0228/F0202/RNG and movement results independently,
+including a rejected fourth-candidate case. Do not copy current coordinates
+into the expected result or force exhaustive exit search into the runtime.
+
 ## Paid projectile follow-up (2026-12-12)
 
 Paid PC34 C2 birth and the source-full/no-eligible NoBirth case have normal
