@@ -15,6 +15,7 @@
 #include "firestaff_version.h"
 #include "menu_hit_m12.h"
 #include "m11_game_view.h"
+#include "m11_dm1_cli_source_ui_wait.h"
 #include "nexus_v1_engine.h"
 #include "nexus_v1_hud_hit_rects.h"
 #include "dm1_entrance_m11.h"
@@ -4528,6 +4529,7 @@ static M12_MenuInput m11_next_script_input(const char** cursor,
                                           int* outWaitForDm2Title,
                                           int* outWaitForDm2Menu,
                                           int* outWaitForDm2Preselection,
+                                          M11_Dm1CliSourceWait* outSourceWait,
                                           const M11_GameViewState* gameView,
                                           int debug);
 static M12_MenuInput m11_map_script_token(const char* token, size_t len);
@@ -12091,22 +12093,30 @@ static int m11_csb_sdl_key_to_menu_input(int key, int ctrlDown, M12_MenuInput* o
     return CSB_V1_KeyboardCommandToMenuInputPc34Compat(csbKey, ctrlDown, outInput);
 }
 
+static M12_MenuInput m11_physical_escape_input(const M11_GameViewState *gameView)
+{
+    /* Host overlays own Escape independently of the source lists. Rename
+     * editing is consumed by its existing owner before this translation. */
+    if(gameView && (gameView->graphicsPopupActive||gameView->dialogOverlayActive||
+        gameView->gameWon||gameView->world.gameWon||gameView->partyDead||gameView->world.partyDead||
+        gameView->dm1Pc34F0446Phase))return M12_MENU_INPUT_BACK;
+    return gameView && (gameView->dm1IigsActive ||
+        M11_GameView_UsesDm1SourceCommandQueue(gameView))
+        ?M12_MENU_INPUT_FREEZE_TOGGLE:M12_MENU_INPUT_BACK;
+}
+
 /* ReDMCSB COMMAND.C:579-610, MEDIA707_I34E/I34M.  Keep the original
  * interface keys ahead of Firestaff-only shortcuts in the live host route. */
 static int m11_dm1_sdl_key_to_menu_input(int key, int ctrlDown, int shiftDown,
-                                         int dm1IigsActive,
+                                         const M11_GameViewState *gameView,
                                          M12_MenuInput* outInput) {
     if (!outInput) {
         return 0;
     }
     if (key == SDLK_ESCAPE) {
-        if (dm1IigsActive) {
-            *outInput = M12_MENU_INPUT_FREEZE_TOGGLE;
-            return 1;
-        }
-        /* DM1 uses Escape for the LOADSAVE.C return/quit route.  C147/C148
-         * freeze belongs to CSB and Apple IIGS, not the PC34 quit route. */
-        *outInput = M12_MENU_INPUT_BACK;
+        /* I34E G0458/G0460 use147 and G0461 uses148. Other unbound
+         * routes retain their existing BACK adaptation. */
+        *outInput = m11_physical_escape_input(gameView);
         return 1;
     }
 #if SDL_VERSION_ATLEAST(3, 0, 0)
@@ -12453,8 +12463,7 @@ static M12_MenuInput m11_boot_probe_key_input(const M11_GameViewState* gameView,
         case SDLK_S: return M12_MENU_INPUT_DOWN;
         case SDLK_RETURN:
         case SDLK_KP_ENTER: return M12_MENU_INPUT_ACCEPT;
-        case SDLK_ESCAPE: return gameView && gameView->dm1IigsActive
-            ? M12_MENU_INPUT_FREEZE_TOGGLE : M12_MENU_INPUT_BACK;
+        case SDLK_ESCAPE: return m11_physical_escape_input(gameView);
         case SDLK_SPACE: return M12_MENU_INPUT_ACTION;
         case SDLK_TAB: return M12_MENU_INPUT_CYCLE_CHAMPION;
         case SDLK_R: return gameView && gameView->active ? M12_MENU_INPUT_REST_TOGGLE : M12_MENU_INPUT_NONE;
@@ -12911,6 +12920,23 @@ static M12_MenuInput m11_held_motion_input_from_keyboard(M11_GameViewState* game
     return M12_MENU_INPUT_NONE;
 }
 
+/* Normal-runtime only: reject malformed source waits before SDL startup.
+ * Boot-probe keeps its old validator and rejects unsupported wait tokens. */
+static int m11_script_source_wait_arguments_valid(const char *script)
+{
+    const char *cursor=script;
+    while(cursor&&*cursor){
+        const char *token=NULL;size_t len=0;
+        M11_Dm1CliSourceWait wait;
+        if(!m11_script_next_token(&cursor,&token,&len))break;
+        if(M11_Dm1CliSourceWait_Parse(token,len,&wait)<0){
+            fprintf(stderr,"firestaff: invalid source UI wait token '%.*s'\n",(int)len,token);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static M12_MenuInput m11_next_script_input(const char** cursor,
                                           int* outWaitFrames,
                                           int* outWaitForRuntime,
@@ -12918,6 +12944,7 @@ static M12_MenuInput m11_next_script_input(const char** cursor,
                                           int* outWaitForDm2Title,
                                           int* outWaitForDm2Menu,
                                           int* outWaitForDm2Preselection,
+                                          M11_Dm1CliSourceWait* outSourceWait,
                                           const M11_GameViewState* gameView,
                                           int debug) {
     const char* start;
@@ -12925,6 +12952,7 @@ static M12_MenuInput m11_next_script_input(const char** cursor,
     if (outWaitFrames) {
         *outWaitFrames = 0;
     }
+    if(outSourceWait)memset(outSourceWait,0,sizeof(*outSourceWait));
     if (outWaitForRuntime) {
         *outWaitForRuntime = 0;
     }
@@ -12954,6 +12982,14 @@ static M12_MenuInput m11_next_script_input(const char** cursor,
     end = start;
     while (*end != '\0' && *end != ',') {
         ++end;
+    }
+    {
+        M11_Dm1CliSourceWait wait;
+        if(M11_Dm1CliSourceWait_Parse(start,(size_t)(end-start),&wait)==1){
+            /* The cursor remains on this token, even when it is last. */
+            if(outSourceWait)*outSourceWait=wait;
+            return M12_MENU_INPUT_NONE;
+        }
     }
     *cursor = end;
     if ((size_t)(end - start) == sizeof("wait-game-runtime") - 1U &&
@@ -13990,7 +14026,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                             (int)ev.key.key,
                             (ev.key.mod & SDL_KMOD_CTRL) != 0,
                             (ev.key.mod & SDL_KMOD_SHIFT) != 0,
-                            gameView->dm1IigsActive,
+                            gameView,
                             &mappedInput)) {
                         return mappedInput;
                     }
@@ -14091,7 +14127,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                 case SDLK_KP_ENTER:
                     return M12_MENU_INPUT_ACCEPT;
                 case SDLK_ESCAPE:
-                    return M12_MENU_INPUT_BACK;
+                    return m11_physical_escape_input(gameView);
                 case SDLK_SPACE:
                     return M12_MENU_INPUT_ACTION;
                 case SDLK_TAB:
@@ -14764,7 +14800,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                             (int)ev.key.keysym.sym,
                             (ev.key.keysym.mod & KMOD_CTRL) != 0,
                             (ev.key.keysym.mod & KMOD_SHIFT) != 0,
-                            gameView->dm1IigsActive,
+                            gameView,
                             &mappedInput)) {
                         return mappedInput;
                     }
@@ -14847,7 +14883,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                 case SDLK_KP_ENTER:
                     return M12_MENU_INPUT_ACCEPT;
                 case SDLK_ESCAPE:
-                    return M12_MENU_INPUT_BACK;
+                    return m11_physical_escape_input(gameView);
                 case SDLK_SPACE:
                     return M12_MENU_INPUT_ACTION;
                 case SDLK_TAB:
@@ -15040,6 +15076,8 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                 "firestaff: CSB has no original DOS/PC release; use --platform amiga, atari-st, or fm-towns\n");
         return 2;
     }
+    if(!runtimeOptions.bootProbe &&
+       !m11_script_source_wait_arguments_valid(runtimeOptions.script))return 5;
     if (runtimeOptions.bootProbe) {
         char invalidToken[64];
         int invalidCount = M11_BootProbeScript_Validate(runtimeOptions.script,
@@ -15094,6 +15132,8 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
     int scriptWaitForDm2Title = 0;
     int scriptWaitForDm2Menu = 0;
     int scriptWaitForDm2Preselection = 0;
+    M11_Dm1CliSourceWait scriptSourceWait={0};
+    M11_Dm1SourceUiWaitState scriptLastPresented={0};
     unsigned char* launcherFramebuffer = NULL;
     unsigned char* modernRgba = NULL;
     int useModern = 0;
@@ -15457,6 +15497,8 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
         gameView.fpsOverlayEnabled = 1;
     }
     DM1_V1_PendingMotionQueue_InitPc34Compat(&pendingDm1V1MotionQueue);
+    M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,
+        DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue));
     M12_GamepadMap_SetDefaults(&gamepadMap);
     (void)M12_GamepadMap_Load(&gamepadMap);
     gamepadConfiguredEnabled = gamepadMap.enabled ? 1 : 0;
@@ -16172,6 +16214,17 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
 #else
         const Uint32 loopStartMs = (Uint32)SDL_GetTicks();
 #endif
+        if(!gameView.active)memset(&scriptLastPresented,0,sizeof(scriptLastPresented));
+        /* F0444's actual authenticated wait entry discarded old gameplay
+         * input. Mirror that boundary for the older host-only FIFO too,
+         * before it could be mistaken for a fresh raw any-input event. */
+        if(gameView.dm1SourceF0444InputStage!=M11_DM1_F0444_INPUT_BEFORE_WAIT &&
+           DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue))
+            DM1_V1_PendingMotionQueue_ClearPc34Compat(&pendingDm1V1MotionQueue);
+        /* Mirror old host ownership before the event pump can open or
+         * mutate presentation UI. This does not select a source consumer. */
+        M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,
+            DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue));
         gameView.debugMovementTraceEnabled = o->debug;
         double perfLoopDrawMs = 0.0;
         Uint64 perfLoopDrawCount = 0;
@@ -16179,6 +16232,9 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
         M12_MenuInput input = M12_MENU_INPUT_NONE;
         M11_GameInputResult pointerResult = M11_GAME_INPUT_IGNORED;
         uint32_t tickBeforeEvents = gameView.world.gameTick;
+        int dm1OriginalFrozenBeforeInput = M11_GameView_Dm1OriginalFrozen(&gameView);
+        int dm1SourceSaveModalBeforeInput=M11_GameView_UsesDm1SourceCommandQueue(&gameView) &&
+            gameView.dialogOverlayActive && gameView.dm1SaveDiskMenuStage!=0;
         uint32_t tickBeforeInput = gameView.world.gameTick;
         int theronTickBeforeInput = gameView.theronState.tick_count;
         const uint32_t perfTickBefore = o->debug
@@ -16225,6 +16281,8 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                 foodClockLastMs = (uint32_t)lastLoopTick;
                 idleAccumulatorMs = 0;
                 DM1_V1_PendingMotionQueue_ClearPc34Compat(&pendingDm1V1MotionQueue);
+                M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,
+                    DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue));
             }
         }
         now = SDL_GetTicks();
@@ -16248,6 +16306,9 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
              * synchronous waits. Keep pumping host events, but discard
              * simulation debt including the command's completion slice. */
             if (M11_GameView_IsPaused(&gameView) || gameView.dm1IigsFrozen ||
+                M11_GameView_Dm1OriginalFrozen(&gameView) ||
+                (M11_GameView_UsesDm1SourceCommandQueue(&gameView) &&
+                 gameView.dialogOverlayActive && gameView.dm1SaveDiskMenuStage!=0) ||
                 foodCommandWasPending || gameView.v1FoodCommandPending)
                 idleAccumulatorMs = 0;
             else
@@ -16307,6 +16368,18 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
         }
         lastLoopTick = now;
 
+        if(scriptSourceWait.kind!=M11_DM1_CLI_WAIT_NONE){
+            M11_Dm1SourceUiWaitState current;
+            (void)M11_GameView_ReadDm1SourceUiWaitState(&gameView,&current);
+            int kind=scriptSourceWait.kind;
+            if(M11_Dm1CliSourceWait_Poll(&scriptSourceWait,&current,
+                &scriptLastPresented,&scriptCursor)&&o->debug){
+                fprintf(stderr,"firestaff: script-source-ui-ready kind=%d map=%d pose=%d,%d,d%d GT%u champions=%d candidatePanel=%d candidateOrdinal=%d candidatePartyIndex=%d\n",
+                    kind,current.map,current.x,current.y,current.direction,current.tick,
+                    gameView.world.party.championCount,gameView.candidateMirrorPanelActive,
+                    current.candidateOrdinal,current.candidatePartyIndex);
+            }
+        }
         if (scriptWaitForScan && !menuState.deferredScanActive) {
             scriptWaitForScan = 0;
         }
@@ -16341,7 +16414,9 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                 scriptWaitForRuntime = 0;
             }
         }
-        if (scriptWaitForRuntime) {
+        if(scriptSourceWait.kind!=M11_DM1_CLI_WAIT_NONE){
+            input=M12_MENU_INPUT_NONE;
+        } else if (scriptWaitForRuntime) {
             input = M12_MENU_INPUT_NONE;
         } else if (scriptWaitForScan) {
             input = M12_MENU_INPUT_NONE;
@@ -16360,6 +16435,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             int waitForDm2Title = 0;
             int waitForDm2Menu = 0;
             int waitForDm2Preselection = 0;
+            M11_Dm1CliSourceWait sourceWait={0};
             input = m11_next_script_input(&scriptCursor,
                                           &waitFrames,
                                           &waitForRuntime,
@@ -16367,6 +16443,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                                           &waitForDm2Title,
                                           &waitForDm2Menu,
                                           &waitForDm2Preselection,
+                                          &sourceWait,
                                           &gameView,
                                           o->debug);
             scriptWaitFramesRemaining = waitFrames;
@@ -16375,9 +16452,11 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             scriptWaitForDm2Title = waitForDm2Title;
             scriptWaitForDm2Menu = waitForDm2Menu;
             scriptWaitForDm2Preselection = waitForDm2Preselection;
+            scriptSourceWait=sourceWait;
         }
         int menuPointerChanged = 0;
-        if (!autotestMotionEventInjected && input == M12_MENU_INPUT_NONE &&
+        if (scriptSourceWait.kind==M11_DM1_CLI_WAIT_NONE &&
+            !autotestMotionEventInjected && input == M12_MENU_INPUT_NONE &&
             getenv("FIRESTAFF_AUTOTEST") && gameView.active &&
             g_m11_debug_motion.observedSerial >= 5) {
             const char* eventToken =
@@ -16468,6 +16547,9 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             m11_draw_launcher(&menuState, launcherFramebuffer, modernRgba, useModern);
         }
 native_end_return_to_menu:
+        if(input==M12_MENU_INPUT_NONE && pointerResult==M11_GAME_INPUT_IGNORED &&
+           M11_GameView_UsesDm1SourceCommandQueue(&gameView))
+            pointerResult=M11_GameView_PollDm1SourceCommands(&gameView);
         if (pointerResult != M11_GAME_INPUT_IGNORED) {
             if (pointerResult == M11_GAME_INPUT_RETURN_TO_MENU) {
                 /* `--game` is a single-game command-line session. When that
@@ -16485,6 +16567,8 @@ native_end_return_to_menu:
                 M11_GameView_Init(&gameView);
                 DM1_V1_PendingMotionQueue_ClearPc34Compat(
                     &pendingDm1V1MotionQueue);
+                M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,
+                    DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue));
                 idleAccumulatorMs = 0;
                 m11_rescan_launcher_asset_status(&menuState,
                                                  launcherFramebuffer,
@@ -16498,6 +16582,8 @@ native_end_return_to_menu:
             } else if (pointerResult == M11_GAME_INPUT_RESTART_GAME) {
                 DM1_V1_PendingMotionQueue_ClearPc34Compat(
                     &pendingDm1V1MotionQueue);
+                M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,
+                    DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue));
                 if (m11_restart_current_launch(&gameView,
                                                 &menuState,
                                                 &idleAccumulatorMs,
@@ -16531,6 +16617,7 @@ native_end_return_to_menu:
         if (input == M12_MENU_INPUT_NONE &&
             pointerResult == M11_GAME_INPUT_IGNORED &&
             m11_game_view_supports_held_motion_input(&gameView) &&
+            !M11_GameView_Dm1SourceTerminalInputOwned(&gameView) &&
             /* THQUEST.ASM T520/T600/T700 owns the dungeon input cadence;
              * it does not publish DM1's VBlank stopWaitingForInput flag. */
             (m11_game_view_is_theron(&gameView)
@@ -16538,9 +16625,13 @@ native_end_return_to_menu:
                 : M11_GameView_Dm1V1SourceTickReadyForInput(&gameView))) {
             {
                 int pendingInput = M12_MENU_INPUT_NONE;
-                if (DM1_V1_PendingMotionQueue_PopPc34Compat(
+                if (!M11_GameView_UsesDm1SourceCommandQueue(&gameView) &&
+                    !M11_GameView_Dm1SourceTerminalInputOwned(&gameView) &&
+                    DM1_V1_PendingMotionQueue_PopPc34Compat(
                         &pendingDm1V1MotionQueue, &pendingInput)) {
                     input = (M12_MenuInput)pendingInput;
+                    M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,
+                        DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue));
                 }
             }
             if (input == M12_MENU_INPUT_NONE) {
@@ -16559,6 +16650,7 @@ native_end_return_to_menu:
                 if (!gameView.graphicsPopupActive &&
                     input != M12_MENU_INPUT_GRAPHICS_POPUP &&
                     M11_GameView_InputConsumesDm1V1SourceTick(&gameView, input) &&
+                    !M11_GameView_UsesDm1SourceCommandQueue(&gameView) &&
                     !m11_dm1_v1_input_is_immediate_turn(input) &&
                     !M11_GameView_Dm1V1SourceTickReadyForInput(&gameView) &&
                     (DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue) > 0U ||
@@ -16569,6 +16661,8 @@ native_end_return_to_menu:
                      * commands without aging a tick for each host key. */
                     (void)DM1_V1_PendingMotionQueue_PushPc34Compat(
                         &pendingDm1V1MotionQueue, (int)input);
+                    M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,
+                        DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue));
                     input = M12_MENU_INPUT_NONE;
                 } else {
                     result = M11_GameView_HandleInput(&gameView, input);
@@ -16599,6 +16693,8 @@ native_end_return_to_menu:
                     M11_GameView_Init(&gameView);
                     DM1_V1_PendingMotionQueue_ClearPc34Compat(
                         &pendingDm1V1MotionQueue);
+                    M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,
+                        DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue));
                     idleAccumulatorMs = 0;
                     m11_rescan_launcher_asset_status(&menuState,
                                                      launcherFramebuffer,
@@ -16612,6 +16708,9 @@ native_end_return_to_menu:
                 } else if (result == M11_GAME_INPUT_RESTART_GAME) {
                     DM1_V1_PendingMotionQueue_ClearPc34Compat(
                         &pendingDm1V1MotionQueue);
+                    M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,
+                        DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue));
+                    memset(&scriptLastPresented,0,sizeof(scriptLastPresented));
                     if (m11_restart_current_launch(&gameView,
                                                     &menuState,
                                                     &idleAccumulatorMs,
@@ -16725,7 +16824,24 @@ native_end_return_to_menu:
         {
             int dm2TimedMediaRedraw = 0;
             int csbStartupSourceRedraw = 0;
+            /* GAMELOOP.C:219: source freeze keeps servicing input/PIT/VBlank
+             * but cannot retain host movement debt for the restored lists. */
+            if (dm1OriginalFrozenBeforeInput != M11_GameView_Dm1OriginalFrozen(&gameView)) {
+                DM1_V1_PendingMotionQueue_ClearPc34Compat(&pendingDm1V1MotionQueue);
+                M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,
+                    DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue));
+                idleAccumulatorMs = 0;
+            }
+            /* F0433 is inline in the source. Its asynchronous host dialog
+             * cannot retain debt on opening, while open, or on return. */
+            if(dm1SourceSaveModalBeforeInput ||
+               (M11_GameView_UsesDm1SourceCommandQueue(&gameView) &&
+                gameView.dialogOverlayActive && gameView.dm1SaveDiskMenuStage!=0))
+                idleAccumulatorMs=0;
             while (gameView.active && !gameView.dm1IigsFrozen &&
+                   !M11_GameView_Dm1OriginalFrozen(&gameView) &&
+                   !(M11_GameView_UsesDm1SourceCommandQueue(&gameView) &&
+                     gameView.dialogOverlayActive && gameView.dm1SaveDiskMenuStage!=0) &&
                    idleAccumulatorMs >= (uint32_t)gameTickInterval) {
                 M11_GameInputResult tickResult =
                     M11_GameView_AdvanceIdleTick(&gameView);
@@ -16748,6 +16864,8 @@ native_end_return_to_menu:
                         M11_GameView_Init(&gameView);
                         DM1_V1_PendingMotionQueue_ClearPc34Compat(
                             &pendingDm1V1MotionQueue);
+                        M11_GameView_SetLegacyDm1PendingMotionCount(&gameView,
+                            DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue));
                         idleAccumulatorMs = 0;
                         gameFrameNeedsPresent = 0;
                         m11_rescan_launcher_asset_status(
@@ -16862,6 +16980,8 @@ native_end_return_to_menu:
                     const uint64_t foodFrameSerial = gameView.v1FoodPresentationSerial;
                     const int presented = m11_present_game_frame_and_publish_startup_capture(
                         &gameView, &menuState);
+                    if(presented && scriptCursor && *scriptCursor)
+                        (void)M11_GameView_ReadDm1SourceUiWaitState(&gameView,&scriptLastPresented);
                     if (o->debug) {
                         m11_debug_trace_csb_atari_present(
                             &debugStartupTrace, &gameView, presented);

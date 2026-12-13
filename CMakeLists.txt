@@ -23485,6 +23485,34 @@ endif()
         COMMAND test_m11_direct_launch_prepare_all_games
     )
 
+    # Opt-in authentic English DM1 selected-menu NEWGAME. Build on every
+    # supported OS; absent FIRESTAFF_DM1_PC34_ARCHIVE is an explicit skip.
+    add_executable(test_m11_dm1_native_menu_newgame_real
+        tests/test_m11_dm1_native_menu_newgame_real.c)
+    target_include_directories(test_m11_dm1_native_menu_newgame_real PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_m11_dm1_native_menu_newgame_real PRIVATE
+        firestaff_m11 firestaff_m12 firestaff_m10 SDL3::SDL3)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_m11_dm1_native_menu_newgame_real PRIVATE
+            -Wall -Wextra -Werror -O2)
+    endif()
+    # Match the production Windows startup reserve for the actual
+    # OpenSelectedMenuEntry -> Start -> native NEWGAME path (not a Draw test).
+    if(MINGW)
+        target_link_options(test_m11_dm1_native_menu_newgame_real PRIVATE
+            -Wl,--stack,16777216)
+    elseif(MSVC)
+        target_link_options(test_m11_dm1_native_menu_newgame_real PRIVATE
+            /STACK:16777216)
+    endif()
+    add_test(NAME m11_dm1_native_menu_newgame_real
+        COMMAND test_m11_dm1_native_menu_newgame_real)
+    set_tests_properties(m11_dm1_native_menu_newgame_real PROPERTIES
+        TIMEOUT 120 SKIP_RETURN_CODE 77
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;native;menu;startup;original-media")
+
     # -- CSB V1 M12/M11 Launcher Handoff Boundary ------------------
     # Skip-safe gate: M12 launch intent routes the CSB catalog entry,
     # and real staged CSB data must enter M11 through the production
@@ -67882,4 +67910,60 @@ if(BUILD_TESTING)
     add_test(NAME dm1_native_c38_source_order_pc34_compat COMMAND test_dm1_native_c38_source_order_pc34_compat)
     set_tests_properties(dm1_native_c38_source_order_pc34_compat PROPERTIES
         TIMEOUT 60 LABELS "dm1;pc34;native;timeline;combat;synthetic;source-runtime")
+endif()
+
+# COMMAND.C source FIFO, reserved releases, pending replay and old CSB disk bytes.
+if(BUILD_TESTING)
+    add_executable(test_dm1_source_typed_queue_pc34_compat tests/test_dm1_source_typed_queue_pc34_compat.c)
+    target_link_libraries(test_dm1_source_typed_queue_pc34_compat PRIVATE firestaff_m10)
+    target_include_directories(test_dm1_source_typed_queue_pc34_compat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm1_source_typed_queue_pc34_compat PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME dm1_source_typed_queue_pc34_compat COMMAND test_dm1_source_typed_queue_pc34_compat)
+    set_tests_properties(dm1_source_typed_queue_pc34_compat PROPERTIES TIMEOUT 60
+        LABELS "dm1;csb;pc34;input;synthetic;source-runtime")
+endif()
+
+# Public English DM1 ingress and explicit C147/C148 timing ownership.
+if(BUILD_TESTING AND TARGET firestaff_m11)
+    foreach(control IN ITEMS source_input_order original_freeze)
+        add_executable(test_m11_dm1_${control}_pc34_compat tests/test_m11_dm1_${control}_pc34_compat.c)
+        target_link_libraries(test_m11_dm1_${control}_pc34_compat PRIVATE firestaff_m11 firestaff_m12)
+        target_include_directories(test_m11_dm1_${control}_pc34_compat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+        if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+            target_compile_options(test_m11_dm1_${control}_pc34_compat PRIVATE -Wall -Wextra -Werror -O2)
+        endif()
+        # Only this control calls M11_GameView_Draw and its nested render mirrors.
+        if(control STREQUAL "original_freeze")
+            if(MINGW)
+                target_link_options(test_m11_dm1_${control}_pc34_compat PRIVATE -Wl,--stack,16777216)
+            elseif(MSVC)
+                target_link_options(test_m11_dm1_${control}_pc34_compat PRIVATE /STACK:16777216)
+            endif()
+        endif()
+        add_test(NAME m11_dm1_${control}_pc34_compat COMMAND test_m11_dm1_${control}_pc34_compat)
+        set_tests_properties(m11_dm1_${control}_pc34_compat PROPERTIES TIMEOUT 60
+            ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+            LABELS "dm1;pc34;input;synthetic;source-runtime")
+    endforeach()
+endif()
+
+# CLI-only state wait queries: no authentic positive receipt is synthesized.
+if(BUILD_TESTING AND TARGET firestaff_m11)
+    add_executable(test_m11_dm1_cli_source_ui_wait_pc34_compat
+        tests/test_m11_dm1_cli_source_ui_wait_pc34_compat.c)
+    target_include_directories(test_m11_dm1_cli_source_ui_wait_pc34_compat PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_link_libraries(test_m11_dm1_cli_source_ui_wait_pc34_compat PRIVATE
+        firestaff_m11 firestaff_m12 firestaff_m10)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_m11_dm1_cli_source_ui_wait_pc34_compat PRIVATE
+            -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME m11_dm1_cli_source_ui_wait_pc34_compat
+        COMMAND test_m11_dm1_cli_source_ui_wait_pc34_compat)
+    set_tests_properties(m11_dm1_cli_source_ui_wait_pc34_compat PROPERTIES
+        TIMEOUT 60 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;input;cli;synthetic;source-runtime")
 endif()

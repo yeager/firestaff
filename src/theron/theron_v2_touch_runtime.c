@@ -100,6 +100,9 @@ int theron_v2_touch_runtime_translate_affordance(
     int command;
 
     if (out) {
+        /* Preserve the previous NONE/x/y reject result; new metadata is
+         * never an uninitialized desktop or host command. */
+        memset(out, 0, sizeof(*out));
         out->command = DM1_V1_COMMAND_NONE;
         out->x = x;
         out->y = y;

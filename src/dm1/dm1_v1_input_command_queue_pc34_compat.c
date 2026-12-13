@@ -244,6 +244,7 @@ static int enqueue_command_with_limit(struct Dm1V1InputCommandQueuePc34Compat* q
         queue->droppedFullCount++;
         return 0;
     }
+    memset(&queue->commands[queue->count], 0, sizeof(queue->commands[queue->count]));
     queue->commands[queue->count].command = command;
     queue->commands[queue->count].x = x;
     queue->commands[queue->count].y = y;
@@ -264,12 +265,33 @@ static int enqueue_mouse_command(struct Dm1V1InputCommandQueuePc34Compat* queue,
     return enqueue_command_with_limit(queue, command, x, y, limit);
 }
 
-static void process_pending_click(struct Dm1V1InputCommandQueuePc34Compat* queue)
+void DM1_V1_InputCommandQueue_ResolvePendingMousePc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue,
+    Dm1V1PendingMouseResolverPc34Compat resolver, void* user)
+{
+    if(!queue || !queue->pendingClickPresent || queue->pendingClickCommand || !resolver)return;
+    struct Dm1V1QueuedCommandPc34Compat resolved;
+    memset(&resolved,0,sizeof(resolved));
+    resolved.desktop=queue->pendingClickDesktop;
+    if(resolver(user,queue->pendingClickX,queue->pendingClickY,queue->pendingClickButtons,&resolved)){
+        queue->pendingClickCommand=resolved.command;
+        queue->pendingClickDesktop=resolved.desktop;
+    }else{
+        queue->pendingClickPresent=0;
+        queue->pendingReplayCount++;
+        memset(&queue->pendingClickDesktop,0,sizeof(queue->pendingClickDesktop));
+    }
+}
+
+static void process_pending_click_with_resolver(struct Dm1V1InputCommandQueuePc34Compat* queue,
+    Dm1V1PendingMouseResolverPc34Compat resolver, void* user)
 {
     int x;
     int y;
     int buttons;
     int command;
+    struct Dm1V1DesktopDragMetadataPc34Compat desktop;
+    DM1_V1_InputCommandQueue_ResolvePendingMousePc34Compat(queue,resolver,user);
     if (!queue->pendingClickPresent) {
         return;
     }
@@ -277,13 +299,16 @@ static void process_pending_click(struct Dm1V1InputCommandQueuePc34Compat* queue
     y = queue->pendingClickY;
     buttons = queue->pendingClickButtons;
     command = queue->pendingClickCommand;
+    desktop = queue->pendingClickDesktop;
+    memset(&queue->pendingClickDesktop, 0, sizeof(queue->pendingClickDesktop));
     queue->pendingClickPresent = 0;
     queue->pendingClickCommand = DM1_V1_COMMAND_NONE;
     queue->pendingReplayCount++;
     if (command == DM1_V1_COMMAND_NONE) {
         command = command_for_mouse(x, y, buttons);
     }
-    (void)enqueue_mouse_command(queue, command, x, y);
+    if (enqueue_mouse_command(queue, command, x, y))
+        queue->commands[queue->count - 1u].desktop = desktop;
 }
 
 void DM1_V1_InputCommandQueue_InitPc34Compat(struct Dm1V1InputCommandQueuePc34Compat* queue)
@@ -291,7 +316,9 @@ void DM1_V1_InputCommandQueue_InitPc34Compat(struct Dm1V1InputCommandQueuePc34Co
     memset(queue, 0, sizeof(*queue));
 }
 
-void DM1_V1_InputCommandQueue_DiscardAllInputPc34Compat(struct Dm1V1InputCommandQueuePc34Compat* queue)
+void F0357_COMMAND_DiscardAllInputWithPendingResolverPc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue,
+    Dm1V1PendingMouseResolverPc34Compat resolver, void* user)
 {
     unsigned int readIndex;
     unsigned int writeIndex = 0u;
@@ -314,10 +341,17 @@ void DM1_V1_InputCommandQueue_DiscardAllInputPc34Compat(struct Dm1V1InputCommand
         }
     }
     queue->count = writeIndex;
-    queue->pendingClickPresent = 0;
-    queue->pendingClickCommand = DM1_V1_COMMAND_NONE;
+    queue->desktopCommittedDownSerial = 0;
+    queue->desktopCommittedFormationSerial = 0;
+    /* COMMAND.C F0357:1373-1375 unlocks before F0360 replays the
+     * actual pending click. Do not erase its typed command/evidence. */
     queue->locked = 0;
-    process_pending_click(queue);
+    process_pending_click_with_resolver(queue,resolver,user);
+}
+
+void DM1_V1_InputCommandQueue_DiscardAllInputPc34Compat(struct Dm1V1InputCommandQueuePc34Compat* queue)
+{
+    F0357_COMMAND_DiscardAllInputWithPendingResolverPc34Compat(queue,NULL,NULL);
 }
 
 void F0357_COMMAND_DiscardAllInput(struct Dm1V1InputCommandQueuePc34Compat* queue)
@@ -337,25 +371,91 @@ int DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
     return enqueue_command(queue, command, x, y);
 }
 
-int DM1_V1_InputCommandQueue_EnqueueMouseCommandPc34Compat(
-    struct Dm1V1InputCommandQueuePc34Compat* queue,
-    int command,
-    int x,
-    int y,
-    int buttonMask)
+static int enqueue_host_adapter(struct Dm1V1InputCommandQueuePc34Compat* queue,
+    int kind, int value)
 {
-    if (!queue) {
+    if (!queue) return 0;
+    if (queue->count >= DM1_V1_QUEUE_MAX_REGULAR) {
+        queue->droppedFullCount++;
         return 0;
     }
+    struct Dm1V1QueuedCommandPc34Compat *accepted = &queue->commands[queue->count++];
+    memset(accepted, 0, sizeof(*accepted));
+    accepted->hostGameplayPresent = 1;
+    accepted->hostGameplayKind = kind;
+    accepted->hostGameplayInput = value;
+    return 1;
+}
+
+int DM1_V1_InputCommandQueue_EnqueueHostGameplayPc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue, int menuInput)
+{
+    if(menuInput == M12_MENU_INPUT_NONE) return 0;
+    return enqueue_host_adapter(queue, DM1_V1_HOST_GAMEPLAY_MENU_PC34, menuInput);
+}
+
+int DM1_V1_InputCommandQueue_EnqueueHostDropPc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue, int x, int y,
+    const struct Dm1V1DesktopDragMetadataPc34Compat* desktop)
+{
+    if(!queue || !desktop || !desktop->downSerial || !desktop->destinationPresent ||
+       (desktop->kind != DM1_V1_DESKTOP_DRAG_RELEASE_PC34 &&
+        desktop->kind != DM1_V1_DESKTOP_FORMATION_RELEASE_PC34))return 0;
+    int kind=desktop->kind == DM1_V1_DESKTOP_DRAG_RELEASE_PC34
+        ?DM1_V1_HOST_GAMEPLAY_INVENTORY_DROP_PC34:DM1_V1_HOST_GAMEPLAY_FORMATION_DROP_PC34;
+    if(!enqueue_host_adapter(queue,kind,0))return 0;
+    queue->commands[queue->count-1u].x=x;queue->commands[queue->count-1u].y=y;
+    queue->commands[queue->count-1u].desktop=*desktop;
+    return 1;
+}
+
+int DM1_V1_InputCommandQueue_StorePendingMousePc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue, int x, int y, int buttonMask,
+    const struct Dm1V1DesktopDragMetadataPc34Compat* desktop)
+{
+    if(!queue || !queue->locked)return 0;
+    queue->pendingClickPresent=1;queue->pendingClickX=x;queue->pendingClickY=y;
+    queue->pendingClickButtons=buttonMask;queue->pendingClickCommand=DM1_V1_COMMAND_NONE;
+    memset(&queue->pendingClickDesktop,0,sizeof(queue->pendingClickDesktop));
+    if(desktop)queue->pendingClickDesktop=*desktop;
+    return 1;
+}
+
+int DM1_V1_InputCommandQueue_EnqueueMouseCommandWithDesktopPc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue,
+    int command, int x, int y, int buttonMask,
+    const struct Dm1V1DesktopDragMetadataPc34Compat* desktop)
+{
+    if (!queue) return 0;
+    if (desktop && desktop->kind != DM1_V1_DESKTOP_DRAG_NONE_PC34 &&
+        !((desktop->kind == DM1_V1_DESKTOP_DRAG_DOWN_PC34 && desktop->downSerial &&
+            ((command >= 12 && command <= 15) || (command >= 28 && command <= 57) || command == 81)) ||
+          (desktop->kind == DM1_V1_DESKTOP_FORMATION_DOWN_PC34 && desktop->downSerial &&
+            command >= 125 && command <= 128)))
+        return 0;
     if (queue->locked) {
         queue->pendingClickPresent = 1;
         queue->pendingClickX = x;
         queue->pendingClickY = y;
         queue->pendingClickButtons = buttonMask;
         queue->pendingClickCommand = command;
+        memset(&queue->pendingClickDesktop, 0, sizeof(queue->pendingClickDesktop));
+        if (desktop && desktop->kind != DM1_V1_DESKTOP_DRAG_NONE_PC34)
+            queue->pendingClickDesktop = *desktop;
         return 0;
     }
-    return enqueue_mouse_command(queue, command, x, y);
+    if (!enqueue_mouse_command(queue, command, x, y)) return 0;
+    if (desktop && desktop->kind != DM1_V1_DESKTOP_DRAG_NONE_PC34)
+        queue->commands[queue->count - 1u].desktop = *desktop;
+    return 1;
+}
+
+int DM1_V1_InputCommandQueue_EnqueueMouseCommandPc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue,
+    int command, int x, int y, int buttonMask)
+{
+    return DM1_V1_InputCommandQueue_EnqueueMouseCommandWithDesktopPc34Compat(
+        queue, command, x, y, buttonMask, NULL);
 }
 
 int DM1_V1_InputCommandQueue_EnqueueEventPc34Compat(
@@ -373,6 +473,7 @@ int DM1_V1_InputCommandQueue_EnqueueEventPc34Compat(
         queue->pendingClickY = event.y;
         queue->pendingClickButtons = event.buttonMask;
         queue->pendingClickCommand = command_for_mouse(event.x, event.y, event.buttonMask);
+        memset(&queue->pendingClickDesktop, 0, sizeof(queue->pendingClickDesktop));
         return 0;
     }
     command = command_for_mouse(event.x, event.y, event.buttonMask);
@@ -523,12 +624,13 @@ int F1172_QueueMouseAndKeyboardInput(
     return accepted;
 }
 
-struct Dm1V1InputQueueProcessResultPc34Compat DM1_V1_InputCommandQueue_ProcessOnePc34Compat(
+struct Dm1V1InputQueueProcessResultPc34Compat DM1_V1_InputCommandQueue_ProcessOneWithPendingResolverPc34Compat(
     struct Dm1V1InputCommandQueuePc34Compat* queue,
     int partyDirection,
     int disabledMovementTicks,
     int projectileDisabledMovementTicks,
-    int lastProjectileDisabledMovementDirection)
+    int lastProjectileDisabledMovementDirection,
+    Dm1V1PendingMouseResolverPc34Compat resolver, void* user)
 {
     struct Dm1V1InputQueueProcessResultPc34Compat result;
     unsigned int i;
@@ -536,18 +638,23 @@ struct Dm1V1InputQueueProcessResultPc34Compat DM1_V1_InputCommandQueue_ProcessOn
     queue->locked = 1;
     if (queue->count == 0u) {
         queue->locked = 0;
-        process_pending_click(queue);
+        process_pending_click_with_resolver(queue,resolver,user);
         result.pendingReplayCount = (int)queue->pendingReplayCount;
         return result;
     }
     result.command = queue->commands[0].command;
+    if ((result.command == DM1_V1_COMMAND_NONE) != (queue->commands[0].hostGameplayPresent != 0)) {
+        queue->locked = 0;
+        process_pending_click_with_resolver(queue,resolver,user);
+        return result;
+    }
     if (is_move_command(result.command) &&
         (disabledMovementTicks ||
          (projectileDisabledMovementTicks &&
           lastProjectileDisabledMovementDirection == normalize_dir(partyDirection + result.command - DM1_V1_COMMAND_MOVE_FORWARD)))) {
         result.movementDisabledGate = 1;
         queue->locked = 0;
-        process_pending_click(queue);
+        process_pending_click_with_resolver(queue,resolver,user);
         result.pendingReplayCount = (int)queue->pendingReplayCount;
         return result;
     }
@@ -557,7 +664,7 @@ struct Dm1V1InputQueueProcessResultPc34Compat DM1_V1_InputCommandQueue_ProcessOn
     queue->count--;
     result.dequeued = 1;
     queue->locked = 0;
-    process_pending_click(queue);
+    process_pending_click_with_resolver(queue,resolver,user);
     if (result.command == DM1_V1_COMMAND_TURN_LEFT || result.command == DM1_V1_COMMAND_TURN_RIGHT) {
         result.dispatchedTurn = 1;
     } else if (is_move_command(result.command)) {
@@ -565,6 +672,16 @@ struct Dm1V1InputQueueProcessResultPc34Compat DM1_V1_InputCommandQueue_ProcessOn
     }
     result.pendingReplayCount = (int)queue->pendingReplayCount;
     return result;
+}
+
+struct Dm1V1InputQueueProcessResultPc34Compat DM1_V1_InputCommandQueue_ProcessOnePc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue, int partyDirection,
+    int disabledMovementTicks, int projectileDisabledMovementTicks,
+    int lastProjectileDisabledMovementDirection)
+{
+    return DM1_V1_InputCommandQueue_ProcessOneWithPendingResolverPc34Compat(queue,
+        partyDirection,disabledMovementTicks,projectileDisabledMovementTicks,
+        lastProjectileDisabledMovementDirection,NULL,NULL);
 }
 
 int DM1_V1_InputCommandQueue_PeekPc34Compat(

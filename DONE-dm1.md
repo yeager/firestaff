@@ -1,4 +1,25 @@
-## Current assisted native campaign reaches Level 10 chest pickup (2026-12-13)
+## English source input, freeze and real-menu NEWGAME (2026-12-13)
+
+Accepted movement and UI parents share the original FIFO, including five
+ordinary slots, two reserved releases and F0357 pending/discard behavior.
+Desktop inventory/formation drops carry explicit owner metadata as ordinary
+posts. Freeze, modal and terminal UI retain their own consumers; frozen or
+gated polling does not invent a gameplay tick. CSB's 120-byte legacy queue wire
+image excludes the new host metadata.
+
+Twelve current constructed/compatibility targets pass in a coherent Linux build. A separate local
+original-media menu test starts authenticated DOS English 3.4 NEWGAME on the
+native 467-slot backend and verifies the first ordinary Hall move, without
+boot/resource overrides. This is bounded startup/input evidence, not continuous
+FUSE/END or complete physical-input verification. A separate real-window SDL
+route completes two resurrections with presented-candidate waits, a consumed
+script and no pending candidate. See the [control inventory
+and remaining limits](docs/dm1/dm1_pc34_native_timeline_integration.md#english-source-input-and-ui-ownership-2026-12-13).
+
+## Historical pre-typed-queue campaign reaches Level 10 chest pickup (2026-12-13)
+
+This result uses the earlier View1873312 runtime; it is not renewed coverage
+for the current typed-queue View1873872 cohort.
 
 The corrected F0188 runtime passes a continuous original-media replay through
 generated Skeleton21 retirement, the Arena shortcut and the original

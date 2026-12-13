@@ -57,9 +57,9 @@ static void populate_mixed_queue(struct Dm1V1InputCommandQueuePc34Compat* queue)
 }
 
 static void assert_only_reserved_release_commands_remain(
-    const struct Dm1V1InputCommandQueuePc34Compat* queue)
+    const struct Dm1V1InputCommandQueuePc34Compat* queue, int pendingReplayed)
 {
-    expect_uint("discarded queue count", queue->count, 2u);
+    expect_uint("discarded queue count", queue->count, pendingReplayed ? 3u : 2u);
     expect_int("first survivor command",
                queue->commands[0].command,
                DM1_V1_COMMAND_RELEASE_CHAMPION_ICON);
@@ -75,6 +75,15 @@ static void assert_only_reserved_release_commands_remain(
                queue->pendingClickCommand,
                DM1_V1_COMMAND_NONE);
     expect_int("queue unlocked", queue->locked, 0);
+    if(pendingReplayed){
+        /* COMMAND.C:1373-1375 calls F0360 AFTER unlock. It appends the
+         * pending click after retained releases instead of erasing it. */
+        expect_int("pending source parent replayed",queue->commands[2].command,
+            DM1_V1_COMMAND_CLICK_IN_DUNGEON_VIEW);
+        expect_int("pending replay x",queue->commands[2].x,22);
+        expect_int("pending replay y",queue->commands[2].y,23);
+        expect_uint("pending replay once",queue->pendingReplayCount,1u);
+    }
 }
 
 int main(void)
@@ -90,11 +99,11 @@ int main(void)
     queue.pendingClickButtons = DM1_V1_BUTTON_LEFT;
     queue.pendingClickCommand = DM1_V1_COMMAND_CLICK_IN_DUNGEON_VIEW;
     F0357_COMMAND_DiscardAllInput(&queue);
-    assert_only_reserved_release_commands_remain(&queue);
+    assert_only_reserved_release_commands_remain(&queue,1);
 
     populate_mixed_queue(&compatQueue);
     DM1_V1_InputCommandQueue_DiscardAllInputPc34Compat(&compatQueue);
-    assert_only_reserved_release_commands_remain(&compatQueue);
+    assert_only_reserved_release_commands_remain(&compatQueue,0);
 
     expect_contains("F0357 source evidence",
                     F0357_COMMAND_DiscardAllInput_SourceEvidence(),

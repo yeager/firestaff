@@ -8,6 +8,7 @@
 
 #include "nexus_v2_touch_runtime.h"
 #include <stddef.h>
+#include <string.h>
 
 void nexus_v2_touch_runtime_init(void) {}
 void nexus_v2_touch_runtime_shutdown(void) {}
@@ -20,6 +21,9 @@ int nexus_v2_touch_runtime_translate_affordance(
 {
     (void)aff;
     if (out) {
+        /* Preserve the previous NONE/x/y reject result; new metadata is
+         * never an uninitialized desktop or host command. */
+        memset(out, 0, sizeof(*out));
         out->command = DM1_V1_COMMAND_NONE;
         out->x = x;
         out->y = y;

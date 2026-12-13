@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `DM1 Original input`: preserve accepted movement and UI command order, reserved
+  releases and freeze/modal ownership. Twelve focused compatibility targets pass;
+  mouth/wall holds and full physical-input verification remain open.
+- `DM1 native menu`: original-media DOS English 3.4 NEWGAME starts the native
+  backend and makes the first Hall move without test boot/resource overrides.
+  A real-window SDL route also completes two resurrections with state/presentation
+  waits. Continuous native FUSE/END remains unverified.
+
 - `DM1 stolen chests`: preserve a Giggler's stolen weapon and chest when it
   dies. The possession-chain check now uses the correct eight-byte chest
   record size instead of treating every item as a four-byte record.

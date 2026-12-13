@@ -1,5 +1,6 @@
 #ifndef DM1_V1_INPUT_COMMAND_QUEUE_PC34_COMPAT_H
 #define DM1_V1_INPUT_COMMAND_QUEUE_PC34_COMPAT_H
+#define DM1_V1_TYPED_COMMAND_METADATA_PC34_COMPAT 1
 
 #ifdef __cplusplus
 extern "C" {
@@ -54,10 +55,42 @@ enum Dm1V1ButtonPc34Compat {
     DM1_V1_MOUSE_EVENT_LEAVE_CHAMPION_ICON_REGION = 33
 };
 
+/* Explicit desktop adaptation evidence, separate from source command/X/Y.
+ * NONE is required for ordinary source commands. No bit-packed coordinates. */
+enum Dm1V1DesktopDragKindPc34Compat {
+    DM1_V1_DESKTOP_DRAG_NONE_PC34 = 0,
+    DM1_V1_DESKTOP_DRAG_DOWN_PC34 = 1,
+    DM1_V1_DESKTOP_DRAG_RELEASE_PC34 = 2,
+    DM1_V1_DESKTOP_FORMATION_DOWN_PC34 = 3,
+    DM1_V1_DESKTOP_FORMATION_RELEASE_PC34 = 4
+};
+struct Dm1V1DesktopDragMetadataPc34Compat {
+    int kind;
+    unsigned long long downSerial;
+    int destinationPresent;
+    int destinationParent;
+    int destinationSlotBox;
+    int inventoryPanelActive;
+    int inventoryChampionIndex;
+    unsigned short chestThing;
+};
+
+enum Dm1V1HostGameplayKindPc34Compat {
+    DM1_V1_HOST_GAMEPLAY_MENU_PC34 = 1,
+    DM1_V1_HOST_GAMEPLAY_INVENTORY_DROP_PC34 = 4,
+    DM1_V1_HOST_GAMEPLAY_FORMATION_DROP_PC34 = 5
+};
+
 struct Dm1V1QueuedCommandPc34Compat {
     int command;
     int x;
     int y;
+    struct Dm1V1DesktopDragMetadataPc34Compat desktop;
+    /* Explicit semantic Firestaff gameplay adapter, never a fake source
+     * command or raw SDL event. command remains NONE for this domain. */
+    int hostGameplayPresent;
+    int hostGameplayKind;
+    int hostGameplayInput;
 };
 
 struct Dm1V1InputEventPc34Compat {
@@ -93,7 +126,23 @@ struct Dm1V1InputCommandQueuePc34Compat {
     int pendingClickCommand;
     unsigned int pendingReplayCount;
     unsigned int droppedFullCount;
+    struct Dm1V1DesktopDragMetadataPc34Compat pendingClickDesktop;
+    unsigned long long desktopSerialCounter;
+    unsigned long long desktopAcceptedDownSerial;
+    unsigned long long desktopCommittedDownSerial;
+    int desktopCommittedSourceSlotBox;
+    int desktopCommittedInventoryPanelActive;
+    int desktopCommittedInventoryChampionIndex;
+    unsigned short desktopCommittedChestThing;
+    unsigned short desktopCommittedHeldThing;
+    unsigned long long desktopAcceptedFormationSerial;
+    unsigned long long desktopCommittedFormationSerial;
+    unsigned int desktopCommittedFormationIconOrdinal;
 };
+
+/* Borrowed for this call only; no callback or UI pointer is persisted. */
+typedef int (*Dm1V1PendingMouseResolverPc34Compat)(void* user,
+    int x, int y, int buttonMask, struct Dm1V1QueuedCommandPc34Compat* resolved);
 
 struct Dm1V1InputQueueProcessResultPc34Compat {
     int command;
@@ -130,6 +179,29 @@ int DM1_V1_InputCommandQueue_EnqueueMouseCommandPc34Compat(
     int x,
     int y,
     int buttonMask);
+int DM1_V1_InputCommandQueue_EnqueueMouseCommandWithDesktopPc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue,
+    int command, int x, int y, int buttonMask,
+    const struct Dm1V1DesktopDragMetadataPc34Compat* desktop);
+int DM1_V1_InputCommandQueue_EnqueueHostGameplayPc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue, int menuInput);
+int DM1_V1_InputCommandQueue_StorePendingMousePc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue, int x, int y, int buttonMask,
+    const struct Dm1V1DesktopDragMetadataPc34Compat* desktop);
+void DM1_V1_InputCommandQueue_ResolvePendingMousePc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue,
+    Dm1V1PendingMouseResolverPc34Compat resolver, void* user);
+void F0357_COMMAND_DiscardAllInputWithPendingResolverPc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue,
+    Dm1V1PendingMouseResolverPc34Compat resolver, void* user);
+struct Dm1V1InputQueueProcessResultPc34Compat DM1_V1_InputCommandQueue_ProcessOneWithPendingResolverPc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue,
+    int partyDirection, int disabledMovementTicks, int projectileDisabledMovementTicks,
+    int lastProjectileDisabledMovementDirection,
+    Dm1V1PendingMouseResolverPc34Compat resolver, void* user);
+int DM1_V1_InputCommandQueue_EnqueueHostDropPc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue, int x, int y,
+    const struct Dm1V1DesktopDragMetadataPc34Compat* desktop);
 int F1173_AddUsioDataToInputQueue(
     struct Dm1V1InputCommandQueuePc34Compat* queue,
     const struct Dm1V1UsioDataPc34Compat* usioData);

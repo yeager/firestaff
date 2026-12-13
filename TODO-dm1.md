@@ -1,19 +1,34 @@
 ## Current native campaign verification (2026-12-13)
 
-The F0188 container-stride correction passes the two-theft/paid-death
-regression and a continuous original-media prefix through actual loot
-recovery, Katana reequipment and the original Solid lock. The latest private controller authenticates the source-generated Skeleton
-encounter and passes its strict retirement, the Arena shortcut and the real
-map8 stair handoff. Native Axe/Ruster combat, Door133, B fakewall, C spinner,
-Door122 and E's actual direction-free floor sensor pass. The original chest
-transfer through the pit, Level 10 descent and chest2405 pickup also pass.
-The first stop is now opening that chest in the inventory at
-map9:(11,1,S), tick20119, native fault0. Correct the controller's initial
-cursor/action-hand assumption using actual UI state and original F0302;
-the exact failing UI substep is not yet isolated. Retain all chest, raw/typed
-slot, unique-owner, Gem pickup/return and later puzzle requirements. A global
-unique-owner count alone does not establish party possession. Full native
-FUSE/END and normal-resource/physical-input parity remain unverified.
+The current English input cohort passes twelve constructed/compatibility
+targets in a coherent Linux build, including typed FIFO, F0357, original freeze, modal/terminal routing,
+CSB save-wire compatibility and the retained stolen-container UI control.
+An original-media selected-menu NEWGAME test starts the native 467-slot backend
+and makes one ordinary Hall movement without boot or resource overrides.
+
+Continuous campaign verification is still open. The typed-queue cohort passes
+all three corrected food transactions, the generated Skeleton/Arena route,
+Ruster, the original chest transfer through the pit and Level 10 chest opening.
+Its latest assisted run stops on the return toward the Ra Key: a forward
+command at map8:(11,12,N) returns accepted without the expected stair transfer
+to map7, tick20473, native fault0. The log does not yet isolate the cause;
+preserve the existing route, movement, Gem ownership and final Ra checks.
+Older View1873312 results remain historical evidence rather than coverage for
+the current View1873872 cohort.
+
+A local real-window SDL route now completes two genuine resurrections using
+source-state and actually presented candidate waits. Both candidate panels
+close; the final script is consumed and the party contains two champions.
+This bounded route uses no boot/resource overrides and is not full input parity.
+
+Next checks:
+
+- Diagnose the observed stair transfer and continue toward genuine FUSE/END.
+- Extend physical input verification beyond the two-recruitment SDL route.
+- Complete PressingMouth/closed-imaginary-wall hold ownership and cursor/render
+  behavior, raw keyboard coverage and full physical SDL input verification.
+- Keep normal-resource balance, save/load, presentation/audio and other-edition
+  completion open. A unique global item owner does not prove party carry.
 
 An earlier assisted original-media replay, before the private equipment-recovery
 controller change, used the published source-ordered English C38 runtime. It
@@ -36,12 +51,9 @@ establish normal resource balance. The private controller changes are not yet
 a published campaign implementation; later levels remain unverified with this
 runtime.
 
-A real-window native startup probe also exposed a frontend ordering gap:
-translations deferred in the host motion FIFO can be overtaken by turns and
-pointer commands. Original COMMAND.C keeps accepted typed commands and X/Y
-in one queue behind a gated head. Reuse the existing M11 source queue and
-preserve its full/release/discard rules before promoting ordinary native
-startup. A longer scripted wait alone would hide this physical-input issue.
+The earlier real-window movement-overtaking gap now has a shared accepted-parent
+FIFO and focused regression coverage. Broader physical input remains to be
+verified; longer scripted waits are not evidence of input-order parity.
 
 The PC entrance central-strip crop is corrected with a 32-frame source
 oracle and authentic renderer captures; broader entrance timing and other

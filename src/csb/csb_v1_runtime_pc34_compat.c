@@ -16,6 +16,7 @@
  *   MEDIA332_F20E_F21E_A31E_F31E: CSB C29 key index
  */
 
+#include "csb_v1_legacy_input_queue_v1.h"
 #include "csb_v1_runtime_pc34_compat.h"
 #include "dm1_v1_early_runtime_f0019_f0028_pc34_compat.h"
 #include "dm1_v1_projectile_impact_attack_f0216_pc34_compat.h"
@@ -1292,7 +1293,7 @@ typedef struct {
     struct DM1_EventQueue_V1 timeline_queue;
     struct DM1_TickDispatchResult_V1 last_timeline_dispatch;
     uint32_t timeline_dispatch_count;
-    struct Dm1V1InputCommandQueuePc34Compat input_command_queue;
+    CSB_V1_LegacyInputQueueV1 input_command_queue;
     struct Dm1V1InputQueueProcessResultPc34Compat last_input_dispatch;
     uint32_t input_dispatch_count;
     CSB_V1_ChaosAmbientState chaos_magic;
@@ -1749,7 +1750,7 @@ static void csb_v1_runtime_capture_save_image(
     image->timeline_queue = profile->timeline_queue;
     image->last_timeline_dispatch = profile->last_timeline_dispatch;
     image->timeline_dispatch_count = profile->timeline_dispatch_count;
-    image->input_command_queue = profile->input_command_queue;
+    csb_v1_input_queue_export_legacy_v1(&profile->input_command_queue, &image->input_command_queue);
     image->last_input_dispatch = profile->last_input_dispatch;
     image->input_dispatch_count = profile->input_dispatch_count;
     image->chaos_magic = profile->chaos_magic;
@@ -2126,7 +2127,7 @@ static int csb_v1_runtime_apply_save_image(
         memset(&profile->projectiles, 0, sizeof(profile->projectiles));
         memset(&profile->explosions, 0, sizeof(profile->explosions));
     }
-    profile->input_command_queue = image->input_command_queue;
+    csb_v1_input_queue_import_legacy_v1(&image->input_command_queue, &profile->input_command_queue);
     profile->last_input_dispatch = image->last_input_dispatch;
     profile->input_dispatch_count = image->input_dispatch_count;
     profile->chaos_magic = image->chaos_magic;

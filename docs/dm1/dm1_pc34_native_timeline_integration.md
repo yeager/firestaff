@@ -1,9 +1,82 @@
 # PC34 native timeline integration
 
-Status: open. Default M11 uses the compact compatibility queue. The opt-in
-authenticated English I34E startup uses the physical native queue; bounded
-original-media map2 evidence and constructed components are recorded below.
-Full native campaign and default-startup integration remain open.
+Status: open. Authenticated DOS English 3.4 NEWGAME has bounded native 467-slot
+EVENT-pool and original-menu coverage. Continuous native FUSE/END and broader
+edition, resource and physical-presentation parity remain unverified.
+
+
+## English source input and UI ownership (2026-12-13)
+
+Original English accepted parents now share F0359/F0361/F0380 ordering.
+COMMAND.C:1507–1510 reserves two positions for real C129/C254 releases; normal
+capacity stays five. F0357:1348–1375 retains those releases, unlocks and replays
+the pending point against the then-current lists. Accepted parents keep their
+original identity and coordinates. Explicit desktop inventory/formation drops
+are ordinary owner-bound posts before canonical cleanup, not extra gameplay
+hidden in the reserved slots. Source NONE and semantic host commands remain
+separate domains. CSB import/export keeps its independent 120-byte legacy wire
+image and does not serialize desktop/UI lifetime metadata.
+
+F0456 freeze, C140 save-modal, held eye and terminal UI retain their source
+owners. Frozen cleanup and gated Poll do not advance a source tick. PANEL.C
+F0355's inventory setup occurs at admission rather than waiting for Draw.
+This does not complete PressingMouth/closed-imaginary-wall holds or cursor
+pixels, nor establish save/load or arbitrary raw keyboard parity.
+
+The current coherent Linux cohort passes these twelve constructed/compatibility
+executables (names omit private build-revision suffixes):
+
+| Target | Bounded purpose |
+|---|---|
+| `test_m11_dm1_cli_source_ui_wait_pc34_compat` | Strict wait grammar, const negative observations and retained final cursor |
+| `test_dm1_source_typed_queue_pc34_compat` | Typed domains, queue limits, metadata and source ownership |
+| `test_m11_dm1_source_input_order_pc34_compat` | Public producer FIFO, UI owners, modal and terminal controls |
+| `test_m11_dm1_original_freeze_pc34_compat` | Original freeze/cleanup and quiescence |
+| `test_dm1_v1_input_command_queue_f0357_pc34_compat` | Retained releases and pending replay |
+| `test_dm1_v1_input_command_queue_pc34_compat` | Existing queue controls |
+| `test_m11_direct_launch_prepare_all_games` | Retained direct-launch compatibility |
+| `test_touch_pointer_input_pc34_compat_integration` | Touch producer reject/initialization contracts |
+| `test_csb_v1_input_command_queue_binding` | CSB queue/wire compatibility |
+| `test_csb_v1_save_runtime_boundary_pc34_compat` | Retained CSB save boundary |
+| `test_dm2_v1_input_pc34_compat` | Retained DM2 input compatibility |
+| `test_m11_dm1_native_giggler_stolen_container_drop_pc34_compat` | Theft/drop and real inventory-close protocol |
+
+The Giggler UI control explicitly services its accepted C254 and subsequent
+inventory command through two public Polls before asserting close. Accepted
+input is not completed UI. The cohort was rebuilt coherently for the expanded
+typed queue/View; old/new layout objects must not be mixed.
+
+The separate original-media `test_m11_dm1_native_menu_newgame_real` passes the
+actual selected-menu route with no test BOOT or resource flags: native backend1,
+capacity467, empty initial queue, valid heap/fault0, initial Hall pose(1,3,S),
+then ordinary forward input to(1,4,S) at tick1. Legacy/direct/invalid-flag
+controls also pass. Dummy SDL provides a bounded menu/startup result, not a
+physical-display or campaign result.
+
+Normal-runtime CLI state waits distinguish source-UI idle from a presented HoC
+candidate. The const query reads existing owner/tick/generation and actual Draw
+material evidence, then requires the frontend's successful-present stamp. It
+neither loads assets nor publishes a source receipt or drains the queue. An
+unmet final token remains pending. A real-window original-media SDL run completes
+two resurrections at ticks28 and37, ending at Hall(10,4,N) with two champions,
+no candidate panel/ordinal/index and no pending script token. The rendered HoC
+route is authenticated independently of unrelated HUD routes; no full-frame
+capture claim follows. This is a bounded physical event/presentation result,
+without test boot/resource overrides, not exhaustive keyboard or mouse parity.
+
+The first View1873872 continuous run stopped at tick7851 because the test
+helper tried to Poll C254 before the real food owner completed. PANEL.C
+F0349:1928–1944 owns four DrawViewport/Delay(8) frames followed by C08; the
+runtime's food gate remains intact. Private test helpers now retain their own
+release through the existing Cavern, WestFood and Corn presentation loops,
+without added frames, ticks, animation budgets or item repair. The next local
+assisted replay passes all three food transactions and Cheese's existing exact
+four-frame/36-blank check. It also passes generated Skeleton/Arena, Ruster,
+chest transfer and Level 10 chest opening. It stops later at map8:(11,12,N),
+tick20473, native fault0: an accepted forward input does not establish the
+expected stair transfer to map7. This observation does not yet distinguish
+consumer, route or controller causes. Full native FUSE/END remains unverified.
+Older Level 10 results on View1873312 remain separate historical coverage.
 
 ## Saturated C006 and PC sensor policies (2026-12-13)
 

@@ -1584,14 +1584,16 @@ PY
 # use its narrow test hook for the one Enter that leaves the selector; all
 # later movement and clicks go through SDL_PushEvent and the normal event pump.
 native_hoc_keys='key:kp5,key:kp5,key:kp5,key:kp5,key:kp5,key:kp1,key:kp1,key:kp1,key:kp2,key:kp2,key:kp2,key:kp2,key:kp2,key:kp1,key:kp1,key:kp5,key:kp1,key:kp1,key:kp5,key:kp1,key:kp1,key:kp1,key:kp1,key:kp1,key:kp2,key:kp1,key:kp6,key:kp6,click:112:83'
-native_hoc_route=$(python3 -c 'import sys; tokens=sys.argv[1].split(","); print(",".join(token+(",wait:30" if token.startswith("key:") else ",wait:5" if token.startswith("click:") else "") for token in tokens))' "$native_hoc_keys")
-native_hoc_route+=',click:130:115,wait:5,key:kp2,wait:30,key:kp1,wait:30,key:kp1,wait:30,key:kp1,wait:30,key:kp1,wait:30,click:112:82,wait:5,click:130:115,wait:5,click:80:3,wait:5,click:10:3,wait:5'
+native_hoc_route=$(python3 -c 'import sys; tokens=sys.argv[1].split(","); print(",".join(("wait-source-ui-idle:0:14:3:0,"+token+",wait-candidate:5:0") if token=="click:112:83" else token+(",wait:30" if token.startswith("key:") else "") for token in tokens))' "$native_hoc_keys")
+native_hoc_route+=',click:130:115,wait-source-ui-idle:0:14:3:0,key:kp2,wait:30,key:kp1,wait:30,key:kp1,wait:30,key:kp1,wait:30,key:kp1,wait:30,wait-source-ui-idle:0:10:4:0,click:112:82,wait-candidate:14:1,click:130:115,wait-source-ui-idle:0:10:4:0,click:80:3,wait-source-ui-idle:0:10:4:0,click:10:3,wait-source-ui-idle:0:10:4:0'
 native_hoc_dispatch_log="$test_scratch/dm1-pc34-native-hoc-dispatch-$$.log"
+native_hoc_runtime_probe="$test_scratch/dm1-pc34-native-hoc-runtime-$$.json"
 native_hoc_home="$test_scratch/dm1-pc34-native-hoc-home-$$"
 mkdir -p "$native_hoc_home"
 native_hoc_dispatch_output=$(HOME="$native_hoc_home" \
     XDG_CONFIG_HOME="$native_hoc_home" APPDATA="$native_hoc_home" \
     FIRESTAFF_CONFIG_PATH="$native_hoc_home/config.toml" \
+    FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$native_hoc_runtime_probe" \
     FIRESTAFF_AUTOTEST_SELECTOR_INPUT=key:return \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
     --presentation-mode v1 --width 320 --height 200 \
@@ -1602,6 +1604,19 @@ native_hoc_dispatch_output=$(HOME="$native_hoc_home" \
         exit 1
     }
 printf '%s\n' "$native_hoc_dispatch_output" > "$native_hoc_dispatch_log"
+# Party count includes the pending candidate. Only a closed, consumed C040
+# and a fully consumed external script certify the second resurrection.
+python3 - "$native_hoc_runtime_probe" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as source:
+    state = json.load(source)
+hoc = state["dm1HoC"]
+if (state["script"]["pending"] != 0 or state["party"]["championCount"] != 2 or
+        hoc["candidatePanel"] != 0 or hoc["candidateOrdinal"] != -1 or
+        hoc["candidatePartyIndex"] != -1):
+    raise SystemExit("FAIL: two completed recruitments/source UI waits not proved")
+print("PASS: two completed recruitments with no pending candidate or script token")
+PY
 if ! grep -Fq \
     'dm1-pointer event=down-left window=80,3 source=80,3 button-mask=0x2 active-champion=0->1 champions=2 result=1' \
     "$native_hoc_dispatch_log" ||

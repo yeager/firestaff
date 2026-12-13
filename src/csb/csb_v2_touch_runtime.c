@@ -1,4 +1,5 @@
 #include <stddef.h>
+#include <string.h>
 
 /*
  * csb_v2_touch_runtime.c — CSB V2 Phase 6 Touch/Controller Runtime
@@ -58,6 +59,9 @@ int csb_v2_touch_runtime_translate_affordance(
     struct Dm1V1QueuedCommandPc34Compat *out)
 {
     if (out) {
+        /* Preserve the previous NONE/x/y reject result; new metadata is
+         * never an uninitialized desktop or host command. */
+        memset(out, 0, sizeof(*out));
         out->command = DM1_V1_COMMAND_NONE;
         out->x = x;
         out->y = y;

@@ -570,6 +570,13 @@ typedef enum {
                               * game (added 2026-06-17). */
 } M11_GameSourceKind;
 
+typedef enum {
+    M11_DM1_F0444_INPUT_BEFORE_WAIT = 0,
+    M11_DM1_F0444_INPUT_CHAMPION_WAIT = 1,
+    M11_DM1_F0444_INPUT_RESTART_LIST = 2,
+    M11_DM1_F0444_INPUT_CREDITS_WAIT = 3
+} M11_Dm1SourceF0444InputStage;
+
 typedef struct {
     const char* title;
     const char* gameId;
@@ -886,6 +893,12 @@ typedef struct {
      * COMMAND.C F0380 -> CLIKMENU.C F0365/F0366 movement pipeline before
      * the viewport redraw result is returned to main_loop_m11.c. */
     struct Dm1V1MovementPipelinePc34Compat dm1V1MovementPipeline;
+    /* Frontend-owned old host FIFO count: mode-change barrier only, never
+     * a reason to route its entries into the source consumer. */
+    unsigned int dm1LegacyPendingMotionCount;
+    /* PC IODRV11/G3102-G3104: one actual box/event, not a deduplicated
+     * command latch. C32 may rearm C33 while an earlier C129 is queued. */
+    struct { int active, event; int box[4]; } dm1SourceMouseBound;
     struct Dm1V1MovementPipelineResultPc34Compat lastDm1V1MovementPipelineResult;
     /* Diagnostic publication identity for COMMAND.C F0380 pipeline outcomes.
      * Starts at zero on each launch; increments once after every actual
@@ -1148,6 +1161,9 @@ typedef struct {
      * 0 = waiting for F0446, 1 = champion screen/wait input,
      * 2 = C3 THE END/300-tick hold, 3 = credits/wait input. */
     int endgameF0444PresentationPhase;
+    /* Actual F0444 rendered-input owner: 0 before authenticated wait,
+     * 1 raw champion-screen wait, 2 restart list, 3 credits raw wait. */
+    M11_Dm1SourceF0444InputStage dm1SourceF0444InputStage;
     int endgameTheEndDelayRemainingTicks;
     /* ReDMCSB ENDGAME.C F0444 pre-decrements a 900-count loop before each
      * queue/delay pass, so restart/quit owns 899 source ticks after THE END. */
@@ -2340,6 +2356,15 @@ enum {
 void M11_GameView_SetPauseReason(M11_GameViewState* state,
                                   unsigned int reason, int enabled);
 int M11_GameView_IsPaused(const M11_GameViewState* state);
+/* COMMAND.C C147/C148 source input-page owner; no World/View fields added. */
+int M11_GameView_Dm1OriginalFreezeAvailable(const M11_GameViewState* state);
+int M11_GameView_Dm1OriginalFrozen(const M11_GameViewState* state);
+M11_GameInputResult M11_GameView_ApplyDm1OriginalFreezeCommand(
+    M11_GameViewState* state, int sourceCommand);
+void M11_GameView_Dm1OriginalCancelDesktopDrag(M11_GameViewState* state);
+/* Implemented by the separately reviewed typed-source queue composition. */
+void M11_GameView_DiscardDm1SourceInput(M11_GameViewState* state);
+
 SessionTimerRuntimeEvent M11_GameView_TickSessionTimer(
     M11_GameViewState* state, int seconds);
 /* Accumulate active host-frame time without dropping fractional seconds. */
@@ -2404,6 +2429,18 @@ int M11_GameView_RenderDm1FmtownsMenu(
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state);
 M11_GameInputResult M11_GameView_AdvanceDm1Pc34EndgameClockMs(
     M11_GameViewState* state, uint32_t elapsedMs);
+/* Original English source parents are owned by the embedded F0359/F0380
+ * queue; the frontend must not add another motion-only queue in front. */
+/* F0357 plus source F0360 resolution against the actual active M11 list. */
+void M11_GameView_DiscardDm1SourceInput(M11_GameViewState* state);
+/* F0380 input-wait polling; never ages a source tick just for host polling. */
+M11_GameInputResult M11_GameView_PollDm1SourceCommands(M11_GameViewState* state);
+int M11_GameView_UsesDm1SourceCommandQueue(const M11_GameViewState* state);
+/* Terminal UI owns raw input and holds old queued gameplay until F0444's
+ * actual discard/handoff. This is not a dungeon command consumer. */
+int M11_GameView_Dm1SourceTerminalInputOwned(const M11_GameViewState* state);
+void M11_GameView_SetLegacyDm1PendingMotionCount(M11_GameViewState* state,
+    unsigned int count);
 M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state,
                                              M12_MenuInput input);
 int M11_GameView_InputConsumesDm1V1SourceTick(const M11_GameViewState* state,

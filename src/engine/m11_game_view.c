@@ -6,6 +6,14 @@
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "csb_v1_amiga_english_programs.h"
 #include "m11_game_view.h"
+#include "m11_dm1_cli_source_ui_wait.h"
+
+enum {
+    M11_DM1_SAVE_DISK_MENU_NONE = 0,
+    M11_DM1_SAVE_DISK_MENU_MAIN = 1
+};
+
+#include "redmcsb_f0738_music_continue_pc34_compat.h"
 #include "dm1_pc34_c75_native_timeline.h"
 #include "dm1_pc34_c77_c79_native_timeline.h"
 #include "memory_graphics_dat_state_pc34_compat.h"
@@ -22544,13 +22552,48 @@ static int m11_c71_icon_invisible(const M11_GameViewState* state,int hero)
     return state&&state->world.magic.event71CountInvisibility>0;
 }
 
+/* COMMAND.C:2383-2436 / GAMELOOP.C:219, MEDIA707/I34E.
+ * G0301 already has storage in the source timing state; this is not a host
+ * focus/session pause and does not stop the PIT or VBlank input services. */
+int M11_GameView_Dm1OriginalFreezeAvailable(const M11_GameViewState *state)
+{
+    return state && state->active && !state->dm1IigsActive &&
+        m11_is_dm1_source_kind(state->sourceKind) && !strcmp(state->sourceId, "dm1") &&
+        state->presentationMode == M12_PRESENTATION_V1_ORIGINAL &&
+        !strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") &&
+        state->world.dungeon && state->world.dungeon->loaded &&
+        state->world.things && state->world.things->loaded &&
+        !state->partyDead && !state->world.partyDead &&
+        !state->gameWon && !state->world.gameWon && !state->dm1Pc34F0446Phase;
+}
+
+int M11_GameView_Dm1OriginalFrozen(const M11_GameViewState *state)
+{
+    /* Accepted modal ownership survives host presentation/debug changes. */
+    return state && state->active && !state->dm1IigsActive &&
+        m11_is_dm1_source_kind(state->sourceKind) && !strcmp(state->sourceId, "dm1") &&
+        !strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") &&
+        !state->vblankTiming.gameTimeTicking;
+}
+
+/* Desktop drag cancellation is presentation-only. F0302 already committed
+ * mouse-down: never exchange a destination or restore a real held Thing. */
+void M11_GameView_Dm1OriginalCancelDesktopDrag(M11_GameViewState *state)
+{
+    if (!state) return;
+    state->v1InventoryDragActive = 0;
+    state->v1InventoryDragSourceSlotBox = 0;
+    if(!state->dm1HeldChampionIconOrdinal)state->dm1SourceMouseBound.active=0;
+}
+
 /* Native F0261 and queued F0218 transitions are synchronous source scopes.
  * Public input must not mutate frontend state before the core rejects them.
  * The core query is read-only and also rejects inconsistent future owners. */
 static int m11_native_input_blocked(const M11_GameViewState* state)
 {
-    return state && F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
-        !F0884_ORCH_SourceInputBoundaryReady_Compat(&state->world);
+    return M11_GameView_Dm1OriginalFrozen(state) ||
+        (state && F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
+         !F0884_ORCH_SourceInputBoundaryReady_Compat(&state->world));
 }
 
 /* F0407 Fluxcage must select its real PC34 program before costs/RNG or
@@ -23384,6 +23427,8 @@ static int m11_endgame_source_skill_level(const M11_GameViewState* state, int ch
 static const struct ChampionState_Compat* m11_get_active_champion(const M11_GameViewState* state);
 static int m11_cycle_active_champion(M11_GameViewState* state);
 static int m11_set_active_champion(M11_GameViewState* state, int championIndex);
+static M11_GameInputResult m11_release_dm1_source_champion_icon(M11_GameViewState* state);
+static void m11_discard_terminal_source_input(M11_GameViewState* state);
 static M11_GameInputResult m11_toggle_champion_inventory(
     M11_GameViewState* state, int championIndex);
 
@@ -31563,7 +31608,9 @@ static void m11_apply_dm1_presentation_mode_resolution(
     }
 }
 
-int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec) {
+static int m11_start_with_menu_newgame_policy(
+    M11_GameViewState* state, const M11_GameLaunchSpec* spec,
+    int authenticatedMenuNewGame) {
     char dungeonPath[M11_GAME_VIEW_PATH_CAPACITY];
     int dm1_dungeon_path_hash_resolved = 0;
     int dm1FmtownsBufferLoaded = 0;
@@ -31597,6 +31644,23 @@ int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
         fprintf(stderr, "firestaff: native boot test requires original DM1 I34E NEWGAME, no save/import\n");
         return 0;
     }
+    /* Production menu NEWGAME uses the same bounded I34E constructor as
+     * the explicit boot probe. LOADSAVE.C:2040-2064 / TIMELINE.C F0233
+     * require selecting native capacity before F0195 creates any events.
+     * Actual graphics and dungeon bytes are authenticated again below.
+     * Direct API callers and save/import/other-edition owners retain their
+     * existing policies; the test override above keeps its strict rejection. */
+    if (!nativeBootFlag && authenticatedMenuNewGame && spec->gameId &&
+        strcmp(spec->gameId, "dm1") == 0 && !spec->dm1Fmtowns &&
+        spec->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG &&
+        spec->verifiedAssetMd5 &&
+        strcmp(spec->verifiedAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 &&
+        spec->verifiedAssetPath && spec->verifiedAssetPath[0] &&
+        spec->presentationMode == M12_PRESENTATION_V1_ORIGINAL &&
+        (!spec->savePath || !spec->savePath[0]) &&
+        (!spec->entranceResumeSavePath || !spec->entranceResumeSavePath[0]) &&
+        (!spec->csbImportDm1SavePath || !spec->csbImportDm1SavePath[0]))
+        nativePc34NewGame = 1;
     /* A source F0389 snapshot belongs to one launched dungeon/edition. */
     M11_GameView_ClearActingChampion(state);
     if (spec->gameId && strcmp(spec->gameId, "dm1") == 0)
@@ -32553,19 +32617,28 @@ int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
             state->assetLoader.atariStDm1 || state->assetLoader.legacyDm1 ||
             state->assetLoader.dm1Amiga36 || state->assetLoader.dm1Fmtowns) {
             free(dm1VirtualDungeonBytes);
-            fprintf(stderr, "firestaff: native boot test rejected non-I34E graphics owner\n");
+            fprintf(stderr, "firestaff: I34E new-game graphics owner rejected\n");
             return 0;
         }
         /* Ordinary files and already admitted virtual members share one
          * bounded in-memory constructor; no extraction or media rewrite. */
         if ((!dm1VirtualDungeonBytes && !asset_read_path_alloc(dungeonPath,
                 &dm1VirtualDungeonBytes, &dm1VirtualDungeonSize)) ||
-            dm1VirtualDungeonSize > INT_MAX ||
-            !asset_memory_matches_md5(dm1VirtualDungeonBytes, dm1VirtualDungeonSize,
-                "766450c940651fc021c92fe5d0d0b3a6")) {
+            dm1VirtualDungeonSize > INT_MAX) {
             free(dm1VirtualDungeonBytes);
-            fprintf(stderr, "firestaff: native boot test rejected non-original I34E dungeon owner\n");
+            fprintf(stderr, "firestaff: I34E new-game dungeon read failed\n");
             return 0;
+        }
+        if (!asset_memory_matches_md5(dm1VirtualDungeonBytes, dm1VirtualDungeonSize,
+                "766450c940651fc021c92fe5d0d0b3a6")) {
+            if (nativeBootFlag) {
+                free(dm1VirtualDungeonBytes);
+                fprintf(stderr, "firestaff: native boot test rejected non-original I34E dungeon owner\n");
+                return 0;
+            }
+            /* Same graphics does not authenticate a custom dungeon. Keep
+             * the ordinary bounded loader/compact policy for that owner. */
+            nativePc34NewGame = 0;
         }
     }
     /* F0882 enters NEWMAP.C F0003 / GROUP.C F0195 before the caller presents
@@ -32713,7 +32786,8 @@ int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
             return 0;
         }
         if (nativePc34NewGame)
-            fprintf(stderr, "DM1_NATIVE_BOOT authenticated I34E NEWGAME capacity%d queued%d backend%d\n",
+            fprintf(stderr, "%s authenticated I34E NEWGAME capacity%d queued%d backend%d\n",
+                nativeBootFlag ? "DM1_NATIVE_BOOT" : "DM1_NATIVE_NEWGAME",
                 eventMaximumCount, state->world.timeline.count, state->world.timeline.backend);
         /* The ordinary DM1 IMG3 path is PC34 even when the caller starts
          * directly from a data directory and has no catalog hash receipt. */
@@ -32965,6 +33039,11 @@ int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
         m11_log_event(state, M11_COLOR_LIGHT_CYAN, "RESUMED: %s", spec->savePath);
     }
     return 1;
+}
+
+int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec)
+{
+    return m11_start_with_menu_newgame_policy(state, spec, 0);
 }
 
 int M11_GameView_ApplyDm1StartupRuntimeHandoff(
@@ -33415,7 +33494,7 @@ int M11_GameView_OpenSelectedMenuEntry(M11_GameViewState* state,
                (!spec.entranceResumeSavePath || !spec.entranceResumeSavePath[0]) &&
                M11_GameView_StartIigs(state, spec.verifiedAssetPath,
                                       selectedIigsVersion))
-            : M11_GameView_Start(state, &spec);
+            : m11_start_with_menu_newgame_policy(state, &spec, 1);
         if (ok && selectedIigsVersion) {
             state->startedFromLauncher = 1;
             m11_apply_launcher_options_handoff(state, &spec);
@@ -37991,6 +38070,57 @@ static void m11_dm1_f0740_bind_driver(M11_GameViewState *state)
     state->dm1MusicDriver.context = state;
 }
 
+/* Takes an already-dequeued source COMMAND, never a fresh host key.
+ * COMMAND.C:2320-2327 keeps eye/mouth ownership ahead of C147; the typed
+ * input producer owns active-list/rename priority and C129/C254 cleanup.
+ * F0357 filters the existing source queue; its pending replay is owned by
+ * the command queue module, not reimplemented here. */
+M11_GameInputResult M11_GameView_ApplyDm1OriginalFreezeCommand(
+    M11_GameViewState *state, int sourceCommand)
+{
+    if (!state ||
+        (sourceCommand == 148 ? !M11_GameView_Dm1OriginalFrozen(state) :
+         !M11_GameView_Dm1OriginalFreezeAvailable(state)) ||
+        (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
+         !F0884_ORCH_SourceInputBoundaryReady_Compat(&state->world)))
+        return M11_GAME_INPUT_IGNORED;
+    if (sourceCommand == 147 && !M11_GameView_Dm1OriginalFrozen(state)) {
+        if (state->v1EyePressActive || state->v1FoodCommandPending ||
+            state->candidateMirrorRenameActive) return M11_GAME_INPUT_IGNORED;
+        state->vblankTiming.gameTimeTicking = 0;
+        /* STARTUP2.C F0456:346-366 releases the formation icon and closes
+         * G0426 through F0334, but does not close inventory or wake REST. */
+        (void)m11_release_dm1_source_champion_icon(state);
+        state->dm1C71HeldIconInvisible = 0;
+        state->v1MovementArrowVisualMask = 0;
+        state->v1MovementArrowVisualTicks = 0;
+        if (state->inventoryPanelActive)
+            DM1_V1_M11Runtime_CloseOpenChestPc34Compat(state);
+        M11_GameView_Dm1OriginalCancelDesktopDrag(state);
+        M11_GameView_DiscardDm1SourceInput(state);
+        if (state->dm1MusicSourceBound) {
+            DM1_V1_F0740F0743MusicReceiptPc34 receipt;
+            (void)dm1_v1_f0740_music_pause_pc34(&state->dm1MusicSource,
+                &state->dm1MusicState, &state->dm1MusicDriver, &receipt);
+        }
+        return M11_GAME_INPUT_REDRAW;
+    }
+    if (sourceCommand == 148 && M11_GameView_Dm1OriginalFrozen(state)) {
+        /* MUSIC.C:513-524: F0738 has an empty I34E body. Do not toggle
+         * PendingMusicOn or synthesize the F31 CD resume operation. */
+        redmcsb_f0738_music_continue_pc34_compat();
+        state->vblankTiming.gameTimeTicking = 1;
+        /* F0457:411-422 redraws the preserved inventory owner. F0347's
+         * action-hand chest may reopen via its existing F0333 owner. */
+        if (!state->resting && state->inventoryPanelActive)
+            (void)DM1_V1_M11Runtime_OpenActionHandChestPc34Compat(state);
+        M11_GameView_Dm1OriginalCancelDesktopDrag(state);
+        M11_GameView_DiscardDm1SourceInput(state);
+        return M11_GAME_INPUT_REDRAW;
+    }
+    return M11_GAME_INPUT_IGNORED;
+}
+
 int M11_GameView_SetMusicEnabled(M11_GameViewState* state, int enabled) {
     const CSB_V1_BootProfile *csb_profile;
     if (!state) return 0;
@@ -38246,6 +38376,123 @@ M11_GameInputResult M11_GameView_AdvanceDm1Pc34EndgameClockMs(
     }
     return result;
 }
+
+static int m11_source_queue_boundary_unavailable(const M11_GameViewState *state)
+{
+    return state && F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
+        !F0884_ORCH_SourceInputBoundaryReady_Compat(&state->world);
+}
+
+/* Presentation changes are rejected while source input still owns work.
+ * In particular, changing a host option cannot release F0456's clock latch. */
+static int m11_dm1_terminal_input_owned(const M11_GameViewState *state)
+{
+    return state && (state->gameWon || state->world.gameWon || state->partyDead ||
+        state->world.partyDead || state->dm1Pc34F0446Phase);
+}
+
+static int m11_source_input_owns_ui(const M11_GameViewState *state)
+{
+    const struct Dm1V1InputCommandQueuePc34Compat *queue;
+    if (!state) return 0;
+    queue = &state->dm1V1MovementPipeline.commandQueue;
+    return queue->count || queue->pendingClickPresent || queue->locked ||
+        state->v1InventoryDragActive || state->dm1HeldChampionIconOrdinal ||
+        state->v1EyePressActive || state->v1FoodCommandPending ||
+        state->candidateMirrorRenameActive ||
+        (state->dialogOverlayActive && state->dm1SaveDiskMenuStage!=M11_DM1_SAVE_DISK_MENU_NONE) ||
+        M11_GameView_Dm1OriginalFrozen(state);
+}
+
+static int m11_dm1_english_input_identity(const M11_GameViewState *state)
+{
+    return state && state->active && !state->dm1IigsActive &&
+        m11_is_dm1_source_kind(state->sourceKind) && !strcmp(state->sourceId,"dm1") &&
+        !strcmp(state->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e");
+}
+
+int M11_GameView_Dm1SourceTerminalInputOwned(const M11_GameViewState *state)
+{
+    return m11_dm1_english_input_identity(state)&&m11_dm1_terminal_input_owned(state);
+}
+
+static int m11_source_input_presentation_matches(const M11_GameViewState *state)
+{
+    return state && state->presentationMode == M12_PRESENTATION_V1_ORIGINAL &&
+        !state->showDebugHUD;
+}
+
+/* IBMIO.C F8094:718-723 clears Bounded before callback; F1040:1179-
+ * 1185 installs a new box/event. IO.C F0781:709-737 handles C33 then
+ * chooses a normal G2052 region, or C32 rearms the held-icon C33 box. */
+static void m11_source_set_mouse_bound(M11_GameViewState *state,
+    int x1,int x2,int y1,int y2,int event)
+{
+    state->dm1SourceMouseBound.active=1;state->dm1SourceMouseBound.event=event;
+    state->dm1SourceMouseBound.box[0]=x1;state->dm1SourceMouseBound.box[1]=x2;
+    state->dm1SourceMouseBound.box[2]=y1;state->dm1SourceMouseBound.box[3]=y2;
+}
+static int m11_source_normal_mouse_mode(const M11_GameViewState *state)
+{
+    /* MOUSESET.C F0069:10-15 / IO.C F0067:1838-1839. Use the same
+     * current leader/held-Thing owners as M11's existing hand transactions. */
+    return DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state)!=THING_NONE ||
+        (state->world.party.activeChampionIndex>=0 &&
+         state->world.party.activeChampionIndex<state->world.party.championCount);
+}
+static void m11_source_arm_mouse_region(M11_GameViewState *state,int x,int y)
+{
+    /* IO.C G2052, MEDIA463 I34E boxes; G2051's icon-exit box ends at28,
+     * while this normal icon region deliberately extends through32. */
+    static const int regions[16][4]={
+        {0,223,33,168},{224,319,33,168},{0,319,169,199},
+        {0,41,0,6},{0,41,7,32},{42,69,0,32},
+        {70,110,0,6},{70,110,7,32},{111,137,0,32},
+        {138,179,0,6},{138,179,7,32},{180,206,0,32},
+        {207,248,0,6},{207,248,7,32},{249,273,0,32},{274,319,0,32}};
+    state->dm1SourceMouseBound.active=0;
+    if(!m11_source_normal_mouse_mode(state))return;
+    for(int i=0;i<16;i++)if(x>=regions[i][0]&&x<=regions[i][1]&&
+        y>=regions[i][2]&&y<=regions[i][3]){
+        m11_source_set_mouse_bound(state,regions[i][0],regions[i][1],
+            regions[i][2],regions[i][3],32);return;
+    }
+}
+static int m11_source_process_mouse_bound(M11_GameViewState *state,int x,int y)
+{
+    int accepted=0;
+    /* F1040's immediate history processing can turn C32 into C33 at this
+     * same point. C33 then installs a containing normal region, or none,
+     * so this driver transition loop cannot fabricate repeated C129s. */
+    while(state->dm1SourceMouseBound.active &&
+        (x<state->dm1SourceMouseBound.box[0]||x>state->dm1SourceMouseBound.box[1]||
+         y<state->dm1SourceMouseBound.box[2]||y>state->dm1SourceMouseBound.box[3])){
+        int event=state->dm1SourceMouseBound.event;
+        state->dm1SourceMouseBound.active=0;
+        if(event==32 && state->dm1HeldChampionIconOrdinal){
+            m11_source_set_mouse_bound(state,274,319,0,28,33);continue;
+        }
+        if(event==33){
+            struct Dm1V1InputCommandQueuePc34Compat *q=&state->dm1V1MovementPipeline.commandQueue;
+            accepted|=q->locked?DM1_V1_InputCommandQueue_StorePendingMousePc34Compat(
+                q,x,y,DM1_V1_MOUSE_EVENT_LEAVE_CHAMPION_ICON_REGION,NULL):
+                DM1_V1_InputCommandQueue_EnqueueMouseCommandPc34Compat(
+                    q,129,x,y,DM1_V1_MOUSE_EVENT_LEAVE_CHAMPION_ICON_REGION);
+        }
+        m11_source_arm_mouse_region(state,x,y);
+    }
+    return accepted;
+}
+
+static int m11_source_keyboard_parent(const M11_GameViewState *,M12_MenuInput);
+static int m11_source_mouse_parent(const M11_GameViewState *,int,int,int);
+static M11_GameInputResult m11_process_source_command_queue(M11_GameViewState *,int);
+static M11_GameInputResult m11_enqueue_source_keyboard(M11_GameViewState *,int);
+static M11_GameInputResult m11_enqueue_host_gameplay(M11_GameViewState *,M12_MenuInput);
+static int m11_enqueue_host_rename(M11_GameViewState *,int,int);
+static M11_GameInputResult m11_enqueue_source_mouse(M11_GameViewState *,int,int,int,int);
+static M11_GameInputResult m11_enqueue_desktop_release(M11_GameViewState *,int,int,int);
+static M11_GameInputResult m11_enqueue_terminal_mouse(M11_GameViewState *,int,int,int);
 
 static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* state) {
     int mouthRedraw;
@@ -38793,14 +39040,37 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
 {
     M11_GameInputResult result;
-    if (m11_native_input_blocked(state)) return M11_GAME_INPUT_IGNORED;
-    result = m11_advance_idle_tick_unchecked(state);
+    if (M11_GameView_UsesDm1SourceCommandQueue(state)
+        ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
+        return M11_GAME_INPUT_IGNORED;
+    if(m11_dm1_english_input_identity(state)&&m11_dm1_terminal_input_owned(state))
+        return m11_advance_idle_tick_unchecked(state);
+    if (state && M11_GameView_UsesDm1SourceCommandQueue(state) &&
+        state->dialogOverlayActive && state->dm1SaveDiskMenuStage!=M11_DM1_SAVE_DISK_MENU_NONE)
+        return M11_GAME_INPUT_IGNORED;
+    if (M11_GameView_Dm1OriginalFrozen(state))
+        return M11_GameView_UsesDm1SourceCommandQueue(state)
+            ? m11_process_source_command_queue(state,0) : M11_GAME_INPUT_IGNORED;
+    if (M11_GameView_UsesDm1SourceCommandQueue(state) &&
+        state->dm1V1MovementPipeline.commandQueue.count &&
+        !M11_GameView_IsPaused(state) && !state->v1FoodCommandPending) {
+        uint32_t before=state->world.gameTick;
+        result=m11_process_source_command_queue(state,1);
+        /* This is an actual elapsed source wait, not one tick per host key.
+         * Non-time-consuming UI commands do not remove the due idle phase. */
+        if(state->world.gameTick==before && !m11_native_input_blocked(state) &&
+           !state->v1FoodCommandPending && !M11_GameView_IsPaused(state) &&
+           !M11_GameView_Dm1OriginalFrozen(state))
+            (void)m11_apply_tick(state,CMD_NONE,"WAIT");
+    } else result = m11_advance_idle_tick_unchecked(state);
     if (m11_native_command_failed(state, "WAIT")) return M11_GAME_INPUT_IGNORED;
     return result;
 }
 
 int M11_GameView_InputConsumesDm1V1SourceTick(const M11_GameViewState* state,
                                               M12_MenuInput input) {
+    if (M11_GameView_Dm1SourceTerminalInputOwned(state)) return 0;
+    if (M11_GameView_Dm1OriginalFrozen(state)) return 0;
     if (state && state->v1FoodCommandPending) return 0;
     if (!state || !state->active ||
         state->sourceKind == M11_GAME_SOURCE_NEXUS_DGN ||
@@ -38822,7 +39092,8 @@ int M11_GameView_Dm1V1SourceTickReadyForInput(const M11_GameViewState* state) {
         state->nexusState.level_loaded) {
         return 1;
     }
-    return state->vblankTiming.stopWaitingForInput ? 1 : 0;
+    return state->vblankTiming.gameTimeTicking &&
+        state->vblankTiming.stopWaitingForInput ? 1 : 0;
 }
 
 /* GAMELOOP.C:215 polls F0380 during the input wait. CLIKMENU.C:237
@@ -38831,6 +39102,7 @@ int M11_GameView_Dm1V1SourceTickReadyForInput(const M11_GameViewState* state) {
  * game time, party, sensor, RNG or audio state is committed here. */
 int M11_GameView_Dm1V1FreshMotionClosesInputWait(
     const M11_GameViewState* state, M12_MenuInput input) {
+    if (M11_GameView_Dm1OriginalFrozen(state)) return 0;
     struct Dm1V1InputCommandQueuePc34Compat queue;
     struct PartyState_Compat party;
     struct Dm1V1MovementCommandCoreResultPc34Compat result;
@@ -42632,7 +42904,7 @@ static int m11_finish_candidate_rename_if_accepted(M11_GameViewState* state) {
     return M11_GameView_ConfirmMirrorCandidate(state, 1);
 }
 
-int M11_GameView_ApplyMirrorCandidateRenameCommand(M11_GameViewState* state,
+static int m11_apply_mirror_rename_command_unchecked(M11_GameViewState* state,
                                                    int command) {
     int changed;
 
@@ -42655,7 +42927,7 @@ int M11_GameView_ApplyMirrorCandidateRenameCommand(M11_GameViewState* state,
     return 1;
 }
 
-int M11_GameView_ApplyMirrorCandidateRenameAscii(M11_GameViewState* state,
+static int m11_apply_mirror_rename_ascii_unchecked(M11_GameViewState* state,
                                                  int ch) {
     int changed;
 
@@ -42678,47 +42950,57 @@ int M11_GameView_ApplyMirrorCandidateRenameAscii(M11_GameViewState* state,
     return 1;
 }
 
-int M11_GameView_HandleMirrorCandidateRenameClick(M11_GameViewState* state,
-                                                  int x,
-                                                  int y) {
-    int ch;
+int M11_GameView_ApplyMirrorCandidateRenameCommand(M11_GameViewState* state,int command)
+{
+    if(M11_GameView_UsesDm1SourceCommandQueue(state))
+        return m11_enqueue_host_rename(state,command,0);
+    return m11_apply_mirror_rename_command_unchecked(state,command);
+}
 
-    if (!state || !state->candidateMirrorRenameActive) {
-        return 0;
-    }
-    if (m11_point_in_rect(x, y, 197, 147, 19, 9)) {
-        return M11_GameView_ApplyMirrorCandidateRenameCommand(
-            state, DM1_V1_RESURRECTION_RENAME_UI_COMMAND_OK_PC34_COMPAT);
-    }
-    if (m11_point_in_rect(x, y, 107, 147, 69, 9)) {
-        return M11_GameView_ApplyMirrorCandidateRenameCommand(
-            state, DM1_V1_RESURRECTION_RENAME_UI_COMMAND_BACKSPACE_PC34_COMPAT);
-    }
-    if (x < 107 || x > 215 || y < 116 || y > 144) {
-        return 0;
-    }
-    if (((x + 4) % 10) == 0 ||
-        (((y + 5) % 10) == 0 && (x < 207 || y != 135))) {
-        return 0;
-    }
+int M11_GameView_ApplyMirrorCandidateRenameAscii(M11_GameViewState* state,int ch)
+{
+    if(M11_GameView_UsesDm1SourceCommandQueue(state))
+        return m11_enqueue_host_rename(state,ch,1);
+    return m11_apply_mirror_rename_ascii_unchecked(state,ch);
+}
 
-    ch = 'A' + (11 * ((y - 116) / 10)) + ((x - 107) / 10);
-    if (ch == 86 || ch == 97) {
-        return M11_GameView_ApplyMirrorCandidateRenameAscii(state, '\r');
+static int m11_rename_command_for_ascii(int ch)
+{
+    if(ch>='a'&&ch<='z')ch-=32;
+    if(ch>='A'&&ch<='Z')return 168+ch-'A';
+    switch(ch){case '\b':return 165;case '\r':return 167;
+    case ',':return 194;case '.':return 195;case ';':return 196;case ':':return 197;case ' ':return 198;
+    default:return 0;}
+}
+
+/* The active G2045 rename list replaces G0447/G0448 entirely. */
+static int m11_rename_parent_for_point(int x,int y,int buttonMask)
+{
+    if(buttonMask&DM1_V1_MOUSE_MASK_RIGHT_PC34)
+        return x>=0&&x<320&&y>=0&&y<200?198:0;
+    if(!(buttonMask&DM1_V1_MOUSE_MASK_LEFT_PC34))return 0;
+    if(m11_point_in_rect(x,y,197,147,19,9))return 166;
+    if(m11_point_in_rect(x,y,107,147,69,9))return 165;
+    if(x<107||x>215||y<116||y>144||((x+4)%10)==0||
+       (((y+5)%10)==0&&(x<207||y!=135)))return 0;
+    int ch='A'+11*((y-116)/10)+(x-107)/10;
+    if(ch==86||ch==97)return 167;
+    if(ch>=87)--ch;
+    if(ch>'Z'){
+        static const char specials[]={',','.',';',':',' '};
+        int index=ch-'Z'-1;
+        if(index<0||index>=(int)sizeof(specials))return 0;
+        ch=specials[index];
     }
-    if (ch >= 87) {
-        --ch;
-    }
-    if (ch > 'Z') {
-        static const char kSpecials[] = { ',', '.', ';', ':', ' ' };
-        int specialIndex = ch - 'Z' - 1;
-        if (specialIndex < 0 ||
-            specialIndex >= (int)(sizeof(kSpecials) / sizeof(kSpecials[0]))) {
-            return 0;
-        }
-        ch = kSpecials[specialIndex];
-    }
-    return M11_GameView_ApplyMirrorCandidateRenameAscii(state, ch);
+    return m11_rename_command_for_ascii(ch);
+}
+
+int M11_GameView_HandleMirrorCandidateRenameClick(M11_GameViewState* state,int x,int y)
+{
+    if(!state||!state->candidateMirrorRenameActive)return 0;
+    int command=m11_rename_parent_for_point(x,y,DM1_V1_MOUSE_MASK_LEFT_PC34);
+    if(!command)return 0;
+    return m11_apply_mirror_rename_command_unchecked(state,command);
 }
 
 int M11_GameView_CancelMirrorCandidate(M11_GameViewState* state) {
@@ -43024,12 +43306,26 @@ static const char* m11_graphics_popup_aspect_name(int aspectRatio) {
     return names[aspectRatio];
 }
 
+void M11_GameView_SetLegacyDm1PendingMotionCount(M11_GameViewState *state,
+    unsigned int count)
+{
+    if (!state || count>DM1_V1_PENDING_MOTION_QUEUE_CAPACITY_PC34_COMPAT ||
+        m11_source_queue_boundary_unavailable(state)) return;
+    state->dm1LegacyPendingMotionCount=count;
+}
+
 static int m11_graphics_popup_apply_mode(M11_GameViewState* state, int mode) {
     int resolved = mode;
     if (!state || mode < M12_PRESENTATION_V1_ORIGINAL ||
         mode >= m11_graphics_popup_mode_count(state)) {
         return 0;
     }
+    /* Keep accepted parents under their original dispatcher. The host can
+     * retry this option once the source FIFO/cleanup owner is drained. */
+    if (mode != state->presentationMode && m11_dm1_english_input_identity(state) &&
+        (state->dm1LegacyPendingMotionCount ||
+         (M11_GameView_UsesDm1SourceCommandQueue(state) && m11_source_input_owns_ui(state))))
+        return 0;
     if (state->sourceKind == M11_GAME_SOURCE_BUILTIN_CATALOG) {
         dm1_v2_presentation_mode_set_m12(mode);
         switch (dm1_v2_presentation_mode_get()) {
@@ -43222,6 +43518,11 @@ static int m11_graphics_popup_handle_input(M11_GameViewState* state,
                                            M12_MenuInput input) {
     if (!state) return 0;
     if (input == M12_MENU_INPUT_GRAPHICS_POPUP) {
+        /* The old host FIFO must still reach its existing movement
+         * consumer, not be reinterpreted as popup key navigation. */
+        if (!state->graphicsPopupActive && state->dm1LegacyPendingMotionCount &&
+            m11_dm1_english_input_identity(state))
+            return 0;
         state->graphicsPopupActive = !state->graphicsPopupActive;
         state->graphicsPopupPage = M11_GRAPHICS_POPUP_PAGE_PRESENTATION;
         state->graphicsPopupSelectedRow = 0;
@@ -43254,11 +43555,6 @@ static int m11_graphics_popup_handle_input(M11_GameViewState* state,
     return m11_graphics_popup_adjust(state,
         (input == M12_MENU_INPUT_LEFT || input == M12_MENU_INPUT_VALUE_LEFT) ? -1 : 1);
 }
-
-enum {
-    M11_DM1_SAVE_DISK_MENU_NONE = 0,
-    M11_DM1_SAVE_DISK_MENU_MAIN = 1
-};
 
 enum {
     M11_CSB_SAVE_DISK_MENU_NONE = 0,
@@ -43504,14 +43800,14 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         if (state->dm1IigsFrozen) return M11_GAME_INPUT_IGNORED;
         if (state->candidateMirrorRenameActive) {
             if (input == M12_MENU_INPUT_BACK) {
-                return M11_GameView_ApplyMirrorCandidateRenameCommand(
+                return m11_apply_mirror_rename_command_unchecked(
                            state,
                            DM1_V1_RESURRECTION_RENAME_UI_COMMAND_BACKSPACE_PC34_COMPAT)
                     ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
             }
             if (input == M12_MENU_INPUT_ACCEPT ||
                 input == M12_MENU_INPUT_ACTION) {
-                return M11_GameView_ApplyMirrorCandidateRenameCommand(
+                return m11_apply_mirror_rename_command_unchecked(
                            state,
                            DM1_V1_RESURRECTION_RENAME_UI_COMMAND_OK_PC34_COMPAT)
                     ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
@@ -44698,7 +44994,7 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                 return M11_GAME_INPUT_IGNORED;
             }
             if (input == M12_MENU_INPUT_BACK) {
-                return M11_GameView_ApplyMirrorCandidateRenameCommand(
+                return m11_apply_mirror_rename_command_unchecked(
                            state,
                            DM1_V1_RESURRECTION_RENAME_UI_COMMAND_BACKSPACE_PC34_COMPAT)
                            ? M11_GAME_INPUT_REDRAW
@@ -44710,7 +45006,7 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                                                                &sensorIndex)) {
                     return M11_GAME_INPUT_IGNORED;
                 }
-                return M11_GameView_ApplyMirrorCandidateRenameCommand(
+                return m11_apply_mirror_rename_command_unchecked(
                            state,
                            DM1_V1_RESURRECTION_RENAME_UI_COMMAND_OK_PC34_COMPAT)
                            ? M11_GAME_INPUT_REDRAW
@@ -45069,8 +45365,55 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
 M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuInput input)
 {
     M11_GameInputResult result;
-    if (m11_native_input_blocked(state)) return M11_GAME_INPUT_IGNORED;
-    result = m11_handle_input_unchecked(state, input);
+    if (M11_GameView_UsesDm1SourceCommandQueue(state)
+        ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
+        return M11_GAME_INPUT_IGNORED;
+    if(m11_dm1_english_input_identity(state) && m11_dm1_terminal_input_owned(state)){
+        if(state->graphicsPopupActive||state->dialogOverlayActive)
+            return m11_handle_input_unchecked(state,input);
+        if(state->gameWon){
+            /* F0444's clock/presentation phase is not the rendered wait.
+             * ENDGAME.C:412-423 admits raw input only AFTER champion draw
+             * and F0357; credits likewise wait after their actual draw.
+             * The restart loop has NULL keyboard lists: host BACK/Escape
+             * is not a source quit command (window quit stays external). */
+            int phase=state->endgameF0444PresentationPhase;
+            if((phase<=1 && state->dm1SourceF0444InputStage!=M11_DM1_F0444_INPUT_CHAMPION_WAIT) ||
+               (phase==3 && state->dm1SourceF0444InputStage!=M11_DM1_F0444_INPUT_CREDITS_WAIT) ||
+               phase==2)return M11_GAME_INPUT_IGNORED;
+            return m11_handle_input_unchecked(state,input);
+        }
+        if(state->partyDead)return m11_handle_input_unchecked(state,input);
+        return M11_GAME_INPUT_IGNORED;
+    }
+    /* Host presentation UI owns its keys immediately, but its mode setter
+     * cannot cross an outstanding source-input ownership boundary. */
+    if (state && (input==M12_MENU_INPUT_GRAPHICS_POPUP || state->graphicsPopupActive ||
+                  state->dialogOverlayActive))
+        return m11_handle_input_unchecked(state,input);
+    if (M11_GameView_UsesDm1SourceCommandQueue(state) &&
+        !m11_source_input_presentation_matches(state) &&
+        !(M11_GameView_Dm1OriginalFrozen(state) && input==M12_MENU_INPUT_FREEZE_TOGGLE) &&
+        input!=M12_MENU_INPUT_GRAPHICS_POPUP && input!=M12_MENU_INPUT_BACK)
+        return M11_GAME_INPUT_IGNORED;
+    int sourceCommand=M11_GameView_UsesDm1SourceCommandQueue(state)
+        ?m11_source_keyboard_parent(state,input):0;
+    if (M11_GameView_Dm1OriginalFrozen(state) && sourceCommand!=148 &&
+        !(input==M12_MENU_INPUT_BACK && !state->inventoryPanelActive &&
+          !state->candidateMirrorPanelActive && !state->candidateMirrorRenameActive))
+        return M11_GAME_INPUT_IGNORED;
+    if(sourceCommand && !(state->pauseReasons & M11_GAME_PAUSE_REASON_FOCUS) &&
+       !state->v1FoodCommandPending)
+        result=m11_enqueue_source_keyboard(state,sourceCommand);
+    else if(M11_GameView_UsesDm1SourceCommandQueue(state) &&
+        !state->resting && !M11_GameView_Dm1OriginalFrozen(state) &&
+        !(state->pauseReasons & M11_GAME_PAUSE_REASON_FOCUS) && !state->v1FoodCommandPending &&
+        input!=M12_MENU_INPUT_NONE &&
+        (input!=M12_MENU_INPUT_BACK || state->inventoryPanelActive || state->candidateMirrorPanelActive) &&
+        input!=M12_MENU_INPUT_GRAPHICS_POPUP && input!=M12_MENU_INPUT_MAP_TOGGLE &&
+        input!=M12_MENU_INPUT_FREEZE_TOGGLE)
+        result=m11_enqueue_host_gameplay(state,input);
+    else result = m11_handle_input_unchecked(state, input);
     if (m11_native_command_failed(state, "WAIT")) return M11_GAME_INPUT_IGNORED;
     return result;
 }
@@ -45998,7 +46341,9 @@ M11_GameInputResult M11_GameView_HandlePointer(M11_GameViewState* state,
                                                int x,
                                                int y,
                                                int primaryButton) {
-    if (m11_native_input_blocked(state)) return M11_GAME_INPUT_IGNORED;
+    if (M11_GameView_UsesDm1SourceCommandQueue(state)
+        ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
+        return M11_GAME_INPUT_IGNORED;
     M11_GameInputResult r = M11_GameView_HandlePointerButton(
         state,
         x,
@@ -46176,13 +46521,19 @@ static int m11_dm1_formation_icon_at(int x, int y)
     return -1;
 }
 
-static M11_GameInputResult m11_dm1_formation_click(M11_GameViewState* state, int icon)
+static M11_GameInputResult m11_dm1_formation_click_impl(M11_GameViewState* state, int icon,
+                                                       int releaseOwned)
 {
     CsbV1F0070ChampionFormationStatePc34 formation;
     CsbV1F0070ChampionFormationReceiptPc34 receipt;
     int living[4], count = 0, hero, index, changed = 0;
-    if (!m11_dm1_formation_enabled(state) || icon < 0 || icon > 3)
-        return M11_GAME_INPUT_IGNORED;
+    if (!state || icon < 0 || icon > 3) return M11_GAME_INPUT_IGNORED;
+    if(releaseOwned){
+        /* F0703 authenticates an EXISTING source owner, even after a host
+         * presentation/debug switch. It cannot pick up a new icon. */
+        if(!m11_dm1_english_input_identity(state) || !state->dm1HeldChampionIconOrdinal ||
+           icon!=(int)state->dm1HeldChampionIconOrdinal-1)return M11_GAME_INPUT_IGNORED;
+    }else if(!m11_dm1_formation_enabled(state))return M11_GAME_INPUT_IGNORED;
     memset(&formation, 0, sizeof(formation));
     formation.party_direction = state->world.party.direction & 3;
     formation.held_icon_ordinal = state->dm1HeldChampionIconOrdinal;
@@ -46207,6 +46558,15 @@ static M11_GameInputResult m11_dm1_formation_click(M11_GameViewState* state, int
     }
     state->dm1HeldChampionIconOrdinal = formation.held_icon_ordinal;
     if(receipt.picked_up)state->dm1C71HeldIconInvisible=(uint8_t)(state->world.magic.event71CountInvisibility>0);
+    if(M11_GameView_UsesDm1SourceCommandQueue(state)){
+        if(receipt.picked_up){
+            m11_source_set_mouse_bound(state,274,319,0,28,33);
+            if(state->pointerPositionKnown)
+                (void)m11_source_process_mouse_bound(state,state->pointerX,state->pointerY);
+        }else if(!state->dm1HeldChampionIconOrdinal)state->dm1SourceMouseBound.active=0;
+    }
+    if(releaseOwned && !state->dm1HeldChampionIconOrdinal)
+        state->dm1SourceMouseBound.active=0;
     for (index = 0; index < count; ++index) {
         struct ChampionState_Compat* champion = &state->world.party.champions[living[index]];
         changed |= champion->cell != formation.cell[index] ||
@@ -46223,10 +46583,33 @@ static M11_GameInputResult m11_dm1_formation_click(M11_GameViewState* state, int
     return M11_GAME_INPUT_REDRAW;
 }
 
+static M11_GameInputResult m11_dm1_formation_click(M11_GameViewState* state,int icon)
+{
+    return m11_dm1_formation_click_impl(state,icon,0);
+}
+static M11_GameInputResult m11_release_dm1_source_champion_icon(M11_GameViewState* state)
+{
+    if(!state || !state->dm1HeldChampionIconOrdinal)return M11_GAME_INPUT_IGNORED;
+    return m11_dm1_formation_click_impl(state,(int)state->dm1HeldChampionIconOrdinal-1,1);
+}
+
 M11_GameInputResult M11_GameView_HandlePointerMove(M11_GameViewState* state,
                                                    int x,
                                                    int y) {
-    if (m11_native_input_blocked(state)) return M11_GAME_INPUT_IGNORED;
+    if (M11_GameView_UsesDm1SourceCommandQueue(state)
+        ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
+        return M11_GAME_INPUT_IGNORED;
+    if(M11_GameView_UsesDm1SourceCommandQueue(state) && !m11_dm1_terminal_input_owned(state) &&
+       state->dm1HeldChampionIconOrdinal){
+        /* The native boundary above precedes all pointer/bound mutations.
+         * Update position even when C129 will wait behind a gated head. */
+        state->pointerPositionKnown=1;state->pointerX=x;state->pointerY=y;
+        if(m11_source_process_mouse_bound(state,x,y)){
+            (void)m11_process_source_command_queue(state,0);
+            return M11_GAME_INPUT_REDRAW;
+        }
+    }
+    if (M11_GameView_Dm1OriginalFrozen(state))return M11_GAME_INPUT_IGNORED;
     M12_MenuInput previous_theron_control = M12_MENU_INPUT_NONE;
     M12_MenuInput current_theron_control = M12_MENU_INPUT_NONE;
     int track_theron_control = 0;
@@ -46432,8 +46815,15 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
 M11_GameInputResult M11_GameView_HandlePointerButtonRelease(M11_GameViewState* state, int x, int y, int buttonMask)
 {
     M11_GameInputResult result;
-    if (m11_native_input_blocked(state)) return M11_GAME_INPUT_IGNORED;
-    result = m11_handle_pointer_release_unchecked(state, x, y, buttonMask);
+    if (M11_GameView_UsesDm1SourceCommandQueue(state)
+        ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
+        return M11_GAME_INPUT_IGNORED;
+    if((M11_GameView_UsesDm1SourceCommandQueue(state) ||
+        (m11_dm1_english_input_identity(state)&&m11_dm1_terminal_input_owned(state))) &&
+       (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
+       !(state->pauseReasons & M11_GAME_PAUSE_REASON_FOCUS)) {
+        result=m11_enqueue_desktop_release(state,x,y,buttonMask);
+    } else result = m11_handle_pointer_release_unchecked(state, x, y, buttonMask);
     if (m11_native_command_failed(state, "WAIT")) return M11_GAME_INPUT_IGNORED;
     return result;
 }
@@ -46718,6 +47108,289 @@ static int m11_csb_fmtowns_top_row_pointer(
         if (x >= 274 && x <= 319) return 1;
     }
     return 0;
+}
+
+static M11_GameInputResult m11_dispatch_source_panel_candidate(M11_GameViewState *state,int x,int y)
+{
+        if (state->candidateMirrorRenameActive) {
+            if (!m11_dm1_hoc_c027_input_material_ready(state)) {
+                return M11_GAME_INPUT_IGNORED;
+            }
+            if (m11_point_in_rect(x, y, 197, 147, 19, 9)) {
+                int sensorIndex;
+                if (!m11_front_mirror_first_sensor_index_pc34(state,
+                                                               &sensorIndex)) {
+                    return M11_GAME_INPUT_IGNORED;
+                }
+            }
+            return M11_GameView_HandleMirrorCandidateRenameClick(state, x, y)
+                       ? M11_GAME_INPUT_REDRAW
+                       : M11_GAME_INPUT_IGNORED;
+        }
+        if (!m11_dm1_hoc_c040_input_material_ready(state)) {
+            return M11_GAME_INPUT_IGNORED;
+        }
+        /* ReDMCSB COMMAND.C F0359:1985-1990 checks G0415 before it even
+         * scans G0457's C160/C161/C162 boxes.  A C040 panel restored while
+         * the transient G4055 leader hand is occupied must therefore remain
+         * modal: its buttons neither finalize nor cancel the candidate.
+         * This matters equally to the native A31/A35 path, where C017/C040
+         * is rendered from the selected ADF rather than a PC34 session. */
+        if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) !=
+            THING_NONE) {
+            return M11_GAME_INPUT_IGNORED;
+        }
+        if (m11_point_in_rect(x, y, 104, 86, 55, 57)) {
+            int sensorIndex;
+            if (!m11_front_mirror_first_sensor_index_pc34(state,
+                                                           &sensorIndex)) {
+                return M11_GAME_INPUT_IGNORED;
+            }
+            return M11_GameView_ConfirmMirrorCandidate(state, 0)
+                       ? M11_GAME_INPUT_REDRAW
+                       : M11_GAME_INPUT_IGNORED;
+        }
+        if (m11_point_in_rect(x, y, 163, 86, 55, 57)) {
+            if (!m11_dm1_hoc_c027_input_material_ready(state)) {
+                return M11_GAME_INPUT_IGNORED;
+            }
+            return M11_GameView_BeginMirrorCandidateReincarnateRename(state)
+                       ? M11_GAME_INPUT_REDRAW
+                       : M11_GAME_INPUT_IGNORED;
+        }
+        if (m11_point_in_rect(x, y, 104, 146, 114, 11)) {
+            return M11_GameView_CancelMirrorCandidate(state)
+                       ? M11_GAME_INPUT_REDRAW
+                       : M11_GAME_INPUT_IGNORED;
+        }
+        return M11_GAME_INPUT_IGNORED;
+
+    return M11_GAME_INPUT_IGNORED;
+}
+
+static M11_GameInputResult m11_dispatch_source_action_parent(M11_GameViewState *state,int x,int y)
+{
+        ActionAreaRoutePc34Compat sourceRoute;
+
+        /* F0389's champion icon remains a valid selection while another
+         * champion's action menu is open.  Those icon cells overlap the
+         * action rows, so give only a different champion's icon priority;
+         * the current champion keeps the row/gap ownership below. */
+        if (state->actingChampionOrdinal != 0 &&
+            action_area_routes_GetTouchMatrixInvariant() &&
+            m11_resolve_action_icon_pointer(state, x, y, &sourceRoute) &&
+            state->actingChampionOrdinal !=
+                (unsigned int)(sourceRoute.championIndex + 1) &&
+            M11_GameView_SetActingChampion(state,
+                                           sourceRoute.championIndex)) {
+            return M11_GAME_INPUT_REDRAW;
+        }
+
+        /* When in action-menu mode, clicks on the three action
+         * rows drive F0391_MENUS_DidClickTriggerAction: the
+         * chosen action is resolved against the ActionList, the
+         * action is performed (within our bounded model), and
+         * the acting champion is always cleared afterwards — even
+         * when the row is empty (ACTION_NONE) the click still
+         * falls through to the icon-cell test below so the user
+         * can switch champions without first hitting an icon.
+         *
+         * Row hit geometry matches COMMAND.C C113..C115 / F0387
+         * zones 85/86/87: x=234..318, y=86..96, 98..108,
+         * 110..120.  We test the rows BEFORE the icon cells because
+         * menu-mode rows intentionally overlap the idle icon-cell
+         * strip; the visible mode decides which surface owns clicks.
+         *
+         * Ref: ReDMCSB MENU.C F0391_MENUS_DidClickTriggerAction. */
+        if (state->actingChampionOrdinal != 0) {
+            unsigned char actions[3];
+            int actionCount = 0;
+
+            if (M11_GameView_GetActingActionIndices(state, actions)) {
+                /* G0507's source list is contiguous: only the C113..C115
+                 * rows with a real ActionIndex may reach F0391. */
+                if (actions[0] != 0xFFu) {
+                    actionCount = 1;
+                    if (actions[1] != 0xFFu) {
+                        actionCount = 2;
+                        if (actions[2] != 0xFFu) {
+                            actionCount = 3;
+                        }
+                    }
+                }
+            }
+            const CSB_V1_BootProfile *actionProfile =
+                state->sourceKind == M11_GAME_SOURCE_CSB_BOOT ?
+                    (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
+            const int csbTowns = m11_csb_is_fmtowns_profile(actionProfile);
+            if (state->dm1FmtownsStartupReceiptValid || csbTowns) {
+                /* COMMAND.C:461-465 resolves C098 and C082..C084,
+                 * not font rows. Authenticated EDM/JDM region records
+                 * define distinct parent offsets, row heights and Pass. */
+                /* F31 CDATA/CJDATA C696 confirms these same C098 and
+                 * C082..C084 records; see csb-fmtowns-action-regions.md. */
+                const int japanese = csbTowns ?
+                    actionProfile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA :
+                    state->dm1FmtownsStartupReceipt.language == DM1_FMTOWNS_LANG_JP;
+                const int menuY = japanese ? 85 : 77;
+                const int passX = japanese ? 295 : 285;
+                int row;
+                if (m11_point_in_rect(x, y, passX, menuY, 320-passX, 7)) {
+                    M11_GameView_ClearActingChampion(state);
+                    return M11_GAME_INPUT_REDRAW;
+                }
+                row = dm1_v1_fmtowns_dynamenu_action_row_at_pc34(
+                    x, y, actionCount, japanese);
+                if (row >= 0) {
+                    (void)M11_GameView_TriggerActionRow(state, row);
+                    return M11_GAME_INPUT_REDRAW;
+                }
+            }
+            /* F0371 resolves G0452 before it calls F0391.  The route table
+             * carries C112/C113/C114/C115 and is cross-checked against the
+             * source touch matrix; do not derive a command from pixels here. */
+            if (actionCount > 0 && !state->dm1FmtownsStartupReceiptValid &&
+                !(state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                  m11_csb_is_fmtowns_profile(
+                      (const CSB_V1_BootProfile *)state->csbBootProfile)) &&
+                action_area_routes_GetTouchMatrixInvariant() &&
+                action_area_routes_ResolveNameMenuClick(
+                    x, y, (unsigned int)actionCount, &sourceRoute)) {
+                if (sourceRoute.commandId >= 113u &&
+                    sourceRoute.commandId <= 115u &&
+                    sourceRoute.actionListIndex >= 0) {
+                    (void)M11_GameView_TriggerActionRow(
+                        state, sourceRoute.actionListIndex);
+                    return M11_GAME_INPUT_REDRAW;
+                }
+                /* C112 is the source-owned pass zone.  PC34 F0391 returns
+                 * without committing an action here, but it still reaches
+                 * F0388 through F0391(-1) and closes the action menu.  The
+                 * Atari ST 2.x G0452 table uses this literal C112 box too;
+                 * merely redrawing it left the native action menu latched.
+                 * ReDMCSB CLIKMENU.C F0371:529-539; MENU.C F0391:803-838. */
+                if (sourceRoute.commandId == 112u) {
+                    M11_GameView_ClearActingChampion(state);
+                    return M11_GAME_INPUT_REDRAW;
+                }
+            }
+        }
+
+        if (state->actingChampionOrdinal == 0 &&
+            action_area_routes_GetTouchMatrixInvariant() &&
+            m11_resolve_action_icon_pointer(state, x, y, &sourceRoute)) {
+            int slotHit = sourceRoute.championIndex;
+            /* Clicking another visible action icon changes the acting
+             * champion directly. Clicking the current icon clears it. */
+            if (state->actingChampionOrdinal ==
+                    (unsigned int)(slotHit + 1)) {
+                M11_GameView_ClearActingChampion(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
+            if (M11_GameView_SetActingChampion(state, slotHit)) {
+                return M11_GAME_INPUT_REDRAW;
+            }
+            return M11_GAME_INPUT_IGNORED;
+        }
+
+    return M11_GAME_INPUT_IGNORED;
+}
+
+static M11_GameInputResult m11_dispatch_terminal_pointer(M11_GameViewState *state,int x,int y)
+{
+        DM1_V1_EndgamePresentationInputPc34 endgameInput = {0};
+        DM1_V1_EndgamePresentationDecisionPc34 endgameDecision;
+        endgameInput.gameWon = state->gameWon;
+        endgameInput.finalHandoffReady = state->endgameFinalHandoffReady;
+        endgameInput.endgameCalledWithTrue = state->endgameCalledWithTrue;
+        endgameInput.finalDelayTicks = state->endgameFinalDelayTicks;
+        endgameInput.fuseDelayTicks = state->endgameFuseSequenceDelayTicks;
+        endgameInput.fuseDelayRemainingTicks = state->endgameFuseSequenceDelayRemainingTicks;
+        endgameInput.textMessageDelayTicks = state->endgameTextMessageDelayTicks;
+        endgameInput.restartAllowed = state->endgameRestartAllowed;
+        endgameInput.pointerX = x;
+        endgameInput.pointerY = y;
+        endgameInput.pointerPressed = 1;
+        dm1_v1_endgame_presentation_decide_pc34(&endgameInput, &endgameDecision);
+        if (endgameDecision.presentationReady &&
+            state->endgameF0444PresentationPhase <= 1) {
+            if (!m11_dm1_f0444_endgame_material_bound(state, NULL, NULL,
+                                                       NULL, NULL)) {
+                return M11_GAME_INPUT_IGNORED;
+            }
+            state->endgameF0444PresentationPhase = 2;
+            state->endgameTheEndDelayRemainingTicks = 300;
+            state->endgameRestartWaitRemainingTicks = 0;
+            if (state->dm1MusicSourceBound) {
+                (void)M11_Audio_RequestSourceMusicTrack(&state->audioState, 3);
+            }
+            return M11_GAME_INPUT_REDRAW;
+        }
+        if (endgameDecision.presentationReady &&
+            state->endgameF0444PresentationPhase == 3) {
+            return M11_GAME_INPUT_RETURN_TO_MENU;
+        }
+        if (state->endgameF0444PresentationPhase == 2 &&
+            state->endgameTheEndDelayRemainingTicks > 0) {
+            return M11_GAME_INPUT_IGNORED;
+        }
+        if (endgameDecision.action == DM1_V1_ENDGAME_PRESENTATION_ACTION_RESTART_PC34) {
+            DM1_V1_EndgameRestartLoadInputPc34 restartLoadInput = {0};
+            DM1_V1_EndgameRestartLoadDecisionPc34 restartLoadDecision;
+            state->endgameRestartRequested = 1;
+            /* I34E ENDGAME.C F0444 lines 607-635 selects
+             * C000_MODE_LOAD_SAVED_GAME and calls F0435.  A valid save
+             * resumes in-place through F0462; a failed load reloads the
+             * retained C006/C005 material and returns to T0444017.  Never
+             * turn this into the launcher's generic new-session restart. */
+            restartLoadInput.restartRequested = 1;
+            restartLoadInput.loadSucceeded = M11_GameView_QuickLoad(state);
+            restartLoadInput.f0444MaterialBound =
+                m11_dm1_f0444_endgame_material_bound(state, NULL, NULL,
+                                                       NULL, NULL);
+            dm1_v1_endgame_restart_load_decide_pc34(
+                &restartLoadInput, &restartLoadDecision);
+            if (restartLoadDecision.resumeLoadedGame) {
+                state->gameWon = 0;
+                state->world.gameWon = 0;
+                state->partyDead = 0;
+                state->world.partyDead = 0;
+                state->endgameRestartRequested = 0;
+                state->endgameRestartAllowed = 1;
+                state->endgameFinalHandoffReady = 0;
+                state->endgameF0444PresentationPhase = 0;
+                state->dm1SourceF0444InputStage = M11_DM1_F0444_INPUT_BEFORE_WAIT;
+                state->endgameTheEndDelayRemainingTicks = 0;
+                state->endgameRestartWaitRemainingTicks = 0;
+                return M11_GAME_INPUT_REDRAW;
+            }
+            state->endgameRestartRequested = 0;
+            if (restartLoadDecision.returnToTheEnd) {
+                /* ENDGAME.C:624 discards under the current restart list
+                 * before returning to the delayed C006 presentation. */
+                if(m11_dm1_english_input_identity(state)){
+                    m11_discard_terminal_source_input(state);
+                    state->dm1SourceF0444InputStage=M11_DM1_F0444_INPUT_BEFORE_WAIT;
+                }
+                state->endgameF0444PresentationPhase = 2;
+                state->endgameTheEndDelayRemainingTicks = 300;
+                state->endgameRestartWaitRemainingTicks = 0;
+                if (state->dm1MusicSourceBound) {
+                    (void)M11_Audio_RequestSourceMusicTrack(
+                        &state->audioState, 3);
+                }
+                return M11_GAME_INPUT_REDRAW;
+            }
+            return restartLoadDecision.failClosed
+                       ? M11_GAME_INPUT_IGNORED : M11_GAME_INPUT_REDRAW;
+        }
+        if (endgameDecision.action ==
+            DM1_V1_ENDGAME_PRESENTATION_ACTION_RETURN_TO_MENU_PC34) {
+            m11_set_status(state, "RETURN", "BACK TO LAUNCHER");
+            return M11_GAME_INPUT_RETURN_TO_MENU;
+        }
+        return M11_GAME_INPUT_IGNORED;
+
 }
 
 static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState* state,
@@ -47199,58 +47872,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
      * Resolve this modal layer before the CSB inventory slot hit tests below,
      * whose source rectangles overlap Atari C160. */
     if (m11_dm1_hoc_menu_route_blocks_normal_input(state)) {
-        if (state->candidateMirrorRenameActive) {
-            if (!m11_dm1_hoc_c027_input_material_ready(state)) {
-                return M11_GAME_INPUT_IGNORED;
-            }
-            if (m11_point_in_rect(x, y, 197, 147, 19, 9)) {
-                int sensorIndex;
-                if (!m11_front_mirror_first_sensor_index_pc34(state,
-                                                               &sensorIndex)) {
-                    return M11_GAME_INPUT_IGNORED;
-                }
-            }
-            return M11_GameView_HandleMirrorCandidateRenameClick(state, x, y)
-                       ? M11_GAME_INPUT_REDRAW
-                       : M11_GAME_INPUT_IGNORED;
-        }
-        if (!m11_dm1_hoc_c040_input_material_ready(state)) {
-            return M11_GAME_INPUT_IGNORED;
-        }
-        /* ReDMCSB COMMAND.C F0359:1985-1990 checks G0415 before it even
-         * scans G0457's C160/C161/C162 boxes.  A C040 panel restored while
-         * the transient G4055 leader hand is occupied must therefore remain
-         * modal: its buttons neither finalize nor cancel the candidate.
-         * This matters equally to the native A31/A35 path, where C017/C040
-         * is rendered from the selected ADF rather than a PC34 session. */
-        if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) !=
-            THING_NONE) {
-            return M11_GAME_INPUT_IGNORED;
-        }
-        if (m11_point_in_rect(x, y, 104, 86, 55, 57)) {
-            int sensorIndex;
-            if (!m11_front_mirror_first_sensor_index_pc34(state,
-                                                           &sensorIndex)) {
-                return M11_GAME_INPUT_IGNORED;
-            }
-            return M11_GameView_ConfirmMirrorCandidate(state, 0)
-                       ? M11_GAME_INPUT_REDRAW
-                       : M11_GAME_INPUT_IGNORED;
-        }
-        if (m11_point_in_rect(x, y, 163, 86, 55, 57)) {
-            if (!m11_dm1_hoc_c027_input_material_ready(state)) {
-                return M11_GAME_INPUT_IGNORED;
-            }
-            return M11_GameView_BeginMirrorCandidateReincarnateRename(state)
-                       ? M11_GAME_INPUT_REDRAW
-                       : M11_GAME_INPUT_IGNORED;
-        }
-        if (m11_point_in_rect(x, y, 104, 146, 114, 11)) {
-            return M11_GameView_CancelMirrorCandidate(state)
-                       ? M11_GAME_INPUT_REDRAW
-                       : M11_GAME_INPUT_IGNORED;
-        }
-        return M11_GAME_INPUT_IGNORED;
+        return m11_dispatch_source_panel_candidate(state,x,y);
     }
 
     /* CSBWin stores C232's eye/mouth hit boxes in the top status-band
@@ -47525,93 +48147,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
      * G0523_B_RestartGameRequested mirror; ENDGAME.C lines 568-590 then
      * observes that latch while processing the queue before restarting.
      * Quit returns to the launcher. */
-    if (state->gameWon) {
-        DM1_V1_EndgamePresentationInputPc34 endgameInput = {0};
-        DM1_V1_EndgamePresentationDecisionPc34 endgameDecision;
-        endgameInput.gameWon = state->gameWon;
-        endgameInput.finalHandoffReady = state->endgameFinalHandoffReady;
-        endgameInput.endgameCalledWithTrue = state->endgameCalledWithTrue;
-        endgameInput.finalDelayTicks = state->endgameFinalDelayTicks;
-        endgameInput.fuseDelayTicks = state->endgameFuseSequenceDelayTicks;
-        endgameInput.fuseDelayRemainingTicks = state->endgameFuseSequenceDelayRemainingTicks;
-        endgameInput.textMessageDelayTicks = state->endgameTextMessageDelayTicks;
-        endgameInput.restartAllowed = state->endgameRestartAllowed;
-        endgameInput.pointerX = x;
-        endgameInput.pointerY = y;
-        endgameInput.pointerPressed = 1;
-        dm1_v1_endgame_presentation_decide_pc34(&endgameInput, &endgameDecision);
-        if (endgameDecision.presentationReady &&
-            state->endgameF0444PresentationPhase <= 1) {
-            if (!m11_dm1_f0444_endgame_material_bound(state, NULL, NULL,
-                                                       NULL, NULL)) {
-                return M11_GAME_INPUT_IGNORED;
-            }
-            state->endgameF0444PresentationPhase = 2;
-            state->endgameTheEndDelayRemainingTicks = 300;
-            state->endgameRestartWaitRemainingTicks = 0;
-            if (state->dm1MusicSourceBound) {
-                (void)M11_Audio_RequestSourceMusicTrack(&state->audioState, 3);
-            }
-            return M11_GAME_INPUT_REDRAW;
-        }
-        if (endgameDecision.presentationReady &&
-            state->endgameF0444PresentationPhase == 3) {
-            return M11_GAME_INPUT_RETURN_TO_MENU;
-        }
-        if (state->endgameF0444PresentationPhase == 2 &&
-            state->endgameTheEndDelayRemainingTicks > 0) {
-            return M11_GAME_INPUT_IGNORED;
-        }
-        if (endgameDecision.action == DM1_V1_ENDGAME_PRESENTATION_ACTION_RESTART_PC34) {
-            DM1_V1_EndgameRestartLoadInputPc34 restartLoadInput = {0};
-            DM1_V1_EndgameRestartLoadDecisionPc34 restartLoadDecision;
-            state->endgameRestartRequested = 1;
-            /* I34E ENDGAME.C F0444 lines 607-635 selects
-             * C000_MODE_LOAD_SAVED_GAME and calls F0435.  A valid save
-             * resumes in-place through F0462; a failed load reloads the
-             * retained C006/C005 material and returns to T0444017.  Never
-             * turn this into the launcher's generic new-session restart. */
-            restartLoadInput.restartRequested = 1;
-            restartLoadInput.loadSucceeded = M11_GameView_QuickLoad(state);
-            restartLoadInput.f0444MaterialBound =
-                m11_dm1_f0444_endgame_material_bound(state, NULL, NULL,
-                                                       NULL, NULL);
-            dm1_v1_endgame_restart_load_decide_pc34(
-                &restartLoadInput, &restartLoadDecision);
-            if (restartLoadDecision.resumeLoadedGame) {
-                state->gameWon = 0;
-                state->world.gameWon = 0;
-                state->partyDead = 0;
-                state->world.partyDead = 0;
-                state->endgameRestartRequested = 0;
-                state->endgameRestartAllowed = 1;
-                state->endgameFinalHandoffReady = 0;
-                state->endgameF0444PresentationPhase = 0;
-                state->endgameTheEndDelayRemainingTicks = 0;
-                state->endgameRestartWaitRemainingTicks = 0;
-                return M11_GAME_INPUT_REDRAW;
-            }
-            state->endgameRestartRequested = 0;
-            if (restartLoadDecision.returnToTheEnd) {
-                state->endgameF0444PresentationPhase = 2;
-                state->endgameTheEndDelayRemainingTicks = 300;
-                state->endgameRestartWaitRemainingTicks = 0;
-                if (state->dm1MusicSourceBound) {
-                    (void)M11_Audio_RequestSourceMusicTrack(
-                        &state->audioState, 3);
-                }
-                return M11_GAME_INPUT_REDRAW;
-            }
-            return restartLoadDecision.failClosed
-                       ? M11_GAME_INPUT_IGNORED : M11_GAME_INPUT_REDRAW;
-        }
-        if (endgameDecision.action ==
-            DM1_V1_ENDGAME_PRESENTATION_ACTION_RETURN_TO_MENU_PC34) {
-            m11_set_status(state, "RETURN", "BACK TO LAUNCHER");
-            return M11_GAME_INPUT_RETURN_TO_MENU;
-        }
-        return M11_GAME_INPUT_IGNORED;
-    }
+    if(state->gameWon)return m11_dispatch_terminal_pointer(state,x,y);
 
 
     /* CSB uses the same PC34 G0447 primary interface table for its
@@ -47925,128 +48461,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
      * in V1 mode once the authentic frames have rendered, mirroring
      * the visible-cells gate used in m11_draw_utility_panel. */
     if (!state->showDebugHUD) {
-        ActionAreaRoutePc34Compat sourceRoute;
-
-        /* F0389's champion icon remains a valid selection while another
-         * champion's action menu is open.  Those icon cells overlap the
-         * action rows, so give only a different champion's icon priority;
-         * the current champion keeps the row/gap ownership below. */
-        if (state->actingChampionOrdinal != 0 &&
-            action_area_routes_GetTouchMatrixInvariant() &&
-            m11_resolve_action_icon_pointer(state, x, y, &sourceRoute) &&
-            state->actingChampionOrdinal !=
-                (unsigned int)(sourceRoute.championIndex + 1) &&
-            M11_GameView_SetActingChampion(state,
-                                           sourceRoute.championIndex)) {
-            return M11_GAME_INPUT_REDRAW;
-        }
-
-        /* When in action-menu mode, clicks on the three action
-         * rows drive F0391_MENUS_DidClickTriggerAction: the
-         * chosen action is resolved against the ActionList, the
-         * action is performed (within our bounded model), and
-         * the acting champion is always cleared afterwards — even
-         * when the row is empty (ACTION_NONE) the click still
-         * falls through to the icon-cell test below so the user
-         * can switch champions without first hitting an icon.
-         *
-         * Row hit geometry matches COMMAND.C C113..C115 / F0387
-         * zones 85/86/87: x=234..318, y=86..96, 98..108,
-         * 110..120.  We test the rows BEFORE the icon cells because
-         * menu-mode rows intentionally overlap the idle icon-cell
-         * strip; the visible mode decides which surface owns clicks.
-         *
-         * Ref: ReDMCSB MENU.C F0391_MENUS_DidClickTriggerAction. */
-        if (state->actingChampionOrdinal != 0) {
-            unsigned char actions[3];
-            int actionCount = 0;
-
-            if (M11_GameView_GetActingActionIndices(state, actions)) {
-                /* G0507's source list is contiguous: only the C113..C115
-                 * rows with a real ActionIndex may reach F0391. */
-                if (actions[0] != 0xFFu) {
-                    actionCount = 1;
-                    if (actions[1] != 0xFFu) {
-                        actionCount = 2;
-                        if (actions[2] != 0xFFu) {
-                            actionCount = 3;
-                        }
-                    }
-                }
-            }
-            const CSB_V1_BootProfile *actionProfile =
-                state->sourceKind == M11_GAME_SOURCE_CSB_BOOT ?
-                    (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
-            const int csbTowns = m11_csb_is_fmtowns_profile(actionProfile);
-            if (state->dm1FmtownsStartupReceiptValid || csbTowns) {
-                /* COMMAND.C:461-465 resolves C098 and C082..C084,
-                 * not font rows. Authenticated EDM/JDM region records
-                 * define distinct parent offsets, row heights and Pass. */
-                /* F31 CDATA/CJDATA C696 confirms these same C098 and
-                 * C082..C084 records; see csb-fmtowns-action-regions.md. */
-                const int japanese = csbTowns ?
-                    actionProfile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA :
-                    state->dm1FmtownsStartupReceipt.language == DM1_FMTOWNS_LANG_JP;
-                const int menuY = japanese ? 85 : 77;
-                const int passX = japanese ? 295 : 285;
-                int row;
-                if (m11_point_in_rect(x, y, passX, menuY, 320-passX, 7)) {
-                    M11_GameView_ClearActingChampion(state);
-                    return M11_GAME_INPUT_REDRAW;
-                }
-                row = dm1_v1_fmtowns_dynamenu_action_row_at_pc34(
-                    x, y, actionCount, japanese);
-                if (row >= 0) {
-                    (void)M11_GameView_TriggerActionRow(state, row);
-                    return M11_GAME_INPUT_REDRAW;
-                }
-            }
-            /* F0371 resolves G0452 before it calls F0391.  The route table
-             * carries C112/C113/C114/C115 and is cross-checked against the
-             * source touch matrix; do not derive a command from pixels here. */
-            if (actionCount > 0 && !state->dm1FmtownsStartupReceiptValid &&
-                !(state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-                  m11_csb_is_fmtowns_profile(
-                      (const CSB_V1_BootProfile *)state->csbBootProfile)) &&
-                action_area_routes_GetTouchMatrixInvariant() &&
-                action_area_routes_ResolveNameMenuClick(
-                    x, y, (unsigned int)actionCount, &sourceRoute)) {
-                if (sourceRoute.commandId >= 113u &&
-                    sourceRoute.commandId <= 115u &&
-                    sourceRoute.actionListIndex >= 0) {
-                    (void)M11_GameView_TriggerActionRow(
-                        state, sourceRoute.actionListIndex);
-                    return M11_GAME_INPUT_REDRAW;
-                }
-                /* C112 is the source-owned pass zone.  PC34 F0391 returns
-                 * without committing an action here, but it still reaches
-                 * F0388 through F0391(-1) and closes the action menu.  The
-                 * Atari ST 2.x G0452 table uses this literal C112 box too;
-                 * merely redrawing it left the native action menu latched.
-                 * ReDMCSB CLIKMENU.C F0371:529-539; MENU.C F0391:803-838. */
-                if (sourceRoute.commandId == 112u) {
-                    M11_GameView_ClearActingChampion(state);
-                    return M11_GAME_INPUT_REDRAW;
-                }
-            }
-        }
-
-        if (state->actingChampionOrdinal == 0 &&
-            action_area_routes_GetTouchMatrixInvariant() &&
-            m11_resolve_action_icon_pointer(state, x, y, &sourceRoute)) {
-            int slotHit = sourceRoute.championIndex;
-            /* Clicking another visible action icon changes the acting
-             * champion directly. Clicking the current icon clears it. */
-            if (state->actingChampionOrdinal ==
-                    (unsigned int)(slotHit + 1)) {
-                M11_GameView_ClearActingChampion(state);
-                return M11_GAME_INPUT_REDRAW;
-            }
-            if (M11_GameView_SetActingChampion(state, slotHit)) {
-                return M11_GAME_INPUT_REDRAW;
-            }
-            return M11_GAME_INPUT_IGNORED;
-        }
+        M11_GameInputResult routed=m11_dispatch_source_action_parent(state,x,y);
+        if(routed!=M11_GAME_INPUT_IGNORED)return routed;
     }
 
     /* Firestaff focus-card shortcuts are debug/non-V1 helpers only.  In
@@ -48555,10 +48971,679 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
 M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, int x, int y, int buttonMask)
 {
     M11_GameInputResult result;
-    if (m11_native_input_blocked(state)) return M11_GAME_INPUT_IGNORED;
-    result = m11_handle_pointer_button_unchecked(state, x, y, buttonMask);
+    if (M11_GameView_UsesDm1SourceCommandQueue(state)
+        ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
+        return M11_GAME_INPUT_IGNORED;
+    if(state && (state->graphicsPopupActive||state->dialogOverlayActive))
+        return m11_handle_pointer_button_unchecked(state,x,y,buttonMask);
+    if(m11_dm1_english_input_identity(state) && m11_dm1_terminal_input_owned(state)){
+        /* The existing death keyboard adapter owns BACK; no normal
+         * dungeon pointer control is a death/restart-screen command. */
+        if(!state->gameWon)return M11_GAME_INPUT_IGNORED;
+        if(state->endgameF0444PresentationPhase==2){
+            if(state->dm1SourceF0444InputStage==M11_DM1_F0444_INPUT_RESTART_LIST &&
+               state->endgameTheEndDelayRemainingTicks<=0 && state->endgameRestartAllowed)
+                return m11_enqueue_terminal_mouse(state,x,y,buttonMask);
+            return M11_GAME_INPUT_IGNORED;
+        }
+        if((state->endgameF0444PresentationPhase<=1 &&
+            state->dm1SourceF0444InputStage!=M11_DM1_F0444_INPUT_CHAMPION_WAIT) ||
+           (state->endgameF0444PresentationPhase==3 &&
+            state->dm1SourceF0444InputStage!=M11_DM1_F0444_INPUT_CREDITS_WAIT))
+            return M11_GAME_INPUT_IGNORED;
+        return m11_handle_pointer_button_unchecked(state,x,y,buttonMask);
+    }
+    if(M11_GameView_UsesDm1SourceCommandQueue(state) &&
+       !(state->pauseReasons & M11_GAME_PAUSE_REASON_FOCUS) && !state->v1FoodCommandPending) {
+        int command=m11_source_mouse_parent(state,x,y,buttonMask);
+        state->pointerPositionKnown=1;state->pointerX=x;state->pointerY=y;
+        result=(command || state->dm1V1MovementPipeline.commandQueue.locked)
+            ?m11_enqueue_source_mouse(state,command,x,y,buttonMask):M11_GAME_INPUT_IGNORED;
+    } else result = m11_handle_pointer_button_unchecked(state, x, y, buttonMask);
     if (m11_native_command_failed(state, "WAIT")) return M11_GAME_INPUT_IGNORED;
     return result;
+}
+
+/* COMMAND.C F0359/F0361/F0380: accepted source parents share one queue.
+ * No SDL event or later global parent hit-test is stored here. */
+int M11_GameView_UsesDm1SourceCommandQueue(const M11_GameViewState *state)
+{
+    return m11_dm1_english_input_identity(state) &&
+        ((!m11_dm1_terminal_input_owned(state) && m11_source_input_presentation_matches(state)) ||
+         m11_source_input_owns_ui(state));
+}
+
+static int m11_source_keyboard_parent(const M11_GameViewState *state,M12_MenuInput input)
+{
+    if(M11_GameView_Dm1OriginalFrozen(state))
+        return input==M12_MENU_INPUT_FREEZE_TOGGLE?148:0;
+    if(!m11_source_input_presentation_matches(state))return 0;
+    if(state->candidateMirrorRenameActive || state->v1FoodCommandPending)return 0;
+    if(input==M12_MENU_INPUT_FREEZE_TOGGLE)return 147;
+    if(state->resting)
+        return input==M12_MENU_INPUT_REST_TOGGLE || input==M12_MENU_INPUT_ACCEPT ? 146 : 0;
+    if(m11_dm1_hoc_menu_route_blocks_normal_input(state))return 0;
+    int command=DM1_V1_Movement_CommandForFirestaffMenuCodePc34Compat((int)input);
+    if(command)return state->inventoryPanelActive?0:command;
+    if(input>=M12_MENU_INPUT_CHAMPION_1_INVENTORY&&input<=M12_MENU_INPUT_CHAMPION_4_INVENTORY)
+        return 7+(int)(input-M12_MENU_INPUT_CHAMPION_1_INVENTORY);
+    switch(input){
+    case M12_MENU_INPUT_INVENTORY_TOGGLE:
+    case M12_MENU_INPUT_LEADER_INVENTORY:return state->inventoryPanelActive?11:83;
+    case M12_MENU_INPUT_SAVE_GAME:return 140;
+    case M12_MENU_INPUT_REST_TOGGLE:return 145;
+    default:return 0;
+    }
+}
+
+static int m11_source_mouse_parent(const M11_GameViewState *state,int x,int y,int buttonMask)
+{
+    struct Dm1V1InputCommandQueuePc34Compat probe;
+    struct Dm1V1InputEventPc34Compat event;
+    if(buttonMask==DM1_V1_BUTTON_LEFT_UP)return 254;
+    if(buttonMask==DM1_V1_MOUSE_EVENT_LEAVE_CHAMPION_ICON_REGION)return 129;
+    if(M11_GameView_Dm1OriginalFrozen(state))
+        return x>=0&&x<320&&y>=0&&y<200&&
+            (buttonMask&(DM1_V1_BUTTON_LEFT|DM1_V1_BUTTON_RIGHT))?148:0;
+    if(!m11_source_input_presentation_matches(state))return 0;
+    if(state->candidateMirrorRenameActive){
+        if(!m11_dm1_hoc_c027_input_material_ready(state))return 0;
+        return m11_rename_parent_for_point(x,y,buttonMask);
+    }
+    if(state->resting){
+        return DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+            DM1_V1_MOUSE_LIST_PARTY_RESTING_PC34,x,y,buttonMask,NULL,NULL);
+    }
+    /* This existing producer owns G0447's source parents, unlike the
+     * flattened presentation routes' C020..C027 status-hand children. */
+    if((buttonMask&DM1_V1_BUTTON_LEFT)&&x>=0&&x<=1&&y>=198&&y<=199)return 147;
+    DM1_V1_InputCommandQueue_InitPc34Compat(&probe);
+    memset(&event,0,sizeof(event));
+    event.kind=DM1_V1_INPUT_KIND_MOUSE;event.x=x;event.y=y;event.buttonMask=buttonMask;
+    if(!DM1_V1_InputCommandQueue_EnqueueEventPc34Compat(&probe,event)||!probe.count)return 0;
+    int command=probe.commands[0].command;
+    if(command!=80&&command!=83)return command;
+    if(m11_dm1_hoc_menu_route_blocks_normal_input(state))return command==80?81:0;
+    if(state->inventoryPanelActive){
+        command=DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+            DM1_V1_MOUSE_LIST_INVENTORY_PC34,x,y,buttonMask,NULL,NULL);
+        /* G0456 chest slots belong to F0378's later C081 subdispatch. */
+        if(command>=58&&command<=65)command=81;
+    }
+    return command;
+}
+
+static int m11_desktop_destination(const M11_GameViewState *state,int x,int y,
+    struct Dm1V1DesktopDragMetadataPc34Compat *desktop)
+{
+    int space=0,zone=0;
+    int command=DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+        DM1_V1_MOUSE_LIST_INTERFACE_PC34,x,y,DM1_V1_MOUSE_MASK_LEFT_PC34,&space,&zone);
+    if(command>=20&&command<=27){
+        desktop->destinationParent=12+(command-20)/2;
+        desktop->destinationSlotBox=command-20;
+    }else{
+        command=DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+            DM1_V1_MOUSE_LIST_INVENTORY_PC34,x,y,DM1_V1_MOUSE_MASK_LEFT_PC34,&space,&zone);
+        if(command>=28&&command<=57){
+            desktop->destinationParent=command;desktop->destinationSlotBox=command-20;
+        }else if(command==81&&m11_v1_open_chest_valid(state)){
+            /* Freeze the actual C081 parent, not a future global hit-test.
+             * Its G0456 child remains bound to this same chest owner. */
+            command=DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+                DM1_V1_MOUSE_LIST_PANEL_CHEST_PC34,x,y,DM1_V1_MOUSE_MASK_LEFT_PC34,&space,&zone);
+            if(command<58||command>65)return 0;
+            desktop->destinationParent=81;desktop->destinationSlotBox=command-20;
+        }else return 0;
+    }
+    desktop->destinationPresent=1;
+    return 1;
+}
+
+static M11_GameInputResult m11_dispatch_inventory_drop_adapter(M11_GameViewState *state,
+    const struct Dm1V1QueuedCommandPc34Compat *accepted)
+{
+    struct Dm1V1InputCommandQueuePc34Compat *queue=&state->dm1V1MovementPipeline.commandQueue;
+    const struct Dm1V1DesktopDragMetadataPc34Compat *desktop=&accepted->desktop;
+    int sourceSlot=state->v1InventoryDragSourceSlotBox;
+    int valid=state->v1InventoryDragActive&&
+        desktop->kind==DM1_V1_DESKTOP_DRAG_RELEASE_PC34&&desktop->downSerial&&
+        desktop->downSerial==queue->desktopCommittedDownSerial&&
+        queue->desktopCommittedSourceSlotBox==sourceSlot&&
+        desktop->inventoryPanelActive==state->inventoryPanelActive&&
+        queue->desktopCommittedInventoryPanelActive==state->inventoryPanelActive&&
+        desktop->inventoryChampionIndex==m11_inventory_champion_index(state)&&
+        queue->desktopCommittedInventoryChampionIndex==m11_inventory_champion_index(state)&&
+        desktop->chestThing==state->v1OpenChestThing&&
+        queue->desktopCommittedChestThing==state->v1OpenChestThing&&
+        queue->desktopCommittedHeldThing!=THING_NONE&&
+        queue->desktopCommittedHeldThing==DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
+    /* This optional ordinary transaction consumes its proof, never the
+     * canonical release slot. C254 separately owns cleanup afterward. */
+    queue->desktopCommittedDownSerial=0;
+    if(M11_GameView_Dm1OriginalFrozen(state)||!valid||!desktop->destinationPresent||!state->inventoryPanelActive)
+        return M11_GAME_INPUT_IGNORED;
+    if(desktop->destinationSlotBox==sourceSlot)return M11_GAME_INPUT_REDRAW;
+    if(desktop->destinationParent>=12&&desktop->destinationParent<=15)
+        return m11_process_v1_status_hand_slot_box_click(state,desktop->destinationSlotBox)
+            ?M11_GAME_INPUT_REDRAW:M11_GAME_INPUT_IGNORED;
+    if(desktop->destinationParent>=28&&desktop->destinationParent<=57)
+        return m11_process_v1_inventory_slot_box_click(state,desktop->destinationSlotBox)
+            ?M11_GAME_INPUT_REDRAW:M11_GAME_INPUT_IGNORED;
+    if(desktop->destinationParent==81){
+        int slot=0;
+        /* Same authenticated panel owner, source F0378's own child path. */
+        if(!m11_process_v1_inventory_pointer_target(state,accepted->x,accepted->y,&slot))
+            return M11_GAME_INPUT_IGNORED;
+        return M11_GAME_INPUT_REDRAW;
+    }
+    return M11_GAME_INPUT_IGNORED;
+}
+
+static int m11_resolve_pending_source_mouse(void *user,int x,int y,int buttonMask,
+    struct Dm1V1QueuedCommandPc34Compat *resolved)
+{
+    M11_GameViewState *state=(M11_GameViewState *)user;
+    int command=m11_source_mouse_parent(state,x,y,buttonMask);
+    if(!command)return 0;
+    resolved->command=command;resolved->x=x;resolved->y=y;
+    int down=(command>=12&&command<=15)||(command>=28&&command<=57)||command==81;
+    int formationDown=command>=125&&command<=128;
+    if(!down&&!formationDown)memset(&resolved->desktop,0,sizeof(resolved->desktop));
+    if(down||formationDown){
+        struct Dm1V1InputCommandQueuePc34Compat *queue=&state->dm1V1MovementPipeline.commandQueue;
+        int expected=formationDown?DM1_V1_DESKTOP_FORMATION_DOWN_PC34:DM1_V1_DESKTOP_DRAG_DOWN_PC34;
+        if(resolved->desktop.kind!=expected){
+            memset(&resolved->desktop,0,sizeof(resolved->desktop));
+            if(queue->desktopSerialCounter==~0ULL)return 0;
+            resolved->desktop.kind=expected;
+            resolved->desktop.downSerial=++queue->desktopSerialCounter;
+        }
+        if(down)queue->desktopAcceptedDownSerial=resolved->desktop.downSerial;
+        else queue->desktopAcceptedFormationSerial=resolved->desktop.downSerial;
+    }
+    return 1;
+}
+
+/* ENDGAME.C:211-214 nulls ordinary input lists before the raw wait.
+ * Special C33/LEFT_UP remain source129/254 ahead of those null lists.
+ * The later restart list is G0446, never the dungeon/global parent table. */
+static int m11_resolve_terminal_pending_mouse(void *user,int x,int y,int buttons,
+    struct Dm1V1QueuedCommandPc34Compat *out)
+{
+    const M11_GameViewState *state=(const M11_GameViewState *)user;
+    if(buttons==DM1_V1_MOUSE_EVENT_LEAVE_CHAMPION_ICON_REGION)out->command=129;
+    else if(buttons==DM1_V1_BUTTON_LEFT_UP)out->command=254;
+    else if(state->dm1SourceF0444InputStage==M11_DM1_F0444_INPUT_RESTART_LIST &&
+            (buttons&DM1_V1_BUTTON_LEFT)){
+        DM1_V1_EndgameRectPc34 box;
+        if(dm1_v1_endgame_restart_box_pc34(0,&box) &&
+           x>=box.x&&x<box.x+box.w&&y>=box.y&&y<box.y+box.h)out->command=215;
+        else if(dm1_v1_endgame_quit_box_pc34(0,&box) &&
+           x>=box.x&&x<box.x+box.w&&y>=box.y&&y<box.y+box.h)out->command=216;
+    }
+    if(!out->command)return 0;
+    out->x=x;out->y=y;memset(&out->desktop,0,sizeof(out->desktop));
+    return 1;
+}
+static void m11_discard_terminal_source_input(M11_GameViewState *state)
+{
+    F0357_COMMAND_DiscardAllInputWithPendingResolverPc34Compat(
+        &state->dm1V1MovementPipeline.commandQueue,m11_resolve_terminal_pending_mouse,state);
+}
+static void m11_enter_f0444_source_input_stage(M11_GameViewState *state,
+    M11_Dm1SourceF0444InputStage stage)
+{
+    if(!m11_dm1_english_input_identity(state)||!state->gameWon ||
+       m11_source_queue_boundary_unavailable(state)||state->dm1SourceF0444InputStage>=stage)return;
+    /* Called only after an already authenticated F0444 render/handoff:
+     * champion palette->F0357->raw wait (413), restart list->F0357 (550),
+     * or credits->F0357 (695). Never flush merely on gameWon/F0446. */
+    state->dm1SourceF0444InputStage=stage;
+    m11_discard_terminal_source_input(state);
+}
+
+/* CLI/test observer only. Read already published source UI evidence;
+ * PANEL.C F0346:1619-1637 owns C040 before C160, not this query. */
+int M11_GameView_ReadDm1SourceUiWaitState(const M11_GameViewState *state,
+    M11_Dm1SourceUiWaitState *out)
+{
+    DM1_V1_HocCandidateRuntimeFrameAdmissionReceiptPc34 admission;
+    const M11_Dm1RuntimeCaptureFrameRoutes *drawn=&s_m11_dm1_runtime_capture_routes;
+    if(!out)return 0;
+    memset(out,0,sizeof(*out));
+    if(!state||!state->active||!m11_dm1_english_input_identity(state)||
+       !m11_source_input_presentation_matches(state)||!F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)||
+       !state->world.dungeon||m11_source_queue_boundary_unavailable(state))return 0;
+    const struct Dm1V1InputCommandQueuePc34Compat *q=&state->dm1V1MovementPipeline.commandQueue;
+    if(q->count>7)return 0;
+    out->owner=state;out->dungeonIdentity=state->world.dungeon;out->valid=1;
+    out->map=state->world.party.mapIndex;out->x=state->world.party.mapX;
+    out->y=state->world.party.mapY;out->direction=state->world.party.direction;
+    out->tick=state->world.gameTick;
+    out->candidateOrdinal=state->candidateMirrorOrdinal;
+    out->candidatePartyIndex=state->candidateMirrorPartyIndex;
+    out->sourceIdle=!q->count&&!q->locked&&!q->pendingClickPresent&&
+        !state->dm1LegacyPendingMotionCount&&!state->v1InventoryDragActive&&
+        !state->dm1HeldChampionIconOrdinal&&!state->v1EyePressActive&&
+        !state->v1FoodCommandPending&&!state->graphicsPopupActive&&
+        !state->dialogOverlayActive&&!state->resting&&
+        !(state->pauseReasons&M11_GAME_PAUSE_REASON_FOCUS)&&
+        !M11_GameView_Dm1OriginalFrozen(state)&&!m11_dm1_terminal_input_owned(state);
+    out->portraitSurface=!state->inventoryPanelActive&&
+        !state->candidateMirrorPanelActive&&!state->candidateMirrorRenameActive;
+    out->portraitIdle=out->sourceIdle&&out->portraitSurface;
+    memset(&admission,0,sizeof(admission));
+    if(state->candidateMirrorPanelActive&&!state->candidateMirrorRenameActive&&
+       state->inventoryPanelActive&&state->candidateMirrorOrdinal>=0&&
+       state->candidateMirrorOrdinal<24&&state->candidateMirrorPartyIndex>=0&&
+       state->candidateMirrorPartyIndex<state->world.party.championCount&&
+       state->candidateMirrorPartyIndex<CHAMPION_MAX_PARTY&&
+       s_m11_dm1_hoc_candidate_receipts.owner==state&&
+       m11_dm1_hoc_runtime_frame_admission_current(state,&admission)&&
+       admission.valid&&admission.c040SourceHash&&admission.c026SourceHash&&
+       drawn->owner==state&&drawn->gameTick==state->world.gameTick&&
+       (drawn->requiredRoutes&M11_DM1_RUNTIME_CAPTURE_HOC)&&
+       (drawn->acceptedRoutes&M11_DM1_RUNTIME_CAPTURE_HOC)){
+        const int index=m11_dm1_runtime_capture_route_index(M11_DM1_RUNTIME_CAPTURE_HOC);
+        /* Only the actually drawn HOC route is relevant here. Other HUD
+         * routes may reject independently; this does not promote a complete
+         * framebuffer receipt or change any render admission. */
+        const M11_Dm1RuntimeCaptureMaterialEvidence *e=&drawn->evidence[index];
+        unsigned int material=admission.c040SourceHash^admission.c026SourceHash;
+        material*=16777619u;
+        out->sensorGeneration=admission.sensorGeneration;
+        out->panelGeneration=admission.presentedPanelGeneration;
+        out->hocMaterialHash=material;
+        out->candidateFrameReady=e->sourceOwned&&e->suppressSyntheticFallback&&
+            e->runtimeTick==state->world.gameTick&&e->sourceTick==state->world.gameTick&&
+            e->serial==(admission.sensorGeneration^admission.presentedPanelGeneration)&&
+            material&&e->materialFNV1a==material;
+    }
+    return 1;
+}
+
+void M11_GameView_DiscardDm1SourceInput(M11_GameViewState *state)
+{
+    if(!state || m11_source_queue_boundary_unavailable(state))return;
+    F0357_COMMAND_DiscardAllInputWithPendingResolverPc34Compat(
+        &state->dm1V1MovementPipeline.commandQueue,m11_resolve_pending_source_mouse,state);
+}
+
+static M11_GameInputResult m11_dispatch_source_parent(M11_GameViewState *state,
+    const struct Dm1V1QueuedCommandPc34Compat *accepted,int *dragCommitted)
+{
+    *dragCommitted=0;
+    int command=accepted->command,x=accepted->x,y=accepted->y;
+    if(command>=7&&command<=10){
+        int champion=command-7;
+        /* F0380:2177-2183 then PANEL.C:2270-2284. Keep this accepted
+         * parent in FIFO even when its actual consumer must reject it. */
+        if(champion>=state->world.party.championCount || state->candidateMirrorPanelActive ||
+           state->candidateMirrorRenameActive || !state->world.party.champions[champion].hp.current ||
+           state->v1EyePressActive)return M11_GAME_INPUT_IGNORED;
+        return m11_toggle_champion_inventory(state,champion);
+    }
+    if(command>=12&&command<=15){
+        int champion=command-12;
+        if(champion>=state->world.party.championCount || state->candidateMirrorPanelActive ||
+           state->candidateMirrorRenameActive)return M11_GAME_INPUT_IGNORED;
+        /* CLIKCHAM.C:27-43: this owner takes precedence over its hand
+         * subrectangles. The other champion's status box uses G0455. */
+        if(state->dm1InventoryChampionOrdinal==champion+1)
+            return m11_set_active_champion(state,champion)?M11_GAME_INPUT_REDRAW:M11_GAME_INPUT_IGNORED;
+        /* F0367 resolves the status-box child only after its accepted
+         * parent reaches F0380; do not reselect another global parent. */
+        int child=DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(
+            DM1_V1_MOUSE_LIST_INTERFACE_PC34,x,y,DM1_V1_MOUSE_MASK_LEFT_PC34,NULL,NULL);
+        if(child>=20&&child<=27){
+            int slot=child-20;
+            if(!m11_process_v1_status_hand_slot_box_click(state,slot))return M11_GAME_INPUT_IGNORED;
+            state->v1InventoryDragActive=1;state->v1InventoryDragSourceSlotBox=slot;*dragCommitted=1;
+            return M11_GAME_INPUT_REDRAW;
+        }
+        return m11_set_active_champion(state,command-12)?M11_GAME_INPUT_REDRAW:M11_GAME_INPUT_IGNORED;
+    }
+    if(command>=28&&command<=57){
+        int slot=command-20;
+        if(!m11_process_v1_inventory_slot_box_click(state,slot))return M11_GAME_INPUT_IGNORED;
+        state->v1InventoryDragActive=1;state->v1InventoryDragSourceSlotBox=slot;*dragCommitted=1;
+        return M11_GAME_INPUT_REDRAW;
+    }
+    if(command>=125&&command<=128)return m11_dm1_formation_click(state,command-125);
+    if(command>=165&&command<=198)return m11_apply_mirror_rename_command_unchecked(state,command)
+        ?M11_GAME_INPUT_REDRAW:M11_GAME_INPUT_IGNORED;
+    /* COMMAND.C:2330-2335 is a CONSUMER boundary, after movement,
+     * status/slot, inventory and panel parents, not a producer filter. */
+    if(state->v1EyePressActive && command>=140 && command<=148)
+        return M11_GAME_INPUT_IGNORED;
+    switch(command){
+    case 11:
+        if(state->v1EyePressActive || state->candidateMirrorPanelActive ||
+           state->candidateMirrorRenameActive)return M11_GAME_INPUT_IGNORED;
+        if(state->inventoryPanelActive)M11_GameView_ToggleInventoryPanel(state);
+        return M11_GAME_INPUT_REDRAW;
+    case 70:return m11_process_v1_mouth_click(state)?M11_GAME_INPUT_REDRAW:M11_GAME_INPUT_IGNORED;
+    case 71:
+        if(!m11_process_v1_eye_click(state))return M11_GAME_INPUT_IGNORED;
+        state->v1EyePressActive=1;return M11_GAME_INPUT_REDRAW;
+    case 80:return m11_process_v1_c080_click(state,x,y);
+    case 81:{
+        if(m11_dm1_hoc_menu_route_blocks_normal_input(state))
+            return m11_dispatch_source_panel_candidate(state,x,y);
+        int slot=0;
+        if(!m11_process_v1_inventory_pointer_target(state,x,y,&slot))return M11_GAME_INPUT_IGNORED;
+        state->v1InventoryDragActive=1;state->v1InventoryDragSourceSlotBox=slot;*dragCommitted=1;
+        return M11_GAME_INPUT_REDRAW;
+    }
+    case 83:M11_GameView_ToggleInventoryPanel(state);return M11_GAME_INPUT_REDRAW;
+    case 100:return m11_handle_dm1_spell_area_pointer(state,x,y);
+    case 111:return m11_dispatch_source_action_parent(state,x,y);
+    case 129:
+        /* IO.C F0703:3298-3305 restores the actual held source icon.
+         * A desktop target swap belongs to a separate ordinary adapter. */
+        state->dm1V1MovementPipeline.commandQueue.desktopCommittedFormationSerial=0;
+        return m11_release_dm1_source_champion_icon(state);
+    case 140:
+        if(state->world.party.championCount<=0 || state->candidateMirrorPanelActive ||
+           state->candidateMirrorRenameActive)return M11_GAME_INPUT_IGNORED;
+        /* LOADSAVE.C F0433:691/1778 uses F0456/F0457, preserving the
+         * inventory ordinal. Commit the existing chest owner before the
+         * asynchronous host dialog takes over; do not invoke F0355. */
+        (void)m11_release_dm1_source_champion_icon(state);
+        if(state->inventoryPanelActive)DM1_V1_M11Runtime_CloseOpenChestPc34Compat(state);
+        m11_dm1_show_save_disk_menu(state);
+        return M11_GAME_INPUT_REDRAW;
+    case 141:{
+        int on=M11_GameView_ToggleMusic(state);
+        m11_set_status(state,"MUSIC",on?"MUSIC ON":"MUSIC OFF");return M11_GAME_INPUT_REDRAW;
+    }
+    case 145:
+        /* COMMAND.C:2335-2355 excludes a candidate before F0355/F0456. */
+        if(state->candidateMirrorPanelActive||state->candidateMirrorRenameActive)
+            return M11_GAME_INPUT_IGNORED;
+        if(state->inventoryPanelActive)(void)M11_GameView_ToggleInventoryPanel(state);
+        if(state->inventoryPanelActive)return M11_GAME_INPUT_IGNORED;
+        (void)m11_release_dm1_source_champion_icon(state);
+        return m11_handle_input_unchecked(state,M12_MENU_INPUT_REST_TOGGLE);
+    case 146:return m11_handle_input_unchecked(state,M12_MENU_INPUT_ACCEPT);
+    case 147:case 148:return M11_GameView_ApplyDm1OriginalFreezeCommand(state,command);
+    case 254:{
+        M11_GameInputResult cleanup=M11_GAME_INPUT_IGNORED;
+        if(state->v1EyePressActive)
+            cleanup=m11_finish_v1_eye_press(state)?M11_GAME_INPUT_REDRAW:M11_GAME_INPUT_IGNORED;
+        int hadDrag=state->v1InventoryDragActive;
+        state->v1InventoryDragActive=0;state->v1InventoryDragSourceSlotBox=0;
+        state->dm1V1MovementPipeline.commandQueue.desktopCommittedDownSerial=0;
+        return hadDrag?M11_GAME_INPUT_REDRAW:cleanup;
+    }
+    default:return M11_GAME_INPUT_IGNORED;
+    }
+}
+
+static M11_GameInputResult m11_process_terminal_source_cleanup(M11_GameViewState *state)
+{
+    struct Dm1V1InputCommandQueuePc34Compat *q=&state->dm1V1MovementPipeline.commandQueue;
+    struct Dm1V1QueuedCommandPc34Compat head;
+    /* F0444's raw any-input wait does not run F0380. The actual restart
+     * list's loop does (ENDGAME.C:568); retain cleanup until that owner. */
+    if(state->dm1SourceF0444InputStage!=M11_DM1_F0444_INPUT_RESTART_LIST ||
+       state->endgameF0444PresentationPhase!=2 || state->endgameTheEndDelayRemainingTicks>0 ||
+       !state->endgameRestartAllowed ||
+       !DM1_V1_InputCommandQueue_PeekPc34Compat(q,&head))return M11_GAME_INPUT_IGNORED;
+    if(head.command!=129&&head.command!=254&&head.command!=215&&head.command!=216)
+        return M11_GAME_INPUT_IGNORED;
+    struct Dm1V1InputQueueProcessResultPc34Compat taken=
+        DM1_V1_InputCommandQueue_ProcessOneWithPendingResolverPc34Compat(q,
+            state->world.party.direction,0,0,0,m11_resolve_terminal_pending_mouse,state);
+    if(!taken.dequeued)return M11_GAME_INPUT_IGNORED;
+    if(head.command==215||head.command==216)
+        return m11_dispatch_terminal_pointer(state,head.x,head.y);
+    int dragCommitted=0;
+    return m11_dispatch_source_parent(state,&head,&dragCommitted);
+}
+
+static M11_GameInputResult m11_enqueue_terminal_mouse(M11_GameViewState *state,int x,int y,int buttons)
+{
+    struct Dm1V1InputCommandQueuePc34Compat *q=&state->dm1V1MovementPipeline.commandQueue;
+    struct Dm1V1QueuedCommandPc34Compat accepted;
+    memset(&accepted,0,sizeof(accepted));
+    if(m11_source_queue_boundary_unavailable(state))return M11_GAME_INPUT_IGNORED;
+    if(q->locked)return DM1_V1_InputCommandQueue_StorePendingMousePc34Compat(q,x,y,buttons,NULL)
+        ?M11_GAME_INPUT_REDRAW:M11_GAME_INPUT_IGNORED;
+    if(!m11_resolve_terminal_pending_mouse(state,x,y,buttons,&accepted) ||
+       !DM1_V1_InputCommandQueue_EnqueueMouseCommandPc34Compat(q,accepted.command,x,y,buttons))
+        return M11_GAME_INPUT_IGNORED;
+    M11_GameInputResult result=m11_process_terminal_source_cleanup(state);
+    return result==M11_GAME_INPUT_IGNORED?M11_GAME_INPUT_REDRAW:result;
+}
+
+static M11_GameInputResult m11_process_source_command_queue(M11_GameViewState *state,int elapsedWait)
+{
+    if(m11_dm1_terminal_input_owned(state))return m11_process_terminal_source_cleanup(state);
+    if(state->v1FoodCommandPending ||
+       (state->dialogOverlayActive&&state->dm1SaveDiskMenuStage!=M11_DM1_SAVE_DISK_MENU_NONE))
+        return M11_GAME_INPUT_IGNORED;
+    struct Dm1V1QueuedCommandPc34Compat accepted;
+    struct Dm1V1InputCommandQueuePc34Compat *queue=&state->dm1V1MovementPipeline.commandQueue;
+    if(!DM1_V1_InputCommandQueue_PeekPc34Compat(queue,&accepted))return M11_GAME_INPUT_IGNORED;
+    if(M11_GameView_Dm1OriginalFrozen(state)&&accepted.command!=129&&
+       accepted.command!=254&&accepted.command!=148)return M11_GAME_INPUT_IGNORED;
+    if(accepted.command>=1&&accepted.command<=6){
+        /* F0380 replays pending before the head's effects. The normal
+         * movement core then retains its existing single-dequeue owner. */
+        DM1_V1_InputCommandQueue_ResolvePendingMousePc34Compat(queue,m11_resolve_pending_source_mouse,state);
+        return m11_process_dm1_v1_pipeline_tick(state,"SOURCE QUEUE",elapsedWait)
+            ?M11_GAME_INPUT_REDRAW:M11_GAME_INPUT_IGNORED;
+    }
+    /* Keep ProcessOne's lock/pending replay and exactly one dequeue. */
+    struct Dm1V1InputQueueProcessResultPc34Compat result=DM1_V1_InputCommandQueue_ProcessOneWithPendingResolverPc34Compat(
+        queue,state->world.party.direction,state->dm1V1MovementPipeline.disabledMovementTicks,
+        state->dm1V1MovementPipeline.projectileDisabledMovementTicks,
+        state->dm1V1MovementPipeline.lastProjectileDisabledMovementDirection,
+        m11_resolve_pending_source_mouse,state);
+    if(!result.dequeued)return M11_GAME_INPUT_IGNORED;
+    if(state->debugMovementTraceEnabled)
+        fprintf(stderr,"firestaff: dm1-source-command dequeued command=%d x=%d y=%d remaining=%u GT%u desktop=%d\n",
+            accepted.command,accepted.x,accepted.y,queue->count,state->world.gameTick,accepted.desktop.kind);
+    int beforePanel=state->inventoryPanelActive;
+    int beforeInventory=state->dm1InventoryChampionOrdinal;
+    int beforeCandidate=state->candidateMirrorPanelActive;
+    int beforeRename=state->candidateMirrorRenameActive;
+    int beforeRest=state->resting;
+    int dragCommitted=0;
+    M11_GameInputResult dispatched;
+    if(accepted.hostGameplayPresent){
+        switch(accepted.hostGameplayKind){
+        case DM1_V1_HOST_GAMEPLAY_MENU_PC34:
+            /* This host adaptation has no source earlier-branch privilege
+             * and cannot bypass a held source eye owner. */
+            dispatched=state->v1EyePressActive?M11_GAME_INPUT_IGNORED:
+                m11_handle_input_unchecked(state,(M12_MenuInput)accepted.hostGameplayInput);break;
+        case DM1_V1_HOST_GAMEPLAY_INVENTORY_DROP_PC34:
+            dispatched=m11_dispatch_inventory_drop_adapter(state,&accepted);break;
+        case DM1_V1_HOST_GAMEPLAY_FORMATION_DROP_PC34:{
+            const struct Dm1V1DesktopDragMetadataPc34Compat *desktop=&accepted.desktop;
+            int valid=!M11_GameView_Dm1OriginalFrozen(state) &&
+                desktop->kind==DM1_V1_DESKTOP_FORMATION_RELEASE_PC34 && desktop->downSerial &&
+                desktop->downSerial==queue->desktopCommittedFormationSerial &&
+                queue->desktopCommittedFormationIconOrdinal==state->dm1HeldChampionIconOrdinal &&
+                state->dm1HeldChampionIconOrdinal && desktop->destinationPresent &&
+                desktop->destinationParent>=125 && desktop->destinationParent<=128;
+            queue->desktopCommittedFormationSerial=0;
+            dispatched=valid?m11_dm1_formation_click(state,desktop->destinationParent-125):M11_GAME_INPUT_IGNORED;
+            break;
+        }
+        default:dispatched=M11_GAME_INPUT_IGNORED;break;
+        }
+    }else dispatched=m11_dispatch_source_parent(state,&accepted,&dragCommitted);
+    /* PANEL.C F0355:2350/2447 and REVIVE.C:605 replace the active
+     * lists and discard buffered regular inputs, retaining source releases.
+     * Eye F0352:2141 owns the same discard on actual held-eye entry. */
+    if(dispatched!=M11_GAME_INPUT_IGNORED &&
+       ((((accepted.command>=7&&accepted.command<=11)||accepted.command==83) &&
+         (beforePanel!=state->inventoryPanelActive||beforeInventory!=state->dm1InventoryChampionOrdinal)) ||
+        (accepted.command==80&&beforeCandidate!=state->candidateMirrorPanelActive) ||
+        (accepted.command==81&&beforeRename!=state->candidateMirrorRenameActive) ||
+        (accepted.command==71&&state->v1EyePressActive) ||
+        ((accepted.command==145||accepted.command==146)&&beforeRest!=state->resting) ||
+        (accepted.hostGameplayPresent &&
+            (beforePanel!=state->inventoryPanelActive || beforeInventory!=state->dm1InventoryChampionOrdinal ||
+             beforeCandidate!=state->candidateMirrorPanelActive || beforeRename!=state->candidateMirrorRenameActive ||
+             beforeRest!=state->resting))))
+        M11_GameView_DiscardDm1SourceInput(state);
+    if(accepted.desktop.kind==DM1_V1_DESKTOP_FORMATION_DOWN_PC34 &&
+       dispatched!=M11_GAME_INPUT_IGNORED && state->dm1HeldChampionIconOrdinal){
+        queue->desktopCommittedFormationSerial=accepted.desktop.downSerial;
+        queue->desktopCommittedFormationIconOrdinal=state->dm1HeldChampionIconOrdinal;
+    }
+    if(accepted.desktop.kind==DM1_V1_DESKTOP_DRAG_DOWN_PC34&&dragCommitted){
+        queue->desktopCommittedDownSerial=accepted.desktop.downSerial;
+        queue->desktopCommittedSourceSlotBox=state->v1InventoryDragSourceSlotBox;
+        queue->desktopCommittedInventoryPanelActive=state->inventoryPanelActive;
+        queue->desktopCommittedInventoryChampionIndex=m11_inventory_champion_index(state);
+        queue->desktopCommittedChestThing=state->v1OpenChestThing;
+        queue->desktopCommittedHeldThing=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
+    }
+    return dispatched;
+}
+
+M11_GameInputResult M11_GameView_PollDm1SourceCommands(M11_GameViewState *state)
+{
+    if(!M11_GameView_UsesDm1SourceCommandQueue(state)||m11_source_queue_boundary_unavailable(state)||
+       (state->pauseReasons & M11_GAME_PAUSE_REASON_FOCUS)||state->v1FoodCommandPending)
+        return M11_GAME_INPUT_IGNORED;
+    struct Dm1V1InputCommandQueuePc34Compat *queue=&state->dm1V1MovementPipeline.commandQueue;
+    struct Dm1V1QueuedCommandPc34Compat head;
+    if(!DM1_V1_InputCommandQueue_PeekPc34Compat(queue,&head))return M11_GAME_INPUT_IGNORED;
+    if(head.command>=3&&head.command<=6){
+        int direction=(state->world.party.direction+head.command-3)&3;
+        if(state->dm1V1MovementPipeline.disabledMovementTicks ||
+           (state->dm1V1MovementPipeline.projectileDisabledMovementTicks &&
+            direction==state->dm1V1MovementPipeline.lastProjectileDisabledMovementDirection)){
+            /* F0380 blocked head only unlocks/replays pending input. It
+             * must not publish a fake motion outcome or tick per host poll. */
+            (void)DM1_V1_InputCommandQueue_ProcessOneWithPendingResolverPc34Compat(queue,
+                state->world.party.direction,state->dm1V1MovementPipeline.disabledMovementTicks,
+                state->dm1V1MovementPipeline.projectileDisabledMovementTicks,
+                state->dm1V1MovementPipeline.lastProjectileDisabledMovementDirection,
+                m11_resolve_pending_source_mouse,state);
+            return M11_GAME_INPUT_IGNORED;
+        }
+    }
+    return m11_process_source_command_queue(state,0);
+}
+
+static M11_GameInputResult m11_enqueue_source_keyboard(M11_GameViewState *state,int command)
+{
+    if(m11_source_queue_boundary_unavailable(state))return M11_GAME_INPUT_IGNORED;
+    if(!DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+        &state->dm1V1MovementPipeline.commandQueue,command,0,0))return M11_GAME_INPUT_IGNORED;
+    if(state->debugMovementTraceEnabled)
+        fprintf(stderr,"firestaff: dm1-source-command accepted keyboard command=%d count=%u GT%u\n",
+            command,state->dm1V1MovementPipeline.commandQueue.count,state->world.gameTick);
+    (void)m11_process_source_command_queue(state,0);
+    return m11_source_queue_boundary_unavailable(state)?M11_GAME_INPUT_IGNORED:M11_GAME_INPUT_REDRAW;
+}
+
+static int m11_enqueue_host_rename(M11_GameViewState *state,int value,int isAscii)
+{
+    if(m11_source_queue_boundary_unavailable(state))return 0;
+    if(!state->candidateMirrorRenameActive || M11_GameView_Dm1OriginalFrozen(state))return 0;
+    int command=isAscii?m11_rename_command_for_ascii(value):value;
+    if(command<165||command>198)return 0;
+    DM1_V1_ResurrectionRenameUiGatePc34Compat preview=state->candidateMirrorRename;
+    if(!dm1_v1_resurrection_rename_ui_gate_apply_command_pc34(&preview,command))return 0;
+    if(!DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+        &state->dm1V1MovementPipeline.commandQueue,command,0,0))return 0;
+    (void)m11_process_source_command_queue(state,0);
+    return !m11_source_queue_boundary_unavailable(state);
+}
+
+static M11_GameInputResult m11_enqueue_host_gameplay(M11_GameViewState *state,M12_MenuInput input)
+{
+    if(m11_source_queue_boundary_unavailable(state))return M11_GAME_INPUT_IGNORED;
+    if(!DM1_V1_InputCommandQueue_EnqueueHostGameplayPc34Compat(
+        &state->dm1V1MovementPipeline.commandQueue,(int)input))return M11_GAME_INPUT_IGNORED;
+    (void)m11_process_source_command_queue(state,0);
+    return m11_source_queue_boundary_unavailable(state)?M11_GAME_INPUT_IGNORED:M11_GAME_INPUT_REDRAW;
+}
+
+static M11_GameInputResult m11_enqueue_source_mouse(M11_GameViewState *state,int command,int x,int y,int buttonMask)
+{
+    if(m11_source_queue_boundary_unavailable(state))return M11_GAME_INPUT_IGNORED;
+    struct Dm1V1InputCommandQueuePc34Compat *queue=&state->dm1V1MovementPipeline.commandQueue;
+    struct Dm1V1DesktopDragMetadataPc34Compat desktop;
+    memset(&desktop,0,sizeof(desktop));
+    int down=(command>=12&&command<=15)||(command>=28&&command<=57)||command==81;
+    int formationDown=command>=125&&command<=128;
+    if(down||formationDown){
+        if(queue->desktopSerialCounter==~0ULL)return M11_GAME_INPUT_IGNORED;
+        desktop.kind=formationDown?DM1_V1_DESKTOP_FORMATION_DOWN_PC34:DM1_V1_DESKTOP_DRAG_DOWN_PC34;
+        desktop.downSerial=queue->desktopSerialCounter+1ULL;
+    }
+    int wasLocked=queue->locked;
+    if(wasLocked){
+        /* Original F0359 does not resolve a parent while locked. F0360
+         * selects the then-active list; optional desktop intent stays owned
+         * by its ingress scene and may only be canceled after a scene change. */
+        if(!DM1_V1_InputCommandQueue_StorePendingMousePc34Compat(queue,x,y,buttonMask,&desktop))
+            return M11_GAME_INPUT_IGNORED;
+    }else if(!DM1_V1_InputCommandQueue_EnqueueMouseCommandWithDesktopPc34Compat(
+        queue,command,x,y,buttonMask,&desktop))return M11_GAME_INPUT_IGNORED;
+    if(down||formationDown){
+        queue->desktopSerialCounter=desktop.downSerial;
+        if(down)queue->desktopAcceptedDownSerial=desktop.downSerial;
+        else queue->desktopAcceptedFormationSerial=desktop.downSerial;
+    }
+    if(state->debugMovementTraceEnabled)
+        fprintf(stderr,"firestaff: dm1-source-command accepted mouse command=%d x=%d y=%d count=%u pending=%d GT%u desktop=%d\n",
+            command,x,y,queue->count,queue->pendingClickPresent,state->world.gameTick,desktop.kind);
+    if(!wasLocked)(void)m11_process_source_command_queue(state,0);
+    return m11_source_queue_boundary_unavailable(state)?M11_GAME_INPUT_IGNORED:M11_GAME_INPUT_REDRAW;
+}
+
+static M11_GameInputResult m11_enqueue_desktop_release(M11_GameViewState *state,int x,int y,int buttonMask)
+{
+    if(m11_source_queue_boundary_unavailable(state))return M11_GAME_INPUT_IGNORED;
+    (void)buttonMask;
+    state->pointerPositionKnown=1;state->pointerX=x;state->pointerY=y;
+    struct Dm1V1InputCommandQueuePc34Compat *queue=&state->dm1V1MovementPipeline.commandQueue;
+    if(queue->locked){
+        /* Source F0359 stores one unresolved pending release. Optional
+         * desktop gameplay cannot borrow this release's pending privilege. */
+        return DM1_V1_InputCommandQueue_StorePendingMousePc34Compat(queue,x,y,DM1_V1_BUTTON_LEFT_UP,NULL)
+            ?M11_GAME_INPUT_REDRAW:M11_GAME_INPUT_IGNORED;
+    }
+    int formation=state->dm1HeldChampionIconOrdinal!=0;
+    if(!formation)for(unsigned n=queue->count;n>0;n--)
+        if(queue->commands[n-1u].command>=125&&queue->commands[n-1u].command<=128){formation=1;break;}
+    if(!M11_GameView_Dm1OriginalFrozen(state) && !m11_dm1_terminal_input_owned(state) &&
+       m11_source_input_presentation_matches(state)){
+        struct Dm1V1DesktopDragMetadataPc34Compat desktop;
+        memset(&desktop,0,sizeof(desktop));
+        if(formation){
+            desktop.kind=DM1_V1_DESKTOP_FORMATION_RELEASE_PC34;
+            desktop.downSerial=queue->desktopAcceptedFormationSerial;
+            int target=m11_dm1_formation_icon_at(x,y);
+            if(target>=0){desktop.destinationPresent=1;desktop.destinationParent=125+target;}
+        }else{
+            desktop.kind=DM1_V1_DESKTOP_DRAG_RELEASE_PC34;
+            desktop.downSerial=queue->desktopAcceptedDownSerial;
+            desktop.inventoryPanelActive=state->inventoryPanelActive;
+            desktop.inventoryChampionIndex=m11_inventory_champion_index(state);
+            desktop.chestThing=state->v1OpenChestThing;
+            (void)m11_desktop_destination(state,x,y,&desktop);
+        }
+        /* This ordinary adapter may fail at five. Canonical cleanup still
+         * gets the source's reserved-slot opportunity below. */
+        (void)DM1_V1_InputCommandQueue_EnqueueHostDropPc34Compat(queue,x,y,&desktop);
+    }
+    int accepted=DM1_V1_InputCommandQueue_EnqueueMouseCommandPc34Compat(queue,
+        254,x,y,DM1_V1_BUTTON_LEFT_UP);
+    if(!accepted)return M11_GAME_INPUT_IGNORED;
+    (void)m11_process_source_command_queue(state,0);
+    return m11_source_queue_boundary_unavailable(state)?M11_GAME_INPUT_IGNORED:M11_GAME_INPUT_REDRAW;
 }
 
 /* Update lastWorldHash after a click that mutated the world.
@@ -67044,6 +68129,7 @@ static void m11_mark_game_won_from_fuse_f0446(M11_GameViewState* state) {
     state->world.gameWon = 1;
     if (!state->gameWon) {
         state->gameWon = 1;
+        state->dm1SourceF0444InputStage = M11_DM1_F0444_INPUT_BEFORE_WAIT;
         state->gameWonTick = state->world.gameTick;
     }
 }
@@ -71730,12 +72816,11 @@ void DM1_V1_M11Runtime_CloseOpenChestPc34Compat(M11_GameViewState* state) {
  * soon as the eye button is released.  F0347 closes the eye-opened chest
  * first; an action-hand container is then reopened by the ordinary F0333
  * route so its C145 state is no longer suppressed. */
-static int m11_finish_v1_eye_press(M11_GameViewState* state) {
+static int m11_restore_v1_inventory_panel(M11_GameViewState* state) {
     unsigned short action_hand;
     int inventory_owner;
 
-    if (!state || !state->v1EyePressActive) return 0;
-    state->v1EyePressActive = 0;
+    if (!state) return 0;
     if (!state->inventoryPanelActive) return 1;
 
     inventory_owner = m11_inventory_champion_index(state);
@@ -71767,6 +72852,12 @@ static int m11_finish_v1_eye_press(M11_GameViewState* state) {
         (void)DM1_V1_M11Runtime_OpenActionHandChestPc34Compat(state);
     }
     return 1;
+}
+
+static int m11_finish_v1_eye_press(M11_GameViewState* state) {
+    if (!state || !state->v1EyePressActive) return 0;
+    state->v1EyePressActive = 0;
+    return m11_restore_v1_inventory_panel(state);
 }
 
 static void m11_refresh_v1_action_hand_chest_panel(M11_GameViewState* state,
@@ -79069,6 +80160,17 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
         state->v1FoodWaterPanelActive = 1;
     }
     m11_clear_v1_mouth_visual(state);
+    /* PANEL.C F0355:2427-2432 -> CHAMDRAW.C F0292:1060-1075 ->
+     * PANEL.C F0347/F0342 -> CHEST.C F0333:35-58 opens the English
+     * action-hand container before returning to F0380. The
+     * previous chest was closed before assigning this inventory ordinal.
+     * This narrow transaction does not replace candidate/scroll rendering. */
+    if (m11_dm1_english_input_identity(state) &&
+        !state->candidateMirrorPanelActive &&
+        THING_GET_TYPE(state->world.party.champions[championIndex]
+            .inventory[CHAMPION_SLOT_ACTION_HAND]) == THING_TYPE_CONTAINER) {
+        (void)DM1_V1_M11Runtime_OpenActionHandChestPc34Compat(state);
+    }
     m11_format_champion_name(state->world.party.champions[championIndex].name,
                              champion, sizeof(champion));
     m11_set_status(state, "INVENTORY", "CHAMPION READY");
@@ -87050,6 +88152,8 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                     M11_AssetLoader_Blit(credits, framebuffer,
                                          framebufferWidth, framebufferHeight,
                                          0, 0, -1);
+                    m11_enter_f0444_source_input_stage((M11_GameViewState *)state,
+                        M11_DM1_F0444_INPUT_CREDITS_WAIT);
                 }
                 return;
             }
@@ -87096,6 +88200,9 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                     }
                 }
             }
+            if(state->endgameF0444PresentationPhase<=1 && mirror&&mirror->loaded&&mirror->pixels)
+                m11_enter_f0444_source_input_stage((M11_GameViewState *)state,
+                    M11_DM1_F0444_INPUT_CHAMPION_WAIT);
             if (state->endgameF0444PresentationPhase == 2 &&
                 theEnd && theEnd->loaded && theEnd->pixels) {
                 int theEndX, theEndY;
@@ -87108,6 +88215,9 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                                      theEndX,
                                      theEndY,
                                      -1);
+                if(state->endgameTheEndDelayRemainingTicks<=0&&state->endgameRestartAllowed)
+                    m11_enter_f0444_source_input_stage((M11_GameViewState *)state,
+                        M11_DM1_F0444_INPUT_RESTART_LIST);
             }
             /* F0444 owns the complete logical screen in all three phases.
              * Do not let the normal dungeon HUD repaint it afterward. */
@@ -87657,10 +88767,48 @@ static void m11_draw_session_timer_overlay(
     g_m11_font_scale_override = savedFontScale;
 }
 
+/* COMMAND.C:2385-2410 / STARTUP2.C:335-385. Repaint only the frozen
+ * input page over its current source screen; do not call the dungeon
+ * renderer, consume source drawing RNG, or manufacture a new game tick.
+ * "GAME FROZEN" is an existing po/dm1 catalog key; English source pixel
+ * controls use the English catalog, localized UI uses the same renderer. */
+static void m11_draw_dm1_original_frozen(M11_GameViewState *state,
+    unsigned char *framebuffer, int width, int height)
+{
+    DM1_V1_LayoutZoneRectPc34 textRect;
+    DM1_V1_MovementArrowRectPc34 arrows;
+    int x, y, w, h;
+    const char *text = m11_translate_for_state(state, "GAME FROZEN");
+    /* F0456 releases the transient formation icon before disabling menus. */
+    m11_draw_v1_champion_icons(state, framebuffer, width, height);
+    m11_fill_rect(framebuffer, width, height, 0, 33, 224, 136, M11_COLOR_BLACK);
+    if (!state->inventoryPanelActive && dm1_v1_movement_arrows_outer_rect_pc34(&arrows))
+        m11_hatch_rect(framebuffer, width, height, arrows.x, arrows.y, arrows.w, arrows.h, 0, 0);
+    if (M11_GameView_GetV1SpellAreaZone(&x, &y, &w, &h))
+        m11_hatch_rect(framebuffer, width, height, x, y, w, h, 0, 0);
+    if (M11_GameView_GetV1ActionAreaZone(&x, &y, &w, &h))
+        m11_hatch_rect(framebuffer, width, height, x, y, w, h, 0, 0);
+    /* TEXT.C F0645:163-168 measures six-pixel interface advance minus
+     * one, height5. F0649 uses C006's bottom as F0644's baseline. */
+    const size_t length = strlen(text);
+    if (state->originalFontAvailable && length > 0 && length <= 37u &&
+        dm1_v1_viewport_centered_text_rect_pc34((int)length * 6 - 1, 5, &textRect)) {
+        (void)m11_draw_dm1_pc34_interface_text(&state->originalFont,
+            framebuffer, width, height, textRect.x,
+            33 + textRect.y + textRect.h - 1, text, 4, 0);
+    }
+}
+
 void M11_GameView_Draw(M11_GameViewState* state,
                        unsigned char* framebuffer,
                        int framebufferWidth,
                        int framebufferHeight) {
+    if (M11_GameView_Dm1OriginalFrozen(state) && framebuffer &&
+        framebufferWidth >= 320 && framebufferHeight >= 200) {
+        m11_draw_dm1_original_frozen(state, framebuffer, framebufferWidth, framebufferHeight);
+        m11_draw_session_timer_overlay(state, framebuffer, framebufferWidth, framebufferHeight);
+        return;
+    }
     if (state && state->dm1Pc34F0446Phase && state->dm1Pc34F0446Phase != 1 &&
         state->dm1Pc34F0445FrameValid && framebuffer &&
         framebufferWidth == 320 && framebufferHeight == 200) {
@@ -88090,6 +89238,9 @@ int M11_GameView_GetDialogSelectedChoice(const M11_GameViewState* state) {
 
 int M11_GameView_DismissDialogOverlay(M11_GameViewState* state) {
     if (!state || !state->dialogOverlayActive) return 0;
+    int restoreDm1SaveInventory=m11_dm1_english_input_identity(state) &&
+        state->dm1SaveDiskMenuStage!=M11_DM1_SAVE_DISK_MENU_NONE;
+    if(restoreDm1SaveInventory && m11_source_queue_boundary_unavailable(state))return 0;
     state->dialogOverlayActive = 0;
     state->returnToMenuConfirmActive = 0;
     state->quitGuardActive = 0;
@@ -88117,6 +89268,10 @@ int M11_GameView_DismissDialogOverlay(M11_GameViewState* state) {
     state->v1ScrollPanelThing = THING_NONE;
     state->v1ChampionStatsPanelActive = 0;
     state->v1FoodWaterPanelActive = 0;
+    /* F0433 returns through F0457; restore the preserved F0347 owner,
+     * using exactly the same panel body as a normal eye release. */
+    if(restoreDm1SaveInventory && state->inventoryPanelActive && !state->resting)
+        (void)m11_restore_v1_inventory_panel(state);
     return 1;
 }
 

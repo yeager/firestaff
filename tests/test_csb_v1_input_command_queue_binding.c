@@ -331,6 +331,8 @@ static int load_real_format_teleporter_dungeon(CSB_V1_DungeonData *dungeon)
     uint16_t teleporter_word;
 
     memset(buf, 0, sizeof(buf));
+    /* ReDMCSB DEFS.H:989-998: raw map bytes, not a legacy zero placeholder. */
+    put_le16(buf, 2, 18);
     buf[4] = (uint8_t)level_count;
     put_le16(buf, 10, 1);      /* square-first-thing entries */
     put_le16(buf, 12 + 1 * 2, 1); /* one C01_THING_TYPE_TELEPORTER */
@@ -342,7 +344,8 @@ static int load_real_format_teleporter_dungeon(CSB_V1_DungeonData *dungeon)
     put_le16(buf, column_counts + 2, 0); /* level 0, x=1, y=0 uses entry 0 */
     put_le16(buf, square_first_things, (uint16_t)(1u << 10));
 
-    put_le16(buf, teleporter_record + 0, 0xffffu);
+    /* DEFS.H:433-434 / DUNGEON.C F0163:1799: allocated linked-list tail. */
+    put_le16(buf, teleporter_record + 0, 0xfffeu);
     teleporter_word =
         (uint16_t)(2u | (2u << 5) | (1u << 10) | (2u << 13) | 0x8000u);
     put_le16(buf, teleporter_record + 2, teleporter_word);
@@ -375,6 +378,8 @@ static int load_real_format_chained_teleporter_dungeon(
     uint16_t teleporter_word;
 
     memset(buf, 0, sizeof(buf));
+    /* ReDMCSB DEFS.H:989-998: raw map bytes, not a legacy zero placeholder. */
+    put_le16(buf, 2, 27);
     buf[4] = (uint8_t)level_count;
     put_le16(buf, 10, 2);          /* square-first-thing entries */
     put_le16(buf, 12 + 1 * 2, 2);  /* two C01_THING_TYPE_TELEPORTER records */
@@ -390,13 +395,15 @@ static int load_real_format_chained_teleporter_dungeon(
     put_le16(buf, square_first_things + 0, (uint16_t)(1u << 10));
     put_le16(buf, square_first_things + 2, (uint16_t)((1u << 10) | 1u));
 
-    put_le16(buf, teleporter0_record + 0, 0xffffu);
+    /* DEFS.H:433-434 / DUNGEON.C F0163:1799: allocated linked-list tail. */
+    put_le16(buf, teleporter0_record + 0, 0xfffeu);
     teleporter_word =
         (uint16_t)(1u | (1u << 5) | (1u << 10) | (2u << 13) | 0x8000u);
     put_le16(buf, teleporter0_record + 2, teleporter_word);
     put_le16(buf, teleporter0_record + 4, (uint16_t)(1u << 8));
 
-    put_le16(buf, teleporter1_record + 0, 0xffffu);
+    /* DEFS.H:433-434 / DUNGEON.C F0163:1799: allocated linked-list tail. */
+    put_le16(buf, teleporter1_record + 0, 0xfffeu);
     teleporter_word =
         (uint16_t)(2u | (2u << 5) | (3u << 10) |
                    (1u << 12) | (2u << 13));
@@ -429,6 +436,8 @@ static int load_real_format_floor_sensor_dungeon(CSB_V1_DungeonData *dungeon)
         (uint16_t)((1u << 6) | (0u << 11)); /* target x=1,y=0,cell=0 */
 
     memset(buf, 0, sizeof(buf));
+    /* ReDMCSB DEFS.H:989-998: raw map bytes, not a legacy zero placeholder. */
+    put_le16(buf, 2, 9);
     buf[4] = (uint8_t)level_count;
     put_le16(buf, 10, 1);          /* square-first-thing entries */
     put_le16(buf, 12 + 3 * 2, 1);  /* one C03_THING_TYPE_SENSOR record */

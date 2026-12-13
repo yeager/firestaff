@@ -363,6 +363,26 @@ jobs:
           ctest --test-dir build --output-on-failure --no-tests=error
           -R '^m11_dm1_native_giggler_inventory_pc34_compat$'
 
+      - name: Build required DM1 source input FIFO and freeze controls
+        run: >-
+          cmake --build build --parallel 1 --target
+          test_dm1_source_typed_queue_pc34_compat
+          test_m11_dm1_source_input_order_pc34_compat
+          test_m11_dm1_original_freeze_pc34_compat
+          test_dm1_v1_input_command_queue_f0357_pc34_compat
+          test_m11_dm1_native_menu_newgame_real
+          test_m11_dm1_cli_source_ui_wait_pc34_compat
+
+      - name: Run required DM1 source input FIFO and freeze controls
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^(dm1_source_typed_queue_pc34_compat|m11_dm1_(source_input_order|original_freeze)_pc34_compat|test_dm1_v1_input_command_queue_f0357_pc34_compat|m11_dm1_cli_source_ui_wait_pc34_compat)$'
+
+      - name: Run optional original-media DM1 native menu NEWGAME (skip without local archive)
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^m11_dm1_native_menu_newgame_real$'
+
       - name: Build required native Giggler stolen-container drop control
         run: >-
           cmake --build build --parallel 1 --target

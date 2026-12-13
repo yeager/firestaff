@@ -107,6 +107,51 @@ static int stolen_slot_paid_kill(void)
     RT_CHECK(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&view)==THING_NONE&&
         view.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]==((9<<10)|1));
     RT_CHECK(M11_GameView_HandleInput(&view,M12_MENU_INPUT_INVENTORY_TOGGLE)!=M11_GAME_INPUT_IGNORED);
+#ifdef DM1_V1_TYPED_COMMAND_METADATA_PC34_COMPAT
+    /* COMMAND.C F0380:2118-2129 consumes one older canonical release
+     * before C011. Accepted close is not permission to overtake C254. */
+    RT_CHECK(M11_GameView_UsesDm1SourceCommandQueue(&view));
+    RT_CHECK(view.dm1V1MovementPipeline.commandQueue.count==2&&
+        view.dm1V1MovementPipeline.commandQueue.commands[0].command==254&&
+        view.dm1V1MovementPipeline.commandQueue.commands[1].command==11);
+    static struct GameWorld_Compat closeWorld;
+    unsigned char closeGroups[sizeof(f.groups)],closeRawGroups[sizeof(f.rawGroups)];
+    unsigned char closeChests[sizeof(extraChest)],closeRawChests[sizeof(extraRawChest)];
+    closeWorld=view.world;
+    memcpy(closeGroups,f.groups,sizeof(closeGroups));
+    memcpy(closeRawGroups,f.rawGroups,sizeof(closeRawGroups));
+    memcpy(closeChests,extraChest,sizeof(closeChests));
+    memcpy(closeRawChests,extraRawChest,sizeof(closeRawChests));
+    /* Exactly two public polls for the two proven pending source posts;
+     * no Idle, phase advance, unknown drain or enlarged gameplay budget. */
+    for(int closePoll=0;closePoll<2;closePoll++){
+        RT_CHECK(M11_GameView_PollDm1SourceCommands(&view)!=M11_GAME_INPUT_IGNORED);
+        if(closePoll==0){
+            RT_CHECK(view.dm1V1MovementPipeline.commandQueue.count==1&&
+                view.dm1V1MovementPipeline.commandQueue.commands[0].command==11&&
+                view.inventoryPanelActive&&!view.v1InventoryDragActive&&
+                view.v1OpenChestThing==((9<<10)|1));
+        }else{
+            RT_CHECK(view.dm1V1MovementPipeline.commandQueue.count==0&&
+                !view.inventoryPanelActive&&!view.dm1InventoryChampionOrdinal&&
+                !view.v1InventoryDragActive&&view.v1OpenChestThing==THING_NONE);
+        }
+        RT_CHECK(view.world.gameTick==closeWorld.gameTick&&
+            view.world.timeline.nowTick==closeWorld.timeline.nowTick&&
+            view.world.masterRng.seed==closeWorld.masterRng.seed&&
+            !view.world.pc34NativeTimelineFault&&
+            !memcmp(&view.world.timeline,&closeWorld.timeline,sizeof(view.world.timeline))&&
+            !memcmp(f.groups,closeGroups,sizeof(closeGroups))&&
+            !memcmp(f.rawGroups,closeRawGroups,sizeof(closeRawGroups))&&
+            !memcmp(extraChest,closeChests,sizeof(closeChests))&&
+            !memcmp(extraRawChest,closeRawChests,sizeof(closeRawChests))&&
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&view)==THING_NONE&&
+            view.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]==((9<<10)|1));
+        for(int closeHero=0;closeHero<view.world.party.championCount;closeHero++)
+            RT_CHECK(view.world.party.champions[closeHero].hp.current==
+                closeWorld.party.champions[closeHero].hp.current);
+    }
+#endif
     RT_CHECK(!view.inventoryPanelActive);
     for(int phase=0;phase<128&&view.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]!=THING_NONE;phase++){
         RT_CHECK(M11_GameView_AdvanceIdleTick(&view)!=M11_GAME_INPUT_IGNORED);
