@@ -94,11 +94,24 @@ The corrected local assisted original-media continuation crosses the observed
 stair at ticks20473→20474 to map7:(3,5,N), fault0/FIFO0, returns to Level 10
 with the Ra Key and defeats Snake126 while retaining it. The Level 11
 Skeleton/Cross Key, western branch and southern Door136 routes also pass.
-The next stop is map10:(11,30,E), tick36876, fault0: native Des Ew logs
-Water Elemental150 retired, followed by a failed compound pursuit/combat
-assertion. That controller boundary is under investigation. Full native
-FUSE/END remains unverified. Older Level 10 results on View1873312 remain
-separate historical coverage.
+The private controller's next correction accepts an already completed pursuit
+only with a fresh receipt from its own paid native Des Ew attack and strict
+raw/typed retirement, no floor/possession owner and no ACTIVE row. It does not
+change the engine, combat budgets or route. The next local replay records
+Water Elemental150 retirement at tick36875, then passes the Ruby/TP142 return,
+Level 11 exit, Level 12 Topaz-room Armour54 and Topaz door, Armour20/Emerald lock,
+Ra Key, green trick wall and red-button moving-pit cycle.
+
+It stops before the lower-row crossing at map11:(17,12,W), tick 38982, fault0.
+Movement interval 4/gate 3 reflects actual carried load and wounds despite full
+assisted stamina. Champion loads are 278/111/95 against maxima 380/380/330;
+wounds are 0x002f/0x001f/0x003d. Paid healing/load preparation is still under
+investigation; no movement timer or wound state was repaired to pass the gate.
+The run exits 1 after 905.442 seconds, with its child reaped, owned process group
+empty, temporary directory empty and media/binary/profile hashes unchanged.
+Log SHA256: bdcddd01b85a3cb846bc42674801d78f7a36ca83568e13a23caadb1f1039a912.
+Full native FUSE/END remains unverified. Older Level 10 results on View1873312
+remain separate historical coverage.
 
 ## Saturated C006 and PC sensor policies (2026-12-13)
 

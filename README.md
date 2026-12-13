@@ -44,7 +44,8 @@ game files are required; a BIOS or emulator is not.
 DM1 is the current priority. Original English input now preserves accepted
 commands in one queue, with focused ordering/freeze controls and a real-menu
 native NEWGAME check using original DOS 3.4 media. The current assisted run
-passes the corrected map handoff and reaches the southern Level 11 doors;
+passes the corrected map handoff and Level 11, then reaches the Level 12
+moving-pit crossing after recovering the Topaz, Emerald and Ra keys;
 continuous native FUSE/END, normal resources and full physical input,
 presentation and audio verification remain open.
 

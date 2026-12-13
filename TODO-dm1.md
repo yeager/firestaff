@@ -12,12 +12,15 @@ chest transfer and Level 10 chest opening. The native map-handoff correction
 now passes the previously rejected return stair at ticks20473→20474 and the
 continuation returns to Level 10 with the Ra Key, defeating Snake126 while
 retaining it. Level 11 Skeleton/Cross Key, western branch and southern Door136
-routes also pass. The next assertion stops at map10:(11,30,E), tick36876,
-native fault0: the route logs a native Des Ew kill/retirement of Water
-Elemental150, but its compound pursuit/combat check still fails. The controller
-contract is under investigation. This is assisted coverage, not a
-normal-resource or full FUSE/END result. Older View1873312 results remain
-separate historical coverage.
+routes also pass. The private controller now recognizes its own freshly paid
+Des Ew retirement of Water Elemental150 instead of attempting a second kill.
+The next continuous replay passes the Ruby detour, Level 11 exit and Level 12
+Topaz/Emerald/Ra keys, green wall and moving-pit cycle. It stops before the
+lower-row crossing at map11:(17,12,W), tick 38982, native fault0: actual load and
+wounds give movement interval 4/gate 3, too slow for the controller's crossing.
+Paid healing and carried-load preparation are under investigation. This is
+assisted coverage, not a normal-resource or full FUSE/END result. Older
+View1873312 results remain separate historical coverage.
 
 A local real-window SDL route now completes two genuine resurrections using
 source-state and actually presented candidate waits. Both candidate panels
