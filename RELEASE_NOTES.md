@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- `DM1 native pit falls`: retain source HP/formation projections after partial
+  group deaths and clear all HP at resident F0189 removal. Three constructed
+  cases pass; wider pit fear, smoke and failure-order parity remain open.
+
 - `DM1 native FUSE`: authenticate ACTIVE ownership and publish F0446 direction,
   shield and clock projections. Preserve pending cage expiry identities through
   cleanup and row reuse. Focused FUSE/PIT and lifetime regressions pass; continuous

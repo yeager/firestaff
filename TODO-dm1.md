@@ -1,12 +1,18 @@
 ## Current native campaign verification (2026-12-13)
 
-The latest continuous original-media assisted run passes map1 and map2 and
-reaches map3 at tick13059 without a native timeline fault. Its controller
-incorrectly required two separate single-Worm death boundaries; the next
-run accepts source-valid simultaneous deaths while retaining actual HP,
-allocation, drop ownership and retirement checks. This is assisted coverage,
-with explicitly enabled current HP/mana/stamina support, not normal-resource
-completion.
+The privately verified continuous original-media assisted prefix passes
+Prisoner, native map4 arrival and the upper Bow pickup/return. Its last stop
+is an actual Swamp Slime (type1, C04 index41) blocking Treasure Stores at
+map4 (12,13,E), tick16389. Raw log SHA256:
+`3d7d5991b0fec84f8d8bd17355e7b0bed3653094ce67a2d3627c5120abe51792`.
+This does not certify the Mirror puzzle, complete native END or the historical
+ending snapshot. HP/mana/stamina support is explicitly enabled; normal-resource
+completion remains unproved.
+
+Native C09 partial-fall HP/formation publication and resident F0189 final
+health clearing pass three constructed cases. Source fear, per-death smoke,
+fixed-drop failure order, sparse/mixed-direction controls and multi-pit
+exhaustion remain open; see [verified scope](DONE-dm1.md).
 
 Constructed native FUSE/PIT and five C24 retirement/reuse cases pass on the
 same coherent runtime, together with the existing C24 regression. A fresh
@@ -70,10 +76,12 @@ its authenticated ACTIVE source slot; typed formation remains packed.
 Invalid source-slot ownership rejects without mutation. This closes the shared
 validator mismatch, not full movement parity.
 
-Exercise the actual M11 Chaos-escape and teleporter-continuation callers next;
-these paths have source-only caller coverage. The separate first-Gold run
-establishes bounded original-media native gameplay, not those late callers or
-a full campaign. Physical restore/partial-publication and generic WANDER
+Core teleporter execution now has actual constructed coverage; see
+[Native ACTIVE direction projections](DONE-dm1.md#native-active-direction-projections-2026-12-12).
+World-aware FUSE/PIT and GameWon C24 retirement/reuse also have constructed
+runtime coverage; see [the verified scope](DONE-dm1.md#native-fusepit-and-c24-lifetime-ownership-2026-12-13).
+These results do not establish actual M11 Chaos escape or a fresh complete
+original-media native campaign. Physical restore/partial-publication and generic WANDER
 continuation RNG order remain open. Later full-route test readers need native
 physical-slot/raw-union adaptations; live ACTIVE count must not be equated
 with retained source-slot storage. No raw alias repair should be needed.
@@ -123,10 +131,10 @@ Native startup, remaining statuses and a fresh complete campaign stay open.
 
 ## Native projectile follow-up (2026-12-12)
 
-Complete native startup admission after the checked damage-publication
-correction and core ACTIVE-index projection. Its constructed
-fixture supplies that projection boundary; local source-slot bounds do not
-replace complete ACTIVE-owner admission. Keep killed/deferred completion,
+Opt-in authenticated I34E NEWGAME now constructs the native pool before
+initial producers and validates genuine ACTIVE owners; see
+[Native PC34 startup integration](#native-pc34-startup-integration-2026-12-12).
+Ordinary default startup and broader edition admission remain open. Keep killed/deferred completion,
 capacities and the continuous original-media campaign open. Per-creature
 Fireball cause/death/drop observations and their controller integration still
 require runtime verification before they can support campaign transitions.
@@ -6781,7 +6789,7 @@ party and movement history when extending verification.
 
 ### Remaining timeline ownership and edition-capacity checks
 
-The active M11 scheduler still lacks physical EVENT-slot/C4 heap history.
+Default legacy M11 scheduling does not provide native physical EVENT-slot/C4 heap history; the opt-in I34E NEWGAME backend does.
 The explicit helper/backend now preserves MEDIA707 ordering, physical merges
 and LIFO reuse. Native F0212 birth and C11 lifecycle component tests pass.
 Current F0219 physical dispatch, checkpointed transitions and C25 slot reuse
@@ -6794,10 +6802,12 @@ gates have component coverage. Native C12 damage graphics and actual M11
 C13 altar input/dispatch and fresh C24 creation, expiry and GameWon retention
 now pass the expanded normal cohort (59 passes and one media skip, separately
 passed locally), plus ten focused ASan/UBSan checks. Pending moved C24
-has explicit provenance, while its historical expiry remains unsupported as
-recorded below. These component results do not enable ordinary native boot.
-Migrate remaining producers/consumers, then bind the pool before the first
-admitted PC34 event. Extend the runtime projectile projection beyond 60:
+has explicit provenance. Non-GameWon historical expiry remains unsupported as
+recorded below; GameWon retirement/reuse is covered by the newer FUSE/PIT
+results in DONE-dm1.md. These component results do not change default startup.
+For ordinary default startup, migrate remaining producers/consumers and bind
+the pool before the first admitted PC34 event. Extend the runtime projectile
+projection beyond 60:
 original new-game allocation adds 60 to the initial C14 count (up to 1024),
 so a custom dungeon with one initially free C14 has 61 allocatable records.
 The factory DOS campaign has zero initial C14 records and therefore 60.
@@ -6898,3 +6908,12 @@ with actual renderer/source-fixture evidence. Audit remaining expectations
 against references before changing game logic or treating this as a complete
 parity gate. Native startup and an asserted-native original campaign remain
 open in the integration plan.
+
+## Retained native C08 fixture admission (2026-12-13)
+
+The existing native square-transport component fails C08_LARGE_PILE identically
+with and without the pit correction, using the same Context56 object. That
+case has no pit route. Its manually installed ACTIVE source slot and raw C04
+byte5 differ; replace that setup with genuine cold admission before using the
+whole component as a passing regression gate. Do not repair raw aliases after
+admission. The new C09 cases use genuine F0196/F0195 producers.

@@ -5,6 +5,29 @@ authenticated English I34E startup uses the physical native queue; bounded
 original-media map2 evidence and constructed components are recorded below.
 Full native campaign and default-startup integration remain open.
 
+## Native pit group compaction (2026-12-13)
+
+MOVESENS.C F0267:608-624 invokes moving F0191 before destination drops.
+GROUP.C F0190:892-904 compacts active HP, cells, directions and aspects while
+retaining the newly unused HP word. Native transport now publishes those
+projections together. On actual resident removal, F0267:657-662 performs
+F0188 destination drops before source F0189; all four HP words are published
+as zero before unlink. Detached sourceX=-1 routes do not invent that call.
+
+A preserved test object fails on the old zeroed unused-HP lane and passes the
+partial correction. The expanded preserved object then reproduces full-death
+HP0/1/1/1 and passes the final clearing correction. All three constructed C09
+cases pass, including inactive-to-party arrival with a new packed15 ACTIVE
+row and active-to-offparty retirement. Cold declarations precede genuine
+F0196/F0195; no seed, actor or timeline repair follows admission.
+
+Only the core archive member was replaced; other libraries and World147112,
+Context56 and View1873280 were retained. No new sanitizer or full production
+build is claimed. Transient mixed-direction/aspect vectors, source fear,
+per-death smoke, fixed-drop failure ordering and multi-pit exhaustion remain
+open. The older C08_LARGE_PILE transport fixture fails identically on the
+preceding and partial-fix runtimes and is not a passing regression gate.
+
 ## Native FUSE/PIT and retired C24 identities (2026-12-13)
 
 The World-aware F0225 reader authenticates the native ACTIVE source slot rather

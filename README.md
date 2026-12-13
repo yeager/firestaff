@@ -90,8 +90,10 @@ Recent verified DM1 work includes:
   [Reproduce the first-Gold probe](#native-i34e-first-gold-probe).
 - The loaded native group validator now accepts the authenticated ACTIVE-slot
   union without raw-byte repair. Two native and eleven existing compact
-  controls pass; the same test object fails the baseline. Actual M11 Chaos
-  escape, teleporter execution and a native campaign remain unverified.
+  controls pass; the same test object fails the baseline. Later constructed
+  controls verify core teleporter rotation and World-aware FUSE/PIT with
+  GameWon C24 retirement/reuse. Actual M11 Chaos escape and a fresh complete
+  original-media native campaign remain unverified; see [verified scope](DONE-dm1.md).
 - A constructed native C37 move now preserves its sound/XP prefix and stops
   on a full-queue sensor publication failure. One retained test object fails
   on the baseline and passes nine cases with the combined terminal-cut and
@@ -136,10 +138,11 @@ Recent verified DM1 work includes:
 - Edition-specific explosion levitation policies and bounded creature-target
   lookup through long floor-object chains.
 - Source-ordered PC34 FUSE updates through timeline, draw, pending sound and
-  PIT waits, connected to authenticated native END playback. Local SDL dummy
-  transport checks all 900 original END frames and queues 43 source PCM cues
-  in Release and ASan/UBSan. The fresh assisted HoC-to-END replay passes
-  through the shared main-loop player. Physical presentation/audio and
+  PIT waits, connected to authenticated native END playback on the earlier
+  recorded source snapshot. That SDL dummy replay checks all 900 original END
+  frames and queues 43 source PCM cues in Release and ASan/UBSan through the
+  shared main-loop player. It does not certify the current native backend's
+  complete campaign. Physical presentation/audio and
   original-binary timing parity remain unverified.
   See [ending evidence and limits](docs/dm1/f0446_native_runtime_updates.md).
 

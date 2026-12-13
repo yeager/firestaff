@@ -1,3 +1,19 @@
+## Native pit group publication (2026-12-13)
+
+Native partial falls retain the original newly unused HP word and compact
+packed directions, formation and ACTIVE aspects with the survivors. Resident
+F0189 clearing publishes all four HP words after destination drops and before
+source unlink. Detached routes keep the sourceX=-1 behavior.
+
+Same-object comparisons reproduce unwanted unused-HP clearing and incomplete
+final clearing on the preceding runtimes. Three constructed C09 cases pass:
+active-to-offparty partial fall, inactive-to-party partial fall, and complete
+resident death. Raw/typed HP, floor/ACTIVE ownership and physical creature
+EVENTs are checked. Layouts are unchanged. This is retained-library evidence,
+without a new sanitizer/full-production-build claim. Fear, smoke, drop failure
+order and wider pit controls remain open. The unrelated existing C08 fixture
+fails identically before and after the partial correction.
+
 ## Native FUSE/PIT and C24 lifetime ownership (2026-12-13)
 
 World-aware FUSE reads authenticated native ACTIVE ownership. F0446 publishes

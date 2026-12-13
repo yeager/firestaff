@@ -17014,10 +17014,30 @@ static int orch_damage_group_by_pit_fall_compat(
     int originalCount;
     int creatureIndex;
     int killedAny = 0;
+    int native = 0, groupIndex = -1, activeIndex = -1;
+    unsigned int directions = 0;
 
     if (outFinalKillCell) *outFinalKillCell = EXPLOSION_CELL_CENTERED;
     if (!world || !group) return 0;
     if (movingFixedDropCellCount) *movingFixedDropCellCount = 0;
+    native = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
+    if (native) {
+        if (!world->things || !world->things->groups || group->count > 3)
+            return -1;
+        for (int i = 0; i < world->things->groupCount; ++i)
+            if (&world->things->groups[i] == group) { groupIndex = i; break; }
+        if (groupIndex < 0) return -1;
+        activeIndex = orch_find_active_group_state_index_compat(world, groupIndex);
+        if (activeIndex >= 0) {
+            activeIndex = orch_native_active_directions_owner_pc34_compat(
+                world, groupIndex, world->partyMapIndex);
+            if (activeIndex < 0 ||
+                world->creatureAI[activeIndex].groupCells != group->cells)
+                return -1;
+            directions = world->pc34ActiveGroupDirections[activeIndex];
+        } else directions = orch_pack_group_directions_compat(
+            group->direction, group->count);
+    }
     originalCount = group->count;
     if (originalCount < 0) originalCount = 0;
     if (originalCount > 3) originalCount = 3;
@@ -17047,17 +17067,36 @@ static int orch_damage_group_by_pit_fall_compat(
             }
             for (shiftIndex = creatureIndex; shiftIndex < currentCount; ++shiftIndex) {
                 group->health[shiftIndex] = group->health[shiftIndex + 1];
+                if (native) {
+                    unsigned int nextDirection = (directions >> ((shiftIndex + 1) * 2)) & 3u;
+                    directions = (directions & ~(3u << (shiftIndex * 2))) |
+                        (nextDirection << (shiftIndex * 2));
+                    if (activeIndex >= 0)
+                        world->creatureAI[activeIndex].aspect[shiftIndex] =
+                            world->creatureAI[activeIndex].aspect[shiftIndex + 1];
+                }
                 if (group->cells != 0xFFu) {
                     int nextCell = orch_group_creature_cell_compat(group, shiftIndex + 1);
                     group->cells = (unsigned char)orch_group_set_creature_cell_compat(
                         group->cells, shiftIndex, nextCell);
                 }
             }
-            group->health[currentCount] = 0;
+            /* GROUP.C F0190:892-904 leaves the newly unused HP word stale. */
+            if (!native) group->health[currentCount] = 0;
             if (group->cells != 0xFFu) {
                 group->cells = (unsigned char)(group->cells & 0x3Fu);
             }
             group->count = (unsigned char)(currentCount - 1);
+            if (native) {
+                /* Original F0146/F0148 publish even for a last-index kill
+                 * whose compaction loop is empty. ACTIVE and GROUP.Direction
+                 * are separate source arms; do not overwrite stored facing. */
+                if (activeIndex >= 0) {
+                    world->pc34ActiveGroupDirections[activeIndex] = (unsigned char)directions;
+                    world->creatureAI[activeIndex].groupDirection = (int)(directions & 3u);
+                    world->creatureAI[activeIndex].groupCells = group->cells;
+                } else group->direction = (unsigned char)(directions & 3u);
+            }
         } else {
             group->health[creatureIndex] = (unsigned short)(group->health[creatureIndex] - damage);
         }
@@ -18023,6 +18062,7 @@ static int orch_resolve_group_f0267_pit_destination_compat(
                 world, group, fallDropCells, &fallDropCellCount,
                 &finalKillCell);
             int i;
+            if (fallOutcome < 0) return 0;
             for (i = 0; movingFixedDropCells && movingFixedDropCellCount &&
                         i < fallDropCellCount && *movingFixedDropCellCount < 4; ++i) {
                 movingFixedDropCells[(*movingFixedDropCellCount)++] = fallDropCells[i];
@@ -19566,11 +19606,22 @@ static int orch_group_destination_physical_f0267_compat(
                 finalKillCell, mapIndex, mapX, mapY);
         if (!orch_apply_group_move_removal_plan_f0267_compat(
                 world, group, dropCells, dropCount, fallKilled, allowed,
-                move->sourceMapX, move->sourceMapY, mapIndex, mapX, mapY, result) ||
-            (!detached && (!orch_unlink_thing_from_square_compat(world, move->sourceMapIndex, move->sourceMapX,
-                move->sourceMapY, move->groupThing) ||
-            !orch_delete_group_reaction_events_f0181_compat(world, move->sourceMapIndex,
-                move->sourceMapX, move->sourceMapY)))) return ORCH_REACTION_MOVE_REJECTED;
+                move->sourceMapX, move->sourceMapY, mapIndex, mapX, mapY, result))
+            return ORCH_REACTION_MOVE_REJECTED;
+        if (!detached) {
+            if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+                if (world->pc34NativeTimelineFault) return ORCH_REACTION_MOVE_REJECTED;
+                /* MOVESENS.C F0267:657-662: destination drops precede
+                 * source F0189. GROUP.C:759 clears ALL Health words before
+                 * F0267 unlink; unused partial-kill words are not live HP. */
+                memset(group->health, 0, sizeof(group->health));
+                orch_write_group_raw_for_map_pc34_compat(world, groupIndex);
+            }
+            if (!orch_unlink_thing_from_square_compat(world, move->sourceMapIndex,
+                    move->sourceMapX, move->sourceMapY, move->groupThing) ||
+                !orch_delete_group_reaction_events_f0181_compat(world, move->sourceMapIndex,
+                    move->sourceMapX, move->sourceMapY)) return ORCH_REACTION_MOVE_REJECTED;
+        }
         orch_remove_active_group_state_compat(world, groupIndex);
         group->next = THING_NONE;
         orch_write_group_raw_for_map_pc34_compat(world, groupIndex);

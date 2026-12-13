@@ -312,6 +312,12 @@ jobs:
           system_path="$(cygpath -u "$SYSTEMROOT")/System32"
           PATH="$system_path" "$stage/firestaff.exe" --help
 
+      - name: Run required native pit group publication
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^dm1_native_pit_partial_publication_pc34_compat$'
+
       - name: Run required native F0446 direction and C24 retirement
         if: matrix.full_ctest
         run: >-

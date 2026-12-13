@@ -67685,3 +67685,18 @@ if(BUILD_TESTING AND TARGET firestaff_m11)
             LABELS "dm1;pc34;native;ending;synthetic")
     endforeach()
 endif()
+
+# Constructed C09 falls across party-map ownership; no full pit parity claim.
+if(BUILD_TESTING)
+    add_executable(test_dm1_native_pit_partial_publication_pc34_compat
+        tests/test_dm1_native_pit_partial_publication_pc34_compat.c)
+    target_link_libraries(test_dm1_native_pit_partial_publication_pc34_compat PRIVATE firestaff_m10)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_dm1_native_pit_partial_publication_pc34_compat PRIVATE -Wall -Wextra -Werror)
+    endif()
+    add_test(NAME dm1_native_pit_partial_publication_pc34_compat
+        COMMAND test_dm1_native_pit_partial_publication_pc34_compat)
+    set_tests_properties(dm1_native_pit_partial_publication_pc34_compat PROPERTIES
+        TIMEOUT 30 LABELS "dm1;pc34;native;transport;synthetic"
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
+endif()
