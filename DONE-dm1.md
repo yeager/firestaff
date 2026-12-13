@@ -1,3 +1,16 @@
+## Native countdowns, pit smoke and genuine C08 transport (2026-12-13)
+
+Native wall dispatch accepts authenticated latched-zero countdowns and genuine
+C05 corridor outputs. Partial pit deaths publish source-owned C15/C25 smoke.
+The same combined runtime passes six wall cases, two smoke-policy cases, three
+retained pit cases and genuine C08 transport of 70 cold-linked things. No test
+oracle or admission state was repaired between paired runs.
+
+The private assisted original-media prefix reaches map5 at tick16900 after all
+map4 items and Mirror, then completes four Riddle placements. Its first fault
+at16962 motivated the countdown regression; continuation and native END are
+not yet verified. See [source scope](docs/dm1/dm1_pc34_native_timeline_integration.md).
+
 ## Native pit group publication (2026-12-13)
 
 Native partial falls retain the original newly unused HP word and compact

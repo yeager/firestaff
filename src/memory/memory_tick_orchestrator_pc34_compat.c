@@ -6443,9 +6443,9 @@ static int orch_f0248_build_remote_effect_compat(
 
     if (!world || !world->dungeon || !source || !trigger || !outEvent || !trigger->triggered ||
         trigger->isLocal ||
-        (trigger->targetEventType != DM1_EVENT_WALL &&
-         (trigger->targetEventType < DM1_EVENT_FAKEWALL ||
-          trigger->targetEventType > DM1_EVENT_DOOR))) {
+        /* DATA.C Graphic562 / MOVESENS.C F0272 includes CORRIDOR C05. */
+        trigger->targetEventType < DM1_EVENT_CORRIDOR ||
+        trigger->targetEventType > DM1_EVENT_DOOR) {
         return 0;
     }
     /* MOVESENS.C F0272:1194/F0268:1000-1035 uses GameTime + Value.
@@ -7288,7 +7288,10 @@ static int orch_f0248_native_ignored_chain_pc34(
         } else if (type == THING_TYPE_SENSOR) {
             if (!orch_f0245_sensor_source_bound_compat(world->things, index)) return 0;
             sensorType = world->things->sensors[index].sensorType;
-            if (sensorType == DM1_SENSOR_WALL_COUNTDOWN ||
+            /* TIMELINE.C F0248:1202-1203: zero is a permanent latch;
+             * no event effect, cell or OnceOnly setting executes its body. */
+            if ((sensorType == DM1_SENSOR_WALL_COUNTDOWN &&
+                 world->things->sensors[index].sensorData != 0) ||
                 sensorType == DM1_SENSOR_WALL_AND_OR_GATE ||
                 sensorType == DM1_SENSOR_WALL_END_GAME ||
                 ((((sensorType >= DM1_SENSOR_WALL_SINGLE_PROJ_LAUNCHER_NEW_OBJ &&
@@ -17007,6 +17010,7 @@ static void orch_apply_moving_killed_all_afterplay_f0190_compat(
 static int orch_damage_group_by_pit_fall_compat(
     struct GameWorld_Compat* world,
     struct DungeonGroup_Compat* group,
+    int smokeSourceMapIndex, int smokeSourceMapX, int smokeSourceMapY,
     unsigned char movingFixedDropCells[4],
     int* movingFixedDropCellCount,
     int* outFinalKillCell)
@@ -17016,6 +17020,8 @@ static int orch_damage_group_by_pit_fall_compat(
     int killedAny = 0;
     int native = 0, groupIndex = -1, activeIndex = -1;
     unsigned int directions = 0;
+    struct DM1CreatureInfo_Compat smokeCreatureInfo = {0};
+    int sourceSmokeKnown = 0;
 
     if (outFinalKillCell) *outFinalKillCell = EXPLOSION_CELL_CENTERED;
     if (!world || !group) return 0;
@@ -17037,6 +17043,15 @@ static int orch_damage_group_by_pit_fall_compat(
             directions = world->pc34ActiveGroupDirections[activeIndex];
         } else directions = orch_pack_group_directions_compat(
             group->direction, group->count);
+        if (smokeSourceMapIndex >= 0 && smokeSourceMapX >= 0) {
+            if (!world->dungeon || !world->dungeon->maps ||
+                smokeSourceMapIndex >= world->dungeon->header.mapCount || smokeSourceMapY < 0 ||
+                smokeSourceMapX >= world->dungeon->maps[smokeSourceMapIndex].width ||
+                smokeSourceMapY >= world->dungeon->maps[smokeSourceMapIndex].height ||
+                !F0890d_ORCH_GetCreatureInfoForWorld_Compat(world,
+                    group->creatureType, &smokeCreatureInfo)) return -1;
+            sourceSmokeKnown = 1;
+        }
     }
     originalCount = group->count;
     if (originalCount < 0) originalCount = 0;
@@ -17096,6 +17111,29 @@ static int orch_damage_group_by_pit_fall_compat(
                     world->creatureAI[activeIndex].groupDirection = (int)(directions & 3u);
                     world->creatureAI[activeIndex].groupCells = group->cells;
                 } else group->direction = (unsigned char)(directions & 3u);
+                if (sourceSmokeKnown) {
+                    DM1_MeleeF0190DeathSmokeInputPc34 input;
+                    DM1_MeleeF0190DeathSmokePlanPc34 plan;
+                    /* F0190:892-916 publishes this actual partial death
+                     * before F0213 and BEFORE the next F0191 damage draw.
+                     * Source map/XY stay the original F0267 entry even if
+                     * TP/pit traversal has already changed the destination. */
+                    orch_write_group_raw_for_map_pc34_compat(world, groupIndex);
+                    memset(&input, 0, sizeof(input));
+                    memset(&plan, 0, sizeof(plan));
+                    input.shouldCreate = 1;
+                    input.smokeAttack = dm1_v1_melee_death_smoke_attack_f0190_pc34(smokeCreatureInfo.attributes);
+                    input.smokeCell = killedCell;
+                    input.mapIndex = smokeSourceMapIndex;
+                    input.mapX = smokeSourceMapX;
+                    input.mapY = smokeSourceMapY;
+                    input.currentTick = (int)world->gameTick;
+                    if (!dm1_v1_melee_death_smoke_plan_f0190_pc34(&input, &plan) ||
+                        !plan.valid || !plan.shouldCreate) return -1;
+                    (void)orch_create_explosion_with_fallback_compat(world,
+                        &plan.createInput, plan.createInput.centered ? 0 : plan.createInput.cell);
+                    if (world->pc34NativeTimelineFault) return -1;
+                }
             }
         } else {
             group->health[creatureIndex] = (unsigned short)(group->health[creatureIndex] - damage);
@@ -18004,6 +18042,7 @@ static int orch_cmd_attack_apply_f0190_mutation_dispatch_compat(
 static int orch_resolve_group_f0267_pit_destination_compat(
     struct GameWorld_Compat* world,
     struct DungeonGroup_Compat* group,
+    int smokeSourceMapIndex, int smokeSourceMapX, int smokeSourceMapY,
     int* inOutMapIndex,
     int* inOutMapX,
     int* inOutMapY,
@@ -18059,8 +18098,8 @@ static int orch_resolve_group_f0267_pit_destination_compat(
             int fallDropCellCount = 0;
             int finalKillCell = EXPLOSION_CELL_CENTERED;
             int fallOutcome = orch_damage_group_by_pit_fall_compat(
-                world, group, fallDropCells, &fallDropCellCount,
-                &finalKillCell);
+                world, group, smokeSourceMapIndex, smokeSourceMapX, smokeSourceMapY,
+                fallDropCells, &fallDropCellCount, &finalKillCell);
             int i;
             if (fallOutcome < 0) return 0;
             for (i = 0; movingFixedDropCells && movingFixedDropCellCount &&
@@ -19019,7 +19058,7 @@ static int orch_materialize_generated_group_compat(
             world, groupIndex, &destMapIndex, &destMapX, &destMapY,
             &teleporterBuzzes);
         if (!orch_resolve_group_f0267_pit_destination_compat(
-                world, group, &destMapIndex, &destMapX, &destMapY,
+                world, group, -1, -1, 0, &destMapIndex, &destMapX, &destMapY,
                 &fallKilledGroup, movingFixedDropCells,
                 &movingFixedDropCellCount, NULL)) {
             return 0;
@@ -19145,7 +19184,7 @@ static int orch_handle_deferred_group_move_event_compat(
         int movingFixedDropCellCount = 0;
         DM1_V1_GroupMoveRoutePlanPc34 routePlan;
         if (!orch_resolve_group_f0267_pit_destination_compat(
-                world, group, &retry.mapIndex, &targetMapX, &targetMapY,
+                world, group, -1, -1, 0, &retry.mapIndex, &targetMapX, &targetMapY,
                 &fallKilledGroup, movingFixedDropCells,
                 &movingFixedDropCellCount, &finalKillCell)) {
             return 0;
@@ -19585,7 +19624,9 @@ static int orch_group_destination_physical_f0267_compat(
             unsigned char cells[4];
             int count = 0, priorMap = mapIndex;
             if (!orch_resolve_group_f0267_pit_destination_compat(
-                    world, group, &mapIndex, &mapX, &mapY, &fallKilled,
+                    world, group, detached ? -1 : move->sourceMapIndex,
+                    detached ? -1 : move->sourceMapX, move->sourceMapY,
+                    &mapIndex, &mapX, &mapY, &fallKilled,
                     cells, &count, &finalKillCell)) return ORCH_REACTION_MOVE_REJECTED;
             for (int i = 0; i < count && dropCount < 4; ++i) dropCells[dropCount++] = cells[i];
             if (fallKilled) break;

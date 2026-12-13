@@ -1,18 +1,15 @@
 ## Current native campaign verification (2026-12-13)
 
-The privately verified continuous original-media assisted prefix passes
-Prisoner, native map4 arrival and the upper Bow pickup/return. Its last stop
-is an actual Swamp Slime (type1, C04 index41) blocking Treasure Stores at
-map4 (12,13,E), tick16389. Raw log SHA256:
-`3d7d5991b0fec84f8d8bd17355e7b0bed3653094ce67a2d3627c5120abe51792`.
-This does not certify the Mirror puzzle, complete native END or the historical
-ending snapshot. HP/mana/stamina support is explicitly enabled; normal-resource
-completion remains unproved.
+The private original-media assisted prefix passes all map4 items, Mirror and
+exit to map5 at tick16900, then all four Riddle placements. The C06 zero-latch
+fault at16962 now has a passing constructed regression; a fresh campaign must
+verify continuation. Native END and normal-resource completion remain open.
 
-Native C09 partial-fall HP/formation publication and resident F0189 final
-health clearing pass three constructed cases. Source fear, per-death smoke,
-fixed-drop failure order, sparse/mixed-direction controls and multi-pit
-exhaustion remain open; see [verified scope](DONE-dm1.md).
+The combined runtime passes six wall cases, both constructed smoke policies,
+three pit publication cases and genuine C08 transport of 70 linked things.
+Wider pit fear, detached smoke, full-pool/drop failure ordering and the older
+invalid whole square-transport fixture remain open. Physical SDL input, audio
+and visual verification are still required.
 
 Constructed native FUSE/PIT and five C24 retirement/reuse cases pass on the
 same coherent runtime, together with the existing C24 regression. A fresh

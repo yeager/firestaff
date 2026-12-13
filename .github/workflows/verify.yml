@@ -324,6 +324,18 @@ jobs:
           ctest --test-dir build --output-on-failure --no-tests=error
           -R '^(m11_dm1_f0446_active_direction|dm1_native_c24_f0446_retirement)_pc34_compat$'
 
+      - name: Run required genuine native C08 large-pile transport
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^dm1_native_c08_genuine_large_pile_pc34_compat$'
+
+      - name: Run required native partial pit death smoke
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^dm1_native_pit_partial_smoke_pc34_compat$'
+
       - name: Run required native C77 C78 C79 status integration
         if: matrix.full_ctest
         run: >-

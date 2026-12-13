@@ -5,6 +5,36 @@ authenticated English I34E startup uses the physical native queue; bounded
 original-media map2 evidence and constructed components are recorded below.
 Full native campaign and default-startup integration remain open.
 
+## Native zero countdowns, corridor output and partial-death smoke (2026-12-13)
+
+TIMELINE.C F0248:1202–1203 ignores a C006 with Data0 before any mutation.
+The native ignored-chain classifier now accepts that authenticated latch.
+DATA.C470/1157 Graphic562 maps CORRIDOR to C05; MOVESENS.C F0272:1194–1206
+passes that mapping to F0268. The wall remote builder accepts C05–C10 while
+retaining trigger, target, delay, priority and canonical owner validation.
+Positive producer failures are not converted into generic no-op success.
+
+GROUP.C F0190:892–916 emits smoke for each partial death before the next
+F0191 iteration. The moving path retains original resident source map/XY.
+The existing native C15/C25 producer publishes smoke there; detached groups
+with unknown source do not invent a location. The I34E constructed policy
+leaves levitating smoke on source map0; the older constructed policy carries
+it to map1. These policy controls do not establish full edition boot coverage.
+
+One coherent runtime passes the unchanged six-case wall object (including
+Data1 CLEAR to Data0 with a real C05 output), both smoke-policy cases, three
+retained pit cases and standalone genuine C08 transport of 70 cold-declared
+linked things. Native admission precedes execution; no post-admission raw,
+ACTIVE, RNG or timeline repair is used. World/View/Context layouts are unchanged.
+The older whole square-transport fixture remains invalid and is not reported
+as passing by the standalone C08 result.
+
+The private original-media assisted prefix completes all map4 items, Mirror,
+map5 arrival at16900 and four Riddle placements. Its first fault at16962 was
+the zero countdown at map5(13,23). A new run must establish continuation after
+this fix. Full native END, normal resources, physical SDL verification, fear,
+detached smoke and full-pool/drop failure ordering remain open.
+
 ## Native pit group compaction (2026-12-13)
 
 MOVESENS.C F0267:608-624 invokes moving F0191 before destination drops.

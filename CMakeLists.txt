@@ -67700,3 +67700,33 @@ if(BUILD_TESTING)
         TIMEOUT 30 LABELS "dm1;pc34;native;transport;synthetic"
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
 endif()
+
+# Actual F0195 admission; standalone C08 case, not the legacy fixture suite.
+if(BUILD_TESTING)
+    add_executable(test_dm1_native_c08_genuine_large_pile_pc34_compat
+        tests/test_dm1_native_c08_genuine_large_pile_pc34_compat.c)
+    target_link_libraries(test_dm1_native_c08_genuine_large_pile_pc34_compat PRIVATE firestaff_m10)
+    target_include_directories(test_dm1_native_c08_genuine_large_pile_pc34_compat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_dm1_native_c08_genuine_large_pile_pc34_compat PRIVATE -Wall -Wextra -Werror)
+    endif()
+    add_test(NAME dm1_native_c08_genuine_large_pile_pc34_compat
+        COMMAND test_dm1_native_c08_genuine_large_pile_pc34_compat)
+    set_tests_properties(dm1_native_c08_genuine_large_pile_pc34_compat PROPERTIES
+        TIMEOUT 60 LABELS "dm1;pc34;native;timeline;synthetic")
+endif()
+
+# Source-family smoke policy controls; original edition boot is not implied.
+if(BUILD_TESTING)
+    add_executable(test_dm1_native_pit_partial_smoke_pc34_compat
+        tests/test_dm1_native_pit_partial_smoke_pc34_compat.c)
+    target_link_libraries(test_dm1_native_pit_partial_smoke_pc34_compat PRIVATE firestaff_m10)
+    target_include_directories(test_dm1_native_pit_partial_smoke_pc34_compat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_dm1_native_pit_partial_smoke_pc34_compat PRIVATE -Wall -Wextra -Werror)
+    endif()
+    add_test(NAME dm1_native_pit_partial_smoke_pc34_compat
+        COMMAND test_dm1_native_pit_partial_smoke_pc34_compat)
+    set_tests_properties(dm1_native_pit_partial_smoke_pc34_compat PROPERTIES
+        TIMEOUT 60 LABELS "dm1;pc34;native;timeline;synthetic")
+endif()

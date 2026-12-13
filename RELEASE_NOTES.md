@@ -2,6 +2,14 @@
 
 ## User-facing changes
 
+- `DM1 native wall effects`: accept latched-zero countdown signals and genuine
+  C05 corridor outputs; six constructed cases pass on the combined runtime.
+- `DM1 native pit smoke`: retain source-owned partial-death smoke under both
+  constructed levitation policies; broader edition and failure-order parity remain open.
+- `DM1 native transport`: a genuine C08 fixture transports 70 linked things;
+  the assisted campaign reaches map5 after all map4 items and Mirror. Native END,
+  normal-resource completion and physical SDL verification remain open.
+
 - `DM1 native pit falls`: retain source HP/formation projections after partial
   group deaths and clear all HP at resident F0189 removal. Three constructed
   cases pass; wider pit fear, smoke and failure-order parity remain open.

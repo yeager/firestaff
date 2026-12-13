@@ -39,10 +39,11 @@ game files are required; a BIOS or emulator is not.
 
 ## Current status
 
-DM1 status reviewed 2026-12-12. DM1 playability is the current priority. Firestaff is under
-active development; no game has verified complete campaign, presentation and
-save parity across all its editions. Recognising media or reaching a runtime
-is a narrower result than completing the original game.
+DM1 is the current priority. An explicit assisted native DOS run passes all
+map4 items and Mirror, reaches map5 at tick16900 and completes four Riddle
+placements; its first fault at16962 is covered by the new countdown regression.
+Native END, normal-resource completion, physical SDL presentation/audio and
+remaining edition parity are still open.
 
 | Game | Verified scope | Main remaining work |
 |---|---|---|
