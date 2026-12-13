@@ -330,6 +330,18 @@ jobs:
           ctest --test-dir build --output-on-failure --no-tests=error
           -R '^dm1_native_c08_genuine_large_pile_pc34_compat$'
 
+      - name: Run required native unchanged AND traversal
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^dm1_native_wall_and_unchanged_noop_pc34_compat$'
+
+      - name: Run required native moving ATTACK event slice
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^dm1_native_pit_attack_event_slice_pc34_compat$'
+
       - name: Run required native per-landing creature possessions
         if: matrix.full_ctest
         run: >-

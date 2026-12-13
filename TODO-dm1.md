@@ -1,17 +1,20 @@
 ## Current native campaign verification (2026-12-13)
 
 The assisted original-media route passes all four required riddle items,
-Mirror, map4 exit and Riddle Room at tick17002. Its next stop is South grave
-healing at tick 17149: the synchronous Vi result 1994→2000 passes, but a later
-cooldown-time HP floor rejects 1998. The private test correction preserves the
-exact drink oracle; the later damage's cause has not been established.
-A fresh run must verify continuation. Native END and normal resources remain open.
+Mirror, Riddle Room at tick 17002, South grave and its third Iron key, then
+Timed Solid at 17323. The next fault at 17331 occurs while F0887 processes a
+C06 CLEAR signal, cell 3, at wall (19,5). A constructed unchanged-AND case
+reproduces the failure and passes the correction. A fresh original-media run
+must verify continuation. Exact synchronous Vi checks remain in the private
+campaign driver after correcting its later cooldown-time HP assumption.
+Native END, normal resources, default startup and physical SDL remain open.
 
-The combined runtime passes six wall cases, both constructed smoke policies,
-three pit publication cases and genuine C08 transport of 70 linked things.
-Per-landing F0187 drop order has a focused regression; wider pit fear,
-detached smoke and full-pool/drop failure ordering and the older
-invalid whole square-transport fixture remain open. Physical SDL input, audio
+The combined runtime passes seven focused targets, including unchanged AND
+signals, both constructed smoke policies, pit publication and genuine C08
+transport of 70 linked things.
+Per-landing F0187 and resident ATTACK partial-death event cleanup have focused
+regressions. Wider pit fear, detached smoke, full-pool/drop failure ordering
+and the older invalid whole square-transport fixture remain open. Physical SDL input, audio
 and visual verification are still required.
 
 Constructed native FUSE/PIT and five C24 retirement/reuse cases pass on the

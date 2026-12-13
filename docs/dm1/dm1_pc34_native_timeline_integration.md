@@ -5,6 +5,54 @@ authenticated English I34E startup uses the physical native queue; bounded
 original-media map2 evidence and constructed components are recorded below.
 Full native campaign and default-startup integration remain open.
 
+## Native unchanged AND traversal (2026-12-13)
+
+TIMELINE.C F0248:1272–1305 permits unchanged Data without F0272 output.
+Data4/non-HOLD/revert0 with CLEAR cell3 is such a case: bit3 is already clear.
+Before mutation, the native classifier authenticates each owner and evaluates
+its pure plan. Only unchanged, non-producing AND owners qualify as ignored;
+a later applicable producer keeps the whole chain outside that classification.
+The handler also authenticates a non-producing AND owner before Data/OnceOnly
+writes. HOLD, positive output, publication failures and legacy behavior retain
+their existing paths; there is no generic post-mutation success conversion.
+
+The unchanged test object fails the baseline with rc-1/fault1/Data4, then passes
+no-op, positive C05 publication and malformed-owner rejection with the fix.
+All seven retained targets pass on the combined runtime.
+
+A read-only watch on the previous original-media executable catches F0887 at
+tick 17331 with C06 CLEAR cell3 for map5 (19,5). The constructed Data4 case
+matches that signal, but a fresh run must establish actual Solid-lock
+continuation. Private original receiver data, the four-Solid-owner fixture,
+GDB scripts and the 61-file campaign driver are excluded from this batch.
+
+## Native resident ATTACK moving-death events (2026-12-13)
+
+GROUP.C F0190:842–848 records moving fixed cells, then 853–884 deletes/remaps
+ATTACK creature events before compaction at 892–904 and smoke at 916. The
+known-resident native partial path now invokes the existing canonical cleanup
+in that order. It retains original source-map coordinates, validates physical
+EVENT ownership and commits the genuine delete/free history before C25 birth.
+No fear/RNG/HP/pose edit or new World/View/Context layout is involved.
+
+The unchanged native pit attack-event-slice test uses genuine F0195/C37 ATTACK
+and future lane events. The baseline passes partial-fall ownership but creates
+smoke at physical slot 4 instead of source slot 2; the correction passes slot 2.
+The retained six-target suite passes. This does not establish all higher-lane remaps,
+fear, final-kill or detached behavior, fatal/full-pool prefixes or full pit parity.
+
+The previous original-media run (log SHA-256 7afdc44e933876750742e5133ef7f933771ff650ec25c6f8fc289cd5c135ccbe)
+passes Riddle Room at 17002, South grave and its third Iron key, all three Iron
+locks and Timed Solid at 17323. Its next actual native fault is the rendered
+Solid-lock click at 17331; the subsequent watch identifies the C06 signal
+described above. This is
+snapshot evidence from before this event-slice correction, not a renewed route
+certificate. A separate constructed four-owner command passes with constructed
+receivers; it does not prove original receiver bytes or explain that fault.
+That private fixture, 61-file campaign driver and GDB instrumentation are not
+included in the public batch. END, normal resources, default native startup and
+physical SDL verification remain open.
+
 ## Native per-landing F0187 order (2026-12-13)
 
 MOVESENS.C F0267:616–624 materializes partial-death possessions with F0187 at

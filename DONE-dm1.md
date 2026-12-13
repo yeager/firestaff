@@ -1,3 +1,19 @@
+## Native unchanged AND wall signals (2026-12-13)
+
+Authenticated AND signals that change neither Data nor output complete without
+fault. The same test object fails the baseline and passes three controls after
+the correction: unchanged no-op, real C05 publication and malformed-owner
+rejection. Classification precedes mutation and preserves producer failures.
+
+## Native moving ATTACK partial-death event slice (2026-12-13)
+
+Known resident ATTACK groups delete/remap their native creature events before
+survivor compaction and smoke publication. The unchanged constructed attack-slice
+test reproduces the old smoke allocation at physical slot 4 and passes the
+source-ordered slot 2 result with the correction. The retained six-target suite passes.
+Fear, wider lane remapping, final-death and detached paths remain outside this
+new proof; see [source scope](docs/dm1/dm1_pc34_native_timeline_integration.md).
+
 ## Native per-landing creature possessions (2026-12-13)
 
 Moving partial-death possessions are published on each actual landing before

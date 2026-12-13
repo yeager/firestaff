@@ -2,6 +2,15 @@
 
 ## User-facing changes
 
+- `DM1 clock signals`: accept valid AND signals that leave the gate unchanged
+  and produce no output. Positive publication and malformed-data checks remain strict.
+
+- `DM1 moving creature death`: clean up native resident ATTACK events before
+  partial-death compaction and smoke allocation. Six retained test targets pass;
+  wider pit and fear coverage remain open.
+- `DM1 assisted route`: passes South grave, the three Iron locks and timed
+  Solid-key recovery. The next Solid-lock native fault remains under investigation.
+
 - `DM1 pit possessions`: publish partial-death drops per landing before the
   next fall's damage, with a paired source-order regression.
 - `DM1 assisted route`: passes Riddle Room at tick 17002. Native END remains open.

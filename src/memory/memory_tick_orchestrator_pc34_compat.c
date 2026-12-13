@@ -7288,11 +7288,27 @@ static int orch_f0248_native_ignored_chain_pc34(
         } else if (type == THING_TYPE_SENSOR) {
             if (!orch_f0245_sensor_source_bound_compat(world->things, index)) return 0;
             sensorType = world->things->sensors[index].sensorType;
+            if (sensorType == DM1_SENSOR_WALL_AND_OR_GATE) {
+                struct SensorTriggerResult_Compat trigger;
+                const struct DungeonSensor_Compat* sensor = &world->things->sensors[index];
+                int targetType = orch_f0248_target_square_type_compat(
+                    world, ev->mapIndex, sensor->targetMapX, sensor->targetMapY);
+                /* Original F0248:1288-1305 still succeeds when this valid
+                 * non-HOLD comparison leaves Data unchanged and produces no F0272. Classify BEFORE
+                 * any owner changes; never let a prior no-op hide a later
+                 * applicable launcher's failed publication. */
+                memset(&trigger, 0, sizeof(trigger));
+                if (targetType < 0 || !F0730_SENSOR_EvaluateWallAndOrGateEvent_Compat(
+                        sensor, ev->cell, ev->aux1, targetType,
+                        ev->mapX, ev->mapY, &trigger) || trigger.triggered ||
+                    trigger.sensorDataChanged) return 0;
+                thing = next;
+                continue;
+            }
             /* TIMELINE.C F0248:1202-1203: zero is a permanent latch;
              * no event effect, cell or OnceOnly setting executes its body. */
             if ((sensorType == DM1_SENSOR_WALL_COUNTDOWN &&
                  world->things->sensors[index].sensorData != 0) ||
-                sensorType == DM1_SENSOR_WALL_AND_OR_GATE ||
                 sensorType == DM1_SENSOR_WALL_END_GAME ||
                 ((((sensorType >= DM1_SENSOR_WALL_SINGLE_PROJ_LAUNCHER_NEW_OBJ &&
                     sensorType <= DM1_SENSOR_WALL_DOUBLE_PROJ_LAUNCHER_EXPLOSION) ||
@@ -7419,6 +7435,10 @@ static int orch_dispatch_wall_event_f0248_compat(
                 }
             }
             if (evaluated && native) {
+                if (sensor->sensorType == DM1_SENSOR_WALL_AND_OR_GATE &&
+                    !trigger.triggered &&
+                    !orch_f0245_sensor_source_bound_compat(world->things, thingIndex))
+                    return 0; /* Authenticate the unmodified no-output owner. */
                 /* TIMELINE.C F0248:1211/1288 commits C006/C005 Data
                  * before F0272. MOVESENS.C F0272:1191 disables OnceOnly
                  * before its outgoing F0268/F0238 can fail. Retain that
@@ -17079,6 +17099,16 @@ static int orch_damage_group_by_pit_fall_compat(
                 *movingFixedDropCellCount < 4) {
                 movingFixedDropCells[(*movingFixedDropCellCount)++] =
                     (unsigned char)(killedCell & 0xFF);
+            }
+            if (native && sourceSmokeKnown && group->behavior == DM1_BEHAVIOR_ATTACK) {
+                /* GROUP.C F0190:853-884 applies the ATTACK EVENT slice
+                 * even when NotMoving=false, BEFORE compaction and smoke.
+                 * Reuse the source physical ascending delete/remap owner;
+                 * F0237's freed row must be visible to the next C25 birth. */
+                orch_cmd_attack_cleanup_f0190_creature_events_compat(world,
+                    smokeSourceMapIndex, smokeSourceMapX, smokeSourceMapY,
+                    creatureIndex, 1);
+                if (world->pc34NativeTimelineFault) return -1;
             }
             for (shiftIndex = creatureIndex; shiftIndex < currentCount; ++shiftIndex) {
                 group->health[shiftIndex] = group->health[shiftIndex + 1];
