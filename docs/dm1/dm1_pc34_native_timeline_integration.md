@@ -102,6 +102,21 @@ are excluded from this batch.
 
 ## Native resident ATTACK moving-death events (2026-12-13)
 
+The separate moving-fear correction follows GROUP.C F0190:887–890 after event
+cleanup and before compaction/smoke/next damage. For a known source party map,
+nonimmune fear is adjusted by old Count-1 before RANDOM16 and an optional
+RANDOM(100-4*adjusted)+20 delay. Legacy, detached and off-party arms are unchanged.
+
+Genuine cold F0195/C37 ATTACK and C09 with seed2 produce checkpoint817248a0.
+The baseline yields RNG17c62324 and HP978/982/981/981, matching the omitted-fear
+model. The correction yields RNG4666855f and HP982/982/981/981, exactly matching
+an independent literal F0027 oracle; nine retained targets also pass. The gate
+is3, so this proves the required draw without proving successful fleeing or
+immunity. F0184:479–480 resets both ATTACK6 and FLEE5 (>=4) to WANDER on departure;
+a separate test-only endpoint correction follows that rule, preserving all
+HP/RNG/input/owner assertions. No media campaign, sanitizer, full rebuild or
+upstream ReDMCSB defect is claimed.
+
 GROUP.C F0190:842–848 records moving fixed cells, then 853–884 deletes/remaps
 ATTACK creature events before compaction at 892–904 and smoke at 916. The
 known-resident native partial path now invokes the existing canonical cleanup

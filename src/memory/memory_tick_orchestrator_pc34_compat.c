@@ -17119,6 +17119,22 @@ static int orch_damage_group_by_pit_fall_compat(
                     smokeSourceMapIndex, smokeSourceMapX, smokeSourceMapY,
                     creatureIndex, 1);
                 if (world->pc34NativeTimelineFault) return -1;
+                /* GROUP.C F0190:887-890 is inside ATTACK, but NOT gated
+                 * by NotMoving. Source-map fear follows event deletion
+                 * and precedes compaction, smoke and the next damage draw. */
+                if (smokeSourceMapIndex == world->partyMapIndex) {
+                    unsigned fear = (smokeCreatureInfo.properties >> 4) & 15u;
+                    if (activeIndex < 0) return -1;
+                    if (fear != 15u) {
+                        fear += (unsigned)currentCount - 1u;
+                        if (fear < (unsigned)F0732_COMBAT_RngRandom_Compat(&world->masterRng,16)) {
+                            world->creatureAI[activeIndex].fearCounter =
+                                F0732_COMBAT_RngRandom_Compat(&world->masterRng,100-(int)(fear<<2))+20;
+                            world->creatureAI[activeIndex].stateKind = AI_STATE_FLEE;
+                            group->behavior = DM1_BEHAVIOR_FLEE;
+                        }
+                    }
+                }
             }
             for (shiftIndex = creatureIndex; shiftIndex < currentCount; ++shiftIndex) {
                 group->health[shiftIndex] = group->health[shiftIndex + 1];

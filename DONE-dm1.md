@@ -16,6 +16,13 @@ rejection. Classification precedes mutation and preserves producer failures.
 
 ## Native moving ATTACK partial-death event slice (2026-12-13)
 
+The moving fear correction also passes its independent literal HP/RNG oracle:
+HP982/982/981/981 and RNG4666855f, after a baseline matching the omitted-draw
+model. The nine retained targets pass. This case has gate3/no fleeing; successful
+fear/delay and immunity remain untested. F0184 resets both ATTACK and FLEE to
+WANDER on departure; the earlier test-only ATTACK endpoint was corrected from
+that source rule without changing HP/RNG or inputs.
+
 Known resident ATTACK groups delete/remap their native creature events before
 survivor compaction and smoke publication. The unchanged constructed attack-slice
 test reproduces the old smoke allocation at physical slot 4 and passes the

@@ -17,7 +17,7 @@ saturated countdowns, unchanged AND
 signals, both constructed smoke policies, pit publication and genuine C08
 transport of 70 linked things.
 Per-landing F0187 and resident ATTACK partial-death event cleanup have focused
-regressions. Wider pit fear, detached smoke, full-pool/drop failure ordering
+regressions. Successful moving fear/delay and immunity controls, detached smoke, full-pool/drop failure ordering
 and the older invalid whole square-transport fixture remain open. Physical SDL input, audio
 and visual verification are still required.
 
