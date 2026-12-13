@@ -127,7 +127,7 @@ static int actual_c38_theft(uint32_t coldSeed,int requiredThefts,int initialLuck
     /* F0183/F0179=5, actual C37 direction=1, F0208/F0179=5. */
     for(int n=0;n<11;++n)literal_random(&coldPrefix,1);
     RT_CHECK(service.beforeC38==coldPrefix.seed);
-    unsigned long parryBefore=hero->skillExperience[DM1_SKILL_IDX_PARRY];
+    int32_t parryBefore=f.world.lifecycle.champions[0].skills20[DM1_SKILL_IDX_PARRY].experience;
     RT_CHECK(F0884_ORCH_ApplySourceFrameCommand_Compat(&f.world,&input,&result)==ORCH_OK);
     RT_CHECK(F0884_ORCH_EndSourceInputPhaseWithContext_Compat(&f.world,&result,NULL,NULL,NULL,&context)==ORCH_OK);
     RT_CHECK(!f.world.pc34NativeTimelineFault&&!service.bad&&service.calls==1&&
@@ -159,7 +159,7 @@ static int actual_c38_theft(uint32_t coldSeed,int requiredThefts,int initialLuck
             service.expected.luck==3&&service.expected.seed==UINT32_C(0x314c1436));
     }
     RT_CHECK(f.world.masterRng.seed==final.seed&&hero->hp.current==200&&
-        hero->skillExperience[DM1_SKILL_IDX_PARRY]==parryBefore&&
+        f.world.lifecycle.champions[0].skills20[DM1_SKILL_IDX_PARRY].experience==parryBefore&&
         f.world.partyIsResting&&f.world.lifecycle.rest.isResting&&hero->load==2-service.removes);
     RT_CHECK(f.groups[0].behavior==(service.expected.flee?DM1_BEHAVIOR_FLEE:DM1_BEHAVIOR_ATTACK)&&
         f.world.creatureAI[0].stateKind==(service.expected.flee?AI_STATE_FLEE:AI_STATE_ATTACK)&&
@@ -260,14 +260,14 @@ static int actual_c38_service_failure(int missing)
         f.rawGroups[5]==0&&f.world.creatureAI[0].groupCells==255&&service.calls==0);
     for(int first=0;F0732_TIMELINE_NativeNextSlot_Compat(&f.world.timeline,first,&physical,&source,&payload);first=physical+1)
         if(source.type==38){RT_CHECK(DM1_MAP_TIME_TIME(source.map_time)==102&&payload.aux0==0);c38Physical=physical;++c38;}
-    RT_CHECK(c38==1);service.beforeC38=f.world.masterRng.seed;
+    RT_CHECK(c38==1&&c38Physical>=0&&c38Physical<f.world.timeline.capacity);service.beforeC38=f.world.masterRng.seed;
     struct Oracle coldPrefix={0};coldPrefix.seed=coldSeed;
     /* F0183/F0179=5, actual C37 direction=1, F0208/F0179=5. */
     for(int n=0;n<11;++n)literal_random(&coldPrefix,1);
     RT_CHECK(service.beforeC38==coldPrefix.seed);
     unsigned char beforeRaw[16];memcpy(beforeRaw,f.rawGroups,sizeof(beforeRaw));
     unsigned char beforeAspect=f.world.creatureAI[0].aspect[0];
-    unsigned long parryBefore=hero->skillExperience[DM1_SKILL_IDX_PARRY];
+    int32_t parryBefore=f.world.lifecycle.champions[0].skills20[DM1_SKILL_IDX_PARRY].experience;
     struct Oracle prefix={0};prefix.seed=service.beforeC38;
     literal_random(&prefix,2);literal_random(&prefix,16);literal_random(&prefix,2);literal_random(&prefix,4);
     if(!missing){
@@ -286,7 +286,7 @@ static int actual_c38_service_failure(int missing)
     physical=-1;
     RT_CHECK(!F0732_TIMELINE_NativeNextSlot_Compat(&f.world.timeline,0,&physical,&source,&payload));
     RT_CHECK(f.world.lifecycle.lastCreatureAttackTime==102&&hero->hp.current==200&&
-        hero->skillExperience[DM1_SKILL_IDX_PARRY]==parryBefore&&f.world.partyIsResting&&
+        f.world.lifecycle.champions[0].skills20[DM1_SKILL_IDX_PARRY].experience==parryBefore&&f.world.partyIsResting&&
         f.world.lifecycle.rest.isResting&&hero->maximumDamageReceived==0&&hero->directionMaximumDamageReceived==0);
     RT_CHECK(f.groups[0].behavior==DM1_BEHAVIOR_ATTACK&&f.world.creatureAI[0].stateKind==AI_STATE_ATTACK&&
         f.world.creatureAI[0].fearCounter==0&&f.world.creatureAI[0].aspect[0]==beforeAspect&&
