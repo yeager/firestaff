@@ -4,7 +4,7 @@
 
 - `DM1 pit combat`: restore moving ATTACK fear draws before survivor compaction
   and subsequent damage. A genuine constructed case matches exact source HP/RNG;
-  successful fleeing and immunity still need separate controls.
+  separate cold controls cover the successful delay draw and fear immunity.
 - `DM1 countdown signals`: accept saturated countdown SET no-ops while preserving
   positive producers and malformed-owner rejection.
 - `DM1 DOS remote events`: restore source F0268 priorities SET 1 / CLEAR 3 / TOGGLE 2

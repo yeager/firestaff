@@ -342,11 +342,11 @@ jobs:
           ctest --test-dir build --output-on-failure --no-tests=error
           -R '^dm1_native_wall_and_unchanged_noop_pc34_compat$'
 
-      - name: Run required native moving ATTACK fear order
+      - name: Run required native moving ATTACK fear order and boundaries
         if: matrix.full_ctest
         run: >-
           ctest --test-dir build --output-on-failure --no-tests=error
-          -R '^dm1_native_pit_moving_attack_fear_pc34_compat$'
+          -R '^dm1_native_pit_moving_attack_fear(_boundaries)?_pc34_compat$'
 
       - name: Run required native moving ATTACK event slice
         if: matrix.full_ctest

@@ -18,8 +18,10 @@ rejection. Classification precedes mutation and preserves producer failures.
 
 The moving fear correction also passes its independent literal HP/RNG oracle:
 HP982/982/981/981 and RNG4666855f, after a baseline matching the omitted-draw
-model. The nine retained targets pass. This case has gate3/no fleeing; successful
-fear/delay and immunity remain untested. F0184 resets both ATTACK and FLEE to
+model. The nine retained targets pass. Separate cold controls also pass the
+successful fear/delay draw (gate15, delay21) and authentic fear15 immunity, with
+exact HP/RNG and native ownership checks. Live fleeing movement remains
+unverified. F0184 resets both ATTACK and FLEE to
 WANDER on departure; the earlier test-only ATTACK endpoint was corrected from
 that source rule without changing HP/RNG or inputs.
 

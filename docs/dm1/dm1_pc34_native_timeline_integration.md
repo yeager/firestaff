@@ -111,8 +111,15 @@ Genuine cold F0195/C37 ATTACK and C09 with seed2 produce checkpoint817248a0.
 The baseline yields RNG17c62324 and HP978/982/981/981, matching the omitted-fear
 model. The correction yields RNG4666855f and HP982/982/981/981, exactly matching
 an independent literal F0027 oracle; nine retained targets also pass. The gate
-is3, so this proves the required draw without proving successful fleeing or
-immunity. F0184:479–480 resets both ATTACK6 and FLEE5 (>=4) to WANDER on departure;
+is3, proving the required draw without taking the successful branch. Separate
+cold controls now cover that branch and immunity: authentic Mummy10 with seed3074
+reaches checkpoint1b9af4a0, gate15 and delay21, then exact RNG0a2217be and
+HP980/980/979/979. Authentic Animated Armour18 (Properties7AFF) with seed2
+consumes no fear RNG: exact RNG4094237c and HP980/981/983/983. Its six fixed
+C05/C06 drops use explicitly empty cold pools; source F0186 allocation fails
+before cell RNG. Both cases retain raw HP, unique floor owners, physical
+event/smoke-slot and C25 assertions. This does not verify live fleeing movement.
+F0184:479–480 resets both ATTACK6 and FLEE5 (>=4) to WANDER on departure;
 a separate test-only endpoint correction follows that rule, preserving all
 HP/RNG/input/owner assertions. No media campaign, sanitizer, full rebuild or
 upstream ReDMCSB defect is claimed.
