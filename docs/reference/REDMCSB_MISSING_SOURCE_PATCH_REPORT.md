@@ -1,6 +1,6 @@
 # ReDMCSB source-gap and patch report
 
-**Review date:** 2026-12-12
+**Review date:** 2026-12-13
 **Reference:** ReDMCSB source archive and Apple IIgs disk images found in the
 locally installed ZIP under `.firestaff` (program revision not authenticated)
 **Scope:** source defects and omissions relevant to Firestaff DM1/CSB work.
@@ -117,6 +117,24 @@ Additional source identities inspected for the 2026-12-05 native creature review
 and `DUNGEON.C` `57b2aba28bab373ce1cd0e09b906def30b7754210a7634595029c0611d79259c`.
 
 ## Findings
+
+### F0188 stolen-container record stride: Firestaff port defect
+
+The English native campaign exposed a valid stolen chain containing a weapon
+and C09 container index1. A paid F0190 death retired the Giggler but left both
+items without an owner. Firestaff's generic F0188 preflight admitted types5–10
+yet addressed every raw Next as `base + index * 4`; container records require
+eight bytes. Index1 therefore read bytes inside container0 and could reject
+the entire valid chain before the first Random4/F0267 call.
+
+ReDMCSB DUNGEON.C G0235:45–61 and F0156:1584–1596 already select the correct
+type stride. GROUP.C F0188:723–732 obtains each Next through F0159 and drops
+the saved item through F0267. The Firestaff correction uses its existing
+central stride table, preserving type/index guards and source call order.
+A genuine two-theft/public-input paid-death regression fails with the old
+core and passes with the correction using the same test object. A complete
+corrected campaign and broader failure propagation remain separate work.
+No missing upstream function or patch for Christophe follows from this defect.
 
 ### PC34 sound, ACTIVE admission and CM2: Firestaff port gaps
 

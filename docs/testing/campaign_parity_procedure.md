@@ -262,6 +262,23 @@ can own the destination; absence of a nearby candidate does not identify a
 different creature as the blocker. Verify unique physical ownership and
 re-query after ordinary movement, combat or living disengagement.
 
+Separate a planner's lack of a path from a rejected input, unexpected pose,
+movement gate or native fault. Wait for the existing gate, re-query the live
+route, preview one edge, then check the actual input, tick and pose before
+replanning. Do not treat every failed multi-step walk as an NPC obstruction.
+
+For inventory failures, record the full held object identity, selected
+champion, genuinely free slots, open-container contents and actual close
+transaction. A chest opener's full backpack does not prove that the party
+cannot carry its key. Use the edition's real inventory UI to select another
+carrier, preserving unique ownership, payload and committed container state.
+If required equipment disappears during a route, authenticate its current
+inventory, floor or creature-possession owner before changing combat logic.
+Recover it through actual source drop, pickup and equipment transactions;
+do not substitute an item, raise the attempt limit or pursue an unrelated
+nearby creature. Recovery and the original objective share the same bounded
+controller decisions, with any helper input bounds recorded separately.
+
 Capture the first failure with bounded, read-only diagnostics: actual phase,
 tick/RNG, backend/fault, physical event slots and relevant item/NPC/member
 owners. Keep the original assertion and failure path. Do not repair state,

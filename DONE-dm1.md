@@ -1,3 +1,21 @@
+## PC34 stolen-container death drops (2026-12-13)
+
+F0188 now validates each possession's raw Next using its actual record size.
+Container index1 occupies bytes8–15; the previous four-byte calculation read
+container0's payload instead and rejected a valid chain before its first drop.
+The caller could then finish retirement, leaving the stolen objects unowned.
+Original DUNGEON.C G0235/F0156 and GROUP.C F0188 already contain the correct
+contract; this is a Firestaff port correction.
+
+A constructed public-input regression produces two genuine F0193 thefts,
+including container index1, then kills the Giggler through paid M11 contact.
+The same test object fails the final floor-owner assertion with the previous
+core and passes with this correction. Both items have exactly one floor
+owner, raw/typed links agree and the native fault remains zero. The test is
+required on Linux, macOS and Windows. This does not certify full campaign,
+normal-resource or malformed-chain/fatal-return parity; the corrected
+continuous original-media replay remains a separate requirement.
+
 ## PC34 native campaign through Arena key storage (2026-12-13)
 
 A continuous assisted original-media replay with the corrected English C38

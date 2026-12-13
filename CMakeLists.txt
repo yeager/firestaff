@@ -67838,6 +67838,20 @@ if(BUILD_TESTING AND TARGET firestaff_m11)
         LABELS "dm1;pc34;native;timeline;combat;synthetic;source-runtime")
 endif()
 
+# Genuine theft of a weapon and nonzero-index container, then paid F0190 death.
+if(BUILD_TESTING AND TARGET firestaff_m11)
+    add_executable(test_m11_dm1_native_giggler_stolen_container_drop_pc34_compat tests/test_m11_dm1_native_giggler_stolen_container_drop_pc34_compat.c)
+    target_link_libraries(test_m11_dm1_native_giggler_stolen_container_drop_pc34_compat PRIVATE firestaff_m11 firestaff_m12)
+    target_include_directories(test_m11_dm1_native_giggler_stolen_container_drop_pc34_compat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_m11_dm1_native_giggler_stolen_container_drop_pc34_compat PRIVATE -Wall -Wextra -Werror)
+    endif()
+    add_test(NAME m11_dm1_native_giggler_stolen_container_drop_pc34_compat COMMAND test_m11_dm1_native_giggler_stolen_container_drop_pc34_compat)
+    set_tests_properties(m11_dm1_native_giggler_stolen_container_drop_pc34_compat PROPERTIES TIMEOUT 60
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;native;timeline;combat;synthetic;source-runtime")
+endif()
+
 # Cold native C37/C38 plus source-API controls for admitted English F0230 Luck.
 if(BUILD_TESTING)
     add_executable(test_dm1_f0230_live_luck_pc34_compat tests/test_dm1_f0230_live_luck_pc34_compat.c)

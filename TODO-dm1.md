@@ -1,13 +1,21 @@
 ## Current native campaign verification (2026-12-13)
 
-The latest completed assisted original-media run uses the published
-source-ordered English C38 runtime with a private campaign controller. It
+The F0188 container-stride correction passes a genuine two-theft/paid-death
+regression. A continuous original-media replay with that corrected core is
+in progress. The preceding diagnostic replay proved a Giggler death at
+map7:(8,2), tick17650, followed by loss of both stolen possessions, including
+container index1. All cumulative map-column bases remained consistent. The
+eight-byte container address was the port defect; no controller ownership
+assertion is relaxed. Full native FUSE/END remains unverified.
+
+An earlier assisted original-media replay, before the private equipment-recovery
+controller change, used the published source-ordered English C38 runtime. It
 passes the corrected map3 and map4 routes, the three original map5 Iron
 locks, the clock/Solid sequence and the stairs to map7 (in-game Level8).
 The original Arena chest key is retrieved through real chest input and
 stored in another champion's genuinely empty backpack; the empty chest,
-exact key identity and restored action hands are checked. The latest stop
-is map7:(3,9,W), tick18142, native fault0, on the route to the Solid-key
+exact key identity and restored action hands are checked. That replay stopped
+at map7:(3,9,W), tick18142, native fault0, on the route to the Solid-key
 lock. The lock and later levels are not passed with this runtime. The
 controller exhausts its 512-decision Mummy22 route after Giggler21 steals
 the required Katana. A source-correct equipment recovery phase is not yet

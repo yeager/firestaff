@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `DM1 stolen chests`: preserve a Giggler's stolen weapon and chest when it
+  dies. The possession-chain check now uses the correct eight-byte chest
+  record size instead of treating every item as a four-byte record.
+
 - `DM1 PC entrance`: restore the correct corridor columns between the moving
   doors instead of displaying a displaced strip while they open.
 

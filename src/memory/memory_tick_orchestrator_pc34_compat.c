@@ -17283,7 +17283,10 @@ static int orch_drop_group_slot_possessions_compat(
             return 0;
         }
         nextThing = orch_next_thing_compat(world->things, thing);
-        if (r_u16(world->things->rawThingData[type] + index * 4) != nextThing) {
+        /* DUNGEON.C G0235:45-61/F0156:1584-1596: C09 containers
+         * occupy eight bytes; other admitted item records occupy four. */
+        if (r_u16(world->things->rawThingData[type] +
+                  (size_t)index * s_orch_thing_data_byte_count[type]) != nextThing) {
             return 0;
         }
         in.chain[in.chainEntryCount].thing = thing;
