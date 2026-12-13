@@ -1,15 +1,19 @@
 ## Current native campaign verification (2026-12-13)
 
-The assisted original-media route passes all four required riddle items,
-Mirror, Riddle Room at tick 17002, South grave and its third Iron key, then
-Timed Solid at 17323. The next fault at 17331 occurs while F0887 processes a
-C06 CLEAR signal, cell 3, at wall (19,5). A constructed unchanged-AND case
-reproduces the failure and passes the correction. A fresh original-media run
-must verify continuation. Exact synchronous Vi checks remain in the private
-campaign driver after correcting its later cooldown-time HP assumption.
-Native END, normal resources, default startup and physical SDL remain open.
+The current assisted original-media run uses PC F0268 priority mode 1 and C009
+limit 34. It retires Ghost118/64/63 through genuine Des Ew, collects Solid178
+at tick 17745 and the Arena Skeleton Key at 17799. The next stop is the fixed
+group18 approach before the Solid lock, without a native fault; no Katana
+attack was attempted. FULL route ordering is being checked with the actual
+Solid puzzle first and an explicit coverage deferral for an unreachable
+optional hunt. Input and combat failures remain terminal.
 
-The combined runtime passes seven focused targets, including unchanged AND
+Apple IIGS 2.0/2.1 still need program-identity selection of C009 limit 20/21:
+they share one graphics hash, whose existing limit 34 is not corrected here.
+Native END, normal resources, default native startup and physical SDL remain open.
+
+The combined runtime passes nine focused targets, including PC sensor priorities,
+saturated countdowns, unchanged AND
 signals, both constructed smoke policies, pit publication and genuine C08
 transport of 70 linked things.
 Per-landing F0187 and resident ATTACK partial-death event cleanup have focused

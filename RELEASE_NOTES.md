@@ -2,6 +2,15 @@
 
 ## User-facing changes
 
+- `DM1 countdown signals`: accept saturated countdown SET no-ops while preserving
+  positive producers and malformed-owner rejection.
+- `DM1 DOS remote events`: restore source F0268 priorities SET 1 / CLEAR 3 / TOGGLE 2
+  for the two PC 3.4 identities; other edition policies remain unchanged.
+- `DM1 DOS floor sensors`: use the original C009 threshold 34 for both PC 3.4
+  identities; identity-bound boundary controls accept 21/34 and reject 35.
+- `DM1 assisted route`: an earlier snapshot reaches map7; its Solid-key approach
+  remains blocked under investigation. Native END is not yet verified.
+
 - `DM1 clock signals`: accept valid AND signals that leave the gate unchanged
   and produce no output. Positive publication and malformed-data checks remain strict.
 

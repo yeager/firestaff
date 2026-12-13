@@ -28,9 +28,13 @@ int DM1_V1_SensorEditionPolicy_ResolveGraphicsMd5_Compat(
         int c009VersionLimit;
         int f0268PriorityByEffect;
     } editions[] = {
-        /* DM1 PC 3.4 and multilanguage PC share the source's 2.0 checker. */
-        {"fa6b1aa29e191418713bf2cda93d962e", 1, 1, 20, 0},
-        {"f934d97e43e1ba6e5159839acbcd0611", 1, 1, 20, 0},
+        /* F0268 MEDIA716: original English DOS FIRES1222c-1229f
+         * stores SET1/CLEAR3/TOGGLE2. I34M also selects MEDIA716 in
+         * ReDMCSB MEDIA91; its binary is not covered by that receipt.
+         * F0276 C009: original English FIRES12e57 compares Data<=34;
+         * MEDIA707 selects the same threshold for I34E/I34M. */
+        {"fa6b1aa29e191418713bf2cda93d962e", 1, 1, 34, 1},
+        {"f934d97e43e1ba6e5159839acbcd0611", 1, 1, 34, 1},
         /* Atari ST 1.x predates MEDIA278's C009 case; MEDIA176 retains the
          * original C005 wrong-variable condition. */
         {"b3cfd84e44cdf07ce2eeba47e87f772b", 0, 0, 0, 0},
@@ -48,7 +52,8 @@ int DM1_V1_SensorEditionPolicy_ResolveGraphicsMd5_Compat(
         {"edf47d7da5de8184604d6d80477ef01f", 0, 1, 20, 0},
         /* A21/A22 profiles use MEDIA342's engine version 21. */
         {"b35931b55db649a1bd2d415b61b29801", 0, 1, 21, 0},
-        /* MEDIA707/744 set the IIGS 3.4 and Amiga 3.6 limits. */
+        /* Amiga 3.6 selects MEDIA716 priority. The Apple IIGS 2.x row
+         * below retains priority0; C009 limit values are unchanged here. */
         {"7f9458e4a3972d06e649a6fa85a7f34b", 1, 1, 36, 1},
         {"1045a36952e64eb2bc7b4c7b2965b112", 1, 1, 34, 0}
     };

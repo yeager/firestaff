@@ -39,12 +39,10 @@ game files are required; a BIOS or emulator is not.
 
 ## Current status
 
-DM1 is the current priority. The assisted native DOS route passes the four
-required riddle items, Mirror, Riddle Room and all three Iron keys, then reaches
-the timed Solid key at tick 17323. A clock signal stops that run at tick 17331;
-its focused regression now passes and continuation is being verified. Native
-END, normal resources, default native startup and physical SDL presentation
-and audio remain open.
+DM1 is the current priority. An assisted native DOS run reaches map index 7,
+defeats three blocking Ghosts with Des Ew and collects its Solid Key. The next
+Solid-lock route is under verification. Native END, normal resources, default
+native startup and physical SDL presentation and audio remain open.
 
 | Game | Verified scope | Main remaining work |
 |---|---|---|

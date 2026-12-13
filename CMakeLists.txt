@@ -67770,3 +67770,15 @@ if(BUILD_TESTING)
     set_tests_properties(dm1_native_wall_and_unchanged_noop_pc34_compat PROPERTIES
         TIMEOUT 60 LABELS "dm1;pc34;native;timeline;synthetic")
 endif()
+
+if(BUILD_TESTING)
+    add_executable(test_dm1_native_wall_countdown_saturation_pc34_compat tests/test_dm1_native_wall_countdown_saturation_pc34_compat.c)
+    target_link_libraries(test_dm1_native_wall_countdown_saturation_pc34_compat PRIVATE firestaff_m10)
+    target_include_directories(test_dm1_native_wall_countdown_saturation_pc34_compat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_dm1_native_wall_countdown_saturation_pc34_compat PRIVATE -Wall -Wextra -Werror)
+    endif()
+    add_test(NAME dm1_native_wall_countdown_saturation_pc34_compat COMMAND test_dm1_native_wall_countdown_saturation_pc34_compat)
+    set_tests_properties(dm1_native_wall_countdown_saturation_pc34_compat PROPERTIES
+        TIMEOUT 60 LABELS "dm1;pc34;native;timeline;synthetic")
+endif()

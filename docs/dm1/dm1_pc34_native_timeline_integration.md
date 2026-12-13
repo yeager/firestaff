@@ -5,6 +5,79 @@ authenticated English I34E startup uses the physical native queue; bounded
 original-media map2 evidence and constructed components are recorded below.
 Full native campaign and default-startup integration remain open.
 
+## Saturated C006 and PC sensor policies (2026-12-13)
+
+TIMELINE.C F0248:1202–1211 leaves positive Data511 unchanged on SET. The native
+whole-chain preclassifier accepts only authenticated C006 results with neither
+data change nor F0272 output. Data0 latching is retained; HOLD and positive
+producers remain active, and a later applicable producer rejects ignored-chain
+classification. An evaluated non-triggering C006 is source-bound before any data
+write. The final applied/failure guard and compact branch remain unchanged.
+The unchanged saturation test reproduces baseline rc-1/fault1/Data511/queue1;
+the correction passes no-op, Data510→511 and malformed-owner controls.
+
+English and multilingual PC 3.4 identity rows now select F0268 priority mode 1,
+giving SET1/CLEAR3/TOGGLE2 through the existing helper. The edition-policy unit
+baseline passes 455 checks and fails eight new PC identity-bound assertions;
+the priority-only correction passes those checks. The final C009 unit result
+and nine-target verification are recorded below. Direct C37 speed and
+C25 smoke priority0 are separate producers and are not changed.
+
+Bounded disassembly of authenticated English FIRES identifies F0268 at
+decoded load-module offset 0x1222c: the EVENT priority byte receives 1/3/2 for effects 0/1/2.
+The F0272 caller at 0x12461 supplies the real event type, target, time and effect.
+Packed FIRES SHA-256 ebf84045c3edbce7690b826eadbea2e278fbb4c0a3cc19a470552586f37712eb;
+decoded SHA-256 dbffccaef5275e0c9dc6273570eb921656e9feedc11d6d0af35f7e41b192472c.
+Only derived textual evidence is described here; no original disassembly bytes
+or media are included. I34M uses MEDIA91.H200/MOVESENS1019–1029 source evidence
+only; no I34M binary authentication or full-game claim is made.
+A read-only check after authenticated English native NEWGAME also observes
+priority mode 1 in the loaded dungeon at tick 0, with native capacity 467.
+This verifies startup binding, not campaign completion.
+
+PC C009 also uses the original threshold 34. Separate bounded windows bind the
+floor-sensor processor through movement call sites 0x12125/0x121df to 0x12b1a.
+The Type-1 jump table selects C009 at 0x12e3d. PARTY/add/not-already-on-square
+guards lead to the raw Type_Data >> 7 comparison against 0x22 at 0x12e57.
+The signed JG is equivalent to Data > 34 over the valid 0..511 domain. The
+identity-bound unit first gives 465 PASS/6 FAIL on threshold 20, then 471/0
+with 34; contexts accept 21/34 and reject 35. I34M remains source-only.
+A separate authenticated native startup read observes policyBound1, priority1,
+C009supported1 and C009limit34 at tick 0/capacity467.
+
+Apple IIGS 2.0 and 2.1 share graphics identity 1045a36952e64eb2bc7b4c7b2965b112.
+Their source thresholds are 20 and 21; choosing between them requires program
+identity. The existing graphics-only value 34 is a separate open issue and is
+not changed by this PC correction. Unbound default behavior is also retained.
+
+The previous original-media run (log SHA-256 643ad068d4a55b5037f4ab0d9918979ee557c7966b969066ee4ccbb70a7ed30a)
+passes Solid/Corn and clock shutdown, map6 arrival at 17495 and map7 arrival at 17513
+via nine ordinary inputs. It stops on the Solid-key approach at map7 (17,15,E),
+17549/nativefault0. The private observer adds failure detail without changing
+route/input/budget; it is not a route fix. This pre-policy snapshot does not
+certify the changed ordering. END, normal resources, default native startup,
+physical SDL and wider edition parity remain open. Private campaign/GDB scripts, original
+four-Solid fixture and original instruction bytes are excluded from publication.
+
+The following priority-corrected run (log SHA-256
+7e45d311c5c3195b409bae67adb14157f569bc91247836990449f1da15c3672e)
+identifies BFS failure at map7 (19,17,E), tick 17541, with nativeFault0.
+Terrain-only BFS succeeds; the first live blocker is Ghost118 at (18,17).
+A private controller now selects the first actual blocker on that path and
+uses existing source-validated Des Ew inputs before replanning. That fallback
+is permitted only after the original BFS predicate fails; input, tick, pose,
+gate and post-move failures still stop.
+
+The subsequent priority/C009-corrected run (log SHA-256
+d5f8659515052d857619effe836409a66fe936f3c0a245be127f597ab9e68ada)
+retires Ghost118/64/63 at ticks 17623/17644/17671 with HP0, NextFFFF and no
+floor owner, then picks up the original Solid178 at (20,2), tick 17745. Arena
+Skeleton Key recovery also passes at 17799. The next stop is approach turn 0
+to fixed Skeleton18 at (16,20), before any Katana action, with nativeFault0.
+A private FULL controller opens the real Solid puzzle before considering that
+optional hunt; unreachable coverage is explicitly deferred, never marked PASS.
+That reordered continuation remains unverified.
+
 ## Native unchanged AND traversal (2026-12-13)
 
 TIMELINE.C F0248:1272–1305 permits unchanged Data without F0272 output.
@@ -22,9 +95,10 @@ All seven retained targets pass on the combined runtime.
 
 A read-only watch on the previous original-media executable catches F0887 at
 tick 17331 with C06 CLEAR cell3 for map5 (19,5). The constructed Data4 case
-matches that signal, but a fresh run must establish actual Solid-lock
-continuation. Private original receiver data, the four-Solid-owner fixture,
-GDB scripts and the 61-file campaign driver are excluded from this batch.
+matches that signal. A later original-media run passes the actual Solid lock,
+clock shutdown and Corn consumption before reaching map7. Private original
+receiver data, the four-Solid-owner fixture, GDB scripts and the campaign driver
+are excluded from this batch.
 
 ## Native resident ATTACK moving-death events (2026-12-13)
 

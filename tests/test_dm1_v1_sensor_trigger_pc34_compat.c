@@ -2484,6 +2484,60 @@ static void test_floor_sensor_edition_policy(void) {
     };
     size_t editionIndex;
 
+    {
+        /* Independent original English FIRES12253-12278 effect switch;
+         * I34M/Amiga3.6 additionally follow MEDIA716 source selection.
+         * These are policy vectors, not original-media campaign evidence. */
+        static const struct { const char* md5; int byEffect; } cases[] = {
+            {"fa6b1aa29e191418713bf2cda93d962e", 1},
+            {"f934d97e43e1ba6e5159839acbcd0611", 1},
+            {"7f9458e4a3972d06e649a6fa85a7f34b", 1},
+            {"1045a36952e64eb2bc7b4c7b2965b112", 0},
+            {"b3cfd84e44cdf07ce2eeba47e87f772b", 0},
+            {"c10c512f63461ebe79b5ac365115b61b", 0}
+        };
+        static const int effects[3] = {DM1_EFFECT_SET, DM1_EFFECT_CLEAR, DM1_EFFECT_TOGGLE};
+        static const int priorities[3] = {1, 3, 2};
+        for (size_t i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i) {
+            struct Dm1SensorEditionPolicy_Compat resolved = {0};
+            CHECK(DM1_V1_SensorEditionPolicy_ResolveGraphicsMd5_Compat(cases[i].md5, &resolved) == 1 &&
+                  resolved.f0268PriorityByEffect == cases[i].byEffect,
+                  "Original/source F0268 policy selects IBM PC/Amiga separately from Apple IIGS/ST/FM Towns");
+            for (int e = 0; e < 3; ++e) {
+                int actual = -1;
+                int expected = cases[i].byEffect ? priorities[e] : 0;
+                CHECK(DM1_V1_F0268_EventPriority_Compat(effects[e], resolved.f0268PriorityByEffect, &actual) == 1 &&
+                      actual == expected,
+                      "Graphics-bound F0268 matches independent SET1/CLEAR3/TOGGLE2 or legacy zero vector");
+            }
+            if (i < 2) {
+                /* Original English FIRES12d23..12e64 binds the raw Data
+                 * to <=34; I34M additionally follows MEDIA707 source.
+                 * Exercise the actual resolved profile, not a literal
+                 * context limit detached from graphics identity. */
+                static const unsigned short data[3] = {21, 34, 35};
+                static const int triggers[3] = {1, 1, 0};
+                struct FloorSensorContext_Compat versionContext = {0};
+                CHECK(resolved.floorC009VersionLimit == 34 && resolved.floorC009Supported == 1,
+                      "DOS PC3.4 resolved C009 profile uses original/source threshold34");
+                versionContext.thingType = DM1_TRIGGER_SOURCE_PARTY;
+                versionContext.isAddition = 1;
+                versionContext.editionPolicyBound = 1;
+                versionContext.floorC009Supported = resolved.floorC009Supported;
+                versionContext.floorC009VersionLimit = resolved.floorC009VersionLimit;
+                for (int v = 0; v < 3; ++v) {
+                    struct DungeonSensor_Compat versionSensor =
+                        make_sensor(DM1_SENSOR_FLOOR_VERSION_CHECKER, data[v], DM1_EFFECT_SET,
+                                    0, 0, 0, 0, 0, 1, 1, 0);
+                    struct SensorTriggerResult_Compat versionResult = {0};
+                    F0722_SENSOR_EvaluateFloor_Compat(&versionSensor, &versionContext, &versionResult);
+                    CHECK(versionResult.triggered == triggers[v],
+                          "Identity-bound DOS C009 accepts21/34 and rejects35");
+                }
+            }
+        }
+    }
+
     CHECK(DM1_V1_SensorEditionPolicy_ResolveGraphicsMd5_Compat(
               "b3cfd84e44cdf07ce2eeba47e87f772b", &policy) == 1 &&
               policy.floorC009Supported == 0 &&
@@ -2507,7 +2561,7 @@ static void test_floor_sensor_edition_policy(void) {
               policy.floorC009VersionLimit == 34 &&
               policy.floorC005PartyTypeFix == 1 &&
               policy.f0268PriorityByEffect == 0,
-          "Edition policy: IIGS uses MEDIA707 limit and fixed C005");
+          "Edition policy: Apple IIGS retains its existing floor policy and zero F0268 priority");
     {
         int priority = -1;
         CHECK(DM1_V1_F0268_EventPriority_Compat(

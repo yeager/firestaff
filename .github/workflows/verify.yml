@@ -330,6 +330,12 @@ jobs:
           ctest --test-dir build --output-on-failure --no-tests=error
           -R '^dm1_native_c08_genuine_large_pile_pc34_compat$'
 
+      - name: Run required saturated countdown and PC sensor priorities
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^(dm1_native_wall_countdown_saturation|dm1_v1_sensor_trigger)_pc34_compat$'
+
       - name: Run required native unchanged AND traversal
         if: matrix.full_ctest
         run: >-

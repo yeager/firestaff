@@ -1,3 +1,12 @@
+## Saturated countdowns and PC sensor policies (2026-12-13)
+
+Authenticated C006 SET at 511 completes as a no-op without masking later producer
+failure. The saturation controls retain positive state change and malformed-owner
+rejection. PC English and multilingual identity policies now select SET 1 / CLEAR 3 /
+TOGGLE 2 for F0268 and threshold 34 for C009. The policy unit passes 471 checks,
+and all nine retained targets pass. Other edition policy values are untouched.
+See [source and binary scope](docs/dm1/dm1_pc34_native_timeline_integration.md).
+
 ## Native unchanged AND wall signals (2026-12-13)
 
 Authenticated AND signals that change neither Data nor output complete without

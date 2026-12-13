@@ -7305,11 +7305,20 @@ static int orch_f0248_native_ignored_chain_pc34(
                 thing = next;
                 continue;
             }
-            /* TIMELINE.C F0248:1202-1203: zero is a permanent latch;
-             * no event effect, cell or OnceOnly setting executes its body. */
-            if ((sensorType == DM1_SENSOR_WALL_COUNTDOWN &&
-                 world->things->sensors[index].sensorData != 0) ||
-                sensorType == DM1_SENSOR_WALL_END_GAME ||
+            if (sensorType == DM1_SENSOR_WALL_COUNTDOWN) {
+                struct SensorTriggerResult_Compat trigger;
+                /* F0248:1202-1211: Data0 latches and saturated511 SET
+                 * without HOLD have no mutation or F0272 publication.
+                 * Classify the entire chain before any source effect. */
+                memset(&trigger, 0, sizeof(trigger));
+                if (!F0729_SENSOR_EvaluateWallCountdownEvent_Compat(
+                        &world->things->sensors[index], ev->aux1,
+                        ev->mapX, ev->mapY, ev->cell, &trigger) ||
+                    trigger.triggered || trigger.sensorDataChanged) return 0;
+                thing = next;
+                continue;
+            }
+            if (sensorType == DM1_SENSOR_WALL_END_GAME ||
                 ((((sensorType >= DM1_SENSOR_WALL_SINGLE_PROJ_LAUNCHER_NEW_OBJ &&
                     sensorType <= DM1_SENSOR_WALL_DOUBLE_PROJ_LAUNCHER_EXPLOSION) ||
                    sensorType == DM1_SENSOR_WALL_SINGLE_PROJ_LAUNCHER_SQUARE_OBJ ||
@@ -7435,7 +7444,8 @@ static int orch_dispatch_wall_event_f0248_compat(
                 }
             }
             if (evaluated && native) {
-                if (sensor->sensorType == DM1_SENSOR_WALL_AND_OR_GATE &&
+                if ((sensor->sensorType == DM1_SENSOR_WALL_AND_OR_GATE ||
+                     sensor->sensorType == DM1_SENSOR_WALL_COUNTDOWN) &&
                     !trigger.triggered &&
                     !orch_f0245_sensor_source_bound_compat(world->things, thingIndex))
                     return 0; /* Authenticate the unmodified no-output owner. */
