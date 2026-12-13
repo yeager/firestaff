@@ -67809,3 +67809,30 @@ if(BUILD_TESTING)
     set_tests_properties(dm1_native_pit_moving_attack_fear_boundaries_pc34_compat PROPERTIES
         TIMEOUT 60 LABELS "dm1;pc34;native;timeline;synthetic")
 endif()
+
+# Actual cold F0195/C37/C38 into English F0193, including fatal owner prefixes.
+if(BUILD_TESTING)
+    add_executable(test_dm1_native_giggler_f0193_pc34_compat tests/test_dm1_native_giggler_f0193_pc34_compat.c)
+    target_link_libraries(test_dm1_native_giggler_f0193_pc34_compat PRIVATE firestaff_m10)
+    target_include_directories(test_dm1_native_giggler_f0193_pc34_compat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_dm1_native_giggler_f0193_pc34_compat PRIVATE -Wall -Wextra -Werror)
+    endif()
+    add_test(NAME dm1_native_giggler_f0193_pc34_compat COMMAND test_dm1_native_giggler_f0193_pc34_compat)
+    set_tests_properties(dm1_native_giggler_f0193_pc34_compat PROPERTIES
+        TIMEOUT 60 LABELS "dm1;pc34;native;timeline;combat;synthetic;source-runtime")
+endif()
+
+# Public M11 inputs into real F0300 equipment/inventory owner during native C38.
+if(BUILD_TESTING AND TARGET firestaff_m11)
+    add_executable(test_m11_dm1_native_giggler_inventory_pc34_compat tests/test_m11_dm1_native_giggler_inventory_pc34_compat.c)
+    target_link_libraries(test_m11_dm1_native_giggler_inventory_pc34_compat PRIVATE firestaff_m11 firestaff_m12)
+    target_include_directories(test_m11_dm1_native_giggler_inventory_pc34_compat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_m11_dm1_native_giggler_inventory_pc34_compat PRIVATE -Wall -Wextra -Werror)
+    endif()
+    add_test(NAME m11_dm1_native_giggler_inventory_pc34_compat COMMAND test_m11_dm1_native_giggler_inventory_pc34_compat)
+    set_tests_properties(m11_dm1_native_giggler_inventory_pc34_compat PROPERTIES TIMEOUT 60
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;native;timeline;combat;synthetic;source-runtime")
+endif()

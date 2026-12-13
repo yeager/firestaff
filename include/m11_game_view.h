@@ -22,6 +22,7 @@
 #include "menu_startup_m12.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "dm1_v1_sound_pc34_compat.h"
+#include "dm1_v1_giggler_inventory_runtime_pc34_compat.h"
 #include "session_timer_runtime.h"
 #include "memory_magic_pc34_compat.h"
 #include "asset_loader_m11.h"
@@ -2155,6 +2156,8 @@ typedef struct {
     unsigned int dm1Pc34F0445DrawCount, dm1Pc34F0445SoundFlushCount;
     unsigned char dm1Pc34F0445Frame[320 * 200];
     int dm1Pc34F0445FrameValid;
+    /* Borrowed synchronous source service; rebind user after any View copy. */
+    DM1GigglerInventoryRuntimePc34_Compat dm1Pc34GigglerInventoryRuntime;
 } M11_GameViewState;
 
 #ifdef __cplusplus

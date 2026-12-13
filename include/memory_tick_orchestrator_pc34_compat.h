@@ -733,6 +733,7 @@ typedef struct DM1SourceSoundRuntime_Compat {
     int (*flushPending)(void* user, struct GameWorld_Compat* world);
 } DM1SourceSoundRuntime_Compat;
 
+struct DM1GigglerInventoryRuntimePc34_Compat;
 typedef struct DM1RuntimeContext_Compat {
     unsigned short leaderHandThing;
     void* user;
@@ -752,6 +753,11 @@ typedef struct DM1RuntimeContext_Compat {
      * Explicit member, never old padding: context constructors and clients
      * must be rebuilt together (LP64 48 -> 56); no old48 object may be mixed. */
     int f0230I34EProgramAdmitted;
+    /* Same existing English graphics/edition policy also binds F0193;
+     * this is not a new running-FIRES hash check. */
+    const struct DM1GigglerInventoryRuntimePc34_Compat* gigglerInventoryRuntime;
+    /* LP64 ABI56 ->64: rebuild ALL context constructors and consumers;
+     * retained56 objects must never be linked with this dispatcher. */
 } DM1RuntimeContext_Compat;
 
 /* Mode0/1 request only. Delayed C20 allocation remains with its original

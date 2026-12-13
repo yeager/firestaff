@@ -3,7 +3,8 @@
 Firestaff is a clean-room engine for the Dungeon Master games. It reads the
 original files you own, identifies each edition by its content hash and keeps
 that data separate from the program.
-Native DM1 moving ATTACK deaths now preserve the source fear RNG order, verified by a constructed HP/RNG regression.
+Native English DM1 tests cover Giggler theft, inventory effects and pit-death
+random-number ordering.
 
 Firestaff has bounded native routes for Dungeon Master, Chaos Strikes Back,
 Dungeon Master II: Skullkeep and Theron's Quest using verified original media.

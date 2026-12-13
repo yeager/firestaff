@@ -1,18 +1,20 @@
 ## Current native campaign verification (2026-12-13)
 
-The current assisted original-media run uses PC F0268 priority mode 1 and C009
-limit 34. It retires Ghost118/64/63 through genuine Des Ew, collects Solid178
-at tick 17745 and the Arena Skeleton Key at 17799. The next stop is the fixed
-group18 approach before the Solid lock, without a native fault; no Katana
-attack was attempted. FULL route ordering is being checked with the actual
-Solid puzzle first and an explicit coverage deferral for an unreachable
-optional hunt. Input and combat failures remain terminal.
+The latest completed assisted original-media run reaches map7 after retiring
+three blocking Ghosts through genuine Des Ew and collecting the Solid and
+Arena Skeleton Keys. A paid Katana attack retires the blocking Giggler; the
+run then stops at three Mummies blocking the Solid-lock route, without a
+native fault. Giggler theft passes component and M11 input checks; the
+original-media encounter ended before theft. Continuous native FUSE/END
+remains unverified. Optional
+unreachable hunts are reported as deferred coverage, never passing combat.
 
 Apple IIGS 2.0/2.1 still need program-identity selection of C009 limit 20/21:
 they share one graphics hash, whose existing limit 34 is not corrected here.
 Native END, normal resources, default native startup and physical SDL remain open.
 
-The combined runtime passes nine focused targets, including PC sensor priorities,
+The combined ABI64 runtime passes 15 focused targets, including English Giggler
+theft/inventory, PC sensor priorities,
 saturated countdowns, unchanged AND
 signals, both constructed smoke policies, pit publication and genuine C08
 transport of 70 linked things.
@@ -21,8 +23,8 @@ regressions. Live fleeing after partial death, detached smoke, full-pool/drop fa
 and the older invalid whole square-transport fixture remain open. Physical SDL input, audio
 and visual verification are still required.
 
-Constructed native FUSE/PIT and five C24 retirement/reuse cases pass on the
-same coherent runtime, together with the existing C24 regression. A fresh
+Earlier coherent-runtime tests cover native FUSE/PIT and five C24
+retirement/reuse cases, together with the existing C24 regression. A fresh
 continuous campaign through actual FUSE/END remains required. Default native
 startup, normal-resource completion, save/audio/visual and other-edition
 parity remain open. The 32-record post-win receipt history is bounded and does
@@ -32,15 +34,18 @@ packed-direction consumers and sparse/mixed-direction controls remain open.
 Native C77/C78/C79 shield/footprints publication and expiry pass nine
 constructed cases, including payment, WORD/byte wrap and full-queue prefixes.
 Exact redraw timing and broader scent-window cases remain open. The pit
-partial-death transport path still needs its separate source publication and
-unused-HP correction. Do not equate any of these components with a full native
+partial-death transport publication and full-death HP clearing now have focused
+passing regressions. Do not equate any of these components with a full native
 campaign. Default startup and normal-resource completion remain open.
 
 ## Combat and resource follow-up (2026-12-12)
 
 English I34E F0311 derived Dexterity and RNG ordering pass reference vectors
-and actual C38 controls. Complete F0230 damage, Giggler F0193 theft and
-other-edition policies remain open. Do not repeat the superseded REST-wake,
+and actual C38 controls. English native F0193 now has five constructed source
+controls and two actual M11 inventory cases. Other-edition theft and original
+BUG0_12 stale inventory Next tails remain open. Generic F0230 still needs a
+live Luck snapshot and exact signed lower/upper bounds and writeback; complete
+F0230 damage remains unproved. Do not repeat the superseded REST-wake,
 AND55 or first-descent investigations: the published assisted map2 run passes
 those boundaries, including real food collection before AND55 and original
 Gold57 object transport. See [verified results](DONE-dm1.md).

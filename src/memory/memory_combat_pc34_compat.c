@@ -1058,6 +1058,37 @@ static int combat_f0311_dexterity_i34e(
     return 1;
 }
 
+/* Narrow source primitives for F0193; no damage/PARRY/wake work. */
+int F0311_COMBAT_GetDexterityForI34ESource_Compat(
+    const DM1F0230DexteritySourceInputPc34_Compat* source,
+    struct RngState_Compat* rng, int* outDexterity)
+{
+    return combat_f0311_dexterity_i34e(source,rng,outDexterity);
+}
+int F0308_COMBAT_IsChampionLuckyForI34ESource_Compat(
+    struct CombatantChampionSnapshot_Compat* champion,
+    struct RngState_Compat* rng,int percentage,int* outLucky)
+{
+    int lucky,current,value;
+    if(!champion||!rng||!outLucky||champion->useLegacyF0308LuckRange||
+       percentage<0||percentage>100)return 0;
+    /* CHAMPION.C F0308:1140-1154, MEDIA722. Do NOT delegate to the
+     * historical generic helper's conditional min/max and unsigned clamp:
+     * source signed-char bounds include zero and negative values. */
+    if(F0732_COMBAT_RngRandom_Compat(rng,2)&&
+       F0732_COMBAT_RngRandom_Compat(rng,100)>percentage){
+        *outLucky=1;return 1; /* No source Luck assignment on this arm. */
+    }
+    current=champion->statisticLuck;
+    lucky=current>0&&F0732_COMBAT_RngRandom_Compat(rng,((unsigned char)current)<<1)>percentage;
+    value=current+(lucky?-2:2);
+    /* BASE.C F0026:1661-1673 is lower-FIRST, including min>max. */
+    value=value<champion->statisticLuckMin?champion->statisticLuckMin:
+        value>champion->statisticLuckMax?champion->statisticLuckMax:value;
+    champion->statisticLuck=value;
+    *outLucky=lucky;return 1;
+}
+
 static int combat_resolve_creature_melee(
     const struct CombatantCreatureSnapshot_Compat* attacker,
     struct CombatantChampionSnapshot_Compat* defender,

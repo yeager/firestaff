@@ -39291,6 +39291,9 @@ static void m11_source_party_move_committed(void* context,
     m11_publish_current_party_scents(state);
 }
 
+static void m11_pc34_giggler_inventory_bind(M11_GameViewState*,
+    struct DM1RuntimeContext_Compat*);
+
 static void m11_source_runtime_context(M11_GameViewState* state,
     struct DM1RuntimeContext_Compat* context)
 {
@@ -39329,6 +39332,7 @@ static void m11_source_runtime_context(M11_GameViewState* state,
     context->user = state;
     context->partyMoveCommitted = m11_source_party_move_committed;
     m11_pc34_source_sound_bind(state, context);
+    m11_pc34_giggler_inventory_bind(state, context);
 }
 
 static int m11_end_source_input_phase(M11_GameViewState* state)
@@ -41798,6 +41802,165 @@ static void m11_dm1_source_equipment_delta(M11_GameViewState* state,
         state->world.magic.luckCurrent = state->world.lifecycle.champions[champion]
             .statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_CURRENT];
     }
+}
+
+static int m11_v1_open_chest_valid(const M11_GameViewState*);
+
+/* Source F0300/F0299 owner for synchronous native F0193. The service
+ * borrows this M11 view; common context construction rebinds every time. */
+static int m11_pc34_giggler_inventory_admitted(const M11_GameViewState* state)
+{
+    return state && state->active && m11_is_dm1_source_kind(state->sourceKind) &&
+        strcmp(state->sourceId, "dm1") == 0 &&
+        F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
+        (strcmp(state->bootAssetMd5, "fa6b1aa29e191418713bf2cda93d962e") == 0 ||
+         strcmp(state->bootAssetMd5, "f934d97e43e1ba6e5159839acbcd0611") == 0);
+}
+
+static int m11_pc34_giggler_item_bound(const M11_GameViewState* state,
+    unsigned short thing, int* weight)
+{
+    const struct DungeonThings_Compat* things = state->world.things;
+    const unsigned char* raw;
+    unsigned int bits, expected = 0, mask = 0xffffu;
+    int type, index;
+    if (thing == THING_NONE) { *weight = 0; return 1; }
+    if (thing == THING_ENDOFLIST || !things ||
+        !m11_iigs_equipment_valid(state, thing)) return 0;
+    type = THING_GET_TYPE(thing); index = THING_GET_INDEX(thing);
+    raw = dm1_v1_dungeon_get_thing_data_pc34(things, thing);
+    if (!raw || (raw[0] | ((unsigned)raw[1] << 8)) == THING_NONE ||
+        (raw[0] | ((unsigned)raw[1] << 8)) !=
+            F0512_DUNGEON_GetThingNext_Compat(things, thing)) return 0;
+    bits = raw[2] | ((unsigned)raw[3] << 8);
+    switch (type) {
+    case THING_TYPE_WEAPON: {
+        const struct DungeonWeapon_Compat* v = &things->weapons[index];
+        expected = v->type | ((unsigned)v->doNotDiscard << 7) |
+            ((unsigned)v->cursed << 8) | ((unsigned)v->poisoned << 9) |
+            ((unsigned)v->chargeCount << 10) | ((unsigned)v->broken << 14) |
+            ((unsigned)v->lit << 15); break;
+    }
+    case THING_TYPE_ARMOUR: {
+        if (!things->armours || index >= things->armourCount) return 0;
+        const struct DungeonArmour_Compat* v = &things->armours[index];
+        mask = 0x3fffu;
+        expected = v->type | ((unsigned)v->doNotDiscard << 7) |
+            ((unsigned)v->cursed << 8) | ((unsigned)v->chargeCount << 9) |
+            ((unsigned)v->broken << 13); break;
+    }
+    case THING_TYPE_SCROLL:
+        expected = things->scrolls[index].textStringThingIndex |
+            ((unsigned)things->scrolls[index].closed << 10); break;
+    case THING_TYPE_POTION:
+        if (!things->potions || index >= things->potionCount) return 0;
+        expected = things->potions[index].power |
+            ((unsigned)things->potions[index].type << 8) |
+            ((unsigned)things->potions[index].doNotDiscard << 15); break;
+    case THING_TYPE_CONTAINER:
+        if (!things->containers || index >= things->containerCount ||
+            bits != things->containers[index].slot ||
+            ((raw[4] >> 1) & 3u) != things->containers[index].type) return 0;
+        expected = bits; break;
+    case THING_TYPE_JUNK:
+        mask = 0xc1ffu;
+        expected = things->junks[index].type |
+            ((unsigned)things->junks[index].doNotDiscard << 7) |
+            ((unsigned)things->junks[index].cursed << 8) |
+            ((unsigned)things->junks[index].chargeCount << 14); break;
+    default: return 0;
+    }
+    return (bits & mask) == expected &&
+        m11_dm1_carried_object_weight(state, thing, weight) && *weight >= 0;
+}
+
+static int m11_pc34_giggler_inventory_preflight(void* user,
+    const struct GameWorld_Compat* world, int champion)
+{
+    M11_GameViewState* state = user;
+    if (!m11_pc34_giggler_inventory_admitted(state) || world != &state->world ||
+        champion < 0 || champion >= world->party.championCount ||
+        champion >= CHAMPION_MAX_PARTY || !world->party.champions[champion].present ||
+        !world->party.champions[champion].hp.current ||
+        state->candidateMirrorPanelActive || !world->things) return 0;
+    for (int sourceSlot = 0; sourceSlot < 2; ++sourceSlot) {
+        int weight;
+        int slot = dm1_v1_inventory_champion_slot_for_source_slot_box_pc34(sourceSlot + 8);
+        if (slot < 0 || slot >= CHAMPION_SLOT_COUNT ||
+            !m11_pc34_giggler_item_bound(state,
+                world->party.champions[champion].inventory[slot], &weight)) return 0;
+    }
+    /* Open C09 has a separate source owner; closing it during F0300 must
+     * be possible without replacing an unauthenticated visible-slot chain. */
+    if (state->v1OpenChestThing != THING_NONE &&
+        state->v1OpenChestThing != THING_ENDOFLIST &&
+        !m11_v1_open_chest_valid(state)) return 0;
+    return 1;
+}
+
+static int m11_pc34_giggler_inventory_remove(void* user,
+    struct GameWorld_Compat* world, int champion, int sourceSlot,
+    unsigned short expectedThing, unsigned short* removedThing)
+{
+    M11_GameViewState* state = user;
+    struct ChampionState_Compat* hero;
+    int slot, weight, inventoryOwner;
+    unsigned short thing;
+    if (removedThing) *removedThing = THING_NONE;
+    if (!removedThing || !m11_pc34_giggler_inventory_admitted(state) ||
+        world != &state->world || champion < 0 || champion >= world->party.championCount ||
+        champion >= CHAMPION_MAX_PARTY || sourceSlot < 0 || sourceSlot > 1 ||
+        !world->party.champions[champion].present ||
+        !world->party.champions[champion].hp.current) return 0;
+    slot = dm1_v1_inventory_champion_slot_for_source_slot_box_pc34(sourceSlot + 8);
+    if (slot < 0 || slot >= CHAMPION_SLOT_COUNT) return 0;
+    hero = &world->party.champions[champion];
+    thing = hero->inventory[slot];
+    if (thing != expectedThing || thing == THING_NONE ||
+        !m11_pc34_giggler_item_bound(state, thing, &weight)) return 0;
+    inventoryOwner = state->inventoryPanelActive &&
+        m11_inventory_champion_index(state) == champion;
+    /* CHAMPION.C F0300:516-524 clears the live slot, then F0299.
+     * Do not change Thing.Next: F0193 preserves original BUG0_12. */
+    hero->inventory[slot] = THING_NONE;
+    m11_dm1_source_equipment_delta(state, champion, sourceSlot, thing, -1);
+    if (sourceSlot == 1) {
+        if (state->actingChampionOrdinal == (unsigned)(champion + 1))
+            M11_GameView_ClearActingChampion(state);
+        if (inventoryOwner && state->v1OpenChestThing == thing)
+            DM1_V1_M11Runtime_CloseOpenChestPc34Compat(state);
+    }
+    /* F0300:582 uses WORD subtraction. Keep the immediate source load
+     * visible before another F0308; post-link F0292 owns the redraw. */
+    hero->load = (unsigned short)(hero->load - weight);
+    *removedThing = thing;
+    return 1;
+}
+
+static int m11_pc34_giggler_inventory_draw(void* user,
+    struct GameWorld_Compat* world, int champion)
+{
+    M11_GameViewState* state = user;
+    if (!m11_pc34_giggler_inventory_admitted(state) || world != &state->world ||
+        champion < 0 || champion >= world->party.championCount ||
+        champion >= CHAMPION_MAX_PARTY) return 0;
+    /* F0193 calls F0292 after the real group link. F0300 has already
+     * published menu/inventory/torch/chest state synchronously. M11's
+     * ordinary REDRAW/Draw consumes those live fields; EndSourceInputPhase
+     * owns the stable hash only AFTER dispatch and boundary validation.
+     * Never hash or derive any party load/F0309 inside this C38 callback. */
+    return 1;
+}
+
+static void m11_pc34_giggler_inventory_bind(M11_GameViewState* state,
+    struct DM1RuntimeContext_Compat* context)
+{
+    if (!m11_pc34_giggler_inventory_admitted(state)) return;
+    state->dm1Pc34GigglerInventoryRuntime.user = state;
+    state->dm1Pc34GigglerInventoryRuntime.preflight = m11_pc34_giggler_inventory_preflight;
+    state->dm1Pc34GigglerInventoryRuntime.removeFromSlot = m11_pc34_giggler_inventory_remove;
+    state->dm1Pc34GigglerInventoryRuntime.drawState = m11_pc34_giggler_inventory_draw;
+    context->gigglerInventoryRuntime = &state->dm1Pc34GigglerInventoryRuntime;
 }
 
 /* CHAMPION.C F0299:334-344 MEDIA006 BUG0_37: early Atari

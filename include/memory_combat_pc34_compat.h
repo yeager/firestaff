@@ -394,6 +394,15 @@ typedef struct DM1F0230DexteritySourceInputPc34_Compat {
     int resting;
 } DM1F0230DexteritySourceInputPc34_Compat;
 
+/* Additive F0193 source primitives. Snapshot query remains read-only;
+ * these explicit consumers own F0311/F0308 RNG and live Luck writeback. */
+int F0311_COMBAT_GetDexterityForI34ESource_Compat(
+    const DM1F0230DexteritySourceInputPc34_Compat* source,
+    struct RngState_Compat* rng,int* outDexterity);
+int F0308_COMBAT_IsChampionLuckyForI34ESource_Compat(
+    struct CombatantChampionSnapshot_Compat* champion,
+    struct RngState_Compat* rng,int percentage,int* outLucky);
+
 /* PROJEXPL.C F0230:1387-1407: invoke the native damage owner before the
  * poison coin/F0307. Missing callback/postlude fails closed; no legacy
  * damage or scalar poison fallback is used on this source boundary. */

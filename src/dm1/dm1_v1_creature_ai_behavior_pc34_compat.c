@@ -2468,6 +2468,18 @@ int F0810_DM1_GROUP_DispatchBehaviorWithMovementObserver_Compat(
 
                     struct DM1CreatureProjectileAttack_Compat projectile;
                     if (ctx->creatureType == DM1_CREATURE_TYPE_GIGGLER) {
+                        if(ctx->f0193I34EProgramAdmitted==1){
+                            /* ACTION_ATTACK is the real F0207 action token:
+                             * its owner branches to F0193, never F0230.
+                             * Defer ALL legacy F0822 and continuation RNG. */
+                            result->actionKind=DM1_ACTION_ATTACK;
+                            result->attackIsProjectile=0;
+                            result->newBehavior=DM1_BEHAVIOR_ATTACK;
+                            result->nextEventType=eventType;
+                            result->nextEventDelayTicks=0;
+                            result->deferF0193Continuation=1;
+                            return 1;
+                        }
                         struct DM1GigglerStealResult_Compat steal;
                         F0822_DM1_GIGGLER_ResolveStealAttempt_Compat(
                             ctx->targetChampionDexterity,

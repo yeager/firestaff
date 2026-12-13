@@ -1240,6 +1240,39 @@ ordinary native bootstrap remain open.
 
 ## Native creature melee admission and REST wake
 
+The English native Giggler branch now uses source F0193 instead of generic
+F0230. It reuses M11's existing English graphics/edition policy, not a new
+running-FIRES hash check. The original English FIRES has MD5
+`389051e0d53398ef7dbc109d49f8e3ac`. In decoded load-module coordinates, F0193
+starts at `0x65D7`; the caller at `0x739E–0x73AB` selects it for Giggler.
+Startup sets DS to segment `0x24ED` (load-module base `0x24ED0`), and the
+`DS:[SI+0x16E8]` lookup binds the eight-slot table at `0x265B8` to
+`{1,0,0,0,0,0,0,0}`, agreeing with ReDMCSB DATA.C901–908. This resolves the
+reversed initial-counter hand description in the
+[DMWeb creature reference](http://dmweb.free.fr/games/dungeon-master/solutions/creatures/#giggler)
+for that binary only; final theft odds and I34M execution are not established.
+
+Actual F0207 targets precede derived F0311, sequential signed F0308, immediate
+F0300/Slot linking, conditional flee, F0179 and F0208 continuation. The branch
+performs no F0230 damage, PARRY or REST wake. World147112 is unchanged;
+RuntimeContext56→64 carries a borrowed inventory service. All selected context
+consumers were recompiled coherently, with no retained56 test objects linked.
+
+Five genuine cold F0195/C37/C38 controls pass exact RNG, signed Luck FD/FF,
+raw/typed hand ownership, AI state, earliest-time C33/C38 continuation and both
+mandatory-service fault prefixes. Two actual M11 input cases pass with valid
+cold leader0: torch/menu and chest/inventory effects preserve source hand,
+Slot/raw, load and exact Luck9/10. The coherent runtime passes all 15 focused
+executables, including 13 other newly compiled ABI64 regressions. Dummy SDL
+was used; no original-media/native campaign, END, normal-resource, physical SDL,
+sanitizer or full-repository rebuild result is implied.
+
+Original BUG0_12 stale inventory Next tails are explicitly rejected when they
+would create an invalid first possession chain; they are not repaired or newly
+discovered upstream bugs. Other-edition theft remains unchanged. Generic F0230
+still lacks a complete live Luck snapshot and retains conditional bounds and
+negative-to-zero clamps; only the new F0193 source primitive is corrected.
+
 Current-map native C38–C41 melee admission now compares raw C04 byte5 with the
 authenticated ACTIVE source slot. The typed Cells field continues to describe
 formation. The core validates the actual floor/ACTIVE owner, slot bounds and
@@ -1271,11 +1304,10 @@ not reached. Exit 1 after 67.052626607 seconds, child reaped. Raw log SHA256
 unchanged route oracle remains under investigation. Dummy SDL and retained
 libraries were used; no full native campaign is claimed.
 
-Remaining limits: Giggler still follows the pre-existing generic melee pipeline
-rather than the original GROUP.C F0193 theft branch; this change does not
-establish Giggler theft/wake parity. F0311 derived dexterity and its three
-source RNG draws remain unresolved, so exact source damage and final RNG-stream
-parity are not claimed.
+This historical wake component alone did not establish theft or full damage/RNG
+parity. Subsequent English-policy F0311 and native F0193 results are recorded
+in this document. Other editions, BUG0_12 stale Next tails and generic F0230
+Luck handling remain separate limits.
 
 ## Native F0248 AND/countdown publication (2026-12-12)
 
@@ -1315,7 +1347,8 @@ load and source F0309 maximum load. F0311 consumes base/upper/lower RANDOM8
 before threshold RANDOM32; the comparison uses unsigned WORD operands.
 Original FIRES instructions at decoded-image E170–E1F9 and 278D–27AF establish
 that order. Read-only snapshots consume no RNG. REST/creature-DEX255 skip the
-calculation; Giggler and other-edition/unbound callers keep their previous path.
+calculation. This ordinary-melee component excluded Giggler; subsequent English
+F0193 results appear above. Other-edition/unbound paths remain unchanged.
 
 Independent instruction/reference vectors pass, including load, bounds,
 unsigned negative threshold, equality, Luck and skipped/invalid inputs. Four

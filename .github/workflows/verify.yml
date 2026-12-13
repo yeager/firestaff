@@ -342,6 +342,18 @@ jobs:
           ctest --test-dir build --output-on-failure --no-tests=error
           -R '^dm1_native_wall_and_unchanged_noop_pc34_compat$'
 
+      - name: Run required native English Giggler source theft
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^dm1_native_giggler_f0193_pc34_compat$'
+
+      - name: Run required native English Giggler M11 inventory
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^m11_dm1_native_giggler_inventory_pc34_compat$'
+
       - name: Run required native moving ATTACK fear order and boundaries
         if: matrix.full_ctest
         run: >-

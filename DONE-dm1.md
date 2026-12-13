@@ -227,7 +227,8 @@ load and source F0309 maximum load. F0311 consumes base/upper/lower RANDOM8
 before threshold RANDOM32; the comparison uses unsigned WORD operands.
 Original FIRES instructions at decoded-image E170–E1F9 and 278D–27AF establish
 that order. Read-only snapshots consume no RNG. REST/creature-DEX255 skip the
-calculation; Giggler and other-edition/unbound callers keep their previous path.
+calculation. This ordinary-melee component excluded Giggler; the subsequent
+English F0193 results are recorded below. Other-edition/unbound paths remain unchanged.
 
 Independent instruction/reference vectors pass, including load, bounds,
 unsigned negative threshold, equality, Luck and skipped/invalid inputs. Four
@@ -305,6 +306,16 @@ This establishes the bounded AND transition, not full native campaign parity.
 
 ## Native creature melee admission and REST wake
 
+The authenticated English native Giggler branch now follows original F0193
+rather than generic F0230 damage. Five genuine F0195/C37/C38 controls pass exact
+RNG, signed Luck FD/FF, hand/Slot/raw ownership, AI state and F0208 continuation,
+including both mandatory-service failure prefixes. Two actual M11 input cases
+pass torch/menu and chest/inventory effects with exact load and Luck9/10.
+All 15 focused executables pass on the coherent ABI64 runtime, including the
+13 other selected regressions recompiled for that ABI. These are constructed
+component/UI results, not original-media campaign, normal-resource or physical
+SDL completion. Other editions and original BUG0_12 stale Next tails remain open.
+
 Current-map native C38–C41 melee admission now compares raw C04 byte5 with the
 authenticated ACTIVE source slot. The typed Cells field continues to describe
 formation. The core validates the actual floor/ACTIVE owner, slot bounds and
@@ -336,11 +347,10 @@ not reached. Exit 1 after 67.052626607 seconds, child reaped. Raw log SHA256
 unchanged route oracle remains under investigation. Dummy SDL and retained
 libraries were used; no full native campaign is claimed.
 
-Remaining limits: Giggler still follows the pre-existing generic melee pipeline
-rather than the original GROUP.C F0193 theft branch; this change does not
-establish Giggler theft/wake parity. F0311 derived dexterity and its three
-source RNG draws remain unresolved, so exact source damage and final RNG-stream
-parity are not claimed.
+This historical wake component alone did not establish theft or full damage/RNG
+parity. Subsequent English-policy F0311 and native F0193 results are recorded
+in this document. Other editions, BUG0_12 stale Next tails and generic F0230
+Luck handling remain separate limits.
 
 
 ## Original I34E native first Gold gate, normal resources (2026-12-12)

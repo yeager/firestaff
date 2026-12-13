@@ -1,4 +1,6 @@
 #include "dm1_v1_f0213_fuse_hnm_pc34_compat.h"
+#include "dm1_v1_giggler_inventory_runtime_pc34_compat.h"
+#include "dm1_v1_inventory_slot_placement_pc34_compat.h"
 #include "dm1_v1_f0267_group_physical_pc34_compat.h"
 #include "dm1_v1_movement_edition_policy_pc34_compat.h"
 #include "dm1_v1_c25_owner_receipt_pc34_compat.h"
@@ -20842,13 +20844,121 @@ static int orch_resolve_f0230_champion_damage_source_compat(
         attackType, context->candidateOrdinal, rng, damage);
 }
 
+/* GROUP.C F0193:1036-1080; verified English FIRES65D7/DS16E8.
+ * F0300 is an immediate live source owner, never a later slot-mask apply. */
+static int orch_f0193_group_chain_valid_pc34(
+    const struct GameWorld_Compat* world,unsigned short head,unsigned short excluded)
+{
+    unsigned char seen[2048]={0};
+    while(head!=THING_ENDOFLIST){
+        unsigned identity=head&0x3fffu;int type=THING_GET_TYPE(head);
+        if(head==THING_NONE||type<THING_TYPE_WEAPON||type>THING_TYPE_JUNK||
+           (excluded!=THING_NONE&&identity==(excluded&0x3fffu))||
+           (seen[identity>>3]&(1u<<(identity&7))))return 0;
+        seen[identity>>3]|=(unsigned char)(1u<<(identity&7));
+        const unsigned char* raw=dm1_v1_dungeon_get_thing_data_pc34(world->things,head);
+        if(!raw||r_u16(raw)!=orch_next_thing_compat(world->things,head))return 0;
+        head=r_u16(raw);
+    }
+    return 1;
+}
+static int orch_f0193_steal_i34e_pc34(
+    struct GameWorld_Compat* world,const struct TimelineEvent_Compat* ev,
+    struct DungeonGroup_Compat* group,int championIndex,
+    struct DM1ActiveGroup_Compat* active,struct DM1BehaviorResult_Compat* behavior,
+    const DM1RuntimeContext_Compat* context)
+{
+    const DM1GigglerInventoryRuntimePc34_Compat* service=context->gigglerInventoryRuntime;
+    struct ChampionState_Compat* champion=&world->party.champions[championIndex];
+    DM1F0230DexteritySourceInputPc34_Compat dex={0};
+    struct CombatantChampionSnapshot_Compat luck;
+    int owner=orch_native_active_directions_owner_pc34_compat(world,ev->aux0,ev->mapIndex);
+    int derived,percentage,counter,stolen=0;
+    if(owner<0||!orch_c04_floor_owner_matches_pc34(world,
+            orch_make_thing_ref_compat(THING_TYPE_GROUP,ev->aux0),
+            ev->mapIndex,ev->mapX,ev->mapY)||
+       !service||!service->preflight||!service->removeFromSlot||!service->drawState||
+       !orch_f0193_group_chain_valid_pc34(world,group->slot,THING_NONE)||
+       !service->preflight(service->user,world,championIndex))return 0;
+    dex.currentDexterity=champion->attributes[CHAMPION_ATTR_DEXTERITY];
+    dex.load=champion->load;
+    dex.maximumLoad=F0309_CHAMPION_GetMaximumLoadForSource_Compat(champion,
+        dm1_v1_dungeon_get_object_icon_index_pc34(world->things,
+            champion->inventory[CHAMPION_SLOT_FEET],world->party.direction),
+        world->pc34F0306FirstOperandFirst);
+    dex.resting=world->partyIsResting||world->lifecycle.rest.isResting;
+    if(!F0311_COMBAT_GetDexterityForI34ESource_Compat(&dex,&world->masterRng,&derived))return 0;
+    percentage=100-derived;
+    counter=F0732_COMBAT_RngRandom_Compat(&world->masterRng,8);
+    while(percentage>0){
+        int lucky=0;
+        /* CHAMPION.C F0308:1135-1154 uses a signed char* under MEDIA722
+         * (I34E). F0300 equipment removal may change ALL three live bytes
+         * before the next iteration; a generic F0230 snapshot omits Luck. */
+        const uint8_t* liveLuck=world->lifecycle.champions[championIndex]
+            .statistics[LIFECYCLE_STAT_LUCK];
+        unsigned current=liveLuck[LIFECYCLE_STAT_CURRENT];
+        unsigned minimum=liveLuck[LIFECYCLE_STAT_MINIMUM];
+        unsigned maximum=liveLuck[LIFECYCLE_STAT_MAXIMUM];
+        memset(&luck,0,sizeof(luck));
+        luck.statisticLuck=current<128u?(int)current:(int)current-256;
+        luck.statisticLuckMin=minimum<128u?(int)minimum:(int)minimum-256;
+        luck.statisticLuckMax=maximum<128u?(int)maximum:(int)maximum-256;
+        luck.useLegacyF0308LuckRange=0;
+        if(!F0308_COMBAT_IsChampionLuckyForI34ESource_Compat(&luck,&world->masterRng,
+               percentage,&lucky))return 0;
+        /* F0308 writes the resulting signed-char bit pattern, not the
+         * unrelated F0231 planner's negative-to-zero Luck clamp. */
+        world->lifecycle.champions[championIndex]
+            .statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_CURRENT]=(uint8_t)luck.statisticLuck;
+        if(lucky)break;
+        /* Original program table {ACTION1,READY0,READY0,READY0,
+         * READY0,READY0,READY0,READY0}; no backpack sample. */
+        int sourceSlot=counter==0?1:0;
+        int hostSlot=dm1_v1_inventory_champion_slot_for_source_slot_box_pc34(sourceSlot+8);
+        if(hostSlot<0||hostSlot>=CHAMPION_SLOT_COUNT)return 0;
+        unsigned short thing=champion->inventory[hostSlot];
+        if(thing!=THING_NONE){
+            unsigned short removed=THING_NONE;
+            const unsigned char* raw=dm1_v1_dungeon_get_thing_data_pc34(world->things,thing);
+            if(thing==THING_ENDOFLIST||THING_GET_TYPE(thing)<THING_TYPE_WEAPON||
+               THING_GET_TYPE(thing)>THING_TYPE_JUNK||!raw||
+               r_u16(raw)==THING_NONE||r_u16(raw)!=orch_next_thing_compat(world->things,thing)||
+               !orch_f0193_group_chain_valid_pc34(world,group->slot,thing))return 0;
+            /* Known original BUG0_12 is not repaired: an empty possession
+             * chain cannot honestly admit a stale inventory Next tail. */
+            if(group->slot==THING_ENDOFLIST&&r_u16(raw)!=THING_ENDOFLIST)return 0;
+            if(!service->removeFromSlot(service->user,world,championIndex,sourceSlot,
+                    thing,&removed)||removed!=thing||champion->inventory[hostSlot]!=THING_NONE)return 0;
+            stolen=1;
+            if(group->slot==THING_ENDOFLIST)group->slot=removed;
+            else if(!F0514_DUNGEON_LinkThingToList_Compat(world->dungeon,world->things,
+                    removed,group->slot,ev->mapIndex,-1,0))return 0;
+            orch_write_group_raw_for_map_pc34_compat(world,ev->aux0);
+            if(!orch_f0193_group_chain_valid_pc34(world,group->slot,THING_NONE)||
+               !service->drawState(service->user,world,championIndex))return 0;
+        }
+        counter=(counter+1)&7;percentage-=20;
+    }
+    if(!F0732_COMBAT_RngRandom_Compat(&world->masterRng,8)||
+       (stolen&&F0732_COMBAT_RngRandom_Compat(&world->masterRng,2))){
+        active->delayFleeingFromTarget=F0732_COMBAT_RngRandom_Compat(&world->masterRng,64)+20;
+        group->behavior=DM1_BEHAVIOR_FLEE;
+        world->creatureAI[owner].fearCounter=active->delayFleeingFromTarget;
+        world->creatureAI[owner].stateKind=AI_STATE_FLEE;
+        behavior->newBehavior=DM1_BEHAVIOR_FLEE;
+        orch_write_group_raw_for_map_pc34_compat(world,ev->aux0);
+    }
+    return 1;
+}
+
 static int orch_apply_f0207_creature_attack_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
     struct DungeonGroup_Compat* group,
     const struct DM1GroupBehaviorContext_Compat* ctx,
-    const struct DM1ActiveGroup_Compat* activeGroup,
-    const struct DM1BehaviorResult_Compat* behavior,
+    struct DM1ActiveGroup_Compat* activeGroup,
+    struct DM1BehaviorResult_Compat* behavior,
     struct TickResult_Compat* result,
     const DM1RuntimeContext_Compat* runtimeContext)
 {
@@ -21032,6 +21142,18 @@ static int orch_apply_f0207_creature_attack_compat(
             targetChampion >= world->party.championCount ||
             !world->party.champions[targetChampion].present ||
             world->party.champions[targetChampion].hp.current <= 0) return 1;
+        if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&runtimeContext&&
+           runtimeContext->f0230I34EProgramAdmitted==1&&group->creatureType==DM1_CREATURE_TYPE_GIGGLER){
+            if(!orch_f0193_steal_i34e_pc34(world,ev,group,targetChampion,
+                    activeGroup,behavior,runtimeContext)){
+                /* This admitted F0193 owner is mandatory, not an optional
+                 * not-applied result. Retain its exact earned prefix and
+                 * stop before sound/F0179/continuation, as a native fatal. */
+                world->pc34NativeTimelineFault=1;return 0;
+            }
+            orch_emit_f0207_attack_sound_compat(group,ev,result);
+            return 1;
+        }
         memset(&attacker, 0, sizeof(attacker));
         memset(&defender, 0, sizeof(defender));
         memset(&combat, 0, sizeof(combat));
@@ -21903,6 +22025,8 @@ static int orch_handle_creature_reaction_event_compat(
     /* F0810 owns source RNG decisions, but an unpublishable attack-entry
      * fanout must leave the input event retryable as if its decision had not
      * started. */
+    ctx.f0193I34EProgramAdmitted=F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
+        runtimeContext&&runtimeContext->f0230I34EProgramAdmitted==1;
     rngBeforeBehavior = world->masterRng;
     {
         struct OrchF0202FluxObserver_Compat state={world,0};
@@ -22200,6 +22324,12 @@ static int orch_handle_creature_reaction_event_compat(
     }
 
 apply_behavior:
+    if(behavior.deferF0193Continuation){
+        /* GROUP.C2415-2423: actual theft and F0179 precede this sample. */
+        behavior.nextEventDelayTicks=DM1_NEXT_BEHAVIOR_TICKS(ctx.creatureInfo.animationTicks)+
+            F0732_COMBAT_RngRandom_Compat(&world->masterRng,2);
+        if(behavior.nextEventDelayTicks<1)behavior.nextEventDelayTicks=1;
+    }
     if (!F0810b_DM1_GROUP_PlanReactionApply_Compat(
             &behavior, &activeGroup, groupIndex, group->creatureType,
             world->creatureAI[activeIndex].groupMapIndex,

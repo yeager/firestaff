@@ -2,6 +2,9 @@
 
 ## User-facing changes
 
+- `DM1 English Giggler`: restore source theft with live Luck, immediate hand
+  removal and equipment/load effects. Five native source controls and two M11
+  input cases pass; other editions and original stale-Next cloning remain open.
 - `DM1 pit combat`: restore moving ATTACK fear draws before survivor compaction
   and subsequent damage. A genuine constructed case matches exact source HP/RNG;
   separate cold controls cover the successful delay draw and fear immunity.
@@ -81,8 +84,8 @@
 - `DM1 native melee`: authenticate C04 byte5 as its actual ACTIVE source slot
   and wake a living ordinary melee target before PARRY and hit calculation.
   Three constructed cases pass, including empty-target REST preservation.
-  Giggler theft and full native campaign remain open; the English I34E
-  derived-Dexterity correction is described above.
+  This historical wake-only proof did not test Giggler theft or full native
+  campaign; subsequent bounded English theft results are recorded above.
 
 - `DM1 native first Gold gate`: an original English DOS 3.4 run now verifies
   real Mummy combat/death, original key/lock use and first-gate passage with

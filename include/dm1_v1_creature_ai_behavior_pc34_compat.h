@@ -369,6 +369,9 @@ struct DM1GroupBehaviorContext_Compat {
     int targetChampionDexterity;
     uint32_t targetChampionOccupiedSlotMask;
     int targetChampionLuckyAttemptMask;
+    /* Borrowed authenticated English program identity; only F0193 uses
+     * this explicit defer. Zero retains all legacy F0822 behavior. */
+    int f0193I34EProgramAdmitted;
 };
 
 /* ==========================================================
@@ -438,6 +441,8 @@ struct DM1BehaviorResult_Compat {
     uint32_t stolenSlotMask; /* all slots stolen during this attack */
     int stolenCount;
     int gigglerFleeDelayTicks;
+    /* F0207 theft -> F0179 -> continuation RANDOM2 source order. */
+    int deferF0193Continuation;
     int gigglerInitialStealCounter;
     int projectileThing;
     int projectileKineticEnergy;
