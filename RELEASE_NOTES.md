@@ -2,12 +2,16 @@
 
 ## User-facing changes
 
+- `DM1 pit possessions`: publish partial-death drops per landing before the
+  next fall's damage, with a paired source-order regression.
+- `DM1 assisted route`: passes Riddle Room at tick 17002. Native END remains open.
+
 - `DM1 native wall effects`: accept latched-zero countdown signals and genuine
   C05 corridor outputs; six constructed cases pass on the combined runtime.
 - `DM1 native pit smoke`: retain source-owned partial-death smoke under both
   constructed levitation policies; broader edition and failure-order parity remain open.
 - `DM1 native transport`: a genuine C08 fixture transports 70 linked things;
-  the assisted campaign reaches map5 after all map4 items and Mirror. Native END,
+  the assisted campaign reaches map5 after the four required riddle items and Mirror. Native END,
   normal-resource completion and physical SDL verification remain open.
 
 - `DM1 native pit falls`: retain source HP/formation projections after partial

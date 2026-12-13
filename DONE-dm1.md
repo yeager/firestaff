@@ -1,3 +1,10 @@
+## Native per-landing creature possessions (2026-12-13)
+
+Moving partial-death possessions are published on each actual landing before
+the next pit's damage draws. The unchanged constructed test reproduces the
+old late-order HP result on the baseline and passes the source-order correction.
+Broader pit parity remains open; see [source ordering](docs/dm1/dm1_pc34_native_timeline_integration.md).
+
 ## Native countdowns, pit smoke and genuine C08 transport (2026-12-13)
 
 Native wall dispatch accepts authenticated latched-zero countdowns and genuine
@@ -6,10 +13,10 @@ The same combined runtime passes six wall cases, two smoke-policy cases, three
 retained pit cases and genuine C08 transport of 70 cold-linked things. No test
 oracle or admission state was repaired between paired runs.
 
-The private assisted original-media prefix reaches map5 at tick16900 after all
-map4 items and Mirror, then completes four Riddle placements. Its first fault
-at16962 motivated the countdown regression; continuation and native END are
-not yet verified. See [source scope](docs/dm1/dm1_pc34_native_timeline_integration.md).
+The assisted original-media route now passes Mirror and map4 exit, then
+Riddle Room at tick 17002. South grave healing stops at tick 17149 after exact synchronous
+Vi healing passes; its later HP-floor assertion is corrected only in the
+private driver. This does not establish subsequent damage causality or END.
 
 ## Native pit group publication (2026-12-13)
 

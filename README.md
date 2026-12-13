@@ -39,11 +39,11 @@ game files are required; a BIOS or emulator is not.
 
 ## Current status
 
-DM1 is the current priority. An explicit assisted native DOS run passes all
-map4 items and Mirror, reaches map5 at tick16900 and completes four Riddle
-placements; its first fault at16962 is covered by the new countdown regression.
-Native END, normal-resource completion, physical SDL presentation/audio and
-remaining edition parity are still open.
+DM1 is the current priority. The assisted native DOS route passes the four
+required riddle items, Mirror and map4 exit, then Riddle Room at tick17002.
+Its next stop at tick 17149 is a private healing-test assumption after a verified
+Vi drink, rather than a proven engine fault. Native END, normal resources,
+default native startup and physical SDL presentation/audio remain open.
 
 | Game | Verified scope | Main remaining work |
 |---|---|---|

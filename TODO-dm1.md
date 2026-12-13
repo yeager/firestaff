@@ -1,13 +1,16 @@
 ## Current native campaign verification (2026-12-13)
 
-The private original-media assisted prefix passes all map4 items, Mirror and
-exit to map5 at tick16900, then all four Riddle placements. The C06 zero-latch
-fault at16962 now has a passing constructed regression; a fresh campaign must
-verify continuation. Native END and normal-resource completion remain open.
+The assisted original-media route passes all four required riddle items,
+Mirror, map4 exit and Riddle Room at tick17002. Its next stop is South grave
+healing at tick 17149: the synchronous Vi result 1994→2000 passes, but a later
+cooldown-time HP floor rejects 1998. The private test correction preserves the
+exact drink oracle; the later damage's cause has not been established.
+A fresh run must verify continuation. Native END and normal resources remain open.
 
 The combined runtime passes six wall cases, both constructed smoke policies,
 three pit publication cases and genuine C08 transport of 70 linked things.
-Wider pit fear, detached smoke, full-pool/drop failure ordering and the older
+Per-landing F0187 drop order has a focused regression; wider pit fear,
+detached smoke and full-pool/drop failure ordering and the older
 invalid whole square-transport fixture remain open. Physical SDL input, audio
 and visual verification are still required.
 

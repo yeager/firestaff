@@ -18102,6 +18102,20 @@ static int orch_resolve_group_f0267_pit_destination_compat(
                 fallDropCells, &fallDropCellCount, &finalKillCell);
             int i;
             if (fallOutcome < 0) return 0;
+            if (fallOutcome == 1 &&
+                F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+                smokeSourceMapIndex >= 0 && smokeSourceMapX >= 0) {
+                /* MOVESENS.C F0267:616-624 returns to THIS landing map
+                 * and runs F0187 before the next F0191 fall. Its existing
+                 * planner consumes recorded cells LIFO; item F0267 owns any
+                 * further pit traversal. Never replay these cells at the
+                 * final destination or invent a detached source lifetime. */
+                (void)orch_drop_moving_fixed_possessions_compat(world,
+                    group->creatureType, fallDropCells, fallDropCellCount,
+                    *inOutMapIndex, *inOutMapX, *inOutMapY);
+                if (world->pc34NativeTimelineFault) return 0;
+                continue;
+            }
             for (i = 0; movingFixedDropCells && movingFixedDropCellCount &&
                         i < fallDropCellCount && *movingFixedDropCellCount < 4; ++i) {
                 movingFixedDropCells[(*movingFixedDropCellCount)++] = fallDropCells[i];

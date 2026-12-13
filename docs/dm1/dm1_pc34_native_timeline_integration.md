@@ -5,6 +5,29 @@ authenticated English I34E startup uses the physical native queue; bounded
 original-media map2 evidence and constructed components are recorded below.
 Full native campaign and default-startup integration remain open.
 
+## Native per-landing F0187 order (2026-12-13)
+
+MOVESENS.C F0267:616–624 materializes partial-death possessions with F0187 at
+the current landing before the next F0191 damage call. The native resolver now
+uses that order instead of accumulating these cells until the final landing.
+Damage/smoke retain their original source map/XY; the item producer's real F0267
+resolves further object falls. Legacy, detached/unknown-source and final-death
+paths keep their existing behavior. No RNG repair or new draw is introduced.
+
+The unchanged per-landing test first reproduces baseline HP 960/965/958/978,
+matching its independent late-order model rather than source 959/961/960/978.
+The correction passes the source-order oracle. This bounded fixture does not
+establish fear, full-pool/drop failure cleanup or complete pit parity.
+
+The private original-media run passes all four required
+riddle items, Mirror, map4 exit and Riddle Room at tick 17002. South grave's next stop
+at tick 17149 occurs after exact synchronous Vi 1994→2000 passes; ordinary cooldown
+phases later leave 1998. The private reader removes only its later HP floor,
+keeping payment, mouth arithmetic, flask/item owners and living checks. It does
+not attribute that damage to poison or an NPC without a causal receipt. This
+private 61-file driver is not included in the publication batch. Native END,
+normal resources, default native startup and physical SDL remain open.
+
 ## Native zero countdowns, corridor output and partial-death smoke (2026-12-13)
 
 TIMELINE.C F0248:1202–1203 ignores a C006 with Data0 before any mutation.
@@ -29,11 +52,10 @@ ACTIVE, RNG or timeline repair is used. World/View/Context layouts are unchanged
 The older whole square-transport fixture remains invalid and is not reported
 as passing by the standalone C08 result.
 
-The private original-media assisted prefix completes all map4 items, Mirror,
-map5 arrival at16900 and four Riddle placements. Its first fault at16962 was
-the zero countdown at map5(13,23). A new run must establish continuation after
-this fix. Full native END, normal resources, physical SDL verification, fear,
-detached smoke and full-pool/drop failure ordering remain open.
+The earlier original-media assisted run stopped at the zero countdown on
+map5 (13,23), tick 16962. The corrected runtime subsequently passes Riddle Room
+at tick 17002. Full native END, normal resources, physical SDL verification,
+fear, detached smoke and full-pool/drop failure ordering remain open.
 
 ## Native pit group compaction (2026-12-13)
 
