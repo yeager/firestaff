@@ -170,7 +170,9 @@ int DM1_V1_Selector_ComposeFramePc34(
         x = displacement < 105u ? 105u - displacement : 0u;
         width = displacement + 105u - x;
         if (width > 233u - x) width = 233u - x;
-        dm1_i34e_copy_rect(doors, 233u, 161u, 0u, 0u,
+        /* SELECTOR.C F8360_:641-648 samples G8231 at the same x as
+         * the destination, preserving the original aperture columns. */
+        dm1_i34e_copy_rect(doors, 233u, 161u, x, 0u,
                            view, 233u, 161u, x, 0u, width, 161u);
     }
     dm1_i34e_copy_rect(view, 233u, 161u, 0u, 0u,

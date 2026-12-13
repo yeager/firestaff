@@ -5,13 +5,14 @@ source-ordered English C38 runtime with a private campaign controller. It
 passes the consumed-Iron-record reuse check, the Gold57 Mummy frontier and
 Copper handoff, then completes the map2 Gem preparation. It reaches
 map3 Teowand at tick12539 after a real living bypass of Worm30/31 and a
-native C25 Ghost32 death. The target-owner-first controller correction passes
-that prior frontier while preserving both original Worm lifetimes. The run
-then stops at map3:(5,24,N), tick13689, native fault0, during the prisoner
-route after the original Door55 Worm group dies and its food is collected.
-The meal guard checks only the first four receipts even though five real
-Worm Rounds were produced; a bounded full-list membership/consumption check
-is being prepared. Later levels are not passed.
+native C25 Ghost32 death. The corrected meal ledger then passes all five real
+Worm Rounds, prisoner release, map4 and the first two map5 Iron keys. At the
+map5 return, two paid Katana contacts produce an actual partial Skeleton44
+death and its source Falchion/Shield drops; the living onward path opens.
+The latest stop is map5:(19,23,N), tick16890, native fault0, in the southern
+sidestep controller. It does not wait for the movement gate before a fresh
+input. A bounded existing-gate-wait correction with first-failure diagnostics
+is prepared but unverified. Later levels are not passed with this runtime.
 
 The Gem preparation originally could not satisfy its exact HP readiness check:
 WUUF had current HP2000 with maximum999 after a native maximum change. The
@@ -20,6 +21,17 @@ without changing maxima or reviving champions. This assisted result does not
 establish normal resource balance. The private controller changes are not yet
 a published campaign implementation; later levels remain unverified with this
 runtime.
+
+A real-window native startup probe also exposed a frontend ordering gap:
+translations deferred in the host motion FIFO can be overtaken by turns and
+pointer commands. Original COMMAND.C keeps accepted typed commands and X/Y
+in one queue behind a gated head. Reuse the existing M11 source queue and
+preserve its full/release/discard rules before promoting ordinary native
+startup. A longer scripted wait alone would hide this physical-input issue.
+
+The PC entrance central-strip crop is corrected with a 32-frame source
+oracle and authentic renderer captures; broader entrance timing and other
+platforms remain separate verification work.
 
 An earlier live-Luck runtime passed the prisoner route and reached map4
 (in-game Level 5), then stopped waiting for Couatl42 alignment at the closed

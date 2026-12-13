@@ -1,3 +1,23 @@
+## PC entrance opening crop (2026-12-13)
+
+The I34E SELECTOR opening now samples the central aperture from the same
+source column as its destination, matching `SELECTOR.C F8360:641-648`.
+Previously it always sampled column zero, shifting the corridor strip while
+the doors moved. Placement, palette and timing are unchanged.
+
+An independent per-pixel source oracle checks all 32 frames with the original
+105/128-pixel door widths, including crop boundaries and the remaining right
+edge. The same test object fails against the old module at step1, pixel101,33
+and passes against the correction. The regression runs without original media
+and is required by CI.
+
+Local authentic-media Wayland/OpenGL captures confirm that the closed frame,
+first animation frame and last frame retain identical pixels. At step15,
+13,169 pixels change, all within the source restoration rectangle
+`[45,165) x [33,194)`. Both frontend processes exit and are reaped; original
+media remain unchanged. These observations cover this crop correction, not
+all entrance timing or other platforms.
+
 ## Native English C38 attack ordering (2026-12-13)
 
 Admitted English native attacks now select the target cell before the caster

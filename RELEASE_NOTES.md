@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `DM1 PC entrance`: restore the correct corridor columns between the moving
+  doors instead of displaying a displaced strip while they open.
+
 - `DM1 English attacks`: restore target, attack-result, animation sound and
   continuation ordering. Native handler errors now stop before the next tick
   while retaining earlier effects. Constructed GCC/Clang controls pass; full
