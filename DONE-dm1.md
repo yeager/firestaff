@@ -1,3 +1,16 @@
+## Assisted native Level 12 crossing and Level 13 entry (2026-12-14)
+
+The continuous original-media replay passes the Ruby detour, Level 12
+Topaz/Emerald locks, Ra Key, green wall and moving-pit controls. Paid Vi
+healing with the party's original flask permits the live crossing at movement
+interval 3. The original Master Key is retrieved and the ordinary northern
+stair reaches Level 13 at map12:(5,3,S), tick39088, native fault0.
+
+HP/mana/stamina test assists remain active. The run stops on the earlier Axe's
+carry assertion: one global owner remains, but the cursor/direct champion
+slots do not contain it. Full native FUSE/END and normal-resource balance
+remain unverified. See the [run evidence and custody gap](docs/dm1/dm1_pc34_native_timeline_integration.md).
+
 ## Native map handoff retains raw group chains (2026-12-13)
 
 F0003 now stages a bounded copy of native raw C04 records alongside decoded

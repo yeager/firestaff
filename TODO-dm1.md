@@ -15,10 +15,12 @@ retaining it. Level 11 Skeleton/Cross Key, western branch and southern Door136
 routes also pass. The private controller now recognizes its own freshly paid
 Des Ew retirement of Water Elemental150 instead of attempting a second kill.
 The next continuous replay passes the Ruby detour, Level 11 exit and Level 12
-Topaz/Emerald/Ra keys, green wall and moving-pit cycle. It stops before the
-lower-row crossing at map11:(17,12,W), tick 38982, native fault0: actual load and
-wounds give movement interval 4/gate 3, too slow for the controller's crossing.
-Paid healing and carried-load preparation are under investigation. This is
+Topaz/Emerald/Ra keys, green wall and moving-pit cycle. Paid Vi healing using
+the party's original flask reduces the movement interval from 4 to 3; the next
+replay crosses the live pits, retrieves the Master Key and descends to Level 13.
+It stops at map12:(5,3,S), tick39088, native fault0: all five checked keys are
+uniquely carried, but the earlier Axe has one global owner and is not in the
+cursor or direct champion slots. Its actual owner is under investigation. This is
 assisted coverage, not a normal-resource or full FUSE/END result. Older
 View1873312 results remain separate historical coverage.
 

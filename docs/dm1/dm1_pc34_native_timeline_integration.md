@@ -110,6 +110,18 @@ investigation; no movement timer or wound state was repaired to pass the gate.
 The run exits 1 after 905.442 seconds, with its child reaped, owned process group
 empty, temporary directory empty and media/binary/profile hashes unchanged.
 Log SHA256: bdcddd01b85a3cb846bc42674801d78f7a36ca83568e13a23caadb1f1039a912.
+The next controller handles the original flask's actual champion/slot and an
+empty action hand. Paid Vi casts and drinks reduce the crossing interval to 3
+without changing movement timers or writing wounds. This replay crosses the
+live pit bank, picks up the original Master Key and descends the ordinary stair
+to Level 13. At map12:(5,3,S), tick39088, fault0, all five checked keys are
+uniquely carried. The earlier Axe has one global owner but is absent from the
+cursor/direct champion slots. This does not distinguish a floor owner, a
+carried container or a creature possession; the strict carry assertion remains.
+This run exits 1 after 951.708 seconds. Its child is reaped, owned process group
+and temporary directory are empty, and media/binary/profile hashes are unchanged.
+Log SHA256: bd1fe8fb009205d9c1c212c295f7b18fe06c0dbf67ab09867c87c5f339291918.
+
 Full native FUSE/END remains unverified. Older Level 10 results on View1873312
 remain separate historical coverage.
 
