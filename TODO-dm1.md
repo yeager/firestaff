@@ -1,13 +1,25 @@
 ## Current native campaign verification (2026-12-13)
 
-The latest assisted original-media run uses the source-ordered English C38
-runtime. It reaches map1 (in-game Level 2), completes both original Screamer
-fights and reaches the next Gold pickup at 1:(9,3,W), tick2372, native fault0.
-The final controller guard incorrectly requires a consumed Iron-key record to
-remain unowned: a genuine Screamer food drop has already reused that record.
-Fix this as a lifetime/owner check using the actual consumption and drop
-receipts; preserve the key, food and puzzle provenance checks. Later levels
-remain unverified with this runtime.
+The latest completed assisted original-media run uses the published
+source-ordered English C38 runtime with a private campaign controller. It
+passes the consumed-Iron-record reuse check, the Gold57 Mummy frontier and
+Copper handoff, then completes the map2 Gem preparation. It reaches
+map3 Teowand at tick12539 after a real living bypass of Worm30/31 and a
+native C25 Ghost32 death. The target-owner-first controller correction passes
+that prior frontier while preserving both original Worm lifetimes. The run
+then stops at map3:(5,24,N), tick13689, native fault0, during the prisoner
+route after the original Door55 Worm group dies and its food is collected.
+The meal guard checks only the first four receipts even though five real
+Worm Rounds were produced; a bounded full-list membership/consumption check
+is being prepared. Later levels are not passed.
+
+The Gem preparation originally could not satisfy its exact HP readiness check:
+WUUF had current HP2000 with maximum999 after a native maximum change. The
+private declared current-to-existing-maximum assist now handles that case,
+without changing maxima or reviving champions. This assisted result does not
+establish normal resource balance. The private controller changes are not yet
+a published campaign implementation; later levels remain unverified with this
+runtime.
 
 An earlier live-Luck runtime passed the prisoner route and reached map4
 (in-game Level 5), then stopped waiting for Couatl42 alignment at the closed

@@ -173,11 +173,23 @@ phase expectation is a fixture error, not evidence for changing runtime damage.
 Keep scalar facing, packed member directions, host rows and source slot IDs
 distinct; use nonzero vectors and preserve real allocation history.
 
+Before deriving numeric expectations, map each table column through the
+original structure definition. For example, DM1 CREATURE_INFO BaseHealth and
+Attack are adjacent, different fields. Calculate fixed boundary cases in a
+standalone source model without calling the engine or searching seeds. If the
+model is wrong, correct it from independent source evidence, preserve the old
+failure and record exactly which expectations changed. See
+`tools/generate_dm1_c38_source_order_vectors.py` for the bounded DM1 example;
+its values are not CSB or DM2 defaults.
+
 Write a focused regression from the reference contract. Exercise the real
 producer and consumer, not a test callback returning the desired result.
 Show the old implementation fails behaviorally, preserve that log, then run
 the same case against the correction. A build failure or absent media is not
-a behavioral RED result. Keep the fixture/source hashes with both runs.
+a behavioral RED result. Keep the fixture/source hashes with both runs. When a
+new API cannot link against the old runtime, do not manufacture a mixed old/new
+control. State the source-derived coverage separately, or compare an unchanged
+API on two coherent runtimes.
 
 For an edition that uses physical event slots, test sparse slots beyond active
 count, deletion/reuse, exact free-list/heap history, source union fields,
@@ -230,15 +242,43 @@ After every meaningful waypoint, record:
 - original NPC identity, health/count, actual movement, death and drops;
 - the real door, sensor, lock, stair or transport mutation and its endpoint.
 
+Track each lifetime separately when an object-pool record is reused.
+Prove consumption or death immediately. A later check must distinguish that
+retired lifetime from a real new allocation in the same record. Accept a new
+lifetime only with observed free-before state, its actual source producer,
+saved payload, matching raw/decoded state and a unique current physical owner.
+Keep uniqueness checks and reject reuse without a recorded source producer.
+The consumed DM1 Iron key reused for a Screamer Slice exercises this case;
+CSB and DM2 need their own allocation and drop contracts.
+
 Replan after actual movement and combat. An ignored command or a failed path
 is not passage. Check source action timing, paid practice failure, mana and
 movement gates. A route bot that waits next to an enemy or repeatedly misses
 while retreating does not establish an engine balance defect. Diagnose the
 first failed transition before interpreting the later missing endpoints.
+Resolve a blocked destination from its actual square chain before using
+proximity to choose a creature response. A live group farther from the party
+can own the destination; absence of a nearby candidate does not identify a
+different creature as the blocker. Verify unique physical ownership and
+re-query after ordinary movement, combat or living disengagement.
+
+Capture the first failure with bounded, read-only diagnostics: actual phase,
+tick/RNG, backend/fault, physical event slots and relevant item/NPC/member
+owners. Keep the original assertion and failure path. Do not repair state,
+refresh a mutating hash or consume RNG while reporting it. Preserve decoded
+original-media traces locally; publish the scoped result and receipt hashes.
+A full-pool fixture must account for every genuine earlier producer. In DM1,
+F0322's pending damage also produces F0320's C12 event before a later C38;
+missing that owner tests the wrong failure phase. Verify that a fatal phase
+retains earned effects and does not advance the game clock.
 
 Keep assisted and unassisted runs separate. HP/mana/stamina test assists can
 establish later route and ending behavior, but log every intervention and do
-not call that normal resource balance. For the DM1 campaign executable,
+not call that normal resource balance. Log current and maximum values before
+assistance when diagnosing readiness. A declared current-HP-to-existing-maximum
+policy must also handle an over-maximum current value after the maximum changes;
+preserve the maximum and reject dead champions before any refill.
+For the DM1 campaign executable,
 `FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` disables the current central refills
 and guarded maximum-HP boosts. Audit reachable helpers and all other flags;
 that flag alone is not proof that no other seed/cheat branch ran. Preserve the

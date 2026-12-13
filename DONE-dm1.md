@@ -34,16 +34,28 @@ prefixes, other-edition/player Luck and physical SDL playback remain open.
 
 ## Source-ordered native campaign follow-up (2026-12-13)
 
-A local original-I34E ZIP run with the above runtime completes the initial
-Mummy, recruitment/healing and Topaz/Emerald/Iron/Solid routes and both Screamer
-fights. It stops at map1:(9,3,W), tick2372, native fault0. The final controller
-check rejects legitimate reuse of the consumed Iron-key record as a source
-Screamer food drop; this is not a native END result. Earlier later-level
-observations use older attack/RNG ordering.
+A completed local original-I34E ZIP run uses the above published runtime and
+a private campaign controller. It passes actual consumed-Iron record reuse
+as a source Screamer food drop, the Gold57 Mummy encounter and subsequent
+Copper handoff, and map2 Gem sheltered preparation at tick9056. The controller
+retains real ownership, paid input and source drop checks. Its declared
+current-HP-to-existing-maximum assist also handles an over-maximum current HP
+value without changing the maximum or reviving a champion.
 
-The declared assisted FULL profile and original ZIP hashes remain unchanged.
-The run exits1 after46.505048328 seconds; its child is reaped. Local raw-log
-SHA256 is `aedf9ac3c72ff067fdc5ec0e637ee37bfc5456adf9943ad7c7025a8cff79e87e`.
+The controller now resolves the destination's actual Worm owner before its
+proximity heuristic. The same runtime passes the living Worm31 bypass at
+tick12358, Ghost32's genuine C25 death/smoke retirement at tick12519 and the
+Teowand endpoint at tick12539; both original Worm30/31 groups remain alive.
+The west-food route also passes. The next stop is the prisoner route at
+map3:(5,24,N), tick13689, native fault0, after the Door55 Worm group's real
+death and food collection. Its meal guard only recognizes the first four
+receipts despite five actual drops; the full-list correction remains unverified.
+
+This is a verified prefix, not native END, normal resource balance or physical
+SDL coverage. The private controller is not yet published. The run exits1
+after249.459675777 seconds; its child is reaped. The declared assisted FULL
+profile and original ZIP hashes remain unchanged. Local raw-log SHA256 is
+`6a1d17aafd4e201a2e6c2d85fba6db6f21e30b97792bac33e536b7bf0cc678eb`.
 Original media and decoded traces remain local. See [open work](TODO-dm1.md).
 
 ## Saturated countdowns and PC sensor policies (2026-12-13)
