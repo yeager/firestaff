@@ -2,17 +2,16 @@
 
 The latest completed assisted original-media run uses the published
 source-ordered English C38 runtime with a private campaign controller. It
-passes the consumed-Iron-record reuse check, the Gold57 Mummy frontier and
-Copper handoff, then completes the map2 Gem preparation. It reaches
-map3 Teowand at tick12539 after a real living bypass of Worm30/31 and a
-native C25 Ghost32 death. The corrected meal ledger then passes all five real
-Worm Rounds, prisoner release, map4 and the first two map5 Iron keys. At the
-map5 return, two paid Katana contacts produce an actual partial Skeleton44
-death and its source Falchion/Shield drops; the living onward path opens.
-The latest stop is map5:(19,23,N), tick16890, native fault0, in the southern
-sidestep controller. It does not wait for the movement gate before a fresh
-input. A bounded existing-gate-wait correction with first-failure diagnostics
-is prepared but unverified. Later levels are not passed with this runtime.
+passes the corrected map3 and map4 routes, the three original map5 Iron
+locks, the clock/Solid sequence and the stairs to map7 (in-game Level8).
+The original Arena chest key is retrieved through real chest input and
+stored in another champion's genuinely empty backpack; the empty chest,
+exact key identity and restored action hands are checked. The latest stop
+is map7:(3,9,W), tick18142, native fault0, on the route to the Solid-key
+lock. The lock and later levels are not passed with this runtime. The
+controller exhausts its 512-decision Mummy22 route after Giggler21 steals
+the required Katana. A source-correct equipment recovery phase is not yet
+verified; increasing the budget would not resolve that assumption.
 
 The Gem preparation originally could not satisfy its exact HP readiness check:
 WUUF had current HP2000 with maximum999 after a native maximum change. The

@@ -1,3 +1,28 @@
+## PC34 native campaign through Arena key storage (2026-12-13)
+
+A continuous assisted original-media replay with the corrected English C38
+runtime passes all three map5 Iron locks, the real clock/Solid sequence and
+the stairs to map7 (in-game Level8). A live blocking Eye is retired by paid
+Katana actions, including a legal zero-damage miss. No creature HP, owner,
+party pose or RNG repair is used by these route corrections.
+
+The authentic Arena chest key is retrieved by ordinary chest-slot input and
+stored through the existing party inventory UI. The test checks its exact
+held Thing, unchanged payload, unique final ownership, raw/typed empty
+chest Slot and restoration of all prior action hands. The observed opener's
+backpack is full; another champion has fourteen empty backpack slots.
+Closing the actual selected inventory commits the transfer.
+
+This is a private controller result, not a published controller change or a
+complete campaign. The run exits1 at the next Solid-lock approach requirement,
+map7:(3,9,W), tick18142, native fault0. The bounded Mummy22 controller
+continues after its Katana is stolen; the final real Giggler21 Slot owns that
+weapon. No recovery or later lock pass is claimed. Actual FUSE/END, normal resources and
+default native physical-input parity remain open. The 406.963-second run
+reaps its owned child; original media, profile and executable hashes remain
+unchanged. Retained scalar receipts: ELF `4544ada8455f`, test archive
+`e9e9f1568db5`, raw log `07c2b404cfda`. Original-data logs remain local.
+
 ## PC entrance opening crop (2026-12-13)
 
 The I34E SELECTOR opening now samples the central aperture from the same
