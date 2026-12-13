@@ -52,16 +52,17 @@ static int pack_direction_for_group_pc34(int direction, int creature_count)
     return packed;
 }
 
-static void f0179_record_sound_pc34(
+static int f0179_record_sound_pc34(
     DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 *receipt,
-    int sound_index)
+    int sound_index, DM1_V1_F0179_SourceSoundSink_PC34 sink, void *owner)
 {
     if (!receipt || sound_index == DM1_SND_NONE ||
-        receipt->emitted_sound_count >= 4) return;
+        receipt->emitted_sound_count >= 4) return 1;
     receipt->emitted_sound_indices[receipt->emitted_sound_count++] = sound_index;
+    return !sink || sink(owner, sound_index);
 }
 
-int F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+int F0179_DM1_GROUP_GetCreatureAspectUpdateTimeWithSoundSink_Compat(
     struct DM1ActiveGroup_Compat *active_group,
     const struct DungeonGroup_Compat *group,
     const struct DM1CreatureInfo_Compat *creature_info,
@@ -69,7 +70,8 @@ int F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
     int is_attacking,
     uint32_t game_time,
     struct RngState_Compat *rng,
-    DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 *out_receipt)
+    DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 *out_receipt,
+    DM1_V1_F0179_SourceSoundSink_PC34 sink, void *sound_owner)
 {
     int process_group;
     int index;
@@ -118,11 +120,10 @@ int F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
                     group->creatureType == DM1_CREATURE_TYPE_ANIMATED_ARMOUR) {
                     if (f0179_random_pc34(rng, 2)) {
                         aspect ^= DM1_F0179_ASPECT_FLIP_BITMAP;
-                        /* GROUP.C:235-243 (I34): the ongoing Animated
-                         * Armour attack frame flip is also the combat sound
-                         * gate.  Keep this in the receipt until the caller
-                         * has committed the enclosing event transaction. */
-                        f0179_record_sound_pc34(out_receipt, DM1_SND_COMBAT);
+                        /* GROUP.C:235-243: source F0064 is BEFORE the
+                         * Aspect write and final deadline RANDOM2. */
+                        if (!f0179_record_sound_pc34(out_receipt, DM1_SND_COMBAT,
+                                sink, sound_owner)) return 0;
                     }
                 } else if (!(aspect & DM1_F0179_ASPECT_IS_ATTACKING) ||
                            !(graphic_info &
@@ -142,11 +143,10 @@ int F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
                 if (group->creatureType == CREATURE_TYPE_COUATL) {
                     if (f0179_random_pc34(rng, 2)) {
                         aspect ^= DM1_F0179_ASPECT_FLIP_BITMAP;
-                        /* GROUP.C:267-281 calls F0514 after this exact M005
-                         * result.  Its rest gate is runtime-owned, so carry
-                         * the resolved I34 movement id to that boundary. */
-                        f0179_record_sound_pc34(out_receipt,
-                                                 DM1_SND_MOVE_COUATL_WASP);
+                        /* GROUP.C:267-281 calls F0514/F0064 here, before
+                         * Aspect publication/deadline. Rest is caller-owned. */
+                        if (!f0179_record_sound_pc34(out_receipt,
+                                DM1_SND_MOVE_COUATL_WASP, sink, sound_owner)) return 0;
                     }
                 } else if (f0179_random_pc34(rng, 2)) {
                     aspect |= DM1_F0179_ASPECT_FLIP_BITMAP;
@@ -183,6 +183,20 @@ int F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
     out_receipt->source_line_end = 308;
     out_receipt->source_symbol = "F0179_GROUP_GetCreatureAspectUpdateTime";
     return 1;
+}
+
+
+int F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+    struct DM1ActiveGroup_Compat *active_group,
+    const struct DungeonGroup_Compat *group,
+    const struct DM1CreatureInfo_Compat *creature_info,
+    int creature_index, int is_attacking, uint32_t game_time,
+    struct RngState_Compat *rng,
+    DM1_V1_F0179_CreatureAspectUpdateReceipt_PC34 *out_receipt)
+{
+    return F0179_DM1_GROUP_GetCreatureAspectUpdateTimeWithSoundSink_Compat(
+        active_group, group, creature_info, creature_index, is_attacking,
+        game_time, rng, out_receipt, NULL, NULL);
 }
 
 int F0180_DM1_GROUP_StartWandering_Compat(

@@ -1,12 +1,17 @@
 ## Current native campaign verification (2026-12-13)
 
-The latest assisted original-media run with the English live-Luck correction
-reaches map3 (in-game Level 4), passes Teowand, Ghost32's native C25 death and
-the west-food/generated-Worm retirement checkpoint. It then stops in the
-prisoner-route controller after 256 decisions without positive damage: the
-party oscillates between two squares while the live Worm target stays beyond
-contact. Native fault0 is explicitly logged at this stop. This is a controller
-approach failure, not a completed prisoner route or an engine-fault result.
+The latest assisted original-media run uses the source-ordered English C38
+runtime. It reaches map1 (in-game Level 2), completes both original Screamer
+fights and reaches the next Gold pickup at 1:(9,3,W), tick2372, native fault0.
+The final controller guard incorrectly requires a consumed Iron-key record to
+remain unowned: a genuine Screamer food drop has already reused that record.
+Fix this as a lifetime/owner check using the actual consumption and drop
+receipts; preserve the key, food and puzzle provenance checks. Later levels
+remain unverified with this runtime.
+
+An earlier live-Luck runtime passed the prisoner route and reached map4
+(in-game Level 5), then stopped waiting for Couatl42 alignment at the closed
+grate. Those later checkpoints belong to that earlier attack/RNG ordering.
 
 An earlier runtime, before the live-Luck correction, reached map8 (in-game
 Level 9) after retiring three Ghosts, the Giggler and three blocking Mummies,
@@ -56,9 +61,13 @@ BUG0_12 stale inventory Next tails remain open. The English-policy ordinary
 F0230 live Luck snapshot, signed bounds and exact-byte writeback now have focused
 passing controls. Native cached-direction admission also has a constructed API
 regression; that does not establish a genuine full-world or campaign result.
-Player F0231 and unbound/other-edition Luck remain open, as do
-ordinary C38 actual-attack-result/aspect handling, target-before-projectile-coin
-and continuation order, complete F0230 damage/fatal prefixes and pool failures.
+Ordinary native English C38 target/attack/aspect/sound/continuation order now
+has focused passing controls, including terminal handler-error propagation.
+Player F0231 and unbound/other-edition Luck, complete F0230 damage/fatal prefixes
+and broader pool failures remain open. F0166 reclamation/capacity and a failure
+before first C48 publication are unproved. The separate public F0212
+NULL-reservation wrapper retains its older FFFF/rollback policy; the new
+source-bound creature birth does not establish parity for that wrapper.
 Do not repeat the superseded REST-wake,
 AND55 or first-descent investigations: the published assisted map2 run passes
 those boundaries, including real food collection before AND55 and original

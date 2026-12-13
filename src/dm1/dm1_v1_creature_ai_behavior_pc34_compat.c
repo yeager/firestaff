@@ -458,19 +458,21 @@ int F0822_DM1_GIGGLER_ResolveStealAttempt_Compat(
  *  Source: PROJEXPL.C F0212_PROJECTILE_Create lines 43-92.
  * ========================================================================= */
 
-int F0823_DM1_GROUP_ResolveProjectileAttack_Compat(
+static int resolve_projectile_attack_pc34(
     const struct DM1GroupBehaviorContext_Compat* ctx,
     const struct DM1ActiveGroup_Compat* activeGroup,
     int creatureIndex,
     struct RngState_Compat* rng,
-    struct DM1CreatureProjectileAttack_Compat* out)
+    struct DM1CreatureProjectileAttack_Compat* out,
+    int sourceOrdered, int selectedTargetCell)
 {
     uint32_t rngBefore;
     int attackRange;
     int targetCell;
     int energy;
 
-    if (!ctx || !activeGroup || !rng || !out) return 0;
+    if (!ctx || !activeGroup || !rng || !out ||
+        (sourceOrdered && (selectedTargetCell < 0 || selectedTargetCell > 3))) return 0;
     if (creatureIndex < 0 || creatureIndex > ctx->creatureCount) return 0;
     memset(out, 0, sizeof(*out));
     out->projectileThing = -1;
@@ -484,11 +486,10 @@ int F0823_DM1_GROUP_ResolveProjectileAttack_Compat(
         out->rngCallCount = 0;
         return 1;
     }
-    /* GROUP.C F0207 BUG0_13 has no initialized projectile Thing for these
-     * two non-retail caster types. Do not replace that absence with a made-up
-     * fireball or consume unrelated RNG state. */
-    if (ctx->creatureType == DM1_CREATURE_TYPE_LORD_ORDER ||
-        ctx->creatureType == DM1_CREATURE_TYPE_GREY_LORD) {
+    /* Preserve legacy policy. MEDIA529 explicitly includes I34E/I34M:
+     * its F0207 default initializes FIREBALL even for Order/Grey Lord. */
+    if (!sourceOrdered && (ctx->creatureType == DM1_CREATURE_TYPE_LORD_ORDER ||
+        ctx->creatureType == DM1_CREATURE_TYPE_GREY_LORD)) {
         out->rngCallCount = 0;
         return 1;
     }
@@ -498,13 +499,15 @@ int F0823_DM1_GROUP_ResolveProjectileAttack_Compat(
         return 1;
     }
 
-    if (activeGroup->cells == 0xFF) {
+    if (sourceOrdered) {
+        targetCell = selectedTargetCell;
+    } else if (activeGroup->cells == 0xFF) {
         targetCell = F0732_COMBAT_RngRandom_Compat(rng, 2);
     } else {
         targetCell = ((packed_group_cell(activeGroup->cells, creatureIndex) +
                        5 - out->direction) & 0x0002) >> 1;
     }
-    targetCell = (targetCell + out->direction) & 0x0003;
+    if (!sourceOrdered) targetCell = (targetCell + out->direction) & 0x0003;
 
     out->shouldLaunch = 1;
     out->targetCell = targetCell;
@@ -561,6 +564,28 @@ int F0823_DM1_GROUP_ResolveProjectileAttack_Compat(
     out->attack = ctx->creatureInfo.dexterity;
     out->rngCallCount = (int)(rng->seed - rngBefore);
     return 1;
+}
+
+
+int F0823_DM1_GROUP_ResolveProjectileAttack_Compat(
+    const struct DM1GroupBehaviorContext_Compat* ctx,
+    const struct DM1ActiveGroup_Compat* activeGroup, int creatureIndex,
+    struct RngState_Compat* rng, struct DM1CreatureProjectileAttack_Compat* out)
+{
+    return resolve_projectile_attack_pc34(ctx, activeGroup, creatureIndex,
+                                         rng, out, 0, -1);
+}
+
+int F0823_DM1_GROUP_ResolveProjectileAttackForSelectedCell_Compat(
+    const struct DM1GroupBehaviorContext_Compat* ctx,
+    const struct DM1ActiveGroup_Compat* activeGroup, int creatureIndex,
+    int targetCell, struct RngState_Compat* rng,
+    struct DM1CreatureProjectileAttack_Compat* out)
+{
+    /* GROUP.C F0207:1698-1710: caller already derived this cell before
+     * the close-range projectile coin. Never select it a second time. */
+    return resolve_projectile_attack_pc34(ctx, activeGroup, creatureIndex,
+                                         rng, out, 1, targetCell);
 }
 
 
@@ -2511,6 +2536,17 @@ int F0810_DM1_GROUP_DispatchBehaviorWithMovementObserver_Compat(
                             if (result->nextEventDelayTicks < 1)
                                 result->nextEventDelayTicks = 1;
                         }
+                        return 1;
+                    }
+                    if (ctx->f0193I34EProgramAdmitted == 1) {
+                        /* Admitted native English F0207 owns target-cell,
+                         * projectile/melee choice and continuation RNG. */
+                        result->actionKind = DM1_ACTION_ATTACK;
+                        result->attackIsProjectile = 0;
+                        result->newBehavior = DM1_BEHAVIOR_ATTACK;
+                        result->nextEventType = eventType;
+                        result->nextEventDelayTicks = 0;
+                        result->deferF0193Continuation = 2;
                         return 1;
                     }
                     F0823_DM1_GROUP_ResolveProjectileAttack_Compat(

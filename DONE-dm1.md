@@ -1,3 +1,51 @@
+## Native English C38 attack ordering (2026-12-13)
+
+Admitted English native attacks now select the target cell before the caster
+coin, perform F0207, pass its actual attack result into F0179, and only then
+sample the continuation delay (ReDMCSB `GROUP.C:1691-1815,2415-2423`). F0179
+requests its source sound inside the flip branch, before the Aspect write and
+final deadline draw (`GROUP.C:235-281`). The existing pure wrapper and compact
+planning behavior are preserved.
+
+The admitted creature-projectile birth follows real F0516 allocation, linking
+and F0238 publication. F0166 clears the new C14 record; its EventIndex stays
+zero until the real physical event slot is published (`DUNGEON.C:2136-2138`,
+`PROJEXPL.C:43-105`). Native C32-C41 handler failures now stop dispatch before
+the next tick instead of discarding a failed mandatory publication. Earlier
+attack, sound-request, RNG, Aspect and projectile effects remain intact.
+
+Nine cold native C37/C38 cases pass under optimized GCC and Clang, including
+no-target attacks, centered/packed Eye projectiles, a real Couatl sound request,
+a rejected sound owner and a genuinely full continuation queue. The latter
+retains real C75, C12 and C48 owners. The same GCC test object reproduces the
+old erroneous tick103/fault0 result and passes the corrected tick102/fault1
+result. Twelve focused executables pass in total, including canonical Luck,
+retained Giggler/M11 inventory, admission, I34E vectors, the pure F0179 wrapper
+and the existing legacy behavior suite (2915 checks).
+
+The independent arithmetic model uses the original CREATURE_INFO field layout;
+its earlier BaseHealth/Attack column error was corrected from `DEFS.H:1574-1585`
+and `DUNGEON.C:682-733`. It reproduces Eye energies39/29 and Order/Grey61 without
+executing the engine. Regenerate its literals with
+`python3 tools/generate_dm1_c38_source_order_vectors.py --output-dir .codex-scratch/c38-vectors`.
+The generated header is checked into `tests/`. These are constructed component
+results, not native campaign completion. Pool reclamation, earlier C48-full
+prefixes, other-edition/player Luck and physical SDL playback remain open.
+
+## Source-ordered native campaign follow-up (2026-12-13)
+
+A local original-I34E ZIP run with the above runtime completes the initial
+Mummy, recruitment/healing and Topaz/Emerald/Iron/Solid routes and both Screamer
+fights. It stops at map1:(9,3,W), tick2372, native fault0. The final controller
+check rejects legitimate reuse of the consumed Iron-key record as a source
+Screamer food drop; this is not a native END result. Earlier later-level
+observations use older attack/RNG ordering.
+
+The declared assisted FULL profile and original ZIP hashes remain unchanged.
+The run exits1 after46.505048328 seconds; its child is reaped. Local raw-log
+SHA256 is `aedf9ac3c72ff067fdc5ec0e637ee37bfc5456adf9943ad7c7025a8cff79e87e`.
+Original media and decoded traces remain local. See [open work](TODO-dm1.md).
+
 ## Saturated countdowns and PC sensor policies (2026-12-13)
 
 Authenticated C006 SET at 511 completes as a no-op without masking later producer

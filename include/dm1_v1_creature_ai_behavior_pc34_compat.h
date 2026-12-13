@@ -369,8 +369,9 @@ struct DM1GroupBehaviorContext_Compat {
     int targetChampionDexterity;
     uint32_t targetChampionOccupiedSlotMask;
     int targetChampionLuckyAttemptMask;
-    /* Borrowed authenticated English program identity; only F0193 uses
-     * this explicit defer. Zero retains all legacy F0822 behavior. */
+    /* Borrowed authenticated English F0207 program identity. Explicit
+     * native caller only: theft and ordinary attack defer their source RNG.
+     * Zero retains all legacy F0822/F0823 behavior. No layout change. */
     int f0193I34EProgramAdmitted;
 };
 
@@ -441,7 +442,8 @@ struct DM1BehaviorResult_Compat {
     uint32_t stolenSlotMask; /* all slots stolen during this attack */
     int stolenCount;
     int gigglerFleeDelayTicks;
-    /* F0207 theft -> F0179 -> continuation RANDOM2 source order. */
+    /* Deferred F0207 -> F0179 -> continuation RANDOM2: 1=F0193 theft,
+     * 2=ordinary admitted native English attack. Existing field, same ABI. */
     int deferF0193Continuation;
     int gigglerInitialStealCounter;
     int projectileThing;
@@ -848,6 +850,14 @@ int F0823_DM1_GROUP_ResolveProjectileAttack_Compat(
     const struct DM1ActiveGroup_Compat* activeGroup,
     int creatureIndex,
     struct RngState_Compat* rng,
+    struct DM1CreatureProjectileAttack_Compat* out);
+
+/* Native English owner has already selected source F0207 targetCell.
+ * This helper consumes only the later projectile-branch/type/energy draws. */
+int F0823_DM1_GROUP_ResolveProjectileAttackForSelectedCell_Compat(
+    const struct DM1GroupBehaviorContext_Compat* ctx,
+    const struct DM1ActiveGroup_Compat* activeGroup, int creatureIndex,
+    int targetCell, struct RngState_Compat* rng,
     struct DM1CreatureProjectileAttack_Compat* out);
 
 /*

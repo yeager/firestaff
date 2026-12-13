@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `DM1 English attacks`: restore target, attack-result, animation sound and
+  continuation ordering. Native handler errors now stop before the next tick
+  while retaining earlier effects. Constructed GCC/Clang controls pass; full
+  native campaign and broader pool-capacity parity remain open.
+
 - `Linux packages`: derive external ELF/GLIBC dependencies from the game and
   bundled editors, and verify the resulting DEB/RPM metadata. Source installs
   also include the shared Studio preferences module.

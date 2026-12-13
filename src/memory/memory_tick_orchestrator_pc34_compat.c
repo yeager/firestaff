@@ -693,6 +693,23 @@ static void orch_emit_f0179_sounds_compat(
     }
 }
 
+struct OrchF0179SourceSoundOwner_Compat {
+    struct GameWorld_Compat *world;
+    const struct TimelineEvent_Compat *event;
+    struct TickResult_Compat *result;
+    const DM1RuntimeContext_Compat *context;
+};
+static int orch_f0179_source_sound_sink_compat(void *owner, int sound)
+{
+    struct OrchF0179SourceSoundOwner_Compat *source = owner;
+    if (!source || !source->world || !source->event || !source->result) return 0;
+    if (sound == DM1_SND_MOVE_COUATL_WASP &&
+        (source->world->partyIsResting || source->world->lifecycle.rest.isResting)) return 1;
+    return F0064_ORCH_RequestSourceSoundWithContext_Compat(source->world, sound, 1,
+        source->event->mapIndex, source->event->mapX, source->event->mapY,
+        source->result, source->context);
+}
+
 static void orch_award_skill_experience_compat(
     struct GameWorld_Compat* world, int champion, int skill, int experience,
     int difficulty, struct TickResult_Compat* result)
@@ -6527,9 +6544,10 @@ static void orch_bind_source_first_projectile_event_f0212_compat(
  * first C48/C49 and stores F0238's physical slot in EventIndex. This helper
  * is called only inside the reservation transaction below, never as an
  * exception for an arbitrary allocated C14 with an FFFF event index. */
-static int orch_publish_native_projectile_birth_f0212_compat(
+static int orch_publish_native_projectile_birth_with_reservation_f0212_compat(
     struct GameWorld_Compat* world, int projectileIndex,
-    const struct TimelineEvent_Compat* event)
+    const struct TimelineEvent_Compat* event,
+    const DM1_C14PoolReservationPc34* reservation, unsigned short pendingIndex)
 {
     struct TimelineQueue_Compat staged, before;
     struct DM1_Event_V1 source;
@@ -6551,8 +6569,20 @@ static int orch_publish_native_projectile_birth_f0212_compat(
     owner = &world->things->projectiles[projectileIndex];
     raw = world->things->rawThingData[THING_TYPE_PROJECTILE] +
         (size_t)projectileIndex * 8u;
+    /* DUNGEON.C F0166:2136-2138 clears the ENTIRE new record before
+     * NextEND. Bind the actual post-F0516 zero, not the old free payload
+     * kept solely in the reservation snapshot for legacy rollback. */
+    if ((reservation && pendingIndex != 0) || (!reservation && pendingIndex != 0xffffu)) return 0;
+    if (reservation && (!reservation->active || !reservation->linked ||
+        reservation->things != world->things || reservation->dungeon != world->dungeon ||
+        THING_GET_TYPE(reservation->thing) != THING_TYPE_PROJECTILE ||
+        THING_GET_INDEX(reservation->thing) != projectileIndex ||
+        r_u16(reservation->raw) != THING_NONE || reservation->decoded.next != THING_NONE ||
+        reservation->mapIndex != live->mapIndex || reservation->mapX != live->mapX ||
+        reservation->mapY != live->mapY || world->pc34NativeTimelineFault ||
+        world->timeline.nowTick != world->gameTick)) return 0;
     if (!live->reserved3 || live->slotIndex != projectileIndex ||
-        owner->eventIndex != 0xffffu || r_u16(raw + 6) != 0xffffu ||
+        owner->eventIndex != pendingIndex || r_u16(raw + 6) != pendingIndex ||
         live->mapIndex < 0 || live->mapIndex > 255 ||
         live->mapX < 0 || live->mapX > 31 || live->mapY < 0 || live->mapY > 31 ||
         live->cell < 0 || live->cell > 3 ||
@@ -6568,7 +6598,8 @@ static int orch_publish_native_projectile_birth_f0212_compat(
         return 0;
     thing = (unsigned int)(THING_TYPE_PROJECTILE << 10) |
         (unsigned int)projectileIndex | ((unsigned int)live->cell << 14);
-    if ((unsigned int)event->aux1 != thing) return 0;
+    if ((unsigned int)event->aux1 != thing ||
+        (reservation && (unsigned int)reservation->thing != thing)) return 0;
     motion = (unsigned int)live->mapX | ((unsigned int)live->mapY << 5) |
         ((unsigned int)live->direction << 10) | ((unsigned int)live->stepEnergy << 12);
     memset(&source, 0, sizeof(source));
@@ -6591,12 +6622,23 @@ static int orch_publish_native_projectile_birth_f0212_compat(
      * C14 owner. No compact rebase or non-projectile admission is involved.
      * The caller owns rollback of reservation, floor link and runtime list. */
     if (!orch_plan_native_nonprojectile_c14_compat(world, &world->timeline)) {
+        /* F0238 has already published this physical owner. Its source
+         * index/queue prefix cannot be rolled back by a later host guard. */
+        if (reservation) return 0;
         world->timeline = before;
         owner->eventIndex = 0xffffu;
         raw[6] = raw[7] = 0xffu;
         return 0;
     }
     return 1;
+}
+
+static int orch_publish_native_projectile_birth_f0212_compat(
+    struct GameWorld_Compat* world, int projectileIndex,
+    const struct TimelineEvent_Compat* event)
+{
+    return orch_publish_native_projectile_birth_with_reservation_f0212_compat(
+        world, projectileIndex, event, NULL, 0xffffu);
 }
 
 /* PROJEXPL.C F0212:55-92 owns champion/creature C48 and launcher C49
@@ -20827,6 +20869,23 @@ static void orch_emit_f0207_attack_sound_compat(
              ev->mapX, ev->mapY, ev->mapIndex);
 }
 
+static int orch_request_f0207_attack_sound_with_context_compat(
+    struct GameWorld_Compat* world, const struct DungeonGroup_Compat* group,
+    const struct TimelineEvent_Compat* ev, struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* context, int useSpellFallback)
+{
+    if (!world || !group || !ev || !result) return 0;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) && context &&
+        context->f0230I34EProgramAdmitted == 1) {
+        int sound = DM1_CreatureSound_AttackIndexForType(
+            group->creatureType, useSpellFallback);
+        return F0064_ORCH_RequestSourceSoundWithContext_Compat(world, sound, 1,
+            ev->mapIndex, ev->mapX, ev->mapY, result, context);
+    }
+    orch_emit_f0207_attack_sound_compat(group, ev, result);
+    return 1;
+}
+
 struct OrchSourceChampionDamageContext_Compat {
     const struct GameWorld_Compat* world;
     int championIndex;
@@ -20960,18 +21019,50 @@ static int orch_apply_f0207_creature_attack_compat(
     struct DM1ActiveGroup_Compat* activeGroup,
     struct DM1BehaviorResult_Compat* behavior,
     struct TickResult_Compat* result,
-    const DM1RuntimeContext_Compat* runtimeContext)
+    const DM1RuntimeContext_Compat* runtimeContext, int* outIsAttacking)
 {
     int creatureIndex;
+    int sourceOrdered;
+    int sourceTargetCell = -1;
+
+    if (outIsAttacking) *outIsAttacking = 0;
 
     if (!world || !ev || !group || !ctx || !activeGroup || !behavior) return 0;
     if (behavior->actionKind != DM1_ACTION_ATTACK) return 1;
     creatureIndex = ev->aux2 - DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0;
     if (creatureIndex < 0 || creatureIndex > (int)group->count) return 1;
 
+    sourceOrdered = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+        runtimeContext && runtimeContext->f0230I34EProgramAdmitted == 1 &&
+        behavior->deferF0193Continuation == 2;
+
     /* ReDMCSB GROUP.C F0207:1691 updates G0361 at attack entry, before
      * either melee or projectile resolution (including failed attacks). */
     world->lifecycle.lastCreatureAttackTime = world->gameTick;
+
+    if (sourceOrdered) {
+        struct DM1CreatureProjectileAttack_Compat projectile;
+        /* Source target-cell selection precedes even the ranged/melee
+         * coin. ACTIVE center consumes exactly one sample, reused below. */
+        if (activeGroup->cells == DM1_SINGLE_CENTERED_CREATURE_CELL)
+            sourceTargetCell = F0732_COMBAT_RngRandom_Compat(&world->masterRng, 2);
+        else sourceTargetCell = (((activeGroup->cells >> (creatureIndex * 2)) +
+                    5 - ctx->currentGroupPrimaryDirToParty) & 2) >> 1;
+        sourceTargetCell = (sourceTargetCell + ctx->currentGroupPrimaryDirToParty) & 3;
+        if (!F0823_DM1_GROUP_ResolveProjectileAttackForSelectedCell_Compat(
+                ctx, activeGroup, creatureIndex, sourceTargetCell,
+                &world->masterRng, &projectile)) return 0;
+        behavior->attackIsProjectile = projectile.shouldLaunch;
+        if (projectile.shouldLaunch) {
+            behavior->attackTargetCell = projectile.targetCell;
+            behavior->projectileThing = projectile.projectileThing;
+            behavior->projectileKineticEnergy = projectile.kineticEnergy;
+            behavior->projectileAttack = projectile.attack;
+            behavior->projectileStepEnergy = projectile.stepEnergy;
+            behavior->projectileDirection = projectile.direction;
+            behavior->projectileUseSpellSoundFallback = projectile.useSpellSoundFallback;
+        }
+    }
 
     if (behavior->attackIsProjectile) {
         DM1_CreatureProjectileCreateRequestPc34 request;
@@ -20980,7 +21071,9 @@ static int orch_apply_f0207_creature_attack_compat(
         struct ProjectileList_Compat projectilesBefore;
         struct TimelineQueue_Compat timelineBefore;
         DM1_C14PoolReservationPc34 c14;
+        struct OrchProjectileReceiptSetPc34 receiptSet = {0};
         int slot = -1;
+        unsigned short sourcePendingIndex = 0xffffu;
 
         memset(&request, 0, sizeof(request));
         request.creatureGroupIndex = ev->aux0;
@@ -20997,36 +21090,71 @@ static int orch_apply_f0207_creature_attack_compat(
         memset(&input, 0, sizeof(input));
         memset(&firstMove, 0, sizeof(firstMove));
         if (!world->things || !world->dungeon ||
-            !dm1_v1_c14_pool_reserve_pc34(world->things, &c14)) return 0;
+            (sourceOrdered && !dm1_v1_build_creature_projectile_create_input_pc34(&request, &input))) return 0;
+        if (sourceOrdered && (world->pc34NativeTimelineFault ||
+            world->timeline.nowTick != world->gameTick || world->gameTick >= 0x00ffffffu ||
+            !orch_plan_native_nonprojectile_c14_compat(world, &world->timeline) ||
+            !orch_projectile_receipt_set_snapshot_pc34(world, &receiptSet))) return 0;
+        if (!dm1_v1_c14_pool_reserve_pc34(world->things, &c14)) {
+            orch_projectile_receipt_set_dispose_pc34(&receiptSet);
+            return 0;
+        }
+        if (sourceOrdered) {
+            int reservedIndex = THING_GET_INDEX(c14.thing);
+            const unsigned char* allocated = world->things->rawThingData[THING_TYPE_PROJECTILE] +
+                (size_t)reservedIndex * 8u;
+            sourcePendingIndex = r_u16(allocated + 6);
+            if (sourcePendingIndex != 0 || world->things->projectiles[reservedIndex].eventIndex != 0) {
+                world->pc34NativeTimelineFault = 1;
+                orch_projectile_receipt_set_dispose_pc34(&receiptSet);
+                return 0;
+            }
+        }
         projectilesBefore = world->projectiles;
         timelineBefore = world->timeline;
-        if (!dm1_v1_build_creature_projectile_create_input_pc34(&request, &input) ||
+        if ((!sourceOrdered && !dm1_v1_build_creature_projectile_create_input_pc34(&request, &input)) ||
             !F0810_PROJECTILE_Create_Compat(
                 &input, &world->projectiles, &slot, &firstMove)) {
             (void)dm1_v1_c14_pool_rollback_pc34(&c14);
+            orch_projectile_receipt_set_dispose_pc34(&receiptSet);
             return 0;
         }
         if (THING_GET_INDEX(c14.thing) != slot) {
             world->projectiles = projectilesBefore;
             (void)dm1_v1_c14_pool_rollback_pc34(&c14);
+            orch_projectile_receipt_set_dispose_pc34(&receiptSet);
             return 0;
         }
-        /* F0212 publishes C14 before F0238 inserts its C48/C49.  Use the
-         * same F0219 insertion handoff for that first receipt: in the host's
-         * ordered queue it rebases every later authenticated C14.EventIndex,
-         * rather than leaving a shifted owner behind for a later C38 sweep. */
+        if (sourceOrdered)
+            world->projectiles.entries[slot].reserved1 = input.associatedThing;
+        /* Actual source F0212 birth: capture old Next receipts before reserve,
+         * append their earned link progress, then publish C48/C49. F0219's
+         * POPPED-same-projectile rescheduler cannot authorize a C38 birth. */
         orch_bind_source_first_projectile_event_f0212_compat(&input,c14.thing,&firstMove);
         if (!dm1_v1_c14_pool_initialize_and_link_pc34(
                 &c14, world->dungeon, (unsigned short)behavior->projectileThing,
-                input.kineticEnergy, input.attack, 0xffffu,
+                input.kineticEnergy, input.attack, sourcePendingIndex,
                 input.cell, input.mapIndex, input.mapX, input.mapY) ||
-            !orch_schedule_projectile_move_f0219_compat(
-                world, slot, &firstMove)) {
+            (sourceOrdered && !orch_projectile_receipt_set_append_progress_pc34(
+                world, &receiptSet, c14.thing)) ||
+            !(sourceOrdered
+                ? orch_publish_native_projectile_birth_with_reservation_f0212_compat(
+                    world, slot, &firstMove, &c14, sourcePendingIndex)
+                : orch_schedule_projectile_move_f0219_compat(world, slot, &firstMove))) {
+            if (sourceOrdered) {
+                /* F0212 publishes C14 before fatal F0238. Keep earned
+                 * RNG and actual linked C14; do not restore a prior World. */
+                world->pc34NativeTimelineFault = 1;
+                orch_projectile_receipt_set_dispose_pc34(&receiptSet);
+                return 0;
+            }
             world->projectiles = projectilesBefore;
             world->timeline = timelineBefore;
             (void)dm1_v1_c14_pool_rollback_pc34(&c14);
+            orch_projectile_receipt_set_dispose_pc34(&receiptSet);
             return 0;
         }
+        orch_projectile_receipt_set_dispose_pc34(&receiptSet);
         {
             DM1RuntimeEventReceipt_Compat receipt;
             memset(&receipt, 0, sizeof(receipt));
@@ -21048,7 +21176,9 @@ static int orch_apply_f0207_creature_attack_compat(
             DM1_RuntimeEventReceiptPublish_Compat(world, &receipt);
         }
         emit(result, EMIT_CREATURE_ATTACK, ev->aux0, creatureIndex, slot, 1);
-        orch_emit_f0207_attack_sound_compat(group, ev, result);
+        if (!orch_request_f0207_attack_sound_with_context_compat(world, group, ev,
+                result, runtimeContext, behavior->projectileUseSpellSoundFallback)) return 0;
+        if (outIsAttacking) *outIsAttacking = 1;
         return 1;
     }
 
@@ -21111,13 +21241,15 @@ static int orch_apply_f0207_creature_attack_compat(
 
         /* GROUP.C F0207 derives the party-facing target cell before it
          * branches between ranged and melee. */
-        if (activeGroup->cells == DM1_SINGLE_CENTERED_CREATURE_CELL) {
+        if (sourceOrdered) {
+            targetCell = sourceTargetCell;
+        } else if (activeGroup->cells == DM1_SINGLE_CENTERED_CREATURE_CELL) {
             targetCell = F0732_COMBAT_RngRandom_Compat(&world->masterRng, 2);
         } else {
             targetCell = (((activeGroup->cells >> (creatureIndex * 2)) +
                            5 - ctx->currentGroupPrimaryDirToParty) & 2) >> 1;
         }
-        targetCell = (targetCell + ctx->currentGroupPrimaryDirToParty) & 3;
+        if (!sourceOrdered) targetCell = (targetCell + ctx->currentGroupPrimaryDirToParty) & 3;
 
         if (ctx->creatureInfo.attributes & DM1_ATTR_ATTACK_ANY_CHAMPION) {
             targetChampion = F0732_COMBAT_RngRandom_Compat(&world->masterRng, 4);
@@ -21151,7 +21283,9 @@ static int orch_apply_f0207_creature_attack_compat(
                  * stop before sound/F0179/continuation, as a native fatal. */
                 world->pc34NativeTimelineFault=1;return 0;
             }
-            orch_emit_f0207_attack_sound_compat(group,ev,result);
+            if (!orch_request_f0207_attack_sound_with_context_compat(world, group, ev,
+                    result, runtimeContext, 0)) return 0;
+            if (outIsAttacking) *outIsAttacking = 1;
             return 1;
         }
         memset(&attacker, 0, sizeof(attacker));
@@ -21283,7 +21417,9 @@ static int orch_apply_f0207_creature_attack_compat(
         }
         emit(result, EMIT_CREATURE_ATTACK, ev->aux0, creatureIndex,
              combat.damageApplied, 0);
-        orch_emit_f0207_attack_sound_compat(group, ev, result);
+        if (!orch_request_f0207_attack_sound_with_context_compat(world, group, ev,
+                result, runtimeContext, 0)) return 0;
+        if (outIsAttacking) *outIsAttacking = 1;
     }
     return 1;
 }
@@ -21775,6 +21911,7 @@ static int orch_handle_creature_reaction_event_compat(
     struct TickResult_Compat* result,
     const DM1RuntimeContext_Compat* runtimeContext)
 {
+    int sourceIsAttacking = 0;
     int groupIndex;
     int activeIndex;
     unsigned short sourceThing = THING_NONE;
@@ -22317,7 +22454,8 @@ static int orch_handle_creature_reaction_event_compat(
     }
 
     if (!orch_apply_f0207_creature_attack_compat(
-            world, ev, group, &ctx, &activeGroup, &behavior, result, runtimeContext)) {
+            world, ev, group, &ctx, &activeGroup, &behavior, result, runtimeContext,
+            &sourceIsAttacking)) {
         return 0;
     }
 
@@ -22331,20 +22469,31 @@ static int orch_handle_creature_reaction_event_compat(
          * attack. F0810's action distinguishes those two paths. Always
          * setting the latch here strands a living group in its first attack
          * animation and suppresses every later attack. */
-        if (!F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
+        int aspectResolved;
+        if (behavior.deferF0193Continuation) {
+            struct OrchF0179SourceSoundOwner_Compat source = {world, ev, result, runtimeContext};
+            aspectResolved = F0179_DM1_GROUP_GetCreatureAspectUpdateTimeWithSoundSink_Compat(
+                &activeGroup, group, &ctx.creatureInfo, creatureIndex, sourceIsAttacking,
+                world->gameTick, &world->masterRng, &aspectReceipt,
+                orch_f0179_source_sound_sink_compat, &source);
+        } else {
+            aspectResolved = F0179_DM1_GROUP_GetCreatureAspectUpdateTime_Compat(
                 &activeGroup, group, &ctx.creatureInfo, creatureIndex,
                 behavior.actionKind == DM1_ACTION_ATTACK,
-                world->gameTick, &world->masterRng, &aspectReceipt) ||
-            !aspectReceipt.valid) {
-            return 0;
+                world->gameTick, &world->masterRng, &aspectReceipt);
         }
-        orch_record_f0179_sounds_compat(&f0179Sounds, &aspectReceipt);
+        if (!aspectResolved || !aspectReceipt.valid) return 0;
+        /* Admitted sink requests are already consumed before the Aspect
+         * write/deadline. Never replay their diagnostic receipt indices. */
+        if (!behavior.deferF0193Continuation)
+            orch_record_f0179_sounds_compat(&f0179Sounds, &aspectReceipt);
         f0179UpdateTime = aspectReceipt.next_update_time;
     }
 
 apply_behavior:
     if(behavior.deferF0193Continuation){
-        /* GROUP.C2415-2423: actual theft and F0179 precede this sample. */
+        /* GROUP.C2415-2423: actual admitted F0207 and F0179 precede
+         * this sample (theft tag1 or ordinary native English tag2). */
         behavior.nextEventDelayTicks=DM1_NEXT_BEHAVIOR_TICKS(ctx.creatureInfo.animationTicks)+
             F0732_COMBAT_RngRandom_Compat(&world->masterRng,2);
         if(behavior.nextEventDelayTicks<1)behavior.nextEventDelayTicks=1;
@@ -24779,8 +24928,14 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                  * neither aspect family re-admits a LoS decision. */
                 if (ev.aux2 < DM1_EVENT_REACTION_DANGER_ON_SQUARE ||
                     ev.aux2 >= DM1_EVENT_UPDATE_ASPECT_GROUP) {
-                    (void)orch_handle_creature_reaction_event_compat(
-                        world, &ev, result, context);
+                    if (native) {
+                        handlerSucceeded = orch_handle_creature_reaction_event_compat(
+                            world, &ev, result, context);
+                        if (!handlerSucceeded) world->pc34NativeTimelineFault = 1;
+                    } else {
+                        (void)orch_handle_creature_reaction_event_compat(
+                            world, &ev, result, context);
+                    }
                     break;
                 }
                 memset(&losInput, 0, sizeof(losInput));

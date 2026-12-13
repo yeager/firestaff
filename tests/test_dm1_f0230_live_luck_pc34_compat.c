@@ -99,7 +99,7 @@ static int source_phase(DM1RuntimeContext_Compat* context)
     RT_CHECK(F0884_ORCH_EndSourceInputPhaseWithContext_Compat(&f.world,&result,NULL,NULL,NULL,context)==ORCH_OK);
     return 1;
 }
-static int genuine_c38(int current,int minimum,int maximum,int expected)
+static int genuine_c38(uint32_t coldSeed,int current,int minimum,int maximum,int expected)
 {
     struct TickResult_Compat result={0};DM1RuntimeContext_Compat context={0};
     struct DM1_Event_V1 source={0};struct TimelineEvent_Compat payload={0};int physical=-1,c38=0;
@@ -118,7 +118,7 @@ static int genuine_c38(int current,int minimum,int maximum,int expected)
     f.world.lifecycle.champions[0].statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_CURRENT]=(uint8_t)current;
     f.world.lifecycle.champions[0].statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_MINIMUM]=(uint8_t)minimum;
     f.world.lifecycle.champions[0].statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_MAXIMUM]=(uint8_t)maximum;
-    f.world.masterRng.seed=0;context.leaderHandThing=THING_NONE;context.f0230I34EProgramAdmitted=1;
+    f.world.masterRng.seed=coldSeed;context.leaderHandThing=THING_NONE;context.f0230I34EProgramAdmitted=1;
     RT_CHECK(F0196_DM1_GROUP_InitializeActiveGroups_Compat(&f.world));
     RT_CHECK(F0730_TIMELINE_InitNativePC34_Compat(&f.world.timeline,100,32));
     RT_CHECK(F0195_DM1_GROUP_AddAllActiveGroupsWithResult_Compat(&f.world,&result)==1);
@@ -129,11 +129,11 @@ static int genuine_c38(int current,int minimum,int maximum,int expected)
         if(source.type==38){RT_CHECK(source.map_time==DM1_MAP_TIME_MAKE(0,102)&&
             source.priority==248&&payload.aux0==0&&payload.aux1==12);++c38;}
     RT_CHECK(c38==1);
-    struct Literal model={0};for(int n=0;n<11;++n)random_literal(&model,1);
+    struct Literal model={coldSeed,0};for(int n=0;n<11;++n)random_literal(&model,1);
     RT_CHECK(model.seed==f.world.masterRng.seed);
-    /* Current ordinary port cadence has an EARLY continuation2. Keep it
-     * explicitly separate from original attack/F0179/continuation parity. */
-    random_literal(&model,2);random_literal(&model,16);random_literal(&model,2);
+    /* Original GROUP2415-2423: direction/attack-roll/centered target,
+     * then F0286 direction. Continuation is AFTER F0230 and F0179. */
+    random_literal(&model,2);random_literal(&model,16);
     random_literal(&model,2);random_literal(&model,2);
     int dex=(int)random_literal(&model,8);dex=dex<2?2:dex;
     int high=100-(int)random_literal(&model,8),low=1+(int)random_literal(&model,8);
@@ -165,16 +165,18 @@ static int genuine_c38(int current,int minimum,int maximum,int expected)
         f.world.creatureAI[0].groupCells==255&&F0729a_TIMELINE_ValidateNativePC34_Compat(&f.world.timeline));
     if(lucky){
         /* No F0230 damage work in this literal positive-Luck escape. Five
-         * F0179 samples remain; continuation coin was already accounted. */
+         * F0179 samples remain; only THEN consume continuation2. */
         random_literal(&model,2);random_literal(&model,2);random_literal(&model,1);
         random_literal(&model,2);random_literal(&model,2);
+        random_literal(&model,2); /* Source F0209 continuation, last. */
         RT_CHECK(hero->hp.current==200&&f.world.masterRng.seed==model.seed);
     } /* Non-Lucky damage suffix is not a claimed complete damage oracle. */
     return 1;
 }
 int main(void)
 {
-    if(!genuine_c38(-5,-10,50,-3)||!genuine_c38(0,0,0,0)||!genuine_c38(70,10,100,68)||
+    if(!genuine_c38(0,-5,-10,50,-5)||!genuine_c38(0,0,0,0,0)||!genuine_c38(0,70,10,100,70)||
+       !genuine_c38(UINT32_MAX,-5,-10,50,-3)||!genuine_c38(UINT32_MAX,70,10,100,68)||
        !api_bounds()||!api_positive_early_skip_and_legacy())return 1;
     puts("PASS admitted English F0230 live signed Luck and exact source bounds");return 0;
 }

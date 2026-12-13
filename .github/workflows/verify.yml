@@ -354,6 +354,12 @@ jobs:
           ctest --test-dir build --output-on-failure --no-tests=error
           -R '^m11_dm1_native_giggler_inventory_pc34_compat$'
 
+      - name: Run required C38 source order and legacy controls
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^((dm1_native_c38_source_order|dm1_v1_group_active_state)_pc34_compat|dm1_v1_creature_ai_behavior_source_lock)$'
+
       - name: Run required English F0230 live Luck
         if: matrix.full_ctest
         run: >-
