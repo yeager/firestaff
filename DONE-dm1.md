@@ -1,26 +1,32 @@
-## Current assisted native campaign reaches Level 9 D/E approach (2026-12-13)
+## Current assisted native campaign reaches Level 10 chest pickup (2026-12-13)
 
-The corrected F0188 runtime now passes a continuous original-media replay
-through generated Skeleton21 retirement, the Arena shortcut and the original
+The corrected F0188 runtime passes a continuous original-media replay through
+generated Skeleton21 retirement, the Arena shortcut and the original
 map7-to-map8 stair handoff. The source generator allocates a free C04 record;
-the private controller now authenticates the encounter by generator, type,
-ACTIVE home/history and unique ownership instead of assuming pool index18.
-All existing paid-attack and retirement assertions remain enabled.
+the private controller authenticates generator, type, ACTIVE home/history
+and unique ownership instead of assuming pool index18. Paid-attack and
+complete retirement assertions remain enabled.
 
 On map8 (in-game Level 9), native Axe combat defeats the original Ruster.
-Door133, the B fakewall, C spinner, west/north route and Door122 pass. The first
-failure is the ordinary route from D to E's floor-sensor approach at
-map8:(1,11,S), tick19963, native fault0. The chest is still at its source,
-E sensor252 is still armed and the party still owns the Green Gem; the intended
-sensor approach is not reached. Later puzzle and ending checks are not passed.
+Door133, the B fakewall, C spinner, west/north route and Door122 pass. E's
+floor sensor is reached through a fresh ordinary route to its actual square,
+rather than requiring its occupied north neighbor. The real actuator, chest
+transfer through the pit, native Level 10 descent and pickup of chest2405
+all pass. Original C001 has no arrival-direction requirement.
+
+The first stop is now opening that chest through the inventory UI at
+map9:(11,1,S), tick20119, native fault0. The private opening sequence contains
+an unjustified initial action-hand assumption; its exact failed UI substep
+was not logged. The Green Gem retrieval/return and later puzzles remain
+unverified. A global unique-owner count does not establish party possession.
 
 This is assisted, scripted original-media coverage with declared current HP,
 mana and stamina refills, not normal-balance or physical-input certification.
 The private controller is not yet a published full-campaign implementation.
-The 493.312-second run exits1 and reaps its child; executable, profile and
+The 430.381-second run exits1 and reaps its child; executable, profile and
 original-media hashes remain unchanged and temporary storage is empty.
-Scalar receipts: executable `d0c564dccbe7`, source tar `ee78cc641620`,
-raw log `44a457199365`. Original-data logs remain local.
+Scalar receipts: executable `7a7feeaf8af5`, source tar `391575889cf3`,
+raw log `2a095142ad05`. Original-data logs remain local.
 
 ## PC34 stolen-container death drops (2026-12-13)
 

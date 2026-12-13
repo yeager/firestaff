@@ -465,3 +465,15 @@ The DM1 assisted regression now observes generated Skeleton21 after the
 original Giggler21 retires. This is record reuse, not a second identity for a
 still-living Giggler. Its verified result does not certify later encounters
 or an ending.
+
+
+## Cold fixture ownership
+
+Declare each positive fixture's actual source owners before native admission.
+For example, MOUSESET.C F0069 selects an arrow for empty hand plus no leader;
+IO.C F0781:721-737 then leaves the icon-exit bound disarmed instead of
+installing a normal hand/object screen region. A test expecting that normal
+region must declare a living leader before F0196, not repair the leader after
+the event or weaken the expected region. Keep the no-leader arrow path as a
+separate negative control. Isolate a compound assertion's actual field values
+before deciding whether its failure belongs to the engine or the fixture.

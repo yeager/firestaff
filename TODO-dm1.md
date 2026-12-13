@@ -4,13 +4,16 @@ The F0188 container-stride correction passes the two-theft/paid-death
 regression and a continuous original-media prefix through actual loot
 recovery, Katana reequipment and the original Solid lock. The latest private controller authenticates the source-generated Skeleton
 encounter and passes its strict retirement, the Arena shortcut and the real
-map8 stair handoff. Native Axe/Ruster combat, Door133, B fakewall, C spinner
-and Door122 also pass in that continuous assisted original-media run.
-The first stop is now D-to-E floor-sensor approach at map8:(1,11,S), tick19963,
-native fault0. E sensor252 is still armed, the original chest has not fallen
-and the party retains the Green Gem. Diagnose the route against the source
-and walkthrough before changing gameplay. Later Level 9 puzzles and full
-native FUSE/END remain unverified; no ownership assertion is relaxed.
+map8 stair handoff. Native Axe/Ruster combat, Door133, B fakewall, C spinner,
+Door122 and E's actual direction-free floor sensor pass. The original chest
+transfer through the pit, Level 10 descent and chest2405 pickup also pass.
+The first stop is now opening that chest in the inventory at
+map9:(11,1,S), tick20119, native fault0. Correct the controller's initial
+cursor/action-hand assumption using actual UI state and original F0302;
+the exact failing UI substep is not yet isolated. Retain all chest, raw/typed
+slot, unique-owner, Gem pickup/return and later puzzle requirements. A global
+unique-owner count alone does not establish party possession. Full native
+FUSE/END and normal-resource/physical-input parity remain unverified.
 
 An earlier assisted original-media replay, before the private equipment-recovery
 controller change, used the published source-ordered English C38 runtime. It
