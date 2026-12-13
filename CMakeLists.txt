@@ -39846,7 +39846,7 @@ foreach(group_queue_case coherent-transport remove bad-raw bad-runtime priority 
     add_test(NAME dm1_v1_group_timeline_c14_${group_queue_case}_source_lock
         COMMAND test_dm1_v1_group_timeline_c14_runtime_pc34_compat ${group_queue_case})
 endforeach()
-foreach(map_transaction_case rollback success)
+foreach(map_transaction_case rollback success native)
     add_test(NAME dm1_v1_f0003_c14_${map_transaction_case}_source_lock
         COMMAND test_dm1_v1_f0003_c14_transaction_pc34_compat ${map_transaction_case})
 endforeach()

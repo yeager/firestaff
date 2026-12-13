@@ -7,14 +7,17 @@ An original-media selected-menu NEWGAME test starts the native 467-slot backend
 and makes one ordinary Hall movement without boot or resource overrides.
 
 Continuous campaign verification is still open. The typed-queue cohort passes
-all three corrected food transactions, the generated Skeleton/Arena route,
-Ruster, the original chest transfer through the pit and Level 10 chest opening.
-Its latest assisted run stops on the return toward the Ra Key: a forward
-command at map8:(11,12,N) returns accepted without the expected stair transfer
-to map7, tick20473, native fault0. The log does not yet isolate the cause;
-preserve the existing route, movement, Gem ownership and final Ra checks.
-Older View1873312 results remain historical evidence rather than coverage for
-the current View1873872 cohort.
+all three corrected food transactions, generated Skeleton/Arena, Ruster,
+chest transfer and Level 10 chest opening. The native map-handoff correction
+now passes the previously rejected return stair at ticks20473→20474 and the
+continuation returns to Level 10 with the Ra Key, defeating Snake126 while
+retaining it. Level 11 Skeleton/Cross Key, western branch and southern Door136
+routes also pass. The next assertion stops at map10:(11,30,E), tick36876,
+native fault0: the route logs a native Des Ew kill/retirement of Water
+Elemental150, but its compound pursuit/combat check still fails. The controller
+contract is under investigation. This is assisted coverage, not a
+normal-resource or full FUSE/END result. Older View1873312 results remain
+separate historical coverage.
 
 A local real-window SDL route now completes two genuine resurrections using
 source-state and actually presented candidate waits. Both candidate panels
@@ -23,7 +26,7 @@ This bounded route uses no boot/resource overrides and is not full input parity.
 
 Next checks:
 
-- Diagnose the observed stair transfer and continue toward genuine FUSE/END.
+- Continue the corrected native route toward genuine FUSE/END.
 - Extend physical input verification beyond the two-recruitment SDL route.
 - Complete PressingMouth/closed-imaginary-wall hold ownership and cursor/render
   behavior, raw keyboard coverage and full physical SDL input verification.

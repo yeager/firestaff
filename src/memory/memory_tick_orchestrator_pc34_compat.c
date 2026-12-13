@@ -18672,6 +18672,7 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
     struct GameWorld_Compat staged;
     struct DungeonThings_Compat stagedThings;
     struct DungeonGroup_Compat* stagedGroups = NULL;
+    unsigned char* stagedRawGroups = NULL;
     struct DungeonProjectile_Compat* stagedProjectiles = NULL;
     unsigned char* stagedRawProjectiles = NULL;
     struct DM1ActiveGroup_Compat activeGroups[DM1_PC34_ACTIVE_GROUP_CAPACITY];
@@ -18695,12 +18696,34 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
                             world->things->groupCount == 0)) {
         return 0;
     }
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+        world->things->groupCount > 0 &&
+        (world->things->groupCount > 1024 ||
+         world->things->groupCount != world->things->thingCounts[THING_TYPE_GROUP] ||
+         !world->things->groups ||
+         !world->things->rawThingData[THING_TYPE_GROUP])) return 0;
     if (world->things->groupCount > 0) {
         stagedGroups = (struct DungeonGroup_Compat*)malloc(
             (size_t)world->things->groupCount * sizeof(*stagedGroups));
         if (!stagedGroups) return 0;
         memcpy(stagedGroups, world->things->groups,
                (size_t)world->things->groupCount * sizeof(*stagedGroups));
+    }
+
+    /* DUNGEON.C F0159:1664-1676 reads each source Next. GROUP.C
+     * F0195:1123-1130 and live C14 owner validation must still traverse C04
+     * while F0194/F0183 writes are private. Clone raw C04 rather than hide
+     * it or relax the shared source-chain accessor. */
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+        world->things->groupCount > 0) {
+        int count = world->things->groupCount;
+        stagedRawGroups = malloc((size_t)count * 16u);
+        if (!stagedRawGroups) {
+            free(stagedGroups);
+            return 0;
+        }
+        memcpy(stagedRawGroups,world->things->rawThingData[THING_TYPE_GROUP],
+               (size_t)count * 16u);
     }
 
     /* F0195 now maintains compact C14 EventIndex while changing its
@@ -18711,7 +18734,7 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
         if (count < 0 || count > 1024 ||
             count != world->things->thingCounts[THING_TYPE_PROJECTILE] ||
             (count && !world->things->projectiles)) {
-            free(stagedGroups);
+            free(stagedRawGroups); free(stagedGroups);
             return 0;
         }
         if (count) {
@@ -18719,7 +18742,7 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
             stagedRawProjectiles = malloc((size_t)count * 8u);
             if (!stagedProjectiles || !stagedRawProjectiles) {
                 free(stagedProjectiles); free(stagedRawProjectiles);
-                free(stagedGroups);
+                free(stagedRawGroups); free(stagedGroups);
                 return 0;
             }
             memcpy(stagedProjectiles, world->things->projectiles,
@@ -18738,9 +18761,9 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
         stagedThings.projectiles = stagedProjectiles;
         stagedThings.rawThingData[THING_TYPE_PROJECTILE] = stagedRawProjectiles;
     }
-    /* F0194/F0180 may change decoded C04 fields. Defer raw publication
-     * until the entire destination admission succeeds; raw storage is shared. */
-    stagedThings.rawThingData[THING_TYPE_GROUP] = NULL;
+    /* Native raw/typed C04 now share the private ownership transaction.
+     * Preserve the compact arm's existing deferred raw-write policy. */
+    stagedThings.rawThingData[THING_TYPE_GROUP] = stagedRawGroups;
     staged.things = &stagedThings;
     memset(activeGroups, 0, sizeof(activeGroups));
     for (i = 0; i < DM1_PC34_ACTIVE_GROUP_CAPACITY; ++i) {
@@ -18753,7 +18776,7 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
         const struct CreatureAIState_Compat* ai = &world->creatureAI[i];
         if (ai->reserved0 < 0 || ai->reserved0 >= world->things->groupCount) {
             free(stagedProjectiles); free(stagedRawProjectiles);
-            free(stagedGroups);
+            free(stagedRawGroups); free(stagedGroups);
             return 0;
         }
         activeGroups[i].groupThingIndex = ai->reserved0;
@@ -18779,12 +18802,12 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
             activeGroups, DM1_PC34_ACTIVE_GROUP_CAPACITY, &activeCount,
             stagedThings.groups, stagedThings.groupCount)) {
         free(stagedProjectiles); free(stagedRawProjectiles);
-        free(stagedGroups);
+        free(stagedRawGroups); free(stagedGroups);
         return 0;
     }
     if (activeCount != 0) {
         free(stagedProjectiles); free(stagedRawProjectiles);
-        free(stagedGroups);
+        free(stagedRawGroups); free(stagedGroups);
         return 0;
     }
 
@@ -18811,7 +18834,7 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
     if (orch_f0195_add_all_active_groups_with_result_compat(
             &staged, result ? &stagedResult : NULL) < 0) {
         free(stagedProjectiles); free(stagedRawProjectiles);
-        free(stagedGroups);
+        free(stagedRawGroups); free(stagedGroups);
         return 0;
     }
 
@@ -18823,10 +18846,10 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
              * Departing owners get restored packed cells; destination
              * owners get their newly allocated stable ACTIVE source slot.
              * Never consult the old world's still-uncommitted ACTIVE rows. */
-            stagedThings.rawThingData[THING_TYPE_GROUP] =
-                world->things->rawThingData[THING_TYPE_GROUP];
             for (i = 0; i < world->things->groupCount; ++i)
                 orch_write_group_raw_for_map_pc34_compat(&staged, i);
+            memcpy(world->things->rawThingData[THING_TYPE_GROUP],stagedRawGroups,
+                   (size_t)world->things->groupCount * 16u);
         } else {
             for (i = 0; i < world->things->groupCount; ++i)
                 orch_write_raw_group_compat(world->things, i);
@@ -18839,7 +18862,7 @@ int F0003_WORLD_TransitionPartyMapWithResult_Compat(
                stagedRawProjectiles, (size_t)world->things->projectileCount * 8u);
     }
     free(stagedProjectiles); free(stagedRawProjectiles);
-    free(stagedGroups);
+    free(stagedRawGroups); free(stagedGroups);
     world->partyMapIndex = staged.partyMapIndex;
     world->party.mapIndex = staged.party.mapIndex;
     world->newPartyMapIndex = staged.newPartyMapIndex;

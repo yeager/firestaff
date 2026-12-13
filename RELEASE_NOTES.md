@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `DM1 map changes`: preserve monster chains while checking live projectiles
+  during a native map handoff. The assisted original-media run now passes the
+  previously rejected stair return and continues into Level 10 with the Ra Key.
+
 - `DM1 Original input`: preserve accepted movement and UI command order, reserved
   releases and freeze/modal ownership. Twelve focused compatibility targets pass;
   mouth/wall holds and full physical-input verification remain open.

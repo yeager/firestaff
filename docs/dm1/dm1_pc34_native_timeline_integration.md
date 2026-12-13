@@ -72,11 +72,33 @@ release through the existing Cavern, WestFood and Corn presentation loops,
 without added frames, ticks, animation budgets or item repair. The next local
 assisted replay passes all three food transactions and Cheese's existing exact
 four-frame/36-blank check. It also passes generated Skeleton/Arena, Ruster,
-chest transfer and Level 10 chest opening. It stops later at map8:(11,12,N),
-tick20473, native fault0: an accepted forward input does not establish the
-expected stair transfer to map7. This observation does not yet distinguish
-consumer, route or controller causes. Full native FUSE/END remains unverified.
-Older Level 10 results on View1873312 remain separate historical coverage.
+chest transfer and Level 10 chest opening.
+
+The subsequent map8→map7 stair rejection at tick20473 was isolated to F0181's
+native C14 commit inside F0003. The transaction hid the raw C04 pool, which
+prevented the strict raw-only Next accessor from reaching a C14 behind a C04.
+F0003 now clones bounded, count-matched native raw C04 records; staged writes
+remain private until successful admission. There is no traversal fallback,
+queue repair, extra tick or retry.
+
+The constructed regression uses F0195/F0212 and checks the C04→C14 chain,
+physical C48 source/payload identity, unchanged projectile state and destination
+ACTIVE admission. The identical test object fails on the old core and passes
+on the correction, including a malformed-count rollback control. The original
+compact success/rollback modes and twelve current input/compatibility targets
+also pass. CMake registers all three map-transaction modes in the required
+three-platform source controls; local comparison runs invoke those executable
+arguments directly, rather than claiming a new CTest-generation run.
+
+The corrected local assisted original-media continuation crosses the observed
+stair at ticks20473→20474 to map7:(3,5,N), fault0/FIFO0, returns to Level 10
+with the Ra Key and defeats Snake126 while retaining it. The Level 11
+Skeleton/Cross Key, western branch and southern Door136 routes also pass.
+The next stop is map10:(11,30,E), tick36876, fault0: native Des Ew logs
+Water Elemental150 retired, followed by a failed compound pursuit/combat
+assertion. That controller boundary is under investigation. Full native
+FUSE/END remains unverified. Older Level 10 results on View1873312 remain
+separate historical coverage.
 
 ## Saturated C006 and PC sensor policies (2026-12-13)
 

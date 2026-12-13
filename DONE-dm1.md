@@ -1,3 +1,22 @@
+## Native map handoff retains raw group chains (2026-12-13)
+
+F0003 now stages a bounded copy of native raw C04 records alongside decoded
+groups. Projectile ownership checks can still traverse C04→C14 while group
+admission is private. Invalid counts reject before copying; failure discards
+the clone and successful admission publishes the existing raw projection.
+The shared chain accessor and projectile validators remain strict.
+
+The same regression object fails on the old native handoff and passes with
+the correction, including malformed-count rollback. Existing compact success
+and rollback pass unchanged; the twelve current input/compatibility controls
+also pass against the corrected core and public CLI runtime.
+
+A local assisted original-media continuation passes map8:(11,12,N) →
+map7:(3,5,N) at ticks20473→20474, fault0 and an empty input FIFO. It returns
+to Level 10 with the unique Ra Key and defeats Snake126 while retaining it.
+It also passes the Level 11 Skeleton/Cross Key and southern Door136 routes.
+Continuous FUSE/END, normal resources and complete physical input remain open.
+
 ## English source input, freeze and real-menu NEWGAME (2026-12-13)
 
 Accepted movement and UI parents share the original FIFO, including five

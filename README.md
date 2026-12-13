@@ -43,9 +43,10 @@ game files are required; a BIOS or emulator is not.
 
 DM1 is the current priority. Original English input now preserves accepted
 commands in one queue, with focused ordering/freeze controls and a real-menu
-native NEWGAME check using original DOS 3.4 media. An earlier assisted snapshot
-reaches Level 10 chest pickup; continuous native FUSE/END, normal resources and
-full physical input, presentation and audio verification remain open.
+native NEWGAME check using original DOS 3.4 media. The current assisted run
+passes the corrected map handoff and reaches the southern Level 11 doors;
+continuous native FUSE/END, normal resources and full physical input,
+presentation and audio verification remain open.
 
 | Game | Verified scope | Main remaining work |
 |---|---|---|
