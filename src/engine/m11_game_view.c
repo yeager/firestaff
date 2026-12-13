@@ -66355,7 +66355,8 @@ static int m11_prepare_native_chaos_f0446(M11_GameViewState* state,
     unsigned char* raw;
     struct DungeonGroup_Compat* group;
     unsigned int cells, directions;
-    int index;
+    int index, nativeActive = -1;
+    unsigned int requestedDirection;
     if (!checked || THING_GET_TYPE(thing) != THING_TYPE_GROUP) return 0;
     index = THING_GET_INDEX(thing);
     if (!state->world.things->groups || index >= state->world.things->groupCount)
@@ -66369,6 +66370,35 @@ static int m11_prepare_native_chaos_f0446(M11_GameViewState* state,
         !dm1_v1_dungeon_get_group_directions_f0147_pc34(state->world.things,
             state->world.creatureAI, state->world.creatureAICount,
             state->world.partyMapIndex, mapIndex, index, &directions)) return 0;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
+        mapIndex == state->world.partyMapIndex) {
+        int owner, slot;
+        if (state->world.creatureAICount < 0 ||
+            state->world.creatureAICount > DM1_PC34_ACTIVE_GROUP_CAPACITY ||
+            state->world.pc34ActiveGroupSourceCount < 0 ||
+            state->world.pc34ActiveGroupSourceCount > DM1_PC34_ACTIVE_GROUP_CAPACITY)
+            return 0;
+        for (owner = 0; owner < state->world.creatureAICount; ++owner) {
+            if (state->world.creatureAI[owner].reserved0 == index) {
+                if (nativeActive >= 0) return 0;
+                nativeActive = owner;
+            }
+        }
+        if (nativeActive < 0 || nativeActive >= state->world.pc34ActiveGroupSourceCount ||
+            state->world.creatureAI[nativeActive].groupMapIndex != mapIndex ||
+            state->world.creatureAI[nativeActive].groupMapX != mapX ||
+            state->world.creatureAI[nativeActive].groupMapY != mapY ||
+            state->world.pc34ActiveGroupSourceSlotValid[nativeActive] != 1)
+            return 0;
+        slot = state->world.pc34ActiveGroupSourceSlot[nativeActive];
+        if (slot < 0 || slot >= DM1_PC34_ACTIVE_GROUP_CAPACITY || checked[5] != slot)
+            return 0;
+        for (owner = 0; owner < state->world.creatureAICount; ++owner) {
+            if (owner != nativeActive && state->world.pc34ActiveGroupSourceSlotValid[owner] == 1 &&
+                state->world.pc34ActiveGroupSourceSlot[owner] == slot) return 0;
+        }
+    }
+    requestedDirection = (unsigned int)((state->world.party.direction + 2) & 3);
     /* Both writers were admitted above, before changing health or overlay. */
     if (!dm1_v1_dungeon_set_group_cells_f0146_pc34(state->world.things,
             state->world.creatureAI, state->world.creatureAICount,
@@ -66376,7 +66406,13 @@ static int m11_prepare_native_chaos_f0446(M11_GameViewState* state,
         !dm1_v1_dungeon_set_group_directions_f0148_pc34(state->world.things,
             state->world.creatureAI, state->world.creatureAICount,
             state->world.partyMapIndex, mapIndex, index,
-            (unsigned int)((state->world.party.direction + 2) & 3))) return 0;
+            requestedDirection)) return 0;
+    /* DUNGEON.C F0148 assigns the entire ACTIVE.Directions byte, even
+     * for count0. AI remains its scalar projection; stored GROUP.Direction
+     * is untouched on the party map. */
+    if (nativeActive >= 0)
+        state->world.pc34ActiveGroupDirections[nativeActive] =
+            (unsigned char)requestedDirection;
     raw = state->world.things->rawThingData[THING_TYPE_GROUP] + index * 16;
     group->health[0] = 10000;
     raw[6] = (unsigned char)(10000 & 255);
@@ -66963,6 +66999,16 @@ static M11_GameInputResult m11_advance_native_f0446_pc34(
     DM1_V1_VBlankTiming_Update(&state->vblankTiming, elapsedMs);
     if (state->dm1Pc34F0446Phase == 1) return M11_GAME_INPUT_REDRAW;
     if (!state->vblankTiming.stopWaitingForInput) return M11_GAME_INPUT_IGNORED;
+    /* ENDGAME.C F0445:758 increments the same source GameTime before
+     * the next F0445/F0261. Publish its native pool clock with the regular
+     * source-End API; never retime any queued EVENT. */
+    if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
+        (state->world.timeline.nowTick != state->world.gameTick ||
+         !F0724_TIMELINE_Tick_Compat(&state->world.timeline, 1u))) {
+        state->world.pc34NativeTimelineFault = 1;
+        state->dm1Pc34F0446Phase = -1;
+        return M11_GAME_INPUT_IGNORED;
+    }
     ++state->world.gameTick;
     ++state->endgameFuseSequenceTotalUpdateTicks;
     --state->endgameFuseSequenceFrameReplayRemainingTicks;
@@ -66994,6 +67040,17 @@ static int m11_start_native_f0446_pc34(M11_GameViewState* state,
     state->world.magic.fireShieldDefense = 100;
     state->world.magic.spellShieldDefense = 100;
     state->world.magic.partyShieldDefense = 100;
+    if (F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
+        /* ENDGAME.C:811 writes the three source shield fields before
+         * F0445/F0261. Publish their lifecycle projections at that owner,
+         * before native timeline admission checks the same source values. */
+        state->world.lifecycle.status.partyFireShieldDefense =
+            (int16_t)state->world.magic.fireShieldDefense;
+        state->world.lifecycle.status.partySpellShieldDefense =
+            (int16_t)state->world.magic.spellShieldDefense;
+        state->world.lifecycle.status.partyShieldDefense =
+            (int16_t)state->world.magic.partyShieldDefense;
+    }
     state->dm1Pc34F0446Map = map;
     state->dm1Pc34F0446X = x;
     state->dm1Pc34F0446Y = y;
@@ -67072,8 +67129,8 @@ static int m11_perform_fuse_action_at(M11_GameViewState* state,
         DM1_F0225EscapeSelectionPc34 selection;
         /* PROJEXPL.C F0225:1077-1119: HNM255 above precedes the native
          * Chaos/cage queries. A malformed owner is not a trapped result. */
-        if (!DM1_F0225_ReadNativeInputPc34(state->world.dungeon,
-                state->world.things,mapIndex,mapX,mapY,&native)) return 0;
+        if (!DM1_F0225_ReadNativeInputForWorldPc34(
+                &state->world,mapIndex,mapX,mapY,&native)) return 0;
         if (native.chaosThing == THING_NONE) {
             m11_log_event(state,M11_COLOR_LIGHT_RED,
                 "T%u: %s FUSES NOTHING",(unsigned)state->world.gameTick,champName);

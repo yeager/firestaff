@@ -312,6 +312,12 @@ jobs:
           system_path="$(cygpath -u "$SYSTEMROOT")/System32"
           PATH="$system_path" "$stage/firestaff.exe" --help
 
+      - name: Run required native F0446 direction and C24 retirement
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^(m11_dm1_f0446_active_direction|dm1_native_c24_f0446_retirement)_pc34_compat$'
+
       - name: Run required native C77 C78 C79 status integration
         if: matrix.full_ctest
         run: >-

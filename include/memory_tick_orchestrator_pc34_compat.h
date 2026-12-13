@@ -386,8 +386,9 @@ struct DM1ChampionDamageEventOwnerPc34_Compat {
     struct DM1_Event_V1 sourceEvent;
     struct TimelineEvent_Compat eventPayload;
 };
-/* Only an authenticated F0261 C24 pop with GameWon can mint this owner.
- * EVENT is consumed while the C15/floor/live state intentionally survives. */
+/* owner.active: 1=actual GameWon C24 pop/live C15 remains;
+ * 2=authenticated F0446 pre-free/old EVENT remains. For kind2 consumedTick
+ * is the actual retirement tick. Record index is NOT a runtime identity. */
 struct DM1ConsumedFluxcageEventPc34_Compat {
     struct DM1MovedFluxcageTransportPc34_Compat owner;
     uint32_t consumedTick;
@@ -1006,6 +1007,8 @@ int F0212_ORCH_CreateSourceProjectile_Compat(
 /* Native F0224: return1 for created or source wall/stairs/raw-pool-full
  * no-op (outCreated=0). Failure is sticky; never a compact C24 fallback. */
 int DM1_PC34_C24HasConsumedState(const struct GameWorld_Compat* world);
+int DM1_PC34_C24RetireForF0446(struct GameWorld_Compat* world,
+    unsigned short thing,int mapIndex,int mapX,int mapY);
 int DM1_PC34_C24CreateFluxcage(struct GameWorld_Compat* world,
     int mapIndex, int mapX, int mapY, int* outCreated);
 

@@ -13,4 +13,9 @@ typedef struct {
 int DM1_F0225_ReadNativeInputPc34(const struct DungeonDatState_Compat *d,
     const struct DungeonThings_Compat *t,int map,int x,int y,
     DM1_F0225NativeInputPc34 *out);
+/* World-aware read-only entry: only native party-map C04 byte5 uses
+ * authenticated ACTIVE source-slot ownership. Legacy/off-map stay strict. */
+struct GameWorld_Compat;
+int DM1_F0225_ReadNativeInputForWorldPc34(const struct GameWorld_Compat *world,
+    int map,int x,int y,DM1_F0225NativeInputPc34 *out);
 #endif

@@ -281,6 +281,7 @@ static int orch_plan_native_nonprojectile_c14_compat(
 /* Validate the full physical pool once, then inspect occupied rows directly.
  * Functional source/payload disagreement is invalid even before it is due. */
 static int orch_consumed_fluxcage_proof_matches_pc34(const struct GameWorld_Compat*, const struct TimelineEvent_Compat*);
+static int orch_retired_c24_receipt_pc34(const struct GameWorld_Compat*, const struct TimelineEvent_Compat*, int);
 static int orch_schedule_group_reaction_checked_compat(struct GameWorld_Compat*,int,
     const struct DungeonGroup_Compat*,const struct CombatAction_Compat*,int);
 static int orch_moved_fluxcages_admissible_pc34(const struct GameWorld_Compat* world);
@@ -1324,10 +1325,19 @@ static int orch_pc34_c25_snapshot_admissible(
         if (live->reserved0 == 0 || live->sourceC15Fingerprint == 0u) {
             continue;
         }
-        if(native && world->pc34ConsumedFluxcages[i].owner.active) {
-            if(!orch_consumed_fluxcage_proof_matches_pc34(world,
-                &world->pc34ConsumedFluxcages[i].owner.eventPayload))return 0;
-            continue;
+        if(native) {
+            int consumed=-1;
+            for(int record=0;record<EXPLOSION_LIST_CAPACITY;record++)
+                if(world->pc34ConsumedFluxcages[record].owner.active==1&&
+                   world->pc34ConsumedFluxcages[record].owner.eventPayload.aux0==i){
+                    if(consumed>=0)return 0;
+                    consumed=record;
+                }
+            if(consumed>=0) {
+                if(!orch_consumed_fluxcage_proof_matches_pc34(world,
+                    &world->pc34ConsumedFluxcages[consumed].owner.eventPayload))return 0;
+                continue;
+            }
         }
         if (live->slotIndex != i || !dm1_v1_c25_owner_receipt_valid_pc34(live->sourceC25Priority)) {
             return 0;
@@ -1337,6 +1347,8 @@ static int orch_pc34_c25_snapshot_admissible(
                 &world->timeline.events[event_index];
             if (native && world->timeline.nativePool.events[event_index].type == DM1_EVENT_NONE)
                 continue;
+            if(native&&event->kind==TIMELINE_EVENT_REMOVE_FLUXCAGE&&
+               orch_retired_c24_receipt_pc34(world,event,event_index)>=0)continue;
             if (event->aux0 != i ||
                 (event->kind != TIMELINE_EVENT_EXPLOSION_ADVANCE &&
                  event->kind != TIMELINE_EVENT_REMOVE_FLUXCAGE)) {
@@ -8470,6 +8482,8 @@ static int orch_c24_find_fluxcage_thing_compat(
                 world->explosions.entries[ev->aux0].slotIndex != ev->aux0 ||
                 world->explosions.entries[ev->aux0].sourceC15Fingerprint != (uint32_t)ev->aux3 ||
                 world->explosions.entries[ev->aux0].sourceC25Priority != 0 ||
+                (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)&&
+                 (uint32_t)world->explosions.entries[ev->aux0].scheduledAtTick!=ev->fireAtTick) ||
                 world->explosions.entries[ev->aux0].centered != source->centered ||
                 world->explosions.entries[ev->aux0].attack != source->attack ||
                 (uint32_t)ev->aux3 != dm1_v1_c24_fluxcage_owner_fingerprint_pc34(raw, 4u)) {
@@ -8620,6 +8634,74 @@ static int orch_c25_event_source_bound_compat(
     return orch_c25_find_source_thing_compat(world, ev, NULL);
 }
 
+/* Kind2 is BEFORE-free F0446 retirement, not a consumed GameWon pop.
+ * It owns only its exact retained EVENT and frozen prior lifetime. */
+static int orch_retired_c24_record_pc34(const struct GameWorld_Compat* world,int record)
+{
+    const struct DM1ConsumedFluxcageEventPc34_Compat* retired;
+    const struct DM1MovedFluxcageTransportPc34_Compat* owner;
+    struct DM1_Event_V1 source;
+    struct TimelineEvent_Compat payload;
+    unsigned short thing;
+    unsigned char frozenRaw[4];
+    if(!world||record<0||record>=EXPLOSION_LIST_CAPACITY||!world->gameWon||
+       !world->dungeon||!world->dungeon->maps||!world->things)return 0;
+    retired=&world->pc34ConsumedFluxcages[record];owner=&retired->owner;
+    for(int other=0;other<EXPLOSION_LIST_CAPACITY;other++)
+        if(other!=record&&world->pc34ConsumedFluxcages[other].owner.active==2&&
+           world->pc34ConsumedFluxcages[other].owner.physicalSlot==owner->physicalSlot)return 0;
+    frozenRaw[0]=0xfe;frozenRaw[1]=0xff;
+    frozenRaw[2]=(unsigned char)(C050_EXPLOSION_FLUXCAGE|((unsigned)owner->frozenLive.centered<<7));
+    frozenRaw[3]=(unsigned char)owner->frozenLive.attack;
+    if(owner->active!=2||retired->consumedTick>world->gameTick||
+       owner->physicalSlot<0||owner->physicalSlot>=world->timeline.capacity||
+       !F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline,owner->physicalSlot,&source,&payload)||
+       !orch_projectile_source_event_equal_pc34(&source,&owner->sourceEvent)||
+       memcmp(&payload,&owner->eventPayload,sizeof(payload)))return 0;
+    thing=(unsigned short)(source.c_cell|((unsigned)source.c_effect<<8));
+    return source.type==DM1_EVENT_REMOVE_FLUXCAGE&&source.priority==0&&
+        payload.kind==TIMELINE_EVENT_REMOVE_FLUXCAGE&&payload.aux0>=0&&payload.aux0<EXPLOSION_LIST_CAPACITY&&
+        payload.aux1==C050_EXPLOSION_FLUXCAGE&&payload.aux2==thing&&payload.aux3!=0&&payload.aux4==0&&
+        THING_GET_TYPE(thing)==THING_TYPE_EXPLOSION&&THING_GET_CELL(thing)==0&&
+        (int)THING_GET_INDEX(thing)<world->things->explosionCount&&
+        (int)THING_GET_INDEX(thing)<world->things->thingCounts[THING_TYPE_EXPLOSION]&&
+        payload.mapIndex>=0&&payload.mapIndex<world->dungeon->header.mapCount&&
+        payload.mapX>=0&&payload.mapY>=0&&
+        payload.mapX<world->dungeon->maps[payload.mapIndex].width&&
+        payload.mapY<world->dungeon->maps[payload.mapIndex].height&&
+        source.map_time==DM1_MAP_TIME_MAKE(payload.mapIndex,payload.fireAtTick)&&
+        source.b_mapX==payload.mapX&&source.b_mapY==payload.mapY&&payload.cell==0&&
+        owner->frozenLive.reserved0==1&&owner->frozenLive.slotIndex==payload.aux0&&
+        owner->frozenLive.explosionType==C050_EXPLOSION_FLUXCAGE&&
+        owner->frozenLive.mapIndex==payload.mapIndex&&owner->frozenLive.mapX==payload.mapX&&
+        owner->frozenLive.mapY==payload.mapY&&owner->frozenLive.cell==payload.cell&&
+        owner->frozenLive.sourceC15Fingerprint==(uint32_t)payload.aux3&&
+        owner->frozenLive.centered>=0&&owner->frozenLive.centered<=1&&
+        owner->frozenLive.attack>=0&&owner->frozenLive.attack<=255&&
+        dm1_v1_c24_fluxcage_owner_fingerprint_pc34(frozenRaw,4u)==(uint32_t)payload.aux3&&
+        owner->frozenLive.sourceC25Priority==0&&
+        owner->floorMapIndex>=0&&owner->floorMapIndex<world->dungeon->header.mapCount&&
+        owner->floorMapX>=0&&owner->floorMapY>=0&&
+        owner->floorMapX<world->dungeon->maps[owner->floorMapIndex].width&&
+        owner->floorMapY<world->dungeon->maps[owner->floorMapIndex].height&&
+        (owner->floorThing&0x3fffu)==(thing&0x3fffu)&&
+        owner->firstTransportTick<=owner->lastTransportTick&&owner->lastTransportTick<=retired->consumedTick;
+}
+static int orch_retired_c24_receipt_pc34(const struct GameWorld_Compat* world,
+    const struct TimelineEvent_Compat* event,int physical)
+{
+    int found=-1;
+    if(!world||!event)return -1;
+    for(int i=0;i<EXPLOSION_LIST_CAPACITY;i++)
+        if(world->pc34ConsumedFluxcages[i].owner.active==2&&
+           world->pc34ConsumedFluxcages[i].owner.physicalSlot==physical&&
+           !memcmp(event,&world->pc34ConsumedFluxcages[i].owner.eventPayload,sizeof(*event))){
+            if(found>=0||!orch_retired_c24_record_pc34(world,i))return -1;
+            found=i;
+        }
+    return found;
+}
+
 /* Durable authority exists only after a preauthenticated, observed F0267
  * transport. Never discover a moved C24 by searching unrelated squares. */
 static int orch_fluxcage_proof_matches_pc34(
@@ -8634,10 +8716,20 @@ static int orch_fluxcage_proof_matches_pc34(
         event->aux0 < 0 || event->aux0 >= EXPLOSION_LIST_CAPACITY || !world->dungeon ||
         !world->dungeon->maps || !world->things || !world->things->loaded ||
         !world->things->explosions || !world->things->rawThingData[THING_TYPE_EXPLOSION]) return 0;
-    proof = consumed ? &world->pc34ConsumedFluxcages[event->aux0].owner :
-        &world->pc34MovedFluxcages[event->aux0];
+    proof = &world->pc34MovedFluxcages[event->aux0];
+    int consumedRecord=-1;
     if(consumed) {
-        uint32_t tick=world->pc34ConsumedFluxcages[event->aux0].consumedTick;
+        for(int i=0;i<EXPLOSION_LIST_CAPACITY;i++)
+            if(world->pc34ConsumedFluxcages[i].owner.active==1&&
+               !memcmp(event,&world->pc34ConsumedFluxcages[i].owner.eventPayload,sizeof(*event))){
+                if(consumedRecord>=0)return 0;
+                consumedRecord=i;
+            }
+        if(consumedRecord<0)return 0;
+        proof=&world->pc34ConsumedFluxcages[consumedRecord].owner;
+    }
+    if(consumed) {
+        uint32_t tick=world->pc34ConsumedFluxcages[consumedRecord].consumedTick;
         if(!world->gameWon || tick>world->gameTick || tick<event->fireAtTick) return 0;
         queued=proof->sourceEvent;payload=proof->eventPayload;
     }
@@ -8659,6 +8751,8 @@ static int orch_fluxcage_proof_matches_pc34(
         if(!F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline,physical,&actualEvent,&actualPayload))continue;
         const struct DM1_Event_V1* e=&actualEvent;
         unsigned short slot=(unsigned short)(e->c_cell|((unsigned)e->c_effect<<8));
+        if(e->type==DM1_EVENT_REMOVE_FLUXCAGE&&
+           orch_retired_c24_receipt_pc34(world,&actualPayload,physical)>=0)continue;
         if((e->type==DM1_EVENT_REMOVE_FLUXCAGE||e->type==DM1_EVENT_EXPLOSION)&&
             (slot&0x3fffu)==(original&0x3fffu))return 0;
     }
@@ -8716,9 +8810,12 @@ static int orch_moved_fluxcages_admissible_pc34(const struct GameWorld_Compat* w
     for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
         const struct DM1ConsumedFluxcageEventPc34_Compat* consumed=&world->pc34ConsumedFluxcages[i];
         struct DM1ConsumedFluxcageEventPc34_Compat empty={0};
-        if(consumed->owner.active) {
-            if(consumed->owner.eventPayload.aux0!=i || world->pc34MovedFluxcages[i].active ||
-                !orch_consumed_fluxcage_proof_matches_pc34(world,&consumed->owner.eventPayload))return 0;
+        if(consumed->owner.active==2) {
+            if(!orch_retired_c24_record_pc34(world,i))return 0;
+        } else if(consumed->owner.active==1) {
+            int runtime=consumed->owner.eventPayload.aux0;
+            if(runtime<0||runtime>=EXPLOSION_LIST_CAPACITY||world->pc34MovedFluxcages[runtime].active||
+                !orch_fluxcage_proof_matches_pc34(world,&consumed->owner.eventPayload,1))return 0;
         } else if(memcmp(consumed,&empty,sizeof(empty)))return 0;
         const struct DM1MovedFluxcageTransportPc34_Compat* proof = &world->pc34MovedFluxcages[i];
         if (!proof->active) {
@@ -8740,7 +8837,8 @@ static int orch_moved_fluxcages_admissible_pc34(const struct GameWorld_Compat* w
                 DM1_MAP_TIME_TIME(source.map_time) != payload.fireAtTick ||
                 source.b_mapX != payload.mapX || source.b_mapY != payload.mapY ||
                 (source.c_cell | ((unsigned)source.c_effect << 8)) != payload.aux2 ||
-                !orch_c24_event_source_bound_compat(world, &payload)) return 0;
+                (orch_retired_c24_receipt_pc34(world,&payload,physical)<0&&
+                 !orch_c24_event_source_bound_compat(world, &payload))) return 0;
         }
     }
     /* Removing a consumed receipt cannot bless its still-allocated C50
@@ -8765,6 +8863,8 @@ static int orch_moved_fluxcages_admissible_pc34(const struct GameWorld_Compat* w
                 if(!F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline,physical,&sourceValue,&ownerPayload))continue;
                 const struct DM1_Event_V1* source=&sourceValue;
                 unsigned short thing=(unsigned short)(source->c_cell|((unsigned)source->c_effect<<8));
+                if(source->type==DM1_EVENT_REMOVE_FLUXCAGE&&
+                   orch_retired_c24_receipt_pc34(world,&ownerPayload,physical)>=0)continue;
                 if((source->type==DM1_EVENT_REMOVE_FLUXCAGE||source->type==DM1_EVENT_EXPLOSION)&&
                     THING_GET_TYPE(thing)==THING_TYPE_EXPLOSION&&THING_GET_INDEX(thing)==(unsigned)index) {
                     if(source->type==DM1_EVENT_EXPLOSION&&
@@ -8773,7 +8873,7 @@ static int orch_moved_fluxcages_admissible_pc34(const struct GameWorld_Compat* w
                 }
             }
             for(int owner=0;owner<EXPLOSION_LIST_CAPACITY;owner++)
-                if(world->pc34ConsumedFluxcages[owner].owner.active&&
+                if(world->pc34ConsumedFluxcages[owner].owner.active==1&&
                     THING_GET_INDEX(world->pc34ConsumedFluxcages[owner].owner.floorThing)==(unsigned)index)++owners;
             if(owners!=1)return 0;
         }
@@ -8937,6 +9037,82 @@ int DM1_PC34_C13Census(const struct GameWorld_Compat* world)
         ++physical;
     }
     return 1;
+}
+
+/* Source F0446 F0164/NextNONE transaction. All authority is captured
+ * BEFORE unlink/free; no callbacks or new births occur inside this owner. */
+int DM1_PC34_C24RetireForF0446(struct GameWorld_Compat* world,
+    unsigned short thing,int map,int x,int y)
+{
+    struct DM1ConsumedFluxcageEventPc34_Compat receipt={0};
+    int record=-1,runtime=-1,pending=0,consumed=-1,matches=0;
+    if(!world)return 0;
+    if(!world->gameWon||world->pc34NativeTimelineFault||world->pc34NativeDispatchActive||
+       !F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)||
+       !orch_native_input_boundary_ready_pc34(world)||
+       THING_GET_TYPE(thing)!=THING_TYPE_EXPLOSION)goto fail;
+    for(int i=0;i<EXPLOSION_LIST_CAPACITY;i++) {
+        const struct DM1ConsumedFluxcageEventPc34_Compat* old=&world->pc34ConsumedFluxcages[i];
+        if(!old->owner.active&&record<0)record=i;
+        if(old->owner.active==1&&old->owner.floorThing==thing&&
+           old->owner.floorMapIndex==map&&old->owner.floorMapX==x&&old->owner.floorMapY==y){
+            if(consumed>=0||!orch_fluxcage_proof_matches_pc34(world,&old->owner.eventPayload,1))goto fail;
+            consumed=i;runtime=old->owner.eventPayload.aux0;
+        }
+    }
+    for(int first=0,physical=-1;;first=physical+1) {
+        struct DM1_Event_V1 source;struct TimelineEvent_Compat payload;
+        if(!F0732_TIMELINE_NativeNextSlot_Compat(&world->timeline,first,&physical,&source,&payload))break;
+        if(source.type!=DM1_EVENT_REMOVE_FLUXCAGE||orch_retired_c24_receipt_pc34(world,&payload,physical)>=0)continue;
+        int host=payload.aux0;
+        if(host<0||host>=EXPLOSION_LIST_CAPACITY)goto fail;
+        const struct DM1MovedFluxcageTransportPc34_Compat* moved=&world->pc34MovedFluxcages[host];
+        unsigned short actual=moved->active?moved->floorThing:(unsigned short)payload.aux2;
+        int actualMap=moved->active?moved->floorMapIndex:payload.mapIndex;
+        int actualX=moved->active?moved->floorMapX:payload.mapX;
+        int actualY=moved->active?moved->floorMapY:payload.mapY;
+        if(actual!=thing||actualMap!=map||actualX!=x||actualY!=y)continue;
+        if(pending++||consumed>=0||record<0||!orch_c24_event_source_bound_compat(world,&payload))goto fail;
+        runtime=host;
+        if(moved->active)receipt.owner=*moved;
+        else {
+            receipt.owner.physicalSlot=physical;receipt.owner.sourceEvent=source;
+            receipt.owner.eventPayload=payload;receipt.owner.frozenLive=world->explosions.entries[host];
+            receipt.owner.floorThing=thing;receipt.owner.floorMapIndex=map;
+            receipt.owner.floorMapX=x;receipt.owner.floorMapY=y;
+        }
+        receipt.owner.active=2;receipt.consumedTick=world->gameTick;
+    }
+    if(runtime<0||(!pending&&consumed<0))goto fail;
+    /* Authenticate UNIQUE actual physical owner across all loaded maps. */
+    for(int m=0;m<world->dungeon->header.mapCount;m++)
+        for(int sx=0;sx<world->dungeon->maps[m].width;sx++)
+            for(int sy=0;sy<world->dungeon->maps[m].height;sy++) {
+                unsigned short cursor=F0511_DUNGEON_GetSquareFirstThing_Compat(world->dungeon,world->things,m,sx,sy);
+                int guard=0;
+                while(cursor!=THING_ENDOFLIST) {
+                    const unsigned char* raw;
+                    if(cursor==THING_NONE||guard++>=(1<<14)||
+                       !(raw=dm1_v1_dungeon_get_thing_data_pc34(world->things,cursor))||
+                       r_u16(raw)!=orch_next_thing_compat(world->things,cursor))goto fail;
+                    if((cursor&0x3fffu)==(thing&0x3fffu)) {
+                        if(cursor!=thing||m!=map||sx!=x||sy!=y)goto fail;
+                        ++matches;
+                    }
+                    cursor=r_u16(raw);
+                }
+            }
+    if(matches!=1)goto fail;
+    if(!orch_unlink_thing_from_list_receipts_pc34(world,thing,THING_ENDOFLIST,map,x,y)||
+       !orch_set_next_thing_compat(world->things,thing,THING_NONE)||
+       !F0824_EXPLOSION_Despawn_Compat(&world->explosions,runtime))goto fail;
+    memset(&world->pc34MovedFluxcages[runtime],0,sizeof(world->pc34MovedFluxcages[runtime]));
+    if(pending)world->pc34ConsumedFluxcages[record]=receipt;
+    else memset(&world->pc34ConsumedFluxcages[consumed],0,sizeof(world->pc34ConsumedFluxcages[consumed]));
+    if(!orch_moved_fluxcages_admissible_pc34(world))goto fail;
+    return 1;
+fail:
+    world->pc34NativeTimelineFault=1;return 0;
 }
 
 static int DM1_PC34_C13Publish(struct GameWorld_Compat* world,
@@ -12692,6 +12868,8 @@ static int DM1_PC34_C13C15PoolState(const struct GameWorld_Compat* world, int* f
         while (F0732_TIMELINE_NativeNextSlot_Compat(&world->timeline, physical,
                 &physical, &source, &payload)) {
             unsigned short thing = (unsigned short)(source.c_cell | ((unsigned short)source.c_effect << 8));
+            if(source.type==DM1_EVENT_REMOVE_FLUXCAGE&&
+               orch_retired_c24_receipt_pc34(world,&payload,physical)>=0){++physical;continue;}
             if ((source.type == DM1_EVENT_EXPLOSION || source.type == DM1_EVENT_REMOVE_FLUXCAGE) &&
                 THING_GET_TYPE(thing) == THING_TYPE_EXPLOSION && THING_GET_INDEX(thing) == (unsigned)i) {
                 if (source.map_time != DM1_MAP_TIME_MAKE(payload.mapIndex, payload.fireAtTick) ||
@@ -12712,7 +12890,7 @@ static int DM1_PC34_C13C15PoolState(const struct GameWorld_Compat* world, int* f
         }
         for(int owner=0;owner<EXPLOSION_LIST_CAPACITY;owner++) {
             const struct DM1ConsumedFluxcageEventPc34_Compat* proof=&world->pc34ConsumedFluxcages[owner];
-            if(proof->owner.active && THING_GET_INDEX(proof->owner.floorThing)==(unsigned)i)++matches;
+            if(proof->owner.active==1 && THING_GET_INDEX(proof->owner.floorThing)==(unsigned)i)++matches;
         }
         if (matches != 1) return 0;
     }
@@ -16021,6 +16199,7 @@ static int orch_publish_native_thing_transport_pc34(
             struct TimelineEvent_Compat payload, currentPayload;
             if (!F0731_TIMELINE_NativeSlotLookup_Compat(&before->timeline, physical, &source, &payload) ||
                 source.type != DM1_EVENT_REMOVE_FLUXCAGE) continue;
+            if(orch_retired_c24_receipt_pc34(before,&payload,physical)>=0)continue;
             if (payload.aux0 < 0 || payload.aux0 >= EXPLOSION_LIST_CAPACITY) goto done;
             const struct DM1MovedFluxcageTransportPc34_Compat* old = &before->pc34MovedFluxcages[payload.aux0];
             if (old->active ? old->floorThing != oldThing :
@@ -16044,7 +16223,7 @@ static int orch_publish_native_thing_transport_pc34(
         }
         for(int owner=0;owner<EXPLOSION_LIST_CAPACITY;owner++) {
             const struct DM1ConsumedFluxcageEventPc34_Compat* old=&before->pc34ConsumedFluxcages[owner];
-            if(!old->owner.active || old->owner.floorThing!=oldThing)continue;
+            if(old->owner.active!=1 || old->owner.floorThing!=oldThing)continue;
             if(old->owner.transportCount==UINT32_MAX ||
                 memcmp(old,&world->pc34ConsumedFluxcages[owner],sizeof(*old)))goto done;
             struct DM1ConsumedFluxcageEventPc34_Compat* proof=&candidate->pc34ConsumedFluxcages[owner];
@@ -16070,6 +16249,7 @@ static int orch_publish_native_thing_transport_pc34(
         if (!F0731_TIMELINE_NativeSlotLookup_Compat(&candidate->timeline, physical, &source, &payload)) continue;
         if (source.type == DM1_EVENT_EXPLOSION && !orch_c25_event_source_bound_compat(candidate, &payload)) goto done;
         if (source.type == DM1_EVENT_REMOVE_FLUXCAGE &&
+            orch_retired_c24_receipt_pc34(candidate,&payload,physical)<0 &&
             !orch_c24_event_source_bound_compat(candidate, &payload)) goto done;
     }
     if (!orch_moved_fluxcages_admissible_pc34(candidate)) goto done;
@@ -16196,6 +16376,7 @@ static int orch_f0267_move_owned_thing_compat(
                     !orch_c25_event_source_bound_compat(world, &payload)) return 0;
                 owners += exact == request->thing;
             } else if (source.type == DM1_EVENT_REMOVE_FLUXCAGE) {
+                if(orch_retired_c24_receipt_pc34(world,&payload,physical)>=0)continue;
                 if (payload.aux0 < 0 || payload.aux0 >= EXPLOSION_LIST_CAPACITY) return 0;
                 const struct DM1MovedFluxcageTransportPc34_Compat* proof = &world->pc34MovedFluxcages[payload.aux0];
                 int matches = proof->active ? proof->floorThing == request->thing :
@@ -16208,7 +16389,7 @@ static int orch_f0267_move_owned_thing_compat(
         }
         for(int owner=0;owner<EXPLOSION_LIST_CAPACITY;owner++) {
             const struct DM1ConsumedFluxcageEventPc34_Compat* proof=&world->pc34ConsumedFluxcages[owner];
-            if(proof->owner.active && proof->owner.floorThing==request->thing) {
+            if(proof->owner.active==1 && proof->owner.floorThing==request->thing) {
                 if(!orch_consumed_fluxcage_proof_matches_pc34(world,&proof->owner.eventPayload))return 0;
                 ++owners;
             }
@@ -23434,7 +23615,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
     world->pc34M10ProjectileDispatchTick = world->gameTick;
     for (;;) {
         int native = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
-        int physical = -1, handlerSucceeded = 1;
+        int physical = -1, handlerSucceeded = 1, retiredC24 = -1;
         struct DM1_Event_V1 source;
         struct TimelineQueue_Compat beforePop, afterPop;
         struct DM1ProjectileEventReceiptPc34_Compat initialCurrent = {0};
@@ -23502,11 +23683,22 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                 return -1;
             }
             if(source.type==DM1_EVENT_REMOVE_FLUXCAGE) {
+                retiredC24=orch_retired_c24_receipt_pc34(world,&peek,physical);
                 if(peek.aux0<0||peek.aux0>=EXPLOSION_LIST_CAPACITY ||
-                    !orch_c24_event_source_bound_compat(world,&peek)) {
+                    (retiredC24<0&&!orch_c24_event_source_bound_compat(world,&peek))) {
                     world->pc34NativeTimelineFault=1;return -1;
                 }
-                if(world->pc34MovedFluxcages[peek.aux0].active)
+                /* A new kind1 owner needs storage BEFORE the actual pop.
+                 * Retired kind2 consumes its existing record, never a new one. */
+                if(world->gameWon&&retiredC24<0) {
+                    int freeRecord=0;
+                    for(int i=0;i<EXPLOSION_LIST_CAPACITY;i++)
+                        freeRecord|=world->pc34ConsumedFluxcages[i].owner.active==0;
+                    if(!freeRecord){world->pc34NativeTimelineFault=1;return -1;}
+                }
+                if(retiredC24>=0) {
+                    if(!world->gameWon){world->pc34NativeTimelineFault=1;return -1;}
+                } else if(world->pc34MovedFluxcages[peek.aux0].active)
                     initialC24=world->pc34MovedFluxcages[peek.aux0];
                 else {
                     initialC24.active=1;initialC24.physicalSlot=physical;
@@ -24153,10 +24345,23 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
         case TIMELINE_EVENT_REMOVE_FLUXCAGE: {
             if(native) {
                 if(world->gameWon) {
-                    struct DM1ConsumedFluxcageEventPc34_Compat* proof=&world->pc34ConsumedFluxcages[ev.aux0];
-                    proof->owner=initialC24;proof->consumedTick=world->gameTick;
-                    memset(&world->pc34MovedFluxcages[ev.aux0],0,sizeof(initialC24));
-                    handlerSucceeded=orch_consumed_fluxcage_proof_matches_pc34(world,&ev);
+                    if(retiredC24>=0) {
+                        struct DM1ConsumedFluxcageEventPc34_Compat* proof=&world->pc34ConsumedFluxcages[retiredC24];
+                        handlerSucceeded=proof->owner.active==2&&proof->owner.physicalSlot==physical&&
+                            orch_projectile_source_event_equal_pc34(&source,&proof->owner.sourceEvent)&&
+                            !memcmp(&ev,&proof->owner.eventPayload,sizeof(ev));
+                        if(handlerSucceeded)memset(proof,0,sizeof(*proof));
+                        /* Original GameWon C24 body never touches reused C15/live. */
+                    } else {
+                        int record=-1;
+                        for(int i=0;i<EXPLOSION_LIST_CAPACITY;i++)
+                            if(!world->pc34ConsumedFluxcages[i].owner.active){record=i;break;}
+                        if(record<0){handlerSucceeded=0;world->pc34NativeTimelineFault=1;break;}
+                        struct DM1ConsumedFluxcageEventPc34_Compat* proof=&world->pc34ConsumedFluxcages[record];
+                        proof->owner=initialC24;proof->consumedTick=world->gameTick;
+                        memset(&world->pc34MovedFluxcages[ev.aux0],0,sizeof(initialC24));
+                        handlerSucceeded=orch_fluxcage_proof_matches_pc34(world,&ev,1);
+                    }
                 } else {
                     handlerSucceeded=orch_unlink_thing_from_square_compat(world,ev.mapIndex,
                         ev.mapX,ev.mapY,initialC24.floorThing) &&

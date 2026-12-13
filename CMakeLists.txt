@@ -67669,3 +67669,19 @@ if(BUILD_TESTING AND NOT TARGET test_dm1_native_wall_ignored_noop_pc34_compat)
     set_tests_properties(dm1_native_wall_ignored_noop_pc34_compat PROPERTIES
         TIMEOUT 30 LABELS "dm1;pc34;native;timeline;wall;source-runtime;synthetic")
 endif()
+
+# Constructed native ending-owner regressions; no original-media END claim.
+if(BUILD_TESTING AND TARGET firestaff_m11)
+    foreach(case IN ITEMS m11_dm1_f0446_active_direction dm1_native_c24_f0446_retirement)
+        add_executable(test_${case}_pc34_compat tests/test_${case}_pc34_compat.c)
+        target_link_libraries(test_${case}_pc34_compat PRIVATE firestaff_m11 firestaff_m12)
+        target_include_directories(test_${case}_pc34_compat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+        if(NOT MSVC)
+            target_compile_options(test_${case}_pc34_compat PRIVATE -Wall -Wextra -Werror)
+        endif()
+        add_test(NAME ${case}_pc34_compat COMMAND test_${case}_pc34_compat)
+        set_tests_properties(${case}_pc34_compat PROPERTIES TIMEOUT 60
+            ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+            LABELS "dm1;pc34;native;ending;synthetic")
+    endforeach()
+endif()

@@ -1,3 +1,16 @@
+## Native FUSE/PIT and C24 lifetime ownership (2026-12-13)
+
+World-aware FUSE reads authenticated native ACTIVE ownership. F0446 publishes
+packed directions, scalar facing, shield mirrors and the source clock together.
+Cage cleanup authenticates the allocated lifetime before freeing it and retains
+its exact pending C24 physical identity until the real GameWon pop. A reused
+C15/runtime row has independent current ownership; the old pop preserves it.
+
+Constructed FUSE/PIT, five retirement/reuse/transport/capacity cases and the
+existing C24 regression pass. Retained test objects were relinked against the
+final runtime. World/View/Context layouts are unchanged. This does not certify
+original-media END completion or unrestricted receipt capacity.
+
 ## Native ignored wall C06 signals (2026-12-13)
 
 Validated disabled/other-cell F0248 chains now complete without a native fault.

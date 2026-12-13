@@ -1,26 +1,20 @@
-## Current native campaign verification (2026-12-12)
+## Current native campaign verification (2026-12-13)
 
-The published map2 result was recorded on c538, before surviving player attacks
-started producing their source C31 reactions. Preserve it as snapshot evidence.
-The current unpublished full assisted profile activates HP support after the
-original first/second recruitment assertions. It clears Mummy, WUUF/Vi,
-Topaz/Emerald/Iron and the three-pad puzzle, then stops at tick2740 when one
-Screamer dies in a four-member group. All three champions remain alive.
+The latest continuous original-media assisted run passes map1 and map2 and
+reaches map3 at tick13059 without a native timeline fault. Its controller
+incorrectly required two separate single-Worm death boundaries; the next
+run accepts source-valid simultaneous deaths while retaining actual HP,
+allocation, drop ownership and retirement checks. This is assisted coverage,
+with explicitly enabled current HP/mana/stamina support, not normal-resource
+completion.
 
-A short real-input component reproduces typed formation B1-to-2D while ACTIVE
-retains B1; the actual next C31 is popped and faults at tick109. Source F0190
-publication is corrected and passes middle/LAST partial-death controls plus
-the two existing survivor/freeze cases. The related core native direction corrections now pass three projectile,
-door and TP cases plus thirteen retained controls. A new original-media full
-assisted run passes all map1 stages and map2 chest/Matrix Gold/first lock,
-then passes the source-corrected free-C14 ownership checks and additional
-Cavern fights before a native fault at tick10807, map2 (20,17,N), with all
-three champions alive. A disabled-generator C05 no-op reproduces the failure
-in a short component; its correction passes the same object and both retained
-C65 cases. Revalidate the continuous original-media route after that correction.
-Keep source ownership, real item/puzzle checks and unused HP lanes intact.
-M11's two legacy F0147 consumers still need native packed-direction reads;
-separate sparse-slot and mixed-turn controls remain open.
+Constructed native FUSE/PIT and five C24 retirement/reuse cases pass on the
+same coherent runtime, together with the existing C24 regression. A fresh
+continuous campaign through actual FUSE/END remains required. Default native
+startup, normal-resource completion, save/audio/visual and other-edition
+parity remain open. The 32-record post-win receipt history is bounded and does
+not establish arbitrary retire/rebirth capacity parity. M11's remaining
+packed-direction consumers and sparse/mixed-direction controls remain open.
 
 Native C77/C78/C79 shield/footprints publication and expiry pass nine
 constructed cases, including payment, WORD/byte wrap and full-queue prefixes.

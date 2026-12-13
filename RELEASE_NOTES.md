@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- `DM1 native FUSE`: authenticate ACTIVE ownership and publish F0446 direction,
+  shield and clock projections. Preserve pending cage expiry identities through
+  cleanup and row reuse. Focused FUSE/PIT and lifetime regressions pass; continuous
+  native END and unrestricted post-win history capacity remain open.
+
 - `DM1 native creature directions`: keep packed member directions and scalar
   AI facing coherent through startup, partial projectile/door deaths and
   teleporters. Three new plus thirteen retained controls pass.

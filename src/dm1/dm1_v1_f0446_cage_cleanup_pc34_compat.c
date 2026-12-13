@@ -73,12 +73,20 @@ int dm1_v1_f0446_remove_cages_pc34(struct GameWorld_Compat *world,
     }
     for(int n=0;n<count;n++){
         int square=squareOf[n],index=THING_GET_INDEX(cages[n]);
+        if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+            if(!DM1_PC34_C24RetireForF0446(world,cages[n],mapIndex,xs[square],ys[square]))return 0;
+            continue;
+        }
         if(!F0515_DUNGEON_UnlinkThingFromList_Compat(d,t,cages[n],THING_ENDOFLIST,
                 mapIndex,xs[square],ys[square]))return 0;
         unsigned char *raw=t->rawThingData[THING_TYPE_EXPLOSION]+4u*(unsigned)index;
         /* F0164/F0515 set END; original F0446 then changes ONLY Next. */
         raw[0]=raw[1]=0xffu;t->explosions[index].next=THING_NONE;
     }
+    /* Native retirement already despawned its exact authenticated owner.
+     * BUG0_23 may leave another cage's runtime at these old coordinates
+     * while its actual floor owner is elsewhere. Never clear that lifetime. */
+    if(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))return 1;
     for(int i=0;i<EXPLOSION_LIST_CAPACITY;i++){
         const struct ExplosionInstance_Compat *live=world->explosions.entries+i;
         if(!live->reserved0||live->explosionType!=C050_EXPLOSION_FLUXCAGE||live->mapIndex!=mapIndex)continue;
@@ -86,6 +94,6 @@ int dm1_v1_f0446_remove_cages_pc34(struct GameWorld_Compat *world,
             (void)F0824_EXPLOSION_Despawn_Compat(&world->explosions,i);break;
         }
     }
-    /* No timeline/C14 access: queued C24, event order and indices survive. */
+    /* Native retirement retains queued C24 and C14 identities; legacy unchanged. */
     return 1;
 }

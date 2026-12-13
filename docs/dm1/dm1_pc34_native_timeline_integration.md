@@ -5,6 +5,32 @@ authenticated English I34E startup uses the physical native queue; bounded
 original-media map2 evidence and constructed components are recorded below.
 Full native campaign and default-startup integration remain open.
 
+## Native FUSE/PIT and retired C24 identities (2026-12-13)
+
+The World-aware F0225 reader authenticates the native ACTIVE source slot rather
+than confusing that slot with compact formation bytes. F0446 publishes the full
+requested packed direction, scalar AI projection and three shield mirrors.
+F0445 advances the native pool clock through the existing source-End tick API;
+queued EVENT deadlines remain unchanged.
+
+Original ENDGAME.C F0446:859-875 frees a cage without deleting its pending C24.
+The host now captures the exact old lifetime and physical EVENT slot before
+unlink/free. Actual GameWon C24 consumption retires that history independently
+of any new C15/runtime owner. Current transport and historical ownership remain
+separate, including original BUG0_23's unchanged C24 location. Capacity failure
+rejects before a destructive pop; the 32-record history never evicts receipts.
+
+The retained constructed FUSE/PIT object passes. Five unchanged protocol cases
+pass: reuse/move/old-pop isolation; 32 identical-payload histories at distinct
+physical slots; pre-pop capacity rejection; malformed ownership rejection; and
+cleanup preserving an unrelated moved cage. The existing native C24 regression
+also passes. The prior final transport census rejected valid history; its
+single-condition correction passes the same protocol object. Retained archives
+were reused with only the changed runtime members replaced. No new sanitizer
+or full production build is claimed. World147112, Context56 and View1873280
+remain unchanged. Continuous original-media END and unrestricted receipt
+capacity parity remain open.
+
 ## Ignored wall signals (2026-12-13)
 
 Native F0248 accepts a validated wall signal when its whole Thing chain has
