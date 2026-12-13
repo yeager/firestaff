@@ -442,3 +442,26 @@ check, then test a new route milestone. Batch equivalent sparse-slot and union
 reader corrections after source review. Do not repeatedly replay unchanged
 prefixes or optimize a combat controller when assists can isolate traversal.
 Renew full-ending claims only with a continuous run of the final source cohort.
+
+
+## Reusable creature records
+
+Do not treat an observed creature pool index as a permanent encounter ID.
+PC34 GROUP.C F0185:512-546 uses DUNGEON.C F0166:2115-2136 to allocate a
+currently free C04 record. GROUP.C F0183:436-438 initializes ACTIVE home and
+history. A later encounter can therefore occupy a record that belonged to a
+retired creature earlier in the same continuous run.
+
+Authenticate the original generator and current encounter identity before
+acting: current type, ACTIVE home/history, raw/typed agreement and exactly
+one live owner. Require a unique match; zero or multiple matches are a
+reported failure, not permission to choose the nearest creature or skip the
+assertion. Preserve ordinary approach, paid attack and complete retirement
+checks. Keep any explicitly deferred unreachable optional encounter separate
+from required route completion. Derive the equivalent allocator and lifetime
+contract from each other engine's own source before applying this procedure.
+
+The DM1 assisted regression now observes generated Skeleton21 after the
+original Giggler21 retires. This is record reuse, not a second identity for a
+still-living Giggler. Its verified result does not certify later encounters
+or an ending.
