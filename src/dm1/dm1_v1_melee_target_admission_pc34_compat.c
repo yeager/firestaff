@@ -51,7 +51,11 @@ static int dm1_v1_melee_target_admit_raw_arm_pc34(
         input->event->mapIndex != input->partyMapIndex ||
         input->activeGroup->groupThingIndex != input->groupIndex ||
         input->activeGroup->cells != input->group->cells ||
-        (input->activeGroup->directions & 3) != (input->group->direction & 3)) {
+        /* DUNGEON.C F0147/F0148:1296-1336: current-map ACTIVE
+         * directions may differ from the separately cached C04.Direction.
+         * Its independent raw/typed mirror is still checked below. */
+        (!nativeArm && (input->activeGroup->directions & 3) !=
+                       (input->group->direction & 3))) {
         return 1;
     }
 

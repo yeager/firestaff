@@ -354,6 +354,18 @@ jobs:
           ctest --test-dir build --output-on-failure --no-tests=error
           -R '^m11_dm1_native_giggler_inventory_pc34_compat$'
 
+      - name: Run required English F0230 live Luck
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^dm1_f0230_live_luck_pc34_compat$'
+
+      - name: Run required native melee direction admission
+        if: matrix.full_ctest
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^dm1_v1_melee_target_admission_pc34_compat$'
+
       - name: Run required native moving ATTACK fear order and boundaries
         if: matrix.full_ctest
         run: >-

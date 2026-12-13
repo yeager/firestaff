@@ -222,6 +222,16 @@ is collected before crossing AND55, preserving the later Slice-owner check.
 
 ## English I34E F0311 creature hit gate (2026-12-12)
 
+The English-policy F0230 path also reads live signed Luck after PARRY, uses
+exact source bounds and writes the resulting byte without the F0231 clamp.
+A genuine C37/C38 baseline stored2 instead of required -3 (`0xFD`). The correction
+passes three genuine signed/zero/positive C38 cases and nine API controls under
+optimized GCC and Clang. Existing F0193 headless cases pass on both compilers,
+and both M11 inventory cases and the old I34E reference vectors also pass.
+For this Luck component only two M10 members changed; its other 14 archives
+remain immutable. This is
+focused component evidence, not a campaign or complete damage/failure-order result.
+
 Authenticated English DOS creature melee now uses actual post-PARRY Dexterity,
 load and source F0309 maximum load. F0311 consumes base/upper/lower RANDOM8
 before threshold RANDOM32; the comparison uses unsigned WORD operands.
@@ -306,12 +316,21 @@ This establishes the bounded AND transition, not full native campaign parity.
 
 ## Native creature melee admission and REST wake
 
+The native admission API now accepts current ACTIVE directions independently
+of cached C04.Direction, as original F0147/F0148 require. Raw/typed cached
+Direction, owner and other metadata checks remain; the compact arm is unchanged.
+GCC and Clang baseline objects each fail the one valid cached-East/ACTIVE-South
+control and pass it with the correction; negative/legacy controls stay unchanged.
+On the final combined Luck/admission archive, seven same-object controls pass:
+admission, Luck and F0193 headless on both compilers, plus the two-case M11 UI
+executable. No ABI change or genuine full-world admission run is claimed.
+
 The authenticated English native Giggler branch now follows original F0193
 rather than generic F0230 damage. Five genuine F0195/C37/C38 controls pass exact
 RNG, signed Luck FD/FF, hand/Slot/raw ownership, AI state and F0208 continuation,
 including both mandatory-service failure prefixes. Two actual M11 input cases
 pass torch/menu and chest/inventory effects with exact load and Luck9/10.
-All 15 focused executables pass on the coherent ABI64 runtime, including the
+The earlier F0193 ABI64 build passed 15 focused executables, including the
 13 other selected regressions recompiled for that ABI. These are constructed
 component/UI results, not original-media campaign, normal-resource or physical
 SDL completion. Other editions and original BUG0_12 stale Next tails remain open.

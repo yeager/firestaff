@@ -1,5 +1,14 @@
 # Firestaff v3.0.429
 
+## Unreleased
+
+- `DM1 native melee admission`: accept live ACTIVE directions separately from
+  cached GROUP.Direction while retaining raw/typed checks. Constructed GCC/Clang
+  controls pass; the compact admission contract is unchanged.
+- `DM1 English melee`: use live signed Luck after PARRY and exact source bounds
+  and byte writeback. Three genuine C38 cases and nine API controls pass under
+  GCC/Clang; other-edition/player F0231 Luck and full damage parity remain open.
+
 ## User-facing changes
 
 - `DM1 English Giggler`: restore source theft with live Luck, immediate hand

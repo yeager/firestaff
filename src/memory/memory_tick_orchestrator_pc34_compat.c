@@ -21184,8 +21184,22 @@ static int orch_apply_f0207_creature_attack_compat(
         if (!orch_build_defender_champion_snapshot_compat(
                 world, targetChampion, attacker.attackType, &defender)) return 0;
         int meleeResolved;
-        if (runtimeContext && runtimeContext->f0230I34EProgramAdmitted == 1 &&
-            group->creatureType != DM1_CREATURE_TYPE_GIGGLER) {
+        /* Preserve the existing backend-independent English admission.
+         * F0304/PARRY has completed: read the actual current source bytes. */
+        int sourceI34E=runtimeContext&&runtimeContext->f0230I34EProgramAdmitted==1&&
+            group->creatureType!=DM1_CREATURE_TYPE_GIGGLER;
+        if (sourceI34E) {
+            /* CHAMPION.C F0308:1123-1155/MEDIA722 reads signed char
+             * CURRENT/MIN/MAX; never a source-independent zero snapshot. */
+            const uint8_t* liveLuck=world->lifecycle.champions[targetChampion]
+                .statistics[LIFECYCLE_STAT_LUCK];
+            unsigned current=liveLuck[LIFECYCLE_STAT_CURRENT];
+            unsigned minimum=liveLuck[LIFECYCLE_STAT_MINIMUM];
+            unsigned maximum=liveLuck[LIFECYCLE_STAT_MAXIMUM];
+            defender.statisticLuck=current<128u?(int)current:(int)current-256;
+            defender.statisticLuckMin=minimum<128u?(int)minimum:(int)minimum-256;
+            defender.statisticLuckMax=maximum<128u?(int)maximum:(int)maximum-256;
+            defender.useLegacyF0308LuckRange=0;
             DM1F0230DexteritySourceInputPc34_Compat dexteritySource = {0};
             /* F0230's live PARRY award precedes F0311: use the actual
              * post-award champion values, feet icon and F0309 policy. */
@@ -21213,7 +21227,12 @@ static int orch_apply_f0207_creature_attack_compat(
         if (!meleeResolved) return 0;
         /* Preserve the earlier source wake independently of hit/damage. */
         combat.wakeFromRest |= wasResting;
-        orch_writeback_cmd_attack_luck_compat(world, targetChampion, &defender);
+        if(sourceI34E){
+            /* F0308 stores the signed-char bit pattern, including negatives;
+             * the unrelated F0231 compatibility clamp remains elsewhere. */
+            world->lifecycle.champions[targetChampion]
+                .statistics[LIFECYCLE_STAT_LUCK][LIFECYCLE_STAT_CURRENT]=(uint8_t)defender.statisticLuck;
+        }else orch_writeback_cmd_attack_luck_compat(world,targetChampion,&defender);
         if (combat.wakeFromRest) {
             world->partyIsResting = 0;
             world->lifecycle.rest.isResting = 0;

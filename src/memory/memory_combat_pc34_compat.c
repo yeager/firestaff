@@ -1065,28 +1065,40 @@ int F0311_COMBAT_GetDexterityForI34ESource_Compat(
 {
     return combat_f0311_dexterity_i34e(source,rng,outDexterity);
 }
+/* Exact source primitive with an optional receipt of ACTUAL RNG calls.
+ * Exported F0193 ABI below retains the same inputs/output and source order. */
+static int combat_f0308_i34e_counted(
+    struct CombatantChampionSnapshot_Compat* champion,
+    struct RngState_Compat* rng,int percentage,int* outLucky,int* outCalls)
+{
+    int lucky,current,value,calls=0;
+    if(outCalls)*outCalls=0;
+    if(!champion||!rng||!outLucky||champion->useLegacyF0308LuckRange||
+       percentage<0||percentage>100)return 0;
+    ++calls;
+    if(F0732_COMBAT_RngRandom_Compat(rng,2)){
+        ++calls;
+        if(F0732_COMBAT_RngRandom_Compat(rng,100)>percentage){
+            *outLucky=1;if(outCalls)*outCalls=calls;return 1;
+        }
+    }
+    current=champion->statisticLuck;lucky=0;
+    if(current>0){
+        ++calls;
+        lucky=F0732_COMBAT_RngRandom_Compat(rng,((unsigned char)current)<<1)>percentage;
+    }
+    value=current+(lucky?-2:2);
+    /* CHAMPION.C F0308:1153; BASE.C F0026:1661-1673 lower-FIRST. */
+    value=value<champion->statisticLuckMin?champion->statisticLuckMin:
+        value>champion->statisticLuckMax?champion->statisticLuckMax:value;
+    champion->statisticLuck=value;
+    *outLucky=lucky;if(outCalls)*outCalls=calls;return 1;
+}
 int F0308_COMBAT_IsChampionLuckyForI34ESource_Compat(
     struct CombatantChampionSnapshot_Compat* champion,
     struct RngState_Compat* rng,int percentage,int* outLucky)
 {
-    int lucky,current,value;
-    if(!champion||!rng||!outLucky||champion->useLegacyF0308LuckRange||
-       percentage<0||percentage>100)return 0;
-    /* CHAMPION.C F0308:1140-1154, MEDIA722. Do NOT delegate to the
-     * historical generic helper's conditional min/max and unsigned clamp:
-     * source signed-char bounds include zero and negative values. */
-    if(F0732_COMBAT_RngRandom_Compat(rng,2)&&
-       F0732_COMBAT_RngRandom_Compat(rng,100)>percentage){
-        *outLucky=1;return 1; /* No source Luck assignment on this arm. */
-    }
-    current=champion->statisticLuck;
-    lucky=current>0&&F0732_COMBAT_RngRandom_Compat(rng,((unsigned char)current)<<1)>percentage;
-    value=current+(lucky?-2:2);
-    /* BASE.C F0026:1661-1673 is lower-FIRST, including min>max. */
-    value=value<champion->statisticLuckMin?champion->statisticLuckMin:
-        value>champion->statisticLuckMax?champion->statisticLuckMax:value;
-    champion->statisticLuck=value;
-    *outLucky=lucky;return 1;
+    return combat_f0308_i34e_counted(champion,rng,percentage,outLucky,NULL);
 }
 
 static int combat_resolve_creature_melee(
@@ -1174,9 +1186,14 @@ static int combat_resolve_creature_melee(
         }
         if (dexFails) {
             luckyRngCalls = 0;
-            defenderEscapes = combat_champion_is_lucky(
-                defender, rng, 60,
-                &luckyRngCalls);
+            if(dexteritySource){
+                if(!combat_f0308_i34e_counted(defender,rng,60,
+                        &defenderEscapes,&luckyRngCalls))return 0;
+            }else{
+                defenderEscapes = combat_champion_is_lucky(
+                    defender, rng, 60,
+                    &luckyRngCalls);
+            }
             out->rngCallCount += luckyRngCalls;
             shouldAttemptDamage = !defenderEscapes;
         }

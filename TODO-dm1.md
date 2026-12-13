@@ -1,17 +1,26 @@
 ## Current native campaign verification (2026-12-13)
 
-The latest completed assisted original-media run reaches map7 after retiring
-three blocking Ghosts through genuine Des Ew and collecting the Solid and
-Arena Skeleton Keys. A paid Katana attack retires the blocking Giggler; the
-run then stops at three Mummies blocking the Solid-lock route, without a
-native fault. Giggler theft passes component and M11 input checks; the
-original-media encounter ended before theft. Continuous native FUSE/END
-remains unverified. Optional
-unreachable hunts are reported as deferred coverage, never passing combat.
+The latest assisted original-media run with the English live-Luck correction
+reaches map3 (in-game Level 4), passes Teowand, Ghost32's native C25 death and
+the west-food/generated-Worm retirement checkpoint. It then stops in the
+prisoner-route controller after 256 decisions without positive damage: the
+party oscillates between two squares while the live Worm target stays beyond
+contact. Native fault0 is explicitly logged at this stop. This is a controller
+approach failure, not a completed prisoner route or an engine-fault result.
+
+An earlier runtime, before the live-Luck correction, reached map8 (in-game
+Level 9) after retiring three Ghosts, the Giggler and three blocking Mummies,
+opening the Solid lock and crossing the Arena route. It stopped during the
+Axe/Ruster fight with HP104 remaining after 30 logged attacks; the exact
+break condition was not logged. That is historical coverage, not a result
+for the corrected Luck runtime. A separate test build reobserves the moving
+Ruster after cooldown and logs each existing break phase; this later route
+remains unverified with corrected Luck. Continuous native FUSE/END, normal resources, default
+native startup and physical SDL remain open. Optional unreachable hunts
+remain deferred coverage.
 
 Apple IIGS 2.0/2.1 still need program-identity selection of C009 limit 20/21:
 they share one graphics hash, whose existing limit 34 is not corrected here.
-Native END, normal resources, default native startup and physical SDL remain open.
 
 The combined ABI64 runtime passes 15 focused targets, including English Giggler
 theft/inventory, PC sensor priorities,
@@ -43,9 +52,14 @@ campaign. Default startup and normal-resource completion remain open.
 English I34E F0311 derived Dexterity and RNG ordering pass reference vectors
 and actual C38 controls. English native F0193 now has five constructed source
 controls and two actual M11 inventory cases. Other-edition theft and original
-BUG0_12 stale inventory Next tails remain open. Generic F0230 still needs a
-live Luck snapshot and exact signed lower/upper bounds and writeback; complete
-F0230 damage remains unproved. Do not repeat the superseded REST-wake,
+BUG0_12 stale inventory Next tails remain open. The English-policy ordinary
+F0230 live Luck snapshot, signed bounds and exact-byte writeback now have focused
+passing controls. Native cached-direction admission also has a constructed API
+regression; that does not establish a genuine full-world or campaign result.
+Player F0231 and unbound/other-edition Luck remain open, as do
+ordinary C38 actual-attack-result/aspect handling, target-before-projectile-coin
+and continuation order, complete F0230 damage/fatal prefixes and pool failures.
+Do not repeat the superseded REST-wake,
 AND55 or first-descent investigations: the published assisted map2 run passes
 those boundaries, including real food collection before AND55 and original
 Gold57 object transport. See [verified results](DONE-dm1.md).

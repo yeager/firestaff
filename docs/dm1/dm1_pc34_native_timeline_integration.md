@@ -1240,6 +1240,22 @@ ordinary native bootstrap remain open.
 
 ## Native creature melee admission and REST wake
 
+The subsequent native-direction admission correction follows DUNGEON.C
+F0147/F0148:1296–1336: current-map ACTIVE directions may legitimately differ
+from separately cached C04.Direction. The native arm no longer equates these
+fields; the cached raw/typed mirror and remaining owner/metadata guards are
+still checked, with compact behavior unchanged. No raw direction is repaired.
+
+The constructed admission API fixture uses cached East and current ACTIVE
+South. GCC/Clang baseline objects each fail exactly this valid positive scene;
+the same objects pass with module55e8, retaining negative/legacy expectations.
+On the final combined M10 archive49eba727, seven same-object controls pass:
+admission GCC/Clang, Luck GCC/Clang, F0193 headless GCC/Clang and M11 UIaeb.
+Only module732 was added to the passing Luck archive; core1075/combat1016 and
+every other member were retained. All 14 other archives and ABI are unchanged.
+These are constructed API/coherence checks, not a genuine full-world/native
+campaign or original-media admission run.
+
 The English native Giggler branch now uses source F0193 instead of generic
 F0230. It reuses M11's existing English graphics/edition policy, not a new
 running-FIRES hash check. The original English FIRES has MD5
@@ -1262,16 +1278,16 @@ Five genuine cold F0195/C37/C38 controls pass exact RNG, signed Luck FD/FF,
 raw/typed hand ownership, AI state, earliest-time C33/C38 continuation and both
 mandatory-service fault prefixes. Two actual M11 input cases pass with valid
 cold leader0: torch/menu and chest/inventory effects preserve source hand,
-Slot/raw, load and exact Luck9/10. The coherent runtime passes all 15 focused
+Slot/raw, load and exact Luck9/10. The earlier F0193 ABI64 runtime passed 15 focused
 executables, including 13 other newly compiled ABI64 regressions. Dummy SDL
 was used; no original-media/native campaign, END, normal-resource, physical SDL,
 sanitizer or full-repository rebuild result is implied.
 
 Original BUG0_12 stale inventory Next tails are explicitly rejected when they
 would create an invalid first possession chain; they are not repaired or newly
-discovered upstream bugs. Other-edition theft remains unchanged. Generic F0230
-still lacks a complete live Luck snapshot and retains conditional bounds and
-negative-to-zero clamps; only the new F0193 source primitive is corrected.
+discovered upstream bugs. Other-edition theft remains unchanged. Subsequent
+English-policy F0230 Luck results are recorded below; player F0231 and unbound/
+other-edition Luck handling remain separate open work.
 
 Current-map native C38–C41 melee admission now compares raw C04 byte5 with the
 authenticated ACTIVE source slot. The typed Cells field continues to describe
@@ -1341,6 +1357,37 @@ Raw log SHA256 `a987d1c14185836e83903763b182dedef21791e6e31c86fafccff2ab56df44db
 This establishes the bounded AND transition, not full native campaign parity.
 
 ## English I34E F0311 creature hit gate (2026-12-12)
+
+The existing English graphics/edition policy now also supplies live signed
+Luck CURRENT/MINIMUM/MAXIMUM after actual PARRY. Its backend-independent gate
+is unchanged and is not a new running-FIRES hash check. The explicit source
+consumer follows CHAMPION.C F0308:1123–1155/MEDIA722 and BASE.C F0026:1661–1673:
+conditional coin/percentage/range samples, lower-first bounds including zero
+and negative values, then exact byte writeback. A counted internal primitive
+preserves the published F0193 API and behavior. Generic helper/F0231 and
+unbound/other-edition paths remain unchanged; no layout or observer was added.
+
+A genuine native Skeleton C37/C38 baseline stores2 where source -3 (`0xFD`)
+is required. The same focused test passes three genuine signed/zero/positive
+C38 cases and nine explicit API controls with optimized GCC and Clang. The
+old I34E reference vectors pass unchanged, as do F0193 headless cases on both
+compilers and both actual M11 inventory cases. This Luck component changed
+only M10 core1075/combat1016; its other 14 archives were verified immutable.
+
+The native tests explicitly model the current port's early ordinary-C38
+continuation sample. Remaining pipeline work includes passing the actual F0207
+attack-result boolean to F0179, selecting the target cell before the projectile
+coin, and original attack/F0179/continuation order. None is closed by this batch.
+Non-Lucky damage suffixes are checked through actual receipt/HP consistency,
+not asserted as a complete original RNG/damage oracle. Resolver-failure Luck
+writeback timing, player F0231/other-edition Luck, full pools, continuous native
+campaign/FUSE/END, normal resources and physical SDL remain open. A subsequent assisted original-media run with both corrections reaches map3
+(in-game Level 4), including Teowand, Ghost32 death via native C25 and the
+west-food/generated-Worm retirement checkpoint. The prisoner-route controller
+then oscillates without contact and stops after 256 decisions without positive
+damage; native fault0 is explicitly logged. The earlier map8 result used the
+pre-Luck runtime. Neither result proves native FUSE/END, normal resources or
+physical SDL; no sanitizer or full-repository rebuild result is claimed here.
 
 Authenticated English DOS creature melee now uses actual post-PARRY Dexterity,
 load and source F0309 maximum load. F0311 consumes base/upper/lower RANDOM8
