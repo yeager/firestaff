@@ -4,6 +4,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_DIR="${BUILD_DIR:-$ROOT/build}"
 VERSION="${VERSION:-0.2.9-preview}"
+if [[ ! "$VERSION" =~ ^[0-9][A-Za-z0-9.+~_-]*$ ]]; then
+  echo "Invalid package version: $VERSION" >&2
+  exit 1
+fi
 ARCH_DEB="${ARCH_DEB:-$(dpkg --print-architecture 2>/dev/null || echo amd64)}"
 ARCH_RPM="${ARCH_RPM:-$(uname -m)}"
 RELEASE_NOTES_SRC="${RELEASE_NOTES_SRC:-$ROOT/README.md}"
@@ -13,7 +17,7 @@ BIN_SRC="$BUILD_DIR/firestaff"
 ARTPACK_STUDIO_BIN_SRC="${ARTPACK_STUDIO_BIN_SRC:-$BUILD_DIR/artpack-studio-bundle/dist/firestaff_artpack_studio}"
 DUNGEON_STUDIO_BIN_SRC="${DUNGEON_STUDIO_BIN_SRC:-$BUILD_DIR/dungeon-studio-bundle/dist/firestaff_dungeon_studio}"
 SAVEGAME_EDITOR_BIN_SRC="${SAVEGAME_EDITOR_BIN_SRC:-$BUILD_DIR/savegame-editor-bundle/dist/firestaff_savegame_editor}"
-OUT_DIR="$ROOT/release"
+OUT_DIR="${OUT_DIR:-$ROOT/release}"
 PKG_NAME="firestaff"
 SUMMARY="Firestaff native Dungeon Master engine"
 DESCRIPTION="Firestaff provides source-faithful Dungeon Master compatibility work. This package does not bundle original game data."
@@ -36,6 +40,24 @@ if [[ ! -x "$SAVEGAME_EDITOR_BIN_SRC" ]]; then
 fi
 
 mkdir -p "$OUT_DIR"
+# Keep all analyzer/rpm temporary files inside this packaging task.
+mkdir -p "$OUT_DIR/tmp"
+export TMPDIR="$OUT_DIR/tmp"
+DEPENDENCY_PYTHON="${DEPENDENCY_PYTHON:-$BUILD_DIR/artpack-studio-bundle/venv/bin/python}"
+DEPENDENCY_DIR="$OUT_DIR/runtime-dependencies"
+# Do not infer the linked SDK from whichever pkg-config is installed here.
+: "${SDL_RUNTIME_VERSION:?Set SDL_RUNTIME_VERSION from the artifact build SDK}"
+: "${TTF_RUNTIME_VERSION:?Set TTF_RUNTIME_VERSION from the artifact build SDK}"
+"$DEPENDENCY_PYTHON" "$ROOT/scripts/linux_runtime_dependencies.py" \
+  --executable "$BIN_SRC" \
+  --bundle "$ARTPACK_STUDIO_BIN_SRC" \
+  --bundle "$DUNGEON_STUDIO_BIN_SRC" \
+  --bundle "$SAVEGAME_EDITOR_BIN_SRC" \
+  --output-dir "$DEPENDENCY_DIR" \
+  --sdl-version "$SDL_RUNTIME_VERSION" --ttf-version "$TTF_RUNTIME_VERSION" \
+  --deb-arch "$ARCH_DEB" --rpm-arch "$ARCH_RPM"
+SDL_RUNTIME_VERSION="$(cat "$DEPENDENCY_DIR/sdl.version")"
+TTF_RUNTIME_VERSION="$(cat "$DEPENDENCY_DIR/ttf.version")"
 
 # Debian package -------------------------------------------------------------
 DEB_ROOT="$OUT_DIR/deb-stage/${PKG_NAME}_${VERSION}_${ARCH_DEB}"
@@ -109,7 +131,7 @@ Icon=firestaff
 Categories=Utility;Game;RolePlaying;
 Terminal=false
 DESKTOP
-DEB_DEPENDS="libsdl3-0 | libsdl3-0-0, libsdl3-ttf0, libvorbisfile3"
+DEB_DEPENDS="$(cat "$DEPENDENCY_DIR/debian.depends")"
 cat > "$DEB_ROOT/DEBIAN/control" <<CONTROL
 Package: $PKG_NAME
 Version: $VERSION
@@ -168,9 +190,11 @@ Release:        1%{?dist}
 Summary:        $SUMMARY
 License:        MIT
 URL:            https://github.com/yeager/firestaff
-Requires:       SDL3
-Requires:       SDL3_ttf
+AutoReqProv:    yes
+Requires:       SDL3 >= $SDL_RUNTIME_VERSION
+Requires:       SDL3_ttf >= $TTF_RUNTIME_VERSION
 Requires:       libvorbis
+$(sed 's/^/Requires:       /' "$DEPENDENCY_DIR/rpm.requires")
 
 %description
 $DESCRIPTION
@@ -198,5 +222,17 @@ SPEC
 rpmbuild --define "_topdir $RPM_TOP" --buildroot "$RPM_ROOT" --target "$ARCH_RPM" -bb "$RPM_TOP/SPECS/firestaff.spec"
 RPM_PATH="$(find "$RPM_TOP/RPMS" -type f -name '*.rpm' | head -1)"
 cp "$RPM_PATH" "$OUT_DIR/${PKG_NAME}-${VERSION}.${ARCH_RPM}.rpm"
+
+# Verify the actual output packages, not just the input control/spec text.
+dpkg-deb -f "$DEB_PATH" Depends > "$DEPENDENCY_DIR/debian.actual-depends"
+[[ "$(cat "$DEPENDENCY_DIR/debian.actual-depends")" == "$DEB_DEPENDS" ]]
+rpm -qp --requires "$OUT_DIR/${PKG_NAME}-${VERSION}.${ARCH_RPM}.rpm" \
+  > "$DEPENDENCY_DIR/rpm.actual-requires"
+while IFS= read -r requirement; do
+  grep -Fxq -- "$requirement" "$DEPENDENCY_DIR/rpm.actual-requires"
+done < "$DEPENDENCY_DIR/rpm.requires"
+grep -Fxq "SDL3 >= $SDL_RUNTIME_VERSION" "$DEPENDENCY_DIR/rpm.actual-requires"
+grep -Fxq "SDL3_ttf >= $TTF_RUNTIME_VERSION" "$DEPENDENCY_DIR/rpm.actual-requires"
+grep -Fxq 'libvorbis' "$DEPENDENCY_DIR/rpm.actual-requires"
 
 ls -lh "$DEB_PATH" "$OUT_DIR/${PKG_NAME}-${VERSION}.${ARCH_RPM}.rpm"

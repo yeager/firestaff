@@ -43,6 +43,7 @@ Original game data is not included.
 %{_bindir}/firestaff
 %{_bindir}/firestaff_artpack_studio
 %{_datadir}/firestaff/scripts/firestaff_artpack_studio.py
+%{_datadir}/firestaff/scripts/firestaff_studio_preferences.py
 %{_mandir}/man1/firestaff.1*
 
 %changelog

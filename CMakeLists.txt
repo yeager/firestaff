@@ -38435,6 +38435,7 @@ else()
     install(TARGETS firestaff firestaff_artpack_studio RUNTIME DESTINATION bin)
 endif()
 install(FILES scripts/firestaff_artpack_studio.py
+              scripts/firestaff_studio_preferences.py
         DESTINATION share/firestaff/scripts)
 if(UNIX AND NOT APPLE)
     install(FILES docs/linux/firestaff.1 DESTINATION share/man/man1)

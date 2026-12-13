@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `Linux packages`: derive external ELF/GLIBC dependencies from the game and
+  bundled editors, and verify the resulting DEB/RPM metadata. Source installs
+  also include the shared Studio preferences module.
+
 - `DM1 native melee admission`: accept live ACTIVE directions separately from
   cached GROUP.Direction while retaining raw/typed checks. Constructed GCC/Clang
   controls pass; the compact admission contract is unchanged.

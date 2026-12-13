@@ -474,6 +474,8 @@ jobs:
       - name: Package
         run: |
           set -euo pipefail
+          SDL_RUNTIME_VERSION="${SDL3_TAG#release-}" \
+          TTF_RUNTIME_VERSION="${SDL3_TTF_TAG#release-}" \
           VERSION="$FIRESTAFF_VERSION" \
           ARCH_DEB="$DEB_ARCH" \
           ARCH_RPM="$RPM_ARCH" \

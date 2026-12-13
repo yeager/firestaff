@@ -22,7 +22,7 @@ verified native handoff. Full campaign, save and visual parity remain active wor
 
 ## Quick start
 
-1. Install CMake, a C11 compiler and SDL3, then follow [Running Firestaff](#running-firestaff).
+1. Install CMake, a C11 compiler, SDL3 and SDL3_ttf, then follow [Running Firestaff](#running-firestaff).
 2. Put matching original game files under `~/.firestaff/data/`, or select
    another directory with `--data-dir`. See [Your game data](#your-game-data).
 3. Scan the data, then open the launcher:
@@ -462,7 +462,9 @@ Desktop builds require CMake, a C11 compiler, SDL3 and SDL3_ttf. Linux install
 packages include runtime dependencies for SDL3, SDL3_ttf and Vorbis. Debian and
 RPM packages also install the Python-based Artpack Studio and declare its
 Python, Pillow and Tk runtime dependencies. Preview packages bundle their
-studio tools. Debian and RPM package builds require Vorbis development files so
+studio tools. Their package metadata also includes external ELF/GLIBC requirements
+from inside those bundles; see [Linux packaging](docs/linux/packaging.md).
+Debian and RPM package builds require Vorbis development files so
 their binaries include compressed Track 01 audio support. On Debian or Ubuntu,
 install the runtime with the package manager so dependencies are resolved
 automatically. Source builds also need development packages (for example,
