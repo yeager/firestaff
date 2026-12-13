@@ -67846,6 +67846,12 @@ if(BUILD_TESTING AND TARGET firestaff_m11)
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         target_compile_options(test_m11_dm1_native_giggler_stolen_container_drop_pc34_compat PRIVATE -Wall -Wextra -Werror)
     endif()
+    # Match the game's Windows stack reserve for nested M11 render mirrors.
+    if(MINGW)
+        target_link_options(test_m11_dm1_native_giggler_stolen_container_drop_pc34_compat PRIVATE -Wl,--stack,16777216)
+    elseif(MSVC)
+        target_link_options(test_m11_dm1_native_giggler_stolen_container_drop_pc34_compat PRIVATE /STACK:16777216)
+    endif()
     add_test(NAME m11_dm1_native_giggler_stolen_container_drop_pc34_compat COMMAND test_m11_dm1_native_giggler_stolen_container_drop_pc34_compat)
     set_tests_properties(m11_dm1_native_giggler_stolen_container_drop_pc34_compat PROPERTIES TIMEOUT 60
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"

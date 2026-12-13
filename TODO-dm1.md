@@ -1,12 +1,12 @@
 ## Current native campaign verification (2026-12-13)
 
-The F0188 container-stride correction passes a genuine two-theft/paid-death
-regression. A continuous original-media replay with that corrected core is
-in progress. The preceding diagnostic replay proved a Giggler death at
-map7:(8,2), tick17650, followed by loss of both stolen possessions, including
-container index1. All cumulative map-column bases remained consistent. The
-eight-byte container address was the port defect; no controller ownership
-assertion is relaxed. Full native FUSE/END remains unverified.
+The F0188 container-stride correction passes the two-theft/paid-death
+regression and a continuous original-media prefix through actual loot
+recovery, Katana reequipment and the original Solid lock. The latest stop
+is the optional map7 Skeleton identity check at tick18045, native fault0:
+the controller assumes pool index18, but the original generator allocates a
+currently free C04 record. Source-derived encounter identity is under review;
+no ownership assertion is relaxed. Full native FUSE/END remains unverified.
 
 An earlier assisted original-media replay, before the private equipment-recovery
 controller change, used the published source-ordered English C38 runtime. It

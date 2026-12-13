@@ -12,9 +12,16 @@ including container index1, then kills the Giggler through paid M11 contact.
 The same test object fails the final floor-owner assertion with the previous
 core and passes with this correction. Both items have exactly one floor
 owner, raw/typed links agree and the native fault remains zero. The test is
-required on Linux, macOS and Windows. This does not certify full campaign,
-normal-resource or malformed-chain/fatal-return parity; the corrected
-continuous original-media replay remains a separate requirement.
+required on Linux, macOS and Windows. The rendering check reserves the same
+16 MiB Windows stack as the game: nested View mirrors exceed the test's
+default stack. Rendering and every gameplay assertion remain enabled.
+
+A corrected continuous assisted original-media replay recovers both stolen
+possessions, reequips the Katana, retires Mummy22 and opens the original
+Solid-key lock at tick18045. It stops at the following optional Skeleton
+identity check, which still assumes a fixed reusable pool index. Native
+FUSE/END, normal resources and malformed-chain/fatal-return parity remain
+open. The owned test process is reaped; media/profile/ELF hashes are unchanged.
 
 ## PC34 native campaign through Arena key storage (2026-12-13)
 
