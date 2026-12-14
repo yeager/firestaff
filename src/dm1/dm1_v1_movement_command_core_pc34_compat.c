@@ -424,6 +424,7 @@ static int dm1_v1_movement_core_process_with_leader_hand(
     unsigned long currentGameTick,
     unsigned long previousLastPartyMovementTime,
     const int footwearIcons[CHAMPION_MAX_PARTY],
+    Dm1V1RawKeyboardDiscardPc34Compat discardRaw, void *rawUser,
     struct Dm1V1MovementCommandCoreResultPc34Compat* outResult)
 {
     int action;
@@ -536,7 +537,8 @@ static int dm1_v1_movement_core_process_with_leader_hand(
         (void)DM1_V1_MovementCommandCore_BlockedResolutionPlanPc34Compat(
             party, action, outResult->movement.resultCode, 0, &blockPlan);
         dm1_v1_apply_blocked_resolution_plan(outResult, &blockPlan);
-        DM1_V1_InputCommandQueue_DiscardAllInputPc34Compat(queue);
+        if (!F0357_COMMAND_DiscardAllInputWithRawKeyboardPc34Compat(
+                queue, NULL, NULL, discardRaw, rawUser)) return 0;
         return 1;
     }
 
@@ -576,7 +578,8 @@ static int dm1_v1_movement_core_process_with_leader_hand(
         (void)DM1_V1_MovementCommandCore_BlockedResolutionPlanPc34Compat(
             party, action, outResult->movement.resultCode, 1, &blockPlan);
         dm1_v1_apply_blocked_resolution_plan(outResult, &blockPlan);
-        DM1_V1_InputCommandQueue_DiscardAllInputPc34Compat(queue);
+        if (!F0357_COMMAND_DiscardAllInputWithRawKeyboardPc34Compat(
+                queue, NULL, NULL, discardRaw, rawUser)) return 0;
         return 1;
     }
 
@@ -622,6 +625,30 @@ static int dm1_v1_movement_core_process_with_leader_hand(
     return 1;
 }
 
+int DM1_V1_MovementCommandCore_ProcessOneWithSourceDiscardPc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat* queue,
+    const struct DungeonDatState_Compat* dungeon,
+    const struct DungeonThings_Compat* things,
+    struct PartyState_Compat* party,
+    unsigned short leaderHandThing,
+    int disabledMovementTicks,
+    int projectileDisabledMovementTicks,
+    int lastProjectileDisabledMovementDirection,
+    unsigned long currentGameTick,
+    unsigned long previousLastPartyMovementTime,
+    const int footwearIcons[CHAMPION_MAX_PARTY],
+    Dm1V1RawKeyboardDiscardPc34Compat discardRaw, void *rawUser,
+    struct Dm1V1MovementCommandCoreResultPc34Compat* outResult)
+{
+    int valid = dm1_v1_movement_core_process_with_leader_hand(
+        queue, dungeon, things, party, leaderHandThing, disabledMovementTicks,
+        projectileDisabledMovementTicks, lastProjectileDisabledMovementDirection,
+        currentGameTick, previousLastPartyMovementTime, footwearIcons, discardRaw, rawUser, outResult);
+    if (valid) SensorEffectList_SuppressRepeatedOnceOnly_Compat(
+        &outResult->leaveEffects, &outResult->enterEffects);
+    return valid;
+}
+
 int DM1_V1_MovementCommandCore_ProcessOneWithLeaderHandPc34Compat(
     struct Dm1V1InputCommandQueuePc34Compat* queue,
     const struct DungeonDatState_Compat* dungeon,
@@ -636,13 +663,11 @@ int DM1_V1_MovementCommandCore_ProcessOneWithLeaderHandPc34Compat(
     const int footwearIcons[CHAMPION_MAX_PARTY],
     struct Dm1V1MovementCommandCoreResultPc34Compat* outResult)
 {
-    int valid = dm1_v1_movement_core_process_with_leader_hand(
+    return DM1_V1_MovementCommandCore_ProcessOneWithSourceDiscardPc34Compat(
         queue, dungeon, things, party, leaderHandThing, disabledMovementTicks,
         projectileDisabledMovementTicks, lastProjectileDisabledMovementDirection,
-        currentGameTick, previousLastPartyMovementTime, footwearIcons, outResult);
-    if (valid) SensorEffectList_SuppressRepeatedOnceOnly_Compat(
-        &outResult->leaveEffects, &outResult->enterEffects);
-    return valid;
+        currentGameTick, previousLastPartyMovementTime, footwearIcons,
+        NULL, NULL, outResult);
 }
 
 int DM1_V1_MovementCommandCore_ProcessOnePc34Compat(

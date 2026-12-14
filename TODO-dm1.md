@@ -1,4 +1,32 @@
-## Current native campaign verification (2026-12-13)
+## Current source-input verification (2026-12-14)
+
+The coherent ordinary-input build passes fifteen focused targets, including
+F0361 raw-word dispatch, real SDL queue filtering, current-mouse hold ownership,
+and the twelve retained input/compatibility controls. The F0003 native,
+compact-success and rollback controls also pass. These are bounded constructed
+controls, not complete physical-input or campaign parity.
+
+Root-local authenticated DOS English 3.4 NEWGAME, Hall scroll placement,
+object names/cursor pixels and genuine recruited-food continuation controls
+pass with this build. The cursor control covers 605 original Things. The Hall
+control recruits a third actual ration owner and completes paid food before
+resuming the retained raw-key command. The complete object control also passes:
+976 original records in Original/V2.1 inventory roundtrips, 43 chest residents,
+and original C08 food completion. These component results do not prove a
+continuous campaign or normal resource balance.
+The normal Original frontend completes two genuine resurrections in a real
+X11 software window without debug mode, using SDL-queued complete keypresses,
+source-state/presentation waits and no boot/resource overrides. This is bounded
+scripted transport/presentation coverage, not physical mouse or GPU parity.
+
+The first new-input campaign stopped at Zoooom, map9:(23,18,S), tick27172,
+native fault0, because its movement period was 4 rather than the earlier 3.
+Actual paid Vi treatment and a source speed precondition now pass the unchanged
+southern-edge sequence at tick27514 and continue into Level 11. That replay was
+interrupted by SIGTERM at about tick31556; its full endpoint remains unproved.
+The historical Level 13 result below is not a result for this new input build.
+
+## Current native campaign verification (2026-12-14)
 
 The current English input cohort passes twelve constructed/compatibility
 targets in a coherent Linux build, including typed FIFO, F0357, original freeze, modal/terminal routing,
@@ -20,7 +48,10 @@ the party's original flask reduces the movement interval from 4 to 3; the next
 replay crosses the live pits, retrieves the Master Key and descends to Level 13.
 It stops at map12:(5,3,S), tick39088, native fault0: all five checked keys are
 uniquely carried, but the earlier Axe has one global owner and is not in the
-cursor or direct champion slots. Its actual owner is under investigation. This is
+cursor or direct champion slots. A separate read-only replay locates its unique floor owner at map9:(0,30),
+already before late Vi treatment. A paid Giggler death at that square is
+correlated with the loss; the theft itself is not separately proved. Genuine
+post-kill pickup and subsequent party carry are being tested. This is
 assisted coverage, not a normal-resource or full FUSE/END result. Older
 View1873312 results remain separate historical coverage.
 

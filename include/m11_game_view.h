@@ -17,6 +17,9 @@
 #include "dm1_v1_current_map_f0173_f0174_pc34_compat.h"
 #include "dm1_v1_spell_casting_pc34_compat.h"
 
+#include "m11_dm1_raw_keyboard.h"
+#include "dm1_v1_source_input_runtime_pc34_compat.h"
+
 #include <stddef.h>
 #include <stdint.h>
 #include "menu_startup_m12.h"
@@ -483,6 +486,30 @@ enum {
     M11_THERON_STARTUP_LAYOUT_LABEL_CAPACITY = 48
 };
 
+#define M11_DM1_SOURCE_HOLD_PROVIDER_PC34_COMPAT 1
+#define M11_DM1_SOURCE_HOLD_CLOCK_PROVIDER_PC34_COMPAT 1
+
+/* IO.C F0706 reads current driver state at command consumption. This
+ * borrowed provider must outlive the View binding; it never mutates the View.
+ * buttons uses the original RIGHT=1, LEFT=2 convention. */
+struct M11_Dm1CurrentMouseState { int x, y, buttons; };
+struct M11_Dm1CurrentMouseProvider {
+    int (*readCurrent)(void *user, struct M11_Dm1CurrentMouseState *out);
+    void *user;
+};
+/* Borrowed monotonic host clock, separate from mouse/inventory/sound.
+ * Bound per View lifetime; readNowMs is const with respect to game state. */
+struct M11_Dm1SourceHoldClockProvider {
+    int (*readNowMs)(void *user, uint64_t *out);
+    void *user;
+};
+enum M11_Dm1PanelOwner {
+    M11_DM1_PANEL_NONE = 0, M11_DM1_PANEL_FOOD = 1,
+    M11_DM1_PANEL_CHEST = 2, M11_DM1_PANEL_SCROLL = 3,
+    M11_DM1_PANEL_CANDIDATE = 4, M11_DM1_PANEL_OBJECT = 5,
+    M11_DM1_PANEL_STATISTICS = 6
+};
+
 typedef enum {
     M11_THERON_STARTUP_ELEMENT_TITLE = 1,
     M11_THERON_STARTUP_ELEMENT_CHAPTER,
@@ -802,7 +829,7 @@ typedef struct {
     uint32_t dm1WorldTick;
 } M11_BootProbeReceipt;
 
-typedef struct {
+typedef struct M11_GameViewState {
     int active;
     int startedFromLauncher;
     int dm1StartupIntroBypassed;
@@ -1285,6 +1312,29 @@ typedef struct {
      * transient: a mouse release redraws F0347's normal action-hand panel and
      * must never leak a held-eye visual into a save or a later click. */
     int v1EyePressActive;
+    /* I34E PANEL.C F0349/F0350 and CLIKVIEW.C F0664: source hold
+     * ownership, independent of the paid food animation. View-only ABI. */
+    /* F0352's inline F0022(8) owns its own VGA phase/continuation;
+     * neither FOODpending nor G0301/GameTick is reused as this wait. */
+    int dm1EyeDelayPending;
+    int dm1EyeLookingIcon;
+    unsigned int dm1EyeDelayRemaining;
+    uint64_t dm1SourceHoldVblankPhase;
+    int dm1PressingMouth;
+    int dm1PressingClosedWall;
+    int dm1IgnoreMouseMovements;
+    int dm1SourcePointerHidden;
+    /* G0424 is visible; G2008 owns C081 while FOOD temporarily covers it. */
+    int dm1VisiblePanel;
+    int dm1NormalPanel;
+    /* G0425 remains a source slot array after F0334 clears G0426.
+     * Nonzero ordinal owns this closed-cache lifetime, never a container. */
+    int dm1ClosedChestSlotsChampionOrdinal;
+    struct M11_Dm1CurrentMouseProvider dm1CurrentMouse;
+    struct M11_Dm1SourceHoldClockProvider dm1SourceHoldClock;
+    uint64_t dm1SourceHoldLastMs;
+    int dm1SourceHoldClockValid;
+
 
     /* Acting-champion ordinal.  Mirrors DM1
      * G0506_ui_ActingChampionOrdinal exactly: 0 = no champion is
@@ -2174,7 +2224,19 @@ typedef struct {
     int dm1Pc34F0445FrameValid;
     /* Borrowed synchronous source service; rebind user after any View copy. */
     DM1GigglerInventoryRuntimePc34_Compat dm1Pc34GigglerInventoryRuntime;
+    /* Frontend-owned, nonserialized; appended to preserve existing offsets. */
+    M11_Dm1RawKeyboardProvider dm1RawKeyboard;
+    DM1SourceInputRuntimePc34_Compat dm1SourceInputRuntime;
 } M11_GameViewState;
+
+/* Raw F0712 admission; no semantic token or host shortcut substitutes for
+ * a fresh source driver character. Both queries are source-state read only. */
+int M11_GameView_Dm1RawKeyboardIdentity(const M11_GameViewState *state);
+int M11_GameView_Dm1RawKeyboardOwnsInput(const M11_GameViewState *state);
+int M11_GameView_Dm1RawKeyboardSourceMode(const M11_GameViewState *state);
+int M11_GameView_Dm1RawKeyboardPending(const M11_GameViewState *state);
+int M11_GameView_ServiceDm1RawKeyboard(M11_GameViewState *state);
+M11_GameInputResult M11_GameView_HandleDm1RawKeyboard(M11_GameViewState *state);
 
 #ifdef __cplusplus
 static_assert(sizeof(((M11_GameViewState*)0)->p5_camera) ==
@@ -2221,6 +2283,17 @@ void M11_GameView_GetCameraOffset(const M11_GameViewState* state,
                                    int* outOffsetX, int* outOffsetY, int16_t* outFacingDir);
 
 void M11_GameView_Init(M11_GameViewState* state);
+/* No synthetic mouse state is supplied when provider is NULL. */
+void M11_GameView_BindDm1CurrentMouse(M11_GameViewState *state,
+    const struct M11_Dm1CurrentMouseProvider *provider);
+int M11_GameView_Dm1SourcePointerHidden(const M11_GameViewState *state);
+int M11_GameView_Dm1SourceEyeDelayPending(const M11_GameViewState *state);
+/* Read an absolute monotonic host clock, with an independent free VGA phase.
+ * Acquisition samples this SAME clock at actual F0352 consumption. */
+int M11_GameView_BindDm1SourceHoldClock(M11_GameViewState *state,
+    const struct M11_Dm1SourceHoldClockProvider *provider);
+M11_GameInputResult M11_GameView_PollDm1SourceHoldClock(M11_GameViewState *state);
+
 void M11_GameView_SetBootProbeMode(M11_GameViewState* state, int enabled);
 void M11_GameView_Shutdown(M11_GameViewState* state);
 int M11_GameView_Start(M11_GameViewState* state, const M11_GameLaunchSpec* spec);

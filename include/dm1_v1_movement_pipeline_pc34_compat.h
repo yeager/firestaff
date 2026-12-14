@@ -169,6 +169,17 @@ int DM1_V1_MovementPipeline_ProcessOneTickWithLeaderHandPc34Compat(
     const int footwearIcons[CHAMPION_MAX_PARTY],
     struct Dm1V1MovementPipelineResultPc34Compat* outResult);
 
+/* Additive synchronous source owner; old entry passes NULL. */
+int DM1_V1_MovementPipeline_ProcessOneTickWithSourceDiscardPc34Compat(
+    struct Dm1V1MovementPipelinePc34Compat* pipeline,
+    const struct DungeonDatState_Compat* dungeon,
+    struct DungeonThings_Compat* things,
+    struct PartyState_Compat* party,
+    unsigned short leaderHandThing,
+    const int footwearIcons[CHAMPION_MAX_PARTY],
+    Dm1V1RawKeyboardDiscardPc34Compat discardRaw, void *rawUser,
+    struct Dm1V1MovementPipelineResultPc34Compat* outResult);
+
 /*
  * Decrement movement cooldowns.  Call once per game loop tick.
  *

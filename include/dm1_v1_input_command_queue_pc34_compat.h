@@ -162,6 +162,14 @@ struct Dm1V1PendingMotionQueuePc34Compat {
     unsigned int droppedFullCount;
 };
 
+/* Transient F0357 source ring owner; never retained in the command queue.
+ * Return 1 only after the actual raw ring cut. Failure leaves FIFO intact. */
+typedef int (*Dm1V1RawKeyboardDiscardPc34Compat)(void *user);
+int F0357_COMMAND_DiscardAllInputWithRawKeyboardPc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat *queue,
+    Dm1V1PendingMouseResolverPc34Compat resolver, void *resolverUser,
+    Dm1V1RawKeyboardDiscardPc34Compat discardRaw, void *rawUser);
+
 void DM1_V1_InputCommandQueue_InitPc34Compat(struct Dm1V1InputCommandQueuePc34Compat* queue);
 void DM1_V1_InputCommandQueue_DiscardAllInputPc34Compat(struct Dm1V1InputCommandQueuePc34Compat* queue);
 void F0357_COMMAND_DiscardAllInput(struct Dm1V1InputCommandQueuePc34Compat* queue);
@@ -188,6 +196,10 @@ int DM1_V1_InputCommandQueue_EnqueueHostGameplayPc34Compat(
 int DM1_V1_InputCommandQueue_StorePendingMousePc34Compat(
     struct Dm1V1InputCommandQueuePc34Compat* queue, int x, int y, int buttonMask,
     const struct Dm1V1DesktopDragMetadataPc34Compat* desktop);
+void DM1_V1_InputCommandQueue_ProcessPendingWithResolverPc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat *queue,
+    Dm1V1PendingMouseResolverPc34Compat resolver, void *user);
+
 void DM1_V1_InputCommandQueue_ResolvePendingMousePc34Compat(
     struct Dm1V1InputCommandQueuePc34Compat* queue,
     Dm1V1PendingMouseResolverPc34Compat resolver, void* user);

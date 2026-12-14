@@ -67967,3 +67967,81 @@ if(BUILD_TESTING AND TARGET firestaff_m11)
         TIMEOUT 60 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
         LABELS "dm1;pc34;input;cli;synthetic;source-runtime")
 endif()
+
+# I34E source mouth/wall ownership through public command consumers.
+if(BUILD_TESTING AND TARGET firestaff_m11)
+    add_executable(test_m11_dm1_source_mouth_wall_hold_pc34_compat
+        tests/test_m11_dm1_source_mouth_wall_hold_pc34_compat.c)
+    target_include_directories(test_m11_dm1_source_mouth_wall_hold_pc34_compat PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_link_libraries(test_m11_dm1_source_mouth_wall_hold_pc34_compat PRIVATE
+        firestaff_m11 firestaff_m12 firestaff_m10)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_m11_dm1_source_mouth_wall_hold_pc34_compat PRIVATE
+            -Wall -Wextra -Werror -O2)
+    endif()
+    # Logical controls do not call M11_GameView_Draw; no extra Draw stack reserve.
+    add_test(NAME m11_dm1_source_mouth_wall_hold_pc34_compat
+        COMMAND test_m11_dm1_source_mouth_wall_hold_pc34_compat)
+    set_tests_properties(m11_dm1_source_mouth_wall_hold_pc34_compat PROPERTIES
+        TIMEOUT 60 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;input;synthetic;source-runtime")
+endif()
+
+# Optional actual catalog/Hall hold ownership; no media is synthesized.
+if(BUILD_TESTING AND TARGET firestaff_m11)
+    add_executable(test_m11_dm1_source_hold_candidate_real
+        tests/test_m11_dm1_source_hold_candidate_real.c)
+    target_include_directories(test_m11_dm1_source_hold_candidate_real PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_link_libraries(test_m11_dm1_source_hold_candidate_real PRIVATE
+        firestaff_m11 firestaff_m12 firestaff_m10)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_m11_dm1_source_hold_candidate_real PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    # The actual M11_GameView_Draw calls use the production 16 MiB reserve.
+    if(WIN32)
+        if(MINGW)
+            target_link_options(test_m11_dm1_source_hold_candidate_real PRIVATE -Wl,--stack,16777216)
+        elseif(MSVC)
+            target_link_options(test_m11_dm1_source_hold_candidate_real PRIVATE /STACK:16777216)
+        endif()
+    endif()
+    add_test(NAME m11_dm1_source_hold_candidate_real COMMAND test_m11_dm1_source_hold_candidate_real)
+    set_tests_properties(m11_dm1_source_hold_candidate_real PROPERTIES TIMEOUT 120
+        SKIP_RETURN_CODE 77 ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;input;original-media")
+endif()
+
+# IBMIO.C F8088/F0357 raw driver and selected-SDL finite queue cut.
+if(BUILD_TESTING AND TARGET firestaff_m11)
+    add_executable(test_m11_dm1_raw_keyboard_pc34_compat
+        tests/test_m11_dm1_raw_keyboard_pc34_compat.c)
+    target_include_directories(test_m11_dm1_raw_keyboard_pc34_compat PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_link_libraries(test_m11_dm1_raw_keyboard_pc34_compat PRIVATE
+        firestaff_m11 firestaff_m12 SDL3::SDL3)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_m11_dm1_raw_keyboard_pc34_compat PRIVATE
+            -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME m11_dm1_raw_keyboard_pc34_compat
+        COMMAND test_m11_dm1_raw_keyboard_pc34_compat)
+    set_tests_properties(m11_dm1_raw_keyboard_pc34_compat PROPERTIES TIMEOUT 60
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;input;synthetic;source-runtime")
+endif()
+
+# COMMAND.C F0361 resume ordering and exact ordinary F0357 owners.
+if(BUILD_TESTING AND TARGET firestaff_m11)
+    add_executable(test_m11_dm1_f0361_pc34_compat tests/test_m11_dm1_f0361_pc34_compat.c)
+    target_include_directories(test_m11_dm1_f0361_pc34_compat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_link_libraries(test_m11_dm1_f0361_pc34_compat PRIVATE firestaff_m11 firestaff_m12 firestaff_m10)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_m11_dm1_f0361_pc34_compat PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME m11_dm1_f0361_pc34_compat COMMAND test_m11_dm1_f0361_pc34_compat)
+    set_tests_properties(m11_dm1_f0361_pc34_compat PROPERTIES TIMEOUT 60
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;input;synthetic;source-runtime")
+endif()

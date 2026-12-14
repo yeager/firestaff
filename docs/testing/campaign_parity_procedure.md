@@ -8,9 +8,11 @@ An earlier assisted DOS PC34 DM1 snapshot reaches authenticated END from Hall
 of Champions using the explicit full-ending profile. It uses retained public
 runtime archives and HP/mana/stamina assists. This does not certify normal
 resources, every current-main production file or physical presentation parity.
-Default M11 still uses the compact event queue. A fresh opt-in physical-queue
-campaign is under verification; its components and prefixes are separate evidence. CSB and DM2 have bounded startup and
-runtime results, not verified complete campaigns.
+Authenticated DOS English 3.4 selected-menu NEWGAME now starts the native
+467-slot backend. Its current continuous campaign remains under verification;
+older compact/native snapshots and their prefixes are separate evidence. This
+is not a claim that every edition uses that backend. CSB and DM2 have bounded
+startup and runtime results, not verified complete campaigns.
 Use [DONE-dm1](../../DONE-dm1.md), [DONE-csb](../../DONE-csb.md),
 [DONE-dm2](../../DONE-dm2.md) and their matching TODO files for current results.
 Savegame feature work and RAR handling are deferred.
@@ -477,3 +479,47 @@ region must declare a living leader before F0196, not repair the leader after
 the event or weaken the expected region. Keep the no-leader arrow path as a
 separate negative control. Isolate a compound assertion's actual field values
 before deciding whether its failure belongs to the engine or the fixture.
+
+## Source input and timed routes
+
+For each edition, establish the real input owner before exercising it. Keep
+current mouse state separate from accepted DOWN history. A held Eye/Mouth
+transaction ends through its actual source release; dismissing a host overlay
+is not a replacement. Observe what the public release consumes synchronously,
+then consume only the exact known remaining post. For DOS English 3.4, the
+current Original/non-debug object tests require an empty FIFO before release:
+Eye leaves no post, while an accepted desktop drop leaves one C254. Modern
+may consume its only C254 synchronously. An inadmissible Modern placement can
+legitimately return IGNORED on release; check that independently from the
+helper's protocol result and retain unchanged hand/slot assertions.
+Assert no GameTime/RNG change
+and retain the final hand, chest-chain, panel and cursor pixel checks. Do not
+copy these counts to CSB/DM2 without verifying their own consumers.
+
+A normal inventory opening must establish both normal and visible panels.
+Setting a legacy visible-panel flag alone does not establish source ownership.
+Obtain a genuine carried ration before claiming paid-food continuation; a
+constructed item or an empty champion kit cannot prove that claim.
+
+Pin movement period, load, feet wounds and stamina before a timed teleporter
+sequence. A route proved at period 3 is not proved at period 4: a legitimate
+extra gated tick can change the destination phase without a native fault.
+Prepare the party through ordinary equipment transfer or paid treatment,
+assert the required period, and retain the original timing/pose/puzzle checks.
+Do not increase a route budget or overwrite wounds to conceal this difference.
+
+Record the actual SDL library and renderer separately for desktop tests. On a
+host where X11 presentation stalls in the GLX swap path, the diagnostic
+combination `SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software
+SDL_FRAMEBUFFER_ACCELERATION=0` permits a real-window X11 software run.
+It is not GPU coverage. Distinguish OS keyboard events, SDL-queued scripted
+input and direct API fixture calls; none substitutes for the others.
+
+CLI `key:` tokens represent complete presses. They must publish make and break
+with the actual renderer window ID before another identical token can be a new
+press. `click:x:y` coordinates are window coordinates, not source coordinates;
+use a 320x200 window for the existing Hall route's 320x200 click tokens, or map
+them to the chosen window. Retain `wait-source-ui-idle` and `wait-candidate`
+checks against actual successful presentation. A mismatched test window is not
+permission to remove these guards. Run the normal Original check without
+`--debug` and label its SDL-queued transport separately from physical input.

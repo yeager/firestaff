@@ -1,5 +1,6 @@
 /* Real-media Hall of Champions interaction guard for original PC 3.4. */
 #include "m11_game_view.h"
+#include "dm1_source_current_mouse_fixture.h"
 #include "memory_dungeon_dat_pc34_compat.h"
 #include "memory_champion_state_pc34_compat.h"
 #include "menu_input_m12.h"
@@ -223,7 +224,8 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return 1;
     }
-    if (M11_GameView_HandlePointerButton(&state, 20, 53,
+    dm1_test_current_mouse(&state,20,53,2);
+    if (dm1_test_eye_button(&state, 20, 53,
             M11_DM1_MOUSE_MASK_LEFT) == M11_GAME_INPUT_IGNORED ||
         !state.v1EyePressActive || !state.v1ScrollPanelActive ||
         state.v1ScrollPanelThing != thing ||
@@ -276,6 +278,7 @@ int main(void)
         M11_GameView_Shutdown(&state);
         return 1;
     }
+    dm1_test_current_mouse(&state,20,53,0);
     if (M11_GameView_HandlePointerButtonRelease(&state, 20, 53,
             M11_DM1_MOUSE_MASK_LEFT) == M11_GAME_INPUT_IGNORED ||
         state.v1EyePressActive || state.v1ScrollPanelActive ||

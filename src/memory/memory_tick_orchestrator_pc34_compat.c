@@ -1,3 +1,4 @@
+#include "dm1_v1_source_input_runtime_pc34_compat.h"
 #include "dm1_v1_f0213_fuse_hnm_pc34_compat.h"
 #include "dm1_v1_giggler_inventory_runtime_pc34_compat.h"
 #include "dm1_v1_inventory_slot_placement_pc34_compat.h"
@@ -4023,6 +4024,28 @@ static int orch_f0313_wound_defense_source_compat(
 /* CHAMPION.C F0321:1826-1926, resolve-only. The caller owns staging,
  * wake-up and F0322 after this complete native damage/wound sequence.
  * PC_FIX_CODE_SIZE-only padding increments are not a gameplay policy. */
+static int orch_source_input_admit_pc34(const struct GameWorld_Compat *world,
+    const DM1RuntimeContext_Compat *context)
+{
+    const DM1SourceInputRuntimePc34_Compat *input=context?context->sourceInputRuntime:NULL;
+    return !input || (input->admit && input->discard && input->admit(input->user,world)==1);
+}
+static void orch_source_discard_input_pc34(struct GameWorld_Compat *world,
+    const DM1RuntimeContext_Compat *context,enum DM1SourceInputDiscardReasonPc34_Compat reason)
+{
+    if (context && context->sourceInputRuntime)
+        context->sourceInputRuntime->discard(context->sourceInputRuntime->user,world,reason);
+}
+/* CHAMPION.C F0314:1394-1412: source rest clears, then input-list
+ * restoration/F0357, before F0230 PARRY or F0321 pending damage. */
+static void orch_source_wake_f0314_with_context_pc34(
+    struct GameWorld_Compat *world,const DM1RuntimeContext_Compat *context)
+{
+    world->partyIsResting=0;
+    world->lifecycle.rest.isResting=0;
+    orch_source_discard_input_pc34(world,context,DM1_SOURCE_INPUT_F0314_WAKE_PC34);
+}
+
 static int orch_resolve_champion_damage_f0321_source_compat(
     const struct GameWorld_Compat* world, int championIndex, int rawAttack,
     int allowedWounds, int attackType, int candidateOrdinal,
@@ -14112,11 +14135,19 @@ static int orch_apply_projectile_champion_action_compat(
         staged.outcome = COMBAT_OUTCOME_HIT_DAMAGE;
         staged.damageApplied = damage.damage;
         staged.woundMaskAdded = damage.wounds;
-        orch_stage_champion_combat_silent_compat(world, championIndex,
-            impactPlan.impactCell, &staged);
-        if (damage.wakeFromRest) {
-            world->partyIsResting = 0;
-            world->lifecycle.rest.isResting = 0;
+        if (damage.wakeFromRest && runtimeContext && runtimeContext->sourceInputRuntime) {
+            /* CHAMPION.C1910 earned G0410 before F0314; G0409 damage is
+             * added only at1924. The admitted cut sees exactly that prefix. */
+            world->pendingChampionCombat[championIndex].woundMaskAdded |= damage.wounds;
+            orch_source_wake_f0314_with_context_pc34(world,runtimeContext);
+            staged.woundMaskAdded=0;
+            orch_stage_champion_combat_silent_compat(world,championIndex,impactPlan.impactCell,&staged);
+        } else {
+            /* NULL service preserves the old caller's publication behavior. */
+            orch_stage_champion_combat_silent_compat(world,championIndex,impactPlan.impactCell,&staged);
+            if (damage.wakeFromRest) {
+                world->partyIsResting=0;world->lifecycle.rest.isResting=0;
+            }
         }
         if (projectile->poisonAttack &&
             F0732_COMBAT_RngRandom_Compat(&world->masterRng, 2))
@@ -21331,10 +21362,7 @@ static int orch_apply_f0207_creature_attack_compat(
         /* Giggler's original F0193 branch is not an F0230 wake owner. */
         int wasResting = group->creatureType != DM1_CREATURE_TYPE_GIGGLER &&
             (world->partyIsResting || world->lifecycle.rest.isResting);
-        if (wasResting) {
-            world->partyIsResting = 0;
-            world->lifecycle.rest.isResting = 0;
-        }
+        if (wasResting) orch_source_wake_f0314_with_context_pc34(world,runtimeContext);
         /* PROJEXPL.C F0230 awards PARRY before its hit/damage work. A
          * real level-up affects this attack; F0304 excludes the candidate. */
         if (targetChampion + 1 != sourceDamage.candidateOrdinal &&
@@ -24085,6 +24113,7 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
     if (!world) return 0;
     if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
         world->pc34NativeTimelineFault) return -1;
+    if (!orch_source_input_admit_pc34(world,context)) return -1;
     if (world->pc34CurrentProjectileEvent.phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) return 0;
     for (int owner = 0; owner < PROJECTILE_LIST_CAPACITY; ++owner)
         if (world->pc34QueuedProjectileImpacts[owner].phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) return 0;
@@ -25343,6 +25372,8 @@ int F0884_ORCH_EndSourceInputPhaseWithContext_Compat(
 
     if (!world || !outResult || !orch_native_input_boundary_ready_pc34(world)) return ORCH_FAIL;
 
+    if (!orch_source_input_admit_pc34(world,context)) return ORCH_FAIL;
+
     outResult->preTick = world->gameTick;
 
     /* The public boundary is the OPEN input phase, a cyclic rotation of
@@ -25363,6 +25394,8 @@ int F0884_ORCH_EndSourceInputPhaseWithContext_Compat(
                 if (!F0887_ORCH_CommitPartyMapEntryWithContext_Compat(
                         world, outResult, context))
                     return ORCH_FAIL;
+                /* GAMELOOP.C60-63: placement then F0357, before F0261. */
+                orch_source_discard_input_pc34(world,context,DM1_SOURCE_INPUT_MAP_ENTRY_PC34);
             }
             mapTransitions++;
         }

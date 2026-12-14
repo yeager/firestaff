@@ -116,6 +116,30 @@ Additional source identities inspected for the 2026-12-05 native creature review
 `CHAMPION.C` `f4983741edc1c6ef4a7673271a36fefed39345c9dcb15e5a2eee06deaa7b8787`,
 and `DUNGEON.C` `57b2aba28bab373ce1cd0e09b906def30b7754210a7634595029c0611d79259c`.
 
+## English PC34 input ownership: source present, bounded port evidence
+
+`COMMAND.C F0357:1348–1375` retains C129/C254, unlocks and invokes F0360
+for the pending click. F0361:1811–1813 repeats that processing after each
+raw word. Firestaff's actual M11 source consumer now uses these existing
+queue owners; the former pending-classification-only continuation was a port
+integration defect. The typed FIFO, current-list mapping, raw-ring cut and
+public consumer have focused coherent-cohort controls. They do not establish
+complete physical IRQ/SDL timing, every modal caller or all platform lanes.
+
+`PANEL.C F0349/F0352/F0350/F0353` already defines current-mouse acquisition,
+held Eye/Mouth and release ownership. A test that dismisses a host dialog
+without releasing C254, or assumes an accepted release has not consumed its
+first FIFO post, has incorrect port API preconditions. Such cursor/chest test
+failures are not evidence of missing upstream code; unchanged pixel and
+object-owner assertions still require actual successful original-media runs.
+
+The F0444 loss/presentation work remains a separate source-only candidate:
+actual loss material, present/timer handoffs and saved-game restart gates are
+not closed by the input cohort. The callable-symbol ledger pointers for
+F0357/F0360/F0361/F0380 are updated without promoting their audit dispositions
+or any game/platform completion score. No ReDMCSB patch is proposed for these
+port/test corrections.
+
 ## Findings
 
 ### F0188 stolen-container record stride: Firestaff port defect

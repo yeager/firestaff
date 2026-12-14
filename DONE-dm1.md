@@ -1,3 +1,29 @@
+## Source-owned raw keyboard and hold controls (2026-12-14)
+
+The ordinary DOS English 3.4 path now keeps an independent raw keyboard ring,
+physical make/break state, current mouse provider and source hold clock.
+F0357 cuts the raw ring before the accepted command FIFO. F0361 processes
+pending mouse input after each consumed raw word. Host-owned shortcuts do not
+later replay as original characters, and ordinary discard retains ownership
+after focus loss. Wake, wound and successful map-entry boundaries use the same
+source-input service.
+
+Fifteen focused constructed/compatibility targets pass against one coherent
+build, including actual SDL queue-filter controls; the three F0003 controls
+also pass. Separate root-local original-media NEWGAME, Hall scroll placement,
+object names/cursor pixels (605 Things), and genuine recruited-food continuation
+controls pass. The Hall control obtains an original ration through a real third
+recruitment, completes paid food, then resumes the retained raw-key command.
+A normal Original SDL-queued real-window route also completes two resurrections
+without debug mode: both candidate panels close and the script is consumed.
+CLI `key:` tokens now emit an owned-window make/break pair, so consecutive
+presses use the real raw input driver. X11 software presentation is covered;
+physical input and GPU presentation remain open. The complete original-media
+object control passes 976 records in Original/V2.1 inventory roundtrips,
+43 chest residents and original C08 food completion. It retains slot-mask,
+hand/slot, chest-chain, release, GameTime/RNG, timer, sound and pixel assertions.
+Continuous FUSE/END and normal-resource balance remain open.
+
 ## Assisted native Level 12 crossing and Level 13 entry (2026-12-14)
 
 The continuous original-media replay passes the Ruby detour, Level 12

@@ -311,20 +311,31 @@ static void process_pending_click_with_resolver(struct Dm1V1InputCommandQueuePc3
         queue->commands[queue->count - 1u].desktop = desktop;
 }
 
+/* COMMAND.C F0361:1811-1813 calls F0360 after EACH raw word, not just
+ * pending classification. Reuse its exact enqueue/clear/full policy. */
+void DM1_V1_InputCommandQueue_ProcessPendingWithResolverPc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat *queue,
+    Dm1V1PendingMouseResolverPc34Compat resolver, void *user)
+{
+    if (queue) process_pending_click_with_resolver(queue,resolver,user);
+}
+
+
 void DM1_V1_InputCommandQueue_InitPc34Compat(struct Dm1V1InputCommandQueuePc34Compat* queue)
 {
     memset(queue, 0, sizeof(*queue));
 }
 
-void F0357_COMMAND_DiscardAllInputWithPendingResolverPc34Compat(
+int F0357_COMMAND_DiscardAllInputWithRawKeyboardPc34Compat(
     struct Dm1V1InputCommandQueuePc34Compat* queue,
-    Dm1V1PendingMouseResolverPc34Compat resolver, void* user)
+    Dm1V1PendingMouseResolverPc34Compat resolver, void* user,
+    Dm1V1RawKeyboardDiscardPc34Compat discardRaw, void *rawUser)
 {
     unsigned int readIndex;
     unsigned int writeIndex = 0u;
-    if (!queue) {
-        return;
-    }
+    if (!queue) return 0;
+    /* COMMAND.C F0357:1324-1326: ring first, then FIFO lock/compaction. */
+    if (discardRaw && discardRaw(rawUser) != 1) return 0;
 
     /* Source lock: CLIKMENU.C:317-323 calls F0357_COMMAND_DiscardAllInput
      * after a blocked party step. COMMAND.C:1304-1377 flushes buffered input
@@ -347,6 +358,15 @@ void F0357_COMMAND_DiscardAllInputWithPendingResolverPc34Compat(
      * actual pending click. Do not erase its typed command/evidence. */
     queue->locked = 0;
     process_pending_click_with_resolver(queue,resolver,user);
+    return 1;
+}
+
+void F0357_COMMAND_DiscardAllInputWithPendingResolverPc34Compat(
+    struct Dm1V1InputCommandQueuePc34Compat *queue,
+    Dm1V1PendingMouseResolverPc34Compat resolver, void *user)
+{
+    (void)F0357_COMMAND_DiscardAllInputWithRawKeyboardPc34Compat(
+        queue, resolver, user, NULL, NULL);
 }
 
 void DM1_V1_InputCommandQueue_DiscardAllInputPc34Compat(struct Dm1V1InputCommandQueuePc34Compat* queue)

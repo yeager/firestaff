@@ -402,15 +402,19 @@ static int save_modal_case(int pending)
     int ok=0;
     if(!admitted_view_options(M12_PRESENTATION_V1_ORIGINAL,M11_GAME_SOURCE_BUILTIN_CATALOG,2,0,1,DIR_NORTH,0))return 0;
     unsigned tick=view.world.gameTick;
+    const uint32_t rng=view.world.masterRng.seed;
     REQUIRE(M11_GameView_HandleInput(&view,M12_MENU_INPUT_CHAMPION_1_INVENTORY)!=M11_GAME_INPUT_IGNORED);
     REQUIRE(view.inventoryPanelActive&&view.dm1InventoryChampionOrdinal==1&&
         view.v1OpenChestThing==(THING_TYPE_CONTAINER<<10));
     REQUIRE(DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(&view.dm1V1MovementPipeline.commandQueue,140,0,0));
     if(pending)REQUIRE(DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(&view.dm1V1MovementPipeline.commandQueue,7,43,0));
     REQUIRE(M11_GameView_PollDm1SourceCommands(&view)!=M11_GAME_INPUT_IGNORED);
+    /* DIALOG.C F0424:348/538 discards on entering/leaving its lists;
+     * COMMAND.C F0357:1304-1352 retains129/254, not ordinary C007.
+     * This replaces the old port's incorrect C007-survives-dialog oracle. */
     REQUIRE(view.dialogOverlayActive&&view.dm1SaveDiskMenuStage!=0&&
         view.inventoryPanelActive&&view.dm1InventoryChampionOrdinal==1&&
-        view.dm1V1MovementPipeline.commandQueue.count==(unsigned)pending&&view.world.gameTick==tick&&
+        view.dm1V1MovementPipeline.commandQueue.count==0&&view.world.gameTick==tick&&
         view.v1OpenChestThing==THING_NONE&&chest.slot==THING_ENDOFLIST&&
         rt_read(rawChest+2)==THING_ENDOFLIST);
     if(!pending){
@@ -428,7 +432,7 @@ static int save_modal_case(int pending)
         REQUIRE(M11_GameView_AdvanceIdleTick(&view)==M11_GAME_INPUT_IGNORED);
         REQUIRE(M11_GameView_PollDm1SourceCommands(&view)==M11_GAME_INPUT_IGNORED);
         REQUIRE(view.world.gameTick==tick&&view.world.timeline.nowTick==tick&&
-            view.dm1V1MovementPipeline.commandQueue.count==(unsigned)pending);
+            view.dm1V1MovementPipeline.commandQueue.count==0);
     }
     REQUIRE(M11_GameView_HandleInput(&view,M12_MENU_INPUT_BACK)!=M11_GAME_INPUT_IGNORED);
     REQUIRE(!view.dialogOverlayActive&&!view.dm1SaveDiskMenuStage&&view.inventoryPanelActive&&
@@ -436,8 +440,17 @@ static int save_modal_case(int pending)
         view.v1OpenChestThing==(THING_TYPE_CONTAINER<<10)&&chest.slot==THING_ENDOFLIST&&
         rt_read(rawChest+2)==THING_ENDOFLIST);
     if(pending){
+        /* The old C007 is gone. Only a new accepted post after Cancel
+         * may close inventory; neither operation consumes GT or RNG. */
+        REQUIRE(M11_GameView_PollDm1SourceCommands(&view)==M11_GAME_INPUT_IGNORED);
+        REQUIRE(view.inventoryPanelActive&&view.dm1InventoryChampionOrdinal==1&&
+            !view.dm1V1MovementPipeline.commandQueue.count&&view.world.gameTick==tick&&
+            view.world.masterRng.seed==rng);
+        REQUIRE(DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+            &view.dm1V1MovementPipeline.commandQueue,7,43,0));
         REQUIRE(M11_GameView_PollDm1SourceCommands(&view)!=M11_GAME_INPUT_IGNORED);
-        REQUIRE(!view.inventoryPanelActive&&!view.dm1InventoryChampionOrdinal);
+        REQUIRE(!view.inventoryPanelActive&&!view.dm1InventoryChampionOrdinal&&
+            view.world.gameTick==tick&&view.world.masterRng.seed==rng);
     }else REQUIRE(view.inventoryPanelActive&&view.dm1InventoryChampionOrdinal==1);
     REQUIRE(!view.dm1V1MovementPipeline.commandQueue.count&&view.world.gameTick==tick);
     (void)M11_GameView_AdvanceIdleTick(&view);

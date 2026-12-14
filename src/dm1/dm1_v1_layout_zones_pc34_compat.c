@@ -186,3 +186,27 @@ int dm1_v1_object_description_continuation_origin_pc34(int* outX, int* outY) {
     if (outY) *outY = 59;
     return 1;
 }
+
+int dm1_v1_wall_knock_zone_pc34(int zone, DM1_V1_LayoutZoneRectPc34 *out)
+{
+    if (!out || (zone != 745 && zone != 746)) return 0;
+    /* CLIKVIEW.C F0377:443-445, DEFS.H:4137 M641=745. Original I34E
+     * C696 local scalar probe run-h0zloxjy (log 288996f3264578f4...):
+     * 745={2,744,111,14}, 746={1,744,112,14}; parent744={9,4,80,56},
+     * 4={1,3,0,0}, 3={9,0,224,136}. F0637/F0635 gives inclusive
+     * [32,111] / [112,191], y[14,69]. Screen viewport Y33 is NOT added here.
+     * This is geometry evidence, not original-media pixel verification. */
+    out->x = zone == 745 ? 32 : 112; out->y = 14;
+    out->w = 80; out->h = 56;
+    return 1;
+}
+
+int dm1_v1_wall_knock_point_pc34(int x, int y)
+{
+    DM1_V1_LayoutZoneRectPc34 rect;
+    for (int zone=745; zone<=746; ++zone) {
+        if (dm1_v1_wall_knock_zone_pc34(zone,&rect) &&
+            x>=rect.x && x<rect.x+rect.w && y>=rect.y && y<rect.y+rect.h) return 1;
+    }
+    return 0;
+}

@@ -7,8 +7,12 @@
   previously rejected stair return and continues into Level 10 with the Ra Key.
 
 - `DM1 Original input`: preserve accepted movement and UI command order, reserved
-  releases and freeze/modal ownership. Twelve focused compatibility targets pass;
-  mouth/wall holds and full physical-input verification remain open.
+  releases and freeze/modal ownership. Source holds use current mouse state and
+  an independent clock; raw keyboard state survives ordinary input cuts.
+  CLI keypresses emit complete owned-window make/break pairs. Fifteen focused
+  controls pass, and a real-window Original script completes two resurrections
+  without debug mode. Full physical-input and continuous-game verification
+  remain open.
 - `DM1 native menu`: original-media DOS English 3.4 NEWGAME starts the native
   backend and makes the first Hall move without test boot/resource overrides.
   A real-window SDL route also completes two resurrections with state/presentation

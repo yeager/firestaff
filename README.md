@@ -41,12 +41,16 @@ game files are required; a BIOS or emulator is not.
 
 ## Current status
 
-DM1 is the current priority. Original English input now preserves accepted
-commands in one queue, with focused ordering/freeze controls and a real-menu
-native NEWGAME check using original DOS 3.4 media. The current assisted run
-passes the corrected map handoff and Level 11, crosses the live Level 12
-moving pits, recovers the Master Key and descends to Level 13;
-continuous native FUSE/END, normal resources and full physical input,
+DM1 is the current priority. Original English input preserves accepted
+commands in one queue and now has source-owned raw keyboard and mouse-hold
+controls. Fifteen focused controls pass, together with original DOS 3.4
+NEWGAME, Hall scroll, object-name/cursor and genuine-food continuation checks.
+An earlier assisted native run crosses the Level 12 pits and reaches Level 13.
+The newer input build passes Zoooom with paid source wound treatment, then
+continues into Level 11; its replay was interrupted before the later endpoint.
+A normal Original SDL script also completes two resurrections in a real X11
+software window without debug mode. That older ending is not renewed coverage.
+Continuous native FUSE/END, normal resources and full physical input,
 presentation and audio verification remain open.
 
 | Game | Verified scope | Main remaining work |

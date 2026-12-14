@@ -1,4 +1,6 @@
 #include "m11_game_view.h"
+#include "dm1_source_current_mouse_fixture.h"
+#include "dm1_source_release_fixture.h"
 #include "asset_loader_m11.h"
 #include "dm1_v1_text_message_pc34_compat.h"
 #include "font_m11.h"
@@ -75,8 +77,8 @@ static int check_original_chests(M11_GameViewState *state)
                             c, i, step, DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state), expected);
                         return 0;
                     }
-                    (void)M11_GameView_HandlePointerButtonRelease(state,
-                        x + w / 2, 33 + y + h / 2, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    if(dm1_test_release_pointer(state,
+                        x + w / 2, 33 + y + h / 2, DM1_V1_MOUSE_MASK_LEFT_PC34,1)==M11_GAME_INPUT_IGNORED)return 0;
                     if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != expected) {
                         fprintf(stderr, "chest=%d slot=%d release step=%d got=%04x expected=%04x\n",
                             c, i, step, DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state), expected);
@@ -119,8 +121,8 @@ static int check_original_chests(M11_GameViewState *state)
                 if (!DM1_V1_M11Runtime_OpenActionHandChestPc34Compat(state) ||
                     !M11_GameView_GetV1ChestSlotBoxZone(0, &x, &y, &w, &h)) return 0;
                 (void)M11_GameView_HandlePointer(state, x + w / 2, 33 + y + h / 2, 1);
-                (void)M11_GameView_HandlePointerButtonRelease(state,
-                    x + w / 2, 33 + y + h / 2, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                if(dm1_test_release_pointer(state,
+                    x + w / 2, 33 + y + h / 2, DM1_V1_MOUSE_MASK_LEFT_PC34,1)==M11_GAME_INPUT_IGNORED)return 0;
                 state->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] = other;
                 /* F0333:34-41 closes G0426 before changing owner. */
                 if (!DM1_V1_M11Runtime_OpenActionHandChestPc34Compat(state) ||
@@ -154,6 +156,24 @@ static int check_original_chests(M11_GameViewState *state)
 /* ReDMCSB CHAMPION.C F0302:689-711 exchanges G4055 and the selected
  * slot. A mouse release must not undo the press-owned exchange. Use each
  * original decoded Thing, including scrolls and containers, in both modes. */
+/* Failure-only readout of the actual first assertion; no fixture repairs. */
+static int inventory_roundtrip_failure(const M11_GameViewState *state,unsigned short thing,
+    const char *stage,int wantedMode,int slot,int hostSlot,int step,
+    int expectedKnown,unsigned short expectedHand,unsigned short expectedSlot)
+{
+    const struct Dm1V1InputCommandQueuePc34Compat *q=&state->dm1V1MovementPipeline.commandQueue;
+    unsigned short actualSlot=hostSlot>=0&&hostSlot<CHAMPION_SLOT_COUNT?
+        state->world.party.champions[0].inventory[hostSlot]:THING_NONE;
+    fprintf(stderr,"INVENTORY_FIRST_FAILURE stage=%s thing%04x wantedMode%d actualMode%d slot%d hostSlot%d step%d expectedKnown%d expectedHand%04x actualHand%04x expectedSlot%04x actualSlot%04x queue%u head%d pending%d locked%d drag%d dragSlot%d normal%d visible%d inventory%d ordinal%d leader%d accepted%llu committed%llu eye%d hidden%d ignore%d GT%u\n",
+        stage,thing,wantedMode,(int)state->presentationMode,slot,hostSlot,step,expectedKnown,
+        expectedHand,DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state),expectedSlot,actualSlot,
+        q->count,q->count?q->commands[0].command:0,q->pendingClickPresent,q->locked,
+        state->v1InventoryDragActive,state->v1InventoryDragSourceSlotBox,state->dm1NormalPanel,
+        state->dm1VisiblePanel,state->inventoryPanelActive,state->dm1InventoryChampionOrdinal,
+        state->world.party.activeChampionIndex,q->desktopAcceptedDownSerial,q->desktopCommittedDownSerial,
+        state->v1EyePressActive,state->dm1SourcePointerHidden,state->dm1IgnoreMouseMovements,state->world.gameTick);
+    return 0;
+}
 static int check_inventory_roundtrip(M11_GameViewState *state,
                                      unsigned short thing)
 {
@@ -179,13 +199,14 @@ static int check_inventory_roundtrip(M11_GameViewState *state,
         int hostSlot = hostSlots[inventorySlot];
         int admitted = (allowed & slotMasks[inventorySlot]) != 0;
         if (!M11_GameView_GetV1InventorySourceSlotBoxZone(
-                inventorySlot + 8, &x, &y, &w, &h)) return 0;
+                inventorySlot + 8, &x, &y, &w, &h))
+            return inventory_roundtrip_failure(state,thing,"slot-zone",modes[mode],inventorySlot,hostSlot,-1,0,THING_NONE,THING_NONE);
         state->presentationMode = modes[mode];
         state->inventoryPanelActive = 1;
         state->world.party.champions[0].inventory[hostSlot] =
             THING_NONE;
         if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, thing))
-            return 0;
+            return inventory_roundtrip_failure(state,thing,"set-held-thing",modes[mode],inventorySlot,hostSlot,-1,1,thing,THING_NONE);
         for (step = 0; step < (admitted ? 2 : 1); ++step) {
             unsigned short hand = (step || !admitted) ? thing : THING_NONE;
             unsigned short slot = (step || !admitted) ? THING_NONE : thing;
@@ -195,13 +216,21 @@ static int check_inventory_roundtrip(M11_GameViewState *state,
                 state->world.party.champions[0].inventory[hostSlot] != slot) {
                 fprintf(stderr, "slot=%d mode=%d admitted=%d step=%d\n",
                         inventorySlot, modes[mode], admitted, step);
-                return 0;
+                return inventory_roundtrip_failure(state,thing,"simple-press",modes[mode],inventorySlot,hostSlot,step,1,hand,slot);
             }
-            (void)M11_GameView_HandlePointerButtonRelease(state, x + w / 2,
-                33 + y + h / 2, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            M11_GameInputResult releaseResult;
+            if(!dm1_test_release_pointer_checked(state,x + w / 2,
+                33 + y + h / 2,DM1_V1_MOUSE_MASK_LEFT_PC34,1,&releaseResult))
+                return inventory_roundtrip_failure(state,thing,"simple-release-protocol",modes[mode],inventorySlot,hostSlot,step,1,hand,slot);
+            /* An inadmissible Modern placement never started a drag. Its
+             * unchecked release is correctly IGNORED, not a helper failure. */
+            if(releaseResult!=M11_GAME_INPUT_REDRAW &&
+               !(modes[mode]==M12_PRESENTATION_V21_UPSCALED && !admitted &&
+                 releaseResult==M11_GAME_INPUT_IGNORED))
+                return inventory_roundtrip_failure(state,thing,"simple-release-public-result",modes[mode],inventorySlot,hostSlot,step,1,hand,slot);
             if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != hand ||
                 state->world.party.champions[0].inventory[hostSlot] != slot)
-                return 0;
+                return inventory_roundtrip_failure(state,thing,"simple-release-state",modes[mode],inventorySlot,hostSlot,step,1,hand,slot);
         }
         /* F0302 tests the incoming object's mask before removing either
          * Thing. Seed a distinct admissible original resident to check both
@@ -209,7 +238,8 @@ static int check_inventory_roundtrip(M11_GameViewState *state,
         {
             unsigned short resident = find_slot_resident(state, thing,
                                                          slotMasks[inventorySlot]);
-            if (resident == THING_NONE) return 0;
+            if (resident == THING_NONE)
+                return inventory_roundtrip_failure(state,thing,"distinct-admissible-resident",modes[mode],inventorySlot,hostSlot,-1,0,THING_NONE,THING_NONE);
             state->world.party.champions[0].inventory[hostSlot] = resident;
             for (step = 0; step < (admitted ? 2 : 1); ++step) {
                 unsigned short hand = (step || !admitted) ? thing : resident;
@@ -218,12 +248,18 @@ static int check_inventory_roundtrip(M11_GameViewState *state,
                                                 33 + y + h / 2, 1);
                 if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != hand ||
                     state->world.party.champions[0].inventory[hostSlot] != slot)
-                    return 0;
-                (void)M11_GameView_HandlePointerButtonRelease(state, x + w / 2,
-                    33 + y + h / 2, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    return inventory_roundtrip_failure(state,thing,"swap-press",modes[mode],inventorySlot,hostSlot,step,1,hand,slot);
+                M11_GameInputResult releaseResult;
+                if(!dm1_test_release_pointer_checked(state,x + w / 2,
+                    33 + y + h / 2,DM1_V1_MOUSE_MASK_LEFT_PC34,1,&releaseResult))
+                    return inventory_roundtrip_failure(state,thing,"swap-release-protocol",modes[mode],inventorySlot,hostSlot,step,1,hand,slot);
+                if(releaseResult!=M11_GAME_INPUT_REDRAW &&
+                   !(modes[mode]==M12_PRESENTATION_V21_UPSCALED && !admitted &&
+                     releaseResult==M11_GAME_INPUT_IGNORED))
+                    return inventory_roundtrip_failure(state,thing,"swap-release-public-result",modes[mode],inventorySlot,hostSlot,step,1,hand,slot);
                 if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != hand ||
                     state->world.party.champions[0].inventory[hostSlot] != slot)
-                    return 0;
+                    return inventory_roundtrip_failure(state,thing,"swap-release-state",modes[mode],inventorySlot,hostSlot,step,1,hand,slot);
             }
             state->world.party.champions[0].inventory[hostSlot] = THING_NONE;
         }
@@ -276,7 +312,7 @@ static int check_type(M11_GameViewState *state, int thingType,
             ++failures;
         } else if (!check_inventory_roundtrip(state, thing)) {
             fprintf(stderr, "real %s[%d] inventory roundtrip failed\n", label, i);
-            ++failures;
+            return -1; /* Stop before later tests reuse this failed placement. */
         } else if (thingType == THING_TYPE_SCROLL) {
             int mode;
             int scrollOk = 1;
@@ -288,7 +324,8 @@ static int check_type(M11_GameViewState *state, int thingType,
                 state->presentationMode = mode ? M12_PRESENTATION_V21_UPSCALED :
                                                 M12_PRESENTATION_V1_ORIGINAL;
                 state->inventoryPanelActive = 1;
-                if (M11_GameView_HandlePointer(state, 20, 54, 1) !=
+                dm1_test_current_mouse(state,20,54,2);
+                if (dm1_test_eye_pointer(state, 20, 54, 1) !=
                         M11_GAME_INPUT_REDRAW ||
                     !state->v1ScrollPanelActive || state->v1ScrollPanelThing != thing ||
                     state->v1ObjectDescriptionPanelActive ||
@@ -378,8 +415,11 @@ static int check_type(M11_GameViewState *state, int thingType,
                         }
                     }
                 }
-                (void)M11_GameView_HandlePointerButtonRelease(state, 20, 54,
-                    DM1_V1_MOUSE_MASK_LEFT_PC34);
+                dm1_test_current_mouse(state,20,54,0);
+                if(dm1_test_release_pointer(state,20,54,DM1_V1_MOUSE_MASK_LEFT_PC34,0)==
+                        M11_GAME_INPUT_IGNORED || state->v1EyePressActive ||
+                   state->dm1SourcePointerHidden || state->dm1IgnoreMouseMovements)
+                    scrollOk = 0;
                 if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != thing)
                     scrollOk = 0;
             }
@@ -421,13 +461,20 @@ static int check_original_food_completion(M11_GameViewState *state)
      * Food and sound bytes must still come from the loaded original media. */
     if (!M11_GameView_BindI34EVgaFoodClock(state, 1000, 1)) return 0;
     state->presentationMode = M12_PRESENTATION_V1_ORIGINAL;
-    state->inventoryPanelActive = 1;
-    state->dm1InventoryChampionOrdinal = 1;
-    state->world.party.activeChampionIndex = 0;
+    /* PANEL.C F0355 -> F0347 -> F0345 owns BOTH G2008/G0424. A
+     * legacy visible flag alone must not counterfeit this normal panel. */
+    if(state->world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND]!=THING_NONE ||
+       state->world.party.activeChampionIndex!=0)return 0;
+    if(state->inventoryPanelActive &&
+       (M11_GameView_HandleInput(state,M12_MENU_INPUT_INVENTORY_TOGGLE)!=M11_GAME_INPUT_REDRAW ||
+        state->inventoryPanelActive))return 0;
+    if(M11_GameView_HandleInput(state,M12_MENU_INPUT_CHAMPION_1_INVENTORY)!=M11_GAME_INPUT_REDRAW ||
+       !state->inventoryPanelActive || state->dm1InventoryChampionOrdinal!=1 ||
+       state->dm1NormalPanel!=M11_DM1_PANEL_FOOD || state->dm1VisiblePanel!=M11_DM1_PANEL_FOOD ||
+       !state->v1FoodWaterPanelActive)return 0;
     state->world.party.champions[0].food = 0;
     state->audioState.lastSoundIndex = -1;
     if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, food)) return 0;
-    state->v1FoodWaterPanelActive = 1;
     if (!M11_GameView_GetV1InventoryPanelZone(&panelX, &panelY, &panelW, &panelH))
         return 0;
     /* COORD.C G2068: inventory viewport starts at screen y=33. */
@@ -436,10 +483,19 @@ static int check_original_food_completion(M11_GameViewState *state)
         return 0;
     memset(beforeFrame, 0, sizeof(beforeFrame));
     M11_GameView_Draw(state, beforeFrame, 320, 200);
+    /* This sample is independent of historical accepted input. F0349 only
+     * queries LEFT for empty-hand hold; here the actual hand contains food. */
+    dm1_test_current_mouse(state,60,54,DM1_V1_MOUSE_MASK_LEFT_PC34);
     (void)M11_GameView_HandlePointer(state, 60, 54, 1);
     if (!state->v1FoodCommandPending || state->world.party.champions[0].food <= 0) {
-        fprintf(stderr, "food admission pending=%d food=%d\n", state->v1FoodCommandPending,
-                state->world.party.champions[0].food);
+        fprintf(stderr, "food admission pending=%d food=%d queue%u locked%d pendingClick%d eye%d hidden%d ignore%d mouth%d normal%d visible%d cursor%04x accepted%llu committed%llu\n",
+                state->v1FoodCommandPending,state->world.party.champions[0].food,
+                state->dm1V1MovementPipeline.commandQueue.count,state->dm1V1MovementPipeline.commandQueue.locked,
+                state->dm1V1MovementPipeline.commandQueue.pendingClickPresent,state->v1EyePressActive,
+                state->dm1SourcePointerHidden,state->dm1IgnoreMouseMovements,state->dm1PressingMouth,
+                state->dm1NormalPanel,state->dm1VisiblePanel,DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state),
+                state->dm1V1MovementPipeline.commandQueue.desktopAcceptedDownSerial,
+                state->dm1V1MovementPipeline.commandQueue.desktopCommittedDownSerial);
         return 0;
     }
     /* Timer modality must not deadlock F0349's real synchronous wait. */
@@ -488,6 +544,9 @@ static int check_original_food_completion(M11_GameViewState *state)
     }
     (void)M11_GameView_AdvanceFoodSourceVblank(state);
     if (state->audioState.queuedSampleCount != queuedBefore + sampleCount) return 0;
+    dm1_test_current_mouse(state,60,54,0);
+    if(dm1_test_release_pointer(state,60,54,DM1_V1_MOUSE_MASK_LEFT_PC34,0)==
+            M11_GAME_INPUT_IGNORED)return 0;
     memset(framebuffer, 0, sizeof(framebuffer));
     M11_GameView_Draw(state, framebuffer, 320, 200);
     {
@@ -573,12 +632,36 @@ int main(void)
             }
         }
     }
-    failures += check_type(&state, THING_TYPE_WEAPON, "weapon", &checked);
-    failures += check_type(&state, THING_TYPE_ARMOUR, "armour", &checked);
-    failures += check_type(&state, THING_TYPE_SCROLL, "scroll", &checked);
-    failures += check_type(&state, THING_TYPE_POTION, "potion", &checked);
-    failures += check_type(&state, THING_TYPE_CONTAINER, "container", &checked);
-    failures += check_type(&state, THING_TYPE_JUNK, "junk", &checked);
+    {
+        int result=check_type(&state, THING_TYPE_WEAPON, "weapon", &checked);
+        if(result<0){M11_GameView_Shutdown(&state);return 1;}
+        failures+=result;
+    }
+    {
+        int result=check_type(&state, THING_TYPE_ARMOUR, "armour", &checked);
+        if(result<0){M11_GameView_Shutdown(&state);return 1;}
+        failures+=result;
+    }
+    {
+        int result=check_type(&state, THING_TYPE_SCROLL, "scroll", &checked);
+        if(result<0){M11_GameView_Shutdown(&state);return 1;}
+        failures+=result;
+    }
+    {
+        int result=check_type(&state, THING_TYPE_POTION, "potion", &checked);
+        if(result<0){M11_GameView_Shutdown(&state);return 1;}
+        failures+=result;
+    }
+    {
+        int result=check_type(&state, THING_TYPE_CONTAINER, "container", &checked);
+        if(result<0){M11_GameView_Shutdown(&state);return 1;}
+        failures+=result;
+    }
+    {
+        int result=check_type(&state, THING_TYPE_JUNK, "junk", &checked);
+        if(result<0){M11_GameView_Shutdown(&state);return 1;}
+        failures+=result;
+    }
     DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(&state);
     if (!check_original_food_completion(&state)) {
         fputs("FAIL: original food deferred C08 transport\n", stderr);

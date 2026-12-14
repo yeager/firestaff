@@ -734,6 +734,7 @@ typedef struct DM1SourceSoundRuntime_Compat {
 } DM1SourceSoundRuntime_Compat;
 
 struct DM1GigglerInventoryRuntimePc34_Compat;
+struct DM1SourceInputRuntimePc34_Compat;
 typedef struct DM1RuntimeContext_Compat {
     unsigned short leaderHandThing;
     void* user;
@@ -758,6 +759,9 @@ typedef struct DM1RuntimeContext_Compat {
     const struct DM1GigglerInventoryRuntimePc34_Compat* gigglerInventoryRuntime;
     /* LP64 ABI56 ->64: rebuild ALL context constructors and consumers;
      * retained56 objects must never be linked with this dispatcher. */
+    /* Explicit source F0314/map-entry F0357 frontend service. LP64 Context64->72:
+     * rebuild every constructor/consumer; never mix retained64 objects. */
+    const struct DM1SourceInputRuntimePc34_Compat *sourceInputRuntime;
 } DM1RuntimeContext_Compat;
 
 /* Mode0/1 request only. Delayed C20 allocation remains with its original

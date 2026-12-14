@@ -14,6 +14,10 @@ typedef struct {
 
 const char* dm1_v1_layout_zones_source_evidence_pc34(void);
 
+/* I34E C696 scalar geometry: viewport-local inclusive source zones. */
+int dm1_v1_wall_knock_zone_pc34(int zone, DM1_V1_LayoutZoneRectPc34 *out);
+int dm1_v1_wall_knock_point_pc34(int viewportX, int viewportY);
+
 int dm1_v1_screen_zone_id_pc34(void);
 DM1_V1_LayoutZoneRectPc34 dm1_v1_screen_rect_pc34(void);
 int dm1_v1_screen_centered_dialog_zone_id_pc34(void);

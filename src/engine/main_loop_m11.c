@@ -15,6 +15,7 @@
 #include "firestaff_version.h"
 #include "menu_hit_m12.h"
 #include "m11_game_view.h"
+#include "dm1_v1_raw_keyboard_pc34_compat.h"
 #include "m11_dm1_cli_source_ui_wait.h"
 #include "nexus_v1_engine.h"
 #include "nexus_v1_hud_hit_rects.h"
@@ -113,6 +114,8 @@
 #endif
 
 #include <SDL3/SDL.h>
+
+#include "m11_dm1_raw_keyboard_sdl.h"
 
 #if !SDL_VERSION_ATLEAST(3, 0, 0)
 #include <SDL.h>
@@ -1761,11 +1764,79 @@ static int m11_map_normalized_touch_to_game_source(
                                                 outX, outY);
 }
 
+/* IO.C F0706: actual current SDL driver state, independent of the
+ * accepted source queue's DOWN history. No gameplay or cursor mutations. */
+static int m11_read_current_dm1_mouse(void *user,
+    struct M11_Dm1CurrentMouseState *out)
+{
+    float x=0.0f,y=0.0f;
+    const M11_GameViewState *view=(const M11_GameViewState *)user;
+    if(!out)return 0;
+    SDL_MouseButtonFlags buttons=SDL_GetMouseState(&x,&y);
+    out->x=-1;out->y=-1;
+    (void)m11_map_window_touch_to_game_source(view,(int)x,(int)y,&out->x,&out->y);
+    out->buttons=((buttons&SDL_BUTTON_RMASK)?1:0)|((buttons&SDL_BUTTON_LMASK)?2:0);
+    return 1;
+}
+static int m11_read_dm1_source_hold_clock(void *user,uint64_t *out)
+{
+    const M11_GameViewState *owner=(const M11_GameViewState *)user;
+    if(!owner || !out)return 0;
+#if SDL_VERSION_ATLEAST(3,0,0)
+    *out=(uint64_t)SDL_GetTicks();
+#else
+    *out=(uint64_t)SDL_GetTicks64();
+#endif
+    return 1;
+}
+static void m11_bind_current_dm1_mouse(M11_GameViewState *view)
+{
+    const struct M11_Dm1CurrentMouseProvider provider={m11_read_current_dm1_mouse,view};
+    M11_GameView_BindDm1CurrentMouse(view,&provider);
+    if(view && view->active && !strcmp(view->sourceId,"dm1") &&
+       !strcmp(view->bootAssetMd5,"fa6b1aa29e191418713bf2cda93d962e")) {
+        const struct M11_Dm1SourceHoldClockProvider clock={m11_read_dm1_source_hold_clock,view};
+        (void)M11_GameView_BindDm1SourceHoldClock(view,&clock);
+    }
+}
+
+static M11_GameInputResult m11_current_mouse_HandleInput(M11_GameViewState *view, M12_MenuInput input)
+{
+    m11_bind_current_dm1_mouse(view);
+    return M11_GameView_HandleInput(view,input);
+}
+static M11_GameInputResult m11_current_mouse_HandlePointerButton(M11_GameViewState *view, int x, int y, int buttons)
+{
+    m11_bind_current_dm1_mouse(view);
+    return M11_GameView_HandlePointerButton(view,x,y,buttons);
+}
+static M11_GameInputResult m11_current_mouse_HandlePointerButtonRelease(M11_GameViewState *view, int x, int y, int buttons)
+{
+    m11_bind_current_dm1_mouse(view);
+    return M11_GameView_HandlePointerButtonRelease(view,x,y,buttons);
+}
+static M11_GameInputResult m11_current_mouse_HandlePointerMove(M11_GameViewState *view, int x, int y)
+{
+    m11_bind_current_dm1_mouse(view);
+    return M11_GameView_HandlePointerMove(view,x,y);
+}
+static M11_GameInputResult m11_current_mouse_AdvanceIdleTick(M11_GameViewState *view)
+{
+    m11_bind_current_dm1_mouse(view);
+    return M11_GameView_AdvanceIdleTick(view);
+}
+static M11_GameInputResult m11_current_mouse_PollDm1SourceCommands(M11_GameViewState *view)
+{
+    m11_bind_current_dm1_mouse(view);
+    return M11_GameView_PollDm1SourceCommands(view);
+}
+
 static void m11_sync_source_object_cursor(const M11_GameViewState* gameView) {
     static int hostCursorHidden = 0;
     int shouldHide;
 
-    shouldHide = M11_GameView_HasFormationCursor(gameView) ||
+    shouldHide = M11_GameView_Dm1SourcePointerHidden(gameView) ||
+        M11_GameView_HasFormationCursor(gameView) ||
         (gameView && gameView->active &&
         ((gameView->sourceKind == M11_GAME_SOURCE_NEXUS_DGN &&
           gameView->nexusState.hand_pointer_active) ||
@@ -4516,7 +4587,7 @@ static int m11_entrance_input_event_is_fresh(const SDL_Event* event,
 
 static M11_EntranceCommand m11_wait_for_redmcsb_entrance_command(
     int autoEnterAfterMs,
-    int mouseOnly);
+    int mouseOnly, M11_Dm1RawKeyboardHost *rawKeyboard);
 static int m11_dm1_amiga_present_entrance_palette(
     const M11_GameViewState* gameView,
     const uint16_t colors[DM1_V1_AMIGA_ENTRANCE_F0441_PALETTE_ENTRIES],
@@ -4628,7 +4699,7 @@ static int m11_play_dm1_amiga36_entrance(
             free(micro); return 0;
         }
         m11_capture_dm1_authenticated_startup_frame("a36-closed");
-        command = m11_wait_for_redmcsb_entrance_command(autoEnterAfterMs, 0);
+        command = m11_wait_for_redmcsb_entrance_command(autoEnterAfterMs, 0, NULL);
         if (command != M11_ENTRANCE_COMMAND_CREDITS) break;
         {
             const M11_AssetSlot *credits =
@@ -4704,7 +4775,7 @@ static int m11_play_redmcsb_entrance_transition_impl(
     int autoEnterAfterMs,
     const DM1_V1_EntranceFullStartRenderReceiptPc34* entranceReceipt,
     const DM1_V1_StartupFullGraphicsMediaReceipt_PC34* mediaReceipt,
-    const DM1_V1_AmigaEntranceF0441Receipt* amigaReceipt) {
+    const DM1_V1_AmigaEntranceF0441Receipt* amigaReceipt, M11_Dm1RawKeyboardHost *rawKeyboard) {
     if (gameView && gameView->active && amigaReceipt &&
         amigaReceipt->valid && amigaReceipt->a36_layout_valid)
         return m11_play_dm1_amiga36_entrance(gameView, autoEnterAfterMs,
@@ -4976,13 +5047,19 @@ static int m11_play_redmcsb_entrance_transition_impl(
                 sourceStep == 3U ? "c004-closed" : "c004-door-step-1");
         }
         if (step.kind == ENTRANCE_COMPAT_SOURCE_EVENT_WAIT_FOR_INPUT) {
+            /* ENTRANCE.C F0441:850-856: completed F0439 drawing precedes
+             * F0357 on every entrance-loop entry, including Credits return.
+             * The selected English handoff has already bound the persistent
+             * driver after View initialization; headless callers have none. */
+            if (M11_GameView_Dm1RawKeyboardIdentity(gameView))
+                M11_GameView_DiscardDm1SourceInput(gameView);
             if (g_m11_selector_music)
                 g_m11_selector_music->phase = M11_ENTRANCE_PHASE_WAIT;
             M11_EntranceCommand cmd = m11_wait_for_redmcsb_entrance_command(
                 autoEnterAfterMs,
                 (amigaReceiptValid ? amigaReceipt->mouse_input_only :
                     mediaReceipt->platform ==
-                        DM1_V1_STARTUP_MEDIA_PLATFORM_ATARI_ST));
+                        DM1_V1_STARTUP_MEDIA_PLATFORM_ATARI_ST), rawKeyboard);
             if (cmd == M11_ENTRANCE_COMMAND_QUIT) {
                 free(dungeonFrame);
                 return M11_ENTRANCE_COMMAND_QUIT;
@@ -5119,7 +5196,7 @@ static int m11_entrance_run_source_transition(
     const DM1_V1_StartupFullGraphicsMediaReceipt_PC34* mediaReceipt,
     const DM1_V1_AmigaEntranceF0441Receipt* amigaReceipt,
     M11_EntranceObserver observer,
-    void* user) {
+    void* user, M11_Dm1RawKeyboardHost *rawKeyboard) {
     M11_SelectorMusicOwner owner;
     M11_SelectorMusicOwner* previousOwner = g_m11_selector_music;
     M11_GameViewState* previousView = g_m11_intro_game_view;
@@ -5143,7 +5220,7 @@ static int m11_entrance_run_source_transition(
     g_m11_intro_game_view = gameView;
     result = m11_play_redmcsb_entrance_transition_impl(
         gameView, autoEnterAfterMs, entranceReceipt, mediaReceipt,
-        amigaReceipt);
+        amigaReceipt, rawKeyboard);
     /* F8369:1051 releases the selector score on every exit. Also cover
      * missing assets, failed presentation, Resume and host Quit. */
     if (owner.songBound)
@@ -5162,16 +5239,16 @@ int M11_Entrance_RunSourceTransition(
     void* user) {
     return m11_entrance_run_source_transition(
         gameView, autoEnterAfterMs, entranceReceipt, mediaReceipt, NULL,
-        observer, user);
+        observer, user, NULL);
 }
 
 static int m11_play_redmcsb_entrance_transition(
     M11_GameViewState* gameView,
     int autoEnterAfterMs,
     const DM1_V1_EntranceFullStartRenderReceiptPc34* entranceReceipt,
-    const DM1_V1_StartupFullGraphicsMediaReceipt_PC34* mediaReceipt) {
-    return M11_Entrance_RunSourceTransition(gameView, autoEnterAfterMs,
-        entranceReceipt, mediaReceipt, NULL, NULL);
+    const DM1_V1_StartupFullGraphicsMediaReceipt_PC34* mediaReceipt, M11_Dm1RawKeyboardHost *rawKeyboard) {
+    return m11_entrance_run_source_transition(gameView, autoEnterAfterMs,
+        entranceReceipt, mediaReceipt, NULL, NULL, NULL, rawKeyboard);
 }
 
 static int m11_play_dm1_amiga_entrance_f0441(
@@ -5183,7 +5260,7 @@ static int m11_play_dm1_amiga_entrance_f0441(
     if (!amigaReceipt || !amigaReceipt->valid) return 0;
     return m11_entrance_run_source_transition(
         gameView, autoEnterAfterMs, entranceReceipt, mediaReceipt,
-        amigaReceipt, NULL, NULL);
+        amigaReceipt, NULL, NULL, NULL);
 }
 
 static M11_EntranceCommand m11_entrance_route_framebuffer_pointer(int fbX,
@@ -5251,7 +5328,7 @@ static M11_EntranceCommand m11_entrance_route_normalized_touch(float normalizedX
 
 static M11_EntranceCommand m11_wait_for_redmcsb_entrance_command(
     int autoEnterAfterMs,
-    int mouseOnly) {
+    int mouseOnly, M11_Dm1RawKeyboardHost *rawKeyboard) {
     /* ReDMCSB ENTRANCE.C:850-883 redraws the entrance, discards previous
      * input, then waits in the entrance command loop until a fresh command
      * changes G0298_B_NewGame away from C099_MODE_WAITING_ON_ENTRANCE.
@@ -5274,6 +5351,17 @@ static M11_EntranceCommand m11_wait_for_redmcsb_entrance_command(
     }
 
     while (SDL_PollEvent(&ev)) {
+            Uint32 keyboardWindow;
+            unsigned keyboardUsb;
+            int keyboardDown;
+            /* This existing selector adapter consumes its own event. Keep
+             * IBMIO.C F8088 make/break bits without replaying its character
+             * later through the dungeon's F0361 table. No extra raw queue. */
+            if (rawKeyboard && rawKeyboard->programActive &&
+                m11_raw_keyboard_event_data(&ev,&keyboardWindow,&keyboardUsb,&keyboardDown) &&
+                keyboardWindow==rawKeyboard->windowId &&
+                (!keyboardDown || SDL_GetKeyboardFocus()==rawKeyboard->window))
+                (void)DM1RawKeyboard_UsbForOwnerPc34(&rawKeyboard->driver,keyboardUsb,keyboardDown,0);
         drained += 1;
     }
     (void)drained;
@@ -5367,6 +5455,18 @@ static M11_EntranceCommand m11_wait_for_redmcsb_entrance_command(
         if (m11_phase_duration_expired()) return M11_ENTRANCE_COMMAND_QUIT;
         if (m11_intro_wait_for_focus()) return M11_ENTRANCE_COMMAND_QUIT;
         while (SDL_PollEvent(&ev)) {
+            Uint32 keyboardWindow;
+            unsigned keyboardUsb;
+            int keyboardDown;
+            /* This existing selector adapter consumes its own event. Keep
+             * IBMIO.C F8088 make/break bits without replaying its character
+             * later through the dungeon's F0361 table. No extra raw queue. */
+            if (rawKeyboard && rawKeyboard->programActive &&
+                m11_raw_keyboard_event_data(&ev,&keyboardWindow,&keyboardUsb,&keyboardDown) &&
+                keyboardWindow==rawKeyboard->windowId &&
+                (!keyboardDown || SDL_GetKeyboardFocus()==rawKeyboard->window))
+                (void)DM1RawKeyboard_UsbForOwnerPc34(&rawKeyboard->driver,keyboardUsb,keyboardDown,0);
+
 #if SDL_VERSION_ATLEAST(3, 0, 0)
             if (ev.type == SDL_EVENT_QUIT) return M11_ENTRANCE_COMMAND_QUIT;
             /* ReDMCSB ENTRANCE.C:850-883 accepts a fresh Return while waiting
@@ -8783,10 +8883,13 @@ static int m11_play_redmcsb_title_intro_if_available(const M12_StartupMenuState*
         menuState, gameView, sourceId, outCompleted, dm1MediaReceipt);
 }
 
+static void m11_raw_keyboard_bind(M11_Dm1RawKeyboardHost *host, M11_GameViewState *owner);
+
 typedef struct M11_DM1StartupHandoffContext {
     M12_StartupMenuState* menuState;
     const M12_MenuEntry* launchEntry;
     M11_GameViewState* gameView;
+    M11_Dm1RawKeyboardHost *rawKeyboard;
     uint32_t* idleAccumulatorMs;
     const char* dataDir;
     int bootProbe;
@@ -8986,6 +9089,10 @@ static int m11_dm1_handoff_play_entrance(void* user,
                    &ctx->activePostLaunchPlan.media_receipt))) {
         return 0;
     }
+    if (ctx->rawKeyboard && M11_GameView_Dm1RawKeyboardIdentity(ctx->gameView)) {
+        m11_raw_keyboard_bind(ctx->rawKeyboard,ctx->gameView);
+        if (!m11_raw_keyboard_admit_discard(ctx->rawKeyboard,ctx->gameView)) return 0;
+    }
     entrance = &ctx->activePostLaunchPlan.entrance_full_start_receipt;
     media = &ctx->activePostLaunchPlan.media_receipt;
     if (selectedAmigaV2) {
@@ -9008,7 +9115,7 @@ static int m11_dm1_handoff_play_entrance(void* user,
         }
     } else {
         command = m11_play_redmcsb_entrance_transition(
-            ctx->gameView, auto_enter_after_ms, entrance, media);
+            ctx->gameView, auto_enter_after_ms, entrance, media, ctx->rawKeyboard);
     }
     /* A CLI/start-menu resume is an explicit F0435 request.  The generic
      * auto-enter timing above only drives the visual ENTRANCE.C sequence;
@@ -9142,6 +9249,10 @@ static int m11_dm1_selected_launch_apply_runtime_handoff(
     M11_DM1StartupHandoffContext* ctx = (M11_DM1StartupHandoffContext*)user;
     if (!ctx || !ctx->gameView) {
         return 0;
+    }
+    if (ctx->rawKeyboard && M11_GameView_Dm1RawKeyboardIdentity(ctx->gameView)) {
+        m11_raw_keyboard_bind(ctx->rawKeyboard,ctx->gameView);
+        if (!m11_raw_keyboard_admit_discard(ctx->rawKeyboard,ctx->gameView)) return 0;
     }
     /* The selected-launch transaction has just consumed ENTRANCE.C F0441.
      * Materialize its existing Hall VIEWING receipt before draw_opened so
@@ -9505,7 +9616,7 @@ static int m11_play_dm1_iigs_entrance_f0441(
      * reused as C200. Headless verification uses the existing bounded
      * dummy-video auto-enter path. */
     do {
-        command = m11_wait_for_redmcsb_entrance_command(-1, 1);
+        command = m11_wait_for_redmcsb_entrance_command(-1, 1, NULL);
     } while (command != M11_ENTRANCE_COMMAND_ENTER &&
              command != M11_ENTRANCE_COMMAND_QUIT);
     if (command == M11_ENTRANCE_COMMAND_QUIT) {
@@ -9830,7 +9941,7 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
                                      M12_StartupMenuState* menuState,
                                      uint32_t* idleAccumulatorMs,
                                      const char* dataDir,
-                                     int bootProbe) {
+                                     int bootProbe, M11_Dm1RawKeyboardHost *rawKeyboard) {
     M11_DM1StartupHandoffContext dm1HandoffContext;
     DM1_V1_StartupHandoffCallbacks_PC34 dm1HandoffCallbacks;
     DM1_V1_StartupHostCallbacks_PC34 dm1HostCallbacks;
@@ -9892,6 +10003,7 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
     dm1HandoffContext.menuState = menuState;
     dm1HandoffContext.launchEntry = launchEntry;
     dm1HandoffContext.gameView = gameView;
+    dm1HandoffContext.rawKeyboard = rawKeyboard;
     dm1HandoffContext.dataDir = dataDir;
     dm1HandoffContext.idleAccumulatorMs = idleAccumulatorMs;
     dm1HandoffContext.bootProbe = bootProbe ? 1 : 0;
@@ -10243,7 +10355,7 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
                 entranceCommand = m11_play_redmcsb_entrance_transition(
                     gameView, -1,
                     &entrancePlan.entrance_full_start_receipt,
-                    &entrancePlan.media_receipt);
+                    &entrancePlan.media_receipt, rawKeyboard);
                 g_m11_intro_delay_fast_forward = oldFastForward;
                 if (entranceCommand == M11_ENTRANCE_COMMAND_QUIT) {
                     M11_GameView_Shutdown(gameView);
@@ -10432,7 +10544,7 @@ static int m11_open_requested_launch_impl(M11_GameViewState* gameView,
                 entranceCommand = m11_play_redmcsb_entrance_transition(
                     gameView, -1,
                     &entrancePlan.entrance_full_start_receipt,
-                    &entrancePlan.media_receipt);
+                    &entrancePlan.media_receipt, rawKeyboard);
                 if (!dm1_v1_fmtowns_startup_handoff_allows_gameplay(
                         0, (int)entranceCommand)) {
                     M11_GameView_Shutdown(gameView);
@@ -10494,7 +10606,7 @@ static int m11_open_requested_launch(M11_GameViewState* gameView,
                                      M12_StartupMenuState* menuState,
                                      uint32_t* idleAccumulatorMs,
                                      const char* dataDir,
-                                     int bootProbe) {
+                                     int bootProbe, M11_Dm1RawKeyboardHost *rawKeyboard) {
     const M12_StartupMenuState* previousMenu = g_m11_intro_menu;
     M11_GameViewState* previousView = g_m11_intro_game_view;
     M11_AudioState* previousAudio = g_m11_intro_local_audio;
@@ -10518,7 +10630,7 @@ static int m11_open_requested_launch(M11_GameViewState* gameView,
     /* Synchronous startup frames belong to this attempt as well. */
     ++g_m11_sync_launch_serial;
     result = m11_open_requested_launch_impl(gameView, menuState,
-                                            idleAccumulatorMs, dataDir, bootProbe);
+                                            idleAccumulatorMs, dataDir, bootProbe, rawKeyboard);
     /* All selected-launch routes converge here, including the DM1 source-owned
      * transaction that returns before the generic post-open path. Stop later
      * archive admission only after a live game view has been handed off; the
@@ -10604,7 +10716,7 @@ static int m11_open_csb_fmtowns_utility_from_menu(
             menuState->activatedIndex = index;
             menuState->launchRequested = 1;
             if (m11_open_requested_launch(gameView, menuState,
-                                          idleAccumulatorMs, dataDir, 0) &&
+                                          idleAccumulatorMs, dataDir, 0, NULL) &&
                 M11_GameView_EnterCsbFmtownsUtility(gameView)) {
                 return 1;
             }
@@ -10652,7 +10764,7 @@ static int m11_open_csb_hint_oracle_from_menu(
 static int m11_restart_current_launch(M11_GameViewState* gameView,
                                       M12_StartupMenuState* menuState,
                                       uint32_t* idleAccumulatorMs,
-                                      const char* dataDir) {
+                                      const char* dataDir, M11_Dm1RawKeyboardHost *rawKeyboard) {
     if (!gameView || !menuState) {
         return 0;
     }
@@ -10668,7 +10780,7 @@ static int m11_restart_current_launch(M11_GameViewState* gameView,
                                      menuState,
                                      idleAccumulatorMs,
                                      dataDir,
-                                     0);
+                                     0, rawKeyboard);
 }
 
 int M11_PrepareDirectLaunchForGame(M12_StartupMenuState* menuState,
@@ -10887,7 +10999,7 @@ static void m11_phase_a_advance_boot_probe_frames(M11_GameViewState* gameView,
         return;
     }
     for (i = 0; i < frameCount; ++i) {
-        M11_GameInputResult result = M11_GameView_AdvanceIdleTick(gameView);
+        M11_GameInputResult result = m11_current_mouse_AdvanceIdleTick(gameView);
         m11_debug_game_events(gameView);
         if ((result == M11_GAME_INPUT_REDRAW &&
              /* FM Towns DM2 advances TWANIM from its Timer-A receipt in
@@ -11190,7 +11302,7 @@ static int m11_phase_a_apply_boot_probe_script(M11_GameViewState* gameView,
         if (input == M12_MENU_INPUT_NONE) {
             continue;
         }
-        result = M11_GameView_HandleInput(gameView, input);
+        result = m11_current_mouse_HandleInput(gameView, input);
         m11_debug_game_action(gameView, input, result);
         applied++;
         if (result == M11_GAME_INPUT_REDRAW) {
@@ -12291,8 +12403,19 @@ static int m11_push_script_event_token(const char* token, size_t len) {
         const char *keyName = buffer + 4;
         int commandModifier = strncmp(keyName, "command+", 8) == 0;
         if (commandModifier) keyName += 8;
+        /* A key: token is one complete press, as consecutive CLI key:
+         * tokens already require. Use the actual renderer window owner and
+         * the same SDL queue as physical make/break; never bypass raw
+         * admission or leave a scripted key held across later tokens.
+         * IBMIO.C F8088:527-536 retains a make bit until its real break. */
+        SDL_Window *window=M11_Render_GetWindow();
+        if(!window)return 0;
+        ev.key.windowID=SDL_GetWindowID(window);
+        if(!ev.key.windowID)return 0;
 #if SDL_VERSION_ATLEAST(3, 0, 0)
         ev.type = SDL_EVENT_KEY_DOWN;
+        ev.key.down = true;
+        ev.key.repeat = false;
         ev.key.key = (SDL_Keycode)m11_script_keycode_from_name(keyName);
         ev.key.scancode = SDL_GetScancodeFromKey(ev.key.key, NULL);
         /* SDL3's keycode-to-scancode conversion has no mapping for keypad
@@ -12315,12 +12438,21 @@ static int m11_push_script_event_token(const char* token, size_t len) {
         if (commandModifier) ev.key.mod = SDL_KMOD_GUI;
 #else
         ev.type = SDL_KEYDOWN;
+        ev.key.state = SDL_PRESSED;
+        ev.key.repeat = 0;
         ev.key.keysym.sym = (SDL_Keycode)m11_script_keycode_from_name(keyName);
         ev.key.keysym.scancode = SDL_GetScancodeFromKey(ev.key.keysym.sym);
         if (commandModifier) ev.key.keysym.mod = KMOD_GUI;
 #endif
-        SDL_PushEvent(&ev);
-        return 1;
+        if(SDL_PushEvent(&ev)<=0)return 0;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+        ev.type = SDL_EVENT_KEY_UP;
+        ev.key.down = false;
+#else
+        ev.type = SDL_KEYUP;
+        ev.key.state = SDL_RELEASED;
+#endif
+        return SDL_PushEvent(&ev)>0;
     }
     if (sscanf(buffer, "leftdown:%d:%d", &x, &y) == 2 ||
         sscanf(buffer, "leftup:%d:%d", &x, &y) == 2 ||
@@ -12517,11 +12649,11 @@ static int m11_apply_boot_probe_event_token(M11_GameViewState* gameView,
             return 0;
         }
         if (outResult) {
-            *outResult = M11_GameView_HandleInput(gameView, input);
+            *outResult = m11_current_mouse_HandleInput(gameView, input);
             m11_debug_game_action(gameView, input, *outResult);
         } else {
             M11_GameInputResult inputResult =
-                M11_GameView_HandleInput(gameView, input);
+                m11_current_mouse_HandleInput(gameView, input);
             m11_debug_game_action(gameView, input, inputResult);
         }
         return 1;
@@ -12546,9 +12678,9 @@ static int m11_apply_boot_probe_event_token(M11_GameViewState* gameView,
          * language panel, deliberately consume the release rather than the
          * initial press.  Sending only the press made that real path
          * unreachable through --boot-probe even though it worked in the app. */
-        press_result = M11_GameView_HandlePointerButton(
+        press_result = m11_current_mouse_HandlePointerButton(
             gameView, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
-        release_result = M11_GameView_HandlePointerButtonRelease(
+        release_result = m11_current_mouse_HandlePointerButtonRelease(
             gameView, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
         if (outResult) {
             *outResult = release_result != M11_GAME_INPUT_IGNORED
@@ -12575,8 +12707,8 @@ static int m11_apply_boot_probe_event_token(M11_GameViewState* gameView,
             return 1;
         }
         inputResult = isDown
-            ? M11_GameView_HandlePointerButton(gameView, x, y, buttonMask)
-            : M11_GameView_HandlePointerButtonRelease(
+            ? m11_current_mouse_HandlePointerButton(gameView, x, y, buttonMask)
+            : m11_current_mouse_HandlePointerButtonRelease(
                   gameView, x, y, buttonMask);
         if (outResult) *outResult = inputResult;
         m11_debug_game_pointer(gameView, isDown ? "pointer-down" : "pointer-up",
@@ -12591,9 +12723,9 @@ static int m11_apply_boot_probe_event_token(M11_GameViewState* gameView,
             return 1;
         }
         if (outResult) {
-            *outResult = M11_GameView_HandlePointerMove(gameView, x, y);
+            *outResult = m11_current_mouse_HandlePointerMove(gameView, x, y);
         } else {
-            (void)M11_GameView_HandlePointerMove(gameView, x, y);
+            (void)m11_current_mouse_HandlePointerMove(gameView, x, y);
         }
         return 1;
     }
@@ -13367,7 +13499,46 @@ M12_MenuInput M11_StartupHorizontalKeyInput(
     return M12_MENU_INPUT_NONE;
 }
 
+static void m11_raw_keyboard_bind(M11_Dm1RawKeyboardHost *host, M11_GameViewState *owner)
+{
+    if (!M11_GameView_Dm1RawKeyboardIdentity(owner)) {
+        host->programActive = 0;
+        host->owner = NULL;
+        return;
+    }
+    if (!host->programActive) DM1RawKeyboard_InitPc34(&host->driver);
+    host->programActive = 1;
+    host->owner = owner;
+    host->window = M11_Render_GetWindow();
+    host->windowId = host->window ? SDL_GetWindowID(host->window) : 0;
+    owner->dm1RawKeyboard.cut = m11_raw_keyboard_cut;
+    owner->dm1RawKeyboard.take = m11_raw_keyboard_take;
+    owner->dm1RawKeyboard.user = host;
+    owner->dm1RawKeyboard.count = m11_raw_keyboard_count;
+    owner->dm1RawKeyboard.admitDiscard = m11_raw_keyboard_admit_discard;
+    owner->dm1RawKeyboard.discard = m11_raw_keyboard_discard;
+}
+
+/* These are frontend-only controls, never original G0458/G0459 aliases.
+ * Their physical key bits still update, but their host-owned words cannot
+ * later replay through F0361 after popup/fullscreen/screenshot completion. */
+static int m11_raw_keyboard_host_hotkey(const SDL_Event *event)
+{
+#if SDL_VERSION_ATLEAST(3,0,0)
+    if (event->type != SDL_EVENT_KEY_DOWN) return 0;
+    return event->key.key==SDLK_F10 || event->key.key==SDLK_F11 ||
+        event->key.key==SDLK_F12 ||
+        (event->key.key==SDLK_H && (event->key.mod&SDL_KMOD_CTRL));
+#else
+    if (event->type != SDL_KEYDOWN) return 0;
+    return event->key.keysym.sym==SDLK_F10 || event->key.keysym.sym==SDLK_F11 ||
+        event->key.keysym.sym==SDLK_F12 ||
+        (event->key.keysym.sym==SDLK_h && (event->key.keysym.mod&KMOD_CTRL));
+#endif
+}
+
 static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
+                                         M11_Dm1RawKeyboardHost* rawKeyboard,
                                          M12_StartupMenuState* menuState,
                                          const M12_GamepadMap* gamepadMap,
                                          M12_GamepadStatus* gamepadStatus,
@@ -13394,6 +13565,43 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
     g_m11_debug_polled_event_counter = 0;
     g_m11_debug_polled_at_counter = 0;
     while (SDL_PollEvent(&ev)) {
+        Uint32 rawWindow;
+        unsigned rawUsb;
+        int rawDown;
+        /* Observe bits before semantics. Source-owned words enter only the
+         * original ring; unrelated Modern/popup/IME events keep their host
+         * adapter and are never replayed later as source input. */
+        if (rawKeyboard && rawKeyboard->owner == gameView &&
+            rawKeyboard->programActive &&
+            m11_raw_keyboard_event_data(&ev, &rawWindow, &rawUsb, &rawDown)) {
+            int terminal=M11_GameView_Dm1RawKeyboardOwnsInput(gameView);
+            int source=terminal || (M11_GameView_Dm1RawKeyboardSourceMode(gameView) &&
+                !m11_raw_keyboard_host_hotkey(&ev));
+            if (rawWindow != rawKeyboard->windowId) continue;
+            /* Focus admits makes/characters. An owned break still releases
+             * its actual driver bit after focus loss; never synthesize breaks. */
+            if (!rawDown || SDL_GetKeyboardFocus() == rawKeyboard->window)
+                (void)DM1RawKeyboard_UsbForOwnerPc34(&rawKeyboard->driver,rawUsb,rawDown,source);
+            if (source) {
+                /* No semantic key, held-motion sampler or F5/F9 shortcut
+                 * may publish ahead of the actual source-consumer resume. */
+                if (terminal) {
+                    M11_GameInputResult rawResult=M11_GameView_HandleDm1RawKeyboard(gameView);
+                    if (rawResult!=M11_GAME_INPUT_IGNORED) {
+                        if (gameViewResult) *gameViewResult=rawResult;
+                        return M12_MENU_INPUT_NONE;
+                    }
+                }
+                continue;
+            }
+        }
+#if SDL_VERSION_ATLEAST(3,0,0)
+        if (ev.type==SDL_EVENT_TEXT_INPUT && gameView && gameView->candidateMirrorRenameActive &&
+            M11_GameView_Dm1RawKeyboardSourceMode(gameView)) continue;
+#else
+        if (ev.type==SDL_TEXTINPUT && gameView && gameView->candidateMirrorRenameActive &&
+            M11_GameView_Dm1RawKeyboardSourceMode(gameView)) continue;
+#endif
         if (gameView && gameView->debugMovementTraceEnabled &&
             gameView->active && strcmp(gameView->sourceId, "dm1") == 0) {
             g_m11_debug_polled_event_counter =
@@ -13592,7 +13800,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                         return M12_MENU_INPUT_NONE;
                     }
                 }
-                *gameViewResult = M11_GameView_HandlePointerMove(
+                *gameViewResult = m11_current_mouse_HandlePointerMove(
                     gameView,
                     mappedX,
                     mappedY);
@@ -13626,7 +13834,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                 theronStartHold, M11_THERON_START_HOLD_MOUSE, 0,
                 SDL_BUTTON_LEFT, (uint32_t)SDL_GetTicks());
             if (heldInput != M12_MENU_INPUT_NONE && gameViewResult) {
-                *gameViewResult = M11_GameView_HandlePointerButton(
+                *gameViewResult = m11_current_mouse_HandlePointerButton(
                     gameView, heldX, heldY, DM1_V1_MOUSE_MASK_LEFT_PC34);
                 return M12_MENU_INPUT_NONE;
             }
@@ -13674,7 +13882,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                             mappedX, mappedY, pad->x1, pad->y1,
                             pad->x2, pad->y2);
                     if (movement != M12_MENU_INPUT_NONE) {
-                        *gameViewResult = M11_GameView_HandleInput(
+                        *gameViewResult = m11_current_mouse_HandleInput(
                             gameView, movement);
                         if (*gameViewResult != M11_GAME_INPUT_IGNORED) {
                             return M12_MENU_INPUT_NONE;
@@ -13711,13 +13919,13 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                     if (m11_map_window_pointer_to_game_source(
                             gameView, (int)ev.button.x, (int)ev.button.y,
                             &mappedX, &mappedY)) {
-                        (void)M11_GameView_HandlePointerMove(
+                        (void)m11_current_mouse_HandlePointerMove(
                             gameView, mappedX, mappedY);
                         /* Startup uses Theron's source-space selection route.
                          * Dungeon clicks are accepted only by the explicit
                          * Firestaff control panel; arbitrary viewport points
                          * are not treated as original Theron hit targets. */
-                        *gameViewResult = M11_GameView_HandlePointerButton(
+                        *gameViewResult = m11_current_mouse_HandlePointerButton(
                             gameView,
                             mappedX,
                             mappedY,
@@ -13756,7 +13964,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                     m11_map_window_pointer_to_game_source(
                         gameView, windowX, windowY, &mappedX, &mappedY);
                 if (pointerMapped) {
-                    *gameViewResult = M11_GameView_HandlePointerButton(
+                    *gameViewResult = m11_current_mouse_HandlePointerButton(
                         gameView, mappedX, mappedY, buttonMask);
                 }
                 m11_debug_pointer_dispatch(
@@ -13794,7 +14002,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                                                        (int)ev.button.y,
                                                        &mappedX,
                                                        &mappedY)) {
-                *gameViewResult = M11_GameView_HandlePointerButtonRelease(
+                *gameViewResult = m11_current_mouse_HandlePointerButtonRelease(
                     gameView, mappedX, mappedY, DM1_V1_MOUSE_MASK_LEFT_PC34);
                 if (*gameViewResult != M11_GAME_INPUT_IGNORED) {
                     return M12_MENU_INPUT_NONE;
@@ -14409,7 +14617,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                         return M12_MENU_INPUT_NONE;
                     }
                 }
-                *gameViewResult = M11_GameView_HandlePointerMove(
+                *gameViewResult = m11_current_mouse_HandlePointerMove(
                     gameView,
                     mappedX,
                     mappedY);
@@ -14460,7 +14668,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                             mappedX, mappedY, pad->x1, pad->y1,
                             pad->x2, pad->y2);
                     if (movement != M12_MENU_INPUT_NONE) {
-                        *gameViewResult = M11_GameView_HandleInput(
+                        *gameViewResult = m11_current_mouse_HandleInput(
                             gameView, movement);
                         if (*gameViewResult != M11_GAME_INPUT_IGNORED)
                             return M12_MENU_INPUT_NONE;
@@ -14505,13 +14713,13 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                     if (m11_map_window_pointer_to_game_source(
                             gameView, ev.button.x, ev.button.y,
                             &mappedX, &mappedY)) {
-                        (void)M11_GameView_HandlePointerMove(
+                        (void)m11_current_mouse_HandlePointerMove(
                             gameView, mappedX, mappedY);
                         /* Startup uses Theron's source-space selection route.
                          * Dungeon clicks are accepted only by the explicit
                          * Firestaff control panel; arbitrary viewport points
                          * are not treated as original Theron hit targets. */
-                        *gameViewResult = M11_GameView_HandlePointerButton(
+                        *gameViewResult = m11_current_mouse_HandlePointerButton(
                             gameView,
                             mappedX,
                             mappedY,
@@ -14541,7 +14749,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                     m11_map_window_pointer_to_game_source(
                         gameView, windowX, windowY, &mappedX, &mappedY);
                 if (pointerMapped) {
-                    *gameViewResult = M11_GameView_HandlePointerButton(
+                    *gameViewResult = m11_current_mouse_HandlePointerButton(
                         gameView, mappedX, mappedY, buttonMask);
                 }
                 m11_debug_pointer_dispatch(
@@ -14574,7 +14782,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                 theronStartHold, M11_THERON_START_HOLD_MOUSE, 0,
                 SDL_BUTTON_LEFT, (uint32_t)SDL_GetTicks());
             if (heldInput != M12_MENU_INPUT_NONE && gameViewResult) {
-                *gameViewResult = M11_GameView_HandlePointerButton(
+                *gameViewResult = m11_current_mouse_HandlePointerButton(
                     gameView, heldX, heldY, DM1_V1_MOUSE_MASK_LEFT_PC34);
                 return M12_MENU_INPUT_NONE;
             }
@@ -14589,7 +14797,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                                                        ev.button.y,
                                                        &mappedX,
                                                        &mappedY)) {
-                *gameViewResult = M11_GameView_HandlePointerButtonRelease(
+                *gameViewResult = m11_current_mouse_HandlePointerButtonRelease(
                     gameView, mappedX, mappedY, DM1_V1_MOUSE_MASK_LEFT_PC34);
                 if (*gameViewResult != M11_GAME_INPUT_IGNORED) {
                     return M12_MENU_INPUT_NONE;
@@ -15124,6 +15332,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
     }
     M12_StartupMenuState menuState;
     M11_GameViewState gameView;
+    M11_Dm1RawKeyboardHost rawKeyboard = {0};
     M11_TheronStartHoldState theronStartHold = {0};
     const char* scriptCursor = o->script;
     int scriptWaitFramesRemaining = 0;
@@ -15779,7 +15988,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
     } else if (!quitRequested && o->csbFmtownsUtilityDisk) {
         if (!m11_open_requested_launch(&gameView, &menuState,
                                        &idleAccumulatorMs, o->dataDir,
-                                       o->bootProbe) ||
+                                       o->bootProbe, &rawKeyboard) ||
             !M11_GameView_EnterCsbFmtownsUtility(&gameView)) {
             fprintf(stderr, "firestaff: CSB Utility Disk requires verified FM Towns CSB media\n");
             runRc = 3;
@@ -15799,7 +16008,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                                        &menuState,
                                        &idleAccumulatorMs,
                                        o->dataDir,
-                                       o->bootProbe)) {
+                                       o->bootProbe, &rawKeyboard)) {
             g_m11_dm1_direct_cli_launch = 0;
             if (g_m11_debug_startup_detail &&
                 (gameView.lastAction[0] || gameView.lastOutcome[0])) {
@@ -16214,6 +16423,8 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
 #else
         const Uint32 loopStartMs = (Uint32)SDL_GetTicks();
 #endif
+        m11_raw_keyboard_bind(&rawKeyboard, &gameView);
+        m11_bind_current_dm1_mouse(&gameView);
         if(!gameView.active)memset(&scriptLastPresented,0,sizeof(scriptLastPresented));
         /* F0444's actual authenticated wait entry discarded old gameplay
          * input. Mirror that boundary for the older host-only FIFO too,
@@ -16233,6 +16444,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
         M11_GameInputResult pointerResult = M11_GAME_INPUT_IGNORED;
         uint32_t tickBeforeEvents = gameView.world.gameTick;
         int dm1OriginalFrozenBeforeInput = M11_GameView_Dm1OriginalFrozen(&gameView);
+        int dm1EyeDelayBeforeInput=M11_GameView_Dm1SourceEyeDelayPending(&gameView);
         int dm1SourceSaveModalBeforeInput=M11_GameView_UsesDm1SourceCommandQueue(&gameView) &&
             gameView.dialogOverlayActive && gameView.dm1SaveDiskMenuStage!=0;
         uint32_t tickBeforeInput = gameView.world.gameTick;
@@ -16293,6 +16505,12 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
             if (M11_GameView_IsPaused(&gameView) || gameView.dm1IigsFrozen)
                 loopDeltaMs = 0;
             int foodCommandWasPending = gameView.v1FoodCommandPending;
+            if (M11_GameView_PollDm1SourceHoldClock(&gameView) ==
+                M11_GAME_INPUT_REDRAW) {
+                m11_draw_game_frame_for_loop(&gameView, o->debug,
+                    &perfLoopDrawMs, &perfLoopDrawCount);
+                gameFrameNeedsPresent = 1;
+            }
             uint32_t foodElapsedMs = (uint32_t)now - foodClockLastMs;
             foodClockLastMs = (uint32_t)now;
             if (!gameView.dm1IigsFrozen &&
@@ -16309,7 +16527,8 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                 M11_GameView_Dm1OriginalFrozen(&gameView) ||
                 (M11_GameView_UsesDm1SourceCommandQueue(&gameView) &&
                  gameView.dialogOverlayActive && gameView.dm1SaveDiskMenuStage!=0) ||
-                foodCommandWasPending || gameView.v1FoodCommandPending)
+                foodCommandWasPending || gameView.v1FoodCommandPending ||
+                dm1EyeDelayBeforeInput || M11_GameView_Dm1SourceEyeDelayPending(&gameView))
                 idleAccumulatorMs = 0;
             else
                 idleAccumulatorMs += loopDeltaMs;
@@ -16479,6 +16698,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
         }
         if (input == M12_MENU_INPUT_NONE) {
             input = m11_poll_menu_input(&gameView,
+                                        &rawKeyboard,
                                         &menuState,
                                         &gamepadMap,
                                         &gamepadStatus,
@@ -16516,7 +16736,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                                           &menuState,
                                           &idleAccumulatorMs,
                                           o->dataDir,
-                                          0)) {
+                                          0, &rawKeyboard)) {
                 launchedEver = 1;
                 if (o->debug) {
                     m11_debug_log_launch_selection(
@@ -16549,7 +16769,7 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
 native_end_return_to_menu:
         if(input==M12_MENU_INPUT_NONE && pointerResult==M11_GAME_INPUT_IGNORED &&
            M11_GameView_UsesDm1SourceCommandQueue(&gameView))
-            pointerResult=M11_GameView_PollDm1SourceCommands(&gameView);
+            pointerResult=m11_current_mouse_PollDm1SourceCommands(&gameView);
         if (pointerResult != M11_GAME_INPUT_IGNORED) {
             if (pointerResult == M11_GAME_INPUT_RETURN_TO_MENU) {
                 /* `--game` is a single-game command-line session. When that
@@ -16587,7 +16807,7 @@ native_end_return_to_menu:
                 if (m11_restart_current_launch(&gameView,
                                                 &menuState,
                                                 &idleAccumulatorMs,
-                                                o->dataDir) &&
+                                                o->dataDir, &rawKeyboard) &&
                     gameView.active) {
                     launchedEver = 1;
                     if (o->debug) {
@@ -16635,7 +16855,8 @@ native_end_return_to_menu:
                 }
             }
             if (input == M12_MENU_INPUT_NONE) {
-                input = m11_held_motion_input_from_keyboard(&gameView);
+                if (!M11_GameView_Dm1RawKeyboardSourceMode(&gameView))
+                    input = m11_held_motion_input_from_keyboard(&gameView);
             }
             if (input == M12_MENU_INPUT_NONE) {
                 input = m11_held_motion_input_from_gamepad(&gameView,
@@ -16665,7 +16886,7 @@ native_end_return_to_menu:
                         DM1_V1_PendingMotionQueue_CountPc34Compat(&pendingDm1V1MotionQueue));
                     input = M12_MENU_INPUT_NONE;
                 } else {
-                    result = M11_GameView_HandleInput(&gameView, input);
+                    result = m11_current_mouse_HandleInput(&gameView, input);
                     m11_debug_game_action(&gameView, input, result);
                 }
                 if (o->debug && input == M12_MENU_INPUT_BACK &&
@@ -16714,7 +16935,7 @@ native_end_return_to_menu:
                     if (m11_restart_current_launch(&gameView,
                                                     &menuState,
                                                     &idleAccumulatorMs,
-                                                    o->dataDir) &&
+                                                    o->dataDir, &rawKeyboard) &&
                         gameView.active) {
                         launchedEver = 1;
                         if (o->debug) {
@@ -16788,7 +17009,7 @@ native_end_return_to_menu:
                                                   &menuState,
                                                   &idleAccumulatorMs,
                                                   o->dataDir,
-                                                  0)) {
+                                                  0, &rawKeyboard)) {
                         launchedEver = 1;
                         if (o->debug) {
                             m11_debug_log_launch_selection(
@@ -16834,17 +17055,19 @@ native_end_return_to_menu:
             }
             /* F0433 is inline in the source. Its asynchronous host dialog
              * cannot retain debt on opening, while open, or on return. */
-            if(dm1SourceSaveModalBeforeInput ||
+            if(dm1EyeDelayBeforeInput || M11_GameView_Dm1SourceEyeDelayPending(&gameView) ||
+               dm1SourceSaveModalBeforeInput ||
                (M11_GameView_UsesDm1SourceCommandQueue(&gameView) &&
                 gameView.dialogOverlayActive && gameView.dm1SaveDiskMenuStage!=0))
                 idleAccumulatorMs=0;
             while (gameView.active && !gameView.dm1IigsFrozen &&
+                   !M11_GameView_Dm1SourceEyeDelayPending(&gameView) &&
                    !M11_GameView_Dm1OriginalFrozen(&gameView) &&
                    !(M11_GameView_UsesDm1SourceCommandQueue(&gameView) &&
                      gameView.dialogOverlayActive && gameView.dm1SaveDiskMenuStage!=0) &&
                    idleAccumulatorMs >= (uint32_t)gameTickInterval) {
                 M11_GameInputResult tickResult =
-                    M11_GameView_AdvanceIdleTick(&gameView);
+                    m11_current_mouse_AdvanceIdleTick(&gameView);
                 /* SKProject SKWINSPX/src/v5/startend.cpp::DM2_SHOW_MENU_SCREEN
                  * (lines 291-333) leaves the source menu when its event
                  * changes the active screen. Amiga and FM Towns Quit then

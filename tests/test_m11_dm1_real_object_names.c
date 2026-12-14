@@ -1,4 +1,6 @@
 #include "m11_game_view.h"
+#include "dm1_source_current_mouse_fixture.h"
+#include "dm1_source_release_fixture.h"
 #include "screenshot_m11.h"
 #include "vga_palette_pc34_compat.h"
 #include "dm1_v1_graphic_ids_pc34_compat.h"
@@ -277,7 +279,8 @@ int main(void)
     state.world.party.champions[0].hp.current = 100;
     state.world.party.champions[0].hp.maximum = 100;
     state.inventoryPanelActive = 1;
-    if (M11_GameView_HandlePointer(&state, 20, 54, 1) !=
+    dm1_test_current_mouse(&state,20,54,2);
+    if (dm1_test_eye_pointer(&state, 20, 54, 1) !=
             M11_GAME_INPUT_REDRAW ||
         !state.v1ObjectDescriptionPanelActive ||
         state.v1ObjectDescriptionThing != thing ||
@@ -298,6 +301,14 @@ int main(void)
         fprintf(stderr, "real C546 object-description overlay did not dismiss\n");
         M11_GameView_Shutdown(&state);
         return 1;
+    }
+    /* PANEL.C F0353 is owned by current LEFT-up/C254, not dismissal of
+     * Firestaff's description overlay. Release before testing F0702 pixels. */
+    dm1_test_current_mouse(&state,20,54,0);
+    if(dm1_test_release_pointer(&state,20,54,DM1_V1_MOUSE_MASK_LEFT_PC34,0)==M11_GAME_INPUT_IGNORED ||
+       state.v1EyePressActive || state.dm1SourcePointerHidden || state.dm1IgnoreMouseMovements) {
+        fprintf(stderr,"real C546 eye owner did not complete source release\n");
+        M11_GameView_Shutdown(&state);return 1;
     }
     DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(&state);
     if (!DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(&state, thing)) {
@@ -416,9 +427,9 @@ int main(void)
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) != thing ||
         state.world.party.champions[0]
                  .inventory[CHAMPION_SLOT_ACTION_HAND] != THING_NONE ||
-        M11_GameView_HandlePointerButtonRelease(
+        dm1_test_release_pointer(
             &state, slotX + slotW / 2, 33 + slotY + slotH / 2,
-            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+            DM1_V1_MOUSE_MASK_LEFT_PC34,1) != M11_GAME_INPUT_REDRAW ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) != thing ||
         state.world.party.champions[0]
                  .inventory[CHAMPION_SLOT_ACTION_HAND] != THING_NONE) {
@@ -449,10 +460,10 @@ int main(void)
         M11_GameView_HandlePointer(
             &state, statusSourceX + statusSourceW / 2,
             statusSourceY + statusSourceH / 2, 1) != M11_GAME_INPUT_REDRAW ||
-        M11_GameView_HandlePointerButtonRelease(
+        dm1_test_release_pointer(
             &state, statusDestinationX + statusDestinationW / 2,
             statusDestinationY + statusDestinationH / 2,
-            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+            DM1_V1_MOUSE_MASK_LEFT_PC34,1) != M11_GAME_INPUT_REDRAW ||
         state.world.party.champions[1]
                  .inventory[CHAMPION_SLOT_HAND_LEFT] != thing ||
         state.world.party.champions[1]

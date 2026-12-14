@@ -242,13 +242,14 @@ int DM1_V1_MovementPipeline_EnqueueCommandPc34Compat(
         &pipeline->commandQueue, command, x, y);
 }
 
-int DM1_V1_MovementPipeline_ProcessOneTickWithLeaderHandPc34Compat(
+int DM1_V1_MovementPipeline_ProcessOneTickWithSourceDiscardPc34Compat(
     struct Dm1V1MovementPipelinePc34Compat* pipeline,
     const struct DungeonDatState_Compat* dungeon,
     struct DungeonThings_Compat* things,
     struct PartyState_Compat* party,
     unsigned short leaderHandThing,
     const int footwearIcons[CHAMPION_MAX_PARTY],
+    Dm1V1RawKeyboardDiscardPc34Compat discardRaw, void *rawUser,
     struct Dm1V1MovementPipelineResultPc34Compat* outResult)
 {
     if (!pipeline || !party || !outResult) return 0;
@@ -266,7 +267,7 @@ int DM1_V1_MovementPipeline_ProcessOneTickWithLeaderHandPc34Compat(
      *   - F0718_SENSOR_ProcessPartyEnterLeave_Compat (walk-off/walk-on)
      *   - DM1_V1_MovementTiming_ApplySuccessfulStepPc34Compat (cooldown)
      */
-    (void)DM1_V1_MovementCommandCore_ProcessOneWithLeaderHandPc34Compat(
+    int coreValid = DM1_V1_MovementCommandCore_ProcessOneWithSourceDiscardPc34Compat(
         &pipeline->commandQueue,
         dungeon,
         things,
@@ -278,7 +279,8 @@ int DM1_V1_MovementPipeline_ProcessOneTickWithLeaderHandPc34Compat(
         pipeline->gameTick,
         pipeline->lastPartyMovementTime,
         footwearIcons,
-        &outResult->core);
+        discardRaw, rawUser, &outResult->core);
+    if (discardRaw && !coreValid) return 0;
 
     /* Phase 2: Post-move environment resolution.
      *
@@ -461,6 +463,20 @@ int DM1_V1_MovementPipeline_ProcessOneTickWithLeaderHandPc34Compat(
 
     pipeline->gameTick++;
     return 1;
+}
+
+int DM1_V1_MovementPipeline_ProcessOneTickWithLeaderHandPc34Compat(
+    struct Dm1V1MovementPipelinePc34Compat* pipeline,
+    const struct DungeonDatState_Compat* dungeon,
+    struct DungeonThings_Compat* things,
+    struct PartyState_Compat* party,
+    unsigned short leaderHandThing,
+    const int footwearIcons[CHAMPION_MAX_PARTY],
+    struct Dm1V1MovementPipelineResultPc34Compat* outResult)
+{
+    return DM1_V1_MovementPipeline_ProcessOneTickWithSourceDiscardPc34Compat(
+        pipeline, dungeon, things, party, leaderHandThing, footwearIcons,
+        NULL, NULL, outResult);
 }
 
 int DM1_V1_MovementPipeline_ProcessOneTickPc34Compat(
