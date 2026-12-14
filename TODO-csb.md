@@ -1,5 +1,28 @@
 # Off-party group event replay
 
+## Atari ST title and `PRISON / RESUME` menu parity (2026-12-14)
+
+A private Hatari run with TOS 1.62 and the authenticated Atari ST 2.1 English
+campaign STX now captures the native startup sequence: FTL logo at 18 seconds,
+`Presents` at 36, the CSB title at 54, and the stable `PRISON / RESUME`
+entrance at 72. After a timed click at the Prison diamond, later frames show
+the corridor open while the menu remains visible. Repeated clicks did not
+advance to a stable gameplay HUD in this run. The emulator window is recreated
+at the title/menu transition; the reference helper now reacquires its XID
+before input and the complete timed capture succeeds. TOS/STX and frame hashes
+are kept in the ignored receipts under `.codex-scratch/`.
+
+A separate Firestaff direct Atari ST launch selected the installed French
+package's ST runtime. Its private window captures show title text at 20 seconds,
+credits at 40, and a dungeon frame at 52. These are different source packages
+and different start paths from the English Hatari run, so they do not prove a
+visual mismatch. The direct launch did not pause on a `PRISON / RESUME` screen;
+verify the same authenticated edition through the normal M12 launch path and
+the Atari selection input before deciding whether that menu transition is
+missing. ReDMCSB source order is `TITLE.C:F0437` followed by
+`ENTRANCE.C:F0441/F0806`, then `F0438/F0807`; no startup, HUD, or viewport
+parity claim should use these captures until the states are matched.
+
 ## Atari F0349 held-food route
 
 The authentic F31J `CSBGAME-JP.DAT` corpus has a verified empty timeline
@@ -136,7 +159,9 @@ map `(10,3)`, raw square `0x00`, graphic 88 changed 493 pixels in `x=74..83`,
 31 pixels at `x=74`, `y=25..75`. These writes are consistent with their
 projections overlapping the D3C rectangle boundary; the original-emulator
 frame is still needed to decide whether their pixels or the base composition
-are visually wrong. Do not change the source order or clipping without that
+are visually wrong. New Hatari captures reach the stable `PRISON / RESUME`
+entrance and open corridor, but not the recorded map 0 `(9,0)` facing-south
+gameplay pose. Do not change source order or clipping without that same-pose
 oracle. Full CSB Atari viewport parity remains unverified.
 
 2026-12-05 source-only F0252 admission now preserves legitimate detached

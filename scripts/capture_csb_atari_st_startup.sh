@@ -200,7 +200,10 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-hatari_environment=(env DISPLAY="$display")
+# This helper owns an Xvfb display by default. SDL may otherwise prefer the
+# caller's inherited Wayland socket, leaving Hatari's window outside the
+# private display where xdotool and the native capture controller look for it.
+hatari_environment=(env DISPLAY="$display" SDL_VIDEODRIVER=x11)
 if [[ -n "$sdl_audio_driver" ]]; then
     hatari_environment+=(SDL_AUDIODRIVER="$sdl_audio_driver")
 fi
@@ -293,6 +296,14 @@ run_clicks_through() {
         sleep "$((timestamp - previous))"
         x="${point%,*}"
         y="${point#*,}"
+        # Hatari can recreate its SDL window when the original switches from
+        # the 50 Hz title animation to the gameplay/menu resolution.  Refresh
+        # the XID at the input boundary instead of addressing a stale window.
+        window="$(find_hatari_window || true)"
+        if [[ -z "$window" ]]; then
+            echo "ERROR: could not find the Hatari window for click ${x:-?},${y:-?}" >&2
+            exit 6
+        fi
         # The caller supplies original 320x200 framebuffer coordinates.  A
         # Hatari window is commonly larger (and can be letterboxed), so using
         # these values as raw X11 window pixels sends a supposedly centred
@@ -357,6 +368,11 @@ run_keys_through() {
             exit 5
         fi
         sleep "$((timestamp - previous))"
+        window="$(find_hatari_window || true)"
+        if [[ -z "$window" ]]; then
+            echo "ERROR: could not find the Hatari window for key ${key}" >&2
+            exit 6
+        fi
         DISPLAY="$display" xdotool windowfocus --sync "$window"
         if (( held_ms > 0 )); then
             hold_seconds="$(awk -v milliseconds="$held_ms" 'BEGIN { printf "%.3f", milliseconds / 1000 }')"

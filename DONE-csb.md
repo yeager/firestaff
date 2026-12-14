@@ -7,6 +7,19 @@
   STX and Utility MINI.DAT. This verifies dynamic health redraw after a real
   campaign hit, not complete HUD/viewport pixel parity.
 
+- 2026-12-14: Repair the Atari ST original-capture helper's X11 routing. Hatari
+  now uses the helper's private Xvfb display even when the caller inherited a
+  Wayland session, and timed mouse/key actions reacquire Hatari's X window ID
+  after its title-to-menu mode switch. A TOS 1.62 / Atari ST 2.1 capture run
+  wrote native 640x400 frames at 18, 36, 54, 72, 90, and 108 seconds; the
+  timed click path also completed without stale-window errors. The source
+  media hashes and private frame hashes are in the ignored capture receipt
+  beneath `.codex-scratch/csb-original-capture-2026-12-14-x11/` and
+  `.codex-scratch/csb-original-capture-2026-12-14-sequence/`. This verifies
+  the reference-capture path only, not Firestaff visual parity or menu-action
+  semantics. The independent `csb_v1_atari_hud_bar_graphs` test built and
+  passed on TRV2, checking original bar masks, heights, colors, and admission.
+
 - 2026-12-10: Verify the A31M live Amiga F0115 creature pass with an
   authenticated original C04 group. ReDMCSB `DUNVIEW.C:F0115:5201-5220`
   traverses this pass, with MEDIA720 M618 beginning at graphic 584. The test
