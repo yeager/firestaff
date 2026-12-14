@@ -1,3 +1,23 @@
+## PC34 Entrance screen pixel match (2026-12-14)
+
+A fresh Release-mode-independent local app build from commit `4c52d6536`
+(`Firestaff v3.0.429`) was compared with the original English PC 3.4 Entrance
+frame captured in DOSBox-X 2026.08.02. After cropping the DOSBox menu bar and
+nearest-neighbor normalization to 320x200, 63,904/64,000 pixels match. All 96
+differences are inside the host mouse pointer box `(250,52)-(261,68)`; HUD,
+viewport and footer have zero differences. This verifies only the initial
+closed-door Entrance menu, not the door-opening sequence, later HoC views or
+an in-dungeon gameplay pose. The retained private screenshots and hash receipt
+are under `~/.firestaff/screenshots/dm1/pc34-entrance-startup-2026-12-14/`.
+
+## PC34 original viewport capture profile (2026-12-14)
+
+The DOSBox-X viewport capture harness now emits the documented PC34 `svga_s3`,
+16 MiB, dynamic-core, maximum-cycle profile and mounts the caller's original
+game directory read-only. Its dry-run against the installed local PC34 data
+confirmed the generated settings. This only repairs capture setup; no new
+original gameplay frame or pixel-parity result was produced.
+
 ## English native C14 reclamation components (2026-12-14)
 
 The explicit I34E source path now reclaims an eligible full-pool C14 through

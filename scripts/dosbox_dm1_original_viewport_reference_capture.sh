@@ -553,16 +553,18 @@ usesystemcursor=false
 # Capture runs are non-interactive and are terminated by this harness.  This
 # is a [dosbox] setting in current DOSBox-X, not an [sdl] setting.
 quit warning=false
-machine=svga_paradise
-memsize=4
+# Keep the capture machine aligned with the DM1 PC34 parity runbook.  The old
+# svga_paradise/4 MiB/normal/3000-cycle profile is the documented pass94
+# failure mode and can prevent stable 320x200 VGA captures.
+machine=svga_s3
+memsize=16
 captures=${OUT_DIR}
 
 [cpu]
-core=normal
-cputype=386
-# DOSBox-X consumes cycles, not the legacy cpu_cycles spelling.  Without this
-# it falls back to automatic maximum speed and invalidates timing captures.
-cycles=fixed 3000
+core=dynamic
+# Match the runbook's maximum cycle policy; the fixed legacy 3000-cycle
+# setting produced the pass94 capture failures.
+cycles=max
 cycleup=500
 cycledown=500
 
@@ -582,7 +584,8 @@ capture_dir=${OUT_DIR}
 default_image_capture_formats=raw
 
 [autoexec]
-mount c "${SRC_STAGE}"
+# Treat the caller's original PC34 files as immutable capture inputs.
+mount c "${SRC_STAGE}" -ro
 c:
 ${autotype_command}
 ${ORIGINAL_PROGRAM}

@@ -7121,6 +7121,19 @@ against references before changing game logic or treating this as a complete
 parity gate. Native startup and an asserted-native original campaign remain
 open in the integration plan.
 
+## Exact-pose original viewport parity still open (2026-12-14)
+
+The DOSBox-X capture harness now generates the DM1 PC34 runbook profile and
+uses a read-only mount. A local dry-run confirms those settings, but the live
+comparison now confirms the initial closed-door Entrance screen against the
+freshly built current branch: 63,904/64,000 normalized pixels match, with all
+remaining 96 pixels confined to the original host cursor. The live attempt
+still has not produced an authenticated later HoC pose. Continue by reaching
+and recording the exact original map/coordinate/facing and capture the complete
+224x136 viewport, then render the same pose in Firestaff. Do not infer the
+reported wall, door, inscription, alcove or item differences from initial-frame
+parity or source-material receipts alone.
+
 ## Retained native C08 fixture admission (2026-12-13)
 
 The existing native square-transport component fails C08_LARGE_PILE identically
