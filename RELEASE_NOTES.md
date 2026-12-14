@@ -6,15 +6,17 @@
 - `DM1 input and presentation`: restore keyboard and mouse hold ownership, confirmed champion names, original loss and restart presentation, and PC entrance columns. Correct active Sound Blaster sample replacement.
 - `DM1 campaign verification`: extend original PC34 input and assisted routes through late levels and Chaos. The assisted END route uses explicit resource assistance, so normal-resource completion and physical display and audio remain unverified.
 - `CSB rendering and combat`: restore Atari entrance palette and HUD redraw handling, native floor ornaments and footprints, and source projectile impacts, explosion timing and resistance. Verify selected Amiga creature and Atari Fluxcage paths with original media.
-- `DM2 and launcher`: correct movement-arrow material and viewport handling, and retain authenticated launch routes. Platform and full campaign parity remain open.
+- `DM2 and launcher`: correct movement-arrow material, creature clipping, command-slot ordering and magic-map drawing. Retain authenticated launch routes. Platform and full campaign parity remain open.
 - `Nexus and Theron's Quest`: retain media and runtime verification gates while expanding shared launch and input coverage. Nexus full-screen composition and live gameplay remain unverified.
 - `Linux packages`: change dependency discovery to derive runtime dependencies from shipped ELF files and include the shared Studio preferences module.
 
 ## Developer changes
 
 - `Native runtime verification`: add focused source controls, original-media regression routes and diagnostic receipts for DM1 and CSB. Keep constructed and assisted evidence distinct from full campaign verification.
-- `Capture and localization tooling`: correct original viewport capture profiles and Atari CSB capture windows, and refresh DM1 catalog source references.
-- `Packaging and CI`: verify Linux package dependencies and extend cross-platform regression checks. Update the version, embedded changelog and reproducible SPDX source SBOM.
+- `Capture and localization tooling`: correct original viewport capture profiles and Atari CSB capture windows, and refresh DM1 catalog source references. Use HTTP for the DMWeb source reference.
+- `Shared image and input handling`: reject incomplete or oversized IMG5 data and clear rejected touch input receipts before returning.
+
+- `Packaging and CI`: verify Linux package dependencies and extend cross-platform regression checks. Update the embedded changelog and reproducible SPDX source SBOM.
 
 ## Known limitations
 
