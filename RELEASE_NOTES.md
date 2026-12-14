@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `DM1 English projectiles`: implement source C14 reclamation when the native
+  pool is full, preserving real sensor effects and separating physical drop,
+  magical no-birth and fatal failure. Paid throw/shoot paths retain original
+  hand/load and RNG order. Fatal spell-action/INVOKE allocation stops before
+  charge consumption. Four focused and 21 retained shared targets pass;
+  a local original-media first-Gold prefix passes with normal resources.
+  Full-pool original-media reuse, full campaign and physical presentation remain
+  unverified.
+
 - `DM1 recruitment status`: show the actual confirmed champion's name. A catalog
   ordering mismatch could report LEYLA after correctly recruiting IAIDO.
   An original-media regression distinguishes the old and corrected code.

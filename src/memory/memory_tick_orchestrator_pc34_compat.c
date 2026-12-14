@@ -224,6 +224,19 @@ static int orch_cmd_attack_find_door_on_square_compat(
     int mapX,
     int mapY,
     int* outDoorIndex);
+/* Return 1 reserved, 0 authentic F0166 NONE, -1 invalid/failed prefix. */
+static int orch_f0267_drop_source_slot_with_context_pc34(
+    struct GameWorld_Compat*, const struct F0267ThingMoveRequestPc34Compat*,
+    struct F0267ThingMoveResultPc34Compat*, struct TickResult_Compat*,
+    const DM1RuntimeContext_Compat*, int projectileSlot);
+
+static int orch_source_projectile_slot_allocated_pc34(
+    const struct DungeonThings_Compat*, unsigned short);
+static int orch_paid_projectile_pool_state_pc34(const struct GameWorld_Compat*);
+static int orch_reserve_c14_with_context_pc34(struct GameWorld_Compat*,
+    DM1_C14PoolReservationPc34*, struct TickResult_Compat*,
+    const DM1RuntimeContext_Compat*);
+
 static void orch_f0267_consume_slot_sensor_receipts_compat(
     struct GameWorld_Compat* world,
     const struct F0267ThingMoveResultPc34Compat* moveResult,
@@ -248,7 +261,7 @@ static int orch_prepare_native_door_square_schedule_pc34(
 static int orch_dispatch_wall_event_f0248_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
-    struct TickResult_Compat* result);
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* runtimeContext);
 static int orch_dispatch_corridor_event_f0245_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
@@ -6041,7 +6054,7 @@ static int orch_dispatch_square_state_event_compat(
     case DM1_EVENT_CORRIDOR:
         return orch_dispatch_corridor_event_f0245_compat(world, ev, result, context);
     case DM1_EVENT_WALL:
-        return orch_dispatch_wall_event_f0248_compat(world, ev, result);
+        return orch_dispatch_wall_event_f0248_compat(world, ev, result, context);
     case DM1_EVENT_DOOR: {
         int resolvedEffect = -1;
         struct TimelineEvent_Compat animation;
@@ -6668,10 +6681,11 @@ static int orch_publish_native_projectile_birth_f0212_compat(
  * publication. Preserve the caller's firstMoveGraceFlag: do not infer a
  * launcher from the frontend. C14/SFT/runtime/event form one transaction;
  * ownerless host entries must not escape when native publication fails. */
-int F0212_ORCH_CreateSourceProjectile_Compat(
+int F0212_ORCH_CreateSourceProjectileWithContext_Compat(
     struct GameWorld_Compat* world,
     const struct ProjectileCreateInput_Compat* input,
-    int* outSlot)
+    int* outSlot, struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* context)
 {
     DM1_C14PoolReservationPc34 c14;
     struct ProjectileList_Compat projectilesBefore;
@@ -6681,7 +6695,8 @@ int F0212_ORCH_CreateSourceProjectile_Compat(
     struct ProjectileCreateInput_Compat normalizedInput;
     const struct ProjectileCreateInput_Compat* createInput = input;
     int slot = -1;
-    int native, faultBefore;
+    int native, faultBefore, allocation;
+    int sourceAllocation = 0;
 
     if (outSlot) *outSlot = -1;
     if (!world || !input || !world->dungeon || !world->things ||
@@ -6689,16 +6704,34 @@ int F0212_ORCH_CreateSourceProjectile_Compat(
         input->associatedThing > 0xffff || input->associatedThing == THING_NONE ||
         input->associatedThing == THING_ENDOFLIST) return 0;
     native = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline);
+    if (native && context && context->f0230I34EProgramAdmitted) {
+        if (world->pc34CurrentProjectileEvent.phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) return 0;
+        for (int owner = 0; owner < PROJECTILE_LIST_CAPACITY; ++owner)
+            if (world->pc34QueuedProjectileImpacts[owner].phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) return 0;
+    }
     faultBefore = world->pc34NativeTimelineFault;
     if (native) {
         int capacity = F0720c_TIMELINE_GetCapacity_Compat(&world->timeline);
-        if (world->pc34NativeTimelineFault || capacity <= 0 || world->timeline.count >= capacity ||
+        sourceAllocation = context && context->f0230I34EProgramAdmitted;
+        int state = sourceAllocation ? orch_paid_projectile_pool_state_pc34(world) : 1;
+        if (state < 0 || world->pc34NativeTimelineFault || capacity <= 0 ||
+            (state == 1 && world->timeline.count >= capacity) ||
             world->timeline.nowTick != world->gameTick ||
             input->currentTick < 0 || (uint32_t)input->currentTick != world->gameTick ||
             world->gameTick >= 0x00ffffffu ||
             input->stepEnergy < 0 || input->stepEnergy > 255 ||
             !orch_plan_native_nonprojectile_c14_compat(world, &world->timeline))
             return 0;
+        if (sourceAllocation && (input->mapIndex < 0 ||
+            input->mapIndex >= world->dungeon->header.mapCount || !world->dungeon->maps ||
+            input->mapX < 0 || input->mapY < 0 ||
+            input->mapX >= world->dungeon->maps[input->mapIndex].width ||
+            input->mapY >= world->dungeon->maps[input->mapIndex].height ||
+            input->cell < 0 || input->cell > 3 || input->direction < 0 || input->direction > 3 ||
+            input->kineticEnergy < 0 || input->kineticEnergy > 255 ||
+            input->attack < 0 || input->attack > 255 ||
+            !orch_source_projectile_slot_allocated_pc34(world->things,
+                (unsigned short)input->associatedThing))) return 0;
         /* PROJEXPL.C F0212:90 assigns the byte argument to DEFS.H
          * EVENT.C.Projectile.StepEnergy:4. Keep that truncation in the
          * native runtime mirror; F0810's generic field is byte-wide. */
@@ -6706,9 +6739,34 @@ int F0212_ORCH_CreateSourceProjectile_Compat(
         normalizedInput.stepEnergy = input->stepEnergy & 15;
         createInput = &normalizedInput;
     }
-    if (!orch_projectile_receipt_set_snapshot_pc34(world, &receiptSet)) return 0;
-    if (!dm1_v1_c14_pool_reserve_pc34(world->things, &c14)) {
-        orch_projectile_receipt_set_dispose_pc34(&receiptSet);
+    allocation = orch_reserve_c14_with_context_pc34(world, &c14, result, context);
+    if (allocation < 0) return 0;
+    if (!allocation) {
+        /* PROJEXPL.C F0212:61-68 / MEDIA345: I34E allocation NONE
+         * drops only a physical incoming Thing. Magic has no C14 birth.
+         * NULL/other-edition wrappers never enter this policy branch. */
+        if (THING_GET_TYPE(input->associatedThing) != THING_TYPE_EXPLOSION) {
+            struct F0267ThingMoveRequestPc34Compat drop;
+            struct F0267ThingMoveResultPc34Compat moved;
+            memset(&drop, 0, sizeof(drop));
+            drop.thing = (unsigned short)((input->associatedThing & 0x3fffu) |
+                ((unsigned)(input->cell & 3) << 14));
+            drop.sourceMapIndex = input->mapIndex; drop.sourceMapX = -1;
+            drop.destinationMapIndex = input->mapIndex;
+            drop.destinationMapX = input->mapX; drop.destinationMapY = input->mapY;
+            if (!orch_f0267_drop_source_slot_with_context_pc34(world, &drop, &moved, result, context, 0) ||
+                !moved.moved) { world->pc34NativeTimelineFault = 1; return 0; }
+            orch_f0267_consume_slot_sensor_receipts_compat(world, &moved, result, context != NULL);
+            if (world->pc34NativeTimelineFault) return 0;
+        }
+        return THING_GET_TYPE(input->associatedThing) == THING_TYPE_EXPLOSION
+            ? DM1_SOURCE_PROJECTILE_CREATE_NO_BIRTH_MAGICAL
+            : DM1_SOURCE_PROJECTILE_CREATE_NO_BIRTH_PHYSICAL_DROP;
+    }
+    /* Snapshot AFTER any earned F0165 transaction, never roll it back with
+     * the new allocation's private reservation. */
+    if (!orch_projectile_receipt_set_snapshot_pc34(world, &receiptSet)) {
+        (void)dm1_v1_c14_pool_rollback_pc34(&c14);
         return 0;
     }
     projectilesBefore = world->projectiles;
@@ -6723,6 +6781,7 @@ int F0212_ORCH_CreateSourceProjectile_Compat(
             if (native) world->pc34NativeTimelineFault = 1;
         }
         orch_projectile_receipt_set_dispose_pc34(&receiptSet);
+        if (sourceAllocation) world->pc34NativeTimelineFault = 1;
         return 0;
     }
     if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
@@ -6732,19 +6791,27 @@ int F0212_ORCH_CreateSourceProjectile_Compat(
     orch_bind_source_first_projectile_event_f0212_compat(input,c14.thing,&firstMove);
     if (!dm1_v1_c14_pool_initialize_and_link_pc34(
             &c14, world->dungeon, (unsigned short)input->associatedThing,
-            input->kineticEnergy, input->attack, 0xffffu, input->cell,
+            input->kineticEnergy, input->attack, sourceAllocation ? 0u : 0xffffu, input->cell,
             input->mapIndex, input->mapX, input->mapY) ||
         (native && !orch_projectile_receipt_set_append_progress_pc34(world, &receiptSet,
             (unsigned short)(c14.thing | ((unsigned)(input->cell & 3) << 14)))) ||
         !(native
-            ? orch_publish_native_projectile_birth_f0212_compat(world, slot, &firstMove)
+            ? (sourceAllocation
+                ? orch_publish_native_projectile_birth_with_reservation_f0212_compat(
+                    world, slot, &firstMove, &c14, 0u)
+                : orch_publish_native_projectile_birth_f0212_compat(world, slot, &firstMove))
             : orch_schedule_projectile_move_f0219_compat(world, slot, &firstMove))) {
+        if (sourceAllocation && c14.linked) {
+            world->pc34NativeTimelineFault = 1;
+            orch_projectile_receipt_set_dispose_pc34(&receiptSet);
+            return 0;
+        }
         world->projectiles = projectilesBefore;
         world->timeline = timelineBefore;
         if ((c14.active && !dm1_v1_c14_pool_rollback_pc34(&c14)) ||
             !orch_projectile_receipt_set_restore_pc34(world, &receiptSet)) {
             if (native) world->pc34NativeTimelineFault = 1;
-        } else if (native) world->pc34NativeTimelineFault = faultBefore;
+        } else if (native) world->pc34NativeTimelineFault = sourceAllocation ? 1 : faultBefore;
         orch_projectile_receipt_set_dispose_pc34(&receiptSet);
         return 0;
     }
@@ -6753,11 +6820,19 @@ int F0212_ORCH_CreateSourceProjectile_Compat(
     return 1;
 }
 
+int F0212_ORCH_CreateSourceProjectile_Compat(
+    struct GameWorld_Compat* world, const struct ProjectileCreateInput_Compat* input,
+    int* outSlot)
+{
+    return F0212_ORCH_CreateSourceProjectileWithContext_Compat(world, input, outSlot, NULL, NULL);
+}
+
 static int orch_f0248_consume_explosion_launcher_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
     struct DungeonSensor_Compat* sensor,
-    int sensorCell)
+    int sensorCell, struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext)
 {
     struct ProjectileLauncherContext_Compat context;
     struct ProjectileLauncherResult_Compat launcher;
@@ -6822,9 +6897,13 @@ static int orch_f0248_consume_explosion_launcher_compat(
             orch_f0248_explosion_launcher_attack_type_compat(subtype);
         input.associatedThing = (int)launch->associatedThing;
         input.firstMoveGraceFlag = 0;
-        if (F0212_ORCH_CreateSourceProjectile_Compat(
-                world, &input, &slot)) {
+        if (F0212_ORCH_CreateSourceProjectileWithContext_Compat(
+                world, &input, &slot, result, runtimeContext)) {
             applied = 1;
+        } else if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+                   runtimeContext && runtimeContext->f0230I34EProgramAdmitted) {
+            world->pc34NativeTimelineFault = 1;
+            return applied; /* retain only the source effects already earned */
         }
     }
     return applied;
@@ -6872,7 +6951,8 @@ static int orch_f0248_consume_square_object_launcher_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
     struct DungeonSensor_Compat* sensor,
-    int sensorCell)
+    int sensorCell, struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext)
 {
     struct ProjectileLauncherSquareThing_Compat squareThings[64];
     struct ProjectileLauncherContext_Compat context;
@@ -6948,9 +7028,13 @@ static int orch_f0248_consume_square_object_launcher_compat(
         input.currentTick = (int)world->gameTick;
         input.attackTypeCode = COMBAT_ATTACK_BLUNT;
         input.associatedThing = (int)launch->associatedThing;
-        if (F0212_ORCH_CreateSourceProjectile_Compat(
-                world, &input, &slot)) {
+        if (F0212_ORCH_CreateSourceProjectileWithContext_Compat(
+                world, &input, &slot, result, runtimeContext)) {
             applied = 1;
+        } else if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+                   runtimeContext && runtimeContext->f0230I34EProgramAdmitted) {
+            world->pc34NativeTimelineFault = 1;
+            return applied; /* retain only the source effects already earned */
         }
     }
     return applied;
@@ -7037,7 +7121,8 @@ static int orch_f0248_consume_new_object_launcher_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
     struct DungeonSensor_Compat* sensor,
-    int sensorCell)
+    int sensorCell, struct TickResult_Compat* result,
+    const DM1RuntimeContext_Compat* runtimeContext)
 {
     struct ProjectileLauncherContext_Compat context;
     struct ProjectileLauncherResult_Compat launcher;
@@ -7109,9 +7194,13 @@ static int orch_f0248_consume_new_object_launcher_compat(
         input.currentTick = (int)world->gameTick;
         input.attackTypeCode = COMBAT_ATTACK_BLUNT;
         input.associatedThing = (int)launch->associatedThing;
-        if (F0212_ORCH_CreateSourceProjectile_Compat(
-                world, &input, &slot)) {
+        if (F0212_ORCH_CreateSourceProjectileWithContext_Compat(
+                world, &input, &slot, result, runtimeContext)) {
             applied = 1;
+        } else if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+                   runtimeContext && runtimeContext->f0230I34EProgramAdmitted) {
+            world->pc34NativeTimelineFault = 1;
+            return applied; /* retain only the source effects already earned */
         }
     }
     return applied;
@@ -7400,7 +7489,7 @@ static int orch_f0248_native_ignored_chain_pc34(
 static int orch_dispatch_wall_event_f0248_compat(
     struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* ev,
-    struct TickResult_Compat* result)
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* runtimeContext)
 {
     int squareIndex;
     unsigned short thing;
@@ -7484,19 +7573,19 @@ static int orch_dispatch_wall_event_f0248_compat(
                        sensor->sensorType ==
                            DM1_SENSOR_WALL_DOUBLE_PROJ_LAUNCHER_EXPLOSION) {
                 applied |= orch_f0248_consume_explosion_launcher_compat(
-                    world, ev, sensor, THING_GET_CELL(thing));
+                    world, ev, sensor, THING_GET_CELL(thing), result, runtimeContext);
             } else if (sensor->sensorType ==
                            DM1_SENSOR_WALL_SINGLE_PROJ_LAUNCHER_SQUARE_OBJ ||
                        sensor->sensorType ==
                            DM1_SENSOR_WALL_DOUBLE_PROJ_LAUNCHER_SQUARE_OBJ) {
                 applied |= orch_f0248_consume_square_object_launcher_compat(
-                    world, ev, sensor, THING_GET_CELL(thing));
+                    world, ev, sensor, THING_GET_CELL(thing), result, runtimeContext);
             } else if (sensor->sensorType ==
                            DM1_SENSOR_WALL_SINGLE_PROJ_LAUNCHER_NEW_OBJ ||
                        sensor->sensorType ==
                            DM1_SENSOR_WALL_DOUBLE_PROJ_LAUNCHER_NEW_OBJ) {
                 applied |= orch_f0248_consume_new_object_launcher_compat(
-                    world, ev, sensor, THING_GET_CELL(thing));
+                    world, ev, sensor, THING_GET_CELL(thing), result, runtimeContext);
             } else if (sensor->sensorType == DM1_SENSOR_WALL_END_GAME) {
                 /* ReDMCSB TIMELINE.C F0248:1317-1339 does not cell-filter
                  * C018.  Its M10-visible state transition is immediate;
@@ -9623,6 +9712,32 @@ static int orch_projectile_source_event_equal_pc34(
         a->c_cell == b->c_cell && a->c_effect == b->c_effect;
 }
 
+/* A private F0165 transition enters these phases only after an exact
+ * F0734 removal. Nested source producers may reuse that physical EVENT,
+ * but may not publish another C48/C49 for the still-owned C14. */
+static int orch_projectile_reclaim_phase_pc34(int phase)
+{
+    return phase >= DM1_QUEUED_PROJECTILE_RECLAIM_LINKED &&
+        phase <= DM1_QUEUED_PROJECTILE_RECLAIM_FREED;
+}
+
+static int orch_projectile_reclaim_event_absent_pc34(
+    const struct GameWorld_Compat* world, int owner)
+{
+    for (int physical = 0; physical < world->timeline.capacity; ++physical) {
+        const struct DM1_Event_V1* source = &world->timeline.nativePool.events[physical];
+        const struct TimelineEvent_Compat* payload = &world->timeline.events[physical];
+        if (source->type == DM1_EVENT_NONE) continue;
+        if ((source->type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS ||
+             source->type == DM1_EVENT_MOVE_PROJECTILE ||
+             payload->kind == TIMELINE_EVENT_PROJECTILE_MOVE) &&
+            (payload->aux0 == owner ||
+             ((source->b_mapX | ((unsigned)source->b_mapY << 8)) & 0x3fffu) ==
+                ((unsigned)(THING_TYPE_PROJECTILE << 10) | (unsigned)owner))) return 0;
+    }
+    return 1;
+}
+
 /* TIMELINE.C F0239:678-679 copies and frees the EVENT before F0261.
  * Compare the exact checkpoint, not a vacant EVENT slot: nested producers
  * are allowed to reuse sourceEvent's physical address immediately. */
@@ -9640,7 +9755,8 @@ static int orch_current_projectile_checkpoint_matches_pc34(
     if (!receipt) return 0;
     if ((receipt->phase != DM1_CURRENT_PROJECTILE_EVENT_POPPED &&
          receipt->phase != DM1_CURRENT_PROJECTILE_EVENT_RETIRING &&
-         receipt->phase != DM1_CURRENT_PROJECTILE_EVENT_CONSUMED) ||
+         receipt->phase != DM1_CURRENT_PROJECTILE_EVENT_CONSUMED &&
+         !orch_projectile_reclaim_phase_pc34(receipt->phase)) ||
         receipt->projectileIndex != owner || receipt->physicalSlot < 0 ||
         receipt->physicalSlot >= world->timeline.capacity ||
         receipt->eventPayload.kind != TIMELINE_EVENT_PROJECTILE_MOVE ||
@@ -9649,7 +9765,13 @@ static int orch_current_projectile_checkpoint_matches_pc34(
          receipt->sourceEvent.type != DM1_EVENT_MOVE_PROJECTILE) ||
         world->things->projectiles[owner].eventIndex != receipt->physicalSlot ||
         !orch_validate_raw_projectile_f0219_compat(world->things, owner)) return 0;
-    if (queued) {
+    if (orch_projectile_reclaim_phase_pc34(receipt->phase)) {
+        unsigned short next = world->things->projectiles[owner].next;
+        if (!queued || !orch_projectile_reclaim_event_absent_pc34(world, owner) ||
+            (receipt->phase == DM1_QUEUED_PROJECTILE_RECLAIM_LINKED && next == THING_NONE) ||
+            (receipt->phase == DM1_QUEUED_PROJECTILE_RECLAIM_UNLINKED && next != THING_ENDOFLIST) ||
+            (receipt->phase == DM1_QUEUED_PROJECTILE_RECLAIM_FREED && next != THING_NONE)) return 0;
+    } else if (queued) {
         struct DM1_Event_V1 source;
         struct TimelineEvent_Compat payload;
         if (!F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline,
@@ -9854,7 +9976,9 @@ static int orch_projectile_receipt_set_next_progress_pc34(
             !orch_validate_raw_projectile_f0219_compat(world->things, owner) ||
             memcmp(&world->projectiles.entries[owner], &saved->acceptedLive,
                    sizeof(saved->acceptedLive))) return 0;
-        if (entry->location) {
+        if (entry->location && orch_projectile_reclaim_phase_pc34(saved->phase)) {
+            if (!orch_projectile_reclaim_event_absent_pc34(world, owner)) return 0;
+        } else if (entry->location) {
             struct DM1_Event_V1 source;
             struct TimelineEvent_Compat payload;
             if (!F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline, saved->physicalSlot,
@@ -10407,8 +10531,11 @@ static int orch_plan_native_nonprojectile_c14_compat(
         seen[current] = 1;
     }
     for (int owner = 0; owner < PROJECTILE_LIST_CAPACITY; ++owner) {
-        if (world->pc34QueuedProjectileImpacts[owner].phase != DM1_CURRENT_PROJECTILE_EVENT_NONE &&
-            !orch_current_projectile_checkpoint_matches_pc34(world, owner)) return 0;
+        if (world->pc34QueuedProjectileImpacts[owner].phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) {
+            if (!orch_current_projectile_checkpoint_matches_pc34(world, owner)) return 0;
+            if (orch_projectile_reclaim_phase_pc34(world->pc34QueuedProjectileImpacts[owner].phase))
+                seen[owner] = 1; /* actual F0214 deletion, not an absent-slot guess */
+        }
     }
     for (slot = 0; slot < capacity; ++slot) {
         struct DM1_Event_V1 oldSource, newSource;
@@ -10679,6 +10806,37 @@ int DM1_PC34_C70CanCreate(const struct GameWorld_Compat* world,int power,int tic
 /* Source allocation outcomes, not a projection-capacity guess. F0166 asks
  * F0165 when raw C14 is full; PROJEXPL.C F0212:61-68 may then return without
  * birth. CHAMPION.C F0327:2102-2106 (I34E/I34M) still returns TRUE. */
+/* Bind the typed projection used by F0165's callbacks, not raw F0512
+ * against raw again. Every canonical floor node must have its matching
+ * pool/count/typed Next before any victim EVENT is deleted. */
+static int orch_f0165_typed_next_pc34(const struct DungeonThings_Compat* things,
+    unsigned short thing, unsigned short* out)
+{
+    int type = THING_GET_TYPE(thing), index = THING_GET_INDEX(thing);
+    if (!things || !out || thing == THING_NONE || thing == THING_ENDOFLIST ||
+        things->thingCounts[type] < 0 || things->thingCounts[type] > 1024) return 0;
+#define F0165_TYPED_NEXT_CASE(t,p,n) case t: \
+    if (!things->p || things->n != things->thingCounts[type] || index >= things->n) return 0; \
+    *out = things->p[index].next; return 1
+    switch (type) {
+        F0165_TYPED_NEXT_CASE(THING_TYPE_DOOR, doors, doorCount);
+        F0165_TYPED_NEXT_CASE(THING_TYPE_TELEPORTER, teleporters, teleporterCount);
+        F0165_TYPED_NEXT_CASE(THING_TYPE_TEXTSTRING, textStrings, textStringCount);
+        F0165_TYPED_NEXT_CASE(THING_TYPE_SENSOR, sensors, sensorCount);
+        F0165_TYPED_NEXT_CASE(THING_TYPE_GROUP, groups, groupCount);
+        F0165_TYPED_NEXT_CASE(THING_TYPE_WEAPON, weapons, weaponCount);
+        F0165_TYPED_NEXT_CASE(THING_TYPE_ARMOUR, armours, armourCount);
+        F0165_TYPED_NEXT_CASE(THING_TYPE_SCROLL, scrolls, scrollCount);
+        F0165_TYPED_NEXT_CASE(THING_TYPE_POTION, potions, potionCount);
+        F0165_TYPED_NEXT_CASE(THING_TYPE_CONTAINER, containers, containerCount);
+        F0165_TYPED_NEXT_CASE(THING_TYPE_JUNK, junks, junkCount);
+        F0165_TYPED_NEXT_CASE(THING_TYPE_PROJECTILE, projectiles, projectileCount);
+        F0165_TYPED_NEXT_CASE(THING_TYPE_EXPLOSION, explosions, explosionCount);
+        default: return 0;
+    }
+#undef F0165_TYPED_NEXT_CASE
+}
+
 static int orch_paid_projectile_pool_state_pc34(const struct GameWorld_Compat* world)
 {
     const struct DungeonThings_Compat* t;
@@ -10687,9 +10845,9 @@ static int orch_paid_projectile_pool_state_pc34(const struct GameWorld_Compat* w
     int count, firstFree = -1, runtimeFree = -1, active = 0;
     int columns = 0, heads = 0, eligible = 0;
     if (!world || !(t = world->things) || !(d = world->dungeon) ||
-        !t->loaded || !d->loaded || !d->tilesLoaded || !t->projectiles ||
-        !t->rawThingData[THING_TYPE_PROJECTILE] ||
-        (count = t->projectileCount) <= 0 || count > 1024 ||
+        !t->loaded || !d->loaded || !d->tilesLoaded ||
+        (count = t->projectileCount) < 0 || count > 1024 ||
+        (count && (!t->projectiles || !t->rawThingData[THING_TYPE_PROJECTILE])) ||
         count != t->thingCounts[THING_TYPE_PROJECTILE] ||
         count != d->header.thingCounts[THING_TYPE_PROJECTILE] ||
         !d->maps || world->partyMapIndex != world->party.mapIndex ||
@@ -10700,6 +10858,7 @@ static int orch_paid_projectile_pool_state_pc34(const struct GameWorld_Compat* w
         world->timeline.count < 0 || world->timeline.count >
             F0720c_TIMELINE_GetCapacity_Compat(&world->timeline)) return -1;
     if (!F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
+        if (!count) return -1; /* preserve the compact/earlier edition contract */
         /* F0890g deliberately accepts legacy missing owners elsewhere. This
          * allocation proof instead requires an exact EVENT/C14 bijection. */
         for (int q = 0; q < world->timeline.count; ++q) {
@@ -10777,10 +10936,16 @@ static int orch_paid_projectile_pool_state_pc34(const struct GameWorld_Compat* w
                     if (thing == THING_NONE || (seen[bare >> 3] & (1u << (bare & 7)))) return -1;
                     seen[bare >> 3] |= (unsigned char)(1u << (bare & 7));
                     raw = dm1_v1_dungeon_get_thing_data_pc34(t, thing);
-                    next = F0512_DUNGEON_GetThingNext_Compat(t, thing);
-                    if (!raw || r_u16(raw) != next) return -1;
-                    if (THING_GET_TYPE(thing) == THING_TYPE_SENSOR && (r_u16(raw + 2) & 127u))
-                        sensorBarrier = 1; /* DUNGEON.C F0165:1997-2001. */
+                    if (!raw || t->thingCounts[THING_GET_TYPE(thing)] !=
+                            d->header.thingCounts[THING_GET_TYPE(thing)] ||
+                        !orch_f0165_typed_next_pc34(t, thing, &next) || r_u16(raw) != next) return -1;
+                    if (THING_GET_TYPE(thing) == THING_TYPE_SENSOR) {
+                        unsigned sensor = THING_GET_INDEX(thing);
+                        if (!t->sensors || sensor >= (unsigned)t->sensorCount ||
+                            t->sensors[sensor].sensorType != (r_u16(raw + 2) & 127u)) return -1;
+                        if (r_u16(raw + 2) & 127u)
+                            sensorBarrier = 1; /* DUNGEON.C F0165:1997-2001. */
+                    }
                     if (THING_GET_TYPE(thing) == THING_TYPE_PROJECTILE) {
                         unsigned i = THING_GET_INDEX(thing);
                         const struct ProjectileInstance_Compat* live;
@@ -10795,15 +10960,22 @@ static int orch_paid_projectile_pool_state_pc34(const struct GameWorld_Compat* w
             }
         }
     }
-    if (columns != d->dungeonColumnCount || heads != t->squareFirstThingCount) return -1;
+    /* F0514/F0515 use an exact compressed used prefix plus spare NONE
+     * heads, not count == number of occupied square flags. F0267 validates
+     * the same cumulative bases before insertion. Reject every non-NONE
+     * spare head; this is not admission of an orphan or a missing column. */
+    if (columns != d->dungeonColumnCount || heads > t->squareFirstThingCount) return -1;
+    for (int i = heads; i < t->squareFirstThingCount; ++i)
+        if (t->squareFirstThings[i] != THING_NONE) return -1;
     for (int i = 0; i < count; ++i) if (owners[i] != 1) return -1;
-    /* Eligible reclaim requires F0214/F0164/F0215 and is a separate open
-     * allocator port. Never mislabel that case as original allocation NONE. */
-    return eligible ? -1 : 0;
+    /* Selection is read-only here: native I34E WithContext allocation owns
+     * F0214/F0164/F0215. The NULL wrapper must not infer that edition. */
+    return eligible ? 2 : 0;
 }
 
-int DM1_PC34_CanCastSourceProjectileWithActionDisable(
-    const struct GameWorld_Compat* world, int championIndex, int disabledTicks)
+int DM1_PC34_CanCastSourceProjectileWithActionDisableAndContext(
+    const struct GameWorld_Compat* world, int championIndex, int disabledTicks,
+    const DM1RuntimeContext_Compat* context)
 {
     struct GameWorld_Compat* probe;
     int state, accepted;
@@ -10812,17 +10984,31 @@ int DM1_PC34_CanCastSourceProjectileWithActionDisable(
         world->gameTick >= 0x00ffffffu || world->timeline.nowTick != world->gameTick ||
         world->partyMapIndex != world->party.mapIndex ||
         (state = orch_paid_projectile_pool_state_pc34(world)) < 0) return 0;
+    if ((state == 2 || (world->things && !world->things->projectileCount)) &&
+        (!context || !context->f0230I34EProgramAdmitted)) return 0;
     probe = malloc(sizeof(*probe));
     if (!probe) return 0;
     *probe = *world;
-    /* Admission only: actual C11 on a private inline World does not write
-     * borrowed raw pools/SFT. Its count plus one possible C14 proves joint
-     * heap capacity, including source half-distance/remove/reinsert C11.
-     * Real source order remains C14, XP, then F0330, not this probe order. */
+    /* Necessary precondition only for the new I34E reclaim path: C11's
+     * present footprint on a private inline World writes no borrowed pools
+     * or discard cursor. A real F0267 Slot drop can consume the deleted
+     * EVENT before F0212/F0330; this query does NOT predict those effects or
+     * promise future joint capacity. Actual F0212 revalidates/reselects and
+     * preserves later source-fatal prefixes. Real order: C14, XP, F0330.
+     * The old NULL/free/NONE joint-admission behavior remains unchanged. */
     accepted = (!disabledTicks || DM1_PC34_C11_Schedule(probe, championIndex, disabledTicks)) &&
-        (!state || probe->timeline.count < probe->timeline.capacity);
+        (!state || (state == 2
+            ? probe->timeline.count <= probe->timeline.capacity
+            : probe->timeline.count < probe->timeline.capacity));
     free(probe);
     return accepted;
+}
+
+int DM1_PC34_CanCastSourceProjectileWithActionDisable(
+    const struct GameWorld_Compat* world, int championIndex, int disabledTicks)
+{
+    return DM1_PC34_CanCastSourceProjectileWithActionDisableAndContext(
+        world, championIndex, disabledTicks, NULL);
 }
 
 int DM1_PC34_C70CanCreateWithActionDisable(const struct GameWorld_Compat* world,
@@ -12303,11 +12489,17 @@ enum {
     ORCH_F0267_SOURCE_PROJECTILE_SLOT = 3
 };
 
-static int orch_f0267_move_owned_thing_compat(
+static int orch_f0267_move_owned_thing_with_context_pc34(
     struct GameWorld_Compat* world,
     const struct F0267ThingMoveRequestPc34Compat* request,
     struct F0267ThingMoveResultPc34Compat* outResult,
-    int sourceKind);
+    int sourceKind, struct TickResult_Compat* tickResult,
+    const DM1RuntimeContext_Compat* runtimeContext);
+
+static int orch_f0267_move_owned_thing_compat(
+    struct GameWorld_Compat* world,
+    const struct F0267ThingMoveRequestPc34Compat* request,
+    struct F0267ThingMoveResultPc34Compat* outResult, int sourceKind);
 
 static int orch_reserve_fixed_drop(void* opaque,
     const struct DM1FixedPossessionDrop_Compat* drop)
@@ -15429,6 +15621,147 @@ static unsigned short orch_f0165_discard_for_f0166(void* opaque,
     return result;
 }
 
+/* Source F0328/F0167 physical inputs name allocated C05..C10 rows;
+ * virtual C15 magic has no physical row. Reject a free/bad physical Slot
+ * before deleting an unrelated victim EVENT. The NULL API is unchanged. */
+static int orch_source_projectile_slot_allocated_pc34(
+    const struct DungeonThings_Compat* things, unsigned short thing)
+{
+    const unsigned char* raw;
+    int type = THING_GET_TYPE(thing), index = THING_GET_INDEX(thing);
+    if (!things || thing == THING_NONE || thing == THING_ENDOFLIST) return 0;
+    if (type == THING_TYPE_EXPLOSION) return 1;
+    if (type < THING_TYPE_WEAPON || type > THING_TYPE_JUNK ||
+        index >= things->thingCounts[type] || !things->rawThingData[type] ||
+        !(raw = dm1_v1_dungeon_get_thing_data_pc34(things, thing))) return 0;
+    return r_u16(raw) != THING_NONE &&
+        r_u16(raw) == F0512_DUNGEON_GetThingNext_Compat(things, thing);
+}
+
+/* DUNGEON.C F0165:1963-2075 scans non-party maps first, X then Y,
+ * skipping the +/-5 party square rectangle and I34E enabled sensors.
+ * Use the additive canonical-domain chain bound after full graph census.
+ * Selection is pure; only the later transaction mutates EVENT/SFT/Slot. */
+struct OrchNativeC14DiscardSelectionPc34 {
+    struct OrchF0165DiscardContext base;
+    unsigned short thing;
+    int mapIndex, mapX, mapY;
+};
+
+static int orch_select_native_c14_discard_pc34(void* opaque,
+    enum DM1_CSB_F0165_DiscardAction action, uint16_t thing,
+    uint16_t mapIndex, uint16_t mapX, uint16_t mapY)
+{
+    struct OrchNativeC14DiscardSelectionPc34* selected = opaque;
+    if (!selected || action != DM1_CSB_F0165_DISCARD_PROJECTILE ||
+        THING_GET_TYPE(thing) != THING_TYPE_PROJECTILE) return 0;
+    selected->thing = thing;
+    selected->mapIndex = mapIndex; selected->mapX = mapX; selected->mapY = mapY;
+    return 1;
+}
+
+static int orch_reserve_c14_with_context_pc34(
+    struct GameWorld_Compat* world, DM1_C14PoolReservationPc34* reservation,
+    struct TickResult_Compat* result, const DM1RuntimeContext_Compat* context)
+{
+    struct OrchNativeC14DiscardSelectionPc34 selected;
+    DM1_CSB_F0165_DungeonOps ops = g_orchF0165DiscardOps;
+    DM1_CSB_F0165_DiscardState cursor;
+    struct DM1ProjectileEventReceiptPc34_Compat* receipt;
+    struct TimelineQueue_Compat staged;
+    struct DM1_Event_V1 source, removedSource;
+    struct TimelineEvent_Compat payload, removedPayload;
+    struct F0267ThingMoveRequestPc34Compat drop;
+    struct F0267ThingMoveResultPc34Compat moved;
+    unsigned short found, associated;
+    int state, owner, physical;
+
+    if (!world || !reservation) return -1;
+    if (!F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) ||
+        !context || !context->f0230I34EProgramAdmitted)
+        return dm1_v1_c14_pool_reserve_pc34(world->things, reservation) ? 1 : -1;
+    state = orch_paid_projectile_pool_state_pc34(world);
+    if (state < 0) return -1;
+    if (state == 1)
+        return dm1_v1_c14_pool_reserve_pc34(world->things, reservation) ? 1 : -1;
+    memset(&selected, 0, sizeof(selected));
+    selected.base.world = world; selected.thing = THING_NONE;
+    cursor = world->pc34F0165DiscardState;
+    ops.discard_thing = orch_select_native_c14_discard_pc34;
+    found = F0165_DUNGEON_GetDiscardedThingWithPolicyAndChainLimit_Compat(
+        &cursor, &ops, &selected, THING_TYPE_PROJECTILE,
+        world->dungeon->header.mapCount, (uint16_t)world->partyMapIndex,
+        (int16_t)world->party.mapX, (int16_t)world->party.mapY, 1, 1, 0x4000u);
+    if (found == THING_NONE) {
+        if (state != 0) return -1;
+        world->pc34F0165DiscardState = cursor;
+        return 0;
+    }
+    if (state != 2 || selected.thing == THING_NONE ||
+        (selected.thing & 0x3fffu) != found) return -1;
+    owner = THING_GET_INDEX(found);
+    if (owner >= PROJECTILE_LIST_CAPACITY ||
+        !F0890g_ORCH_ValidateF0218ImpactOwner_Compat(world, owner)) return -1;
+    physical = world->things->projectiles[owner].eventIndex;
+    if (!F0731_TIMELINE_NativeSlotLookup_Compat(&world->timeline, physical, &source, &payload) ||
+        payload.kind != TIMELINE_EVENT_PROJECTILE_MOVE || payload.aux0 != owner ||
+        payload.mapIndex != selected.mapIndex || payload.mapX != selected.mapX ||
+        payload.mapY != selected.mapY || payload.cell != THING_GET_CELL(selected.thing)) return -1;
+    associated = world->things->projectiles[owner].slot;
+    if (!orch_source_projectile_slot_allocated_pc34(world->things, associated)) return -1;
+    receipt = &world->pc34QueuedProjectileImpacts[owner];
+    if (receipt->phase != DM1_CURRENT_PROJECTILE_EVENT_NONE) return -1;
+    staged = world->timeline;
+    /* DUNGEON.C F0165:2021-2028 / PROJEXPL.C F0214:195-212:
+     * remove this exact occupied EVENT before any unlink/Slot callback.
+     * This is not a timeline pop and grants no POPPED authority. */
+    if (!F0734_TIMELINE_NativeRemove_Compat(&staged, physical, &removedSource, &removedPayload) ||
+        !orch_projectile_source_event_equal_pc34(&source, &removedSource) ||
+        memcmp(&payload, &removedPayload, sizeof(payload))) return -1;
+    memset(receipt, 0, sizeof(*receipt));
+    receipt->phase = DM1_QUEUED_PROJECTILE_RECLAIM_LINKED;
+    receipt->physicalSlot = physical; receipt->projectileIndex = owner;
+    memcpy(&receipt->sourceEvent, &source, sizeof(source));
+    memcpy(&receipt->eventPayload, &payload, sizeof(payload));
+    world->timeline = staged;
+    if (!orch_current_projectile_checkpoint_capture_pc34(world, owner,
+            DM1_QUEUED_PROJECTILE_RECLAIM_LINKED) ||
+        !orch_unlink_thing_from_list_receipts_pc34(world, selected.thing, THING_ENDOFLIST,
+            selected.mapIndex, selected.mapX, selected.mapY) ||
+        !orch_current_projectile_checkpoint_capture_pc34(world, owner,
+            DM1_QUEUED_PROJECTILE_RECLAIM_UNLINKED)) goto earned_failure;
+    if (THING_GET_TYPE(associated) != THING_TYPE_EXPLOSION) {
+        /* PROJEXPL.C F0215:258: preserve the physical Thing, including a
+         * potion, without applying F0217 impact/explosion chemistry. */
+        memset(&drop, 0, sizeof(drop));
+        drop.thing = (unsigned short)((associated & 0x3fffu) | (selected.thing & 0xc000u));
+        drop.sourceMapIndex = selected.mapIndex; drop.sourceMapX = -2;
+        drop.destinationMapIndex = selected.mapIndex;
+        drop.destinationMapX = selected.mapX; drop.destinationMapY = selected.mapY;
+        if (!orch_f0267_drop_source_slot_with_context_pc34(world, &drop, &moved, result, context, 1) ||
+            !moved.moved) goto earned_failure;
+        orch_f0267_consume_slot_sensor_receipts_compat(world, &moved, result, context != NULL);
+        if (world->pc34NativeTimelineFault) goto earned_failure;
+    }
+    if (!orch_current_projectile_checkpoint_matches_pc34(world, owner) ||
+        !orch_set_next_thing_compat(world->things, selected.thing, THING_NONE) ||
+        !orch_current_projectile_checkpoint_capture_pc34(world, owner,
+            DM1_QUEUED_PROJECTILE_RECLAIM_FREED) ||
+        !F0813_PROJECTILE_Despawn_Compat(&world->projectiles, owner)) goto earned_failure;
+    memset(receipt, 0, sizeof(*receipt));
+    world->pc34F0165DiscardState = cursor;
+    if (!orch_plan_native_nonprojectile_c14_compat(world, &world->timeline) ||
+        !dm1_v1_c14_pool_reserve_pc34(world->things, reservation)) goto earned_failure;
+    /* F0516 is F0166's full-record ClearBytes + NextEND, including the
+     * new EventIndex=0; the old stale index is never reused as admission. */
+    return 1;
+earned_failure:
+    /* EVENT deletion, link and nested sensor prefixes are real effects.
+     * Do not fabricate atomic rollback of borrowed raw object ownership. */
+    world->pc34NativeTimelineFault = 1;
+    return -1;
+}
+
 static unsigned short orch_allocate_fixed_possession_thing_compat(
     struct GameWorld_Compat* world,
     const struct DM1FixedPossessionDrop_Compat* drop)
@@ -15739,7 +16072,8 @@ static void orch_f0267_dispatch_sensor_results_compat(
     int sourceMapIndex,
     int sourceMapX,
     int sourceMapY,
-    struct F0267ThingMoveResultPc34Compat* moveResult)
+    struct F0267ThingMoveResultPc34Compat* moveResult,
+    struct TickResult_Compat* tickResult, const DM1RuntimeContext_Compat* runtimeContext)
 {
     int i;
 
@@ -15765,6 +16099,16 @@ static void orch_f0267_dispatch_sensor_results_compat(
             !world->things->sensors) {
             continue;
         }
+        /* MOVESENS.C F0276:1782-1785 requests audible switch sound
+         * BEFORE F0272 disables OnceOnly or publishes F0268. The explicit
+         * context seam serves the new source Slot-drop; NULL retains the
+         * old receipt API. No sound asset is made mandatory here. */
+        if (runtimeContext && trigger->audible &&
+            !F0064_ORCH_RequestSourceSoundWithContext_Compat(world, DM1_SND_SWITCH, 1,
+                sourceMapIndex, sourceMapX, sourceMapY, tickResult, runtimeContext)) {
+            moveResult->sensorDispatchOverflow = 1;
+            return;
+        }
         /* ReDMCSB MOVESENS.C F0272 disables OnceOnly before dispatching
          * either F0270's local effect or F0268's remote square event. Keep
          * the decoded sensor and loaded raw Type_Data in sync on this path. */
@@ -15772,7 +16116,7 @@ static void orch_f0267_dispatch_sensor_results_compat(
             (void)F0272_SENSOR_DisableOnceOnly_Compat(
                 world, trigger->sensorIndex);
         }
-        if (trigger->audible) {
+        if (trigger->audible && !runtimeContext) {
             if (moveResult->sensorReceiptCount <
                 F0267_SENSOR_RECEIPT_CAPACITY) {
                 struct F0267SensorReceiptPc34Compat* receipt =
@@ -15789,7 +16133,18 @@ static void orch_f0267_dispatch_sensor_results_compat(
         }
         if (trigger->isLocal) {
             if (trigger->effectKind == SENSOR_EFFECT_ADD_XP) {
-                if (moveResult->sensorReceiptCount <
+                if (runtimeContext && trigger->localEffectValue == DM1_EFFECT_ADD_300XP_STEAL_SKILL) {
+                    /* MOVESENS.C F0272:1195/F0270:1091 -> F0269:1064-1074:
+                     * source XP is earned here, before a later F0268 can
+                     * fail. Do not defer it behind successful Slot linking. */
+                    int count = world->party.championCount;
+                    if (count > 0 && count <= CHAMPION_MAX_PARTY) for (int champion = 0; champion < count; ++champion) {
+                        const struct ChampionState_Compat* member = &world->party.champions[champion];
+                        if (member->present && member->hp.current > 0)
+                            orch_award_skill_experience_compat(world, champion, LIFECYCLE_SKILL_STEAL,
+                                300 / count, world->dungeon->maps[sourceMapIndex].difficulty, tickResult);
+                    }
+                } else if (moveResult->sensorReceiptCount <
                     F0267_SENSOR_RECEIPT_CAPACITY) {
                     struct F0267SensorReceiptPc34Compat* receipt =
                         &moveResult->sensorReceipts[
@@ -15881,14 +16236,15 @@ static void orch_f0267_dispatch_sensor_results_compat(
     }
 }
 
-static int orch_f0267_sensor_pass_dispatch_compat(
+static int orch_f0267_sensor_pass_dispatch_with_context_pc34(
     struct GameWorld_Compat* world,
     int mapIndex,
     int mapX,
     int mapY,
     unsigned short movingThing,
     int isAddition,
-    struct F0267ThingMoveResultPc34Compat* moveResult)
+    struct F0267ThingMoveResultPc34Compat* moveResult,
+    struct TickResult_Compat* tickResult, const DM1RuntimeContext_Compat* runtimeContext)
 {
     struct SensorOnSquare_Compat sensors[SENSOR_ENUM_CAPACITY];
     struct FloorSensorContext_Compat context;
@@ -15957,7 +16313,7 @@ static int orch_f0267_sensor_pass_dispatch_compat(
     }
 dispatch_object_results:
     orch_f0267_dispatch_sensor_results_compat(
-        world, &results, mapIndex, mapX, mapY, moveResult);
+        world, &results, mapIndex, mapX, mapY, moveResult, tickResult, runtimeContext);
     /* MOVESENS.C F0276:1795 is reached only after all F0272 calls
      * return; native F0238 failure retains the prefix without rotation. */
     if (!(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
@@ -15975,6 +16331,19 @@ dispatch_object_results:
         moveResult->lastLocalSensorRotation.cell = results.rotationCell;
     }
     return results.count;
+}
+
+static int orch_f0267_sensor_pass_dispatch_compat(
+    struct GameWorld_Compat* world,
+    int mapIndex,
+    int mapX,
+    int mapY,
+    unsigned short movingThing,
+    int isAddition,
+    struct F0267ThingMoveResultPc34Compat* moveResult)
+{
+    return orch_f0267_sensor_pass_dispatch_with_context_pc34(world,
+        mapIndex, mapX, mapY, movingThing, isAddition, moveResult, NULL, NULL);
 }
 
 static int orch_f0267_party_floor_pass_compat(
@@ -16051,7 +16420,7 @@ static int orch_f0267_party_floor_pass_compat(
             F0720c_TIMELINE_GetCapacity_Compat(&world->timeline) - eventsNeeded)
         return 0;
     orch_f0267_dispatch_sensor_results_compat(world, &triggers,
-        mapIndex, mapX, mapY, &receipts);
+        mapIndex, mapX, mapY, &receipts, NULL, NULL);
     if (!(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
           (receipts.sensorDispatchOverflow || world->pc34NativeTimelineFault)) &&
         rotation && (rotation->textIndex == DM1_EFFECT_CLEAR ||
@@ -16372,11 +16741,12 @@ done:
     return ok ? changed + 1 : 0;
 }
 
-static int orch_f0267_move_owned_thing_compat(
+static int orch_f0267_move_owned_thing_with_context_pc34(
     struct GameWorld_Compat* world,
     const struct F0267ThingMoveRequestPc34Compat* request,
     struct F0267ThingMoveResultPc34Compat* outResult,
-    int sourceKind)
+    int sourceKind, struct TickResult_Compat* tickResult,
+    const DM1RuntimeContext_Compat* runtimeContext)
 {
     struct F0267ThingMoveResultPc34Compat result;
     struct F0267ThingMoveRequestPc34Compat resolvedRequest;
@@ -16600,9 +16970,9 @@ static int orch_f0267_move_owned_thing_compat(
             thingIndex * s_orch_thing_data_byte_count[type], s_orch_thing_data_byte_count[type]);
     }
     if (sourceKind == ORCH_F0267_SOURCE_SQUARE && !result.levitates) {
-        result.sourceSensorPasses = orch_f0267_sensor_pass_dispatch_compat(
+        result.sourceSensorPasses = orch_f0267_sensor_pass_dispatch_with_context_pc34(
             world, resolvedRequest.sourceMapIndex, resolvedRequest.sourceMapX,
-            resolvedRequest.sourceMapY, resolvedRequest.thing, 0, &result);
+            resolvedRequest.sourceMapY, resolvedRequest.thing, 0, &result, tickResult, runtimeContext);
         if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
             (result.sensorDispatchOverflow || world->pc34NativeTimelineFault)) {
             world->pc34NativeTimelineFault = 1;
@@ -16625,9 +16995,9 @@ static int orch_f0267_move_owned_thing_compat(
      * Preserve BUG0_29: even a levitating C15 can trigger a floor/wall sensor.
      * Source departure still uses the separate F0264 levitation rule. */
     if (type != THING_TYPE_PROJECTILE) {
-        result.destinationSensorPasses = orch_f0267_sensor_pass_dispatch_compat(
+        result.destinationSensorPasses = orch_f0267_sensor_pass_dispatch_with_context_pc34(
             world, resolvedRequest.destinationMapIndex, resolvedRequest.destinationMapX,
-            resolvedRequest.destinationMapY, resolvedRequest.thing, 1, &result);
+            resolvedRequest.destinationMapY, resolvedRequest.thing, 1, &result, tickResult, runtimeContext);
         if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
             (result.sensorDispatchOverflow || world->pc34NativeTimelineFault)) {
             world->pc34NativeTimelineFault = 1;
@@ -16741,6 +17111,29 @@ static int orch_f0267_move_owned_thing_compat(
     }
     if (outResult) *outResult = result;
     return 1;
+}
+
+static int orch_f0267_move_owned_thing_compat(
+    struct GameWorld_Compat* world,
+    const struct F0267ThingMoveRequestPc34Compat* request,
+    struct F0267ThingMoveResultPc34Compat* outResult, int sourceKind)
+{
+    return orch_f0267_move_owned_thing_with_context_pc34(world, request, outResult,
+        sourceKind, NULL, NULL);
+}
+
+static int orch_f0267_drop_source_slot_with_context_pc34(
+    struct GameWorld_Compat* world, const struct F0267ThingMoveRequestPc34Compat* request,
+    struct F0267ThingMoveResultPc34Compat* moved, struct TickResult_Compat* tickResult,
+    const DM1RuntimeContext_Compat* runtimeContext, int projectileSlot)
+{
+    if (!request || request->sourceMapX != (projectileSlot ? -2 : -1)) {
+        if (moved) memset(moved, 0, sizeof(*moved));
+        return 0;
+    }
+    return orch_f0267_move_owned_thing_with_context_pc34(world, request, moved,
+        projectileSlot ? ORCH_F0267_SOURCE_PROJECTILE_SLOT : ORCH_F0267_SOURCE_DETACHED_SLOT,
+        tickResult, runtimeContext);
 }
 
 int F0267_MOVE_MoveThingOnLoadedChain_Compat(
@@ -19637,7 +20030,7 @@ static int orch_reaction_group_floor_sensor_pass_f0276_compat(
         move->sensorDispatchOverflow = 1;
         return 0;
     }
-    orch_f0267_dispatch_sensor_results_compat(world, &triggers, mapIndex, mapX, mapY, move);
+    orch_f0267_dispatch_sensor_results_compat(world, &triggers, mapIndex, mapX, mapY, move, NULL, NULL);
     if (!(F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
           (move->sensorDispatchOverflow || world->pc34NativeTimelineFault)) &&
         triggers.rotationPending &&
@@ -21150,10 +21543,21 @@ static int orch_apply_f0207_creature_attack_compat(
             (sourceOrdered && !dm1_v1_build_creature_projectile_create_input_pc34(&request, &input))) return 0;
         if (sourceOrdered && (world->pc34NativeTimelineFault ||
             world->timeline.nowTick != world->gameTick || world->gameTick >= 0x00ffffffu ||
-            !orch_plan_native_nonprojectile_c14_compat(world, &world->timeline) ||
-            !orch_projectile_receipt_set_snapshot_pc34(world, &receiptSet))) return 0;
-        if (!dm1_v1_c14_pool_reserve_pc34(world->things, &c14)) {
-            orch_projectile_receipt_set_dispose_pc34(&receiptSet);
+            !orch_plan_native_nonprojectile_c14_compat(world, &world->timeline))) return 0;
+        int allocation = sourceOrdered
+            ? orch_reserve_c14_with_context_pc34(world, &c14, result, runtimeContext)
+            : (dm1_v1_c14_pool_reserve_pc34(world->things, &c14) ? 1 : -1);
+        if (allocation < 0) return 0;
+        if (!allocation) {
+            /* F0207 still reports an attack and requests its source sound
+             * after a genuine magical F0212 allocation NONE, not a birth. */
+            if (!orch_request_f0207_attack_sound_with_context_compat(world, group, ev,
+                    result, runtimeContext, behavior->projectileUseSpellSoundFallback)) return 0;
+            if (outIsAttacking) *outIsAttacking = 1;
+            return 1;
+        }
+        if (sourceOrdered && !orch_projectile_receipt_set_snapshot_pc34(world, &receiptSet)) {
+            world->pc34NativeTimelineFault = 1;
             return 0;
         }
         if (sourceOrdered) {
@@ -23500,7 +23904,8 @@ cmd_attack_legacy_marker:
             struct SpellDefinition_Compat candidate;int power,ticks;
             if(F0752b_MAGIC_LookupSpellByTableIndex_Compat(tableIdx,&candidate)&&
                 candidate.kind==C2_SPELL_KIND_PROJECTILE_COMPAT&&
-                (!DM1_PC34_CanCastSourceProjectileWithActionDisable(world,champIdx,candidate.disabledTicks)||
+                (!DM1_PC34_CanCastSourceProjectileWithActionDisableAndContext(
+                    world,champIdx,candidate.disabledTicks,runtimeContext)||
                  !result||result->emissionCount<0||result->emissionCount>TICK_EMISSION_CAPACITY-5)) {
                 world->pc34NativeTimelineFault=1;return 0;
             }
@@ -23672,6 +24077,8 @@ cmd_attack_legacy_marker:
              * awards XP and disables the action after that source no-op. */
             int sourceProjectilePc34 = F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) || nativeMeleePc34;
             int poolState = sourceProjectilePc34 ? orch_paid_projectile_pool_state_pc34(world) : -1;
+            if (world->things && !world->things->projectileCount &&
+                (!runtimeContext || !runtimeContext->f0230I34EProgramAdmitted)) poolState = -1;
             if (poolState == 0) {
                 world->pc34F0165DiscardState.last_discarded_map[THING_TYPE_PROJECTILE] =
                     (unsigned char)world->partyMapIndex;
@@ -23680,8 +24087,8 @@ cmd_attack_legacy_marker:
                 break;
             }
             if (sourceProjectilePc34) {
-                if (poolState < 0 || !F0212_ORCH_CreateSourceProjectile_Compat(
-                        world, &projectileInput, &projectileSlot)) {
+                if (poolState < 0 || !F0212_ORCH_CreateSourceProjectileWithContext_Compat(
+                        world, &projectileInput, &projectileSlot, result, runtimeContext)) {
                     if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline))
                         world->pc34NativeTimelineFault = 1;
                     return 0;

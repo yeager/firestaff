@@ -68090,3 +68090,30 @@ if(BUILD_TESTING AND TARGET firestaff_m11)
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
         LABELS "dm1;pc34;source-loss;original-media;current-hp1-assist;headless;optional-real-media")
 endif()
+
+# DUNGEON.C F0165/F0166: real native C14 delete-first reclamation.
+if(BUILD_TESTING)
+    foreach(c14_control IN ITEMS
+            test_dm1_native_c14_f0165_reclaim_pc34_compat
+            test_dm1_native_c38_c14_f0165_reclaim_pc34_compat)
+        add_executable(${c14_control} tests/${c14_control}.c)
+        target_link_libraries(${c14_control} PRIVATE firestaff_m10)
+        if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+            target_compile_options(${c14_control} PRIVATE -Wall -Wextra -Werror -O2)
+        endif()
+        string(REGEX REPLACE "^test_" "" c14_test_name "${c14_control}")
+        add_test(NAME ${c14_test_name} COMMAND ${c14_control})
+        set_tests_properties(${c14_test_name} PROPERTIES TIMEOUT 60
+            LABELS "dm1;pc34;native;timeline;synthetic;source-runtime")
+    endforeach()
+    add_executable(test_m11_dm1_c14_f0165_callers_pc34_compat
+        tests/test_m11_dm1_c14_f0165_callers_pc34_compat.c)
+    target_link_libraries(test_m11_dm1_c14_f0165_callers_pc34_compat PRIVATE firestaff_m11 firestaff_m12)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_m11_dm1_c14_f0165_callers_pc34_compat PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME m11_dm1_c14_f0165_callers_pc34_compat COMMAND test_m11_dm1_c14_f0165_callers_pc34_compat)
+    set_tests_properties(m11_dm1_c14_f0165_callers_pc34_compat PROPERTIES TIMEOUT 120
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;native;synthetic;source-runtime")
+endif()

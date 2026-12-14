@@ -400,6 +400,18 @@ jobs:
           ctest --test-dir build --output-on-failure --no-tests=error
           -R '^m11_dm1_native_giggler_stolen_container_drop_pc34_compat$'
 
+      - name: Build required native F0165 projectile reclaim controls
+        run: >-
+          cmake --build build --parallel 1 --target
+          test_dm1_native_c14_f0165_reclaim_pc34_compat
+          test_dm1_native_c38_c14_f0165_reclaim_pc34_compat
+          test_m11_dm1_c14_f0165_callers_pc34_compat
+
+      - name: Run required native F0165 projectile reclaim controls
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -R '^(dm1_native_c14_f0165_reclaim_pc34_compat|dm1_native_c38_c14_f0165_reclaim_pc34_compat|m11_dm1_c14_f0165_callers_pc34_compat)$'
+
       - name: Run required C38 source order and legacy controls
         if: matrix.full_ctest
         run: >-

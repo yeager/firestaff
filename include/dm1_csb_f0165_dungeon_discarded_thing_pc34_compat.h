@@ -80,6 +80,21 @@ uint16_t F0165_DUNGEON_GetDiscardedThingWithPolicy_Compat(
     int skip_party_neighborhood,
     int skip_enabled_sensor_squares);
 
+/* Additive bound for a caller that has already proved the complete graph
+ * acyclic/raw-typed/uniquely owned. 0x4000 covers every canonical Thing
+ * identity. Existing wrappers above retain their 1024-link contract. */
+uint16_t F0165_DUNGEON_GetDiscardedThingWithPolicyAndChainLimit_Compat(
+    DM1_CSB_F0165_DiscardState *state,
+    const DM1_CSB_F0165_DungeonOps *ops,
+    void *context,
+    uint16_t thing_type,
+    uint16_t map_count,
+    uint16_t party_map_index,
+    int16_t party_map_x,
+    int16_t party_map_y,
+    int skip_party_neighborhood,
+    int skip_enabled_sensor_squares, uint32_t chain_limit);
+
 #ifdef __cplusplus
 }
 #endif

@@ -1,3 +1,28 @@
+## Native projectile integration and current campaign gates (2026-12-14)
+
+The new I34E F0165 port passes 25 constructed targets in 27 runs, including
+the four focused components and shared-runtime regressions. A root-local
+authenticated DOS English 3.4 first-Gold prefix also passes at tick720 with
+normal resources and explicit native-boot selection. A fresh complete campaign on
+those archives, normal-resource completion, other editions and physical SDL
+remain open. Earlier assisted ending and route results apply to their own
+recorded runtime snapshots.
+
+The separate private-controller replay on the previous C040 runtime reached Chaos
+with the original Axe and complete Firestaff. Its cage controller placed
+opposite cages 120 ticks apart despite the original 100-tick lifetime. A new
+source-reviewed deadline/pose controller stops before its first cage because
+the east casting pose is unreachable in that snapshot. A bounded real approach
+is being prepared; FUSE and authenticated END phase4 are still required.
+
+A private normal-resource continuation verifies real alternate-caster Lo Vi
+payments, recipient HP, flask restoration and handoff with the paid C11 still
+pending. A real recast extends that event by the original half-distance rule.
+The next stop at tick4791 clears the runes without the successful cast phase
+expected by the Vi helper; validate that source failure and restore custody
+before resuming tactics. Normal Copper and later levels remain unverified.
+These controller headers are not included in the C14 component publication.
+
 ## First required-Axe custody transition (2026-12-14)
 
 A read-only diagnostic captures the first transfer at tick28074, party map9:
@@ -307,8 +332,9 @@ into the expected result or force exhaustive exit search into the runtime.
 ## Paid projectile follow-up (2026-12-12)
 
 Paid PC34 C2 birth and the source-full/no-eligible NoBirth case have normal
-and sanitizer component coverage. Complete actual F0165 C14 reclamation and
-the host runtime-full/raw-free capacity gap. Neither is allocation NONE.
+and sanitizer component coverage. Native F0165 reclamation now has constructed
+runtime/caller coverage; original-media integration remains open. Audit the
+host runtime-full/raw-free capacity gap separately. It is not allocation NONE.
 Verify the merged Fireball observations through actual public casts, then
 integrate per-creature damage/death evidence into the normal-resource route.
 Native startup, remaining statuses and a fresh complete campaign stay open.
@@ -6916,9 +6942,9 @@ see DONE-dm1.md and the current revalidation gap below.
 ### Normal balance and broader ending verification
 
 The Zokathra live-tail allocation bug is fixed with baseline-failing and
-post-fix passing regressions (see DONE-dm1.md). Full-pool F0165 recycling
-through live sensor effects still needs integrated evidence; isolated
-discard-policy and allocator tests do not establish that handoff.
+post-fix passing regressions (see DONE-dm1.md). Full-pool F0165 recycling now
+has constructed runtime/caller controls with real sensor effects. Original-media
+recycling and a fresh complete campaign still need integrated evidence.
 
 The continuous original-PC34 HoC route now completes the Amalgam,
 complete-staff possession trap and original Red Dragon fight, then returns
@@ -7011,25 +7037,27 @@ A corrected standalone helper alone does not close this runtime gap.
 
 #### Full C14 allocation, reclamation and physical fallback
 
-Implement Firestaff's missing source exhaustion path. ReDMCSB 2021
+The I34E source exhaustion path is now implemented with four passing
+constructed component targets; original-media/edition integration remains open.
+ReDMCSB 2021
 `DUNGEON.C F0166:2122–2129` calls F0165 when no free C14 remains;
 F0165 can retire a distant projectile and return its row. Only if allocation
 still returns `THING_NONE` does `PROJEXPL.C F0212:62–69` use F0267 to drop a
 physical associated Thing at the launch square/cell; Fontanel explosion
 Things are not dropped. These paths already exist in ReDMCSB. Firestaff's
-`dm1_v1_c14_pool_reserve_pc34` returns directly on a full pool, while PC34
-throw/shoot callers retain hand objects and physical launchers have no
-corresponding fallback after unlink/allocation. The separate S12E zero-table
+explicit context-aware runtime now performs the source scan and retirement;
+its paid throw/shoot and physical launcher controls cover real fallback. The
+standalone pool helper is not the complete allocator. The separate S12E zero-table
 throw behavior does not establish I34 parity.
 
 Distinguish confirmed C14 exhaustion after reclamation from timeline-full,
 corrupt-owner and failed-link/publication rejection. Those failures must not
 fabricate a floor drop. Existing native-birth full-pool tests use magical
-`FF83`; they do not prove physical fallback or F0165 reclamation. Add actual
-physical throw/shoot/launcher exhaustion coverage while retaining atomic
-timeline/corrupt-owner rejection checks.
+`FF83`; the new F0165/caller controls add physical throw/shoot/launcher
+exhaustion coverage. Retain the distinct timeline/corrupt-owner rejection
+checks and verify original-media integration.
 
-Reclamation needs its own authenticated transaction: F0165:2019–2028 deletes
+The new reclamation path has its own authenticated transaction: F0165:2019–2028 deletes
 the queued EVENT first, unlinks C14, then calls F0215 and returns the row.
 That is different from F0218 impact retirement, which deletes the EVENT last.
 Do not fabricate an impact checkpoint for reclamation. Carry explicit outcomes

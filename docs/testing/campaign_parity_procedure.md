@@ -574,3 +574,28 @@ C006/C005 pixels with headless presentation acknowledgement. It proves neither
 audible completion, physical SDL nor save restart. Setup commands must advance
 the established five real Idle calls before checking source UI readiness; a
 partially open source door can block despite an empty input queue.
+
+
+## Component-to-campaign gates for allocation changes
+
+For DM1/CSB, distinguish a reclaimed source record, accepted no-birth and a
+terminal failure before comparing a complete route. C14 reclamation deletes
+its actual queued EVENT first; impact retirement deletes last. Exercise both
+public paid callers and creature/wall producers, physical Slot side effects,
+full EVENT capacity, invalid ownership and retained legacy behavior. A pure
+selector passing does not prove that the runtime or UI callers are connected.
+For DM2, derive the corresponding allocator/caller contracts from its own
+pinned reference rather than copying these event IDs or pool limits.
+
+Construct a cold fixture through the real pool/timeline initializer. Its
+public clock, internal native clock and lifecycle time must agree before the
+first input. Do not repair only a public nowTick field, overwrite a paid prefix,
+change a seed or fit an expected value after a failure. Record whether a debug
+breakpoint actually landed before or after the operation under inspection.
+
+After a shared-runtime change, run the focused allocation/caller targets and
+relevant retained input, sensor, impact and terminal controls against the same
+new archives. Reproduce a local authenticated original-media prefix before
+publishing. A previous ending on other archives is historical evidence; a new
+full campaign and physical presentation remain separate gates. Keep source,
+object, dependency and repeated archive identities with the test result.

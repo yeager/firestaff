@@ -1,3 +1,24 @@
+## English native C14 reclamation components (2026-12-14)
+
+The explicit I34E source path now reclaims an eligible full-pool C14 through
+F0165/F0214/F0215/F0166, deleting its real queued EVENT before unlink/drop/free.
+The allocator distinguishes a new projectile, accepted magical no-birth,
+accepted physical floor drop and terminal failure. Existing NULL wrappers and
+other edition policies retain their behavior.
+
+Four focused constructed targets pass: native reclamation, genuine C37/C38
+reclamation, paid M11 callers and the retained paid-projectile control. They
+cover sensor/teleporter side effects, typed/raw chain disagreement, no eligible
+victim, source hand/load ownership, SHOOT, level-up RNG and fatal versus
+accepted no-birth charge consumption. Twenty-one retained shared targets also pass, for 25 targets and 27 runs.
+The frontend and six original-media fixtures are linked only at this stage.
+Separately, a root-local authenticated English 3.4 prefix on the new archives
+passes the original Mummy, Gold key and lock at tick720 with both champions
+alive, normal resources and explicit native-boot selection. This does not
+exercise full-pool reclamation in original media.
+These are component results; a full original-media campaign and physical
+presentation are not established by them.
+
 ## Confirmed mirror status uses the source champion name (2026-12-14)
 
 C040 confirmation now formats the committed party champion's actual name.

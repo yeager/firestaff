@@ -352,7 +352,12 @@ enum DM1QueuedProjectileImpactPhasePc34_Compat {
     DM1_QUEUED_PROJECTILE_IMPACT_NONE = DM1_CURRENT_PROJECTILE_EVENT_NONE,
     DM1_QUEUED_PROJECTILE_IMPACT_LINKED = DM1_CURRENT_PROJECTILE_EVENT_POPPED,
     DM1_QUEUED_PROJECTILE_IMPACT_RETIRING = DM1_CURRENT_PROJECTILE_EVENT_RETIRING,
-    DM1_QUEUED_PROJECTILE_IMPACT_FREED = DM1_CURRENT_PROJECTILE_EVENT_CONSUMED
+    DM1_QUEUED_PROJECTILE_IMPACT_FREED = DM1_CURRENT_PROJECTILE_EVENT_CONSUMED,
+    /* DUNGEON.C F0165:2021-2028 deletes the actual queued EVENT FIRST.
+     * These phases have explicit F0734 authority; none means POPPED. */
+    DM1_QUEUED_PROJECTILE_RECLAIM_LINKED = 4,
+    DM1_QUEUED_PROJECTILE_RECLAIM_UNLINKED = 5,
+    DM1_QUEUED_PROJECTILE_RECLAIM_FREED = 6
 };
 struct DM1ProjectileEventReceiptPc34_Compat {
     int32_t phase;
@@ -997,12 +1002,36 @@ int F0887_ORCH_CommitPartyMapEntryWithContext_Compat(
 /* PROJEXPL.C F0212:55-92: strict native C14/SFT/runtime/C48-C49
  * publication, with the caller's source firstMoveGraceFlag preserved.
  * associatedThing must be a genuine 16-bit object or magical Thing, not NONE.
- * Failure restores the native reservation, runtime list and timeline; no
- * RNG is consumed. Legacy worlds without raw C14 use their separate owner. */
+ * The NULL wrapper restores its private native reservation/runtime/heap
+ * on failure; it cannot reclaim. Legacy worlds without raw C14 retain
+ * their separate owner. The explicit context API below has earned prefixes. */
 /* Pure native joint C14/C11 admission; original raw allocation NONE is
  * distinguished from invalid ownership or unsupported reclaim pressure. */
 int DM1_PC34_CanCastSourceProjectileWithActionDisable(
     const struct GameWorld_Compat* world, int championIndex, int disabledTicks);
+
+enum DM1SourceProjectileCreateOutcomePc34_Compat {
+    DM1_SOURCE_PROJECTILE_CREATE_FAILED = 0,
+    DM1_SOURCE_PROJECTILE_CREATE_BORN = 1,
+    DM1_SOURCE_PROJECTILE_CREATE_NO_BIRTH_MAGICAL = 2,
+    DM1_SOURCE_PROJECTILE_CREATE_NO_BIRTH_PHYSICAL_DROP = 3
+};
+/* I34E source allocation policy is explicit and backend-independent in
+ * the caller's authenticated program context. NULL wrappers retain their
+ * earlier behavior. The two NO_BIRTH outcomes keep outSlot=-1; only BORN owns a slot. */
+/* Pure necessary precondition, not a future-capacity guarantee. Actual
+ * F0267 sensor effects and F0238 failure retain their earned prefix.
+ * Queries never mutate borrowed pools, the RNG or discard cursor. */
+int DM1_PC34_CanCastSourceProjectileWithActionDisableAndContext(
+    const struct GameWorld_Compat*, int championIndex, int disabledTicks,
+    const DM1RuntimeContext_Compat*);
+/* Synchronous sound/service callbacks may observe in-flight receipts but
+ * must not reenter source commands/C14 allocation. This API rejects active
+ * C14 receipts without mutation; F0268's queued EVENT-address reuse remains
+ * a distinct supported operation, not a synchronous new C14 producer. */
+int F0212_ORCH_CreateSourceProjectileWithContext_Compat(
+    struct GameWorld_Compat*, const struct ProjectileCreateInput_Compat*, int* outSlot,
+    struct TickResult_Compat*, const DM1RuntimeContext_Compat*);
 
 int F0212_ORCH_CreateSourceProjectile_Compat(
     struct GameWorld_Compat* world,

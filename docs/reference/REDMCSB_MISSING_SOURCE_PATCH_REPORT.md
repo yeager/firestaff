@@ -1212,3 +1212,15 @@ Formatting the committed slot's name fixes that same test, including subsequent
 Mummy-driven loss presentation. The catalog layout and original source need no
 patch; cancel/error paths and gameplay state are unchanged. This is a port
 status correction, not a missing ReDMCSB function or generic rename parity.
+
+
+## English C14 reclamation port (2026-12-14)
+
+F0165/F0166 and F0212/F0214/F0215 already exist in ReDMCSB. Firestaff's new
+explicit I34E context binds their delete-first reclamation and physical Slot
+fallback to actual native and paid M11 callers. Four constructed component
+targets pass, including source sensor effects and fatal versus accepted
+no-birth prefixes. This is a Firestaff port correction, not a missing upstream
+function or a patch to send to Christophe. A local original-media first-Gold
+prefix passes on the new archives; original-media full-pool reclamation, other
+editions and full-campaign coverage remain separate verification work.

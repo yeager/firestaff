@@ -1540,3 +1540,35 @@ other editions or Giggler theft. Earlier assisted END at19a and older native
 prefixes are evidence for their recorded snapshots, not renewed full-route
 certification after this shared NPC-RNG change. Dummy SDL and retained
 libraries were used; no sanitizer or full production rebuild was run.
+
+
+## Native C14 reclamation and paid caller prefixes (2026-12-14)
+
+The explicit authenticated I34E context now binds DUNGEON.C F0165/F0166 to
+PROJEXPL.C F0212. A complete raw/typed/floor/runtime/EVENT census precedes victim
+selection. F0214 deletes the real queued EVENT first; F0164 unlinks, F0267
+performs the physical Slot drop and its real sensor effects, and F0215 frees
+the C14 before F0166/F0212 reuse. This uses separate reclamation phases rather
+than an invented POPPED impact checkpoint. Callback observation cannot admit
+nested C14 allocation during the unlinked prefix.
+
+Explicit outcomes distinguish BORN, accepted magical no-birth, accepted
+physical-drop no-birth and FAILED. Failed sensor, link or EVENT publication
+retains earned source prefixes and stops the caller. SPELL/INVOKE fatal failure
+cuts before F0405 charges; accepted no-birth still pays them.
+
+M11 F0298/F0300 hand/load changes precede source callbacks. F0328 preserves
+strength RNG, stamina/C11 payment, XP/level-up draws and final kinetic/attack
+RNG. SHOOT separately removes READY through F0300 before sound and a fresh
+skill read; F0326 retains its movement gate. Existing NULL wrappers and other
+edition policies keep their prior behavior.
+
+The three new native/caller targets and standalone paid-projectile target pass
+on a coherent Linux build. The level-up fixture initializes both public and
+native timeline clocks through F0730 on an explicitly empty queue; its seed2,
+531 XP and final RNG688c334d expectations remain source-derived and unchanged.
+Twenty-one retained shared targets also pass, for 25 targets and 27 runs.
+A local authenticated English 3.4 first-Gold prefix also passes on the new
+archives at tick720 with normal resources and explicit native-boot selection.
+That prefix does not fill the C14 pool. Original-media reclamation and full native
+END, normal resources, other editions and physical SDL remain open.

@@ -298,7 +298,12 @@ done:
  CHECK(ok);printf("PASS paid weak Poison Bolt %s KE27/poison27/step8/C48/C11\n",native?"native":"compact");return 0;
 }
 
-int main(void)
+/* Inclusion harnesses may name only this paid-test entry. Keep the inner
+ * projectile-birth rename independent and standalone builds as main. */
+#ifndef DM1_M11_PAID_PROJECTILE_TEST_ENTRY
+#define DM1_M11_PAID_PROJECTILE_TEST_ENTRY main
+#endif
+int DM1_M11_PAID_PROJECTILE_TEST_ENTRY(void)
 {
  CHECK(!actual_paid_birth_and_retirement(0,1));CHECK(!actual_paid_birth_and_retirement(0,6));
  CHECK(!actual_paid_birth_and_retirement(1,1));CHECK(!actual_paid_birth_and_retirement(1,6));
