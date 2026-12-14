@@ -61,8 +61,10 @@ commands in one queue and now has source-owned raw keyboard and mouse-hold
 controls. Fifteen focused controls pass, together with original DOS 3.4
 NEWGAME, Hall scroll, object-name/cursor and genuine-food continuation checks.
 An earlier assisted native run crosses the Level 12 pits and reaches Level 13.
-The newer input build passes Zoooom with paid source wound treatment, then
-continues into Level 11; its replay was interrupted before the later endpoint.
+The current published runtime passes Zoooom, the Level 12 moving pits and the
+Master Key descent to Level 13 in an assisted native replay. It stops at tick 39000:
+the required Axe is absent from the party and referenced by C04 record 103,
+whose physical owner location is not yet verified.
 A normal Original SDL script also completes two resurrections in a real X11
 software window without debug mode. That older ending is not renewed coverage.
 Continuous native FUSE/END, normal resources and full physical input,

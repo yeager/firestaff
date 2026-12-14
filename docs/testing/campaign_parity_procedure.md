@@ -537,3 +537,21 @@ millisecond. A headless acknowledgement proves the protocol, not SDL display or
 audio playback. Constructed restart permission does not prove a saved-game load.
 Require separate original-combat, physical frontend/audio and admitted-save
 runs before claiming those behaviors. Do not copy game media to a build host.
+
+
+### Assisted resource and possession audit
+
+Inspect the exact selected profile and compiled helper branches before claiming
+resource or campaign coverage. The legacy full-campaign refill checks presence,
+not positive HP: inspect ZERO_HP_BEFORE_ASSIST and death history as well as final
+HP. HP/max-HP, mana and stamina support must remain explicit in the report.
+Use the separate existing native normal-resource first-key and map2 profiles;
+do not combine NORMAL with FULL or the assisted profile.
+
+A C04 Slot reference and nonzero HP words do not establish an allocated,
+living, reachable carrier. At the first required-item custody change, record
+raw/typed Next, Slot, count and HP, actual global floor-chain owners, current
+ACTIVE ownership and off-map cache state separately. Preserve full Thing cell
+identity. Admit a recovery target only from coherent physical ownership;
+retain genuine paid kill/drop/pickup and party-carry assertions. Never replace
+those checks with a unique reference count alone.

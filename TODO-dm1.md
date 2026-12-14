@@ -1,3 +1,22 @@
+## Latest assisted native replay (2026-12-14, runtime 11755e7ba)
+
+The current published Loss/input runtime reaches Level 13 at map12:(5,3,S),
+tick 39000, native fault0. Zoooom, the original Level 12 locks and moving pits,
+Master Key pickup and the northern descent pass. All five checked keys remain
+uniquely carried. The required Axe141e has one global reference but no party
+owner: C04 record 103/type2 references it in Slot, with nonzero HP words, but no
+verified physical floor owner. Nonzero HP and Slot alone do not admit a living,
+reachable group. Locate the first custody transition and validate raw/typed
+allocation, floor chains and ACTIVE/cache ownership before choosing recovery.
+Keep the endpoint's party-carry oracle and genuine kill/drop/pickup guards.
+
+This replay completed with exit1 after 968.35s, without a signal interruption;
+owned processes were reaped and input files stayed unchanged. FUSE/END was not
+reached. HP/mana/stamina support was enabled; no ZERO_HP_BEFORE_ASSIST marker
+occurred. This remains assisted coverage, not normal resource balance.
+The earlier interrupted Level 11 and older floor-Axe runs below are historical
+results from different snapshots, not the current custody result.
+
 ## DOS English 3.4 loss presentation (2026-12-14)
 
 Actual F0320 party loss now owns F0444 without inventing victory or FUSE

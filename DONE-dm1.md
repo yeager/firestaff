@@ -1,3 +1,18 @@
+## Current assisted native route through Level 12 (2026-12-14)
+
+Published runtime 11755e7ba passes the unchanged Zoooom sequence with genuine
+paid wound treatment, the Level 12 Topaz/Emerald/Ra locks, green wall and moving
+pits, original Master Key pickup and ordinary descent to Level 13. The replay
+stops at map12:(5,3,S), tick 39000, fault0: five keys are uniquely carried but the
+required Axe is outside party custody. C04 record 103 references it; that record
+has no verified physical owner location, so no recovery target is admitted.
+Full native FUSE/END and normal-resource balance remain open.
+
+The same 44-key assisted profile ran for 968.35s with exit1 and no signal
+interruption. All owned processes were reaped; archive, executable and profile
+hashes remained unchanged. No ZERO_HP_BEFORE_ASSIST marker occurred. This is a
+bounded route result, not a completed campaign or physical frontend proof.
+
 ## DOS English 3.4 loss presentation (2026-12-14)
 
 Actual F0320 party loss now owns F0444 without inventing victory or FUSE
