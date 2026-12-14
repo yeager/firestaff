@@ -2464,6 +2464,9 @@ static int m11_present_game_frame_and_publish_startup_capture(
                                                     &presented_height)) {
         return 0;
     }
+    /* Loss Delay300 and the separate Restart/Quit899 window start only
+     * after their actual rasters reach this real present. No synthetic receipt. */
+    (void)M11_GameView_AcknowledgeDm1LossPresentation(gameView);
 #ifdef __APPLE__
     mac_window_capture_ready =
         M11_Render_GetWindow() != NULL && presented_rgba != NULL &&
@@ -16855,7 +16858,8 @@ native_end_return_to_menu:
                 }
             }
             if (input == M12_MENU_INPUT_NONE) {
-                if (!M11_GameView_Dm1RawKeyboardSourceMode(&gameView))
+                if (!M11_GameView_Dm1RawKeyboardSourceMode(&gameView) &&
+                    !M11_GameView_Dm1RawKeyboardOwnsInput(&gameView))
                     input = m11_held_motion_input_from_keyboard(&gameView);
             }
             if (input == M12_MENU_INPUT_NONE) {

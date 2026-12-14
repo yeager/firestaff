@@ -19,9 +19,9 @@ static int dm1_v1_endgame_point_in_rect_pc34(int x, int y,
            x < rect->x + rect->w && y < rect->y + rect->h;
 }
 
-void dm1_v1_endgame_presentation_decide_pc34(
+static void dm1_v1_endgame_owned_decide_pc34(
     const DM1_V1_EndgamePresentationInputPc34* input,
-    DM1_V1_EndgamePresentationDecisionPc34* output) {
+    DM1_V1_EndgamePresentationDecisionPc34* output, int owned) {
     DM1_V1_EndgameRectPc34 restartBox;
     DM1_V1_EndgameRectPc34 quitBox;
 
@@ -29,7 +29,7 @@ void dm1_v1_endgame_presentation_decide_pc34(
     output->presentationReady = 0;
     output->controlsVisible = 0;
     output->action = DM1_V1_ENDGAME_PRESENTATION_ACTION_NONE_PC34;
-    if (!input || !input->gameWon) return;
+    if (!input || !owned) return;
 
     /* ReDMCSB ENDGAME.C F0446 lines 939-961 holds the final F0444
      * handoff until victory text and its delay have completed. */
@@ -62,6 +62,18 @@ void dm1_v1_endgame_presentation_decide_pc34(
         output->action = DM1_V1_ENDGAME_PRESENTATION_ACTION_RETURN_TO_MENU_PC34;
     }
 }
+
+void dm1_v1_endgame_presentation_decide_pc34(
+    const DM1_V1_EndgamePresentationInputPc34* input,
+    DM1_V1_EndgamePresentationDecisionPc34* output)
+{ dm1_v1_endgame_owned_decide_pc34(input,output,input&&input->gameWon); }
+
+/* ENDGAME.C F0444:202-218/440-624 shares THE END/restart after an actual
+ * loss. Caller owns death admission; no victory/F0445 receipt is created. */
+void dm1_v1_endgame_loss_presentation_decide_pc34(
+    const DM1_V1_EndgamePresentationInputPc34* input,
+    DM1_V1_EndgamePresentationDecisionPc34* output)
+{ dm1_v1_endgame_owned_decide_pc34(input,output,input&&!input->gameWon&&input->endgameCalledWithTrue); }
 
 void dm1_v1_endgame_restart_load_decide_pc34(
     const DM1_V1_EndgameRestartLoadInputPc34* input,

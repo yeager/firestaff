@@ -40,6 +40,11 @@ xgettext --keyword=DM2_N_ --language=C --from-code=UTF-8 --sort-by-file \
     --copyright-holder=Firestaff \
     --msgid-bugs-address=daniel@danielnylander.se --directory="$ROOT" \
     --output="$WORK_PO/dm2.pot" po/dm2_source_strings.c
+# Source-English I34E ending labels remain catalogued even when the exact
+# Original raster deliberately retains its selected program language.
+xgettext --join-existing --keyword=M11_DM1_I34E_N_ --language=C \
+    --from-code=UTF-8 --no-wrap --directory="$ROOT" \
+    --output="$WORK_PO/dm1.pot" src/engine/m11_game_view.c
 # Every POT, including authenticated data-backed game templates, receives the
 # same complete and deterministic metadata contract before canonicalization.
 python3 "$ROOT/po/normalize_pot_headers.py" \

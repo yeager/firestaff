@@ -68045,3 +68045,22 @@ if(BUILD_TESTING AND TARGET firestaff_m11)
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
         LABELS "dm1;pc34;input;synthetic;source-runtime")
 endif()
+
+# GAMELOOP.C F0444(PartyDead), distinct from victory/FUSE receipts.
+if(BUILD_TESTING AND TARGET firestaff_m11)
+    add_executable(test_m11_dm1_source_loss_pc34_compat tests/test_m11_dm1_source_loss_pc34_compat.c)
+    target_include_directories(test_m11_dm1_source_loss_pc34_compat PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_link_libraries(test_m11_dm1_source_loss_pc34_compat PRIVATE firestaff_m11 firestaff_m12 firestaff_m10)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_m11_dm1_source_loss_pc34_compat PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    add_test(NAME m11_dm1_source_loss_pc34_compat COMMAND test_m11_dm1_source_loss_pc34_compat)
+    add_test(NAME m11_dm1_source_loss_original_graphics_pc34
+        COMMAND test_m11_dm1_source_loss_pc34_compat --original-media)
+    set_tests_properties(m11_dm1_source_loss_original_graphics_pc34 PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 77
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;source-loss;original-graphics;synthetic-world;optional-real-media")
+    set_tests_properties(m11_dm1_source_loss_pc34_compat PROPERTIES TIMEOUT 60
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;input;death;synthetic;source-runtime")
+endif()

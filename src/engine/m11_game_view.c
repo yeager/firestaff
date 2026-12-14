@@ -12950,6 +12950,47 @@ static int m11_dm1_f0444_endgame_graphic_pc34(
     return out_graphic->graphics_dat_record_fingerprint != 0u;
 }
 
+static int m11_dm1_english_input_identity(const M11_GameViewState *state);
+enum { M11_DM1_LOSS_PENDING_DRAW=-2, M11_DM1_LOSS_PENDING_PRESENT=-3,
+       M11_DM1_LOSS_BUTTONS_PENDING_PRESENT=-4 };
+static void m11_enter_f0444_source_input_stage(M11_GameViewState *state,
+    M11_Dm1SourceF0444InputStage stage);
+static int m11_dm1_loss_owner(const M11_GameViewState *state);
+static int m11_begin_dm1_loss(M11_GameViewState *state);
+static int m11_source_queue_boundary_unavailable(const M11_GameViewState *state);
+
+/* ENDGAME.C F0444:253-275: a real loss never enters the GameWon-only
+ * champion portrait/mirror arm. C006/C005/palette remain authenticated. */
+static int m11_dm1_loss_material_bound(const M11_GameViewState *state,
+    const M11_AssetSlot **outEnd,const M11_AssetSlot **outCredits)
+{
+    DM1_V1_F0444EndgameGraphicPc34 endGraphic,creditsGraphic;
+    DM1_V1_F0444EndgameMaterialRequestPc34 request;
+    uint8_t palette[48];
+    if(outEnd)*outEnd=NULL;
+    if(outCredits)*outCredits=NULL;
+    if(!state||!m11_dm1_loss_owner(state)||!state->assetsAvailable||
+       !state->assetLoader.initialized||!state->assetLoader.fileState||!state->assetLoader.runtimeState)return 0;
+    const M11_AssetSlot *end=M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,6u);
+    const M11_AssetSlot *credits=M11_AssetLoader_Load((M11_AssetLoader*)&state->assetLoader,5u);
+    if(!m11_dm1_f0444_endgame_graphic_pc34(end,6,&endGraphic)||
+       !m11_dm1_f0444_endgame_graphic_pc34(credits,5,&creditsGraphic))return 0;
+    for(int i=0;i<16;i++) {
+        unsigned rgb=(unsigned)dm1_v1_palette_credits_pc34(i);
+        palette[i*3]=(uint8_t)(((rgb>>8)&15u)<<2);
+        palette[i*3+1]=(uint8_t)(((rgb>>4)&15u)<<2);
+        palette[i*3+2]=(uint8_t)((rgb&15u)<<2);
+    }
+    memset(&request,0,sizeof(request));request.the_end=&endGraphic;request.credits=&creditsGraphic;
+    request.credits_palette_rgb6=palette;request.credits_palette_byte_count=sizeof(palette);
+    request.credits_palette_fingerprint=m11_dm1_runtime_capture_fnv1a(palette,sizeof(palette));
+    request.original_credits_palette_verified=request.no_host_font=request.no_synthetic_credits=1;
+    if(!dm1_v1_f0444_loss_material_admission_pc34(&request))return 0;
+    if(outEnd)*outEnd=end;
+    if(outCredits)*outCredits=credits;
+    return 1;
+}
+
 /* ENDGAME.C F0444 may only paint decoded PC34 endgame records.  The
  * admission receipt is shared by draw and final-state reporting so an
  * asset-ready boolean alone can never authorize a host-built ending. */
@@ -13026,6 +13067,18 @@ static int m11_dm1_f0444_endgame_material_bound(
     if (out_credits) *out_credits = credits;
     return 1;
 }
+static int m11_dm1_owned_endgame_material_bound(const M11_GameViewState *state,
+    const M11_AssetSlot **end,const M11_AssetSlot **mirror,
+    const M11_AssetSlot **portraits,const M11_AssetSlot **credits)
+{
+    if(m11_dm1_loss_owner(state)) {
+        if(mirror)*mirror=NULL;
+        if(portraits)*portraits=NULL;
+        return m11_dm1_loss_material_bound(state,end,credits);
+    }
+    return m11_dm1_f0444_endgame_material_bound(state,end,mirror,portraits,credits);
+}
+
 
 static void m11_dm1_runtime_capture_publish(
     const M11_GameViewState* state,
@@ -20604,6 +20657,9 @@ int M11_GameView_LoadDm1SavePath(M11_GameViewState* state,
     if (outUsedBackup) {
         *outUsedBackup = usedBackup;
     }
+    /* LOADSAVE.C F0435:2900: only a successfully adopted original PC34
+     * save establishes G0524 here; host envelope resume does not. */
+    if(loadedOriginalPc34&&m11_dm1_english_input_identity(state))state->endgameRestartAllowed=1;
     return 1;
 }
 
@@ -20671,6 +20727,9 @@ int M11_GameView_LoadDm1OriginalPc34SaveBytes(M11_GameViewState* state,
     if (!m11_apply_dm1_save_resume_receipt(state, &resumeReceipt)) {
         return 0;
     }
+    /* LOADSAVE.C F0435:2900: only a successfully adopted original PC34
+     * save establishes G0524 here; host envelope resume does not. */
+    if(m11_dm1_english_input_identity(state))state->endgameRestartAllowed=1;
     return 1;
 }
 
@@ -22399,7 +22458,6 @@ static void m11_pc34_source_input_discard(void *user, struct GameWorld_Compat *w
     enum DM1SourceInputDiscardReasonPc34_Compat reason);
 static int m11_resolve_pending_source_mouse(void *user,int x,int y,int buttonMask,
     struct Dm1V1QueuedCommandPc34Compat *out);
-static int m11_dm1_english_input_identity(const M11_GameViewState *state);
 static int m11_restore_v1_inventory_panel(M11_GameViewState *state);
 static int m11_finish_dm1_mouth_press(M11_GameViewState *state);
 static void m11_capture_dm1_eye_panel_owner(M11_GameViewState *state);
@@ -30398,6 +30456,7 @@ static void m11_process_emissions_only(M11_GameViewState* state,
                         if (t > 0) m11_dm1_dispatch_fmtowns_cdda(state, t);
                     }
                 }
+                (void)m11_begin_dm1_loss(state);
                 break;
             case EMIT_CREATURE_MOVED:
                 /* F20 plays only movement requests issued by source logic
@@ -38396,9 +38455,87 @@ int M11_GameView_LoadDm1FmtownsMenuFontIfAvailable(M11_GameViewState* state) {
     return 1;
 }
 
+/* GAMELOOP.C:327-330 calls F0444(PartyDead). This marker is the actual
+ * F0444(TRUE) call, NOT GameWon: no FUSE/replay/victory receipt is minted. */
+static int m11_dm1_loss_owner(const M11_GameViewState *state)
+{
+    return state && state->active && m11_dm1_english_input_identity(state) &&
+        state->presentationMode==M12_PRESENTATION_V1_ORIGINAL && !state->showDebugHUD &&
+        state->partyDead && state->world.partyDead && !state->gameWon && !state->world.gameWon &&
+        state->endgameCalledWithTrue && !state->dm1Pc34F0446Phase;
+}
+static int m11_begin_dm1_loss(M11_GameViewState *state)
+{
+    if(!state||!m11_dm1_english_input_identity(state)||state->presentationMode!=M12_PRESENTATION_V1_ORIGINAL||
+       state->showDebugHUD||!state->world.partyDead||
+       !state->partyDead||state->gameWon||state->world.gameWon||state->endgameCalledWithTrue||
+       state->dm1Pc34F0446Phase||state->world.party.championCount<=0)return 0;
+    for(int h=0;h<state->world.party.championCount;h++)
+        if(state->world.party.champions[h].present&&state->world.party.champions[h].hp.current)return 0;
+    int clockReady=1;
+    if(state->dm1SourceHoldClock.readNowMs) {
+        clockReady=state->dm1SourceHoldClockValid && !state->dm1EyeDelayPending && !state->v1FoodCommandPending &&
+            state->v1FoodVblankHzNumerator==25175000u && state->v1FoodVblankHzDenominator==359200u;
+        if(clockReady) {
+            (void)M11_GameView_PollDm1SourceHoldClock(state);
+            clockReady=state->dm1SourceHoldClockValid;
+        }
+    }
+    state->endgameCalledWithTrue=1;state->endgameF0444PresentationPhase=clockReady?0:-1;
+    state->endgameTheEndDelayRemainingTicks=240;state->endgameFinalHandoffReady=0;
+    /* F0022 consumes the existing free VGA phase; a physical binding must
+     * not reset its epoch or charge a whole pre-entry frontend frame. */
+    state->endgameVblankPhase=state->dm1SourceHoldClock.readNowMs?state->dm1SourceHoldVblankPhase:0;
+    state->dm1SourceF0444InputStage=M11_DM1_F0444_INPUT_BEFORE_WAIT;
+    state->dm1SourcePointerHidden=1;
+    if(!clockReady){m11_set_status(state,"DEATH","SOURCE LOSS CLOCK REJECTED");return 0;}
+    /* ENDGAME.C:202-218: NULL input owners, SCREAM immediate mode0,
+     * then F0022 Delay240. Input is blocked by the explicit loss owner. */
+    struct DM1RuntimeContext_Compat context;
+    m11_source_runtime_context(state,&context);
+    if(!F0064_ORCH_RequestSourceSoundWithContext_Compat(&state->world,DM1_SND_SCREAM,0,
+        state->world.party.mapIndex,state->world.party.mapX,state->world.party.mapY,&state->lastTickResult,&context)) {
+        state->endgameF0444PresentationPhase=-1;
+        m11_set_status(state,"DEATH","SOURCE LOSS SOUND REJECTED");return 0;
+    }
+    return 1;
+}
+static void m11_dm1_endgame_owned_decide(const M11_GameViewState *state,
+    const DM1_V1_EndgamePresentationInputPc34 *input,DM1_V1_EndgamePresentationDecisionPc34 *out)
+{
+    if(m11_dm1_loss_owner(state))dm1_v1_endgame_loss_presentation_decide_pc34(input,out);
+    else dm1_v1_endgame_presentation_decide_pc34(input,out);
+}
+
 static M11_GameInputResult m11_advance_endgame_source_vblank(
     M11_GameViewState* state) {
-    if (!state || !state->gameWon) return M11_GAME_INPUT_IGNORED;
+    if (!state || (!state->gameWon&&!m11_dm1_loss_owner(state))) return M11_GAME_INPUT_IGNORED;
+    if(m11_dm1_loss_owner(state)) {
+        if(state->endgameF0444PresentationPhase==M11_DM1_LOSS_PENDING_DRAW ||
+           state->endgameF0444PresentationPhase==M11_DM1_LOSS_PENDING_PRESENT ||
+           state->endgameF0444PresentationPhase==M11_DM1_LOSS_BUTTONS_PENDING_PRESENT)
+            return M11_GAME_INPUT_REDRAW;
+        if(state->endgameF0444PresentationPhase<0)return M11_GAME_INPUT_IGNORED;
+        if(state->endgameF0444PresentationPhase==0) {
+            if(state->endgameTheEndDelayRemainingTicks>0)--state->endgameTheEndDelayRemainingTicks;
+            if(!state->endgameTheEndDelayRemainingTicks) {
+                /* F0444:220-289 loads real endgame material after Delay240,
+                 * before THE END/music/Delay300. Missing material cannot
+                 * mint a rendered wait or a successful ending receipt. */
+                if(!m11_dm1_loss_material_bound(state,NULL,NULL)) {
+                    state->endgameF0444PresentationPhase=-1;
+                    m11_set_status(state,"DEATH","SOURCE LOSS MATERIAL REJECTED");
+                    return M11_GAME_INPUT_REDRAW;
+                }
+                /* Eligibility is not a draw or a present. Old earned edges
+                 * stop here until actual C006 and its host handoff. */
+                state->endgameF0444PresentationPhase=M11_DM1_LOSS_PENDING_DRAW;
+                state->endgameTheEndDelayRemainingTicks=0;
+                state->endgameFinalHandoffReady=1;
+            }
+            return M11_GAME_INPUT_REDRAW;
+        }
+    }
     /* Legacy replay adapter only. Admitted I34 F0445 owns its separate
      * timeline/draw/sound/PIT/GameTime continuation below. */
     if (state->endgameFinalDelayPendingTicks > 0) {
@@ -38453,6 +38590,12 @@ static M11_GameInputResult m11_advance_endgame_source_vblank(
     }
     if (state->endgameF0444PresentationPhase == 2 &&
         state->endgameRestartAllowed) {
+        /* ENDGAME.C F0444:485-568 draws both buttons before the899
+         * source waits. A host stall must not spend that observation window
+         * before the actual source raster/list publication in Draw. */
+        if(m11_dm1_loss_owner(state) &&
+           state->dm1SourceF0444InputStage!=M11_DM1_F0444_INPUT_RESTART_LIST)
+            return M11_GAME_INPUT_REDRAW;
         if (state->endgameRestartWaitRemainingTicks > 0)
             state->endgameRestartWaitRemainingTicks--;
         if (state->endgameRestartWaitRemainingTicks <= 0) {
@@ -38467,7 +38610,7 @@ static M11_GameInputResult m11_advance_endgame_source_vblank(
 static int m11_dm1_pc34_endgame_vblank_clock(
     const M11_GameViewState* state) {
     return state && strcmp(state->sourceId, "dm1") == 0 &&
-           state->vblankTiming.pc34PitInputWait;
+           (state->vblankTiming.pc34PitInputWait||m11_dm1_loss_owner(state));
 }
 
 M11_GameInputResult M11_GameView_AdvanceDm1Pc34EndgameClockMs(
@@ -38477,20 +38620,61 @@ M11_GameInputResult M11_GameView_AdvanceDm1Pc34EndgameClockMs(
     uint64_t added, edges;
     M11_GameInputResult result = M11_GAME_INPUT_IGNORED;
     if (!state || !state->active || M11_GameView_IsPaused(state) ||
-        !state->gameWon || strcmp(state->sourceId, "dm1") != 0 ||
-        !state->vblankTiming.pc34PitInputWait) return result;
+        (!state->gameWon&&!m11_dm1_loss_owner(state)) || strcmp(state->sourceId, "dm1") != 0 ||
+        (!state->vblankTiming.pc34PitInputWait&&!m11_dm1_loss_owner(state))) return result;
     if (state->dm1Pc34F0446Phase)
         return m11_advance_native_f0446_pc34(state, elapsedMs);
-    added = (uint64_t)elapsedMs * DM1_V1_VGA_VBLANK_HZ;
-    edges = added / threshold;
-    state->endgameVblankPhase += added % threshold;
-    edges += state->endgameVblankPhase / threshold;
-    state->endgameVblankPhase %= threshold;
+    if(m11_dm1_loss_owner(state)&&state->dm1SourceHoldClock.readNowMs)
+        return M11_GameView_PollDm1SourceHoldClock(state);
+    const uint64_t lossThreshold=UINT64_C(359200000);
+    const uint64_t divisor=m11_dm1_loss_owner(state)?lossThreshold:threshold;
+    added = (uint64_t)elapsedMs * (m11_dm1_loss_owner(state)?UINT64_C(25175000):DM1_V1_VGA_VBLANK_HZ);
+    edges = added / divisor;
+    state->endgameVblankPhase += added % divisor;
+    edges += state->endgameVblankPhase / divisor;
+    state->endgameVblankPhase %= divisor;
     while (edges-- > 0u) {
         M11_GameInputResult edge = m11_advance_endgame_source_vblank(state);
         if (edge == M11_GAME_INPUT_REDRAW) result = edge;
     }
     return result;
+}
+
+/* ENDGAME.C F0444:440-479: C006 is blitted before Delay300. The host
+ * must call synchronously only after presenting this actually drawn frame.
+ * Bound physical clocks consume pre-present edges while still pending. */
+int M11_GameView_AcknowledgeDm1LossPresentation(M11_GameViewState *state)
+{
+    if(!m11_dm1_loss_owner(state)||m11_source_queue_boundary_unavailable(state))return 0;
+    const int pending=state->endgameF0444PresentationPhase;
+    if(pending!=M11_DM1_LOSS_PENDING_PRESENT && pending!=M11_DM1_LOSS_BUTTONS_PENDING_PRESENT)return 0;
+    if(state->dm1SourceHoldClock.readNowMs) {
+        if(!state->dm1SourceHoldClockValid)return 0;
+        (void)M11_GameView_PollDm1SourceHoldClock(state);
+        if(!state->dm1SourceHoldClockValid||state->endgameF0444PresentationPhase!=pending)return 0;
+    }
+    if(pending==M11_DM1_LOSS_BUTTONS_PENDING_PRESENT) {
+        /* ENDGAME.C F0444:485-568: the actual buttons precede the
+         * restart-list/F0357 and899 waits. Resync while still pending so
+         * neither a delayed Draw nor a delayed physical present spends it. */
+        m11_enter_f0444_source_input_stage(state,M11_DM1_F0444_INPUT_RESTART_LIST);
+        if(state->dm1SourceF0444InputStage!=M11_DM1_F0444_INPUT_RESTART_LIST)return 0;
+        /* F0444:549-568: F0357/Pump/Filter precedes the899 loop too.
+         * Absorb any synchronous host-cut time while still pending. */
+        if(state->dm1SourceHoldClock.readNowMs) {
+            (void)M11_GameView_PollDm1SourceHoldClock(state);
+            if(!state->dm1SourceHoldClockValid||
+               state->endgameF0444PresentationPhase!=M11_DM1_LOSS_BUTTONS_PENDING_PRESENT)return 0;
+        }
+        state->endgameF0444PresentationPhase=2;
+        state->endgameTheEndDelayRemainingTicks=0;
+        state->endgameRestartWaitRemainingTicks=899;
+    } else {
+        state->endgameF0444PresentationPhase=2;
+        state->endgameTheEndDelayRemainingTicks=300;
+        state->endgameRestartWaitRemainingTicks=0;
+    }
+    return 1;
 }
 
 /* Read-only stable ordinary-discard admission. Focus is irrelevant to a
@@ -38571,7 +38755,7 @@ static int m11_source_input_owns_ui(const M11_GameViewState *state)
     const struct Dm1V1InputCommandQueuePc34Compat *queue;
     if (!state) return 0;
     queue = &state->dm1V1MovementPipeline.commandQueue;
-    return M11_GameView_Dm1RawKeyboardPending(state) ||
+    return m11_dm1_loss_owner(state) || M11_GameView_Dm1RawKeyboardPending(state) ||
         queue->count || queue->pendingClickPresent || queue->locked ||
         state->v1InventoryDragActive || state->dm1HeldChampionIconOrdinal ||
         state->v1EyePressActive || state->dm1EyeDelayPending || state->dm1PressingMouth ||
@@ -38673,6 +38857,7 @@ static M11_GameInputResult m11_enqueue_terminal_mouse(M11_GameViewState *,int,in
 
 static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* state) {
     int mouthRedraw;
+    if(m11_dm1_loss_owner(state))return M11_GAME_INPUT_IGNORED;
     if (!state || !state->active || M11_GameView_IsPaused(state) ||
         (state->dm1IigsActive && state->dm1IigsFrozen)) {
         return M11_GAME_INPUT_IGNORED;
@@ -43819,6 +44004,9 @@ static M11_GameInputResult m11_dm1_write_save_disk(M11_GameViewState* state,
         return M11_GAME_INPUT_REDRAW;
     }
     state->lastSaveTick = (uint32_t)state->world.gameTick;
+    /* LOADSAVE.C F0433:1709: only the successful source save establishes
+     * G0524; loss entry itself never invents restart permission. */
+    if(m11_dm1_english_input_identity(state)&&!quitAfterSave)state->endgameRestartAllowed=1;
     M12_Config_SetLastSavePath(savePath);
     M11_GameView_DismissDialogOverlay(state);
     m11_set_status(state, "SAVE", "GAME SAVED");
@@ -45253,7 +45441,12 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
      * discard/wait for any keyboard or mouse input (lines 405-429). Only
      * then start C3 and show THE END for 300 ticks before C005 credits.
      * Missing authentic F0444 material leaves this transition closed. */
-    if (state->gameWon) {
+    if (state->gameWon || m11_dm1_loss_owner(state)) {
+        /* Loss has no champion wait and restart has NULL keyboard lists. */
+        if(m11_dm1_loss_owner(state) &&
+           !(state->endgameF0444PresentationPhase==3 &&
+             state->dm1SourceF0444InputStage==M11_DM1_F0444_INPUT_CREDITS_WAIT))
+            return M11_GAME_INPUT_IGNORED;
         DM1_V1_EndgamePresentationInputPc34 endgameInput = {0};
         DM1_V1_EndgamePresentationDecisionPc34 endgameDecision;
         endgameInput.gameWon = state->gameWon;
@@ -45265,7 +45458,7 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         endgameInput.textMessageDelayTicks = state->endgameTextMessageDelayTicks;
         endgameInput.restartAllowed = state->endgameRestartAllowed;
         endgameInput.backRequested = (input == M12_MENU_INPUT_BACK);
-        dm1_v1_endgame_presentation_decide_pc34(&endgameInput, &endgameDecision);
+        m11_dm1_endgame_owned_decide(state,&endgameInput,&endgameDecision);
         if (endgameDecision.presentationReady &&
             state->endgameF0444PresentationPhase <= 1 &&
             input != M12_MENU_INPUT_NONE) {
@@ -45585,7 +45778,7 @@ M11_GameInputResult M11_GameView_HandleInput(M11_GameViewState* state, M12_MenuI
     if(m11_dm1_english_input_identity(state) && m11_dm1_terminal_input_owned(state)){
         if(state->graphicsPopupActive||state->dialogOverlayActive)
             return m11_handle_input_unchecked(state,input);
-        if(state->gameWon){
+        if(state->gameWon||m11_dm1_loss_owner(state)){
             /* F0444's clock/presentation phase is not the rendered wait.
              * ENDGAME.C:412-423 admits raw input only AFTER champion draw
              * and F0357; credits likewise wait after their actual draw.
@@ -47512,8 +47705,39 @@ static M11_GameInputResult m11_dispatch_source_action_parent(M11_GameViewState *
     return M11_GAME_INPUT_IGNORED;
 }
 
+/* F0444:607-624 uses F0435's original save reader, not the separate
+ * host FSM11QS1 envelope. Retain one immutable read across admission/adopt. */
+static int m11_dm1_loss_load_saved_game(M11_GameViewState *state)
+{
+    char path[M11_GAME_VIEW_PATH_CAPACITY],backup[M11_GAME_VIEW_PATH_CAPACITY];
+    uint8_t *bytes=NULL;size_t size=0;
+    if(!M11_GameView_GetQuickSavePath(state,path,sizeof(path)))return 0;
+    const char *selected=path;
+    if(!asset_read_path_alloc(path,&bytes,&size)) {
+        int n=snprintf(backup,sizeof(backup),"%s.bak",path);
+        if(n<0||(size_t)n>=sizeof(backup)||!asset_read_path_alloc(backup,&bytes,&size))return 0;
+        selected=backup;
+    }
+    DM1OriginalSaveClassifyResult classified;
+    memset(&classified,0,sizeof(classified));
+    /* LOADSAVE.C F0435:2670-2678 rejects a different GameID while G0523
+     * requests restart. Classify the SAME immutable bytes before adoption. */
+    if(!dm1_v1_original_save_classify_bytes(bytes,size,&classified)||
+       classified.shape!=DM1_ORIGINAL_SAVE_SHAPE_ORIGINAL_DM1_PC34||
+       classified.platform!=DM1_ORIGINAL_SAVE_PLATFORM_PC||classified.game_id!=state->dm1GameID) {
+        free(bytes);return 0;
+    }
+    int loaded=M11_GameView_LoadDm1OriginalPc34SaveBytes(state,bytes,size,selected);
+    free(bytes);return loaded;
+}
+
 static M11_GameInputResult m11_dispatch_terminal_pointer(M11_GameViewState *state,int x,int y)
 {
+        if(m11_dm1_loss_owner(state) &&
+           !((state->endgameF0444PresentationPhase==2 && state->endgameTheEndDelayRemainingTicks<=0 &&
+              state->endgameRestartAllowed && state->dm1SourceF0444InputStage==M11_DM1_F0444_INPUT_RESTART_LIST) ||
+             (state->endgameF0444PresentationPhase==3 && state->dm1SourceF0444InputStage==M11_DM1_F0444_INPUT_CREDITS_WAIT)))
+            return M11_GAME_INPUT_IGNORED;
         DM1_V1_EndgamePresentationInputPc34 endgameInput = {0};
         DM1_V1_EndgamePresentationDecisionPc34 endgameDecision;
         endgameInput.gameWon = state->gameWon;
@@ -47527,10 +47751,10 @@ static M11_GameInputResult m11_dispatch_terminal_pointer(M11_GameViewState *stat
         endgameInput.pointerX = x;
         endgameInput.pointerY = y;
         endgameInput.pointerPressed = 1;
-        dm1_v1_endgame_presentation_decide_pc34(&endgameInput, &endgameDecision);
+        m11_dm1_endgame_owned_decide(state,&endgameInput,&endgameDecision);
         if (endgameDecision.presentationReady &&
             state->endgameF0444PresentationPhase <= 1) {
-            if (!m11_dm1_f0444_endgame_material_bound(state, NULL, NULL,
+            if (!m11_dm1_owned_endgame_material_bound(state, NULL, NULL,
                                                        NULL, NULL)) {
                 return M11_GAME_INPUT_IGNORED;
             }
@@ -47560,9 +47784,10 @@ static M11_GameInputResult m11_dispatch_terminal_pointer(M11_GameViewState *stat
              * retained C006/C005 material and returns to T0444017.  Never
              * turn this into the launcher's generic new-session restart. */
             restartLoadInput.restartRequested = 1;
-            restartLoadInput.loadSucceeded = M11_GameView_QuickLoad(state);
+            restartLoadInput.loadSucceeded = m11_dm1_loss_owner(state)
+                ? m11_dm1_loss_load_saved_game(state) : M11_GameView_QuickLoad(state);
             restartLoadInput.f0444MaterialBound =
-                m11_dm1_f0444_endgame_material_bound(state, NULL, NULL,
+                m11_dm1_owned_endgame_material_bound(state, NULL, NULL,
                                                        NULL, NULL);
             dm1_v1_endgame_restart_load_decide_pc34(
                 &restartLoadInput, &restartLoadDecision);
@@ -47574,6 +47799,8 @@ static M11_GameInputResult m11_dispatch_terminal_pointer(M11_GameViewState *stat
                 state->endgameRestartRequested = 0;
                 state->endgameRestartAllowed = 1;
                 state->endgameFinalHandoffReady = 0;
+                state->endgameCalledWithTrue = 0;
+                state->dm1SourcePointerHidden = 0;
                 state->endgameF0444PresentationPhase = 0;
                 state->dm1SourceF0444InputStage = M11_DM1_F0444_INPUT_BEFORE_WAIT;
                 state->endgameTheEndDelayRemainingTicks = 0;
@@ -47590,10 +47817,15 @@ static M11_GameInputResult m11_dispatch_terminal_pointer(M11_GameViewState *stat
                     m11_discard_terminal_source_input(state);
                     state->dm1SourceF0444InputStage=M11_DM1_F0444_INPUT_BEFORE_WAIT;
                 }
-                state->endgameF0444PresentationPhase = 2;
-                state->endgameTheEndDelayRemainingTicks = 300;
+                if(m11_dm1_loss_owner(state)) {
+                    state->endgameF0444PresentationPhase=M11_DM1_LOSS_PENDING_DRAW;
+                    state->endgameTheEndDelayRemainingTicks=0;
+                } else {
+                    state->endgameF0444PresentationPhase=2;
+                    state->endgameTheEndDelayRemainingTicks=300;
+                }
                 state->endgameRestartWaitRemainingTicks = 0;
-                if (state->dm1MusicSourceBound) {
+                if (state->dm1MusicSourceBound && !m11_dm1_loss_owner(state)) {
                     (void)M11_Audio_RequestSourceMusicTrack(
                         &state->audioState, 3);
                 }
@@ -48365,7 +48597,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
      * G0523_B_RestartGameRequested mirror; ENDGAME.C lines 568-590 then
      * observes that latch while processing the queue before restarting.
      * Quit returns to the launcher. */
-    if(state->gameWon)return m11_dispatch_terminal_pointer(state,x,y);
+    if(state->gameWon||m11_dm1_loss_owner(state))return m11_dispatch_terminal_pointer(state,x,y);
 
 
     /* CSB uses the same PC34 G0447 primary interface table for its
@@ -49197,7 +49429,7 @@ M11_GameInputResult M11_GameView_HandlePointerButton(M11_GameViewState* state, i
     if(m11_dm1_english_input_identity(state) && m11_dm1_terminal_input_owned(state)){
         /* The existing death keyboard adapter owns BACK; no normal
          * dungeon pointer control is a death/restart-screen command. */
-        if(!state->gameWon)return M11_GAME_INPUT_IGNORED;
+        if(!state->gameWon&&!m11_dm1_loss_owner(state))return M11_GAME_INPUT_IGNORED;
         if(state->endgameF0444PresentationPhase==2){
             if(state->dm1SourceF0444InputStage==M11_DM1_F0444_INPUT_RESTART_LIST &&
                state->endgameTheEndDelayRemainingTicks<=0 && state->endgameRestartAllowed)
@@ -49414,7 +49646,7 @@ static void m11_discard_terminal_source_input(M11_GameViewState *state)
 static void m11_enter_f0444_source_input_stage(M11_GameViewState *state,
     M11_Dm1SourceF0444InputStage stage)
 {
-    if(!m11_dm1_english_input_identity(state)||!state->gameWon ||
+    if(!m11_dm1_english_input_identity(state)||(!state->gameWon&&!m11_dm1_loss_owner(state)) ||
        m11_source_queue_boundary_unavailable(state)||state->dm1SourceF0444InputStage>=stage)return;
     /* Called only after an already authenticated F0444 render/handoff:
      * champion palette->F0357->raw wait (413), restart list->F0357 (550),
@@ -49424,6 +49656,7 @@ static void m11_enter_f0444_source_input_stage(M11_GameViewState *state,
      * before publishing the wait stage. Failure cannot mint a raw wait. */
     if (!m11_raw_keyboard_cut_reason(state,(int)stage)) return;
     state->dm1SourceF0444InputStage=stage;
+    if(m11_dm1_loss_owner(state))state->dm1SourcePointerHidden=0;
     m11_discard_terminal_source_input(state);
 }
 
@@ -49436,7 +49669,7 @@ int M11_GameView_Dm1RawKeyboardIdentity(const M11_GameViewState *state)
 }
 int M11_GameView_Dm1RawKeyboardOwnsInput(const M11_GameViewState *state)
 {
-    return M11_GameView_Dm1RawKeyboardIdentity(state) && state->gameWon;
+    return M11_GameView_Dm1RawKeyboardIdentity(state) && (state->gameWon||m11_dm1_loss_owner(state));
 }
 int M11_GameView_Dm1RawKeyboardSourceMode(const M11_GameViewState *state)
 {
@@ -74502,6 +74735,10 @@ M11_GameInputResult M11_GameView_PollDm1SourceHoldClock(M11_GameViewState *state
        now<state->dm1SourceHoldLastMs) {
         state->dm1SourceHoldClockValid=0;
         if(state->dm1EyeDelayPending)m11_cancel_dm1_eye_clock_wait(state);
+        if(m11_dm1_loss_owner(state)) {
+            state->endgameF0444PresentationPhase=-1;
+            m11_set_status(state,"DEATH","SOURCE LOSS CLOCK REJECTED");
+        }
         return M11_GAME_INPUT_IGNORED;
     }
     const uint64_t elapsedMs=now-state->dm1SourceHoldLastMs;
@@ -74511,10 +74748,20 @@ M11_GameInputResult M11_GameView_PollDm1SourceHoldClock(M11_GameViewState *state
     /* Keep phase exact without elapsed*numerator overflow. Only the bounded
      * pending eight-edge count needs the whole-cycle contribution. */
     const uint64_t partial=(elapsedMs%threshold)*numerator;
-    uint64_t edges=elapsedMs/threshold?8u:partial/threshold;
+    uint64_t edges=elapsedMs/threshold?(m11_dm1_loss_owner(state)?1440u:8u):partial/threshold;
     state->dm1SourceHoldVblankPhase+=partial%threshold;
     edges+=state->dm1SourceHoldVblankPhase/threshold;
     state->dm1SourceHoldVblankPhase%=threshold;
+    if(m11_dm1_loss_owner(state)) {
+        M11_GameInputResult result=M11_GAME_INPUT_IGNORED;
+        state->endgameVblankPhase=state->dm1SourceHoldVblankPhase;
+        /* All finite loss delays total1439 edges; later credits wait owns
+         * no timer. Bound host stalls without wrapping elapsed arithmetic. */
+        if(edges>1440u)edges=1440u;
+        while(edges-- > 0u)
+            if(m11_advance_endgame_source_vblank(state)==M11_GAME_INPUT_REDRAW)result=M11_GAME_INPUT_REDRAW;
+        return result;
+    }
     if(!state->dm1EyeDelayPending)return M11_GAME_INPUT_IGNORED;
     const unsigned int consumed=edges>=state->dm1EyeDelayRemaining?
         state->dm1EyeDelayRemaining:(unsigned int)edges;
@@ -88801,7 +89048,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             const M11_AssetSlot* mirror = NULL;
             const M11_AssetSlot* portraits = NULL;
             const M11_AssetSlot* credits = NULL;
-            if (!m11_dm1_f0444_endgame_material_bound(state, &theEnd, &mirror,
+            if (!m11_dm1_owned_endgame_material_bound(state, &theEnd, &mirror,
                                                        &portraits, &credits)) {
                 return;
             }
@@ -89112,7 +89359,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
     }
 
     /* Rest / death overlay */
-    if (state->partyDead) {
+    if (state->partyDead&&!m11_dm1_loss_owner(state)) {
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                       60, 70, 200, 60, M11_COLOR_BLACK);
         m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
@@ -89125,7 +89372,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                       m11_translate_for_state(
                           state, "LOAD SAVE OR ESC TO MENU"),
                       &g_text_shadow);
-    } else if (state->resting) {
+    } else if (state->resting&&!m11_dm1_loss_owner(state)) {
         m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                       100, 70, 120, 30, M11_COLOR_BLACK);
         m11_draw_rect(framebuffer, framebufferWidth, framebufferHeight,
@@ -89465,10 +89712,82 @@ static void m11_draw_dm1_original_frozen(M11_GameViewState *state,
     }
 }
 
+/* F0444 owns the whole screen after F0002 returns. Do not execute an
+ * ordinary dungeon F0128 or host death plaque to produce this frame. */
+static void m11_draw_dm1_source_loss(M11_GameViewState *state,unsigned char *frame,int width,int height)
+{
+    if(!frame||width!=320||height!=200||!M11_GameView_GetEndgameFinalPresentationReady(state))return;
+    const M11_AssetSlot *end=NULL,*credits=NULL;
+    if(!m11_dm1_loss_material_bound(state,&end,&credits))return;
+    if(state->endgameF0444PresentationPhase==3) {
+        if(credits&&credits->loaded&&credits->pixels&&credits->width==320u&&credits->height==200u) {
+            M11_AssetLoader_Blit(credits,frame,width,height,0,0,-1);
+            m11_enter_f0444_source_input_stage(state,M11_DM1_F0444_INPUT_CREDITS_WAIT);
+        }
+        return;
+    }
+    if(state->endgameF0444PresentationPhase!=2 &&
+       state->endgameF0444PresentationPhase!=M11_DM1_LOSS_PENDING_DRAW &&
+       state->endgameF0444PresentationPhase!=M11_DM1_LOSS_PENDING_PRESENT &&
+       state->endgameF0444PresentationPhase!=M11_DM1_LOSS_BUTTONS_PENDING_PRESENT)return;
+    if(!end||!end->loaded||!end->pixels||end->width!=80u||end->height!=14u)return;
+    m11_fill_rect(frame,width,height,0,0,width,height,M11_COLOR_BLACK);
+    if(state->endgameF0444PresentationPhase==M11_DM1_LOSS_PENDING_DRAW && state->dm1MusicSourceBound)
+        (void)M11_Audio_RequestSourceMusicTrack(&state->audioState,3);
+    /* ENDGAME.C:440-468: black, MUSIC3, then authentic C006 at120,95.
+     * Only the actual emitted raster can mint the pending-present marker. */
+    M11_AssetLoader_Blit(end,frame,width,height,120,95,-1);
+    for(int y=0;y<14;y++)if(memcmp(frame+(95+y)*width+120,end->pixels+y*80,80)) {
+        state->endgameF0444PresentationPhase=-1;
+        m11_set_status(state,"DEATH","SOURCE LOSS C006 DRAW REJECTED");return;
+    }
+    if(state->endgameF0444PresentationPhase==M11_DM1_LOSS_PENDING_DRAW)
+        state->endgameF0444PresentationPhase=M11_DM1_LOSS_PENDING_PRESENT;
+    if(((state->endgameF0444PresentationPhase==2&&state->endgameTheEndDelayRemainingTicks<=0) ||
+        state->endgameF0444PresentationPhase==M11_DM1_LOSS_BUTTONS_PENDING_PRESENT)&&state->endgameRestartAllowed) {
+        /* ENDGAME.C F0444:485-550 (I34E): DATA.C:602-604/610-612
+         * boxes, then TEXT.C F0053:1900-1916/TEXT2.C F0644:128-148.
+         * LOADSAVE.C:181-184 supplies QUIT GAME, not SAVE AND QUIT.
+         * These are English-program source labels: register PO msgids but
+         * do not substitute the host locale into this exact I34E raster. */
+#define M11_DM1_I34E_N_(text) (text)
+        const char *restart=M11_DM1_I34E_N_("RESTART THIS GAME");
+        const char *quit=M11_DM1_I34E_N_("QUIT GAME");
+#undef M11_DM1_I34E_N_
+        const int fontIndex=M11_Font_ResolvedGraphicIndex(&state->originalFont);
+        if(!state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont) ||
+           fontIndex!=M11_FONT_GRAPHIC_INDEX_PC34) {
+            state->endgameF0444PresentationPhase=-1;
+            m11_set_status(state,"DEATH","SOURCE LOSS RESTART FONT REJECTED");return;
+        }
+        DM1_V1_EndgameRectPc34 box;
+        for(int inner=0;inner<2;inner++) {
+            (void)dm1_v1_endgame_restart_box_pc34(inner,&box);
+            m11_fill_rect(frame,width,height,box.x,box.y,box.w,box.h,(unsigned char)(inner?0:1));
+            (void)dm1_v1_endgame_quit_box_pc34(inner,&box);
+            m11_fill_rect(frame,width,height,box.x,box.y,box.w,box.h,(unsigned char)(inner?0:1));
+        }
+        if(!m11_draw_dm1_pc34_interface_text(&state->originalFont,frame,width,height,110,149,restart,4,0) ||
+           !m11_draw_dm1_pc34_interface_text(&state->originalFont,frame,width,height,134,174,quit,4,0)) {
+            state->endgameF0444PresentationPhase=-1;
+            m11_set_status(state,"DEATH","SOURCE LOSS RESTART TEXT REJECTED");return;
+        }
+        /* ENDGAME.C F0444:549-568 publishes this list once per entry.
+         * Ordinary redraws of an already presented list must preserve its
+         * phase/epoch/timer and must not repeat F0357 on the next present. */
+        if(state->dm1SourceF0444InputStage!=M11_DM1_F0444_INPUT_RESTART_LIST)
+            state->endgameF0444PresentationPhase=M11_DM1_LOSS_BUTTONS_PENDING_PRESENT;
+    }
+}
+
 void M11_GameView_Draw(M11_GameViewState* state,
                        unsigned char* framebuffer,
                        int framebufferWidth,
                        int framebufferHeight) {
+    if(m11_dm1_loss_owner(state)) {
+        m11_draw_dm1_source_loss(state,framebuffer,framebufferWidth,framebufferHeight);
+        return;
+    }
     if (M11_GameView_Dm1OriginalFrozen(state) && framebuffer &&
         framebufferWidth >= 320 && framebufferHeight >= 200) {
         m11_draw_dm1_original_frozen(state, framebuffer, framebufferWidth, framebufferHeight);
@@ -89814,7 +90133,7 @@ int M11_GameView_GetEndgameFinalHandoffReady(const M11_GameViewState* state) {
 int M11_GameView_GetEndgameFinalPresentationReady(const M11_GameViewState* state) {
     DM1_V1_EndgamePresentationInputPc34 input = {0};
     DM1_V1_EndgamePresentationDecisionPc34 decision;
-    if (!state) return 0;
+    if (!state || (m11_dm1_loss_owner(state)&&state->endgameF0444PresentationPhase==-1)) return 0;
     input.gameWon = state->gameWon;
     input.finalHandoffReady = state->endgameFinalHandoffReady;
     input.endgameCalledWithTrue = state->endgameCalledWithTrue;
@@ -89823,7 +90142,7 @@ int M11_GameView_GetEndgameFinalPresentationReady(const M11_GameViewState* state
     input.fuseDelayRemainingTicks = state->endgameFuseSequenceDelayRemainingTicks;
     input.textMessageDelayTicks = state->endgameTextMessageDelayTicks;
     input.restartAllowed = state->endgameRestartAllowed;
-    dm1_v1_endgame_presentation_decide_pc34(&input, &decision);
+    m11_dm1_endgame_owned_decide(state,&input,&decision);
     return decision.presentationReady;
 }
 

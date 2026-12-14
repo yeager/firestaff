@@ -68,6 +68,20 @@ int dm1_v1_f0444_endgame_material_admission_pc34(
     return 1;
 }
 
+/* ENDGAME.C F0444:253-275 loads mirror/portraits only for GameWon.
+ * Loss still requires authentic C006/C005 and G0019; this returns no
+ * victory material receipt that could be reused to admit F0446. */
+int dm1_v1_f0444_loss_material_admission_pc34(
+    const DM1_V1_F0444EndgameMaterialRequestPc34 *request)
+{
+    return request &&
+        dm1_v1_endgame_graphic_valid_pc34(request->the_end,DM1_V1_F0444_GRAPHIC_THE_END_PC34) &&
+        dm1_v1_endgame_graphic_valid_pc34(request->credits,DM1_V1_F0444_GRAPHIC_CREDITS_PC34) &&
+        request->credits_palette_fingerprint!=0u && request->original_credits_palette_verified &&
+        request->no_host_font && request->no_synthetic_credits &&
+        dm1_v1_rgb6_palette_valid_pc34(request->credits_palette_rgb6,request->credits_palette_byte_count);
+}
+
 int dm1_v1_f0445_fuse_resource_admission_pc34(
     const DM1_V1_F0445FuseResourceRequestPc34 *request,
     DM1_V1_F0445FuseResourceReceiptPc34 *out_receipt)

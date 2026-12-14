@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `DM1 English loss`: route actual F0320 party loss through source THE END,
+  restart controls and credits, with original graphics/font and presentation-owned
+  timing. Focused controls and a constructed original-media pixel/timing test
+  pass. Natural combat loss, physical SDL/audio and genuine save restart remain
+  unverified.
+
 - `DM1 map changes`: preserve monster chains while checking live projectiles
   during a native map handoff. The assisted original-media run now passes the
   previously rejected stair return and continues into Level 10 with the Ra Key.

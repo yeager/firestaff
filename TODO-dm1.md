@@ -1,3 +1,18 @@
+## DOS English 3.4 loss presentation (2026-12-14)
+
+Actual F0320 party loss now owns F0444 without inventing victory or FUSE
+receipts. The source scream request and 240-frame wait precede authenticated
+C006. Successful presentation acknowledgement starts Delay300. Original-font
+restart controls retain the input cut and 899-edge window; credits use C005.
+
+Thirteen focused controls pass, including two retained victory targets and ten
+input/terminal targets. A root-local original-media pixel/timing control passes
+both no-restart and constructed restart-permission cases. It checks every 898
+redraw edge, explicitly visits 12816 ms and retains the exact 12817 ms transition.
+This covers constructed F0320 death and headless presentation acknowledgement.
+Natural combat loss, physical SDL/audio and genuine saved-game restart remain
+unverified. Full campaign and game/platform parity remain open.
+
 ## Current source-input verification (2026-12-14)
 
 The coherent ordinary-input build passes fifteen focused targets, including

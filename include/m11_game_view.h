@@ -2500,6 +2500,11 @@ int M11_GameView_RenderDm1FmtownsMenu(
     uint8_t            label_fg,
     uint8_t            label_bg);
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state);
+/* Actual current-frame host acknowledgement for authentic C006 or native
+ * Restart/Quit Draw. Call only after successful present; starts that frame's
+ * Delay300 or899/list owner. Does not advance World/GameTime. */
+int M11_GameView_AcknowledgeDm1LossPresentation(M11_GameViewState* state);
+
 M11_GameInputResult M11_GameView_AdvanceDm1Pc34EndgameClockMs(
     M11_GameViewState* state, uint32_t elapsedMs);
 /* Original English source parents are owned by the embedded F0359/F0380

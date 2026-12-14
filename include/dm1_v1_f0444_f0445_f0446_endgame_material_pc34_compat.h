@@ -93,6 +93,9 @@ typedef struct DM1_V1_F0446FuseMaterialReceiptPc34 {
     const char *source_evidence;
 } DM1_V1_F0446FuseMaterialReceiptPc34;
 
+int dm1_v1_f0444_loss_material_admission_pc34(
+    const DM1_V1_F0444EndgameMaterialRequestPc34 *request);
+
 int dm1_v1_f0444_endgame_material_admission_pc34(
     const DM1_V1_F0444EndgameMaterialRequestPc34 *request,
     DM1_V1_F0444EndgameMaterialReceiptPc34 *out_receipt);

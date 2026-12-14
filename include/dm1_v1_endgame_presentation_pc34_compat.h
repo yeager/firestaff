@@ -95,6 +95,11 @@ typedef struct DM1_V1_EndgameFinalPresentationReceiptPc34 {
     const char* sourceEvidence;
 } DM1_V1_EndgameFinalPresentationReceiptPc34;
 
+/* Additive explicit loss owner; old victory API/layout stays unchanged. */
+void dm1_v1_endgame_loss_presentation_decide_pc34(
+    const DM1_V1_EndgamePresentationInputPc34* input,
+    DM1_V1_EndgamePresentationDecisionPc34* output);
+
 void dm1_v1_endgame_presentation_decide_pc34(
     const DM1_V1_EndgamePresentationInputPc34* input,
     DM1_V1_EndgamePresentationDecisionPc34* output);

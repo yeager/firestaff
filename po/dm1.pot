@@ -1,12 +1,7 @@
-# Firestaff — dm1 domain template.
-# Canonical English source-string template for Dungeon Master 1 runtime.
-#
-# Domain: dm1
-# Covers: DM1 in-game HUD, runtime messages, prompts, labels, menus,
-#         item/creature names, and surfaced story/ending text.
-#
-# NOTE: Test population pass from current M11/DM1 runtime strings.
-# Future extraction should replace manual population.
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
 msgstr ""
@@ -2437,4 +2432,14 @@ msgstr ""
 
 #. M11_DM1_PRESENTED: ReDMCSB COMMAND.C C147 IIGS freeze-screen label.
 msgid "GAME FROZEN"
+msgstr ""
+
+#. Original I34E ENDGAME.C F0444; selected English program raster.
+#: src/engine/m11_game_view.c src/engine/m11_game_view.c:89754
+msgid "RESTART THIS GAME"
+msgstr ""
+
+#. Original I34E ENDGAME.C F0444; selected English program raster.
+#: src/engine/m11_game_view.c src/engine/m11_game_view.c:89755
+msgid "QUIT GAME"
 msgstr ""

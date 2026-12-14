@@ -523,3 +523,17 @@ them to the chosen window. Retain `wait-source-ui-idle` and `wait-candidate`
 checks against actual successful presentation. A mismatched test window is not
 permission to remove these guards. Run the normal Original check without
 `--debug` and label its SDL-queued transport separately from physical input.
+
+
+### Loss-presentation component control
+
+For DOS English 3.4, run `test_m11_dm1_source_loss_pc34_compat` first without
+media, then root-locally with `--original-media` and
+`FIRESTAFF_DM1_PC34_ARCHIVE` pointing to the authenticated archive. Missing media
+(exit77) is a skip. The original control checks actual F0320 dispatch from a
+constructed world, C006/C005 and original-font pixels, withheld Draw/present,
+post-cut clock ownership, every 898 restart-window edge and its exact last/next
+millisecond. A headless acknowledgement proves the protocol, not SDL display or
+audio playback. Constructed restart permission does not prove a saved-game load.
+Require separate original-combat, physical frontend/audio and admitted-save
+runs before claiming those behaviors. Do not copy game media to a build host.

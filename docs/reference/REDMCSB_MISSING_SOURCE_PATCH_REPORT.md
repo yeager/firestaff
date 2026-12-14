@@ -133,9 +133,13 @@ first FIFO post, has incorrect port API preconditions. Such cursor/chest test
 failures are not evidence of missing upstream code; unchanged pixel and
 object-owner assertions still require actual successful original-media runs.
 
-The F0444 loss/presentation work remains a separate source-only candidate:
-actual loss material, present/timer handoffs and saved-game restart gates are
-not closed by the input cohort. The callable-symbol ledger pointers for
+The F0444 loss/presentation port now has thirteen focused passing controls and
+an authenticated original-media C006/C005/font pixel/timing control. It follows
+existing ENDGAME.C F0444:202–218/440–624 and CHAMPION.C F0320; this is a port
+integration correction, not missing upstream code. The optional control uses a
+constructed loss and headless presentation acknowledgement. Correcting a
+missing clock advance in that test does not justify an upstream patch. Natural
+monster loss, physical SDL/audio and genuine saved-game restart remain open. The callable-symbol ledger pointers for
 F0357/F0360/F0361/F0380 are updated without promoting their audit dispositions
 or any game/platform completion score. No ReDMCSB patch is proposed for these
 port/test corrections.

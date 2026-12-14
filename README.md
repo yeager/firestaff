@@ -39,6 +39,21 @@ RNG correction has focused coverage and a bounded original-media run; that old
 ending is not renewed certification of the changed engine. Full parity remains open. Other campaigns remain bounded routes. Original
 game files are required; a BIOS or emulator is not.
 
+## DOS English 3.4 loss presentation (2026-12-14)
+
+Actual F0320 party loss now owns F0444 without inventing victory or FUSE
+receipts. The source scream request and 240-frame wait precede authenticated
+C006. Successful presentation acknowledgement starts Delay300. Original-font
+restart controls retain the input cut and 899-edge window; credits use C005.
+
+Thirteen focused controls pass, including two retained victory targets and ten
+input/terminal targets. A root-local original-media pixel/timing control passes
+both no-restart and constructed restart-permission cases. It checks every 898
+redraw edge, explicitly visits 12816 ms and retains the exact 12817 ms transition.
+This covers constructed F0320 death and headless presentation acknowledgement.
+Natural combat loss, physical SDL/audio and genuine saved-game restart remain
+unverified. Full campaign and game/platform parity remain open.
+
 ## Current status
 
 DM1 is the current priority. Original English input preserves accepted
