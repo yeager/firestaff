@@ -1392,14 +1392,15 @@ int main(void)
                 CSB_V1_FmtownsStartupPortraitReceipt stale_portraits;
                 CSB_V1_DungeonData stale_dungeon;
                 CSB_V1_PartyState stale_party;
+                char stale_receipt_dir[] = "firestaff-f31-stale-receipt-XXXXXX";
 
                 memset(&stale_handoff, 0, sizeof(stale_handoff));
                 memset(&stale_portraits, 0, sizeof(stale_portraits));
                 memset(&stale_dungeon, 0, sizeof(stale_dungeon));
                 memset(&stale_party, 0, sizeof(stale_party));
-                CHECK(mkdtemp(stale_dir) != NULL &&
+                CHECK(mkdtemp(stale_receipt_dir) != NULL &&
                           snprintf(stale_path, sizeof(stale_path),
-                                   "%s/CSBGAME.DAT", stale_dir) > 0 &&
+                                   "%s/CSBGAME.DAT", stale_receipt_dir) > 0 &&
                           copy_file(user_save_path, stale_path) &&
                           csb_v1_fmtowns_game_user_save_handoff_open(
                               (const CSB_V1_BootProfile *)view.csbBootProfile,
@@ -1416,7 +1417,7 @@ int main(void)
                       "F31 receipt readers reject a real save slot replaced after F0435 admission");
                 csb_v1_dungeon_free(&stale_dungeon);
                 remove(stale_path);
-                rmdir(stale_dir);
+                rmdir(stale_receipt_dir);
             }
         }
 #endif

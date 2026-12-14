@@ -1,3 +1,12 @@
+- 2026-12-14: Add an original-media dynamic Atari CSB HUD assertion. The
+  authenticated ST 2.1 C04 enters C6 and lands a C38 attack on the original
+  C127 champion; the following production M11 frame is checked against the
+  ReDMCSB `CHAMDRAW.C F0292/F0287` bar masks using the live runtime receipt.
+  The champion's health is 282/300 and the 25-row source bar has 24 filled
+  rows. `csb_v1_atari_campaign_group_events_real` passes with the original
+  STX and Utility MINI.DAT. This verifies dynamic health redraw after a real
+  campaign hit, not complete HUD/viewport pixel parity.
+
 - 2026-12-10: Verify the A31M live Amiga F0115 creature pass with an
   authenticated original C04 group. ReDMCSB `DUNVIEW.C:F0115:5201-5220`
   traverses this pass, with MEDIA720 M618 beginning at graphic 584. The test

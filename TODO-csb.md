@@ -869,13 +869,15 @@ This is intentionally distinguished from the DATA.C table comment, which
 labels offsets as health/mana/stamina; F0287's Atari loop computes health,
 stamina, then mana before applying masks. The data-free
 `csb_v1_atari_hud_bar_graphs_unit` test covers masks, pixel positions, empty,
-partial, and full bars. The `csb_v1_m11_prison_runtime_hud_pc34` integration
-test passed, but its C232 checks cover static source-material rectangles and
-do not assert the dynamic F0287 bars against Atari captures or changing
-real-media stats. The numeric values are intentionally drawn by F0290 only
-for the selected inventory champion, so their absence outside inventory is
-expected. Validate the bars against a source-derived Atari screenshot before
-claiming complete HUD parity. The C232 layout, inventory panel, portraits,
+partial, and full bars. The earlier `csb_v1_m11_prison_runtime_hud_pc34`
+integration check covered static C232 source-material rectangles. Resolved
+2026-12-14: the authenticated Atari C04/C38 campaign
+test now captures the following production M11 frame at 282/300 health and
+checks the partial 24/25-row fill through F0287 using live runtime data. The
+numeric values are intentionally drawn by F0290 only for the selected
+inventory champion, so their absence outside inventory is expected. Matched
+source screenshots are still needed before claiming complete HUD parity. The
+C232 layout, inventory panel, portraits,
 icons, and viewport remain separate parity work; do not treat this bar-graph
 addition or the static C232 page as the whole HUD.
 
@@ -2456,6 +2458,9 @@ remain open.
 - The F31 C13 real-media potion has power 0. Nonzero potion power, the 900 mana
   cap, and charged C009 waterskin consumption (`+800`, decrementing charge
   while retaining the Thing) still need source-backed media tests.
+  The local Japanese F31 campaign save used by the saved-campaign test has no
+  charged C009 waterskin, so that assertion needs another original campaign
+  save or a separately labeled controlled runtime fixture.
 - D0R/C863 Amiga floor-pit pixels and C696 geometry pass through the shared
   production viewport core with original graphics. The final M11 aperture is
   occluded by the C013 movement panel, so the latest M11 F0128 frame now also
@@ -2623,6 +2628,9 @@ and cross-platform gameplay remain unverified.
 - The C05 checks use a synthetic dungeon fixture with original-format Thing
   records. A matched stock-game C05 combat comparison, an original-media C05
   combat encounter, and platform-specific live combat parity remain open.
+  The local original Atari ST 2.1 `MINI.DAT` and FM Towns F31 saves currently
+  provide no identified natural C05 encounter; do not treat a controlled
+  fixture as original-media combat evidence.
 # F31 FM Towns object full-raster comparison
 
 The FM Towns F0115 object path now applies the authenticated F31 depth buckets,

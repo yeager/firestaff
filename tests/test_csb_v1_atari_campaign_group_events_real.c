@@ -9,6 +9,7 @@
 #include "asset_find_by_hash.h"
 #include "asset_loader_m11.h"
 #include "csb_v1_atari_f0115_projectile_plan.h"
+#include "csb_v1_atari_hud_bar_graphs.h"
 #include "csb_v1_dungeon_world_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 
@@ -1393,6 +1394,106 @@ static int move_csb_party_forward_through_m11(
     return 1;
 }
 
+/* ReDMCSB CHAMDRAW.C F0292/F0287 redraw the source bars after live combat
+ * changes CHARDESC health. Check the production M11 frame against the source
+ * mask compositor fed by a fresh runtime receipt. */
+static int verify_authentic_atari_hud_after_damage(CSB_V1_BootProfile *boot)
+{
+    M11_GameViewState view;
+    CSB_V1_RuntimeM11MirrorReceipt_PC34 mirror;
+    CSB_V1_AtariHudChampionBars bars[4];
+    unsigned char frame[320 * 200];
+    unsigned char expected[320 * 200];
+    unsigned int filled_rows;
+    int x, y, ok = 0;
+
+    if (!boot || !boot->runtime.party_state_valid ||
+        boot->runtime.party_state.ChampionCount < 1 ||
+        !boot->runtime.dungeon_handle) return 0;
+    memset(&mirror, 0, sizeof(mirror));
+    if (!csb_v1_boot_runtime_m11_mirror_receipt_pc34(boot, &mirror) ||
+        !mirror.valid || !mirror.party.valid ||
+        mirror.party.party.championCount < 1 ||
+        !mirror.party.party.champions[0].present) return 0;
+    if (mirror.party.party.champions[0].hp.maximum == 0u ||
+        mirror.party.party.champions[0].hp.current >=
+            mirror.party.party.champions[0].hp.maximum) {
+        fprintf(stderr, "FAIL: authentic Atari C38 hit did not leave partial health for HUD capture\n");
+        return 0;
+    }
+
+    M11_GameView_Init(&view);
+    if (!M11_AssetLoader_InitCsbAtariStFromFile(
+            &view.assetLoader, boot->graphics_path)) {
+        fprintf(stderr, "FAIL: original Atari GRAPHICS.DAT did not open for HUD capture\n");
+        goto done;
+    }
+    view.active = 1;
+    view.assetsAvailable = 1;
+    view.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view.csbBootProfile = boot;
+    view.csbAtariStRuntimeHandoffComplete = 1u;
+    view.csbStartupExpectedPackageIdentity = 1u;
+    view.csbState.level_loaded = mirror.view.level_loaded;
+    view.csbState.current_level = mirror.view.current_level;
+    view.csbState.party_x = mirror.view.party_x;
+    view.csbState.party_y = mirror.view.party_y;
+    view.csbState.party_dir = mirror.view.party_dir;
+    view.world.party = mirror.party.party;
+    view.world.gameTick = (uint32_t)boot->runtime.game_time;
+    memset(frame, 0, sizeof(frame));
+    M11_GameView_Draw(&view, frame, 320, 200);
+    memcpy(expected, frame, sizeof(expected));
+    memset(bars, 0, sizeof(bars));
+    for (x = 0; x < mirror.party.party.championCount && x < 4; ++x) {
+        const struct ChampionState_Compat *champion =
+            &mirror.party.party.champions[x];
+        bars[x].present = champion->present;
+        bars[x].statistics_enabled = champion->present;
+        bars[x].current[0] = champion->hp.current;
+        bars[x].maximum[0] = champion->hp.maximum;
+        bars[x].current[1] = champion->stamina.current;
+        bars[x].maximum[1] = champion->stamina.maximum;
+        bars[x].current[2] = champion->mana.current;
+        bars[x].maximum[2] = champion->mana.maximum;
+    }
+    if (!csb_v1_atari_hud_draw_bar_graphs(expected, sizeof(expected), bars)) {
+        fprintf(stderr, "FAIL: source Atari F0287 bar oracle rejected live champion stats\n");
+        goto done;
+    }
+    for (y = 2; y < 27; ++y) {
+        for (x = 46; x < 66; ++x) {
+            const size_t offset = (size_t)y * 320u + (size_t)x;
+            if (frame[offset] != expected[offset]) {
+                fprintf(stderr,
+                        "FAIL: authentic Atari HUD damage bar differs at (%d,%d): %u != %u\n",
+                        x, y, (unsigned int)frame[offset],
+                        (unsigned int)expected[offset]);
+                goto done;
+            }
+        }
+    }
+    filled_rows = ((unsigned int)mirror.party.party.champions[0].hp.current * 25u +
+                   mirror.party.party.champions[0].hp.maximum - 1u) /
+                  mirror.party.party.champions[0].hp.maximum;
+    if (filled_rows >= 25u || frame[2u * 320u + 46u] != 12u ||
+        frame[(2u + 25u - filled_rows) * 320u + 46u] != 7u) {
+        fprintf(stderr, "FAIL: authentic Atari F0287 health fill boundary is not the live partial value\n");
+        goto done;
+    }
+    printf("PASS: original Atari M11 HUD redraws source F0287 health %u/%u (%u/25 rows) after C38 damage\n",
+           (unsigned int)mirror.party.party.champions[0].hp.current,
+           (unsigned int)mirror.party.party.champions[0].hp.maximum,
+           filled_rows);
+    ok = 1;
+done:
+    view.csbBootProfile = NULL;
+    view.sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
+    view.active = 0;
+    M11_GameView_Shutdown(&view);
+    return ok;
+}
+
 static int verify_authentic_player_melee_damage(
     CSB_V1_BootProfile *boot)
 {
@@ -1850,6 +1951,10 @@ int main(int argc, char **argv)
                 runtime->party_state.Champions[0].MaximumHealth,
                 c38_group_dispatches, last_c38_x, last_c38_y,
                 runtime->game_time);
+        csb_v1_boot_cleanup(&boot);
+        return 1;
+    }
+    if (!verify_authentic_atari_hud_after_damage(&boot)) {
         csb_v1_boot_cleanup(&boot);
         return 1;
     }
