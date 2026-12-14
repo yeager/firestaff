@@ -43064,8 +43064,6 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
             return 0;
         }
     }
-    (void)M11_GameView_GetMirrorNameByOrdinal(state, state->candidateMirrorOrdinal,
-                                              mirrorName, sizeof(mirrorName));
     m11_repair_mirror_candidate_survival_fields(state, championIndex);
     if (reincarnate) {
         if (m11_source_is_csb(state)) {
@@ -43149,6 +43147,11 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
                sizeof(s_m11_dm1_hoc_candidate_receipts.pendingPresentation));
         s_m11_dm1_hoc_candidate_receipts.valid = 0;
     }
+    /* REVIVE.C F0280:186-203 reads Name from the party-square TEXTSTRING;
+     * F0282:806-845 commits that champion (including any F0281 rename).
+     * C127/C026 ordinals do not identify the catalog's text-storage order. */
+    m11_format_champion_name(state->world.party.champions[championIndex].name,
+                             mirrorName, sizeof(mirrorName));
     m11_refresh_hash(state);
     m11_set_status(state, "MIRROR", reincarnate ? "REINCARNATED" : "RESURRECTED");
     snprintf(state->inspectTitle, sizeof(state->inspectTitle),

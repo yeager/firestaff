@@ -1,3 +1,41 @@
+## Confirmed mirror status uses the source champion name (2026-12-14)
+
+C040 confirmation now formats the committed party champion's actual name.
+The former catalog lookup confused C127/C026 identity with arbitrary text
+storage order: an original-media negative control recruited IAIDO correctly
+but reported LEYLA. The same test object against the corrected game-view
+member reports IAIDO and completes the original Mummy/loss control. Cancel,
+error and source rename paths retain their existing behavior; no World layout,
+resource, timing or creature logic changes. Broader rename/pixel parity remains
+separate.
+
+## Native first Gold gate with normal resources (2026-12-14)
+
+The existing four-key native first-key profile passes against the current
+published runtime without resource assists. Real Mummy combat, original Gold
+key pickup/consumption and passage through its lock reach map1:(1,3,S) at
+tick720 with both champions alive and the native ownership census coherent.
+This proves that bounded prefix, not later levels or full resource balance.
+
+## Original Mummy-driven party loss (2026-12-14)
+
+The optional `m11_dm1_source_loss_monster_original_pc34` control passes locally
+with authenticated DOS English 3.4 media. Actual catalog NEWGAME and two original
+recruitments lead to the original Mummy 169. One explicit edit lowers only the
+two current HP fields to 1; all other World bytes are checked unchanged. Actual
+regeneration raises HP to 2 before the Mummy's attacks at ticks 524 and 538 commit
+both fatal wounds. The test observes source C38/floor/ACTIVE ownership, two
+committed damage receipts, fatal mask 3, exactly one party-dead emission and no
+native fault, within 85 of the existing 512 Idle phases.
+
+The real source sound sink records decoded SCREAM 7 before THE END. Original
+C006/C005 pixels and headless present/clock handoffs pass. Audible device
+completion, physical SDL presentation, normal-resource death and saved-game
+restart remain separate requirements. The Hall setup uses the retained
+campaign input contract's five actual Idle calls after each command; UI-idle
+alone had stopped at a partially open original door. This was a test-driver
+correction, not missing ReDMCSB logic or a production door change.
+
 ## Current assisted native route through Level 12 (2026-12-14)
 
 Published runtime 11755e7ba passes the unchanged Zoooom sequence with genuine
@@ -24,9 +62,13 @@ Thirteen focused controls pass, including two retained victory targets and ten
 input/terminal targets. A root-local original-media pixel/timing control passes
 both no-restart and constructed restart-permission cases. It checks every 898
 redraw edge, explicitly visits 12816 ms and retains the exact 12817 ms transition.
-This covers constructed F0320 death and headless presentation acknowledgement.
-Natural combat loss, physical SDL/audio and genuine saved-game restart remain
-unverified. Full campaign and game/platform parity remain open.
+A separate original-media control starts native NEWGAME, recruits two actual
+champions and receives two fatal attacks from original Mummy 169 after a one-time
+assist setting current HP to 1. It verifies source C38 ownership, committed damage and party
+death, decoded SCREAM sink identity and authenticated C006/C005 presentation.
+Presentation acknowledgement is headless. Normal-resource loss, physical SDL,
+audible completion and genuine saved-game restart remain unverified. Full
+campaign and game/platform parity remain open.
 
 ## Source-owned raw keyboard and hold controls (2026-12-14)
 

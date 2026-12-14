@@ -555,3 +555,22 @@ ACTIVE ownership and off-map cache state separately. Preserve full Thing cell
 identity. Admit a recovery target only from coherent physical ownership;
 retain genuine paid kill/drop/pickup and party-carry assertions. Never replace
 those checks with a unique reference count alone.
+
+
+### Original-monster loss control
+
+Run `test_m11_dm1_source_loss_monster_real` locally with the authenticated
+`FIRESTAFF_DM1_PC34_ARCHIVE` in a clean environment. Its optional CTest is
+`m11_dm1_source_loss_monster_original_pc34`, timeout120/skip77. No game data
+belongs on the build host or CI. The test starts the original native catalog,
+recruits two actual champions and checks the original Mummy's physical/native
+ownership. A one-time current-HP1 assist changes exactly two HP fields; it is
+explicitly not normal-resource coverage. Require real attack and committed
+fatal-damage receipts, one party-dead emission, unchanged Mummy HP, no dropped
+receipts and no native fault. The existing512-phase bound is unchanged.
+
+The post-loss check uses the real decoded SCREAM sink identity and original
+C006/C005 pixels with headless presentation acknowledgement. It proves neither
+audible completion, physical SDL nor save restart. Setup commands must advance
+the established five real Idle calls before checking source UI readiness; a
+partially open source door can block despite an empty input queue.

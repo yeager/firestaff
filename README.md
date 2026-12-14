@@ -50,9 +50,17 @@ Thirteen focused controls pass, including two retained victory targets and ten
 input/terminal targets. A root-local original-media pixel/timing control passes
 both no-restart and constructed restart-permission cases. It checks every 898
 redraw edge, explicitly visits 12816 ms and retains the exact 12817 ms transition.
-This covers constructed F0320 death and headless presentation acknowledgement.
-Natural combat loss, physical SDL/audio and genuine saved-game restart remain
-unverified. Full campaign and game/platform parity remain open.
+A separate original-media control starts native NEWGAME, recruits two actual
+champions and receives two fatal attacks from original Mummy 169 after a one-time
+assist setting current HP to 1. It verifies source C38 ownership, committed damage and party
+death, decoded SCREAM sink identity and authenticated C006/C005 presentation.
+Presentation acknowledgement is headless. Normal-resource loss, physical SDL,
+audible completion and genuine saved-game restart remain unverified. Full
+campaign and game/platform parity remain open.
+
+The native first-Gold prefix also passes with normal resources: real Mummy
+combat, the original key and its lock, with both champions alive. The longer
+normal-resource route and full campaign remain unverified.
 
 ## Current status
 
@@ -61,7 +69,7 @@ commands in one queue and now has source-owned raw keyboard and mouse-hold
 controls. Fifteen focused controls pass, together with original DOS 3.4
 NEWGAME, Hall scroll, object-name/cursor and genuine-food continuation checks.
 An earlier assisted native run crosses the Level 12 pits and reaches Level 13.
-The current published runtime passes Zoooom, the Level 12 moving pits and the
+A replay of runtime `11755e7ba` passes Zoooom, the Level 12 moving pits and the
 Master Key descent to Level 13 in an assisted native replay. It stops at tick 39000:
 the required Axe is absent from the party and referenced by C04 record 103,
 whose physical owner location is not yet verified.

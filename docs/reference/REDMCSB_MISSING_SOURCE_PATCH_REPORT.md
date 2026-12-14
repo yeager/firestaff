@@ -138,8 +138,14 @@ an authenticated original-media C006/C005/font pixel/timing control. It follows
 existing ENDGAME.C F0444:202–218/440–624 and CHAMPION.C F0320; this is a port
 integration correction, not missing upstream code. The optional control uses a
 constructed loss and headless presentation acknowledgement. Correcting a
-missing clock advance in that test does not justify an upstream patch. Natural
-monster loss, physical SDL/audio and genuine saved-game restart remain open. The callable-symbol ledger pointers for
+missing clock advance in that test does not justify an upstream patch.
+A separate original Mummy-driven loss control now passes with a one-time HP1
+assist, actual fatal damage, decoded SCREAM sink identity and C006/C005 headless
+presentation. Its Hall setup needed the existing campaign driver's real Idle
+phases: CLIKMENU.C F0366:283–284 blocks door state2, while TIMELINE.C
+F0241:803–816 advances C01 animation. UI-idle alone is not door completion.
+This was a test protocol defect; no upstream patch is justified. Normal-resource
+loss, physical SDL/audio and genuine saved-game restart remain open. The callable-symbol ledger pointers for
 F0357/F0360/F0361/F0380 are updated without promoting their audit dispositions
 or any game/platform completion score. No ReDMCSB patch is proposed for these
 port/test corrections.
@@ -1193,3 +1199,16 @@ target builds and relevant runtime behavior are checked. The IIGS patch is
 applied in Firestaff.
 No upstream message, release, or tag was created. Source/disassembly evidence
 is not a substitute for a matched original-media interactive runtime trace.
+
+
+## Mirror confirmation status: Firestaff identity-domain defect
+
+Original REVIVE.C F0280:186–203 reads the candidate name from the party-square
+TEXTSTRING; F0282 commits that champion and any F0281 rename. Firestaff's
+confirmation status instead queried a mirror catalog whose ordinal follows
+text storage order. An authenticated original-media negative control has an
+actual IAIDO candidate and committed party slot but a LEYLA status message.
+Formatting the committed slot's name fixes that same test, including subsequent
+Mummy-driven loss presentation. The catalog layout and original source need no
+patch; cancel/error paths and gameplay state are unchanged. This is a port
+status correction, not a missing ReDMCSB function or generic rename parity.

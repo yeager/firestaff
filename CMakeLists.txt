@@ -68064,3 +68064,29 @@ if(BUILD_TESTING AND TARGET firestaff_m11)
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
         LABELS "dm1;pc34;input;death;synthetic;source-runtime")
 endif()
+
+# Optional genuine catalog/recruitment -> original C38/F0320 loss.
+if(BUILD_TESTING AND TARGET firestaff_m11)
+    add_executable(test_m11_dm1_source_loss_monster_real
+        tests/test_m11_dm1_source_loss_monster_real.c)
+    target_include_directories(test_m11_dm1_source_loss_monster_real PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_link_libraries(test_m11_dm1_source_loss_monster_real PRIVATE
+        firestaff_m11 firestaff_m12 firestaff_m10)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_m11_dm1_source_loss_monster_real PRIVATE -Wall -Wextra -Werror -O2)
+    endif()
+    if(WIN32)
+        if(MINGW)
+            target_link_options(test_m11_dm1_source_loss_monster_real PRIVATE -Wl,--stack,16777216)
+        elseif(MSVC)
+            target_link_options(test_m11_dm1_source_loss_monster_real PRIVATE /STACK:16777216)
+        endif()
+    endif()
+    add_test(NAME m11_dm1_source_loss_monster_original_pc34
+        COMMAND test_m11_dm1_source_loss_monster_real)
+    set_tests_properties(m11_dm1_source_loss_monster_original_pc34 PROPERTIES
+        TIMEOUT 120 SKIP_RETURN_CODE 77
+        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
+        LABELS "dm1;pc34;source-loss;original-media;current-hp1-assist;headless;optional-real-media")
+endif()

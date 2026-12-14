@@ -377,6 +377,7 @@ jobs:
           test_m11_dm1_raw_keyboard_pc34_compat
           test_m11_dm1_f0361_pc34_compat
           test_m11_dm1_source_loss_pc34_compat
+          test_m11_dm1_source_loss_monster_real
           test_dm1_v1_f0003_c14_transaction_pc34_compat
 
       - name: Run required DM1 source input FIFO and freeze controls
@@ -384,10 +385,10 @@ jobs:
           ctest --test-dir build --output-on-failure --no-tests=error
           -R '^(dm1_source_typed_queue_pc34_compat|m11_dm1_(source_input_order|original_freeze)_pc34_compat|test_dm1_v1_input_command_queue_f0357_pc34_compat|m11_dm1_cli_source_ui_wait_pc34_compat|m11_dm1_source_mouth_wall_hold_pc34_compat|m11_dm1_raw_keyboard_pc34_compat|m11_dm1_f0361_pc34_compat|m11_dm1_source_loss_pc34_compat|dm1_v1_f0003_c14_(rollback|success|native)_source_lock)$'
 
-      - name: Run optional original-media DM1 native menu NEWGAME (skip without local archive)
+      - name: Run optional original-media DM1 native controls (skip without local archive)
         run: >-
           ctest --test-dir build --output-on-failure --no-tests=error
-          -R '^(m11_dm1_native_menu_newgame_real|m11_dm1_source_hold_candidate_real)$'
+          -R '^(m11_dm1_native_menu_newgame_real|m11_dm1_source_hold_candidate_real|m11_dm1_source_loss_monster_original_pc34)$'
 
       - name: Build required native Giggler stolen-container drop control
         run: >-

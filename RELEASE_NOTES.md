@@ -2,11 +2,16 @@
 
 ## Unreleased
 
+- `DM1 recruitment status`: show the actual confirmed champion's name. A catalog
+  ordering mismatch could report LEYLA after correctly recruiting IAIDO.
+  An original-media regression distinguishes the old and corrected code.
+
 - `DM1 English loss`: route actual F0320 party loss through source THE END,
   restart controls and credits, with original graphics/font and presentation-owned
   timing. Focused controls and a constructed original-media pixel/timing test
-  pass. Natural combat loss, physical SDL/audio and genuine save restart remain
-  unverified.
+  pass. An original Mummy-driven loss control also passes with an explicit HP1
+  assist and decoded source SCREAM identity. Normal-resource death, physical
+  SDL/audio and genuine save restart remain unverified.
 
 - `DM1 map changes`: preserve monster chains while checking live projectiles
   during a native map handoff. The assisted original-media run now passes the

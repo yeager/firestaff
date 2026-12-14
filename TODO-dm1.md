@@ -1,3 +1,25 @@
+## First required-Axe custody transition (2026-12-14)
+
+A read-only diagnostic captures the first transfer at tick28074, party map9:
+(23,7,N). Allocated raw/typed C04 group103/type2 holds Axe141e, with one full
+Thing1067 floor owner at map9:(22,7) and one coherent current-map ACTIVE row.
+The later map10-entry query has no projected off-map floor/ACTIVE owner; this
+alone does not prove a canonical orphan. Recover through fresh same-map
+carrier admission and real combat/drop/pickup before leaving map9. Keep the
+required-item endpoint and fresh lethal/drop guards; do not hunt a cached
+record by index alone. The diagnostic was intentionally stopped after these
+facts, with owned processes reaped; it is not a full campaign result.
+
+## Normal-resource continuation (2026-12-14)
+
+The four-key native first-Gold prefix passes at tick720 with both champions
+alive and no resource assists. The separate map2 prefix stops before AND55 at
+tick3712, fault0, on the Vi helper's mana assertion. A read-only debugger capture
+shows initial8, paid4 and actual5/max11: original F0331 adds exactly1 at that
+phase (criteria32, wisdom40). Preserve exact rune payment and verify the source
+regeneration gate; do not add resource support or a +/- tolerance. The map2
+endpoint remains unverified until the corrected phase oracle passes.
+
 ## Latest assisted native replay (2026-12-14, runtime 11755e7ba)
 
 The current published Loss/input runtime reaches Level 13 at map12:(5,3,S),
@@ -28,9 +50,13 @@ Thirteen focused controls pass, including two retained victory targets and ten
 input/terminal targets. A root-local original-media pixel/timing control passes
 both no-restart and constructed restart-permission cases. It checks every 898
 redraw edge, explicitly visits 12816 ms and retains the exact 12817 ms transition.
-This covers constructed F0320 death and headless presentation acknowledgement.
-Natural combat loss, physical SDL/audio and genuine saved-game restart remain
-unverified. Full campaign and game/platform parity remain open.
+A separate original-media control starts native NEWGAME, recruits two actual
+champions and receives two fatal attacks from original Mummy 169 after a one-time
+assist setting current HP to 1. It verifies source C38 ownership, committed damage and party
+death, decoded SCREAM sink identity and authenticated C006/C005 presentation.
+Presentation acknowledgement is headless. Normal-resource loss, physical SDL,
+audible completion and genuine saved-game restart remain unverified. Full
+campaign and game/platform parity remain open.
 
 ## Current source-input verification (2026-12-14)
 
