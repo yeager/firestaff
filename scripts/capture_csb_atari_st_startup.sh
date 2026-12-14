@@ -20,6 +20,7 @@ Required for --run:
 
 Optional:
   CSB_ATARI_CAPTURE_OUT=/path/to/output       (default: .codex-scratch)
+  CSB_ATARI_DISK_B=/path/to/save-disk.st      optional read-only B: floppy image
   CSB_ATARI_CAPTURE_SECONDS='18 36'           seconds after boot to capture
   CSB_ATARI_POINTER_CLICKS='70:260,50@1500'   timed emulator-relative clicks,
                                                optionally held in ms
@@ -54,6 +55,7 @@ esac
 
 tos="${CSB_ATARI_TOS:-}"
 stx="${CSB_ATARI_STX:-}"
+disk_b="${CSB_ATARI_DISK_B:-}"
 out="${CSB_ATARI_CAPTURE_OUT:-$repo/.codex-scratch/csb-atari-startup-capture}"
 hatari="${HATARI:-hatari}"
 capture_seconds="${CSB_ATARI_CAPTURE_SECONDS:-18 36}"
@@ -77,6 +79,10 @@ for required in "$tos" "$stx"; do
         exit 3
     fi
 done
+if [[ -n "$disk_b" && ! -f "$disk_b" ]]; then
+    echo "ERROR: CSB_ATARI_DISK_B must name a readable disk image" >&2
+    exit 3
+fi
 required_tools=("$hatari" xdotool sha256sum)
 if [[ -z "$caller_display" ]]; then
     required_tools+=(Xvfb)
@@ -95,6 +101,10 @@ done
 screenshot_format_args=()
 if "$hatari" --help 2>&1 | grep -q -- '--screenshot-format'; then
     screenshot_format_args=(--screenshot-format png)
+fi
+floppy_args=(--disk-a "$stx")
+if [[ -n "$disk_b" ]]; then
+    floppy_args+=(--disk-b "$disk_b")
 fi
 if [[ ! "$capture_seconds" =~ ^[0-9]+(\ [0-9]+)*$ ]]; then
     echo "ERROR: CSB_ATARI_CAPTURE_SECONDS must be space-separated non-negative seconds" >&2
@@ -209,7 +219,7 @@ if [[ -n "$sdl_audio_driver" ]]; then
 fi
 ( cd "$out" && exec "${hatari_environment[@]}" "$hatari" \
     --confirm-quit no --machine ste --tos "$tos" \
-    --disk-a "$stx" --protect-floppy on --sound "$sound_hz" --sound-buffer-size "$sound_buffer_ms" --sound-sync "$sound_sync" --fastfdc off \
+    "${floppy_args[@]}" --protect-floppy on --sound "$sound_hz" --sound-buffer-size "$sound_buffer_ms" --sound-sync "$sound_sync" --fastfdc off \
     --statusbar false --drive-led false --borders false --crop true \
     --screenshot-dir "$out" --cmd-fifo "$control_fifo" "${screenshot_format_args[@]}" ) \
     >"$out/hatari.log" 2>&1 &
@@ -218,7 +228,7 @@ hatari_pid=$!
 find_hatari_window() {
     local attempt window
     for attempt in $(seq 1 50); do
-        window="$(DISPLAY="$display" xdotool search --name Hatari 2>/dev/null | head -n 1 || true)"
+        window="$(DISPLAY="$display" xdotool search --name '^Hatari' 2>/dev/null | head -n 1 || true)"
         if [[ -n "$window" ]]; then
             printf '%s\n' "$window"
             return 0
@@ -534,6 +544,9 @@ fi
     fi
     printf 'tos_sha256=%s\n' "$(sha256sum "$tos" | awk '{print $1}')"
     printf 'stx_sha256=%s\n' "$(sha256sum "$stx" | awk '{print $1}')"
+    if [[ -n "$disk_b" ]]; then
+        printf 'disk_b_sha256=%s\n' "$(sha256sum "$disk_b" | awk '{print $1}')"
+    fi
     for image in "$out"/startup-*.png; do
         printf 'frame_sha256=%s\n' "$(sha256sum "$image" | awk '{print $1}')"
     done

@@ -8,6 +8,7 @@
 
 #include "m11_game_view.h"
 #include "asset_loader_m11.h"
+#include "render_sdl_m11.h"
 #include "csb_v1_boot.h"
 #include "csb_v1_csbwin_layout_0232.h"
 #include "csb_v1_csbwin_objdesc_022f.h"
@@ -34,6 +35,238 @@ static int failures;
             ++failures; \
         } \
     } while (0)
+
+static void format_hud_name(const unsigned char raw[CHAMPION_NAME_LENGTH],
+                            char out[CHAMPION_NAME_LENGTH + 1])
+{
+    size_t i;
+    size_t end = 0u;
+
+    for (i = 0u; i < CHAMPION_NAME_LENGTH && raw[i] != 0u; ++i) {
+        const unsigned char value = raw[i];
+        out[i] = value >= 32u && value <= 126u ? (char)value : ' ';
+        if (out[i] != ' ') end = i + 1u;
+    }
+    out[end] = '\0';
+}
+
+static void format_hud_title(const unsigned char raw[CHAMPION_TITLE_LENGTH],
+                             char out[CHAMPION_TITLE_TEXT_CAPACITY])
+{
+    size_t i;
+    size_t end = 0u;
+
+    for (i = 0u; i < CHAMPION_TITLE_LENGTH && raw[i] != 0u; ++i) {
+        const unsigned char value = raw[i];
+        out[i] = value >= 32u && value <= 126u ? (char)value : ' ';
+        if (out[i] != ' ') end = i + 1u;
+    }
+    out[end] = '\0';
+}
+
+static int check_atari_st_champion_status_name(
+    const M11_GameViewState *view, const unsigned char *framebuffer,
+    int champion_index)
+{
+    unsigned char expected[320 * 200];
+    const struct ChampionState_Compat *champion;
+    char name[CHAMPION_NAME_LENGTH + 1];
+    int x;
+    uint8_t color;
+    int row;
+
+    if (!view || !framebuffer || champion_index < 0 ||
+        champion_index >= view->world.party.championCount ||
+        champion_index >= 4 || !view->originalFontAvailable ||
+        !M11_Font_IsLoaded(&view->originalFont)) return 0;
+    x = champion_index * 69;
+    color = champion_index == view->world.party.activeChampionIndex ? 9u : 13u;
+    champion = &view->world.party.champions[champion_index];
+    if (!champion->present || champion->hp.current == 0u) return 0;
+    format_hud_name(champion->name, name);
+    memcpy(expected, framebuffer, sizeof(expected));
+    for (row = 0; row < 7; ++row)
+        memset(expected + (size_t)row * 320u + (size_t)x, 1, 43u);
+    M11_Font_DrawString(&view->originalFont, expected, 320, 200,
+                        x + 1, 1, name, color, 1, 1);
+    for (row = 0; row < 9; ++row) {
+        if (memcmp(expected + (size_t)row * 320u + (size_t)x,
+                   framebuffer + (size_t)row * 320u + (size_t)x,
+                   43u) != 0) {
+            int column;
+            for (column = 0; column < 43; ++column) {
+                const size_t offset = (size_t)row * 320u +
+                    (size_t)x + (size_t)column;
+                if (expected[offset] != framebuffer[offset]) {
+                    fprintf(stderr,
+                            "Atari F0292 name mismatch champion=%d active=%d font=%d row=%d col=%d expected=%u actual=%u\n",
+                            champion_index,
+                            view->world.party.activeChampionIndex,
+                            M11_Font_ResolvedGraphicIndex(&view->originalFont),
+                            row, column, (unsigned int)expected[offset],
+                            (unsigned int)framebuffer[offset]);
+                    return 0;
+                }
+            }
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int check_atari_st_inventory_champion_identity(
+    const M11_GameViewState *view, const unsigned char *framebuffer)
+{
+    unsigned char expected[320 * 200];
+    const struct ChampionState_Compat *champion;
+    char name[CHAMPION_NAME_LENGTH + 1];
+    char title[CHAMPION_TITLE_TEXT_CAPACITY];
+    int title_x;
+    int right;
+    int row;
+    const int champion_index = view ? view->world.party.activeChampionIndex : -1;
+    const uint8_t color = champion_index >= 0 &&
+        champion_index == view->world.party.activeChampionIndex ? 9u : 13u;
+
+    if (!view || !framebuffer || !view->inventoryPanelActive ||
+        champion_index < 0 || champion_index >= view->world.party.championCount ||
+        !view->originalFontAvailable ||
+        !M11_Font_IsLoaded(&view->originalFont)) return 0;
+    champion = &view->world.party.champions[champion_index];
+    if (!champion->present || champion->hp.current == 0u) return 0;
+    format_hud_name(champion->name, name);
+    format_hud_title(champion->title, title);
+    title_x = 51 + (int)(6u * strlen(name));
+    if (title[0] && title[0] != ',' && title[0] != ';' && title[0] != '-')
+        title_x += 6;
+    right = title[0] ? title_x + (int)(6u * strlen(title)) :
+                       51 + (int)(6u * strlen(name));
+    if (right > 272) right = 272;
+    memcpy(expected, framebuffer, sizeof(expected));
+    M11_Font_DrawString(&view->originalFont, expected, 320, 200,
+                        51, 36, name, color, 12, 1);
+    if (title[0]) {
+        M11_Font_DrawString(&view->originalFont, expected, 320, 200,
+                            title_x, 36, title, color, 12, 1);
+    }
+    for (row = 36; row < 44; ++row) {
+        if (memcmp(expected + (size_t)row * 320u + 51u,
+                   framebuffer + (size_t)row * 320u + 51u,
+                   (size_t)(right - 51)) != 0) return 0;
+    }
+    return right > 51;
+}
+
+static int check_atari_st_inventory_champion_portrait(
+    const char *graphics_path, const M11_GameViewState *view,
+    const unsigned char *framebuffer)
+{
+    unsigned char *portraits = NULL;
+    int width = 0;
+    int height = 0;
+    int champion_index;
+    int portrait_index;
+    int source_x;
+    int source_y;
+    int y;
+    CSB_V1_StartupGraphicDecodeReceipt_PC34 receipt;
+
+    memset(&receipt, 0, sizeof(receipt));
+    if (!graphics_path || !view || !framebuffer ||
+        !view->inventoryPanelActive || !view->csbBootProfile) return 0;
+    champion_index = view->world.party.activeChampionIndex;
+    if (champion_index < 0 || champion_index >= view->world.party.championCount ||
+        champion_index >= CHAMPION_MAX_PARTY) return 0;
+    portrait_index = view->world.party.champions[champion_index].portraitIndex;
+    if (!view->world.party.champions[champion_index].present ||
+        view->world.party.champions[champion_index].hp.current == 0u ||
+        portrait_index < 0 || portrait_index >= 24 ||
+        !csb_v1_boot_decode_atari_st_graphics_dat_asset_pc34(
+            graphics_path, 26u, &portraits, &width, &height, &receipt) ||
+        !receipt.valid || width < 256 || height < 87) {
+        free(portraits);
+        return 0;
+    }
+    source_x = (portrait_index & 7) * 32;
+    source_y = (portrait_index >> 3) * 29;
+    for (y = 0; y < 29; ++y) {
+        const unsigned char *expected = portraits +
+            (size_t)(source_y + y) * (size_t)width + (size_t)source_x;
+        const unsigned char *actual = framebuffer +
+            (size_t)y * 320u + (size_t)(champion_index * 69 + 7);
+        if (memcmp(expected, actual, 32u) != 0) {
+            free(portraits);
+            return 0;
+        }
+    }
+    free(portraits);
+    return 1;
+}
+
+static int check_atari_st_runtime_palette(
+    const char *graphics_path, const CSB_V1_BootProfile *profile)
+{
+    CSB_V1_CSBWinLayout0232 layout;
+    const CSB_V1_RuntimeProfile *runtime;
+    const CSB_V1_DungeonData *dungeon;
+    uint8_t charges[8] = { 0u };
+    uint8_t palette_index = 0u;
+    uint8_t expected[256][3];
+    uint8_t actual[256][3];
+    int champion_index;
+    int color;
+
+    if (!graphics_path || !profile || !M11_Render_CopyIndexedPaletteRgb6(actual) ||
+        !csb_v1_csbwin_layout_0232_read_graphics_dat(graphics_path, &layout) ||
+        !layout.valid) return 0;
+    runtime = &profile->runtime;
+    dungeon = runtime->dungeon_handle;
+    if (runtime->party_state_valid && dungeon &&
+        runtime->current_level >= 0 && runtime->current_level < dungeon->level_count &&
+        runtime->party_state.ChampionCount >= 0 &&
+        runtime->party_state.ChampionCount <= CSB_V1_MAX_CHAMPIONS) {
+        if (dungeon->map_experience_multiplier[runtime->current_level] != 0) {
+            for (champion_index = 0;
+                 champion_index < runtime->party_state.ChampionCount;
+                 ++champion_index) {
+                int slot;
+                for (slot = 1; slot >= 0; --slot) {
+                    const uint16_t thing = runtime->party_state.Champions[
+                        champion_index].Slots[slot];
+                    const uint8_t *record;
+                    int type;
+                    int size;
+                    int icon;
+                    if (thing == THING_NONE || thing == THING_ENDOFLIST) continue;
+                    record = csb_v1_dungeon_get_thing_record(
+                        dungeon, thing, &type, NULL, &size);
+                    if (!record || size < 4) return 0;
+                    icon = csb_v1_boot_runtime_object_icon_index_pc34(
+                        profile, thing);
+                    if (type == THING_TYPE_WEAPON && icon >= 4 && icon <= 7) {
+                        const uint16_t word = (uint16_t)record[2] |
+                            ((uint16_t)record[3] << 8);
+                        charges[champion_index * 2 + (1 - slot)] =
+                            (uint8_t)((word >> 10) & 0x0fu);
+                    }
+                }
+            }
+            if (!csb_v1_csbwin_layout_0232_select_light_palette(
+                    &layout,
+                    dungeon->map_experience_multiplier[runtime->current_level],
+                    runtime->party_state.MagicalLightAmount, charges,
+                    &palette_index)) return 0;
+        }
+    }
+    for (color = 0; color < 256; ++color) {
+        const uint16_t source = layout.viewport_palettes[palette_index][color & 15];
+        if ((source & 0xf888u) != 0u) return 0;
+        expected[color][0] = (uint8_t)(((source >> 8) & 7u) * 9u);
+        expected[color][1] = (uint8_t)(((source >> 4) & 7u) * 9u);
+        expected[color][2] = (uint8_t)((source & 7u) * 9u);
+    }
+    return memcmp(expected, actual, sizeof(expected)) == 0;
+}
 
 /* The disposable path is deliberately published only after the real PC3.4
  * title/Prison boot has completed.  `FIRESTAFF_QUICKSAVE_PATH` is consumed
@@ -179,6 +412,14 @@ static int check_atari_st_c232_hud_frame(const char *graphics_path,
             for (x = rect->x1; x <= rect->x2; ++x)
                 covered[(size_t)y * 320u + (size_t)x] = 0u;
         }
+    }
+    /* F0292 owns the live champion labels over the first eight scanlines;
+     * they are dynamic text, not C232 material pixels. */
+    for (index = 0u; index < 4u; ++index) {
+        int y;
+        const size_t x = index * 69u;
+        for (y = 0; y < 9; ++y)
+            memset(covered + (size_t)y * 320u + x, 0, 43u);
     }
     for (index = 0u; index < sizeof(expected); ++index) {
         if (covered[index] && framebuffer[index] != expected[index]) return 0;
@@ -531,6 +772,9 @@ int main(void)
         CHECK(profile && check_atari_st_c232_hud_frame(profile->graphics_path,
                                                         framebuffer),
               "stock CSBWin resume presents every C232-owned HUD pixel");
+        CHECK(check_atari_st_champion_status_name(&view, framebuffer, 0) &&
+                  check_atari_st_champion_status_name(&view, framebuffer, 1),
+              "stock CSBWin resume draws both live F0292 C232 champion names");
         /* COMMAND.C F0361/F0380 routes a turn through the CSB GAMEBLOCK,
          * not the generic DM1 world mirror.  A right turn is safe to prove
          * against the stock save: it mutates only the live party direction
@@ -914,6 +1158,10 @@ int main(void)
             CHECK(check_atari_st_c232_hud_frame(profile->graphics_path,
                                                  framebuffer),
                   "real Atari MINI.DAT frame preserves static C232 HUD material outside live C028 icons");
+            CHECK(check_atari_st_champion_status_name(&view, framebuffer, 0),
+                  "real Atari MINI.DAT draws HALK's live F0292 C232 name row");
+            CHECK(check_atari_st_runtime_palette(profile->graphics_path, profile),
+                  "real Atari dungeon frame installs the F0337 C232 light palette");
             CHECK(M11_GameView_HandleInput(
                       &view, M12_MENU_INPUT_CHAMPION_1_INVENTORY) ==
                       M11_GAME_INPUT_REDRAW &&
@@ -927,6 +1175,12 @@ int main(void)
                 unsigned int outside_changes = 0u;
                 memset(base_frame, 0, sizeof(base_frame));
                 M11_GameView_Draw(&view, base_frame, 320, 200);
+                CHECK(check_atari_st_inventory_champion_identity(&view,
+                                                                 base_frame),
+                      "real Atari F0292 draws the inventory champion name and title in C017");
+                CHECK(check_atari_st_inventory_champion_portrait(
+                          profile->graphics_path, &view, base_frame),
+                      "real Atari F0354 draws the selected C026 portrait in its C232 status box");
                 view.v1MouthAnimationFrameCount = 4;
                 view.v1MouthVisualIconIndex = 206;
                 memset(mouth_frame, 0, sizeof(mouth_frame));

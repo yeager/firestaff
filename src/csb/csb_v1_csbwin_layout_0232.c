@@ -137,7 +137,7 @@ int csb_v1_csbwin_layout_0232_decode(
 
 int csb_v1_csbwin_layout_0232_select_light_palette(
     const CSB_V1_CSBWinLayout0232 *layout, int experience_multiplier,
-    int brightness, const uint8_t torch_charges[8], uint8_t *out_palette_index)
+    int magical_light, const uint8_t torch_charges[8], uint8_t *out_palette_index)
 {
     uint8_t sorted[8];
     int total_light = 0;
@@ -149,7 +149,9 @@ int csb_v1_csbwin_layout_0232_select_light_palette(
         experience_multiplier < 0) return 0;
     if (experience_multiplier == 0) return 1;
     memcpy(sorted, torch_charges, sizeof(sorted));
-    for (i = 0; i < 4; ++i) {
+    /* F0337 partially sorts all eight hand slots and consumes the five
+     * strongest values with weights 64, 32, 16, 8 and 4. */
+    for (i = 0; i < 5; ++i) {
         int j;
         for (j = i + 1; j < 8; ++j) {
             if (sorted[j] > sorted[i]) {
@@ -161,7 +163,7 @@ int csb_v1_csbwin_layout_0232_select_light_palette(
             total_light += (int)(((uint16_t)(layout->torch_light_power[sorted[i] & 15u] << shift)) >> 6);
         }
     }
-    total_light += brightness;
+    total_light += magical_light;
     index = total_light > 0 ? 0 : 5;
     while (index < 5 && layout->palette_brightness[index] > total_light) ++index;
     *out_palette_index = (uint8_t)index;

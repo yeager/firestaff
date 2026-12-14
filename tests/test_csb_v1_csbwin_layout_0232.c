@@ -585,6 +585,122 @@ static void check_real_viewport_wall_catalog(const char *path)
     }
 }
 
+static void check_real_atari_floor_pit_material(const char *path)
+{
+    static const struct {
+        CSB_V1_CSBWinViewportWall wall;
+        uint8_t rect;
+    } lanes[] = {
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1, 8 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F2,   7 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F2R1, 6 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1, 5 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F1,   4 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F1R1, 3 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F0L1, 2 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F0,   1 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F0R1, 0 }
+    };
+    static const uint8_t expected_graphics[CSB_V1_CSBWIN_VIEWPORT_WALL_COUNT] = {
+        0u, 49u, 0u, 49u, 0u, 51u, 52u, 51u, 53u, 54u, 53u, 55u, 56u, 55u
+    };
+    CSB_V1_CSBWinViewportLayout022e layout;
+    M11_AssetLoader loader;
+    size_t index;
+
+    if (!path || !path[0]) return;
+    memset(&layout, 0, sizeof(layout));
+    CHECK(csb_v1_csbwin_viewport_layout_022e_read_graphics_dat(path, &layout));
+    CHECK(M11_AssetLoader_InitCsbAtariStFromFile(&loader, path));
+    if (!layout.valid || !loader.initialized) {
+        if (loader.initialized) M11_AssetLoader_Shutdown(&loader);
+        return;
+    }
+    for (index = 0u; index < sizeof(lanes) / sizeof(lanes[0]); ++index) {
+        const CSB_V1_CSBWinViewportProjectionRectangle *projection =
+            &layout.floor_pit_rectangles[lanes[index].rect];
+        int visibility;
+        CHECK(projection->x1 <= projection->x2 &&
+              projection->x2 < 224u && projection->y1 <= projection->y2 &&
+              projection->y2 < 136u && projection->source_stride != 0u &&
+              projection->source_height != 0u);
+        for (visibility = 0; visibility <= 1; ++visibility) {
+            uint16_t graphic = 0u;
+            uint8_t rect = UINT8_MAX;
+            int mirrored = -1;
+            const M11_AssetSlot *asset;
+            uint8_t *packed = NULL;
+            size_t packed_size = 0u;
+            CSB_V1_CSBWinPlanarBitmap bitmap;
+            uint8_t viewport[224u * 136u];
+            int x;
+            int y;
+            size_t pixel;
+            unsigned opaque_pixels = 0u;
+            const uint8_t raw_square = (uint8_t)(0x48u |
+                (visibility ? 0x04u : 0u));
+
+            const int has_pit_material =
+                csb_v1_csbwin_atari_floor_pit_material(
+                    lanes[index].wall, (raw_square & 0x04u) != 0u,
+                    &graphic, &mirrored, &rect);
+            CHECK(has_pit_material);
+            {
+                const uint16_t expected_graphic = (uint16_t)(
+                    expected_graphics[lanes[index].wall] +
+                    (visibility ? 6u : 0u));
+                CHECK(graphic == expected_graphic);
+            }
+            CHECK(rect == lanes[index].rect &&
+                  mirrored == (lanes[index].wall ==
+                      CSB_V1_CSBWIN_VIEWPORT_WALL_F2R1 ||
+                      lanes[index].wall ==
+                      CSB_V1_CSBWIN_VIEWPORT_WALL_F1R1 ||
+                      lanes[index].wall ==
+                      CSB_V1_CSBWIN_VIEWPORT_WALL_F0R1));
+            asset = M11_AssetLoader_Load(&loader, graphic);
+            CHECK(asset && asset->loaded && asset->pixels &&
+                  asset->width > 0u && asset->height > 0u);
+            if (!asset || !asset->loaded || !asset->pixels) continue;
+            for (pixel = 0u; pixel < (size_t)asset->width * asset->height;
+                 ++pixel) {
+                if (asset->pixels[pixel] != 0u) ++opaque_pixels;
+            }
+            CHECK(opaque_pixels != 0u);
+            CHECK(csb_v1_csbwin_planar_bitmap_pack_indexed(
+                asset->pixels, asset->width, asset->height,
+                &packed, &packed_size));
+            memset(&bitmap, 0, sizeof(bitmap));
+            bitmap.bytes = packed;
+            bitmap.width = asset->width;
+            bitmap.height = asset->height;
+            bitmap.byte_stride = (uint16_t)(((asset->width + 15u) / 16u) * 8u);
+            CHECK(packed_size == (size_t)bitmap.byte_stride * bitmap.height);
+            memset(viewport, 0xa5, sizeof(viewport));
+            CHECK(csb_v1_csbwin_planar_bitmap_blit_wall_projection(
+                &bitmap, projection, mirrored, viewport, 224, 136, 224));
+            for (y = projection->y1; y <= projection->y2; ++y) {
+                for (x = projection->x1; x <= projection->x2; ++x) {
+                    uint8_t expected = 0xa5u;
+                    const int source_x = (int)projection->source_x +
+                        (mirrored ? (int)projection->x2 - x
+                                  : x - (int)projection->x1);
+                    const int source_y = (int)projection->source_y +
+                        y - (int)projection->y1;
+                    if (asset->pixels[(size_t)source_y * asset->width +
+                                      (size_t)source_x] != 10u) {
+                        expected = asset->pixels[(size_t)source_y *
+                            asset->width + (size_t)source_x];
+                    }
+                    CHECK(viewport[(size_t)y * 224u + (size_t)x] == expected);
+                }
+            }
+            free(packed);
+        }
+    }
+    M11_AssetLoader_Shutdown(&loader);
+}
+
 static void check_real_viewport_projection_layout(const char *path)
 {
     CSB_V1_CSBWinViewportLayout022e layout;
@@ -911,6 +1027,62 @@ static void check_viewport_door_plans(
     CHECK(!csb_v1_csbwin_viewport_door_is_facing(0x88u, 1));
     CHECK(!csb_v1_csbwin_viewport_door_is_facing(0x40u, 0));
     CHECK(!csb_v1_csbwin_viewport_door_is_facing(0x80u, -1));
+}
+
+static void check_atari_floor_pit_material_plan(void)
+{
+    static const struct {
+        CSB_V1_CSBWinViewportWall wall;
+        uint16_t normal_graphic;
+        uint16_t invisible_graphic;
+        uint8_t rect;
+        int mirrored;
+    } cases[] = {
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1, 51, 57, 8, 0 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F2,   52, 58, 7, 0 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F2R1, 51, 57, 6, 1 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1, 53, 59, 5, 0 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F1,   54, 60, 4, 0 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F1R1, 53, 59, 3, 1 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F0L1, 55, 61, 2, 0 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F0,   56, 62, 1, 0 },
+        { CSB_V1_CSBWIN_VIEWPORT_WALL_F0R1, 55, 61, 0, 1 }
+    };
+    size_t index;
+
+    for (index = 0u; index < sizeof(cases) / sizeof(cases[0]); ++index) {
+        uint16_t graphic = 0u;
+        uint8_t rect = UINT8_MAX;
+        int mirrored = -1;
+
+        CHECK(csb_v1_csbwin_atari_floor_pit_material(
+                  cases[index].wall, 0, &graphic, &mirrored, &rect));
+        CHECK(graphic == cases[index].normal_graphic &&
+              rect == cases[index].rect &&
+              mirrored == cases[index].mirrored);
+        CHECK(csb_v1_csbwin_atari_floor_pit_material(
+                  cases[index].wall, 1, &graphic, &mirrored, &rect));
+        CHECK(graphic == cases[index].invisible_graphic &&
+              rect == cases[index].rect &&
+              mirrored == cases[index].mirrored);
+        /* 0x08 (open) is deliberately absent from this selector: invisible
+         * material follows SquareAspect[M554]'s independent 0x04 bit. */
+        CHECK(csb_v1_csbwin_atari_floor_pit_material(
+                  cases[index].wall, ((0x08u & 0x04u) != 0u),
+                  &graphic, &mirrored, &rect) &&
+              graphic == cases[index].normal_graphic);
+    }
+    {
+        uint16_t graphic = 0u;
+        uint8_t rect = 0u;
+        int mirrored = 0;
+        CHECK(!csb_v1_csbwin_atari_floor_pit_material(
+            CSB_V1_CSBWIN_VIEWPORT_WALL_F3L2, 0,
+            &graphic, &mirrored, &rect));
+        CHECK(!csb_v1_csbwin_atari_floor_pit_material(
+            CSB_V1_CSBWIN_VIEWPORT_WALL_F3L2, 1,
+            &graphic, &mirrored, &rect));
+    }
 }
 
 static void check_wall_projection_blit(
@@ -1295,6 +1467,7 @@ int main(void)
         CHECK(!csb_v1_csbwin_viewport_build_f0128_material_plan(
             16u, 2u, &decoded_layout, &material_plan));
         check_viewport_door_plans(&decoded_layout);
+        check_atari_floor_pit_material_plan();
         check_wall_projection_blit(&decoded_layout);
         viewport_layout[CSB_V1_CSBWIN_LAYOUT_022E_WALL_RECTANGLE_OFFSET + 4u] = 0u;
         CHECK(!csb_v1_csbwin_viewport_layout_022e_decode(
@@ -1412,7 +1585,19 @@ int main(void)
             &layout, 0, 0, charges, &palette_index) && palette_index == 0u);
         CHECK(csb_v1_csbwin_layout_0232_select_light_palette(
             &layout, 1, 0, charges, &palette_index) && palette_index == 2u);
+        /* F0337 consumes five lit hands with weights 64,32,16,8,4.
+         * Four hands would total 120 and select row 1 at this threshold. */
         memset(charges, 0, sizeof(charges));
+        charges[0] = charges[1] = charges[2] =
+            charges[3] = charges[4] = 10u;
+        layout.palette_brightness[0] = 123;
+        layout.palette_brightness[1] = 80;
+        layout.torch_light_power[10] = 64;
+        CHECK(csb_v1_csbwin_layout_0232_select_light_palette(
+            &layout, 1, 0, charges, &palette_index) && palette_index == 0u);
+        memset(charges, 0, sizeof(charges));
+        layout.palette_brightness[0] = 100;
+        layout.palette_brightness[1] = 80;
         CHECK(csb_v1_csbwin_layout_0232_select_light_palette(
             &layout, 1, 0, charges, &palette_index) && palette_index == 5u);
     }
@@ -1494,6 +1679,7 @@ int main(void)
         check_real_hud_composition(real_graphics_dat);
         check_real_viewport_wall_catalog(real_graphics_dat);
         check_real_viewport_projection_layout(real_graphics_dat);
+        check_real_atari_floor_pit_material(real_graphics_dat);
     check_real_viewport_wall_plan(real_graphics_dat);
     check_real_viewport_planar_roundtrip(real_graphics_dat);
     check_real_teleporter_composition(real_graphics_dat);

@@ -2277,6 +2277,21 @@ The F0128 schedule unit test and original-media Atari ST startup campaign pass.
 The test route has not yet asserted a populated alcove draw or the complete
 F0115 projectile/explosion passes.
 
+2026-12-15 Atari ST floor-pit visibility: ReDMCSB DUNGEON.C F0153 sets
+M554_PIT_OR_TELEPORTER_VISIBLE from the pit's 0x04 invisible flag, while
+0x08 is only PIT_OPEN. DUNVIEW.C F0119/F0121/F0124 consequently selects the
+normal 51..56 or invisible 57..62 Atari floor-pit records from 0x04. The
+native M11 Atari F0128 path had selected its second graphic column from 0x08,
+so all open pits could render with the invisible material. The selector now
+uses 0x04 through the shared `csb_v1_csbwin_atari_floor_pit_material()` plan.
+The focused unit matrix covers D2/D1/D0 centre and side lanes, normal versus
+invisible records, `FloorPitRect` indices and mirroring. Its real-media lane
+decodes the 18 selected bitmap variants from the original Atari STX and
+compares every projected pixel against the original `C022E` source offsets,
+including transparency and right-side mirroring. Both passed against the
+local Atari ST 2.1 `GRAPHICS.DAT`. Same-pose in-game comparison against Hatari
+remains open for full raster parity.
+
 2026-10-29 CSB dungeon metadata: the source-format loader now exposes a
 bounds-checked accessor for original G0261 wall-ornament selector bytes.
 ReDMCSB DUNGEON.C F0173 places them after square and creature-type bytes; the
@@ -2671,7 +2686,82 @@ transparency, and flip. Still compare a full original F31 frame against a
 trusted emulator/reference frame, especially overlapping object piles, before
 claiming complete raster parity.
 
+## Atari ST ENTRANCE.C wait-page handoff (2026-12-14)
+
+The Atari ST ANIM.C final-VBlank handoff enters the F0441/F0439 Prison
+entrance wait page. The renderer decodes GRAPHICS.DAT C004/C002/C003, draws
+F0797's C255/F0128 aperture, and maps Enter Dungeon to COMMAND.C G0445's C200
+rectangle. C004 decodes to 320x200 and both C002/C003 to 128x161 in the
+installed ST 2.x package. Resume remains unavailable without an admitted Atari
+save loader.
+
+`ENTRANCE.C:F0438/F0807` and `COORD.C` specify G2349=2 pixels per opening
+composition and wait two 50 Hz VBlanks before publishing each composite.
+`ENTRANCE.C:F0442` emits the switch cue and delays 20 source ticks before the
+first door composite; M11 now preserves the closed page through those ticks.
+The current M11 scheduler uses 40 ms per visible door step and the real-media
+regression passes through the opening-to-runtime state handoff. This verifies
+state progression, not each Atari planar source slice or rendered animation
+frame. The decoded
+C004/C002/C003 assets now enter the M11 cache once and are reused on later
+draws; the repeated-draw real-media regression also passes under Valgrind with
+no memory errors. Closed-door pixels and the C200 click route are covered by
+the same regression. A separate 4,000-frame debug boot probe reaches the
+stable wait page. Remaining work:
+compare closed and intermediate door frames against Hatari at the same state,
+then compare the first post-door C232/F0128 runtime frame. ReDMCSB references:
+`STARTUP2.C`, `ANIM.C`, `ENTRANCE.C:F0441/F0439/F0438/F0807/F0797`,
+`COORD.C:G2349`, and `COMMAND.C:G0445`.
+
+## Atari ST C232 champion identity text (2026-12-15)
+
+ReDMCSB `CHAMDRAW.C:F0292` writes each living champion's name in the C232
+status strip at `index * 69 + 1, y=5`, using gold for the leader and lightest
+gray for the others. When that champion's inventory is open, it writes name
+and title at viewport `(3,7)` and inserts the source six-pixel gap unless the
+title begins with `,`, `;`, or `-`. M11 now draws those strings from the bound
+M653 font after the live F0292 panel pass, so the C232 background painter
+cannot erase them. The real Atari MINI.DAT integration test checks both
+status-name pixels and the selected champion's inventory name/title pixels.
+It also excludes those dynamic name rows from its C232 static-material check.
+This closes the name/title text slice. The selected living champion's
+inventory portrait is covered below; dead-champion presentation and complete
+F0292 state parity remain open. Same-pose Hatari comparison remains necessary
+for full raster parity.
+
+2026-12-15 Atari ST C232 inventory portrait: ReDMCSB `CHAMDRAW.C:F0292` calls
+`PANEL.C:F0354` for the inventory champion; F0354 copies the opaque 32x29
+`M516_CHAMPIONS[].Portrait` to `(championOrdinal*69+7, 0)`. Atari portrait data
+is retained from C026, so the M11 runtime uses the selected champion's
+validated C026 atlas index and source-decoded C026 crop after the C232 status
+box pass. The authentic Atari MINI.DAT inventory test compares all 928 pixels
+against that independently decoded crop. This closes the selected living
+champion portrait slice; dead portraits, all-champion variants, and same-pose
+Hatari comparison remain open.
+
 F0115's G0217 object-pile shift row now includes absolute-cell parity as
 specified by ReDMCSB. The English/Japanese source-crop tests cover a single
 D1 potion. Compare overlapping piles and other cells against a captured
 original frame to verify the remaining raster behavior.
+
+2026-12-14 Atari ST dungeon palette selection: ReDMCSB `PANEL.C:F0337`
+selects the map's brightest palette when difficulty is zero; otherwise it
+adds `PARTY_INFO.MagicalLightAmount` to the five strongest hand-torch
+contributions weighted 64/32/16/8/4. The Atari renderer previously required an
+unrelated CSBWin body-summary tail, substituted its character-tail brightness
+for magical light, and consumed only four torch slots. It now uses the live
+party record and C232's source palette/light tables; the layout selector has
+coverage where the fifth torch changes the selected row. Retest the original
+Atari runtime frame against a same-state Hatari capture to confirm full
+displayed-color parity.
+
+Atari ST presentation also had a separate palette override: the final M11
+presenter applied a stale PC3.4 CSB special palette over the native ST palette
+installed by `ANIM.C`, `ENTRANCE.C`, or the Atari F0128 renderer. The original
+Hatari entrance capture has six grayscale viewport colors; the older Firestaff
+capture instead showed saturated blue pixels. `M11_GameView_GetPresentationSpecialPalette`
+now declines PC3.4 special palettes for ST20/ST21 profiles, and the original
+Atari launcher integration asserts that title and entrance frames keep their
+source palette. The focused real-media launcher test passes. Capture the same
+original and Firestaff entrance frame again to confirm the displayed colors,
+then compare the first live Atari dungeon frame against Hatari.

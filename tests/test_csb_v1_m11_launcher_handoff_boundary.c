@@ -1222,8 +1222,8 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
     expect_true(view && view->csbState.startup_entrance_active &&
                     !view->csbState.startup_entrance_opening_active &&
                     c004 && c004->width == 320u && c004->height == 200u &&
-                    c002 && c002->width >= 105u && c002->height >= 161u &&
-                    c003 && c003->width >= 127u && c003->height >= 161u &&
+                    c002 && c002->width == 128u && c002->height == 161u &&
+                    c003 && c003->width == 128u && c003->height == 161u &&
                     count_nonzero_pixels(framebuffer, sizeof(framebuffer)) > 0,
                 label);
     expect_true(M11_GameView_HandlePointerButton(
@@ -2594,6 +2594,35 @@ static int frame_matches_source_rect(const unsigned char* frame,
         if (memcmp(frame + (size_t)(dest_y + row) * 320u + (size_t)dest_x,
                    source->pixels +
                        (size_t)(source_y + row) * (size_t)source->width +
+                       (size_t)source_x,
+                   (size_t)width) != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int frame_matches_asset_slot_rect(const unsigned char *frame,
+                                         const M11_AssetSlot *source,
+                                         int source_x, int source_y,
+                                         int dest_x, int dest_y,
+                                         int width, int height)
+{
+    int row;
+
+    if (!frame || !source || !source->loaded || !source->pixels ||
+        source_x < 0 || source_y < 0 || dest_x < 0 || dest_y < 0 ||
+        width <= 0 || height <= 0 ||
+        source_x + width > source->width ||
+        source_y + height > source->height || dest_x + width > 320 ||
+        dest_y + height > 200) {
+        return 0;
+    }
+    for (row = 0; row < height; ++row) {
+        if (memcmp(frame + (size_t)(dest_y + row) * 320u +
+                       (size_t)dest_x,
+                   source->pixels +
+                       (size_t)(source_y + row) * source->width +
                        (size_t)source_x,
                    (size_t)width) != 0) {
             return 0;
@@ -5411,6 +5440,7 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
         M12_LaunchIntent intent;
         M12_StartupLaunchGate launch_gate;
         unsigned char framebuffer[320 * 200];
+        unsigned char closed_entrance_frame[320 * 200];
         const M12_AssetVersionStatus *selected_version;
         char selected_cache_marker[80];
         const int requested = requested_modes[mode_index];
@@ -5418,6 +5448,7 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
         unsigned int last_vbl = 0u;
         size_t startup_input_index;
         int animation_pixels_visible = 0;
+        int entrance_pixels_visible = 0;
         int runtime_hud_pixels_visible = 0;
         int runtime_viewport_pixels_visible = 0;
 
@@ -5577,6 +5608,8 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
         }
         expect_true(animation_pixels_visible,
                     "Atari ST ANIMATE.SCR presents source-backed animation frames");
+        expect_true(M11_GameView_GetPresentationSpecialPalette(&view) < 0,
+                    "Atari ST animation keeps its native source palette at presentation");
         /* ANIMATE.SCR's authentic waited-VBL count exceeds the former fixed
          * 800-tick test bound. Drive the host scheduler through the exact
          * source-owned finish boundary instead of ending mid-title. */
@@ -5591,6 +5624,72 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
                     "Atari ST handoff occurs on the final source VBlank boundary");
         expect_true(strcmp(view.lastOutcome, "ATARI RUNTIME READY") != 0,
                     "Atari ST handoff does not publish a host readiness message");
+        expect_true(view.csbState.startup_entrance_active &&
+                        !view.csbState.startup_entrance_opening_active &&
+                        !view.csbState.startup_entrance_dismissed,
+                    "Atari ST FTLCODE handoff waits at the original Prison entrance");
+        memset(framebuffer, 0, sizeof(framebuffer));
+        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        entrance_pixels_visible =
+            count_nonzero_pixels(framebuffer, sizeof(framebuffer));
+        memcpy(closed_entrance_frame, framebuffer, sizeof(framebuffer));
+        expect_true(entrance_pixels_visible > 0,
+                    "Atari ST entrance draws decoded C004 and closed C002/C003 source art");
+        expect_true(M11_GameView_GetPresentationSpecialPalette(&view) < 0,
+                    "Atari ST entrance keeps its native source palette at presentation");
+        expect_true(M11_GameView_HandlePointerButton(
+                        &view, 270, 83, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                        M11_GAME_INPUT_IGNORED &&
+                        view.csbState.startup_entrance_active &&
+                        !view.csbState.startup_entrance_opening_active,
+                    "Atari ST Resume click cannot start a new game without an admitted save");
+        expect_true(M11_GameView_HandlePointerButton(
+                        &view, 270, 51, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                        M11_GAME_INPUT_REDRAW &&
+                        view.csbState.startup_entrance_opening_active &&
+                        view.csbState.startup_entrance_opening_step == 0 &&
+                        view.csbState.startup_entrance_opening_delay_ticks ==
+                            csb_v1_startup_entrance_pre_open_delay_ticks_pc34(),
+                    "Atari ST G0445 C200 plays the switch cue before F0022's delay");
+        for (tick = 0;
+             tick + 1u < (unsigned int)
+                 csb_v1_startup_entrance_pre_open_delay_ticks_pc34();
+             ++tick) {
+            (void)M11_GameView_AdvanceIdleTick(&view);
+        }
+        expect_true(view.csbState.startup_entrance_opening_step == 0 &&
+                        view.csbState.startup_entrance_opening_delay_ticks == 1,
+                    "Atari ST entrance stays closed through the first 19 delay ticks");
+        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        expect_true(memcmp(framebuffer, closed_entrance_frame,
+                           sizeof(framebuffer)) == 0,
+                    "Atari ST entrance pixels stay closed during F0022's delay");
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        expect_true(view.csbState.startup_entrance_opening_step == 1 &&
+                        view.csbState.startup_entrance_opening_delay_ticks == 0,
+                    "Atari ST F0438 starts on the first frame after F0022 delay");
+        memset(framebuffer, 0, sizeof(framebuffer));
+        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        {
+            const M11_AssetSlot *left =
+                M11_AssetLoader_Load(&view.assetLoader, 2u);
+            const M11_AssetSlot *right =
+                M11_AssetLoader_Load(&view.assetLoader, 3u);
+            expect_true(frame_matches_asset_slot_rect(
+                            framebuffer, left, 2, 0, 0, 30, 103, 161),
+                        "Atari ST F0438 first step blits C002's source-owned crop");
+            expect_true(frame_matches_asset_slot_rect(
+                            framebuffer, right, 0, 0, 107, 30, 125, 161),
+                        "Atari ST F0438 first step shifts and crops C003 at C431");
+        }
+        for (tick = 0; tick < 130; ++tick) {
+            (void)M11_GameView_AdvanceIdleTick(&view);
+            M11_GameView_Draw(&view, framebuffer, 320, 200);
+        }
+        expect_true(!view.csbState.startup_entrance_active &&
+                        !view.csbState.startup_entrance_opening_active &&
+                        view.csbState.startup_entrance_dismissed,
+                    "Atari ST F0438 door sequence reaches its live-runtime handoff");
         memset(framebuffer, 0, sizeof(framebuffer));
         M11_GameView_Draw(&view, framebuffer, 320, 200);
         runtime_hud_pixels_visible =

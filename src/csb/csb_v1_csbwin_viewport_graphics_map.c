@@ -1,4 +1,32 @@
 #include "csb_v1_csbwin_viewport_graphics_map.h"
+
+int csb_v1_csbwin_atari_floor_pit_material(
+    CSB_V1_CSBWinViewportWall wall, int pit_invisible,
+    uint16_t *out_graphic, int *out_mirrored, uint8_t *out_rect)
+{
+    static const struct {
+        uint8_t rect, normal_graphic, invisible_graphic, mirrored;
+    } source[CSB_V1_CSBWIN_VIEWPORT_WALL_COUNT] = {
+        { UINT8_MAX, 0, 0, 0 }, { 11, 49, 49, 0 }, { 10, 0, 50, 0 },
+        { 9, 49, 49, 1 }, { UINT8_MAX, 0, 0, 0 }, { 8, 51, 57, 0 },
+        { 7, 52, 58, 0 }, { 6, 51, 57, 1 }, { 5, 53, 59, 0 },
+        { 4, 54, 60, 0 }, { 3, 53, 59, 1 }, { 2, 55, 61, 0 },
+        { 1, 56, 62, 0 }, { 0, 55, 61, 1 }
+    };
+    unsigned int index = (unsigned int)wall;
+    uint8_t graphic;
+
+    if (!out_graphic || !out_mirrored || !out_rect ||
+        index >= CSB_V1_CSBWIN_VIEWPORT_WALL_COUNT ||
+        source[index].rect == UINT8_MAX) return 0;
+    graphic = pit_invisible ? source[index].invisible_graphic
+                            : source[index].normal_graphic;
+    if (graphic == 0u) return 0; /* far pit uses the already-drawn floor */
+    *out_graphic = graphic;
+    *out_mirrored = source[index].mirrored != 0u;
+    *out_rect = source[index].rect;
+    return 1;
+}
 #include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
 
 #include <stdlib.h>

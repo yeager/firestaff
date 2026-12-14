@@ -125,12 +125,12 @@ int csb_v1_csbwin_layout_0232_decode(
 int csb_v1_csbwin_layout_0232_read_graphics_dat(
     const char *graphics_dat_path, CSB_V1_CSBWinLayout0232 *out_layout);
 
-/* CSBWin::SelectPaletteForLightLevel. The caller supplies only source-owned
- * light facts: the map multiplier, saved Brightness and the two hand slots of
- * each champion (four brightest torch charges are consumed). */
+/* ReDMCSB PANEL.C F0337. The caller supplies the map's source multiplier,
+ * PARTY_INFO MagicalLightAmount and both hand-slot torch charges for all
+ * champions; the five brightest torches contribute to the selected row. */
 int csb_v1_csbwin_layout_0232_select_light_palette(
     const CSB_V1_CSBWinLayout0232 *layout, int experience_multiplier,
-    int brightness, const uint8_t torch_charges[8], uint8_t *out_palette_index);
+    int magical_light, const uint8_t torch_charges[8], uint8_t *out_palette_index);
 
 /* Rectangles use inclusive CSBWin screen coordinates. */
 int csb_v1_csbwin_layout_0232_rect_is_screen_valid(

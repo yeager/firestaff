@@ -1087,6 +1087,9 @@ static int m11_gameplay_cheat_enabled(const M11_GameViewState* state,
 static void m11_format_champion_name(const unsigned char* raw,
                                      char* out,
                                      size_t outSize);
+static void m11_format_champion_title(const unsigned char* raw,
+                                      char* out,
+                                      size_t outSize);
 static int m11_nexus_resume_from_save_path(M11_GameViewState* state,
                                            const char* savePath);
 static void m11_nexus_release_title(M11_GameViewState* state);
@@ -1310,6 +1313,7 @@ static int m11_draw_thrown_object_projectile_sprite(
 static int m11_csb_install_runtime_source_graphic(
     const M11_GameViewState *state,
     unsigned int graphic_index);
+static int m11_inventory_champion_index(const M11_GameViewState *state);
 static void m11_apply_csb_runtime_m11_mirror_receipt(
     M11_GameViewState *state,
     const CSB_V1_RuntimeM11MirrorReceipt_PC34 *receipt);
@@ -5468,10 +5472,9 @@ static int m11_csb_atari_st_palette_rgb6_from_layout(
     return 1;
 }
 
-/* CSBWin CSBCode.cpp::SelectPaletteForLightLevel reads only the two hand
- * possessions of each current champion.  Keep the data boundary strict:
- * a decoded saved-game body, a loaded original dungeon and every non-empty
- * hand record are required before this replaces the source boot palette. */
+/* ReDMCSB PANEL.C F0337 uses map difficulty, the five strongest torch hands
+ * and PARTY_INFO.MagicalLightAmount. A CSBWin body-summary tail is unrelated
+ * to that light field; the live party record is sufficient. */
 static int m11_csb_atari_st_runtime_palette_rgb6(
     const CSB_V1_BootProfile *profile, uint8_t out_rgb6[256][3])
 {
@@ -5490,8 +5493,7 @@ static int m11_csb_atari_st_runtime_palette_rgb6(
     }
     runtime = &profile->runtime;
     dungeon = runtime->dungeon_handle;
-    if (!runtime->csbwin_body_runtime_summary_valid ||
-        !runtime->party_state_valid || !dungeon ||
+    if (!runtime->party_state_valid || !dungeon ||
         runtime->current_level < 0 || runtime->current_level >= dungeon->level_count ||
         runtime->party_state.ChampionCount < 0 ||
         runtime->party_state.ChampionCount > CSB_V1_MAX_CHAMPIONS ||
@@ -5537,7 +5539,7 @@ static int m11_csb_atari_st_runtime_palette_rgb6(
     if (!csb_v1_csbwin_layout_0232_select_light_palette(
             &layout,
             dungeon->map_experience_multiplier[runtime->current_level],
-            runtime->csbwin_character_tail_brightness, torch_charges,
+            runtime->party_state.MagicalLightAmount, torch_charges,
             &palette_index)) {
         return 0;
     }
@@ -5585,6 +5587,60 @@ static int m11_csb_csbwin_hud_source_resolver(
     *out_pixels = asset->pixels;
     *out_width = (int)asset->width;
     *out_height = (int)asset->height;
+    return 1;
+}
+
+/* ReDMCSB PANEL.C F0354 copies M516_CHAMPIONS[].Portrait opaquely to the
+ * champion status box at x=ordinal*69+7, y=0 (32x29 pixels). The live Atari
+ * runtime retains that portrait as its C026 atlas index, so use the admitted
+ * GRAPHICS.DAT crop which supplied the original champion portrait. */
+static int m11_csb_draw_atari_st_inventory_champion_portrait(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    unsigned char *framebuffer)
+{
+    const M11_AssetSlot *portraits;
+    const uint8_t *portrait_pixels = NULL;
+    const struct ChampionState_Compat *champion;
+    int portrait_width = 0;
+    int portrait_height = 0;
+    int champion_index;
+    int portrait_index;
+    int src_x;
+    int src_y;
+
+    if (!state || !profile || state->csbBootProfile != profile || !framebuffer ||
+        !state->inventoryPanelActive) {
+        return 0;
+    }
+    champion_index = m11_inventory_champion_index(state);
+    if (champion_index < 0 || champion_index >= state->world.party.championCount ||
+        champion_index >= CHAMPION_MAX_PARTY) {
+        return 0;
+    }
+    champion = &state->world.party.champions[champion_index];
+    portrait_index = champion->portraitIndex;
+    if (!champion->present || champion->hp.current == 0u ||
+        portrait_index < 0 || portrait_index >= 24) {
+        return 0;
+    }
+    if (!m11_csb_csbwin_hud_source_resolver(
+            state, 26u, &portrait_pixels, &portrait_width,
+            &portrait_height)) {
+        return 0;
+    }
+    portraits = M11_AssetLoader_Load(&state->assetLoader, 26u);
+    src_x = (portrait_index & 7) * 32;
+    src_y = (portrait_index >> 3) * 29;
+    if (!portraits || !portraits->loaded || !portraits->pixels ||
+        portraits->pixels != portrait_pixels || portrait_width < 256 ||
+        portrait_height < 87 || portraits->width < 256u ||
+        portraits->height < 87u || src_x + 32 > portrait_width ||
+        src_y + 29 > portrait_height) {
+        return 0;
+    }
+    M11_AssetLoader_BlitRegion(portraits, src_x, src_y, 32, 29,
+                               framebuffer, 320, 200,
+                               champion_index * 69 + 7, 0, -1);
     return 1;
 }
 
@@ -5898,6 +5954,58 @@ static int m11_csb_draw_csbwin_inventory_life_forces(
     return 1;
 }
 
+/* ReDMCSB CHAMDRAW.C F0292 prints each living champion's name in the C232
+ * top status strip. The inventory champion instead gets name and title at
+ * viewport (3,7), with the original punctuation-sensitive title gap. */
+static int m11_csb_draw_atari_st_champion_identity(
+    const M11_GameViewState *state, uint8_t *pixels)
+{
+    int index;
+
+    if (!state || !pixels || !state->originalFontAvailable ||
+        !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) !=
+            M11_FONT_GRAPHIC_INDEX_LEGACY) {
+        return 0;
+    }
+    for (index = 0; index < state->world.party.championCount && index < 4;
+         ++index) {
+        const struct ChampionState_Compat *champion =
+            &state->world.party.champions[index];
+        char name[CHAMPION_NAME_TEXT_CAPACITY];
+        const uint8_t color = index == state->world.party.activeChampionIndex
+            ? 9u : 13u;
+
+        if (!champion->present || champion->hp.current == 0u) continue;
+        m11_format_champion_name(champion->name, name, sizeof(name));
+        if (state->inventoryPanelActive &&
+            index == state->world.party.activeChampionIndex) {
+            char title[CHAMPION_TITLE_TEXT_CAPACITY];
+            int title_x;
+
+            m11_format_champion_title(champion->title, title, sizeof(title));
+            M11_Font_DrawString(&state->originalFont, pixels, 320, 200,
+                                48 + 3, 33 + 3, name, color, 12, 1);
+            title_x = 48 + 3 + (int)(6u * strlen(name));
+            if (title[0] && title[0] != ',' && title[0] != ';' &&
+                title[0] != '-') {
+                title_x += 6;
+            }
+            if (title[0]) {
+                M11_Font_DrawString(&state->originalFont, pixels, 320, 200,
+                                    title_x, 33 + 3, title, color, 12, 1);
+            }
+        } else {
+            const int x = index * 69;
+
+            m11_fill_rect(pixels, 320, 200, x, 0, 43, 7, 1u);
+            M11_Font_DrawString(&state->originalFont, pixels, 320, 200,
+                                x + 1, 1, name, color, 1, 1);
+        }
+    }
+    return 1;
+}
+
 /* The Atari/CSBWin startup route has no PC34 C017/C040 terminal page.  Its
  * real runtime HUD owner is instead the C232 coordinate record plus the
  * source graphics it references.  Present that complete, atomic layer after
@@ -6132,30 +6240,11 @@ done:
 /* CSBWin Viewport.cpp StdDrawF3..F0Pit selects these source graphic records
  * and Data.h FloorPitRect[12] directly.  No PC34 material enters this path. */
 static int m11_csb_atari_st_pit_material(
-    CSB_V1_CSBWinViewportWall wall, int pit_open,
+    CSB_V1_CSBWinViewportWall wall, int pit_invisible,
     uint16_t *out_graphic, int *out_mirrored, uint8_t *out_rect)
 {
-    static const struct {
-        uint8_t rect, closed_graphic, open_graphic, mirrored;
-    } source[CSB_V1_CSBWIN_VIEWPORT_WALL_COUNT] = {
-        { UINT8_MAX, 0, 0, 0 }, { 11, 49, 49, 0 }, { 10, 0, 50, 0 },
-        { 9, 49, 49, 1 }, { UINT8_MAX, 0, 0, 0 }, { 8, 51, 57, 0 },
-        { 7, 52, 58, 0 }, { 6, 51, 57, 1 }, { 5, 53, 59, 0 },
-        { 4, 54, 60, 0 }, { 3, 53, 59, 1 }, { 2, 55, 61, 0 },
-        { 1, 56, 62, 0 }, { 0, 55, 61, 1 }
-    };
-    unsigned int index = (unsigned int)wall;
-    uint8_t graphic;
-
-    if (!out_graphic || !out_mirrored || !out_rect ||
-        index >= CSB_V1_CSBWIN_VIEWPORT_WALL_COUNT ||
-        source[index].rect == UINT8_MAX) return 0;
-    graphic = pit_open ? source[index].open_graphic : source[index].closed_graphic;
-    if (graphic == 0u) return 0; /* closed far pit is the already-drawn floor */
-    *out_graphic = graphic;
-    *out_mirrored = source[index].mirrored != 0u;
-    *out_rect = source[index].rect;
-    return 1;
+    return csb_v1_csbwin_atari_floor_pit_material(
+        wall, pit_invisible, out_graphic, out_mirrored, out_rect);
 }
 
 /* CSBWin Codea59a.cpp:356-370 classifies a raw roomSTAIRS cell from its
@@ -8473,7 +8562,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
             int mirrored;
 
             if (m11_csb_atari_st_pit_material(
-                    draw->wall, (raw_square & 0x08) != 0,
+                    draw->wall, (raw_square & 0x04) != 0,
                     &graphic, &mirrored, &rect) &&
                 !m11_csb_blit_atari_st_viewport_graphic(
                     state, graphic, mirrored, &layout.floor_pit_rectangles[rect],
@@ -8906,6 +8995,158 @@ static int m11_csb_present_atari_st_entrance_micro_viewport(
         }
     }
     return result;
+}
+
+/* ReDMCSB ENTRANCE.C F0439/F0807 MEDIA748 builds the Atari wait page from
+ * C004, the F0797/F0128 aperture, and C002/C003 in C430/C431. The Atari ST
+ * ANIM.C path has no PC34 startup asset session, so retain that source route
+ * directly from the selected GRAPHICS.DAT. */
+static int m11_csb_present_atari_st_entrance(
+    M11_GameViewState *state, unsigned char *framebuffer,
+    int framebuffer_width, int framebuffer_height)
+{
+    static const uint16_t atari_entrance_palette_rgb3[16] = {
+        0x000u, 0x333u, 0x444u, 0x420u, 0x654u, 0x210u, 0x040u, 0x050u,
+        0x432u, 0x700u, 0x543u, 0x321u, 0x222u, 0x555u, 0x310u, 0x777u
+    };
+    const CSB_V1_BootProfile *profile;
+    CSB_V1_StartupGraphicDecodeReceipt_PC34 background_receipt;
+    CSB_V1_StartupGraphicDecodeReceipt_PC34 left_receipt;
+    CSB_V1_StartupGraphicDecodeReceipt_PC34 right_receipt;
+    unsigned char *background = NULL;
+    unsigned char *left = NULL;
+    unsigned char *right = NULL;
+    int owns_decoded_assets = 0;
+    int background_width = 0, background_height = 0;
+    int left_width = 0, left_height = 0;
+    int right_width = 0, right_height = 0;
+    uint8_t rgb6[256][3];
+    int color;
+    int step;
+    int ok = 0;
+
+    if (!state || !framebuffer || framebuffer_width < 320 ||
+        framebuffer_height < 200 || !state->csbBootProfile) return 0;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    if ((profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
+         profile->variant_id != CSB_V1_VARIANT_ST21_EN) ||
+        !profile->graphics_verified || !profile->graphics_path[0]) return 0;
+    {
+        const M11_AssetSlot *background_slot = M11_AssetLoader_Load(
+            &state->assetLoader, 4u);
+        const M11_AssetSlot *left_slot = M11_AssetLoader_Load(
+            &state->assetLoader, 2u);
+        const M11_AssetSlot *right_slot = M11_AssetLoader_Load(
+            &state->assetLoader, 3u);
+        if (background_slot && background_slot->loaded &&
+            background_slot->width == 320u && background_slot->height == 200u &&
+            background_slot->pixels && left_slot && left_slot->loaded &&
+            left_slot->width == 128u && left_slot->height == 161u &&
+            left_slot->pixels && right_slot && right_slot->loaded &&
+            right_slot->width == 128u && right_slot->height == 161u &&
+            right_slot->pixels) {
+            background = background_slot->pixels;
+            background_width = background_slot->width;
+            background_height = background_slot->height;
+            left = left_slot->pixels;
+            left_width = left_slot->width;
+            left_height = left_slot->height;
+            right = right_slot->pixels;
+            right_width = right_slot->width;
+            right_height = right_slot->height;
+        } else {
+            memset(&background_receipt, 0, sizeof(background_receipt));
+            memset(&left_receipt, 0, sizeof(left_receipt));
+            memset(&right_receipt, 0, sizeof(right_receipt));
+            if (!csb_v1_boot_decode_atari_st_graphics_dat_asset_pc34(
+                    profile->graphics_path, 4u, &background,
+                    &background_width, &background_height,
+                    &background_receipt) || !background_receipt.valid ||
+                background_width != 320 || background_height != 200 ||
+                !csb_v1_boot_decode_atari_st_graphics_dat_asset_pc34(
+                    profile->graphics_path, 2u, &left, &left_width,
+                    &left_height, &left_receipt) || !left_receipt.valid ||
+                !csb_v1_boot_decode_atari_st_graphics_dat_asset_pc34(
+                    profile->graphics_path, 3u, &right, &right_width,
+                    &right_height, &right_receipt) || !right_receipt.valid ||
+                left_width != 128 || left_height != 161 ||
+                right_width != 128 || right_height != 161) {
+                owns_decoded_assets = 1;
+                goto done;
+            }
+            owns_decoded_assets = 1;
+        }
+    }
+
+    /* ReDMCSB DATA.C G0020's Atari ST palette is documented beside the
+     * shared RGB palette. Its 3-bit hardware channels expand to RGB6. */
+    for (color = 0; color < 256; ++color) {
+        const uint16_t source = atari_entrance_palette_rgb3[color & 15];
+        rgb6[color][0] = (uint8_t)(((source >> 8) & 7u) * 9u);
+        rgb6[color][1] = (uint8_t)(((source >> 4) & 7u) * 9u);
+        rgb6[color][2] = (uint8_t)((source & 7u) * 9u);
+    }
+    if (M11_Render_SetIndexedPaletteRgb6(rgb6) != M11_RENDER_OK) goto done;
+
+    memset(framebuffer, 0,
+           (size_t)framebuffer_width * (size_t)framebuffer_height);
+    for (int row = 0; row < 200; ++row) {
+        memcpy(framebuffer + (size_t)row * (size_t)framebuffer_width,
+               background + (size_t)row * 320u, 320u);
+    }
+    /* Decoded buffers are owned here and copied into the cache once. When the
+     * cache supplied these pointers, reinstalling would free them before the
+     * door crops below read them. */
+    if (owns_decoded_assets &&
+        (!M11_AssetLoader_InstallDecodedPixels(
+             &state->assetLoader, 4u, background,
+             (unsigned short)background_width,
+             (unsigned short)background_height) ||
+         !M11_AssetLoader_InstallDecodedPixels(
+             &state->assetLoader, 2u, left, (unsigned short)left_width,
+             (unsigned short)left_height) ||
+         !M11_AssetLoader_InstallDecodedPixels(
+             &state->assetLoader, 3u, right, (unsigned short)right_width,
+             (unsigned short)right_height))) goto done;
+    if (!m11_csb_present_atari_st_entrance_micro_viewport(
+            state, framebuffer, framebuffer_width, framebuffer_height)) {
+        goto done;
+    }
+    step = state->csbState.startup_entrance_opening_active
+        ? state->csbState.startup_entrance_opening_step : 0;
+    if (step < 0) step = 0;
+    if (step > 64) step = 64;
+    {
+        /* ReDMCSB DATA.C maps the closed source doors into C430/C431 at
+         * x=0..104 and x=105..231. F0438 shrinks each aperture by two
+         * pixels per rendered step, revealing the source image edges. */
+        const int offset = step * 2;
+        const int left_visible = 105 - offset;
+        const int right_visible = 127 - offset;
+        if (left_visible > 0) {
+            for (int row = 0; row < 161; ++row) {
+                memcpy(framebuffer + (size_t)(30 + row) * framebuffer_width,
+                       left + (size_t)row * left_width + offset,
+                       (size_t)left_visible);
+            }
+        }
+        if (right_visible > 0) {
+            for (int row = 0; row < 161; ++row) {
+                memcpy(framebuffer + (size_t)(30 + row) * framebuffer_width +
+                           (size_t)(105 + offset),
+                       right + (size_t)row * right_width,
+                       (size_t)right_visible);
+            }
+        }
+    }
+    ok = 1;
+done:
+    if (owns_decoded_assets) {
+        free(background);
+        free(left);
+        free(right);
+    }
+    return ok;
 }
 
 static int m11_csb_viewport_floor_ornament_ordinal(
@@ -9360,6 +9601,9 @@ static int m11_csb_present_atari_st_runtime_champion_panel(
     }
     m11_draw_v1_champion_icons(party_state, candidate, 320, 200);
     m11_draw_party_panel(party_state, candidate, 320, 200);
+    (void)m11_csb_draw_atari_st_inventory_champion_portrait(
+        state, (const CSB_V1_BootProfile *)state->csbBootProfile, candidate);
+    (void)m11_csb_draw_atari_st_champion_identity(party_state, candidate);
     /* ReDMCSB F0292 establishes boxes/names/hand slots before its F0287
      * bar pass. The shared panel painter can clear those pixels while
      * updating a champion, so repaint the source Atari bars last. */
@@ -11468,10 +11712,18 @@ static int m11_csb_complete_atari_st_runtime_handoff(M11_GameViewState *state)
         !profile->runtime.dungeon_handle) {
         return 0;
     }
+    /* ReDMCSB STARTUP2.C enters F0441 after ANIM.C returns from FTLCODE.
+     * Keep the Atari startup owner active while the original entrance page
+     * waits for the player's C200/Enter Dungeon command. */
     profile->runtime.state = CSB_STATE_GAME;
     state->csbState.startup_title_active = 0;
-    state->csbState.startup_entrance_active = 0;
-    state->csbState.startup_entrance_dismissed = 1;
+    state->csbState.startup_entrance_active = 1;
+    state->csbState.startup_entrance_dismissed = 0;
+    state->csbState.startup_entrance_opening_active = 0;
+    state->csbState.startup_entrance_opening_step = 0;
+    state->csbState.startup_entrance_source_step =
+        csb_v1_startup_entrance_wait_stage_pc34();
+    state->csbState.startup_entrance_frame = 0;
     state->csbAtariStRuntimeHandoffComplete = 1;
     m11_sync_csb_state_from_boot_profile(state, profile);
     /* ReDMCSB ANIM.C main lines 2100-2130 finishes its palette curtain and
@@ -14335,10 +14587,24 @@ int M11_GameView_GetPresentationSpecialPalette(const M11_GameViewState* state)
 {
     CSB_V1_BootStartupHostViewReceipt_PC34 host_view;
 
-    if (!state || !state->active ||
-        !m11_csb_startup_package_identity_current(state)) {
+    if (!state || !state->active) {
         return -1;
     }
+    /* Atari ST ANIM.C/ENTRANCE.C and the live F0128 renderer install palettes
+     * from the source ST media. A PC3.4 startup receipt may still carry a
+     * CSB special-palette id; presenting that indexed page through VGA palette
+     * 4..7 replaces the ST colors (notably turning the entrance viewport blue).
+     * Keep ST's already-installed indexed palette authoritative. */
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbBootProfile) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+            return -1;
+        }
+    }
+    if (!m11_csb_startup_package_identity_current(state)) return -1;
     /* ReDMCSB ENTRANCE.C F0807 presents F31's verified C004 page after
      * CHTWE/CHTWJ, outside TITLE.C's PC host-view sequence.  Its F31 DAC
      * palette is installed by the draw path from SWITCHTW's source receipt;
@@ -39095,6 +39361,40 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             (void)m11_csb_complete_atari_st_runtime_handoff(state);
             return M11_GAME_INPUT_REDRAW;
         }
+        if ((csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+             csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+            state->csbState.startup_entrance_active) {
+            if (state->csbState.startup_entrance_opening_active) {
+                if (state->csbState.startup_entrance_opening_step == 0 &&
+                    state->csbState.startup_entrance_opening_delay_ticks > 0) {
+                    /* ReDMCSB ENTRANCE.C F0442 plays the switch sound and
+                     * calls F0022_MAIN_Delay(20) before F0438 composes the
+                     * first moving-door frame. */
+                    --state->csbState.startup_entrance_opening_delay_ticks;
+                    if (state->csbState.startup_entrance_opening_delay_ticks ==
+                        0) {
+                        state->csbState.startup_entrance_opening_step = 1;
+                    }
+                } else {
+                    int elapsed =
+                        state->csbState.startup_entrance_opening_delay_ticks +
+                        20;
+                    while (elapsed >= 40 &&
+                           state->csbState.startup_entrance_opening_step < 64) {
+                        elapsed -= 40;
+                        ++state->csbState.startup_entrance_opening_step;
+                    }
+                    state->csbState.startup_entrance_opening_delay_ticks =
+                        elapsed;
+                }
+                if (state->csbState.startup_entrance_opening_step >= 64) {
+                    state->csbState.startup_entrance_opening_active = 0;
+                    state->csbState.startup_entrance_active = 0;
+                    state->csbState.startup_entrance_dismissed = 1;
+                }
+            }
+            return M11_GAME_INPUT_REDRAW;
+        }
     if ((m11_csb_is_amiga_a31_profile(csb_profile) ||
          m11_csb_is_amiga_a35m_profile(csb_profile)) &&
         state->csbState.startup_title_active &&
@@ -44570,6 +44870,26 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             return m11_csb_complete_atari_st_runtime_handoff(state)
                 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
+        if (csb_profile &&
+            (csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+             csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+            state->csbState.startup_entrance_active) {
+            /* The Atari media uses the same G0445 Enter Dungeon zone as the
+             * verified ST entrance surface. Its Resume choice is inert until
+             * an Atari MINI.DAT loader is bound; never misroute it into the
+             * generic new-game path. */
+            if (input == M12_MENU_INPUT_ACCEPT ||
+                input == M12_MENU_INPUT_ACTION) {
+                m11_audio_emit_source_sound_with_volume(
+                    state, CSB_V1_SOUND_SWITCH, 127, M11_AUDIO_MARKER_NONE);
+                state->csbState.startup_entrance_opening_active = 1;
+                state->csbState.startup_entrance_opening_step = 0;
+                state->csbState.startup_entrance_opening_delay_ticks =
+                    csb_v1_startup_entrance_pre_open_delay_ticks_pc34();
+                return M11_GAME_INPUT_REDRAW;
+            }
+            return M11_GAME_INPUT_IGNORED;
+        }
         /* ENTRANCE.C F0442 owns all input while its C005 page is visible.
          * The native Amiga route has no PC34 capture session, so consume the
          * dismissal here instead of allowing C080/C083 live commands behind
@@ -48241,6 +48561,26 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         const CSB_V1_BootProfile *csb_profile =
             (const CSB_V1_BootProfile *)state->csbBootProfile;
         CSB_V1_BootStartupHostInputDispatchReceipt_PC34 dispatch_receipt;
+        if (csb_profile &&
+            (csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+             csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+            state->csbState.startup_entrance_active) {
+            if (!state->csbState.startup_entrance_opening_active &&
+                (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
+                x >= 244 && x <= 298 && y >= 45 && y <= 58) {
+                /* ReDMCSB COMMAND.C G0445 maps C200 to 244..298/45..58.
+                 * The Atari Resume row stays inert without an admitted
+                 * original MINI.DAT loader. */
+                m11_audio_emit_source_sound_with_volume(
+                    state, CSB_V1_SOUND_SWITCH, 127, M11_AUDIO_MARKER_NONE);
+                state->csbState.startup_entrance_opening_active = 1;
+                state->csbState.startup_entrance_opening_step = 0;
+                state->csbState.startup_entrance_opening_delay_ticks =
+                    csb_v1_startup_entrance_pre_open_delay_ticks_pc34();
+                return M11_GAME_INPUT_REDRAW;
+            }
+            return M11_GAME_INPUT_IGNORED;
+        }
         if (m11_csb_is_amiga_profile(csb_profile) &&
             state->csbState.startup_entrance_credits_active) {
             if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
@@ -88345,6 +88685,24 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         }
         if (m11_csb_present_amiga_entrance(csb_state, framebuffer,
                                            framebufferWidth, framebufferHeight)) {
+            m11_draw_ra_overlay(state, framebuffer, framebufferWidth,
+                                framebufferHeight);
+            g_drawState = NULL;
+            g_activeOriginalFont = NULL;
+            g_m11_font_scale_override = 0;
+            return;
+        }
+        if (state->csbState.startup_entrance_active &&
+            !state->csbState.startup_title_active) {
+            if (!m11_csb_present_atari_st_entrance(
+                    csb_state, framebuffer, framebufferWidth,
+                    framebufferHeight)) {
+                /* Keep a broken/missing Atari entrance asset from falling
+                 * through into the live dungeon compositor. */
+                memset(framebuffer, 0,
+                       (size_t)framebufferWidth *
+                           (size_t)framebufferHeight);
+            }
             m11_draw_ra_overlay(state, framebuffer, framebufferWidth,
                                 framebufferHeight);
             g_drawState = NULL;

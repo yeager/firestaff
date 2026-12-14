@@ -41,6 +41,14 @@ typedef enum {
     CSB_V1_CSBWIN_VIEWPORT_WALL_COUNT
 } CSB_V1_CSBWinViewportWall;
 
+/* ReDMCSB DUNVIEW.C F0119/F0121/F0124: Atari floor pits choose the normal
+ * or invisible native graphic from SquareAspect[M554]'s 0x04 flag. 0x08 is
+ * PIT_OPEN and only controls whether a pit is drawn. The rectangle index is
+ * the matching Data.h FloorPitRect entry. */
+int csb_v1_csbwin_atari_floor_pit_material(
+    CSB_V1_CSBWinViewportWall wall, int pit_invisible,
+    uint16_t *out_graphic, int *out_mirrored, uint8_t *out_rect);
+
 /* CSBWin CSBCode.cpp:10245 expands GRAPHICS.DAT item 0x22e directly to
  * Data::Byte7248 + 2. Data.h places wallRectangles[0] at source address
  * Byte3074. These entries are byte-coordinate RectPos records consumed by
