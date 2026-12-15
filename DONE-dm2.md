@@ -1,3 +1,8 @@
+- 2026-12-15: FM Towns native squad commands now supply their own raw and
+  decoded HUD evidence. Formation icons no longer count as CHAMPIONS
+  portraits during frame admission. The original-media M11 test passes
+  through startup, viewport, status bars and map transitions.
+
 - 2026-12-15: DOS champion portraits select and close the source status
   pane. The dungeon input route excludes the conditional return rectangle
   that previously masked portrait and hand clicks. The original-media M11

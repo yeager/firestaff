@@ -7,6 +7,9 @@
 
 ## User-facing changes
 
+- `DM2 FM Towns`: Restore dungeon presentation when the native squad HUD
+  contains formation icons and the selected status pane.
+
 - DM2 DOS: route the active champion’s turn buttons to their individual facing.
 
 - `DM2 DOS`: Restore source door material admission and physical button input. Verify the pressed and released images with original English and French media.

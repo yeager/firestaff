@@ -18480,7 +18480,49 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
             dm2_v1_viewport_hud_core_graphic_index(
                 DM2_V1_VIEWPORT_GFX_HUD_CORE_PORTRAIT_PANEL));
     }
-    if (viewport.asset_hud_portrait_drawn_count > 0) {
+    if (rt->boot && rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
+        hud_material_plan_consumed) {
+        /* SKWIN/SkWinCore.cpp:7594 DRAW_SQUAD_SPELL_AND_LEADER_ICON
+         * is part of the native squad drawing pass. Formation fills, icons,
+         * figures and the selected status pane are counted in
+         * asset_hud_portrait_drawn_count, but they are not CHAMPIONS
+         * portraits. Validate the actual consumed native command family. */
+        for (int i = 0; i < hud_material_plan.command_count; ++i) {
+            const DM2_V1_GdatHudM11Command *command =
+                &hud_material_plan.commands[i];
+            if (command->kind ==
+                DM2_V1_GDAT_HUD_M11_COMMAND_FMTOWNS_SQUAD_FILL) {
+                /* The source draws this rectangle using its palette and
+                 * RAW4 placement, without a GDAT image. */
+                if (!command->destination_table_hash ||
+                    command->destination.w <= 0 ||
+                    command->destination.h <= 0)
+                    viewport_gdat_evidence_complete = 0;
+                continue;
+            }
+            if (!command->material_source_bytes ||
+                command->material_source_byte_count != command->raw_byte_count ||
+                !command->pixels || !command->material_receipt_hash ||
+                command->raw_hash != dm2_runtime_viewport_evidence_hash_bytes(
+                    command->material_source_bytes, command->material_source_byte_count) ||
+                command->decoded_hash != dm2_v1_gdat_hud_m11_command_pixel_hash(command)) {
+                viewport_gdat_evidence_complete = 0;
+                continue;
+            }
+            if (dm2_runtime_claim_viewport_asset_evidence(
+                    command->viewport_gdat_index) == 1) {
+                g_dm2_frame_ownership.viewport_raw_gdat_hash =
+                    g_dm2_frame_ownership.viewport_raw_gdat_hash * 33u + command->raw_hash;
+                g_dm2_frame_ownership.viewport_raw_gdat_byte_count += command->raw_byte_count;
+                g_dm2_frame_ownership.viewport_decoded_gdat_hash =
+                    g_dm2_frame_ownership.viewport_decoded_gdat_hash * 33u + command->decoded_hash;
+                g_dm2_frame_ownership.viewport_decoded_gdat_pixel_count +=
+                    (uint32_t)command->width * (uint32_t)command->height;
+                ++g_dm2_frame_ownership.viewport_raw_gdat_asset_count;
+                ++g_dm2_frame_ownership.viewport_decoded_gdat_asset_count;
+            }
+        }
+    } else if (viewport.asset_hud_portrait_drawn_count > 0) {
         int portrait_count = 0;
         for (int i = 0; i < viewport.hud_party.champion_count && i < 4; ++i) {
             const DM2_V1_HudChampionState *hero = &viewport.hud_party.champions[i];

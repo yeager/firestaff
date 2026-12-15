@@ -1,3 +1,7 @@
+2026-12-15 FM Towns: Native squad HUD commands now admit the original
+viewport frame. The original-media M11 regression passes. Continue with
+full inventory interaction and physical presentation verification.
+
 2026-12-15 DOS champion facing: the active right panel now routes its
 turn buttons ahead of overlapping squad-hand rectangles. English DOS
 original-media input checks both turns and preserves party facing. English

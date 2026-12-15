@@ -1678,9 +1678,6 @@ int main(void)
                 for (int slot = 0; slot < live_party.champion_count; ++slot) {
                     const DM2_V1_HudChampionState *hero =
                         &live_party.champions[slot];
-                    const uint8_t percentages[3] = {
-                        hero->hp_pct, hero->stamina_pct, hero->mana_pct
-                    };
                     if (!hero->occupied) continue;
                     if (!hero->state_source_bound ||
                         !hero->stat_bar_color_source_bound ||
@@ -1692,33 +1689,35 @@ int main(void)
                     for (int stat = 0; stat < 3; ++stat) {
                         const DM2_V1_InterfaceRect *source_bar =
                             &source_layout.status[slot][stat];
-                        int x = source_bar->x / 2;
-                        int y = source_bar->y / 2;
-                        int height = source_bar->h / 2;
-                        int fill_height =
-                            (height * percentages[stat]) / 100;
-                        uint8_t expected = fill_height > 0
-                            ? source_palette.palette16[hero->stat_bar_color]
-                            : source_palette.palette16[0];
-                        if (source_bar->x < 0 || source_bar->y < 0 ||
-                            source_bar->w <= 0 || source_bar->h <= 0 ||
-                            x < 0 || y < 0 || x >= M11_FB_WIDTH ||
-                            y >= M11_FB_HEIGHT ||
-                            framebuffer[y * M11_FB_WIDTH + x] != expected) {
-                            fprintf(stderr,
-                                "  Towns live stat bar mismatch slot=%d stat=%d pct=%u color=%u at=%d,%d actual=%u expected=%u rect=%d,%d,%d,%d layout-mask=%02x\n",
-                                slot, stat, percentages[stat],
-                                hero->stat_bar_color, x, y,
-                                (unsigned int)(x >= 0 && x < M11_FB_WIDTH &&
-                                    y >= 0 && y < M11_FB_HEIGHT
-                                        ? framebuffer[y * M11_FB_WIDTH + x]
-                                        : 0xffu),
-                                (unsigned int)expected,
-                                source_bar->x, source_bar->y,
-                                source_bar->w, source_bar->h,
-                                source_layout.status_valid_mask[slot]);
+                        DM2_V1_InterfaceRect full, fill;
+                        unsigned scale = hero->stat_scale[stat];
+                        int height = (int)((unsigned)source_bar->h * scale / 10000u);
+                        uint16_t rect_id = (uint16_t)(193 + slot + stat * 4);
+                        memset(&fill, 0, sizeof(fill));
+                        /* SCALE_RECT uses the source anchor and a 10000-unit
+                         * scale. The full bar's top pixel can be black. */
+                        if (!hero->stat_scale_source_bound || scale > 10000u ||
+                            !dm2_v1_boot_query_blit_rect_for_dimensions(
+                                profile, rect_id, source_bar->w, source_bar->h, &full) ||
+                            (scale && !dm2_v1_boot_query_blit_rect_for_dimensions(
+                                profile, rect_id, source_bar->w,
+                                height ? height : 1, &fill)) ||
+                            full.x < 0 || full.y < 0 ||
+                            full.x + full.w > M11_FB_WIDTH ||
+                            full.y + full.h > M11_FB_HEIGHT) {
                             authentic_bars_visible = 0;
                             break;
+                        }
+                        for (int by = full.y; by < full.y + full.h; ++by) {
+                            for (int bx = full.x; bx < full.x + full.w; ++bx) {
+                                int filled = scale && bx >= fill.x &&
+                                    bx < fill.x + fill.w && by >= fill.y &&
+                                    by < fill.y + fill.h;
+                                uint8_t expected = source_palette.palette16[
+                                    filled ? hero->stat_bar_color : 0];
+                                if (framebuffer[by * M11_FB_WIDTH + bx] != expected)
+                                    authentic_bars_visible = 0;
+                            }
                         }
                     }
                 }
