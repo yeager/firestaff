@@ -12228,7 +12228,7 @@ static uint16_t dm2_v1_skproject_ladder_record_word(
 /* DOS dm2byh.cpp:1982, SPX v4 skdungn.cpp:202 and SPX v5 skgdtqdb.cpp:1647
    share this four-cardinal record query. DOS accepts SimpleTextExtUsage 7;
    both SPX versions also accept usage 6. */
-int dm2_v1_skproject_find_ladder_around_source(
+int dm2_v1_skproject_find_ladder_around_with_roots(
     const struct DM2_V1_DungeonData *dungeon,
     const struct DM2_V1_RecordPoolSet *record_pools,
     const struct DM2_V1_AssetLoader *asset_loader,
@@ -12237,6 +12237,7 @@ int dm2_v1_skproject_find_ladder_around_source(
     int y,
     int isupper,
     DM2_V1_SkprojectLadderSourceVersion source_version,
+    DM2_V1_LadderRootQuery root_query, void *root_context,
     DM2_V1_SkprojectFindLadderSourceReceipt *out_receipt)
 {
     static const int dx[4] = {0, 1, 0, -1};
@@ -12283,7 +12284,8 @@ int dm2_v1_skproject_find_ladder_around_source(
             hash = dm2_v1_skproject_ladder_hash_step(hash, 0xffffu);
             continue;
         }
-        first = dm2_v1_dungeon_get_first_thing(dungeon, level, sx, sy);
+        first = root_query ? root_query(root_context, level, sx, sy) :
+            dm2_v1_dungeon_get_first_thing(dungeon, level, sx, sy);
         if (first < 0 || first == (int)DM2_THING_END_MARKER ||
             first == (int)DM2_THING_NULL_MARKER) {
             hash = dm2_v1_skproject_ladder_hash_step(hash, 0xfffeu);
@@ -12380,6 +12382,19 @@ found_ladder:
     receipt.search_hash = hash ? hash : 1u;
     if (out_receipt) *out_receipt = receipt;
     return receipt.direction;
+}
+
+int dm2_v1_skproject_find_ladder_around_source(
+    const struct DM2_V1_DungeonData *dungeon,
+    const struct DM2_V1_RecordPoolSet *record_pools,
+    const struct DM2_V1_AssetLoader *asset_loader,
+    int level, int x, int y, int isupper,
+    DM2_V1_SkprojectLadderSourceVersion source_version,
+    DM2_V1_SkprojectFindLadderSourceReceipt *out_receipt)
+{
+    return dm2_v1_skproject_find_ladder_around_with_roots(
+        dungeon, record_pools, asset_loader, level, x, y, isupper,
+        source_version, NULL, NULL, out_receipt);
 }
 
 /* SKULLWIN/c_querydb.cpp:1828 DM2_GET_PLAYER_AT_POSITION — returns the

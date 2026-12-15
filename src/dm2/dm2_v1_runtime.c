@@ -26520,32 +26520,77 @@ static int dm2_runtime_set_minion_destination(
     return 1;
 }
 
-/* SKW_29ee_18eb and SKW_19f0_124b (DOS dm2byb.cpp:1092,
- * dm2bye.cpp:1557) resolve a second level when the current scout
- * destination is clicked again. Stairs and open pits use the live tile
- * byte, including after loading a save. Other tile classes retain the
- * ordinary click path until their ladder rules are admitted. */
-static int dm2_runtime_scout_vertical_destination(DM2_V1_RuntimeState *rt,
-    const DM2_V1_RuntimeMagicMapCell *cell, int *out_map, int *out_x, int *out_y)
+/* SKW_FIND_LADDAR_AROUND must follow the committed map's ground
+ * links after a resume. The mounted dungeon owns them for a new game. */
+static int dm2_runtime_scout_ladder_root(void *context, int map, int x, int y)
 {
-    const DM2_V1_DungeonData *dungeon;
+    const DM2_V1_SksaveMapOwner *owner = context;
+    uint16_t root;
+    return dm2_v1_sksave_map_owner_tile_record_link(owner, map, x, y, &root)
+        ? (int)root : (int)DM2_THING_END_MARKER;
+}
+
+static int dm2_runtime_scout_tile(DM2_V1_RuntimeState *rt,
+                                  int map, int x, int y)
+{
+    const DM2_V1_DungeonData *dungeon = rt->boot->dungeon_data;
+    const DM2_V1_GameLoadRuntimeSessionCandidate *candidate =
+        rt->boot->game_load_runtime_session_candidate;
+    if (!dungeon || map < 0 || map >= dungeon->level_count ||
+        x < 0 || y < 0 || x >= dungeon->level_widths[map] ||
+        y >= dungeon->level_heights[map]) return -1;
+    if (rt->boot->source_game_load_session_ready && candidate) {
+        const DM2_V1_SksaveMapOwner *owner = &candidate->sksave_map_owner;
+        size_t offset;
+        if (!candidate->valid || !candidate->sksave_map_owner_valid ||
+            !owner->valid || !owner->map_tiles) return -1;
+        offset = (size_t)owner->map_tile_offsets[map] +
+            (size_t)x * (size_t)dungeon->level_heights[map] + (size_t)y;
+        return offset < owner->map_tiles_size ? owner->map_tiles[offset] : -1;
+    }
+    return dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y);
+}
+
+/* SKW_29ee_18eb and SKW_19f0_124b (DOS dm2byb.cpp:1092,
+ * dm2bye.cpp:1557). Resolve the source's lower/upper marker in world
+ * coordinates. A ladder permits either direction. Without a ladder the
+ * upward fallback must land on an open pit. */
+static int dm2_runtime_scout_vertical_level(DM2_V1_RuntimeState *rt,
+    const DM2_V1_RuntimeMagicMapCell *cell, int delta,
+    int *out_map, int *out_x, int *out_y)
+{
+    const DM2_V1_DungeonData *dungeon = rt->boot->dungeon_data;
+    const DM2_V1_GameLoadRuntimeSessionCandidate *candidate =
+        rt->boot->game_load_runtime_session_candidate;
     DM2_V1_SkprojectMapDescriptor maps[DM2_V1_MAX_LEVELS];
     uint8_t cursor[DM2_V1_MAX_LEVELS + 1];
-    int delta, level, target;
+    int type = cell->tile_value >> 5, require_pit = 0;
+    int level, target;
     int16_t x, y;
     unsigned count = 0;
-    if (!rt || !rt->boot ||
-        (rt->boot->platform != DM2_PLATFORM_PC_EN &&
-         rt->boot->platform != DM2_PLATFORM_PC_FR &&
-         rt->boot->platform != DM2_PLATFORM_PC_JEWEL) ||
-        !cell || !cell->valid ||
-        ((cell->tile_value >> 5) != 3 &&
-         !((cell->tile_value >> 5) == 2 &&
-           (cell->tile_value & 0x09u) == 0x08u)) ||
-        !(dungeon = rt->boot->dungeon_data) || cell->map < 0 ||
-        cell->map >= dungeon->level_count ||
-        dungeon->level_count > DM2_V1_MAX_LEVELS) return 0;
-    delta = (cell->tile_value >> 5) == 3 && (cell->tile_value & 4u) ? -1 : 1;
+    if (type == 3) {
+        if (delta != ((cell->tile_value & 4u) ? -1 : 1)) return 0;
+    } else if (!(type == 2 && delta == 1 &&
+                 (cell->tile_value & 0x09u) == 0x08u)) {
+        const DM2_V1_SksaveMapOwner *owner = NULL;
+        DM2_V1_SkprojectFindLadderSourceReceipt ladder;
+        if (type == 0 || type == 7 || type == 4 ||
+            !(cell->tile_value & 2u)) return 0;
+        if (rt->boot->source_game_load_session_ready && candidate &&
+            candidate->valid && candidate->sksave_map_owner_valid &&
+            candidate->sksave_map_owner.valid)
+            owner = &candidate->sksave_map_owner;
+        memset(&ladder, 0, sizeof(ladder));
+        if (dm2_v1_skproject_find_ladder_around_with_roots(dungeon,
+                &rt->record_pools, dm2_v1_boot_asset_loader(rt->boot),
+                cell->map, cell->x, cell->y, delta,
+                DM2_V1_SKPROJECT_LADDER_SOURCE_DOS,
+                owner ? dm2_runtime_scout_ladder_root : NULL,
+                (void *)owner, &ladder) < 0) {
+            if (ladder.blocked_malformed_chain || delta != -1) return 0;
+            require_pit = 1;
+        }
+    }
     level = (int)dungeon->map_level_number[cell->map] + delta;
     if (level < 0 || level >= 64 ||
         !dm2_runtime_build_locate_map_descriptors(
@@ -26563,10 +26608,29 @@ static int dm2_runtime_scout_vertical_destination(DM2_V1_RuntimeState *rt,
     if (target < 0 || target == cell->map || x < 0 || y < 0 ||
         x >= dungeon->level_widths[target] || y >= dungeon->level_heights[target])
         return 0;
+    if (require_pit) {
+        int tile = dm2_runtime_scout_tile(rt, target, x, y);
+        if (tile < 0 || (tile >> 5) != 2 || (tile & 0x09) != 0x08) return 0;
+    }
     *out_map = target;
     *out_x = x;
     *out_y = y;
     return 1;
+}
+
+static int dm2_runtime_scout_vertical_destination(DM2_V1_RuntimeState *rt,
+    const DM2_V1_RuntimeMagicMapCell *cell, int *out_map, int *out_x, int *out_y)
+{
+    const DM2_V1_DungeonData *dungeon;
+    if (!rt || !rt->boot ||
+        (rt->boot->platform != DM2_PLATFORM_PC_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_FR &&
+         rt->boot->platform != DM2_PLATFORM_PC_JEWEL) ||
+        !cell || !cell->valid || !(dungeon = rt->boot->dungeon_data) ||
+        cell->map < 0 || cell->map >= dungeon->level_count ||
+        dungeon->level_count > DM2_V1_MAX_LEVELS) return 0;
+    return dm2_runtime_scout_vertical_level(rt, cell, 1, out_map, out_x, out_y) ||
+        dm2_runtime_scout_vertical_level(rt, cell, -1, out_map, out_x, out_y);
 }
 
 /* SKWIN/SkWinCore.cpp::CLICK_MAGICAL_MAP_AT: only a scout map

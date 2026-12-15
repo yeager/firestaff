@@ -281,6 +281,37 @@ static void test_four_direction_order_and_altitude(void)
           "actuator destination with the matching level delta is accepted");
 }
 
+static int test_ladder_root_override(void *context, int level, int x, int y)
+{
+    const uint16_t *root = context;
+    return level == 0 && x == 2 && y == 1 ? *root : DM2_THING_END_MARKER;
+}
+
+static void test_owned_ladder_roots(void)
+{
+    LadderFixture fixture;
+    DM2_V1_SkprojectFindLadderSourceReceipt receipt;
+    uint16_t saved_root = 0x0c01u;
+    int result;
+    init_fixture(&fixture, 0);
+    set_db3_actuator(&fixture, 1u, 1u);
+    /* No corresponding mounted root exists at the east square. */
+    result = dm2_v1_skproject_find_ladder_around_with_roots(
+        &fixture.dungeon, &fixture.pools, NULL, 0, 1, 1, 1,
+        DM2_V1_SKPROJECT_LADDER_SOURCE_DOS, test_ladder_root_override,
+        &saved_root, &receipt);
+    CHECK(result == 1 && receipt.valid && receipt.found &&
+              receipt.matched_record == saved_root,
+          "saved root ownership overrides the mounted tile links");
+    saved_root = DM2_THING_END_MARKER;
+    result = dm2_v1_skproject_find_ladder_around_with_roots(
+        &fixture.dungeon, &fixture.pools, NULL, 0, 1, 1, 1,
+        DM2_V1_SKPROJECT_LADDER_SOURCE_DOS, test_ladder_root_override,
+        &saved_root, &receipt);
+    CHECK(result == -1 && receipt.valid && !receipt.found,
+          "an empty saved root does not revive a mounted ladder");
+}
+
 static void test_null_roots_and_higher_db_stop(void)
 {
     LadderFixture fixture;
@@ -401,6 +432,7 @@ static void test_dos_and_spx_text_usage(void)
 
 int main(void)
 {
+    test_owned_ladder_roots();
     test_four_direction_order_and_altitude();
     test_null_roots_and_higher_db_stop();
     test_dos_and_spx_text_usage();

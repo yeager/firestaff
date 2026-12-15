@@ -260,17 +260,30 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
                         (dm2_v1_dungeon_get_tile_raw(dungeon, level, x + 1, y) >> 5) != 1 ||
                         !dm2_v1_sksave_map_owner_tile_record_link(&source->map_owner,
                             level, x + 1, y, &root) || root == 0xfffeu)) continue;
-                    if (scout == 4 || scout == 5) {
+                    if (scout >= 4) {
                         if (!dm2_v1_sksave_map_owner_tile_record_link(
                                 &source->map_owner, level, x, y, &root) ||
                             root != 0xfffeu) continue;
+                        if (scout == 6) {
+                            int empty = 1;
+                            const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+                            for (int d = 0; d < 4; ++d)
+                                if (!dm2_v1_sksave_map_owner_tile_record_link(
+                                        &source->map_owner, level, x + dx[d], y + dy[d], &root) ||
+                                    root != 0xfffeu) empty = 0;
+                            if (!empty) continue;
+                        }
                         for (int other = 0; other < dungeon->level_count; ++other) {
                             int tx = x + dungeon->map_offset_x[level] - dungeon->map_offset_x[other];
                             int ty = y + dungeon->map_offset_y[level] - dungeon->map_offset_y[other];
-                            if (dungeon->map_level_number[other] != dungeon->map_level_number[level] + 1 ||
+                            if (dungeon->map_level_number[other] != dungeon->map_level_number[level] + (scout == 6 ? -1 : 1) ||
                                 tx < 0 || ty < 0 || tx >= dungeon->level_widths[other] ||
                                 ty >= dungeon->level_heights[other] ||
                                 (dm2_v1_dungeon_get_tile_raw(dungeon, other, tx, ty) >> 5) != 1)
+                                continue;
+                            if (scout == 6 &&
+                                (!dm2_v1_sksave_map_owner_tile_record_link(
+                                    &source->map_owner, other, tx, ty, &root) || root != 0xfffeu))
                                 continue;
                             stair_map = other; stair_x = tx; stair_y = ty; break;
                         }
@@ -293,7 +306,7 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
         record[6] = (uint8_t)position;
         record[7] = (uint8_t)(position >> 8);
     }
-    if (scout == 4 || scout == 5) {
+    if (scout >= 4) {
         const DM2_V1_DungeonData *dungeon = launch.profile->dungeon_data;
         int map = source->state.party_map;
         size_t offset = source->map_owner.map_tile_offsets[map] +
@@ -302,7 +315,13 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
         uint16_t position = (uint16_t)(source->state.party_x |
             (source->state.party_y << 5) | (map << 10));
         if (offset >= source->map_owner.map_tiles_size || stair_map < 0) goto done;
-        source->map_owner.map_tiles[offset] = scout == 4 ? 0x60 : 0x48;
+        source->map_owner.map_tiles[offset] = scout == 4 ? 0x60 : scout == 5 ? 0x48 : 0x22;
+        if (scout == 6) {
+            size_t target_offset = source->map_owner.map_tile_offsets[stair_map] +
+                (size_t)stair_x * dungeon->level_heights[stair_map] + stair_y;
+            if (target_offset >= source->map_owner.map_tiles_size) goto done;
+            source->map_owner.map_tiles[target_offset] = 0x48;
+        }
         record[6] = (uint8_t)position; record[7] = (uint8_t)(position >> 8);
     }
     if (scout == 3) {
@@ -311,7 +330,7 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
         }
         stage = 20;
     }
-    if (scout == 1 || scout == 3 || scout == 4 || scout == 5) {
+    if (scout == 1 || scout == 3 || scout >= 4) {
         /* Construct a bounded minion/missile chain in unused retail pool
          * slots. The original save and dungeon files remain unchanged. */
         int mi = source->record_pools.pools[4].record_count - 1;
@@ -476,7 +495,7 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
         stage = 53;
         if (!marker_changed) goto done;
     }
-    if (scout == 4 || scout == 5) {
+    if (scout >= 4) {
         const DM2_V1_DungeonData *dungeon;
         const DM2_V1_RecordPoolSet *pools;
         const DM2_V1_AssetLoader *loader;
@@ -927,6 +946,7 @@ done:
     if (!test_magic_map_panel(archive, path, 0) || !test_magic_map_panel(archive, path, 1) ||
         !test_magic_map_panel(archive, path, 2) || !test_magic_map_panel(archive, path, 3) ||
         !test_magic_map_panel(archive, path, 4) || !test_magic_map_panel(archive, path, 5) ||
+        !test_magic_map_panel(archive, path, 6) ||
         !test_magic_map_overlay(archive, path, 0) ||
         !test_magic_map_overlay(archive, path, 1) ||
         !test_magic_map_overlay(archive, path, 2) ||

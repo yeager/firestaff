@@ -4955,6 +4955,17 @@ int dm2_v1_skproject_find_ladder_around_source(
     DM2_V1_SkprojectLadderSourceVersion source_version,
     DM2_V1_SkprojectFindLadderSourceReceipt *out_receipt);
 
+/* Resume may own different tile links than the mounted dungeon. */
+typedef int (*DM2_V1_LadderRootQuery)(void *context, int level, int x, int y);
+int dm2_v1_skproject_find_ladder_around_with_roots(
+    const struct DM2_V1_DungeonData *dungeon,
+    const struct DM2_V1_RecordPoolSet *record_pools,
+    const struct DM2_V1_AssetLoader *asset_loader,
+    int level, int x, int y, int isupper,
+    DM2_V1_SkprojectLadderSourceVersion source_version,
+    DM2_V1_LadderRootQuery root_query, void *root_context,
+    DM2_V1_SkprojectFindLadderSourceReceipt *out_receipt);
+
 /* SKULLWIN/c_querydb.cpp:1828 DM2_GET_PLAYER_AT_POSITION — party-position
    array lookup over caller-owned glbPlayerAtPosition[4]. */
 typedef struct {

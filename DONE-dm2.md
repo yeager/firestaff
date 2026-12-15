@@ -1,3 +1,8 @@
+- 2026-12-15: DOS scout-map destination clicks now search live
+  ladder roots and check open-pit landings for upward fallback. A root
+  override test covers saved ownership, and English and French retail
+  fixtures cover the pit landing.
+
 - 2026-12-15: DOS scout-map clicks on the current destination can
   resolve the next level through stairs and open pits. English and French
   retail-media fixtures verify the destination record against a linked map.

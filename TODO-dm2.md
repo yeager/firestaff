@@ -1,3 +1,8 @@
+2026-12-15 DOS scout-map follow-up: Ladder searches now accept saved
+tile roots and the vertical click path checks upward pit landings. The
+root override test and English/French retail fixtures pass. Full scout
+behavior and other platforms remain unverified.
+
 2026-12-15 DOS scout-map vertical clicks: Current-destination stair and open-pit
 links use source level coordinates. Retail English and French fixtures pass.
 Ladder-based links, upper-pit fallback and the remaining scout behavior
