@@ -1438,3 +1438,9 @@ the wall bit from the door button bit cleared by 0x58.
 two-state switches. Retail EN/FR tests press and release a wall button and
 toggle a two-state switch. Sealed buttons use the same timed press path after
 checking the addressed door's seal.
+
+
+2026-12-15: Wall key holes accept the matching held item and return an
+existing wall item. The source-facing actuator state, linked records, hand,
+charges and outgoing messages are updated together. DOS EN/FR tests exercise
+a placement and retrieval round trip using a retail item as a test fixture.

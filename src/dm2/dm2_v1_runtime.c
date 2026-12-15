@@ -20586,6 +20586,191 @@ static void dm2_runtime_queue_wall_switch_sound(
     }
 }
 
+/* Resolve the key required by a live wall actuator through its decoration.
+ * SKWINSPX v4 skgame.cpp:1266 and skdungn.cpp:2291. */
+static int dm2_runtime_wall_key_type(DM2_V1_RuntimeState *rt,
+    const uint8_t *record, uint16_t *out_type)
+{
+    int ordinal;
+    if (!rt || !record || !out_type || !rt->boot) return 0;
+    ordinal = (dm2_runtime_record_rd16(rt, record + 4) >> 12) & 15;
+    if (ordinal <= 0 || ordinal > rt->map_wall_gfx_count) return 0;
+    return dm2_v1_query_gdat_entry_data_index(
+        dm2_v1_boot_asset_loader(rt->boot), DM2_GDAT_CATEGORY_WALL_GFX,
+        rt->map_wall_gfx_list[ordinal - 1], DM2_GDAT_ENTRY_TYPE_WORD_VALUE,
+        0x0e, out_type) && *out_type < 512u;
+}
+
+static int dm2_runtime_wall_item_type(DM2_V1_RuntimeState *rt,
+    uint16_t item, uint16_t *out_type)
+{
+    uint8_t cls2;
+    DM2_V1_SkprojectQueryCls2Receipt cls;
+    DM2_V1_SkprojectDistinctiveItemtypeReceipt type;
+    int db = dm2_v1_record_handle_pool((int16_t)item);
+    return db >= 5 && db <= 10 &&
+        dm2_v1_skproject_query_cls2_from_record(
+            item, &rt->record_pools, &cls2, &cls) && cls.valid &&
+        dm2_v1_skproject_get_distinctive_itemtype(item, cls2, out_type, &type) &&
+        type.valid;
+}
+
+/* MOVE_RECORD_TO on a key hole also processes every matching actuator on
+ * that wall face. Keep the dungeon and decoded record graph in sync. */
+static int dm2_runtime_wall_key_transfer(DM2_V1_RuntimeState *rt,
+    DM2_V1_DungeonData *dungeon, const DM2_V1_GameState *game,
+    uint16_t actuator, int x, int y)
+{
+    uint8_t *raw_before = NULL;
+    DM2_V1_RecordPoolSet pools_before;
+    DM2_V1_SourceTimerQueue timers_before;
+    uint16_t key_type, item, found = 0xffffu, matches[16];
+    uint8_t *act = dm2_v1_record_pool_address_mut(&rt->record_pools, (int16_t)actuator);
+    uint16_t flags, actual;
+    int place, face, head, cursor, steps = 0, match_count = 0, contains = 0;
+    int invoked = 0;
+    int16_t pool_head, raw_head;
+    DM2_V1_SkprojectCutRecordReceipt cut;
+    DM2_V1_SkprojectAppendRecordReceipt append;
+    if (!act || !dungeon->raw_data || dungeon->raw_size <= 0 ||
+        !rt->session_snapshot_valid || !rt->source_party_valid ||
+        rt->source_event_hero_index < 0 ||
+        rt->source_event_hero_index >= rt->source_party.heros_in_party ||
+        rt->source_party.hero[rt->source_event_hero_index].curHP <= 0 ||
+        !dm2_runtime_wall_key_type(rt, act, &key_type)) return 0;
+    flags = dm2_runtime_record_rd16(rt, act + 4);
+    place = !(flags & 4u);
+    face = (actuator >> 14) & 3;
+    item = (uint16_t)rt->leader_hand_object;
+    head = (int16_t)dm2_v1_dungeon_get_first_thing(
+        dungeon, rt->dungeon_level, x, y);
+    cursor = head;
+    while ((uint16_t)cursor != (uint16_t)DM2_V1_RECORD_HANDLE_END &&
+           (uint16_t)cursor != (uint16_t)DM2_V1_RECORD_HANDLE_NULL &&
+           steps++ < 256) {
+        const uint8_t *rec = dm2_v1_record_pool_address(
+            &rt->record_pools, (int16_t)cursor);
+        int db = dm2_v1_record_handle_pool((int16_t)cursor);
+        int16_t next;
+        if (!rec) return 0;
+        if (((uint16_t)cursor >> 14) == face) {
+            if (db == DM2_DB_ACTUATOR &&
+                (dm2_runtime_record_rd16(rt, rec + 2) & 0x7fu) == DM2_ACTU_KEY_HOLE) {
+                uint16_t required;
+                if (dm2_runtime_wall_key_type(rt, rec, &required) &&
+                    required == key_type &&
+                    !!(dm2_runtime_record_rd16(rt, rec + 4) & 4u) == !place) {
+                    if (match_count >= 16) return 0;
+                    matches[match_count++] = (uint16_t)cursor;
+                }
+            } else if (db >= 5 && db <= 10 &&
+                       dm2_runtime_wall_item_type(rt, (uint16_t)cursor, &actual) &&
+                       actual == key_type) {
+                found = (uint16_t)cursor;
+            }
+        }
+        if (!dm2_v1_record_pool_next_link(&rt->record_pools, (int16_t)cursor, &next))
+            return 0;
+        cursor = next;
+    }
+    if (steps >= 256 || !match_count) return 0;
+    if (place) {
+        if (item == 0u || item == 0xffffu ||
+            !dm2_runtime_wall_item_type(rt, item, &actual) || actual != key_type)
+            return 0;
+        item = (uint16_t)((item & 0x3fffu) | (face << 14));
+    } else {
+        /* A key not materialized in the wall chain needs the source
+         * allocator and recycler, which cannot yet publish every raw slot. */
+        if ((item != 0u && item != 0xffffu) || found == 0xffffu) return 0;
+        item = found;
+    }
+    if (!dm2_runtime_record_chain_mirrors_complete(
+            rt, dungeon, rt->dungeon_level, x, y, (int16_t)item, &contains, NULL) ||
+        contains == place) return 0;
+    memset(&pools_before, 0, sizeof(pools_before));
+    if (!dm2_v1_record_pool_set_clone(&pools_before, &rt->record_pools) ||
+        !(raw_before = malloc((size_t)dungeon->raw_size))) {
+        dm2_v1_record_pool_set_free(&pools_before);
+        return 0;
+    }
+    memcpy(raw_before, dungeon->raw_data, (size_t)dungeon->raw_size);
+    timers_before = rt->timer_queue;
+    pool_head = raw_head = (int16_t)head;
+    if (place) {
+        memset(&append, 0, sizeof(append));
+        if (!dm2_v1_record_pool_append_to_list(&rt->record_pools, &pool_head, (int16_t)item) ||
+            !dm2_v1_skproject_append_record_to(dungeon, item, (uint16_t *)&raw_head,
+                                               -1, -1, -1, &append) || !append.valid)
+            goto rollback;
+    } else {
+        uint8_t *pool_item, *raw_item;
+        uint16_t charge_word;
+        DM2_V1_SkprojectItemChargeReceipt charge;
+        memset(&cut, 0, sizeof(cut));
+        if (!dm2_v1_record_pool_cut_from_list(&rt->record_pools, &pool_head, (int16_t)item) ||
+            !dm2_v1_skproject_cut_record_from(dungeon, item, (uint16_t *)&raw_head,
+                                               -1, -1, -1, &cut) || !cut.valid ||
+            !(pool_item = dm2_v1_record_pool_address_mut(&rt->record_pools, (int16_t)item)))
+            goto rollback;
+        dm2_runtime_record_wr16(rt, pool_item, (uint16_t)DM2_V1_RECORD_HANDLE_END);
+        /* ITEM_ADD_CHARGES(si, 15) precedes removal in skgame.cpp. */
+        raw_item = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+            dungeon, item, NULL, NULL, NULL);
+        if (!raw_item) goto rollback;
+        charge_word = dm2_runtime_record_rd16(rt, pool_item + 4);
+        (void)dm2_v1_skproject_add_item_charge(item, &charge_word, 15, &charge);
+        if (charge.valid) {
+            dm2_runtime_record_wr16(rt, pool_item + 4, charge_word);
+            dm2_runtime_record_wr16(rt, raw_item + 4, charge_word);
+        }
+    }
+    if (pool_head != raw_head || dm2_v1_dungeon_set_first_thing(
+            dungeon, rt->dungeon_level, x, y, (uint16_t)raw_head) != 0)
+        goto rollback;
+    for (int i = 0; i < match_count; ++i) {
+        uint8_t *live = dm2_v1_record_pool_address_mut(&rt->record_pools, (int16_t)matches[i]);
+        uint8_t *raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+            dungeon, matches[i], NULL, NULL, NULL);
+        uint16_t w;
+        int action, signal;
+        size_t count = rt->timer_queue.count;
+        if (!live || !raw) goto rollback;
+        w = dm2_runtime_record_rd16(rt, live + 4);
+        signal = place ^ ((w >> 5) & 1);
+        action = dm2_actu_action_type_for_pool(live, &rt->record_pools);
+        dm2_runtime_record_wr16(rt, live + 4, (uint16_t)((w & ~4u) | (place << 2)));
+        dm2_runtime_record_wr16(rt, raw + 4, (uint16_t)(
+            (dm2_runtime_record_rd16(rt, raw + 4) & ~4u) | (place << 2)));
+        if (action == 3) action = signal ? 0 : 1;
+        else if (!signal) continue;
+        dm2_v1_invoke_actuator(&rt->timer_queue, &rt->record_pools,
+            live, action, 0, rt->dungeon_level, rt->tick_count);
+        if (rt->timer_queue.count != count + 1u) goto rollback;
+        invoked = 1;
+    }
+    if (dm2_v1_runtime_set_leader_hand_object(place ? 0xffffu : item) != 0)
+        goto rollback;
+    dm2_v1_record_pool_set_free(&pools_before);
+    free(raw_before);
+    if (invoked) {
+        for (int i = 0; i < match_count; ++i) {
+            const uint8_t *live = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)matches[i]);
+            if (live) dm2_runtime_queue_wall_switch_sound(rt, dungeon, game, live, matches[i]);
+        }
+    }
+    rt->source_click_target_count = 0;
+    return 1;
+
+rollback:
+    memcpy(dungeon->raw_data, raw_before, (size_t)dungeon->raw_size);
+    dm2_v1_record_pool_set_free(&rt->record_pools);
+    rt->record_pools = pools_before;
+    rt->timer_queue = timers_before;
+    free(raw_before);
+    return 0;
+}
+
 int dm2_v1_runtime_activate_mac_wall_button(
     int column, DM2_V1_RuntimeMacWallButtonReceipt *out_receipt)
 {
@@ -20817,7 +21002,23 @@ int dm2_v1_runtime_activate_mac_wall_button(
             return 1;
         }
 
-        /* Key holes require the held-item and wall-item ownership path. */
+        if (source_type == DM2_ACTU_KEY_HOLE && source_handle == source_object) {
+            if (!dm2_runtime_wall_key_transfer(&g_dm2_runtime,
+                    (DM2_V1_DungeonData *)(uintptr_t)dungeon, game,
+                    source_handle, target_x, target_y)) return 0;
+            receipt.valid = receipt.accepted = 1;
+            receipt.source_target_index = target_index;
+            receipt.view_slot = target_slot;
+            receipt.map = g_dm2_runtime.dungeon_level;
+            receipt.x = target_x;
+            receipt.y = target_y;
+            receipt.actuators_seen = 1;
+            receipt.source_receipt_hash = hash ^ (uint32_t)source_handle;
+            if (out_receipt) *out_receipt = receipt;
+            return 1;
+        }
+
+        /* Other actuator types require their own source handoff. */
         receipt.blocked_unsupported_source_type = 1;
         if (out_receipt) *out_receipt = receipt;
         return 0;

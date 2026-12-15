@@ -1,3 +1,5 @@
+- `DM2 DOS`: Insert and retrieve existing matching wall keys.
+
 - `DM2 DOS`: Clip floor and ceiling source pixels at wall boundaries without rescaling them.
 
 - `DM2 DOS`: Operate wall buttons and two-state switches with the pointer.
