@@ -1,38 +1,32 @@
-# Unreleased
-- 2026-12-15: Accept directed object references in DM2 moneybox transfers.
+# Firestaff v3.0.430
 
-- 2026-12-15: Enable the DOS French moneybox input path and verify DOS
-  moneybox transfers with an in-memory currency fixture.
+- `DM2 DOS`: Restore directed object references and source slot ownership during moneybox transfers.
 
-- DM2 now reads the resumed party's selected hand and decodes source moneybox
-  slot text. A retail DOS regression checks ordering and rejected deposits.
+- `DM2 DOS`: Restore French moneybox input, resumed party-hand ownership and source slot text. Retail tests cover transfer ordering and rejected deposits.
 
 
 ## User-facing changes
 
-- DM2 DOS: admit the complete door material plan and handle physical
-  door buttons, including their pressed and released images. A retail
-  DOS tests verify the button and door movement in English and French.
+- `DM2 DOS`: Restore source door material admission and physical button input. Verify the pressed and released images with original English and French media.
 
-- DM2 DOS: support picking up and placing visible floor items through the viewport.
+- `DM2 DOS`: Add viewport floor-item pickup and placement through the source runtime.
 
-- DM2 DOS: route spell-panel clicks to rune entry, removal and casting.
-  Verify mana and rejected casts with original English DOS data.
 
-- DM2 DOS: route HUD leader selection through the source formation and
-  event-queue owner. A retail save verifies the HUD leader change.
+- `DM2 DOS`: Restore spell-panel input routing for rune entry, removal and casting. Original English DOS media verifies mana and rejected casts.
 
-- DM2 DOS: select and close a champion status pane by clicking its portrait.
-  The original-media test checks the selected GDAT image.
 
-- 2026-12-15: Authenticate the French DOS DM2 startup media and play its
+- `DM2 DOS`: Restore source-owned HUD leader selection through the formation and event queue. A retail save verifies the leader change.
+
+- `DM2 DOS`: Restore portrait clicks for opening and closing the source status pane. The original-media test checks the selected GDAT image.
+
+- `DM2 French DOS`: Authenticate startup media and play its
   IBMIOP intro at the source frame rate. Decode its native 432x320 video
   grid and preserve held END frames. Original-media tests passed for
   English and French DOS; physical audio and display remain unverified.
 
-- DM2 French DOS: Enter on the title screen starts New Game through the original menu event.
+- `DM2 French DOS`: Restore the original New Game event for title-screen Enter.
 
-- `DM1 campaign tests`: Verify the normal-resource Iron/Solid prefix through
+- `DM1 campaign tests`: Extend the normal-resource Iron/Solid prefix through
   the two original Screamer encounters and next Gold. Account for reused
   item slots and mana recovery during the cast tick. Later survival remains
   under test.
@@ -41,7 +35,7 @@
   for transported cages with a valid original square chain. The empty
   original-square case remains unverified.
 
-- `DM2 Macintosh`: Keep credits dismissal available while Credits.MooV plays.
+- `DM2 Macintosh`: Restore the dismissal input route while Credits.MooV plays.
 
 - `DM2 startup`: Apply the source image palette to packed startup screens.
   Preserve physical indices for raw screens and correct ownership of
@@ -52,6 +46,24 @@
   with original media. Restore native portrait dimensions and champion-name
   spacing, shadows and leader color. Preserve the dead-champion pane without
   drawing a portrait or stat fills.
+
+- `DM1 PC34 campaign`: the assisted original-media route reaches the END handoff through Chaos, Fluxcage and Fuse. The normal-resource route passes the first descent, Creature Cavern, the first map3 Gold gate, Teowand and the west food route. IAIDO later dies from poison before the prisoner route.
+- `Atari CSB`: draw dead champion status boxes from C008 and suppress live statistics on dead champions. Route rendered floor and alcove pickups and viewport drops through the dungeon runtime, including floor sensors.
+- `Atari CSB`: connect Vi Altar rebirth stages and test walking to a rendered object and dropping it from the saved pose. A natural altar visit remains unverified.
+
+## Developer changes
+
+- `Runtime verification`: add original-media campaign and CSB runtime regressions, including source-owned timer and input phases. Refresh DM1 localization source references.
+
+## Known limitations
+
+The DM1 ending requires explicit stamina and HP assistance in the test. Unassisted completion, full platform parity and a natural CSB altar visit remain unverified. Nexus full-screen composition and live gameplay remain gated. Original game media is not included.
+
+## Release assets
+
+Packages cover macOS arm64 and x86_64, Windows x86_64, Linux x86_64 and arm64, Steam Deck, iOS arm64 and Android arm64. The versioned SPDX source SBOM and checksums are attached.
+
+Full changelog: https://github.com/yeager/firestaff/compare/v3.0.429...v3.0.430
 
 # Firestaff v3.0.429
 
