@@ -140,7 +140,10 @@ for staged_binary in "$MACOS_DIR/Firestaff" "$FRAMEWORKS_DIR"/*.dylib; do
     install_name_tool -id "@rpath/$(basename "$staged_binary")" "$staged_binary"
   fi
   while IFS= read -r runtime_dep; do
-    [[ -n "${RUNTIME_PREFIX:-}" && "$runtime_dep" == "$RUNTIME_PREFIX"/* ]] || continue
+    # The pinned SDL_ttf build on Intel is installed outside Homebrew.
+    if [[ "$runtime_dep" != "$SDL_TTF_DYLIB" && ( -z "${RUNTIME_PREFIX:-}" || "$runtime_dep" != "$RUNTIME_PREFIX"/* ) ]]; then
+      continue
+    fi
     runtime_name="$(basename "$runtime_dep")"
     if [[ -e "$FRAMEWORKS_DIR/$runtime_name" ]]; then
       install_name_tool -change "$runtime_dep" "@rpath/$runtime_name" "$staged_binary"

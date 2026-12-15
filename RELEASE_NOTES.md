@@ -18,6 +18,8 @@
 
 - `Packaging and CI`: verify Linux package dependencies and extend cross-platform regression checks. Update the embedded changelog and reproducible SPDX source SBOM.
 
+- `macOS release builds`: build pinned SDL_ttf with vendored dependencies on Intel and bundle its runtime library from the build prefix.
+
 ## Known limitations
 
 Full campaign and platform parity remain open. Nexus remains gated until authentic full-screen composition and live gameplay are verified. Original game media and firmware are not included.

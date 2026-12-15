@@ -155,7 +155,24 @@ jobs:
       - name: Install dependencies
         run: |
           set -euo pipefail
-          brew install cmake pkg-config sdl3 sdl3_ttf
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          brew install cmake pkg-config sdl3
+          if [[ "$FIRESTAFF_ARCH" == "x86_64" ]]; then
+            # Intel Homebrew builds the SDL_ttf dependency tree from source.
+            # Build the pinned upstream library with its vendored dependencies.
+            ttf_root="$RUNNER_TEMP/firestaff-sdl3-ttf"
+            git clone --depth 1 --recurse-submodules --branch "$SDL3_TTF_TAG" https://github.com/libsdl-org/SDL_ttf.git "$ttf_root/source"
+            cmake -S "$ttf_root/source" -B "$ttf_root/build" \
+              -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+              -DSDLTTF_VENDORED=ON -DSDLTTF_SAMPLES=OFF \
+              -DCMAKE_INSTALL_PREFIX="$ttf_root/install" \
+              -DCMAKE_INSTALL_NAME_DIR="$ttf_root/install/lib"
+            cmake --build "$ttf_root/build" --parallel 3
+            cmake --install "$ttf_root/build"
+            echo "CMAKE_PREFIX_PATH=$ttf_root/install" >> "$GITHUB_ENV"
+          else
+            brew install sdl3_ttf
+          fi
           if ! brew install python@3.13 python-tk@3.13; then
             # GitHub's Intel macOS runner can ship conflicting framework-Python
             # links. The formulae are still usable from their Homebrew prefix.
