@@ -45663,12 +45663,12 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             if (dm2_v1_runtime_activate_mac_wall_button(column, &receipt) &&
                 receipt.accepted) {
                 m11_sync_dm2_state_from_runtime(state);
-                m11_set_status(state, "DM2 MAC", "WALL BUTTON ACTIVATED");
+                m11_set_status(state, "DM2", "WALL BUTTON ACTIVATED");
                 return M11_GAME_INPUT_REDRAW;
             }
             /* No source target or complete 0x46 chain: never substitute a
              * DM1 front-cell action or a coordinate-only mutation. */
-            m11_set_status(state, "DM2 MAC", "WALL BUTTON UNAVAILABLE");
+            m11_set_status(state, "DM2", "WALL BUTTON UNAVAILABLE");
             return M11_GAME_INPUT_IGNORED;
         }
         if (input == M12_MENU_INPUT_SAVE_GAME) {
@@ -55024,11 +55024,12 @@ static M11_GameInputResult m11_process_dm2_v1_c080_click(
         m11_sync_dm2_state_from_runtime(state);
         return M11_GAME_INPUT_REDRAW;
     }
-    /* Mac c_rwbb wall targets retain the source view-cell identity. Route
-     * that exact target to the authenticated wall-mechanism owner; other
-     * viewport target kinds remain closed until their source callback exists. */
-    if (m11_dm2_is_mac_profile(
-            (const DM2_V1_BootProfile *)state->dm2BootProfile) &&
+    /* PC and Mac wall targets retain the source view-cell identity. */
+    if ((m11_dm2_is_mac_profile(
+             (const DM2_V1_BootProfile *)state->dm2BootProfile) ||
+         (state->dm2BootProfile &&
+          (((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform == DM2_PLATFORM_PC_EN ||
+           ((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform == DM2_PLATFORM_PC_FR))) &&
         receipt.target_kind == 4 && receipt.rect.w > 0) {
         DM2_V1_RuntimeMacWallButtonReceipt wall_receipt;
         if (dm2_v1_runtime_activate_mac_wall_target(

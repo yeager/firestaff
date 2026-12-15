@@ -1433,3 +1433,8 @@ both frames and check the category and image offsets.
 2026-12-15: Timer 0x57 clears the wall actuator's active status, matching
 SKWINSPX v4 skevent.cpp:2784-2787 and the Actuator layout. Tests distinguish
 the wall bit from the door button bit cleared by 0x58.
+
+2026-12-15: DOS pointer input now operates source-facing wall buttons and
+two-state switches. Retail EN/FR tests press and release a wall button and
+toggle a two-state switch. Sealed buttons use the same timed press path after
+checking the addressed door's seal.

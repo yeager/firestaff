@@ -1,5 +1,7 @@
 - `DM2 DOS`: Clip floor and ceiling source pixels at wall boundaries without rescaling them.
 
+- `DM2 DOS`: Operate wall buttons and two-state switches with the pointer.
+
 - `DM2`: Release the wall actuator's active bit when timer 0x57 fires.
 
 - `DM2 DOS`: Preserve native floor and ceiling placement during movement.

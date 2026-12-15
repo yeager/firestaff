@@ -20524,11 +20524,15 @@ static void dm2_v1_runtime_append_mac_wall_targets(
             const uint8_t *record = dm2_v1_record_pool_address(
                 &g_dm2_runtime.record_pools, walk);
             int16_t next;
-            if (record && dm2_v1_record_handle_pool(walk) == DM2_DB_ACTUATOR) {
+            if (record && dm2_v1_record_handle_pool(walk) == DM2_DB_ACTUATOR &&
+                (((uint16_t)walk >> 14) & 3u) ==
+                    ((game->party_dir + (cells[i].lateral < 0 ? 1 :
+                       cells[i].lateral > 0 ? 3 : 2)) & 3)) {
                 uint8_t type = (uint8_t)(dm2_runtime_missile_rd16(
                     &g_dm2_runtime.record_pools, record + 2) & 0x7fu);
                 if (type == DM2_ACTU_2_STATE_SWITCH ||
-                    type == DM2_ACTU_WALL_SWITCH || type == DM2_ACTU_KEY_HOLE) {
+                    type == DM2_ACTU_WALL_SWITCH || type == DM2_ACTU_KEY_HOLE ||
+                    type == DM2_ACTU_PUSH_BUTTON_SWITCH) {
                     source = walk;
                     break;
                 }
@@ -20555,48 +20559,31 @@ static void dm2_v1_runtime_append_mac_wall_targets(
     }
 }
 
-typedef struct {
-    DM2_V1_DungeonData *dungeon;
-    DM2_V1_RecordPoolSet *pools;
-    int level;
-} DM2_V1_MacWallRotateContext;
-
-static int16_t dm2_v1_mac_wall_get_tile_link(void *ctx, int16_t x, int16_t y)
+static void dm2_runtime_queue_wall_switch_sound(
+    DM2_V1_RuntimeState *rt, const DM2_V1_DungeonData *dungeon,
+    const DM2_V1_GameState *game, const uint8_t *live, uint16_t handle)
 {
-    DM2_V1_MacWallRotateContext *c = (DM2_V1_MacWallRotateContext *)ctx;
-    if (!c || !c->dungeon) return DM2_V1_RECORD_HANDLE_END;
-    return (int16_t)dm2_v1_dungeon_get_first_thing(c->dungeon, c->level, x, y);
-}
-
-static int16_t dm2_v1_mac_wall_get_next_link(void *ctx, uint16_t rw)
-{
-    DM2_V1_MacWallRotateContext *c = (DM2_V1_MacWallRotateContext *)ctx;
-    int16_t next = DM2_V1_RECORD_HANDLE_END;
-    if (!c || !c->pools || !dm2_v1_record_pool_next_link(
-            c->pools, (int16_t)rw, &next)) return DM2_V1_RECORD_HANDLE_END;
-    return next;
-}
-
-static void dm2_v1_mac_wall_set_next_link(void *ctx, uint16_t rw,
-                                           int16_t next)
-{
-    DM2_V1_MacWallRotateContext *c = (DM2_V1_MacWallRotateContext *)ctx;
-    uint8_t *record;
-    if (!c || !c->pools) return;
-    record = dm2_v1_record_pool_address_mut(c->pools, (int16_t)rw);
-    if (!record) return;
-    /* SKProject c_record.cpp::DM2_SET_NEXT_RECORD_LINK writes in the
-     * selected dungeon's word order. Macintosh File_header is big endian. */
-    dm2_runtime_missile_wr16(c->pools, record, (uint16_t)next);
-}
-
-static void dm2_v1_mac_wall_set_tile_link(void *ctx, int16_t x, int16_t y,
-                                           int16_t rw)
-{
-    DM2_V1_MacWallRotateContext *c = (DM2_V1_MacWallRotateContext *)ctx;
-    if (!c || !c->dungeon) return;
-    (void)dm2_v1_dungeon_set_first_thing(c->dungeon, c->level, x, y,
-                                         (uint16_t)rw);
+    if (dm2_actu_sound_effect_for_pool(live, &rt->record_pools)) {
+        DM2_V1_SkprojectQuery0cee1a46Receipt decoration;
+        int16_t wall_index = -1, wall_field = -1;
+        int face = (int)((handle >> 14) & 3u);
+        if (dm2_v1_skproject_query_0cee_1a46_ext(
+                dungeon, handle, (int16_t)face, 2, rt->tick_count,
+                rt->map_wall_gfx_list, rt->map_wall_gfx_count,
+                dm2_v1_boot_asset_loader(rt->boot), &wall_index,
+                &wall_field, &decoration) == 1 && decoration.valid &&
+            wall_index >= 0 && wall_index <= 127) {
+            DM2_V1_SoundQueueEnv env = rt->sound_env;
+            DM2_V1_SoundQueueReceipt sound;
+            env.current_map = (int16_t)rt->dungeon_level;
+            env.gametick = rt->tick_count;
+            memset(&sound, 0, sizeof(sound));
+            (void)dm2_v1_sound_queue_noise_gen2(&rt->sound_queue,
+                9, (int8_t)wall_index, (int8_t)0x88, (int8_t)0xfe,
+                (int16_t)game->party_x, (int16_t)game->party_y,
+                1, 0x8c, 0x80, &env, &sound);
+        }
+    }
 }
 
 int dm2_v1_runtime_activate_mac_wall_button(
@@ -20672,8 +20659,6 @@ int dm2_v1_runtime_activate_mac_wall_button(
         return 0;
     }
     {
-        DM2_V1_MacWallRotateContext rotate_ctx;
-        DM2_V1_ActuatorRotateCallbacks rotate_cb;
         uint16_t source_object = (uint16_t)
             g_dm2_runtime.source_click_targets[target_index].object_id;
         uint16_t source_handle = (uint16_t)DM2_V1_RECORD_HANDLE_NULL;
@@ -20681,7 +20666,6 @@ int dm2_v1_runtime_activate_mac_wall_button(
         uint8_t source_local = 0u;
         int16_t walk;
         int walk_steps = 0;
-        DM2_V1_ActuatorEventReceipt event;
         uint32_t hash = 2166136261u;
 
         /* Resolve the source actuator in the live tile chain. A column alone
@@ -20717,66 +20701,126 @@ int dm2_v1_runtime_activate_mac_wall_button(
         receipt.source_actuator_type = source_type;
         receipt.source_local_action = source_local;
 
-        if (source_type != DM2_ACTU_PUSH_BUTTON_SWITCH && source_local &&
-            (source_type == DM2_ACTU_2_STATE_SWITCH ||
-             source_type == DM2_ACTU_WALL_SWITCH ||
-             source_type == DM2_ACTU_KEY_HOLE)) {
-            memset(&rotate_cb, 0, sizeof(rotate_cb));
-            rotate_ctx.dungeon = (DM2_V1_DungeonData *)dungeon;
-            rotate_ctx.pools = &g_dm2_runtime.record_pools;
-            rotate_ctx.level = g_dm2_runtime.dungeon_level;
-            rotate_cb.get_tile_record_link = dm2_v1_mac_wall_get_tile_link;
-            rotate_cb.get_next_record_link = dm2_v1_mac_wall_get_next_link;
-            rotate_cb.set_next_record_link = dm2_v1_mac_wall_set_next_link;
-            rotate_cb.set_tile_record_link = dm2_v1_mac_wall_set_tile_link;
-            receipt.local_actuator_list_rotated = dm2_v1_rotate_actuator_list(
-                target_x, target_y,
-                (uint8_t)(((uint16_t)source_handle >> 14) & 3u),
-                &rotate_cb, &rotate_ctx);
-            hash ^= (uint32_t)target_index; hash *= 16777619u;
-            hash ^= (uint32_t)source_handle; hash *= 16777619u;
-            hash ^= (uint32_t)source_type; hash *= 16777619u;
-            hash ^= (uint32_t)receipt.local_actuator_list_rotated;
-            receipt.valid = 1;
-            receipt.accepted = 1;
+        if (source_type == DM2_ACTU_2_STATE_SWITCH &&
+            source_handle == source_object) {
+            DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+            uint8_t *live = dm2_v1_record_pool_address_mut(
+                &rt->record_pools, (int16_t)source_handle);
+            uint8_t *raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+                dungeon, source_handle, NULL, NULL, NULL);
+            uint16_t flags;
+            int hand = dm2_v1_runtime_get_leader_hand_object();
+            int action, new_state, revert, invoke;
+            if (!live || !raw || (hand != 0 && hand != 0xffff)) return 0;
+            flags = dm2_actu_w4_for_pool(live, &rt->record_pools);
+            new_state = ((flags >> 2) & 1u) ^ 1u;
+            revert = (flags >> 5) & 1u;
+            action = dm2_actu_action_type_for_pool(live, &rt->record_pools);
+            /* SKWINSPX v4 skgame.cpp:1240-1246, 1321-1331. The
+             * two-state switch stores its position in OnceOnlyActuator. */
+            invoke = action == 3 || new_state != revert;
+            if (action == 3) action = new_state == revert ? 1 : 0;
+            if (invoke) {
+                size_t count = rt->timer_queue.count;
+                dm2_v1_invoke_actuator(&rt->timer_queue, &rt->record_pools,
+                    live, action, 0, rt->dungeon_level, rt->tick_count);
+                if (rt->timer_queue.count != count + 1u) return 0;
+                dm2_runtime_queue_wall_switch_sound(rt, dungeon, game, live, source_handle);
+            }
+            flags = (uint16_t)((flags & ~4u) | ((unsigned)new_state << 2));
+            dm2_actu_write_word(live, 4u, flags,
+                                rt->record_pools.source_words_big_endian);
+            dm2_runtime_record_wr16(rt, raw + 4,
+                (uint16_t)((dm2_runtime_record_rd16(rt, raw + 4) & ~4u) |
+                           ((unsigned)new_state << 2)));
+            receipt.valid = receipt.accepted = 1;
             receipt.source_target_index = target_index;
             receipt.view_slot = target_slot;
-            receipt.map = g_dm2_runtime.dungeon_level;
+            receipt.map = rt->dungeon_level;
             receipt.x = target_x;
             receipt.y = target_y;
             receipt.actuators_seen = 1;
-            receipt.source_receipt_hash = hash;
+            receipt.source_receipt_hash = hash ^ (uint32_t)source_handle;
             if (out_receipt) *out_receipt = receipt;
             return 1;
         }
-        if (source_type != DM2_ACTU_PUSH_BUTTON_SWITCH) {
-            receipt.blocked_unsupported_source_type = 1;
+
+        if ((source_type == DM2_ACTU_WALL_SWITCH ||
+             source_type == DM2_ACTU_PUSH_BUTTON_SWITCH) &&
+            source_handle == source_object) {
+            DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+            uint8_t *live = dm2_v1_record_pool_address_mut(
+                &rt->record_pools, (int16_t)source_handle);
+            uint8_t *raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+                dungeon, source_handle, NULL, NULL, NULL);
+            DM2_V1_SourceTimerQueue before = rt->timer_queue;
+            DM2_V1_SourceTimer release;
+            uint16_t flags;
+            int hand = dm2_v1_runtime_get_leader_hand_object();
+            int action, data;
+            if (!live || !raw || (hand != 0 && hand != 0xffff)) return 0;
+            if (source_type == DM2_ACTU_PUSH_BUTTON_SWITCH) {
+                int16_t door_link = (int16_t)dm2_v1_dungeon_get_first_thing(
+                    dungeon, rt->dungeon_level,
+                    dm2_actu_xcoord_for_pool(live, &rt->record_pools),
+                    dm2_actu_ycoord_for_pool(live, &rt->record_pools));
+                const uint8_t *door = dm2_v1_record_pool_address(
+                    &rt->record_pools, door_link);
+                /* SKWINSPX v4 skgame.cpp:1342-1347 admits this button
+                 * only while its directly addressed door is sealed. */
+                if (!door || dm2_v1_record_handle_pool(door_link) != DM2_DB_DOOR ||
+                    !(dm2_runtime_missile_rd16(&rt->record_pools, door + 2) & 0x2000u))
+                    return 0;
+            }
+            flags = dm2_actu_w4_for_pool(live, &rt->record_pools);
+            if (flags & 1u) return 0;
+            action = dm2_actu_action_type_for_pool(live, &rt->record_pools);
+            data = dm2_actu_data_for_pool(live, &rt->record_pools);
+            /* SKWINSPX v4 skgame.cpp:1216-1238. A wall button stays
+             * pressed for data + 2 ticks. Effect 3 sends an open and a
+             * delayed close message. */
+            memset(&release, 0, sizeof(release));
+            release.ticks_and_map = ((uint32_t)rt->dungeon_level << 24) |
+                ((rt->tick_count + (uint32_t)data + 2u) &
+                 DM2_V1_SOURCE_TIMER_TICK_MASK);
+            release.type = DM2_V1_TIMER_RELEASE_WALL_BUTTON;
+            release.value_a = (int16_t)source_handle;
+            if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &release, 0u) !=
+                DM2_V1_SOURCE_TIMER_OK) return 0;
+            if (action == 3) {
+                dm2_v1_invoke_actuator(&rt->timer_queue, &rt->record_pools,
+                    live, 0, 0, rt->dungeon_level, rt->tick_count);
+                dm2_v1_invoke_actuator(&rt->timer_queue, &rt->record_pools,
+                    live, 1, data + 1, rt->dungeon_level, rt->tick_count);
+            } else {
+                dm2_v1_invoke_actuator(&rt->timer_queue, &rt->record_pools,
+                    live, action, 0, rt->dungeon_level, rt->tick_count);
+            }
+            if (rt->timer_queue.count != before.count + (action == 3 ? 3u : 2u)) {
+                rt->timer_queue = before;
+                return 0;
+            }
+            dm2_actu_write_word(live, 4u, (uint16_t)(flags | 1u),
+                                rt->record_pools.source_words_big_endian);
+            dm2_runtime_record_wr16(rt, raw + 4,
+                (uint16_t)(dm2_runtime_record_rd16(rt, raw + 4) | 1u));
+            dm2_runtime_queue_wall_switch_sound(rt, dungeon, game, live, source_handle);
+            receipt.valid = receipt.accepted = 1;
+            receipt.source_target_index = target_index;
+            receipt.view_slot = target_slot;
+            receipt.map = rt->dungeon_level;
+            receipt.x = target_x;
+            receipt.y = target_y;
+            receipt.actuators_seen = 1;
+            receipt.source_receipt_hash = hash ^ (uint32_t)source_handle;
             if (out_receipt) *out_receipt = receipt;
-            return 0;
+            return 1;
         }
-        memset(&event, 0, sizeof(event));
-        if (!dm2_v1_push_button_switch_chain(
-                &g_dm2_runtime.record_pools,
-                (DM2_V1_DungeonData *)dungeon,
-                g_dm2_runtime.dungeon_level, target_x, target_y,
-                DM2_ACTMSG_TOGGLE, &event)) {
-            receipt.blocked_incomplete_chain = event.fail_closed;
-            if (out_receipt) *out_receipt = receipt;
-            return 0;
-        }
-        hash ^= (uint32_t)target_index; hash *= 16777619u;
-        hash ^= (uint32_t)target_slot; hash *= 16777619u;
-        hash ^= (uint32_t)event.door_bit13_toggled; hash *= 16777619u;
-        receipt.valid = 1;
-        receipt.accepted = 1;
-        receipt.source_target_index = target_index;
-        receipt.view_slot = target_slot;
-        receipt.map = g_dm2_runtime.dungeon_level;
-        receipt.x = target_x;
-        receipt.y = target_y;
-        receipt.actuators_seen = event.push_button_invoked;
-        receipt.doors_mutated = event.door_bit13_toggled;
-        receipt.source_receipt_hash = hash;
+
+        /* Key holes require the held-item and wall-item ownership path. */
+        receipt.blocked_unsupported_source_type = 1;
+        if (out_receipt) *out_receipt = receipt;
+        return 0;
     }
     if (out_receipt) *out_receipt = receipt;
     return 1;

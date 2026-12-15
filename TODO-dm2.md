@@ -3897,3 +3897,7 @@ test other editions.
 2026-12-15 DOS viewport follow-up: Native floor and ceiling clipping is
 covered by retail pixel tests. Moving views and other platforms still
 need visual comparison.
+
+2026-12-15 DOS wall controls: Bind key-hole item insertion and retrieval to
+the source wall-item chain. Verify sealed-button interactions and multiple
+actuators on the same wall face against retail state.
