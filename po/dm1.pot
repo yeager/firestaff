@@ -2437,13 +2437,13 @@ msgstr ""
 #. Original I34E ENDGAME.C F0444; selected English program raster.
 #: src/engine/m11_game_view.c src/engine/m11_game_view.c:89754
 #: src/engine/m11_game_view.c:89757 src/engine/m11_game_view.c:89954
-#: src/engine/m11_game_view.c:90312
+#: src/engine/m11_game_view.c:90312 src/engine/m11_game_view.c:90474
 msgid "RESTART THIS GAME"
 msgstr ""
 
 #. Original I34E ENDGAME.C F0444; selected English program raster.
 #: src/engine/m11_game_view.c src/engine/m11_game_view.c:89755
 #: src/engine/m11_game_view.c:89758 src/engine/m11_game_view.c:89955
-#: src/engine/m11_game_view.c:90313
+#: src/engine/m11_game_view.c:90313 src/engine/m11_game_view.c:90475
 msgid "QUIT GAME"
 msgstr ""
