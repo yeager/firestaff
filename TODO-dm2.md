@@ -3902,3 +3902,8 @@ need visual comparison.
 actuators on the same wall face against retail state. Key insertion, retrieval
 and controlled recycling pass DOS EN/FR fixture tests. Recycling still
 requires a raw record slot that the dungeon can represent.
+
+
+2026-12-16: Implement and verify the source DRAW_ALCOVE_ITEMS placement
+and clipping of items inside wall alcoves. DB2 and DB3 interaction tests
+verify ownership, not item pixels.

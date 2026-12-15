@@ -1,3 +1,5 @@
+- `DM2 DOS`: Place and retrieve items in DB2 and DB3 wall alcoves.
+
 - `DM2 DOS`: Retrieve an unmaterialized wall key through the record recycler.
 
 - `DM2 DOS`: Insert and retrieve existing matching wall keys.

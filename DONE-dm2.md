@@ -1450,3 +1450,7 @@ a placement and retrieval round trip using a retail item as a test fixture.
 uses the source record recycler or a free slot, mirrors changed records,
 and retrieves the key. DOS EN/FR tests use a retail dungeon with a
 controlled recyclable item and verify that its original tile loses ownership.
+
+
+2026-12-16: DB2 and DB3 wall alcoves accept and return held items through
+the live record chain. DOS EN/FR fixture tests exercise both directions.

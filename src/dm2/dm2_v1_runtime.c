@@ -20467,6 +20467,34 @@ int dm2_v1_runtime_place_mac_hand_on_floor(int screen_x, int screen_y)
     return dm2_v1_runtime_place_hand_on_floor(screen_x, screen_y);
 }
 
+/* SKWINSPX v4 skdungn.cpp:274,1238: wall ornate type 1 is an
+ * alcove. Shop glass and sleep devices have separate interactions. */
+static int dm2_runtime_wall_is_alcove(DM2_V1_RuntimeState *rt,
+                                      const uint8_t *record, uint16_t handle)
+{
+    uint16_t kind, wall_index, word;
+    int ordinal, db;
+    if (!rt || !record || !rt->boot) return 0;
+    db = dm2_v1_record_handle_pool((int16_t)handle);
+    if (db == 2) {
+        word = dm2_runtime_record_rd16(rt, record + 2);
+        ordinal = (word >> 3) & 0x1fff;
+        int usage = (ordinal >> 8) & 31;
+        /* skcore.cpp QUERY_CLS2_OF_TEXT_RECORD admits these usages. */
+        if (((word >> 1) & 3) != 1 ||
+            (usage != 0 && usage != 2 && usage != 5 && usage != 13)) return 0;
+        wall_index = (uint16_t)(ordinal & 255);
+    } else if (db == DM2_DB_ACTUATOR) {
+        ordinal = (dm2_runtime_record_rd16(rt, record + 4) >> 12) & 15;
+        if (ordinal <= 0 || ordinal > rt->map_wall_gfx_count) return 0;
+        wall_index = rt->map_wall_gfx_list[ordinal - 1];
+    } else return 0;
+    return wall_index != 0xffu &&
+        dm2_v1_query_gdat_entry_data_index(dm2_v1_boot_asset_loader(rt->boot),
+            DM2_GDAT_CATEGORY_WALL_GFX, wall_index,
+            DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0x0a, &kind) && kind == 1u;
+}
+
 static int dm2_v1_runtime_mac_wall_target_exists(int view_slot)
 {
     for (int i = 0; i < (int)g_dm2_runtime.source_click_target_count; ++i) {
@@ -20478,9 +20506,8 @@ static int dm2_v1_runtime_mac_wall_target_exists(int view_slot)
     return 0;
 }
 
-/* Some Macintosh wall controls are standalone DB3 mechanisms rather than
- * door overlays. Publish a clickable source target only after the live map
- * and record graph prove that the visible wall cell owns one. */
+/* Standalone DB3 wall controls and alcoves need their own source targets.
+ * Publish one only when the live wall record owns it. */
 static void dm2_v1_runtime_append_mac_wall_targets(
     const DM2_V1_DungeonData *dungeon, const DM2_V1_GameState *game)
 {
@@ -20524,15 +20551,18 @@ static void dm2_v1_runtime_append_mac_wall_targets(
             const uint8_t *record = dm2_v1_record_pool_address(
                 &g_dm2_runtime.record_pools, walk);
             int16_t next;
-            if (record && dm2_v1_record_handle_pool(walk) == DM2_DB_ACTUATOR &&
+            if (record && (dm2_v1_record_handle_pool(walk) == DM2_DB_ACTUATOR ||
+                           dm2_v1_record_handle_pool(walk) == 2) &&
                 (((uint16_t)walk >> 14) & 3u) ==
                     ((game->party_dir + (cells[i].lateral < 0 ? 1 :
                        cells[i].lateral > 0 ? 3 : 2)) & 3)) {
                 uint8_t type = (uint8_t)(dm2_runtime_missile_rd16(
                     &g_dm2_runtime.record_pools, record + 2) & 0x7fu);
-                if (type == DM2_ACTU_2_STATE_SWITCH ||
-                    type == DM2_ACTU_WALL_SWITCH || type == DM2_ACTU_KEY_HOLE ||
-                    type == DM2_ACTU_PUSH_BUTTON_SWITCH) {
+                if ((dm2_v1_record_handle_pool(walk) == DM2_DB_ACTUATOR &&
+                    (type == DM2_ACTU_2_STATE_SWITCH ||
+                     type == DM2_ACTU_WALL_SWITCH || type == DM2_ACTU_KEY_HOLE ||
+                     type == DM2_ACTU_PUSH_BUTTON_SWITCH)) ||
+                    dm2_runtime_wall_is_alcove(&g_dm2_runtime, record, (uint16_t)walk)) {
                     source = walk;
                     break;
                 }
@@ -20615,11 +20645,11 @@ static int dm2_runtime_wall_item_type(DM2_V1_RuntimeState *rt,
         type.valid;
 }
 
-/* MOVE_RECORD_TO on a key hole also processes every matching actuator on
- * that wall face. Keep the dungeon and decoded record graph in sync. */
-static int dm2_runtime_wall_key_transfer(DM2_V1_RuntimeState *rt,
+/* MOVE_RECORD_AT_WALL transfers the item and processes matching key
+ * holes on the same face. Keep both record owners in sync. */
+static int dm2_runtime_wall_item_transfer(DM2_V1_RuntimeState *rt,
     DM2_V1_DungeonData *dungeon, const DM2_V1_GameState *game,
-    uint16_t actuator, int x, int y)
+    uint16_t actuator, int x, int y, int alcove)
 {
     uint8_t *raw_before = NULL;
     DM2_V1_RecordPoolSet pools_before;
@@ -20636,12 +20666,30 @@ static int dm2_runtime_wall_key_transfer(DM2_V1_RuntimeState *rt,
         !rt->session_snapshot_valid || !rt->source_party_valid ||
         rt->source_event_hero_index < 0 ||
         rt->source_event_hero_index >= rt->source_party.heros_in_party ||
-        rt->source_party.hero[rt->source_event_hero_index].curHP <= 0 ||
-        !dm2_runtime_wall_key_type(rt, act, &key_type)) return 0;
-    flags = dm2_runtime_record_rd16(rt, act + 4);
-    place = !(flags & 4u);
+        rt->source_party.hero[rt->source_event_hero_index].curHP <= 0) return 0;
+    flags = alcove ? 0u : dm2_runtime_record_rd16(rt, act + 4);
     face = (actuator >> 14) & 3;
     item = (uint16_t)rt->leader_hand_object;
+    if (alcove) {
+        uint16_t last = 0xffffu;
+        int16_t walk = (int16_t)dm2_v1_dungeon_get_first_thing(
+            dungeon, rt->dungeon_level, x, y);
+        int budget = 256;
+        place = item != 0u && item != 0xffffu;
+        while ((uint16_t)walk != (uint16_t)DM2_V1_RECORD_HANDLE_END &&
+               (uint16_t)walk != (uint16_t)DM2_V1_RECORD_HANDLE_NULL && budget-- > 0) {
+            int16_t next;
+            if (((uint16_t)walk >> 14) == face) last = (uint16_t)walk;
+            if (!dm2_v1_record_pool_next_link(&rt->record_pools, walk, &next)) return 0;
+            walk = next;
+        }
+        if (budget <= 0) return 0;
+        if (!place) item = last;
+        if (!dm2_runtime_wall_item_type(rt, item, &key_type)) return 0;
+    } else {
+        place = !(flags & 4u);
+        if (!dm2_runtime_wall_key_type(rt, act, &key_type)) return 0;
+    }
     head = (int16_t)dm2_v1_dungeon_get_first_thing(
         dungeon, rt->dungeon_level, x, y);
     cursor = head;
@@ -20673,15 +20721,15 @@ static int dm2_runtime_wall_key_transfer(DM2_V1_RuntimeState *rt,
             return 0;
         cursor = next;
     }
-    if (steps >= 256 || !match_count) return 0;
+    if (steps >= 256 || (!alcove && !match_count)) return 0;
     if (place) {
         if (item == 0u || item == 0xffffu ||
             !dm2_runtime_wall_item_type(rt, item, &actual) || actual != key_type)
             return 0;
         item = (uint16_t)((item & 0x3fffu) | (face << 14));
     } else {
-        if (item != 0u && item != 0xffffu) return 0;
-        allocate = found == 0xffffu;
+        if (!alcove && item != 0u && item != 0xffffu) return 0;
+        allocate = !alcove && found == 0xffffu;
         item = found;
     }
     if (!dm2_runtime_record_chain_mirrors_complete(
@@ -20767,12 +20815,14 @@ static int dm2_runtime_wall_key_transfer(DM2_V1_RuntimeState *rt,
             !(pool_item = dm2_v1_record_pool_address_mut(&rt->record_pools, (int16_t)item)))
             goto rollback;
         dm2_runtime_record_wr16(rt, pool_item, (uint16_t)DM2_V1_RECORD_HANDLE_END);
-        /* ITEM_ADD_CHARGES(si, 15) precedes removal in skgame.cpp. */
+        /* Only key holes recharge the item on retrieval. */
         raw_item = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
             dungeon, item, NULL, NULL, NULL);
         if (!raw_item) goto rollback;
         charge_word = dm2_runtime_record_rd16(rt, pool_item + 4);
-        (void)dm2_v1_skproject_add_item_charge(item, &charge_word, 15, &charge);
+        memset(&charge, 0, sizeof(charge));
+        if (!alcove)
+            (void)dm2_v1_skproject_add_item_charge(item, &charge_word, 15, &charge);
         if (charge.valid) {
             dm2_runtime_record_wr16(rt, pool_item + 4, charge_word);
             dm2_runtime_record_wr16(rt, raw_item + 4, charge_word);
@@ -20919,15 +20969,18 @@ int dm2_v1_runtime_activate_mac_wall_button(
             const uint8_t *record = dm2_v1_record_pool_address(
                 &g_dm2_runtime.record_pools, walk);
             int16_t next;
-            if (record && dm2_v1_record_handle_pool(walk) == DM2_DB_ACTUATOR &&
+            if (record && (dm2_v1_record_handle_pool(walk) == DM2_DB_ACTUATOR ||
+                           ((uint16_t)walk == source_object &&
+                            dm2_v1_record_handle_pool(walk) == 2)) &&
                 ((uint16_t)walk == source_object ||
                  (uint16_t)source_handle ==
                      (uint16_t)DM2_V1_RECORD_HANDLE_NULL)) {
                 source_handle = (uint16_t)walk;
                 source_type = (uint8_t)(dm2_runtime_missile_rd16(
                     &g_dm2_runtime.record_pools, record + 2) & 0x7fu);
-                source_local = (uint8_t)((dm2_runtime_missile_rd16(
-                    &g_dm2_runtime.record_pools, record + 4) >> 11) & 1u);
+                source_local = dm2_v1_record_handle_pool(walk) == DM2_DB_ACTUATOR
+                    ? (uint8_t)((dm2_runtime_missile_rd16(
+                        &g_dm2_runtime.record_pools, record + 4) >> 11) & 1u) : 0u;
                 if ((uint16_t)walk == source_object) break;
             }
             if (!dm2_v1_record_pool_next_link(
@@ -20941,6 +20994,29 @@ int dm2_v1_runtime_activate_mac_wall_button(
         }
         receipt.source_actuator_type = source_type;
         receipt.source_local_action = source_local;
+
+        if (source_handle == source_object &&
+            (source_type == DM2_ACTU_KEY_HOLE ||
+             dm2_runtime_wall_is_alcove(&g_dm2_runtime,
+                dm2_v1_record_pool_address(&g_dm2_runtime.record_pools,
+                                            (int16_t)source_handle), source_handle))) {
+            int alcove = dm2_runtime_wall_is_alcove(&g_dm2_runtime,
+                dm2_v1_record_pool_address(&g_dm2_runtime.record_pools,
+                                            (int16_t)source_handle), source_handle);
+            if (!dm2_runtime_wall_item_transfer(&g_dm2_runtime,
+                    (DM2_V1_DungeonData *)(uintptr_t)dungeon, game,
+                    source_handle, target_x, target_y, alcove)) return 0;
+            receipt.valid = receipt.accepted = 1;
+            receipt.source_target_index = target_index;
+            receipt.view_slot = target_slot;
+            receipt.map = g_dm2_runtime.dungeon_level;
+            receipt.x = target_x;
+            receipt.y = target_y;
+            receipt.actuators_seen = 1;
+            receipt.source_receipt_hash = hash ^ (uint32_t)source_handle;
+            if (out_receipt) *out_receipt = receipt;
+            return 1;
+        }
 
         if (source_type == DM2_ACTU_2_STATE_SWITCH &&
             source_handle == source_object) {
@@ -21050,22 +21126,6 @@ int dm2_v1_runtime_activate_mac_wall_button(
             receipt.source_target_index = target_index;
             receipt.view_slot = target_slot;
             receipt.map = rt->dungeon_level;
-            receipt.x = target_x;
-            receipt.y = target_y;
-            receipt.actuators_seen = 1;
-            receipt.source_receipt_hash = hash ^ (uint32_t)source_handle;
-            if (out_receipt) *out_receipt = receipt;
-            return 1;
-        }
-
-        if (source_type == DM2_ACTU_KEY_HOLE && source_handle == source_object) {
-            if (!dm2_runtime_wall_key_transfer(&g_dm2_runtime,
-                    (DM2_V1_DungeonData *)(uintptr_t)dungeon, game,
-                    source_handle, target_x, target_y)) return 0;
-            receipt.valid = receipt.accepted = 1;
-            receipt.source_target_index = target_index;
-            receipt.view_slot = target_slot;
-            receipt.map = g_dm2_runtime.dungeon_level;
             receipt.x = target_x;
             receipt.y = target_y;
             receipt.actuators_seen = 1;

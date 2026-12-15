@@ -145,6 +145,80 @@ static int verify_key_hole(M11_GameViewState *view, DM2_V1_BootProfile *profile,
     return 0;
 }
 
+static int verify_alcove(M11_GameViewState *view, DM2_V1_BootProfile *profile,
+                         DM2_V1_DungeonData *dungeon, uint8_t *frame, int record_type)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    for (int map = 0; map < dungeon->level_count; ++map) {
+        uint8_t graphics[16];
+        int count = dm2_v1_dungeon_get_map_wall_gfx_list(dungeon, map, graphics, 16);
+        if (count <= 0) continue;
+        for (int y = 1; y < dungeon->level_heights[map] - 1; ++y)
+            for (int x = 1; x < dungeon->level_widths[map] - 1; ++x) {
+                int type, link, dir, ordinal, wall_index;
+                uint16_t kind, item = 0xffffu;
+                const uint8_t *record;
+                if (dm2_v1_dungeon_get_square_type(dungeon, map, x, y) != 0) continue;
+                link = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+                record = dm2_v1_dungeon_get_thing_record(dungeon, (uint16_t)link, &type, NULL, NULL);
+                if (!record || type != record_type) continue;
+                if (type == 3) {
+                    ordinal = (dm2_v1_dungeon_read_record_u16(dungeon, record + 4) >> 12) & 15;
+                    if (ordinal <= 0 || ordinal > count) continue;
+                    wall_index = graphics[ordinal - 1];
+                } else {
+                    unsigned word = dm2_v1_dungeon_read_record_u16(dungeon, record + 2);
+                    unsigned usage = ((word >> 3) >> 8) & 31;
+                    if (((word >> 1) & 3u) != 1u ||
+                        (usage != 0 && usage != 2 && usage != 5 && usage != 13)) continue;
+                    wall_index = (word >> 3) & 255;
+                }
+                dir = ((unsigned)link >> 14) & 3;
+                if (dm2_v1_dungeon_get_square_type(dungeon, map, x + dx[dir], y + dy[dir]) != 1 ||
+                    !dm2_v1_query_gdat_entry_data_index(dm2_v1_boot_asset_loader(profile),
+                        DM2_GDAT_CATEGORY_WALL_GFX, wall_index,
+                        DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0x0a, &kind) || kind != 1)
+                    continue;
+                for (int yy = 0; yy < dungeon->level_heights[map] && item == 0xffffu; ++yy)
+                    for (int xx = 0; xx < dungeon->level_widths[map] && item == 0xffffu; ++xx) {
+                        int db;
+                        uint16_t candidate = (uint16_t)dm2_v1_dungeon_get_first_thing(dungeon, map, xx, yy);
+                        const uint8_t *raw = dm2_v1_dungeon_get_thing_record(dungeon, candidate, &db, NULL, NULL);
+                        if (raw && db >= 5 && db <= 10 &&
+                            dm2_v1_dungeon_read_record_u16(dungeon, raw) == 0xfffeu)
+                            item = candidate;
+                    }
+                if (item == 0xffffu) continue;
+                if (dm2_v1_runtime_set_leader_hand_object(item) != 0) return 0;
+                dm2_v1_runtime_set_position(map, x + dx[dir], y + dy[dir], (dir + 2) & 3);
+                for (int pass = 0; pass < 2; ++pass) {
+                    int hx = -1, hy = -1;
+                    dm2_v1_runtime_tick();
+                    M11_GameView_Draw(view, frame, 320, 200);
+                    for (int py = 0; py < 200 && hx < 0; ++py)
+                        for (int px = 0; px < 320; ++px) {
+                            DM2_V1_RuntimeViewportClickReceipt hit;
+                            if (dm2_v1_runtime_route_viewport_click(px, py, &hit) &&
+                                hit.target_kind == 4 && (uint16_t)hit.object_id == (uint16_t)link) {
+                                hx = px; hy = py; break;
+                            }
+                        }
+                    if (hx < 0 || M11_GameView_HandlePointerButton(view, hx, hy,
+                            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+                        dm2_v1_runtime_get_leader_hand_object() !=
+                            (pass ? (item & 0x3fffu) : 0xffffu)) {
+                        fprintf(stderr, "alcove map=%d x=%d y=%d pass=%d hit=%d hand=%04x item=%04x\n",
+                            map, x, y, pass, hx, (unsigned)dm2_v1_runtime_get_leader_hand_object(), item);
+                        return 0;
+                    }
+                }
+                return 1;
+            }
+    }
+    fprintf(stderr, "no retail alcove found\n");
+    return 0;
+}
+
 /* Prepare an occupied key hole without a wall item in the private
  * new-game candidate, then exercise the normal source interaction. */
 static int verify_missing_key(const char *archive)
@@ -320,7 +394,9 @@ int main(void)
         passed = (dm2_v1_dungeon_get_tile_raw(dungeon, 7, 12, 4) & 7) != (raw & 7);
         if (passed && (!verify_wall_control(&view, dungeon, frame, 0x18u) ||
                        !verify_wall_control(&view, dungeon, frame, 0x17u) ||
-                       !verify_key_hole(&view, profile, dungeon, frame))) {
+                       !verify_key_hole(&view, profile, dungeon, frame) ||
+                       !verify_alcove(&view, profile, dungeon, frame, 3) ||
+                       !verify_alcove(&view, profile, dungeon, frame, 2))) {
             fputs("FAIL: DOS retail wall controls did not change state\n", stderr);
             passed = 0;
         }
@@ -335,6 +411,6 @@ done:
         fputs("FAIL: occupied key hole without a materialized key\n", stderr);
         return 1;
     }
-    puts("PASS: DOS retail door, wall button, two-state switch and key hole");
+    puts("PASS: DOS retail door, wall controls, key holes and alcoves");
     return 0;
 }
