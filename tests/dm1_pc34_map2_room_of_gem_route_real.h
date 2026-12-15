@@ -58,6 +58,10 @@ static int dm1gem_formation(M11_GameViewState *s,unsigned char *fb)
   int sx,sy,sw,sh,tx,ty,tw,th;
   GEM_REQUIRE(M11_GameView_GetV1ChampionIconZone(source,&sx,&sy,&sw,&sh)&&M11_GameView_GetV1ChampionIconZone(target,&tx,&ty,&tw,&th),
    "genuine source champion icons expose their visible pointer rectangles");
+  (void)M11_GameView_HandlePointerMove(s,sx+sw/2,sy+sh/2);
+  if(M11_GameView_UsesDm1SourceCommandQueue(s))
+   for(int guard=0;guard<64&&s->dm1V1MovementPipeline.commandQueue.count;guard++)
+    (void)M11_GameView_PollDm1SourceCommands(s);
   M11_GameView_Draw(s,fb,320,200);uint32_t tick=s->world.gameTick,rng=s->world.masterRng.seed;
   unsigned short held=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
   GEM_REQUIRE(held==THING_NONE&&M11_GameView_HandlePointerButton(s,sx+sw/2,sy+sh/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&

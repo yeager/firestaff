@@ -19045,6 +19045,14 @@ static int orch_f0195_add_all_active_groups_with_result_compat(
                         return -1;
                     }
                 }
+                /* GROUP.C F0195 re-enters F0183 for the resident C04 found
+                 * on each party-map square.  Re-publish its current ACTIVE
+                 * union byte even when the host already had a cached row;
+                 * packed cells remain in ACTIVE_GROUP, while C04 byte 5 is
+                 * the native source slot used by subsequent F0147/F0267. */
+                if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+                    orch_find_active_group_state_index_compat(world, groupIndex) >= 0)
+                    orch_write_group_raw_for_map_pc34_compat(world, groupIndex);
                 if (!wasActive && orch_find_active_group_state_index_compat(
                         world, groupIndex) >= 0) {
                     ++added;
@@ -19877,6 +19885,14 @@ static int orch_f0249_move_group_first_square_thing_compat(
     }
     if (groupIndex < 0) return 1;
 
+    /* F0249 re-enters F0267 from a real party-map C08/C09 square.  Restore
+     * the authenticated F0183 ACTIVE union arm before either F0266 or F0267
+     * inspects the native C04; its typed cells remain the separate cache. */
+    if (F0729_TIMELINE_IsNativePC34_Compat(&world->timeline) &&
+        mapIndex == world->partyMapIndex &&
+        orch_find_active_group_state_index_compat(world, groupIndex) >= 0)
+        orch_write_group_raw_for_map_pc34_compat(world, groupIndex);
+
     if (!orch_apply_f0266_group_projectile_precheck_compat(
             world, groupIndex, mapIndex, mapX, mapY, mapX, mapY,
             &killedByProjectile, result, runtimeContext)) {
@@ -20133,7 +20149,8 @@ static int orch_group_destination_physical_f0267_compat(
             if (detached) {
                 directions=(unsigned)orch_pack_group_directions_compat(group->direction,group->count);
                 cells=group->cells;
-            } else if (move->sourceMapIndex == world->partyMapIndex) {
+            } else if (move->sourceMapIndex == world->partyMapIndex &&
+                       F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
                 activeIndex = orch_native_active_directions_owner_pc34_compat(
                     world, groupIndex, move->sourceMapIndex);
                 if (activeIndex < 0) return ORCH_REACTION_MOVE_REJECTED;
@@ -20153,7 +20170,8 @@ static int orch_group_destination_physical_f0267_compat(
                     &rotation, group->count, info->attributes & DM1_ATTR_SIZE_MASK,
                     directions, cells, &rotatedDirections, &rotatedCells))
                 return ORCH_REACTION_MOVE_REJECTED;
-            if (!detached && move->sourceMapIndex == world->partyMapIndex) {
+            if (!detached && move->sourceMapIndex == world->partyMapIndex &&
+                F0729_TIMELINE_IsNativePC34_Compat(&world->timeline)) {
                 world->pc34ActiveGroupDirections[activeIndex] =
                     (unsigned char)rotatedDirections;
                 world->creatureAI[activeIndex].groupDirection =

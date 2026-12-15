@@ -10,7 +10,11 @@ static int dm1grave_enter(M11_GameViewState *s,unsigned char *fb)
  MK_REQUIRE(dm1wt_front_formation(s,fb),"actual F0070 input places CHANI/IAIDO in front and WUUF behind for the live Skeleton frontier");
  for(int phase=0;phase<256;phase++){
   MK_REQUIRE(dm1wt_poison(s)&&dm1cavern_wait_step_gate(s),"native health/poison and genuine movement gates remain live during the finite grave approach");
-  if(dm1rr_one(s,17,18,2,0))return dm1rr_walk(s,17,18,2);
+  if(dm1rr_one(s,17,18,2,0)){
+   if(dm1rr_walk(s,17,18,2))return 1;
+   fprintf(stderr,"Grave actual replan after failed moving-blocker waypoint phase%d GT%u party%d,%d,d%d door%d\n",phase,s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,*door&7);
+   continue;
+  }
   int x=-1,y=-1;unsigned cells;int map=locate_group(s,44,&x,&y,&cells),pending=0;
   for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];pending+=e->kind==TIMELINE_EVENT_DOOR_ANIMATE&&e->mapIndex==5&&e->mapX==16&&e->mapY==17;}
   if(phase%16==0)fprintf(stderr,"Grave actual bounded Door73 phase%d GT%u Skeleton44 map%d pose%d,%d count%d HP%u/%u door%d pending%d party%u/%u/%u\n",phase,s->world.gameTick,map,x,y,g->count+1,g->health[0],g->health[1],*door&7,pending,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
@@ -30,6 +34,7 @@ static int dm1_pc34_map5_north_grave_route_real(M11_GameViewState *s,unsigned ch
  MK_REQUIRE(chain_has(s,5,16,17,0x0049)&&s->world.things->doors[73].button&&dm1topaz_word(doorRaw+2)==0x0061&&(*door&7)==4,"actual Door73 has its real original button and wooden source properties");
  MK_REQUIRE(dm1heal_click(s,fb,167,81),"actual rendered Door73 button begins native C01 animation");
  for(int n=0;n<64&&(*door&7);n++)MK_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"native door/creature/projectile phases stay live during the actual button animation");
+ if((*door&7)!=0){int pending=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];pending+=e->kind==TIMELINE_EVENT_DOOR_ANIMATE&&e->mapIndex==5&&e->mapX==16&&e->mapY==17;}fprintf(stderr,"North grave: Door73 did not open after button state%d pending%d byte%02x GT%u\n",*door&7,pending,*door,s->world.gameTick);}
  MK_REQUIRE((*door&7)==0&&dm1grave_enter(s,fb),"real north grave is reached only through its actually open door and current free edges");
  dm1m4_frontier(s);
  MK_REQUIRE(chain_has(s,5,17,19,0x0ca4)&&dm1g3_sensor(s,164,0xfffe,0x3f84,0x30c4,0x8500)&&dm1gem_retrieve(s,fb,0x282d)&&M11_GameView_GetObjectIconIndexForThing(s,0x282d)==127,"genuine once-only GoldCoin127 crack164 receives the actual recovered riddle coin");

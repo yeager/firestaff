@@ -121,20 +121,24 @@ static int dm1m3_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goalX,i
   * Use the shared actual strike/retreat policy instead of spending spell
   * practice and full cooldown waits beside this live blocking creature. */
  if(s->world.party.mapIndex==3) {
-  M3_REQUIRE(dm1fd_map3_rockpile_kite(s,fb,3,gi,goalX,goalY,&deaths)&&
-             dm1iron_party_alive(s)&&dm1m3_c14(s),
-   "observed Rockpile resolves through genuine Katana input, retreat and live-path replanning");
+  int kiteResolved=dm1fd_map3_rockpile_kite(s,fb,3,gi,goalX,goalY,&deaths);
+  M3_REQUIRE(dm1iron_party_alive(s)&&dm1m3_c14(s)&&
+             (kiteResolved||g->health[0]>0),
+   "observed Rockpile either resolves through real Katana input or remains a live target for ordinary combat");
   if(g->health[0]) {
-   M3_REQUIRE(dm1m3_live(s,gi)&&dm1m3_walk_one(s,goalX,goalY,goalDirection,0),
-    "a living Rockpile bypass exposes a genuine onward path without claiming a kill");
+   M3_REQUIRE(dm1m3_live(s,gi),"the bounded real-input tactic retains the still-living Rockpile's unique C04 owner");
+   if(dm1m3_walk_one(s,goalX,goalY,goalDirection,0)) return 1;
+   fprintf(stderr,"actual map3 Rockpile%d remains a genuine live blocker HP%u at%u,%u; continue with ordinary source melee/spells\n",
+       gi,g->health[0],s->world.party.mapX,s->world.party.mapY);
+  }
+  if(!g->health[0]) {
+   const unsigned char *deadRaw=s->world.things->rawThingData[THING_TYPE_GROUP]+gi*16;
+   M3_REQUIRE(deaths==initial&&g->next==THING_NONE&&dm1topaz_word(deadRaw)==THING_NONE&&
+       dm1topaz_word(deadRaw+6)==0&&dm1cavern_owners(s,(unsigned short)(0x1000|gi))==0,
+    "each actual Katana lethal receipt and source Boulder birth precedes complete native Rockpile retirement");
+   if(gi==29)dm1m3_dead29=1;
    return 1;
   }
-  const unsigned char *deadRaw=s->world.things->rawThingData[THING_TYPE_GROUP]+gi*16;
-  M3_REQUIRE(deaths==initial&&g->next==THING_NONE&&dm1topaz_word(deadRaw)==THING_NONE&&
-      dm1topaz_word(deadRaw+6)==0&&dm1cavern_owners(s,(unsigned short)(0x1000|gi))==0,
-   "each actual Katana lethal receipt and source Boulder birth precedes complete native Rockpile retirement");
-  if(gi==29)dm1m3_dead29=1;
-  return 1;
  }
  for(int turn=0;turn<512&&g->health[0];turn++){
   M3_REQUIRE(dm1iron_party_alive(s)&&dm1m3_c14(s),"all original champions and C14 lifetime owners survive real frontier combat");

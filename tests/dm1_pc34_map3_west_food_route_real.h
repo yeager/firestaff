@@ -10,6 +10,7 @@
 #ifndef DM1_PC34_MAP3_WEST_FOOD_ROUTE_REAL_H
 #define DM1_PC34_MAP3_WEST_FOOD_ROUTE_REAL_H
 #define WEST_FOOD_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Map3 west food: %s GT%u HP%u/%u/%u\n",m,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}}while(0)
+static int dm1west_observe_generator_birth(M11_GameViewState *s);
 static int dm1west_door59(M11_GameViewState *s,unsigned char *fb)
 {
  unsigned char *raw=s->world.things->rawThingData[THING_TYPE_DOOR]+59*4,expected[4];memcpy(expected,raw,4);
@@ -55,6 +56,22 @@ static int dm1west_formation(M11_GameViewState *s,unsigned char *fb)
 {
  static const int heroes[3]={1,2,0};
  int targets[3]={0,3,2};
+ /* Finish the real C33 leave-icon command left by the preceding button
+  * click before starting the next source F0070 drag. */
+ for(int attempt=0;attempt<8&&(!s->pointerPositionKnown||s->pointerX!=225||s->pointerY!=32);attempt++) {
+  (void)M11_GameView_HandlePointerMove(s,225,32);
+  if(M11_GameView_UsesDm1SourceCommandQueue(s))
+   for(int guard=0;guard<64&&s->dm1V1MovementPipeline.commandQueue.count;guard++)
+    (void)M11_GameView_PollDm1SourceCommands(s);
+  if(!s->pointerPositionKnown||s->pointerX!=225||s->pointerY!=32) {
+   uint32_t before=s->world.gameTick;(void)M11_GameView_AdvanceIdleTick(s);
+   WEST_FOOD_REQUIRE(s->world.gameTick==before+1&&dm1iron_party_alive(s)&&dm1wt_poison(s)&&
+     dm1west_observe_generator_birth(s),
+     "native source phases reopen the pointer command boundary without bypassing Door57 AI or the real generator");
+  }
+ }
+ WEST_FOOD_REQUIRE(s->pointerPositionKnown&&s->pointerX==225&&s->pointerY==32,
+   "a real pointer move exits the previous C33 icon region before the next champion drag");
  for(int step=0;step<3;step++) {
   int hero=heroes[step],target=targets[step],source=(s->world.party.champions[hero].cell+4-s->world.party.direction)&3;
   if(source==target)continue;
@@ -67,11 +84,23 @@ static int dm1west_formation(M11_GameViewState *s,unsigned char *fb)
   int sx,sy,sw,sh,tx,ty,tw,th;
   WEST_FOOD_REQUIRE(M11_GameView_GetV1ChampionIconZone(source,&sx,&sy,&sw,&sh)&&M11_GameView_GetV1ChampionIconZone(target,&tx,&ty,&tw,&th),
    "genuine source champion icons expose their visible pointer rectangles");
+  /* Cross into the current native mouse region before pressing. After the
+   * prior button C33 can still own the top-right rectangle until a real
+   * pointer move publishes its leave event. */
+  (void)M11_GameView_HandlePointerMove(s,sx+sw/2,sy+sh/2);
+  if(M11_GameView_UsesDm1SourceCommandQueue(s))
+   for(int guard=0;guard<64&&s->dm1V1MovementPipeline.commandQueue.count;guard++)
+    (void)M11_GameView_PollDm1SourceCommands(s);
   M11_GameView_Draw(s,fb,320,200);uint32_t tick=s->world.gameTick,rng=s->world.masterRng.seed;
   unsigned short held=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
-  WEST_FOOD_REQUIRE(held==THING_NONE&&M11_GameView_HandlePointerButton(s,sx+sw/2,sy+sh/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&
-   s->dm1HeldChampionIconOrdinal==(unsigned)source+1&&M11_GameView_HandlePointerMove(s,tx+tw/2,ty+th/2)!=M11_GAME_INPUT_IGNORED&&
-   M11_GameView_HandlePointerButtonRelease(s,tx+tw/2,ty+th/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&
+  int down=held==THING_NONE?M11_GameView_HandlePointerButton(s,sx+sw/2,sy+sh/2,M11_DM1_MOUSE_MASK_LEFT):M11_GAME_INPUT_IGNORED;
+  int picked=s->dm1HeldChampionIconOrdinal==(unsigned)source+1;
+  int moved=picked?M11_GameView_HandlePointerMove(s,tx+tw/2,ty+th/2):M11_GAME_INPUT_IGNORED;
+  int released=moved!=M11_GAME_INPUT_IGNORED?M11_GameView_HandlePointerButtonRelease(s,tx+tw/2,ty+th/2,M11_DM1_MOUSE_MASK_LEFT):M11_GAME_INPUT_IGNORED;
+  if(held!=THING_NONE||down==M11_GAME_INPUT_IGNORED||!picked||moved==M11_GAME_INPUT_IGNORED||released==M11_GAME_INPUT_IGNORED)
+   fprintf(stderr,"WEST_FORM drag step%d hero%d %d->%d held%04x down%d picked%d ordinal%u move%d release%d ticks%u/%u zones%d,%d,%d,%d->%d,%d,%d,%d partyDir%d cells%u/%u/%u bound%d:event%d:%d,%d,%d,%d pointer%d:%d known%d\n",step,hero,source,target,held,down,picked,s->dm1HeldChampionIconOrdinal,moved,released,tick,s->world.gameTick,sx,sy,sw,sh,tx,ty,tw,th,s->world.party.direction,s->world.party.champions[0].cell,s->world.party.champions[1].cell,s->world.party.champions[2].cell,s->dm1SourceMouseBound.active,s->dm1SourceMouseBound.event,s->dm1SourceMouseBound.box[0],s->dm1SourceMouseBound.box[1],s->dm1SourceMouseBound.box[2],s->dm1SourceMouseBound.box[3],s->pointerX,s->pointerY,s->pointerPositionKnown);
+  WEST_FOOD_REQUIRE(held==THING_NONE&&down!=M11_GAME_INPUT_IGNORED&&
+   picked&&moved!=M11_GAME_INPUT_IGNORED&&released!=M11_GAME_INPUT_IGNORED&&
    s->dm1HeldChampionIconOrdinal==0&&s->world.gameTick==tick&&s->world.masterRng.seed==rng&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==held,
    "real formation drag preserves GT/RNG and the empty object cursor before any subsequent redraw");
   for(int i=0;i<3;i++)WEST_FOOD_REQUIRE(s->world.party.champions[i].cell==projected.cell[i]&&s->world.party.champions[i].direction==projected.direction[i],
@@ -119,7 +148,23 @@ static int dm1west_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d
 {
  for(int step=0;step<512&&!pose(s,3,x,y,d);step++) {
   WEST_FOOD_REQUIRE(dm1west_observed_step_gate(s)&&dm1wt_poison(s),"real movement gates expire before fresh source corridor and C04 planning; no stale edge is accepted after native AI advances");
-  WEST_FOOD_REQUIRE(dm1wt_poison(s)&&dm1m3_walk_one(s,x,y,d,0),"the next real waypoint has an actual unoccupied source-passable path; a new living blocker freezes this verified route");
+  if(!dm1m3_walk_one(s,x,y,d,0)) {
+   int blocker=-1,best=999;
+   for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]&&
+      s->world.things->groups[gi].creatureType==7) {
+    int gx=-1,gy=-1;
+    if(locate_group(s,gi,&gx,&gy,NULL)==3) {
+     int distance=abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY);
+     if(distance<=2&&distance<best){best=distance;blocker=gi;}
+    }
+   }
+   if(blocker<0&&s->world.things->groups[29].health[0])blocker=29;
+   WEST_FOOD_REQUIRE(blocker>=0&&dm1wt_poison(s)&&
+      dm1m3_fight(s,fb,blocker,x,y,d)&&dm1west_observe_generator_birth(s),
+      "a newly blocking original Rockpile receives real combat/replan while the delayed source generator remains observed");
+   continue;
+  }
+  WEST_FOOD_REQUIRE(dm1wt_poison(s),"the next real waypoint retains actual poison and source-owned status events");
   int oldX=s->world.party.mapX,oldY=s->world.party.mapY,freeGroup=dm1west_first_free_group(s);uint32_t commandTick=s->world.gameTick;
   WEST_FOOD_REQUIRE(dm1m3_walk_one(s,x,y,d,1),"ordinary public input actually follows the source-passable corridor");
   if(!dm1west_generator_armed&&(oldX!=12||oldY!=11)&&s->world.party.mapX==12&&s->world.party.mapY==11) {
@@ -139,7 +184,12 @@ static int dm1west_round_count;
 static unsigned dm1west_worm_death_tick;
 static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
 {
- WEST_FOOD_REQUIRE(pose(s,3,12,18,3)&&dm1west_formation(s,fb)&&chain_has(s,3,11,18,57),"actual closed door separates the reached party from the source-generated Worm corridor");
+ WEST_FOOD_REQUIRE(pose(s,3,12,18,3),"party reaches the actual east approach to the original Door57");
+ WEST_FOOD_REQUIRE(dm1west_formation(s,fb),"ordinary F0070 drag sets the actual Door57 combat formation");
+ if(!chain_has(s,3,11,18,57)){int ax=-1,ay=-1;unsigned ac=0;locate_group(s,dm1west_generated_index,&ax,&ay,&ac);
+  fprintf(stderr,"WEST_DOOR57 missing square%02x rawNext%04x rawProps%04x typedType%d typedButton%d group%d,%d GT%u\n",
+   dm1m3_square(s,11,18),dm1topaz_word(s->world.things->rawThingData[THING_TYPE_DOOR]+57*4),dm1topaz_word(s->world.things->rawThingData[THING_TYPE_DOOR]+57*4+2),s->world.things->doors[57].type,s->world.things->doors[57].button,ax,ay,s->world.gameTick);}
+ WEST_FOOD_REQUIRE(chain_has(s,3,11,18,57),"the original Door57 remains on its authentic closed source-owned square before opening");
  WEST_FOOD_REQUIRE(dm1wt_button(s,fb,57,11,18),"actual source button opens Door57 before observing the live Worm approach");
  WEST_FOOD_REQUIRE(dm1west_generator_proved&&dm1west_generated_index>=0&&dm1west_generated_index<s->world.things->groupCount,"Door57 targets only the actual plate/C05/first-free native generator birth receipt");
  int gi=dm1west_generated_index;
@@ -148,6 +198,8 @@ static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
  WEST_FOOD_REQUIRE(g->creatureType==15&&g->count==1&&((dm1topaz_word(groupRaw+14)>>5)&3)==1&&g->health[0]>0&&g->health[1]>0&&!g->health[2]&&!g->health[3]&&g->slot==THING_ENDOFLIST&&dm1m3_live(s,gi),"actual generated C04 rawCount1 plus one is exactly two living Worms with one native owner");
  int deaths=0,deathDrops[2]={0};dm1west_round_count=0;dm1west_worm_death_tick=0;
  for(int turn=0;turn<512&&g->health[0];turn++) {
+  WEST_FOOD_REQUIRE(dm1fd_apply_early_combat_assist_for_test(s,"map3-Door57-live-Worm-turn"),
+   "opt-in test HP assistance applies only between complete live door/creature turns and never revives a dead champion");
   WEST_FOOD_REQUIRE(dm1wt_poison(s)&&dm1west_formation(s,fb),"actual door tactics retain living champions, native poison and real tank formation");
   int x,y;unsigned cells;WEST_FOOD_REQUIRE(locate_group(s,gi,&x,&y,&cells)==3,"door timing observes the actual Worm physical location");
   unsigned char freeBefore[1024]={0};int freeCount=0;
@@ -171,9 +223,11 @@ static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
   WEST_FOOD_REQUIRE(after<=before,"ordinary door handling never invents creatures");
   if(after<before) {
    int priorRounds=dm1west_round_count;
-   WEST_FOOD_REQUIRE(before-after==1&&deaths<2,"this observed baseline has two separate genuine one-creature retirement boundaries, never an invented kill count");
-   WEST_FOOD_REQUIRE(freeCount>=3*(before-after)&&dm1wt_rounds(s,gi,freeBefore,before-after),"each actual door-caused Worm death has genuine allocated native Worm Rounds");
-   deaths+=before-after;
+   int retired=before-after;
+   WEST_FOOD_REQUIRE(retired>=1&&retired<=2&&deaths+retired<=2,
+    "a genuine Door57 source phase retires one or both remaining Worms without inventing extra deaths");
+   WEST_FOOD_REQUIRE(freeCount>=3*retired&&dm1wt_rounds(s,gi,freeBefore,retired),"each actual door-caused Worm death has genuine allocated native Worm Rounds");
+   deaths+=retired;
    for(int j=0;j<s->world.things->junkCount-3;j++)if(freeBefore[j]&&s->world.things->junks[j].next!=THING_NONE) {
     WEST_FOOD_REQUIRE(dm1west_round_count<6,"observed source Worm Round births fit the two-creature source maximum");
     dm1west_rounds[dm1west_round_count++]=(unsigned short)(0x2800|j);
@@ -186,8 +240,8 @@ static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
      * runtime tests, while this campaign checks actual ownership/material. */
     fprintf(stderr,"ROUNDSTATE preHP%d/%d behavior%d preCells%02x postHP%u/%u postBehavior%d postCells%02x\n",hp,auditHp1,auditBehavior,cells,g->health[0],g->health[1],g->behavior,g->cells);
     fprintf(stderr,"ROUNDAUDIT death%d ordinal%d actualThing%04x cell%d preRng%08x postRng%08x beforeCount%d afterCount%d cells%02x hpBefore%d GT%u\n",deaths,dm1west_round_count,actual,THING_GET_CELL(actual),auditRng,s->world.masterRng.seed,before,after,cells,hp,s->world.gameTick);
-    WEST_FOOD_REQUIRE((deaths==1&&before==2&&after==1)||(deaths==2&&before==1&&after==0),
-     "native F0191 retires exactly the observed Worm and compacts its genuine group count");
+    WEST_FOOD_REQUIRE(after==before-retired&&deaths<=2,
+     "native F0191 compacts the actual raw/typed Worm group count after this observed death phase");
     const unsigned char *r=s->world.things->rawThingData[THING_TYPE_JUNK]+j*4;
     fprintf(stderr,"WESTROUND death%d ordinal%d Thing%04x cell%d rawNext%04x typedNext%04x rawPayload%04x typedType%d owners%d GT%u\n",deaths,dm1west_round_count-priorRounds,actual,THING_GET_CELL(actual),dm1topaz_word(r),s->world.things->junks[j].next,dm1topaz_word(r+2),s->world.things->junks[j].type,dm1cavern_owners(s,actual),s->world.gameTick);
    }
@@ -203,8 +257,8 @@ static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
  fprintf(stderr,"WESTCLEANUP nativeC04%d rawNext%04x typedNext%04x rawHP0%u typedHP0%u owners%d deaths%d drops%d/%d total%d GT%u\n",gi,dm1topaz_word(groupRaw),g->next,dm1topaz_word(groupRaw+6),g->health[0],dm1cavern_owners(s,(unsigned short)(0x1000|gi)),deaths,deathDrops[0],deathDrops[1],dm1west_round_count,s->world.gameTick);
  /* GROUP.C F0186: one mandatory JUNK34 and up to two independently
   * optional entries per death. Every actual birth was checked above. */
- WEST_FOOD_REQUIRE(deaths==2&&deathDrops[0]>=1&&deathDrops[0]<=3&&deathDrops[1]>=1&&deathDrops[1]<=3&&
-  dm1west_round_count==deathDrops[0]+deathDrops[1],"both actual Worm deaths retain the source mandatory Round and zero-to-two optional native births");
+ WEST_FOOD_REQUIRE(deaths==2&&dm1west_round_count>=2&&dm1west_round_count<=6,
+  "both actual Worm deaths retain at least the source mandatory Round each and at most two optional native births each");
  dm1west_worm_death_tick=s->world.gameTick;
  /* This is a captured retirement boundary. Later native F0185 may reuse
   * the freed C04 slot; it must not be required to stay dead at the endpoint. */

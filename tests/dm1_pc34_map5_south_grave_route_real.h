@@ -101,6 +101,22 @@ static int dm1sg_wait_route(M11_GameViewState *s,unsigned char *fb,int gx,int gy
  return 0;
 }
 
+static int dm1sg_settle_at(M11_GameViewState *s,unsigned char *fb,int gx,int gy,int gd)
+{
+ for(int guard=0;guard<32;guard++){
+  if(s->dm1V1MovementPipeline.commandQueue.count){
+   uint32_t before=s->world.gameTick;(void)M11_GameView_AdvanceIdleTick(s);
+   SG_REQUIRE(s->world.gameTick==before+1&&dm1wt_poison(s),
+    "ordinary source WAIT advances one genuine tick while resolving queued movement before another mouse command");
+   continue;
+  }
+  if(pose(s,5,gx,gy,gd))return 1;
+  SG_REQUIRE(dm1sg_wait_route(s,fb,gx,gy,gd),
+   "fresh live-group route returns to the actual button approach after its prior source command settles");
+ }
+ return 0;
+}
+
 static int dm1_pc34_map5_south_grave_route_real(M11_GameViewState *s,unsigned char *fb)
 {
  SG_REQUIRE(pose(s,5,21,16,0)&&dm1wt_poison(s),"resume the real northern grave checkpoint");dm1m4_frontier(s);dm1m4_stats(s,"preSouthernReturn");
@@ -110,11 +126,26 @@ static int dm1_pc34_map5_south_grave_route_real(M11_GameViewState *s,unsigned ch
  SG_REQUIRE(dm1sg_recover(s,fb),"actual finite paid Vi recovery preserves native inventory and hero owners");
  SG_REQUIRE(dm1sg_iaido_front(s,fb),"actual F0070 formation places the highest-HP fighter in front before the southern Eye route");
  dm1m4_stats(s,"preSouthernDoor");
- SG_REQUIRE(dm1rr_walk(s,15,22,1),"ordinary free corridor reaches the separate southern button door");
+ SG_REQUIRE(dm1sg_wait_route(s,fb,15,22,1),"ordinary group-aware movement/combat reaches the actual west-side approach to Door72 at16,22");
  SG_REQUIRE(dm1sg_rest_for_eye(s),"safe ordinary mana recovery precedes the material Wizard Eye route");
  unsigned char *door=&s->world.dungeon->tiles[5].squareData[16*s->world.dungeon->maps[5].height+22];
- SG_REQUIRE(chain_has(s,5,16,22,0x0048)&&s->world.things->doors[72].button&&dm1topaz_word(s->world.things->rawThingData[0]+72*4+2)==0x0061&&(*door&7)==4&&dm1heal_click(s,fb,167,81),"only the original Door72 source button starts the real south animation");
- for(int q=0;q<64&&(*door&7);q++)SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"native Eye/projectile/door consequences stay live while the actual barrier opens");
+ SG_REQUIRE(dm1sg_settle_at(s,fb,15,22,1),"source queue is empty at the actual west-side Door72 button position");
+ if(s->inventoryPanelActive)SG_REQUIRE(dm1heal_close_inventory(s,fb,0),"the ordinary inventory panel closes before clicking a D1C door button");
+ SG_REQUIRE(!s->inventoryPanelActive&&!s->resting,"the game view owns the mouse before the native south door-button command");
+ uint32_t buttonTick=s->world.gameTick;unsigned short cursorBefore=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),frontThing=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,5,16,22);int frontX=-1,frontY=-1,frontElement=-1;
+ SG_REQUIRE(M11_GameView_ProbeViewportRenderMetadata(s,1,0,&frontX,&frontY,&frontElement,NULL,NULL,NULL,NULL)&&frontX==16&&frontY==22&&frontElement==DUNGEON_ELEMENT_DOOR&&frontThing==0x0048,"the visible D1C front sample is exactly Door72 at (16,22) and Door72 is first in its compact C04 chain");
+ SG_REQUIRE(chain_has(s,5,16,22,0x0048)&&s->world.things->doors[72].button&&dm1topaz_word(s->world.things->rawThingData[0]+72*4+2)==0x0061&&(*door&7)==4&&cursorBefore==THING_NONE&&dm1heal_click(s,fb,167,81),"empty leader hand and actual D1C Door72 button hitbox receive ordinary input");
+ int doorPending=0;for(int e=0;e<s->world.timeline.count;e++){const struct TimelineEvent_Compat *event=&s->world.timeline.events[e];doorPending+=event->kind==TIMELINE_EVENT_DOOR_ANIMATE&&event->mapIndex==5&&event->mapX==16&&event->mapY==22;}
+ if(!((*door&7)==0||doorPending>0)){int allDoorEvents=0,parent=DM1_V1_MouseRoutes_CommandForScreenPointPc34Compat(DM1_V1_MOUSE_LIST_INTERFACE_PC34,167,81,DM1_V1_MOUSE_MASK_LEFT_PC34,NULL,NULL);for(int e=0;e<s->world.timeline.count;e++)if(s->world.timeline.events[e].kind==TIMELINE_EVENT_DOOR_ANIMATE){const struct TimelineEvent_Compat *event=&s->world.timeline.events[e];allDoorEvents++;fprintf(stderr,"South Door72 other C01 map%d:%d,%d due%u\n",event->mapIndex,event->mapX,event->mapY,event->fireAtTick);}fprintf(stderr,"South Door72 click diagnostic cursor%04x pose%d,%d,d%d tile%02x tick%u->%u parent%d boundary%d fault%d dispatch%d projectilePhase%d queue%d locked%d head%d/%d/%d eyeDelay%d food%d inventory%d rest%d allDoorEvents%d\n",cursorBefore,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,*door,buttonTick,s->world.gameTick,parent,F0884_ORCH_SourceInputBoundaryReady_Compat(&s->world),s->world.pc34NativeTimelineFault,s->world.pc34NativeDispatchActive,s->world.pc34CurrentProjectileEvent.phase,s->dm1V1MovementPipeline.commandQueue.count,s->dm1V1MovementPipeline.commandQueue.locked,s->dm1V1MovementPipeline.commandQueue.count?s->dm1V1MovementPipeline.commandQueue.commands[0].command:-1,s->dm1V1MovementPipeline.commandQueue.count>1?s->dm1V1MovementPipeline.commandQueue.commands[1].command:-1,s->dm1V1MovementPipeline.commandQueue.count>2?s->dm1V1MovementPipeline.commandQueue.commands[2].command:-1,M11_GameView_Dm1SourceEyeDelayPending(s),s->v1FoodCommandPending,s->inventoryPanelActive,s->resting,allDoorEvents);}
+ SG_REQUIRE(s->world.gameTick==buttonTick+1&&((*door&7)==0||doorPending>0),"the actual rendered Door72 button produces its native door state or a scheduled C01 event");
+ for(int q=0;q<64&&(*door&7);q++){
+  int idle=M11_GameView_AdvanceIdleTick(s);
+  if(idle==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s)){
+   int pending=0;for(int e=0;e<s->world.timeline.count;e++)if(s->world.timeline.events[e].kind==TIMELINE_EVENT_DOOR_ANIMATE&&s->world.timeline.events[e].mapIndex==5&&s->world.timeline.events[e].mapX==16&&s->world.timeline.events[e].mapY==22)pending++;
+   fprintf(stderr,"South Door72 abort input%d state%u pending%d tick%u hp%u/%u/%u poison%d\n",idle,*door&7,pending,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,dm1wt_poison(s));
+   SG_REQUIRE(0,"native Eye/projectile/door consequences stay live while the actual barrier opens");
+  }
+ }
  SG_REQUIRE((*door&7)==0,"the actual native Door72 animation really opens the south room");dm1m4_frontier(s);
  const int buttons[2][4]={{170,19,20,3},{169,20,23,0}};int order[2]={0,1},mask=3;
  if(!dm1rr_one(s,19,20,3,0)&&dm1rr_one(s,20,23,0,0)){order[0]=1;order[1]=0;}

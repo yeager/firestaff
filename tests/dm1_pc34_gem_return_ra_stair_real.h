@@ -15,7 +15,9 @@ static int dm1fd_campaign_group_defeated_and_unowned(
 }
 static int dm1fd_campaign_nw_key_already_dropped(M11_GameViewState *s)
 {
-    return getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") &&
+    return (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") ||
+            getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB") ||
+            getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) &&
         dm1fd_campaign_group_defeated_and_unowned(s, 74) &&
         find_floor_thing(s, 8, 0x284b, NULL, NULL) &&
         key_owner_count(s, 0x284b) == 1;
@@ -61,8 +63,11 @@ static int dm1fd_campaign_gem_return_to_ra_stair(
     unsigned short *outRaKey)
 {
     if (!s || !fb || !outRaKey ||
-        s->world.party.mapIndex != 8 || s->world.party.mapX != 10 ||
-        s->world.party.mapY != 5 ||
+        s->world.party.mapIndex != 8 ||
+        !((s->world.party.mapX == 10 && s->world.party.mapY == 5) ||
+          (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") &&
+           s->world.party.mapX == 9 && s->world.party.mapY == 9 &&
+           s->world.things->sensors[253].sensorType == 0)) ||
         (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) & 0x3fffu) !=
             (greenGem & 0x3fffu) ||
         dm1cavern_owners(s, greenGem) != 1)
@@ -73,9 +78,11 @@ static int dm1fd_campaign_gem_return_to_ra_stair(
         dm1fd_kill_group_with_native_fireball(s, fb, 8, (group)))
     const int nativeRecruitedParty =
         getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") != NULL ||
-        getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") != NULL;
+        getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") != NULL ||
+        getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB") != NULL;
 #define GEM_TO_RA_WALK(state, map, x, y) \
-    (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") \
+    ((getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") || \
+      getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB")) \
         ? dm1fd_walk_with_native_route_combat((state), fb, (map), (x), (y)) \
         : dm1fd_walk_to_square_with_test_refill((state), (map), (x), (y)))
 #define GEM_TO_RA_REQUIRE(condition, message) \
@@ -86,6 +93,15 @@ static int dm1fd_campaign_gem_return_to_ra_stair(
             return 0; \
         } \
     } while (0)
+    unsigned char *door98 = &s->world.dungeon->tiles[8].squareData[
+        9 * s->world.dungeon->maps[8].height + 8];
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") &&
+        s->world.things->sensors[253].sensorType == 0 && (*door98 & 7u) == 0) {
+        GEM_TO_RA_REQUIRE(dm1fd_walk_with_native_route_combat(s, fb, 8, 9, 9) &&
+                dm1gem_store(s, fb) && dm1fd_inventory_has_thing(s, greenGem),
+            "ordinary movement clears the opened door and stores the original gem");
+        goto campaign_after_gem_door;
+    }
     fprintf(stderr,
         "LEVEL9_EF_TO_G pit after F return %02x sensors254=%d/%d sensor377=%d/%d\n",
         s->world.dungeon->tiles[8].squareData[
@@ -94,7 +110,8 @@ static int dm1fd_campaign_gem_return_to_ra_stair(
         s->world.things->sensors[254].value,
         s->world.things->sensors[377].sensorType,
         s->world.things->sensors[377].value);
-    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN")) {
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") ||
+        getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB")) {
         /* The preserved campaign has different roaming positions. Fight
          * actual blockers on the stair route instead of requiring pursuit
          * of two groups that may no longer be reachable from this side. */
@@ -177,8 +194,6 @@ GEM_TO_RA_KILL_FIREBALL(72),
     int landed = find_floor_thing(
         s, 8, 0x2848u, &gemX, &gemY);
     gemMap = landed ? 8 : -1;
-    unsigned char *door98 = &s->world.dungeon->tiles[8].squareData[
-        9 * s->world.dungeon->maps[8].height + 8];
     fprintf(stderr,
         "LEVEL9_EF_TO_G campaign-result landed%d gem%04x owners%d at%d:%d,%d sensor253=%d/%d Door98=%02x\n",
         landed,
@@ -238,6 +253,8 @@ GEM_TO_RA_KILL_FIREBALL(72),
             s->world.party.mapY == 9 &&
             dm1cavern_owners(s, 0x2848u) == 1,
         "ordinary movement clears Door98 with the Green Gem remaining uniquely on the pit");
+campaign_after_gem_door:
+    ;
     GEM_TO_RA_REQUIRE(dm1fd_recover_floor_item(
                 s, fb, 8, 0x2802u) &&
             dm1fd_recover_floor_item(
@@ -331,7 +348,8 @@ GEM_TO_RA_KILL_FIREBALL(72),
     unsigned short firstPlateItem = THING_NONE, secondPlateItem = THING_NONE;
     unsigned short thirdPlateItem = THING_NONE, fourthPlateItem = THING_NONE;
     unsigned short fifthPlateItem = THING_NONE, sixthPlateItem = THING_NONE;
-    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN")) {
+    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") ||
+        getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB")) {
         unsigned short placedItems[6];
         GEM_TO_RA_REQUIRE(dm1fd_place_native_six_plate_items(s, fb, placedItems),
             "ordinary floor input places six unique campaign items on the original six pressure plates");
@@ -900,7 +918,9 @@ GEM_TO_RA_KILL_FIREBALL(72),
             s, 8, 0, 0);
     int nwKeyDroppedDuringEntry = 0;
     if (!reachedNwKeySquare &&
-        !getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN")) {
+        !getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") &&
+        !getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB") &&
+        !getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) {
         int carrierX = -1, carrierY = -1, dropX = -1, dropY = -1;
         /* The staged control can now meet its live carrier at the doorway.
          * Fight through actual input before entering; do not broaden the

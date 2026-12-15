@@ -12,7 +12,15 @@ static int dm1heal_click(M11_GameViewState *s, unsigned char *fb, int x, int y)
 {
     M11_GameView_Draw(s, fb, 320, 200);
     int result = M11_GameView_HandlePointerButton(s, x, y, M11_DM1_MOUSE_MASK_LEFT);
+    if (M11_GameView_UsesDm1SourceCommandQueue(s))
+        for (int guard = 0; guard < 64 &&
+             s->dm1V1MovementPipeline.commandQueue.count; ++guard)
+            (void)M11_GameView_PollDm1SourceCommands(s);
     (void)M11_GameView_HandlePointerButtonRelease(s, x, y, M11_DM1_MOUSE_MASK_LEFT);
+    if (M11_GameView_UsesDm1SourceCommandQueue(s))
+        for (int guard = 0; guard < 64 &&
+             s->dm1V1MovementPipeline.commandQueue.count; ++guard)
+            (void)M11_GameView_PollDm1SourceCommands(s);
     return result != M11_GAME_INPUT_IGNORED;
 }
 

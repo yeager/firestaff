@@ -71,6 +71,8 @@ static int dm1_prisoner_door55_crush(M11_GameViewState *s,unsigned char *fb)
  if(g->creatureType!=15||g->count!=1||((dm1topaz_word(r+14)>>5)&3)!=1||g->slot!=THING_ENDOFLIST||!dm1m3_live(s,gi))return 0;
  int groupX=-1,groupY=-1;unsigned groupCells=0;
  int directDoorTest=locate_group(s,gi,&groupX,&groupY,&groupCells)==3&&groupX==5&&groupY==24;
+ if(directDoorTest&&getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST")&&
+    !dm1fd_apply_early_combat_assist_for_test(s,"prisoner-door55-crush"))return 0;
  /* Use the already source-verified guard formation: keep the stronger
   * Katana fighter at the front and put the low-health caster behind. The
   * previous ad hoc drag left IAIDO exposed while the Worms kept advancing. */
@@ -144,7 +146,8 @@ static int dm1_prisoner_door55_crush(M11_GameViewState *s,unsigned char *fb)
     }
    }
    if(fought<0)return 0;
-   if(!dm1p_door55_prepare(s)||!dm1wt_lure_loop(s,fb,fought,5,25,0))return 0;
+   if(!dm1p_door55_prepare(s)) { fprintf(stderr,"PRISONER failure: real finite recovery preparation failed at %d,%d GT%u\n",s->world.party.mapX,s->world.party.mapY,s->world.gameTick); return 0; }
+   if(!dm1wt_lure_loop(s,fb,fought,5,25,0)) { fprintf(stderr,"PRISONER failure: bounded live Worm lure failed selected%d at %d,%d GT%u nearest%d HP%u/%u/%u\n",fought,s->world.party.mapX,s->world.party.mapY,s->world.gameTick,dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY),s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current); return 0; }
    fprintf(stderr,"PRISONER native Worm remains alive after genuine loop lure; real Door55 approach reopened\n");
    for(int step=0;step<128&&!pose(s,3,5,25,0);step++){
     if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s))return 0;
@@ -156,7 +159,7 @@ static int dm1_prisoner_door55_crush(M11_GameViewState *s,unsigned char *fb)
  }
  int deaths=0,roundCount=0;unsigned short rounds[6];
  for(int turn=0;turn<512&&g->health[0];turn++) {
-  if(!dm1wt_poison(s))return 0;
+  if(!dm1iron_party_alive(s)||!dm1wt_poison(s))return 0;
   int x,y;unsigned cells;if(locate_group(s,gi,&x,&y,&cells)!=3)return 0;
   int before=g->count+1,state=dm1m3_square(s,5,24)&7;
 
@@ -188,6 +191,8 @@ static int dm1_prisoner_door55_crush(M11_GameViewState *s,unsigned char *fb)
   else if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED)return 0;
   if(!dm1wt_poison(s))return 0;
  }
+ if(getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST")&&
+    !dm1fd_apply_early_combat_assist_for_test(s,"prisoner-door55-release-finished"))return 0;
  if((dm1m3_square(s,5,24)&7)!=0||dm1p_timers(s,5,24,UINT32_MAX)||!dm1p_chain(s,5,24,0x0037)||!dm1p_walk(s,fb,5,24,0))return 0;
  for(int meal=0;meal<roundCount;meal++){int h=0;
   for(int q=1;q<3;q++)if(s->world.party.champions[q].food<s->world.party.champions[h].food)h=q;
@@ -281,6 +286,8 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
   if(count!=1)return 0;matched+=count;
  }
  if(matched!=7)return 0;
+ static const int teleportSquares[][2]={{6,1},{5,1},{3,1},{2,1}};
+ for(unsigned k=0;k<sizeof(teleportSquares)/sizeof(teleportSquares[0]);k++){int x=teleportSquares[k][0],y=teleportSquares[k][1];unsigned char square=dm1m3_square(s,x,y);unsigned short thing=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,3,x,y);int tele=-1,group=-1;for(int q=0;thing!=THING_NONE&&thing!=THING_ENDOFLIST&&q<64;q++,thing=F0512_DUNGEON_GetThingNext_Compat(s->world.things,thing)){if(THING_GET_TYPE(thing)==THING_TYPE_TELEPORTER)tele=THING_GET_INDEX(thing);if(THING_GET_TYPE(thing)==THING_TYPE_GROUP)group=THING_GET_INDEX(thing);}int retries=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];retries+=e->kind==TIMELINE_EVENT_CREATURE_REACTION&&(e->aux2==60||e->aux2==61)&&e->aux0==group;}if(tele>=0){const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_TELEPORTER]+tele*6;const struct DungeonTeleporter_Compat *t=&s->world.things->teleporters[tele];fprintf(stderr,"PRISONER C08 source%d,%d tile%02x physicalTele%d target%d:%d,%d rotation%d scope%d physicalGroup%d chainOwners%d retries%d fault%d GT%u\n",x,y,square,tele,t->targetMapIndex,t->targetMapX,t->targetMapY,t->rotation,t->scope,group,dm1cavern_owners(s,(unsigned short)((THING_TYPE_TELEPORTER<<10)|tele)),retries,s->world.pc34NativeTimelineFault,s->world.gameTick);(void)raw;}else fprintf(stderr,"PRISONER C08 source%d,%d tile%02x physicalTeleNONE group%d retries%d fault%d GT%u\n",x,y,square,group,retries,s->world.pc34NativeTimelineFault,s->world.gameTick);}
  int oldSlot[4],oldAI[4];unsigned char oldHistory[4][sizeof(s->world.pc34ActiveGroupHistory[0])];
  unsigned short oldHealth[4][4],oldPossessions[4];unsigned char oldCount[4];
  const int tracked[4]={33,34,36,37};
@@ -295,14 +302,29 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
   memcpy(oldHistory[k],&s->world.pc34ActiveGroupHistory[oldAI[k]],sizeof(oldHistory[k]));
  }
 
- if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s))return 0;
- if(!(dm1m3_square(s,6,5)&4)||!s->world.things->textStrings[59].visible||(dm1topaz_word(s->world.things->rawThingData[2]+59*4+2)&1)!=1||s->world.things->sensors[184].sensorType!=0||
-  !s->world.things->rawThingData[THING_TYPE_SENSOR]||dm1topaz_word(s->world.things->rawThingData[THING_TYPE_SENSOR]+184*8+2)!=0)return 0;
+ if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||!dm1wt_poison(s)){fprintf(stderr,"PRISONER failure: real post-departure phase rejected/death GT%u\n",s->world.gameTick);return 0;}
+ int doorDeparted=(dm1m3_square(s,6,5)&4)!=0,textVisible=s->world.things->textStrings[59].visible;
+ int sensorRaw=s->world.things->rawThingData[THING_TYPE_SENSOR]!=NULL;
+ unsigned sensorPayload=sensorRaw?dm1topaz_word(s->world.things->rawThingData[THING_TYPE_SENSOR]+184*8+2):0xffff;
+ fprintf(stderr,"PRISONER departure aftermath GT%u door6,5=%u text59=%d rawText59=%04x sensor184type%d rawAvailable%d payload%04x\n",s->world.gameTick,doorDeparted,textVisible,dm1topaz_word(s->world.things->rawThingData[2]+59*4+2),s->world.things->sensors[184].sensorType,sensorRaw,sensorPayload);
+ if(!doorDeparted||!textVisible||(dm1topaz_word(s->world.things->rawThingData[2]+59*4+2)&1)!=1||s->world.things->sensors[184].sensorType!=0||!sensorRaw||sensorPayload!=0)return 0;
  static const int released[][3]={{33,1,6},{34,2,6},{36,4,6},{37,5,6}};
+ for(int gi=33;gi<=37;gi++)if(gi!=35){int seen=0;for(int q=0;q<s->world.timeline.count;q++){const struct TimelineEvent_Compat *e=&s->world.timeline.events[q];if(e->kind==TIMELINE_EVENT_CREATURE_REACTION&&e->aux0==gi){fprintf(stderr,"PRISONER queued C37 group%d tick%u due%u map%d:%d,%d type%d event%d aux3%d\n",gi,s->world.gameTick,e->fireAtTick,e->mapIndex,e->mapX,e->mapY,e->aux1,e->aux2,e->aux3);seen++;}}if(!seen)fprintf(stderr,"PRISONER no queued C37 for group%d at GT%u\n",gi,s->world.gameTick);}
+ /* The native C37 receipt is due at deathT+2; compact runtime dispatches it
+  * at the following source phase. Observe that phase through idle input,
+  * never assume the due tick has already applied its transport. */
+ int releasedNow=0;
+ for(int phase=0;phase<3&&!releasedNow;phase++){
+  releasedNow=1;
+  for(unsigned k=0;k<sizeof(released)/sizeof(released[0]);k++){int x,y;unsigned c;if(locate_group(s,released[k][0],&x,&y,&c)!=3||x!=released[k][1]||y!=released[k][2]){releasedNow=0;break;}}
+  if(!releasedNow&&phase<2){uint32_t before=s->world.gameTick;if(M11_GameView_AdvanceIdleTick(s)==M11_GAME_INPUT_IGNORED||s->world.gameTick!=before+1||!dm1wt_poison(s))return 0;fprintf(stderr,"PRISONER native C37 observation phase%d GT%u->%u\n",phase+1,before,s->world.gameTick);}
+ }
+ if(!releasedNow){fprintf(stderr,"PRISONER failure: native C37 events did not reach all four documented resident destinations by GT%u\n",s->world.gameTick);return 0;}
  for(unsigned k=0;k<sizeof(released)/sizeof(released[0]);k++){int x,y;unsigned c;int gi=released[k][0];
-  if(!dm1m3_live(s,gi)||locate_group(s,gi,&x,&y,&c)!=3||x!=released[k][1]||y!=released[k][2])return 0;
+  int map=locate_group(s,gi,&x,&y,&c);
+  if(!dm1m3_live(s,gi)||map!=3||x!=released[k][1]||y!=released[k][2]){const struct DungeonGroup_Compat *bad=&s->world.things->groups[gi];const unsigned char *raw=s->world.things->rawThingData[4]+gi*16;fprintf(stderr,"PRISONER failure resident C04%d expected%d,%d actualMap%d pose%d,%d cells%02x live%d count%d/%u HP%u/%u AIcount%u GT%u\n",gi,released[k][1],released[k][2],map,x,y,c,dm1m3_live(s,gi),bad->count+1,(dm1topaz_word(raw+14)>>5&3)+1,bad->health[0],bad->health[1],s->world.creatureAICount,s->world.gameTick);return 0;}
   const struct DungeonGroup_Compat *after=&s->world.things->groups[gi];
-  if(after->count!=oldCount[k]||after->slot!=oldPossessions[k]||memcmp(oldHealth[k],after->health,sizeof(oldHealth[k])))return 0;
+  if(after->count!=oldCount[k]||after->slot!=oldPossessions[k]||memcmp(oldHealth[k],after->health,sizeof(oldHealth[k]))){fprintf(stderr,"PRISONER failure resident payload C04%d count%u/%u slot%04x/%04x HP%u/%u expectedHP%u/%u GT%u\n",gi,after->count,oldCount[k],after->slot,oldPossessions[k],after->health[0],after->health[1],oldHealth[k][0],oldHealth[k][1],s->world.gameTick);return 0;}
   /* F0262 may legitimately rotate cells/directions; preserve HP, Count,
    * possessions and the separately captured native history instead. */
   int active=-1,owners=0;
@@ -319,7 +341,8 @@ static int dm1_pc34_map3_prisoner_route_real(M11_GameViewState *s,unsigned char 
  fprintf(stderr,"PRISONER actual pit-barrier REST done GT%u stamina%u/%u food%d/%d/%d\n",s->world.gameTick,s->world.party.champions[1].stamina.current,s->world.party.champions[1].stamina.maximum,s->world.party.champions[0].food,s->world.party.champions[1].food,s->world.party.champions[2].food);
  if(s->world.things->potions[21].type==20&&s->world.party.champions[1].mana.current>=4)if(!dm1cavern_brew_ready_vi(s,fb))return 0;
  if(!dm1p_walk(s,fb,0,3,2)||!dm1prisoner_axe_door(s,fb,58,0,4,0,3,2))return 0;
- if(!dm1prisoner_begin_ledger(s)||!dm1prisoner_east_corridor(s,fb))return 0;
+ if(!dm1prisoner_begin_ledger(s)){fprintf(stderr,"PRISONER failure: resident ledger start GT%u pose%d,%d HP%u/%u/%u\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}
+ if(!dm1prisoner_east_corridor(s,fb)){fprintf(stderr,"PRISONER failure: east corridor GT%u pose%d,%d HP%u/%u/%u\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}
  if(!dm1p_walk(s,fb,6,7,2)||!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s))return 0;
  struct MovementResult_Compat edge;struct PartyState_Compat projected=s->world.party;
  struct StairsTransitionResult_Compat stairs;

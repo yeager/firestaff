@@ -87,6 +87,9 @@ static int dm1central_walk_one(M11_GameViewState *s, int gx, int gy, int gd,int 
                  "the chosen route edge is still source-passable");
     int beforeX = s->world.party.mapX, beforeY = s->world.party.mapY;
     (void)M11_GameView_HandleInput(s, inputs[k]);
+    if (M11_GameView_UsesDm1SourceCommandQueue(s))
+        for (int guard = 0; guard < 64 && s->dm1V1MovementPipeline.commandQueue.count; ++guard)
+            (void)M11_GameView_PollDm1SourceCommands(s);
     int reached = s->world.party.mapIndex == expected.newMapIndex &&
                   s->world.party.mapX == expected.newMapX && s->world.party.mapY == expected.newMapY &&
                   s->world.party.direction == expected.newDirection;

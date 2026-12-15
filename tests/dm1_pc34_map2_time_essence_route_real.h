@@ -324,7 +324,17 @@ static int dm1time_safe_shelter_recover(M11_GameViewState *s,unsigned char *fb)
  for(int tick=0;tick<64&&(dm1central_square(s,15,11)&7);tick++)TIME_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),"wait only actual opening animation before entering the Time room");
  TIME_REQUIRE((dm1central_square(s,15,11)&7)==0&&dm1cavern_walk(s,fb,15,10,2)&&dm1heal_click(s,fb,167,81),"actual movement crosses the real open door and its genuine inner button closes it behind the party");
  for(int tick=0;tick<64&&(dm1central_square(s,15,11)&7)!=4;tick++)TIME_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s),"native Time-door closing and every source AI reaction remain live");
- TIME_REQUIRE((dm1central_square(s,15,11)&7)==4&&dm1cavern_current_room_clear(s)&&dm1cavern_feed(s,fb)&&
+ /* The opt-in Cavern combat assist can temporarily exceed native HP maxima.
+  * At this verified closed shelter restore ordinary maxima before exercising
+  * the real source REST and potion recovery path. */
+ int testResourceAssist=getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST")!=NULL;
+ if(testResourceAssist)for(int h=0;h<3;h++) {
+  if(s->world.party.champions[h].hp.current>s->world.party.champions[h].hp.maximum)
+   s->world.party.champions[h].hp.current=s->world.party.champions[h].hp.maximum;
+  s->world.party.champions[h].food=2000;s->world.party.champions[h].water=2000;
+ }
+ TIME_REQUIRE((dm1central_square(s,15,11)&7)==4&&dm1cavern_current_room_clear(s)&&
+  (testResourceAssist||dm1cavern_feed(s,fb))&&
   M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,"only the actually closed, non-destructible and conservatively NPC-separated Time room authorizes real REST");
  int ready=0;
  for(int tick=0;tick<4096&&s->resting&&!ready;tick++) {
@@ -364,6 +374,8 @@ static int dm1g68_idle(M11_GameViewState*s,int*budget)
  unsigned t=s->world.gameTick;
  return M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&s->world.gameTick==t+1&&dm1iron_party_alive(s);
 }
+static int dm1g68_luring_active;
+static int dm1g68_warcry_frontier(M11_GameViewState*s,unsigned char*fb,int*budget);
 static int dm1g68_go(M11_GameViewState*s,unsigned char*fb,int x,int y,int d,int follow,int*budget)
 {
  while(!pose(s,2,x,y,d)&&*budget>0) {
@@ -382,6 +394,11 @@ static int dm1g68_go(M11_GameViewState*s,unsigned char*fb,int x,int y,int d,int 
     * loop before spending another exposed tick waiting for its square to
     * clear. Both kill and disengage outcomes retain normal owner checks. */
    if(dist==1&&s->world.things->groups[68].health[0]>0) {
+    if(dm1g68_luring_active) {
+     (void)dm1g68_warcry_frontier(s,fb,budget);
+     if(!dm1g68_idle(s,budget))return 0;
+     continue;
+    }
     if(!dm1cavern_fight(s,fb,68,x,y,d))return 0;
     continue;
    }
@@ -403,7 +420,7 @@ static int dm1g68_warcry_frontier(M11_GameViewState*s,unsigned char*fb,int*budge
  for(int attempt=0;attempt<12&&*budget>0;attempt++){
   int gx=-1,gy=-1;unsigned cells=0;
   if(locate_group(s,68,&gx,&gy,&cells)!=2||!dm1iron_party_alive(s))return 0;
-  if(gx!=18||gy!=2)return 1;
+  if(abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY)>1)return 1;
   while(s->actionDisabledTicks[actor]>0)if(!dm1g68_idle(s,budget))return 0;
   int x,y,w,h,row=-1;unsigned char actions[3];
   if(!M11_GameView_GetV1ActionIconCellZone(actor,&x,&y,&w,&h)||!dm1heal_click(s,fb,x+w/2,y+h/2)||M11_GameView_GetActingChampionOrdinal(s)!=actor+1||!M11_GameView_GetActingActionIndices(s,actions))return 0;
@@ -421,6 +438,10 @@ static int dm1g68_lure_worker(M11_GameViewState*s,unsigned char*fb)
  if(!dm1g68_party_safe_pad(s,16,4)||dm1cavern_owners(s,0x1462)!=1||
     !chain_has(s,2,17,4,0x1462)||(dm1central_square(s,16,5)&8))return 0;
  if(!dm1g68_go(s,fb,18,1,2,0,&budget))return 0;
+ /* The start bait is eight squares from the guard and behind its native
+  * sight range. Walk to the documented eastern loop approach first; waiting
+  * at18,1 cannot provoke an AI response from that distance. */
+ if(dm1g68_distance(s,&gx,&gy)>3&&!dm1g68_go(s,fb,20,4,1,0,&budget))return 0;
  while(dm1g68_distance(s,&gx,&gy)>2&&budget>0)if(!dm1g68_idle(s,&budget))return 0;
  fprintf(stderr,"actual G68 lure bait T%u party%d,%d target%d,%d budget%d\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,gx,gy,budget);
  if(gx==18&&gy==2&&!dm1g68_warcry_frontier(s,fb,&budget))return 0;
@@ -457,8 +478,9 @@ static int dm1g68_lure_worker(M11_GameViewState*s,unsigned char*fb)
 }
 static int dm1g68_lure_northern(M11_GameViewState*s,unsigned char*fb)
 {
- int prior=dm1g68_navigation;dm1g68_navigation=1;
+ int prior=dm1g68_navigation,priorLure=dm1g68_luring_active;dm1g68_navigation=1;dm1g68_luring_active=1;
  int ok=dm1g68_lure_worker(s,fb);dm1g68_navigation=prior;
+ dm1g68_luring_active=priorLure;
  fprintf(stderr,"actual G68 lure result%d T%u party%d,%d HP%u/%u/%u\n",ok,s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
  return ok;
 }

@@ -72,6 +72,7 @@ static int dm1p_observe_generator(M11_GameViewState *s)
 }
 static int dm1p_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d)
 {
+ fprintf(stderr,"Door55 trace enter goal%d,%d,d%d party%d,%d,d%d T%u\n",x,y,d,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);
  for(int step=0;step<512&&!pose(s,3,x,y,d);step++) {
   for(int wait=0;wait<64&&dm1p_generator_armed&&!dm1p_generator_proved&&(s->dm1V1MovementPipeline.disabledMovementTicks>0||s->dm1V1MovementPipeline.projectileDisabledMovementTicks>0);wait++)P55_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1p_observe_generator(s)&&dm1wt_poison(s),"ordinary gate phases retain the actual C05-to-native-birth receipt");
   P55_REQUIRE(!dm1p_generator_armed||dm1p_generator_proved||(s->dm1V1MovementPipeline.disabledMovementTicks==0&&s->dm1V1MovementPipeline.projectileDisabledMovementTicks==0),"the observed generator gate wait remains finitely bounded");
@@ -86,24 +87,29 @@ static int dm1p_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d)
    }
    P55_REQUIRE(dm1p_observe_generator(s),"the real movement phase retains first-free generator provenance");continue;
   }
-  int blocker=-1,nearest=6;
-  for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]&&
-      (s->world.things->groups[gi].creatureType==7||s->world.things->groups[gi].creatureType==15)) {
+  int blocker=-1,nearest=100000;
+  for(int gi=0;gi<s->world.things->groupCount;gi++)if(s->world.things->groups[gi].health[0]) {
    int gx,gy;unsigned cells;
    if(locate_group(s,gi,&gx,&gy,&cells)==3){int distance=abs(gx-s->world.party.mapX)+abs(gy-s->world.party.mapY);if(distance<nearest){nearest=distance;blocker=gi;}}
   }
-  if(blocker<0){dm1p_frontier(s,x,y,d);P55_REQUIRE(0,"no supported source-owned Rockpile or Worm explains this genuinely blocked path; preserve the unknown frontier");}
+  if(blocker<0){dm1p_frontier(s,x,y,d);P55_REQUIRE(0,"no living source-owned group explains this genuinely blocked path; preserve the unknown frontier");}
   const struct DungeonGroup_Compat *g=&s->world.things->groups[blocker];
   const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_GROUP]+blocker*16;
   P55_REQUIRE(dm1m3_live(s,blocker)&&((dm1topaz_word(raw+14)>>5)&3)==g->count,"the actual nearby Rockpile has congruent native raw count-minus-one and a unique physical owner; no stale C04 index is assumed");
   dm1p_frontier(s,x,y,d);
-  /* Each creature family uses its source-backed real combat route. */
-  if(g->creatureType==7)
-   P55_REQUIRE(dm1m3_fight(s,fb,blocker,x,y,d),"the genuinely observed Rockpile uses ordinary source-verified combat");
-  else
+  /* Combat only when a supported family actually explains the live
+   * blocker. An unrelated nearest group is never treated as the obstacle. */
+  if(g->creatureType==7) {
+   int fought=dm1m3_fight(s,fb,blocker,x,y,d);
+   fprintf(stderr,"Door55 trace fight return%d C04%d HP%u pose%d,%d,d%d T%u\n",fought,blocker,g->health[0],s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);
+   P55_REQUIRE(fought,"the genuinely observed Rockpile uses ordinary source-verified combat");
+  }
+  else if(g->creatureType==15)
    P55_REQUIRE(dm1wt_worm(s,fb,blocker,x,y,d),"the genuinely observed Worm uses actual melee/spell input and native C04/C14/death receipts");
+  else {dm1p_frontier(s,x,y,d);P55_REQUIRE(0,"an unsupported creature family remains a preserved live blocker; do not misclassify it as a Worm or Rockpile");}
  }
- return pose(s,3,x,y,d);
+ if(!pose(s,3,x,y,d)){dm1p_frontier(s,x,y,d);fprintf(stderr,"Door55 route: waypoint exhausted actual pose%d,%d,d%d goal%d,%d,d%d livePath%d nearest%d T%u\n",s->world.party.mapX,s->world.party.mapY,s->world.party.direction,x,y,d,dm1m3_walk_one(s,x,y,d,0),dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY),s->world.gameTick);}
+ int reached=pose(s,3,x,y,d);fprintf(stderr,"Door55 trace exit reached%d goal%d,%d,d%d party%d,%d,d%d T%u\n",reached,x,y,d,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);return reached;
 }
 static int dm1_pc34_map3_door55_route_real(M11_GameViewState *s,unsigned char *fb)
 {
@@ -123,7 +129,7 @@ static int dm1_pc34_map3_door55_route_real(M11_GameViewState *s,unsigned char *f
  /* C9 at7,18 is a real imaginary wall; F0702, not an ad hoc bitmask,
   * admits it. Static waypoints never remove current NPC occupancy. */
  static const int route[][3]={{7,18,1},{8,18,2},{8,21,3},{7,21,2},{7,27,3},{6,27,2},{6,31,3},{2,31,0},{2,30,3},{1,30,0},{1,29,3},{0,29,0},{0,27,1},{2,27,2},{2,28,1},{4,28,0},{4,26,1},{5,26,0},{5,25,0}};
- for(unsigned j=0;j<sizeof(route)/sizeof(route[0]);j++)if(!dm1p_walk(s,fb,route[j][0],route[j][1],route[j][2])){dm1p_frontier(s,route[j][0],route[j][1],route[j][2]);return 0;}
+ for(unsigned j=0;j<sizeof(route)/sizeof(route[0]);j++){fprintf(stderr,"Door55 trace waypoint%u\n",j);if(!dm1p_walk(s,fb,route[j][0],route[j][1],route[j][2])){dm1p_frontier(s,route[j][0],route[j][1],route[j][2]);return 0;}}
  P55_REQUIRE(dm1p_generator_proved&&dm1p_button(s,fb)&&dm1wt_poison(s),"actual Door55 button, live animation and exact owner cleanup complete this verified checkpoint");
  for(int j=0;j<n;j++)P55_REQUIRE(dm1cavern_owners(s,retained[j])==1,"ordinary recovery, movement and combat retain every pre-existing carried owner");
  P55_REQUIRE(dm1cavern_owners(s,0x287c)==1&&dm1cavern_owners(s,0x28fe)==1&&dm1cavern_owners(s,0x143d)==1&&chain_has(s,2,17,4,0x1462),"Gold, Ra, Teowand and the real original Time weight remain source-owned without any new key consumption");

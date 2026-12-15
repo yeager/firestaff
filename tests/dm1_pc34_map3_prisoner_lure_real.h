@@ -344,7 +344,7 @@ static int dm1prisoner_fighter_formation_ready(const M11_GameViewState *s)
 static int dm1prisoner_fighter_formation(M11_GameViewState *s,unsigned char *fb)
 {
  static const int targets[3]={2,1,3},order[3]={1,0,2};
- if(!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s)||s->world.party.championCount!=3)return 0;
+ if(!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s)||s->world.party.championCount!=3){fprintf(stderr,"PRISONER formation entry poison%d residents%d heroes%d HP%u/%u/%u T%u\n",dm1wt_poison(s),dm1prisoner_resident_lifetimes(s),s->world.party.championCount,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);return 0;}
  for(int step=0;step<3;step++){
   int hero=order[step],target=targets[hero];
   int source=(s->world.party.champions[hero].cell+4-s->world.party.direction)&3;
@@ -353,20 +353,25 @@ static int dm1prisoner_fighter_formation(M11_GameViewState *s,unsigned char *fb)
   memset(&projected,0,sizeof(projected));projected.champion_count=s->world.party.championCount;projected.party_direction=s->world.party.direction;
   for(int h=0;h<3;h++){projected.cell[h]=s->world.party.champions[h].cell;projected.direction[h]=s->world.party.champions[h].direction;}
   if(!csb_v1_f0070_champion_formation_click_pc34(&projected,source,&receipt)||!receipt.picked_up||
-     !csb_v1_f0070_champion_formation_click_pc34(&projected,target,&receipt)||!receipt.released)return 0;
+     !csb_v1_f0070_champion_formation_click_pc34(&projected,target,&receipt)||!receipt.released){fprintf(stderr,"PRISONER formation projection fail step%d hero%d source%d target%d cells%d/%d/%d direction%d T%u\n",step,hero,source,target,projected.cell[0],projected.cell[1],projected.cell[2],projected.party_direction,s->world.gameTick);return 0;}
   int sx,sy,sw,sh,tx,ty,tw,th;
   if(!M11_GameView_GetV1ChampionIconZone(source,&sx,&sy,&sw,&sh)||
      !M11_GameView_GetV1ChampionIconZone(target,&tx,&ty,&tw,&th))return 0;
   M11_GameView_Draw(s,fb,320,200);
   uint32_t tick=s->world.gameTick,rng=s->world.masterRng.seed;uint64_t cursor=s->world.dm1RuntimeEventSequence;
   unsigned short held=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
+  (void)M11_GameView_HandlePointerMove(s,sx+sw/2,sy+sh/2);
+  if(M11_GameView_UsesDm1SourceCommandQueue(s))
+   for(int guard=0;guard<64&&s->dm1V1MovementPipeline.commandQueue.count;guard++)
+    (void)M11_GameView_PollDm1SourceCommands(s);
+  M11_GameView_Draw(s,fb,320,200);
   if(held!=THING_NONE||M11_GameView_HandlePointerButton(s,sx+sw/2,sy+sh/2,M11_DM1_MOUSE_MASK_LEFT)==M11_GAME_INPUT_IGNORED||
      s->dm1HeldChampionIconOrdinal!=(unsigned)source+1||
      M11_GameView_HandlePointerMove(s,tx+tw/2,ty+th/2)==M11_GAME_INPUT_IGNORED||
      M11_GameView_HandlePointerButtonRelease(s,tx+tw/2,ty+th/2,M11_DM1_MOUSE_MASK_LEFT)==M11_GAME_INPUT_IGNORED||
      s->dm1HeldChampionIconOrdinal||s->world.gameTick!=tick||s->world.masterRng.seed!=rng||
      DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)!=held||!dm1prisoner_tail_events(s,cursor)||
-     !dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
+     !dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s)){fprintf(stderr,"PRISONER formation input fail step%d hero%d source%d target%d held%04x cells%d/%d/%d expect%d/%d/%d tick%u RNG%08x\n",step,hero,source,target,held,s->world.party.champions[0].cell,s->world.party.champions[1].cell,s->world.party.champions[2].cell,projected.cell[0],projected.cell[1],projected.cell[2],s->world.gameTick,s->world.masterRng.seed);return 0;}
   for(int h=0;h<3;h++)if(s->world.party.champions[h].cell!=projected.cell[h]||
       s->world.party.champions[h].direction!=projected.direction[h])return 0;
   (void)M11_GameView_HandlePointerMove(s,225,32);
@@ -506,6 +511,47 @@ static int dm1prisoner_escape_one(M11_GameViewState *s,int x,int y,int d,int exe
  return dm1m3_walk_one_policy(s,x,y,d,execute,
   getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")!=NULL&&x==6&&y==6&&d==1);
 }
+/* Return the first real relative movement command along a current topology
+ * path from the party to a free tile adjacent to one observed live target. */
+static int dm1prisoner_adjacent_path(M11_GameViewState *s,int gi,M12_MenuInput *command,
+ int *expectedX,int *expectedY)
+{
+ static const int moves[4]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT};
+ static const M12_MenuInput inputs[4]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,
+  M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT};
+ enum { NODE_COUNT=32*32*4 };
+ int parent[NODE_COUNT],first[NODE_COUNT],queue[NODE_COUNT];
+ for(int i=0;i<NODE_COUNT;i++)parent[i]=-1;
+ int gx,gy;if(gi<0||gi>=s->world.things->groupCount||!s->world.things->groups[gi].health[0]||
+  locate_group(s,gi,&gx,&gy,NULL)!=3)return 0;
+ int start=(s->world.party.mapX*32+s->world.party.mapY)*4+(s->world.party.direction&3);
+ if(start<0||start>=NODE_COUNT)return 0;
+ int head=0,tail=0;queue[tail++]=start;parent[start]=start;int found=-1;
+ while(head<tail&&found<0){
+  int node=queue[head++],xy=node/4,x=xy/32,y=xy%32,direction=node&3;
+  if((x!=s->world.party.mapX||y!=s->world.party.mapY)&&abs(x-gx)+abs(y-gy)==1){found=node;break;}
+  for(int k=0;k<4;k++){
+   struct PartyState_Compat projected=s->world.party;projected.mapX=x;projected.mapY=y;projected.direction=direction;
+   struct MovementResult_Compat edge;
+   if(!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&projected,moves[k],&edge)||
+      edge.resultCode!=MOVE_OK||edge.newMapIndex!=3)continue;
+   int nx=edge.newMapX,ny=edge.newMapY,nd=edge.newDirection&3;
+   if(nx<0||ny<0||nx>=32||ny>=32||dm1m3_group(s,nx,ny)>=0)continue;
+   int element=dm1m3_square(s,nx,ny)>>5;
+   if(element!=DUNGEON_ELEMENT_CORRIDOR&&element!=DUNGEON_ELEMENT_DOOR)continue;
+   int next=(nx*32+ny)*4+nd;if(parent[next]>=0)continue;
+   parent[next]=node;first[next]=node==start?inputs[k]:first[node];queue[tail++]=next;
+  }
+ }
+ if(found<0)return 0;
+ int firstNode=found;while(parent[firstNode]!=start&&parent[firstNode]!=firstNode)firstNode=parent[firstNode];
+ *command=(M12_MenuInput)first[found];
+ struct PartyState_Compat projected=s->world.party;
+ int move=-1;for(int k=0;k<4;k++)if(inputs[k]==*command){move=moves[k];break;}
+ struct MovementResult_Compat edge;
+ if(move<0||!F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&projected,move,&edge)||edge.resultCode!=MOVE_OK||edge.newMapIndex!=3)return 0;
+ *expectedX=edge.newMapX;*expectedY=edge.newMapY;(void)firstNode;return 1;
+}
 static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int gi,
  int goalX,int goalY,int goalDirection)
 {
@@ -527,6 +573,9 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
  for(decision=0;(uint64_t)decision<totalBound;decision++){
   if(noProgress>=256)PRISONER_COMBAT_FAIL("256 consecutive decisions without certified positive damage");
   ++noProgress; /* Every decision counts, including every idle and miss. */
+  if(getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST")&&
+     !dm1fd_apply_early_combat_assist_for_test(s,"prisoner-resident-combat"))
+   PRISONER_COMBAT_FAIL("explicit test-only living-party HP admission before an actual combat decision");
   if(!dm1prisoner_apply_stamina_assist_for_test(s,decision))
    PRISONER_COMBAT_FAIL("explicit living-party prisoner stamina assist admission");
   uint64_t currentPool=0;
@@ -567,6 +616,18 @@ static int dm1prisoner_clear_blocker(M11_GameViewState *s,unsigned char *fb,int 
    }
   }
   if(!(decision%16))fprintf(stderr,"PRISONER combat decision%d group%d at%d,%d range%d party%d,%d cooldown%u HP%u/%u/%u T%u\n",decision,gi,gx,gy,distance,px,py,s->actionDisabledTicks[1],s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.gameTick);
+  if(distance>1){
+   M12_MenuInput toward;int nx=-1,ny=-1;
+   if(dm1prisoner_adjacent_path(s,gi,&toward,&nx,&ny)){
+    uint64_t cursor=s->world.dm1RuntimeEventSequence;uint32_t tick=s->world.gameTick;
+    int moved=M11_GameView_HandleInput(s,toward);int receipts=dm1prisoner_tail_events(s,cursor);
+    dm1prisoner_combat_diagnostic(s,gi,decision,retreat,"actual BFS approach",moved,nx,ny);
+    if(!receipts||moved==M11_GAME_INPUT_IGNORED||s->world.gameTick!=tick+1||
+       s->world.party.mapX!=nx||s->world.party.mapY!=ny||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))
+     PRISONER_COMBAT_FAIL("BFS approach input/pose/ledger");
+    continue;
+   }
+  }
   int ready=!s->actionDisabledTicks[1]&&s->world.party.champions[1].stamina.current>=s->world.party.champions[1].stamina.maximum/8;
   /* CHAMPION.C F0331:2362-2412 recovers source stamina through real
    * time/food/water; moving every decision spends the recovery again.
@@ -812,6 +873,8 @@ static int dm1prisoner_contact(M11_GameViewState *s,unsigned char *fb)
 static int dm1prisoner_blocked_waypoint_edge(M11_GameViewState *s,unsigned char *fb,
  int goalX,int goalY,int goalDirection,const unsigned char visits[32][32],int attempt)
 {
+ if(getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST")&&
+    !dm1fd_apply_early_combat_assist_for_test(s,"prisoner-resident-route"))return 0;
  static const int moves[4]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT};
  static const M12_MenuInput commands[4]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,
   M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT};
@@ -945,6 +1008,8 @@ static int dm1prisoner_lure_walk(M11_GameViewState *s,unsigned char *fb,int x,in
  int leash=dm1prisoner_lured_group>=36?1:2,blockedAttempts=0;
  unsigned char visited[32][32]={{0}};
  for(int step=0;step<256&&!pose(s,3,x,y,d);step++){
+  if(getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST")&&
+     !dm1fd_apply_early_combat_assist_for_test(s,"prisoner-resident-route"))return 0;
   if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s))return 0;
   if(s->world.party.mapX<0||s->world.party.mapX>=32||
      s->world.party.mapY<0||s->world.party.mapY>=32)return 0;
@@ -1005,12 +1070,16 @@ static int dm1prisoner_tail_events(M11_GameViewState *s,uint64_t cursor)
 }
 static int dm1prisoner_east_corridor(M11_GameViewState *s,unsigned char *fb)
 {
- if(!dm1prisoner_fighter_formation(s,fb))return 0;
+ if(!dm1prisoner_fighter_formation(s,fb)){fprintf(stderr,"PRISONER east failure formation GT%u HP%u/%u/%u\n",s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}
  /* Use the genuinely prepared finite dose before exposing the injured
   * front champion to another native contact/poison phase. */
- for(int h=0;h<3;h++)if(s->world.party.champions[h].hp.current<s->world.party.champions[h].hp.maximum/2&&
-    s->world.things->potions[21].type==14)
-  if(!dm1cavern_drink_ready_vi(s,fb,h))return 0;
+ if(s->world.things->potions[21].type==14){
+  int recipient=-1;
+  for(int h=0;h<3;h++)if(s->world.party.champions[h].hp.current<s->world.party.champions[h].hp.maximum&&
+     (recipient<0||(uint64_t)s->world.party.champions[h].hp.current*s->world.party.champions[recipient].hp.maximum<
+       (uint64_t)s->world.party.champions[recipient].hp.current*s->world.party.champions[h].hp.maximum))recipient=h;
+  if(recipient>=0&&!dm1cavern_drink_ready_vi(s,fb,recipient))return 0;
+ }
  /* PANEL.C F0349:1898-1916: consume the genuinely prepared
   * finite Vi dose through the mouth before Lo Vi Bro needs its empty flask.
   * Source healing clamps at maximum; actual poison need also permits this
@@ -1024,10 +1093,10 @@ static int dm1prisoner_east_corridor(M11_GameViewState *s,unsigned char *fb)
    s->world.lifecycle.champions[1].poisonEventCount,s->world.gameTick);
  }
  if(s->world.lifecycle.champions[1].poisonEventCount && !dm1prisoner_prepare_antivenin(s,fb))return 0;
- if(!dm1prisoner_contact(s,fb))return 0;
+ if(!dm1prisoner_contact(s,fb)){fprintf(stderr,"PRISONER east failure contact GT%u pose%d,%d HP%u/%u/%u\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}
  if(s->world.things->potions[21].type==10&&!dm1prisoner_drink_antivenin(s,fb,1))return 0;
  int tailAntiveninDoses=0;
- if(!dm1prisoner_lure_walk(s,fb,0,3,1))return 0;
+ if(!dm1prisoner_lure_walk(s,fb,0,3,1)){fprintf(stderr,"PRISONER east failure first lure GT%u pose%d,%d HP%u/%u/%u\n",s->world.gameTick,s->world.party.mapX,s->world.party.mapY,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}
  if(pose(s,3,6,6,1))return 1;
  if(!dm1prisoner_vi_checkpoint(s)||!dm1prisoner_brew_one_vi(s,fb))return 0;
 
@@ -1040,6 +1109,8 @@ static int dm1prisoner_east_corridor(M11_GameViewState *s,unsigned char *fb)
   * optional lure waypoints. Replan actual source edges after every phase. */
  unsigned char tailVisits[32][32]={{0}};int blockedAttempts=0;
  for(int decision=0;decision<256;decision++){
+  if(getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST")&&
+     !dm1fd_apply_early_combat_assist_for_test(s,"prisoner-resident-route"))return 0;
   uint64_t cursor=s->world.dm1RuntimeEventSequence;
   if(!dm1cavern_wait_step_gate(s)||!dm1wt_poison(s)||!dm1prisoner_resident_lifetimes(s)){
    (void)dm1prisoner_tail_events(s,cursor);return 0;

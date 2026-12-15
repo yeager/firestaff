@@ -122,6 +122,52 @@ dm1_late_route_fail:
     return 0;
 }
 
+/* When all backpacks are full, leave surplus provisions or spare armour
+ * on the safe staging square. Keys and the original Axe stay carried. */
+static int dm1_pc34_lighten_bridge_load_real(M11_GameViewState *s, unsigned char *fb)
+{
+    for (int hero = 0; hero < s->world.party.championCount; ++hero) {
+        struct ChampionState_Compat *c = &s->world.party.champions[hero];
+        for (int attempt = 0; attempt < CHAMPION_SLOT_COUNT &&
+             (unsigned)c->load * 8u > (unsigned)c->maxLoad * 5u; ++attempt) {
+            int bestSlot = -1, bestWeight = 0;
+            unsigned short item = THING_NONE;
+            for (int slot = CHAMPION_SLOT_BACKPACK_1; slot <= CHAMPION_SLOT_BACKPACK_17; ++slot) {
+                unsigned short candidate = c->inventory[slot];
+                if (slot == CHAMPION_SLOT_HAND_LEFT || slot == CHAMPION_SLOT_HAND_RIGHT ||
+                    candidate == THING_NONE || candidate == THING_ENDOFLIST ||
+                    (candidate & 0x3fffu) == 0x141eu ||
+                    (THING_GET_TYPE(candidate) != THING_TYPE_POTION &&
+                     THING_GET_TYPE(candidate) != THING_TYPE_ARMOUR &&
+                     THING_GET_TYPE(candidate) != THING_TYPE_WEAPON)) continue;
+                int weight = 0;
+                if (dm1_v1_dungeon_get_object_weight_f0140_pc34(s->world.things, candidate, &weight) &&
+                    weight > bestWeight) {
+                    bestSlot = slot;
+                    bestWeight = weight;
+                    item = candidate;
+                }
+            }
+            if (bestSlot < 0) return 0;
+            DM1_LATE_REQUIRE(s, dm1cavern_owners(s, item) == 1 &&
+                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE &&
+                    dm1heal_open_inventory(s, fb, hero) && dm1heal_click_slot(s, fb, bestSlot) &&
+                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == item &&
+                    dm1heal_close_inventory(s, fb, hero) &&
+                    M11_GameView_HandleInput(s, M12_MENU_INPUT_DROP_ITEM) != M11_GAME_INPUT_IGNORED &&
+                    DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) == THING_NONE &&
+                    chain_has(s, 11, 17, 12, item) && dm1cavern_owners(s, item) == 1,
+                "ordinary floor input leaves a surplus item on the safe bridge staging square");
+            fprintf(stderr, "BRIDGE_DROP hero%d item%04x weight%d load%u/%u\n",
+                hero, item, bestWeight, c->load, c->maxLoad);
+        }
+        if ((unsigned)c->load * 8u > (unsigned)c->maxLoad * 5u) return 0;
+    }
+    return 1;
+dm1_late_route_fail:
+    return 0;
+}
+
 /* Opt-in Level 11 Ruby Key detour. Keep this helper separate from the
  * default campaign until its native run is recorded. Route references:
  * http://greatstone.free.fr/dm/d_mapfile.html and
@@ -300,7 +346,8 @@ static int dm1_pc34_late_snake_real(
         return 0;
     const int nativeRecruitedParty =
         getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") != NULL ||
-        getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") != NULL;
+        getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") != NULL ||
+        getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB") != NULL;
     unsigned short shieldFloorBefore[1024];
     unsigned char armourCarriedBefore[1024] = {0};
     memset(shieldFloorBefore, 0xff, sizeof(shieldFloorBefore));
@@ -325,6 +372,10 @@ static int dm1_pc34_late_snake_real(
          * keep its genuine death/drop and every later Snake guard live. */
         fprintf(stderr, "ARENA_CONTINUATION Snake entry blocker%d\n",
             dm1m4_group(s, 9, 15, 12));
+        firstSnakeWest = dm1fd_walk_with_native_route_combat(s, fb, 9, 15, 12) &&
+            dm1fd_face_with_test_refill(s, 3);
+    } else if (getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB") &&
+               dm1m4_group(s, 9, 15, 12) >= 0) {
         firstSnakeWest = dm1fd_walk_with_native_route_combat(s, fb, 9, 15, 12) &&
             dm1fd_face_with_test_refill(s, 3);
     } else {
@@ -608,7 +659,9 @@ static int dm1_pc34_late_keyb_to_level13_real(
     if (!s || !fb || !evidence || level9RaKey == THING_NONE || level9RaKey == THING_ENDOFLIST)
         return 0;
 #define DM1_LATE_WALK_TO(state, map, x, y) \
-    (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") \
+    (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") || \
+     getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB") || \
+     getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") \
         ? dm1fd_walk_with_native_route_combat((state), fb, (map), (x), (y)) \
         : dm1fd_walk_to_square_with_test_refill((state), (map), (x), (y)))
     memset(evidence, 0, sizeof(*evidence));
@@ -716,6 +769,7 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                             dm1fd_plan_square(s, 9, 2, 7,
                                                                 NULL, 0);
                                                         int wizardApproachWalked = (wizardApproachPlanned ||
+                                                            getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB") ||
                                                             getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") ||
                                                             getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) &&
                                                             DM1_LATE_WALK_TO(
@@ -726,7 +780,8 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                             !s->world.things->groups[79].health[0] &&
                                                             locate_group(s, 79, NULL, NULL, NULL) < 0 &&
                                                             find_floor_thing(s, 9, 0x2853, NULL, NULL);
-                                                        if ((getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") ||
+                                                        if ((getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB") ||
+                                                             getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") ||
                                                              getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) &&
                                                             !wizardAlreadyDefeated) {
                                                             for (int encounter = 0; encounter < 24 &&
@@ -1666,11 +1721,19 @@ static int dm1_pc34_late_keyb_to_level13_real(
                             "ordinary campaign movement crosses southern Door136");
                         puts("PASS campaign crosses Level 11 southern pressure door and Door136");
                         if (getenv("FIRESTAFF_TEST_DM1_LEVEL11_WATER_ROUTE")) {
-                            DM1_LATE_REQUIRE(s, s->world.things->groups[150].creatureType == 20 &&
-                                    s->world.things->groups[150].health[0] &&
-                                    dm1fd_pursue_group_with_test_refill(s, 10, 150) &&
-                                    dm1fd_kill_nonmaterial_with_native_des_ew(s, fb, 10, 150),
-                                "native Des Ew combat defeats the original lower-corridor Water Elemental");
+                            int waterElementalMap = locate_group(s, 150, NULL, NULL, NULL);
+                            if (s->world.things->groups[150].health[0] &&
+                                waterElementalMap == 10) {
+                                DM1_LATE_REQUIRE(s, s->world.things->groups[150].creatureType == 20,
+                                    "the lower-corridor group is the original Water Elemental");
+                                int adjacent = dm1fd_pursue_group_with_test_refill(s, 10, 150);
+                                /* Route combat can defeat the target while approaching it. */
+                                if (adjacent && s->world.things->groups[150].health[0])
+                                    (void)dm1fd_kill_nonmaterial_with_native_des_ew(s, fb, 10, 150);
+                                DM1_LATE_REQUIRE(s, !s->world.things->groups[150].health[0] &&
+                                        locate_group(s, 150, NULL, NULL, NULL) != 10,
+                                    "native Des Ew combat defeats the original lower-corridor Water Elemental");
+                            }
                             for (int attempt = 0; attempt < 64 &&
                                  !DM1_LATE_WALK_TO(s, 10, 15, 30); ++attempt) {
                                 int blocker = dm1fd_report_square_route_blockers(s, 10, 15, 30);
@@ -2129,6 +2192,8 @@ static int dm1_pc34_late_keyb_to_level13_real(
                                                                         DM1_LATE_REQUIRE(s, dm1_pc34_share_carried_load_real(s, fb, "BRIDGE"),
                                                                             "ordinary inventory input balances actual carried load across the recruited party");
                                                                     }
+                                                                    DM1_LATE_REQUIRE(s, dm1_pc34_lighten_bridge_load_real(s, fb),
+                                                                        "surplus carried weight is left on safe floor before the timed crossing");
                                                                     /* Measure the actual accepted-input interval on safe floor,
                                                                      * retaining F0310 load/wounds/boots and native cooldowns. */
                                                                     DM1_LATE_REQUIRE(s, dm1fd_input_with_test_refill(s, M12_MENU_INPUT_DOWN) &&

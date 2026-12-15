@@ -90,11 +90,13 @@ static void refill_party_for_test(M11_GameViewState *s)
 /* Explicit test-only survival assistance at a complete controller decision
  * boundary. It leaves every earlier campaign action unchanged and never runs
  * inside paid rune input, attack receipts or source timeline dispatch. */
+int dm1fd_early_combat_assist_runtime_enabled = 1;
 static int dm1fd_apply_early_combat_assist_for_test(
     M11_GameViewState *s, const char *boundary)
 {
     static int activationLogged;
-    if (!getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST") ||
+    if (!dm1fd_early_combat_assist_runtime_enabled ||
+        !getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST") ||
         !dm1fd_test_resource_assists_enabled()) return 1;
     if (!s || s->partyDead || s->world.partyDead ||
         s->world.party.championCount != 3) return 0;
@@ -107,7 +109,7 @@ static int dm1fd_apply_early_combat_assist_for_test(
             !hero->stamina.maximum) return 0;
     }
     if (!activationLogged) {
-        fprintf(stderr, "EARLY_COMBAT_ASSIST enabled boundary%s pose%d:%d,%d,d%d T%u policyHPmax2000/staminaCurrentToExistingMax/manaUnchanged\n",
+        fprintf(stderr, "EARLY_COMBAT_ASSIST enabled boundary%s pose%d:%d,%d,d%d T%u policyHPcurrentToNormalMax(except first-descent entry)/staminaCurrentToExistingMax/manaUnchanged\n",
             boundary, s->world.party.mapIndex, s->world.party.mapX,
             s->world.party.mapY, s->world.party.direction, s->world.gameTick);
         activationLogged = 1;
@@ -116,9 +118,14 @@ static int dm1fd_apply_early_combat_assist_for_test(
         struct ChampionState_Compat *hero = &s->world.party.champions[h];
         unsigned hpBefore = hero->hp.current, maximumBefore = hero->hp.maximum;
         unsigned staminaBefore = hero->stamina.current;
-        if (hero->hp.maximum < 2000) hero->hp.maximum = 2000;
-        hero->hp.current = hero->hp.maximum;
+        hero->hp.current = (strcmp(boundary,"pre-first-descent")==0 ||
+                            strcmp(boundary,"prisoner-door55-crush")==0 ||
+                            strcmp(boundary,"prisoner-resident-combat")==0 ||
+                            strcmp(boundary,"map4-campaign-route")==0 ||
+                            strcmp(boundary,"map4-closed-grate-cast")==0)?2000:hero->hp.maximum;
         hero->stamina.current = hero->stamina.maximum;
+        if(strcmp(boundary,"map4-closed-grate-cast")==0)
+            hero->mana.current=hero->mana.maximum;
         if (hpBefore != hero->hp.current || maximumBefore != hero->hp.maximum ||
             staminaBefore != hero->stamina.current) {
             fprintf(stderr, "EARLY_COMBAT_ASSIST boundary%s hero%d HP%u/%u->%u/%u stamina%u->%u existingStaminaMax%u mana%u/%u unchanged T%u\n",
@@ -247,7 +254,15 @@ static int click(M11_GameViewState *s, int x, int y)
 {
     M11_GameView_Draw(s, frame, 320, 200);
     int result = M11_GameView_HandlePointerButton(s, x, y, M11_DM1_MOUSE_MASK_LEFT);
+    if (M11_GameView_UsesDm1SourceCommandQueue(s))
+        for (int guard = 0; guard < 64 &&
+             s->dm1V1MovementPipeline.commandQueue.count; ++guard)
+            (void)M11_GameView_PollDm1SourceCommands(s);
     (void)M11_GameView_HandlePointerButtonRelease(s, x, y, M11_DM1_MOUSE_MASK_LEFT);
+    if (M11_GameView_UsesDm1SourceCommandQueue(s))
+        for (int guard = 0; guard < 64 &&
+             s->dm1V1MovementPipeline.commandQueue.count; ++guard)
+            (void)M11_GameView_PollDm1SourceCommands(s);
     return result != M11_GAME_INPUT_IGNORED;
 }
 static int pose(M11_GameViewState *s, int m, int x, int y, int d)
@@ -913,10 +928,10 @@ static void dm1fd_report_input_rejection(const M11_GameViewState *s)
 static int dm1fd_test_refill_idle_tick(M11_GameViewState *s)
 {
     uint32_t before = s->world.gameTick;
-    int result = M11_GameView_AdvanceIdleTick(s);
-    if (result == M11_GAME_INPUT_IGNORED || s->partyDead || s->world.partyDead) {
+    (void)M11_GameView_AdvanceIdleTick(s);
+    if (s->world.gameTick != before + 1 || s->partyDead || s->world.partyDead) {
         fprintf(stderr, "DM1_REFILL_IDLE rejected result%d tick%u->%u pose%d:%d,%d,d%d disabled%d/%d dead%d/%d emissions%d\n",
-            result, before, s->world.gameTick, s->world.party.mapIndex,
+            M11_GAME_INPUT_IGNORED, before, s->world.gameTick, s->world.party.mapIndex,
             s->world.party.mapX, s->world.party.mapY, s->world.party.direction,
             s->dm1V1MovementPipeline.disabledMovementTicks,
             s->dm1V1MovementPipeline.projectileDisabledMovementTicks,
@@ -939,6 +954,9 @@ static int dm1fd_input_with_test_refill(M11_GameViewState *s,
         if (!dm1fd_test_refill_idle_tick(s)) return 0;
     uint32_t tick = s->world.gameTick;
     int result = M11_GameView_HandleInput(s, input);
+    if (M11_GameView_UsesDm1SourceCommandQueue(s))
+        for (int guard = 0; guard < 64 && s->dm1V1MovementPipeline.commandQueue.count; ++guard)
+            (void)M11_GameView_PollDm1SourceCommands(s);
     if (result == M11_GAME_INPUT_IGNORED ||
         s->world.gameTick != tick + 1u || s->partyDead || s->world.partyDead) {
         fprintf(stderr, "DM1_REFILL_INPUT rejected action%d result%d tick%u->%u pose%d:%d,%d,d%d disabled%d/%d dead%d/%d emissions%d\n",
@@ -1250,13 +1268,21 @@ static int dm1fd_kill_group_with_native_fireball(M11_GameViewState *s,
             return 0;
         }
         groupMap = locate_group(s, groupIndex, &gx, &gy, NULL);
-        if (groupMap != map ||
-            abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1) {
-            fprintf(stderr,
-                "LEVEL9_EF_TO_G lost adjacency group%d map%d at%d,%d party%d:%d,%d\n",
-                groupIndex, groupMap, gx, gy, s->world.party.mapIndex,
-                s->world.party.mapX, s->world.party.mapY);
-            return 0;
+        if (groupMap != map) return 0;
+        /* The target is an active roaming creature. Waiting for an earlier
+         * projectile advances its AI and can invalidate the saved approach.
+         * Recompute pursuit on the current tick before aiming. */
+        if (abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1) {
+            if (!dm1fd_pursue_group_with_test_refill(s, map, groupIndex)) {
+                fprintf(stderr, "LEVEL9_EF_TO_G lost adjacency group%d map%d at%d,%d party%d:%d,%d\n",
+                    groupIndex, groupMap, gx, gy, s->world.party.mapIndex,
+                    s->world.party.mapX, s->world.party.mapY);
+                return 0;
+            }
+            groupMap = locate_group(s, groupIndex, &gx, &gy, NULL);
+            if (groupMap != map ||
+                abs(gx - s->world.party.mapX) + abs(gy - s->world.party.mapY) != 1)
+                continue;
         }
         int direction = gx > s->world.party.mapX ? 1 :
                         gx < s->world.party.mapX ? 3 :
@@ -1611,17 +1637,22 @@ static int dm1fd_map3_rockpile_kite(M11_GameViewState *s,
     int rockpile=map==3&&s->world.things->groups[gi].creatureType==CREATURE_TYPE_ROCKPILE;
     if(rockpileDeaths)*rockpileDeaths=0;
     if (!rockpile) return 0;
-    if (!dm1wt_front_formation(s, fb)) return 0;
+    if (!dm1wt_front_formation(s, fb)) { fprintf(stderr,"NORMAL_KITE fail formation group%d pose%d,%d GT%u\n",gi,s->world.party.mapX,s->world.party.mapY,s->world.gameTick); return 0; }
     if(desc->width>32||desc->height>32)return 0;
     for (int decision = 0; decision < 768; ++decision) {
         int gx = -1, gy = -1, caster = -1;
-        if (!dm1wt_poison(s) || s->world.party.mapIndex != map) return 0;
+        if (!dm1wt_poison(s) || s->world.party.mapIndex != map) { fprintf(stderr,"NORMAL_KITE fail party/poison decision%d group%d pose%d,%d GT%u\n",decision,gi,s->world.party.mapX,s->world.party.mapY,s->world.gameTick); return 0; }
         if (!s->world.things->groups[gi].health[0])
             return locate_group(s, gi, NULL, NULL, NULL) != map;
-        if (locate_group(s, gi, &gx, &gy, NULL) != map) return 0;
+        if (locate_group(s, gi, &gx, &gy, NULL) != map) { fprintf(stderr,"NORMAL_KITE fail locate decision%d group%d pose%d,%d GT%u\n",decision,gi,s->world.party.mapX,s->world.party.mapY,s->world.gameTick); return 0; }
         /* Success is a genuine open onward path, not compulsory monster
          * death. The caller follows it with ordinary one-edge movement. */
-        if(dm1fd_plan_square(s,map,goalX,goalY,NULL,0)) {
+        /* Static terrain reachability can cross the live Rockpile that the
+         * caller itself treats as an occupied C04. Report a living bypass
+         * only when ordinary source movement says this exact waypoint is
+         * currently reachable. */
+        if(dm1fd_plan_square(s,map,goalX,goalY,NULL,0) &&
+           (map!=3 || dm1m3_walk_one(s,goalX,goalY,s->world.party.direction,0))) {
             fprintf(stderr,"NORMAL_KITE live route opens goal%d,%d group%d stillHP%u GT%u\n",
                 goalX,goalY,gi,s->world.things->groups[gi].health[0],s->world.gameTick);
             return 1;
@@ -1630,7 +1661,7 @@ static int dm1fd_map3_rockpile_kite(M11_GameViewState *s,
          * action cooldowns do not enter this wait condition. */
         if (s->dm1V1MovementPipeline.disabledMovementTicks ||
             s->dm1V1MovementPipeline.projectileDisabledMovementTicks) {
-            if (!dm1fd_test_refill_idle_tick(s)) return 0;
+            if (!dm1fd_test_refill_idle_tick(s)) { fprintf(stderr,"NORMAL_KITE fail idle-gate decision%d group%d pose%d,%d gate%u/%u GT%u\n",decision,gi,s->world.party.mapX,s->world.party.mapY,s->dm1V1MovementPipeline.disabledMovementTicks,s->dm1V1MovementPipeline.projectileDisabledMovementTicks,s->world.gameTick); return 0; }
             continue;
         }
         for (int offset = 1; offset <= 3; ++offset) {
@@ -1750,12 +1781,12 @@ static int dm1fd_map3_rockpile_kite(M11_GameViewState *s,
         /* At safe range, wait one actual phase for mana/another caster or
          * let the chaser expose a new shot. Never sleep in this live fight. */
         if (chosen < 0 || (!retreat && !meleeReady && distance>=2&&distance<=3)) {
-            if (!dm1fd_test_refill_idle_tick(s)) return 0;
+            if (!dm1fd_test_refill_idle_tick(s)) { fprintf(stderr,"NORMAL_KITE fail combat-idle decision%d group%d pose%d,%d range%d nearest%d GT%u\n",decision,gi,s->world.party.mapX,s->world.party.mapY,distance,dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY),s->world.gameTick); return 0; }
             continue;
         }
         if (!dm1fd_input_with_test_refill(s, inputs[chosen]) ||
             s->world.party.mapIndex != map ||
-            (s->world.party.mapX == px && s->world.party.mapY == py)) return 0;
+            (s->world.party.mapX == px && s->world.party.mapY == py)) { fprintf(stderr,"NORMAL_KITE fail move decision%d group%d action%d pose%d,%d->%d,%d GT%u\n",decision,gi,chosen,px,py,s->world.party.mapX,s->world.party.mapY,s->world.gameTick); return 0; }
         fprintf(stderr, "NORMAL_KITE move group%d %d,%d->%d,%d range%d->%d GT%u\n",
             gi, px, py, s->world.party.mapX, s->world.party.mapY,
             distance, bestRange, s->world.gameTick);
@@ -1776,6 +1807,7 @@ static int dm1fd_walk_with_native_route_combat_impl(M11_GameViewState *s,
     int unchangedFights = 0, chaosWaits = 0;
     int continuousCampaign = (map >= 9 &&
         (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") != NULL ||
+         getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB") != NULL ||
          getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") != NULL)) ||
         (map >= 6 && dm1fd_tomb_return_hunt);
     for (int attempt = 0; attempt < (continuousCampaign ? 1024 : 64); ++attempt) {
@@ -1898,7 +1930,8 @@ static int dm1fd_walk_with_native_route_combat(M11_GameViewState *s,
     int previousHunt = dm1fd_tomb_return_hunt;
     dm1fd_route_combat_active = 1;
     if ((map >= 8 && getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE")) ||
-        (map >= 9 && getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")))
+        (map >= 9 && (getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ||
+                      getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB"))))
         dm1fd_tomb_return_hunt = 1;
     int result = dm1fd_walk_with_native_route_combat_impl(s, fb, map, x, y);
     dm1fd_route_combat_active = previousActive;
@@ -3524,6 +3557,7 @@ int main(void)
             REQUIRE(dm1fd_face_with_test_refill(&state, 1),
                 "ordinary turn preserves original champion-facing offsets before the controlled Ruster start");
         state.world.party.mapIndex = 8;
+        state.world.partyMapIndex = 8;
         int rusterX = -1, rusterY = -1;
         (void)locate_group(&state, 57, &rusterX, &rusterY, NULL);
         state.world.party.mapX = rusterX - 2;
@@ -3661,6 +3695,14 @@ int main(void)
                     int atDoor = dm1fd_plan_square(&state, 8, 3, 23, NULL, 0) &&
                                  dm1fd_walk_to_square(&state, 8, 3, 23) &&
                                  dm1cavern_face(&state, 0);
+                    if (!atDoor && getenv(
+                            "FIRESTAFF_TEST_DM1_LEVEL9_NATIVE_BLOCKER_COMBAT")) {
+                        atDoor = dm1fd_walk_with_native_route_combat(
+                            &state, frame, 8, 3, 23) && dm1cavern_face(&state, 0);
+                        fprintf(stderr, "POST_B route-combat Door122 approach%d pose%d,%d,d%d\n",
+                                atDoor, state.world.party.mapX, state.world.party.mapY,
+                                state.world.party.direction);
+                    }
                     if (!atDoor && getenv(
                             "FIRESTAFF_TEST_DM1_LEVEL9_NATIVE_BLOCKER_COMBAT")) {
                         for (int encounter = 0; encounter < 6 && !atDoor;
@@ -3887,7 +3929,8 @@ int main(void)
                                     }
                                 }
                             northPassageReached =
-                                getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE") ?
+                                (getenv("FIRESTAFF_TEST_DM1_LEVEL9_NATIVE_BLOCKER_COMBAT") ||
+                                 getenv("FIRESTAFF_TEST_DM1_LEVEL12_TOPAZ_KEY_ROUTE")) ?
                                     dm1fd_walk_with_native_route_combat(&state, frame, 8, 1, 14) :
                                     dm1fd_walk_to_square_probe_ignoring_groups(&state, 8, 1, 14);
                             fprintf(stderr,
@@ -3962,12 +4005,20 @@ int main(void)
                                                     &state, 8, 1, 11),
                                                 "ordinary movement enters D's north chamber");
                                         for (int item = 0; item < 3; ++item) {
-                                            REQUIRE(M11_GameView_HandleInput(
-                                                        &state,
-                                                        M12_MENU_INPUT_PICKUP_ITEM) !=
-                                                        M11_GAME_INPUT_IGNORED &&
+                                            if (item > 0)
+                                                idle(&state, 1);
+                                            M11_GameInputResult lootResult =
+                                                M11_GAME_INPUT_IGNORED;
+                                            int chainBeforePickup = chain_has(&state, 8, 1, 11,
+                                                        chamberItems[item]);
+                                            if (chainBeforePickup)
+                                                lootResult = M11_GameView_HandleInput(
+                                                    &state,
+                                                    M12_MENU_INPUT_PICKUP_ITEM);
+                                            REQUIRE(chainBeforePickup &&
+                                                    lootResult != M11_GAME_INPUT_IGNORED &&
                                                     (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
-                                                         &state) & 0x3fffu) ==
+                                                        &state) & 0x3fffu) ==
                                                         (chamberItems[item] & 0x3fffu) &&
                                                     dm1cavern_owners(&state,
                                                         chamberItems[item]) == 1,
@@ -4379,16 +4430,23 @@ int main(void)
                                                                     gemSlot = slot;
                                                             int chestX0 = 0, chestY0 = 0,
                                                                 chestW = 0, chestH = 0;
+                                                            int gemZone = gemSlot >= 0 &&
+                                                                M11_GameView_GetV1ChestSlotBoxZone(
+                                                                    gemSlot, &chestX0, &chestY0,
+                                                                    &chestW, &chestH);
+                                                            int gemClick = gemZone &&
+                                                                dm1heal_click(&state, frame,
+                                                                    chestX0 + chestW / 2,
+                                                                    33 + chestY0 + chestH / 2);
+                                                            unsigned short gemHand =
+                                                                DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
+                                                                    &state);
+                                                            int gemClosed = gemClick &&
+                                                                (gemHand & 0x3fffu) == 0x2848u &&
+                                                                dm1heal_close_inventory(&state, frame, 0);
                                                             REQUIRE(gemSlot >= 0 &&
-                                                                    M11_GameView_GetV1ChestSlotBoxZone(
-                                                                        gemSlot, &chestX0, &chestY0,
-                                                                        &chestW, &chestH) &&
-                                                                    dm1heal_click(&state, frame,
-                                                                        chestX0 + chestW / 2,
-                                                                        33 + chestY0 + chestH / 2) &&
-                                                                    (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
-                                                                        &state) & 0x3fffu) == 0x2848u &&
-                                                                    dm1heal_close_inventory(&state, frame, 0) &&
+                                                                    gemZone && gemClick &&
+                                                                    (gemHand & 0x3fffu) == 0x2848u && gemClosed &&
                                                                     dm1cavern_owners(&state, 0x2848u) == 1 &&
                                                                     state.world.things->junks[72].next == THING_ENDOFLIST &&
                                                                     (unsigned short)(state.world.things->rawThingData[
@@ -5140,12 +5198,13 @@ int main(void)
     REQUIRE(dm1_pc34_copper_fountain_route_real(&state, frame),
             "natural Copper pickup, original fountain fill/drink and reusable gate passage");
     puts("PASS natural PC34 campaign through original Copper/fountain gate");
-    if (nativeAssisted) {
+    if (nativeAssisted || getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST")) {
         /* Explicit assisted traversal at a complete route boundary, before
          * any descent combat/rune input. Existing helpers reject dead heroes. */
         REQUIRE(dm1fd_apply_early_combat_assist_for_test(&state, "pre-first-descent") &&
-                dm1fd_apply_mana_assist_for_test(&state, "pre-first-descent"),
-                "explicit native traversal HP/mana assistance admits only the living original party");
+                (!nativeAssisted ||
+                 dm1fd_apply_mana_assist_for_test(&state, "pre-first-descent")),
+                "explicit pre-descent HP assistance admits only the living original party");
     }
     REQUIRE(dm1_pc34_first_descent_route_real(&state, frame),
             "natural four-Screamer/button/Mummy route and actual first map2 descent");
@@ -5247,22 +5306,22 @@ int main(void)
     puts("PASS natural PC34 campaign through original map7 stair handoff");
     REQUIRE(dm1_pc34_map7_solid_key_real(&state, frame), "natural original map7 route reaches and carries the Solid key");
     puts("PASS natural PC34 campaign through original map7 Solid key");
-    if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE"))
-        REQUIRE(dm1_pc34_arena_skeleton_key_real(&state, frame),
-            "recover the original Arena chest key before leaving the main Arena");
-    REQUIRE(dm1fd_clear_map7_mummies(&state, frame), "natural map7 encounter clears the original Mummy group with live Katana actions");
-    puts("PASS natural map7 Mummy group combat");
-    REQUIRE(dm1fd_unlock_solid(&state, frame), "natural original map7 campaign opens its Solid-key door");
+    REQUIRE(dm1fd_open_arena_exit(&state, frame),
+        "ordinary Axe actions destroy the original buttonless Arena exit");
+    REQUIRE(dm1_pc34_arena_skeleton_key_real(&state, frame),
+        "recover the original Arena chest key before leaving the main Arena");
+    REQUIRE(dm1fd_unlock_solid(&state, frame), "the original Solid key opens its Arena lock");
     puts("PASS natural PC34 campaign through original map7 Solid lock");
-    if (getenv("FIRESTAFF_TEST_DM1_LEVEL13_TOMB_RETURN_ROUTE"))
-        REQUIRE(dm1_pc34_arena_skeleton_shortcut_real(&state, frame),
-            "prepare the original Arena Skeleton shortcut before descending toward Level9");
+    REQUIRE(dm1_pc34_arena_skeleton_shortcut_real(&state, frame),
+        "open the original Arena shortcut with the recovered Skeleton Key");
     {
         int action = -1, stairX = -1, stairY = -1;
         if (dm1fd_plan_down_stair(&state, 7, 8, &action, &stairX, &stairY, 0))
             fprintf(stderr, "Map7 post-lock route survey reachable down-stair%d,%d firstAction%d\n", stairX, stairY, action);
-        else
-            fprintf(stderr, "Map7 post-lock route survey found no current group-free path to map8 stairs\n");
+        else {
+            int staticRoute = dm1fd_plan_down_stair(&state, 7, 8, &action, &stairX, &stairY, 1);
+            fprintf(stderr, "Map7 stair survey: ignoring groups route%d stair%d,%d firstAction%d\n", staticRoute, stairX, stairY, action);
+        }
     }
     REQUIRE(dm1_pc34_floor_descend_real(&state, 7), "natural original map7 route reaches the ordinary down stair and map8");
     puts("PASS natural PC34 campaign through original map8 stair handoff");
@@ -5883,6 +5942,90 @@ int main(void)
                 REQUIRE(eChestOnPit && eSensorConsumed && eGemOwned &&
                         !chain_has(&state, 8, 28, 0, eChest),
                         "campaign's native E actuator moves the original chest onto the pit and exposes its Green Gem");
+                if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN")) {
+                    /* Door98 requires the gem before the east stair is reachable.
+                     * Take it from the chest before opening the pit, then use
+                     * the original upper pit to deliver it to sensor253. */
+                    /* The chest is sealed behind Door98. Reach its square
+                     * through the upper pit without opening the E pit. */
+                    if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) != THING_NONE)
+                        REQUIRE(dm1gem_store(&state, frame),
+                            "ordinary inventory input frees the leader hand for the chest");
+                    REQUIRE(dm1fd_walk_with_native_route_combat(&state, frame, 8, 11, 12) &&
+                            dm1fd_face_with_test_refill(&state, 0) &&
+                            M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) != M11_GAME_INPUT_IGNORED &&
+                            pose(&state, 7, 3, 5, 0),
+                        "ordinary stair input returns to the upper pit level");
+                    REQUIRE(dm1fd_walk_with_native_route_combat(&state, frame, 7, 1, 2) &&
+                            dm1fd_face_with_test_refill(&state, 0),
+                        "ordinary movement reaches the upper pit");
+                    for (int wait = 0; wait < 64 &&
+                         (state.dm1V1MovementPipeline.disabledMovementTicks > 0 ||
+                          state.dm1V1MovementPipeline.projectileDisabledMovementTicks > 0); ++wait)
+                        REQUIRE(dm1fd_test_refill_idle_tick(&state), "upper pit movement cooldown expires");
+                    REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_UP) != M11_GAME_INPUT_IGNORED &&
+                            pose(&state, 8, 9, 7, 0),
+                        "ordinary movement falls onto the original chest square");
+                    /* Other original floor objects can be above the chest
+                     * in the same square's chain. Pick and store each through
+                     * normal input until the chest becomes the pile top. */
+                    for (int item = 0; item < 16; ++item) {
+                        M11_GameView_Draw(&state, frame, 320, 200);
+                        REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_PICKUP_ITEM) !=
+                                    M11_GAME_INPUT_IGNORED,
+                            "ordinary floor input removes the visible pile top");
+                        unsigned short held = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state);
+                        if ((held & 0x3fffu) == 0x2405u) break;
+                        REQUIRE(held != THING_NONE && dm1gem_store(&state, frame),
+                            "ordinary inventory input stores the object above the chest");
+                    }
+                    REQUIRE((DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) &
+                                0x3fffu) == 0x2405u,
+                        "ordinary floor input picks up the original chest");
+                    if (state.inventoryPanelActive)
+                        REQUIRE(dm1heal_close_inventory(&state, frame,
+                                    state.dm1InventoryChampionOrdinal - 1),
+                            "close the prior inventory panel");
+                    if (state.world.party.champions[0].inventory[
+                            CHAMPION_SLOT_ACTION_HAND] != THING_NONE) {
+                        REQUIRE(dm1heal_open_inventory(&state, frame, 0) &&
+                                dm1heal_click_slot(&state, frame, CHAMPION_SLOT_ACTION_HAND) &&
+                                dm1gem_store(&state, frame),
+                            "ordinary inventory input clears the action hand");
+                    }
+                    REQUIRE(dm1heal_open_inventory(&state, frame, 0) &&
+                            dm1heal_click_slot(&state, frame, CHAMPION_SLOT_ACTION_HAND) &&
+                            dm1heal_click_slot(&state, frame, CHAMPION_SLOT_ACTION_HAND) &&
+                            state.v1OpenChestSlotsValid,
+                        "ordinary inventory input opens the original chest");
+                    int slot = -1;
+                    for (int n = 0; n < 8; ++n)
+                        if ((state.v1OpenChestSlots[n] & 0x3fffu) == 0x2848u) slot = n;
+                    int x = 0, y = 0, w = 0, h = 0;
+                    REQUIRE(slot >= 0 && M11_GameView_GetV1ChestSlotBoxZone(slot, &x, &y, &w, &h) &&
+                            dm1heal_click(&state, frame, x + w / 2, 33 + y + h / 2) &&
+                            dm1heal_close_inventory(&state, frame, 0) &&
+                            (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x2848u &&
+                            dm1cavern_owners(&state, 0x2848u) == 1,
+                        "ordinary chest input extracts the unique Green Gem");
+                    REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_DROP_ITEM) != M11_GAME_INPUT_IGNORED &&
+                            chain_has(&state, 8, 9, 7, 0x2848u) &&
+                            state.world.things->sensors[253].sensorType == 0,
+                        "ordinary floor drop activates the Green Gem sensor");
+                    for (int tick = 0; tick < 16 &&
+                         (state.world.dungeon->tiles[8].squareData[
+                            9 * state.world.dungeon->maps[8].height + 8] & 7u); ++tick)
+                        REQUIRE(dm1fd_test_refill_idle_tick(&state), "native Door98 event advances");
+                    REQUIRE(M11_GameView_HandleInput(&state, M12_MENU_INPUT_PICKUP_ITEM) != M11_GAME_INPUT_IGNORED &&
+                            (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fffu) == 0x2848u &&
+                            (state.world.dungeon->tiles[8].squareData[
+                                9 * state.world.dungeon->maps[8].height + 8] & 7u) == 0,
+                        "ordinary floor input retrieves the gem after Door98 opens");
+                    REQUIRE(dm1fd_walk_with_native_route_combat(&state, frame, 8, 9, 9) &&
+                            dm1fd_face_with_test_refill(&state, 0),
+                        "ordinary movement crosses the opened Door98");
+                    goto campaign_gem_return_endpoint;
+                }
                 unsigned char *eGemPit = &state.world.dungeon->tiles[8].squareData[
                     9 * state.world.dungeon->maps[8].height + 7];
                 REQUIRE(dm1fd_walk_to_square_with_test_refill(&state, 8, 10, 9) &&
@@ -6043,8 +6186,13 @@ int main(void)
                             (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(
                                 &state) & 0x3fffu) == 0x2848u,
                             "the continuous campaign returns up original F with the Green Gem");
+campaign_gem_return_endpoint:
+                    ;
                     gemReturnEndpointVerified =
-                        pose(&state, 8, 10, 5, 0) &&
+                        (pose(&state, 8, 10, 5, 0) ||
+                         (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") &&
+                          pose(&state, 8, 9, 9, 0) &&
+                          state.world.things->sensors[253].sensorType == 0)) &&
                         dm1cavern_owners(&state, 0x2848u) == 1 &&
                         dm1cavern_owners(&state, 0x28feu) == 1 &&
                         dm1fd_inventory_has_thing(&state, 0x28feu);

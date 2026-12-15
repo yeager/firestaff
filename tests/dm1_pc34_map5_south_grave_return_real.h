@@ -4,6 +4,7 @@
 #ifndef DM1_PC34_MAP5_SOUTH_GRAVE_RETURN_REAL_H
 #define DM1_PC34_MAP5_SOUTH_GRAVE_RETURN_REAL_H
 /* Current source owners, not initial positions, govern a living retry. */
+static int dm1sg_attack_adjacent_group(M11_GameViewState *s,unsigned char *fb,int gi);
 static int dm1sg_return_skeleton_owner(M11_GameViewState *s)
 {
  const struct DungeonGroup_Compat *g=&s->world.things->groups[44];
@@ -41,7 +42,7 @@ static void dm1sg_return_retry_diagnostic(M11_GameViewState *s,int phase,int pat
   map,x,y,g->count+1,g->health[0],g->health[1],g->health[2],g->health[3],cells,
   dm1cavern_owners(s,0x102c),active,door,pending,s->world.gameTick);
 }
-static int dm1sg_return_button_approach(M11_GameViewState *s)
+static int dm1sg_return_button_approach(M11_GameViewState *s,unsigned char *fb)
 {
  for(int phase=0;phase<256;phase++) {
   SG_REQUIRE(dm1cavern_wait_step_gate(s)&&dm1wt_poison(s)&&dm1sg_return_skeleton_owner(s),
@@ -51,9 +52,28 @@ static int dm1sg_return_button_approach(M11_GameViewState *s)
   dm1sg_return_retry_diagnostic(s,phase,path);
   if(path)SG_REQUIRE(dm1rr_one(s,17,17,3,1)&&dm1wt_poison(s)&&dm1sg_return_skeleton_owner(s),
    "one actual free source edge approaches the reverse button before fresh replanning");
-  else SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&
-   dm1wt_poison(s)&&dm1sg_return_skeleton_owner(s),
-   "one real AI-active idle gives the actual occupied goal a source movement opportunity without installing any pose");
+  else {
+   static const int moves[4]={MOVE_FORWARD,MOVE_RIGHT,MOVE_BACKWARD,MOVE_LEFT};
+   static const M12_MenuInput inputs[4]={M12_MENU_INPUT_UP,M12_MENU_INPUT_STRAFE_RIGHT,M12_MENU_INPUT_DOWN,M12_MENU_INPUT_STRAFE_LEFT};
+   int best=-1,bestDistance=INT_MAX;struct MovementResult_Compat edge,selected;
+   for(int k=0;k<4;k++)if(F0702_MOVEMENT_TryMove_Compat(s->world.dungeon,&s->world.party,moves[k],&edge)&&edge.newMapIndex==5){
+    unsigned char tile=s->world.dungeon->tiles[5].squareData[edge.newMapX*s->world.dungeon->maps[5].height+edge.newMapY];int element=tile>>5;
+    if(dm1m4_group(s,5,edge.newMapX,edge.newMapY)>=0||element==DUNGEON_ELEMENT_STAIRS||(element==DUNGEON_ELEMENT_PIT&&(tile&8)&&!(tile&1))||(element==DUNGEON_ELEMENT_TELEPORTER&&(tile&8)))continue;
+    int dx=edge.newMapX-17,dy=edge.newMapY-17;if(dx<0)dx=-dx;if(dy<0)dy=-dy;
+    if(dx+dy<bestDistance){best=k;bestDistance=dx+dy;selected=edge;}
+   }
+   int here=s->world.party.mapX-17;if(here<0)here=-here;int dy=s->world.party.mapY-17;if(dy<0)dy=-dy;int currentDistance=here+dy;
+   if(best>=0&&bestDistance<currentDistance)SG_REQUIRE(M11_GameView_HandleInput(s,inputs[best])!=M11_GAME_INPUT_IGNORED&&pose(s,5,selected.newMapX,selected.newMapY,selected.newDirection)&&dm1wt_poison(s)&&dm1sg_return_skeleton_owner(s),
+    "one ordinary sidestep reduces distance to the reverse button before fresh C04 replanning");
+   else {
+    int sx=-1,sy=-1;unsigned cells=0;int smap=locate_group(s,44,&sx,&sy,&cells);
+    if(smap==5&&s->world.things->groups[44].health[0]&&abs(sx-s->world.party.mapX)+abs(sy-s->world.party.mapY)==1)
+     SG_REQUIRE(dm1sg_attack_adjacent_group(s,fb,44)&&dm1wt_poison(s)&&dm1sg_return_skeleton_owner(s),
+      "ordinary combat handles the genuinely adjacent live Skeleton blocking every improving return step");
+    else SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s)&&dm1sg_return_skeleton_owner(s),
+     "one AI-active tick lets the living blocker move when no safe improving sidestep is currently available");
+   }
+  }
  }
  if(pose(s,5,17,17,3))return dm1sg_return_skeleton_owner(s);
  dm1sg_return_retry_diagnostic(s,256,dm1rr_one(s,17,17,3,0));
@@ -74,7 +94,7 @@ static int dm1sg_return(M11_GameViewState *s,unsigned char *fb)
  SG_REQUIRE(dm1cavern_owners(s,0x102c)==(g->health[0]?1:0),"the living Skeleton44, if any, remains one genuine current C04 owner");
  fprintf(stderr,"South actual Skeleton44 Count%d rawTypedHealth%u/%u/%u/%u owner%d\n",rawCount,g->health[0],g->health[1],g->health[2],g->health[3],dm1cavern_owners(s,0x102c));
  unsigned char *door=&s->world.dungeon->tiles[5].squareData[16*s->world.dungeon->maps[5].height+17];
- SG_REQUIRE(dm1sg_return_button_approach(s),"bounded actual living-blocker retry reaches the real reverse-side Door73 button");
+ SG_REQUIRE(dm1sg_return_button_approach(s,fb),"bounded actual living-blocker retry reaches the real reverse-side Door73 button");
  if((*door&7)==4)SG_REQUIRE(dm1heal_click(s,fb,167,81),"the genuinely closed Door73 can be reopened only through its actual reverse-side button");
  for(int q=0;q<64&&(*door&7);q++)SG_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"native door phases really open the reverse-side barrier before passage");
  SG_REQUIRE((*door&7)==0&&dm1rr_walk(s,15,17,1),"real native open-door passage returns to the actual outside button");

@@ -12,6 +12,8 @@
 static int dm1_pc34_map4_riddle_items_route_real(M11_GameViewState *s,unsigned char *fb)
 {
  dm1m4_plate547_entries=0;dm1m4_plate547_last_command=dm1m4_plate547_last_due=0;
+ if(getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST")&&
+    !dm1fd_apply_early_combat_assist_for_test(s,"map4-campaign-route"))return 0;
  M4_REQUIRE(pose(s,4,1,8,3)&&dm1wt_poison(s),"resume only the actual proven map4 checkpoint");dm1m4_frontier(s);
  unsigned short retained[3*CHAMPION_SLOT_COUNT];int retainedCount=0;for(int h=0;h<3;h++)for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++){unsigned short t=s->world.party.champions[h].inventory[slot];if(t!=THING_NONE){M4_REQUIRE(dm1cavern_owners(s,t)==1,"every original carried owner is authentic before the Bow/Mirror excursion");retained[retainedCount++]=t;}}
 

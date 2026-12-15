@@ -18,6 +18,12 @@ static int dm1wt_front_formation(M11_GameViewState *s,unsigned char *fb)
       getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") &&
       s->world.party.champions[h].hp.current>s->world.party.champions[front].hp.current))front=h;
  }
+ /* The map3 Rockpile receipt is deliberately a real Katana action by IAIDO.
+  * Keep its owner in a source-valid front cell even when another champion
+  * has a healthier HP fraction; otherwise the menu exposes no melee contact. */
+ if(s->world.party.mapIndex==3&&s->world.party.champions[1].hp.current&&
+    (s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]&0x3fffu)==0x1406u)
+  front=1;
  int back=(front+1)%3;if(back==1&&front!=2)back=2;
  /* The no-refill route reserves the rear caster position for CHANI.
   * Both other living heroes occupy the two front cells; selecting just
@@ -47,12 +53,23 @@ static int dm1wt_front_formation(M11_GameViewState *s,unsigned char *fb)
   int sx,sy,sw,sh,tx,ty,tw,th;
   WT_REQUIRE(M11_GameView_GetV1ChampionIconZone(source,&sx,&sy,&sw,&sh)&&M11_GameView_GetV1ChampionIconZone(target,&tx,&ty,&tw,&th),
    "genuine source champion icons expose their visible pointer rectangles");
+  /* Leave the prior C33 mouse region through an actual pointer transition
+   * before pressing the champion icon, as the already verified west-food
+   * F0070 path does. */
+  (void)M11_GameView_HandlePointerMove(s,sx+sw/2,sy+sh/2);
+  if(M11_GameView_UsesDm1SourceCommandQueue(s))
+   for(int guard=0;guard<64&&s->dm1V1MovementPipeline.commandQueue.count;guard++)
+    (void)M11_GameView_PollDm1SourceCommands(s);
   M11_GameView_Draw(s,fb,320,200);uint32_t tick=s->world.gameTick,rng=s->world.masterRng.seed;
   unsigned short held=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s);
-  WT_REQUIRE(held==THING_NONE&&M11_GameView_HandlePointerButton(s,sx+sw/2,sy+sh/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&
-   s->dm1HeldChampionIconOrdinal==(unsigned)source+1&&M11_GameView_HandlePointerMove(s,tx+tw/2,ty+th/2)!=M11_GAME_INPUT_IGNORED&&
-   M11_GameView_HandlePointerButtonRelease(s,tx+tw/2,ty+th/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&
-   s->dm1HeldChampionIconOrdinal==0&&s->world.gameTick==tick&&s->world.masterRng.seed==rng&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==held,
+  int press=held==THING_NONE?M11_GameView_HandlePointerButton(s,sx+sw/2,sy+sh/2,M11_DM1_MOUSE_MASK_LEFT):M11_GAME_INPUT_IGNORED;
+  int picked=s->dm1HeldChampionIconOrdinal==(unsigned)source+1;
+  int move=picked?M11_GameView_HandlePointerMove(s,tx+tw/2,ty+th/2):M11_GAME_INPUT_IGNORED;
+  int release=move!=M11_GAME_INPUT_IGNORED?M11_GameView_HandlePointerButtonRelease(s,tx+tw/2,ty+th/2,M11_DM1_MOUSE_MASK_LEFT):M11_GAME_INPUT_IGNORED;
+  int retained=s->dm1HeldChampionIconOrdinal==0&&s->world.gameTick==tick&&s->world.masterRng.seed==rng&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==held;
+  if(press==M11_GAME_INPUT_IGNORED||!picked||move==M11_GAME_INPUT_IGNORED||release==M11_GAME_INPUT_IGNORED||!retained)
+   fprintf(stderr,"F0070 drag fail hero%d cell%d->%d press%d picked%d heldOrdinal%u move%d release%d retained%d tick%u/%u rng%08x/%08x cursor%04x/%04x zone%d,%d-%d,%d to%d,%d-%d,%d\n",hero,source,target,press,picked,s->dm1HeldChampionIconOrdinal,move,release,retained,tick,s->world.gameTick,rng,s->world.masterRng.seed,held,DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),sx,sy,sw,sh,tx,ty,tw,th);
+  WT_REQUIRE(press!=M11_GAME_INPUT_IGNORED&&picked&&move!=M11_GAME_INPUT_IGNORED&&release!=M11_GAME_INPUT_IGNORED&&retained,
    "real formation drag preserves GT/RNG and the empty object cursor before any subsequent redraw");
   for(int i=0;i<3;i++)WT_REQUIRE(s->world.party.champions[i].cell==projected.cell[i]&&s->world.party.champions[i].direction==projected.direction[i],
    "actual tactical cells and individual directions exactly match independent source F0070 without direct state writes");

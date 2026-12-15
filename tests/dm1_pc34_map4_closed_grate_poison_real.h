@@ -15,6 +15,8 @@ static int dm1m4_closed_grate_poison(M11_GameViewState *s,unsigned char *fb)
  if(s->world.things->potions[21].type==14&&s->world.party.champions[0].hp.current<s->world.party.champions[0].hp.maximum*4/5)M4_REQUIRE(dm1cavern_drink_ready_vi(s,fb,0),"the genuinely carried Vi treats actual prior damage before waiting behind the grate");
  dm1m4_stats(s,"preClosedGrate");int accepted=0,passed=0,rests=0,firingLaneY=22;
  for(int attempt=0;attempt<8&&g->health[0];attempt++){
+  if(getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST")&&
+     !dm1fd_apply_early_combat_assist_for_test(s,"map4-closed-grate-cast"))return 0;
   int x=-1,y=-1;unsigned cells;int ready=0;
   fprintf(stderr,"Map4 closed-grate attempt%d laneY%d hp%u mana%u/%u/%u disabled%u/%u/%u GT%u\n",attempt,firingLaneY,g->health[0],s->world.party.champions[0].mana.current,s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current,s->actionDisabledTicks[0],s->actionDisabledTicks[1],s->actionDisabledTicks[2],s->world.gameTick);
   for(int wait=0;wait<256;wait++){

@@ -30,9 +30,15 @@ static int dm1cavern_command(M11_GameViewState *s,M12_MenuInput command)
  if(dm1cavern_tactical_fast_commands) {
   /* GAMELOOP.C has already aged G0310/G0311 on phase entry. Wait
    * only the real remaining gate, rather than adding five idle ticks. */
-  int movement=command==M12_MENU_INPUT_UP||command==M12_MENU_INPUT_DOWN||command==M12_MENU_INPUT_STRAFE_LEFT||command==M12_MENU_INPUT_STRAFE_RIGHT;
-  if(movement&&!dm1cavern_wait_step_gate(s))return 0;
-  return dm1iron_party_alive(s)&&M11_GameView_HandleInput(s,command)!=M11_GAME_INPUT_IGNORED;
+  /* The source gate can suppress turns as well as translation. Waiting only
+   * before movement left the fast route issuing a turn while G0310 was still
+   * active, so its predicted orientation diverged from the live party pose. */
+  if(!dm1cavern_wait_step_gate(s))return 0;
+  int accepted=M11_GameView_HandleInput(s,command)!=M11_GAME_INPUT_IGNORED;
+  if(M11_GameView_UsesDm1SourceCommandQueue(s))
+   for(int guard=0;guard<64&&s->dm1V1MovementPipeline.commandQueue.count;guard++)
+    (void)M11_GameView_PollDm1SourceCommands(s);
+  return dm1iron_party_alive(s)&&accepted;
  }
  return input(s,command);
 }
@@ -77,9 +83,10 @@ static int dm1cavern_watch_c14(M11_GameViewState *s,const char *where)
 }
 static unsigned short dm1cavern_prepared_flask=THING_NONE;
 static unsigned char dm1cavern_prepared_payload[2];
+static int dm1cavern_owners(const M11_GameViewState *,unsigned short);
 static int dm1cavern_brew_ready_vi(M11_GameViewState *s,unsigned char *fb)
 {
-    int flaskSlot=-1,weaponSlot=-1;unsigned short flask=THING_NONE;
+    int flaskSlot=-1,weaponSlot=-1,storageChampion=-1,emptyBox=-1;unsigned short flask=THING_NONE;
     for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++) {
         unsigned short t=s->world.party.champions[2].inventory[slot];
         if(t!=THING_NONE&&THING_GET_TYPE(t)==THING_TYPE_POTION&&
@@ -90,12 +97,24 @@ static int dm1cavern_brew_ready_vi(M11_GameViewState *s,unsigned char *fb)
     if(s->world.things->potions[THING_GET_INDEX(flask)].type==14)return 1;
     if(s->world.party.champions[1].mana.current<4)return 1;
     unsigned short katana=s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND];
-    for(int slot=CHAMPION_SLOT_BACKPACK_1;slot<=CHAMPION_SLOT_BACKPACK_17;slot++)if(slot!=CHAMPION_SLOT_HAND_LEFT&&slot!=CHAMPION_SLOT_HAND_RIGHT&&
-        s->world.party.champions[1].inventory[slot]==THING_NONE){weaponSlot=slot;break;}
-    CAVERN_REQUIRE(weaponSlot>=0&&dm1heal_open_inventory(s,fb,2)&&dm1heal_click_slot(s,fb,flaskSlot)&&
+    static const int storageOrder[3]={1,0,2};
+    for(int owner=0;owner<3&&storageChampion<0;owner++)for(int box=21;box<38;box++){
+        int candidateChampion=storageOrder[owner];
+        int candidateSlot=M11_GameView_GetV1ChampionSlotForInventorySourceSlotBox(box);
+        if(candidateSlot>=0&&candidateSlot<CHAMPION_SLOT_COUNT&&
+           !(candidateChampion==2&&candidateSlot==flaskSlot)&&
+           s->world.party.champions[candidateChampion].inventory[candidateSlot]==THING_NONE){
+            storageChampion=candidateChampion;weaponSlot=candidateSlot;emptyBox=box;break;
+        }
+    }
+    CAVERN_REQUIRE(storageChampion>=0&&weaponSlot>=0&&emptyBox>=0&&dm1heal_open_inventory(s,fb,2)&&dm1heal_click_slot(s,fb,flaskSlot)&&
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==flask&&dm1heal_open_inventory(s,fb,1)&&
         dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==katana&&
-        dm1heal_click_slot(s,fb,weaponSlot)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&dm1heal_close_inventory(s,fb,1),
+        dm1heal_open_inventory(s,fb,storageChampion)&&dm1heal_click_slot(s,fb,weaponSlot)&&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&
+        s->world.party.champions[storageChampion].inventory[weaponSlot]==katana&&
+        s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==flask&&
+        dm1cavern_owners(s,flask)==1&&dm1heal_close_inventory(s,fb,storageChampion),
         "ordinary inventory input equips the original empty flask and temporarily stows the genuine Katana");
     if(!s->spellPanelOpen)CAVERN_REQUIRE(dm1heal_click(s,fb,319,74),"open the real rune panel for a prepared healing dose");
     if(s->dm1SpellCasting.magicCasterIndex!=1)CAVERN_REQUIRE(dm1heal_click(s,fb,s->dm1SpellCasting.magicCasterIndex==0?281:248,43)&&
@@ -116,8 +135,9 @@ static int dm1cavern_brew_ready_vi(M11_GameViewState *s,unsigned char *fb)
         "real Vi power is bounded by learned Healing skill and owned mana, pays exact F0399 rune costs and transforms only the original flask");
     CAVERN_REQUIRE(dm1heal_open_inventory(s,fb,1)&&dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)&&
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==flask&&dm1heal_open_inventory(s,fb,2)&&dm1heal_click_slot(s,fb,flaskSlot)&&
-        s->world.party.champions[2].inventory[flaskSlot]==flask&&dm1heal_open_inventory(s,fb,1)&&dm1heal_click_slot(s,fb,weaponSlot)&&
-        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==katana&&dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)&&
+        s->world.party.champions[2].inventory[flaskSlot]==flask&&dm1heal_open_inventory(s,fb,storageChampion)&&
+        dm1heal_click_slot(s,fb,weaponSlot)&&DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==katana&&
+        dm1heal_open_inventory(s,fb,1)&&dm1heal_click_slot(s,fb,CHAMPION_SLOT_ACTION_HAND)&&
         s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==katana&&dm1heal_close_inventory(s,fb,1)&&
         key_owner_count(s,flask)==1&&key_owner_count(s,katana)==1,
         "actual prepared potion returns to WUUF while the original Katana and empty cursor return to ordinary combat");
@@ -245,13 +265,28 @@ static int dm1cavern_preserve_live_group(M11_GameViewState *s,int gi)
 }
 static int dm1cavern_disengage(M11_GameViewState *s,int gi,int x,int y,int d)
 {
-    CAVERN_REQUIRE(dm1central_walk_one(s,x,y,d,0),"continuation after ordinary disengage is currently source-passable");
+    /* A living guard can close every unoccupied route to the preferred
+     * firing position. In that case take a real collision-aware retreat
+     * step away from the live target, then let the outer combat loop replan. */
+    if(!dm1central_walk_one(s,x,y,d,0)) {
+        int beforeX=s->world.party.mapX,beforeY=s->world.party.mapY;
+        CAVERN_REQUIRE(dm1cavern_retreat(s,gi)&&dm1cavern_preserve_live_group(s,gi),
+            "when all unoccupied firing routes are closed, ordinary retreat preserves the actual living guard");
+        if(s->world.party.mapX==beforeX&&s->world.party.mapY==beforeY)
+            CAVERN_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1iron_party_alive(s)&&
+                dm1cavern_preserve_live_group(s,gi),
+                "when no safe step exists, one real native tick lets the live combat frontier change without retiring its guard");
+        return 1;
+    }
     /* A safe alternate route is a player decision to take a real step,
      * not a completed move. Otherwise the geometric frontier repeatedly
      * picks the same occupied shortcut without advancing input or time. */
-    CAVERN_REQUIRE(dm1cavern_wait_step_gate(s)&&dm1central_walk_one(s,x,y,d,1),
-        "ordinary disengage waits its actual movement gate and executes one collision-aware continuation input");
-    return dm1cavern_preserve_live_group(s,gi);
+    CAVERN_REQUIRE(dm1cavern_wait_step_gate(s),
+        "ordinary disengage waits its actual movement gate before replanning against live owners");
+    if(dm1central_walk_one(s,x,y,d,1))return dm1cavern_preserve_live_group(s,gi);
+    CAVERN_REQUIRE(dm1cavern_retreat(s,gi)&&dm1cavern_preserve_live_group(s,gi),
+        "a newly occupied disengage route falls back to actual retreat while preserving the living target");
+    return 1;
 }
 static int dm1cavern_regain_casting_distance(M11_GameViewState *s,int gi)
 {
@@ -311,6 +346,22 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
         "combat follows one genuinely owned living original or generated group");
     /* Count real retreat, replan and approach inputs as well as attacks. */
     for(int turn=0;turn<512&&g->health[0];turn++) {
+        /* User-authorized test cheat: refill only a still-living party at a
+         * complete combat-turn boundary. Never revive a champion or alter an
+         * in-flight attack, projectile, RNG draw, or creature receipt. */
+        int preserveNativeVi=!dm1heal_positive_hp_verified;
+        int readyVi=0;
+        for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++) {
+            unsigned short t=s->world.party.champions[2].inventory[slot];
+            readyVi|=t!=THING_NONE&&THING_GET_TYPE(t)==THING_TYPE_POTION&&
+                s->world.things->potions[THING_GET_INDEX(t)].type==14;
+        }
+        int injured=0;
+        for(int hero=0;hero<3;hero++)injured|=s->world.party.champions[hero].hp.current<
+            s->world.party.champions[hero].hp.maximum;
+        if(!(preserveNativeVi&&readyVi&&injured))
+            CAVERN_REQUIRE(dm1fd_apply_early_combat_assist_for_test(s,"Creature-Cavern-combat-turn"),
+                "optional test-only HP assistance applies only to the living party between complete combat turns");
         CAVERN_REQUIRE(dm1cavern_count_observed_deaths(s,gi,&observedCount,&deaths),"account real deaths since the previous combat observation");
         CAVERN_REQUIRE(dm1iron_party_alive(s),"all original champions survive genuine branch combat");
         CAVERN_REQUIRE(dm1cavern_watch_c14(s,"combat loop"),"native and typed projectile Next retain one actual lifetime");
@@ -595,8 +646,8 @@ static int dm1cavern_frontier_one(M11_GameViewState *s,unsigned char *fb,int gx,
         return dm1cavern_generator_entry(s);
     }
     int beforeX = s->world.party.mapX, beforeY = s->world.party.mapY;
-    if(dm1cavern_tactical_fast_commands)(void)dm1cavern_command(s,inputs[k]);
-    else (void)M11_GameView_HandleInput(s,inputs[k]);
+    int inputAccepted=dm1cavern_tactical_fast_commands?dm1cavern_command(s,inputs[k]):
+        M11_GameView_HandleInput(s,inputs[k])!=M11_GAME_INPUT_IGNORED;
     int reached = s->world.party.mapIndex == expected.newMapIndex &&
                   s->world.party.mapX == expected.newMapX && s->world.party.mapY == expected.newMapY &&
                   s->world.party.direction == expected.newDirection;
@@ -605,7 +656,8 @@ static int dm1cavern_frontier_one(M11_GameViewState *s,unsigned char *fb,int gx,
         s->lastDm1V1MovementPipelineResult.core.movementBlocked &&
         dm1central_group_on_square(s, expected.newMapX, expected.newMapY) == 1;
     if(!dm1cavern_tactical_fast_commands)for (int i = 0; i < 5; ++i) (void)M11_GameView_AdvanceIdleTick(s);
-    CAVERN_REQUIRE(reached || realNewBlocker,
+    if(!inputAccepted||(!reached&&!realNewBlocker))fprintf(stderr,"Cavern rejected edge k%d cmd%d accepted%d before%d,%d,d%d expected%d,%d,d%d after%d,%d,d%d gates%d/%d blocked%d groups%d\n",k,inputs[k],inputAccepted,beforeX,beforeY,s->world.party.direction,expected.newMapX,expected.newMapY,expected.newDirection,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->dm1V1MovementPipeline.disabledMovementTicks,s->dm1V1MovementPipeline.projectileDisabledMovementTicks,s->lastDm1V1MovementPipelineResult.core.movementBlocked,dm1cavern_group(s,expected.newMapX,expected.newMapY));
+    CAVERN_REQUIRE(inputAccepted && (reached || realNewBlocker),
                  "ordinary movement either reaches its pose or observes a real new creature blocker");
     /* A real blocked edge is not accepted as passage: the outer bounded
      * loop must read the new group owner and plan again. */

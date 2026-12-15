@@ -19,9 +19,11 @@
 static int dm1fd_place_native_six_plate_items(
     M11_GameViewState *s, unsigned char *fb, unsigned short outItems[6])
 {
-    static const unsigned short sourceItems[6] = {
-        0x2802u, 0x1827u, 0x287bu, 0x1810u, 0x1441u, 0x5455u
+    static const unsigned short sourceCandidates[] = {
+        0x2802u, 0x1827u, 0x287bu, 0x1810u, 0x1441u, 0x5455u,
+        0x6802u, 0x6405u, 0x688eu, 0x5827u, 0x687bu, 0x144au
     };
+    unsigned short sourceItems[6];
     static const int target[6][2] = {
         {18, 3}, {19, 3}, {20, 3},
         {18, 4}, {19, 4}, {20, 4}
@@ -31,6 +33,27 @@ static int dm1fd_place_native_six_plate_items(
         s->world.party.mapX != 16 || s->world.party.mapY != 3 ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE)
         return 0;
+
+    int selected = 0;
+    for (size_t candidate = 0;
+         candidate < sizeof(sourceCandidates) / sizeof(sourceCandidates[0]) &&
+             selected < 6; ++candidate) {
+        unsigned short item = sourceCandidates[candidate];
+        int onAnotherPlate = 0;
+        int px = -1, py = -1;
+        if (find_floor_thing(s, 8, item, &px, &py) &&
+            px >= 18 && px <= 20 && py >= 3 && py <= 4)
+            onAnotherPlate = 1;
+        int alreadySelected = 0;
+        for (int i = 0; i < selected; ++i)
+            alreadySelected |= (sourceItems[i] & 0x3fffu) == (item & 0x3fffu);
+        if (!alreadySelected && !onAnotherPlate &&
+            dm1cavern_owners(s, item) == 1 &&
+            dm1fd_inventory_has_thing(s, item))
+            sourceItems[selected++] = item;
+    }
+    DM1_NATIVE_PLATE_REQUIRE(s, selected == 6,
+        "six distinct original carried weights remain available for the native plates");
 
     for (int i = 0; i < 6; ++i) {
         const int x = target[i][0];

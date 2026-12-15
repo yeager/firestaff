@@ -18,7 +18,10 @@ static int dm1m5_protect_formation(M11_GameViewState *s,unsigned char *fb)
   M5D_REQUIRE(csb_v1_f0070_champion_formation_click_pc34(&projected,source,&receipt)&&receipt.picked_up&&csb_v1_f0070_champion_formation_click_pc34(&projected,target,&receipt)&&receipt.released,"source F0070 permits this vacant-cell protected formation step");
   int sx,sy,sw,sh,tx,ty,tw,th;M5D_REQUIRE(M11_GameView_GetV1ChampionIconZone(source,&sx,&sy,&sw,&sh)&&M11_GameView_GetV1ChampionIconZone(target,&tx,&ty,&tw,&th),"ordinary UI exposes actual formation source and target icons");
   M11_GameView_Draw(s,fb,320,200);uint32_t tick=s->world.gameTick,rng=s->world.masterRng.seed;
-  M5D_REQUIRE(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&M11_GameView_HandlePointerButton(s,sx+sw/2,sy+sh/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&s->dm1HeldChampionIconOrdinal!=0&&M11_GameView_HandlePointerMove(s,tx+tw/2,ty+th/2)!=M11_GAME_INPUT_IGNORED&&M11_GameView_HandlePointerButtonRelease(s,tx+tw/2,ty+th/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&s->dm1HeldChampionIconOrdinal==0,"ordinary pointer drag applies the actual protective F0070 transfer");
+  M5D_REQUIRE(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE,"the real leader cursor is empty before the F0070 source pickup");
+  (void)M11_GameView_HandlePointerMove(s,sx+sw/2,sy+sh/2);
+  for(int q=0;q<64&&s->dm1V1MovementPipeline.commandQueue.count;q++)(void)M11_GameView_PollDm1SourceCommands(s);
+  M5D_REQUIRE(!s->dm1V1MovementPipeline.commandQueue.count&&M11_GameView_HandlePointerButton(s,sx+sw/2,sy+sh/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&s->dm1HeldChampionIconOrdinal!=0&&M11_GameView_HandlePointerMove(s,tx+tw/2,ty+th/2)!=M11_GAME_INPUT_IGNORED&&M11_GameView_HandlePointerButtonRelease(s,tx+tw/2,ty+th/2,M11_DM1_MOUSE_MASK_LEFT)!=M11_GAME_INPUT_IGNORED&&s->dm1HeldChampionIconOrdinal==0,"ordinary pointer drag applies the actual protective F0070 transfer");
   for(int h=0;h<3;h++)M5D_REQUIRE(s->world.party.champions[h].cell==projected.cell[h]&&s->world.party.champions[h].direction==projected.direction[h],"native formation matches independent F0070 prediction");
   M5D_REQUIRE(s->world.gameTick==tick&&s->world.masterRng.seed==rng,"the real protective formation preserves dungeon time and RNG");(void)M11_GameView_HandlePointerMove(s,225,32);
  }
@@ -138,6 +141,7 @@ static int dm1m5_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d)
 static int dm1_pc34_map5_descend_real(M11_GameViewState *s,unsigned char *fb)
 {
  M5D_REQUIRE(pose(s,5,17,6,0)&&dm1wt_poison(s),"resume the natural Corn endpoint with source state unchanged");
+ M5D_REQUIRE(dm1sg_settle_at(s,fb,17,6,0),"the actual Solid puzzle's queued movement resolves at the Corn checkpoint before inventory input");
  M5D_REQUIRE(dm1m5_protect_formation(s,fb),"real F0070 formation moves WUUF to the rear before the exposed corridor");
  const struct DungeonMapDesc_Compat *map=&s->world.dungeon->maps[5];int stairX=-1,stairY=-1,ax=-1,ay=-1,ad=-1,best=INT_MAX;
  static const int dx[4]={0,1,0,-1},dy[4]={-1,0,1,0};
