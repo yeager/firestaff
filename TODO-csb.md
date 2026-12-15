@@ -1,5 +1,16 @@
 # Off-party group event replay
 
+## Atari ST dead champion status boxes (2026-12-15)
+
+ReDMCSB `CHAMDRAW.C:F0292` copies C008 over the status box, prints the
+name in C13, and skips the live statistics pass after death. The Atari M11
+renderer now uses the original C008 pixels and keeps the live bars off that
+box. It also uses the selected inventory champion for the inventory name.
+The real Atari MINI.DAT HUD test checks all 67 by 29 status pixels against
+decoded C008 and the original font after a controlled health change. The
+test restores health before continuing. Full same-pose Hatari comparison
+remains open.
+
 ## Atari ST title and `PRISON / RESUME` menu parity (2026-12-14)
 
 A private Hatari run with TOS 1.62 and the authenticated Atari ST 2.1 English

@@ -157,6 +157,48 @@ static int check_atari_st_inventory_champion_identity(
     return right > 51;
 }
 
+/* F0292 draws the complete C008 surface for a dead champion, then prints
+ * the name in C13. Compare the source pixels as well as the name overlay. */
+static int check_atari_st_dead_status(const char *graphics_path,
+                                      const M11_GameViewState *view,
+                                      const unsigned char *framebuffer,
+                                      int index)
+{
+    unsigned char *graphic = NULL;
+    unsigned char expected[320 * 200];
+    CSB_V1_StartupGraphicDecodeReceipt_PC34 receipt = {0};
+    char name[CHAMPION_NAME_LENGTH + 1];
+    int width = 0, height = 0;
+    if (!graphics_path || !view || !framebuffer || index < 0 || index >= 4 ||
+        index >= view->world.party.championCount ||
+        !csb_v1_boot_decode_atari_st_graphics_dat_asset_pc34(
+            graphics_path, 8u, &graphic, &width, &height, &receipt) ||
+        !receipt.valid || !graphic || width < 67 || height < 29) {
+        fprintf(stderr, "C008 decode valid=%d size=%dx%d\n", receipt.valid, width, height);
+        free(graphic);
+        return 0;
+    }
+    memcpy(expected, framebuffer, sizeof(expected));
+    for (int row = 0; row < 29; ++row)
+        memcpy(expected + row * 320 + index * 69, graphic + row * width, 67);
+    free(graphic);
+    format_hud_name(view->world.party.champions[index].name, name);
+    for (int row = 0; row < 7; ++row)
+        memset(expected + row * 320 + index * 69, 1, 43);
+    M11_Font_DrawString(&view->originalFont, expected, 320, 200,
+                        index * 69 + 1, 1, name, 13, 1, 1);
+    for (int row = 0; row < 29; ++row)
+        for (int col = 0; col < 67; ++col) {
+            int offset = row * 320 + index * 69 + col;
+            if (expected[offset] != framebuffer[offset]) {
+                fprintf(stderr, "C008 mismatch index%d at%d,%d expected%u actual%u\n",
+                        index, col, row, expected[offset], framebuffer[offset]);
+                return 0;
+            }
+        }
+    return 1;
+}
+
 static int check_atari_st_inventory_champion_portrait(
     const char *graphics_path, const M11_GameViewState *view,
     const unsigned char *framebuffer)
@@ -775,6 +817,19 @@ int main(void)
         CHECK(check_atari_st_champion_status_name(&view, framebuffer, 0) &&
                   check_atari_st_champion_status_name(&view, framebuffer, 1),
               "stock CSBWin resume draws both live F0292 C232 champion names");
+        if (profile) {
+            /* Exercise the source-owned death display without changing the
+             * original save or the subsequent live runtime route. */
+            CSB_V1_BootProfile *mutable_profile = (CSB_V1_BootProfile *)profile;
+            int health = mutable_profile->runtime.party_state.Champions[1].CurrentHealth;
+            mutable_profile->runtime.party_state.Champions[1].CurrentHealth = 0;
+            memset(framebuffer, 0, sizeof(framebuffer));
+            M11_GameView_Draw(&view, framebuffer, 320, 200);
+            CHECK(check_atari_st_dead_status(profile->graphics_path, &view,
+                                              framebuffer, 1),
+                  "Atari F0292 draws the complete C008 dead box and C13 name without live bars");
+            mutable_profile->runtime.party_state.Champions[1].CurrentHealth = health;
+        }
         /* COMMAND.C F0361/F0380 routes a turn through the CSB GAMEBLOCK,
          * not the generic DM1 world mirror.  A right turn is safe to prove
          * against the stock save: it mutates only the live party direction
@@ -1160,6 +1215,17 @@ int main(void)
                   "real Atari MINI.DAT frame preserves static C232 HUD material outside live C028 icons");
             CHECK(check_atari_st_champion_status_name(&view, framebuffer, 0),
                   "real Atari MINI.DAT draws HALK's live F0292 C232 name row");
+            if (profile && profile->runtime.party_state.ChampionCount > 0) {
+                CSB_V1_BootProfile *mutable_profile = (CSB_V1_BootProfile *)profile;
+                int health = mutable_profile->runtime.party_state.Champions[0].CurrentHealth;
+                mutable_profile->runtime.party_state.Champions[0].CurrentHealth = 0;
+                memset(framebuffer, 0, sizeof(framebuffer));
+                M11_GameView_Draw(&view, framebuffer, 320, 200);
+                CHECK(check_atari_st_dead_status(profile->graphics_path, &view,
+                                                  framebuffer, 0),
+                      "real Atari F0292 draws the C008 dead box and C13 name without live bars");
+                mutable_profile->runtime.party_state.Champions[0].CurrentHealth = health;
+            }
             CHECK(check_atari_st_runtime_palette(profile->graphics_path, profile),
                   "real Atari dungeon frame installs the F0337 C232 light palette");
             CHECK(M11_GameView_HandleInput(

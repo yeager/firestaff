@@ -5973,13 +5973,25 @@ static int m11_csb_draw_atari_st_champion_identity(
         const struct ChampionState_Compat *champion =
             &state->world.party.champions[index];
         char name[CHAMPION_NAME_TEXT_CAPACITY];
-        const uint8_t color = index == state->world.party.activeChampionIndex
-            ? 9u : 13u;
+        const uint8_t color = champion->hp.current == 0u ? 13u :
+            (index == state->world.party.activeChampionIndex ? 9u : 13u);
 
-        if (!champion->present || champion->hp.current == 0u) continue;
+        if (!champion->present) continue;
         m11_format_champion_name(champion->name, name, sizeof(name));
-        if (state->inventoryPanelActive &&
-            index == state->world.party.activeChampionIndex) {
+        if (champion->hp.current == 0u) {
+            const M11_AssetSlot *dead_box = M11_AssetLoader_Load(
+                (M11_AssetLoader *)&state->assetLoader, 8u);
+            /* CHAMDRAW.C F0292 copies C008 opaquely before printing the
+             * dead champion's name. The bar pass must leave it intact. */
+            if (!dead_box || !dead_box->loaded || !dead_box->pixels ||
+                dead_box->width < 67u || dead_box->height < 29u) continue;
+            M11_AssetLoader_BlitRegion(dead_box, 0, 0, 67, 29, pixels, 320, 200,
+                                       index * 69, 0, -1);
+        }
+        /* F0292 prints a dead champion's name on the status box even when
+         * that champion was the selected inventory owner. */
+        if (champion->hp.current != 0u && state->inventoryPanelActive &&
+            index == m11_inventory_champion_index(state)) {
             char title[CHAMPION_TITLE_TEXT_CAPACITY];
             int title_x;
 
@@ -6094,7 +6106,7 @@ static int m11_csb_present_atari_st_runtime_hud(
         const struct ChampionState_Compat *champion =
             &state->world.party.champions[y];
         champion_bars[y].present = champion->present;
-        champion_bars[y].statistics_enabled = champion->present;
+        champion_bars[y].statistics_enabled = champion->present && champion->hp.current != 0u;
         champion_bars[y].current[0] = champion->hp.current;
         champion_bars[y].maximum[0] = champion->hp.maximum;
         /* ReDMCSB CHAMDRAW.C F0287 writes heights in executable order:
@@ -9613,7 +9625,7 @@ static int m11_csb_present_atari_st_runtime_champion_panel(
         const struct ChampionState_Compat *champion =
             &party_state->world.party.champions[index];
         champion_bars[index].present = champion->present;
-        champion_bars[index].statistics_enabled = champion->present;
+        champion_bars[index].statistics_enabled = champion->present && champion->hp.current != 0u;
         champion_bars[index].current[0] = champion->hp.current;
         champion_bars[index].maximum[0] = champion->hp.maximum;
         champion_bars[index].current[1] = champion->stamina.current;
