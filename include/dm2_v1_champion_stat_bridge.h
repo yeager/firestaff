@@ -41,6 +41,10 @@ typedef struct {
     uint8_t hp_pct;
     uint8_t stamina_pct;
     uint8_t mana_pct;
+    /* Source DM2_SCALE_RECT uses a 10000-unit scale. */
+    uint16_t hp_scale;
+    uint16_t stamina_scale;
+    uint16_t mana_scale;
     int16_t hp_bar_color;
     int16_t stamina_bar_color;
     int16_t mana_bar_color;

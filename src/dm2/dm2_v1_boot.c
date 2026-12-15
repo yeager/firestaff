@@ -8850,11 +8850,14 @@ int dm2_v1_boot_gdat_hud_m11_command_plan(
                 source_portraits[slot].y < 0 ||
                 source_portraits[slot].w <= 0 ||
                 source_portraits[slot].h <= 0) return 0;
-            portrait_destinations[slot] = (DM2_V1_ViewportRect){
-                source_portraits[slot].x / 2,
-                source_portraits[slot].y / 2,
-                source_portraits[slot].w / 2,
-                source_portraits[slot].h / 2 };
+            portrait_destinations[slot] = (DM2_V1_ViewportRect){0};
+            if (slot < party->champion_count && party->champions[slot].occupied) {
+                DM2_V1_InterfaceRect rect;
+                if (!dm2_v1_boot_hud_portrait_rect(profile, slot,
+                        party->champions[slot].portrait_index, &rect)) return 0;
+                portrait_destinations[slot] = (DM2_V1_ViewportRect){
+                    rect.x, rect.y, rect.w, rect.h };
+            }
             if (!dm2_v1_boot_query_expanded_rect_receipt(
                     profile, (uint16_t)(0xa1u + slot), &pane_receipt) ||
                 !pane_receipt.valid || !pane_receipt.raw4_hash ||
@@ -9151,11 +9154,17 @@ int dm2_v1_boot_gdat_hud_m11_command_plan(
             dm2_v1_gdat_hud_m11_command_plan_free(out_plan);
             return 0;
         }
-        /* SKProject _098d_1208 uses the 640-wide dt04 coordinates; M11 is
-         * its matching 320-wide indexed surface. */
-        portrait_destinations[slot] = (DM2_V1_ViewportRect){
-            source_portraits[slot].x / 2, source_portraits[slot].y / 2,
-            source_portraits[slot].w / 2, source_portraits[slot].h / 2 };
+        portrait_destinations[slot] = (DM2_V1_ViewportRect){0};
+        if (slot < party->champion_count && party->champions[slot].occupied) {
+            DM2_V1_InterfaceRect rect;
+            if (!dm2_v1_boot_hud_portrait_rect(profile, slot,
+                    party->champions[slot].portrait_index, &rect)) {
+                dm2_v1_gdat_hud_m11_command_plan_free(out_plan);
+                return 0;
+            }
+            portrait_destinations[slot] = (DM2_V1_ViewportRect){
+                rect.x, rect.y, rect.w, rect.h };
+        }
     }
     if (!dm2_v1_gdat_hud_m11_command_plan_bind_portrait_destinations(
             out_plan, party, portrait_destinations, table_hash)) return 0;
@@ -11449,6 +11458,31 @@ int dm2_v1_boot_interface_hud_layout(DM2_V1_BootProfile *profile,
     out_layout->valid = out_layout->portrait_valid_mask != 0u ||
         out_layout->name_valid_mask != 0u;
     return out_layout->valid;
+}
+
+/* SKWIN/SkWinCore.cpp:12866-12880 DRAW_CHAMPION_PICTURE passes the
+ * decoded image dimensions to QUERY_BLIT_RECT (see 6901-6926).
+ * RAW4 positions are already in screen pixels after that query. */
+int dm2_v1_boot_hud_portrait_rect(
+    const DM2_V1_BootProfile *profile, int slot, int hero_type,
+    DM2_V1_InterfaceRect *out_rect)
+{
+    DM2_V1_GdatImageMetadata metadata;
+    const DM2_V1_AssetLoader *loader;
+    int16_t source_x = 0, source_y = 0;
+    if (out_rect) memset(out_rect, 0, sizeof(*out_rect));
+    if (!out_rect || slot < 0 || slot >= 4 || hero_type < 0 ||
+        hero_type > 255 || !(loader = dm2_v1_boot_asset_loader(profile)) ||
+        !dm2_v1_asset_load_image_metadata(loader, DM2_GDAT_CATEGORY_CHAMPIONS,
+                                           hero_type, 0, &metadata) ||
+        !dm2_v1_boot_query_blit_rect_details(profile, (uint16_t)(173 + slot),
+            metadata.width, metadata.height, out_rect, &source_x, &source_y))
+        return 0;
+    /* The current HUD bitmap path admits only complete, unclipped portraits. */
+    return source_x == 0 && source_y == 0 && out_rect->w == metadata.width &&
+        out_rect->h == metadata.height && out_rect->x >= 0 && out_rect->y >= 0 &&
+        out_rect->x + out_rect->w <= DM2_VP_WIDTH &&
+        out_rect->y + out_rect->h <= DM2_VP_HEIGHT;
 }
 
 int dm2_v1_boot_interface_hud_portrait_destinations(

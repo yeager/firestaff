@@ -1051,6 +1051,8 @@ typedef struct {
     uint8_t hp_pct;
     uint8_t stamina_pct;
     uint8_t mana_pct;
+    uint16_t stat_scale[3];
+    int stat_scale_source_bound;
     /* Source-owned default from SkWinCore::INIT, not a resource-specific
      * Firestaff color choice. */
     uint8_t stat_bar_color;

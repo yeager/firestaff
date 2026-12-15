@@ -3790,3 +3790,16 @@ does not prove physical mouse input, other drawable scales or every game's
 pointer path. Mega CD autodiscovery and a Mega CD CLI route remain
 unsupported; its authentic CUE/BIN loader receipts do not establish launch
 support.
+
+2026-12-15 visual verification follow-up
+
+- Verify portrait and name placement against SKProject's `DRAW_ICON_PICT_ENTRY`
+  and `DRAW_NAME_STR` across all supported editions. The Amiga source-dimension
+  and name geometry checks pass; physical display comparisons remain open.
+- Compare startup, menu, viewport and HUD frames for each supported edition
+  against SKProject and original-media captures. Verify outdoor HUD and input
+  ownership separately. Scripted DOS arrival and the Amiga stat-bar regression
+  cover only the tested paths.
+- Continue gameplay and campaign verification using the DMWeb DM2 maps and
+  walkthroughs and Greatstone's map, FTL and PAK format references. Both sites
+  are accessed over HTTP. Full DM2 completion remains unverified.

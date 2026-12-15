@@ -2610,6 +2610,10 @@ int dm2_v1_boot_interface_hud_layout(
 /* Decodes only the four DRAW_CHAMPION_PICTURE destination rectangles. This
  * smaller receipt remains usable when unrelated HUD status rows are not yet
  * admitted by the broader layout decoder. */
+int dm2_v1_boot_hud_portrait_rect(
+    const DM2_V1_BootProfile *profile, int slot, int hero_type,
+    DM2_V1_InterfaceRect *out_rect);
+
 int dm2_v1_boot_interface_hud_portrait_destinations(
     DM2_V1_BootProfile *profile,
     DM2_V1_InterfaceRect out_portraits[DM2_V1_INTERFACE_HUD_CHAMPION_COUNT],

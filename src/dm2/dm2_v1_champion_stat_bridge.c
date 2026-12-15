@@ -3,12 +3,14 @@
 
 #include <string.h>
 
-static uint8_t compute_bar_pct(int32_t cur, uint32_t max)
+/* SKWINSPX/src/v5/skguidrw.cpp:198-225 scales the source rectangle
+ * using 10000 units. Keep this precision through the HUD handoff. */
+static uint16_t compute_bar_scale(int32_t cur, uint32_t max)
 {
     if (max == 0u) return 0;
     if (cur <= 0) return 0;
-    if ((uint32_t)cur >= max) return 100;
-    return (uint8_t)(((uint32_t)cur * 100u) / max);
+    if ((uint32_t)cur >= max) return 10000;
+    return (uint16_t)(((uint64_t)(uint32_t)cur * 10000u) / max);
 }
 
 int dm2_v1_champion_stat_bridge_compute(
@@ -42,13 +44,16 @@ int dm2_v1_champion_stat_bridge_compute(
             continue;
         }
 
-        c->hp_pct = compute_bar_pct(in->cur_hp, in->max_hp);
-        c->stamina_pct = compute_bar_pct(in->cur_stamina, in->max_stamina);
+        c->hp_scale = compute_bar_scale(in->cur_hp, in->max_hp);
+        c->stamina_scale = compute_bar_scale(in->cur_stamina, in->max_stamina);
 
         uint16_t effective_max_mp = in->max_mp;
         if (in->cur_mp > effective_max_mp)
             effective_max_mp = in->cur_mp;
-        c->mana_pct = compute_bar_pct(in->cur_mp, effective_max_mp);
+        c->mana_scale = compute_bar_scale(in->cur_mp, effective_max_mp);
+        c->hp_pct = (uint8_t)(c->hp_scale / 100u);
+        c->stamina_pct = (uint8_t)(c->stamina_scale / 100u);
+        c->mana_pct = (uint8_t)(c->mana_scale / 100u);
 
         /* SK project SkWinCore.cpp QUERY_3STAT_BAR_COLOR resolves its
          * fallback through the active source palette.  This bridge has no

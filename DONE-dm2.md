@@ -1195,3 +1195,17 @@ Reviewed 2026-08-29. Completed work only.
   horizontal fallback bars retain width scaling. The focused HUD render gate
   passes both geometries. Per-platform original-media visual verification
   remains open in `TODO-dm2.md`.
+- 2026-12-15: Preserve the original 10,000-unit champion stat ratios through
+  the HUD and resolve status-bar rectangles through the mounted RAW4 table.
+  The focused bridge test and the Amiga original-media half-health rendering
+  check passed. A scripted DOS runtime capture also reached the dungeon.
+  This verifies the status-bar route and launch sample, with full visual and
+  campaign parity still open.
+  References include SKProject `skguidrw.cpp:168-235` and `skxrect.cpp:493-525`,
+  [DMWeb maps](http://dmweb.free.fr/games/dungeon-master-ii/solutions/), and
+  [Greatstone's map format](http://greatstone.free.fr/dm/d_mapfile.html).
+
+- 2026-12-15: Resolve champion portraits from decoded image dimensions and
+  RAW4 anchors, and draw champion names with the source six-pixel advance and
+  shadow. The Amiga original-media regression checks portrait dimensions and
+  name placement using a controlled font. Full platform visual parity remains open.

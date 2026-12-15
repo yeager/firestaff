@@ -1297,6 +1297,59 @@ static DM2_V1_ViewportRect dm2_v1_hud_bar_fill(
     return fill;
 }
 
+/* SKWINSPX/src/v5/skguidrw.cpp:198-225 calls DM2_SCALE_RECT with
+ * width 10000 and the stat ratio as height. skxrect.cpp:493-525
+ * anchors the resulting rectangle through the original RAW4 graph. */
+static int dm2_v1_hud_stat_fill(
+    const DM2_V1_ViewportState *s, int slot, int stat,
+    DM2_V1_ViewportRect *bar, uint8_t pct,
+    DM2_V1_ViewportRect *out)
+{
+    const DM2_V1_HudChampionState *hero;
+    const DM2_V1_InterfaceRect *source;
+    DM2_V1_InterfaceRect full, scaled;
+    int height;
+    uint16_t scale;
+
+    if (!s || !bar || !out || slot < 0 ||
+        slot >= DM2_V1_HUD_CHAMPION_SLOT_COUNT || stat < 0 || stat >= 3)
+        return 0;
+    hero = &s->hud_party.champions[slot];
+    if (!hero->stat_scale_source_bound || !s->asset_profile) {
+        *out = dm2_v1_hud_bar_fill(bar, pct);
+        return 1;
+    }
+    memset(out, 0, sizeof(*out));
+    scale = hero->stat_scale[stat];
+    if (scale > 10000u || !s->gdat_interface_hud_layout ||
+        !(s->gdat_interface_hud_layout->status_valid_mask[slot] & (1u << stat)))
+        return 0;
+    source = &s->gdat_interface_hud_layout->status[slot][stat];
+    height = (int)((uint32_t)source->h * scale / 10000u);
+    if (source->w <= 0 || source->h <= 0 || !s->asset_profile ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            (const DM2_V1_BootProfile *)s->asset_profile,
+            (uint16_t)(193 + slot + stat * 4), source->w, source->h, &full))
+        return 0;
+    /* QUERY_BLIT_RECT already returns screen coordinates. The expanded
+     * table's anchor coordinates cannot simply be halved for scaled bars. */
+    *bar = (DM2_V1_ViewportRect){full.x, full.y, full.w, full.h};
+    if (bar->x < 0 || bar->y < 0 || bar->w <= 0 || bar->h <= 0 ||
+        bar->x + bar->w > DM2_VP_WIDTH ||
+        bar->y + bar->h > DM2_VP_HEIGHT) return 0;
+    if (scale == 0u) return 1;
+    if (height == 0) height = 1;
+    if (
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            (const DM2_V1_BootProfile *)s->asset_profile,
+            (uint16_t)(193 + slot + stat * 4), source->w, height, &scaled))
+        return 0;
+    *out = (DM2_V1_ViewportRect){scaled.x, scaled.y, scaled.w, scaled.h};
+    return out->x >= bar->x && out->y >= bar->y &&
+        out->x + out->w <= bar->x + bar->w &&
+        out->y + out->h <= bar->y + bar->h;
+}
+
 int dm2_v1_viewport_build_hud_chrome_plan_for_party(
     int is_outdoor,
     const DM2_V1_HudPartyState *party,
@@ -9419,6 +9472,47 @@ static int dm2_v1_render_hud_source_font(
     return glyph_count + skip_glyphs > 0;
 }
 
+/* SKWIN/SkWinCore.cpp:7948-7984, 7910-7946 and 33297-33405.
+ * QUERY_STR_METRICS uses a six-pixel advance and QUERY_FONT expands
+ * each row into six pixels. DRAW_STRONG_TEXT adds two shadow passes. */
+static int dm2_v1_render_hud_champion_name(
+    DM2_V1_ViewportState *s, int slot, const char *name)
+{
+    DM2_V1_InterfaceRect rect;
+    size_t length = 0;
+    if (!s || !name || slot < 0 || slot >= 4) return 0;
+    while (length < DM2_V1_HUD_CHAMPION_NAME_MAX && name[length]) {
+        if ((unsigned char)name[length] >= 128u) return 1;
+        ++length;
+    }
+    if (!length) return 1;
+    if (!s->asset_profile || !s->gdat_interface_font_rows || !s->gdat_interface_font_hash ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(
+            (const DM2_V1_BootProfile *)s->asset_profile, (uint16_t)(165 + slot),
+            (int)length * 6 - 1, 5, &rect)) return 0;
+    for (int pass = 0; pass < 3; ++pass) {
+        int dx = pass == 1, dy = pass < 2;
+        uint8_t color = dm2_v1_hud_text_palette_color(
+            s, pass < 2 ? DM2_COL_BLACK : DM2_COL_WHITE);
+        for (size_t glyph = 0; glyph < length; ++glyph) {
+            for (int row = 0; row < 6; ++row) {
+                uint8_t bits = s->gdat_interface_font_rows[
+                    row * 128 + (unsigned char)name[glyph]];
+                for (int col = 0; col < 5; ++col) {
+                    if (bits & (0x10u >> col)) {
+                        DM2_V1_ViewportRect pixel = {
+                            rect.x + (int)glyph * 6 + col + dx,
+                            rect.y + row + dy, 1, 1 };
+                        dm2_v1_fill_rect(s, &pixel, color);
+                    }
+                }
+            }
+        }
+    }
+    s->gdat_interface_font_consumed_count += (int)length;
+    return 1;
+}
+
 static const DM2_V1_GdatHudM11Command *dm2_v1_hud_plan_command(
     DM2_V1_ViewportState *s, int gdat_index,
     const DM2_V1_ViewportRect *rect, int kind)
@@ -9958,7 +10052,8 @@ static int dm2_v1_render_fmtowns_status_bars(DM2_V1_ViewportState *s)
                 source_bar->w / 2, source_bar->h / 2
             };
             if (bar.w <= 0 || bar.h <= 0) continue;
-            fill = dm2_v1_hud_bar_fill(&bar, percentages[stat]);
+            if (!dm2_v1_hud_stat_fill(s, slot, stat, &bar,
+                                      percentages[stat], &fill)) return 0;
             dm2_v1_fill_rect(s, &bar,
                 dm2_v1_hud_palette_color(s, DM2_COL_BLACK));
             if (fill.w > 0 && fill.h > 0) {
@@ -11179,9 +11274,22 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
         for (int slot = 0; slot < plan.champion_slot_count; ++slot) {
             const DM2_V1_InterfaceHudLayout *layout = s->gdat_interface_hud_layout;
             DM2_V1_HudChampionSlotRender *champ = &plan.champion_slots[slot];
-            champ->portrait_rect = (DM2_V1_ViewportRect){
-                layout->portrait[slot].x / 2, layout->portrait[slot].y / 2,
-                layout->portrait[slot].w / 2, layout->portrait[slot].h / 2 };
+            if (s->hud_party.champions[slot].occupied && s->asset_profile) {
+                DM2_V1_InterfaceRect portrait;
+                if (!dm2_v1_boot_hud_portrait_rect(
+                        (const DM2_V1_BootProfile *)s->asset_profile, slot,
+                        s->hud_party.champions[slot].portrait_index, &portrait)) {
+                    dm2_v1_block_source_material(
+                        s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_PORTRAIT);
+                    return;
+                }
+                champ->portrait_rect = (DM2_V1_ViewportRect){
+                    portrait.x, portrait.y, portrait.w, portrait.h };
+            } else {
+                champ->portrait_rect = (DM2_V1_ViewportRect){
+                    layout->portrait[slot].x / 2, layout->portrait[slot].y / 2,
+                    layout->portrait[slot].w / 2, layout->portrait[slot].h / 2 };
+            }
             champ->name_marker_rect = (DM2_V1_ViewportRect){
                 layout->name[slot].x / 2, layout->name[slot].y / 2,
                 layout->name[slot].w / 2, layout->name[slot].h / 2 };
@@ -11194,9 +11302,17 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
             champ->mana_bar_rect = (DM2_V1_ViewportRect){
                 layout->status[slot][2].x / 2, layout->status[slot][2].y / 2,
                 layout->status[slot][2].w / 2, layout->status[slot][2].h / 2 };
-            champ->hp_fill_rect = dm2_v1_hud_bar_fill(&champ->hp_bar_rect, champ->hp_pct);
-            champ->stamina_fill_rect = dm2_v1_hud_bar_fill(&champ->stamina_bar_rect, champ->stamina_pct);
-            champ->mana_fill_rect = dm2_v1_hud_bar_fill(&champ->mana_bar_rect, champ->mana_pct);
+            if (s->hud_party.champions[slot].occupied &&
+                (!dm2_v1_hud_stat_fill(s, slot, 0, &champ->hp_bar_rect,
+                     champ->hp_pct, &champ->hp_fill_rect) ||
+                 !dm2_v1_hud_stat_fill(s, slot, 1, &champ->stamina_bar_rect,
+                     champ->stamina_pct, &champ->stamina_fill_rect) ||
+                 !dm2_v1_hud_stat_fill(s, slot, 2, &champ->mana_bar_rect,
+                     champ->mana_pct, &champ->mana_fill_rect))) {
+                dm2_v1_block_source_material(
+                    s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+                return;
+            }
         }
     }
 
@@ -11336,10 +11452,13 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                     dm2_v1_block_source_material(
                         s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_PORTRAIT);
                 }
-                if (!dm2_v1_render_hud_source_font(
-                        s, &plan.champion_slots[slot].name_marker_rect,
-                        plan.champion_slots[slot].name,
-                        DM2_COL_WHITE, DM2_COL_BLACK, 0)) {
+                if (!(s->asset_profile
+                    ? dm2_v1_render_hud_champion_name(
+                          s, slot, plan.champion_slots[slot].name)
+                    : dm2_v1_render_hud_source_font(
+                          s, &plan.champion_slots[slot].name_marker_rect,
+                          plan.champion_slots[slot].name,
+                          DM2_COL_WHITE, DM2_COL_BLACK, 0))) {
                     dm2_v1_block_source_material(
                         s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
                 }

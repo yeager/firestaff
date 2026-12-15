@@ -36,6 +36,21 @@ static void test_partial_health(void)
     assert(r.champions[0].mana_pct == 25);
 }
 
+static void test_source_scale_precision(void)
+{
+    DM2_V1_ChampionStatInput in = {
+        .cur_hp = 1, .max_hp = 200,
+        .cur_stamina = 79, .max_stamina = 100,
+        .cur_mp = 1, .max_mp = 3
+    };
+    DM2_V1_ChampionStatBridgeReceipt r;
+    assert(dm2_v1_champion_stat_bridge_compute(&in, NULL, 1, 9, &r));
+    assert(r.champions[0].hp_scale == 50);
+    assert(r.champions[0].stamina_scale == 7900);
+    assert(r.champions[0].mana_scale == 3333);
+    assert(r.champions[0].hp_pct == 0);
+}
+
 static void test_dead_hero(void)
 {
     DM2_V1_ChampionStatInput in = {
@@ -153,6 +168,7 @@ int main(void)
 {
     test_single_hero_full_health();
     test_partial_health();
+    test_source_scale_precision();
     test_dead_hero();
     test_mana_exceeds_max();
     test_unsigned_source_stat_words();

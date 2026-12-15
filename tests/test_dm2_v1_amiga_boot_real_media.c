@@ -281,6 +281,58 @@ int main(void)
                hud_layout.status_valid_mask[3] == 0x07u,
            "the authentic Amiga RAW4 table supplies all four HUD slot layouts");
 
+    {
+        DM2_V1_ViewportState viewport;
+        DM2_V1_HudPartyState party;
+        DM2_V1_InterfaceRect full = {0}, half = {0}, portrait = {0}, name = {0};
+        uint8_t framebuffer[DM2_VP_WIDTH * DM2_VP_HEIGHT] = {0};
+        uint8_t palette[16];
+        static const uint8_t font[6 * 128] = { ['A'] = 0x10 };
+        for (int i = 0; i < 16; ++i) palette[i] = (uint8_t)i;
+        memset(&party, 0, sizeof(party));
+        party.champion_count = 1;
+        party.champions[0].occupied = 1;
+        party.champions[0].portrait_type_source_bound = 1;
+        strcpy(party.champions[0].name, "A");
+        party.champions[0].state_source_bound = 1;
+        party.champions[0].stat_bar_color_source_bound = 1;
+        party.champions[0].stat_bar_color = 7;
+        party.champions[0].stat_scale_source_bound = 1;
+        party.champions[0].stat_scale[0] = 5000;
+        dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+        viewport.asset_profile = &profile;
+        dm2_v1_viewport_set_hud_party(&viewport, &party);
+        dm2_v1_viewport_set_gdat_interface_hud_layout(&viewport, &hud_layout);
+        dm2_v1_viewport_set_gdat_interface_palette(&viewport, 1, 1u, palette);
+        dm2_v1_viewport_set_gdat_interface_font(&viewport, font, 1u);
+        expect(dm2_v1_boot_hud_portrait_rect(&profile, 0, 0, &portrait) &&
+                   portrait.w == 32 && portrait.h == 29,
+               "Amiga portrait uses its original decoded dimensions");
+        expect(dm2_v1_boot_query_blit_rect_for_dimensions(
+                   &profile, 165u, 5, 5, &name),
+               "Amiga champion name resolves through QUERY_BLIT_RECT");
+        expect(dm2_v1_boot_query_blit_rect_for_dimensions(
+                   &profile, 193u, hud_layout.status[0][0].w,
+                   hud_layout.status[0][0].h, &full) &&
+               dm2_v1_boot_query_blit_rect_for_dimensions(
+                   &profile, 193u, hud_layout.status[0][0].w,
+                   hud_layout.status[0][0].h / 2, &half),
+               "Amiga status bars resolve through source QUERY_BLIT_RECT");
+        dm2_v1_render_ui_chrome(&viewport);
+        expect(name.x >= 0 && name.y >= 0 && name.x < DM2_VP_WIDTH &&
+                   name.y < DM2_VP_HEIGHT &&
+                   framebuffer[name.y * DM2_VP_WIDTH + name.x] == 15,
+               "champion name uses the source six-pixel font geometry");
+        expect(full.w > 0 && full.h > 0 && half.w > 0 && half.h > 0 &&
+               full.x >= 0 && full.y >= 0 && full.x + full.w <= DM2_VP_WIDTH &&
+               full.y + full.h <= DM2_VP_HEIGHT &&
+               half.x >= 0 && half.y >= 0 && half.x < DM2_VP_WIDTH &&
+               half.y < DM2_VP_HEIGHT &&
+               framebuffer[half.y * DM2_VP_WIDTH + half.x] == 7 &&
+               framebuffer[full.y * DM2_VP_WIDTH + full.x] == 0,
+               "half health fills the source-anchored end of the status bar");
+    }
+
     memset(&interface_palette, 0, sizeof(interface_palette));
     expect(dm2_v1_boot_interface_palette(&profile, &interface_palette) &&
                interface_palette.hash != 0u,

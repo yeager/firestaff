@@ -15674,6 +15674,10 @@ static void dm2_runtime_populate_hud_party(const DM2_V1_RuntimeState *rt,
             dst->hp_pct = stat_receipt.champions[slot].hp_pct;
             dst->stamina_pct = stat_receipt.champions[slot].stamina_pct;
             dst->mana_pct = stat_receipt.champions[slot].mana_pct;
+            dst->stat_scale[0] = stat_receipt.champions[slot].hp_scale;
+            dst->stat_scale[1] = stat_receipt.champions[slot].stamina_scale;
+            dst->stat_scale[2] = stat_receipt.champions[slot].mana_scale;
+            dst->stat_scale_source_bound = 1;
             dst->state_source_bound = 1;
             if (!hud.towns_squad_route_valid) {
                 dst->portrait_index = raw[257];
