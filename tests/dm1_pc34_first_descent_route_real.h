@@ -151,7 +151,10 @@ static int dm1stairs_mummies(M11_GameViewState *s,unsigned char *fb,int index,in
                 beforeY!=s->world.party.mapY||beforeDirection!=s->world.party.direction;
             continue;
         }
-        int caster=s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]?0:
+        /* Undertrained Fire casters can spend mana and time without producing
+         * a projectile. Use the equipped Katana in the normal-resource run. */
+        int caster=getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")?-1:
+            s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]?0:
             s->world.party.champions[2].mana.current>=13&&!s->actionDisabledTicks[2]?2:-1;
         if(caster>=0) {
             int beforeCount=g->count+1;

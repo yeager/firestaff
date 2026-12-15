@@ -31,3 +31,16 @@ At the moving-pit bridge it drops surplus equipment on safe floor to meet the
 native movement cadence. The test checks original object ownership and puzzle
 events along the route. Separate tests cover source behavior and regressions;
 this run alone does not cover every optional route, save state or display mode.
+
+## Normal-resource probe
+
+The normal-resource controller uses the equipped Katana in the first
+Mummy corridor. The casters there can lack the Fire skill required for
+reliable Fireballs, and paid failed casts consume time and mana.
+
+On 2026-12-15, running the full route with
+`FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` and all DM1 assistance flags unset
+passed the first descent and the map2 central chest and Matrix Gold gates.
+The run stopped in Creature Cavern at map2 (24,28), tick 11303, after
+CHANI died. The unassisted ending remains unverified. The next investigation
+is surviving the group18 encounter without relying on assisted HP.
