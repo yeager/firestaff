@@ -49415,7 +49415,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
     /* CSB retains COMMAND.C G0448's source hit zones even if the optional
      * DM1 chrome switch is off. Otherwise the same clicks would reach the
      * host focus-card shortcut above instead of C068..C073. */
-    if ((m11_v1_chrome_mode_enabled(state) ||
+    if (state->sourceKind != M11_GAME_SOURCE_DM2_BOOT &&
+        (m11_v1_chrome_mode_enabled(state) ||
          state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) &&
         !state->showDebugHUD) {
         int space = DM1_V1_MOUSE_SPACE_NONE_PC34;
@@ -49654,9 +49655,15 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                             &input_owner, profile)
                       : dm2_v1_dungeon_input_owner_init(
                             &input_owner, profile->graphics_md5)) ||
-                !dm2_v1_dungeon_input_owner_route(
-                    &input_owner, (int16_t)x, (int16_t)y, buttonMask,
-                    NULL, NULL, &input_receipt) ||
+                (!(state->spellPanelOpen &&
+                   (profile->platform == DM2_PLATFORM_PC_EN ||
+                    profile->platform == DM2_PLATFORM_PC_FR) &&
+                   dm2_v1_dungeon_input_owner_route_pc_spell(
+                       &input_owner, (int16_t)x, (int16_t)y, buttonMask,
+                       &input_receipt)) &&
+                 !dm2_v1_dungeon_input_owner_route(
+                     &input_owner, (int16_t)x, (int16_t)y, buttonMask,
+                     NULL, NULL, &input_receipt)) ||
                 !input_receipt.accepted) {
                 return M11_GAME_INPUT_IGNORED;
             }
@@ -49709,6 +49716,18 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     return M11_GAME_INPUT_REDRAW;
                 }
                 return M11_GAME_INPUT_IGNORED;
+            case 101: case 102: case 103: case 104: case 105: case 106:
+                return M11_GameView_EnterRune(
+                           state, (int)(input_receipt.event_index - 101u))
+                           ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+            case 107:
+                return m11_dm1_spell_panel_recant_last_rune(state)
+                           ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+            case 108:
+                if (!state->spellPanelOpen || state->spellBuffer.runeCount <= 0)
+                    return M11_GAME_INPUT_IGNORED;
+                (void)M11_GameView_CastSpell(state);
+                return M11_GAME_INPUT_REDRAW;
             case 95: case 96: case 97: case 98: {
                 DM2_V1_SkprojectUiEvent event;
                 DM2_V1_SkprojectUiChampionState champions[DM2_MAX_HEROES];

@@ -429,6 +429,38 @@ int dm2_v1_fmtowns_inventory_slot_for_context(
     return 1;
 }
 
+int dm2_v1_dungeon_input_owner_route_pc_spell(
+    const DM2_V1_DungeonInputOwner *owner, int16_t screen_x, int16_t screen_y,
+    unsigned int button_mask, DM2_V1_DungeonInputReceipt *out_receipt)
+{
+    const Dm2TouchClickViewPc34Compat view = DM2_TOUCH_CLICK_VIEW_DUNGEON_PC34_COMPAT;
+    if (!out_receipt) return 0;
+    memset(out_receipt, 0, sizeof(*out_receipt));
+    if (!owner || !owner->active || owner->fmtowns ||
+        !dm2_v1_dungeon_input_pc_graphics_admitted(owner->graphics_md5))
+        return 0;
+    /* SKWINSPX uiinput.cpp:386-390 dispatches the spell controls in
+     * the selected spell-panel context. Other dungeon rectangles overlap. */
+    for (unsigned int i = 0; i < DM2_TOUCHCLICK_Compat_GetViewZoneCount(view); ++i) {
+        Dm2TouchClickZonePc34Compat zone;
+        if (!DM2_TOUCHCLICK_Compat_GetViewZone(view, i, &zone) ||
+            zone.commandId < 101u || zone.commandId > 108u ||
+            !(zone.buttonMask & button_mask) || screen_x < zone.x ||
+            screen_y < zone.y || screen_x >= zone.x + zone.w ||
+            screen_y >= zone.y + zone.h) continue;
+        out_receipt->accepted = 1;
+        out_receipt->event_index = (uint16_t)zone.commandId;
+        out_receipt->source_zone_index = (uint16_t)zone.zoneIndex;
+        out_receipt->source_x = (int16_t)zone.x;
+        out_receipt->source_y = (int16_t)zone.y;
+        out_receipt->source_w = (int16_t)zone.w;
+        out_receipt->source_h = (int16_t)zone.h;
+        out_receipt->source_table_hash = owner->source_table_hash;
+        return 1;
+    }
+    return 0;
+}
+
 int dm2_v1_dungeon_input_owner_route_pc_view(
     const DM2_V1_DungeonInputOwner *owner,
     Dm2TouchClickViewPc34Compat view,

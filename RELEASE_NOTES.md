@@ -2,6 +2,9 @@
 
 ## User-facing changes
 
+- DM2 DOS: route spell-panel clicks to rune entry, removal and casting.
+  Verify mana and rejected casts with original English DOS data.
+
 - DM2 DOS: route HUD leader selection through the source formation and
   event-queue owner. A retail save verifies the HUD leader change.
 

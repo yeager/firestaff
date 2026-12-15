@@ -1263,3 +1263,13 @@ different movement and object directions and passes 13/13 checks.
 The runtime still supplies a provisional object direction, so the key
 remains unverified for actual carried ObjectIDs and does not establish
 complete projectile painter ordering.
+
+## 2026-12-15 — DOS spell panel input
+
+The PC spell panel now resolves its source controls before overlapping
+dungeon controls. Rune entry, removal and cast dispatch follow SKProject
+`SKWINSPX/src/v5/uiinput.cpp` events 101–108. DM2 pointer input also stays
+outside the DM1 movement hit zones. An English DOS original-media M11
+test verifies movement arrows, portraits, formation, rune mana debit,
+recant without refund and rejection of an incomplete cast. French DOS
+and other platforms were not exercised in this test run.

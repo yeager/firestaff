@@ -20,6 +20,39 @@ static int file_readable(const char *path)
     return 1;
 }
 
+static int dos_click_source_event(M11_GameViewState *view,
+                                  const DM2_V1_DungeonInputOwner *owner,
+                                  unsigned event, int spell_triangle)
+{
+    for (int y = 0; y < 200; ++y) {
+        for (int x = 0; x < 320; ++x) {
+            DM2_V1_DungeonInputReceipt route;
+            int w2, w3;
+            int routed = event >= 101u && event <= 108u
+                ? dm2_v1_dungeon_input_owner_route_pc_spell(
+                      owner, (int16_t)x, (int16_t)y,
+                      DM1_V1_MOUSE_MASK_LEFT_PC34, &route)
+                : dm2_v1_dungeon_input_owner_route_pc_view(
+                      owner, DM2_TOUCH_CLICK_VIEW_DUNGEON_PC34_COMPAT,
+                      (int16_t)x, (int16_t)y, DM1_V1_MOUSE_MASK_LEFT_PC34,
+                      NULL, NULL, &route);
+            if (!routed || route.event_index != event)
+                continue;
+            if (spell_triangle) {
+                w2 = event > 96u ? y - route.source_y :
+                    route.source_h + route.source_y - 1 - y;
+                w3 = event != 96u && event != 97u ?
+                    route.source_x + route.source_w - 1 - x : x - route.source_x;
+                if (w3 <= w2) continue;
+            }
+            M11_GameInputResult result = M11_GameView_HandlePointerButton(
+                view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            return result == M11_GAME_INPUT_REDRAW;
+        }
+    }
+    return 0;
+}
+
 static int dos_status_pane_runtime_geometry_check(
     DM2_V1_BootProfile *profile)
 {
@@ -384,6 +417,32 @@ int main(void)
         }
     }
     puts("PASS: authentic PC-English moneybox hitboxes dispatch source events 228-233");
+    {
+        int initial_dir = dm2_v1_runtime_get_party_dir();
+        for (int event = 1; event <= 2; ++event) {
+            int clicked = 0;
+            for (int y = 120; y < 200 && !clicked; ++y) {
+                for (int x = 230; x < 320 && !clicked; ++x) {
+                    DM2_V1_DungeonInputReceipt route;
+                    if (dm2_v1_dungeon_input_owner_route_pc_view(
+                            &input_owner, DM2_TOUCH_CLICK_VIEW_DUNGEON_PC34_COMPAT,
+                            (int16_t)x, (int16_t)y, DM1_V1_MOUSE_MASK_LEFT_PC34,
+                            NULL, NULL, &route) && route.event_index == event) {
+                        clicked = M11_GameView_HandlePointerButton(
+                            &view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                            M11_GAME_INPUT_REDRAW;
+                    }
+                }
+            }
+            if (!clicked || dm2_v1_runtime_get_party_dir() !=
+                    ((initial_dir + (event == 1 ? 3 : 0)) & 3)) {
+                fputs("FAIL: DM2 DOS source turn arrow did not rotate the party\n", stderr);
+                M11_GameView_Shutdown(&view);
+                return 1;
+            }
+        }
+        puts("PASS: DM2 DOS source turn arrows rotate and restore facing");
+    }
     /* The source portrait view has a conditional return rectangle over
      * the first champion. A left click must reach the portrait selection
      * rather than the return rectangle, and a second click closes it. */
@@ -810,6 +869,59 @@ int main(void)
                 puts("PASS: resumed DM2 source formation selects a new HUD leader");
             } else {
                 puts("SKIP: resumed DM2 has no second living champion for leader switching");
+            }
+            {
+                DM2_V1_DungeonInputOwner owner;
+                int tested = 0;
+                if (!dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5)) {
+                    M11_GameView_Shutdown(&view);
+                    return 1;
+                }
+                for (int i = 0; i < dm2_v1_runtime_get_champion_count(); ++i) {
+                    DM2_V1_RuntimeSourceHeroStateReceipt hero, entered = {0}, recanted = {0};
+                    unsigned event;
+                    if (!dm2_v1_runtime_get_source_hero_state((uint8_t)i, &hero) ||
+                        hero.cur_hp <= 0 || hero.cur_mp < 1 ||
+                        hero.rune_count != 0 || hero.hand_cooldown[2] != 0)
+                        continue;
+                    event = 95u + (unsigned)((hero.party_position -
+                                              view.dm2State.party_dir) & 3);
+                    int triangle = dos_click_source_event(&view, &owner, event, 1);
+                    int opened = view.spellPanelOpen;
+                    int rune = triangle && opened &&
+                        dos_click_source_event(&view, &owner, 101u, 0);
+                    int read_entered = dm2_v1_runtime_get_source_hero_state(
+                        (uint8_t)i, &entered);
+                    int remove = rune && dos_click_source_event(&view, &owner, 107u, 0);
+                    int read_recanted = dm2_v1_runtime_get_source_hero_state(
+                        (uint8_t)i, &recanted);
+                    if (!triangle || !opened || !rune || !read_entered ||
+                        entered.rune_count != 1 || entered.cur_mp >= hero.cur_mp ||
+                        !remove || !read_recanted || recanted.rune_count != 0 ||
+                        recanted.cur_mp != entered.cur_mp) {
+                        fprintf(stderr, "FAIL: DM2 spell click hero=%d event=%u triangle=%d open=%d rune=%d read=%d count=%d mp=%d/%d remove=%d read2=%d count2=%d mp2=%d\n",
+                                i, event, triangle, opened, rune, read_entered,
+                                entered.rune_count, entered.cur_mp, hero.cur_mp,
+                                remove, read_recanted, recanted.rune_count, recanted.cur_mp);
+                        M11_GameView_Shutdown(&view);
+                        return 1;
+                    }
+                    /* A lone power rune is rejected by the source cast
+                     * owner and cleared without refunding its mana. */
+                    DM2_V1_RuntimeSourceHeroStateReceipt cast = {0};
+                    if (!dos_click_source_event(&view, &owner, 101u, 0) ||
+                        !dos_click_source_event(&view, &owner, 108u, 0) ||
+                        !dm2_v1_runtime_get_source_hero_state((uint8_t)i, &cast) ||
+                        cast.rune_count != 0 || cast.cur_mp >= recanted.cur_mp) {
+                        fputs("FAIL: DM2 DOS cast click did not consume the incomplete incantation\n", stderr);
+                        M11_GameView_Shutdown(&view);
+                        return 1;
+                    }
+                    tested = 1;
+                    break;
+                }
+                puts(tested ? "PASS: DM2 DOS spell clicks debit, recant and dispatch rejected cast" :
+                              "SKIP: no eligible champion for DOS spell clicks");
             }
         }
         M11_GameView_Shutdown(&view);
