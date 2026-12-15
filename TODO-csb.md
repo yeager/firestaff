@@ -2792,4 +2792,6 @@ square and schedules C13 for champion bones at the altar. The CSB runtime
 dispatches F0255 steps 2, 1 and 0, including the rebirth effect, matching
 bones removal and champion restoration. A source-shaped runtime fixture covers
 the complete cycle. The Atari real-data HUD regression also passes. A natural
-walk to an altar and a rendered altar click remain to be verified.
+walk to an altar and a rendered altar click remain to be verified. The
+renderer now publishes the visible alcove object rectangle for pickup, and
+the runtime test checks ordinary alcove pickup and replacement as well.

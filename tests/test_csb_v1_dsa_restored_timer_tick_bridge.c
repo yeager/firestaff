@@ -1430,6 +1430,14 @@ int main(void)
         put_le16(raw, 62u, 0xfffeu);
         put_le16(raw, 100u, 0xfffeu);
         put_le16(raw, 102u, (uint16_t)(5u | (1u << 14)));
+        {
+            uint16_t grabbed = 0xffffu;
+            check(csb_v1_runtime_drop_leader_hand_into_alcove_pc34(&profile, 0) &&
+                      profile.timeline_queue.eventCount == 0 &&
+                      csb_v1_runtime_grab_alcove_object_pc34(&profile, &grabbed) &&
+                      (grabbed & 0x3fffu) == (10u << 10),
+                  "ordinary alcoves accept and return bones without rebirth");
+        }
         check(csb_v1_runtime_drop_leader_hand_into_alcove_pc34(&profile, 1) &&
                   profile.party_state.LeaderHandThing == 0xffffu &&
                   profile.timeline_queue.eventCount == 1,

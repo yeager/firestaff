@@ -15672,9 +15672,10 @@ int csb_v1_runtime_thing_type_is_floor_object(int thing_type)
            thing_type == THING_TYPE_JUNK;
 }
 
-int csb_v1_runtime_grab_floor_object_for_view_cell_pc34(
+static int csb_v1_runtime_grab_object_for_view_cell(
     CSB_V1_RuntimeProfile *profile,
     int view_cell,
+    int alcove,
     uint16_t *out_thing)
 {
     static const int step_east[4] = { 0, 1, 0, -1 };
@@ -15696,7 +15697,7 @@ int csb_v1_runtime_grab_floor_object_for_view_cell_pc34(
     dungeon = profile->dungeon_handle;
     map_x = profile->party_x;
     map_y = profile->party_y;
-    if (view_cell >= 2) {
+    if (view_cell >= 2 && !alcove) {
         CSB_V1_F0175GroupThingReceiptPc34 group_receipt;
         CSB_V1_F0176CreatureOrdinalReceiptPc34 cell_receipt;
 
@@ -15728,6 +15729,9 @@ int csb_v1_runtime_grab_floor_object_for_view_cell_pc34(
                 if (cell_receipt.creature_ordinal != 0) return 0;
             }
         }
+    } else if (alcove) {
+        map_x += step_east[profile->party_dir & 3];
+        map_y += step_north[profile->party_dir & 3];
     }
     wanted_cell = (profile->party_dir + view_cell) & 3;
     thing = (uint16_t)csb_v1_dungeon_get_first_thing(
@@ -15760,6 +15764,18 @@ int csb_v1_runtime_grab_floor_object_for_view_cell_pc34(
     }
     if (out_thing) *out_thing = profile->party_state.LeaderHandThing;
     return 1;
+}
+
+int csb_v1_runtime_grab_floor_object_for_view_cell_pc34(
+    CSB_V1_RuntimeProfile *profile, int view_cell, uint16_t *out_thing)
+{
+    return csb_v1_runtime_grab_object_for_view_cell(profile, view_cell, 0, out_thing);
+}
+
+int csb_v1_runtime_grab_alcove_object_pc34(
+    CSB_V1_RuntimeProfile *profile, uint16_t *out_thing)
+{
+    return csb_v1_runtime_grab_object_for_view_cell(profile, 2, 1, out_thing);
 }
 
 static int csb_v1_runtime_drop_leader_hand_at_cell(

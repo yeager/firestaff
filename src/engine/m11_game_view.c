@@ -1720,6 +1720,7 @@ typedef struct M11_CSBRenderedFloorTarget {
     int w;
     int h;
 } M11_CSBRenderedFloorTarget;
+static M11_CSBRenderedFloorTarget s_m11_csb_atari_alcove_target;
 
 #define M11_CSB_RENDERED_FLOOR_TARGET_MAX 80
 static M11_CSBRenderedFloorTarget
@@ -7771,6 +7772,26 @@ static int m11_csb_atari_st_draw_alcove_objects(
                         ? state->csbAtariStObjectAspects[
                             object_info.object_info_index]
                         : -1);
+                if (drawn && view_square == 12) {
+                    const M11_Dm1FloorItemHostPresentationReceipt *r =
+                        &s_m11_dm1_alcove_item_host_presentation_receipt;
+                    M11_CSBRenderedFloorTarget *t = &s_m11_csb_atari_alcove_target;
+                    int x = r->destinationX - 48, y = r->destinationY - 33;
+                    int right = x + r->destinationW, bottom = y + r->destinationH;
+                    if (r->valid && r->destinationW > 0 && r->destinationH > 0) {
+                        if (!t->valid) {
+                            t->valid = 1; t->x = x; t->y = y;
+                            t->w = right - x; t->h = bottom - y;
+                        } else {
+                            int old_right = t->x + t->w, old_bottom = t->y + t->h;
+                            if (x < t->x) t->x = x;
+                            if (y < t->y) t->y = y;
+                            if (right < old_right) right = old_right;
+                            if (bottom < old_bottom) bottom = old_bottom;
+                            t->w = right - t->x; t->h = bottom - t->y;
+                        }
+                    }
+                }
                 if (state->debugMovementTraceEnabled) {
                     fprintf(stderr,
                             "firestaff: viewport game=csb platform=atari "
@@ -8349,6 +8370,8 @@ static int m11_csb_present_atari_st_runtime_viewport(
         s_m11_csb_atari_c05_click_zone);
     s_m11_csb_atari_facing_alcove = 0;
     s_m11_csb_atari_facing_vi_altar = 0;
+    memset(&s_m11_csb_atari_alcove_target, 0,
+           sizeof(s_m11_csb_atari_alcove_target));
 
     /* Hash the exact source-owned 224x136 indexed page after its complete
      * CSBWin/ANIM command sequence.  This is deliberately distinct from the
@@ -53872,6 +53895,28 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
                 }
                 m11_set_status(state, "PICKUP", objectName);
                 /* F0373 sets StopWaiting after the move into the leader hand. */
+                memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+                if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                        "PICKUP")) return M11_GAME_INPUT_IGNORED;
+                m11_refresh_hash(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
+        }
+        if (atariSt && s_m11_csb_atari_facing_alcove &&
+            s_m11_csb_atari_alcove_target.valid &&
+            localX >= s_m11_csb_atari_alcove_target.x &&
+            localX < s_m11_csb_atari_alcove_target.x + s_m11_csb_atari_alcove_target.w &&
+            localY >= s_m11_csb_atari_alcove_target.y &&
+            localY < s_m11_csb_atari_alcove_target.y + s_m11_csb_atari_alcove_target.h) {
+            unsigned short grabbed = THING_NONE;
+            if (csb_v1_runtime_grab_alcove_object_pc34(
+                    &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime, &grabbed)) {
+                char objectName[48] = {0};
+                (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, grabbed);
+                m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
+                (void)m11_csb_runtime_object_name_for_thing(
+                    state, grabbed, objectName, sizeof(objectName));
+                m11_set_status(state, "PICKUP", objectName);
                 memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
                 if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
                         "PICKUP")) return M11_GAME_INPUT_IGNORED;
