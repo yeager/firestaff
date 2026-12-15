@@ -1762,6 +1762,10 @@ int dm2_v1_runtime_enter_spell_mode(int hero_index, int spell_hand);
 /* Read the source party.curacthero owner as a zero-based champion index.
  * Returns -1 until an authenticated GAME_LOAD party is live. */
 int dm2_v1_runtime_get_active_champion_index(void);
+int dm2_v1_runtime_active_hand_panel_visible(void);
+/* SKProject v5 uiinput.cpp:350-359 rotates the active hero's facing
+ * independently of the party direction. delta must be -1 or +1. */
+int dm2_v1_runtime_turn_active_champion(int delta);
 int dm2_v1_runtime_get_active_hand(void);
 /* DISPLAY_RIGHT_PANEL_SQUAD_HANDS source query: return the ObjectID in the
  * active champion's selected action hand only when it is a source-classified

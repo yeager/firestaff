@@ -162,6 +162,12 @@ int dm2_v1_dungeon_input_owner_route_pc_spell(
     const DM2_V1_DungeonInputOwner *owner, int16_t screen_x, int16_t screen_y,
     unsigned int button_mask, DM2_V1_DungeonInputReceipt *out_receipt);
 
+/* Resolve the active champion panel's turn buttons before overlapping
+ * inactive squad-hand rectangles. The caller owns panel visibility. */
+int dm2_v1_dungeon_input_owner_route_pc_champion_turn(
+    const DM2_V1_DungeonInputOwner *owner, int16_t screen_x, int16_t screen_y,
+    unsigned int button_mask, DM2_V1_DungeonInputReceipt *out_receipt);
+
 /* Explicit source UI-owner route for PC clicks. Inventory events such as
  * moneybox slots belong to this owner even while the dungeon remains visible.
  * Callers must establish the live panel context first. */

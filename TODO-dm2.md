@@ -1,3 +1,9 @@
+2026-12-15 DOS champion facing: the active right panel now routes its
+turn buttons ahead of overlapping squad-hand rectangles. English DOS
+original-media input checks both turns and preserves party facing. English
+and French GDAT route tests pass. Other platforms and physical presentation
+remain unverified.
+
 2026-12-15 DOS HUD: portrait clicks now select and toggle the source
 status owner. The original-media M11 test checks the selected GDAT image
 and closing. Continue with the remaining right-panel interactions and

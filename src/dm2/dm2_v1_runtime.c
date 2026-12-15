@@ -23111,6 +23111,29 @@ int dm2_v1_runtime_get_active_champion_index(void) {
     return rt->source_party.curacthero - 1;
 }
 
+int dm2_v1_runtime_active_hand_panel_visible(void)
+{
+    return dm2_v1_runtime_get_active_champion_index() >= 0 &&
+        g_dm2_runtime.source_v1e0b6c != 0;
+}
+
+int dm2_v1_runtime_turn_active_champion(int delta)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int hero = dm2_v1_runtime_get_active_champion_index();
+    int direction;
+    if ((delta != -1 && delta != 1) || hero < 0 ||
+        !rt->session_snapshot_valid ||
+        rt->source_party.hero[hero].curHP <= 0 ||
+        rt->source_party.hero[hero].absdir < 0 ||
+        rt->source_party.hero[hero].absdir > 3) return 0;
+    /* uiinput.cpp:350-359 changes hero.absdir and updates the right panel.
+     * The party's facing and formation positions remain unchanged. */
+    direction = (rt->source_party.hero[hero].absdir + delta + 4) & 3;
+    dm2_runtime_formation_set_direction(rt, hero, (int8_t)direction);
+    return 1;
+}
+
 int dm2_v1_runtime_get_active_hand(void)
 {
     const DM2_V1_RuntimeState *rt = &g_dm2_runtime;

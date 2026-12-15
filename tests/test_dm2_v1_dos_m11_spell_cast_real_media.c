@@ -46,6 +46,28 @@ static int select_authentic_cast(uint8_t out_runes[4], int *out_count,
     return 0;
 }
 
+static int verify_champion_turn_controls(M11_GameViewState *view, int hero)
+{
+    DM2_V1_RuntimeSourceHeroStateReceipt before, after;
+    int party_direction = dm2_v1_runtime_get_party_dir();
+    if (!dm2_v1_runtime_enter_spell_mode(hero, 0) ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &before) ||
+        dm2_v1_runtime_turn_active_champion(0)) return 0;
+    /* PC SKWIN rects 0x60 and 0x61, events 93 and 94. */
+    if (M11_GameView_HandlePointer(view, 251, 116, 1) != M11_GAME_INPUT_REDRAW ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &after) ||
+        after.absolute_direction != ((before.absolute_direction + 3) & 3) ||
+        view->world.party.champions[hero].direction != after.absolute_direction ||
+        dm2_v1_runtime_get_party_dir() != party_direction ||
+        after.party_position != before.party_position) return 0;
+    if (M11_GameView_HandlePointer(view, 296, 116, 1) != M11_GAME_INPUT_REDRAW ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &after) ||
+        after.absolute_direction != before.absolute_direction ||
+        view->world.party.champions[hero].direction != before.absolute_direction ||
+        dm2_v1_runtime_get_party_dir() != party_direction) return 0;
+    return 1;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -111,8 +133,13 @@ int main(void)
         M11_GameView_Shutdown(&view);
         return 1;
     }
-    if (!select_authentic_cast(runes, &rune_count, &hero, &spell) ||
-        !dm2_v1_runtime_activate_action_hand(hero, 0)) {
+    int selected = select_authentic_cast(runes, &rune_count, &hero, &spell);
+    int activated = selected &&
+        (dm2_v1_runtime_activate_action_hand(hero, 0) ||
+         dm2_v1_runtime_activate_action_hand(hero, 1));
+    if (!selected || !activated) {
+        fprintf(stderr, "spell selection=%d hand activation=%d hero=%d\n",
+                selected, activated, selected ? hero : -1);
         fputs("FAIL: DOS SKSave has no source-admitted spell cast\n", stderr);
         M11_GameView_Shutdown(&view);
         return 1;
@@ -122,6 +149,12 @@ int main(void)
     view.spellBuffer.runeCount = rune_count;
     if (!M11_GameView_CastSpell(&view) || view.spellPanelOpen) {
         fputs("FAIL: DOS M11 DM2 spell did not commit through the source owner\n",
+              stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (!verify_champion_turn_controls(&view, hero)) {
+        fputs("FAIL: DOS champion facing controls did not preserve party facing\n",
               stderr);
         M11_GameView_Shutdown(&view);
         return 1;

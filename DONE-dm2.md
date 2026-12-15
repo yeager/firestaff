@@ -1326,3 +1326,11 @@ owner, and does not establish all spell effects.
 Moneybox transfers now accept ObjectIDs whose direction bits set the sign
 bit. The in-memory DOS fixtures exercise directed container and coin references
 through withdrawal and return for English and French GDAT.
+
+## 2026-12-15 — DOS champion facing
+
+Route active right-panel turn buttons before overlapping squad-hand rows,
+then rotate the selected champion's absolute direction as in SKProject v5
+uiinput.cpp:350-359. The party direction and formation position remain
+unchanged. English DOS SKSave exercises both physical pointer events in M11;
+English and French GDAT tests check source route selection.

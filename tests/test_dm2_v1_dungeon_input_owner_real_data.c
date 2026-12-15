@@ -94,6 +94,23 @@ int main(void)
         return 1;
     }
 
+    if (!require(dm2_v1_dungeon_input_owner_route_pc_champion_turn(
+                     &owner, 251, 116, TOUCH_CLICK_BUTTON_LEFT_PC34_COMPAT,
+                     &receipt) && receipt.event_index == 93 &&
+                 receipt.source_zone_index == 114,
+                 "active panel resolves left turn over the squad-hand overlap") ||
+        !require(dm2_v1_dungeon_input_owner_route_pc_champion_turn(
+                     &owner, 296, 116, TOUCH_CLICK_BUTTON_LEFT_PC34_COMPAT,
+                     &receipt) && receipt.event_index == 94 &&
+                 receipt.source_zone_index == 115,
+                 "active panel resolves right turn") ||
+        !require(!dm2_v1_dungeon_input_owner_route_pc_champion_turn(
+                     &owner, 251, 116, 0x0001u,
+                     &receipt), "turn buttons reject the right mouse button")) {
+        dm2_v1_boot_cleanup(&profile);
+        return 1;
+    }
+
     memset(&sink, 0, sizeof(sink));
     if (!require(dm2_v1_dungeon_input_owner_route_pc_view(
                      &owner, DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,

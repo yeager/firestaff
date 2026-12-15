@@ -49661,6 +49661,12 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                    dm2_v1_dungeon_input_owner_route_pc_spell(
                        &input_owner, (int16_t)x, (int16_t)y, buttonMask,
                        &input_receipt)) &&
+                 !((profile->platform == DM2_PLATFORM_PC_EN ||
+                    profile->platform == DM2_PLATFORM_PC_FR) &&
+                   dm2_v1_runtime_active_hand_panel_visible() &&
+                   dm2_v1_dungeon_input_owner_route_pc_champion_turn(
+                       &input_owner, (int16_t)x, (int16_t)y, buttonMask,
+                       &input_receipt)) &&
                  !dm2_v1_dungeon_input_owner_route(
                      &input_owner, (int16_t)x, (int16_t)y, buttonMask,
                      NULL, NULL, &input_receipt)) ||
@@ -49707,6 +49713,15 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                         (input_receipt.event_index - 116u) / 2u,
                         (input_receipt.event_index - 116u) % 2u))
                     return M11_GAME_INPUT_REDRAW;
+                return M11_GAME_INPUT_IGNORED;
+            case 93: case 94:
+                /* SKWINSPX v5 uiinput.cpp:350-359 turns the selected
+                 * champion, then refreshes the right panel. */
+                if (dm2_v1_runtime_turn_active_champion(
+                        input_receipt.event_index == 93 ? -1 : 1)) {
+                    m11_sync_dm2_state_from_runtime(state);
+                    return M11_GAME_INPUT_REDRAW;
+                }
                 return M11_GAME_INPUT_IGNORED;
             case 151: case 152: case 153: case 154:
                 if (dm2_v1_runtime_click_magical_map_rune(

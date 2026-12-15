@@ -7,6 +7,8 @@
 
 ## User-facing changes
 
+- DM2 DOS: route the active champion’s turn buttons to their individual facing.
+
 - `DM2 DOS`: Restore source door material admission and physical button input. Verify the pressed and released images with original English and French media.
 
 - `DM2 DOS`: Add viewport floor-item pickup and placement through the source runtime.
