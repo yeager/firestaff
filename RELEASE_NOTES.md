@@ -1,4 +1,7 @@
 # Unreleased
+- 2026-12-15: Enable the DOS French moneybox input path and verify DOS
+  moneybox transfers with an in-memory currency fixture.
+
 - DM2 now reads the resumed party's selected hand and decodes source moneybox
   slot text. A retail DOS regression checks ordering and rejected deposits.
 

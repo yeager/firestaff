@@ -1306,5 +1306,17 @@ English save fixture used by the full resume test.
 Read the selected hand from the loaded source party and decode the GDAT
 container-order text before parsing it. A retail English backup verifies the
 six denomination positions and rejection of a held non-currency object
-without changing the cursor. The backup does not establish a successful
-coin withdrawal or deposit, which still needs a suitable fixture.
+without changing the cursor. A separate in-memory fixture derived from
+the backup changes one contained record to a two-coin stack and verifies
+withdrawal and return, including preservation of the held coin when
+switching the HUD leader. This synthetic case does not establish an authentic
+retail coin transfer. French DOS also passes the same checks using the
+English backup as a cross-edition fixture.
+
+## 2026-12-15 — New-game spell controls
+
+English and French DOS original-media M11 tests now enter a rune,
+verify the mana debit, recant without a refund, and dispatch an incomplete
+cast when sufficient mana remains. The full English resume regression also
+passes. This covers the tested control path, including the French graphics
+owner, and does not establish all spell effects.

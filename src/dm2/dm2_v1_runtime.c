@@ -23773,6 +23773,7 @@ int dm2_v1_runtime_click_moneybox_slot(int slot_index)
     memset(&receipt, 0, sizeof(receipt));
     if (slot_index < 0 || slot_index >= 6 || !rt->boot ||
         (rt->boot->platform != DM2_PLATFORM_PC_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_FR &&
          rt->boot->platform != DM2_PLATFORM_FMTOWNS_JA) ||
         !rt->source_party_valid || !rt->session_snapshot_valid ||
         !rt->record_pools_valid || !rt->record_pools.valid ||

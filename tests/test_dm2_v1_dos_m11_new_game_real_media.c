@@ -53,6 +53,41 @@ static int dos_click_source_event(M11_GameViewState *view,
     return 0;
 }
 
+static int dos_new_game_spell_input(
+    M11_GameViewState *view, const DM2_V1_DungeonInputOwner *owner)
+{
+    for (int i = 0; i < dm2_v1_runtime_get_champion_count(); ++i) {
+        DM2_V1_RuntimeSourceHeroStateReceipt initial, entered, recanted, cast;
+        unsigned triangle;
+        if (!dm2_v1_runtime_get_source_hero_state((uint8_t)i, &initial) ||
+            initial.cur_hp <= 0 || initial.cur_mp < 1 ||
+            initial.rune_count != 0 || initial.hand_cooldown[2] != 0)
+            continue;
+        triangle = 95u + (unsigned)((initial.party_position -
+                                      view->dm2State.party_dir) & 3);
+        if (!dos_click_source_event(view, owner, triangle, 1) ||
+            !view->spellPanelOpen ||
+            !dos_click_source_event(view, owner, 101u, 0) ||
+            !dm2_v1_runtime_get_source_hero_state((uint8_t)i, &entered) ||
+            entered.rune_count != 1 || entered.cur_mp >= initial.cur_mp ||
+            !dos_click_source_event(view, owner, 107u, 0) ||
+            !dm2_v1_runtime_get_source_hero_state((uint8_t)i, &recanted) ||
+            recanted.rune_count != 0 || recanted.cur_mp != entered.cur_mp)
+            return 0;
+        if (recanted.cur_mp > 0) {
+            if (!dos_click_source_event(view, owner, 101u, 0) ||
+                !dos_click_source_event(view, owner, 108u, 0) ||
+                !dm2_v1_runtime_get_source_hero_state((uint8_t)i, &cast) ||
+                cast.rune_count != 0 || cast.cur_mp >= recanted.cur_mp)
+                return 0;
+        }
+        puts("PASS: new-game DOS spell panel debits mana and recants");
+        return 1;
+    }
+    puts("SKIP: new-game DOS has no eligible champion for spell input");
+    return 1;
+}
+
 static int dos_status_pane_runtime_geometry_check(
     DM2_V1_BootProfile *profile)
 {
@@ -626,6 +661,11 @@ int main(int argc, char **argv)
             (DM2_V1_BootProfile *)view.dm2BootProfile)) {
         fputs("FAIL: DM2 DOS runtime status pane does not use its full RAW4 rectangle\n",
               stderr);
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
+    if (!dos_new_game_spell_input(&view, &input_owner)) {
+        fputs("FAIL: new-game DOS spell panel input\n", stderr);
         M11_GameView_Shutdown(&view);
         return 1;
     }

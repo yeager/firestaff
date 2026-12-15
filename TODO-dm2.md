@@ -3828,5 +3828,6 @@ special magic and cloud cases before admitting the key for painter order.
   physical door buttons. Check door graphics and animation across editions.
 
 2026-12-15 DOS moneybox: The retail backup verifies denomination ordering
-and rejection of a non-currency deposit. Verify successful coin withdrawal
-and return with a source-owned currency fixture, then test other editions.
+and rejection of a non-currency deposit. A synthetic in-memory stack
+passes withdrawal and return. Verify an authentic currency transfer and
+test other editions.

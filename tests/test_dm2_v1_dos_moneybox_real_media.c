@@ -1,13 +1,91 @@
 #include "dm2_v1_boot.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_sksave_game_load_owner.h"
+#include "dm2_v1_game_load_world_owner.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+/* Build a synthetic currency stack from the retail backup in memory.
+ * The original file is never modified. */
+static int test_coin_round_trip(const char *archive, const char *path)
+{
+    DM2_V1_BootStartupLaunch launch;
+    DM2_V1_SksaveGameLoadOwner *source;
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    uint8_t *record;
+    uint16_t box, values[10], ids[10], word;
+    uint8_t cls2;
+    int16_t order[10], counts[10], after[10];
+    int ok = 0, leader;
+
+    memset(&launch, 0, sizeof(launch));
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) || !launch.profile ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
+    source = launch.profile->sksave_game_load_source;
+    candidate = launch.profile->game_load_runtime_session_candidate;
+    if (!source || !candidate ||
+        !(record = dm2_v1_record_pool_address_mut(&source->record_pools, 0x2805)))
+        goto done;
+    /* Retail slot 5 maps to distinctive type 0x106 (miscellaneous index 6).
+     * Set the contained DB10 record to that type with a two-coin charge. */
+    word = (uint16_t)((record[2] | ((uint16_t)record[3] << 8)) & 0xc080u);
+    word |= 0x0106u;
+    record[2] = (uint8_t)word;
+    record[3] = (uint8_t)(word >> 8);
+    leader = source->state.leader_index;
+    if (leader < 0 || leader >= source->state.champion_count) goto done;
+    source->leader_hand_root = DM2_V1_RECORD_HANDLE_NULL;
+    source->heroes[leader].item[0] = DM2_V1_RECORD_HANDLE_NULL;
+    dm2_v1_game_load_runtime_session_candidate_free(candidate);
+    if (!dm2_v1_game_load_runtime_session_candidate_init_from_sksave(candidate, source) ||
+        !dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
+        !dm2_v1_runtime_activate_action_hand(3, 1) ||
+        !dm2_v1_runtime_get_active_moneybox(&box, &cls2) ||
+        !dm2_v1_runtime_get_active_moneybox_coins(order, counts, values, ids) ||
+        order[5] != 0 || ids[0] != 0x106u || counts[0] != 2)
+        goto done;
+    if (!dm2_v1_runtime_click_moneybox_slot(5) ||
+        dm2_v1_runtime_get_leader_hand_object() == 0xffffu ||
+        !dm2_v1_runtime_get_active_moneybox_coins(order, after, values, ids) ||
+        after[0] != 1) goto done;
+    {
+        uint32_t held = dm2_v1_runtime_get_leader_hand_object();
+        int switched = 0;
+        for (int i = 0; i < dm2_v1_runtime_get_champion_count(); ++i) {
+            DM2_V1_RuntimeSourceHeroStateReceipt hero;
+            int relative;
+            if (!dm2_v1_runtime_get_source_hero_state((uint8_t)i, &hero) ||
+                hero.cur_hp <= 0) continue;
+            relative = (hero.party_position - dm2_v1_runtime_get_party_dir()) & 3;
+            if (dm2_v1_runtime_select_leader_at_position(relative)) {
+                switched = 1;
+                break;
+            }
+        }
+        if (!switched || dm2_v1_runtime_get_leader_hand_object() != held)
+            goto done;
+    }
+    if (!dm2_v1_runtime_click_moneybox_slot(5) ||
+        dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+        !dm2_v1_runtime_get_active_moneybox_coins(order, after, values, ids) ||
+        after[0] != 2) goto done;
+    /* Slot zero has a valid denomination but no coins in this fixture. */
+    if (!dm2_v1_runtime_click_moneybox_slot(0) ||
+        dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
+        !dm2_v1_runtime_get_active_moneybox_coins(order, after, values, ids) ||
+        after[0] != 2) goto done;
+    ok = 1;
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
+    const char *save_archive = getenv("FIRESTAFF_DM2_DOS_SAVE_ARCHIVE");
     DM2_V1_BootStartupLaunch launch;
     char path[1024];
     uint16_t box, values[10], ids[10];
@@ -16,7 +94,16 @@ int main(void)
     int passed = 0, stage = 0;
 
     if (!archive || !*archive) return 77;
-    if (snprintf(path, sizeof(path), "%s::data/sksave2.bak", archive) >=
+    if (!save_archive || !*save_archive) save_archive = archive;
+    {
+        FILE *media = fopen(archive, "rb");
+        if (!media) return 77;
+        fclose(media);
+        media = fopen(save_archive, "rb");
+        if (!media) return 77;
+        fclose(media);
+    }
+    if (snprintf(path, sizeof(path), "%s::data/sksave2.bak", save_archive) >=
         (int)sizeof(path)) return 1;
     memset(&launch, 0, sizeof(launch));
     if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) || !launch.profile ||
@@ -64,6 +151,10 @@ done:
         }
         return 1;
     }
-    puts("PASS: retail DOS moneybox ordering and rejected deposit");
+    if (!test_coin_round_trip(archive, path)) {
+        fprintf(stderr, "FAIL: synthetic DOS moneybox coin round trip\n");
+        return 1;
+    }
+    puts("PASS: retail DOS moneybox ordering and synthetic coin round trip");
     return 0;
 }
