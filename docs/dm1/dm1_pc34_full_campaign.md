@@ -36,11 +36,18 @@ this run alone does not cover every optional route, save state or display mode.
 
 The normal-resource controller uses the equipped Katana in the first
 Mummy corridor. The casters there can lack the Fire skill required for
-reliable Fireballs, and paid failed casts consume time and mana.
+reliable Fireballs, and paid failed casts consume time and mana. It also
+uses real formation changes, inventory transfers and finite provisions.
 
 On 2026-12-15, running the full route with
 `FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` and all DM1 assistance flags unset
-passed the first descent and the map2 central chest and Matrix Gold gates.
-The run stopped in Creature Cavern at map2 (24,28), tick 11303, after
-CHANI died. The unassisted ending remains unverified. The next investigation
-is surviving the group18 encounter without relying on assisted HP.
+passed the first descent, Creature Cavern, Room of the Gem, Time Is Of
+The Essence and the first map3 Gold gate. The run stopped during the
+subsequent map3 Worm route after IAIDO died. The unassisted ending remains
+unverified. Long rests and travel consume finite food, which needs further
+route planning before the next attempt.
+
+The Gem route now records free native object slots once at entry and
+tracks Boulder allocations across combat and movement phases. Actual
+Boulders can obscure the Star on the floor. The Time route picks up and
+stores those objects through normal inventory input before taking the Star.

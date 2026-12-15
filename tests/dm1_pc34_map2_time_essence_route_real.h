@@ -49,8 +49,11 @@ static int dm1time_drink_wound_vi(M11_GameViewState *s,unsigned char *fb,int her
  fprintf(stderr,"actual Time Vi feet treatment hero%d power%u wounds%04x->%04x HP%u->%d sourceMaskDraws%d tick%u\n",hero,power,wounds[hero],expected,hp[hero],expectedHp,draws,tick);
  return 1;
 }
+static int dm1_pc34_share_carried_load_real(M11_GameViewState *,unsigned char *,const char *);
 static int dm1time_prepare_pace(M11_GameViewState *s,unsigned char *fb)
 {
+ TIME_REQUIRE(dm1_pc34_share_carried_load_real(s,fb,"TIME_PACE"),
+  "ordinary inventory transfers distribute actual carried weight below the source movement penalty threshold");
  for(int dose=0;dose<8;dose++) {
   int wounded=-1;for(int hero=0;hero<3;hero++)if(s->world.party.champions[hero].wounds&0x20){wounded=hero;break;}
   if(wounded<0)return 1;
@@ -506,9 +509,30 @@ static int dm1_pc34_map2_time_essence_route_real(M11_GameViewState *s,unsigned c
   dm1gem_raw_sensor(s,96,s->world.things->sensors[96].next,0x0001,0x10f8,0x6d00),
   "actual reverse travel reaches the genuine Gem weight without crossing the now-unneeded pit");
  unsigned short weight=0x1462;unsigned char *wr=s->world.things->rawThingData[THING_TYPE_WEAPON]+98*4,weightPayload[2];memcpy(weightPayload,wr+2,2);
- M11_Dm1FloorItemHostPresentationReceipt r;M11_GameView_Draw(s,fb,320,200);M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
- uint32_t tick=s->world.gameTick;
- TIME_REQUIRE(r.valid&&r.floorItemLane&&dm1heal_click(s,fb,r.destinationX+r.destinationW/2,r.destinationY+r.destinationH/2)&&
+ M11_Dm1FloorItemHostPresentationReceipt r;
+ /* Rockpile deaths can leave real Boulders above the Star in the
+  * rendered floor lane. Pick up and stow only those actual Boulders. */
+ uint32_t tick=0;int starClick=0;
+ for(int item=0;item<8;item++) {
+  M11_GameView_Draw(s,fb,320,200);M11_GameView_GetDm1FloorItemHostPresentationReceipt(&r);
+  TIME_REQUIRE(r.valid&&r.floorItemLane,"actual rendered floor lane remains available");
+  tick=s->world.gameTick;
+  starClick=dm1heal_click(s,fb,r.destinationX+r.destinationW/2,r.destinationY+r.destinationH/2);
+  unsigned short t=DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff;
+  if(t==weight)break;
+  if(THING_GET_TYPE(t)!=THING_TYPE_JUNK||s->world.things->junks[THING_GET_INDEX(t)].type!=25||
+     dm1cavern_owners(s,t)!=1)break;
+  TIME_REQUIRE(starClick&&dm1gem_store(s,fb),
+   "ordinary floor input removes and stores the real Boulder obscuring the Star");
+ }
+ if(!starClick||(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)!=weight||
+    dm1cavern_owners(s,weight)!=1||chain_has(s,2,20,14,weight)||dm1matrix_events(s,20,13,0,tick+1)!=1||
+    memcmp(weightPayload,wr+2,2))
+  fprintf(stderr,"Time Star receipt click%d cursor%04x owners%d floor%d events%d payload%04x/%04x tick%u->%u\n",
+   starClick,DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s),dm1cavern_owners(s,weight),
+   chain_has(s,2,20,14,weight),dm1matrix_events(s,20,13,0,tick+1),dm1topaz_word(weightPayload),
+   dm1topaz_word(wr+2),tick,s->world.gameTick);
+ TIME_REQUIRE(starClick&&
   (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)&0x3fff)==weight&&dm1cavern_owners(s,weight)==1&&
   !chain_has(s,2,20,14,weight)&&dm1matrix_events(s,20,13,0,tick+1)==1&&memcmp(weightPayload,wr+2,2)==0,
   "real rendered Star pickup removes the actual Gem HOLD weight and queues its exact inverted delay1 pit SET");
@@ -658,14 +682,17 @@ static int dm1_pc34_map2_time_essence_route_real(M11_GameViewState *s,unsigned c
  idle(s,2);
  TIME_REQUIRE(!(dm1central_square(s,15,3)&8)&&dm1time_events(s,15,3,0)==0,"actual reset closes pit15,3 with no older pending reopen deadline");
  const struct DungeonGroup_Compat *guard=&s->world.things->groups[68];
- TIME_REQUIRE(guard->creatureType==16&&guard->health[0]>0&&guard->count==1&&dm1cavern_owners(s,0x1044)==1,
-  "the actual original two-Trolin guard remains genuinely alive and owned before entry to the northern Gold corridor");
+ TIME_REQUIRE(guard->creatureType==16&&
+  (guard->health[0]?(guard->count==1&&dm1cavern_owners(s,0x1044)==1):
+   (guard->next==THING_NONE&&dm1cavern_owners(s,0x1044)==0&&
+    dm1topaz_word(s->world.things->rawThingData[THING_TYPE_GROUP]+68*16)==THING_NONE)),
+  "the original Trolin guard is either still uniquely owned or has genuinely retired during the timed route");
  TIME_REQUIRE(chain_has(s,2,22,5,0x681d)&&dm1cavern_owners(s,0x681d)==1&&s->world.things->junks[29].type==17&&
   dm1_v1_dungeon_get_object_type_pc34(s->world.things,0x681d)==184&&
   dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+29*4)==THING_ENDOFLIST&&
   dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+29*4+2)==0x0091,
   "original singleton fourth Gold681d has exact subtype17 canonical184 rather than a coin or the preserved Ra key");
- TIME_REQUIRE(dm1g68_lure_northern(s,fb)&&dm1iron_party_alive(s),
+ TIME_REQUIRE((guard->health[0]?dm1g68_lure_northern(s,fb):dm1cavern_walk(s,fb,21,5,1))&&dm1iron_party_alive(s),
   "every original northern corridor edge follows live Trolin movement, genuine combat or uniquely owned disengagement");
  for(int attempt=0;attempt<8;attempt++) {
   unsigned short members[16],t=F0511_DUNGEON_GetSquareFirstThing_Compat(s->world.dungeon,s->world.things,2,22,5);int count=0;

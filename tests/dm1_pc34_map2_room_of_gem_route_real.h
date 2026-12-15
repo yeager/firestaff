@@ -7,15 +7,31 @@
 #define GEM_REQUIRE(c,m) do {if(!(c)){fprintf(stderr,"Room Of The Gem: %s at %d:(%d,%d,d%d) tick%u HP%u/%u/%u\n",m,s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);return 0;}}while(0)
 static unsigned char dm1gem_unused_junk[1024],dm1gem_reused_junk[1024];
 static unsigned char dm1gem_reused_payload[1024][2],dm1gem_unused_payload[1024][2];
+static int dm1gem_rockpile_counts[1024];
+static int dm1gem_census_ready;
 /* GROUP.C F0186:550-640 uses original G0249: one mandatory and one
  * random Boulder per actual Rockpile death, allocating F0166 records. */
 static int dm1gem_loot(M11_GameViewState *s,int group,int beforeCount,int afterCount)
 {
- if(s->world.things->groups[group].creatureType!=7||afterCount>=beforeCount)return 1;
- int boulders=0,deaths=beforeCount-afterCount;
+ (void)beforeCount;(void)afterCount;
+ if(!dm1gem_census_ready)return 1;
+ int boulders=0,deaths=0;
+ /* AI and projectile phases can kill a Rockpile during approach or
+  * retreat, before the next direct attack's beforeCount is captured. */
+ for(int i=0;i<s->world.things->groupCount;i++) {
+  const struct DungeonGroup_Compat *g=&s->world.things->groups[i];
+  if(g->creatureType!=7)continue;
+  int count=g->health[0]?g->count+1:0;
+  GEM_REQUIRE(count<=dm1gem_rockpile_counts[i],"original Rockpile population never increases during the Gem route");
+  deaths+=dm1gem_rockpile_counts[i]-count;dm1gem_rockpile_counts[i]=count;
+ }
+ if(!deaths)return 1;
  for(int i=0;i<s->world.things->junkCount-3;i++) {
   const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_JUNK]+i*4;
-  if(!dm1gem_unused_junk[i]||dm1topaz_word(raw)==THING_NONE)continue;
+  /* F0349 also frees actual food records after the initial census. */
+  if((!dm1gem_unused_junk[i]&&!dm1cavern_consumed_food[i])||
+     dm1gem_reused_junk[i]||dm1topaz_word(raw)==THING_NONE||
+     dm1topaz_word(raw+2)!=25)continue;
   unsigned short t=(unsigned short)(0x2800|i);int floors=0,fx=-1,fy=-1;
   for(int x=0;x<32;x++)for(int y=0;y<32;y++)if(chain_has(s,2,x,y,t)){++floors;fx=x;fy=y;}
   GEM_REQUIRE(s->world.things->junks[i].type==25&&dm1topaz_word(raw+2)==25&&
@@ -40,12 +56,15 @@ static int dm1gem_retired_lifetime(M11_GameViewState *s,unsigned short t)
 }
 /* IO.C F0070 rotates a dragged champion into the chosen party-relative
  * cell through actual icon input. Apply this after genuine combat turns. */
-static int dm1gem_formation(M11_GameViewState *s,unsigned char *fb)
+static int dm1gem_place_formation(M11_GameViewState *s,unsigned char *fb)
 {
  static const int heroes[3]={1,2,0};
  int protectWuuf=s->world.party.champions[2].hp.current*s->world.party.champions[0].hp.maximum<
   s->world.party.champions[0].hp.current*s->world.party.champions[2].hp.maximum;
  int targets[3]={1,protectWuuf?3:0,protectWuuf?0:3};
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
+  targets[0]=1;targets[1]=0;targets[2]=3;
+ }
  for(int step=0;step<3;step++) {
   int hero=heroes[step],target=targets[step],source=(s->world.party.champions[hero].cell+4-s->world.party.direction)&3;
   if(source==target)continue;
@@ -74,15 +93,31 @@ static int dm1gem_formation(M11_GameViewState *s,unsigned char *fb)
   (void)M11_GameView_HandlePointerMove(s,225,32);
  }
  GEM_REQUIRE(((s->world.party.champions[0].cell+4-s->world.party.direction)&3)==targets[2]&&
-  ((s->world.party.champions[1].cell+4-s->world.party.direction)&3)==1&&((s->world.party.champions[2].cell+4-s->world.party.direction)&3)==targets[1],
+  ((s->world.party.champions[1].cell+4-s->world.party.direction)&3)==targets[0]&&((s->world.party.champions[2].cell+4-s->world.party.direction)&3)==targets[1],
   "genuine pointer input keeps the Katana fighter front and protects the actually more wounded caster behind the healthier one");
+ return 1;
+}
+static int dm1gem_formation(M11_GameViewState *s,unsigned char *fb)
+{
+ GEM_REQUIRE(dm1gem_place_formation(s,fb),"ordinary source formation protects the wounded caster");
+ return 1;
+}
+static int dm1gem_snapshot_free_junk(M11_GameViewState *s)
+{
  GEM_REQUIRE(s->world.things->junkCount>=3&&s->world.things->junkCount<=1024,"source fixed-possession census stays inside the actual bounded JUNK pool");
  memset(dm1gem_unused_junk,0,sizeof(dm1gem_unused_junk));
+ memset(dm1gem_reused_junk,0,sizeof(dm1gem_reused_junk));
+ GEM_REQUIRE(s->world.things->groupCount<=1024,"native group pool fits the bounded Rockpile census");
+ for(int i=0;i<s->world.things->groupCount;i++) {
+  const struct DungeonGroup_Compat *g=&s->world.things->groups[i];
+  dm1gem_rockpile_counts[i]=g->health[0]?g->count+1:0;
+ }
  for(int i=0;i<s->world.things->junkCount-3;i++) {
   const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_JUNK]+i*4;
   dm1gem_unused_junk[i]=dm1topaz_word(raw)==THING_NONE&&s->world.things->junks[i].next==THING_NONE;
   memcpy(dm1gem_unused_payload[i],raw+2,2);
  }
+ dm1gem_census_ready=1;
  return 1;
 }
 static int dm1gem_raw_sensor(const M11_GameViewState *s,int i,unsigned a,unsigned b,unsigned c,unsigned d)
@@ -224,6 +259,7 @@ static int dm1_pc34_map2_room_of_gem_route_real(M11_GameViewState *s,unsigned ch
  }
  static const unsigned short previousGold[]={0x280d,0x281c};
  for(int i=0;i<2;i++)GEM_REQUIRE(dm1gem_retired_lifetime(s,previousGold[i]),"the two genuinely consumed preceding Gold item lifetimes are free before any new Gem combat allocation");
+ GEM_REQUIRE(dm1gem_snapshot_free_junk(s),"capture free native records once before Gem route allocations");
  unsigned char previousLocks[2][8],previousDoors[2][4];
  for(int i=0;i<2;i++){memcpy(previousLocks[i],s->world.things->rawThingData[THING_TYPE_SENSOR]+(11+i)*8,8);memcpy(previousDoors[i],s->world.things->rawThingData[THING_TYPE_DOOR]+(29+i)*4,4);}
  unsigned char lock13[8],door31[4];memcpy(lock13,s->world.things->rawThingData[THING_TYPE_SENSOR]+13*8,8);
@@ -456,8 +492,18 @@ static int dm1_pc34_map2_room_of_gem_route_real(M11_GameViewState *s,unsigned ch
   GEM_REQUIRE(F0512_DUNGEON_GetThingNext_Compat(s->world.things,t)==next&&dm1topaz_word(s->world.things->rawThingData[THING_GET_TYPE(t)]+THING_GET_INDEX(t)*4)==next,
    "remaining original food, scroll and coin owners keep their exact raw/typed central chest chain order");
  }
- for(int i=0;i<2;i++)GEM_REQUIRE(dm1gem_retired_lifetime(s,previousGold[i]),
-  "each preceding consumed Gold is still retired or has its exact source-proven free-to-Boulder birth and unique new owner");
+ for(int i=0;i<2;i++) {
+  if(!dm1gem_retired_lifetime(s,previousGold[i])) {
+   int index=THING_GET_INDEX(previousGold[i]);
+   fprintf(stderr,"Gem preceding Gold %04x owners%d rawNext%04x rawPayload%04x typedNext%04x type%d tracked%d\n",
+    previousGold[i],dm1cavern_owners(s,previousGold[i]),
+    dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+index*4),
+    dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+index*4+2),
+    s->world.things->junks[index].next,s->world.things->junks[index].type,dm1gem_reused_junk[index]);
+  }
+  GEM_REQUIRE(dm1gem_retired_lifetime(s,previousGold[i]),
+   "each preceding consumed Gold is still retired or has its exact source-proven free-to-Boulder birth and unique new owner");
+ }
  for(int i=0;i<2;i++)GEM_REQUIRE(memcmp(previousLocks[i],s->world.things->rawThingData[THING_TYPE_SENSOR]+(11+i)*8,8)==0&&
   memcmp(previousDoors[i],s->world.things->rawThingData[THING_TYPE_DOOR]+(29+i)*4,4)==0&&(dm1central_square(s,22+i*2,30)&7)==0,
   "both genuinely consumed preceding Gold locks and open exit doors remain unchanged controls");

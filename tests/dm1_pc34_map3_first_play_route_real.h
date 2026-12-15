@@ -307,6 +307,27 @@ static int dm1_pc34_map3_first_play_route_real(M11_GameViewState *s,unsigned cha
  M3_REQUIRE(chain_has(s,3,26,28,0x101d)&&guard->creatureType==7&&guard->count==0&&guard->health[0]==132&&guard->slot==THING_ENDOFLIST&&
   dm1topaz_word(gr)==THING_ENDOFLIST&&dm1topaz_word(gr+2)==THING_ENDOFLIST&&gr[4]==7&&gr[5]==0xff&&dm1topaz_word(gr+6)==132&&dm1cavern_owners(s,0x101d)==1,
   "actual original single Rockpile29 begins at its raw/typed source location and HP132 before any new map3 input");
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
+  M3_REQUIRE(dm1cavern_feed(s,fb),"ordinary food restores actual nutrition before the next long corridor");
+  int ready=0;
+  for(int tick=0;tick<1024&&!ready;tick++) {
+   ready=1;
+   for(int h=0;h<3;h++) {
+    const struct ChampionState_Compat *c=&s->world.party.champions[h];
+    if(c->hp.current<c->hp.maximum||c->stamina.current<c->stamina.maximum*3/4)ready=0;
+   }
+   if(ready)break;
+   if(!s->resting) {
+    M3_REQUIRE(tick==0&&M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&s->resting,
+     "ordinary rest begins at the genuine map3 arrival");
+   }
+   (void)M11_GameView_AdvanceIdleTick(s);
+   M3_REQUIRE(dm1iron_party_alive(s),"actual rest and source AI preserve all champions");
+   if(!s->resting)break;
+  }
+  if(s->resting)M3_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,
+   "ordinary wake returns the party to the actual corridor");
+ }
  unsigned short carried[3*CHAMPION_SLOT_COUNT];int carriedCount=0;for(int h=0;h<3;h++)for(int slot=0;slot<CHAMPION_SLOT_COUNT;slot++)if(s->world.party.champions[h].inventory[slot]!=THING_NONE)carried[carriedCount++]=s->world.party.champions[h].inventory[slot];
  static const int route[][3]={{30,30,3},{26,30,0},{26,29,0},{26,28,3},{24,28,2},{24,31,3}};
  for(int i=0;i<6;i++)M3_REQUIRE(dm1m3_walk(s,fb,route[i][0],route[i][1],route[i][2]),"original map3 corridor edges follow live physical frontier movement");

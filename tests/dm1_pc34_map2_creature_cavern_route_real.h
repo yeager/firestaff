@@ -19,6 +19,7 @@ static int dm1cavern_recover_primary_spell;
 static int dm1cavern_automatic_shelter_enabled=1;
 static int (*dm1cavern_tactical_loot)(M11_GameViewState *,int,int,int);
 static int (*dm1cavern_tactical_shelter)(M11_GameViewState *,unsigned char *);
+static int dm1gem_place_formation(M11_GameViewState *,unsigned char *);
 static int dm1cavern_wait_step_gate(M11_GameViewState *s)
 {
  for(int wait=0;wait<64&&(s->dm1V1MovementPipeline.disabledMovementTicks>0||s->dm1V1MovementPipeline.projectileDisabledMovementTicks>0);wait++)
@@ -364,6 +365,9 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
                 "optional test-only HP assistance applies only to the living party between complete combat turns");
         CAVERN_REQUIRE(dm1cavern_count_observed_deaths(s,gi,&observedCount,&deaths),"account real deaths since the previous combat observation");
         CAVERN_REQUIRE(dm1iron_party_alive(s),"all original champions survive genuine branch combat");
+        if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))
+            CAVERN_REQUIRE(dm1gem_place_formation(s,fb),
+                "ordinary formation protects the more injured caster during live combat");
         CAVERN_REQUIRE(dm1cavern_watch_c14(s,"combat loop"),"native and typed projectile Next retain one actual lifetime");
         int weakFinish=0;
         if(dm1cavern_weak_adjacent(s,gi)) {
@@ -457,6 +461,9 @@ static int dm1cavern_fight(M11_GameViewState *s,unsigned char *fb,int gi,int goa
         int beforeCount=g->count+1;
         int caster=weakFinish?-1:s->world.party.champions[0].mana.current>=13&&!s->actionDisabledTicks[0]?0:
             s->world.party.champions[2].mana.current>=13&&!s->actionDisabledTicks[2]?2:-1;
+        if(caster>=0 && g->creatureType==10 && getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") &&
+            M11_GameView_GetSkillLevel(s,caster,16)<4)
+            caster=-1;
         /* Reserve area damage for Rockpiles/Trolins and larger Mummy groups. */
         if(caster>=0&&(!dm1cavern_reserve_small_mummy_spells||g->creatureType!=10||g->count>=2)) {
             int nativeFree=-1,runtimeFree=-1;
@@ -669,6 +676,10 @@ static int dm1cavern_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int
 {
     for(int step=0;step<512&&!pose(s,2,x,y,d);step++) {
         CAVERN_REQUIRE(dm1iron_party_alive(s),"living party follows the genuine Cavern corridor");
+        if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") &&
+            s->world.party.champions[0].hp.current<s->world.party.champions[0].hp.maximum*3/4)
+            CAVERN_REQUIRE(dm1gem_place_formation(s,fb),
+                "ordinary formation protects the injured caster while traversing the corridor");
         CAVERN_REQUIRE(dm1cavern_watch_c14(s,"corridor loop"),"actual corridor movement preserves native projectile lifetime ownership");
         CAVERN_REQUIRE(dm1cavern_try_recover(s,fb),"actual closed-door rest and source resource recovery");
         CAVERN_REQUIRE(dm1cavern_frontier_one(s,fb,x,y,d),
@@ -860,6 +871,10 @@ static int dm1cavern_try_recover(M11_GameViewState *s,unsigned char *fb)
     if(!dm1cavern_automatic_shelter_enabled||dm1cavern_recovery_active||(dm1central_square(s,18,16)&7)!=0)return 1;
     int hurt=0;
     for(int hero=0;hero<3;hero++)hurt|=s->world.party.champions[hero].hp.current<s->world.party.champions[hero].hp.maximum*3/4;
+    /* With finite provisions, retain healthy champions' mana instead of
+     * repeatedly spending food on a full-resource rest. Combat can use
+     * the equipped weapon while spell resources recover naturally. */
+    if(!hurt && getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))return 1;
     if(!hurt&&!(s->world.party.champions[0].mana.current<13&&(dm1cavern_recover_primary_spell||s->world.party.champions[2].mana.current<26)))return 1;
     if(!dm1central_walk_one(s,17,16,1,0)) {
         if(!dm1cavern_tactical_shelter)return 1;
