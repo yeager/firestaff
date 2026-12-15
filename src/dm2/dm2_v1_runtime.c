@@ -20628,7 +20628,7 @@ static int dm2_runtime_wall_key_transfer(DM2_V1_RuntimeState *rt,
     uint8_t *act = dm2_v1_record_pool_address_mut(&rt->record_pools, (int16_t)actuator);
     uint16_t flags, actual;
     int place, face, head, cursor, steps = 0, match_count = 0, contains = 0;
-    int invoked = 0;
+    int invoked = 0, allocate = 0;
     int16_t pool_head, raw_head;
     DM2_V1_SkprojectCutRecordReceipt cut;
     DM2_V1_SkprojectAppendRecordReceipt append;
@@ -20680,14 +20680,13 @@ static int dm2_runtime_wall_key_transfer(DM2_V1_RuntimeState *rt,
             return 0;
         item = (uint16_t)((item & 0x3fffu) | (face << 14));
     } else {
-        /* A key not materialized in the wall chain needs the source
-         * allocator and recycler, which cannot yet publish every raw slot. */
-        if ((item != 0u && item != 0xffffu) || found == 0xffffu) return 0;
+        if (item != 0u && item != 0xffffu) return 0;
+        allocate = found == 0xffffu;
         item = found;
     }
     if (!dm2_runtime_record_chain_mirrors_complete(
             rt, dungeon, rt->dungeon_level, x, y, (int16_t)item, &contains, NULL) ||
-        contains == place) return 0;
+        (!allocate && contains == place)) return 0;
     memset(&pools_before, 0, sizeof(pools_before));
     if (!dm2_v1_record_pool_set_clone(&pools_before, &rt->record_pools) ||
         !(raw_before = malloc((size_t)dungeon->raw_size))) {
@@ -20697,6 +20696,60 @@ static int dm2_runtime_wall_key_transfer(DM2_V1_RuntimeState *rt,
     memcpy(raw_before, dungeon->raw_data, (size_t)dungeon->raw_size);
     timers_before = rt->timer_queue;
     pool_head = raw_head = (int16_t)head;
+    if (allocate) {
+        /* skgame.cpp:1274-1283 calls ALLOC_NEW_DBITEM when the occupied
+         * key hole has no item on its wall. The recycler can unlink records
+         * elsewhere, so mirror every changed pool record into the dungeon. */
+        int16_t fresh = dm2_v1_alloc_new_dbitem_from_world(
+            &rt->record_pools, dungeon, rt->dungeon_level, key_type);
+        uint8_t *pool_item, *raw_item;
+        if (fresh == DM2_V1_RECORD_HANDLE_NULL) {
+            dm2_v1_record_pool_set_free(&rt->record_pools);
+            rt->record_pools = pools_before;
+            memset(&pools_before, 0, sizeof(pools_before));
+            memcpy(dungeon->raw_data, raw_before, (size_t)dungeon->raw_size);
+            if (!dm2_v1_record_pool_set_clone(&pools_before, &rt->record_pools)) {
+                free(raw_before);
+                return 0;
+            }
+            fresh = dm2_v1_alloc_new_dbitem(&rt->record_pools, key_type);
+        }
+        if (fresh == DM2_V1_RECORD_HANDLE_NULL) goto rollback;
+        for (int db = 0; db < DM2_V1_RECORD_POOL_COUNT; ++db) {
+            const DM2_V1_RecordPool *p = &rt->record_pools.pools[db];
+            const DM2_V1_RecordPool *old = &pools_before.pools[db];
+            int count = p->record_count + p->extension_count;
+            if (count != old->record_count + old->extension_count ||
+                p->record_size != old->record_size) goto rollback;
+            for (int n = 0; n < count; ++n) {
+                int16_t handle = (int16_t)((db << 10) | n);
+                const uint8_t *before = dm2_v1_record_pool_address(&pools_before, handle);
+                const uint8_t *after = dm2_v1_record_pool_address(&rt->record_pools, handle);
+                uint8_t *raw;
+                if (!before || !after) goto rollback;
+                if (!memcmp(before, after, (size_t)p->record_size)) continue;
+                raw = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+                    dungeon, (uint16_t)handle, NULL, NULL, NULL);
+                if (!raw) goto rollback;
+                memcpy(raw, after, (size_t)p->record_size);
+            }
+        }
+        item = (uint16_t)(((uint16_t)fresh & 0x3fffu) | (face << 14));
+        pool_item = dm2_v1_record_pool_address_mut(&rt->record_pools, fresh);
+        raw_item = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+            dungeon, item, NULL, NULL, NULL);
+        if (!pool_item || !raw_item) goto rollback;
+        pool_head = raw_head = (int16_t)dm2_v1_dungeon_get_first_thing(
+            dungeon, rt->dungeon_level, x, y);
+        memset(&append, 0, sizeof(append));
+        if (!dm2_v1_record_pool_append_to_list(&rt->record_pools, &pool_head, (int16_t)item) ||
+            !dm2_v1_skproject_append_record_to(dungeon, item, (uint16_t *)&raw_head,
+                                               -1, -1, -1, &append) || !append.valid ||
+            pool_head != raw_head ||
+            dm2_v1_dungeon_set_first_thing(dungeon, rt->dungeon_level,
+                                            x, y, (uint16_t)raw_head) != 0)
+            goto rollback;
+    }
     if (place) {
         memset(&append, 0, sizeof(append));
         if (!dm2_v1_record_pool_append_to_list(&rt->record_pools, &pool_head, (int16_t)item) ||
@@ -20749,7 +20802,10 @@ static int dm2_runtime_wall_key_transfer(DM2_V1_RuntimeState *rt,
         if (rt->timer_queue.count != count + 1u) goto rollback;
         invoked = 1;
     }
-    if (dm2_v1_runtime_set_leader_hand_object(place ? 0xffffu : item) != 0)
+    /* TAKE_OBJECT clears the wall direction before handing over the item
+     * (SKWINSPX v4 skuievnt.cpp:251-256). */
+    if (dm2_v1_runtime_set_leader_hand_object(
+            place ? 0xffffu : (item & 0x3fffu)) != 0)
         goto rollback;
     dm2_v1_record_pool_set_free(&pools_before);
     free(raw_before);

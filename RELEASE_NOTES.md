@@ -1,3 +1,5 @@
+- `DM2 DOS`: Retrieve an unmaterialized wall key through the record recycler.
+
 - `DM2 DOS`: Insert and retrieve existing matching wall keys.
 
 - `DM2 DOS`: Clip floor and ceiling source pixels at wall boundaries without rescaling them.

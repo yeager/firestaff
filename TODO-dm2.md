@@ -3898,7 +3898,7 @@ test other editions.
 covered by retail pixel tests. Moving views and other platforms still
 need visual comparison.
 
-2026-12-15 DOS wall controls: Materialize a missing key for an occupied
-key hole using the source allocator and recycler. Verify sealed-button
-interactions and multiple actuators on the same wall face against retail
-state. Existing key insertion and retrieval pass DOS EN/FR fixture tests.
+2026-12-16 DOS wall controls: Verify sealed-button interactions and multiple
+actuators on the same wall face against retail state. Key insertion, retrieval
+and controlled recycling pass DOS EN/FR fixture tests. Recycling still
+requires a raw record slot that the dungeon can represent.

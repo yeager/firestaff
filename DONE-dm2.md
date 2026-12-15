@@ -1444,3 +1444,9 @@ checking the addressed door's seal.
 existing wall item. The source-facing actuator state, linked records, hand,
 charges and outgoing messages are updated together. DOS EN/FR tests exercise
 a placement and retrieval round trip using a retail item as a test fixture.
+
+
+2026-12-16: An occupied wall key hole without a materialized key now
+uses the source record recycler or a free slot, mirrors changed records,
+and retrieves the key. DOS EN/FR tests use a retail dungeon with a
+controlled recyclable item and verify that its original tile loses ownership.
