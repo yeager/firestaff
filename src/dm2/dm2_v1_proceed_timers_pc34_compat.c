@@ -49,6 +49,7 @@ int dm2_v1_timer_type_is_known(uint8_t type)
         case DM2_V1_TIMER_UPDATE_WEATHER:
         case DM2_V1_TIMER_ORNATE_ANIMATOR:
         case DM2_V1_TIMER_TICK_GENERATOR:
+        case DM2_V1_TIMER_RELEASE_WALL_BUTTON:
         case DM2_V1_TIMER_RELEASE_DOOR_BUTTON:
         case DM2_V1_TIMER_PROCESS_59:
         case DM2_V1_TIMER_ORNATE_NOISE:

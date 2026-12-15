@@ -304,6 +304,7 @@ int main(void)
         memset(&dispatcher, 0, sizeof(dispatcher));
         dispatcher.context = &log2;
         dispatcher.handlers[DM2_V1_TIMER_DESTROY_DOOR] = logging_handler;
+        dispatcher.handlers[DM2_V1_TIMER_RELEASE_WALL_BUTTON] = logging_handler;
         dispatcher.handlers[DM2_V1_TIMER_RELEASE_DOOR_BUTTON] = logging_handler;
         dispatcher.handlers[DM2_V1_TIMER_PROCESS_59] = logging_handler;
 
@@ -311,17 +312,21 @@ int main(void)
         memset(&receipt, 0, sizeof(receipt));
         {
             DM2_V1_SourceTimer t02 = mk_timer(10, 0, DM2_V1_TIMER_DESTROY_DOOR, 0);
+            DM2_V1_SourceTimer t57 = mk_timer(10, 0, DM2_V1_TIMER_RELEASE_WALL_BUTTON, 0);
             DM2_V1_SourceTimer t58 = mk_timer(10, 0, DM2_V1_TIMER_RELEASE_DOOR_BUTTON, 0);
             DM2_V1_SourceTimer t59 = mk_timer(10, 0, DM2_V1_TIMER_PROCESS_59, 0);
             (void)dm2_v1_source_timer_enqueue(&queue, &t02, 0);
+            (void)dm2_v1_source_timer_enqueue(&queue, &t57, 3);
             (void)dm2_v1_source_timer_enqueue(&queue, &t58, 1);
             (void)dm2_v1_source_timer_enqueue(&queue, &t59, 2);
         }
         (void)dm2_v1_proceed_timers(&queue, 10, &dispatcher, &receipt);
-        CHECK(log2.count == 3,
-              "0x02/0x58/0x59 all dispatched through handlers");
-        CHECK(receipt.dispatched_count == 3,
-              "0x02/0x58/0x59 consumed count matches");
+        CHECK(log2.count == 4,
+              "0x02/0x57/0x58/0x59 all dispatched through handlers");
+        CHECK(receipt.dispatched_count == 4,
+              "0x02/0x57/0x58/0x59 consumed count matches");
+        CHECK(receipt.type_tally[DM2_V1_TIMER_RELEASE_WALL_BUTTON] == 1,
+              "0x57 tallied once");
         CHECK(receipt.type_tally[DM2_V1_TIMER_DESTROY_DOOR] == 1,
               "0x02 tallied once");
         CHECK(receipt.type_tally[DM2_V1_TIMER_RELEASE_DOOR_BUTTON] == 1,

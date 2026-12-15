@@ -579,7 +579,7 @@ static int handle_actuate_floor_mecha(void *context, const DM2_V1_SourceTimer *t
         timer, source_index, receipt);
 }
 
-#define WIRED_COUNT 28
+#define WIRED_COUNT 29
 
 void dm2_v1_timer_dispatch_wiring_init(
     DM2_V1_TimerDispatcher *dispatcher,
@@ -612,6 +612,8 @@ void dm2_v1_timer_dispatch_wiring_init(
     dispatcher->handlers[DM2_V1_TIMER_UPDATE_WEATHER] = handle_update_weather;
     dispatcher->handlers[DM2_V1_TIMER_ORNATE_ANIMATOR] = handle_ornate_animator;
     dispatcher->handlers[DM2_V1_TIMER_TICK_GENERATOR] = handle_tick_generator;
+    /* SKWINSPX v4 skevent.cpp:2784-2787 clears ActiveStatus for 0x57. */
+    dispatcher->handlers[DM2_V1_TIMER_RELEASE_WALL_BUTTON] = handle_5b_record_clear;
     dispatcher->handlers[DM2_V1_TIMER_RELEASE_DOOR_BUTTON] = handle_release_door_button;
     dispatcher->handlers[DM2_V1_TIMER_PROCESS_59] = handle_process_59;
     dispatcher->handlers[DM2_V1_TIMER_ORNATE_NOISE] = handle_ornate_noise;

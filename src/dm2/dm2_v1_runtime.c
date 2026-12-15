@@ -10270,7 +10270,15 @@ static int dm2_runtime_5b_record_clear(
                                                  &type, &size);
     if (!record || size < 5) return 0;
 
-    record[4] &= (uint8_t)~0x01u;
+    {
+        uint8_t *live = dm2_v1_record_pool_address_mut(
+            &rt->record_pools, (int16_t)record_id);
+        if (!live) return 0;
+        dm2_runtime_record_wr16(rt, record + 4,
+            (uint16_t)(dm2_runtime_record_rd16(rt, record + 4) & ~1u));
+        dm2_runtime_record_wr16(rt, live + 4,
+            (uint16_t)(dm2_runtime_record_rd16(rt, live + 4) & ~1u));
+    }
     return 1;
 }
 
@@ -14781,6 +14789,8 @@ void dm2_v1_runtime_tick(void) {
          * committed GAME_LOAD graph now supplies the authenticated map
          * owner and record lookup; invalid map/record admission returns a
          * rejected handler result without a host fallback mutation. */
+        dispatcher.handlers[DM2_V1_TIMER_RELEASE_WALL_BUTTON] =
+            dm2_runtime_5b_record_clear;
         dispatcher.handlers[DM2_V1_TIMER_RELEASE_DOOR_BUTTON] =
             dm2_runtime_release_door_button_timer;
         dispatcher.handlers[DM2_V1_TIMER_PROCESS_59] =

@@ -1429,3 +1429,7 @@ tests compare clipped framebuffer pixels with the source planes.
 2026-12-15: Native DOS floor and ceiling geometry remains stationary
 during movement for the verified zero-offset GDAT rows. Retail tests compare
 both frames and check the category and image offsets.
+
+2026-12-15: Timer 0x57 clears the wall actuator's active status, matching
+SKWINSPX v4 skevent.cpp:2784-2787 and the Actuator layout. Tests distinguish
+the wall bit from the door button bit cleared by 0x58.

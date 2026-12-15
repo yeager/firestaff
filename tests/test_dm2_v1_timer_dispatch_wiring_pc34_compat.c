@@ -5,7 +5,7 @@
 
 static void test_wiring_count(void)
 {
-    assert(dm2_v1_timer_dispatch_wiring_count() == 28);
+    assert(dm2_v1_timer_dispatch_wiring_count() == 29);
     printf("test_wiring_count OK\n");
 }
 
@@ -19,7 +19,7 @@ static void test_init_populates_handlers(void)
 
     static const int wired_types[] = {
         0x01, 0x02, 0x0C, 0x0D, 0x0E, 0x15, 0x19, 0x1D, 0x1E, 0x21, 0x22,
-        0x3C, 0x3D, 0x46, 0x47, 0x48, 0x4B, 0x54, 0x55, 0x56, 0x58, 0x59,
+        0x3C, 0x3D, 0x46, 0x47, 0x48, 0x4B, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59,
         0x5A, 0x5B, 0x5C, 0x5D, 0x5E
     };
     for (size_t i = 0; i < sizeof(wired_types) / sizeof(wired_types[0]); i++) {
@@ -161,6 +161,12 @@ static void test_release_door_button_fires(void)
     int result = dispatcher.handlers[0x58](&wctx, &timer, 0, &receipt);
     assert(result == 1);
     assert((mock_record[3] & 0x08) == 0);
+    memset(mock_record, 0xFF, sizeof(mock_record));
+    timer.type = 0x57;
+    result = dispatcher.handlers[0x57](&wctx, &timer, 0, &receipt);
+    assert(result == 1);
+    assert((mock_record[4] & 0x01) == 0);
+    assert((mock_record[3] & 0x08) != 0);
     printf("test_release_door_button_fires OK\n");
 }
 

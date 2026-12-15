@@ -1,5 +1,7 @@
 - `DM2 DOS`: Clip floor and ceiling source pixels at wall boundaries without rescaling them.
 
+- `DM2`: Release the wall actuator's active bit when timer 0x57 fires.
+
 - `DM2 DOS`: Preserve native floor and ceiling placement during movement.
 
 - `DM2 DOS`: Resolve scout-map ladder links and upward pit landings.
