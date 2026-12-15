@@ -37,11 +37,13 @@ leaving the panel. Earlier statements below about there being no live map
 renderer or event 150 handler describe the previous state.
 
 Remaining map work includes additional dynamic tile and stationary overlays,
-complete dynamic tile summaries, command slots, teleporter
-redirection and full scout behavior, and platform-specific input and presentation
-beyond PC English and French. An in-memory scout fixture now verifies destination
-clicks and marker changes with retail data. The grid collector can
-return incomplete summaries, so a rendered panel does not establish parity.
+complete dynamic tile summaries, teleporter redirection and full scout
+behavior. DOS command slots now draw eligible CMDSTR icons, and click dispatch
+resolves the compacted source action list. Unsupported action types and
+platform-specific input and presentation beyond PC English and French remain
+open. An in-memory scout fixture verifies destination clicks and marker
+changes with retail data. The grid collector can return incomplete summaries,
+so a rendered panel does not establish parity.
 
 2026-12-15 Amiga HUD: The original-media title regression passes after
 native squad evidence is admitted. Continue with full inventory interaction
