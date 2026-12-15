@@ -17771,6 +17771,92 @@ static void dm2_map_draw_floor_items(DM2_MagicMapDraw *d,
     }
 }
 
+/* SKWINDOS/dm2bye.cpp:310-368, 420-451.
+ * The last visible creature in the tile chain owns the overlay. Mobile
+ * creatures use the two directional frames for each game tick. The DOS
+ * static-object branch uses the first directional pair. */
+static void dm2_map_draw_creature(DM2_MagicMapDraw *d,
+    const DM2_V1_RuntimeMagicMapCell *cell, int dir, int px, int py,
+    int flags, const DM2_V1_GuiDrawCallbacks *cb)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    uint16_t link = cell->tile_summary_words[2], selected = DM2_THING_END_MARKER;
+    uint16_t selected_flags = 0;
+    const uint8_t *creature = NULL;
+    if (cell->tile_summary_words[0] != 1 || !(flags & 0xa5)) return;
+    for (unsigned count = 0; link != DM2_THING_END_MARKER && count < 256; ++count) {
+        int pool = dm2_v1_record_handle_pool((int16_t)link);
+        uint16_t next;
+        if (link == 0xffffu || pool < 4 || !dm2_map_chain_next(rt, link, &next) || next == link)
+            break;
+        if (pool == 4) {
+            const uint8_t *r = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)link);
+            uint16_t ai = 0, special = 0;
+            if (r && dm2_v1_creature_ai_spec_flags(r[4], &ai)) {
+                (void)dm2_v1_query_gdat_entry_data_index(dm2_v1_boot_asset_loader(d->profile),
+                    DM2_GDAT_CATEGORY_CREATURES, r[4], DM2_GDAT_ENTRY_TYPE_WORD_VALUE, 0xf9, &special);
+                if (special || ((ai & DM2_AIFLAG_STATIC) ? (flags & 0x80) : (flags & 0x21))) {
+                    selected = link; selected_flags = ai; creature = r;
+                }
+            }
+        }
+        link = next;
+    }
+    if (!creature || selected == DM2_THING_END_MARKER)
+        return;
+    {
+        DM2_MagicMapAtlas *a = (flags & 0x20) ? NULL :
+            dm2_map_atlas(d, DM2_GDAT_CATEGORY_CREATURES, creature[4], DM2_GDAT_IMG_MAP_CHIP);
+        if (a && a->width >= 14) {
+            int frames = a->width / 7;
+            int frame;
+            int facing = (dir - creature[15]) & 3;
+            static const uint8_t flips[4] = {0, 0, 3, 3};
+            if (selected_flags & DM2_AIFLAG_STATIC) {
+                frame = facing & 1;
+            } else {
+                frame = (rt->tick_count % (frames / 2)) * 2 + (facing & 1);
+            }
+            dm2_v1_draw_chip_of_magic_map(a, frame, px, py, flips[facing], a->palette, cb, d);
+        } else if ((flags & 0x20) || !(selected_flags & (DM2_AIFLAG_STATIC | DM2_AIFLAG_NONMATERIAL))) {
+            uint16_t item;
+            uint8_t cls2;
+            DM2_V1_SkprojectQueryCls2Receipt receipt;
+            if (dm2_runtime_active_magic_map(rt, &item) &&
+                dm2_v1_skproject_query_cls2_from_record(item, &rt->record_pools, &cls2, &receipt)) {
+                a = dm2_map_atlas(d, DM2_GDAT_CATEGORY_CONTAINERS, cls2, 0x40);
+                int frame = (rt->tick_count & 1) + ((flags & 0x20) ? 3 : 0);
+                if (a && (frame + 1) * 7 <= a->width)
+                    dm2_v1_draw_chip_of_magic_map(a, frame, px, py, 0, a->palette, cb, d);
+            }
+        }
+    }
+    if ((selected_flags & DM2_AIFLAG_STATIC) && (flags & 4)) {
+        const DM2_AIDefinition *ai = dm2_v1_creature_ai_spec(creature[4]);
+        if (ai && (ai->w30 & 0x0f)) {
+            uint16_t item = dm2_runtime_record_rd16(rt, creature + 2);
+            static const uint8_t flips[4] = {0, 1, 3, 2};
+            for (unsigned count = 0; item != DM2_THING_END_MARKER && count < 256; ++count) {
+                int pool = dm2_v1_record_handle_pool((int16_t)item);
+                uint16_t next;
+                if (item == 0xffffu || pool < 5 || pool > 10 ||
+                    !dm2_map_chain_next(rt, item, &next) || next == item) break;
+                uint8_t cls1, cls2;
+                DM2_V1_SkprojectQueryCls1Receipt r1;
+                DM2_V1_SkprojectQueryCls2Receipt r2;
+                if (dm2_v1_skproject_query_cls1_from_record_ex(item, &rt->record_pools, &cls1, &r1) &&
+                    dm2_v1_skproject_query_cls2_from_record(item, &rt->record_pools, &cls2, &r2)) {
+                    DM2_MagicMapAtlas *a = dm2_map_atlas(d, cls1, cls2, DM2_GDAT_IMG_MAP_CHIP);
+                    if (a && a->width >= 7)
+                        dm2_v1_draw_chip_of_magic_map(a, 0, px, py,
+                            flips[((item >> 14) - dir) & 3], a->palette, cb, d);
+                }
+                item = next;
+            }
+        }
+    }
+}
+
 static void dm2_map_draw_picture(DM2_MagicMapDraw *d, int index, int field,
                                  int rect_id)
 {
@@ -17909,6 +17995,7 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
                                               markers->palette, &cb, d);
         }
         dm2_map_draw_floor_items(d, cell, dir, px, py, flags, &cb);
+        dm2_map_draw_creature(d, cell, dir, px, py, flags, &cb);
 
     }
     for (int i = 0; i < d->atlas_count; ++i)

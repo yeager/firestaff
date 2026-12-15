@@ -1,3 +1,9 @@
+- 2026-12-15: DOS magic maps draw static and mobile creature map chips using
+  the DOS directional frame rules. English and French retail-media fixtures
+  compare rendered pixels with the source chips, including carried objects
+  for eligible static creatures. Missing creature chips use the map-item
+  marker where the source permits it.
+
 - 2026-12-15: DOS magic maps draw floor objects with source-owned GDAT map
   chips when the object rune is enabled. Saved-map roots and floor ornament
   selectors feed the map summary. English and French retail-media tests

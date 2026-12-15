@@ -4,6 +4,7 @@
 #include "dm2_v1_game_load_world_owner.h"
 #include "dm2_v1_skproject_core.h"
 #include "dm2_v1_dungeon_loader.h"
+#include "dm2_v1_creature.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -249,7 +250,7 @@ done:
 
 /* Find a retail floor object in the saved map and compare the map with
  * the object rune off and on. The source save remains untouched. */
-static int test_magic_map_floor_object(const char *archive, const char *path)
+static int test_magic_map_floor_object(const char *archive, const char *path, int mobile)
 {
     DM2_V1_BootStartupLaunch launch;
     DM2_V1_SksaveGameLoadOwner *source;
@@ -284,36 +285,76 @@ static int test_magic_map_floor_object(const char *archive, const char *path)
                         !dm2_v1_sksave_map_owner_tile_record_link(&source->map_owner,
                             level, x, y, &root)) continue;
                     int pool = dm2_v1_record_handle_pool((int16_t)root);
-                    if (pool < 4 || pool > 10) continue;
+                    if (pool < 5 || pool > 10) continue;
                     {
                         DM2_V1_SksaveMapRestoreContext context = {
                             &source->map_owner, &source->record_pools
                         };
-                        int slot = source->record_pools.pools[5].record_count - 1;
+                        int pool_id = mobile ? 4 : 5;
+                        int base = pool_id << 10;
+                        int slot = source->record_pools.pools[pool_id].record_count - 1;
                         int weapon = -1;
                         uint8_t *item = NULL;
                         for (int i = 0; i < 128; ++i) {
                             size_t size = 0;
-                            if (dm2_v1_asset_load_typed_sized(dm2_v1_boot_asset_loader(launch.profile),
-                                DM2_GDAT_CATEGORY_WEAPONS, i, DM2_GDAT_ENTRY_TYPE_IMAGE,
-                                DM2_GDAT_IMG_MAP_CHIP, &size) && size) {
+                            uint16_t ai_flags = 0;
+                            const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(launch.profile);
+                            DM2_V1_GdatImageMetadata metadata;
+                            const DM2_AIDefinition *ai = mobile == 3 ? dm2_v1_creature_ai_spec(i) : NULL;
+                            if (mobile && (!dm2_v1_creature_ai_spec_flags(i, &ai_flags) ||
+                                !!(ai_flags & DM2_AIFLAG_STATIC) != (mobile >= 2))) continue;
+                            if (mobile == 3 && (!ai || !(ai->w30 & 0x0f))) continue;
+                            if (mobile && (!dm2_v1_asset_load_image_metadata(loader,
+                                DM2_GDAT_CATEGORY_CREATURES, i, DM2_GDAT_IMG_MAP_CHIP, &metadata) ||
+                                metadata.width < 14 || metadata.height < 7)) continue;
+                            if (dm2_v1_asset_load_typed_sized(loader,
+                                mobile ? DM2_GDAT_CATEGORY_CREATURES : DM2_GDAT_CATEGORY_WEAPONS,
+                                i, DM2_GDAT_ENTRY_TYPE_IMAGE, DM2_GDAT_IMG_MAP_CHIP, &size) && size) {
                                 weapon = i;
                                 break;
                             }
                         }
                         while (slot >= 0) {
                             item = dm2_v1_record_pool_address_mut(&source->record_pools,
-                                (int16_t)(0x1400 | slot));
+                                (int16_t)(base | slot));
                             if (item && item[0] == 0xff && item[1] == 0xff) break;
                             --slot;
                         }
-                        if (slot < 0 || slot > 1023 || !item || weapon < 0 ||
-                            !dm2_v1_skproject_set_itemtype((uint16_t)(0x1400 | slot),
+                        if (slot < 0 || slot > 1023 || !item || weapon < 0) goto done;
+                        if (mobile) {
+                            memset(item, 0, (size_t)source->record_pools.pools[pool_id].record_size);
+                            item[2] = item[3] = 0xff;
+                            item[4] = (uint8_t)weapon; item[5] = 0xff; item[6] = 100;
+                            if (mobile == 3) {
+                                int n = source->record_pools.pools[5].record_count - 1;
+                                uint8_t *held = NULL;
+                                while (n >= 0) {
+                                    held = dm2_v1_record_pool_address_mut(&source->record_pools,
+                                        (int16_t)(0x1400 | n));
+                                    if (held && held[0] == 0xff && held[1] == 0xff) break;
+                                    --n;
+                                }
+                                if (n < 0 || n > 1023 || !held) goto done;
+                                uint16_t kind = 0;
+                                for (; kind < 128; ++kind) {
+                                    size_t size = 0;
+                                    if (dm2_v1_asset_load_typed_sized(dm2_v1_boot_asset_loader(launch.profile),
+                                        DM2_GDAT_CATEGORY_WEAPONS, kind, DM2_GDAT_ENTRY_TYPE_IMAGE,
+                                        DM2_GDAT_IMG_MAP_CHIP, &size) && size) break;
+                                }
+                                if (kind == 128 || !dm2_v1_skproject_set_itemtype(
+                                    (uint16_t)(0x1400 | n), (uint8_t)kind, &source->record_pools,
+                                    &itemtype)) goto done;
+                                held[0] = 0xfe; held[1] = 0xff;
+                                uint16_t link = (uint16_t)(0x1400 | n);
+                                item[2] = (uint8_t)link; item[3] = (uint8_t)(link >> 8);
+                            }
+                        } else if (!dm2_v1_skproject_set_itemtype((uint16_t)(base | slot),
                                 (uint8_t)weapon, &source->record_pools, &itemtype)) goto done;
                         item[0] = (uint8_t)root; item[1] = (uint8_t)(root >> 8);
                         dm2_v1_sksave_map_owner_change_current_map(&source->map_owner, level);
                         dm2_v1_sksave_map_restore_set_tile_record_link(&context, x, y,
-                            (uint16_t)(0x1400 | slot));
+                            (uint16_t)(base | slot));
                     }
                     source->state.party_map = (uint16_t)level;
                     source->state.party_x = (uint16_t)x;
@@ -336,7 +377,8 @@ static int test_magic_map_floor_object(const char *archive, const char *path)
         source->state.party_map, dm2_v1_runtime_get_party_dir(), 0, 0, &grid);
     if (!dm2_v1_boot_runtime_render_frame(launch.profile, before, 320, 320, 200,
             NULL, NULL, &render) ||
-        !dm2_v1_runtime_click_magical_map_rune(2) ||
+        !dm2_v1_runtime_click_magical_map_rune(mobile ? 0 : 2) ||
+        (mobile == 3 && !dm2_v1_runtime_click_magical_map_rune(2)) ||
         !dm2_v1_boot_runtime_render_frame(launch.profile, after, 320, 320, 200,
             NULL, NULL, &render)) goto done;
     stage = 3;
@@ -347,13 +389,69 @@ static int test_magic_map_floor_object(const char *archive, const char *path)
             c->y != source->state.party_y) continue;
         int px = rect.x + 1 + (c->side + 3) * 8;
         int py = rect.y + 1 + (3 - c->forward) * 8;
-        for (int y = py; y < py + 7; ++y)
-            for (int x = px; x < px + 7; ++x)
-                changed += before[y * 320 + x] != after[y * 320 + x];
+        if (mobile == 3) {
+            uint8_t *pixels = NULL, palette[16], cls1, cls2;
+            uint32_t hash;
+            int w, h, stride;
+            DM2_V1_SkprojectQueryCls1Receipt r1;
+            DM2_V1_SkprojectQueryCls2Receipt r2;
+            uint8_t *creature = dm2_v1_record_pool_address_mut(&source->record_pools,
+                (int16_t)c->tile_summary_words[2]);
+            uint16_t held = creature ? (uint16_t)(creature[2] | (creature[3] << 8)) : 0xffff;
+            if (!creature || !dm2_v1_skproject_query_cls1_from_record_ex(held, &source->record_pools, &cls1, &r1) ||
+                !dm2_v1_skproject_query_cls2_from_record(held, &source->record_pools, &cls2, &r2) ||
+                !dm2_v1_asset_load_image_local_palette(dm2_v1_boot_asset_loader(launch.profile),
+                    cls1, cls2, DM2_GDAT_IMG_MAP_CHIP, palette, &hash) ||
+                dm2_v1_boot_gdat_image_asset_fetch(launch.profile, cls1, cls2,
+                    DM2_GDAT_IMG_MAP_CHIP, &pixels, &w, &h, &stride)) goto done;
+            int flip = (int)(((held >> 14) - dm2_v1_runtime_get_party_dir()) & 3);
+            static const int flips[4] = {0, 1, 3, 2};
+            if (w >= 7 && h >= 7)
+                for (int y = 0; y < 7; ++y)
+                    for (int x = 0; x < 7; ++x) {
+                        int sx = (flips[flip] & 1) ? 6 - x : x;
+                        int sy = (flips[flip] & 2) ? 6 - y : y;
+                        uint8_t color = pixels[sy * stride + sx];
+                        if (color < 16 && color != 10 &&
+                            after[(py + y) * 320 + px + x] == palette[color]) ++changed;
+                    }
+            dm2_v1_boot_gdat_image_asset_free(pixels);
+        } else if (mobile) {
+            uint8_t *pixels = NULL, palette[16];
+            uint32_t hash;
+            int w, h, stride;
+            uint8_t *record = dm2_v1_record_pool_address_mut(&source->record_pools,
+                (int16_t)c->tile_summary_words[2]);
+            if (!record || !dm2_v1_asset_load_image_local_palette(dm2_v1_boot_asset_loader(launch.profile),
+                DM2_GDAT_CATEGORY_CREATURES, record[4], DM2_GDAT_IMG_MAP_CHIP, palette, &hash) ||
+                dm2_v1_boot_gdat_image_asset_fetch(launch.profile, DM2_GDAT_CATEGORY_CREATURES,
+                    record[4], DM2_GDAT_IMG_MAP_CHIP, &pixels, &w, &h, &stride)) goto done;
+            if (w >= 14 && h >= 7) {
+                for (int frame = 0; frame < (mobile == 2 && w >= 70 ? 10 : 2); ++frame) {
+                    if (mobile == 2 && frame > 1 && frame < 8) continue;
+                    int matches = 0;
+                    for (int y = 0; y < 7; ++y)
+                        for (int x = 0; x < 7; ++x) {
+                            int flip = (dm2_v1_runtime_get_party_dir() - record[15]) & 3;
+                            int sx = flip >= 2 ? 6 - x : x;
+                            int sy = flip >= 2 ? 6 - y : y;
+                            uint8_t color = pixels[sy * stride + frame * 7 + sx];
+                            if (color < 16 && color != 10 &&
+                                after[(py + y) * 320 + px + x] == palette[color]) ++matches;
+                        }
+                    if (matches > changed) changed = matches;
+                }
+            }
+            dm2_v1_boot_gdat_image_asset_free(pixels);
+        } else {
+            for (int y = py; y < py + 7; ++y)
+                for (int x = px; x < px + 7; ++x)
+                    changed += before[y * 320 + x] != after[y * 320 + x];
+        }
     }
-    ok = changed > 0;
+    ok = changed >= (mobile ? 5 : 1);
 done:
-    if (!ok) fprintf(stderr, "Magic map floor object: stage=%d found=%d changed=%d\n", stage, found, changed);
+    if (!ok) fprintf(stderr, "Magic map object mode=%d stage=%d found=%d changed=%d\n", mobile, stage, found, changed);
     dm2_v1_boot_startup_launch_cleanup(&launch);
     return ok;
 }
@@ -480,7 +578,10 @@ done:
         return 1;
     }
     if (!test_magic_map_panel(archive, path, 0) || !test_magic_map_panel(archive, path, 1) ||
-        !test_magic_map_floor_object(archive, path)) {
+        !test_magic_map_floor_object(archive, path, 0) ||
+        !test_magic_map_floor_object(archive, path, 1) ||
+        !test_magic_map_floor_object(archive, path, 2) ||
+        !test_magic_map_floor_object(archive, path, 3)) {
         fprintf(stderr, "FAIL: retail DOS magic map panel fixture\n");
         return 1;
     }
