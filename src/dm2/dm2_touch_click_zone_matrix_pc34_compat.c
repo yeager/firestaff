@@ -1821,7 +1821,9 @@ int DM2_TOUCHCLICK_Compat_HitTestInViewExceptCommand(
     unsigned int i;
     for (i = 0; i < DM2_ZONE_COUNT; ++i) {
         const Dm2TouchClickZonePc34Compat* zone = &kDm2TouchClickZones[i];
-        if (zone->view != view || zone->commandId == excludedCommand) continue;
+        if (zone->view != view ||
+                (excludedCommand >= 0 &&
+                 zone->commandId == (unsigned int)excludedCommand)) continue;
         if ((zone->buttonMask & buttonMask) == 0) continue;
         if (screenX < zone->x || screenX >= zone->x + zone->w ||
                 screenY < zone->y || screenY >= zone->y + zone->h)
