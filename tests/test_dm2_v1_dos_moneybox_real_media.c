@@ -9,12 +9,13 @@
 
 /* Build a synthetic currency stack from the retail backup in memory.
  * The original file is never modified. */
-static int test_coin_round_trip(const char *archive, const char *path)
+static int test_coin_round_trip(const char *archive, const char *path,
+                                int stack_count)
 {
     DM2_V1_BootStartupLaunch launch;
     DM2_V1_SksaveGameLoadOwner *source;
     DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
-    uint8_t *record;
+    uint8_t *record, *container;
     uint16_t box, values[10], ids[10], word;
     uint8_t cls2;
     int16_t order[10], counts[10], after[10];
@@ -29,13 +30,19 @@ static int test_coin_round_trip(const char *archive, const char *path)
         !(record = dm2_v1_record_pool_address_mut(&source->record_pools, 0x2805)))
         goto done;
     /* Retail slot 5 maps to distinctive type 0x106 (miscellaneous index 6).
-     * Set the contained DB10 record to that type with a two-coin charge. */
+     * Set the contained DB10 record to that type and direct its ObjectID. */
     word = (uint16_t)((record[2] | ((uint16_t)record[3] << 8)) & 0xc080u);
-    word |= 0x0106u;
+    word |= (uint16_t)(((stack_count - 1) << 8) | 6);
     record[2] = (uint8_t)word;
     record[3] = (uint8_t)(word >> 8);
     leader = source->state.leader_index;
     if (leader < 0 || leader >= source->state.champion_count) goto done;
+    /* Exercise a directed ObjectID whose signed word is negative. */
+    source->heroes[3].item[1] = (int16_t)(0x2401u | 0x8000u);
+    container = dm2_v1_record_pool_address_mut(&source->record_pools, 0x2401);
+    if (!container) goto done;
+    container[2] = 0x05u;
+    container[3] = 0xa8u;
     source->leader_hand_root = DM2_V1_RECORD_HANDLE_NULL;
     source->heroes[leader].item[0] = DM2_V1_RECORD_HANDLE_NULL;
     dm2_v1_game_load_runtime_session_candidate_free(candidate);
@@ -44,12 +51,13 @@ static int test_coin_round_trip(const char *archive, const char *path)
         !dm2_v1_runtime_activate_action_hand(3, 1) ||
         !dm2_v1_runtime_get_active_moneybox(&box, &cls2) ||
         !dm2_v1_runtime_get_active_moneybox_coins(order, counts, values, ids) ||
-        order[5] != 0 || ids[0] != 0x106u || counts[0] != 2)
+        order[5] != 0 || ids[0] != 0x106u || counts[0] != stack_count)
         goto done;
     if (!dm2_v1_runtime_click_moneybox_slot(5) ||
         dm2_v1_runtime_get_leader_hand_object() == 0xffffu ||
+        (stack_count == 1 && dm2_v1_runtime_get_leader_hand_object() != 0xa805u) ||
         !dm2_v1_runtime_get_active_moneybox_coins(order, after, values, ids) ||
-        after[0] != 1) goto done;
+        after[0] != stack_count - 1) goto done;
     {
         uint32_t held = dm2_v1_runtime_get_leader_hand_object();
         int switched = 0;
@@ -70,12 +78,12 @@ static int test_coin_round_trip(const char *archive, const char *path)
     if (!dm2_v1_runtime_click_moneybox_slot(5) ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
         !dm2_v1_runtime_get_active_moneybox_coins(order, after, values, ids) ||
-        after[0] != 2) goto done;
+        after[0] != stack_count) goto done;
     /* Slot zero has a valid denomination but no coins in this fixture. */
     if (!dm2_v1_runtime_click_moneybox_slot(0) ||
         dm2_v1_runtime_get_leader_hand_object() != 0xffffu ||
         !dm2_v1_runtime_get_active_moneybox_coins(order, after, values, ids) ||
-        after[0] != 2) goto done;
+        after[0] != stack_count) goto done;
     ok = 1;
 done:
     dm2_v1_boot_startup_launch_cleanup(&launch);
@@ -116,6 +124,13 @@ int main(void)
     stage = 2;
     if (!dm2_v1_runtime_get_active_moneybox(&box, &cls2) || box != 0x2401u)
         goto done;
+    /* The spell sentinel takes precedence over a previously selected
+     * moneybox hand, even when the physical hand still points at it. */
+    if (!dm2_v1_runtime_enter_spell_mode(3, 0) ||
+        dm2_v1_runtime_get_active_moneybox(&box, &cls2) ||
+        !dm2_v1_runtime_activate_action_hand(3, 1) ||
+        !dm2_v1_runtime_get_active_moneybox(&box, &cls2) || box != 0x2401u)
+        goto done;
     stage = 3;
     if (!dm2_v1_runtime_get_active_moneybox_coins(order, before, values, ids))
         goto done;
@@ -151,7 +166,8 @@ done:
         }
         return 1;
     }
-    if (!test_coin_round_trip(archive, path)) {
+    if (!test_coin_round_trip(archive, path, 2) ||
+        !test_coin_round_trip(archive, path, 1)) {
         fprintf(stderr, "FAIL: synthetic DOS moneybox coin round trip\n");
         return 1;
     }

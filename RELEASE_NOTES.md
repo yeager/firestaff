@@ -1,4 +1,6 @@
 # Unreleased
+- 2026-12-15: Accept directed object references in DM2 moneybox transfers.
+
 - 2026-12-15: Enable the DOS French moneybox input path and verify DOS
   moneybox transfers with an in-memory currency fixture.
 

@@ -1320,3 +1320,9 @@ verify the mana debit, recant without a refund, and dispatch an incomplete
 cast when sufficient mana remains. The full English resume regression also
 passes. This covers the tested control path, including the French graphics
 owner, and does not establish all spell effects.
+
+## 2026-12-15 — Directed moneybox references
+
+Moneybox transfers now accept ObjectIDs whose direction bits set the sign
+bit. The in-memory DOS fixtures exercise directed container and coin references
+through withdrawal and return for English and French GDAT.

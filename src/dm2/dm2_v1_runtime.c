@@ -23613,7 +23613,10 @@ static int dm2_runtime_moneybox_add_coin(void *context, int16_t container,
 {
     DM2_RuntimeMoneyboxClick *click = context;
     DM2_V1_WalletCallbacks wallet;
-    if (!click || container < 0 || coin < 0) return 0;
+    if (!click || container == DM2_V1_RECORD_HANDLE_NULL ||
+        container == DM2_V1_RECORD_HANDLE_END ||
+        coin == DM2_V1_RECORD_HANDLE_NULL ||
+        coin == DM2_V1_RECORD_HANDLE_END) return 0;
     memset(&wallet, 0, sizeof(wallet));
     wallet.is_container_moneybox = dm2_runtime_moneybox_is_container;
     wallet.is_item_currency = dm2_runtime_moneybox_is_currency;
@@ -23643,7 +23646,11 @@ static int16_t dm2_runtime_moneybox_take_coin(void *context,
     DM2_RuntimeMoneyboxClick *click = context;
     DM2_V1_WalletCallbacks wallet;
     uint16_t record;
-    if (!click || container < 0 || order < 0) return DM2_V1_OBJECT_NULL;
+    /* ObjectID direction occupies the high bits. A negative signed
+     * word can still be a live record, so reject only the sentinels. */
+    if (!click || container == DM2_V1_RECORD_HANDLE_NULL ||
+        container == DM2_V1_RECORD_HANDLE_END || order < 0)
+        return DM2_V1_OBJECT_NULL;
     memset(&wallet, 0, sizeof(wallet));
     wallet.is_container_moneybox = dm2_runtime_moneybox_is_container;
     wallet.is_item_currency = dm2_runtime_moneybox_is_currency;
@@ -23687,7 +23694,8 @@ static void dm2_runtime_moneybox_take_object(void *context, int16_t item,
                                              int mode)
 {
     DM2_RuntimeMoneyboxClick *click = context;
-    if (mode != 0 || item < 0 ||
+    if (mode != 0 || item == DM2_V1_RECORD_HANDLE_NULL ||
+        item == DM2_V1_RECORD_HANDLE_END ||
         !dm2_runtime_moneybox_set_hand(click, (uint16_t)item)) {
         if (click) click->failed = 1;
     }
