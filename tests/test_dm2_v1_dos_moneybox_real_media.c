@@ -118,6 +118,46 @@ int main(void)
         !dm2_v1_boot_prepare_sksave_resume_path(&launch, path) ||
         !dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
     stage = 1;
+    {
+        DM2_V1_BootRuntimeRenderReceipt render;
+        DM2_V1_HudPartyState hud;
+        DM2_V1_RuntimeSourceHeroStateReceipt hero;
+        uint8_t framebuffer[320 * 200] = {0};
+        uint32_t held = dm2_v1_runtime_get_leader_hand_object();
+        int old_leader, selected = -1;
+        DM2_V1_HudPartyState before;
+        memset(&render, 0, sizeof(render));
+        (void)dm2_v1_boot_runtime_render_frame(
+            launch.profile, framebuffer, 320, 320, 200, NULL, NULL, &render);
+        if (held == 0u || held == 0xffffu || !render.v1_succeeded ||
+            !dm2_v1_runtime_last_hud_party_state(&hud)) goto done;
+        before = hud;
+        old_leader = hud.leader_index;
+        if (old_leader < 0 || old_leader >= dm2_v1_runtime_get_champion_count())
+            goto done;
+        for (int i = 0; i < dm2_v1_runtime_get_champion_count(); ++i) {
+            if (i == old_leader ||
+                !dm2_v1_runtime_get_source_hero_state((uint8_t)i, &hero) ||
+                hero.cur_hp <= 0) continue;
+            if (dm2_v1_runtime_select_leader_at_position(
+                    (hero.party_position - dm2_v1_runtime_get_party_dir()) & 3)) {
+                selected = i;
+                break;
+            }
+        }
+        memset(&render, 0, sizeof(render));
+        (void)dm2_v1_boot_runtime_render_frame(
+            launch.profile, framebuffer, 320, 320, 200, NULL, NULL, &render);
+        if (selected < 0 || !render.v1_succeeded ||
+            !dm2_v1_runtime_last_hud_party_state(&hud) ||
+            hud.leader_index != selected || !hud.champions[selected].leader ||
+            hud.champions[old_leader].leader ||
+            hud.champions[selected].stat_bar_color != before.champions[selected].stat_bar_color ||
+            hud.champions[old_leader].stat_bar_color != before.champions[old_leader].stat_bar_color ||
+            dm2_v1_runtime_get_leader_hand_object() != held)
+            goto done;
+        puts("PASS: retail DOS leader switch preserves the held object and updates HUD ownership");
+    }
 
     /* Retail backup has a moneybox in champion 3's second hand. */
     if (!dm2_v1_runtime_activate_action_hand(3, 1)) goto done;

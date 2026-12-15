@@ -1,3 +1,10 @@
+- 2026-12-15: The DOS retail backup verifies leader switching with an object held, preserving the object and updating HUD leader flags while retaining slot stat colors.
+
+- 2026-12-15: The French DOS original-media M11 test now follows title
+  Enter into the dungeon, admits the map-zero frame and checks physical
+  spell-panel clicks for mana debit and recanting. It also checks the
+  rejected single-rune cast when mana remains.
+
 - 2026-12-15: Amiga native squad commands now provide raw and decoded
   HUD evidence without treating formation elements as portraits.
   The original-media title test passes. The Mac retail M11 regression

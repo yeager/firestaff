@@ -17,8 +17,9 @@ remain unverified.
 status owner. The original-media M11 test checks the selected GDAT image
 and closing. Continue with the remaining right-panel interactions and
 viewport coverage, including live creature and inventory ownership. DOS
-spell panel clicks now reach events 101–108. Verify French DOS spell
-casting and the other platforms separately. DOS English and French floor
+spell panel clicks now reach events 101–108. French DOS New Game also
+verifies mana debit, recanting and rejected casting. Verify other platforms
+separately. DOS English and French floor
 pickup and placement pass with original data. Verify moneybox transfers
 separately.
 
@@ -3829,9 +3830,10 @@ support.
 - Continue gameplay and campaign verification using the DMWeb DM2 maps and
   walkthroughs and Greatstone's map, FTL and PAK format references. Both sites
   are accessed over HTTP. Full DM2 completion remains unverified.
-2026-12-15 DOS HUD: Verify leader switching with a held object and the
-resulting name and stat colors. A retail save verifies pointer selection
-and the rendered HUD leader change.
+2026-12-15 DOS HUD: A retail save verifies leader switching with a held
+object and unchanged slot stat colors at the runtime HUD boundary. Verify
+physical name and stat colors on display. A separate retail save verifies
+pointer selection and the rendered HUD leader change.
 2026-12-15 viewport projectile ordering: the draw-slot candidate now
 uses the object direction independently of movement. Bind the actual
 carried ObjectID to the live projectile snapshot and verify SKProject's

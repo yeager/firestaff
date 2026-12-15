@@ -299,6 +299,19 @@ static int dos_french_title_enter(const char *archive)
             !view.dm2StartupSaveSelectActive &&
             !view.dm2State.startup_menu_active &&
             view.dm2State.level_loaded;
+        if (ok) {
+            DM2_V1_DungeonInputOwner owner;
+            DM2_V1_BootProfile *profile = (DM2_V1_BootProfile *)view.dm2BootProfile;
+            memset(framebuffer, 0, sizeof(framebuffer));
+            M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+            ok = view.dm2LastRuntimeFrameAccepted &&
+                view.dm2LastRuntimeRealAssetsReady &&
+                view.dm2LastRuntimeNoCoreFallbacks &&
+                view.dm2LastRuntimeFallbackDrawCount == 0 &&
+                dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5) &&
+                dos_new_game_spell_input(&view, &owner);
+            if (!ok) fputs("FAIL: French DOS new-game frame or spell input\n", stderr);
+        }
         if (!ok) fprintf(stderr, "French Enter result=%d menu=%d loaded=%d save=%d\n",
                         result, view.dm2State.startup_menu_active,
                         view.dm2State.level_loaded, view.dm2StartupSaveSelectActive);
