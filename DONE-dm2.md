@@ -1,3 +1,9 @@
+- 2026-12-15: DOS magic maps draw floor objects with source-owned GDAT map
+  chips when the object rune is enabled. Saved-map roots and floor ornament
+  selectors feed the map summary. English and French retail-media tests
+  compare a temporarily placed weapon with the rune off and on. The source
+  save is unchanged.
+
 - 2026-12-15: DOS magic maps draw living champion, minion and ordinary
   destination markers from the selected map's GDAT atlas. In-memory scout
   fixtures on English and French retail media verify a destination click and

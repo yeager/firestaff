@@ -1005,6 +1005,39 @@ static int dm2_runtime_saved_magic_map_empty_summary(
     return ok && out->valid && out->words[2] == DM2_THING_END_MARKER;
 }
 
+/* SKWIN/SkWinCore.cpp:2000-2066, 2237-2251, 234c. A floor
+ * whose first record is DB4 or later has no floor actuator/text decoration
+ * to resolve. Its root remains available for the map's object overlays. */
+static int dm2_runtime_magic_map_floor_root_summary(
+    const DM2_V1_DungeonData *dungeon, const DM2_V1_AssetLoader *loader,
+    int map, int x, int y, uint8_t raw, uint16_t root, uint32_t tick,
+    DM2_V1_MagicMapTileSummaryReceipt *out)
+{
+    uint16_t ornament = 0;
+    int style;
+    if (!dungeon || !loader || !out || (raw >> 5) != 1 || root == 0xffffu ||
+        (root != DM2_THING_END_MARKER && ((root >> 10) & 15u) < 4u)) return 0;
+    style = dm2_v1_dungeon_get_map_graphics_style(dungeon, map);
+    if (style < 0 || style > 15) return 0;
+    memset(out, 0, sizeof(*out));
+    out->level = map; out->x = x; out->y = y; out->direction = -1;
+    out->tile_type = 1;
+    out->words[0] = 1; out->words[1] = raw; out->words[2] = root;
+    out->words[3] = out->words[4] = out->words[5] = out->words[6] = 0xff;
+    if (dm2_v1_query_gdat_entry_data_index(loader, 8, style, 11, 0x6b, &ornament) && ornament) {
+        out->words[5] = ornament & 0xff;
+        if (ornament & 0x8000) {
+            DM2_V1_QueryOrnateAnimFrameReceipt animation;
+            memset(&animation, 0, sizeof(animation));
+            if (!dm2_v1_query_ornate_anim_frame_receipt(loader, 10,
+                    ornament & 0xff, tick, 0, &animation) || !animation.accepted) return 0;
+            out->words[5] |= (uint16_t)((uint32_t)animation.frame * 2560u);
+        }
+    }
+    out->valid = 1;
+    return 1;
+}
+
 /* SKULLWIN/c_gui_draw.cpp::DM2_guidraw_29ee_1946 and
  * SKWINDOS/dm2byf.cpp::SKW_29ee_1946. This pass resolves the source map and
  * tile byte for each visible cell, including same-level overlaps and active
@@ -1180,7 +1213,30 @@ int dm2_v1_runtime_collect_magic_map_grid(
                     ++receipt.missing_selector_count;
                 }
             }
-            if (saved_map_owner) {
+            /* Floors containing only DB4+ records retain their object root.
+             * Saved games own their tile links independently of the mount. */
+            if (cell->tile_type == 1u) {
+                uint16_t root = DM2_THING_END_MARKER;
+                DM2_V1_MagicMapTileSummaryReceipt summary;
+                int root_ok;
+                if (saved_map_owner) {
+                    root_ok = dm2_v1_sksave_map_owner_tile_record_link(
+                        saved_map_owner, selected_map, x, y, &root);
+                } else {
+                    int first = dm2_v1_dungeon_get_first_thing(dungeon, selected_map, x, y);
+                    root_ok = first >= 0 || (first == -1 && !(tile_value & 0x10));
+                    if (first >= 0) root = (uint16_t)first;
+                }
+                if (root_ok && dm2_runtime_magic_map_floor_root_summary(
+                        dungeon, dm2_v1_boot_asset_loader(rt->boot), selected_map,
+                        x, y, cell->tile_value, root, (uint32_t)rt->tick_count, &summary)) {
+                    memcpy(cell->tile_summary_words, summary.words, sizeof(cell->tile_summary_words));
+                    cell->tile_summary_valid = 1u;
+                }
+            }
+            if (cell->tile_summary_valid) {
+                /* The floor branch above owns its GDAT selector and root. */
+            } else if (saved_map_owner) {
                 DM2_V1_MagicMapTileSummaryReceipt summary;
                 const DM2_V1_AssetLoader *loader =
                     dm2_v1_boot_asset_loader(rt->boot);
@@ -17684,6 +17740,37 @@ static bool dm2_map_tile_direction(void *ctx, int32_t x, int32_t y, uint8_t *dir
 
 /* DRAW_ICON_PICT_ENTRY uses QUERY_BLIT_RECT, including its clipped
  * source origin. Map panel and rune artwork belong to the container GDAT. */
+/* SKWIN/SkWinCore.cpp:12c0-133e. Floor objects use their own GDAT
+ * map-chip image and the source direction flip table. */
+static void dm2_map_draw_floor_items(DM2_MagicMapDraw *d,
+    const DM2_V1_RuntimeMagicMapCell *cell, int dir, int px, int py,
+    int flags, const DM2_V1_GuiDrawCallbacks *cb)
+{
+    static const uint8_t flips[4] = {0, 1, 3, 2};
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    uint16_t link = cell->tile_summary_words[2];
+    if (cell->tile_summary_words[0] != 1 || !(flags & 4)) return;
+    for (unsigned count = 0; link != DM2_THING_END_MARKER && count < 256; ++count) {
+        int pool = dm2_v1_record_handle_pool((int16_t)link);
+        uint16_t next;
+        if (link == 0xffffu || pool < 4 || !dm2_map_chain_next(rt, link, &next) || next == link)
+            break;
+        if (pool >= 5 && pool <= 10) {
+            uint8_t cls1, cls2;
+            DM2_V1_SkprojectQueryCls1Receipt r1;
+            DM2_V1_SkprojectQueryCls2Receipt r2;
+            if (dm2_v1_skproject_query_cls1_from_record_ex(link, &rt->record_pools, &cls1, &r1) &&
+                dm2_v1_skproject_query_cls2_from_record(link, &rt->record_pools, &cls2, &r2)) {
+                DM2_MagicMapAtlas *a = dm2_map_atlas(d, cls1, cls2, DM2_GDAT_IMG_MAP_CHIP);
+                int frame = ((int)(link >> 14) - dir) & 3;
+                if (a && a->width >= 7)
+                    dm2_v1_draw_chip_of_magic_map(a, 0, px, py, flips[frame], a->palette, cb, d);
+            }
+        }
+        link = next;
+    }
+}
+
 static void dm2_map_draw_picture(DM2_MagicMapDraw *d, int index, int field,
                                  int rect_id)
 {
@@ -17821,6 +17908,7 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
                 dm2_v1_draw_chip_of_magic_map(markers, frame, px, py, 0,
                                               markers->palette, &cb, d);
         }
+        dm2_map_draw_floor_items(d, cell, dir, px, py, flags, &cb);
 
     }
     for (int i = 0; i < d->atlas_count; ++i)

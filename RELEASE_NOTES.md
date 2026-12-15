@@ -1,5 +1,7 @@
 # Firestaff v3.0.430
 
+- `DM2 DOS`: Show floor objects on the magic map when the object rune is enabled.
+
 - `DM2 DOS`: Draw the magic-map panel and terrain from GDAT. Advanced map overlays and scout behavior remain incomplete.
 
 - `DM2 DOS`: Restore directed object references and source slot ownership during moneybox transfers.

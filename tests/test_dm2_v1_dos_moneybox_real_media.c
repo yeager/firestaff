@@ -247,6 +247,117 @@ done:
     return ok;
 }
 
+/* Find a retail floor object in the saved map and compare the map with
+ * the object rune off and on. The source save remains untouched. */
+static int test_magic_map_floor_object(const char *archive, const char *path)
+{
+    DM2_V1_BootStartupLaunch launch;
+    DM2_V1_SksaveGameLoadOwner *source;
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    DM2_V1_RuntimeMagicMapGridReceipt grid;
+    DM2_V1_BootRuntimeRenderReceipt render;
+    DM2_V1_BootExpandedRectReceipt dimensions;
+    DM2_V1_InterfaceRect rect;
+    uint8_t before[320 * 200] = {0}, after[320 * 200] = {0};
+    int found = 0, ok = 0, changed = 0, stage = 0;
+    memset(&launch, 0, sizeof(launch));
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) || !launch.profile ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
+    source = launch.profile->sksave_game_load_source;
+    candidate = launch.profile->game_load_runtime_session_candidate;
+    if (!source || !candidate) goto done;
+    {
+        const DM2_V1_DungeonData *dungeon = launch.profile->dungeon_data;
+        uint8_t *map = dm2_v1_record_pool_address_mut(&source->record_pools, 0x2401);
+        DM2_V1_SkprojectSetItemtypeReceipt itemtype;
+        if (!map || !dm2_v1_skproject_set_itemtype(0x2401, 8, &source->record_pools, &itemtype))
+            goto done;
+        map[4] = (uint8_t)((map[4] & ~6u) | 2u);
+        source->heroes[3].curMP = source->heroes[3].maxMP = 10;
+        for (int level = 0; level < dungeon->level_count && !found; ++level) {
+            if (dm2_v1_dungeon_is_outdoor(dungeon, level)) continue;
+            for (int x = 1; x < dungeon->level_widths[level] - 1 && !found; ++x)
+                for (int y = 1; y < dungeon->level_heights[level] - 1 && !found; ++y) {
+                    uint16_t root;
+                    int tile = dm2_v1_dungeon_get_tile_raw(dungeon, level, x, y);
+                    if (tile < 0 || (tile >> 5) != 1 ||
+                        !dm2_v1_sksave_map_owner_tile_record_link(&source->map_owner,
+                            level, x, y, &root)) continue;
+                    int pool = dm2_v1_record_handle_pool((int16_t)root);
+                    if (pool < 4 || pool > 10) continue;
+                    {
+                        DM2_V1_SksaveMapRestoreContext context = {
+                            &source->map_owner, &source->record_pools
+                        };
+                        int slot = source->record_pools.pools[5].record_count - 1;
+                        int weapon = -1;
+                        uint8_t *item = NULL;
+                        for (int i = 0; i < 128; ++i) {
+                            size_t size = 0;
+                            if (dm2_v1_asset_load_typed_sized(dm2_v1_boot_asset_loader(launch.profile),
+                                DM2_GDAT_CATEGORY_WEAPONS, i, DM2_GDAT_ENTRY_TYPE_IMAGE,
+                                DM2_GDAT_IMG_MAP_CHIP, &size) && size) {
+                                weapon = i;
+                                break;
+                            }
+                        }
+                        while (slot >= 0) {
+                            item = dm2_v1_record_pool_address_mut(&source->record_pools,
+                                (int16_t)(0x1400 | slot));
+                            if (item && item[0] == 0xff && item[1] == 0xff) break;
+                            --slot;
+                        }
+                        if (slot < 0 || slot > 1023 || !item || weapon < 0 ||
+                            !dm2_v1_skproject_set_itemtype((uint16_t)(0x1400 | slot),
+                                (uint8_t)weapon, &source->record_pools, &itemtype)) goto done;
+                        item[0] = (uint8_t)root; item[1] = (uint8_t)(root >> 8);
+                        dm2_v1_sksave_map_owner_change_current_map(&source->map_owner, level);
+                        dm2_v1_sksave_map_restore_set_tile_record_link(&context, x, y,
+                            (uint16_t)(0x1400 | slot));
+                    }
+                    source->state.party_map = (uint16_t)level;
+                    source->state.party_x = (uint16_t)x;
+                    source->state.party_y = (uint16_t)y;
+                    found = 1;
+                }
+        }
+    }
+    if (!found) goto done;
+    stage = 1;
+    dm2_v1_game_load_runtime_session_candidate_free(candidate);
+    if (!dm2_v1_game_load_runtime_session_candidate_init_from_sksave(candidate, source) ||
+        !dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
+        !dm2_v1_runtime_activate_action_hand(3, 1) ||
+        !dm2_v1_boot_query_expanded_rect_receipt(launch.profile, 99, &dimensions) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(launch.profile, 99,
+            dimensions.rect.w, dimensions.rect.h, &rect)) goto done;
+    stage = 2;
+    (void)dm2_v1_runtime_collect_magic_map_grid(source->state.party_x, source->state.party_y,
+        source->state.party_map, dm2_v1_runtime_get_party_dir(), 0, 0, &grid);
+    if (!dm2_v1_boot_runtime_render_frame(launch.profile, before, 320, 320, 200,
+            NULL, NULL, &render) ||
+        !dm2_v1_runtime_click_magical_map_rune(2) ||
+        !dm2_v1_boot_runtime_render_frame(launch.profile, after, 320, 320, 200,
+            NULL, NULL, &render)) goto done;
+    stage = 3;
+    for (unsigned i = 0; i < grid.cell_count; ++i) {
+        const DM2_V1_RuntimeMagicMapCell *c = &grid.cells[i];
+        if (!c->valid || !c->tile_summary_valid || c->tile_summary_words[0] != 1 ||
+            c->map != source->state.party_map || c->x != source->state.party_x ||
+            c->y != source->state.party_y) continue;
+        int px = rect.x + 1 + (c->side + 3) * 8;
+        int py = rect.y + 1 + (3 - c->forward) * 8;
+        for (int y = py; y < py + 7; ++y)
+            for (int x = px; x < px + 7; ++x)
+                changed += before[y * 320 + x] != after[y * 320 + x];
+    }
+    ok = changed > 0;
+done:
+    if (!ok) fprintf(stderr, "Magic map floor object: stage=%d found=%d changed=%d\n", stage, found, changed);
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -368,7 +479,8 @@ done:
         fprintf(stderr, "FAIL: synthetic DOS moneybox coin round trip\n");
         return 1;
     }
-    if (!test_magic_map_panel(archive, path, 0) || !test_magic_map_panel(archive, path, 1)) {
+    if (!test_magic_map_panel(archive, path, 0) || !test_magic_map_panel(archive, path, 1) ||
+        !test_magic_map_floor_object(archive, path)) {
         fprintf(stderr, "FAIL: retail DOS magic map panel fixture\n");
         return 1;
     }

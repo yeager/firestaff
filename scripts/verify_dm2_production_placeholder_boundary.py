@@ -55,7 +55,6 @@ EXPECTED_REMOVALS = {
         "dm2_v1_save_orchestrator_pc34_compat.c",
         "dm2_v1_save_store_extra_dungeon_data_pc34_compat.c",
         "dm2_v1_save_write_record_checkcode_pc34_compat.c",
-        "dm2_v1_gui_draw_pc34_compat.c",
         "dm2_v1_gui_vp_pc34_compat.c",
         "dm2_v1_querydb_pc34_compat.c",
         "dm2_v1_gdatfile_pc34_compat.c",
