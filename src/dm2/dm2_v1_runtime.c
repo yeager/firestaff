@@ -23766,6 +23766,30 @@ int dm2_v1_runtime_get_inventory_eye_champion_index(void) {
     return rt->source_v1e0976 - 1;
 }
 
+int dm2_v1_runtime_select_status_champion(int champion_index)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int previous;
+    if (!rt->source_party_valid || !rt->session_snapshot_valid ||
+        rt->source_party.heros_in_party <= 0 ||
+        rt->source_party.heros_in_party > DM2_MAX_HEROES ||
+        champion_index < -1 ||
+        champion_index >= rt->source_party.heros_in_party ||
+        (champion_index >= 0 &&
+         rt->source_party.hero[champion_index].curHP == 0))
+        return 0;
+    previous = rt->source_v1e0976 - 1;
+    if (previous == champion_index) champion_index = -1;
+    if (previous >= 0 && previous < rt->source_party.heros_in_party)
+        rt->source_party.hero[previous].heroflag |= 0x4000;
+    rt->source_v1e0976 = (int16_t)(champion_index + 1);
+    /* SKWINSPX skguidr5.cpp::DM2_guidraw_24a5_1798 requests a full
+     * status refresh on the newly selected hero. */
+    if (champion_index >= 0)
+        rt->source_party.hero[champion_index].heroflag |= (int16_t)0xfc00;
+    return 1;
+}
+
 int dm2_v1_runtime_select_mac_charsheet_champion(int champion_index) {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
     if (!rt->source_party_valid || !rt->session_snapshot_valid ||

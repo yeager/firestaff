@@ -481,8 +481,13 @@ int dm2_v1_dungeon_input_owner_route_pc_view(
             return 1;
         }
     }
-    if (!DM2_TOUCHCLICK_Compat_HitTestInView(
-            view, screen_x, screen_y, button_mask, &zone)) {
+    /* The conditional return-to-viewport rectangle belongs to the selected
+     * champion pane. In dungeon context it must not mask portrait or hand
+     * rectangles underneath it. */
+    if (!DM2_TOUCHCLICK_Compat_HitTestInViewExceptCommand(
+            view, screen_x, screen_y, button_mask,
+            view == DM2_TOUCH_CLICK_VIEW_DUNGEON_PC34_COMPAT ? 11 : -1,
+            &zone)) {
         receipt.blocked_no_source_zone = 1;
         *out_receipt = receipt;
         return 0;

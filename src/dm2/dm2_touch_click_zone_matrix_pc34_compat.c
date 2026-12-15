@@ -1814,14 +1814,14 @@ int DM2_TOUCHCLICK_Compat_GetViewZone(Dm2TouchClickViewPc34Compat view,
     return 0;
 }
 
-int DM2_TOUCHCLICK_Compat_HitTestInView(Dm2TouchClickViewPc34Compat view,
-                                        int screenX, int screenY,
-                                        unsigned int buttonMask,
-                                        Dm2TouchClickZonePc34Compat* outZone) {
+int DM2_TOUCHCLICK_Compat_HitTestInViewExceptCommand(
+    Dm2TouchClickViewPc34Compat view, int screenX, int screenY,
+    unsigned int buttonMask, int excludedCommand,
+    Dm2TouchClickZonePc34Compat* outZone) {
     unsigned int i;
     for (i = 0; i < DM2_ZONE_COUNT; ++i) {
         const Dm2TouchClickZonePc34Compat* zone = &kDm2TouchClickZones[i];
-        if (zone->view != view) continue;
+        if (zone->view != view || zone->commandId == excludedCommand) continue;
         if ((zone->buttonMask & buttonMask) == 0) continue;
         if (screenX < zone->x || screenX >= zone->x + zone->w ||
                 screenY < zone->y || screenY >= zone->y + zone->h)
@@ -1830,6 +1830,14 @@ int DM2_TOUCHCLICK_Compat_HitTestInView(Dm2TouchClickViewPc34Compat view,
         return 1;
     }
     return 0;
+}
+
+int DM2_TOUCHCLICK_Compat_HitTestInView(Dm2TouchClickViewPc34Compat view,
+                                        int screenX, int screenY,
+                                        unsigned int buttonMask,
+                                        Dm2TouchClickZonePc34Compat* outZone) {
+    return DM2_TOUCHCLICK_Compat_HitTestInViewExceptCommand(
+        view, screenX, screenY, buttonMask, -1, outZone);
 }
 
 const char* DM2_TOUCHCLICK_Compat_GetViewName(

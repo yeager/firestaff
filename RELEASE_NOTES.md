@@ -2,6 +2,9 @@
 
 ## User-facing changes
 
+- DM2 DOS: select and close a champion status pane by clicking its portrait.
+  The original-media test checks the selected GDAT image.
+
 - 2026-12-15: Authenticate the French DOS DM2 startup media and play its
   IBMIOP intro at the source frame rate. Decode its native 432x320 video
   grid and preserve held END frames. Original-media tests passed for

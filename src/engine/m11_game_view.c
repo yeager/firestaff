@@ -49661,6 +49661,15 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 return M11_GAME_INPUT_IGNORED;
             }
             switch (input_receipt.event_index) {
+            case 7: case 8: case 9: case 10:
+                if ((profile->platform == DM2_PLATFORM_PC_EN ||
+                     profile->platform == DM2_PLATFORM_PC_FR) &&
+                    dm2_v1_runtime_select_status_champion(
+                        (int)input_receipt.event_index - 7)) {
+                    m11_sync_dm2_state_from_runtime(state);
+                    return M11_GAME_INPUT_REDRAW;
+                }
+                return M11_GAME_INPUT_IGNORED;
             case 1: routed_input = M12_MENU_INPUT_TURN_LEFT; break;
             case 2: routed_input = M12_MENU_INPUT_TURN_RIGHT; break;
             case 3: routed_input = M12_MENU_INPUT_UP; break;

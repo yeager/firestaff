@@ -50,6 +50,21 @@ static int dos_status_pane_runtime_geometry_check(
     return 0;
 }
 
+static int dos_selected_status_material(void)
+{
+    const int count = dm2_v1_runtime_last_hud_material_trace_count();
+    for (int i = 0; i < count; ++i) {
+        DM2_V1_RuntimeHudMaterialTrace trace;
+        if (dm2_v1_runtime_last_hud_material_trace(i, &trace) &&
+            trace.consumed &&
+            trace.kind == DM2_V1_GDAT_HUD_M11_COMMAND_MAC_STATUS_PANE &&
+            trace.destination_rect_id == 0xa1u && trace.gdat_index == 2 &&
+            trace.gdat_field == 9)
+            return 1;
+    }
+    return 0;
+}
+
 static int nonpc_title_resume_rejects_dos_saves(
     const char *platform_archive,
     const char *dos_archive,
@@ -369,6 +384,34 @@ int main(void)
         }
     }
     puts("PASS: authentic PC-English moneybox hitboxes dispatch source events 228-233");
+    /* The source portrait view has a conditional return rectangle over
+     * the first champion. A left click must reach the portrait selection
+     * rather than the return rectangle, and a second click closes it. */
+    {
+        DM2_V1_DungeonInputReceipt portrait;
+        if (!dm2_v1_dungeon_input_owner_route_pc_view(
+                &input_owner, DM2_TOUCH_CLICK_VIEW_DUNGEON_PC34_COMPAT,
+                1, 1, DM1_V1_MOUSE_MASK_LEFT_PC34, NULL, NULL, &portrait) ||
+            portrait.event_index != 7u ||
+            M11_GameView_HandlePointerButton(&view, 1, 1,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+            dm2_v1_runtime_get_inventory_eye_champion_index() != 0) {
+            fputs("FAIL: DM2 DOS portrait status selection\n", stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        if (!dos_selected_status_material() ||
+            M11_GameView_HandlePointerButton(&view, 1, 1,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+            dm2_v1_runtime_get_inventory_eye_champion_index() != -1) {
+            fputs("FAIL: DM2 DOS portrait status selection/toggle\n", stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+    }
+    puts("PASS: DM2 DOS portrait status selection and close");
+
     {
         static const int formation_x[4] = { 263, 285, 285, 263 };
         static const int formation_y[4] = {  72,  72,  94,  94 };

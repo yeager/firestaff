@@ -1,3 +1,8 @@
+2026-12-15 DOS HUD: portrait clicks now select and toggle the source
+status owner. The original-media M11 test checks the selected GDAT image
+and closing. Continue with the remaining right-panel interactions and
+viewport coverage, including live creature and inventory ownership.
+
 2026-12-15 French DOS startup: the original French IBMIOP intro now plays through the M11 presenter using edition-specific authenticated media. The real-media tests cover 217 native intro frames and 600 END display ticks, including 12 holds. Physical display and audio and full gameplay parity remain unverified.
 
 2026-12-09 SKProject map-click event variants: the bounded

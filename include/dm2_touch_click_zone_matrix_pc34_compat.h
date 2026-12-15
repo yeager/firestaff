@@ -95,6 +95,11 @@ int DM2_TOUCHCLICK_Compat_GetViewZone(Dm2TouchClickViewPc34Compat view,
                                       Dm2TouchClickZonePc34Compat* outZone);
 /* Source-ordered hit-test inside one view: first matching zone whose
  * box contains the point and whose button mask intersects wins. */
+/* Resolve a view while omitting a source command whose owner is inactive. */
+int DM2_TOUCHCLICK_Compat_HitTestInViewExceptCommand(
+    Dm2TouchClickViewPc34Compat view, int screen_x, int screen_y,
+    unsigned int button_mask, int excluded_command,
+    Dm2TouchClickZonePc34Compat *out_zone);
 int DM2_TOUCHCLICK_Compat_HitTestInView(Dm2TouchClickViewPc34Compat view,
                                         int screenX, int screenY,
                                         unsigned int buttonMask,

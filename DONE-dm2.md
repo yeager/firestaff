@@ -1,3 +1,9 @@
+- 2026-12-15: DOS champion portraits select and close the source status
+  pane. The dungeon input route excludes the conditional return rectangle
+  that previously masked portrait and hand clicks. The original-media M11
+  test verifies selection, the GDAT selected-pane image and closing. This
+  covers the DOS pointer path and top status image, not all HUD interactions.
+
 - 2026-12-15: French DOS title Enter now dispatches the original New Game
   event independently of the host's selected save row. Both English and
   French retail executables contain the complete SKProject
