@@ -3893,3 +3893,7 @@ special magic and cloud cases before admitting the key for painter order.
 and rejection of a non-currency deposit. A synthetic in-memory stack
 passes withdrawal and return. Verify an authentic currency transfer and
 test other editions.
+
+2026-12-15 DOS viewport follow-up: Native floor and ceiling clipping is
+covered by retail pixel tests. Moving views and other platforms still
+need visual comparison.

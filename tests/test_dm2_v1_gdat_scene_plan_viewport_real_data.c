@@ -148,6 +148,8 @@ static int verify_source_plane_pixels(
     return 1;
 }
 
+static int trimmed_plane_checks;
+
 static int verify_direct_handoff(int style,
                                  const DM2_V1_GdatSceneM11CommandPlan *plan)
 {
@@ -219,6 +221,52 @@ static int verify_direct_handoff(int style,
                                     "floor")) {
         return 0;
     }
+    if (plan->rects[0].height >= 3 && plan->rects[1].height >= 3) {
+        DM2_V1_GdatSceneM11CommandPlan trimmed = *plan;
+        uint8_t expected[DM2_GFX_BACKBUFFER_W * DM2_GFX_BACKBUFFER_H] = {0};
+        int floor_top = plan->rects[0].y + 2;
+        int ceiling_bottom = plan->rects[1].height - 2;
+        trimmed.trim_wall_d1 = (uint16_t)(
+            (floor_top << 8) | (DM2_GFX_BACKBUFFER_H - ceiling_bottom));
+        memset(framebuffer, 0,
+               (size_t)DM2_GFX_BACKBUFFER_W * DM2_GFX_BACKBUFFER_H);
+        dm2_v1_viewport_init(&viewport, framebuffer, DM2_GFX_BACKBUFFER_W);
+        if (!dm2_v1_viewport_set_surface_dimensions(
+                &viewport, DM2_GFX_BACKBUFFER_W, DM2_GFX_BACKBUFFER_H)) return 0;
+        dm2_v1_viewport_set_render_dungeon_backbuffer_only(&viewport, 1);
+        dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+        dm2_v1_viewport_set_gdat_scene_control(
+            &viewport, 1, style, plan->command_hash, plan->scene_colorkey,
+            plan->scene_flags, 0u, plan->highest_light_level, 0u, 0u, 0u, 0u,
+            0u, plan->ambient_darkness);
+        viewport.squares[DM2_SQ_D1L].flags |= DM2_SQF_HAS_WALL;
+        viewport.squares[DM2_SQ_D1C].flags |= DM2_SQF_HAS_WALL;
+        viewport.squares[DM2_SQ_D1R].flags |= DM2_SQF_HAS_WALL;
+        dm2_v1_viewport_set_gdat_scene_material_plan(&viewport, &trimmed);
+        dm2_v1_render_floor_ceiling(&viewport);
+        for (int plane = 1; plane >= 0; --plane) {
+            const DM2_V1_GdatSceneM11Command *cmd = &plan->commands[plane];
+            const DM2_V1_GdatSceneBlitRect *rect = &plan->rects[plane];
+            int mirror = initial_plane_mirror(plan->scene_flags, plane ? 0x20u : 1u);
+            for (int y = 0; y < rect->height; ++y) {
+                int fy = rect->y + y;
+                if ((plane && fy >= ceiling_bottom) || (!plane && fy < floor_top))
+                    continue;
+                for (int x = 0; x < rect->width; ++x) {
+                    int sx = mirror ? cmd->width - 1 - x : x;
+                    expected[fy * DM2_GFX_BACKBUFFER_W + rect->x + x] =
+                        source_plane_palette_color(cmd, cmd->pixels[y * cmd->width + sx]);
+                }
+            }
+        }
+        if (viewport.blocked_material_draw_count ||
+            memcmp(framebuffer, expected, sizeof(expected)) != 0) {
+            fprintf(stderr, "FAIL: GRAPHICSSET %d trimmed planes differ from source crops\n",
+                    style);
+            return 0;
+        }
+        ++trimmed_plane_checks;
+    }
     for (size_t i = 0u; i < RECT7_GUARD_BYTES; ++i) {
         if (workspace[i] != 0xa5u ||
             workspace[RECT7_GUARD_BYTES +
@@ -277,6 +325,25 @@ int main(void)
     int first_style = -1;
     int style_count = 0;
     int failures = 0;
+
+    {
+        DM2_V1_ViewportRect floor = {0, 80, 224, 56};
+        DM2_V1_ViewportRect ceiling = {0, 0, 224, 80};
+        DM2_V1_ViewportRect clipped;
+        int source_y = -1;
+        /* TRIM_BLIT_RECT clips against the viewport, even when the trim
+         * boundary does not intersect the native plane. */
+        if (!dm2_v1_viewport_clip_scene_plane(&floor, 20, 136, &clipped, &source_y) ||
+            clipped.y != 80 || clipped.h != 56 || source_y != 0 ||
+            !dm2_v1_viewport_clip_scene_plane(&floor, 100, 136, &clipped, &source_y) ||
+            clipped.y != 100 || clipped.h != 36 || source_y != 20 ||
+            !dm2_v1_viewport_clip_scene_plane(&ceiling, 0, 60, &clipped, &source_y) ||
+            clipped.y != 0 || clipped.h != 60 || source_y != 0 ||
+            dm2_v1_viewport_clip_scene_plane(&floor, 136, 136, &clipped, &source_y)) {
+            fputs("FAIL: native scene plane clipping\n", stderr);
+            return 1;
+        }
+    }
 
     if (!getenv("FIRESTAFF_DM2_DOS_ARCHIVE") ||
         !getenv("FIRESTAFF_DM2_DOS_ARCHIVE")[0]) {
@@ -630,6 +697,10 @@ done:
     dm2_v1_dungeon_free(&dungeon);
     free(graphics);
     free(dungeon_bytes);
+    if (!trimmed_plane_checks) {
+        fputs("FAIL: no native plane crops were verified\n", stderr);
+        failures = 1;
+    }
     if (failures) return 1;
     printf("PASS: %d canonical G1 GRAPHICSSET plane plans reach M11 directly\n",
            style_count);

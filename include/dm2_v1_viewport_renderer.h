@@ -355,6 +355,12 @@ typedef struct {
     int h;
 } DM2_V1_ViewportRect;
 
+/* Clip a native scene plane to the vertical range used by TRIM_BLIT_RECT.
+ * The returned source row preserves the original image scale. */
+int dm2_v1_viewport_clip_scene_plane(const DM2_V1_ViewportRect *plane,
+    int clip_top, int clip_bottom, DM2_V1_ViewportRect *out_rect,
+    int *out_source_y);
+
 typedef struct {
     const uint8_t *pixels;
     int width;

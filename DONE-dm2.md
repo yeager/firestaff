@@ -1421,3 +1421,7 @@ then rotate the selected champion's absolute direction as in SKProject v5
 uiinput.cpp:350-359. The party direction and formation position remain
 unchanged. English DOS SKSave exercises both physical pointer events in M11;
 English and French GDAT tests check source route selection.
+
+2026-12-15: DOS floor and ceiling planes now clip native source rows at
+wall boundaries without rescaling the image. Retail English and French
+tests compare clipped framebuffer pixels with the source planes.

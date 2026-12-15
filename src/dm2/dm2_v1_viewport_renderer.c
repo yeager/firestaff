@@ -5098,6 +5098,44 @@ static void dm2_v1_blit_scaled_material_bitmap_region_ex(
     }
 }
 
+int dm2_v1_viewport_clip_scene_plane(const DM2_V1_ViewportRect *plane,
+    int clip_top, int clip_bottom, DM2_V1_ViewportRect *out_rect,
+    int *out_source_y)
+{
+    int top, bottom;
+    if (out_rect) memset(out_rect, 0, sizeof(*out_rect));
+    if (out_source_y) *out_source_y = 0;
+    if (!plane || !out_rect || !out_source_y || plane->w <= 0 ||
+        plane->h <= 0 || clip_top >= clip_bottom) return 0;
+    top = plane->y > clip_top ? plane->y : clip_top;
+    bottom = plane->y + plane->h < clip_bottom
+        ? plane->y + plane->h : clip_bottom;
+    if (top >= bottom) return 0;
+    *out_rect = *plane;
+    out_rect->y = top;
+    out_rect->h = bottom - top;
+    *out_source_y = top - plane->y;
+    return 1;
+}
+
+static void dm2_v1_blit_scene_plane_clipped(
+    DM2_V1_ViewportState *s, uint8_t *dst, int stride,
+    int x, int y, int width, int height, const uint8_t *pixels,
+    int source_stride, int clip_top, int clip_bottom, int mirror)
+{
+    DM2_V1_ViewportRect plane = {x, y, width, height}, clipped;
+    int source_y = 0;
+    if (!dm2_v1_viewport_clip_scene_plane(&plane, clip_top, clip_bottom,
+                                          &clipped, &source_y)) return;
+    /* SKULLWIN c_gui_vp.cpp TRIM_BLIT_RECT (7439-7452) changes the
+     * clip window. c_xrect.cpp QUERY_BLIT_RECT (439 onward) adjusts
+     * the source origin to match, leaving the source scale unchanged. */
+    dm2_v1_blit_scaled_material_bitmap_region_ex(s, dst, stride,
+        clipped.x, clipped.y, clipped.w, clipped.h, pixels, 0, source_y,
+        clipped.w, clipped.h, source_stride, -1, mirror,
+        &s->gdat_material_palette_floor_ceiling_consumed_count);
+}
+
 static int dm2_v1_prepare_map_chip_frame(int src_w,
                                          int src_h,
                                          int requested_frame,
@@ -6346,6 +6384,8 @@ void dm2_v1_render_floor_ceiling(DM2_V1_ViewportState *s)
     DM2_V1_ScenePlaneMaterial floor_material = { 0 };
     int ceiling_asset;
     int floor_asset;
+    const int native_planes =
+        s->source_materials_required && s->gdat_scene_material_plan != NULL;
     /* SKProject SkWinCore.cpp DRAW_DUNGEON_GRAPHIC applies these initialized
      * _4976_00fa/_4976_00fc displacements only when glbIsPlayerMoving is
      * nonzero, and only for rect 700/701. Do not admit arbitrary offsets. */
@@ -6604,12 +6644,12 @@ void dm2_v1_render_floor_ceiling(DM2_V1_ViewportState *s)
         ceiling_w_dst = rect->width;
         ceiling_h = rect->height;
     }
-    if (ceiling_trim >= ceiling_h) {
+    if (!native_planes && ceiling_trim >= ceiling_h) {
         dm2_v1_block_source_material(s,
             DM2_V1_VIEWPORT_BLOCKED_MATERIAL_FLOOR_CEILING);
         return;
     }
-    ceiling_h -= ceiling_trim;
+    if (!native_planes) ceiling_h -= ceiling_trim;
     if (ceiling_asset) {
         /* DM2_DRAW_DUNGEON_GRAPHIC builds one c_image and sends it through
          * DM2_DRAW_PICST for RECT_700.  The source pixels are not a host
@@ -6617,13 +6657,10 @@ void dm2_v1_render_floor_ceiling(DM2_V1_ViewportState *s)
          * cause of the striped native dungeon frames.  Keep the authenticated
          * QUERY_BLIT_RECT destination and scale that one source image once. */
         if (s->source_materials_required && s->gdat_scene_material_plan) {
-            dm2_v1_blit_scaled_material_bitmap_region_ex(s,
-                                     vp, stride, ceiling_x, ceiling_y,
-                                     ceiling_w_dst, ceiling_h, ceiling_pixels,
-                                     0, 0, ceiling_w, ceiling_h_src,
-                                     ceiling_stride > 0 ? ceiling_stride : ceiling_w,
-                                     -1, ceiling_mirror,
-                                     &s->gdat_material_palette_floor_ceiling_consumed_count);
+            dm2_v1_blit_scene_plane_clipped(s, vp, stride,
+                ceiling_x, ceiling_y, ceiling_w_dst, ceiling_h, ceiling_pixels,
+                ceiling_stride > 0 ? ceiling_stride : ceiling_w,
+                0, DM2_GFX_BACKBUFFER_H - ceiling_trim, ceiling_mirror);
         } else {
             /* Focused legacy tests intentionally provide a repeatable
              * texture callback rather than a source RECT_700 transaction. */
@@ -6661,13 +6698,15 @@ void dm2_v1_render_floor_ceiling(DM2_V1_ViewportState *s)
         floor_w_dst = rect->width;
         floor_h = rect->height;
     }
-    if (floor_trim >= floor_h) {
+    if (!native_planes && floor_trim >= floor_h) {
         dm2_v1_block_source_material(s,
             DM2_V1_VIEWPORT_BLOCKED_MATERIAL_FLOOR_CEILING);
         return;
     }
-    floor_y += floor_trim;
-    floor_h -= floor_trim;
+    if (!native_planes) {
+        floor_y += floor_trim;
+        floor_h -= floor_trim;
+    }
     /* QUERY_GDAT_IMAGE_LOCALPAL belongs to the decoded IMG3 being drawn.
      * Fetch the floor only after the ceiling blit: the viewport intentionally
      * keeps one active palette binding, so prefetching both would present the
@@ -6693,13 +6732,10 @@ void dm2_v1_render_floor_ceiling(DM2_V1_ViewportState *s)
         /* RECT_701 is the matching one-shot floor DRAW_PICST operation.
          * Preserve its source-backed destination instead of tiling raw rows. */
         if (s->source_materials_required && s->gdat_scene_material_plan) {
-            dm2_v1_blit_scaled_material_bitmap_region_ex(s,
-                                     vp, stride, floor_x, floor_y,
-                                     floor_w_dst, floor_h, floor_pixels,
-                                     0, 0, floor_w, floor_h_src,
-                                     floor_stride > 0 ? floor_stride : floor_w,
-                                     -1, floor_mirror,
-                                     &s->gdat_material_palette_floor_ceiling_consumed_count);
+            dm2_v1_blit_scene_plane_clipped(s, vp, stride,
+                floor_x, floor_y, floor_w_dst, floor_h, floor_pixels,
+                floor_stride > 0 ? floor_stride : floor_w,
+                floor_trim, DM2_GFX_BACKBUFFER_H, floor_mirror);
         } else {
             dm2_v1_blit_tiled_material_bitmap(s,
                                      vp, stride, floor_x, floor_y,

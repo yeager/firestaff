@@ -1,3 +1,5 @@
+- `DM2 DOS`: Clip floor and ceiling source pixels at wall boundaries without rescaling them.
+
 - `DM2 DOS`: Resolve scout-map ladder links and upward pit landings.
 
 - `DM2 DOS`: Repeated scout-map clicks on stairs and open pits can select the linked level.
