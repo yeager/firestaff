@@ -6386,11 +6386,12 @@ void dm2_v1_render_floor_ceiling(DM2_V1_ViewportState *s)
     int floor_asset;
     const int native_planes =
         s->source_materials_required && s->gdat_scene_material_plan != NULL;
-    /* SKProject SkWinCore.cpp DRAW_DUNGEON_GRAPHIC applies these initialized
-     * _4976_00fa/_4976_00fc displacements only when glbIsPlayerMoving is
-     * nonzero, and only for rect 700/701. Do not admit arbitrary offsets. */
-    const int movement_ceiling_y = s->gdat_scene_movement_active ? -2 : 0;
-    const int movement_floor_y = s->gdat_scene_movement_active ? 3 : 0;
+    /* SKULLWIN c_image.cpp:465-471 changes srcy during movement. For the
+     * native positive 700/701 queries, zero w_1c/w_1e select image dimensions
+     * and QUERY_BLIT_RECT replaces srcy with its crop result (229-260).
+     * The legacy callback path retains its displacement convention. */
+    const int movement_ceiling_y = !native_planes && s->gdat_scene_movement_active ? -2 : 0;
+    const int movement_floor_y = !native_planes && s->gdat_scene_movement_active ? 3 : 0;
     const int ceiling_mirror = dm2_v1_scene_plane_flip_from_position(s, 0x20u);
     const int floor_mirror = dm2_v1_scene_plane_flip_from_position(s, 1u);
     uint8_t ceiling_trim = 0u;

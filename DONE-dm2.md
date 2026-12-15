@@ -1425,3 +1425,7 @@ English and French GDAT tests check source route selection.
 2026-12-15: DOS floor and ceiling planes now clip native source rows at
 wall boundaries without rescaling the image. Retail English and French
 tests compare clipped framebuffer pixels with the source planes.
+
+2026-12-15: Native DOS floor and ceiling geometry remains stationary
+during movement for the verified zero-offset GDAT rows. Retail tests compare
+both frames and check the category and image offsets.

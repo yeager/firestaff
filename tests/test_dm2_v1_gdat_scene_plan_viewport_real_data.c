@@ -221,6 +221,21 @@ static int verify_direct_handoff(int style,
                                     "floor")) {
         return 0;
     }
+    {
+        uint8_t stationary[DM2_GFX_BACKBUFFER_W * DM2_GFX_BACKBUFFER_H];
+        memcpy(stationary, framebuffer, sizeof(stationary));
+        memset(framebuffer, 0, sizeof(stationary));
+        dm2_v1_viewport_set_gdat_scene_movement_active(&viewport, 1);
+        dm2_v1_render_floor_ceiling(&viewport);
+        /* SKULLWIN DM2_DRAW_PICST replaces the movement srcy with the
+         * positive rect's QUERY_BLIT_RECT crop. These source planes retain
+         * the same destination during movement. */
+        if (viewport.blocked_material_draw_count ||
+            memcmp(stationary, framebuffer, sizeof(stationary)) != 0) {
+            fprintf(stderr, "FAIL: GRAPHICSSET %d moving plane geometry differs\n", style);
+            return 0;
+        }
+    }
     if (plan->rects[0].height >= 3 && plan->rects[1].height >= 3) {
         DM2_V1_GdatSceneM11CommandPlan trimmed = *plan;
         uint8_t expected[DM2_GFX_BACKBUFFER_W * DM2_GFX_BACKBUFFER_H] = {0};
@@ -435,6 +450,20 @@ int main(void)
             failures = 1;
             dm2_v1_gdat_scene_m11_command_plan_free(&plan);
             continue;
+        }
+        /* The native root geometry above assumes zero GDAT picture offsets.
+         * Check both the category and individual image rows in this corpus. */
+        for (int plane = 0; plane < 2; ++plane) {
+            uint16_t category_offset = 0u, image_offset = 0u;
+            (void)dm2_v1_asset_load_image_offset(&loader,
+                DM2_GDAT_CATEGORY_GRAPHICSSET, candidate, 0xfe, &category_offset);
+            (void)dm2_v1_asset_load_image_offset(&loader,
+                DM2_GDAT_CATEGORY_GRAPHICSSET, candidate,
+                plan.commands[plane].field, &image_offset);
+            if (category_offset != 0u || image_offset != 0u) {
+                fprintf(stderr, "FAIL: GRAPHICSSET %d has unbound plane offsets\n", candidate);
+                failures = 1;
+            }
         }
         if (!verify_direct_handoff(candidate, &plan)) failures = 1;
         if (dm2_v1_runtime_g1_scene_map_token(level, candidate, 0) == 0u ||
