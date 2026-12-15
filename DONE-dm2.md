@@ -1,3 +1,8 @@
+- 2026-12-15: DOS HUD portraits now resolve the original generic GDAT image
+  when a champion image is absent, and preserve the source crop instead of
+  stopping HUD composition. Retail English and French tests check rendered
+  health, stamina and mana bar pixels before and after a leader switch.
+
 - 2026-12-15: DOS scout-map destination clicks now search live
   ladder roots and check open-pit landings for upward fallback. A root
   override test covers saved ownership, and English and French retail

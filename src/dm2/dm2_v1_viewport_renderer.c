@@ -11419,14 +11419,31 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                                sizeof(s->active_asset_palette16));
                         s->active_asset_palette_hash = portrait_command->palette_hash;
                         s->active_asset_palette_ready = 1;
-                        dm2_v1_blit_scaled_material_bitmap(s, vp, stride,
-                            portrait_command->destination.x,
-                            portrait_command->destination.y,
-                            portrait_command->destination.w,
-                            portrait_command->destination.h,
-                            portrait_command->pixels, portrait_command->width,
-                            portrait_command->height, portrait_command->width,
-                            DM2_COLOR_TRANSPARENT,
+                        DM2_V1_InterfaceRect crop;
+                        int16_t source_x = 0, source_y = 0;
+                        /* DRAW_ICON_PICT_BUFF uses the source offsets returned
+                         * by QUERY_BLIT_RECT, including for the larger generic
+                         * portrait. Preserve pixels at 1:1 when clipped. */
+                        if (!dm2_v1_boot_query_blit_rect_details(
+                                (const DM2_V1_BootProfile *)s->asset_profile,
+                                (uint16_t)(173 + slot), portrait_command->width,
+                                portrait_command->height, &crop,
+                                &source_x, &source_y) ||
+                            crop.x != portrait_command->destination.x ||
+                            crop.y != portrait_command->destination.y ||
+                            crop.w != portrait_command->destination.w ||
+                            crop.h != portrait_command->destination.h ||
+                            source_x < 0 || source_y < 0 ||
+                            source_x + crop.w > portrait_command->width ||
+                            source_y + crop.h > portrait_command->height) {
+                            dm2_v1_block_source_material(
+                                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_PORTRAIT);
+                            continue;
+                        }
+                        dm2_v1_blit_scaled_material_bitmap_region(s, vp, stride,
+                            crop.x, crop.y, crop.w, crop.h, portrait_command->pixels,
+                            source_x, source_y, crop.w, crop.h,
+                            portrait_command->width, -1,
                             &s->gdat_interface_palette_consumed_count);
                         ++s->gdat_hud_material_plan_consumed_count;
                         ++s->asset_hud_portrait_drawn_count;

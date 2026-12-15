@@ -822,6 +822,59 @@ done:
     return ok;
 }
 
+/* SKProject DM2_DRAW_PLAYER_3STAT_HEALTH_BAR uses the source RAW4
+ * rectangles and the champion's color. Verify framebuffer pixels, including
+ * the unfilled portion, after a physical HUD composition. */
+static int test_hud_stat_pixels(DM2_V1_BootProfile *profile,
+    const DM2_V1_HudPartyState *hud, const uint8_t *frame)
+{
+    static const uint8_t colors[4] = { 7, 11, 8, 14 };
+    DM2_V1_InterfaceHudLayout layout;
+    DM2_V1_InterfacePalette palette;
+    int checked = 0;
+    if (!profile || !hud || !frame ||
+        !dm2_v1_boot_interface_hud_layout(profile, &layout) ||
+        !dm2_v1_boot_interface_palette(profile, &palette)) return 0;
+    for (int slot = 0; slot < hud->champion_count && slot < 4; ++slot) {
+        const DM2_V1_HudChampionState *hero = &hud->champions[slot];
+        if (!hero->occupied || !hero->state_source_bound ||
+            !hero->current_hp_source_bound || hero->current_hp <= 0 ||
+            !hero->stat_scale_source_bound) continue;
+        if (hero->stat_bar_color != colors[slot]) return 0;
+        for (int stat = 0; stat < 3; ++stat) {
+            const DM2_V1_InterfaceRect *raw = &layout.status[slot][stat];
+            DM2_V1_InterfaceRect bar, fill = {0};
+            int height = (int)((uint32_t)raw->h * hero->stat_scale[stat] / 10000u);
+            if (!(layout.status_valid_mask[slot] & (1u << stat)) ||
+                !dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+                    (uint16_t)(193 + slot + stat * 4), raw->w, raw->h, &bar))
+                return 0;
+            if (hero->stat_scale[stat]) {
+                if (!height) height = 1;
+                if (!dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+                        (uint16_t)(193 + slot + stat * 4), raw->w, height, &fill))
+                    return 0;
+            }
+            if (bar.x < 0 || bar.y < 0 || bar.x + bar.w > 320 ||
+                bar.y + bar.h > 200) return 0;
+            for (int y = bar.y; y < bar.y + bar.h; ++y)
+                for (int x = bar.x; x < bar.x + bar.w; ++x) {
+                    int lit = x >= fill.x && x < fill.x + fill.w &&
+                              y >= fill.y && y < fill.y + fill.h;
+                    if (frame[y * 320 + x] != palette.palette16[lit ? colors[slot] : 0]) {
+                        fprintf(stderr, "HUD pixel slot=%d stat=%d xy=%d,%d lit=%d got=%u expected=%u scale=%u\n",
+                            slot, stat, x, y, lit, frame[y * 320 + x],
+                            palette.palette16[lit ? colors[slot] : 0], hero->stat_scale[stat]);
+                        return 0;
+                    }
+                }
+            ++checked;
+        }
+    }
+    if (!checked) fprintf(stderr, "HUD pixel test has no bound live bars\n");
+    return checked > 0;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -862,7 +915,8 @@ int main(void)
         (void)dm2_v1_boot_runtime_render_frame(
             launch.profile, framebuffer, 320, 320, 200, NULL, NULL, &render);
         if (held == 0u || held == 0xffffu || !render.v1_succeeded ||
-            !dm2_v1_runtime_last_hud_party_state(&hud)) goto done;
+            !dm2_v1_runtime_last_hud_party_state(&hud) ||
+            !test_hud_stat_pixels(launch.profile, &hud, framebuffer)) goto done;
         before = hud;
         old_leader = hud.leader_index;
         if (old_leader < 0 || old_leader >= dm2_v1_runtime_get_champion_count())
@@ -882,6 +936,7 @@ int main(void)
             launch.profile, framebuffer, 320, 320, 200, NULL, NULL, &render);
         if (selected < 0 || !render.v1_succeeded ||
             !dm2_v1_runtime_last_hud_party_state(&hud) ||
+            !test_hud_stat_pixels(launch.profile, &hud, framebuffer) ||
             hud.leader_index != selected || !hud.champions[selected].leader ||
             hud.champions[old_leader].leader ||
             hud.champions[selected].stat_bar_color != before.champions[selected].stat_bar_color ||

@@ -6,6 +6,9 @@
 
 # Firestaff v3.0.430
 
+- `DM2 DOS`: Restore HUD composition when a champion uses the original generic portrait, and preserve its source crop.
+
+
 - `DM2 DOS`: Correct magic-map creature markers and retain visible scout destinations after the minion is removed.
 
 - `DM2 DOS`: Draw original GDAT magic-map rune labels.

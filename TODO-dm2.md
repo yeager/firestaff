@@ -1,3 +1,7 @@
+2026-12-15 HUD follow-up: Generic DOS champion portraits now use the
+source crop. Retail framebuffer tests cover the three status bars. Full HUD
+and platform parity remain unverified.
+
 2026-12-15 DOS scout-map follow-up: Ladder searches now accept saved
 tile roots and the vertical click path checks upward pit landings. The
 root override test and English/French retail fixtures pass. Full scout

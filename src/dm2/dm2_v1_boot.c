@@ -11493,15 +11493,23 @@ int dm2_v1_boot_hud_portrait_rect(
     int16_t source_x = 0, source_y = 0;
     if (out_rect) memset(out_rect, 0, sizeof(*out_rect));
     if (!out_rect || slot < 0 || slot >= 4 || hero_type < 0 ||
-        hero_type > 255 || !(loader = dm2_v1_boot_asset_loader(profile)) ||
-        !dm2_v1_asset_load_image_metadata(loader, DM2_GDAT_CATEGORY_CHAMPIONS,
-                                           hero_type, 0, &metadata) ||
-        !dm2_v1_boot_query_blit_rect_details(profile, (uint16_t)(173 + slot),
+        hero_type > 255 || !(loader = dm2_v1_boot_asset_loader(profile)))
+        return 0;
+    /* SKW_DRAW_ICON_PICT_ENTRY resolves missing images through the original
+     * generic 15/FE/FE image, also used by the HUD command builder.
+     * QUERY_BLIT_RECT must use the resolved image dimensions. */
+    if (!dm2_v1_asset_load_image_metadata(loader, DM2_GDAT_CATEGORY_CHAMPIONS,
+                                           hero_type, 0, &metadata) &&
+        !dm2_v1_asset_load_image_metadata(loader, 0x15, 0xfe, 0xfe, &metadata))
+        return 0;
+    if (!dm2_v1_boot_query_blit_rect_details(profile, (uint16_t)(173 + slot),
             metadata.width, metadata.height, out_rect, &source_x, &source_y))
         return 0;
-    /* The current HUD bitmap path admits only complete, unclipped portraits. */
-    return source_x == 0 && source_y == 0 && out_rect->w == metadata.width &&
-        out_rect->h == metadata.height && out_rect->x >= 0 && out_rect->y >= 0 &&
+    /* QUERY_BLIT_RECT may crop the generic portrait to the slot. */
+    return source_x >= 0 && source_y >= 0 &&
+        source_x + out_rect->w <= metadata.width &&
+        source_y + out_rect->h <= metadata.height &&
+        out_rect->w > 0 && out_rect->h > 0 && out_rect->x >= 0 && out_rect->y >= 0 &&
         out_rect->x + out_rect->w <= DM2_VP_WIDTH &&
         out_rect->y + out_rect->h <= DM2_VP_HEIGHT;
 }
