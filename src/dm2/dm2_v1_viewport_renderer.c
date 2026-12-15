@@ -8305,6 +8305,7 @@ void dm2_v1_render_doors(DM2_V1_ViewportState *s)
                     command->width, (int)s->gdat_scene_colorkey,
                     command->mirror_flip,
                     &s->gdat_material_palette_door_frame_consumed_count);
+                ++s->gdat_door_overlay_material_plan_consumed_count;
                 ++door_asset_count;
             }
         }

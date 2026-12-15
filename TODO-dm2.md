@@ -3820,3 +3820,8 @@ and the rendered HUD leader change.
 uses the object direction independently of movement. Bind the actual
 carried ObjectID to the live projectile snapshot and verify SKProject's
 special magic and cloud cases before admitting the key for painter order.
+
+2026-12-15 door follow-up
+
+- Verify custom wall buttons and remote door messages independently of
+  physical door buttons. Check door graphics and animation across editions.

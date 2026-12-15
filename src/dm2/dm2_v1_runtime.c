@@ -42,6 +42,7 @@
 #include "dm2_v1_wall_ornament.h"
 #include "dm2_v1_actuator_event_pc34_compat.h"
 #include "dm2_v1_proceed_timers_pc34_compat.h"
+#include "dm2_v1_invoke_message_pc34_compat.h"
 #include "dm2_v1_think_creature_pc34_compat.h"
 #include "dm2_v1_caii_alloc_pc34_compat.h"
 #include "dm2_v1_delete_creature_full_pc34_compat.h"
@@ -3905,6 +3906,17 @@ static void dm2_runtime_populate_visible_terrain(DM2_V1_RuntimeState *rt,
                     rt->map_door_ornate_list,
                     rt->map_door_ornate_count, (uint32_t)rt->tick_count,
                     door);
+            }
+            if (rt->record_pools_valid) {
+                int first = dm2_v1_dungeon_get_first_thing(
+                    dd, rt->dungeon_level, map_x, map_y);
+                int id = first < 0 ? -1 : dm2_v1_dungeon_find_thing_of_type(
+                    dd, (uint16_t)first, 0, 8);
+                const uint8_t *live = id < 0 ? NULL :
+                    dm2_v1_record_pool_address(&rt->record_pools, (int16_t)id);
+                if (live)
+                    door->door_button_state = (uint8_t)(
+                        (dm2_runtime_record_rd16(rt, live + 2) >> 11) & 1u);
             }
         }
     }
@@ -9164,7 +9176,15 @@ static int dm2_runtime_release_door_button_timer(
                                                  &type, &size);
     if (!record || size < 4) return 0;
 
-    record[3] &= (uint8_t)~0x08u;
+    {
+        uint8_t *live = dm2_v1_record_pool_address_mut(
+            &rt->record_pools, (int16_t)record_id);
+        if (!live) return 0;
+        dm2_runtime_record_wr16(rt, live + 2,
+            (uint16_t)(dm2_runtime_record_rd16(rt, live + 2) & ~0x0800u));
+        dm2_runtime_record_wr16(rt, record + 2,
+            (uint16_t)(dm2_runtime_record_rd16(rt, record + 2) & ~0x0800u));
+    }
     return 1;
 }
 
@@ -19214,6 +19234,82 @@ int dm2_v1_runtime_route_viewport_click(
         return 1;
     }
     return 0;
+}
+
+int dm2_v1_runtime_press_door_button(int target_index)
+{
+    /* SKWINDOS/dm2byh.cpp::SKW_CLICK_VWPT (4783–4889) sends a toggle
+     * message and a 0x58 release timer for a physical door button. */
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const DM2_V1_ViewportClickTarget *target;
+    const DM2_V1_GameState *game;
+    DM2_V1_DungeonData *dungeon;
+    DM2_V1_SourceTimerQueue queue_before;
+    DM2_V1_SourceTimer release;
+    DM2_V1_InvokeMessageReceipt message;
+    uint8_t *record;
+    int x, y, forward, map, link, hand;
+    static const int dx[4] = { 0, 1, 0, -1 };
+    static const int dy[4] = { -1, 0, 1, 0 };
+
+    hand = dm2_v1_runtime_get_leader_hand_object();
+    if ((hand != 0 && hand != 0xffff) || !rt->boot ||
+        !rt->boot->source_game_load_session_ready || !rt->record_pools_valid ||
+        !g_dm2_last_m11_frame.valid ||
+        target_index < 0 || target_index >= (int)rt->source_click_target_count ||
+        !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
+        !(game = (const DM2_V1_GameState *)rt->boot->dm2_state))
+        return 0;
+    target = &rt->source_click_targets[target_index];
+    if (target->target_kind != 4u || target->object_id != -1) return 0;
+    switch (target->view_slot) {
+    case DM2_SQ_D0C: forward = 0; break;
+    case DM2_SQ_D1C: forward = 1; break;
+    case DM2_SQ_D2C: forward = 2; break;
+    default: return 0;
+    }
+    x = game->party_x + dx[game->party_dir & 3] * forward;
+    y = game->party_y + dy[game->party_dir & 3] * forward;
+    map = rt->dungeon_level;
+    if ((dm2_v1_dungeon_get_tile_raw(dungeon, map, x, y) >> 5) != 4)
+        return 0;
+    link = dm2_v1_dungeon_get_first_thing(dungeon, map, x, y);
+    if (dm2_v1_record_handle_pool((int16_t)link) != DM2_DB_DOOR ||
+        !(record = dm2_v1_record_pool_address_mut(&rt->record_pools,
+                                                    (int16_t)link)))
+        return 0;
+    /* SKW_CLICK_VWPT handles a physical door button when DoorBit06 is set.
+     * The message toggles the door on the next tick. Timer 0x58 releases
+     * DoorBit11 on the same record. */
+    if (!(dm2_runtime_record_rd16(rt, record + 2) & 0x0040u)) return 0;
+    queue_before = rt->timer_queue;
+    memset(&message, 0, sizeof(message));
+    if (!dm2_v1_invoke_message(&rt->timer_queue, map, x, y, 0, 2,
+                               rt->tick_count + 1, &message))
+        return 0;
+    memset(&release, 0, sizeof(release));
+    release.ticks_and_map = ((uint32_t)map << 24) |
+        ((uint32_t)(rt->tick_count + 1) & DM2_V1_SOURCE_TIMER_TICK_MASK);
+    release.type = DM2_V1_TIMER_RELEASE_DOOR_BUTTON;
+    release.value_a = (int16_t)link;
+    if (dm2_v1_source_timer_enqueue(&rt->timer_queue, &release, 0u) !=
+        DM2_V1_SOURCE_TIMER_OK) {
+        rt->timer_queue = queue_before;
+        return 0;
+    }
+    dm2_runtime_record_wr16(rt, record + 2,
+        (uint16_t)(dm2_runtime_record_rd16(rt, record + 2) | 0x0800u));
+    {
+        DM2_V1_SoundQueueEnv env = rt->sound_env;
+        DM2_V1_SoundQueueReceipt sound;
+        env.current_map = (int16_t)map;
+        env.gametick = rt->tick_count;
+        memset(&sound, 0, sizeof(sound));
+        (void)dm2_v1_sound_queue_noise_gen1(&rt->sound_queue, 3, 0,
+            (int8_t)0x88, 0x8c, 0x80, (int16_t)game->party_x,
+            (int16_t)game->party_y, 1, &env, &sound);
+    }
+    return 1;
 }
 
 int dm2_v1_runtime_pickup_floor_target(

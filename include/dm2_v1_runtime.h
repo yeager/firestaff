@@ -610,6 +610,8 @@ int dm2_v1_runtime_route_viewport_click(
     int screen_x, int screen_y,
     DM2_V1_RuntimeViewportClickReceipt *out_receipt);
 
+int dm2_v1_runtime_press_door_button(int target_index);
+
 typedef struct DM2_V1_RuntimeMacFloorPickupReceipt {
     int valid;
     int accepted;

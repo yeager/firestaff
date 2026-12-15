@@ -1286,3 +1286,11 @@ The original-media DOS test passes a DB10 pickup and placement at a
 test-selected pose. The retained Macintosh pickup/place/pickup test also
 passes. French DOS, moneybox-specific transfers and other platforms need
 separate original-media verification.
+
+## 2026-12-15 — Door frames and physical buttons
+
+Count the source GRAPHICSSET door jambs after their validated blits, so
+the complete door material plan can be admitted to M11. Physical door
+buttons now enqueue the source toggle message and release timer, with the
+pressed state read from the live record pool. The DOS retail test checks
+the presented button and the subsequent door movement.

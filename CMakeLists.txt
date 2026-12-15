@@ -64784,6 +64784,23 @@ set_tests_properties(test_dm2_v1_dos_floor_pickup_real_media PROPERTIES
     SKIP_RETURN_CODE 77
     LABELS "dm2;dos;pickup;real-media;in-memory;skip-safe")
 
+add_executable(test_dm2_v1_dos_door_button_real_media
+    tests/test_dm2_v1_dos_door_button_real_media.c)
+target_include_directories(test_dm2_v1_dos_door_button_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_door_button_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(NOT MSVC)
+    target_compile_options(test_dm2_v1_dos_door_button_real_media PRIVATE
+        -Wall -Wextra -Werror -O2)
+endif()
+add_test(NAME test_dm2_v1_dos_door_button_real_media
+    COMMAND test_dm2_v1_dos_door_button_real_media)
+set_tests_properties(test_dm2_v1_dos_door_button_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;door;render;real-media;in-memory;skip-safe")
+
 add_executable(test_dm2_v1_mac_floor_pickup_real_media
     tests/test_dm2_v1_mac_floor_pickup_real_media.c)
 target_include_directories(test_dm2_v1_mac_floor_pickup_real_media PRIVATE

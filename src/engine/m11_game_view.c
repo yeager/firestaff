@@ -54998,6 +54998,11 @@ static M11_GameInputResult m11_process_dm2_v1_c080_click(
         }
         return M11_GAME_INPUT_IGNORED;
     }
+    if (receipt.target_kind == 4 && receipt.object_id == -1 &&
+        dm2_v1_runtime_press_door_button(receipt.target_index)) {
+        m11_sync_dm2_state_from_runtime(state);
+        return M11_GAME_INPUT_REDRAW;
+    }
     /* Mac c_rwbb wall targets retain the source view-cell identity. Route
      * that exact target to the authenticated wall-mechanism owner; other
      * viewport target kinds remain closed until their source callback exists. */

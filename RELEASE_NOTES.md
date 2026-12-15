@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- DM2 DOS: admit the complete door material plan and handle physical
+  door buttons, including their pressed and released images. A retail
+  DOS test verifies the button and door movement.
+
 - DM2 DOS: support picking up and placing visible floor items through the viewport.
 
 - DM2 DOS: route spell-panel clicks to rune entry, removal and casting.
