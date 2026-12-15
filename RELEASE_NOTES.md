@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- DM2 DOS: support picking up and placing visible floor items through the viewport.
+
 - DM2 DOS: route spell-panel clicks to rune entry, removal and casting.
   Verify mana and rejected casts with original English DOS data.
 

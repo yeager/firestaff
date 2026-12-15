@@ -5278,8 +5278,14 @@ static void *dm2_v1_boot_mac_rect_alloc(void *ctx, int32_t size, bool clear)
  * ordinary viewport has the source clipping flags cleared; a future live
  * Mac clipping receipt must bind those callbacks before admitting a
  * different control state. */
-static int dm2_v1_boot_query_mac_placement_rect(
-    const uint8_t *raw, size_t raw_size, uint16_t rect_id,
+static uint16_t dm2_v1_boot_rect_word(const uint8_t *p, int big_endian)
+{
+    return big_endian ? dm2_v1_boot_be16(p) :
+        (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
+}
+
+static int dm2_v1_boot_query_placement_rect(
+    const uint8_t *raw, size_t raw_size, uint16_t rect_id, int big_endian,
     DM2_V1_InterfaceRect *out)
 {
     DM2_V1_XrectState state;
@@ -5294,14 +5300,14 @@ static int dm2_v1_boot_query_mac_placement_rect(
 
     if (!raw || !out || rect_id < 0x2f8u || rect_id > 0x2fbu ||
         raw_size < 4u || raw_size > 1024u * 1024u || (raw_size & 1u) ||
-        dm2_v1_boot_be16(raw) != 0xfc0du) return 0;
-    groups = dm2_v1_boot_be16(raw + 2u);
+        dm2_v1_boot_rect_word(raw, big_endian) != 0xfc0du) return 0;
+    groups = dm2_v1_boot_rect_word(raw + 2u, big_endian);
     if (groups == 0u || groups > 256u ||
         4u + (size_t)groups * 4u > raw_size) return 0;
     pos = 4u + (size_t)groups * 4u;
     for (uint16_t i = 0u; i < groups; ++i) {
-        uint16_t first = dm2_v1_boot_be16(raw + 4u + (size_t)i * 4u);
-        uint16_t last = dm2_v1_boot_be16(raw + 6u + (size_t)i * 4u);
+        uint16_t first = dm2_v1_boot_rect_word(raw + 4u + (size_t)i * 4u, big_endian);
+        uint16_t last = dm2_v1_boot_rect_word(raw + 6u + (size_t)i * 4u, big_endian);
         if (last < first || (size_t)(last - first + 1u) >
             (raw_size - pos) / 8u) return 0;
         pos += (size_t)(last - first + 1u) * 8u;
@@ -5312,7 +5318,7 @@ static int dm2_v1_boot_query_mac_placement_rect(
     arena.capacity = raw_size * 4u + 4096u;
     arena.used = 0u;
     for (size_t i = 0u; i < raw_size; i += 2u) {
-        uint16_t word = dm2_v1_boot_be16(raw + i);
+        uint16_t word = dm2_v1_boot_rect_word(raw + i, big_endian);
         memcpy(host_words + i, &word, sizeof(word));
     }
     memset(&callbacks, 0, sizeof(callbacks));
@@ -11180,10 +11186,14 @@ int dm2_v1_boot_query_expanded_rect_receipt(
         DM2_GDAT_ENTRY_TYPE_RAW4, 0, &raw_size);
     if (!raw || raw_size < 4u ||
         (((profile->platform == DM2_PLATFORM_MAC_EN ||
-           profile->platform == DM2_PLATFORM_MAC_FR) &&
+           profile->platform == DM2_PLATFORM_MAC_FR ||
+           profile->platform == DM2_PLATFORM_PC_EN ||
+           profile->platform == DM2_PLATFORM_PC_FR) &&
           rect_id >= 0x2f8u && rect_id <= 0x2fbu)
-            ? !dm2_v1_boot_query_mac_placement_rect(
-                  raw, raw_size, rect_id, &out_receipt->rect)
+            ? !dm2_v1_boot_query_placement_rect(
+                  raw, raw_size, rect_id,
+                  profile->platform == DM2_PLATFORM_MAC_EN ||
+                  profile->platform == DM2_PLATFORM_MAC_FR, &out_receipt->rect)
             : (!dm2_v1_boot_expand_hud_rect(raw, raw_size, rect_id,
                                             &out_receipt->rect) &&
                !dm2_v1_boot_query_compressed_rect(

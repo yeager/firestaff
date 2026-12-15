@@ -1273,3 +1273,16 @@ outside the DM1 movement hit zones. An English DOS original-media M11
 test verifies movement arrows, portraits, formation, rune mana debit,
 recant without refund and rejection of an incomplete cast. French DOS
 and other platforms were not exercised in this test run.
+
+## 2026-12-15 — DOS floor item transfers
+
+DOS PC-English floor items can now be picked up and placed through the
+viewport's source rectangles and record chains. The shared transfer also
+clears the source moneybox-open bit for classified moneyboxes, following
+SKProject `SKW_121e_013a`. The placement rectangles are decoded from
+the edition's compressed RAW4 data using its word order.
+
+The original-media DOS test passes a DB10 pickup and placement at a
+test-selected pose. The retained Macintosh pickup/place/pickup test also
+passes. French DOS, moneybox-specific transfers and other platforms need
+separate original-media verification.

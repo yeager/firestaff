@@ -173,6 +173,8 @@ static int dm2_runtime_attack_creature_at(
     int16_t creature_record, int allow_wield_action);
 static uint16_t dm2_runtime_record_rd16(const DM2_V1_RuntimeState *rt,
                                         const uint8_t *p);
+static int dm2_runtime_floor_moneybox(DM2_V1_RuntimeState *rt,
+                                      uint16_t object);
 static int dm2_runtime_item_hand_activable(
     DM2_V1_RuntimeState *rt, int hero_index, int hand);
 
@@ -19214,7 +19216,7 @@ int dm2_v1_runtime_route_viewport_click(
     return 0;
 }
 
-int dm2_v1_runtime_pickup_mac_floor_target(
+int dm2_v1_runtime_pickup_floor_target(
     int target_index, DM2_V1_RuntimeMacFloorPickupReceipt *out_receipt)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
@@ -19235,7 +19237,9 @@ int dm2_v1_runtime_pickup_mac_floor_target(
     if (out_receipt) *out_receipt = receipt;
     if (!rt->boot ||
         (rt->boot->platform != DM2_PLATFORM_MAC_EN &&
-         rt->boot->platform != DM2_PLATFORM_MAC_FR) ||
+         rt->boot->platform != DM2_PLATFORM_MAC_FR &&
+         rt->boot->platform != DM2_PLATFORM_PC_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_FR) ||
         !rt->boot->source_game_load_session_ready ||
         !g_dm2_last_m11_frame.valid || !rt->source_party_valid ||
         !rt->session_snapshot_valid || !rt->record_pools_valid ||
@@ -19338,6 +19342,12 @@ int dm2_v1_runtime_pickup_mac_floor_target(
         pool_record[0] = 0xfeu;
         pool_record[1] = 0xffu;
     }
+    /* SKW_121e_013a clears the moneybox-open bit before taking it.
+     * The raw dungeon and decoded pool are separate record owners. */
+    if (dm2_runtime_floor_moneybox(rt, (uint16_t)target->object_id)) {
+        pool_record[7] &= (uint8_t)~0x04u;
+        raw_record[7] &= (uint8_t)~0x04u;
+    }
     rt->source_click_target_count = 0u;
     memset(rt->source_click_item_pixels, 0,
            sizeof(rt->source_click_item_pixels));
@@ -19351,7 +19361,13 @@ int dm2_v1_runtime_pickup_mac_floor_target(
     return 1;
 }
 
-int dm2_v1_runtime_place_mac_hand_on_floor(int screen_x, int screen_y)
+int dm2_v1_runtime_pickup_mac_floor_target(
+    int target_index, DM2_V1_RuntimeMacFloorPickupReceipt *out_receipt)
+{
+    return dm2_v1_runtime_pickup_floor_target(target_index, out_receipt);
+}
+
+int dm2_v1_runtime_place_hand_on_floor(int screen_x, int screen_y)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
     DM2_V1_DungeonData *dungeon;
@@ -19367,7 +19383,9 @@ int dm2_v1_runtime_place_mac_hand_on_floor(int screen_x, int screen_y)
 
     if (!rt->boot ||
         (rt->boot->platform != DM2_PLATFORM_MAC_EN &&
-         rt->boot->platform != DM2_PLATFORM_MAC_FR) ||
+         rt->boot->platform != DM2_PLATFORM_MAC_FR &&
+         rt->boot->platform != DM2_PLATFORM_PC_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_FR) ||
         !rt->boot->source_game_load_session_ready ||
         !g_dm2_last_m11_frame.valid || !rt->source_party_valid ||
         !rt->session_snapshot_valid || !rt->record_pools_valid ||
@@ -19489,6 +19507,11 @@ int dm2_v1_runtime_place_mac_hand_on_floor(int screen_x, int screen_y)
     memset(rt->source_click_item_pixels, 0,
            sizeof(rt->source_click_item_pixels));
     return 1;
+}
+
+int dm2_v1_runtime_place_mac_hand_on_floor(int screen_x, int screen_y)
+{
+    return dm2_v1_runtime_place_hand_on_floor(screen_x, screen_y);
 }
 
 static int dm2_v1_runtime_mac_wall_target_exists(int view_slot)
@@ -22202,6 +22225,13 @@ static int dm2_runtime_hand_is_moneybox(void *context, uint16_t item_ref)
     return dm2_runtime_hand_container_type(
                query, item_ref, &type, NULL, NULL, NULL) && type == 0u &&
            dm2_runtime_hand_has_moneybox_list(query, item_ref);
+}
+
+static int dm2_runtime_floor_moneybox(DM2_V1_RuntimeState *rt,
+                                      uint16_t object)
+{
+    DM2_RuntimeHandActivationQuery query = {rt, -1};
+    return dm2_runtime_hand_is_moneybox(&query, object);
 }
 
 typedef struct {

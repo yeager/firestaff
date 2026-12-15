@@ -54964,6 +54964,22 @@ static M11_GameInputResult m11_process_dm2_v1_c080_click(
         return M11_GAME_INPUT_IGNORED;
     }
 
+    /* PC uses the same source floor-cell rectangles. Only place on an
+     * unclaimed viewport point, leaving mechanism and creature targets
+     * to their own handlers. */
+    if (state->dm2BootProfile &&
+        (((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform ==
+             DM2_PLATFORM_PC_EN ||
+         ((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform ==
+             DM2_PLATFORM_PC_FR) &&
+        dm2_v1_runtime_get_leader_hand_object() != 0u &&
+        dm2_v1_runtime_get_leader_hand_object() != 0xffffu &&
+        !dm2_v1_runtime_route_viewport_click(x, y, &receipt) &&
+        dm2_v1_runtime_place_hand_on_floor(x, y)) {
+        m11_sync_dm2_state_from_runtime(state);
+        return M11_GAME_INPUT_REDRAW;
+    }
+
     /* DM2's C080 path is c_events.cpp::CLICK_VWPT. Its hit list comes from
      * the source viewport renderer (c_rwbb); only DM2-owned target handlers
      * may mutate this session. */
@@ -54972,12 +54988,10 @@ static M11_GameInputResult m11_process_dm2_v1_c080_click(
         !receipt.accepted) {
         return M11_GAME_INPUT_IGNORED;
     }
-    if (m11_dm2_is_mac_profile(
-            (const DM2_V1_BootProfile *)state->dm2BootProfile) &&
-        receipt.target_kind == 1) {
+    if (receipt.target_kind == 1) {
         DM2_V1_RuntimeMacFloorPickupReceipt pickup;
         memset(&pickup, 0, sizeof(pickup));
-        if (dm2_v1_runtime_pickup_mac_floor_target(
+        if (dm2_v1_runtime_pickup_floor_target(
                 receipt.target_index, &pickup) && pickup.accepted) {
             m11_sync_dm2_state_from_runtime(state);
             return M11_GAME_INPUT_REDRAW;
