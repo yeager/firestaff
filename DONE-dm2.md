@@ -1454,3 +1454,8 @@ controlled recyclable item and verify that its original tile loses ownership.
 
 2026-12-16: DB2 and DB3 wall alcoves accept and return held items through
 the live record chain. DOS EN/FR fixture tests exercise both directions.
+
+2026-12-16: Front-facing DB2/DB3 alcoves bind contained DB5..DB10 records to
+their GDAT image, local palette, source offsets, wall-rectangle clip, and
+stack displacement. The source DOS EN/FR fixture confirms a viewport pixel
+change when an item is inserted and retains both interaction directions.

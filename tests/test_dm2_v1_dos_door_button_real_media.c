@@ -191,10 +191,26 @@ static int verify_alcove(M11_GameViewState *view, DM2_V1_BootProfile *profile,
                 if (item == 0xffffu) continue;
                 if (dm2_v1_runtime_set_leader_hand_object(item) != 0) return 0;
                 dm2_v1_runtime_set_position(map, x + dx[dir], y + dy[dir], (dir + 2) & 3);
+                {
+                uint8_t empty_frame[320 * 200];
                 for (int pass = 0; pass < 2; ++pass) {
                     int hx = -1, hy = -1;
-                    dm2_v1_runtime_tick();
+                    if (!pass) dm2_v1_runtime_tick();
                     M11_GameView_Draw(view, frame, 320, 200);
+                    if (pass == 0) {
+                        for (int row = 33; row < 169; ++row)
+                            for (int col = 0; col < 224; ++col)
+                                empty_frame[row * 320 + col] = frame[row * 320 + col];
+                    } else {
+                        int changed = 0;
+                        for (int row = 33; row < 169; ++row)
+                            for (int col = 0; col < 224; ++col)
+                                changed += empty_frame[row * 320 + col] != frame[row * 320 + col];
+                        if (!changed) {
+                            fprintf(stderr, "alcove item absent from viewport\n");
+                            return 0;
+                        }
+                    }
                     for (int py = 0; py < 200 && hx < 0; ++py)
                         for (int px = 0; px < 320; ++px) {
                             DM2_V1_RuntimeViewportClickReceipt hit;
@@ -211,6 +227,7 @@ static int verify_alcove(M11_GameViewState *view, DM2_V1_BootProfile *profile,
                             map, x, y, pass, hx, (unsigned)dm2_v1_runtime_get_leader_hand_object(), item);
                         return 0;
                     }
+                }
                 }
                 return 1;
             }

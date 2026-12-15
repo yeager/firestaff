@@ -1002,8 +1002,8 @@ the base ornament. Shop-glass alcove type `2` is kept out of this generic path
 because source calls `_32cb_0f82_SHOP_GLASS` there; its selected merchandise
 image now has a separate source-bound draw path. The material-gate regression verifies that an
 overlay plan cannot draw without authenticated GDAT data. Original-media
-visual confirmation, alcove-item rendering when no overlay exists, and shop
-glass dynamics remain open. The refetched `SKWIN/data_dm2_dm/graphics.dat`
+visual confirmation and shop glass dynamics remain open. The refetched
+`SKWIN/data_dm2_dm/graphics.dat`
 contains no loadable generic overlay for a pixel comparison, so the optional
 real-media render case skips for that asset set.
 
@@ -3904,6 +3904,8 @@ and controlled recycling pass DOS EN/FR fixture tests. Recycling still
 requires a raw record slot that the dungeon can represent.
 
 
-2026-12-16: Implement and verify the source DRAW_ALCOVE_ITEMS placement
-and clipping of items inside wall alcoves. DB2 and DB3 interaction tests
-verify ownership, not item pixels.
+2026-12-16: Extend wall-alcove item rendering beyond the verified DOS
+front-facing one-item case. Compare placement and clipping pixel-for-pixel
+against retail, verify side views and longer stacks, and cover Mac/Amiga
+record chains. The render plan blocks source presentation if more than 32
+items need drawing.

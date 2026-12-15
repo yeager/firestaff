@@ -529,9 +529,11 @@ typedef struct {
     uint32_t palette_hash;
     DM2_V1_ViewportRect dst_rect;
     DM2_V1_ViewportRect src_rect;
-} DM2_V1_ShopImageRender;
+} DM2_V1_SourceImageRender;
+typedef DM2_V1_SourceImageRender DM2_V1_ShopImageRender;
 
 #define DM2_V1_SHOP_COIN_ROW_MAX 6
+#define DM2_V1_ALCOVE_ITEM_RENDER_MAX 32
 
 typedef struct {
     uint8_t valid;
@@ -590,6 +592,11 @@ typedef struct {
     DM2_V1_ShopImageRender shop_item;
     DM2_V1_ShopImageRender shop_soldout;
     DM2_V1_ShopImageRender shop_navigation;
+    /* Source DRAW_ALCOVE_ITEMS images, in record-list order. */
+    uint8_t alcove_item_count;
+    uint8_t alcove_items_required;
+    uint8_t alcove_items_complete;
+    DM2_V1_SourceImageRender alcove_items[DM2_V1_ALCOVE_ITEM_RENDER_MAX];
 } DM2_V1_WallOrnamentRender;
 
 typedef struct DM2_V1_WallOrnamentRenderPlan {

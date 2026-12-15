@@ -7157,8 +7157,9 @@ void dm2_v1_render_walls(DM2_V1_ViewportState *s)
     }
 }
 
-static int dm2_v1_draw_shop_image(
-    DM2_V1_ViewportState *s, const DM2_V1_ShopImageRender *image)
+static int dm2_v1_draw_source_image(
+    DM2_V1_ViewportState *s, const DM2_V1_SourceImageRender *image,
+    int colorkey_override)
 {
     const uint8_t *pixels = NULL;
     uint8_t palette[16];
@@ -7199,7 +7200,8 @@ static int dm2_v1_draw_shop_image(
         s, s->framebuffer, s->fb_stride,
         dst->x, dst->y, dst->w, dst->h,
         pixels, src->x, src->y, src->w, src->h, width,
-        image->colorkey ? (int)image->colorkey :
+        colorkey_override >= 0 ? colorkey_override :
+            image->colorkey ? (int)image->colorkey :
             (s->gdat_scene_control_ready
                 ? (int)s->gdat_scene_colorkey : DM2_COLOR_TRANSPARENT),
         image->mirror_flip,
@@ -7386,11 +7388,11 @@ void dm2_v1_render_wall_ornaments(DM2_V1_ViewportState *s)
                 }
                 s->last_wall_ornament_material_required_mask |=
                     (uint16_t)(1u << (unsigned)i);
-                if (!dm2_v1_draw_shop_image(s, &shop_item->shop_item) ||
+                if (!dm2_v1_draw_source_image(s, &shop_item->shop_item, -1) ||
                     (shop_item->shop_soldout_icon_required &&
-                     !dm2_v1_draw_shop_image(
-                         s, &shop_item->shop_soldout)) ||
-                    !dm2_v1_draw_shop_image(s, &shop_item->shop_navigation) ||
+                     !dm2_v1_draw_source_image(
+                         s, &shop_item->shop_soldout, -1)) ||
+                    !dm2_v1_draw_source_image(s, &shop_item->shop_navigation, -1) ||
                     (i == DM2_SQ_D1C &&
                      ((!s->asset_loader ||
                        (s->asset_loader->gdat_version != 4u &&
@@ -7566,6 +7568,19 @@ void dm2_v1_render_wall_ornaments(DM2_V1_ViewportState *s)
                 ornament->overlay_mirror_flip,
                 &s->gdat_material_palette_wall_consumed_count);
             dm2_v1_asset_free_pixels((uint8_t *)overlay_pixels);
+        }
+        if (ornament && !ornament->overlay_valid) {
+            if (ornament->alcove_items_required &&
+                !ornament->alcove_items_complete)
+                dm2_v1_block_source_material(
+                    s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT);
+            for (unsigned j = 0; j < ornament->alcove_item_count &&
+                    j < DM2_V1_ALCOVE_ITEM_RENDER_MAX; ++j) {
+                /* DRAW_ITEM passes color key 0 to QUERY_TEMP_PICST. */
+                if (!dm2_v1_draw_source_image(s, &ornament->alcove_items[j], 0))
+                    dm2_v1_block_source_material(
+                        s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT);
+            }
         }
         if (owned_pixels) dm2_v1_asset_free_pixels((uint8_t *)pixels);
         ++s->asset_wall_ornament_drawn_count;
