@@ -1,10 +1,13 @@
 # Unreleased
+- DM2 now reads the resumed party's selected hand and decodes source moneybox
+  slot text. A retail DOS regression checks ordering and rejected deposits.
+
 
 ## User-facing changes
 
 - DM2 DOS: admit the complete door material plan and handle physical
   door buttons, including their pressed and released images. A retail
-  DOS test verifies the button and door movement.
+  DOS tests verify the button and door movement in English and French.
 
 - DM2 DOS: support picking up and placing visible floor items through the viewport.
 

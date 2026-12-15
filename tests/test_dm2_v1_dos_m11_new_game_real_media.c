@@ -289,7 +289,7 @@ static int dos_french_title_enter(const char *archive)
     return ok;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
     const char *fmtowns_archive = getenv("FIRESTAFF_DM2_FMTOWNS_ARCHIVE");
@@ -631,6 +631,9 @@ int main(void)
     }
     M11_GameView_Shutdown(&view);
     puts("PASS: DM2 DOS real-GDAT mouse New Game admits map-0 indoor runtime");
+    if (argc == 2 && strcmp(argv[1], "--new-game-input-only") == 0) {
+        return 0;
+    }
 
     /* A retail title RESUME click enters SELECT_LOAD_GAME, whose selected
      * numbered slot must reach the same source GAME_LOAD owner as --save.

@@ -19716,6 +19716,12 @@ if(BUILD_TESTING)
         ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip;FIRESTAFF_DM2_DOS_FR_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_FR.zip;FIRESTAFF_DM2_FMTOWNS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_FM-Towns_JA.zip;FIRESTAFF_DM2_AMIGA_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_Amiga_EN.zip"
         LABELS "dm2;dos;fmtowns;amiga;new-game;resume;real-media;in-memory;native;skip-safe"
     )
+    add_test(NAME dm2_v1_dos_fr_new_game_input_real_media
+        COMMAND test_dm2_v1_dos_m11_new_game_real_media --new-game-input-only)
+    set_tests_properties(dm2_v1_dos_fr_new_game_input_real_media PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_FR.zip"
+        LABELS "dm2;dos;fr;new-game;input;real-media;in-memory;skip-safe")
 
     add_executable(test_dm2_amiga_m12_real_media
         tests/test_dm2_amiga_m12_real_media.c
@@ -64783,6 +64789,12 @@ set_tests_properties(test_dm2_v1_dos_floor_pickup_real_media PROPERTIES
     ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
     SKIP_RETURN_CODE 77
     LABELS "dm2;dos;pickup;real-media;in-memory;skip-safe")
+add_test(NAME test_dm2_v1_dos_fr_floor_pickup_real_media
+    COMMAND test_dm2_v1_dos_floor_pickup_real_media)
+set_tests_properties(test_dm2_v1_dos_fr_floor_pickup_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_FR.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;fr;pickup;real-media;in-memory;skip-safe")
 
 add_executable(test_dm2_v1_dos_door_button_real_media
     tests/test_dm2_v1_dos_door_button_real_media.c)
@@ -64800,6 +64812,29 @@ set_tests_properties(test_dm2_v1_dos_door_button_real_media PROPERTIES
     ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
     SKIP_RETURN_CODE 77
     LABELS "dm2;dos;door;render;real-media;in-memory;skip-safe")
+add_test(NAME test_dm2_v1_dos_fr_door_button_real_media
+    COMMAND test_dm2_v1_dos_door_button_real_media)
+set_tests_properties(test_dm2_v1_dos_fr_door_button_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_FR.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;fr;door;render;real-media;in-memory;skip-safe")
+
+add_executable(test_dm2_v1_dos_moneybox_real_media
+    tests/test_dm2_v1_dos_moneybox_real_media.c)
+target_include_directories(test_dm2_v1_dos_moneybox_real_media PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(test_dm2_v1_dos_moneybox_real_media PRIVATE
+    firestaff_m11 firestaff_m12 firestaff_v2 firestaff_m10 SDL3::SDL3 m)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(test_dm2_v1_dos_moneybox_real_media PRIVATE
+        -Wall -Wextra -Werror -UNDEBUG)
+endif()
+add_test(NAME dm2_v1_dos_moneybox_real_media
+    COMMAND test_dm2_v1_dos_moneybox_real_media)
+set_tests_properties(dm2_v1_dos_moneybox_real_media PROPERTIES
+    ENVIRONMENT "FIRESTAFF_DM2_DOS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    SKIP_RETURN_CODE 77
+    LABELS "dm2;dos;moneybox;real-media;in-memory;skip-safe")
 
 add_executable(test_dm2_v1_mac_floor_pickup_real_media
     tests/test_dm2_v1_mac_floor_pickup_real_media.c)

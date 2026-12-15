@@ -4024,7 +4024,9 @@ int dm2_v1_get_item_order_in_container_receipt(
     size_t money_item_count,
     DM2_V1_ItemOrderInContainerReceipt *out_receipt)
 {
+    const uint8_t *raw;
     const uint8_t *text;
+    uint8_t decoded[DM2_V1_CMDSTR_TEXT_CAP];
     size_t text_size = 0u;
     size_t text_len = 0u;
     size_t pos = 0u;
@@ -4042,9 +4044,13 @@ int dm2_v1_get_item_order_in_container_receipt(
         return 0;
     }
 
-    text = dm2_v1_asset_load_text_sized(loader, DM2_GDAT_CATEGORY_CONTAINERS,
-                                        container_index, 0x40, &text_size);
-    if (!text || text_size == 0u || text[0] == 0u) return 0;
+    raw = dm2_v1_asset_load_text_sized(loader, DM2_GDAT_CATEGORY_CONTAINERS,
+                                       container_index, 0x40, &text_size);
+    /* SKW_GET_ITEM_ORDER_IN_CONTAINER uses QUERY_GDAT_TEXT, which decodes
+     * the source cipher when the GDAT setup word enables it. */
+    if (!raw || !dm2_v1_decode_gdat_text(loader, raw, text_size, decoded,
+                                          sizeof(decoded), &text) ||
+        text[0] == 0u) return 0;
     while (text_len < text_size && text[text_len] != 0u) ++text_len;
     if (text_len == text_size) return 0;
 

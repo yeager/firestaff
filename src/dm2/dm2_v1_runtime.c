@@ -23133,7 +23133,8 @@ int dm2_v1_runtime_get_active_moneybox(uint16_t *out_object_id,
     if (out_object_id) *out_object_id = 0xffffu;
     if (out_container_cls2) *out_container_cls2 = 0xffu;
     if (!out_object_id || !out_container_cls2 || hero < 0 || hero >= 4 ||
-        hand < 0 || hand >= 2 || !rt->record_pools_valid || !rt->boot)
+        hand < 0 || hand >= 2 || !rt->record_pools_valid || !rt->boot ||
+        !rt->source_party_valid || hero >= rt->source_party.heros_in_party)
         return 0;
     /* DOS dm2bye.cpp:2614-2632,2648-2681, SPX v4 skguidrw.cpp:7012-7021,
      * and v5 skguidr5.cpp:5650-5754 derive panel 4 from a selected hand's
@@ -23142,7 +23143,9 @@ int dm2_v1_runtime_get_active_moneybox(uint16_t *out_object_id,
      * suppress a DB9 moneybox. */
     if (rt->source_selected_hand_action == 2)
         return 0;
-    object_id = (uint16_t)rt->champion_inventory_objects[hero][hand];
+    /* GAME_LOAD publishes the source party's item slots. The presentation
+     * inventory cache can still contain zero after resuming a SKSAVE. */
+    object_id = (uint16_t)rt->source_party.hero[hero].item[hand];
     if (object_id == (uint16_t)DM2_V1_RECORD_HANDLE_NULL ||
         object_id == (uint16_t)DM2_V1_RECORD_HANDLE_END)
         return 0;
@@ -23352,11 +23355,12 @@ static int16_t dm2_runtime_moneybox_get_item_order(
 {
     DM2_RuntimeMoneyboxClick *click = context;
     if (!click || (uint16_t)container != click->moneybox ||
-        slot < 0 || slot >= 10 || click->coin_order[slot] < 0 ||
-        click->coin_order[slot] >= 10) {
+        slot < 0 || slot >= 10 || click->coin_order[slot] >= 10) {
         if (click) click->failed = 1;
         return -1;
     }
+    /* A source denomination slot can be empty. TAKE_COIN_FROM_WALLET
+     * treats its -1 order as a no-op and still recalculates weight. */
     return click->coin_order[slot];
 }
 
@@ -23416,18 +23420,20 @@ static int dm2_runtime_moneybox_is_currency(void *context, uint16_t item)
     uint8_t cls2 = 0xffu;
     uint16_t flags = 0u;
     DM2_V1_SkprojectQueryCls2Receipt receipt;
-    if (!click || dm2_v1_record_handle_pool((int16_t)item) != 10 ||
-        !click->rt->boot ||
+    /* A held non-miscellaneous object is a normal rejected deposit. */
+    if (dm2_v1_record_handle_pool((int16_t)item) != 10) return 0;
+    if (!click || !click->rt->boot ||
         !(loader = dm2_v1_boot_asset_loader(click->rt->boot)) ||
         !dm2_v1_skproject_query_cls2_from_record(
             item, &click->rt->record_pools, &cls2, &receipt) ||
-        !receipt.valid || cls2 == 0xffu ||
-        !dm2_v1_asset_load_word_value(
-            loader, DM2_GDAT_CATEGORY_MISCELLANEOUS, cls2, 0, &flags)) {
+        !receipt.valid || cls2 == 0xffu) {
         if (click) click->failed = 1;
         return 0;
     }
-    return (flags & 0x4000u) != 0u;
+    /* Missing GDAT fields have the source's zero value. */
+    return dm2_v1_asset_load_word_value(
+        loader, DM2_GDAT_CATEGORY_MISCELLANEOUS, cls2, 0, &flags) &&
+        (flags & 0x4000u) != 0u;
 }
 
 static uint16_t dm2_runtime_moneybox_get_next_item(void *context,

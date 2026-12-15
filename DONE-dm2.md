@@ -1284,8 +1284,8 @@ the edition's compressed RAW4 data using its word order.
 
 The original-media DOS test passes a DB10 pickup and placement at a
 test-selected pose. The retained Macintosh pickup/place/pickup test also
-passes. French DOS, moneybox-specific transfers and other platforms need
-separate original-media verification.
+passes. French DOS passes the same transfer test. Moneybox-specific
+transfers and other platforms need separate original-media verification.
 
 ## 2026-12-15 — Door frames and physical buttons
 
@@ -1293,4 +1293,18 @@ Count the source GRAPHICSSET door jambs after their validated blits, so
 the complete door material plan can be admitted to M11. Physical door
 buttons now enqueue the source toggle message and release timer, with the
 pressed state read from the live record pool. The DOS retail test checks
-the presented button and the subsequent door movement.
+the presented button and the subsequent door movement. English and French
+DOS both pass the same test.
+
+French DOS also passes the source New Game, turn-arrow, portrait,
+formation, status-pane and input-matrix checks. The French input test
+ends before the save-slot checks because the retail archive lacks the
+English save fixture used by the full resume test.
+
+## 2026-12-15 — DOS moneybox ownership
+
+Read the selected hand from the loaded source party and decode the GDAT
+container-order text before parsing it. A retail English backup verifies the
+six denomination positions and rejection of a held non-currency object
+without changing the cursor. The backup does not establish a successful
+coin withdrawal or deposit, which still needs a suitable fixture.

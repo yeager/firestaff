@@ -2,9 +2,10 @@
 status owner. The original-media M11 test checks the selected GDAT image
 and closing. Continue with the remaining right-panel interactions and
 viewport coverage, including live creature and inventory ownership. DOS
-spell panel clicks now reach events 101–108. Verify French DOS and the
-other platforms separately. DOS English floor pickup and placement pass
-with original data. Verify moneybox transfers and French DOS separately.
+spell panel clicks now reach events 101–108. Verify French DOS spell
+casting and the other platforms separately. DOS English and French floor
+pickup and placement pass with original data. Verify moneybox transfers
+separately.
 
 2026-12-15 French DOS startup: the original French IBMIOP intro now plays through the M11 presenter using edition-specific authenticated media. The real-media tests cover 217 native intro frames and 600 END display ticks, including 12 holds. Physical display and audio and full gameplay parity remain unverified.
 
@@ -3825,3 +3826,7 @@ special magic and cloud cases before admitting the key for painter order.
 
 - Verify custom wall buttons and remote door messages independently of
   physical door buttons. Check door graphics and animation across editions.
+
+2026-12-15 DOS moneybox: The retail backup verifies denomination ordering
+and rejection of a non-currency deposit. Verify successful coin withdrawal
+and return with a source-owned currency fixture, then test other editions.
