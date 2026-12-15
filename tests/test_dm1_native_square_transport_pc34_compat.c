@@ -30,6 +30,22 @@ static int native_fixture(void)
     RT_CHECK(rt_group_owners(&f, 0, 1, 1) == 1 && rt_ai_owners(&f) == 1);
     return 1;
 }
+/* Admit the loaded C04 through the real startup producers. The legacy
+ * resident fixture's manually seeded ACTIVE slot is not a physical owner. */
+static int native_admit_cold_group(void)
+{
+    RT_CHECK(F0859_LIFECYCLE_Init_Compat(&f.world.lifecycle, &f.world.party));
+    RT_CHECK(F0196_DM1_GROUP_InitializeActiveGroups_Compat(&f.world));
+    RT_CHECK(F0730_TIMELINE_InitNativePC34_Compat(&f.world.timeline, 100, 32));
+    memset(&result, 0, sizeof(result));
+    RT_CHECK(F0195_DM1_GROUP_AddAllActiveGroupsWithResult_Compat(&f.world, &result) == 1);
+    RT_CHECK(rt_ai_owners(&f) == 1 && f.world.pc34ActiveGroupSourceSlotValid[0] == 1 &&
+             f.world.pc34ActiveGroupSourceSlot[0] >= 0 &&
+             f.world.pc34ActiveGroupSourceSlot[0] < DM1_PC34_ACTIVE_GROUP_CAPACITY &&
+             f.rawGroups[5] == f.world.pc34ActiveGroupSourceSlot[0] &&
+             f.world.creatureAI[0].groupCells == f.groups[0].cells);
+    return 1;
+}
 static int queue_open_square(int type)
 {
     struct TimelineEvent_Compat e;
@@ -141,7 +157,7 @@ static int test_actual_c08_party_without_projectile(void)
 {
     DM1_F0267GroupPhysicalRequestPc34 move;
     int sourceReturn = -1;
-    RT_CHECK(native_fixture());
+    RT_CHECK(native_fixture() && native_admit_cold_group());
     /* Keep a genuine loaded group, but move it away through its real owner
      * so party transport does not turn this into a blocked C60 fixture. */
     memset(&move, 0, sizeof(move));
@@ -418,7 +434,6 @@ static int test_moved_c24_proof(int physical,
     struct DM1_Event_V1 raw;
     struct TimelineEvent_Compat host, preview;
     struct RngState_Compat rng;
-    unsigned char rawC15Before[4];
     uint32_t hash, repeatHash, changedHash;
     int written = -1;
     RT_CHECK(f.world.pc34MovedFluxcages[0].active &&
@@ -530,23 +545,23 @@ static int test_moved_c24_proof(int physical,
                  head == physical && raw.type == DM1_EVENT_REMOVE_FLUXCAGE &&
                  DM1_MAP_TIME_TIME(raw.map_time) == 200 && host.fireAtTick == 200);
     }
-    beforeDue = f; rng = f.world.masterRng; memcpy(rawC15Before, f.rawC15, sizeof(rawC15Before));
+    beforeDue = f; rng = f.world.masterRng;
     {
         int rc = dispatch_transport();
-        int queueSame = !memcmp(&beforeDue.world.timeline, &f.world.timeline, sizeof(f.world.timeline));
-        int rngSame = !memcmp(&rng, &f.world.masterRng, sizeof(rng));
-        int squaresSame = !memcmp(beforeDue.squares, f.squares, sizeof(f.squares));
-        int headsSame = !memcmp(beforeDue.heads, f.heads, sizeof(f.heads));
-        int rawSame = !memcmp(rawC15Before, f.rawC15, sizeof(rawC15Before));
-        int liveSame = !memcmp(live, &f.world.explosions.entries[0], sizeof(*live));
-        fprintf(stderr, "C24_DUE result%d fault%d queueSame%d rngSame%d squaresSame%d headsSame%d rawSame%d liveSame%d count%d->%d\n",
-            rc, f.world.pc34NativeTimelineFault, queueSame, rngSame, squaresSame,
-            headsSame, rawSame, liveSame, beforeDue.world.timeline.count, f.world.timeline.count);
-        RT_CHECK(rc == -1 && f.world.pc34NativeTimelineFault && queueSame &&
-                 rngSame && squaresSame && headsSame && rawSame && liveSame);
+        /* F0261 searches the original square. The moved cage is absent
+         * there, so F0164 leaves both floor heads untouched. F0261 still
+         * clears the C15 link and frees the explosion, leaving the source
+         * dangling reference at its destination. */
+        RT_CHECK(rc == 1 && !f.world.pc34NativeTimelineFault &&
+                 f.world.timeline.count == beforeDue.world.timeline.count - 1 &&
+                 !memcmp(&rng, &f.world.masterRng, sizeof(rng)) &&
+                 !memcmp(beforeDue.squares, f.squares, sizeof(f.squares)) &&
+                 !memcmp(beforeDue.heads, f.heads, sizeof(f.heads)) &&
+                 f.c15.next == THING_NONE && rt_read(f.rawC15) == THING_NONE &&
+                 !f.world.explosions.entries[event->aux0].reserved0 &&
+                 !f.world.pc34MovedFluxcages[event->aux0].active &&
+                 !F0731_TIMELINE_NativeSlotLookup_Compat(&f.world.timeline, physical, &raw, &host));
     }
-    RT_CHECK(F0731_TIMELINE_NativeSlotLookup_Compat(&f.world.timeline, physical, &raw, &host) &&
-             !memcmp(source, &raw, sizeof(raw)) && !memcmp(event, &host, sizeof(host)));
     return 1;
 }
 static int large_pile_group_owners(int map, int x, int y)
@@ -566,7 +581,7 @@ static int test_actual_c08_large_floor_pile(void)
     static unsigned char rawJunk[PILE_COUNT * 4];
     int owners[PILE_COUNT];
     struct RngState_Compat rng;
-    RT_CHECK(native_fixture());
+    RT_CHECK(rt_init(&f, 0));
     memset(junk, 0, sizeof(junk)); memset(rawJunk, 0, sizeof(rawJunk));
     memset(owners, 0, sizeof(owners));
     f.things.junks = junk; f.things.junkCount = PILE_COUNT;
@@ -586,6 +601,7 @@ static int test_actual_c08_large_floor_pile(void)
     RT_CHECK(large_pile_group_owners(0, 1, 1) == 1);
     for (int i = 0; i < PILE_COUNT; ++i)
         RT_CHECK(rt_read(rawJunk + i * 4) == junk[i].next);
+    RT_CHECK(native_admit_cold_group());
     rng = f.world.masterRng;
     RT_CHECK(queue_open_square(DM1_EVENT_TELEPORTER));
     {
@@ -631,8 +647,8 @@ static int test_actual_c08_late_cycle_reject(void)
     DM1_F0267GroupPhysicalRequestPc34 move;
     struct RngState_Compat rng;
     unsigned short headsBefore[8], columnsBefore[7];
-    int sourceReturn = -1;
-    RT_CHECK(native_fixture());
+    int sourceReturn = -1, pendingBefore;
+    RT_CHECK(rt_init(&f, 0) && native_admit_cold_group());
     /* Move the real C04 away first. With no source group and no C14, C08
      * reaches F0249's ordinary-Thing snapshot instead of failing in F0266. */
     memset(&move, 0, sizeof(move)); memset(&result, 0, sizeof(result));
@@ -655,6 +671,7 @@ static int test_actual_c08_late_cycle_reject(void)
      * Then inject one intentional late raw+typed cycle, not an engine state
      * claimed to occur in original play. It repeats after all 70 identities. */
     RT_CHECK(queue_open_square(DM1_EVENT_TELEPORTER));
+    pendingBefore = f.world.timeline.count;
     junk[PILE_COUNT - 1].next = (THING_TYPE_JUNK << 10) | 60;
     rt_word(rawJunk + (PILE_COUNT - 1) * 4, junk[PILE_COUNT - 1].next);
     memcpy(junkBefore, junk, sizeof(junk)); memcpy(rawBefore, rawJunk, sizeof(rawJunk));
@@ -671,7 +688,8 @@ static int test_actual_c08_late_cycle_reject(void)
          * F0249 cycle is rejected. No repeated object transport may follow;
          * source partial progress is retained rather than asserted away. */
         RT_CHECK(rc == -1 && f.world.pc34NativeTimelineFault && opened &&
-                 f.world.timeline.count == 0 && objectsUnchanged &&
+                 pendingBefore > 0 && f.world.timeline.count == pendingBefore - 1 &&
+                 objectsUnchanged &&
                  !memcmp(headsBefore, f.heads, sizeof(headsBefore)) &&
                  !memcmp(columnsBefore, f.columns, sizeof(columnsBefore)) &&
                  !memcmp(&rng, &f.world.masterRng, sizeof(rng)) &&

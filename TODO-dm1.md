@@ -7147,11 +7147,9 @@ and recording the exact original map/coordinate/facing and capture the complete
 reported wall, door, inscription, alcove or item differences from initial-frame
 parity or source-material receipts alone.
 
-## Retained native C08 fixture admission (2026-12-13)
+## Native C08 fixture admission
 
-The existing native square-transport component fails C08_LARGE_PILE identically
-with and without the pit correction, using the same Context56 object. That
-case has no pit route. Its manually installed ACTIVE source slot and raw C04
-byte5 differ; replace that setup with genuine cold admission before using the
-whole component as a passing regression gate. Do not repair raw aliases after
-admission. The new C09 cases use genuine F0196/F0195 producers.
+The square-transport component now admits the loaded group through the cold
+F0196/F0195 producers for large piles, cyclic chains and party transport.
+The C24 expiry assertion follows the source's original-square lookup.
+The complete campaign and exact-pose viewport checks remain open above.

@@ -9192,3 +9192,10 @@ or BIOS bytes were read or transferred, and no lifted instruction execution
 or game parity is claimed. Temporary tool source/fixture files were removed
 after preserving the small logs and hashes. See the
 [reproducible assessment](docs/reference/pcrecomp_dm1_assessment.md).
+
+## Native square transport regression
+
+The complete C08/C09 component passes with genuine cold admission for the
+large-pile and cyclic-chain fixtures. The displaced C24 assertion checks
+original-square expiry and the source dangling reference. This verifies
+synthetic source-shaped fixtures, not a complete original campaign.
