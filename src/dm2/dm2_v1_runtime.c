@@ -17998,7 +17998,9 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
         const uint8_t *record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)item);
         if (record) {
             unsigned subtype = dm2_runtime_record_rd16(rt, record + 4) >> 13;
-            if ((subtype == 1 && missile != 0xffffu) || subtype == 2)
+            /* The stored destination remains visible even when a scout's
+             * minion missile has been removed. Only clicks require it. */
+            if (subtype == 1 || subtype == 2)
                 destination = dm2_runtime_record_rd16(rt, record + 6);
         }
     }
@@ -18073,14 +18075,15 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
                 }
             }
         }
-        /* DRAW_MAJIC_MAP and DRAW_MAP_CHIP 118e-11f9 use frames 3/4
-         * for the minion and frame 2 for an ordinary destination. */
+        /* SKW_29ee_1946 sets 0x20 on the minion square. DRAW_MAP_CHIP
+         * uses it to select the fallback creature marker, and draws frame
+         * 2 for the destination under flag 0x40. */
+        if (missile != 0xffffu && cell->map == center_map &&
+            cell->x == center_x && cell->y == center_y)
+            flags |= 0x20;
         if (cls_receipt.valid && (missile != 0xffffu || (destination >> 10) != 63u)) {
             int frame = -1;
             DM2_MagicMapAtlas *markers;
-            if (missile != 0xffffu && cell->map == center_map &&
-                cell->x == center_x && cell->y == center_y)
-                frame = (rt->tick_count & 1) + 3;
             if ((destination >> 10) != 63u && cell->map == (destination >> 10) &&
                 cell->x == (destination & 31) && cell->y == ((destination >> 5) & 31))
                 frame = 2;

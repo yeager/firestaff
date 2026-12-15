@@ -1,3 +1,7 @@
+- 2026-12-15: DOS magic maps use the minion-square flag for creature
+  fallback markers. Retail tests compare rune icons with decoded GDAT
+  pixels outside the overlaid labels.
+
 - 2026-12-15: DOS magic-map rune controls draw their original GDAT
   labels and switch icon states. English and French retail-media tests
   compare the six-row glyphs against the interface font.

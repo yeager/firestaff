@@ -11,6 +11,45 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* DOS rune icons are direct-colour images. Compare the presented pixels
+ * with the decoded GDAT entry, including values above the 16-colour range. */
+static int test_map_rune_icon(DM2_V1_BootProfile *profile, uint8_t cls2,
+                              int field, const uint8_t *frame)
+{
+    uint8_t *pixels = NULL;
+    int w = 0, h = 0, stride = 0, ok = 0;
+    DM2_V1_InterfaceRect rect, labels[4];
+    int label_valid[4];
+    if (dm2_v1_boot_gdat_image_asset_fetch(profile, DM2_GDAT_CATEGORY_CONTAINERS,
+            cls2, field, &pixels, &w, &h, &stride) != 0 || !pixels ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(profile, 101, w, h, &rect)) goto done;
+    for (int i = 0; i < 4; ++i)
+        label_valid[i] = dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+            (uint16_t)(105 + i), 5, 5, &labels[i]);
+    for (int y = 0; y < rect.h; ++y)
+        for (int x = 0; x < rect.w; ++x) {
+            int dx = rect.x + x, dy = rect.y + y;
+            int covered = 0;
+            /* DRAW_SIMPLE_STR paints the rune label over its icon. */
+            for (int i = 0; i < 4; ++i) {
+                const DM2_V1_InterfaceRect *label = &labels[i];
+                if (label_valid[i] && dx >= label->x && dx < label->x + 6 &&
+                    dy >= label->y + label->h - 5 && dy < label->y + label->h + 1)
+                    covered = 1;
+            }
+            if (covered) continue;
+            if (dx < 0 || dx >= 320 || dy < 0 || dy >= 200 ||
+                frame[dy * 320 + dx] != pixels[y * stride + x]) {
+                fprintf(stderr, "Icon field=%d cls=%d at %d,%d frame=%d source=%d\n", field, cls2, x, y, frame[dy * 320 + dx], pixels[y * stride + x]);
+                goto done;
+            }
+        }
+    ok = 1;
+done:
+    dm2_v1_boot_gdat_image_asset_free(pixels);
+    return ok;
+}
+
 /* Build a synthetic currency stack from the retail backup in memory.
  * The original file is never modified. */
 static int test_coin_round_trip(const char *archive, const char *path,
@@ -132,6 +171,9 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
             for (int x = 1; x < dungeon->level_widths[level] - 1 && !placed; ++x)
                 for (int y = 1; y < dungeon->level_heights[level] - 1 && !placed; ++y) {
                     int tile = dm2_v1_dungeon_get_tile_raw(dungeon, level, x, y);
+                    uint16_t root;
+                    if (scout == 2 && (!dm2_v1_sksave_map_owner_tile_record_link(
+                            &source->map_owner, level, x, y, &root) || root != 0xfffeu)) continue;
                     if (tile >= 0 && (tile >> 5) == 1)
                         {
                             source->state.party_map = (uint16_t)level;
@@ -143,7 +185,13 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
         }
         if (!placed) goto done;
     }
-    if (scout) {
+    if (scout == 2) {
+        uint16_t position = (uint16_t)(source->state.party_x |
+            (source->state.party_y << 5) | (source->state.party_map << 10));
+        record[6] = (uint8_t)position;
+        record[7] = (uint8_t)(position >> 8);
+    }
+    if (scout == 1) {
         /* Construct a bounded minion/missile chain in unused retail pool
          * slots. The original save and dungeon files remain unchanged. */
         int mi = source->record_pools.pools[4].record_count - 1;
@@ -227,7 +275,34 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
         for (int i = 0; i < 256; ++i) unique += colors[i];
         if (unique < 2) goto done;
     }
-    if (scout) {
+    if (scout == 2) {
+        uint8_t cls2, palette[16], *pixels = NULL;
+        uint32_t hash;
+        int w, h, stride, matches = 0, expected = 0;
+        DM2_V1_SkprojectQueryCls2Receipt cls_receipt;
+        if (dm2_v1_runtime_click_magic_map(rect.x + 28, rect.y + 28) ||
+            !dm2_v1_skproject_query_cls2_from_record(0x2401, &source->record_pools,
+                &cls2, &cls_receipt) ||
+            !dm2_v1_asset_load_image_local_palette(dm2_v1_boot_asset_loader(launch.profile),
+                DM2_GDAT_CATEGORY_CONTAINERS, cls2, 0x40, palette, &hash) ||
+            dm2_v1_boot_gdat_image_asset_fetch(launch.profile, DM2_GDAT_CATEGORY_CONTAINERS,
+                cls2, 0x40, &pixels, &w, &h, &stride)) goto done;
+        if (w < 21 || h < 7 || stride < w) {
+            dm2_v1_boot_gdat_image_asset_free(pixels);
+            goto done;
+        }
+        for (int y = 0; y < 7; ++y)
+            for (int x = 0; x < 7; ++x) {
+                uint8_t color = pixels[y * stride + 14 + x];
+                if (color < 16 && color != 10) {
+                    ++expected;
+                    if (opened[(rect.y + 25 + y) * 320 + rect.x + 25 + x] == palette[color]) ++matches;
+                }
+            }
+        dm2_v1_boot_gdat_image_asset_free(pixels);
+        if (expected < 10 || matches != expected) goto done;
+    }
+    if (scout == 1) {
         DM2_V1_RuntimeMagicMapGridReceipt grid;
         uint8_t moved[320 * 200] = {0};
         int clicked = 0, marker_changed = 0;
@@ -260,8 +335,12 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
     if (!scout) {
         uint8_t toggled[320 * 200] = {0};
         DM2_V1_InterfaceRect icon;
+        DM2_V1_SkprojectQueryCls2Receipt cls_receipt;
+        uint8_t cls2;
         int icon_changed = 0;
-        if (!dm2_v1_boot_query_blit_rect_for_dimensions(launch.profile, 101, 9, 9, &icon) ||
+        if (!dm2_v1_skproject_query_cls2_from_record(0x2401, &source->record_pools,
+                &cls2, &cls_receipt) || !test_map_rune_icon(launch.profile, cls2, 0x49, opened) ||
+            !dm2_v1_boot_query_blit_rect_for_dimensions(launch.profile, 101, 9, 9, &icon) ||
             !dm2_v1_runtime_click_magical_map_rune(0)) goto done;
         memset(&render, 0, sizeof(render));
         (void)dm2_v1_boot_runtime_render_frame(launch.profile, toggled, 320, 320, 200,
@@ -270,7 +349,8 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
         for (int y = icon.y; y < icon.y + icon.h; ++y)
             for (int x = icon.x; x < icon.x + icon.w; ++x)
                 icon_changed += toggled[y * 320 + x] != opened[y * 320 + x];
-        if (!icon_changed || !dm2_v1_runtime_click_magical_map_rune(0)) goto done;
+        if (!icon_changed || !test_map_rune_icon(launch.profile, cls2, 0x4a, toggled) ||
+            !dm2_v1_runtime_click_magical_map_rune(0)) goto done;
     }
     if (!changed ||
         (!scout && dm2_v1_runtime_click_magic_map(rect.x + 5, rect.y + 5)) ||
@@ -685,6 +765,7 @@ done:
         return 1;
     }
     if (!test_magic_map_panel(archive, path, 0) || !test_magic_map_panel(archive, path, 1) ||
+        !test_magic_map_panel(archive, path, 2) ||
         !test_magic_map_overlay(archive, path, 0) ||
         !test_magic_map_overlay(archive, path, 1) ||
         !test_magic_map_overlay(archive, path, 2) ||
