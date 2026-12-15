@@ -1,3 +1,8 @@
+2026-12-15 DOS magic maps: linked teleporter destinations now use the
+source creature marker rule. Retail English and French fixtures verify the
+marker. Scout click redirection through teleporters, stairs and pits, and
+invisibility markers still require verification and implementation.
+
 2026-12-15 DOS magic map: the PC panel now draws GDAT map artwork and
 bounded terrain chips, and routes event 150 to scout-map destination handling.
 The English and French retail-data tests use an in-memory map fixture to verify

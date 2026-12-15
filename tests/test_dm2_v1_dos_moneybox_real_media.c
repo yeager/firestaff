@@ -50,6 +50,85 @@ done:
     return ok;
 }
 
+static uint8_t *test_map_unused_record(DM2_V1_SksaveGameLoadOwner *source,
+                                       int pool, uint16_t *handle)
+{
+    for (int i = source->record_pools.pools[pool].record_count - 1; i >= 0; --i) {
+        uint16_t link = (uint16_t)((pool << 10) | i);
+        uint8_t *record = dm2_v1_record_pool_address_mut(&source->record_pools, (int16_t)link);
+        if (record && record[0] == 0xff && record[1] == 0xff) {
+            record[0] = 0xfe; record[1] = 0xff;
+            *handle = link;
+            return record;
+        }
+    }
+    return NULL;
+}
+
+/* Install a linked pair of teleporters and a creature in the saved map's
+ * in-memory owners. The original dungeon and save remain unchanged. */
+static int test_map_teleporter_pair(DM2_V1_SksaveGameLoadOwner *source,
+    DM2_V1_BootProfile *profile, int *origin_x, int *origin_y)
+{
+    const DM2_V1_DungeonData *dungeon = profile->dungeon_data;
+    DM2_V1_SksaveMapRestoreContext context = { &source->map_owner, &source->record_pools };
+    int map = source->state.party_map, x = source->state.party_x, y = source->state.party_y;
+    uint16_t root, tp[2], act[2], creature;
+    uint8_t *t[2], *a[2], *c;
+    int ox = x + 1, kind = -1;
+    if (ox >= dungeon->level_widths[map] ||
+        !dm2_v1_sksave_map_owner_tile_record_link(&source->map_owner, map, x, y, &root) || root == 0xfffe ||
+        !dm2_v1_sksave_map_owner_tile_record_link(&source->map_owner, map, ox, y, &root) || root == 0xfffe)
+        return 0;
+    /* The retail pool can contain no spare actuators. Reserve two
+     * fixture-only slots before taking pointers into the pool. */
+    for (int id = 1; id <= 3; id += 2) {
+        DM2_V1_RecordPool *pool = &source->record_pools.pools[id];
+        size_t bytes = (size_t)pool->record_count * pool->record_size;
+        uint8_t *grown;
+        if (!pool->bytes || pool->record_size < 4 || pool->record_count > 1022 ||
+            !(grown = realloc(pool->bytes, bytes + 2u * pool->record_size))) return 0;
+        pool->bytes = grown;
+        memset(grown + bytes, 0xff, 2u * pool->record_size);
+        pool->record_count += 2;
+    }
+    for (int i = 0; i < 2; ++i) {
+        t[i] = test_map_unused_record(source, 1, &tp[i]);
+        a[i] = test_map_unused_record(source, 3, &act[i]);
+        if (!t[i] || !a[i]) return 0;
+    }
+    c = test_map_unused_record(source, 4, &creature);
+    if (!c) return 0;
+    for (int i = 0; i < 128; ++i) {
+        uint16_t flags;
+        if (dm2_v1_creature_ai_spec_flags(i, &flags) && !(flags & DM2_AIFLAG_STATIC)) {
+            kind = i; break;
+        }
+    }
+    if (kind < 0) return 0;
+    dm2_v1_sksave_map_owner_change_current_map(&source->map_owner, map);
+    for (int i = 0; i < 2; ++i) {
+        int sx = i ? ox : x, dx = i ? x : ox;
+        uint16_t position = (uint16_t)(dx | (y << 5));
+        size_t offset = source->map_owner.map_tile_offsets[map] +
+            (size_t)sx * dungeon->level_heights[map] + y;
+        if (offset >= source->map_owner.map_tiles_size) return 0;
+        source->map_owner.map_tiles[offset] = 0xbc;
+        t[i][0] = (uint8_t)act[i]; t[i][1] = (uint8_t)(act[i] >> 8);
+        t[i][2] = (uint8_t)position; t[i][3] = (uint8_t)(position >> 8);
+        t[i][4] = 0; t[i][5] = (uint8_t)map;
+        uint16_t next = i ? 0xfffeu : creature;
+        a[i][0] = (uint8_t)next; a[i][1] = (uint8_t)(next >> 8);
+        a[i][2] = 0x27; a[i][3] = 0;
+        dm2_v1_sksave_map_restore_set_tile_record_link(&context, sx, y, tp[i]);
+    }
+    memset(c, 0, (size_t)source->record_pools.pools[4].record_size);
+    c[0] = 0xfe; c[1] = 0xff; c[2] = c[3] = 0xff;
+    c[4] = (uint8_t)kind; c[5] = 0xff; c[6] = 100;
+    *origin_x = ox; *origin_y = y;
+    return 1;
+}
+
 /* Build a synthetic currency stack from the retail backup in memory.
  * The original file is never modified. */
 static int test_coin_round_trip(const char *archive, const char *path,
@@ -149,6 +228,7 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
     uint8_t colors[256] = {0};
     uint8_t *record;
     int changed = 0, ok = 0, stage = 0;
+    int origin_x = -1, origin_y = -1;
     memset(&launch, 0, sizeof(launch));
     if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) || !launch.profile ||
         !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
@@ -172,8 +252,13 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
                 for (int y = 1; y < dungeon->level_heights[level] - 1 && !placed; ++y) {
                     int tile = dm2_v1_dungeon_get_tile_raw(dungeon, level, x, y);
                     uint16_t root;
-                    if (scout == 2 && (!dm2_v1_sksave_map_owner_tile_record_link(
-                            &source->map_owner, level, x, y, &root) || root != 0xfffeu)) continue;
+                    if (scout >= 2 && (!dm2_v1_sksave_map_owner_tile_record_link(
+                            &source->map_owner, level, x, y, &root) ||
+                            (scout == 2 ? root != 0xfffeu : root == 0xfffeu))) continue;
+                    if (scout == 3 && (x + 1 >= dungeon->level_widths[level] ||
+                        (dm2_v1_dungeon_get_tile_raw(dungeon, level, x + 1, y) >> 5) != 1 ||
+                        !dm2_v1_sksave_map_owner_tile_record_link(&source->map_owner,
+                            level, x + 1, y, &root) || root == 0xfffeu)) continue;
                     if (tile >= 0 && (tile >> 5) == 1)
                         {
                             source->state.party_map = (uint16_t)level;
@@ -191,7 +276,13 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
         record[6] = (uint8_t)position;
         record[7] = (uint8_t)(position >> 8);
     }
-    if (scout == 1) {
+    if (scout == 3) {
+        if (!test_map_teleporter_pair(source, launch.profile, &origin_x, &origin_y)) {
+            fprintf(stderr, "teleporter fixture setup failed\n"); goto done;
+        }
+        stage = 20;
+    }
+    if (scout == 1 || scout == 3) {
         /* Construct a bounded minion/missile chain in unused retail pool
          * slots. The original save and dungeon files remain unchanged. */
         int mi = source->record_pools.pools[4].record_count - 1;
@@ -209,8 +300,8 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
             --si;
         }
         mh = (uint16_t)(0x1000 | mi); sh = (uint16_t)(0x3800 | si);
-        uint16_t position = (uint16_t)(source->state.party_x |
-            (source->state.party_y << 5) | (source->state.party_map << 10));
+        uint16_t position = (uint16_t)((scout == 3 ? origin_x : source->state.party_x) |
+            ((scout == 3 ? origin_y : source->state.party_y) << 5) | (source->state.party_map << 10));
         if (mi < 0 || si < 0 || mi > 1023 || si > 1023 ||
             !(minion = dm2_v1_record_pool_address_mut(&source->record_pools, (int16_t)mh)) ||
             !(missile = dm2_v1_record_pool_address_mut(&source->record_pools, (int16_t)sh))) goto done;
@@ -275,32 +366,57 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
         for (int i = 0; i < 256; ++i) unique += colors[i];
         if (unique < 2) goto done;
     }
-    if (scout == 2) {
+    if (scout == 2 || scout == 3) {
         uint8_t cls2, palette[16], *pixels = NULL;
         uint32_t hash;
         int w, h, stride, matches = 0, expected = 0;
+        int marker_x = rect.x + 25, marker_y = rect.y + 25;
         DM2_V1_SkprojectQueryCls2Receipt cls_receipt;
-        if (dm2_v1_runtime_click_magic_map(rect.x + 28, rect.y + 28) ||
+        if (scout == 3) {
+            DM2_V1_RuntimeMagicMapGridReceipt grid;
+            int located = 0;
+            (void)dm2_v1_runtime_collect_magic_map_grid(origin_x, origin_y,
+                source->state.party_map, dm2_v1_runtime_get_party_dir(), 0, 0, &grid);
+            for (unsigned i = 0; i < grid.cell_count; ++i) {
+                const DM2_V1_RuntimeMagicMapCell *cell = &grid.cells[i];
+                if (cell->valid && cell->map == source->state.party_map &&
+                    cell->x == source->state.party_x && cell->y == source->state.party_y) {
+                    marker_x = rect.x + 1 + (cell->side + 3) * 8;
+                    marker_y = rect.y + 1 + (3 - cell->forward) * 8;
+                    located = 1; break;
+                }
+            }
+            if (!located) goto done;
+        }
+        if ((scout == 2 && dm2_v1_runtime_click_magic_map(rect.x + 28, rect.y + 28)) ||
             !dm2_v1_skproject_query_cls2_from_record(0x2401, &source->record_pools,
                 &cls2, &cls_receipt) ||
             !dm2_v1_asset_load_image_local_palette(dm2_v1_boot_asset_loader(launch.profile),
                 DM2_GDAT_CATEGORY_CONTAINERS, cls2, 0x40, palette, &hash) ||
             dm2_v1_boot_gdat_image_asset_fetch(launch.profile, DM2_GDAT_CATEGORY_CONTAINERS,
                 cls2, 0x40, &pixels, &w, &h, &stride)) goto done;
-        if (w < 21 || h < 7 || stride < w) {
+        if (w < (scout == 3 ? 35 : 21) || h < 7 || stride < w) {
             dm2_v1_boot_gdat_image_asset_free(pixels);
             goto done;
         }
-        for (int y = 0; y < 7; ++y)
-            for (int x = 0; x < 7; ++x) {
-                uint8_t color = pixels[y * stride + 14 + x];
-                if (color < 16 && color != 10) {
-                    ++expected;
-                    if (opened[(rect.y + 25 + y) * 320 + rect.x + 25 + x] == palette[color]) ++matches;
+        for (int frame = scout == 3 ? 3 : 2; frame <= (scout == 3 ? 4 : 2); ++frame) {
+            int count = 0, total = 0;
+            for (int y = 0; y < 7; ++y)
+                for (int x = 0; x < 7; ++x) {
+                    uint8_t color = pixels[y * stride + frame * 7 + x];
+                    if (color != 10) {
+                        ++total;
+                        if (opened[(marker_y + y) * 320 + marker_x + x] ==
+                            (color < 16 ? palette[color] : color)) ++count;
+                    }
                 }
-            }
+            if (count > matches) { matches = count; expected = total; }
+        }
         dm2_v1_boot_gdat_image_asset_free(pixels);
-        if (expected < 10 || matches != expected) goto done;
+        if (expected < 10 || matches != expected) {
+            fprintf(stderr, "teleporter marker scout=%d matches=%d expected=%d\n", scout, matches, expected);
+            goto done;
+        }
     }
     if (scout == 1) {
         DM2_V1_RuntimeMagicMapGridReceipt grid;
@@ -765,7 +881,7 @@ done:
         return 1;
     }
     if (!test_magic_map_panel(archive, path, 0) || !test_magic_map_panel(archive, path, 1) ||
-        !test_magic_map_panel(archive, path, 2) ||
+        !test_magic_map_panel(archive, path, 2) || !test_magic_map_panel(archive, path, 3) ||
         !test_magic_map_overlay(archive, path, 0) ||
         !test_magic_map_overlay(archive, path, 1) ||
         !test_magic_map_overlay(archive, path, 2) ||

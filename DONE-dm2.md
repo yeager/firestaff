@@ -1,3 +1,8 @@
+- 2026-12-15: DOS magic maps resolve live teleporter destinations for
+  minion creature markers. The map summary follows the saved tile's record
+  chain to the first drawable record. English and French retail-media tests
+  verify the destination marker against GDAT using an in-memory linked pair.
+
 - 2026-12-15: DOS magic maps use the minion-square flag for creature
   fallback markers. Retail tests compare rune icons with decoded GDAT
   pixels outside the overlaid labels.

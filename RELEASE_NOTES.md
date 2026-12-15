@@ -1,3 +1,5 @@
+- `DM2 DOS`: Show scout creature markers through linked teleporters.
+
 # Firestaff v3.0.430
 
 - `DM2 DOS`: Correct magic-map creature markers and retain visible scout destinations after the minion is removed.
