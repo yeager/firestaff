@@ -1,3 +1,16 @@
+2026-12-15 DOS magic map: the PC panel now draws GDAT map artwork and
+bounded terrain chips, and routes event 150 to scout-map destination handling.
+The English and French retail-data tests use an in-memory map fixture to verify
+opening, mana debit, visible map pixels, rune toggling and rejection after
+leaving the panel. Earlier statements below about there being no live map
+renderer or event 150 handler describe the previous state.
+
+Remaining map work includes creature, item, projectile and stationary overlays,
+complete dynamic tile summaries, rune labels and command slots, minion destination
+and teleporter behavior verified with a live scout fixture, and platform-specific
+input and presentation beyond PC English and French. The grid collector can
+return incomplete summaries, so a rendered panel does not establish parity.
+
 2026-12-15 Amiga HUD: The original-media title regression passes after
 native squad evidence is admitted. Continue with full inventory interaction
 and physical presentation verification. Mac retail M11 passes with the

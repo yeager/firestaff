@@ -1,5 +1,7 @@
 # Firestaff v3.0.430
 
+- `DM2 DOS`: Draw the magic-map panel and terrain from GDAT. Advanced map overlays and scout behavior remain incomplete.
+
 - `DM2 DOS`: Restore directed object references and source slot ownership during moneybox transfers.
 
 - `DM2 DOS`: Restore French moneybox input, resumed party-hand ownership and source slot text. Retail tests cover transfer ordering and rejected deposits.

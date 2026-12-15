@@ -50,6 +50,8 @@
 #include "dm2_v1_champion_stat_bridge.h"
 #include "dm2_v1_update_weather_pc34_compat.h"
 #include "dm2_v1_viewport_renderer.h"
+#include "dm2_v1_gui_draw_pc34_compat.h"
+#include "dm2_v1_weather_gdat.h"
 #include "dm2_v1_gfx_main_pc34_compat.h"
 #include "dm2_v1_sound.h"
 #include "dm2_v1_trigger.h"
@@ -5175,6 +5177,7 @@ int dm2_v1_runtime_click_magical_map_rune(int rune_index)
     int16_t old_mask;
 
     if (rune_index < 0 || rune_index >= DM2_V1_MAGICAL_MAP_RUNE_COUNT ||
+        !(rt->source_v1e0b62 & 0x0800) ||
         !dm2_runtime_get_magical_map_active_hero(rt)) return 0;
     memset(&callbacks, 0, sizeof(callbacks));
     callbacks.rune_table = rune_mana;
@@ -17420,6 +17423,367 @@ static int dm2_runtime_present_rect7_backbuffer(
  * Source: SKULL.ASM T560 — viewport frame rendering
  *         SKULL.ASM T600 — outdoor rendering
  */
+/* SKWIN/SkWinCore.cpp::DRAW_MAJIC_MAP (11012) and _29ee_1946
+ * (10835). Keep decoded GDAT images owned by this one panel draw. */
+typedef struct {
+    int category, index, field, width, height, stride;
+    uint8_t *pixels;
+    uint8_t palette[16];
+} DM2_MagicMapAtlas;
+
+typedef struct {
+    DM2_V1_BootProfile *profile;
+    const DM2_V1_RuntimeMagicMapCell *cell;
+    uint8_t *framebuffer;
+    int stride, width, height;
+    DM2_V1_Rect clip;
+    uint8_t interface_palette[16];
+    int atlas_count;
+    DM2_MagicMapAtlas atlases[256];
+} DM2_MagicMapDraw;
+
+static int dm2_runtime_active_magic_map(DM2_V1_RuntimeState *rt, uint16_t *item)
+{
+    int hero, hand;
+    uint16_t handle;
+    uint8_t *record;
+    if (!rt || !rt->source_party_valid || !rt->record_pools_valid ||
+        rt->source_selected_hand_action < 0 || rt->source_selected_hand_action > 1)
+        return 0;
+    hero = rt->source_curacthero - 1;
+    hand = rt->source_selected_hand_action;
+    if (hero < 0 || hero >= rt->source_party.heros_in_party) return 0;
+    handle = (uint16_t)rt->source_party.hero[hero].item[hand];
+    if (dm2_v1_record_handle_pool((int16_t)handle) != 9 ||
+        !(record = dm2_v1_record_pool_address_mut(&rt->record_pools, (int16_t)handle)) ||
+        (dm2_runtime_record_rd16(rt, record + 4) & 0x0006u) != 0x0002u)
+        return 0;
+    if (item) *item = handle;
+    return 1;
+}
+
+/* SKWIN/SkWinCore.cpp:11022-11126. A scout map follows its minion
+ * missile position when present. Container destinations are stored in w6. */
+static int dm2_map_chain_word(void *ctx, uint16_t handle, unsigned offset,
+                              uint16_t *out)
+{
+    DM2_V1_RuntimeState *rt = ctx;
+    int pool = dm2_v1_record_handle_pool((int16_t)handle);
+    const uint8_t *record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)handle);
+    if (!record || !out || offset + 2u > (unsigned)dm2_v1_record_pool_record_size(pool))
+        return 0;
+    *out = dm2_runtime_record_rd16(rt, record + offset);
+    return 1;
+}
+static int dm2_map_chain_next(void *ctx, uint16_t handle, uint16_t *out)
+{
+    DM2_V1_RuntimeState *rt = ctx;
+    int16_t next;
+    if (!out || !dm2_v1_record_pool_next_link(&rt->record_pools, (int16_t)handle, &next))
+        return 0;
+    *out = (uint16_t)next;
+    return 1;
+}
+static int dm2_map_center(DM2_V1_RuntimeState *rt, uint16_t item,
+                           int *map, int *x, int *y, uint16_t *missile)
+{
+    const uint8_t *record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)item);
+    uint16_t w4, dest;
+    if (missile) *missile = 0xffffu;
+    if (!record) return 0;
+    w4 = dm2_runtime_record_rd16(rt, record + 4);
+    if ((w4 >> 13) == 1u) {
+        DM2_V1_RecordChainAccess chain = { dm2_map_chain_word, dm2_map_chain_next, rt, 0 };
+        DM2_V1_ItemMissileReceipt receipt;
+        uint16_t contained = dm2_runtime_record_rd16(rt, record + 2);
+        uint16_t ref = dm2_v1_GET_MISSILE_REF_OF_MINION(&chain, contained, item, &receipt);
+        if (ref != DM2_V1_ITEM_MISSILE_NULL_REF && dm2_map_chain_word(rt, ref, 4, &dest)) {
+            *x = dest & 31; *y = (dest >> 5) & 31; *map = (dest >> 10) & 63;
+            if (missile) *missile = ref;
+            return 1;
+        }
+    } else if ((w4 >> 13) != 0u && (w4 >> 13) != 3u) {
+        dest = dm2_runtime_record_rd16(rt, record + 6);
+        if ((dest >> 10) != 63u) {
+            *x = dest & 31; *y = (dest >> 5) & 31; *map = (dest >> 10) & 63;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static DM2_MagicMapAtlas *dm2_map_atlas(DM2_MagicMapDraw *d,
+                                       int category, int index, int field)
+{
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(d->profile);
+    DM2_MagicMapAtlas *a;
+    uint32_t hash;
+    if (!loader || index < 0 || index > 255) return NULL;
+    for (int i = 0; i < d->atlas_count; ++i) {
+        a = &d->atlases[i];
+        if (a->category == category && a->index == index && a->field == field)
+            return a->pixels ? a : NULL;
+    }
+    if (d->atlas_count >= (int)(sizeof(d->atlases) / sizeof(d->atlases[0])))
+        return NULL;
+    a = &d->atlases[d->atlas_count++];
+    a->category = category;
+    a->index = index;
+    a->field = field;
+    if (!dm2_v1_asset_load_image_local_palette(loader, category, index, field,
+                                                a->palette, &hash) ||
+        dm2_v1_boot_gdat_image_asset_fetch(d->profile, category, index, field,
+            &a->pixels, &a->width, &a->height, &a->stride) != 0) {
+        return NULL;
+    }
+    return a;
+}
+
+static void dm2_map_query(void *ctx, int32_t category, int32_t index,
+                          void **pixels, void *palette)
+{
+    DM2_MagicMapAtlas *a = dm2_map_atlas(ctx, category, index, DM2_GDAT_IMG_MAP_CHIP);
+    *pixels = a;
+    if (a) memcpy(palette, a->palette, 16);
+}
+
+static bool dm2_map_words(void *ctx, int32_t heading, int32_t x, int32_t y,
+                          uint16_t words[8])
+{
+    DM2_MagicMapDraw *d = ctx;
+    (void)heading;
+    (void)x;
+    (void)y;
+    if (!d->cell || !d->cell->tile_summary_valid) return false;
+    memcpy(words, d->cell->tile_summary_words, 8 * sizeof(*words));
+    return true;
+}
+
+static int16_t dm2_map_chip_size(void *ctx) { (void)ctx; return 7; }
+static int16_t dm2_map_width(void *ctx, void *bmp)
+{
+    (void)ctx;
+    return (int16_t)((DM2_MagicMapAtlas *)bmp)->width;
+}
+static int32_t dm2_map_bpp(void *ctx, void *bmp)
+{
+    (void)ctx; (void)bmp; return 4;
+}
+static void *dm2_map_destination(void *ctx, int16_t group)
+{
+    (void)group; return ctx;
+}
+static int16_t dm2_map_group_width(void *ctx, int32_t group)
+{
+    (void)group; return (int16_t)((DM2_MagicMapDraw *)ctx)->stride;
+}
+static int32_t dm2_map_tick(void *ctx)
+{
+    (void)ctx; return g_dm2_runtime.tick_count;
+}
+static DM2_V1_Rect *dm2_map_clip(void *ctx, DM2_V1_Rect *out)
+{
+    *out = ((DM2_MagicMapDraw *)ctx)->clip;
+    return out;
+}
+static DM2_V1_Rect *dm2_map_offset(void *ctx, int32_t group,
+                                    DM2_V1_Rect *out, DM2_V1_Rect *in)
+{
+    (void)ctx; (void)group; *out = *in; return out;
+}
+static uint8_t dm2_map_color(void *ctx, int32_t color)
+{
+    DM2_MagicMapDraw *d = ctx;
+    return d->interface_palette[color & 15];
+}
+static void dm2_map_fill(void *ctx, int32_t group, DM2_V1_Rect *rect, int32_t color)
+{
+    DM2_MagicMapDraw *d = ctx;
+    int x0 = rect->x > d->clip.x ? rect->x : d->clip.x;
+    int y0 = rect->y > d->clip.y ? rect->y : d->clip.y;
+    int x1 = rect->x + rect->w;
+    int y1 = rect->y + rect->h;
+    (void)group;
+    if (x1 > d->clip.x + d->clip.w) x1 = d->clip.x + d->clip.w;
+    if (y1 > d->clip.y + d->clip.h) y1 = d->clip.y + d->clip.h;
+    for (int y = y0; y < y1; ++y)
+        if (x1 > x0) memset(d->framebuffer + y * d->stride + x0, color, (size_t)(x1 - x0));
+}
+
+static int16_t dm2_map_data_word(void *ctx, int32_t category, int32_t index,
+                                 int32_t type, int32_t field)
+{
+    DM2_MagicMapDraw *d = ctx;
+    uint16_t word = 0;
+    (void)dm2_v1_query_gdat_entry_data_index(
+        dm2_v1_boot_asset_loader(d->profile), category, index, type, field, &word);
+    return (int16_t)word;
+}
+
+static void dm2_map_blit(void *ctx, void *src, void *dst, DM2_V1_Rect *rect,
+                         int16_t sx, int16_t sy, int16_t sw, int16_t dw,
+                         int16_t alpha, int32_t mode, int32_t sbpp,
+                         int32_t dbpp, void *palette)
+{
+    DM2_MagicMapDraw *d = ctx;
+    DM2_MagicMapAtlas *a = src;
+    const uint8_t *pal = palette;
+    (void)dst; (void)sw; (void)dw; (void)sbpp; (void)dbpp;
+    if (!a || !a->pixels || !pal) return;
+    for (int y = 0; y < rect->h; ++y) {
+        for (int x = 0; x < rect->w; ++x) {
+            int dx = rect->x + x, dy = rect->y + y;
+            int px = sx + ((mode & 1) ? rect->w - 1 - x : x);
+            int py = sy + ((mode & 2) ? rect->h - 1 - y : y);
+            uint8_t color;
+            if (dx < d->clip.x || dy < d->clip.y ||
+                dx >= d->clip.x + d->clip.w || dy >= d->clip.y + d->clip.h ||
+                px < 0 || py < 0 || px >= a->width || py >= a->height) continue;
+            color = a->pixels[py * a->stride + px];
+            if (color < 16 && color != alpha)
+                d->framebuffer[dy * d->stride + dx] = pal[color];
+        }
+    }
+}
+
+static bool dm2_map_door_state(void *ctx, int32_t x, int32_t y,
+                               uint8_t *button, uint8_t *bit13c)
+{
+    DM2_MagicMapDraw *d = ctx;
+    uint16_t link;
+    uint8_t *record;
+    (void)x; (void)y;
+    if (!d->cell) return false;
+    link = d->cell->tile_summary_words[4];
+    if (dm2_v1_record_handle_pool((int16_t)link) != 0 ||
+        !(record = dm2_v1_record_pool_address_mut(&g_dm2_runtime.record_pools, (int16_t)link)))
+        return false;
+    {
+        uint16_t word = dm2_runtime_record_rd16(&g_dm2_runtime, record + 2);
+        *button = (uint8_t)((word >> 6) & 1);
+        *bit13c = (uint8_t)((word >> 13) & 1);
+    }
+    return true;
+}
+
+static bool dm2_map_tile_direction(void *ctx, int32_t x, int32_t y, uint8_t *dir)
+{
+    DM2_MagicMapDraw *d = ctx;
+    const DM2_V1_DungeonData *dungeon = d->profile->dungeon_data;
+    int east, nx, ny, raw;
+    if (!d->cell) return false;
+    /* SKWIN _0cee_06dc_GET_TILE_DIRECTION (41785). */
+    east = (d->cell->tile_value & 8) == 0;
+    nx = x + (east ? 1 : 0);
+    ny = y + (east ? 0 : -1);
+    raw = dm2_v1_dungeon_get_tile_raw(dungeon, d->cell->map, nx, ny);
+    if (raw < 0) return false;
+    *dir = (uint8_t)(east + ((((raw >> 5) == 0 || (raw >> 5) == 3) ? 1 : 0) << 1));
+    return true;
+}
+
+/* DRAW_ICON_PICT_ENTRY uses QUERY_BLIT_RECT, including its clipped
+ * source origin. Map panel and rune artwork belong to the container GDAT. */
+static void dm2_map_draw_picture(DM2_MagicMapDraw *d, int index, int field,
+                                 int rect_id)
+{
+    DM2_MagicMapAtlas *a = dm2_map_atlas(d, DM2_GDAT_CATEGORY_CONTAINERS,
+                                        index, field);
+    DM2_V1_InterfaceRect rect;
+    int16_t sx = 0, sy = 0;
+    DM2_V1_Rect dst;
+    if (!a || !dm2_v1_boot_query_blit_rect_details(d->profile, (uint16_t)rect_id,
+            a->width, a->height, &rect, &sx, &sy)) return;
+    dst.x = (int16_t)rect.x; dst.y = (int16_t)rect.y;
+    dst.w = (int16_t)rect.w; dst.h = (int16_t)rect.h;
+    dm2_map_blit(d, a, d, &dst, sx, sy, 0, 0, -1, 0, 4, 8, a->palette);
+}
+
+static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, int y,
+                                        uint8_t *fb, int stride, int width, int height)
+{
+    DM2_V1_BootExpandedRectReceipt dimensions;
+    DM2_V1_InterfaceRect rect;
+    DM2_V1_InterfacePalette palette;
+    DM2_V1_RuntimeMagicMapGridReceipt grid;
+    DM2_V1_GuiDrawCallbacks cb;
+    DM2_MagicMapDraw *d;
+    uint16_t item;
+    int center_map = rt->dungeon_level, center_x = x, center_y = y;
+    uint8_t cls2;
+    DM2_V1_SkprojectQueryCls2Receipt cls_receipt;
+    if (!(rt->source_v1e0b62 & 0x8000) ||
+        !dm2_runtime_active_magic_map(rt, &item) || !rt->boot ||
+        (rt->boot->platform != DM2_PLATFORM_PC_EN && rt->boot->platform != DM2_PLATFORM_PC_FR) ||
+        width < 320 || height < 200 ||
+        !dm2_v1_boot_query_expanded_rect_receipt(rt->boot, 99, &dimensions) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(rt->boot, 99,
+            dimensions.rect.w, dimensions.rect.h, &rect) ||
+        !dm2_v1_boot_interface_palette(rt->boot, &palette) ||
+        rect.w <= 2 || rect.h <= 2 ||
+        rect.x < 0 || rect.y < 0 ||
+        rect.x + rect.w > width || rect.y + rect.h > height)
+        return;
+    (void)dm2_map_center(rt, item, &center_map, &center_x, &center_y, NULL);
+    (void)dm2_v1_runtime_collect_magic_map_grid(center_x, center_y, center_map, dir, 0, 0, &grid);
+    if (!grid.cell_count) return;
+    d = calloc(1, sizeof(*d));
+    if (!d) return;
+    d->profile = rt->boot;
+    d->framebuffer = fb; d->stride = stride; d->width = width; d->height = height;
+    memcpy(d->interface_palette, palette.palette16, 16);
+    d->clip.x = 0; d->clip.y = 0;
+    d->clip.w = (int16_t)width; d->clip.h = (int16_t)height;
+    if (dm2_v1_skproject_query_cls2_from_record(item, &rt->record_pools,
+                                                &cls2, &cls_receipt)) {
+        dm2_map_draw_picture(d, cls2, 0x10, 92);
+        if (rt->source_v1e0b62 & 0x0800) {
+            for (int i = 0; i < 4; ++i)
+                dm2_map_draw_picture(d, cls2,
+                    (rt->source_v1e0b62 & (1 << i)) ? 0x4a : 0x49, 101 + i);
+        }
+    }
+    {
+        DM2_V1_Rect bg = { (int16_t)rect.x, (int16_t)rect.y,
+                           (int16_t)rect.w, (int16_t)rect.h };
+        dm2_map_fill(d, 2, &bg, palette.palette16[0]);
+    }
+    d->clip.x = (int16_t)(rect.x + 1);
+    d->clip.y = (int16_t)(rect.y + 1);
+    d->clip.w = (int16_t)(rect.w - 2);
+    d->clip.h = (int16_t)(rect.h - 2);
+    memset(&cb, 0, sizeof(cb));
+    cb.query_magic_map_tile_words = dm2_map_words;
+    cb.query_4bpp_pict_buff = dm2_map_query;
+    cb.query_gdat_entry_data_index = dm2_map_data_word;
+    cb.query_magic_map_door_state = dm2_map_door_state;
+    cb.query_magic_map_tile_direction = dm2_map_tile_direction;
+    cb.get_v1d274a = dm2_map_chip_size; cb.get_v1d274c = dm2_map_chip_size;
+    cb.get_bmp_width = dm2_map_width; cb.get_bmp_bpp = dm2_map_bpp;
+    cb.get_bmp = dm2_map_destination; cb.get_button_group_width = dm2_map_group_width;
+    cb.get_magic_map_clip_rect = dm2_map_clip; cb.offset_rect = dm2_map_offset;
+    cb.get_gametick = dm2_map_tick; cb.palette_to_ui8 = dm2_map_color;
+    cb.fill_rect_summary = dm2_map_fill; cb.blit = dm2_map_blit;
+    for (unsigned i = 0; i < grid.cell_count; ++i) {
+        const DM2_V1_RuntimeMagicMapCell *cell = &grid.cells[i];
+        int style, flags = rt->source_v1e0b62 & ~0x10;
+        int px = d->clip.x + (cell->side + 3) * 8;
+        int py = d->clip.y + (3 - cell->forward) * 8;
+        if (!cell->valid || !cell->tile_summary_valid) continue;
+        style = cell->map_graphic_selector_valid ? cell->map_graphic_selector :
+            dm2_v1_dungeon_get_map_graphics_style(rt->boot->dungeon_data, cell->map);
+        if (style < 0 || style > 127) continue;
+        if ((rt->source_v1e0b62 & 0x10) && cell->map == rt->dungeon_level &&
+            cell->x == x && cell->y == y) flags |= 0x10;
+        d->cell = cell;
+        dm2_v1_draw_map_chip(0, cell->x, cell->y, dir, (int16_t)px, (int16_t)py,
+                             (int8_t)style, flags, &cb, d);
+    }
+    for (int i = 0; i < d->atlas_count; ++i)
+        dm2_v1_boot_gdat_image_asset_free(d->atlases[i].pixels);
+    free(d);
+}
+
 int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
                                   uint8_t *framebuffer, int fb_stride,
                                   int view_w, int view_h) {
@@ -19172,6 +19536,8 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         }
     }
     rt->weather.weather_seed = viewport.random_seed;
+    dm2_runtime_draw_magic_map(rt, party_dir, party_x, party_y,
+                               framebuffer, fb_stride, view_w, view_h);
 
     return 0;
 }
@@ -23071,6 +23437,24 @@ int dm2_v1_runtime_activate_action_hand(int hero_index, int hand) {
     rt->source_v1e0b62 = 0;
     rt->source_party.curacthero = rt->source_curacthero;
     rt->source_party.curactmode = rt->source_curactmode;
+    if (dm2_runtime_active_magic_map(rt, NULL)) {
+        /* UPDATE_RIGHT_PANEL charges one mana on first opening the map. */
+        rt->source_v1e0b62 = (int16_t)0x8000;
+        if (hero->curMP > 0) {
+            --hero->curMP;
+            hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x0800u);
+            rt->source_v1e0b62 = (int16_t)0x8200;
+        }
+        rt->source_v1e0b62 |= 0x0090;
+        {
+            uint16_t item;
+            if (dm2_runtime_active_magic_map(rt, &item)) {
+                const uint8_t *r = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)item);
+                if (r && (dm2_runtime_record_rd16(rt, r + 4) >> 13) != 3u)
+                    rt->source_v1e0b62 |= 0x0800;
+            }
+        }
+    }
     /* ACTIVATE_ACTION_HAND calls CHAMPION_SQUAD_RECOMPUTE_POSITION after
      * publishing its selection. That source helper feeds the pending slot
      * back through CHANGE_PLAYER_POS with the direction-update bit clear. */
@@ -25698,6 +26082,44 @@ static int dm2_runtime_set_minion_destination(
     dm2_runtime_record_wr16(rt, record + 6, result.new_record_w6);
     dm2_runtime_record_wr16(rt, raw_record + 6, result.new_record_w6);
     return 1;
+}
+
+/* SKWIN/SkWinCore.cpp::CLICK_MAGICAL_MAP_AT: only a scout map
+ * with a live minion accepts a destination. Screen coordinates address the
+ * same 7x7 cells and one-pixel interlines used by DRAW_MAJIC_MAP. */
+int dm2_v1_runtime_click_magic_map(int screen_x, int screen_y)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_RuntimeMagicMapGridReceipt grid;
+    DM2_V1_BootExpandedRectReceipt dimensions;
+    DM2_V1_InterfaceRect rect;
+    DM2_RuntimeHandActivationQuery query;
+    const uint8_t *record;
+    uint16_t item, missile = 0xffffu;
+    int map, x, y, rx, ry;
+    if (!(rt->source_v1e0b62 & 0x8000) ||
+        !dm2_runtime_active_magic_map(rt, &item) || !rt->boot ||
+        !(record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)item)) ||
+        (dm2_runtime_record_rd16(rt, record + 4) >> 13) != 1u ||
+        !dm2_v1_boot_query_expanded_rect_receipt(rt->boot, 99, &dimensions) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(rt->boot, 99,
+            dimensions.rect.w, dimensions.rect.h, &rect)) return 0;
+    map = rt->dungeon_level; x = dm2_v1_runtime_get_party_x(); y = dm2_v1_runtime_get_party_y();
+    if (!dm2_map_center(rt, item, &map, &x, &y, &missile) || missile == 0xffffu) return 0;
+    rx = screen_x - (rect.x + 1); ry = screen_y - (rect.y + 1);
+    if (rx < 0 || ry < 0 || rx >= rect.w - 2 || ry >= rect.h - 2 ||
+        rx % 8 == 7 || ry % 8 == 7) return 0;
+    (void)dm2_v1_runtime_collect_magic_map_grid(x, y, map, dm2_v1_runtime_get_party_dir(), 0, 0, &grid);
+    for (unsigned i = 0; i < grid.cell_count; ++i) {
+        const DM2_V1_RuntimeMagicMapCell *cell = &grid.cells[i];
+        int type = cell->tile_value >> 5;
+        if (!cell->valid || cell->side != rx / 8 - 3 || cell->forward != 3 - ry / 8)
+            continue;
+        if (type == 0 || type == 7 || (type == 6 && !(cell->tile_value & 5))) return 0;
+        query.rt = rt; query.hero_index = rt->source_curacthero - 1;
+        return dm2_runtime_set_minion_destination(&query, item, cell->x, cell->y, cell->map);
+    }
+    return 0;
 }
 
 static const DM2_RuntimeWieldCallbacks dm2_runtime_wield_callbacks = {

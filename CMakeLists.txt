@@ -7359,11 +7359,8 @@ list(REMOVE_ITEM M10_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_save_orchestrator_pc34_compat.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_save_store_extra_dungeon_data_pc34_compat.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_save_write_record_checkcode_pc34_compat.c")
-# The broad `c_gui_draw` callback transcription has no M11 caller and still
-# substitutes dimensions, coin placement and glyph/UI decisions for the
-# source-owned GDAT and buttongroup state.  The live HUD uses the gated
-# viewport/HUD route instead; retain this solely for its explicit contract
-# test until its full original-data owner is available.
+# The live DM2 magic-map renderer consumes DRAW_MAP_CHIP in firestaff_dm2.
+# Keep the broad GUI transcription out of the shared M10 archive.
 list(REMOVE_ITEM M10_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_gui_draw_pc34_compat.c")
 # `c_gui_vp` is likewise a callback-only viewport transcript with no M11
@@ -7735,6 +7732,7 @@ file(GLOB DM2_SOURCES CONFIGURE_DEPENDS "src/dm2/dm2_v1_*.c")
 # transaction.  The retained File_header owner has dedicated, private atoms
 # for its admitted 0x01/0x04 cases.  Keep the broad helpers test-only until a
 # full GAME_LOAD session can own every mutation and rollback together.
+# The live magic-map renderer consumes DRAW_MAP_CHIP and its rectangle clipping.
 list(REMOVE_ITEM DM2_SOURCES
     # c_gfx_decode is physically included by dm2_v1_asset_loader.c because
     # the loader also belongs to firestaff_m10.  A separate DM2 archive
@@ -7770,7 +7768,6 @@ list(REMOVE_ITEM DM2_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_save_orchestrator_pc34_compat.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_save_store_extra_dungeon_data_pc34_compat.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_save_write_record_checkcode_pc34_compat.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_gui_draw_pc34_compat.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_gui_vp_pc34_compat.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_querydb_pc34_compat.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_gdatfile_pc34_compat.c"

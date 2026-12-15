@@ -2,6 +2,8 @@
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_sksave_game_load_owner.h"
 #include "dm2_v1_game_load_world_owner.h"
+#include "dm2_v1_skproject_core.h"
+#include "dm2_v1_dungeon_loader.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -86,6 +88,99 @@ static int test_coin_round_trip(const char *archive, const char *path,
         after[0] != stack_count) goto done;
     ok = 1;
 done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
+/* Use the retail save and GDAT with an in-memory map in the selected hand.
+ * No original media is modified. */
+static int test_magic_map_panel(const char *archive, const char *path)
+{
+    DM2_V1_BootStartupLaunch launch;
+    DM2_V1_SksaveGameLoadOwner *source;
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    DM2_V1_SkprojectSetItemtypeReceipt itemtype;
+    DM2_V1_BootRuntimeRenderReceipt render;
+    DM2_V1_BootExpandedRectReceipt dimensions;
+    DM2_V1_InterfaceRect rect;
+    DM2_V1_RuntimeSourceHeroStateReceipt before, after;
+    uint8_t closed[320 * 200] = {0}, opened[320 * 200] = {0};
+    uint8_t colors[256] = {0};
+    uint8_t *record;
+    int changed = 0, ok = 0, stage = 0;
+    memset(&launch, 0, sizeof(launch));
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) || !launch.profile ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
+    stage = 1;
+    source = launch.profile->sksave_game_load_source;
+    candidate = launch.profile->game_load_runtime_session_candidate;
+    if (!source || !candidate ||
+        !(record = dm2_v1_record_pool_address_mut(&source->record_pools, 0x2401)) ||
+        !dm2_v1_skproject_set_itemtype(0x2401, 8, &source->record_pools, &itemtype) ||
+        !itemtype.valid) goto done;
+    stage = 2;
+    record[4] = (uint8_t)((record[4] & ~6u) | 2u);
+    source->heroes[3].curMP = 10;
+    if (source->heroes[3].maxMP < 10) source->heroes[3].maxMP = 10;
+    {
+        const DM2_V1_DungeonData *dungeon = launch.profile->dungeon_data;
+        int placed = 0;
+        for (int level = 0; level < dungeon->level_count && !placed; ++level) {
+            if (dm2_v1_dungeon_is_outdoor(dungeon, level)) continue;
+            for (int x = 1; x < dungeon->level_widths[level] - 1 && !placed; ++x)
+                for (int y = 1; y < dungeon->level_heights[level] - 1 && !placed; ++y) {
+                    int tile = dm2_v1_dungeon_get_tile_raw(dungeon, level, x, y);
+                    if (tile >= 0 && (tile >> 5) == 1)
+                        {
+                            source->state.party_map = (uint16_t)level;
+                            source->state.party_x = (uint16_t)x;
+                            source->state.party_y = (uint16_t)y;
+                            placed = 1;
+                        }
+                }
+        }
+        if (!placed) goto done;
+    }
+    dm2_v1_game_load_runtime_session_candidate_free(candidate);
+    if (!dm2_v1_game_load_runtime_session_candidate_init_from_sksave(candidate, source)) goto done;
+    stage = 21;
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
+    stage = 22;
+    if (!dm2_v1_runtime_get_source_hero_state(3, &before) || before.cur_mp <= 0) goto done;
+    stage = 3;
+    memset(&render, 0, sizeof(render));
+    (void)dm2_v1_boot_runtime_render_frame(launch.profile, closed, 320, 320, 200,
+                                           NULL, NULL, &render);
+    if (!render.v1_succeeded || !dm2_v1_runtime_activate_action_hand(3, 1) ||
+        !dm2_v1_runtime_get_source_hero_state(3, &after) || after.cur_mp != before.cur_mp - 1 ||
+        !dm2_v1_boot_query_expanded_rect_receipt(launch.profile, 99, &dimensions) ||
+        !dm2_v1_boot_query_blit_rect_for_dimensions(launch.profile, 99,
+            dimensions.rect.w, dimensions.rect.h, &rect)) goto done;
+    stage = 4;
+    memset(&render, 0, sizeof(render));
+    (void)dm2_v1_boot_runtime_render_frame(launch.profile, opened, 320, 320, 200,
+                                           NULL, NULL, &render);
+    if (!render.v1_succeeded) goto done;
+    for (int y = rect.y; y < rect.y + rect.h; ++y)
+        for (int x = rect.x; x < rect.x + rect.w; ++x)
+            if (opened[y * 320 + x] != closed[y * 320 + x]) ++changed;
+    for (int y = rect.y + 1; y < rect.y + rect.h - 1; ++y)
+        for (int x = rect.x + 1; x < rect.x + rect.w - 1; ++x)
+            colors[opened[y * 320 + x]] = 1;
+    stage = 5;
+    {
+        int unique = 0;
+        for (int i = 0; i < 256; ++i) unique += colors[i];
+        if (unique < 2) goto done;
+    }
+    if (!changed || dm2_v1_runtime_click_magic_map(rect.x + 5, rect.y + 5) ||
+        !dm2_v1_runtime_click_magical_map_rune(0) ||
+        !dm2_v1_runtime_enter_spell_mode(3, 0) ||
+        dm2_v1_runtime_click_magical_map_rune(0) ||
+        dm2_v1_runtime_click_magic_map(rect.x + 5, rect.y + 5)) goto done;
+    ok = 1;
+done:
+    if (!ok) fprintf(stderr, "Magic map fixture stage=%d changed=%d\n", stage, changed);
     dm2_v1_boot_startup_launch_cleanup(&launch);
     return ok;
 }
@@ -211,6 +306,10 @@ done:
         fprintf(stderr, "FAIL: synthetic DOS moneybox coin round trip\n");
         return 1;
     }
-    puts("PASS: retail DOS moneybox ordering and synthetic coin round trip");
+    if (!test_magic_map_panel(archive, path)) {
+        fprintf(stderr, "FAIL: retail DOS magic map panel fixture\n");
+        return 1;
+    }
+    puts("PASS: retail DOS moneybox ordering, coin round trip and magic map panel");
     return 0;
 }

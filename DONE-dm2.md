@@ -1,3 +1,8 @@
+- 2026-12-15: DOS magic-map panel rendering now uses GDAT terrain chips and
+  panel artwork. English and French retail-data tests with an in-memory map
+  verify opening, mana debit, visible pixels and rune toggling. Full map parity
+  and scout movement remain unverified. The GUI chip tests pass 70/70.
+
 - 2026-12-15: The DOS retail backup verifies leader switching with an object held, preserving the object and updating HUD leader flags while retaining slot stat colors.
 
 - 2026-12-15: The French DOS original-media M11 test now follows title

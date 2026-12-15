@@ -412,6 +412,7 @@ int dm2_v1_runtime_clear_spell_runes(int hero_index);
 /* Source events 0x97..0x9a toggle the four magical-map rune bits, charging
  * active-hero mana on selection and updating the composed-spell cost. */
 int dm2_v1_runtime_click_magical_map_rune(int rune_index);
+int dm2_v1_runtime_click_magic_map(int screen_x, int screen_y);
 
 /* Execute the SPX-v5 `DM2_PROCEED_COMMAND_SLOT(-1)` hand-rune exit.
  * The source writes the active champion selection into v1e0b62 and clears

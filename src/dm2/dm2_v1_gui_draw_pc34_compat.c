@@ -1921,6 +1921,136 @@ void dm2_v1_draw_hand_action_icons(
  *     c_gui_draw.cpp:2412  (1086 lines, the largest function)
  * ================================================================ */
 
+/* SKWIN/SkWinCore.cpp::QUERY_DUNGEON_MAP_CHIP_PICT (10079) and
+ * DRAW_MAP_CHIP (10198-10390). The atlas is a horizontal strip of
+ * source-sized chips. An absent image or frame produces no blit. */
+static void dm2_draw_magic_map_atlas_frame(
+    int category, int index, int frame, int flip, int x, int y,
+    const DM2_V1_GuiDrawCallbacks *cb, void *ctx)
+{
+    void *pixels = NULL;
+    uint8_t palette[16] = {0};
+    int width, chip_width;
+    if (!cb->query_4bpp_pict_buff || !cb->get_bmp_width ||
+        !cb->get_v1d274a || index < 0 || index > 255 || frame < 0)
+        return;
+    cb->query_4bpp_pict_buff(ctx, category, index, &pixels, palette);
+    if (!pixels) return;
+    width = cb->get_bmp_width(ctx, pixels);
+    chip_width = cb->get_v1d274a(ctx);
+    if (chip_width <= 0 || frame >= width / chip_width) return;
+    dm2_v1_draw_chip_of_magic_map(
+        pixels, frame, x, y, flip, palette, cb, ctx);
+}
+
+static void dm2_draw_magic_map_tile_words(
+    const uint16_t words[8], int x, int y, int style, int heading,
+    int flags, const DM2_V1_GuiDrawCallbacks *cb, void *ctx)
+{
+    static const uint8_t wall_flip[4] = {0, 0, 3, 3};
+    int frame = -1;
+    int tick = cb->get_gametick ? cb->get_gametick(ctx) : 0;
+    switch (words[0]) {
+    case 0:
+    case 7:
+        if ((flags & 2) && (words[1] >> 5) == 6 &&
+            (words[1] & 1) && (tick & 2)) {
+            frame = 1;
+            break;
+        }
+        dm2_draw_magic_map_atlas_frame(8, style, 0, 0, x, y, cb, ctx);
+        for (int side = 0; side < 4; ++side) {
+            int ornament = words[3 + side] & 255;
+            int phase = words[3 + side] >> 10;
+            int count;
+            void *pixels = NULL;
+            uint8_t palette[16] = {0};
+            int chip_width = cb->get_v1d274a ? cb->get_v1d274a(ctx) : 0;
+            if (ornament == 255 || !cb->query_4bpp_pict_buff ||
+                !cb->get_bmp_width || chip_width <= 0) continue;
+            if (!(flags & 2) && (!cb->query_gdat_entry_data_index ||
+                cb->query_gdat_entry_data_index(ctx, 9, ornament, 11, 0xf9)))
+                continue;
+            cb->query_4bpp_pict_buff(ctx, 9, ornament, &pixels, palette);
+            if (!pixels || (count = cb->get_bmp_width(ctx, pixels) / chip_width) <= 0)
+                continue;
+            frame = ((phase + 1) * 2 > count) ? (side & 1) : phase * 2 + (side & 1);
+            if (frame < count)
+                dm2_v1_draw_chip_of_magic_map(pixels, frame, x, y,
+                                              wall_flip[side], palette, cb, ctx);
+        }
+        return;
+    case 1:
+        if (words[1] & 8) {
+            frame = 0;
+            break;
+        }
+        /* fall through */
+    case 5: {
+        int ornament = words[5] & 255;
+        int phase = (words[5] >> 8) / 10;
+        void *pixels = NULL;
+        uint8_t palette[16] = {0};
+        int chip_width = cb->get_v1d274a ? cb->get_v1d274a(ctx) : 0;
+        dm2_draw_magic_map_atlas_frame(8, style, 2, 0, x, y, cb, ctx);
+        if (ornament != 255 && cb->query_4bpp_pict_buff && cb->get_bmp_width &&
+            chip_width > 0 && ((flags & 2) ||
+            (cb->query_gdat_entry_data_index &&
+             !cb->query_gdat_entry_data_index(ctx, 10, ornament, 11, 0xf9)))) {
+            cb->query_4bpp_pict_buff(ctx, 10, ornament, &pixels, palette);
+            if (pixels) {
+                int count = cb->get_bmp_width(ctx, pixels) / chip_width;
+                if (count > 0)
+                    dm2_v1_draw_chip_of_magic_map(pixels, phase + 1 > count ? 0 : phase,
+                                                  x, y, 0, palette, cb, ctx);
+            }
+        }
+        if (words[0] == 5 && cb->query_4bpp_pict_buff && cb->get_bmp_width &&
+            chip_width > 0) {
+            pixels = NULL;
+            cb->query_4bpp_pict_buff(ctx, 24, 0, &pixels, palette);
+            if (pixels) {
+                int count = cb->get_bmp_width(ctx, pixels) / chip_width;
+                if (count > 0)
+                    dm2_v1_draw_chip_of_magic_map(pixels, (unsigned)tick % count,
+                                                  x, y, 0, palette, cb, ctx);
+            }
+        }
+        return;
+    }
+    case 2:
+        frame = 3 + (words[3] != 0);
+        if (words[3] != 0 && (flags & 2) && (tick & 1)) ++frame;
+        break;
+    case 0x10:
+    case 0x11: {
+        uint8_t button = 1, bit13c = 1;
+        frame = words[0] == 0x10 ? 11 : 10;
+        if (cb->query_magic_map_door_state &&
+            cb->query_magic_map_door_state(ctx, x, y, &button, &bit13c) &&
+            !button && !bit13c) frame += 2;
+        if (words[3] == 0 || words[3] == 5) frame += 4;
+        break;
+    }
+    case 0x12:
+    case 0x13: {
+        uint8_t direction;
+        if (cb->query_magic_map_tile_direction &&
+            cb->query_magic_map_tile_direction(ctx, x, y, &direction) &&
+            direction < 4 && heading >= 0 && heading < 4) {
+            frame = (direction - heading) & 3;
+            if (words[3]) frame = (frame + 2) & 3;
+            frame += 6;
+        }
+        break;
+    }
+    default:
+        return;
+    }
+    if (frame >= 0)
+        dm2_draw_magic_map_atlas_frame(8, style, frame, 0, x, y, cb, ctx);
+}
+
 void dm2_v1_draw_map_chip(
     int32_t record, int32_t tile_x, int32_t tile_y, int32_t heading,
     int16_t chip_x, int16_t chip_y, int8_t style, int32_t flags,
@@ -1931,7 +2061,7 @@ void dm2_v1_draw_map_chip(
     uint8_t base_palette[16] = {0};
     int frame = -1;
 
-    if (!cb || !cb->summarize_stone_room ||
+    if (!cb || (!cb->summarize_stone_room && !cb->query_magic_map_tile_words) ||
         !cb->query_4bpp_pict_buff) return;
 
     /* SUMMARIZE_STONE_ROOM returns the extended tile kind and its source
@@ -1945,7 +2075,8 @@ void dm2_v1_draw_map_chip(
     room.ornament_wordA = 0xffu;
     room.ornament_wordC = 0xffu;
     room.ornament_wordE = 0xffu;
-    cb->summarize_stone_room(ctx, &room, heading, tile_x, tile_y);
+    if (cb->summarize_stone_room && !cb->query_magic_map_tile_words)
+        cb->summarize_stone_room(ctx, &room, heading, tile_x, tile_y);
 
     /* SKProject DRAW_MAP_CHIP: flags 0x10 outlines the selected cell by
      * filling its 7x7 chip plus the one-pixel interline on every side, then
@@ -1963,6 +2094,16 @@ void dm2_v1_draw_map_chip(
             uint8_t red = cb->palette_to_ui8(ctx, 8);
             cb->fill_rect_summary(ctx, 2, &selected, red);
         }
+    }
+
+    /* The source words preserve the high-byte animation phases and the
+     * four independent wall ornaments that the legacy summary omits. */
+    if (cb->query_magic_map_tile_words) {
+        uint16_t words[8];
+        if (cb->query_magic_map_tile_words(ctx, heading, tile_x, tile_y, words))
+            dm2_draw_magic_map_tile_words(words, chip_x, chip_y, style,
+                                          heading, flags, cb, ctx);
+        return;
     }
 
     /* SKProject first resolves the map's graphics-set chip and palette.

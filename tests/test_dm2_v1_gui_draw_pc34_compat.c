@@ -661,6 +661,9 @@ typedef struct {
     int32_t tick;
     int16_t last_srcx;
     int blit_count;
+    uint16_t words[8];
+    int category, index;
+    int categories[8], indices[8], frames[8], flips[8];
 } MapChipPitFixture;
 
 static void map_chip_pit_summary(void *ctx, void *out, int32_t heading,
@@ -677,8 +680,8 @@ static void map_chip_pit_summary(void *ctx, void *out, int32_t heading,
 static void map_chip_pit_atlas(void *ctx, int32_t cls, int32_t sub,
                                void **pixels, void *palette) {
     MapChipPitFixture *fixture = (MapChipPitFixture *)ctx;
-    (void)cls;
-    (void)sub;
+    fixture->category = cls;
+    fixture->index = sub;
     *pixels = fixture->atlas;
     memcpy(palette, fixture->palette, sizeof(fixture->palette));
 }
@@ -752,7 +755,67 @@ static void map_chip_pit_blit(void *ctx, void *src, void *dst,
     (void)dstbpp;
     (void)palette;
     fixture->last_srcx = srcx;
+    if (fixture->blit_count < 8) {
+        int i = fixture->blit_count;
+        fixture->categories[i] = fixture->category;
+        fixture->indices[i] = fixture->index;
+        fixture->frames[i] = srcx / 7;
+        fixture->flips[i] = mode;
+    }
     ++fixture->blit_count;
+}
+
+static bool map_chip_source_words(void *ctx, int32_t heading, int32_t x,
+                                  int32_t y, uint16_t words[8]) {
+    MapChipPitFixture *fixture = ctx;
+    (void)heading;
+    (void)x;
+    (void)y;
+    memcpy(words, fixture->words, sizeof(fixture->words));
+    return true;
+}
+
+static int16_t map_chip_source_width(void *ctx, void *bmp) {
+    (void)ctx;
+    (void)bmp;
+    return 168;
+}
+
+static void test_map_chip_source_layers(void) {
+    DM2_V1_GuiDrawCallbacks cb = {0};
+    MapChipPitFixture f = {0};
+    cb.query_magic_map_tile_words = map_chip_source_words;
+    cb.query_4bpp_pict_buff = map_chip_pit_atlas;
+    cb.get_v1d274a = map_chip_pit_dimension;
+    cb.get_v1d274c = map_chip_pit_dimension;
+    cb.get_bmp_width = map_chip_source_width;
+    cb.get_bmp = map_chip_pit_destination;
+    cb.get_button_group_width = map_chip_pit_group_width;
+    cb.get_bmp_bpp = map_chip_pit_bpp;
+    cb.get_magic_map_clip_rect = map_chip_pit_clip;
+    cb.offset_rect = map_chip_pit_offset;
+    cb.get_gametick = map_chip_pit_tick;
+    cb.blit = map_chip_pit_blit;
+    memset(f.words, 0xff, sizeof(f.words));
+    f.words[0] = 0;
+    f.words[1] = 0;
+    f.words[3] = 2;
+    f.words[5] = (2u << 10) | 4u;
+    dm2_v1_draw_map_chip(0, 2, 3, 0, 20, 20, 6, 2, &cb, &f);
+    assert(f.blit_count == 3);
+    assert(f.categories[0] == 8 && f.indices[0] == 6 && f.frames[0] == 0);
+    assert(f.categories[1] == 9 && f.indices[1] == 2 && f.frames[1] == 0);
+    assert(f.categories[2] == 9 && f.indices[2] == 4 && f.frames[2] == 4);
+    assert(f.flips[1] == 0 && f.flips[2] == 3);
+    f.blit_count = 0;
+    f.words[0] = 5;
+    f.words[5] = (20u << 8) | 3u;
+    f.tick = 3;
+    dm2_v1_draw_map_chip(0, 2, 3, 0, 20, 20, 6, 2, &cb, &f);
+    assert(f.blit_count == 3);
+    assert(f.categories[0] == 8 && f.frames[0] == 2);
+    assert(f.categories[1] == 10 && f.indices[1] == 3 && f.frames[1] == 2);
+    assert(f.categories[2] == 24 && f.frames[2] == 3);
 }
 
 static int16_t map_chip_pit_draw_source_x(uint8_t ornament_word6,
@@ -1020,6 +1083,7 @@ int main(void) {
     RUN(test_draw_hand_action_icons_null_cb);
     RUN(test_draw_map_chip_null_cb);
     RUN(test_draw_map_chip_pit_state_frames);
+    RUN(test_map_chip_source_layers);
     RUN(test_draw_majic_map_null_cb);
     RUN(test_display_hint_new_line_null_cb);
     RUN(test_display_taken_item_name_null_cb);

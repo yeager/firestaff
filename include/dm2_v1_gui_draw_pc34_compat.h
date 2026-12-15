@@ -371,6 +371,10 @@ typedef struct DM2_V1_GuiDrawCallbacks {
     int (*draw_magic_map_grid)(void *ctx, int32_t record);
     /* Source ddat.v1e0b7a: number of command slots visible in this panel. */
     int16_t (*get_magic_map_command_slot_count)(void *ctx);
+    /* ExtendedTileInfo words from the selected map, in source order. */
+    bool (*query_magic_map_tile_words)(void *ctx, int32_t heading,
+                                       int32_t x, int32_t y,
+                                       uint16_t words[8]);
 } DM2_V1_GuiDrawCallbacks;
 
 typedef enum {
