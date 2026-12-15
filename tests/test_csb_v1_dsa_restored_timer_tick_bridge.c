@@ -1358,5 +1358,91 @@ int main(void)
               profile.csbwin_first_avail_timer == 1u &&
               profile.csbwin_timer_sequence == 32u,
           "TT_DOOR conversion uses Timer.cpp pool ownership");
+    {
+        struct DM1_Event_V1 altar = {0};
+        csb_v1_runtime_init(&profile, NULL);
+        profile.party_state_valid = 1;
+        profile.party_state.ChampionCount = 2;
+        profile.champion_count = 2;
+        profile.party_state.Champions[0].CurrentHealth = 50;
+        profile.party_state.Champions[0].Cell = 0;
+        profile.party_state.Champions[1].CurrentHealth = 0;
+        profile.party_state.Champions[1].MaximumHealth = 100;
+        profile.party_state.Champions[1].Cell = 0;
+        profile.party_state.Champions[1].Slots[0] = 123;
+        altar.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+        altar.type = DM1_EVENT_VI_ALTAR_REBIRTH;
+        altar.priority = 1;
+        altar.c_effect = 2;
+        check(dm1v1_event_add(&profile.timeline_queue, &altar) >= 0 &&
+                  csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  profile.party_state.Champions[1].CurrentHealth == 0 &&
+                  profile.timeline_queue.eventCount == 2,
+              "C13 step 2 creates the rebirth effect and schedules step 1");
+        profile.game_time += 5;
+        check(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  profile.party_state.Champions[1].CurrentHealth == 0,
+              "C13 step 1 cannot revive without matching bones");
+        altar.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+        altar.c_effect = 0;
+        check(dm1v1_event_add(&profile.timeline_queue, &altar) >= 0 &&
+                  csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  profile.party_state.Champions[1].MaximumHealth == 98 &&
+                  profile.party_state.Champions[1].CurrentHealth == 49 &&
+                  profile.party_state.Champions[1].Cell == 1 &&
+                  profile.party_state.Champions[1].Slots[0] == 0xffffu &&
+                  profile.party_state.Champions[0].CurrentHealth == 50,
+              "C13 step 0 uses priority as champion identity and restores source state");
+        profile.dungeon_handle = &dungeon;
+        dungeon.thing_data_bases[10] = 100;
+        dungeon.thing_type_counts[10] = 1;
+        raw[80] = 0x30u;
+        put_le16(raw, 62u, (uint16_t)(10u << 10));
+        put_le16(raw, 100u, 0xfffeu);
+        put_le16(raw, 102u, (uint16_t)(5u | (1u << 14)));
+        profile.party_state.Champions[1].CurrentHealth = 0;
+        altar.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+        altar.c_effect = 1;
+        check(dm1v1_event_add(&profile.timeline_queue, &altar) >= 0 &&
+                  csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  raw[100] == 0xffu && raw[101] == 0xffu &&
+                  profile.party_state.Champions[1].CurrentHealth == 0,
+              "C13 step 1 consumes only matching champion bones");
+        ++profile.game_time;
+        check(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  profile.party_state.Champions[1].CurrentHealth > 0,
+              "C13 step 1 schedules resurrection on the next tick");
+
+        csb_v1_runtime_init(&profile, NULL);
+        profile.dungeon_handle = &dungeon;
+        profile.party_state_valid = 1;
+        profile.party_state.ChampionCount = 2;
+        profile.champion_count = 2;
+        profile.leader_index = 0;
+        profile.party_x = 0;
+        profile.party_y = 1;
+        profile.party_dir = 0;
+        profile.party_state.LeaderHandThing = (uint16_t)(10u << 10);
+        profile.party_state.Champions[1].MaximumHealth = 100;
+        dungeon.level_heights[0] = 2;
+        raw[80] = 0x10u;
+        raw[81] = 0x20u;
+        put_le16(raw, 62u, 0xfffeu);
+        put_le16(raw, 100u, 0xfffeu);
+        put_le16(raw, 102u, (uint16_t)(5u | (1u << 14)));
+        check(csb_v1_runtime_drop_leader_hand_into_alcove_pc34(&profile, 1) &&
+                  profile.party_state.LeaderHandThing == 0xffffu &&
+                  profile.timeline_queue.eventCount == 1,
+              "Vi Altar alcove accepts original bones and schedules C13");
+        ++profile.game_time;
+        (void)csb_v1_runtime_tick_v1(&profile);
+        profile.game_time += 5;
+        (void)csb_v1_runtime_tick_v1(&profile);
+        ++profile.game_time;
+        (void)csb_v1_runtime_tick_v1(&profile);
+        check(raw[100] == 0xffu && raw[101] == 0xffu &&
+                  profile.party_state.Champions[1].CurrentHealth == 49,
+              "Vi Altar consumes the dropped bones and revives their owner");
+    }
     return failures == 0 ? 0 : 1;
 }

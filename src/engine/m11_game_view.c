@@ -1669,6 +1669,8 @@ static M11_Dm1FloorItemHostPresentationReceipt
 static CSB_V1_AtariF0115ClickBounds s_m11_csb_atari_floor_click_bounds[4];
 /* G0291[C05] is separate from the four per-view-cell floor-object boxes. */
 static CSB_V1_AtariF0115ClickBounds s_m11_csb_atari_c05_click_zone[4];
+static int s_m11_csb_atari_facing_alcove;
+static int s_m11_csb_atari_facing_vi_altar;
 
 static void m11_csb_atari_c05_set_zone(int left, int right,
                                         int top, int bottom)
@@ -8057,6 +8059,11 @@ static int m11_csb_atari_st_draw_wall_ornament(
     m11_csb_atari_c05_set_zone(
         (int)source_x, (int)(source_x + target_width - 1u),
         (int)source_y, (int)(source_y + target_height - 1u));
+    if (view_index == 12u) {
+        s_m11_csb_atari_facing_alcove = is_alcove;
+        s_m11_csb_atari_facing_vi_altar =
+            is_alcove && global_ordinal == csb_atari_st_g0192_alcove[1];
+    }
     /* ReDMCSB DUNVIEW.C F0107 calls the zero-order F0115 pass only after
      * drawing the D1C front wall (view square M606). Side-wall ornaments and
      * D2 ornaments may use the same source artwork, but do not open the
@@ -8340,6 +8347,8 @@ static int m11_csb_present_atari_st_runtime_viewport(
         s_m11_csb_atari_floor_click_bounds);
     csb_v1_atari_f0115_click_bounds_clear(
         s_m11_csb_atari_c05_click_zone);
+    s_m11_csb_atari_facing_alcove = 0;
+    s_m11_csb_atari_facing_vi_altar = 0;
 
     /* Hash the exact source-owned 224x136 indexed page after its complete
      * CSBWin/ANIM command sequence.  This is deliberately distinct from the
@@ -53893,6 +53902,19 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
             { 112, 183, 122, 147 }, { 40, 111, 122, 147 }
         };
         int cell;
+        if (s_m11_csb_atari_facing_alcove &&
+            m11_csb_atari_c05_contains(localX, localY) &&
+            csb_v1_runtime_drop_leader_hand_into_alcove_pc34(
+                &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
+                s_m11_csb_atari_facing_vi_altar)) {
+            DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
+            m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
+            memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+            if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                    "DROP")) return M11_GAME_INPUT_IGNORED;
+            m11_refresh_hash(state);
+            return M11_GAME_INPUT_REDRAW;
+        }
         for (cell = 0; cell < 4; ++cell) {
             const int *box = pile_boxes[cell];
             int screen_y = localY + 33;

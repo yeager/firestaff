@@ -15762,14 +15762,14 @@ int csb_v1_runtime_grab_floor_object_for_view_cell_pc34(
     return 1;
 }
 
-int csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(
-    CSB_V1_RuntimeProfile *profile, int view_cell)
+static int csb_v1_runtime_drop_leader_hand_at_cell(
+    CSB_V1_RuntimeProfile *profile, int view_cell, int alcove, int vi_altar)
 {
     static const int step_x[4] = { 0, 1, 0, -1 };
     static const int step_y[4] = { -1, 0, 1, 0 };
     CSB_V1_DungeonData *dungeon;
     uint16_t hand, placed;
-    int level, x, y, dir, type, size;
+    int level, x, y, dir, type, size, rebirth_index = -1;
 
     if (!profile || !(dungeon = profile->dungeon_handle) ||
         !profile->party_state_valid || profile->leader_index < 0 ||
@@ -15778,12 +15778,17 @@ int csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(
     if (hand == THING_NONE || hand == THING_ENDOFLIST ||
         !csb_v1_dungeon_get_thing_record(dungeon, hand, &type, NULL, &size) ||
         type < 5 || type >= 14 || size < 4) return 0;
+    if (alcove && vi_altar && csb_v1_runtime_object_icon_index(profile, hand) == 147) {
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            dungeon, hand, NULL, NULL, NULL);
+        rebirth_index = (record[3] >> 6) & 3;
+    }
     dir = profile->party_dir & 3;
     level = profile->current_level;
     x = profile->party_x + (view_cell >= 2 ? step_x[dir] : 0);
     y = profile->party_y + (view_cell >= 2 ? step_y[dir] : 0);
     if (csb_v1_dungeon_get_raw_square(dungeon, level, x, y) < 0 ||
-        (view_cell >= 2 &&
+        (!alcove && view_cell >= 2 &&
          csb_v1_dungeon_get_square_type(dungeon, level, x, y) == 0)) return 0;
     placed = (uint16_t)((hand & 0x3fffu) | (((dir + view_cell) & 3) << 14));
     /* CLIKVIEW.C F0374 removes the hand object before F0267 places it.
@@ -15801,7 +15806,31 @@ int csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(
                                                    level, x, y, 1);
     (void)csb_v1_runtime_apply_object_consequences_at_square(
         profile, dungeon, &placed, -1, &level, &x, &y);
+    if (rebirth_index >= 0) {
+        struct DM1_Event_V1 event = {0};
+        /* CLIKVIEW.C F0374 schedules C13 after the alcove move. */
+        event.map_time = DM1_MAP_TIME_MAKE(profile->current_level, profile->game_time + 1);
+        event.type = DM1_EVENT_VI_ALTAR_REBIRTH;
+        event.priority = (uint8_t)rebirth_index;
+        event.b_mapX = (uint8_t)(profile->party_x + step_x[dir]);
+        event.b_mapY = (uint8_t)(profile->party_y + step_y[dir]);
+        event.c_cell = (uint8_t)((dir + view_cell) & 3);
+        event.c_effect = 2;
+        (void)dm1v1_event_add(&profile->timeline_queue, &event);
+    }
     return 1;
+}
+
+int csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(
+    CSB_V1_RuntimeProfile *profile, int view_cell)
+{
+    return csb_v1_runtime_drop_leader_hand_at_cell(profile, view_cell, 0, 0);
+}
+
+int csb_v1_runtime_drop_leader_hand_into_alcove_pc34(
+    CSB_V1_RuntimeProfile *profile, int facing_vi_altar)
+{
+    return csb_v1_runtime_drop_leader_hand_at_cell(profile, 2, 1, facing_vi_altar);
 }
 
 int csb_v1_runtime_object_overlay_info(
@@ -23924,6 +23953,100 @@ static void csb_v1_runtime_apply_wall_sensor_timeline_record(
     }
 }
 
+static void csb_v1_runtime_process_vi_altar_event(
+    CSB_V1_RuntimeProfile *profile, const struct DM1_Event_V1 *source)
+{
+    struct DM1_Event_V1 next;
+    CSB_V1_DungeonData *dungeon;
+    int step, ci, thing, guard;
+
+    if (!profile || !source || !profile->party_state_valid) return;
+    step = source->c_effect;
+    ci = source->priority;
+    if (ci >= profile->party_state.ChampionCount || ci >= CSB_V1_MAX_CHAMPIONS)
+        return;
+    if (step == 0) {
+        CSB_V1_Champion *ch = &profile->party_state.Champions[ci];
+        unsigned occupied = 0;
+        int i, mh = ch->MaximumHealth;
+        /* REVIVE.C F0283 checks all party cells before choosing the first
+         * free one, clears the champion's slots and restores its health. */
+        for (i = 0; i < profile->party_state.ChampionCount; ++i)
+            if (profile->party_state.Champions[i].CurrentHealth)
+                occupied |= 1u << (profile->party_state.Champions[i].Cell & 3);
+        if (occupied & (1u << (ch->Cell & 3))) {
+            for (i = 0; i < 4; ++i)
+                if (!(occupied & (1u << i))) { ch->Cell = (uint8_t)i; break; }
+        }
+        ch->Load = 0;
+        for (i = 0; i < CSB_V1_SLOT_COUNT; ++i) ch->Slots[i] = THING_NONE;
+        mh -= (mh >> 6) + 1;
+        if (mh < 25) mh = 25;
+        ch->MaximumHealth = (int16_t)mh;
+        ch->CurrentHealth = (int16_t)(mh >> 1);
+        ch->Direction = (uint8_t)(profile->party_dir & 3);
+        ch->Attributes |= 0x8000u | 0x1000u | CSB_V1_CHAMPION_ATTRIBUTE_ICON;
+        ch->Attributes &= ~(uint16_t)CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
+        return;
+    }
+    next = *source;
+    if (step == 2) {
+        struct ExplosionCreateInput_Compat input;
+        struct TimelineEvent_Compat advance;
+        int slot;
+        memset(&input, 0, sizeof(input));
+        input.explosionType = C100_EXPLOSION_REBIRTH_STEP1;
+        input.mapIndex = (int)DM1_MAP_TIME_MAP(source->map_time);
+        input.mapX = source->b_mapX;
+        input.mapY = source->b_mapY;
+        input.cell = source->c_cell;
+        input.currentTick = (int)profile->game_time;
+        input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
+        input.ownerIndex = -1;
+        input.creatorProjectileSlot = -1;
+        if (F0821_EXPLOSION_Create_Compat(&input, &profile->explosions,
+                                         &slot, &advance))
+            csb_v1_runtime_schedule_explosion_advance_event(profile, &advance);
+        next.map_time = DM1_MAP_TIME_MAKE(DM1_MAP_TIME_MAP(source->map_time),
+            DM1_MAP_TIME_TIME(source->map_time) + 5);
+        next.c_effect = 1;
+    } else if (step == 1) {
+        dungeon = profile->dungeon_handle;
+        if (!dungeon) return;
+        thing = csb_v1_dungeon_get_first_thing(dungeon,
+            (int)DM1_MAP_TIME_MAP(source->map_time), source->b_mapX, source->b_mapY);
+        for (guard = 0; guard < 128 && thing != THING_ENDOFLIST &&
+             thing != THING_NONE && thing >= 0; ++guard) {
+            const uint8_t *record;
+            int type, size;
+            record = csb_v1_dungeon_get_thing_record(dungeon, (uint16_t)thing,
+                                                      &type, NULL, &size);
+            if (!record || size < 2) return;
+            if (type == THING_TYPE_JUNK && size >= 4 &&
+                ((thing >> 14) & 3) == source->c_cell &&
+                csb_v1_runtime_object_icon_index(profile, (uint16_t)thing) == 147 &&
+                ((record[3] >> 6) & 3) == ci) {
+                uint8_t *mutable_record;
+                if (!csb_v1_runtime_unlink_thing_from_square(dungeon,
+                        (uint16_t)thing, (int)DM1_MAP_TIME_MAP(source->map_time),
+                        source->b_mapX, source->b_mapY)) return;
+                mutable_record = csb_v1_runtime_mutable_thing_record(
+                    dungeon, (uint16_t)thing, NULL, NULL);
+                if (!mutable_record) return;
+                csb_v1_runtime_write_u16(mutable_record, THING_NONE);
+                next.map_time = DM1_MAP_TIME_MAKE(DM1_MAP_TIME_MAP(source->map_time),
+                    DM1_MAP_TIME_TIME(source->map_time) + 1);
+                next.c_effect = 0;
+                break;
+            }
+            thing = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, (uint16_t)thing);
+        }
+        if (next.c_effect != 0) return;
+    } else return;
+    /* TIMELINE.C F0255 retains the event's priority and location. */
+    (void)dm1v1_event_add(&profile->timeline_queue, &next);
+}
+
 static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_EventQueue_V1 *source_queue,
@@ -24084,27 +24207,9 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
             }
             break;
         case DM1_EVENT_VI_ALTAR_REBIRTH:
-            {
-                int ci = (record->aux0 >> 2) & 3;
-                if ((record->aux0 & 3u) == 0u &&
-                    profile->party_state_valid &&
-                    ci < profile->party_state.ChampionCount &&
-                    ci < CSB_V1_MAX_CHAMPIONS) {
-                    CSB_V1_Champion *ch =
-                        &profile->party_state.Champions[ci];
-                    int mh = ch->MaximumHealth;
-                    if (ch->CurrentHealth == 0 && mh > 0) {
-                        mh -= mh / 64 + 1;
-                        if (mh < 25) mh = 25;
-                        ch->MaximumHealth = (int16_t)mh;
-                        ch->CurrentHealth = (int16_t)(mh / 2);
-                        ch->Direction =
-                            (uint8_t)(profile->party_dir & 3);
-                        ch->Attributes &=
-                            ~(uint16_t)CSB_V1_CHAMPION_ATTRIBUTE_DEAD;
-                    }
-                }
-            }
+            if (source_queue && event_indices[i] < DM1_EVENT_MAX_COUNT)
+                csb_v1_runtime_process_vi_altar_event(
+                    profile, &source_queue->events[event_indices[i]]);
             break;
         case DM1_EVENT_PLAY_SOUND:
             {

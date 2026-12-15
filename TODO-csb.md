@@ -2784,3 +2784,12 @@ runtime updates the original thing chain and processes floor sensors and
 object consequences. The real MINI.DAT regression checks a controlled
 pickup and viewport drop with an original object. Natural walking routes,
 alcove drops and full platform parity remain open.
+## Vi Altar and Atari alcoves (2026-12-15)
+
+The Atari front-wall renderer now publishes its alcove and Vi Altar
+classification for held-object clicks. F0374 places the object in the front
+square and schedules C13 for champion bones at the altar. The CSB runtime
+dispatches F0255 steps 2, 1 and 0, including the rebirth effect, matching
+bones removal and champion restoration. A source-shaped runtime fixture covers
+the complete cycle. The Atari real-data HUD regression also passes. A natural
+walk to an altar and a rendered altar click remain to be verified.
