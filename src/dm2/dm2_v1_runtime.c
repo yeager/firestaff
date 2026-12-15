@@ -18460,15 +18460,18 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
                 DM2_V1_VIEWPORT_GFX_HUD_CORE_PORTRAIT_PANEL));
     }
     if (viewport.asset_hud_portrait_drawn_count > 0) {
-        int portrait_count = viewport.asset_hud_portrait_drawn_count;
-        if (portrait_count > 4) portrait_count = 4;
-        if (portrait_count != viewport.asset_hud_portrait_drawn_count)
-            viewport_gdat_evidence_complete = 0;
-        for (int i = 0; i < portrait_count; ++i) {
+        int portrait_count = 0;
+        for (int i = 0; i < viewport.hud_party.champion_count && i < 4; ++i) {
+            const DM2_V1_HudChampionState *hero = &viewport.hud_party.champions[i];
+            if (!hero->occupied || !hero->portrait_type_source_bound ||
+                (hero->current_hp_source_bound && hero->current_hp == 0)) continue;
             dm2_runtime_add_viewport_asset_evidence(
                 &g_dm2_frame_ownership,
-                dm2_v1_viewport_hud_portrait_graphic_index(i));
+                dm2_v1_viewport_hud_portrait_graphic_index(hero->portrait_index));
+            ++portrait_count;
         }
+        if (portrait_count != viewport.asset_hud_portrait_drawn_count)
+            viewport_gdat_evidence_complete = 0;
     }
     if (viewport.asset_door_panel_drawn_count > 0 &&
         g_dm2_last_door_render.panel_gdat_index != 0) {

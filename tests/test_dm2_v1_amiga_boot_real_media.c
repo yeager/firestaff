@@ -321,8 +321,8 @@ int main(void)
         dm2_v1_render_ui_chrome(&viewport);
         expect(name.x >= 0 && name.y >= 0 && name.x < DM2_VP_WIDTH &&
                    name.y < DM2_VP_HEIGHT &&
-                   framebuffer[name.y * DM2_VP_WIDTH + name.x] == 15,
-               "champion name uses the source six-pixel font geometry");
+                   framebuffer[name.y * DM2_VP_WIDTH + name.x] == 9,
+               "leader name uses the source font geometry and orange color");
         expect(full.w > 0 && full.h > 0 && half.w > 0 && half.h > 0 &&
                full.x >= 0 && full.y >= 0 && full.x + full.w <= DM2_VP_WIDTH &&
                full.y + full.h <= DM2_VP_HEIGHT &&
@@ -331,6 +331,20 @@ int main(void)
                framebuffer[half.y * DM2_VP_WIDTH + half.x] == 7 &&
                framebuffer[full.y * DM2_VP_WIDTH + full.x] == 0,
                "half health fills the source-anchored end of the status bar");
+        memset(framebuffer, 0, sizeof(framebuffer));
+        viewport.blocked_material_mask = 0u;
+        party.champions[0].current_hp_source_bound = 1;
+        party.champions[0].current_hp = 0;
+        party.champions[0].portrait_type_source_bound = 0;
+        dm2_v1_viewport_set_hud_party(&viewport, &party);
+        dm2_v1_render_ui_chrome(&viewport);
+        expect(!(viewport.blocked_material_mask &
+                   DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_PORTRAIT) &&
+                   viewport.asset_hud_portrait_drawn_count == 0 &&
+                   half.x >= 0 && half.y >= 0 && half.x < DM2_VP_WIDTH &&
+                   half.y < DM2_VP_HEIGHT &&
+                   framebuffer[half.y * DM2_VP_WIDTH + half.x] == 0,
+               "dead champion draws the name without a portrait or stat fill");
     }
 
     memset(&interface_palette, 0, sizeof(interface_palette));

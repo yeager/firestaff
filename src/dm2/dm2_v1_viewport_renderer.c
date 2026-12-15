@@ -1648,6 +1648,7 @@ enum DM2_ColorIndex {
     DM2_COL_DKGRAY  = 1,
     DM2_COL_MIDGRAY = 7,
     DM2_COL_LTGRAY  = 8,
+    DM2_COL_ORANGE  = 9,  /* SKWIN/defines.h COLOR_ORANGE */
     DM2_COL_FLESH   = 10,  /* C10_COLOR_FLESH = transparency */
     DM2_COL_WHITE   = 15,
     /* DM2 outdoor sky gradient */
@@ -9476,7 +9477,7 @@ static int dm2_v1_render_hud_source_font(
  * QUERY_STR_METRICS uses a six-pixel advance and QUERY_FONT expands
  * each row into six pixels. DRAW_STRONG_TEXT adds two shadow passes. */
 static int dm2_v1_render_hud_champion_name(
-    DM2_V1_ViewportState *s, int slot, const char *name)
+    DM2_V1_ViewportState *s, int slot, const char *name, int leader)
 {
     DM2_V1_InterfaceRect rect;
     size_t length = 0;
@@ -9493,7 +9494,7 @@ static int dm2_v1_render_hud_champion_name(
     for (int pass = 0; pass < 3; ++pass) {
         int dx = pass == 1, dy = pass < 2;
         uint8_t color = dm2_v1_hud_text_palette_color(
-            s, pass < 2 ? DM2_COL_BLACK : DM2_COL_WHITE);
+            s, pass < 2 ? DM2_COL_BLACK : leader ? DM2_COL_ORANGE : DM2_COL_WHITE);
         for (size_t glyph = 0; glyph < length; ++glyph) {
             for (int row = 0; row < 6; ++row) {
                 uint8_t bits = s->gdat_interface_font_rows[
@@ -11274,7 +11275,9 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
         for (int slot = 0; slot < plan.champion_slot_count; ++slot) {
             const DM2_V1_InterfaceHudLayout *layout = s->gdat_interface_hud_layout;
             DM2_V1_HudChampionSlotRender *champ = &plan.champion_slots[slot];
-            if (s->hud_party.champions[slot].occupied && s->asset_profile) {
+            if (s->hud_party.champions[slot].occupied && s->asset_profile &&
+                (!s->hud_party.champions[slot].current_hp_source_bound ||
+                 s->hud_party.champions[slot].current_hp != 0)) {
                 DM2_V1_InterfaceRect portrait;
                 if (!dm2_v1_boot_hud_portrait_rect(
                         (const DM2_V1_BootProfile *)s->asset_profile, slot,
@@ -11303,6 +11306,8 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                 layout->status[slot][2].x / 2, layout->status[slot][2].y / 2,
                 layout->status[slot][2].w / 2, layout->status[slot][2].h / 2 };
             if (s->hud_party.champions[slot].occupied &&
+                (!s->hud_party.champions[slot].current_hp_source_bound ||
+                 s->hud_party.champions[slot].current_hp != 0) &&
                 (!dm2_v1_hud_stat_fill(s, slot, 0, &champ->hp_bar_rect,
                      champ->hp_pct, &champ->hp_fill_rect) ||
                  !dm2_v1_hud_stat_fill(s, slot, 1, &champ->stamina_bar_rect,
@@ -11386,75 +11391,82 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                         s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
                     continue;
                 }
-                const uint8_t *portrait_pixels = NULL;
-                int portrait_w = 0;
-                int portrait_h = 0;
-                int portrait_stride = 0;
-                int portrait_gdat =
-                    dm2_v1_viewport_hud_portrait_graphic_index(
-                        plan.champion_slots[slot].portrait_index);
-                const DM2_V1_GdatHudM11Command *portrait_command = NULL;
-                /* DRAW_CHAMPION_PICTURE uses glbChampionSquad.HeroType(),
-                 * not Firestaff's session-tail portrait ordinal. Until the
-                 * original save/session parser binds that field, a real-data
-                 * profile must not select a CHAMPIONS image by inference. */
-                if (!plan.champion_slots[slot].portrait_type_source_bound) {
-                    dm2_v1_block_source_material(
-                        s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_PORTRAIT);
-                } else if (s->source_materials_required &&
-                    s->gdat_hud_material_plan &&
-                    (portrait_command = dm2_v1_hud_plan_command(
-                        s, portrait_gdat,
-                        &plan.champion_slots[slot].portrait_rect,
-                        DM2_V1_GDAT_HUD_M11_COMMAND_CHAMPION_PORTRAIT)) != NULL) {
-                    memcpy(s->active_asset_palette16, portrait_command->palette16,
-                           sizeof(s->active_asset_palette16));
-                    s->active_asset_palette_hash = portrait_command->palette_hash;
-                    s->active_asset_palette_ready = 1;
-                    dm2_v1_blit_scaled_material_bitmap(s, vp, stride,
-                        portrait_command->destination.x,
-                        portrait_command->destination.y,
-                        portrait_command->destination.w,
-                        portrait_command->destination.h,
-                        portrait_command->pixels, portrait_command->width,
-                        portrait_command->height, portrait_command->width,
-                        DM2_COLOR_TRANSPARENT,
-                        &s->gdat_interface_palette_consumed_count);
-                    ++s->gdat_hud_material_plan_consumed_count;
-                    ++s->asset_hud_portrait_drawn_count;
-                } else if (!s->source_materials_required &&
-                    portrait_gdat != 0 &&
-                    dm2_v1_fetch_viewport_local_material(
-                        s, portrait_gdat, &portrait_pixels, &portrait_w,
-                        &portrait_h, &portrait_stride) == 0 &&
-                    portrait_pixels && portrait_w > 0 && portrait_h > 0 &&
-                    portrait_stride >= portrait_w) {
-                    dm2_v1_blit_scaled_material_bitmap(s,
-                                              vp,
-                                              stride,
-                                              plan.champion_slots[slot].portrait_rect.x,
-                                              plan.champion_slots[slot].portrait_rect.y,
-                                              plan.champion_slots[slot].portrait_rect.w,
-                                              plan.champion_slots[slot].portrait_rect.h,
-                                              portrait_pixels,
-                                              portrait_w,
-                                              portrait_h,
-                                              portrait_stride,
-                                              DM2_COLOR_TRANSPARENT,
-                                              &s->gdat_interface_palette_consumed_count);
-                    if (s->gdat_interface_palette_ready) {
-                        ++s->gdat_interface_palette_consumed_count;
+                const int dead = s->hud_party.champions[slot].current_hp_source_bound &&
+                    s->hud_party.champions[slot].current_hp == 0;
+                /* REFRESH_PLAYER_STAT_DISP draws the dead pane and name without
+                 * DRAW_CHAMPION_PICTURE or DRAW_PLAYER_3STAT_HEALTH_BAR. */
+                if (!dead) {
+                    const uint8_t *portrait_pixels = NULL;
+                    int portrait_w = 0;
+                    int portrait_h = 0;
+                    int portrait_stride = 0;
+                    int portrait_gdat =
+                        dm2_v1_viewport_hud_portrait_graphic_index(
+                            plan.champion_slots[slot].portrait_index);
+                    const DM2_V1_GdatHudM11Command *portrait_command = NULL;
+                    /* DRAW_CHAMPION_PICTURE uses glbChampionSquad.HeroType(),
+                     * not Firestaff's session-tail portrait ordinal. Until the
+                     * original save/session parser binds that field, a real-data
+                     * profile must not select a CHAMPIONS image by inference. */
+                    if (!plan.champion_slots[slot].portrait_type_source_bound) {
+                        dm2_v1_block_source_material(
+                            s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_PORTRAIT);
+                    } else if (s->source_materials_required &&
+                        s->gdat_hud_material_plan &&
+                        (portrait_command = dm2_v1_hud_plan_command(
+                            s, portrait_gdat,
+                            &plan.champion_slots[slot].portrait_rect,
+                            DM2_V1_GDAT_HUD_M11_COMMAND_CHAMPION_PORTRAIT)) != NULL) {
+                        memcpy(s->active_asset_palette16, portrait_command->palette16,
+                               sizeof(s->active_asset_palette16));
+                        s->active_asset_palette_hash = portrait_command->palette_hash;
+                        s->active_asset_palette_ready = 1;
+                        dm2_v1_blit_scaled_material_bitmap(s, vp, stride,
+                            portrait_command->destination.x,
+                            portrait_command->destination.y,
+                            portrait_command->destination.w,
+                            portrait_command->destination.h,
+                            portrait_command->pixels, portrait_command->width,
+                            portrait_command->height, portrait_command->width,
+                            DM2_COLOR_TRANSPARENT,
+                            &s->gdat_interface_palette_consumed_count);
+                        ++s->gdat_hud_material_plan_consumed_count;
+                        ++s->asset_hud_portrait_drawn_count;
+                    } else if (!s->source_materials_required &&
+                        portrait_gdat != 0 &&
+                        dm2_v1_fetch_viewport_local_material(
+                            s, portrait_gdat, &portrait_pixels, &portrait_w,
+                            &portrait_h, &portrait_stride) == 0 &&
+                        portrait_pixels && portrait_w > 0 && portrait_h > 0 &&
+                        portrait_stride >= portrait_w) {
+                        dm2_v1_blit_scaled_material_bitmap(s,
+                                                  vp,
+                                                  stride,
+                                                  plan.champion_slots[slot].portrait_rect.x,
+                                                  plan.champion_slots[slot].portrait_rect.y,
+                                                  plan.champion_slots[slot].portrait_rect.w,
+                                                  plan.champion_slots[slot].portrait_rect.h,
+                                                  portrait_pixels,
+                                                  portrait_w,
+                                                  portrait_h,
+                                                  portrait_stride,
+                                                  DM2_COLOR_TRANSPARENT,
+                                                  &s->gdat_interface_palette_consumed_count);
+                        if (s->gdat_interface_palette_ready) {
+                            ++s->gdat_interface_palette_consumed_count;
+                        }
+                        ++s->asset_hud_portrait_drawn_count;
+                    } else {
+                        /* DRAW_CHAMPION_PICTURE has only the selected CHAMPIONS
+                         * GDAT bitmap route. Do not invent a portrait fill. */
+                        dm2_v1_block_source_material(
+                            s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_PORTRAIT);
                     }
-                    ++s->asset_hud_portrait_drawn_count;
-                } else {
-                    /* DRAW_CHAMPION_PICTURE has only the selected CHAMPIONS
-                     * GDAT bitmap route. Do not invent a portrait fill. */
-                    dm2_v1_block_source_material(
-                        s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_PORTRAIT);
                 }
                 if (!(s->asset_profile
                     ? dm2_v1_render_hud_champion_name(
-                          s, slot, plan.champion_slots[slot].name)
+                          s, slot, plan.champion_slots[slot].name,
+                          plan.champion_slots[slot].leader && !dead)
                     : dm2_v1_render_hud_source_font(
                           s, &plan.champion_slots[slot].name_marker_rect,
                           plan.champion_slots[slot].name,
@@ -11462,6 +11474,7 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                     dm2_v1_block_source_material(
                         s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
                 }
+                if (dead) continue;
                 dm2_v1_fill_rect(s,
                                  &plan.champion_slots[slot].hp_bar_rect,
                                  dm2_v1_hud_palette_color(
@@ -11489,7 +11502,7 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                                  dm2_v1_hud_palette_color(
                                      s, plan.champion_slots[slot]
                                             .stat_bar_color));
-                if (plan.champion_slots[slot].leader) {
+                if (plan.champion_slots[slot].leader && !s->asset_profile) {
                     dm2_v1_fill_rect(
                         s,
                         &plan.champion_slots[slot].leader_mark_rect,

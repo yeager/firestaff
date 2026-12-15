@@ -187,6 +187,21 @@ int main(void)
         ++failures;
     }
     dm2_v1_gdat_hud_m11_command_plan_free(&portrait_plan);
+    /* REFRESH_PLAYER_STAT_DISP omits the portrait for a dead champion. */
+    party.champion_count = 2;
+    party.champions[0].current_hp_source_bound = 1;
+    party.champions[0].current_hp = 0;
+    party.champions[1] = party.champions[0];
+    party.champions[1].current_hp = 100;
+    if (!dm2_v1_gdat_hud_m11_command_plan_build_for_party(
+            &loader, &party, &portrait_plan) ||
+        portrait_plan.command_count != DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT + 1 ||
+        portrait_plan.commands[DM2_V1_GDAT_HUD_M11_STATIC_COMMAND_COUNT].kind !=
+            DM2_V1_GDAT_HUD_M11_COMMAND_CHAMPION_PORTRAIT) {
+        fputs("FAIL: dead champion portrait selection\n", stderr);
+        ++failures;
+    }
+    dm2_v1_gdat_hud_m11_command_plan_free(&portrait_plan);
     memset(&party, 0, sizeof(party));
     memset(framebuffer, 0, sizeof(framebuffer));
     unexpected_fetches = 0;

@@ -1209,3 +1209,8 @@ Reviewed 2026-08-29. Completed work only.
   RAW4 anchors, and draw champion names with the source six-pixel advance and
   shadow. The Amiga original-media regression checks portrait dimensions and
   name placement using a controlled font. Full platform visual parity remains open.
+
+- 2026-12-15: Match the source dead-champion HUD path by retaining the dead
+  pane and name while omitting portrait and stat fills. Render the leader name
+  with SKProject's orange palette index. DOS command-plan and Amiga rendering
+  regressions passed with original media.

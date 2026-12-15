@@ -5,7 +5,8 @@
 - `DM2 HUD`: Preserve source stat-bar precision and anchor the fills through
   the original interface rectangle table. Verify the Amiga half-health route
   with original media. Restore native portrait dimensions and champion-name
-  spacing and shadows.
+  spacing, shadows and leader color. Preserve the dead-champion pane without
+  drawing a portrait or stat fills.
 
 # Firestaff v3.0.429
 

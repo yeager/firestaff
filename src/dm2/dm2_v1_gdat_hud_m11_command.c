@@ -631,7 +631,9 @@ int dm2_v1_gdat_hud_m11_command_plan_build_for_party(
     }
     for (slot = 0; slot < chrome.champion_slot_count; ++slot) {
         const DM2_V1_HudChampionSlotRender *champ = &chrome.champion_slots[slot];
-        if (!champ->occupied) {
+        if (!champ->occupied ||
+            (party->champions[slot].current_hp_source_bound &&
+             party->champions[slot].current_hp == 0)) {
             continue;
         }
         if (!champ->portrait_type_source_bound ||
@@ -1333,7 +1335,9 @@ int dm2_v1_gdat_hud_m11_command_plan_build_source_native(
     for (int slot = 0; slot < 4; ++slot) {
         const DM2_V1_HudChampionState *champion = &party->champions[slot];
         const DM2_V1_ViewportRect *destination = &portrait_destinations[slot];
-        if (slot >= party->champion_count || !champion->occupied) continue;
+        if (slot >= party->champion_count || !champion->occupied ||
+            (champion->current_hp_source_bound && champion->current_hp == 0))
+            continue;
         if (!champion->portrait_type_source_bound || destination->x < 0 ||
             destination->y < 0 || destination->w <= 0 || destination->h <= 0 ||
             destination->x + destination->w > DM2_VP_WIDTH ||
@@ -1417,7 +1421,9 @@ int dm2_v1_gdat_hud_m11_command_plan_bind_portrait_destinations(
     for (slot = 0; slot < 4; ++slot) {
         DM2_V1_GdatHudM11Command *command;
         const DM2_V1_ViewportRect *destination = &portrait_destinations[slot];
-        if (slot >= party->champion_count || !party->champions[slot].occupied) {
+        if (slot >= party->champion_count || !party->champions[slot].occupied ||
+            (party->champions[slot].current_hp_source_bound &&
+             party->champions[slot].current_hp == 0)) {
             continue;
         }
         if (!party->champions[slot].portrait_type_source_bound) {

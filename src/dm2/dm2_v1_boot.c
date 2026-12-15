@@ -8851,7 +8851,9 @@ int dm2_v1_boot_gdat_hud_m11_command_plan(
                 source_portraits[slot].w <= 0 ||
                 source_portraits[slot].h <= 0) return 0;
             portrait_destinations[slot] = (DM2_V1_ViewportRect){0};
-            if (slot < party->champion_count && party->champions[slot].occupied) {
+            if (slot < party->champion_count && party->champions[slot].occupied &&
+                (!party->champions[slot].current_hp_source_bound ||
+                 party->champions[slot].current_hp != 0)) {
                 DM2_V1_InterfaceRect rect;
                 if (!dm2_v1_boot_hud_portrait_rect(profile, slot,
                         party->champions[slot].portrait_index, &rect)) return 0;
@@ -9155,7 +9157,9 @@ int dm2_v1_boot_gdat_hud_m11_command_plan(
             return 0;
         }
         portrait_destinations[slot] = (DM2_V1_ViewportRect){0};
-        if (slot < party->champion_count && party->champions[slot].occupied) {
+        if (slot < party->champion_count && party->champions[slot].occupied &&
+            (!party->champions[slot].current_hp_source_bound ||
+             party->champions[slot].current_hp != 0)) {
             DM2_V1_InterfaceRect rect;
             if (!dm2_v1_boot_hud_portrait_rect(profile, slot,
                     party->champions[slot].portrait_index, &rect)) {
