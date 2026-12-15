@@ -23766,6 +23766,28 @@ int dm2_v1_runtime_get_inventory_eye_champion_index(void) {
     return rt->source_v1e0976 - 1;
 }
 
+int dm2_v1_runtime_select_leader_at_position(int relative_position)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int hero, previous;
+    if (!rt->source_party_valid || !rt->session_snapshot_valid ||
+        relative_position < 0 || relative_position > 3)
+        return 0;
+    /* SKWINSPX v5 uiinput.cpp:361-364 resolves the facing-relative
+     * position before skhero.cpp:2327-2354 changes eventqueue.event_heroidx.
+     * party.curactevhero is the last drawn hero and has a separate owner. */
+    hero = dm2_runtime_formation_get_player_at_position(
+        rt, (dm2_v1_runtime_get_party_dir() + relative_position) & 3);
+    previous = rt->source_event_hero_index;
+    if (hero < 0 || hero == previous) return 0;
+    if (previous >= 0 && previous < rt->source_party.heros_in_party)
+        rt->source_party.hero[previous].heroflag |= 0x1400;
+    rt->source_event_hero_index = (int16_t)hero;
+    rt->session_snapshot.leader_index = (uint8_t)hero;
+    rt->source_party.hero[hero].heroflag |= 0x1400;
+    return 1;
+}
+
 int dm2_v1_runtime_select_status_champion(int champion_index)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;

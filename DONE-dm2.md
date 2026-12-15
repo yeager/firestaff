@@ -1246,3 +1246,9 @@ Reviewed 2026-08-29. Completed work only.
   pane and name while omitting portrait and stat fills. Render the leader name
   with SKProject's orange palette index. DOS command-plan and Amiga rendering
   regressions passed with original media.
+- 2026-12-15: Route DOS HUD leader selection through the source formation
+  position and event-queue owner. The original-media M11 check verifies
+  current-leader and invalid-position rejection after a formation move,
+  and changes the rendered HUD leader by clicking the source triangle in
+  a retail save with multiple living champions. Held-object behavior still
+  needs broader interaction coverage.

@@ -49387,7 +49387,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
      * F0386_MENUS_DrawActionIcon geometry.  Only active
      * in V1 mode once the authentic frames have rendered, mirroring
      * the visible-cells gate used in m11_draw_utility_panel. */
-    if (!state->showDebugHUD) {
+    if (!state->showDebugHUD && state->sourceKind != M11_GAME_SOURCE_DM2_BOOT) {
         M11_GameInputResult routed=m11_dispatch_source_action_parent(state,x,y);
         if(routed!=M11_GAME_INPUT_IGNORED)return routed;
     }
@@ -49661,6 +49661,13 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 return M11_GAME_INPUT_IGNORED;
             }
             switch (input_receipt.event_index) {
+            case 16: case 17: case 18: case 19:
+                if (dm2_v1_runtime_select_leader_at_position(
+                        (int)(input_receipt.event_index - 16u))) {
+                    m11_sync_dm2_state_from_runtime(state);
+                    return M11_GAME_INPUT_REDRAW;
+                }
+                return M11_GAME_INPUT_IGNORED;
             case 7: case 8: case 9: case 10:
                 if ((profile->platform == DM2_PLATFORM_PC_EN ||
                      profile->platform == DM2_PLATFORM_PC_FR) &&
@@ -49724,8 +49731,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     if (source_hero.cur_hp > 0 &&
                         source_hero.party_position >= 0 &&
                         source_hero.party_position < 4)
-                        player_at_position[(party_dir +
-                            source_hero.party_position) & 3] = (int16_t)hero;
+                        player_at_position[source_hero.party_position] =
+                            (int16_t)hero;
                     champions[hero].present = source_hero.cur_hp > 0;
                     memcpy(champions[hero].hand_cooldown,
                            source_hero.hand_cooldown,
@@ -49746,14 +49753,14 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                         &adjust_receipt))
                     return M11_GAME_INPUT_IGNORED;
                 if (event.event >= 16u && event.event <= 19u) {
-                    /* SKW_SELECT_CHAMPION_LEADER updates mouse_unk0e, a
-                     * distinct owner from party.curactevhero. Keep this
-                     * event fail-closed until Firestaff models that owner. */
+                    if (dm2_v1_runtime_select_leader_at_position(
+                            (int)(event.event - 16u))) {
+                        m11_sync_dm2_state_from_runtime(state);
+                        return M11_GAME_INPUT_REDRAW;
+                    }
                     return M11_GAME_INPUT_IGNORED;
                 } else if (event.event >= 95u && event.event <= 98u) {
-                    const int position = (int)(event.event - 95u);
-                    const int selected_hero = player_at_position[
-                        (party_dir + position) & 3];
+                    const int selected_hero = adjust_receipt.mapped_player;
                     if (selected_hero < 0 ||
                         selected_hero >= state->world.party.championCount)
                         return M11_GAME_INPUT_IGNORED;

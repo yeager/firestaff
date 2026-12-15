@@ -2,6 +2,9 @@
 
 ## User-facing changes
 
+- DM2 DOS: route HUD leader selection through the source formation and
+  event-queue owner. A retail save verifies the HUD leader change.
+
 - DM2 DOS: select and close a champion status pane by clicking its portrait.
   The original-media test checks the selected GDAT image.
 

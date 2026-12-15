@@ -3810,3 +3810,6 @@ support.
 - Continue gameplay and campaign verification using the DMWeb DM2 maps and
   walkthroughs and Greatstone's map, FTL and PAK format references. Both sites
   are accessed over HTTP. Full DM2 completion remains unverified.
+2026-12-15 DOS HUD: Verify leader switching with a held object and the
+resulting name and stat colors. A retail save verifies pointer selection
+and the rendered HUD leader change.

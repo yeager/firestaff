@@ -523,6 +523,18 @@ int main(void)
             return 1;
         }
         puts("PASS: DM2 DOS formation pickup, recompute, and empty-slot drop use retail hitboxes");
+        /* The first recruited champion remains leader after a formation
+         * move. Resolve the leader's new absolute position through the
+         * facing-relative source route, and reject empty positions. */
+        if (dm2_v1_runtime_select_leader_at_position(
+                (hero_after.party_position - facing) & 3) ||
+            dm2_v1_runtime_select_leader_at_position(-1) ||
+            dm2_v1_runtime_select_leader_at_position(4)) {
+            fputs("FAIL: DM2 leader selection accepted the current leader or an invalid position\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
     }
     memset(&runtime, 0, sizeof(runtime));
     if (!dm2_v1_runtime_weather_chain_started() ||
@@ -732,6 +744,73 @@ int main(void)
                   stderr);
             M11_GameView_Shutdown(&view);
             return 1;
+        }
+        {
+            DM2_V1_HudPartyState before, after;
+            int other = -1;
+            M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+            if (!dm2_v1_runtime_last_hud_party_state(&before)) {
+                fputs("FAIL: resumed DM2 HUD has no party receipt\n", stderr);
+                M11_GameView_Shutdown(&view);
+                return 1;
+            }
+            for (int i = 0; i < dm2_v1_runtime_get_champion_count(); ++i) {
+                DM2_V1_RuntimeSourceHeroStateReceipt hero;
+                if (i != before.leader_index &&
+                    dm2_v1_runtime_get_source_hero_state((uint8_t)i, &hero) &&
+                    hero.cur_hp > 0) {
+                    DM2_V1_DungeonInputOwner owner;
+                    int clicked = 0;
+                    int relative = (hero.party_position - view.dm2State.party_dir) & 3;
+                    other = i;
+                    if (!dm2_v1_dungeon_input_owner_init(
+                            &owner, profile->graphics_md5)) {
+                        M11_GameView_Shutdown(&view);
+                        return 1;
+                    }
+                    for (int y = 0; y < 200 && !clicked; ++y) {
+                        for (int x = 0; x < 320 && !clicked; ++x) {
+                            DM2_V1_DungeonInputReceipt route;
+                            int w2, w3;
+                            if (!dm2_v1_dungeon_input_owner_route_pc_view(
+                                    &owner, DM2_TOUCH_CLICK_VIEW_DUNGEON_PC34_COMPAT,
+                                    (int16_t)x, (int16_t)y, DM1_V1_MOUSE_MASK_LEFT_PC34,
+                                    NULL, NULL, &route) ||
+                                route.event_index != 95u + (unsigned)relative)
+                                continue;
+                            w2 = route.event_index > 96u ? y - route.source_y :
+                                route.source_h + route.source_y - 1 - y;
+                            w3 = route.event_index != 96u && route.event_index != 97u ?
+                                route.source_x + route.source_w - 1 - x :
+                                x - route.source_x;
+                            if (w3 <= w2 &&
+                                M11_GameView_HandlePointerButton(&view, x, y,
+                                    DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW) {
+                                clicked = 1;
+                            }
+                        }
+                    }
+                    if (!clicked) {
+                        fputs("FAIL: resumed DM2 leader triangle did not dispatch\n", stderr);
+                        M11_GameView_Shutdown(&view);
+                        return 1;
+                    }
+                    break;
+                }
+            }
+            if (other >= 0) {
+                M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+                if (!dm2_v1_runtime_last_hud_party_state(&after) ||
+                    after.leader_index != other) {
+                    fprintf(stderr, "FAIL: resumed DM2 HUD leader %d, expected %d\n",
+                            after.leader_index, other);
+                    M11_GameView_Shutdown(&view);
+                    return 1;
+                }
+                puts("PASS: resumed DM2 source formation selects a new HUD leader");
+            } else {
+                puts("SKIP: resumed DM2 has no second living champion for leader switching");
+            }
         }
         M11_GameView_Shutdown(&view);
         puts("PASS: DM2 DOS title RESUME pages slots and restores authentic SKSAVE3.DAT");
