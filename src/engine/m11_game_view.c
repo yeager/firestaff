@@ -77401,6 +77401,11 @@ static int m11_dm2_startup_exec_gdat_image(
     uint32_t expected_byte_count = 0u;
     uint32_t seed = 0u;
     DM2_V1_InterfacePalette palette;
+    DM2_V1_QueryGdatSummaryImageReceipt image;
+    const uint8_t *local_rgb = NULL;
+    size_t local_rgb_size = 0u;
+    uint8_t local_rgb8[256][3] = {{0}};
+    int indexed_image = 0;
 
     if (!context || !context->state || !context->ownership_receipt ||
         !context->framebuffer || !command) {
@@ -77453,12 +77458,42 @@ static int m11_dm2_startup_exec_gdat_image(
         dm2_v1_boot_gdat_image_asset_free(pixels);
         return 0;
     }
-    /* DM2_INIT selects this physical dtPalIRGB set before SKULL's title
-     * screen/menu bytes are presented.  A preceding MVE or platform title
-     * animation leaves its own palette latched in the renderer; without this
-     * explicit source palette handoff the following real GDAT pixels are
-     * interpreted with that stale palette. */
-    if (M11_Render_SetIndexedPaletteRgb6(palette.rgb6) != M11_RENDER_OK) {
+    /* SHOW_MENU_SCREEN uses a raw 320x200 screen when present. Its fallback
+     * passes the decoded image and local palette to R_C470. A packed 4-bit
+     * image must be translated through its own dtPalette16 mapping, just as
+     * DRAW_PICST does for the separate credits page. */
+    memset(&image, 0, sizeof(image));
+    if (raw_byte_count != 320u * 200u &&
+        dm2_v1_query_gdat_summary_image_receipt(
+            dm2_v1_boot_asset_loader(profile), command->gdat_category,
+            command->gdat_index, command->gdat_field, &image) &&
+        image.metadata.bits_per_pixel == 4u && image.palette_hash != 0u) {
+        indexed_image = 1;
+        local_rgb = dm2_v1_asset_load_typed_sized(
+            dm2_v1_boot_asset_loader(profile), command->gdat_category,
+            command->gdat_index, DM2_GDAT_ENTRY_TYPE_PAL_IRGB,
+            command->gdat_field, &local_rgb_size);
+        if (local_rgb && local_rgb_size == 16u * 4u) {
+            memset(palette.rgb6, 0, sizeof(palette.rgb6));
+            for (int color = 0; color < 16; ++color) {
+                const uint8_t *row = local_rgb + color * 4;
+                unsigned index = image.palette16[color];
+                if (row[0] != color) {
+                    dm2_v1_boot_gdat_image_asset_free(pixels);
+                    return 0;
+                }
+                for (int channel = 0; channel < 3; ++channel) {
+                    palette.rgb6[index][channel] = row[channel + 1] >> 2u;
+                    local_rgb8[index][channel] = row[channel + 1];
+                }
+            }
+        }
+    }
+    /* Restore the selected source palette after any preceding intro. */
+    if ((indexed_image && local_rgb && local_rgb_size == 16u * 4u &&
+         (m11_dm2_is_amiga_profile(profile) || m11_dm2_is_fmtowns_profile(profile)))
+            ? M11_Render_SetIndexedPaletteRgb8(local_rgb8) != M11_RENDER_OK
+            : M11_Render_SetIndexedPaletteRgb6(palette.rgb6) != M11_RENDER_OK) {
         dm2_v1_boot_gdat_image_asset_free(pixels);
         return 0;
     }
@@ -77489,17 +77524,8 @@ static int m11_dm2_startup_exec_gdat_image(
                 c == (unsigned char)command->transparent_color) {
                 continue;
             }
-            /* DRAW_TITLE_MENU_SCREEN blits TITLE/0/dt07/4 directly as an
-             * 8-bit screen when the original 64000-byte payload exists.
-             * Its bytes are already physical indices in the IRGB set chosen
-             * by FIRE_SELECT_PALETTE_SET(0), so remapping low values through
-             * dtPalette16 corrupts the menu colours.  The unused credits
-             * picture is separately palette-owned by the original title
-             * event route and is never substituted for this startup menu. */
-            if (command->frame_owner != DM2_V1_FRAME_OWNER_STARTUP_MENU &&
-                c < 16u) {
-                c = palette.palette16[c];
-            }
+            /* Raw screens and 8-bit images already contain physical indices. */
+            if (indexed_image) c = image.palette16[c & 0x0fu];
             context->framebuffer[dy * context->framebufferWidth + dx] = c;
         }
     }

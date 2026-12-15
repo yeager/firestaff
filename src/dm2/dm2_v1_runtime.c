@@ -18106,7 +18106,6 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         }
         g_dm2_last_hud_material_trace_count = trace_count;
     }
-    dm2_v1_gdat_hud_m11_command_plan_free(&hud_material_plan);
     dm2_runtime_finish_door_render_receipt(&viewport);
     dm2_runtime_finish_creature_render_receipt(&viewport);
     dm2_runtime_finish_item_render_receipt(&viewport);
@@ -18463,11 +18462,46 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         int portrait_count = 0;
         for (int i = 0; i < viewport.hud_party.champion_count && i < 4; ++i) {
             const DM2_V1_HudChampionState *hero = &viewport.hud_party.champions[i];
+            const DM2_V1_GdatHudM11Command *command = NULL;
+            int key;
             if (!hero->occupied || !hero->portrait_type_source_bound ||
                 (hero->current_hp_source_bound && hero->current_hp == 0)) continue;
-            dm2_runtime_add_viewport_asset_evidence(
-                &g_dm2_frame_ownership,
-                dm2_v1_viewport_hud_portrait_graphic_index(hero->portrait_index));
+            key = dm2_v1_viewport_hud_portrait_graphic_index(hero->portrait_index);
+            if (viewport.gdat_hud_material_plan) {
+                const DM2_V1_GdatHudM11CommandPlan *plan =
+                    viewport.gdat_hud_material_plan;
+                for (int j = 0; j < plan->command_count; ++j) {
+                    if (plan->commands[j].kind ==
+                            DM2_V1_GDAT_HUD_M11_COMMAND_CHAMPION_PORTRAIT &&
+                        plan->commands[j].viewport_gdat_index == key) {
+                        command = &plan->commands[j];
+                        break;
+                    }
+                }
+            }
+            /* QUERY_GDAT_IMAGE_ENTRY_BUFF may resolve an absent champion
+             * image to MISCELLANEOUS/254/254. Bind evidence to the exact
+             * source command that drew it, including that original fallback. */
+            if (!command || !command->material_source_bytes ||
+                command->material_source_byte_count != command->raw_byte_count ||
+                !command->pixels || !command->material_receipt_hash ||
+                command->raw_hash != dm2_runtime_viewport_evidence_hash_bytes(
+                    command->material_source_bytes, command->material_source_byte_count) ||
+                command->decoded_hash != dm2_v1_gdat_hud_m11_command_pixel_hash(command)) {
+                viewport_gdat_evidence_complete = 0;
+                continue;
+            }
+            if (dm2_runtime_claim_viewport_asset_evidence(key) == 1) {
+                g_dm2_frame_ownership.viewport_raw_gdat_hash =
+                    g_dm2_frame_ownership.viewport_raw_gdat_hash * 33u + command->raw_hash;
+                g_dm2_frame_ownership.viewport_raw_gdat_byte_count += command->raw_byte_count;
+                g_dm2_frame_ownership.viewport_decoded_gdat_hash =
+                    g_dm2_frame_ownership.viewport_decoded_gdat_hash * 33u + command->decoded_hash;
+                g_dm2_frame_ownership.viewport_decoded_gdat_pixel_count +=
+                    (uint32_t)command->width * (uint32_t)command->height;
+                ++g_dm2_frame_ownership.viewport_raw_gdat_asset_count;
+                ++g_dm2_frame_ownership.viewport_decoded_gdat_asset_count;
+            }
             ++portrait_count;
         }
         if (portrait_count != viewport.asset_hud_portrait_drawn_count)
@@ -18562,6 +18596,10 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         g_dm2_viewport_evidence_key_count;
     if (g_dm2_viewport_evidence_key_overflow)
         viewport_gdat_evidence_complete = 0;
+    /* The viewport retains the HUD command pointer until its source evidence
+     * has been copied into this frame's ownership receipt. */
+    dm2_v1_gdat_hud_m11_command_plan_free(&hud_material_plan);
+    viewport.gdat_hud_material_plan = NULL;
     /* SKProject skguivwp.cpp::DM2_DISPLAY_VIEWPORT draws the two planes at
      * 7443/7450 and then scene-dependent tiles at 7461.  A fixed minimum
      * asset count would reject valid sparse scenes.  Require raw and decoded

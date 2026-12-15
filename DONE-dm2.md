@@ -1,3 +1,11 @@
+- 2026-12-15: Restore the image-local palette mapping for packed DM2
+  startup screens. Raw 64000-byte screens and 8-bit images retain their
+  physical indices. Original DOS, Macintosh and Amiga startup smoke runs
+  passed with SDL's dummy drivers. This does not verify physical display
+  or interactive input. The original DOS startup/profile gate also passed
+  after correcting HUD evidence ownership for the source portrait fallback.
+  The HUD command plan remains alive until the frame evidence is recorded.
+
 - 2026-12-02: Fixed DM2 Amiga and FM Towns native Quit in the application
   loop. Their source end animations complete on idle ticks, so the loop now
   dispatches the final return-to-menu result through the same cleanup and

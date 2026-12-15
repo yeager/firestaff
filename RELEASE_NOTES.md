@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- `DM2 startup`: Apply the source image palette to packed startup screens.
+  Preserve physical indices for raw screens and correct ownership of
+  original fallback portrait images.
+
 - `DM2 HUD`: Preserve source stat-bar precision and anchor the fills through
   the original interface rectangle table. Verify the Amiga half-health route
   with original media. Restore native portrait dimensions and champion-name
