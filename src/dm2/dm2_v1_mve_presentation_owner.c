@@ -12,8 +12,9 @@ int dm2_v1_mve_presentation_owner_init(
     memset(owner, 0, sizeof(*owner));
     if (!movie_bytes ||
         !dm2_v1_mve_stream_parse(movie_bytes, movie_byte_count, &stream) ||
-        !stream.valid || stream.width != DM2_V1_MVE_VIDEO_WIDTH ||
-        stream.height != DM2_V1_MVE_VIDEO_HEIGHT || stream.timer_rate_us == 0u ||
+        !stream.valid ||
+        !((stream.width == 320u && stream.height == 200u) ||
+          (stream.width == 432u && stream.height == 320u)) || stream.timer_rate_us == 0u ||
         stream.timer_subdivision == 0u ||
         !dm2_v1_mve_presentation_iterator_init(&owner->presentation_iterator,
                                                  movie_bytes, movie_byte_count) ||
@@ -50,12 +51,15 @@ int dm2_v1_mve_presentation_owner_next(
     if (next_presentation != 1 || !presentation.valid ||
         presentation.presentation_index != owner->presented_frame_count ||
         presentation.presentation_time_us != owner->clock_time_us ||
-        presentation.code_map_size != 500u || presentation.video_version != 3u) {
+        (presentation.code_map_size != 0u &&
+         ((presentation.code_map_size != 500u && presentation.code_map_size != 1080u) ||
+          presentation.video_version != 3u))) {
         owner->failed = 1;
         return -1;
     }
 
-    if (!dm2_v1_mve_video_decode_presentation(&owner->video, &presentation,
+    if (presentation.code_map_size != 0u &&
+        !dm2_v1_mve_video_decode_presentation(&owner->video, &presentation,
                                                 owner->movie_bytes,
                                                 owner->movie_byte_count)) {
         owner->failed = 1;
@@ -67,6 +71,15 @@ int dm2_v1_mve_presentation_owner_next(
     out->presentation_time_us = presentation.presentation_time_us;
     out->presentation_interval_us = owner->presentation_interval_us;
     out->indexed_pixels = dm2_v1_mve_video_pixels(&owner->video);
+    if (owner->video.width == 432u) {
+        unsigned x, y;
+        const uint8_t *source = out->indexed_pixels;
+        for (y = 0u; y < 200u; ++y)
+            for (x = 0u; x < 320u; ++x)
+                owner->display_pixels[y * 320u + x] =
+                    source[(y * 320u / 200u) * 432u + x * 432u / 320u];
+        out->indexed_pixels = owner->display_pixels;
+    }
     out->palette_rgb = dm2_v1_mve_video_palette_rgb(&owner->video);
     if (!out->indexed_pixels || !out->palette_rgb) {
         owner->failed = 1;

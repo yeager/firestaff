@@ -229,6 +229,52 @@ int main(void) {
         puts("PASS: DM2 DOS MVE streams expose every original PAL8 and PCM presentation in RAM");
     }
 
+    /* French retail uses a larger PAL8 grid and the END stream holds its
+     * final image for twelve display ticks while audio continues. */
+    {
+        const char *french = getenv("FIRESTAFF_DM2_DOS_FR_ARCHIVE");
+        if (french && french[0]) {
+            static const char *const names[] = { "intro", "end" };
+            static const uint32_t displays[] = { 217u, 600u };
+            static const uint32_t decoded[] = { 217u, 588u };
+            static const uint32_t final_hash[] = { 4271824325u, 2022246160u };
+            DM2_V1_DosStartupMediaReceipt receipt;
+            assert(dm2_v1_dos_startup_media_probe_edition(french, 1, &receipt));
+            assert(receipt.valid && receipt.complete && receipt.french_dos);
+            for (unsigned movie = 0u; movie < 2u; ++movie) {
+                size_t size = 0u;
+                uint8_t *bytes = read_original_member(french, names[movie], &size);
+                DM2_V1_MvePresentationIterator iterator;
+                DM2_V1_MvePresentation presentation;
+                DM2_V1_MveVideo video;
+                uint32_t count = 0u, holds = 0u;
+                int next;
+                assert(bytes && dm2_v1_mve_presentation_iterator_init(&iterator, bytes, size));
+                dm2_v1_mve_video_init(&video);
+                while ((next = dm2_v1_mve_presentation_iterator_next(&iterator, &presentation)) == 1) {
+                    assert(presentation.presentation_index == count);
+                    if (presentation.code_map_size == 0u) {
+                        assert(count != 0u);
+                        ++holds;
+                    } else {
+                        assert(presentation.code_map_size == 1080u);
+                        assert(dm2_v1_mve_video_decode_presentation(&video, &presentation, bytes, size));
+                    }
+                    ++count;
+                }
+                if (next != 0 || count != displays[movie])
+                    fprintf(stderr, "French %s: next=%d count=%u expected=%u offset=%zu\n",
+                            names[movie], next, count, displays[movie], iterator.offset);
+                assert(next == 0 && count == displays[movie]);
+                assert(video.width == 432u && video.height == 320u);
+                assert(video.decoded_presentations == decoded[movie] && holds == count - decoded[movie]);
+                assert(fnv1a_bytes(2166136261u, video.current, 432u * 320u) == final_hash[movie]);
+                free(bytes);
+            }
+            puts("PASS: French DOS MVE native frames and held displays");
+        }
+    }
+
 done:
     puts("All dm2_v1_dos_real_data_manifest tests passed.");
     return 0;

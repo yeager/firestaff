@@ -4141,7 +4141,9 @@ int dm2_v1_boot_scan_assets_with_progress(
      * a source-accurate MVE decoder and playback clock. */
     memset(&profile->dos_startup_media, 0, sizeof(profile->dos_startup_media));
     profile->dos_startup_media_verified = 0;
-    if (profile->assets_verified && profile->platform == DM2_PLATFORM_PC_EN &&
+    if (profile->assets_verified &&
+        (profile->platform == DM2_PLATFORM_PC_EN ||
+         profile->platform == DM2_PLATFORM_PC_FR) &&
         profile->asset_root[0]) {
         char dos_install_root[sizeof(profile->asset_root)];
         const char *virtual_member = strstr(profile->asset_root, "::");
@@ -4160,8 +4162,9 @@ int dm2_v1_boot_scan_assets_with_progress(
             copy_parent_dir(dos_install_root, profile->asset_root);
         }
         profile->dos_startup_media_verified =
-            dm2_v1_dos_startup_media_probe(dos_install_root,
-                                            &profile->dos_startup_media);
+            dm2_v1_dos_startup_media_probe_edition(
+                dos_install_root, profile->platform == DM2_PLATFORM_PC_FR,
+                &profile->dos_startup_media);
         if (profile->dos_startup_media_verified) {
             profile->dos_intro_mve_owner =
                 dm2_v1_dos_intro_mve_owner_create(
@@ -4297,7 +4300,11 @@ int dm2_v1_boot_dos_intro_mve_readonly(
 {
     if (out_bytes) *out_bytes = NULL;
     if (out_byte_count) *out_byte_count = 0u;
-    if (!profile || profile->platform != DM2_PLATFORM_PC_EN ||
+    if (!profile ||
+        (profile->platform != DM2_PLATFORM_PC_EN &&
+         profile->platform != DM2_PLATFORM_PC_FR) ||
+        profile->dos_startup_media.french_dos !=
+            (profile->platform == DM2_PLATFORM_PC_FR) ||
         !profile->dos_startup_media_verified ||
         !profile->dos_startup_media.valid || !profile->dos_intro_mve_owner)
         return 0;

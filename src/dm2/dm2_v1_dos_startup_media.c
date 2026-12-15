@@ -165,7 +165,31 @@ static uint32_t dm2_v1_dos_startup_hash_step(uint32_t hash, uint32_t value)
     return hash * 16777619u;
 }
 
+/* French retail IBMIOP members, fingerprinted from the original DOS French
+ * distribution. Shared members continue to use the English manifest. */
+static const dm2_v1_dos_file_fp_t dm2_v1_dos_french_startup_files[] = {
+    { "dm2.bat", 25u, { 0x97, 0x35, 0x81, 0xc1, 0x6d, 0xec, 0xef, 0xd5, 0x76, 0x09, 0x8c, 0x70, 0x8b, 0x93, 0x9f, 0x75, 0xdf, 0x7a, 0x18, 0x01, 0xc7, 0xa0, 0x62, 0x88, 0x93, 0xa1, 0x8b, 0xcd, 0x83, 0x65, 0xb3, 0x6f } },
+    { "ibmiop.exe", 12627u, { 0x11, 0x11, 0x8f, 0x5a, 0x8e, 0x96, 0x82, 0x4d, 0x55, 0x97, 0x0b, 0x0b, 0x85, 0x2a, 0x7d, 0x78, 0x88, 0xb5, 0x14, 0x58, 0xf2, 0xf6, 0x68, 0x40, 0x09, 0x28, 0x21, 0x17, 0xc8, 0x87, 0x19, 0xd8 } },
+    { "ftl", 495046u, { 0x04, 0x05, 0x4e, 0xc1, 0x7f, 0x3c, 0x6b, 0xe2, 0x37, 0xd0, 0x1a, 0x5d, 0x45, 0x3f, 0x24, 0x63, 0x0e, 0xc5, 0xc8, 0x90, 0x5a, 0xe6, 0xc7, 0xc7, 0xb7, 0x3e, 0x49, 0x13, 0x53, 0x8a, 0xeb, 0x37 } },
+    { "intro", 1747588u, { 0x24, 0x20, 0x48, 0x61, 0x68, 0xf1, 0xed, 0x7d, 0x22, 0xc6, 0xb8, 0x60, 0x87, 0xcf, 0x73, 0xdc, 0x59, 0x9c, 0x11, 0xe1, 0x7e, 0x44, 0xe8, 0x4b, 0x7c, 0xe6, 0x8f, 0xc6, 0xaa, 0xdd, 0x4e, 0xe4 } },
+    { "end", 5078746u, { 0xad, 0xd9, 0xa6, 0xca, 0x1e, 0x71, 0x68, 0x12, 0xf6, 0x26, 0x7b, 0x7e, 0x80, 0x7f, 0x39, 0xc3, 0x9a, 0x16, 0x3c, 0xca, 0xb6, 0x98, 0x5b, 0xb7, 0x96, 0xd4, 0xbd, 0xe4, 0x20, 0x2e, 0x34, 0xb8 } },
+};
+
+static const dm2_v1_dos_file_fp_t *dm2_v1_dos_startup_expected(
+    const char *name, int french)
+{
+    if (!name) return NULL;
+    if (french) {
+        for (size_t i = 0u; i < sizeof(dm2_v1_dos_french_startup_files) /
+                                  sizeof(dm2_v1_dos_french_startup_files[0]); ++i)
+            if (strcmp(name, dm2_v1_dos_french_startup_files[i].name) == 0)
+                return &dm2_v1_dos_french_startup_files[i];
+    }
+    return dm2_v1_dos_file_fp_lookup_pc34(name);
+}
+
 static int dm2_v1_dos_startup_read_verified(const char *root,
+                                             int french,
                                              const char *name,
                                              uint8_t *prefix,
                                              size_t prefix_capacity,
@@ -183,7 +207,7 @@ static int dm2_v1_dos_startup_read_verified(const char *root,
     if (!root || !root[0] || !name || !prefix || prefix_capacity == 0u) {
         return 0;
     }
-    expected = dm2_v1_dos_file_fp_lookup_pc34(name);
+    expected = dm2_v1_dos_startup_expected(name, french);
     if (!expected) {
         return 0;
     }
@@ -201,7 +225,7 @@ static int dm2_v1_dos_startup_read_verified(const char *root,
         dm2_v1_dos_sha256_fast_init(&sha);
         dm2_v1_dos_sha256_fast_update(&sha, bytes, byte_count);
         dm2_v1_dos_sha256_fast_final(&sha, digest);
-        if (!dm2_v1_dos_file_fp_matches_pc34(name, byte_count, digest)) {
+        if (memcmp(expected->sha256, digest, sizeof(digest)) != 0) {
             free(bytes);
             return 0;
         }
@@ -251,13 +275,13 @@ static int dm2_v1_dos_startup_read_verified(const char *root,
         }
         dm2_v1_dos_sha256_fast_final(&sha, digest);
     }
-    if (!dm2_v1_dos_file_fp_matches_pc34(name, total, digest)) return 0;
+    if (memcmp(expected->sha256, digest, sizeof(digest)) != 0) return 0;
     if (out_size) *out_size = total;
     return 1;
 }
 
 static int dm2_v1_dos_startup_load_verified_member(
-    const char *install_root, const char *name, uint8_t **out_bytes,
+    const char *install_root, const char *name, int french, uint8_t **out_bytes,
     size_t *out_byte_count);
 
 static int dm2_v1_dos_startup_contains(const uint8_t *bytes, size_t size,
@@ -278,8 +302,8 @@ static int dm2_v1_dos_startup_contains(const uint8_t *bytes, size_t size,
     return 0;
 }
 
-int dm2_v1_dos_startup_media_probe(
-    const char *install_root, DM2_V1_DosStartupMediaReceipt *out)
+int dm2_v1_dos_startup_media_probe_edition(
+    const char *install_root, int french, DM2_V1_DosStartupMediaReceipt *out)
 {
     uint8_t batch[128] = {0};
     uint8_t ibmiop[128] = {0};
@@ -294,35 +318,36 @@ int dm2_v1_dos_startup_media_probe(
 
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
-    if (!install_root || !install_root[0]) return 0;
+    if (!install_root || !install_root[0] || (french != 0 && french != 1)) return 0;
+    out->french_dos = french;
 
     out->batch_dispatches_ibmiop =
-        dm2_v1_dos_startup_read_verified(install_root, "dm2.bat", batch,
+        dm2_v1_dos_startup_read_verified(install_root, french, "dm2.bat", batch,
                                           sizeof(batch), &size) &&
-        size == 26u &&
+        size == (french ? 25u : 26u) &&
         dm2_v1_dos_startup_contains(batch, sizeof(batch), "IBMIOP SKULL.EXE", NULL);
     out->ibmiop_verified =
-        dm2_v1_dos_startup_read_verified(install_root, "ibmiop.exe", ibmiop,
+        dm2_v1_dos_startup_read_verified(install_root, french, "ibmiop.exe", ibmiop,
                                           sizeof(ibmiop), &size) &&
-        size == 12626u && ibmiop[0] == 'M' && ibmiop[1] == 'Z';
+        size == (french ? 12627u : 12626u) && ibmiop[0] == 'M' && ibmiop[1] == 'Z';
     out->splash_verified =
-        dm2_v1_dos_startup_read_verified(install_root, "splash", splash,
+        dm2_v1_dos_startup_read_verified(install_root, french, "splash", splash,
                                           sizeof(splash), &size) &&
         size == 22179u && splash[0] == 'M' && splash[1] == 'Z';
     out->ftl_verified =
-        dm2_v1_dos_startup_read_verified(install_root, "ftl", ftl,
+        dm2_v1_dos_startup_read_verified(install_root, french, "ftl", ftl,
                                           sizeof(ftl), &size) &&
-        size == 404966u && ftl[0] == 'M' && ftl[1] == 'Z';
+        size == (french ? 495046u : 404966u) && ftl[0] == 'M' && ftl[1] == 'Z';
     out->intro_verified =
-        dm2_v1_dos_startup_read_verified(install_root, "intro", intro,
+        dm2_v1_dos_startup_read_verified(install_root, french, "intro", intro,
                                           sizeof(intro), &size) &&
-        size == 1743936u && intro[0] == 'M' && intro[1] == 'Z';
+        size == (french ? 1747588u : 1743936u) && intro[0] == 'M' && intro[1] == 'Z';
     out->end_verified =
-        dm2_v1_dos_startup_read_verified(install_root, "end", end,
+        dm2_v1_dos_startup_read_verified(install_root, french, "end", end,
                                           sizeof(end), &size) &&
-        size == 4648982u && end[0] == 'M' && end[1] == 'Z';
+        size == (french ? 5078746u : 4648982u) && end[0] == 'M' && end[1] == 'Z';
     out->intrplay_pcx_verified =
-        dm2_v1_dos_startup_read_verified(install_root, "intrplay.pcx", intrplay,
+        dm2_v1_dos_startup_read_verified(install_root, french, "intrplay.pcx", intrplay,
                                           sizeof(intrplay), &size) &&
         size == 14545u && intrplay[0] == 0x0au;
     /* Both programs put the retail MVE header after their DOS extender
@@ -344,7 +369,7 @@ int dm2_v1_dos_startup_media_probe(
             size_t movie_size = 0u;
             DM2_V1_MveStreamReceipt stream;
             if (!*valid[i] || !dm2_v1_dos_startup_load_verified_member(
-                                  install_root, names[i], &movie, &movie_size) ||
+                                  install_root, names[i], french, &movie, &movie_size) ||
                 !dm2_v1_mve_stream_parse(movie, movie_size, &stream) ||
                 !stream.valid || stream.mve_offset == 0u) {
                 *valid[i] = 0;
@@ -375,8 +400,14 @@ int dm2_v1_dos_startup_media_probe(
     return out->valid;
 }
 
+int dm2_v1_dos_startup_media_probe(
+    const char *install_root, DM2_V1_DosStartupMediaReceipt *out)
+{
+    return dm2_v1_dos_startup_media_probe_edition(install_root, 0, out);
+}
+
 static int dm2_v1_dos_startup_load_verified_member(
-    const char *install_root, const char *name, uint8_t **out_bytes,
+    const char *install_root, const char *name, int french, uint8_t **out_bytes,
     size_t *out_byte_count)
 {
     const dm2_v1_dos_file_fp_t *expected;
@@ -391,7 +422,7 @@ static int dm2_v1_dos_startup_load_verified_member(
     if (out_byte_count) *out_byte_count = 0u;
     if (!out_bytes || !out_byte_count || !install_root || !install_root[0] ||
         !name || !name[0] ||
-        !(expected = dm2_v1_dos_file_fp_lookup_pc34(name))) {
+        !(expected = dm2_v1_dos_startup_expected(name, french))) {
         return 0;
     }
     if (dm2_v1_media_path_is_zip(install_root)) {
@@ -404,7 +435,7 @@ static int dm2_v1_dos_startup_load_verified_member(
         dm2_v1_dos_sha256_fast_init(&sha);
         dm2_v1_dos_sha256_fast_update(&sha, bytes, read_total);
         dm2_v1_dos_sha256_fast_final(&sha, digest);
-        if (!dm2_v1_dos_file_fp_matches_pc34(name, read_total, digest)) {
+        if (memcmp(expected->sha256, digest, sizeof(digest)) != 0) {
             goto reject;
         }
         *out_bytes = bytes;
@@ -438,8 +469,7 @@ static int dm2_v1_dos_startup_load_verified_member(
     dm2_v1_dos_sha256_fast_init(&sha);
     dm2_v1_dos_sha256_fast_update(&sha, bytes, expected->size_bytes);
     dm2_v1_dos_sha256_fast_final(&sha, digest);
-    if (!dm2_v1_dos_file_fp_matches_pc34(name, expected->size_bytes,
-                                           digest)) {
+    if (memcmp(expected->sha256, digest, sizeof(digest)) != 0) {
         goto reject;
     }
     *out_bytes = bytes;
@@ -465,6 +495,6 @@ int dm2_v1_dos_startup_media_load_intro_verified(
         !receipt->intro_verified || !receipt->intro_has_interplay_mve ||
         receipt->intro_mve_header_offset == 0u)
         return 0;
-    return dm2_v1_dos_startup_load_verified_member(install_root, "intro",
+    return dm2_v1_dos_startup_load_verified_member(install_root, "intro", receipt->french_dos,
                                                     out_bytes, out_byte_count);
 }

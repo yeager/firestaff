@@ -6,19 +6,21 @@
 #include <stdint.h>
 
 /* Private PAL8 Interplay-MVE v3 video owner for the verified PC-DOS DM2
- * INTRO/END streams.  The three 320x200 pages are RAM only: the original
+ * INTRO/END streams.  The three indexed pages are RAM only: the original
  * movie bytes remain caller-owned and are never extracted or rewritten. */
 #define DM2_V1_MVE_VIDEO_WIDTH 320u
 #define DM2_V1_MVE_VIDEO_HEIGHT 200u
 #define DM2_V1_MVE_VIDEO_PIXELS (DM2_V1_MVE_VIDEO_WIDTH * DM2_V1_MVE_VIDEO_HEIGHT)
+#define DM2_V1_MVE_VIDEO_MAX_PIXELS (432u * 320u)
 
 typedef struct {
-    uint8_t second_last[DM2_V1_MVE_VIDEO_PIXELS];
-    uint8_t last[DM2_V1_MVE_VIDEO_PIXELS];
-    uint8_t current[DM2_V1_MVE_VIDEO_PIXELS];
+    uint8_t second_last[DM2_V1_MVE_VIDEO_MAX_PIXELS];
+    uint8_t last[DM2_V1_MVE_VIDEO_MAX_PIXELS];
+    uint8_t current[DM2_V1_MVE_VIDEO_MAX_PIXELS];
     /* MVE palette opcodes contain VGA DAC RGB6 values.  M11's indexed
      * presenter is the sole RGB6 -> RGB8 conversion boundary. */
     uint8_t palette_rgb[256u * 3u];
+    uint16_t width, height;
     uint32_t decoded_presentations;
     int initialized;
 } DM2_V1_MveVideo;

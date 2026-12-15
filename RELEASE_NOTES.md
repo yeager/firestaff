@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- 2026-12-15: Authenticate the French DOS DM2 startup media and play its
+  IBMIOP intro at the source frame rate. Decode its native 432x320 video
+  grid and preserve held END frames. Original-media tests passed for
+  English and French DOS; physical audio and display remain unverified.
+
 - DM2 French DOS: Enter on the title screen starts New Game through the original menu event.
 
 - `DM1 campaign tests`: Verify the normal-resource Iron/Solid prefix through

@@ -2840,7 +2840,8 @@ static int m11_dm2_bind_dos_intro(M11_GameViewState *state)
     uint64_t now_us;
 
     if (!state || !(profile = (DM2_V1_BootProfile *)state->dm2BootProfile) ||
-        profile->platform != DM2_PLATFORM_PC_EN) {
+        (profile->platform != DM2_PLATFORM_PC_EN &&
+         profile->platform != DM2_PLATFORM_PC_FR)) {
         return 1;
     }
     if (!dm2_v1_boot_dos_intro_mve_readonly(profile, &bytes, &byte_count)) {

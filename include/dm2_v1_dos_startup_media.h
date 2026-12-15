@@ -11,6 +11,7 @@
  * extracts archive members or writes decoded movie data. */
 typedef struct {
     int valid;
+    int french_dos;
     int complete;
     int batch_dispatches_ibmiop;
     int ibmiop_verified;
@@ -30,6 +31,9 @@ typedef struct {
  * English manifest.  A missing, renamed or byte-different member yields an
  * invalid receipt.  The caller retains ownership of the directory and no
  * game bytes survive this call. */
+int dm2_v1_dos_startup_media_probe_edition(
+    const char *install_root, int french, DM2_V1_DosStartupMediaReceipt *out);
+
 int dm2_v1_dos_startup_media_probe(
     const char *install_root, DM2_V1_DosStartupMediaReceipt *out);
 

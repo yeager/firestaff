@@ -30,6 +30,7 @@ typedef struct {
     DM2_V1_MvePresentationIterator presentation_iterator;
     DM2_V1_MveAudioIterator audio_iterator;
     DM2_V1_MveVideo video;
+    uint8_t display_pixels[320u * 200u];
     DM2_V1_MvePcm source_pcm;
     uint64_t clock_time_us;
     uint64_t presentation_interval_us;

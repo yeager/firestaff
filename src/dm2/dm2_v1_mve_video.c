@@ -41,14 +41,14 @@ static int mve_get64(DM2_MveReader *r, uint64_t *out)
 
 static void mve_put(DM2_V1_MveVideo *v, unsigned x, unsigned y, uint8_t p)
 {
-    v->current[y * DM2_V1_MVE_VIDEO_WIDTH + x] = p;
+    v->current[y * v->width + x] = p;
 }
 
 static void mve_fill(DM2_V1_MveVideo *v, unsigned bx, unsigned by, uint8_t p)
 {
     unsigned y;
     for (y = 0u; y < 8u; ++y)
-        memset(v->current + (by + y) * DM2_V1_MVE_VIDEO_WIDTH + bx, p, 8u);
+        memset(v->current + (by + y) * v->width + bx, p, 8u);
 }
 
 static int mve_copy(DM2_V1_MveVideo *v, const uint8_t *source,
@@ -58,15 +58,15 @@ static int mve_copy(DM2_V1_MveVideo *v, const uint8_t *source,
     int y = (int)by + dy;
     unsigned row;
     /* Interplay's 8-bit copy helper wraps X once and carries into Y. */
-    if (x < 0) { x += (int)DM2_V1_MVE_VIDEO_WIDTH; --y; }
-    else if (x >= (int)DM2_V1_MVE_VIDEO_WIDTH) {
-        x -= (int)DM2_V1_MVE_VIDEO_WIDTH; ++y;
+    if (x < 0) { x += (int)v->width; --y; }
+    else if (x >= (int)v->width) {
+        x -= (int)v->width; ++y;
     }
-    if (!source || x < 0 || x + 8 > (int)DM2_V1_MVE_VIDEO_WIDTH || y < 0 ||
-        y + 8 > (int)DM2_V1_MVE_VIDEO_HEIGHT) return 0;
+    if (!source || x < 0 || x + 8 > (int)v->width || y < 0 ||
+        y + 8 > (int)v->height) return 0;
     for (row = 0u; row < 8u; ++row)
-        memmove(v->current + (by + row) * DM2_V1_MVE_VIDEO_WIDTH + bx,
-                source + ((unsigned)y + row) * DM2_V1_MVE_VIDEO_WIDTH + (unsigned)x,
+        memmove(v->current + (by + row) * v->width + bx,
+                source + ((unsigned)y + row) * v->width + (unsigned)x,
                 8u);
     return 1;
 }
@@ -178,14 +178,17 @@ int dm2_v1_mve_video_decode_presentation(DM2_V1_MveVideo *v,const DM2_V1_MvePres
     /* n<size is tested before n-size: both operands promote to size_t, so a
      * short buffer would otherwise wrap the subtraction to a huge value and
      * let the offset check pass, giving an out-of-bounds read below. */
-    if(!v||!p||!bytes||!v->initialized||!p->valid||p->code_map_size!=500u||p->video_version!=3u||p->video_data_size<14u||n<p->code_map_size||p->code_map_offset>n-p->code_map_size||n<p->video_data_size||p->video_data_offset>n-p->video_data_size)return 0;
+    if(!v||!p||!bytes||!v->initialized||!p->valid||(p->code_map_size!=500u&&p->code_map_size!=1080u)||p->video_version!=3u||p->video_data_size<14u||n<p->code_map_size||p->code_map_offset>n-p->code_map_size||n<p->video_data_size||p->video_data_offset>n-p->video_data_size)return 0;
     if(p->palette_size){uint16_t start,count;size_t i;if(p->palette_size<4u||n<p->palette_size||p->palette_offset>n-p->palette_size)return 0;start=(uint16_t)(bytes[p->palette_offset]|((uint16_t)bytes[p->palette_offset+1u]<<8u));count=(uint16_t)(bytes[p->palette_offset+2u]|((uint16_t)bytes[p->palette_offset+3u]<<8u));if((size_t)count*3u+4u!=p->palette_size||(unsigned)start+(unsigned)count>256u)return 0;for(i=0u;i<count*3u;++i){uint8_t q=bytes[p->palette_offset+4u+i];if(q>63u)return 0;v->palette_rgb[(size_t)start*3u+i]=q;}}
     gridx=(uint16_t)(bytes[p->video_data_offset+8u]|((uint16_t)bytes[p->video_data_offset+9u]<<8u));gridy=(uint16_t)(bytes[p->video_data_offset+10u]|((uint16_t)bytes[p->video_data_offset+11u]<<8u));
-    if(gridx!=40u||gridy!=25u)return 0;
+    if(!((gridx==40u&&gridy==25u&&p->code_map_size==500u) ||
+         (gridx==54u&&gridy==40u&&p->code_map_size==1080u)))return 0;
+    if(v->decoded_presentations && (v->width!=gridx*8u||v->height!=gridy*8u))return 0;
+    v->width=(uint16_t)(gridx*8u);v->height=(uint16_t)(gridy*8u);
     r.data=bytes+p->video_data_offset+14u;r.size=p->video_data_size-14u;r.at=0u;
-    for(block=0u;block<1000u;++block){uint8_t m=bytes[p->code_map_offset+block/2u];opcode=(block&1u)?(m>>4u):(m&15u);x=(block%40u)*8u;y=(block/40u)*8u;if(!mve_decode_block(v,&r,opcode,x,y))return 0;}
+    for(block=0u;block<(unsigned)gridx*gridy;++block){uint8_t m=bytes[p->code_map_offset+block/2u];opcode=(block&1u)?(m>>4u):(m&15u);x=(block%gridx)*8u;y=(block/gridx)*8u;if(!mve_decode_block(v,&r,opcode,x,y))return 0;}
     while(r.at!=r.size) if(r.data[r.at++]!=0u)return 0;
-    memcpy(v->second_last,v->last,DM2_V1_MVE_VIDEO_PIXELS);memcpy(v->last,v->current,DM2_V1_MVE_VIDEO_PIXELS);++v->decoded_presentations;return 1;
+    memcpy(v->second_last,v->last,(size_t)v->width*v->height);memcpy(v->last,v->current,(size_t)v->width*v->height);++v->decoded_presentations;return 1;
 }
 
 const uint8_t *dm2_v1_mve_video_pixels(const DM2_V1_MveVideo *video){return video&&video->initialized?video->current:NULL;}

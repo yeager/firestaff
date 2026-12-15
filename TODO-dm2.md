@@ -1,4 +1,4 @@
-2026-12-15 French DOS startup: title Enter now follows the authenticated New Game event. The French INTRO and END executables differ from the English manifest. Verify their source media and playback independently before enabling the IBMIOP movie route for French DOS.
+2026-12-15 French DOS startup: the original French IBMIOP intro now plays through the M11 presenter using edition-specific authenticated media. The real-media tests cover 217 native intro frames and 600 END display ticks, including 12 holds. Physical display and audio and full gameplay parity remain unverified.
 
 2026-12-09 SKProject map-click event variants: the bounded
 `dm2_v1_skproject_click_magical_map_at` receipt now requires an explicit

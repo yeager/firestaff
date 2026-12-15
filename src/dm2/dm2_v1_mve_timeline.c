@@ -39,7 +39,7 @@ static int timeline_known_opcode(uint8_t opcode, uint8_t version, uint16_t size)
     case 0x08u: return version == 0u && size >= 6u;
     case 0x09u: case 0x0au: return version == 0u && size == 6u;
     case 0x0cu: return version == 0u && size == 766u;
-    case 0x0fu: return version == 0u && size == 500u;
+    case 0x0fu: return version == 0u && (size == 500u || size == 1080u);
     case 0x11u: return version == 3u && size > 0u;
     case 0x13u: return version == 0u && size == 132u;
     default: return 0;

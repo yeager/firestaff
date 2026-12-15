@@ -202,7 +202,10 @@ static int dos_french_title_enter(const char *archive)
     ok = view.dm2BootProfile &&
         ((DM2_V1_BootProfile *)view.dm2BootProfile)->platform ==
             DM2_PLATFORM_PC_FR &&
-        !view.dm2DosMveIntroActive && !view.dm2DosMveIntroRejected &&
+        ((DM2_V1_BootProfile *)view.dm2BootProfile)->dos_startup_media_verified &&
+        ((DM2_V1_BootProfile *)view.dm2BootProfile)->dos_startup_media.french_dos &&
+        view.dm2DosMveIntroComplete && !view.dm2DosMveIntroActive &&
+        !view.dm2DosMveIntroRejected &&
         view.dm2State.startup_menu_active;
     if (ok) {
         M11_GameInputResult result;
@@ -217,6 +220,16 @@ static int dos_french_title_enter(const char *archive)
                         result, view.dm2State.startup_menu_active,
                         view.dm2State.level_loaded, view.dm2StartupSaveSelectActive);
     } else {
+        if (view.dm2BootProfile) {
+            const DM2_V1_DosStartupMediaReceipt *r =
+                &((DM2_V1_BootProfile *)view.dm2BootProfile)->dos_startup_media;
+            fprintf(stderr, "French receipt valid%d complete%d batch%d iop%d splash%d ftl%d "
+                "intro%d end%d pcx%d mve%d/%d offsets%u/%u\n", r->valid, r->complete,
+                r->batch_dispatches_ibmiop, r->ibmiop_verified, r->splash_verified,
+                r->ftl_verified, r->intro_verified, r->end_verified,
+                r->intrplay_pcx_verified, r->intro_has_interplay_mve,
+                r->end_has_interplay_mve, r->intro_mve_header_offset, r->end_mve_header_offset);
+        }
         fprintf(stderr, "French boot profile=%d intro=%d active=%d rejected=%d menu=%d\n",
                 view.dm2BootProfile ? (int)((DM2_V1_BootProfile *)view.dm2BootProfile)->platform : -1,
                 view.dm2DosMveIntroComplete, view.dm2DosMveIntroActive, view.dm2DosMveIntroRejected,

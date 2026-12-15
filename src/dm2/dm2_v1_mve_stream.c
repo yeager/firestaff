@@ -54,7 +54,7 @@ static int mve_iterator_validate_opcode(uint8_t opcode, uint8_t version,
     case 0x09u: return version == 0u && size == 6u;
     case 0x0au: return version == 0u && size == 6u;
     case 0x0cu: return version == 0u && size == 766u;
-    case 0x0fu: return version == 0u && size == 500u;
+    case 0x0fu: return version == 0u && (size == 500u || size == 1080u);
     case 0x11u: return version == 3u && size > 0u;
     case 0x13u: return version == 0u && size == 132u;
     default: return 0;
@@ -144,9 +144,10 @@ int dm2_v1_mve_presentation_iterator_next(
                 break;
             case 0x05u:
                 if (iterator->width != 0u || iterator->height != 0u ||
-                    mve_le16(data) != 40u || mve_le16(data + 2u) != 25u) return -1;
-                iterator->width = 320u;
-                iterator->height = 200u;
+                    !((mve_le16(data) == 40u && mve_le16(data + 2u) == 25u) ||
+                      (mve_le16(data) == 54u && mve_le16(data + 2u) == 40u))) return -1;
+                iterator->width = (uint16_t)(mve_le16(data) * 8u);
+                iterator->height = (uint16_t)(mve_le16(data + 2u) * 8u);
                 break;
             case 0x03u: {
                 const uint16_t flags = mve_le16(data + 2u);
@@ -193,9 +194,17 @@ int dm2_v1_mve_presentation_iterator_next(
                 presentation.audio_size = size;
                 break;
             case 0x07u:
-                if (!have_map || !have_video || !have_transport13 ||
-                    iterator->timer_rate_us == 0u || iterator->width != 320u ||
-                    iterator->height != 200u) return -1;
+                if (iterator->timer_rate_us == 0u) return -1;
+                if (!have_map && !have_video && !have_transport13 &&
+                    !presentation.palette_size && iterator->presentation_count != 0u) {
+                    /* The French END stream holds the previous image while
+                     * continuing its audio and display clock. */
+                    /* No code map denotes a hold. */
+                } else if (!have_map || !have_video || !have_transport13 ||
+                    !((iterator->width == 320u && iterator->height == 200u &&
+                       presentation.code_map_size == 500u) ||
+                      (iterator->width == 432u && iterator->height == 320u &&
+                       presentation.code_map_size == 1080u))) return -1;
                 presentation.valid = 1;
                 presentation.audio_sample_rate = iterator->audio_sample_rate;
                 presentation.audio_flags = iterator->audio_flags;

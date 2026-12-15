@@ -3,7 +3,11 @@
   French retail executables contain the complete SKProject
   `SKULLWIN/v1d39bc.dat` keyboard table. The original-media M11 regression
   passed for French Enter and English mouse New Game and Resume. The French
-  DOS intro remains outside the authenticated English IBMIOP playback route.
+  DOS intro now uses an independently authenticated French IBMIOP manifest.
+  The French stream decodes at its native 432x320 size and is resampled to
+  the 320x200 presentation surface. Real-media tests verify all 217 intro
+  frames, 600 END display ticks with 12 holds, and native final-frame hashes.
+  The SDL dummy-driver M11 test passed through French intro and Enter.
 
 - 2026-12-15: Keep Macintosh credits input owned by Credits.MooV
   throughout idle ticks, until the movie ends or the user dismisses it.
