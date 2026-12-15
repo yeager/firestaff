@@ -64,6 +64,72 @@ static int sparse_same_cell_expiry(void){
  CHECK(f.c15[0].next==THING_NONE&&f.c15[1].next==THING_NONE&&f.rock[0].next==THING_ENDOFLIST&&
  !f.w.explosions.entries[0].reserved0&&!f.w.explosions.entries[1].reserved0);return 1;
 }
+static int returned_cage_expiry(void)
+{
+ struct DM1_Event_V1 source;
+ struct TimelineEvent_Compat event;
+ struct TickResult_Compat result={0};
+ struct F0267ThingMoveRequestPc34Compat move={0};
+ struct F0267ThingMoveResultPc34Compat receipt;
+ struct RngState_Compat rng;
+ int made,slot;
+ CHECK(setup(8,3)&&DM1_PC34_C24CreateFluxcage(&f.w,0,1,0,&made)&&made&&
+       find(&f.w,24,0,&slot,&source,&event));
+ move.thing=(unsigned short)event.aux2;
+ move.sourceMapIndex=move.destinationMapIndex=0;
+ move.sourceMapX=1;move.destinationMapX=2;
+ CHECK(F0267_MOVE_MoveThingOnLoadedChain_Compat(&f.w,&move,&receipt)&&receipt.moved);
+ move.sourceMapX=2;move.destinationMapX=1;
+ CHECK(F0267_MOVE_MoveThingOnLoadedChain_Compat(&f.w,&move,&receipt)&&receipt.moved);
+ CHECK(f.w.pc34MovedFluxcages[event.aux0].transportCount==2&&
+       f.w.pc34MovedFluxcages[event.aux0].floorMapX==1);
+ rng=f.w.masterRng;
+ CHECK(at(200)&&F0887_ORCH_DispatchTimelineEvents_Compat(&f.w,&result)==1&&
+       !f.w.pc34NativeTimelineFault&&!f.w.timeline.count);
+ CHECK(f.c15[0].next==THING_NONE&&f.raw15[0]==255&&f.raw15[1]==255&&
+       !f.w.explosions.entries[event.aux0].reserved0&&
+       !f.w.pc34MovedFluxcages[event.aux0].active&&
+       !memcmp(&rng,&f.w.masterRng,sizeof(rng))&&
+       F0884_ORCH_SourceInputBoundaryReady_Compat(&f.w));
+ return 1;
+}
+static int displaced_cage_expiry(void)
+{
+ struct DM1_Event_V1 source;
+ struct TimelineEvent_Compat event;
+ struct TickResult_Compat result={0};
+ struct F0267ThingMoveRequestPc34Compat move={0};
+ struct F0267ThingMoveResultPc34Compat receipt;
+ struct RngState_Compat rng;
+ int made,slot;
+ CHECK(setup(8,3)&&DM1_PC34_C24CreateFluxcage(&f.w,0,1,0,&made)&&made&&
+       find(&f.w,24,0,&slot,&source,&event));
+ move.thing=(unsigned short)event.aux2;
+ move.sourceMapIndex=move.destinationMapIndex=0;
+ move.sourceMapX=1;move.destinationMapX=2;
+ CHECK(F0267_MOVE_MoveThingOnLoadedChain_Compat(&f.w,&move,&receipt)&&receipt.moved);
+ /* The old square retains its rock, the new square retains the cage head.
+  * F0164 cannot find the moved cage at the old location. */
+ CHECK(F0511_DUNGEON_GetSquareFirstThing_Compat(&f.d,&f.t,0,2,0)==(unsigned short)event.aux2&&f.rock[0].next==THING_ENDOFLIST);
+ rng=f.w.masterRng;
+ CHECK(at(200)&&F0887_ORCH_DispatchTimelineEvents_Compat(&f.w,&result)==1&&
+       !f.w.pc34NativeTimelineFault&&!f.w.timeline.count);
+ CHECK(F0511_DUNGEON_GetSquareFirstThing_Compat(&f.d,&f.t,0,2,0)==(unsigned short)event.aux2&&f.rock[0].next==THING_ENDOFLIST&&
+       f.c15[0].next==THING_NONE&&f.raw15[0]==255&&f.raw15[1]==255&&
+       !f.w.explosions.entries[event.aux0].reserved0&&
+       !f.w.pc34MovedFluxcages[event.aux0].active&&
+       !memcmp(&rng,&f.w.masterRng,sizeof(rng))&&
+       F0884_ORCH_SourceInputBoundaryReady_Compat(&f.w));
+ /* F0166 can reuse the freed C15 even while the old destination still
+  * points at it. This alias is the source BUG0_23 consequence. */
+ CHECK(DM1_PC34_C24CreateFluxcage(&f.w,0,0,0,&made)&&made);
+ CHECK(f.c15[0].next==THING_ENDOFLIST&&f.c15[0].type==50&&
+       F0511_DUNGEON_GetSquareFirstThing_Compat(&f.d,&f.t,0,2,0)==
+           (unsigned short)event.aux2&&
+       F0511_DUNGEON_GetSquareFirstThing_Compat(&f.d,&f.t,0,0,0)==
+           (unsigned short)event.aux2);
+ return 1;
+}
 static int limits_invalid(void){
  struct RngState_Compat rng;static struct TimelineQueue_Compat q;unsigned char raw[sizeof(f.raw15)];int made;
  CHECK(setup(8,2));rng=f.w.masterRng;
@@ -292,7 +358,7 @@ int main(void){
  if(!raw_identity_differs_from_host())return 1;
  for(int side=0;side<4;side++)for(int others=0;others<=3;others++)
   if(!chaos_cardinal_reaction(side,others))return 1;
- if(!sparse_same_cell_expiry()||!limits_invalid()||!game_won_consumption(0)||!game_won_consumption(1)||
+ if(!sparse_same_cell_expiry()||!returned_cage_expiry()||!displaced_cage_expiry()||!limits_invalid()||!game_won_consumption(0)||!game_won_consumption(1)||
  !actual_m11_pointer_firestaff()||!actual_m11_action(0,0)||!actual_m11_action(1,0)||!actual_m11_action(1,1))return 1;
  puts("PASS native fresh C24/source expiry/GameWon receipts/actual M11 F0407");return 0;
 }

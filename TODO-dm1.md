@@ -7075,15 +7075,13 @@ actual transport provenance through subsequent native ownership checks and
 hashing. A temporary exception for only the current move is insufficient.
 Do not authenticate an arbitrary C15 merely by finding it elsewhere.
 
-Pending transport admission is not complete expiry parity.
-With GameWon false, `F0261:1906–1916` tries to unlink at the old square, then
-marks C15.Next=FFFF
-even when that unlink did not remove the moved record. Represent and verify
-the resulting historical floor links, orphaning and allocator reuse before
-claiming this source case. A sticky native fault at an unsupported expiry
-must be reported as a gap; relocating C24 or silently consuming it is not a
-source-faithful substitute. This behavior already exists in ReDMCSB and is
-not a missing ReDMCSB function.
+With GameWon false, the C24 expiry path now preserves the stale-location
+search and resulting destination link when the original square has a valid
+nonempty chain. A focused control checks freed C15 slot reuse through that
+link. An empty original square remains a separate BUG0_01 invalid-index case
+and is fail-closed. Native save/export and full gameplay after alias reuse
+remain unverified. Repositioning C24 or silently consuming it would hide the
+original behavior.
 
 GameWon is a separate source branch: it consumes C24 without unlinking or
 freeing the field. That case, including a previously moved field, now has an

@@ -1,3 +1,14 @@
+## Native Fluxcage expiry after transport
+
+The PC34 C24 path now follows ReDMCSB TIMELINE.C F0261 and DUNGEON.C
+F0164 when a previously transported cage expires. A cage back at its
+original square is unlinked normally. When the old square has a valid
+nonempty chain without the cage, the original search leaves the destination
+link in place and frees the C15 record. The focused native control checks
+the resulting stale link and subsequent slot reuse. The separate GameWon
+path remains unchanged. Empty original squares encounter the source's
+BUG0_01 invalid-index behavior and remain fail-closed.
+
 ## PC34 Entrance screen pixel match (2026-12-14)
 
 A fresh Release-mode-independent local app build from commit `4c52d6536`

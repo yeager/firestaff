@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- `DM1 Fluxcage`: Preserve the original stale-location expiry behavior
+  for transported cages with a valid original square chain. The empty
+  original-square case remains unverified.
+
 - `DM2 Macintosh`: Keep credits dismissal available while Credits.MooV plays.
 
 - `DM2 startup`: Apply the source image palette to packed startup screens.

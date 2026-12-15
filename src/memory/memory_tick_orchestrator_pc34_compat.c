@@ -8987,6 +8987,34 @@ static int orch_fluxcage_proof_matches_pc34(
 static int orch_moved_fluxcage_proof_matches_pc34(const struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* event)
 { return orch_fluxcage_proof_matches_pc34(world,event,0); }
+/* F0164 searches the original square for the C24 Thing. With BUG0_23
+ * the Thing has moved, so the search reaches the end and F0164 sets only
+ * the target's Next to ENDOFLIST. F0261 immediately sets it to NONE.
+ * An empty original square is the separate BUG0_01 invalid-index case;
+ * do not access an invented list for that case. */
+static int orch_c24_stale_square_searchable_pc34(
+    const struct GameWorld_Compat* world,
+    const struct TimelineEvent_Compat* event, unsigned short target)
+{
+    unsigned short cursor;
+    int steps = 0;
+    if (!world || !world->dungeon || !world->things || !event) return 0;
+    cursor = F0511_DUNGEON_GetSquareFirstThing_Compat(
+        world->dungeon, world->things, event->mapIndex, event->mapX, event->mapY);
+    if (cursor == THING_NONE || cursor == THING_ENDOFLIST) return 0;
+    while (cursor != THING_NONE && cursor != THING_ENDOFLIST) {
+        const unsigned char* raw;
+        unsigned short next;
+        if (++steps > (1 << 14) || (cursor & 0x3fffu) == (target & 0x3fffu))
+            return 0;
+        raw = dm1_v1_dungeon_get_thing_data_pc34(world->things, cursor);
+        next = F0512_DUNGEON_GetThingNext_Compat(world->things, cursor);
+        if (!raw || r_u16(raw) != next) return 0;
+        cursor = next;
+    }
+    return 1;
+}
+
 static int orch_consumed_fluxcage_proof_matches_pc34(const struct GameWorld_Compat* world,
     const struct TimelineEvent_Compat* event)
 { return orch_fluxcage_proof_matches_pc34(world,event,1); }
@@ -24603,15 +24631,22 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
             if (peek.kind == TIMELINE_EVENT_PROJECTILE_MOVE &&
                 (!context || !context->projectileSourceProfileBound ||
                  context->projectileSourceProfile != DM1_F0216_SOURCE_PC34)) break;
-            if (!world->gameWon && source.type == DM1_EVENT_REMOVE_FLUXCAGE && peek.aux0 >= 0 &&
-                peek.aux0 < EXPLOSION_LIST_CAPACITY && world->pc34MovedFluxcages[peek.aux0].active) {
-                /* TODO BUG0_23 expiry: original attempts unlink at stale
-                 * B.Location then marks C15 free in its new chain, causing
-                 * orphan/cloning corruption (TIMELINE.C:1444,1906-1916).
-                 * Do not claim that corrupted graph is representable here:
-                 * terminal unsupported transition BEFORE F0239/F0736. */
-                world->pc34NativeTimelineFault = 1;
-                return -1;
+            if (!world->gameWon && source.type == DM1_EVENT_REMOVE_FLUXCAGE &&
+                peek.aux0 >= 0 && peek.aux0 < EXPLOSION_LIST_CAPACITY &&
+                world->pc34MovedFluxcages[peek.aux0].active) {
+                const struct DM1MovedFluxcageTransportPc34_Compat* moved =
+                    &world->pc34MovedFluxcages[peek.aux0];
+                /* F0261 still searches B.Location after transport. Its
+                 * no-match path writes the moved C15.Next, leaving the new
+                 * square's historical dangling head or link intact. */
+                if ((moved->floorMapIndex != peek.mapIndex ||
+                     moved->floorMapX != peek.mapX ||
+                     moved->floorMapY != peek.mapY) &&
+                    !orch_c24_stale_square_searchable_pc34(
+                        world, &peek, moved->floorThing)) {
+                    world->pc34NativeTimelineFault = 1;
+                    return -1;
+                }
             }
             /* Validate before F0239 frees the exact owner. Canonical hide
              * cannot be silently discarded through a full emission ledger. */
@@ -25303,10 +25338,21 @@ int F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
                         handlerSucceeded=orch_fluxcage_proof_matches_pc34(world,&ev,1);
                     }
                 } else {
-                    handlerSucceeded=orch_unlink_thing_from_square_compat(world,ev.mapIndex,
-                        ev.mapX,ev.mapY,initialC24.floorThing) &&
+                    const int displaced = initialC24.floorMapIndex != ev.mapIndex ||
+                        initialC24.floorMapX != ev.mapX || initialC24.floorMapY != ev.mapY;
+                    /* ReDMCSB TIMELINE.C F0261:1906-1916 and DUNGEON.C
+                     * F0164:1909-1932 retain the stale location. When the
+                     * search misses, no floor link is removed. */
+                    handlerSucceeded=(displaced ?
+                        orch_c24_stale_square_searchable_pc34(
+                            world, &ev, initialC24.floorThing) :
+                        orch_unlink_thing_from_square_compat(world,ev.mapIndex,
+                            ev.mapX,ev.mapY,initialC24.floorThing)) &&
                         orch_set_next_thing_compat(world->things,initialC24.floorThing,THING_NONE) &&
                         F0824_EXPLOSION_Despawn_Compat(&world->explosions,ev.aux0);
+                    if (handlerSucceeded)
+                        memset(&world->pc34MovedFluxcages[ev.aux0], 0,
+                               sizeof(world->pc34MovedFluxcages[ev.aux0]));
                 }
                 if(!handlerSucceeded)world->pc34NativeTimelineFault=1;
                 break;
