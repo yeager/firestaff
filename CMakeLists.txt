@@ -4459,16 +4459,27 @@ if(BUILD_TESTING)
         # one M12 menu runtime route and one direct input/runtime probe.
         TIMEOUT 300
     )
+    add_executable(test_dm2_v1_mac_menu_source_rgb
+        tests/test_dm2_v1_mac_menu_source_rgb.c)
+    target_link_libraries(test_dm2_v1_mac_menu_source_rgb PRIVATE
+        firestaff_dm2 firestaff_m10)
+    target_include_directories(test_dm2_v1_mac_menu_source_rgb PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    if(NOT MSVC)
+        target_compile_options(test_dm2_v1_mac_menu_source_rgb PRIVATE
+            -Wall -Wextra -Werror)
+    endif()
     add_test(
         NAME dm2_v1_mac_native_cli_boot
         COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dm2_v1_mac_native_cli_boot.sh"
             "$<TARGET_FILE:firestaff>"
+            "$<TARGET_FILE:test_dm2_v1_mac_menu_source_rgb>"
     )
     set_tests_properties(dm2_v1_mac_native_cli_boot PROPERTIES
         SKIP_RETURN_CODE 77
         LABELS "tier2;dm2;macintosh;startup;cli;real-media;native;skip-safe"
         ENVIRONMENT "FIRESTAFF_DM2_MAC_ARCHIVE=${FIRESTAFF_DM2_MAC_RETAIL_ARCHIVE};FIRESTAFF_DM2_FMTOWNS_ARCHIVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/dm2/Dungeon-Master-II-Skullkeep_FM-Towns_JA.zip;FIRESTAFF_DM2_DATA_ROOT=${FIRESTAFF_WORKSPACE_DATA_DIR};FIRESTAFF_DATA=${FIRESTAFF_WORKSPACE_DATA_DIR}"
-        TIMEOUT 240
+        TIMEOUT 420
     )
     add_test(
         NAME dm2_v1_mac_open_game_real_media

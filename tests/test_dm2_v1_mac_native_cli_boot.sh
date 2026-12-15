@@ -3,6 +3,7 @@ set -eu
 . "$(dirname "$0")/lib/portable_sha256.sh"
 
 app=${1:?usage: test_dm2_v1_mac_native_cli_boot.sh <firestaff>}
+source_rgb=${2:-}
 data_root=${FIRESTAFF_DM2_DATA_ROOT:-"$HOME/.firestaff/data"}
 test_scratch=${FIRESTAFF_TEST_SCRATCH:-"$PWD/.codex-scratch"}
 
@@ -79,6 +80,47 @@ cleanup_menu_data() {
 trap cleanup_menu_data EXIT
 
 archive_hash_before=$(firestaff_sha256_file "$archive")
+
+# Compare the actual presented SKULL screen to the source image's local
+# palette mapping. A nonblack check cannot detect a scrambled 4-bit palette.
+if [ -n "$source_rgb" ]; then
+    expected=$("$source_rgb" "$archive")
+    capture="$menu_data_root/startup-capture"
+    mkdir -p "$capture"
+    FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR="$capture" \
+        SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
+        --presentation-mode v1 --width 320 --height 200 \
+        --game dm2 --platform mac --data-dir "$archive" \
+        --boot-probe --boot-probe-frames 5000 --duration 0 > /dev/null 2>&1
+    python3 - "$capture" "$expected" <<'PYRGB'
+from pathlib import Path
+import struct
+import sys
+
+frames = list(Path(sys.argv[1]).glob("*.bmp"))
+if len(frames) != 1:
+    raise SystemExit("FAIL: expected one Macintosh SKULL presentation")
+data = frames[0].read_bytes()
+if len(data) < 54 or data[:2] != b"BM":
+    raise SystemExit("FAIL: invalid Macintosh SKULL bitmap")
+offset = struct.unpack_from("<I", data, 10)[0]
+width, height = struct.unpack_from("<Ii", data, 18)
+bits = struct.unpack_from("<H", data, 28)[0]
+stride = ((width * bits + 31) // 32) * 4
+if (width, abs(height), bits) != (320, 200, 24) or offset + stride * abs(height) > len(data):
+    raise SystemExit("FAIL: invalid Macintosh SKULL bitmap geometry")
+digest = 14695981039346656037
+for y in range(abs(height)):
+    row = abs(height) - 1 - y if height > 0 else y
+    for x in range(width):
+        pixel = offset + row * stride + x * 3
+        for channel in data[pixel:pixel + 3][::-1]:
+            digest = ((digest ^ channel) * 1099511628211) & ((1 << 64) - 1)
+if f"{digest:016x}" != sys.argv[2]:
+    raise SystemExit(f"FAIL: Macintosh SKULL palette/pixels differ: {digest:016x} != {sys.argv[2]}")
+print(f"PASS: Macintosh SKULL source RGB digest={digest:016x}")
+PYRGB
+fi
 
 if [ "$(uname -s)" = Darwin ]; then
     # An explicit Macintosh direct launch must retain its authenticated
@@ -316,8 +358,16 @@ for arrow, (x0, y0) in enumerate(arrow_rects):
 print("PASS: scaled M12 Macintosh launch turns and moves twice in authentic runtime")
 PY
 
-# The same original-media route must be chosen by a plain `--game dm2` on a
-# macOS host, even when the shared root also contains a complete DOS install.
+# AUTO uses the host's platform priority when both originals are installed.
+# macOS prefers Macintosh, while other desktop hosts prefer PC.
+auto_expected_md5=5cab25f6b975957eae4a203174e7f2a6
+auto_expected_archive=$auto_data_archive
+auto_expected_platform=4
+if [ "$(uname -s)" != Darwin ] && [ -f "$dos_archive" ]; then
+    auto_expected_md5=25247ede4dabb6a71e5dabdfbcd5907d
+    auto_expected_archive="$menu_data_root/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
+    auto_expected_platform=0
+fi
 auto_root_output=$(FIRESTAFF_DATA="$menu_data_root" \
     FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$runtime_probe" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
@@ -327,10 +377,10 @@ auto_root_output=$(FIRESTAFF_DATA="$menu_data_root" \
     --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 \
     --duration 0 2>&1) || { printf '%s\n' "$auto_root_output" >&2; exit 1; }
 case "$auto_root_output" in
-    *'assetMd5=5cab25f6b975957eae4a203174e7f2a6'*"dataDir=$auto_data_archive"*'phase=dm2-runtime'*'levelLoaded=1'*'party=1,7,0'*'dm2RealAssets=1'*'dm2NoCoreFallbacks=1'*'dm2FallbackDraws=0'*) ;;
+    *"assetMd5=$auto_expected_md5"*"dataDir=$auto_expected_archive"*'phase=dm2-runtime'*'levelLoaded=1'*'party=1,7,0'*'dm2RealAssets=1'*'dm2NoCoreFallbacks=1'*'dm2FallbackDraws=0'*) ;;
     *) printf '%s\n' "$auto_root_output" >&2; exit 1 ;;
 esac
-python3 - "$runtime_probe" <<'PY'
+python3 - "$runtime_probe" "$auto_expected_platform" <<'PY'
 import json
 import sys
 
@@ -340,11 +390,11 @@ with open(sys.argv[1], encoding="utf-8") as probe_file:
 # DM2_PLATFORM_MAC_EN is enum value 4 in include/dm2_v1_boot.h.  The
 # graphics hash is shared by multiple releases, so it cannot identify Mac.
 actual_platform = probe.get("dm2Startup", {}).get("platform")
-if actual_platform != 4:
+expected_platform = int(sys.argv[2])
+if actual_platform != expected_platform:
     raise SystemExit(
-        f"FAIL: DM2 AUTO selected platform {actual_platform}, expected "
-        "DM2_PLATFORM_MAC_EN (4)")
-print("PASS: DM2 AUTO selected authenticated Macintosh platform (4)")
+        f"FAIL: DM2 AUTO selected platform {actual_platform}, expected {expected_platform}")
+print(f"PASS: DM2 AUTO selected authenticated platform ({actual_platform})")
 PY
 
 # On macOS, AUTO must still prefer FM Towns when Towns, Macintosh, and DOS
@@ -363,21 +413,24 @@ if [ -f "$towns_archive" ]; then
             "$towns_data_root/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"
     fi
 
-    towns_auto_output=$(FIRESTAFF_DATA="$towns_data_root" \
-        SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
-        --game dm2 --debug --boot-probe --boot-probe-frames 1 --duration 0 2>&1) || {
-        printf '%s\n' "$towns_auto_output" >&2
-        exit 1
-    }
-    case "$towns_auto_output" in
-        *'game=dm2 platform=FM Towns edition=fmtowns-ja'*'assetMd5=027ff3b8ddc2c4c4cdda7ada0b0bc46c'*) ;;
-        *)
-            printf '%s\n' 'FAIL: DM2 AUTO did not prefer authenticated FM Towns when Towns, Mac and DOS media were installed' \
-                "$towns_auto_output" >&2
+    if [ "$(uname -s)" = Darwin ]; then
+        towns_auto_output=$(FIRESTAFF_DATA="$towns_data_root" \
+            SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
+            --game dm2 --debug --boot-probe --boot-probe-frames 1 --duration 0 2>&1) || {
+            printf '%s\n' "$towns_auto_output" >&2
             exit 1
-            ;;
-    esac
-    echo 'PASS: macOS DM2 AUTO prefers authenticated FM Towns over Macintosh and DOS'
+        }
+        case "$towns_auto_output" in
+            *'game=dm2 platform=FM Towns edition=fmtowns-ja'*'assetMd5=027ff3b8ddc2c4c4cdda7ada0b0bc46c'*) ;;
+            *)
+                printf '%s\n' 'FAIL: DM2 AUTO did not prefer authenticated FM Towns when Towns, Mac and DOS media were installed' \
+                    "$towns_auto_output" >&2
+                exit 1
+                ;;
+        esac
+        echo 'PASS: macOS DM2 AUTO prefers authenticated FM Towns over Macintosh and DOS'
+
+    fi
 
     explicit_mac_output=$(FIRESTAFF_DATA="$towns_data_root" \
         SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \

@@ -506,6 +506,20 @@ int main(void)
         return 1;
     }
 
+    /* Credits.MooV has no static-picture countdown. Idle ticks must keep
+     * the credits input owner alive until movie EOF or an explicit cancel. */
+    for (int tick = 0; tick < 3; ++tick) {
+        if (M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_REDRAW ||
+            !state.dm2MacMovieActive ||
+            !state.dm2State.startup_credits_active ||
+            state.dm2MacMovieIndex != DM2_V1_MAC_MOVIE_CREDITS) {
+            fprintf(stderr, "Mac credits lost its input owner during idle ticks\n");
+            M11_GameView_Shutdown(&state);
+            M12_StartupMenu_Destroy(&menuState);
+            return 1;
+        }
+    }
+
     if (!check_credits_audio_cancel(&state, framebuffer)) {
         fprintf(stderr, "Mac credits audio cancellation did not isolate authentic film/SFX queues\n");
         M11_GameView_Shutdown(&state);
@@ -526,7 +540,9 @@ int main(void)
     }
     /* The authentic Mac input table closes credits on Return/Enter.  The
      * missing PC dismissal rectangle must not become a synthetic mouse hit. */
-    if (M11_GameView_HandleInput(&state, M12_MENU_INPUT_ACCEPT) ==
+    if (M11_GameView_AdvanceIdleTick(&state) != M11_GAME_INPUT_REDRAW ||
+        !state.dm2State.startup_credits_active ||
+        M11_GameView_HandleInput(&state, M12_MENU_INPUT_ACCEPT) ==
             M11_GAME_INPUT_IGNORED || state.dm2MacMovieActive ||
         state.dm2State.startup_credits_active) {
         fprintf(stderr, "Mac Credits.MooV did not close through Return/Enter\n");

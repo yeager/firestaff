@@ -39610,8 +39610,13 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                  * point at which M11 may return to its launcher. */
                 return M11_GAME_INPUT_RETURN_TO_MENU;
             }
-            if (state->dm2State.startup_credits_active) {
-                /* SKProject startend.cpp::DM2_SHOW_CREDITS decrements n once
+            if (state->dm2State.startup_credits_active &&
+                !(state->dm2MacMovieActive &&
+                  state->dm2MacMovieIndex == DM2_V1_MAC_MOVIE_CREDITS)) {
+                /* Macintosh Credits.MooV owns its duration and releases the
+                 * credits flag at movie EOF. The GDAT credits countdown is
+                 * reserved for the static source picture.
+                 * SKProject startend.cpp::DM2_SHOW_CREDITS decrements n once
                  * after each event-loop/SLEEP_SEVERAL_TIME(1) iteration. */
                 if (state->dm2State.startup_credits_remaining_ticks > 0) {
                     --state->dm2State.startup_credits_remaining_ticks;

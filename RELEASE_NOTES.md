@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM2 Macintosh`: Keep credits dismissal available while Credits.MooV plays.
+
 - `DM2 startup`: Apply the source image palette to packed startup screens.
   Preserve physical indices for raw screens and correct ownership of
   original fallback portrait images.

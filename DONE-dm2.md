@@ -1,3 +1,10 @@
+- 2026-12-15: Keep Macintosh credits input owned by Credits.MooV
+  throughout idle ticks, until the movie ends or the user dismisses it.
+  The original-media runtime regression passed for idle, Return, audio
+  cancellation and natural EOF. The Macintosh native CLI test now compares
+  the presented SKULL screen against the source RGB digest and checks the
+  host-specific AUTO platform priority. The complete Linux run passed.
+
 - 2026-12-15: Restore the image-local palette mapping for packed DM2
   startup screens. Raw 64000-byte screens and 8-bit images retain their
   physical indices. Original DOS, Macintosh and Amiga startup smoke runs
