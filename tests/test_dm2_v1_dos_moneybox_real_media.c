@@ -229,6 +229,7 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
     uint8_t *record;
     int changed = 0, ok = 0, stage = 0;
     int origin_x = -1, origin_y = -1;
+    int stair_map = -1, stair_x = -1, stair_y = -1;
     memset(&launch, 0, sizeof(launch));
     if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) || !launch.profile ||
         !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
@@ -252,13 +253,29 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
                 for (int y = 1; y < dungeon->level_heights[level] - 1 && !placed; ++y) {
                     int tile = dm2_v1_dungeon_get_tile_raw(dungeon, level, x, y);
                     uint16_t root;
-                    if (scout >= 2 && (!dm2_v1_sksave_map_owner_tile_record_link(
+                    if ((scout == 2 || scout == 3) && (!dm2_v1_sksave_map_owner_tile_record_link(
                             &source->map_owner, level, x, y, &root) ||
                             (scout == 2 ? root != 0xfffeu : root == 0xfffeu))) continue;
                     if (scout == 3 && (x + 1 >= dungeon->level_widths[level] ||
                         (dm2_v1_dungeon_get_tile_raw(dungeon, level, x + 1, y) >> 5) != 1 ||
                         !dm2_v1_sksave_map_owner_tile_record_link(&source->map_owner,
                             level, x + 1, y, &root) || root == 0xfffeu)) continue;
+                    if (scout == 4 || scout == 5) {
+                        if (!dm2_v1_sksave_map_owner_tile_record_link(
+                                &source->map_owner, level, x, y, &root) ||
+                            root != 0xfffeu) continue;
+                        for (int other = 0; other < dungeon->level_count; ++other) {
+                            int tx = x + dungeon->map_offset_x[level] - dungeon->map_offset_x[other];
+                            int ty = y + dungeon->map_offset_y[level] - dungeon->map_offset_y[other];
+                            if (dungeon->map_level_number[other] != dungeon->map_level_number[level] + 1 ||
+                                tx < 0 || ty < 0 || tx >= dungeon->level_widths[other] ||
+                                ty >= dungeon->level_heights[other] ||
+                                (dm2_v1_dungeon_get_tile_raw(dungeon, other, tx, ty) >> 5) != 1)
+                                continue;
+                            stair_map = other; stair_x = tx; stair_y = ty; break;
+                        }
+                        if (stair_map < 0) continue;
+                    }
                     if (tile >= 0 && (tile >> 5) == 1)
                         {
                             source->state.party_map = (uint16_t)level;
@@ -276,13 +293,25 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
         record[6] = (uint8_t)position;
         record[7] = (uint8_t)(position >> 8);
     }
+    if (scout == 4 || scout == 5) {
+        const DM2_V1_DungeonData *dungeon = launch.profile->dungeon_data;
+        int map = source->state.party_map;
+        size_t offset = source->map_owner.map_tile_offsets[map] +
+            (size_t)source->state.party_x * dungeon->level_heights[map] +
+            source->state.party_y;
+        uint16_t position = (uint16_t)(source->state.party_x |
+            (source->state.party_y << 5) | (map << 10));
+        if (offset >= source->map_owner.map_tiles_size || stair_map < 0) goto done;
+        source->map_owner.map_tiles[offset] = scout == 4 ? 0x60 : 0x48;
+        record[6] = (uint8_t)position; record[7] = (uint8_t)(position >> 8);
+    }
     if (scout == 3) {
         if (!test_map_teleporter_pair(source, launch.profile, &origin_x, &origin_y)) {
             fprintf(stderr, "teleporter fixture setup failed\n"); goto done;
         }
         stage = 20;
     }
-    if (scout == 1 || scout == 3) {
+    if (scout == 1 || scout == 3 || scout == 4 || scout == 5) {
         /* Construct a bounded minion/missile chain in unused retail pool
          * slots. The original save and dungeon files remain unchanged. */
         int mi = source->record_pools.pools[4].record_count - 1;
@@ -446,6 +475,21 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
                 marker_changed += moved[y * 320 + x] != opened[y * 320 + x];
         stage = 53;
         if (!marker_changed) goto done;
+    }
+    if (scout == 4 || scout == 5) {
+        const DM2_V1_DungeonData *dungeon;
+        const DM2_V1_RecordPoolSet *pools;
+        const DM2_V1_AssetLoader *loader;
+        const uint8_t *live;
+        uint16_t destination;
+        stage = 55;
+        if (!dm2_v1_runtime_click_magic_map(rect.x + 28, rect.y + 28) ||
+            !dm2_v1_runtime_live_missile_selector_context(&dungeon, &pools, &loader) ||
+            !(live = dm2_v1_record_pool_address(pools, 0x2401))) goto done;
+        destination = dungeon->words_big_endian ?
+            (uint16_t)((live[6] << 8) | live[7]) : (uint16_t)(live[6] | (live[7] << 8));
+        if ((destination >> 10) != stair_map || (destination & 31) != stair_x ||
+            ((destination >> 5) & 31) != stair_y) goto done;
     }
     stage = 54;
     if (!scout) {
@@ -882,6 +926,7 @@ done:
     }
     if (!test_magic_map_panel(archive, path, 0) || !test_magic_map_panel(archive, path, 1) ||
         !test_magic_map_panel(archive, path, 2) || !test_magic_map_panel(archive, path, 3) ||
+        !test_magic_map_panel(archive, path, 4) || !test_magic_map_panel(archive, path, 5) ||
         !test_magic_map_overlay(archive, path, 0) ||
         !test_magic_map_overlay(archive, path, 1) ||
         !test_magic_map_overlay(archive, path, 2) ||

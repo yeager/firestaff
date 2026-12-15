@@ -1,3 +1,7 @@
+- 2026-12-15: DOS scout-map clicks on the current destination can
+  resolve the next level through stairs and open pits. English and French
+  retail-media fixtures verify the destination record against a linked map.
+
 - 2026-12-15: DOS magic maps resolve live teleporter destinations for
   minion creature markers. The map summary follows the saved tile's record
   chain to the first drawable record. English and French retail-media tests

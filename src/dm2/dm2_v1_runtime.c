@@ -26520,6 +26520,55 @@ static int dm2_runtime_set_minion_destination(
     return 1;
 }
 
+/* SKW_29ee_18eb and SKW_19f0_124b (DOS dm2byb.cpp:1092,
+ * dm2bye.cpp:1557) resolve a second level when the current scout
+ * destination is clicked again. Stairs and open pits use the live tile
+ * byte, including after loading a save. Other tile classes retain the
+ * ordinary click path until their ladder rules are admitted. */
+static int dm2_runtime_scout_vertical_destination(DM2_V1_RuntimeState *rt,
+    const DM2_V1_RuntimeMagicMapCell *cell, int *out_map, int *out_x, int *out_y)
+{
+    const DM2_V1_DungeonData *dungeon;
+    DM2_V1_SkprojectMapDescriptor maps[DM2_V1_MAX_LEVELS];
+    uint8_t cursor[DM2_V1_MAX_LEVELS + 1];
+    int delta, level, target;
+    int16_t x, y;
+    unsigned count = 0;
+    if (!rt || !rt->boot ||
+        (rt->boot->platform != DM2_PLATFORM_PC_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_FR &&
+         rt->boot->platform != DM2_PLATFORM_PC_JEWEL) ||
+        !cell || !cell->valid ||
+        ((cell->tile_value >> 5) != 3 &&
+         !((cell->tile_value >> 5) == 2 &&
+           (cell->tile_value & 0x09u) == 0x08u)) ||
+        !(dungeon = rt->boot->dungeon_data) || cell->map < 0 ||
+        cell->map >= dungeon->level_count ||
+        dungeon->level_count > DM2_V1_MAX_LEVELS) return 0;
+    delta = (cell->tile_value >> 5) == 3 && (cell->tile_value & 4u) ? -1 : 1;
+    level = (int)dungeon->map_level_number[cell->map] + delta;
+    if (level < 0 || level >= 64 ||
+        !dm2_runtime_build_locate_map_descriptors(
+            rt, dungeon, cell->map, cell->x, cell->y, maps)) return 0;
+    for (int map = 0; map < dungeon->level_count; ++map)
+        if ((int)dungeon->map_level_number[map] == level)
+            cursor[count++] = (uint8_t)map;
+    cursor[count] = 0xffu;
+    if (!count) return 0;
+    x = (int16_t)cell->x;
+    y = (int16_t)cell->y;
+    target = dm2_v1_skproject_locate_other_level(maps,
+        (uint16_t)dungeon->level_count, (int16_t)cell->map, (int16_t)delta,
+        &x, &y, cursor, (uint16_t)(count + 1u), 0, NULL, NULL);
+    if (target < 0 || target == cell->map || x < 0 || y < 0 ||
+        x >= dungeon->level_widths[target] || y >= dungeon->level_heights[target])
+        return 0;
+    *out_map = target;
+    *out_x = x;
+    *out_y = y;
+    return 1;
+}
+
 /* SKWIN/SkWinCore.cpp::CLICK_MAGICAL_MAP_AT: only a scout map
  * with a live minion accepts a destination. Screen coordinates address the
  * same 7x7 cells and one-pixel interlines used by DRAW_MAJIC_MAP. */
@@ -26553,6 +26602,20 @@ int dm2_v1_runtime_click_magic_map(int screen_x, int screen_y)
             continue;
         if (type == 0 || type == 7 || (type == 6 && !(cell->tile_value & 5))) return 0;
         query.rt = rt; query.hero_index = rt->source_curacthero - 1;
+        {
+            uint16_t destination = dm2_runtime_record_rd16(rt, record + 6);
+            int target_map, target_x, target_y;
+            /* The source redirects only a click on the existing destination
+             * marker. The minion's current location is a separate marker. */
+            if ((destination >> 10) != 63 &&
+                cell->map == (destination >> 10) &&
+                cell->x == (destination & 31) &&
+                cell->y == ((destination >> 5) & 31) &&
+                dm2_runtime_scout_vertical_destination(rt, cell,
+                    &target_map, &target_x, &target_y))
+                return dm2_runtime_set_minion_destination(&query, item,
+                    (int16_t)target_x, (int16_t)target_y, (int16_t)target_map);
+        }
         return dm2_runtime_set_minion_destination(&query, item, cell->x, cell->y, cell->map);
     }
     return 0;

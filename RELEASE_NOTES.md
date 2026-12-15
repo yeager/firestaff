@@ -1,3 +1,5 @@
+- `DM2 DOS`: Repeated scout-map clicks on stairs and open pits can select the linked level.
+
 - `DM2 DOS`: Show scout creature markers through linked teleporters.
 
 # Firestaff v3.0.430

@@ -1,3 +1,8 @@
+2026-12-15 DOS scout-map vertical clicks: Current-destination stair and open-pit
+links use source level coordinates. Retail English and French fixtures pass.
+Ladder-based links, upper-pit fallback and the remaining scout behavior
+still need source and runtime verification.
+
 2026-12-15 DOS magic maps: linked teleporter destinations now use the
 source creature marker rule. Retail English and French fixtures verify the
 marker. Scout click redirection through teleporters, stairs and pits, and
