@@ -108,8 +108,8 @@ static int dm1west_formation(M11_GameViewState *s,unsigned char *fb)
   (void)M11_GameView_HandlePointerMove(s,225,32);
  }
  WEST_FOOD_REQUIRE(((s->world.party.champions[0].cell+4-s->world.party.direction)&3)==targets[2]&&
-  ((s->world.party.champions[1].cell+4-s->world.party.direction)&3)==0&&((s->world.party.champions[2].cell+4-s->world.party.direction)&3)==targets[1],
-  "genuine pointer input keeps the Katana fighter front and keeps both casters in rear cells and the real Katana fighter alone in the threatened front cell");
+  ((s->world.party.champions[1].cell+4-s->world.party.direction)&3)==targets[0]&&((s->world.party.champions[2].cell+4-s->world.party.direction)&3)==targets[1],
+  "genuine pointer input puts the selected living champion in the threatened front cell");
  return 1;
 }
 /* DUNGEON.C F0166 selects the first unused C04. The actual party
@@ -182,6 +182,28 @@ static int dm1west_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d
 static unsigned short dm1west_rounds[6];
 static int dm1west_round_count;
 static unsigned dm1west_worm_death_tick;
+/* Ya Ir is the native party shield. Pay each rune through the visible panel. */
+static int dm1west_shield(M11_GameViewState *s,unsigned char *fb)
+{
+ int caster=-1,power=-1;
+ for(int h=0;h<3;h++) {
+  int skill=M11_GameView_GetSkillLevel(s,h,15);
+  for(int p=0;p<3;p++)if(skill>=p+3&&s->world.party.champions[h].mana.current>=p+10&&p>power){caster=h;power=p;}
+ }
+ if(caster<0)return 1;
+ if(!s->spellPanelOpen)WEST_FOOD_REQUIRE(dm1heal_click(s,fb,319,74),"open real shield panel");
+ if(s->dm1SpellCasting.magicCasterIndex!=caster)
+  WEST_FOOD_REQUIRE(dm1heal_click(s,fb,caster==0?235:caster==1?(s->dm1SpellCasting.magicCasterIndex==0?281:248):295,43)&&
+   s->dm1SpellCasting.magicCasterIndex==caster,"select actual shield caster");
+ unsigned mana=s->world.party.champions[caster].mana.current;
+ int defense=s->world.magic.partyShieldDefense;
+ WEST_FOOD_REQUIRE(!s->spellBuffer.runeCount&&dm1heal_click(s,fb,236+14*power,52)&&
+  dm1heal_click(s,fb,236,52)&&dm1heal_click(s,fb,278,52)&&dm1heal_click(s,fb,250,68)&&
+  s->world.party.champions[caster].mana.current==mana-(unsigned)(power+10)&&
+  s->world.magic.partyShieldDefense>defense,"cast actual paid Ya Ir shield");
+ fprintf(stderr,"WESTSHIELD actual caster%d power%d mana%u->%u defense%d->%d GT%u\n",caster,power,mana,s->world.party.champions[caster].mana.current,defense,s->world.magic.partyShieldDefense,s->world.gameTick);
+ return 1;
+}
 static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
 {
  WEST_FOOD_REQUIRE(pose(s,3,12,18,3),"party reaches the actual east approach to the original Door57");
@@ -190,6 +212,11 @@ static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
   fprintf(stderr,"WEST_DOOR57 missing square%02x rawNext%04x rawProps%04x typedType%d typedButton%d group%d,%d GT%u\n",
    dm1m3_square(s,11,18),dm1topaz_word(s->world.things->rawThingData[THING_TYPE_DOOR]+57*4),dm1topaz_word(s->world.things->rawThingData[THING_TYPE_DOOR]+57*4+2),s->world.things->doors[57].type,s->world.things->doors[57].button,ax,ay,s->world.gameTick);}
  WEST_FOOD_REQUIRE(chain_has(s,3,11,18,57),"the original Door57 remains on its authentic closed source-owned square before opening");
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") &&
+    s->world.things->potions[21].type==20 && s->world.party.champions[1].mana.current>=4)
+  WEST_FOOD_REQUIRE(dm1cavern_brew_ready_vi(s,fb),"ordinary paid Vi preparation precedes opening the real door");
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES"))
+  WEST_FOOD_REQUIRE(dm1west_shield(s,fb),"native party shield preparation precedes Door57");
  WEST_FOOD_REQUIRE(dm1wt_button(s,fb,57,11,18),"actual source button opens Door57 before observing the live Worm approach");
  WEST_FOOD_REQUIRE(dm1west_generator_proved&&dm1west_generated_index>=0&&dm1west_generated_index<s->world.things->groupCount,"Door57 targets only the actual plate/C05/first-free native generator birth receipt");
  int gi=dm1west_generated_index;
@@ -198,6 +225,27 @@ static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
  WEST_FOOD_REQUIRE(g->creatureType==15&&g->count==1&&((dm1topaz_word(groupRaw+14)>>5)&3)==1&&g->health[0]>0&&g->health[1]>0&&!g->health[2]&&!g->health[3]&&g->slot==THING_ENDOFLIST&&dm1m3_live(s,gi),"actual generated C04 rawCount1 plus one is exactly two living Worms with one native owner");
  int deaths=0,deathDrops[2]={0};dm1west_round_count=0;dm1west_worm_death_tick=0;
  for(int turn=0;turn<512&&g->health[0];turn++) {
+  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
+   int hurt=-1;
+   for(int h=0;h<3;h++)if(s->world.party.champions[h].hp.current<s->world.party.champions[h].hp.maximum*3/4 &&
+      (hurt<0 || (unsigned)s->world.party.champions[h].hp.current*s->world.party.champions[hurt].hp.maximum <
+       (unsigned)s->world.party.champions[hurt].hp.current*s->world.party.champions[h].hp.maximum))hurt=h;
+   if(hurt>=0 && s->world.things->potions[21].type==14)
+    WEST_FOOD_REQUIRE(dm1cavern_drink_ready_vi(s,fb,hurt),"the threatened champion drinks the actual prepared Vi");
+   if(s->world.things->potions[21].type==20 && (dm1m3_square(s,11,18)&7)==4 &&
+      s->world.party.champions[1].mana.current>=4)
+    WEST_FOOD_REQUIRE(dm1cavern_brew_ready_vi(s,fb),"real closed-door phases permit another paid Vi preparation");
+  }
+  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
+   int target=-1;
+   for(int h=0;h<3;h++)if(s->world.lifecycle.champions[h].poisonEventCount) {target=h;break;}
+   if(target>=0) {
+    if(s->world.things->potions[21].type==20 && s->world.party.champions[2].mana.current>=11)
+     WEST_FOOD_REQUIRE(dm1prisoner_prepare_antivenin(s,fb),"ordinary paid antidote preparation precedes further poison damage");
+    if(s->world.things->potions[21].type==10)
+     WEST_FOOD_REQUIRE(dm1prisoner_drink_antivenin(s,fb,target),"ordinary antidote removes the actual native poison chain");
+   }
+  }
   WEST_FOOD_REQUIRE(dm1fd_apply_early_combat_assist_for_test(s,"map3-Door57-live-Worm-turn"),
    "opt-in test HP assistance applies only between complete live door/creature turns and never revives a dead champion");
   WEST_FOOD_REQUIRE(dm1wt_poison(s)&&dm1west_formation(s,fb),"actual door tactics retain living champions, native poison and real tank formation");
@@ -249,6 +297,7 @@ static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
    fprintf(stderr,"west-food Worm death GT%u rawCountBefore%d active%d->%d totalDeaths%d actualRounds%d\n",s->world.gameTick,rawCount,before,after,deaths,dm1west_round_count);
   }
   if(hp!=g->health[0]||before!=after||turn%16==0)fprintf(stderr,"next Door57 lure GT%u Worm%d,%d count%d->%d HP%d->%u door%d->%d partyHP%u/%u/%u\n",s->world.gameTick,x,y,before,after,hp,g->health[0],state,dm1m3_square(s,11,18)&7,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current);
+  if(!dm1iron_party_alive(s))(void)dm1cavern_report_party_failure(s);
   WEST_FOOD_REQUIRE(dm1wt_poison(s),"all real champions survive the genuine door timing; no death or poison status is repaired");
  }
  /* Validate cleanup even when a baseline-specific loot count differs. */
@@ -259,6 +308,15 @@ static int dm1west_door57_lure(M11_GameViewState *s,unsigned char *fb)
   * optional entries per death. Every actual birth was checked above. */
  WEST_FOOD_REQUIRE(deaths==2&&dm1west_round_count>=2&&dm1west_round_count<=6,
   "both actual Worm deaths retain at least the source mandatory Round each and at most two optional native births each");
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES")) {
+  int hurt=0;
+  for(int h=1;h<3;h++)if((unsigned)s->world.party.champions[h].hp.current*s->world.party.champions[hurt].hp.maximum<
+   (unsigned)s->world.party.champions[hurt].hp.current*s->world.party.champions[h].hp.maximum)hurt=h;
+  if(s->world.things->potions[21].type==20&&s->world.party.champions[2].mana.current>=4)
+   WEST_FOOD_REQUIRE(dm1prisoner_prepare_potion(s,fb,1),"real WUUF mana prepares a healing dose after the Worms retire");
+  if(s->world.things->potions[21].type==14)
+   WEST_FOOD_REQUIRE(dm1cavern_drink_ready_vi(s,fb,hurt),"the most injured living champion drinks the actual dose before travel");
+ }
  dm1west_worm_death_tick=s->world.gameTick;
  /* This is a captured retirement boundary. Later native F0185 may reuse
   * the freed C04 slot; it must not be required to stay dead at the endpoint. */
@@ -329,7 +387,10 @@ static int dm1_pc34_map3_west_food_route_real(M11_GameViewState *s,unsigned char
  if(!dm1wt_button(s,fb,52,13,5))return 0;
  static const int west[][3]={{12,5,2},{12,16,1},{14,16,2},{14,18,3},{12,18,3}};
  for(unsigned i=0;i<sizeof(west)/sizeof(west[0]);i++)if(!dm1west_walk(s,fb,west[i][0],west[i][1],west[i][2])){dm1west_snapshot(s,"Door57 frontier");return 0;}
- if(s->world.party.champions[0].hp.current<s->world.party.champions[0].hp.maximum*3/4) {
+ if(s->world.party.champions[0].hp.current<s->world.party.champions[0].hp.maximum*3/4 &&
+    ( !getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") ||
+      dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY)>=3 ||
+      s->world.party.champions[0].hp.current<s->world.party.champions[0].hp.maximum/2)) {
   WEST_FOOD_REQUIRE(dm1wt_nearest(s,s->world.party.mapX,s->world.party.mapY)>=3,"genuine observed separation precedes slow Vi preparation");
   if(s->world.things->potions[21].type==20)WEST_FOOD_REQUIRE(dm1cavern_brew_ready_vi(s,fb),"actual finite IAIDO mana brews the genuinely carried empty flask");
   WEST_FOOD_REQUIRE(s->world.things->potions[21].type==14&&dm1cavern_drink_ready_vi(s,fb,0),"actual prepared Vi heals CHANI with source HP/RNG and the original flask lifetime");

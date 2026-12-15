@@ -26,6 +26,22 @@ static int dm1cavern_wait_step_gate(M11_GameViewState *s)
   (void)M11_GameView_AdvanceIdleTick(s);
  return dm1iron_party_alive(s)&&s->dm1V1MovementPipeline.disabledMovementTicks==0&&s->dm1V1MovementPipeline.projectileDisabledMovementTicks==0;
 }
+static int dm1cavern_report_party_failure(M11_GameViewState *s)
+{
+ if(dm1iron_party_alive(s))return 1;
+ for(int h=0;h<s->world.party.championCount;h++) {
+  const struct ChampionState_Compat *c=&s->world.party.champions[h];
+  fprintf(stderr,"PARTY_FAILURE hero%d HP%u stamina%u/%u food%d water%d poison%u GT%u\n",
+   h,c->hp.current,c->stamina.current,c->stamina.maximum,c->food,c->water,c->poisonDose,s->world.gameTick);
+ }
+ DM1RuntimeEventReceipt_Compat events[DM1_RUNTIME_EVENT_RECEIPT_CAPACITY];
+ uint64_t cursor=s->world.dm1RuntimeEventSequence>32?s->world.dm1RuntimeEventSequence-32:0,dropped=0;
+ size_t n=DM1_RuntimeEventReceiptsSince_Compat(&s->world,&cursor,events,DM1_RUNTIME_EVENT_RECEIPT_CAPACITY,&dropped);
+ for(size_t i=0;i<n;i++)if(events[i].kind==DM1_RUNTIME_EVENT_CHAMPION_DAMAGED)
+  fprintf(stderr,"PARTY_FAILURE damage GT%u hero%d %d->%d damage%d\n",events[i].gameTick,
+   events[i].championIndex,events[i].hpBefore,events[i].hpAfter,events[i].damage);
+ return 0;
+}
 static int dm1cavern_command(M11_GameViewState *s,M12_MenuInput command)
 {
  if(dm1cavern_tactical_fast_commands) {
@@ -39,7 +55,7 @@ static int dm1cavern_command(M11_GameViewState *s,M12_MenuInput command)
   if(M11_GameView_UsesDm1SourceCommandQueue(s))
    for(int guard=0;guard<64&&s->dm1V1MovementPipeline.commandQueue.count;guard++)
     (void)M11_GameView_PollDm1SourceCommands(s);
-  return dm1iron_party_alive(s)&&accepted;
+  return dm1cavern_report_party_failure(s)&&accepted;
  }
  return input(s,command);
 }

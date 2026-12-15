@@ -42,10 +42,11 @@ uses real formation changes, inventory transfers and finite provisions.
 On 2026-12-15, running the full route with
 `FIRESTAFF_TEST_DM1_NORMAL_RESOURCES=1` and all DM1 assistance flags unset
 passed the first descent, Creature Cavern, Room of the Gem, Time Is Of
-The Essence and the first map3 Gold gate. The run stopped during the
-subsequent map3 Worm route after IAIDO died. The unassisted ending remains
-unverified. Long rests and travel consume finite food, which needs further
-route planning before the next attempt.
+The Essence, the first map3 Gold gate, Teowand and the west food route.
+The route uses paid Ya Ir, Vi and Vi Bro spells, actual flask ownership,
+and native poison cancellation. IAIDO subsequently died while poisoned
+before the prisoner route. The unassisted ending remains unverified.
+Long rests and travel consume finite food, which needs further route planning.
 
 The Gem route now records free native object slots once at entry and
 tracks Boulder allocations across combat and movement phases. Actual

@@ -120,6 +120,12 @@ static int dm1wt_lure_decision(M11_GameViewState *s,unsigned char *fb,int gi,int
  int sense=1,stalled=0;
  while(*remaining>0) {
   int decision=256-(*remaining)--;
+  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") && s->world.things->potions[21].type==10) {
+   for(int h=0;h<3;h++)if(s->world.lifecycle.champions[h].poisonEventCount) {
+    WT_REQUIRE(dm1prisoner_drink_antivenin(s,fb,h),"actual antivenin cancels native poison during the living lure");
+    break;
+   }
+  }
   WT_REQUIRE(dm1fd_apply_early_combat_assist_for_test(s,"worm-lure-decision"),
    "enabled early-combat assist requires all three original heroes alive before a real lure decision");
   WT_REQUIRE(dm1cavern_wait_step_gate(s)&&dm1wt_poison(s)&&dm1m3_live(s,gi)&&

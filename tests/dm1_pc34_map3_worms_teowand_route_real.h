@@ -62,6 +62,7 @@ static int dm1wt_poison(M11_GameViewState *s)
  }
  return 1;
 }
+#include "dm1_pc34_antivenin_real.h"
 static int dm1wt_dead(M11_GameViewState *s,int gi)
 {
  const struct DungeonGroup_Compat *g=&s->world.things->groups[gi];
@@ -228,6 +229,12 @@ static int dm1wt_walk(M11_GameViewState *s,unsigned char *fb,int x,int y,int d)
 {
  for(int step=0;step<512&&!pose(s,3,x,y,d);step++) {
   WT_REQUIRE(dm1wt_poison(s),"actual map3 progression retains source poison status and live champions");
+  if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") && s->world.things->potions[21].type==10) {
+   for(int h=0;h<3;h++)if(s->world.lifecycle.champions[h].poisonEventCount) {
+    WT_REQUIRE(dm1prisoner_drink_antivenin(s,fb,h),"actual prepared antivenin cancels the threatened champion's native poison chain");
+    break;
+   }
+  }
   if(dm1m3_walk_one(s,x,y,d,0)){WT_REQUIRE(dm1m3_walk_one(s,x,y,d,1),"real source corridor movement replans against actual NPC occupancy");continue;}
   /* A nearby Worm is not proof it owns the adjacent blocked square. */
   if(s->world.things->groups[25].health[0]){
@@ -297,6 +304,9 @@ static int dm1_pc34_map3_worms_teowand_route_real(M11_GameViewState *s,unsigned 
   WT_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"finite actual REST retains native AI, nutrition and poison owners");
  if(s->resting)WT_REQUIRE(M11_GameView_HandleInput(s,M12_MENU_INPUT_REST_TOGGLE)!=M11_GAME_INPUT_IGNORED&&!s->resting,"ordinary wake returns the actually recovered party to control");
  WT_REQUIRE(dm1wt_hp_ready(s)&&dm1wt_front_formation(s,fb),"actual bounded native REST heals the genuinely wounded party before real F0070 input places CHANI and IAIDO in front and WUUF behind");
+ if(getenv("FIRESTAFF_TEST_DM1_NORMAL_RESOURCES") && s->world.things->potions[21].type==20 &&
+    s->world.party.champions[2].mana.current>=11 && M11_GameView_GetSkillLevel(s,2,13)>=2)
+  WT_REQUIRE(dm1prisoner_prepare_antivenin(s,fb),"ordinary paid Lo Vi Bro prepares a real antidote before the Wasp frontier");
  fprintf(stderr,"actual Worm preparation tick%u HP%u/%u/%u mana%u/%u/%u food%d/%d/%d water%d/%d/%d\n",s->world.gameTick,s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,s->world.party.champions[0].mana.current,s->world.party.champions[1].mana.current,s->world.party.champions[2].mana.current,s->world.party.champions[0].food,s->world.party.champions[1].food,s->world.party.champions[2].food,s->world.party.champions[0].water,s->world.party.champions[1].water,s->world.party.champions[2].water);
  WT_REQUIRE(dm1wt_west_entry(s,fb),"repeat the real original timed entrance rather than bypassing still-closed Door65");
  static const int south[][3]={{12,30,0},{12,29,3},{11,29,0},{11,28,3},{9,28,0},{9,24,1},{14,24,2},{14,26,1},{15,26,2},{15,27,1},{17,27,0},{17,24,3},{16,24,0},{16,20,1},{23,20,2},{23,21,1}};
