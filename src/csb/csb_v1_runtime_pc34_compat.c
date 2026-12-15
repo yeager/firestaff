@@ -15749,6 +15749,10 @@ int csb_v1_runtime_grab_floor_object_for_view_cell_pc34(
             dungeon, pile_top, profile->current_level, map_x, map_y)) {
         return 0;
     }
+    /* F0267 unlinks before F0276 observes the remaining floor occupants.
+     * A pickup can therefore release a pressure pad or object sensor. */
+    csb_v1_runtime_process_object_floor_sensors_at(
+        profile, dungeon, pile_top, profile->current_level, map_x, map_y, 0);
     profile->party_state.LeaderHandThing =
         csb_v1_runtime_normalize_leader_hand_thing(pile_top);
     if (profile->csbwin_gameblock2_summary_valid) {

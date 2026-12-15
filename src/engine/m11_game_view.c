@@ -53862,6 +53862,10 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
                     objectName[0] = '\0';
                 }
                 m11_set_status(state, "PICKUP", objectName);
+                /* F0373 sets StopWaiting after the move into the leader hand. */
+                memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+                if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                        "PICKUP")) return M11_GAME_INPUT_IGNORED;
                 m11_refresh_hash(state);
                 return M11_GAME_INPUT_REDRAW;
             }
