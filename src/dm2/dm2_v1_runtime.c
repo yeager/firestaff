@@ -34,6 +34,7 @@
 #include "dm2_v1_dbitem_alloc_pc34_compat.h"
 #include "dm2_v1_random_pc34_compat.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_viewport_renderer.h"
 #include "dm2_v1_change_player_pos_pc34_compat.h"
 #include "dm2_v1_gdat_hud_m11_command.h"
 #include "dm2_v1_gdat_scene_m11_command.h"
@@ -17740,16 +17741,17 @@ static bool dm2_map_tile_direction(void *ctx, int32_t x, int32_t y, uint8_t *dir
 
 /* DRAW_ICON_PICT_ENTRY uses QUERY_BLIT_RECT, including its clipped
  * source origin. Map panel and rune artwork belong to the container GDAT. */
-/* SKWIN/SkWinCore.cpp:12c0-133e. Floor objects use their own GDAT
- * map-chip image and the source direction flip table. */
-static void dm2_map_draw_floor_items(DM2_MagicMapDraw *d,
+/* SKWINDOS/dm2bye.cpp:379-431. Tile objects use their own GDAT
+ * map-chip image and the source direction flip tables. */
+static void dm2_map_draw_tile_items(DM2_MagicMapDraw *d,
     const DM2_V1_RuntimeMagicMapCell *cell, int dir, int px, int py,
     int flags, const DM2_V1_GuiDrawCallbacks *cb)
 {
     static const uint8_t flips[4] = {0, 1, 3, 2};
+    static const uint8_t wall_flips[4] = {0, 0, 3, 3};
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
     uint16_t link = cell->tile_summary_words[2];
-    if (cell->tile_summary_words[0] != 1 || !(flags & 4)) return;
+    if (!cell->tile_summary_valid || !(flags & 4)) return;
     for (unsigned count = 0; link != DM2_THING_END_MARKER && count < 256; ++count) {
         int pool = dm2_v1_record_handle_pool((int16_t)link);
         uint16_t next;
@@ -17762,9 +17764,13 @@ static void dm2_map_draw_floor_items(DM2_MagicMapDraw *d,
             if (dm2_v1_skproject_query_cls1_from_record_ex(link, &rt->record_pools, &cls1, &r1) &&
                 dm2_v1_skproject_query_cls2_from_record(link, &rt->record_pools, &cls2, &r2)) {
                 DM2_MagicMapAtlas *a = dm2_map_atlas(d, cls1, cls2, DM2_GDAT_IMG_MAP_CHIP);
-                int frame = ((int)(link >> 14) - dir) & 3;
-                if (a && a->width >= 7)
-                    dm2_v1_draw_chip_of_magic_map(a, 0, px, py, flips[frame], a->palette, cb, d);
+                int facing = ((int)(link >> 14) - dir) & 3;
+                int wall = cell->tile_summary_words[0] == 0 &&
+                    !((cell->tile_summary_words[1] >> 5) == 6 &&
+                      (cell->tile_summary_words[1] & 1));
+                if (a && a->width >= 7 && (!wall || a->width / 7 > 2))
+                    dm2_v1_draw_chip_of_magic_map(a, wall ? (facing & 1) + 1 : 0,
+                        px, py, wall ? wall_flips[facing] : flips[facing], a->palette, cb, d);
             }
         }
         link = next;
@@ -17783,7 +17789,7 @@ static void dm2_map_draw_creature(DM2_MagicMapDraw *d,
     uint16_t link = cell->tile_summary_words[2], selected = DM2_THING_END_MARKER;
     uint16_t selected_flags = 0;
     const uint8_t *creature = NULL;
-    if (cell->tile_summary_words[0] != 1 || !(flags & 0xa5)) return;
+    if (!cell->tile_summary_valid || !(flags & 0xa5)) return;
     for (unsigned count = 0; link != DM2_THING_END_MARKER && count < 256; ++count) {
         int pool = dm2_v1_record_handle_pool((int16_t)link);
         uint16_t next;
@@ -17853,6 +17859,68 @@ static void dm2_map_draw_creature(DM2_MagicMapDraw *d,
                 }
                 item = next;
             }
+        }
+    }
+}
+
+/* SKWINDOS/dm2bye.cpp:485-557 and dm2byc.cpp:268-288.
+ * Missiles are drawn before clouds. Directional missile frames belong to
+ * the live timer, while the object direction belongs to the tile link. */
+static void dm2_map_draw_projectiles(DM2_MagicMapDraw *d,
+    const DM2_V1_RuntimeMagicMapCell *cell, int dir, int px, int py,
+    int flags, const DM2_V1_GuiDrawCallbacks *cb)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(d->profile);
+    if (!cell->tile_summary_valid || !(flags & 4)) return;
+    for (int pool_type = 14; pool_type <= 15; ++pool_type) {
+        uint16_t link = cell->tile_summary_words[2];
+        for (unsigned count = 0; link != DM2_THING_END_MARKER && count < 256; ++count) {
+            int pool = dm2_v1_record_handle_pool((int16_t)link);
+            uint16_t next;
+            if (link == 0xffffu || pool < 4 || !dm2_map_chain_next(rt, link, &next) || next == link)
+                break;
+            if (pool == pool_type) {
+                uint8_t cls1, cls2;
+                DM2_V1_SkprojectQueryCls1Receipt r1;
+                DM2_V1_SkprojectQueryCls2Receipt r2;
+                if (dm2_v1_skproject_query_cls1_from_record_ex(link, &rt->record_pools, &cls1, &r1) &&
+                    dm2_v1_skproject_query_cls2_from_record(link, &rt->record_pools, &cls2, &r2)) {
+                    DM2_MagicMapAtlas *a = dm2_map_atlas(d, cls1, cls2, DM2_GDAT_IMG_MAP_CHIP);
+                    if (a && a->width >= 7) {
+                        int frames = a->width / 7, frame = 0, flip = 0;
+                        if (pool_type == 15) {
+                            frame = dm2_v1_viewport_cloud_frame_for_tick(rt->tick_count, frames);
+                            flip = dm2_v1_viewport_cloud_flip_for_seed(&rt->weather.weather_seed);
+                        } else {
+                            int frame_class = -1;
+                            if (frames > 3) {
+                                int e8 = dm2_v1_query_gdat_entry_if_loadable(loader, cls1, cls2,
+                                    DM2_GDAT_ENTRY_TYPE_IMAGE, 8, NULL);
+                                int ec = dm2_v1_query_gdat_entry_if_loadable(loader, cls1, cls2,
+                                    DM2_GDAT_ENTRY_TYPE_IMAGE, 12, NULL);
+                                int ea = dm2_v1_query_gdat_entry_if_loadable(loader, cls1, cls2,
+                                    DM2_GDAT_ENTRY_TYPE_IMAGE, 10, NULL);
+                                int e9 = dm2_v1_query_gdat_entry_if_loadable(loader, cls1, cls2,
+                                    DM2_GDAT_ENTRY_TYPE_IMAGE, 9, NULL);
+                                frame_class = !e8 ? -1 : !ec ? 3 : ea ? 1 : e9 ? 0 : 2;
+                                if (frame_class == 1) {
+                                    DM2_V1_G1MissileTimerReceipt timer;
+                                    if (!dm2_v1_runtime_live_missile_timer_receipt(link, &timer)) {
+                                        link = next;
+                                        continue;
+                                    }
+                                    frame = dm2_v1_viewport_projectile_frame_for_map_chip(
+                                        0, timer.direction, link >> 14, dir, frames, frame_class);
+                                } else frame = frame_class == 3 && frames > 3 ? 3 : 0;
+                            }
+                            flip = dm2_v1_viewport_projectile_flip_for_direction(link >> 14, dir);
+                        }
+                        dm2_v1_draw_chip_of_magic_map(a, frame, px, py, flip, a->palette, cb, d);
+                    }
+                }
+            }
+            link = next;
         }
     }
 }
@@ -17994,8 +18062,9 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
                 dm2_v1_draw_chip_of_magic_map(markers, frame, px, py, 0,
                                               markers->palette, &cb, d);
         }
-        dm2_map_draw_floor_items(d, cell, dir, px, py, flags, &cb);
+        dm2_map_draw_tile_items(d, cell, dir, px, py, flags, &cb);
         dm2_map_draw_creature(d, cell, dir, px, py, flags, &cb);
+        dm2_map_draw_projectiles(d, cell, dir, px, py, flags, &cb);
 
     }
     for (int i = 0; i < d->atlas_count; ++i)

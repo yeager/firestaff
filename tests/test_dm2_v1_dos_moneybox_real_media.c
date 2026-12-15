@@ -5,6 +5,7 @@
 #include "dm2_v1_skproject_core.h"
 #include "dm2_v1_dungeon_loader.h"
 #include "dm2_v1_creature.h"
+#include "dm2_v1_viewport_renderer.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -250,7 +251,7 @@ done:
 
 /* Find a retail floor object in the saved map and compare the map with
  * the object rune off and on. The source save remains untouched. */
-static int test_magic_map_floor_object(const char *archive, const char *path, int mobile)
+static int test_magic_map_overlay(const char *archive, const char *path, int mode)
 {
     DM2_V1_BootStartupLaunch launch;
     DM2_V1_SksaveGameLoadOwner *source;
@@ -290,7 +291,7 @@ static int test_magic_map_floor_object(const char *archive, const char *path, in
                         DM2_V1_SksaveMapRestoreContext context = {
                             &source->map_owner, &source->record_pools
                         };
-                        int pool_id = mobile ? 4 : 5;
+                        int pool_id = mode == 5 ? 14 : mode == 4 ? 15 : mode ? 4 : 5;
                         int base = pool_id << 10;
                         int slot = source->record_pools.pools[pool_id].record_count - 1;
                         int weapon = -1;
@@ -300,15 +301,19 @@ static int test_magic_map_floor_object(const char *archive, const char *path, in
                             uint16_t ai_flags = 0;
                             const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(launch.profile);
                             DM2_V1_GdatImageMetadata metadata;
-                            const DM2_AIDefinition *ai = mobile == 3 ? dm2_v1_creature_ai_spec(i) : NULL;
-                            if (mobile && (!dm2_v1_creature_ai_spec_flags(i, &ai_flags) ||
-                                !!(ai_flags & DM2_AIFLAG_STATIC) != (mobile >= 2))) continue;
-                            if (mobile == 3 && (!ai || !(ai->w30 & 0x0f))) continue;
-                            if (mobile && (!dm2_v1_asset_load_image_metadata(loader,
+                            const DM2_AIDefinition *ai = mode == 3 ? dm2_v1_creature_ai_spec(i) : NULL;
+                            if (mode > 0 && mode < 4 && (!dm2_v1_creature_ai_spec_flags(i, &ai_flags) ||
+                                !!(ai_flags & DM2_AIFLAG_STATIC) != (mode >= 2))) continue;
+                            if (mode == 3 && (!ai || !(ai->w30 & 0x0f))) continue;
+                            if (mode > 0 && mode < 4 && (!dm2_v1_asset_load_image_metadata(loader,
                                 DM2_GDAT_CATEGORY_CREATURES, i, DM2_GDAT_IMG_MAP_CHIP, &metadata) ||
                                 metadata.width < 14 || metadata.height < 7)) continue;
+                            if (mode == 4 && (!dm2_v1_asset_load_image_metadata(loader,
+                                DM2_GDAT_CATEGORY_SPELL_MISSILES, i, DM2_GDAT_IMG_MAP_CHIP, &metadata) ||
+                                metadata.width < 21 || metadata.height < 7)) continue;
                             if (dm2_v1_asset_load_typed_sized(loader,
-                                mobile ? DM2_GDAT_CATEGORY_CREATURES : DM2_GDAT_CATEGORY_WEAPONS,
+                                mode == 4 ? DM2_GDAT_CATEGORY_SPELL_MISSILES :
+                                mode && mode != 5 ? DM2_GDAT_CATEGORY_CREATURES : DM2_GDAT_CATEGORY_WEAPONS,
                                 i, DM2_GDAT_ENTRY_TYPE_IMAGE, DM2_GDAT_IMG_MAP_CHIP, &size) && size) {
                                 weapon = i;
                                 break;
@@ -321,11 +326,40 @@ static int test_magic_map_floor_object(const char *archive, const char *path, in
                             --slot;
                         }
                         if (slot < 0 || slot > 1023 || !item || weapon < 0) goto done;
-                        if (mobile) {
+                        if (mode == 4) {
+                            memset(item, 0, (size_t)source->record_pools.pools[pool_id].record_size);
+                            item[2] = (uint8_t)weapon;
+                        } else if (mode == 5) {
+                            int n = source->record_pools.pools[5].record_count - 1;
+                            uint8_t *payload = NULL;
+                            while (n >= 0) {
+                                payload = dm2_v1_record_pool_address_mut(&source->record_pools,
+                                    (int16_t)(0x1400 | n));
+                                if (payload && payload[0] == 0xff && payload[1] == 0xff) break;
+                                --n;
+                            }
+                            if (n < 0 || n > 1023 || !payload ||
+                                !dm2_v1_skproject_set_itemtype((uint16_t)(0x1400 | n),
+                                    (uint8_t)weapon, &source->record_pools, &itemtype)) goto done;
+                            memset(item, 0, (size_t)source->record_pools.pools[pool_id].record_size);
+                            payload[0] = 0xfe; payload[1] = 0xff;
+                            uint16_t link = (uint16_t)(0x1400 | n);
+                            item[2] = (uint8_t)link; item[3] = (uint8_t)(link >> 8);
+                            int timer = source->runtime_timer_capacity - 1;
+                            while (timer >= 0 && source->runtime_timer_entries[timer].ttype) --timer;
+                            if (timer < 0) goto done;
+                            DM2_V1_TimerEntry *entry = &source->runtime_timer_entries[timer];
+                            dm2_v1_timer_set_mticks(entry, (int16_t)level, 0x7fffff);
+                            entry->ttype = 0x1d;
+                            uint16_t missile = (uint16_t)(base | slot);
+                            entry->xA = (int8_t)missile; entry->yA = (int8_t)(missile >> 8);
+                            entry->wvalueB = 0;
+                            item[6] = (uint8_t)timer; item[7] = (uint8_t)(timer >> 8);
+                        } else if (mode) {
                             memset(item, 0, (size_t)source->record_pools.pools[pool_id].record_size);
                             item[2] = item[3] = 0xff;
                             item[4] = (uint8_t)weapon; item[5] = 0xff; item[6] = 100;
-                            if (mobile == 3) {
+                            if (mode == 3) {
                                 int n = source->record_pools.pools[5].record_count - 1;
                                 uint8_t *held = NULL;
                                 while (n >= 0) {
@@ -377,8 +411,8 @@ static int test_magic_map_floor_object(const char *archive, const char *path, in
         source->state.party_map, dm2_v1_runtime_get_party_dir(), 0, 0, &grid);
     if (!dm2_v1_boot_runtime_render_frame(launch.profile, before, 320, 320, 200,
             NULL, NULL, &render) ||
-        !dm2_v1_runtime_click_magical_map_rune(mobile ? 0 : 2) ||
-        (mobile == 3 && !dm2_v1_runtime_click_magical_map_rune(2)) ||
+        !dm2_v1_runtime_click_magical_map_rune(mode && mode < 4 ? 0 : 2) ||
+        (mode == 3 && !dm2_v1_runtime_click_magical_map_rune(2)) ||
         !dm2_v1_boot_runtime_render_frame(launch.profile, after, 320, 320, 200,
             NULL, NULL, &render)) goto done;
     stage = 3;
@@ -389,7 +423,32 @@ static int test_magic_map_floor_object(const char *archive, const char *path, in
             c->y != source->state.party_y) continue;
         int px = rect.x + 1 + (c->side + 3) * 8;
         int py = rect.y + 1 + (3 - c->forward) * 8;
-        if (mobile == 3) {
+        if (mode == 4) {
+            uint8_t *pixels = NULL, palette[16];
+            uint32_t hash;
+            int w, h, stride;
+            uint8_t *cloud = dm2_v1_record_pool_address_mut(&source->record_pools,
+                (int16_t)c->tile_summary_words[2]);
+            if (!cloud || !dm2_v1_asset_load_image_local_palette(dm2_v1_boot_asset_loader(launch.profile),
+                DM2_GDAT_CATEGORY_SPELL_MISSILES, cloud[2] & 127, DM2_GDAT_IMG_MAP_CHIP, palette, &hash) ||
+                dm2_v1_boot_gdat_image_asset_fetch(launch.profile, DM2_GDAT_CATEGORY_SPELL_MISSILES,
+                    cloud[2] & 127, DM2_GDAT_IMG_MAP_CHIP, &pixels, &w, &h, &stride)) goto done;
+            if (w >= 21 && h >= 7)
+                for (int frame = 1; frame <= 2; ++frame)
+                    for (int flip = 0; flip < 4; ++flip) {
+                        int matches = 0;
+                        for (int y = 0; y < 7; ++y)
+                            for (int x = 0; x < 7; ++x) {
+                                int sx = (flip & 1) ? 6 - x : x;
+                                int sy = (flip & 2) ? 6 - y : y;
+                                uint8_t color = pixels[sy * stride + frame * 7 + sx];
+                                if (color < 16 && color != 10 &&
+                                    after[(py + y) * 320 + px + x] == palette[color]) ++matches;
+                            }
+                        if (matches > changed) changed = matches;
+                    }
+            dm2_v1_boot_gdat_image_asset_free(pixels);
+        } else if (mode == 3 || mode == 5) {
             uint8_t *pixels = NULL, palette[16], cls1, cls2;
             uint32_t hash;
             int w, h, stride;
@@ -404,19 +463,31 @@ static int test_magic_map_floor_object(const char *archive, const char *path, in
                     cls1, cls2, DM2_GDAT_IMG_MAP_CHIP, palette, &hash) ||
                 dm2_v1_boot_gdat_image_asset_fetch(launch.profile, cls1, cls2,
                     DM2_GDAT_IMG_MAP_CHIP, &pixels, &w, &h, &stride)) goto done;
-            int flip = (int)(((held >> 14) - dm2_v1_runtime_get_party_dir()) & 3);
+            int flip = (int)((((mode == 5 ? c->tile_summary_words[2] : held) >> 14) -
+                               dm2_v1_runtime_get_party_dir()) & 3);
             static const int flips[4] = {0, 1, 3, 2};
-            if (w >= 7 && h >= 7)
+            int frame = 0;
+            if (mode == 5 && w >= 28) {
+                const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(launch.profile);
+                int e8 = dm2_v1_query_gdat_entry_if_loadable(loader, cls1, cls2, DM2_GDAT_ENTRY_TYPE_IMAGE, 8, NULL);
+                int ec = dm2_v1_query_gdat_entry_if_loadable(loader, cls1, cls2, DM2_GDAT_ENTRY_TYPE_IMAGE, 12, NULL);
+                int ea = dm2_v1_query_gdat_entry_if_loadable(loader, cls1, cls2, DM2_GDAT_ENTRY_TYPE_IMAGE, 10, NULL);
+                int e9 = dm2_v1_query_gdat_entry_if_loadable(loader, cls1, cls2, DM2_GDAT_ENTRY_TYPE_IMAGE, 9, NULL);
+                int frame_class = !e8 ? -1 : !ec ? 3 : ea ? 1 : e9 ? 0 : 2;
+                frame = dm2_v1_viewport_projectile_frame_for_map_chip(
+                    0, 0, 0, dm2_v1_runtime_get_party_dir(), w / 7, frame_class);
+            }
+            if ((frame + 1) * 7 <= w && h >= 7)
                 for (int y = 0; y < 7; ++y)
                     for (int x = 0; x < 7; ++x) {
                         int sx = (flips[flip] & 1) ? 6 - x : x;
                         int sy = (flips[flip] & 2) ? 6 - y : y;
-                        uint8_t color = pixels[sy * stride + sx];
+                        uint8_t color = pixels[sy * stride + frame * 7 + sx];
                         if (color < 16 && color != 10 &&
                             after[(py + y) * 320 + px + x] == palette[color]) ++changed;
                     }
             dm2_v1_boot_gdat_image_asset_free(pixels);
-        } else if (mobile) {
+        } else if (mode) {
             uint8_t *pixels = NULL, palette[16];
             uint32_t hash;
             int w, h, stride;
@@ -427,8 +498,8 @@ static int test_magic_map_floor_object(const char *archive, const char *path, in
                 dm2_v1_boot_gdat_image_asset_fetch(launch.profile, DM2_GDAT_CATEGORY_CREATURES,
                     record[4], DM2_GDAT_IMG_MAP_CHIP, &pixels, &w, &h, &stride)) goto done;
             if (w >= 14 && h >= 7) {
-                for (int frame = 0; frame < (mobile == 2 && w >= 70 ? 10 : 2); ++frame) {
-                    if (mobile == 2 && frame > 1 && frame < 8) continue;
+                for (int frame = 0; frame < (mode == 2 && w >= 70 ? 10 : 2); ++frame) {
+                    if (mode == 2 && frame > 1 && frame < 8) continue;
                     int matches = 0;
                     for (int y = 0; y < 7; ++y)
                         for (int x = 0; x < 7; ++x) {
@@ -449,9 +520,9 @@ static int test_magic_map_floor_object(const char *archive, const char *path, in
                     changed += before[y * 320 + x] != after[y * 320 + x];
         }
     }
-    ok = changed >= (mobile ? 5 : 1);
+    ok = changed >= (mode ? 5 : 1);
 done:
-    if (!ok) fprintf(stderr, "Magic map object mode=%d stage=%d found=%d changed=%d\n", mobile, stage, found, changed);
+    if (!ok) fprintf(stderr, "Magic map object mode=%d stage=%d found=%d changed=%d\n", mode, stage, found, changed);
     dm2_v1_boot_startup_launch_cleanup(&launch);
     return ok;
 }
@@ -578,10 +649,12 @@ done:
         return 1;
     }
     if (!test_magic_map_panel(archive, path, 0) || !test_magic_map_panel(archive, path, 1) ||
-        !test_magic_map_floor_object(archive, path, 0) ||
-        !test_magic_map_floor_object(archive, path, 1) ||
-        !test_magic_map_floor_object(archive, path, 2) ||
-        !test_magic_map_floor_object(archive, path, 3)) {
+        !test_magic_map_overlay(archive, path, 0) ||
+        !test_magic_map_overlay(archive, path, 1) ||
+        !test_magic_map_overlay(archive, path, 2) ||
+        !test_magic_map_overlay(archive, path, 3) ||
+        !test_magic_map_overlay(archive, path, 4) ||
+        !test_magic_map_overlay(archive, path, 5)) {
         fprintf(stderr, "FAIL: retail DOS magic map panel fixture\n");
         return 1;
     }

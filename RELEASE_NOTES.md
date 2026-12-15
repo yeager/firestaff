@@ -1,5 +1,7 @@
 # Firestaff v3.0.430
 
+- `DM2 DOS`: Draw animated clouds and missiles on the magic map.
+
 - `DM2 DOS`: Show creature map chips and directional animation on the magic map.
 
 - `DM2 DOS`: Show floor objects on the magic map when the object rune is enabled.

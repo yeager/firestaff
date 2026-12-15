@@ -1,3 +1,8 @@
+- 2026-12-15: DOS magic maps draw missile and cloud chips in source order.
+  Directional missiles use their live timer, and clouds use the animated
+  frames and flip sequence. English and French retail-media fixtures verify
+  rendered source pixels for a temporary missile and cloud.
+
 - 2026-12-15: DOS magic maps draw static and mobile creature map chips using
   the DOS directional frame rules. English and French retail-media fixtures
   compare rendered pixels with the source chips, including carried objects
