@@ -194,6 +194,27 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
     (void)dm2_v1_boot_runtime_render_frame(launch.profile, opened, 320, 320, 200,
                                            NULL, NULL, &render);
     if (!render.v1_succeeded) goto done;
+    if (!scout) {
+        const uint8_t *font = NULL;
+        uint32_t hash = 0;
+        DM2_V1_InterfacePalette palette;
+        if (!dm2_v1_boot_interface_font_table(launch.profile, &font, &hash) || !hash ||
+            !dm2_v1_boot_interface_palette(launch.profile, &palette)) goto done;
+        for (int i = 0; i < 4; ++i) {
+            DM2_V1_InterfaceRect label;
+            if (!dm2_v1_boot_query_blit_rect_for_dimensions(launch.profile,
+                    (uint16_t)(105 + i), 5, 5, &label)) goto done;
+            for (int row = 0; row < 6; ++row)
+                for (int col = 0; col < 6; ++col) {
+                    int x = label.x + col, y = label.y + label.h - 5 + row;
+                    uint8_t bits = font[row * 128 + 'r' + i];
+                    uint8_t expected = palette.palette16[
+                        col < 5 && (bits & (0x10u >> col)) ? 0 : 2];
+                    if (x < 0 || x >= 320 || y < 0 || y >= 200 ||
+                        opened[y * 320 + x] != expected) goto done;
+                }
+        }
+    }
     for (int y = rect.y; y < rect.y + rect.h; ++y)
         for (int x = rect.x; x < rect.x + rect.w; ++x)
             if (opened[y * 320 + x] != closed[y * 320 + x]) ++changed;
@@ -236,6 +257,21 @@ static int test_magic_map_panel(const char *archive, const char *path, int scout
         if (!marker_changed) goto done;
     }
     stage = 54;
+    if (!scout) {
+        uint8_t toggled[320 * 200] = {0};
+        DM2_V1_InterfaceRect icon;
+        int icon_changed = 0;
+        if (!dm2_v1_boot_query_blit_rect_for_dimensions(launch.profile, 101, 9, 9, &icon) ||
+            !dm2_v1_runtime_click_magical_map_rune(0)) goto done;
+        memset(&render, 0, sizeof(render));
+        (void)dm2_v1_boot_runtime_render_frame(launch.profile, toggled, 320, 320, 200,
+                                               NULL, NULL, &render);
+        if (!render.v1_succeeded) goto done;
+        for (int y = icon.y; y < icon.y + icon.h; ++y)
+            for (int x = icon.x; x < icon.x + icon.w; ++x)
+                icon_changed += toggled[y * 320 + x] != opened[y * 320 + x];
+        if (!icon_changed || !dm2_v1_runtime_click_magical_map_rune(0)) goto done;
+    }
     if (!changed ||
         (!scout && dm2_v1_runtime_click_magic_map(rect.x + 5, rect.y + 5)) ||
         !dm2_v1_runtime_click_magical_map_rune(0) ||

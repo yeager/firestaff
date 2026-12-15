@@ -1,3 +1,7 @@
+- 2026-12-15: DOS magic-map rune controls draw their original GDAT
+  labels and switch icon states. English and French retail-media tests
+  compare the six-row glyphs against the interface font.
+
 - 2026-12-15: DOS magic maps draw missile and cloud chips in source order.
   Directional missiles use their live timer, and clouds use the animated
   frames and flip sequence. English and French retail-media fixtures verify

@@ -6,7 +6,7 @@ leaving the panel. Earlier statements below about there being no live map
 renderer or event 150 handler describe the previous state.
 
 Remaining map work includes additional dynamic tile and stationary overlays,
-complete dynamic tile summaries, rune labels and command slots, teleporter
+complete dynamic tile summaries, command slots, teleporter
 redirection and full scout behavior, and platform-specific input and presentation
 beyond PC English and French. An in-memory scout fixture now verifies destination
 clicks and marker changes with retail data. The grid collector can

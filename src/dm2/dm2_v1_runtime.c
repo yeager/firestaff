@@ -17697,8 +17697,8 @@ static void dm2_map_blit(void *ctx, void *src, void *dst, DM2_V1_Rect *rect,
                 dx >= d->clip.x + d->clip.w || dy >= d->clip.y + d->clip.h ||
                 px < 0 || py < 0 || px >= a->width || py >= a->height) continue;
             color = a->pixels[py * a->stride + px];
-            if (color < 16 && color != alpha)
-                d->framebuffer[dy * d->stride + dx] = pal[color];
+            if (color != alpha)
+                d->framebuffer[dy * d->stride + dx] = color < 16 ? pal[color] : color;
         }
     }
 }
@@ -17940,6 +17940,33 @@ static void dm2_map_draw_picture(DM2_MagicMapDraw *d, int index, int field,
     dm2_map_blit(d, a, d, &dst, sx, sy, 0, 0, -1, 0, 4, 8, a->palette);
 }
 
+/* SKW_29ee_1d03 draws r through u with the GDAT interface font after
+ * each rune icon. DRAW_SIMPLE_STR requests a 5x5 metrics rectangle,
+ * then DRAW_STRING blits the six-row, six-pixel character at its baseline. */
+static void dm2_map_draw_rune_labels(DM2_MagicMapDraw *d)
+{
+    const uint8_t *font = NULL;
+    uint32_t hash = 0;
+    if (!dm2_v1_boot_interface_font_table(d->profile, &font, &hash) || !hash) return;
+    for (int i = 0; i < 4; ++i) {
+        DM2_V1_InterfaceRect rect;
+        DM2_V1_Rect pixel;
+        unsigned char ch = (unsigned char)('r' + i);
+        if (!dm2_v1_boot_query_blit_rect_for_dimensions(d->profile,
+                (uint16_t)(105 + i), 5, 5, &rect)) continue;
+        for (int row = 0; row < 6; ++row) {
+            uint8_t bits = font[row * 128 + ch];
+            for (int col = 0; col < 6; ++col) {
+                pixel.x = (int16_t)(rect.x + col);
+                pixel.y = (int16_t)(rect.y + rect.h - 5 + row);
+                pixel.w = pixel.h = 1;
+                dm2_map_fill(d, 0, &pixel, dm2_map_color(d,
+                    col < 5 && (bits & (0x10u >> col)) ? 0 : 2));
+            }
+        }
+    }
+}
+
 static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, int y,
                                         uint8_t *fb, int stride, int width, int height)
 {
@@ -17991,6 +18018,7 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
             for (int i = 0; i < 4; ++i)
                 dm2_map_draw_picture(d, cls2,
                     (rt->source_v1e0b62 & (1 << i)) ? 0x4a : 0x49, 101 + i);
+            dm2_map_draw_rune_labels(d);
         }
     }
     {
