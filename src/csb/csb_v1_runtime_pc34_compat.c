@@ -15758,6 +15758,48 @@ int csb_v1_runtime_grab_floor_object_for_view_cell_pc34(
     return 1;
 }
 
+int csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(
+    CSB_V1_RuntimeProfile *profile, int view_cell)
+{
+    static const int step_x[4] = { 0, 1, 0, -1 };
+    static const int step_y[4] = { -1, 0, 1, 0 };
+    CSB_V1_DungeonData *dungeon;
+    uint16_t hand, placed;
+    int level, x, y, dir, type, size;
+
+    if (!profile || !(dungeon = profile->dungeon_handle) ||
+        !profile->party_state_valid || profile->leader_index < 0 ||
+        view_cell < 0 || view_cell > 3) return 0;
+    hand = csb_v1_runtime_export_leader_hand_thing(profile);
+    if (hand == THING_NONE || hand == THING_ENDOFLIST ||
+        !csb_v1_dungeon_get_thing_record(dungeon, hand, &type, NULL, &size) ||
+        type < 5 || type >= 14 || size < 4) return 0;
+    dir = profile->party_dir & 3;
+    level = profile->current_level;
+    x = profile->party_x + (view_cell >= 2 ? step_x[dir] : 0);
+    y = profile->party_y + (view_cell >= 2 ? step_y[dir] : 0);
+    if (csb_v1_dungeon_get_raw_square(dungeon, level, x, y) < 0 ||
+        (view_cell >= 2 &&
+         csb_v1_dungeon_get_square_type(dungeon, level, x, y) == 0)) return 0;
+    placed = (uint16_t)((hand & 0x3fffu) | (((dir + view_cell) & 3) << 14));
+    /* CLIKVIEW.C F0374 removes the hand object before F0267 places it.
+     * The square-list owner also handles creation of an empty square entry. */
+    profile->party_state.LeaderHandThing = THING_NONE;
+    if (profile->csbwin_gameblock2_summary_valid)
+        profile->csbwin_object_in_hand = THING_NONE;
+    if (!csb_v1_runtime_append_thing_to_square_tail(dungeon, placed, level, x, y)) {
+        profile->party_state.LeaderHandThing = hand;
+        if (profile->csbwin_gameblock2_summary_valid)
+            profile->csbwin_object_in_hand = hand;
+        return 0;
+    }
+    csb_v1_runtime_process_object_floor_sensors_at(profile, dungeon, placed,
+                                                   level, x, y, 1);
+    (void)csb_v1_runtime_apply_object_consequences_at_square(
+        profile, dungeon, &placed, -1, &level, &x, &y);
+    return 1;
+}
+
 int csb_v1_runtime_object_overlay_info(
     const CSB_V1_RuntimeProfile *profile,
     uint16_t object_thing,

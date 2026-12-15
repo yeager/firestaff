@@ -2727,6 +2727,8 @@ int csb_v1_runtime_grab_floor_object_for_view_cell_pc34(
     CSB_V1_RuntimeProfile *profile,
     int view_cell,
     uint16_t *out_thing);
+int csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(
+    CSB_V1_RuntimeProfile *profile, int view_cell);
 
 int csb_v1_runtime_object_overlay_info(
     const CSB_V1_RuntimeProfile *profile,

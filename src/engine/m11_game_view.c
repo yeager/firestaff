@@ -53880,8 +53880,36 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
             return M11_GAME_INPUT_REDRAW;
         }
     }
+    if (atariSt &&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE) {
+        /* CLIKVIEW.C F0377 uses COMMAND.C G0462 for held-object drops.
+         * These boxes use source screen Y, while M11 supplies viewport Y. */
+        static const int pile_boxes[4][4] = {
+            { 24, 111, 148, 168 }, { 112, 199, 148, 168 },
+            { 112, 183, 122, 147 }, { 40, 111, 122, 147 }
+        };
+        int cell;
+        for (cell = 0; cell < 4; ++cell) {
+            const int *box = pile_boxes[cell];
+            int screen_y = localY + 33;
+            if (localX >= box[0] && localX <= box[1] &&
+                screen_y >= box[2] && screen_y <= box[3] &&
+                csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(
+                    &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
+                    cell)) {
+                DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
+                m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
+                memset(&state->lastTickResult, 0, sizeof(state->lastTickResult));
+                if (m11_native_phase_rejected(state, m11_end_source_input_phase(state),
+                        "DROP")) return M11_GAME_INPUT_IGNORED;
+                m11_refresh_hash(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
+        }
+    }
     if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE &&
-        localY >= 14 && localY <= 69) {
+        localY >= 14 && localY <= 69 &&
+        (!atariSt || (localX >= 32 && localX <= 191))) {
         unsigned short throwThing = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
         int championIndex = state->world.party.activeChampionIndex;
         int throwSide = (localX < 112) ? 0 : 1;

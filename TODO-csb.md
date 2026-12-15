@@ -2776,3 +2776,11 @@ Atari launcher integration asserts that title and entrance frames keep their
 source palette. The focused real-media launcher test passes. Capture the same
 original and Firestaff entrance frame again to confirm the displayed colors,
 then compare the first live Atari dungeon frame against Hatari.
+## Atari floor drops (2026-12-15)
+
+The Atari viewport now routes held-object clicks in the four G0462 pile
+boxes to the CSB runtime. F0374 determines the square and cell, and the
+runtime updates the original thing chain and processes floor sensors and
+object consequences. The real MINI.DAT regression checks a controlled
+pickup and viewport drop with an original object. Natural walking routes,
+alcove drops and full platform parity remain open.

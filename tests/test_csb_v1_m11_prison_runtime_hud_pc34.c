@@ -679,6 +679,74 @@ static int check_atari_st_c017_inventory_viewport(
     return matches;
 }
 
+/* A disposable original MINI session exercises the viewport's held-object
+ * click. Pose selection is controlled here so every source record remains
+ * original and the test does not depend on a particular walking route. */
+static void check_atari_floor_drop(const M11_GameLaunchSpec *spec)
+{
+    static const int dx[4] = {0, 1, 0, -1};
+    static const int dy[4] = {-1, 0, 1, 0};
+    static const int click_x[4] = {64, 150, 145, 75};
+    static const int click_y[4] = {158, 158, 135, 135};
+    M11_GameViewState view;
+    CSB_V1_BootProfile *profile;
+    CSB_V1_RuntimeProfile *runtime;
+    uint16_t grabbed = THING_NONE;
+    int x, y, cell = -1, target_x = -1, target_y = -1, dir;
+    int found = 0, thing, guard;
+
+    M11_GameView_Init(&view);
+    if (!M11_GameView_Start(&view, spec)) {
+        CHECK(0, "disposable Atari floor interaction session starts");
+        M11_GameView_Shutdown(&view);
+        return;
+    }
+    profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+    runtime = profile ? &profile->runtime : NULL;
+    CHECK(runtime && runtime->dungeon_handle, "Atari floor interaction has a dungeon");
+    if (!runtime || !runtime->dungeon_handle) goto done;
+    dir = runtime->party_dir & 3;
+    for (x = 0; x < runtime->dungeon_handle->level_widths[runtime->current_level] && !found; ++x) {
+        for (y = 0; y < runtime->dungeon_handle->level_heights[runtime->current_level] && !found; ++y) {
+            if (csb_v1_dungeon_get_square_type(runtime->dungeon_handle,
+                    runtime->current_level, x, y) != 1) continue;
+            runtime->party_x = x;
+            runtime->party_y = y;
+            for (cell = 0; cell < 4; ++cell) {
+                if (csb_v1_runtime_grab_floor_object_for_view_cell_pc34(
+                        runtime, cell, &grabbed)) {
+                    target_x = x + (cell >= 2 ? dx[dir] : 0);
+                    target_y = y + (cell >= 2 ? dy[dir] : 0);
+                    found = 1;
+                    break;
+                }
+            }
+        }
+    }
+    CHECK(found, "original Atari dungeon supplies a grabbable floor object");
+    if (!found) goto done;
+    CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(&view, grabbed),
+          "M11 receives the original floor object");
+    (void)M11_GameView_HandlePointer(&view, 48 + click_x[cell], click_y[cell], 1);
+    (void)M11_GameView_HandlePointerButtonRelease(
+        &view, 48 + click_x[cell], click_y[cell], DM1_V1_MOUSE_MASK_LEFT_PC34);
+    CHECK(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&view) == THING_NONE &&
+              runtime->party_state.LeaderHandThing == THING_NONE,
+          "Atari pile click releases the leader hand");
+    thing = csb_v1_dungeon_get_first_thing(runtime->dungeon_handle,
+        runtime->current_level, target_x, target_y);
+    for (guard = 0; guard < 128 && thing != 0xfffe && thing != 0xffff; ++guard) {
+        if (((uint16_t)thing & 0x3fffu) == (grabbed & 0x3fffu)) break;
+        thing = csb_v1_dungeon_f0159_get_next_thing_pc34(
+            runtime->dungeon_handle, (uint16_t)thing);
+    }
+    CHECK(guard < 128 && thing != 0xfffe && thing != 0xffff &&
+              (((thing >> 14) & 3) == ((dir + cell) & 3)),
+          "Atari pile click links the original object in its selected cell");
+done:
+    M11_GameView_Shutdown(&view);
+}
+
 int main(void)
 {
     char fallback[1024];
@@ -2327,6 +2395,8 @@ int main(void)
         }
     }
     M11_GameView_Shutdown(&view);
+    if (atari_mini && atari_mini[0] && spec.savePath)
+        check_atari_floor_drop(&spec);
     if (relaunch_save_available) {
         M11_GameLaunchSpec resumed_spec = spec;
         M11_GameViewState resumed_view;
