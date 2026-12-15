@@ -18460,7 +18460,9 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
             &g_dm2_frame_ownership,
             dm2_v1_viewport_teleporter_map_chip_graphic_index());
     }
-    if (viewport.asset_hud_core_drawn_count > 0) {
+    if (viewport.asset_hud_core_drawn_count > 0 &&
+        !(rt->boot && rt->boot->platform == DM2_PLATFORM_AMIGA_EN &&
+          hud_material_plan_consumed && hud_material_plan.amiga_native_move_arrows)) {
         /* skproject loads interface GDAT through
          * DM2_LOAD_GDAT_INTERFACE_00_02 before the runtime HUD draw. */
         dm2_runtime_add_viewport_asset_evidence(
@@ -18480,13 +18482,14 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
             dm2_v1_viewport_hud_core_graphic_index(
                 DM2_V1_VIEWPORT_GFX_HUD_CORE_PORTRAIT_PANEL));
     }
-    if (rt->boot && rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA &&
-        hud_material_plan_consumed) {
+    if (rt->boot && hud_material_plan_consumed &&
+        (rt->boot->platform == DM2_PLATFORM_FMTOWNS_JA ||
+         (rt->boot->platform == DM2_PLATFORM_AMIGA_EN &&
+          hud_material_plan.amiga_native_move_arrows))) {
         /* SKWIN/SkWinCore.cpp:7594 DRAW_SQUAD_SPELL_AND_LEADER_ICON
-         * is part of the native squad drawing pass. Formation fills, icons,
-         * figures and the selected status pane are counted in
-         * asset_hud_portrait_drawn_count, but they are not CHAMPIONS
-         * portraits. Validate the actual consumed native command family. */
+         * belongs to the native squad pass. Towns and Amiga also draw
+         * figures and status panes. Validate the consumed native commands
+         * directly because these are counted alongside portrait blits. */
         for (int i = 0; i < hud_material_plan.command_count; ++i) {
             const DM2_V1_GdatHudM11Command *command =
                 &hud_material_plan.commands[i];

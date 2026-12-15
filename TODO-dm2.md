@@ -1,3 +1,8 @@
+2026-12-15 Amiga HUD: The original-media title regression passes after
+native squad evidence is admitted. Continue with full inventory interaction
+and physical presentation verification. Mac retail M11 passes with the
+original disc, including the music route after movement.
+
 2026-12-15 FM Towns: Native squad HUD commands now admit the original
 viewport frame. The original-media M11 regression passes. Continue with
 full inventory interaction and physical presentation verification.

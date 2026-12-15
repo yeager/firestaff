@@ -7,6 +7,9 @@
 
 ## User-facing changes
 
+- `DM2 Amiga`: Restore dungeon presentation when native squad HUD
+  elements are drawn.
+
 - `DM2 FM Towns`: Restore dungeon presentation when the native squad HUD
   contains formation icons and the selected status pane.
 

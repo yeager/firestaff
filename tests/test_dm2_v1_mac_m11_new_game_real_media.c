@@ -114,7 +114,9 @@ static int mac_status_pane_real_media_plan_checks(
             party.champions[slot].current_hp = slot == dead ? 0 : 10;
         if (!dm2_v1_boot_gdat_hud_m11_command_plan(
                 profile, &party, &plan) || !plan.valid ||
-            !plan.mac_native_layout || plan.command_count != 14 ||
+            !plan.mac_native_layout ||
+            /* Dead champions retain their status pane without a portrait. */
+            plan.command_count != 14 - (dead >= 0 ? 1 : 0) ||
             plan.command_hash !=
                 dm2_v1_gdat_hud_m11_command_plan_hash(&plan)) {
             fprintf(stderr, "Mac pane plan build failed scenario=%d valid=%d mac=%d commands=%d hash=%x portrait=%d status-bound=%d status-index=%d\n",
@@ -852,6 +854,15 @@ int main(void)
             int nearby_y = -1;
             int nearby;
             (void)M11_GameView_AdvanceIdleTick(&view);
+            /* Events are due only when their source timestamps are reached.
+             * The first source tick must advance the clock even if no MIDI
+             * event falls within that interval. */
+            if (tick == 0 && view.dm2State.music_elapsed_us != 55000u) {
+                fprintf(stderr,
+                        "FAIL: Mac New Game did not advance the selected MIDI cue on its first gameplay tick\n");
+                M11_GameView_Shutdown(&view);
+                return 1;
+            }
             if ((tick % 10) != 9 && tick != 3599) continue;
             nearby = mac_live_map_has_nearby_creature(
                 spawn_dungeon, 0, 1, 8, &nearby_x, &nearby_y);
@@ -1403,12 +1414,6 @@ int main(void)
                 "FAIL: Mac forward-arrow click did not move north to (1,7) (party=%d,%d,%d)\n",
                 dm2_v1_runtime_get_party_x(), dm2_v1_runtime_get_party_y(),
                 dm2_v1_runtime_get_party_dir());
-        M11_GameView_Shutdown(&view);
-        return 1;
-    }
-    if (view.dm2State.music_events_due == 0u) {
-        fprintf(stderr,
-                "FAIL: Mac New Game did not advance the selected MIDI cue on its first gameplay tick\n");
         M11_GameView_Shutdown(&view);
         return 1;
     }

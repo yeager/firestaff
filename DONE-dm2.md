@@ -1,3 +1,10 @@
+- 2026-12-15: Amiga native squad commands now provide raw and decoded
+  HUD evidence without treating formation elements as portraits.
+  The original-media title test passes. The Mac retail M11 regression
+  also passes with the original disc, including status panes and the
+  post-move music route. A loose Mac copy without the application
+  resource fork cannot supply that music route.
+
 - 2026-12-15: FM Towns native squad commands now supply their own raw and
   decoded HUD evidence. Formation icons no longer count as CHAMPIONS
   portraits during frame admission. The original-media M11 test passes
