@@ -173,13 +173,22 @@ jobs:
           else
             brew install sdl3_ttf
           fi
-          if ! brew install python@3.13 python-tk@3.13; then
-            # GitHub's Intel macOS runner can ship conflicting framework-Python
-            # links. The formulae are still usable from their Homebrew prefix.
-            brew list --versions python@3.13 >/dev/null
-            brew list --versions python-tk@3.13 >/dev/null
-            echo "Using installed Python formulae without linking runner Python paths."
+          if [[ "$FIRESTAFF_ARCH" == "x86_64" ]]; then
+            # Homebrew's Intel Python/Tk source builds can fail in pip.
+            # Use the signed, checksum-pinned python.org universal installer.
+            python_pkg="$RUNNER_TEMP/python-3.13.11-macos11.pkg"
+            curl --fail --location --retry 3 https://www.python.org/ftp/python/3.13.11/python-3.13.11-macos11.pkg -o "$python_pkg"
+            echo "23fc42230cfe139346516402e395af381ed093032a43a1231c43bca864f006bd  $python_pkg" | shasum -a 256 -c -
+            pkgutil --check-signature "$python_pkg" | grep -F 'Developer ID Installer: Python Software Foundation (BMM5U3QVKW)'
+            sudo installer -pkg "$python_pkg" -target /
+            mac_python=/Library/Frameworks/Python.framework/Versions/3.13/bin/python3.13
+          else
+            brew install python@3.13 python-tk@3.13
+            mac_python="$(brew --prefix python@3.13)/bin/python3.13"
           fi
+          "$mac_python" -c 'import tkinter, pip; assert tkinter.TkVersion >= 8.6'
+          "$mac_python" -m pip --version
+          echo "FIRESTAFF_MAC_PYTHON=$mac_python" >> "$GITHUB_ENV"
 
       - name: Configure
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
@@ -190,13 +199,13 @@ jobs:
           firestaff_m11_audio_probe --parallel 4
 
       - name: Bundle Artpack Studio
-        run: FIRESTAFF_ARTPACK_PYTHON="$(brew --prefix python@3.13)/bin/python3.13" ./scripts/build_artpack_studio_bundle.sh "$PWD/build/artpack-studio-bundle"
+        run: FIRESTAFF_ARTPACK_PYTHON="$FIRESTAFF_MAC_PYTHON" ./scripts/build_artpack_studio_bundle.sh "$PWD/build/artpack-studio-bundle"
 
       - name: Bundle Dungeon Studio
-        run: FIRESTAFF_DUNGEON_PYTHON="$(brew --prefix python@3.13)/bin/python3.13" ./scripts/build_dungeon_studio_bundle.sh "$PWD/build/dungeon-studio-bundle"
+        run: FIRESTAFF_DUNGEON_PYTHON="$FIRESTAFF_MAC_PYTHON" ./scripts/build_dungeon_studio_bundle.sh "$PWD/build/dungeon-studio-bundle"
 
       - name: Bundle Savegame Editor
-        run: FIRESTAFF_SAVEGAME_PYTHON="$(brew --prefix python@3.13)/bin/python3.13" ./scripts/build_savegame_editor_bundle.sh "$PWD/build/savegame-editor-bundle"
+        run: FIRESTAFF_SAVEGAME_PYTHON="$FIRESTAFF_MAC_PYTHON" ./scripts/build_savegame_editor_bundle.sh "$PWD/build/savegame-editor-bundle"
 
       - name: Smoke probes
         shell: bash
