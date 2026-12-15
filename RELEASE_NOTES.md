@@ -6,6 +6,11 @@
 
 # Firestaff v3.0.430
 
+- `DM2 DOS`: Preserve the original status-pane background for zero-scale bars.
+
+- `DM2 DOS`: Verify HUD name glyphs and shadows against original font data.
+
+
 - `DM2 DOS`: Add source-pixel checks for the English and French startup menu and generic HUD portraits.
 
 

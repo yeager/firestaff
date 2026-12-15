@@ -11490,33 +11490,29 @@ void dm2_v1_render_ui_chrome(DM2_V1_ViewportState *s)
                         s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
                 }
                 if (dead) continue;
-                dm2_v1_fill_rect(s,
-                                 &plan.champion_slots[slot].hp_bar_rect,
-                                 dm2_v1_hud_palette_color(
-                                     s, DM2_COL_BLACK));
-                dm2_v1_fill_rect(s,
-                                 &plan.champion_slots[slot].hp_fill_rect,
-                                 dm2_v1_hud_palette_color(
-                                     s, plan.champion_slots[slot]
-                                            .stat_bar_color));
-                dm2_v1_fill_rect(s,
-                                 &plan.champion_slots[slot].stamina_bar_rect,
-                                 dm2_v1_hud_palette_color(
-                                     s, DM2_COL_BLACK));
-                dm2_v1_fill_rect(s,
-                                 &plan.champion_slots[slot].stamina_fill_rect,
-                                 dm2_v1_hud_palette_color(
-                                     s, plan.champion_slots[slot]
-                                            .stat_bar_color));
-                dm2_v1_fill_rect(s,
-                                 &plan.champion_slots[slot].mana_bar_rect,
-                                 dm2_v1_hud_palette_color(
-                                     s, DM2_COL_BLACK));
-                dm2_v1_fill_rect(s,
-                                 &plan.champion_slots[slot].mana_fill_rect,
-                                 dm2_v1_hud_palette_color(
-                                     s, plan.champion_slots[slot]
-                                            .stat_bar_color));
+                /* DM2_DRAW_PLAYER_3STAT_HEALTH_BAR fills only when
+                 * DM2_SCALE_RECT succeeds. A zero scale returns NULL, so
+                 * leave the source status-pane image visible in that strip. */
+                {
+                    DM2_V1_HudChampionSlotRender *slot_plan =
+                        &plan.champion_slots[slot];
+                    const DM2_V1_HudChampionState *hero =
+                        &s->hud_party.champions[slot];
+                    const DM2_V1_ViewportRect *bars[3] = {
+                        &slot_plan->hp_bar_rect, &slot_plan->stamina_bar_rect,
+                        &slot_plan->mana_bar_rect };
+                    const DM2_V1_ViewportRect *fills[3] = {
+                        &slot_plan->hp_fill_rect, &slot_plan->stamina_fill_rect,
+                        &slot_plan->mana_fill_rect };
+                    for (int stat = 0; stat < 3; ++stat) {
+                        if (hero->stat_scale_source_bound &&
+                            hero->stat_scale[stat] == 0) continue;
+                        dm2_v1_fill_rect(s, bars[stat],
+                            dm2_v1_hud_palette_color(s, DM2_COL_BLACK));
+                        dm2_v1_fill_rect(s, fills[stat],
+                            dm2_v1_hud_palette_color(s, slot_plan->stat_bar_color));
+                    }
+                }
                 if (plan.champion_slots[slot].leader && !s->asset_profile) {
                     dm2_v1_fill_rect(
                         s,

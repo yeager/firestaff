@@ -823,6 +823,35 @@ done:
     return ok;
 }
 
+static int test_hud_unscaled_bar_background(DM2_V1_BootProfile *profile,
+    const DM2_V1_HudPartyState *hud, const uint8_t *frame, int slot,
+    const DM2_V1_InterfaceRect *bar)
+{
+    DM2_V1_GdatHudM11CommandPlan plan = {0};
+    int ok = 0;
+    if (!dm2_v1_boot_gdat_hud_m11_command_plan(profile, hud, &plan)) return 0;
+    for (int i = 0; i < plan.command_count; ++i) {
+        const DM2_V1_GdatHudM11Command *cmd = &plan.commands[i];
+        if (cmd->kind != DM2_V1_GDAT_HUD_M11_COMMAND_MAC_STATUS_PANE ||
+            cmd->destination_rect_id != 161 + slot || !cmd->pixels) continue;
+        if (cmd->width != cmd->destination.w ||
+            cmd->height != cmd->destination.h ||
+            bar->x < cmd->destination.x || bar->y < cmd->destination.y ||
+            bar->x + bar->w > cmd->destination.x + cmd->width ||
+            bar->y + bar->h > cmd->destination.y + cmd->height) break;
+        ok = 1;
+        for (int y = bar->y; y < bar->y + bar->h; ++y)
+            for (int x = bar->x; x < bar->x + bar->w; ++x) {
+                uint8_t pixel = cmd->pixels[(y - cmd->destination.y) * cmd->width +
+                                             x - cmd->destination.x];
+                if (pixel >= 16 || frame[y * 320 + x] != cmd->palette16[pixel]) ok = 0;
+            }
+        break;
+    }
+    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+    return ok;
+}
+
 /* SKProject DM2_DRAW_PLAYER_3STAT_HEALTH_BAR uses the source RAW4
  * rectangles and the champion's color. Verify framebuffer pixels, including
  * the unfilled portion, after a physical HUD composition. */
@@ -858,6 +887,12 @@ static int test_hud_stat_pixels(DM2_V1_BootProfile *profile,
             }
             if (bar.x < 0 || bar.y < 0 || bar.x + bar.w > 320 ||
                 bar.y + bar.h > 200) return 0;
+            if (!hero->stat_scale[stat]) {
+                if (!test_hud_unscaled_bar_background(profile, hud, frame, slot, &bar))
+                    return 0;
+                ++checked;
+                continue;
+            }
             for (int y = bar.y; y < bar.y + bar.h; ++y)
                 for (int x = bar.x; x < bar.x + bar.w; ++x) {
                     int lit = x >= fill.x && x < fill.x + fill.w &&
@@ -912,6 +947,63 @@ done:
     return ok;
 }
 
+/* QUERY_FONT expands the six-row source table. DRAW_STRONG_TEXT draws
+ * the foreground last, after its two shadow passes. Check those foreground
+ * pixels independently of the portrait and panel underneath. */
+static int test_hud_name_pixels(DM2_V1_BootProfile *profile,
+    const DM2_V1_HudPartyState *hud, const uint8_t *frame)
+{
+    const uint8_t *rows = NULL;
+    uint32_t hash = 0;
+    DM2_V1_InterfacePalette palette;
+    DM2_V1_InterfaceActionTable actions;
+    uint8_t colors[16];
+    int checked = 0;
+    if (!profile || !hud || !frame ||
+        !dm2_v1_boot_interface_font_table(profile, &rows, &hash) || !hash ||
+        !dm2_v1_boot_interface_palette(profile, &palette) ||
+        !dm2_v1_boot_interface_action_table(profile, &actions)) return 0;
+    memcpy(colors, palette.palette16, sizeof(colors));
+    if (!dm2_v1_interface_action_table_remap_palette(
+            &actions, colors, 16, 0, -1, -1)) return 0;
+    for (int slot = 0; slot < hud->champion_count && slot < 4; ++slot) {
+        const DM2_V1_HudChampionState *hero = &hud->champions[slot];
+        DM2_V1_InterfaceRect rect;
+        uint8_t mask[7][DM2_V1_HUD_CHAMPION_NAME_MAX * 6 + 1] = {{0}};
+        size_t length = 0;
+        if (!hero->occupied) continue;
+        while (length < DM2_V1_HUD_CHAMPION_NAME_MAX && hero->name[length]) ++length;
+        if (!length) continue;
+        if (!dm2_v1_boot_query_blit_rect_for_dimensions(profile,
+                (uint16_t)(165 + slot), (int)length * 6 - 1, 5, &rect))
+            return 0;
+        for (int pass = 0; pass < 3; ++pass)
+            for (size_t glyph = 0; glyph < length; ++glyph) {
+                unsigned char character = (unsigned char)hero->name[glyph];
+                if (character >= 128) return 0;
+                for (int row = 0; row < 6; ++row)
+                    for (int col = 0; col < 5; ++col) {
+                        if (!(rows[row * 128 + character] & (0x10u >> col))) continue;
+                        mask[row + (pass < 2)][glyph * 6 + col + (pass == 1)] =
+                            pass == 2 ? 2 : 1;
+                    }
+            }
+        for (int row = 0; row < 7; ++row)
+            for (size_t col = 0; col < length * 6 + 1; ++col) {
+                int x = rect.x + (int)col, y = rect.y + row;
+                if (!mask[row][col]) continue;
+                if (x < 0 || x >= 320 || y < 0 || y >= 200 ||
+                    frame[y * 320 + x] != colors[mask[row][col] == 1 ? 0 :
+                                                hero->leader ? 9 : 15]) {
+                    fprintf(stderr, "HUD name pixel slot=%d xy=%d,%d\n", slot, x, y);
+                    return 0;
+                }
+                ++checked;
+            }
+    }
+    return checked > 0;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -954,7 +1046,8 @@ int main(void)
         if (held == 0u || held == 0xffffu || !render.v1_succeeded ||
             !dm2_v1_runtime_last_hud_party_state(&hud) ||
             !test_hud_stat_pixels(launch.profile, &hud, framebuffer) ||
-            !test_hud_portrait_pixels(launch.profile, &hud, framebuffer)) goto done;
+            !test_hud_portrait_pixels(launch.profile, &hud, framebuffer) ||
+            !test_hud_name_pixels(launch.profile, &hud, framebuffer)) goto done;
         before = hud;
         old_leader = hud.leader_index;
         if (old_leader < 0 || old_leader >= dm2_v1_runtime_get_champion_count())
@@ -976,6 +1069,7 @@ int main(void)
             !dm2_v1_runtime_last_hud_party_state(&hud) ||
             !test_hud_stat_pixels(launch.profile, &hud, framebuffer) ||
             !test_hud_portrait_pixels(launch.profile, &hud, framebuffer) ||
+            !test_hud_name_pixels(launch.profile, &hud, framebuffer) ||
             hud.leader_index != selected || !hud.champions[selected].leader ||
             hud.champions[old_leader].leader ||
             hud.champions[selected].stat_bar_color != before.champions[selected].stat_bar_color ||

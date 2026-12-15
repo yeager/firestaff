@@ -1,3 +1,11 @@
+- 2026-12-15: Zero-scale DOS HUD bars now retain the original status-pane
+  pixels when SCALE_RECT returns no rectangle. Retail tests compare those
+  pixels against the GDAT pane.
+
+- 2026-12-15: DOS retail HUD tests now compare champion-name glyphs,
+  shadows and colors with the original six-row font and interface palette,
+  before and after leader selection.
+
 - 2026-12-15: DOS startup CLI tests now compare every presented SKULL
   pixel in RGB against the authenticated TITLE/0/4 image and interface
   palette. English and French captures matched. The HUD retail test also

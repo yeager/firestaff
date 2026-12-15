@@ -1,3 +1,11 @@
+2026-12-15 DOS zero-scale HUD follow-up: Retail tests verify the source
+pane remains visible for empty bars. Additional poses and platforms remain
+unverified.
+
+2026-12-15 DOS HUD text follow-up: Retail tests check the rendered name
+glyphs and shadows in the resumed squad. Other poses, lighting levels and
+platforms still need visual verification.
+
 2026-12-15 DOS startup follow-up: English and French presented SKULL
 frames match the source image and palette. This covers the static menu;
 physical display, input and audio parity remain unverified.
