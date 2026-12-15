@@ -27870,6 +27870,9 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
     DM2_RuntimeAttackQueueContext queue;
     DM2_RuntimeWieldContext wield;
     DM2_RuntimeCreateMinionContext minion_context;
+    DM2_V1_HandActionEntry selected_actions[
+        DM2_V1_ITEM_HAND_ACTIVABLE_MAX_ACTIONS];
+    size_t selected_action_count = 0u;
     DM2_V1_SourceTimerQueue timer_queue_before;
     uint8_t attack_counter_before;
     uint16_t attack_hero_flag_before = 0;
@@ -27919,11 +27922,17 @@ static int dm2_v1_runtime_proceed_hand_command_variant(
         return 0;
     }
 
-    /* c_events.cpp passes 0..2 to DM2_ENGAGE_COMMAND. The current item
-     * command table is the four CMDSTR text entries beginning at entry 8;
-     * resolve that table from the mounted real GDAT, never from labels or a
-     * host-side action list. */
-    entry = 8 + slot_index;
+    /* SKWINSPX v4 skchamp.cpp::IS_ITEM_HAND_ACTIVABLE compacts entries 8..11
+     * after location, action, charges, and skill filters. PROCEED_COMMAND_SLOT
+     * receives the compacted slot index, not the original CMDSTR entry. */
+    if (!dm2_runtime_collect_hand_actions(rt,
+            rt->source_party.curacthero - 1, rt->source_party.curactmode,
+            selected_actions, &selected_action_count) ||
+        (size_t)slot_index >= selected_action_count) {
+        if (receipt) receipt->fail_closed = 1;
+        return 0;
+    }
+    entry = selected_actions[slot_index].cmd;
     loader = dm2_v1_boot_asset_loader(rt->boot);
     if (!loader) {
         if (receipt) receipt->fail_closed = 1;

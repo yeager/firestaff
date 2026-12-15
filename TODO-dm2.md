@@ -150,8 +150,9 @@ distinct from the four rune-filter buttons described in the retail manual for
 advanced magic maps. Do not bind the command-row callback to the rune-button
 count. The DOS panel now collects the active map hand's eligible actions and
 draws their container-GDAT icons in the source rectangles for slots 0..2.
-Command-slot click execution and the Amiga, FM Towns, Macintosh, SPX v4 and
-SPX v5 draw variants remain open. Source:
+DOS slot clicks use that compacted action list. Keep unsupported command
+types fail-closed, and verify map-specific commands plus Amiga, FM Towns,
+Macintosh, SPX v4 and SPX v5 draw variants. Source:
 `SKWINSPX/src/v5/skguidrw.cpp:659-675,3869-3887`,
 `SKWINSPX/src/v5/skguidrw.cpp:5016-5036`,
 `SKWINDOS/dm2bya.cpp:2589-2604`,

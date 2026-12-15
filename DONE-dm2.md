@@ -1460,9 +1460,9 @@ their GDAT image, local palette, source offsets, wall-rectangle clip, and
 stack displacement. The source DOS EN/FR fixture confirms a viewport pixel
 change when an item is inserted and retains both interaction directions.
 
-2026-12-16: DOS magical-map panels collect the selected map hand's eligible
-CMDSTR actions through the same bounded skill, charge, and map-action gates
-as the source hand-action scan, then draw the corresponding container-GDAT
-icons in the source command-slot rectangles. The English DOS save regression
-passes with the live map panel and its existing terrain, marker, and rune
-checks. Slot activation and other platform variants remain open.
+2026-12-16: DOS command execution now resolves the compacted CMDSTR action
+list after the source location, action, charge, and skill filters. The
+magical-map panel draws those selected actions' container-GDAT icons in the
+source command-slot rectangles. The English DOS map-panel regression and the
+authentic SKSave1 WIELD regression pass. Unimplemented command types remain
+fail-closed, and other platform variants remain open.
