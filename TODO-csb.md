@@ -2795,3 +2795,9 @@ the complete cycle. The Atari real-data HUD regression also passes. A natural
 walk to an altar and a rendered altar click remain to be verified. The
 renderer now publishes the visible alcove object rectangle for pickup, and
 the runtime test checks ordinary alcove pickup and replacement as well.
+
+The Atari MINI.DAT regression now also walks from its saved pose through
+connected corridor squares using M11 turn and forward commands, then clicks
+the rendered floor object and drops it through the viewport. It uses no
+position writes for that route. This covers one reachable object on the
+saved level. A natural altar visit remains unverified.

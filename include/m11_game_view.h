@@ -4244,6 +4244,11 @@ int M11_GameView_GetV1ViewportBaseGraphic(int layer,
                                           int* outW,
                                           int* outH);
 
+/* Screen-space bounds published by the last Atari CSB viewport draw. */
+int M11_GameView_GetCsbAtariFloorClickBounds(
+    const M11_GameViewState *state, int view_cell,
+    int *x, int *y, int *width, int *height);
+
 #ifdef __cplusplus
 }
 #endif

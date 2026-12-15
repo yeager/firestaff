@@ -1667,6 +1667,24 @@ static M11_Dm1FloorItemHostPresentationReceipt
 static M11_Dm1FloorItemHostPresentationReceipt
     s_m11_dm1_alcove_item_host_presentation_receipt;
 static CSB_V1_AtariF0115ClickBounds s_m11_csb_atari_floor_click_bounds[4];
+static const M11_GameViewState *s_m11_csb_atari_click_owner;
+
+int M11_GameView_GetCsbAtariFloorClickBounds(
+    const M11_GameViewState *state, int view_cell,
+    int *x, int *y, int *width, int *height)
+{
+    const CSB_V1_AtariF0115ClickBounds *box;
+    if (!state || state != s_m11_csb_atari_click_owner ||
+        view_cell < 0 || view_cell >= 4 || !x || !y || !width || !height)
+        return 0;
+    box = &s_m11_csb_atari_floor_click_bounds[view_cell];
+    if (!box->valid) return 0;
+    *x = 48 + box->left;
+    *y = 33 + box->top;
+    *width = box->right - box->left + 1;
+    *height = box->bottom - box->top + 1;
+    return 1;
+}
 /* G0291[C05] is separate from the four per-view-cell floor-object boxes. */
 static CSB_V1_AtariF0115ClickBounds s_m11_csb_atari_c05_click_zone[4];
 static int s_m11_csb_atari_facing_alcove;
@@ -8366,6 +8384,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
     /* G0291 is cleared at the start of each source F0128 frame. */
     csb_v1_atari_f0115_click_bounds_clear(
         s_m11_csb_atari_floor_click_bounds);
+    s_m11_csb_atari_click_owner = NULL;
     csb_v1_atari_f0115_click_bounds_clear(
         s_m11_csb_atari_c05_click_zone);
     s_m11_csb_atari_facing_alcove = 0;
@@ -8420,6 +8439,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
         }
         return 0;
     }
+    s_m11_csb_atari_click_owner = state;
     dungeon = profile->runtime.dungeon_handle;
     floor_set = dungeon->map_floor_set[profile->runtime.current_level];
     wall_set = dungeon->map_wall_set[profile->runtime.current_level];
