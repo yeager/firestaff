@@ -1,3 +1,5 @@
+2026-12-15 French DOS startup: title Enter now follows the authenticated New Game event. The French INTRO and END executables differ from the English manifest. Verify their source media and playback independently before enabling the IBMIOP movie route for French DOS.
+
 2026-12-09 SKProject map-click event variants: the bounded
 `dm2_v1_skproject_click_magical_map_at` receipt now requires an explicit
 runtime variant and accepts DOS/SPX v5 event `0x55` or SKWIN/SPX v4 event

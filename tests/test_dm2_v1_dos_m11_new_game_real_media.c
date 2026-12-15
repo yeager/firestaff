@@ -170,6 +170,64 @@ static int nonpc_title_resume_rejects_dos_saves(
     return 1;
 }
 
+/* The retail English and French DOS executables contain the same title
+ * keyboard table (SKULLWIN/v1d39bc.dat). Enter sends event 0xd7 even
+ * when a host save row happens to be selected. */
+static int dos_french_title_enter(const char *archive)
+{
+    M11_GameViewState view;
+    M11_GameLaunchSpec spec;
+    uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT];
+    int ok;
+
+    if (!file_readable(archive)) {
+        puts("SKIP: authentic DM2 French DOS archive is not staged");
+        return 1;
+    }
+    memset(&spec, 0, sizeof(spec));
+    spec.gameId = "dm2";
+    spec.sourceId = "dm2";
+    spec.title = "DUNGEON MASTER II";
+    spec.dataDir = archive;
+    spec.launcherOptionsBound = 1;
+    spec.presentationWidth = M11_FB_WIDTH;
+    spec.presentationHeight = M11_FB_HEIGHT;
+    M11_GameView_Init(&view);
+    if (!M11_GameView_Start(&view, &spec)) return 0;
+    view.bootProbeFastForward = 1;
+    for (int i = 0; i < 1000 && view.dm2DosMveIntroActive &&
+                        !view.dm2DosMveIntroRejected; ++i)
+        M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    ok = view.dm2BootProfile &&
+        ((DM2_V1_BootProfile *)view.dm2BootProfile)->platform ==
+            DM2_PLATFORM_PC_FR &&
+        !view.dm2DosMveIntroActive && !view.dm2DosMveIntroRejected &&
+        view.dm2State.startup_menu_active;
+    if (ok) {
+        M11_GameInputResult result;
+        view.dm2State.startup_resume_available = 1;
+        view.dm2State.startup_menu_selected_row = 0;
+        result = M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT);
+        ok = result == M11_GAME_INPUT_REDRAW &&
+            !view.dm2StartupSaveSelectActive &&
+            !view.dm2State.startup_menu_active &&
+            view.dm2State.level_loaded;
+        if (!ok) fprintf(stderr, "French Enter result=%d menu=%d loaded=%d save=%d\n",
+                        result, view.dm2State.startup_menu_active,
+                        view.dm2State.level_loaded, view.dm2StartupSaveSelectActive);
+    } else {
+        fprintf(stderr, "French boot profile=%d intro=%d active=%d rejected=%d menu=%d\n",
+                view.dm2BootProfile ? (int)((DM2_V1_BootProfile *)view.dm2BootProfile)->platform : -1,
+                view.dm2DosMveIntroComplete, view.dm2DosMveIntroActive, view.dm2DosMveIntroRejected,
+                view.dm2State.startup_menu_active);
+    }
+    M11_GameView_Shutdown(&view);
+    puts(ok ? "PASS: French DOS title Enter dispatches NEW GAME" :
+              "FAIL: French DOS title Enter did not dispatch NEW GAME");
+    return ok;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -628,5 +686,5 @@ int main(void)
             amiga_archive, archive, DM2_PLATFORM_AMIGA_EN, "Amiga")) {
         return 1;
     }
-    return 0;
+    return dos_french_title_enter(getenv("FIRESTAFF_DM2_DOS_FR_ARCHIVE")) ? 0 : 1;
 }

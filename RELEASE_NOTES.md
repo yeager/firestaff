@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- DM2 French DOS: Enter on the title screen starts New Game through the original menu event.
+
 - `DM1 campaign tests`: Verify the normal-resource Iron/Solid prefix through
   the two original Screamer encounters and next Gold. Account for reused
   item slots and mana recovery during the cast tick. Later survival remains

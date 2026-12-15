@@ -4647,12 +4647,15 @@ static M11_GameInputResult m11_dm2_startup_handle_input(
     if (((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform ==
               DM2_PLATFORM_PC_EN ||
          ((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform ==
+              DM2_PLATFORM_PC_FR ||
+         ((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform ==
               DM2_PLATFORM_PC_JEWEL) {
-        /* The PC-DOS title's Enter action is source event 0xd7. The authentic
-         * JewelCase and PC English archives contain byte-identical SKULL.EXE,
-         * so the SKProject title-menu event table and GAME_LOAD path are
-         * shared. The selected row is not a substitute for the GDAT action;
-         * dispatch the verified source rectangle for both profiles. */
+        /* The PC-DOS title's Enter action is source event 0xd7. The English
+         * and French SKULL.EXE both contain the complete 484-byte
+         * SKProject SKULLWIN/v1d39bc.dat key table. Its first entry binds
+         * scan code 0x1c to 0xd7 (NEW GAME). JewelCase uses the English
+         * executable. The selected row is not a substitute for the GDAT action;
+         * dispatch the verified source rectangle for these profiles. */
         memset(&pointer_layout, 0, sizeof(pointer_layout));
         if (!dm2_v1_boot_startup_menu_pointer_layout(
                 (DM2_V1_BootProfile *)state->dm2BootProfile,

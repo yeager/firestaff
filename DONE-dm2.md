@@ -1,3 +1,10 @@
+- 2026-12-15: French DOS title Enter now dispatches the original New Game
+  event independently of the host's selected save row. Both English and
+  French retail executables contain the complete SKProject
+  `SKULLWIN/v1d39bc.dat` keyboard table. The original-media M11 regression
+  passed for French Enter and English mouse New Game and Resume. The French
+  DOS intro remains outside the authenticated English IBMIOP playback route.
+
 - 2026-12-15: Keep Macintosh credits input owned by Credits.MooV
   throughout idle ticks, until the movie ends or the user dismisses it.
   The original-media runtime regression passed for idle, Return, audio
