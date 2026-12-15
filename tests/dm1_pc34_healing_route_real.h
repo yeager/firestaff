@@ -323,16 +323,33 @@ static int dm1heal_vi_resource_loop_for_recipient(M11_GameViewState *s, unsigned
     unsigned short manaBefore = iaido->mana.current;
     if (manaBefore < 4) return 0;
     for (int step = 0; step < 3; ++step) {
+        unsigned short manaAtClick = iaido->mana.current;
+        uint32_t tickAtClick = s->world.gameTick;
         if (!dm1heal_click(s, fb, spellClicks[step][0], spellClicks[step][1])) {
             fprintf(stderr, "normal Lo Vi pointer step%d failed, caster=%d mana=%u panel=%d runes=%d\n",
                     step, s->dm1SpellCasting.magicCasterIndex, iaido->mana.current,
                     s->spellPanelOpen, s->spellBuffer.runeCount); return 0;
         }
-        /* SYMBOL.C F0399 pays Lo=1 and Vi=3 when entered. MENU.C F0412
-         * does not debit a second mana budget when casting the potion. */
-        if (iaido->mana.current != manaBefore - (step == 0 ? 1 : 4)) {
-            fprintf(stderr, "Lo Vi mana debit mismatch at pointer step%d\n", step);
-            return 0;
+        /* F0399 pays Lo=1 and Vi=3 at rune entry. The cast
+         * advances a real F0331 needs tick, which can regenerate mana.
+         * Its non-resting gain is at most 1 + MaximumMana / 40. */
+        if (step < 2) {
+            unsigned short expected = (unsigned short)(manaBefore - (step == 0 ? 1 : 4));
+            if (iaido->mana.current != expected) {
+                fprintf(stderr, "Lo Vi rune debit mismatch at step%d expected%u actual%u\n",
+                        step, expected, iaido->mana.current);
+                return 0;
+            }
+        } else {
+            unsigned int maxGain = 1u + iaido->mana.maximum / 40u;
+            if (iaido->mana.current < manaAtClick ||
+                (iaido->mana.current != manaAtClick &&
+                 (s->world.gameTick == tickAtClick ||
+                  iaido->mana.current - manaAtClick > maxGain))) {
+                fprintf(stderr, "Lo Vi cast mana outside source tick recovery: %u->%u tick%u->%u\n",
+                        manaAtClick, iaido->mana.current, tickAtClick, s->world.gameTick);
+                return 0;
+            }
         }
     }
     potionThing = iaido->inventory[CHAMPION_SLOT_ACTION_HAND];

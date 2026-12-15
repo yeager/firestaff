@@ -1,3 +1,10 @@
+## Normal-resource campaign continuation (2026-12-15)
+
+- The native PC34 Iron/Solid prefix passes at map 1 (9,3,W), tick 2372.
+- Continue through the live Mummy6 group blocking the Gold57 exit after
+  AND55. The attempted normal-resource route loses a champion in combat.
+  Verify a surviving route and continue toward the remaining dungeon.
+
 ## Native projectile integration and current campaign gates (2026-12-14)
 
 The new I34E F0165 port passes 25 constructed targets in 27 runs, including

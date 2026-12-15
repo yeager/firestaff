@@ -2,6 +2,11 @@
 
 ## User-facing changes
 
+- `DM1 campaign tests`: Verify the normal-resource Iron/Solid prefix through
+  the two original Screamer encounters and next Gold. Account for reused
+  item slots and mana recovery during the cast tick. Later survival remains
+  under test.
+
 - `DM1 Fluxcage`: Preserve the original stale-location expiry behavior
   for transported cages with a valid original square chain. The empty
   original-square case remains unverified.

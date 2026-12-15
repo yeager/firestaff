@@ -108,6 +108,11 @@ static int displaced_cage_expiry(void)
  move.sourceMapIndex=move.destinationMapIndex=0;
  move.sourceMapX=1;move.destinationMapX=2;
  CHECK(F0267_MOVE_MoveThingOnLoadedChain_Compat(&f.w,&move,&receipt)&&receipt.moved);
+ /* A later append gives the moved cage a successor. Freeing C15 at expiry
+  * severs access to that successor without freeing the successor itself. */
+ unsigned short tail=(THING_TYPE_WEAPON<<10)|1;
+ CHECK(F0514_DUNGEON_LinkThingToList_Compat(&f.d,&f.t,tail,THING_ENDOFLIST,0,2,0)&&
+       f.c15[0].next==tail&&f.rock[1].next==THING_ENDOFLIST);
  /* The old square retains its rock, the new square retains the cage head.
   * F0164 cannot find the moved cage at the old location. */
  CHECK(F0511_DUNGEON_GetSquareFirstThing_Compat(&f.d,&f.t,0,2,0)==(unsigned short)event.aux2&&f.rock[0].next==THING_ENDOFLIST);
@@ -116,6 +121,7 @@ static int displaced_cage_expiry(void)
        !f.w.pc34NativeTimelineFault&&!f.w.timeline.count);
  CHECK(F0511_DUNGEON_GetSquareFirstThing_Compat(&f.d,&f.t,0,2,0)==(unsigned short)event.aux2&&f.rock[0].next==THING_ENDOFLIST&&
        f.c15[0].next==THING_NONE&&f.raw15[0]==255&&f.raw15[1]==255&&
+       f.rock[1].next==THING_ENDOFLIST&&
        !f.w.explosions.entries[event.aux0].reserved0&&
        !f.w.pc34MovedFluxcages[event.aux0].active&&
        !memcmp(&rng,&f.w.masterRng,sizeof(rng))&&
@@ -128,6 +134,14 @@ static int displaced_cage_expiry(void)
            (unsigned short)event.aux2&&
        F0511_DUNGEON_GetSquareFirstThing_Compat(&f.d,&f.t,0,0,0)==
            (unsigned short)event.aux2);
+ /* The new C24 expires at its own location. The old alias remains a
+  * reference to the now-free slot, as in the original dungeon graph. */
+ CHECK(at(300)&&F0887_ORCH_DispatchTimelineEvents_Compat(&f.w,&result)==1&&
+       !f.w.pc34NativeTimelineFault&&!f.w.timeline.count&&
+       f.c15[0].next==THING_NONE&&
+       F0511_DUNGEON_GetSquareFirstThing_Compat(&f.d,&f.t,0,2,0)==
+           (unsigned short)event.aux2&&
+       F0884_ORCH_SourceInputBoundaryReady_Compat(&f.w));
  return 1;
 }
 static int limits_invalid(void){

@@ -250,6 +250,8 @@ static int dm1iron_capture_drop_before(M11_GameViewState *s,int gx,int gy,
 static unsigned short dm1iron_reborn_copper_food=THING_NONE;
 static int dm1iron_153_food_floor_count,dm1iron_153_food_floors[4][2];
 static int dm1iron_last_food_group=-1,dm1iron_last_food_x=-1,dm1iron_last_food_y=-1;
+/* F0166 can reuse the consumed Iron's JUNK slot for a new food Thing. */
+static int dm1iron_reused_iron_food_x=-1,dm1iron_reused_iron_food_y=-1;
 static int dm1iron_verify_screamer_food(M11_GameViewState *s,int group,int gx,int gy,
                                        const struct Dm1IronDropBefore *before)
 {
@@ -265,6 +267,7 @@ static int dm1iron_verify_screamer_food(M11_GameViewState *s,int group,int gx,in
             IRON_REQUIRE(before->unused[i]&&s->world.things->junks[i].type==33&&(raw[2]&0x7f)==33&&
                 dm1topaz_word(raw)==s->world.things->junks[i].next&&key_owner_count(s,t)==1,
                 "the newly materialized source food has matching raw/typed subtype33 and one real floor owner");
+            if(i==16) { dm1iron_reused_iron_food_x=gx; dm1iron_reused_iron_food_y=gy; }
             if(i==10&&group==7)copperBirth=t;
             ++slices;
         }
@@ -489,10 +492,19 @@ static int dm1_pc34_iron_solid_screamer_route_real(M11_GameViewState *s, unsigne
                      dm1gold_steps(s, M12_MENU_INPUT_TURN_RIGHT, 1) && pose(s, 1, 9, 3, 3) &&
                      dm1gold_pick_key(s, fb, 8, 3, 0x2813, 184),
                  "walk the actual northern corridor and obtain the genuine next Gold through floor UI");
+    /* The original Iron was proven consumed by dm1iron_use_key. Its
+     * numeric slot may now belong to a source-created Screamer Slice. */
+    int ironSlotReused = dm1iron_reused_iron_food_x >= 0;
+    int ironSlotValid = ironSlotReused
+        ? key_owner_count(s, 0x2810) == 1 &&
+          chain_has(s, 1, dm1iron_reused_iron_food_x, dm1iron_reused_iron_food_y, 0x2810) &&
+          s->world.things->junks[16].type == 33 &&
+          (s->world.things->rawThingData[THING_TYPE_JUNK][16 * 4 + 2] & 0x7f) == 33
+        : key_owner_count(s, 0x2810) == 0;
     IRON_REQUIRE(dm1iron_party_alive(s) && pose(s, 1, 9, 3, 3) &&
                      (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) & 0x3fffu) == 0x2813 &&
                      key_owner_count(s, 0x2813) == 1 && !chain_has(s, 1, 8, 3, 0x2813) &&
-                     key_owner_count(s, 0x2810) == 0 && key_owner_count(s, 0x2811) == 0 &&
+                     ironSlotValid && key_owner_count(s, 0x2811) == 0 &&
                      key_owner_count(s, katana) == 1 && key_owner_count(s, flask) == 1 &&
                      s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND] == katana &&
                      s->world.party.champions[2].inventory[flaskSlot] == flask &&

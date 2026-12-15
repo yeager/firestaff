@@ -5177,6 +5177,16 @@ int main(void)
     REQUIRE(dm1_pc34_iron_solid_screamer_route_real(&state, frame),
             "natural Iron/Solid locks, two real Screamer fights and next original Gold");
     puts("PASS natural PC34 campaign through original Iron/Solid gates, two Screamers and next Gold");
+    if (getenv("FIRESTAFF_TEST_DM1_NATIVE_IRON_ONLY")) {
+        int ok = nativeBoot && normal && strcmp(normal, "1") == 0 &&
+                 dm1iron_party_alive(&state) && pose(&state, 1, 9, 3, 3) &&
+                 (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&state) & 0x3fff) == 0x2813 &&
+                 dm1fd_native_state_probe(&state, 0, 0);
+        puts(ok ? "PASS native normal-resource Iron/Solid endpoint" :
+                  "FAIL native normal-resource Iron/Solid endpoint");
+        M11_GameView_Shutdown(&state);
+        return ok ? 0 : 1;
+    }
     REQUIRE(dm1_pc34_gold_three_pad_route_real(&state, frame),
             "natural next Gold lock and three-pad/two-door source toggle puzzle");
     puts("PASS natural PC34 campaign through next Gold gate and original three-pad puzzle");

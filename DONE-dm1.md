@@ -1,3 +1,16 @@
+## Native normal-resource Iron/Solid prefix (2026-12-15)
+
+The authenticated PC 3.4 English campaign passes through the original Iron
+and Solid locks, two live Screamer encounters and the next Gold pickup at
+map 1 (9,3,W), tick 2372. All three champions remain alive with normal
+resources. The endpoint checks native ownership and handles the source's
+reuse of the consumed Iron slot for a Screamer Slice. Lo Vi tests account
+for real mana recovery on the cast tick.
+
+The longer continuation passes AND55, then encounters the live three-Mummy
+group at the Gold57 exit. Survival through that encounter and later maps is
+still unverified. No full normal-resource completion is claimed.
+
 ## Native Fluxcage expiry after transport
 
 The PC34 C24 path now follows ReDMCSB TIMELINE.C F0261 and DUNGEON.C
