@@ -94,7 +94,7 @@ done:
 
 /* Use the retail save and GDAT with an in-memory map in the selected hand.
  * No original media is modified. */
-static int test_magic_map_panel(const char *archive, const char *path)
+static int test_magic_map_panel(const char *archive, const char *path, int scout)
 {
     DM2_V1_BootStartupLaunch launch;
     DM2_V1_SksaveGameLoadOwner *source;
@@ -116,7 +116,7 @@ static int test_magic_map_panel(const char *archive, const char *path)
     candidate = launch.profile->game_load_runtime_session_candidate;
     if (!source || !candidate ||
         !(record = dm2_v1_record_pool_address_mut(&source->record_pools, 0x2401)) ||
-        !dm2_v1_skproject_set_itemtype(0x2401, 8, &source->record_pools, &itemtype) ||
+        !dm2_v1_skproject_set_itemtype(0x2401, scout ? 9 : 8, &source->record_pools, &itemtype) ||
         !itemtype.valid) goto done;
     stage = 2;
     record[4] = (uint8_t)((record[4] & ~6u) | 2u);
@@ -140,6 +140,37 @@ static int test_magic_map_panel(const char *archive, const char *path)
                 }
         }
         if (!placed) goto done;
+    }
+    if (scout) {
+        /* Construct a bounded minion/missile chain in unused retail pool
+         * slots. The original save and dungeon files remain unchanged. */
+        int mi = source->record_pools.pools[4].record_count - 1;
+        int si = source->record_pools.pools[14].record_count - 1;
+        uint16_t mh, sh;
+        uint8_t *minion = NULL, *missile = NULL;
+        while (mi >= 0) {
+            minion = dm2_v1_record_pool_address_mut(&source->record_pools, (int16_t)(0x1000 | mi));
+            if (minion && minion[0] == 0xff && minion[1] == 0xff) break;
+            --mi;
+        }
+        while (si >= 0) {
+            missile = dm2_v1_record_pool_address_mut(&source->record_pools, (int16_t)(0x3800 | si));
+            if (missile && missile[0] == 0xff && missile[1] == 0xff) break;
+            --si;
+        }
+        mh = (uint16_t)(0x1000 | mi); sh = (uint16_t)(0x3800 | si);
+        uint16_t position = (uint16_t)(source->state.party_x |
+            (source->state.party_y << 5) | (source->state.party_map << 10));
+        if (mi < 0 || si < 0 || mi > 1023 || si > 1023 ||
+            !(minion = dm2_v1_record_pool_address_mut(&source->record_pools, (int16_t)mh)) ||
+            !(missile = dm2_v1_record_pool_address_mut(&source->record_pools, (int16_t)sh))) goto done;
+        record[2] = (uint8_t)mh; record[3] = (uint8_t)(mh >> 8);
+        record[5] = (uint8_t)((record[5] & 0x1fu) | 0x20u);
+        minion[0] = 0xfe; minion[1] = 0xff;
+        minion[2] = (uint8_t)sh; minion[3] = (uint8_t)(sh >> 8);
+        missile[0] = 0xfe; missile[1] = 0xff;
+        missile[2] = 0x01; missile[3] = 0x24;
+        missile[4] = (uint8_t)position; missile[5] = (uint8_t)(position >> 8);
     }
     dm2_v1_game_load_runtime_session_candidate_free(candidate);
     if (!dm2_v1_game_load_runtime_session_candidate_init_from_sksave(candidate, source)) goto done;
@@ -173,7 +204,38 @@ static int test_magic_map_panel(const char *archive, const char *path)
         for (int i = 0; i < 256; ++i) unique += colors[i];
         if (unique < 2) goto done;
     }
-    if (!changed || dm2_v1_runtime_click_magic_map(rect.x + 5, rect.y + 5) ||
+    if (scout) {
+        DM2_V1_RuntimeMagicMapGridReceipt grid;
+        uint8_t moved[320 * 200] = {0};
+        int clicked = 0, marker_changed = 0;
+        (void)dm2_v1_runtime_collect_magic_map_grid(
+            source->state.party_x, source->state.party_y, source->state.party_map,
+            dm2_v1_runtime_get_party_dir(), 0, 0, &grid);
+        stage = 51;
+        if (dm2_v1_runtime_click_magic_map(rect.x + 8, rect.y + 2)) goto done;
+        for (unsigned i = 0; i < grid.cell_count && !clicked; ++i) {
+            const DM2_V1_RuntimeMagicMapCell *c = &grid.cells[i];
+            if (!c->valid || !c->tile_summary_valid || (c->tile_value >> 5) != 1 ||
+                (c->side == 0 && c->forward == 0)) continue;
+            clicked = dm2_v1_runtime_click_magic_map(
+                rect.x + 1 + (c->side + 3) * 8 + 3,
+                rect.y + 1 + (3 - c->forward) * 8 + 3);
+        }
+        stage = 52;
+        if (!clicked) goto done;
+        memset(&render, 0, sizeof(render));
+        (void)dm2_v1_boot_runtime_render_frame(launch.profile, moved, 320, 320, 200,
+                                               NULL, NULL, &render);
+        if (!render.v1_succeeded) goto done;
+        for (int y = rect.y; y < rect.y + rect.h; ++y)
+            for (int x = rect.x; x < rect.x + rect.w; ++x)
+                marker_changed += moved[y * 320 + x] != opened[y * 320 + x];
+        stage = 53;
+        if (!marker_changed) goto done;
+    }
+    stage = 54;
+    if (!changed ||
+        (!scout && dm2_v1_runtime_click_magic_map(rect.x + 5, rect.y + 5)) ||
         !dm2_v1_runtime_click_magical_map_rune(0) ||
         !dm2_v1_runtime_enter_spell_mode(3, 0) ||
         dm2_v1_runtime_click_magical_map_rune(0) ||
@@ -306,7 +368,7 @@ done:
         fprintf(stderr, "FAIL: synthetic DOS moneybox coin round trip\n");
         return 1;
     }
-    if (!test_magic_map_panel(archive, path)) {
+    if (!test_magic_map_panel(archive, path, 0) || !test_magic_map_panel(archive, path, 1)) {
         fprintf(stderr, "FAIL: retail DOS magic map panel fixture\n");
         return 1;
     }

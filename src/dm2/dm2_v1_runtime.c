@@ -17710,6 +17710,7 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
     DM2_MagicMapDraw *d;
     uint16_t item;
     int center_map = rt->dungeon_level, center_x = x, center_y = y;
+    uint16_t missile = 0xffffu, destination = 0xffffu;
     uint8_t cls2;
     DM2_V1_SkprojectQueryCls2Receipt cls_receipt;
     if (!(rt->source_v1e0b62 & 0x8000) ||
@@ -17724,7 +17725,15 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
         rect.x < 0 || rect.y < 0 ||
         rect.x + rect.w > width || rect.y + rect.h > height)
         return;
-    (void)dm2_map_center(rt, item, &center_map, &center_x, &center_y, NULL);
+    (void)dm2_map_center(rt, item, &center_map, &center_x, &center_y, &missile);
+    {
+        const uint8_t *record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)item);
+        if (record) {
+            unsigned subtype = dm2_runtime_record_rd16(rt, record + 4) >> 13;
+            if ((subtype == 1 && missile != 0xffffu) || subtype == 2)
+                destination = dm2_runtime_record_rd16(rt, record + 6);
+        }
+    }
     (void)dm2_v1_runtime_collect_magic_map_grid(center_x, center_y, center_map, dir, 0, 0, &grid);
     if (!grid.cell_count) return;
     d = calloc(1, sizeof(*d));
@@ -17778,6 +17787,41 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
         d->cell = cell;
         dm2_v1_draw_map_chip(0, cell->x, cell->y, dir, (int16_t)px, (int16_t)py,
                              (int8_t)style, flags, &cb, d);
+        /* DRAW_MAP_CHIP 10dc-117f draws each living champion over the
+         * selected party square with the map item's field 0x40 atlas.
+         * SkGlobal.cpp:605 supplies the facing flip table. */
+        if ((flags & 0x10) && cls_receipt.valid) {
+            static const uint8_t flips[4] = {0, 1, 3, 2};
+            DM2_MagicMapAtlas *markers = dm2_map_atlas(
+                d, DM2_GDAT_CATEGORY_CONTAINERS, cls2, 0x40);
+            if (markers) {
+                for (int h = 0; h < rt->source_party.heros_in_party; ++h) {
+                    const DM2_V1_Hero *hero = &rt->source_party.hero[h];
+                    if (hero->curHP > 0 && (h + 6) * 7 <= markers->width)
+                        dm2_v1_draw_chip_of_magic_map(markers, h + 5, px, py,
+                            flips[(hero->partypos + 4 - dir) & 3],
+                            markers->palette, &cb, d);
+                }
+            }
+        }
+        /* DRAW_MAJIC_MAP and DRAW_MAP_CHIP 118e-11f9 use frames 3/4
+         * for the minion and frame 2 for an ordinary destination. */
+        if (cls_receipt.valid && (missile != 0xffffu || (destination >> 10) != 63u)) {
+            int frame = -1;
+            DM2_MagicMapAtlas *markers;
+            if (missile != 0xffffu && cell->map == center_map &&
+                cell->x == center_x && cell->y == center_y)
+                frame = (rt->tick_count & 1) + 3;
+            if ((destination >> 10) != 63u && cell->map == (destination >> 10) &&
+                cell->x == (destination & 31) && cell->y == ((destination >> 5) & 31))
+                frame = 2;
+            markers = frame >= 0 ? dm2_map_atlas(d, DM2_GDAT_CATEGORY_CONTAINERS,
+                                                   cls2, 0x40) : NULL;
+            if (markers && (frame + 1) * 7 <= markers->width)
+                dm2_v1_draw_chip_of_magic_map(markers, frame, px, py, 0,
+                                              markers->palette, &cb, d);
+        }
+
     }
     for (int i = 0; i < d->atlas_count; ++i)
         dm2_v1_boot_gdat_image_asset_free(d->atlases[i].pixels);

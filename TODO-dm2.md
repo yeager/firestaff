@@ -6,9 +6,10 @@ leaving the panel. Earlier statements below about there being no live map
 renderer or event 150 handler describe the previous state.
 
 Remaining map work includes creature, item, projectile and stationary overlays,
-complete dynamic tile summaries, rune labels and command slots, minion destination
-and teleporter behavior verified with a live scout fixture, and platform-specific
-input and presentation beyond PC English and French. The grid collector can
+complete dynamic tile summaries, rune labels and command slots, teleporter
+redirection and full scout behavior, and platform-specific input and presentation
+beyond PC English and French. An in-memory scout fixture now verifies destination
+clicks and marker changes with retail data. The grid collector can
 return incomplete summaries, so a rendered panel does not establish parity.
 
 2026-12-15 Amiga HUD: The original-media title regression passes after
