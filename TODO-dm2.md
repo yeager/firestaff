@@ -3813,3 +3813,7 @@ support.
 2026-12-15 DOS HUD: Verify leader switching with a held object and the
 resulting name and stat colors. A retail save verifies pointer selection
 and the rendered HUD leader change.
+2026-12-15 viewport projectile ordering: the draw-slot candidate now
+uses the object direction independently of movement. Bind the actual
+carried ObjectID to the live projectile snapshot and verify SKProject's
+special magic and cloud cases before admitting the key for painter order.

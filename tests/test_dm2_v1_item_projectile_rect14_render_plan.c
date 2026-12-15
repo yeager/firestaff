@@ -207,6 +207,18 @@ int main(void)
           projectile_plan.projectiles[0].source_static_object_display_index ==
               dm2_v1_viewport_static_object_display_index(3, 8));
 
+    viewport.projectiles[0].direction = 0;
+    viewport.projectiles[0].object_direction = 1;
+    CHECK("missile draw slot uses ObjectID direction independently of movement",
+          dm2_v1_viewport_build_projectile_render_plan(
+              &viewport, &projectile_plan) &&
+          projectile_plan.projectile_count == 1 &&
+          projectile_plan.projectiles[0].source_static_object_order_valid == 0 &&
+          projectile_plan.projectiles[0].source_static_object_order_candidate_valid == 1 &&
+          projectile_plan.projectiles[0].source_static_object_position_5x5 == 18 &&
+          projectile_plan.projectiles[0].source_static_object_display_index ==
+              dm2_v1_viewport_static_object_display_index(3, 18));
+
     CHECK("Rect14 projectile asset blit uses source-stretched destination",
           dm2_v1_viewport_projectile_asset_blit(
               &projectile_plan.projectiles[0], 4, 4, 4,

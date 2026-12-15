@@ -6035,9 +6035,6 @@ int dm2_v1_viewport_build_projectile_render_plan(
     const DM2_V1_ViewportState *s,
     DM2_V1_ProjectileRenderPlan *out_plan)
 {
-    static const int8_t missile_position_5x5_by_direction[4] = {
-        6, 8, 18, 16
-    };
     if (!out_plan) {
         return 0;
     }
@@ -6087,8 +6084,6 @@ int dm2_v1_viewport_build_projectile_render_plan(
         if (src->source_position_valid) {
             int source_cell;
             int source_pass;
-            int relative_direction =
-                (src->direction - s->party_dir) & 3;
             row->source_map_x = src->source_map_x;
             row->source_map_y = src->source_map_y;
             row->source_map_index = src->source_map_index;
@@ -6105,16 +6100,18 @@ int dm2_v1_viewport_build_projectile_render_plan(
                 dm2_v1_viewport_static_object_cell_for_map(
                     src->source_map_x, src->source_map_y, s->party_dir,
                     s->party_x, s->party_y, &source_cell, &source_pass)) {
-                int position_5x5 =
-                    missile_position_5x5_by_direction[relative_direction];
+                /* QUERY_OBJECT_5x5_POS reads the ObjectID direction bits.
+                 * Movement direction is a separate field. Keep this key
+                 * provisional until the carried ObjectID is available. */
+                int position_5x5 = dm2_v1_viewport_object_5x5_pos(
+                    src->object_direction, s->party_dir);
                 int display_index =
                     dm2_v1_viewport_static_object_display_index(
                         source_cell, position_5x5);
                 if (display_index >= 0) {
-                    /* F0810 movement direction is not yet proven identical
-                     * to DB14 ObjectID.Dir(), which SKProject uses for this
-                     * lookup. Preserve the useful derived key as a candidate
-                     * without claiming source-order evidence. */
+                    /* The live projectile currently supplies a provisional
+                     * object direction. Preserve the candidate without
+                     * claiming source-order evidence. */
                     row->source_static_object_order_candidate_valid = 1;
                     row->source_static_object_cell = source_cell;
                     row->source_static_object_pass = source_pass;

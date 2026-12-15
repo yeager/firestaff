@@ -1252,3 +1252,14 @@ Reviewed 2026-08-29. Completed work only.
   and changes the rendered HUD leader by clicking the source triangle in
   a retail save with multiple living champions. Held-object behavior still
   needs broader interaction coverage.
+
+## 2026-12-15 — Projectile draw-slot direction
+
+The viewport now derives its provisional projectile draw-slot key from
+the object direction, independently of movement direction. This follows
+SKProject `SKWINSPX/src/v5/skgdtqdb.cpp::DM2_QUERY_OBJECT_5x5_POS`, which
+reads the ObjectID direction bits. A focused Rect14 plan test checks
+different movement and object directions and passes 13/13 checks.
+The runtime still supplies a provisional object direction, so the key
+remains unverified for actual carried ObjectIDs and does not establish
+complete projectile painter ordering.
