@@ -181,6 +181,10 @@ static int dm2_runtime_floor_moneybox(DM2_V1_RuntimeState *rt,
                                       uint16_t object);
 static int dm2_runtime_item_hand_activable(
     DM2_V1_RuntimeState *rt, int hero_index, int hand);
+static int dm2_runtime_collect_hand_actions(
+    DM2_V1_RuntimeState *rt, int hero_index, int hand,
+    DM2_V1_HandActionEntry actions[DM2_V1_ITEM_HAND_ACTIVABLE_MAX_ACTIONS],
+    size_t *action_count);
 
 typedef struct {
     uint16_t random_range;
@@ -18269,6 +18273,33 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
     if (dm2_v1_skproject_query_cls2_from_record(item, &rt->record_pools,
                                                 &cls2, &cls_receipt)) {
         dm2_map_draw_picture(d, cls2, 0x10, 92);
+        /* SKWINSPX v4 skchamp.cpp::IS_ITEM_HAND_ACTIVABLE gathers the
+         * map's eligible CMDSTR entries before DRAW_CMD_SLOT. */
+        {
+            DM2_V1_HandActionEntry actions[DM2_V1_ITEM_HAND_ACTIVABLE_MAX_ACTIONS];
+            size_t action_count = 0u;
+            int hero = rt->source_curacthero - 1;
+            int hand = rt->source_selected_hand_action;
+            if (hero >= 0 && hero < rt->source_party.heros_in_party &&
+                hand >= 0 && hand <= 1 &&
+                dm2_runtime_collect_hand_actions(
+                    rt, hero, hand, actions, &action_count)) {
+                if (action_count > DM2_V1_ITEM_HAND_ACTIVABLE_MAX_ACTIONS)
+                    action_count = DM2_V1_ITEM_HAND_ACTIVABLE_MAX_ACTIONS;
+                for (size_t slot = 0u; slot < action_count && slot < 3u; ++slot) {
+                    DM2_V1_SkprojectCommandSlotItem selected = {
+                        actions[slot].cls1, actions[slot].cls2, actions[slot].cmd
+                    };
+                    DM2_V1_SkprojectDrawCmdSlotReceipt command;
+                    if (dm2_v1_skproject_draw_cmd_slot((uint16_t)slot, 0u,
+                            (uint8_t)rt->source_v1e0b62, cls2,
+                            &selected, &command) && command.valid &&
+                        command.used_container_icon)
+                        dm2_map_draw_picture(d, cls2, command.icon_entry,
+                                             command.icon_button_id);
+                }
+            }
+        }
         if (rt->source_v1e0b62 & 0x0800) {
             for (int i = 0; i < 4; ++i)
                 dm2_map_draw_picture(d, cls2,
@@ -24307,17 +24338,26 @@ int dm2_v1_runtime_recompute_player_pos(void)
 static int dm2_runtime_item_hand_activable(
     DM2_V1_RuntimeState *rt, int hero_index, int hand)
 {
+    DM2_V1_HandActionEntry actions[DM2_V1_ITEM_HAND_ACTIVABLE_MAX_ACTIONS];
+    size_t action_count = 0u;
+    return dm2_runtime_collect_hand_actions(
+        rt, hero_index, hand, actions, &action_count);
+}
+
+static int dm2_runtime_collect_hand_actions(
+    DM2_V1_RuntimeState *rt, int hero_index, int hand,
+    DM2_V1_HandActionEntry actions[DM2_V1_ITEM_HAND_ACTIVABLE_MAX_ACTIONS],
+    size_t *action_count)
+{
     DM2_V1_Hero *hero;
     DM2_V1_HandActivableCallbacks callbacks;
-    DM2_V1_HandActionEntry actions[DM2_V1_ITEM_HAND_ACTIVABLE_MAX_ACTIONS];
     DM2_V1_ItemMissileReceipt receipt;
     DM2_RuntimeHandActivationQuery query;
-    size_t action_count = 0u;
-
-    if (!rt || hero_index < 0 || hero_index >= DM2_MAX_HEROES ||
-        hand < 0 || hand > 1 || !rt->source_party_valid ||
-        !rt->session_snapshot_valid || !rt->record_pools_valid ||
-        hero_index >= rt->source_party.heros_in_party)
+    if (action_count) *action_count = 0u;
+    if (!rt || !actions || !action_count || hero_index < 0 ||
+        hero_index >= DM2_MAX_HEROES || hand < 0 || hand > 1 ||
+        !rt->source_party_valid || !rt->session_snapshot_valid ||
+        !rt->record_pools_valid || hero_index >= rt->source_party.heros_in_party)
         return 0;
     hero = &rt->source_party.hero[hero_index];
     memset(&callbacks, 0, sizeof(callbacks));
@@ -24335,15 +24375,13 @@ static int dm2_runtime_item_hand_activable(
     callbacks.cmdstr_entry = dm2_runtime_hand_cmdstr;
     callbacks.action_applies_to_item = dm2_runtime_hand_action_applies;
     callbacks.item_charge = dm2_runtime_hand_item_charge;
-    callbacks.find_pouch_or_scabbard_pos =
-        dm2_runtime_hand_find_pouch_or_scabbard;
+    callbacks.find_pouch_or_scabbard_pos = dm2_runtime_hand_find_pouch_or_scabbard;
     callbacks.player_skill_level = dm2_runtime_hand_skill_level;
     callbacks.context = &query;
     return dm2_v1_IS_ITEM_HAND_ACTIVABLE(
-               &callbacks, (int16_t)hero_index,
-               (uint16_t)hero->item[hand], (int16_t)hand,
-               actions, DM2_V1_ITEM_HAND_ACTIVABLE_MAX_ACTIONS,
-               &action_count, &receipt) && receipt.valid && receipt.result;
+        &callbacks, (int16_t)hero_index, (uint16_t)hero->item[hand],
+        (int16_t)hand, actions, DM2_V1_ITEM_HAND_ACTIVABLE_MAX_ACTIONS,
+        action_count, &receipt) && receipt.valid && receipt.result;
 }
 
 int dm2_v1_runtime_activate_action_hand(int hero_index, int hand) {

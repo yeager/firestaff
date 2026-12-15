@@ -1459,3 +1459,10 @@ the live record chain. DOS EN/FR fixture tests exercise both directions.
 their GDAT image, local palette, source offsets, wall-rectangle clip, and
 stack displacement. The source DOS EN/FR fixture confirms a viewport pixel
 change when an item is inserted and retains both interaction directions.
+
+2026-12-16: DOS magical-map panels collect the selected map hand's eligible
+CMDSTR actions through the same bounded skill, charge, and map-action gates
+as the source hand-action scan, then draw the corresponding container-GDAT
+icons in the source command-slot rectangles. The English DOS save regression
+passes with the live map panel and its existing terrain, marker, and rune
+checks. Slot activation and other platform variants remain open.

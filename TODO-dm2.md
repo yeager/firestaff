@@ -148,12 +148,10 @@ count in `ddat.v1e0b7a`, reads each command tuple from `ddat.v1e0b40`, and
 draws those command slots before the direction controls; the command rows are
 distinct from the four rune-filter buttons described in the retail manual for
 advanced magic maps. Do not bind the command-row callback to the rune-button
-count. Repository search still finds no production M11 callback binding or
-live command-slot panel caller (the non-test call is inside the generic
-magic-map helper), and SPX v4 still has a separate right-panel draw flow.
-Bind the source command-slot state and draw lifecycle to the live DM2 panel,
-select the edition from authenticated launch data, and verify icon/name output
-for PC, Amiga, FM Towns and Macintosh before claiming feature parity. Source:
+count. The DOS panel now collects the active map hand's eligible actions and
+draws their container-GDAT icons in the source rectangles for slots 0..2.
+Command-slot click execution and the Amiga, FM Towns, Macintosh, SPX v4 and
+SPX v5 draw variants remain open. Source:
 `SKWINSPX/src/v5/skguidrw.cpp:659-675,3869-3887`,
 `SKWINSPX/src/v5/skguidrw.cpp:5016-5036`,
 `SKWINDOS/dm2bya.cpp:2589-2604`,
