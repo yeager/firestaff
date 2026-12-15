@@ -1,3 +1,11 @@
+## Gold57 and subsequent campaign verification (2026-12-15)
+
+- The normal-resource Gold57 endpoint passes. Continue verifying the live
+  Mummy encounter and Copper/fountain route without resource assistance.
+  The normal replay currently loses a champion while healing under attack.
+- The assisted first map 2 descent passes. Continue the assisted campaign
+  through later maps and independently verify normal-resource progression.
+
 ## Normal-resource campaign continuation (2026-12-15)
 
 - The native PC34 Iron/Solid prefix passes at map 1 (9,3,W), tick 2372.

@@ -130,6 +130,19 @@ static int (*dm1iron_blocked_approach_hook)(M11_GameViewState *,int,int)=NULL;
 
 static int dm1iron_approach_one_input(M11_GameViewState *s, int gx, int gy)
 {
+    /* The source input phase can still be movement-disabled after a
+     * preceding door, inventory or combat action. Advance real ticks and
+     * re-read the live group before planning another edge. */
+    if(s->dm1V1MovementPipeline.disabledMovementTicks>0 ||
+       s->dm1V1MovementPipeline.projectileDisabledMovementTicks>0) {
+        for(int tick=0;tick<64 && dm1iron_party_alive(s) &&
+            (s->dm1V1MovementPipeline.disabledMovementTicks>0 ||
+             s->dm1V1MovementPipeline.projectileDisabledMovementTicks>0);tick++)
+            (void)M11_GameView_AdvanceIdleTick(s);
+        return dm1iron_party_alive(s) &&
+            s->dm1V1MovementPipeline.disabledMovementTicks==0 &&
+            s->dm1V1MovementPipeline.projectileDisabledMovementTicks==0;
+    }
     enum { SIDE = 32, N = SIDE * SIDE * 4 };
     static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
     static const int moves[6] = {MOVE_FORWARD, MOVE_RIGHT, MOVE_BACKWARD,
@@ -203,13 +216,33 @@ static int dm1iron_approach_one_input(M11_GameViewState *s, int gx, int gy)
     int beforeX = s->world.party.mapX, beforeY = s->world.party.mapY;
     (void)M11_GameView_HandleInput(s, inputs[k]);
     int reached = s->world.party.mapIndex == expected.newMapIndex &&
-                  s->world.party.mapX == expected.newMapX && s->world.party.mapY == expected.newMapY &&
+                  s->world.party.mapX == expected.newMapX &&
+                  s->world.party.mapY == expected.newMapY &&
                   s->world.party.direction == expected.newDirection;
     int realNewBlocker = !reached && k < 4 && s->world.party.mapIndex == 1 &&
         s->world.party.mapX == beforeX && s->world.party.mapY == beforeY &&
         s->lastDm1V1MovementPipelineResult.core.movementBlocked &&
         dm1iron_group_on_square(s, expected.newMapX, expected.newMapY) == 1;
-    for (int i = 0; i < 5; ++i) (void)M11_GameView_AdvanceIdleTick(s);
+    /* Native input can remain queued until its source movement phase.
+     * Observe the real pose after each tick before rejecting the edge. */
+    int ticks=0;
+    for (; ticks<30 && !reached && !realNewBlocker && dm1iron_party_alive(s); ++ticks) {
+        (void)M11_GameView_AdvanceIdleTick(s);
+        reached = s->world.party.mapIndex == expected.newMapIndex &&
+            s->world.party.mapX == expected.newMapX &&
+            s->world.party.mapY == expected.newMapY &&
+            s->world.party.direction == expected.newDirection;
+        realNewBlocker = !reached && k < 4 && s->world.party.mapIndex == 1 &&
+            s->world.party.mapX == beforeX && s->world.party.mapY == beforeY &&
+            s->lastDm1V1MovementPipelineResult.core.movementBlocked &&
+            dm1iron_group_on_square(s, expected.newMapX, expected.newMapY) == 1;
+    }
+    for (int i=ticks;i<5;i++) (void)M11_GameView_AdvanceIdleTick(s);
+    if(!reached&&!realNewBlocker)
+        fprintf(stderr,"combat edge input%d expected%d:%d,%d,d%d actual%d:%d,%d,d%d blocked%d tick%u\n",
+            k,expected.newMapIndex,expected.newMapX,expected.newMapY,expected.newDirection,
+            s->world.party.mapIndex,s->world.party.mapX,s->world.party.mapY,s->world.party.direction,
+            s->lastDm1V1MovementPipelineResult.core.movementBlocked,s->world.gameTick);
     IRON_REQUIRE(reached || realNewBlocker,
                  "ordinary combat movement either reaches its pose or observes a real new creature blocker");
     /* A real blocked edge is not accepted as passage: the outer bounded

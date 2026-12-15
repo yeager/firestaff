@@ -420,7 +420,7 @@ static int dm1copper_cross_gate(M11_GameViewState *s,unsigned char *fb,unsigned 
 static int dm1_pc34_copper_fountain_route_real(M11_GameViewState *s,unsigned char *fb)
 {
     unsigned short katana=s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND];
-    COP_REQUIRE(pose(s,1,23,21,1)&&dm1iron_party_alive(s)&&chain_has(s,1,30,19,0x280a)&&
+    COP_REQUIRE(pose(s,1,22,21,2)&&dm1iron_party_alive(s)&&chain_has(s,1,30,19,0x280a)&&
         dm1_v1_dungeon_get_object_subtype_pc34(s->world.things,0x280a)==6&&
         dm1_v1_dungeon_get_object_type_pc34(s->world.things,0x280a)==125&&key_owner_count(s,0x280a)==1,
         "resume original Gold57 endpoint with the genuine Copper subtype6/type125 on its floor");

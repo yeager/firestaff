@@ -122,7 +122,8 @@ static int dm1fd_apply_early_combat_assist_for_test(
                             strcmp(boundary,"prisoner-door55-crush")==0 ||
                             strcmp(boundary,"prisoner-resident-combat")==0 ||
                             strcmp(boundary,"map4-campaign-route")==0 ||
-                            strcmp(boundary,"map4-closed-grate-cast")==0)?2000:hero->hp.maximum;
+                            strcmp(boundary,"map4-closed-grate-cast")==0 ||
+                            strcmp(boundary,"pre-copper-mummy")==0)?2000:hero->hp.maximum;
         hero->stamina.current = hero->stamina.maximum;
         if(strcmp(boundary,"map4-closed-grate-cast")==0)
             hero->mana.current=hero->mana.maximum;
@@ -5205,6 +5206,20 @@ int main(void)
     REQUIRE(dm1_pc34_object_gold_route_real(&state, frame),
             "natural creatures-only party passage, real object portal food weight and Gold57 door");
     puts("PASS natural PC34 campaign through original object portal and Gold57 gate");
+    if (getenv("FIRESTAFF_TEST_DM1_NATIVE_GOLD57_ONLY")) {
+        int ok = nativeBoot && normal && strcmp(normal, "1") == 0 &&
+                 dm1iron_party_alive(&state) && pose(&state, 1, 22, 21, 2) &&
+                 dm1fd_native_state_probe(&state, 0, 0);
+        puts(ok ? "PASS native normal-resource Gold57 endpoint" :
+                  "FAIL native normal-resource Gold57 endpoint");
+        M11_GameView_Shutdown(&state);
+        return ok ? 0 : 1;
+    }
+    /* The assisted profile can inspect later maps even when the real
+     * Mummy corridor exhausts a normal-resource party. */
+    if (nativeAssisted || getenv("FIRESTAFF_TEST_DM1_EARLY_COMBAT_ASSIST"))
+        REQUIRE(dm1fd_apply_early_combat_assist_for_test(&state,"pre-copper-mummy"),
+                "explicit assisted traversal starts with the actual living party");
     REQUIRE(dm1_pc34_copper_fountain_route_real(&state, frame),
             "natural Copper pickup, original fountain fill/drink and reusable gate passage");
     puts("PASS natural PC34 campaign through original Copper/fountain gate");
@@ -5212,8 +5227,7 @@ int main(void)
         /* Explicit assisted traversal at a complete route boundary, before
          * any descent combat/rune input. Existing helpers reject dead heroes. */
         REQUIRE(dm1fd_apply_early_combat_assist_for_test(&state, "pre-first-descent") &&
-                (!nativeAssisted ||
-                 dm1fd_apply_mana_assist_for_test(&state, "pre-first-descent")),
+                dm1fd_apply_mana_assist_for_test(&state, "pre-first-descent"),
                 "explicit pre-descent HP assistance admits only the living original party");
     }
     REQUIRE(dm1_pc34_first_descent_route_real(&state, frame),

@@ -37,6 +37,11 @@
 
 ## Developer changes
 
+- DM1 campaign tests hand off the open Gold57 door to the live Mummy
+  controller and observe queued movement before rejecting a combat edge.
+  Normal resources verify the Gold57 endpoint. The first map 2 descent
+  additionally passes with explicit test-only HP and mana assistance.
+
 - `Native runtime verification`: add focused source controls, original-media regression routes and diagnostic receipts for DM1 and CSB. Keep constructed and assisted evidence distinct from full campaign verification.
 - `Capture and localization tooling`: correct original viewport capture profiles and Atari CSB capture windows, and refresh DM1 catalog source references. Use HTTP for the DMWeb source reference.
 - `Shared image and input handling`: reject incomplete or oversized IMG5 data and clear rejected touch input receipts before returning.

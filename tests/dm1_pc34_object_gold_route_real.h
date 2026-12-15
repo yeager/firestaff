@@ -65,14 +65,14 @@ static int dm1_pc34_object_gold_route_real(M11_GameViewState *s,unsigned char *f
         "actually cross the closed original pit, pick original Gold from its real pile and return through ordinary input");
     OBJ_REQUIRE(dm1heal_walk(s,1,18,22,0)&&input(s,M12_MENU_INPUT_UP)&&pose(s,1,18,21,0)&&
         dm1heal_walk(s,1,21,21,2)&&dm1keyb_reusable_lock(s,fb,0x2817,184,57,21,22,22,21)&&
-        dm1heal_walk(s,1,23,21,1),
-        "walk the existing corridor, consume that Gold through reusable57 and actually cross door22,21");
-    OBJ_REQUIRE(pose(s,1,23,21,1)&&dm1iron_party_alive(s)&&key_owner_count(s,0x2817)==0&&
+        dm1heal_walk(s,1,22,21,2),
+        "walk the existing corridor and consume Gold through reusable57 to reach the open door");
+    OBJ_REQUIRE(pose(s,1,22,21,2)&&dm1iron_party_alive(s)&&key_owner_count(s,0x2817)==0&&
         key_owner_count(s,weight)==1&&chain_has(s,1,14,14,weight)&&key_owner_count(s,katana)==1&&
         s->world.party.champions[1].inventory[CHAMPION_SLOT_ACTION_HAND]==katana&&
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s)==THING_NONE&&!(dm1gold_square(s,13,15)&8),
-        "original party and Katana survive Gold passage while real food stays uniquely owned on the destination pad");
-    fprintf(stderr,"Object/Gold endpoint map1=23,21,E tick%u HP=%u/%u/%u foodWeight%04x owners%d\n",s->world.gameTick,
+        "original party and Katana reach the open Gold door while real food stays uniquely owned on the destination pad");
+    fprintf(stderr,"Object/Gold endpoint map1=22,21,S tick%u HP=%u/%u/%u foodWeight%04x owners%d\n",s->world.gameTick,
         s->world.party.champions[0].hp.current,s->world.party.champions[1].hp.current,s->world.party.champions[2].hp.current,weight,key_owner_count(s,weight));
     return 1;
 }

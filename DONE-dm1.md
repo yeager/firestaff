@@ -1,3 +1,16 @@
+## Native Gold57 handoff and assisted descent (2026-12-15)
+
+The authenticated PC34 English normal-resource replay reaches the open
+Gold57 door at map 1 (22,21,S). The original object portal, food weight,
+Gold consumption and ownership checks pass. The live Mummy group is left
+for the Copper encounter controller, which already owns its combat route.
+
+A separately labelled assisted replay passes the original Copper/fountain
+gate and first map 2 descent. Assistance raises current HP and replenishes
+mana at explicit test boundaries. Normal-resource survival at the Mummy
+encounter remains unverified. The first-descent controller no longer
+requires a clear corridor before the remaining Screamer is handled.
+
 ## Native normal-resource Iron/Solid prefix (2026-12-15)
 
 The authenticated PC 3.4 English campaign passes through the original Iron

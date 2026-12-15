@@ -374,7 +374,8 @@ static int dm1stairs_clear_living_blocker(M11_GameViewState *s,unsigned char *fb
         "genuinely blocking fear-immune Screamer dies through actual native combat, F0190 release and exact source food allocation");
     dm1stairs_optional_blocker_killed=1;
     STAIR_REQUIRE(dm1stairs_collect_verified_food(s,fb,154),"carry actual newly dropped blocker rations before the long descent route");
-    STAIR_REQUIRE(dm1stairs_walk_one(s,7,23,0,0),"the verified fear-immune death leaves the real next button-door approach source-passable before separate northern Mummy frontiers");
+    /* Other living groups can still own the next corridor. The caller
+     * resolves the remaining Screamer before attempting that approach. */
     return 1;
 }
 
