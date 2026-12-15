@@ -1,3 +1,8 @@
+- 2026-12-15: DOS startup CLI tests now compare every presented SKULL
+  pixel in RGB against the authenticated TITLE/0/4 image and interface
+  palette. English and French captures matched. The HUD retail test also
+  compares generic portrait pixels against their source crops.
+
 - 2026-12-15: DOS HUD portraits now resolve the original generic GDAT image
   when a champion image is absent, and preserve the source crop instead of
   stopping HUD composition. Retail English and French tests check rendered

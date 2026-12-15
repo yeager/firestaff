@@ -2,6 +2,7 @@
 set -eu
 
 app=${1:?usage: test_dm2_v1_dos_native_cli_boot.sh <firestaff>}
+source_rgb=${2:-}
 archive=${FIRESTAFF_DM2_DOS_ARCHIVE:-"$HOME/.firestaff/data/dm2/Dungeon-Master-II-Skullkeep_DOS_EN.zip"}
 
 # The retail DOS ZIP is consumed by the native bounded-memory reader; do not
@@ -98,7 +99,11 @@ case "$menu_output" in
     *'phase=dm2-startup-menu'*'levelLoaded=0'*) ;;
     *) printf '%s\n' "$menu_output" >&2; exit 1 ;;
 esac
-python3 - "$menu_capture" <<'PY'
+expected_rgb=
+if [ -n "$source_rgb" ]; then
+    expected_rgb=$("$source_rgb" "$archive")
+fi
+python3 - "$menu_capture" "$expected_rgb" <<'PY'
 from pathlib import Path
 import struct
 import sys
@@ -131,6 +136,16 @@ if nonblack < 10000 or colours < 32:
         f"FAIL: DM2 DOS startup menu is not visibly presented "
         f"(nonblack={nonblack}, colours={colours})")
 print(f"PASS: DM2 DOS startup menu visible nonblack={nonblack} colours={colours}")
+if sys.argv[2]:
+    digest = 14695981039346656037
+    for y in range(height):
+        row = offset + (height - 1 - y if signed_height > 0 else y) * stride
+        for x in range(width):
+            for channel in blob[row + x * 3:row + x * 3 + 3][::-1]:
+                digest = ((digest ^ channel) * 1099511628211) & 0xffffffffffffffff
+    if f"{digest:016x}" != sys.argv[2]:
+        raise SystemExit(f"FAIL: DOS SKULL RGB differs {digest:016x} != {sys.argv[2]}")
+    print(f"PASS: DOS SKULL source RGB digest={digest:016x}")
 PY
 
 FIRESTAFF_FAIL_IF_NO_LAUNCH=1 FIRESTAFF_EXIT_AFTER_LAUNCH=1 \

@@ -1,3 +1,7 @@
+2026-12-15 DOS startup follow-up: English and French presented SKULL
+frames match the source image and palette. This covers the static menu;
+physical display, input and audio parity remain unverified.
+
 2026-12-15 HUD follow-up: Generic DOS champion portraits now use the
 source crop. Retail framebuffer tests cover the three status bars. Full HUD
 and platform parity remain unverified.

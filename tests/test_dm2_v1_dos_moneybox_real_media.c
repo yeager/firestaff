@@ -1,3 +1,4 @@
+#include "dm2_v1_gdat_hud_m11_command.h"
 #include "dm2_v1_boot.h"
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_sksave_game_load_owner.h"
@@ -875,6 +876,42 @@ static int test_hud_stat_pixels(DM2_V1_BootProfile *profile,
     return checked > 0;
 }
 
+static int test_hud_portrait_pixels(DM2_V1_BootProfile *profile,
+    const DM2_V1_HudPartyState *hud, const uint8_t *frame)
+{
+    DM2_V1_GdatHudM11CommandPlan plan = {0};
+    int checked = 0, ok = 0;
+    if (!profile || !hud || !frame ||
+        !dm2_v1_boot_gdat_hud_m11_command_plan(profile, hud, &plan)) return 0;
+    for (int i = 0; i < plan.command_count; ++i) {
+        const DM2_V1_GdatHudM11Command *cmd = &plan.commands[i];
+        DM2_V1_InterfaceRect rect;
+        int16_t sx = 0, sy = 0;
+        if (cmd->kind != DM2_V1_GDAT_HUD_M11_COMMAND_CHAMPION_PORTRAIT ||
+            cmd->gdat_category != DM2_GDAT_CATEGORY_MISCELLANEOUS) continue;
+        if (cmd->destination_rect_id < 173 || cmd->destination_rect_id > 176 ||
+            !dm2_v1_boot_query_blit_rect_details(profile, cmd->destination_rect_id,
+                cmd->width, cmd->height, &rect, &sx, &sy) ||
+            sx < 0 || sy < 0 || sx + rect.w > cmd->width ||
+            sy + rect.h > cmd->height || !cmd->pixels) goto done;
+        for (int y = 0; y < rect.h; ++y)
+            for (int x = 0; x < rect.w; ++x) {
+                uint8_t pixel = cmd->pixels[(sy + y) * cmd->width + sx + x];
+                if (pixel >= 16 || frame[(rect.y + y) * 320 + rect.x + x] !=
+                    cmd->palette16[pixel]) {
+                    fprintf(stderr, "Generic portrait mismatch rect=%u xy=%d,%d\n",
+                        cmd->destination_rect_id, x, y);
+                    goto done;
+                }
+            }
+        ++checked;
+    }
+    ok = checked > 0;
+done:
+    dm2_v1_gdat_hud_m11_command_plan_free(&plan);
+    return ok;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -916,7 +953,8 @@ int main(void)
             launch.profile, framebuffer, 320, 320, 200, NULL, NULL, &render);
         if (held == 0u || held == 0xffffu || !render.v1_succeeded ||
             !dm2_v1_runtime_last_hud_party_state(&hud) ||
-            !test_hud_stat_pixels(launch.profile, &hud, framebuffer)) goto done;
+            !test_hud_stat_pixels(launch.profile, &hud, framebuffer) ||
+            !test_hud_portrait_pixels(launch.profile, &hud, framebuffer)) goto done;
         before = hud;
         old_leader = hud.leader_index;
         if (old_leader < 0 || old_leader >= dm2_v1_runtime_get_champion_count())
@@ -937,6 +975,7 @@ int main(void)
         if (selected < 0 || !render.v1_succeeded ||
             !dm2_v1_runtime_last_hud_party_state(&hud) ||
             !test_hud_stat_pixels(launch.profile, &hud, framebuffer) ||
+            !test_hud_portrait_pixels(launch.profile, &hud, framebuffer) ||
             hud.leader_index != selected || !hud.champions[selected].leader ||
             hud.champions[old_leader].leader ||
             hud.champions[selected].stat_bar_color != before.champions[selected].stat_bar_color ||

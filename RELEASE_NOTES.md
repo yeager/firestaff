@@ -6,6 +6,9 @@
 
 # Firestaff v3.0.430
 
+- `DM2 DOS`: Add source-pixel checks for the English and French startup menu and generic HUD portraits.
+
+
 - `DM2 DOS`: Restore HUD composition when a champion uses the original generic portrait, and preserve its source crop.
 
 

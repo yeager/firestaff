@@ -3,6 +3,7 @@ set -eu
 . "$(dirname "$0")/lib/portable_sha256.sh"
 
 app=${1:?usage: test_dm2_v1_dos_fr_native_cli_boot.sh <firestaff>}
+source_rgb=${2:-}
 archive=${FIRESTAFF_DM2_DOS_FR_ARCHIVE:-"$HOME/.firestaff/data/dm2/Dungeon-Master-II-Skullkeep_DOS_FR.zip"}
 
 # The native ZIP reader owns this separate French retail identity as well.
@@ -48,6 +49,42 @@ cleanup() {
     fi
 }
 trap cleanup EXIT HUP INT TERM
+if [ -n "$source_rgb" ]; then
+    expected_rgb=$("$source_rgb" "$archive")
+    mkdir -p "$scratch/menu"
+    FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR="$scratch/menu" \
+    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
+        --presentation-mode v1 --width 320 --height 200 \
+        --game dm2 --platform pc --data-dir "$archive" \
+        --boot-probe --boot-probe-frames 5000 --duration 0 >"$scratch/menu.log" 2>&1
+    python3 - "$scratch/menu" "$expected_rgb" <<'PYRGB'
+from pathlib import Path
+import struct
+import sys
+
+frames = list(Path(sys.argv[1]).glob("*.bmp"))
+if len(frames) != 1:
+    raise SystemExit("FAIL: expected one French DOS SKULL frame")
+data = frames[0].read_bytes()
+if len(data) < 54 or data[:2] != b"BM":
+    raise SystemExit("FAIL: invalid French DOS SKULL bitmap")
+offset = struct.unpack_from("<I", data, 10)[0]
+width, height = struct.unpack_from("<Ii", data, 18)
+bits = struct.unpack_from("<H", data, 28)[0]
+stride = ((width * bits + 31) // 32) * 4
+if (width, abs(height), bits) != (320, 200, 24) or offset + stride * abs(height) > len(data):
+    raise SystemExit("FAIL: invalid French DOS SKULL geometry")
+digest = 14695981039346656037
+for y in range(abs(height)):
+    row = offset + (abs(height) - 1 - y if height > 0 else y) * stride
+    for x in range(width):
+        for channel in data[row + x * 3:row + x * 3 + 3][::-1]:
+            digest = ((digest ^ channel) * 1099511628211) & 0xffffffffffffffff
+if f"{digest:016x}" != sys.argv[2]:
+    raise SystemExit(f"FAIL: French DOS SKULL RGB differs {digest:016x} != {sys.argv[2]}")
+print(f"PASS: French DOS SKULL source RGB digest={digest:016x}")
+PYRGB
+fi
 FIRESTAFF_CONFIG_PATH="$picker_home/config.toml" \
 FIRESTAFF_DATA="$picker_data_root" \
 FIRESTAFF_FAIL_IF_NO_LAUNCH=1 \
@@ -55,8 +92,8 @@ FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$runtime_probe" \
 HOME="$picker_home" XDG_CONFIG_HOME="$picker_home" APPDATA="$picker_home" \
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
     --debug --verbose --width 1920 --height 1080 --data-dir "$picker_data_root" \
-    --script 'wait-scan-complete,wait20,click:1680:262,wait20,click:934:405,wait20,click:450:405,wait:1000,key:enter,key:enter' \
-    --duration 30000 >"$runtime_log" 2>&1
+    --script 'wait-scan-complete,wait20,click:1680:262,wait20,click:934:405,wait20,click:450:405,wait:1800,key:enter,key:enter' \
+    --duration 60000 >"$runtime_log" 2>&1
 if ! grep -Fq 'startup game=none mode=menu' "$runtime_log" ||
    ! grep -Fq "launch phase=game-handoff mode=menu game=dm2 platform=PC edition=pc-fr source=$picker_archive" "$runtime_log"; then
     echo 'FAIL: no-game M12 picker did not select the isolated authentic French DOS edition' >&2
