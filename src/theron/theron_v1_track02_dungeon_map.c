@@ -243,9 +243,10 @@ int theron_v1_track02_dungeon_map_load_for_variant(
 
     size_t pos = map_abs;
     for (unsigned int m = 0; m < nmaps; m++) {
-        unsigned int w = (unsigned int)xdims[m] + 1;
-        unsigned int h = (unsigned int)ydims[m] + 1;
-        if (w > THERON_TRACK02_MAX_MAP_DIM || h > THERON_TRACK02_MAX_MAP_DIM)
+        unsigned int w = (unsigned int)xdims[m];
+        unsigned int h = (unsigned int)ydims[m];
+        if (w == 0u || h == 0u || w > THERON_TRACK02_MAX_MAP_DIM ||
+            h > THERON_TRACK02_MAX_MAP_DIM)
             return 0;
         if (!theron_map_range_fits(pos, (size_t)w * h, ud_size)) return 0;
         for (unsigned int x = 0; x < w; x++) {

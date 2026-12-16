@@ -27,8 +27,8 @@ static int build_gref_position_table(
 {
     unsigned int k = 0;
     for (unsigned int m = 0; m < dd->map_count; m++) {
-        unsigned int w = dd->maps[m].header.x_dim + 1u;
-        unsigned int h = dd->maps[m].header.y_dim + 1u;
+        unsigned int w = dd->maps[m].header.x_dim;
+        unsigned int h = dd->maps[m].header.y_dim;
         for (unsigned int x = 0; x < w; x++) {
             for (unsigned int y = 0; y < h; y++) {
                 if (theron_tile_has_things(dd->maps[m].tiles[x][y])) {
@@ -344,8 +344,8 @@ int theron_v1_track02_load_full_dungeon_for_variant(
     uint8_t flat_tiles[8192];
     unsigned int fp2 = 0;
     for (unsigned int m = 0; m < dd.map_count; m++) {
-        unsigned int w = dd.maps[m].header.x_dim + 1u;
-        unsigned int h = dd.maps[m].header.y_dim + 1u;
+        unsigned int w = dd.maps[m].header.x_dim;
+        unsigned int h = dd.maps[m].header.y_dim;
         total_tiles += w * h;
         for (unsigned int x = 0; x < w; x++)
             for (unsigned int y = 0; y < h; y++)

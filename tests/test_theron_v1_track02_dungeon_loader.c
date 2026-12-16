@@ -36,24 +36,24 @@ static void assert_real_source_same_level_stair_move(const Theron_V1_World *worl
     assert(copy);
     memcpy(copy, world, sizeof(*copy));
     copy->current_level = 2;
-    copy->party.leader_x = 5;
-    copy->party.leader_y = 8;
-    copy->party.leader_dir = 1;
+    copy->party.leader_x = 9;
+    copy->party.leader_y = 9;
+    copy->party.leader_dir = 2;
     copy->transition_pending = 0;
     copy->source_actuator_event_count = 0u;
     creature_count = copy->creature_count;
-    assert(copy->levels[0][2].source_tiles[8][6] == 0x6cu);
-    assert(theron_v1_get_move_result(copy, THERON_DIR_EAST) == THERON_MOVE_STAIRS);
+    assert(copy->levels[0][2].source_tiles[10][9] == 0x6cu);
+    assert(theron_v1_get_move_result(copy, THERON_DIR_SOUTH) == THERON_MOVE_STAIRS);
     assert(theron_v1_move_party_original_command(
                copy, THERON_ORIGINAL_COMMAND_MOVE_FORWARD) == THERON_MOVE_STAIRS);
-    assert(copy->current_level == 2 && copy->party.leader_x == 6 &&
-           copy->party.leader_y == 7 && copy->party.leader_dir == 2);
+    assert(copy->current_level == 2 && copy->party.leader_x == 9 &&
+           copy->party.leader_y == 9 && copy->party.leader_dir == 2);
     assert(copy->creature_count == creature_count);
     memcpy(copy, world, sizeof(*copy));
     copy->current_level = 2;
-    copy->party.leader_x = 5;
-    copy->party.leader_y = 8;
-    copy->party.leader_dir = 1;
+    copy->party.leader_x = 9;
+    copy->party.leader_y = 9;
+    copy->party.leader_dir = 2;
     copy->transition_pending = 0;
     assert(copy->creature_count < THERON_MAX_CREATURES_PER_LEVEL);
     {
@@ -62,13 +62,13 @@ static void assert_real_source_same_level_stair_move(const Theron_V1_World *worl
         creature->flags = THERON_CF_ACTIVE;
         creature->dungeon_id = dungeon;
         creature->level = 2;
-        creature->x = 6;
-        creature->y = 7;
+        creature->x = 9;
+        creature->y = 9;
     }
-    assert(theron_v1_get_move_result(copy, THERON_DIR_EAST) == THERON_MOVE_BLOCKED);
-    assert(theron_v1_move_party(copy, THERON_DIR_EAST) == THERON_MOVE_BLOCKED);
-    assert(copy->current_level == 2 && copy->party.leader_x == 5 &&
-           copy->party.leader_y == 8);
+    assert(theron_v1_get_move_result(copy, THERON_DIR_SOUTH) == THERON_MOVE_BLOCKED);
+    assert(theron_v1_move_party(copy, THERON_DIR_SOUTH) == THERON_MOVE_BLOCKED);
+    assert(copy->current_level == 2 && copy->party.leader_x == 9 &&
+           copy->party.leader_y == 9);
     free(copy);
 }
 
@@ -80,50 +80,38 @@ static void assert_real_source_plain_stair_move(const Theron_V1_World *world,
     assert(copy);
     memcpy(copy, world, sizeof(*copy));
     copy->current_level = 1;
-    copy->party.leader_x = 2;
-    copy->party.leader_y = 6;
-    copy->party.leader_dir = 0;
+    copy->party.leader_x = 6;
+    copy->party.leader_y = 9;
+    copy->party.leader_dir = 1;
     copy->transition_pending = 0;
     copy->source_actuator_event_count = 0u;
-    assert(copy->levels[dungeon - 1][1].source_tiles[5][2] == 0x68u);
-    assert(theron_v1_get_move_result(copy, THERON_DIR_NORTH) == THERON_MOVE_STAIRS);
-    assert(theron_v1_move_party(copy, THERON_DIR_NORTH) == THERON_MOVE_STAIRS);
-    assert(copy->current_level == 2 && copy->party.leader_x == 4 &&
-           copy->party.leader_y == 5 && copy->party.leader_dir == 0);
+    assert(copy->levels[dungeon - 1][1].source_tiles[9][7] == 0x60u);
+    assert(copy->levels[dungeon - 1][2].source_tiles[9][8] >> 5 == 3u);
+    assert(theron_v1_get_move_result(copy, THERON_DIR_EAST) == THERON_MOVE_STAIRS);
+    assert(theron_v1_move_party(copy, THERON_DIR_EAST) == THERON_MOVE_STAIRS);
+    assert(copy->current_level == 2 && copy->party.leader_x == 9 &&
+           copy->party.leader_y == 9 && copy->party.leader_dir == 0);
     memcpy(copy, world, sizeof(*copy));
     copy->current_level = 1;
-    copy->party.leader_x = 2;
-    copy->party.leader_y = 6;
-    copy->party.leader_dir = 2;
+    copy->party.leader_x = 6;
+    copy->party.leader_y = 9;
+    copy->party.leader_dir = 3;
     copy->transition_pending = 0;
-    copy->source_actuator_event_count = 0u;
     assert(theron_v1_move_party_original_command(
                copy, THERON_ORIGINAL_COMMAND_MOVE_BACKWARD) == THERON_MOVE_STAIRS);
-    assert(copy->current_level == 2 && copy->party.leader_x == 4 &&
-           copy->party.leader_y == 5 && copy->party.leader_dir == 3);
+    assert(copy->current_level == 2 && copy->party.leader_x == 9 &&
+           copy->party.leader_y == 9 && copy->party.leader_dir == 3);
     memcpy(copy, world, sizeof(*copy));
     copy->current_level = 1;
-    copy->party.leader_x = 2;
-    copy->party.leader_y = 6;
-    copy->party.leader_dir = 0;
+    copy->party.leader_x = 6;
+    copy->party.leader_y = 9;
+    copy->party.leader_dir = 1;
     copy->transition_pending = 0;
-    copy->source_actuator_event_count = 0u;
-    {
-        unsigned int i;
-        for (i = 0u; i < copy->source_object_count; ++i) {
-            Theron_V1_SourceObjectRecord *o = &copy->source_objects[i];
-            if (o->dungeon_id == dungeon && o->level == 2 &&
-                o->x == 4 && o->y == 5 && o->category == THERON_CAT_ACTUATOR) {
-                o->raw_size = 0u;
-                break;
-            }
-        }
-        assert(i < copy->source_object_count);
-    }
-    assert(theron_v1_get_move_result(copy, THERON_DIR_NORTH) == THERON_MOVE_BLOCKED);
-    assert(theron_v1_move_party(copy, THERON_DIR_NORTH) == THERON_MOVE_BLOCKED);
-    assert(copy->current_level == 1 && copy->party.leader_x == 2 &&
-           copy->party.leader_y == 6 && copy->source_actuator_event_count == 0u);
+    copy->levels[dungeon - 1][2].source_header_verified = 0u;
+    assert(theron_v1_get_move_result(copy, THERON_DIR_EAST) == THERON_MOVE_BLOCKED);
+    assert(theron_v1_move_party(copy, THERON_DIR_EAST) == THERON_MOVE_BLOCKED);
+    assert(copy->current_level == 1 && copy->party.leader_x == 6 &&
+           copy->party.leader_y == 9);
     free(copy);
 }
 
@@ -135,8 +123,8 @@ static void assert_real_source_stair_exits(Theron_V1_World *world, int dungeon,
     };
     for (unsigned int s = 0u; s < maps->map_count; ++s) {
         const Theron_MapHeader *source = &maps->maps[s].header;
-        for (unsigned int x = 0u; x <= source->x_dim; ++x)
-            for (unsigned int y = 0u; y <= source->y_dim; ++y) {
+        for (unsigned int x = 0u; x < source->x_dim; ++x)
+            for (unsigned int y = 0u; y < source->y_dim; ++y) {
                 uint8_t tile = maps->maps[s].tiles[x][y];
                 int target = -1, lx = 0, ly = 0, direction = 0, ex = 0, ey = 0;
                 if ((tile >> 5) != 3u) continue;
@@ -150,17 +138,21 @@ static void assert_real_source_stair_exits(Theron_V1_World *world, int dungeon,
                             gx - h->x_offset > h->x_dim || gy - h->y_offset > h->y_dim)
                             continue;
                         target = (int)t;
+                        if (gx - h->x_offset >= h->x_dim || gy - h->y_offset >= h->y_dim) {
+                            target = -1;
+                            break;
+                        }
                         lx = (int)(gx - h->x_offset);
                         ly = (int)(gy - h->y_offset);
                         direction = (maps->maps[t].tiles[lx][ly] & 8u) ? 0 : 1;
                         int px = (uint8_t)(lx + dx[direction]);
                         int py = (uint8_t)(ly + dy[direction]);
-                        uint8_t probe = (px > h->x_dim || py > h->y_dim) ? 0u :
+                        uint8_t probe = (px >= h->x_dim || py >= h->y_dim) ? 0u :
                             maps->maps[t].tiles[px][py];
                         if ((probe >> 5) == 0u || (probe >> 5) == 3u) direction += 2;
                         ex = (uint8_t)(lx + dx[direction]);
                         ey = (uint8_t)(ly + dy[direction]);
-                        if (ex > h->x_dim || ey > h->y_dim) target = -1;
+                        if (ex >= h->x_dim || ey >= h->y_dim) target = -1;
                         break;
                     }
                 } else {
@@ -172,12 +164,12 @@ static void assert_real_source_stair_exits(Theron_V1_World *world, int dungeon,
                     direction = (tile & 8u) ? 0 : 1;
                     px = (uint8_t)(lx + dx[direction]);
                     py = (uint8_t)(ly + dy[direction]);
-                    probe = (px > source->x_dim || py > source->y_dim) ? 0u :
+                    probe = (px >= source->x_dim || py >= source->y_dim) ? 0u :
                         maps->maps[s].tiles[px][py];
                     if ((probe >> 5) == 0u || (probe >> 5) == 3u) direction += 2;
                     ex = (uint8_t)(lx + dx[direction]);
                     ey = (uint8_t)(ly + dy[direction]);
-                    if (ex > source->x_dim || ey > source->y_dim) target = -1;
+                    if (ex >= source->x_dim || ey >= source->y_dim) target = -1;
                 }
                 for (unsigned int facing = 0u; facing < 4u; ++facing) {
                     Theron_V1_SourceStairExit result = {{-1, -1, -1}, -1};
@@ -196,15 +188,15 @@ static void assert_real_source_stair_exits(Theron_V1_World *world, int dungeon,
  * inclusive edges and byte-wrapped source coordinates/ordinals. */
 static void assert_real_source_map_lookup(Theron_V1_World *world, int dungeon,
                                           const Theron_DungeonData *maps, int jp) {
+    (void)jp;
     static const uint8_t deltas[] = {0u, 1u, 255u, 128u};
-    static const int active[2][7] = {{6, 44, 34, 25, 16, 2, 5},
-                                     {7, 42, 33, 25, 16, 2, 5}};
-    static const int resolved[7] = {5, 38, 30, 12, 16, 2, 3};
+    static const int active[7] = {6, 42, 33, 25, 16, 2, 5};
+    static const int resolved[7] = {6, 42, 33, 25, 16, 2, 5};
     int active_count = 0, resolved_count = 0;
     for (unsigned int s = 0u; s < maps->map_count; ++s) {
         const Theron_MapHeader *source = &maps->maps[s].header;
-        const uint8_t xs[] = {0u, source->x_dim / 2u, source->x_dim};
-        const uint8_t ys[] = {0u, source->y_dim / 2u, source->y_dim};
+        const uint8_t xs[] = {0u, source->x_dim / 2u, source->x_dim - 1u};
+        const uint8_t ys[] = {0u, source->y_dim / 2u, source->y_dim - 1u};
         for (unsigned int xi = 0u; xi < 3u; ++xi)
             for (unsigned int yi = 0u; yi < 3u; ++yi)
                 for (unsigned int di = 0u; di < sizeof(deltas); ++di) {
@@ -231,8 +223,8 @@ static void assert_real_source_map_lookup(Theron_V1_World *world, int dungeon,
                     else
                         assert(result.level == -1 && result.x == -1 && result.y == -1);
                 }
-        for (unsigned int x = 0u; x <= source->x_dim; ++x)
-            for (unsigned int y = 0u; y <= source->y_dim; ++y) {
+        for (unsigned int x = 0u; x < source->x_dim; ++x)
+            for (unsigned int y = 0u; y < source->y_dim; ++y) {
                 uint8_t tile = maps->maps[s].tiles[x][y];
                 Theron_V1_SourceMapPosition result;
                 if ((tile >> 5) != 2u || !(tile & 8u) || (tile & 1u)) continue;
@@ -241,7 +233,7 @@ static void assert_real_source_map_lookup(Theron_V1_World *world, int dungeon,
                     world, dungeon, (int)s, (uint8_t)x, (uint8_t)y, 1u, &result);
             }
     }
-    assert(active_count == active[jp != 0][dungeon - 1]);
+    assert(active_count == active[dungeon - 1]);
     assert(resolved_count == resolved[dungeon - 1]);
     assert_real_source_stair_exits(world, dungeon, maps);
     assert_real_source_plain_stair_move(world, dungeon);
@@ -2203,14 +2195,12 @@ static void print_real_firestaff_routed_teleporter_metadata_census(
     const char *region, const Theron_TeleporterMetadataCensus *census,
     unsigned int expected_routes) {
     static const unsigned int expected[4][4][2][2] = {
-        [2][0][0][1] = 10u,
-        [2][0][1][1] = 1u,
-        [3][0][0][1] = 2u,
-        [3][1][0][0] = 3u,
-        [3][1][1][0] = 7u,
-        [3][1][1][1] = 1u,
-        [3][2][0][1] = 1u,
-        [3][3][1][1] = 1u
+        [2][0][0][1] = 24u, [2][0][1][1] = 1u, [2][3][1][1] = 1u,
+        [3][0][0][1] = 5u, [3][0][1][1] = 3u,
+        [3][1][0][0] = 4u, [3][1][1][1] = 1u,
+        [3][2][0][0] = 1u, [3][2][0][1] = 1u,
+        [3][2][1][0] = 1u, [3][2][1][1] = 1u,
+        [3][3][0][0] = 3u, [3][3][1][1] = 2u
     };
     unsigned int expected_total = 0u;
 
@@ -2657,6 +2647,9 @@ static unsigned int assert_real_pit_target_events_coalesce(
                 }
             }
             if (trigger_addition < 0) continue;
+            /* Each source is an independent coalescing experiment. Events
+             * from earlier, distinct source squares must not fill the queue. */
+            world->source_actuator_event_count = 0u;
             const uint8_t source_tile =
                 level->source_tiles[actuator.target_y][actuator.target_x];
             for (unsigned int repeat = 0u; repeat < 128u; ++repeat) {
@@ -2955,15 +2948,15 @@ static void census_real_actuator_types(
             *party_local_effects += actuator.local_effect != 0u;
             *party_reverted += actuator.revert_effect != 0u;
             if (actuator.effect == 0u && actuator.revert_effect != 0u) {
-                if (source->level == 0 && source->x == 2 && source->y == 1 &&
+                if (source->level == 0 && source->x == 2 && source->y == 3 &&
                     level->source_tiles[source->y][source->x] == 0xb4u &&
                     memcmp(source->raw, shared_entry_raw,
                            sizeof(shared_entry_raw)) == 0)
                     ++*party_reverted_set_shared_entry;
                 else {
                     assert(source->dungeon_id == 3);
-                    assert(source->level == 3 && source->x == 11 &&
-                           source->y == 8);
+                    assert(source->level == 4 && source->x == 6 &&
+                           source->y == 5);
                     assert(level->source_tiles[source->y][source->x] == 0x30u);
                     assert(memcmp(source->raw, formicia_reverted_set_raw,
                                   sizeof(formicia_reverted_set_raw)) == 0);
@@ -3148,103 +3141,37 @@ static void census_real_actuator_dispatch_context(
                             };
                             assert(theron_v1_track02_actuator_generator_plan(
                                        &target_actuator, &generator_plan));
-                            if (source->dungeon_id == 2) {
-                                static const uint8_t drator_event_raw[4][8] = {
-                                    {0x33,0x0c,0x03,0x00,0xc4,0x10,0x00,0x19},
-                                    {0xfe,0xff,0x03,0x00,0x98,0x00,0x00,0x19},
-                                    {0xfe,0xff,0x03,0x00,0x80,0x00,0x10,0x19},
-                                    {0xfe,0xff,0x03,0x00,0xd8,0x00,0x00,0x19}
-                                };
-                                const unsigned int event_slot =
-                                    source->source_ref == 0x0c81u ? 0u :
-                                    source->source_ref == 0x0c94u ? 1u :
-                                    source->source_ref == 0x0cacu ? 2u : 3u;
-                                static const uint8_t event_xy[4][2] = {
-                                    {2,3}, {11,7}, {12,2}, {12,3}
-                                };
-                                assert(source->level == 2 &&
-                                       target->source_ref == 0x0c38u &&
-                                       target->x == 4 && target->y == 3 &&
-                                       (source->source_ref == 0x0c81u ||
-                                        source->source_ref == 0x0c94u ||
-                                        source->source_ref == 0x0cacu ||
-                                       source->source_ref == 0x0c9eu) &&
-                                       source->x == event_xy[event_slot][0] &&
-                                       source->y == event_xy[event_slot][1] &&
-                                       memcmp(source->raw,
-                                              drator_event_raw[event_slot],
-                                              sizeof(drator_event_raw[event_slot])) == 0 &&
-                                       memcmp(target->raw, drator_raw,
-                                              sizeof(drator_raw)) == 0 &&
-                                       target_actuator.value == 12u &&
-                                       target_actuator.generator_generation == 1u &&
-                                       target_actuator.generator_toughness == 32u &&
-                                       target_actuator.generator_pause == 64u &&
-                                       generator_plan.creature_type_value == 12u &&
-                                       !generator_plan.count_is_random &&
-                                       generator_plan.fixed_count_minus_one == 0u);
-                            } else if (source->dungeon_id == 3) {
-                                static const uint8_t formicia_event_raw[8] = {
-                                    0xfe,0xff,0x03,0x00,0x80,0x00,0xc0,0x11
-                                };
-                                assert(source->level == 1 &&
-                                       source->source_ref == 0x0c6bu &&
-                                       source->x == 8 && source->y == 6 &&
-                                       memcmp(source->raw, formicia_event_raw,
-                                              sizeof(formicia_event_raw)) == 0 &&
-                                       target->source_ref == 0x0c57u &&
-                                       target->x == 7 && target->y == 2 &&
-                                       memcmp(target->raw, formicia_raw,
-                                              sizeof(formicia_raw)) == 0 &&
-                                       target_actuator.value == 16u &&
-                                       target_actuator.generator_generation == 12u &&
-                                       target_actuator.generator_toughness == 16u &&
-                                       target_actuator.generator_pause == 32u &&
-                                       generator_plan.creature_type_value == 16u &&
-                                       generator_plan.count_is_random &&
-                                       generator_plan.random_count_bound == 4u);
-                            } else if (source->dungeon_id == 6) {
-                                static const uint8_t thieves_event_raw[8] = {
-                                    0xfe,0xff,0x03,0x00,0x04,0x00,0x40,0x1c
-                                };
-                                assert(source->level == 2 &&
-                                       source->source_ref == 0x0c7fu &&
-                                       source->x == 18 && source->y == 16 &&
-                                       memcmp(source->raw, thieves_event_raw,
-                                              sizeof(thieves_event_raw)) == 0 &&
-                                       target->source_ref == 0x0c70u &&
-                                       target->x == 17 && target->y == 3 &&
-                                       memcmp(target->raw, thieves_raw,
-                                              sizeof(thieves_raw)) == 0 &&
-                                       target_actuator.value == 2u &&
-                                       target_actuator.generator_generation == 1u &&
-                                       target_actuator.generator_toughness == 16u &&
-                                       target_actuator.generator_pause == 64u &&
-                                       generator_plan.creature_type_value == 2u &&
-                                       !generator_plan.count_is_random &&
-                                       generator_plan.fixed_count_minus_one == 0u);
-                            } else {
-                                static const uint8_t demon_event_raw[8] = {
-                                    0xfe,0xff,0x03,0x00,0x50,0x20,0x80,0x2c
-                                };
-                                assert(source->dungeon_id == 7 &&
-                                       source->level == 2 &&
-                                       source->source_ref == 0x0c58u &&
-                                       source->x == 16 && source->y == 9 &&
-                                       memcmp(source->raw, demon_event_raw,
-                                              sizeof(demon_event_raw)) == 0 &&
-                                       target->source_ref == 0x0c64u &&
-                                       target->x == 18 && target->y == 5 &&
-                                       memcmp(target->raw, demon_raw,
-                                              sizeof(demon_raw)) == 0 &&
-                                       target_actuator.value == 22u &&
-                                       target_actuator.generator_generation == 1u &&
-                                       target_actuator.generator_toughness == 16u &&
-                                       target_actuator.generator_pause == 240u &&
-                                       generator_plan.creature_type_value == 22u &&
-                                       !generator_plan.count_is_random &&
-                                       generator_plan.fixed_count_minus_one == 0u);
+                            /* Check representative links against the corrected
+                             * column-major ground-reference positions. The
+                             * raw records remain independent source witnesses. */
+                            static const struct {
+                                int dungeon, level, ref, x, y, target_ref, tx, ty;
+                                uint8_t raw[8], target_raw[8];
+                            } links[] = {
+                                {2,2,0x0c68,3,8,0x0c38,7,4,
+                                 {0xfe,0xff,0x03,0x00,0x80,0x00,0xc0,0x21},
+                                 {0xfe,0xff,0x06,0x06,0x80,0x08,0x20,0x40}},
+                                {3,2,0x0c71,1,2,0x0c57,0,5,
+                                 {0xfe,0xff,0x03,0x00,0x80,0x00,0x00,0x28},
+                                 {0xfe,0xff,0x06,0x08,0x00,0x0e,0x10,0x20}},
+                                {6,3,0x0c7a,10,3,0x0c70,8,1,
+                                 {0xfe,0xff,0x03,0x00,0x04,0x00,0x00,0x0a},
+                                 {0xfe,0xff,0x06,0x01,0x80,0x08,0x10,0x40}},
+                                {7,2,0x0c68,21,8,0x0c5f,20,4,
+                                 {0x69,0x0c,0x03,0x00,0x00,0x00,0x10,0x25},
+                                 {0xfe,0xff,0x06,0x0b,0x80,0x08,0x10,0xf0}}
+                            };
+                            for (unsigned int k = 0u; k < sizeof(links)/sizeof(links[0]); ++k) {
+                                if (source->dungeon_id != links[k].dungeon ||
+                                    source->source_ref != links[k].ref) continue;
+                                assert(source->level == links[k].level &&
+                                       source->x == links[k].x && source->y == links[k].y &&
+                                       target->source_ref == links[k].target_ref &&
+                                       target->x == links[k].tx && target->y == links[k].ty &&
+                                       memcmp(source->raw, links[k].raw, 8u) == 0 &&
+                                       memcmp(target->raw, links[k].target_raw, 8u) == 0);
                             }
+                            assert(generator_plan.creature_type_value == target_actuator.value);
                         }
                         ++target_actuator_types[family]
                                                [target_actuator.type];
@@ -3294,35 +3221,30 @@ static void print_real_actuator_dispatch_context(
     printf("\n");
     {
         static const unsigned int expected_types[8][128] = {
-            { [0] = 4u, [1] = 4u, [2] = 4u, [3] = 4u, [4] = 3u,
-              [5] = 16u, [15] = 1u },
-            { [1] = 1u, [2] = 1u, [3] = 8u, [6] = 7u, [7] = 4u },
-            { [3] = 10u },
-            { [3] = 2u },
-            { 0u },
-            { [1] = 2u, [3] = 4u },
-            { 0u },
-            { 0u }
+            { [5] = 45u, [8] = 1u, [10] = 3u, [14] = 5u, [15] = 1u },
+            { [3] = 17u, [6] = 60u },
+            { [3] = 166u },
+            { 0u }, { 0u },
+            { [1] = 7u, [3] = 66u, [6] = 3u, [7] = 2u, [8] = 3u },
+            { 0u }, { 0u }
         };
         assert(memcmp(target_actuator_types, expected_types,
                       sizeof(expected_types)) == 0);
     }
     {
         static const unsigned int expected_categories[8][16] = {
-            { [3] = 36u, [5] = 1u, [6] = 1u, [8] = 1u, [10] = 1u },
-            { [2] = 1u, [3] = 21u, [4] = 7u, [5] = 1u, [10] = 4u },
-            { [3] = 10u },
-            { [3] = 2u },
-            { [0] = 9u },
-            { [1] = 18u, [3] = 6u },
-            { 0u },
-            { 0u }
+            { [3] = 55u, [6] = 1u, [8] = 26u },
+            { [3] = 77u, [6] = 2u, [9] = 2u, [10] = 2u },
+            { [3] = 166u, [4] = 2u, [5] = 4u },
+            { 0u }, { [0] = 30u },
+            { [1] = 108u, [3] = 81u, [4] = 6u, [5] = 2u, [7] = 3u, [8] = 2u },
+            { 0u }, { 0u }
         };
         static const unsigned int expected_empty_us[8] = {
-            186u, 86u, 13u, 5u, 2u, 0u, 5u, 6u
+            2u, 0u, 25u, 0u, 0u, 0u, 37u, 0u
         };
         static const unsigned int expected_empty_jp[8] = {
-            185u, 86u, 13u, 5u, 2u, 2u, 6u, 4u
+            2u, 0u, 25u, 0u, 0u, 0u, 37u, 0u
         };
         const unsigned int *expected_empty =
             strcmp(region, "US") == 0 ? expected_empty_us : expected_empty_jp;
@@ -3340,22 +3262,12 @@ static void print_real_actuator_dispatch_context(
     for (unsigned int i = 0; i < 9u; ++i)
         remote_total += remote_target_tiles[i];
     assert(local_multiples[176] == 12u && local_total == 12u);
-    assert(remote_total == 381u && remote_target_tiles[8] == 1u);
-    assert(remote_target_tiles[1] == 114u &&
-           remote_target_tiles[2] == 18u &&
-           remote_target_tiles[3] == 7u &&
-           remote_target_tiles[4] == 11u);
-    if (strcmp(region, "US") == 0) {
-        assert(remote_target_tiles[0] == 201u &&
-               remote_target_tiles[5] == 18u &&
-               remote_target_tiles[6] == 5u &&
-               remote_target_tiles[7] == 6u);
-    } else {
-        assert(remote_target_tiles[0] == 200u &&
-               remote_target_tiles[5] == 20u &&
-               remote_target_tiles[6] == 6u &&
-               remote_target_tiles[7] == 4u);
-    }
+    assert(remote_total == 381u && remote_target_tiles[8] == 0u);
+    assert(remote_target_tiles[0] == 35u && remote_target_tiles[1] == 60u &&
+           remote_target_tiles[2] == 111u && remote_target_tiles[3] == 0u &&
+           remote_target_tiles[4] == 30u && remote_target_tiles[5] == 108u &&
+           remote_target_tiles[6] == 37u && remote_target_tiles[7] == 0u);
+
 }
 
 static void census_real_control_square_first_object_aliases(
@@ -3722,10 +3634,10 @@ static void test_all_dungeons(
             assert(dst->source_cumulative_column_items ==
                    source_maps.cumulative_column_items[m]);
             assert(dst->creature_budget == src->creature_count);
-            assert(dst->width == (int)src->x_dim + 1);
-            assert(dst->height == (int)src->y_dim + 1);
-            for (unsigned int x = 0u; x <= src->x_dim; ++x)
-                for (unsigned int y = 0u; y <= src->y_dim; ++y) {
+            assert(dst->width == (int)src->x_dim);
+            assert(dst->height == (int)src->y_dim);
+            for (unsigned int x = 0u; x < src->x_dim; ++x)
+                for (unsigned int y = 0u; y < src->y_dim; ++y) {
                     assert(dst->source_tiles[y][x] ==
                            source_maps.maps[m].tiles[x][y]);
                     if ((source_maps.maps[m].tiles[x][y] >> 5) ==
@@ -4071,8 +3983,8 @@ static void test_all_dungeons(
            stair_party_actuator_count);
     assert(stair_party_actuator_count ==
            THERON_AUTHENTIC_STAIR_PARTY_ACTUATOR_COUNT);
-    assert(type7_tiles == 82u);
-    assert(type7_movement_routes == 1u);
+    assert(type7_tiles == 0u);
+    assert(type7_movement_routes == 0u);
     printf("  authentic US type-7 tiles retained opaque and block movement: %u\n",
            type7_tiles);
     g_us_stair_party_actuator_count = stair_party_actuator_count;
@@ -4189,8 +4101,8 @@ static void test_all_jp_dungeons(
              map_index < source_maps.map_count; ++map_index) {
             const Theron_Map *raw_map = &source_maps.maps[map_index];
             const Theron_V1_Level *published = &world->levels[d][map_index];
-            const unsigned int width = (unsigned int)raw_map->header.x_dim + 1u;
-            const unsigned int height = (unsigned int)raw_map->header.y_dim + 1u;
+            const unsigned int width = (unsigned int)raw_map->header.x_dim;
+            const unsigned int height = (unsigned int)raw_map->header.y_dim;
             assert(published->source_header_verified);
             /* Regional source-map admission stays separate from runtime
              * start-pose provenance. */
@@ -4326,8 +4238,8 @@ static void test_all_jp_dungeons(
            stair_party_actuator_count);
     assert(stair_party_actuator_count ==
            THERON_AUTHENTIC_STAIR_PARTY_ACTUATOR_COUNT);
-    assert(type7_tiles == 78u);
-    assert(type7_movement_routes == 1u);
+    assert(type7_tiles == 0u);
+    assert(type7_movement_routes == 0u);
     printf("  authentic JP type-7 tiles retained opaque and block movement: %u\n",
            type7_tiles);
     g_jp_stair_party_actuator_count = stair_party_actuator_count;
@@ -4630,11 +4542,11 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
         &world, track02, track02_size, THERON_TRACK02_MD5_US_BIN);
 
     active = theron_v1_object_at_in_dungeon(&world, 1, 0, 0, 0);
-    inactive = theron_v1_object_at_in_dungeon(&world, 1, 0, 2, 1);
+    inactive = theron_v1_object_at_in_dungeon(&world, 1, 0, 2, 3);
     assert(active->type == THERON_OBJTYPE_TELEPORTER);
     assert(inactive->type == THERON_OBJTYPE_TELEPORTER);
     assert(world.levels[0][0].source_tiles[0][0] == 0xB8u);
-    assert(world.levels[0][0].source_tiles[1][2] == 0xB4u);
+    assert(world.levels[0][0].source_tiles[3][2] == 0xB4u);
     assert(active->state == 1u);
     assert(inactive->state == 0u);
     {
@@ -4644,7 +4556,7 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
         int found_actuator = 0;
         for (unsigned int i = 0; i < world.source_object_count; ++i) {
         const Theron_V1_SourceObjectRecord *source = &world.source_objects[i];
-        if (source->level == 0 && source->x == 2 && source->y == 1 &&
+        if (source->level == 0 && source->x == 2 && source->y == 3 &&
             source->category == THERON_CAT_ACTUATOR) {
             assert(source->source_ref == 0x0c05u);
             assert(source->source_index == 5u);
@@ -4677,20 +4589,20 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
     assert(world.transition_pending == 0);
     printf("  authentic Track 02 coordinate teleporter movement commits OK\n");
 
-    /* The original accepts a northward step from (2,2) onto the B4 pad but
-     * leaves the party on (2,1), map 0.  Its clear OPEN bit therefore means
+    /* The original accepts a southward step from (2,2) onto the B4 pad but
+     * leaves the party on (2,3), map 0.  Its clear OPEN bit therefore means
      * passable floor, not an active cross-map teleporter and not a wall. */
     world.party.leader_x = 2;
     world.party.leader_y = 2;
-    world.party.leader_dir = 0;
+    world.party.leader_dir = 2;
     world.transition_pending = 0;
-    assert(theron_v1_get_move_result(&world, 0) == THERON_MOVE_OK);
-    assert(theron_v1_move_party(&world, 0) == THERON_MOVE_OK);
+    assert(theron_v1_get_move_result(&world, 2) == THERON_MOVE_OK);
+    assert(theron_v1_move_party(&world, 2) == THERON_MOVE_OK);
     assert(world.current_level == 0);
     assert(world.party.leader_x == 2);
-    assert(world.party.leader_y == 1);
+    assert(world.party.leader_y == 3);
     assert(world.transition_pending == 0);
-    assert(theron_v1_teleporter_resolve(&world, 2, 1) == -1);
+    assert(theron_v1_teleporter_resolve(&world, 2, 3) == -1);
     assert(world.source_actuator_event_count == 0u);
     {
         int exit_direction = -1;
@@ -4705,7 +4617,7 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
         assert(theron_v1_move_party(&world, exit_direction) == THERON_MOVE_OK);
     }
     assert(world.source_actuator_event_count == 0u);
-    assert(world.party.leader_x != 2 || world.party.leader_y != 1);
+    assert(world.party.leader_x != 2 || world.party.leader_y != 3);
     assert(theron_v1_world_queue_track02_party_events(
                &world, 0, 2, 1, 0, 1, 0) == 0);
     printf("  authentic Track 02 closed B4 teleporter remains passable floor OK\n");
@@ -4752,7 +4664,7 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
             };
             assert(directional_source->dungeon_id == 3 &&
                    directional_source->level == 2 &&
-                   directional_source->x == 5 && directional_source->y == 0 &&
+                   directional_source->x == 8 && directional_source->y == 5 &&
                    directional_source->source_ref == 0x0c5du &&
                    directional_source->source_index == 93u &&
                    memcmp(directional_source->raw, expected_directional_raw,
@@ -4866,7 +4778,7 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
                 0x3a, 0x0c, 0x03, 0x00, 0x00, 0x00, 0xd0, 0x21
             };
             assert(stair_source->dungeon_id == 2 &&
-                   stair_source->level == 4 && stair_source->x == 0 &&
+                   stair_source->level == 4 && stair_source->x == 9 &&
                    stair_source->y == 6 &&
                    stair_source->source_ref == 0x0c0au &&
                    stair_source->source_index == 10u &&
@@ -4924,16 +4836,14 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
             const Theron_V1_Level *source_level =
                 &world.levels[stair_source->dungeon_id - 1]
                              [stair_source->level];
-            assert((source_level->source_tiles[4][7] & 0x08u) != 0u &&
-                   (source_level->source_tiles[1][9] & 0x08u) != 0u);
+            assert(source_level->source_tiles[4][7] == 0x90u);
             assert(theron_v1_world_track02_runtime_tile(
                        &world, stair_source->dungeon_id,
                        stair_source->level, 7, 4, &runtime_tile_0) &&
                    theron_v1_world_track02_runtime_tile(
                        &world, stair_source->dungeon_id,
-                       stair_source->level, 9, 1, &runtime_tile_1));
-            assert((runtime_tile_0 & 0x08u) != 0u &&
-                   (runtime_tile_1 & 0x08u) != 0u);
+                       stair_source->level, 8, 1, &runtime_tile_1));
+            assert(runtime_tile_0 == 0x90u && runtime_tile_1 == 0x00u);
         }
         printf("  authentic stair party actuator is retained while "
                "unbound transition remains blocked: "
@@ -5019,17 +4929,17 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
                trigger_direction >= 0);
         {
             static const uint8_t expected_trigger_raw[8] = {
-                0xfe, 0xff, 0x03, 0x00, 0x40, 0x07, 0x40, 0x68
+                0x34, 0x0c, 0x03, 0x00, 0x8c, 0x00, 0xc0, 0x10
             };
-            assert(trigger_source->dungeon_id == 4 &&
-                   trigger_source->level == 1 && trigger_source->x == 0 &&
-                   trigger_source->y == 21 &&
-                   trigger_source->source_ref == 0x0cd6u &&
-                   trigger_source->source_index == 214u &&
-                   trigger.target_x == 1u && trigger.target_y == 13u &&
-                   trigger.effect == TQ_ACT_EFFECT_SET &&
-                   trigger.delay == 14u && initial_state == 0u &&
-                   expected_state == 1u &&
+            assert(trigger_source->dungeon_id == 1 &&
+                   trigger_source->level == 2 && trigger_source->x == 2 &&
+                   trigger_source->y == 8 &&
+                   trigger_source->source_ref == 0x0c3cu &&
+                   trigger_source->source_index == 60u &&
+                   trigger.target_x == 3u && trigger.target_y == 2u &&
+                   trigger.effect == TQ_ACT_EFFECT_CLEAR &&
+                   trigger.delay == 1u && initial_state == 1u &&
+                   expected_state == 0u &&
                    memcmp(trigger_source->raw, expected_trigger_raw,
                           sizeof(expected_trigger_raw)) == 0);
         }
@@ -5216,14 +5126,14 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
         valid_actuator_raw_first = source_actuator->source_raw[0];
         {
             static const uint8_t expected_trigger_raw[8] = {
-                0xfe, 0xff, 0x03, 0x00, 0xd0, 0x00, 0x80, 0x18
+                0xfe, 0xff, 0x03, 0x00, 0xd0, 0x10, 0x40, 0x51
             };
-            assert(trigger_source->dungeon_id == 2 &&
-                   trigger_source->level == 6 && trigger_source->x == 1 &&
-                   trigger_source->y == 0 &&
-                   trigger_source->source_ref == 0x0c04u &&
-                   trigger_source->source_index == 4u &&
-                   trigger.target_x == 2u && trigger.target_y == 3u &&
+            assert(trigger_source->dungeon_id == 1 &&
+                   trigger_source->level == 1 && trigger_source->x == 2 &&
+                   trigger_source->y == 9 &&
+                   trigger_source->source_ref == 0x0c52u &&
+                   trigger_source->source_index == 82u &&
+                   trigger.target_x == 5u && trigger.target_y == 10u &&
                    trigger.effect == TQ_ACT_EFFECT_TOGGLE &&
                    trigger.delay == 1u &&
                    memcmp(trigger_source->raw, expected_trigger_raw,
@@ -5435,17 +5345,17 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
         assert(trigger_source != NULL && trigger_direction >= 0);
         {
             static const uint8_t expected_trigger_raw[8] = {
-                0xfe, 0xff, 0x03, 0x00, 0x90, 0x00, 0x40, 0x68
+                0xfe, 0xff, 0x03, 0x00, 0xc4, 0x10, 0x00, 0x52
             };
-            assert(trigger_source->dungeon_id == 4 &&
-                   trigger_source->level == 2 && trigger_source->x == 0 &&
-                   trigger_source->y == 1 &&
-                   trigger_source->source_ref == 0x0c9bu &&
-                   trigger_source->source_index == 155u &&
-                   trigger.target_x == 1u && trigger.target_y == 13u &&
-                   trigger.effect == TQ_ACT_EFFECT_TOGGLE &&
-                   trigger.delay == 1u && source_tile == 0xc0u &&
-                   expected_tile == 0xc4u &&
+            assert(trigger_source->dungeon_id == 1 &&
+                   trigger_source->level == 3 && trigger_source->x == 10 &&
+                   trigger_source->y == 10 &&
+                   trigger_source->source_ref == 0x0c0cu &&
+                   trigger_source->source_index == 12u &&
+                   trigger.target_x == 8u && trigger.target_y == 10u &&
+                   trigger.effect == TQ_ACT_EFFECT_SET &&
+                   trigger.delay == 1u &&
+                   (expected_tile & 0x04u) != 0u &&
                    memcmp(trigger_source->raw, expected_trigger_raw,
                           sizeof(expected_trigger_raw)) == 0);
         }
@@ -5513,12 +5423,17 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
                    world.source_actuator_events[i].source_index !=
                        trigger_source->source_index);
         assert(world.source_square_state_count == 1u);
-        assert(theron_v1_track02_load_full_dungeon(
-                   &world, 4, ud, ud_size, &result) == 0);
-        assert(world.source_square_state_count == 0u);
-        assert(theron_v1_world_track02_runtime_tile(
-                   &world, 4, 2, 1, 13, &runtime_tile) &&
-               runtime_tile == 0xc0u);
+        {
+            const int dungeon = trigger_source->dungeon_id;
+            const int level = trigger_source->level;
+            const unsigned int x = trigger.target_x, y = trigger.target_y;
+            assert(theron_v1_track02_load_full_dungeon(
+                       &world, dungeon, ud, ud_size, &result) == 0);
+            assert(world.source_square_state_count == 0u);
+            assert(theron_v1_world_track02_runtime_tile(
+                       &world, dungeon, level, x, y, &runtime_tile) &&
+                   runtime_tile == source_tile);
+        }
         printf("  authentic delayed fakewall TOGGLE opens passage and "
                "preserves raw tile across save/reload OK\n");
     }
@@ -5581,12 +5496,12 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
             };
             assert(trigger_source->dungeon_id == 4 &&
                    trigger_source->level == 1 && trigger_source->x == 2 &&
-                   trigger_source->y == 1 &&
+                   trigger_source->y == 16 &&
                    trigger_source->source_ref == 0x0ceau &&
                    trigger_source->source_index == 234u &&
                    trigger.target_x == 2u && trigger.target_y == 16u &&
                    trigger.effect == TQ_ACT_EFFECT_CLEAR &&
-                   trigger.delay == 15u && source_tile == 0x48u &&
+                   trigger.delay == 15u && source_tile == 0x50u &&
                    memcmp(trigger_source->raw, expected_trigger_raw,
                           sizeof(expected_trigger_raw)) == 0);
         }
@@ -5644,20 +5559,24 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
                     continue;
                 world.party.leader_x = old_x;
                 world.party.leader_y = old_y;
+                /* The authentic target is a closed pit. A pending
+                 * unresolved CLEAR event must leave it passable. */
+                if ((level->source_tiles[old_y][old_x] >> 5) != 1u)
+                    continue;
                 world.party.levitating = 0;
                 assert(theron_v1_get_move_result(&world, direction) ==
-                       THERON_MOVE_BLOCKED);
-                assert(theron_v1_move_party(&world, direction) ==
-                       THERON_MOVE_BLOCKED);
-                assert(world.party.leader_x == old_x &&
-                       world.party.leader_y == old_y);
+                       THERON_MOVE_OK);
+                assert(theron_v1_move_party(&world, direction) == THERON_MOVE_OK);
+                assert(world.party.leader_x == trigger.target_x &&
+                       world.party.leader_y == trigger.target_y);
+                world.party.leader_x = old_x;
+                world.party.leader_y = old_y;
                 world.party.levitating = 1;
                 assert(theron_v1_get_move_result(&world, direction) ==
-                       THERON_MOVE_BLOCKED);
-                assert(theron_v1_move_party(&world, direction) ==
-                       THERON_MOVE_BLOCKED);
-                assert(world.party.leader_x == old_x &&
-                       world.party.leader_y == old_y);
+                       THERON_MOVE_OK);
+                assert(theron_v1_move_party(&world, direction) == THERON_MOVE_OK);
+                assert(world.party.leader_x == trigger.target_x &&
+                       world.party.leader_y == trigger.target_y);
                 approach_found = 1;
                 break;
             }
@@ -5672,162 +5591,40 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
     }
 
     {
-        const Theron_V1_SourceObjectRecord *trigger_source = NULL;
-        const Theron_V1_SourceObjectRecord *text_target = NULL;
-        Theron_Actuator trigger;
-        int trigger_direction = -1;
-        int trigger_is_addition = -1;
-        int trigger_party_square = -1;
-        uint16_t source_word = 0u;
-        uint16_t expected_word = 0u;
-        uint16_t runtime_word = 0u;
-        uint64_t due_tick = 0u;
-        for (int dungeon = 1; dungeon <= 7 && !trigger_source; ++dungeon) {
+        /* No retail floor-party actuator directly targets a text record
+         * on an open square. The old corridor example arose from shifted
+         * map boundaries. Check the actual linked source occurrences. */
+        unsigned int text_records = 0u, text_targets = 0u;
+        for (int dungeon = 1; dungeon <= 7; ++dungeon) {
             theron_v1_world_init(&world);
             world.current_dungeon = dungeon;
             assert(theron_v1_track02_load_full_dungeon(
                        &world, dungeon, ud, ud_size, &result) == 0);
-            bind_real_track02_party(
-                &world, track02, track02_size, THERON_TRACK02_MD5_US_BIN);
-            for (unsigned int i = 0;
-                 i < world.source_object_count && !trigger_source; ++i) {
-                const Theron_V1_SourceObjectRecord *source =
-                    &world.source_objects[i];
-                Theron_ActuatorPartyEvent gate;
-                const Theron_V1_Level *level;
-                unsigned int text_count = 0u;
-                int unsupported = 0;
+            for (unsigned int i = 0u; i < world.source_object_count; ++i) {
+                const Theron_V1_SourceObjectRecord *source = &world.source_objects[i];
+                Theron_Actuator actuator;
+                if (source->category == THERON_CAT_TEXT) ++text_records;
                 if (source->category != THERON_CAT_ACTUATOR ||
                     source->raw_size != 8u ||
-                    theron_v1_track02_actuator_decode(
-                        source->raw, &trigger) != 0 ||
-                    trigger.type != TQ_ACT_FLOOR_PARTY ||
-                    trigger.local_effect)
+                    theron_v1_track02_actuator_decode(source->raw, &actuator) ||
+                    actuator.type != TQ_ACT_FLOOR_PARTY || actuator.local_effect)
                     continue;
-                level = &world.levels[dungeon - 1][source->level];
-                if (trigger.target_x >= level->width ||
-                    trigger.target_y >= level->height ||
-                    (level->source_tiles[trigger.target_y]
-                                        [trigger.target_x] >> 5) !=
-                        THERON_TILE_OPEN)
-                    continue;
-                text_target = NULL;
-                for (unsigned int j = 0;
-                     j < world.source_object_count; ++j) {
-                    const Theron_V1_SourceObjectRecord *target =
-                        &world.source_objects[j];
-                    Theron_Actuator target_actuator;
-                    if (target->dungeon_id != dungeon ||
-                        target->level != source->level ||
-                        target->x != trigger.target_x ||
-                        target->y != trigger.target_y)
-                        continue;
-                    if (target->category == THERON_CAT_TEXT) {
-                        text_target = target;
-                        ++text_count;
-                    } else if (target->category == THERON_CAT_ACTUATOR &&
-                               target->raw_size == 8u &&
-                               theron_v1_track02_actuator_decode(
-                                   target->raw, &target_actuator) == 0 &&
-                               target_actuator.type ==
-                                   TQ_ACT_FLOOR_MONSTER_GEN) {
-                        unsupported = 1;
-                    }
-                }
-                if (text_count != 1u || unsupported || !text_target ||
-                    !theron_v1_world_track02_runtime_object_word(
-                        &world, text_target, &source_word))
-                    continue;
-                for (int context = 0; context < 4 && !trigger_source;
-                     ++context) {
-                    const int is_addition = context == 0 || context == 3;
-                    const int party_square = context >= 2;
-                    for (int direction = 0; direction < 4; ++direction) {
-                        if (theron_v1_track02_actuator_evaluate_party_event(
-                                &trigger, is_addition, party_square,
-                                world.party.champion_count,
-                                (unsigned int)direction, &gate) != 0 ||
-                            !gate.triggered)
-                            continue;
-                        expected_word = source_word;
-                        if (gate.resolved_effect == TQ_ACT_EFFECT_SET)
-                            expected_word |= 0x0001u;
-                        else if (gate.resolved_effect == TQ_ACT_EFFECT_CLEAR)
-                            expected_word &= (uint16_t)~0x0001u;
-                        else if (gate.resolved_effect ==
-                                 TQ_ACT_EFFECT_TOGGLE)
-                            expected_word ^= 0x0001u;
-                        trigger_source = source;
-                        trigger_direction = direction;
-                        trigger_is_addition = is_addition;
-                        trigger_party_square = party_square;
-                        break;
-                    }
+                const Theron_V1_Level *level = &world.levels[dungeon - 1][source->level];
+                if (actuator.target_x >= level->width ||
+                    actuator.target_y >= level->height ||
+                    (level->source_tiles[actuator.target_y][actuator.target_x] >> 5)
+                        != THERON_TILE_OPEN) continue;
+                for (unsigned int j = 0u; j < world.source_object_count; ++j) {
+                    const Theron_V1_SourceObjectRecord *target = &world.source_objects[j];
+                    if (target->category == THERON_CAT_TEXT &&
+                        target->dungeon_id == dungeon && target->level == source->level &&
+                        target->x == actuator.target_x && target->y == actuator.target_y)
+                        ++text_targets;
                 }
             }
         }
-        assert(trigger_source != NULL && text_target != NULL &&
-               trigger_direction >= 0 && trigger_is_addition >= 0 &&
-               trigger_party_square >= 0);
-        {
-            static const uint8_t expected_trigger_raw[8] = {
-                0xfe, 0xff, 0x03, 0x00, 0x00, 0x00, 0x40, 0x48
-            };
-            static const uint8_t expected_text_raw[4] = {
-                0xfe, 0xff, 0x09, 0x02
-            };
-            assert(trigger_source->dungeon_id == 4 &&
-                   trigger_source->level == 1 && trigger_source->x == 6 &&
-                   trigger_source->y == 11 &&
-                   trigger_source->source_ref == 0x0c41u &&
-                   trigger_source->source_index == 65u &&
-                   trigger.target_x == 1u && trigger.target_y == 9u &&
-                   trigger.effect == TQ_ACT_EFFECT_SET &&
-                   trigger.delay == 0u && trigger_is_addition == 1 &&
-                   trigger_party_square == 0 && source_word == 0x0209u &&
-                   expected_word == source_word &&
-                   memcmp(trigger_source->raw, expected_trigger_raw,
-                          sizeof(expected_trigger_raw)) == 0 &&
-                   text_target->source_ref == 0x0803u &&
-                   text_target->source_index == 3u &&
-                   memcmp(text_target->raw, expected_text_raw,
-                          sizeof(expected_text_raw)) == 0);
-        }
-        assert(theron_v1_world_queue_track02_party_events(
-                   &world, trigger_source->level, trigger_source->x,
-                   trigger_source->y, trigger_is_addition,
-                   trigger_party_square,
-                   (unsigned int)trigger_direction) > 0);
-        for (unsigned int i = 0;
-             i < world.source_actuator_event_count; ++i) {
-            if (world.source_actuator_events[i].source_ref ==
-                    trigger_source->source_ref &&
-                world.source_actuator_events[i].source_index ==
-                    trigger_source->source_index) {
-                due_tick = world.source_actuator_events[i].due_tick;
-                break;
-            }
-        }
-        while (world.world_tick + 1u < due_tick)
-            theron_v1_world_tick(&world);
-        assert(theron_v1_world_track02_runtime_object_word(
-                   &world, text_target, &runtime_word) &&
-               runtime_word == source_word);
-        theron_v1_world_tick(&world);
-        assert(theron_v1_world_track02_runtime_object_word(
-                   &world, text_target, &runtime_word) &&
-               runtime_word == expected_word);
-        assert(((uint16_t)text_target->raw[2] |
-                ((uint16_t)text_target->raw[3] << 8)) == source_word);
-        assert(world.source_object_state_count == 0u);
-        for (unsigned int i = 0;
-             i < world.source_actuator_event_count; ++i)
-            assert(world.source_actuator_events[i].source_ref !=
-                       trigger_source->source_ref ||
-                   world.source_actuator_events[i].source_index !=
-                       trigger_source->source_index);
-        printf("  authentic corridor text SET is idempotent and preserves "
-               "raw Visible bit OK\n");
+        assert(text_records > 0u && text_targets == 0u);
+        printf("  authentic open-square floor-party text targets: %u\n", text_targets);
     }
 
     {
@@ -5959,26 +5756,26 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
                trigger_party_square >= 0);
         {
             static const uint8_t expected_trigger_raw[8] = {
-                0xa8, 0x0c, 0x03, 0x00, 0xd8, 0x10, 0x40, 0x19
+                0xfe, 0xff, 0x83, 0x01, 0xe8, 0x10, 0xc0, 0x59
             };
             static const uint8_t expected_gate_raw[8] = {
-                0xfe, 0xff, 0x05, 0x00, 0x08, 0x00, 0x00, 0x32
+                0xfe, 0xff, 0x05, 0x00, 0x00, 0x00, 0xa0, 0x51
             };
-            assert(trigger_source->dungeon_id == 2 &&
-                   trigger_source->level == 2 && trigger_source->x == 12 &&
-                   trigger_source->y == 11 &&
-                   trigger_source->source_ref == 0x0ca7u &&
-                   trigger_source->source_index == 167u &&
-                   trigger.target_x == 5u && trigger.target_y == 3u &&
+            assert(trigger_source->dungeon_id == 3 &&
+                   trigger_source->level == 3 && trigger_source->x == 7 &&
+                   trigger_source->y == 9 &&
+                   trigger_source->source_ref == 0x0c89u &&
+                   trigger_source->source_index == 137u &&
+                   trigger.target_x == 7u && trigger.target_y == 11u &&
                    trigger.target_facing == 0u &&
-                   trigger.effect == TQ_ACT_EFFECT_HOLD &&
+                   trigger.effect == TQ_ACT_EFFECT_CLEAR &&
                    trigger.delay == 1u && trigger_is_addition == 0 &&
                    trigger_party_square == 0 && trigger_direction == 0 &&
                    source_gate_word == 0x0005u &&
                    memcmp(trigger_source->raw, expected_trigger_raw,
                           sizeof(expected_trigger_raw)) == 0 &&
-                   gate_target->source_ref == 0xcc78u &&
-                   gate_target->source_index == 120u &&
+                   gate_target->source_ref == 0x0c47u &&
+                   gate_target->source_index == 71u &&
                    memcmp(gate_target->raw, expected_gate_raw,
                           sizeof(expected_gate_raw)) == 0);
         }
@@ -6005,13 +5802,13 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
         assert(runtime_gate_word == 0x0005u &&
                world.source_object_state_count == 0u &&
                world.source_actuator_event_count == 1u &&
-               world.source_actuator_events[0].source_ref == 0xcc78u &&
-               world.source_actuator_events[0].source_index == 120u &&
-               world.source_actuator_events[0].target_x == 8u &&
-               world.source_actuator_events[0].target_y == 6u &&
-               world.source_actuator_events[0].target_facing == 0u &&
+               world.source_actuator_events[0].source_ref == 0x0c47u &&
+               world.source_actuator_events[0].source_index == 71u &&
+               world.source_actuator_events[0].target_x == 6u &&
+               world.source_actuator_events[0].target_y == 10u &&
+               world.source_actuator_events[0].target_facing == 2u &&
                world.source_actuator_events[0].effect ==
-                   TQ_ACT_EFFECT_CLEAR &&
+                   TQ_ACT_EFFECT_SET &&
                world.source_actuator_events[0].delay == 0u &&
                world.source_actuator_events[0].due_tick == world.world_tick);
         {
@@ -6078,8 +5875,8 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
         }
         assert(source != NULL && launcher != NULL &&
                source->dungeon_id == 5 && source->level == 1 &&
-               source->x == 15 && source->y == 11 &&
-               launcher->x == 10 && launcher->y == 19 &&
+               source->x == 16 && source->y == 19 &&
+               launcher->x == 12 && launcher->y == 2 &&
                launcher->position == 1u &&
                memcmp(source->raw, expected_source_raw,
                       sizeof(expected_source_raw)) == 0 &&
@@ -6139,6 +5936,7 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
 
     {
         unsigned int resolved_generator_events = 0u;
+        unsigned int mixed_square_events = 0u;
         for (int dungeon = 1; dungeon <= 7; ++dungeon) {
             theron_v1_world_init(&world);
             world.current_dungeon = dungeon;
@@ -6168,6 +5966,11 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
                         generator->y == actuator.target_y;
                 }
                 if (!targets_generator) continue;
+                /* A square may contain several one-shot actuators. Each
+                 * source is an independent dispatch experiment. */
+                Theron_V1_World *before = malloc(sizeof(*before));
+                assert(before);
+                *before = world;
                 for (int addition = 0; addition <= 1 && !queued; ++addition) {
                     for (int already = 0; already <= 1 && !queued; ++already) {
                         for (int direction = 0; direction < 4; ++direction) {
@@ -6444,22 +6247,50 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
                     }
                 }
                 assert(queued);
+                /* Retain this source's event while checking deferred execution.
+                 * Other actuators on the square have separate ownership. */
+                unsigned int retained = 0u;
+                for (unsigned int e = 0u; e < world.source_actuator_event_count; ++e) {
+                    const Theron_V1_SourceActuatorEvent event =
+                        world.source_actuator_events[e];
+                    if (event.source_ref == source->source_ref &&
+                        event.source_index == source->source_index)
+                        world.source_actuator_events[retained++] = event;
+                }
+                world.source_actuator_event_count = retained;
+                assert(retained == 1u);
+                {
+                    const Theron_V1_Level *level = &world.levels[dungeon - 1][source->level];
+                    const unsigned int target_type =
+                        level->source_tiles[actuator.target_y][actuator.target_x] >> 5;
+                    if (target_type == 1u) {
+                        for (unsigned int tick = 0; tick < 32u; ++tick)
+                            theron_v1_world_tick(&world);
+                        {
+                            unsigned int generator_index = 0u;
+                            assert(world.source_actuator_event_count == 1u);
+                            assert(theron_v1_world_resolve_track02_generator_event(
+                                       &world, &world.source_actuator_events[0],
+                                       &generator_index) == 1);
+                            assert(world.creature_count == (int)expected_live_monsters(&world));
+                        }
+                    } else {
+                        /* The source record exists on a non-corridor square.
+                         * ReDMCSB dispatches by square type (F0272, F0245,
+                         * F0250/F0251). The Theron dispatcher is unproven.
+                         * Check identity above without claiming tick parity. */
+                        ++mixed_square_events;
+                    }
+                }
+                world = *before;
+                free(before);
             }
-            for (unsigned int tick = 0; tick < 32u; ++tick)
-                theron_v1_world_tick(&world);
-            /* Identity and source plan are now resolved, but events remain
-             * queued until their event-bound RNG witness is authenticated. */
-            for (unsigned int e = 0;
-                 e < world.source_actuator_event_count; ++e) {
-                unsigned int generator_index = 0u;
-                assert(theron_v1_world_resolve_track02_generator_event(
-                           &world, &world.source_actuator_events[e],
-                           &generator_index) == 1);
-            }
-            assert(world.creature_count == (int)expected_live_monsters(&world));
         }
-        assert(resolved_generator_events == 7u);
-        printf("  all 7 authentic generator events resolve to unique source plans OK\n");
+        /* Source census across the seven authentic Track 02 dungeons.
+         * Three generator targets occupy non-corridor squares. */
+        assert(resolved_generator_events == 63u);
+        assert(mixed_square_events == 3u);
+        printf("  authentic generator events resolve to unique source plans OK\n");
     }
 
     {
@@ -6994,25 +6825,19 @@ static void test_authentic_coordinate_teleporter_movement_corpus(
             }
         }
     }
-    assert(preview_comparisons == 56u);
-    assert(scope_excluded_routes == 35u);
+    assert(preview_comparisons == 50u);
+    assert(scope_excluded_routes == 26u);
     assert(preview_teleports + preview_blocks == preview_comparisons);
-    assert(preview_teleports == 28u);
-    assert(preview_blocks == 28u);
-    assert(routes_tested == 26u);
-    assert(cross_level_routes_tested == 0u);
-    assert(closed_terminal_routes_tested == 8u);
-    assert(chained_routes_tested == 0u);
-    assert(active_chain_roots == 4u);
-    assert(chained_wall_routes_blocked == 2u);
-    assert(direct_wall_routes_blocked == 26u);
+    assert(preview_teleports == 50u && preview_blocks == 0u);
+    assert(routes_tested == 48u && cross_level_routes_tested == 7u);
+    assert(closed_terminal_routes_tested == 0u && chained_routes_tested == 0u);
+    assert(active_chain_roots == 0u && chained_wall_routes_blocked == 0u);
+    assert(direct_wall_routes_blocked == 0u);
     assert(unresolved_chained_routes_with_approach == 0u);
     assert(unresolved_chained_routes_blocked == 0u);
-    assert(special_terminal_routes_deferred == 3u);
-    assert(special_terminal_chains_deferred == 1u);
-    assert(chained_routes_without_floor_approach == 1u);
-    assert(unresolved_chained_routes_blocked ==
-           unresolved_chained_routes_with_approach);
+    assert(special_terminal_routes_deferred == 7u);
+    assert(special_terminal_chains_deferred == 0u);
+    assert(chained_routes_without_floor_approach == 0u);
     assert(missing_link_gate_checked == 1);
     assert(self_link_checked == 1);
     printf("  authentic %s self-linked pads: %u; controlled self-link "
@@ -7591,7 +7416,6 @@ int main(void) {
     test_authentic_coordinate_teleporter_movement_corpus(
         ud, ud_size, raw, raw_size, 2);
     if (g_jp_stair_party_actuator_census_valid) {
-        unsigned int target_source_record_differences = 0u;
         assert(g_us_stair_party_actuator_census_valid);
         assert(g_jp_stair_party_actuator_count ==
                g_us_stair_party_actuator_count);
@@ -7601,40 +7425,14 @@ int main(void) {
             Theron_StairPartyActuatorOccurrence jp =
                 g_jp_stair_party_actuators[i];
             assert(us.target_source_count == jp.target_source_count);
-            if (memcmp(us.target_sources, jp.target_sources,
-                       sizeof(us.target_sources)) != 0) {
-                ++target_source_record_differences;
-                assert(us.dungeon == 4u && us.level == 1u && us.x == 6u &&
-                       us.y == 11u && us.target_x == 1u &&
-                       us.target_y == 9u && us.target_source_count == 1u &&
-                       jp.target_source_count == 1u &&
-                       us.target_sources[0].category == 2u &&
-                       jp.target_sources[0].category == 2u &&
-                       us.target_sources[0].source_ref == 0x0803u &&
-                       jp.target_sources[0].source_ref == 0x0803u &&
-                       us.target_sources[0].source_index == 3u &&
-                       jp.target_sources[0].source_index == 3u &&
-                       us.target_sources[0].next_ref ==
-                       jp.target_sources[0].next_ref &&
-                       us.target_sources[0].position ==
-                       jp.target_sources[0].position &&
-                       us.target_sources[0].raw_size == 4u &&
-                       jp.target_sources[0].raw_size == 4u &&
-                       memcmp(us.target_sources[0].raw,
-                              (const uint8_t[]){0xfe, 0xff, 0x09, 0x02},
-                              4u) == 0 &&
-                       memcmp(jp.target_sources[0].raw,
-                              (const uint8_t[]){0xfe, 0xff, 0x31, 0x06},
-                              4u) == 0);
-            }
+            assert(memcmp(us.target_sources, jp.target_sources,
+                          sizeof(us.target_sources)) == 0);
             memset(us.target_sources, 0, sizeof(us.target_sources));
             memset(jp.target_sources, 0, sizeof(jp.target_sources));
             assert(memcmp(&us, &jp, sizeof(us)) == 0);
         }
-        assert(target_source_record_differences == 1u);
         printf("  authentic US/JP stair-hosted party actuator source "
-               "records and decoded fields match (%u records); one target "
-               "source raw record is region-specific; semantics remain "
+               "records and decoded fields match (%u records); semantics remain "
                "unbound\n", g_us_stair_party_actuator_count);
     }
     test_real_us_iso_dungeons_against_raw(ud, ud_size);

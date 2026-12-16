@@ -88,9 +88,11 @@ int theron_v1_source_map_lookup(const Theron_V1_World *world,
         const Theron_V1_Level *target = &world->levels[dungeon - 1][i];
         int local_x = (int)global_x - target->source_map_x_offset;
         int local_y = (int)global_y - target->source_map_y_offset;
+        /* $DB6F/$DB7E compare against raw counts and accept equality.
+         * A returned coordinate can be outside the tile grid. */
         if (target->source_header_level_index == ordinal &&
-            local_x >= 0 && local_x < target->width &&
-            local_y >= 0 && local_y < target->height) {
+            local_x >= 0 && local_x <= target->width &&
+            local_y >= 0 && local_y <= target->height) {
             out->level = i;
             out->x = local_x;
             out->y = local_y;
@@ -627,7 +629,7 @@ static int source_stair_plain_exit(const Theron_V1_World *world, int x, int y,
                                             (uint8_t)y, 1u, &landing) ||
         !theron_v1_world_track02_runtime_tile(world, dungeon, landing.level,
                                               landing.x, landing.y, &tile) ||
-        (tile >> 5) != 1u) return 0;
+        ((tile >> 5) != 1u && (tile >> 5) != 3u)) return 0;
     if (!theron_v1_world_track02_runtime_tile(world, dungeon, out->position.level,
             out->position.x, out->position.y, &tile) || (tile >> 5) != 1u)
         return 0;

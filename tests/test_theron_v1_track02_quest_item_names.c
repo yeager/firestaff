@@ -78,8 +78,8 @@ static unsigned int count_carryable_records_with_item_index(
                user_data, user_data_size, source_variant, dungeon - 1u,
                &maps) == 1);
     for (unsigned int map = 0u; map < maps.map_count; ++map) {
-        unsigned int width = maps.maps[map].header.x_dim + 1u;
-        unsigned int height = maps.maps[map].header.y_dim + 1u;
+        unsigned int width = maps.maps[map].header.x_dim;
+        unsigned int height = maps.maps[map].header.y_dim;
         for (unsigned int x = 0u; x < width; ++x)
             for (unsigned int y = 0u; y < height; ++y)
                 flat_tiles[flat_count++] = maps.maps[map].tiles[x][y];
@@ -170,8 +170,8 @@ static unsigned int print_ground_occurrences_with_item_index(
                user_data, user_data_size, source_variant, dungeon - 1u,
                &maps) == 1);
     for (unsigned int map = 0u; map < maps.map_count; ++map) {
-        unsigned int width = maps.maps[map].header.x_dim + 1u;
-        unsigned int height = maps.maps[map].header.y_dim + 1u;
+        unsigned int width = maps.maps[map].header.x_dim;
+        unsigned int height = maps.maps[map].header.y_dim;
         for (unsigned int x = 0u; x < width; ++x) {
             for (unsigned int y = 0u; y < height; ++y) {
                 assert(flat_count < sizeof(flat_tiles));
@@ -188,8 +188,8 @@ static unsigned int print_ground_occurrences_with_item_index(
                maps.object_counts, ground_ref_count, things) == 1);
 
     for (unsigned int map = 0u; map < maps.map_count; ++map) {
-        unsigned int width = maps.maps[map].header.x_dim + 1u;
-        unsigned int height = maps.maps[map].header.y_dim + 1u;
+        unsigned int width = maps.maps[map].header.x_dim;
+        unsigned int height = maps.maps[map].header.y_dim;
         for (unsigned int x = 0u; x < width; ++x) {
             for (unsigned int y = 0u; y < height; ++y) {
                 uint16_t ref;

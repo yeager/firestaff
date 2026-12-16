@@ -151,8 +151,8 @@ static void assert_dungeon_matches_raw_source(
     assert(data->thing_list_size == map_abs - data->thing_list_offset);
     p = ud + map_abs;
     for (unsigned int map = 0u; map < map_count; ++map) {
-        const unsigned int width = (unsigned int)xdims[map] + 1u;
-        const unsigned int height = (unsigned int)ydims[map] + 1u;
+        const unsigned int width = (unsigned int)xdims[map];
+        const unsigned int height = (unsigned int)ydims[map];
         assert(raw_range_fits((size_t)(p - ud), width * height, ud_size));
         for (unsigned int x = 0u; x < width; ++x) {
             for (unsigned int y = 0u; y < height; ++y)
@@ -297,7 +297,7 @@ static const char *find_track02(const char *region,
     return paths[1];
 }
 
-/* Expected dimensions from dmbuilder source (stored as dim-1). */
+/* Raw dimensions are counts in the Theron directory. */
 static const uint8_t akutuba_xdims[] = { 5, 18, 18, 12 };
 static const uint8_t akutuba_ydims[] = { 7, 12, 16, 11 };
 static const uint8_t drator_xdims[]  = { 5, 9, 13, 13, 13, 14, 13, 7 };
@@ -316,11 +316,11 @@ static void test_akutuba_maps(const uint8_t *ud, size_t ud_size,
         assert(dd.maps[m].header.y_dim == akutuba_ydims[m]);
     }
 
-    /* Level 0 hub: 6x8 grid. First tile is a teleporter (0xB8 = type 5). */
+    /* Level 0 hub: 5x7 grid. First tile is a teleporter (0xB8 = type 5). */
     assert(theron_tile_type(dd.maps[0].tiles[0][0]) == THERON_TILE_TELEPORTER);
 
-    /* Level 0 hub: tile at (1,0) is open floor (0x20 = type 1). */
-    assert(theron_tile_type(dd.maps[0].tiles[1][0]) == THERON_TILE_OPEN);
+    /* Level 0 hub: tile at (1,0) is a wall (0x10 = type 0). */
+    assert(theron_tile_type(dd.maps[0].tiles[1][0]) == THERON_TILE_WALL);
 
     /* Level 1: creatures=2, xp=0. */
     assert(dd.maps[1].header.creature_count == 2);
@@ -371,14 +371,14 @@ static void test_all_dungeons(const uint8_t *ud, size_t ud_size,
         assert(dd.map_count == expected_maps[d]);
         assert_dungeon_matches_raw_source(ud, ud_size, variant, d, &dd);
 
-        /* All hubs are 6x8 (stored 5x7). */
+        /* All hubs are 5x7. */
         assert(dd.maps[0].header.x_dim == 5);
         assert(dd.maps[0].header.y_dim == 7);
 
         unsigned int total_tiles = 0;
         for (unsigned int m = 0; m < dd.map_count; m++) {
-            unsigned int w = dd.maps[m].header.x_dim + 1u;
-            unsigned int h = dd.maps[m].header.y_dim + 1u;
+            unsigned int w = dd.maps[m].header.x_dim;
+            unsigned int h = dd.maps[m].header.y_dim;
             total_tiles += w * h;
         }
 
@@ -390,14 +390,8 @@ static unsigned int report_authentic_stair_candidates(
     const char *region, const uint8_t *ud, size_t ud_size,
     Theron_Track02Variant variant) {
     static const unsigned int expected_attributes[2][16] = {
-        [0] = {
-            22u, 10u, 5u, 1u, 21u, 8u, 7u, 4u,
-            25u, 10u, 3u, 6u, 21u, 10u, 9u, 9u
-        },
-        [1] = {
-            18u, 6u, 9u, 10u, 22u, 3u, 3u, 6u,
-            32u, 4u, 8u, 4u, 19u, 1u, 11u, 14u
-        }
+        {12u, 0u, 0u, 0u, 18u, 0u, 0u, 0u, 17u, 0u, 0u, 0u, 11u},
+        {12u, 0u, 0u, 0u, 18u, 0u, 0u, 0u, 17u, 0u, 0u, 0u, 11u}
     };
     static const char *const names[] = {
         "AKUTUBA", "DRATOR", "FORMICIA", "SARMON",
@@ -421,9 +415,9 @@ static unsigned int report_authentic_stair_candidates(
         }
         for (unsigned int map = 0u; map < data.map_count; ++map) {
             const unsigned int width =
-                (unsigned int)data.maps[map].header.x_dim + 1u;
+                (unsigned int)data.maps[map].header.x_dim;
             const unsigned int height =
-                (unsigned int)data.maps[map].header.y_dim + 1u;
+                (unsigned int)data.maps[map].header.y_dim;
             for (unsigned int x = 0u; x < width; ++x) {
                 for (unsigned int y = 0u; y < height; ++y) {
                     const uint8_t raw = data.maps[map].tiles[x][y];
@@ -452,9 +446,9 @@ static unsigned int report_authentic_stair_candidates(
                             THERON_TILE_OPEN)
                         open_neighbor_mask |= 1u << 3; /* west */
                     if (open_neighbor_mask != 0u) ++with_open_neighbor;
-                    if (dungeon == 0u && map == 1u && x == 17u && y == 8u) {
-                        assert(raw == 0x68u);
-                        assert(open_neighbor_mask == 0x04u);
+                    if (dungeon == 0u && map == 1u && x == 9u && y == 10u) {
+                        assert(raw == 0x60u);
+                        assert(open_neighbor_mask == 0x02u);
                         ++shared_akutuba_candidate_seen;
                     }
                     printf("  source-only stair candidate region=%s dungeon=%s "
@@ -469,7 +463,7 @@ static unsigned int report_authentic_stair_candidates(
         }
     }
     const unsigned int expected =
-        variant == THERON_TRACK02_VARIANT_JP_BIN ? 170u : 171u;
+        58u;
     if (total != expected) {
         fprintf(stderr, "FAIL: %s authentic stair-class tile count %u, expected %u\n",
                 region, total, expected);
@@ -487,7 +481,7 @@ static unsigned int report_authentic_stair_candidates(
         }
     }
     const unsigned int expected_with_open_neighbor =
-        variant == THERON_TRACK02_VARIANT_JP_BIN ? 42u : 39u;
+        48u;
     assert(with_open_neighbor == expected_with_open_neighbor);
     assert(shared_akutuba_candidate_seen == 1u);
     printf("  %s: %u authentic stair-class tiles; direction and destination unresolved\n",
@@ -596,10 +590,10 @@ static void test_jp_maps(const uint8_t *ud, size_t ud_size) {
             /* The fresh JP PCE Fast capture records party bytes (2,3), but
              * does not identify the active map. These authenticated source
              * cells demonstrate why coordinates alone cannot select a map:
-             * Akutuba map 0 has floor at (2,3), while map 2 has a wall there.
+             * Akutuba map 0 has a teleporter at (2,3), while map 2 has a wall there.
              * See theron-pce-fast-akutuba-ram-capture-2026-10-03.md. */
             assert(dd.map_count > 2u);
-            assert(dd.maps[0].tiles[2][3] == 0x20u);
+            assert(dd.maps[0].tiles[2][3] == 0xb4u);
             assert(dd.maps[2].tiles[2][3] == 0x00u);
         }
         printf("  JP dungeon %u authentic layout: dims=%06x maps=%06x "

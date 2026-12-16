@@ -487,7 +487,7 @@ static void test_authentic_door_boundaries(
               door_records);
     CHECK_INT("each approached authentic door follows its source open/closed state",
               verified_doors, doors_with_approach);
-    CHECK_INT("authentic approached doors with the source open bit", open_doors, 4);
+    CHECK_INT("authentic approached doors with the source open bit", open_doors, 5);
     printf("  authentic doors: records=%d invalid=%d no-floor-approach=%d active-creature-overlap=%d approached=%d open=%d verified=%d\n",
            door_records, invalid_source_doors, doors_without_floor_approach,
            doors_overlapped_by_active_creature, doors_with_approach,
@@ -842,13 +842,12 @@ static void test_real_full_dungeon_and_stairs(
     int expected_stair_cells = 0;
     int expected_tested_stair_cells = 0;
 
-    if (variant == THERON_TRACK02_VARIANT_US_BIN) {
-        expected_stair_cells = 171;
-        expected_tested_stair_cells = 39;
-    } else if (variant == THERON_TRACK02_VARIANT_JP_BIN) {
-        expected_stair_cells = 170;
-        expected_tested_stair_cells = 42;
-    }
+    /* Both authenticated editions contain 58 type-3 map bytes, 48
+     * adjacent to ordinary floor. Counted directly from the column-major
+     * streams using raw dimension counts. The former 170/171 census used
+     * shifted map boundaries. */
+    expected_stair_cells = 58;
+    expected_tested_stair_cells = 48;
 
     printf("[test:real_full_dungeon_and_stairs]\n");
     world = (Theron_V1_World *)calloc(1u, sizeof(*world));
@@ -987,7 +986,7 @@ static void test_real_full_dungeon_and_stairs(
               supported_stair_cells > 0 && blocked_stair_cells > 0, 1);
     CHECK_INT("regional source-supported stair exit census",
               supported_stair_cells,
-              variant == THERON_TRACK02_VARIANT_US_BIN ? 13 : 15);
+              37);
     CHECK_INT("no authentic stair target is obscured by active combat",
               stairs_overlapped_by_active_creature, 0);
     CHECK_INT("no authentic stair approach is obscured by active combat",
@@ -1306,6 +1305,13 @@ static void test_real_campaign_teleporters(
                 pad->type != THERON_OBJTYPE_TELEPORTER ||
                 !(pad->flags & THERON_OBJ_F_TRACK02_COORD_LINK)) continue;
             ++total;
+            if (pad->source_raw_size != 6u ||
+                (((unsigned int)pad->source_raw[5] & 0x3fu) << 10 |
+                 ((unsigned int)pad->source_raw[2] | ((unsigned int)pad->source_raw[3] & 0x03u) << 8)) !=
+                    (unsigned int)pad->linked_id) {
+                CHECK_INT("teleporter destination matches source record", 0, 1);
+                continue;
+            }
             world->current_level = pad->level;
             world->party.leader_x = pad->x;
             world->party.leader_y = pad->y;
@@ -1344,14 +1350,16 @@ static void test_real_campaign_teleporters(
     CHECK_INT("authentic enabled pads", total - counts[PROBE_PAD_CLOSED], 170);
     CHECK_INT("source-scoped pads excluding the party",
               counts[PROBE_PAD_EXCLUDED], 105);
-    CHECK_INT("source-scoped routes ending at walls", counts[PROBE_PAD_WALL], 33);
+    /* Correct raw map strides put all 65 eligible routes on non-wall
+     * destinations. Excluded and closed roots remain separate cases. */
+    CHECK_INT("source-scoped routes ending at walls", counts[PROBE_PAD_WALL], 0);
     CHECK_INT("source-scoped routes reaching a destination",
-              counts[PROBE_PAD_DESTINATION], 32);
+              counts[PROBE_PAD_DESTINATION], 65);
     CHECK_INT("authentic source routes have no cycles or invalid endpoints",
               counts[PROBE_PAD_CYCLE] + counts[PROBE_PAD_INVALID], 0);
-    CHECK_INT("source-scoped routes include destinations and blocked paths",
+    CHECK_INT("source-scoped routes include destinations and excluded roots",
               counts[PROBE_PAD_DESTINATION] > 0 &&
-              counts[PROBE_PAD_EXCLUDED] > 0 && counts[PROBE_PAD_WALL] > 0, 1);
+              counts[PROBE_PAD_EXCLUDED] > 0, 1);
     printf("  teleporter records=%d closed=%d excluded=%d wall=%d "
            "cycle=%d invalid=%d destination=%d verified=%d\n",
            total, counts[PROBE_PAD_CLOSED], counts[PROBE_PAD_EXCLUDED],

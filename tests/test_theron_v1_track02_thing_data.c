@@ -397,8 +397,8 @@ static void test_all_dungeons(const uint8_t *ud, size_t ud_size,
         uint8_t flat_tiles[4096];
         unsigned int flat_pos = 0;
         for (unsigned int m = 0; m < dd.map_count; m++) {
-            unsigned int w = dd.maps[m].header.x_dim + 1u;
-            unsigned int h = dd.maps[m].header.y_dim + 1u;
+            unsigned int w = dd.maps[m].header.x_dim;
+            unsigned int h = dd.maps[m].header.y_dim;
             size_t map_tiles = (size_t)w * (size_t)h;
             assert(map_tiles <= sizeof(flat_tiles) - flat_pos);
             total_tiles += w * h;

@@ -69101,3 +69101,18 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
         ENVIRONMENT "FIRESTAFF_THERON_V1_US_GLYPH_TEST_BINARY=$<TARGET_FILE:test_theron_v1_us_glyph_prepare>")
     set_tests_properties(theron_v1_us_glyph_prepare PROPERTIES LABELS "theron;disassembly")
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_track02_map_dimensions.c")
+    add_executable(test_theron_v1_track02_map_dimensions tests/test_theron_v1_track02_map_dimensions.c)
+    target_link_libraries(test_theron_v1_track02_map_dimensions PRIVATE firestaff_theron)
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_track02_map_dimensions PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_track02_map_dimensions PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_track02_map_dimensions_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_track02_map_dimensions_source.py"
+        "$<TARGET_FILE:test_theron_v1_track02_map_dimensions>")
+    set_tests_properties(theron_v1_track02_map_dimensions_source PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
+endif()

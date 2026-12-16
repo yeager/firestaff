@@ -12753,3 +12753,12 @@ main and spill bytes. Tests cover every proven glyph and tile offset, and
 verify the original instruction and font data. Cursor advance and VDC
 composition remain caller-owned. See the
 [US glyph preparation evidence](docs/source-lock/theron-disassembly/theron-us-glyph-prepare-20261216.md).
+
+## 2026-12-16 — correct Track 02 map dimensions
+
+The map reader now uses the raw dimension counts and column-major strides.
+The world handoff, object position tables and stair landing checks follow the
+corrected grid. Regression coverage compares every tile in all seven dungeons
+against the authenticated JP and US source streams. Mixed teleporter and
+floor-generator dispatch remains unproven for Theron. See
+[Map dimensions](docs/THERON_V1_TRACK02_MAP_DIMENSIONS.md).
