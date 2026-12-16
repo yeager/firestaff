@@ -60,6 +60,8 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_cc80_return",
     "theron_v1_scene_cc88_return",
     "theron_v1_scene_cc9e_return",
+    "theron_v1_scene_ccbe_return",
+    "theron_v1_scene_pose_postcopy",
     "theron_v1_scene_direction_special",
     "theron_v1_scene_direction_special_compose",
     "theron_v1_scene_direction_special_wrappers",

@@ -13291,3 +13291,5 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Added source-authenticated scene drawing predicates and ordered entry selection. See [drawing gates](docs/source-lock/theron-disassembly/theron-scene-draw-gates-20261216.md).
 
 - Added the zero-$CD queue selector through the $CCBE handoff. See [CC9E return](docs/theron-scene-cc9e-return.md).
+
+- Added the $CCBE divide and queue return and the scene post-copy mapping boundary. See [CCBE return](docs/theron-scene-ccbe-return.md) and [post-copy](docs/theron-scene-pose-postcopy.md).
