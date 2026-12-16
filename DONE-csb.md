@@ -1934,3 +1934,12 @@ other projectile types and platforms.
   Also fix clipped packed literals at the Amiga GRF1 bitmap boundary. The
   boundary regression and original TITL.DAT frame hash pass.
 
+## Amiga native spell table binding (2026-12-16)
+
+CSB now reads G0487 from the selected, authenticated C03_GAME FTL DATA
+hunk for A31E, A31M, A33M, A35E and A35M. The decoder verifies the program
+fingerprint, FTL checksums and table span before publishing the 29 records.
+Original-media boot tests check the selected program and decoded fingerprint
+for all five editions. This establishes table ownership; spell effects require
+separate runtime verification.
+

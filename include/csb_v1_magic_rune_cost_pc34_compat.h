@@ -22,6 +22,7 @@
  */
 #define CSB_V1_MAGIC_SPELL_TABLE_OFFSET_PC34 0x402u
 #define CSB_V1_MAGIC_SPELL_COUNT_PC34 25u
+#define CSB_V1_MAGIC_SPELL_MAX_COUNT 29u
 #define CSB_V1_MAGIC_SPELL_RECORD_SIZE_PC34 8u
 
 typedef struct {
@@ -42,7 +43,8 @@ typedef struct {
 typedef struct {
     int valid;
     uint32_t decoded_payload_fnv1a;
-    CSB_V1_MagicSpellPc34 spells[CSB_V1_MAGIC_SPELL_COUNT_PC34];
+    unsigned int spell_count;
+    CSB_V1_MagicSpellPc34 spells[CSB_V1_MAGIC_SPELL_MAX_COUNT];
 } CSB_V1_MagicSpellTablePc34;
 
 /* Parses only the exact decoded original graphic payload. It has no default

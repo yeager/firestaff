@@ -7454,6 +7454,10 @@ list(REMOVE_ITEM M10_SOURCES
 
 add_library(firestaff_m10 STATIC
     ${M10_SOURCES}
+    src/csb/csb_v1_amiga_spell_table.c
+    src/shared/firestaff_ftl_decode.c
+    src/shared/firestaff_ftl_container.c
+    src/shared/firestaff_ftl_hunk_data_zero_run.c
     # Shared physical C11 lifecycle used by the M10 and M11 native bridges.
     src/dm1/dm1_pc34_c11_native_timeline.c
     src/dm1/dm1_pc34_door_square_native_timeline.c
@@ -18710,6 +18714,27 @@ if(BUILD_TESTING)
         NAME csb_v1_object_icon_resolver_pc34_compat
         COMMAND test_csb_v1_object_icon_resolver_pc34_compat
     )
+
+    add_executable(test_csb_v1_amiga_spell_table
+        tests/test_csb_v1_amiga_spell_table.c)
+    target_include_directories(test_csb_v1_amiga_spell_table PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_v1_amiga_spell_table PRIVATE firestaff_m10)
+    add_test(NAME csb_v1_amiga_spell_table COMMAND test_csb_v1_amiga_spell_table)
+    set_tests_properties(csb_v1_amiga_spell_table PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "csb;real-media;magic")
+
+    add_executable(test_csb_v1_amiga_spell_boot
+        tests/test_csb_v1_amiga_spell_boot.c
+        src/csb/csb_v1_boot.c
+        src/csb/csb_v1_fmtowns_game.c
+        src/csb/csb_v1_fmtowns_portrait.c)
+    target_include_directories(test_csb_v1_amiga_spell_boot PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_v1_amiga_spell_boot PRIVATE firestaff_m10)
+    add_test(NAME csb_v1_amiga_spell_boot COMMAND test_csb_v1_amiga_spell_boot)
+    set_tests_properties(csb_v1_amiga_spell_boot PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "csb;startup;real-media;magic")
 
     add_executable(test_csb_v1_runtime_tick_accumulator
         tests/test_csb_v1_runtime_tick_accumulator.c

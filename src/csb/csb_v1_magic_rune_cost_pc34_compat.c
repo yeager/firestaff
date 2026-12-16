@@ -86,6 +86,7 @@ int csb_v1_magic_spell_table_from_decoded_graphic_pc34(
         if (table.spells[i].spell_id == 0u ||
             (table.spells[i].descriptor & 0x0fu) == 0u) return 0;
     }
+    table.spell_count = CSB_V1_MAGIC_SPELL_COUNT_PC34;
     table.decoded_payload_fnv1a = fnv1a32(decoded_graphic, decoded_size);
     if (table.decoded_payload_fnv1a == 0u) return 0;
     table.valid = 1;
@@ -131,7 +132,8 @@ const CSB_V1_MagicSpellPc34 *csb_v1_magic_spell_lookup_pc34(
          * assembled as 0x68696f00 before the low-24-bit comparison. */
         packed |= (uint32_t)runes[rune] << (24u - (uint32_t)rune * 8u);
     }
-    for (i = 0u; i < CSB_V1_MAGIC_SPELL_COUNT_PC34; ++i) {
+    if (table->spell_count > CSB_V1_MAGIC_SPELL_MAX_COUNT) return NULL;
+    for (i = 0u; i < table->spell_count; ++i) {
         const CSB_V1_MagicSpellPc34 *spell = &table->spells[i];
         if ((spell->spell_id & 0xff000000u) != 0u
                 ? spell->spell_id == packed

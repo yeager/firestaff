@@ -1,4 +1,5 @@
 #include "csb_v1_amiga_english_programs.h"
+#include "csb_v1_amiga_spell_table.h"
 #include "csb_v1_boot.h"
 #include "firestaff_x68k_media_receipt.h"
 #include "csb_v1_startup_session_contract_pc34_compat.h"
@@ -1290,6 +1291,49 @@ static int csb_v1_boot_amiga_program_locator(const CSB_V1_BootProfile *profile,
         return FSP_ParentDir(parent, sizeof(parent), profile->graphics_path) &&
             FSP_FindUniqueFileIgnoreCase(parent, program_name, out, out_size) == 1;
     }
+}
+
+/* Bind only the selected C03_GAME executable, never a neighboring language
+ * program. A33M shares the A31M graphics family but has its own KAOS hash. */
+static int csb_v1_boot_load_amiga_spell_table(CSB_V1_BootProfile *profile)
+{
+    CSB_AmigaSpellEdition edition;
+    const char *name, *md5;
+    char path[1024], actual[33];
+    uint8_t *bytes = NULL;
+    size_t size = 0u;
+    int ok;
+    if (!profile || !profile->graphics_verified) return 0;
+    switch (profile->variant_id) {
+    case CSB_V1_VARIANT_AMIGA31_EN:
+        name = "APPB.FTL"; md5 = "af50ff33c61c22e20784d74266d81d1e";
+        edition = CSB_AMIGA_SPELL_A31E; break;
+    case CSB_V1_VARIANT_AMIGA31_MULTI:
+        name = "KAOS.FTL"; md5 = NULL; edition = CSB_AMIGA_SPELL_A31M; break;
+    case CSB_V1_VARIANT_AMIGA35_EN:
+        name = "APPB.FTL"; md5 = "11d8d059cd8f241d6f68ec09c5c8b66d";
+        edition = CSB_AMIGA_SPELL_A35E; break;
+    case CSB_V1_VARIANT_AMIGA35_MULTI:
+        name = "KAOS.FTL"; md5 = "229d3253968d6e616f8b5171efdf04a5";
+        edition = CSB_AMIGA_SPELL_A35M; break;
+    default: return 0;
+    }
+    if (!csb_v1_boot_amiga_program_locator(profile, name, path, sizeof(path)) ||
+        !asset_file_md5_hex(path, actual)) return 0;
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI) {
+        if (strcmp(actual, "dbb79832c9cc3db82886ba8d3f72748a") == 0)
+            md5 = "dbb79832c9cc3db82886ba8d3f72748a";
+        else if (strcmp(actual, "dc2f97e177843046a969ebc2d7b74778") == 0) {
+            md5 = "dc2f97e177843046a969ebc2d7b74778";
+            edition = CSB_AMIGA_SPELL_A33M;
+        }
+    }
+    if (!md5 || strcmp(actual, md5) != 0 ||
+        !asset_read_path_alloc(path, &bytes, &size)) return 0;
+    ok = csb_v1_amiga_spell_table_from_program(
+        bytes, size, edition, &profile->atari_magic_spell_table);
+    free(bytes);
+    return ok;
 }
 
 static int csb_v1_boot_load_amiga_english_action_names(CSB_V1_BootProfile *profile)
@@ -10146,6 +10190,8 @@ int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile)
             (void)csb_v1_atari_st_magic_spell_table_from_loader_pc34(
                 &loader, &profile->atari_magic_spell_table);
         csb_atari_st_graphics_loader_close(&loader);
+    } else {
+        (void)csb_v1_boot_load_amiga_spell_table(profile);
     }
 
     /* Load the verified DUNGEON.DAT into the runtime so that the
