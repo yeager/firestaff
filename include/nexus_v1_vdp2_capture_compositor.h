@@ -194,8 +194,10 @@ typedef struct {
     int width;
     int height;
     int nbg0_pixels;
-    int vdp1_pixels;
+    int vdp1_pixels; /* All pixels without NBG0, including the back screen. */
     int uncovered_rows;
+    int vdp1_sprite_pixels;
+    int back_screen_pixels;
 } Nexus_V1_Vdp2YmirNbg0ScanlineCaptureReceipt;
 
 typedef struct {

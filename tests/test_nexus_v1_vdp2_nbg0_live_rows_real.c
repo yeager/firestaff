@@ -78,7 +78,7 @@ int main(void)
         goto done;
     }
     input.nbg1_transparency_verified = 1;
-    if (!nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(fb, &input, &receipt) || !receipt.valid || !receipt.capture_only || receipt.renderer_permitted || !receipt.nbg1_transparency_verified || receipt.uncovered_rows != 0 || receipt.nbg0_pixels != 21455 || receipt.vdp1_pixels != 50225) {
+    if (!nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(fb, &input, &receipt) || !receipt.valid || !receipt.capture_only || receipt.renderer_permitted || !receipt.nbg1_transparency_verified || receipt.uncovered_rows != 0 || receipt.nbg0_pixels != 21455 || receipt.vdp1_pixels != 50225 || receipt.vdp1_sprite_pixels != 47253 || receipt.back_screen_pixels != 2972) {
         fprintf(stderr, "FAIL: live-row replay receipt nbg0=%d vdp1=%d uncovered=%d\n", receipt.nbg0_pixels, receipt.vdp1_pixels, receipt.uncovered_rows); goto done;
     }
     /* Probe the ninth horizontal pixel bit using the authentic VRAM and a

@@ -570,6 +570,8 @@ int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
             } else {
                 framebuffer->rgba_buffer[dest] = lower;
                 ++receipt.vdp1_pixels;
+                if (sprite & 0x8000U) ++receipt.vdp1_sprite_pixels;
+                else ++receipt.back_screen_pixels;
             }
         }
     }
