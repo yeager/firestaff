@@ -25,3 +25,20 @@ writes and stops at 131,072 records. The verifier checks address mapping
 and an ordered set of observed values. It cannot establish every access,
 unchanged writes or exclusive provenance. Original media, firmware,
 states and raw traces remain outside Git.
+
+To prepare the reference tree, run
+`scripts/build_mednafen_theron_irq2_trace.sh SOURCE` with
+`FIRESTAFF_MEDNAFEN_BUILD_ROOT` pointing to an isolated directory,
+`FIRESTAFF_MEDNAFEN_ENABLE_PCE_FAST=1` and
+`FIRESTAFF_MEDNAFEN_PATCH_ONLY=1`. Apply
+`scripts/instrument_mednafen_theron_party_pose_trace.py` to the resulting
+`source` directory. Configure and build using the flags in the build
+script. The instrumenter requires the instruction-PC, target-write and
+main-RAM consumer hooks installed by that script.
+
+Run the reference with PCE Fast, System Card 3 and the authentic JP CUE.
+The tested replay used `run@120:240`, `i@600:240`, `i@960:240`, then
+`i@1320:60` through `i@2640:60` at 120-frame intervals, with a fresh
+home and save directory. Set `FIRESTAFF_THERON_REPLAY_INPUT_SCRIPT` to
+the comma-separated events. The captured values are specific to this
+route and input schedule.
