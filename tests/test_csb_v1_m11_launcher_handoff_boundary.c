@@ -7520,6 +7520,70 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
         expect_true(samples > 0 && bad == 0,
             "Atari F0342 compass reports all four party directions before weight");
     }
+    {
+        static const char *const names[4] = {"ALPHA", "BRAVO", "CHARLIE", "DELTA"};
+        char saved_names[4][sizeof(profile->runtime.party_state.Champions[0].Name)];
+        uint16_t bones = THING_NONE;
+        uint8_t *record = NULL;
+        unsigned int bad = 0, samples = 0;
+        for (int i = 0; i < d->thing_type_counts[THING_TYPE_JUNK]; ++i) {
+            uint16_t candidate = (uint16_t)((THING_TYPE_JUNK << 10) | i);
+            int type = -1, size = 0;
+            record = (uint8_t *)csb_v1_dungeon_get_thing_record(d, candidate, &type, NULL, &size);
+            if (record && type == THING_TYPE_JUNK && size >= 4) {
+                bones = candidate;
+                break;
+            }
+        }
+        if (bones != THING_NONE && M11_Font_IsLoaded(&view->originalFont)) {
+            unsigned char low = record[2], high = record[3];
+            for (int i = 0; i < 4; ++i) {
+                memcpy(saved_names[i], profile->runtime.party_state.Champions[i].Name,
+                       sizeof(saved_names[i]));
+                memset(profile->runtime.party_state.Champions[i].Name, 0,
+                       sizeof(saved_names[i]));
+                memcpy(profile->runtime.party_state.Champions[i].Name, names[i], strlen(names[i]));
+            }
+            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = bones;
+            view->v1EyePressActive = 0;
+            for (int i = 0; i < 4; ++i) {
+                char object_name[CSB_V1_OBJECT_NAME_MAX_CHARS + 1u];
+                char expected_name[CSB_V1_OBJECT_NAME_MAX_CHARS + 11u];
+                record[2] = 5u; /* JUNK.BONES */
+                record[3] = (uint8_t)(i << 6); /* JUNK.ChargeCount */
+                if (csb_v1_boot_runtime_object_icon_index_pc34(profile, bones) != 147 ||
+                    !csb_v1_boot_runtime_object_name_pc34(profile, bones, object_name, sizeof(object_name))) {
+                    ++bad;
+                    continue;
+                }
+                (void)snprintf(expected_name, sizeof(expected_name), "%s %s", names[i], object_name);
+                memset(frame, 0, 320u * 200u);
+                M11_GameView_Draw(view, frame, 320, 200);
+                for (int j = 0; expected_name[j]; ++j)
+                    for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                        for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                            unsigned char expected = M11_Font_GetPixel(&view->originalFont,
+                                (unsigned char)expected_name[j] * M11_FONT_CHAR_CELL_WIDTH +
+                                M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
+                            ++samples;
+                            bad += frame[(97 + row) * 320 + 182 + j * 6 + col] != expected;
+                        }
+                for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                    for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                        unsigned char expected = M11_Font_GetPixel(&view->originalFont,
+                            (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH +
+                            M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
+                        bad += frame[(116 + row) * 320 + 156 + col] != expected;
+                    }
+            }
+            record[2] = low;
+            record[3] = high;
+            for (int i = 0; i < 4; ++i)
+                memcpy(profile->runtime.party_state.Champions[i].Name, saved_names[i], sizeof(saved_names[i]));
+        }
+        expect_true(samples > 0 && bad == 0,
+            "Atari F0342 champion bones identify the owner before the object name");
+    }
     expect_true(attribute_bad == 0, "Atari F0336 attributes follow the object name");
     expect_true(weight_bad == 0, "Atari F0342 weight follows attributes in source line order");
     expect_true(glyph_count > 0 && glyph_bad == 0,

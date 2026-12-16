@@ -6169,8 +6169,6 @@ static int m11_csb_atari_st_object_name(
     char name[CSB_V1_OBJECT_NAME_MAX_CHARS + 1u], text[80];
     int y = 33 + 87 - 4, type = THING_GET_TYPE(thing), size = 0, weight;
     unsigned int flags;
-    /* Champion bones have a separate F0342 description. */
-    if (type == THING_TYPE_JUNK && icon == 147) return 1;
     if (type != THING_TYPE_WEAPON && type != THING_TYPE_ARMOUR &&
         type != THING_TYPE_POTION && type != THING_TYPE_JUNK) return 1;
     dungeon = profile->runtime.dungeon_handle;
@@ -6185,7 +6183,17 @@ static int m11_csb_atari_st_object_name(
      * independent of the F0335 cursor used for attributes and weight. */
     /* PANEL.C F0342:1183-1190 adds a power glyph for priests above
      * level one, except for water flasks (C163). POTION.Power is byte 2. */
-    if (type == THING_TYPE_POTION && icon != 163) {
+    /* PANEL.C F0342:1147-1163 uses JUNK.ChargeCount as the
+     * champion index, then the original C199 bones name. Atari's
+     * CHAMPION.Name is eight bytes (DEFS.H). */
+    if (type == THING_TYPE_JUNK && icon == 147) {
+        char bones_name[CSB_V1_OBJECT_NAME_MAX_CHARS + 11u];
+        unsigned int champion = (flags >> 14) & 3u;
+        (void)snprintf(bones_name, sizeof(bones_name), "%.8s %s",
+                       profile->runtime.party_state.Champions[champion].Name, name);
+        m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
+                                        48 + 134, 33 + 68 - 4, bones_name);
+    } else if (type == THING_TYPE_POTION && icon != 163) {
         int owner = m11_inventory_champion_index(state);
         int level = csb_v1_runtime_get_champion_skill_level(&profile->runtime, owner, 2);
         if (level < 0) return 0;
@@ -11186,6 +11194,83 @@ static void m11_draw_csb_fmtowns_object_surfaces(
                                        icon, vx + ix, vy + iy, 0);
 }
 
+/* PANEL.C F0351 replaces C017 with C020, then prints the base skill
+ * ranks at C557 and the six statistics at C557/C559. F31E uses the
+ * source M653 Latin font. F31J retains its separate text owner. */
+static void m11_draw_csb_fmtowns_english_statistics(
+    const M11_GameViewState *state, unsigned char *fb, int width, int height)
+{
+    static const char *const ranks[15] = {
+        "NEOPHYTE", "NOVICE", "APPRENTICE", "JOURNEYMAN", "CRAFTSMAN",
+        "ARTISAN", "ADEPT", "EXPERT", "` MASTER", "a MASTER",
+        "b MASTER", "c MASTER", "d MASTER", "e MASTER", "ARCHMASTER"
+    };
+    static const char *const skills[4] = {"FIGHTER", "NINJA", "PRIEST", "WIZARD"};
+    static const char *const names[6] = {
+        "STRENGTH", "DEXTERITY", "WISDOM", "VITALITY", "ANTI-MAGIC", "ANTI-FIRE"
+    };
+    const CSB_V1_BootProfile *bp;
+    const CSB_V1_Champion *champ;
+    const M11_AssetSlot *panel;
+    int owner, sx, sy, tx, ty, vx, vy, y;
+    if (!state || !fb || !state->inventoryPanelActive ||
+        !state->v1EyePressActive || !state->v1ChampionStatsPanelActive ||
+        state->candidateMirrorPanelActive || state->dm1PressingMouth ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE ||
+        !(bp = state->csbBootProfile) || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN ||
+        !bp->runtime.party_state_valid || !state->originalFontAvailable ||
+        !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) != M11_FONT_GRAPHIC_INDEX_PC34)
+        return;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= bp->runtime.party_state.ChampionCount ||
+        owner >= CSB_V1_MAX_CHAMPIONS) return;
+    champ = &bp->runtime.party_state.Champions[owner];
+    if (!champ->CurrentHealth ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          557u, 1, 1, &sx, &sy) ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          559u, 1, 1, &tx, &ty) ||
+        !m11_csb_install_runtime_source_graphic(state, 20u)) return;
+    panel = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 20u);
+    if (!panel || !panel->pixels || panel->width != 144u || panel->height != 73u)
+        return;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    M11_AssetLoader_Blit(panel, fb, width, height, vx + 80, vy + 52, 8);
+    y = sy;
+    for (int i = 0; i < 4; ++i) {
+        char line[40];
+        int level = csb_v1_runtime_get_champion_skill_level(&bp->runtime, owner, i | 0x8000);
+        if (level <= 1) continue;
+        if (level > 16) level = 16;
+        snprintf(line, sizeof(line), "%s %s", ranks[level - 2], skills[i]);
+        for (int c = 0; line[c]; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                vx + sx + c * 6, vy + y - 4, (unsigned char)line[c], 13u, 12, 1);
+        y += 7;
+    }
+    for (int i = 0; i < 6; ++i) {
+        char current[8], maximum[9];
+        int current_value = champ->Statistics[i][CSB_V1_STAT_CUR];
+        int maximum_value = champ->Statistics[i][CSB_V1_STAT_MAX];
+        int color = CSB_ChampionPanel_StatisticCurrentColor(current_value, maximum_value);
+        if (!CSB_ChampionPanel_FormatStatisticValue(current_value, maximum_value,
+                current, sizeof(current), maximum, sizeof(maximum))) continue;
+        for (int c = 0; names[i][c]; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                vx + sx + c * 6, vy + ty + i * 7 - 4,
+                (unsigned char)names[i][c], 13u, 12, 1);
+        for (int c = 0; current[c]; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                vx + tx + c * 6, vy + ty + i * 7 - 4,
+                (unsigned char)current[c], (unsigned char)color, 12, 1);
+        for (int c = 0; maximum[c]; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                vx + tx + 18 + c * 6, vy + ty + i * 7 - 4,
+                (unsigned char)maximum[c], 13u, 12, 1);
+    }
+}
+
 /* PANEL.C F0342/F0335/F0336: examined consumables replace
  * C017 with C020/C029, then print their source attributes and weight.
  * F31E uses the M653 Latin font. F31J has a separate font path. */
@@ -11575,6 +11660,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                                   framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_object_surfaces(state, framebuffer,
                                              framebufferWidth, framebufferHeight);
+        m11_draw_csb_fmtowns_english_statistics(state, framebuffer,
+                                               framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_english_consumable_description(state, framebuffer,
                                                       framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_object_panel_indicator(state, framebuffer,
@@ -11623,6 +11710,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                               framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_object_surfaces(state, framebuffer,
                                              framebufferWidth, framebufferHeight);
+    m11_draw_csb_fmtowns_english_statistics(state, framebuffer,
+                                           framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_english_consumable_description(state, framebuffer,
                                                       framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_object_panel_indicator(state, framebuffer,

@@ -2875,3 +2875,5 @@ Amiga language selection now switches the authenticated dungeon. Localized
 M564/C699/C700 graphics and UI text remain to be bound and checked against the
 original programs. F31J saved-campaign coverage does not establish a natural
 nonempty chest route.
+
+- Verify F31 Japanese skills/statistics text and recent skill upgrade colors against native output.

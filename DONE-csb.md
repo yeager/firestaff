@@ -1,3 +1,4 @@
+- 2026-12-16: Restore the F31 English skills/statistics panel and Atari champion-bone names from PANEL.C F0351/F0342. Original-media tests check the source panel, statistics and champion ownership.
 - 2026-12-16: Restore Atari inventory object icon and name composition from
   F0342/F0335. Original-media checks cover the icon and text raster.
 - 2026-12-16: Restore the F31 native action hatch and A35M entrance Quit

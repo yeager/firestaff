@@ -2184,6 +2184,59 @@ static int f31_eye_zone(const CSB_V1_BootProfile *bp, int w, int h,
 
 /* F0342 draws the same C020/C029/C505 artwork in both F31 editions.
  * Text is deliberately unavailable in this isolated presentation fixture. */
+/* F0351 uses native current/max values, not the DM1 party mirror. */
+static void check_f31_english_statistics(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *bp = view ? view->csbBootProfile : NULL;
+    M11_GameViewState saved;
+    CSB_V1_Champion *champ;
+    unsigned short old_current, old_maximum;
+    unsigned char frame[320 * 200];
+    int sx, sy, tx, ty, vx, vy, wrong = 0, tested = 0;
+    if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN ||
+        !bp->runtime.party_state_valid || !bp->runtime.party_state.ChampionCount)
+        return;
+    CHECK(f31_panel_child_zone(bp, 557u, 1, 1, &sx, &sy) &&
+          f31_panel_child_zone(bp, 559u, 1, 1, &tx, &ty),
+          "F31E F0351 resolves C557/C559 from original C696");
+    if (!f31_panel_child_zone(bp, 557u, 1, 1, &sx, &sy) ||
+        !f31_panel_child_zone(bp, 559u, 1, 1, &tx, &ty)) return;
+    saved = *view;
+    champ = &bp->runtime.party_state.Champions[0];
+    old_current = champ->Statistics[0][CSB_V1_STAT_CUR];
+    old_maximum = champ->Statistics[0][CSB_V1_STAT_MAX];
+    view->inventoryPanelActive = 1;
+    view->dm1InventoryChampionOrdinal = 1;
+    view->candidateMirrorPanelActive = view->dm1PressingMouth = 0;
+    view->v1EyePressActive = view->v1ChampionStatsPanelActive = 1;
+    view->v1FoodWaterPanelActive = view->v1ObjectDescriptionPanelActive = 0;
+    view->leaderHandObjectPresent = 0;
+    view->dialogOverlayActive = view->mapOverlayActive = 0;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    for (int pass = 0; pass < 3; ++pass) {
+        const unsigned char color = pass == 0 ? 8u : pass == 1 ? 7u : 13u;
+        champ->Statistics[0][CSB_V1_STAT_CUR] = pass == 0 ? 42 : pass == 1 ? 52 : 50;
+        champ->Statistics[0][CSB_V1_STAT_MAX] = 50;
+        memset(frame, 0x5a, sizeof(frame));
+        f31_draw_source_frame(view, frame, 320, 200);
+        /* F0644 writes six-pixel cells with baseline y+1, background 12.
+         * F0288 pads the value to three characters. */
+        for (int y = 0; y < 6; ++y) for (int x = 0; x < 6; ++x) {
+            unsigned char ch = pass == 0 ? '4' : pass == 1 ? '5' : '5';
+            int bit = M11_Font_GetPixel(&view->originalFont, ch * 8 + 3 + x, y);
+            int px = vx + tx + 6 + x, py = vy + ty - 4 + y;
+            ++tested;
+            if (px < 0 || px >= 320 || py < 0 || py >= 200 ||
+                frame[py * 320 + px] != (bit ? color : 12u)) ++wrong;
+        }
+    }
+    CHECK(tested == 108 && !wrong,
+          "F31E F0351 paints native current statistics in red, green and gray");
+    champ->Statistics[0][CSB_V1_STAT_CUR] = old_current;
+    champ->Statistics[0][CSB_V1_STAT_MAX] = old_maximum;
+    *view = saved;
+}
+
 static void check_f31_object_surfaces(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *bp = view ? view->csbBootProfile : NULL;
@@ -6911,6 +6964,7 @@ int main(void)
 
     check_f31_object_panel_indicator(&view);
     check_f31_object_surfaces(&view);
+    check_f31_english_statistics(&view);
     check_f31_eye_button(&view);
     check_f31_chest_pixels(&view, user_save_path && user_save_path[0]);
     check_f31_english_scroll(&view);

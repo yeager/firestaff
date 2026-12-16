@@ -2,6 +2,8 @@
 
 ## CSB
 
+- Restore the F31 English skills/statistics panel and Atari champion-bone names.
+
 - Correct Atari teleporter field drawing and fluxcage random draw order.
   Exact source-frame ownership of the random stream remains open.
 - Restore Amiga entrance rattle timing, the opening pause and credits timeout.
