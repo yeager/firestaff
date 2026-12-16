@@ -90619,11 +90619,12 @@ static void m11_draw_dm2_source_inventory_icons(
     if (!state || !framebuffer || !loader ||
         framebuffer_width <= 0 || framebuffer_height <= 0) return;
     profile = (const DM2_V1_BootProfile *)state->dm2BootProfile;
-    champion = dm2_v1_runtime_get_active_champion_index();
-    /* This first binding is validated only against the retail DOS-English
-     * RAW4 slot table. Do not reuse those coordinates on French, Towns,
-     * Amiga, or Macintosh layouts before their own source tables are bound. */
-    if (!profile || profile->platform != DM2_PLATFORM_PC_EN ||
+    champion = dm2_v1_runtime_get_inventory_eye_champion_index();
+    /* Each DOS language profile supplies its own authenticated RAW4 table;
+     * the rectangle IDs are source ordinals, not shared screen coordinates. */
+    if (!profile ||
+        (profile->platform != DM2_PLATFORM_PC_EN &&
+         profile->platform != DM2_PLATFORM_PC_FR) ||
         champion < 0 || champion >= 4) return;
 
     /* SKProject DRAW_ITEM_ICON (skguidrw.cpp:2445-2462) restores each

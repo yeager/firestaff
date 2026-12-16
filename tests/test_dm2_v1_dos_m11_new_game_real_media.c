@@ -462,7 +462,8 @@ static int dos_status_pane_runtime_geometry_check(
 
 static int dos_inventory_icons_match_retail_gdat(
     DM2_V1_BootProfile *profile,
-    const uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT])
+    const uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT],
+    int require_icons)
 {
     static const uint16_t inventory_slot_rects[30] = {
         0x01fbu, 0x01fcu, 0x01fdu, 0x01feu, 0x01ffu, 0x0200u,
@@ -473,7 +474,7 @@ static int dos_inventory_icons_match_retail_gdat(
     };
     const DM2_V1_AssetLoader *loader =
         profile ? dm2_v1_boot_asset_loader(profile) : NULL;
-    int champion = dm2_v1_runtime_get_active_champion_index();
+    int champion = dm2_v1_runtime_get_inventory_eye_champion_index();
     unsigned int icons_checked = 0u;
     unsigned int background_texels_checked = 0u;
 
@@ -608,13 +609,16 @@ static int dos_inventory_icons_match_retail_gdat(
         if (!matches) return 0;
         ++icons_checked;
     }
-    if (icons_checked == 0u) {
+    if (icons_checked == 0u && require_icons) {
         fputs("DM2 inventory panel has no source-mapped items in hero slots 0..29\n",
               stderr);
         return 0;
     }
-    printf("PASS: DM2 DOS inventory displays %u source-mapped GDAT icons at retail slot rectangles\n",
-           icons_checked);
+    if (icons_checked > 0u)
+        printf("PASS: DM2 DOS inventory displays %u source-mapped GDAT icons at retail slot rectangles\n",
+               icons_checked);
+    else
+        puts("PASS: empty new-game inventory has no item icons to compare");
     if (background_texels_checked < 4u) {
         fprintf(stderr,
                 "DM2 DOS inventory verified only %u retail CHARSHEET background texels in late slots\n",
@@ -1058,6 +1062,21 @@ static int dos_french_title_enter(const char *archive)
                 dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5) &&
                 dos_new_game_spell_input(&view, &owner);
             if (!ok) fputs("FAIL: French DOS new-game frame or spell input\n", stderr);
+            if (ok) {
+                ok = M11_GameView_HandleInput(
+                         &view, M12_MENU_INPUT_INVENTORY_TOGGLE) ==
+                         M11_GAME_INPUT_REDRAW && view.inventoryPanelActive &&
+                     dm2_v1_runtime_get_inventory_eye_champion_index() >= 0;
+                if (ok) {
+                    memset(framebuffer, 0, sizeof(framebuffer));
+                    M11_GameView_Draw(&view, framebuffer,
+                                      M11_FB_WIDTH, M11_FB_HEIGHT);
+                    ok = dos_inventory_icons_match_retail_gdat(
+                        profile, framebuffer, 0);
+                }
+                if (!ok) fputs("FAIL: French DOS CHARSHEET RAW4 icons or palette differ from retail GDAT\n",
+                               stderr);
+            }
         }
         if (!ok) fprintf(stderr, "French Enter result=%d menu=%d loaded=%d save=%d\n",
                         result, view.dm2State.startup_menu_active,
@@ -1701,7 +1720,7 @@ int main(int argc, char **argv)
         }
         memset(framebuffer, 0, sizeof(framebuffer));
         M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
-        if (!dos_inventory_icons_match_retail_gdat(profile, framebuffer)) {
+        if (!dos_inventory_icons_match_retail_gdat(profile, framebuffer, 1)) {
             fputs("FAIL: resumed DM2 DOS inventory GDAT icons differ from source slots\n",
                   stderr);
             M11_GameView_Shutdown(&view);
