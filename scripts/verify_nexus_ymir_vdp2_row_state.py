@@ -119,8 +119,8 @@ def validate_bundle(
                 require(row["sequence"].isascii() and row["sequence"].isdigit(),
                         f"invalid event sequence at row {index + 2}")
                 sequence = int(row["sequence"])
-                require(sequence > previous_sequence,
-                        f"event sequence is not strictly increasing at row {index + 2}")
+                require(sequence > 0 and (previous_sequence < 0 or sequence == previous_sequence + 1),
+                        f"event sequence is not consecutive at row {index + 2}")
                 previous_sequence = sequence
                 require(row["vdp1_frame"] == "unknown" or
                         (row["vdp1_frame"].isascii() and row["vdp1_frame"].isdecimal()),

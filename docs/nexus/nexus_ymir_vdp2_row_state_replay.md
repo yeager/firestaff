@@ -24,12 +24,18 @@ authentic map, character, or palette ranges. Watch ranges are printed only with
 Every event CSV record must contain all eight expected columns, though
 event-specific cells are intentionally empty: write events have an empty `row`,
 and scanline events have empty `memory`, `address`, `width`, and `value` cells.
-`sequence` uses ASCII decimal digits; `vdp1_frame` is either `unknown` or ASCII
+`sequence` uses positive ASCII decimal digits and must advance by exactly one
+between records. Its first value may be greater than one when tracing was
+attached after the emulator started. `vdp1_frame` is either `unknown` or ASCII
 decimal; scanline `row` and write `width` are ASCII decimal. Write addresses and
 values use ASCII hexadecimal digits, with an optional `0x` prefix. The verifier
 validates the source CSV once into a disk-backed temporary stream, then replays
 that validated stream so validation and replay use the same event sequence
 without retaining the full trace in memory.
+
+Ymir increments the sequence for each traced memory write and scanline event.
+The full-memory, unfiltered bundle requires consecutive values so that a gap
+cannot be hidden by a matching receipt count or identical final memory.
 
 ## Authentic title-menu capture validation (2026-11-02)
 

@@ -208,6 +208,23 @@ class YmirVdp2RowStateTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "missing or extra fields"):
                     vdp2_row_state.validate_bundle(dumps)
 
+    def test_requires_contiguous_sequences_but_allows_late_capture_start(self) -> None:
+        for sequences, valid in ((("1", "3"), False), (("1", "1"), False),
+                                 (("0", "1"), False), (("45", "46"), True)):
+            with self.subTest(sequences=sequences), tempfile.TemporaryDirectory() as directory:
+                dumps = Path(directory) / "dumps"
+                self.write_bundle(dumps)
+                def update(rows):
+                    for row, sequence in zip(rows, sequences):
+                        row["sequence"] = sequence
+                self.rewrite_events(dumps, update)
+                if valid:
+                    _, events, *_ = vdp2_row_state.validate_bundle(dumps)
+                    events.close()
+                else:
+                    with self.assertRaisesRegex(ValueError, "not consecutive"):
+                        vdp2_row_state.validate_bundle(dumps)
+
     def test_accepts_prefixed_ascii_hex_write_fields(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             dumps = Path(directory) / "dumps"
