@@ -70051,6 +70051,21 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_lookup_cold_trace.c")
+    add_executable(test_theron_v1_bitmap_lookup_cold_trace tests/test_theron_v1_bitmap_lookup_cold_trace.c)
+    target_link_libraries(test_theron_v1_bitmap_lookup_cold_trace PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_bitmap_lookup_cold_trace PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_bitmap_lookup_cold_trace PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_bitmap_lookup_cold_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_bitmap_lookup_cold_trace.py"
+        --test "$<TARGET_FILE:test_theron_v1_bitmap_lookup_cold_trace>")
+    set_tests_properties(theron_v1_bitmap_lookup_cold_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_lookup_flow_trace.c")
     add_executable(test_theron_v1_bitmap_lookup_flow_trace tests/test_theron_v1_bitmap_lookup_flow_trace.c)
     target_link_libraries(test_theron_v1_bitmap_lookup_flow_trace PRIVATE firestaff_theron)

@@ -99,6 +99,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_jp_bios_glyph",
     "theron_v1_jp_bios_glyph_vdc",
     "theron_v1_scene_draw_jp",
+    "theron_v1_bitmap_lookup_cold_trace",
     "theron_v1_boot_scene_draw_jp",
     "theron_v1_scene_ground_plain",
     "theron_v1_scene_ground_plain_trace",
