@@ -3165,3 +3165,5 @@ that route against native Firestaff. Preserve this evidence boundary in
   the bounded message layout in native presentation.
 - Connect the sprite IRQ callback and joypad source boundaries to live
   state, including the external calls and reset path.
+- Resolve the source work following the first object-slot stores and
+  connect the live orientation and cursor producers.

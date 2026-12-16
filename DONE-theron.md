@@ -13056,3 +13056,7 @@ region fit the table bounds. Live selection and glyph rendering remain open.
 The [sprite and joypad IRQ projections](docs/source-lock/theron-disassembly/theron-sprite-joypad-irq-20261216.md)
 cover source staging, pad latch and gameplay-consumer boundaries.
 External calls and physical input remain caller-owned.
+
+The [JP object slot bridge](docs/THERON_V1_SCENE_OBJECT_SLOT.md) composes
+the selector and overlapping slot stores through the first $D7D7 writes.
+The subsequent object work remains outside this boundary.
