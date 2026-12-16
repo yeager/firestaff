@@ -9,11 +9,15 @@ uses the source `PROCESS_ITEM_BONUS` mode-2 weight refresh and skips authenticat
 non-item database roots outside DB5..DB10, matching the SKSAVE weight pass.
 The retail real-media integration passes food consumption in three Resume
 sessions and verifies the signed GDAT food delta, `0x800` cap, hand clearing,
-record deallocation, and ownership-preserving test setup. Floor-to-hand pickup
-remains unverified: a test-only pose at the four cardinal neighbors of the map-0 food
-did not produce a renderer-owned click target. Keep this `PARTIAL`; food
+record deallocation, and ownership-preserving test setup. A retail DOS
+floor-pickup test also passes for an accessible DB10 item on map 9 and returns
+it to the floor. The New Game food `e80b` at map 0 `(4,4)` has no
+renderer-published item target from `(4,5)` facing north, even though its tile
+is a floor square; the rendered target there is a wall panel. Thus the generic
+floor pickup works, but this food record is not verified as reachable. Keep
+this `PARTIAL`; food
 animation/sound, water/potion/scroll routes, FM Towns mouth-event binding, and
-floor pickup remain open.
+food floor reachability remain open.
 References: SKProject DOS `dm2byb.cpp:136-138`, `dm2byh.cpp:2512+`,
 `PROCESS_ITEM_BONUS`; SPX v5 `uiinput.cpp:406-407`, `skhero.cpp:3064-3106`.
 
