@@ -55,6 +55,26 @@ static void test_timer_a_minimum(void) {
            "F2275 clamps zero source delay to five Timer-A ticks");
 }
 
+static void test_f31_native_palette(void) {
+    CSB_V1_FmtownsAnmColor palette[CSB_FMTOWNS_ANM_PALETTE_SIZE];
+    uint8_t rgb8[256][3];
+    for (unsigned i = 0; i < CSB_FMTOWNS_ANM_PALETTE_SIZE; ++i) {
+        palette[i].r = (uint8_t)i;
+        palette[i].g = (uint8_t)(15u - i);
+        palette[i].b = (uint8_t)(i ^ 5u);
+    }
+    /* F8292 stores component << 2; ANIMTOWN F2261 outputs it << 2
+     * again. The EGB byte is therefore nibble << 4, including 0xf0. */
+    csb_v1_fmtowns_anm_palette_rgb8(palette, rgb8);
+    for (unsigned i = 0; i < 256; ++i) {
+        unsigned n = i & 15u;
+        ASSERT(rgb8[i][0] == n * 16u &&
+               rgb8[i][1] == (15u - n) * 16u &&
+               rgb8[i][2] == (n ^ 5u) * 16u,
+               "F31 F2261 preserves native EGB component values");
+    }
+}
+
 static void test_real_anm(void) {
     const char *home = getenv("HOME");
     const char *anm_dir = getenv("FIRESTAFF_CSB_FMTOWNS_ANM_DIR");
@@ -229,6 +249,7 @@ static void test_real_anm(void) {
 }
 
 int main(void) {
+    test_f31_native_palette();
     test_probe_null();
     test_timer_a_minimum();
     test_real_anm();

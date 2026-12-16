@@ -20,4 +20,14 @@ int csb_v1_atari_f0115_click_bounds_contains(
     const CSB_V1_AtariF0115ClickBounds bounds[4], int view_cell,
     int x, int y);
 
+/* ReDMCSB CLIKVIEW.C F0375 uses viewport-local X and screen Y.
+ * Atari ST restricts the throw lanes when F0172 reports a front door. */
+int csb_v1_atari_f0375_throw_contains(int local_x, int local_y,
+                                      int front_door);
+
+/* F0172 maps closed fake walls to C00_ELEMENT_WALL. F0377's
+ * held-object wall branch does not invoke F0375. A negative F0152
+ * result denotes the solid map boundary. */
+int csb_v1_atari_f0377_front_is_wall(int raw_square);
+
 #endif

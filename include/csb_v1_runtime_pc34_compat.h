@@ -56,6 +56,8 @@
 #include "csb_v1_chaos_magic_pc34_compat.h"
 #include "csb_v1_monster_pc34_compat.h"
 #include "csb_v1_skin_cache_pc34_compat.h"
+/* Private Firestaff runtime snapshot discriminator, never an original save. */
+#define CSB_V1_RUNTIME_SAVE_MAGIC 0x46534352u
 #include "csb_v1_audio_runtime_pc34_compat.h"
 #include "csb_v1_utility_flow_pc34_compat.h"
 #include "dm1_v1_input_command_queue_pc34_compat.h"

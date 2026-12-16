@@ -2176,6 +2176,32 @@ void csb_v1_boot_viewport_origin_pc34(
     if (y) *y = towns && profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 31 : 33;
 }
 
+int csb_v1_boot_fmtowns_inventory_slot_at_screen_point_pc34(
+    const CSB_V1_BootProfile *profile, int chest_open,
+    int x, int y, int *out_slot)
+{
+    int slot, vx = 0, vy = 33;
+    if (out_slot) *out_slot = -1;
+    if (!profile ||
+        (profile->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+         profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
+        !profile->graphics_verified ||
+        !profile->fmtowns_inventory_rectangles_valid) return 0;
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    for (slot = 0; slot < (chest_open ? 38 : 30); ++slot) {
+        int left = vx + profile->fmtowns_inventory_rectangle_x[slot];
+        int top = vy + profile->fmtowns_inventory_rectangle_y[slot];
+        int width = profile->fmtowns_inventory_rectangle_width[slot];
+        int height = profile->fmtowns_inventory_rectangle_height[slot];
+        if (width <= 0 || height <= 0) return 0;
+        if (x >= left && x < left + width && y >= top && y < top + height) {
+            if (out_slot) *out_slot = slot;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int csb_v1_boot_render_viewport_frame_pc34(
     void *boot_profile,
     unsigned char *framebuffer,
@@ -8966,6 +8992,16 @@ int csb_v1_boot_runtime_load_original_save_receipt_pc34(
     if (!profile || !path || !path[0] || !profile->assets_verified ||
         !profile->dungeon_verified ||
         !csb_v1_runtime_can_load_resume_path(path)) return 0;
+    /* The original-save handoff must reject private decoder snapshots before
+     * invoking the general runtime loader. That loader intentionally accepts
+     * FSCR, and publishing it before rejecting provenance mutates the live
+     * campaign on a failed F9. The bounded prefix read validates the header. */
+    {
+        uint32_t magic = 0u;
+        if (csb_v1_load_game(path, &magic, (int)sizeof(magic), NULL) ==
+                CSB_V1_LOAD_OK && magic == CSB_V1_RUNTIME_SAVE_MAGIC)
+            return 0;
+    }
     receipt.boot_profile_ready = 1;
     /* `native_csb_header_valid` predates the Atari/Amiga decoder and now
      * means the selected original container passed its source-owned shape

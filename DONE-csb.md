@@ -1943,3 +1943,22 @@ Original-media boot tests check the selected program and decoded fingerprint
 for all five editions. This establishes table ownership; spell effects require
 separate runtime verification.
 
+## CSB native save, FM Towns controls and monster timing (2026-12-16)
+
+Firestaff CSB saves now retain the validated dungeon body alongside the party
+and timeline. Resume rejects damaged world trailers before changing the live
+campaign. Save replacement writes a temporary file and preserves the active
+save if its backup fails. Native Atari event slots retain their source ordering.
+
+F31 candidate, rename and inventory controls resolve their hit boxes from the
+selected C696 layout, including the Japanese layout. The handoff regression
+checks both original language archives and the Japanese saved campaign. Retail
+CSB media does not provide a C127 mirror for a successful resurrection, so the
+candidate dispatch test also uses a controlled stale receipt.
+
+The CSB runtime follows the ReDMCSB F0209/F0228 target and facing branches,
+F0317 scent indexing and the GAMELOOP Freeze Life countdown. Queued groups on
+the party map defer while frozen, except archenemies. Focused tick regressions
+cover these cases; direct reaction paths and full original-game parity remain
+separate work.
+

@@ -1870,6 +1870,11 @@ csb_v1_boot_csbgraphics_skin_def_words(const CSB_V1_BootProfile *profile,
 /* Profile-owned screen origin; viewport size remains 224x136. */
 void csb_v1_boot_viewport_origin_pc34(
     const CSB_V1_BootProfile *profile, int *x, int *y);
+/* F31 C696 inventory/chest boxes are viewport-relative. The caller
+ * determines whether C101's chest is open before including its eight boxes. */
+int csb_v1_boot_fmtowns_inventory_slot_at_screen_point_pc34(
+    const CSB_V1_BootProfile *profile, int chest_open,
+    int x, int y, int *out_slot);
 int csb_v1_boot_render_viewport_frame_pc34(
     void *boot_profile,
     unsigned char *framebuffer,

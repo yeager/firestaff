@@ -77,6 +77,11 @@ typedef struct {
     uint8_t r, g, b;
 } CSB_V1_FmtownsAnmColor;
 
+/* F31 F8292/F2261 converts ANM nibbles to EGB RGB bytes. */
+void csb_v1_fmtowns_anm_palette_rgb8(
+    const CSB_V1_FmtownsAnmColor palette[CSB_FMTOWNS_ANM_PALETTE_SIZE],
+    uint8_t rgb8[256][3]);
+
 typedef struct {
     int      valid;
     uint16_t width;

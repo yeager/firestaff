@@ -127,10 +127,14 @@ static void test_c014_transfers_only_loaded_source_object(void)
     CHECK(profile.projectiles.entries[0].kineticEnergy == 7 &&
               profile.projectiles.entries[0].stepEnergy == 9,
           "C014 source Multiple decodes kinetic7/step9 despite reserved low4");
+    /* This fixture has a deliberately hand-built 128-byte dungeon view,
+     * not a serializable F0434 body. Save the runtime receipt detached;
+     * native v13 world round trips are covered by the dedicated world test. */
+    profile.dungeon_handle = NULL;
     CHECK(csb_v1_runtime_save_game_to_path(&profile, kSavePath) == 0,
           "C014 C14/C49 receipt saves before its first movement tick");
+    profile.dungeon_handle = &dungeon;
     csb_v1_runtime_init(&loaded, NULL);
-    loaded.dungeon_handle = &dungeon;
     CHECK(csb_v1_runtime_load_game_from_path(&loaded, kSavePath) == 0 &&
               loaded.projectiles.count == 1 &&
               loaded.projectiles.entries[0].reserved3 != 0 &&
@@ -139,6 +143,7 @@ static void test_c014_transfers_only_loaded_source_object(void)
               loaded.projectiles.entries[0].reserved1 ==
                   profile.projectiles.entries[0].reserved1,
           "C014 launcher C14 identity survives native save/load replay");
+    loaded.dungeon_handle = &dungeon; /* Reattach the test-only view. */
     CHECK(loaded.projectiles.entries[0].kineticEnergy == 7 &&
               loaded.projectiles.entries[0].stepEnergy == 9,
           "C014 native reload preserves decoded source launcher energies");

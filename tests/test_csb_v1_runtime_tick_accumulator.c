@@ -600,6 +600,37 @@ static void test_csb_f0002_final_damage_stops_clock(void)
           "F0002 does not advance G0313 or run F0331 after the final knockout");
 }
 
+static void test_csb_freeze_life_clock(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_PartyState party;
+    csb_v1_runtime_init(&profile, NULL);
+    csb_v1_character_init_default(&party);
+    party.FreezeLifeTicks = 2;
+    CHECK(csb_v1_runtime_set_party_state(&profile, &party) == 0 &&
+          profile.csbwin_character_tail_freeze_life_timer == 2,
+          "Freeze Life imports the native party timer");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          profile.party_state.FreezeLifeTicks == 1 &&
+          profile.csbwin_character_tail_freeze_life_timer == 1,
+          "GAMELOOP ages the native Freeze Life timer once per tick");
+    profile.paused = 1;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 0 &&
+          profile.party_state.FreezeLifeTicks == 1,
+          "Paused ticks preserve Freeze Life");
+    profile.paused = 0;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          csb_v1_runtime_tick_v1(&profile) == 1 &&
+          profile.party_state.FreezeLifeTicks == 0 &&
+          profile.csbwin_character_tail_freeze_life_timer == 0,
+          "Freeze Life expires without unsigned underflow");
+    profile.party_state.FreezeLifeTicks = 3;
+    profile.game_over = 1;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 0 &&
+          profile.party_state.FreezeLifeTicks == 3,
+          "Terminal ticks preserve Freeze Life");
+}
+
 static void test_csb_f0331_needs_and_statistics(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -3548,7 +3579,7 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
           "C05 generator initializes native active-group cells/directions/home state");
     /* Face the generated mummy south so ReDMCSB F0200 can see the party two
      * squares south; F0209 must not infer sight from alignment alone. */
-    group_flags = (uint16_t)(test_get_le16(raw, 96) | (2u << 8));
+    group_flags = (uint16_t)((test_get_le16(raw, 96) & ~0x0300u) | (2u << 8));
     test_put_le16(raw, 96, group_flags);
     profile.active_group_state[0].directions = 2u;
     CHECK(profile.timeline_queue.eventCount == 2,
@@ -3570,7 +3601,7 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
           "generated group C37 mutates visible wander behavior to approach");
     CHECK(((group_flags >> 8) & 0x03u) == 2u &&
               (profile.active_group_state[0].directions & 0x0003u) == 2u,
-          "generated group C37 faces native active group toward visible party");
+          "generated group C37 preserves its existing facing during the approach transition");
     CHECK(profile.timeline_queue.eventCount == 2,
           "C37 approach behavior queues the next group behavior tick beside C65");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
@@ -4216,6 +4247,107 @@ static void test_c30_projectile_reaction_visible_party_falls_through_to_c29(void
  * consumes G0349 first for the one-bit movement gate and, only when admitted,
  * once more for an absolute two-bit direction.  The old bridge reseeded from
  * map/time and made direction relative to the C04 facing. */
+static void test_csb_frozen_group_dispatch(void)
+{
+    static const int types[] = {
+        DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE,
+        DM1_EVENT_UPDATE_ASPECT_GROUP,
+        DM1_EVENT_UPDATE_BEHAVIOR_GROUP,
+        DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0
+    };
+    unsigned int i;
+    for (i = 0; i < sizeof(types) / sizeof(types[0]); ++i) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData dungeon;
+        CSB_V1_PartyState party;
+        struct DM1_Event_V1 event;
+        uint8_t raw[144];
+        int next;
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        dungeon.square_first_thing_base = 66;
+        dungeon.square_first_thing_count = 2;
+        dungeon.thing_data_bases[4] = 70;
+        dungeon.thing_type_counts[4] = 1;
+        raw[real_format_square_offset(0, 0)] = (1u << 5) | 0x10u;
+        test_put_le16(raw, 60, 0);
+        test_put_le16(raw, 62, 1);
+        test_put_le16(raw, 64, 1);
+        test_put_le16(raw, 66, (uint16_t)(4u << 10));
+        test_put_le16(raw, 68, 0xffffu);
+        test_put_le16(raw, 70, 0xfffeu);
+        raw[74] = 9u; /* Mummy, MovementTicks = 21. */
+        raw[75] = 0xffu;
+        test_put_le16(raw, 76, 40u);
+        test_put_le16(raw, 84, 0u);
+        csb_v1_runtime_init(&p, NULL);
+        csb_v1_character_init_default(&party);
+        party.ChampionCount = 1;
+        party.Champions[0].CurrentHealth = 100;
+        party.FreezeLifeTicks = 2;
+        CHECK(csb_v1_runtime_set_party_state(&p, &party) == 0,
+              "Freeze group fixture installs the native party");
+        p.dungeon_handle = &dungeon;
+        p.current_level = 0;
+        p.party_x = p.party_y = 2;
+        memset(&event, 0, sizeof(event));
+        event.type = (uint8_t)types[i];
+        event.priority = 12;
+        event.c_cell = 17;
+        event.map_time = DM1_MAP_TIME_MAKE(0, p.game_time);
+        CHECK(csb_v1_runtime_add_timeline_event(&p, &event) >= 0 &&
+              csb_v1_runtime_tick_v1(&p) == 1,
+              "Frozen source group event is dispatched");
+        next = find_queued_event_type(&p, types[i]);
+        CHECK(next >= 0 &&
+              DM1_MAP_TIME_TIME(p.timeline_queue.events[next].map_time) == 4u &&
+              p.timeline_queue.events[next].priority == 234u &&
+              p.timeline_queue.events[next].c_cell == 17u &&
+              p.party_state.FreezeLifeTicks == 1,
+              "F0209 retries frozen group events after four ticks");
+    }
+    /* Lord Chaos is immune to F0209's freeze gate. */
+    {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData dungeon;
+        CSB_V1_PartyState party;
+        struct DM1_Event_V1 event;
+        uint8_t raw[144];
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        dungeon.square_first_thing_base = 66;
+        dungeon.square_first_thing_count = 2;
+        dungeon.thing_data_bases[4] = 70;
+        dungeon.thing_type_counts[4] = 1;
+        raw[real_format_square_offset(0, 0)] = (1u << 5) | 0x10u;
+        test_put_le16(raw, 60, 0);
+        test_put_le16(raw, 62, 1);
+        test_put_le16(raw, 64, 1);
+        test_put_le16(raw, 66, (uint16_t)(4u << 10));
+        test_put_le16(raw, 68, 0xffffu);
+        test_put_le16(raw, 70, 0xfffeu);
+        raw[74] = 23u;
+        raw[75] = 0xffu;
+        test_put_le16(raw, 76, 40u);
+        csb_v1_runtime_init(&p, NULL);
+        csb_v1_character_init_default(&party);
+        party.ChampionCount = 1;
+        party.Champions[0].CurrentHealth = 100;
+        party.FreezeLifeTicks = 2;
+        (void)csb_v1_runtime_set_party_state(&p, &party);
+        p.dungeon_handle = &dungeon;
+        p.current_level = 0;
+        p.party_x = p.party_y = 2;
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_random_seed = 29;
+        memset(&event, 0, sizeof(event));
+        event.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+        event.map_time = DM1_MAP_TIME_MAKE(0, p.game_time);
+        CHECK(csb_v1_runtime_add_timeline_event(&p, &event) >= 0 &&
+              csb_v1_runtime_tick_v1(&p) == 1 &&
+              p.csbwin_random_seed != 29u,
+              "F0209 processes the archenemy while Freeze Life is active");
+    }
+}
+
 static void test_c37_wander_uses_shared_rng_absolute_direction(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -4784,7 +4916,7 @@ static void test_c37_visible_diagonal_party_starts_pursuit(void)
     raw[88] = 11u; /* Side-attacking creature makes the diagonal F0200 case stable. */
     raw[89] = 0xffu;
     test_put_le16(raw, 90, 40u);
-    test_put_le16(raw, 98, (uint16_t)(1u << 5)); /* C0, one creature, north. */
+    test_put_le16(raw, 98, (uint16_t)(0x0100u | (1u << 5))); /* C0, one creature, east. */
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
@@ -4804,7 +4936,7 @@ static void test_c37_visible_diagonal_party_starts_pursuit(void)
     profile.active_group_state[0].map_index = 0;
     profile.active_group_state[0].map_x = 0;
     profile.active_group_state[0].map_y = 2;
-    profile.active_group_state[0].directions = 0u;
+    profile.active_group_state[0].directions = 0x0055u;
 
     memset(&ev, 0, sizeof(ev));
     ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
@@ -4820,6 +4952,9 @@ static void test_c37_visible_diagonal_party_starts_pursuit(void)
               profile.active_group_state[0].target_map_x == 1 &&
               profile.active_group_state[0].target_map_y == 1,
           "visible diagonal party changes C0 to C7 and stores its target");
+    CHECK(profile.active_group_state[0].directions == 0x0055u &&
+              (test_get_le16(raw, 98) & 0x0300u) == 0x0100u,
+          "C0 to C7 leaves facing unchanged until the pursuit event");
     CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 0, 2) ==
               (int)(4u << 10) &&
               count_queued_event_type(
@@ -5457,6 +5592,7 @@ static void test_c37_blocked_wall_mirrors_half_square_pair_direction(void)
     raw[real_format_square_offset(0, 0)] =
         (uint8_t)((1u << 5) | 0x10u);
     raw[real_format_square_offset(0, 1)] = 0u;
+    raw[real_format_square_offset(1, 0)] = 0u;
     test_put_le16(raw, 60 + 0 * 2, 0);
     test_put_le16(raw, 60 + 1 * 2, 1);
     test_put_le16(raw, 66, (uint16_t)(4u << 10));
@@ -5484,6 +5620,8 @@ static void test_c37_blocked_wall_mirrors_half_square_pair_direction(void)
     profile.party_state.Champions[0].Attributes = 0;
     profile.party_state.Champions[0].Cell = 0;
 
+    seed_test_active_group_target(&profile, (uint16_t)(4u << 10),
+                                  0, 0, 0, 2, 1);
     memset(&ev, 0, sizeof(ev));
     ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
     ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
@@ -5521,6 +5659,7 @@ static void test_c37_half_square_direction_debounces_same_tick(void)
     raw[real_format_square_offset(0, 0)] =
         (uint8_t)((1u << 5) | 0x10u);
     raw[real_format_square_offset(0, 1)] = 0u;
+    raw[real_format_square_offset(1, 0)] = 0u;
     test_put_le16(raw, 60 + 0 * 2, 0);
     test_put_le16(raw, 60 + 1 * 2, 1);
     test_put_le16(raw, 66, (uint16_t)(4u << 10));
@@ -5548,6 +5687,10 @@ static void test_c37_half_square_direction_debounces_same_tick(void)
     profile.party_state.Champions[0].Attributes = 0;
     profile.party_state.Champions[0].Cell = 0;
 
+    seed_test_active_group_target(&profile, (uint16_t)(4u << 10),
+                                  0, 0, 0, 2, 1);
+    /* Only the two half-square creatures are turned by F0206. */
+    profile.active_group_state[0].directions = 0x00a5u;
     memset(&ev, 0, sizeof(ev));
     ev.type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
     ev.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
@@ -7996,6 +8139,204 @@ static void test_c38_fleeing_group_uses_c5_flee_path(void)
     CHECK(find_queued_event_type(
               &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) >= 0,
           "C37 C5 flee preserves queued C29 reactions because F0182 is C38-only");
+}
+
+/* F0228 handles coincident coordinates by choosing south and drawing
+ * a secondary direction. F0209 C5 then flees north from its own home. */
+static void test_c5_flee_from_coincident_target(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    int seed;
+    int moved_north = 0;
+    int tested = 0;
+
+    for (seed = 0; seed < 128; ++seed) {
+        uint32_t rng = (uint32_t)seed;
+        int event_index;
+        rng = rng * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        rng = rng * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        if (((rng >> 8) & 1u) != 0u) continue; /* Last-seen branch. */
+        ++tested;
+        make_c38_giggler_steal_fixture(
+            &profile, &dungeon, raw, sizeof(raw), 41u);
+        dungeon.square_first_thing_count = 2;
+        test_put_le16(raw, dungeon.square_first_thing_base + 2, 0xffffu);
+        test_put_le16(raw, 96,
+                      (uint16_t)((test_get_le16(raw, 96) & 0xfff0u) | 5u));
+        profile.csbwin_character_tail_invisible = 1u;
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed = (uint32_t)seed;
+        profile.active_group_state_count = 1u;
+        profile.active_group_state[0].valid = 1;
+        profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+        profile.active_group_state[0].map_index = 0;
+        profile.active_group_state[0].map_x = 1;
+        profile.active_group_state[0].map_y = 1;
+        profile.active_group_state[0].home_map_x = 1;
+        profile.active_group_state[0].home_map_y = 1;
+        profile.active_group_state[0].target_map_x = 1;
+        profile.active_group_state[0].target_map_y = 1;
+        profile.active_group_state[0].delay_fleeing_from_target = 20u;
+        profile.active_group_state[0].last_move_time = profile.game_time - 127u;
+        event_index = find_queued_event_type(
+            &profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0);
+        if (event_index < 0) continue;
+        profile.timeline_queue.events[event_index].c_effect = 1u;
+        if (csb_v1_runtime_tick_v1(&profile) == 1 &&
+            csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 0) ==
+                (int)(4u << 10)) ++moved_north;
+    }
+    CHECK(tested > 0 && moved_north == tested,
+          "C5 flees north when its selected target is its current square");
+}
+
+/* F0209 C5 uses the secondary direction most recently published by
+ * F0228 for the chosen flee target, not the earlier party direction. */
+static void test_c5_flee_uses_target_secondary_direction(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    int seed;
+    int mismatches = 0;
+
+    for (seed = 0; seed < 128; ++seed) {
+        uint32_t rng;
+        int expected_x;
+        int event_index;
+        make_c38_giggler_steal_fixture(
+            &profile, &dungeon, raw, sizeof(raw), 41u);
+        dungeon.square_first_thing_count = 2;
+        test_put_le16(raw, dungeon.square_first_thing_base + 2, 0xffffu);
+        test_put_le16(raw, 96,
+                      (uint16_t)((test_get_le16(raw, 96) & 0xfff0u) | 5u));
+        raw[real_format_square_offset(1, 2)] = 0u; /* South is a wall. */
+        profile.party_x = 0;
+        profile.party_y = 0;
+        profile.csbwin_character_tail_invisible = 1u;
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed = (uint32_t)seed;
+        profile.active_group_state_count = 1u;
+        profile.active_group_state[0].valid = 1;
+        profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+        profile.active_group_state[0].map_index = 0;
+        profile.active_group_state[0].map_x = 1;
+        profile.active_group_state[0].map_y = 1;
+        profile.active_group_state[0].home_map_x = 1;
+        profile.active_group_state[0].home_map_y = 0;
+        profile.active_group_state[0].target_map_x = 1;
+        profile.active_group_state[0].target_map_y = 0;
+        profile.active_group_state[0].delay_fleeing_from_target = 20u;
+        profile.active_group_state[0].last_move_time = profile.game_time - 127u;
+        /* First F0228 points toward the party, the flee branch draws once,
+         * then F0228 toward the north target chooses east or west.
+         * C5 reverses that secondary direction. */
+        rng = (uint32_t)seed;
+        rng = rng * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        rng = rng * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        if (((rng >> 8) & 1u) != 0u) continue; /* Last-seen branch. */
+        rng = rng * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        expected_x = (((rng >> 8) & 2u) != 0u) ? 2 : 0;
+        event_index = find_queued_event_type(
+            &profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0);
+        if (event_index < 0) { ++mismatches; continue; }
+        profile.timeline_queue.events[event_index].c_effect = 1u;
+        if (csb_v1_runtime_tick_v1(&profile) != 1 ||
+            (profile.active_group_state[0].directions & 3u) !=
+                (unsigned)(expected_x == 0 ? 3 : 1)) ++mismatches;
+    }
+    CHECK(mismatches == 0,
+          "C5 blocked primary uses the reversed F0228 target secondary");
+}
+
+/* F0209's hidden-party home branch jumps to the ordinary walk-toward
+ * label, whereas the last-seen branch reverses F0228 to flee. */
+static void test_c5_hidden_party_walks_toward_home(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    int event_index;
+
+    make_c38_giggler_steal_fixture(
+        &profile, &dungeon, raw, sizeof(raw), 41u);
+    dungeon.square_first_thing_count = 2;
+    test_put_le16(raw, dungeon.square_first_thing_base + 2, 0xffffu);
+    test_put_le16(raw, 96,
+                  (uint16_t)((test_get_le16(raw, 96) & 0xfff0u) | 5u));
+    profile.party_x = 2;
+    profile.party_y = 1;
+    profile.csbwin_character_tail_invisible = 1u;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0u;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 1;
+    profile.active_group_state[0].map_y = 1;
+    profile.active_group_state[0].home_map_x = 1;
+    profile.active_group_state[0].home_map_y = 0;
+    profile.active_group_state[0].target_map_x = 0;
+    profile.active_group_state[0].target_map_y = 1;
+    profile.active_group_state[0].delay_fleeing_from_target = 20u;
+    profile.active_group_state[0].last_move_time = profile.game_time - 127u;
+    event_index = find_queued_event_type(
+        &profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0);
+    CHECK(event_index >= 0, "C5 home fixture has a behavior event");
+    if (event_index < 0) return;
+    profile.timeline_queue.events[event_index].c_effect = 1u;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C5 home fixture dispatches the behavior event");
+    CHECK(profile.active_group_state[0].map_x == 1 &&
+              profile.active_group_state[0].map_y == 0,
+          "C5 hidden-party home branch walks toward home");
+}
+
+/* F0209 reaches T0209073 when a hidden party's last-seen target
+ * has been reached. It chooses a wander facing and requeues C37. */
+static void test_c7_reached_hidden_target_requeues_wander(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    uint32_t rng;
+    unsigned expected_direction;
+    int event_index;
+
+    make_c38_giggler_steal_fixture(
+        &profile, &dungeon, raw, sizeof(raw), 41u);
+    test_put_le16(raw, 96,
+                  (uint16_t)((test_get_le16(raw, 96) & 0xfff0u) | 7u));
+    profile.csbwin_character_tail_invisible = 1u;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0u;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 1;
+    profile.active_group_state[0].map_y = 1;
+    profile.active_group_state[0].target_map_x = 1;
+    profile.active_group_state[0].target_map_y = 1;
+    profile.active_group_state[0].directions = 0u;
+    rng = UINT32_C(11); /* F0209 initial F0228 toward the party. */
+    rng = rng * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    expected_direction = (rng >> 8) & 3u; /* M004 at T0209073. */
+    event_index = find_queued_event_type(
+        &profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0);
+    CHECK(event_index >= 0, "C7 reached-target fixture has a behavior event");
+    if (event_index < 0) return;
+    profile.timeline_queue.events[event_index].type = DM1_EVENT_UPDATE_BEHAVIOR_GROUP;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C7 reached-target fixture dispatches");
+    CHECK((test_get_le16(raw, 96) & 0x000fu) == 0u &&
+              (profile.active_group_state[0].directions & 3u) == expected_direction,
+          "C7 reached target turns to a source-random wander direction");
+    CHECK(find_queued_group_boundary(&profile) >= 0,
+          "C7 reached target requeues its C37 behavior");
 }
 
 static void test_c38_source_projectile_random_branches(void)
@@ -12166,8 +12507,38 @@ static void test_input_forward_c008_party_possession_sensor(void)
               profile.pc34_party_scents.entries[0].mapY == 1u &&
               profile.pc34_party_scents.entries[0].strength == 25u &&
               profile.pc34_party_scents.entries[1].mapY == 2u &&
-              profile.pc34_party_scents.entries[1].strength == 24u,
-          "F0317 adds elapsed movement ticks to the previous scent and seeds the new one");
+              profile.pc34_party_scents.entries[1].strength == 0u,
+          "F0317 applies the source reverse strength index on successive moves");
+
+    /* Replay one movement with distinct scent locations and strengths.
+     * F0317 scans locations forward but accesses strengths in reverse. */
+    profile.party_x = 0;
+    profile.party_y = 1;
+    profile.party_dir = CSB_V1_DIR_SOUTH;
+    profile.party_state.PartyMapX = 0;
+    profile.party_state.PartyMapY = 1;
+    profile.party_state.PartyDirection = CSB_V1_DIR_SOUTH;
+    profile.csbwin_last_party_move_time = profile.game_time - 1u;
+    profile.pc34_party_scents.count = 2;
+    profile.pc34_party_scents.entries[0] =
+        (DM1_V1_NeedsScentPc34Compat){0, 1, 0, 70};
+    profile.pc34_party_scents.entries[1] =
+        (DM1_V1_NeedsScentPc34Compat){0, 0, 0, 9};
+    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+    CHECK(DM1_V1_InputCommandQueue_EnqueueEventPc34Compat(
+              &queue, (struct Dm1V1InputEventPc34Compat){
+                  DM1_V1_INPUT_KIND_KEY, 0xAB35, 0, 0, 0 }) == 1,
+          "F0317 reverse-index replay queues movement");
+    CHECK(csb_v1_runtime_process_input_queue(
+              &profile, &queue, 0, 0, 0, &result) == 1 &&
+              result.movement_step_applied == 1,
+          "F0317 reverse-index replay moves");
+    CHECK(profile.pc34_party_scents.count == 3 &&
+              profile.pc34_party_scents.entries[0].strength == 70 &&
+              profile.pc34_party_scents.entries[1].strength == 10 &&
+              profile.pc34_party_scents.entries[2].strength == 0,
+          "F0317 indexes strengths in reverse while scanning locations forward");
+
 
     make_real_format_sensor_dungeon(
         &dungeon,
@@ -15058,8 +15429,46 @@ static void test_csb_f0377_fountain(void)
     }
 }
 
+
+/* TIMELINE.C F0261 C72 subtracts the signed EVENT.B.Defense from
+ * signed CHAMPION.ShieldDefense. Preserve the source word on underflow. */
+static void test_csb_c72_signed_shield_expiry(void)
+{
+    static const CSB_V1_VariantId variants[] = {
+        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_FMTOWNS_EN
+    };
+    for (int v = 0; v < 2; ++v) {
+        for (int negative = 0; negative < 2; ++negative) {
+            CSB_V1_RuntimeProfile p;
+            struct DM1_Event_V1 event;
+            uint16_t defense = negative ? 0xfff0u : 16u;
+            csb_v1_runtime_init(&p, NULL);
+            p.variant_id = variants[v];
+            p.party_state_valid = 1;
+            p.party_state.ChampionCount = 1;
+            p.party_state.Champions[0].CurrentHealth = 100;
+            p.party_state.Champions[0].ShieldStrength = 8;
+            memset(&event, 0, sizeof(event));
+            event.type = DM1_EVENT_CHAMPION_SHIELD;
+            event.priority = 0;
+            event.map_time = DM1_MAP_TIME_MAKE(0, p.game_time);
+            event.b_mapX = (uint8_t)(v ? defense : defense >> 8);
+            event.b_mapY = (uint8_t)(v ? defense >> 8 : defense);
+            CHECK(dm1v1_event_add(&p.timeline_queue, &event) >= 0,
+                  "C72 signed fixture schedules");
+            csb_v1_runtime_tick_v1(&p);
+            CHECK(p.party_state.Champions[0].ShieldStrength ==
+                      (negative ? 24u : 0xfff8u),
+                  "C72 subtracts signed defense with source word semantics");
+            CHECK(p.party_state.Champions[0].Attributes & 0x1000u,
+                  "C72 refreshes champion status");
+        }
+    }
+}
+
 int main(void)
 {
+    test_csb_c72_signed_shield_expiry();
     test_f0224_c24_native_lifecycle();
     test_f0224_c29_chaos_reaction();
     test_native_scent_word_bit_order();
@@ -15090,6 +15499,8 @@ int main(void)
     test_csb_f0002_final_damage_stops_clock();
     test_csb_party_scents_decay_on_source_tick_boundaries();
     test_csb_f0331_temporary_experience_cadence();
+    test_csb_frozen_group_dispatch();
+    test_csb_freeze_life_clock();
     test_csb_f0331_needs_and_statistics();
     test_csb_f0165_zokathra_reclaims_junk();
     test_csb_f0412_zokathra();
@@ -15177,6 +15588,10 @@ int main(void)
     test_csb_swamp_slime_c49_poison_effect();
     test_c38_attack_event_runs_while_group_approaches();
     test_c38_fleeing_group_uses_c5_flee_path();
+    test_c7_reached_hidden_target_requeues_wander();
+    test_c5_hidden_party_walks_toward_home();
+    test_c5_flee_uses_target_secondary_direction();
+    test_c5_flee_from_coincident_target();
     test_c38_source_projectile_random_branches();
     test_c38_media720_diagonal_ranged_attack();
     test_c38_updates_only_attacking_creature_direction();

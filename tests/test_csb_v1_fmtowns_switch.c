@@ -105,6 +105,15 @@ int main(int argc, char **argv)
           receipt.palette_byte_count == 68u && receipt.palette[8].red6 == 0x3fu &&
           receipt.palette[8].green6 == 0x3fu && receipt.palette[8].blue6 == 0u,
           "binds C26_SWITCH from the original executable");
+    {
+        uint8_t rgb8[256][3];
+        csb_v1_fmtowns_switch_palette_rgb8(receipt.palette, rgb8);
+        /* F2261 sends byte << 2 directly to EGB, so C26's 63 is
+         * 252 rather than the 255 produced by VGA DAC expansion. */
+        CHECK(rgb8[8][0] == 252u && rgb8[8][1] == 252u &&
+              rgb8[8][2] == 0u && rgb8[248][0] == 252u,
+              "presents the source SWITCH palette with native EGB shifts");
+    }
     for (index = 0u; index < CSB_FMTOWNS_SWITCH_BUTTON_COUNT; ++index) {
         CHECK(receipt.buttons[index].image.valid &&
               receipt.buttons[index].width != 0u && receipt.buttons[index].height != 0u,

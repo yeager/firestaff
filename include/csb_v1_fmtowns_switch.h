@@ -48,6 +48,10 @@ typedef struct {
     uint8_t blue6;
 } CSB_V1_FmtownsSwitchColor;
 
+/* SWITCH.C F2261 writes each source component to EGB after << 2. */
+void csb_v1_fmtowns_switch_palette_rgb8(
+    const CSB_V1_FmtownsSwitchColor palette[16], uint8_t rgb8[256][3]);
+
 typedef struct {
     uint16_t x;
     uint16_t y;

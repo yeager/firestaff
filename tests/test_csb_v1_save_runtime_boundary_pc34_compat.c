@@ -12,11 +12,19 @@
 
 #include "csb_v1_save_load_pc34_compat.h"
 #include "csb_v1_runtime_pc34_compat.h"
+#include "fs_portable_compat.h"
 
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(_WIN32)
+#include <direct.h>
+#define TEST_RMDIR _rmdir
+#else
+#include <unistd.h>
+#define TEST_RMDIR rmdir
+#endif
 
 static int passed;
 static int failed;
@@ -207,6 +215,40 @@ static void test_truncated_load_and_backup_restore_are_transactional(void)
     if (backup) remove(backup);
 }
 
+static void test_failed_backup_preserves_active_save(void)
+{
+    const char *path = test_save_path();
+    const char *backup = csb_v1_save_get_backup_path(path);
+    uint8_t original[32], replacement[32], loaded[32];
+    CSB_V1_SaveHeader header;
+    int rc;
+
+    remove(path);
+    if (!backup) { CHECK(0, "backup path available"); return; }
+    remove(backup);
+    (void)TEST_RMDIR(backup);
+    build_state(original, sizeof(original));
+    memset(replacement, 0x5c, sizeof(replacement));
+    memset(&header, 0, sizeof(header));
+    rc = csb_v1_save_header_build(&header, CSB_V1_SAVE_MAGIC_CSB, 0x1234u,
+                                 7u, 1, 2, 0, 0, 0, 0u, 0u);
+    CHECK_EQ(rc, 0, "backup failure header");
+    rc = csb_v1_save_game(path, original, sizeof(original), &header);
+    CHECK_EQ(rc, CSB_V1_SAVE_OK, "write original before backup failure");
+    rc = FSP_CreateDirectory(backup);
+    CHECK(rc, "block backup destination with a directory");
+    if (rc) {
+        rc = csb_v1_save_game(path, replacement, sizeof(replacement), &header);
+        CHECK_EQ(rc, CSB_V1_SAVE_ERR_UNREADABLE, "failed backup aborts replacement");
+        rc = csb_v1_load_game(path, loaded, sizeof(loaded), NULL);
+        CHECK_EQ(rc, CSB_V1_LOAD_OK, "original remains loadable");
+        CHECK(memcmp(original, loaded, sizeof(original)) == 0,
+              "failed backup leaves original bytes unchanged");
+        (void)TEST_RMDIR(backup);
+    }
+    remove(path);
+}
+
 static void test_damaged_native_backup_does_not_replace_active_save(void)
 {
     const char *path = test_save_path();
@@ -277,6 +319,7 @@ int main(void)
     test_header_only_compatibility_and_bounded_prefix_load();
     test_complete_runtime_save_is_resumable();
     test_truncated_load_and_backup_restore_are_transactional();
+    test_failed_backup_preserves_active_save();
     test_damaged_native_backup_does_not_replace_active_save();
 
     printf("\nPASSED: %d\nFAILED: %d\n", passed, failed);

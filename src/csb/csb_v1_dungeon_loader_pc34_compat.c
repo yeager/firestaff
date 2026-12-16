@@ -701,8 +701,8 @@ int csb_v1_dungeon_initialize_new_game_things_pc34(CSB_V1_DungeonData *d)
         next.thing_type_counts[i] = target;
         expanded[12 + i * 2] = (uint8_t)target;
         expanded[13 + i * 2] = (uint8_t)(target >> 8);
-        if (count * size) memcpy(expanded + new_pos, d->raw_data + old_pos,
-                                 (size_t)(count * size));
+        if (count && size) memcpy(expanded + new_pos, d->raw_data + old_pos,
+                                  (size_t)(count * size));
         for (int j = count; j < target; ++j) {
             uint8_t *record = expanded + new_pos + j * size;
             memset(record, 0, (size_t)size);

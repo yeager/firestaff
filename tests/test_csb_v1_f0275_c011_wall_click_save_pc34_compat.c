@@ -143,14 +143,22 @@ static void test_c011_runtime_hand_roundtrips_save(void)
               read_le16(raw, 100) == (unsigned short)(3u << 10) &&
               count_queued_fakewall_events(&profile) == 1,
           "F0275 clears only the hand object, rotates C011, and queues F0268");
-    CHECK(csb_v1_runtime_save_game_to_path(&profile, kSavePath) == 0,
-          "C011 live hand and pending F0268 write through native runtime save");
+    /* This fixture has stack-backed raw bytes, not a parsed owned world.
+     * Save the runtime image only; the fixture remains the dungeon owner. */
+    {
+        CSB_V1_RuntimeProfile detached = profile;
+        detached.dungeon_handle = NULL;
+        CHECK(csb_v1_runtime_save_game_to_path(&detached, kSavePath) == 0,
+              "C011 live hand and pending F0268 write through detached runtime save");
+    }
     csb_v1_runtime_init(&loaded, NULL);
-    loaded.dungeon_handle = &dungeon; /* Raw Dungeon stays boot-owned. */
     loaded.csbwin_gameblock2_summary_valid = 1;
     loaded.csbwin_object_in_hand = (unsigned short)(5u << 10);
     CHECK(csb_v1_runtime_load_game_from_path(&loaded, kSavePath) == 0,
           "C011 native runtime save reloads through the existing handoff");
+    /* Attach the borrowed fixture only after the detached image is loaded.
+     * No ownership is transferred to the runtime. */
+    loaded.dungeon_handle = &dungeon;
     CHECK(loaded.party_state_valid &&
               loaded.party_state.LeaderHandThing == 0xffffu &&
               loaded.csbwin_object_in_hand == 0xffffu &&

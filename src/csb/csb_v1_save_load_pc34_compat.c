@@ -531,8 +531,8 @@ int csb_v1_save_game(const char *path,
 {
     FILE *f;
     const uint8_t *buf = (const uint8_t *)state;
-    size_t written;
-    const char *backup_path;
+    char temporary_path[1024];
+    int write_ok, path_length;
 
     if (!path || !state || state_size <= 0) return -1;
 
@@ -549,36 +549,32 @@ int csb_v1_save_game(const char *path,
     }
     ensure_save_dir();
 
-    /* Create backup of existing save */
-    backup_path = csb_v1_save_get_backup_path(path);
-    if (backup_path) {
-        FILE *bf = fopen(path, "rb");
-        if (bf) {
-            fclose(bf);
-            csb_v1_save_backup(path);
-        }
+    /* F0433 publishes a complete save. Write beside the destination first;
+     * a failed flush or backup must leave the active save untouched. */
+    path_length = snprintf(temporary_path, sizeof(temporary_path),
+                           "%s.firestaff-writing", path);
+    if (path_length < 0 || path_length >= (int)sizeof(temporary_path)) {
+        return CSB_V1_SAVE_ERR_CANT_CREATE;
     }
-
-    f = fopen(path, "wb");
+    f = fopen(temporary_path, "wb");
     if (!f) return CSB_V1_SAVE_ERR_CANT_CREATE;
-
-    /* Write save header first (512 bytes) */
-    if (header) {
-        written = fwrite(header, 1, sizeof(CSB_V1_SaveHeader), f);
-        if (written != sizeof(CSB_V1_SaveHeader)) {
-            fclose(f);
-            return CSB_V1_SAVE_ERR_UNREADABLE;
-        }
-    }
-
-    /* Write game state */
-    written = fwrite(buf, 1, (size_t)state_size, f);
-    fclose(f);
-
-    if ((int)written != state_size) {
+    write_ok = !header || fwrite(header, 1, sizeof(*header), f) == sizeof(*header);
+    if (write_ok) write_ok = fwrite(buf, 1, (size_t)state_size, f) == (size_t)state_size;
+    if (fclose(f) != 0) write_ok = 0;
+    if (!write_ok) {
+        remove(temporary_path);
         return CSB_V1_SAVE_ERR_UNREADABLE;
     }
-
+    if (FSP_PathExists(path) &&
+        (!FSP_FileExists(path) || !csb_v1_save_get_backup_path(path) ||
+         csb_v1_save_backup(path) != 0)) {
+        remove(temporary_path);
+        return CSB_V1_SAVE_ERR_UNREADABLE;
+    }
+    if (!FSP_ReplaceFile(temporary_path, path)) {
+        remove(temporary_path);
+        return CSB_V1_SAVE_ERR_CANT_CREATE;
+    }
     return CSB_V1_SAVE_OK;
 }
 

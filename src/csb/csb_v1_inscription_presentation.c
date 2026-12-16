@@ -311,6 +311,40 @@ int csb_v1_fmtowns_f0281_rename_origin(
     return *out_x >= 0 && *out_x < 224 && *out_y >= 0 && *out_y < 136;
 }
 
+int csb_v1_fmtowns_f0281_rename_command_at_point(
+    const uint8_t *layout, size_t size, int x, int y)
+{
+    CSB_V1_LayoutRecordView dimensions, panel;
+    int left, top, i;
+    /* COMMAND.C G2045 uses C577/C579/C581 and C583..C613.
+     * Their type-9 parents carry the actual button sizes. */
+    if (!layout_record(layout, size, 0, 100, &dimensions) ||
+        dimensions.type != 9 || dimensions.parent != 4 ||
+        dimensions.data1 <= 0 || dimensions.data2 <= 0 ||
+        !layout_record(layout, size, 0, 101, &panel) ||
+        panel.type != 0 || panel.parent != 100) return 0;
+    left = panel.data1 - ((dimensions.data1 + 1) >> 1);
+    top = panel.data2 - ((dimensions.data2 + 1) >> 1);
+    for (i = 0; i < 34; ++i) {
+        CSB_V1_LayoutRecordView zone, parent;
+        int zone_id = i == 0 ? 577 : i == 1 ? 579 : i == 2 ? 581 : 580 + i;
+        int parent_id = i == 0 ? 576 : i == 1 ? 578 : i == 2 ? 580 : 582;
+        int bx, by;
+        if (!layout_record(layout, size, 0, (uint16_t)zone_id, &zone) ||
+            zone.type != 1 || zone.parent != parent_id ||
+            !layout_record(layout, size, 0, (uint16_t)parent_id, &parent) ||
+            parent.type != 9 || parent.parent != 101 ||
+            parent.data1 <= 0 || parent.data2 <= 0) return 0;
+        bx = left + zone.data1;
+        by = top + zone.data2;
+        if (bx < 0 || by < 0 || bx + parent.data1 > 224 ||
+            by + parent.data2 > 136) return 0;
+        if (x >= bx && x < bx + parent.data1 &&
+            y >= by && y < by + parent.data2) return 165 + i;
+    }
+    return 0;
+}
+
 static int f31_slot_rectangles(
     const uint8_t *layout, size_t size, int be,
     int first, int count, CSB_V1_F31InventorySlotRectangle *out_rectangles)
@@ -338,6 +372,73 @@ int csb_v1_media720_f0635_f31_inventory_rectangles(
     CSB_V1_F31InventorySlotRectangle out_rectangles[30])
 {
     return f31_slot_rectangles(layout, size, be, 507, 30, out_rectangles);
+}
+
+int csb_v1_media720_f0635_f31_face_rectangles(
+    const uint8_t *layout, size_t size, int be,
+    CSB_V1_F31InventorySlotRectangle out_rectangles[2])
+{
+    return f31_slot_rectangles(layout, size, be, 545, 2, out_rectangles);
+}
+
+int csb_v1_fmtowns_f0346_candidate_rectangles(
+    const uint8_t *layout, size_t size,
+    CSB_V1_F31InventorySlotRectangle out_rectangles[3])
+{
+    CSB_V1_LayoutRecordView dimensions, panel;
+    static const int zones[3] = { 570, 571, 573 };
+    static const int parents[3] = { 569, 569, 572 };
+    int i, left, top;
+    /* C101 is anchored at its center using C100's dimensions. Each
+     * type-1 button is positioned in its type-9 parent's box. */
+    if (!out_rectangles ||
+        !layout_record(layout, size, 0, 100, &dimensions) ||
+        dimensions.type != 9 || dimensions.parent != 4 ||
+        !layout_record(layout, size, 0, 101, &panel) ||
+        panel.type != 0 || panel.parent != 100 ||
+        dimensions.data1 <= 0 || dimensions.data2 <= 0) return 0;
+    left = panel.data1 - ((dimensions.data1 + 1) >> 1);
+    top = panel.data2 - ((dimensions.data2 + 1) >> 1);
+    for (i = 0; i < 3; ++i) {
+        CSB_V1_LayoutRecordView zone, parent;
+        int x, y;
+        if (!layout_record(layout, size, 0, (uint16_t)zones[i], &zone) ||
+            zone.type != 1 || zone.parent != parents[i] ||
+            !layout_record(layout, size, 0, (uint16_t)parents[i], &parent) ||
+            parent.type != 9 || parent.parent != 101 ||
+            parent.data1 <= 0 || parent.data2 <= 0) return 0;
+        x = left + zone.data1;
+        y = top + zone.data2;
+        if (x < 0 || y < 0 || x + parent.data1 > 224 ||
+            y + parent.data2 > 136) return 0;
+        out_rectangles[i].x = x;
+        out_rectangles[i].y = y;
+        out_rectangles[i].width = parent.data1;
+        out_rectangles[i].height = parent.data2;
+    }
+    return 1;
+}
+
+int csb_v1_fmtowns_inventory_button_command(
+    const uint8_t *layout, size_t size, int x, int y)
+{
+    static const int zones[4] = { 562, 564, 566, 568 };
+    static const int commands[4] = { 140, 145, 11, 141 };
+    int i;
+    /* COMMAND.C G0449 resolves these type-1 children of type-9
+     * dimensions in C003 viewport space. */
+    for (i = 0; i < 4; ++i) {
+        CSB_V1_LayoutRecordView zone, parent;
+        if (!layout_record(layout, size, 0, (uint16_t)zones[i], &zone) ||
+            zone.type != 1 || zone.parent != zones[i] - 1 ||
+            !layout_record(layout, size, 0, zone.parent, &parent) ||
+            parent.type != 9 || parent.parent != 4 ||
+            parent.data1 <= 0 || parent.data2 <= 0) return 0;
+        if (x >= zone.data1 && x < zone.data1 + parent.data1 &&
+            y >= zone.data2 && y < zone.data2 + parent.data2)
+            return commands[i];
+    }
+    return 0;
 }
 
 int csb_v1_media720_f0635_f31_chest_rectangles(
@@ -701,21 +802,21 @@ int csb_v1_fmtowns_fountain_receipt_contains(
         y >= r->y && y < r->y + r->height;
 }
 
-int csb_v1_media720_f0638_f31_front_pile_contains(
-    const uint8_t *layout, size_t size, int x, int y)
+int csb_v1_media720_f0638_front_pile_contains(
+    const uint8_t *layout, size_t size, int big_endian, int x, int y)
 {
     CSB_V1_LayoutRecordView zone[2], dimensions, viewport;
     int i, hit = 0;
-    if (!layout_record(layout, size, 0, 4, &viewport) || viewport.type != 1)
+    if (!layout_record(layout, size, big_endian, 4, &viewport) || viewport.type != 1)
         return -1;
     /* ReDMCSB DEFS.H MEDIA720 M642=740. F0638 obtains the size
      * from the type-9 parent; F0635 anchors C740 bottom-right and
      * C741 bottom-left within C004. Reject a different layout graph. */
     for (i = 0; i < 2; ++i) {
         int left, top, width, height;
-        if (!layout_record(layout, size, 0, (uint16_t)(740 + i), &zone[i]) ||
+        if (!layout_record(layout, size, big_endian, (uint16_t)(740 + i), &zone[i]) ||
             zone[i].type != (unsigned)(3 + i) ||
-            !layout_record(layout, size, 0, zone[i].parent, &dimensions) ||
+            !layout_record(layout, size, big_endian, zone[i].parent, &dimensions) ||
             dimensions.type != 9 || dimensions.parent != 4 ||
             dimensions.data1 <= 0 || dimensions.data2 <= 0) return -1;
         width = dimensions.data1;
@@ -727,6 +828,12 @@ int csb_v1_media720_f0638_f31_front_pile_contains(
             hit = 1;
     }
     return hit;
+}
+
+int csb_v1_media720_f0638_f31_front_pile_contains(
+    const uint8_t *layout, size_t size, int x, int y)
+{
+    return csb_v1_media720_f0638_front_pile_contains(layout, size, 0, x, y);
 }
 
 int csb_v1_fmtowns_media720_wall_ornament_geometry(

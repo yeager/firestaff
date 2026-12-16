@@ -1,6 +1,21 @@
 #include "csb_v1_fmtowns_anm.h"
 #include <string.h>
 
+void csb_v1_fmtowns_anm_palette_rgb8(
+    const CSB_V1_FmtownsAnmColor palette[CSB_FMTOWNS_ANM_PALETTE_SIZE],
+    uint8_t rgb8[256][3])
+{
+    unsigned i;
+    for (i = 0; i < 256u; ++i) {
+        const CSB_V1_FmtownsAnmColor *c = &palette[i & 15u];
+        /* F8292 stores each component << 2 in G8183. F2261
+         * sends that byte << 2 to EGB, without VGA DAC expansion. */
+        rgb8[i][0] = (uint8_t)(c->r << 4u);
+        rgb8[i][1] = (uint8_t)(c->g << 4u);
+        rgb8[i][2] = (uint8_t)(c->b << 4u);
+    }
+}
+
 static uint16_t rd16be(const uint8_t *p) {
     return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
 }

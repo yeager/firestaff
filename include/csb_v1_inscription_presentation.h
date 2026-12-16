@@ -47,6 +47,10 @@ typedef struct CSB_V1_F31InventorySlotRectangle {
 int csb_v1_fmtowns_f0281_rename_origin(
     const uint8_t *layout, size_t size, int title, int *out_x, int *out_y);
 
+/* F0281/G2045 native rename command at a viewport-relative point. */
+int csb_v1_fmtowns_f0281_rename_command_at_point(
+    const uint8_t *layout, size_t size, int x, int y);
+
 typedef struct CSB_V1_F31JPrintableSubstringReceipt {
     int valid;
     size_t source_begin;
@@ -204,6 +208,20 @@ int csb_v1_media720_f0635_f31_inventory_rectangles(
     const uint8_t *layout, size_t size, int big_endian,
     CSB_V1_F31InventorySlotRectangle out_rectangles[30]);
 
+/* C545/C546 are the native mouth/eye pointer boxes, in viewport coordinates. */
+int csb_v1_media720_f0635_f31_face_rectangles(
+    const uint8_t *layout, size_t size, int big_endian,
+    CSB_V1_F31InventorySlotRectangle out_rectangles[2]);
+
+/* F0346/G0457 native C570/C571/C573 hit boxes in viewport coordinates. */
+int csb_v1_fmtowns_f0346_candidate_rectangles(
+    const uint8_t *layout, size_t size,
+    CSB_V1_F31InventorySlotRectangle out_rectangles[3]);
+
+/* F31 G0449's save/rest/close/music controls, in viewport coordinates. */
+int csb_v1_fmtowns_inventory_button_command(
+    const uint8_t *layout, size_t size, int x, int y);
+
 /* C537..C544 chest children of C106, relative to centered C101/C100. */
 int csb_v1_media720_f0635_f31_chest_rectangles(
     const uint8_t *layout, size_t size, int big_endian,
@@ -229,6 +247,9 @@ int csb_v1_fmtowns_fountain_receipt_contains(
 /* F0377/F0638: return 1 for a front pile zone, 0 outside, -1 if
  * the native F31 C740/C741 layout cannot be resolved. Coordinates are
  * viewport-local, including the inclusive source-zone edges. */
+/* MEDIA720 F0638 C740/C741, including Amiga big-endian C696. */
+int csb_v1_media720_f0638_front_pile_contains(
+    const uint8_t *layout, size_t size, int big_endian, int x, int y);
 int csb_v1_media720_f0638_f31_front_pile_contains(
     const uint8_t *layout, size_t size, int x, int y);
 

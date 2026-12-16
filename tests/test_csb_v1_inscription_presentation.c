@@ -223,6 +223,18 @@ static void test_f31_front_pile_zones(void)
               csb_v1_media720_f0638_f31_front_pile_contains(full, 52, 200, 135) == 0 &&
               csb_v1_media720_f0638_f31_front_pile_contains(full, 52, 112, 114) == 0,
               "F31 F0638 front pile zones use inclusive C740/C741 edges");
+        {
+            unsigned char be[52];
+            size_t j;
+            for (j = 0; j < sizeof(be); j += 2) {
+                be[j] = full[j + 1]; be[j + 1] = full[j];
+            }
+            check(csb_v1_media720_f0638_front_pile_contains(be, sizeof(be), 1, 24, 115) == 1 &&
+                  csb_v1_media720_f0638_front_pile_contains(be, sizeof(be), 1, 199, 135) == 1 &&
+                  csb_v1_media720_f0638_front_pile_contains(be, sizeof(be), 1, 200, 135) == 0 &&
+                  csb_v1_media720_f0638_front_pile_contains(be, sizeof(be), 0, 24, 115) == -1,
+                  "Amiga F0638 reads big-endian C696 and rejects wrong byte order");
+        }
         put16(full + 46, 4);
         check(csb_v1_media720_f0638_f31_front_pile_contains(full, 52, 112, 115) == -1,
               "F31 F0638 rejects invalid pile parent");

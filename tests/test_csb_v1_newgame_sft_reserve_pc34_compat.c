@@ -240,7 +240,7 @@ static void test_new_game_thing_pools(void)
               "source count is published in RAM header");
         if (old_count[i])
             CHECK(memcmp(d.raw_data + d.thing_data_bases[i],
-                         raw + old_base[i] - 600, old_count[i] * size) == 0,
+                         raw + (old_base[i] - 600), old_count[i] * size) == 0,
                   "old Thing records retain their handles and bytes");
         for (int j = old_count[i]; j < d.thing_type_counts[i]; ++j)
             CHECK(get16(d.raw_data, d.thing_data_bases[i] + j * size) == 0xffff,
@@ -260,6 +260,110 @@ static void test_new_game_thing_pools(void)
           "saved expanded pools parse without a second allocation");
     csb_v1_dungeon_free(&reload);
     csb_v1_dungeon_free(&d);
+}
+
+/* Exercise the Firestaff container with a real parsed dungeon, including
+ * legacy v12 and malformed v13 trailers. No original media is written. */
+static void test_native_world_save(void)
+{
+    unsigned char raw[98], *bytes = NULL;
+    CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
+    CSB_V1_RuntimeProfile *p = calloc(1, sizeof(*p)), *snapshot = malloc(sizeof(*p));
+    char path[1024], bad[1024], legacy[1024];
+    const char *dir = getenv("FIRESTAFF_TEST_SCRATCH");
+    FILE *f;
+    long len;
+    int offset, old_level, image_size;
+    unsigned char original;
+    uint32_t version = 12;
+    if (!dir || !dir[0]) dir = ".";
+    if (!d || !p || !snapshot || !dir ||
+        snprintf(path, sizeof(path), "%s/world-%d.fsav", dir, test_pid()) >= (int)sizeof(path) ||
+        snprintf(bad, sizeof(bad), "%s/world-%d-bad.fsav", dir, test_pid()) >= (int)sizeof(bad) ||
+        snprintf(legacy, sizeof(legacy), "%s/world-%d-v12.fsav", dir, test_pid()) >= (int)sizeof(legacy)) {
+        CHECK(0, "world fixture allocation"); free(d); free(p); free(snapshot); return;
+    }
+    fixture(raw);
+    if (csb_v1_dungeon_load_source_bytes(d, raw, sizeof(raw)) != 0 ||
+        csb_v1_dungeon_initialize_new_game_sft_pc34(d) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(d) != 0) {
+        CHECK(0, "world fixture parse"); csb_v1_dungeon_free(d);
+        free(d); free(p); free(snapshot); return;
+    }
+    csb_v1_runtime_init(p, NULL);
+    p->dungeon_handle = d;
+    csb_v1_dungeon_set_current(d);
+    old_level = csb_v1_dungeon_get_current_level();
+    offset = d->level_offsets[0];
+    original = d->raw_data[offset];
+    CHECK(csb_v1_runtime_save_game_to_path(p, path) == 0, "save v13 world");
+    {
+        unsigned char invalid_raw[128] = {0};
+        CSB_V1_DungeonData invalid = {0};
+        invalid.raw_data = invalid_raw;
+        invalid.raw_size = sizeof(invalid_raw);
+        invalid.square_bytes = 1;
+        p->dungeon_handle = &invalid;
+        CHECK(csb_v1_runtime_save_game_to_path(p, path) != 0,
+              "reject an unreadable dungeon before replacing an existing save");
+        p->dungeon_handle = d;
+    }
+    d->raw_data[offset] ^= 1;
+    CHECK(csb_v1_runtime_load_game_from_path(p, path) == 0 &&
+          p->dungeon_handle == d && csb_v1_dungeon_get_current() == d &&
+          d->raw_data[offset] == original &&
+          d->thing_type_counts[15] == 50 && d->new_game_sft_reserved == 2,
+          "restore world and C15 without changing owner address or expanding again");
+    csb_v1_runtime_init(snapshot, NULL);
+    CHECK(csb_v1_runtime_load_game_from_path(snapshot, path) == 0 &&
+          snapshot->dungeon_handle && snapshot->dungeon_handle != d &&
+          snapshot->dungeon_handle->raw_data != d->raw_data &&
+          snapshot->dungeon_handle->raw_data[offset] == original &&
+          csb_v1_dungeon_get_current() == d &&
+          csb_v1_dungeon_get_current_level() == old_level,
+          "detached restore owns an independent dungeon and preserves singleton");
+    csb_v1_runtime_cleanup(snapshot);
+    f = fopen(path, "rb");
+    if (!f) { CHECK(0, "read saved world"); goto done; }
+    if (fseek(f, 0, SEEK_END) || (len = ftell(f)) < 524 ||
+        fseek(f, 0, SEEK_SET) || !(bytes = malloc((size_t)len)) ||
+        fread(bytes, 1, (size_t)len, f) != (size_t)len) {
+        CHECK(0, "read complete world"); fclose(f); goto done;
+    }
+    fclose(f);
+    memcpy(&image_size, bytes + 512 + 8, 4);
+    CHECK(image_size > 0 && image_size < len - 524, "world trailer follows runtime image");
+    if (image_size <= 0 || image_size >= len - 524) goto done;
+    d->raw_data[offset] ^= 1;
+    *snapshot = *p;
+    bytes[len - 1] ^= 1;
+    f = fopen(bad, "wb");
+    if (f) { fwrite(bytes, 1, (size_t)len, f); fclose(f); }
+    CHECK(f && csb_v1_runtime_load_game_from_path(p, bad) != 0 &&
+          !memcmp(snapshot, p, sizeof(*p)) && d->raw_data[offset] != original &&
+          csb_v1_dungeon_get_current() == d &&
+          csb_v1_dungeon_get_current_level() == old_level,
+          "reject corrupt checksum without changing live owner or state");
+    CHECK(!csb_v1_runtime_can_load_resume_path(bad), "reject corrupt resume");
+    bytes[len - 1] ^= 1;
+    f = fopen(bad, "wb");
+    if (f) { fwrite(bytes, 1, (size_t)len - 1, f); fclose(f); }
+    CHECK(f && csb_v1_runtime_load_game_from_path(p, bad) != 0 &&
+          !memcmp(snapshot, p, sizeof(*p)) && d->raw_data[offset] != original,
+          "reject truncated world without changing live state");
+    CHECK(!csb_v1_runtime_can_load_resume_path(bad), "reject truncated resume");
+    memcpy(bytes + 512 + 4, &version, 4);
+    f = fopen(legacy, "wb");
+    if (f) { fwrite(bytes, 1, 512u + (size_t)image_size, f); fclose(f); }
+    CHECK(f && csb_v1_runtime_can_load_resume_path(legacy) &&
+          csb_v1_runtime_load_game_from_path(p, legacy) == 0 &&
+          p->dungeon_handle == d && d->raw_data[offset] != original,
+          "legacy v12 loads with its existing world unchanged");
+done:
+    free(bytes);
+    csb_v1_runtime_cleanup(p);
+    free(p); free(snapshot);
+    remove(path); remove(bad); remove(legacy);
 }
 
 int main(void)
@@ -344,6 +448,7 @@ int main(void)
     csb_v1_dungeon_free(&d);
     CHECK(initialize(NULL) < 0, "reject null dungeon");
     bonus_replacement();
+    test_native_world_save();
     test_new_game_thing_pools();
     printf("CSB newgame reserve: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

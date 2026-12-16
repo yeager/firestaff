@@ -48,6 +48,50 @@
 #include <unistd.h>
 #endif
 
+#include "memory_dungeon_dat_pc34_compat.h"
+
+/* Find a real linked sensor for a deliberately stale candidate receipt.
+ * Retail CSB has no C127 mirrors, so this fixture only tests dispatch and
+ * rejection, using the original C040 graphics and native sensor chain. */
+static int f31_find_sensor_pose(M11_GameViewState *view)
+{
+    if (!view || !view->world.dungeon || !view->world.things) return 0;
+    for (int m = 0; m < view->world.dungeon->header.mapCount; ++m) {
+        const struct DungeonMapDesc_Compat *map = &view->world.dungeon->maps[m];
+        for (int x = 0; x < (int)map->width; ++x)
+            for (int y = 0; y < (int)map->height; ++y) {
+                unsigned short thing = F0511_DUNGEON_GetSquareFirstThing_Compat(
+                    view->world.dungeon, view->world.things, m, x, y);
+                for (int guard = 0; guard < 64 && thing != THING_NONE &&
+                     thing != THING_ENDOFLIST; ++guard) {
+                    if (THING_GET_TYPE(thing) == THING_TYPE_SENSOR) {
+                        static const int dx[4] = {0, 1, 0, -1};
+                        static const int dy[4] = {-1, 0, 1, 0};
+                        int dir = (THING_GET_CELL(thing) + 2) & 3;
+                        int px = x - dx[dir], py = y - dy[dir];
+                        if (px >= 0 && py >= 0 && px < (int)map->width &&
+                            py < (int)map->height) {
+                            view->world.party.mapIndex = m;
+                            view->world.party.mapX = px;
+                            view->world.party.mapY = py;
+                            view->world.party.direction = dir;
+                            return 1;
+                        }
+                    }
+                    int type = THING_GET_TYPE(thing), index = THING_GET_INDEX(thing);
+                    if (type >= DUNGEON_THING_TYPE_COUNT || index < 0 ||
+                        index >= view->world.things->thingCounts[type] ||
+                        !view->world.things->rawThingData[type] ||
+                        s_thingDataByteCount[type] < 2) break;
+                    const unsigned char *raw = view->world.things->rawThingData[type] +
+                        index * s_thingDataByteCount[type];
+                    thing = (unsigned short)(raw[0] | ((unsigned short)raw[1] << 8));
+                }
+            }
+    }
+    return 0;
+}
+
 /* Source-pixel tests compare four-bit art indices. The production F31
  * presenter may add the host UI palette bank in bit 4; the dark-palette
  * regression below separately checks that bank and its RGB values. */
@@ -258,6 +302,25 @@ static void check_f31_inventory_slots(M11_GameViewState *view)
     if (thing == THING_NONE || icon < 0 || !graphics) {
         free(graphics);
         return;
+    }
+    {
+        int vx, vy;
+        csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+        for (int slot = 0; slot < 38; ++slot) {
+            int left = vx + profile->fmtowns_inventory_rectangle_x[slot];
+            int top = vy + profile->fmtowns_inventory_rectangle_y[slot];
+            int width = profile->fmtowns_inventory_rectangle_width[slot];
+            int height = profile->fmtowns_inventory_rectangle_height[slot];
+            int found = -1;
+            CHECK(csb_v1_boot_fmtowns_inventory_slot_at_screen_point_pc34(
+                      profile, slot >= 30, left, top, &found) && found == slot,
+                  "F31 inventory top-left uses the displayed viewport origin");
+            found = -1;
+            CHECK(csb_v1_boot_fmtowns_inventory_slot_at_screen_point_pc34(
+                      profile, slot >= 30, left + width - 1, top + height - 1,
+                      &found) && found == slot,
+                  "F31 inventory bottom-right matches the displayed slot");
+        }
     }
     for (int i = 0; i < 3; ++i) saved_slots[i] = champ->Slots[i];
     saved_wounds = champ->Wounds;
@@ -5141,15 +5204,38 @@ int main(void)
                           M11_GAME_INPUT_REDRAW && view.inventoryPanelActive,
                       "F31 C187 opens inventory before C070 mouth command");
             }
+            {
+                const int japanese = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+                const int music_before = M11_GameView_GetMusicEnabled(&view);
+                const int music_y = (japanese ? 31 : 33) + 3;
+                CHECK(M11_GameView_HandlePointerButton(
+                          &view, 168, music_y, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                          M11_GAME_INPUT_REDRAW &&
+                          M11_GameView_GetMusicEnabled(&view) != music_before,
+                      "F31 C568 native music top-left toggles music");
+                (void)M11_GameView_SetMusicEnabled(&view, music_before);
+            }
             CHECK(M11_GameView_SetActingChampion(&view, runtime->leader_index),
                   "F31 inventory selects the real source leader for C070");
             check_f31_inventory_values(&view);
+            {
+                const int eye_y = (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 31 : 33) + 13;
+                CHECK(M11_GameView_HandlePointerButton(
+                          &view, 12, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                          M11_GAME_INPUT_REDRAW && view.v1EyePressActive &&
+                          view.v1ChampionStatsPanelActive,
+                      "F31 C546 native top-left opens champion statistics");
+                (void)M11_GameView_HandlePointerButtonRelease(
+                    &view, 12, eye_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(!view.v1EyePressActive && view.inventoryPanelActive,
+                      "F31 C546 release restores the inventory");
+            }
             leader->Load = (uint16_t)(leader->Load + object_weight);
             runtime->party_state.LeaderHandThing = food_thing;
             expected_food += food_amounts[icon - 168];
             if (expected_food > 2048) expected_food = 2048;
             CHECK(M11_GameView_HandlePointerButton(
-                      &view, 64, 54, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                      &view, 56, (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 31 : 33) + 13, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                       M11_GAME_INPUT_REDRAW && view.v1FoodCommandPending &&
                       view.v1FoodCsbSourceMode &&
                       view.v1FoodAwaitingPresentation &&
@@ -5252,10 +5338,120 @@ int main(void)
                 int nx = 0, ny = 0, tx = 0, ty = 0, ox = 0, oy = 0;
                 int glyph_matches = 0, glyph_errors = 0;
                 int panel_pixels = 0, panel_errors = 0;
+                {
+                    const int japanese = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+                    CSB_V1_F31InventorySlotRectangle boxes[3] = {0};
+                    int vx = 0, vy = 0;
+                    const int prior_ordinal = view.candidateMirrorOrdinal;
+                    const uint16_t prior_hand = runtime->party_state.LeaderHandThing;
+                    CHECK(csb_v1_fmtowns_f0346_candidate_rectangles(
+                              profile->fmtowns_layout696_bytes,
+                              profile->fmtowns_layout696_size, boxes) &&
+                              boxes[0].x == 104 && boxes[0].y == 53 &&
+                              boxes[1].x == (japanese ? 104 : 163) &&
+                              boxes[1].y == (japanese ? 81 : 53) &&
+                              boxes[2].x == 104 && boxes[2].y == (japanese ? 109 : 113),
+                          "F31 C696 resolves the edition-specific C040 buttons");
+                    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+                    {
+                        const int old_map = view.world.party.mapIndex;
+                        const int old_x = view.world.party.mapX, old_y = view.world.party.mapY;
+                        const int old_dir = view.world.party.direction;
+                        const int old_level = runtime->current_level;
+                        const int old_rx = runtime->party_x, old_ry = runtime->party_y;
+                        const int old_rd = runtime->party_dir;
+                        const int old_px = runtime->party_state.PartyMapX;
+                        const int old_py = runtime->party_state.PartyMapY;
+                        const int old_pd = runtime->party_state.PartyDirection;
+                        char expected[sizeof(view.lastOutcome)];
+                        runtime->party_state.LeaderHandThing = THING_NONE;
+                        view.candidateMirrorOrdinal = 0;
+                        CHECK(f31_find_sensor_pose(&view), "F31 has a linked native sensor");
+                        runtime->current_level = view.world.party.mapIndex;
+                        runtime->party_x = runtime->party_state.PartyMapX = view.world.party.mapX;
+                        runtime->party_y = runtime->party_state.PartyMapY = view.world.party.mapY;
+                        runtime->party_dir = runtime->party_state.PartyDirection = view.world.party.direction;
+                        for (int i = 0; i <= 2; i += 2) {
+                            view.lastOutcome[0] = 0;
+                            int rejected = i == 0 ? !M11_GameView_ConfirmMirrorCandidate(&view, 0)
+                                                  : !M11_GameView_CancelMirrorCandidate(&view);
+                            snprintf(expected, sizeof(expected), "%s", view.lastOutcome);
+                            view.lastOutcome[0] = 0;
+                            M11_GameInputResult result = M11_GameView_HandlePointerButton(
+                                &view, vx + boxes[i].x, vy + boxes[i].y,
+                                DM1_V1_MOUSE_MASK_LEFT_PC34);
+                            CHECK(rejected && expected[0] &&
+                                      result == M11_GAME_INPUT_IGNORED &&
+                                      strcmp(view.lastOutcome, expected) == 0 &&
+                                      view.candidateMirrorPanelActive,
+                                  "F31 C570/C573 dispatch to source handlers and reject stale receipt");
+                        }
+                        view.world.party.mapIndex = old_map;
+                        view.world.party.mapX = old_x; view.world.party.mapY = old_y;
+                        view.world.party.direction = old_dir;
+                        runtime->current_level = old_level;
+                        runtime->party_x = old_rx; runtime->party_y = old_ry; runtime->party_dir = old_rd;
+                        runtime->party_state.PartyMapX = old_px; runtime->party_state.PartyMapY = old_py;
+                        runtime->party_state.PartyDirection = old_pd;
+                    }
+                    /* F0280 appends the candidate after all existing party
+                     * members. A saved campaign can contain several members.
+                     * C161 accepts only the last, provisional party slot. */
+                    const int saved_candidate_index = view.candidateMirrorPartyIndex;
+                    const int candidate_index = view.world.party.championCount - 1;
+                    struct ChampionState_Compat saved_candidate;
+                    CHECK(candidate_index >= 0 && candidate_index < CHAMPION_MAX_PARTY,
+                          "F31 C571 fixture has a last party slot");
+                    if (candidate_index >= 0 && candidate_index < CHAMPION_MAX_PARTY)
+                        saved_candidate = view.world.party.champions[candidate_index];
+                    view.candidateMirrorPartyIndex = candidate_index;
+                    view.candidateMirrorOrdinal = candidate_index;
+                    CHECK(M11_GameView_HandlePointerButton(
+                              &view, vx + boxes[1].x, vy + boxes[1].y, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                              M11_GAME_INPUT_REDRAW && view.candidateMirrorRenameActive,
+                          "F31 C571 native top-left starts reincarnation rename");
+                    view.candidateMirrorRenameActive = 0;
+                    if (candidate_index >= 0 && candidate_index < CHAMPION_MAX_PARTY)
+                        view.world.party.champions[candidate_index] = saved_candidate;
+                    view.candidateMirrorPartyIndex = saved_candidate_index;
+                    view.candidateMirrorOrdinal = prior_ordinal;
+                    runtime->party_state.LeaderHandThing = prior_hand;
+                }
                 dm1_v1_resurrection_rename_ui_gate_init_pc34(
                     &view.candidateMirrorRename,
                     DM1_V1_RESURRECTION_RENAME_UI_COMMAND_REINCARNATE_PC34_COMPAT);
                 view.candidateMirrorRenameActive = 1;
+                {
+                    const int japanese = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+                    const int viewport_y = japanese ? 31 : 33;
+                    int vx = 0, vy = 0;
+                    int matched = 0;
+                    for (int i = 0; i < 31; ++i) {
+                        const int row = i < 11 ? 0 : i < 21 ? 1 : 2;
+                        const int col = i - (row == 0 ? 0 : row == 1 ? 11 : 21);
+                        const int bx = 107 + 10 * col;
+                        const int by = 83 + 10 * row;
+                        if (csb_v1_fmtowns_f0281_rename_command_at_point(
+                                profile->fmtowns_layout696_bytes,
+                                profile->fmtowns_layout696_size, bx, by) == 168 + i)
+                            ++matched;
+                    }
+                    CHECK(matched == 31, "F31 C696 resolves all native rename keys");
+                    CHECK(M11_GameView_HandlePointerButton(
+                              &view, 107, viewport_y + 83, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                              M11_GAME_INPUT_REDRAW &&
+                              strcmp(view.candidateMirrorRename.name, "A") == 0,
+                          "F31 C583 native A button accepts its top-left pixel");
+                    CHECK(M11_GameView_HandlePointerButton(
+                              &view, 207, viewport_y + 93, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                              M11_GAME_INPUT_REDRAW &&
+                              view.candidateMirrorRename.fieldMode ==
+                                  DM1_V1_RESURRECTION_RENAME_UI_FIELD_TITLE_PC34_COMPAT,
+                          "F31 C581 native title button switches fields");
+                    dm1_v1_resurrection_rename_ui_gate_init_pc34(
+                        &view.candidateMirrorRename,
+                        DM1_V1_RESURRECTION_RENAME_UI_COMMAND_REINCARNATE_PC34_COMPAT);
+                }
                 CHECK(M11_GameView_ApplyMirrorCandidateRenameAscii(&view, 'T') &&
                           M11_GameView_ApplyMirrorCandidateRenameAscii(&view, 'E') &&
                           M11_GameView_ApplyMirrorCandidateRenameAscii(&view, '\r') &&

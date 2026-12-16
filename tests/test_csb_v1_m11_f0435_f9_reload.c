@@ -4,6 +4,7 @@
  * that M11 will not present it as an original save. */
 
 #include "csb_v1_boot.h"
+#include "asset_find_by_hash.h"
 #include "csb_v1_save_load_pc34_compat.h"
 #include "m11_game_view.h"
 
@@ -77,28 +78,18 @@ static int corrupt_header_byte(const char *path)
 
 static int copy_file(const char *source_path, const char *destination_path)
 {
-    unsigned char buffer[4096];
-    FILE *source = NULL;
-    FILE *destination = NULL;
-    size_t count;
-    int ok = 1;
-
+    unsigned char *bytes = NULL;
+    size_t size = 0u;
+    FILE *destination;
+    int ok;
     if (!source_path || !destination_path ||
-        !(source = fopen(source_path, "rb")) ||
-        !(destination = fopen(destination_path, "wb"))) {
-        if (source) fclose(source);
+        !asset_read_path_alloc(source_path, &bytes, &size) || !bytes)
         return 0;
-    }
-    while ((count = fread(buffer, 1u, sizeof(buffer), source)) != 0u) {
-        if (fwrite(buffer, 1u, count, destination) != count) {
-            ok = 0;
-            break;
-        }
-    }
-    if (ferror(source) || fclose(destination) != 0) {
-        ok = 0;
-    }
-    fclose(source);
+    destination = fopen(destination_path, "wb");
+    if (!destination) { free(bytes); return 0; }
+    ok = fwrite(bytes, 1u, size, destination) == size;
+    free(bytes);
+    if (fclose(destination) != 0) ok = 0;
     return ok;
 }
 
@@ -166,8 +157,20 @@ int main(void)
           "M11 opens the hash-verified CSB boot session");
     CHECK(setenv("FIRESTAFF_QUICKSAVE_PATH", save_path, 1) == 0,
           "focused F9 path is explicit");
-    CHECK(!M11_GameView_QuickLoad(&view),
-          "M11 F9 rejects a Firestaff-private runtime fixture");
+    {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)view.csbBootProfile;
+        uint32_t time_before = profile ? profile->runtime.game_time : 0u;
+        int x_before = profile ? profile->runtime.party_x : 0;
+        CSB_V1_DungeonData *dungeon_before =
+            profile ? profile->runtime.dungeon_handle : NULL;
+        CHECK(!M11_GameView_QuickLoad(&view),
+              "M11 F9 rejects a Firestaff-private runtime fixture");
+        CHECK(profile && profile->runtime.game_time == time_before &&
+                  profile->runtime.party_x == x_before &&
+                  profile->runtime.dungeon_handle == dungeon_before,
+              "Rejected private FSAV cannot publish a different runtime");
+    }
     CHECK(!view.csbOriginalSaveRuntimeReceiptRequired &&
               !view.csbOriginalSaveRuntimeReceipt.valid,
           "rejected fixture cannot bind an F0435 provenance receipt");
@@ -201,6 +204,18 @@ int main(void)
                           (const CSB_V1_BootProfile *)view.csbBootProfile,
                           &view.csbOriginalSaveRuntimeReceipt),
                   "F0435 receipt hashes the recovered original save, not damaged bytes");
+            if (view.world.dungeon && view.world.dungeon->maps) {
+                unsigned char original_offset =
+                    view.world.dungeon->maps[0].offsetMapX;
+                view.world.dungeon->maps[0].offsetMapX ^= 0x7fu;
+                CHECK(setenv("FIRESTAFF_QUICKSAVE_PATH", recovery_path, 1) == 0 &&
+                          M11_GameView_QuickLoad(&view) &&
+                          view.world.dungeon && view.world.dungeon->maps &&
+                          view.world.dungeon->maps[0].offsetMapX == original_offset,
+                      "F0435 reload replaces the stale M11 dungeon query snapshot");
+            } else {
+                CHECK(0, "F0435 direct resume binds a dungeon query snapshot");
+            }
             CHECK(setenv("FIRESTAFF_QUICKSAVE_PATH", recovery_path, 1) == 0 &&
                       M11_GameView_QuickSave(&view) &&
                       view.csbOriginalSaveRuntimeReceiptRequired &&

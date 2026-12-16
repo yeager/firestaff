@@ -29,5 +29,30 @@ int main(void)
     assert(csb_v1_atari_f0115_click_bounds_contains(bounds, 0, 83, 94));
     csb_v1_atari_f0115_click_bounds_clear(bounds);
     assert(!csb_v1_atari_f0115_click_bounds_contains(bounds, 0, 12, 18));
+    /* F0375: inclusive source boundaries, both sides of the divider.
+     * A door-facing square narrows the ordinary 32..191 throw box. */
+    assert(csb_v1_atari_f0375_throw_contains(32, 14, 0));
+    assert(csb_v1_atari_f0375_throw_contains(191, 69, 0));
+    assert(!csb_v1_atari_f0375_throw_contains(31, 14, 0));
+    assert(!csb_v1_atari_f0375_throw_contains(192, 69, 0));
+    assert(!csb_v1_atari_f0375_throw_contains(64, 13, 1));
+    assert(!csb_v1_atari_f0375_throw_contains(163, 70, 1));
+    assert(csb_v1_atari_f0375_throw_contains(64, 14, 1));
+    assert(csb_v1_atari_f0375_throw_contains(163, 69, 1));
+    assert(!csb_v1_atari_f0375_throw_contains(63, 30, 1));
+    assert(!csb_v1_atari_f0375_throw_contains(164, 30, 1));
+    assert(csb_v1_atari_f0375_throw_contains(63, 30, 0));
+    assert(csb_v1_atari_f0375_throw_contains(164, 30, 0));
+    /* F0172: a closed fake wall is C00, an open one is corridor.
+     * F0377 never calls F0375 for either physical or closed fake walls. */
+    assert(csb_v1_atari_f0377_front_is_wall(-1));
+    for (int flags = 0; flags < 32; ++flags) {
+        assert(csb_v1_atari_f0377_front_is_wall(flags));
+        assert(csb_v1_atari_f0377_front_is_wall((6 << 5) | flags) ==
+               ((flags & 4) == 0));
+        for (int type = 1; type < 6; ++type)
+            assert(!csb_v1_atari_f0377_front_is_wall((type << 5) | flags));
+        assert(!csb_v1_atari_f0377_front_is_wall((7 << 5) | flags));
+    }
     return 0;
 }

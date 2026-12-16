@@ -1305,8 +1305,7 @@ static int  g_save_dir_init = 0;
 static int csb_v1_runtime_first_living_champion(
     const CSB_V1_PartyState *party);
 
-#define CSB_V1_RUNTIME_SAVE_MAGIC   0x46534352u /* FSCR */
-#define CSB_V1_RUNTIME_SAVE_VERSION 12u
+#define CSB_V1_RUNTIME_SAVE_VERSION 13u
 
 typedef struct {
     int valid;
@@ -2131,7 +2130,8 @@ static int csb_v1_runtime_apply_save_image(
            image->byte_size == CSB_V1_RUNTIME_SAVE_V10_SIZE) ||
           (image->version == 11u &&
            image->byte_size == CSB_V1_RUNTIME_SAVE_V11_SIZE) ||
-          (image->version == CSB_V1_RUNTIME_SAVE_VERSION &&
+          ((image->version == 12u ||
+            image->version == CSB_V1_RUNTIME_SAVE_VERSION) &&
            image->byte_size == sizeof(*image)))) {
         return -1;
     }
@@ -2308,6 +2308,110 @@ static int csb_v1_runtime_apply_save_image(
     return 0;
 }
 
+/* Firestaff v13 appends the normalized F0433 dungeon image to the runtime
+ * prefix. ReDMCSB LOADSAVE.C F0433/F0435 saves and restores dungeon data with
+ * the party and timeline. Older Firestaff images have no dungeon payload. */
+#define CSB_V1_WORLD_TRAILER_MAGIC 0x57425343u
+#define CSB_V1_WORLD_TRAILER_SIZE 16u
+#define CSB_V1_WORLD_MAX_SIZE (16u * 1024u * 1024u)
+
+static void csb_v1_world_put_u32(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8);
+    p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24);
+}
+
+static uint32_t csb_v1_world_get_u32(const uint8_t *p)
+{
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+/* Read into private ownership. A malformed trailer never changes the live
+ * profile or the singleton dungeon. A zero-sized trailer represents a
+ * detached test/runtime profile with no dungeon. */
+static int csb_v1_runtime_read_world_trailer(
+    const char *path, CSB_V1_DungeonData **out)
+{
+    FILE *f = NULL;
+    uint8_t header[CSB_V1_WORLD_TRAILER_SIZE], *raw = NULL;
+    CSB_V1_DungeonData *d = NULL;
+    uint32_t size, checksum, reserve;
+    int ok = 0;
+    if (!path || !out) return 0;
+    *out = NULL;
+    f = fopen(path, "rb");
+    if (!f || fseek(f, (long)(sizeof(CSB_V1_SaveHeader) +
+                               sizeof(CSB_V1_RuntimeSaveImageV1)), SEEK_SET) ||
+        fread(header, 1, sizeof(header), f) != sizeof(header)) goto done;
+    if (csb_v1_world_get_u32(header) != CSB_V1_WORLD_TRAILER_MAGIC) goto done;
+    size = csb_v1_world_get_u32(header + 4);
+    checksum = csb_v1_world_get_u32(header + 8);
+    reserve = csb_v1_world_get_u32(header + 12);
+    if (size > CSB_V1_WORLD_MAX_SIZE || reserve > 2u || (!size && reserve)) goto done;
+    if (size) {
+        raw = (uint8_t *)malloc(size);
+        d = (CSB_V1_DungeonData *)calloc(1, sizeof(*d));
+        if (!raw || !d || fread(raw, 1, size, f) != size ||
+            (csb_v1_runtime_fnv1a32(raw, size) ^ reserve) != checksum ||
+            csb_v1_dungeon_load_source_bytes(d, raw, (int)size) != 0)
+            goto done;
+        d->new_game_sft_reserved = (int)reserve;
+    } else if (checksum != 0u) goto done;
+    if (fgetc(f) != EOF || ferror(f)) goto done;
+    *out = d; d = NULL; ok = 1;
+done:
+    if (f) fclose(f);
+    if (d) { csb_v1_dungeon_free(d); free(d); }
+    free(raw);
+    return ok;
+}
+
+static int csb_v1_runtime_apply_world_save(
+    CSB_V1_RuntimeProfile *profile, const CSB_V1_RuntimeSaveImageV1 *image,
+    const CSB_V1_SaveHeader *header, const char *path)
+{
+    CSB_V1_DungeonData *candidate = NULL, *old;
+    CSB_V1_RuntimeProfile *staged = NULL;
+    int old_level, result = -1;
+    if (!csb_v1_runtime_read_world_trailer(path, &candidate)) return -1;
+    old = profile->dungeon_handle;
+    if (!candidate && old) return -1;
+    staged = (CSB_V1_RuntimeProfile *)malloc(sizeof(*staged));
+    if (!staged) goto done;
+    *staged = *profile;
+    staged->dungeon_handle = candidate;
+    old_level = csb_v1_dungeon_get_current_level();
+    if (csb_v1_runtime_apply_save_image(staged, image, header) != 0) {
+        csb_v1_dungeon_set_current_level(old_level);
+        goto done;
+    }
+    if (old) {
+        /* Preserve the heap object's address for the dungeon singleton and
+         * all owner references. The parser owns the replacement buffers. */
+        csb_v1_dungeon_free(old);
+        *old = *candidate;
+        free(candidate);
+        candidate = NULL;
+        staged->dungeon_handle = old;
+    } else if (candidate) {
+        staged->dungeon_handle = candidate;
+        if (!csb_v1_dungeon_get_current()) {
+            csb_v1_dungeon_set_current(candidate);
+            csb_v1_dungeon_set_current_level(staged->current_level);
+        }
+        candidate = NULL;
+    }
+    if (csb_v1_dungeon_get_current() != staged->dungeon_handle)
+        csb_v1_dungeon_set_current_level(old_level);
+    *profile = *staged;
+    result = 0;
+done:
+    if (candidate) { csb_v1_dungeon_free(candidate); free(candidate); }
+    free(staged);
+    return result;
+}
+
 int csb_v1_runtime_save_game_to_path(const CSB_V1_RuntimeProfile *profile,
                                      const char *path)
 {
@@ -2334,7 +2438,40 @@ int csb_v1_runtime_save_game_to_path(const CSB_V1_RuntimeProfile *profile,
                                   (uint32_t)profile->total_play_ms) != 0) {
         return -1;
     }
-    return csb_v1_save_game(path, &image, (int)sizeof(image), &header);
+    {
+        const CSB_V1_DungeonData *d = profile->dungeon_handle;
+        size_t size = d ? (size_t)d->raw_size : 0u;
+        size_t total = sizeof(image) + CSB_V1_WORLD_TRAILER_SIZE + size;
+        uint8_t *payload, *trailer;
+        int result;
+        if ((d && (!d->raw_data || d->square_bytes != 1 || d->raw_size <= 0 ||
+                   d->new_game_sft_reserved < 0 || d->new_game_sft_reserved > 2)) ||
+            size > CSB_V1_WORLD_MAX_SIZE || total > 0x7fffffffu) return -1;
+        /* A successful save must be readable by the same dungeon parser used
+         * on resume. Reject detached or damaged raw bodies before opening the
+         * destination, leaving an existing save untouched. */
+        if (d) {
+            CSB_V1_DungeonData parsed;
+            memset(&parsed, 0, sizeof(parsed));
+            if (csb_v1_dungeon_load_source_bytes(&parsed, d->raw_data,
+                                                d->raw_size) != 0) return -1;
+            csb_v1_dungeon_free(&parsed);
+        }
+        payload = (uint8_t *)malloc(total);
+        if (!payload) return -1;
+        memcpy(payload, &image, sizeof(image));
+        trailer = payload + sizeof(image);
+        csb_v1_world_put_u32(trailer, CSB_V1_WORLD_TRAILER_MAGIC);
+        csb_v1_world_put_u32(trailer + 4, (uint32_t)size);
+        csb_v1_world_put_u32(trailer + 8, size ?
+            (csb_v1_runtime_fnv1a32(d->raw_data, size) ^
+             (uint32_t)d->new_game_sft_reserved) : 0u);
+        csb_v1_world_put_u32(trailer + 12, d ? (uint32_t)d->new_game_sft_reserved : 0u);
+        if (size) memcpy(trailer + CSB_V1_WORLD_TRAILER_SIZE, d->raw_data, size);
+        result = csb_v1_save_game(path, payload, (int)total, &header);
+        free(payload);
+        return result;
+    }
 }
 
 int csb_v1_runtime_import_csbgame_roster_from_path(
@@ -2453,6 +2590,8 @@ int csb_v1_runtime_load_game_from_path(CSB_V1_RuntimeProfile *profile,
         }
         return result;
     }
+    if (image.version == CSB_V1_RUNTIME_SAVE_VERSION)
+        return csb_v1_runtime_apply_world_save(profile, &image, &header, path);
     return csb_v1_runtime_apply_save_image(profile, &image, &header);
 }
 
@@ -2481,7 +2620,8 @@ int csb_v1_runtime_can_load_resume_path(const char *path)
     if (csb_v1_load_game(path, &image, (int)sizeof(image), &header) ==
             CSB_V1_LOAD_OK &&
         image.magic == CSB_V1_RUNTIME_SAVE_MAGIC &&
-        image.version == CSB_V1_RUNTIME_SAVE_VERSION &&
+        (image.version == 12u ||
+         image.version == CSB_V1_RUNTIME_SAVE_VERSION) &&
         image.byte_size == sizeof(image) &&
         header.Magic == CSB_V1_SAVE_MAGIC_CSB &&
         header.GameID == image.dungeon_game_id &&
@@ -2493,7 +2633,11 @@ int csb_v1_runtime_can_load_resume_path(const char *path)
         image.party_state.ChampionCount >= 0 &&
         image.party_state.ChampionCount <= CSB_V1_MAX_CHAMPIONS &&
         image.party_dir >= 0 && image.party_dir <= 3) {
-        return 1;
+        CSB_V1_DungeonData *world = NULL;
+        int valid = image.version == 12u ||
+            csb_v1_runtime_read_world_trailer(path, &world);
+        if (world) { csb_v1_dungeon_free(world); free(world); }
+        return valid;
     }
     /* Resume must use the same full F0435 admission as the actual load.
      * A GAMEBLOCK header alone is not enough: its dungeon and party pose may
@@ -3465,6 +3609,55 @@ static void csb_v1_runtime_apply_light_event(
     (void)csb_v1_runtime_add_timeline_event(profile, &next);
 }
 
+/* GROUP.C F0209: the party-map group is resolved before Freeze Life
+ * is checked. Off-party events use their own earlier path. Archenemies
+ * are immune. A queued C29..C41 event is retried in four ticks with
+ * source C.Ticks and a priority derived from the creature's MovementTicks.
+ * Negative direct reaction calls are a separate F0209 entry path. */
+static int csb_v1_runtime_defer_frozen_group_event(
+    CSB_V1_RuntimeProfile *profile,
+    const struct DM1_DispatchRecord_V1 *record,
+    const struct DM1_EventQueue_V1 *source_queue, uint16_t source_index)
+{
+    int thing, guard;
+    if (!profile || !record || !source_queue ||
+        !profile->party_state_valid || !profile->party_state.FreezeLifeTicks ||
+        !profile->dungeon_handle || record->mapIndex != profile->current_level ||
+        record->eventType < DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE ||
+        record->eventType > DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3 ||
+        source_index >= DM1_EVENT_MAX_COUNT) return 0;
+    thing = csb_v1_dungeon_get_first_thing(profile->dungeon_handle,
+        record->mapIndex, record->mapX, record->mapY);
+    for (guard = 0; guard < 128 && thing >= 0 &&
+         thing != 0xfffe && thing != 0xffff; ++guard) {
+        const uint8_t *data;
+        int type, size;
+        data = csb_v1_dungeon_get_thing_record(profile->dungeon_handle,
+            (uint16_t)thing, &type, NULL, &size);
+        if (!data || size < 2) return 0;
+        if (type == 4 && size >= 16) {
+            const struct CreatureBehaviorProfile_Compat *creature =
+                CREATURE_GetProfile_Compat((int)data[4]);
+            struct DM1_Event_V1 next;
+            if (!creature || (creature->attributes & DM1_ATTR_ARCHENEMY)) return 0;
+            memset(&next, 0, sizeof(next));
+            next.map_time = DM1_MAP_TIME_MAKE(record->mapIndex,
+                                               profile->game_time + 4u);
+            next.type = (uint8_t)record->eventType;
+            next.priority = (uint8_t)(255 -
+                csb_v1_runtime_creature_movement_ticks(profile, data[4]));
+            next.b_mapX = (uint8_t)record->mapX;
+            next.b_mapY = (uint8_t)record->mapY;
+            next.c_cell = source_queue->events[source_index].c_cell;
+            (void)dm1v1_event_add(&profile->timeline_queue, &next);
+            return 1;
+        }
+        thing = csb_v1_dungeon_f0159_get_next_thing_pc34(
+            profile->dungeon_handle, (uint16_t)thing);
+    }
+    return 0;
+}
+
 static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_EventQueue_V1 *source_queue,
@@ -3831,6 +4024,15 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile,
      * heap clock at that new boundary so a C005/C006/C65 lifecycle can be
      * serialized and replayed without manufacturing a stale source tick. */
     profile->timeline_queue.gameTick = profile->game_time;
+
+    /* GAMELOOP.C:128-130 decrements PARTY.FreezeLifeTicks after
+     * advancing G0313. Do not age it on a fatal F0320 or a paused tick. */
+    if (profile->party_state_valid) {
+        if (profile->party_state.FreezeLifeTicks)
+            --profile->party_state.FreezeLifeTicks;
+        profile->csbwin_character_tail_freeze_life_timer =
+            profile->party_state.FreezeLifeTicks;
+    }
 
     /* GAMELOOP.C calls F0338 after G0313 advances at each 512-tick
      * boundary, before the F0331 time-effects pass. */
@@ -5564,14 +5766,6 @@ static void csb_v1_runtime_compact_active_group_state_after_kill(
     int map_y,
     int creature_index,
     int creature_count);
-static void csb_v1_runtime_set_active_group_direction_all(
-    CSB_V1_RuntimeProfile *profile,
-    uint16_t group_thing,
-    uint8_t *group_record,
-    int level,
-    int map_x,
-    int map_y,
-    int direction);
 static void csb_v1_runtime_set_active_group_direction_creature(
     CSB_V1_RuntimeProfile *profile,
     uint16_t group_thing,
@@ -7330,10 +7524,11 @@ static int csb_v1_runtime_c7_f0228_directions(
     int direction;
     int secondary;
 
-    if (!profile || !out_primary || !out_secondary ||
-        (source_x == destination_x && source_y == destination_y)) {
+    if (!profile || !out_primary || !out_secondary) {
         return 0;
     }
+    /* ReDMCSB F0228 tests X equality first, including coincident squares.
+     * It draws the secondary direction and returns south when Y is equal. */
     if (source_x == destination_x) {
         *out_primary = source_y > destination_y ? 0 : 2;
         *out_secondary = (int)(csb_v1_runtime_main_random16(profile) & 2u) + 1;
@@ -7713,6 +7908,7 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
     int party_secondary;
     int target_primary;
     int target_secondary;
+    int walk_toward_home = 0;
     int flee_primary;
     int flee_secondary;
     int moved_map_index = record ? record->mapIndex : 0;
@@ -7761,7 +7957,6 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
     movement_ticks = csb_v1_runtime_creature_movement_ticks(
         profile, (int)thing_record[4]);
     if (movement_ticks == 255) movement_ticks = 100;
-    movement_ticks -= movement_ticks >> 2;
     visible_distance = csb_v1_runtime_f0200_visible_party_distance(
         profile, creature_profile, group_thing, creature_count,
         record->mapIndex, record->mapX, record->mapY);
@@ -7821,6 +8016,7 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
                     record->effect > 0 ? 0 : -1, 0);
                 return;
             }
+            walk_toward_home = 1;
             target_x = active_state->home_map_x;
             target_y = active_state->home_map_y;
         } else {
@@ -7843,9 +8039,17 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
         return;
     }
     (void)party_primary;
-    (void)target_secondary;
-    flee_primary = (target_primary + 2) & 3;
-    flee_secondary = (party_secondary + 2) & 3;
+    /* The home branch jumps to T0209084 and walks toward the target.
+     * The other branch reaches T0209094, reversing F0228's primary and
+     * G0363 secondary and shortening the movement interval. */
+    if (walk_toward_home) {
+        flee_primary = target_primary;
+        flee_secondary = target_secondary;
+    } else {
+        flee_primary = (target_primary + 2) & 3;
+        flee_secondary = (target_secondary + 2) & 3;
+        movement_ticks -= movement_ticks >> 2;
+    }
     {
         int ignored_flux_cage = 0;
         if (csb_v1_runtime_c7_direction_is_possible(
@@ -8210,12 +8414,8 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                         profile, group_thing, record->mapIndex,
                         record->mapX, record->mapY,
                         profile->party_x, profile->party_y);
-                    csb_v1_runtime_set_active_group_direction_all(
-                        profile, group_thing, thing_record,
-                        record->mapIndex, record->mapX, record->mapY,
-                        csb_v1_runtime_direction_from_source_to_destination(
-                            record->mapX, record->mapY,
-                            profile->party_x, profile->party_y));
+                    /* GROUP.C T0209054 changes behavior and target only.
+                     * Facing changes on subsequent movement or attack. */
                     csb_v1_runtime_schedule_c37_group_event(
                         profile, record->mapIndex, record->mapX, record->mapY,
                         (int)thing_record[4], 1u);
@@ -8508,18 +8708,32 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                     approach_target_y = active_state->target_map_y;
                     if (approach_target_x == record->mapX &&
                         approach_target_y == record->mapY) {
+                        int party_primary;
+                        int party_secondary;
+                        int wander_direction;
+                        /* F0209 calls F0228 toward the party before reaching
+                         * T0209082, including its shared RNG draw. */
+                        (void)csb_v1_runtime_c7_f0228_directions(
+                            profile, record->mapX, record->mapY,
+                            profile->party_x, profile->party_y,
+                            &party_primary, &party_secondary);
+                        wander_direction =
+                            csb_v1_runtime_main_random2(profile);
+                        /* GROUP.C T0209082 reaches T0209073: the group
+                         * chooses a random facing, then queues C37 again. */
                         flags = (uint16_t)(flags & 0xFFF0u);
                         csb_v1_runtime_write_u16(thing_record + 14, flags);
                         csb_v1_runtime_set_active_group_direction_group(
-                            profile,
-                            group_thing,
-                            thing_record,
-                            record->mapIndex,
-                            record->mapX,
-                            record->mapY,
-                            (int)((flags >> 8) & 0x03u),
+                            profile, group_thing, thing_record,
+                            record->mapIndex, record->mapX, record->mapY,
+                            wander_direction, creature_count, creature_size);
+                        csb_v1_runtime_schedule_c7_f0208_event(
+                            profile, record->mapIndex, record->mapX,
+                            record->mapY, group_thing, thing_record,
                             creature_count,
-                            creature_size);
+                            csb_v1_runtime_c7_c37_delay(profile, movement_ticks),
+                            (uint32_t)record->effect,
+                            record->effect > 0 ? 0 : -1, 0);
                         return;
                     }
                 }
@@ -9587,7 +9801,7 @@ static int csb_v1_runtime_fill_defender_combat_snapshot(
             }
         }
         out->partyShieldDefense += profile->party_state.ShieldDefense;
-        out->partyShieldDefense += (int)champion->ShieldStrength;
+        out->partyShieldDefense += (int)(int16_t)champion->ShieldStrength;
         /* CHAMPION.ActionDefense is a signed source word (DEFS.H).
          * Negative action modifiers must remain negative after decoding. */
         out->partyShieldDefense += (int)(int16_t)champion->ActionDefense;
@@ -12109,44 +12323,6 @@ static void csb_v1_runtime_set_active_group_target(
      * longer visible. */
     state->target_map_x = target_x;
     state->target_map_y = target_y;
-}
-
-static void csb_v1_runtime_set_active_group_direction_all(
-    CSB_V1_RuntimeProfile *profile,
-    uint16_t group_thing,
-    uint8_t *group_record,
-    int level,
-    int map_x,
-    int map_y,
-    int direction)
-{
-    CSB_V1_RuntimeActiveGroupState *state;
-    uint16_t flags;
-
-    if (!profile || !group_record) return;
-    direction &= 3;
-    flags = csb_v1_runtime_read_u16(group_record + 14);
-    flags = (uint16_t)((flags & ~(uint16_t)(0x03u << 8)) |
-                       (uint16_t)(direction << 8));
-    csb_v1_runtime_write_u16(group_record + 14, flags);
-
-    state = csb_v1_runtime_active_group_state_for_thing(profile, group_thing);
-    if (!state) {
-        state = csb_v1_runtime_active_group_state_for(
-            profile,
-            group_thing,
-            level,
-            map_x,
-            map_y,
-            1);
-    }
-    if (!state) return;
-    /* ReDMCSB GROUP.C F0205/F0206 mutate ActiveGroup.Directions as a
-     * 2-bit per-creature field, and F0184 normalizes it back into the GROUP
-     * record when the active group is removed.  This bounded CSB bridge
-     * writes the shared group facing into all four slots while Firestaff's
-     * raw C04 record can still store only the normalized direction. */
-    state->directions = csb_v1_runtime_repeated_group_direction_pack(direction);
 }
 
 static int csb_v1_runtime_direction_delta(int from_direction, int to_direction)
@@ -16916,7 +17092,7 @@ int csb_v1_runtime_consume_potion_from_leader_hand_pc34(
     }
     case 12:
         adjusted += adjusted >> 1;
-        if (champion->ShieldStrength > 50) adjusted >>= 2;
+        if ((int16_t)champion->ShieldStrength > 50) adjusted >>= 2;
         memset(&shield_event, 0, sizeof(shield_event));
         shield_event.map_time = DM1_MAP_TIME_MAKE(
             profile->current_level, profile->game_time + adjusted * adjusted);
@@ -27451,6 +27627,9 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
         const struct DM1_DispatchRecord_V1 *record =
             &profile->last_timeline_dispatch.records[i];
 
+        if (csb_v1_runtime_defer_frozen_group_event(
+                profile, record, source_queue, event_indices[i])) continue;
+
         /* GROUP.C F0209 gates the complete C29..C41 family before its
          * event-specific logic. On off-party maps only C32/C33/C37/C38 take
          * the generic random-move path. */
@@ -27711,9 +27890,11 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                           (unsigned int)(record->mapY & 0xff)
                     : (unsigned int)(record->mapX & 0xff) |
                           ((unsigned int)(record->mapY & 0xff) << 8);
-                shielded->ShieldStrength = defense >= shielded->ShieldStrength
-                    ? 0u
-                    : (uint16_t)(shielded->ShieldStrength - defense);
+                /* DEFS.H declares both ShieldDefense and EVENT.B.Defense
+                 * as signed words. F0261 subtracts without saturation;
+                 * retain the source's 16-bit result in the raw field. */
+                shielded->ShieldStrength =
+                    (uint16_t)(shielded->ShieldStrength - defense);
                 shielded->Attributes |= 0x1000u;
             }
             break;
@@ -28686,6 +28867,7 @@ int csb_v1_runtime_set_party_state(CSB_V1_RuntimeProfile *profile,
     profile->party_state = *party;
     profile->csbwin_character_tail_see_thru_walls = party->Event73CountThievesEye;
     profile->csbwin_character_tail_invisible = party->Event71CountInvisibility;
+    profile->csbwin_character_tail_freeze_life_timer = party->FreezeLifeTicks;
     profile->party_state.LeaderHandThing =
         csb_v1_runtime_normalize_leader_hand_thing(
             profile->party_state.LeaderHandThing);
@@ -29353,6 +29535,8 @@ int csb_v1_runtime_apply_csbwin_body_runtime_summaries(
     profile->csbwin_character_tail_num_footprint_entries =
         summary->character_tail_num_footprint_entries;
     profile->csbwin_character_tail_freeze_life_timer =
+        summary->character_tail_freeze_life_timer;
+    profile->party_state.FreezeLifeTicks =
         summary->character_tail_freeze_life_timer;
     profile->csbwin_character_tail_first_magic_footprint =
         summary->character_tail_first_magic_footprint;
@@ -30640,12 +30824,13 @@ int csb_v1_runtime_export_csbwin_source_save_to_path(
         goto cleanup;
     }
     fp = fopen(temporary_path, "wb");
-    if (!fp || fwrite(source, 1u, source_size, fp) != source_size ||
-        fclose(fp) != 0) {
+    if (!fp) goto cleanup;
+    {
+        int write_ok = fwrite(source, 1u, source_size, fp) == source_size;
+        if (fclose(fp) != 0) write_ok = 0;
         fp = NULL;
-        goto cleanup;
+        if (!write_ok) goto cleanup;
     }
-    fp = NULL;
     if (csb_v1_runtime_original_atari_backup_path(destination_path, backup_path,
                                                    sizeof(backup_path))) {
         FILE *existing = fopen(destination_path, "rb");
@@ -39580,6 +39765,36 @@ int csb_v1_runtime_rotate_party(CSB_V1_RuntimeProfile *profile,
     return 0;
 }
 
+/* ReDMCSB CHAMPION.C F0317 advances the location pointer from the
+ * beginning while indexing ScentStrengths from count - 1 down to zero.
+ * Preserve that ordering, including when a location occurs more than once.
+ * The shared DM1 helper deliberately has a different index policy. */
+static void csb_v1_runtime_add_scent_strength_f0317(
+    DM1_V1_NeedsScentListPc34Compat *scents,
+    uint16_t map_index, uint16_t x, uint16_t y, uint16_t cycles)
+{
+    uint16_t i, strength = 0;
+    int defined = 0;
+    int merge = (cycles & DM1_V1_NEEDS_SCENT_MERGE_CYCLES_PC34) != 0;
+    if (!scents || scents->count > DM1_V1_NEEDS_SCENT_CAPACITY) return;
+    cycles &= (uint16_t)~DM1_V1_NEEDS_SCENT_MERGE_CYCLES_PC34;
+    for (i = 0; i < scents->count; ++i) {
+        const DM1_V1_NeedsScentPc34Compat *location = &scents->entries[i];
+        uint16_t index = (uint16_t)(scents->count - 1u - i);
+        if (location->mapIndex != map_index ||
+            location->mapX != x || location->mapY != y) continue;
+        if (!defined) {
+            uint32_t value = merge
+                ? (scents->entries[index].strength > cycles
+                       ? scents->entries[index].strength : cycles)
+                : (uint32_t)scents->entries[index].strength + cycles;
+            strength = (uint16_t)(!merge && value > 80u ? 80u : value);
+            defined = 1;
+        }
+        scents->entries[index].strength = (uint8_t)strength;
+    }
+}
+
 /* ReDMCSB MOVESENS.C F0267:764-783 commits G0407 only after a party move
  * succeeds. G0407's scent trail is separate from the CSBWin magic-footprint
  * tail: F0201 monster perception reads scent location and strength. */
@@ -39613,7 +39828,7 @@ static void csb_v1_runtime_record_party_scent(
     if (scents->count != 0u) {
         elapsed = (uint16_t)(profile->game_time -
                             profile->csbwin_last_party_move_time);
-        (void)DM1_V1_Needs_AddScentStrengthPc34Compat(
+        csb_v1_runtime_add_scent_strength_f0317(
             scents, (uint16_t)destination_level, (uint16_t)source_x,
             (uint16_t)source_y, elapsed);
     }
@@ -39626,7 +39841,7 @@ static void csb_v1_runtime_record_party_scent(
     if (profile->csbwin_character_tail_magic_footprints_active > 0u) {
         scents->lastScentIndex = scents->count;
     }
-    (void)DM1_V1_Needs_AddScentStrengthPc34Compat(
+    csb_v1_runtime_add_scent_strength_f0317(
         scents, (uint16_t)destination_level, (uint16_t)destination_x,
         (uint16_t)destination_y,
         DM1_V1_NEEDS_SCENT_MERGE_CYCLES_PC34 | 24u);

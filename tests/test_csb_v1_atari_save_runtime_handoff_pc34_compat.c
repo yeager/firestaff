@@ -82,6 +82,36 @@ static int native_champion_header_matches(const uint8_t *bytes,
            native_plain_word(characters, character_key, count, second + 46u + 19u * 3u) == 321u;
 }
 
+/* Atari S12/S13 TIMELINE.C F0234 compares the full Type_Priority
+ * before address, and F0237/F0238 reuse the lowest free slot. Exercise
+ * the policy imported from an actual save, not a separately initialized
+ * queue. PC34's priority-or-address comparator fails this case. */
+static int check_atari_timeline_order(const struct DM1_EventQueue_V1 *source)
+{
+    struct DM1_EventQueue_V1 q = *source;
+    struct DM1_Event_V1 event = {0};
+    int i, first, high, third;
+    if (q.orderingPolicy != DM1_EVENT_ORDER_MEDIA203_STRICT ||
+        q.pc34FreeListValid) return 0;
+    for (i = 0; i < q.maxEvents; ++i)
+        if (q.events[i].type && !dm1v1_event_delete(&q, i)) return 0;
+    event.type = DM1_EVENT_PLAY_SOUND;
+    event.map_time = 100u;
+    event.priority = 10u;
+    first = dm1v1_event_add(&q, &event);
+    event.priority = 200u;
+    high = dm1v1_event_add(&q, &event);
+    third = dm1v1_event_add(&q, &event);
+    if (first != 0 || high != 1 || third != 2 ||
+        !dm1v1_event_delete(&q, first) || !dm1v1_event_delete(&q, third))
+        return 0;
+    event.priority = 1u;
+    if (dm1v1_event_add(&q, &event) != 0 ||
+        q.timeline[0] != (uint16_t)high ||
+        dm1v1_event_add(&q, &event) != 2) return 0;
+    return 1;
+}
+
 int main(void)
 {
     const char *path = getenv("FIRESTAFF_CSB_ATARI_MINI");
@@ -477,6 +507,7 @@ int main(void)
             timeline.events[15].map_time != UINT32_C(0x04000014) ||
             timeline.events[15].type != DM1_EVENT_UPDATE_BEHAVIOR_GROUP ||
             timeline.events[15].priority != 247 || timeline.firstUnusedIndex != 25 ||
+            !check_atari_timeline_order(&timeline) ||
             runtime.timeline_queue.eventCount != timeline.eventCount ||
             memcmp(runtime.timeline_queue.timeline, timeline.timeline,
                    (size_t)timeline.eventCount * sizeof(timeline.timeline[0])) != 0) {
@@ -484,6 +515,19 @@ int main(void)
             csb_v1_runtime_cleanup(&runtime);
             return 1;
         }
+        /* F0433 writes the physical EVENT array. Inactive Atari rows
+         * retain their original bytes rather than fabricated PC free links. */
+        copy = (uint8_t *)malloc(size);
+        if (!copy) {
+            free(bytes); csb_v1_runtime_cleanup(&runtime); return 1;
+        }
+        memcpy(copy, bytes, size);
+        if (csb_v1_atari_save_patch_timeline_pc34_compat(copy, size, &timeline) !=
+                CSB_V1_ATARI_SAVE_OK || memcmp(copy, bytes, size) != 0) {
+            fputs("FAIL: Atari unchanged timer array must roundtrip byte-for-byte\n", stderr);
+            free(copy); free(bytes); csb_v1_runtime_cleanup(&runtime); return 1;
+        }
+        free(copy);
         memset(&event, 0, sizeof(event));
         event.map_time = UINT32_C(0x040003e8);
         /* Native 68k EVENT.C.SoundIndex is a big-endian int16_t. */

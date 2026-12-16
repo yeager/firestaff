@@ -339,8 +339,13 @@ int csb_v1_atari_save_decode_timeline_pc34_compat(
     queue.gameTick = info.game_time;
     queue.maxEvents = (int)capacity;
     queue.eventCount = (int)count;
-    queue.orderingPolicy = DM1_EVENT_ORDER_PC34_MEDIA707;
-    queue.pc34FreeListValid = 1;
+    /* Atari's 800-byte CHAMPION records identify S12/S13. F0234
+     * compares the full Type_Priority word, and F0238 scans for the
+     * lowest unused slot. Other formats retain their existing policy. */
+    int atari = info.character_record_bytes == 800u;
+    queue.orderingPolicy = atari ? DM1_EVENT_ORDER_MEDIA203_STRICT
+                                : DM1_EVENT_ORDER_PC34_MEDIA707;
+    queue.pc34FreeListValid = !atari;
     queue.allocationHistoryPresent = 1;
     queue.firstUnusedIndex = DM1_EVENT_FREE_SLOT_END;
     for (i = 0u; i < count; ++i) {
@@ -357,14 +362,16 @@ int csb_v1_atari_save_decode_timeline_pc34_compat(
         unsigned type = words[2] >> 8;
         if (!type) {
             if (seen[i]) return CSB_V1_ATARI_SAVE_ERR_COUNTS;
-            /* F0651 rebuilds the free chain in ascending physical order. */
             if (last_free < 0) queue.firstUnusedIndex = (int)i;
-            else queue.pc34FreeNext[last_free] = (uint16_t)i;
+            else if (!atari) queue.pc34FreeNext[last_free] = (uint16_t)i;
             queue.pc34FreeNext[i] = DM1_EVENT_FREE_SLOT_END;
             last_free = (int)i;
-            continue;
+            if (!atari) continue;
+        } else if (!seen[i] || type > 83u) {
+            return CSB_V1_ATARI_SAVE_ERR_COUNTS;
         }
-        if (!seen[i] || type > 83u) return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+        /* F0237 only clears Type. Preserve the remaining unused words
+         * when writing the native Atari event array back. */
         event->map_time = ((uint32_t)words[0] << 16) | words[1];
         event->type = (uint8_t)type;
         event->priority = (uint8_t)words[2];
@@ -372,8 +379,9 @@ int csb_v1_atari_save_decode_timeline_pc34_compat(
         event->b_mapY = (uint8_t)words[3];
         event->c_cell = (uint8_t)(words[4] >> 8);
         event->c_effect = (uint8_t)words[4];
-        queue.pc34FreeNext[i] = DM1_EVENT_FREE_SLOT_END;
     }
+    if (queue.firstUnusedIndex == DM1_EVENT_FREE_SLOT_END)
+        queue.firstUnusedIndex = (int)capacity;
     *out_queue = queue;
     return CSB_V1_ATARI_SAVE_OK;
 }
@@ -396,7 +404,10 @@ int csb_v1_atari_save_patch_timeline_pc34_compat(
             CSB_V1_ATARI_SAVE_OK || info.timer_capacity <= 0 ||
         info.timer_capacity > DM1_EVENT_MAX_COUNT ||
         queue->maxEvents != info.timer_capacity || queue->eventCount < 0 ||
-        queue->eventCount > queue->maxEvents || !queue->pc34FreeListValid)
+        queue->eventCount > queue->maxEvents ||
+        (info.character_record_bytes == 800u
+            ? queue->orderingPolicy != DM1_EVENT_ORDER_MEDIA203_STRICT
+            : !queue->pc34FreeListValid))
         return CSB_V1_ATARI_SAVE_ERR_COUNTS;
     capacity = (size_t)queue->maxEvents;
     for (i = 0u; i < (size_t)queue->eventCount; ++i) {
@@ -405,15 +416,29 @@ int csb_v1_atari_save_patch_timeline_pc34_compat(
             queue->events[slot].type > 83u) return CSB_V1_ATARI_SAVE_ERR_COUNTS;
         seen[slot] = 1u;
     }
-    free_slot = queue->firstUnusedIndex;
-    while (free_slot != DM1_EVENT_FREE_SLOT_END) {
-        if (free_slot < 0 || (size_t)free_slot >= capacity || seen[free_slot] ||
-            queue->events[free_slot].type) return CSB_V1_ATARI_SAVE_ERR_COUNTS;
-        seen[free_slot] = 2u;
-        free_slot = queue->pc34FreeNext[free_slot];
+    if (info.character_record_bytes == 800u) {
+        /* Atari F0238 scans from FirstUnusedEventIndex. The saved slot
+         * array, not a PC-style linked list, owns the free entries. */
+        free_slot = queue->maxEvents;
+        for (i = 0u; i < capacity; ++i) {
+            if (!seen[i]) {
+                if (queue->events[i].type) return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+                if (free_slot == queue->maxEvents) free_slot = (int)i;
+            }
+        }
+        if (queue->firstUnusedIndex != free_slot)
+            return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+    } else {
+        free_slot = queue->firstUnusedIndex;
+        while (free_slot != DM1_EVENT_FREE_SLOT_END) {
+            if (free_slot < 0 || (size_t)free_slot >= capacity || seen[free_slot] ||
+                queue->events[free_slot].type) return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+            seen[free_slot] = 2u;
+            free_slot = queue->pc34FreeNext[free_slot];
+        }
+        for (i = 0u; i < capacity; ++i)
+            if (!seen[i]) return CSB_V1_ATARI_SAVE_ERR_COUNTS;
     }
-    for (i = 0u; i < capacity; ++i)
-        if (!seen[i]) return CSB_V1_ATARI_SAVE_ERR_COUNTS;
 
     base = info.initial_word_bytes;
     offset = base + CSB_BLOCK1_BYTES + CSB_BLOCK2_BYTES + CSB_BLOCK3_BYTES +
@@ -430,7 +455,7 @@ int csb_v1_atari_save_patch_timeline_pc34_compat(
     for (i = 0u; i < capacity; ++i) {
         uint16_t *words = events + i * 5u;
         const struct DM1_Event_V1 *event = &queue->events[i];
-        if (seen[i] == 2u) {
+        if (info.character_record_bytes != 800u && seen[i] == 2u) {
             words[0] = queue->pc34FreeNext[i];
             words[2] &= 0x00ffu;
         } else {
