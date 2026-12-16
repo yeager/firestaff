@@ -70,7 +70,8 @@ static void make_fixture(CSB_V1_RuntimeProfile *profile,
 
     /* C05 WEAPON subtype 27 is the possession value checked by F0274. */
     put_le16(raw, kWeaponOffset, 0xfffeu);
-    put_le16(raw, kWeaponOffset + 2, kObjectType);
+    /* G0237[23 + weapon subtype 7].Type is object type 27. */
+    put_le16(raw, kWeaponOffset + 2, 7u);
 
     /* C09 CONTAINER Next, Slot, Type: Slot points only at the C05 chain. */
     put_le16(raw, kContainerOffset, 0xfffeu);

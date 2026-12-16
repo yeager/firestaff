@@ -18,19 +18,15 @@ static int failed;
     else { failed++; printf("  FAIL: %s got=%d want=%d\n", msg, got_value, want_value); } \
 } while (0)
 
+/* Keep this queue-capacity fixture on turns: F0357 cancels queued movement
+ * after a blocked step, which is covered by the collision tests. */
 static const int k_burst_commands[CSB_V1_QUEUE_OVERFLOW_BURST_COUNT_PC34] = {
-    DM1_V1_COMMAND_TURN_LEFT,
-    DM1_V1_COMMAND_TURN_RIGHT,
-    DM1_V1_COMMAND_MOVE_FORWARD,
-    DM1_V1_COMMAND_MOVE_RIGHT,
-    DM1_V1_COMMAND_MOVE_BACKWARD,
-    DM1_V1_COMMAND_MOVE_LEFT,
-    DM1_V1_COMMAND_TURN_LEFT,
-    DM1_V1_COMMAND_TURN_RIGHT,
-    DM1_V1_COMMAND_MOVE_FORWARD,
-    DM1_V1_COMMAND_MOVE_RIGHT,
-    DM1_V1_COMMAND_MOVE_BACKWARD,
-    DM1_V1_COMMAND_MOVE_LEFT
+    DM1_V1_COMMAND_TURN_LEFT, DM1_V1_COMMAND_TURN_RIGHT,
+    DM1_V1_COMMAND_TURN_LEFT, DM1_V1_COMMAND_TURN_RIGHT,
+    DM1_V1_COMMAND_TURN_LEFT, DM1_V1_COMMAND_TURN_RIGHT,
+    DM1_V1_COMMAND_TURN_LEFT, DM1_V1_COMMAND_TURN_RIGHT,
+    DM1_V1_COMMAND_TURN_LEFT, DM1_V1_COMMAND_TURN_RIGHT,
+    DM1_V1_COMMAND_TURN_LEFT, DM1_V1_COMMAND_TURN_RIGHT
 };
 
 static void make_party(CSB_V1_PartyState *party)

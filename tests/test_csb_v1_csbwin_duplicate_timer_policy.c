@@ -157,11 +157,11 @@ int main(void)
     profile.csbwin_timer_summary_total = 3u;
     profile.csbwin_timer_queue[0] = 1u;
     profile.csbwin_timer_queue[1] = 0u;
-    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) < 0 &&
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 2 &&
               profile.timeline_queue.eventCount == 2 &&
-              profile.csbwin_timeline_event_queue_slot[0] == 0u &&
-              profile.csbwin_timeline_event_queue_slot[1] == 1u,
-          "CSBWin restore rejects a reordered source timer heap atomically");
+              profile.csbwin_timer_queue[0] == 1u &&
+              profile.csbwin_timer_queue[1] == 0u,
+          "CSBWin restore retains the serialized queue order");
     csb_v1_runtime_cleanup(&profile);
     return failures == 0 ? 0 : 1;
 }

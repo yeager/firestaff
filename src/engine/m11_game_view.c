@@ -6122,15 +6122,16 @@ static int m11_csb_atari_st_draw_spell_area(
     }
     for (int y = 42; y <= 49; ++y)
         memset(pixels + y * 320 + 233, 0, 87u);
-    /* F0393 highlights the selected tab and other living champions.
-     * The selected tab extends beneath the name, up to the next tab. */
-    for (int index = 0; index < profile->runtime.party_state.ChampionCount &&
-                        index < CSB_V1_MAX_CHAMPIONS; ++index) {
-        int left = 233 + 14 * index + (index > caster ? 33 : 0);
-        int right = index == caster ? (index == 3 ? 319 : left + 44) : left + 11;
-        if (profile->runtime.party_state.Champions[index].CurrentHealth <= 0) continue;
-        for (int y = 42; y <= (index == caster ? 49 : 48); ++y)
-            for (int x = left; x <= right; ++x) pixels[y * 320 + x] ^= 15u;
+    /* F0006 inverts the Atari screen's third bitplane (color bit 2). */
+    {
+        unsigned living_mask = 0;
+        for (int index = 0; index < profile->runtime.party_state.ChampionCount &&
+                            index < CSB_V1_MAX_CHAMPIONS; ++index) {
+            if (profile->runtime.party_state.Champions[index].CurrentHealth > 0)
+                living_mask |= 1u << index;
+        }
+        if (!csb_v1_atari_hud_highlight_spell_tabs(
+                pixels, 320u * 200u, caster, living_mask)) return 0;
     }
     if (state->originalFontAvailable && M11_Font_IsLoaded(&state->originalFont) &&
         M11_Font_ResolvedGraphicIndex(&state->originalFont) == M11_FONT_GRAPHIC_INDEX_LEGACY) {
@@ -31994,6 +31995,8 @@ void M11_GameView_Shutdown(M11_GameViewState* state) {
     state->csbAmigaEndaActive = 0;
     state->csbAmigaEndaFinished = 0;
     state->csbAmigaEndaRejected = 0;
+    free(state->csbMagicMapPresentation);
+    state->csbMagicMapPresentation = NULL;
     free(state->csbViewportFloorPixels);
     free(state->csbViewportCeilingPixels);
     state->csbViewportFloorPixels = NULL;
@@ -40449,11 +40452,12 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         if (csb_v1_boot_runtime_set_dungeon_view_palette_index_pc34(
                 (CSB_V1_BootProfile *)state->csbBootProfile,
                 m11_compute_dungeon_palette_index(state)) != 0 ||
-            csb_v1_boot_runtime_tick_pc34(
-                state->csbBootProfile,
-                &csb_time_after) <= 0) {
+            csb_v1_runtime_tick_v1_with_panel_hook_pc34(
+                &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
+                m11_csb_magic_map_source_panel, state) <= 0) {
             return mouthRedraw ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
+        csb_time_after = ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.game_time;
         /* F0002 exits after fatal F0320 before advancing G0313. The
          * runtime still reports a processed tick, so publish its final
          * champion state without advancing the UI clock or input locks. */
@@ -75674,6 +75678,7 @@ static int m11_restore_v1_inventory_panel(M11_GameViewState* state) {
         }
         state->dm1VisiblePanel = state->dm1NormalPanel;
     }
+    m11_csb_magic_map_open_or_change(state);
     return 1;
 }
 
@@ -75700,6 +75705,7 @@ static int m11_finish_v1_eye_press(M11_GameViewState* state) {
 }
 
 static void m11_refresh_v1_action_hand_chest_panel(M11_GameViewState* state,
+                                                   int championIndex,
                                                    unsigned short removedThing,
                                                    unsigned short currentThing) {
     if (!state) return;
@@ -75713,6 +75719,15 @@ static void m11_refresh_v1_action_hand_chest_panel(M11_GameViewState* state,
     }
     if(m11_dm1_english_input_identity(state))
         (void)m11_restore_v1_inventory_panel(state);
+    /* F0300/F0301 mark PANEL for a changed action-hand scroll.
+     * F0292 owns the redraw; do not generate a map event for other slots. */
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        championIndex == m11_inventory_champion_index(state) &&
+        (THING_GET_TYPE(removedThing) == THING_TYPE_SCROLL ||
+         THING_GET_TYPE(currentThing) == THING_TYPE_SCROLL)) {
+        CSB_V1_BootProfile *boot = state->csbBootProfile;
+        if (boot) m11_csb_magic_map_source_panel(&boot->runtime, state);
+    }
 }
 
 unsigned short DM1_V1_M11Runtime_GetOpenChestThingPc34Compat(const M11_GameViewState* state) {
@@ -76559,6 +76574,7 @@ static int m11_draw_v1_eye_panel_body(M11_GameViewState* state) {
             state->v1ObjectDescriptionSourceGraphicIndex = -1;
             state->v1ScrollPanelActive = 1;
             state->v1ScrollPanelThing = thing;
+            m11_csb_magic_map_eye_panel(state);
             state->v1ObjectDescriptionName[0] = '\0';
             state->v1ObjectDescriptionBody[0] = '\0';
             snprintf(state->inspectTitle, sizeof(state->inspectTitle),
@@ -76997,7 +77013,7 @@ static int m11_process_v1_inventory_slot_box_click(M11_GameViewState* state,
             (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, slotThing);
         }
         if (championSlot == CHAMPION_SLOT_ACTION_HAND) {
-            m11_refresh_v1_action_hand_chest_panel(state, slotThing, leaderThing);
+            m11_refresh_v1_action_hand_chest_panel(state, championIndex, slotThing, leaderThing);
         }
         m11_refresh_hash(state);
         return 1;
@@ -77020,7 +77036,7 @@ static int m11_process_v1_inventory_slot_box_click(M11_GameViewState* state,
         (void)DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(state, slotThing);
     }
     if (championSlot == CHAMPION_SLOT_ACTION_HAND) {
-        m11_refresh_v1_action_hand_chest_panel(state, slotThing, THING_NONE);
+        m11_refresh_v1_action_hand_chest_panel(state, championIndex, slotThing, THING_NONE);
     }
     m11_refresh_hash(state);
     return 1;
@@ -83182,6 +83198,7 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
     state->v1FoodWaterPanelActive = 0;
     if (sameOpen) {
         state->inventoryPanelActive = 0;
+        m11_csb_magic_map_open_or_change(state);
         if (m11_dm1_english_input_identity(state)) {
             state->dm1VisiblePanel=M11_DM1_PANEL_NONE;
             state->dm1NormalPanel=M11_DM1_PANEL_NONE;
@@ -83227,6 +83244,7 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
     }
     if (m11_dm1_english_input_identity(state))
         (void)m11_restore_v1_inventory_panel(state);
+    m11_csb_magic_map_open_or_change(state);
     m11_format_champion_name(state->world.party.champions[championIndex].name,
                              champion, sizeof(champion));
     m11_set_status(state, "INVENTORY", "CHAMPION READY");

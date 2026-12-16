@@ -147,6 +147,7 @@ static int build_synthetic_dungeon(uint8_t *buf, int buf_size,
     memset(buf, 0, (size_t)buf_size);
     /* DUNGEON_HEADER (44 bytes) */
     buf[0] = 0; buf[1] = 0;             /* ornament_seed */
+    buf[2] = 9; buf[3] = 0;             /* raw map byte count */
     buf[4] = 1;                          /* level_count = 1 */
     buf[6] = 0; buf[7] = 0;             /* text_word_count = 0 */
     buf[8] = 0x21; buf[9] = 0x00;       /* initial_party_location: x=1,y=1,dir=0 */

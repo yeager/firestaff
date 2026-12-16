@@ -6,6 +6,7 @@
  * title, switch, entrance or HUD pixels are accepted.
  */
 #include "m11_game_view.h"
+#include "m11_csb_magic_map_presentation.h"
 #include "asset_status_m12.h"
 #include "csb_v1_boot.h"
 #include "csb_v1_dungeon_loader_pc34_compat.h"
@@ -5387,6 +5388,51 @@ int main(void)
                     (uint16_t)(0x1c00 | found);
                 uint8_t prior_priest = bp->runtime.party_state.Champions[0].MagicMapPriestSpellDirectionOrdinal;
                 bp->runtime.party_state.Champions[0].MagicMapPriestSpellDirectionOrdinal = 0;
+                CSB_MagicMapPresentation session_map = {0};
+                view.csbMagicMapPresentation = &session_map;
+                view.v1FoodWaterPanelActive = view.v1EyePressActive = 0;
+                CHECK(M11_GameView_CsbPresentMagicMapEvent(&view, &session_map,
+                          CSB_MAGIC_MAP_F0347_OPEN_OR_CHANGE),
+                      "F31 F0347 publishes the session map");
+                {
+                    /* F0342 owns the leader's scroll even when the action
+                     * hand contains a different object. F0292 must continue
+                     * refreshing that same eye-held C10 panel. */
+                    unsigned short action = view.world.party.champions[0]
+                        .inventory[CHAMPION_SLOT_ACTION_HAND];
+                    int held = view.leaderHandObjectPresent;
+                    unsigned short leader = view.leaderHandThing;
+                    int eye = view.v1EyePressActive, scroll = view.v1ScrollPanelActive;
+                    unsigned short scroll_thing = view.v1ScrollPanelThing;
+                    uint16_t attrs = bp->runtime.party_state.Champions[0].Attributes;
+                    uint64_t generation = session_map.generation;
+                    view.leaderHandObjectPresent = 1;
+                    view.leaderHandThing = action;
+                    view.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] = THING_NONE;
+                    view.v1EyePressActive = view.v1ScrollPanelActive = 1;
+                    view.v1ScrollPanelThing = action;
+                    CHECK(M11_GameView_CsbPresentMagicMapEvent(&view, &session_map,
+                              CSB_MAGIC_MAP_F0342_DIRECT) &&
+                          session_map.generation == generation + 1,
+                          "F31 F0342 uses the leader-hand map");
+                    bp->runtime.party_state.Champions[0].Attributes |= 0x0800u;
+                    CHECK(M11_GameView_CsbPresentMagicMapEvent(&view, &session_map,
+                              CSB_MAGIC_MAP_F0292_REFRESH) &&
+                          session_map.generation == generation + 2,
+                          "F31 F0292 refreshes the eye-held C10 map");
+                    view.leaderHandObjectPresent = 0;
+                    view.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] = action;
+                    CHECK(!M11_GameView_CsbPresentMagicMapEvent(&view, &session_map,
+                              CSB_MAGIC_MAP_F0342_DIRECT),
+                          "F31 eye never substitutes the action-hand map");
+                    bp->runtime.party_state.Champions[0].Attributes = attrs;
+                    view.leaderHandObjectPresent = held; view.leaderHandThing = leader;
+                    view.v1EyePressActive = eye; view.v1ScrollPanelActive = scroll;
+                    view.v1ScrollPanelThing = scroll_thing;
+                    CHECK(M11_GameView_CsbPresentMagicMapEvent(&view, &session_map,
+                              CSB_MAGIC_MAP_F0347_OPEN_OR_CHANGE),
+                          "F31 restores action-hand map after eye release");
+                }
                 csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
                 memset(framebuffer, 0x5a, sizeof(framebuffer));
                 M11_GameView_Draw(&view, framebuffer, 320, 200);
@@ -5424,6 +5470,85 @@ int main(void)
                     bp->runtime.party_x = 3; bp->runtime.party_y = 3;
                     bp->runtime.party_dir = 0;
                     bp->runtime.csbwin_random_seed = 31459u;
+                    {
+                        CSB_MagicMapPresentation presentation = {0};
+                        uint16_t attributes = bp->runtime.party_state.Champions[0].Attributes;
+                        int food = view.v1FoodWaterPanelActive;
+                        int eye = view.v1EyePressActive;
+                        view.v1FoodWaterPanelActive = view.v1EyePressActive = 0;
+                        bp->runtime.party_state.Champions[0].Attributes &= (uint16_t)~0x0800u;
+                        CHECK(!M11_GameView_CsbPresentMagicMapEvent(&view, &presentation,
+                                  CSB_MAGIC_MAP_F0292_REFRESH) &&
+                              bp->runtime.csbwin_random_seed == 31459u,
+                              "F0292 without panel dirty does not draw or consume RNG");
+                        bp->runtime.party_state.Champions[0].Attributes |= 0x0800u;
+                        {
+                            int resting = view.resting, mouth = view.dm1PressingMouth;
+                            uint64_t generation = presentation.generation;
+                            view.resting = 1;
+                            CHECK(!M11_GameView_CsbPresentMagicMapEvent(&view, &presentation,
+                                      CSB_MAGIC_MAP_F0292_REFRESH) &&
+                                  bp->runtime.csbwin_random_seed == 31459u &&
+                                  presentation.generation == generation,
+                                  "F31 resting skips the map and RNG");
+                            view.resting = resting; view.dm1PressingMouth = 1;
+                            CHECK(!M11_GameView_CsbPresentMagicMapEvent(&view, &presentation,
+                                      CSB_MAGIC_MAP_F0292_REFRESH) &&
+                                  bp->runtime.csbwin_random_seed == 31459u &&
+                                  presentation.generation == generation,
+                                  "F31 mouth panel takes precedence over the map");
+                            view.dm1PressingMouth = mouth;
+                        }
+                        CHECK(M11_GameView_CsbPresentMagicMapEvent(&view, &presentation,
+                                  CSB_MAGIC_MAP_F0292_REFRESH) &&
+                              bp->runtime.csbwin_random_seed == next &&
+                              presentation.generation == 1,
+                              "F0292 draws the native map and commits one F0029");
+                        memset(framebuffer, 0x5a, sizeof(framebuffer));
+                        CHECK(M11_GameView_CsbRepaintMagicMap(&view, &presentation,
+                                  framebuffer, 320, 200),
+                              "F31 cached map repaint succeeds");
+                        for (int yy = 0; yy < 7; ++yy) for (int xx = 0; xx < 7; ++xx) {
+                            uint8_t pixel = icons->pixels[((icon >> 4) * 7 + yy) *
+                                icons->width + (icon & 15) * 7 + xx];
+                            if (pixel != 10u &&
+                                framebuffer[(vy + 85 + yy) * 320 + vx + 168 + xx] != pixel)
+                                ++wrong;
+                        }
+                        CHECK(M11_GameView_CsbRepaintMagicMap(&view, &presentation,
+                                  framebuffer, 320, 200) && !wrong &&
+                              bp->runtime.csbwin_random_seed == next,
+                              "F31 cached repaint preserves F0029 and native icon");
+                        bp->runtime.party_state.Champions[0].Attributes = attributes;
+                        view.v1FoodWaterPanelActive = food; view.v1EyePressActive = eye;
+                        bp->runtime.csbwin_random_seed = 31459u;
+                        wrong = 0;
+                    }
+                    /* A real idle tick publishes exactly one F0292
+                     * transaction; subsequent Draw calls only repaint it. */
+                    {
+                        uint64_t generation = session_map.generation;
+                        CSB_V1_RuntimeProfile *saved_runtime = malloc(sizeof(*saved_runtime));
+                        M11_GameViewState *saved_view = malloc(sizeof(*saved_view));
+                        if (saved_runtime && saved_view) {
+                            *saved_runtime = bp->runtime;
+                            *saved_view = view;
+                            (void)M11_GameView_AdvanceIdleTick(&view);
+                            CHECK(session_map.valid && session_map.generation == generation + 1,
+                                  "F31 idle tick publishes exactly one F0292 map");
+                            bp->runtime = *saved_runtime;
+                            view = *saved_view;
+                        } else {
+                            CHECK(0, "F31 allocate runtime snapshot");
+                        }
+                        free(saved_view);
+                        free(saved_runtime);
+                        bp->runtime.csbwin_random_seed = 31459u;
+                        CHECK(M11_GameView_CsbPresentMagicMapEvent(&view, &session_map,
+                                  CSB_MAGIC_MAP_F0347_OPEN_OR_CHANGE),
+                              "F31 restore controlled map raster");
+                        bp->runtime.csbwin_random_seed = 31459u;
+                    }
                     for (int repaint = 0; repaint < 2; ++repaint) {
                         memset(framebuffer, 0x5a, sizeof(framebuffer));
                         M11_GameView_Draw(&view, framebuffer, 320, 200);
@@ -5456,6 +5581,9 @@ int main(void)
                               "F31 F0151 boundary wall flags follow the source");
                         bp->runtime.party_x = bp->runtime.party_y = 0;
                         bp->runtime.party_dir = 0;
+                        CHECK(M11_GameView_CsbPresentMagicMapEvent(&view, &session_map,
+                                  CSB_MAGIC_MAP_F0347_OPEN_OR_CHANGE),
+                              "F31 publish corner map");
                         memset(framebuffer, 0x5a, sizeof(framebuffer));
                         M11_GameView_Draw(&view, framebuffer, 320, 200);
                         for (int yy = 0; yy < 7; ++yy) for (int xx = 0; xx < 7; ++xx) {
@@ -5472,6 +5600,9 @@ int main(void)
                         bp->runtime.party_dir = dir;
                     }
                 }
+                view.csbMagicMapPresentation = saved->csbMagicMapPresentation;
+                view.v1FoodWaterPanelActive = saved->v1FoodWaterPanelActive;
+                view.v1EyePressActive = saved->v1EyePressActive;
                 view.dialogOverlayActive = saved->dialogOverlayActive;
                 view.mapOverlayActive = saved->mapOverlayActive;
                 view.inventoryPanelActive = saved->inventoryPanelActive;

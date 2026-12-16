@@ -97,9 +97,9 @@ FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$scratch/atari-runtime.json" \
 FIRESTAFF_FAIL_IF_NO_LAUNCH=1 \
 HOME="$scratch" XDG_CONFIG_HOME="$scratch" APPDATA="$scratch" \
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
-    "$app" --width 960 --height 600 --menu --game csb \
+    "$app" --width 1920 --height 1080 --menu --game csb \
     --data-dir "$collection_root" --debug \
-    --script 'wait20,click:586:131,wait20,click:729:202,wait20,click:225:202,wait-csb-entrance,click:813:156,wait-game-runtime' \
+    --script 'wait-scan-complete,wait20,click:1000:262,wait20,click:1458:405,wait20,click:450:405,wait-csb-entrance,click:1626:281,wait-game-runtime' \
     --duration 120000 >"$scratch/atari-firestaff.log" 2>&1 || {
         cat "$scratch/atari-firestaff.log" >&2
         exit 1
@@ -226,7 +226,7 @@ HOME="$amiga_home" XDG_CONFIG_HOME="$amiga_home" APPDATA="$amiga_home" \
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
     "$app" --width 1920 --height 1080 --menu --game csb \
     --data-dir "$amiga_media_root" --debug \
-    --script 'click:1159:262,click:934:405,enter,enter,wait:1000,click:600:540,key:enter' \
+    --script 'wait-scan-complete,wait20,click:1000:262,wait20,click:934:405,wait20,click:450:405,wait:1000,click:600:540,key:enter,up,wait-game-runtime' \
     --duration 30000 >"$scratch/amiga-mouse-firestaff.log" 2>&1 || {
         cat "$scratch/amiga-mouse-firestaff.log" >&2
         exit 1

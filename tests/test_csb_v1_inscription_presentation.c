@@ -481,6 +481,19 @@ int main(void)
               &runtime, 0, 1, DM1_V1_VIEW_WALL_D3R2_LEFT_PC34,
               &shift_x) == 0 && shift_x == 0,
           "F0172 leaves an unrelated wall face empty without legacy fallback");
+    /* F31J F0107 decodes C02 as a scroll before F0168's second pass.
+     * Escape 29 emits lowercase a/b, and code 28 separates the lines. */
+    {
+        char decoded[16];
+        make_wall_text_fixture(&runtime, &dungeon, raw, 1);
+        runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_JA;
+        put16(raw + 96, (unsigned short)((29u << 10) | (0u << 5) | 28u));
+        put16(raw + 98, (unsigned short)((29u << 10) | (1u << 5) | 31u));
+        check(csb_v1_runtime_decode_visible_inscription_text_pc34(
+                  &runtime, (2u << 10), decoded, sizeof(decoded)) &&
+              strcmp(decoded, "a\nb") == 0,
+              "F31J F0107 uses scroll separators before Japanese decoding");
+    }
     if (failures) return 1;
     puts("CSB inscription presentation source plans: PASS");
     return 0;

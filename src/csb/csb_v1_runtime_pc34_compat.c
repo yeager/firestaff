@@ -784,6 +784,11 @@ static int csb_v1_runtime_fill_defender_combat_snapshot(
     const CSB_V1_RuntimeProfile *profile,
     int champion_index, int attack_type,
     struct CombatantChampionSnapshot_Compat *out);
+static int csb_v1_runtime_scale_champion_damage_f0321(
+    const CSB_V1_RuntimeProfile *profile, int champion_index,
+    int attack_type, int attack, int allowed_wounds,
+    const struct CombatantChampionSnapshot_Compat *defender,
+    struct RngState_Compat *rng, int *out_damage, int *out_rng_calls);
 static void csb_v1_runtime_mark_champion_dead(
     CSB_V1_RuntimeProfile *profile,
     int champion_index);
@@ -3700,7 +3705,9 @@ static void csb_v1_runtime_f0338_decrease_torches(CSB_V1_RuntimeProfile *profile
     }
 }
 
-static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile)
+static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile,
+                             CSB_V1_SourcePanelHook_PC34 panel_hook,
+                             void *panel_context)
 {
     struct DM1_EventQueue_V1 queue_snapshot;
     struct DM1_EventQueue_V1 source_queue_snapshot;
@@ -3794,6 +3801,9 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile)
         (void)csb_v1_runtime_reheapify_live_csbwin_timer_queue(profile);
     }
 
+    /* GAMELOOP.C:101-108 calls F0292 after timeline processing and
+     * before F0320. The host may bind a source-owned inventory panel here. */
+    if (panel_hook) panel_hook(profile, panel_context);
     csb_v1_runtime_apply_pending_champion_damage(profile);
     /* GAMELOOP.C F0002: G0303 is tested immediately after F0320.
      * A final knockout exits before advancing G0313 or running time effects. */
@@ -4373,7 +4383,8 @@ static int csb_v1_runtime_apply_party_fall_damage(
     random_window = (20 >> 3) + 1;
     base_attack = 20 - random_window;
     random_window <<= 1;
-    F0730_COMBAT_RngInit_Compat(
+    if (profile->csbwin_random_seed_valid) rng.seed = profile->csbwin_random_seed;
+    else F0730_COMBAT_RngInit_Compat(
         &rng,
         profile->dungeon_seed ^ profile->game_time ^
             ((uint32_t)(map_index & 0xff) << 4) ^
@@ -4381,13 +4392,9 @@ static int csb_v1_runtime_apply_party_fall_damage(
             ((uint32_t)(map_y & 0xff) << 20) ^
             0xF0324u);
 
-    /* ReDMCSB MOVESENS.C F0267 lines 590-603 applies
-     * CHAMPION.C F0324 after a party pit fall with attack 20,
-     * MASK0x0010_WOUND_LEGS | MASK0x0020_WOUND_FEET, and C2_ATTACK_SELF.
-     * CHAMPION.C F0324 lines 1991-2022 randomizes attack by +/- 1/8 for
-     * each champion before F0321 scaling/wound selection.  This bounded
-     * CSB bridge uses deterministic local RNG until the runtime owns the
-     * original global RNG stream. */
+    /* ReDMCSB MOVESENS.C F0267 calls CHAMPION.C F0324 with attack 20.
+     * F0324 draws M002_RANDOM for every party slot before F0321
+     * rejects dead or candidate champions. Both use the G0349 stream. */
     for (i = 0; i < profile->party_state.ChampionCount &&
                 i < CSB_V1_MAX_CHAMPIONS; ++i) {
         CSB_V1_Champion *champion = &profile->party_state.Champions[i];
@@ -4396,21 +4403,21 @@ static int csb_v1_runtime_apply_party_fall_damage(
         int scaled_attack = 0;
         int selected_wounds = 0;
 
-        if (champion->CurrentHealth <= 0 ||
+        randomized_attack = base_attack +
+            F0732_COMBAT_RngRandom_Compat(&rng, random_window);
+        if (profile->victory || i + 1 == profile->candidate_champion_ordinal ||
+            champion->CurrentHealth <= 0 ||
             (champion->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD) != 0) {
             continue;
         }
-
-        randomized_attack = base_attack +
-            F0732_COMBAT_RngRandom_Compat(&rng, random_window);
         if (randomized_attack < 1) randomized_attack = 1;
 
         if (!csb_v1_runtime_fill_defender_combat_snapshot(
                 profile,
                 i, COMBAT_ATTACK_SELF,
                 &defender) ||
-            !F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
-                COMBAT_ATTACK_SELF,
+            !csb_v1_runtime_scale_champion_damage_f0321(
+                profile, i, COMBAT_ATTACK_SELF,
                 randomized_attack,
                 COMBAT_WOUND_LEGS | COMBAT_WOUND_FEET,
                 &defender,
@@ -4421,7 +4428,7 @@ static int csb_v1_runtime_apply_party_fall_damage(
             continue;
         }
 
-        if (!F0739c_COMBAT_SelectChampionWoundsF0321Rng_Compat(
+        if (!F0739c_COMBAT_SelectChampionWoundsF0321ForSourceRng_Compat(
                 scaled_attack,
                 COMBAT_WOUND_LEGS | COMBAT_WOUND_FEET,
                 &defender,
@@ -4431,20 +4438,20 @@ static int csb_v1_runtime_apply_party_fall_damage(
             selected_wounds = 0;
         }
 
-        champion->Wounds = (uint16_t)(champion->Wounds |
-                                      (uint16_t)selected_wounds);
+        /* F0324 calls F0321. G0409/G0410 are consumed by F0320
+         * after the timeline pass, including death and damage display. */
+        if (scaled_attack > UINT16_MAX -
+                profile->champion_pending_damage[i]) continue;
+        profile->champion_pending_damage[i] = (uint16_t)(
+            profile->champion_pending_damage[i] + scaled_attack);
+        profile->champion_pending_wounds[i] |= (uint16_t)selected_wounds;
+        if (profile->csbwin_party_sleeping) profile->csbwin_party_sleeping = 0;
         wound_mask |= selected_wounds;
-        if (scaled_attack >= champion->CurrentHealth) {
-            total_damage += champion->CurrentHealth;
-            champion->CurrentHealth = 0;
-            csb_v1_runtime_mark_champion_dead(profile, i);
-        } else {
-            champion->CurrentHealth =
-                (int16_t)(champion->CurrentHealth - scaled_attack);
-            total_damage += scaled_attack;
-        }
+        total_damage += scaled_attack;
         damaged_count++;
     }
+
+    if (profile->csbwin_random_seed_valid) profile->csbwin_random_seed = rng.seed;
 
     if (result) {
         result->pit_fall_damaged_champion_count += damaged_count;
@@ -5217,26 +5224,18 @@ static int csb_v1_runtime_creature_movement_ticks(
 static int csb_v1_runtime_creature_properties(
     const CSB_V1_RuntimeProfile *profile, int creature_type)
 {
-    /* ReDMCSB MEDIA357/MEDIA720 DUNGEON.C G0243 Properties. Do not source
-     * this from CreatureBehaviorProfile_Compat: its trailing field is not
-     * the active CSB Properties value for several creatures (C22 stores
-     * Resistances). */
-    static const uint16_t media357_properties[27] = {
-        0x1153u, 0x3132u, 0x1376u, 0x320au, 0x1554u, 0x1232u, 0x1111u,
-        0x1463u, 0x1423u, 0x1023u, 0x1224u, 0x1314u, 0x1013u, 0x1343u,
-        0x4335u, 0x1aa1u, 0x1343u, 0x1432u, 0x1005u, 0x3258u, 0x1381u,
-        0x1592u, 0x4344u, 0x6369u, 0x3645u, 0x6369u, 0x6369u
-    };
-    static const uint16_t media720_properties[27] = {
-        0x1153u, 0x3132u, 0x1376u, 0x320au, 0x1554u, 0x1232u, 0x1111u,
-        0x1463u, 0x1423u, 0x1023u, 0x1224u, 0x1312u, 0x1013u, 0x1343u,
-        0x4335u, 0x1aa1u, 0x1343u, 0x1432u, 0x1005u, 0x3258u, 0x1381u,
-        0x1592u, 0x4344u, 0x6369u, 0x3645u, 0x6369u, 0x6369u
+    /* ReDMCSB DUNGEON.C G0243 Properties is the word after Ranges,
+     * before Resistances. MEDIA357 and MEDIA720 have identical Properties.
+     * M059_WARINESS uses bits 12..15 (C22 Demon = 0xBDF9). */
+    static const uint16_t creature_properties[27] = {
+        0x299Bu, 0x33A9u, 0x710Au, 0x96AAu, 0x58FFu, 0x4338u, 0x10F1u,
+        0x25C4u, 0x4664u, 0x3BFFu, 0x5497u, 0x55A5u, 0x6596u, 0x5734u,
+        0xD952u, 0x15ABu, 0x2148u, 0x19FDu, 0x7AFFu, 0xAC77u, 0x7679u,
+        0x696Au, 0xBDF9u, 0xFF37u, 0xBF7Cu, 0xFF37u, 0xFF37u,
     };
     if (creature_type < 0 || creature_type >= 27) return 0;
-    return (int)(csb_v1_runtime_uses_media720_creature_table(profile)
-        ? media720_properties[creature_type]
-        : media357_properties[creature_type]);
+    (void)profile;
+    return (int)creature_properties[creature_type];
 }
 
 static int csb_v1_runtime_creature_attack_ticks(int creature_type)
@@ -9839,7 +9838,7 @@ static int csb_v1_runtime_apply_explosion_party_action(
     int i;
 
     if (!profile || !action || !rng ||
-        !profile->party_state_valid ||
+        !profile->party_state_valid || profile->victory ||
         action->kind != COMBAT_ACTION_APPLY_DAMAGE_CHAMPION ||
         action->rawAttackValue <= 0) {
         return 0;
@@ -9863,7 +9862,8 @@ static int csb_v1_runtime_apply_explosion_party_action(
         int scaled_attack = 0;
         int selected_wounds = 0;
 
-        if (champion->CurrentHealth <= 0 ||
+        if (i + 1 == profile->candidate_champion_ordinal ||
+            champion->CurrentHealth <= 0 ||
             (champion->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD) != 0) {
             continue;
         }
@@ -9874,8 +9874,8 @@ static int csb_v1_runtime_apply_explosion_party_action(
                 profile,
                 i, action->attackTypeCode,
                 &defender) ||
-            !F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
-                action->attackTypeCode,
+            !csb_v1_runtime_scale_champion_damage_f0321(
+                profile, i, action->attackTypeCode,
                 randomized_attack,
                 action->allowedWounds,
                 &defender,
@@ -9894,15 +9894,16 @@ static int csb_v1_runtime_apply_explosion_party_action(
                 NULL)) {
             selected_wounds = 0;
         }
-        champion->Wounds = (uint16_t)(champion->Wounds |
-                                      (uint16_t)selected_wounds);
-        if (scaled_attack >= champion->CurrentHealth) {
-            champion->CurrentHealth = 0;
-            csb_v1_runtime_mark_champion_dead(profile, i);
-        } else {
-            champion->CurrentHealth =
-                (int16_t)(champion->CurrentHealth - scaled_attack);
-        }
+        /* F0324 calls F0321, which accumulates G0409/G0410. F0320
+         * applies the combined pending damage after the timeline pass,
+         * including death, damage display and C12 scheduling. */
+        if (scaled_attack > UINT16_MAX -
+                profile->champion_pending_damage[i]) continue;
+        profile->champion_pending_damage[i] = (uint16_t)(
+            profile->champion_pending_damage[i] + scaled_attack);
+        profile->champion_pending_wounds[i] |= (uint16_t)selected_wounds;
+        /* F0321 wakes a resting party after accepting positive damage. */
+        if (profile->csbwin_party_sleeping) profile->csbwin_party_sleeping = 0;
         applied++;
     }
     return applied;
@@ -13176,7 +13177,6 @@ static int csb_v1_runtime_apply_projectile_champion_action(
     struct RngState_Compat *rng,
     int poison_attack)
 {
-    CSB_V1_Champion *champion;
     struct CombatantChampionSnapshot_Compat defender;
     int champion_index = -1;
     int scaled_attack = 0;
@@ -13206,8 +13206,8 @@ static int csb_v1_runtime_apply_projectile_champion_action(
     if (champion_index < 0 ||
         !csb_v1_runtime_fill_defender_combat_snapshot(
             profile, champion_index, action->attackTypeCode, &defender) ||
-        !F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
-            action->attackTypeCode,
+        !csb_v1_runtime_scale_champion_damage_f0321(
+            profile, champion_index, action->attackTypeCode,
             action->rawAttackValue,
             action->allowedWounds,
             &defender,
@@ -13227,7 +13227,6 @@ static int csb_v1_runtime_apply_projectile_champion_action(
         return 0;
     }
 
-    champion = &profile->party_state.Champions[champion_index];
     if (scaled_attack > (int)(UINT16_MAX -
                               profile->champion_pending_damage[champion_index])) {
         return 0;
@@ -13720,7 +13719,6 @@ static int csb_v1_runtime_try_launch_creature_projectile(
     struct ProjectileCreateInput_Compat input;
     struct TimelineEvent_Compat first_move;
     int creature_type;
-    int direction;
     int distance;
     int attack_range;
     int source_projectile;
@@ -16082,7 +16080,77 @@ int csb_v1_runtime_thing_type_is_floor_object(int thing_type)
            thing_type == THING_TYPE_JUNK;
 }
 
-static int csb_v1_runtime_grab_object_for_view_cell(
+/* A native C15 receipt includes the mutable Next word. F0163/F0164
+ * can change a different C15's Next while moving an ordinary object.
+ * Snapshot only already-authenticated owners and refresh only that word
+ * when the same owner remains linked at the same location. */
+typedef struct {
+    int slot, receipt, map, x, y;
+    uint16_t thing;
+    uint8_t bytes[4];
+} CSB_V1_C15LinkSnapshot;
+
+static int csb_v1_runtime_snapshot_c15_links(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_C15LinkSnapshot *snapshots)
+{
+    CSB_V1_DungeonData *dungeon = profile->dungeon_handle;
+    int count = 0;
+    for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
+        struct ExplosionInstance_Compat *e = &profile->explosions.entries[i];
+        const uint8_t *raw;
+        unsigned short thing;
+        unsigned char priority;
+        int type, size;
+        if ((e->slotIndex < 0 || !e->reserved0) ||
+            !e->sourceC15Fingerprint ||
+            !dm1_v1_c25_owner_receipt_unpack_pc34(e->sourceC25Priority, &thing, &priority) ||
+            (thing >> 14) != (unsigned)e->cell ||
+            !csb_v1_runtime_square_contains_thing(dungeon, thing, e->mapIndex, e->mapX, e->mapY))
+            continue;
+        raw = csb_v1_dungeon_get_thing_record(dungeon, thing, &type, NULL, &size);
+        if (!raw || type != THING_TYPE_EXPLOSION || size != 4 ||
+            (raw[2] & 127) != e->explosionType || (raw[2] >> 7) != e->centered ||
+            raw[3] != e->attack ||
+            dm1_v1_c15_layout_fingerprint_pc34(raw, 4) != e->sourceC15Fingerprint)
+            continue;
+        snapshots[count].slot = i;
+        snapshots[count].receipt = e->sourceC25Priority;
+        snapshots[count].map = e->mapIndex;
+        snapshots[count].x = e->mapX;
+        snapshots[count].y = e->mapY;
+        snapshots[count].thing = thing;
+        memcpy(snapshots[count].bytes, raw, 4);
+        ++count;
+    }
+    return count;
+}
+
+static void csb_v1_runtime_refresh_c15_links(
+    CSB_V1_RuntimeProfile *profile, const CSB_V1_C15LinkSnapshot *snapshots, int count)
+{
+    CSB_V1_DungeonData *dungeon = profile->dungeon_handle;
+    for (int i = 0; i < count; ++i) {
+        const CSB_V1_C15LinkSnapshot *snapshot = &snapshots[i];
+        struct ExplosionInstance_Compat *e = &profile->explosions.entries[snapshot->slot];
+        const uint8_t *raw;
+        int type, size;
+        if ((e->slotIndex < 0 || !e->reserved0) ||
+            e->sourceC25Priority != snapshot->receipt || e->mapIndex != snapshot->map ||
+            e->mapX != snapshot->x || e->mapY != snapshot->y ||
+            !csb_v1_runtime_square_contains_thing(
+                dungeon, snapshot->thing, snapshot->map, snapshot->x, snapshot->y))
+            continue;
+        raw = csb_v1_dungeon_get_thing_record(dungeon, snapshot->thing, &type, NULL, &size);
+        if (!raw || type != THING_TYPE_EXPLOSION || size != 4 ||
+            raw[2] != snapshot->bytes[2] || raw[3] != snapshot->bytes[3] ||
+            e->sourceC15Fingerprint !=
+                dm1_v1_c15_layout_fingerprint_pc34(snapshot->bytes, 4))
+            continue;
+        e->sourceC15Fingerprint = dm1_v1_c15_layout_fingerprint_pc34(raw, 4);
+    }
+}
+
+static int csb_v1_runtime_grab_object_for_view_cell_untracked(
     CSB_V1_RuntimeProfile *profile,
     int view_cell,
     int alcove,
@@ -16185,6 +16253,21 @@ static int csb_v1_runtime_grab_object_for_view_cell(
     return 1;
 }
 
+static int csb_v1_runtime_grab_object_for_view_cell(
+    CSB_V1_RuntimeProfile *profile, int view_cell, int alcove, uint16_t *out_thing)
+{
+    CSB_V1_C15LinkSnapshot snapshots[EXPLOSION_LIST_CAPACITY];
+    int count, result;
+    if (!profile || !profile->dungeon_handle)
+        return csb_v1_runtime_grab_object_for_view_cell_untracked(
+            profile, view_cell, alcove, out_thing);
+    count = csb_v1_runtime_snapshot_c15_links(profile, snapshots);
+    result = csb_v1_runtime_grab_object_for_view_cell_untracked(
+        profile, view_cell, alcove, out_thing);
+    csb_v1_runtime_refresh_c15_links(profile, snapshots, count);
+    return result;
+}
+
 int csb_v1_runtime_grab_floor_object_for_view_cell_pc34(
     CSB_V1_RuntimeProfile *profile, int view_cell, uint16_t *out_thing)
 {
@@ -16197,7 +16280,7 @@ int csb_v1_runtime_grab_alcove_object_pc34(
     return csb_v1_runtime_grab_object_for_view_cell(profile, 2, 1, out_thing);
 }
 
-static int csb_v1_runtime_drop_leader_hand_at_cell(
+static int csb_v1_runtime_drop_leader_hand_at_cell_untracked(
     CSB_V1_RuntimeProfile *profile, int view_cell, int alcove, int vi_altar)
 {
     static const int step_x[4] = { 0, 1, 0, -1 };
@@ -16267,6 +16350,21 @@ static int csb_v1_runtime_drop_leader_hand_at_cell(
         (void)dm1v1_event_add(&profile->timeline_queue, &event);
     }
     return 1;
+}
+
+static int csb_v1_runtime_drop_leader_hand_at_cell(
+    CSB_V1_RuntimeProfile *profile, int view_cell, int alcove, int vi_altar)
+{
+    CSB_V1_C15LinkSnapshot snapshots[EXPLOSION_LIST_CAPACITY];
+    int count, result;
+    if (!profile || !profile->dungeon_handle)
+        return csb_v1_runtime_drop_leader_hand_at_cell_untracked(
+            profile, view_cell, alcove, vi_altar);
+    count = csb_v1_runtime_snapshot_c15_links(profile, snapshots);
+    result = csb_v1_runtime_drop_leader_hand_at_cell_untracked(
+        profile, view_cell, alcove, vi_altar);
+    csb_v1_runtime_refresh_c15_links(profile, snapshots, count);
+    return result;
 }
 
 int csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(
@@ -16435,9 +16533,13 @@ int csb_v1_runtime_decode_visible_inscription_text_pc34(
     things.textDataWordCount = dungeon->text_word_count;
     things.textStrings = &text_string;
     things.textStringCount = 1;
+    /* DUNVIEW.C F0107 selects C2_TEXT_TYPE_SCROLL on F31J before
+     * F0168's Japanese second pass. Its separators and escape-30 bank
+     * differ from the English M648 inscription path. */
     decoded = F0508_DUNGEON_DecodeTextStringThing_Compat(
-        &things, 0, DUNGEON_TEXT_TYPE_INSCRIPTION, (char *)glyphs,
-        (int)sizeof(glyphs));
+        &things, 0, profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA
+            ? DUNGEON_TEXT_TYPE_SCROLL : DUNGEON_TEXT_TYPE_INSCRIPTION,
+        (char *)glyphs, (int)sizeof(glyphs));
     if (decoded < 0) return 0;
     if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
         uint8_t unpacked[256];
@@ -17514,7 +17616,8 @@ static int csb_v1_runtime_f0312_action_hand_strength(
     const CSB_V1_Champion *champion,
     uint16_t thing,
     const CSB_V1_RuntimeWeaponInfoPc34 *weapon_info,
-    struct RngState_Compat *rng)
+    struct RngState_Compat *rng,
+    int slot)
 {
     int strength;
     int object_weight;
@@ -17528,7 +17631,8 @@ static int csb_v1_runtime_f0312_action_hand_strength(
     strength = F0732_COMBAT_RngRandom_Compat(rng, 16) +
                (int)champion->Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_CUR];
     object_weight = csb_v1_runtime_get_object_weight_pc34_compat(profile, thing);
-    max_load = (int)csb_v1_champion_get_maximum_load(champion);
+    max_load = (int)csb_v1_runtime_champion_maximum_load_pc34_compat(
+        profile, champion_index);
     if (max_load <= 0) {
         max_load =
             ((int)champion->Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_CUR] << 3) +
@@ -17568,13 +17672,105 @@ static int csb_v1_runtime_f0312_action_hand_strength(
     }
 
     strength = csb_v1_runtime_stamina_adjusted_value(champion, strength);
-    if ((champion->Wounds & COMBAT_WOUND_ACTION_HAND) != 0) {
+    if ((champion->Wounds & (slot == 0 ? COMBAT_WOUND_READY_HAND :
+                                               COMBAT_WOUND_ACTION_HAND)) != 0) {
         strength >>= 1;
     }
     strength >>= 1;
     if (strength < 0) return 0;
     if (strength > 100) return 100;
     return strength;
+}
+
+/* CHAMPION.C F0321 calls F0313 independently for each allowed slot.
+ * F0313 calls F0312 for each equipped hand shield before its vitality
+ * roll. Keep this CSB-owned state and RNG ordering out of the generic
+ * snapshot, which cannot represent the per-slot random shield strength. */
+static int csb_v1_runtime_scale_champion_damage_f0321(
+    const CSB_V1_RuntimeProfile *profile, int champion_index,
+    int attack_type, int attack, int allowed_wounds,
+    const struct CombatantChampionSnapshot_Compat *defender,
+    struct RngState_Compat *rng, int *out_damage, int *out_rng_calls)
+{
+    static const int factor[6] = {5, 5, 4, 6, 3, 1};
+    const CSB_V1_Champion *champion;
+    struct CombatantChampionSnapshot_Compat local;
+    int sum = 0, count = 0, calls = 0, base;
+    if (!profile || !defender || !rng || !out_damage ||
+        champion_index < 0 || champion_index >= profile->party_state.ChampionCount ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS) return 0;
+    if (out_rng_calls) *out_rng_calls = 0;
+    local = *defender;
+    local.isResting = profile->csbwin_party_sleeping ? 1 : 0;
+    if (attack_type == COMBAT_ATTACK_NORMAL || attack_type == COMBAT_ATTACK_MAGIC ||
+        attack_type == COMBAT_ATTACK_PSYCHIC || attack <= 0)
+        return F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
+            attack_type, attack, allowed_wounds, &local, rng, out_damage,
+            out_rng_calls);
+    if (attack_type == COMBAT_ATTACK_FIRE) {
+        int adjusted;
+        /* F0321 C1 subtracts FireShieldDefense after F0307, before
+         * F0313 applies body armor and hand shields. */
+        if (!F0734_COMBAT_GetStatisticAdjustedAttackForSource_Compat(
+                local.statisticAntifire, 255, attack,
+                local.preserveMegamaxF0307Bug, &adjusted)) return 0;
+        attack = adjusted - local.partyShieldDefense;
+        if (attack <= 0) { *out_damage = 0; return 1; }
+    }
+    champion = &profile->party_state.Champions[champion_index];
+    base = local.separateBodyShield ? local.bodyShieldDefense : local.partyShieldDefense;
+    for (int slot = 0; slot < 6; ++slot) {
+        CSB_V1_F0143ArmourDefenseReceiptPc34 armour;
+        if (csb_v1_runtime_f0143_armour_defense_receipt_pc34(
+                profile->dungeon_handle, champion->Slots[slot], 0, &armour) &&
+            armour.is_shield) base -= armour.defense;
+    }
+    for (int slot = 0; slot < 6; ++slot) {
+        int defense, rolls = 0, shield = 0;
+        CSB_V1_F0143ArmourDefenseReceiptPc34 armour;
+        if (!(allowed_wounds & (1 << slot))) continue;
+        for (int hand = 0; hand < 2; ++hand) {
+            uint16_t thing = champion->Slots[hand];
+            if (csb_v1_runtime_f0143_armour_defense_receipt_pc34(
+                    profile->dungeon_handle, thing, attack_type == COMBAT_ATTACK_SHARP,
+                    &armour) && armour.is_shield) {
+                int strength = csb_v1_runtime_f0312_action_hand_strength(
+                    profile, champion_index, champion, thing, NULL, rng, hand);
+                shield += ((strength + armour.defense) * factor[slot]) >>
+                          (hand == slot ? 4 : 5);
+                ++calls;
+            }
+        }
+        local.woundDefense[slot] = 0;
+        if (slot > 1 && csb_v1_runtime_f0143_armour_defense_receipt_pc34(
+                profile->dungeon_handle, champion->Slots[slot],
+                attack_type == COMBAT_ATTACK_SHARP, &armour))
+            local.woundDefense[slot] = armour.defense;
+        if (local.separateBodyShield) local.bodyShieldDefense = base + shield;
+        else local.partyShieldDefense = base + shield;
+        if (!F0733b_COMBAT_GetChampionWoundDefenseRng_Compat(
+                &local, slot, attack_type == COMBAT_ATTACK_SHARP, rng,
+                &defense, &rolls)) return 0;
+        calls += rolls;
+        sum += defense;
+        ++count;
+    }
+    if (count) sum /= count;
+    if (attack_type == COMBAT_ATTACK_SELF) {
+        int ninja = 0;
+        sum >>= 1;
+        if (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
+            profile->variant_id != CSB_V1_VARIANT_ST21_EN &&
+            profile->variant_id != CSB_V1_VARIANT_ST_F20E &&
+            profile->variant_id != CSB_V1_VARIANT_ST_F20J)
+            ninja = csb_v1_runtime_get_champion_skill_level(profile, champion_index, 1);
+        if (ninja > 0) sum += ninja;
+    }
+    if (sum > 130) sum = 130;
+    *out_damage = (attack * (130 - sum)) >> 6;
+    if (*out_damage < 0) *out_damage = 0;
+    if (out_rng_calls) *out_rng_calls = calls;
+    return 1;
 }
 
 typedef struct {
@@ -17605,7 +17801,7 @@ static int csb_v1_runtime_resolve_melee_strength_pc34(
         strength_context->champion,
         strength_context->action_thing,
         strength_context->weapon_info,
-        rng);
+        rng, 1);
     *out_rng_call_count = 1;
     return 1;
 }
@@ -20094,7 +20290,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
         champion,
         thrown_thing,
         weapon_info_ptr,
-        &rng);
+        &rng, 1);
     /* F0328 calls F0325 and F0304 after F0312, before it reads
      * the THROW mastery for projectile energy. Keep the transaction
      * reversible when the projectile pool cannot admit the throw. */
@@ -21684,7 +21880,7 @@ static int csb_v1_runtime_try_closed_door_melee(
             champion,
             action_thing,
             runtime_weapon,
-            rng);
+            rng, 1);
         /* ReDMCSB: MENU.C F0407 lines 1308-1324 routes only the door-hit
          * actions here; PROJEXPL.C F0232 lines 1575-1594 checks the door
          * record's MeleeDestructible bit, compares attack with the active
@@ -22527,37 +22723,38 @@ static void csb_v1_runtime_process_party_floor_sensors_at_level(
         if (!record) break;
         if (thing_type >= 4) break;
         if (thing_type == 2) {
-            /* ReDMCSB MOVESENS.C F0276:1630-1633 decodes a TextString when
-             * the party enters its square.  Firestaff owns only one C015
-             * receipt, so admit one visible original C02 record and reject a
-             * multi-text list rather than inventing QuePrintLines behavior. */
+            /* MOVESENS.C F0276:1630-1633 prints each C02 in chain
+             * order. F0168 prefixes a line feed, so F0047 advances the
+             * message rows before printing each decoded single line. */
             if (add_party && !party_square && dungeon->square_bytes == 1 &&
                 thing_size >= 4) {
-                int scan = first_thing;
-                int scan_guard;
-                int text_count = 0;
                 CSB_V1_RuntimeTextMessageReceipt message_receipt;
-
-                for (scan_guard = 0;
-                     scan_guard < 128 && scan != 0xFFFE && scan != 0xFFFF;
-                     ++scan_guard) {
-                    int scan_type;
-                    if (!csb_v1_dungeon_get_thing_record(
-                            dungeon, (uint16_t)scan, &scan_type, NULL, NULL)) {
-                        break;
+                memset(&message_receipt, 0, sizeof(message_receipt));
+                if (csb_v1_runtime_stage_openroom_text_message(
+                        profile, (uint16_t)thing,
+                        csb_v1_runtime_read_u16(record + 2),
+                        &message_receipt)) {
+                    CSB_V1_RuntimePartyTextRowsReceipt *rows =
+                        &profile->csb_party_text_rows_receipt;
+                    int row;
+                    if (!rows->valid ||
+                        (uint32_t)(profile->game_time - rows->source_game_time) >= 70u) {
+                        memset(rows, 0, sizeof(*rows));
                     }
-                    if (scan_type == 2) ++text_count;
-                    scan = csb_v1_runtime_sensor_next_thing(
-                        dungeon, (uint16_t)scan);
-                }
-                if (text_count == 1) {
-                    memset(&message_receipt, 0, sizeof(message_receipt));
-                    if (csb_v1_runtime_stage_openroom_text_message(
-                            profile, (uint16_t)thing,
-                            csb_v1_runtime_read_u16(record + 2),
-                            &message_receipt)) {
-                        profile->csbwin_text_message_receipt = message_receipt;
+                    for (row = 0; row < 3; ++row) {
+                        memcpy(rows->rows[row], rows->rows[row + 1],
+                               sizeof(rows->rows[row]));
                     }
+                    memset(rows->rows[3], 0, sizeof(rows->rows[3]));
+                    {
+                        size_t length = strlen(message_receipt.text);
+                        if (length >= sizeof(rows->rows[3]))
+                            length = sizeof(rows->rows[3]) - 1u;
+                        memcpy(rows->rows[3], message_receipt.text, length);
+                    }
+                    rows->valid = 1;
+                    rows->source_game_time = profile->game_time;
+                    profile->csbwin_text_message_receipt = message_receipt;
                 }
             }
             thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
@@ -24633,12 +24830,12 @@ static int csb_v1_runtime_door_hits_group(
 
 /* TIMELINE.C F0241 calls F0324 before reopening an occupied door.
  * Queue F0321 damage rather than changing health during the timeline pass. */
-static void csb_v1_runtime_door_hits_party(
+static int csb_v1_runtime_door_hits_party(
     CSB_V1_RuntimeProfile *profile)
 {
     struct RngState_Compat rng;
-    int i;
-    if (!profile || !profile->party_state_valid) return;
+    int i, damaged = 0;
+    if (!profile || !profile->party_state_valid || profile->victory) return 0;
     if (profile->csbwin_random_seed_valid) rng.seed = profile->csbwin_random_seed;
     else F0730_COMBAT_RngInit_Compat(&rng, profile->dungeon_seed ^
         profile->game_time ^ UINT32_C(0xF0241));
@@ -24649,18 +24846,23 @@ static void csb_v1_runtime_door_hits_party(
         int damage = 0, wounds = 0;
         /* F0241's unparenthesized expression evaluates to 0x0004
          * (the original head wound bit), even for horizontal doors. */
-        if (!csb_v1_runtime_fill_defender_combat_snapshot(
+        if (i + 1 == profile->candidate_champion_ordinal ||
+            profile->party_state.Champions[i].CurrentHealth <= 0 ||
+            !csb_v1_runtime_fill_defender_combat_snapshot(
                 profile, i, COMBAT_ATTACK_SELF, &defender) ||
-            !F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
-                COMBAT_ATTACK_SELF, attack, 0x0004, &defender, &rng,
+            !csb_v1_runtime_scale_champion_damage_f0321(
+                profile, i, COMBAT_ATTACK_SELF, attack, 0x0004, &defender, &rng,
                 &damage, NULL) || damage <= 0 ||
             !F0739c_COMBAT_SelectChampionWoundsF0321ForSourceRng_Compat(
                 damage, 0x0004, &defender, &rng, &wounds, NULL) ||
             damage > UINT16_MAX - profile->champion_pending_damage[i]) continue;
         profile->champion_pending_damage[i] += (uint16_t)damage;
         profile->champion_pending_wounds[i] |= (uint16_t)wounds;
+        if (profile->csbwin_party_sleeping) profile->csbwin_party_sleeping = 0;
+        ++damaged;
     }
     if (profile->csbwin_random_seed_valid) profile->csbwin_random_seed = rng.seed;
+    return damaged;
 }
 
 static void csb_v1_runtime_door_sound(
@@ -24707,8 +24909,8 @@ static void csb_v1_runtime_apply_door_timeline_record(
         profile->party_x == record->mapX && profile->party_y == record->mapY &&
         profile->party_state_valid && profile->party_state.ChampionCount > 0) {
         *square = (uint8_t)(*square & (uint8_t)~0x07u);
-        csb_v1_runtime_door_hits_party(profile);
-        csb_v1_runtime_door_sound(profile, record, CSB_V1_SOUND_PARTY_DAMAGED);
+        if (csb_v1_runtime_door_hits_party(profile))
+            csb_v1_runtime_door_sound(profile, record, CSB_V1_SOUND_PARTY_DAMAGED);
         csb_v1_runtime_schedule_door_animation_followup(profile, record, effect);
         return;
     }
@@ -24757,7 +24959,6 @@ static void csb_v1_runtime_apply_group_aspect_timeline_record(
         uint16_t group_thing = (uint16_t)thing;
         int thing_type;
         int thing_size;
-        int count;
 
         group_record = csb_v1_runtime_mutable_thing_record(
             profile->dungeon_handle, group_thing, &thing_type, &thing_size);
@@ -24865,6 +25066,7 @@ static int csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
     int door_state;
     int effect;
     int next_state;
+    int party_blocked = 0;
     uint8_t staged_square;
     int event_index;
     CSB_V1_CSBWin512TimerSummary successor;
@@ -24891,59 +25093,27 @@ static int csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
     effect = timer->ubyte9;
     if (door_state == 5 ||
         (effect == DM1_EFFECT_SET && door_state == 0) ||
-        (effect == DM1_EFFECT_CLEAR && door_state == 4)) {
+        (effect == DM1_EFFECT_CLEAR && door_state == 4 &&
+         !(timer->level == profile->current_level &&
+           timer->ubyte6 == profile->party_x &&
+           timer->ubyte7 == profile->party_y &&
+           profile->party_state_valid && profile->party_state.ChampionCount > 0))) {
         return 1;
     }
 
-    if (effect == DM1_EFFECT_CLEAR && timer->level == profile->current_level &&
+    if (effect == DM1_EFFECT_CLEAR && door_state != 0 &&
+        timer->level == profile->current_level &&
         timer->ubyte6 == profile->party_x && timer->ubyte7 == profile->party_y &&
         profile->party_state_valid && profile->party_state.ChampionCount > 0) {
-        /* ReDMCSB TIMELINE.C F0241: closing door on party deals 5 damage
-         * (SHARP) to each living champion. */
-        int ci;
-        struct RngState_Compat crush_rng;
-        F0730_COMBAT_RngInit_Compat(&crush_rng,
-            profile->dungeon_seed ^ profile->game_time ^
-            (uint32_t)timer->ubyte6 ^ ((uint32_t)timer->ubyte7 << 8));
-        for (ci = 0; ci < profile->party_state.ChampionCount &&
-                     ci < CSB_V1_MAX_CHAMPIONS; ++ci) {
-            CSB_V1_Champion *champion = &profile->party_state.Champions[ci];
-            struct CombatantChampionSnapshot_Compat defender;
-            int scaled = 0;
-            if (champion->CurrentHealth <= 0 ||
-                (champion->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD) != 0) {
-                continue;
-            }
-            if (!csb_v1_runtime_fill_defender_combat_snapshot(
-                    profile, ci, COMBAT_ATTACK_SHARP, &defender) ||
-                !F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
-                    COMBAT_ATTACK_SHARP, 5, 0x3Fu, &defender,
-                    &crush_rng, &scaled, NULL) ||
-                scaled <= 0) {
-                continue;
-            }
-            if (scaled >= champion->CurrentHealth) {
-                champion->CurrentHealth = 0;
-                csb_v1_runtime_mark_champion_dead(profile, ci);
-            } else {
-                champion->CurrentHealth =
-                    (int16_t)(champion->CurrentHealth - scaled);
-            }
-        }
-        {
-            CsbV1AudioRequest crush_sound;
-            memset(&crush_sound, 0, sizeof(crush_sound));
-            crush_sound.soundIndex = 18;
-            crush_sound.mapX = (int16_t)timer->ubyte6;
-            crush_sound.mapY = (int16_t)timer->ubyte7;
-            crush_sound.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
-            (void)csb_v1_runtime_request_source_sound(profile, &crush_sound);
-        }
+        party_blocked = 1;
+        if (csb_v1_runtime_door_hits_party(profile))
+            csb_v1_runtime_door_sound(profile, record,
+                                     CSB_V1_SOUND_PARTY_DAMAGED);
     }
     /* ReDMCSB TIMELINE.C F0241 lines ~1118-1140: a material creature group
      * on a closing door reverses the door direction to EFFECT_SET (reopen).
      * Non-material creatures phase through and do not block. */
-    if (effect == DM1_EFFECT_CLEAR && profile->dungeon_handle) {
+    if (!party_blocked && effect == DM1_EFFECT_CLEAR && profile->dungeon_handle) {
         int mat = csb_v1_runtime_square_has_material_group(
             profile->dungeon_handle, timer->level,
             timer->ubyte6, timer->ubyte7);
@@ -24952,7 +25122,8 @@ static int csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
         }
     }
     {
-        next_state = door_state + (effect == DM1_EFFECT_SET ? -1 : 1);
+        next_state = party_blocked ? 0 :
+            door_state + (effect == DM1_EFFECT_SET ? -1 : 1);
         staged_square = (uint8_t)((*square & (uint8_t)~0x07u) |
                                   (uint8_t)next_state);
     }
@@ -25401,9 +25572,12 @@ static void csb_v1_runtime_move_open_square_objects(
             (void)csb_v1_runtime_f0249_move_imported_c15(profile, object, level, x, y);
             continue;
         }
+        CSB_V1_C15LinkSnapshot snapshots[EXPLOSION_LIST_CAPACITY];
+        int snapshot_count = csb_v1_runtime_snapshot_c15_links(profile, snapshots);
         (void)csb_v1_runtime_apply_object_consequences_at_square(
             profile, dungeon, &object, x, &destination_level,
             &destination_x, &destination_y);
+        csb_v1_runtime_refresh_c15_links(profile, snapshots, snapshot_count);
     }
 }
 
@@ -26613,10 +26787,11 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
             break;
         }
         case DM1_EVENT_THIEVES_EYE:
-            if (profile->csbwin_character_tail_see_thru_walls > 0u)
+            if (profile->csbwin_character_tail_see_thru_walls > 0u) {
                 --profile->csbwin_character_tail_see_thru_walls;
-                profile->party_state.Event73CountThievesEye =
-                    profile->csbwin_character_tail_see_thru_walls;
+            }
+            profile->party_state.Event73CountThievesEye =
+                profile->csbwin_character_tail_see_thru_walls;
             break;
         case DM1_EVENT_PARTY_SHIELD: {
             unsigned word = csb_v1_runtime_native_words_are_big_endian(profile->variant_id)
@@ -35668,6 +35843,7 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
         int square_type;
         int door_state;
         int next_door_state;
+        int party_blocked = 0;
         struct DM1_Event_V1 next;
         CSB_V1_CSBWin512TimerSummary successor;
         int event_index;
@@ -35705,57 +35881,22 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
                 profile->party_y == record->mapY &&
                 profile->party_state_valid &&
                 profile->party_state.ChampionCount > 0) {
-                int ci;
-                struct RngState_Compat crush_rng;
-                F0730_COMBAT_RngInit_Compat(&crush_rng,
-                    profile->dungeon_seed ^ profile->game_time ^
-                    (uint32_t)record->mapX ^
-                    ((uint32_t)record->mapY << 8));
-                for (ci = 0; ci < profile->party_state.ChampionCount &&
-                             ci < CSB_V1_MAX_CHAMPIONS; ++ci) {
-                    CSB_V1_Champion *ch =
-                        &profile->party_state.Champions[ci];
-                    struct CombatantChampionSnapshot_Compat def;
-                    int sc = 0;
-                    if (ch->CurrentHealth <= 0 ||
-                        (ch->Attributes &
-                         CSB_V1_CHAMPION_ATTRIBUTE_DEAD) != 0)
-                        continue;
-                    if (!csb_v1_runtime_fill_defender_combat_snapshot(
-                            profile, ci, COMBAT_ATTACK_SHARP, &def) ||
-                        !F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
-                            COMBAT_ATTACK_SHARP, 5, 0x3Fu, &def,
-                            &crush_rng, &sc, NULL) ||
-                        sc <= 0)
-                        continue;
-                    if (sc >= ch->CurrentHealth) {
-                        ch->CurrentHealth = 0;
-                        csb_v1_runtime_mark_champion_dead(profile, ci);
-                    } else {
-                        ch->CurrentHealth =
-                            (int16_t)(ch->CurrentHealth - sc);
-                    }
-                }
-                {
-                    CsbV1AudioRequest cs;
-                    memset(&cs, 0, sizeof(cs));
-                    cs.soundIndex = 18;
-                    cs.mapX = (int16_t)record->mapX;
-                    cs.mapY = (int16_t)record->mapY;
-                    cs.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
-                    (void)csb_v1_runtime_request_source_sound(profile, &cs);
-                }
+                party_blocked = 1;
+                if (csb_v1_runtime_door_hits_party(profile))
+                    csb_v1_runtime_door_sound(profile, record,
+                                              CSB_V1_SOUND_PARTY_DAMAGED);
             }
             {
                 uint8_t eff2 = timer->ubyte9;
-                if (eff2 == 1u && csb_v1_runtime_door_hits_group(
+                if (!party_blocked && eff2 == 1u && csb_v1_runtime_door_hits_group(
                         profile, record->mapIndex, record->mapX,
                         record->mapY, door_state)) eff2 = 0u;
-                if (eff2 == 1u && door_state == 4) return 1;
-                next_door_state = door_state + (eff2 == 0u ? -1 : 1);
+                if (!party_blocked && eff2 == 1u && door_state == 4) return 1;
+                next_door_state = party_blocked ? 0 :
+                    door_state + (eff2 == 0u ? -1 : 1);
                 if (next_door_state < 0) next_door_state = 0;
                 if (next_door_state > 4) next_door_state = 4;
-                if (next_door_state == 0 || next_door_state == 4) {
+                if (!party_blocked && (next_door_state == 0 || next_door_state == 4)) {
                     *square = (uint8_t)((*square & (uint8_t)~0x07u) |
                                         (uint8_t)next_door_state);
                     return 1;
@@ -38645,6 +38786,103 @@ static void csb_v1_runtime_record_party_scent(
         DM1_V1_NEEDS_SCENT_MERGE_CYCLES_PC34 | 24u);
 }
 
+/* CLIKMENU.C F0366:294-296 calls F0286 for the two leading
+ * cells, then F0321(C2, attack 1, torso|legs) once per distinct target.
+ * F0313 evaluates each hand shield through F0312 before its vitality roll,
+ * separately for each eligible wound slot. Resting remains gated here. */
+static void csb_v1_runtime_apply_wall_collision_f0366(
+    CSB_V1_RuntimeProfile *profile, int target_x, int target_y, int cell)
+{
+    struct RngState_Compat rng;
+    int previous = -1;
+    if (!profile || !profile->party_state_valid ||
+        profile->party_state.ChampionCount <= 0 ||
+        !profile->csbwin_random_seed_valid || profile->csbwin_party_sleeping ||
+        !profile->dungeon_handle || csb_v1_dungeon_get_raw_square(
+            profile->dungeon_handle, profile->current_level, target_x, target_y) < 0)
+        return;
+    rng.seed = profile->csbwin_random_seed;
+    for (int pass = 0; pass < 2; ++pass) {
+        int cells[4], target = -1;
+        if (!F0229_DM1_GROUP_SetOrderedCellsToAttack_Compat(
+                cells, profile->party_x, profile->party_y, target_x, target_y,
+                (unsigned)((cell + pass) & 3), &rng)) break;
+        for (int i = 0; i < 4; ++i) {
+            target = csb_v1_runtime_champion_index_in_cell(
+                &profile->party_state, cells[i]);
+            if (target >= 0) break;
+        }
+        if (target < 0 || target == previous) continue;
+        previous = target;
+        /* F0321 rejects the candidate and a victorious party before
+         * consuming any defense or wound randomness. */
+        if (target + 1 == profile->candidate_champion_ordinal || profile->victory)
+            continue;
+        {
+            struct CombatantChampionSnapshot_Compat defender;
+            int defense = 0, wounds = 0, damage, ninja = 0, valid = 1;
+            const CSB_V1_Champion *champion = &profile->party_state.Champions[target];
+            static const int wound_factor[6] = {5, 5, 4, 6, 3, 1};
+            int base_defense;
+            if (!csb_v1_runtime_fill_defender_combat_snapshot(
+                    profile, target, COMBAT_ATTACK_SELF, &defender)) continue;
+            /* The generic snapshot includes raw shield armor. F0313 instead
+             * uses strength-scaled hand shields and only the targeted body
+             * slot's armor. Remove that snapshot contribution first. */
+            base_defense = defender.partyShieldDefense;
+            for (int slot = 0; slot < 6; ++slot) {
+                CSB_V1_F0143ArmourDefenseReceiptPc34 armour;
+                if (csb_v1_runtime_f0143_armour_defense_receipt_pc34(
+                        profile->dungeon_handle, champion->Slots[slot], 0, &armour) &&
+                    armour.is_shield) base_defense -= armour.defense;
+            }
+            for (int slot = 3; slot <= 4; ++slot) {
+                int slot_defense;
+                defender.partyShieldDefense = base_defense;
+                /* ReDMCSB CHAMPION.C F0313:1338-1349 visits ready
+                 * hand before action hand, drawing one F0312 random
+                 * strength per shield before F0313's vitality draw. */
+                for (int hand = 0; hand < 2; ++hand) {
+                    CSB_V1_F0143ArmourDefenseReceiptPc34 armour;
+                    uint16_t thing = champion->Slots[hand];
+                    if (csb_v1_runtime_f0143_armour_defense_receipt_pc34(
+                            profile->dungeon_handle, thing, 0, &armour) &&
+                        armour.is_shield) {
+                        int strength = csb_v1_runtime_f0312_action_hand_strength(
+                            profile, target, champion, thing, NULL, &rng, hand);
+                        defender.partyShieldDefense +=
+                            ((strength + armour.defense) * wound_factor[slot]) >> 5;
+                    }
+                }
+                if (!F0733b_COMBAT_GetChampionWoundDefenseRng_Compat(
+                        &defender, slot, 0, &rng, &slot_defense, NULL)) {
+                    valid = 0;
+                    break;
+                }
+                defense += slot_defense;
+            }
+            if (!valid) continue;
+            defense = (defense / 2) >> 1;
+            /* MEDIA720 adds F0303 ninja after halving defense. */
+            if (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
+                profile->variant_id != CSB_V1_VARIANT_ST21_EN &&
+                profile->variant_id != CSB_V1_VARIANT_ST_F20E &&
+                profile->variant_id != CSB_V1_VARIANT_ST_F20J)
+                ninja = csb_v1_runtime_get_champion_skill_level(profile, target, 1);
+            if (ninja > 0) defense += ninja;
+            damage = defense < 130 ? (130 - defense) >> 6 : 0;
+            if (damage > 0 &&
+                F0739c_COMBAT_SelectChampionWoundsF0321ForSourceRng_Compat(
+                    damage, 0x18, &defender, &rng, &wounds, NULL) &&
+                damage <= UINT16_MAX - profile->champion_pending_damage[target]) {
+                profile->champion_pending_damage[target] += (uint16_t)damage;
+                profile->champion_pending_wounds[target] |= (uint16_t)wounds;
+            }
+        }
+    }
+    profile->csbwin_random_seed = rng.seed;
+}
+
 int csb_v1_runtime_process_input_queue(
     CSB_V1_RuntimeProfile *profile,
     struct Dm1V1InputCommandQueuePc34Compat *queue,
@@ -38810,6 +39048,16 @@ int csb_v1_runtime_process_input_queue(
                     local_result.disabled_movement_ticks_after = 0;
                 }
                 if (local_result.movement_blocked_by_wall) {
+                    if (local_result.movement_destination_square_type == 0 ||
+                        local_result.movement_destination_square_type == 4 ||
+                        local_result.movement_destination_square_type == 6) {
+                        int cell = (profile->party_dir +
+                            local_result.queue_result.command -
+                            DM1_V1_COMMAND_MOVE_FORWARD + 2) & 3;
+                        csb_v1_runtime_apply_wall_collision_f0366(profile,
+                            local_result.movement_destination_x,
+                            local_result.movement_destination_y, cell);
+                    }
                     if (local_result.movement_destination_square_type == 4) {
                         local_result.movement_blocked_by_door = 1;
                     } else if (local_result.movement_destination_square_type == 6) {
@@ -38829,6 +39077,12 @@ int csb_v1_runtime_process_input_queue(
                             local_result.movement_destination_y,
                             &local_result);
                     }
+                    /* CLIKMENU.C F0366:317-323 discards queued input
+                     * after a blocked step. F0357 preserves only release/stop
+                     * commands and replays a pending click. Raw host keyboard
+                     * ownership remains with the caller. */
+                    F0357_COMMAND_DiscardAllInputWithPendingResolverPc34Compat(
+                        queue, NULL, NULL);
                 }
                 if (local_result.movement_step_applied) {
                     csb_v1_runtime_remove_party_floor_sensors(profile, &local_result);
@@ -39139,7 +39393,7 @@ void csb_v1_runtime_tick(CSB_V1_RuntimeProfile *profile, uint32_t dt_ms)
      * (C147/C148 toggle G0301_B_GameTimeTicking). */
     while (!profile->game_over && !profile->victory &&
            csb_v1_runtime_tick_due(profile, 0U)) {
-        csb_v1_fire_tick(profile);
+        csb_v1_fire_tick(profile, NULL, NULL);
     }
 }
 
@@ -39211,14 +39465,20 @@ int csb_v1_runtime_f0390_refresh_champion_directions_pc34_compat(
     return 0;
 }
 
-int csb_v1_runtime_tick_v1(CSB_V1_RuntimeProfile *profile)
+int csb_v1_runtime_tick_v1_with_panel_hook_pc34(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_SourcePanelHook_PC34 hook, void *context)
 {
     if (!profile || profile->paused) return 0;
     if (profile->game_over || profile->victory) return 0;
 
     profile->total_play_ms += CSB_V1_TICK_MS_NOMINAL;
-    csb_v1_fire_tick(profile);
+    csb_v1_fire_tick(profile, hook, context);
     return 1;
+}
+
+int csb_v1_runtime_tick_v1(CSB_V1_RuntimeProfile *profile)
+{
+    return csb_v1_runtime_tick_v1_with_panel_hook_pc34(profile, NULL, NULL);
 }
 
 int csb_v1_runtime_set_dungeon_view_palette_index(

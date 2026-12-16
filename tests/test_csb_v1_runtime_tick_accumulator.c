@@ -8291,6 +8291,8 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
     queue_explosion_advance_event(&profile, &first_advance);
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C25 party fireball reaches the scheduled boundary");
+    profile.champion_pending_damage[1] = 7u;
+    profile.champion_pending_wounds[1] = 0x20u;
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C25 party fireball dispatches through the explosion handler");
     CHECK(profile.explosions.count == 0,
@@ -8304,6 +8306,14 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
     CHECK(profile.party_state.Champions[1].CurrentHealth < 500 &&
               profile.party_state.Champions[1].CurrentHealth > 0,
           "C25 party fireball damages the other living champion");
+    CHECK(profile.champion_display_damage[1] ==
+              (uint16_t)(500 - profile.party_state.Champions[1].CurrentHealth) &&
+              profile.champion_display_damage[1] > 7u &&
+              (profile.party_state.Champions[1].Wounds & 0x20u) &&
+              profile.champion_pending_damage[1] == 0u &&
+              profile.champion_pending_wounds[1] == 0u &&
+              profile.party_state.Champions[1].HideDamageReceivedEventIndex >= 0,
+          "C25 fireball combines with pending damage and wounds at F0320");
 
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     dungeon.square_first_thing_base = 66;
@@ -12990,10 +13000,12 @@ static void test_offparty_group_c37_uses_media357_movement_ticks(void)
     }
 }
 
-/* ReDMCSB MEDIA357 C22 Properties=0x4344 (Wariness 4), while Resistances is
- * 0xBDF9. The compatibility profile had put Resistances in its Properties
- * field, falsely taking the F0202 wary-creature branch. */
-static void test_offparty_nonwary_demon_crosses_type_restricted_teleporter(void)
+/* ReDMCSB G0243: C22 has Ranges=0x4344, Properties=0xBDF9
+ * (Wariness 11). C18 has Properties=0x7AFF (Wariness 7).
+ * F0202 blocks only the wary creature when F0139 excludes its type. */
+static void check_offparty_teleporter_wariness(uint8_t creature_type,
+                                               int movement_ticks,
+                                               int should_cross)
 {
     const uint16_t group_thing = (uint16_t)(4u << 10);
     const uint16_t teleporter_thing = (uint16_t)(1u << 10);
@@ -13006,7 +13018,6 @@ static void test_offparty_nonwary_demon_crosses_type_restricted_teleporter(void)
     struct DM1_Event_V1 event;
     int event_index;
 
-    printf("\n-- CSB off-party non-wary C22 C05 movement --\n");
     setup_offparty_group_fixture(&profile, &dungeon, raw, sizeof(raw));
     profile.variant_id = CSB_V1_VARIANT_ST_F20E; /* MEDIA357 F20E. */
     /* Keep map 0's type catalogue distinct from map 1's square bytes. */
@@ -13032,7 +13043,7 @@ static void test_offparty_nonwary_demon_crosses_type_restricted_teleporter(void)
     test_put_le16(raw, 124, 0xffffu);
 
     test_put_le16(raw, 128, 0xfffeu); /* C04.Next */
-    raw[132] = 22u;                   /* C22 Demon; MEDIA357 Wariness is 4. */
+    raw[132] = creature_type;          /* C04 type from G0243. */
     raw[133] = 0xffu;
     test_put_le16(raw, 134, 40u);
     test_put_le16(raw, 142, 0u);
@@ -13048,30 +13059,53 @@ static void test_offparty_nonwary_demon_crosses_type_restricted_teleporter(void)
     event.b_mapY = 1;
     CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0 &&
               csb_v1_runtime_tick_v1(&profile) == 1,
-          "off-party Demon C37 processes one controlled eastward attempt");
+          "off-party C37 processes one controlled eastward attempt");
     CHECK(profile.csbwin_random_seed == expected_seed,
           "off-party C05 attempt consumes exactly one F0209 draw");
-    CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 1, 1, 1) ==
-              THING_ENDOFLIST &&
-              csb_v1_dungeon_get_first_thing(&dungeon, 1, 2, 1) ==
-                  teleporter_thing &&
-              csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 2) ==
-                  group_thing,
-          "MEDIA357 non-wary Demon crosses C05 despite target type exclusion");
-    CHECK(profile.active_group_state_count == 1u,
-          "C05 handoff creates ActiveGroup state on the party map");
+    if (should_cross) {
+        CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 1, 1, 1) ==
+                  THING_ENDOFLIST &&
+                  csb_v1_dungeon_get_first_thing(&dungeon, 1, 2, 1) ==
+                      teleporter_thing &&
+                  csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 2) ==
+                      group_thing,
+              "F0202 admits the non-wary creature through C05");
+        CHECK(profile.active_group_state_count == 1u,
+              "C05 handoff creates ActiveGroup state on the party map");
+    } else {
+        CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 1, 1, 1) ==
+                  group_thing &&
+                  csb_v1_dungeon_get_first_thing(&dungeon, 1, 2, 1) ==
+                      teleporter_thing &&
+                  csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 2) < 0,
+              "F0202 blocks the wary Demon at the excluded target map");
+        CHECK(profile.active_group_state_count == 0u,
+              "blocked C05 does not create active-group ownership");
+    }
     event_index = find_queued_event_type(
         &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
     CHECK(event_index >= 0 &&
               DM1_MAP_TIME_MAP(
-                  profile.timeline_queue.events[event_index].map_time) == 0u &&
-              profile.timeline_queue.events[event_index].b_mapX == 2u &&
-              profile.timeline_queue.events[event_index].b_mapY == 2u &&
+                  profile.timeline_queue.events[event_index].map_time) ==
+                      (unsigned)(should_cross ? 0 : 1) &&
+              profile.timeline_queue.events[event_index].b_mapX ==
+                      (unsigned)(should_cross ? 2 : 1) &&
+              profile.timeline_queue.events[event_index].b_mapY ==
+                      (unsigned)(should_cross ? 2 : 1) &&
               DM1_MAP_TIME_TIME(
                   profile.timeline_queue.events[event_index].map_time) ==
-                      profile.game_time - 1u + 1u &&
-              profile.timeline_queue.events[event_index].priority == 245u,
-          "C05 handoff schedules C37 at GameTime+1 with MEDIA357 priority 245");
+                      profile.game_time - 1u +
+                      (unsigned)(should_cross ? 1 : movement_ticks * 2) &&
+              profile.timeline_queue.events[event_index].priority ==
+                      (unsigned)(255 - movement_ticks),
+          "C37 ownership, priority and delay follow the F0202 outcome");
+}
+
+static void test_offparty_teleporter_uses_creature_wariness(void)
+{
+    printf("\n-- CSB off-party C05 wariness --\n");
+    check_offparty_teleporter_wariness(22u, 10, 0); /* Demon */
+    check_offparty_teleporter_wariness(18u, 14, 1); /* Ruster */
 }
 
 static void test_offparty_group_teleporter_hands_off_to_party_map(void)
@@ -13484,7 +13518,7 @@ int main(void)
     test_csbwin_resume_restores_appended_dsa_tracing();
     test_offparty_group_events_use_media240_random_step();
     test_offparty_group_c37_uses_media357_movement_ticks();
-    test_offparty_nonwary_demon_crosses_type_restricted_teleporter();
+    test_offparty_teleporter_uses_creature_wariness();
     test_offparty_group_teleporter_hands_off_to_party_map();
     printf("\nPASSED: %d\nFAILED: %d\n", passed, failed);
     if (failed == 0) {

@@ -178,8 +178,8 @@ int main(void)
                      M11_GameView_HandleInput(&view,
                          M12_MENU_INPUT_CHAMPION_3_INVENTORY),
                      M11_GAME_INPUT_REDRAW);
-    ok &= expect_int("F3 selects champion slot 2",
-                     view.world.party.activeChampionIndex, 2);
+    ok &= expect_int("F3 selects inventory ordinal 3",
+                     view.dm1InventoryChampionOrdinal, 3);
     ok &= expect_int("F3 opens inventory", view.inventoryPanelActive, 1);
     ok &= expect_int("F3 again redraws",
                      M11_GameView_HandleInput(&view,
@@ -211,9 +211,9 @@ int main(void)
     ok &= expect_string("CSB disk menu source load label", view.dialogChoices[0],
                         "LOAD SAVED GAME");
     ok &= expect_string("CSB disk menu source save-and-play label", view.dialogChoices[1],
-                        "SAVE AND PLAY");
+                        "SAVE GAME");
     ok &= expect_string("CSB disk menu source save-and-quit label", view.dialogChoices[2],
-                        "SAVE AND QUIT");
+                        "QUIT GAME");
     ok &= expect_int("movement ignored while disk menu is open",
                      M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP),
                      M11_GAME_INPUT_REDRAW);

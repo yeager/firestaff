@@ -88,3 +88,22 @@ int csb_v1_atari_hud_draw_bar_graphs(
     memcpy(framebuffer, candidate, sizeof(candidate));
     return 1;
 }
+
+int csb_v1_atari_hud_highlight_spell_tabs(
+    uint8_t *framebuffer, size_t framebuffer_size, int caster,
+    unsigned living_champion_mask)
+{
+    if (!framebuffer || framebuffer_size < SCREEN_WIDTH * SCREEN_HEIGHT ||
+        caster < 0 || caster >= 4) return 0;
+    for (int index = 0; index < 4; ++index) {
+        int left = 233 + 14 * index;
+        int right;
+        if (index != caster && !(living_champion_mask & (1u << index))) continue;
+        if (index > caster) left += 33;
+        right = index == caster ? left + 44 : left + 11;
+        for (int y = 42; y <= (index == caster ? 49 : 48); ++y)
+            for (int x = left; x <= right; ++x)
+                framebuffer[y * SCREEN_WIDTH + x] ^= 4u;
+    }
+    return 1;
+}

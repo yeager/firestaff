@@ -55,6 +55,7 @@ static unsigned get16(const unsigned char *raw, int offset)
 static void fixture(unsigned char raw[98])
 {
     memset(raw, 0, 98);
+    put16(raw, 2, 6); /* native map byte count */
     raw[4] = 1; put16(raw, 6, 2); put16(raw, 10, 2);
     put16(raw, 12, 1); put16(raw, 12 + 5 * 2, 2);
     put16(raw, 44 + 8, (2u << 6) | (1u << 11)); /* 3x2 */

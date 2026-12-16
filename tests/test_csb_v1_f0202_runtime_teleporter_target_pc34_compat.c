@@ -106,6 +106,7 @@ static void test_target_admission(int admits_creature)
     test_put_le16(raw, 72, 0x2002u); /* C05 Scope includes groups. */
     test_put_le16(raw, 74, 0u);      /* TargetMapIndex = 0. */
     test_put_le16(raw, 76, 0xfffeu);
+    test_put_le16(raw, 78, 0xfffeu); /* GROUP.Slot is empty. */
     raw[80] = 22u; /* Demon: Properties high nibble B, wariness 11. */
     raw[81] = 0xffu;
     test_put_le16(raw, 82, 40u);

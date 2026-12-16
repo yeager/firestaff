@@ -81,15 +81,15 @@ int main(void)
               report.first_avail_timer == 3u && report.timer_sequence == 0x90u,
           "export retains source GAMEBLOCK2 timer counters");
 
-    /* Keep the live event receipt exact while corrupting only the retained
-     * CSBWin heap order. Field-by-field event matching must not make this
-     * exportable as a replacement TimerQueue. */
+    /* CSBWin serializes its queue as stored. A live-matched timer may
+     * differ from the host heap comparator; export must preserve its bytes
+     * and still reject any mismatch with the live event receipt. */
     event_index = profile.timeline_queue.timeline[0];
     profile.csbwin_timers[2].time = 103u;
     profile.timeline_queue.events[event_index].map_time = 103u;
     check(csb_v1_runtime_export_csbwin_core_save_to_memory(
-              &profile, bytes, sizeof(bytes), &size) != 0,
-          "live-matched timer with an invalid CSBWin heap rejects export");
+              &profile, bytes, sizeof(bytes), &size) == 0,
+          "live-matched source timer exports without host heap reordering");
 
     profile.csbwin_timers[2].time = 100u;
     profile.timeline_queue.events[event_index].map_time = 100u;

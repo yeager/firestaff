@@ -108,9 +108,9 @@ int main(void) {
     M12_StartupLaunchGate gate;
     int changed;
     const int gridLeft = 42 + 390 + 44;
-    const int cardW = (1920 - gridLeft - 48 - 22 * 2) / 3;
-    const int csbCardCenterX = gridLeft + 1 * (cardW + 22) + cardW / 2;
-    const int hitCardH = ((1080 - 130) - 40 - 22) / 2;
+    const int cardW = (1920 - gridLeft - 48 - 18 * 3) / 4;
+    const int csbCardCenterX = gridLeft + 1 * (cardW + 18) + cardW / 2;
+    const int hitCardH = ((1080 - 130) - 18) / 2;
     const int cardCenterY = 40 + hitCardH / 2;
     const int platformCardCenterX = 160 + 250;
     const int choiceCardCenterY = 280 + 125;

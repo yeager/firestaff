@@ -80,6 +80,38 @@ static int move_forward(CSB_V1_RuntimeProfile *profile)
            result.movement_step_applied == 1;
 }
 
+/* A long valid C02 must not overwrite the next display row or lose the
+ * separately retained full decoded receipt. */
+static void check_long_message(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    unsigned char raw[512];
+    int i;
+
+    make_dungeon(&dungeon, raw, 1);
+    memset(raw + 160, 0, sizeof(raw) - 160u);
+    dungeon.raw_size = sizeof(raw);
+    dungeon.thing_type_counts[2] = 1;
+    dungeon.text_word_count = 47;
+    put_le16(raw, 66, (unsigned short)(2u << 10));
+    put_le16(raw, 68, 0xfffeu);
+    put_le16(raw, 70, 1u);
+    /* 138 A glyphs followed by the F0168 terminator. */
+    for (i = 0; i < 46; ++i) put_le16(raw, 160 + i * 2, 0u);
+    put_le16(raw, 252, (unsigned short)(31u << 10));
+    prepare_party(&profile, &dungeon);
+    CHECK(move_forward(&profile), "F0267 enters the long C02 square");
+    CHECK(profile.csbwin_text_message_receipt.valid &&
+              strlen(profile.csbwin_text_message_receipt.text) == 138u,
+          "F0276 retains the full 138-glyph decoded receipt");
+    CHECK(profile.csb_party_text_rows_receipt.valid &&
+              strlen(profile.csb_party_text_rows_receipt.rows[3]) == 127u &&
+              strspn(profile.csb_party_text_rows_receipt.rows[3], "A") == 127u &&
+              !profile.csb_party_text_rows_receipt.rows[2][0],
+          "F0047 bounds a long display row and preserves adjacent rows");
+}
+
 int main(void)
 {
     static const CSB_V1_VariantId amigaVariants[] = {
@@ -149,6 +181,7 @@ int main(void)
     CHECK(!profile.csbwin_text_message_receipt.valid,
           "invisible or malformed C02 text remains fail-closed");
 
+    check_long_message();
     printf("PASSED: %d\nFAILED: %d\n", passed, failed);
     return failed ? 1 : 0;
 }

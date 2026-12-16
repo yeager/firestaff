@@ -267,6 +267,7 @@ static void test_dungeon_real_format_square_first_thing_chain(void)
     const uint16_t raw_bit_a = (uint16_t)(0 | ((3 - 1) << 6) | ((3 - 1) << 11));
 
     memset(buf, 0, sizeof(buf));
+    put_le16(buf, 2, (uint16_t)(sizeof(buf) - raw_map)); /* map bytes */
     put_le16(buf, 0, 0);       /* text data word count */
     buf[4] = 1;                /* map count */
     put_le16(buf, 6, 0);       /* text string word count */
@@ -320,6 +321,7 @@ static void test_dungeon_live_mutable_thing_chain(void)
     const uint16_t weapon_c = 0x1402u;
 
     memset(buf, 0, sizeof(buf));
+    put_le16(buf, 2, (uint16_t)(sizeof(buf) - raw_map)); /* map bytes */
     buf[4] = 1;
     put_le16(buf, 10, 4);             /* two occupied slots plus capacity */
     put_le16(buf, 12 + 5 * 2, 3);     /* three 4-byte weapon records */
@@ -387,6 +389,7 @@ static void test_dungeon_live_mutable_thing_chain_between_levels(void)
     const uint16_t weapon_b = 0x1401u;
 
     memset(buf, 0, sizeof(buf));
+    put_le16(buf, 2, (uint16_t)(sizeof(buf) - raw_map)); /* map bytes */
     buf[4] = 2;
     put_le16(buf, 10, 3);
     put_le16(buf, 12 + 5 * 2, 2);
@@ -441,6 +444,7 @@ static void test_dungeon_real_format_expool_db11_skin_lookup(void)
     int r;
 
     memset(buf, 0, sizeof(buf));
+    put_le16(buf, 2, (uint16_t)(sizeof(buf) - raw_map)); /* map bytes */
     put_le16(buf, 0, 0);       /* text data word count */
     buf[4] = 1;                /* map count */
     put_le16(buf, 6, 0);       /* text string word count */
@@ -1211,6 +1215,7 @@ static void test_runtime_custom_background_skin_grid_from_expool(void)
     const uint32_t default_hash = default_record_id * 0xbb40e62du;
 
     memset(buf, 0, sizeof(buf));
+    put_le16(buf, 2, (uint16_t)(sizeof(buf) - raw_map)); /* map bytes */
     put_le16(buf, 0, 0);
     buf[4] = 1;
     put_le16(buf, 6, 0);
@@ -1285,6 +1290,7 @@ static void test_runtime_custom_background_skin_grid_from_csbwin_tail(void)
     const uint32_t default_hash = default_record_id * 0xbb40e62du;
 
     memset(buf, 0, sizeof(buf));
+    put_le16(buf, 2, (uint16_t)(sizeof(buf) - raw_map)); /* map bytes */
     put_le16(buf, 0, 0);
     buf[4] = 1;
     put_le16(buf, 6, 0);

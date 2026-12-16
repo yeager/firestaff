@@ -1758,6 +1758,8 @@ typedef struct M11_GameViewState {
      * csbBootProfile owns the live CSB_V1_RuntimeProfile and any loaded
      * DUNGEON.DAT handle. */
     void *csbBootProfile;     /* CSB_V1_BootProfile* */
+    /* Session-owned, allocated on the first native F31 magic-map draw. */
+    void *csbMagicMapPresentation;
     /* Separate HINTLOAD/HINTMAIN Atari R1 program state. */
     void *csbHintOracleRuntime;
     void *csbHintOracleSaveInfo;

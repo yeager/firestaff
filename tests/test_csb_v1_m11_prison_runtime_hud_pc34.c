@@ -463,8 +463,18 @@ static int check_atari_st_c232_hud_frame(const char *graphics_path,
         for (y = 0; y < 9; ++y)
             memset(covered + (size_t)y * 320u + x, 0, 43u);
     }
+    /* F0393/F0394 draw the selected caster and the C011 spell strip
+     * over C232. These live pixels have their own source checks. */
+    for (int y = 42; y <= 49; ++y)
+        memset(covered + (size_t)y * 320u + 233u, 0, 87u);
+    for (int y = 50; y <= 73; ++y)
+        memset(covered + (size_t)y * 320u + 224u, 0, 96u);
     for (index = 0u; index < sizeof(expected); ++index) {
-        if (covered[index] && framebuffer[index] != expected[index]) return 0;
+        if (covered[index] && framebuffer[index] != expected[index]) {
+            fprintf(stderr, "Atari C232 static mismatch at (%zu,%zu): %u != %u\n",
+                    index % 320u, index / 320u, framebuffer[index], expected[index]);
+            return 0;
+        }
     }
     return plan.valid && matched == CSB_V1_CSBWIN_LAYOUT_0232_HUD_MATERIAL_COUNT;
 }

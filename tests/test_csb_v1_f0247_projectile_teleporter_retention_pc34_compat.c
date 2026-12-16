@@ -130,7 +130,8 @@ int main(void)
           "C49 follows C05 before scanning the destination Thing chain");
     CHECK(profile.projectiles.count == 0 &&
               read_le16(raw, 102) == (unsigned short)(3u << 10) &&
-              read_le16(raw, 160) == (unsigned short)(0xd400u) &&
+              read_le16(raw, 160) == 0xfffeu &&
+              read_le16(raw, 162) == (unsigned short)(0x1400u) &&
               read_le16(raw, 180) == 0xfffeu,
           "F0215 retains the arrow once in the destination C03/C04 Thing chain");
     printf("PASSED: %d\nFAILED: %d\n", passed, failed);

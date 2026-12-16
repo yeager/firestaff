@@ -65,6 +65,7 @@
 #include "firestaff_cmp_decode.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #ifdef _WIN32
@@ -156,7 +157,16 @@ static int write_gate_dungeon(const char *path)
 
 static void prime_verified_profile(CSB_V1_BootProfile *p)
 {
+    const char *root = getenv("FIRESTAFF_CSB_ATARI_BOOT_TEST_MEDIA");
     char dungeon_path[256];
+    if (root && root[0]) {
+        csb_v1_boot_profile_init(p);
+        if (csb_v1_boot_scan_assets(p, root) == 0 && p->assets_verified) {
+            csb_v1_boot_set_save_root(p, s_gate_tmp);
+            return;
+        }
+        csb_v1_boot_cleanup(p);
+    }
     mkdir(s_gate_tmp, 0755);
     snprintf(dungeon_path, sizeof(dungeon_path), "%s/DUNGEON.DAT", s_gate_tmp);
     write_gate_dungeon(dungeon_path);
@@ -1225,15 +1235,28 @@ int main(void)
 {
     printf("=== CSB V1 Title/Import Startup UI Gate ===\n\n");
     test_profile_init_resets_engine_version_to_dm1();
-    test_enter_game_flips_engine_version_to_csb();
-    test_cleanup_resets_engine_version_to_dm1();
     test_enter_game_without_assets_leaves_version_at_dm1();
-    test_cmp_import_cannot_create_boot_party();
-    test_cmp_import_bad_magic_rejected();
+    if (getenv("FIRESTAFF_CSB_ATARI_BOOT_TEST_MEDIA") &&
+        getenv("FIRESTAFF_CSB_ATARI_BOOT_TEST_MEDIA")[0]) {
+        test_enter_game_flips_engine_version_to_csb();
+        test_cleanup_resets_engine_version_to_dm1();
+        test_cmp_import_cannot_create_boot_party();
+        test_cmp_import_bad_magic_rejected();
+        test_diagnostic_report_surfaces_title_import_status();
+    } else {
+        CSB_V1_BootProfile metadata_only;
+        /* Runtime entry requires decoded original media, not fabricated
+         * paths or verification flags. Exercise that rejection without
+         * requiring copyrighted data in CI. */
+        prime_verified_profile(&metadata_only);
+        CHECK(csb_v1_boot_enter_game(&metadata_only) != 0,
+              "metadata-only profile cannot enter the CSB runtime");
+        csb_v1_boot_cleanup(&metadata_only);
+        puts("SKIP: original-media positive boot checks (set FIRESTAFF_CSB_ATARI_BOOT_TEST_MEDIA)");
+    }
     test_mark_imported_party_ready_uses_existing_party();
     test_utility_action_cursor_drives_select_action();
     test_utility_panel_layout_owns_visible_hit_area();
-    test_diagnostic_report_surfaces_title_import_status();
     test_real_startup_asset_selection_rejects_generic_paths();
     test_runtime_asset_gate_binds_session_and_owned_artwork();
     test_runtime_asset_session_frame_keeps_verified_surfaces_alive();

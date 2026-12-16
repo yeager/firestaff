@@ -1,5 +1,6 @@
 /* CSB F0341/F0803/F0804. The F31 graphics bank owns every pixel. */
 #include "redmcsb_f0804_draw_magic_map_pc34_compat.h"
+#include "m11_csb_magic_map_presentation.h"
 
 typedef struct M11_CsbMagicMap {
     const M11_GameViewState *view;
@@ -9,7 +10,7 @@ typedef struct M11_CsbMagicMap {
     unsigned char *fb;
     int width, height, map, origin_x, origin_y, grid_x, grid_y;
     int tile_x, tile_y;
-    uint32_t random_seed;
+    CSB_MagicMapRandom *random;
     const unsigned char *layout;
     size_t layout_size;
     int failed;
@@ -89,6 +90,7 @@ static int m11_csb_map_square(void *ctx, int16_t x, int16_t y, int16_t dir,
     M11_CsbMagicMap *r = ctx;
     const CSB_V1_DungeonData *d = r->dungeon;
     int sq, type, thing, count, i, is_fake = 0, allow_footprints = 0;
+    int links = 0;
     if (!out || dir < 0 || dir > 3 || r->map < 0 || r->map >= d->level_count)
         return 0;
     memset(out, 0, sizeof(*out));
@@ -127,6 +129,9 @@ static int m11_csb_map_square(void *ctx, int16_t x, int16_t y, int16_t dir,
             }
         }
         while (thing != 0xfffe && ((thing >> 10) & 15) <= 3) {
+            /* A native object record is at least four bytes. Reject cyclic
+             * chains in damaged custom data instead of hanging the UI. */
+            if (++links > d->raw_size / 4) return 0;
             int tt = (thing >> 10) & 15, bytes = 0;
             const unsigned char *record = csb_v1_dungeon_get_thing_record(d, (uint16_t)thing, NULL, NULL, &bytes);
             int side = (((thing >> 14) - dir) & 3);
@@ -162,6 +167,7 @@ static int m11_csb_map_square(void *ctx, int16_t x, int16_t y, int16_t dir,
         }
         {
             while (thing != 0xfffe && ((thing >> 10) & 15) <= 3) {
+                if (++links > d->raw_size / 4) return 0;
                 int tt = (thing >> 10) & 15, bytes = 0;
                 const unsigned char *record = csb_v1_dungeon_get_thing_record(d, (uint16_t)thing, NULL, NULL, &bytes);
                 if (!record || bytes < 4) return 0;
@@ -287,8 +293,7 @@ static int16_t m11_csb_map_random_four(void *ctx)
     M11_CsbMagicMap *r = ctx;
     /* BASE.C F0029 advances G0349. This is a private snapshot for one
      * source panel composition. Host repaints must never advance gameplay. */
-    r->random_seed = r->random_seed * UINT32_C(0xbb40e62d) + UINT32_C(11);
-    return (int16_t)((r->random_seed >> 8) & 3u);
+    return csb_v1_magic_map_random_four_pc34_compat(r->random);
 }
 static int m11_csb_map_square_tracked(void *ctx, int16_t x, int16_t y, int16_t dir,
                                        RedmcsbF0804Square_Compat *out)
@@ -338,7 +343,7 @@ static int m11_csb_map_select(void *ctx, int16_t map)
 }
 
 static int m11_draw_csb_fmtowns_magic_map(const M11_GameViewState *state,
-    unsigned char *fb, int width, int height)
+    unsigned char *fb, int width, int height, CSB_MagicMapRandom *random)
 {
     const CSB_V1_BootProfile *boot;
     const CSB_V1_Champion *champion;
@@ -363,7 +368,8 @@ static int m11_draw_csb_fmtowns_magic_map(const M11_GameViewState *state,
     ctx.layout = boot->fmtowns_layout696_bytes;
     ctx.layout_size = boot->fmtowns_layout696_size;
     ctx.fb = fb; ctx.width = width; ctx.height = height;
-    ctx.random_seed = boot->runtime.csbwin_random_seed;
+    CSB_MagicMapRandom snapshot = {boot->runtime.csbwin_random_seed, 0};
+    ctx.random = random ? random : &snapshot;
     ctx.map = boot->runtime.current_level;
     if (ctx.map < 0 || ctx.map >= ctx.dungeon->level_count ||
         !m11_csb_install_runtime_source_graphic(state, 12u) ||
@@ -414,18 +420,178 @@ static int m11_draw_csb_fmtowns_magic_map(const M11_GameViewState *state,
         global = m11_csb_map_ornament(&ctx, i);
         if (global == 2) { tiles.currentViAltarWallOrnamentIndex = (int16_t)i; break; }
     }
-    return redmcsb_f0341_draw_magic_map_panel_pc34_compat(&request, &panel, &tiles) &&
-        !ctx.failed;
+    if (!redmcsb_f0341_draw_magic_map_panel_pc34_compat(&request, &panel, &tiles) ||
+        ctx.failed) return 0;
+    return 1;
+}
+
+/* F0342 receives the leader-hand Thing directly; F0347 receives the
+ * inventory champion's action hand. They must never substitute for each
+ * other while the eye is held. */
+static int m11_csb_magic_map_scroll(const M11_GameViewState *state, int eye)
+{
+    const CSB_V1_BootProfile *boot;
+    unsigned short thing;
+    char decoded[DM1_V1_SCROLL_TEXT_MAX_LENGTH];
+    int index;
+    if (!state || !(boot = state->csbBootProfile) ||
+        (index = m11_inventory_champion_index(state)) < 0 ||
+        index >= CHAMPION_MAX_PARTY) return 0;
+    thing = eye ? DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) :
+        state->world.party.champions[index].inventory[CHAMPION_SLOT_ACTION_HAND];
+    if (thing == THING_NONE || thing == THING_ENDOFLIST ||
+        THING_GET_TYPE(thing) != THING_TYPE_SCROLL ||
+        !csb_v1_runtime_decode_scroll_text_pc34(&boot->runtime, thing,
+                                                  decoded, sizeof(decoded))) return 0;
+    return !strcmp(decoded, "MAGICMAP") || !strncmp(decoded, "MAGICMAP\n", 9);
 }
 
 static void m11_draw_csb_fmtowns_magic_map_for_scroll(const M11_GameViewState *state,
     unsigned char *fb, int width, int height)
 {
-    char decoded[DM1_V1_SCROLL_TEXT_MAX_LENGTH];
-    if (!state || !m11_csb_is_fmtowns_profile(
+    if (!state || state->resting || state->world.partyIsResting ||
+        state->dm1PressingMouth || !m11_csb_is_fmtowns_profile(
             (const CSB_V1_BootProfile *)state->csbBootProfile) ||
-        !DM1_V1_M11Runtime_DecodeInventoryActionHandScrollTextPc34Compat(
-            state, decoded, sizeof(decoded))) return;
-    if (!strcmp(decoded, "MAGICMAP") || !strncmp(decoded, "MAGICMAP\n", 9))
-        (void)m11_draw_csb_fmtowns_magic_map(state, fb, width, height);
+        !state->csbMagicMapPresentation) return;
+    if (m11_csb_magic_map_scroll(state, state->v1EyePressActive))
+        (void)M11_GameView_CsbRepaintMagicMap(state, state->csbMagicMapPresentation,
+                                              fb, width, height);
+}
+
+/* Native F31 C024 uses four-bit palette indices. The sentinel therefore
+ * cannot be a source pixel. Composition is private until the transaction
+ * succeeds, and the viewport beneath transparent C024 pixels is retained. */
+static int m11_csb_compose_magic_map(void *context, CSB_MagicMapRaster *raster,
+                                     CSB_MagicMapRandom *random)
+{
+    const M11_GameViewState *state = context;
+    unsigned char frame[320 * 200];
+    int ox, oy, x, y;
+    const CSB_V1_BootProfile *boot = state->csbBootProfile;
+    csb_v1_boot_viewport_origin_pc34(boot, &ox, &oy);
+    ox += 80; oy += 52;
+    if (ox < 0 || oy < 0 || ox + CSB_MAGIC_MAP_PANEL_WIDTH > 320 ||
+        oy + CSB_MAGIC_MAP_PANEL_HEIGHT > 200) return 0;
+    memset(frame, 0xff, sizeof(frame));
+    if (!m11_draw_csb_fmtowns_magic_map(state, frame, 320, 200, random)) return 0;
+    for (y = 0; y < CSB_MAGIC_MAP_PANEL_HEIGHT; ++y) {
+        for (x = 0; x < CSB_MAGIC_MAP_PANEL_WIDTH; ++x) {
+            unsigned char pixel = frame[(oy + y) * 320 + ox + x];
+            int i = y * CSB_MAGIC_MAP_PANEL_WIDTH + x;
+            if (pixel != 0xff) {
+                raster->pixels[i] = pixel;
+                raster->coverage[i] = 1;
+            }
+        }
+    }
+    return 1;
+}
+
+int M11_GameView_CsbPresentMagicMapEvent(M11_GameViewState *state,
+    CSB_MagicMapPresentation *presentation, CSB_MagicMapSourceEvent event)
+{
+    CSB_V1_BootProfile *boot;
+    CSB_F0292PanelInput input;
+    int index;
+    int eye;
+    if (!state || !presentation || !state->inventoryPanelActive ||
+        state->resting || state->world.partyIsResting || state->dm1PressingMouth ||
+        state->candidateMirrorPanelActive ||
+        state->v1FoodWaterPanelActive ||
+        !(boot = state->csbBootProfile) || !m11_csb_is_fmtowns_profile(boot) ||
+        !boot->runtime.party_state_valid || !boot->runtime.csbwin_random_seed_valid)
+        return 0;
+    index = m11_inventory_champion_index(state);
+    eye = event == CSB_MAGIC_MAP_F0342_DIRECT ||
+          (event == CSB_MAGIC_MAP_F0292_REFRESH && state->v1EyePressActive);
+    if (index < 0 || index >= CSB_V1_MAX_CHAMPIONS ||
+        !m11_csb_magic_map_scroll(state, eye)) return 0;
+    if (event == CSB_MAGIC_MAP_F0292_REFRESH) {
+        memset(&input, 0, sizeof(input));
+        input.champion_attributes = boot->runtime.party_state.Champions[index].Attributes;
+        input.is_inventory_champion = 1;
+        input.pressing_eye = eye;
+        input.panel_content = eye ? 10 : 0;
+        if (csb_v1_f0292_panel_route_pc34_compat(&input) !=
+            (eye ? CSB_PANEL_F0342_LEADER_OBJECT : CSB_PANEL_F0347_ACTION_HAND))
+            return 0;
+    } else if ((event == CSB_MAGIC_MAP_F0347_OPEN_OR_CHANGE && state->v1EyePressActive) ||
+               (event != CSB_MAGIC_MAP_F0347_OPEN_OR_CHANGE &&
+                event != CSB_MAGIC_MAP_F0342_DIRECT)) return 0;
+    return csb_v1_magic_map_present_event_pc34_compat(presentation, event,
+        &boot->runtime.csbwin_random_seed, m11_csb_compose_magic_map, state);
+}
+
+int M11_GameView_CsbRepaintMagicMap(const M11_GameViewState *state,
+    const CSB_MagicMapPresentation *presentation, unsigned char *frame,
+    int width, int height)
+{
+    int x, y;
+    if (!state || !state->csbBootProfile) return 0;
+    csb_v1_boot_viewport_origin_pc34(state->csbBootProfile, &x, &y);
+    return csb_v1_magic_map_repaint_pc34_compat(presentation, frame, width,
+                                               height, x + 80, y + 52);
+}
+
+/* Source event owner. F0292 redraws the inventory panel when GAMELOOP
+ * marks MASK0x0800_PANEL. The bit is consumed by F0292. Other panel
+ * types and eye/mouth routes remain owned by their existing handlers. */
+static void m11_csb_magic_map_source_panel(CSB_V1_RuntimeProfile *runtime, void *context)
+{
+    M11_GameViewState *state = context;
+    CSB_V1_BootProfile *boot;
+    int index;
+    /* GAMELOOP.C F0002 skips the panel pass while resting; F0292
+     * selects F0345 before the eye/action routes while pressing the mouth. */
+    if (!state || state->resting || state->world.partyIsResting ||
+        state->dm1PressingMouth || !(boot = state->csbBootProfile) ||
+        runtime != &boot->runtime || !state->inventoryPanelActive ||
+        !m11_csb_is_fmtowns_profile(boot)) return;
+    if (!m11_csb_magic_map_scroll(state, state->v1EyePressActive)) {
+        csb_v1_magic_map_invalidate_pc34_compat(state->csbMagicMapPresentation);
+        return;
+    }
+    index = m11_inventory_champion_index(state);
+    if (index < 0 || index >= CSB_V1_MAX_CHAMPIONS ||
+        index >= runtime->party_state.ChampionCount) return;
+    runtime->party_state.Champions[index].Attributes |= 0x0800u;
+    if (state->csbMagicMapPresentation) {
+        if (!M11_GameView_CsbPresentMagicMapEvent(state, state->csbMagicMapPresentation,
+                                                  CSB_MAGIC_MAP_F0292_REFRESH))
+            csb_v1_magic_map_invalidate_pc34_compat(state->csbMagicMapPresentation);
+    }
+    runtime->party_state.Champions[index].Attributes &= (uint16_t)~0x0800u;
+}
+
+static void m11_csb_magic_map_open_or_change(M11_GameViewState *state)
+{
+    CSB_MagicMapPresentation *cache;
+    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !m11_csb_is_fmtowns_profile(state->csbBootProfile)) return;
+    cache = state->csbMagicMapPresentation;
+    if (cache) csb_v1_magic_map_invalidate_pc34_compat(cache);
+    if (!state->inventoryPanelActive) return;
+    if (!cache) {
+        cache = calloc(1, sizeof(*cache));
+        if (!cache) return;
+        state->csbMagicMapPresentation = cache;
+    }
+    (void)M11_GameView_CsbPresentMagicMapEvent(state, cache,
+                                             CSB_MAGIC_MAP_F0347_OPEN_OR_CHANGE);
+}
+
+static void m11_csb_magic_map_eye_panel(M11_GameViewState *state)
+{
+    CSB_MagicMapPresentation *cache;
+    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !m11_csb_is_fmtowns_profile(state->csbBootProfile)) return;
+    cache = state->csbMagicMapPresentation;
+    if (cache) csb_v1_magic_map_invalidate_pc34_compat(cache);
+    if (!m11_csb_magic_map_scroll(state, 1)) return;
+    if (!cache) {
+        cache = calloc(1, sizeof(*cache));
+        if (!cache) return;
+        state->csbMagicMapPresentation = cache;
+    }
+    (void)M11_GameView_CsbPresentMagicMapEvent(state, cache, CSB_MAGIC_MAP_F0342_DIRECT);
 }

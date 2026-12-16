@@ -3,13 +3,23 @@ set -eu
 
 firestaff_cli="${1:?Firestaff executable is required}"
 media_path="${FIRESTAFF_CSB_ATARI_STX:-$HOME/.firestaff/data/csb/Chaos Strikes Back.stx}"
-archive_path="${FIRESTAFF_CSB_ATARI_STX_ARCHIVE:-$HOME/.firestaff/data/csb/Game,Chaos_Strikes_Back,Atari_ST,Software.7z}"
 archive_data_root="${FIRESTAFF_CSB_ATARI_ARCHIVE_DATA_ROOT:-}"
+archive_path="${FIRESTAFF_CSB_ATARI_STX_ARCHIVE:-${archive_data_root:-$HOME/.firestaff/data/csb}/Game,Chaos_Strikes_Back,Atari_ST,Software.7z}"
 scratch_root="${FIRESTAFF_TEST_SCRATCH:-$HOME/.codex-scratch}"
 menu_probe=""
 runtime_screenshot_dir=""
 hud_screenshot_dir=""
 direct_exit_log=""
+
+# Feed captured debug output directly to grep. A grep -q pipeline can
+# terminate its reader early and make printf fail with SIGPIPE under pipefail.
+output_matches() {
+    output_match_text=$1
+    shift
+    grep "$@" <<EOF
+$output_match_text
+EOF
+}
 
 cleanup() {
     if [ -n "$menu_probe" ]; then rm -f "$menu_probe"; fi
@@ -66,7 +76,7 @@ runtime_output="$(FIRESTAFF_AUTOTEST_SCREENSHOT_DIR="$runtime_screenshot_dir" \
 }
 case "$runtime_output" in
     *phase=inactive*startupActive=0*levelLoaded=1*map=0*party=9,0,2*runtimeTick=*)
-        if ! printf '%s\n' "$runtime_output" | grep -Eq 'csbViewportHash=[1-9][0-9]*'; then
+        if ! output_matches "$runtime_output" -Eq 'csbViewportHash=[1-9][0-9]*'; then
             echo "FAIL: native CSB Atari ST runtime did not publish its source viewport receipt"
             printf '%s\n' "$runtime_output" >&2
             exit 1
@@ -131,7 +141,7 @@ movement_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" 
 }
 case "$movement_output" in
     *phase=inactive*startupActive=0*levelLoaded=1*map=0*party=9,1,2*runtimeTick=*)
-        if ! printf '%s\n' "$movement_output" | grep -Eq 'csbViewportHash=[1-9][0-9]*'; then
+        if ! output_matches "$movement_output" -Eq 'csbViewportHash=[1-9][0-9]*'; then
             echo "FAIL: native CSB Atari ST movement did not retain its source viewport receipt"
             printf '%s\n' "$movement_output" >&2
             exit 1
@@ -158,13 +168,13 @@ if [ -n "$archive_data_root" ] && [ -d "$archive_data_root" ]; then
         printf '%s\n' "$data_root_output" >&2
         exit 1
     }
-    printf '%s\n' "$data_root_output" | grep -Fq \
+    output_matches "$data_root_output" -Fq \
         'csb-atari-animation' || {
         echo "FAIL: CSB Atari shared data-root launch did not bind its source animation" >&2
         printf '%s\n' "$data_root_output" >&2
         exit 1
     }
-    printf '%s\n' "$data_root_output" | grep -Fq 'waited-vbl=2036' || {
+    output_matches "$data_root_output" -Fq 'waited-vbl=2036' || {
         echo "FAIL: CSB Atari shared data-root launch lost the original 2,036-VBlank duration" >&2
         printf '%s\n' "$data_root_output" >&2
         exit 1
@@ -187,19 +197,19 @@ if [ -n "$archive_data_root" ] && [ -d "$archive_data_root" ]; then
         printf '%s\n' "$direct_intro_output" >&2
         exit 1
     }
-    printf '%s\n' "$direct_intro_output" | grep -Fq \
+    output_matches "$direct_intro_output" -Fq \
         'csb-atari-animation' || {
         echo "FAIL: normal CSB Atari launch did not select ANIMATE.SCR" >&2
         printf '%s\n' "$direct_intro_output" >&2
         exit 1
     }
-    if ! printf '%s\n' "$direct_intro_output" | grep -Fq \
+    if ! output_matches "$direct_intro_output" -Fq \
         'startup-source-skip game=csb candidate=amiga-swsh-ftl reason=selected-edition-not-amiga'; then
         echo "FAIL: CSB Atari launch did not record that the Amiga SWSH candidate was rejected" >&2
         printf '%s\n' "$direct_intro_output" >&2
         exit 1
     fi
-    if printf '%s\n' "$direct_intro_output" | grep -Fq \
+    if output_matches "$direct_intro_output" -Fq \
         'startup-source-complete game=csb phase=amiga-swsh-ftl'; then
         echo "FAIL: CSB Atari launch incorrectly played the sibling Amiga SWSH.FTL prelude" >&2
         printf '%s\n' "$direct_intro_output" >&2
@@ -223,7 +233,7 @@ probe_runtime_input() {
     }
     case "$input_output" in
         *phase=inactive*startupActive=0*levelLoaded=1*"map=0 party=$expected_party"*runtimeTick=*)
-            if printf '%s\n' "$input_output" | grep -Eq 'csbViewportHash=[1-9][0-9]*'; then
+            if output_matches "$input_output" -Eq 'csbViewportHash=[1-9][0-9]*'; then
                 return 0
             fi
             ;;
@@ -270,7 +280,7 @@ if [ -e "$archive_path" ]; then
     # candidate panel has closed, so its ordinal is correctly -1. The
     # original-media M11 handoff test checks C127 ordinal 4 while that panel
     # is actually open; this CLI path checks the completed transaction.
-    printf '%s\n' "$champion_output" | grep -Eq 'csbViewportHash=[1-9][0-9]*' || {
+    output_matches "$champion_output" -Eq 'csbViewportHash=[1-9][0-9]*' || {
         echo "FAIL: authentic Atari CLI route lost its viewport receipt after second-recruit movement" >&2
         printf '%s\n' "$champion_output" >&2
         exit 1
@@ -297,7 +307,7 @@ if [ -e "$archive_path" ]; then
             exit 1
             ;;
     esac
-    printf '%s\n' "$hud_output" | grep -Eq 'csbViewportHash=[1-9][0-9]*' || {
+    output_matches "$hud_output" -Eq 'csbViewportHash=[1-9][0-9]*' || {
         echo "FAIL: authentic Atari champion HUD capture lost its source viewport receipt" >&2
         printf '%s\n' "$hud_output" >&2
         exit 1
@@ -411,21 +421,21 @@ PY
         printf '%s\n' "$campaign_output" >&2
         exit 1
     }
-    printf '%s\n' "$campaign_output" | grep -F \
+    output_matches "$campaign_output" -F \
         'input=pointer-click point=216,81 result=1 last-ui-action="CSB" last-ui-outcome="DOOR SWITCH"' \
         >/dev/null || {
         echo "FAIL: authentic Atari campaign did not activate the source button door" >&2
         printf '%s\n' "$campaign_output" >&2
         exit 1
     }
-    printf '%s\n' "$campaign_output" | grep -F \
+    output_matches "$campaign_output" -F \
         'level=1 party=18,4,0 dir=2 champions=2 leader=0 active-monsters=12' \
         >/dev/null || {
         echo "FAIL: authentic Atari stair transition did not load map-1 monster groups" >&2
         printf '%s\n' "$campaign_output" >&2
         exit 1
     }
-    printf '%s\n' "$campaign_output" | grep -E \
+    output_matches "$campaign_output" -E \
         'game-combat game=csb tick=[0-9]+ type=player-attack champion=0 action=6 target=18,5 group=4103 creature=[0-3] .*hit=1 damage=[1-9][0-9]* hp=[0-9]+->[0-9]+' \
         >/dev/null || {
         echo "FAIL: authentic Atari campaign PUNCH did not damage the C04 directly ahead at map-1 coordinate 18,5" >&2
@@ -433,13 +443,13 @@ PY
         exit 1
     }
     echo "PASS: authentic Atari campaign PUNCH damaged map-1 C04 0x1007 directly ahead of the party"
-    printf '%s\n' "$campaign_output" | grep -F 'type=monster-moved' \
+    output_matches "$campaign_output" -F 'type=monster-moved' \
         >/dev/null || {
         echo "FAIL: authentic Atari map-1 groups did not move during the real-time wait" >&2
         printf '%s\n' "$campaign_output" >&2
         exit 1
     }
-    printf '%s\n' "$campaign_output" | grep -F 'target=champion index=' \
+    output_matches "$campaign_output" -F 'target=champion index=' \
         >/dev/null || {
         echo "FAIL: authentic Atari map-1 combat did not report champion health changes" >&2
         printf '%s\n' "$campaign_output" >&2
@@ -464,7 +474,7 @@ case "$menu_output" in
         exit 1
         ;;
 esac
-if printf '%s\n' "$menu_output" | grep -q 'handoffHash=00000000'; then
+if output_matches "$menu_output" -q 'handoffHash=00000000'; then
     echo "FAIL: CSB Atari ST start-menu launch did not retain a source package identity"
     printf '%s\n' "$menu_output" >&2
     exit 1
@@ -502,7 +512,7 @@ FIRESTAFF_FAIL_IF_NO_LAUNCH=1 FIRESTAFF_EXIT_AFTER_LAUNCH=1 \
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
     --width 1920 --height 1080 --menu --game csb --platform atari-st \
     --data-dir "$media_path" \
-    --script 'wait20,click:1173:262,wait20,click:1458:405,wait20,click:450:405,wait20' \
+    --script 'wait-scan-complete,wait20,click:934:262,wait20,click:1458:405,wait20,click:450:405,wait20' \
     --duration 15000 >/dev/null 2>&1
 
 for mode in v1 v21; do
@@ -514,7 +524,7 @@ for mode in v1 v21; do
         --duration 0 2>&1)" || {
         printf '%s\n' "$mode_output" >&2; exit 1;
     }
-    if ! printf '%s\n' "$mode_output" | grep -Fq "presentationMode=$expected_mode "; then
+    if ! output_matches "$mode_output" -Fq "presentationMode=$expected_mode "; then
         printf '%s\n' "$mode_output" >&2
         printf 'FAIL: CSB Atari CLI did not preserve %s\n' "$mode" >&2
         exit 1

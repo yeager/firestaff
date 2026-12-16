@@ -95,7 +95,7 @@ int main(void)
     put_le16(raw, 84, (unsigned short)((DM1_EFFECT_SET << 3) | (1u << 5)));
     put_le16(raw, 86, sensor_target(0, 0, 0));
     put_le16(raw, 88, 0xfffeu);
-    put_le16(raw, 90, 27u);
+    put_le16(raw, 90, 7u /* C05 weapon subtype maps to G0237 object type 27 */);
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;

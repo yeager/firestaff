@@ -55,6 +55,24 @@ int main(void)
     memset(pixels, 3, sizeof(pixels));
     if (csb_v1_atari_hud_draw_bar_graphs(pixels, sizeof(pixels), champions) ||
         pixels[46 + WIDTH * 2] != 3u) return 4;
+    /* F0393 selected caster 1: selected [247,291] x [42,49],
+     * living caster 0 [233,244], caster 3 [308,319]. F0006
+     * toggles only the third Atari bitplane, preserving other bits. */
+    memset(pixels, 9, sizeof(pixels));
+    if (!csb_v1_atari_hud_highlight_spell_tabs(
+            pixels, sizeof(pixels), 1, (1u << 0) | (1u << 1) | (1u << 3)))
+        return 5;
+    if (!expect_pixel(pixels, 233, 42, 13, "living tab") ||
+        !expect_pixel(pixels, 244, 48, 13, "living tab edge") ||
+        !expect_pixel(pixels, 245, 48, 9, "tab gap") ||
+        !expect_pixel(pixels, 247, 49, 13, "selected tab bottom") ||
+        !expect_pixel(pixels, 291, 49, 13, "selected tab right") ||
+        !expect_pixel(pixels, 294, 42, 9, "dead tab") ||
+        !expect_pixel(pixels, 319, 48, 13, "last living tab") ||
+        !expect_pixel(pixels, 319, 49, 9, "unselected bottom"))
+        return 6;
+    if (csb_v1_atari_hud_highlight_spell_tabs(pixels, sizeof(pixels), 4, 15u) ||
+        csb_v1_atari_hud_highlight_spell_tabs(pixels, 10, 0, 1u)) return 7;
     puts("PASS: Atari F0287 bar graph masks, heights, colors and admission");
     return 0;
 }

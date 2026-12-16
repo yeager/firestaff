@@ -32,10 +32,10 @@ static int failures = 0;
  */
 static const char* kCsbGameId = "csb";
 static const char* kCsbTitle = "CHAOS STRIKES BACK";
-static const char* kCsbVersionId = "pc34-en";
-static const char* kCsbVersionLabel = "PC 3.4 English";
-static const char* kCsbVersionShortLabel = "PC 3.4 EN";
-static const char* kCsbGraphicsMd5 = "61fbfd56887c94adc26888a9491c6611";
+static const char* kCsbVersionId = "st20-21-en";
+static const char* kCsbVersionLabel = "Atari ST 2.0/2.1 English";
+static const char* kCsbVersionShortLabel = "ST 2.1 EN";
+static const char* kCsbGraphicsMd5 = "ebf6a57af3f27782e358c0490bfd2f2e";
 static const char* kCsbDungeonMd5 = "6695d2acebce49f95db1d8f3a5c733de";
 static const char* kCsbAssetRoot = "/missing/firestaff-test-csb-required";
 static const char* kCsbRuntimeDir = "/missing/firestaff-test-csb-required/csb";
@@ -67,7 +67,7 @@ static void seed_csb_v1_complete_required_state(M12_StartupMenuState* state) {
     state->entries[kCsbGameIndex].sourceKind = M12_MENU_SOURCE_BUILTIN_CATALOG;
     state->entries[kCsbGameIndex].available = 1;
 
-    version = &state->assetStatus.versions[kCsbGameIndex][0];
+    version = &state->assetStatus.versions[kCsbGameIndex][4];
     memset(version, 0, sizeof(*version));
     version->gameId = kCsbGameId;
     version->versionId = kCsbVersionId;
@@ -101,7 +101,8 @@ static void seed_csb_v1_complete_required_state(M12_StartupMenuState* state) {
 
     state->settings.graphicsIndex = M12_PRESENTATION_V1_ORIGINAL;
     state->settings.rendererBackendIndex = M12_RENDERER_BACKEND_SOFTWARE;
-    state->gameOptions[kCsbGameIndex].versionIndex = 0;
+    state->gameOptions[kCsbGameIndex].versionIndex = 4;
+    state->gameOptions[kCsbGameIndex].architectureIndex = M12_ARCH_ATARI_ST;
     state->gameOptions[kCsbGameIndex].presentationModeIndex = M12_PRESENTATION_V1_ORIGINAL;
     state->activatedIndex = kCsbGameIndex;
     state->selectedIndex = kCsbGameIndex;

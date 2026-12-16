@@ -696,9 +696,23 @@ static void test_forward_command_handles_real_format_door_fakewall_and_pit(void)
     CHECK(result.pit_fall_damaged_champion_count == 2,
           "open-pit movement applies F0324 fall damage to both champions");
     CHECK(result.pit_fall_total_damage > 0 &&
-          profile.party_state.Champions[0].CurrentHealth < 100 &&
-          profile.party_state.Champions[1].CurrentHealth < 100,
-          "open-pit movement mutates champion health through fall damage");
+          profile.party_state.Champions[0].CurrentHealth == 100 &&
+          profile.party_state.Champions[1].CurrentHealth == 100 &&
+          profile.champion_pending_damage[0] > 0 &&
+          profile.champion_pending_damage[1] > 0,
+          "open-pit F0324 queues damage without changing health");
+    {
+        unsigned int damage0 = profile.champion_pending_damage[0];
+        unsigned int damage1 = profile.champion_pending_damage[1];
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.party_state.Champions[0].CurrentHealth == 100 - (int)damage0 &&
+              profile.party_state.Champions[1].CurrentHealth == 100 - (int)damage1 &&
+              profile.champion_display_damage[0] == damage0 &&
+              profile.champion_display_damage[1] == damage1 &&
+              profile.champion_pending_damage[0] == 0 &&
+              profile.champion_pending_damage[1] == 0,
+              "open-pit F0320 applies damage and publishes both damage receipts");
+    }
     CHECK((result.pit_fall_wound_mask &
            ~(COMBAT_WOUND_LEGS | COMBAT_WOUND_FEET)) == 0,
           "open-pit movement restricts fall wounds to legs/feet");
@@ -798,9 +812,13 @@ static void test_forward_command_chains_real_format_pits(void)
     CHECK(result.pit_fall_damaged_champion_count == 4,
           "chained-pit movement applies F0324 damage once per champion per pit");
     CHECK(result.pit_fall_total_damage > 0 &&
-          profile.party_state.Champions[0].CurrentHealth < 100 &&
-          profile.party_state.Champions[1].CurrentHealth < 100,
-          "chained-pit movement accumulates champion fall damage");
+          profile.party_state.Champions[0].CurrentHealth == 100 &&
+          profile.party_state.Champions[1].CurrentHealth == 100 &&
+          profile.champion_pending_damage[0] > 0 &&
+          profile.champion_pending_damage[1] > 0 &&
+          result.pit_fall_total_damage ==
+              profile.champion_pending_damage[0] + profile.champion_pending_damage[1],
+          "chained-pit movement accumulates both falls before F0320");
     CHECK(result.chained_move_limit_hit == 0,
           "chained-pit movement stops before the F0267 chain limit");
     CHECK(result.old_party_level == 0 && result.new_party_level == 2,
@@ -977,8 +995,255 @@ static void test_forward_command_triggers_real_format_party_floor_sensor(void)
     csb_v1_dungeon_free(&dungeon);
 }
 
+/* CLIKMENU.C F0366:317-323 discards queued movement on a blocked
+ * step. COMMAND.C F0357 retains only the release/stop commands. */
+static void test_blocked_step_discards_following_commands(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_PartyState party;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_InputCommandRuntimeResult result;
+    struct Dm1V1InputCommandQueuePc34Compat queue;
+    uint8_t raw[18];
+    csb_v1_runtime_init(&profile, NULL);
+    make_party(&party);
+    party.PartyMapX = party.PartyMapY = 1;
+    CHECK(csb_v1_runtime_set_party_state(&profile, &party) == 0,
+          "blocked-step fixture binds party");
+    profile.party_x = profile.party_y = 1;
+    make_legacy_wall_dungeon(&dungeon, raw, sizeof(raw));
+    profile.dungeon_handle = &dungeon;
+    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+    CHECK(DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+              &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0) &&
+          DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+              &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0) &&
+          DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+              &queue, DM1_V1_COMMAND_RELEASE_CHAMPION_ICON, 0, 0) &&
+          DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+              &queue, DM1_V1_COMMAND_STOP_PRESSING_EYE_MOUTH_WALL, 0, 0),
+          "blocked-step queue contains moves and release commands");
+    CHECK(csb_v1_runtime_process_input_queue(&profile, &queue, 0, 0, 0, &result) == 1 &&
+              result.movement_blocked_by_wall && queue.count == 2 &&
+              queue.commands[0].command == DM1_V1_COMMAND_RELEASE_CHAMPION_ICON &&
+              queue.commands[1].command == DM1_V1_COMMAND_STOP_PRESSING_EYE_MOUTH_WALL,
+          "blocked step discards queued movement and preserves release/stop");
+}
+
+/* F0313 visits hand shields through F0312 once per wound slot.
+ * Both champions share the same source armour record, but only champion 0
+ * holds it. The collision must still consume the native RNG and queue damage. */
+static void test_wall_collision_hand_shield(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_PartyState party;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_InputCommandRuntimeResult result;
+    struct Dm1V1InputCommandQueuePc34Compat queue;
+    CSB_V1_F0143ArmourDefenseReceiptPc34 armour;
+    uint8_t raw[64];
+    uint16_t shield = (uint16_t)(6u << 10);
+    csb_v1_runtime_init(&profile, NULL);
+    make_party(&party);
+    party.ChampionCount = 4;
+    for (int i = 0; i < 4; ++i) {
+        party.Champions[i].CurrentHealth = 100;
+        party.Champions[i].MaximumHealth = 100;
+        party.Champions[i].CurrentStamina = 100;
+        party.Champions[i].MaximumStamina = 100;
+        party.Champions[i].Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_CUR] = 50;
+        party.Champions[i].Cell = (uint8_t)i;
+    }
+    party.Champions[0].Slots[0] = shield;
+    party.PartyMapX = party.PartyMapY = 1;
+    CHECK(csb_v1_runtime_set_party_state(&profile, &party) == 0,
+          "shield collision binds party");
+    profile.party_x = profile.party_y = 1;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 12345;
+    make_legacy_wall_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_bytes = 1;
+    memset(raw, 1u << 5, 9);
+    raw[3] = 0;
+    dungeon.thing_data_bases[6] = 32;
+    dungeon.thing_type_counts[6] = 1;
+    raw[32] = 0xfe; raw[33] = 0xff;
+    raw[34] = 28; raw[35] = 0;
+    profile.dungeon_handle = &dungeon;
+    CHECK(csb_v1_runtime_f0143_armour_defense_receipt_pc34(
+              &dungeon, shield, 0, &armour) && armour.is_shield &&
+              armour.defense == 22, "source hand shield is admitted");
+    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+    DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+        &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0);
+    CHECK(csb_v1_runtime_process_input_queue(&profile, &queue, 0, 0, 0, &result) == 1 &&
+          result.movement_blocked_by_wall, "shielded collision remains blocked");
+    CHECK(profile.champion_pending_damage[0] == 1 &&
+          profile.champion_pending_damage[1] == 2 &&
+          profile.champion_pending_damage[2] == 0 &&
+          profile.champion_pending_damage[3] == 0,
+          "F0313 strength-scaled ready-hand shield reduces collision damage");
+    CHECK(profile.csbwin_random_seed == 2972628611u &&
+          !(profile.champion_pending_wounds[0] | profile.champion_pending_wounds[1]),
+          "F0312 shield rolls precede each F0313 vitality roll");
+}
+
+/* F0366 calls F0286 twice, applying F0321 only once when both
+ * selected cells resolve to the same living champion. Damage is pending. */
+static void test_wall_collision_queues_source_damage(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_PartyState party;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_InputCommandRuntimeResult result;
+    struct Dm1V1InputCommandQueuePc34Compat queue;
+    uint8_t raw[9];
+    csb_v1_runtime_init(&profile, NULL);
+    make_party(&party);
+    party.ChampionCount = 4;
+    for (int i = 0; i < 4; ++i) {
+        party.Champions[i].CurrentHealth = 100;
+        party.Champions[i].MaximumHealth = 100;
+        party.Champions[i].Cell = (uint8_t)i;
+    }
+    party.PartyMapX = party.PartyMapY = 1;
+    CHECK(csb_v1_runtime_set_party_state(&profile, &party) == 0,
+          "collision fixture binds four living champions");
+    profile.party_x = profile.party_y = 1;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 12345;
+    make_legacy_wall_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_bytes = 1;
+    memset(raw, 1u << 5, sizeof(raw)); /* Native corridor, wall immediately north. */
+    raw[3] = 0;
+    profile.dungeon_handle = &dungeon;
+    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+    DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+        &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0);
+    CHECK(csb_v1_runtime_process_input_queue(&profile, &queue, 0, 0, 0, &result) == 1 &&
+          result.movement_blocked_by_wall && profile.party_x == 1 && profile.party_y == 1,
+          "wall collision leaves party on its original square");
+    CHECK(profile.champion_pending_damage[0] == 2 &&
+          profile.champion_pending_damage[1] == 2 &&
+          profile.champion_pending_damage[2] == 0 &&
+          profile.champion_pending_damage[3] == 0,
+          "F0366 queues F0321 damage once for each selected leading champion");
+    CHECK(profile.csbwin_random_seed == 2885186977u &&
+          !(profile.champion_pending_wounds[0] | profile.champion_pending_wounds[1]),
+          "F0313 and F0321 consume source RNG in order");
+    CHECK(profile.party_state.Champions[0].CurrentHealth == 100 &&
+          profile.party_state.Champions[1].CurrentHealth == 100 &&
+          profile.party_state.Champions[2].CurrentHealth == 100 &&
+          profile.party_state.Champions[3].CurrentHealth == 100,
+          "collision does not apply HP loss before F0320");
+    memset(profile.champion_pending_damage, 0, sizeof(profile.champion_pending_damage));
+    memset(profile.champion_pending_wounds, 0, sizeof(profile.champion_pending_wounds));
+    profile.candidate_champion_ordinal = 1;
+    profile.csbwin_random_seed = 12345;
+    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+    DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+        &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0);
+    CHECK(csb_v1_runtime_process_input_queue(&profile, &queue, 0, 0, 0, &result) == 1 &&
+          profile.champion_pending_damage[0] == 0 && profile.champion_pending_damage[1] > 0,
+          "F0321 excludes the candidate from wall damage");
+    memset(profile.champion_pending_damage, 0, sizeof(profile.champion_pending_damage));
+    profile.victory = 1;
+    profile.csbwin_random_seed = 12345;
+    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+    DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+        &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0);
+    CHECK(csb_v1_runtime_process_input_queue(&profile, &queue, 0, 0, 0, &result) == 1 &&
+          profile.champion_pending_damage[0] == 0 && profile.champion_pending_damage[1] == 0,
+          "F0321 does not queue damage for a victorious party");
+}
+
+/* CHAMPION.C F0324 consumes a draw even for the candidate. BASE.C F0027
+ * advances G0349 for each draw; F0321 then consumes the eligible member's
+ * defense and wound rolls. A native seed must survive the whole fall. */
+static void test_pit_fall_uses_shared_random_stream(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[27];
+    struct Dm1V1InputCommandQueuePc34Compat queue;
+    CSB_V1_InputCommandRuntimeResult result;
+
+    csb_v1_runtime_init(&profile, NULL);
+    make_real_format_consequence_dungeon(&dungeon, raw, sizeof(raw));
+    profile.dungeon_handle = &dungeon;
+    raw[3] = (uint8_t)((2u << 5) | 0x08u);
+    seed_center_party(&profile);
+    profile.candidate_champion_ordinal = 1;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = UINT32_C(0x12345678);
+    queue_forward_or_fail(&queue, "PC-34 forward key queues seeded pit move");
+    CHECK(csb_v1_runtime_process_input_queue(
+              &profile, &queue, 0, 0, 0, &result) == 1 &&
+          result.pit_fall_applied && result.pit_fall_damaged_champion_count == 1,
+          "seeded pit damages only the non-candidate champion");
+    /* Seed 0x12345678 advances five times: candidate attack, active
+     * attack (17 + 3), leg and foot defense, then wound threshold.
+     * The threshold is 45, above the scaled attack of 40. */
+    CHECK(profile.csbwin_random_seed == UINT32_C(0x6538a3d7) &&
+          profile.champion_pending_damage[1] == 40 &&
+          profile.champion_pending_wounds[1] == 0,
+          "F0324/F0321 publish the source G0349 stream and damage");
+    CHECK(profile.champion_pending_damage[0] == 0,
+          "seeded pit leaves the candidate undamaged");
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    seed_center_party(&profile);
+    profile.victory = 1;
+    profile.csbwin_random_seed = UINT32_C(0x12345678);
+    queue_forward_or_fail(&queue, "PC-34 forward key queues victorious pit move");
+    CHECK(csb_v1_runtime_process_input_queue(&profile, &queue, 0, 0, 0, &result) == 1 &&
+          result.pit_fall_applied && result.pit_fall_damaged_champion_count == 0 &&
+          profile.csbwin_random_seed == UINT32_C(0x9c78ff32),
+          "F0324 draws for each slot even when F0321 rejects a victorious party");
+}
+
+static void test_pit_fall_hand_shield(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[64];
+    struct Dm1V1InputCommandQueuePc34Compat queue;
+    CSB_V1_InputCommandRuntimeResult result;
+    csb_v1_runtime_init(&profile, NULL);
+    make_real_format_consequence_dungeon(&dungeon, raw, sizeof(raw));
+    profile.dungeon_handle = &dungeon;
+    raw[3] = (uint8_t)((2u << 5) | 0x08u);
+    seed_center_party(&profile);
+    profile.candidate_champion_ordinal = 1;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = UINT32_C(0x12345678);
+    dungeon.thing_data_bases[6] = 40;
+    dungeon.thing_type_counts[6] = 1;
+    raw[40] = 0xfe; raw[41] = 0xff; raw[42] = 28; raw[43] = 0;
+    profile.party_state.Champions[1].Slots[0] = (uint16_t)(6u << 10);
+    profile.party_state.Champions[1].Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_CUR] = 50;
+    profile.party_state.Champions[1].CurrentStamina = 100;
+    profile.party_state.Champions[1].MaximumStamina = 100;
+    queue_forward_or_fail(&queue, "shielded pit queues movement");
+    CHECK(csb_v1_runtime_process_input_queue(
+              &profile, &queue, 0, 0, 0, &result) == 1 &&
+          result.pit_fall_applied && result.pit_fall_damaged_champion_count == 1,
+          "shielded pit applies F0324 damage");
+    /* Two F0312 hand-shield rolls precede F0313 vitality rolls
+     * for legs and feet. The candidate still consumes its F0324 roll. */
+    CHECK(profile.csbwin_random_seed == UINT32_C(0x880aa7a9) &&
+          profile.champion_pending_damage[1] == 40 &&
+          profile.champion_pending_wounds[1] == 0,
+          "F0324 shielded fall consumes source F0312/F0313 RNG in order");
+}
+
 int main(void)
 {
+    test_pit_fall_uses_shared_random_stream();
+    test_pit_fall_hand_shield();
+    test_wall_collision_queues_source_damage();
+    test_wall_collision_hand_shield();
+    test_blocked_step_discards_following_commands();
     printf("=== CSB V1 Input Command Queue Binding Gate ===\n\n");
     test_turn_right_command_reaches_csb_runtime_state();
     test_movement_gate_keeps_command_queued();

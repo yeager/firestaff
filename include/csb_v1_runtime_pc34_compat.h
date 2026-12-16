@@ -2307,6 +2307,11 @@ void csb_v1_runtime_tick(CSB_V1_RuntimeProfile *profile, uint32_t dt_ms);
  * Deterministic stepping function.  Returns 1 if a tick fired, 0 if paused,
  * game-over, victorious, or profile is NULL. */
 int csb_v1_runtime_tick_v1(CSB_V1_RuntimeProfile *profile);
+/* F0292 occurs after F0261 and before F0320/G0313. Optional synchronous
+ * presentation observer; never invoked by a host repaint. */
+typedef void (*CSB_V1_SourcePanelHook_PC34)(CSB_V1_RuntimeProfile *, void *);
+int csb_v1_runtime_tick_v1_with_panel_hook_pc34(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_SourcePanelHook_PC34 hook, void *context);
 
 /* GROUP.C F0207 compares the integer damage plus one against the
  * source byte before truncating the assignment to that byte. */

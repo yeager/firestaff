@@ -17,4 +17,10 @@ int csb_v1_atari_hud_draw_bar_graphs(
     uint8_t *framebuffer, size_t framebuffer_size,
     const CSB_V1_AtariHudChampionBars champions[4]);
 
+/* ReDMCSB SPELDRAW.C F0393 and BASE.C F0006: the Atari highlight
+ * inverts only bit 2 of each indexed pixel in the caster tab rectangles. */
+int csb_v1_atari_hud_highlight_spell_tabs(
+    uint8_t *framebuffer, size_t framebuffer_size, int caster,
+    unsigned living_champion_mask);
+
 #endif

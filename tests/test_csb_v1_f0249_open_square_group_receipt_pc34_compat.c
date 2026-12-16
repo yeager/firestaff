@@ -272,6 +272,142 @@ static void test_open_square_projectile(int stale, int absolute)
           "C14 and its original C48 relocate with source rotation, or reject stale owner");
 }
 
+/* F0163 appends C10 after an existing C15. Its Next changes, but
+ * the authenticated C15/C25 owner must remain usable afterward. */
+static void test_open_square_c15_link_refresh(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    struct DM1_Event_V1 event;
+    struct ExplosionInstance_Compat *explosion;
+    unsigned char raw[160];
+    unsigned short teleporter = (unsigned short)(THING_TYPE_TELEPORTER << 10);
+    unsigned short junk = (unsigned short)(THING_TYPE_JUNK << 10);
+    unsigned short c15 = (unsigned short)(THING_TYPE_EXPLOSION << 10);
+    int receipt;
+    memset(&profile, 0, sizeof(profile));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0, sizeof(raw));
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = 2;
+    dungeon.level_heights[0] = 1;
+    dungeon.square_bytes = 1;
+    dungeon.square_first_thing_base = 64;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[THING_TYPE_TELEPORTER] = 80;
+    dungeon.thing_type_counts[THING_TYPE_TELEPORTER] = 1;
+    dungeon.thing_data_bases[THING_TYPE_JUNK] = 96;
+    dungeon.thing_type_counts[THING_TYPE_JUNK] = 1;
+    dungeon.thing_data_bases[THING_TYPE_EXPLOSION] = 112;
+    dungeon.thing_type_counts[THING_TYPE_EXPLOSION] = 1;
+    raw[0] = 0xb0u;
+    raw[1] = 0x30u;
+    put_le16(raw, 60, 0u);
+    put_le16(raw, 62, 1u);
+    put_le16(raw, 64, teleporter);
+    put_le16(raw, 66, c15);
+    put_le16(raw, 80, junk);
+    put_le16(raw, 82, 0x6001u);
+    put_le16(raw, 84, 0u);
+    put_le16(raw, 96, THING_ENDOFLIST);
+    put_le16(raw, 98, 0u);
+    put_le16(raw, 112, THING_ENDOFLIST);
+    raw[114] = 0u;
+    raw[115] = 42u;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    CHECK(dm1_v1_c25_owner_receipt_pack_pc34(c15, 17, &receipt),
+          "C15 link fixture has an owner");
+    explosion = &profile.explosions.entries[0];
+    memset(explosion, 0, sizeof(*explosion));
+    explosion->slotIndex = 0;
+    explosion->reserved0 = 1;
+    explosion->attack = 42;
+    explosion->mapX = 1;
+    explosion->sourceC25Priority = receipt;
+    explosion->sourceC15Fingerprint = dm1_v1_c15_layout_fingerprint_pc34(raw + 112, 4);
+    memset(&event, 0, sizeof(event));
+    event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+    event.type = DM1_EVENT_TELEPORTER;
+    event.c_effect = DM1_EFFECT_SET;
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0 &&
+              csb_v1_runtime_tick_v1(&profile) == 1, "C08 opens before C10 append");
+    CHECK(read_le16(raw + 112) == junk &&
+              explosion->sourceC15Fingerprint == dm1_v1_c15_layout_fingerprint_pc34(raw + 112, 4) &&
+              explosion->sourceC25Priority == receipt,
+          "C15 Next fingerprint follows C10 append without changing C25 owner");
+}
+
+/* F0373/F0374 can unlink or append after an existing C15. Its
+ * mutable Next must not invalidate the otherwise unchanged C25 owner. */
+static void test_hand_c15_link_refresh(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    struct ExplosionInstance_Compat *explosion;
+    unsigned char raw[160];
+    unsigned short c15 = (unsigned short)(THING_TYPE_EXPLOSION << 10);
+    unsigned short junk = (unsigned short)(THING_TYPE_JUNK << 10);
+    unsigned short grabbed = THING_NONE;
+    int receipt;
+    memset(&profile, 0, sizeof(profile));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0, sizeof(raw));
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = 2;
+    dungeon.level_heights[0] = 1;
+    dungeon.square_bytes = 1;
+    dungeon.square_first_thing_base = 64;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[THING_TYPE_JUNK] = 96;
+    dungeon.thing_type_counts[THING_TYPE_JUNK] = 1;
+    dungeon.thing_data_bases[THING_TYPE_EXPLOSION] = 112;
+    dungeon.thing_type_counts[THING_TYPE_EXPLOSION] = 1;
+    raw[0] = 0x30u;
+    raw[1] = 0x20u;
+    put_le16(raw, 60, 0u);
+    put_le16(raw, 62, 1u);
+    put_le16(raw, 64, c15);
+    put_le16(raw, 112, junk);
+    raw[114] = 0u;
+    raw[115] = 42u;
+    put_le16(raw, 96, THING_ENDOFLIST);
+    put_le16(raw, 98, 29u);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.variant_id = CSB_V1_VARIANT_ST_F20E;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderHandThing = THING_NONE;
+    profile.leader_index = 0;
+    CHECK(dm1_v1_c25_owner_receipt_pack_pc34(c15, 17, &receipt),
+          "hand fixture binds C15 owner");
+    explosion = &profile.explosions.entries[0];
+    memset(explosion, 0, sizeof(*explosion));
+    explosion->slotIndex = 0;
+    explosion->reserved0 = 1;
+    explosion->attack = 42;
+    explosion->sourceC25Priority = receipt;
+    explosion->sourceC15Fingerprint = dm1_v1_c15_layout_fingerprint_pc34(raw + 112, 4);
+    profile.current_level = 0;
+    profile.party_x = 0;
+    profile.party_y = 0;
+    profile.party_dir = 0;
+    CHECK(csb_v1_runtime_grab_floor_object_for_view_cell_pc34(&profile, 0, &grabbed) &&
+              grabbed == junk && read_le16(raw + 112) == THING_ENDOFLIST &&
+              explosion->sourceC15Fingerprint == dm1_v1_c15_layout_fingerprint_pc34(raw + 112, 4),
+          "pickup refreshes C15 Next fingerprint");
+    CHECK(csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(&profile, 0) &&
+              read_le16(raw + 112) == junk &&
+              explosion->sourceC15Fingerprint == dm1_v1_c15_layout_fingerprint_pc34(raw + 112, 4) &&
+              explosion->sourceC25Priority == receipt,
+          "drop refreshes C15 Next without changing C25 owner");
+}
+
 int main(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -345,7 +481,9 @@ int main(void)
               &profile, 5, 0, 0, 0, &receipt) == 0,
           "an open C08 without a linked C04 fails closed");
 
+    test_hand_c15_link_refresh();
     test_open_square_resident_objects();
+    test_open_square_c15_link_refresh();
     test_open_square_explosion(0);
     test_open_square_explosion(1);
     test_open_square_explosion(2);
