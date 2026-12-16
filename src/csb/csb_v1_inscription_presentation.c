@@ -786,17 +786,6 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
         runtime->current_level >= dungeon->level_count || wall_cell < 0) {
         return -1;
     }
-    if (csb_v1_wall_aspect_inscription_receipt(
-            runtime, map_x, map_y, view_wall_index, &receipt)) {
-        if (out_inscription_line_count)
-            *out_inscription_line_count = receipt.line_count;
-        /* D1C readable M648 replaces only the unreadable M615 inscription
-         * plaque. Continue below for ordinary front-wall ornaments such as
-         * the Champion Mirror; F0172 sensor ordinals still own that face. */
-        if (view_wall_index == DM1_V1_VIEW_WALL_D1C_FRONT_PC34) return -1;
-        return 1; /* M615 global index 0 is the unreadable plaque. */
-    }
-
     /* F0172 assigns each matching sensor in list order. A later sensor on
      * the same face overrides the earlier one, including ordinal zero. */
     {
@@ -826,13 +815,32 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
                 runtime->current_level];
             uint8_t global_index;
             if (local_ordinal == 0) return 0;
-            if (local_ordinal == map_count + 1) return 1;
+            if (local_ordinal == map_count + 1) {
+                /* F0107 clips by the decoded text whenever the final local
+                 * index is the inscription slot, including a C03 override. */
+                if (out_inscription_line_count &&
+                    csb_v1_wall_aspect_inscription_receipt(
+                        runtime, map_x, map_y, view_wall_index, &receipt))
+                    *out_inscription_line_count = receipt.line_count;
+                return 1;
+            }
             if (local_ordinal <= map_count &&
                 csb_v1_dungeon_get_wall_ornament_index(
                     dungeon, runtime->current_level, local_ordinal - 1,
                     &global_index)) return (int)global_index + 1;
             return -1;
         }
+    }
+
+    if (csb_v1_wall_aspect_inscription_receipt(
+            runtime, map_x, map_y, view_wall_index, &receipt)) {
+        if (out_inscription_line_count)
+            *out_inscription_line_count = receipt.line_count;
+        /* F0172 applies visible text before sensors. No matching sensor
+         * remains at this point, so the text owns the wall ordinal. D1C
+         * readable M648 replaces the unreadable M615 plaque. */
+        if (view_wall_index == DM1_V1_VIEW_WALL_D1C_FRONT_PC34) return -1;
+        return 1; /* M615 global index 0 is the unreadable plaque. */
     }
 
     /* ReDMCSB DUNGEON.C F0171 computes four distinct ordinals from the raw

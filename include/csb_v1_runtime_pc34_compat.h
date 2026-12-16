@@ -2286,6 +2286,20 @@ void csb_v1_runtime_tick(CSB_V1_RuntimeProfile *profile, uint32_t dt_ms);
  * game-over, victorious, or profile is NULL. */
 int csb_v1_runtime_tick_v1(CSB_V1_RuntimeProfile *profile);
 
+/* GROUP.C F0207 compares the integer damage plus one against the
+ * source byte before truncating the assignment to that byte. */
+void csb_v1_runtime_f0207_record_damage_direction_pc34_compat(
+    CSB_V1_Champion *champion, unsigned int damage_plus_one,
+    int primary_direction);
+
+/* ReDMCSB MENU.C F0390: consume the per-champion damage direction
+ * after a source tick. Returns 1 when F0388 cleared the acting champion
+ * and the UI must clear its corresponding selection. */
+int csb_v1_runtime_f0390_refresh_champion_directions_pc34_compat(
+    CSB_V1_RuntimeProfile *profile, int candidate_active,
+    unsigned int acting_ordinal);
+
+
 /* ReDMCSB PROJEXPL.C F0216 adapter for a natural CSB C04-owned C14. The
  * event index binds the temporary raw C14 projection to its dispatched C48/
  * C49 event; this does not accept champion-thrown or launcher projectiles. */

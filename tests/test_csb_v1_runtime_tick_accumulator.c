@@ -3855,6 +3855,8 @@ static void test_c38_poison_followup_and_c75_tick(void)
     profile.party_state.Champions[0].MaximumHealth = 50;
     profile.party_state.Champions[0].PoisonDose = 100;
     profile.party_state.Champions[0].PoisonEventCount = 1;
+    profile.party_state.Champions[0].MaximumDamageReceived = 42u;
+    profile.party_state.Champions[0].DirectionMaximumDamageReceived = 3u;
     queue_square_event(
         &profile,
         DM1_EVENT_POISON_CHAMPION,
@@ -3868,6 +3870,9 @@ static void test_c38_poison_followup_and_c75_tick(void)
           "C75 poison event dispatches on the current tick");
     CHECK(profile.party_state.Champions[0].CurrentHealth == 49,
           "C75 poison tick applies max(1, Attack >> 6) damage");
+    CHECK(profile.party_state.Champions[0].MaximumDamageReceived == 42u &&
+              profile.party_state.Champions[0].DirectionMaximumDamageReceived == 3u,
+          "F0320 does not replace the melee indicator with poison damage");
     CHECK(profile.party_state.Champions[0].PoisonDose == 105,
           "C75 poison tick accumulates the carried attack into poison dose");
     CHECK(profile.party_state.Champions[0].PoisonEventCount == 1u &&
@@ -3985,6 +3990,44 @@ static void test_c38_red_dragon_launches_source_projectile(void)
     CHECK(profile.projectiles.count == 0 &&
               profile.party_state.Champions[0].CurrentHealth < 500,
           "adjacent F0207 M005 failure falls through to the melee damage path");
+    {
+        unsigned int indicator =
+            (unsigned int)(501 - profile.party_state.Champions[0].CurrentHealth);
+        CHECK(profile.party_state.Champions[0].MaximumDamageReceived == indicator &&
+                  profile.party_state.Champions[0].DirectionMaximumDamageReceived == 0u,
+              "F0207 records individual melee damage plus one and its direction");
+        make_c38_giggler_steal_fixture(
+            &profile, &dungeon, raw, sizeof(raw), 41u);
+        raw[86] = CSB_CREATURE_TYPE_RED_DRAGON;
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed = test_c38_seed_before_f0228(12u);
+        profile.party_state.Champions[0].MaximumDamageReceived = (uint16_t)indicator;
+        profile.party_state.Champions[0].DirectionMaximumDamageReceived = 3u;
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  profile.party_state.Champions[0].MaximumDamageReceived == indicator &&
+                  profile.party_state.Champions[0].DirectionMaximumDamageReceived == 3u,
+              "equal F0207 damage retains the previous direction");
+    }
+
+    {
+        unsigned int seed;
+        int found_miss = 0;
+        for (seed = 0; seed < 256u && !found_miss; ++seed) {
+            make_c38_giggler_steal_fixture(
+                &profile, &dungeon, raw, sizeof(raw), 41u + seed);
+            raw[86] = CSB_CREATURE_TYPE_RED_DRAGON;
+            profile.party_state.Champions[0].SkillExperienceValid = 1u;
+            profile.party_state.Champions[0].SkillExperience[0] = 1000000u;
+            profile.party_state.Champions[0].SkillExperience[7] = 1000000u;
+            profile.csbwin_random_seed_valid = 1;
+            profile.csbwin_random_seed = test_c38_seed_before_f0228(12u);
+            (void)csb_v1_runtime_tick_v1(&profile);
+            found_miss = profile.party_state.Champions[0].CurrentHealth == 500 &&
+                profile.party_state.Champions[0].MaximumDamageReceived == 1u &&
+                profile.party_state.Champions[0].DirectionMaximumDamageReceived == 0u;
+        }
+        CHECK(found_miss, "F0207 records one for a missed melee attack");
+    }
 
     make_c38_giggler_steal_fixture(
         &profile, &dungeon, raw, sizeof(raw), 41u);
@@ -8606,9 +8649,9 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
               profile.party_state.Champions[1].CurrentHealth < 100 &&
               profile.party_state.Champions[2].CurrentHealth < 100,
           "C49/F0213 skips dead champions and applies launcher damage plus party-square blast to living champions");
-    CHECK(profile.party_state.Champions[2].MaximumDamageReceived > 0 &&
+    CHECK(profile.party_state.Champions[2].MaximumDamageReceived == 0 &&
               profile.party_state.Champions[2].HideDamageReceivedEventIndex >= 0,
-          "C49 champion damage uses the pending-damage path and schedules its HUD hide event");
+          "C49 damage schedules its HUD hide event without changing the melee indicator");
     CHECK(profile.csbwin_random_seed != 0x216u,
           "C49 launcher C15 hit consumes shared G0349 through F0216");
 
@@ -10848,8 +10891,93 @@ static void test_offparty_group_teleporter_hands_off_to_party_map(void)
     }
 }
 
+static void test_csb_f0207_damage_direction_byte_boundary(void)
+{
+    CSB_V1_Champion champion;
+    memset(&champion, 0, sizeof(champion));
+    csb_v1_runtime_f0207_record_damage_direction_pc34_compat(&champion, 255u, 0);
+    CHECK(champion.MaximumDamageReceived == 255u &&
+          champion.DirectionMaximumDamageReceived == 2u,
+          "F0207 stores 255 and the opposite primary direction");
+    csb_v1_runtime_f0207_record_damage_direction_pc34_compat(&champion, 255u, 1);
+    CHECK(champion.MaximumDamageReceived == 255u &&
+          champion.DirectionMaximumDamageReceived == 2u,
+          "F0207 equal byte damage preserves the previous direction");
+    csb_v1_runtime_f0207_record_damage_direction_pc34_compat(&champion, 256u, 1);
+    CHECK(champion.MaximumDamageReceived == 0u &&
+          champion.DirectionMaximumDamageReceived == 3u,
+          "F0207 compares 256 before truncating the source byte");
+    csb_v1_runtime_f0207_record_damage_direction_pc34_compat(&champion, 1u, 2);
+    CHECK(champion.MaximumDamageReceived == 1u &&
+          champion.DirectionMaximumDamageReceived == 0u,
+          "F0207 accepts the next hit after byte wrap");
+}
+
+static void test_csb_f0390_champion_damage_directions(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_Champion *c;
+    int i;
+    memset(&profile, 0, sizeof(profile));
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 4;
+    profile.leader_index = 0;
+    c = profile.party_state.Champions;
+    for (i = 0; i < 4; ++i) {
+        c[i].Direction = 0;
+        c[i].DirectionMaximumDamageReceived = 2;
+        c[i].MaximumDamageReceived = (uint16_t)(10 + i);
+    }
+    /* A dead champion is not excluded by MENU.C F0390's direction pass. */
+    c[2].CurrentHealth = 0;
+    c[3].Direction = 2;
+    CHECK(csb_v1_runtime_f0390_refresh_champion_directions_pc34_compat(
+              &profile, 1, 2) == 1 &&
+          (c[1].Attributes & 0x8000u) && c[0].MaximumDamageReceived == 10 &&
+          c[2].Direction == 0,
+          "F0390 candidate clears acting selection and preserves maxima");
+    c[1].Attributes = 0;
+    profile.csbwin_party_sleeping = 1;
+    CHECK(csb_v1_runtime_f0390_refresh_champion_directions_pc34_compat(
+              &profile, 0, 0) == 0 && c[2].MaximumDamageReceived == 12 &&
+          c[2].Direction == 0,
+          "F0390 resting without acting preserves maxima and directions");
+    profile.csbwin_party_sleeping = 0;
+    CHECK(csb_v1_runtime_f0390_refresh_champion_directions_pc34_compat(
+              &profile, 0, 2) == 0 &&
+          c[0].Direction == 0 && c[1].Direction == 0 && c[2].Direction == 2 &&
+          (c[2].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_ICON) &&
+          !(c[3].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_ICON) &&
+          c[0].MaximumDamageReceived == 0 && c[1].MaximumDamageReceived == 0 &&
+          c[2].MaximumDamageReceived == 0 && c[3].MaximumDamageReceived == 0,
+          "F0390 consumes all maxima and turns only eligible changed directions");
+    c[2].Direction = 0;
+    c[2].MaximumDamageReceived = 17;
+    profile.game_over = 1;
+    CHECK(csb_v1_runtime_f0390_refresh_champion_directions_pc34_compat(
+              &profile, 1, 2) == 0 && !(c[1].Attributes & 0x8000u) &&
+          c[2].MaximumDamageReceived == 17 && c[2].Direction == 0,
+          "F0390 does not run after game over");
+    profile.game_over = 0;
+    profile.victory = 1;
+    CHECK(csb_v1_runtime_f0390_refresh_champion_directions_pc34_compat(
+              &profile, 0, 0) == 0 && c[2].MaximumDamageReceived == 17 &&
+          c[2].Direction == 0, "F0390 does not run after victory");
+    profile.victory = 0;
+    profile.party_state.ChampionCount = 0;
+    CHECK(csb_v1_runtime_f0390_refresh_champion_directions_pc34_compat(
+              &profile, 1, 2) == 0 && !(c[1].Attributes & 0x8000u),
+          "F0390 empty party returns before clearing the acting champion");
+    profile.party_state.ChampionCount = CSB_V1_MAX_CHAMPIONS + 1;
+    CHECK(csb_v1_runtime_f0390_refresh_champion_directions_pc34_compat(
+              &profile, 0, 0) == 0,
+          "F0390 rejects an out-of-range champion count");
+}
+
 int main(void)
 {
+    test_csb_f0207_damage_direction_byte_boundary();
+    test_csb_f0390_champion_damage_directions();
     printf("=== CSB V1 Runtime Tick Accumulator Follow-up ===\n\n");
     test_subquantum_frame_slices_fire_one_tick();
     test_multi_quantum_tick_and_due_probe();

@@ -205,12 +205,109 @@ static void init_csb_dungeon(CSB_V1_DungeonData *dungeon,
     write_u16(raw + 114, 0x0100u); /* Type 0, melee destructible. */
 }
 
+/* ReDMCSB COMMAND.C F0380 gates C003..C006 before F0366, even
+ * when F0366 would take its backward-on-stairs early return. The live M11
+ * receipt must retain G0311 on stair transitions and clear it on an
+ * ordinary successful step. */
+static void test_csb_stairs_projectile_movement_gate(void)
+{
+    M11_GameViewState view;
+    CSB_V1_BootProfile boot;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_PartyState party;
+    unsigned char raw[18];
+
+    memset(&view, 0, sizeof(view));
+    memset(&boot, 0, sizeof(boot));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 1 << 5, sizeof(raw));
+    dungeon.level_count = 2;
+    dungeon.level_widths[0] = dungeon.level_widths[1] = 3;
+    dungeon.level_heights[0] = dungeon.level_heights[1] = 3;
+    dungeon.level_offsets[1] = 9;
+    dungeon.map_levels[1] = 1;
+    dungeon.map_offset_x[0] = dungeon.map_offset_x[1] = 4;
+    dungeon.map_offset_y[0] = dungeon.map_offset_y[1] = 4;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    /* Dungeon square storage is column-major. */
+    raw[1] = 3 << 5;
+    raw[10] = (3 << 5) | 4;
+
+    csb_v1_runtime_init(&boot.runtime, NULL);
+    csb_v1_character_init_default(&party);
+    party.ChampionCount = 1;
+    party.PartyDirection = CSB_V1_DIR_NORTH;
+    party.PartyMapX = 0;
+    party.PartyMapY = 1;
+    party.LeaderIndex = 0;
+    party.MagicCasterIndex = -1;
+    party.Champions[0].CurrentHealth = 100;
+    party.Champions[0].MaximumHealth = 100;
+    party.Champions[0].CurrentStamina = 100;
+    party.Champions[0].MaximumStamina = 100;
+    check(csb_v1_runtime_set_party_state(&boot.runtime, &party) == 0,
+          "CSB stair gate fixture imports party");
+    boot.runtime.dungeon_handle = &dungeon;
+    boot.runtime.current_level = 0;
+    boot.runtime.party_x = 0;
+    boot.runtime.party_y = 1;
+    csb_v1_dungeon_set_current_level(0);
+    view.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view.csbBootProfile = &boot;
+    view.active = 1;
+    view.world.projectileDisabledMovementTicks = 3;
+    view.world.lastProjectileDisabledMovementDirection = 2;
+
+    check(M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) ==
+              M11_GAME_INPUT_REDRAW,
+          "CSB backward on stairs reaches the live input gate");
+    check(boot.runtime.current_level == 0 &&
+              view.world.projectileDisabledMovementTicks == 2 &&
+              boot.runtime.party_state.Champions[0].CurrentStamina == 100,
+          "G0311 blocks stairs before F0366 without spending stamina");
+
+    /* Remove the blocked queued command to exercise the other direction
+     * independently while the source projectile lock is still active. */
+    DM1_V1_InputCommandQueue_InitPc34Compat(&boot.runtime.input_command_queue);
+    check(M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) ==
+              M11_GAME_INPUT_REDRAW,
+          "CSB ordinary move reaches the live input gate");
+    check(boot.runtime.current_level == 0 &&
+              boot.runtime.party_x == 0 && boot.runtime.party_y == 0 &&
+              view.world.projectileDisabledMovementTicks == 0,
+          "ordinary accepted movement clears G0311");
+
+    /* Enter stairs from the center with the projectile lock pointing south.
+     * The step is allowed, but F0366 returns before setting G0310 or
+     * clearing G0311. */
+    DM1_V1_InputCommandQueue_InitPc34Compat(&boot.runtime.input_command_queue);
+    boot.runtime.party_x = 1;
+    boot.runtime.party_y = 1;
+    boot.runtime.party_state.PartyMapX = 1;
+    boot.runtime.party_state.PartyMapY = 1;
+    boot.runtime.party_dir = 3;
+    boot.runtime.party_state.PartyDirection = 3;
+    view.world.disabledMovementTicks = 0;
+    view.world.projectileDisabledMovementTicks = 3;
+    view.world.lastProjectileDisabledMovementDirection = 2;
+    check(M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) ==
+              M11_GAME_INPUT_REDRAW,
+          "CSB entering stairs reaches the live input gate");
+    check(boot.runtime.current_level == 1 &&
+              view.world.projectileDisabledMovementTicks == 2 &&
+              view.world.disabledMovementTicks == 0,
+          "F0366 stair entry retains aged G0311 and leaves G0310 unchanged");
+}
+
 int main(void)
 {
     M11_GameViewState state;
     char name[32];
     unsigned short thing = (unsigned short)((THING_TYPE_WEAPON << 10) | 0);
 
+    test_csb_stairs_projectile_movement_gate();
     memset(&state, 0, sizeof(state));
     memset(name, 0, sizeof(name));
     state.sourceKind = M11_GAME_SOURCE_CSB_BOOT;

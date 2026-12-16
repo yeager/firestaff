@@ -404,6 +404,35 @@ int main(void)
           "F0172 later zero sensor suppresses an earlier ornament");
     dungeon.thing_type_counts[3] = 1;
     put16(raw + 72, 0xfffeu);
+    /* F0172 visits C02 text before C03 sensors. The later sensor owns the
+     * face even when the visible text remains available to G0290. */
+    make_wall_text_fixture(&runtime, &dungeon, raw, 1);
+    put16(raw + 68, (unsigned short)((1u << 14) | (3u << 10)));
+    dungeon.thing_data_bases[3] = 72;
+    dungeon.thing_type_counts[3] = 1;
+    dungeon.map_wall_ornament_count[0] = 1;
+    raw[9] = 4u;
+    put16(raw + 72, 0xfffeu);
+    put16(raw + 76, 0u);
+    check(csb_v1_wall_aspect_inscription_ordinal_callback(
+              &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
+              &shift_x) == 0 && shift_x == 0,
+          "F0172 zero sensor overrides visible text on the same face");
+    put16(raw + 76, 0x1000u);
+    check(csb_v1_wall_aspect_inscription_ordinal_callback(
+              &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
+              &shift_x) == 5 && shift_x == 0,
+          "F0172 sensor ornament replaces the visible text plaque");
+    put16(raw + 76, 0x2000u); /* Map-local inscription slot after one ornament. */
+    check(csb_v1_wall_aspect_inscription_ordinal_callback(
+              &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
+              &shift_x) == 1 && shift_x == 1,
+          "sensor-selected inscription retains visible text line count for clipping");
+    put16(raw + 76, 0x1000u); /* Ordinary wall ornament. */
+    check(csb_v1_wall_aspect_inscription_ordinal_callback(
+              &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
+              &shift_x) == 5 && shift_x == 0,
+          "sensor-selected ordinary ornament does not inherit text clipping");
     /* A sensor on one face must not trigger the square-wide legacy fallback
      * on another face, even when the map has no random ornaments. */
     dungeon.map_wall_ornament_count[0] = 1;

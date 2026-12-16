@@ -3416,7 +3416,6 @@ static void csb_v1_runtime_apply_pending_champion_damage(
         profile->champion_pending_wounds[champion_index] = 0;
         champion->Wounds |= wounds;
         if (damage == 0u || champion->CurrentHealth <= 0) continue;
-        champion->MaximumDamageReceived = (uint16_t)damage;
         if (damage >= (unsigned int)champion->CurrentHealth) {
             csb_v1_runtime_mark_champion_dead(profile, champion_index);
             continue;
@@ -14042,6 +14041,17 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                         (uint16_t)attacker.attackType, &filtered_damage)) {
                     damage = filtered_damage;
                 }
+            }
+            /* GROUP.C F0207 records F0230's individual melee damage
+             * plus one, including a miss. Equal damage retains the
+             * previous direction. F0320 must not replace this with
+             * accumulated damage from unrelated sources. */
+            {
+                CSB_V1_Champion *target =
+                    &profile->party_state.Champions[champion_index];
+                unsigned int indicator = damage > 0 ? (unsigned int)damage + 1u : 1u;
+                csb_v1_runtime_f0207_record_damage_direction_pc34_compat(
+                    target, indicator, primary_direction);
             }
             if (damage <= 0) {
                 csb_v1_runtime_schedule_c38_after_attack(
@@ -36712,6 +36722,56 @@ void csb_v1_runtime_tick(CSB_V1_RuntimeProfile *profile, uint32_t dt_ms)
     while (csb_v1_runtime_tick_due(profile, 0U)) {
         csb_v1_fire_tick(profile);
     }
+}
+
+void csb_v1_runtime_f0207_record_damage_direction_pc34_compat(
+    CSB_V1_Champion *champion, unsigned int damage_plus_one,
+    int primary_direction)
+{
+    if (!champion) return;
+    if (damage_plus_one > (uint8_t)champion->MaximumDamageReceived) {
+        champion->MaximumDamageReceived = (uint8_t)damage_plus_one;
+        champion->DirectionMaximumDamageReceived =
+            (uint16_t)((primary_direction + 2) & 3);
+    }
+}
+
+/* MENU.C F0390 skips the direction pass while resting or recruiting.
+ * Otherwise it consumes every maximum, even for the leader, acting
+ * champion and dead champions. F0388 clears an acting champion only in
+ * the resting/candidate branch. */
+int csb_v1_runtime_f0390_refresh_champion_directions_pc34_compat(
+    CSB_V1_RuntimeProfile *profile, int candidate_active,
+    unsigned int acting_ordinal)
+{
+    int count, i;
+    /* GAMELOOP.C F0002 exits after F0320 if G0303 is set, before
+     * reaching F0390. Victory likewise stops the runtime tick. */
+    if (!profile || profile->game_over || profile->victory ||
+        !profile->party_state_valid) return 0;
+    count = profile->party_state.ChampionCount;
+    if (count <= 0 || count > CSB_V1_MAX_CHAMPIONS) return 0;
+
+    if (profile->csbwin_party_sleeping || candidate_active) {
+        if (acting_ordinal && acting_ordinal <= (unsigned int)count) {
+            /* F0388 sets MASK0x8000_ACTION_HAND before clearing G0506. */
+            profile->party_state.Champions[acting_ordinal - 1u].Attributes |= 0x8000u;
+            return 1;
+        }
+        return 0;
+    }
+
+    for (i = 0; i < count; ++i) {
+        CSB_V1_Champion *champion = &profile->party_state.Champions[i];
+        if (i != profile->leader_index && (unsigned int)(i + 1) != acting_ordinal &&
+            champion->MaximumDamageReceived &&
+            champion->Direction != champion->DirectionMaximumDamageReceived) {
+            champion->Direction = (uint8_t)champion->DirectionMaximumDamageReceived;
+            champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_ICON;
+        }
+        champion->MaximumDamageReceived = 0;
+    }
+    return 0;
 }
 
 int csb_v1_runtime_tick_v1(CSB_V1_RuntimeProfile *profile)

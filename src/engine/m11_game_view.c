@@ -39769,6 +39769,14 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                 NULL) <= 0) {
             return mouthRedraw ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
+        /* MENU.C F0390 consumes the source damage-direction maxima before
+         * the next input pass. F0388 also clears the acting UI while the
+         * party is resting or the candidate panel owns the action area. */
+        if (csb_v1_runtime_f0390_refresh_champion_directions_pc34_compat(
+                &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
+                state->candidateMirrorPanelActive, state->actingChampionOrdinal)) {
+            M11_GameView_ClearActingChampion(state);
+        }
         /* ReDMCSB GAMELOOP.C:150-155 advances its tick counters on an idle
          * pass; TIMELINE.C F0253:1574-1612 owns the due C11 action receipt.
          * Keep M11's action-lock mirror on that same CSB source tick or a
