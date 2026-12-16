@@ -632,6 +632,44 @@ static int dos_inventory_icons_match_retail_gdat(
     return 1;
 }
 
+static unsigned int dos_other_hand_transactions;
+static int dos_inventory_other_hand_clicks(
+    M11_GameViewState *view, DM2_V1_BootProfile *profile);
+
+static int dos_other_hand_rect_unique_point(
+    DM2_V1_BootProfile *profile, int source_slot, int *out_x, int *out_y)
+{
+    DM2_V1_BootExpandedRectReceipt target;
+    if (!profile || source_slot < 0 || source_slot >= 8 || !out_x || !out_y ||
+        !dm2_v1_boot_query_expanded_rect_receipt(
+            profile, (uint16_t)(0x00d1u + source_slot), &target) ||
+        !target.valid || target.rect.x < 0 || target.rect.y < 0 ||
+        target.rect.w <= 0 || target.rect.h <= 0) return 0;
+    for (int y = target.rect.y; y < target.rect.y + target.rect.h; ++y) {
+        for (int x = target.rect.x; x < target.rect.x + target.rect.w; ++x) {
+            int overlaps_earlier = 0;
+            for (int earlier = 0; earlier < source_slot; ++earlier) {
+                DM2_V1_BootExpandedRectReceipt prior;
+                if (!dm2_v1_boot_query_expanded_rect_receipt(
+                        profile, (uint16_t)(0x00d1u + earlier), &prior) ||
+                    !prior.valid) continue;
+                if (x >= prior.rect.x && y >= prior.rect.y &&
+                    x < prior.rect.x + prior.rect.w &&
+                    y < prior.rect.y + prior.rect.h) {
+                    overlaps_earlier = 1;
+                    break;
+                }
+            }
+            if (!overlaps_earlier) {
+                *out_x = x;
+                *out_y = y;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 static int dos_inventory_item_click_roundtrip(
     M11_GameViewState *view, DM2_V1_BootProfile *profile)
 {
@@ -711,6 +749,7 @@ static int dos_inventory_item_click_roundtrip(
                 return 0;
             }
         }
+        if (!dos_inventory_other_hand_clicks(view, profile)) return 0;
         if (M11_GameView_HandleInput(
                 view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
                 M11_GAME_INPUT_REDRAW || view->inventoryPanelActive) {
@@ -724,6 +763,112 @@ static int dos_inventory_item_click_roundtrip(
     fputs("DM2 DOS retail save has no occupied backpack cell for click verification\n",
           stderr);
     return 0;
+}
+
+static int dos_inventory_other_hand_clicks(
+    M11_GameViewState *view, DM2_V1_BootProfile *profile)
+{
+    int eye_champion;
+    int opened_here = 0;
+    unsigned int transfers = 0u;
+    unsigned int rejected_owner_clicks = 0u;
+
+    if (!view || !profile) return 0;
+    if (!view->inventoryPanelActive) {
+        if (M11_GameView_HandleInput(
+                view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+                M11_GAME_INPUT_REDRAW || !view->inventoryPanelActive)
+            return 0;
+        opened_here = 1;
+    }
+    eye_champion = dm2_v1_runtime_get_inventory_eye_champion_index();
+    if (eye_champion < 0 || eye_champion >= 4) return 0;
+
+    for (int source_slot = 0; source_slot < 8; ++source_slot) {
+        const int champion = source_slot / 2;
+        const int hand = source_slot & 1;
+        const uint32_t item = dm2_v1_runtime_get_champion_inventory_object(
+            (uint8_t)champion, (uint8_t)hand);
+        DM2_V1_RuntimeSourceHeroStateReceipt hero;
+        int x, y;
+        if (item == 0u || item == 0xffffu ||
+            !dm2_v1_runtime_get_source_hero_state(
+                (uint8_t)champion, &hero) || hero.cur_hp <= 0) continue;
+        if (!dos_other_hand_rect_unique_point(
+                profile, source_slot, &x, &y)) continue;
+
+        if (champion == eye_champion) {
+            const uint32_t held_before =
+                dm2_v1_runtime_get_leader_hand_object();
+            if (M11_GameView_HandlePointerButton(
+                    view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+                    M11_GAME_INPUT_IGNORED ||
+                dm2_v1_runtime_get_champion_inventory_object(
+                    (uint8_t)champion, (uint8_t)hand) != item ||
+                dm2_v1_runtime_get_leader_hand_object() != held_before) {
+                fprintf(stderr,
+                        "DM2 DOS hand click for selected inventory owner %d was not rejected\n",
+                        champion);
+                return 0;
+            }
+            ++rejected_owner_clicks;
+            continue;
+        }
+
+        {
+            const uint32_t held_before =
+                dm2_v1_runtime_get_leader_hand_object();
+            /* Temporarily empty only the active hand so an unrelated held
+             * item cannot make the source reject this other hero's hand
+             * because it does not fit that slot. Restore it after roundtrip. */
+            if (held_before != 0u && held_before != 0xffffu &&
+                dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) return 0;
+            M11_GameInputResult result = M11_GameView_HandlePointerButton(
+                view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            uint32_t slot_after = dm2_v1_runtime_get_champion_inventory_object(
+                (uint8_t)champion, (uint8_t)hand);
+            if (result != M11_GAME_INPUT_REDRAW ||
+                dm2_v1_runtime_get_leader_hand_object() != item ||
+                (slot_after != 0u && slot_after != 0xffffu)) {
+                fprintf(stderr,
+                        "DM2 DOS rect %02x failed to move hero %d hand %d item %04x (input=%d held=%04x slot=%04x)\n",
+                        (unsigned)(0xd1 + source_slot), champion, hand,
+                        (unsigned)item, (int)result,
+                        (unsigned)dm2_v1_runtime_get_leader_hand_object(),
+                        (unsigned)slot_after);
+                return 0;
+            }
+            result = M11_GameView_HandlePointerButton(
+                view, x, y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            if (result != M11_GAME_INPUT_REDRAW ||
+                dm2_v1_runtime_get_champion_inventory_object(
+                    (uint8_t)champion, (uint8_t)hand) != item ||
+                (dm2_v1_runtime_get_leader_hand_object() != 0u &&
+                 dm2_v1_runtime_get_leader_hand_object() != 0xffffu)) {
+                fprintf(stderr,
+                        "DM2 DOS rect %02x failed to restore hero %d hand %d item %04x\n",
+                        (unsigned)(0xd1 + source_slot), champion, hand,
+                        (unsigned)item);
+                return 0;
+            }
+            if (held_before != 0u && held_before != 0xffffu &&
+                dm2_v1_runtime_set_leader_hand_object(held_before) != 0)
+                return 0;
+            ++transfers;
+            ++dos_other_hand_transactions;
+        }
+    }
+
+    if (transfers > 0u)
+        printf("PASS: authentic DM2 DOS hand rectangles round-trip %u other-hero items; rejected %u selected-owner clicks\n",
+               transfers, rejected_owner_clicks);
+    else
+        printf("SKIP: this DM2 DOS save has no occupied non-owner hand rectangle (rejected %u selected-owner clicks)\n",
+               rejected_owner_clicks);
+    if (opened_here && M11_GameView_HandleInput(
+            view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+            M11_GAME_INPUT_REDRAW) return 0;
+    return 1;
 }
 
 static int dos_squad_hand_items_match_retail_gdat(
@@ -1947,6 +2092,12 @@ int main(int argc, char **argv)
             M11_GameView_Shutdown(&view);
             return 1;
         }
+        if (!dos_inventory_other_hand_clicks(&view, profile)) {
+            fputs("FAIL: authentic DM2 DOS other-hero hand click transaction failed\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
         M11_GameView_Shutdown(&view);
         puts("PASS: DM2 DOS title RESUME pages slots and restores authentic SKSAVE3.DAT");
     }
@@ -1958,6 +2109,11 @@ int main(int argc, char **argv)
             fmtowns_archive, archive, DM2_PLATFORM_FMTOWNS_JA, "FM Towns") ||
         !nonpc_title_resume_rejects_dos_saves(
             amiga_archive, archive, DM2_PLATFORM_AMIGA_EN, "Amiga")) {
+        return 1;
+    }
+    if (dos_other_hand_transactions == 0u) {
+        fputs("FAIL: authentic DM2 DOS SKSAVE0-3 provide no verified other-hero hand click\n",
+              stderr);
         return 1;
     }
     return dos_french_title_enter(getenv("FIRESTAFF_DM2_DOS_FR_ARCHIVE")) ? 0 : 1;
