@@ -212,3 +212,10 @@ python3 scripts/analyze_nexus_ymir_bound_projection.py \
   --retail /path/to/retail-source --level 1 --entry 9 --frame 1605 \
   --matrix 0x06097144 --table 0x060615a0 --require-all
 ```
+
+The C helper also exposes `nexus_v1_fixed_project_table` for an ordered
+vertex stream. It validates capacity and every signed 16-bit coordinate
+before writing X-high/Y-low words. With the verified frame-1605 matrix
+and LEV01 entry 9 vertices, the native batch output matches all 117
+independently recorded table words. It does not perform clipping,
+visibility, material selection or scene admission.

@@ -78,3 +78,22 @@ int nexus_v1_fixed_project(const int32_t xyz[3], const int32_t matrix[12],
     xy[1] = projected[1];
     return 1;
 }
+
+int nexus_v1_fixed_project_table(const int32_t (*vertices)[3], size_t vertex_count,
+                                 const int32_t matrix[12], uint32_t *table,
+                                 size_t table_count)
+{
+    size_t i;
+    int32_t xy[2];
+    if (!vertices || !matrix || !table || vertex_count > table_count) return 0;
+    for (i = 0; i < vertex_count; ++i) {
+        if (!nexus_v1_fixed_project(vertices[i], matrix, xy) ||
+            xy[0] < -32768 || xy[0] > 32767 || xy[1] < -32768 || xy[1] > 32767)
+            return 0;
+    }
+    for (i = 0; i < vertex_count; ++i) {
+        if (!nexus_v1_fixed_project(vertices[i], matrix, xy)) return 0;
+        table[i] = ((uint32_t)(uint16_t)xy[0] << 16) | (uint16_t)xy[1];
+    }
+    return 1;
+}

@@ -2,6 +2,7 @@
 #define NEXUS_V1_FIXED_PROJECTION_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 /*
  * Compose two row-major 3x4 affine matrices as observed at SH-2 0x06088c72.
@@ -18,5 +19,14 @@ int nexus_v1_fixed_compose(const int32_t left[12], const int32_t right[12],
  */
 int nexus_v1_fixed_project(const int32_t xyz[3], const int32_t matrix[12],
                            int32_t xy[2]);
+
+/*
+ * Project an ordered vertex stream into SH-2 X-high/Y-low table words.
+ * The output must not overlap the inputs. On invalid input or an
+ * unrepresentable coordinate, return zero without writing the table.
+ */
+int nexus_v1_fixed_project_table(const int32_t (*vertices)[3], size_t vertex_count,
+                                 const int32_t matrix[12], uint32_t *table,
+                                 size_t table_count);
 
 #endif
