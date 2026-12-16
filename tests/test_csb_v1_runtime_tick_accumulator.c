@@ -4712,6 +4712,127 @@ static void test_c38_red_dragon_launches_source_projectile(void)
     }
 }
 
+static void test_csb_f0216_champion_junk(void)
+{
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    struct ProjectileInstance_Compat projectile;
+    struct RngState_Compat rng;
+    DM1ProjectileImpactReceipt_Compat receipt;
+    const CSB_V1_VariantId variants[] = {
+        CSB_V1_VARIANT_ST_F20E, CSB_V1_VARIANT_AMIGA35_EN
+    };
+    int i;
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.thing_data_bases[THING_TYPE_JUNK] = 82;
+    dungeon.thing_type_counts[THING_TYPE_JUNK] = 1;
+    test_put_le16(raw, 82, THING_ENDOFLIST);
+    raw[84] = 0; /* C10 subtype 0, F0140 weight 1. */
+    memset(&projectile, 0, sizeof(projectile));
+    projectile.ownerKind = PROJECTILE_OWNER_CHAMPION;
+    projectile.projectileCategory = PROJECTILE_CATEGORY_KINETIC;
+    projectile.projectileSubtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
+    projectile.reserved1 = THING_TYPE_JUNK << 10;
+    projectile.kineticEnergy = 73;
+    projectile.attack = 200;
+    for (i = 0; i < 2; ++i) {
+        uint32_t expected_seed = 0x216u;
+        int attack = test_source_random(&expected_seed, 4);
+        attack += i ? 1 : 0; /* MEDIA722 full F0140 vs MEDIA029 half. */
+        attack = ((attack + projectile.kineticEnergy) >> 4) + 1;
+        attack += test_source_random(&expected_seed, (attack >> 1) + 1);
+        attack += test_source_random(&expected_seed, 4);
+        {
+            int reduced = attack - (32 - (projectile.attack >> 3));
+            if ((attack >> 1) > reduced) reduced = attack >> 1;
+            rng.seed = 0x216u;
+            CHECK(csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
+                      &projectile, &dungeon, variants[i], 19,
+                      PROJECTILE_RESULT_HIT_CREATURE, &rng, &receipt) &&
+                      receipt.impactAttack == reduced &&
+                      receipt.attackTypeCode == COMBAT_ATTACK_BLUNT &&
+                      rng.seed == expected_seed,
+                  "Champion C10 F0216 uses source weight and shared RNG");
+        }
+    }
+    raw[84] = 127; /* Unsupported junk subtype must not consume RNG. */
+    rng.seed = 0x216u;
+    CHECK(!csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
+              &projectile, &dungeon, variants[0], 19,
+              PROJECTILE_RESULT_HIT_CREATURE, &rng, &receipt) &&
+              rng.seed == 0x216u,
+          "Invalid champion C10 source is rejected without RNG");
+}
+
+static void test_csb_f0328_c10_party_impact(void)
+{
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_Champion *champion;
+    uint32_t launch_seed;
+    int slot = -1;
+    int tick;
+    int arrived = 0;
+    int hit = 0;
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.thing_data_bases[THING_TYPE_JUNK] = 82;
+    dungeon.thing_type_counts[THING_TYPE_JUNK] = 1;
+    test_put_le16(raw, 82, THING_ENDOFLIST);
+    raw[84] = 0; /* Authentic C10 subtype 0. */
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.current_level = 0;
+    profile.party_x = 1;
+    profile.party_y = 1;
+    profile.party_dir = 3;
+    profile.champion_count = 1;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.leader_index = 0;
+    champion = &profile.party_state.Champions[0];
+    champion->CurrentHealth = champion->MaximumHealth = 100;
+    champion->CurrentStamina = champion->MaximumStamina = 100;
+    champion->Attributes = 0;
+    champion->Cell = 1;
+    champion->Direction = 3;
+    champion->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_TYPE_JUNK << 10;
+    profile.variant_id = CSB_V1_VARIANT_ST_F20E;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0xC050u;
+
+    CHECK(csb_v1_runtime_throw_action_hand_from_side_pc34(
+              &profile, 0, 1, &slot) && slot == 0 &&
+              champion->Slots[CSB_V1_SLOT_ACTION_HAND] == THING_NONE &&
+              profile.projectiles.count == 1 &&
+              profile.projectiles.entries[slot].reserved1 == (THING_TYPE_JUNK << 10) &&
+              profile.projectiles.entries[slot].ownerKind == PROJECTILE_OWNER_CHAMPION,
+          "F0328 removes the C10 from the hand and launches its exact identity");
+    launch_seed = profile.csbwin_random_seed;
+    /* Move the party into the destination square after the native throw. */
+    profile.party_x = 0;
+    for (tick = 0; tick < 32 && profile.projectiles.count; ++tick) {
+        (void)csb_v1_runtime_tick_v1(&profile);
+        if (profile.projectiles.count &&
+            profile.projectiles.entries[slot].mapX == 0 &&
+            profile.projectiles.entries[slot].mapY == 1) {
+            arrived = 1;
+            CHECK(champion->CurrentHealth == 100 &&
+                      profile.csbwin_random_seed == launch_seed,
+                  "F0328 C10 enters party square before C49 resolves impact");
+        }
+        if (!profile.projectiles.count && champion->CurrentHealth < 100)
+            hit = 1;
+    }
+    CHECK(arrived && hit && profile.projectiles.count == 0 &&
+              profile.csbwin_random_seed != launch_seed,
+          "F0328 C10 reaches C49, damages the champion and consumes shared RNG");
+}
+
 static void test_csb_f0406_shoot_facing(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -11931,6 +12052,8 @@ int main(void)
     test_csb_f0213_fire_resistance_uses_resistances_nibble();
     test_csb_f0213_giggler_death_has_no_fixed_drop_sound();
     test_csb_f0213_c19_nonmaterial_live_damage();
+    test_csb_f0216_champion_junk();
+    test_csb_f0328_c10_party_impact();
     test_csb_f0406_shoot_facing();
     test_csb_f0216_natural_projectile_source_adapter();
     test_csb_swamp_slime_creates_source_slime_thing();

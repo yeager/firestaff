@@ -22819,6 +22819,33 @@ static int csb_v1_runtime_bind_f0216_weapon_source(
         things, associated_thing, &weight);
 }
 
+/* F0216 reads a thrown C10's F0140 weight from the same raw thing
+ * table. Unlike a container, a junk object has no recursive contents. */
+static int csb_v1_runtime_bind_f0216_junk_source(
+    const CSB_V1_DungeonData *dungeon, uint16_t thing,
+    struct DungeonThings_Compat *things)
+{
+    const uint8_t *record;
+    int type = -1, index = -1, size = 0, base, count, weight;
+
+    if (!dungeon || !dungeon->raw_data || !things ||
+        THING_GET_TYPE(thing) != THING_TYPE_JUNK) return 0;
+    record = csb_v1_dungeon_get_thing_record(
+        dungeon, thing, &type, &index, &size);
+    if (!record || type != THING_TYPE_JUNK || size < 4 || index < 0 ||
+        index >= dungeon->thing_type_counts[type]) return 0;
+    base = dungeon->thing_data_bases[type];
+    count = dungeon->thing_type_counts[type];
+    if (base < 0 || count <= 0 ||
+        (size_t)base + (size_t)count * (size_t)size >
+            (size_t)dungeon->raw_size ||
+        record != dungeon->raw_data + base + index * size) return 0;
+    things->rawThingData[type] = dungeon->raw_data + base;
+    things->thingCounts[type] = count;
+    things->loaded = 1;
+    return dm1_v1_dungeon_get_object_weight_f0140_pc34(things, thing, &weight);
+}
+
 /* ReDMCSB PROJEXPL.C F0216 receives the source C14 slot and consumes the
  * common random stream only for impact branches that calculate an attack.
  * CSB's live C14 mirror is not a DUNGEON.DAT allocation, so bind a one-entry
@@ -22840,7 +22867,7 @@ int csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
     unsigned short associated_thing;
     DM1_F0216SourceProfilePc34 source_profile = DM1_F0216_SOURCE_LEGACY;
     int media720_poison_bolt = 0;
-    int c05_weapon_source = 0;
+    int object_source = 0;
 
     if (!out_receipt) return 0;
     memset(out_receipt, 0, sizeof(*out_receipt));
@@ -22865,7 +22892,12 @@ int csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
         if (projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
             projectile->projectileSubtype == PROJECTILE_SUBTYPE_KINETIC_ARROW &&
             THING_GET_TYPE(associated_thing) == THING_TYPE_WEAPON) {
-            c05_weapon_source = 1;
+            object_source = 1;
+        } else if (projectile->ownerKind == PROJECTILE_OWNER_CHAMPION &&
+                   projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
+                   projectile->projectileSubtype == PROJECTILE_SUBTYPE_KINETIC_ARROW &&
+                   THING_GET_TYPE(associated_thing) == THING_TYPE_JUNK) {
+            object_source = 2; /* authenticated C10 F0140 source */
         } else if (projectile->projectileCategory != PROJECTILE_CATEGORY_MAGICAL ||
                    associated_thing !=
                    (unsigned short)(0xff00u | projectile->projectileSubtype)) {
@@ -22905,9 +22937,13 @@ int csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
     }
 
     memset(&things, 0, sizeof(things));
-    if (c05_weapon_source) {
-        if (!dungeon || !csb_v1_runtime_bind_f0216_weapon_source(
-                            dungeon, associated_thing, &things)) {
+    if (object_source) {
+        if (!dungeon ||
+            !(object_source == 1
+                ? csb_v1_runtime_bind_f0216_weapon_source(
+                      dungeon, associated_thing, &things)
+                : csb_v1_runtime_bind_f0216_junk_source(
+                      dungeon, associated_thing, &things))) {
             return 0;
         }
     } else switch (projectile->projectileSubtype) {
@@ -23035,6 +23071,15 @@ static int csb_v1_runtime_projectile_has_f0216_source(
         struct DungeonThings_Compat things;
         memset(&things, 0, sizeof(things));
         return csb_v1_runtime_bind_f0216_weapon_source(
+            dungeon, (unsigned short)projectile->reserved1, &things);
+    }
+    if (projectile->ownerKind == PROJECTILE_OWNER_CHAMPION &&
+        projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
+        projectile->projectileSubtype == PROJECTILE_SUBTYPE_KINETIC_ARROW &&
+        THING_GET_TYPE((unsigned short)projectile->reserved1) == THING_TYPE_JUNK) {
+        struct DungeonThings_Compat things;
+        memset(&things, 0, sizeof(things));
+        return csb_v1_runtime_bind_f0216_junk_source(
             dungeon, (unsigned short)projectile->reserved1, &things);
     }
     switch (projectile->projectileSubtype) {
