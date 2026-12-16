@@ -70702,3 +70702,21 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
     set_tests_properties(theron_v1_cold_ground_lookup_trace PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+foreach(scene_test IN ITEMS scene_palette_publication scene_vblank_wait)
+    if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_${scene_test}.c")
+        add_executable(test_theron_v1_${scene_test} tests/test_theron_v1_${scene_test}.c)
+        target_link_libraries(test_theron_v1_${scene_test} PRIVATE firestaff_theron)
+        target_include_directories(test_theron_v1_${scene_test} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+        if(MSVC)
+            target_compile_options(test_theron_v1_${scene_test} PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(test_theron_v1_${scene_test} PRIVATE -UNDEBUG -Wall -Wextra -O2)
+        endif()
+        add_test(NAME theron_v1_${scene_test} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_main_display.py"
+            "$<TARGET_FILE:test_theron_v1_${scene_test}>")
+        set_tests_properties(theron_v1_${scene_test} PROPERTIES
+            LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    endif()
+endforeach()
