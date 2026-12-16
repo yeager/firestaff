@@ -21,34 +21,46 @@ def user(raw, offset, length):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable")
-    parser.add_argument("jp", nargs="?", default=os.environ.get("FIRESTAFF_THERON_TRACK02_JP_RAW"))
-    parser.add_argument("us", nargs="?", default=os.environ.get("FIRESTAFF_THERON_TRACK02_RAW"))
     parser.add_argument("--jp-vram", default=os.environ.get("FIRESTAFF_THERON_V1_SCENE_BAT_JP_VRAM"))
     args = parser.parse_args()
-    if not args.jp or not args.us:
-        return 77
-    for path, digest, base, pc, table in (
-        (args.jp, "b7afb338ad31be1025b53f9aff12d73a", 0x81800, 0xd868, 0x483e),
-        (args.us, "f23601102138f87c33025877767ebf76", 0x82000, 0xd8a3, 0x4844),
-    ):
+    checked = 0
+    cases = (
+        ("FIRESTAFF_THERON_TRACK02_JP_RAW", "b7afb338ad31be1025b53f9aff12d73a", 0x81800, 0xd868, 0x483e, 0),
+        ("FIRESTAFF_THERON_TRACK02_RAW", "f23601102138f87c33025877767ebf76", 0x82000, 0xd8a3, 0x4844, 0),
+        ("FIRESTAFF_THERON_TRACK02_JP_ISO", "62a39bbf43415c9739c41c2481080a49", 0x81800, 0xd868, 0x483e, 224),
+        ("FIRESTAFF_THERON_TRACK02_US_ISO", "ceb02343868f80cec899e9b239aff2da", 0x82000, 0xd8a3, 0x4844, 225),
+    )
+    for variable, digest, base, pc, table, pregap in cases:
+        path = os.environ.get(variable)
+        if not path:
+            continue
         raw = Path(path).read_bytes()
         if hashlib.md5(raw).hexdigest() != digest:
             raise ValueError(f"Incorrect Track 02 MD5: {path}")
+        def read_user(offset, length):
+            if pregap:
+                start = offset - pregap * 2048
+                if start < 0:
+                    raise ValueError("Invalid ISO coordinate")
+                return raw[start:start + length]
+            return user(raw, offset, length)
         expected = bytearray(LOOP)
         if base == 0x82000:
             expected[17] = expected[42] = 0x2c
-        if user(raw, base + 5 * 8192 + (pc & 8191), len(expected)) != expected:
+        if read_user(base + 5 * 8192 + (pc & 8191), len(expected)) != expected:
             raise ValueError("Unexpected BAT initialization instructions")
-        if user(raw, base + table - 0x4000 + 104, 2) != b"\x00\x00":
+        if read_user(base + table - 0x4000 + 104, 2) != b"\x00\x00":
             raise ValueError("Unexpected BAT sentinel")
         command = [args.executable, path, digest]
-        if base == 0x81800 and args.jp_vram:
+        if base == 0x81800 and not pregap and args.jp_vram:
             if hashlib.sha256(Path(args.jp_vram).read_bytes()).hexdigest() != (
                 "6d640c063dfb0cdf0c767d650fb80b87d358fc43ef42064218eb5d33b6768f69"
             ):
                 raise ValueError("Unexpected JP frame 4300 VRAM")
             command.append(args.jp_vram)
         subprocess.run(command, check=True)
+        checked += 1
+    return 0 if checked else 77
 
 if __name__ == "__main__":
     sys.exit(main())
