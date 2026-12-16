@@ -1103,7 +1103,7 @@ static void test_wall_collision_queues_source_damage(void)
     CSB_V1_DungeonData dungeon;
     CSB_V1_InputCommandRuntimeResult result;
     struct Dm1V1InputCommandQueuePc34Compat queue;
-    uint8_t raw[9];
+    uint8_t raw[18]; /* make_legacy_wall_dungeon initializes 9 two-byte squares. */
     csb_v1_runtime_init(&profile, NULL);
     make_party(&party);
     party.ChampionCount = 4;

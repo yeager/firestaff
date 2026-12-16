@@ -25,6 +25,7 @@
 #include "csb_v1_f0247_launcher_rng_pc34_compat.h"
 #include "csb_v1_viewport_f0110_door_button_pc34_compat.h"
 #include "csb_v1_viewport_d3l2_d3r2_f0111_door_pc34_compat.h"
+#include "dm1_v1_graphic_ids_pc34_compat.h"
 #include "dm1_v1_viewport_3d_pc34_compat.h"
 #include "dm1_v1_center_door_render_pc34_compat.h"
 #include "dm1_v1_side_door_render_pc34_compat.h"
@@ -1238,6 +1239,333 @@ static void check_f31_food_mouth_pixels(M11_GameViewState *view,
                 ++wrong;
         }
     CHECK(wrong == 0, "F31 F0349 presents every original C205/C206 mouth pixel");
+}
+
+/* F0386 tests the native action-disable bit when hatching a living
+ * champion's C089 cell. A stale host timer must neither hide nor add it. */
+static void check_f31_action_hatch_source(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *bp = (CSB_V1_BootProfile *)view->csbBootProfile;
+    unsigned char plain[320 * 200], hatched[320 * 200], stale[320 * 200];
+    int slot, x0, y0, h, wrong = 0, changed = 0;
+    uint16_t attributes;
+    unsigned char ticks;
+    if (!bp || !bp->runtime.party_state_valid || view->inventoryPanelActive ||
+        view->actingChampionOrdinal || view->resting ||
+        view->candidateMirrorPanelActive || view->candidateMirrorOrdinal > 0) return;
+    for (slot = 0; slot < bp->runtime.party_state.ChampionCount && slot < 4; ++slot) {
+        const CSB_V1_Champion *c = &bp->runtime.party_state.Champions[slot];
+        if (c->CurrentHealth && !(c->Attributes & 0x0008u)) break;
+    }
+    CHECK(slot < bp->runtime.party_state.ChampionCount && slot < 4,
+          "F31 hatch oracle has a living original champion");
+    if (slot >= bp->runtime.party_state.ChampionCount || slot >= 4) return;
+    attributes = bp->runtime.party_state.Champions[slot].Attributes;
+    ticks = view->actionDisabledTicks[slot];
+    view->actionDisabledTicks[slot] = 0;
+    f31_draw_source_frame(view, plain, 320, 200);
+    bp->runtime.party_state.Champions[slot].Attributes = attributes | 0x0008u;
+    f31_draw_source_frame(view, hatched, 320, 200);
+    bp->runtime.party_state.Champions[slot].Attributes = attributes;
+    view->actionDisabledTicks[slot] = 1;
+    f31_draw_source_frame(view, stale, 320, 200);
+    view->actionDisabledTicks[slot] = ticks;
+    x0 = 233 + slot * 22;
+    y0 = bp->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 94 : 86;
+    h = bp->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 62 : 35;
+    for (int y = y0; y < y0 + h; ++y)
+        for (int x = x0; x < x0 + 20; ++x) {
+            const int pos = y * 320 + x;
+            const unsigned char expected = ((x ^ y) & 1) ? plain[pos] : 0u;
+            if (hatched[pos] != expected || stale[pos] != plain[pos]) ++wrong;
+            if (hatched[pos] != plain[pos]) ++changed;
+        }
+    CHECK(changed > 0 && wrong == 0,
+          "F31 F0386 hatch follows native attributes rather than a stale host timer");
+}
+
+/* F0342's F0303 priest gate prefixes a native M653 symbol for potions,
+ * except C163 water flasks. Check the visible C506 glyphs after F0335's
+ * overlapping text, using an original potion record and restoring all edits. */
+static void check_f31_english_potion_description(M11_GameViewState *view)
+{
+    static const int powers[] = {0, 39, 40, 255};
+    CSB_V1_BootProfile *bp = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_RuntimeProfile *runtime = bp ? &bp->runtime : NULL;
+    CSB_V1_Champion *champ;
+    CSB_V1_Champion saved;
+    CSB_V1_F31InventorySlotRectangle face[2];
+    uint16_t potion, water;
+    uint8_t *record;
+    int owner, vx, vy;
+    if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN) return;
+    owner = view->dm1InventoryChampionOrdinal ? view->dm1InventoryChampionOrdinal - 1 :
+        view->world.party.activeChampionIndex;
+    if (!runtime->party_state_valid || owner < 0 ||
+        owner >= runtime->party_state.ChampionCount ||
+        !csb_v1_media720_f0635_f31_face_rectangles(
+            bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, 0, face)) {
+        CHECK(0, "F31 potion description resolves native inventory owner");
+        return;
+    }
+    potion = f31_find_original_mana_potion(runtime, NULL);
+    water = f31_find_original_water_potion(runtime);
+    CHECK(potion != THING_NONE && water != THING_NONE,
+          "F31 original dungeon contains mana and water flasks");
+    if (potion == THING_NONE || water == THING_NONE) return;
+    record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+        runtime->dungeon_handle, potion, NULL, NULL, NULL);
+    if (!record) return;
+    champ = &runtime->party_state.Champions[owner];
+    saved = *champ;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    {
+        const uint8_t original_power = record[2];
+        unsigned char frame[320 * 200];
+        for (int test = 0; test < 6; ++test) {
+            const int high = test != 0;
+            const uint16_t thing = test == 5 ? water : potion;
+            const int power = test < 5 ? powers[test ? test - 1 : 0] : 0;
+            int icon, skill, wrong = 0, count = 0;
+            char expected_name[64];
+            champ->SkillExperienceValid = 1;
+            champ->SkillExperience[2] = high ? 4000u : 0u;
+            champ->SkillTemporaryExperience[2] = 0;
+            skill = csb_v1_runtime_get_champion_skill_level(runtime, owner, 2);
+            CHECK(high ? skill > 1 : skill <= 1,
+                  "F31 potion fixture establishes the native priest threshold");
+            record[2] = (uint8_t)power;
+            icon = csb_v1_runtime_object_icon_index(runtime, thing);
+            if (icon < 0 || icon >= CSB_V1_OBJECT_NAME_COUNT ||
+                !runtime->object_name_table_valid) {
+                CHECK(0, "F31 potion fixture resolves the native C199 name");
+                break;
+            }
+            if (high && icon != 163)
+                snprintf(expected_name, sizeof(expected_name), "%c %s",
+                         (char)('_' + power / 40), runtime->object_names[icon]);
+            else
+                snprintf(expected_name, sizeof(expected_name), "%s", runtime->object_names[icon]);
+            CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
+                  "F31 potion fixture sets the native leader hand");
+            CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+                      vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                      M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
+                      view->v1ObjectDescriptionThing == thing,
+                  "F31 C071 inspects the actual potion");
+            memset(frame, 0, sizeof(frame));
+            f31_draw_source_frame(view, frame, 320, 200);
+            for (int c = 0; expected_name[c] && c < 18; ++c)
+                for (int row = 2; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                    for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                        int expected = M11_Font_GetPixel(&view->originalFont,
+                            (unsigned char)expected_name[c] * M11_FONT_CHAR_CELL_WIDTH +
+                            M11_FONT_X_OFFSET + col, row) ? 13 : 12;
+                        ++count;
+                        if (frame[(vy + 66 + row) * 320 + vx + 134 + 6*c + col] !=
+                            expected) ++wrong;
+                    }
+            CHECK(count > 0 && wrong == 0,
+                  "F31 F0342 renders the native potion power symbol and water exception");
+            (void)M11_GameView_HandlePointerButtonRelease(view, vx + face[1].x + 1,
+                vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+        }
+        record[2] = original_power;
+    }
+    *champ = saved;
+}
+
+/* F0342's waterskin description uses the two-bit native charge count
+ * even though F0033 exposes only two icon states. Exercise all four states
+ * on a real, allocated JUNK record, restoring the original bytes afterward. */
+static void check_f31_english_water_description(M11_GameViewState *view)
+{
+    static const char *const labels[4] = {
+        "(EMPTY)", "(ALMOST EMPTY)", "(ALMOST FULL)", "(FULL)"
+    };
+    CSB_V1_BootProfile *bp = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_DungeonData *dungeon;
+    CSB_V1_F31InventorySlotRectangle face[2];
+    uint16_t thing = THING_NONE;
+    uint8_t *record = NULL;
+    int vx, vy;
+    if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN) return;
+    dungeon = bp->runtime.dungeon_handle;
+    if (!dungeon || !csb_v1_media720_f0635_f31_face_rectangles(
+            bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, 0, face)) {
+        CHECK(0, "F31 waterskin resolves native dungeon and eye");
+        return;
+    }
+    for (int i = 0; i < dungeon->thing_type_counts[THING_TYPE_JUNK]; ++i) {
+        uint16_t candidate = (uint16_t)((THING_TYPE_JUNK << 10) | i);
+        int size = 0, icon = csb_v1_runtime_object_icon_index(&bp->runtime, candidate);
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(
+            dungeon, candidate, NULL, NULL, &size);
+        if (r && size >= 4 && (r[2] & 0x7fu) == 1u && (icon == 8 || icon == 9)) {
+            thing = candidate;
+            record = (uint8_t *)r;
+            break;
+        }
+    }
+    CHECK(record && thing != THING_NONE, "F31 original dungeon contains a waterskin");
+    if (!record || thing == THING_NONE) return;
+    {
+        const uint8_t original = record[3];
+        unsigned char frame[320 * 200];
+        csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+        /* F0297 and F0298 account for the source object's weight. Establish
+         * the hand while its original charge is intact, and restore that
+         * charge before removing it from the hand. */
+        CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
+              "F31 water fixture sets the native leader hand");
+        for (int charge = 0; charge < 4; ++charge) {
+            int wrong = 0, count = 0;
+            record[3] = (uint8_t)((original & 0x3fu) | (charge << 6));
+            CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+                      vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                      M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
+                      view->v1ObjectDescriptionThing == thing,
+                  "F31 C071 inspects the actual waterskin");
+            memset(frame, 0, sizeof(frame));
+            f31_draw_source_frame(view, frame, 320, 200);
+            for (int c = 0; labels[charge][c]; ++c)
+                for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                    for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                        int expected = M11_Font_GetPixel(&view->originalFont,
+                            (unsigned char)labels[charge][c] * M11_FONT_CHAR_CELL_WIDTH +
+                            M11_FONT_X_OFFSET + col, row) ? 13 : 12;
+                        ++count;
+                        if (frame[(vy + 55 + row) * 320 + vx + 108 + 6*c + col] !=
+                            expected) ++wrong;
+                    }
+            CHECK(count > 0 && wrong == 0,
+                  "F31 F0342 renders the native waterskin charge description");
+            (void)M11_GameView_HandlePointerButtonRelease(view, vx + face[1].x + 1,
+                vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        }
+        record[3] = original;
+        DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+    }
+}
+
+/* F0342/F0335/F0336: verify the source C020/C029 composition and M653
+ * text on an actual C071 eye press with a real DUNGEON.DAT food Thing. */
+static void check_f31_english_food_description(M11_GameViewState *view,
+                                               uint16_t thing, int weight)
+{
+    CSB_V1_BootProfile *bp = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_F31InventorySlotRectangle face[2];
+    const M11_AssetSlot *panel, *circle;
+    unsigned char frame[320 * 200];
+    char lines[2][32];
+    const int icon = bp ? csb_v1_runtime_object_icon_index(&bp->runtime, thing) : -1;
+    const char *name = bp && bp->runtime.object_name_table_valid &&
+        icon >= 168 && icon <= 175 ? bp->runtime.object_names[icon] : NULL;
+    int vx, vy, errors = 0, pixels = 0;
+    if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN) return;
+    if (!csb_v1_media720_f0635_f31_face_rectangles(
+            bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, 0, face)) {
+        CHECK(0, "F31 food description resolves the eye");
+        return;
+    }
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+              vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+              M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
+              view->v1ObjectDescriptionPanelActive &&
+              view->v1ObjectDescriptionThing == thing,
+          "F31 C071 inspects the actual food in the leader hand");
+    memset(frame, 0, sizeof(frame));
+    f31_draw_source_frame(view, frame, 320, 200);
+    panel = M11_AssetLoader_Load(&view->assetLoader, 20u);
+    circle = M11_AssetLoader_Load(&view->assetLoader, 29u);
+    if (!panel || !panel->pixels || panel->width != 144u || panel->height != 73u ||
+        !circle || !circle->pixels || circle->width != 26u || circle->height != 26u) {
+        CHECK(0, "F31 food description loads native C020/C029");
+    } else {
+        for (int y = 0; y < 73; ++y) {
+            for (int x = 0; x < 144; ++x) {
+                int px = x + 80, py = y + 52;
+                unsigned char expected = panel->pixels[y * 144 + x];
+                if (expected == 8u) continue;
+                /* Circle and text are verified independently below. */
+                if ((px >= 106 && px < 132 && py >= 54 && py < 80) ||
+                    (px >= 83 && px < 99 && py >= 57 && py < 66) ||
+                    (px >= 108 && px < 210 && py >= 55 && py <= 67) ||
+                    (px >= 134 && py >= 66 && py <= 71)) continue;
+                ++pixels;
+                if (frame[(vy + py) * 320 + vx + px] != expected) ++errors;
+            }
+        }
+        for (int y = 0; y < 26; ++y)
+            for (int x = 0; x < 26; ++x) {
+                unsigned char expected = circle->pixels[y * 26 + x];
+                int px = x + 106, py = y + 54;
+                if (expected == 12u || (px >= 108 && py >= 55 && py <= 67) ||
+                    (px >= 111 && px < 127 && py >= 59 && py < 75)) continue;
+                ++pixels;
+                if (frame[(vy + py) * 320 + vx + px] != expected) ++errors;
+            }
+        CHECK(pixels > 100 && errors == 0,
+              "F31 F0342 composes native C020/C029 for inspected food");
+        snprintf(lines[0], sizeof(lines[0]), "(CONSUMABLE)");
+        snprintf(lines[1], sizeof(lines[1]), "WEIGHS %d.%d KG.", weight / 10, weight % 10);
+        errors = 0;
+        pixels = 0;
+        for (int line = 0; line < 2; ++line)
+            for (int c = 0; lines[line][c]; ++c)
+                for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                    for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                        int expected = M11_Font_GetPixel(&view->originalFont,
+                            (unsigned char)lines[line][c] * M11_FONT_CHAR_CELL_WIDTH +
+                            M11_FONT_X_OFFSET + col, row) ? 13 : 12;
+                        int pos = (vy + 59 + 7 * line - 4 + row) * 320 +
+                                  vx + 108 + 6 * c + col;
+                        ++pixels;
+                        if (frame[pos] != expected) ++errors;
+                    }
+        CHECK(pixels > 0 && errors == 0,
+              "F31 F0336/F0335 print consumable and weight in native M653 pixels");
+        {
+            DM1_V1_ObjectIconSourceZonePc34 zone;
+            CSB_V1_FmtownsItemDecodeReceipt receipt = {0};
+            unsigned char atlas[256 * 32];
+            int matches = 0, wrong = 0;
+            CHECK(name && name[0] && dm1_v1_object_icon_source_zone_pc34(icon, &zone) &&
+                  csb_v1_fmtowns_graphics_decode_item(bp->fmtowns_graphics_bytes,
+                      bp->fmtowns_graphics_size, (uint16_t)zone.graphic_index,
+                      atlas, sizeof(atlas), &receipt) && receipt.valid &&
+                  receipt.width == 256 && receipt.height == 32,
+                  "F31 F0332 resolves original food icon and C199 name");
+            if (name && receipt.valid && receipt.width == 256 && receipt.height == 32) {
+                for (int y = 9; y < 16; ++y)
+                    for (int x = 0; x < 16; ++x) {
+                        ++matches;
+                        if (frame[(vy + 59 + y) * 320 + vx + 111 + x] !=
+                            atlas[(zone.y + y) * 256 + zone.x + x]) ++wrong;
+                    }
+                /* F0335's weight overlaps the first two name rows. */
+                for (int c = 0; name[c] && c < 18; ++c)
+                    for (int row = 2; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                        for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                            int expected = M11_Font_GetPixel(&view->originalFont,
+                                (unsigned char)name[c] * M11_FONT_CHAR_CELL_WIDTH +
+                                M11_FONT_X_OFFSET + col, row) ? 13 : 12;
+                            ++matches;
+                            if (frame[(vy + 66 + row) * 320 + vx + 134 + 6 * c + col] !=
+                                expected) ++wrong;
+                        }
+                CHECK(matches > 100 && wrong == 0,
+                      "F31 F0342 draws the native food icon and name before attributes");
+            }
+        }
+    }
+    (void)M11_GameView_HandlePointerButtonRelease(view, vx + face[1].x + 1,
+        vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34);
+    CHECK(!view->v1EyePressActive && !view->v1ObjectDescriptionPanelActive &&
+              !view->dialogOverlayActive && !view->graphicsPopupActive,
+          "F31 releases the eye and restores the inventory without a host modal");
 }
 
 /* The authenticated later F31 save contains the food-free prison exit plus
@@ -5104,6 +5432,7 @@ int main(void)
                       "F31 idle oracle uses the current original party receipt");
                 view.presentationMode = modes[mode];
                 f31_draw_source_frame(&view, framebuffer, 320, 200);
+                check_f31_action_hatch_source(&view);
                 for (int slot = 0; mirror.valid && mirror.party.valid &&
                      slot < mirror.party.party.championCount && slot < 4; ++slot) {
                     const struct ChampionState_Compat *champ = &mirror.party.party.champions[slot];
@@ -6008,6 +6337,7 @@ int main(void)
         int object_weight = food_thing != THING_NONE
             ? csb_v1_runtime_get_object_weight_pc34_compat(runtime, food_thing) : 0;
         int food_before = leader ? leader->Food : 0;
+        uint16_t load_before = leader ? leader->Load : 0u;
         int food_after = 0;
         int expected_food = food_before;
         uint32_t requests_before = runtime ? runtime->audio_runtime.totalRequests : 0u;
@@ -6065,8 +6395,27 @@ int main(void)
                 CHECK(!view.v1EyePressActive && view.inventoryPanelActive,
                       "F31 C546 release restores the inventory");
             }
-            leader->Load = (uint16_t)(leader->Load + object_weight);
-            runtime->party_state.LeaderHandThing = food_thing;
+            check_f31_english_water_description(&view);
+            check_f31_english_potion_description(&view);
+            /* Inventory/eye presentation can refresh the native load. Measure
+             * it at the pickup boundary, after those source operations. */
+            load_before = leader->Load;
+            CHECK(load_before <= UINT16_MAX - (unsigned int)object_weight,
+                  "F31 food fixture has room for the held object");
+            /* The native bridge adds the held object's weight in F0297. */
+            /* The live leader hand has both a native G4055 owner and an
+             * M11 cursor mirror. A direct native assignment leaves C071/C070
+             * reading stale host state. Use the same bridge as a real pickup. */
+            CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(&view, food_thing) &&
+                      runtime->party_state.LeaderHandThing == food_thing &&
+                      DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&view) == food_thing,
+                  "F31 food fixture establishes both leader-hand owners");
+            CHECK(leader->Load == (uint16_t)(load_before + object_weight),
+                  "F31 F0297 adds the held food weight once");
+            check_f31_english_food_description(&view, food_thing, object_weight);
+            CHECK(runtime->party_state.LeaderHandThing == food_thing &&
+                      DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(&view) == food_thing,
+                  "F31 C071 release preserves the food in both leader-hand owners");
             expected_food += food_amounts[icon - 168];
             if (expected_food > 2048) expected_food = 2048;
             CHECK(M11_GameView_HandlePointerButton(
@@ -6078,9 +6427,18 @@ int main(void)
                       runtime->party_state.LeaderHandThing == THING_NONE,
                   "F31 C545 pointer dispatch consumes original food through F0349");
             food_after = runtime->party_state.Champions[runtime->leader_index].Food;
+            if (food_after != expected_food || food_record[0] != 0xffu ||
+                food_record[1] != 0xffu ||
+                runtime->party_state.Champions[runtime->leader_index].Load != load_before) {
+                fprintf(stderr, "F31 food icon=%d before=%d expected=%d actual=%d next=%02x%02x load=%u->%u weight=%d\n",
+                        icon, food_before, expected_food, food_after, food_record[0], food_record[1],
+                        (unsigned int)load_before,
+                        (unsigned int)runtime->party_state.Champions[runtime->leader_index].Load,
+                        object_weight);
+            }
             CHECK(food_after == expected_food &&
                       food_record[0] == 0xffu && food_record[1] == 0xffu &&
-                      runtime->party_state.Champions[runtime->leader_index].Load == 0u,
+                      runtime->party_state.Champions[runtime->leader_index].Load == load_before,
                   "F31 F0349 applies exact G0242 food, detaches Thing, and removes its load");
             CHECK(M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) ==
                       M11_GAME_INPUT_IGNORED,

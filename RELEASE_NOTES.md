@@ -12,6 +12,14 @@
 - Draw the Atari inventory object indicator in its native position.
 - Reuse the Atari viewport between source ticks to avoid advancing random
   state on host repaint. Exact input wait cadence remains open.
+- Restore Atari inventory object icons and names, and the F31 action hatch.
+- Handle the A35M entrance Quit button and keyboard or right-click dismissal
+  of Amiga credits.
+- Correct Atari object name and attribute placement; draw supported weight text.
+- Restore the F31 English food inspection panel.
+- Ignore unrelated keyboard commands at the Amiga entrance.
+- Restore native Atari potion and torch inspection details and English FM Towns consumable panels.
+- Correct Amiga language selection bounds and preserve inventory input after inspecting food.
 
 ---
 

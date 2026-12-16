@@ -1,0 +1,29 @@
+#ifndef M11_CSB_AMIGA_CREDITS_INPUT_H
+#define M11_CSB_AMIGA_CREDITS_INPUT_H
+
+#include "m11_game_view.h"
+#include "csb_v1_boot.h"
+
+/* ReDMCSB ENTRANCE.C F0442:1076-1090 waits on F0712, which
+ * admits any keyboard event while C005 is visible. Consume it before
+ * normal game-key mapping, even if the key has no binding. */
+static inline int m11_csb_amiga_credits_keydown(
+    const M11_GameViewState *view, int repeat, M12_MenuInput *out_input)
+{
+    const CSB_V1_BootProfile *profile;
+    if (!view || !out_input || !view->active ||
+        view->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !view->csbState.startup_entrance_credits_active ||
+        !(profile = (const CSB_V1_BootProfile *)view->csbBootProfile)) return 0;
+    switch (profile->variant_id) {
+    case CSB_V1_VARIANT_AMIGA31_EN:
+    case CSB_V1_VARIANT_AMIGA31_MULTI:
+    case CSB_V1_VARIANT_AMIGA35_EN:
+    case CSB_V1_VARIANT_AMIGA35_MULTI:
+        *out_input = repeat ? M12_MENU_INPUT_NONE : M12_MENU_INPUT_ACCEPT;
+        return 1;
+    default:
+        return 0;
+    }
+}
+#endif

@@ -2851,3 +2851,18 @@ captures are still needed for full opening-frame parity.
 The Atari F0339 object indicator now uses the native C018/C019 graphics at
 (83,57), independently of the eye button. Original-media tests check both
 transparent states. Full inventory parity remains unverified.
+
+Atari F0342/F0335 now draw the native object icon and supported object names.
+Other object types, their attributes and weight remain open. F31 uses the
+native champion attribute for the action hatch; complete display parity still
+needs matched original captures. Amiga A35M Quit and credits right-click are
+covered by original-media pointer checks.
+
+The Atari F0335/F0336 continuation uses the source name and attribute/weight
+origins. F31 English food inspection now uses native panel material and text;
+Japanese food descriptions and other object types remain open.
+
+Native inventory detail coverage now includes Atari burnt-out torches and
+potion power glyphs, and English FM Towns food, water and potion inspection.
+Verify Japanese inspection text against a verified font source and compare
+same-state original frames for the remaining platform presentation paths.

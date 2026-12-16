@@ -24,6 +24,7 @@
 #endif
 
 #include "m11_game_view.h"
+#include "../src/engine/m11_csb_amiga_credits_input.h"
 #include "asset_loader_m11.h"
 #include "csb_v1_boot.h"
 #include "csb_v1_atari_save_decode_pc34_compat.h"
@@ -1951,6 +1952,11 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
         expect_true(mismatches == 0,
                     "Amiga C696 C427/C430/C431 place original door pixels at native anchors");
     }
+    expect_true(M11_GameView_HandleInput(view, M12_MENU_INPUT_ACTION) ==
+                    M11_GAME_INPUT_IGNORED &&
+                    view->csbState.startup_entrance_active &&
+                    !view->csbState.startup_entrance_opening_active,
+                "Amiga G2195 ignores Space at the entrance");
     expect_true(M11_GameView_HandlePointerButton(
                     view, 10, 10, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_IGNORED &&
@@ -1984,12 +1990,35 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
                     view->csbState.startup_entrance_credits_active &&
                     view->csbState.startup_entrance_credits_remaining_ticks == 1800,
                 "Amiga C411 reopens credits with a fresh timeout");
-    expect_true(M11_GameView_HandleInput(view, M12_MENU_INPUT_ACCEPT) ==
+    expect_true(M11_GameView_HandlePointerButton(
+                    view, 0, 0, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
                     M11_GAME_INPUT_REDRAW &&
                     !view->csbState.startup_entrance_credits_active &&
-                    !view->csbState.startup_entrance_opening_active &&
-                    view->csbState.startup_entrance_active,
-                "Amiga C005 consumes dismissal before Prison input");
+                    view->csbState.startup_entrance_credits_remaining_ticks == 0 &&
+                    !view->csbState.startup_entrance_opening_active,
+                "Amiga F0442 accepts right mouse input without entering Prison");
+    expect_true(M11_GameView_HandlePointerButton(
+                    view, 250, 190, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                    M11_GAME_INPUT_REDRAW &&
+                    view->csbState.startup_entrance_credits_active,
+                "Amiga credits can reopen after right-button dismissal");
+    {
+        M12_MenuInput key_input = M12_MENU_INPUT_ACTION;
+        expect_true(m11_csb_amiga_credits_keydown(view, 1, &key_input) &&
+                        key_input == M12_MENU_INPUT_NONE &&
+                        view->csbState.startup_entrance_credits_active,
+                    "Amiga C005 ignores keyboard autorepeat");
+        expect_true(m11_csb_amiga_credits_keydown(view, 0, &key_input) &&
+                        key_input == M12_MENU_INPUT_ACCEPT &&
+                        M11_GameView_HandleInput(view, key_input) ==
+                            M11_GAME_INPUT_REDRAW &&
+                        !view->csbState.startup_entrance_credits_active &&
+                        !view->csbState.startup_entrance_opening_active &&
+                        view->csbState.startup_entrance_active,
+                    "Amiga C005 accepts an arbitrary unmapped key without entering Prison");
+        expect_true(!m11_csb_amiga_credits_keydown(view, 0, &key_input),
+                    "Amiga entrance resumes normal key handling after C005");
+    }
     /* The admitted archive owns GRAPHICS.DAT in memory. An entrance
      * click must use those same bytes even if its backing path is no
      * longer available. Restore the path before any later operation. */
@@ -7063,7 +7092,9 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
     unsigned char *frame = malloc(320u * 200u);
     uint16_t saved_slot, saved_hand, thing = THING_NONE;
     int inventory, food, eye, mouth, ordinal, hand_present;
-    unsigned int mismatch = 0, opaque = 0;
+    unsigned int mismatch = 0, opaque = 0, material_bad = 0, material_count = 0;
+    unsigned int glyph_bad = 0, glyph_count = 0, weight_bad = 0, attribute_bad = 0;
+    char name[CSB_V1_OBJECT_NAME_MAX_CHARS + 1u] = {0};
     if (!profile || !profile->runtime.party_state_valid ||
         profile->runtime.party_state.ChampionCount < 1 ||
         !(d = profile->runtime.dungeon_handle) || !frame ||
@@ -7077,7 +7108,10 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
         uint16_t candidate = (uint16_t)((THING_TYPE_WEAPON << 10) | i);
         const uint8_t *record = csb_v1_dungeon_get_thing_record(d, candidate, &type, NULL, &size);
         if (record && type == THING_TYPE_WEAPON && size >= 4 &&
-            csb_v1_boot_runtime_object_icon_index_pc34(profile, candidate) >= 0) {
+            (record[3] & 0x43u) == 0 &&
+            csb_v1_boot_runtime_object_icon_index_pc34(profile, candidate) >= 8 &&
+            csb_v1_boot_runtime_object_name_pc34(profile, candidate, name, sizeof(name)) &&
+            name[0] && strlen(name) <= 12u) {
             thing = candidate;
             break;
         }
@@ -7104,6 +7138,81 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
         view->leaderHandObjectPresent = 1;
         memset(frame, 0, 320u * 200u);
         M11_GameView_Draw(view, frame, 320, 200);
+        {
+            CSB_V1_CSBWinLayout0232 layout;
+            CSB_V1_CSBWinInventoryIconMaterial0232 material;
+            const M11_AssetSlot *panel = M11_AssetLoader_Load(&view->assetLoader, 20u);
+            const M11_AssetSlot *circle = M11_AssetLoader_Load(&view->assetLoader, 29u);
+            const M11_AssetSlot *atlas = NULL;
+            int icon = csb_v1_boot_runtime_object_icon_index_pc34(profile, thing);
+            if (!panel || !panel->pixels || panel->width != 144 || panel->height != 73 ||
+                !circle || !circle->pixels || circle->width != 32 || circle->height != 27 ||
+                !csb_v1_csbwin_layout_0232_read_graphics_dat(profile->graphics_path, &layout) ||
+                icon < 0 || !csb_v1_csbwin_layout_0232_build_inventory_icon_material(
+                    &layout, 0u, (uint16_t)icon, &material) || !material.valid ||
+                !(atlas = M11_AssetLoader_Load(&view->assetLoader, material.graphic_index)) ||
+                !atlas->pixels || material.source_x + 16 > atlas->width ||
+                material.source_y + 16 > atlas->height) {
+                ++material_bad;
+            } else {
+                for (int y = 0; y < 73; ++y)
+                    for (int x = 82; x < 144; ++x) {
+                        unsigned char c = panel->pixels[y * 144 + x];
+                        if ((85 + y >= 97 && 85 + y <= 102) ||
+                            (85 + y >= 116 && 85 + y <= 127)) continue; /* F0342/F0335 text. */
+                        if (c != 8u) {
+                            ++material_count;
+                            material_bad += frame[(85 + y) * 320 + 128 + x] != c;
+                        }
+                    }
+                for (int y = 0; y < 27; ++y)
+                    for (int x = 0; x < 32; ++x) {
+                        unsigned char c = circle->pixels[y * 32 + x];
+                        if (86 + y >= 97 && 86 + y <= 102 && 153 + x >= 182) continue;
+                        if (153 + x >= 159 && 153 + x < 175 &&
+                            86 + y >= 92 && 86 + y < 108) continue;
+                        if (c != 12u) {
+                            ++material_count;
+                            material_bad += frame[(86 + y) * 320 + 153 + x] != c;
+                        }
+                    }
+                for (int y = 0; y < 16; ++y)
+                    for (int x = 0; x < 16; ++x) {
+
+                        ++material_count;
+                        material_bad += frame[(92 + y) * 320 + 159 + x] !=
+                            atlas->pixels[(material.source_y + y) * atlas->width + material.source_x + x];
+                    }
+            }
+        }
+        if (M11_Font_IsLoaded(&view->originalFont)) {
+            int weight = csb_v1_runtime_get_object_weight_pc34_compat(&profile->runtime, thing);
+            char expected_text[40];
+            snprintf(expected_text, sizeof(expected_text), "WEIGHS %u.%u KG.",
+                     (unsigned)weight / 10u, (unsigned)weight % 10u);
+            for (int i = 0; expected_text[i]; ++i)
+                for (int y = 0; y < M11_FONT_CHAR_VISIBLE_H; ++y)
+                    for (int x = 0; x < M11_FONT_CHAR_VISIBLE_W; ++x) {
+                        unsigned char c = M11_Font_GetPixel(&view->originalFont,
+                            (unsigned char)expected_text[i] * M11_FONT_CHAR_CELL_WIDTH +
+                            M11_FONT_X_OFFSET + x, y) ? 13u : 12u;
+                        weight_bad += frame[(116 + y) * 320 + 156 + i * 6 + x] != c;
+                    }
+        }
+        if (M11_Font_IsLoaded(&view->originalFont) && name[0]) {
+            for (int y = 0; y < M11_FONT_CHAR_VISIBLE_H; ++y)
+                for (int x = 0; x < M11_FONT_CHAR_VISIBLE_W; ++x) {
+                    unsigned char expected = M11_Font_GetPixel(&view->originalFont,
+                        (unsigned char)name[0] * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + x, y)
+                        ? 13u : 12u;
+                    ++glyph_count;
+                    glyph_bad += frame[(97 + y) * 320 + 182 + x] != expected;
+                    expected = M11_Font_GetPixel(&view->originalFont,
+                        (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + x, y)
+                        ? 13u : 12u;
+                    weight_bad += frame[(116 + y) * 320 + 156 + x] != expected;
+                }
+        }
         asset = M11_AssetLoader_Load(&view->assetLoader, mode ? 19u : 18u);
         if (!asset || !asset->loaded || !asset->pixels || asset->width != 16 || asset->height != 9) {
             ++mismatch;
@@ -7118,6 +7227,197 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
                 }
             }
     }
+    {
+        int type = -1, size = 0;
+        uint8_t *record = (uint8_t *)csb_v1_dungeon_get_thing_record(d, thing, &type, NULL, &size);
+        if (!record || size < 4 || type != THING_TYPE_WEAPON) ++attribute_bad;
+        else {
+            unsigned char old = record[3];
+            record[3] |= 0x43u; /* poisoned, broken and cursed */
+            view->v1EyePressActive = 0;
+            memset(frame, 0, 320u * 200u);
+            M11_GameView_Draw(view, frame, 320, 200);
+            for (int y = 0; y < M11_FONT_CHAR_VISIBLE_H; ++y)
+                for (int x = 0; x < M11_FONT_CHAR_VISIBLE_W; ++x) {
+                    unsigned char expected = M11_Font_GetPixel(&view->originalFont,
+                        (unsigned char)'(' * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + x, y)
+                        ? 13u : 12u;
+                    attribute_bad += frame[(116 + y) * 320 + 156 + x] != expected;
+                    expected = M11_Font_GetPixel(&view->originalFont,
+                        (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + x, y)
+                        ? 13u : 12u;
+                    weight_bad += frame[(130 + y) * 320 + 156 + x] != expected;
+                }
+            record[3] = old;
+        }
+    }
+    {
+        uint8_t *record;
+        int type = -1, size = 0;
+        unsigned int torch_bad = 0, samples = 0;
+        record = (uint8_t *)csb_v1_dungeon_get_thing_record(d, thing, &type, NULL, &size);
+        if (record && type == THING_TYPE_WEAPON && size >= 4 &&
+            M11_Font_IsLoaded(&view->originalFont)) {
+            unsigned char old_low = record[2], old = record[3];
+            /* CSB's available original dungeon has no torch record.
+             * Use an original weapon record with the source torch subtype. */
+            record[2] = (unsigned char)((record[2] & 0x80u) | 2u);
+            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = thing;
+            view->v1EyePressActive = 0;
+            for (int charged = 0; charged <= 1; ++charged) {
+                record[3] = charged ? 0x04u : 0u; /* one charge, no attributes */
+                {
+                    int icon = csb_v1_boot_runtime_object_icon_index_pc34(profile, thing);
+                    if (icon < 4 || icon > 7) { ++torch_bad; continue; }
+                }
+                memset(frame, 0, 320u * 200u);
+                M11_GameView_Draw(view, frame, 320, 200);
+                for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                    for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                        unsigned char first = charged ? 'W' : '(';
+                        unsigned char expected = M11_Font_GetPixel(&view->originalFont,
+                            first * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row)
+                            ? 13u : 12u;
+                        ++samples;
+                        torch_bad += frame[(116 + row) * 320 + 156 + col] != expected;
+                        if (!charged) {
+                            expected = M11_Font_GetPixel(&view->originalFont,
+                                (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH +
+                                M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
+                            ++samples;
+                            torch_bad += frame[(123 + row) * 320 + 156 + col] != expected;
+                        }
+                    }
+            }
+            record[2] = old_low;
+            record[3] = old;
+        }
+        expect_true(samples > 0 && torch_bad == 0,
+            "Atari F0342 marks an uncharged torch burnt out before weight");
+    }
+    {
+        CSB_V1_Champion saved = profile->runtime.party_state.Champions[0];
+        int sleeping = profile->runtime.csbwin_party_sleeping;
+        uint16_t potion = THING_NONE;
+        uint8_t *record = NULL;
+        unsigned int bad = 0, samples = 0;
+        for (int i = 0; i < d->thing_type_counts[THING_TYPE_POTION]; ++i) {
+            uint16_t candidate = (uint16_t)((THING_TYPE_POTION << 10) | i);
+            int type = -1, size = 0;
+            record = (uint8_t *)csb_v1_dungeon_get_thing_record(d, candidate, &type, NULL, &size);
+            if (record && type == THING_TYPE_POTION && size >= 4) {
+                potion = candidate;
+                break;
+            }
+        }
+        if (potion != THING_NONE && M11_Font_IsLoaded(&view->originalFont)) {
+            unsigned char power = record[2], subtype = record[3];
+            /* The available original records have subtype zero. Use a
+             * source Ros potion subtype for the consumable branch. */
+            record[3] = 6u;
+            char potion_name[CSB_V1_OBJECT_NAME_MAX_CHARS + 1u];
+            if (!csb_v1_boot_runtime_object_name_pc34(profile, potion, potion_name, sizeof(potion_name)))
+                ++bad;
+            else {
+                CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[0];
+                champ->Slots[CSB_V1_SLOT_ACTION_HAND] = potion;
+                champ->SkillExperienceValid = 1;
+                champ->SkillTemporaryExperience[2] = 0;
+                profile->runtime.csbwin_party_sleeping = 0;
+                record[2] = 120;
+                view->v1EyePressActive = 0;
+                for (int skilled = 0; skilled <= 1; ++skilled) {
+                    champ->SkillExperience[2] = skilled ? 500u : 0u;
+                    if (csb_v1_runtime_get_champion_skill_level(&profile->runtime, 0, 2) != 1 + skilled) {
+                        ++bad;
+                        continue;
+                    }
+                    memset(frame, 0, 320u * 200u);
+                    M11_GameView_Draw(view, frame, 320, 200);
+                    for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                        for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                            unsigned char ch = skilled ? 'b' : (unsigned char)potion_name[0];
+                            unsigned char expected = M11_Font_GetPixel(&view->originalFont,
+                                ch * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row)
+                                ? 13u : 12u;
+                            ++samples;
+                            bad += frame[(97 + row) * 320 + 182 + col] != expected;
+                            expected = M11_Font_GetPixel(&view->originalFont,
+                                (unsigned char)'(' * M11_FONT_CHAR_CELL_WIDTH +
+                                M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
+                            bad += frame[(116 + row) * 320 + 156 + col] != expected;
+                        }
+                }
+            }
+            record[2] = power;
+            record[3] = subtype;
+        }
+        profile->runtime.party_state.Champions[0] = saved;
+        profile->runtime.csbwin_party_sleeping = sleeping;
+        expect_true(samples > 0 && bad == 0,
+            "Atari F0342 potion power glyph and consumable label follow priest skill");
+    }
+    {
+        CSB_V1_Champion saved = profile->runtime.party_state.Champions[0];
+        uint16_t junk = THING_NONE;
+        uint8_t *record = NULL;
+        unsigned int bad = 0, samples = 0;
+        for (int i = 0; i < d->thing_type_counts[THING_TYPE_JUNK]; ++i) {
+            uint16_t candidate = (uint16_t)((THING_TYPE_JUNK << 10) | i);
+            int type = -1, size = 0;
+            record = (uint8_t *)csb_v1_dungeon_get_thing_record(d, candidate, &type, NULL, &size);
+            if (record && type == THING_TYPE_JUNK && size >= 4) {
+                junk = candidate;
+                break;
+            }
+        }
+        if (junk != THING_NONE && M11_Font_IsLoaded(&view->originalFont)) {
+            unsigned char low = record[2], high = record[3];
+            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = junk;
+            view->v1EyePressActive = 0;
+            for (int food = 0; food <= 1; ++food) {
+                char name_text[CSB_V1_OBJECT_NAME_MAX_CHARS + 1u];
+                record[2] = food ? 29u : 9u; /* APPLE or IRON KEY */
+                record[3] = 0u;
+                if (!csb_v1_boot_runtime_object_name_pc34(profile, junk, name_text, sizeof(name_text)) ||
+                    (csb_v1_runtime_object_allowed_slots(&profile->runtime, junk) & 1u) != (unsigned)food) {
+                    ++bad;
+                    continue;
+                }
+                memset(frame, 0, 320u * 200u);
+                M11_GameView_Draw(view, frame, 320, 200);
+                for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                    for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                        unsigned char expected = M11_Font_GetPixel(&view->originalFont,
+                            (unsigned char)name_text[0] * M11_FONT_CHAR_CELL_WIDTH +
+                            M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
+                        ++samples;
+                        bad += frame[(97 + row) * 320 + 182 + col] != expected;
+                        expected = M11_Font_GetPixel(&view->originalFont,
+                            (unsigned char)(food ? '(' : 'W') * M11_FONT_CHAR_CELL_WIDTH +
+                            M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
+                        bad += frame[(116 + row) * 320 + 156 + col] != expected;
+                        if (food) {
+                            expected = M11_Font_GetPixel(&view->originalFont,
+                                (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH +
+                                M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
+                            bad += frame[(123 + row) * 320 + 156 + col] != expected;
+                        }
+                    }
+            }
+            record[2] = low;
+            record[3] = high;
+        }
+        profile->runtime.party_state.Champions[0] = saved;
+        expect_true(samples > 0 && bad == 0,
+            "Atari F0342 ordinary junk uses the source mouth mask and weight");
+    }
+    expect_true(attribute_bad == 0, "Atari F0336 attributes follow the object name");
+    expect_true(weight_bad == 0, "Atari F0342 weight follows attributes in source line order");
+    expect_true(glyph_count > 0 && glyph_bad == 0,
+        "Atari F0342 prints original object name at its direct F0052 baseline");
+    expect_true(material_count > 0 && material_bad == 0,
+        "Atari F0342 uses native panel, circle and opaque object atlas crop");
     expect_true(opaque > 0 && mismatch == 0,
         "Atari F0339 uses original transparent arrow and eye at G0033");
     profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = saved_slot;
@@ -7726,7 +8026,23 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
                 view.csbAmigaAppbSelectionActive &&
                 profile->runtime.state != CSB_STATE_GAME,
                 "A31M presents its original APPB language selector after TITL.DAT");
+    {
+        /* DEFS.H MEDIA723: source zones use width/height, with inclusive
+         * right/bottom at origin + extent - 1. These points are just outside. */
+        static const int outside[][2] = {{130, 50}, {99, 72}, {130, 100}, {99, 123}, {130, 150}, {99, 174}};
+        for (size_t i = 0; i < sizeof(outside) / sizeof(outside[0]); ++i) {
+            expect_true(M11_GameView_HandlePointerButton(
+                            &view, outside[i][0], outside[i][1],
+                            DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_IGNORED &&
+                            view.csbAmigaAppbSelectionActive,
+                        "A31M APPB rejects points just outside native zones");
+        }
+    }
     expect_true(M11_GameView_HandlePointerButtonRelease(
+                    &view, 99, 100, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                    M11_GAME_INPUT_IGNORED && view.csbAmigaAppbSelectionActive,
+                "A31M APPB ignores release without a preceding press");
+    expect_true(M11_GameView_HandlePointerButton(
                     &view, 99, 100, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_REDRAW &&
                 !view.csbState.startup_title_active &&
@@ -7734,7 +8050,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
                 view.csbState.startup_entrance_active &&
                 profile->amiga_language_index == 0u &&
                 profile->runtime.state == CSB_STATE_GAME,
-                "A31M English APPB release hands off through KAOS.FTL to C03_GAME");
+                "A31M English APPB press hands off through KAOS.FTL to C03_GAME");
     profile = (const CSB_V1_BootProfile *)view.csbBootProfile;
     expect_true(profile != NULL &&
                     profile->runtime.object_name_table_valid &&
@@ -7876,7 +8192,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
                 (void)M11_GameView_AdvanceIdleTick(&view);
             }
             profile = (const CSB_V1_BootProfile *)view.csbBootProfile;
-            expect_true(M11_GameView_HandlePointerButtonRelease(
+            expect_true(M11_GameView_HandlePointerButton(
                             &view, language_choices[language_choice].x,
                             language_choices[language_choice].y,
                             DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
@@ -7956,15 +8272,68 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
                 probe.mapIndex == -1 && probe.partyX == -1 &&
                 probe.partyY == -1 && probe.runtimeTick == 0,
                 "A35M APPB selection has a native probe phase, not PC34 startup state");
+    {
+        /* DEFS.H MEDIA723: source zones use width/height, with inclusive
+         * right/bottom at origin + extent - 1. These points are just outside. */
+        static const int outside[][2] = {{154, 70}, {138, 85}, {170, 147}, {154, 159}, {226, 102}, {210, 114}};
+        for (size_t i = 0; i < sizeof(outside) / sizeof(outside[0]); ++i) {
+            expect_true(M11_GameView_HandlePointerButton(
+                            &view, outside[i][0], outside[i][1],
+                            DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_IGNORED &&
+                            view.csbAmigaAppbSelectionActive,
+                        "A35M APPB rejects points just outside native zones");
+        }
+    }
     expect_true(M11_GameView_HandlePointerButtonRelease(
-                    &view, 138, 70, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                    &view, 154, 147, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                    M11_GAME_INPUT_IGNORED && view.csbAmigaAppbSelectionActive,
+                "A35M APPB ignores release without a preceding press");
+    expect_true(M11_GameView_HandlePointerButton(
+                    &view, 154, 147, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_REDRAW &&
                 !view.csbState.startup_title_active &&
                 !view.csbAmigaAppbSelectionActive &&
                 view.csbState.startup_entrance_active &&
                 profile->amiga_language_index == 0u &&
                 profile->runtime.state == CSB_STATE_GAME,
-                "A35M English APPB release hands off through KAOS.FTL to C03_GAME");
+                "A35M English APPB press hands off through KAOS.FTL to C03_GAME");
+    {
+        CSB_V1_AmigaGraphicsItem item;
+        uint16_t type = 0u, parent = 0u;
+        int16_t x = 0, y = 0;
+        const uint8_t *graphics = view.assetLoader.csbAmigaData;
+        const size_t size = (size_t)view.assetLoader.csbAmigaDataSize;
+        const uint8_t *layout = NULL;
+        size_t layout_size = 0u;
+        if (csb_v1_amiga_graphics_item(graphics, size, 696u, &item) &&
+            item.compressedByteCount == item.decompressedByteCount &&
+            (size_t)item.dataOffset <= size &&
+            (size_t)item.decompressedByteCount <= size - item.dataOffset) {
+            layout = graphics + item.dataOffset;
+            layout_size = item.decompressedByteCount;
+        }
+        expect_true(amiga_layout_record(layout, layout_size, 433u,
+                        &type, &parent, &x, &y) &&
+                    type == 9u && parent == 2u && x == 50 && y == 15 &&
+                    amiga_layout_record(layout, layout_size, 434u,
+                        &type, &parent, &x, &y) &&
+                    type == 1u && parent == 433u && x == 243 && y == 110,
+                    "A35M original C696 defines C434 quit bounds");
+    }
+    /* COMMAND.C G0445 includes C216/C434 only in A35M among these
+     * Amiga editions. Its native C433/C434 zone is 50x15 at (243,110). */
+    expect_true(M11_GameView_HandlePointerButton(&view, 242, 110, 2) ==
+                    M11_GAME_INPUT_IGNORED &&
+                M11_GameView_HandlePointerButton(&view, 293, 124, 2) ==
+                    M11_GAME_INPUT_IGNORED &&
+                M11_GameView_HandlePointerButton(&view, 243, 110, 1) ==
+                    M11_GAME_INPUT_IGNORED,
+                "A35M entrance quit rejects outside and non-left clicks");
+    expect_true(M11_GameView_HandlePointerButton(&view, 243, 110, 2) ==
+                    M11_GAME_INPUT_RETURN_TO_MENU &&
+                M11_GameView_HandlePointerButton(&view, 292, 124, 2) ==
+                    M11_GAME_INPUT_RETURN_TO_MENU,
+                "A35M C216 quit accepts both native C434 corners");
     expect_amiga_prison_entrance_handoff(
         &view, "A35M enters native C004 Prison after APPB/KAOS.FTL");
     expect_amiga_native_footprints(&view, "A35M");
@@ -8000,8 +8369,8 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
             int y;
             unsigned int language_index;
         } language_choices[] = {
-            { 154, 147, 1u },
-            { 210, 102, 2u }
+            { 138, 70, 1u }, /* FNCH */
+            { 210, 102, 2u } /* GRMN */
         };
         size_t language_choice;
 
@@ -8013,7 +8382,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
             expect_true(M11_GameView_OpenSelectedMenuEntry(&view, &menu) == 1,
                         "A35M reopens its authentic APPB selector for each language");
             profile = (const CSB_V1_BootProfile *)view.csbBootProfile;
-            expect_true(M11_GameView_HandlePointerButtonRelease(
+            expect_true(M11_GameView_HandlePointerButton(
                             &view, language_choices[language_choice].x,
                             language_choices[language_choice].y,
                             DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
@@ -8095,6 +8464,9 @@ static void run_real_amiga35_english_direct_handoff_if_available(void) {
                     !view.csbAmigaAppbSelectionActive &&
                     view.csbAmigaTitlBytes == NULL,
                 "A35E reaches C03_GAME without an A31/A35M/PC34 replacement screen");
+    expect_true(M11_GameView_HandlePointerButton(&view, 243, 110, 2) ==
+                    M11_GAME_INPUT_IGNORED,
+                "A35E has no C216 entrance quit command");
     expect_amiga_prison_entrance_handoff(
         &view, "A35E enters native C004 Prison after its direct C03 handoff");
     expect_amiga_native_footprints(&view, "A35E");

@@ -696,6 +696,7 @@ int main(void)
     uint8_t framebuffer[320 * 200];
     unsigned tick;
     const int japanese = language && strcmp(language, "ja") == 0;
+    FILE *archive_file;
 
     if (!archive || !archive[0] ||
         (language && language[0] && strcmp(language, "en") != 0 &&
@@ -703,6 +704,12 @@ int main(void)
         puts("SKIP: CSB FM Towns archive and en/ja language are required");
         return 77;
     }
+    archive_file = fopen(archive, "rb");
+    if (!archive_file) {
+        puts("SKIP: CSB FM Towns archive is unavailable");
+        return 77;
+    }
+    fclose(archive_file);
 
     memset(&spec, 0, sizeof(spec));
     spec.title = "CHAOS STRIKES BACK";
@@ -719,8 +726,11 @@ int main(void)
     spec.presentationHeight = 200;
 
     M11_GameView_Init(&view);
-    check(M11_GameView_Start(&view, &spec) == 1,
-          "authentic F31 media enters the M11 title startup boundary");
+    if (M11_GameView_Start(&view, &spec) != 1) {
+        check(0, "authentic F31 media enters the M11 title startup boundary");
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
     /* MINI.DAT is loaded by CHTWE/CHTWJ after the independently-owned
      * ANIMTW TITLE.ANM and SWITCHTW programs.  A direct M11 start is not a
      * direct dungeon start: drive the exact F31 program sequence and the
@@ -750,6 +760,12 @@ int main(void)
     for (tick = 0u; tick < 240u && view.csbState.startup_entrance_active;
          ++tick) {
         (void)M11_GameView_AdvanceIdleTick(&view);
+    }
+    if (!view.csbBootProfile ||
+        !((const CSB_V1_BootProfile *)view.csbBootProfile)->runtime.dungeon_handle) {
+        check(0, "F31 MINI.DAT handoff supplies a runtime dungeon");
+        M11_GameView_Shutdown(&view);
+        return 1;
     }
     memset(&probe, 0, sizeof(probe));
     check(M11_GameView_GetBootProbeReceipt(&view, &probe) &&

@@ -1,3 +1,18 @@
+- 2026-12-16: Restore Atari inventory object icon and name composition from
+  F0342/F0335. Original-media checks cover the icon and text raster.
+- 2026-12-16: Restore the F31 native action hatch and A35M entrance Quit
+  pointer route. Amiga credits now accept right-click as well as left-click.
+- 2026-12-16: Fix the input queue collision fixture's undersized buffer,
+  detected by the Linux stack protector.
+- 2026-12-16: Correct Atari F0335/F0336 name, attribute and weight placement
+  against PANEL.C:1195-1196 and 1245. The original-media pixel test checks
+  the direct name position and the separate continuation text origin.
+- 2026-12-16: Add F31 English food inspection panel and text. Missing F31
+  archives now skip the resume test; rejected boots fail without dereferencing
+  an absent runtime dungeon.
+- 2026-12-16: Draw the F31 English food name and icon in their native zones.
+  Restore Amiga entrance input ownership and accept a key on the credits page.
+
 - 2026-12-16: Restore Atari inventory F0339 object indicator from C018/C019.
   The original-media HUD test checks transparent pixels for both states.
 
@@ -2071,3 +2086,20 @@ F0345 uses the native panel, labels and inclusive food and water bars.
 Amiga F0438 advances two pixels per composite and F0797 preserves the
 side corridor in the entrance micro dungeon. FM Towns C503/C546 and
 C545 controls use their source panel graphics and layout.
+
+## CSB native inventory details and Amiga controls (2026-12-16)
+
+Atari F0335/F0336 now use separate source coordinates for object names,
+attributes and weight. Burnt-out torches retain their native label; potion
+inspection uses the source priest skill and power glyph, except for water
+flasks. The Atari media checks use controlled changes to original records in
+memory where the required subtype is absent from the installed dungeon.
+
+FM Towns English F0342 uses the source inspection panel, icon, name and
+consumable text. Releasing the eye restores inventory without opening a host
+dialog. Water and potion descriptions use the native panel and source power
+rules. Japanese text still requires a verified font source.
+
+Amiga A35M Quit returns to the launcher. Credits accept source keyboard and
+right mouse dismissal; only Return or the entrance button opens the entrance.
+APPB language selection uses the edition's source order and inclusive bounds.

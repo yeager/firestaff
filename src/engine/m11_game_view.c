@@ -6074,7 +6074,7 @@ static int m11_csb_compose_csbwin_inventory_icons(
 /* ReDMCSB PANEL.C F0345 (PANEL.C:1579-1611) paints native
  * graphics into the viewport. DATA.C:314-319 gives inclusive boxes.
  * Atari ST uses the native palette indices and transparent keys C08/C12. */
-static int m11_csb_atari_st_food_graphic(
+static int m11_csb_atari_st_panel_graphic(
     M11_GameViewState *state, uint16_t graphic, int x, int y,
     int width, int height, uint8_t transparent, uint8_t *pixels)
 {
@@ -6123,14 +6123,167 @@ static int m11_csb_atari_st_draw_food_water_panel(M11_GameViewState *state,
     if (!profile || !profile->runtime.party_state_valid || index < 0 ||
         index >= profile->runtime.party_state.ChampionCount) return 0;
     champion = &profile->runtime.party_state.Champions[index];
-    if (!m11_csb_atari_st_food_graphic(state, 20u, 128, 85, 144, 73, 8u, pixels) ||
-        !m11_csb_atari_st_food_graphic(state, 30u, 160, 93, 48, 9, 12u, pixels) ||
-        !m11_csb_atari_st_food_graphic(state, 31u, 160, 116, 48, 9, 12u, pixels) ||
+    if (!m11_csb_atari_st_panel_graphic(state, 20u, 128, 85, 144, 73, 8u, pixels) ||
+        !m11_csb_atari_st_panel_graphic(state, 30u, 160, 93, 48, 9, 12u, pixels) ||
+        !m11_csb_atari_st_panel_graphic(state, 31u, 160, 116, 48, 9, 12u, pixels) ||
         (champion->PoisonEventCount &&
-         !m11_csb_atari_st_food_graphic(state, 32u, 160, 138, 96, 15, 12u, pixels)) ||
+         !m11_csb_atari_st_panel_graphic(state, 32u, 160, 138, 96, 15, 12u, pixels)) ||
         !m11_csb_atari_st_food_bar(pixels, champion->Food, 69, 5u) ||
         !m11_csb_atari_st_food_bar(pixels, champion->Water, 92, 14u)) return 0;
     return 1;
+}
+
+static void m11_csb_atari_st_inventory_text(
+    const M11_FontState *font, uint8_t *pixels, int x, int y, const char *text);
+
+/* PANEL.C F0342:1195-1196 prints the name directly at viewport
+ * (134,68). F0335:172-229 wraps supplementary text at (108,87)
+ * in 18-character lines, with seven pixels between baselines.
+ * TEXT.C F0052/F0040 starts four rows above the baseline. */
+static void m11_csb_atari_st_description_line(
+    const M11_GameViewState *state, uint8_t *pixels, int *y, const char *text)
+{
+    while (*text && *y + M11_FONT_CHAR_VISIBLE_H <= 200) {
+        char line[19];
+        size_t length = strlen(text), count = length;
+        if (count > 18u) {
+            count = 17u;
+            while (count > 0u && text[count] != ' ') --count;
+            if (count == 0u) count = 18u;
+        }
+        memcpy(line, text, count);
+        line[count] = '\0';
+        m11_csb_atari_st_inventory_text(&state->originalFont, pixels, 48 + 108, *y, line);
+        text += count;
+        if (*text == ' ') ++text;
+        *y += 7;
+    }
+}
+
+static int m11_csb_atari_st_object_name(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    uint16_t thing, int icon, uint8_t *pixels)
+{
+    const CSB_V1_DungeonData *dungeon;
+    const uint8_t *record;
+    char name[CSB_V1_OBJECT_NAME_MAX_CHARS + 1u], text[80];
+    int y = 33 + 87 - 4, type = THING_GET_TYPE(thing), size = 0, weight;
+    unsigned int flags;
+    /* Compass, water/waterskin and champion bones have special
+     * descriptions in F0342. Handle the ordinary junk path here. */
+    if (type == THING_TYPE_JUNK &&
+        (icon <= 3 || (icon >= 8 && icon <= 9) || icon == 147)) return 1;
+    if (type != THING_TYPE_WEAPON && type != THING_TYPE_ARMOUR &&
+        type != THING_TYPE_POTION && type != THING_TYPE_JUNK) return 1;
+    dungeon = profile->runtime.dungeon_handle;
+    record = csb_v1_dungeon_get_thing_record(dungeon, thing, NULL, NULL, &size);
+    if (!record || size < 4 || !profile->runtime.object_name_table_valid ||
+        !csb_v1_boot_runtime_object_name_pc34(profile, thing, name, sizeof(name)) ||
+        !state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) !=
+            M11_FONT_GRAPHIC_INDEX_LEGACY) return 0;
+    flags = (unsigned int)record[2] | ((unsigned int)record[3] << 8);
+    /* F0052 prints the name without F0335 wrapping. Its origin is
+     * independent of the F0335 cursor used for attributes and weight. */
+    /* PANEL.C F0342:1183-1190 adds a power glyph for priests above
+     * level one, except for water flasks (C163). POTION.Power is byte 2. */
+    if (type == THING_TYPE_POTION && icon != 163) {
+        int owner = m11_inventory_champion_index(state);
+        int level = csb_v1_runtime_get_champion_skill_level(&profile->runtime, owner, 2);
+        if (level < 0) return 0;
+        if (level > 1) {
+            char powered_name[CSB_V1_OBJECT_NAME_MAX_CHARS + 4u];
+            (void)snprintf(powered_name, sizeof(powered_name), "%c %s",
+                           (int)'_' + record[2] / 40, name);
+            m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
+                                            48 + 134, 33 + 68 - 4, powered_name);
+        } else {
+            m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
+                                            48 + 134, 33 + 68 - 4, name);
+        }
+    } else {
+        m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
+                                        48 + 134, 33 + 68 - 4, name);
+    }
+    /* PANEL.C F0342:1251-1269 prepends this line only for a torch
+     * with zero charges. DEFS.H WEAPON stores ChargeCount in bits 10..13. */
+    if (type == THING_TYPE_WEAPON && icon >= 4 && icon <= 7 &&
+        (flags & 0x3c00u) == 0u)
+        m11_csb_atari_st_description_line(state, pixels, &y, "(BURNT OUT)");
+    /* PANEL.C F0342:1249-1265,1420 and F0336:235-322 use
+     * poisoned, broken, cursed in that order. Armour has no poison bit. */
+    {
+        const char *attributes[3];
+        int count = 0;
+        size_t used = 0;
+        if (type == THING_TYPE_WEAPON && (flags & 0x0200u)) attributes[count++] = "POISONED";
+        if ((type == THING_TYPE_WEAPON || type == THING_TYPE_ARMOUR) && (flags & 0x4000u)) attributes[count++] = "BROKEN";
+        if ((type == THING_TYPE_WEAPON || type == THING_TYPE_ARMOUR) && (flags & 0x0100u)) attributes[count++] = "CURSED";
+        /* F0342:1412-1413 uses the G0237 AllowedSlots mouth bit for
+         * ordinary junk. F0336 renders its CONSUMABLE attribute. */
+        if ((type == THING_TYPE_POTION || type == THING_TYPE_JUNK) &&
+            (csb_v1_runtime_object_allowed_slots(&profile->runtime, thing) & 1u))
+            attributes[count++] = "CONSUMABLE";
+        if (count) {
+            text[used++] = '(';
+            for (int i = 0; i < count; ++i) {
+                const char *separator = i == 0 ? "" : i == count - 1 ? " AND " : ", ";
+                int written = snprintf(text + used, sizeof(text) - used, "%s%s", separator, attributes[i]);
+                if (written < 0 || (size_t)written >= sizeof(text) - used) return 0;
+                used += (size_t)written;
+            }
+            text[used++] = ')';
+            text[used] = '\0';
+            m11_csb_atari_st_description_line(state, pixels, &y, text);
+        }
+    }
+    /* PANEL.C F0342:1430-1470 and DUNGEON.C F0140 use tenths of kg. */
+    weight = csb_v1_runtime_get_object_weight_pc34_compat(&profile->runtime, thing);
+    if (weight < 0 || weight > 65535) return 0;
+    (void)snprintf(text, sizeof(text), "WEIGHS %u.%u KG.", (unsigned)weight / 10u,
+                   (unsigned)weight % 10u);
+    m11_csb_atari_st_description_line(state, pixels, &y, text);
+    return 1;
+}
+
+/* ReDMCSB PANEL.C F0342:1136-1198 draws C020 and C029 before
+ * the opaque object icon. DATA.C G0032/G0034 supplies the viewport boxes.
+ * Scrolls and containers have separate F0341/F0333 owners. */
+static int m11_csb_atari_st_draw_object_description_material(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    const CSB_V1_CSBWinLayout0232 *layout, uint8_t *pixels)
+{
+    CSB_V1_CSBWinInventoryIconMaterial0232 material;
+    const uint8_t *source = NULL;
+    uint16_t thing;
+    int owner, icon, width = 0, height = 0;
+    if (!state || !profile || !layout || !pixels || !state->inventoryPanelActive ||
+        state->candidateMirrorPanelActive || state->dm1PressingMouth ||
+        (state->v1FoodWaterPanelActive && !state->v1EyePressActive) ||
+        !profile->runtime.party_state_valid) return 1;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount) return 1;
+    thing = state->v1EyePressActive ?
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) :
+        profile->runtime.party_state.Champions[owner].Slots[CSB_V1_SLOT_ACTION_HAND];
+    if (thing == THING_NONE || thing == THING_ENDOFLIST ||
+        THING_GET_TYPE(thing) == THING_TYPE_SCROLL ||
+        THING_GET_TYPE(thing) == THING_TYPE_CONTAINER) return 1;
+    icon = csb_v1_boot_runtime_object_icon_index_pc34(profile, thing);
+    if (icon < 0 || !csb_v1_csbwin_layout_0232_build_inventory_icon_material(
+            layout, 0u, (uint16_t)icon, &material) || !material.valid ||
+        !m11_csb_atari_st_panel_graphic(state, 20u, 128, 85, 144, 73, 8u, pixels) ||
+        !m11_csb_atari_st_panel_graphic(state, 29u, 153, 86, 32, 27, 12u, pixels) ||
+        !m11_csb_csbwin_hud_source_resolver(
+            state, material.graphic_index, &source, &width, &height) ||
+        !source || material.source_x + 16 > width || material.source_y + 16 > height)
+        return 0;
+    /* F0332/F0036 blits the complete 16x16 icon without transparency. */
+    for (int y = 0; y < 16; ++y)
+        memcpy(pixels + (size_t)(92 + y) * 320u + 159u,
+               source + (size_t)(material.source_y + y) * (size_t)width + material.source_x,
+               16u);
+    return m11_csb_atari_st_object_name(state, profile, thing, icon, pixels);
 }
 
 /* ReDMCSB PANEL.C F0342:1472 finishes by calling F0339:504.
@@ -6606,6 +6759,8 @@ static int m11_csb_present_atari_st_runtime_hud(
         /* F0355/F0290 paint the Atari M653 text before F0333 overlays
          * an open chest. The CSBWin text path has different glyph spacing. */
         (void)m11_csb_draw_atari_st_inventory_values(state, candidate);
+        if (!m11_csb_atari_st_draw_object_description_material(
+                state, profile, &layout, candidate)) return 0;
         if (!m11_csb_compose_csbwin_chest(state, profile, &layout, candidate)) return 0;
         if (!m11_csb_atari_st_draw_object_indicator(state, profile, candidate)) return 0;
     }
@@ -10976,6 +11131,114 @@ static void m11_draw_csb_fmtowns_chest(
     }
 }
 
+/* PANEL.C F0342/F0335/F0336: examined consumables replace
+ * C017 with C020/C029, then print their source attributes and weight.
+ * F31E uses the M653 Latin font. F31J has a separate font path. */
+static void m11_draw_csb_fmtowns_english_consumable_description(
+    const M11_GameViewState *state, unsigned char *fb, int width, int height)
+{
+    const CSB_V1_BootProfile *bp;
+    const M11_AssetSlot *panel, *circle;
+    uint16_t thing;
+    int icon, weight, cx, cy, tx, ty, ix, iy, nx, ny, vx, vy;
+    char text[32];
+    const char *name, *attribute = NULL;
+    char powered_name[64];
+    size_t name_length;
+
+    if (!state || !fb || !state->inventoryPanelActive ||
+        !state->v1EyePressActive || !state->v1ObjectDescriptionPanelActive ||
+        state->candidateMirrorPanelActive || state->dm1PressingMouth ||
+        !(bp = state->csbBootProfile) ||
+        bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN ||
+        !state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont))
+        return;
+    thing = state->v1ObjectDescriptionThing;
+    if (thing == THING_NONE || thing == THING_ENDOFLIST ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != thing ||
+        (THING_GET_TYPE(thing) != THING_TYPE_JUNK &&
+         THING_GET_TYPE(thing) != THING_TYPE_POTION))
+        return;
+    icon = csb_v1_runtime_object_icon_index(&bp->runtime, thing);
+    weight = csb_v1_runtime_get_object_weight_pc34_compat(&bp->runtime, thing);
+    if (THING_GET_TYPE(thing) == THING_TYPE_POTION) {
+        if (!((icon >= 148 && icon <= 163) || icon == 195)) return;
+        if (csb_v1_runtime_object_allowed_slots(&bp->runtime, thing) & 1u)
+            attribute = "(CONSUMABLE)";
+    } else if (icon == 8 || icon == 9) {
+        static const char *const states[4] = {
+            "(EMPTY)", "(ALMOST EMPTY)", "(ALMOST FULL)", "(FULL)"
+        };
+        int record_size = 0;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            bp->runtime.dungeon_handle, thing, NULL, NULL, &record_size);
+        /* F0342:1321-1390 uses JUNK.ChargeCount, not the
+         * binary empty/charged icon, for the four descriptions. */
+        if (!record || record_size < 4 || (record[2] & 0x7fu) != 1u) return;
+        attribute = states[(record[3] >> 6) & 3u];
+    } else {
+        if (icon < 168 || icon > 175 ||
+            !(csb_v1_runtime_object_allowed_slots(&bp->runtime, thing) & 1u))
+            return;
+        attribute = "(CONSUMABLE)";
+    }
+    if (!bp->runtime.object_name_table_valid) return;
+    name = bp->runtime.object_names[icon];
+    if (THING_GET_TYPE(thing) == THING_TYPE_POTION && icon != 163) {
+        int owner = m11_inventory_champion_index(state);
+        int skill = csb_v1_runtime_get_champion_skill_level(&bp->runtime, owner, 2);
+        int record_size = 0;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            bp->runtime.dungeon_handle, thing, NULL, NULL, &record_size);
+        if (skill < 0 || !record || record_size < 4) return;
+        /* F0342:1182-1192 includes even the empty-flask icon (195).
+         * The leading M653 glyph is '_' + POTION.Power / 40. */
+        if (skill > 1) {
+            int n = snprintf(powered_name, sizeof(powered_name), "%c %s",
+                             (char)('_' + record[2] / 40), name);
+            if (n <= 0 || (size_t)n >= sizeof(powered_name)) return;
+            name = powered_name;
+        }
+    }
+    name_length = strlen(name);
+    if (!name_length || name_length > 18u) return;
+    for (size_t i = 0; i < name_length; ++i)
+        if ((unsigned char)name[i] < 32u || (unsigned char)name[i] > 126u) return;
+    if (weight <= 0 ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          504u, 26, 26, &cx, &cy) ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          505u, 16, 16, &ix, &iy) ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          506u, (int)name_length * 6 - 1, 6, &nx, &ny) ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          556u, 1, 1, &tx, &ty) ||
+        !m11_csb_install_runtime_source_graphic(state, 20u) ||
+        !m11_csb_install_runtime_source_graphic(state, 29u))
+        return;
+    panel = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 20u);
+    circle = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 29u);
+    if (!panel || !panel->pixels || panel->width != 144u || panel->height != 73u ||
+        !circle || !circle->pixels || circle->width != 26u || circle->height != 26u)
+        return;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    /* C101 is centered at viewport (152,89) for F31E. */
+    M11_AssetLoader_Blit(panel, fb, width, height, vx + 80, vy + 52, 8);
+    M11_AssetLoader_Blit(circle, fb, width, height, vx + cx, vy + cy, 12);
+    /* F0648 prints the name at the bottom of C506, then F0332
+     * copies the opaque 16x16 icon into C505. F0335 follows both. */
+    (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
+        vx + nx, vy + ny + 5, name, 13u, 12u);
+    (void)m11_draw_dm_object_icon_index(state, fb, width, height,
+                                       icon, vx + ix, vy + iy, 0);
+    if (attribute)
+        (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
+            vx + tx, vy + ty, attribute, 13u, 12u);
+    (void)snprintf(text, sizeof(text), "WEIGHS %d.%d KG.", weight / 10, weight % 10);
+    (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
+        vx + tx, vy + ty + (attribute ? 7 : 0), text, 13u, 12u);
+}
+
 /* PANEL.C F0342 always finishes with F0339, including scrolls and
  * chests. C503 is independent of the C101 panel and uses transparent 8.
  * Other object descriptions still have their own presentation owner. */
@@ -10999,7 +11262,10 @@ static void m11_draw_csb_fmtowns_object_panel_indicator(
         bp->runtime.party_state.Champions[owner].Slots[CHAMPION_SLOT_ACTION_HAND];
     if (thing == THING_NONE || thing == THING_ENDOFLIST ||
         (THING_GET_TYPE(thing) != THING_TYPE_SCROLL &&
-         THING_GET_TYPE(thing) != THING_TYPE_CONTAINER)) return;
+         THING_GET_TYPE(thing) != THING_TYPE_CONTAINER &&
+         !(state->v1EyePressActive && state->v1ObjectDescriptionPanelActive &&
+           state->v1ObjectDescriptionThing == thing &&
+           bp->variant_id == CSB_V1_VARIANT_FMTOWNS_EN))) return;
     graphic = state->v1EyePressActive ? 19u : 18u;
     if (!m11_csb_install_runtime_source_graphic(state, graphic)) return;
     icon = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, graphic);
@@ -11249,6 +11515,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                     framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_magic_map_for_scroll(state, framebuffer,
                                                   framebufferWidth, framebufferHeight);
+        m11_draw_csb_fmtowns_english_consumable_description(state, framebuffer,
+                                                      framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_object_panel_indicator(state, framebuffer,
                                                       framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_food_mouth(state, framebuffer,
@@ -11293,6 +11561,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                 framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_magic_map_for_scroll(state, framebuffer,
                                               framebufferWidth, framebufferHeight);
+    m11_draw_csb_fmtowns_english_consumable_description(state, framebuffer,
+                                                      framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_object_panel_indicator(state, framebuffer,
                                                   framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_food_mouth(state, framebuffer,
@@ -13151,7 +13421,7 @@ static int m11_csb_complete_amiga_appb_language_handoff(M11_GameViewState *state
     return 1;
 }
 
-static int m11_csb_handle_amiga_appb_pointer_release(
+static int m11_csb_handle_amiga_appb_pointer_press(
     M11_GameViewState *state, int x, int y, int button_mask)
 {
     if (!state || !state->csbAmigaAppbSelectionActive ||
@@ -13159,33 +13429,36 @@ static int m11_csb_handle_amiga_appb_pointer_release(
         return 0;
     }
     /* SWITCHDA.C:1111-1127: F1288 consumes a left-button release and F0798
-     * tests the source-owned French, English and German boxes. */
+     * tests the source-owned French, English and German boxes. DEFS.H
+     * MEDIA723 defines inclusive right/bottom as origin + extent - 1. */
+    /* SWITCHDA.C G3306/G3307 orders A35M boxes FNCH, ENGL, GRMN.
+     * APPA.C:71-81 forwards ENGL/FNCH/GRMN as KAOS parameters 0/1/2. */
     if (state->csbBootProfile && m11_csb_is_amiga_a35m_profile(
             (const CSB_V1_BootProfile *)state->csbBootProfile)) {
-        if (x >= 122 && x <= 154 && y >= 62 && y <= 85) {
-            return m11_csb_complete_amiga_appb_language_handoff(state, 0u) ?
-                1 : -1;
-        }
-        if (x >= 138 && x <= 170 && y >= 136 && y <= 159) {
+        if (x >= 122 && x <= 153 && y >= 62 && y <= 84) {
             return m11_csb_complete_amiga_appb_language_handoff(state, 1u) ?
                 1 : -1;
         }
-        if (x >= 194 && x <= 226 && y >= 91 && y <= 114) {
+        if (x >= 138 && x <= 169 && y >= 136 && y <= 158) {
+            return m11_csb_complete_amiga_appb_language_handoff(state, 0u) ?
+                1 : -1;
+        }
+        if (x >= 194 && x <= 225 && y >= 91 && y <= 113) {
             return m11_csb_complete_amiga_appb_language_handoff(state, 2u) ?
                 1 : -1;
         }
         return 0;
     }
-    if (x < 68 || x > 130) return 0;
-    if (y >= 79 && y <= 123) {
+    if (x < 68 || x > 129) return 0;
+    if (y >= 79 && y <= 122) {
         return m11_csb_complete_amiga_appb_language_handoff(state, 0u) ?
             1 : -1;
     }
-    if (y >= 28 && y <= 72) {
+    if (y >= 28 && y <= 71) {
         return m11_csb_complete_amiga_appb_language_handoff(state, 1u) ?
             1 : -1;
     }
-    if (y >= 130 && y <= 174) {
+    if (y >= 130 && y <= 173) {
         return m11_csb_complete_amiga_appb_language_handoff(state, 2u) ?
             1 : -1;
     }
@@ -47065,8 +47338,10 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
         if (m11_csb_is_amiga_profile(csb_profile) &&
             state->csbState.startup_entrance_active) {
             if (!state->csbState.startup_entrance_opening_active &&
-                (input == M12_MENU_INPUT_ACCEPT || input == M12_MENU_INPUT_ACTION)) {
-                /* Native keyboard C200 reaches the same F0441 callsite as
+                input == M12_MENU_INPUT_ACCEPT) {
+                /* COMMAND.C G2195 binds C200 to Return (0x4400) on
+                 * A31/A35. Space has no entrance command. Native
+                 * keyboard C200 reaches the same F0441 callsite as
                  * C407, including its C01 F0709 cue. */
                 m11_csb_emit_amiga_entrance_sound(
                     state, CSB_V1_SOUND_SWITCH);
@@ -49787,14 +50062,6 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
         return m11_finish_v1_eye_press(state) ? M11_GAME_INPUT_REDRAW :
                                                 M11_GAME_INPUT_IGNORED;
     }
-    {
-        const int amiga_result = m11_csb_handle_amiga_appb_pointer_release(
-            state, x, y, buttonMask);
-        if (amiga_result != 0) {
-            return amiga_result > 0 ? M11_GAME_INPUT_REDRAW :
-                                      M11_GAME_INPUT_IGNORED;
-        }
-    }
     if (!state->v1InventoryDragActive) {
         return M11_GAME_INPUT_IGNORED;
     }
@@ -50595,6 +50862,13 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                                                      int x,
                                                      int y,
                                                      int buttonMask) {
+    if (state && state->active &&
+        state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbAmigaAppbSelectionActive) {
+        const int result = m11_csb_handle_amiga_appb_pointer_press(
+            state, x, y, buttonMask);
+        return result > 0 ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+    }
     if (state && state->dm1IigsActive) {
         int handled = 0;
         const DM1_V1_IigsMetadata* meta = &state->dm1IigsInstallation.metadata;
@@ -50962,7 +51236,10 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         }
         if (m11_csb_is_amiga_profile(csb_profile) &&
             state->csbState.startup_entrance_credits_active) {
-            if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
+            /* ENTRANCE.C F0442:1076-1090 waits on F0712, which
+             * includes either mouse button regardless of position. */
+            if ((buttonMask & (DM1_V1_MOUSE_MASK_LEFT_PC34 |
+                               DM1_V1_MOUSE_MASK_RIGHT_PC34)) != 0) {
                 state->csbState.startup_entrance_credits_active = 0;
                 state->csbState.startup_entrance_credits_remaining_ticks = 0;
                 return M11_GAME_INPUT_REDRAW;
@@ -50981,6 +51258,14 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                  * C409 (Resume) is deliberately not treated as New Game:
                  * F0441 reaches F0435 for it and needs an authenticated
                  * original save corpus before it may mutate this runtime. */
+                /* COMMAND.C G0445 includes C216/C434 for A35M
+                 * (MEDIA731), unlike A31 and A35E. The original C696
+                 * records C433/C434 define 50x15 at (243,110).
+                 * F0380 calls ENDGAME.C F0666 to leave the game. */
+                if (entrance_zone.commandId == 216u &&
+                    m11_csb_is_amiga_a35m_profile(csb_profile)) {
+                    return M11_GAME_INPUT_RETURN_TO_MENU;
+                }
                 if (entrance_zone.commandId == 203u) {
                     state->csbState.startup_entrance_credits_active = 1;
                     state->csbState.startup_entrance_credits_remaining_ticks = 1800;
@@ -78444,7 +78729,12 @@ static int m11_draw_v1_eye_panel_body(M11_GameViewState* state) {
             state->v1ScrollPanelThing = THING_NONE;
         }
 
-        M11_GameView_ShowDialogOverlay(state, state->inspectTitle);
+        /* F31 C071 owns the C101 inventory surface through F0352/F0353.
+         * A host dialog would intercept the next pointer command even after
+         * the eye release restored C017. */
+        if (!(state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+              m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)))
+            M11_GameView_ShowDialogOverlay(state, state->inspectTitle);
         m11_set_status(state, "INSPECT", itemName);
         return 1;
     }
@@ -79290,6 +79580,14 @@ static void m11_draw_csb_fmtowns_idle_icons(
     }
     party = m11_csb_v1_party_hud_source_state(state, &mirror);
     if (!party) return;
+    /* ACTIDRAW.C F0386:282-288 tests CHARDESC.Attributes MASK0x0008
+     * directly. The F31 painter must not use a stale host countdown as
+     * the visual owner of this native bit. Keep this presentation-only. */
+    for (int i = 0; i < CHAMPION_MAX_PARTY; ++i) {
+        mirror.actionDisabledTicks[i] = (unsigned char)(
+            i < profile->runtime.party_state.ChampionCount &&
+            (profile->runtime.party_state.Champions[i].Attributes & 0x0008u) != 0u);
+    }
     japanese = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
     m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
         233, japanese ? 85 : 77, 87, japanese ? 72 : 45, M11_COLOR_BLACK);

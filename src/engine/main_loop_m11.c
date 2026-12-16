@@ -81,6 +81,7 @@
 #include "csb_v22_finished_art_material_gate_pc34.h"
 #include "csb_v22_modern_assets_pc34.h"
 #include "csb_v1_boot.h"
+#include "m11_csb_amiga_credits_input.h"
 #include "csb_v1_amiga_english_programs.h"
 #include "csb_v1_f0908_f0909_f0910_swsh_sound_pc34_compat.h"
 #include "dm2_v1_boot.h"
@@ -14175,6 +14176,11 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             gameView->theronButtonIIHeld &= ~M11_THERON_BUTTON_II_KEYBOARD;
         }
         if (ev.type == SDL_EVENT_KEY_DOWN) {
+            M12_MenuInput creditsInput = M12_MENU_INPUT_NONE;
+            if (m11_csb_amiga_credits_keydown(gameView, ev.key.repeat,
+                                              &creditsInput)) {
+                return creditsInput;
+            }
             if (m11_game_view_is_theron(gameView) &&
                 gameView->theronState.startup_phase == THERON_STARTUP_PHASE_IN_DUNGEON &&
                 gameView->theronState.level_loaded && !gameView->graphicsPopupActive &&
@@ -14993,6 +14999,11 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             gameView->theronButtonIIHeld &= ~M11_THERON_BUTTON_II_KEYBOARD;
         }
         if (ev.type == SDL_KEYDOWN) {
+            M12_MenuInput creditsInput = M12_MENU_INPUT_NONE;
+            if (m11_csb_amiga_credits_keydown(gameView, ev.key.repeat,
+                                              &creditsInput)) {
+                return creditsInput;
+            }
             if (m11_game_view_is_theron(gameView) &&
                 gameView->theronState.startup_phase == THERON_STARTUP_PHASE_IN_DUNGEON &&
                 gameView->theronState.level_loaded && !gameView->graphicsPopupActive &&
