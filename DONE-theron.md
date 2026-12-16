@@ -13077,3 +13077,7 @@ The [JP object render return](docs/THERON_V1_SCENE_OBJECT_RENDER_RETURN.md)
 projects the observed early-return path and redraw counter increment.
 The later world rendering path remains open. The [JP font boundary](docs/THERON_V1_JP_MESSAGE_FONT_BOUNDARY.md)
 records the authenticated glyph census and unresolved bitmap source.
+
+The [scene wait projection](docs/source-lock/theron-disassembly/theron-scene-wait-20261216.md)
+models the timer sample and comparison, counted waits and the main-loop
+continuation through $4DBD. IRQ delivery and external calls remain caller-owned.
