@@ -4,6 +4,7 @@
 #include "theron_v1_boot.h"
 #include "theron_v1_display_frame.h"
 #include "theron_v1_scene_initial_draw.h"
+#include "theron_v1_scene_clock_source.h"
 
 /* Caller-owned live source shadows at the initial scene gate. Before begin,
  * fill the regional owner with the source values at that boundary, including
@@ -36,6 +37,15 @@ typedef struct {
 bool theron_v1_boot_scene_begin(const Theron_V1_BootProfile *profile,
     const Theron_V1_World *world, TheronV1BootSceneRuntime *runtime,
     const TheronV1BootSceneGate *gate, TheronV1SceneRecordPayload *receipt);
+
+/* Bind the first scene allocation to the live startup clock after the
+ * source wait and timer clear. This bounded route requires the seeded RNG
+ * to remain unchanged until the gate. The caller owns the live $267C bytes
+ * and processor decimal flag. Failure leaves all state unchanged. */
+bool theron_v1_boot_scene_begin_clock(const Theron_V1_BootProfile *profile,
+    const Theron_V1_World *world, TheronV1BootSceneRuntime *runtime,
+    const TheronV1SceneClock *clock, const uint8_t override_267c[7],
+    bool decimal_mode, TheronV1SceneRecordPayload *receipt);
 
 /* At the source $C807/$C710 draw boundary, draw the initialized stage into
  * the caller's live VDC and publish at a stable display start. The caller

@@ -70536,3 +70536,33 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
     set_tests_properties(theron_v1_scene_direction_select PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_turn_validate.c")
+    add_executable(test_theron_v1_scene_turn_validate tests/test_theron_v1_scene_turn_validate.c)
+    target_link_libraries(test_theron_v1_scene_turn_validate PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_turn_validate PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_turn_validate PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_turn_validate COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_turn_validate.py"
+        "$<TARGET_FILE:test_theron_v1_scene_turn_validate>")
+    set_tests_properties(theron_v1_scene_turn_validate PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_handler_return.c")
+    add_executable(test_theron_v1_scene_handler_return tests/test_theron_v1_scene_handler_return.c)
+    target_link_libraries(test_theron_v1_scene_handler_return PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_handler_return PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_handler_return PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_handler_return_media COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_handler_return_media.py"
+        "$<TARGET_FILE:test_theron_v1_scene_handler_return>")
+    set_tests_properties(theron_v1_scene_handler_return_media PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()

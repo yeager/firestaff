@@ -13113,3 +13113,10 @@ and placement side effects remain outside this helper.
 The [direction selector](docs/THERON_V1_SCENE_DIRECTION_SELECT.md)
 projects the source selection and turn counter boundary. It stops before
 mode-specific work and movement validation.
+
+The [JP handler return](docs/theron-scene-handler-return.md) restores the
+saved scan cursor and Y after the far call.
+
+The [turn validation](docs/THERON_V1_SCENE_TURN_VALIDATE.md) projects
+the regional check and selector routes. The boot scene adapter now accepts
+the live startup clock after its source wait and clear.

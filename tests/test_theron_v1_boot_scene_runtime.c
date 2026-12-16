@@ -101,6 +101,33 @@ int main(int argc, char **argv)
         }
     }
     assert(found && runtime.region == (jp ? 1 : 2));
+    {
+        TheronV1SceneClock clock = {0};
+        Theron_V1_CddaSequence sequence = {0};
+        TheronV1BootSceneRuntime from_clock = {0}, unchanged = {0};
+        TheronV1SceneRecordPayload clock_receipt;
+        assert(!theron_v1_boot_scene_begin_clock(profile, world, &from_clock,
+            &clock, gate.override_267c, false, &clock_receipt));
+        assert(!memcmp(&from_clock, &unchanged, sizeof unchanged));
+        assert(theron_v1_scene_clock_seed_first(&clock));
+        assert(theron_v1_scene_clock_seed_second(&clock));
+        assert(theron_v1_scene_clock_wait_begin(&clock));
+        assert(!theron_v1_scene_clock_wait_poll(&clock));
+        assert(theron_v1_scene_clock_irq_begin(&clock, &sequence, 0));
+        (void)theron_v1_scene_clock_irq_route(&clock, 0);
+        assert(theron_v1_scene_clock_irq_finish(&clock));
+        assert(theron_v1_scene_clock_wait_poll(&clock));
+        assert(theron_v1_scene_clock_clear(&clock));
+        ++clock.rng.state_28bb;
+        assert(!theron_v1_boot_scene_begin_clock(profile, world, &from_clock,
+            &clock, gate.override_267c, false, &clock_receipt));
+        assert(!memcmp(&from_clock, &unchanged, sizeof unchanged));
+        --clock.rng.state_28bb;
+        assert(theron_v1_boot_scene_begin_clock(profile, world, &from_clock,
+            &clock, gate.override_267c, false, &clock_receipt));
+        assert(!memcmp(&from_clock, &runtime, sizeof runtime));
+        assert(!memcmp(&clock_receipt, &receipt, sizeof receipt));
+    }
     assert(jp ? runtime.owner.jp.active_count == 1 : runtime.owner.us.active_count == 1);
     assert(!theron_v1_boot_scene_begin(profile, world, &runtime, &gate, &receipt));
     Theron_V1_MapChainStep step = theron_v1_map_chain_step(receipt.record.selected_handle);

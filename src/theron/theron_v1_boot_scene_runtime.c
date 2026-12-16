@@ -77,6 +77,30 @@ bool theron_v1_boot_scene_begin(const Theron_V1_BootProfile *profile,
     return true;
 }
 
+bool theron_v1_boot_scene_begin_clock(const Theron_V1_BootProfile *profile,
+    const Theron_V1_World *world, TheronV1BootSceneRuntime *runtime,
+    const TheronV1SceneClock *clock, const uint8_t override_267c[7],
+    bool decimal_mode, TheronV1SceneRecordPayload *receipt)
+{
+    Theron_V1_RngState seeded;
+    TheronV1BootSceneGate gate = {0};
+    if (!clock || !override_267c || clock->irq.stage ||
+        clock->phase != THERON_SCENE_CLOCK_RUNNING)
+        return false;
+    theron_v1_source_rng_seed_samples(&seeded, clock->seed_first, clock->seed_second);
+    if (clock->rng.state_28b9 != seeded.state_28b9 ||
+        clock->rng.state_28ba != seeded.state_28ba ||
+        clock->rng.state_28bb != seeded.state_28bb)
+        return false;
+    gate.first_timer_sample = clock->seed_first;
+    gate.second_timer_sample = clock->seed_second;
+    gate.gate_seed = (uint16_t)(clock->rng.state_28b9 |
+        (uint16_t)clock->rng.state_28ba << 8u);
+    memcpy(gate.override_267c, override_267c, sizeof gate.override_267c);
+    gate.decimal_mode = decimal_mode;
+    return theron_v1_boot_scene_begin(profile, world, runtime, &gate, receipt);
+}
+
 bool theron_v1_boot_scene_publish(const Theron_V1_BootProfile *profile,
     const Theron_V1_World *world, const TheronV1BootSceneRuntime *runtime,
     Theron_V1_Viewport *viewport, Theron_V1_VdcDevice *vdc,
