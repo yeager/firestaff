@@ -25,3 +25,7 @@ can now use it with matching live inputs. The original check and its
 search and turn wrappers still reject $FE. The composition test redirects
 a private bank-directory copy to an authentic $FE record. It does not
 establish that a live scene selects that record.
+
+## Special direction checks in search and turn
+
+The opt-in search and turn wrappers accept the current special-direction context and commit state only after the continuation succeeds. Legacy wrappers continue to reject special records without that context. The regression test redirects a private directory entry to an authentic mode-7 record to exercise the branch. This does not establish that the original directory selects that record at entry.

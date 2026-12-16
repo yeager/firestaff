@@ -85,8 +85,9 @@ static TheronV1SceneSearchCheck search_result(uint8_t a)
         a?THERON_SEARCH_NONZERO:THERON_SEARCH_IS_ZERO;
 }
 
-TheronV1SceneSearchRoute theron_v1_scene_direction_search_check(
+TheronV1SceneSearchRoute theron_v1_scene_direction_search_check_with_special(
     const TheronV1SceneDirectionCheckSource *s,const uint8_t *bank,size_t size,
+    const TheronV1SceneDirectionSpecialInputs *special,
     TheronV1SceneSearchState *state,TheronV1SceneDirectionSprite *sprite,
     TheronV1SceneDirectionCheckReceipt *out)
 {
@@ -96,8 +97,8 @@ TheronV1SceneSearchRoute theron_v1_scene_direction_search_check(
     TheronV1SceneSearchState next=*state;
     TheronV1SceneDirectionSprite next_sprite=*sprite;
     TheronV1SceneDirectionCheckReceipt receipt;
-    if (!theron_v1_scene_direction_check(s,bank,size,next.mode_290d,next.aux_290e,
-            &next_sprite,&receipt)) return THERON_SEARCH_INVALID;
+    if (!theron_v1_scene_direction_check_with_special(s,bank,size,next.mode_290d,
+            next.aux_290e,special,&next_sprite,&receipt)) return THERON_SEARCH_INVALID;
     next.zp_cd=next_sprite.zp_cd;
     next.coord_2e3a=next_sprite.sprite_y_2e3a;
     next.packed_2eba=next_sprite.sprite_flags_2eba;
@@ -110,8 +111,9 @@ TheronV1SceneSearchRoute theron_v1_scene_direction_search_check(
     return route;
 }
 
-TheronV1SceneTurnRoute theron_v1_scene_direction_turn_check(
+TheronV1SceneTurnRoute theron_v1_scene_direction_turn_check_with_special(
     const TheronV1SceneDirectionCheckSource *s,const uint8_t *bank,size_t size,
+    const TheronV1SceneDirectionSpecialInputs *special,
     TheronV1SceneTurnState *state,TheronV1SceneDirectionSprite *sprite,
     TheronV1SceneDirectionCheckReceipt *out)
 {
@@ -119,8 +121,8 @@ TheronV1SceneTurnRoute theron_v1_scene_direction_turn_check(
     TheronV1SceneTurnState next=*state;
     TheronV1SceneDirectionSprite next_sprite=*sprite;
     TheronV1SceneDirectionCheckReceipt receipt;
-    if (!theron_v1_scene_direction_check(s,bank,size,next.mode_290d,next.aux_290e,
-            &next_sprite,&receipt)) return THERON_TURN_INVALID;
+    if (!theron_v1_scene_direction_check_with_special(s,bank,size,next.mode_290d,
+            next.aux_290e,special,&next_sprite,&receipt)) return THERON_TURN_INVALID;
     next.zp_c7=receipt.c7;
     next.zp_c8=receipt.c8;
     TheronV1SceneTurnCheck check=(receipt.cpu.a&0x80u)?THERON_CHECK_NEGATIVE:
@@ -131,4 +133,22 @@ TheronV1SceneTurnRoute theron_v1_scene_direction_turn_check(
     *sprite=next_sprite;
     *out=receipt;
     return route;
+}
+
+TheronV1SceneSearchRoute theron_v1_scene_direction_search_check(
+    const TheronV1SceneDirectionCheckSource *s,const uint8_t *bank,size_t size,
+    TheronV1SceneSearchState *state,TheronV1SceneDirectionSprite *sprite,
+    TheronV1SceneDirectionCheckReceipt *out)
+{
+    return theron_v1_scene_direction_search_check_with_special(s,bank,size,NULL,
+        state,sprite,out);
+}
+
+TheronV1SceneTurnRoute theron_v1_scene_direction_turn_check(
+    const TheronV1SceneDirectionCheckSource *s,const uint8_t *bank,size_t size,
+    TheronV1SceneTurnState *state,TheronV1SceneDirectionSprite *sprite,
+    TheronV1SceneDirectionCheckReceipt *out)
+{
+    return theron_v1_scene_direction_turn_check_with_special(s,bank,size,NULL,
+        state,sprite,out);
 }

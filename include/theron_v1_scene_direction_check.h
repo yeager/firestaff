@@ -57,10 +57,24 @@ TheronV1SceneSearchRoute theron_v1_scene_direction_search_check(
     TheronV1SceneSearchState *state,TheronV1SceneDirectionSprite *sprite,
     TheronV1SceneDirectionCheckReceipt *out);
 
+/* The caller supplies current $D530 inputs for this individual check.
+ * Refresh sprite_x after any preceding check that wrote the sprite.
+ * Invalid inputs leave state, sprite and receipt unchanged. */
+TheronV1SceneSearchRoute theron_v1_scene_direction_search_check_with_special(
+    const TheronV1SceneDirectionCheckSource *,const uint8_t *mpr3,size_t size,
+    const TheronV1SceneDirectionSpecialInputs *,TheronV1SceneSearchState *state,
+    TheronV1SceneDirectionSprite *sprite,TheronV1SceneDirectionCheckReceipt *out);
+
 /* Call only after THERON_TURN_NEEDS_CHECK. Resume turn validation using
  * the returned N/Z and the actual C7/C8 written by $D515. */
 TheronV1SceneTurnRoute theron_v1_scene_direction_turn_check(
     const TheronV1SceneDirectionCheckSource *,const uint8_t *mpr3,size_t size,
     TheronV1SceneTurnState *state,TheronV1SceneDirectionSprite *sprite,
     TheronV1SceneDirectionCheckReceipt *out);
+/* The same opt-in live inputs apply to the turn's individual check.
+ * The original wrapper continues to reject $FE. */
+TheronV1SceneTurnRoute theron_v1_scene_direction_turn_check_with_special(
+    const TheronV1SceneDirectionCheckSource *,const uint8_t *mpr3,size_t size,
+    const TheronV1SceneDirectionSpecialInputs *,TheronV1SceneTurnState *state,
+    TheronV1SceneDirectionSprite *sprite,TheronV1SceneDirectionCheckReceipt *out);
 #endif
