@@ -3574,6 +3574,9 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile)
     }
 
     csb_v1_runtime_apply_pending_champion_damage(profile);
+    /* GAMELOOP.C F0002: G0303 is tested immediately after F0320.
+     * A final knockout exits before advancing G0313 or running time effects. */
+    if (profile->game_over) return;
 
     profile->game_time++;
     profile->tick_count++;
@@ -36751,7 +36754,8 @@ void csb_v1_runtime_tick(CSB_V1_RuntimeProfile *profile, uint32_t dt_ms)
      * Source: ReDMCSB TIMELINE.C F0235 lines 702-708
      * Source: ReDMCSB COMMAND.C F0380 lines 2383-2429
      * (C147/C148 toggle G0301_B_GameTimeTicking). */
-    while (csb_v1_runtime_tick_due(profile, 0U)) {
+    while (!profile->game_over && !profile->victory &&
+           csb_v1_runtime_tick_due(profile, 0U)) {
         csb_v1_fire_tick(profile);
     }
 }

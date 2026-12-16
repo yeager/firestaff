@@ -521,6 +521,33 @@ static void test_tick_v1_steps_exactly_once_and_honors_stop_states(void)
           "game_over runtime_tick does not accumulate wall time");
 }
 
+static void test_csb_f0002_final_damage_stops_clock(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderIndex = 0;
+    profile.leader_index = 0;
+    profile.party_state.Champions[0].CurrentHealth = 1;
+    profile.champion_pending_damage[0] = 1u;
+    profile.champion_count = 1;
+    profile.game_time = 63u;
+    profile.tick_count = 63u;
+    profile.total_play_ms = 63u * CSB_V1_TICK_MS_NOMINAL;
+    profile.pc34_party_scents.count = 2u;
+    profile.pc34_party_scents.entries[0] =
+        (DM1_V1_NeedsScentPc34Compat){ 1u, 2u, 0u, 24u };
+    /* Multiple accumulated quanta must also stop at the fatal F0320. */
+    csb_v1_runtime_tick(&profile, 3u * CSB_V1_TICK_MS_NOMINAL);
+    CHECK(profile.game_over && profile.party_state.Champions[0].CurrentHealth == 0 &&
+          profile.champion_pending_damage[0] == 0u,
+          "F0002 applies fatal pending damage before exiting");
+    CHECK(profile.game_time == 63u && profile.tick_count == 63u &&
+          profile.pc34_party_scents.entries[0].strength == 24u,
+          "F0002 does not advance G0313 or run F0331 after the final knockout");
+}
+
 static void test_csb_party_scents_decay_on_source_tick_boundaries(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -11111,6 +11138,7 @@ int main(void)
     test_subquantum_frame_slices_fire_one_tick();
     test_multi_quantum_tick_and_due_probe();
     test_tick_v1_steps_exactly_once_and_honors_stop_states();
+    test_csb_f0002_final_damage_stops_clock();
     test_csb_party_scents_decay_on_source_tick_boundaries();
     test_timeline_events_fire_before_game_time_increment();
     test_timeline_square_events_mutate_real_format_map_bytes();

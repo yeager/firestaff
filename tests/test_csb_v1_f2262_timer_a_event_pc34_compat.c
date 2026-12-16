@@ -52,7 +52,19 @@ int main(void)
     assert(!state.fm_towns_volume_fade_active);
 
     memset(&state, 0, sizeof(state));
-    assert(!csb_v1_f2262_timer_a_event_pc34(&state, &receipt));
+    assert(csb_v1_f2262_timer_a_event_pc34(&state, &receipt));
+    assert(receipt.valid && receipt.stop_waiting_set);
+    assert(state.wait_for_input_vblank_count == 1);
+    state.wait_for_input_vblank_count = INT16_MAX;
+    state.wait_for_input_maximum_vblank_count = INT16_MAX;
+    state.stop_waiting_for_player_input = 0;
+    state.fm_towns_timer_available = 1;
+    state.fm_towns_counter = INT16_MIN;
+    assert(csb_v1_f2262_timer_a_event_pc34(&state, &receipt));
+    assert(state.wait_for_input_vblank_count == INT16_MIN);
+    assert(!state.stop_waiting_for_player_input && !receipt.stop_waiting_set);
+    assert(state.fm_towns_counter == INT16_MAX);
+    assert(!csb_v1_f2262_timer_a_event_pc34(NULL, &receipt));
     assert(!receipt.valid);
     assert(csb_v1_f2262_timer_a_event_source_evidence_pc34()[0] != '\0');
     return 0;

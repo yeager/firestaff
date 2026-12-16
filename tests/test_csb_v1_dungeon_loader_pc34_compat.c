@@ -144,6 +144,46 @@ static void test_source_evidence(void)
     assert(strlen(ev) > 0);
 }
 
+static void test_big_endian_container_and_group_layout(void)
+{
+    /* ReDMCSB DEFS.H GROUP uses adjacent byte fields at +4/+5, while
+     * CONTAINER uses a packed uint16_t at +4. DUNGEON.C G0235 gives
+     * 16 and 8 bytes respectively. Keep the two layouts distinct. */
+    uint8_t bytes[87] = {0};
+    CSB_V1_DungeonData dungeon;
+    const uint8_t *group;
+    const uint8_t *container;
+    int size;
+    bytes[3] = 1u; /* raw map bytes */
+    bytes[4] = 1u; /* one 1x1 map */
+    bytes[21] = 1u; /* GROUP count */
+    bytes[31] = 1u; /* CONTAINER count */
+    bytes[62] = 0xffu; bytes[63] = 0xfeu; /* GROUP Next */
+    bytes[66] = 0x12u; bytes[67] = 0x34u; /* Type, Cells */
+    bytes[78] = 0xffu; bytes[79] = 0xfeu; /* CONTAINER Next */
+    bytes[80] = 0x12u; bytes[81] = 0x34u; /* Slot */
+    bytes[82] = 0x00u; bytes[83] = 0x04u; /* Type = 2 */
+    bytes[84] = 0x56u; bytes[85] = 0x78u; /* unreferenced word */
+    bytes[86] = 0x20u; /* corridor */
+    assert(csb_v1_dungeon_normalize_big_endian_pc34_compat(
+               bytes, (int)sizeof(bytes)) == 1);
+    memset(&dungeon, 0, sizeof(dungeon));
+    assert(csb_v1_dungeon_load_source_bytes(
+               &dungeon, bytes, (int)sizeof(bytes)) == 0);
+    group = csb_v1_dungeon_get_thing_record(&dungeon, 4u << 10,
+                                          NULL, NULL, &size);
+    assert(group && size == 16 && group[4] == 0x12u && group[5] == 0x34u);
+    container = csb_v1_dungeon_get_thing_record(&dungeon, 9u << 10,
+                                              NULL, NULL, &size);
+    assert(container && size == 8);
+    assert(container[0] == 0xfeu && container[1] == 0xffu);
+    assert(container[2] == 0x34u && container[3] == 0x12u);
+    assert(container[4] == 0x04u && container[5] == 0x00u);
+    assert(container[6] == 0x78u && container[7] == 0x56u);
+    assert(csb_v1_dungeon_get_raw_square(&dungeon, 0, 0, 0) == 0x20);
+    csb_v1_dungeon_free(&dungeon);
+}
+
 static void test_real_header_initial_party_pose(void)
 {
     uint8_t bytes[90] = {0};
@@ -272,6 +312,7 @@ int main(void)
     test_free_null();
     test_get_thing_record_null();
     test_source_evidence();
+    test_big_endian_container_and_group_layout();
     test_real_header_initial_party_pose();
     test_map_floor_wall_door_nibble_decode();
     test_map_coordinate_origin_uses_source_offsets();

@@ -249,13 +249,11 @@ int csb_v1_audio_runtime_load_fmtowns_sound_payload_bytes(
     /* TOWNSIO.C F0709:79-83 passes precisely the BE16 sample count,
      * not the record's remaining length. Original F31 record 675 has one
      * tail byte; other records have two. Padding is not part of the PCM. */
-    /* TOWNSIO.C F0060 copies an F31 sound into the fixed 32,000-byte
-     * PLAY_BUF and caps the source count at 31,936 bytes, leaving the
-     * 32-byte SND header intact.  Retain precisely that source boundary:
-     * accepting a larger record here can queue data that the original driver
-     * never handed to SND_pcm_play, which presents as a repeated or noisy
-     * tail on hosts with an asynchronous audio stream. */
-    if (!sampleBytes || sampleBytes > 31936u ||
+    /* TOWNSIO.C F0060 clamps the count before copying to PLAY_BUF.
+     * Only the clamped bytes are read, even when the source count is
+     * larger than the fixed 31,936-byte PCM capacity. */
+    if (sampleBytes > 31936u) sampleBytes = 31936u;
+    if (!sampleBytes ||
         (size_t)sampleBytes > (size_t)storedBytes - 2u) goto cleanup;
     outPayload->bytes = (uint8_t*)malloc(sampleBytes);
     if (!outPayload->bytes) goto cleanup;

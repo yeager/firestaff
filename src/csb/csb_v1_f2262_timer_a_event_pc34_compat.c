@@ -9,7 +9,7 @@ int csb_v1_f2262_timer_a_event_pc34(
     CSB_V1_F2262_TimerAEventReceipt_PC34 receipt;
 
     memset(&receipt, 0, sizeof(receipt));
-    if (!state || state->wait_for_input_maximum_vblank_count == 0u) {
+    if (!state) {
         if (out_receipt) *out_receipt = receipt;
         return 0;
     }
@@ -20,9 +20,11 @@ int csb_v1_f2262_timer_a_event_pc34(
         state->wait_for_input_maximum_vblank_count;
     receipt.stop_waiting_before = state->stop_waiting_for_player_input ? 1 : 0;
 
-    if (state->wait_for_input_vblank_count != UINT16_MAX) {
-        state->wait_for_input_vblank_count++;
-    }
+    /* TOWNSIO.C F2262 increments the signed 16-bit G0317 even
+     * when G0318 is zero. Model the target's word wrap explicitly. */
+    state->wait_for_input_vblank_count =
+        state->wait_for_input_vblank_count == INT16_MAX ? INT16_MIN :
+        (int16_t)(state->wait_for_input_vblank_count + 1);
     receipt.input_wait_advanced = 1;
     if (state->wait_for_input_vblank_count >=
         state->wait_for_input_maximum_vblank_count) {
@@ -31,7 +33,8 @@ int csb_v1_f2262_timer_a_event_pc34(
     }
 
     if (state->fm_towns_timer_available) {
-        state->fm_towns_counter--;
+        state->fm_towns_counter = state->fm_towns_counter == INT16_MIN
+            ? INT16_MAX : (int16_t)(state->fm_towns_counter - 1);
         receipt.fm_towns_counter_advanced = 1;
     }
     if (state->fm_towns_volume_fade_available &&

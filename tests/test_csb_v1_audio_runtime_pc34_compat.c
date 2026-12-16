@@ -1,6 +1,7 @@
 #include "csb_v1_audio_runtime_pc34_compat.h"
 #include "csb_v1_runtime_pc34_compat.h"
 #include "asset_find_by_hash.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -233,6 +234,45 @@ static void test_pc34_source_sound_payload(void)
     CHECK(payload.bytes != NULL && payload.bytes[0] == 0u,
           "payload begins after the original big-endian byte count");
     csb_v1_audio_runtime_pc34_sound_payload_free(&payload);
+}
+
+static void test_fmtowns_source_sample_cap(void)
+{
+    size_t size = CSB_FMTOWNS_GRAPHICS_MIN_SIZE;
+    size_t header = 4u + CSB_FMTOWNS_GRAPHICS_ITEM_COUNT * 8u;
+    size_t index = 671u;
+    uint8_t *graphics = calloc(size, 1u);
+    CsbV1FmtownsSoundPayload payload = {0};
+    CHECK(graphics != NULL, "allocate synthetic F31 container");
+    if (!graphics) return;
+    graphics[0] = 1u;
+    graphics[1] = 0x80u;
+    graphics[2] = (uint8_t)CSB_FMTOWNS_GRAPHICS_ITEM_COUNT;
+    graphics[3] = (uint8_t)(CSB_FMTOWNS_GRAPHICS_ITEM_COUNT >> 8);
+    /* All preceding records have zero size in this synthetic container. */
+    graphics[4u + index * 2u] = (uint8_t)31938u;
+    graphics[5u + index * 2u] = (uint8_t)(31938u >> 8);
+    graphics[4u + CSB_FMTOWNS_GRAPHICS_ITEM_COUNT * 2u + index * 2u] =
+        (uint8_t)31938u;
+    graphics[5u + CSB_FMTOWNS_GRAPHICS_ITEM_COUNT * 2u + index * 2u] =
+        (uint8_t)(31938u >> 8);
+    graphics[header] = 32000u >> 8;
+    graphics[header + 1u] = (uint8_t)32000u;
+    CHECK(csb_v1_audio_runtime_load_fmtowns_sound_payload_bytes(
+              graphics, size, CSB_V1_SOUND_METALLIC_THUD, &payload) &&
+          payload.byteCount == 31936u && payload.bytes &&
+          payload.bytes[0] == 0xffu,
+          "F0060 clamps before reading the F31 PCM payload");
+    csb_v1_audio_runtime_fmtowns_sound_payload_free(&payload);
+    /* A record shorter than the clamped count still fails admission. */
+    graphics[4u + index * 2u] = 2u;
+    graphics[5u + index * 2u] = 0u;
+    graphics[4u + CSB_FMTOWNS_GRAPHICS_ITEM_COUNT * 2u + index * 2u] = 2u;
+    graphics[5u + CSB_FMTOWNS_GRAPHICS_ITEM_COUNT * 2u + index * 2u] = 0u;
+    CHECK(!csb_v1_audio_runtime_load_fmtowns_sound_payload_bytes(
+              graphics, size, CSB_V1_SOUND_METALLIC_THUD, &payload),
+          "F31 PCM count cannot read beyond its record");
+    free(graphics);
 }
 
 static void test_rejections(void)
@@ -551,6 +591,7 @@ int main(void)
     test_amiga_graphics_sound_view();
     test_amiga_original_graphics_sound_view();
     test_pc34_source_sound_payload();
+    test_fmtowns_source_sample_cap();
     test_rejections();
     test_completed_play_history();
     test_amiga_stereo_queue();

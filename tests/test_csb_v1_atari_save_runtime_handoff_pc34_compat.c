@@ -53,6 +53,32 @@ static int write_file(const char *path, const uint8_t *bytes, size_t size)
     return written == size && close_result == 0;
 }
 
+/* Decode an individual native word independently of the production
+ * champion reader so a symmetric field swap cannot pass a round trip. */
+static uint16_t native_plain_word(const uint8_t *bytes, uint16_t key,
+                                  size_t word_count, size_t index)
+{
+    size_t i;
+    uint16_t temporary = key;
+    for (i = 0u; i < index; ++i)
+        temporary = (uint16_t)(temporary + word_count - i);
+    return (uint16_t)((((uint16_t)bytes[index * 2u] << 8) |
+                       bytes[index * 2u + 1u]) ^ temporary);
+}
+
+static int native_champion_header_matches(const uint8_t *bytes,
+                                          const CSB_V1_AtariSaveInfo *info)
+{
+    const uint8_t *base = bytes + info->initial_word_bytes;
+    uint16_t block2_key = (uint16_t)(((uint16_t)base[58] << 8) | base[59]);
+    uint16_t character_key = native_plain_word(base + 256u, block2_key, 128u, 30u);
+    const uint8_t *characters = base + 640u + (size_t)info->item16_capacity * 16u;
+    size_t second = info->character_record_bytes / 2u;
+    size_t count = info->character_data_bytes / 2u;
+    return native_plain_word(characters, character_key, count, second + 12u) == 0x5152u &&
+           native_plain_word(characters, character_key, count, second + 14u) == 0x0301u;
+}
+
 int main(void)
 {
     const char *path = getenv("FIRESTAFF_CSB_ATARI_MINI");
@@ -494,14 +520,21 @@ int main(void)
             party.ChampionCount = 2;
             party.LeaderIndex = 1;
             party.MagicCasterIndex = 1;
+            strcpy(party.Champions[1].Title, "ABCDEFGHIJKLMNOPQRS");
+            party.Champions[1].Direction = 3u;
+            party.Champions[1].Cell = 1u;
             party.Champions[1].CsbWinByte30 = 17u;
             party.Champions[1].CsbWinByte31 = 23u;
             party.Champions[1].CsbWinByte33 = -7;
             if (csb_v1_atari_save_patch_gameblock2_and_party_pc34_compat(
                     bytes, size, &patch, &party, copy, size, NULL) != CSB_V1_ATARI_SAVE_OK ||
+                !native_champion_header_matches(copy, &info) ||
                 csb_v1_atari_save_decode_party_pc34_compat(copy, size, &decoded_party, NULL) !=
                     CSB_V1_ATARI_SAVE_OK || decoded_party.ChampionCount != 2 ||
                 decoded_party.LeaderIndex != 1 || decoded_party.MagicCasterIndex != 1 ||
+                strcmp(decoded_party.Champions[1].Title, "ABCDEFGHIJKLMNOPQRS") != 0 ||
+                decoded_party.Champions[1].Direction != 3u ||
+                decoded_party.Champions[1].Cell != 1u ||
                 decoded_party.Champions[1].CsbWinByte30 != 17u ||
                 decoded_party.Champions[1].CsbWinByte31 != 23u ||
                 decoded_party.Champions[1].CsbWinByte33 != -7) {

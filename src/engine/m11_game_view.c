@@ -39758,6 +39758,10 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                        ? M11_GAME_INPUT_REDRAW
                        : idle_result;
         }
+        const CSB_V1_BootProfile *csb_tick_profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        uint32_t csb_time_before = csb_tick_profile->runtime.game_time;
+        uint32_t csb_time_after;
         /* PANEL.C F0337 selects G0304 before GAMELOOP.C reaches GROUP.C
          * F0200. Publish that same source palette row to the opaque CSB
          * runtime before it dispatches one V1 tick. */
@@ -39766,8 +39770,15 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                 m11_compute_dungeon_palette_index(state)) != 0 ||
             csb_v1_boot_runtime_tick_pc34(
                 state->csbBootProfile,
-                NULL) <= 0) {
+                &csb_time_after) <= 0) {
             return mouthRedraw ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+        }
+        /* F0002 exits after fatal F0320 before advancing G0313. The
+         * runtime still reports a processed tick, so publish its final
+         * champion state without advancing the UI clock or input locks. */
+        if (csb_time_after == csb_time_before) {
+            m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
+            return M11_GAME_INPUT_REDRAW;
         }
         /* MENU.C F0390 consumes the source damage-direction maxima before
          * the next input pass. F0388 also clears the acting UI while the

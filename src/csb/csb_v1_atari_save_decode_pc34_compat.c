@@ -472,10 +472,11 @@ int csb_v1_atari_save_decode_party_pc34_compat(
         int stat;
         csb_v1_champion_init(champion);
         copy_text(champion->Name, sizeof(champion->Name), source, 8u);
-        copy_text(champion->Title, sizeof(champion->Title), source + 8u, 16u);
-        champion->CsbWinWord24 = (int16_t)read_be16(source + 24u);
-        champion->Cell = source[28u] & 3u;
-        champion->Direction = source[29u] & 3u;
+        /* ReDMCSB DEFS.H CHAMPION begins with Name[8], Title[20],
+         * Direction and Cell. Bytes 24..27 are still part of Title. */
+        copy_text(champion->Title, sizeof(champion->Title), source + 8u, 20u);
+        champion->Direction = source[28u] & 3u;
+        champion->Cell = source[29u] & 3u;
         champion->CsbWinByte30 = source[30u];
         champion->CsbWinByte31 = source[31u];
         champion->ActionIndex = source[32u];
@@ -605,10 +606,9 @@ static void csb_v1_atari_save_write_owned_champion(uint8_t *dst,
     int i;
     if (!dst || !champion) return;
     csb_v1_atari_save_copy_text_field(dst, 8u, champion->Name);
-    csb_v1_atari_save_copy_text_field(dst + 8u, 16u, champion->Title);
-    write_be16(dst + 24u, (uint16_t)champion->CsbWinWord24);
-    dst[28u] = champion->Cell & 3u;
-    dst[29u] = champion->Direction & 3u;
+    csb_v1_atari_save_copy_text_field(dst + 8u, 20u, champion->Title);
+    dst[28u] = champion->Direction & 3u;
+    dst[29u] = champion->Cell & 3u;
     dst[30u] = champion->CsbWinByte30;
     dst[31u] = champion->CsbWinByte31;
     dst[32u] = champion->ActionIndex;

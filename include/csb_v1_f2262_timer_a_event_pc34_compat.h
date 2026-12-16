@@ -8,12 +8,12 @@ extern "C" {
 #endif
 
 typedef struct CSB_V1_F2262_TimerAEventState_PC34 {
-    uint16_t wait_for_input_vblank_count;
-    uint16_t wait_for_input_maximum_vblank_count;
+    int16_t wait_for_input_vblank_count;
+    int16_t wait_for_input_maximum_vblank_count;
     int stop_waiting_for_player_input;
     int fm_towns_timer_available;
     int fm_towns_volume_fade_available;
-    int fm_towns_counter;
+    int16_t fm_towns_counter;
     int fm_towns_volume_fade_active;
     int fm_towns_volume;
     int fm_towns_volume_muted;
@@ -26,9 +26,9 @@ typedef struct CSB_V1_F2262_TimerAEventReceipt_PC34 {
     int fm_towns_counter_advanced;
     int fm_towns_volume_advanced;
     int fm_towns_platform_branch_unavailable;
-    uint16_t wait_for_input_vblank_count_before;
-    uint16_t wait_for_input_vblank_count_after;
-    uint16_t wait_for_input_maximum_vblank_count;
+    int16_t wait_for_input_vblank_count_before;
+    int16_t wait_for_input_vblank_count_after;
+    int16_t wait_for_input_maximum_vblank_count;
     int stop_waiting_before;
     int stop_waiting_after;
 } CSB_V1_F2262_TimerAEventReceipt_PC34;

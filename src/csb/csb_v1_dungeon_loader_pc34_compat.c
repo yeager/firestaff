@@ -211,8 +211,11 @@ static int csb_v1_dungeon_normalize_big_endian_internal(
             if ((uint32_t)base + record_size > (uint32_t)size) return 0;
             csb_swap_u16(buf, base, size); /* Next */
             switch (type) {
-            case 4: /* GROUP: Next, Slot, Type, Cells, Health[4], bitfields */
             case 9: /* CONTAINER: Next, Slot, packed word, unreferenced word */
+                for (field = 2; field + 1 < (int)record_size; field += 2)
+                    csb_swap_u16(buf, base + field, size);
+                break;
+            case 4: /* GROUP: Next, Slot, Type, Cells, Health[4], bitfields */
                 csb_swap_u16(buf, base + 2, size);
                 for (field = 6; field < (int)record_size; field += 2)
                     csb_swap_u16(buf, base + field, size);

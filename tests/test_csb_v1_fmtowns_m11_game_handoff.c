@@ -684,6 +684,38 @@ static uint32_t f31_viewport_fnv1a(const uint8_t *framebuffer,
     return hash;
 }
 
+/* F0292/F0650 use C09 for the leader and C13 for other living names.
+ * Compare the actual M11 pixels with the source font in the C163 field. */
+static int f31_check_champion_name_colors(const M11_GameViewState *view,
+                                          const uint8_t *framebuffer)
+{
+    uint8_t expected[320 * 200];
+    int slot, checked = 0;
+    if (!view || !framebuffer || !view->originalFontAvailable) return 0;
+    for (slot = 0; slot < view->world.party.championCount && slot < 4; ++slot) {
+        const struct ChampionState_Compat *champ = &view->world.party.champions[slot];
+        int count = 0, x, y, i;
+        unsigned char color;
+        if (!champ->present || !champ->hp.current) continue;
+        while (count < 7 && champ->name[count]) ++count;
+        while (count > 0 && champ->name[count - 1] == ' ') --count;
+        if (!count) return 0;
+        memset(expected, 1, sizeof(expected));
+        color = slot == view->world.party.activeChampionIndex ? 9u : 13u;
+        x = slot * 69 + (43 - count * 6) / 2;
+        for (i = 0; i < count; ++i)
+            (void)M11_Font_DrawChar(&view->originalFont, expected, 320, 200,
+                x + i * 6, 1, champ->name[i], color, 1, 1);
+        for (y = 0; y < 7; ++y) {
+            if (memcmp(expected + y * 320 + slot * 69,
+                       framebuffer + y * 320 + slot * 69, 43u) != 0)
+                return 0;
+        }
+        ++checked;
+    }
+    return checked > 0;
+}
+
 static size_t f31_nonblack_champion_row_pixels(const uint8_t *framebuffer)
 {
     static const int status_left[] = {0, 69, 138, 207};
@@ -2811,6 +2843,8 @@ int main(void)
     M11_GameView_Draw(&view, framebuffer, 320, 200);
     CHECK(f31_nonblack_champion_row_pixels(framebuffer) > 0u,
           "F31 live C151..C154 status panels and C113..C116 icons render beside the viewport");
+    CHECK(f31_check_champion_name_colors(&view, framebuffer),
+          "F31 F0292 live names use the source leader and nonleader colors");
     {
         int level;
         int matched_level = -1;
@@ -4343,6 +4377,44 @@ int main(void)
     if (!user_save_path || !user_save_path[0]) {
         (void)check_f31_original_c15_water(&view);
         (void)check_f31_original_c13_mana(&view);
+    }
+
+    /* F0002 returns after a fatal F0320 before advancing G0313. M11
+     * must publish the death without advancing its corresponding clock. */
+    {
+        CSB_V1_RuntimeProfile *runtime = view.csbBootProfile
+            ? &((CSB_V1_BootProfile *)view.csbBootProfile)->runtime : NULL;
+        CHECK(runtime && runtime->party_state_valid &&
+                  runtime->party_state.ChampionCount > 0 && !runtime->game_over,
+              "F31 final knockout fixture has a live runtime");
+        if (runtime && runtime->party_state_valid &&
+            runtime->party_state.ChampionCount > 0 && !runtime->game_over) {
+            uint32_t source_time = runtime->game_time;
+            uint32_t ui_time = view.world.gameTick;
+            int movement_lock = view.world.disabledMovementTicks;
+            int projectile_lock = view.world.projectileDisabledMovementTicks;
+            int i;
+            runtime->leader_index = 0;
+            runtime->party_state.LeaderIndex = 0;
+            for (i = 0; i < runtime->party_state.ChampionCount; ++i) {
+                runtime->party_state.Champions[i].CurrentHealth = 1;
+                runtime->champion_pending_damage[i] = 1u;
+            }
+            M11_GameInputResult result;
+            runtime->paused = 0;
+            runtime->victory = 0;
+            view.inventoryPanelActive = 0;
+            view.dialogOverlayActive = 0;
+            view.mapOverlayActive = 0;
+            result = M11_GameView_AdvanceIdleTick(&view);
+            CHECK(result == M11_GAME_INPUT_REDRAW &&
+                      runtime->game_over && runtime->game_time == source_time &&
+                      view.world.gameTick == ui_time &&
+                      view.world.disabledMovementTicks == movement_lock &&
+                      view.world.projectileDisabledMovementTicks == projectile_lock &&
+                      !view.world.party.champions[0].hp.current,
+                  "F31 fatal F0320 publishes death without advancing the M11 clock or locks");
+        }
     }
 
     M11_GameView_Shutdown(&view);
