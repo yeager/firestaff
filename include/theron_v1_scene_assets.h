@@ -3,6 +3,7 @@
 
 #include "theron_v1_scene_initial.h"
 #include "theron_v1_scene_bat_init.h"
+#include "theron_v1_scene_camera.h"
 #include "theron_v1_scene_object_selector.h"
 #include "theron_v1_scene_stage_bands.h"
 #include "theron_v1_scene_draw_dispatch.h"
@@ -24,6 +25,7 @@ typedef struct {
     /* The ordinary object selector is currently source-bound for JP only. */
     bool object_selector_ready;
     TheronV1SceneObjectSelectorSource object_selector;
+    TheronV1SceneCameraSource camera;
 } TheronV1SceneAssets;
 
 /* Verify the complete image identity and copy the bounded source data.

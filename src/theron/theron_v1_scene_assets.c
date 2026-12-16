@@ -28,7 +28,8 @@ bool theron_v1_scene_assets_read(const uint8_t *track, size_t size,
         return false;
     if (scene_media_jp(md5_hex)) {
         if (!theron_v1_scene_object_selector_read(track, size, md5_hex,
-                                                  &result.object_selector))
+                                                  &result.object_selector) ||
+            !theron_v1_scene_camera_read(track, size, md5_hex, &result.camera))
             return false;
         result.object_selector_ready = true;
     }

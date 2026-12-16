@@ -1,4 +1,5 @@
 #include "theron_v1_scene_initial_chain.h"
+#include "theron_v1_scene_camera.h"
 #include "theron_v1_scene_object_selector.h"
 #include "theron_v1_startup_runtime_entry.h"
 #include "theron_v1_track02.h"
@@ -33,11 +34,17 @@ int main(int argc, char **argv)
     if (!world) { free(bytes); return 2; }
     theron_v1_world_init(world);
     TheronV1SceneObjectSelectorSource selectors;
+    TheronV1SceneCameraSource camera;
+    TheronV1SceneCameraTarget adjacent;
+    assert(theron_v1_scene_camera_read(bytes, (size_t)length, md5, &camera));
+    /* The observed cold query uses party (0,0), facing 1. */
+    assert(theron_v1_scene_camera_adjacent(&camera, 0, 0, 1, &adjacent));
+    assert(adjacent.x == 1 && adjacent.y == 0);
     assert(theron_v1_scene_object_selector_read(bytes, (size_t)length, md5, &selectors));
     assert(theron_v1_startup_runtime_load_initial_level_verified_only(
         world,bytes,(size_t)length,md5,THERON_DUNGEON_1_AKUTUBA,NULL,0));
     for (unsigned i = 0; i < 3; ++i) {
-        assert(theron_v1_scene_initial_type6(world,1,0,1,0,i,&result));
+        assert(theron_v1_scene_initial_type6(world,1,0,adjacent.x,adjacent.y,i,&result));
         assert(result.ground_ref == 0xcc02 && result.ground_ordinal == 3);
         assert(result.handle == handles[i] && result.record_byte2 == fields[i]);
         assert(result.chain_depth == i + 1);

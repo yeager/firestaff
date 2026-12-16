@@ -12892,3 +12892,9 @@ The [stage post-processing helper](docs/THERON_V1_SCENE_STAGE_POST.md)
 models the text-derived timers, values and four byte planes. A private JP
 before/after trace passes byte-for-byte replay under sanitizers. The
 map-to-text selection remains unbound.
+
+The [JP camera helper](docs/THERON_V1_SCENE_CAMERA.md) now retains the
+source direction vectors and reproduces the observed adjacent-square
+query. A separate command-offset projection is covered exhaustively.
+The authenticated initial-chain test joins the observed query to the
+three selector inputs. Cached stage-slot ownership remains open.

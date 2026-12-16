@@ -40,6 +40,9 @@ int main(int argc, char **argv)
         assert(theron_v1_scene_object_selector_resolve(&assets.object_selector,
                                                       0xd806u, 0x84u, &selected));
         assert(selected.selector == 0x35u && selected.descriptor_address == 0x7c4cu);
+        TheronV1SceneCameraTarget target;
+        assert(theron_v1_scene_camera_adjacent(&assets.camera, 0, 0, 1, &target));
+        assert(target.x == 1 && target.y == 0 && target.final_direction == 1);
     }
     before = assets;
     /* A change outside the decoded windows must fail whole-image identity. */
