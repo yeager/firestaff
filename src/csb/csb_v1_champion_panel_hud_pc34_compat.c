@@ -274,6 +274,8 @@ int CSB_ChampionPanel_FormatStatusValue(int valueIndex,
     char *out, size_t outSize)
 {
     int cur, mx;
+    char curText[16], maxText[16];
+    int written;
     if (!out || outSize < 8) return 0;
     switch (valueIndex) {
     case 0: cur = currentHealth;  mx = maximumHealth;  break;
@@ -281,12 +283,13 @@ int CSB_ChampionPanel_FormatStatusValue(int valueIndex,
     case 2: cur = currentMana;   mx = maximumMana;    break;
     default: return 0;
     }
-    if (cur < 0) cur = 0;
-    if (cur > 999) cur = 999;
-    if (mx < 0) mx = 0;
-    if (mx > 999) mx = 999;
-    (void)snprintf(out, outSize, "%3d/%3d", cur, mx);
-    return 1;
+    if (!CSB_ChampionPanel_FormatIntegerF0288(cur, 1, 3, curText, sizeof(curText)) ||
+        !CSB_ChampionPanel_FormatIntegerF0288(mx, 1, 3, maxText, sizeof(maxText))) {
+        out[0] = '\0';
+        return 0;
+    }
+    written = snprintf(out, outSize, "%s/%s", curText, maxText);
+    return written >= 0 && (size_t)written < outSize;
 }
 
 /* ReDMCSB CHAMDRAW.C F0288 — space-padded integer formatting. */
@@ -305,6 +308,14 @@ int CSB_ChampionPanel_FormatIntegerF0288(int value, int paddingEnabled,
     digitCount = snprintf(digits, sizeof(digits), "%d", value);
     if (digitCount < 0 || (size_t)digitCount >= sizeof(digits))
         return 0;
+    /* F0288 returns &buffer[4 - paddingCount]. With three padded
+     * characters this exposes the final three positions of its
+     * four-digit buffer, including leading zeroes for 1000..9999. */
+    if (paddingEnabled && width == 3 && value >= 1000 && value <= 9999) {
+        if (outSize < 4) return 0;
+        (void)snprintf(out, outSize, "%03d", value % 1000);
+        return 1;
+    }
     if (!paddingEnabled || width <= digitCount) {
         if ((size_t)digitCount >= outSize) return 0;
         memcpy(out, digits, (size_t)digitCount + 1u);

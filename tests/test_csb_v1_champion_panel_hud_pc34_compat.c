@@ -260,6 +260,14 @@ static void test_format_status_value(void)
         0, 0, 50, 80, buf, sizeof(buf)));
     assert(strcmp(buf, " 50/ 80") == 0);
 
+    /* F0288 selects the last three positions of its four-digit buffer. */
+    assert(CSB_ChampionPanel_FormatStatusValue(1, 0, 0,
+        12340, 10000, 0, 0, buf, sizeof(buf)));
+    assert(strcmp(buf, "234/000") == 0);
+    assert(CSB_ChampionPanel_FormatStatusValue(0, 1000, 9999,
+        0, 0, 0, 0, buf, sizeof(buf)));
+    assert(strcmp(buf, "000/999") == 0);
+
     assert(!CSB_ChampionPanel_FormatStatusValue(0, 100, 200,
         0, 0, 0, 0, buf, 4));
     assert(!CSB_ChampionPanel_FormatStatusValue(0, 100, 200,
@@ -307,7 +315,7 @@ static void test_format_integer_f0288(void)
     assert(CSB_ChampionPanel_FormatIntegerF0288(123, 1, 3, buf, sizeof(buf)));
     assert(strcmp(buf, "123") == 0);
     assert(CSB_ChampionPanel_FormatIntegerF0288(1234, 1, 3, buf, sizeof(buf)));
-    assert(strcmp(buf, "1234") == 0);
+    assert(strcmp(buf, "234") == 0);
     assert(CSB_ChampionPanel_FormatIntegerF0288(5, 0, 3, buf, sizeof(buf)));
     assert(strcmp(buf, "5") == 0);
     assert(!CSB_ChampionPanel_FormatIntegerF0288(42, 1, 3, NULL, 16));

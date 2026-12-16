@@ -251,6 +251,7 @@ enum {
 #include "touch_click_zone_matrix_pc34_compat.h"
 #include "dm1_v1_movement_pc34_compat.h"
 #include "dm1_v1_champion_panel_hud_pc34_compat.h"
+#include "csb_v1_champion_panel_hud_pc34_compat.h"
 #include "dm1_v1_champion_panel_material_pc34_compat.h"
 #include "dm1_v1_f0341_scroll_material_pc34_compat.h"
 #include "dm1_v1_f0342_object_description_material_pc34_compat.h"
@@ -85891,6 +85892,22 @@ static int m11_dm1_v1_f0355_inventory_material_ready(
  * Keep this separate from the debug workbench below: these coordinates and
  * formatting are the PC3.4 original route, and are valid only with the
  * session-owned M653 font which F0355 already admitted. */
+static int m11_format_v1_inventory_status_value(
+    const M11_GameViewState* state, int valueIndex,
+    const struct ChampionState_Compat* champ, char* out, size_t outSize)
+{
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+        return CSB_ChampionPanel_FormatStatusValue(
+            valueIndex, champ->hp.current, champ->hp.maximum,
+            champ->stamina.current, champ->stamina.maximum,
+            champ->mana.current, champ->mana.maximum, out, outSize);
+    }
+    return DM1_ChampionPanel_FormatStatusValue(
+        valueIndex, champ->hp.current, champ->hp.maximum,
+        champ->stamina.current, champ->stamina.maximum,
+        champ->mana.current, champ->mana.maximum, out, outSize);
+}
+
 static void m11_draw_dm1_v1_inventory_state_overlay(
     const M11_GameViewState* state,
     const struct ChampionState_Compat* champ,
@@ -85952,28 +85969,22 @@ static void m11_draw_dm1_v1_inventory_state_overlay(
 
     /* CHAMDRAW.C F0289/F0290: PC's direct F0052 positions are x=55 and
      * y=116/124/132.  Stamina, unlike health and mana, is in tenths. */
-    if (DM1_ChampionPanel_FormatStatusValue(
-            DM1_STATUS_VALUE_HEALTH, champ->hp.current, champ->hp.maximum,
-            champ->stamina.current, champ->stamina.maximum,
-            champ->mana.current, champ->mana.maximum, value, sizeof(value))) {
+    if (m11_format_v1_inventory_status_value(
+            state, DM1_STATUS_VALUE_HEALTH, champ, value, sizeof(value))) {
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
                                   M11_VIEWPORT_X + 55, M11_VIEWPORT_Y + 116,
                                   value, M11_COLOR_SILVER);
     }
-    if (DM1_ChampionPanel_FormatStatusValue(
-            DM1_STATUS_VALUE_STAMINA, champ->hp.current, champ->hp.maximum,
-            champ->stamina.current, champ->stamina.maximum,
-            champ->mana.current, champ->mana.maximum, value, sizeof(value))) {
+    if (m11_format_v1_inventory_status_value(
+            state, DM1_STATUS_VALUE_STAMINA, champ, value, sizeof(value))) {
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
                                   M11_VIEWPORT_X + 55, M11_VIEWPORT_Y + 124,
                                   value, M11_COLOR_SILVER);
     }
-    if (DM1_ChampionPanel_FormatStatusValue(
-            DM1_STATUS_VALUE_MANA, champ->hp.current, champ->hp.maximum,
-            champ->stamina.current, champ->stamina.maximum,
-            champ->mana.current, champ->mana.maximum, value, sizeof(value))) {
+    if (m11_format_v1_inventory_status_value(
+            state, DM1_STATUS_VALUE_MANA, champ, value, sizeof(value))) {
         m11_draw_v1_m653_text_top(g_activeOriginalFont, framebuffer,
                                   framebufferWidth, framebufferHeight,
                                   M11_VIEWPORT_X + 55, M11_VIEWPORT_Y + 132,
