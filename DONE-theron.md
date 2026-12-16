@@ -1,5 +1,11 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — model pending damage decisions
+
+Source helpers now model signed input clamping, 16-bit pending addition and
+the HP/death dispatch decision. The caller still owns wound merging,
+slot state and death effects. See the [source analysis](docs/source-lock/theron-disassembly/theron-pending-damage-source-20261216.md).
+
 ## 2026-12-16 — compare complete source-masked tiles
 
 The native mask helper now processes the 32-byte four-plane tile layout.

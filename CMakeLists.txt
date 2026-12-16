@@ -49549,6 +49549,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_type2_damage_scale_disassembly PROPERTIES
         SKIP_RETURN_CODE 77
         LABELS "theron;disassembly;real_data")
+    add_test(NAME theron_v1_pending_damage_disassembly
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_pending_damage_disassembly.py)
+    set_tests_properties(theron_v1_pending_damage_disassembly PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "theron;disassembly;real_data")
     add_test(NAME theron_pce_fast_vram_rmw_format
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_pce_fast_vram_rmw.py)
@@ -57657,6 +57663,23 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_track02_creature_spa
         theron_v1_track02_creature_spawn_jp_real_media PROPERTIES
         SKIP_RETURN_CODE 77
         LABELS "theron;real-media;regional;no-synthetic")
+endif()
+
+# Theron source pending damage arithmetic and consumption decisions.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_pending_damage_source.c")
+    add_executable(test_theron_v1_pending_damage_source
+        tests/test_theron_v1_pending_damage_source.c
+        src/theron/theron_v1_pending_damage_source.c)
+    target_include_directories(test_theron_v1_pending_damage_source PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_pending_damage_source PRIVATE
+            -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_pending_damage_source PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_pending_damage_source
+        COMMAND test_theron_v1_pending_damage_source)
 endif()
 
 # Theron bounded source type-2 damage scaling.
