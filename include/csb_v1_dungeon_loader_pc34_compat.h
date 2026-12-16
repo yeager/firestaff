@@ -105,7 +105,8 @@ typedef struct CSB_V1_DungeonData {
     int dsa_count;
     uint16_t *dsa_offsets;
     /* Lifetime state, never serialized: LOADSAVE.C F0434:1991-2029 adds
-     * the 300 SFT rows only once for a fresh original dungeon. */
+     * the 300 SFT rows only once for a fresh original dungeon. 1 means
+     * SFT reserved, 2 also includes the source's extra Thing records. */
     int new_game_sft_reserved;
 } CSB_V1_DungeonData;
 
@@ -151,6 +152,9 @@ int csb_v1_dungeon_normalize_big_endian_tail_pc34_compat(uint8_t *dat, int size)
  * Returns 0 on success, -1 on invalid state, -2 on bounds/count error,
  * -3 on allocation failure. Failure preserves the entire input state. */
 int csb_v1_dungeon_initialize_new_game_sft_pc34(CSB_V1_DungeonData *d);
+/* LOADSAVE.C F0434 allocates G0236 extra records on NewGame only.
+ * Call after the SFT reserve, before publishing a fresh dungeon. */
+int csb_v1_dungeon_initialize_new_game_things_pc34(CSB_V1_DungeonData *d);
 
 /* Load dungeon from a file path.
  * Reads the entire file into memory, then delegates to csb_v1_dungeon_load().

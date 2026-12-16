@@ -1,4 +1,6 @@
 #include "csb_v1_inscription_presentation.h"
+#include "dm1_v1_wall_ornament_pc34_compat.h"
+#include "redmcsb_f0952_japanese_print_pc34_compat.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -141,12 +143,17 @@ static int f31j_ascii_substring(const uint8_t *text, size_t size, size_t *at,
         if (text[i] & 0x80u) return 0;
         if (text[i] == ' ') { space = i; space_width = width; }
         if (width + 6 >= limit) {
-            if (space == (size_t)-1) return 0;
-            i = space; width = space_width;
+            /* TEXT.C F0646's F31 ASCII path falls through to the
+             * current index and width if no space was encountered. */
+            if (space != (size_t)-1) {
+                i = space;
+                width = space_width;
+            }
+            if (i == start) return 0;
             memcpy(row, text + start, i - start);
             row[i - start] = 0u;
             r->output_size = i - start; r->pixel_width = width;
-            *at = i + 1u;
+            *at = space == (size_t)-1 ? i : i + 1u;
             return 1;
         }
         width += 6; ++i;
@@ -198,8 +205,15 @@ int csb_v1_f31j_inscription_raster(
                     if (i >= r.output_size || !f31j_sjis_trail(row[i])) return 0;
                     trail = row[i++]; g->w = 16;
                 } else g->w = 8;
-                if (!glyph_provider || !glyph_provider(context, lead, trail, g->bits))
+                /* F0952 P31J_GAME uses G2216 for JIS 7423 (Shift-JIS EA A1),
+                 * before consulting the system font. */
+                if (lead == 0xeau && trail == 0xa1u) {
+                    memcpy(g->bits, redmcsb_f0952_p31j_game_7423_pattern_pc34_compat(),
+                           sizeof(g->bits));
+                } else if (!glyph_provider ||
+                           !glyph_provider(context, lead, trail, g->bits)) {
                     return 0;
+                }
                 g->h = 16; g->y = anchor_y[line] - 15;
             } else {
                 int y, col;
@@ -638,6 +652,81 @@ int csb_v1_inscription_media720_f0635_wall_ornament_anchor(
     return media720_f0635_bitmap_anchor(
         layout, size, be, 1004 + coordinate_set * 15 + view_wall_index,
         bitmap_width, bitmap_height, out_x, out_y);
+}
+
+void csb_v1_fmtowns_fountain_receipt_capture(
+    CSB_V1_FmtownsFountainReceipt *out, const void *owner,
+    const CSB_V1_RuntimeProfile *runtime, int coordinate_set, int view_wall_index,
+    int source_width, int source_height, int max_height, int x, int y)
+{
+    int map_x, map_y, lines = 0, ordinal;
+    if (!out || view_wall_index != DM1_V1_VIEW_WALL_D1C_FRONT_PC34) return;
+    memset(out, 0, sizeof(*out));
+    if (!owner || !runtime || !runtime->dungeon_handle ||
+        source_width <= 0 || source_height <= 0 ||
+        csb_v1_dungeon_f0150_get_relative_location_pc34(
+            runtime->party_dir, 1, 0, runtime->party_x, runtime->party_y,
+            &map_x, &map_y) != 0) return;
+    /* F0601 G0193 identifies global ornament 35. F0172 returns its
+     * index plus one after applying sensor overrides. */
+    ordinal = csb_v1_wall_aspect_inscription_ordinal_callback(
+        (void *)runtime, map_x, map_y, view_wall_index, &lines);
+    if (ordinal != 36 ||
+        coordinate_set != dm1_v1_wall_ornament_coord_set_index_pc34(35)) return;
+    out->owner = owner;
+    out->dungeon = runtime->dungeon_handle;
+    out->level = runtime->current_level;
+    out->party_x = runtime->party_x;
+    out->party_y = runtime->party_y;
+    out->party_dir = runtime->party_dir;
+    out->x = x;
+    out->y = y;
+    /* D1C is unscaled; F0635 may clip the source height. */
+    out->width = source_width;
+    out->height = max_height > 0 && max_height < source_height
+        ? max_height : source_height;
+    out->valid = 1;
+}
+
+int csb_v1_fmtowns_fountain_receipt_contains(
+    const CSB_V1_FmtownsFountainReceipt *r, const void *owner,
+    const CSB_V1_RuntimeProfile *runtime, int x, int y)
+{
+    return r && owner && runtime && r->valid && r->owner == owner &&
+        r->dungeon == runtime->dungeon_handle &&
+        r->level == runtime->current_level && r->party_x == runtime->party_x &&
+        r->party_y == runtime->party_y && r->party_dir == runtime->party_dir &&
+        x >= 0 && x < 224 && y >= 0 && y < 136 &&
+        x >= r->x && x < r->x + r->width &&
+        y >= r->y && y < r->y + r->height;
+}
+
+int csb_v1_media720_f0638_f31_front_pile_contains(
+    const uint8_t *layout, size_t size, int x, int y)
+{
+    CSB_V1_LayoutRecordView zone[2], dimensions, viewport;
+    int i, hit = 0;
+    if (!layout_record(layout, size, 0, 4, &viewport) || viewport.type != 1)
+        return -1;
+    /* ReDMCSB DEFS.H MEDIA720 M642=740. F0638 obtains the size
+     * from the type-9 parent; F0635 anchors C740 bottom-right and
+     * C741 bottom-left within C004. Reject a different layout graph. */
+    for (i = 0; i < 2; ++i) {
+        int left, top, width, height;
+        if (!layout_record(layout, size, 0, (uint16_t)(740 + i), &zone[i]) ||
+            zone[i].type != (unsigned)(3 + i) ||
+            !layout_record(layout, size, 0, zone[i].parent, &dimensions) ||
+            dimensions.type != 9 || dimensions.parent != 4 ||
+            dimensions.data1 <= 0 || dimensions.data2 <= 0) return -1;
+        width = dimensions.data1;
+        height = dimensions.data2;
+        left = zone[i].data1 - (i == 0 ? width - 1 : 0);
+        top = zone[i].data2 - (height - 1);
+        if (x >= 0 && x < 224 && y >= 0 && y < 136 &&
+            x >= left && x < left + width && y >= top && y < top + height)
+            hit = 1;
+    }
+    return hit;
 }
 
 int csb_v1_fmtowns_media720_wall_ornament_geometry(

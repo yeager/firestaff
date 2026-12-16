@@ -11,6 +11,9 @@ extern "C" {
 #define REDMCSB_F0952_JAPANESE_PRINT_ANK_PATTERN_BYTE_COUNT 16U
 #define REDMCSB_F0952_JAPANESE_PRINT_KANJI_PATTERN_BYTE_COUNT 32U
 
+/* Source-owned G2216 pattern used for JIS 7423 in P31J_GAME. */
+const uint8_t *redmcsb_f0952_p31j_game_7423_pattern_pc34_compat(void);
+
 typedef enum {
     REDMCSB_F0952_JAPANESE_PRINT_P20JA = 0,
     REDMCSB_F0952_JAPANESE_PRINT_P20JB,

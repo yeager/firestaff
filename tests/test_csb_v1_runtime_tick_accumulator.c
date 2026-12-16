@@ -14859,6 +14859,141 @@ static void test_csb_f0225_endgame_guard(void)
     CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == -2 &&
           p.csbwin_random_seed == 6 && p.explosions.count == 0,
           "F0446 requirement leaves the native action unpublished");
+    p.active_group_state_count = 1;
+    p.active_group_state[0].valid = 1;
+    p.active_group_state[0].group_thing = 0x1000;
+    p.active_group_state[0].map_index = 0;
+    p.active_group_state[0].map_x = 1; p.active_group_state[0].map_y = 1;
+    CHECK(csb_v1_runtime_f0446_begin_fuse_pc34(&p, 0) &&
+          p.explosions.count == 1 && p.csbwin_random_seed != 6 && p.game_time == 0,
+          "F0446 commits the initial HNM and failed escape RNG before the first frame");
+    p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+}
+
+/* F0446 prepares the two ordered C50 lists and the source-owned group
+ * parameters without ending the game or mutating the dungeon. */
+static void test_csb_f0446_preparation(void)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_F0446PreparationPc34 plan;
+    uint8_t raw[128], before[128];
+    make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+    d.square_first_thing_base = 66; d.square_first_thing_count = 2;
+    d.thing_data_bases[4] = 70; d.thing_type_counts[4] = 1;
+    d.thing_data_bases[15] = 96; d.thing_type_counts[15] = 2;
+    raw[real_format_square_offset(0, 1)] = 0x30;
+    raw[real_format_square_offset(1, 1)] = 0x30;
+    test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 1); test_put_le16(raw, 64, 2);
+    test_put_le16(raw, 66, 0x3c00); test_put_le16(raw, 68, 0x1000);
+    test_put_le16(raw, 70, 0x3c01); raw[74] = 23;
+    test_put_le16(raw, 96, 0xfffe); test_put_le16(raw, 98, 50);
+    test_put_le16(raw, 100, 0xfffe); test_put_le16(raw, 102, 50);
+    csb_v1_runtime_init(&p, NULL); p.dungeon_handle = &d;
+    p.party_x = 0; p.party_y = 1; p.party_dir = 1;
+    memcpy(before, raw, sizeof(raw));
+    CHECK(csb_v1_runtime_f0446_prepare_pc34(&p, &plan) == 1 &&
+          plan.chaos_thing == 0x1000 && plan.chaos_x == 1 && plan.chaos_y == 1 &&
+          plan.party_cage_count == 1 && plan.chaos_cage_count == 1 &&
+          plan.fluxcages[0] == 0x3c00 && plan.fluxcages[1] == 0x3c01,
+          "F0446 resolves the native Chaos and ordered party/Chaos fluxcages");
+    CHECK(plan.chaos_health == 10000 && plan.chaos_cells == 0xff &&
+          plan.chaos_directions == 3 && plan.magical_light == 200 &&
+          plan.shield == 100 && plan.spell_shield == 100 && plan.fire_shield == 100 &&
+          memcmp(raw, before, sizeof(raw)) == 0 && !p.victory,
+          "F0446 preparation gives source parameters without mutating runtime or dungeon");
+    CHECK(csb_v1_runtime_f0446_apply_group_pc34(&p) == 0 &&
+          memcmp(raw, before, sizeof(raw)) == 0,
+          "F0446 refuses missing active group without changing the map");
+    p.active_group_state_count = 1;
+    p.active_group_state[0].valid = 1;
+    p.active_group_state[0].group_thing = 0x1000;
+    p.active_group_state[0].map_index = 0;
+    p.active_group_state[0].map_x = 1; p.active_group_state[0].map_y = 1;
+    p.active_group_state[0].cells = 0x12; p.active_group_state[0].directions = 1;
+    CHECK(csb_v1_runtime_f0446_apply_group_pc34(&p) == 1 &&
+          test_get_le16(raw, 76) == 10000 &&
+          p.active_group_state[0].cells == 0xff &&
+          p.active_group_state[0].directions == 3,
+          "F0446 initializes the live Chaos group from source values");
+    CHECK(csb_v1_dungeon_get_first_thing(&d, 0, 0, 1) < 0 &&
+          csb_v1_dungeon_get_first_thing(&d, 0, 1, 1) == 0x1000 &&
+          test_get_le16(raw, 70) == 0xfffe &&
+          test_get_le16(raw, 96) == 0xffff && test_get_le16(raw, 100) == 0xffff,
+          "F0446 unlinks both native fluxcages while retaining the Chaos group");
+    test_put_le16(raw, 70, 0x1000); /* cyclic group chain */
+    CHECK(csb_v1_runtime_f0446_prepare_pc34(&p, &plan) == 0 &&
+          plan.chaos_thing == 0 && plan.party_cage_count == 0,
+          "F0446 rejects a cyclic native list without publishing a partial receipt");
+    p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+}
+
+/* F0189 removes other groups while retaining the source Chaos square.
+ * Group records remain allocated but have zero health and Next=NONE. */
+static void test_csb_f0446_cleanup(void)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    uint8_t *raw = (uint8_t *)malloc(128);
+    if (!raw) { CHECK(0, "F0446 fixture allocation"); return; }
+    make_real_format_square_event_dungeon(&d, raw, 128);
+    d.square_first_thing_base = 66; d.square_first_thing_count = 2;
+    d.thing_data_bases[4] = 70; d.thing_type_counts[4] = 2;
+    raw[real_format_square_offset(0, 1)] = 0x30;
+    raw[real_format_square_offset(1, 1)] = 0x30;
+    test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 1); test_put_le16(raw, 64, 2);
+    test_put_le16(raw, 66, 0x1000); test_put_le16(raw, 68, 0x1001);
+    test_put_le16(raw, 70, 0xfffe); raw[74] = 23; test_put_le16(raw, 76, 10000);
+    test_put_le16(raw, 86, 0xfffe); raw[90] = 1; test_put_le16(raw, 92, 80);
+    csb_v1_runtime_init(&p, NULL); p.dungeon_handle = &d;
+    p.active_group_state_count = 1; p.active_group_state[0].valid = 1;
+    p.active_group_state[0].group_thing = 0x1001;
+    p.active_group_state[0].map_index = 0;
+    p.active_group_state[0].map_x = 1; p.active_group_state[0].map_y = 1;
+    csb_v1_dungeon_unload();
+    csb_v1_dungeon_set_current(&d);
+    CHECK(csb_v1_runtime_f0446_type_pc34(&p, 0x1000, 25) && raw[74] == 25 &&
+          csb_v1_runtime_f0446_type_pc34(&p, 0x1000, 26) && raw[74] == 26,
+          "F0446 changes the retained native group to Lord Order and Grey Lord");
+    CHECK(csb_v1_runtime_f0446_cleanup_pc34(&p, 0, 1) &&
+          csb_v1_dungeon_get_first_thing(&d, 0, 0, 1) == 0x1000 &&
+          csb_v1_dungeon_get_first_thing(&d, 0, 1, 1) < 0 &&
+          test_get_le16(raw, 76) == 10000 && test_get_le16(raw, 92) == 0 &&
+          test_get_le16(raw, 86) == 0xffff && !p.active_group_state[0].valid,
+          "F0446 cleanup removes other groups and preserves the Chaos square");
+    csb_v1_dungeon_unload();
+    p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+}
+
+/* F0445 dispatches before drawing; its sound flush and clock advance
+ * happen only after the host acknowledges that draw. */
+static void test_csb_f0446_frames(void)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    struct DM1_Event_V1 event;
+    uint8_t raw[128];
+    make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+    csb_v1_runtime_init(&p, NULL); p.dungeon_handle = &d;
+    p.game_time = 63;
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_ENABLE_CHAMPION_ACTION;
+    event.map_time = DM1_MAP_TIME_MAKE(0, 63);
+    CHECK(csb_v1_runtime_add_timeline_event(&p, &event) >= 0,
+          "F0445 fixture queues an already-due event");
+    CHECK(csb_v1_runtime_f0446_begin_frame_pc34(&p) &&
+          p.game_time == 63 && p.timeline_dispatch_count == 1,
+          "F0445 dispatches due events before drawing without advancing time");
+    CHECK(csb_v1_runtime_f0446_end_frame_pc34(&p) && p.game_time == 64 &&
+          p.timeline_queue.gameTick == 64,
+          "F0445 flushes and advances the source clock after drawing");
+    CHECK(csb_v1_runtime_f0446_burst_pc34(&p, C000_EXPLOSION_FIREBALL, 55, 1, 1) &&
+          p.explosions.count > 0,
+          "F0446 creates a native fireball burst");
+    p.victory = 1;
+    CHECK(!csb_v1_runtime_f0446_begin_frame_pc34(&p) &&
+          !csb_v1_runtime_f0446_end_frame_pc34(&p) && p.game_time == 64,
+          "F0445 cannot advance an ended runtime");
     p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
 }
 
@@ -14968,6 +15103,9 @@ int main(void)
     test_csb_detached_runtime_cleanup();
     test_csb_f0225_no_chaos();
     test_csb_f0225_chaos_corridor();
+    test_csb_f0446_preparation();
+    test_csb_f0446_frames();
+    test_csb_f0446_cleanup();
     test_csb_f0225_endgame_guard();
     test_csb_f0412_poison();
     test_csb_f0412_footprints();

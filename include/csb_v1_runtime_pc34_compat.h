@@ -2349,6 +2349,35 @@ int csb_v1_runtime_f0390_refresh_champion_directions_pc34_compat(
  * Lord Chaos relocation/endgame branch. No effects are committed on -1. */
 /* F0225 native ordinary-corridor Chaos route. -2 means F0446 is needed;
  * -1 means the selected F0267 route is unsupported. Neither mutates state. */
+/* Read-only F0446 preparation after the first F0445 update. The caller
+ * must revalidate after that update and before applying any mutation.
+ * Cage handles are in source order, party square first, then Chaos square.
+ * No endgame, rendering, timing, or mutation is performed by this helper. */
+#define CSB_V1_F0446_MAX_FLUXCAGES 1024
+typedef struct {
+    int level, party_x, party_y, chaos_x, chaos_y;
+    uint16_t chaos_thing;
+    uint16_t fluxcages[CSB_V1_F0446_MAX_FLUXCAGES];
+    int party_cage_count, chaos_cage_count;
+    uint16_t chaos_health;
+    uint8_t chaos_cells, chaos_directions;
+    int16_t magical_light, shield, spell_shield, fire_shield;
+} CSB_V1_F0446PreparationPc34;
+/* Apply only the native group initialization and C50 removal that follow
+ * the first F0445 update in F0446. This does not start or complete endgame.
+ * Returns zero without mutation if the live active group cannot be resolved. */
+/* F0445 yields after dispatch for the host's actual dungeon draw. Flush
+ * sound and advance G0313 only after that draw and its source delay. */
+int csb_v1_runtime_f0446_begin_frame_pc34(CSB_V1_RuntimeProfile *);
+int csb_v1_runtime_f0446_end_frame_pc34(CSB_V1_RuntimeProfile *);
+int csb_v1_runtime_f0446_begin_fuse_pc34(CSB_V1_RuntimeProfile *, int);
+int csb_v1_runtime_f0446_burst_pc34(CSB_V1_RuntimeProfile *, int, int, int, int);
+int csb_v1_runtime_f0446_type_pc34(CSB_V1_RuntimeProfile *, uint16_t, int);
+int csb_v1_runtime_f0446_buzz_pc34(CSB_V1_RuntimeProfile *, int, int);
+int csb_v1_runtime_f0446_cleanup_pc34(CSB_V1_RuntimeProfile *, int, int);
+int csb_v1_runtime_f0446_apply_group_pc34(CSB_V1_RuntimeProfile *profile);
+int csb_v1_runtime_f0446_prepare_pc34(
+    const CSB_V1_RuntimeProfile *profile, CSB_V1_F0446PreparationPc34 *out);
 int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index);
 int csb_v1_runtime_fuse_no_chaos_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index);

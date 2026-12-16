@@ -209,6 +209,29 @@ int csb_v1_media720_f0635_f31_chest_rectangles(
     const uint8_t *layout, size_t size, int big_endian,
     CSB_V1_F31InventorySlotRectangle out_rectangles[8]);
 
+/* F0107/F0377: a frame-owned C05 receipt. The host publishes it only
+ * after the complete viewport page has been rendered successfully. */
+typedef struct CSB_V1_FmtownsFountainReceipt {
+    const void *owner;
+    const CSB_V1_DungeonData *dungeon;
+    int level, party_x, party_y, party_dir;
+    int x, y, width, height, valid;
+} CSB_V1_FmtownsFountainReceipt;
+
+void csb_v1_fmtowns_fountain_receipt_capture(
+    CSB_V1_FmtownsFountainReceipt *out, const void *owner,
+    const CSB_V1_RuntimeProfile *runtime, int coordinate_set, int view_wall_index,
+    int source_width, int source_height, int max_height, int x, int y);
+int csb_v1_fmtowns_fountain_receipt_contains(
+    const CSB_V1_FmtownsFountainReceipt *receipt, const void *owner,
+    const CSB_V1_RuntimeProfile *runtime, int x, int y);
+
+/* F0377/F0638: return 1 for a front pile zone, 0 outside, -1 if
+ * the native F31 C740/C741 layout cannot be resolved. Coordinates are
+ * viewport-local, including the inclusive source-zone edges. */
+int csb_v1_media720_f0638_f31_front_pile_contains(
+    const uint8_t *layout, size_t size, int x, int y);
+
 int csb_v1_wall_aspect_inscription_receipt(
     const CSB_V1_RuntimeProfile *runtime, int map_x, int map_y,
     int view_wall_index, CSB_V1_WallAspectInscriptionReceipt *out);

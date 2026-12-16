@@ -12,6 +12,11 @@ static const uint8_t redmcsb_f0952_7423_pattern[
     0x24U, 0x44U, 0x57U, 0xFCU, 0x88U, 0x00U, 0x07U, 0xFEU
 };
 
+const uint8_t *redmcsb_f0952_p31j_game_7423_pattern_pc34_compat(void)
+{
+    return redmcsb_f0952_7423_pattern;
+}
+
 static bool redmcsb_f0952_is_shift_jis_lead(uint8_t character)
 {
     return (character >= UINT8_C(0x81) && character <= UINT8_C(0x9f)) ||

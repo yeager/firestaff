@@ -1,3 +1,4 @@
+#include "dm1_v1_wall_ornament_pc34_compat.h"
 #include "csb_v1_inscription_presentation.h"
 #include "dm1_v1_viewport_wall_ornament_ordinal_pc34_compat.h"
 
@@ -151,6 +152,44 @@ static void test_f31j_egb_inscription(void)
               pixels[16 * 64 + 26] == 2 && pixels[16 * 64 + 27] == 13,
             "F31J ASCII rows use native M653 six-pixel cells");
     }
+    {
+        uint8_t font[768] = {0};
+        const uint8_t unbroken[] = "ABCDEFGHI";
+        font['A'] = font['D'] = font['G'] = 0x10u;
+        memset(pixels, 7, sizeof(pixels));
+        check(csb_v1_f31j_inscription_raster(unbroken, sizeof(unbroken),
+            19, x, y, NULL, NULL, font, sizeof(font), pixels, 64u, 64, 64) &&
+            pixels[16 * 64 + 23] == 2 &&
+            pixels[36 * 64 + 23] == 2 &&
+            pixels[46 * 64 + 23] == 2,
+            "F31J F0646 splits unbroken ASCII at the last fitting glyph");
+    }
+    {
+        /* JAPANESE.C G2216, F0952 P31J game special JIS 7423
+         * (Shift-JIS EA A1). It does not use a system-ROM glyph. */
+        static const uint8_t pattern[32] = {
+            0x40,0x80,0x21,0xfc,0x0e,0x88,0x02,0x50,
+            0x41,0x60,0x2f,0x80,0x00,0xfc,0x01,0x40,
+            0xe0,0x40,0x2f,0xfe,0x20,0x40,0x24,0x44,
+            0x24,0x44,0x57,0xfc,0x88,0x00,0x07,0xfe
+        };
+        const uint8_t special[] = {0xea, 0xa1, 0};
+        int matches = 1;
+        memset(pixels, 7, sizeof(pixels));
+        if (!csb_v1_f31j_inscription_raster(special, sizeof(special), 94,
+                x, y, NULL, NULL, NULL, 0u, pixels, 64u, 64, 64)) matches = 0;
+        for (int row = 0; row < 17 && matches; ++row)
+            for (int col = 0; col < 17; ++col) {
+                int ink = row < 16 && col < 16 &&
+                    (pattern[row * 2 + col / 8] & (0x80u >> (col & 7)));
+                int shadow = row > 0 && col > 0 &&
+                    (pattern[(row - 1) * 2 + (col - 1) / 8] &
+                     (0x80u >> ((col - 1) & 7)));
+                int expected = ink ? 2 : (shadow ? 15 : 7);
+                if (pixels[(5 + row) * 64 + 24 + col] != expected) matches = 0;
+            }
+        check(matches, "F31J F0952 uses the game-owned 7423 glyph");
+    }
     memset(pixels, 7, sizeof(pixels));
     x[0] = 0; y[0] = 0;
     check(csb_v1_f31j_inscription_raster(text, sizeof(text), 94, x, y,
@@ -158,8 +197,89 @@ static void test_f31j_egb_inscription(void)
         "F31J raster clips glyphs at viewport edge");
 }
 
+static void test_f31_front_pile_zones(void)
+{
+    /* C004 and C738..C741 from the F31 C696 layout graph. */
+    unsigned char layout[48] = {0};
+    put16(layout, 0xfc0d); put16(layout + 2, 2);
+    put16(layout + 4, 4); put16(layout + 6, 4);
+    put16(layout + 8, 738); put16(layout + 10, 741);
+    put16(layout + 12, 1); put16(layout + 14, 3);
+    put16(layout + 20, 9); put16(layout + 22, 4);
+    put16(layout + 24, 88); put16(layout + 26, 21);
+    put16(layout + 36, 3); put16(layout + 38, 738);
+    put16(layout + 40, 111); put16(layout + 42, 135);
+    /* C741 needs one more record. */
+    {
+        unsigned char full[56] = {0};
+        memcpy(full, layout, sizeof(layout));
+        put16(full + 44, 4); put16(full + 46, 738);
+        put16(full + 48, 112); put16(full + 50, 135);
+        check(csb_v1_media720_f0638_f31_front_pile_contains(full, 52, 24, 115) == 1 &&
+              csb_v1_media720_f0638_f31_front_pile_contains(full, 52, 111, 135) == 1 &&
+              csb_v1_media720_f0638_f31_front_pile_contains(full, 52, 112, 115) == 1 &&
+              csb_v1_media720_f0638_f31_front_pile_contains(full, 52, 199, 135) == 1 &&
+              csb_v1_media720_f0638_f31_front_pile_contains(full, 52, 23, 115) == 0 &&
+              csb_v1_media720_f0638_f31_front_pile_contains(full, 52, 200, 135) == 0 &&
+              csb_v1_media720_f0638_f31_front_pile_contains(full, 52, 112, 114) == 0,
+              "F31 F0638 front pile zones use inclusive C740/C741 edges");
+        put16(full + 46, 4);
+        check(csb_v1_media720_f0638_f31_front_pile_contains(full, 52, 112, 115) == -1,
+              "F31 F0638 rejects invalid pile parent");
+    }
+}
+
+static void test_f31_fountain_receipt(void)
+{
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_FmtownsFountainReceipt receipt;
+    unsigned char raw[128];
+    int owner, other, set = dm1_v1_wall_ornament_coord_set_index_pc34(35);
+    int variant;
+    for (variant = 0; variant < 2; ++variant) {
+        make_wall_text_fixture(&runtime, &dungeon, raw, 2);
+        runtime.variant_id = variant ? CSB_V1_VARIANT_FMTOWNS_JA :
+                                       CSB_V1_VARIANT_FMTOWNS_EN;
+        runtime.party_x = 0;
+        runtime.party_y = 2;
+        dungeon.thing_data_bases[3] = 72;
+        dungeon.thing_type_counts[3] = 1;
+        dungeon.map_wall_ornament_count[0] = 1;
+        raw[9] = 35; /* F0173 maps local 1 to global fountain 35. */
+        put16(raw + 66, (2u << 14) | (3u << 10));
+        put16(raw + 72, 0xfffe); put16(raw + 76, 0x1000);
+        memset(&receipt, 0, sizeof(receipt));
+        csb_v1_fmtowns_fountain_receipt_capture(&receipt, &owner, &runtime,
+            set, 14, 61, 54, 136, 81, 37);
+        check(receipt.valid &&
+              csb_v1_fmtowns_fountain_receipt_contains(&receipt, &owner, &runtime, 81, 37) &&
+              csb_v1_fmtowns_fountain_receipt_contains(&receipt, &owner, &runtime, 141, 90) &&
+              !csb_v1_fmtowns_fountain_receipt_contains(&receipt, &owner, &runtime, 142, 90) &&
+              !csb_v1_fmtowns_fountain_receipt_contains(&receipt, &other, &runtime, 81, 37),
+              "F31 F0377 C05 binds the drawn front fountain and exact edges");
+        runtime.party_dir = 1;
+        check(!csb_v1_fmtowns_fountain_receipt_contains(&receipt, &owner, &runtime, 81, 37),
+              "F31 F0377 rejects a stale camera pose");
+        runtime.party_dir = 0;
+        raw[9] = 4;
+        csb_v1_fmtowns_fountain_receipt_capture(&receipt, &owner, &runtime,
+            set, 14, 61, 54, 136, 81, 37);
+        check(!receipt.valid, "F31 F0377 rejects a different sensor ornament");
+        raw[9] = 35;
+        csb_v1_fmtowns_fountain_receipt_capture(&receipt, &owner, &runtime,
+            set + 1, 14, 61, 54, 136, 81, 37);
+        check(!receipt.valid, "F31 F0377 rejects a mismatched coordinate set");
+        csb_v1_fmtowns_fountain_receipt_capture(&receipt, &owner, &runtime,
+            set, 13, 61, 54, 136, 81, 37);
+        check(!receipt.valid, "F31 F0377 ignores side-wall geometry");
+    }
+}
+
 int main(void)
 {
+    test_f31_front_pile_zones();
+    test_f31_fountain_receipt();
     test_f31j_egb_inscription();
     {
         /* Three C696 text anchors, including the historical C551/C552 order. */

@@ -182,9 +182,10 @@ static void bonus_replacement(void)
           "public C201 path publishes a fully initialized fresh source world");
     CSB_V1_DungeonData *live = profile->dungeon_handle;
     CHECK(live && csb_v1_dungeon_get_current() == live &&
-          live->square_first_thing_count == 302 && live->raw_size == 698 &&
+          live->square_first_thing_count == 302 && live->raw_size == 698 + 3340 &&
+          live->new_game_sft_reserved == 2 && live->thing_type_counts[15] == 50 &&
           get16(live->raw_data, 10) == 302,
-          "bonus replacement gets exactly one fresh 300-row reserve");
+          "bonus replacement gets one fresh SFT and Thing reserve");
     CHECK(memcmp(&profile->party_state, &party_before, sizeof(party_before)) == 0 &&
           profile->champion_count == 1 &&
           strcmp(profile->dungeon_package_md5, md5) == 0 &&
@@ -209,6 +210,56 @@ cleanup:
     if (old) { csb_v1_dungeon_free(old); free(old); }
     (void)remove(path);
     (void)TEST_RMDIR(root);
+}
+
+/* Source F0434 adds the exact G0236 counts to fresh banks. The packed
+ * header, old Thing handles, map bytes, and saved-image parse agree. */
+static void test_new_game_thing_pools(void)
+{
+    static const int extra[16] = {0,0,0,0,75,100,120,0,5,0,140,0,0,0,60,50};
+    static const int sizes[16] = {4,6,4,8,16,4,4,4,4,8,4,0,0,0,8,4};
+    unsigned char raw[98];
+    CSB_V1_DungeonData d, saved, reload;
+    int old_base[16], old_count[16], map_base, i;
+    fixture(raw);
+    memset(&d, 0, sizeof(d)); memset(&reload, 0, sizeof(reload));
+    CHECK(csb_v1_dungeon_load_source_bytes(&d, raw, sizeof(raw)) == 0,
+          "parse fresh pool fixture");
+    if (!d.raw_data) return;
+    CHECK(csb_v1_dungeon_initialize_new_game_sft_pc34(&d) == 0,
+          "reserve SFT before Things");
+    memcpy(old_base, d.thing_data_bases, sizeof(old_base));
+    memcpy(old_count, d.thing_type_counts, sizeof(old_count));
+    map_base = d.raw_map_data_base;
+    CHECK(csb_v1_dungeon_initialize_new_game_things_pc34(&d) == 0 &&
+          d.new_game_sft_reserved == 2, "allocate source Thing pools");
+    for (i = 0; i < 16; ++i) {
+        int size = sizes[i];
+        CHECK(d.thing_type_counts[i] == old_count[i] + extra[i] &&
+              get16(d.raw_data, 12 + i * 2) == d.thing_type_counts[i],
+              "source count is published in RAM header");
+        if (old_count[i])
+            CHECK(memcmp(d.raw_data + d.thing_data_bases[i],
+                         raw + old_base[i] - 600, old_count[i] * size) == 0,
+                  "old Thing records retain their handles and bytes");
+        for (int j = old_count[i]; j < d.thing_type_counts[i]; ++j)
+            CHECK(get16(d.raw_data, d.thing_data_bases[i] + j * size) == 0xffff,
+                  "additional Thing is free");
+    }
+    CHECK(d.raw_map_data_base == map_base + 3340 &&
+          memcmp(d.raw_data + d.raw_map_data_base, raw + 86, 12) == 0,
+          "map suffix is unchanged after source pool expansion");
+    saved = d;
+    CHECK(csb_v1_dungeon_initialize_new_game_things_pc34(&d) == 0 &&
+          memcmp(&saved, &d, sizeof(d)) == 0, "fresh pool expansion is idempotent");
+    CHECK(csb_v1_dungeon_f0166_get_unused_thing_pc34(&d, 15, NULL, NULL) == 0x3c00,
+          "fresh C15 allocation works without a disk C15");
+    CHECK(csb_v1_dungeon_load_source_bytes(&reload, d.raw_data, d.raw_size) == 0 &&
+          reload.thing_type_counts[15] == 50 && reload.raw_size == d.raw_size &&
+          memcmp(reload.raw_data, d.raw_data, (size_t)d.raw_size) == 0,
+          "saved expanded pools parse without a second allocation");
+    csb_v1_dungeon_free(&reload);
+    csb_v1_dungeon_free(&d);
 }
 
 int main(void)
@@ -293,6 +344,7 @@ int main(void)
     csb_v1_dungeon_free(&d);
     CHECK(initialize(NULL) < 0, "reject null dungeon");
     bonus_replacement();
+    test_new_game_thing_pools();
     printf("CSB newgame reserve: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

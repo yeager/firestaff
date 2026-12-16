@@ -559,7 +559,7 @@ int csb_v1_dungeon_initialize_new_game_sft_pc34(CSB_V1_DungeonData *d)
     int i;
 
     if (!d || !d->raw_data || d->square_bytes != 1 ||
-        d->new_game_sft_reserved < 0 || d->new_game_sft_reserved > 1)
+        d->new_game_sft_reserved < 0 || d->new_game_sft_reserved > 2)
         return -1;
     if (d->new_game_sft_reserved) return 0;
     /* The original-source branch creates no DSA table. Its uint16_t
@@ -634,6 +634,90 @@ int csb_v1_dungeon_initialize_new_game_sft_pc34(CSB_V1_DungeonData *d)
     for (i = 0; i < next.level_count; ++i)
         next.level_offsets[i] += RESERVE_BYTES;
     next.new_game_sft_reserved = 1;
+    free(d->raw_data);
+    *d = next;
+    return 0;
+}
+
+/* LOADSAVE.C F0434:2042-2072 expands each Thing pool only for NewGame.
+ * G0236 is the source Graphic559 AdditionalThingCounts table. The same
+ * 16 bytes occur in the original F31 CHTWE.EXP at 0x28164 and ST G20E
+ * DUNGEON.MASTER at 0xa993. Records are appended within each type's
+ * contiguous bank, while all original record indices remain unchanged.
+ * The packed RAM image carries the expanded header and records, so a
+ * native save writes the same pool sizes and can resume without expansion. */
+int csb_v1_dungeon_initialize_new_game_things_pc34(CSB_V1_DungeonData *d)
+{
+    static const unsigned char extra[CSB_THING_TYPE_COUNT] = {
+        0, 0, 0, 0, 75, 100, 120, 0, 5, 0, 140, 0, 0, 0, 60, 50
+    };
+    CSB_V1_DungeonData next;
+    uint8_t *expanded;
+    int i, old_pos, new_pos, extra_bytes = 0;
+    if (!d || !d->raw_data || d->square_bytes != 1 ||
+        d->new_game_sft_reserved < 1 || d->new_game_sft_reserved > 2)
+        return -1;
+    if (d->new_game_sft_reserved == 2) return 0;
+    if (d->raw_size < CSB_DUNGEON_HEADER_SIZE ||
+        d->raw_size > 16 * 1024 * 1024 ||
+        d->thing_data_bases[0] < CSB_DUNGEON_HEADER_SIZE ||
+        d->thing_data_bases[0] > d->raw_map_data_base ||
+        d->raw_map_data_base >= d->raw_size) return -2;
+    old_pos = d->thing_data_bases[0];
+    for (i = 0; i < CSB_THING_TYPE_COUNT; ++i) {
+        int count = d->thing_type_counts[i];
+        int size = csb_thing_data_record_byte_count(i);
+        int limit = i == 15 ? 768 : 1024;
+        int target;
+        if (count < 0 || count > limit || d->thing_data_bases[i] != old_pos ||
+            rd16(d->raw_data + 12 + i * 2) != count ||
+            (size == 0 && count != 0) ||
+            (size && count > (d->raw_map_data_base - old_pos) / size))
+            return -2;
+        target = count + extra[i];
+        if (target > limit) target = limit;
+        extra_bytes += (target - count) * size;
+        old_pos += count * size;
+    }
+    if (old_pos != d->raw_map_data_base ||
+        extra_bytes > 16 * 1024 * 1024 - d->raw_size) return -2;
+    for (i = 0; i < d->level_count; ++i) {
+        int bytes = d->level_widths[i] * d->level_heights[i];
+        if (bytes <= 0 || d->level_offsets[i] < d->raw_map_data_base ||
+            d->level_offsets[i] > d->raw_size - bytes) return -2;
+    }
+    expanded = (uint8_t *)malloc((size_t)d->raw_size + (size_t)extra_bytes);
+    if (!expanded) return -3;
+    next = *d;
+    old_pos = new_pos = d->thing_data_bases[0];
+    memcpy(expanded, d->raw_data, (size_t)old_pos);
+    for (i = 0; i < CSB_THING_TYPE_COUNT; ++i) {
+        int count = d->thing_type_counts[i];
+        int size = csb_thing_data_record_byte_count(i);
+        int limit = i == 15 ? 768 : 1024;
+        int target = count + extra[i];
+        if (target > limit) target = limit;
+        next.thing_data_bases[i] = new_pos;
+        next.thing_type_counts[i] = target;
+        expanded[12 + i * 2] = (uint8_t)target;
+        expanded[13 + i * 2] = (uint8_t)(target >> 8);
+        if (count * size) memcpy(expanded + new_pos, d->raw_data + old_pos,
+                                 (size_t)(count * size));
+        for (int j = count; j < target; ++j) {
+            uint8_t *record = expanded + new_pos + j * size;
+            memset(record, 0, (size_t)size);
+            record[0] = record[1] = 0xff; /* Generic.Next = C0xFFFF_THING_NONE */
+        }
+        old_pos += count * size;
+        new_pos += target * size;
+    }
+    memcpy(expanded + new_pos, d->raw_data + old_pos,
+           (size_t)(d->raw_size - old_pos));
+    next.raw_data = expanded;
+    next.raw_size += extra_bytes;
+    next.raw_map_data_base += extra_bytes;
+    for (i = 0; i < next.level_count; ++i) next.level_offsets[i] += extra_bytes;
+    next.new_game_sft_reserved = 2;
     free(d->raw_data);
     *d = next;
     return 0;

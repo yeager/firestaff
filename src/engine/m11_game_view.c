@@ -1609,19 +1609,46 @@ static int m11_csb_amiga_wall_ornament_palette(
         view_wall_index, palette_map);
 }
 
+/* F0107 copies the actual F0635 destination to C05 after drawing the
+ * front ornament. Keep the receipt on the candidate page until F0128
+ * succeeds, so a failed redraw cannot make an invisible fountain clickable. */
+typedef struct M11_CsbFmtownsOrnamentContext {
+    const M11_GameViewState *state;
+    CSB_V1_FmtownsFountainReceipt fountain;
+} M11_CsbFmtownsOrnamentContext;
+
+static CSB_V1_FmtownsFountainReceipt s_m11_csb_fmtowns_fountain;
+
 static int m11_csb_fmtowns_wall_ornament_geometry(
     void *user_data, int coordinate_set, int view_wall_index,
     int source_width, int source_height, int max_height,
     int *out_source_x, int *out_source_y,
     int *out_scale_x32, int *out_scale_y32, int *out_x, int *out_y)
 {
-    const M11_GameViewState *state = (const M11_GameViewState *)user_data;
+    M11_CsbFmtownsOrnamentContext *context =
+        (M11_CsbFmtownsOrnamentContext *)user_data;
+    const M11_GameViewState *state = context ? context->state : NULL;
     const CSB_V1_BootProfile *profile = state
         ? (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
-    return profile && csb_v1_fmtowns_media720_wall_ornament_geometry(
+    if (!profile || !csb_v1_fmtowns_media720_wall_ornament_geometry(
         profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
         coordinate_set, view_wall_index, source_width, source_height, max_height,
-        out_source_x, out_source_y, out_scale_x32, out_scale_y32, out_x, out_y);
+        out_source_x, out_source_y, out_scale_x32, out_scale_y32, out_x, out_y))
+        return 0;
+    /* F0107 writes C05 only after the native bitmap and geometry have
+     * been resolved. Publish this candidate receipt only on frame success. */
+    csb_v1_fmtowns_fountain_receipt_capture(
+        &context->fountain, state, &profile->runtime, coordinate_set,
+        view_wall_index, source_width, source_height, max_height, *out_x, *out_y);
+    return 1;
+}
+
+static int m11_csb_fmtowns_fountain_contains(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    int x, int y)
+{
+    return profile && csb_v1_fmtowns_fountain_receipt_contains(
+        &s_m11_csb_fmtowns_fountain, state, &profile->runtime, x, y);
 }
 
 static int m11_csb_f31j_inscription_glyph(
@@ -9487,6 +9514,7 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
                                         int framebufferWidth,
                                         int framebufferHeight)
 {
+    M11_CsbFmtownsOrnamentContext ornament_context;
     CSB_V1_ViewportRuntimeDrawerBinding drawer_binding;
     CSB_V1_ViewportRuntimeDrawCounts draw_counts;
     CSB_V1_FirstLiveDungeonFrameReceipt_PC34 live_receipt;
@@ -9497,6 +9525,9 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
     int viewport_x;
     int viewport_y;
 
+    memset(&s_m11_csb_fmtowns_fountain, 0, sizeof(s_m11_csb_fmtowns_fountain));
+    memset(&ornament_context, 0, sizeof(ornament_context));
+    ornament_context.state = state;
     if (!state || !state->csbBootProfile || !framebuffer) {
         return 0;
     }
@@ -9607,7 +9638,7 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
         drawer_binding.floor_ornament_geometry_user_data = state;
         drawer_binding.wall_ornament_geometry_callback =
             m11_csb_fmtowns_wall_ornament_geometry;
-        drawer_binding.wall_ornament_geometry_user_data = state;
+        drawer_binding.wall_ornament_geometry_user_data = &ornament_context;
         /* MEDIA720 F31 uses the same G0198/G0199 palette maps as Amiga. */
         drawer_binding.wall_ornament_palette_callback =
             m11_csb_amiga_wall_ornament_palette;
@@ -9655,6 +9686,7 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
      * stays transactional: an absent artpack or an unsupported command keeps
      * the verified source frame, while admitted modern pixels reach the host
      * only as part of the same completed frame. */
+    s_m11_csb_fmtowns_fountain = ornament_context.fountain;
     memcpy(framebuffer, candidate_page, framebuffer_bytes);
     free(candidate_page);
     state->csbState.runtime_viewport_source_session_ready = 1;
@@ -40052,6 +40084,11 @@ M11_GameInputResult M11_GameView_AdvanceDm1Pc34EndgameClockMs(
     const uint64_t threshold = 1000u;
     uint64_t added, edges;
     M11_GameInputResult result = M11_GAME_INPUT_IGNORED;
+    /* CSB owns F0446 without entering DM1's source world. */
+    if (state && state->active && !M11_GameView_IsPaused(state) &&
+        state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->dm1Pc34F0446Phase > 0)
+        return m11_advance_native_f0446_pc34(state, elapsedMs);
     if (!state || !state->active || M11_GameView_IsPaused(state) ||
         (!state->gameWon&&!m11_dm1_loss_owner(state)) || strcmp(state->sourceId, "dm1") != 0 ||
         (!state->vblankTiming.pc34PitInputWait&&!m11_dm1_loss_owner(state))) return result;
@@ -40911,6 +40948,8 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
  * terminal native failure instead of translating a child FALSE to REDRAW. */
 M11_GameInputResult M11_GameView_AdvanceIdleTick(M11_GameViewState* state)
 {
+    if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->dm1Pc34F0446Phase) return M11_GAME_INPUT_IGNORED;
     M11_GameInputResult result;
     if (M11_GameView_UsesDm1SourceCommandQueue(state)
         ?m11_source_queue_boundary_unavailable(state):m11_native_input_blocked(state))
@@ -55300,12 +55339,17 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
     /* F0377 checks front-wall fountain before the throw lane. For an
      * occupied hand, the source's two front-floor drop boxes take precedence.
      * The fountain flag and C05 rectangle belong to the same F0107 frame. */
-    if (atariSt && state == s_m11_csb_atari_click_owner &&
-        s_m11_csb_atari_facing_fountain &&
-        m11_csb_atari_c05_contains(localX, localY) &&
+    if (((atariSt && state == s_m11_csb_atari_click_owner &&
+          s_m11_csb_atari_facing_fountain &&
+          m11_csb_atari_c05_contains(localX, localY)) ||
+         (m11_csb_is_fmtowns_profile(profile) &&
+          m11_csb_fmtowns_fountain_contains(state, profile, localX, localY))) &&
         !(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE &&
-          localY + 33 >= 148 && localY + 33 <= 168 &&
-          localX >= 24 && localX <= 199)) {
+          (atariSt ? (localY + 33 >= 148 && localY + 33 <= 168 &&
+                      localX >= 24 && localX <= 199)
+                   : csb_v1_media720_f0638_f31_front_pile_contains(
+                         profile->fmtowns_layout696_bytes,
+                         profile->fmtowns_layout696_size, localX, localY) != 0))) {
         CSB_V1_BootProfile *boot = (CSB_V1_BootProfile *)state->csbBootProfile;
         unsigned short hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
         int changed = csb_v1_runtime_use_facing_fountain_pc34(&boot->runtime);
@@ -71060,16 +71104,26 @@ static void m11_apply_fuse_final_endgame_params_f0446(
 /* I34 ENDGAME.C F0445:749-758: reset input-wait counters, process
  * due timeline events, then yield to the real F0128 renderer. Sound is
  * flushed only after that draw; PIT completion alone cannot advance it. */
+/* F0445 has a different timing owner on CSB's Amiga/F31 sources.
+ * F0261 precedes the real draw; F0065 and G0313 follow that draw. */
 static void m11_begin_native_f0445_pc34(M11_GameViewState* state) {
     DM1RuntimeContext_Compat context;
     struct TickResult_Compat result;
     state->vblankTiming.vblankCount = 0;
     state->vblankTiming.stopWaitingForInput = 0;
-    memset(&result, 0, sizeof(result));
-    m11_source_runtime_context(state, &context);
-    (void)F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
-        &state->world, &result, &context);
-    m11_process_emissions_only(state, &result);
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+        CSB_V1_BootProfile *p = (CSB_V1_BootProfile *)state->csbBootProfile;
+        if (!p || !csb_v1_runtime_f0446_begin_frame_pc34(&p->runtime)) {
+            state->dm1Pc34F0446Phase = -1;
+            return;
+        }
+    } else {
+        memset(&result, 0, sizeof(result));
+        m11_source_runtime_context(state, &context);
+        (void)F0887_ORCH_DispatchTimelineEventsWithContext_Compat(
+            &state->world, &result, &context);
+        m11_process_emissions_only(state, &result);
+    }
     state->dm1Pc34F0446Phase = 1;
 }
 
@@ -71095,13 +71149,39 @@ static int m11_begin_native_f0446_step_pc34(M11_GameViewState* state) {
     if (!DM1_Endgame_BuildFuseMutationPlan(&plan) ||
         state->dm1Pc34F0446Step < 0 || state->dm1Pc34F0446Step >= plan.stepCount)
         return 0;
+    step = &plan.steps[state->dm1Pc34F0446Step];
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+        CSB_V1_BootProfile *p = (CSB_V1_BootProfile *)state->csbBootProfile;
+        CSB_V1_F0446PreparationPc34 prep;
+        if (!p) return 0;
+        if (state->dm1Pc34F0446Step == 1) {
+            if (!csb_v1_runtime_f0446_prepare_pc34(&p->runtime, &prep) ||
+                !csb_v1_runtime_f0446_apply_group_pc34(&p->runtime)) return 0;
+            /* The source retains this Thing handle even if the group moves. */
+            state->dm1Pc34F0446Map = prep.chaos_thing;
+        }
+        if (step->spawnFireball && !csb_v1_runtime_f0446_burst_pc34(&p->runtime,
+                C000_EXPLOSION_FIREBALL, step->attackValue, x, y)) return 0;
+        if (step->spawnHarmNonMaterial && !csb_v1_runtime_f0446_burst_pc34(&p->runtime,
+                C003_EXPLOSION_HARM_NON_MATERIAL, step->attackValue, x, y)) return 0;
+        if (step->requestBuzz) {
+            if (!csb_v1_runtime_f0446_buzz_pc34(&p->runtime, x, y)) return 0;
+            ++state->endgameBuzzRequestCount;
+            if (step->replayType == DM1_ENDGAME_F0445_EVENT_CHAOS_ORDER_SWITCH)
+                ++state->endgameChaosOrderSwitchCount;
+        }
+        if (step->setCreatureType && !csb_v1_runtime_f0446_type_pc34(&p->runtime,
+                (uint16_t)state->dm1Pc34F0446Map, step->creatureType)) return 0;
+        if (step->hideFluxcages) state->endgameDoNotDrawFluxcages = 1;
+        if (step->deleteOtherGroups &&
+            !csb_v1_runtime_f0446_cleanup_pc34(&p->runtime, x, y)) return 0;
+    } else {
     /* ENDGAME.C:819 first draws before locating/preparing Chaos and
      * removing cages. Setup belongs between the first two F0445 calls. */
     if (state->dm1Pc34F0446Step == 1 &&
         (!m11_prepare_native_chaos_f0446(state, map, x, y) ||
          !dm1_v1_f0446_remove_cages_pc34(&state->world, map,
             state->world.party.mapX, state->world.party.mapY, x, y))) return 0;
-    step = &plan.steps[state->dm1Pc34F0446Step];
     if (step->spawnFireball &&
         !m11_native_f0446_burst_pc34(state, C000_EXPLOSION_FIREBALL, step->attackValue)) return 0;
     if (step->spawnHarmNonMaterial &&
@@ -71123,6 +71203,7 @@ static int m11_begin_native_f0446_step_pc34(M11_GameViewState* state) {
     if (step->hideFluxcages) state->endgameDoNotDrawFluxcages = 1;
     if (step->deleteOtherGroups && !m11_delete_other_groups_for_endgame_f0446(
             state, map, x, y)) return 0;
+    }
     state->endgameFuseSequenceCurrentReplayType = step->replayType;
     state->endgameFuseSequenceCurrentReplayAttack = step->attackValue;
     state->endgameFuseSequenceCurrentReplayCreatureType = step->creatureType;
@@ -71137,6 +71218,33 @@ static M11_GameInputResult m11_advance_native_f0446_pc34(
     M11_GameViewState* state, uint32_t elapsedMs) {
     if (state->dm1Pc34F0446Phase != 1 && state->dm1Pc34F0446Phase != 2)
         return M11_GAME_INPUT_IGNORED;
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+        CSB_V1_BootProfile *p = (CSB_V1_BootProfile *)state->csbBootProfile;
+        (void)elapsedMs;
+        /* Amiga/F31 F0445 has no PC34 PIT wait. Require the actual F0128
+         * draw before flushing sound and advancing G0313. */
+        if (!p || state->dm1Pc34F0446Phase == 1) return M11_GAME_INPUT_REDRAW;
+        if (!csb_v1_runtime_f0446_end_frame_pc34(&p->runtime)) {
+            state->dm1Pc34F0446Phase = -1;
+            return M11_GAME_INPUT_IGNORED;
+        }
+        m11_sync_csb_state_from_boot_profile(state, p);
+        ++state->endgameFuseSequenceTotalUpdateTicks;
+        --state->endgameFuseSequenceFrameReplayRemainingTicks;
+        ++state->dm1Pc34F0446Step;
+        if (!state->endgameFuseSequenceFrameReplayRemainingTicks) {
+            state->dm1Pc34F0446Phase = 0;
+            p->runtime.victory = 1;
+            p->runtime.state = CSB_STATE_VICTORY;
+            state->gameWon = 1;
+            state->gameWonTick = p->runtime.game_time;
+            if (m11_csb_is_amiga_profile(p)) (void)m11_csb_activate_amiga_ending(state);
+            else (void)m11_csb_activate_fmtowns_ending(state);
+        } else if (!m11_begin_native_f0446_step_pc34(state)) {
+            state->dm1Pc34F0446Phase = -1;
+        }
+        return M11_GAME_INPUT_REDRAW;
+    }
     /* The main loop excludes its ordinary Update while this owner is live.
      * Preserve the shared 55-ms PIT remainder across every F0445 reset.
      * Even a large elapsed slice cannot cross an unacknowledged F0128 draw. */
@@ -71167,6 +71275,45 @@ static M11_GameInputResult m11_advance_native_f0446_pc34(
         state->dm1Pc34F0446Phase = -1;
     }
     return M11_GAME_INPUT_REDRAW;
+}
+
+static int m11_start_csb_f0446_pc34(M11_GameViewState *state, int champion)
+{
+    CSB_V1_BootProfile *p = (CSB_V1_BootProfile *)state->csbBootProfile;
+    CSB_V1_F0446PreparationPc34 prep;
+    DM1EndgameFuseMutationPlan plan;
+    if (!p || (!m11_csb_is_amiga_profile(p) && !m11_csb_is_fmtowns_profile(p)) ||
+        !DM1_Endgame_BuildFuseMutationPlan(&plan) ||
+        !csb_v1_runtime_f0446_prepare_pc34(&p->runtime, &prep) ||
+        !csb_v1_runtime_f0446_begin_fuse_pc34(&p->runtime, champion)) return 0;
+    if (state->inventoryPanelActive) (void)M11_GameView_ToggleInventoryPanel(state);
+    state->v1MovementArrowVisualMask = state->v1MovementArrowVisualTicks = 0;
+    p->runtime.party_state.MagicalLightAmount = 200;
+    (void)csb_v1_boot_runtime_set_dungeon_view_palette_index_pc34(
+        p, m11_compute_dungeon_palette_index(state));
+    p->runtime.party_state.ShieldDefense = 100;
+    p->runtime.party_state.SpellShieldDefense = 100;
+    p->runtime.party_state.FireShieldDefense = 100;
+    m11_sync_csb_state_from_boot_profile(state, p);
+    state->dm1Pc34F0446X = prep.chaos_x;
+    state->dm1Pc34F0446Y = prep.chaos_y;
+    state->dm1Pc34F0446Step = 0;
+    state->dm1Pc34F0445FrameValid = 0;
+    state->dm1Pc34F0445DrawCount = state->dm1Pc34F0445SoundFlushCount = 0;
+    state->endgameDoNotDrawFluxcages = 0;
+    state->endgameFuseSequenceReplayEventCount = plan.stepCount;
+    state->endgameFuseSequenceFrameReplayTicks = plan.stepCount;
+    state->endgameFuseSequenceFrameReplayRemainingTicks = plan.stepCount;
+    state->endgameFuseSequenceTotalUpdateTicks = 0;
+    state->endgameBuzzRequestCount = state->endgameChaosOrderSwitchCount = 0;
+    state->endgameFinalHandoffReady = 0;
+    for (int i = 0; i < plan.stepCount; ++i) {
+        state->endgameFuseSequenceReplayTypes[i] = plan.steps[i].replayType;
+        state->endgameFuseSequenceReplayAttacks[i] = plan.steps[i].attackValue;
+        state->endgameFuseSequenceReplayCreatureTypes[i] = plan.steps[i].creatureType;
+    }
+    return m11_begin_native_f0446_step_pc34(state) &&
+           state->dm1Pc34F0446Phase == 1;
 }
 
 static int m11_start_native_f0446_pc34(M11_GameViewState* state,
@@ -74579,8 +74726,9 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                 if (!profile) return 0;
                 m11_set_champion_direction_to_party_f0406(state, champ);
                 result = csb_v1_runtime_fuse_pc34(&profile->runtime, championIndex);
-                /* Lord Chaos movement and F0446 require native CSB ownership.
-                 * Never route those branches through the DM1 world. */
+                if (result == -2)
+                    return m11_start_csb_f0446_pc34(state, championIndex);
+                /* Unsupported F0267 movement must never use the DM1 world. */
                 if (result < 0) {
                     m11_log_event(state, M11_COLOR_LIGHT_RED,
                         "T%u: CSB FUSE LORD CHAOS ROUTE UNAVAILABLE",
@@ -92736,7 +92884,12 @@ void M11_GameView_Draw(M11_GameViewState* state,
         framebufferHeight >= 200 && state->dm1Pc34F0446Phase == 1) {
         ++state->dm1Pc34F0445DrawCount;
         /* F0445:753-754: F0065 follows the actual F0128 raster draw. */
-        if (m11_pc34_source_sound_flush(state, &state->world)) {
+        if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+            /* The native CSB sound owner flushes in end_frame after this
+             * draw, before G0313 advances on the next loop. */
+            ++state->dm1Pc34F0445SoundFlushCount;
+            state->dm1Pc34F0446Phase = 2;
+        } else if (m11_pc34_source_sound_flush(state, &state->world)) {
             ++state->dm1Pc34F0445SoundFlushCount;
             state->dm1Pc34F0446Phase = 2;
         } else state->dm1Pc34F0446Phase = -1;

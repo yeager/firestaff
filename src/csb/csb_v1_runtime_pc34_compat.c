@@ -3714,9 +3714,9 @@ static void csb_v1_runtime_f0338_decrease_torches(CSB_V1_RuntimeProfile *profile
     }
 }
 
-static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile,
-                             CSB_V1_SourcePanelHook_PC34 panel_hook,
-                             void *panel_context)
+/* F0261 is shared by the normal F0002 loop and F0445's endgame
+ * animation. The caller owns the subsequent game-time and time effects. */
+static void csb_v1_runtime_process_timeline_pc34(CSB_V1_RuntimeProfile *profile)
 {
     struct DM1_EventQueue_V1 queue_snapshot;
     struct DM1_EventQueue_V1 source_queue_snapshot;
@@ -3793,12 +3793,9 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile,
         (void)csb_v1_runtime_reheapify_live_csbwin_timer_queue(profile);
     }
 
-    /* GAMELOOP.C:101-108 calls F0292 after timeline processing and
-     * before F0320. The host may bind a source-owned inventory panel here. */
-    if (panel_hook) panel_hook(profile, panel_context);
-    /* GAMELOOP.C F0002 runs F0261 before F0065 and F0320.
-     * A C20 dispatched by this timeline pass must be audible in this
-     * same tick, together with previously queued prioritized sounds. */
+}
+static void csb_v1_runtime_flush_sound_pc34(CSB_V1_RuntimeProfile *profile)
+{
     if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
         profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
         profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
@@ -3812,6 +3809,16 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile,
     } else {
         (void)csb_v1_audio_runtime_flush_pending(&profile->audio_runtime);
     }
+}
+static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile,
+                             CSB_V1_SourcePanelHook_PC34 panel_hook,
+                             void *panel_context)
+{
+    csb_v1_runtime_process_timeline_pc34(profile);
+    /* GAMELOOP.C:101-108 calls F0292 after timeline processing and
+     * before F0320. The host may bind a source-owned inventory panel here. */
+    if (panel_hook) panel_hook(profile, panel_context);
+    csb_v1_runtime_flush_sound_pc34(profile);
     csb_v1_runtime_apply_pending_champion_damage(profile);
     /* GAMELOOP.C F0002: G0303 is tested immediately after F0320.
      * A final knockout exits before advancing G0313 or running time effects. */
@@ -28036,7 +28043,8 @@ static int csb_v1_runtime_replace_dungeon_handle(CSB_V1_RuntimeProfile *profile,
      * unloading the current world, so failure preserves its live owner. */
     if (csb_v1_dungeon_load_from_file(dungeon, path) != 0 ||
         dungeon->square_bytes != 1 ||
-        csb_v1_dungeon_initialize_new_game_sft_pc34(dungeon) != 0) {
+        csb_v1_dungeon_initialize_new_game_sft_pc34(dungeon) != 0 ||
+        csb_v1_dungeon_initialize_new_game_things_pc34(dungeon) != 0) {
         /* ReDMCSB DUNGEON.C F0148-F0151 consumes the byte-map layout after
          * DECOMPDU.C F0455. The older 16-bit fixture parser is test-only and
          * must never replace a live CSB dungeon. */
@@ -40648,4 +40656,258 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     }
     free(before); free(raw_before); free(preview);
     return 1;
+}
+
+
+/* ENDGAME.C F0446: after the first F0445 update, resolve the group in
+ * front of the party, set its health/cells/direction, then unlink C50
+ * fluxcages from the party square followed by the Chaos square. Prepare
+ * only the source-owned operands here. F0445 advances the timeline, so a
+ * receipt made before that update is not valid for applying the changes. */
+int csb_v1_runtime_f0446_prepare_pc34(
+    const CSB_V1_RuntimeProfile *profile, CSB_V1_F0446PreparationPc34 *out)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    CSB_V1_F0446PreparationPc34 plan;
+    const CSB_V1_DungeonData *d;
+    uint8_t seen[16384 / 8] = {0};
+    int square, dir, pass, total = 0;
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (!profile || !(d = profile->dungeon_handle) || d->square_bytes != 1 ||
+        profile->current_level < 0 || profile->current_level >= d->level_count)
+        return 0;
+    memset(&plan, 0, sizeof(plan));
+    dir = profile->party_dir & 3;
+    plan.level = profile->current_level;
+    plan.party_x = profile->party_x; plan.party_y = profile->party_y;
+    plan.chaos_x = plan.party_x + dx[dir];
+    plan.chaos_y = plan.party_y + dy[dir];
+    for (pass = 0; pass < 2; ++pass) {
+        int x = pass ? plan.chaos_x : plan.party_x;
+        int y = pass ? plan.chaos_y : plan.party_y;
+        int thing, found_group = 0;
+        square = csb_v1_dungeon_get_raw_square(d, plan.level, x, y);
+        if (square < 0) return 0;
+        if (!(square & 0x10)) continue;
+        thing = csb_v1_dungeon_get_first_thing(d, plan.level, x, y);
+        if (thing < 0) return 0;
+        while (thing != THING_ENDOFLIST) {
+            const uint8_t *record;
+            unsigned key;
+            int type, size;
+            if (thing < 0 || thing == THING_NONE) return 0;
+            key = (unsigned)thing & 0x3fffu;
+            if (seen[key >> 3] & (1u << (key & 7))) return 0;
+            seen[key >> 3] |= (uint8_t)(1u << (key & 7));
+            record = csb_v1_dungeon_get_thing_record(
+                d, (uint16_t)thing, &type, NULL, &size);
+            if (!record || size < 2) return 0;
+            if (pass && type == THING_TYPE_GROUP && !found_group) {
+                found_group = 1; /* F0175 returns the first C04. */
+                if (size < 16 || record[4] != 23) return 0;
+                plan.chaos_thing = (uint16_t)thing;
+            }
+            if (type == THING_TYPE_EXPLOSION && size >= 4 &&
+                (csb_v1_runtime_read_u16(record + 2) & 127u) == 50u) {
+                if (total >= CSB_V1_F0446_MAX_FLUXCAGES) return 0;
+                plan.fluxcages[total++] = (uint16_t)thing;
+                if (pass) ++plan.chaos_cage_count;
+                else ++plan.party_cage_count;
+            }
+            thing = (int)csb_v1_runtime_read_u16(record);
+        }
+    }
+    if (!plan.chaos_thing) return 0;
+    /* F0146/F0148 assign the active-group Cells/Directions directly.
+     * ENDGAME.C passes M018_OPPOSITE, a value in the range 0..3. */
+    plan.chaos_health = 10000;
+    plan.chaos_cells = 0xff;
+    plan.chaos_directions = (uint8_t)((dir + 2) & 3);
+    plan.magical_light = 200;
+    plan.shield = plan.spell_shield = plan.fire_shield = 100;
+    *out = plan;
+    return 1;
+}
+
+
+/* ENDGAME.C F0446 after the first F0445. F0146/F0148 write the active
+ * group's cells and directions on the party map. F0164 then removes each
+ * C50 from the party square and the Chaos square, retaining other Things.
+ * Keep the operation atomic if a native list or active group is missing. */
+int csb_v1_runtime_f0446_apply_group_pc34(CSB_V1_RuntimeProfile *profile)
+{
+    CSB_V1_F0446PreparationPc34 plan;
+    CSB_V1_F0190DeathTransactionPc34 transaction;
+    CSB_V1_RuntimeActiveGroupState *active;
+    CSB_V1_DungeonData *d;
+    uint8_t *group;
+    int type, size, i, count;
+    if (!profile || !(d = profile->dungeon_handle) ||
+        !csb_v1_runtime_f0446_prepare_pc34(profile, &plan)) return 0;
+    group = csb_v1_runtime_mutable_thing_record(d, plan.chaos_thing, &type, &size);
+    active = csb_v1_runtime_active_group_state_for_thing(profile, plan.chaos_thing);
+    if (!group || type != THING_TYPE_GROUP || size < 16 || !active ||
+        active->map_index != plan.level || active->map_x != plan.chaos_x ||
+        active->map_y != plan.chaos_y) return 0;
+    if (!csb_v1_runtime_begin_f0190_death_transaction(profile, d, &transaction))
+        return 0;
+    csb_v1_runtime_write_u16(group + 6, plan.chaos_health);
+    active->cells = plan.chaos_cells;
+    active->directions = plan.chaos_directions;
+    count = plan.party_cage_count + plan.chaos_cage_count;
+    for (i = 0; i < count; ++i) {
+        int party = i < plan.party_cage_count;
+        if (!csb_v1_runtime_unlink_fluxcage_pc34(d, plan.fluxcages[i], plan.level,
+                party ? plan.party_x : plan.chaos_x,
+                party ? plan.party_y : plan.chaos_y)) {
+            csb_v1_runtime_rollback_f0190_death_transaction(profile, d, &transaction);
+            csb_v1_runtime_end_f0190_death_transaction(&transaction);
+            return 0;
+        }
+    }
+    csb_v1_runtime_end_f0190_death_transaction(&transaction);
+    return 1;
+}
+
+
+/* F0446's initial F0225 explosion precedes ENDGAME.C. The probe above
+ * is deliberately non-mutating; only an admitted endgame may commit it.
+ * The failed escape search consumes one random start per uncaged square. */
+int csb_v1_runtime_f0446_begin_fuse_pc34(CSB_V1_RuntimeProfile *p, int champion)
+{
+    static const int dx[4] = {-1, 1, 0, 0}, dy[4] = {0, 0, -1, 1};
+    static const int fx[4] = {0, 1, 0, -1}, fy[4] = {-1, 0, 1, 0};
+    CSB_V1_F0446PreparationPc34 plan;
+    int x, y, cages = 0, i, slot;
+    struct ExplosionCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    if (!p || csb_v1_runtime_fuse_pc34(p, champion) != -2 ||
+        !csb_v1_runtime_f0446_prepare_pc34(p, &plan) ||
+        !csb_v1_runtime_active_group_state_for_thing(p, plan.chaos_thing)) return 0;
+    x = p->party_x + fx[p->party_dir & 3]; y = p->party_y + fy[p->party_dir & 3];
+    for (i = 0; i < 4; ++i) {
+        int sq = csb_v1_dungeon_get_raw_square(p->dungeon_handle, p->current_level,
+                                               x + dx[i], y + dy[i]);
+        int t = sq < 0 ? 0 : (sq >> 5) & 7;
+        if (t != 0 && t != 3 && csb_v1_runtime_square_contains_fluxcage(
+                p->dungeon_handle, p->current_level, x + dx[i], y + dy[i])) ++cages;
+    }
+    (void)csb_v1_runtime_f0406_face_party_pc34_compat(p, champion);
+    memset(&input, 0, sizeof(input)); memset(&first, 0, sizeof(first));
+    input.explosionType = C003_EXPLOSION_HARM_NON_MATERIAL; input.attack = 255;
+    input.mapIndex = p->current_level; input.mapX = x; input.mapY = y;
+    input.cell = EXPLOSION_CELL_CENTERED; input.centered = 1;
+    input.currentTick = (int)p->game_time;
+    input.ownerIndex = -1; input.creatorProjectileSlot = -1;
+    if (F0821_EXPLOSION_Create_Compat(&input, &p->explosions, &slot, &first)) {
+        csb_v1_runtime_request_f0213_creation_sound(p, &p->explosions.entries[slot]);
+        csb_v1_runtime_schedule_explosion_advance_event(p, &first);
+    }
+    for (i = cages; i < 4; ++i) (void)csb_v1_runtime_main_random_mask(p, 3);
+    return 1;
+}
+
+/* F0445 owns only F0261, F0128, F0065 and G0313. No ordinary
+ * F0002 needs, poison or acting-champion updates occur during the sequence. */
+int csb_v1_runtime_f0446_begin_frame_pc34(CSB_V1_RuntimeProfile *p)
+{
+    if (!p || p->game_over || p->victory) return 0;
+    csb_v1_runtime_process_timeline_pc34(p);
+    return 1;
+}
+
+int csb_v1_runtime_f0446_end_frame_pc34(CSB_V1_RuntimeProfile *p)
+{
+    if (!p || p->game_over || p->victory) return 0;
+    csb_v1_runtime_flush_sound_pc34(p);
+    ++p->game_time;
+    p->timeline_queue.gameTick = p->game_time;
+    return 1;
+}
+
+int csb_v1_runtime_f0446_burst_pc34(CSB_V1_RuntimeProfile *p,
+                                    int type, int attack, int x, int y)
+{
+    struct ExplosionCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    int slot;
+    if (!p || (type != C000_EXPLOSION_FIREBALL &&
+               type != C003_EXPLOSION_HARM_NON_MATERIAL) || attack < 0 || attack > 255)
+        return 0;
+    memset(&input, 0, sizeof(input)); memset(&first, 0, sizeof(first));
+    input.explosionType = type; input.attack = attack;
+    input.mapIndex = p->current_level; input.mapX = x; input.mapY = y;
+    input.cell = EXPLOSION_CELL_CENTERED; input.centered = 1;
+    input.currentTick = (int)p->game_time;
+    input.ownerIndex = -1; input.creatorProjectileSlot = -1;
+    /* F0213 may return no slot; F0446 still continues its next F0445. */
+    if (F0821_EXPLOSION_Create_Compat(&input, &p->explosions, &slot, &first)) {
+        csb_v1_runtime_request_f0213_creation_sound(p, &p->explosions.entries[slot]);
+        csb_v1_runtime_schedule_explosion_advance_event(p, &first);
+    }
+    return 1;
+}
+
+int csb_v1_runtime_f0446_type_pc34(CSB_V1_RuntimeProfile *p, uint16_t thing, int type)
+{
+    int kind, size;
+    uint8_t *g;
+    if (!p || !p->dungeon_handle || (type != 23 && type != 25 && type != 26)) return 0;
+    g = csb_v1_runtime_mutable_thing_record(p->dungeon_handle, thing, &kind, &size);
+    if (!g || kind != THING_TYPE_GROUP || size < 16) return 0;
+    g[4] = (uint8_t)type;
+    return 1;
+}
+
+int csb_v1_runtime_f0446_buzz_pc34(CSB_V1_RuntimeProfile *p, int x, int y)
+{
+    if (!p) return 0;
+    csb_v1_runtime_request_buzz_sound(p, x, y);
+    return 1;
+}
+
+/* F0189 clears each group's health, removes its square link, retires
+ * active state and group events. The Chaos square is explicitly excluded.
+ * The transaction protects the native square table and event ownership. */
+int csb_v1_runtime_f0446_cleanup_pc34(CSB_V1_RuntimeProfile *p, int cx, int cy)
+{
+    CSB_V1_DungeonData *d;
+    CSB_V1_F0190DeathTransactionPc34 tx;
+    int x, y, level;
+    if (!p || !(d = p->dungeon_handle) || csb_v1_dungeon_get_current() != d ||
+        (level = p->current_level) < 0 || level >= d->level_count ||
+        !csb_v1_runtime_begin_f0190_death_transaction(p, d, &tx)) return 0;
+    for (x = 0; x < d->level_widths[level]; ++x) {
+        for (y = 0; y < d->level_heights[level]; ++y) {
+            int thing, guard, kind, size;
+            uint8_t *g = NULL;
+            if (x == cx && y == cy) continue;
+            thing = csb_v1_dungeon_get_first_thing(d, level, x, y);
+            for (guard = 0; thing >= 0 && thing != THING_ENDOFLIST &&
+                 thing != THING_NONE && guard < 128; ++guard) {
+                g = csb_v1_runtime_mutable_thing_record(d, (uint16_t)thing, &kind, &size);
+                if (!g || size < 2) goto fail;
+                if (kind == THING_TYPE_GROUP) break;
+                thing = csb_v1_runtime_read_u16(g); g = NULL;
+            }
+            if (guard == 128) goto fail;
+            if (!g || thing == THING_ENDOFLIST || thing == THING_NONE) continue;
+            if (size < 16) goto fail;
+            memset(g + 6, 0, 8);
+            if (csb_dungeon_move_thing_between_levels_default((uint16_t)thing,
+                    level, x, y, level, -1, -1) != 0) goto fail;
+            csb_v1_runtime_process_group_creature_floor_sensors_at(p, d,
+                (uint16_t)thing, level, x, y, 0);
+            csb_v1_runtime_write_u16(g, 0xffffu);
+            csb_v1_runtime_clear_active_group_state(p, (uint16_t)thing, level, x, y);
+            csb_v1_runtime_delete_group_events_at_square(p, level, x, y);
+        }
+    }
+    csb_v1_runtime_end_f0190_death_transaction(&tx);
+    return 1;
+fail:
+    csb_v1_runtime_rollback_f0190_death_transaction(p, d, &tx);
+    csb_v1_runtime_end_f0190_death_transaction(&tx);
+    return 0;
 }

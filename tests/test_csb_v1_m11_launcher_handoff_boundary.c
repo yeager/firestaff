@@ -1030,6 +1030,119 @@ static void expect_amiga_native_heal_skill(M11_GameViewState *view)
 
 /* The native CSB dungeon must own F0225 even when the DM1 world has
  * no dungeon. Probe the actual F0407 boundary on an original map. */
+/* Use the loaded original dungeon as a reversible fixture. The source group
+ * and four C50 records are temporarily arranged around the party; nothing
+ * is written to the original media. Drive the production F0407, F0128 and
+ * F0445 owners through the complete native sequence. */
+static void expect_amiga_native_f0446_sequence(M11_GameViewState *view)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    CSB_V1_BootProfile *boot = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_RuntimeProfile *saved = NULL, *p;
+    CSB_V1_DungeonData *d, saved_d;
+    M11_GameViewState *v = NULL;
+    uint8_t *raw = NULL, *group_record = NULL;
+    uint8_t frame[320 * 200];
+    int level = -1, gx = 0, gy = 0, dir = 0, group = -1, caster, old_level, frames = 0;
+    int x, y, z, k;
+    if (!boot || !(d = boot->runtime.dungeon_handle)) {
+        expect_true(0, "F0446 original dungeon available"); return;
+    }
+    p = &boot->runtime;
+    caster = p->leader_index;
+    old_level = csb_v1_dungeon_get_current_level();
+    for (z = 0; z < d->level_count && group < 0; ++z) {
+        for (x = 1; x + 1 < d->level_widths[z] && group < 0; ++x) {
+            for (y = 1; y + 1 < d->level_heights[z] && group < 0; ++y) {
+                int t = csb_v1_dungeon_get_first_thing(d, z, x, y), kind, size;
+                int open = 1;
+                for (k = 0; k < 4; ++k) {
+                    int sq = csb_v1_dungeon_get_raw_square(d, z, x + dx[k], y + dy[k]);
+                    int ty = sq < 0 ? 0 : (sq >> 5) & 7;
+                    if (ty == 0 || ty == 3 || (sq & 0x10)) open = 0;
+                }
+                if (!open) continue;
+                for (k = 0; t >= 0 && t != 0xfffe && t != 0xffff && k < 128; ++k) {
+                    const uint8_t *r = csb_v1_dungeon_get_thing_record(d, (uint16_t)t, &kind, NULL, &size);
+                    if (!r || size < 2) break;
+                    if (kind == 4 && size >= 16) {
+                        group = t; level = z; gx = x; gy = y; break;
+                    }
+                    t = d->square_bytes == 1 && (p->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+                        p->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+                        p->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+                        p->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI)
+                        ? (r[0] << 8) | r[1] : r[0] | (r[1] << 8);
+                }
+            }
+        }
+    }
+    if (group < 0 || caster < 0 || caster >= p->party_state.ChampionCount ||
+        !(saved = malloc(sizeof(*saved))) || !(v = malloc(sizeof(*v))) ||
+        !(raw = malloc((size_t)d->raw_size))) {
+        expect_true(0, "F0446 original fixture has a group and four open neighbors");
+        free(saved); free(v); free(raw); return;
+    }
+    *saved = *p; *v = *view; saved_d = *d;
+    memcpy(raw, d->raw_data, (size_t)d->raw_size);
+    /* The real new-game F0434 pools must already be present. The private
+     * copy lets this test rearrange native Things without touching media. */
+    expect_true(d->new_game_sft_reserved == 2 && d->thing_type_counts[15] >= 50,
+                "F0446 original media has the source C15 reserve");
+    d->raw_data = raw;
+    csb_v1_dungeon_set_current_level(level);
+    p->current_level = level; p->party_dir = dir; p->party_x = gx - dx[dir];
+    p->party_y = gy - dy[dir];
+    v->world.party.mapIndex = level; v->world.party.mapX = p->party_x;
+    v->world.party.mapY = p->party_y; v->world.party.direction = dir;
+    memset(p->active_group_state, 0, sizeof(p->active_group_state));
+    p->active_group_state_count = 1;
+    p->active_group_state[0].valid = 1; p->active_group_state[0].group_thing = (uint16_t)group;
+    p->active_group_state[0].map_index = level;
+    p->active_group_state[0].map_x = gx; p->active_group_state[0].map_y = gy;
+    {
+        int kind, size;
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(d, (uint16_t)group, &kind, NULL, &size);
+        group_record = (uint8_t *)r;
+        if (group_record && kind == 4 && size >= 16) group_record[4] = 23;
+    }
+    k = group_record != NULL;
+    for (int i = 0; i < 4 && k; ++i)
+        k = csb_v1_runtime_action_fluxcage_f0224_pc34(p, level, gx + dx[i], gy + dy[i]);
+    if (k) {
+        dm1v1_event_queue_init(&p->timeline_queue, p->game_time);
+        v->dm1Pc34F0446Phase = 0; v->gameWon = 0;
+        v->active = 1; v->candidateMirrorPanelActive = 0;
+        v->actionDisabledTicks[caster] = 0;
+        v->world.party.championCount = p->party_state.ChampionCount;
+        v->world.party.champions[caster].present = 1;
+        v->world.party.champions[caster].hp.current = p->party_state.Champions[caster].CurrentHealth;
+        k = M11_GameView_TriggerNonMeleeActionByIndex(v, caster, 43);
+    }
+    expect_true(k && v->dm1Pc34F0446Phase == 1 && p->party_state.MagicalLightAmount == 200 &&
+                p->party_state.ShieldDefense == 100 && p->party_state.SpellShieldDefense == 100 &&
+                p->party_state.FireShieldDefense == 100,
+                "F0446 starts through native F0407 and sets source light and shields");
+    while (k && v->dm1Pc34F0446Phase == 1 && frames < 64) {
+        uint32_t time = p->game_time;
+        (void)M11_GameView_AdvanceIdleTick(v);
+        M11_GameView_Draw(v, frame, 320, 200);
+        if (v->dm1Pc34F0446Phase != 2 || p->game_time != time) break;
+        (void)M11_GameView_AdvanceDm1Pc34EndgameClockMs(v, 0);
+        if (p->game_time != time + 1) break;
+        ++frames;
+    }
+    expect_true(frames == 43 && v->dm1Pc34F0446Phase == 0 && v->gameWon &&
+                p->victory && group_record[4] == 26 &&
+                v->endgameDoNotDrawFluxcages && v->dm1Pc34F0445DrawCount == 43 &&
+                v->endgameChaosOrderSwitchCount == 12 && v->csbAmigaEndaActive,
+                "F0446 draws all native frames, morphs Grey Lord and enters authentic ENDA");
+    free(v->csbAmigaEndaBytes);
+    *p = *saved; *d = saved_d;
+    csb_v1_dungeon_set_current_level(old_level);
+    free(raw); free(v); free(saved);
+}
+
 static void expect_amiga_native_fuse_no_chaos(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
@@ -7004,6 +7117,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     expect_amiga_native_torch(&view, "A31M");
     expect_amiga_native_spell_families(&view, "A31M");
     expect_amiga_native_fuse_no_chaos(&view);
+    expect_amiga_native_f0446_sequence(&view);
     expect_amiga_native_heal_skill(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A31M C545 pointer opens the source food/water panel");
