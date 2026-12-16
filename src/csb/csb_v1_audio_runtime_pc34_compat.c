@@ -514,7 +514,7 @@ static void csb_v1_audio_record_completed_play(CsbV1AudioRuntime* runtime,
     uint32_t sequence;
     CsbV1AudioCompletedEvent *event;
 
-    if (!runtime || !csb_v1_audio_valid_index(soundIndex) || volume <= 0) {
+    if (!runtime || !csb_v1_audio_valid_index(soundIndex) || volume < 0) {
         return;
     }
     sequence = runtime->totalCompletedPlays + 1u;
@@ -596,6 +596,14 @@ static int csb_v1_audio_volume_class(uint8_t left, uint8_t right)
     return total > 25u ? 2 : total < 15u ? 0 : 1;
 }
 
+static int16_t csb_v1_audio_stereo_volume(uint8_t left, uint8_t right)
+{
+    unsigned sum = (unsigned)left + right;
+    /* A single unit in one channel must remain audible to the mono
+     * bookkeeping path, which uses zero for a rejected sound. */
+    return (int16_t)(sum == 1u ? 1u : sum / 2u);
+}
+
 int csb_v1_audio_runtime_request_amiga(CsbV1AudioRuntime* runtime,
                                        int16_t soundIndex,
                                        uint8_t leftVolume,
@@ -617,7 +625,7 @@ int csb_v1_audio_runtime_request_amiga(CsbV1AudioRuntime* runtime,
     ++runtime->totalRequests;
     if (mode == CSB_V1_MODE_PLAY_IMMEDIATELY) {
         csb_v1_audio_record_completed_play(runtime, soundIndex,
-            (int16_t)(((unsigned)leftVolume + rightVolume) / 2u),
+            csb_v1_audio_stereo_volume(leftVolume, rightVolume),
             leftVolume, rightVolume);
         ++runtime->totalImmediatePlays;
         return 1;
@@ -756,9 +764,11 @@ int csb_v1_audio_runtime_flush_pending_amiga(CsbV1AudioRuntime* runtime)
         runtime->amigaPendingLeftVolume[slot] = 0u;
         runtime->amigaPendingRightVolume[slot] = 0u;
         runtime->amigaPendingPriority[slot] = 0u;
-        if (left == 0u || right == 0u) continue;
+        /* SOUND.C F0065 MEDIA413 submits each queued Amiga pair even
+         * when one channel is silent. The two-channel zero check belongs
+         * to the Atari MEDIA351 branch above it. */
         csb_v1_audio_record_completed_play(runtime, index,
-            (int16_t)(((unsigned)left + right) / 2u), left, right);
+            csb_v1_audio_stereo_volume(left, right), left, right);
         ++played;
     }
     if (played) ++runtime->totalPendingFlushes;

@@ -2451,6 +2451,7 @@ msgstr ""
 #: src/engine/m11_game_view.c:90985 src/engine/m11_game_view.c:90993
 #: src/engine/m11_game_view.c:91015 src/engine/m11_game_view.c:91022
 #: src/engine/m11_game_view.c:91033 src/engine/m11_game_view.c:91059
+#: src/engine/m11_game_view.c:91058
 msgid "RESTART THIS GAME"
 msgstr ""
 
@@ -2471,5 +2472,6 @@ msgstr ""
 #: src/engine/m11_game_view.c:90986 src/engine/m11_game_view.c:90994
 #: src/engine/m11_game_view.c:91016 src/engine/m11_game_view.c:91023
 #: src/engine/m11_game_view.c:91034 src/engine/m11_game_view.c:91060
+#: src/engine/m11_game_view.c:91059
 msgid "QUIT GAME"
 msgstr ""

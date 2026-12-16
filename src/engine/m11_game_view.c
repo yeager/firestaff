@@ -10029,7 +10029,6 @@ static void m11_draw_csb_fmtowns_inventory_values(
         snprintf(identity, sizeof(identity), "%s%s%s", name,
             title[0] == ',' || title[0] == ';' || title[0] == '-' ? "" : " ",
             title);
-        if (!title[0]) snprintf(identity, sizeof(identity), "%s", name);
         if (csb_v1_media720_f0292_identity_origin(
                 profile->fmtowns_layout696_bytes,
                 profile->fmtowns_layout696_size, 0, strlen(identity),

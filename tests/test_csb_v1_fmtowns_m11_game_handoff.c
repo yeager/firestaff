@@ -744,7 +744,7 @@ static int f31_check_inventory_identity(M11_GameViewState *view)
     while (t && title[t - 1] == ' ') title[--t] = '\0';
     if (!n) return 0;
     snprintf(identity, sizeof(identity), "%s%s%s", name,
-        t && title[0] != ',' && title[0] != ';' && title[0] != '-' ? " " : "",
+        title[0] != ',' && title[0] != ';' && title[0] != '-' ? " " : "",
         title);
     if (!csb_v1_media720_f0292_identity_origin(profile->fmtowns_layout696_bytes,
             profile->fmtowns_layout696_size, 0, strlen(identity), &x, &y))
@@ -4032,6 +4032,18 @@ int main(void)
               "F31 C187 opens inventory for native identity rendering");
         CHECK(f31_check_inventory_identity(&view),
               "F31 F0292 C553 presents the selected name and title in source colors");
+        {
+            CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+            int owner = view.dm1InventoryChampionOrdinal - 1;
+            if (profile && owner >= 0 &&
+                owner < profile->runtime.party_state.ChampionCount) {
+                unsigned char saved = profile->runtime.party_state.Champions[owner].Title[0];
+                profile->runtime.party_state.Champions[owner].Title[0] = 0;
+                CHECK(f31_check_inventory_identity(&view),
+                      "F31 F0292 appends the source space even when the title is empty");
+                profile->runtime.party_state.Champions[owner].Title[0] = saved;
+            }
+        }
         CHECK(M11_GameView_HandlePointerButton(
                       &view, 50, 10, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                   M11_GAME_INPUT_REDRAW && !view.inventoryPanelActive,

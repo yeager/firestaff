@@ -386,6 +386,29 @@ static void test_amiga_stereo_queue(void)
           "immediate Amiga sound leaves both pending slots intact");
 }
 
+static void test_amiga_one_silent_channel(void)
+{
+    CsbV1AudioRuntime runtime;
+    int16_t sound = CSB_V1_SOUND_NONE;
+    uint8_t left = 0u, right = 0u;
+    csb_v1_audio_runtime_init(&runtime);
+    CHECK(csb_v1_audio_runtime_request_amiga(&runtime, 1, 0u, 1u, 15u,
+              CSB_V1_MODE_PLAY_IF_PRIORITIZED) &&
+          csb_v1_audio_runtime_request_amiga(&runtime, 2, 20u, 0u, 72u,
+              CSB_V1_MODE_PLAY_IF_PRIORITIZED),
+          "Amiga queues sounds with one silent channel");
+    CHECK(csb_v1_audio_runtime_flush_pending_amiga(&runtime) == 2,
+          "F0065 submits both one-sided Amiga sounds");
+    CHECK(csb_v1_audio_runtime_completed_play_stereo_details_at(
+              &runtime, 1u, &sound, &left, &right) &&
+              sound == 1 && left == 0u && right == 1u,
+          "first one-sided sound retains right channel");
+    CHECK(csb_v1_audio_runtime_completed_play_stereo_details_at(
+              &runtime, 2u, &sound, &left, &right) &&
+              sound == 2 && left == 20u && right == 0u,
+          "second one-sided sound retains left channel");
+}
+
 static void test_amiga_deferred_sound_request(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -595,6 +618,7 @@ int main(void)
     test_rejections();
     test_completed_play_history();
     test_amiga_stereo_queue();
+    test_amiga_one_silent_channel();
     test_amiga_deferred_sound_request();
     test_immediate_preserves_pending();
     test_pending_priority_arbitration();
