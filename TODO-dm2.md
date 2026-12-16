@@ -1,13 +1,19 @@
-2026-12-16 DOS startup/runtime capture: An earlier DOSBox-X capture reached
-the retail FTL logo, intro and main menu, but its New click did not dispatch.
-Separately, the installed Firestaff v3.0.426 passed
-`tests/test_dm2_v1_dos_native_cli_boot.sh` against the local retail DOS ZIP:
-the intro RGB digest matched, the menu was visible, scripted New Game reached
-a presented dungeon frame with visible viewport and HUD, AUTO discovered the
-DOS archive, and the observed input matrix passed. This is useful legacy
-runtime evidence, not verification of the current source checkout. Firestaff
-was not captured at the same pose as the original, so viewport and HUD parity
-remain unverified. SKProject `SKWINSPX/src/v5/skguidr5.cpp` confirms
+2026-12-16 current-source startup/runtime verification: commit `218b6edeb`
+was built as Firestaff v3.0.430 on TRV2 and tested locally against the original
+DOS archive without copying game media to TRV2. The DOS test verified the
+intro RGB digest, visible title menu, New Game handoff, first dungeon frame,
+viewport/floor/top HUD/right panel, AUTO discovery, and the observed input
+matrix. The runtime probe reports map 0 at `(1,8)`, direction 0, one active
+champion, complete floor/ceiling and wall-ornament consumption, 8 HUD blits,
+and zero fallback draws. `tests/test_m12_main_menu_dm2_only_real_media.sh`
+also passed for the original FM Towns archive: automatic DM2 discovery,
+platform selection, New Game, and Back/reselect all reached the first
+FM Towns runtime. A real 320x200 DOS runtime screenshot was inspected locally
+from `/dev/shm`; no game screenshot or source media was added to the repository.
+The original same-pose gameplay capture is still missing, so visual viewport
+and HUD parity remain unverified. An earlier DOSBox-X capture reached the
+retail FTL logo, intro and main menu, but its New click did not dispatch.
+SKProject `SKWINSPX/src/v5/skguidr5.cpp` confirms
 the expanded detail pane draws current/max HP, stamina and mana in rects
 `0x226–0x228` (`DM2_DRAW_PLAYER_3STAT_TEXT`). Firestaff binds the selected
 hero index, but that alone does not establish the source inventory/detail-pane
