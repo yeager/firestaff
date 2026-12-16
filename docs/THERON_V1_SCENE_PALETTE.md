@@ -28,3 +28,9 @@ The source verifier checks both regional instruction sequences and
 the palette pointer tables. US tests use authentic bytes at the
 corresponding bank window as inputs. Live US palette selection remains
 unverified.
+
+The bounded $D9FF/$DA15 selector uses the six source pointers at JP
+$DA20 and US $DA5B. It copies the selected 32-byte palette from a
+caller-supplied mapped $6000 window into scratch and increments the
+source counter afterward. VCE upload is a separate operation. The
+caller owns the live selector and bank mapping.

@@ -31,8 +31,10 @@ int main(int argc, char **argv)
                       !strcmp(argv[1], "us-iso") ? 225u : 0u;
     FILE *f = fopen(argv[2], "rb");
     assert(f);
-    uint8_t first[32], second[32];
-    size_t base = us ? 0x82000u + 14u * 8192u + 0xbf7u : 0x9e3f7u;
+    uint8_t first[32], second[32], bank[8192];
+    size_t bank_base = (us ? 0x82000u : 0x81800u) + 14u * 8192u;
+    size_t base = bank_base + 0xbf7u;
+    read_user(f, pregap, bank_base, bank, sizeof bank);
     read_user(f, pregap, base, first, sizeof first);
     read_user(f, pregap, base + 0x60u, second, sizeof second);
     fclose(f);
@@ -58,5 +60,21 @@ int main(int argc, char **argv)
     assert(ports.address == 16u);
     for (unsigned i = 0; i < 16u; ++i)
         assert(ports.colors[i] == color(first + 2u*i));
+    uint8_t counter = 0xffu, scratch[32];
+    before = ports;
+    for (unsigned selector = 0; selector < 6u; ++selector) {
+        static const unsigned offsets[] = {0xbf7, 0xc17, 0xc37, 0xc57, 0xc77, 0xc97};
+        assert(theron_v1_scene_base_palette_select((uint8_t)selector,
+            bank, sizeof bank, scratch, &counter));
+        assert(counter == (uint8_t)selector && !memcmp(&ports, &before, sizeof ports));
+        assert(!memcmp(scratch, bank + offsets[selector], sizeof scratch));
+    }
+    uint8_t saved_counter = counter;
+    uint8_t saved_scratch[32];
+    memcpy(saved_scratch, scratch, sizeof scratch);
+    assert(!theron_v1_scene_base_palette_select(6, bank, sizeof bank, scratch, &counter));
+    assert(!theron_v1_scene_base_palette_select(5, bank, 0xcb6u, scratch, &counter));
+    assert(counter == saved_counter && !memcmp(scratch, saved_scratch, sizeof scratch));
+    assert(!memcmp(&ports, &before, sizeof ports));
     return 0;
 }
