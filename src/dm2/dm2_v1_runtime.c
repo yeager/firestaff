@@ -16686,6 +16686,40 @@ static int dm2_runtime_bind_shop_coin_row(
 /* SKWINSPX skguidrw.cpp:3563-3580,4036-4130. The alcove uses the
  * front ornament's extended picture as its anchor. Items retain their own
  * GDAT image and palette, and follow the direction-grouped record list. */
+static DM2_V1_SourceImageRender *dm2_runtime_append_alcove_item(
+    DM2_V1_WallOrnamentRender *entry)
+{
+    enum { DM2_SOURCE_RECORD_ADDRESS_COUNT = 16 * 1024 };
+    DM2_V1_SourceImageRender *items;
+    uint32_t capacity;
+    if (!entry || entry->alcove_item_count >= DM2_SOURCE_RECORD_ADDRESS_COUNT)
+        return NULL;
+    if (entry->alcove_item_count == entry->alcove_item_capacity) {
+        capacity = entry->alcove_item_capacity
+            ? entry->alcove_item_capacity * 2u : 16u;
+        if (capacity > DM2_SOURCE_RECORD_ADDRESS_COUNT)
+            capacity = DM2_SOURCE_RECORD_ADDRESS_COUNT;
+        items = (DM2_V1_SourceImageRender *)realloc(
+            entry->alcove_items, (size_t)capacity * sizeof(*items));
+        if (!items) return NULL;
+        entry->alcove_items = items;
+        entry->alcove_item_capacity = capacity;
+    }
+    return &entry->alcove_items[entry->alcove_item_count++];
+}
+
+static void dm2_runtime_release_wall_ornament_plan(
+    DM2_V1_WallOrnamentRenderPlan *plan)
+{
+    if (!plan) return;
+    for (int i = 0; i < plan->ornament_count; ++i) {
+        free(plan->ornaments[i].alcove_items);
+        plan->ornaments[i].alcove_items = NULL;
+        plan->ornaments[i].alcove_item_count = 0u;
+        plan->ornaments[i].alcove_item_capacity = 0u;
+    }
+}
+
 static void dm2_runtime_bind_alcove_items(
     const DM2_V1_RuntimeState *rt, const DM2_V1_DungeonData *dungeon,
     const DM2_V1_AssetLoader *loader, const DM2_ViewSquare *surface,
@@ -16696,37 +16730,52 @@ static void dm2_runtime_bind_alcove_items(
         7, 0, 1, 2, 3, 3, 5, 6, 7, 0, 1, 2
     };
     static const int8_t displacement[8] = { 0, 1, 2, 3, 0, -3, -2, -1 };
-    uint16_t handle, seen[256], wall_offset = 0u;
-    int seen_count = 0, slot = 0;
+    /* c_record.cpp resolves the record identity from (handle >> 10) & 0xf
+     * and handle & 0x3ff. The two high direction bits do not create another
+     * record, so this bitset covers the complete 16×1024 source address
+     * domain without a visit-count cutoff. */
+    uint8_t seen[16u * 1024u / 8u] = {0};
+    uint16_t handle, wall_offset = 0u;
+    int slot = 0;
     if (!rt || !dungeon || !loader || !surface || !entry ||
         !surface->wall_rendered_record_root_valid) return;
     entry->alcove_items_complete = 1u;
     handle = surface->wall_rendered_record_root;
     (void)dm2_v1_asset_load_image_offset(loader, DM2_GDAT_CATEGORY_WALL_GFX,
         surface->wall_ornate_gfx_index, 0xfdu, &wall_offset);
-    while (handle != DM2_THING_END_MARKER && seen_count < 256) {
+    while (handle != DM2_THING_END_MARKER) {
         const uint8_t *record;
         uint16_t next, w2, w4 = 0u;
         unsigned type = (handle >> 10) & 15u;
+        unsigned record_address = handle & 0x3fffu;
+        uint8_t record_mask = (uint8_t)(1u << (record_address & 7u));
         uint8_t category, item, field;
         DM2_V1_QueryGdatSummaryImageReceipt image;
         DM2_V1_WallOrnamentBlitRect blit;
-        DM2_V1_ShopImageRender *render;
+        DM2_V1_SourceImageRender *render;
         int width, height, ox, oy, x0, y0, x1, y1;
         if (((handle >> 14) & 3) != ((party_dir + 2) & 3)) break;
-        for (int i = 0; i < seen_count; ++i)
-            if (seen[i] == handle) return;
-        seen[seen_count++] = handle;
+        if ((seen[record_address >> 3] & record_mask) != 0u) {
+            entry->alcove_items_complete = 0u;
+            break;
+        }
+        seen[record_address >> 3] |= record_mask;
         if (dungeon->source_words_big_endian && rt->record_pools_valid) {
             int16_t link;
             record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)handle);
             if (!record || !dm2_v1_record_pool_next_link(
-                    &rt->record_pools, (int16_t)handle, &link)) break;
+                    &rt->record_pools, (int16_t)handle, &link)) {
+                entry->alcove_items_complete = 0u;
+                break;
+            }
             next = (uint16_t)link;
         } else {
             int link;
             record = dm2_v1_dungeon_get_thing_record(dungeon, handle, NULL, NULL, NULL);
-            if (!record || dungeon->g1_w0_chains_disabled) break;
+            if (!record || dungeon->g1_w0_chains_disabled) {
+                entry->alcove_items_complete = 0u;
+                break;
+            }
             link = dm2_v1_dungeon_get_next_thing(dungeon, handle);
             next = link < 0 ? DM2_THING_END_MARKER : (uint16_t)link;
         }
@@ -16744,11 +16793,10 @@ static void dm2_runtime_bind_alcove_items(
                     field, &image) || !image.accepted) {
                 field = 0u;
                 if (!dm2_v1_query_gdat_summary_image_receipt(loader, category,
-                        item, field, &image) || !image.accepted) goto next_record;
-            }
-            if (entry->alcove_item_count >= DM2_V1_ALCOVE_ITEM_RENDER_MAX) {
-                entry->alcove_items_complete = 0u;
-                return;
+                        item, field, &image) || !image.accepted) {
+                    entry->alcove_items_complete = 0u;
+                    goto next_record;
+                }
             }
             ox = dm2_v1_viewport_calc_stretched_size(
                 image.metadata.query_offset_x + anchor_x +
@@ -16763,14 +16811,25 @@ static void dm2_runtime_bind_alcove_items(
             if (width <= 0 || height <= 0 ||
                 !dm2_v1_wall_ornament_query_loaded_blit_rect_with_offset(loader,
                     surface->wall_ornate_rect_number, surface->wall_ornate_ref_point,
-                    width, height, ox, oy, &blit)) goto next_record;
+                    width, height, ox, oy, &blit)) {
+                entry->alcove_items_complete = 0u;
+                goto next_record;
+            }
             x0 = blit.source_x * image.metadata.width / width;
             y0 = blit.source_y * image.metadata.height / height;
             x1 = ((blit.source_x + blit.source_width) * image.metadata.width + width - 1) / width;
             y1 = ((blit.source_y + blit.source_height) * image.metadata.height + height - 1) / height;
             if (x0 < 0 || y0 < 0 || x1 > image.metadata.width ||
-                y1 > image.metadata.height || x1 <= x0 || y1 <= y0) goto next_record;
-            render = &entry->alcove_items[entry->alcove_item_count++];
+                y1 > image.metadata.height || x1 <= x0 || y1 <= y0) {
+                entry->alcove_items_complete = 0u;
+                goto next_record;
+            }
+            render = dm2_runtime_append_alcove_item(entry);
+            if (!render) {
+                entry->alcove_items_complete = 0u;
+                goto next_record;
+            }
+            memset(render, 0, sizeof(*render));
             render->valid = 1u;
             render->category = category;
             render->index = item;
@@ -17331,7 +17390,7 @@ static void dm2_runtime_bind_wall_ornament_plan(
                 viewport->party_dir, stretch_x, stretch_y,
                 picture_offset_x, picture_offset_y, entry);
         }
-        for (unsigned item = 0; item < entry->alcove_item_count; ++item) {
+        for (uint32_t item = 0; item < entry->alcove_item_count; ++item) {
             const DM2_V1_SourceImageRender *image = &entry->alcove_items[item];
             plan_hash ^= image->summary_hash;
             plan_hash *= 16777619u;
@@ -18748,6 +18807,8 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
             !dm2_v1_viewport_bind_static_scene_door_frame_d2c_material(
                 &viewport, scene_map_token, rt->gdat_scene_control_hash)) {
             g_dm2_last_render_failure_stage = 4;
+            dm2_runtime_release_wall_ornament_plan(
+                &wall_ornament_render_plan);
             return -1;
         }
     }
@@ -18854,6 +18915,8 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
         /* A classified source tile has no verified GDAT material. Never let
          * the renderer turn this into a fallback dungeon frame. */
         g_dm2_last_render_failure_stage = 5;
+        dm2_runtime_release_wall_ornament_plan(
+            &wall_ornament_render_plan);
         return -1;
     }
     if (rt->g1_scene_runtime_handoff.valid &&
@@ -18996,6 +19059,8 @@ int dm2_v1_runtime_render_frame(int party_dir, int party_x, int party_y,
     dm2_runtime_capture_door_render_receipt(&viewport);
     viewport.tick_count = rt->tick_count;
     dm2_v1_viewport_render(&viewport);
+    /* The wall plan is consumed synchronously by the viewport renderer. */
+    dm2_runtime_release_wall_ornament_plan(&wall_ornament_render_plan);
     if (use_rect7_backbuffer &&
         dm2_runtime_present_rect7_backbuffer(
             rt, &viewport, &rect7_receipt, dungeon_backbuffer, framebuffer,

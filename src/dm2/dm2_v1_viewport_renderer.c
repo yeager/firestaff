@@ -7574,12 +7574,14 @@ void dm2_v1_render_wall_ornaments(DM2_V1_ViewportState *s)
                 !ornament->alcove_items_complete)
                 dm2_v1_block_source_material(
                     s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT);
-            for (unsigned j = 0; j < ornament->alcove_item_count &&
-                    j < DM2_V1_ALCOVE_ITEM_RENDER_MAX; ++j) {
+            for (uint32_t j = 0; j < ornament->alcove_item_count; ++j) {
                 /* DRAW_ITEM passes color key 0 to QUERY_TEMP_PICST. */
-                if (!dm2_v1_draw_source_image(s, &ornament->alcove_items[j], 0))
+                if (!dm2_v1_draw_source_image(s, &ornament->alcove_items[j], 0)) {
                     dm2_v1_block_source_material(
                         s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_WALL_ORNAMENT);
+                } else {
+                    ++s->asset_wall_ornament_alcove_item_drawn_count;
+                }
             }
         }
         if (owned_pixels) dm2_v1_asset_free_pixels((uint8_t *)pixels);
@@ -11773,6 +11775,7 @@ void dm2_v1_viewport_render(DM2_V1_ViewportState *s)
     s->asset_wall_drawn_count = 0;
     s->fallback_wall_drawn_count = 0;
     s->asset_wall_ornament_drawn_count = 0;
+    s->asset_wall_ornament_alcove_item_drawn_count = 0u;
     s->fallback_wall_ornament_drawn_count = 0;
     s->asset_door_panel_drawn_count = 0;
     s->asset_door_overlay_drawn_count = 0;

@@ -3915,8 +3915,13 @@ and controlled recycling pass DOS EN/FR fixture tests. Recycling still
 requires a raw record slot that the dungeon can represent.
 
 
-2026-12-16: Extend wall-alcove item rendering beyond the verified DOS
-front-facing one-item case. Compare placement and clipping pixel-for-pixel
-against retail, verify side views and longer stacks, and cover Mac/Amiga
-record chains. The render plan blocks source presentation if more than 32
-items need drawing.
+2026-12-16: The runtime now follows DOS wall-alcove record chains to the
+source end marker with dynamically sized render plans; SKProject's 32-entry
+displacement initialization is not a chain-length limit. The real-GDAT
+renderer regression draws all 40 rows with original DOS and English Macintosh
+graphics. FM Towns currently has no suitable loadable WALL_GFX base in its
+graphics set, so that case skips. The test repeats one authentic item material
+and does not validate a 40-record source chain. Still compare placement and
+clipping pixel-for-pixel against retail, verify side views and longer stacks,
+and cover Mac/Amiga record chains. Missing item graphics now block the
+alcove's source-material receipt.

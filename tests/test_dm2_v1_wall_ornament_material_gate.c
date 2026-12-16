@@ -90,6 +90,118 @@ static int render_real_ornament(const DM2_V1_AssetLoader *loader,
         viewport.asset_wall_ornament_drawn_count == 1;
 }
 
+static int render_real_alcove_item_stack(
+    const DM2_V1_AssetLoader *loader, uint8_t wall_gfx, uint8_t base_field,
+    uint8_t *framebuffer, uint32_t item_count)
+{
+    DM2_V1_ViewportState viewport;
+    DM2_V1_WallOrnamentRenderPlan plan;
+    DM2_V1_WallOrnamentReceipt base;
+    DM2_V1_QueryGdatSummaryImageReceipt item_image;
+    uint8_t category = 0u, item_index = 0u, field = 0u;
+    uint32_t item_palette_hash = 0u;
+    int item_width = 0, item_height = 0;
+    DM2_ImageFormat item_format = DM2_IMG_FMT_UNKNOWN;
+    int found = 0;
+
+    if (!loader || !framebuffer || item_count <= 32u ||
+        !dm2_v1_wall_ornament_material_receipt(
+            loader, wall_gfx, base_field, &base)) return 0;
+    memset(&item_image, 0, sizeof(item_image));
+    for (unsigned candidate_category = 16u;
+         candidate_category <= 21u && !found; ++candidate_category) {
+        for (unsigned candidate_index = 0u;
+             candidate_index <= 255u && !found; ++candidate_index) {
+            for (unsigned candidate_field = 0u;
+                 candidate_field <= 1u && !found; ++candidate_field) {
+                uint8_t *pixels;
+                uint8_t palette[16];
+                uint32_t palette_hash = 0u;
+                memset(&item_image, 0, sizeof(item_image));
+                if (!dm2_v1_query_gdat_summary_image_receipt(
+                        loader, (uint8_t)candidate_category,
+                        (uint8_t)candidate_index, (uint8_t)candidate_field,
+                        &item_image) || !item_image.accepted ||
+                    item_image.metadata.width == 0u ||
+                    item_image.metadata.height == 0u ||
+                    item_image.receipt_hash == 0u) continue;
+                pixels = dm2_v1_asset_load_image_field(
+                    loader, (uint8_t)candidate_category,
+                    (uint8_t)candidate_index, (uint8_t)candidate_field,
+                    &item_width, &item_height, &item_format);
+                if (!pixels) continue;
+                found = item_width == item_image.metadata.width &&
+                    item_height == item_image.metadata.height &&
+                    dm2_v1_asset_load_image_local_palette(
+                        loader, (uint8_t)candidate_category,
+                        (uint8_t)candidate_index, (uint8_t)candidate_field,
+                        palette, &palette_hash) && palette_hash != 0u &&
+                    (item_format == DM2_IMG_FMT_IMG3 ||
+                     item_format == DM2_IMG_FMT_U4 ||
+                     item_format == DM2_IMG_FMT_U8 ||
+                     item_format == DM2_IMG_FMT_IMG9);
+                dm2_v1_asset_free_pixels(pixels);
+                if (found) {
+                    category = (uint8_t)candidate_category;
+                    item_index = (uint8_t)candidate_index;
+                    field = (uint8_t)candidate_field;
+                    item_palette_hash = palette_hash;
+                }
+            }
+        }
+    }
+    if (!found || item_count > 16u * 1024u) return 0;
+
+    memset(framebuffer, 0, DM2_VP_WIDTH * DM2_VP_HEIGHT);
+    memset(&plan, 0, sizeof(plan));
+    dm2_v1_viewport_init(&viewport, framebuffer, DM2_VP_WIDTH);
+    dm2_v1_viewport_set_source_materials_required(&viewport, 1);
+    dm2_v1_viewport_set_asset_loader(&viewport, loader);
+    viewport.squares[DM2_SQ_D1C].square_type = DM2_SQUARE_WALL;
+    viewport.squares[DM2_SQ_D1C].wall_ornate_gfx_index = wall_gfx;
+    plan.valid = 1;
+    plan.ornament_count = 1;
+    plan.ornaments[0].view_square = DM2_SQ_D1C;
+    plan.ornaments[0].gdat_index =
+        dm2_v1_viewport_wall_gfx_map_chip_graphic_index(wall_gfx);
+    plan.ornaments[0].image_field = base_field;
+    plan.ornaments[0].dst_rect = (DM2_V1_ViewportRect){16, 16, 48, 48};
+    plan.ornaments[0].src_rect = (DM2_V1_ViewportRect){
+        0, 0, base.decoded_width, base.decoded_height };
+    plan.ornaments[0].alcove_items_required = 1u;
+    plan.ornaments[0].alcove_items_complete = 1u;
+    plan.ornaments[0].alcove_item_count = item_count;
+    plan.ornaments[0].alcove_item_capacity = item_count;
+    plan.ornaments[0].alcove_items = (DM2_V1_SourceImageRender *)calloc(
+        item_count, sizeof(*plan.ornaments[0].alcove_items));
+    if (!plan.ornaments[0].alcove_items) return -1;
+    for (uint32_t i = 0u; i < item_count; ++i) {
+        DM2_V1_SourceImageRender *render =
+            &plan.ornaments[0].alcove_items[i];
+        render->valid = 1u;
+        render->category = category;
+        render->index = item_index;
+        render->field = field;
+        render->width = (uint16_t)item_width;
+        render->height = (uint16_t)item_height;
+        render->summary_hash = item_image.receipt_hash;
+        render->palette_hash = item_palette_hash;
+        render->dst_rect = (DM2_V1_ViewportRect){
+            16 + (int)(i % 20u) * 4,
+            80 + (int)(i / 20u) * 4,
+            4, 4 };
+        render->src_rect = (DM2_V1_ViewportRect){
+            0, 0, item_width, item_height };
+    }
+    dm2_v1_viewport_set_gdat_wall_ornament_material_plan(&viewport, &plan);
+    dm2_v1_render_wall_ornaments(&viewport);
+    found = viewport.blocked_material_mask == 0u &&
+        viewport.asset_wall_ornament_drawn_count == 1 &&
+        viewport.asset_wall_ornament_alcove_item_drawn_count == item_count;
+    free(plan.ornaments[0].alcove_items);
+    return found ? 1 : -1;
+}
+
 static int test_real_generic_overlay(void)
 {
     const char *graphics_path = getenv("FIRESTAFF_DM2_GRAPHICS_DAT");
@@ -100,6 +212,9 @@ static int test_real_generic_overlay(void)
     uint8_t *base_frame = NULL;
     uint8_t *overlay_frame = NULL;
     int found = 0;
+    int stack_wall_gfx = -1;
+    int stack_wall_field = -1;
+    int result = 0;
     unsigned int shop_overlay_count = 0u;
     char path[2048];
 
@@ -131,8 +246,19 @@ static int test_real_generic_overlay(void)
         DM2_V1_WallOrnateAlcoveTypeReceipt alcove;
         DM2_V1_WallOrnamentReceipt overlay;
         if (!dm2_v1_GET_WALL_ORNATE_ALCOVE_TYPE(
-                &loader, (uint8_t)index, &alcove) || !alcove.valid ||
-            !dm2_v1_wall_ornament_material_receipt(
+                &loader, (uint8_t)index, &alcove) || !alcove.valid) continue;
+        if (stack_wall_gfx < 0) {
+            for (unsigned int field = 1u; field <= 3u; ++field) {
+                DM2_V1_WallOrnamentReceipt base;
+                if (field == DM2_V1_WALL_ORNATE_OVERLAY_IMAGE_FIELD ||
+                    !dm2_v1_wall_ornament_material_receipt(
+                        &loader, (uint8_t)index, (uint8_t)field, &base)) continue;
+                stack_wall_gfx = (int)index;
+                stack_wall_field = (int)field;
+                break;
+            }
+        }
+        if (!dm2_v1_wall_ornament_material_receipt(
                 &loader, (uint8_t)index,
                 DM2_V1_WALL_ORNATE_OVERLAY_IMAGE_FIELD, &overlay)) continue;
         if (alcove.alcove_type == 2u) {
@@ -159,13 +285,29 @@ static int test_real_generic_overlay(void)
     if (found) puts("PASS: real non-shop WALL_GFX overlay changes rendered pixels");
     else printf("SKIP: no generic overlay in this data set (%u shop overlays)\n",
                 shop_overlay_count);
+    if (stack_wall_gfx >= 0) {
+        int stack_result = render_real_alcove_item_stack(
+            &loader, (uint8_t)stack_wall_gfx, (uint8_t)stack_wall_field,
+            base_frame, 40u);
+        if (stack_result < 0) {
+            fputs("FAIL: source material plan truncated the 40-item alcove render\n",
+                  stderr);
+            result = 1;
+        } else if (stack_result > 0) {
+        puts("PASS: source material renderer draws all 40 alcove item rows");
+        } else {
+            puts("SKIP: no drawable authentic item material for alcove capacity check");
+        }
+    } else {
+        puts("SKIP: no drawable WALL_GFX base material for capacity check");
+    }
 
 done:
     free(base_frame);
     free(overlay_frame);
     dm2_v1_asset_loader_free(&loader);
     free(graphics);
-    return 0;
+    return result;
 }
 
 static void write_le16(uint8_t *out, uint16_t value)

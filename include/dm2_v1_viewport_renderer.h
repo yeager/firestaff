@@ -533,7 +533,6 @@ typedef struct {
 typedef DM2_V1_SourceImageRender DM2_V1_ShopImageRender;
 
 #define DM2_V1_SHOP_COIN_ROW_MAX 6
-#define DM2_V1_ALCOVE_ITEM_RENDER_MAX 32
 
 typedef struct {
     uint8_t valid;
@@ -592,11 +591,14 @@ typedef struct {
     DM2_V1_ShopImageRender shop_item;
     DM2_V1_ShopImageRender shop_soldout;
     DM2_V1_ShopImageRender shop_navigation;
-    /* Source DRAW_ALCOVE_ITEMS images, in record-list order. */
-    uint8_t alcove_item_count;
+    /* Source DRAW_ALCOVE_ITEMS images, in record-list order.  SKProject
+     * follows the record links to OBJECT_END_MARKER; this list grows to fit
+     * the authenticated chain instead of imposing a renderer item cap. */
+    uint32_t alcove_item_count;
+    uint32_t alcove_item_capacity;
     uint8_t alcove_items_required;
     uint8_t alcove_items_complete;
-    DM2_V1_SourceImageRender alcove_items[DM2_V1_ALCOVE_ITEM_RENDER_MAX];
+    DM2_V1_SourceImageRender *alcove_items;
 } DM2_V1_WallOrnamentRender;
 
 typedef struct DM2_V1_WallOrnamentRenderPlan {
@@ -1938,6 +1940,7 @@ typedef struct {
     int asset_wall_drawn_count;
     int fallback_wall_drawn_count;
     int asset_wall_ornament_drawn_count;
+    uint32_t asset_wall_ornament_alcove_item_drawn_count;
     int fallback_wall_ornament_drawn_count;
     int gdat_scene_control_ready;
     uint32_t gdat_scene_map_load_token;
