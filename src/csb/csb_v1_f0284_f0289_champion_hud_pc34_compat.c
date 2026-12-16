@@ -25,21 +25,27 @@ static int pc34_champion_and_panel_ready(
         profile->party_state.PartyDirection == profile->party_dir;
 }
 
-static int ceil_bar_height(int current, int maximum, int clamp_to_maximum)
+static int source_bar_height(int current, int maximum)
 {
     int value;
 
     if (current <= 0) return 0;
     if (maximum <= 0) return -1;
-    if (clamp_to_maximum && current > maximum) return 25;
-    value = (current * 25 + maximum - 1) / maximum;
-    return value > 25 ? 25 : value;
+    if (current >= maximum) return 25;
+    /* F0287 PC34 subtracts max(1, floor(height * current / maximum))
+     * from the blank zone. Its colored portion is therefore rounded down. */
+    value = (int)(((long long)current * 25) / maximum);
+    return value > 0 ? value : 1;
 }
 
 static int padded_decimal(int value, char out[5])
 {
     if (value < 0 || value > 9999) return 0;
-    (void)snprintf(out, 5u, "%3d", value);
+    /* F0288 returns the final three positions of its four-digit buffer. */
+    if (value >= 1000)
+        (void)snprintf(out, 5u, "%03d", value % 1000);
+    else
+        (void)snprintf(out, 5u, "%3d", value);
     return 1;
 }
 
@@ -72,12 +78,12 @@ int csb_v1_f0284_f0289_champion_hud_receipt_pc34(
         champion->MaximumStamina <= 0 || champion->MaximumMana < 0) {
         return 0;
     }
-    receipt.bar_heights[0] = ceil_bar_height(champion->CurrentHealth,
-                                               champion->MaximumHealth, 0);
-    receipt.bar_heights[1] = ceil_bar_height(champion->CurrentStamina,
-                                               champion->MaximumStamina, 0);
-    receipt.bar_heights[2] = ceil_bar_height(champion->CurrentMana,
-                                               champion->MaximumMana, 1);
+    receipt.bar_heights[0] = source_bar_height(champion->CurrentHealth,
+                                               champion->MaximumHealth);
+    receipt.bar_heights[1] = source_bar_height(champion->CurrentStamina,
+                                               champion->MaximumStamina);
+    receipt.bar_heights[2] = source_bar_height(champion->CurrentMana,
+                                               champion->MaximumMana);
     if (receipt.bar_heights[0] < 0 || receipt.bar_heights[1] < 0 ||
         receipt.bar_heights[2] < 0) return 0;
     for (index = 0; index < profile->champion_count; ++index) {

@@ -23,7 +23,9 @@ static void test_bar_graph_height(void)
 {
     assert(CSB_ChampionPanel_BarGraphHeight(0, 100, 0) == 0);
     assert(CSB_ChampionPanel_BarGraphHeight(100, 100, 0) == 25);
-    assert(CSB_ChampionPanel_BarGraphHeight(50, 100, 0) == 13);
+    assert(CSB_ChampionPanel_BarGraphHeight(50, 100, 0) == 12);
+    assert(CSB_ChampionPanel_BarGraphHeight(31, 100, 0) == 7);
+    assert(CSB_ChampionPanel_BarGraphHeight(99, 100, 1) == 24);
     assert(CSB_ChampionPanel_BarGraphHeight(1, 100, 0) == 1);
     assert(CSB_ChampionPanel_BarGraphHeight(1, 25, 0) == 1);
     assert(CSB_ChampionPanel_BarGraphHeight(25, 25, 0) == 25);
@@ -45,7 +47,7 @@ static void test_bar_fill_model(void)
     assert(m.fillColor == CSB_ChampionColor[0]);
     assert(m.emitsBlank == 1);
     assert(m.emitsFill == 1);
-    assert(m.fillHeight > 0);
+    assert(m.fillHeight == 12 && m.blankHeight == 13);
     assert(m.blankHeight + m.fillHeight == 25);
 
     assert(CSB_ChampionPanel_BuildPc34BarFillModel(0, 0, 100, 100, &m));

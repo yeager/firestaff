@@ -29,3 +29,13 @@ Promote CSB viewport/HUD pixel parity only after every fixture has paired origin
 - no original-vs-Firestaff pixel parity is promoted
 - broader CSB viewport/HUD parity remains OPEN_UNPAIRED until paired evidence lands
 - no user-supplied game data is committed
+
+## PC34 champion bar and value contracts
+
+ReDMCSB CHAMDRAW.C F0287 subtracts the truncated colored height from the
+blank zone, with a minimum colored height of one for nonzero values.
+The CSB bar model and F0284 through F0289 receipt now follow that rule.
+F0288 returns the final three positions of its four-digit buffer, which
+the receipt preserves for values from 1000 through 9999. The focused
+contract tests cover the rounding and formatting boundaries. These tests
+do not establish a paired runtime image comparison.

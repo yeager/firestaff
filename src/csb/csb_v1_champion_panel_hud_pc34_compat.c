@@ -16,20 +16,17 @@
  * ReDMCSB COORD.C: green(7), yellow(11), red(8), blue(14). */
 const uint8_t CSB_ChampionColor[CSB_CHAMPION_COUNT] = { 7, 11, 8, 14 };
 
-/* ReDMCSB CHAMDRAW.C F0287 — bar graph height.
- * Fixed-point 10.10 multiply by 25, round-up on fractional remainder.
- * ceil(current * 25 / maximum) when current > 0.
- * Mana: if current > maximum, height = 25. */
+/* ReDMCSB CHAMDRAW.C F0287 PC34 subtracts the truncated colored
+ * height from the blank zone, with a minimum of one for nonzero values. */
 int CSB_ChampionPanel_BarGraphHeight(int current, int maximum, int isMana)
 {
-    long scaled;
+    int filled;
+    (void)isMana;
     if (current <= 0) return 0;
     if (maximum <= 0) return 0;
-    if (isMana && current > maximum) return CSB_BAR_GRAPH_MAX_HEIGHT;
-    scaled = (((long)current << 10) * CSB_BAR_GRAPH_MAX_HEIGHT) / (long)maximum;
-    if (scaled & 0x3FFL)
-        return (int)(scaled >> 10) + 1;
-    return (int)(scaled >> 10);
+    if (current >= maximum) return CSB_BAR_GRAPH_MAX_HEIGHT;
+    filled = (int)(((long long)current * CSB_BAR_GRAPH_MAX_HEIGHT) / maximum);
+    return filled > 0 ? filled : 1;
 }
 
 /* ReDMCSB layout-696 C195..C206 — bar graph screen XY.
@@ -83,10 +80,8 @@ int CSB_ChampionPanel_BuildPc34BarFillModel(
     if (current < maximum) {
         outModel->blankHeight = outModel->height;
         if (current != 0) {
-            filledHeight = (int)(((long)outModel->height * (long)current) /
-                                 (long)maximum);
-            if (filledHeight < 1)
-                filledHeight = 1;
+            filledHeight = CSB_ChampionPanel_BarGraphHeight(current, maximum,
+                                                           statIndex == 2);
             outModel->blankHeight -= filledHeight;
         }
         outModel->emitsBlank = outModel->blankHeight > 0;

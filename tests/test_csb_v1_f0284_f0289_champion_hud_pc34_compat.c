@@ -48,8 +48,16 @@ int main(void)
     CSB_V1_CSBGraphicsStartupPackage package; CSB_V1_F0284F0289ChampionHudReceiptPc34 receipt;
     uint8_t raw[32]; CSB_V1_PartyState before;
     fixture(&profile, &dungeon, &package, raw); before = profile.party_state;
-    CHECK(csb_v1_f0284_f0289_champion_hud_receipt_pc34(&profile, &package, 0, 3, 2, 116, 31, 100, &receipt) == 1 && receipt.valid && receipt.direction_delta == 2 && receipt.index_in_cell == 0 && receipt.bar_heights[0] == 8 && receipt.bar_heights[1] == 25 && receipt.bar_heights[2] == 25 && strcmp(receipt.value_current_text, " 31") == 0, "F0284/F0285/F0287-F0289 source receipt is material-bound");
+    CHECK(csb_v1_f0284_f0289_champion_hud_receipt_pc34(&profile, &package, 0, 3, 2, 116, 31, 100, &receipt) == 1 && receipt.valid && receipt.direction_delta == 2 && receipt.index_in_cell == 0 && receipt.bar_heights[0] == 7 && receipt.bar_heights[1] == 25 && receipt.bar_heights[2] == 25 && strcmp(receipt.value_current_text, " 31") == 0, "F0284/F0285/F0287-F0289 source receipt is material-bound");
     CHECK(memcmp(&before, &profile.party_state, sizeof(before)) == 0 && receipt.f0286_runtime_owner_required, "receipt does not mutate party and leaves F0286 ordered-cell ownership external");
+    profile.party_state.Champions[0].CurrentHealth = 1;
+    profile.party_state.Champions[0].CurrentStamina = 99;
+    profile.party_state.Champions[0].MaximumStamina = 100;
+    CHECK(csb_v1_f0284_f0289_champion_hud_receipt_pc34(&profile, &package, 0, 3, 2, 116, 1000, 1234, &receipt) &&
+          receipt.bar_heights[0] == 1 && receipt.bar_heights[1] == 24 &&
+          strcmp(receipt.value_current_text, "000") == 0 &&
+          strcmp(receipt.value_maximum_text, "234") == 0,
+          "F0287 truncates bars and F0288 returns three padded digits");
     package.palette_source.source_path[0] = '\0';
     CHECK(csb_v1_f0284_f0289_champion_hud_receipt_pc34(&profile, &package, 0, 3, 2, 116, 31, 100, &receipt) == 0, "missing authenticated panel material fails closed");
     printf("PASSED: %d\nFAILED: %d\n", passed, failed); return failed ? 1 : 0;
