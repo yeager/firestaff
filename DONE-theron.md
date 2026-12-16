@@ -12995,3 +12995,6 @@ masking, buffer mutation and VDC upload using a caller-owned live bus.
 The [intervening draw transaction](docs/source-lock/theron-disassembly/theron-intervening-draw-20261216.md)
 composes the verified glyph and rectangle paths. The optional [bitmap transaction trace](parity-evidence/theron_v1_bitmap_transaction_trace_20261216.md)
 checks ordered bus and VDC writes.
+
+The [scene direction step](docs/THERON_V1_SCENE_DIRECTION_STEP.md)
+models the bounded regional direction and row updates.
