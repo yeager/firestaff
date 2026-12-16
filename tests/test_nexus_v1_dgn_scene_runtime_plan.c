@@ -230,6 +230,27 @@ static void test_lev01_owned_scene_plan(void)
               !receipt.fallback_geometry_permitted &&
               !receipt.fallback_visuals_permitted && receipt.no_draw_only,
           "LEV01 scene plan retains the source-owned Structure1F to Structure3 chain without raster or fallback promotion");
+    if (found) {
+        /* A deliberately degenerate matrix tests plumbing only. It is not
+         * a captured instance transform or a renderable scene. */
+        const int32_t matrix[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 65536};
+        const int32_t invalid_matrix[12] = {0};
+        const int32_t bounds[4] = {-160, 160, -112, 112};
+        Nexus_V1_DgnSceneProjectionReceipt projection;
+        CHECK(nexus_v1_dgn_scene_runtime_plan_project(
+                  &input, matrix, bounds, &receipt, &projection) == 1 &&
+                  projection.projected_vertex_count == receipt.mesh_vertex_count &&
+                  projection.face_index == receipt.selected_face_ordinal &&
+                  projection.corner_status == 1 && !projection.draw_permitted &&
+                  receipt.raster_submit_blocked && receipt.no_draw_only,
+              "Scene planner projects the source mesh without permitting drawing");
+        CHECK(!nexus_v1_dgn_scene_runtime_plan_project(
+                  &input, invalid_matrix, bounds, &receipt, &projection) &&
+                  receipt.status == NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_BLOCKED_PROJECTION &&
+                  projection.face_index == -1 && projection.corner_status == -1 &&
+                  !projection.draw_permitted,
+              "Invalid projection remains blocked");
+    }
     free(data);
 }
 

@@ -1,4 +1,5 @@
 #include "nexus_v1_dgn_scene_runtime_plan.h"
+#include "nexus_v1_fixed_projection.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -53,9 +54,11 @@ static int owner_cell_is_in_view(const Nexus_V1_DgnSceneRuntimePlanReceipt *view
             entry->structure1a_owner_y == view->right_y);
 }
 
-int nexus_v1_dgn_scene_runtime_plan_build(
+static int build_scene_plan(
     const Nexus_V1_DgnSceneRuntimePlanInput *input,
-    Nexus_V1_DgnSceneRuntimePlanReceipt *out_receipt)
+    const int32_t *matrix, const int32_t *bounds,
+    Nexus_V1_DgnSceneRuntimePlanReceipt *out_receipt,
+    Nexus_V1_DgnSceneProjectionReceipt *projection)
 {
     Nexus_V1_DgnStructure3MeshEntryReceipt mesh_entry;
     Nexus_V1_DgnStructure3Vector *vertices = NULL;
@@ -65,12 +68,18 @@ int nexus_v1_dgn_scene_runtime_plan_build(
     Nexus_V1_DgnMeshSourceFace *mesh_faces = NULL;
     Nexus_V1_DgnMeshInput mesh_input;
     Nexus_V1_DgnMesh mesh;
+    uint32_t *projected = NULL;
     const Nexus_V1_DgnStructure1FEntry *selected = NULL;
     int dx, dy;
     int left_dx, left_dy;
     int right_dx, right_dy;
     int index;
 
+    if (projection) {
+        memset(projection, 0, sizeof(*projection));
+        projection->face_index = -1;
+        projection->corner_status = -1;
+    }
     if (!out_receipt) return 0;
     reset_receipt(out_receipt,
                   NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_BLOCKED_INPUT);
@@ -222,6 +231,28 @@ int nexus_v1_dgn_scene_runtime_plan_build(
         goto cleanup;
     }
 
+    if (projection) {
+        uint32_t corners[4];
+        int corner_status;
+        out_receipt->status = NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_BLOCKED_PROJECTION;
+        if (!matrix || !bounds || bounds[0] > bounds[1] || bounds[2] > bounds[3])
+            goto cleanup;
+        projected = (uint32_t *)calloc((size_t)mesh.vertex_count, sizeof(*projected));
+        if (!projected ||
+            !nexus_v1_fixed_project_mesh(&mesh, matrix, projected, (size_t)mesh.vertex_count))
+            goto cleanup;
+        corner_status = nexus_v1_fixed_order_mesh_face(
+            &mesh, (size_t)out_receipt->selected_face_ordinal, projected,
+            (size_t)mesh.vertex_count, bounds, corners);
+        if (corner_status < 0) goto cleanup;
+        projection->projected_vertex_count = mesh.vertex_count;
+        projection->face_index = out_receipt->selected_face_ordinal;
+        projection->corner_status = corner_status;
+        memcpy(projection->corners, corners, sizeof(corners));
+        /* The scene planner has no VDP1 material or raster authority. */
+        projection->draw_permitted = 0;
+    }
+
     out_receipt->mesh_entry_bound = 1;
     out_receipt->mesh_vertex_count = mesh.vertex_count;
     out_receipt->mesh_face_count = mesh.face_count;
@@ -258,6 +289,7 @@ int nexus_v1_dgn_scene_runtime_plan_build(
         NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_READY_GEOMETRY_NO_DRAW;
 
 cleanup:
+    free(projected);
     free(vertices);
     free(normals);
     free(faces);
@@ -265,6 +297,25 @@ cleanup:
     free(mesh_faces);
     return out_receipt->status ==
         NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_READY_GEOMETRY_NO_DRAW;
+}
+
+int nexus_v1_dgn_scene_runtime_plan_build(
+    const Nexus_V1_DgnSceneRuntimePlanInput *input,
+    Nexus_V1_DgnSceneRuntimePlanReceipt *out_receipt)
+{
+    return build_scene_plan(input, NULL, NULL, out_receipt, NULL);
+}
+
+int nexus_v1_dgn_scene_runtime_plan_project(
+    const Nexus_V1_DgnSceneRuntimePlanInput *input, const int32_t matrix[12],
+    const int32_t bounds[4], Nexus_V1_DgnSceneRuntimePlanReceipt *out_receipt,
+    Nexus_V1_DgnSceneProjectionReceipt *out_projection)
+{
+    if (!out_projection) {
+        if (out_receipt) reset_receipt(out_receipt, NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_BLOCKED_INPUT);
+        return 0;
+    }
+    return build_scene_plan(input, matrix, bounds, out_receipt, out_projection);
 }
 
 const char *nexus_v1_dgn_scene_runtime_plan_status_name(
@@ -283,6 +334,8 @@ const char *nexus_v1_dgn_scene_runtime_plan_status_name(
         return "blocked-mesh-entry";
     case NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_BLOCKED_MESH_BUILD:
         return "blocked-mesh-build";
+    case NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_BLOCKED_PROJECTION:
+        return "blocked-projection";
     default:
         return "blocked-input";
     }

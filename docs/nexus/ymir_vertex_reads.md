@@ -371,3 +371,15 @@ python3 scripts/analyze_nexus_ymir_turn_step.py \
   --dump /path/to/ymir/dumps --library /path/to/native-library \
   --initial-heading 0x8000 --ticks 1
 ```
+
+## Scene-plan projection
+
+The scene planner can project the selected source mesh with an explicitly
+supplied instance matrix and screen bounds. The projection receipt contains
+the selected face's ordered corners and the projected vertex count. It
+always leaves drawing disabled. The caller must establish the matrix's
+instance ownership before using this path.
+
+The scene-plan test exercises the source-bound LEV01 mesh with a degenerate
+test matrix to check the plumbing and rejection of zero depth. The matrix
+is a test input and does not establish a retail camera transform.

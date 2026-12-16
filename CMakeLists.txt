@@ -3725,6 +3725,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_v1_dgn_scene_runtime_pla
     add_executable(test_nexus_v1_dgn_scene_runtime_plan
         tests/test_nexus_v1_dgn_scene_runtime_plan.c
         src/nexus/nexus_v1_dgn_scene_runtime_plan.c
+        src/nexus/nexus_v1_fixed_projection.c
         src/nexus/nexus_v1_dgn_mesh.c
         src/nexus/nexus_v1_dungeon.c
     )

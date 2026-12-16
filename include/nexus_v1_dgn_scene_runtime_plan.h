@@ -17,7 +17,8 @@ typedef enum {
     NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_BLOCKED_VIEW_PLAN = 2,
     NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_BLOCKED_STRUCTURE1F = 3,
     NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_BLOCKED_MESH_ENTRY = 4,
-    NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_BLOCKED_MESH_BUILD = 5
+    NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_BLOCKED_MESH_BUILD = 5,
+    NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_BLOCKED_PROJECTION = 6
 } Nexus_V1_DgnSceneRuntimePlanStatus;
 
 typedef struct {
@@ -91,6 +92,24 @@ typedef struct {
 int nexus_v1_dgn_scene_runtime_plan_build(
     const Nexus_V1_DgnSceneRuntimePlanInput *input,
     Nexus_V1_DgnSceneRuntimePlanReceipt *out_receipt);
+
+typedef struct {
+    int projected_vertex_count;
+    int face_index;
+    int corner_status;
+    uint32_t corners[4];
+    int draw_permitted;
+} Nexus_V1_DgnSceneProjectionReceipt;
+
+/*
+ * Project the selected source face using an externally bound instance matrix
+ * and screen bounds. The receipt never permits drawing. A zero return leaves
+ * the projection receipt empty and reports the failure in the plan receipt.
+ */
+int nexus_v1_dgn_scene_runtime_plan_project(
+    const Nexus_V1_DgnSceneRuntimePlanInput *input, const int32_t matrix[12],
+    const int32_t bounds[4], Nexus_V1_DgnSceneRuntimePlanReceipt *out_receipt,
+    Nexus_V1_DgnSceneProjectionReceipt *out_projection);
 
 const char *nexus_v1_dgn_scene_runtime_plan_status_name(
     Nexus_V1_DgnSceneRuntimePlanStatus status);
