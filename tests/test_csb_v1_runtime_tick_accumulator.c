@@ -554,6 +554,42 @@ static void test_csb_party_scents_decay_on_source_tick_boundaries(void)
     CHECK(profile.pc34_party_scents.entries[0].strength == 23u &&
               profile.pc34_party_scents.entries[1].strength == 24u,
           "F0331 uses its faster scent decay cadence while the party sleeps");
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.champion_count = 1;
+    profile.game_time = 63u;
+    profile.party_x = 3;
+    profile.party_y = 4;
+    profile.current_level = 2;
+    profile.pc34_party_scents.count = 5u;
+    profile.pc34_party_scents.entries[0] =
+        (DM1_V1_NeedsScentPc34Compat){ 3u, 4u, 2u, 1u };
+    profile.pc34_party_scents.entries[1] =
+        (DM1_V1_NeedsScentPc34Compat){ 3u, 4u, 1u, 1u };
+    profile.pc34_party_scents.entries[2] =
+        (DM1_V1_NeedsScentPc34Compat){ 3u, 4u, 2u, 7u };
+    profile.pc34_party_scents.entries[3] =
+        (DM1_V1_NeedsScentPc34Compat){ 4u, 4u, 2u, 1u };
+    profile.pc34_party_scents.entries[4] =
+        (DM1_V1_NeedsScentPc34Compat){ 5u, 4u, 2u, 8u };
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          profile.pc34_party_scents.count == 5u &&
+          profile.pc34_party_scents.entries[0].strength == 1u &&
+          profile.pc34_party_scents.entries[1].strength == 0u &&
+          profile.pc34_party_scents.entries[2].strength == 7u &&
+          profile.pc34_party_scents.entries[3].strength == 0u &&
+          profile.pc34_party_scents.entries[4].strength == 8u,
+          "F0331 preserves all current-location scents but decays other maps");
+
+    profile.game_time = 127u;
+    profile.pc34_party_scents.entries[0].mapX = 0u;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          profile.pc34_party_scents.count == 3u &&
+          profile.pc34_party_scents.entries[0].mapIndex == 2u &&
+          profile.pc34_party_scents.entries[0].strength == 7u &&
+          profile.pc34_party_scents.entries[1].strength == 0u &&
+          profile.pc34_party_scents.entries[2].strength == 8u,
+          "F0331 removes expired leading scents and rechecks shifted entries");
 }
 
 static void test_timeline_events_fire_before_game_time_increment(void)
@@ -9014,6 +9050,99 @@ static void test_input_current_stairs_turn_and_back_take_stairs(void)
           "F0366 charges only living champions before taking stairs");
 }
 
+static void test_input_floor_sensor_leave_before_enter(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_PartyState party;
+    struct Dm1V1InputCommandQueuePc34Compat queue;
+    CSB_V1_InputCommandRuntimeResult result;
+    uint8_t raw[128];
+
+    /* F0267 removes the source before adding the destination. Both HOLD
+     * sensors address the same fakewall, so the final receipt must be SET. */
+    make_real_format_sensor_dungeon(
+        &dungeon, raw, sizeof(raw), 1, 0, (uint8_t)(1u << 5),
+        DM1_SENSOR_FLOOR_PARTY, (uint16_t)(DM1_EFFECT_HOLD << 3),
+        make_sensor_target(2, 0, 0));
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[3] = 70;
+    dungeon.thing_type_counts[3] = 2;
+    /* Move the two square-first entries ahead of the sensor records. */
+    test_put_le16(raw, 66, (uint16_t)(3u << 10));
+    test_put_le16(raw, 68, (uint16_t)((3u << 10) | 1u));
+    raw[real_format_square_offset(1, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 70, 0xfffeu);
+    test_put_le16(raw, 72, DM1_SENSOR_FLOOR_PARTY);
+    test_put_le16(raw, 74, (uint16_t)(DM1_EFFECT_HOLD << 3));
+    test_put_le16(raw, 76, make_sensor_target(2, 0, 0));
+    test_put_le16(raw, 78, 0xfffeu);
+    test_put_le16(raw, 80, DM1_SENSOR_FLOOR_PARTY);
+    test_put_le16(raw, 82, (uint16_t)(DM1_EFFECT_HOLD << 3));
+    test_put_le16(raw, 84, make_sensor_target(2, 0, 0));
+    raw[real_format_square_offset(2, 0)] = (uint8_t)(6u << 5);
+
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    seed_two_champion_party(&party);
+    party.ChampionCount = 1;
+    party.PartyDirection = CSB_V1_DIR_NORTH;
+    party.PartyMapX = party.PartyMapY = 1;
+    CHECK(csb_v1_runtime_set_party_state(&profile, &party) == 0,
+          "leave/enter sensor fixture imports party");
+    profile.party_x = profile.party_y = 1;
+    profile.party_dir = CSB_V1_DIR_NORTH;
+    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+    CHECK(DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+              &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0) == 1,
+          "leave/enter sensor fixture queues forward");
+    CHECK(csb_v1_runtime_process_input_queue(
+              &profile, &queue, 0, 0, 0, &result) == 1,
+          "leave/enter sensor fixture processes forward");
+    CHECK(result.sensor_trigger_count == 2 &&
+              result.sensor_last_effect == DM1_EFFECT_SET,
+          "source HOLD clears before destination HOLD sets");
+}
+
+static void test_input_turn_nondirectional_hold_sensor(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_PartyState party;
+    struct Dm1V1InputCommandQueuePc34Compat queue;
+    CSB_V1_InputCommandRuntimeResult result;
+    uint8_t raw[128];
+
+    /* F0365 calls F0276 with PartySquare=true on both sides of
+     * the turn. F0276 skips non-directional C003 before HOLD handling. */
+    make_real_format_sensor_dungeon(
+        &dungeon, raw, sizeof(raw), 1, 1, (uint8_t)(1u << 5),
+        DM1_SENSOR_FLOOR_PARTY, (uint16_t)(DM1_EFFECT_HOLD << 3),
+        make_sensor_target(2, 0, 0));
+    raw[real_format_square_offset(2, 0)] = (uint8_t)(6u << 5);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    seed_two_champion_party(&party);
+    party.ChampionCount = 1;
+    party.PartyMapX = party.PartyMapY = 1;
+    party.PartyDirection = CSB_V1_DIR_NORTH;
+    CHECK(csb_v1_runtime_set_party_state(&profile, &party) == 0,
+          "turn HOLD fixture imports party");
+    profile.party_x = profile.party_y = 1;
+    profile.party_dir = CSB_V1_DIR_NORTH;
+    DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+    CHECK(DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+              &queue, DM1_V1_COMMAND_TURN_RIGHT, 0, 0) == 1,
+          "turn HOLD fixture queues right");
+    CHECK(csb_v1_runtime_process_input_queue(
+              &profile, &queue, 0, 0, 0, &result) == 1,
+          "turn HOLD fixture processes right");
+    CHECK(profile.party_dir == CSB_V1_DIR_EAST &&
+              result.sensor_trigger_count == 0 && result.sensor_event_count == 0,
+          "F0276 skips non-directional C003 while turning in place");
+}
+
 static void test_input_turn_directional_floor_sensor(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -11037,6 +11166,8 @@ int main(void)
     test_timeline_wall_gate_and_generator_sensor_mutations();
     test_input_forward_c008_party_possession_sensor();
     test_input_current_stairs_turn_and_back_take_stairs();
+    test_input_floor_sensor_leave_before_enter();
+    test_input_turn_nondirectional_hold_sensor();
     test_input_turn_directional_floor_sensor();
     test_input_command_queue_turn_reaches_runtime_party_state();
     test_input_command_queue_move_boundary_does_not_claim_movement();

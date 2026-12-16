@@ -322,6 +322,45 @@ int main(void)
     check(!csb_v1_wall_aspect_inscription_receipt(
               &runtime, 0, 1, DM1_V1_VIEW_WALL_D2R_LEFT_PC34, &receipt),
           "opposite side view fails closed instead of borrowing the C02 face");
+    /* F0172 BUG0_76 keeps one G0290 text pointer per wall square.
+     * A later visible C02 supplies the text for every marked face. */
+    put16(raw + 68, (unsigned short)((2u << 14) | (2u << 10) | 1u));
+    dungeon.thing_type_counts[2] = 2;
+    put16(raw + 72, 0xfffeu);
+    put16(raw + 74, 1u);
+    check(csb_v1_wall_aspect_inscription_receipt(
+              &runtime, 0, 1, DM1_V1_VIEW_WALL_D2L_RIGHT_PC34, &receipt) &&
+          receipt.selected_text_thing == ((2u << 14) | (2u << 10) | 1u),
+          "F0172 later visible text supplies G0290 for the earlier face");
+    put16(raw + 74, 0u); /* Invisible text must not replace G0290. */
+    check(csb_v1_wall_aspect_inscription_receipt(
+              &runtime, 0, 1, DM1_V1_VIEW_WALL_D2L_RIGHT_PC34, &receipt) &&
+          receipt.selected_text_thing == ((1u << 14) | (2u << 10)),
+          "invisible text does not replace the G0290 pointer");
+    make_wall_text_fixture(&runtime, &dungeon, raw, 1);
+    /* The front M648 overlay is gated by the final F0172 ordinal, not
+     * merely by the presence of a visible C02 on the front face. */
+    {
+        CSB_V1_VisibleInscriptionReceipt front_receipt;
+        make_wall_text_fixture(&runtime, &dungeon, raw, 2);
+        runtime.party_x = 0;
+        runtime.party_y = 2;
+        put16(raw + 68, (unsigned short)((2u << 14) | (3u << 10)));
+        dungeon.thing_data_bases[3] = 72;
+        dungeon.thing_type_counts[3] = 1;
+        dungeon.map_wall_ornament_count[0] = 1;
+        put16(raw + 72, 0xfffeu);
+        put16(raw + 76, 0u);
+        check(!csb_v1_visible_front_inscription_receipt(&runtime, &front_receipt),
+              "front zero sensor suppresses M648 despite visible text");
+        put16(raw + 76, 0x1000u);
+        check(!csb_v1_visible_front_inscription_receipt(&runtime, &front_receipt),
+              "front ordinary ornament suppresses M648");
+        put16(raw + 76, 0x2000u);
+        check(csb_v1_visible_front_inscription_receipt(&runtime, &front_receipt) &&
+              front_receipt.selected_text_thing == ((2u << 14) | (2u << 10)),
+              "front sensor selecting the inscription retains M648 text");
+    }
     /* ReDMCSB F0171 random ornaments require the raw wall-side permission
      * bit. F0170 returns a map-local ordinal, which must then resolve through
      * the authenticated G0261 map table before F0107 selects a global M615. */

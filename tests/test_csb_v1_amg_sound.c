@@ -70,6 +70,7 @@ static void test_rejections(void)
 
 static void test_sample_conversion(void)
 {
+    int byte;
     check(csb_v1_amg_sound_sample_to_s16(0x00) == 0,
           "sample 0x00 -> 0");
     check(csb_v1_amg_sound_sample_to_s16(0x7f) == 32512,
@@ -78,6 +79,14 @@ static void test_sample_conversion(void)
           "sample 0x80 -> negative peak");
     check(csb_v1_amg_sound_sample_to_s16(0xff) == -256,
           "sample 0xff -> -256");
+    for (byte = 0; byte < 256; ++byte) {
+        int signed_sample = byte < 128 ? byte : byte - 256;
+        if (csb_v1_amg_sound_sample_to_s16((uint8_t)byte) != signed_sample * 256) {
+            check(0, "all signed 8-bit samples convert exactly");
+            return;
+        }
+    }
+    check(1, "all signed 8-bit samples convert exactly");
 }
 
 int main(void)

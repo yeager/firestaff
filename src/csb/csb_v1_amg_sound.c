@@ -57,5 +57,8 @@ int csb_v1_amg_sound_parse(const uint8_t* data,
 
 int16_t csb_v1_amg_sound_sample_to_s16(uint8_t sampleByte)
 {
-    return (int16_t)((int16_t)(int8_t)sampleByte << 8);
+    /* Multiplication also defines the conversion for negative samples;
+     * left-shifting a negative signed value is undefined in C. */
+    int sample = sampleByte < 128u ? (int)sampleByte : (int)sampleByte - 256;
+    return (int16_t)(sample * 256);
 }

@@ -3455,6 +3455,30 @@ static void csb_v1_runtime_apply_pending_champion_damage(
 
 /* ── Internal tick helper ─────────────────────────────────────────────── */
 
+/* CHAMPION.C F0331 (MEDIA529): do not decay any scent at the
+ * current party location, including earlier visits. The newest entry is
+ * excluded from the loop. F0316 removes an exhausted first entry and the
+ * shifted entry is examined at index zero on the next iteration. */
+static void csb_v1_runtime_f0331_decay_scents(CSB_V1_RuntimeProfile *profile)
+{
+    DM1_V1_NeedsScentListPc34Compat *scents = &profile->pc34_party_scents;
+    int index = 0;
+    if (scents->count > DM1_V1_NEEDS_SCENT_CAPACITY) return;
+    while (index < (int)scents->count - 1) {
+        DM1_V1_NeedsScentPc34Compat *scent = &scents->entries[index];
+        if ((int)scent->mapX != profile->party_x ||
+            (int)scent->mapY != profile->party_y ||
+            (int)scent->mapIndex != profile->current_level) {
+            if (scent->strength) --scent->strength;
+            if (!scent->strength && index == 0) {
+                if (!DM1_V1_Needs_DeleteScentPc34Compat(scents, 0u)) return;
+                continue;
+            }
+        }
+        ++index;
+    }
+}
+
 static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile)
 {
     struct DM1_EventQueue_V1 queue_snapshot;
@@ -3564,7 +3588,7 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile)
      * scent decay before its other champion time effects. */
     if (profile->champion_count > 0 && (profile->game_time &
          (profile->csbwin_party_sleeping ? 15u : 63u)) == 0u) {
-        DM1_V1_Needs_DecayScentsPc34Compat(&profile->pc34_party_scents);
+        csb_v1_runtime_f0331_decay_scents(profile);
     }
 
     /* Chaos Magic spell grid is versioned on each tick.
@@ -20974,9 +20998,11 @@ static void csb_v1_runtime_process_party_floor_sensors_at_level(
                 trigger = add_party &&
                     (sensor_data == ((profile->party_dir & 3) + 1));
             } else if (party_square) {
-                /* ReDMCSB MOVESENS.C F0276:1677-1680: a non-directional C003
-                 * does not re-trigger while the party stays on the square. */
-                trigger = 0;
+                /* F0276 jumps past the effect entirely when a non-directional
+                 * C003 sees the party already on the square. HOLD must not
+                 * produce a CLEAR for this skipped sensor. */
+                thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
+                continue;
             }
             break;
         case 5: /* C005_SENSOR_FLOOR_PARTY_ON_STAIRS */
@@ -21101,6 +21127,19 @@ static void csb_v1_runtime_process_party_floor_sensors_at(
         result);
 }
 
+static void csb_v1_runtime_remove_party_floor_sensors(
+    CSB_V1_RuntimeProfile *profile,
+    CSB_V1_InputCommandRuntimeResult *result)
+{
+    if (!profile || !result || result->sensor_source_remove_checked) return;
+    /* F0267 removes the source before adding the destination. In particular,
+     * F0364 removes the party before changing maps or facing on stairs. */
+    result->sensor_source_remove_checked = 1;
+    csb_v1_runtime_process_party_floor_sensors_at_level(
+        profile, result->old_party_level, result->old_party_x,
+        result->old_party_y, 0, 0, result);
+}
+
 static void csb_v1_runtime_apply_party_floor_sensor_consequences(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_InputCommandRuntimeResult *result)
@@ -21110,27 +21149,7 @@ static void csb_v1_runtime_apply_party_floor_sensor_consequences(
         return;
     }
 
-    result->sensor_source_remove_checked = 1;
-    /* ReDMCSB MOVESENS.C F0267:801-806: the removal pass observes the square
-     * the party is leaving, i.e. L0725_B_PartySquare is true there. */
-    csb_v1_runtime_process_party_floor_sensors_at_level(
-        profile,
-        result->old_party_level,
-        result->old_party_x,
-        result->old_party_y,
-        0,
-        1,
-        result);
-    if (result->stair_transition_applied && result->movement_step_applied) {
-        csb_v1_runtime_process_party_floor_sensors_at_level(
-            profile,
-            result->old_party_level,
-            result->movement_destination_x,
-            result->movement_destination_y,
-            0,
-            0,
-            result);
-    }
+    csb_v1_runtime_remove_party_floor_sensors(profile, result);
     /* On a map change MOVESENS.C F0267 defers the destination pass.
      * GAMELOOP.C:58-63 runs F0003, then F0267 with no source square
      * on the new party map. The runtime has already switched maps and
@@ -36293,6 +36312,7 @@ int csb_v1_runtime_process_input_queue(
     switch (local_result.queue_result.command) {
     case DM1_V1_COMMAND_TURN_LEFT:
         if (csb_v1_runtime_current_square_is_stairs(profile, NULL, NULL)) {
+            csb_v1_runtime_remove_party_floor_sensors(profile, &local_result);
             csb_v1_runtime_take_current_stairs(profile, &local_result);
             csb_v1_runtime_mark_deferred_new_party_map_index(&local_result);
             csb_v1_runtime_apply_party_floor_sensor_consequences(
@@ -36319,6 +36339,7 @@ int csb_v1_runtime_process_input_queue(
         break;
     case DM1_V1_COMMAND_TURN_RIGHT:
         if (csb_v1_runtime_current_square_is_stairs(profile, NULL, NULL)) {
+            csb_v1_runtime_remove_party_floor_sensors(profile, &local_result);
             csb_v1_runtime_take_current_stairs(profile, &local_result);
             csb_v1_runtime_mark_deferred_new_party_map_index(&local_result);
             csb_v1_runtime_apply_party_floor_sensor_consequences(
@@ -36374,6 +36395,7 @@ int csb_v1_runtime_process_input_queue(
                 memset(&step_result, 0, sizeof(step_result));
                 csb_v1_movement_command_step_runtime_decrement_stamina_pc34_compat(
                     profile, &step_result);
+                csb_v1_runtime_remove_party_floor_sensors(profile, &local_result);
                 csb_v1_runtime_take_current_stairs(profile, &local_result);
             } else {
                 local_result.unsupported_runtime_command =
@@ -36422,6 +36444,9 @@ int csb_v1_runtime_process_input_queue(
                             &local_result);
                     }
                 }
+                if (local_result.movement_step_applied) {
+                    csb_v1_runtime_remove_party_floor_sensors(profile, &local_result);
+                }
                 csb_v1_runtime_apply_destination_chain(profile, &local_result);
                 if (local_result.movement_step_applied &&
                     local_result.movement_destination_square_type ==
@@ -36438,6 +36463,13 @@ int csb_v1_runtime_process_input_queue(
                         local_result.movement_destination_y,
                         1,
                         0,
+                        &local_result);
+                    /* F0364 immediately removes the party from this stair
+                     * square before F0284 changes its facing. */
+                    csb_v1_runtime_process_party_floor_sensors_at_level(
+                        profile, local_result.old_party_level,
+                        local_result.movement_destination_x,
+                        local_result.movement_destination_y, 0, 0,
                         &local_result);
                 }
                 csb_v1_runtime_apply_destination_stairs(profile, &local_result);

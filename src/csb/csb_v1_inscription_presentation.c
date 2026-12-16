@@ -714,7 +714,7 @@ int csb_v1_wall_aspect_inscription_receipt(
 {
     const CSB_V1_DungeonData *dungeon;
     uint16_t thing, selected = THING_NONE;
-    int wall_cell, guard = 0, lines = 0;
+    int wall_cell, guard = 0, lines = 0, face_has_text = 0;
     char decoded[256];
     if (!out) return 0;
     memset(out, 0, sizeof(*out));
@@ -734,16 +734,26 @@ int csb_v1_wall_aspect_inscription_receipt(
         int type = THING_GET_TYPE(thing);
         if (type > 3) break; /* F0172 ordered text/sensor prefix. */
         if (type == THING_TYPE_TEXTSTRING &&
-            (int)THING_GET_CELL(thing) == wall_cell &&
             csb_v1_runtime_decode_visible_inscription_text_pc34(
                 runtime, thing, decoded, (int)sizeof(decoded))) {
-            selected = thing;
-            lines = csb_v1_text_line_count(decoded);
-            break;
+            const int cell = (int)THING_GET_CELL(thing);
+            const int reference_i34 =
+                runtime->variant_id == CSB_V1_VARIANT_REFERENCE_I34_EN ||
+                runtime->variant_id == CSB_V1_VARIANT_REFERENCE_I34_MULTI;
+            if (cell == wall_cell) face_has_text = 1;
+            /* G0290 is a single square-wide text pointer. ReDMCSB updates
+             * it for every visible C02, except I34 which updates only on
+             * the front face (BUG0_76). The face ordinal remains separate. */
+            if (!reference_i34 || ((cell - runtime->party_dir) & 3) == 2)
+                selected = thing;
         }
         thing = csb_v1_runtime_next_thing(dungeon, thing);
     }
-    if (selected == THING_NONE || lines < 1) return 0;
+    if (!face_has_text || selected == THING_NONE ||
+        !csb_v1_runtime_decode_visible_inscription_text_pc34(
+            runtime, selected, decoded, (int)sizeof(decoded))) return 0;
+    lines = csb_v1_text_line_count(decoded);
+    if (lines < 1) return 0;
     out->valid = 1;
     out->view_wall_index = view_wall_index;
     out->wall_cell = wall_cell;
@@ -961,11 +971,24 @@ int csb_v1_visible_front_inscription_receipt(
         if (type == THING_TYPE_TEXTSTRING &&
             csb_v1_runtime_decode_visible_inscription_text_pc34(
                 runtime, thing, decoded, (int)sizeof(decoded))) {
-            /* F0172 publishes G0290 for every visible C02 (BUG0_76), while
-             * the facing ornament itself belongs to cell direction + 2. */
+            /* F0172 publishes G0290 for every visible C02 (BUG0_76). */
             selected = thing;
             if ((((int)THING_GET_CELL(thing) - runtime->party_dir) & 3) == 2)
                 front = 1;
+        } else if (type == THING_TYPE_SENSOR &&
+                   ((((int)THING_GET_CELL(thing) - runtime->party_dir) & 3) == 2)) {
+            const uint8_t *record;
+            int size = 0;
+            record = csb_v1_dungeon_get_thing_record(
+                dungeon, thing, NULL, NULL, &size);
+            if (record && size >= 6) {
+                const unsigned ordinal =
+                    ((unsigned)record[4] | ((unsigned)record[5] << 8)) >> 12;
+                /* F0172 replaces the face ordinal with the sensor ordinal.
+                 * F0107 draws M648 only for the final inscription slot. */
+                front = ordinal == (unsigned)(
+                    dungeon->map_wall_ornament_count[runtime->current_level] + 1);
+            }
         }
         thing = csb_v1_runtime_next_thing(dungeon, thing);
     }
