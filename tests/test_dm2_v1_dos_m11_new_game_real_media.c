@@ -225,6 +225,108 @@ static int dos_inventory_icons_match_retail_gdat(
     return 1;
 }
 
+static int dos_squad_hand_items_match_retail_gdat(
+    DM2_V1_BootProfile *profile,
+    const uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT])
+{
+    const DM2_V1_AssetLoader *loader =
+        profile ? dm2_v1_boot_asset_loader(profile) : NULL;
+    int item_icons_checked = 0;
+    if (!loader || !framebuffer) return 0;
+
+    for (uint8_t champion = 0u;
+         champion < (uint8_t)dm2_v1_runtime_get_champion_count() &&
+         champion < 4u; ++champion) {
+        DM2_V1_RuntimeSourceHeroStateReceipt hero;
+        if (!dm2_v1_runtime_get_source_hero_state(champion, &hero) ||
+            hero.party_position < 0 || hero.party_position > 3 ||
+            hero.absolute_direction < 0 || hero.absolute_direction > 3 ||
+            hero.cur_hp <= 0) continue;
+
+        for (uint8_t hand = 0u; hand < 2u; ++hand) {
+            DM2_V1_RuntimeInventoryIconSource source;
+            DM2_V1_QueryGdatSummaryImageReceipt summary;
+            int matched_pixels = 0;
+            int opaque_pixels = 0;
+            DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+            uint8_t *pixels = NULL;
+            int width = 0, height = 0;
+            uint16_t object = (uint16_t)dm2_v1_runtime_get_champion_inventory_object(
+                champion, hand);
+
+            if (object == 0u || object == 0xffffu ||
+                !dm2_v1_runtime_get_inventory_icon_source(
+                    champion, hand, &source) || source.category == 0u ||
+                !dm2_v1_query_gdat_summary_image_receipt(
+                    loader, source.category, source.item_type,
+                    source.image_field, &summary) || !summary.accepted ||
+                summary.colors != 16u) continue;
+            pixels = dm2_v1_asset_load_image_field(
+                loader, source.category, source.item_type, source.image_field,
+                &width, &height, &format);
+            if (!pixels || width <= 0 || height <= 0 ||
+                (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4)) {
+                dm2_v1_asset_free_pixels(pixels);
+                continue;
+            }
+
+            for (uint8_t side = 0u; side < 2u && matched_pixels < 8; ++side) {
+                DM2_V1_InventoryPanelHandSlotBackdropReceipt backdrop;
+                DM2_V1_GdatRaw4BlitPlacement placement;
+                int item_x, item_y;
+                if (!dm2_v1_inventory_panel_hand_slot_backdrop_receipt(
+                        loader, hand, side, (uint8_t)hero.party_position,
+                        (uint8_t)dm2_v1_runtime_get_party_dir(), &backdrop) ||
+                    !backdrop.valid ||
+                    !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                        loader, backdrop.expanded_rect_index,
+                        backdrop.decoded_width, backdrop.decoded_height,
+                        &placement) || placement.destination.x < 0 ||
+                    placement.destination.y < 0 ||
+                    placement.destination.x + placement.destination.w >
+                        M11_FB_WIDTH || placement.destination.y +
+                        placement.destination.h > M11_FB_HEIGHT) continue;
+                item_x = placement.destination.x +
+                    (placement.destination.w - width) / 2;
+                item_y = placement.destination.y +
+                    (placement.destination.h - height) / 2;
+                for (int row = 0; row < height; ++row) {
+                    for (int column = 0; column < width; ++column) {
+                        uint8_t index = pixels[(size_t)row * (size_t)width +
+                                               (size_t)column];
+                        int x = item_x + column;
+                        int y = item_y + row;
+                        if (index >= 16u || index == 0x0cu) continue;
+                        ++opaque_pixels;
+                        if (x < 0 || y < 0 || x >= M11_FB_WIDTH ||
+                            y >= M11_FB_HEIGHT) continue;
+                        if (framebuffer[(size_t)y * M11_FB_WIDTH +
+                                        (size_t)x] == summary.palette16[index])
+                            ++matched_pixels;
+                    }
+                }
+            }
+            dm2_v1_asset_free_pixels(pixels);
+            if (opaque_pixels == 0 || matched_pixels < 8) {
+                fprintf(stderr,
+                        "DM2 squad hand item missing at champion %u hand %u (%d/%d matching pixels)\n",
+                        (unsigned)champion, (unsigned)hand, matched_pixels,
+                        opaque_pixels);
+                return 0;
+            }
+            ++item_icons_checked;
+        }
+    }
+    if (item_icons_checked == 0) {
+        fputs("DM2 DOS save has no live hand item to verify in the squad panel\n",
+              stderr);
+        return 0;
+    }
+    printf("PASS: DM2 DOS squad hand panels show %d source-mapped item icons\n",
+           item_icons_checked);
+    return 1;
+}
+
 static int dos_selected_status_material(void)
 {
     const int count = dm2_v1_runtime_last_hud_material_trace_count();
@@ -942,6 +1044,14 @@ int main(int argc, char **argv)
                     view.dm2State.party_x,
                     view.dm2State.party_y,
                     view.dm2State.party_dir);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        memset(framebuffer, 0, sizeof(framebuffer));
+        M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        if (!dos_squad_hand_items_match_retail_gdat(profile, framebuffer)) {
+            fputs("FAIL: resumed DM2 DOS squad hand item icons differ from retail GDAT\n",
+                  stderr);
             M11_GameView_Shutdown(&view);
             return 1;
         }

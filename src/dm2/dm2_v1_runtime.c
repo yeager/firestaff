@@ -16461,6 +16461,32 @@ static void dm2_runtime_bind_source_squad_hands(
                 .champions[player].current_hp == 0;
             source.gray_overlay_required = !source.black_fill_required &&
                 (source.hand_cooldown != 0u || rt->source_sleeping);
+            /* DISPLAY_RIGHT_PANEL_SQUAD_HANDS renders each hero's held
+             * object over that hand's wood panel. Resolve the item image
+             * through DRAW_ITEM_ICON/GET_ITEM_ICON_ANIM_FRAME so the slot
+             * parity and source tick select the authentic frame. */
+            if (!source.black_fill_required) {
+                DM2_V1_RuntimeInventoryIconSource item_source;
+                memset(&item_source, 0, sizeof(item_source));
+                if (dm2_v1_runtime_get_inventory_icon_source(
+                        (uint8_t)player, (uint8_t)hand, &item_source)) {
+                    int item_gdat_index =
+                        dm2_v1_viewport_item_graphic_index(
+                            item_source.category, item_source.item_type,
+                            item_source.image_field);
+                    const uint8_t *item_pixels = NULL;
+                    int item_width = 0, item_height = 0, item_stride = 0;
+                    if (item_gdat_index != 0 &&
+                        viewport->asset_fetch(viewport->asset_user,
+                            item_gdat_index, &item_pixels, &item_width,
+                            &item_height, &item_stride) == 0 && item_pixels &&
+                        item_width > 0 && item_height > 0 &&
+                        item_stride >= item_width) {
+                        source.item_present = 1u;
+                        source.item_gdat_index = item_gdat_index;
+                    }
+                }
+            }
             source.map_load_token = viewport->gdat_scene_map_load_token;
             source.scene_control_hash = viewport->gdat_scene_control_hash;
             source.palette_hash = viewport->gdat_interface_palette_hash;
@@ -18205,13 +18231,22 @@ static void dm2_runtime_bind_source_hand_action(
             }
         }
         if (action_found) {
-            int item_gdat_index = dm2_v1_viewport_item_graphic_index(
-                cls1, cls2, 0x18);
+            DM2_V1_RuntimeInventoryIconSource item_source;
+            int item_gdat_index = 0;
             const uint8_t *item_pixels = NULL;
             int item_width = 0;
             int item_height = 0;
             int item_stride = 0;
 
+            memset(&item_source, 0, sizeof(item_source));
+            if (dm2_v1_runtime_get_inventory_icon_source(
+                    (uint8_t)player_index,
+                    (uint8_t)rt->source_curactmode, &item_source) &&
+                item_source.source_record == item_word &&
+                item_source.category == cls1 && item_source.item_type == cls2) {
+                item_gdat_index = dm2_v1_viewport_item_graphic_index(
+                    cls1, cls2, item_source.image_field);
+            }
             if (item_gdat_index != 0 &&
                 viewport->asset_fetch(viewport->asset_user,
                     item_gdat_index, &item_pixels, &item_width,
