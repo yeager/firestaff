@@ -58012,19 +58012,49 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
         "FIRESTAFF_THERON_VCE_TEST_BINARY=$<TARGET_FILE:test_theron_v1_vce_palette_ports>")
 endif()
 
-if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_tile_dispatch.c")
-    add_executable(test_theron_v1_scene_tile_dispatch tests/test_theron_v1_scene_tile_dispatch.c)
-    target_link_libraries(test_theron_v1_scene_tile_dispatch PRIVATE firestaff_theron)
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_initial_bands.c")
+    add_executable(test_theron_v1_scene_initial_bands tests/test_theron_v1_scene_initial_bands.c)
+    target_link_libraries(test_theron_v1_scene_initial_bands PRIVATE firestaff_theron)
     if(NOT MSVC)
-        target_compile_options(test_theron_v1_scene_tile_dispatch PRIVATE -UNDEBUG -Wall -Wextra -O2)
+        target_compile_options(test_theron_v1_scene_initial_bands PRIVATE -UNDEBUG -Wall -Wextra -O2)
     else()
-        target_compile_options(test_theron_v1_scene_tile_dispatch PRIVATE /UNDEBUG)
+        target_compile_options(test_theron_v1_scene_initial_bands PRIVATE /UNDEBUG)
     endif()
-    add_test(NAME theron_v1_scene_tile_dispatch_source COMMAND "${Python3_EXECUTABLE}"
-        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_tile_dispatch_source.py")
-    set_tests_properties(theron_v1_scene_tile_dispatch_source PROPERTIES SKIP_RETURN_CODE 77
+    add_test(NAME theron_v1_scene_initial_bands_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_initial_bands_source.py")
+    set_tests_properties(theron_v1_scene_initial_bands_source PROPERTIES SKIP_RETURN_CODE 77
         LABELS "theron;disassembly;real_data" ENVIRONMENT
-        "FIRESTAFF_THERON_V1_SCENE_TILE_DISPATCH_TEST_BINARY=$<TARGET_FILE:test_theron_v1_scene_tile_dispatch>")
+        "FIRESTAFF_THERON_V1_SCENE_INITIAL_BANDS_TEST_BINARY=$<TARGET_FILE:test_theron_v1_scene_initial_bands>")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_neighbors.c")
+    add_executable(test_theron_v1_scene_neighbors tests/test_theron_v1_scene_neighbors.c)
+    target_link_libraries(test_theron_v1_scene_neighbors PRIVATE firestaff_theron)
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_scene_neighbors PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_scene_neighbors PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_scene_neighbors_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_neighbors_source.py")
+    set_tests_properties(theron_v1_scene_neighbors_source PROPERTIES SKIP_RETURN_CODE 77
+        LABELS "theron;disassembly;real_data" ENVIRONMENT
+        "FIRESTAFF_THERON_V1_SCENE_NEIGHBORS_TEST_BINARY=$<TARGET_FILE:test_theron_v1_scene_neighbors>")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_draw_dispatch.c")
+    add_executable(test_theron_v1_scene_draw_dispatch tests/test_theron_v1_scene_draw_dispatch.c)
+    target_link_libraries(test_theron_v1_scene_draw_dispatch PRIVATE firestaff_theron)
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_scene_draw_dispatch PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_scene_draw_dispatch PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_scene_draw_dispatch_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_draw_dispatch_source.py")
+    set_tests_properties(theron_v1_scene_draw_dispatch_source PROPERTIES SKIP_RETURN_CODE 77
+        LABELS "theron;disassembly;real_data" ENVIRONMENT
+        "FIRESTAFF_THERON_V1_SCENE_DRAW_DISPATCH_TEST_BINARY=$<TARGET_FILE:test_theron_v1_scene_draw_dispatch>")
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_assets.c")

@@ -1,9 +1,10 @@
 # Theron scene source assets
 
 During verified party initialization, the boot profile copies the initial
-canvas commands and surface table from the original Track 02 BIN before
-releasing the temporary media buffer. The profile owns these bounded values
-for its lifetime. Dungeon resets do not invalidate them.
+canvas commands, stage bands, draw records, neighbor descriptors and surface
+table from the original Track 02 BIN before releasing the temporary media
+buffer. The profile owns these bounded values for its lifetime. Dungeon
+resets do not invalidate them.
 
 The reader checks the full image identity and supports the JP and US
 MODE1/2352 layouts accepted by the underlying scene readers. Other layouts

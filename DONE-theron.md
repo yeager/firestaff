@@ -12720,10 +12720,19 @@ surface table before releasing the raw Track 02 buffer. The reader verifies
 the entire JP/US BIN identity. Scene selection and live display state remain
 open. See [Scene source assets](docs/THERON_V1_SCENE_ASSETS.md).
 
-## 2026-12-16 — indexed scene tile dispatch
+## 2026-12-16 — indexed scene draw dispatch
 
-The source reader retains the regional $5C8C pointer columns and resolves
-the bounded ordinary path through the far-call mapping. Tests compare all
-entries against the original JP and US BINs. The special $40 path and
-live selector production remain separate. See
-[Scene tile dispatch](docs/THERON_V1_SCENE_TILE_DISPATCH.md).
+The source reader retains the regional $5C8C pointer columns and their
+zero-terminated source records. The far-call copy routine establishes that
+the pointers address data in the mapped bank. Tests compare all admitted
+records against the original JP and US BINs. The special $40 path and live
+selector production remain separate. See
+[Scene draw dispatch](docs/THERON_V1_SCENE_DRAW_DISPATCH.md).
+
+## 2026-12-16 — source scene neighbor bands
+
+The native consumer follows the $C772 neighbor branch and clears the
+selected record flag before each ordered VDC rectangle. Authentic JP/US
+tables and all stage/visibility combinations have regression coverage.
+The live source of visibility bytes remains open. See
+[Scene neighbor bands](docs/THERON_V1_SCENE_NEIGHBORS.md).

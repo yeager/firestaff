@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify indexed scene tile dispatch against private original media."""
+"""Verify the initial scene sequence against private original media."""
 import hashlib
 import os
 from pathlib import Path
@@ -8,7 +8,7 @@ import sys
 
 
 def main():
-    binary = os.environ.get("FIRESTAFF_THERON_V1_SCENE_TILE_DISPATCH_TEST_BINARY")
+    binary = os.environ.get("FIRESTAFF_THERON_V1_SCENE_INITIAL_BANDS_TEST_BINARY")
     found = False
     for variable, md5 in (("FIRESTAFF_THERON_TRACK02_JP_RAW", "b7afb338ad31be1025b53f9aff12d73a"),
                           ("FIRESTAFF_THERON_TRACK02_RAW", "f23601102138f87c33025877767ebf76")):
