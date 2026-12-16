@@ -9,6 +9,7 @@ bool theron_v1_scene_cold_scan_read_jp(const uint8_t *track,size_t size,
     if (!out || !theron_v1_scene_scan_resume_read_jp(track,size,md5,&r.scan) ||
         !theron_v1_scene_ground_lookup_read_jp(track,size,md5,&r.lookup) ||
         !theron_v1_scene_ground_chain_read_jp(track,size,md5,&r.chain) ||
+        !theron_v1_scene_cold_detach_read_jp(track,size,md5,&r.detach) ||
         !theron_v1_scene_post_ground_read_jp(track,size,md5,&r.post)) return false;
     r.tag=COLD_SCAN_TAG;
     *out=r;
@@ -63,6 +64,22 @@ bool theron_v1_scene_cold_scan_resume_jp(const TheronV1SceneColdScanSource *s,
     if (r.kind!=THERON_SCAN_RESUME_GROUND) return false;
     *out=(TheronV1SceneColdScan){THERON_COLD_SCAN_GROUND,r.handle,
         r.x,r.y,pending->direction,r.cursor,r.index};
+    return true;
+}
+
+bool theron_v1_scene_cold_scan_detach_resume_jp(const TheronV1SceneColdScanSource *s,
+    const TheronV1SceneColdScan *pending,uint16_t ground,uint8_t x,
+    const uint8_t *ram,size_t size,TheronV1SceneGroundBankView get,void *ctx,
+    uint8_t *mpr3,TheronV1SceneColdScan *out)
+{
+    TheronV1SceneColdScan next;
+    TheronV1SceneColdDetachResult removed;
+    if (!s || s->tag!=COLD_SCAN_TAG || !pending || !out ||
+        pending->route!=THERON_COLD_SCAN_HANDLER ||
+        !theron_v1_scene_cold_scan_resume_jp(s,pending,x,ram,size,&next) ||
+        !theron_v1_scene_cold_detach_jp(&s->detach,0x68,ground,pending->handle,
+            get,ctx,mpr3,&removed)) return false;
+    *out=next;
     return true;
 }
 

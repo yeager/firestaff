@@ -1,5 +1,18 @@
 # Firestaff project status
 
+**Theron native cold-scene verification (2026-12-16):** The JP source-backed
+draw reproduces 3,392 ordered VWR writes and the complete 65,536-byte VRAM
+snapshot in the private cold capture. The comparison excludes 272 separately
+scheduled SAT writes. A 69-frame capture verifies SAT timing, and a captured
+RAM replay checks the initial map, bounded non-head list splices and ground
+handoff. Native JP and US `--debug` probes verify host idle diagnostics.
+The live source clocks remain unbound in the host, and full scene scheduling,
+interactive presentation and gameplay parity remain open. See the
+[cold scene trace](THERON_V1_COLD_SCENE_TRACE.md),
+[cold scan](source-lock/theron_cold_scan_jp.md) and
+[timing diagnostics](THERON_V1_TIMING_DEBUG.md).
+
+
 **Theron JP state-only CDDA probe (run 17, 2026-12-04):** seven scripted
 controls from an authentic-media first-person state were consumed at
 non-System-Card polls. The patched CDDA-command observer saw zero commands;

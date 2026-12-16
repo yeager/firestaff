@@ -31,12 +31,18 @@ An optional capture replay additionally uses the authenticated 8 KB
 cold RAM snapshot and the loaded original map's initial tile, column
 and reference tables. The snapshot is taken at $C7DE after the scan.
 Its three occupied slots agree with the separately captured $CD9A
-trace. The replay checks the ordered handles, ground lookup and
-post-ground copy. It supplies the observed handler returns without
-executing the handlers. Initial map tables and the sampled source
+trace. The replay checks the ordered handles, bounded non-head bank
+splices, ground lookup and post-ground copy. It supplies the observed
+handler return shadows without executing the complete handlers. Initial map tables and the sampled source
 bank do not establish later mutable game state.
 
 Set FIRESTAFF_THERON_COLD_CAPTURE_PREFIX to the prefix of
 vdc.before.ram and FIRESTAFF_THERON_COLD_SCAN_TRACE to scan.tsv,
 along with a JP Track 02 path, to run theron_v1_cold_scan_capture.
 The test pins the two private capture hashes. Missing inputs skip it.
+
+The bounded detach-resume adapter composes the observed non-head
+type-6 splice with the scan return. It validates the next scan state
+before changing bank records. The caller supplies the live ground
+handle and the source return shadows. Other handler branches remain
+outside this adapter.

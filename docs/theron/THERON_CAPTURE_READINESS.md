@@ -1,5 +1,17 @@
 # Theron Capture Readiness
 
+## Native cold-scene evidence, 2026-12-16
+
+The [JP cold scene comparison](../THERON_V1_COLD_SCENE_TRACE.md) checks
+3,392 ordered scene writes and complete final VRAM. The
+[SAT scan clock](../theron-vdc-scan-clock.md) has a separate authenticated
+69-frame timing capture. The [cold scan replay](../source-lock/theron_cold_scan_jp.md)
+uses captured RAM and original map data, with bounded non-head splices.
+These tests supply source boundaries and do not establish an autonomous
+interactive scene. Native JP and US [debug timing probes](../THERON_V1_TIMING_DEBUG.md)
+report the host idle tick and explicitly unbound source clocks.
+
+
 ## HuC6280 disassembly tooling
 
 Theron source analysis uses MAME `unidasm` with the `h6280` architecture to

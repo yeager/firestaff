@@ -1,4 +1,5 @@
 #include "theron_v1_scene_cold_scan_jp.h"
+#include "theron_v1_scene_cold_detach_jp.h"
 #include "theron_v1_scene_media_internal.h"
 #include "theron_v1_startup_runtime_entry.h"
 #include "theron_v1_track02.h"
@@ -7,12 +8,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct { uint8_t bytes[8192]; } Bank;
+typedef struct { uint8_t bytes[2][8192]; } Bank;
 static bool bank_view(void *context,uint8_t bank,TheronV1SceneGroundBank *out)
 {
-    if (bank!=0x74u) return false;
+    if (bank<0x74u || bank>0x75u) return false;
     Bank *b=context;
-    *out=(TheronV1SceneGroundBank){bank,b->bytes,sizeof b->bytes};
+    *out=(TheronV1SceneGroundBank){bank,b->bytes[bank-0x74u],sizeof b->bytes[0]};
     return true;
 }
 
@@ -45,9 +46,14 @@ int main(int argc,char **argv)
     Theron_V1_World *world=calloc(1,sizeof *world);
     Bank bank;
     TheronV1SceneColdScanSource source;
+    uint8_t mpr=0;
     TheronV1SceneColdScan scan;
     REQUIRE(track && ram && world && ram_size==8192u);
     REQUIRE(theron_v1_scene_cold_scan_read_jp(track,size,md5,&source));
+    REQUIRE(scene_media_copy_user(track,size,md5,0x81800u+12u*8192u,
+        bank.bytes[0],sizeof bank.bytes[0]));
+    REQUIRE(scene_media_copy_user(track,size,md5,0x81800u+13u*8192u,
+        bank.bytes[1],sizeof bank.bytes[1]));
     theron_v1_world_init(world);
     REQUIRE(theron_v1_startup_runtime_load_initial_level_verified_only(world,track,
         size,md5,THERON_DUNGEON_1_AKUTUBA,NULL,0));
@@ -57,10 +63,13 @@ int main(int argc,char **argv)
     for (unsigned i=0;i<3;i++) {
         REQUIRE(scan.route==THERON_COLD_SCAN_HANDLER && scan.handle==handles[i] &&
             scan.cursor==i+3u && scan.x==1u && scan.y==0u);
-        /* The capture records these returns. The test replays the observed
-         * $32 and slot RAM, without executing the handler. */
-        REQUIRE(theron_v1_scene_cold_scan_resume_jp(&source,&scan,ram[0x32],
-            ram+0xc0b,0xf0,&scan));
+        /* The observed non-head path mutates the live bank records.
+         * The capture supplies $32 and slot RAM at the handler return. */
+        uint16_t ground;
+        REQUIRE(theron_v1_world_initial_ground_ref(world,world->current_dungeon,
+            world->current_level,scan.x,scan.y,&ground,NULL) && ground==0xcc02u);
+        REQUIRE(theron_v1_scene_cold_scan_detach_resume_jp(&source,&scan,ground,
+            ram[0x32],ram+0xc0b,0xf0,bank_view,&bank,&mpr,&scan));
     }
     REQUIRE(scan.route==THERON_COLD_SCAN_GROUND && scan.cursor==30u);
     int dungeon=world->current_dungeon,level=world->current_level;
@@ -69,14 +78,11 @@ int main(int argc,char **argv)
     unsigned column=map->source_cumulative_column_items/2u+scan.x;
     REQUIRE(column<world->source_column_thing_count_total[0] &&
         column<256u && scan.y<(unsigned)map->height);
-    REQUIRE(scene_media_copy_user(track,size,md5,0x81800u+12u*8192u,
-        bank.bytes,sizeof bank.bytes));
     TheronV1ScenePostGroundState post={.count_da=ram[0xda],
         .selected_2df3=ram[0xdf3],.previous_2e39=ram[0xe39],
         .stage0_bounds=(uint16_t)(ram[0x977]|(uint16_t)ram[0x97b]<<8)};
     memcpy(post.old_292b,ram+0x92b,3);
     memcpy(post.new_292e,ram+0x92e,3);
-    uint8_t mpr=0;
     REQUIRE(theron_v1_scene_cold_scan_ground_jp(&source,&scan,world,dungeon,level,
         &map->source_tiles[0][scan.x],0,0,NULL,0,bank_view,&bank,&mpr,&post,&scan)==false);
     uint8_t live_column[THERON_MAX_MAP_SIZE];

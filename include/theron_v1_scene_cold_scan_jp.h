@@ -4,12 +4,14 @@
 #include "theron_v1_scene_scan_resume.h"
 #include "theron_v1_scene_ground_lookup.h"
 #include "theron_v1_scene_ground_chain.h"
+#include "theron_v1_scene_cold_detach_jp.h"
 #include "theron_v1_scene_post_ground.h"
 
 typedef struct {
     TheronV1SceneScanResumeSource scan;
     TheronV1SceneGroundLookupSource lookup;
     TheronV1SceneGroundChainSource chain;
+    TheronV1SceneColdDetachSource detach;
     TheronV1ScenePostGroundSource post;
     uint32_t tag;
 } TheronV1SceneColdScanSource;
@@ -43,6 +45,16 @@ bool theron_v1_scene_cold_scan_begin_jp(const TheronV1SceneColdScanSource *,
 bool theron_v1_scene_cold_scan_resume_jp(const TheronV1SceneColdScanSource *,
     const TheronV1SceneColdScan *pending, uint8_t current_x,
     const uint8_t *ram, size_t ram_size, TheronV1SceneColdScan *out);
+
+/* Execute the supported non-head type-6 detach and resume the scan.
+ * ground is the live $504B result for the handler's candidate square.
+ * current_x and ram are the caller-owned values at the far return.
+ * Bank views must not alias ram or the output arguments. The callback
+ * must not mutate memory. Failure leaves bank bytes and outputs unchanged. */
+bool theron_v1_scene_cold_scan_detach_resume_jp(const TheronV1SceneColdScanSource *,
+    const TheronV1SceneColdScan *pending, uint16_t ground, uint8_t current_x,
+    const uint8_t *ram, size_t ram_size, TheronV1SceneGroundBankView, void *context,
+    uint8_t *mpr3, TheronV1SceneColdScan *out);
 
 /* At GROUND, bind live $5034 inputs for the returned coordinates. Resolve
  * the ground chain and apply the DA=1 $CDF4 copy. The result stops before

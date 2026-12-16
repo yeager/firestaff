@@ -668,6 +668,15 @@ queue acceptance, not audible hardware or retail sound parity.
 
 ## Theron's Quest
 
+**Native cold-scene verification (2026-12-16):** JP source-backed tests
+match the ordered scene VWR stream and complete captured VRAM. Separate
+SAT timing and captured-map scan tests pass. JP/US native `--debug` probes
+report host idle ticks with source clocks explicitly unbound. The full
+interactive scene and source-owned host timing remain open. See the
+[cold scene trace](THERON_V1_COLD_SCENE_TRACE.md) and
+[scan evidence](source-lock/theron_cold_scan_jp.md).
+
+
 **Latest reference replay (JP-labelled r21, 2026-12-02):** bounded BIOS helper and guest-input verifiers pass on an emulator-generated state. The unattested media identity, missing cold CD/RAM traces, map-reader contexts, VDC-I/O, and paired screenshot keep the package rejected. Mednafen logged an SBI open attempt, but the local authentic CUE/archive does not reference or contain SBI; its role is unverified. This does not change the native support status or prove gameplay. See the [r21 report](source-lock/theron-disassembly/theron-jp-state-only-r21-consumer-capture-rejected-20261202.md).
 
 
