@@ -5,7 +5,7 @@ At $D292 the low byte of averaged armor is shifted right once. $D2A5
 subtracts it from $82. $D2AA calls $5956 with Y=6. That helper calls
 $59B9 for multiplication and shifts the low 16-bit result right six times.
 The candidate defense routine $D410 caps its result at 100 at $D506–$D512.
-US equivalents use $5958/$59BB and $D50C–$D518.
+US equivalents use $5958/$59BB and $D519–$D525.
 
 The caller supplies the rolled pit damage (17–22) and the already averaged
 armor (0–100). The maximum product is 22 × 130 = 2860, so no 16-bit
