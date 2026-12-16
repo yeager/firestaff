@@ -13,6 +13,14 @@ not yield a valid crop for that route. Keep the detail pane open until its
 source rectangle/draw semantics and live visibility state are resolved. Do
 not draw these values into the compact HUD.
 
+2026-12-16 H2313 DOS capture retry: two DOSBox-X attempts against the local
+English retail archive were rejected by the raw-frame health gate. Captures
+contained the DOSBox console, repeated publisher frames, blank frames and
+intro-movie frames; neither route reached a distinct gameplay image. The
+H2312 title-to-first-dungeon event list is not yet validated for this
+DOSBox-X boot route. No capture was promoted; establish the actual intro/menu
+timing and input sequence before retrying the same-pose comparison.
+
 2026-12-15 DOS zero-scale HUD follow-up: Retail tests verify the source
 pane remains visible for empty bars. Additional poses and platforms remain
 unverified.
