@@ -13310,3 +13310,5 @@ native scene or timing parity.
 - Added the source-backed ground scan and a JP live-capture comparison for world pose selection. See [ground scan](docs/theron-scene-ground-scan.md) and [world lookup](docs/theron-scene-pose-lookup-world.md).
 
 - Composed the host pad sample with the bounded IRQ queue path. See [host IRQ queue](docs/theron-host-irq-queue.md).
+
+- Added the source-backed draw-cache clear to native VDC writes. See [draw cache clear](docs/theron-scene-draw-cache-clear.md).

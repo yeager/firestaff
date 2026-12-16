@@ -88,6 +88,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_pose_world_trace",
     "theron_v1_scene_ground_scan",
     "theron_v1_scene_draw_gates",
+    "theron_v1_scene_draw_cache_clear",
     "theron_v1_scene_palette_publication",
     "theron_v1_scene_palette_publication_trace",
     "theron_v1_host_irq_queue",
