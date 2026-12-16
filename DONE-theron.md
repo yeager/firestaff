@@ -13211,3 +13211,6 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Added the four source timer waits for sprite and background palette
   scheduling. The JP call trace establishes the intervening handoff
   boundaries. See [palette scheduling](docs/theron-scene-palette-schedule.md).
+- Added the bounded VDC interrupt acceptance and status-read handoff.
+  CPU timing and other interrupt sources remain caller-owned. See
+  [host IRQ handoff](docs/theron-v1-scene-host-irq.md).
