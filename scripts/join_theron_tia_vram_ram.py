@@ -37,6 +37,8 @@ def tia_rows(path):
             raise ValueError("unexpected TIA header")
         for line in stream:
             line = line.rstrip("\n")
+            if line.startswith(("tia_truncated ", "tia_zero_page_truncated ")):
+                raise ValueError("TIA trace is truncated")
             if line.startswith(("tia_start ", "tia_zero_page_access ")):
                 continue
             if header == v3 and line.startswith("syscard_flag_access "):
@@ -65,6 +67,8 @@ def ram_rows(path):
         if stream.readline().rstrip("\n") != WRITER_HEADER:
             raise ValueError("unexpected RAM writer header")
         for line in stream:
+            if line.startswith("main_ram_target_write_truncated="):
+                raise ValueError("RAM writer trace is truncated")
             match = RAM_WRITE.fullmatch(line.rstrip("\n"))
             if not match:
                 raise ValueError("malformed or truncated RAM writer trace")

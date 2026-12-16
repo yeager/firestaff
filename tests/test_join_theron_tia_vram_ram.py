@@ -77,6 +77,16 @@ class JoinTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             run_join(tia, ram, vwr)
 
+    def test_truncated_streams_are_rejected_after_a_valid_join(self):
+        tia, ram, vwr = traces()
+        for marker in ("tia_truncated after_rows=2 limit=2\n",
+                       "tia_zero_page_truncated after_rows=2 limit=2\n"):
+            with self.subTest(marker=marker):
+                with self.assertRaisesRegex(ValueError, "TIA trace is truncated"):
+                    run_join(tia + marker, ram, vwr)
+        with self.assertRaisesRegex(ValueError, "RAM writer trace is truncated"):
+            run_join(tia, ram + "main_ram_target_write_truncated=sample_limit limit=2\n", vwr)
+
     def test_wrong_vwr_value_or_pc_does_not_join(self):
         tia, ram, vwr = traces()
         for bad in (vwr.replace("value=1312 low=12 high=13", "value=1412 low=12 high=14"),
