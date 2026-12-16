@@ -12909,6 +12909,7 @@ static void m12_draw_main_view_modern(const M12_StartupMenuState* state,
     int cardW;
     int cardGap;
     int cardH;
+    int cardsTop;
     int cardColumns = 3;
     int i;
     int settingsSelected;
@@ -12923,8 +12924,9 @@ static void m12_draw_main_view_modern(const M12_StartupMenuState* state,
     cardsW = framebufferWidth - margin - cardsX;
     cardGap = 8;
     cardW = (cardsW - (cardGap * (cardColumns - 1))) / cardColumns;
-    cardH = (framebufferHeight - (margin * 2) - 18 - cardGap) / 2;
-    if (cardH < 100) cardH = 100;
+    cardsTop = margin + (state->quickResumeAvailable ? 26 : 0);
+    cardH = (framebufferHeight - (margin * 2) - 18 - cardGap -
+             (state->quickResumeAvailable ? 26 : 0)) / 2;
     settingsSelected = (state->selectedIndex == m12_entry_count() - 1);
 
     m12_draw_modern_background(state, framebuffer, framebufferWidth, framebufferHeight);
@@ -12971,7 +12973,7 @@ static void m12_draw_main_view_modern(const M12_StartupMenuState* state,
                            framebufferWidth,
                            framebufferHeight,
                            cardsX + (i % cardColumns) * (cardW + cardGap),
-                           margin + (i / cardColumns) * (cardH + cardGap),
+                           cardsTop + (i / cardColumns) * (cardH + cardGap),
                            cardW,
                            cardH,
                            i,

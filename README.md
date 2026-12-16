@@ -528,6 +528,10 @@ firestaff --game <dm1|csb|dm2|nexus|theron>
           --version
 ```
 
+Run `firestaff --help` for the short launcher reference. `firestaff --help-dev`
+lists scripted input, boot probes, media captures, and diagnostic flags used
+when testing builds. Help and version text are written to standard output.
+
 `--game` starts the selected game directly. When you choose Return to Menu
 afterward, Firestaff exits. Add `--menu` to open the launcher first and return
 to it after the game ends.

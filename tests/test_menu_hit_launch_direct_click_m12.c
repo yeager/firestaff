@@ -82,8 +82,8 @@ int main(void) {
     char manualDir[512];
     char manualPhysicalDir[512];
     const int gridLeft = 42 + 390 + 44;
-    const int cardW = (1920 - gridLeft - 48 - 22 * 2) / 3;
-    const int cardH = ((1080 - 130) - 40 - 22) / 2;
+    const int cardW = (1920 - gridLeft - 48 - 18 * 3) / 4;
+    const int cardH = ((1080 - 130) - 40 - 18) / 2;
     const int dm1CardCenterX = gridLeft + cardW / 2;
     const int cardCenterY = 40 + cardH / 2;
     const int launchCenterX = 960;
@@ -175,6 +175,24 @@ int main(void) {
         state.gameCardFlowStage = 0;
     }
     force_dm1_available(&state);
+
+    state.quickResumeAvailable = 1;
+    hit = M12_ModernMenu_HitTest(&state,
+                                 42 + 24 + (390 - 48) / 2,
+                                 40 + (1080 - 132) - 184 + 29);
+    if (!expect(hit.kind == M12_HIT_QUICK_RESUME,
+                "visible Continue rail control should have a dedicated hit target")) return 1;
+    state.quickResumeAvailable = 0;
+    {
+        int cardIndex;
+        for (cardIndex = 0; cardIndex < 7; ++cardIndex) {
+            int cardX = gridLeft + (cardIndex % 4) * (cardW + 18) + cardW / 2;
+            int cardY = 40 + (cardIndex / 4) * (cardH + 18) + cardH / 2;
+            hit = M12_ModernMenu_HitTest(&state, cardX, cardY);
+            if (!expect(hit.kind == M12_HIT_MAIN_CARD && hit.index == cardIndex,
+                        "each visible game and CSB tool card should have a matching hit target")) return 1;
+        }
+    }
 
     changed = M12_ModernMenu_HandlePointer(&state, dm1CardCenterX, cardCenterY, 0, NULL);
     if (!expect(changed == 0 || state.selectedIndex == 0, "DM1 hover should keep/select DM1 card")) return 1;
@@ -306,8 +324,8 @@ int main(void) {
     state.view = M12_MENU_VIEW_MAIN;
     state.selectedIndex = 0;
     {
-        const int settingsCenterX = gridLeft + 2 * (cardW + 22) + cardW / 2;
-        const int settingsCenterY = 40 + cardH + 22 + cardH / 2;
+        const int settingsCenterX = gridLeft + 3 * (cardW + 18) + cardW / 2;
+        const int settingsCenterY = 40 + cardH + 18 + cardH / 2;
         changed = M12_ModernMenu_HandlePointer(&state, settingsCenterX, settingsCenterY, 0, NULL);
         if (!expect(changed == 1 &&
                     state.selectedIndex == M12_StartupMenu_GetEntryCount() - 1,
@@ -404,8 +422,7 @@ int main(void) {
     if (!expect(strcmp(config.dataDir, manualPhysicalDir) == 0,
                 "failed settings import should preserve the persisted data directory")) return 1;
 
-    /* Museum is rendered in the left Firestaff rail, rather than one of the
-     * six grid tiles. It must remain a first-class mouse route. */
+    /* Museum is rendered in the left Firestaff rail and remains clickable. */
     M12_StartupMenu_InitWithDataDir(&state, "/tmp/firestaff-test-no-assets", NULL);
     while (state.view == M12_MENU_VIEW_MESSAGE) {
         M12_StartupMenu_HandleInput(&state, M12_MENU_INPUT_ACCEPT);
@@ -501,7 +518,7 @@ int main(void) {
              caseIndex < sizeof(missingDataCases) / sizeof(missingDataCases[0]);
              ++caseIndex) {
             const int cardX = gridLeft + missingDataCases[caseIndex].cardColumn *
-                                          (cardW + 22) + cardW / 2;
+                                          (cardW + 18) + cardW / 2;
             M12_LaunchIntent blockedIntent;
             M12_StartupMenu_InitWithDataDir(&state, manualDir, NULL);
             while (state.view == M12_MENU_VIEW_MESSAGE) {

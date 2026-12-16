@@ -37,6 +37,36 @@ check_form --boot-probe-frames 0 --version
 check_form --data-dir -relative-data --version
 check_form --script -script-sequence --version
 
+help_stderr=$(mktemp)
+help_output=$("$firestaff_bin" --help 2>"$help_stderr")
+if [ -s "$help_stderr" ]; then
+    printf 'fail: --help wrote diagnostics to stderr\n' >&2
+    rm -f "$help_stderr"
+    exit 1
+fi
+rm -f "$help_stderr"
+case "$help_output" in
+    *'--game <dm1|csb|dm2|nexus|theron>'*'--help-dev'*) ;;
+    *) printf 'fail: --help omitted common launcher options\n%s\n' "$help_output" >&2; exit 1 ;;
+esac
+case "$help_output" in
+    *'--boot-probe-expect-phase'*) printf 'fail: --help includes developer-only probe options\n' >&2; exit 1 ;;
+esac
+dev_help=$("$firestaff_bin" --help-dev)
+case "$dev_help" in
+    *'--boot-probe-expect-phase'*) ;;
+    *) printf 'fail: --help-dev omitted probe options\n%s\n' "$dev_help" >&2; exit 1 ;;
+esac
+version_stderr=$(mktemp)
+version_output=$("$firestaff_bin" --version 2>"$version_stderr")
+if [ -s "$version_stderr" ]; then
+    printf 'fail: --version wrote output to stderr\n' >&2
+    rm -f "$version_stderr"
+    exit 1
+fi
+rm -f "$version_stderr"
+case "$version_output" in 'Firestaff v'*) ;; *) printf 'fail: --version omitted version on stdout\n%s\n' "$version_output" >&2; exit 1 ;; esac
+
 check_default_startup_stays_in_menu() {
     repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
     scratch_root="$repo_root/.codex-scratch"

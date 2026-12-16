@@ -24,12 +24,16 @@
 #define M12_HIT_MAIN_MUSEUM_Y       (M12_HIT_MAIN_RAIL_Y + M12_HIT_MAIN_RAIL_H - 106)
 #define M12_HIT_MAIN_MUSEUM_W       (M12_HIT_MAIN_RAIL_W - 48)
 #define M12_HIT_MAIN_MUSEUM_H       58
+#define M12_HIT_MAIN_RESUME_X        M12_HIT_MAIN_MUSEUM_X
+#define M12_HIT_MAIN_RESUME_Y        (M12_HIT_MAIN_RAIL_Y + M12_HIT_MAIN_RAIL_H - 184)
+#define M12_HIT_MAIN_RESUME_W        M12_HIT_MAIN_MUSEUM_W
+#define M12_HIT_MAIN_RESUME_H        58
 #define M12_HIT_MAIN_GRID_LEFT      (M12_HIT_MAIN_RAIL_X + M12_HIT_MAIN_RAIL_W + 44)
 #define M12_HIT_MAIN_GRID_TOP       40
 #define M12_HIT_MAIN_GRID_BOTTOM    (M12_HIT_CANVAS_H - 130)
-#define M12_HIT_MAIN_CARD_GAP       22
-#define M12_HIT_MAIN_CARD_MAX_COUNT 6
-#define M12_HIT_MAIN_CARD_COLS      3
+#define M12_HIT_MAIN_CARD_GAP       18
+#define M12_HIT_MAIN_CARD_MAX_COUNT 8
+#define M12_HIT_MAIN_CARD_COLS      4
 
 /* --- Sub-view panel layout (shared by settings + game options) --- */
 #define M12_HIT_PANEL_X        96
@@ -336,10 +340,16 @@ M12_MouseHit M12_ModernMenu_HitTest(const M12_StartupMenuState* state,
                     break;
                 }
             }
-            /* Five game covers and Settings occupy the 3x2 grid.  The
-             * Museum is deliberately presented in the Firestaff rail, so
-             * give it an equally direct pointer path instead of leaving it
-             * keyboard-only. */
+            if (state->quickResumeAvailable &&
+                rect_contains(M12_HIT_MAIN_RESUME_X,
+                              M12_HIT_MAIN_RESUME_Y,
+                              M12_HIT_MAIN_RESUME_W,
+                              M12_HIT_MAIN_RESUME_H,
+                              x, y)) {
+                hit.kind = M12_HIT_QUICK_RESUME;
+                return hit;
+            }
+            /* Museum is presented in the rail and keeps a direct pointer path. */
             if (museumIndex >= 0 &&
                 rect_contains(M12_HIT_MAIN_MUSEUM_X,
                               M12_HIT_MAIN_MUSEUM_Y,
@@ -355,7 +365,7 @@ M12_MouseHit M12_ModernMenu_HitTest(const M12_StartupMenuState* state,
                 if (m12_hit_main_card_rect(i, cardCount, &rx, &ry, &rw, &rh) &&
                     rect_contains(rx, ry, rw, rh, x, y)) {
                     hit.kind = M12_HIT_MAIN_CARD;
-                    hit.index = (i < 5) ? i : settingsIndex;
+                    hit.index = (i < 7) ? i : settingsIndex;
                     if (hit.index >= entryCount) hit.kind = M12_HIT_NONE;
                     return hit;
                 }
@@ -687,6 +697,11 @@ int M12_ModernMenu_ApplyHit(M12_StartupMenuState* state,
             M12_StartupMenu_HandleInput(state, M12_MENU_INPUT_ACCEPT);
             return 1;
         }
+        case M12_HIT_QUICK_RESUME:
+            if (!state->quickResumeAvailable) return 0;
+            state->selectedIndex = -1;
+            M12_StartupMenu_HandleInput(state, M12_MENU_INPUT_ACCEPT);
+            return 1;
         case M12_HIT_MUSEUM_CATEGORY:
             while (state->museumSelectedIndex != hit.index) {
                 int before = state->museumSelectedIndex;
@@ -931,6 +946,7 @@ int M12_ModernMenu_HandlePointer(M12_StartupMenuState* state,
          * what is highlighted. */
         switch (hit.kind) {
             case M12_HIT_MAIN_CARD:
+            case M12_HIT_QUICK_RESUME:
                 if (hit.index >= 0 && hit.index < M12_StartupMenu_GetEntryCount() &&
                     state->selectedIndex != hit.index) {
                     state->selectedIndex = hit.index;

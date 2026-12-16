@@ -29,21 +29,48 @@ unsigned short G2157_;
 unsigned char* G2159_puc_Bitmap_Source;
 unsigned char* G2160_puc_Bitmap_Destination;
 
-static void usage(const char* prog) {
-    fprintf(stderr,
+static void usage(FILE* out, const char* prog, int developer) {
+    if (!developer) {
+        fprintf(out,
+                "Usage: %s [options]\n\n"
+                "Launch\n"
+                "  --menu                         Open the game launcher\n"
+                "  --game <dm1|csb|dm2|nexus|theron>  Start a game directly\n"
+                "  --platform <name>              Select an edition\n"
+                "  --data-dir <path>              Find game data here\n"
+                "  --save <path>                  Load a save for direct launch\n"
+                "  --fm-towns | --amiga           Select a matching edition\n"
+                "  --dm1-fmtowns-ja | --csb-fmtowns-ja\n"
+                "  --csb-utility-disk | --csb-hint-oracle\n\n"
+                "Display and sound\n"
+                "  --width <px> --height <px>     Set window size\n"
+                "  --scale-mode <1x|2x|3x|4x|fit|stretch>\n"
+                "  --fullscreen | --windowed      Choose window mode\n"
+                "  --presentation-mode <v1|v20|v21|v22>\n"
+                "  --lang <code>                  Set interface language\n"
+                "  --music | --no-music           Toggle music\n"
+                "  --no-vsync | --fps             Display options\n\n"
+                "Data and information\n"
+                "  --scan-data                    Find game data and exit\n"
+                "  --enable-external-archive-tools  Enable archive scanning\n"
+                "  --version                      Show version\n"
+                "  --help, -h                     Show this help\n"
+                "  --help-dev                     Show test and diagnostic options\n",
+                prog);
+        return;
+    }
+    fprintf(out,
             "Usage: %s [options]\n"
-            "  --duration <ms>    Run for specified milliseconds (-1 = run until exit, 0 = single frame)\n"
-            "                     Requires a whole number of -1 or greater\n"
+            "  --duration <ms>    Run for specified milliseconds (developer option)\n"
             "  --width <px>        Window width (default: 640)\n"
             "  --height <px>       Window height (default: 400)\n"
             "  --scale-mode <mode> Window scaling: 0..5 or 1x, 2x, 3x, 4x, fit, stretch\n"
             "  --presentation-mode <v1|v20|v21|v22> Select game presentation without changing saved settings\n"
             "  --lang <code>      Set launcher/game UI language (en, sv, fr, de, ja, zh, cs, da, es, fi, hu, it, ko, nl, no, pl, pt, ru, tr, id)\n"
-            "  --script <cmds>     Comma-separated inputs; click:x:y presses and releases, left/right down/up tokens hold buttons, waitN delays inputs\n"
-            "                      wait-scan-complete waits for deferred media discovery\n"
+            "  --script <cmds>     Script input (developer option)\n"
             "  --data-dir <path>   Asset directory (default: FIRESTAFF_DATA env var)\n"
             "  --enable-external-archive-tools  Allow installed host tools to read external archives\n"
-            "  --theron-authenticated-fallback  Run Theron from verified Track 02 records when the original CD runtime handoff is unavailable (non-parity)\n"
+            "  --theron-authenticated-fallback  Developer option\n"
             "  --theron-vram-snapshot <path>  Authenticated 64 KiB Theron VDC VRAM capture (requires --theron-vce-snapshot)\n"
             "  --theron-vce-snapshot <path>   Authenticated 1 KiB Theron VCE palette capture (requires --theron-vram-snapshot)\n"
             "  --theron-vdc-state <path>      Authenticated Theron HuC6270 register snapshot (requires VRAM/VCE)\n"
@@ -101,7 +128,8 @@ static void usage(const char* prog) {
             "  --ra-hardcore <0|1> Toggle hardcore mode for RA config\n"
             "  --menu              Show startup menu even when --game is set\n"
             "  --version           Show version and exit\n"
-            "  --help, -h          Show this help\n",
+            "  --help, -h          Show this help\n"
+            "  --help-dev          Show full test and diagnostic options\n",
             prog);
 }
 
@@ -770,7 +798,11 @@ int main(int argc, char** argv) {
             return 2;
         }
         if (strcmp(a, "--help") == 0 || strcmp(a, "-h") == 0) {
-            usage(argv[0]);
+            usage(stdout, argv[0], 0);
+            return 0;
+        }
+        if (strcmp(a, "--help-dev") == 0) {
+            usage(stdout, argv[0], 1);
             return 0;
         }
         if (strcmp(a, "--duration") == 0) {
@@ -1125,7 +1157,7 @@ int main(int argc, char** argv) {
             continue;
         }
         if (strcmp(a, "--version") == 0) {
-            fprintf(stderr, "Firestaff " FIRESTAFF_VERSION_STRING "\n");
+            printf("Firestaff " FIRESTAFF_VERSION_STRING "\n");
             return 0;
         }
         if (strcmp(a, "--scale-mode") == 0 && i + 1 < argc) {
@@ -1176,7 +1208,7 @@ int main(int argc, char** argv) {
             continue;
         }
         fprintf(stderr, "firestaff: unknown argument '%s'\n", a);
-        usage(argv[0]);
+        usage(stderr, argv[0], 0);
         return 2;
     }
 

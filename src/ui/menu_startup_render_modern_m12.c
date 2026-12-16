@@ -1608,6 +1608,22 @@ static void draw_card(M12_ModernCanvas* c,
         return;
     }
 
+    if (entry->kind == M12_MENU_ENTRY_CSB_HINT_ORACLE ||
+        entry->kind == M12_MENU_ENTRY_CSB_FMTOWNS_UTILITY) {
+        ModernTextStyle p = text_style_make(2, COLOR_TEXT_DIM(), 1);
+        ModernTextStyle hint = text_style_make(1, COLOR_TEXT_FAINT(), 0);
+        const int isHint = entry->kind == M12_MENU_ENTRY_CSB_HINT_ORACLE;
+        draw_text(c, x + 16, y + 74,
+                  modern_tr(state, isHint ? "Browse the CSB hint oracle" :
+                                           "Open the FM Towns utility disk"), &p);
+        draw_text(c, x + 16, y + 108,
+                  modern_tr(state, isHint ? "Search hints and puzzle clues" :
+                                           "Manage CSB utility disk data"), &p);
+        draw_text(c, x + 16, y + h - 32,
+                  modern_tr(state, isHint ? "CSB REFERENCE" : "CSB FM TOWNS"), &hint);
+        return;
+    }
+
     /* Game card: status line under title, then version list. */
     int slotIdx = slot_for_game_id(entry->gameId);
     const M12_AssetVersionStatus* status = pick_status(state, slotIdx);
@@ -1911,10 +1927,8 @@ void M12_ModernMenu_RenderScanProgressLocalized(
 }
 
 static void draw_main_view(M12_ModernCanvas* c, const M12_StartupMenuState* state) {
-    /* Front door: five game covers plus one Firestaff card for global
-     * settings, credits and project information. Museum remains in the
-     * shared state and keyboard route; the visible touch grid keeps the
-     * requested 3+3 structure. */
+    /* Keep every launcher destination visible: five games, both CSB tools,
+     * and Settings. Museum and Continue have dedicated controls in the rail. */
     int railX = 42;
     int railY = 40;
     int railW = 390;
@@ -1925,8 +1939,8 @@ static void draw_main_view(M12_ModernCanvas* c, const M12_StartupMenuState* stat
     int entryCount = M12_StartupMenu_GetEntryCount();
     int settingsIndex = entryCount - 1;
     int museumIndex = -1;
-    int gap = 22;
-    int cols = 3;
+    int gap = 18;
+    int cols = 4;
     int rows = 2;
     int cardW = (c->w - gridLeft - 48 - gap * (cols - 1)) / cols;
     int cardH = (gridBottom - gridTop - gap * (rows - 1)) / rows;
@@ -1934,9 +1948,7 @@ static void draw_main_view(M12_ModernCanvas* c, const M12_StartupMenuState* stat
 
     draw_tall_firestaff_rail(c, state, railX, railY, railW, railH);
 
-    /* The six-card grid carries the five games plus Settings.  Keep Museum
-     * of Lore visible and mouse-addressable in the permanent Firestaff rail
-     * rather than burying it behind keyboard-only navigation. */
+    /* Museum of Lore stays in the rail; every other destination gets a card. */
     for (int i = 0; i < entryCount; ++i) {
         if (state->entries[i].kind == M12_MENU_ENTRY_MUSEUM) {
             museumIndex = i;
@@ -1960,8 +1972,24 @@ static void draw_main_view(M12_ModernCanvas* c, const M12_StartupMenuState* stat
                                &label, museumW - 30);
     }
 
-    for (int i = 0; i < 6; ++i) {
-        int entryIndex = i < 5 ? i : settingsIndex;
+    if (state->quickResumeAvailable) {
+        const int resumeX = railX + 24;
+        const int resumeY = railY + railH - 184;
+        const int resumeW = railW - 48;
+        const int resumeH = 58;
+        const int selected = state->selectedIndex == -1;
+        M12_RGB fill = selected ? rgb(45, 39, 77) : rgb(20, 27, 38);
+        M12_RGB edge = selected ? COLOR_ACCENT() : COLOR_PANEL_EDGE();
+        ModernTextStyle label = text_style_make(2,
+            selected ? COLOR_ACCENT_HI() : COLOR_TEXT(), 1);
+        fill_rounded_rect(c, resumeX, resumeY, resumeW, resumeH, 8, fill);
+        stroke_rounded_rect(c, resumeX, resumeY, resumeW, resumeH, 8, edge);
+        draw_text_centered_fit(c, resumeX + resumeW / 2, resumeY + 19,
+                               modern_tr(state, "CONTINUE"), &label, resumeW - 30);
+    }
+
+    for (int i = 0; i < 8; ++i) {
+        int entryIndex = i < 7 ? i : settingsIndex;
         int col = i % cols;
         int row = i / cols;
         int x = gridLeft + col * (cardW + gap);

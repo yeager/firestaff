@@ -24,8 +24,10 @@ extern "C" {
 
 typedef enum {
     M12_HIT_NONE = 0,
-    /* Main view: card 0..4 (0,1,2 = games, 3 = museum, 4 = settings) */
+    /* Main view: one of the visible launcher destination cards. */
     M12_HIT_MAIN_CARD,
+    /* Main view: quick-resume action in the rail. */
+    M12_HIT_QUICK_RESUME,
     /* Museum view: category 0..4 */
     M12_HIT_MUSEUM_CATEGORY,
     /* Museum view: page cycle button/region */

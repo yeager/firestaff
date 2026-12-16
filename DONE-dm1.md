@@ -9183,7 +9183,7 @@ new ending proofs or completed normal-resource balance.
 
 2026-12-16 revalidation: the current `m11_dm1_pc34_assisted_full_ending_real`
 CTest passes through the original English PC34 HoC-to-END route, including
-again after rebasing onto the latest `main` and rebuilding: 354.27 seconds.
+again after rebasing onto the latest `main` and rebuilding: 352.64 seconds.
 The native Chaos Fuse and authenticated END complete at phase4, gameTick66804.
 The original ZIP hash remains
 `6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33` before
