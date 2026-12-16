@@ -27604,7 +27604,10 @@ static int dm2_runtime_map_tile(DM2_V1_RuntimeState *rt,
         size_t offset;
         if (!candidate->valid || !candidate->candidate_hash ||
             !candidate->source_transaction_hash || !candidate->sksave_map_owner_valid ||
-            !owner->valid || !owner->map_tiles) return -1;
+            !owner->valid || !owner->map_tiles || !owner->dungeon ||
+            !owner->dungeon->valid || owner->dungeon->map_count != dungeon->level_count ||
+            owner->dungeon->map_widths[map] != dungeon->level_widths[map] ||
+            owner->dungeon->map_heights[map] != dungeon->level_heights[map]) return -1;
         offset = (size_t)owner->map_tile_offsets[map] +
             (size_t)x * (size_t)dungeon->level_heights[map] + (size_t)y;
         return offset < owner->map_tiles_size ? owner->map_tiles[offset] : -1;

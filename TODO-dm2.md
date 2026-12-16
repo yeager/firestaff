@@ -4093,3 +4093,5 @@ DB0..DB3 prefix with cycle detection. Long valid chains no longer fail at
 the previous 64-record limit. Original-media coverage remains open.
 Saved stair and door summaries use the same traversal instead of the
 previous 256-record limit. Door-side ornament handling remains open.
+Resume tile reads now reject mismatched saved and mounted map dimensions
+before indexing the saved tile span.
