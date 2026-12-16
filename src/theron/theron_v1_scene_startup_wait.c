@@ -5,9 +5,11 @@ bool theron_v1_scene_startup_in_4190(const TheronV1SceneStartupWait *wait)
 {
     return wait && wait->phase==CALL_4190;
 }
-static bool jp_timer(const TheronV1SceneVblankWaitSource *timer)
+static bool matching_timer(const TheronV1SceneVblankWaitSource *timer,
+    const TheronV1SceneStartupWait *wait)
 {
-    return timer && timer->ready && timer->jp;
+    return timer && timer->ready && wait &&
+        wait->region==(timer->jp?1u:2u);
 }
 
 TheronV1SceneStartupWaitResult theron_v1_scene_startup_wait_begin(
@@ -15,12 +17,14 @@ TheronV1SceneStartupWaitResult theron_v1_scene_startup_wait_begin(
     TheronV1SceneStartupWait *wait,const TheronV1SceneClock *clock,
     TheronV1SceneStartupWaitRam *ram)
 {
-    if (!source || source->tag!=UINT32_C(0x53544754) || source->region!=1u ||
-        !jp_timer(timer) || !wait || wait->phase!=IDLE || !clock ||
+    if (!source || source->tag!=UINT32_C(0x53544754) || !timer || !timer->ready ||
+        source->region!=(timer->jp?1u:2u) || !wait || wait->phase!=IDLE || !clock ||
         clock->irq.stage || clock->phase!=THERON_SCENE_CLOCK_SEEDED || !ram)
         return THERON_STARTUP_WAIT_INVALID;
     ram->zp_db=0;
-    ram->ram_2e09=0;
+    if (timer->jp) ram->ram_2e09=0;
+    else ram->ram_2e0a=0;
+    wait->region=source->region;
     wait->phase=CALL_4190;
     return THERON_STARTUP_CALL_4190;
 }
@@ -29,7 +33,7 @@ TheronV1SceneStartupWaitResult theron_v1_scene_startup_wait_after_4190(
     const TheronV1SceneVblankWaitSource *timer,TheronV1SceneStartupWait *wait,
     TheronV1SceneStartupWaitRam *ram,bool *irq_enabled)
 {
-    if (!jp_timer(timer) || !wait || wait->phase!=CALL_4190 || !ram || !irq_enabled)
+    if (!matching_timer(timer,wait) || wait->phase!=CALL_4190 || !ram || !irq_enabled)
         return THERON_STARTUP_WAIT_INVALID;
     if (ram->override_first&0x80u) {
         wait->phase=EXIT_PATH;
@@ -38,7 +42,8 @@ TheronV1SceneStartupWaitResult theron_v1_scene_startup_wait_after_4190(
     TheronV1SceneVblankWait next={0};
     if (theron_v1_scene_vblank_wait_enter(timer,&next,irq_enabled)!=THERON_VBLANK_WAIT_SAMPLE)
         return THERON_STARTUP_WAIT_INVALID;
-    ram->ram_2ffc=ram->saved_42b4;
+    if (timer->jp) ram->ram_2ffc=ram->saved_42b4;
+    else ram->ram_2ffd=ram->saved_42b7;
     wait->wait=next;
     wait->phase=SAMPLE;
     return THERON_STARTUP_WAIT_SAMPLE;
@@ -48,7 +53,7 @@ TheronV1SceneStartupWaitResult theron_v1_scene_startup_wait_sample(
     const TheronV1SceneVblankWaitSource *timer,TheronV1SceneStartupWait *wait,
     TheronV1SceneClock *clock)
 {
-    if (!jp_timer(timer) || !wait || wait->phase!=SAMPLE || !clock ||
+    if (!matching_timer(timer,wait) || wait->phase!=SAMPLE || !clock ||
         clock->irq.stage || clock->phase!=THERON_SCENE_CLOCK_SEEDED)
         return THERON_STARTUP_WAIT_INVALID;
     TheronV1SceneVblankWait next=wait->wait;
@@ -63,7 +68,7 @@ TheronV1SceneStartupWaitResult theron_v1_scene_startup_wait_poll(
     const TheronV1SceneVblankWaitSource *timer,TheronV1SceneStartupWait *wait,
     TheronV1SceneClock *clock,bool *irq_enabled)
 {
-    if (!jp_timer(timer) || !wait || wait->phase!=POLL || !clock ||
+    if (!matching_timer(timer,wait) || wait->phase!=POLL || !clock ||
         clock->phase!=THERON_SCENE_CLOCK_WAIT || !irq_enabled)
         return THERON_STARTUP_WAIT_INVALID;
     TheronV1SceneVblankWait next=wait->wait;

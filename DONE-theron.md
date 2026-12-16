@@ -13316,3 +13316,13 @@ native scene or timing parity.
 - Bound the US initial draw to validated stage-name RAM. The JP/US media test
   checks ordered writes against the explicit text route. See
   [cold composition](docs/theron-scene-cold-composition.md).
+
+- Added source-backed ground projection and the tile-setup to scan handoff. See
+  [ground projection](docs/theron-scene-ground-projection.md).
+
+- Added source-backed draw-record preparation after the cache clear. See
+  [draw record](docs/theron-scene-draw-record.md).
+
+- Extended the cold startup wait to the US regional RAM addresses, with
+  cross-region timer rejection and JP/US media checks. The JP nested scheduler
+  remains restricted to JP.

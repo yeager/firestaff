@@ -42,7 +42,8 @@ TheronV1SceneStartupWaitResult theron_v1_scene_cold_schedule_start_jp(
     TheronV1SceneStartupWaitRam *ram,uint8_t *mode,bool *irq_enabled,
     TheronV1SceneColdCallJP call_4190,void *context)
 {
-    if (!s || s->phase!=IDLE || !clock || !ram || !mode || *mode ||
+    if (!source || source->region!=1u || !timer || !timer->jp ||
+        !s || s->phase!=IDLE || !clock || !ram || !mode || *mode ||
         !irq_enabled || !call_4190) return THERON_STARTUP_WAIT_INVALID;
     if (theron_v1_scene_startup_wait_begin(source,timer,&s->startup,clock,ram)
         !=THERON_STARTUP_CALL_4190) return THERON_STARTUP_WAIT_INVALID;

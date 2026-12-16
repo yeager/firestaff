@@ -17,19 +17,22 @@ static void check(const char *path,const char *md5,bool jp)
     free(raw);
     TheronV1SceneClock clock={0};
     TheronV1SceneStartupWait wait={0};
-    TheronV1SceneStartupWaitRam ram={1,2,0xa5,0x55,0};
+    TheronV1SceneStartupWaitRam ram={.zp_db=1,.ram_2e09=2,.saved_42b4=0xa5,
+        .ram_2ffc=0x55,.ram_2e0a=3,.saved_42b7=0xb6,.ram_2ffd=0x66};
     bool irq_enabled=false;
     assert(theron_v1_scene_clock_seed_first(&clock));
     assert(theron_v1_scene_clock_seed_second(&clock));
-    if (!jp) {
-        assert(theron_v1_scene_startup_wait_begin(&source,&timer,&wait,&clock,&ram)==THERON_STARTUP_WAIT_INVALID);
-        assert(ram.zp_db==1 && ram.ram_2e09==2);
-        return;
-    }
+    TheronV1SceneVblankWaitSource other={true,!jp};
+    assert(theron_v1_scene_startup_wait_begin(&source,&other,&wait,&clock,&ram)==THERON_STARTUP_WAIT_INVALID);
+    assert(ram.zp_db==1 && ram.ram_2e09==2 && ram.ram_2e0a==3);
     assert(theron_v1_scene_startup_wait_begin(&source,&timer,&wait,&clock,&ram)==THERON_STARTUP_CALL_4190);
-    assert(!ram.zp_db && !ram.ram_2e09);
+    assert(!ram.zp_db && (jp ? !ram.ram_2e09 && ram.ram_2e0a==3 :
+        ram.ram_2e09==2 && !ram.ram_2e0a));
+    assert(theron_v1_scene_startup_wait_after_4190(&other,&wait,&ram,&irq_enabled)==THERON_STARTUP_WAIT_INVALID);
     assert(theron_v1_scene_startup_wait_after_4190(&timer,&wait,&ram,&irq_enabled)==THERON_STARTUP_WAIT_SAMPLE);
-    assert(irq_enabled && ram.ram_2ffc==0xa5);
+    assert(irq_enabled && (jp ? ram.ram_2ffc==0xa5 && ram.ram_2ffd==0x66 :
+        ram.ram_2ffc==0x55 && ram.ram_2ffd==0xb6));
+    assert(theron_v1_scene_startup_wait_sample(&other,&wait,&clock)==THERON_STARTUP_WAIT_INVALID);
     assert(theron_v1_scene_startup_wait_sample(&timer,&wait,&clock)==THERON_STARTUP_WAIT_PENDING);
     assert(theron_v1_scene_startup_wait_poll(&timer,&wait,&clock,&irq_enabled)==THERON_STARTUP_WAIT_PENDING);
     Theron_V1_CddaSequence sequence={0};
@@ -44,12 +47,14 @@ static void check(const char *path,const char *md5,bool jp)
     assert(theron_v1_scene_startup_wait_clear(&wait,&clock)==THERON_STARTUP_WAIT_INVALID);
     /* The alternate source branch delegates $45DD and never waits. */
     clock=(TheronV1SceneClock){0}; wait=(TheronV1SceneStartupWait){0};
-    ram=(TheronV1SceneStartupWaitRam){1,2,0xa5,0x55,0x80};
+    ram=(TheronV1SceneStartupWaitRam){.zp_db=1,.ram_2e09=2,.saved_42b4=0xa5,
+        .ram_2ffc=0x55,.override_first=0x80,.ram_2e0a=3,.saved_42b7=0xb6,.ram_2ffd=0x66};
     assert(theron_v1_scene_clock_seed_first(&clock));
     assert(theron_v1_scene_clock_seed_second(&clock));
     assert(theron_v1_scene_startup_wait_begin(&source,&timer,&wait,&clock,&ram)==THERON_STARTUP_CALL_4190);
     assert(theron_v1_scene_startup_wait_after_4190(&timer,&wait,&ram,&irq_enabled)==THERON_STARTUP_CALL_45DD_EXIT);
-    assert(ram.ram_2ffc==0x55 && !irq_enabled && clock.phase==THERON_SCENE_CLOCK_SEEDED);
+    assert(ram.ram_2ffc==0x55 && ram.ram_2ffd==0x66 && !irq_enabled &&
+        clock.phase==THERON_SCENE_CLOCK_SEEDED);
 }
 int main(int argc,char **argv)
 {
