@@ -3375,7 +3375,24 @@ static void csb_v1_runtime_apply_pending_champion_damage(
         }
         champion->CurrentHealth = (int16_t)(champion->CurrentHealth - damage);
         champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
-        if (champion->HideDamageReceivedEventIndex < 0) {
+        /* F0320 refreshes an existing C12 and fixes its heap placement
+         * after each new damage application. */
+        {
+            int existing = champion->HideDamageReceivedEventIndex;
+            struct DM1_EventQueue_V1 *queue = &profile->timeline_queue;
+            if (existing >= 0 && existing < queue->maxEvents &&
+                existing < DM1_EVENT_MAX_COUNT &&
+                queue->events[existing].type == DM1_EVENT_HIDE_DAMAGE_RECEIVED &&
+                queue->events[existing].priority == (uint8_t)champion_index &&
+                dm1v1_event_get_timeline_index(queue, existing) >= 0) {
+                queue->events[existing].map_time = DM1_MAP_TIME_MAKE(
+                    profile->current_level, profile->game_time + 5u);
+                (void)dm1v1_event_fix_existing_placement(queue, existing);
+                continue;
+            }
+            champion->HideDamageReceivedEventIndex = -1;
+        }
+        {
             struct DM1_Event_V1 event;
             int event_index;
             memset(&event, 0, sizeof(event));

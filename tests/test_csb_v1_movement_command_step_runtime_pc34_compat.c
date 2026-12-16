@@ -207,6 +207,41 @@ static void test_stamina_underflow_applies_on_next_game_tick(void)
              "F0320 consumes pending stamina damage before advancing time");
 }
 
+static void test_damage_refreshes_existing_hide_timer(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_PartyState party;
+    struct DM1_Event_V1 other;
+    int index, other_index;
+    uint32_t first_time;
+
+    seed_profile(&profile, &party, 10, 10, CSB_V1_DIR_NORTH);
+    profile.party_state.ChampionCount = 2;
+    profile.party_state.Champions[0].HideDamageReceivedEventIndex = -1;
+    profile.champion_pending_damage[0] = 1;
+    CHECK_EQ(csb_v1_runtime_tick_v1(&profile), 1, "first damage tick advances");
+    index = profile.party_state.Champions[0].HideDamageReceivedEventIndex;
+    CHECK(index >= 0 && index < DM1_EVENT_MAX_COUNT, "first damage schedules C12");
+    if (index < 0 || index >= DM1_EVENT_MAX_COUNT) return;
+    first_time = DM1_MAP_TIME_TIME(profile.timeline_queue.events[index].map_time);
+    memset(&other, 0, sizeof(other));
+    other.type = DM1_EVENT_HIDE_DAMAGE_RECEIVED;
+    other.priority = 1;
+    other.map_time = DM1_MAP_TIME_MAKE(profile.current_level, first_time);
+    other_index = csb_v1_runtime_add_timeline_event(&profile, &other);
+    CHECK(other_index >= 0, "second C12 is queued");
+    profile.champion_pending_damage[0] = 1;
+    CHECK_EQ(csb_v1_runtime_tick_v1(&profile), 1, "second damage tick advances");
+    CHECK_EQ(profile.party_state.Champions[0].HideDamageReceivedEventIndex,
+             index, "F0320 retains the original event index");
+    CHECK_EQ(DM1_MAP_TIME_TIME(profile.timeline_queue.events[index].map_time),
+             first_time + 1, "F0320 extends the hide deadline");
+    if (other_index >= 0) {
+        CHECK_EQ(profile.timeline_queue.timeline[0], other_index,
+                 "F0236 moves the refreshed C12 behind the earlier event");
+    }
+}
+
 static void test_dead_champion_does_not_spend_movement_stamina(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -365,6 +400,7 @@ int main(void)
     test_one_forward_step_through_queue();
     test_stamina_underflow_applies_on_next_game_tick();
     test_dead_champion_does_not_spend_movement_stamina();
+    test_damage_refreshes_existing_hide_timer();
     test_forward_direction_matrix();
     test_wall_collision_does_not_advance();
     test_second_step_waits_for_first_resolution();
