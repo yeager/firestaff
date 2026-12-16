@@ -4095,3 +4095,6 @@ Saved stair and door summaries use the same traversal instead of the
 previous 256-record limit. Door-side ornament handling remains open.
 Resume tile reads now reject mismatched saved and mounted map dimensions
 before indexing the saved tile span.
+Cross-view doors now query front-side ornaments from the adjacent live
+record chain using the selected map's decoration table, for mounted and
+saved maps. Same-pose original-media comparison remains open.

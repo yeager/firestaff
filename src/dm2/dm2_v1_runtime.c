@@ -992,6 +992,80 @@ static int dm2_saved_map_gdat_summary(const DM2_V1_AssetLoader *loader,
 }
 
 static int dm2_runtime_map_wall_root(DM2_V1_RuntimeState *rt, uint16_t *root);
+static int dm2_saved_map_decoration_candidates(const DM2_V1_SksaveMapOwner *owner,
+    int map, DM2_V1_SkprojectMapDecorationCandidateReceipt *out, uint16_t *seed);
+
+static int dm2_runtime_magic_map_directional_summary(
+    const DM2_V1_DungeonData *dungeon, const DM2_V1_AssetLoader *loader,
+    const DM2_V1_SksaveMapOwner *owner, int map, int x, int y, int direction,
+    uint32_t tick, uint8_t tile, uint16_t root, DM2_V1_MagicMapTileSummaryReceipt *out)
+{
+    unsigned tile_class = (tile >> 5) & 7u;
+    if (!dungeon || !out || map < 0 || map >= dungeon->level_count ||
+        direction < 0 || direction > 3 || (tile_class != 3u && tile_class != 4u) ||
+        root == 0xffffu) return 0;
+    memset(out, 0, sizeof(*out));
+    /* SKW_SUMMARIZE_STONE_ROOM (dm2byf.cpp:5635-5700, 5770-5782).
+     * Filter the live chain before publishing the object root. A door
+     * facing across the view also queries the adjacent record chain. */
+    uint16_t link = root;
+    uint16_t neighbor = DM2_THING_END_MARKER;
+    int cross_door = tile_class == 4u &&
+        (((unsigned)tile >> 3) & 1u) != ((unsigned)direction & 1u);
+    if (cross_door) {
+        static const int dx[4] = {0, 1, 0, -1};
+        static const int dy[4] = {-1, 0, 1, 0};
+        unsigned side = ((unsigned)direction + 1u) & 3u;
+        int nx = x + dx[side], ny = y + dy[side];
+        if (nx >= 0 && nx < dungeon->level_widths[map] &&
+            ny >= 0 && ny < dungeon->level_heights[map]) {
+            if (owner) {
+                if (!dm2_v1_sksave_map_owner_tile_record_link(
+                        owner, map, nx, ny, &neighbor)) return 0;
+            } else {
+                int first = dm2_v1_dungeon_get_first_thing(dungeon, map, nx, ny);
+                int adjacent_tile = dm2_v1_dungeon_c_map_get_tile_value(dungeon, map, nx, ny);
+                if (adjacent_tile < 0 || first < -1 ||
+                    (first < 0 && (adjacent_tile & 0x10))) return 0;
+                if (first >= 0) neighbor = (uint16_t)first;
+            }
+        }
+        if (neighbor == 0xffffu) return 0;
+    }
+    if (!dm2_runtime_map_wall_root(&g_dm2_runtime, &link)) return 0;
+    out->level = map; out->x = x; out->y = y; out->direction = direction;
+    out->tile_type = (uint8_t)tile_class;
+    out->words[0] = tile_class == 4u ? (uint16_t)(0x10u + cross_door) : (uint16_t)(0x12u +
+        ((((unsigned)tile >> 3) & 1u) != ((unsigned)direction & 1u)));
+    out->words[1] = tile;
+    out->words[2] = link;
+    out->words[3] = tile & (tile_class == 4u ? 7u : 4u);
+    out->words[4] = tile_class == 4u ? root : 0xffu;
+    out->words[5] = out->words[6] = 0xffu;
+    if (cross_door && neighbor != DM2_THING_END_MARKER &&
+        ((neighbor >> 10) & 15u) <= 3u) {
+        DM2_V1_SkprojectMapDecorationCandidateReceipt candidates;
+        DM2_V1_SkprojectQuery0cee1a46Receipt query;
+        int16_t words[8];
+        uint16_t seed;
+        int found;
+        if (!(owner ? dm2_saved_map_decoration_candidates(owner, map, &candidates, &seed) :
+              dm2_v1_dungeon_skproject_map_decoration_candidates(dungeon, map, &candidates)) ||
+            !candidates.valid) return 0;
+        for (int i = 0; i < 8; ++i) words[i] = (int16_t)out->words[i];
+        /* SKW_SUMMARIZE_STONE_ROOM calls SKW_0cee_1a46 with
+         * (direction + 1) & 3 and restricts it to the front side. */
+        found = dm2_v1_skproject_query_0cee_1a46_live_summary(dungeon,
+            &g_dm2_runtime.record_pools, neighbor, (int16_t)((direction + 1) & 3), 2,
+            tick, candidates.candidates, candidates.wall_graphic_count, loader, words, &query);
+        if (!found && (!query.blocked_no_wall_gfx || query.blocked_missing_record_pool ||
+            query.blocked_actuator_animation_path || query.blocked_text_animation_path))
+            return 0;
+        for (int i = 3; i <= 7; ++i) out->words[i] = (uint16_t)words[i];
+    }
+    out->valid = 1;
+    return 1;
+}
 
 /* The save-owned tile byte and c_map root are authoritative after GAME_LOAD.
  * Reuse the already source-bounded empty-chain summary only when the mounted
@@ -1031,40 +1105,10 @@ static int dm2_runtime_saved_magic_map_summary(
         return 1;
     }
 
-    /* SKW_SUMMARIZE_STONE_ROOM (dm2byf.cpp:5635-5700, 5770-5782).
-     * Filter the saved chain before publishing the object root. A door
-     * facing across the view also queries the adjacent record chain. */
-    if (direction >= 0 && direction < 4 && (tile_class == 3u || tile_class == 4u)) {
-        uint16_t link = saved_root;
-        int cross_door = tile_class == 4u &&
-            (((unsigned)saved_tile >> 3) & 1u) != ((unsigned)direction & 1u);
-        if (cross_door) {
-            static const int dx[4] = {0, 1, 0, -1};
-            static const int dy[4] = {-1, 0, 1, 0};
-            unsigned side = ((unsigned)direction + 1u) & 3u;
-            int nx = x + dx[side], ny = y + dy[side];
-            uint16_t neighbor = DM2_THING_END_MARKER;
-            if (nx >= 0 && nx < dungeon->level_widths[map] &&
-                ny >= 0 && ny < dungeon->level_heights[map] &&
-                !dm2_v1_sksave_map_owner_tile_record_link(saved_owner, map, nx, ny,
-                                                          &neighbor)) return 0;
-            /* DB0..DB3 can change ornament words in SKW_0cee_1a46. */
-            if (neighbor == 0xffffu || (neighbor != DM2_THING_END_MARKER &&
-                ((neighbor >> 10) & 15u) <= 3u)) return 0;
-        }
-        if (!dm2_runtime_map_wall_root(&g_dm2_runtime, &link)) return 0;
-        out->level = map; out->x = x; out->y = y; out->direction = direction;
-        out->tile_type = (uint8_t)tile_class;
-        out->words[0] = tile_class == 4u ? (uint16_t)(0x10u + cross_door) : (uint16_t)(0x12u +
-            ((((unsigned)saved_tile >> 3) & 1u) != ((unsigned)direction & 1u)));
-        out->words[1] = saved_tile;
-        out->words[2] = link;
-        out->words[3] = saved_tile & (tile_class == 4u ? 7u : 4u);
-        out->words[4] = tile_class == 4u ? saved_root : 0xffu;
-        out->words[5] = out->words[6] = 0xffu;
-        out->valid = 1;
-        return 1;
-    }
+    if (tile_class == 3u || tile_class == 4u)
+        return dm2_runtime_magic_map_directional_summary(dungeon, loader, saved_owner,
+            map, x, y, direction, tick, saved_tile, saved_root, out);
+
     if (saved_root != DM2_THING_END_MARKER) return 0;
     if (tile_class == 6u && !(saved_tile & 4u)) {
         /* SKW_SUMMARIZE_STONE_ROOM case 6 uses a plain wall summary
@@ -1774,8 +1818,12 @@ int dm2_v1_runtime_collect_magic_map_grid(
                 }
             } else if (cell->tile_type == 3u || cell->tile_type == 4u) {
                 DM2_V1_MagicMapTileSummaryReceipt summary;
-                if (dm2_v1_dungeon_magic_map_class34_summary(
-                        dungeon, selected_map, x, y, heading, &summary) &&
+                int first = dm2_v1_dungeon_get_first_thing(dungeon, selected_map, x, y);
+                if (first >= -1 && !(first < 0 && (cell->tile_value & 0x10u)) &&
+                    dm2_runtime_magic_map_directional_summary(dungeon,
+                        dm2_v1_boot_asset_loader(rt->boot), NULL, selected_map, x, y,
+                        heading, (uint32_t)rt->tick_count, cell->tile_value,
+                        first < 0 ? DM2_THING_END_MARKER : (uint16_t)first, &summary) &&
                     summary.valid) {
                     memcpy(cell->tile_summary_words, summary.words,
                            sizeof(cell->tile_summary_words));

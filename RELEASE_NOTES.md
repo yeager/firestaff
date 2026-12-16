@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM2 DOS`: Resolve adjacent ornaments on cross-view magic-map doors in mounted and resumed games.
+
 - `DM2 DOS`: Preserve teleporter map summaries with long record chains.
 
 - `DM2 Resume`: Read saved tiles for collision and vertical transitions. Original-media verification remains open.
