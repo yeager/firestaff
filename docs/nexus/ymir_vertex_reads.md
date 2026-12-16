@@ -311,3 +311,21 @@ python3 scripts/analyze_nexus_ymir_face_gather.py \
   --retail /path/to/retail-source --level 1 --entry 9 --frame 1605 \
   --matrix 0x06097144 --table 0x060615a0 --library /path/to/native-library
 ```
+
+## Primitive corner ordering
+
+The native helper `nexus_v1_fixed_face_order` reproduces the corner
+selection at SH-2 addresses 0x0608f37e through 0x0608f4ca. It uses
+the captured screen bounds, signed packed coordinates and the original
+corner permutations. A horizontal primitive outside the bounds produces
+the original sentinel.
+
+The independent control and Up write traces contain 632 and 600 complete
+faces respectively. All 1,232 ordered outputs match the native helper.
+The traces do not exercise the horizontal sentinel, which has a unit test.
+This comparison does not establish command submission or final rasterization.
+
+```sh
+python3 scripts/analyze_nexus_ymir_face_order.py \
+  --dump /path/to/ymir/dumps --library /path/to/native-library
+```

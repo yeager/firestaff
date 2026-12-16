@@ -37,4 +37,13 @@ int nexus_v1_fixed_project_table(const int32_t (*vertices)[3], size_t vertex_cou
 int nexus_v1_fixed_face(const uint32_t *table, size_t table_count,
                         const uint16_t indices[4], uint32_t corners[4]);
 
+/*
+ * Apply the retail primitive builder's screen-bound and distance ordering.
+ * Bounds are signed X-min, X-max, Y-min, Y-max. Return 1 for an ordered
+ * face, 0 for a horizontal face (the four SH-2 sentinel words are written),
+ * or -1 for invalid arguments. Input and output may alias.
+ */
+int nexus_v1_fixed_face_order(const uint32_t corners[4], const int32_t bounds[4],
+                              uint32_t ordered[4]);
+
 #endif

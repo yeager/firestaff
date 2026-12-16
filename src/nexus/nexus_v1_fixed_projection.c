@@ -111,3 +111,67 @@ int nexus_v1_fixed_face(const uint32_t *table, size_t table_count,
     for (i = 0; i < 4; ++i) corners[i] = result[i];
     return 1;
 }
+
+static int32_t signed_word(uint32_t word)
+{
+    int32_t value = (int32_t)(word & UINT32_C(65535));
+    return value >= 32768 ? value - 65536 : value;
+}
+
+static int64_t screen_distance(uint32_t corner)
+{
+    int64_t x = signed_word(corner >> 16), y = signed_word(corner);
+    int64_t distance = x * x + y * y;
+    return distance > INT32_MAX ? distance - INT64_C(4294967296) : distance;
+}
+
+static int corner_inside(uint32_t corner, const int32_t bounds[4])
+{
+    int32_t x = signed_word(corner >> 16), y = signed_word(corner);
+    return x >= bounds[0] && x <= bounds[1] && y >= bounds[2] && y <= bounds[3];
+}
+
+int nexus_v1_fixed_face_order(const uint32_t corners[4], const int32_t bounds[4],
+                              uint32_t ordered[4])
+{
+    static const unsigned permutation[4][4] = {
+        {0, 1, 2, 3}, {1, 0, 3, 2}, {2, 3, 0, 1}, {3, 2, 1, 0}
+    };
+    static const unsigned priority[3] = {2, 1, 3};
+    uint32_t result[4];
+    unsigned selection = 0, i;
+    if (!corners || !bounds || !ordered || bounds[0] > bounds[1] ||
+        bounds[2] > bounds[3]) return -1;
+
+    /* SH-2 0x0608f37e..0x0608f4ca first tries the other corners
+     * in this order, then counts strict distance minima. */
+    if (!corner_inside(corners[0], bounds)) {
+        for (i = 0; i < 3; ++i) {
+            if (corner_inside(corners[priority[i]], bounds)) {
+                selection = priority[i];
+                break;
+            }
+        }
+        if (i == 3) {
+            int32_t y = signed_word(corners[0]);
+            if (signed_word(corners[1]) == y && signed_word(corners[2]) == y &&
+                signed_word(corners[3]) == y) {
+                for (i = 0; i < 4; ++i) ordered[i] = UINT32_C(0xffffff80);
+                return 0;
+            }
+            {
+                int64_t best = screen_distance(corners[0]);
+                for (i = 1; i < 4; ++i) {
+                    int64_t distance = screen_distance(corners[i]);
+                    if (best > distance) {
+                        ++selection;
+                        best = distance;
+                    }
+                }
+            }
+        }
+    }
+    for (i = 0; i < 4; ++i) result[i] = corners[permutation[selection][i]];
+    for (i = 0; i < 4; ++i) ordered[i] = result[i];
+    return 1;
+}
