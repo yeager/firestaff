@@ -4118,3 +4118,6 @@ because the shared PC input owner admits only English/French graphics hashes.
 The magic-map teleporter lookup now follows the complete live record chain
 with cycle detection, matching SKProject _0cee_0897. Long-chain retail
 rendering remains unverified.
+The PC magic-map panel now applies the source checker overlay when its
+mana flag is absent or its disabled flag is set. Retail overlay comparison
+remains open.

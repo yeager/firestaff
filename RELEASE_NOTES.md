@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM2 PC`: Show the source gray overlay on disabled magic maps.
+
 - `DM2`: Preserve magic-map teleporter markers after long record chains.
 
 - `DM2 PC JewelCase`: Route magic-map clicks to the existing map handler.

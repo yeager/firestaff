@@ -19060,6 +19060,16 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
         dm2_map_draw_projectiles(d, cell, dir, px, py, flags, &cb);
 
     }
+    /* SKWIN/SkWinCore.cpp::DRAW_MAJIC_MAP (11130-11136) applies
+     * DRAW_GRAY_OVERLAY to expanded rectangle 99 after the map chips
+     * when the map is disabled or lacks its mana flag. The source
+     * _44c8_1aca checker uses alternating black pixels. */
+    if ((rt->source_v1e0b62 & 0x0100) || !(rt->source_v1e0b62 & 0x0200)) {
+        for (int yy = 0; yy < rect.h; ++yy)
+            for (int xx = 0; xx < rect.w; ++xx)
+                if (((xx + yy) & 1) == 0)
+                    fb[(rect.y + yy) * stride + rect.x + xx] = palette.palette16[0];
+    }
     for (int i = 0; i < d->atlas_count; ++i)
         dm2_v1_boot_gdat_image_asset_free(d->atlases[i].pixels);
     free(d);
