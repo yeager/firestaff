@@ -1,3 +1,10 @@
+## 2026-12-16 — publish native VDC frames to the viewport
+
+The viewport can publish a stable native VDC/VCE frame and hand its
+compacted palette to M11. Both private JP frame regressions passed through
+the boot presentation path on TRV2. A live world-to-scene producer remains
+open. See [native viewport](docs/THERON_V1_NATIVE_VIEWPORT.md).
+
 ## 2026-12-16 — connect outline lists and fix exit handoff
 
 The native VDC bridge now accepts the observed nonflat inline contour lists.

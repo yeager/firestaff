@@ -16,6 +16,7 @@
  */
 
 #include "theron_v1_boot.h"
+#include "theron_v1_mechanics.h"
 #include "theron_v1_track02_actuator.h"
 #include "theron_v1_track02_thing_data.h"
 #include "theron_v1_world.h"
@@ -494,6 +495,31 @@ static int test_exit_dungeon(void)
     return 1;
 }
 
+static int test_advanced_exit_finalization(void)
+{
+    Theron_V1_World world;
+    Theron_StartupActionHostReceipt receipt;
+    TEST("Advanced exit finalization rejects invalid and repeated handoffs");
+    setup_room_with_exit(&world);
+    ASSERT(theron_v1_move_party(&world, THERON_DIR_NORTH) == THERON_MOVE_EXIT,
+           "movement should advance the campaign");
+    ASSERT(!theron_v1_startup_after_advanced_exit_host_receipt(
+               &world, THERON_DUNGEON_2_DRATOR, &receipt) &&
+           !receipt.state_receipt_valid,
+           "current dungeon cannot be the previous dungeon");
+    ASSERT(theron_v1_startup_after_advanced_exit_host_receipt(
+               &world, THERON_DUNGEON_1_AKUTUBA, &receipt) &&
+           receipt.state_receipt_valid &&
+           receipt.state_receipt.flow.phase == THERON_STARTUP_PHASE_STAGE_SELECT,
+           "advanced exit should finalize the stage selection");
+    ASSERT(!theron_v1_startup_after_advanced_exit_host_receipt(
+               &world, THERON_DUNGEON_1_AKUTUBA, &receipt) &&
+           !receipt.state_receipt_valid,
+           "finalized exit cannot be repeated");
+    PASS();
+    return 1;
+}
+
 static int test_lateral_exit_dungeon(void)
 {
     static const int inputs[] = {
@@ -797,6 +823,7 @@ int main(void)
     test_move_backward();
     test_move_blocked();
     test_exit_dungeon();
+    test_advanced_exit_finalization();
     test_lateral_exit_dungeon();
     test_wait_tick();
     test_button_ii_does_not_tick_world();

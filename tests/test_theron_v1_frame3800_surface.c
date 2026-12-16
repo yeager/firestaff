@@ -4,6 +4,8 @@
 #include "theron_v1_vram_trace_loader.h"
 #include "theron_v1_vdc_device.h"
 #include "theron_v1_vdc_vce_frame.h"
+#include "theron_v1_viewport_native_frame.h"
+#include "theron_v1_boot.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,6 +15,7 @@ static Theron_V1_VdcDevice native_vdc;
 static uint16_t native_frame[320 * 200];
 static uint32_t native_rgba[320 * 200];
 static uint8_t native_indexed[320 * 200];
+static uint8_t host_frame[320 * 200];
 
 static int read_capture(const char *prefix, const char *suffix,
                         unsigned char *data, size_t size) {
@@ -30,11 +33,14 @@ int main(int argc, char **argv) {
     unsigned char vram[THERON_VRAM_SIZE], vce[THERON_VCE_SIZE];
     unsigned char sat[THERON_VDC_SAT_SIZE], surface[512 * 242 * 4];
     Theron_V1_Viewport *vp = calloc(1, sizeof(*vp));
+    Theron_V1_Viewport *live = calloc(1, sizeof(*live));
+    Theron_V1_World *world = calloc(1, sizeof(*world));
+    TrAssetBundle *assets = calloc(1, sizeof(*assets));
     int result = 1;
     int gameplay = argc == 3 && !strcmp(argv[2], "--gameplay-4300");
-    if ((argc != 2 && !gameplay) || !vp) {
+    if ((argc != 2 && !gameplay) || !vp || !live || !world || !assets) {
         fprintf(stderr, "usage: frame3800_surface CAPTURE_PREFIX\n");
-        free(vp);
+        free(vp); free(live); free(world); free(assets);
         return 2;
     }
     if (!read_capture(argv[1], "vram", vram, sizeof(vram)) ||
@@ -87,6 +93,23 @@ int main(int argc, char **argv) {
     if (!theron_v1_vce_compact_frame(&native_vce, native_frame, 320 * 200,
                                      native_indexed, &host_palette))
         goto done;
+    if (!theron_vp_init(live) ||
+        !theron_vp_publish_native_frame(live, &native_vdc, &native_vce,
+                                       vp->vdc_bxr, vp->vdc_byr, 320, 200) ||
+        !live->native_vdc_frame_ready || live->vram_trace_loaded ||
+        live->host_palette_source_count != host_palette.count ||
+        memcmp(live->fb.data, native_indexed, sizeof(native_indexed)))
+        goto done;
+    uint8_t *previous_frame = live->fb.data;
+    if (theron_vp_publish_native_frame(live, &native_vdc, &native_vce,
+                                      0, 0, 0, 200) ||
+        live->fb.data != previous_frame || !live->native_vdc_frame_ready)
+        goto done;
+    memset(host_frame, 0xff, sizeof(host_frame));
+    if (!theron_v1_boot_runtime_render_frame(world, live, assets, 0, 0,
+                                               host_frame, 320, 200) ||
+        memcmp(host_frame, native_indexed, sizeof(host_frame)))
+        goto done;
     size_t mismatches = 0;
     for (size_t y = 0; y < 200; ++y) {
         for (size_t x = 0; x < 320; ++x) {
@@ -110,6 +133,8 @@ done:
     vp->vdc_sat_trace_data = NULL;
     theron_v1_vram_trace_unload(vp);
     free(vp->fb.data);
+    if (live && live->initialized) theron_vp_free(live);
+    free(live); free(world); free(assets);
     free(vp);
     return result;
 }

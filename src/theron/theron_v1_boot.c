@@ -5881,72 +5881,25 @@ static void theron_v1_boot_runtime_finish_exit(
     Theron_V1_World *world, const void *boot_profile, int previous_dungeon,
     Theron_V1_BootRuntimeInputReceipt *receipt)
 {
-    int completed = 0;
-    /* The movement transition executor already advances the campaign and
-     * resets the world for the next dungeon. Do not run dungeon_exit again.
-     * The startup flow owns the between-dungeon selection and party cleanup
-     * (THQUEST.ASM T080/T400, original Backup RAM boundary). */
-    if (previous_dungeon >= THERON_DUNGEON_1_AKUTUBA &&
-        previous_dungeon < THERON_DUNGEON_7_DEMON &&
-        world->progression.dungeon_states[previous_dungeon - 1] ==
-            THERON_DUNGEON_STATE_COMPLETE &&
-        world->current_dungeon != previous_dungeon &&
-        world->current_dungeon == (int)world->progression.current_dungeon &&
-        world->current_dungeon >= THERON_DUNGEON_1_AKUTUBA &&
-        world->current_dungeon <= THERON_DUNGEON_7_DEMON &&
-        !world->dungeon_complete && !world->transition_pending) {
-        Theron_StartupFlow flow;
-        Theron_StartupActionHostReceipt *out = &receipt->exit_receipt;
-        theron_v1_startup_action_host_receipt_init(out);
-        if (theron_v1_startup_show_stage_select(
-                &flow, world->progression.current_dungeon) == THERON_STARTUP_OK &&
-            theron_v1_startup_state_receipt_from_flow(&flow, &out->state_receipt)) {
-            theron_v1_party_dungeon_exit(&world->party);
-            world->party.champion_count = 1;
-            world->party.active_slot = THERON_CHAMPION_SLOT_THERON;
-            world->current_level = 0;
-            world->quest_items_in_dungeon = 0;
-            memset(world->level_loaded, 0, sizeof(world->level_loaded));
-            out->state_receipt.set_level_loaded = 1;
-            out->state_receipt.level_loaded = 0;
-            out->state_receipt.set_startup_cursor = 1;
-            out->state_receipt.startup_cursor = 0;
-            out->state_receipt.set_continue_focus = 1;
-            out->state_receipt.continue_focus = 0;
-            out->state_receipt.set_party_pose = 1;
-            out->state_receipt.party_x = world->party.leader_x;
-            out->state_receipt.party_y = world->party.leader_y;
-            out->state_receipt.party_dir = world->party.leader_dir;
-            out->state_receipt.set_tick_count = 1;
-            out->state_receipt.tick_count = (int)world->world_tick;
-            out->state_receipt_valid = 1;
-            out->host_receipt.input_result = THERON_STARTUP_INPUT_RESULT_REDRAW;
-            out->host_receipt.status_scope = "STARTUP";
-            out->host_receipt.status = "DUNGEON COMPLETE";
-            out->host_receipt.inspect_scope = "DUNGEON COMPLETE";
-            snprintf(out->host_receipt.inspect_detail,
-                     sizeof(out->host_receipt.inspect_detail), "%s",
-                     theron_v1_startup_phase_name(out->state_receipt.flow.phase));
-            snprintf(out->runtime_receipt, sizeof(out->runtime_receipt),
-                     "dungeon complete; next stage=%d",
-                     (int)world->progression.current_dungeon);
-            out->host_receipt.log_first_line = "TQ DUNGEON EXIT";
-            {
-                Theron_StartupChapterInspectReceipt inspect;
-                if (theron_v1_startup_chapter_inspect_receipt_from_facts(
-                        boot_profile, world, out->runtime_receipt, &inspect)) {
-                    snprintf(out->host_receipt.inspect_detail,
-                             sizeof(out->host_receipt.inspect_detail), "%s",
-                             inspect.inspect_detail);
-                }
+    int completed;
+    Theron_StartupActionHostReceipt *out = &receipt->exit_receipt;
+    if (world->current_dungeon != previous_dungeon) {
+        completed = theron_v1_startup_after_advanced_exit_host_receipt(
+            world, previous_dungeon, out);
+        if (completed) {
+            Theron_StartupChapterInspectReceipt inspect;
+            if (theron_v1_startup_chapter_inspect_receipt_from_facts(
+                    boot_profile, world, out->runtime_receipt, &inspect)) {
+                snprintf(out->host_receipt.inspect_detail,
+                         sizeof(out->host_receipt.inspect_detail), "%s",
+                         inspect.inspect_detail);
             }
-            completed = 1;
         }
     } else {
-        /* Terminal quest completion still belongs to the startup exit path. */
+        /* Terminal quest completion still uses the normal startup path. */
         completed =
             theron_v1_boot_startup_return_to_stage_select_after_exit_profile_host_receipt(
-                &receipt->exit_receipt, boot_profile, world);
+                out, boot_profile, world);
     }
     receipt->handled = 1;
     receipt->exited = completed;
@@ -6536,7 +6489,7 @@ int theron_v1_boot_runtime_render_frame(Theron_V1_World *world,
      *
      * Source: THQUEST.ASM T400/T520 graphics-bank boundary; HuC6270 BAT
      * replay receipt from the authenticated Mednafen capture pair. */
-    if (!authenticated_viewport_capture &&
+    if (!authenticated_viewport_capture && !viewport->native_vdc_frame_ready &&
         !theron_v1_boot_asset_bundle_allows_v1_rendering(assets)) {
         return 0;
     }
@@ -6545,7 +6498,7 @@ int theron_v1_boot_runtime_render_frame(Theron_V1_World *world,
      * copy of tile metadata; the asset bundle retains ownership of the
      * underlying Track 02/03 bytes. Source: THQUEST.ASM T400 tile bank load
      * followed by T520 viewport tile selection. */
-    if (!authenticated_viewport_capture) {
+    if (!authenticated_viewport_capture && !viewport->native_vdc_frame_ready) {
         theron_vp_set_palette(viewport, &assets->palette);
     }
     /* THQUEST.ASM T560/T600/T800 runtime owns dungeon draw, UI draw, and

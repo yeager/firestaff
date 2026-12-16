@@ -127,6 +127,7 @@ typedef struct {
     uint16_t             vdc_source_input_mask;
     uint16_t             vdc_source_input_result;
     uint16_t             vdc_source_input_hold_frames;
+    int                  native_vdc_frame_ready; /* published native device frame */
 } Theron_V1_Viewport;
 
 /* ── Camera / party view state ──────────────────────────────────── */

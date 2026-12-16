@@ -3,8 +3,8 @@
 The bounded dispatcher and scene tail expose their source call boundaries. The text record
 and copy helpers cover the observed type-2 path. Establish which live
 records select each resource and connect the remaining drawing routines.
-The original frame 4300 writer is a generic tile operation. Its caller and
-world-data ownership still need to be traced.
+The native viewport can publish VDC/VCE frames. Bind the live scene producer
+to it, including source stage and geometry selection.
 
 ## 2026-12-16 — bind live scene and palette ownership
 

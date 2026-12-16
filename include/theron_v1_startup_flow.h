@@ -736,6 +736,12 @@ int theron_v1_startup_return_to_stage_select_after_exit_state_receipt(
 int theron_v1_startup_return_to_stage_select_after_exit_host_receipt(
     Theron_V1_World *world,
     Theron_StartupActionHostReceipt *out_receipt);
+/* Finish a movement-owned exit after it has advanced the campaign.
+ * The previous dungeon must still have a loaded level. A completed
+ * handoff clears those levels and cannot be repeated. */
+int theron_v1_startup_after_advanced_exit_host_receipt(
+    Theron_V1_World *world, int previous_dungeon,
+    Theron_StartupActionHostReceipt *out_receipt);
 int theron_v1_startup_stage_available(
     const Theron_DungeonProgression *progression,
     Theron_DungeonID dungeon_id);

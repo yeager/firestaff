@@ -74,6 +74,7 @@ int theron_v1_vram_trace_load_raw(Theron_V1_Viewport *vp,
     tqr_palette_load_group(&vp->palette, vce_data, 0, 512);
 
     vp->vram_trace_loaded = 1;
+    vp->native_vdc_frame_ready = 0;
     return 0;
 }
 
@@ -480,6 +481,7 @@ void theron_v1_vram_trace_unload(Theron_V1_Viewport *vp) {
     vp->vdc_sat_trace_data = NULL;
     vp->vdc_source_frame = NULL;
     vp->vram_trace_loaded = 0;
+    vp->native_vdc_frame_ready = 0;
     vp->vdc_state_loaded = 0;
     vp->vdc_sat_loaded = 0;
     vp->vdc_input_screen_relation_verified = 0;

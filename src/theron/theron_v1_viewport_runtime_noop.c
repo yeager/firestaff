@@ -199,7 +199,7 @@ THERON_FIXTURE_OVERRIDEABLE void theron_vp_set_palette(Theron_V1_Viewport *vp,
     /* Once an authenticated VCE snapshot owns the viewport, a later generic
      * palette setter must not replace source colors with an unbound/default
      * palette.  The capture loader is the sole owner until unload. */
-    if (vp->vram_trace_loaded) return;
+    if (vp->vram_trace_loaded || vp->native_vdc_frame_ready) return;
     vp->palette = *palette;
 }
 
@@ -250,7 +250,8 @@ THERON_FIXTURE_OVERRIDEABLE void theron_vp_present(const Theron_V1_Viewport *vp,
     int y;
     (void)palette;
     if (!vp || !vp->initialized || !vp->fb.data || !m11_fb ||
-        m11_fb_w <= 0 || m11_fb_h <= 0 || !vp->vram_trace_loaded) {
+        m11_fb_w <= 0 || m11_fb_h <= 0 ||
+        (!vp->vram_trace_loaded && !vp->native_vdc_frame_ready)) {
         return;
     }
     /* Present only an explicitly captured indexed frame.  The M11 surface

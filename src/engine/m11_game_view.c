@@ -88227,20 +88227,20 @@ static void m11_theron_draw_startup_screen(const M11_GameViewState* state,
     }
 }
 
-/* Install the palette that belongs to an authenticated VDC/VCE capture
- * before M11 presents its indexed framebuffer.  The viewport capture loader
- * already verifies the complete VRAM/VCE pair; this is only the host-side
- * palette handoff for those source-owned indices.  Do not call this for the
- * unbound Track 02 atlas or the default viewport palette.
+/* Install the VCE palette belonging to the published indexed frame.
+ * Capture and native device frames retain their source indices in the
+ * viewport. The generic asset palette cannot authorize this handoff.
+ * The host installs the palette after the frame has been rendered so
+ * the first frame uses the same source mapping as subsequent frames.
  *
- * Source: HuC6260/HuC6270 VCE BGR333 snapshot contract and the captured
- * Mednafen Theron screen route (VRAM f11c6b2a, VCE ea83f117). */
-static int m11_theron_install_authenticated_vce_palette(
+ * Source: HuC6260/HuC6270 BGR333 and the viewport's compact source mapping.
+ */
+static int m11_theron_install_vce_palette(
     const Theron_V1_Viewport *viewport) {
     uint8_t rgb6[256][3];
     int i;
 
-    if (!viewport || !viewport->vram_trace_loaded) {
+    if (!viewport || (!viewport->vram_trace_loaded && !viewport->native_vdc_frame_ready)) {
         return 0;
     }
     memset(rgb6, 0, sizeof(rgb6));
@@ -89830,7 +89830,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             /* Rendering compacts the visible VCE entries into host indices.
              * Install the palette after that mapping exists, including on
              * the first frame after a capture is loaded. */
-            (void)m11_theron_install_authenticated_vce_palette(viewport);
+            (void)m11_theron_install_vce_palette(viewport);
         }
         m11_theron_draw_mouse_controls(state, framebuffer,
                                        framebufferWidth, framebufferHeight);

@@ -4602,6 +4602,26 @@ Theron_StartupResult theron_v1_startup_enter_runtime_from_forcefield(
     return THERON_STARTUP_OK;
 }
 
+/* Both callers arrive after campaign progression has been advanced.
+ * THQUEST.ASM T080/T400 and the Backup RAM boundary own the between-stage
+ * selection. Keep the world cleanup identical for both entry paths. */
+static void startup_finalize_dungeon_exit(Theron_V1_World *world,
+                                          Theron_StartupFlow *flow)
+{
+    theron_v1_party_dungeon_exit(&world->party);
+    world->party.champion_count = 1;
+    world->party.active_slot = THERON_CHAMPION_SLOT_THERON;
+    world->current_dungeon = world->progression.current_dungeon;
+    world->current_level = 0;
+    world->dungeon_complete = 0;
+    world->quest_items_in_dungeon = 0;
+    memset(world->level_loaded, 0, sizeof(world->level_loaded));
+
+    (void)theron_v1_startup_show_stage_select(
+        flow,
+        world->progression.current_dungeon);
+}
+
 Theron_StartupResult theron_v1_startup_return_to_stage_select_after_exit(
     Theron_V1_World *world,
     Theron_StartupFlow *flow,
@@ -4638,18 +4658,7 @@ Theron_StartupResult theron_v1_startup_return_to_stage_select_after_exit(
         return THERON_STARTUP_ERR_DUNGEON_ENTRY;
     }
 
-    theron_v1_party_dungeon_exit(&world->party);
-    world->party.champion_count = 1;
-    world->party.active_slot = THERON_CHAMPION_SLOT_THERON;
-    world->current_dungeon = world->progression.current_dungeon;
-    world->current_level = 0;
-    world->dungeon_complete = 0;
-    world->quest_items_in_dungeon = 0;
-    memset(world->level_loaded, 0, sizeof(world->level_loaded));
-
-    (void)theron_v1_startup_show_stage_select(
-        flow,
-        world->progression.current_dungeon);
+    startup_finalize_dungeon_exit(world, flow);
     if (receipt && receipt_cap > 0u) {
         snprintf(receipt,
                  receipt_cap,
@@ -4659,6 +4668,23 @@ Theron_StartupResult theron_v1_startup_return_to_stage_select_after_exit(
                  (int)world->progression.current_dungeon);
     }
     return THERON_STARTUP_OK;
+}
+
+static void startup_finish_exit_state(
+    const Theron_V1_World *world, Theron_StartupStateReceipt *out_state_receipt)
+{
+    out_state_receipt->set_level_loaded = 1;
+    out_state_receipt->level_loaded = 0;
+    out_state_receipt->set_startup_cursor = 1;
+    out_state_receipt->startup_cursor = 0;
+    out_state_receipt->set_continue_focus = 1;
+    out_state_receipt->continue_focus = 0;
+    out_state_receipt->set_party_pose = 1;
+    out_state_receipt->party_x = world->party.leader_x;
+    out_state_receipt->party_y = world->party.leader_y;
+    out_state_receipt->party_dir = world->party.leader_dir;
+    out_state_receipt->set_tick_count = 1;
+    out_state_receipt->tick_count = (int)world->world_tick;
 }
 
 Theron_StartupResult theron_v1_startup_return_to_stage_select_after_exit_with_receipt(
@@ -4682,18 +4708,7 @@ Theron_StartupResult theron_v1_startup_return_to_stage_select_after_exit_with_re
     }
     if (out_state_receipt &&
         theron_v1_startup_state_receipt_from_flow(flow, out_state_receipt)) {
-        out_state_receipt->set_level_loaded = 1;
-        out_state_receipt->level_loaded = 0;
-        out_state_receipt->set_startup_cursor = 1;
-        out_state_receipt->startup_cursor = 0;
-        out_state_receipt->set_continue_focus = 1;
-        out_state_receipt->continue_focus = 0;
-        out_state_receipt->set_party_pose = 1;
-        out_state_receipt->party_x = world->party.leader_x;
-        out_state_receipt->party_y = world->party.leader_y;
-        out_state_receipt->party_dir = world->party.leader_dir;
-        out_state_receipt->set_tick_count = 1;
-        out_state_receipt->tick_count = (int)world->world_tick;
+        startup_finish_exit_state(world, out_state_receipt);
     }
     return THERON_STARTUP_OK;
 }
@@ -4738,6 +4753,28 @@ int theron_v1_startup_return_to_stage_select_after_exit_state_receipt(
     return 1;
 }
 
+static void startup_finish_exit_host(Theron_StartupActionHostReceipt *out_receipt,
+                                     const char *exit_text)
+{
+    out_receipt->state_receipt_valid = 1;
+    out_receipt->host_receipt.input_result =
+        THERON_STARTUP_INPUT_RESULT_REDRAW;
+    out_receipt->host_receipt.status_scope = "STARTUP";
+    out_receipt->host_receipt.status = "DUNGEON COMPLETE";
+    out_receipt->host_receipt.inspect_scope = "DUNGEON COMPLETE";
+    snprintf(out_receipt->host_receipt.inspect_detail,
+             sizeof(out_receipt->host_receipt.inspect_detail),
+             "%s",
+             theron_v1_startup_phase_name(
+                 out_receipt->state_receipt.flow.phase));
+    snprintf(out_receipt->runtime_receipt,
+             sizeof(out_receipt->runtime_receipt),
+             "%s",
+             exit_text);
+    out_receipt->host_receipt.log_first_line =
+        exit_text[0] ? "TQ DUNGEON EXIT" : NULL;
+}
+
 int theron_v1_startup_return_to_stage_select_after_exit_host_receipt(
     Theron_V1_World *world,
     Theron_StartupActionHostReceipt *out_receipt) {
@@ -4768,23 +4805,41 @@ int theron_v1_startup_return_to_stage_select_after_exit_host_receipt(
             exit_receipt[0] ? "EXIT BLOCKED" : "EXIT BLOCKED";
         return 0;
     }
-    out_receipt->state_receipt_valid = 1;
-    out_receipt->host_receipt.input_result =
-        THERON_STARTUP_INPUT_RESULT_REDRAW;
-    out_receipt->host_receipt.status_scope = "STARTUP";
-    out_receipt->host_receipt.status = "DUNGEON COMPLETE";
-    out_receipt->host_receipt.inspect_scope = "DUNGEON COMPLETE";
-    snprintf(out_receipt->host_receipt.inspect_detail,
-             sizeof(out_receipt->host_receipt.inspect_detail),
-             "%s",
-             theron_v1_startup_phase_name(
-                 out_receipt->state_receipt.flow.phase));
-    snprintf(out_receipt->runtime_receipt,
-             sizeof(out_receipt->runtime_receipt),
-             "%s",
-             exit_receipt);
-    out_receipt->host_receipt.log_first_line =
-        exit_receipt[0] ? "TQ DUNGEON EXIT" : NULL;
+    startup_finish_exit_host(out_receipt, exit_receipt);
+    return 1;
+}
+
+int theron_v1_startup_after_advanced_exit_host_receipt(
+    Theron_V1_World *world, int previous_dungeon,
+    Theron_StartupActionHostReceipt *out_receipt)
+{
+    Theron_StartupFlow flow;
+    char exit_text[128];
+    int loaded = 0;
+    if (!out_receipt) return 0;
+    theron_v1_startup_action_host_receipt_init(out_receipt);
+    if (!world || previous_dungeon < THERON_DUNGEON_1_AKUTUBA ||
+        previous_dungeon >= THERON_DUNGEON_7_DEMON ||
+        world->current_dungeon < THERON_DUNGEON_1_AKUTUBA ||
+        world->current_dungeon > THERON_DUNGEON_7_DEMON ||
+        world->current_dungeon == previous_dungeon ||
+        world->current_dungeon != (int)world->progression.current_dungeon ||
+        world->dungeon_complete || world->transition_pending ||
+        world->progression.dungeon_states[previous_dungeon - 1] !=
+            THERON_DUNGEON_STATE_COMPLETE)
+        return 0;
+    /* The movement executor leaves the old level loaded until this handoff.
+     * Clearing level_loaded below makes a repeated handoff reject safely. */
+    for (int i = 0; i < THERON_MAX_LEVELS_PER_DUNGEON; ++i)
+        loaded |= world->level_loaded[previous_dungeon - 1][i] != 0;
+    if (!loaded) return 0;
+    startup_finalize_dungeon_exit(world, &flow);
+    if (!theron_v1_startup_state_receipt_from_flow(&flow, &out_receipt->state_receipt))
+        return 0;
+    startup_finish_exit_state(world, &out_receipt->state_receipt);
+    snprintf(exit_text, sizeof(exit_text), "dungeon complete; next stage=%d",
+             (int)world->progression.current_dungeon);
+    startup_finish_exit_host(out_receipt, exit_text);
     return 1;
 }
 
