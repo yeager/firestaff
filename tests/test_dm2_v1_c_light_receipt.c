@@ -3,6 +3,7 @@
 #include "dm2_v1_asset_loader.h"
 #include "firestaff_zip_extract.h"
 #include "dm2_v1_viewport_renderer.h"
+#include "dm2_v1_boot.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -562,6 +563,72 @@ static void test_real_dungeon_c_light_receipts(
     free(data);
 }
 
+static void test_real_pc_u4_ceiling_light_palette(void)
+{
+    const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
+    DM2_V1_BootStartupLaunch launch;
+    DM2_V1_BootProfile *profile = NULL;
+    const DM2_V1_DungeonData *dungeon;
+    DM2_V1_GdatSceneM11CommandPlan plan;
+    DM2_V1_GdatSceneLightM11Receipt scene;
+    DM2_V1_CLightMapDescriptorReceipt map;
+    DM2_V1_CLightM11Receipt light;
+    int ok = 0;
+
+    memset(&plan, 0, sizeof(plan));
+    memset(&launch, 0, sizeof(launch));
+    if (!archive || !archive[0] ||
+        !dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !(profile = launch.profile)) {
+        CHECK("PC start ceiling U4 palette inputs load", 0);
+        goto done;
+    }
+    dungeon = (const DM2_V1_DungeonData *)profile->dungeon_data;
+    if (!dungeon || !dm2_v1_boot_gdat_scene_m11_command_plan(profile, 4, &plan) ||
+        !dm2_v1_gdat_scene_light_m11_receipt(&plan, &scene) ||
+        !dm2_v1_dungeon_c_light_map_descriptor_receipt(dungeon, 1, &map)) {
+        CHECK("PC start ceiling U4 palette inputs load", 0);
+        goto done;
+    }
+    CHECK("PC start map 1 uses style 4 U4 ceiling and IMG9 floor",
+          dm2_v1_dungeon_get_map_graphics_style(dungeon, 1) == 4 &&
+              dungeon->initial_party_pose_valid &&
+              plan.commands[0].format == DM2_IMG_FMT_IMG9 &&
+              plan.commands[1].format == DM2_IMG_FMT_U4 &&
+              !plan.commands[1].physical_palette_indices);
+    /* Map 1's descriptor selects dynamic light, so this media-only test
+     * cannot claim a live c_light state. Exercise the palette translator with
+     * an explicitly synthetic receipt; runtime light admission has separate
+     * source-state tests above. */
+    memset(&light, 0, sizeof(light));
+    light.valid = 1;
+    light.graphicsset = plan.graphicsset;
+    light.light_level = 1u;
+    light.dynamic_map = map.dynamic_light;
+    light.scene_control_hash = scene.scene_control_hash;
+    light.map_descriptor_hash = map.descriptor_hash;
+    light.source_state_hash = 0x55463443u;
+    light.receipt_hash = 0x55463443u;
+    {
+        uint8_t before[16];
+        memcpy(before, plan.commands[1].palette16, sizeof(before));
+        ok = dm2_v1_boot_gdat_scene_m11_apply_light_palette(
+                 profile, 0, light.light_level * 10u,
+                 light.receipt_hash, &plan) &&
+             plan.commands[1].palette_light_receipt_hash == light.receipt_hash &&
+             plan.commands[1].palette_transform_hash != 0u &&
+             memcmp(before, plan.commands[1].palette16, sizeof(before)) != 0 &&
+             plan.commands[0].palette_light_receipt_hash == 0u &&
+             plan.commands[0].palette_transform_hash == 0u;
+    }
+    CHECK("PC U4 ceiling palette transform fixture preserves IMG9 index identity",
+          ok);
+
+done:
+    dm2_v1_gdat_scene_m11_command_plan_free(&plan);
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+}
+
 int main(void)
 {
     DM2_V1_GdatSceneLightM11Receipt scene;
@@ -743,6 +810,7 @@ int main(void)
     test_class2_db4plus_chain_receipt();
     test_real_dungeon_c_light_receipts(&scene);
     test_real_class2_prefix_c_light_receipts();
+    test_real_pc_u4_ceiling_light_palette();
 
     printf("DM2 c_light receipt: %d/%d passed\n", passed, checks);
     return passed == checks ? 0 : 1;

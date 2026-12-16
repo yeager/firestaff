@@ -10,9 +10,21 @@ also passed for the original FM Towns archive: automatic DM2 discovery,
 platform selection, New Game, and Back/reselect all reached the first
 FM Towns runtime. A real 320x200 DOS runtime screenshot was inspected locally
 from `/dev/shm`; no game screenshot or source media was added to the repository.
-The original same-pose gameplay capture is still missing, so visual viewport
-and HUD parity remain unverified. An earlier DOSBox-X capture reached the
-retail FTL logo, intro and main menu, but its New click did not dispatch.
+An original startup frame and Firestaff runtime frame now exist locally, but
+the original route does not certify its map/pose transition, so this is not a
+same-pose comparison. The viewport crops differ at 26,785 of 30,464 pixels
+(mean absolute RGB difference 33.9/29.2/10.8). Visible gaps include a
+yellow-green pixelated ceiling strip in Firestaff where retail is dark
+brown/black; Firestaff also shows two distant sprites absent from the capture.
+The top-left HUD differs (Firestaff portrait vs retail compact name/status)
+and the right panel differs (mostly black vs retail texture/item area). Do not
+claim parity from this pair. SKProject traces ceiling draw through
+`SKULLWIN/c_gui_vp.cpp:793-820`: use the local palette when present, otherwise
+apply scene light and `DM2_query_B073`; local palette lookup rejects
+non-4bpp mismatches (`SKULLWIN/c_querydb.cpp:228-257`). Trace the actual
+ceiling image/format, local-palette availability, and light parameter before
+changing that material's palette branch. Keep HUD and scene palette ownership
+separate; do not replace the shared interface palette globally.
 SKProject `SKWINSPX/src/v5/skguidr5.cpp` confirms
 the expanded detail pane draws current/max HP, stamina and mana in rects
 `0x226–0x228` (`DM2_DRAW_PLAYER_3STAT_TEXT`). Firestaff binds the selected
@@ -3962,15 +3974,38 @@ clipping pixel-for-pixel against retail, verify side views and longer stacks,
 and cover Mac/Amiga record chains. Missing item graphics now block the
 alcove's source-material receipt.
 
-2026-12-16 DOSBox-X original startup capture: using the existing extracted
-DOS files under `.firestaff/data/dm2/dos_extract`, the local host-window
-capture route reached the original FTL logo, Skullkeep intro and main menu;
-the 320x200 frame-health gate passed for those states. This supplies authentic
-startup/menu frames, not a gameplay pose. A click at the visible `New` label
-and a held press at the same source coordinates both left the menu unchanged,
-so the attempted route was rejected as duplicate frames. SKProject maps the
-`New` menu action to UI event `0xD7` in
-`SKWINSPX/src/v4/skuievnt.cpp:935-938`; resolve DOSBox-X mouse/event delivery
-before recording a gameplay capture or comparing HUD pixels. The temporary
-emulator, capture output and generated stage lock were removed; original game
-files remained in their existing local data directory.
+2026-12-16 DOSBox-X original startup capture follow-up: the harness now keeps
+the PID-owned SDL drawable separate from its window-manager frame and maps
+source coordinates through the drawable's actual screen bounds. This fixed
+the click origin mismatch. With the local extracted DOS media, the first click
+advanced the start sequence to the Resume/New/Quit menu; a second click on
+`New` began loading and reached the in-game control shell. Six raw captures
+from that first route passed the frame-health gate, but mostly covered loading.
+A refined route selected `New`, waited for the dungeon load, then captured the
+first active view and three arrow-button moves. All four 320x200 frames were
+distinct and passed the frame-health gate; they show the initial corridor,
+changed wall/sign views, and the top-left HUD. This confirms original DOS
+startup-to-dungeon input and capture. The Firestaff runtime frame was captured
+at map 0 `(1,8)`, facing north, game tick 0. The original route does not certify
+its map/pose transition, so these captures are not a same-pose pair. The
+viewport crop differs at 26,785 of 30,464 pixels (mean absolute RGB difference
+33.9/29.2/10.8); visible issues include the green ceiling strip, HUD content,
+and right panel. The images and numeric comparison remained in `/dev/shm` and
+are not promoted as repository assets. This closes the missing-capture gap,
+not the parity gap. DMWeb's HTTP DM2 platform comparison documents the PC
+256-color version. SKProject's `SKULLWIN/c_gui_vp.cpp:793-820` applies a local
+palette when available, otherwise performs the scene-light `B073` transaction;
+`SKULLWIN/c_querydb.cpp:228-257` shows format-gated local palette lookup. An
+authentic start-map material probe records floor field 0 as IMG9 (224x84) and
+ceiling field 1 as U4 (224x44), graphicsset 4. The current source path already
+remaps the U4 plane palette and preserves IMG9 index identity; the remaining
+ceiling color gap is not explained by this path. Verify the active light,
+source palette/display RGB6 and same-pose original frame before changing color
+handling. Do not change the shared display palette for this scene-only issue.
+SKProject confirms `0xD7` is New Game and that
+the new dungeon loader initializes the party view without another menu step;
+its initial champion marker comes from the dungeon at
+`SKWINSPX/src/v5/startend.cpp:1152-1245` in the local SKProject mirror on
+TRV2. The
+capture artifacts and temporary DOSBox-X process remained local; no game data
+was copied.

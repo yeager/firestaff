@@ -200,6 +200,11 @@ ROUTE_TOOL_CHECKS = [
         "224x136",
         "DM2_QUERY_EXPANDED_RECT(7)",
         "DM2_BLIT_SPECIALEFFECTS_HONEST_BOUNDARY",
+        'capture_window="$window"',
+        "source_to_screen()",
+        '"xwininfo", "-id", wid',
+        'xdotool mousemove "$px" "$py"',
+        "xwininfo (install the x11-utils package)",
     ]),
 ]
 

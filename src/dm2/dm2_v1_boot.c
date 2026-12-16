@@ -8661,12 +8661,12 @@ int dm2_v1_boot_gdat_scene_m11_apply_light_palette(
         uint8_t darkness;
         uint32_t hash = 2166136261u;
 
-        /* _32cb_0804's dt07/2 pass remaps the 16 entries of a C4 image-local
-         * palette. IMG9/U8 pixels address the active 256-colour display
-         * palette directly; remapping only palette16 here turns source pixel
-         * indices 0..15 into unrelated colors while leaving 16..255 alone.
-         * Keep the source index identity intact until the full display
-         * palette light transaction is available for this platform. */
+        /* _32cb_0804's dt07/2 pass remaps the 16 entries used by C4 images
+         * and the physical U4 plane palette. IMG9/U8 pixels address the
+         * active 256-colour display palette directly; remapping only
+         * palette16 there turns source indices 0..15 into unrelated colors
+         * while leaving 16..255 alone. Keep those indices intact until the
+         * full display-palette light transaction is available. */
         if (command->format != DM2_IMG_FMT_IMG3 &&
             command->format != DM2_IMG_FMT_U4) {
             command->palette_translation_field = 0u;

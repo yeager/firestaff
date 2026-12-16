@@ -356,6 +356,10 @@ preflight_route() {
         echo "ERROR: xdotool route injector selected but DISPLAY is not set; run under Xvfb or an X server" >&2
         return 7
     fi
+    if [[ "${injector}" == "xdotool" ]] && ! command -v xwininfo >/dev/null 2>&1; then
+        echo "ERROR: xdotool route injector requires xwininfo (install the x11-utils package)" >&2
+        return 7
+    fi
     echo "[pass-H2313] selected route injector: ${injector}"
     echo "[pass-H2313] route preflight OK"
 }
@@ -627,16 +631,34 @@ if [[ -z "${DISPLAY:-}" ]]; then
 fi
 
 find_dosbox_window() {
-    local attempt candidate
+    local attempt candidates
     # `xdotool search --sync` can wait forever when DOSBox-X recreates its
     # SDL window during startup.  Keep discovery tied to this exact process
     # and bounded so an absent window is an honest capture failure, never an
     # orphaned emulator session.
     for attempt in $(seq 1 80); do
-        candidate="$(xdotool search --pid "$pid" 2>/dev/null | head -n 1 || true)"
-        if [[ -n "$candidate" ]]; then
-            printf '%s\n' "$candidate"
-            return 0
+        candidates="$(xdotool search --pid "$pid" 2>/dev/null || true)"
+        if [[ -n "$candidates" ]]; then
+            # The PID-owned SDL drawable is nested inside the window-manager
+            # frame, which has a different PID. Return the drawable; resolve
+            # its parent explicitly below for screen-coordinate input.
+            printf '%s\n' "$candidates" | python3 -c '
+import subprocess, sys
+windows = []
+for wid in sys.stdin.read().split():
+    try:
+        raw = subprocess.check_output(["xdotool", "getwindowgeometry", "--shell", wid], text=True, stderr=subprocess.DEVNULL)
+        fields = dict(line.split("=", 1) for line in raw.splitlines() if "=" in line)
+        width, height = int(fields["WIDTH"]), int(fields["HEIGHT"])
+        x, y = int(fields["X"]), int(fields["Y"])
+        windows.append((width * height, wid, width, height, x, y))
+    except (subprocess.CalledProcessError, KeyError, ValueError):
+        pass
+if windows:
+    _, wid, width, height, x, y = max(windows)
+    print(wid)
+    print(f"DOSBox SDL XID={wid} geometry={width}x{height}+{x}+{y}", file=sys.stderr)
+' && return 0
         fi
         sleep 0.1
     done
@@ -648,6 +670,30 @@ if [[ -z "$window" ]]; then
     echo "ERROR: could not find DOSBox X window for pid $pid" >&2
     exit 3
 fi
+capture_window="$window"
+input_window="$(printf '%s\n' "$(xdotool search --onlyvisible --name 'DOSBox-X' 2>/dev/null || true)" | python3 -c '
+import subprocess, sys
+child = sys.argv[1]
+def geom(wid):
+    raw = subprocess.check_output(["xwininfo", "-id", wid], text=True, stderr=subprocess.DEVNULL)
+    def value(label):
+        return int(next(line.split(":",1)[1].strip().split()[0] for line in raw.splitlines() if line.strip().startswith(label)))
+    return {"X":value("Absolute upper-left X"), "Y":value("Absolute upper-left Y"), "WIDTH":value("Width"), "HEIGHT":value("Height")}
+c = geom(child)
+matches=[]
+for wid in sys.stdin.read().split():
+    try:
+        g=geom(wid)
+        if g["X"] <= c["X"] and g["Y"] <= c["Y"] and g["X"]+g["WIDTH"] >= c["X"]+c["WIDTH"] and g["Y"]+g["HEIGHT"] >= c["Y"]+c["HEIGHT"]:
+            matches.append((g["WIDTH"]*g["HEIGHT"],wid,g))
+    except (subprocess.CalledProcessError, KeyError, ValueError):
+        pass
+if matches:
+    _, wid, g = max(matches)
+    print(wid)
+' "$window")"
+[[ -n "$input_window" ]] || input_window="$window"
+echo "input-window=${input_window} capture-window=${capture_window} input-geometry=$(xdotool getwindowgeometry --shell "$input_window" | tr '\n' ' ')"
 # A window-targeted XTEST key does not need focus.  Avoid EWMH activate/focus
 # requests entirely: on some remote X servers they consume the first injected
 # input or never acknowledge, while `xdotool key --window` reaches DOSBox.
@@ -656,6 +702,32 @@ tap_key() {
     local key="$1"
     xdotool key --window "$window" "$key"
     sleep 0.12
+}
+
+source_to_screen() {
+    python3 - "$capture_window" "$1" "$2" <<'PY'
+import subprocess, sys
+wid, x, y = sys.argv[1], *map(float, sys.argv[2:])
+raw = subprocess.check_output(["xwininfo", "-id", wid], text=True)
+def value(label):
+    return int(next(line.split(":", 1)[1].strip().split()[0]
+                    for line in raw.splitlines()
+                    if line.strip().startswith(label)))
+gx = value("Absolute upper-left X")
+gy = value("Absolute upper-left Y")
+gw = value("Width")
+gh = value("Height")
+content_w = float(gw)
+content_h = content_w * 200.0 / 320.0
+if content_h > gh:
+    content_h = float(gh)
+    content_w = content_h * 320.0 / 200.0
+left = (gw - content_w) / 2.0
+top = gh - content_h
+px = gx + left + ((x + 0.5) / 320.0) * content_w
+py = gy + top + ((y + 0.5) / 200.0) * content_h
+print(int(round(px)), int(round(py)))
+PY
 }
 
 shot() {
@@ -670,7 +742,7 @@ shot() {
         # pixels are absent and must fail instead of creating false evidence.
         # This does not inject a game click.  Do not replace it with a root
         # compositor capture, which has the same pointer contamination risk.
-        eval "$(xdotool getwindowgeometry --shell "$window")"
+        eval "$(xdotool getwindowgeometry --shell "$input_window")"
         read -r display_width display_height < <(xdotool getdisplaygeometry)
         pointer_x=$((display_width - 1))
         pointer_y=$((display_height - 1))
@@ -684,7 +756,7 @@ shot() {
         fi
         xdotool mousemove "$pointer_x" "$pointer_y"
         sleep 0.05
-        import -silent -window "$window" "$raw"
+        import -silent -window "$capture_window" "$raw"
         [[ -s "$raw" ]] || {
             echo "ERROR: X11 server-image capture produced no frame: $raw" >&2
             exit 9
@@ -719,45 +791,23 @@ PY
 
 click_original_frame() {
     local x="$1" y="$2" button="${3:-1}"
-    local geom gx gy gw gh px py
+    local px py
     # DOSBox-X can drop a button transition unless its window has focus.
     # Under a bare Xvfb server windowfocus may wait forever for a window
     # manager acknowledgement.  It is an assist, not a precondition: keep
     # the event injection live if the acknowledgement never arrives.
-    timeout 1 xdotool windowfocus "$window" >/dev/null 2>&1 || true
-    geom="$(xdotool getwindowgeometry --shell "$window")"
-    eval "$geom"
-    gx="$X"; gy="$Y"; gw="$WIDTH"; gh="$HEIGHT"
-    read -r px py < <(python3 - "$gw" "$gh" "$x" "$y" <<'PY'
-import sys
-gw, gh, x, y = map(float, sys.argv[1:])
-content_aspect = 320.0 / 200.0
-content_w = gw
-content_h = content_w / content_aspect
-if content_h > gh:
-    content_h = gh
-    content_w = content_h * content_aspect
-left = (gw - content_w) / 2.0
-# DOSBox-X reserves its native menu strip above the SDL canvas.  The host
-# capture path therefore takes the trailing 4:3 rectangle; use exactly the
-# same origin for input mapping or clicks land several emulated scanlines
-# high.
-top = gh - content_h
-px = left + ((x + 0.5) / 320.0) * content_w
-py = top + ((y + 0.5) / 200.0) * content_h
-print(int(round(px)), int(round(py)))
-PY
-)
+    timeout 1 xdotool windowfocus "$input_window" >/dev/null 2>&1 || true
+    read -r px py < <(source_to_screen "$x" "$y")
     # DOSBox-X's SDL event pump can miss xdotool's one-command synthetic
     # click.  Send a short, explicit press/release pair so the original game
     # observes both button edges, as it would from a physical mouse.
-    xdotool mousemove --window "$window" "$px" "$py"
-    xdotool mousedown --window "$window" "$button"
+    xdotool mousemove "$px" "$py"
+    xdotool mousedown "$button"
     sleep 0.08
-    xdotool mouseup --window "$window" "$button"
+    xdotool mouseup "$button"
     local button_name=left
     if [[ "$button" == "3" ]]; then button_name=right; fi
-    echo "${button_name}-click-mapped ${x},${y} -> window-relative ${px},${py} window=${gw}x${gh} origin=${gx},${gy}"
+    echo "${button_name}-click-mapped ${x},${y} -> screen=${px},${py} drawable=${capture_window} event-window=${input_window}"
     sleep 0.18
 }
 
@@ -769,36 +819,18 @@ held_button=0
 
 press_original_frame() {
     local x="$1" y="$2" button="${3:-1}"
-    local geom gx gy gw gh px py
-    timeout 1 xdotool windowfocus "$window" >/dev/null 2>&1 || true
-    geom="$(xdotool getwindowgeometry --shell "$window")"
-    eval "$geom"
-    gx="$X"; gy="$Y"; gw="$WIDTH"; gh="$HEIGHT"
-    read -r px py < <(python3 - "$gw" "$gh" "$x" "$y" <<'PY'
-import sys
-gw, gh, x, y = map(float, sys.argv[1:])
-content_aspect = 320.0 / 200.0
-content_w = gw
-content_h = content_w / content_aspect
-if content_h > gh:
-    content_h = gh
-    content_w = content_h * content_aspect
-left = (gw - content_w) / 2.0
-top = gh - content_h
-px = left + ((x + 0.5) / 320.0) * content_w
-py = top + ((y + 0.5) / 200.0) * content_h
-print(int(round(px)), int(round(py)))
-PY
-)
-    xdotool mousemove --window "$window" "$px" "$py"
-    xdotool mousedown --window "$window" "$button"
+    local px py
+    timeout 1 xdotool windowfocus "$input_window" >/dev/null 2>&1 || true
+    read -r px py < <(source_to_screen "$x" "$y")
+    xdotool mousemove "$px" "$py"
+    xdotool mousedown "$button"
     held_button="$button"
-    echo "mouse-press-mapped ${x},${y} -> window-relative ${px},${py} window=${gw}x${gh} origin=${gx},${gy}"
+    echo "mouse-press-mapped ${x},${y} -> screen=${px},${py} drawable=${capture_window}"
 }
 
 release_original_frame() {
     if [[ "$held_button" -ne 0 ]]; then
-        xdotool mouseup --window "$window" "$held_button"
+        xdotool mouseup "$held_button"
         echo "mouse-release button=${held_button}"
         held_button=0
         sleep 0.18
@@ -1306,6 +1338,10 @@ case "${mode}" in
             if [[ -z "${DISPLAY:-}" ]]; then
                 echo "ERROR: xdotool route injector selected but DISPLAY is not set; run under Xvfb" >&2
                 exit 6
+            fi
+            if ! command -v xwininfo >/dev/null 2>&1; then
+                echo "ERROR: xdotool route injector requires xwininfo (install the x11-utils package)" >&2
+                exit 7
             fi
             route_injector=("${KEY_HELPER_XDOTOOL}")
         else

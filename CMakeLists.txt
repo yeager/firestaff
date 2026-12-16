@@ -19419,7 +19419,7 @@ if(BUILD_TESTING)
     target_include_directories(test_dm2_v1_c_light_receipt PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(test_dm2_v1_c_light_receipt
-        PRIVATE firestaff_dm2 firestaff_zip_extract m)
+        PRIVATE firestaff_dm2 firestaff_m10 firestaff_zip_extract m)
     if(NOT MSVC)
         target_compile_options(test_dm2_v1_c_light_receipt PRIVATE
             -Wall -Wextra -Werror -O2)
