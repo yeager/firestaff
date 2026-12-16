@@ -51,12 +51,15 @@ case "$title_output" in
         ;;
 esac
 
+# ANIMATE.SCR's final handoff presents F0441's C004 entrance. The first
+# boot-probe Enter fast-forwards the title, and the second selects C200.
+# A normal launch waits for the title's source VBlanks before this selection.
 mkdir -p "$scratch_root"
 runtime_screenshot_dir="$(mktemp -d "$scratch_root/firestaff-csb-atari-runtime.XXXXXX")"
 runtime_output="$(FIRESTAFF_AUTOTEST_SCREENSHOT_DIR="$runtime_screenshot_dir" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
     --game csb --platform atari-st --data-dir "$media_path" \
-    --boot-probe --boot-probe-frames 180 --script enter \
+    --boot-probe --boot-probe-frames 180 --script 'enter,enter' \
     --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 2>&1)" || {
     printf '%s\n' "$runtime_output" >&2
     exit 1
@@ -121,7 +124,7 @@ PY
 
 movement_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
     --game csb --platform atari-st --data-dir "$media_path" \
-    --boot-probe --boot-probe-frames 180 --script 'enter,up' \
+    --boot-probe --boot-probe-frames 180 --script 'enter,enter,up' \
     --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 --duration 0 2>&1)" || {
     printf '%s\n' "$movement_output" >&2
     exit 1
@@ -150,7 +153,7 @@ if [ -n "$archive_data_root" ] && [ -d "$archive_data_root" ]; then
     data_root_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
         --debug --game csb --platform atari \
         --data-dir "$archive_data_root" \
-        --boot-probe --boot-probe-frames 2 --script 'wait:2036' \
+        --boot-probe --boot-probe-frames 2 --script 'wait:2036,enter,wait:200' \
         --boot-probe-expect-runtime --duration 0 2>&1)" || {
         printf '%s\n' "$data_root_output" >&2
         exit 1
@@ -212,7 +215,7 @@ probe_runtime_input() {
     expected_party=$2
     input_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
         --game csb --platform atari-st --data-dir "$media_path" \
-        --boot-probe --boot-probe-frames 180 --script "enter,$input" \
+        --boot-probe --boot-probe-frames 180 --script "enter,enter,$input" \
         --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 \
         --duration 0 2>&1)" || {
         printf '%s\n' "$input_output" >&2
@@ -244,7 +247,7 @@ probe_runtime_input action       9,0,2
 # Keep the authenticated first-champion route in the production CLI loop.
 # Explicit wait:32 tokens advance host loop frames between commands, including
 # after title acceptance; no pose or save state is injected by the test.
-atari_two_champion_route='enter,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,strafe-left,wait:32,right,wait:32,right,wait:32,click:320:164,wait:32,click:260:230,wait:32,strafe-left,wait:32,right,wait:32,up,wait:32,up,wait:32,right,wait:32,up,wait:32,left,wait:32,click:320:164,wait:32,click:260:230'
+atari_two_champion_route='enter,enter,wait:200,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,up,wait:32,strafe-left,wait:32,right,wait:32,right,wait:32,click:320:164,wait:32,click:260:230,wait:32,strafe-left,wait:32,right,wait:32,up,wait:32,up,wait:32,right,wait:32,up,wait:32,left,wait:32,click:320:164,wait:32,click:260:230'
 if [ -e "$archive_path" ]; then
     champion_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
         --debug --width 640 --height 400 --game csb --platform atari-st --data-dir "$archive_path" \
@@ -498,7 +501,7 @@ SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
 for mode in v1 v21; do
     case "$mode" in v1) expected_mode=0;; v21) expected_mode=2;; esac
     mode_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
-        --game csb --platform atari-st --data-dir "$media_path" --script enter \
+        --game csb --platform atari-st --data-dir "$media_path" --script 'enter,enter' \
         --presentation-mode "$mode" --boot-probe --boot-probe-frames 180 \
         --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 \
         --duration 0 2>&1)" || {
