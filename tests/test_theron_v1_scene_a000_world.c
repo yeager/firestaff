@@ -103,6 +103,13 @@ static int run(const char *path, const char *md5)
     calls=(TheronV1SceneA097Calls){0};
     assert(theron_v1_scene_a097_calls_begin(&calls,&source.calls,&ram,0,false));
     assert(!theron_v1_scene_a000_world_project(&source,&calls,world,"wrong",&out));
+    Theron_Track02SpawnSource saved_media=world->track02_spawn_source;
+    world->track02_spawn_source.authenticated=0;
+    assert(!theron_v1_scene_a000_world_project(&source,&calls,world,md5,&out));
+    world->track02_spawn_source=saved_media;
+    world->track02_spawn_source.source_md5[0]^=1;
+    assert(!theron_v1_scene_a000_world_project(&source,&calls,world,md5,&out));
+    world->track02_spawn_source=saved_media;
     world->party.leader_dir=4;
     assert(!theron_v1_scene_a000_world_project(&source,&calls,world,md5,&out));
     world->party.leader_dir=0;

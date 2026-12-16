@@ -14,7 +14,7 @@ level dimensions, and the Track 02 runtime map-byte reader. That reader
 includes only the world model's validated pit and fake-wall bit overlays.
 Out-of-range targets return zero through the existing $A000 projection.
 The source owner retains the authenticated media identity and the caller
-must supply the identity of the media used to load the world. The adapter
+must supply the identity of the media used to load the world. The adapter also checks the world’s authenticated Track 02 source receipt against that identity. The adapter
 rejects mismatched identities and invalid world or call state.
 
 This projects target, tile and returned X only. The caller must model
