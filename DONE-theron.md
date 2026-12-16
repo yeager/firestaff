@@ -13251,3 +13251,5 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Verified JP cold-to-live pose provenance against private captures and
   authenticated source bytes. Corrected stale Theron startup expectations
   in the shared launch probes.
+- Composed the direct and checked idle entries with the search initializer.
+  JP/US BIN/ISO tests cover both $DB branches. The live host remains unbound.
