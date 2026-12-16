@@ -22,6 +22,30 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. CSB LOADSAVE.C F0433 quit and save dialog
+msgid "THE GAME IS NOT SAVED, IS IT OK TO QUIT?"
+msgstr "PELIÄ EI OLE TALLENNETTU. LOPETETAANKO?"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "QUIT"
+msgstr "LOPETA"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "CANCEL"
+msgstr "PERUUTA"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE GAME"
+msgstr "TALLENNA PELI"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "QUIT GAME"
+msgstr "LOPETA PELI"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "LOAD SAVED GAME"
+msgstr "LATAA TALLENNETTU PELI"
+
 #. Source-owned C699 action name
 msgid "N"
 msgstr "N"

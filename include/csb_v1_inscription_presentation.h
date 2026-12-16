@@ -118,6 +118,14 @@ int csb_v1_fmtowns_media720_floor_ornament_origin(
     int zone_index, int bitmap_width, int bitmap_height,
     int *out_x, int *out_y);
 
+/* F31 F0107/F0635 resolves scaled wall ornaments against native C696. */
+int csb_v1_fmtowns_media720_wall_ornament_geometry(
+    const uint8_t *layout, size_t layout_size,
+    int coordinate_set, int view_wall_index,
+    int source_width, int source_height, int max_height,
+    int *out_source_x, int *out_source_y, int *out_scale_x32,
+    int *out_scale_y32, int *out_x, int *out_y);
+
 /* F31J DUNGEON.C F0168's second pass.  The first F0168 pass represents each
  * source byte as two letters A..P (apart from literal separators/control
  * bytes); this pass restores the original Shift-JIS byte stream in place.

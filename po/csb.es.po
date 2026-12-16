@@ -22,6 +22,30 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. CSB LOADSAVE.C F0433 quit and save dialog
+msgid "THE GAME IS NOT SAVED, IS IT OK TO QUIT?"
+msgstr "LA PARTIDA NO ESTÁ GUARDADA. ¿SALIR?"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "QUIT"
+msgstr "SALIR"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "CANCEL"
+msgstr "CANCELAR"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE GAME"
+msgstr "GUARDAR PARTIDA"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "QUIT GAME"
+msgstr "SALIR DEL JUEGO"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "LOAD SAVED GAME"
+msgstr "CARGAR PARTIDA GUARDADA"
+
 #. Source-owned C699 action name
 msgid "N"
 msgstr "norte"

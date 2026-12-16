@@ -22,6 +22,30 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#. CSB LOADSAVE.C F0433 quit and save dialog
+msgid "THE GAME IS NOT SAVED, IS IT OK TO QUIT?"
+msgstr "ゲームが保存されていません。終了しますか？"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "QUIT"
+msgstr "終了"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "CANCEL"
+msgstr "キャンセル"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE GAME"
+msgstr "ゲームを保存"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "QUIT GAME"
+msgstr "ゲームを終了"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "LOAD SAVED GAME"
+msgstr "保存したゲームを読み込む"
+
 #. Source-owned C699 action name
 msgid "N"
 msgstr "N"

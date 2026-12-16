@@ -21,6 +21,30 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#. CSB LOADSAVE.C F0433 quit and save dialog
+msgid "THE GAME IS NOT SAVED, IS IT OK TO QUIT?"
+msgstr "游戏尚未保存。要退出吗？"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "QUIT"
+msgstr "退出"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "CANCEL"
+msgstr "取消"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE GAME"
+msgstr "保存游戏"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "QUIT GAME"
+msgstr "退出游戏"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "LOAD SAVED GAME"
+msgstr "加载已保存的游戏"
+
 #. Source-owned C699 action name
 msgid "N"
 msgstr "N"

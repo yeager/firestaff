@@ -60,6 +60,34 @@ static void assert_real_f31_inventory_layout(const uint8_t *data, size_t size,
         ASSERT(rectangles[index].width == 16 && rectangles[index].height == 16,
                "retail F31 C105 owns each 16x16 inventory pointer box");
     }
+    {
+        int sx, sy, scale_x, scale_y, x, y;
+        ASSERT(csb_v1_fmtowns_media720_wall_ornament_geometry(
+                   raw, item.stream_byte_count, 3, 0, 48, 43, 0,
+                   &sx, &sy, &scale_x, &scale_y, &x, &y) &&
+               sx == 0 && sy == 0 && scale_x == 30 && scale_y == 14 &&
+               x == -1 && y == 41,
+               "F31 C1049 anchors the outer D3 side with C30/C14");
+        ASSERT(csb_v1_fmtowns_media720_wall_ornament_geometry(
+                   raw, item.stream_byte_count, 3, 4, 48, 43, 0,
+                   &sx, &sy, &scale_x, &scale_y, &x, &y) &&
+               scale_x == 14 && scale_y == 14 && x == 33 && y == 46,
+               "F31 C1053 anchors D3 front using C14 scaling");
+        ASSERT(csb_v1_fmtowns_media720_wall_ornament_geometry(
+                   raw, item.stream_byte_count, 3, 14, 48, 43, 0,
+                   &sx, &sy, &scale_x, &scale_y, &x, &y) &&
+               scale_x == 21 && scale_y == 21 && x == 96 && y == 64,
+               "F31 C1063 anchors D1 front using C21 scaling");
+        ASSERT(csb_v1_fmtowns_media720_wall_ornament_geometry(
+                   raw, item.stream_byte_count, 3, 14, 48, 43, 10,
+                   &sx, &sy, &scale_x, &scale_y, &x, &y) &&
+               x == 96 && y == 73,
+               "F31 F0107 anchors the clipped inscription height");
+        ASSERT(!csb_v1_fmtowns_media720_wall_ornament_geometry(
+                    raw, item.stream_byte_count, 3, 15, 48, 43, 0,
+                    &sx, &sy, &scale_x, &scale_y, &x, &y),
+               "F31 rejects an invalid wall view");
+    }
 }
 
 static void test_probe_null(void) {

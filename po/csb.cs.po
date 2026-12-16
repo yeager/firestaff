@@ -22,6 +22,30 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
 
+#. CSB LOADSAVE.C F0433 quit and save dialog
+msgid "THE GAME IS NOT SAVED, IS IT OK TO QUIT?"
+msgstr "HRA NENÍ ULOŽENA. UKONČIT?"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "QUIT"
+msgstr "UKONČIT"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "CANCEL"
+msgstr "ZRUŠIT"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "SAVE GAME"
+msgstr "ULOŽIT HRU"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "QUIT GAME"
+msgstr "UKONČIT HRU"
+
+#. CSB LOADSAVE.C F0433 dialog choice
+msgid "LOAD SAVED GAME"
+msgstr "NAČÍST ULOŽENOU HRU"
+
 #. Source-owned C699 action name
 msgid "N"
 msgstr "N"

@@ -2521,15 +2521,23 @@ int main(void)
                       M11_GAME_INPUT_REDRAW &&
                       M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) ==
                           M11_GAME_INPUT_REDRAW &&
+                      view.csbDiskMenuSelectedChoice == 2 &&
+                      M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) ==
+                          M11_GAME_INPUT_REDRAW,
+                  "real Ctrl-S C140 Save Game writes the native runtime save");
+            CHECK(M11_GameView_HandleInput(&view, M12_MENU_INPUT_DISK_MENU) ==
+                      M11_GAME_INPUT_REDRAW &&
+                      M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) ==
+                          M11_GAME_INPUT_REDRAW &&
                       M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) ==
                           M11_GAME_INPUT_REDRAW &&
                       view.csbDiskMenuSelectedChoice == 3 &&
                       M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) ==
                           M11_GAME_INPUT_RETURN_TO_MENU,
-                  "real Ctrl-S C140 Save and Quit accepts the native runtime save route");
+                  "real Ctrl-S C140 Quit Game leaves after the recent save");
             profile = (const CSB_V1_BootProfile *)view.csbBootProfile;
             CHECK(profile && profile->runtime.game_time == view.lastSaveTick,
-                  "CSB save-and-quit records the F0433 runtime clock, not a DM1 world tick");
+                  "CSB Save Game records the F0433 runtime clock, not a DM1 world tick");
             if (profile) {
                 /* ReDMCSB LOADSAVE.C F0433 persists the state consumed by a
                  * later F0435 process, not only an in-memory QuickLoad. Keep

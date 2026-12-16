@@ -352,6 +352,40 @@ int csb_v1_inscription_media720_f0635_wall_ornament_anchor(
         bitmap_width, bitmap_height, out_x, out_y);
 }
 
+int csb_v1_fmtowns_media720_wall_ornament_geometry(
+    const uint8_t *layout, size_t layout_size,
+    int coordinate_set, int view_wall_index,
+    int source_width, int source_height, int max_height,
+    int *out_source_x, int *out_source_y, int *out_scale_x32,
+    int *out_scale_y32, int *out_x, int *out_y)
+{
+    int scale_x, scale_y, width, height;
+
+    if (!layout || layout_size < 4u ||
+        !out_source_x || !out_source_y || !out_scale_x32 || !out_scale_y32 ||
+        !out_x || !out_y || coordinate_set < 0 || coordinate_set > 8 ||
+        view_wall_index < 0 || view_wall_index >= 15 ||
+        source_width <= 0 || source_width > 32768 ||
+        source_height <= 0 || source_height > 32768) return 0;
+    /* DUNVIEW.C F0107 MEDIA747/F31: outer D3 side views use C30/C14,
+     * remaining D3 uses C14/C14, and D2/D1 use C21/C21. F0675 rounds
+     * each scaled dimension independently before F0635 anchors C696. */
+    scale_x = view_wall_index <= 1 ? 30 : (view_wall_index <= 6 ? 14 : 21);
+    scale_y = view_wall_index <= 6 ? 14 : 21;
+    width = (source_width * scale_x + (scale_x >> 1)) >> 5;
+    height = (source_height * scale_y + (scale_y >> 1)) >> 5;
+    if (width <= 0 || height <= 0) return 0;
+    if (max_height > 0 && max_height < height) height = max_height;
+    if (!csb_v1_inscription_media720_f0635_wall_ornament_anchor(
+            layout, layout_size, 0, coordinate_set, view_wall_index,
+            width, height, out_x, out_y)) return 0;
+    *out_source_x = 0;
+    *out_source_y = 0;
+    *out_scale_x32 = scale_x;
+    *out_scale_y32 = scale_y;
+    return 1;
+}
+
 int csb_v1_media720_f0635_object_origin(
     const uint8_t *layout, size_t size, int zone_index,
     int bitmap_width, int bitmap_height, int shift_x, int shift_y,

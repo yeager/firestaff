@@ -1594,6 +1594,21 @@ static int m11_csb_amiga_wall_ornament_palette(
         view_wall_index, palette_map);
 }
 
+static int m11_csb_fmtowns_wall_ornament_geometry(
+    void *user_data, int coordinate_set, int view_wall_index,
+    int source_width, int source_height, int max_height,
+    int *out_source_x, int *out_source_y,
+    int *out_scale_x32, int *out_scale_y32, int *out_x, int *out_y)
+{
+    const M11_GameViewState *state = (const M11_GameViewState *)user_data;
+    const CSB_V1_BootProfile *profile = state
+        ? (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
+    return profile && csb_v1_fmtowns_media720_wall_ornament_geometry(
+        profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+        coordinate_set, view_wall_index, source_width, source_height, max_height,
+        out_source_x, out_source_y, out_scale_x32, out_scale_y32, out_x, out_y);
+}
+
 /* ReDMCSB DUNGEON.C F0172 publishes the selected native C02 while F0107
  * consumes M648. MEDIA020 uses G0203 and MEDIA720 resolves C1000..C1003
  * from selected C696 material. F31J's F0644 path remains closed. */
@@ -9363,6 +9378,13 @@ static int m11_render_csb_boot_viewport(M11_GameViewState *state,
         drawer_binding.floor_ornament_geometry_callback =
             m11_csb_fmtowns_floor_ornament_geometry;
         drawer_binding.floor_ornament_geometry_user_data = state;
+        drawer_binding.wall_ornament_geometry_callback =
+            m11_csb_fmtowns_wall_ornament_geometry;
+        drawer_binding.wall_ornament_geometry_user_data = state;
+        /* MEDIA720 F31 uses the same G0198/G0199 palette maps as Amiga. */
+        drawer_binding.wall_ornament_palette_callback =
+            m11_csb_amiga_wall_ornament_palette;
+        drawer_binding.wall_ornament_palette_user_data = state;
     }
 
     if (!csb_v1_boot_render_viewport_frame_pc34(
@@ -44544,8 +44566,8 @@ static void m11_csb_show_save_disk_menu(M11_GameViewState* state) {
     if (!state) return;
     M11_GameView_ShowDialogOverlayChoices(state,
         _("PUT THE GAME SAVE DISK IN ~"),
-        _("LOAD SAVED GAME"), _("SAVE AND PLAY"),
-        _("SAVE AND QUIT"), NULL);
+        _("LOAD SAVED GAME"), _("SAVE GAME"),
+        _("QUIT GAME"), NULL);
     state->csbDiskMenuActive = 1;
     state->csbDiskMenuSelectedChoice = 1;
     state->csbDiskMenuStage = M11_CSB_SAVE_DISK_MENU_MAIN;
@@ -44553,6 +44575,43 @@ static void m11_csb_show_save_disk_menu(M11_GameViewState* state) {
     snprintf(state->inspectTitle, sizeof(state->inspectTitle), "CSB DISK MENU");
     snprintf(state->inspectDetail, sizeof(state->inspectDetail),
              "LOAD, SAVE OR QUIT");
+}
+
+static uint32_t m11_quit_guard_clock(const M11_GameViewState* state);
+
+static int m11_csb_quit_unsaved(const M11_GameViewState* state) {
+    uint32_t tick = m11_quit_guard_clock(state);
+    return tick > state->loadGameTick + 100u &&
+           tick > state->lastSaveTick + 100u;
+}
+
+static M11_GameInputResult m11_csb_request_quit(M11_GameViewState* state,
+                                                int fromDiskMenu) {
+    if (!state) return M11_GAME_INPUT_IGNORED;
+    M11_GameView_DismissDialogOverlay(state);
+    /* LOADSAVE.C F0433:1370-1387. Quit never writes a save. Only
+     * confirm when both the load and successful save are over 100 ticks old. */
+    if (!m11_csb_quit_unsaved(state)) {
+        m11_set_status(state, "RETURN", "BACK TO LAUNCHER");
+        return M11_GAME_INPUT_RETURN_TO_MENU;
+    }
+    M11_GameView_ShowDialogOverlayChoices(state,
+        _("THE GAME IS NOT SAVED, IS IT OK TO QUIT?"),
+        _("QUIT"), _("CANCEL"), NULL, NULL);
+    state->returnToMenuConfirmActive = 1;
+    /* 2 means host back, 3 means cancel returns to the disk menu. */
+    state->quitGuardActive = fromDiskMenu ? 3 : 2;
+    state->dialogSelectedChoice = 1;
+    m11_set_status(state, "RETURN", "UNSAVED");
+    return M11_GAME_INPUT_REDRAW;
+}
+
+static M11_GameInputResult m11_csb_cancel_quit(M11_GameViewState* state) {
+    int fromDiskMenu = state->quitGuardActive == 3;
+    M11_GameView_DismissDialogOverlay(state);
+    if (fromDiskMenu) m11_csb_show_save_disk_menu(state);
+    else m11_set_status(state, "RETURN", "CANCELLED");
+    return M11_GAME_INPUT_REDRAW;
 }
 
 static M11_GameInputResult m11_csb_handle_save_disk_choice(
@@ -44573,12 +44632,7 @@ static M11_GameInputResult m11_csb_handle_save_disk_choice(
             ok = M11_GameView_QuickSave(state);
             break;
         case 3:
-            if (M11_GameView_QuickSave(state)) {
-                M11_GameView_DismissDialogOverlay(state);
-                m11_set_status(state, "SAVE", "CSB SAVE AND QUIT");
-                return M11_GAME_INPUT_RETURN_TO_MENU;
-            }
-            break;
+            return m11_csb_request_quit(state, 1);
         default:
             M11_GameView_DismissDialogOverlay(state);
             m11_set_status(state, "SAVE DISK", "CANCELLED");
@@ -44918,7 +44972,15 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             return M11_GAME_INPUT_IGNORED;
         }
         if (state->returnToMenuConfirmActive) {
+            if (state->quitGuardActive >= 2 &&
+                (input == M12_MENU_INPUT_UP || input == M12_MENU_INPUT_DOWN)) {
+                state->dialogSelectedChoice =
+                    state->dialogSelectedChoice == 2 ? 1 : 2;
+                return M11_GAME_INPUT_REDRAW;
+            }
             if (input == M12_MENU_INPUT_BACK) {
+                if (state->quitGuardActive >= 2)
+                    return m11_csb_cancel_quit(state);
                 int wasGuard = state->quitGuardActive;
                 state->quitGuardActive = 0;
                 M11_GameView_DismissDialogOverlay(state);
@@ -44927,17 +44989,20 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                 return M11_GAME_INPUT_REDRAW;
             }
             if (input == M12_MENU_INPUT_ACCEPT || input == M12_MENU_INPUT_ACTION) {
+                if (state->quitGuardActive >= 2 && state->dialogSelectedChoice == 2)
+                    return m11_csb_cancel_quit(state);
                 /* G2018 quit-guard branch: SAVE-AND-QUIT must persist the game
                  * before leaving (ReDMCSB LOADSAVE.C:1382-1384 invokes
                  * F0078_MOUSE_DisableScreenUpdate + sets Quit only after the
                  * save path has been taken; we collapse that into a direct
                  * DM1_SaveGame call so the same invariant holds). */
-                if (state->quitGuardActive) {
+                if (state->quitGuardActive == 1) {
                     if (!m11_save_before_return_to_menu(state)) {
                         return M11_GAME_INPUT_REDRAW;
                     }
                     state->quitGuardActive = 0;
                 }
+                state->quitGuardActive = 0;
                 state->dialogSelectedChoice = 1;
                 M11_GameView_DismissDialogOverlay(state);
                 m11_set_status(state, "RETURN", "BACK TO LAUNCHER");
@@ -46243,6 +46308,8 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                 uint32_t tick = m11_quit_guard_clock(state);
                 int unsaved = (tick > state->lastSaveTick + 100u) &&
                               (tick > state->loadGameTick + 100u);
+                if (unsaved && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT)
+                    return m11_csb_request_quit(state, 0);
                 if (unsaved) {
                     M11_GameView_ShowDialogOverlayChoices(state,
                                                           _("GAME NOT SAVED. SAVE AND QUIT?"),
@@ -48689,18 +48756,21 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         if (state->returnToMenuConfirmActive) {
             if (choice == 1) {
                 /* G2018 quit-guard: SAVE-AND-QUIT path also saves on click. */
-                if (state->quitGuardActive) {
+                if (state->quitGuardActive == 1) {
                     if (!m11_save_before_return_to_menu(state)) {
                         return M11_GAME_INPUT_REDRAW;
                     }
                     state->quitGuardActive = 0;
                 }
+                state->quitGuardActive = 0;
                 state->dialogSelectedChoice = choice;
                 M11_GameView_DismissDialogOverlay(state);
                 m11_set_status(state, "RETURN", "BACK TO LAUNCHER");
                 return M11_GAME_INPUT_RETURN_TO_MENU;
             }
             if (choice == 2 || choice == 0) {
+                if (state->quitGuardActive >= 2)
+                    return m11_csb_cancel_quit(state);
                 int wasGuard = state->quitGuardActive;
                 state->quitGuardActive = 0;
                 if (choice == 2) state->dialogSelectedChoice = choice;
