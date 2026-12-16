@@ -119,6 +119,113 @@ static int dos_status_pane_runtime_geometry_check(
     return 0;
 }
 
+static int dos_inventory_icons_match_retail_gdat(
+    DM2_V1_BootProfile *profile,
+    const uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT])
+{
+    static const uint16_t slot_rects[30] = {
+        0x00d1u, 0x00d2u, 0x00d3u, 0x00d4u,
+        0x00d5u, 0x00d6u, 0x00d7u, 0x00d8u,
+        0x01fbu, 0x01fcu, 0x01fdu, 0x01feu, 0x01ffu, 0x0200u,
+        0x0201u, 0x0202u, 0x0203u, 0x0204u, 0x0205u, 0x0206u,
+        0x0207u, 0x0208u, 0x0209u, 0x020au, 0x020bu, 0x020cu,
+        0x020du, 0x020eu, 0x020fu, 0x0210u
+    };
+    const DM2_V1_AssetLoader *loader =
+        profile ? dm2_v1_boot_asset_loader(profile) : NULL;
+    int champion = dm2_v1_runtime_get_active_champion_index();
+    unsigned int icons_checked = 0u;
+
+    if (!loader || champion < 0 || champion >= 4) return 0;
+    for (int slot = 8; slot < 30; ++slot) {
+        DM2_V1_RuntimeInventoryIconSource source;
+        DM2_V1_QueryGdatSummaryImageReceipt summary;
+        DM2_V1_GdatGfxRawMaterialReceipt material;
+        DM2_V1_InterfaceRect destination;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t *pixels = NULL;
+        int width = 0;
+        int height = 0;
+        int16_t source_x = 0;
+        int16_t source_y = 0;
+        int matches = 1;
+
+        memset(&source, 0, sizeof(source));
+        memset(&summary, 0, sizeof(summary));
+        memset(&material, 0, sizeof(material));
+        memset(&destination, 0, sizeof(destination));
+        if (!dm2_v1_runtime_get_inventory_icon_source(
+                (uint8_t)champion, (uint8_t)slot, &source)) continue;
+        {
+            int summary_ok = dm2_v1_query_gdat_summary_image_receipt(
+                loader, source.category, source.item_type,
+                source.image_field, &summary);
+            int material_ok = dm2_v1_gdat_image_raw_material_receipt(
+                loader, source.category, source.item_type,
+                source.image_field, &material);
+            if (!summary_ok || !summary.accepted || summary.colors != 16u ||
+                !material_ok || !material.accepted || !material.receipt_hash)
+                continue;
+            pixels = dm2_v1_asset_load_image_field(
+                loader, source.category, source.item_type,
+                source.image_field, &width, &height, &format);
+            if (!pixels || width <= 0 || height <= 0 ||
+                (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4)) {
+                dm2_v1_asset_free_pixels(pixels);
+                continue;
+            }
+            if (!dm2_v1_boot_query_blit_rect_details(
+                    profile, slot_rects[slot], width, height, &destination,
+                    &source_x, &source_y) ||
+                source_x < 0 || source_y < 0 || destination.x < 0 ||
+                destination.y < 0 || destination.w <= 0 || destination.h <= 0 ||
+                source_x + destination.w > width ||
+                source_y + destination.h > height ||
+                destination.x + destination.w > M11_FB_WIDTH ||
+                destination.y + destination.h > M11_FB_HEIGHT) {
+            dm2_v1_asset_free_pixels(pixels);
+            return 0;
+            }
+        }
+        for (int row = 0; matches && row < destination.h; ++row) {
+            for (int column = 0; column < destination.w; ++column) {
+                const uint8_t index = pixels[
+                    (size_t)(source_y + row) * (size_t)width +
+                    (size_t)(source_x + column)];
+                const size_t offset =
+                    (size_t)(destination.y + row) * M11_FB_WIDTH +
+                    (size_t)(destination.x + column);
+                if (index >= 16u) {
+                    fprintf(stderr, "DM2 inventory icon index invalid at slot %d (%u)\n",
+                            slot, (unsigned)index);
+                    matches = 0;
+                    break;
+                }
+                if (index != 0x0cu &&
+                    framebuffer[offset] != summary.palette16[index]) {
+                    fprintf(stderr,
+                            "DM2 inventory icon pixel differs at slot %d source=%u,%u index=%u got=%u expected=%u\n",
+                            slot, row, column, index,
+                            framebuffer[offset], summary.palette16[index]);
+                    matches = 0;
+                    break;
+                }
+            }
+        }
+        dm2_v1_asset_free_pixels(pixels);
+        if (!matches) return 0;
+        ++icons_checked;
+    }
+    if (icons_checked == 0u) {
+        fputs("DM2 inventory panel has no source-mapped items in slots 8..29\n",
+              stderr);
+        return 0;
+    }
+    printf("PASS: DM2 DOS inventory displays %u source-mapped GDAT icons at retail slot rectangles\n",
+           icons_checked);
+    return 1;
+}
+
 static int dos_selected_status_material(void)
 {
     const int count = dm2_v1_runtime_last_hud_material_trace_count();
@@ -836,6 +943,22 @@ int main(int argc, char **argv)
                     view.dm2State.party_x,
                     view.dm2State.party_y,
                     view.dm2State.party_dir);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        if (M11_GameView_HandleInput(
+                &view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+                M11_GAME_INPUT_REDRAW || !view.inventoryPanelActive) {
+            fputs("FAIL: resumed DM2 DOS inventory panel did not open\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        memset(framebuffer, 0, sizeof(framebuffer));
+        M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        if (!dos_inventory_icons_match_retail_gdat(profile, framebuffer)) {
+            fputs("FAIL: resumed DM2 DOS inventory GDAT icons differ from source slots\n",
+                  stderr);
             M11_GameView_Shutdown(&view);
             return 1;
         }

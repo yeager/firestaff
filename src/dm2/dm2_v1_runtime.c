@@ -31,6 +31,7 @@
 #include "dm2_v1_shop_price.h"
 #include "dm2_v1_item_ops_pc34_compat.h"
 #include "dm2_v1_record_ops_pc34_compat.h"
+#include "dm2_v1_gui_draw_pc34_compat.h"
 #include "dm2_v1_dbitem_alloc_pc34_compat.h"
 #include "dm2_v1_random_pc34_compat.h"
 #include "dm2_v1_runtime.h"
@@ -27217,6 +27218,87 @@ static int16_t dm2_runtime_attack_dbspec_index(
     loader = dm2_v1_boot_asset_loader(rt->boot);
     return loader && dm2_v1_query_gdat_entry_data_index(
         loader, cls1, cls2, entry_type, field, &value) ? (int16_t)value : -1;
+}
+
+static int32_t dm2_runtime_inventory_icon_dbspec(void *context,
+                                                  int32_t record,
+                                                  int32_t field)
+{
+    if (record < 0 || record > 0xffff || field < 0 || field > 0xff)
+        return 0;
+    return dm2_runtime_projectile_query_word(record, field, context);
+}
+
+static int16_t dm2_runtime_inventory_icon_active_hero(void *context)
+{
+    const DM2_V1_RuntimeState *rt = (const DM2_V1_RuntimeState *)context;
+    return rt && rt->source_party_valid
+        ? rt->source_party.curacthero : 0;
+}
+
+static int32_t dm2_runtime_inventory_icon_gametick(void *context)
+{
+    const DM2_V1_RuntimeState *rt = (const DM2_V1_RuntimeState *)context;
+    return rt ? rt->tick_count : 0;
+}
+
+static int16_t dm2_runtime_inventory_icon_heading(void *context)
+{
+    const DM2_V1_RuntimeState *rt = (const DM2_V1_RuntimeState *)context;
+    return rt ? (int16_t)(rt->view_dir & 3) : 0;
+}
+
+static int16_t dm2_runtime_inventory_icon_rand16(void *context,
+                                                  int16_t range)
+{
+    DM2_V1_RuntimeState *rt = (DM2_V1_RuntimeState *)context;
+    if (!rt || range <= 0) return 0;
+    return (int16_t)dm2_v1_drops_rand16(&rt->session_rng,
+                                        (uint16_t)range);
+}
+
+int dm2_v1_runtime_get_inventory_icon_source(
+    uint8_t champion, uint8_t slot,
+    DM2_V1_RuntimeInventoryIconSource *out_source)
+{
+    DM2_V1_RuntimeInventoryIconSource result;
+    DM2_V1_GuiDrawCallbacks callbacks;
+    DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    int16_t record;
+    int8_t icon;
+
+    if (out_source) memset(out_source, 0, sizeof(*out_source));
+    memset(&result, 0, sizeof(result));
+    if (!out_source || !rt->source_party_valid || champion >= 4u ||
+        champion >= (uint8_t)rt->source_party.heros_in_party || slot >= 30u)
+        return 0;
+    record = rt->source_party.hero[champion].item[slot];
+    if (record < 0 || (uint16_t)record == 0xffffu) return 0;
+    if (!dm2_v1_skproject_query_cls1_from_record_ex(
+            (uint16_t)record, &rt->record_pools, &result.category,
+            &cls1_receipt) ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            (uint16_t)record, &rt->record_pools, &result.item_type,
+            &cls2_receipt)) return 0;
+
+    memset(&callbacks, 0, sizeof(callbacks));
+    callbacks.query_gdat_dbspec_word = dm2_runtime_inventory_icon_dbspec;
+    callbacks.get_cur_act_hero = dm2_runtime_inventory_icon_active_hero;
+    callbacks.get_gametick = dm2_runtime_inventory_icon_gametick;
+    callbacks.get_v1e0258 = dm2_runtime_inventory_icon_heading;
+    callbacks.rand16 = dm2_runtime_inventory_icon_rand16;
+    icon = dm2_v1_guidraw_2405_014a(
+        (int32_t)(uint16_t)record, slot >= 8u ? (int32_t)slot - 8
+                                             : ((int32_t)slot & 1),
+        1, &callbacks, rt);
+    if (icon < 0) return 0;
+    result.source_record = (uint16_t)record;
+    result.image_field = (uint8_t)icon;
+    if (!cls1_receipt.valid || !cls2_receipt.valid) return 0;
+    *out_source = result;
+    return 1;
 }
 
 typedef struct {

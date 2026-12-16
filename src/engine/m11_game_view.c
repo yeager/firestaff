@@ -88682,6 +88682,11 @@ void M11_GameView_DrawFpsOverlay(const M11_GameViewState* state,
                   7, 6, text, &style);
 }
 
+static void m11_draw_dm2_source_inventory_icons(
+    const M11_GameViewState *state, uint8_t *framebuffer,
+    int framebuffer_width, int framebuffer_height,
+    const DM2_V1_AssetLoader *loader);
+
 static int m11_draw_dm2_source_inventory_panel(
     const M11_GameViewState *state,
     unsigned char *framebuffer,
@@ -88796,6 +88801,9 @@ static int m11_draw_dm2_source_inventory_panel(
             }
         }
         dm2_v1_asset_free_pixels(pixels);
+        m11_draw_dm2_source_inventory_icons(state, framebuffer,
+                                            framebuffer_width,
+                                            framebuffer_height, loader);
         return 1;
     }
     for (row = 0; row < placement.destination.h; ++row) {
@@ -88807,7 +88815,110 @@ static int m11_draw_dm2_source_inventory_panel(
                (size_t)placement.destination.w);
     }
     dm2_v1_asset_free_pixels(pixels);
+    m11_draw_dm2_source_inventory_icons(state, framebuffer,
+                                        framebuffer_width,
+                                        framebuffer_height, loader);
     return 1;
+}
+
+/* SKProject SKWINSPX/src/v4/skguidrw.cpp:2415-2500 and
+ * SKWINSPX/src/v4/kskval1.h initialize the first 30 entries of
+ * _4976_3b74. Source DRAW_ITEM_ICON uses its w0 rectangle field and sends
+ * inventory slots 8+ through DRAW_STATIC_PIC with transparent index 0x0c.
+ * Hand slots 0..7 use a separate icon-pict/button-group surface and remain
+ * on their own rendering route. */
+static void m11_draw_dm2_source_inventory_icons(
+    const M11_GameViewState *state, uint8_t *framebuffer,
+    int framebuffer_width, int framebuffer_height,
+    const DM2_V1_AssetLoader *loader)
+{
+    static const uint16_t slot_rects[30] = {
+        0x00d1u, 0x00d2u, 0x00d3u, 0x00d4u,
+        0x00d5u, 0x00d6u, 0x00d7u, 0x00d8u,
+        0x01fbu, 0x01fcu, 0x01fdu, 0x01feu, 0x01ffu, 0x0200u,
+        0x0201u, 0x0202u, 0x0203u, 0x0204u, 0x0205u, 0x0206u,
+        0x0207u, 0x0208u, 0x0209u, 0x020au, 0x020bu, 0x020cu,
+        0x020du, 0x020eu, 0x020fu, 0x0210u
+    };
+    const DM2_V1_BootProfile *profile;
+    int champion;
+
+    if (!state || !framebuffer || !loader ||
+        framebuffer_width <= 0 || framebuffer_height <= 0) return;
+    profile = (const DM2_V1_BootProfile *)state->dm2BootProfile;
+    champion = dm2_v1_runtime_get_active_champion_index();
+    /* This first binding is validated only against the retail DOS-English
+     * RAW4 slot table. Do not reuse those coordinates on French, Towns,
+     * Amiga, or Macintosh layouts before their own source tables are bound. */
+    if (!profile || profile->platform != DM2_PLATFORM_PC_EN ||
+        champion < 0 || champion >= 4) return;
+
+    /* DOS/SKWIN inventory body and backpack slots (8..29) use static GDAT
+     * pictures. The first eight hand slots use DRAW_ICON_PICT_ENTRY's
+     * button-group coordinate/palette transaction and are deliberately not
+     * approximated here. */
+    for (int slot = 8; slot < 30; ++slot) {
+        DM2_V1_RuntimeInventoryIconSource source;
+        DM2_V1_QueryGdatSummaryImageReceipt summary;
+        DM2_V1_GdatGfxRawMaterialReceipt material;
+        DM2_V1_InterfaceRect destination;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t *pixels = NULL;
+        int width = 0;
+        int height = 0;
+        int16_t source_x = 0;
+        int16_t source_y = 0;
+
+        memset(&source, 0, sizeof(source));
+        memset(&summary, 0, sizeof(summary));
+        memset(&material, 0, sizeof(material));
+        memset(&destination, 0, sizeof(destination));
+        if (!dm2_v1_runtime_get_inventory_icon_source(
+                (uint8_t)champion, (uint8_t)slot, &source) ||
+            !source.category ||
+            !dm2_v1_query_gdat_summary_image_receipt(
+                loader, source.category, source.item_type,
+                source.image_field, &summary) ||
+            !summary.accepted || summary.colors != 16u ||
+            !dm2_v1_gdat_image_raw_material_receipt(
+                loader, source.category, source.item_type,
+                source.image_field, &material) ||
+            !material.accepted || !material.source_hash ||
+            !material.receipt_hash) continue;
+
+        pixels = dm2_v1_asset_load_image_field(
+            loader, source.category, source.item_type, source.image_field,
+            &width, &height, &format);
+        if (!pixels || width <= 0 || height <= 0 ||
+            (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
+            !dm2_v1_boot_query_blit_rect_details(
+                profile, slot_rects[slot], width, height, &destination,
+                &source_x, &source_y) ||
+            source_x < 0 || source_y < 0 || destination.x < 0 ||
+            destination.y < 0 || destination.w <= 0 || destination.h <= 0 ||
+            source_x + destination.w > width ||
+            source_y + destination.h > height ||
+            destination.x + destination.w > framebuffer_width ||
+            destination.y + destination.h > framebuffer_height) {
+            dm2_v1_asset_free_pixels(pixels);
+            continue;
+        }
+        for (int row = 0; row < destination.h; ++row) {
+            for (int column = 0; column < destination.w; ++column) {
+                const uint8_t index = pixels[
+                    (size_t)(source_y + row) * (size_t)width +
+                    (size_t)(source_x + column)];
+                if (index >= 16u) continue;
+                /* DRAW_STATIC_PIC(..., 0x0c) preserves palette entry 12. */
+                if (index == 0x0cu) continue;
+                framebuffer[(size_t)(destination.y + row) *
+                                (size_t)framebuffer_width +
+                            (size_t)(destination.x + column)] =
+                    summary.palette16[index];
+            }
+        }
+        dm2_v1_asset_free_pixels(pixels);
+    }
 }
 
 static void m11_iigs_blit(M11_GameViewState* state, unsigned char* target,

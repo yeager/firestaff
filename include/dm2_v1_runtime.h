@@ -1810,6 +1810,18 @@ void dm2_v1_runtime_clear_new_game_party_state(void);
 int dm2_v1_runtime_new_game_party_state_is_clear(void);
 uint32_t dm2_v1_runtime_get_champion_inventory_object(uint8_t champion,
                                                       uint8_t slot);
+/* Source DRAW_ITEM_ICON material tuple for a non-empty hero inventory slot.
+ * Category, item type, and animated image field come from the live record and
+ * GDAT DBSPEC; this does not return or synthesize image pixels. */
+typedef struct {
+    uint16_t source_record;
+    uint8_t category;
+    uint8_t item_type;
+    uint8_t image_field;
+} DM2_V1_RuntimeInventoryIconSource;
+int dm2_v1_runtime_get_inventory_icon_source(
+    uint8_t champion, uint8_t slot,
+    DM2_V1_RuntimeInventoryIconSource *out_source);
 /* Read-only receipt for the source-owned c_hero timer fields.  This exposes
  * no host surrogate and is used to verify narrow source timer consumers. */
 int dm2_v1_runtime_get_source_hero_timer_state(uint8_t champion,

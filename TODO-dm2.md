@@ -25,6 +25,17 @@ proves only the panel base frame and close action; source item names, slot
 icons and selection, food/water/stat details, and the original frame-level
 palette comparison are still open.
 
+2026-12-16 DM2 DOS inventory icons: M11 now reads the active source hero's
+item records, uses SKProject's `GET_ITEM_ICON_ANIM_FRAME` logic to resolve each
+icon GDAT field, then draws available 16-colour IMG3/U4 assets into source
+inventory rectangle IDs 0x1FB–0x210 for slots 8–29 with the source transparent
+index 0x0C. The DOS real-media test opens retail SKSAVE0 and compares the
+opaque icon pixels against the original GDAT images and local palettes; eleven
+populated icon routes passed. The source rows stay partial: slots 0–7 still
+need their button-group blitter, per-slot CHARSHEET/0/0 backdrops and selection
+slabs are not yet composed, icon assets without an admitted 16-colour receipt
+are skipped, and non-DOS M11 routes remain unverified.
+
 2026-12-16 current-source startup/runtime verification: commit `218b6edeb`
 was built as Firestaff v3.0.430 on TRV2 and tested locally against the original
 DOS archive without copying game media to TRV2. The DOS test verified the
