@@ -13233,3 +13233,6 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Reconstructed the cold JP direction slot window from the authenticated
   initial map chain. The cold composition test compares it with captured
   RAM before scanning. Mutable chains remain caller-owned.
+- Added the bounded regional direction dispatch and sprite-shadow writes.
+  Collision and live bank selection remain caller-owned. See
+  [direction dispatch](docs/theron-direction-dispatch.md).

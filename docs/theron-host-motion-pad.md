@@ -16,4 +16,7 @@ controls before this binding can drive the live scene.
 The SDL loop now observes all held directional keyboard bindings and the
 primary button over the visible movement panel. The view clears the
 observation when focus or gameplay is inactive. The observation remains
-separate from compatibility input dispatch and source IRQ sampling.
+separate from compatibility input dispatch. The host IRQ adapter can sample
+a held byte at the source's POLL_PAD continuation. The scan/IRQ test covers
+held directions and release at successive accepted interrupts. The live
+desktop scene does not yet invoke that continuation.
