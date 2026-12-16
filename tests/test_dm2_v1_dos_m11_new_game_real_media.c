@@ -293,8 +293,23 @@ static int dos_squad_hand_items_match_retail_gdat(
 {
     const DM2_V1_AssetLoader *loader =
         profile ? dm2_v1_boot_asset_loader(profile) : NULL;
+    DM2_V1_InterfacePalette interface_palette;
+    size_t translation_size = 0u;
+    const uint8_t *translation;
     int item_icons_checked = 0;
-    if (!loader || !framebuffer) return 0;
+    if (!loader || !framebuffer ||
+        !dm2_v1_asset_load_interface_palette(
+            loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0,
+            DM2_GDAT_INTERFACE_PALETTE_FIELD, &interface_palette) ||
+        !interface_palette.hash) return 0;
+    translation = dm2_v1_asset_load_typed_sized(
+        loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0,
+        DM2_GDAT_ENTRY_TYPE_RAW7, 1, &translation_size);
+    if (!translation || translation_size < 256u) {
+        fputs("DM2 hand icon RAW7/1 palette translation table is unavailable\n",
+              stderr);
+        return 0;
+    }
 
     for (uint8_t champion = 0u;
          champion < (uint8_t)dm2_v1_runtime_get_champion_count() &&
@@ -310,6 +325,7 @@ static int dos_squad_hand_items_match_retail_gdat(
             DM2_V1_QueryGdatSummaryImageReceipt summary;
             int matched_pixels = 0;
             int opaque_pixels = 0;
+            int matched_shadow_pixels = 0;
             DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
             uint8_t *pixels = NULL;
             int width = 0, height = 0;
@@ -317,6 +333,7 @@ static int dos_squad_hand_items_match_retail_gdat(
                 champion, hand);
 
             if (object == 0u || object == 0xffffu ||
+                !dm2_v1_runtime_is_item_hand_activable(champion, hand) ||
                 !dm2_v1_runtime_get_inventory_icon_source(
                     champion, hand, &source) || source.category == 0u ||
                 !dm2_v1_query_gdat_summary_image_receipt(
@@ -349,11 +366,12 @@ static int dos_squad_hand_items_match_retail_gdat(
                         M11_FB_WIDTH || placement.destination.y +
                         placement.destination.h > M11_FB_HEIGHT) continue;
                 item_x = placement.destination.x +
-                    (placement.destination.w - width) / 2;
+                    (placement.destination.w - 17) / 2;
                 item_y = placement.destination.y +
-                    (placement.destination.h - height) / 2;
-                for (int row = 0; row < height; ++row) {
-                    for (int column = 0; column < width; ++column) {
+                    (placement.destination.h - 17) / 2;
+                for (int row = 0; row < height && row < 16; ++row) {
+                    for (int column = 0; column < width && column < 16;
+                         ++column) {
                         uint8_t index = pixels[(size_t)row * (size_t)width +
                                                (size_t)column];
                         int x = item_x + column;
@@ -363,17 +381,40 @@ static int dos_squad_hand_items_match_retail_gdat(
                         if (x < 0 || y < 0 || x >= M11_FB_WIDTH ||
                             y >= M11_FB_HEIGHT) continue;
                         if (framebuffer[(size_t)y * M11_FB_WIDTH +
-                                        (size_t)x] == summary.palette16[index])
+                                        (size_t)x] ==
+                            translation[summary.palette16[index]])
                             ++matched_pixels;
+                    }
+                }
+                for (int row = 0; row + 1 < height && row < 15; ++row) {
+                    for (int column = 0; column + 1 < width && column < 15;
+                         ++column) {
+                        const uint8_t silhouette = pixels[
+                            (size_t)row * (size_t)width + (size_t)column];
+                        const uint8_t foreground = pixels[
+                            (size_t)(row + 1) * (size_t)width +
+                            (size_t)(column + 1)];
+                        const int shadow_x = item_x + column + 1;
+                        const int shadow_y = item_y + row + 1;
+                        if (silhouette == 0x0cu || foreground != 0x0cu ||
+                            shadow_x < 0 || shadow_y < 0 ||
+                            shadow_x >= M11_FB_WIDTH ||
+                            shadow_y >= M11_FB_HEIGHT) continue;
+                        if (framebuffer[(size_t)shadow_y * M11_FB_WIDTH +
+                                        (size_t)shadow_x] ==
+                            interface_palette.palette16[0]) {
+                            ++matched_shadow_pixels;
+                        }
                     }
                 }
             }
             dm2_v1_asset_free_pixels(pixels);
-            if (opaque_pixels == 0 || matched_pixels < 8) {
+            if (opaque_pixels == 0 || matched_pixels < 8 ||
+                matched_shadow_pixels == 0) {
                 fprintf(stderr,
-                        "DM2 squad hand item missing at champion %u hand %u (%d/%d matching pixels)\n",
+                        "DM2 squad hand item mismatch at champion %u hand %u (icon=%d/%d shadow=%d)\n",
                         (unsigned)champion, (unsigned)hand, matched_pixels,
-                        opaque_pixels);
+                        opaque_pixels, matched_shadow_pixels);
                 return 0;
             }
             ++item_icons_checked;

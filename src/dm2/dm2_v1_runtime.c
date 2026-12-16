@@ -16461,19 +16461,30 @@ static void dm2_runtime_bind_source_squad_hands(
                 .champions[player].current_hp == 0;
             source.gray_overlay_required = !source.black_fill_required &&
                 (source.hand_cooldown != 0u || rt->source_sleeping);
+            source.hand_activable = !source.black_fill_required &&
+                dm2_runtime_item_hand_activable(
+                    (DM2_V1_RuntimeState *)rt, player, hand);
+            source.empty_hand = rt->source_party.hero[player].item[hand] ==
+                (int16_t)DM2_V1_OBJECT_NULL;
             /* DISPLAY_RIGHT_PANEL_SQUAD_HANDS renders each hero's held
-             * object over that hand's wood panel. Resolve the item image
-             * through DRAW_ITEM_ICON/GET_ITEM_ICON_ANIM_FRAME so the slot
-             * parity and source tick select the authentic frame. */
-            if (!source.black_fill_required) {
+             * wood panel only when IS_ITEM_HAND_ACTIVABLE admits it. Empty
+             * hands use INTERFACE_GENERAL/2 fields 7 and 8; held objects use
+             * DRAW_ITEM_ICON/GET_ITEM_ICON_ANIM_FRAME for the source frame. */
+            if (source.hand_activable) {
                 DM2_V1_RuntimeInventoryIconSource item_source;
                 memset(&item_source, 0, sizeof(item_source));
-                if (dm2_v1_runtime_get_inventory_icon_source(
-                        (uint8_t)player, (uint8_t)hand, &item_source)) {
-                    int item_gdat_index =
-                        dm2_v1_viewport_item_graphic_index(
-                            item_source.category, item_source.item_type,
-                            item_source.image_field);
+                int item_gdat_index = 0;
+                if (source.empty_hand) {
+                    item_gdat_index = dm2_v1_viewport_item_graphic_index(
+                        DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2,
+                        (uint8_t)(7 + hand));
+                } else if (dm2_v1_runtime_get_inventory_icon_source(
+                               (uint8_t)player, (uint8_t)hand, &item_source)) {
+                    item_gdat_index = dm2_v1_viewport_item_graphic_index(
+                        item_source.category, item_source.item_type,
+                        item_source.image_field);
+                }
+                if (item_gdat_index != 0) {
                     const uint8_t *item_pixels = NULL;
                     int item_width = 0, item_height = 0, item_stride = 0;
                     if (item_gdat_index != 0 &&
@@ -18087,6 +18098,12 @@ static void dm2_runtime_bind_source_hand_action(
         player_index < viewport->hud_party.champion_count &&
         viewport->hud_party.champions[player_index].current_hp_source_bound &&
         viewport->hud_party.champions[player_index].current_hp == 0;
+    source.hand_activable = !source.black_fill_required &&
+        dm2_runtime_item_hand_activable(
+            (DM2_V1_RuntimeState *)rt, player_index,
+            rt->source_curactmode);
+    source.empty_hand = rt->source_party.hero[player_index]
+        .item[rt->source_curactmode] == (int16_t)DM2_V1_OBJECT_NULL;
     source.gray_overlay_required = !source.black_fill_required &&
         (source.hand_cooldown != 0u || rt->source_sleeping);
     source.map_load_token = viewport->gdat_scene_map_load_token;
@@ -18230,7 +18247,7 @@ static void dm2_runtime_bind_source_hand_action(
                 }
             }
         }
-        if (action_found) {
+        if (action_found && source.hand_activable) {
             DM2_V1_RuntimeInventoryIconSource item_source;
             int item_gdat_index = 0;
             const uint8_t *item_pixels = NULL;
@@ -18256,6 +18273,26 @@ static void dm2_runtime_bind_source_hand_action(
                 source.item_present = 1u;
                 source.item_gdat_index = item_gdat_index;
             }
+        }
+    }
+    if (!source.black_fill_required && source.hand_activable &&
+        source.empty_hand) {
+        int empty_hand_gdat_index = dm2_v1_viewport_item_graphic_index(
+            DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 2,
+            (uint8_t)(7 + rt->source_curactmode));
+        const uint8_t *empty_hand_pixels = NULL;
+        int empty_hand_width = 0;
+        int empty_hand_height = 0;
+        int empty_hand_stride = 0;
+        if (empty_hand_gdat_index != 0 &&
+            viewport->asset_fetch(viewport->asset_user,
+                empty_hand_gdat_index, &empty_hand_pixels,
+                &empty_hand_width, &empty_hand_height,
+                &empty_hand_stride) == 0 && empty_hand_pixels &&
+            empty_hand_width > 0 && empty_hand_height > 0 &&
+            empty_hand_stride >= empty_hand_width) {
+            source.item_present = 1u;
+            source.item_gdat_index = empty_hand_gdat_index;
         }
     }
     dm2_v1_viewport_add_hud_hand_action_source(viewport, &source);
@@ -25165,6 +25202,12 @@ static int dm2_runtime_item_hand_activable(
     size_t action_count = 0u;
     return dm2_runtime_collect_hand_actions(
         rt, hero_index, hand, actions, &action_count);
+}
+
+int dm2_v1_runtime_is_item_hand_activable(uint8_t champion, uint8_t hand)
+{
+    return dm2_runtime_item_hand_activable(
+        &g_dm2_runtime, (int)champion, (int)hand);
 }
 
 static int dm2_runtime_collect_hand_actions(

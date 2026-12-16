@@ -9829,6 +9829,86 @@ static int dm2_v1_render_hud_core_asset(DM2_V1_ViewportState *s,
 /* ReDMCSB/skproject SKWINSPX/src/v4/skguidrw.cpp DRAW_HAND_ACTION_ICONS
  * selects INTERFACE_GENERAL/4 entry (possession<<1)+side+2 and expands the
  * matching 0x46/0x4a rectangle before DRAW_ICON_PICT_ENTRY. */
+/* SKProject DRAW_ITEM_ON_WOOD_PANEL builds a 17x17 transparent temporary
+ * picture from a 16x16 image. Held-item silhouettes are offset by one pixel,
+ * then the item's 16-entry palette is translated through IG/0/RAW7/1. */
+static int dm2_v1_render_hud_wood_panel_image(
+    DM2_V1_ViewportState *s,
+    const DM2_V1_HudHandActionSource *source,
+    const uint8_t *pixels, int width, int height, int stride)
+{
+    uint8_t local_palette[16];
+    const uint8_t *translation = NULL;
+    size_t translation_size = 0u;
+    int item_x;
+    int item_y;
+    int draw_width;
+    int draw_height;
+    uint8_t black;
+
+    if (!s || !source || !pixels || width <= 0 || height <= 0 ||
+        stride < width || !source->hand_activable) return 0;
+    if (source->item_present && !source->empty_hand) {
+        translation = dm2_v1_asset_load_typed_sized(
+            s->asset_loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0,
+            DM2_GDAT_ENTRY_TYPE_RAW7, 1, &translation_size);
+        if (!translation || translation_size < 256u) return 0;
+    }
+    for (int color = 0; color < 16; ++color) {
+        local_palette[color] = s->active_asset_palette_ready
+            ? s->active_asset_palette16[color] : (uint8_t)color;
+    }
+    item_x = source->destination_rect.x +
+        (source->destination_rect.w - 17) / 2;
+    item_y = source->destination_rect.y +
+        (source->destination_rect.h - 17) / 2;
+    draw_width = width < 16 ? width : 16;
+    draw_height = height < 16 ? height : 16;
+    black = dm2_v1_hud_palette_color(s, DM2_COL_BLACK);
+
+    /* DRAW_ITEM_ON_WOOD_PANEL completes its silhouette pass before it draws
+     * the translated item, so opaque pixels in the final icon cover shadow. */
+    if (!source->empty_hand) {
+        for (int y = 0; y < draw_height; ++y) {
+            const int shadow_y = item_y + y + 1;
+            if ((unsigned)shadow_y >=
+                (unsigned)dm2_v1_viewport_draw_height(s)) continue;
+            for (int x = 0; x < draw_width; ++x) {
+                const uint8_t pixel = pixels[y * stride + x];
+                const int shadow_x = item_x + x + 1;
+                if (pixel == 12u ||
+                    (unsigned)shadow_x >= (unsigned)dm2_v1_viewport_draw_width(s))
+                    continue;
+                s->framebuffer[shadow_y * s->fb_stride + shadow_x] = black;
+                ++s->gdat_sprite_palette_consumed_count;
+            }
+        }
+    }
+    for (int y = 0; y < draw_height; ++y) {
+        const int icon_y = item_y + y;
+        if ((unsigned)icon_y >= (unsigned)dm2_v1_viewport_draw_height(s))
+            continue;
+        for (int x = 0; x < draw_width; ++x) {
+            const uint8_t pixel = pixels[y * stride + x];
+            uint8_t color;
+            const int icon_x = item_x + x;
+            if (pixel == 12u ||
+                (unsigned)icon_x >= (unsigned)dm2_v1_viewport_draw_width(s))
+                continue;
+            color = pixel < 16u ? local_palette[pixel] : pixel;
+            if (translation) color = translation[color];
+            if (!s->active_asset_palette_ready && color < 16u &&
+                s->gdat_interface_palette_ready) {
+                ++s->gdat_interface_palette_consumed_count;
+                color = s->gdat_interface_palette16[color];
+            }
+            s->framebuffer[icon_y * s->fb_stride + icon_x] = color;
+            ++s->gdat_sprite_palette_consumed_count;
+        }
+    }
+    return 1;
+}
+
 static int dm2_v1_render_hud_hand_action_asset(
     DM2_V1_ViewportState *s,
     const DM2_V1_HudHandActionSource *source)
@@ -9923,30 +10003,15 @@ static int dm2_v1_render_hud_hand_action_asset(
         int item_height = 0;
         int item_stride = 0;
 
-        /* DRAW_ITEM_ON_WOOD_PANEL uses the item's own SUMMARY_IMAGE palette;
-         * use the local-material route rather than INTERFACE_GENERAL. */
+        /* SUMMARY_IMAGE provides the image's source-local palette. The
+         * wood-panel helper applies RAW7/1 for held items and keeps empty-hand
+         * sprites in their original palette. */
         if (dm2_v1_fetch_viewport_local_material(
                 s, source->item_gdat_index, &item_pixels, &item_width,
                 &item_height, &item_stride) == 0 && item_pixels &&
             item_width > 0 && item_height > 0 && item_stride >= item_width) {
-            int item_dst_w = item_width;
-            int item_dst_h = item_height;
-            int item_x;
-            int item_y;
-
-            /* SKProject CALC_CENTERED_RECT_IN_RECT retains the bitmap's
-             * decoded dimensions. The destination blitter clips at the
-             * framebuffer edge; it does not scale an oversized image to fit
-             * an inset hand rectangle. */
-            item_x = source->destination_rect.x +
-                (source->destination_rect.w - item_dst_w) / 2;
-            item_y = source->destination_rect.y +
-                (source->destination_rect.h - item_dst_h) / 2;
-            dm2_v1_blit_scaled_material_bitmap(
-                s, s->framebuffer, s->fb_stride, item_x, item_y,
-                item_dst_w, item_dst_h, item_pixels, item_width, item_height,
-                item_stride, DM2_COLOR_TRANSPARENT,
-                &s->gdat_sprite_palette_consumed_count);
+            (void)dm2_v1_render_hud_wood_panel_image(
+                s, source, item_pixels, item_width, item_height, item_stride);
             /* This is a HUD hand-action icon pass, not a viewport item draw.
              * Keep it out of the item material identity transaction; its
              * presentation is reported by the HUD command receipt. */

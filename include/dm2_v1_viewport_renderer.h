@@ -847,6 +847,10 @@ typedef struct {
     uint8_t gray_overlay_required;
     /* SKProject blackens dead champions' expanded hand rectangles. */
     uint8_t black_fill_required;
+    /* DRAW_ITEM_ON_WOOD_PANEL returns no image unless this source predicate
+     * admits the held item or the champion's empty hand. */
+    uint8_t hand_activable;
+    uint8_t empty_hand;
     /* Optional source-owned item image. It is present only when the original
      * hand record resolves to an authenticated GDAT image; no replacement
      * icon is implied by absence. */

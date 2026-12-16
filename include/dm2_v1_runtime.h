@@ -1745,6 +1745,9 @@ int dm2_v1_runtime_cycle_action_champion(void);
  * caller supplies the already-resolved source hero index and hand; no
  * champion or item is created when the source session is incomplete. */
 int dm2_v1_runtime_activate_action_hand(int hero_index, int hand);
+/* Read-only IS_ITEM_HAND_ACTIVABLE query. It does not activate the hand or
+ * mutate an item's charge state. */
+int dm2_v1_runtime_is_item_hand_activable(uint8_t champion, uint8_t hand);
 /* Activate the source hand event for a party-relative screen slot (0..3).
  * The runtime resolves it through party direction and current formation,
  * matching SKProject's GET_PLAYER_AT_POSITION remap. */
