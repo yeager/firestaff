@@ -71968,3 +71968,41 @@ if(BUILD_TESTING AND THERON_SOURCES AND NOT MSVC)
     set_tests_properties(theron_v1_boot_native_frame_preservation PROPERTIES
         LABELS "theron;native;render")
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
+    add_executable(test_theron_v1_scene_ground_stride tests/test_theron_v1_scene_ground_stride.c)
+    target_link_libraries(test_theron_v1_scene_ground_stride PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_ground_stride PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_ground_stride PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_ground_stride COMMAND test_theron_v1_scene_ground_stride)
+    add_test(NAME theron_v1_scene_ground_stride_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_ground_stride_trace.py"
+        --test "$<TARGET_FILE:test_theron_v1_scene_ground_stride>")
+    set_tests_properties(theron_v1_scene_ground_stride theron_v1_scene_ground_stride_trace
+        PROPERTIES LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
+    add_executable(test_theron_v1_boot_scene_draw_jp tests/test_theron_v1_boot_scene_draw_jp.c)
+    target_link_libraries(test_theron_v1_boot_scene_draw_jp PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_boot_scene_draw_jp PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_boot_scene_draw_jp PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_boot_scene_draw_jp COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_startup_media.py"
+        "$<TARGET_FILE:test_theron_v1_boot_scene_draw_jp>" boot_scene_draw_jp)
+    set_tests_properties(theron_v1_boot_scene_draw_jp PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
+    add_test(NAME theron_v1_activation_jp COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_v1_activation_jp.py")
+    set_tests_properties(theron_v1_activation_jp PROPERTIES
+        LABELS "theron;real_data;reference" SKIP_RETURN_CODE 77)
+endif()

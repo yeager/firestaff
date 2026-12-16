@@ -22,9 +22,10 @@ bool theron_v1_scene_ground_plain_read(const uint8_t *track, size_t size,
     const char *md5, TheronV1SceneGroundPlainSource *out);
 
 /* Execute $C6EC through $C956, stopping before $C71A, only for the unmasked
- * branch ($9B bit 0 clear). zero_page is the live $2000 page and mapped_a000
+ * branch ($92 zero and $9B bit 0 clear). zero_page is the live $2000 page and mapped_a000
  * is the first 256 bytes of the live $A000 mapping. They and the device must
- * be distinct storage. cpu_status must have decimal mode clear. The caller
+ * be distinct storage. The $C4xx jump patches must already select zero rows.
+ * cpu_status must have decimal mode clear. The caller
  * owns the source entry, memory mapping and device scheduling. This performs
  * VDC port writes and updates $99/$9A. It does not execute $C71A or model
  * CPU flags, interrupts or the masked branch. Failure changes nothing. */

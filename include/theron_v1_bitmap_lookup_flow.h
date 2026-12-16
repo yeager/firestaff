@@ -4,6 +4,11 @@
 #include "theron_v1_bitmap_blocks.h"
 #include "theron_v1_vdc_device.h"
 
+/* Execute the zero-$92 unmasked lookup through the jump to $C71A.
+ * The caller owns stable, non-aliasing bus mappings and the continuation. */
+bool theron_v1_bitmap_lookup_plain(Theron_V1_VdcDevice *device,
+    const TheronV1BitmapBlockBus *bus, bool decimal_mode);
+
 /* Execute the plain $C6EC -> $C956/$C96C -> $C71A path, including the
  * optional $CA98 partial transfer and $C721 address advance. The caller
  * owns CPU flags, IRQ timing, stable MPR mappings and non-aliasing bus memory.

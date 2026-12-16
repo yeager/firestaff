@@ -1,5 +1,6 @@
 #include "theron_v1_scene_ground_plain.h"
 #include "theron_v1_scene_media_internal.h"
+#include "theron_v1_bitmap_lookup_flow.h"
 
 #define PLAIN_TAG UINT32_C(0x47504c31)
 
@@ -38,17 +39,23 @@ bool theron_v1_scene_ground_plain_read(const uint8_t *track, size_t size,
     return true;
 }
 
-static void port(Theron_V1_VdcDevice *device, uint8_t address, uint8_t value)
+typedef struct {
+    uint8_t *zp;
+    const uint8_t *window;
+} PlainBus;
+
+static uint8_t plain_read(void *context, uint16_t address)
 {
-    (void)theron_v1_vdc_device_write(device, address, value, NULL);
+    const PlainBus *bus = context;
+    if (address >= 0x2000u && address <= 0x20ffu) return bus->zp[address & 255u];
+    if (address >= 0xa000u && address <= 0xa0ffu) return bus->window[address & 255u];
+    return 0;
 }
 
-static void set_address(Theron_V1_VdcDevice *device, uint8_t reg,
-                        uint8_t low, uint8_t high)
+static void plain_write(void *context, uint16_t address, uint8_t value)
 {
-    port(device, 0, reg);
-    port(device, 2, low);
-    port(device, 3, high);
+    PlainBus *bus = context;
+    if (address >= 0x2000u && address <= 0x20ffu) bus->zp[address & 255u] = value;
 }
 
 bool theron_v1_scene_ground_plain_execute(
@@ -60,35 +67,12 @@ bool theron_v1_scene_ground_plain_execute(
     if (!source || source->tag != PLAIN_TAG || !zp || zp_size < 256u ||
         !window || window_size < 256u || !device || !out ||
         device->ports.selected >= THERON_V1_VDC_REGISTER_COUNT ||
-        (cpu_status & 0x08u) || (zp[0x9b] & 1u)) return false;
-
-    /* $C6EC uses ADC only for the low byte. LDX $22 does not propagate
-     * the carry into the high byte. Both MARR and MAWR receive this pair. */
-    uint8_t low = (uint8_t)(zp[0x21] + zp[0x92]);
-    uint8_t high = zp[0x22];
-    set_address(device, 1, low, high);
-    set_address(device, 0, low, high);
-    port(device, 0, 2);
-    zp[0x99] = (uint8_t)(low + 8u);
-    zp[0x9a] = high;
-
-    /* $C956 and its second loop read two index planes at a time.
-     * Each high-byte write commits one word and advances MAWR. */
-    TheronV1SceneGroundPlainResult result = {.next_pc = 0xc71a};
-    for (unsigned base = 0x62; base <= 0x72; base += 0x10) {
-        for (unsigned x = 0; x < 8; ++x) {
-            uint8_t y = zp[base + x];
-            uint8_t a = window[y];
-            port(device, 2, a);
-            y = zp[base + 8u + x];
-            a = window[y];
-            port(device, 3, a);
-            result.a = a;
-            result.y = y;
-            ++result.vwr_writes;
-        }
-    }
-    result.x = 8;
-    *out = result;
+        (cpu_status & 0x08u) || zp[0x92] || (zp[0x9b] & 1u)) return false;
+    PlainBus context = {zp, window};
+    TheronV1BitmapBlockBus bus = {&context, plain_read, plain_write, NULL};
+    if (!theron_v1_bitmap_lookup_plain(device, &bus, false)) return false;
+    uint8_t y = zp[0x81];
+    *out = (TheronV1SceneGroundPlainResult){.next_pc = 0xc71a,
+        .x = 8, .y = y, .a = window[y], .vwr_writes = 16};
     return true;
 }

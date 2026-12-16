@@ -42,6 +42,22 @@ static void lookup_words(Theron_V1_VdcDevice *device,
     }
 }
 
+bool theron_v1_bitmap_lookup_plain(Theron_V1_VdcDevice *device,
+    const TheronV1BitmapBlockBus *bus, bool decimal_mode)
+{
+    if (!device || !bus || !bus->read || !bus->write || decimal_mode ||
+        zp(bus, 0x92) || (zp(bus, 0x9b) & 1u)) return false;
+    uint8_t lo = zp(bus, 0x21), hi = zp(bus, 0x22);
+    uint16_t destination = (uint16_t)(lo | ((unsigned)hi << 8u));
+    address_register(device, 1, destination);
+    address_register(device, 0, destination);
+    port(device, 0, 2);
+    store(bus, 0x99, (uint8_t)(lo + 8u));
+    store(bus, 0x9a, hi);
+    return theron_v1_bitmap_lookup_half_to_vdc(device, bus, 0) &&
+           theron_v1_bitmap_lookup_half_to_vdc(device, bus, 1);
+}
+
 bool theron_v1_bitmap_lookup_flow(Theron_V1_VdcDevice *device,
     const TheronV1BitmapBlockBus *bus, bool decimal_mode)
 {
@@ -49,18 +65,17 @@ bool theron_v1_bitmap_lookup_flow(Theron_V1_VdcDevice *device,
     uint8_t rows = zp(bus, 0x92), control = zp(bus, 0x9b);
     if (rows > 7u || (control & 1u)) return false;
 
-    /* $C6EC discards the carry from the low-byte addition. */
-    uint8_t lo = (uint8_t)(zp(bus, 0x21) + rows), hi = zp(bus, 0x22);
-    uint16_t destination = (uint16_t)(lo | ((unsigned)hi << 8u));
-    address_register(device, 1, destination);
-    address_register(device, 0, destination);
-    port(device, 0, 2);
-    store(bus, 0x99, (uint8_t)(lo + 8u));
-    store(bus, 0x9a, hi);
     if (!rows) {
-        if (!theron_v1_bitmap_lookup_half_to_vdc(device, bus, 0) ||
-            !theron_v1_bitmap_lookup_half_to_vdc(device, bus, 1)) return false;
+        if (!theron_v1_bitmap_lookup_plain(device, bus, decimal_mode)) return false;
     } else {
+        /* $C6EC discards the carry from the low-byte addition. */
+        uint8_t lo = (uint8_t)(zp(bus, 0x21) + rows), hi = zp(bus, 0x22);
+        uint16_t destination = (uint16_t)(lo | ((unsigned)hi << 8u));
+        address_register(device, 1, destination);
+        address_register(device, 0, destination);
+        port(device, 0, 2);
+        store(bus, 0x99, (uint8_t)(lo + 8u));
+        store(bus, 0x9a, hi);
         lookup_words(device, bus, 0, 8u - rows);
         address_register(device, 0, (uint16_t)((hi << 8u) | (uint8_t)(lo + 8u)));
         port(device, 0, 2);

@@ -5,12 +5,14 @@
 #include "theron_v1_scene_jp_bios_glyph.h"
 #include "theron_v1_jp_bios_glyph_vdc.h"
 #include "theron_v1_compact_font.h"
+#include "theron_v1_scene_jp_glyph_cache.h"
 
 typedef struct {
     TheronV1SceneJpBiosGlyphSource bios;
     TheronV1JpBiosGlyphVdcSource compositor;
     TheronV1CompactFont compact;
     uint8_t surface_0c[8];
+    char track02_md5[33];
     uint32_t tag;
 } TheronV1SceneDrawJpSource;
 
@@ -32,5 +34,12 @@ bool theron_v1_scene_draw_jp_to_vdc(const TheronV1SceneDrawJpSource *,
     const TheronV1SceneDrawRecordResult *,const uint8_t *scratch,size_t scratch_size,
     const uint8_t *live_surface_0c,size_t surface_size,
     const TheronV1SceneDrawJpLive *,Theron_V1_VdcDevice *);
+
+/* The cached variant uses value-owned glyph rows and never accesses the
+ * borrowed firmware view in source. Cache and source must share a Track 02. */
+bool theron_v1_scene_draw_jp_cached_to_vdc(const TheronV1SceneDrawJpSource *,
+    const TheronV1SceneJpGlyphCache *,const TheronV1SceneDrawRecordResult *,
+    const uint8_t *scratch,size_t scratch_size,const uint8_t *live_surface_0c,
+    size_t surface_size,const TheronV1SceneDrawJpLive *,Theron_V1_VdcDevice *);
 
 #endif

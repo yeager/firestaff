@@ -7,11 +7,13 @@ ISO and verifies both spans before publishing the executor.
 At $C6EC, the game writes the low byte of $21 + $92 and the high byte
 of $22 to MARR and MAWR, selects VWR, and stores the low byte plus eight
 in $99 and $22 in $9A. The high byte does not receive the low-byte carry.
-When $9B bit 0 is clear, $C956 writes sixteen words using indices in
+When $92 is zero and $9B bit 0 is clear, $C956 writes sixteen words using indices in
 $62..$81 and the current $A000 mapping, then jumps to $C71A. The two
 eight-word loops use the low and high index planes separately.
 
-The executor requires the actual zero page, the first 256 bytes of the
+The zero-$92 executor shares the existing bitmap lookup flow. The caller must
+have installed the $C4xx jump patches for the current $92. Nonzero rows use
+the separate partial-transfer path. The executor requires the actual zero page, the first 256 bytes of the
 current $A000 mapping, and the live VDC device. It preserves device address
 increments and unmapped writes through the existing port transport. Its
 caller owns the entry condition and memory mapping. Decimal arithmetic,

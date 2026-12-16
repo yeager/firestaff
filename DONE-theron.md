@@ -13364,3 +13364,17 @@ native scene or timing parity.
 - Added the bounded JP ordinary scene-text renderer with compact and BIOS
   glyphs. See [JP scene drawing](docs/source-lock/theron-disassembly/theron-jp-ordinary-scene-draw-20261217.md).
   Live entry-state scheduling remains to be connected.
+
+- Preserve native VDC snapshots when the boot renderer presents a frame.
+  A regression test checks that legacy compositors cannot overwrite it.
+
+- Added the zero-$92 ground stride continuation and a comparison with 384
+  captured cold JP calls. See [ground stride](docs/theron-v1-scene-ground-stride.md).
+
+- The optional JP scene profile retains authenticated System Card glyphs by
+  value for ordinary record rendering after firmware intake. See
+  [JP profile ownership](docs/source-lock/theron-disassembly/theron-jp-scene-profile-20261217.md).
+
+- Added a pinned JP tile-activation and descriptor reference. See
+  [activation reference](docs/theron-gameplay-activation-reference.md).
+  The event queue allocation identity remains unproven.

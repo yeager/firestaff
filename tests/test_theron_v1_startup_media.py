@@ -13,7 +13,7 @@ VARIANTS = (
 
 
 def main():
-    if len(sys.argv) != 3 or sys.argv[2] not in ("scene_startup_wait", "scene_cold_schedule_jp", "scene_cold_schedule_us", "scene_draw_us", "scene_draw_jp", "scene_cold_scan_jp", "boot_scene_initializing_jp", "boot_scene_initializing_us", "jp_bios_glyph_vdc"):
+    if len(sys.argv) != 3 or sys.argv[2] not in ("scene_startup_wait", "scene_cold_schedule_jp", "scene_cold_schedule_us", "scene_draw_us", "scene_draw_jp", "boot_scene_draw_jp", "scene_cold_scan_jp", "boot_scene_initializing_jp", "boot_scene_initializing_us", "jp_bios_glyph_vdc"):
         return 2
     variants = (VARIANTS[2:] if sys.argv[2] == "boot_scene_initializing_us" else
                 VARIANTS if sys.argv[2] in ("scene_startup_wait", "scene_cold_schedule_jp", "scene_cold_schedule_us", "scene_draw_us") else VARIANTS[:2])
@@ -22,15 +22,17 @@ def main():
         path = os.environ.get("FIRESTAFF_THERON_TRACK02_" + suffix)
         if not path:
             return 77
-        if sys.argv[2] in ("jp_bios_glyph_vdc", "scene_draw_jp"):
+        if sys.argv[2] in ("jp_bios_glyph_vdc", "scene_draw_jp", "boot_scene_draw_jp"):
             args.append(path)
         else:
             args.extend((path, md5))
-    if sys.argv[2] in ("jp_bios_glyph_vdc", "scene_draw_jp"):
+    if sys.argv[2] in ("jp_bios_glyph_vdc", "scene_draw_jp", "boot_scene_draw_jp"):
         card = os.environ.get("THERON_SYSTEM_CARD")
         if not card:
             return 77
         args.append(card)
+        if sys.argv[2] == "boot_scene_draw_jp":
+            os.environ["FIRESTAFF_THERON_SYSTEM_CARD"] = card
     return subprocess.run(args, check=False).returncode
 
 

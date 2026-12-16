@@ -16,6 +16,7 @@
 #include "theron_v1_world.h"
 #include "theron_v1_scene_assets.h"
 #include "theron_v1_compact_font.h"
+#include "theron_v1_scene_draw_jp_owned.h"
 #include "theron_v1_scene_record_payload_jp.h"
 #include "theron_v1_scene_slot.h"
 #include "theron_v1_scene_stage_owner_us.h"
@@ -222,6 +223,8 @@ typedef struct {
     /* Immutable cold JP bank. Copy it before applying live writes. */
     TheronV1ScenePaletteInitialBank scene_palette_initial;
     TheronV1CompactFont compact_font;
+    /* Optional value-owned JP scene glyphs from the authenticated System Card. */
+    TheronV1SceneDrawJpOwned scene_draw_jp;
     TheronV1SceneStageTextSource scene_stage_text_source;
     TheronV1SceneStageTextNamesJP scene_stage_text_names_jp;
     TheronV1SceneStageTextNamesUS scene_stage_text_names_us;

@@ -90,8 +90,8 @@ static int run(const char *path, const char *md5, bool jp)
                                  base + 12u * 8192u, seed, sizeof seed));
     for (unsigned mode = 0; mode < 4; ++mode) {
         exercise(&source, seed, mode, 0x00, 0x00, 0x12);
-        exercise(&source, seed, mode, 0xf0, 0x20, 0x7f);
-        exercise(&source, seed, mode, 0xf8, 0x08, 0xff);
+        exercise(&source, seed, mode, 0xf0, 0x00, 0x7f);
+        exercise(&source, seed, mode, 0xf8, 0x00, 0xff);
     }
     Theron_V1_VdcDevice *device = malloc(sizeof *device);
     Theron_V1_VdcDevice *saved = malloc(sizeof *saved);
@@ -99,7 +99,7 @@ static int run(const char *path, const char *md5, bool jp)
     theron_v1_vdc_device_init(device);
     memcpy(saved, device, sizeof *saved);
     uint8_t zp[256], saved_zp[256];
-    memcpy(zp, seed, sizeof zp); zp[0x9b] &= 0xfeu;
+    memcpy(zp, seed, sizeof zp); zp[0x9b] &= 0xfeu; zp[0x92] = 0;
     memcpy(saved_zp, zp, sizeof zp);
     TheronV1SceneGroundPlainResult result, saved_result;
     memset(&result, 0xa5, sizeof result); saved_result = result;
@@ -108,6 +108,9 @@ static int run(const char *path, const char *md5, bool jp)
     assert(!theron_v1_scene_ground_plain_execute(&source, zp, 256, seed, 256, 8, device, &result));
     assert(!memcmp(zp, saved_zp, sizeof zp) && !memcmp(device, saved, sizeof *device));
     assert(!memcmp(&result, &saved_result, sizeof result));
+    zp[0x92] = 1u;
+    assert(!theron_v1_scene_ground_plain_execute(&source, zp, 256, seed, 256, 0, device, &result));
+    zp[0x92] = saved_zp[0x92];
     zp[0x9b] |= 1u;
     assert(!theron_v1_scene_ground_plain_execute(&source, zp, 256, seed, 256, 0, device, &result));
     assert(!memcmp(device, saved, sizeof *device));

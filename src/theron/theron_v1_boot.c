@@ -34,6 +34,7 @@
  */
 
 #include "theron_v1_boot.h"
+#include "theron_v1_boot_scene_draw_jp.h"
 #include "theron_v1_asset_loader.h"
 #include "fs_portable_compat.h"
 #include "asset_find_by_hash.h"
@@ -251,6 +252,7 @@ static int boot_init_source_theron_party(
     memset(&profile->scene_ground_chain_source, 0, sizeof profile->scene_ground_chain_source);
     memset(&profile->scene_palette_initial, 0, sizeof profile->scene_palette_initial);
     memset(&profile->compact_font, 0, sizeof profile->compact_font);
+    memset(&profile->scene_draw_jp, 0, sizeof profile->scene_draw_jp);
     memset(&profile->scene_stage_text_source, 0, sizeof profile->scene_stage_text_source);
     memset(&profile->scene_stage_text_names_jp, 0, sizeof profile->scene_stage_text_names_jp);
     memset(&profile->scene_stage_text_names_us, 0, sizeof profile->scene_stage_text_names_us);
@@ -306,6 +308,9 @@ static int boot_init_source_theron_party(
         if (variant == THERON_TRACK02_VARIANT_JP_BIN ||
             (variant == THERON_TRACK02_VARIANT_JP_REV1_ISO &&
              !strcmp(profile->graphics_md5, THERON_TRACK02_MD5_JP_ISO))) {
+            const char *card_path=getenv("FIRESTAFF_THERON_SYSTEM_CARD");
+            if (card_path && card_path[0])
+                (void)theron_v1_boot_scene_jp_load_font(profile,bytes,length,card_path);
             (void)theron_v1_scene_record_streams_read_jp(bytes, length,
                 profile->graphics_md5, &profile->scene_record_streams);
             (void)theron_v1_scene_stage_text_names_read_jp(bytes, length,

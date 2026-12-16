@@ -45,6 +45,7 @@ bool theron_v1_scene_draw_jp_read(const uint8_t *track,size_t size,const char *m
                                result.surface_0c,8u))
         return false;
     result.tag=JP_DRAW_TAG;
+    memcpy(result.track02_md5,md5,33u);
     *out=result;
     return true;
 }
@@ -52,7 +53,7 @@ bool theron_v1_scene_draw_jp_read(const uint8_t *track,size_t size,const char *m
 /* Return one normalized glyph and its source-owned advance. */
 static bool glyph(const TheronV1SceneDrawJpSource *s,const uint8_t *text,
     size_t n,size_t *index,const TheronV1SceneDrawJpLive *live,
-    bool *bios,uint8_t rows[32],uint8_t *advance)
+    const TheronV1SceneJpGlyphCache *cache,bool *bios,uint8_t rows[32],uint8_t *advance)
 {
     uint8_t first=text[(*index)++],second=0;
     if (first<0x20u) return false;
@@ -66,15 +67,17 @@ static bool glyph(const TheronV1SceneDrawJpSource *s,const uint8_t *text,
         *advance=6u;
         memcpy(rows,s->compact.rows[first],6u);
     } else {
-        if (!theron_v1_scene_jp_bios_glyph(&s->bios,first,second,live->flags_a3,rows))
-            return false;
+        bool found=cache ? theron_v1_scene_jp_glyph_cache_get(cache,first,second,rows) :
+            theron_v1_scene_jp_bios_glyph(&s->bios,first,second,live->flags_a3,rows);
+        if (!found) return false;
         *advance=theron_v1_jp_glyph_prepare(rows,live->fixed_5e6f!=0);
         if (!*advance) return false;
     }
     return true;
 }
 
-bool theron_v1_scene_draw_jp_to_vdc(const TheronV1SceneDrawJpSource *s,
+static bool draw_to_vdc(const TheronV1SceneDrawJpSource *s,
+    const TheronV1SceneJpGlyphCache *cache,
     const TheronV1SceneDrawRecordResult *prepared,const uint8_t *text,size_t size,
     const uint8_t *live_surface,size_t surface_size,const TheronV1SceneDrawJpLive *live,
     Theron_V1_VdcDevice *d)
@@ -94,7 +97,7 @@ bool theron_v1_scene_draw_jp_to_vdc(const TheronV1SceneDrawJpSource *s,
         size_t index=0, x=live->x;
         while (index<n) {
             uint8_t rows[32],advance; bool bios;
-            if (!glyph(s,text,n,&index,live,&bios,rows,&advance)) return false;
+            if (!glyph(s,text,n,&index,live,cache,&bios,rows,&advance)) return false;
             unsigned width=bios?16u:6u, height=bios?16u:6u;
             if (x+width>surface.row_stride_words/2u || x+advance>255u) return false;
             size_t word=(size_t)surface.base_word+(x/8u)*16u+
@@ -122,4 +125,25 @@ bool theron_v1_scene_draw_jp_to_vdc(const TheronV1SceneDrawJpSource *s,
         }
     }
     return true;
+}
+
+bool theron_v1_scene_draw_jp_to_vdc(const TheronV1SceneDrawJpSource *s,
+    const TheronV1SceneDrawRecordResult *prepared,const uint8_t *text,size_t size,
+    const uint8_t *surface,size_t surface_size,const TheronV1SceneDrawJpLive *live,
+    Theron_V1_VdcDevice *d)
+{
+    return draw_to_vdc(s,NULL,prepared,text,size,surface,surface_size,live,d);
+}
+
+bool theron_v1_scene_draw_jp_cached_to_vdc(const TheronV1SceneDrawJpSource *s,
+    const TheronV1SceneJpGlyphCache *cache,
+    const TheronV1SceneDrawRecordResult *prepared,const uint8_t *text,size_t size,
+    const uint8_t *surface,size_t surface_size,const TheronV1SceneDrawJpLive *live,
+    Theron_V1_VdcDevice *d)
+{
+    if (!s || !cache || cache->tag!=THERON_V1_JP_SCENE_GLYPH_CACHE_TAG ||
+        !memchr(s->track02_md5,0,sizeof s->track02_md5) ||
+        !memchr(cache->track02_md5,0,sizeof cache->track02_md5) ||
+        strcmp(s->track02_md5,cache->track02_md5)) return false;
+    return draw_to_vdc(s,cache,prepared,text,size,surface,surface_size,live,d);
 }
