@@ -679,6 +679,38 @@ int main(void)
               strcmp(decoded, "a\nb") == 0,
               "F31J F0107 uses scroll separators before Japanese decoding");
     }
+    {
+        uint8_t glyphs[32];
+        size_t size = 0u;
+        make_wall_text_fixture(&runtime, &dungeon, raw, 1);
+        runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        /* A, escape-30/0 (glyph 28), escape-30/6 (glyph 32),
+         * escape-29/0 (ASCII a, glyph 97), line break, Z, end. */
+        put16(raw + 96, (unsigned short)((0u << 10) | (30u << 5) | 0u));
+        put16(raw + 98, (unsigned short)((30u << 10) | (6u << 5) | 29u));
+        put16(raw + 100, (unsigned short)((0u << 10) | (28u << 5) | 25u));
+        put16(raw + 102, (unsigned short)((31u << 10) | (31u << 5) | 31u));
+        dungeon.text_word_count = 4;
+        check(csb_v1_m648_decode_glyphs(&runtime, (2u << 10), glyphs,
+                  sizeof(glyphs), &size) && size == 7u &&
+              glyphs[0] == 0u && glyphs[1] == 28u && glyphs[2] == 32u &&
+              glyphs[3] == 'a' && glyphs[4] == 0x80u && glyphs[5] == 25u,
+              "F0107 M648 preserves native glyph zero and escaped symbols");
+        runtime.party_x = 0;
+        runtime.party_y = 2;
+        put16(raw + 66, (unsigned short)((2u << 14) | (2u << 10)));
+        {
+            CSB_V1_VisibleInscriptionReceipt front;
+            CSB_V1_WallAspectInscriptionReceipt face;
+            check(csb_v1_visible_front_inscription_receipt(&runtime, &front) &&
+                  csb_v1_wall_aspect_inscription_receipt(&runtime, 0, 1, 14, &face) &&
+                  face.line_count == 2,
+                  "F31E native symbols retain front and wall inscription selection");
+        }
+        /* The terminator is part of the receipt. */
+        check(size == 7u && glyphs[6] == 0x81u,
+              "F0168 terminates the native glyph sequence");
+    }
     if (failures) return 1;
     puts("CSB inscription presentation source plans: PASS");
     return 0;

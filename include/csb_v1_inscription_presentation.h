@@ -16,6 +16,12 @@ typedef struct CSB_V1_InscriptionPresentationPlan {
     int line_y[4];
 } CSB_V1_InscriptionPresentationPlan;
 
+/* F0168 inscription output is a sequence of M648 cell indices, including
+ * zero for A. 0x80 separates lines and 0x81 terminates the sequence. */
+int csb_v1_m648_decode_glyphs(const CSB_V1_RuntimeProfile *runtime,
+                               uint16_t text_thing, uint8_t *out,
+                               size_t capacity, size_t *out_size);
+
 typedef struct CSB_V1_VisibleInscriptionReceipt {
     int valid;
     int front_wall_has_inscription;

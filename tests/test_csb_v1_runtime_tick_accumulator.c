@@ -11038,8 +11038,11 @@ static void test_runtime_save_roundtrips_projectiles_and_explosions(void)
     profile.active_group_state[0].home_map_x = 2;
     profile.active_group_state[0].home_map_y = 2;
     profile.active_group_state[0].last_move_time = 41u;
-    profile.active_group_state[0].target_map_x = 4;
-    profile.active_group_state[0].target_map_y = 6;
+    /* Native ACTIVE_GROUP stores unsigned bytes. Its 0xff sentinel is
+     * represented as -1 by the native decoder; other untouched bytes may
+     * exceed the map bounds before F0209 establishes a target. */
+    profile.active_group_state[0].target_map_x = -1;
+    profile.active_group_state[0].target_map_y = 254;
     profile.active_group_state[0].aspect[0] = 0x80u;
     profile.active_group_state[0].aspect[1] = 0x41u;
     profile.active_group_state[0].aspect[2] = 0x02u;
@@ -11131,8 +11134,8 @@ static void test_runtime_save_roundtrips_projectiles_and_explosions(void)
               loaded.active_group_state[0].prior_map_x == 1 &&
               loaded.active_group_state[0].home_map_y == 2 &&
               loaded.active_group_state[0].last_move_time == 41u &&
-              loaded.active_group_state[0].target_map_x == 4 &&
-              loaded.active_group_state[0].target_map_y == 6 &&
+              loaded.active_group_state[0].target_map_x == -1 &&
+              loaded.active_group_state[0].target_map_y == 254 &&
               loaded.active_group_state[0].aspect[0] == 0x80u &&
               loaded.active_group_state[0].aspect[1] == 0x41u &&
               loaded.active_group_state[0].aspect[2] == 0x02u &&

@@ -1490,6 +1490,36 @@ static int m11_draw_csb_m648_lines(const M11_AssetSlot *font,
     return drew;
 }
 
+/* F0107 blits each native M648 cell at decodedByte * 8. Glyph zero
+ * is A, so the stream is length-delimited rather than a C string. */
+static int m11_draw_csb_m648_glyphs(const M11_AssetSlot *font,
+    const uint8_t *glyphs, size_t size, const int center_x[4],
+    const int bottom_y[4], unsigned char *fb, int fbw, int fbh,
+    int viewport_x, int viewport_y)
+{
+    size_t at = 0u;
+    int row = 0, drew = 0;
+    if (!font || !font->pixels || !glyphs || !center_x || !bottom_y ||
+        !size || glyphs[size - 1u] != 0x81u) return 0;
+    for (size_t i = 0u; i + 1u < size; ++i)
+        if (glyphs[i] != 0x80u && ((unsigned)glyphs[i] + 1u) * 8u > font->width)
+            return 0;
+    while (at < size && row < 4) {
+        size_t end = at;
+        while (end < size && glyphs[end] != 0x80u && glyphs[end] != 0x81u) ++end;
+        int x = viewport_x + center_x[row] - (int)(end - at) * 4;
+        for (size_t i = at; i < end; ++i) {
+            M11_AssetLoader_BlitRegion(font, (int)glyphs[i] * 8, 0, 8, 8,
+                fb, fbw, fbh, x + (int)(i - at) * 8,
+                viewport_y + bottom_y[row] - 7, 10);
+            drew = 1;
+        }
+        if (end == size || glyphs[end] == 0x81u) break;
+        at = end + 1u; ++row;
+    }
+    return drew;
+}
+
 static int m11_csb_media720_inscription_lines(
     const M11_GameViewState *state, int out_x[4], int out_y[4])
 {
@@ -1775,7 +1805,21 @@ static int m11_draw_csb_front_inscription(
      * C02 decode. Missing/unsupported translations retain retail English. */
     if (plan.fixed_geometry) memcpy(line_y, plan.line_y, sizeof(line_y));
     else if (!m11_csb_media720_inscription_lines(state, line_x, line_y)) return 0;
-    presented = fs_po_gettext_in_domain("csb", receipt.source_text);
+    presented = receipt.source_text[0]
+        ? fs_po_gettext_in_domain("csb", receipt.source_text) : NULL;
+    if (boot->runtime.variant_id == CSB_V1_VARIANT_FMTOWNS_EN &&
+        (!presented || !presented[0] || !strcmp(presented, receipt.source_text))) {
+        uint8_t glyphs[256];
+        size_t size = 0u;
+        if (!csb_v1_m648_decode_glyphs(&boot->runtime, receipt.selected_text_thing,
+                glyphs, sizeof(glyphs), &size)) return 0;
+        if (m11_draw_csb_m648_glyphs(font, glyphs, size, line_x, line_y,
+                framebuffer, framebuffer_width, framebuffer_height, viewport_x, viewport_y))
+            return 1;
+        /* Some legacy escape-29 strings use indices beyond the compact
+         * M648 sheet. Preserve the existing ASCII presentation fallback. */
+
+    }
     if (presented && presented[0] && m11_draw_csb_m648_lines(
         font, presented, line_x, line_y, framebuffer, framebuffer_width,
             framebuffer_height, viewport_x, viewport_y)) return 1;
@@ -10707,6 +10751,8 @@ static void m11_apply_csb_runtime_m11_mirror_receipt(
     const CSB_V1_RuntimeM11MirrorReceipt_PC34 *receipt)
 {
     int inventoryChampionIndex;
+    int previousLeader;
+    unsigned int previouslyAlive = 0u;
 
     if (!state || !receipt || !receipt->valid) {
         return;
@@ -10720,6 +10766,11 @@ static void m11_apply_csb_runtime_m11_mirror_receipt(
     inventoryChampionIndex = state->inventoryPanelActive &&
             state->dm1InventoryChampionOrdinal > 0
         ? state->dm1InventoryChampionOrdinal - 1 : -1;
+    previousLeader = state->world.party.activeChampionIndex;
+    for (int i = 0; i < state->world.party.championCount && i < CHAMPION_MAX_PARTY; ++i)
+        if (state->world.party.champions[i].present &&
+            state->world.party.champions[i].hp.current)
+            previouslyAlive |= 1u << i;
     state->csbState.level_loaded = receipt->view.level_loaded;
     state->csbState.current_level = receipt->view.current_level;
     state->csbState.current_map_difficulty =
@@ -10740,12 +10791,68 @@ static void m11_apply_csb_runtime_m11_mirror_receipt(
             (inventoryChampionIndex < 0 ||
              inventoryChampionIndex >= state->world.party.championCount ||
              inventoryChampionIndex >= CHAMPION_MAX_PARTY ||
-             !state->world.party.champions[inventoryChampionIndex].present)) {
+             !state->world.party.champions[inventoryChampionIndex].present ||
+             !state->world.party.champions[inventoryChampionIndex].hp.current)) {
             /* PANEL.C refuses an invalid/dead M516 record.  Do the same
              * when a live runtime update removed the open champion. */
+            /* CHAMPION.C F0319:1575-1597 releases the selected
+             * inventory owner's eye/mouth hold, then F0355 closes C017
+             * and F0334 closes its chest before objects are dropped.
+             * The native runtime already performed F0319; this is only
+             * the host presentation mirror, never a second death. */
+            if (inventoryChampionIndex >= 0 &&
+                inventoryChampionIndex < state->world.party.championCount &&
+                inventoryChampionIndex < CHAMPION_MAX_PARTY &&
+                !state->world.party.champions[inventoryChampionIndex].hp.current) {
+                if (state->v1EyePressActive || state->dm1EyeDelayPending ||
+                    state->dm1PressingMouth) {
+                    state->v1EyePressActive = 0;
+                    state->dm1EyeDelayPending = 0;
+                    state->dm1EyeLookingIcon = 0;
+                    state->dm1PressingMouth = 0;
+                    state->dm1IgnoreMouseMovements = 0;
+                    state->dm1SourcePointerHidden = 0;
+                }
+                DM1_V1_M11Runtime_CloseOpenChestPc34Compat(state);
+                state->v1ChampionStatsPanelActive = 0;
+                state->v1ScrollPanelActive = 0;
+                state->v1ObjectDescriptionPanelActive = 0;
+                state->v1FoodWaterPanelActive = 0;
+                state->dm1VisiblePanel = M11_DM1_PANEL_NONE;
+                state->dm1NormalPanel = M11_DM1_PANEL_NONE;
+                state->dm1ClosedChestSlotsChampionOrdinal = 0;
+            }
             state->inventoryPanelActive = 0;
             state->inventorySelectedSlot = -1;
             state->dm1InventoryChampionOrdinal = 0;
+        }
+        /* F0319 also releases a closed-wall hold owned by the
+         * previous leader and clears only the dead champion's held
+         * formation icon. Other champions' holds remain intact. */
+        if (previousLeader >= 0 && previousLeader < state->world.party.championCount &&
+            previousLeader < CHAMPION_MAX_PARTY &&
+            (previouslyAlive & (1u << previousLeader)) &&
+            !state->world.party.champions[previousLeader].hp.current &&
+            state->dm1PressingClosedWall) {
+            state->dm1PressingClosedWall = 0;
+            state->dm1IgnoreMouseMovements = 0;
+            state->dm1SourcePointerHidden = 0;
+        }
+        if (state->dm1HeldChampionIconOrdinal) {
+            int hero;
+            for (hero = 0; hero < state->world.party.championCount &&
+                           hero < CHAMPION_MAX_PARTY; ++hero) {
+                const struct ChampionState_Compat *champ = &state->world.party.champions[hero];
+                unsigned int icon = (unsigned int)((champ->cell + 4 -
+                    state->world.party.direction) & 3) + 1u;
+                if ((previouslyAlive & (1u << hero)) &&
+                    !champ->hp.current && state->dm1HeldChampionIconOrdinal == icon) {
+                    state->dm1HeldChampionIconOrdinal = 0;
+                    state->dm1C71HeldIconInvisible = 0;
+                    state->dm1SourceMouseBound.active = 0;
+                    break;
+                }
+            }
         }
     }
     if (receipt->leader_hand_present) {
@@ -28010,7 +28117,9 @@ m11_handle_dm1_spell_area_pointer(M11_GameViewState* state, int x, int y)
         !(m11_is_dm1_source_kind(state->sourceKind) ||
           m11_source_is_csb(state)) ||
         state->showDebugHUD ||
-        (state->inventoryPanelActive && !m11_is_dm1_source_kind(state->sourceKind))) {
+        (state->inventoryPanelActive && !m11_is_dm1_source_kind(state->sourceKind) &&
+         !(m11_source_is_csb(state) && m11_csb_is_fmtowns_profile(
+             (const CSB_V1_BootProfile *)state->csbBootProfile)))) {
         return M11_GAME_INPUT_IGNORED;
     }
     /* ReDMCSB PANEL.C:2445 changes only G0442's secondary inventory
@@ -83940,7 +84049,10 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
     /* ReDMCSB PANEL.C F0355:2363,2445 changes G0423 and the secondary
      * inventory input list, not G0514 or its paid Symbols. Keep the
      * primary spell controls live across DM1 inventory open/switch/close. */
-    if (!m11_is_dm1_source_kind(state->sourceKind)) state->spellPanelOpen = 0;
+    if (!m11_is_dm1_source_kind(state->sourceKind) &&
+        !(m11_source_is_csb(state) && m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile)))
+        state->spellPanelOpen = 0;
     if (m11_is_dm1_source_kind(state->sourceKind) ||
         state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
         /* PANEL.C F0355 owns G0423 without changing CLIKCHAM.C G0411.

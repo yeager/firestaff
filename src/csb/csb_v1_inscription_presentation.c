@@ -12,6 +12,84 @@
 #include "csb_v1_dungeon_world_pc34_compat.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 
+/* ReDMCSB DUNGEON.C F0168, G0256/G0257. Keep glyph indices
+ * separate from host text, since index 0 is a valid glyph and 28..35
+ * include symbols that cannot be represented by the ASCII conversion. */
+int csb_v1_m648_decode_glyphs(const CSB_V1_RuntimeProfile *runtime,
+                               uint16_t text_thing, uint8_t *out,
+                               size_t capacity, size_t *out_size)
+{
+    static const uint8_t symbols[33] = "abcdefghijklmnopqrstuvwx01234567";
+    static const uint8_t words[10][4] = {
+        {28,0,0,0}, {29,0,0,0}, {19,7,4,26}, {24,14,20,26},
+        {30,0,0,0}, {31,0,0,0}, {32,0,0,0}, {33,0,0,0},
+        {34,0,0,0}, {35,0,0,0}
+    };
+    const CSB_V1_DungeonData *d;
+    const uint8_t *record;
+    size_t used = 0u, word_index, code_index = 0u;
+    uint16_t packed = 0u;
+    int record_size = 0, escape = 0;
+    if (out_size) *out_size = 0u;
+    if (!runtime || !(d = runtime->dungeon_handle) || !d->raw_data ||
+        !out || capacity < 2u || THING_GET_TYPE(text_thing) != THING_TYPE_TEXTSTRING)
+        return 0;
+    record = csb_v1_dungeon_get_thing_record(d, text_thing, NULL, NULL, &record_size);
+    if (!record || record_size < 4 || !(record[2] & 1u) ||
+        d->text_data_base < 0 || d->text_word_count <= 0 ||
+        d->text_data_base > d->raw_size ||
+        (size_t)d->text_word_count > ((size_t)d->raw_size - (size_t)d->text_data_base) / 2u)
+        return 0;
+    word_index = (size_t)(((unsigned)record[2] | ((unsigned)record[3] << 8)) >> 3) & 0x1fffu;
+    while (word_index < (size_t)d->text_word_count) {
+        unsigned code;
+        if (code_index == 0u) {
+            const uint8_t *p = d->raw_data + d->text_data_base + word_index * 2u;
+            packed = (uint16_t)((unsigned)p[0] | ((unsigned)p[1] << 8));
+        }
+        code = (packed >> (10u - 5u * code_index)) & 31u;
+        if (++code_index == 3u) { code_index = 0u; ++word_index; }
+        if (escape) {
+            const uint8_t *replacement = NULL;
+            uint8_t symbol[2];
+            if (escape == 29) { symbol[0] = symbols[code]; symbol[1] = 0; replacement = symbol; }
+            else if (code < 10u) replacement = words[code];
+            if (replacement) while (*replacement) {
+                if (used >= capacity - 1u) return 0;
+                out[used++] = *replacement++;
+            }
+            escape = 0;
+        } else if (code == 31u) {
+            out[used++] = 0x81u;
+            if (out_size) *out_size = used;
+            return 1;
+        } else if (code == 29u || code == 30u) {
+            escape = (int)code;
+        } else {
+            if (used >= capacity - 1u) return 0;
+            out[used++] = code == 28u ? 0x80u : (uint8_t)code;
+        }
+    }
+    return 0;
+}
+
+static int csb_v1_inscription_decode_selected(
+    const CSB_V1_RuntimeProfile *runtime, uint16_t thing, char text[256])
+{
+    if (runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
+        uint8_t glyphs[256];
+        size_t size;
+        if (!csb_v1_m648_decode_glyphs(runtime, thing, glyphs, sizeof(glyphs), &size))
+            return 0;
+        /* Host translations are optional. The native glyph stream remains
+         * available when a symbol has no unambiguous ASCII representation. */
+        if (!csb_v1_runtime_decode_visible_inscription_text_pc34(runtime, thing, text, 256))
+            text[0] = 0;
+        return size > 1u;
+    }
+    return csb_v1_runtime_decode_visible_inscription_text_pc34(runtime, thing, text, 256);
+}
+
 static int f31j_sjis_lead(uint8_t value)
 {
     return (value >= 0x81u && value <= 0x9fu) ||
@@ -1200,8 +1278,7 @@ int csb_v1_wall_aspect_inscription_receipt(
         int type = THING_GET_TYPE(thing);
         if (type > 3) break; /* F0172 ordered text/sensor prefix. */
         if (type == THING_TYPE_TEXTSTRING &&
-            csb_v1_runtime_decode_visible_inscription_text_pc34(
-                runtime, thing, decoded, (int)sizeof(decoded))) {
+            csb_v1_inscription_decode_selected(runtime, thing, decoded)) {
             const int cell = (int)THING_GET_CELL(thing);
             const int reference_i34 =
                 runtime->variant_id == CSB_V1_VARIANT_REFERENCE_I34_EN ||
@@ -1216,9 +1293,16 @@ int csb_v1_wall_aspect_inscription_receipt(
         thing = csb_v1_runtime_next_thing(dungeon, thing);
     }
     if (!face_has_text || selected == THING_NONE ||
-        !csb_v1_runtime_decode_visible_inscription_text_pc34(
-            runtime, selected, decoded, (int)sizeof(decoded))) return 0;
-    lines = csb_v1_text_line_count(decoded);
+        !csb_v1_inscription_decode_selected(runtime, selected, decoded)) return 0;
+    if (runtime->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
+        uint8_t glyphs[256];
+        size_t count = 0u;
+        if (!csb_v1_m648_decode_glyphs(runtime, selected, glyphs,
+                sizeof(glyphs), &count)) return 0;
+        lines = 1;
+        for (size_t i = 0u; i < count; ++i) if (glyphs[i] == 0x80u) ++lines;
+        if (lines > 4) lines = 4;
+    } else lines = csb_v1_text_line_count(decoded);
     if (lines < 1) return 0;
     out->valid = 1;
     out->view_wall_index = view_wall_index;
@@ -1435,8 +1519,7 @@ int csb_v1_visible_front_inscription_receipt(
         char decoded[256];
         if (type > 3) break; /* F0172's ordered text/sensor prefix. */
         if (type == THING_TYPE_TEXTSTRING &&
-            csb_v1_runtime_decode_visible_inscription_text_pc34(
-                runtime, thing, decoded, (int)sizeof(decoded))) {
+            csb_v1_inscription_decode_selected(runtime, thing, decoded)) {
             /* F0172 publishes G0290 for every visible C02 (BUG0_76). */
             selected = thing;
             if ((((int)THING_GET_CELL(thing) - runtime->party_dir) & 3) == 2)
@@ -1459,9 +1542,7 @@ int csb_v1_visible_front_inscription_receipt(
         thing = csb_v1_runtime_next_thing(dungeon, thing);
     }
     if (!front || selected == THING_NONE ||
-        !csb_v1_runtime_decode_visible_inscription_text_pc34(
-            runtime, selected, out->source_text,
-            (int)sizeof(out->source_text))) return 0;
+        !csb_v1_inscription_decode_selected(runtime, selected, out->source_text)) return 0;
     out->valid = 1;
     out->front_wall_has_inscription = 1;
     out->map_x = x;

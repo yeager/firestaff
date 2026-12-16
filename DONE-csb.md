@@ -1983,3 +1983,17 @@ ornaments use the native footprint flag and cached C696 layout. English and
 Japanese original-media handoffs and a saved Japanese campaign are covered.
 Japanese frozen text requires a font ROM; without one it remains blank.
 Original Japanese glyph appearance has not been verified without that ROM.
+
+## CSB save targets and presentation ownership (2026-12-16)
+
+Native active group target bytes are preserved across Firestaff save and
+resume, including the decoder's -1 representation of 0xff and untouched
+out-of-map bytes. An original Atari utility campaign was exercised through
+death, save and resume with its dungeon and active groups preserved.
+
+FM Towns English front inscriptions now retain native M648 glyph indices,
+including control and non-ASCII indices. CSB inventory does not suppress the
+primary spell controls. On a champion's death, the presentation closes only
+the affected inventory and releases the corresponding pointer holds. Focused
+tests cover these paths; Japanese font appearance remains dependent on the
+available source ROM.

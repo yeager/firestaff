@@ -4821,6 +4821,41 @@ int main(void)
             free(graphics);
             view.presentationMode = savedMode;
 
+            /* COMMAND.C G0447 keeps C100 on the primary interface while
+             * PANEL.C F0355 replaces only G0442 with G0449. Inventory
+             * therefore must not hide or disable the independent spell area. */
+            {
+                M11_GameViewState *saved_view = malloc(sizeof(*saved_view));
+                CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+                CSB_V1_RuntimeProfile *saved_runtime =
+                    malloc(sizeof(profile->runtime));
+                CHECK(saved_view && saved_runtime, "F31 inventory/spell snapshot");
+                if (saved_view && saved_runtime) {
+                    const int dy = language == CSB_FMTOWNS_SWITCH_JAPANESE ? 8 : 0;
+                    memcpy(saved_view, &view, sizeof(view));
+                    memcpy(saved_runtime, &profile->runtime, sizeof(profile->runtime));
+                    (void)M11_GameView_HandlePointerButton(&view, 50, 5,
+                        DM1_V1_MOUSE_MASK_RIGHT_PC34);
+                    CHECK(view.inventoryPanelActive && view.spellPanelOpen,
+                          "F31 inventory leaves the source spell area visible");
+                    if (view.inventoryPanelActive) {
+                        int caster = view.dm1SpellCasting.magicCasterIndex;
+                        int before = view.spellBuffer.runeCount;
+                        (void)M11_GameView_HandlePointerButton(&view, 239, 58 + dy,
+                            DM1_V1_MOUSE_MASK_LEFT_PC34);
+                        CHECK(caster >= 0 && caster < CHAMPION_MAX_PARTY &&
+                              before >= 0 && before < 4 && view.spellBuffer.runeCount == before + 1 &&
+                              profile->runtime.party_state.Champions[caster].Incantation[before] != 0 &&
+                              view.inventoryPanelActive,
+                              "F31 C101 remains usable with inventory open");
+                    }
+                    memcpy(&profile->runtime, saved_runtime, sizeof(profile->runtime));
+                    memcpy(&view, saved_view, sizeof(view));
+                }
+                free(saved_runtime);
+                free(saved_view);
+            }
+
             check_f31_native_spell_casts(&view);
 
             /* F0408 clears invalid incantations without consuming RNG;

@@ -61920,6 +61920,17 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_m11_game_handof
             ENVIRONMENT "FIRESTAFF_CSB_FMTOWNS_GAME_LANGUAGE=ja;FIRESTAFF_CSB_FMTOWNS_ARCHIVE_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip;FIRESTAFF_CSB_FMTOWNS_USER_SAVE=${_csb_v1_fmtowns_ja_saved_campaign};FIRESTAFF_AUDIO_ENABLE_SDL=1;SDL_AUDIODRIVER=dummy;HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/csb-fmtowns-ja-saved-handoff;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/csb-fmtowns-ja-saved-handoff;APPDATA=${CMAKE_CURRENT_BINARY_DIR}/test-home/csb-fmtowns-ja-saved-handoff"
             TIMEOUT 120
             SKIP_RETURN_CODE 77)
+        set(_csb_v1_fmtowns_archive
+            "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip")
+        if(EXISTS "${_csb_v1_fmtowns_archive}")
+            add_test(NAME csb_v1_fmtowns_ja_saved_death_ui_real
+                     COMMAND test_csb_v1_m11_prison_runtime_hud_pc34)
+            set_tests_properties(csb_v1_fmtowns_ja_saved_death_ui_real PROPERTIES
+                LABELS "csb;fmtowns;japanese;m11;death;saved-game;real-data;skip-safe"
+                ENVIRONMENT "FIRESTAFF_CSB_FMTOWNS_UI_DEATH_TEST=1;FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR=${_csb_v1_fmtowns_archive};FIRESTAFF_CSB_FMTOWNS_USER_SAVE=${_csb_v1_fmtowns_ja_saved_campaign};HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/csb-fmtowns-ja-death;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/csb-fmtowns-ja-death;APPDATA=${CMAKE_CURRENT_BINARY_DIR}/test-home/csb-fmtowns-ja-death"
+                TIMEOUT 120
+                SKIP_RETURN_CODE 77)
+        endif()
     endif()
 endif()
 

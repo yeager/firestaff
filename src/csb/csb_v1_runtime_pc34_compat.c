@@ -1951,8 +1951,8 @@ static int csb_v1_runtime_validate_active_group_state(
         if (state->map_index < 0 ||
             state->map_x < 0 ||
             state->map_y < 0 ||
-            state->target_map_x < 0 ||
-            state->target_map_y < 0 ||
+            state->target_map_x < -1 || state->target_map_x > 255 ||
+            state->target_map_y < -1 || state->target_map_y > 255 ||
             ((state->group_thing >> 10) & 0x0Fu) != 4u) {
             return 0;
         }
@@ -1969,8 +1969,8 @@ static int csb_v1_runtime_active_group_state_entry_valid(
     if (state->map_index < 0 ||
         state->map_x < 0 ||
         state->map_y < 0 ||
-        state->target_map_x < 0 ||
-        state->target_map_y < 0 ||
+        state->target_map_x < -1 || state->target_map_x > 255 ||
+        state->target_map_y < -1 || state->target_map_y > 255 ||
         ((state->group_thing >> 10) & 0x0Fu) != 4u) {
         return 0;
     }

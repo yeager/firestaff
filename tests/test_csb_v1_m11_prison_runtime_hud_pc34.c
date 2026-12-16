@@ -1090,6 +1090,58 @@ int main(void)
      * must select from C151, C007 must toggle only from C187, and the
      * right-button C007 tile must still toggle through the native table.
      * ReDMCSB COMMAND.C:374-396 (MEDIA730/731), layout-696 C151/C187. */
+    if (getenv("FIRESTAFF_CSB_FMTOWNS_UI_DEATH_TEST") &&
+        fmtowns_data_dir && fmtowns_user_save) {
+        CSB_V1_BootStartupLaunch_PC34 launch = {0};
+        CSB_V1_RuntimeStartupHandoffReceipt_PC34 handoff = {0};
+        CSB_V1_RuntimeProfile *runtime;
+        int icon;
+        CHECK(csb_v1_boot_startup_launch_alloc_with_variant_pc34(
+                  fmtowns_data_dir, NULL, NULL, NULL, NULL,
+                  CSB_V1_VARIANT_FMTOWNS_JA, &launch) && launch.profile,
+              "native F31 Japanese profile opens");
+        if (!launch.profile) return 1;
+        CHECK(csb_v1_boot_apply_startup_handoff_pc34(
+                  launch.profile, fmtowns_user_save, NULL, &handoff),
+              "native F31 save resumes");
+        if (!handoff.direct_resume_loaded) {
+            csb_v1_boot_startup_launch_cleanup_pc34(&launch);
+            return 1;
+        }
+        runtime = &launch.profile->runtime;
+        CHECK(csb_v1_runtime_set_leader(runtime, 0) >= 0,
+              "native F31 first champion becomes leader");
+        M11_GameView_Init(&view);
+        view.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+        view.csbBootProfile = launch.profile;
+        view.inventoryPanelActive = 1;
+        view.dm1InventoryChampionOrdinal = 1;
+        (void)DM1_V1_M11Runtime_OpenActionHandChestPc34Compat(&view);
+        icon = ((runtime->party_state.Champions[0].Cell + 4 -
+                 runtime->party_dir) & 3) + 1;
+        view.inventoryPanelActive = 1;
+        view.dm1InventoryChampionOrdinal = 1;
+        view.v1EyePressActive = 1;
+        view.dm1EyeDelayPending = 1;
+        view.dm1PressingMouth = 1;
+        view.dm1PressingClosedWall = 1;
+        view.dm1IgnoreMouseMovements = 1;
+        view.dm1SourcePointerHidden = 1;
+        view.dm1HeldChampionIconOrdinal = (unsigned int)icon;
+        view.dm1SourceMouseBound.active = 1;
+        runtime->party_state.Champions[0].CurrentHealth = 0;
+        (void)DM1_V1_M11Runtime_OpenActionHandChestPc34Compat(&view);
+        CHECK(!view.inventoryPanelActive && !view.dm1InventoryChampionOrdinal &&
+              !view.v1EyePressActive && !view.dm1EyeDelayPending &&
+              !view.dm1PressingMouth && !view.dm1PressingClosedWall &&
+              !view.dm1IgnoreMouseMovements &&
+              !view.dm1SourcePointerHidden && !view.dm1HeldChampionIconOrdinal &&
+              !view.dm1SourceMouseBound.active,
+              "native F31 death closes its inventory and releases owned holds");
+        view.csbBootProfile = NULL;
+        csb_v1_boot_startup_launch_cleanup_pc34(&launch);
+        return failures ? 1 : 0;
+    }
     if (fmtowns_data_dir && fmtowns_data_dir[0] &&
         fmtowns_user_save && fmtowns_user_save[0]) {
         const CSB_V1_BootProfile *fmtowns_profile;
