@@ -128,7 +128,7 @@ int nexus_v1_dgn_scene_owned_candidates(
 
 static int build_scene_plan(
     const Nexus_V1_DgnSceneRuntimePlanInput *input,
-    const int32_t *matrix, const int32_t *bounds,
+    const int32_t *matrix, const int32_t *bounds, int requested_index,
     Nexus_V1_DgnSceneRuntimePlanReceipt *out_receipt,
     Nexus_V1_DgnSceneProjectionReceipt *projection)
 {
@@ -194,7 +194,8 @@ static int build_scene_plan(
     for (index = 0; index < input->level->structure1f_entry_count; ++index) {
         const Nexus_V1_DgnStructure1FEntry *entry =
             &input->level->structure1f_entries[index];
-        if (owned_entry_in_view(out_receipt, input->level, entry)) {
+        if ((requested_index < 0 || index == requested_index) &&
+            owned_entry_in_view(out_receipt, input->level, entry)) {
             selected = entry;
             out_receipt->selected_structure1f_entry_index = index;
             break;
@@ -370,7 +371,7 @@ int nexus_v1_dgn_scene_runtime_plan_build(
     const Nexus_V1_DgnSceneRuntimePlanInput *input,
     Nexus_V1_DgnSceneRuntimePlanReceipt *out_receipt)
 {
-    return build_scene_plan(input, NULL, NULL, out_receipt, NULL);
+    return build_scene_plan(input, NULL, NULL, -1, out_receipt, NULL);
 }
 
 int nexus_v1_dgn_scene_runtime_plan_project(
@@ -382,7 +383,26 @@ int nexus_v1_dgn_scene_runtime_plan_project(
         if (out_receipt) reset_receipt(out_receipt, NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_BLOCKED_INPUT);
         return 0;
     }
-    return build_scene_plan(input, matrix, bounds, out_receipt, out_projection);
+    return build_scene_plan(input, matrix, bounds, -1, out_receipt, out_projection);
+}
+
+int nexus_v1_dgn_scene_runtime_plan_project_candidate(
+    const Nexus_V1_DgnSceneRuntimePlanInput *input, int structure1f_index,
+    const int32_t matrix[12], const int32_t bounds[4],
+    Nexus_V1_DgnSceneRuntimePlanReceipt *out_receipt,
+    Nexus_V1_DgnSceneProjectionReceipt *out_projection)
+{
+    if (structure1f_index < 0 || !out_projection) {
+        if (out_receipt) reset_receipt(out_receipt, NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_BLOCKED_INPUT);
+        if (out_projection) {
+            memset(out_projection, 0, sizeof(*out_projection));
+            out_projection->face_index = -1;
+            out_projection->corner_status = -1;
+        }
+        return 0;
+    }
+    return build_scene_plan(input, matrix, bounds, structure1f_index,
+                            out_receipt, out_projection);
 }
 
 const char *nexus_v1_dgn_scene_runtime_plan_status_name(

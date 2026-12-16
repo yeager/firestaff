@@ -132,6 +132,15 @@ int nexus_v1_dgn_scene_runtime_plan_project(
     const int32_t bounds[4], Nexus_V1_DgnSceneRuntimePlanReceipt *out_receipt,
     Nexus_V1_DgnSceneProjectionReceipt *out_projection);
 
+/* Project a specific source-owned candidate. The caller must supply the
+ * instance matrix for that candidate. No visibility or draw permission is
+ * inferred from its position in the source table. */
+int nexus_v1_dgn_scene_runtime_plan_project_candidate(
+    const Nexus_V1_DgnSceneRuntimePlanInput *input, int structure1f_index,
+    const int32_t matrix[12], const int32_t bounds[4],
+    Nexus_V1_DgnSceneRuntimePlanReceipt *out_receipt,
+    Nexus_V1_DgnSceneProjectionReceipt *out_projection);
+
 const char *nexus_v1_dgn_scene_runtime_plan_status_name(
     Nexus_V1_DgnSceneRuntimePlanStatus status);
 

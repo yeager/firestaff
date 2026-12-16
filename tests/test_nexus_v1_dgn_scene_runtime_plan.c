@@ -275,6 +275,27 @@ static void test_lev01_owned_scene_plan(void)
                               c->z_rotation == source->structure1a_z_rotation,
                           "Candidates retain source identity and record order");
                 }
+                {
+                    /* Degenerate matrix exercises selection and projection
+                     * plumbing only. It is not a retail instance transform. */
+                    const int32_t matrix[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 65536};
+                    const int32_t bounds[4] = {-160, 160, -112, 112};
+                    Nexus_V1_DgnSceneRuntimePlanReceipt selected;
+                    Nexus_V1_DgnSceneProjectionReceipt projection;
+                    CHECK(nexus_v1_dgn_scene_runtime_plan_project_candidate(
+                              &input, list[count-1].structure1f_index, matrix,
+                              bounds, &selected, &projection) &&
+                              selected.selected_structure1f_entry_index ==
+                                  list[count-1].structure1f_index &&
+                              projection.face_index == list[count-1].face_ordinal &&
+                              !projection.draw_permitted,
+                          "Project the requested source-owned candidate");
+                    CHECK(!nexus_v1_dgn_scene_runtime_plan_project_candidate(
+                              &input, level.structure1f_entry_count, matrix,
+                              bounds, &selected, &projection) &&
+                              selected.status == NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_BLOCKED_STRUCTURE1F,
+                          "An unknown candidate cannot fall back to another entry");
+                }
                 free(list);
             }
         }
