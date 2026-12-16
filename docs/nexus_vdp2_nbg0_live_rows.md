@@ -6,6 +6,21 @@ without a live sample. It validates the frame's register profile before
 replaying enabled layers. This path remains outside production-renderer
 admission.
 
+## Bitmap address wrapping
+
+The MAPD decoder admits `CHCTLA=0x0013`, whose NBG0 bitmap size field
+selects 512×256 pixels. Both source coordinates wrap at the selected bitmap
+dimensions before the VRAM fetch, following Ymir's `VDP2FetchBitmapPixel`.
+The frame-891 regression probes the vertical boundary by shifting an authentic
+row's source coordinate by one bitmap height and checking that its indices and
+RGBA values remain unchanged. This coordinate probe does not establish a
+retail frame that crosses the boundary.
+
+For the boundary probe alone, supply the frame-891 VRAM, CRAM, register and
+render-state files through the existing `FIRESTAFF_NEXUS_YMIR_MAPD_NBG0_*`
+variables and set `FIRESTAFF_NEXUS_YMIR_MAPD_NBG0_WRAP_ONLY=1`. The complete
+layer comparison still requires `FIRESTAFF_NEXUS_YMIR_MAPD_NBG0_LAYERS`.
+
 ## Full-height authentic capture
 
 The current real-data regression uses an authentic Japanese retail cold boot

@@ -554,6 +554,7 @@ static int run_external_ymir_mapd_nbg0_pass(void)
     const char *registers_path = getenv("FIRESTAFF_NEXUS_YMIR_MAPD_NBG0_REGS");
     const char *render_state_path = getenv("FIRESTAFF_NEXUS_YMIR_MAPD_NBG0_RENDER_STATE");
     const char *layers_path = getenv("FIRESTAFF_NEXUS_YMIR_MAPD_NBG0_LAYERS");
+    const char *wrap_only = getenv("FIRESTAFF_NEXUS_YMIR_MAPD_NBG0_WRAP_ONLY");
     const char *output_path = getenv("FIRESTAFF_NEXUS_YMIR_MAPD_NBG0_OUT");
     uint8_t *vram = NULL, *cram = NULL, *registers = NULL;
     uint8_t *render_state = NULL, *layers = NULL;
@@ -574,9 +575,11 @@ static int run_external_ymir_mapd_nbg0_pass(void)
     cram = read_exact_bytes(cram_path, NEXUS_V1_SATURN_VDP2_CRAM_BYTES);
     registers = read_exact_bytes(registers_path, 512U);
     render_state = read_all_bytes(render_state_path, &render_state_size);
-    layers = read_all_bytes(layers_path, &layers_size);
+    if (layers_path) layers = read_all_bytes(layers_path, &layers_size);
     plane = (Nexus_V1_Vdp2CapturePlane *)malloc(sizeof(*plane));
-    if (!vram || !cram || !registers || !render_state || !layers || !plane)
+    if ((!layers_path && (!wrap_only || strcmp(wrap_only, "1") != 0)) ||
+        !vram || !cram || !registers || !render_state ||
+        (layers_path && !layers) || !plane)
         goto cleanup;
     failure = "authenticated input hashes";
     if (!bytes_have_sha256(vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,
@@ -587,11 +590,11 @@ static int run_external_ymir_mapd_nbg0_pass(void)
             "774fa7f2e815b14770b83feb83e8c15406041a931e65ed465b1062944a811dd1") ||
         !bytes_have_sha256(render_state, render_state_size,
             "2dd3b31b0d0ab7bbf6df8e392094063e1ef97b2cbadccd2a575d3b69050de878") ||
-        !bytes_have_sha256(layers, layers_size,
-            "086d660dce00d0df4f38a33fe1591043676d0e72482cd0e867540d215a494526"))
+        (layers && !bytes_have_sha256(layers, layers_size,
+            "086d660dce00d0df4f38a33fe1591043676d0e72482cd0e867540d215a494526")))
         goto cleanup;
     failure = "Ymir row-state parse";
-    if (layers_size < 8U || memcmp(layers, "YMLYR001", 8U) != 0 ||
+    if ((layers && (layers_size < 8U || memcmp(layers, "YMLYR001", 8U) != 0)) ||
         !read_mapd_nbg0_scroll_rows(render_state_path, row_state))
         goto cleanup;
     failure = "capture-only NBG0 decoder";
@@ -606,6 +609,34 @@ static int run_external_ymir_mapd_nbg0_pass(void)
         receipt.bitmap_vram_offset != 0 || receipt.written_pixels != 20302 ||
         receipt.transparent_pixels != 51378)
         goto cleanup;
+
+    /* Probe the 256-line bitmap wrap using the authentic row's pixel data.
+     * Moving the sampled coordinate by one bitmap height must preserve it. */
+    {
+        uint8_t expected_indices[NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH];
+        uint32_t expected_rgba[NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH];
+        memcpy(expected_indices, plane->index_buffer, sizeof(expected_indices));
+        memcpy(expected_rgba, plane->rgba_buffer, sizeof(expected_rgba));
+        saved_row = row_state[0];
+        if (row_state[0].fractional_scroll_y_11_8 > 0x2ffff)
+            goto cleanup;
+        row_state[0].fractional_scroll_y_11_8 += 0x10000;
+        if (!nexus_v1_vdp2_capture_decode_ymir_mapd_nbg0_bitmap_plane(
+                plane, vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,
+                cram, NEXUS_V1_SATURN_VDP2_CRAM_BYTES,
+                registers, 512U, NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG,
+                row_state, NEXUS_V1_VDP2_NBG2_CAPTURE_HEIGHT, 1, &receipt) ||
+            memcmp(expected_indices, plane->index_buffer, sizeof(expected_indices)) ||
+            memcmp(expected_rgba, plane->rgba_buffer, sizeof(expected_rgba)))
+            goto cleanup;
+        row_state[0] = saved_row;
+        if (!nexus_v1_vdp2_capture_decode_ymir_mapd_nbg0_bitmap_plane(
+                plane, vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES,
+                cram, NEXUS_V1_SATURN_VDP2_CRAM_BYTES,
+                registers, 512U, NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG,
+                row_state, NEXUS_V1_VDP2_NBG2_CAPTURE_HEIGHT, 1, &receipt))
+            goto cleanup;
+    }
 
     /* The real Ymir row trace stays within the VDP2 18-bit scroll and
      * 10-bit increment fields. A one-field-corrupted capture row must fail
@@ -628,6 +659,11 @@ static int run_external_ymir_mapd_nbg0_pass(void)
         goto cleanup;
     row_state[0] = saved_row;
 
+    if (!layers) {
+        printf("PASS: authentic MAPD NBG0 bitmap wrap probe; layer comparison not requested\n");
+        ok = 1;
+        goto cleanup;
+    }
     failure = "Ymir candidate-layer comparison";
     offset = 8U;
     while (offset + 28U <= layers_size) {

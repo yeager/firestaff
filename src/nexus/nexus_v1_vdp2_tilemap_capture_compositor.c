@@ -854,7 +854,9 @@ int nexus_v1_vdp2_capture_decode_ymir_mapd_nbg0_bitmap_plane(
         int64_t source_y_fixed =
             (int64_t)row_state[y].fractional_scroll_y_11_8 +
             row_state[y].scroll_v_11_8;
-        unsigned int source_y = (unsigned int)ymir_floor_11_8(source_y_fixed) & 511U;
+        /* CHCTLA=0x0013 selects a 512x256 bitmap. Ymir's
+         * VDP2FetchBitmapPixel masks by bitmapSizeV - 1 before fetching. */
+        unsigned int source_y = (unsigned int)ymir_floor_11_8(source_y_fixed) & 255U;
         for (x = 0U; x < NEXUS_V1_VDP2_NBG2_CAPTURE_WIDTH; ++x) {
             int64_t source_x_fixed =
                 (int64_t)row_state[y].fractional_scroll_x_11_8 +
