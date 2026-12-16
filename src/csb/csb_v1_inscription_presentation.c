@@ -715,6 +715,8 @@ int csb_v1_media720_f0345_food_water_layout(
     if (result.panel_x < 0 || result.panel_y < 0 ||
         result.panel_x + 144 > 224 || result.panel_y + 73 > 136) return 0;
     for (i = 0; i < 3; ++i) {
+        /* F0345 does not request C032 when PoisonEventCount is zero. */
+        if (i == 2 && label_width[i] == 0 && label_height[i] == 0) continue;
         if (label_width[i] <= 0 || label_height[i] <= 0 ||
             !layout_record(layout, size, be, (uint16_t)(500 + i), &zone) ||
             zone.type != 8u || zone.parent != 101u) return 0;

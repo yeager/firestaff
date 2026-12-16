@@ -10834,7 +10834,7 @@ static void m11_draw_csb_fmtowns_food_water_panel(
     const CSB_V1_Champion *champ;
     const M11_AssetSlot *panel, *labels[3] = {NULL, NULL, NULL};
     CSB_V1_F31FoodWaterLayout layout;
-    int widths[3], heights[3], owner, vx, vy, shadow, count, i;
+    int widths[3] = {0}, heights[3] = {0}, owner, vx, vy, shadow, count, i;
 
     if (!state || !framebuffer || !state->inventoryPanelActive ||
         !state->v1FoodWaterPanelActive || state->candidateMirrorPanelActive)
@@ -10852,9 +10852,8 @@ static void m11_draw_csb_fmtowns_food_water_panel(
     if (!panel || !panel->loaded || !panel->pixels ||
         panel->width != 144u || panel->height != 73u) return;
     count = champ->PoisonEventCount ? 3 : 2;
-    /* Resolve all three label anchors using the native edition's dimensions.
-     * C032 is only fetched and drawn when the source count is nonzero. */
-    for (i = 0; i < 3; ++i) {
+    /* F0345 only fetches C032 when the source poison count is nonzero. */
+    for (i = 0; i < count; ++i) {
         if (!m11_csb_install_runtime_source_graphic(state, (unsigned int)(30 + i)))
             return;
         labels[i] = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader,

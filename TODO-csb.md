@@ -2871,9 +2871,10 @@ Atari F0342 coverage now includes waterskin charge and compass direction.
 FM Towns C019 is independent of the description text. Japanese object text
 still needs a verified font source.
 
-Amiga language selection now switches the authenticated dungeon. Localized
-M564/C699/C700 graphics and UI text remain to be bound and checked against the
-original programs. F31J saved-campaign coverage does not establish a natural
-nonempty chest route.
+Amiga language selection now switches the authenticated dungeon and binds the
+localized M564/C699/C700 tables. Remaining UI consumers need source checks.
+F31J saved-campaign coverage does not establish a natural nonempty chest route.
 
 - Verify F31 Japanese skills/statistics text and recent skill upgrade colors against native output.
+
+- Verify all Amiga consumers of the selected C700 text, including localized statistics and spell names.

@@ -2,6 +2,8 @@
 
 ## CSB
 
+- Load native Amiga text tables for the selected language and avoid requiring the FM Towns poison label for unpoisoned champions.
+
 - Restore the F31 English skills/statistics panel and Atari champion-bone names.
 
 - Correct Atari teleporter field drawing and fluxcage random draw order.

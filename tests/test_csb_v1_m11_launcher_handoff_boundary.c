@@ -8092,6 +8092,96 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
  * program family are different source owners. Its native M11 route must
  * expose TITL.DAT, never a PC3.4 TITLE.C/ENTRANCE.C replacement.  ReDMCSB
  * APPA.C:51-68, ANIM.C F1205 and COMPILE.H:246-269. */
+/* Original GRAPHICS.DAT, MEMORY.C G2004 / LANGUAGE.C F0757.
+ * The two multilingual Amiga editions share these decoded text rows. */
+static void expect_amiga_language_graphics(const CSB_V1_BootProfile *profile,
+                                           unsigned int language)
+{
+    static const char *const compass[] = {"COMPASS", "BOUSSOLE", "KOMPASS"};
+    static const char *const torch[] = {"TORCH", "TORCHE", "FACKEL"};
+    static const char *const block[] = {"BLOCK", "FENDRE", "BLOCKIEREN"};
+    static const char *const health[] = {"HEALTH", "SANTE", "GESUND"};
+    static const char *const stamina[] = {"STAMINA", "VIGUEUR", "KRAFT"};
+    const CSB_V1_RuntimeProfile *runtime = profile ? &profile->runtime : NULL;
+    int valid = runtime && language < 3u && runtime->object_name_table_valid &&
+                runtime->action_name_table_valid;
+    if (valid) {
+        valid = strcmp(runtime->object_names[0], compass[language]) == 0 &&
+                strcmp(runtime->object_names[4], torch[language]) == 0 &&
+                strcmp(csb_v1_runtime_action_name_c699(runtime, 1u),
+                       block[language]) == 0 &&
+                strcmp(csb_v1_runtime_language_text_c700(runtime, 48u),
+                       health[language]) == 0 &&
+                strcmp(csb_v1_runtime_language_text_c700(runtime, 49u),
+                       stamina[language]) == 0 &&
+                strcmp(csb_v1_runtime_language_text_c700(runtime, 50u),
+                       "MANA") == 0 &&
+                csb_v1_runtime_language_text_c700(runtime, 256u)[0] == '\0';
+    }
+    expect_true(valid, "Amiga selects original M564, C699 and C700 for APPB language");
+    if (valid) {
+        CSB_V1_RuntimeProfile *scratch = calloc(1u, sizeof(*scratch));
+        const unsigned int expected =
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI ? 136u : 135u;
+        int valid_bounds = scratch && runtime->language_text_count == expected;
+        if (valid_bounds) {
+            size_t end = (size_t)runtime->language_text_offsets[expected - 1u] +
+                strlen(csb_v1_runtime_language_text_c700(runtime, expected - 1u)) + 1u;
+            const uint8_t empty[] = {0u};
+            scratch->variant_id = runtime->variant_id;
+            valid_bounds = end <= sizeof(runtime->language_text_bytes) &&
+                !csb_v1_runtime_load_language_texts_c700(scratch, empty, sizeof(empty)) &&
+                !csb_v1_runtime_load_language_texts_c700(scratch,
+                    (const uint8_t *)runtime->language_text_bytes,
+                    runtime->language_text_offsets[expected - 1u]) &&
+                !csb_v1_runtime_load_language_texts_c700(scratch,
+                    (const uint8_t *)runtime->language_text_bytes, end - 1u) &&
+                csb_v1_runtime_load_language_texts_c700(scratch,
+                    (const uint8_t *)runtime->language_text_bytes, end) &&
+                scratch->language_text_count == expected &&
+                csb_v1_runtime_language_text_c700(scratch, 51u)[0] == '\0' &&
+                csb_v1_runtime_language_text_c700(scratch, 52u)[0] != '\0';
+        }
+        free(scratch);
+        expect_true(valid_bounds, "Amiga C700 rejects truncated streams and retains empty rows");
+    }
+}
+
+/* Reject only the French C700 record in a private copy. The English
+ * original remains valid, so the failed APPB handoff must restore it. */
+static void check_amiga_language_graphics_rollback(CSB_V1_BootProfile *profile)
+{
+    uint8_t *copy, *original;
+    size_t size;
+    char dungeon_md5[sizeof(profile->dungeon_md5)];
+    if (!profile || profile->amiga_language_index != 0u ||
+        !(original = profile->media_graphics_bytes) ||
+        (size = profile->media_graphics_size) < 4u + 2u * 738u ||
+        size > 32u * 1024u * 1024u) {
+        expect_true(0, "Amiga rollback test has the selected original graphics");
+        return;
+    }
+    copy = (uint8_t *)malloc(size);
+    if (!copy) { expect_true(0, "Amiga rollback test allocates a private copy"); return; }
+    memcpy(copy, original, size);
+    memcpy(dungeon_md5, profile->dungeon_md5, sizeof(dungeon_md5));
+    /* MEMORY.C G2004 French C700 is record 737. Zero its compressed
+     * length without modifying any original data or the English record. */
+    copy[4u + 2u * 737u] = copy[5u + 2u * 737u] = 0u;
+    profile->media_graphics_bytes = copy;
+    {
+        int bound = csb_v1_boot_bind_amiga_startup_language(profile, 1u);
+        expect_true(!bound && profile->amiga_language_index == 0u &&
+                    profile->runtime.dungeon_handle &&
+                    strcmp(profile->dungeon_md5, dungeon_md5) == 0 &&
+                    strcmp(csb_v1_runtime_language_text_c700(&profile->runtime, 48u),
+                           "HEALTH") == 0,
+                    "Invalid French C700 restores the English Amiga world and text");
+    }
+    profile->media_graphics_bytes = original;
+    free(copy);
+}
+
 static void run_real_amiga31_selected_package_handoff_if_available(void) {
     const char *data_dir = getenv("FIRESTAFF_CSB_AMIGA_DATA_DIR");
     if (!data_dir || !data_dir[0]) {
@@ -8222,6 +8312,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
         };
         unsigned int language;
         CSB_V1_BootProfile *mutable_profile = (CSB_V1_BootProfile *)profile;
+        check_amiga_language_graphics_rollback(mutable_profile);
         for (language = 1u; language <= 2u; ++language) {
             int bound = csb_v1_boot_bind_amiga_startup_language(
                 mutable_profile, (uint8_t)language);
@@ -8233,6 +8324,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
                         strcmp(mutable_profile->dungeon_md5,
                                language_hashes[language - 1u]) == 0,
                         "A31M APPB binds authenticated native language dungeon");
+            if (bound) expect_amiga_language_graphics(mutable_profile, language);
         }
     }
     expect_true(M11_GameView_HandlePointerButtonRelease(
@@ -8248,6 +8340,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
                 profile->amiga_language_index == 0u &&
                 profile->runtime.state == CSB_STATE_GAME,
                 "A31M English APPB press hands off through KAOS.FTL to C03_GAME");
+    expect_amiga_language_graphics(profile, 0u);
     profile = (const CSB_V1_BootProfile *)view.csbBootProfile;
     expect_true(profile != NULL &&
                     profile->runtime.object_name_table_valid &&
@@ -8504,6 +8597,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
                         strcmp(mutable_profile->dungeon_md5,
                                language_hashes[language - 1u]) == 0,
                         "A35M APPB binds authenticated native language dungeon");
+            if (bound) expect_amiga_language_graphics(mutable_profile, language);
         }
     }
     expect_true(M11_GameView_HandlePointerButtonRelease(
@@ -8519,6 +8613,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
                 profile->amiga_language_index == 0u &&
                 profile->runtime.state == CSB_STATE_GAME,
                 "A35M English APPB press hands off through KAOS.FTL to C03_GAME");
+    expect_amiga_language_graphics(profile, 0u);
     {
         CSB_V1_AmigaGraphicsItem item;
         uint16_t type = 0u, parent = 0u;

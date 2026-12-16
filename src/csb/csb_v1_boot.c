@@ -1177,6 +1177,47 @@ int csb_v1_graphics_decode_raw_entry_pc34(const uint8_t *file_bytes,
     return 0;
 }
 
+/* MEMORY.C G2004/F0608 selects these three rows with G2000 before
+ * F0031, F0620 and F0757 load their graphics. The media owner must be the
+ * selected game disk, never a neighbouring archive or a PC34 table. */
+static int csb_v1_boot_amiga_localized_graphic(
+    const CSB_V1_BootProfile *profile, unsigned int row,
+    uint8_t *decoded, size_t capacity, size_t *decoded_size)
+{
+    static const unsigned int indices[3][3] = {
+        {694u, 735u, 745u}, {699u, 736u, 746u}, {700u, 737u, 747u}
+    };
+    const uint8_t *graphics;
+    uint8_t *owned = NULL;
+    size_t size;
+    int result;
+    if (!profile || row >= 3u || profile->amiga_language_index >= 3u ||
+        (profile->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
+         profile->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI)) return 0;
+    graphics = profile->media_graphics_bytes;
+    size = profile->media_graphics_size;
+    if (!graphics || !size) {
+        if (!asset_read_path_alloc(profile->graphics_path, &owned, &size) ||
+            !owned || !size) { free(owned); return 0; }
+        graphics = owned;
+    }
+    result = csb_v1_graphics_decode_raw_entry_pc34(
+        graphics, size, indices[row][profile->amiga_language_index],
+        decoded, capacity, decoded_size) == 0;
+    free(owned);
+    return result;
+}
+
+static int csb_v1_boot_load_amiga_language_texts(CSB_V1_BootProfile *profile)
+{
+    uint8_t decoded[4096];
+    size_t size = 0u;
+    return csb_v1_boot_amiga_localized_graphic(profile, 2u, decoded,
+               sizeof(decoded), &size) &&
+           csb_v1_runtime_load_language_texts_c700(&profile->runtime,
+                                                   decoded, size);
+}
+
 static int csb_v1_boot_load_object_names_m564(CSB_V1_BootProfile *profile)
 {
     uint8_t *file_bytes = NULL;
@@ -1187,6 +1228,14 @@ static int csb_v1_boot_load_object_names_m564(CSB_V1_BootProfile *profile)
 
     if (!profile || profile->graphics_path[0] == '\0') {
         return 0;
+    }
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
+        uint8_t names[4096];
+        size_t size = 0u;
+        return csb_v1_boot_amiga_localized_graphic(profile, 0u, names,
+                   sizeof(names), &size) &&
+               csb_v1_runtime_load_object_names_m564(&profile->runtime, names, size);
     }
     if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
         profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
@@ -1406,6 +1455,14 @@ static int csb_v1_boot_load_action_names_c699(CSB_V1_BootProfile *profile)
 
     if (!profile || !profile->graphics_verified || !profile->graphics_path[0]) {
         return 0;
+    }
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
+        uint8_t names[1024];
+        size_t size = 0u;
+        return csb_v1_boot_amiga_localized_graphic(profile, 1u, names,
+                   sizeof(names), &size) &&
+               csb_v1_runtime_load_action_names_c699(&profile->runtime, names, size);
     }
     if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
         profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN)
@@ -10209,8 +10266,24 @@ int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile)
         (void)csb_v1_runtime_set_party_state(&profile->runtime,
                                              &profile->imported_party);
     }
-    (void)csb_v1_boot_load_object_names_m564(profile);
-    (void)csb_v1_boot_load_action_names_c699(profile);
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
+        /* A selected APPB language must own all three native text tables.
+         * Fail before publishing a mixed-language runtime; the language
+         * binding caller restores the previous world on failure. */
+        if (!csb_v1_boot_load_object_names_m564(profile) ||
+            !csb_v1_boot_load_action_names_c699(profile) ||
+            !csb_v1_boot_load_amiga_language_texts(profile)) {
+            csb_v1_runtime_cleanup(&profile->runtime);
+            profile->state = CSB_V1_BOOT_STATE_ASSETS_READY;
+            csb_v1_engine_version_display_set_csb(0);
+            profile->engine_version_displayed = 0;
+            return -1;
+        }
+    } else {
+        (void)csb_v1_boot_load_object_names_m564(profile);
+        (void)csb_v1_boot_load_action_names_c699(profile);
+    }
     memset(&profile->atari_magic_spell_table, 0,
            sizeof(profile->atari_magic_spell_table));
     memset(&profile->amiga_magic_rune_cost_table, 0,
@@ -10352,6 +10425,7 @@ int csb_v1_boot_bind_amiga_startup_language(CSB_V1_BootProfile *profile,
     char old_md5[sizeof(profile->dungeon_md5)];
     uint8_t *bytes = NULL, *old_bytes;
     size_t size = 0u, old_size;
+    uint8_t old_language;
 
     if (!profile || language_index > 2u ||
         (profile->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
@@ -10376,6 +10450,10 @@ int csb_v1_boot_bind_amiga_startup_language(CSB_V1_BootProfile *profile,
                      hash);
     profile->media_dungeon_bytes = bytes;
     profile->media_dungeon_size = size;
+    /* F0608 resolves graphics during boot, so publish the selection before
+     * reinitializing and restore it together with the old world on failure. */
+    old_language = profile->amiga_language_index;
+    profile->amiga_language_index = language_index;
     if (csb_v1_boot_enter_game(profile) != 0) {
         /* No selected world was published. Restore the original startup
          * owner so the selector remains usable after a failed rebind. */
@@ -10384,12 +10462,12 @@ int csb_v1_boot_bind_amiga_startup_language(CSB_V1_BootProfile *profile,
         memcpy(profile->dungeon_md5, old_md5, sizeof(old_md5));
         profile->media_dungeon_bytes = old_bytes;
         profile->media_dungeon_size = old_size;
+        profile->amiga_language_index = old_language;
         free(bytes);
         (void)csb_v1_boot_enter_game(profile);
         return 0;
     }
     free(old_bytes);
-    profile->amiga_language_index = language_index;
     return 1;
 }
 

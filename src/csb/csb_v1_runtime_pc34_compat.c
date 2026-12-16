@@ -23556,6 +23556,46 @@ int csb_v1_runtime_load_object_names_m564_f31j(
     return 1;
 }
 
+int csb_v1_runtime_load_language_texts_c700(
+    CSB_V1_RuntimeProfile *profile, const uint8_t *bytes, size_t byte_count)
+{
+    size_t i;
+    unsigned int count = 0u, expected = 0u;
+    if (!profile) return 0;
+    profile->language_text_count = 0u;
+    if (!bytes || byte_count == 0u ||
+        byte_count > sizeof(profile->language_text_bytes) ||
+        bytes[byte_count - 1u] != 0u) return 0;
+    /* LANGUAGE.C F0757 counts every NUL, including the empty strings
+     * used for unused champion-name slots. The authenticated MEDIA736
+     * A31M/A33M and A35M graphics banks have 135 and 136 rows respectively.
+     * Reject a truncated stream even if it ends on a NUL boundary. */
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI) expected = 135u;
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) expected = 136u;
+    for (i = 0u; i < byte_count; ++i) {
+        if (i == 0u || bytes[i - 1u] == 0u) {
+            if (count >= sizeof(profile->language_text_offsets) /
+                         sizeof(profile->language_text_offsets[0])) return 0;
+            /* Rows 51..75 include intentional empty name slots. All rows
+             * outside that interval are populated in these source banks. */
+            if (expected && (count < 51u || count > 75u) && bytes[i] == 0u)
+                return 0;
+            profile->language_text_offsets[count++] = (uint16_t)i;
+        }
+    }
+    if (expected && count != expected) return 0;
+    memcpy(profile->language_text_bytes, bytes, byte_count);
+    profile->language_text_count = count;
+    return 1;
+}
+
+const char *csb_v1_runtime_language_text_c700(
+    const CSB_V1_RuntimeProfile *profile, unsigned int index)
+{
+    if (!profile || index >= profile->language_text_count) return "";
+    return profile->language_text_bytes + profile->language_text_offsets[index];
+}
+
 int csb_v1_runtime_load_action_names_c699(
     CSB_V1_RuntimeProfile *profile,
     const uint8_t *bytes,

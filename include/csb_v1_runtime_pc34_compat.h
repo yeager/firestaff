@@ -853,6 +853,10 @@ typedef struct {
     int f0388_clear_acting_pending;
     /* DUNGEON.C F0165 static last-map cursor, scoped to this runtime. */
     uint8_t f0165_last_discarded_junk_map;
+    /* F0757 owns the C700 text stream and its NUL-delimited index. */
+    unsigned int            language_text_count;
+    uint16_t                language_text_offsets[256];
+    char                    language_text_bytes[4096];
 } CSB_V1_RuntimeProfile;
 
 /* ReDMCSB TEXT.C F0046: supported Atari ST, Amiga A31/A35, and FM Towns
@@ -3199,6 +3203,13 @@ int csb_v1_runtime_load_object_names_m564_f31j(
     CSB_V1_RuntimeProfile *profile,
     const uint8_t *bytes,
     size_t byte_count);
+
+/* ReDMCSB LANGUAGE.C F0757/F0758 index the selected C700 stream.
+ * Invalid or incomplete streams never publish a partially loaded table. */
+int csb_v1_runtime_load_language_texts_c700(
+    CSB_V1_RuntimeProfile *profile, const uint8_t *bytes, size_t byte_count);
+const char *csb_v1_runtime_language_text_c700(
+    const CSB_V1_RuntimeProfile *profile, unsigned int index);
 
 /* ReDMCSB MENU.C F0620 loads PC3.4 C699_GRAPHIC_ACTION_NAMES into the
  * G0490 action-name owner. The supplied stream must contain exactly 44

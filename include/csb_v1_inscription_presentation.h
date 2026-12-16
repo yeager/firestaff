@@ -101,6 +101,7 @@ typedef struct CSB_V1_F31FoodWaterLayout {
     int bar_x[2], bar_y[2], bar_width, bar_height;
 } CSB_V1_F31FoodWaterLayout;
 
+/* A zero width and height for label 2 means C032 is not requested. */
 int csb_v1_media720_f0345_food_water_layout(
     const uint8_t *layout, size_t size, int big_endian,
     const int label_width[3], const int label_height[3],

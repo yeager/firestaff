@@ -6092,6 +6092,29 @@ int main(void)
                 unsigned int old_count = champion->PoisonEventCount;
                 const M11_AssetSlot *poison;
                 int vx, vy;
+                {
+                    unsigned char panel_pixels[144 * 73];
+                    uint64_t bound = view.csbRuntimeSourceGraphicsBound[0];
+                    uint64_t rejected = view.csbRuntimeSourceGraphicsRejected[0];
+                    champion->PoisonEventCount = 0u;
+                    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+                    f31_draw_source_frame(&view, framebuffer, 320, 200);
+                    for (int row = 0; row < 73; ++row)
+                        memcpy(panel_pixels + row * 144,
+                               framebuffer + (vy + 52 + row) * 320 + vx + 80, 144);
+                    view.csbRuntimeSourceGraphicsBound[0] &= ~(UINT64_C(1) << 32);
+                    view.csbRuntimeSourceGraphicsRejected[0] |= UINT64_C(1) << 32;
+                    f31_draw_source_frame(&view, framebuffer, 320, 200);
+                    matched = 0;
+                    for (int row = 0; row < 73; ++row)
+                        matched += memcmp(panel_pixels + row * 144,
+                            framebuffer + (vy + 52 + row) * 320 + vx + 80, 144) == 0;
+                    CHECK(matched == 73,
+                          "F31 unpoisoned food panel does not require C032");
+                    view.csbRuntimeSourceGraphicsBound[0] = bound;
+                    view.csbRuntimeSourceGraphicsRejected[0] = rejected;
+                    matched = 0;
+                }
                 champion->PoisonEventCount = 1u;
                 f31_draw_source_frame(&view, framebuffer, 320, 200);
                 poison = M11_AssetLoader_Load(&view.assetLoader, 32u);
