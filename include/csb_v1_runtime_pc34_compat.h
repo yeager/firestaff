@@ -1343,6 +1343,13 @@ int csb_v1_runtime_request_source_sound(
  * Source: ReDMCSB LOADSAVE.C F0435 lines 1940-1944 initializes the party
  * map globals during new-game load; CLIKCHAM.C F0368 lines 38-73 mutates
  * G0411_i_LeaderIndex after champion-status-box selection. */
+/* Restore native PARTY_INFO scents only at a save-load boundary. */
+void csb_v1_runtime_restore_native_party_scents(
+    CSB_V1_RuntimeProfile *profile, const CSB_V1_PartyState *party);
+
+void csb_v1_runtime_export_native_party_scents(
+    const CSB_V1_RuntimeProfile *profile, CSB_V1_PartyState *party);
+
 int csb_v1_runtime_set_party_state(CSB_V1_RuntimeProfile *profile,
                                    const CSB_V1_PartyState *party);
 int csb_v1_runtime_get_party_state(const CSB_V1_RuntimeProfile *profile,
@@ -2959,6 +2966,31 @@ int csb_v1_runtime_cast_light_pc34(
     uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
     uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out);
 
+/* F0412 C80-C83. Result 3 means the action hand lacks MAGICMAP;
+ * paid symbols remain. Results 1 and 2 clear the symbols. */
+int csb_v1_runtime_cast_magic_map_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out);
+
+/* F0407 C038 / F0404 / F0405, using native light, timeline and
+ * the action-hand object's charge word. */
+int csb_v1_runtime_action_light_f0407_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index);
+
+/* F0403/F0407 action shields. Returns 1 when handled, with success
+ * separately indicating the full-mana cast. Low mana still creates an
+ * event; zero mana does not. */
+int csb_v1_runtime_action_shield_f0403_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    int spell_shield, int *out_success);
+
+/* F0412 Fire Shield (C78), with an independent native defense word. */
+int csb_v1_runtime_cast_fire_shield_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out);
+
 /* F0412 Party Shield (C74), using the authenticated G0487 record. */
 int csb_v1_runtime_cast_party_shield_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index,
@@ -2989,6 +3021,12 @@ int csb_v1_runtime_cast_fireball_pc34(
 
 /* F0412 Lightning Bolt shares the native projectile transaction with Fireball. */
 int csb_v1_runtime_cast_lightning_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_FireballCastReceiptPc34 *out);
+
+/* F0412 Weaken Nonmaterial uses the C003 projectile transaction. */
+int csb_v1_runtime_cast_weaken_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index,
     uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
     uint16_t attributes, CSB_V1_FireballCastReceiptPc34 *out);

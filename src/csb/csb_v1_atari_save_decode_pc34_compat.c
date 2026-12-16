@@ -515,10 +515,27 @@ int csb_v1_atari_save_decode_party_pc34_compat(
         characters + 4u * info.character_record_bytes);
     out_party->ShieldDefense = (int16_t)read_be16(
         characters + 4u * info.character_record_bytes + 4u);
+    out_party->FireShieldDefense = (int16_t)read_be16(
+        characters + 4u * info.character_record_bytes + 6u);
+    out_party->SpellShieldDefense = (int16_t)read_be16(
+        characters + 4u * info.character_record_bytes + 8u);
     out_party->Event73CountThievesEye =
         characters[4u * info.character_record_bytes + 2u];
     out_party->Event71CountInvisibility =
         characters[4u * info.character_record_bytes + 86u];
+    {
+        const uint8_t *tail = characters + 4u * info.character_record_bytes;
+        out_party->ScentStateValid = 1u;
+        out_party->Event79CountFootprints = tail[3u];
+        out_party->ScentCount = tail[10u];
+        out_party->FreezeLifeTicks = tail[11u];
+        out_party->FirstScentIndex = tail[12u];
+        out_party->LastScentIndex = tail[13u];
+        for (i = 0; i < 24; ++i) {
+            out_party->ScentWords[i] = read_be16(tail + 14u + i * 2u);
+            out_party->ScentStrengths[i] = tail[62u + i];
+        }
+    }
     for (i = 0; i < info.champion_count; ++i) {
         const uint8_t *source = characters +
             (size_t)i * info.character_record_bytes;
@@ -846,10 +863,26 @@ static int csb_v1_atari_save_patch_gameblock2_internal(
         }
         write_be16(characters + 4u * info.character_record_bytes + 4u,
                    (uint16_t)party->ShieldDefense);
+        write_be16(characters + 4u * info.character_record_bytes + 6u,
+                   (uint16_t)party->FireShieldDefense);
+        write_be16(characters + 4u * info.character_record_bytes + 8u,
+                   (uint16_t)party->SpellShieldDefense);
         characters[4u * info.character_record_bytes + 2u] =
             party->Event73CountThievesEye;
         characters[4u * info.character_record_bytes + 86u] =
             party->Event71CountInvisibility;
+        if (party->ScentStateValid) {
+            uint8_t *tail = characters + 4u * info.character_record_bytes;
+            tail[3u] = party->Event79CountFootprints;
+            tail[10u] = party->ScentCount;
+            tail[11u] = party->FreezeLifeTicks;
+            tail[12u] = party->FirstScentIndex;
+            tail[13u] = party->LastScentIndex;
+            for (i = 0u; i < 24u; ++i) {
+                write_be16(tail + 14u + i * 2u, party->ScentWords[i]);
+                tail[62u + i] = party->ScentStrengths[i];
+            }
+        }
         for (i = 0u; i < info.character_data_bytes / 2u; ++i) {
             character_words[i] = read_be16(characters + i * 2u);
         }

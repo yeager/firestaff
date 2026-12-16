@@ -27782,6 +27782,10 @@ static int m11_apply_dm1_spell_failure_feedback_f0412(
             sourceTemplate =
                 "{champion} NEEDS AN EMPTY FLASK IN HAND FOR POTION.";
             break;
+        case SPELL_FAILURE_NEEDS_MAGIC_MAP:
+            sourceTemplate =
+                "{champion} NEEDS A MAGIC MAP IN ACTION HAND FOR THIS SPELL.";
+            break;
         default:
             break;
     }
@@ -27974,6 +27978,12 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
              csb_v1_runtime_cast_vision_pc34(&profile->runtime, caster,
                 source_spell.spell_id, source_spell.skill_required,
                 source_spell.skill_kind, source_spell.descriptor, &receipt) ||
+             csb_v1_runtime_cast_magic_map_pc34(&profile->runtime, caster,
+                source_spell.spell_id, source_spell.skill_required,
+                source_spell.skill_kind, source_spell.descriptor, &receipt) ||
+             csb_v1_runtime_cast_fire_shield_pc34(&profile->runtime, caster,
+                source_spell.spell_id, source_spell.skill_required,
+                source_spell.skill_kind, source_spell.descriptor, &receipt) ||
              csb_v1_runtime_cast_party_shield_pc34(&profile->runtime, caster,
                 source_spell.spell_id, source_spell.skill_required,
                 source_spell.skill_kind, source_spell.descriptor, &receipt) ||
@@ -27981,6 +27991,9 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
                 source_spell.spell_id, source_spell.skill_required,
                 source_spell.skill_kind, source_spell.descriptor, &receipt) ||
              ((csb_v1_runtime_cast_fireball_pc34(&profile->runtime, caster,
+                source_spell.spell_id, source_spell.skill_required,
+                source_spell.skill_kind, source_spell.descriptor, &fireball) ||
+               csb_v1_runtime_cast_weaken_pc34(&profile->runtime, caster,
                 source_spell.spell_id, source_spell.skill_required,
                 source_spell.skill_kind, source_spell.descriptor, &fireball) ||
                csb_v1_runtime_cast_lightning_pc34(&profile->runtime, caster,
@@ -28007,8 +28020,18 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
                 m11_format_champion_name(state->world.party.champions[caster].name,
                                          name, sizeof(name));
                 if (!m11_apply_dm1_spell_failure_feedback_f0412(state, caster,
-                        SPELL_FAILURE_NEEDS_FLASK_IN_HAND, 0, name))
-                    m11_set_status(state, "CAST", "CSB SPELL NEEDS FLASK");
+                        (source_spell.spell_id == UINT32_C(0x00687174) ||
+                         source_spell.spell_id == UINT32_C(0x00687173) ||
+                         source_spell.spell_id == UINT32_C(0x00687172) ||
+                         source_spell.spell_id == UINT32_C(0x006b6f75))
+                            ? SPELL_FAILURE_NEEDS_MAGIC_MAP : SPELL_FAILURE_NEEDS_FLASK_IN_HAND,
+                        0, name))
+                    m11_set_status(state, "CAST",
+                        (source_spell.spell_id == UINT32_C(0x00687174) ||
+                         source_spell.spell_id == UINT32_C(0x00687173) ||
+                         source_spell.spell_id == UINT32_C(0x00687172) ||
+                         source_spell.spell_id == UINT32_C(0x006b6f75))
+                            ? "CSB SPELL NEEDS MAGIC MAP" : "CSB SPELL NEEDS FLASK");
             } else if (receipt.result == 2 && caster >= 0 &&
                 caster < state->world.party.championCount &&
                 caster < CHAMPION_MAX_PARTY) {
@@ -28021,14 +28044,20 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
                     m11_set_status(state, "CAST", "CSB SPELL NEEDS PRACTICE");
             } else {
                 m11_set_status(state, "CAST",
+                    (source_spell.spell_id == UINT32_C(0x00687174) ||
+                     source_spell.spell_id == UINT32_C(0x00687173) ||
+                     source_spell.spell_id == UINT32_C(0x00687172) ||
+                     source_spell.spell_id == UINT32_C(0x006b6f75)) ? "CSB MAGIC MAP CAST" :
                     potion_cast ? "CSB POTION CAST" :
                     source_spell.spell_id == UINT32_C(0x00686d76) ? "CSB THIEVES EYE CAST" :
                     source_spell.spell_id == UINT32_C(0x00686d77) ? "CSB INVISIBILITY CAST" :
                     source_spell.spell_id == UINT32_C(0x00667073) ? "CSB FOOTPRINTS CAST" :
+                    source_spell.spell_id == UINT32_C(0x006a6d00) ? "CSB WEAKEN CAST" :
                     source_spell.spell_id == UINT32_C(0x00686e76) ? "CSB LIGHTNING CAST" :
                     source_spell.spell_id == UINT32_C(0x00696f00) ? "CSB FIREBALL CAST" :
                     source_spell.spell_id == UINT32_C(0x00686f76) ? "CSB LIGHT CAST" :
                     source_spell.spell_id == UINT32_C(0x006a6f77) ? "CSB DARKNESS CAST" :
+                    source_spell.spell_id == UINT32_C(0x00697075) ? "CSB FIRE SHIELD CAST" :
                     source_spell.spell_id == UINT32_C(0x00666f00) ? "CSB SHIELD CAST" :
                     "CSB TORCH CAST");
             }
@@ -70989,6 +71018,17 @@ static int m11_apply_party_shield_f0403(M11_GameViewState* state,
     if (championIndex >= state->world.party.championCount) return 0;
     champion = &state->world.party.champions[championIndex];
     if (!champion->present) return 0;
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        int successful;
+        if (!profile || ticks != 280 || !useMana ||
+            !csb_v1_runtime_action_shield_f0403_pc34(
+                &profile->runtime, championIndex, spellShield, &successful)) return 0;
+        (void)m11_sync_csb_champion_progress(state, championIndex);
+        state->world.magic.fireShieldDefense = profile->runtime.party_state.FireShieldDefense;
+        state->world.magic.spellShieldDefense = profile->runtime.party_state.SpellShieldDefense;
+        return successful;
+    }
     if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
         int successful;
         if(!m11_native_f0224_profile_admit(state) || ticks<0 || ticks>65535 ||
@@ -73454,6 +73494,16 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
             if (!dm1_v1_action_light_plan_f0407_pc34(&lightPlan) ||
                 !lightPlan.valid) {
                 return 0;
+            }
+            if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+                CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+                if (!profile || !csb_v1_runtime_action_light_f0407_pc34(
+                        &profile->runtime, championIndex)) return 0;
+                state->world.magic.magicalLightAmount = profile->runtime.party_state.MagicalLightAmount;
+                state->dm1ViewportPresentedPaletteIndex = -1;
+                m11_log_event(state, M11_COLOR_LIGHT_GREEN, "T%u: %s CREATES MAGICAL LIGHT",
+                              (unsigned)state->world.gameTick, champName);
+                return 1;
             }
             if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
                 struct TickResult_Compat palette={0};

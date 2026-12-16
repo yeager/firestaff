@@ -246,10 +246,22 @@ typedef struct {
     int16_t         MagicalLightAmount;
     /* ReDMCSB PARTY_INFO.ShieldDefense, signed word at byte 4. */
     int16_t         ShieldDefense;
+    int16_t         FireShieldDefense; /* Native PARTY_INFO signed word at byte 6. */
+    int16_t         SpellShieldDefense; /* Native PARTY_INFO signed word at byte 8. */
     /* Native PARTY_INFO byte 2 and byte 86 respectively. */
+    /* Native PARTY_INFO scent state, packed as x:5, y:5, map:6.
+     * Valid distinguishes a decoded source from a newly initialized party. */
+    uint8_t         ScentStateValid;
+    uint8_t         Event79CountFootprints;
+    uint8_t         ScentCount;
+    uint8_t         FreezeLifeTicks;
+    uint8_t         FirstScentIndex;
+    uint8_t         LastScentIndex;
+    uint16_t        ScentWords[24];
+    uint8_t         ScentStrengths[24];
     uint8_t         Event73CountThievesEye;
     uint8_t         Event71CountInvisibility;
-    uint8_t         Reserved[56];             /* future expansion */
+    uint8_t         Reserved[52];             /* future expansion */
 } CSB_V1_PartyState;
 
 /* ── Function declarations ─────────────────────────────────────────── */

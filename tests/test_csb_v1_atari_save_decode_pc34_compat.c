@@ -131,8 +131,20 @@ static int check_shield_roundtrip(const uint8_t *bytes, size_t size,
     patch.party_direction = info->party_direction;
     patch.party_map_index = info->party_map_index;
     changed.ShieldDefense = 53;
+    changed.FireShieldDefense = 41;
+    changed.SpellShieldDefense = 37;
     changed.Event73CountThievesEye = 17u;
     changed.Event71CountInvisibility = 29u;
+    changed.ScentStateValid = 1u;
+    changed.Event79CountFootprints = 3u;
+    changed.ScentCount = 2u;
+    changed.FreezeLifeTicks = 7u;
+    changed.FirstScentIndex = 0u;
+    changed.LastScentIndex = 2u;
+    changed.ScentWords[0] = (uint16_t)(17u | (9u << 5) | (4u << 10));
+    changed.ScentWords[1] = (uint16_t)(3u | (21u << 5) | (12u << 10));
+    changed.ScentStrengths[0] = 24u;
+    changed.ScentStrengths[1] = 71u;
     changed.Champions[0].MagicMapWizardSpellCount = 2;
     changed.Champions[0].MagicMapNinjaSpellCount = 3;
     changed.Champions[0].MagicMapFighterSpellCount = 4;
@@ -142,8 +154,15 @@ static int check_shield_roundtrip(const uint8_t *bytes, size_t size,
              bytes, size, &patch, &changed, output, size, NULL) == CSB_V1_ATARI_SAVE_OK &&
          csb_v1_atari_save_decode_party_pc34_compat(output, size, &restored, NULL) ==
              CSB_V1_ATARI_SAVE_OK && restored.ShieldDefense == 53 &&
+         restored.FireShieldDefense == 41 && restored.SpellShieldDefense == 37 &&
          restored.Event73CountThievesEye == 17u &&
          restored.Event71CountInvisibility == 29u &&
+         restored.ScentStateValid && restored.Event79CountFootprints == 3u &&
+         restored.ScentCount == 2u && restored.FreezeLifeTicks == 7u &&
+         restored.FirstScentIndex == 0u && restored.LastScentIndex == 2u &&
+         restored.ScentWords[0] == changed.ScentWords[0] &&
+         restored.ScentWords[1] == changed.ScentWords[1] &&
+         restored.ScentStrengths[0] == 24u && restored.ScentStrengths[1] == 71u &&
          restored.Champions[0].MagicMapWizardSpellCount == 2 &&
          restored.Champions[0].MagicMapNinjaSpellCount == 3 &&
          restored.Champions[0].MagicMapFighterSpellCount == 4 &&

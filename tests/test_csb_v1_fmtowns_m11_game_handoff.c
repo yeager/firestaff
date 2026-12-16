@@ -1142,7 +1142,9 @@ static void check_f31_native_spell_casts(M11_GameViewState *view)
         {0x00697072u, {0x60, 0x69, 0x70, 0x72}, {0, 3, 4, 0}, 4, 0x3c71},
         {0x00666f00u, {0x60, 0x66, 0x6f, 0},    {0, 0, 3, 0}, 3, 0x7843},
         {0x00686e76u, {0x60, 0x68, 0x6e, 0x76}, {0, 2, 2, 4}, 4, 0x7822},
-        {0x00667073u, {0x60, 0x66, 0x70, 0x73}, {0, 0, 4, 1}, 4, 0x4863}
+        {0x00667073u, {0x60, 0x66, 0x70, 0x73}, {0, 0, 4, 1}, 4, 0x4863},
+        {0x00697075u, {0x60, 0x69, 0x70, 0x75}, {0, 3, 4, 3}, 4, 0x7083},
+        {0x00687174u, {0x60, 0x68, 0x71, 0x74}, {0, 2, 5, 2}, 4, 0x3c04}
     };
     CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
     M11_GameViewState *saved_view;
@@ -1207,12 +1209,12 @@ static void check_f31_native_spell_casts(M11_GameViewState *view)
         if (entered) {
             int cast = M11_GameView_CastSpell(view);
             CHECK(cast, "F31 native F0412 dispatch accepts the original spell");
-            if (i == 0) {
+            if (i == 0 || spells[i].id == 0x00687174u) {
                 CHECK(view->spellPanelOpen && view->spellBuffer.runeCount == 4 &&
-                      champion->Incantation[3] == 0x72 &&
+                      champion->Incantation[3] == (i == 0 ? 0x72 : 0x74) &&
                       champion->SkillExperience[skill] == xp &&
                       profile->runtime.timeline_queue.eventCount == events,
-                      "F31 missing potion flask preserves symbols without XP or action");
+                      "F31 missing flask or magic map preserves symbols without XP or action");
             } else {
                 CHECK(view->spellBuffer.runeCount == 0 && champion->Incantation[0] == 0 &&
                       champion->SkillExperience[skill] > xp &&
@@ -1221,6 +1223,10 @@ static void check_f31_native_spell_casts(M11_GameViewState *view)
                 if (i == 1)
                     CHECK(profile->runtime.party_state.ShieldDefense > shield,
                           "F31 shield updates native party defense");
+                else if (spells[i].id == 0x00697075u)
+                    CHECK(profile->runtime.party_state.FireShieldDefense > 0 &&
+                          profile->runtime.party_state.ShieldDefense == shield,
+                          "F31 fire shield updates only native fire defense");
                 else if (i == 3)
                     CHECK(profile->runtime.csbwin_character_tail_magic_footprints_active >
                               saved_runtime->csbwin_character_tail_magic_footprints_active,
@@ -1885,6 +1891,8 @@ int main(void)
                 resumed_profile->runtime.party_state.ShieldDefense = 53;
                 resumed_profile->runtime.csbwin_character_tail_see_thru_walls = 17u;
                 resumed_profile->runtime.csbwin_character_tail_invisible = 29u;
+                resumed_profile->runtime.party_state.FireShieldDefense = 41;
+                resumed_profile->runtime.party_state.SpellShieldDefense = 37;
                 resumed_profile->runtime.party_state.Champions[0].MagicMapWizardSpellCount = 2;
                 resumed_profile->runtime.party_state.Champions[0].MagicMapNinjaSpellCount = 3;
                 resumed_profile->runtime.party_state.Champions[0].MagicMapFighterSpellCount = 4;
@@ -1916,7 +1924,8 @@ int main(void)
                 CHECK(csb_v1_fmtowns_game_load_user_save_state(&user_save, &restored) &&
                           restored.party.Champions[0].Portrait[0] == 0xa3u,
                       "F31 F0435 restores the live portrait in runtime pixel order");
-                CHECK(restored.party.Champions[0].MagicMapWizardSpellCount == 2 &&
+                CHECK(restored.party.FireShieldDefense == 41 && restored.party.SpellShieldDefense == 37 &&
+                          restored.party.Champions[0].MagicMapWizardSpellCount == 2 &&
                           restored.party.Champions[0].MagicMapNinjaSpellCount == 3 &&
                           restored.party.Champions[0].MagicMapFighterSpellCount == 4 &&
                           restored.party.Champions[0].MagicMapPriestSpellDirectionOrdinal == 2 &&
@@ -4495,6 +4504,16 @@ int main(void)
                              "%s", "F31 NINETEEN CHARS!");
                     bootstrap_profile->runtime.party_state.Champions[0].Direction = 2u;
                     bootstrap_profile->runtime.party_state.Champions[0].Cell = 1u;
+                    memset(&bootstrap_profile->runtime.pc34_party_scents, 0,
+                           sizeof(bootstrap_profile->runtime.pc34_party_scents));
+                    bootstrap_profile->runtime.pc34_party_scents.count = 2u;
+                    bootstrap_profile->runtime.pc34_party_scents.firstScentIndex = 0u;
+                    bootstrap_profile->runtime.pc34_party_scents.lastScentIndex = 2u;
+                    bootstrap_profile->runtime.pc34_party_scents.entries[0] =
+                        (DM1_V1_NeedsScentPc34Compat){ .mapX = 17u, .mapY = 9u, .mapIndex = 4u, .strength = 24u };
+                    bootstrap_profile->runtime.pc34_party_scents.entries[1] =
+                        (DM1_V1_NeedsScentPc34Compat){ .mapX = 3u, .mapY = 21u, .mapIndex = 12u, .strength = 71u };
+                    bootstrap_profile->runtime.csbwin_character_tail_magic_footprints_active = 3u;
                 }
                 CHECK(test_set_env("FIRESTAFF_QUICKSAVE_PATH", bootstrap_save_path),
                       "F31 C140 binds the selected native save-disk slot");
@@ -4516,6 +4535,16 @@ int main(void)
                           bootstrap_state.party.Champions[0].Direction == 2u &&
                           bootstrap_state.party.Champions[0].Cell == 1u,
                       "F31 F0433/F0435 preserves 8/20 name-title bytes and direction/cell order");
+                CHECK(created && bootstrap_state.party.ScentStateValid &&
+                          bootstrap_state.party.ScentCount == 2u &&
+                          bootstrap_state.party.FirstScentIndex == 0u &&
+                          bootstrap_state.party.LastScentIndex == 2u &&
+                          bootstrap_state.party.ScentWords[0] == (17u | (9u << 5) | (4u << 10)) &&
+                          bootstrap_state.party.ScentWords[1] == (3u | (21u << 5) | (12u << 10)) &&
+                          bootstrap_state.party.ScentStrengths[0] == 24u &&
+                          bootstrap_state.party.ScentStrengths[1] == 71u &&
+                          bootstrap_state.party.Event79CountFootprints == 3u,
+                      "F31 F0433/F0435 preserves native scent words, strengths and footprints");
                 csb_v1_fmtowns_game_startup_state_free(&bootstrap_state);
                 CHECK(created && bootstrap_profile->runtime.csbwin_random_seed ==
                           f31_advance_random_words(

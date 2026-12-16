@@ -142,6 +142,9 @@ static int csb_v1_runtime_replace_appended_expool_record_internal(
     const uint8_t *payload,
     size_t payload_size,
     int write_empty_record);
+static void csb_v1_runtime_export_scent_words(
+    const CSB_V1_RuntimeProfile *profile, uint16_t words[24],
+    uint8_t strengths[24]);
 static uint8_t *csb_v1_runtime_mutable_thing_record(
     CSB_V1_DungeonData *dungeon, uint16_t thing, int *out_type,
     int *out_size);
@@ -505,6 +508,7 @@ int csb_v1_runtime_write_original_atari_save_to_path(
     /* The live spell counters advance in the timeline runtime. Preserve
      * those values in native PARTY_INFO when writing the F0433 save. */
     saved_party = profile->party_state;
+    csb_v1_runtime_export_native_party_scents(profile, &saved_party);
     saved_party.Event73CountThievesEye = profile->csbwin_character_tail_see_thru_walls;
     saved_party.Event71CountInvisibility = profile->csbwin_character_tail_invisible;
     if (csb_v1_atari_save_patch_gameblock2_and_party_pc34_compat(
@@ -776,7 +780,7 @@ static uint32_t csb_v1_runtime_creature_attack_seed(
     int champion_index);
 static int csb_v1_runtime_fill_defender_combat_snapshot(
     const CSB_V1_RuntimeProfile *profile,
-    int champion_index,
+    int champion_index, int attack_type,
     struct CombatantChampionSnapshot_Compat *out);
 static void csb_v1_runtime_mark_champion_dead(
     CSB_V1_RuntimeProfile *profile,
@@ -4396,7 +4400,7 @@ static int csb_v1_runtime_apply_party_fall_damage(
 
         if (!csb_v1_runtime_fill_defender_combat_snapshot(
                 profile,
-                i,
+                i, COMBAT_ATTACK_SELF,
                 &defender) ||
             !F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
                 COMBAT_ATTACK_SELF,
@@ -9417,7 +9421,7 @@ static int csb_v1_runtime_fill_creature_combat_snapshot(
 
 static int csb_v1_runtime_fill_defender_combat_snapshot(
     const CSB_V1_RuntimeProfile *profile,
-    int champion_index,
+    int champion_index, int attack_type,
     struct CombatantChampionSnapshot_Compat *out)
 {
     const CSB_V1_Champion *champion;
@@ -9510,6 +9514,14 @@ static int csb_v1_runtime_fill_defender_combat_snapshot(
         /* CHAMPION.ActionDefense is a signed source word (DEFS.H).
          * Negative action modifiers must remain negative after decoding. */
         out->partyShieldDefense += (int)(int16_t)champion->ActionDefense;
+        if (attack_type == COMBAT_ATTACK_FIRE || attack_type == COMBAT_ATTACK_MAGIC) {
+            /* F0321 subtracts the matching elemental shield from the
+             * adjusted attack. Body/party armor remains a separate F0313 input. */
+            out->separateBodyShield = 1;
+            out->bodyShieldDefense = out->partyShieldDefense;
+            out->partyShieldDefense = attack_type == COMBAT_ATTACK_FIRE
+                ? profile->party_state.FireShieldDefense : profile->party_state.SpellShieldDefense;
+        }
     }
     return 1;
 }
@@ -9852,7 +9864,7 @@ static int csb_v1_runtime_apply_explosion_party_action(
         if (randomized_attack < 1) randomized_attack = 1;
         if (!csb_v1_runtime_fill_defender_combat_snapshot(
                 profile,
-                i,
+                i, action->attackTypeCode,
                 &defender) ||
             !F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
                 action->attackTypeCode,
@@ -13185,7 +13197,7 @@ static int csb_v1_runtime_apply_projectile_champion_action(
     }
     if (champion_index < 0 ||
         !csb_v1_runtime_fill_defender_combat_snapshot(
-            profile, champion_index, &defender) ||
+            profile, champion_index, action->attackTypeCode, &defender) ||
         !F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
             action->attackTypeCode,
             action->rawAttackValue,
@@ -14287,7 +14299,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
             }
             if (!csb_v1_runtime_fill_defender_combat_snapshot(
                     profile,
-                    champion_index,
+                    champion_index, attacker.attackType,
                     &defender)) {
                 return;
             }
@@ -20544,8 +20556,12 @@ static int csb_v1_runtime_cast_light_family_pc34(
           (spell_id == UINT32_C(0x00686d76) && base_skill == 3 &&
            skill_index == 18 && attributes == 0x8423u) ||
           (spell_id == UINT32_C(0x00686d77) && base_skill == 3 &&
-           skill_index == 17 && attributes == 0xb433u))) return 0;
-    effect = spell_id == UINT32_C(0x00690000) ? 5 :
+           skill_index == 17 && attributes == 0xb433u) ||
+
+          (spell_id == UINT32_C(0x00697075) && base_skill == 4 &&
+           skill_index == 15 && attributes == 0x7083u))) return 0;
+    effect = spell_id == UINT32_C(0x00697075) ? 7 :
+        spell_id == UINT32_C(0x00690000) ? 5 :
         spell_id == UINT32_C(0x00686f76) ? 0 :
         spell_id == UINT32_C(0x006a6f77) ? 1 :
         spell_id == UINT32_C(0x00667073) ? 6 :
@@ -20572,6 +20588,9 @@ static int csb_v1_runtime_cast_light_family_pc34(
         (effect == 3 && (champion->Incantation[1] != 0x68 ||
                          champion->Incantation[2] != 0x6d ||
                          champion->Incantation[3] != 0x77)) ||
+        (effect == 7 && (champion->Incantation[1] != 0x69 ||
+                         champion->Incantation[2] != 0x70 ||
+                         champion->Incantation[3] != 0x75)) ||
         (effect == 6 && (champion->Incantation[1] != 0x66 ||
                          champion->Incantation[2] != 0x70 ||
                          champion->Incantation[3] != 0x73))) return 0;
@@ -20646,6 +20665,20 @@ static int csb_v1_runtime_cast_light_family_pc34(
         event.type = DM1_EVENT_FOOTPRINTS;
         word = 0;
         signed_power = 0;
+    } else if (effect == 7) {
+        /* MENU.C F0412:2028-2030 and F0403:1100-1118. The
+         * no-mana spell uses the entire duration to derive defense. */
+        int defense;
+        power = (ordinal + 1) << 2;
+        ticks = power * power + 100;
+        defense = ticks >> 5;
+        if (staged->party_state.FireShieldDefense > 50) defense >>= 2;
+        word = (unsigned)(staged->party_state.FireShieldDefense + defense) & 0xffffu;
+        staged->party_state.FireShieldDefense = (int16_t)(word >= 32768u
+            ? (int)word - 65536 : (int)word);
+        event.type = DM1_EVENT_FIRESHIELD;
+        word = (unsigned)defense;
+        signed_power = 0;
     } else if (effect == 4) {
         /* MENU.C F0412:1965-1980. C74 stores the applied defense
          * (quartered only when existing defense exceeds 50) and expires
@@ -20714,12 +20747,259 @@ finish:
     profile->csbwin_character_tail_see_thru_walls = staged->csbwin_character_tail_see_thru_walls;
     profile->csbwin_character_tail_invisible = staged->csbwin_character_tail_invisible;
     profile->csbwin_character_tail_party_shield = staged->csbwin_character_tail_party_shield;
+    if (profile->csbwin_body_runtime_summary_valid && effect == 7)
+        profile->csbwin_character_tail_fire_shield = profile->party_state.FireShieldDefense;
     profile->csbwin_character_tail_magic_footprints_active =
         staged->csbwin_character_tail_magic_footprints_active;
     profile->pc34_party_scents = staged->pc34_party_scents;
     profile->timeline_queue = staged->timeline_queue;
     profile->csbwin_random_seed = staged->csbwin_random_seed;
     *out = receipt;
+    free(staged);
+    return 1;
+fail:
+    free(staged);
+    return 0;
+}
+
+/* MENU.C F0407:1607-1612, F0404:1135-1140 and F0405.
+ * C70 owns the two-step decay. Charges belong to the native object. */
+int csb_v1_runtime_action_light_f0407_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index)
+{
+    CSB_V1_Champion *c;
+    struct DM1_Event_V1 event;
+    unsigned amount, word;
+    uint16_t thing;
+    uint8_t *record;
+    int type, size, shift, mask, charges;
+    if (!profile || !profile->party_state_valid || champion_index < 0 ||
+        champion_index >= profile->party_state.ChampionCount ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS || profile->current_level < 0 ||
+        profile->current_level > 255 || profile->game_time > 0xffffffu - 2500u)
+        return 0;
+    c = &profile->party_state.Champions[champion_index];
+    if (c->CurrentHealth <= 0) return 0;
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_LIGHT;
+    event.map_time = DM1_MAP_TIME_MAKE(profile->current_level, profile->game_time + 2500u);
+    word = (unsigned)-2 & 0xffffu;
+    if (csb_v1_runtime_native_words_are_big_endian(profile->variant_id)) {
+        event.b_mapX = (uint8_t)(word >> 8);
+        event.b_mapY = (uint8_t)word;
+    } else {
+        event.b_mapX = (uint8_t)word;
+        event.b_mapY = (uint8_t)(word >> 8);
+    }
+    if (csb_v1_runtime_add_timeline_event(profile, &event) < 0) return 0;
+    amount = (unsigned)(profile->party_state.MagicalLightAmount + 12) & 0xffffu;
+    profile->party_state.MagicalLightAmount = (int16_t)(amount >= 32768u
+        ? (int)amount - 65536 : (int)amount);
+
+    thing = c->Slots[CSB_V1_SLOT_ACTION_HAND];
+    if (thing == THING_NONE || thing == THING_ENDOFLIST || !profile->dungeon_handle)
+        return 1;
+    record = csb_v1_runtime_mutable_thing_record(profile->dungeon_handle, thing, &type, &size);
+    if (!record || size < 4) return 1;
+    if (type == THING_TYPE_WEAPON) { shift = 10; mask = 15; }
+    else if (type == THING_TYPE_ARMOUR) { shift = 9; mask = 15; }
+    else if (type == THING_TYPE_JUNK) { shift = 14; mask = 3; }
+    else return 1;
+    word = csb_v1_runtime_read_u16(record + 2);
+    charges = (int)((word >> shift) & (unsigned)mask);
+    if (charges > 0) {
+        word = (word & ~((unsigned)mask << shift)) | ((unsigned)(charges - 1) << shift);
+        csb_v1_runtime_write_u16(record + 2, (uint16_t)word);
+    }
+    return 1;
+}
+
+/* MENU.C F0403:1079-1120 / F0407:1456-1478. Action
+ * shields consume four mana on success; one to three mana creates a
+ * half-duration shield but returns false to the action completion owner. */
+int csb_v1_runtime_action_shield_f0403_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    int spell_shield, int *out_success)
+{
+    CSB_V1_RuntimeProfile *staged;
+    CSB_V1_Champion *c;
+    struct DM1_Event_V1 event;
+    int ticks = 280, defense, success;
+    unsigned word;
+    if (out_success) *out_success = 0;
+    if (!profile || !out_success || !profile->party_state_valid ||
+        champion_index < 0 || champion_index >= profile->party_state.ChampionCount ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS || (spell_shield != 0 && spell_shield != 1))
+        return 0;
+    c = &profile->party_state.Champions[champion_index];
+    if (c->CurrentHealth <= 0) return 0;
+    if (!c->CurrentMana) return 1;
+    success = c->CurrentMana >= 4;
+    if (!success) ticks >>= 1;
+    if (profile->current_level < 0 || profile->current_level > 255 ||
+        profile->game_time > 0xffffffu || (unsigned)ticks > 0xffffffu - profile->game_time ||
+        !(staged = (CSB_V1_RuntimeProfile *)malloc(sizeof(*staged)))) return 0;
+    *staged = *profile;
+    c = &staged->party_state.Champions[champion_index];
+    c->CurrentMana = success ? c->CurrentMana - 4 : 0;
+    defense = ticks >> 5;
+    {
+        int16_t *value = spell_shield ? &staged->party_state.SpellShieldDefense
+                                      : &staged->party_state.FireShieldDefense;
+        if (*value > 50) defense >>= 2;
+        word = (unsigned)(*value + defense) & 0xffffu;
+        *value = (int16_t)(word >= 32768u ? (int)word - 65536 : (int)word);
+    }
+    memset(&event, 0, sizeof(event));
+    event.type = spell_shield ? DM1_EVENT_SPELLSHIELD : DM1_EVENT_FIRESHIELD;
+    event.map_time = DM1_MAP_TIME_MAKE(staged->current_level, staged->game_time + (unsigned)ticks);
+    if (csb_v1_runtime_native_words_are_big_endian(staged->variant_id)) {
+        event.b_mapX = (uint8_t)((unsigned)defense >> 8);
+        event.b_mapY = (uint8_t)defense;
+    } else {
+        event.b_mapX = (uint8_t)defense;
+        event.b_mapY = (uint8_t)((unsigned)defense >> 8);
+    }
+    if (csb_v1_runtime_add_timeline_event(staged, &event) < 0) {
+        free(staged);
+        return 0;
+    }
+    if (staged->csbwin_body_runtime_summary_valid) {
+        staged->csbwin_character_tail_fire_shield = staged->party_state.FireShieldDefense;
+        staged->csbwin_character_tail_spell_shield = staged->party_state.SpellShieldDefense;
+    }
+    profile->party_state = staged->party_state;
+    profile->timeline_queue = staged->timeline_queue;
+    profile->csbwin_character_tail_fire_shield = staged->csbwin_character_tail_fire_shield;
+    profile->csbwin_character_tail_spell_shield = staged->csbwin_character_tail_spell_shield;
+    *out_success = success;
+    free(staged);
+    return 1;
+}
+
+/* MENU.C F0412:1874-1920 and PANEL.C F0802. Each C80-C82
+ * owns a counter and a separate expiry; C83 replaces the caster's
+ * previous anchor. Work on a copy so a full timeline cannot half-cast. */
+int csb_v1_runtime_cast_magic_map_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out)
+{
+    CSB_V1_RuntimeProfile *staged;
+    CSB_V1_Champion *c;
+    struct DM1_Event_V1 event;
+    char scroll_text[200];
+    int kind, ordinal, required, level, experience, missing, wisdom;
+    int power, ticks, disabled_ticks, i;
+    uint16_t hand;
+    if (out) memset(out, 0, sizeof(*out));
+    if (!profile || !out || !profile->party_state_valid ||
+        !profile->csbwin_random_seed_valid || champion_index < 0 ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS ||
+        champion_index >= profile->party_state.ChampionCount ||
+        skill_index != 12) return 0;
+    if (spell_id == 0x00687174u && base_skill == 3 && attributes == 0x3c04u) kind = 0;
+    else if (spell_id == 0x00687173u && base_skill == 4 && attributes == 0x7014u) kind = 1;
+    else if (spell_id == 0x00687172u && base_skill == 5 && attributes == 0xc424u) kind = 2;
+    else if (spell_id == 0x006b6f75u && base_skill == 6 && attributes == 0x0434u) kind = 3;
+    else return 0;
+    c = &profile->party_state.Champions[champion_index];
+    if (c->CurrentHealth <= 0 || !c->SkillExperienceValid ||
+        c->Incantation[0] < 0x60 || c->Incantation[0] > 0x65 ||
+        c->Incantation[1] != (uint8_t)(spell_id >> 16) ||
+        c->Incantation[2] != (uint8_t)(spell_id >> 8) ||
+        c->Incantation[3] != (uint8_t)spell_id) return 0;
+    level = csb_v1_runtime_get_champion_skill_level(profile, champion_index, skill_index);
+    if (level < 0 || !(staged = (CSB_V1_RuntimeProfile *)malloc(sizeof(*staged)))) return 0;
+    *staged = *profile;
+    c = &staged->party_state.Champions[champion_index];
+    ordinal = c->Incantation[0] - 0x5f;
+    required = base_skill + ordinal;
+    experience = (csb_v1_runtime_main_random16(staged) & 7) +
+        (required << 4) + ((ordinal - 1) * base_skill << 3) + required * required;
+    missing = required - level;
+    wisdom = c->Statistics[CSB_V1_STAT_WIS][CSB_V1_STAT_CUR] + 15;
+    if (wisdom > 115) wisdom = 115;
+    while (missing > 0) {
+        if ((csb_v1_runtime_main_random16(staged) & 127) > wisdom) {
+            experience >>= required - level;
+            if (csb_v1_runtime_add_skill_experience_pc34(
+                    staged, champion_index, skill_index, experience) < 0) goto fail;
+            out->result = 2;
+            out->skill_index = skill_index;
+            out->experience = experience;
+            goto finish;
+        }
+        --missing;
+    }
+    hand = c->Slots[CSB_V1_SLOT_ACTION_HAND];
+    if (!csb_v1_runtime_decode_scroll_text_pc34(staged, hand, scroll_text, sizeof(scroll_text)) ||
+        strcmp(scroll_text, "MAGICMAP") != 0) {
+        /* Source returns NEEDS_FLASK without clearing symbols or adding XP. */
+        profile->csbwin_random_seed = staged->csbwin_random_seed;
+        out->result = 3;
+        out->skill_index = skill_index;
+        free(staged);
+        return 1;
+    }
+    power = (ordinal + 1) << 2;
+    disabled_ticks = (attributes >> 10) & 63;
+    if (kind == 1) power -= 2;
+    if (kind == 2) power -= ((power >> 2) - 1);
+    if (kind == 3) {
+        unsigned word;
+        if (staged->party_x < 0 || staged->party_x > 31 ||
+            staged->party_y < 0 || staged->party_y > 31 ||
+            staged->current_level < 0 || staged->current_level > 63 ||
+            staged->party_dir < 0 || staged->party_dir > 3) goto fail;
+        if (c->MagicMapPriestSpellDirectionOrdinal) {
+            for (i = 0; i < staged->timeline_queue.maxEvents && i < DM1_EVENT_MAX_COUNT; ++i) {
+                struct DM1_Event_V1 *old = &staged->timeline_queue.events[i];
+                if (old->type == 83 && old->priority == champion_index &&
+                    dm1v1_event_get_timeline_index(&staged->timeline_queue, i) >= 0) {
+                    if (staged->csbwin_num_timer > 0 &&
+                        staged->csbwin_timeline_event_queue_slot[i] != CSB_V1_CSBWIN_TIMER_QUEUE_NONE)
+                        goto fail;
+                    if (!dm1v1_event_delete(&staged->timeline_queue, i)) goto fail;
+                    break;
+                }
+            }
+        }
+        c->MagicMapPriestSpellDirectionOrdinal = (uint8_t)(staged->party_dir + 1);
+        word = csb_v1_runtime_native_words_are_big_endian(staged->variant_id)
+            ? ((unsigned)staged->party_x << 11) | ((unsigned)staged->party_y << 6) |
+              (unsigned)staged->current_level
+            : (unsigned)staged->party_x | ((unsigned)staged->party_y << 5) |
+              ((unsigned)staged->current_level << 10);
+        c->MagicMapPriestLocationWord = (uint16_t)word;
+        disabled_ticks = (power * power) >> 1;
+        ticks = disabled_ticks << 2;
+    } else {
+        if (kind == 0) ++c->MagicMapWizardSpellCount;
+        else if (kind == 1) ++c->MagicMapNinjaSpellCount;
+        else ++c->MagicMapFighterSpellCount;
+        ticks = power * power * 2;
+    }
+    if (staged->current_level < 0 || staged->current_level > 255 ||
+        staged->game_time > 0xffffffu || (uint32_t)ticks > 0xffffffu - staged->game_time)
+        goto fail;
+    memset(&event, 0, sizeof(event));
+    event.type = (uint8_t)(80 + kind);
+    event.priority = (uint8_t)champion_index;
+    event.map_time = DM1_MAP_TIME_MAKE(staged->current_level, staged->game_time + (uint32_t)ticks);
+    if (csb_v1_runtime_add_timeline_event(staged, &event) < 0 ||
+        csb_v1_runtime_add_skill_experience_pc34(staged, champion_index, skill_index, experience) < 0 ||
+        !csb_v1_runtime_schedule_enable_action_pc34(staged, champion_index, disabled_ticks)) goto fail;
+    out->result = 1;
+    out->skill_index = skill_index;
+    out->experience = experience;
+    out->disabled_ticks = disabled_ticks;
+finish:
+    c->Incantation[0] = 0;
+    c->SymbolStep = 0;
+    profile->party_state = staged->party_state;
+    profile->timeline_queue = staged->timeline_queue;
+    profile->csbwin_random_seed = staged->csbwin_random_seed;
     free(staged);
     return 1;
 fail:
@@ -20928,6 +21208,19 @@ int csb_v1_runtime_cast_light_pc34(
         spell_id, base_skill, skill_index, attributes, out);
 }
 
+int csb_v1_runtime_cast_fire_shield_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out)
+{
+    if (spell_id != UINT32_C(0x00697075)) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return csb_v1_runtime_cast_light_family_pc34(profile, champion_index,
+        spell_id, base_skill, skill_index, attributes, out);
+}
+
 int csb_v1_runtime_cast_party_shield_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index,
     uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
@@ -20965,7 +21258,7 @@ static int csb_v1_runtime_cast_projectile_spell_pc34(
     CSB_V1_RuntimeProfile *staged;
     CSB_V1_Champion *champion;
     CSB_V1_FireballCastReceiptPc34 receipt;
-    int ordinal, required, level, experience, missing, wisdom, lightning;
+    int ordinal, required, level, experience, missing, wisdom, lightning, weaken;
     int energy, step, slot = -1, action;
     if (out) memset(out, 0, sizeof(*out));
     if (!profile || !out || !profile->party_state_valid ||
@@ -20973,7 +21266,9 @@ static int csb_v1_runtime_cast_projectile_spell_pc34(
         !((spell_id == UINT32_C(0x00696f00) && base_skill == 3 &&
            skill_index == 16 && attributes == 0xa802u) ||
           (spell_id == UINT32_C(0x00686e76) && base_skill == 4 &&
-           skill_index == 17 && attributes == 0x7822u)) ||
+           skill_index == 17 && attributes == 0x7822u) ||
+          (spell_id == UINT32_C(0x006a6d00) && base_skill == 1 &&
+           skill_index == 18 && attributes == 0x5032u)) ||
         champion_index < 0 || champion_index >= CSB_V1_MAX_CHAMPIONS ||
         champion_index >= profile->party_state.ChampionCount ||
         profile->current_level < 0 || profile->current_level > 255 ||
@@ -20984,9 +21279,13 @@ static int csb_v1_runtime_cast_projectile_spell_pc34(
         ((spell_id == UINT32_C(0x00686e76))
             ? (champion->Incantation[1] != 0x68 || champion->Incantation[2] != 0x6e ||
                champion->Incantation[3] != 0x76)
-            : (champion->Incantation[1] != 0x69 || champion->Incantation[2] != 0x6f ||
-               champion->Incantation[3]))) return 0;
+            : spell_id == UINT32_C(0x006a6d00)
+                ? (champion->Incantation[1] != 0x6a || champion->Incantation[2] != 0x6d ||
+                   champion->Incantation[3])
+                : (champion->Incantation[1] != 0x69 || champion->Incantation[2] != 0x6f ||
+                   champion->Incantation[3]))) return 0;
     lightning = spell_id == UINT32_C(0x00686e76);
+    weaken = spell_id == UINT32_C(0x006a6d00);
     level = csb_v1_runtime_get_champion_skill_level(profile, champion_index, skill_index);
     if (level < 0 || !(staged = (CSB_V1_RuntimeProfile *)malloc(sizeof(*staged)))) return 0;
     *staged = *profile;
@@ -21022,9 +21321,10 @@ static int csb_v1_runtime_cast_projectile_spell_pc34(
     (void)csb_v1_runtime_f0406_face_party_pc34_compat(staged, champion_index);
     action = champion->ActionIndex;
     (void)csb_v1_runtime_spawn_champion_projectile(staged, champion_index,
-        action, lightning ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT : PROJECTILE_SUBTYPE_FIREBALL,
+        action, weaken ? PROJECTILE_SUBTYPE_HARM_NON_MATERIAL :
+            lightning ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT : PROJECTILE_SUBTYPE_FIREBALL,
         PROJECTILE_CATEGORY_MAGICAL, energy, 90,
-        lightning ? COMBAT_ATTACK_LIGHTNING : COMBAT_ATTACK_FIRE,
+        weaken ? COMBAT_ATTACK_MAGIC : lightning ? COMBAT_ATTACK_LIGHTNING : COMBAT_ATTACK_FIRE,
         step, THING_NONE, 0, 0, &slot);
     /* F0326 does not modify ActionIndex; the shared action launcher does. */
     champion->ActionIndex = (uint8_t)action;
@@ -21061,6 +21361,21 @@ int csb_v1_runtime_cast_fireball_pc34(
     uint16_t attributes, CSB_V1_FireballCastReceiptPc34 *out)
 {
     if (spell_id != UINT32_C(0x00696f00)) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return csb_v1_runtime_cast_projectile_spell_pc34(profile, champion_index,
+        spell_id, base_skill, skill_index, attributes, out);
+}
+
+/* MENU.C F0412: projectile type 3 creates C0xFF83. F0217 admits
+ * this projectile against non-material creatures; ordinary bolts do not. */
+int csb_v1_runtime_cast_weaken_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_FireballCastReceiptPc34 *out)
+{
+    if (spell_id != UINT32_C(0x006a6d00)) {
         if (out) memset(out, 0, sizeof(*out));
         return 0;
     }
@@ -24462,7 +24777,7 @@ static int csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
                 continue;
             }
             if (!csb_v1_runtime_fill_defender_combat_snapshot(
-                    profile, ci, &defender) ||
+                    profile, ci, COMBAT_ATTACK_SHARP, &defender) ||
                 !F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
                     COMBAT_ATTACK_SHARP, 5, 0x3Fu, &defender,
                     &crush_rng, &scaled, NULL) ||
@@ -25907,15 +26222,33 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                 profile->csbwin_character_tail_party_shield = profile->party_state.ShieldDefense;
             break;
         }
-        case DM1_EVENT_SPELLSHIELD:
-            profile->csbwin_character_tail_spell_shield = 0;
+        case DM1_EVENT_SPELLSHIELD: {
+            unsigned defense = csb_v1_runtime_native_words_are_big_endian(profile->variant_id)
+                ? ((unsigned)record->mapX << 8) | (unsigned)record->mapY
+                : (unsigned)record->mapX | ((unsigned)record->mapY << 8);
+            unsigned remaining = (unsigned)(profile->party_state.SpellShieldDefense - defense) & 0xffffu;
+            profile->party_state.SpellShieldDefense = (int16_t)(remaining >= 32768u
+                ? (int)remaining - 65536 : (int)remaining);
+            if (profile->csbwin_body_runtime_summary_valid)
+                profile->csbwin_character_tail_spell_shield = profile->party_state.SpellShieldDefense;
             break;
-        case DM1_EVENT_FIRESHIELD:
-            profile->csbwin_character_tail_fire_shield = 0;
+        }
+        case DM1_EVENT_FIRESHIELD: {
+            unsigned defense = csb_v1_runtime_native_words_are_big_endian(profile->variant_id)
+                ? ((unsigned)record->mapX << 8) | (unsigned)record->mapY
+                : (unsigned)record->mapX | ((unsigned)record->mapY << 8);
+            unsigned remaining = (unsigned)(profile->party_state.FireShieldDefense - defense) & 0xffffu;
+            profile->party_state.FireShieldDefense = (int16_t)(remaining >= 32768u
+                ? (int)remaining - 65536 : (int)remaining);
+            if (profile->csbwin_body_runtime_summary_valid)
+                profile->csbwin_character_tail_fire_shield = profile->party_state.FireShieldDefense;
             break;
+        }
         case DM1_EVENT_FOOTPRINTS:
             if (profile->csbwin_character_tail_magic_footprints_active > 0u)
                 --profile->csbwin_character_tail_magic_footprints_active;
+            profile->party_state.Event79CountFootprints =
+                profile->csbwin_character_tail_magic_footprints_active;
             break;
         default:
             break;
@@ -26725,6 +27058,88 @@ int csb_v1_runtime_take_f0388_clear_acting(CSB_V1_RuntimeProfile *profile)
     return pending;
 }
 
+/* Canonical CSBWin words encode x in bits 0..4, y in 5..9, map in 10..15.
+ * Convert native ReDMCSB words at the boundary; the runtime owns the live list. */
+static void csb_v1_runtime_import_scent_words(
+    CSB_V1_RuntimeProfile *profile, unsigned count, unsigned first,
+    unsigned last, const uint16_t words[24], const uint8_t strengths[24])
+{
+    DM1_V1_NeedsScentListPc34Compat *s = &profile->pc34_party_scents;
+    unsigned i;
+    if (count > 24u || first > count || last > count) return;
+    memset(s, 0, sizeof(*s));
+    s->count = (uint16_t)count;
+    s->firstScentIndex = (uint16_t)first;
+    s->lastScentIndex = (uint16_t)last;
+    for (i = 0; i < 24u; ++i) {
+        s->entries[i].mapX = words[i] & 31u;
+        s->entries[i].mapY = (words[i] >> 5) & 31u;
+        s->entries[i].mapIndex = (words[i] >> 10) & 63u;
+        s->entries[i].strength = strengths[i];
+    }
+}
+
+static void csb_v1_runtime_export_scent_words(
+    const CSB_V1_RuntimeProfile *profile, uint16_t words[24],
+    uint8_t strengths[24])
+{
+    unsigned i;
+    for (i = 0; i < 24u; ++i) {
+        const DM1_V1_NeedsScentPc34Compat *e =
+            &profile->pc34_party_scents.entries[i];
+        words[i] = (uint16_t)((e->mapX & 31u) | ((e->mapY & 31u) << 5) |
+                              ((e->mapIndex & 63u) << 10));
+        strengths[i] = e->strength;
+    }
+}
+
+void csb_v1_runtime_restore_native_party_scents(
+    CSB_V1_RuntimeProfile *profile, const CSB_V1_PartyState *party)
+{
+    if (!profile || !party || !party->ScentStateValid) return;
+    profile->csbwin_character_tail_magic_footprints_active =
+        party->Event79CountFootprints;
+    if (csb_v1_runtime_native_words_are_big_endian(profile->variant_id)) {
+        uint16_t canonical[24];
+        unsigned i;
+        /* DEFS.H SCENT has the same 5/5/6 bitfield layout as the native
+         * MagicMapLocationPriestSpell. Normalize the 68k high-first word
+         * to CSBWin's low-first representation at the native boundary. */
+        for (i = 0u; i < 24u; ++i) {
+            uint16_t word = party->ScentWords[i];
+            canonical[i] = (uint16_t)(((word >> 11) & 31u) |
+                (((word >> 6) & 31u) << 5) | ((word & 63u) << 10));
+        }
+        csb_v1_runtime_import_scent_words(profile, party->ScentCount,
+            party->FirstScentIndex, party->LastScentIndex,
+            canonical, party->ScentStrengths);
+    } else {
+        csb_v1_runtime_import_scent_words(profile, party->ScentCount,
+            party->FirstScentIndex, party->LastScentIndex,
+            party->ScentWords, party->ScentStrengths);
+    }
+}
+
+void csb_v1_runtime_export_native_party_scents(
+    const CSB_V1_RuntimeProfile *profile, CSB_V1_PartyState *party)
+{
+    if (!profile || !party) return;
+    party->ScentStateValid = 1u;
+    party->Event79CountFootprints = profile->csbwin_character_tail_magic_footprints_active;
+    party->ScentCount = (uint8_t)profile->pc34_party_scents.count;
+    party->FirstScentIndex = (uint8_t)profile->pc34_party_scents.firstScentIndex;
+    party->LastScentIndex = (uint8_t)profile->pc34_party_scents.lastScentIndex;
+    csb_v1_runtime_export_scent_words(profile, party->ScentWords, party->ScentStrengths);
+    if (csb_v1_runtime_native_words_are_big_endian(profile->variant_id)) {
+        unsigned i;
+        for (i = 0u; i < 24u; ++i) {
+            uint16_t word = party->ScentWords[i];
+            party->ScentWords[i] = (uint16_t)(((word & 31u) << 11) |
+                (((word >> 5) & 31u) << 6) | ((word >> 10) & 63u));
+        }
+    }
+}
+
 int csb_v1_runtime_set_party_state(CSB_V1_RuntimeProfile *profile,
                                    const CSB_V1_PartyState *party)
 {
@@ -27394,8 +27809,10 @@ int csb_v1_runtime_apply_csbwin_body_runtime_summaries(
     profile->party_state.ShieldDefense = summary->character_tail_party_shield;
     profile->csbwin_character_tail_fire_shield =
         summary->character_tail_fire_shield;
+    profile->party_state.FireShieldDefense = summary->character_tail_fire_shield;
     profile->csbwin_character_tail_spell_shield =
         summary->character_tail_spell_shield;
+    profile->party_state.SpellShieldDefense = summary->character_tail_spell_shield;
     profile->csbwin_character_tail_num_footprint_entries =
         summary->character_tail_num_footprint_entries;
     profile->csbwin_character_tail_freeze_life_timer =
@@ -27404,6 +27821,12 @@ int csb_v1_runtime_apply_csbwin_body_runtime_summaries(
         summary->character_tail_first_magic_footprint;
     profile->csbwin_character_tail_last_magic_footprint =
         summary->character_tail_last_magic_footprint;
+    csb_v1_runtime_import_scent_words(profile,
+        summary->character_tail_num_footprint_entries,
+        summary->character_tail_first_magic_footprint,
+        summary->character_tail_last_magic_footprint,
+        summary->character_tail_party_footprints,
+        summary->character_tail_byte13220);
     memcpy(profile->csbwin_character_tail_party_footprints,
            summary->character_tail_party_footprints,
            sizeof(profile->csbwin_character_tail_party_footprints));
@@ -28828,6 +29251,15 @@ static int csb_v1_runtime_build_csbwin_core_summary(
                sizeof(summary->character_tail_byte13220));
         summary->character_tail_invisible =
             profile->csbwin_character_tail_invisible;
+        summary->character_tail_num_footprint_entries =
+            (uint8_t)profile->pc34_party_scents.count;
+        summary->character_tail_first_magic_footprint =
+            (uint8_t)profile->pc34_party_scents.firstScentIndex;
+        summary->character_tail_last_magic_footprint =
+            (uint8_t)profile->pc34_party_scents.lastScentIndex;
+        csb_v1_runtime_export_scent_words(profile,
+            summary->character_tail_party_footprints,
+            summary->character_tail_byte13220);
     }
 
     item_count = profile->csbwin_body_runtime_summary_valid
@@ -34482,6 +34914,8 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             record->aux0 == timer->ubyte5 &&
             profile->csbwin_character_tail_magic_footprints_active > 0u) {
             --profile->csbwin_character_tail_magic_footprints_active;
+            profile->party_state.Event79CountFootprints =
+                profile->csbwin_character_tail_magic_footprints_active;
         }
         return 1;
     }
@@ -34506,6 +34940,7 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             profile->csbwin_character_tail_fire_shield >= shield_delta) {
             profile->csbwin_character_tail_fire_shield = (int16_t)(
                 profile->csbwin_character_tail_fire_shield - shield_delta);
+            profile->party_state.FireShieldDefense = profile->csbwin_character_tail_fire_shield;
         }
         return 1;
     }
@@ -34566,6 +35001,7 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             profile->csbwin_character_tail_spell_shield >= shield_delta) {
             profile->csbwin_character_tail_spell_shield = (int16_t)(
                 profile->csbwin_character_tail_spell_shield - shield_delta);
+            profile->party_state.SpellShieldDefense = profile->csbwin_character_tail_spell_shield;
         }
         /* C77 remains source-owned even when malformed, preventing a future
          * generic event path from bypassing saved CSBWin identity checks. */
@@ -34613,6 +35049,8 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             record->aux0 == timer->ubyte5 &&
             profile->csbwin_character_tail_see_thru_walls > 0u) {
             --profile->csbwin_character_tail_see_thru_walls;
+            profile->party_state.Event73CountThievesEye =
+                profile->csbwin_character_tail_see_thru_walls;
         }
         /* C73 remains source-owned even when malformed, preventing a future
          * generic event path from bypassing saved CSBWin identity checks. */
@@ -34670,6 +35108,8 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             record->aux0 == timer->ubyte5 &&
             profile->csbwin_character_tail_invisible > 0u) {
             --profile->csbwin_character_tail_invisible;
+            profile->party_state.Event71CountInvisibility =
+                profile->csbwin_character_tail_invisible;
         }
         /* Keep every restored function-71 receipt source-owned so it cannot
          * acquire a future generic event path without saved identity checks. */
@@ -34801,7 +35241,7 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
                          CSB_V1_CHAMPION_ATTRIBUTE_DEAD) != 0)
                         continue;
                     if (!csb_v1_runtime_fill_defender_combat_snapshot(
-                            profile, ci, &def) ||
+                            profile, ci, COMBAT_ATTACK_SHARP, &def) ||
                         !F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
                             COMBAT_ATTACK_SHARP, 5, 0x3Fu, &def,
                             &crush_rng, &sc, NULL) ||

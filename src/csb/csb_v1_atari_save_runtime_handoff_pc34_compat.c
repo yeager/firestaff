@@ -95,6 +95,7 @@ int csb_v1_atari_save_commit_runtime_handoff_pc34_compat(
     if (csb_v1_runtime_set_party_state(profile, &candidate->party) != 0) {
         return CSB_V1_ATARI_RUNTIME_ERR_PARTY;
     }
+    csb_v1_runtime_restore_native_party_scents(profile, &candidate->party);
     csb_v1_dungeon_unload();
     free(profile->dungeon_handle);
     profile->dungeon_handle = dungeon;

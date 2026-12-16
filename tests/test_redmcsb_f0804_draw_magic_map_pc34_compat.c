@@ -37,6 +37,11 @@ static void icon(void *ctx, int16_t value, int16_t x, int16_t y) {
     (void)x; (void)y;
     state->icons[state->iconCount++] = value;
 }
+/* PANEL.C F0804 indexes the map's floor ornament table by ordinal - 1. */
+static int16_t floor_ornament_index(void *ctx, int16_t index) {
+    (void)ctx;
+    return index == 0 ? 5 : index == 1 ? 12 : 99;
+}
 static int16_t random_four(void *ctx) { return (int16_t)((TestState *)ctx)->random; }
 static int16_t next_thing(void *ctx, int16_t thing) { return ((TestState *)ctx)->next[thing]; }
 static int16_t type(void *ctx, int16_t thing) { return ((TestState *)ctx)->types[thing]; }
@@ -94,6 +99,27 @@ int main(void) {
         !expect(state.icons[0] == 9, "teleporter uses M004_RANDOM(4)+6") ||
         !expect(state.icons[1] == 51, "fireball source icon includes thing cell") ||
         !expect(state.icons[2] == 71, "poison explosion source icon uses random range")) return 1;
+
+    memset(&state, 0, sizeof(state));
+    state.square.element = REDMCSB_F0804_ELEMENT_CORRIDOR;
+    state.square.firstThing = REDMCSB_F0804_THING_END_OF_LIST;
+    state.square.floorOrnamentOrdinalWithFootprints = (int16_t)0x8001;
+    request.champion.wizardSpellCount = 1;
+    callbacks.floorOrnamentIndex = floor_ornament_index;
+    if (!expect(F0804_DrawMagicMap_Compat(&request, &callbacks) == 1,
+                "floor ornament dispatch succeeds") ||
+        !expect(state.iconCount == 2 && state.icons[0] == 2 && state.icons[1] == 83,
+                "first floor ornament uses zero-based source table index with footprints")) return 1;
+    state.iconCount = 0;
+    state.square.floorOrnamentOrdinalWithFootprints = 2;
+    if (!expect(F0804_DrawMagicMap_Compat(&request, &callbacks) == 1 &&
+                state.iconCount == 2 && state.icons[1] == 90,
+                "second floor ornament uses second source table entry")) return 1;
+    state.iconCount = 0;
+    state.square.floorOrnamentOrdinalWithFootprints = (int16_t)0x8000;
+    if (!expect(F0804_DrawMagicMap_Compat(&request, &callbacks) == 1 &&
+                state.iconCount == 1 && state.icons[0] == 2,
+                "footprint without floor ornament does not index table")) return 1;
 
     puts("PASS redmcsb F0804 DrawMagicMap source lock");
     return 0;

@@ -809,7 +809,8 @@ static void expect_amiga_native_spell_families(M11_GameViewState *view, const ch
         {{0, 4, 3, 5}, {0x60, 0x6a, 0x6f, 0x77}, 4, 1, 15, 0x3013, 0x006a6f77u},
         {{0, 2, 2, 4}, {0x60, 0x68, 0x6e, 0x76}, 4, 4, 17, 0x7822, 0x00686e76u},
         {{0, 2, 1, 4}, {0x60, 0x68, 0x6d, 0x76}, 4, 3, 18, 0x8423, 0x00686d76u},
-        {{0, 2, 1, 5}, {0x60, 0x68, 0x6d, 0x77}, 4, 3, 17, 0xb433, 0x00686d77u}
+        {{0, 2, 1, 5}, {0x60, 0x68, 0x6d, 0x77}, 4, 3, 17, 0xb433, 0x00686d77u},
+        {{0, 4, 1, 0}, {0x60, 0x6a, 0x6d, 0}, 3, 1, 18, 0x5032, 0x006a6d00u}
     };
     CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
     if (!profile || !profile->amiga_magic_rune_cost_table.valid) {
@@ -885,7 +886,7 @@ static void expect_amiga_native_spell_families(M11_GameViewState *view, const ch
             DM1_MAP_TIME_TIME(runtime->timeline_queue.events[champion->EnableActionEventIndex].map_time)
                 == now + (unsigned)(spells[n].descriptor >> 10) &&
             view->actionDisabledTicks[caster] > 0, "Amiga native spell schedules C11 and gates actions");
-        if (n == 0 || n == 3) {
+        if (n == 0 || n == 3 || spells[n].id == UINT32_C(0x006a6d00)) {
             expect_true(runtime->projectiles.count == before_count + 1 &&
                 view->world.projectileDisabledMovementTicks == 4 &&
                 view->world.lastProjectileDisabledMovementDirection == (runtime->party_dir & 3),

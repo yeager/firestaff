@@ -642,6 +642,7 @@ int main(void)
           "converted restored TT_DOOR keeps its TT_1 follow-up source-owned");
 
     profile.csbwin_character_tail_invisible = 2u;
+    profile.party_state.Event71CountInvisibility = 2u;
     profile.csbwin_timers[0].function = 71u;
     profile.csbwin_timers[0].ubyte5 = 0u;
     profile.csbwin_timers[0].ubyte6 = 0u;
@@ -652,14 +653,16 @@ int main(void)
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
-              profile.csbwin_character_tail_invisible == 1u,
+              profile.csbwin_character_tail_invisible == 1u &&
+              profile.party_state.Event71CountInvisibility == 1u,
           "restored invisibility-expiry timer decrements its source party count");
 
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
-              profile.csbwin_character_tail_invisible == 1u,
+              profile.csbwin_character_tail_invisible == 1u &&
+              profile.party_state.Event71CountInvisibility == 1u,
           "stale invisibility-expiry identity cannot change the party count");
 
     profile.csbwin_character_tail_invisible = 0u;
@@ -701,6 +704,7 @@ int main(void)
           "underflowing champion-shield expiry remains fail-closed");
 
     profile.csbwin_character_tail_see_thru_walls = 2u;
+    profile.party_state.Event73CountThievesEye = 2u;
     profile.csbwin_timers[0].function = 73u;
     profile.csbwin_timers[0].ubyte5 = 0u;
     profile.csbwin_timers[0].ubyte6 = 0u;
@@ -711,14 +715,16 @@ int main(void)
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
-              profile.csbwin_character_tail_see_thru_walls == 1u,
+              profile.csbwin_character_tail_see_thru_walls == 1u &&
+              profile.party_state.Event73CountThievesEye == 1u,
           "restored Thieves Eye timer decrements its source party count");
 
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
-              profile.csbwin_character_tail_see_thru_walls == 1u,
+              profile.csbwin_character_tail_see_thru_walls == 1u &&
+              profile.party_state.Event73CountThievesEye == 1u,
           "stale Thieves Eye identity cannot change the party count");
 
     profile.csbwin_character_tail_see_thru_walls = 0u;
@@ -847,6 +853,7 @@ int main(void)
           "underflowing Fire Shield expiry remains fail-closed");
 
     profile.csbwin_character_tail_magic_footprints_active = 2u;
+    profile.party_state.Event79CountFootprints = 2u;
     profile.csbwin_timers[0].function = 79u;
     profile.csbwin_timers[0].ubyte5 = 0u;
     profile.csbwin_timers[0].ubyte6 = 0u;
@@ -857,14 +864,16 @@ int main(void)
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
-              profile.csbwin_character_tail_magic_footprints_active == 1u,
+              profile.csbwin_character_tail_magic_footprints_active == 1u &&
+              profile.party_state.Event79CountFootprints == 1u,
           "restored Magic Footprints timer expires one source effect");
 
     profile.csbwin_timers[0].source_index = 1u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
-              profile.csbwin_character_tail_magic_footprints_active == 1u,
+              profile.csbwin_character_tail_magic_footprints_active == 1u &&
+              profile.party_state.Event79CountFootprints == 1u,
           "stale Magic Footprints identity cannot change saved effect count");
 
     profile.csbwin_character_tail_magic_footprints_active = 0u;

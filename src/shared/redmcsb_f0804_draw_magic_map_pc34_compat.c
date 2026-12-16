@@ -106,12 +106,12 @@ int F0804_DrawMagicMap_Compat(const RedmcsbF0804Request_Compat *request,
             break;
         case REDMCSB_F0804_ELEMENT_CORRIDOR:
             f0804_icon(request, callbacks, 2);
-            if ((square.floorOrnamentOrdinalWithFootprints & ~F0804_FOOTPRINTS) != 0 &&
+            if (((uint16_t)square.floorOrnamentOrdinalWithFootprints & 0x7fff) != 0 &&
                 callbacks->floorOrnamentIndex != 0) {
                 f0804_icon(request, callbacks,
                             (int16_t)(callbacks->floorOrnamentIndex(
                                 callbacks->context,
-                                (int16_t)(square.floorOrnamentOrdinalWithFootprints & ~F0804_FOOTPRINTS)) + 78));
+                                (int16_t)(((uint16_t)square.floorOrnamentOrdinalWithFootprints & 0x7fff) - 1)) + 78));
             }
             break;
         case REDMCSB_F0804_ELEMENT_TELEPORTER:

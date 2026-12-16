@@ -811,8 +811,28 @@ int csb_v1_fmtowns_game_load_startup_party(
         bytes + party_magical_light_amount_offset);
     out_party->ShieldDefense = (int16_t)csb_v1_fmtowns_game_read_le16(
         bytes + party_info_offset + 4u);
+    {
+        const unsigned char *tail = bytes + party_info_offset;
+        unsigned i;
+        out_party->ScentStateValid = 1u;
+        out_party->Event73CountThievesEye = tail[2u];
+        out_party->Event79CountFootprints = tail[3u];
+        out_party->Event71CountInvisibility = tail[86u];
+        out_party->ScentCount = tail[10u];
+        out_party->FreezeLifeTicks = tail[11u];
+        out_party->FirstScentIndex = tail[12u];
+        out_party->LastScentIndex = tail[13u];
+        for (i = 0u; i < 24u; ++i) {
+            out_party->ScentWords[i] = csb_v1_fmtowns_game_read_le16(tail + 14u + i * 2u);
+            out_party->ScentStrengths[i] = tail[62u + i];
+        }
+    }
     out_party->Event73CountThievesEye = bytes[party_info_offset + 2u];
     out_party->Event71CountInvisibility = bytes[party_info_offset + 86u];
+    out_party->FireShieldDefense = (int16_t)csb_v1_fmtowns_game_read_le16(
+        bytes + party_info_offset + 6u);
+    out_party->SpellShieldDefense = (int16_t)csb_v1_fmtowns_game_read_le16(
+        bytes + party_info_offset + 8u);
     for (champion_index = 0u; champion_index < champion_count;
          ++champion_index) {
         const unsigned char *source = bytes + champion_index * champion_bytes;
@@ -1236,6 +1256,23 @@ static void csb_v1_fmtowns_game_patch_party_part(
                                    (uint16_t)party->ShieldDefense);
     bytes[champion_bytes * CSB_V1_MAX_CHAMPIONS + 2u] = party->Event73CountThievesEye;
     bytes[champion_bytes * CSB_V1_MAX_CHAMPIONS + 86u] = party->Event71CountInvisibility;
+    if (party->ScentStateValid) {
+        unsigned char *tail = bytes + champion_bytes * CSB_V1_MAX_CHAMPIONS;
+        unsigned i;
+        tail[3u] = party->Event79CountFootprints;
+        tail[10u] = party->ScentCount;
+        tail[11u] = party->FreezeLifeTicks;
+        tail[12u] = party->FirstScentIndex;
+        tail[13u] = party->LastScentIndex;
+        for (i = 0u; i < 24u; ++i) {
+            csb_v1_fmtowns_game_write_le16(tail + 14u + i * 2u, party->ScentWords[i]);
+            tail[62u + i] = party->ScentStrengths[i];
+        }
+    }
+    csb_v1_fmtowns_game_write_le16(bytes + champion_bytes * CSB_V1_MAX_CHAMPIONS + 6u,
+                                   (uint16_t)party->FireShieldDefense);
+    csb_v1_fmtowns_game_write_le16(bytes + champion_bytes * CSB_V1_MAX_CHAMPIONS + 8u,
+                                   (uint16_t)party->SpellShieldDefense);
 }
 
 static int csb_v1_fmtowns_game_write_user_save_internal(
@@ -1416,6 +1453,7 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
         CSB_V1_PartyState saved_party = runtime->party_state;
         saved_party.Event73CountThievesEye = runtime->csbwin_character_tail_see_thru_walls;
         saved_party.Event71CountInvisibility = runtime->csbwin_character_tail_invisible;
+        csb_v1_runtime_export_native_party_scents(runtime, &saved_party);
         csb_v1_fmtowns_game_patch_party_part(parts[2], &saved_party);
     }
     /* The runtime table is sparse after a group dies.  F31 indexes ACTIVE_GROUP
@@ -1656,6 +1694,7 @@ int csb_v1_fmtowns_game_apply_startup_state(
         free(new_dungeon);
         return 0;
     }
+    csb_v1_runtime_restore_native_party_scents(runtime, &state->party);
     /* Every saved active record must have its uniquely resolved C04 owner
      * before this point. GROUP.C F0183/F0184 uses the saved table index to
      * select that group; it is never legal to replace a missing owner. */
