@@ -21,6 +21,7 @@
 #include "theron_v1_world.h"
 #include "theron_v1_track02_thing_data.h"
 #include "theron_v1_track02_dungeon_map.h"
+#include "theron_v1_track02_actuator.h"
 #include "theron_v1_track02_item_categories.h"
 #include <stdio.h>
 #include <string.h>
@@ -587,6 +588,97 @@ static int source_pit_is_bypassed(
     return !(tile & 0x08u) || (tile & 0x01u);
 }
 
+/* A single source stair step can be published when both destination
+ * squares are open. Only source actuators at the final exit may be present,
+ * and they use the ordinary arrival queue. Other routes remain gated. */
+static int source_stair_plain_exit(const Theron_V1_World *world, int x, int y,
+                                   Theron_V1_SourceStairExit *out) {
+    Theron_V1_SourceMapPosition landing;
+    uint8_t tile;
+    int dungeon, level;
+    if (!world || !out || world->transition_pending || x < 0 || x > 255 ||
+        y < 0 || y > 255 || world->party.leader_dir < 0 ||
+        world->party.leader_dir > 3) return 0;
+    dungeon = world->current_dungeon;
+    level = world->current_level;
+    if (!theron_v1_source_stair_exit(world, dungeon, level, (uint8_t)x,
+            (uint8_t)y, (uint8_t)world->party.leader_dir, out) ||
+        !theron_v1_source_map_lookup(world, dungeon, level, (uint8_t)x,
+                                    (uint8_t)y, 1u, &landing) ||
+        !theron_v1_world_track02_runtime_tile(world, dungeon, landing.level,
+                                             landing.x, landing.y, &tile) ||
+        (tile >> 5) != 1u ||
+        !theron_v1_world_track02_runtime_tile(world, dungeon, out->position.level,
+            out->position.x, out->position.y, &tile) || (tile >> 5) != 1u)
+        return 0;
+    for (unsigned int i = 0u; i < world->source_object_count; ++i) {
+        const Theron_V1_SourceObjectRecord *o = &world->source_objects[i];
+        if (o->dungeon_id != dungeon) continue;
+        if ((o->level == level && o->x == x && o->y == y) ||
+            (o->level == landing.level && o->x == landing.x && o->y == landing.y))
+            return 0;
+        if (o->level == landing.level && o->x == out->position.x &&
+            o->y == out->position.y) {
+            Theron_Actuator actuator;
+            int matched = 0;
+            if (o->category != THERON_CAT_ACTUATOR || o->raw_size != 8u ||
+                theron_v1_track02_actuator_decode(o->raw, &actuator) != 0 ||
+                (actuator.type != TQ_ACT_FLOOR_PARTY &&
+                 actuator.type != TQ_ACT_FLOOR_MONSTER))
+                return 0;
+            for (int j = 0; j < world->object_count; ++j) {
+                const Theron_V1_Object *live = &world->objects[j];
+                if (live->type == THERON_OBJTYPE_SOURCE_ACTUATOR &&
+                    live->dungeon_id == dungeon && live->level == o->level &&
+                    live->x == o->x && live->y == o->y &&
+                    live->source_ref == o->source_ref &&
+                    live->source_index == o->source_index &&
+                    live->source_raw_size == o->raw_size &&
+                    memcmp(live->source_raw, o->raw, o->raw_size) == 0) {
+                    matched = 1;
+                    break;
+                }
+            }
+            if (!matched) return 0;
+        }
+    }
+    /* Runtime objects may have moved or been created after the source load. */
+    for (int i = 0; i < world->object_count; ++i) {
+        const Theron_V1_Object *o = &world->objects[i];
+        if (o->dungeon_id == dungeon &&
+            ((o->level == level && o->x == x && o->y == y) ||
+             (o->level == landing.level && o->x == landing.x && o->y == landing.y)))
+            return 0;
+        if (o->dungeon_id == dungeon && o->level == landing.level &&
+            o->x == out->position.x && o->y == out->position.y) {
+            int matched = 0;
+            if (o->type != THERON_OBJTYPE_SOURCE_ACTUATOR ||
+                o->source_category != THERON_CAT_ACTUATOR) return 0;
+            for (unsigned int j = 0u; j < world->source_object_count; ++j) {
+                const Theron_V1_SourceObjectRecord *source = &world->source_objects[j];
+                if (source->dungeon_id == dungeon && source->level == o->level &&
+                    source->x == o->x && source->y == o->y &&
+                    source->category == THERON_CAT_ACTUATOR &&
+                    source->source_ref == o->source_ref &&
+                    source->source_index == o->source_index) {
+                    matched = 1;
+                    break;
+                }
+            }
+            if (!matched) return 0;
+        }
+    }
+    for (unsigned int i = 0u; i < world->source_monster_count; ++i) {
+        const Theron_V1_SourceMonsterRecord *m = &world->source_monsters[i];
+        if (m->dungeon_id == dungeon &&
+            ((m->level == level && m->x == x && m->y == y) ||
+             (m->level == landing.level &&
+              ((m->x == landing.x && m->y == landing.y) ||
+               (m->x == out->position.x && m->y == out->position.y))))) return 0;
+    }
+    return 1;
+}
+
 /* Track 02 movement tests the decoded scope against the moving actor mask.
  * The party mask is 2. The absolute bit is retained in source flag bit 8. */
 static int source_coordinate_teleporter_moves_party(
@@ -739,11 +831,11 @@ Theron_MoveResult theron_v1_get_move_result(const Theron_V1_World *world, int di
     }
     if (tile == THERON_SQUARE_STAIRS_UP || tile == THERON_SQUARE_STAIRS_DOWN ||
         tile == THERON_SQUARE_STAIRS_UNRESOLVED) {
-        /* The preview must not promise a transition that the mutating route
-         * deliberately rejects for authenticated Track 02 until the original
-         * stairs consumer is bound. */
-        if (theron_v1_source_level_requires_item_provenance(world))
-            return THERON_MOVE_BLOCKED;
+        if (theron_v1_source_level_requires_item_provenance(world)) {
+            Theron_V1_SourceStairExit exit;
+            return source_stair_plain_exit(world, nx, ny, &exit)
+                ? THERON_MOVE_STAIRS : THERON_MOVE_BLOCKED;
+        }
         int target_level = world->current_level +
             (tile == THERON_SQUARE_STAIRS_UP ? -1 : 1);
         if (target_level < 0 ||
@@ -817,7 +909,9 @@ int theron_v1_move_party_original_command(Theron_V1_World *world,
     result = theron_v1_move_party(
         world, (facing + command_type -
                 THERON_ORIGINAL_COMMAND_MOVE_FORWARD) & 3);
-    if (result != THERON_MOVE_TELEPORT)
+    if (result != THERON_MOVE_TELEPORT &&
+        !(result == THERON_MOVE_STAIRS &&
+          theron_v1_source_level_requires_item_provenance(world)))
         world->party.leader_dir = (int8_t)facing;
     return result;
 }
@@ -954,14 +1048,40 @@ static int move_party_internal(Theron_V1_World *world, int direction) {
     /* ── Special squares: stairs ── */
     if (tile == THERON_SQUARE_STAIRS_UP || tile == THERON_SQUARE_STAIRS_DOWN ||
         tile == THERON_SQUARE_STAIRS_UNRESOLVED) {
-        /* Track 02 currently establishes that this is a stairs-class tile,
-         * but not its direction, destination map, or destination position.
-         * The old host model inferred +/- one level and reused the source
-         * coordinates; that is not an admissible production fallback for an
-         * authenticated level.  Keep the real-media route fail-closed until
-         * an original transition consumer supplies those fields. */
-        if (theron_v1_source_level_requires_item_provenance(world))
-            return THERON_MOVE_BLOCKED;
+        if (theron_v1_source_level_requires_item_provenance(world)) {
+            Theron_V1_SourceStairExit exit;
+            Theron_V1_Creature previous[THERON_MAX_CREATURES_PER_LEVEL];
+            int previous_level = world->current_level;
+            int previous_count = world->creature_count;
+            unsigned int queued = world->source_actuator_event_count;
+            if (!source_stair_plain_exit(world, nx, ny, &exit))
+                return THERON_MOVE_BLOCKED;
+            if (!queue_party_pose_change_events(world,
+                    previous_level, world->party.leader_x, world->party.leader_y,
+                    party_direction, 1, exit.position.level, exit.position.x,
+                    exit.position.y, (unsigned int)exit.facing, 0))
+                return THERON_MOVE_BLOCKED;
+            memcpy(previous, world->creatures, sizeof(previous));
+            world->current_level = exit.position.level;
+            if (theron_v1_world_spawn_level_creatures(world) < 0) {
+                world->current_level = previous_level;
+                world->creature_count = previous_count;
+                memcpy(world->creatures, previous, sizeof(previous));
+                while (world->source_actuator_event_count > queued) {
+                    --world->source_actuator_event_count;
+                    memset(&world->source_actuator_events[world->source_actuator_event_count],
+                           0, sizeof(world->source_actuator_events[0]));
+                }
+                return THERON_MOVE_BLOCKED;
+            }
+            world->party.leader_x = exit.position.x;
+            world->party.leader_y = exit.position.y;
+            world->party.leader_dir = (int8_t)exit.facing;
+            theron_v1_world_init_generators(world);
+            theron_v1_world_runtime_media_invalidate_cache(world);
+            theron_v1_apply_post_move_effects(world);
+            return THERON_MOVE_STAIRS;
+        }
         /* Teleporter-style result: queue transition but don't move */
         if (theron_v1_check_transition(world, nx, ny) == 0)
             return THERON_MOVE_BLOCKED;

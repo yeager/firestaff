@@ -1,5 +1,14 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — admit plain source stair exits
+
+Native movement now handles a bit-2-clear stair step when the landing and
+exit are open tiles. The entered stair and landing must be free of objects,
+and the exit may contain verified source actuators. Source monsters at any
+of these squares block the route. The preview uses the same admission checks. The route
+publishes normal departure and arrival events and initializes the destination
+level. Other stair paths remain gated. See the [source analysis](docs/source-lock/theron-disassembly/theron-map-lookup-20261216.md).
+
 ## 2026-12-16 — model the source stair exit candidate
 
 The read-only stair helper resolves a bit-2-clear map step, probes the

@@ -14,6 +14,9 @@
 
 - `DM2 PC JewelCase`: Route magic-map clicks to the existing map handler.
 
+- `Theron`: Support verified single-step stair routes with open destination
+  tiles and source-backed arrival actuators. Other stair routes remain gated.
+
 - `DM2 DOS`: Apply floor ornament rules to pits and class-6 floors on magic maps.
 
 - `DM2 DOS`: Resolve source floor text and actuator decorations on magic maps.

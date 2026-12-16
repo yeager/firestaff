@@ -27,6 +27,61 @@
 
 static int assert_real_item_roundtrip(Theron_V1_World *world);
 
+static void assert_real_source_plain_stair_move(const Theron_V1_World *world,
+                                                int dungeon) {
+    Theron_V1_World *copy;
+    if (dungeon != 2) return;
+    copy = malloc(sizeof(*copy));
+    assert(copy);
+    memcpy(copy, world, sizeof(*copy));
+    copy->current_level = 1;
+    copy->party.leader_x = 2;
+    copy->party.leader_y = 6;
+    copy->party.leader_dir = 0;
+    copy->transition_pending = 0;
+    copy->source_actuator_event_count = 0u;
+    assert(copy->levels[dungeon - 1][1].source_tiles[5][2] == 0x68u);
+    assert(theron_v1_get_move_result(copy, THERON_DIR_NORTH) == THERON_MOVE_STAIRS);
+    assert(theron_v1_move_party(copy, THERON_DIR_NORTH) == THERON_MOVE_STAIRS);
+    assert(copy->current_level == 2 && copy->party.leader_x == 4 &&
+           copy->party.leader_y == 5 && copy->party.leader_dir == 0);
+    memcpy(copy, world, sizeof(*copy));
+    copy->current_level = 1;
+    copy->party.leader_x = 2;
+    copy->party.leader_y = 6;
+    copy->party.leader_dir = 2;
+    copy->transition_pending = 0;
+    copy->source_actuator_event_count = 0u;
+    assert(theron_v1_move_party_original_command(
+               copy, THERON_ORIGINAL_COMMAND_MOVE_BACKWARD) == THERON_MOVE_STAIRS);
+    assert(copy->current_level == 2 && copy->party.leader_x == 4 &&
+           copy->party.leader_y == 5 && copy->party.leader_dir == 3);
+    memcpy(copy, world, sizeof(*copy));
+    copy->current_level = 1;
+    copy->party.leader_x = 2;
+    copy->party.leader_y = 6;
+    copy->party.leader_dir = 0;
+    copy->transition_pending = 0;
+    copy->source_actuator_event_count = 0u;
+    {
+        unsigned int i;
+        for (i = 0u; i < copy->source_object_count; ++i) {
+            Theron_V1_SourceObjectRecord *o = &copy->source_objects[i];
+            if (o->dungeon_id == dungeon && o->level == 2 &&
+                o->x == 4 && o->y == 5 && o->category == THERON_CAT_ACTUATOR) {
+                o->raw_size = 0u;
+                break;
+            }
+        }
+        assert(i < copy->source_object_count);
+    }
+    assert(theron_v1_get_move_result(copy, THERON_DIR_NORTH) == THERON_MOVE_BLOCKED);
+    assert(theron_v1_move_party(copy, THERON_DIR_NORTH) == THERON_MOVE_BLOCKED);
+    assert(copy->current_level == 1 && copy->party.leader_x == 2 &&
+           copy->party.leader_y == 6 && copy->source_actuator_event_count == 0u);
+    free(copy);
+}
+
 static void assert_real_source_stair_exits(Theron_V1_World *world, int dungeon,
                                            const Theron_DungeonData *maps) {
     static const int dx[] = {0, 1, 0, -1}, dy[] = {-1, 0, 1, 0};
@@ -129,6 +184,7 @@ static void assert_real_source_map_lookup(Theron_V1_World *world, int dungeon,
     assert(active_count == active[jp != 0][dungeon - 1]);
     assert(resolved_count == resolved[dungeon - 1]);
     assert_real_source_stair_exits(world, dungeon, maps);
+    assert_real_source_plain_stair_move(world, dungeon);
     if (maps->map_count > 0u) {
         Theron_V1_SourceMapPosition result = {-1, -1, -1};
         uint8_t verified = world->levels[dungeon - 1][0].source_header_verified;
