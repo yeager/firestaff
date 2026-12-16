@@ -1,3 +1,9 @@
+## 2026-12-16 — connect pending slots to live state
+
+Bind the source slot step to the verified party slot layout and preserve
+the source ordering of death dispatch and surviving-hit effects. The
+bounded helper does not publish those effects or run the world loop.
+
 ## 2026-12-16 — bind body armor selection to live combat
 
 The bounded six-part average is available. Verify the per-part defense

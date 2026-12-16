@@ -1,3 +1,10 @@
+## 2026-12-16 — model pending wound and damage slot processing
+
+The bounded $D5CD slot step merges and clears pending wounds before
+consuming damage. The caller owns death dispatch and subsequent effects.
+The [pending damage analysis](docs/source-lock/theron-disassembly/theron-pending-damage-source-20261216.md)
+records the source array addresses and instruction checks.
+
 ## 2026-12-16 — model body armor averaging
 
 Added the source-bounded six-part mask and integer average. The caller must

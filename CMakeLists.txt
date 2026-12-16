@@ -57688,6 +57688,23 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_body_armor_average_s
         COMMAND test_theron_v1_body_armor_average_source)
 endif()
 
+# Theron source pending wound and damage slot processing.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_pending_slot_source.c")
+    add_executable(test_theron_v1_pending_slot_source
+        tests/test_theron_v1_pending_slot_source.c
+        src/theron/theron_v1_pending_slot_source.c
+        src/theron/theron_v1_pending_damage_source.c)
+    target_include_directories(test_theron_v1_pending_slot_source PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_pending_slot_source PRIVATE
+            -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_pending_slot_source PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_pending_slot_source COMMAND test_theron_v1_pending_slot_source)
+endif()
+
 # Theron source pending damage arithmetic and consumption decisions.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_pending_damage_source.c")
     add_executable(test_theron_v1_pending_damage_source
