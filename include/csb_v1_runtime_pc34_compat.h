@@ -857,6 +857,10 @@ typedef struct {
     unsigned int            language_text_count;
     uint16_t                language_text_offsets[256];
     char                    language_text_bytes[4096];
+    /* PANEL.C G2016: transient per-champion, per-base-skill highlights.
+     * F0304 sets them on a level gain; F0353 clears only the viewed
+     * champion when the leader hand is empty. They are not save data. */
+    uint8_t skill_recently_upgraded[CSB_V1_MAX_CHAMPIONS][4];
 } CSB_V1_RuntimeProfile;
 
 /* ReDMCSB TEXT.C F0046: supported Atari ST, Amiga A31/A35, and FM Towns

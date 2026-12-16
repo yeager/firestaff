@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore native CSB skill and statistics panels, skill upgrade highlights and Atari ST scroll composition.
+
 ## CSB
 
 - Load native Amiga text tables for the selected language and avoid requiring the FM Towns poison label for unpoisoned champions.

@@ -840,11 +840,17 @@ static void test_csb_f0304_throw_experience(void)
           c->Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_MAX] == 52 &&
           p.csbwin_random_seed == 0xb0e7f6d6u,
           "F0304 level-up consumes the source RNG sequence and updates maxima");
+    CHECK(p.skill_recently_upgraded[0][1] == 1 &&
+          !p.skill_recently_upgraded[0][0] && !p.skill_recently_upgraded[0][2] &&
+          !p.skill_recently_upgraded[1][1],
+          "F0304 marks only the champion's upgraded base skill");
+    memset(p.skill_recently_upgraded, 0, sizeof(p.skill_recently_upgraded));
     c->SkillExperience[1] = c->SkillExperience[10] = 490;
     p.csbwin_random_seed_valid = 0;
     CHECK(csb_v1_runtime_add_skill_experience_pc34(&p, 0, 10, 8) == -1 &&
-          c->SkillExperience[1] == 490 && c->SkillExperience[10] == 490,
-          "F0304 rejects an unresolvable level-up without partial XP");
+          c->SkillExperience[1] == 490 && c->SkillExperience[10] == 490 &&
+          !p.skill_recently_upgraded[0][1],
+          "F0304 rejects an unresolvable level-up without partial XP or highlight");
     csb_v1_runtime_cleanup(&p);
 }
 

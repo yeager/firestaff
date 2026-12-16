@@ -2244,6 +2244,9 @@ typedef struct M11_GameViewState {
     int csbAtariStSourceViewportY;
     int csbAtariStSourceViewportDirection;
     uint8_t csbAtariStSourceViewport[224 * 136];
+    /* Native CSB Amiga F0351 source layout, resolved once at boot. */
+    int csbAmigaF0351TextOriginsValid;
+    int csbAmigaF0351TextOrigins[4];
 } M11_GameViewState;
 
 /* Raw F0712 admission; no semantic token or host shortcut substitutes for

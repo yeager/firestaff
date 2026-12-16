@@ -807,6 +807,42 @@ int csb_v1_media720_f0290_value_origin(
     return 1;
 }
 
+int csb_v1_media720_f0351_text_origins(
+    const uint8_t *layout, size_t size, int be,
+    int *skill_x, int *skill_y, int *stat_x, int *stat_y)
+{
+    CSB_V1_LayoutRecordView root, viewport, panel_size, panel, skill, stat;
+    int x, y;
+    if (!skill_x || !skill_y || !stat_x || !stat_y ||
+        !layout_record(layout, size, be, 3u, &root) ||
+        root.type != 9u || root.parent != 0u ||
+        !layout_record(layout, size, be, 4u, &viewport) ||
+        viewport.type != 1u || viewport.parent != 3u ||
+        !layout_record(layout, size, be, 100u, &panel_size) ||
+        panel_size.type != 9u || panel_size.parent != 4u ||
+        panel_size.data1 != 144 || panel_size.data2 != 73 ||
+        !layout_record(layout, size, be, 101u, &panel) ||
+        panel.type != 0u || panel.parent != 100u ||
+        !layout_record(layout, size, be, 557u, &skill) ||
+        skill.type != 4u || skill.parent != 101u ||
+        !layout_record(layout, size, be, 559u, &stat) ||
+        stat.type != 4u || stat.parent != 101u) return 0;
+    /* COORD.C F0635/F0636: C101 is centered in C100 and C557/C559
+     * anchor their top-left to C101's bottom-left with a one-pixel
+     * coordinate request. F0052 receives the resulting Y directly. */
+    x = viewport.data1 + panel.data1 - ((panel_size.data1 + 1) >> 1);
+    y = viewport.data2 + panel.data2 - ((panel_size.data2 + 1) >> 1);
+    if (x < 0 || y < 0 || x + panel_size.data1 > root.data1 ||
+        y + panel_size.data2 > root.data2 ||
+        skill.data1 < 0 || skill.data2 < 0 ||
+        stat.data1 < 0 || stat.data2 < 0 ||
+        skill.data1 >= panel_size.data1 || stat.data1 >= panel_size.data1 ||
+        skill.data2 >= panel_size.data2 || stat.data2 >= panel_size.data2) return 0;
+    *skill_x = x + skill.data1; *skill_y = y + skill.data2;
+    *stat_x = x + stat.data1; *stat_y = y + stat.data2;
+    return 1;
+}
+
 int csb_v1_media720_f0355_label_origin(
     const uint8_t *layout, size_t size, int be, int label_index,
     int *out_x, int *out_y)

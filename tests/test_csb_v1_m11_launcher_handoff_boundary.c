@@ -3063,6 +3063,133 @@ static void expect_amiga_floor_pit_matrix(M11_GameViewState *view,
 /* ReDMCSB PANEL.C F0347 expands C017 into the 224x136 viewport rectangle
  * when the inventory command is active.  Amiga C03 has no PC34 terminal
  * session, so this must come directly from its own big-endian GRAPHICS.DAT. */
+/* Exercise the actual native F0351 compositor with original ADF graphics.
+ * Synthetic champion values isolate the text path; original C700, M653 and
+ * C696 remain the pixel and language authorities. */
+static void expect_amiga_language_statistics(M11_GameViewState *view)
+{
+    static const unsigned int text_indices[] = {700u, 737u, 747u};
+    static const char *const names[] = {"STRENGTH", "FORCE", "STAERKE"};
+    CSB_V1_BootProfile *profile;
+    CSB_V1_Champion old_champion;
+    struct ChampionState_Compat old_mirror;
+    uint8_t *graphics = NULL, font[768], text[4096], framebuffer[320 * 200];
+    char old_text[4096];
+    uint16_t old_offsets[256];
+    size_t graphics_size = 0u, size = 0u;
+    unsigned int old_count;
+    int old_count_native, old_valid, old_active, old_mirror_count, old_ordinal;
+    int old_inventory, old_eye, old_stats, old_hand_present;
+    unsigned short old_hand;
+    uint8_t old_language;
+    if (!view || !(profile = (CSB_V1_BootProfile *)view->csbBootProfile) ||
+        !asset_read_path_alloc(profile->graphics_path, &graphics, &graphics_size) ||
+        !graphics || csb_v1_graphics_decode_raw_entry_pc34(graphics, graphics_size,
+            695u, font, sizeof(font), &size) != 0 || size != sizeof(font)) {
+        free(graphics);
+        expect_true(0, "Amiga F0351 loads the native M653 font");
+        return;
+    }
+    expect_true(view->originalFontAvailable &&
+        M11_Font_ResolvedGraphicIndex(&view->originalFont) == 695 &&
+        view->csbAmigaF0351TextOriginsValid &&
+        view->csbAmigaF0351TextOrigins[0] == 108 &&
+        view->csbAmigaF0351TextOrigins[1] == 58 &&
+        view->csbAmigaF0351TextOrigins[2] == 174 &&
+        view->csbAmigaF0351TextOrigins[3] == 86,
+        "Amiga boot binds native M653 and F0351 geometry once");
+    old_champion = profile->runtime.party_state.Champions[0];
+    old_mirror = view->world.party.champions[0];
+    old_count_native = profile->runtime.party_state.ChampionCount;
+    old_valid = profile->runtime.party_state_valid;
+    old_count = profile->runtime.language_text_count;
+    memcpy(old_text, profile->runtime.language_text_bytes, sizeof(old_text));
+    memcpy(old_offsets, profile->runtime.language_text_offsets, sizeof(old_offsets));
+    old_language = profile->amiga_language_index;
+    old_active = view->world.party.activeChampionIndex;
+    old_mirror_count = view->world.party.championCount;
+    old_ordinal = view->dm1InventoryChampionOrdinal;
+    old_inventory = view->inventoryPanelActive;
+    old_eye = view->v1EyePressActive;
+    old_stats = view->v1ChampionStatsPanelActive;
+    old_hand_present = view->leaderHandObjectPresent;
+    old_hand = view->leaderHandThing;
+    memset(&profile->runtime.party_state.Champions[0], 0,
+           sizeof(profile->runtime.party_state.Champions[0]));
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_state_valid = 1;
+    {
+        CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[0];
+        champ->CurrentHealth = 100;
+        champ->SkillExperienceValid = 1;
+        for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) champ->Slots[i] = THING_NONE;
+        for (int i = 0; i < 4; ++i) champ->SkillExperience[i] = 500u;
+        for (int i = 0; i < 6; ++i) {
+            champ->Statistics[i][CSB_V1_STAT_CUR] = 30;
+            champ->Statistics[i][CSB_V1_STAT_MAX] = 30;
+        }
+    }
+    view->world.party.champions[0].present = 1;
+    view->world.party.activeChampionIndex = 0;
+    view->world.party.championCount = 1;
+    view->dm1InventoryChampionOrdinal = 1;
+    view->inventoryPanelActive = 1;
+    view->v1EyePressActive = 1;
+    view->v1ChampionStatsPanelActive = 1;
+    view->leaderHandObjectPresent = 0;
+    view->leaderHandThing = THING_NONE;
+    {
+    const int english_only = profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+                             profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN;
+    for (unsigned int language = 0; language < (english_only ? 1u : 3u); ++language) {
+        int matches = 0;
+        int loaded = english_only ||
+            (csb_v1_graphics_decode_raw_entry_pc34(
+                graphics, graphics_size, text_indices[language], text, sizeof(text),
+                &size) == 0 &&
+             csb_v1_runtime_load_language_texts_c700(&profile->runtime, text, size));
+        profile->amiga_language_index = (uint8_t)language;
+        memset(framebuffer, 0xff, sizeof(framebuffer));
+        if (loaded && (english_only || !strcmp(csb_v1_runtime_language_text_c700(&profile->runtime, 42),
+                              names[language]))) {
+            M11_GameView_Draw(view, framebuffer, 320, 200);
+            /* C557=(108,58), F0644 baseline-4, viewport screen Y=33.
+             * Check the actual first statistic's native glyph pixels at
+             * C557/C559 row 0 without relying on M11's glyph painter. */
+            matches = 1;
+            for (size_t c = 0; names[language][c]; ++c) {
+                unsigned int ch = (unsigned char)names[language][c];
+                for (int y = 0; y < 6; ++y) for (int x = 0; x < 6; ++x) {
+                    unsigned int bit = ch * 8u + 3u + (unsigned int)x;
+                    unsigned int pixel = (font[y * 128u + bit / 8u] >>
+                                          (7u - bit % 8u)) & 1u;
+                    if ((framebuffer[(115 + y) * 320 + 108 + (int)c * 6 + x] & 15u)
+                        != (pixel ? 13u : 12u)) matches = 0;
+                }
+            }
+        }
+        expect_true(matches, "Amiga F0351 draws the selected C700 statistic label with M653");
+    }
+    }
+    profile->runtime.party_state.Champions[0] = old_champion;
+    profile->runtime.party_state.ChampionCount = old_count_native;
+    profile->runtime.party_state_valid = old_valid;
+    profile->runtime.language_text_count = old_count;
+    memcpy(profile->runtime.language_text_bytes, old_text, sizeof(old_text));
+    memcpy(profile->runtime.language_text_offsets, old_offsets, sizeof(old_offsets));
+    profile->amiga_language_index = old_language;
+    view->world.party.champions[0] = old_mirror;
+    view->world.party.activeChampionIndex = old_active;
+    view->world.party.championCount = old_mirror_count;
+    view->dm1InventoryChampionOrdinal = old_ordinal;
+    view->inventoryPanelActive = old_inventory;
+    view->v1EyePressActive = old_eye;
+    view->v1ChampionStatsPanelActive = old_stats;
+    view->leaderHandObjectPresent = old_hand_present;
+    view->leaderHandThing = old_hand;
+    free(graphics);
+}
+
 static void expect_amiga_c017_inventory_source_frame(M11_GameViewState *view,
                                                       const char *label)
 {
@@ -7584,6 +7711,230 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
         expect_true(samples > 0 && bad == 0,
             "Atari F0342 champion bones identify the owner before the object name");
     }
+    {
+        CSB_V1_DungeonData *original_dungeon = profile->runtime.dungeon_handle;
+        CSB_V1_DungeonData fixture = *d;
+        uint8_t *raw = malloc((size_t)d->raw_size + 4u);
+        uint16_t scroll = THING_NONE;
+        char text[DM1_V1_SCROLL_TEXT_MAX_LENGTH];
+        unsigned int bad = 0, samples = 0, panel_samples = 0;
+        /* Atari CSB's fresh dungeon has no scroll records. Bind a
+         * controlled C07 record to an authentic C02 text record instead. */
+        if (raw && (d->raw_size & 1) == 0) {
+            memcpy(raw, d->raw_data, (size_t)d->raw_size);
+            memset(raw + d->raw_size, 0, 4u);
+            fixture.raw_data = raw;
+            fixture.raw_size += 4;
+            fixture.thing_data_bases[THING_TYPE_SCROLL] = d->raw_size;
+            fixture.thing_type_counts[THING_TYPE_SCROLL] = 1;
+            profile->runtime.dungeon_handle = &fixture;
+            for (int i = 0; i < d->thing_type_counts[THING_TYPE_TEXTSTRING] && i < 1024; ++i) {
+                uint16_t candidate = (uint16_t)(THING_TYPE_SCROLL << 10);
+                raw[d->raw_size + 2] = (uint8_t)i;
+                raw[d->raw_size + 3] = (uint8_t)(i >> 8);
+                if (csb_v1_runtime_decode_scroll_text_pc34(&profile->runtime, candidate,
+                                                           text, sizeof(text)) &&
+                    strcmp(text, "MAGICMAP") && strncmp(text, "MAGICMAP\n", 9) &&
+                    !strstr(text, "CREANAME") && strchr(text, '\n')) {
+                    scroll = candidate;
+                    break;
+                }
+            }
+        }
+        if (scroll != THING_NONE && M11_Font_IsLoaded(&view->originalFont)) {
+            const M11_AssetSlot *panel = M11_AssetLoader_Load(&view->assetLoader, 23u);
+            int lines = 1, len = 0, y;
+            char *tail = strchr(text, '\n') + 1, *end = tail;
+            for (; *end; ++end) if (*end == '\n') ++lines;
+            if (end > tail) {
+                if (end[-1] != '\n') ++lines;
+                else if (end - tail >= 2 && end[-2] == '\n') --lines;
+            }
+            while (text[len] && text[len] != '\n') ++len;
+            y = 33 + 92 - 7 * lines / 2 - 4;
+            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = scroll;
+            view->v1EyePressActive = 0;
+            memset(frame, 0, 320u * 200u);
+            M11_GameView_Draw(view, frame, 320, 200);
+            if (!panel || !panel->pixels || panel->width != 144 || panel->height != 73) ++bad;
+            else {
+                for (int row = 0; row < 4; ++row)
+                    for (int col = 0; col < 144; ++col) {
+                        unsigned char v = panel->pixels[row * 144 + col];
+                        if (v == 8u) continue;
+                        ++panel_samples;
+                        bad += frame[(85 + row) * 320 + 128 + col] != v;
+                    }
+            }
+            for (int i = 0; i < len; ++i) {
+                unsigned char ch = (unsigned char)text[i];
+                if (ch >= 'A' && ch <= 'Z') ch -= 64u;
+                else if (ch >= '{') ch -= 96u;
+                for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                    for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                        unsigned char v = M11_Font_GetPixel(&view->originalFont,
+                            ch * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row) ? 0u : 15u;
+                        int x = 48 + 162 - 3 * len + 6 * i + col;
+                        ++samples;
+                        if (x >= 0 && x < 320 && y + row >= 0 && y + row < 200)
+                            bad += frame[(y + row) * 320 + x] != v;
+                    }
+            }
+        }
+        profile->runtime.dungeon_handle = original_dungeon;
+        free(raw);
+        expect_true(samples > 0 && panel_samples > 0 && bad == 0,
+            "Atari F0341 draws original scroll panel and centered special alphabet");
+    }
+    {
+        /* Atari S20E/S21E do not compile PANEL.C F0805/F0802's
+         * substitutions. A controlled C07/C02 stream exercises both literals
+         * with the original Atari panel and font. */
+        CSB_V1_DungeonData *original_dungeon = profile->runtime.dungeon_handle;
+        CSB_V1_DungeonData fixture = *d;
+        uint8_t *raw = malloc((size_t)d->raw_size + 20u);
+        const char *literal = "CREANAME\nMAGICMAP";
+        unsigned int samples = 0, bad = 0;
+        if (raw && (d->raw_size & 1) == 0) {
+            uint8_t *tail = raw + d->raw_size;
+            memcpy(raw, d->raw_data, (size_t)d->raw_size);
+            memset(tail, 0, 20u);
+            fixture.raw_data = raw;
+            fixture.raw_size += 20;
+            fixture.thing_data_bases[THING_TYPE_SCROLL] = d->raw_size;
+            fixture.thing_type_counts[THING_TYPE_SCROLL] = 1;
+            fixture.thing_data_bases[THING_TYPE_TEXTSTRING] = d->raw_size + 4;
+            fixture.thing_type_counts[THING_TYPE_TEXTSTRING] = 1;
+            fixture.text_data_base = d->raw_size + 8;
+            fixture.text_word_count = 6;
+            for (int i = 0; i < 18; ++i) {
+                unsigned char ch = i < 17 ? (unsigned char)literal[i] : 0u;
+                unsigned int code = ch >= 'A' && ch <= 'Z' ? ch - 'A' :
+                                    ch == '\n' ? 28u : 31u;
+                unsigned int word = (unsigned int)(i / 3) * 2u + 8u;
+                unsigned int shift = 10u - 5u * (unsigned int)(i % 3);
+                unsigned int value = (unsigned int)tail[word] | ((unsigned int)tail[word + 1] << 8);
+                value |= code << shift;
+                tail[word] = (uint8_t)value;
+                tail[word + 1] = (uint8_t)(value >> 8);
+            }
+            profile->runtime.dungeon_handle = &fixture;
+            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] =
+                (uint16_t)(THING_TYPE_SCROLL << 10);
+            view->v1EyePressActive = 0;
+            memset(frame, 0, 320u * 200u);
+            M11_GameView_Draw(view, frame, 320, 200);
+            for (int line = 0; line < 2; ++line) {
+                const char *expected = line ? "MAGICMAP" : "CREANAME";
+                int y = 33 + 92 - 7 * 2 / 2 - 4 + line * 7;
+                for (int i = 0; expected[i]; ++i) {
+                    unsigned char ch = (unsigned char)(expected[i] - 'A' + 1);
+                    for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                        for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                            unsigned char v = M11_Font_GetPixel(&view->originalFont,
+                                ch * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row) ? 0u : 15u;
+                            ++samples;
+                            bad += frame[(y + row) * 320 + 186 + i * 6 + col] != v;
+                        }
+                }
+            }
+        }
+        profile->runtime.dungeon_handle = original_dungeon;
+        free(raw);
+        expect_true(samples > 0 && bad == 0,
+            "Atari F0341 prints CREANAME and MAGICMAP literally without later-platform substitutions");
+    }
+    {
+        static const char *const labels[6] = {
+            "STRENGTH", "DEXTERITY", "WISDOM", "VITALITY", "ANTI-MAGIC", "ANTI-FIRE"
+        };
+        static const char *const ranks[15] = {
+            "NEOPHYTE", "NOVICE", "APPRENTICE", "JOURNEYMAN", "CRAFTSMAN",
+            "ARTISAN", "ADEPT", "EXPERT", "` MASTER", "a MASTER",
+            "b MASTER", "c MASTER", "d MASTER", "e MASTER", "ARCHMASTER"
+        };
+        CSB_V1_Champion saved = profile->runtime.party_state.Champions[0];
+        CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[0];
+        int old_stats = view->v1ChampionStatsPanelActive;
+        unsigned int samples = 0, bad = 0;
+        int level;
+        champ->SkillExperienceValid = 1;
+        for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) champ->Slots[i] = THING_NONE;
+        for (int i = 0; i < CSB_V1_FULL_SKILL_COUNT; ++i) {
+            champ->SkillExperience[i] = 0;
+            champ->SkillTemporaryExperience[i] = 0;
+        }
+        champ->SkillExperience[0] = 64000;
+        champ->SkillTemporaryExperience[1] = 10000;
+        for (int i = 0; i < 6; ++i) {
+            champ->Statistics[i][CSB_V1_STAT_CUR] = i == 0 ? 10 : i == 1 ? 30 : 20;
+            champ->Statistics[i][CSB_V1_STAT_MAX] = 20;
+        }
+        view->v1ChampionStatsPanelActive = 1;
+        view->v1EyePressActive = 1;
+        view->leaderHandObjectPresent = 0;
+        level = csb_v1_runtime_get_champion_skill_level(&profile->runtime, 0, 0x8000);
+        if (csb_v1_runtime_get_champion_skill_level(&profile->runtime, 0, 1 | 0x8000) != 1 ||
+            csb_v1_runtime_get_champion_skill_level(&profile->runtime, 0, 1) <= 1) ++bad;
+        memset(frame, 0, 320u * 200u);
+        M11_GameView_Draw(view, frame, 320, 200);
+        for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+            for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                unsigned char v = M11_Font_GetPixel(&view->originalFont,
+                    (unsigned char)'H' * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
+                ++samples;
+                bad += frame[(145 + row) * 320 + 53 + col] != v;
+            }
+        for (int i = 0; i < 6; ++i) {
+            char current[4], maximum[5] = "/ 20";
+            int value = i == 0 ? 10 : i == 1 ? 30 : 20;
+            unsigned char color = i == 0 ? 8u : i == 1 ? 7u : 13u;
+            const char *runs[3] = {labels[i], current, maximum};
+            int xs[3] = {156, 222, 240};
+            (void)snprintf(current, sizeof(current), "%3d", value);
+            for (int run = 0; run < 3; ++run)
+                for (int c = 0; runs[run][c]; ++c)
+                    for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                        for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                            unsigned char v = M11_Font_GetPixel(&view->originalFont,
+                                (unsigned char)runs[run][c] * M11_FONT_CHAR_CELL_WIDTH +
+                                M11_FONT_X_OFFSET + col, row) ? (run == 1 ? color : 13u) : 12u;
+                            ++samples;
+                            bad += frame[(115 + i * 7 + row) * 320 + xs[run] + c * 6 + col] != v;
+                        }
+        }
+        if (level >= 2 && level <= 16) {
+            char rank[40];
+            (void)snprintf(rank, sizeof(rank), "%s FIGHTER", ranks[level - 2]);
+            for (int c = 0; rank[c]; ++c)
+                for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                    for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                        unsigned char v = M11_Font_GetPixel(&view->originalFont,
+                            (unsigned char)rank[c] * M11_FONT_CHAR_CELL_WIDTH +
+                            M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
+                        ++samples;
+                        bad += frame[(87 + row) * 320 + 156 + c * 6 + col] != v;
+                    }
+        } else ++bad;
+        {
+            const M11_AssetSlot *panel = M11_AssetLoader_Load(&view->assetLoader, 20u);
+            unsigned int empty_samples = 0;
+            if (!panel || !panel->pixels || panel->width != 144 || panel->height != 73) ++bad;
+            else for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                for (int col = 0; col < 80; ++col) {
+                    unsigned char v = panel->pixels[(94 - 85 + row) * 144 + 28 + col];
+                    if (v == 8u) continue;
+                    ++empty_samples;
+                    bad += frame[(94 + row) * 320 + 156 + col] != v;
+                }
+            if (!empty_samples) ++bad;
+        }
+        profile->runtime.party_state.Champions[0] = saved;
+        view->v1ChampionStatsPanelActive = old_stats;
+        view->leaderHandObjectPresent = hand_present;
+        expect_true(samples > 0 && bad == 0,
+            "Atari F0351 prints permanent ranks and colored native statistic rows");
+    }
     expect_true(attribute_bad == 0, "Atari F0336 attributes follow the object name");
     expect_true(weight_bad == 0, "Atari F0342 weight follows attributes in source line order");
     expect_true(glyph_count > 0 && glyph_bad == 0,
@@ -8392,6 +8743,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
         &view, "A31M presents original C005 credits with the Amiga G0019 palette");
     expect_amiga_c017_inventory_source_frame(
         &view, "A31M inventory presents original Amiga C017 without a PC34 panel");
+    expect_amiga_language_statistics(&view);
     expect_amiga_candidate_c026_source_frame(
         &view, "A31M candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
@@ -8669,6 +9021,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
         &view, "A35M presents original C005 credits with the Amiga G0019 palette");
     expect_amiga_c017_inventory_source_frame(
         &view, "A35M inventory presents original Amiga C017 without a PC34 panel");
+    expect_amiga_language_statistics(&view);
     expect_amiga_candidate_c026_source_frame(
         &view, "A35M candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
@@ -8787,6 +9140,7 @@ static void run_real_amiga35_english_direct_handoff_if_available(void) {
     expect_amiga_prison_entrance_handoff(
         &view, "A35E enters native C004 Prison after its direct C03 handoff");
     expect_amiga_native_footprints(&view, "A35E");
+    expect_amiga_language_statistics(&view);
     expect_amiga_f0115_live_group_render(
         &view, "A35E",
         "A35E F0115 draws a live original C04 group from native M618 media");
@@ -8908,6 +9262,7 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
     expect_amiga_prison_entrance_handoff(
         &view, "A31E enters native C004 Prison after its direct C03 handoff");
     expect_amiga_native_footprints(&view, "A31E");
+    expect_amiga_language_statistics(&view);
     expect_amiga_f0115_live_group_render(
         &view, "A31E",
         "A31E F0115 draws a live original C04 group from native M618 media");

@@ -107,6 +107,12 @@ int csb_v1_media720_f0345_food_water_layout(
     const int label_width[3], const int label_height[3],
     CSB_V1_F31FoodWaterLayout *out);
 
+/* PANEL.C F0351 resolves C557/C559 through native C101. Coordinates
+ * are viewport-relative text baselines, not framebuffer coordinates. */
+int csb_v1_media720_f0351_text_origins(
+    const uint8_t *layout, size_t size, int big_endian,
+    int *skill_x, int *skill_y, int *stat_x, int *stat_y);
+
 /* F31E F0355 labels C547..C549. F31J has no corresponding text calls. */
 int csb_v1_media720_f0355_label_origin(
     const uint8_t *layout, size_t size, int big_endian, int label_index,

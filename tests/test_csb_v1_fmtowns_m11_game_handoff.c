@@ -2193,7 +2193,8 @@ static void check_f31_english_statistics(M11_GameViewState *view)
     unsigned short old_current, old_maximum;
     unsigned char frame[320 * 200];
     int sx, sy, tx, ty, vx, vy, wrong = 0, tested = 0;
-    if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN ||
+    if (!bp || (bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+                bp->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
         !bp->runtime.party_state_valid || !bp->runtime.party_state.ChampionCount)
         return;
     CHECK(f31_panel_child_zone(bp, 557u, 1, 1, &sx, &sy) &&
@@ -2219,6 +2220,15 @@ static void check_f31_english_statistics(M11_GameViewState *view)
         champ->Statistics[0][CSB_V1_STAT_MAX] = 50;
         memset(frame, 0x5a, sizeof(frame));
         f31_draw_source_frame(view, frame, 320, 200);
+        /* F31J's F0818 also routes ASCII STRENGTH to M653. Check the
+         * label itself as well as the numeric color, using the media font. */
+        for (int y = 0; y < 6; ++y) for (int x = 0; x < 6; ++x) {
+            int bit = M11_Font_GetPixel(&view->originalFont, 'S' * 8 + 3 + x, y);
+            int px = vx + sx + x, py = vy + ty - 4 + y;
+            ++tested;
+            if (px < 0 || px >= 320 || py < 0 || py >= 200 ||
+                frame[py * 320 + px] != (bit ? 13u : 12u)) ++wrong;
+        }
         /* F0644 writes six-pixel cells with baseline y+1, background 12.
          * F0288 pads the value to three characters. */
         for (int y = 0; y < 6; ++y) for (int x = 0; x < 6; ++x) {
@@ -2230,10 +2240,70 @@ static void check_f31_english_statistics(M11_GameViewState *view)
                 frame[py * 320 + px] != (bit ? color : 12u)) ++wrong;
         }
     }
-    CHECK(tested == 108 && !wrong,
-          "F31E F0351 paints native current statistics in red, green and gray");
+    CHECK(tested == 216 && !wrong,
+          "F31E/J F0351 paints native ASCII labels and colored statistics");
     champ->Statistics[0][CSB_V1_STAT_CUR] = old_current;
     champ->Statistics[0][CSB_V1_STAT_MAX] = old_maximum;
+    *view = saved;
+}
+
+/* F0304/F0351/F0353 share G2016, indexed by champion and base skill. */
+static void check_f31_recent_skill_highlight(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *bp = view ? view->csbBootProfile : NULL;
+    CSB_V1_F31InventorySlotRectangle face[2];
+    CSB_V1_Champion champion;
+    uint8_t flags[CSB_V1_MAX_CHAMPIONS][4];
+    M11_GameViewState saved;
+    unsigned char frame[320 * 200];
+    int sx, sy, vx, vy;
+    if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN ||
+        !bp->runtime.party_state_valid || !bp->runtime.party_state.ChampionCount ||
+        !f31_panel_child_zone(bp, 557u, 1, 1, &sx, &sy) ||
+        !csb_v1_media720_f0635_f31_face_rectangles(
+            bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, 0, face)) return;
+    saved = *view;
+    champion = bp->runtime.party_state.Champions[0];
+    memcpy(flags, bp->runtime.skill_recently_upgraded, sizeof(flags));
+    CSB_V1_Champion *c = &bp->runtime.party_state.Champions[0];
+    c->SkillExperienceValid = 1;
+    memset(c->SkillExperience, 0, sizeof(c->SkillExperience));
+    c->SkillExperience[0] = 500;
+    c->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+    c->Slots[CSB_V1_SLOT_NECK] = THING_NONE;
+    memset(bp->runtime.skill_recently_upgraded, 0, sizeof(flags));
+    bp->runtime.skill_recently_upgraded[0][0] = 1;
+    bp->runtime.skill_recently_upgraded[1][2] = 1;
+    view->inventoryPanelActive = 1;
+    view->dm1InventoryChampionOrdinal = 1;
+    view->candidateMirrorPanelActive = view->dm1PressingMouth = 0;
+    view->v1EyePressActive = view->v1ChampionStatsPanelActive = 1;
+    view->v1FoodWaterPanelActive = view->v1ObjectDescriptionPanelActive = 0;
+    view->leaderHandObjectPresent = 0;
+    view->dialogOverlayActive = view->mapOverlayActive = 0;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    for (int pass = 0; pass < 2; ++pass) {
+        int wrong = 0;
+        memset(frame, 0x5a, sizeof(frame));
+        f31_draw_source_frame(view, frame, 320, 200);
+        for (int y = 0; y < 6; ++y) for (int x = 0; x < 6; ++x) {
+            int bit = M11_Font_GetPixel(&view->originalFont, 'N' * 8 + 3 + x, y);
+            int px = vx + sx + x, py = vy + sy - 4 + y;
+            if (px < 0 || px >= 320 || py < 0 || py >= 200 ||
+                frame[py * 320 + px] != (bit ? (pass ? 13u : 7u) : 12u)) ++wrong;
+        }
+        CHECK(!wrong, "F31E F0351 paints recently upgraded base skills green until eye release");
+        if (!pass) {
+            (void)M11_GameView_HandlePointerButtonRelease(view,
+                vx + face[1].x + 1, vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            CHECK(!bp->runtime.skill_recently_upgraded[0][0] &&
+                  bp->runtime.skill_recently_upgraded[1][2],
+                  "F0353 clears only the viewed champion's highlights");
+            view->v1EyePressActive = view->v1ChampionStatsPanelActive = 1;
+        }
+    }
+    bp->runtime.party_state.Champions[0] = champion;
+    memcpy(bp->runtime.skill_recently_upgraded, flags, sizeof(flags));
     *view = saved;
 }
 
@@ -6988,6 +7058,7 @@ int main(void)
     check_f31_object_panel_indicator(&view);
     check_f31_object_surfaces(&view);
     check_f31_english_statistics(&view);
+    check_f31_recent_skill_highlight(&view);
     check_f31_eye_button(&view);
     check_f31_chest_pixels(&view, user_save_path && user_save_path[0]);
     check_f31_english_scroll(&view);

@@ -1,4 +1,14 @@
 - 2026-12-16: Bind original Amiga M564/C699/C700 text to the selected language. A failed binding restores the previous boot. FM Towns no longer requires C032 when the champion is not poisoned.
+
+## Native skill, statistics and scroll panels (2026-12-17)
+
+ReDMCSB PANEL.C F0351 now draws native Amiga and FM Towns skill ranks and
+statistics using the selected edition's text and font. F0304 marks upgraded
+base skills and F0353 clears the viewed champion's highlights when the leader
+hand is empty. The Atari ST uses its own statistics and scroll composition;
+its build does not expand the optional magic-map or creature-name tokens.
+Original-media tests cover the Amiga language layouts, FM Towns labels and
+Atari panel pixels. Full interactive visual parity remains to be checked.
 - 2026-12-16: Restore the F31 English skills/statistics panel and Atari champion-bone names from PANEL.C F0351/F0342. Original-media tests check the source panel, statistics and champion ownership.
 - 2026-12-16: Restore Atari inventory object icon and name composition from
   F0342/F0335. Original-media checks cover the icon and text raster.

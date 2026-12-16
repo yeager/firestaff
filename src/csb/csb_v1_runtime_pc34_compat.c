@@ -20897,6 +20897,9 @@ int csb_v1_runtime_add_skill_experience_pc34(
             champion->Statistics[i][CSB_V1_STAT_MAX] =
                 life.statistics[stat_to_lifecycle[i]][LIFECYCLE_STAT_MAXIMUM];
         champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+        /* CHAMPION.C F0304:981 marks the base skill, including when
+         * the award was for a hidden skill. */
+        profile->skill_recently_upgraded[champion_index][base] = 1;
     }
     for (j = 0; j < CSB_V1_FULL_SKILL_COUNT; ++j) {
         memcpy(&champion->SkillExperience[j], &life.skills20[j].experience,

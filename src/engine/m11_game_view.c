@@ -6160,6 +6160,69 @@ static void m11_csb_atari_st_description_line(
     }
 }
 
+/* PANEL.C F0351:2013-2110 paints C020, the four permanent
+ * skill ranks at (108,58), and six statistic rows at (108,86).
+ * F0303's 0x8000 flag excludes temporary experience. */
+static int m11_csb_atari_st_draw_statistics(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile, uint8_t *pixels)
+{
+    static const char *const ranks[15] = {
+        "NEOPHYTE", "NOVICE", "APPRENTICE", "JOURNEYMAN", "CRAFTSMAN",
+        "ARTISAN", "ADEPT", "EXPERT", "` MASTER", "a MASTER",
+        "b MASTER", "c MASTER", "d MASTER", "e MASTER", "ARCHMASTER"
+    };
+    static const char *const skills[4] = {"FIGHTER", "NINJA", "PRIEST", "WIZARD"};
+    static const char *const names[6] = {
+        "STRENGTH", "DEXTERITY", "WISDOM", "VITALITY", "ANTI-MAGIC", "ANTI-FIRE"
+    };
+    const CSB_V1_Champion *champ;
+    int owner, y = 33 + 58;
+    if (!state || !profile || !pixels || !state->v1ChampionStatsPanelActive ||
+        !state->v1EyePressActive ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE ||
+        !profile->runtime.party_state_valid || !state->originalFontAvailable ||
+        !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) !=
+            M11_FONT_GRAPHIC_INDEX_LEGACY) return 0;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
+        owner >= CSB_V1_MAX_CHAMPIONS) return 0;
+    champ = &profile->runtime.party_state.Champions[owner];
+    if (!champ->CurrentHealth ||
+        !m11_csb_atari_st_panel_graphic(state, 20u, 128, 85, 144, 73, 8u, pixels))
+        return 0;
+    for (int i = 0; i < 4; ++i) {
+        char line[40];
+        int level = csb_v1_runtime_get_champion_skill_level(&profile->runtime, owner, i | 0x8000);
+        if (level <= 1) continue;
+        if (level > 16) level = 16;
+        (void)snprintf(line, sizeof(line), "%s %s", ranks[level - 2], skills[i]);
+        for (int c = 0; line[c]; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
+                48 + 108 + 6 * c, y - 4, (unsigned char)line[c], 13u, 12, 1);
+        y += 7;
+    }
+    for (int i = 0; i < 6; ++i) {
+        char current[8], maximum[9];
+        int cur = champ->Statistics[i][CSB_V1_STAT_CUR];
+        int max = champ->Statistics[i][CSB_V1_STAT_MAX];
+        int color = CSB_ChampionPanel_StatisticCurrentColor(cur, max);
+        y = 33 + 86 + i * 7 - 4;
+        if (!CSB_ChampionPanel_FormatStatisticValue(cur, max, current, sizeof(current),
+                                                    maximum, sizeof(maximum))) return 0;
+        for (int c = 0; names[i][c]; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
+                48 + 108 + 6 * c, y, (unsigned char)names[i][c], 13u, 12, 1);
+        for (int c = 0; current[c]; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
+                48 + 174 + 6 * c, y, (unsigned char)current[c], (uint8_t)color, 12, 1);
+        for (int c = 0; maximum[c]; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
+                48 + 192 + 6 * c, y, (unsigned char)maximum[c], 13u, 12, 1);
+    }
+    return 1;
+}
+
 static int m11_csb_atari_st_object_name(
     const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     uint16_t thing, int icon, uint8_t *pixels)
@@ -6267,6 +6330,69 @@ static int m11_csb_atari_st_object_name(
                    (unsigned)weight % 10u);
     m11_csb_atari_st_description_line(state, pixels, &y, text);
     return 1;
+}
+
+/* PANEL.C F0341/F0340: C023 covers the panel at viewport (80,52).
+ * Atari S20E/S21E does not compile MEDIA629's magic-map or creature-name
+ * substitution branches. Those tokens remain literal on this platform.
+ * Scrolls use the special M653 alphabet, black on white. */
+static void m11_csb_atari_st_draw_scroll(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile, uint8_t *pixels)
+{
+    const uint8_t *panel;
+    int width, height, owner, lines = 1, y;
+    uint16_t thing;
+    char text[DM1_V1_SCROLL_TEXT_MAX_LENGTH], *line, *p;
+    if (!state || !profile || !pixels || !state->inventoryPanelActive ||
+        state->candidateMirrorPanelActive || state->dm1PressingMouth ||
+        !state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) !=
+            M11_FONT_GRAPHIC_INDEX_LEGACY || !profile->runtime.party_state_valid) return;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount) return;
+    thing = state->v1EyePressActive ?
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) :
+        profile->runtime.party_state.Champions[owner].Slots[CSB_V1_SLOT_ACTION_HAND];
+    if (THING_GET_TYPE(thing) != THING_TYPE_SCROLL ||
+        !csb_v1_runtime_decode_scroll_text_pc34(&profile->runtime, thing, text, sizeof(text))) return;
+    for (p = text; *p; ++p)
+        if (*p != '\n' && ((unsigned char)*p < 32u || (unsigned char)*p > 126u)) return;
+    if (!m11_csb_csbwin_hud_source_resolver(state, 23u, &panel, &width, &height) ||
+        width != 144 || height != 73) return;
+    for (int row = 0; row < height; ++row)
+        for (int col = 0; col < width; ++col)
+            if (panel[row * width + col] != 8u)
+                pixels[(33 + 52 + row) * 320 + 48 + 80 + col] = panel[row * width + col];
+    /* F0341 counts the first line and each subsequent newline, ignoring
+     * the final empty line after a double newline. */
+    p = text;
+    while (*p && *p != '\n') ++p;
+    if (*p) {
+        char *tail = p + 1, *end = tail;
+        for (; *end; ++end) if (*end == '\n') ++lines;
+        if (end > tail) {
+            if (end[-1] != '\n') ++lines;
+            else if (end - tail >= 2 && end[-2] == '\n') --lines;
+        }
+    }
+    y = 33 + 92 - (7 * lines) / 2 - 4;
+    line = text;
+    while (*line) {
+        size_t len;
+        p = line;
+        while (*p && *p != '\n') ++p;
+        len = (size_t)(p - line);
+        for (size_t i = 0; i < len; ++i) {
+            unsigned char ch = (unsigned char)line[i];
+            if (ch >= 'A' && ch <= 'Z') ch -= 64u;
+            else if (ch >= '{') ch -= 96u;
+            (void)M11_Font_DrawChar(&state->originalFont, pixels, 320, 200,
+                48 + 162 - (int)(3u * len) + (int)(6u * i), y, ch, 0u, 15, 1);
+        }
+        if (!*p) break;
+        line = p + 1;
+        y += 7;
+    }
 }
 
 /* ReDMCSB PANEL.C F0342:1136-1198 draws C020 and C029 before
@@ -6777,15 +6903,23 @@ static int m11_csb_present_atari_st_runtime_hud(
                                                      candidate)) {
             return 0;
         }
-        if (state->v1FoodWaterPanelActive &&
-            !m11_csb_atari_st_draw_food_water_panel(state, candidate)) return 0;
-        /* F0355/F0290 paint the Atari M653 text before F0333 overlays
-         * an open chest. The CSBWin text path has different glyph spacing. */
-        (void)m11_csb_draw_atari_st_inventory_values(state, candidate);
-        if (!m11_csb_atari_st_draw_object_description_material(
-                state, profile, &layout, candidate)) return 0;
-        if (!m11_csb_compose_csbwin_chest(state, profile, &layout, candidate)) return 0;
-        if (!m11_csb_atari_st_draw_object_indicator(state, profile, candidate)) return 0;
+        if (!state->candidateMirrorPanelActive && !state->dm1PressingMouth &&
+            state->v1ChampionStatsPanelActive && state->v1EyePressActive &&
+            DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) == THING_NONE) {
+            (void)m11_csb_draw_atari_st_inventory_values(state, candidate);
+            if (!m11_csb_atari_st_draw_statistics(state, profile, candidate)) return 0;
+        } else {
+            if (state->v1FoodWaterPanelActive &&
+                !m11_csb_atari_st_draw_food_water_panel(state, candidate)) return 0;
+            /* F0355/F0290 paint the Atari M653 text before F0333 overlays
+             * an open chest. The CSBWin text path has different glyph spacing. */
+            (void)m11_csb_draw_atari_st_inventory_values(state, candidate);
+            if (!m11_csb_atari_st_draw_object_description_material(
+                    state, profile, &layout, candidate)) return 0;
+            m11_csb_atari_st_draw_scroll(state, profile, candidate);
+            if (!m11_csb_compose_csbwin_chest(state, profile, &layout, candidate)) return 0;
+            if (!m11_csb_atari_st_draw_object_indicator(state, profile, candidate)) return 0;
+        }
     }
     memset(champion_bars, 0, sizeof(champion_bars));
     for (y = 0; y < state->world.party.championCount && y < 4; ++y) {
@@ -11194,8 +11328,9 @@ static void m11_draw_csb_fmtowns_object_surfaces(
 }
 
 /* PANEL.C F0351 replaces C017 with C020, then prints the base skill
- * ranks at C557 and the six statistics at C557/C559. F31E uses the
- * source M653 Latin font. F31J retains its separate text owner. */
+ * ranks at C557 and the six statistics at C557/C559. F31E and F31J
+ * use ASCII strings. TEXT.C F0818 and TEXT2.C F0644 select M653 for
+ * these strings even in F31J; Japanese text still uses its own font. */
 static void m11_draw_csb_fmtowns_english_statistics(
     const M11_GameViewState *state, unsigned char *fb, int width, int height)
 {
@@ -11216,7 +11351,9 @@ static void m11_draw_csb_fmtowns_english_statistics(
         !state->v1EyePressActive || !state->v1ChampionStatsPanelActive ||
         state->candidateMirrorPanelActive || state->dm1PressingMouth ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE ||
-        !(bp = state->csbBootProfile) || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN ||
+        !(bp = state->csbBootProfile) ||
+        (bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+         bp->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
         !bp->runtime.party_state_valid || !state->originalFontAvailable ||
         !M11_Font_IsLoaded(&state->originalFont) ||
         M11_Font_ResolvedGraphicIndex(&state->originalFont) != M11_FONT_GRAPHIC_INDEX_PC34)
@@ -11245,7 +11382,8 @@ static void m11_draw_csb_fmtowns_english_statistics(
         snprintf(line, sizeof(line), "%s %s", ranks[level - 2], skills[i]);
         for (int c = 0; line[c]; ++c)
             (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
-                vx + sx + c * 6, vy + y - 4, (unsigned char)line[c], 13u, 12, 1);
+                vx + sx + c * 6, vy + y - 4, (unsigned char)line[c],
+                bp->runtime.skill_recently_upgraded[owner][i] ? 7u : 13u, 12, 1);
         y += 7;
     }
     for (int i = 0; i < 6; ++i) {
@@ -12857,6 +12995,156 @@ static int m11_csb_amiga_apply_runtime_palette(
  * native owners remain unavailable.  The authenticated DMCSB2 decoder is
  * owned by the M11 cache; this presentation path consumes only its stable
  * decoded records, so a frame never reopens or reparses game data. */
+/* Bind M653 and the C696 F0351 geometry from the authenticated native
+ * Amiga graphics at boot. The graphics loader owns these bytes for the
+ * session. Repaints use only the copied font and resolved coordinates. */
+static void m11_csb_bind_amiga_language_text_material(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile)
+{
+    CSB_V1_AmigaGraphicsItem font, layout;
+    const uint8_t *graphics;
+    size_t size;
+    int *origins;
+    if (!state) return;
+    state->csbAmigaF0351TextOriginsValid = 0;
+    if (!profile ||
+        (profile->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
+         profile->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI &&
+         profile->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
+         profile->variant_id != CSB_V1_VARIANT_AMIGA35_EN)) return;
+    state->originalFontAvailable = 0;
+    if (!state->assetLoader.csbAmiga ||
+        !(graphics = state->assetLoader.csbAmigaData) ||
+        state->assetLoader.csbAmigaDataSize <= 0) return;
+    size = (size_t)state->assetLoader.csbAmigaDataSize;
+    if (!csb_v1_amiga_graphics_item(graphics, size, 695u, &font) ||
+        font.compressedByteCount != font.decompressedByteCount ||
+        font.decompressedByteCount != M11_FONT_BITMAP_BYTES ||
+        (size_t)font.dataOffset > size ||
+        (size_t)font.decompressedByteCount > size - (size_t)font.dataOffset)
+        return;
+    state->originalFontAvailable = M11_Font_LoadFromRawBitmap(
+        &state->originalFont, 695, graphics + font.dataOffset,
+        font.decompressedByteCount);
+    if (!state->originalFontAvailable ||
+        !csb_v1_amiga_graphics_item(graphics, size, 696u, &layout) ||
+        layout.compressedByteCount != layout.decompressedByteCount ||
+        (size_t)layout.dataOffset > size ||
+        (size_t)layout.decompressedByteCount > size - (size_t)layout.dataOffset)
+        return;
+    origins = state->csbAmigaF0351TextOrigins;
+    state->csbAmigaF0351TextOriginsValid =
+        csb_v1_media720_f0351_text_origins(graphics + layout.dataOffset,
+            layout.decompressedByteCount, 1, &origins[0], &origins[1],
+            &origins[2], &origins[3]);
+}
+
+/* PANEL.C F0351: A31E/A35E compile the English tables directly
+ * (CHAMDRAW.C G0417, PANEL.C G0428 and local G0431), whereas
+ * A31M/A35M resolve G2015/G2014/G2017 through C700. */
+static const char *m11_csb_amiga_f0351_text(
+    const CSB_V1_BootProfile *profile, unsigned int index)
+{
+    static const char *const english[] = {
+        "FIGHTER", "NINJA", "WIZARD", "PRIEST",
+        "NEOPHYTE", "NOVICE", "APPRENTICE", "JOURNEYMAN", "CRAFTSMAN",
+        "ARTISAN", "ADEPT", "EXPERT", "` MASTER", "a MASTER",
+        "b MASTER", "c MASTER", "d MASTER", "e MASTER", "ARCHMASTER"
+    };
+    static const char *const statistics[] = {
+        "STRENGTH", "DEXTERITY", "WISDOM", "VITALITY", "ANTI-MAGIC", "ANTI-FIRE"
+    };
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN) {
+        if (index < sizeof(english) / sizeof(english[0])) return english[index];
+        if (index >= 42u && index < 48u) return statistics[index - 42u];
+        return "";
+    }
+    return csb_v1_runtime_language_text_c700(&profile->runtime, index);
+}
+
+/* PANEL.C F0351 uses C020/C101 and C557/C559, then F0758
+ * translates the base skill, rank and statistic labels for MEDIA736.
+ * Keep the original Amiga M653 font and C696 layout as the sole owners.
+ * This pass runs after C017, before the native palette is installed. */
+static void m11_csb_draw_amiga_language_statistics(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    unsigned char *fb, int width, int height)
+{
+    static const unsigned int base_text[4] = {0u, 1u, 3u, 2u};
+    const M11_AssetSlot *panel;
+    const CSB_V1_Champion *champ;
+    int owner, sx, sy, tx, ty, y, i;
+    if (!state || !profile || !fb || width < 320 || height < 200 ||
+        (profile->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
+         profile->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI &&
+         profile->variant_id != CSB_V1_VARIANT_AMIGA31_EN &&
+         profile->variant_id != CSB_V1_VARIANT_AMIGA35_EN) ||
+        !state->inventoryPanelActive || !state->v1EyePressActive ||
+        !state->v1ChampionStatsPanelActive || state->candidateMirrorPanelActive ||
+        state->candidateMirrorRenameActive || state->dm1PressingMouth ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE ||
+        !profile->runtime.party_state_valid ||
+        !state->csbAmigaF0351TextOriginsValid || !state->originalFontAvailable ||
+        !M11_Font_IsLoaded(&state->originalFont)) return;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
+        owner >= CSB_V1_MAX_CHAMPIONS) return;
+    champ = &profile->runtime.party_state.Champions[owner];
+    if (!champ->CurrentHealth) return;
+    sx = state->csbAmigaF0351TextOrigins[0];
+    sy = state->csbAmigaF0351TextOrigins[1];
+    tx = state->csbAmigaF0351TextOrigins[2];
+    ty = state->csbAmigaF0351TextOrigins[3];
+    /* Validate the entire text transaction before replacing the C017 panel. */
+    for (i = 0; i < 6; ++i)
+        if (!m11_csb_amiga_f0351_text(profile, 42u + i)[0])
+            return;
+    if (!(panel = M11_AssetLoader_Load(&state->assetLoader, 20u)) ||
+        !panel->pixels || panel->width != 144u || panel->height != 73u) return;
+    M11_AssetLoader_Blit(panel, fb, width, height, 80, 85, 8);
+    y = sy;
+    for (i = 0; i < 4; ++i) {
+        char line[64];
+        const char *rank, *skill;
+        int level = csb_v1_runtime_get_champion_skill_level(&profile->runtime,
+                                                           owner, i | 0x8000);
+        if (level <= 1) continue;
+        if (level > 16) level = 16;
+        rank = m11_csb_amiga_f0351_text(profile, 4u + level - 2);
+        skill = m11_csb_amiga_f0351_text(profile, base_text[i]);
+        if (profile->amiga_language_index == 0u)
+            snprintf(line, sizeof(line), "%s %s", rank, skill);
+        else
+            snprintf(line, sizeof(line), "%s %s", skill, rank);
+        for (int c = 0; line[c]; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height, sx + c * 6,
+                                    33 + y - 4, (unsigned char)line[c],
+                                    profile->runtime.skill_recently_upgraded[owner][i]
+                                        ? 7u : 13u, 12, 1);
+        y += 7;
+    }
+    for (i = 0; i < 6; ++i) {
+        char current[8], maximum[9];
+        int value = champ->Statistics[i][CSB_V1_STAT_CUR];
+        int max_value = champ->Statistics[i][CSB_V1_STAT_MAX];
+        int color = CSB_ChampionPanel_StatisticCurrentColor(value, max_value);
+        const char *name = m11_csb_amiga_f0351_text(profile, 42u + (unsigned int)i);
+        if (!CSB_ChampionPanel_FormatStatisticValue(value, max_value,
+                current, sizeof(current), maximum, sizeof(maximum))) continue;
+        for (int c = 0; name[c]; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height, sx + c * 6,
+                33 + ty + i * 7 - 4, (unsigned char)name[c], 13u, 12, 1);
+        for (int c = 0; current[c]; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height, tx + c * 6,
+                33 + ty + i * 7 - 4, (unsigned char)current[c],
+                (unsigned char)color, 12, 1);
+        for (int c = 0; maximum[c]; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height, tx + 18 + c * 6,
+                33 + ty + i * 7 - 4, (unsigned char)maximum[c], 13u, 12, 1);
+    }
+}
+
 static int m11_csb_present_amiga_runtime_surface(
     M11_GameViewState *state, unsigned char *framebuffer,
     int framebuffer_width, int framebuffer_height)
@@ -13006,6 +13294,8 @@ static int m11_csb_present_amiga_runtime_surface(
             memcpy(destination, source, (size_t)expected_width);
         }
     }
+    m11_csb_draw_amiga_language_statistics(
+        state, profile, framebuffer, framebuffer_width, framebuffer_height);
     if (spell_surface) {
         for (row = 0; row < 25; ++row) {
             memcpy(framebuffer + (size_t)(42 + row) *
@@ -20348,6 +20638,7 @@ static int m11_csb_apply_boot_runtime_receipt(
          * The loader has no PC34 file/runtime state, so later consumers can
          * use only these authenticated Amiga pixels. */
         state->assetsAvailable = 1;
+        m11_csb_bind_amiga_language_text_material(state, receipt->profile);
     }
     if (!state->assetsAvailable &&
         (receipt->profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
@@ -77790,7 +78081,20 @@ static int m11_finish_v1_eye_press(M11_GameViewState* state) {
      * F0347 restores the current normal panel. C254 then releases mouth/wall. */
     state->dm1IgnoreMouseMovements=0;
     state->dm1SourcePointerHidden=0;
-    return m11_restore_v1_inventory_panel(state);
+    int restored = m11_restore_v1_inventory_panel(state);
+    /* PANEL.C F0353:2185-2190 clears G2016 for G0423 only when
+     * G4055 is empty, after the normal panel has been restored. */
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbBootProfile &&
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) == THING_NONE) {
+        CSB_V1_BootProfile *bp = state->csbBootProfile;
+        int owner = m11_inventory_champion_index(state);
+        if (owner >= 0 && owner < bp->runtime.party_state.ChampionCount &&
+            owner < CSB_V1_MAX_CHAMPIONS)
+            memset(bp->runtime.skill_recently_upgraded[owner], 0,
+                   sizeof(bp->runtime.skill_recently_upgraded[owner]));
+    }
+    return restored;
 }
 
 static void m11_refresh_v1_action_hand_chest_panel(M11_GameViewState* state,
