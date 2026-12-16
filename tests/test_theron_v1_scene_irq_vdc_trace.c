@@ -12,13 +12,41 @@ static const unsigned pcs[] = {
     0x432f,0x433c,0x433e,0x4341,0x4344
 };
 
+/* The source clears two words before the overlapping copy. Check every
+ * observed DMA write against the device's alternating read/write cycles. */
+static bool replay_dma(FILE *trace, unsigned *writes)
+{
+    char line[1024];
+    for (unsigned i = 0; i < 1790u; ++i) {
+        unsigned seq, event, address, value, source;
+        if (!fgets(line, sizeof line, trace) ||
+            sscanf(line, "vdc_dma_write sequence=%u event_sequence=%u address=%x value=%x source_address=%x",
+                   &seq, &event, &address, &value, &source) != 5 ||
+            seq != *writes || source != projected.ports.registers[0x10] ||
+            address != projected.ports.registers[0x11]) return false;
+        (void)event;
+        if (theron_v1_vdc_device_dma_cycle(&projected) != THERON_V1_DMA_READ ||
+            projected.dma.read_buffer != value) return false;
+        Theron_V1_VdcDmaStep step = theron_v1_vdc_device_dma_cycle(&projected);
+        if (step != (i == 1789u ? THERON_V1_DMA_COMPLETE : THERON_V1_DMA_WRITE))
+            return false;
+        ++*writes;
+    }
+    return !projected.dma.running;
+}
+
 int main(int argc, char **argv)
 {
-    if (argc != 2) return 77;
+    if (argc != 2 && argc != 3) return 77;
     FILE *f = fopen(argv[1], "r");
-    if (!f) return 2;
+    FILE *dma = argc == 3 ? fopen(argv[2], "r") : NULL;
+    if (!f || (argc == 3 && !dma)) return 2;
+    char header[1024];
+    if (dma && (!fgets(header, sizeof header, dma) ||
+                strcmp(header, "FIRESTAFF_THERON_PCE_FAST_VDC_DMA_WRITE_TRACE_V1\n") ||
+                !fgets(header, sizeof header, dma))) goto fail;
     char line[1024];
-    unsigned phase = 0, calls = 0, sides = 0;
+    unsigned phase = 0, calls = 0, sides = 0, writes = 0;
     while (fgets(line, sizeof line, f)) {
         unsigned seq, addr, value, pc;
         if (sscanf(line, "vdc_io_write sequence=%u %*[^\n]", &seq) != 1) continue;
@@ -46,17 +74,28 @@ int main(int argc, char **argv)
                 flag || memcmp(&projected.ports, &replayed.ports, sizeof projected.ports) ||
                 memcmp(&projected.dma, &replayed.dma, sizeof projected.dma) ||
                 memcmp(projected.vram, replayed.vram, sizeof projected.vram)) goto fail;
+            if (dma && !replay_dma(dma, &writes)) goto fail;
             sides |= select ? 1u : 2u;
             ++calls;
             phase = 0;
         }
     }
     if (ferror(f) || phase || !calls) goto fail;
+    if (dma) {
+        unsigned boundary, next;
+        if (!fgets(header, sizeof header, dma) ||
+            sscanf(header, "vdc_dma_boundary sequence=%u next_event_sequence=%u",
+                   &boundary, &next) != 2 || boundary != writes || !next ||
+            fgets(header, sizeof header, dma)) goto fail;
+    }
+    if (dma) fclose(dma);
     fclose(f);
-    printf("PASS: %u traced VDC IRQ work calls, branches=%u\n", calls, sides);
+    printf("PASS: %u traced VDC IRQ work calls, branches=%u, DMA writes=%u\n",
+           calls, sides, writes);
     return 0;
 fail:
     fprintf(stderr, "Invalid VDC IRQ trace at call %u phase %u\n", calls, phase);
+    if (dma) fclose(dma);
     fclose(f);
     return 1;
 }

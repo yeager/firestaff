@@ -9,7 +9,11 @@ def main():
     trace = os.environ.get("FIRESTAFF_THERON_V1_SCENE_IRQ_VDC_TRACE")
     if not trace:
         return 77
-    subprocess.run([sys.argv[1], trace], check=True)
+    command = [sys.argv[1], trace]
+    dma = os.environ.get("FIRESTAFF_THERON_V1_SCENE_IRQ_DMA_TRACE")
+    if dma:
+        command.append(dma)
+    subprocess.run(command, check=True)
     return 0
 
 

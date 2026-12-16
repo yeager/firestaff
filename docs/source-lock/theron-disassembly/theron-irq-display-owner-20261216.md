@@ -39,3 +39,8 @@ trace SHA-256 is `ee8e78fab5b64d6ce3ed3f939bbcc39b739b1a7980162c00b9a833ff928fb4
 Set `FIRESTAFF_THERON_V1_SCENE_IRQ_VDC_TRACE` to the private VDC I/O trace
 to run the check. The trace is not distributed. DMA cycles are outside
 this comparison.
+
+The optional `FIRESTAFF_THERON_V1_SCENE_IRQ_DMA_TRACE` adds the paired
+cold DMA trace. The replay compares all 7,160 writes against the device's
+read/write cycles and checks completion after each transfer. The private
+DMA trace SHA-256 is `449cfda880bcce1e8b4532f27ed9cec0712dec4f815884c7757c0abcdcc084df`.
