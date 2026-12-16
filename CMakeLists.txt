@@ -57456,7 +57456,8 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_mednafen_vdc_io_trac
         AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/theron/theron_v1_mednafen_vdc_io_trace.c")
     add_executable(test_theron_v1_mednafen_vdc_io_trace
         tests/test_theron_v1_mednafen_vdc_io_trace.c
-        src/theron/theron_v1_mednafen_vdc_io_trace.c)
+        src/theron/theron_v1_mednafen_vdc_io_trace.c
+        src/theron/theron_v1_vdc_write_transport.c)
     target_include_directories(test_theron_v1_mednafen_vdc_io_trace PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
     if(NOT MSVC)
@@ -57675,6 +57676,22 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_track02_creature_spa
         theron_v1_track02_creature_spawn_jp_real_media PROPERTIES
         SKIP_RETURN_CODE 77
         LABELS "theron;real-media;regional;no-synthetic")
+endif()
+
+# Shared VDC write-port transport used by native code and trace verification.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_vdc_write_transport.c")
+    add_executable(test_theron_v1_vdc_write_transport
+        tests/test_theron_v1_vdc_write_transport.c
+        src/theron/theron_v1_vdc_write_transport.c)
+    target_include_directories(test_theron_v1_vdc_write_transport PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_vdc_write_transport PRIVATE
+            -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_vdc_write_transport PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_vdc_write_transport COMMAND test_theron_v1_vdc_write_transport)
 endif()
 
 # Theron source defense tail and wound draw decision.

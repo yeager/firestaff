@@ -1,3 +1,10 @@
+## 2026-12-16 — share VDC write transport with trace verification
+
+Extracted register selection and VRAM word commits into a native bounded
+transport. The existing trace replay uses it. The
+[transport analysis](docs/source-lock/theron-disassembly/theron-vdc-write-transport-20261216.md)
+records the scope and remaining display work.
+
 ## 2026-12-16 — trace the cold JP party-pose commit
 
 Added bounded reference instrumentation and a verifier for the observed

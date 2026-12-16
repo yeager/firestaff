@@ -1,4 +1,5 @@
 #include "theron_v1_mednafen_vdc_io_trace.h"
+#include "theron_v1_vdc_write_transport.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -235,13 +236,10 @@ int theron_v1_mednafen_vdc_io_verify_vram_snapshot(
     const Theron_V1VdcIoTrace *trace,
     const char *vram_path,
     Theron_V1VdcIoVramReplayReceipt *out) {
-    static const uint16_t increments[4] = {1u, 32u, 64u, 128u};
-    uint16_t registers[32] = {0};
-    uint16_t replay[32768] = {0};
-    uint8_t written[32768] = {0};
+    Theron_V1_VdcWriteTransport transport = {{0}, 0u, 0u};
+    uint16_t replay[THERON_V1_VDC_VRAM_WORDS] = {0};
+    uint8_t written[THERON_V1_VDC_VRAM_WORDS] = {0};
     uint8_t snapshot[65536];
-    uint8_t selected = 0u;
-    uint8_t vwr_low = 0u;
     FILE *file;
 
     if (!out) return 0;
@@ -261,25 +259,12 @@ int theron_v1_mednafen_vdc_io_verify_vram_snapshot(
 
     for (size_t i = 0u; i < trace->write_count; ++i) {
         const Theron_V1VdcIoWrite *write = &trace->writes[i];
-        uint32_t port = write->normalized_physical_address & 3u;
-        if (port == 0u) {
-            selected = write->value & 0x1fu;
-        } else if (port == 2u) {
-            if (selected == 2u) vwr_low = write->value;
-            else registers[selected] =
-                (uint16_t)((registers[selected] & 0xff00u) | write->value);
-        } else if (port == 3u) {
-            if (selected == 2u) {
-                uint16_t address = registers[0] & 0x7fffu;
-                replay[address] = (uint16_t)(vwr_low | (write->value << 8));
-                written[address] = 1u;
-                registers[0] = (uint16_t)(registers[0] +
-                    increments[(registers[5] >> 11) & 3u]);
-                out->vwr_commit_count++;
-            } else {
-                registers[selected] = (uint16_t)(
-                    (registers[selected] & 0x00ffu) | (write->value << 8));
-            }
+        uint16_t address;
+        if (theron_v1_vdc_write_port(&transport, replay,
+                (uint8_t)write->normalized_physical_address, write->value,
+                &address)) {
+            written[address] = 1u;
+            out->vwr_commit_count++;
         }
     }
     for (size_t address = 0u; address < 32768u; ++address) {
