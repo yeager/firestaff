@@ -99,7 +99,7 @@ HOME="$scratch" XDG_CONFIG_HOME="$scratch" APPDATA="$scratch" \
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
     "$app" --width 960 --height 600 --menu --game csb \
     --data-dir "$collection_root" --debug \
-    --script 'wait20,click:586:131,wait20,click:729:202,wait20,click:225:202,wait:3600,click:813:156,wait-game-runtime' \
+    --script 'wait20,click:586:131,wait20,click:729:202,wait20,click:225:202,wait-csb-entrance,click:813:156,wait-game-runtime' \
     --duration 120000 >"$scratch/atari-firestaff.log" 2>&1 || {
         cat "$scratch/atari-firestaff.log" >&2
         exit 1
@@ -351,7 +351,7 @@ explicit_platform_runtime fm-towns "FM Towns" fmtowns-en csb-fmtowns-en \
     '4,22,18,2,1' 320 200 30000
 explicit_platform_runtime atari-st "Atari ST" st20-21-en csb-st20-21-en \
     atari-st-animate-ftlcode "$amiga_media_root/$(basename "$atari_archive")" \
-    'enter,enter,enter,wait:3600,click:813:156' '0,9,0,2,0' 960 600 120000
+    'enter,enter,enter,wait-csb-entrance,click:813:156,wait-game-runtime' '0,9,0,2,0' 960 600 120000
 explicit_platform_runtime amiga "Amiga" amiga31-multi csb-amiga-a31m \
     a31m-titl-dat "$amiga_media_root/$(basename "$amiga_archive")" \
     'enter,enter,enter,wait:1000,click:100:100,key:enter,up' '0,9,0,2,0' 320 200 30000
@@ -431,8 +431,8 @@ towns_archive_link="$amiga_media_root/$(basename "$towns_archive")"
 atari_archive_link="$amiga_media_root/$(basename "$atari_archive")"
 amiga_archive_link="$amiga_media_root/$(basename "$amiga_archive")"
 towns_source="$towns_archive_link::CDATA/GRAPHICS.DAT"
-atari_source="$atari_archive_link::Chaos Strikes Back for Atari ST v2.1 (English).zip::Chaos Strikes Back for Atari ST Game Disk v2.1 (English).stx::GRAPHICS.DAT"
-amiga_source="$amiga_archive_link::Graphics.DAT"
+atari_source="$atari_archive_link::chaos_strikes_back.zip::Chaos Strikes Back.stx::GRAPHICS.DAT"
+amiga_source="$amiga_archive_link::DM Chaos Strikes Back/DM Chaos Strikes Back - Disk 1.adf::graphics.dat"
 mixed_direct_cli_platform fm-towns "FM Towns" fmtowns-en csb-fmtowns-en \
     f31-title-anm 6fc7d5b9 title-anm 405b757038eea3c263e60f240854d6de \
     "$towns_archive_link" "$towns_source"

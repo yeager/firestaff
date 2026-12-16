@@ -528,7 +528,7 @@ FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$menu_probe" \
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
     --width 960 --height 600 --menu --game csb --platform atari-st \
     --data-dir "$media_path" \
-    --script 'enter,enter,enter,wait:3600,click:813:156' \
+    --script 'enter,enter,enter,wait-csb-entrance,click:813:156' \
     --duration 120000 >/dev/null 2>&1
 python3 - "$menu_probe" <<'PY'
 import json
@@ -558,7 +558,7 @@ direct_exit_log="$(mktemp "$scratch_root/firestaff-csb-atari-direct-exit.XXXXXX"
 if ! SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 90s \
     "$firestaff_cli" --debug --width 960 --height 600 \
     --game csb --platform atari-st --data-dir "$media_path" \
-    --script 'wait:3600,enter,wait-game-runtime,back,enter' \
+    --script 'wait-csb-entrance,enter,wait-game-runtime,back,enter' \
     --duration 120000 >"$direct_exit_log" 2>&1; then
     cat "$direct_exit_log" >&2
     echo "FAIL: direct CSB Atari ST did not exit after Return to Menu" >&2

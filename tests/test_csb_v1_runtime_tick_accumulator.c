@@ -4860,6 +4860,10 @@ static void test_c38_updates_only_attacking_creature_direction(void)
     profile.active_group_state[0].map_index = 0;
     profile.active_group_state[0].map_x = 1;
     profile.active_group_state[0].map_y = 1;
+    /* The party moved since the previous sighting. F0209 refreshes the
+     * target even when this creature must turn before attacking. */
+    profile.active_group_state[0].target_map_x = 3;
+    profile.active_group_state[0].target_map_y = 3;
     profile.active_group_state[0].cells = 0x04u;
     profile.active_group_state[0].directions =
         (uint16_t)((0u << 0) | (1u << 2) | (2u << 4) | (3u << 6));
@@ -4907,6 +4911,9 @@ static void test_c38_updates_only_attacking_creature_direction(void)
     CHECK(profile.party_state.Champions[0].CurrentHealth == 500 &&
               profile.party_state.Champions[1].CurrentHealth == 500,
           "misfacing C38 turns without damaging a champion");
+    CHECK(profile.active_group_state[0].target_map_x == 1 &&
+              profile.active_group_state[0].target_map_y == 2,
+          "visible C38 refreshes the last-seen party before turning");
     directions = profile.active_group_state[0].directions;
     CHECK((directions & 0x0003u) == 0u &&
               ((directions >> 2) & 0x0003u) == 2u &&

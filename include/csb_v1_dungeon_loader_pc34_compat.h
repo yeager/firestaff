@@ -139,6 +139,10 @@ int csb_v1_dungeon_normalize_big_endian_pc34_compat(uint8_t *dat, int size);
  * this function does not replace that parser's structural validation. */
 int csb_v1_dungeon_normalize_big_endian_save_pc34_compat(uint8_t *dat, int size);
 
+/* F0433 dungeon tail with its checksum removed. Allows the eight missing
+ * trailing metadata bytes observed in authentic Atari MINI.DAT. */
+int csb_v1_dungeon_normalize_big_endian_tail_pc34_compat(uint8_t *dat, int size);
+
 /* Original fresh-game initialization, not a save/parser policy. Adds the
  * LOADSAVE.C F0434:1985-2029 300-row THING_NONE reserve transactionally.
  * Call after parsing and before publishing a fresh original dungeon.

@@ -427,6 +427,7 @@ int csb_v1_runtime_write_original_atari_save_to_path(
          * remain read-only campaign input across Atari/Amiga Utility media. */
         csb_v1_runtime_is_original_campaign_mini_path(destination_path) ||
         !profile->party_state_valid ||
+        !profile->dungeon_handle ||
         profile->current_level < 0 || profile->party_x < 0 ||
         profile->party_y < 0 || profile->party_dir < 0 ||
         profile->party_dir > 3 ||
@@ -460,7 +461,9 @@ int csb_v1_runtime_write_original_atari_save_to_path(
             source, size, &patch, &profile->party_state, output, size, NULL) !=
         CSB_V1_ATARI_SAVE_OK ||
         csb_v1_atari_save_patch_timeline_pc34_compat(
-            output, size, &profile->timeline_queue) != CSB_V1_ATARI_SAVE_OK) {
+            output, size, &profile->timeline_queue) != CSB_V1_ATARI_SAVE_OK ||
+        csb_v1_atari_save_patch_dungeon_pc34_compat(
+            output, size, profile->dungeon_handle) != CSB_V1_ATARI_SAVE_OK) {
         free(output);
         free(source);
         return -1;
@@ -13630,6 +13633,13 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                                 profile, creature, (uint16_t)thing,
                                 creature_count, record->mapIndex,
                                 record->mapX, record->mapY);
+                        /* ReDMCSB GROUP.C F0209:2355-2359 updates the
+                         * last-seen party before turning or attacking. A
+                         * later loss of sight must pursue this position. */
+                        if (visible_distance && active_group) {
+                            active_group->target_map_x = profile->party_x;
+                            active_group->target_map_y = profile->party_y;
+                        }
                         if (active_group && creature_count == 1 &&
                             (source_info.attributes & DM1_ATTR_SIZE_MASK) !=
                                 2u) {

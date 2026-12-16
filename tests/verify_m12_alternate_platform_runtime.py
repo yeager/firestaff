@@ -53,7 +53,7 @@ elif route in {"csb-atari-st", "csb-atari-st-france-label-en"}:
             startup.get("levelLoaded") != 1 or
             probe.get("gameTick", 0) < 1 or
             not probe.get("csbViewportHash") or
-            party_state != (0, 9, 1, 2, 0)):
+            party_state != (0, 9, 0, 2, 0)):
         fail("CSB Atari ST picker route missed its C200-to-runtime step", probe)
 elif route in {"dm2-pc", "dm2-pc-jewelcase"}:
     if (probe.get("sourceId") != "dm2" or startup.get("receiptReady") != 1 or

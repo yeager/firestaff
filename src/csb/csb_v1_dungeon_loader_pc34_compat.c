@@ -250,7 +250,7 @@ static int csb_v1_dungeon_normalize_big_endian_internal(
         const uint32_t relative = (uint32_t)buf[base] |
                                   ((uint32_t)buf[base + 1] << 8);
         if (raw_map_base + relative + square_bytes > (uint32_t)size ||
-            (require_complete_map_metadata &&
+            (require_complete_map_metadata == 1 &&
              raw_map_base + relative + bytes > (uint32_t)size)) return 0;
         if (raw_map_base + relative + bytes > total_bytes)
             total_bytes = raw_map_base + relative + bytes;
@@ -258,8 +258,9 @@ static int csb_v1_dungeon_normalize_big_endian_internal(
     }
     (void)map_data_bytes;
     if (total_bytes > (uint32_t)size &&
-        (require_complete_map_metadata ||
-         total_bytes - (uint32_t)size > 6u)) return 0;
+        (require_complete_map_metadata == 1 ||
+         total_bytes - (uint32_t)size >
+             (require_complete_map_metadata == 2 ? 8u : 6u))) return 0;
     return 1;
 }
 
@@ -273,6 +274,13 @@ int csb_v1_dungeon_normalize_big_endian_save_pc34_compat(uint8_t *buf, int size)
     /* Atari MINI.DAT owns its complete source C04 tables but may omit up to
      * six trailing map-metadata bytes; the loader bounds-checks each field. */
     return csb_v1_dungeon_normalize_big_endian_internal(buf, size, 0);
+}
+
+int csb_v1_dungeon_normalize_big_endian_tail_pc34_compat(uint8_t *buf, int size)
+{
+    /* Some original Atari MINI saves omit up to eight trailing metadata
+     * bytes. The F0422 checksum is outside this buffer. */
+    return csb_v1_dungeon_normalize_big_endian_internal(buf, size, 2);
 }
 
 static uint8_t *csb_decode_dungeon_if_needed(const uint8_t *dat, int dat_size, int *out_size) {

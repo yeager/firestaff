@@ -1,5 +1,6 @@
 #include "csb_v1_atari_save_decode_pc34_compat.h"
 #include "csb_v1_dungeon_loader_pc34_compat.h"
+#include "csb_v1_dungeon_tail_pc34_compat.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -417,6 +418,7 @@ int csb_v1_atari_save_decode_party_pc34_compat(
 {
     CSB_V1_AtariSaveInfo info;
     uint16_t block2[128];
+    uint16_t block3[CSB_BLOCK3_BYTES / 2u];
     uint16_t character_words[CSB_CHARACTER_BYTES / 2u];
     uint8_t characters[CSB_CHARACTER_BYTES];
     size_t character_offset;
@@ -433,6 +435,8 @@ int csb_v1_atari_save_decode_party_pc34_compat(
     bytes += info.initial_word_bytes;
     (void)decrypt_words(bytes + CSB_BLOCK1_BYTES, CSB_BLOCK2_BYTES,
                         read_be16(bytes + CSB_BLOCK1_BLOCK2_KEY_OFFSET), block2);
+    (void)decrypt_words(bytes + CSB_BLOCK1_BYTES + CSB_BLOCK2_BYTES,
+                        CSB_BLOCK3_BYTES, block2[CSB_BLOCK2_BLOCK3_KEY_WORD], block3);
     character_offset = CSB_BLOCK1_BYTES + CSB_BLOCK2_BYTES + CSB_BLOCK3_BYTES +
                        (size_t)info.item16_capacity * CSB_ITEM16_BYTES;
     if (info.initial_word_bytes > size || character_offset > size - info.initial_word_bytes ||
@@ -452,8 +456,8 @@ int csb_v1_atari_save_decode_party_pc34_compat(
     out_party->PartyMapX = info.party_x;
     out_party->PartyMapY = info.party_y;
     out_party->LeaderHandThing = (uint16_t)info.leader_hand_thing;
-    out_party->LeaderIndex = 0;
-    out_party->MagicCasterIndex = -1;
+    out_party->LeaderIndex = block3[10] < info.champion_count ? (int)block3[10] : -1;
+    out_party->MagicCasterIndex = block3[11] < info.champion_count ? (int)block3[11] : -1;
     for (i = 0; i < info.champion_count; ++i) {
         const uint8_t *source = characters +
             (size_t)i * info.character_record_bytes;
@@ -465,7 +469,10 @@ int csb_v1_atari_save_decode_party_pc34_compat(
         champion->CsbWinWord24 = (int16_t)read_be16(source + 24u);
         champion->Cell = source[28u] & 3u;
         champion->Direction = source[29u] & 3u;
+        champion->CsbWinByte30 = source[30u];
+        champion->CsbWinByte31 = source[31u];
         champion->ActionIndex = source[32u];
+        champion->CsbWinByte33 = (int8_t)source[33u];
         memcpy(champion->Incantation, source + 34u, 4u);
         champion->CsbWinFacing3 = source[40u] & 3u;
         champion->PoisonEventCount = source[42u];
@@ -516,13 +523,24 @@ int csb_v1_atari_save_load_dungeon_pc34_compat(
     if (!out_dungeon) return CSB_V1_ATARI_SAVE_ERR_NULL;
     result = csb_v1_atari_save_decode_pc34_compat(bytes, size, &info);
     if (result != CSB_V1_ATARI_SAVE_OK) return result;
-    if (info.dungeon_size > (size_t)0x7fffffff) {
+    if (info.dungeon_size < 4u || info.dungeon_size > (size_t)0x7fffffff) {
         return CSB_V1_ATARI_SAVE_ERR_COUNTS;
     }
+    {
+        uint16_t checksum = 0u;
+        size_t i;
+        const uint8_t *tail = bytes + info.dungeon_offset;
+        for (i = 0u; i < info.dungeon_size - 2u; ++i)
+            checksum = (uint16_t)(checksum + tail[i]);
+        if (checksum != read_be16(tail + info.dungeon_size - 2u))
+            return CSB_V1_ATARI_SAVE_ERR_DUNGEON_CHECKSUM;
+    }
+    /* F0422 writes the checksum after the dungeon; it is not map data. */
+    info.dungeon_size -= 2u;
     little_endian = (uint8_t *)malloc(info.dungeon_size);
     if (!little_endian) return CSB_V1_ATARI_SAVE_ERR_TRUNCATED;
     memcpy(little_endian, bytes + info.dungeon_offset, info.dungeon_size);
-    if (!csb_v1_dungeon_normalize_big_endian_save_pc34_compat(
+    if (!csb_v1_dungeon_normalize_big_endian_tail_pc34_compat(
             little_endian, (int)info.dungeon_size)) {
         free(little_endian);
         return CSB_V1_ATARI_SAVE_ERR_COUNTS;
@@ -534,7 +552,20 @@ int csb_v1_atari_save_load_dungeon_pc34_compat(
                                               (int)info.dungeon_size);
     free(little_endian);
     if (result != 0) return result;
+    info.dungeon_size += 2u;
     if (out_info) *out_info = info;
+    return CSB_V1_ATARI_SAVE_OK;
+}
+
+int csb_v1_atari_save_patch_dungeon_pc34_compat(
+    uint8_t *bytes, size_t size, const CSB_V1_DungeonData *dungeon)
+{
+    CSB_V1_AtariSaveInfo info;
+    if (!bytes || !dungeon) return CSB_V1_ATARI_SAVE_ERR_NULL;
+    if (csb_v1_atari_save_decode_pc34_compat(bytes, size, &info) != CSB_V1_ATARI_SAVE_OK ||
+        !csb_v1_dungeon_encode_be_tail_pc34_compat(
+            dungeon, bytes + info.dungeon_offset, info.dungeon_size))
+        return CSB_V1_ATARI_SAVE_ERR_COUNTS;
     return CSB_V1_ATARI_SAVE_OK;
 }
 
@@ -646,7 +677,8 @@ static int csb_v1_atari_save_patch_gameblock2_internal(
                         CSB_BLOCK3_BYTES,
                         block2[CSB_BLOCK2_BLOCK3_KEY_WORD], block3);
 
-    if (party && party->ChampionCount != info.champion_count) {
+    if (party && (party->ChampionCount < 1 ||
+                  party->ChampionCount > CSB_V1_MAX_CHAMPIONS)) {
         return CSB_V1_ATARI_SAVE_ERR_COUNTS;
     }
 
@@ -655,10 +687,17 @@ static int csb_v1_atari_save_patch_gameblock2_internal(
     block3[2] = (uint16_t)(patch->random_seed >> 16);
     block3[3] = (uint16_t)patch->random_seed;
     block3[4] = (uint16_t)patch->leader_hand_thing;
+    if (party) block3[5] = (uint16_t)party->ChampionCount;
     block3[6] = (uint16_t)patch->party_x;
     block3[7] = (uint16_t)patch->party_y;
     block3[8] = (uint16_t)patch->party_direction;
     block3[9] = (uint16_t)patch->party_map_index;
+    if (party) {
+        block3[10] = party->LeaderIndex >= 0 && party->LeaderIndex < party->ChampionCount
+            ? (uint16_t)party->LeaderIndex : UINT16_MAX;
+        block3[11] = party->MagicCasterIndex >= 0 && party->MagicCasterIndex < party->ChampionCount
+            ? (uint16_t)party->MagicCasterIndex : UINT16_MAX;
+    }
 
     if (party) {
         character_offset = info.initial_word_bytes + CSB_BLOCK1_BYTES +

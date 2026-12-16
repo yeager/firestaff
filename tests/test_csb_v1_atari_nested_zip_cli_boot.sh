@@ -42,7 +42,7 @@ esac
 
 runtime_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
     --game csb --platform atari-st --data-dir "$media_path" \
-    --boot-probe --boot-probe-frames 180 --script enter \
+    --boot-probe --boot-probe-frames 180 --script 'enter,enter' \
     --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 --duration 0 2>&1)" || {
     printf '%s\n' "$runtime_output" >&2
     exit 1
@@ -63,7 +63,7 @@ fi
 
 movement_output="$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
     --game csb --platform atari-st --data-dir "$media_path" \
-    --boot-probe --boot-probe-frames 180 --script 'enter,up' \
+    --boot-probe --boot-probe-frames 180 --script 'enter,enter,wait:200,up' \
     --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 --duration 0 2>&1)" || {
     printf '%s\n' "$movement_output" >&2
     exit 1
@@ -85,7 +85,7 @@ fi
 menu_output="$(FIRESTAFF_FAIL_IF_NO_LAUNCH=1 FIRESTAFF_EXIT_AFTER_LAUNCH=1 \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
     --menu --game csb --platform atari-st --data-dir "$media_path" \
-    --script enter,enter,enter --duration 2000 2>&1)" || {
+    --script enter,enter,enter,wait-csb-entrance,click:250:52 --duration 2000 2>&1)" || {
     printf '%s\n' "$menu_output" >&2
     exit 1
 }

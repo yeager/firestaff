@@ -430,7 +430,6 @@ int main(void)
         csb_v1_atari_save_handoff_runtime_pc34_compat(&runtime, bytes, size, &info) != 0) {
         free(bytes); csb_v1_runtime_cleanup(&runtime); return 1;
     }
-    free(bytes); csb_v1_runtime_cleanup(&runtime);
     {
         struct DM1_EventQueue_V1 timeline;
         struct DM1_EventQueue_V1 restored;
@@ -479,8 +478,73 @@ int main(void)
             csb_v1_runtime_cleanup(&runtime);
             return 1;
         }
+        {
+            CSB_V1_AtariSaveGameBlock2Patch patch;
+            CSB_V1_PartyState party = runtime.party_state, decoded_party;
+            memset(&patch, 0, sizeof(patch));
+            patch.game_time = info.game_time;
+            patch.random_seed = info.random_seed;
+            patch.leader_hand_thing = info.leader_hand_thing;
+            patch.party_x = info.party_x;
+            patch.party_y = info.party_y;
+            patch.party_direction = info.party_direction;
+            patch.party_map_index = info.party_map_index;
+            party.Champions[1] = party.Champions[0];
+            party.ChampionCount = 2;
+            party.LeaderIndex = 1;
+            party.MagicCasterIndex = 1;
+            party.Champions[1].CsbWinByte30 = 17u;
+            party.Champions[1].CsbWinByte31 = 23u;
+            party.Champions[1].CsbWinByte33 = -7;
+            if (csb_v1_atari_save_patch_gameblock2_and_party_pc34_compat(
+                    bytes, size, &patch, &party, copy, size, NULL) != CSB_V1_ATARI_SAVE_OK ||
+                csb_v1_atari_save_decode_party_pc34_compat(copy, size, &decoded_party, NULL) !=
+                    CSB_V1_ATARI_SAVE_OK || decoded_party.ChampionCount != 2 ||
+                decoded_party.LeaderIndex != 1 || decoded_party.MagicCasterIndex != 1 ||
+                decoded_party.Champions[1].CsbWinByte30 != 17u ||
+                decoded_party.Champions[1].CsbWinByte31 != 23u ||
+                decoded_party.Champions[1].CsbWinByte33 != -7) {
+                free(copy);
+                free(bytes);
+                csb_v1_runtime_cleanup(&runtime);
+                return 1;
+            }
+        }
+        {
+            CSB_V1_DungeonData restored;
+            CSB_V1_DungeonData *live = runtime.dungeon_handle;
+            int square = live->level_offsets[0];
+            uint8_t previous = live->raw_data[square];
+            memset(&restored, 0, sizeof(restored));
+            memcpy(copy, bytes, size);
+            copy[size - 1u] ^= 1u;
+            if (csb_v1_atari_save_load_dungeon_pc34_compat(copy, size, &restored, NULL) !=
+                    CSB_V1_ATARI_SAVE_ERR_DUNGEON_CHECKSUM) {
+                free(copy); free(bytes); csb_v1_runtime_cleanup(&runtime); return 1;
+            }
+            memcpy(copy, bytes, size);
+            if (csb_v1_atari_save_patch_dungeon_pc34_compat(copy, size, live) !=
+                    CSB_V1_ATARI_SAVE_OK ||
+                memcmp(copy + info.dungeon_offset, bytes + info.dungeon_offset,
+                       info.dungeon_size) != 0) {
+                free(copy); free(bytes); csb_v1_runtime_cleanup(&runtime); return 1;
+            }
+            live->raw_data[square] ^= 1u;
+            if (csb_v1_atari_save_patch_dungeon_pc34_compat(copy, size, live) !=
+                    CSB_V1_ATARI_SAVE_OK ||
+                csb_v1_atari_save_load_dungeon_pc34_compat(copy, size, &restored, NULL) !=
+                    CSB_V1_ATARI_SAVE_OK || restored.raw_data[square] != live->raw_data[square]) {
+                live->raw_data[square] = previous;
+                csb_v1_dungeon_free(&restored);
+                free(copy); free(bytes); csb_v1_runtime_cleanup(&runtime); return 1;
+            }
+            live->raw_data[square] = previous;
+            csb_v1_dungeon_free(&restored);
+        }
         free(copy);
     }
+    free(bytes);
+    csb_v1_runtime_cleanup(&runtime);
     puts("PASS: original MINI.DAT loads through Resume/runtime and direct handoff");
     return 0;
 }

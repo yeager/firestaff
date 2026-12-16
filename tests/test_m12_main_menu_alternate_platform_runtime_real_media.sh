@@ -66,13 +66,13 @@ case "$route" in
         selected_game=csb; game_down=1; platform_down=2
         selected_archive=$csb_atari; edition='re:st20-21(-hd)?-en'; platform='Atari ST'
         width=960; height=600; duration=120000
-        game_input='wait-game-runtime,key:up'
+        game_input='wait-csb-entrance,click:813:156,wait-game-runtime'
         ;;
     csb-atari-st-france-label-en)
         selected_game=csb; game_down=1; platform_down=0
         selected_archive=$csb_atari_france; edition=st20-21-en; platform='Atari ST'
         width=960; height=600; duration=120000
-        game_input='wait-game-runtime,key:up'
+        game_input='wait-csb-entrance,click:813:156,wait-game-runtime'
         ;;
     dm2-pc)
         selected_game=dm2; game_down=2; platform_down=1

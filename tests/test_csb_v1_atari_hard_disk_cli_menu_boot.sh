@@ -113,7 +113,7 @@ runtime_log="$scratch/runtime.log"
     HOME="$scratch/home" XDG_CONFIG_HOME="$scratch/home" APPDATA="$scratch/home" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
         "$app" --debug --game csb --platform atari-st --data-dir "$data_root" \
-        --boot-probe --boot-probe-frames 180 --script enter \
+        --boot-probe --boot-probe-frames 180 --script 'enter,enter' \
         --boot-probe-expect-runtime --boot-probe-expect-level-loaded 1 --duration 0
 ) >"$runtime_log" 2>&1 || {
     cat "$runtime_log" >&2
@@ -142,7 +142,7 @@ menu_log="$scratch/menu.log"
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
         "$app" --debug --width 320 --height 200 --data-dir "$data_root" \
         --script \
-        'wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait700,click:52:110,wait10,click:250:50,wait240' \
+        'wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait700,click:52:110,wait10,wait-csb-entrance,click:250:50,wait-game-runtime' \
         --duration 60000
 ) >"$menu_log" 2>&1 || {
     cat "$menu_log" >&2
@@ -173,7 +173,7 @@ menu_runtime_probe="$scratch/menu-runtime.json"
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
         "$app" --debug --width 320 --height 200 --data-dir "$data_root" \
         --script \
-        'wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait700,click:52:110,wait10,click:250:50,wait240,wait-game-runtime' \
+        'wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait700,click:52:110,wait10,wait-csb-entrance,click:250:50,wait-game-runtime' \
         --duration 60000
 ) >"$menu_runtime_log" 2>&1 || {
     cat "$menu_runtime_log" >&2

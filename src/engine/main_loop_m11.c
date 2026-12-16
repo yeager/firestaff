@@ -13134,6 +13134,11 @@ static M12_MenuInput m11_next_script_input(const char** cursor,
         }
         return M12_MENU_INPUT_NONE;
     }
+    if ((size_t)(end - start) == sizeof("wait-csb-entrance") - 1U &&
+        strncmp(start, "wait-csb-entrance", sizeof("wait-csb-entrance") - 1U) == 0) {
+        if (outWaitForRuntime) *outWaitForRuntime = 2;
+        return M12_MENU_INPUT_NONE;
+    }
     if ((size_t)(end - start) == sizeof("wait-dm2-title") - 1U &&
         strncmp(start, "wait-dm2-title", sizeof("wait-dm2-title") - 1U) == 0) {
         if (outWaitForDm2Title) {
@@ -16628,11 +16633,26 @@ int M11_PhaseA_Run(const M11_PhaseA_Options* opts) {
                         "firestaff: autotest dm2-preselection-ready\n");
             }
         }
-        if (scriptWaitForRuntime) {
+        if (scriptWaitForRuntime == 2) {
+            /* ANIMATE.SCR advances on source VBlanks while script frame
+             * counts depend on host speed. Wait for the actual F0441 page
+             * before sending the next physical SDL pointer event. */
+            if (gameView.active && gameView.sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                gameView.csbState.startup_entrance_active &&
+                !gameView.csbState.startup_title_active &&
+                !gameView.csbState.startup_entrance_opening_active) {
+                scriptWaitForRuntime = 0;
+                if (o->debug) fprintf(stderr, "firestaff: autotest csb-entrance-ready\n");
+            }
+        } else if (scriptWaitForRuntime) {
             M11_BootProbeReceipt runtimeReceipt;
             memset(&runtimeReceipt, 0, sizeof(runtimeReceipt));
             if (M11_GameView_GetStartupTraceReceipt(&gameView, &runtimeReceipt) &&
-                m11_boot_probe_runtime_receipt_ready(&runtimeReceipt)) {
+                m11_boot_probe_runtime_receipt_ready(&runtimeReceipt) &&
+                (gameView.sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+                 (!gameView.csbState.startup_title_active &&
+                  !gameView.csbState.startup_entrance_active &&
+                  !gameView.csbState.startup_entrance_opening_active))) {
                 scriptWaitForRuntime = 0;
             }
         }

@@ -30,7 +30,8 @@ typedef enum {
     CSB_V1_ATARI_SAVE_ERR_CHARACTER_CHECKSUM = -6,
     CSB_V1_ATARI_SAVE_ERR_TIMER_CHECKSUM = -7,
     CSB_V1_ATARI_SAVE_ERR_TIMER_QUEUE_CHECKSUM = -8,
-    CSB_V1_ATARI_SAVE_ERR_COUNTS = -9
+    CSB_V1_ATARI_SAVE_ERR_COUNTS = -9,
+    CSB_V1_ATARI_SAVE_ERR_DUNGEON_CHECKSUM = -10
 } CSB_V1_AtariSaveDecodeResult;
 
 typedef struct {
@@ -74,6 +75,10 @@ typedef struct {
 int csb_v1_atari_save_decode_pc34_compat(const uint8_t *bytes,
                                          size_t size,
                                          CSB_V1_AtariSaveInfo *out_info);
+
+/* Replace the fixed-size native dungeon tail and its F0422 checksum. */
+int csb_v1_atari_save_patch_dungeon_pc34_compat(
+    uint8_t *bytes, size_t size, const CSB_V1_DungeonData *dungeon);
 
 /* Restore F0435's native EVENT pool and timeline. F0651 rebuilds the
  * unused-slot chain from event types after loading. */
