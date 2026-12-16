@@ -6,6 +6,15 @@ requests. The source analyses cover the
 [map chain](docs/source-lock/theron-disassembly/theron-map-chain-step-20261216.md)
 and [audio calls](docs/source-lock/theron-disassembly/theron-syscard-audio-source-20261216.md).
 
+## 2026-12-16 — share sprite scanline composition and verify VDC I/O
+
+The capture renderer now uses the native sprite scanline helper.
+The authenticated JP frame 3800 still matches all 64,000 pixels.
+A separate narrow gameplay I/O capture matches all 4,112 touched VRAM
+words. Longer intervals remain sensitive to internal VDC writes.
+See the [sprite analysis](docs/source-lock/theron-disassembly/theron-vdc-sprite-scanline-20261216.md)
+and [I/O replay analysis](docs/source-lock/theron-disassembly/theron-pce-fast-vdc-io-snapshot-replay-20261216.md).
+
 ## 2026-12-16 — model the source CDDA sequence
 
 The bounded request and polling model emits ordered System Card commands

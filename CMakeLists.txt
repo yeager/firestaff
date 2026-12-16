@@ -9009,6 +9009,7 @@ add_executable(firestaff_theron_v1_mechanics_champions_probe
     src/theron/theron_v1_shop.c
     src/theron/theron_v1_viewport.c
     src/theron/theron_v1_vram_trace_loader.c
+    src/theron/theron_v1_vdc_sprites.c
     src/theron/theron_v1_vdc_background.c
     src/theron/theron_v1_dungeon_progression.c
         src/theron/theron_v1_track02_dungeon_text.c)
@@ -11253,6 +11254,7 @@ add_executable(firestaff_theron_v2_hud_launch_mode_probe
     src/theron/theron_v1_track02_font_glyphs.c
     src/theron/theron_v1_viewport.c
     src/theron/theron_v1_vram_trace_loader.c
+    src/theron/theron_v1_vdc_sprites.c
     src/theron/theron_v1_vdc_background.c
     src/theron/theron_v1_palette.c
     src/theron/theron_v1_track02_level_data_blocks.c
@@ -49236,6 +49238,7 @@ if(BUILD_TESTING AND THERON_SOURCES)
         probes/theron/firestaff_theron_v1_viewport_renderer_probe.c
         src/theron/theron_v1_viewport.c
         src/theron/theron_v1_vram_trace_loader.c
+        src/theron/theron_v1_vdc_sprites.c
         src/theron/theron_v1_vdc_background.c
         src/theron/theron_v1_track02_font_glyphs.c
     )
@@ -49263,6 +49266,7 @@ if(BUILD_TESTING AND THERON_SOURCES)
         src/theron/theron_v1_ui_chrome_runtime_noop.c
         src/theron/theron_v1_viewport.c
         src/theron/theron_v1_vram_trace_loader.c
+        src/theron/theron_v1_vdc_sprites.c
         src/theron/theron_v1_vdc_background.c
         src/theron/theron_v1_track02_font_glyphs.c
     )
@@ -49455,6 +49459,7 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_v1_vram_trace_loader
         tests/test_theron_v1_vram_trace_loader.c
         src/theron/theron_v1_vram_trace_loader.c
+        src/theron/theron_v1_vdc_sprites.c
         src/theron/theron_v1_vdc_background.c
         src/theron/theron_v1_viewport.c
         src/theron/theron_v1_palette.c
@@ -49472,6 +49477,7 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(firestaff_theron_v1_authenticated_capture_bmp
         probes/theron/firestaff_theron_v1_authenticated_capture_bmp.c
         src/theron/theron_v1_vram_trace_loader.c
+        src/theron/theron_v1_vdc_sprites.c
         src/theron/theron_v1_vdc_background.c
         src/theron/theron_v1_vdc_write_transport.c
         src/theron/theron_v1_palette.c)
@@ -49487,6 +49493,7 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_v1_vram_trace_real_capture
         tests/test_theron_v1_vram_trace_real_capture.c
         src/theron/theron_v1_vram_trace_loader.c
+        src/theron/theron_v1_vdc_sprites.c
         src/theron/theron_v1_vdc_background.c
         src/theron/theron_v1_viewport.c
         src/theron/theron_v1_track02_font_glyphs.c
@@ -49508,6 +49515,7 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_v1_frame3800_surface
         tests/test_theron_v1_frame3800_surface.c
         src/theron/theron_v1_vram_trace_loader.c
+        src/theron/theron_v1_vdc_sprites.c
         src/theron/theron_v1_vdc_background.c
         src/theron/theron_v1_vdc_write_transport.c
         src/theron/theron_v1_palette.c)
@@ -57749,6 +57757,20 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_cdda_sequence_source
         target_compile_options(test_theron_v1_cdda_sequence_source PRIVATE /UNDEBUG)
     endif()
     add_test(NAME theron_v1_cdda_sequence_source COMMAND test_theron_v1_cdda_sequence_source)
+endif()
+
+# Direct HuC6270 sprite scanline composition.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_vdc_sprites.c")
+    add_executable(test_theron_v1_vdc_sprites
+        tests/test_theron_v1_vdc_sprites.c
+        src/theron/theron_v1_vdc_sprites.c)
+    target_include_directories(test_theron_v1_vdc_sprites PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_vdc_sprites PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_vdc_sprites PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_vdc_sprites COMMAND test_theron_v1_vdc_sprites)
 endif()
 
 # Direct HuC6270 background pattern decoding.

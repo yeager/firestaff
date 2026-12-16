@@ -16,6 +16,7 @@
 
 #include "theron_v1_vram_trace_loader.h"
 #include "theron_v1_vdc_background.h"
+#include "theron_v1_vdc_sprites.h"
 #include "theron_v1_mednafen_vdc_io_trace.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -731,97 +732,15 @@ int theron_v1_vram_trace_render_authenticated_screen(Theron_V1_Viewport *vp) {
                 }
             }
         }
-        /* HuC6270 SAT composition.  The hardware selects the first sixteen
-         * matching SAT pieces for each scanline, then draws them in reverse
-         * order so the lower SAT number wins.  A 32-pixel sprite consumes
-         * two pieces, exactly as Mednafen's FetchSpriteData path does. */
+        /* Sprite composition uses the same VRAM and SAT scanline decoder
+         * available to the native renderer. */
         if (vp->vdc_cr & 0x0040u) {
-            for (int y = 0; y < vp->vdc_display_height; ++y) {
-                /* Sprite priority is resolved among SAT entries before
-                 * comparing the winning sprite with the background. */
-                uint16_t sprite_line[1024] = {0};
-                struct SpritePiece {
-                    uint16_t flags, pattern, palette;
-                    unsigned cgmode;
-                    int x, row;
-                } active[16];
-                int active_count = 0;
-                for (int sprite = 0; sprite < 64 && active_count < 16; ++sprite) {
-                    const uint8_t *s = vp->vdc_sat_trace_data + sprite * 8;
-                    uint16_t syw = (uint16_t)s[0] | ((uint16_t)s[1] << 8);
-                    uint16_t sxw = (uint16_t)s[2] | ((uint16_t)s[3] << 8);
-                    uint16_t pn = (uint16_t)s[4] | ((uint16_t)s[5] << 8);
-                    uint16_t flags = (uint16_t)s[6] | ((uint16_t)s[7] << 8);
-                    static const int heights[4] = {16, 32, 64, 64};
-                    static const unsigned masks[4] = {~0u, ~2u, ~6u, ~6u};
-                    int sy = (int)(syw & 0x03ffu) - 0x40;
-                    int height = heights[(flags >> 12) & 3u];
-                    int width = (flags & 0x0100u) ? 32 : 16;
-                    int row;
-                    unsigned base;
-                    if (y < sy || y >= sy + height) continue;
-                    row = y - sy;
-                    if (flags & 0x8000u) row = height - 1 - row;
-                    base = ((pn >> 1) & 0x03ffu) & masks[(flags >> 12) & 3u];
-                    base |= (unsigned)(row & 0x30) >> 3;
-                    if (width == 32) base &= ~1u;
-                    for (int half = 0; half < width / 16 && active_count < 16;
-                         ++half) {
-                        unsigned pattern = base | (unsigned)half;
-                        int piece_x = (int)(sxw & 0x03ffu) - 0x20 + half * 16;
-                        if ((flags & 0x0800u) && width == 32) pattern ^= 1u;
-                        active[active_count].flags = flags;
-                        active[active_count].pattern = (uint16_t)pattern;
-                        active[active_count].cgmode = pn & 1u;
-                        active[active_count].palette = (uint16_t)((flags & 0xfu) << 4);
-                        active[active_count].x = piece_x;
-                        active[active_count].row = row & 15;
-                        ++active_count;
-                    }
-                }
-                for (int ai = active_count - 1; ai >= 0; --ai) {
-                    const struct SpritePiece *sp = &active[ai];
-                    size_t word_base = (size_t)sp->pattern * 64u +
-                                       (size_t)sp->row;
-                    uint16_t planes[4];
-                    /* PCE Fast CheckFixSpriteTileCache uses MWR bits 2..3
-                     * combined with SAT pattern bit 0. Modes 4/5 select
-                     * two planes from the lower/upper half of the pattern. */
-                    unsigned special = (vp->vdc_mwr & 0x0cu) | sp->cgmode;
-                    int plane_count = (special == 4u || special == 5u) ? 2 : 4;
-                    size_t plane_offset = plane_count == 2 ?
-                        (size_t)(special & 1u) * 32u : 0u;
-                    if (word_base + plane_offset +
-                        (size_t)(plane_count - 1) * 16u >=
-                        THERON_VRAM_SIZE / 2u) continue;
-                    for (int plane = 0; plane < plane_count; ++plane) {
-                        size_t byte = (word_base + plane_offset +
-                                       (size_t)plane * 16u) * 2u;
-                        planes[plane] = (uint16_t)vp->vram_trace_data[byte] |
-                            ((uint16_t)vp->vram_trace_data[byte + 1] << 8);
-                    }
-                    for (int px = 0; px < 16; ++px) {
-                        int bit = (sp->flags & 0x0800u) ? px : 15 - px;
-                        unsigned pixel = 0;
-                        int dx = sp->x + px;
-                        if (dx < 0 || dx >= vp->vdc_display_width) continue;
-                        for (int plane = 0; plane < plane_count; ++plane)
-                            pixel |= ((planes[plane] >> bit) & 1u) << plane;
-                        if (!pixel) continue;
-                        /* Lower SAT numbers overwrite higher ones, even
-                         * when the winning sprite is behind the background.
-                         * Bit 15 carries the priority through the mix. */
-                        sprite_line[dx] = (uint16_t)(0x100u | sp->palette |
-                            pixel | ((sp->flags & 0x0080u) ? 0x8000u : 0u));
-                    }
-                }
-                for (int x = 0; x < vp->vdc_display_width; ++x) {
-                    uint16_t *bg = &vp->vdc_source_frame[
-                        y * vp->vdc_display_width + x];
-                    uint16_t sprite = sprite_line[x];
-                    if (sprite && ((sprite & 0x8000u) || (*bg & 0x0fu) == 0u))
-                        *bg = sprite & 0x01ffu;
-                }
+            for (unsigned y = 0; y < vp->vdc_display_height; ++y) {
+                if (!theron_v1_vdc_sprite_scanline(vp->vram_trace_data,
+                        vp->vdc_sat_trace_data, vp->vdc_mwr, y,
+                        vp->vdc_display_width,
+                        vp->vdc_source_frame + (size_t)y * vp->vdc_display_width))
+                    return -1;
             }
         }
         /* M11 is an 8-bit indexed surface.  Compact only the source entries
