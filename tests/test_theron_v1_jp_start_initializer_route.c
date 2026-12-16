@@ -53,6 +53,21 @@ int main(int argc, char **argv) {
             0, 0, &snapshot, 3, table, sizeof table, &receipt));
         assert(receipt.initial_ref == 0x0400 && receipt.scene.selected_handle == 0x0800);
     }
+    for (int quest = 2; quest <= THERON_DUNGEON_COUNT; ++quest) {
+        theron_v1_world_init(world);
+        assert(theron_v1_startup_runtime_load_initial_level_verified_only(
+            world, media, size, md5, (Theron_DungeonID)quest, NULL, 0));
+        level = &world->levels[quest - 1][0];
+        assert(world->current_dungeon == quest && world->current_level == 0);
+        assert(!world->transition_pending && world->world_tick == 0);
+        assert(level->source_tiles[0][0] == 0xb8 && level->source_tiles[3][2] == 0xb4);
+        assert(level->start_pose_provenance == (jp ?
+            THERON_START_POSE_PROVENANCE_JP_INITIALIZER_ROUTE :
+            THERON_START_POSE_PROVENANCE_US_INITIALIZER_ROUTE));
+        assert(level->start_x == 2 && level->start_y == 3 && level->start_dir == 1);
+        assert(world->party.leader_x == 2 && world->party.leader_y == 3 &&
+               world->party.leader_dir == 1);
+    }
     free(world);
     free(media);
     puts("PASS: authenticated startup initializer route");

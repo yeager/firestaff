@@ -20,8 +20,13 @@ matching the JP record. The native route uses the existing resolver
 and checks its resulting (2,3), facing 1 and same-level transition
 before recording US provenance.
 
+The seven US quest banks share the checked initializer and destination
+copy. Their first maps and pads match the bounded route, with $08 in
+the first link byte of quest 7. The native test checks all seven
+quests against the authenticated BIN and full ISO.
+
 The source verifier checks the complete US identity and these source
 anchors. The static overlay projection does not prove the live US MPR
 mapping or a captured US startup execution. The route applies to
-direct Akutuba level-zero startup only. It does not establish a general
+direct level-zero startup for the seven quests. It does not establish a general
 startup policy, all initializer side effects or full gameplay parity.

@@ -41,6 +41,15 @@ def main():
             if hashlib.sha256(Path(us).read_bytes()).hexdigest() != US_SHA256:
                 raise ValueError("Unexpected US Track 02 identity")
             subprocess.run([sys.argv[1], us, "us-bin"], check=True)
+        for env, fmt, identity in (
+            ("FIRESTAFF_THERON_TRACK02_JP_ISO", "jp-iso", "62a39bbf43415c9739c41c2481080a49"),
+            ("FIRESTAFF_THERON_TRACK02_US_ISO", "us-iso", "ceb02343868f80cec899e9b239aff2da"),
+        ):
+            image = os.environ.get(env)
+            if image:
+                if hashlib.md5(Path(image).read_bytes()).hexdigest() != identity:
+                    raise ValueError(f"Unexpected {env} identity")
+                subprocess.run([sys.argv[1], image, fmt], check=True)
     return 0
 
 

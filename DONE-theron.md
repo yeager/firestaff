@@ -12852,3 +12852,8 @@ probe follows the independently checked US instruction addresses for
 caller-selected stages 0 and 1. See [US ISO assets](docs/source-lock/theron-disassembly/theron-us-iso-retained-assets-20261216.md)
 and [US pose](docs/THERON_V1_SCENE_POSE_US.md). Both BIN and ISO pass
 source-backed tests. Live stage selection remains open.
+
+The bounded startup initializer now covers all seven quest banks for
+JP and US BIN and ISO. Each authenticated map and first pad is checked.
+Quest 7 differs in its first link byte. The original cold trace establishes
+execution for Akutuba; the other quests use the matching source projection.

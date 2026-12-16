@@ -22,11 +22,13 @@ normalized 2048-byte user-data stream. An optional executable argument
 also checks the native initialization path. The C test additionally
 accepts the authenticated JP ISO projection and US raw media.
 
-The native route covers direct verified JP Akutuba startup only. It
+The native route initially covered direct verified JP Akutuba startup. It
 checks the source identity, map squares and exact teleporter record,
 then uses the existing coordinate resolver and consumes the pending
 same-level transition without ticking the world. The resulting level
-pose carries a distinct provenance value. Other regions and dungeons
-retain their existing behavior. This evidence does not establish a
+pose carries a distinct provenance value. The bounded projection now
+also covers the six other quest banks after checking their first map
+and pad. Quest 7 has $08 in the first link byte. The cold execution
+evidence remains specific to Akutuba. This does not establish a
 general startup policy, all initializer side effects, original UI or
 sound behavior, or a full save-game state.

@@ -279,8 +279,9 @@ static int theron_v1_startup_runtime_stage3_loader_ready(
 /* The JP cold route writes $3F=1, $40=0, $41=0 at
  * $41F2/$41F6/$41FA. Its first map square is an open coordinate
  * teleporter. $C1FC copies the initial pose and $C2AF copies the
- * source destination. See the accompanying source lock. This bounded
- * route does not establish a general spawn policy for other dungeons.
+ * source destination. The seven quest banks share the checked initial
+ * route, with a different first link byte in quest 7. The cold trace
+ * establishes execution only for Akutuba. See the source locks.
  */
 static int theron_v1_startup_apply_initializer_route(
     Theron_V1_World *world, const uint8_t *media, size_t media_size,
@@ -290,18 +291,20 @@ static int theron_v1_startup_apply_initializer_route(
     int previous_pending, previous_type, previous_target, previous_x, previous_y;
     if (!world || !media || !md5_hex) return 0;
     /* The two source layouts have independently verified matching
-     * initializer values and Akutuba first-pad records. */
+     * initializer values and bounded first-pad routes. */
     int jp = strcmp(md5_hex, THERON_TRACK02_MD5_JP_BIN) == 0 ||
              strcmp(md5_hex, THERON_TRACK02_MD5_JP_ISO) == 0;
     int us = strcmp(md5_hex, THERON_TRACK02_MD5_US_BIN) == 0 ||
              strcmp(md5_hex, THERON_TRACK02_MD5_US_ISO) == 0;
-    if (dungeon_id != THERON_DUNGEON_1_AKUTUBA || (!jp && !us))
+    if (dungeon_id < THERON_DUNGEON_1_AKUTUBA ||
+        dungeon_id > THERON_DUNGEON_COUNT || (!jp && !us))
         return 1;
+    int dungeon_index = (int)dungeon_id - 1;
     if (!theron_v1_track02_raw_bytes_match_md5(media, media_size, md5_hex) ||
         world->current_dungeon != (int)dungeon_id || world->current_level != 0 ||
-        !world->level_loaded[0][0] || world->transition_pending)
+        !world->level_loaded[dungeon_index][0] || world->transition_pending)
         return 0;
-    level = &world->levels[0][0];
+    level = &world->levels[dungeon_index][0];
     if (!level->source_header_verified || level->width != 5 ||
         level->height != 7 || level->source_tiles[0][0] != 0xb8u ||
         level->source_tiles[3][2] != 0xb4u)
@@ -316,8 +319,14 @@ static int theron_v1_startup_apply_initializer_route(
             pad = o;
         }
     }
+    /* Quest 7 has $08 in the first link byte. The destination and
+     * rotation bytes remain the same in all seven source records. */
+    const uint8_t expected_pad[6] = {
+        dungeon_id == THERON_DUNGEON_COUNT ? 0x08u : 0x00u,
+        0x08u,0x62u,0x74u,0x00u,0x00u
+    };
     if (!pad || pad->source_raw_size != 6u ||
-        memcmp(pad->source_raw, (const uint8_t[]){0x00,0x08,0x62,0x74,0x00,0x00}, 6) ||
+        memcmp(pad->source_raw, expected_pad, sizeof expected_pad) ||
         pad->state != 1u || pad->linked_id != ((3 << 5) | 2) ||
         pad->quantity != 1u || !(pad->flags & (1u << 8)))
         return 0;
