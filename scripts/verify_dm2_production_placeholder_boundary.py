@@ -192,10 +192,20 @@ def verify(repo: Path) -> list[str]:
             f"call, found {dialogue_owner_calls}")
     if "m11_draw_dm2_save_dialogue_panel(" not in m11:
         errors.append("M11 DM2 save-dialogue consumer is missing")
-    if m11.count("m11_draw_dm2_save_dialogue_panel(") != 2:
+    # The source-owned panel is drawn during the startup save selector and
+    # after an accepted runtime frame for the in-game save dialogue.
+    if m11.count("m11_draw_dm2_save_dialogue_panel(") != 3:
         errors.append(
             "M11 DM2 save-dialogue census changed: expected one definition "
-            "and one render call")
+            "and two render calls")
+    startup_panel_call = re.compile(
+        r"if \(\(\(const M11_GameViewState \*\)state\)->dm2StartupSaveSelectActive\)"
+        r"\s*\{\s*\(void\)m11_draw_dm2_save_dialogue_panel\(")
+    runtime_panel_call = re.compile(
+        r"if \(runtime_frame_accepted\)\s*\{[^{}]*"
+        r"\(void\)m11_draw_dm2_save_dialogue_panel\(")
+    if not startup_panel_call.search(m11) or not runtime_panel_call.search(m11):
+        errors.append("M11 DM2 save-dialogue calls lost their source-state gates")
     boot_path = repo / "src/dm2/dm2_v1_boot.c"
     if boot_path.exists():
         boot = boot_path.read_text(encoding="utf-8")

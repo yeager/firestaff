@@ -4104,7 +4104,7 @@ static int m12_is_valid_dm2_quick_resume_path(const char* path) {
         return corpus.has_last_session || corpus.has_last_session_backup;
     }
     return slot < DM2_SLOT_MAX &&
-           (corpus.valid_slot_mask & (uint16_t)(1u << slot)) != 0u;
+           ((corpus.valid_slot_mask | corpus.valid_slot_backup_mask) & (uint16_t)(1u << slot)) != 0u;
 }
 
 static int m12_dm2_resume_uses_pc_platform(
@@ -4411,15 +4411,15 @@ static int m12_discover_dm2_download_save(
     for (rootIndex = 0u; rootIndex < 2u; ++rootIndex) {
         if (!roots[rootIndex] || !roots[rootIndex][0] ||
             !dm2_v1_sksave_corpus_scan(roots[rootIndex], &corpus)) continue;
-        /* Continue carries a primary .dat identity; .bak remains available
-         * to the native game's own fallback policy. */
+        /* Preserve the source path for backup-only slots as well. The
+         * native loader validates and opens the selected save stream. */
         for (uint8_t i = 0u; i < corpus.candidate_receipt_count; ++i) {
             const char* candidate = corpus.candidate_receipts[i].path;
             size_t candidateLength;
             if (!candidate || !candidate[0]) continue;
             candidateLength = strlen(candidate);
             if (candidateLength < 4u || candidateLength >= out_size ||
-                !m12_ascii_equal_ci(candidate + candidateLength - 4u, ".dat") ||
+                (!m12_ascii_equal_ci(candidate + candidateLength - 4u, ".dat") && !m12_ascii_equal_ci(candidate + candidateLength - 4u, ".bak")) ||
                 !m12_is_valid_dm2_quick_resume_path(candidate)) continue;
             memcpy(out_path, candidate, candidateLength + 1u);
             return 1;

@@ -147,7 +147,8 @@ static int dm2_v1_startup_parse_slot_basename(const char *base,
     }
     suffix = base + 6u + digits;
     if (digits == 0u || slot >= DM2_SLOT_MAX ||
-        !dm2_v1_startup_ascii_equal_ci(suffix, ".dat")) {
+        (!dm2_v1_startup_ascii_equal_ci(suffix, ".dat") &&
+         !dm2_v1_startup_ascii_equal_ci(suffix, ".bak"))) {
         return 0;
     }
     *out_slot = (int)slot;
@@ -299,7 +300,8 @@ int dm2_v1_startup_menu_scan_saves(DM2_V1_StartupMenu *menu)
      * there so the menu's direct-slot order and subsequent action root are
      * identical.  Do not use a recursively found arbitrary file as a save
      * root, and do not attempt a raw-session import here. */
-    if (!corpus.has_last_session && corpus.valid_slot_mask == 0u &&
+    if (!corpus.has_last_session && !corpus.has_last_session_backup &&
+        (corpus.valid_slot_mask | corpus.valid_slot_backup_mask) == 0u &&
         corpus.discovered_source_root[0] != '\0') {
         snprintf(discovered_root, sizeof(discovered_root), "%s",
                  corpus.discovered_source_root);
@@ -311,8 +313,8 @@ int dm2_v1_startup_menu_scan_saves(DM2_V1_StartupMenu *menu)
     }
     return dm2_v1_startup_menu_refresh(
         menu,
-        corpus.has_last_session ? 1 : 0,
-        corpus.valid_slot_mask);
+        (corpus.has_last_session || corpus.has_last_session_backup) ? 1 : 0,
+        corpus.valid_slot_mask | corpus.valid_slot_backup_mask);
 }
 
 int dm2_v1_startup_menu_refresh(DM2_V1_StartupMenu *menu,

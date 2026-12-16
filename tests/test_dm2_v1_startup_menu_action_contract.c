@@ -5,6 +5,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <direct.h>
+#define TEST_MKDIR(path) _mkdir(path)
+#define TEST_RMDIR(path) _rmdir(path)
+#else
+#include <sys/stat.h>
+#include <unistd.h>
+#define TEST_MKDIR(path) mkdir(path, 0700)
+#define TEST_RMDIR(path) rmdir(path)
+#endif
 
 static int g_passed;
 static int g_failed;
@@ -32,6 +42,51 @@ static int test_apply_session(void *userdata,
         g_applied_session = *session;
     }
     return g_apply_result;
+}
+
+/* Header-only fixtures exercise inventory discovery, never gameplay loading. */
+static void check_backup_only_menu_inventory(void)
+{
+    const char *root = "firestaff-dm2-backup-menu-test";
+    const char *slot = "firestaff-dm2-backup-menu-test/SKSave03.bak";
+    const char *last = "firestaff-dm2-backup-menu-test/SKSave.bak";
+    unsigned char header[43] = {1u, 0u, 'T', 'E', 'S', 'T', 0u};
+    DM2_V1_StartupMenu menu;
+    FILE *file;
+    if (TEST_MKDIR(root) != 0) {
+        check(0, "create isolated backup inventory test directory");
+        return;
+    }
+    file = fopen(slot, "wb");
+    if (!file) {
+        check(0, "create backup slot header fixture");
+        TEST_RMDIR(root);
+        return;
+    }
+    check(fwrite(header, 1, sizeof(header), file) == sizeof(header),
+          "write backup slot header fixture");
+    fclose(file);
+    dm2_v1_startup_menu_init(&menu, root);
+    check(dm2_v1_startup_menu_scan_saves(&menu) &&
+          menu.slot_mask == (1u << 3) && !menu.resume_available &&
+          menu.row_count == 2,
+          "backup-only numbered slot appears in startup inventory");
+    file = fopen(last, "wb");
+    if (file) {
+        check(fwrite(header, 1, sizeof(header), file) == sizeof(header),
+              "write last-session backup header fixture");
+        fclose(file);
+        dm2_v1_startup_menu_init(&menu, root);
+        check(dm2_v1_startup_menu_scan_saves(&menu) &&
+              menu.slot_mask == (1u << 3) && menu.resume_available &&
+              menu.row_count == 3,
+              "backup-only last session appears in startup inventory");
+        remove(last);
+    } else {
+        check(0, "create last-session backup header fixture");
+    }
+    remove(slot);
+    TEST_RMDIR(root);
 }
 
 int main(void)
@@ -81,6 +136,8 @@ int main(void)
     int startup_active;
     int row_count;
 
+    check_backup_only_menu_inventory();
+
     check(dm2_v1_startup_input_from_firestaff_menu_code(0) ==
               DM2_V1_STARTUP_INPUT_NONE &&
               dm2_v1_startup_input_from_firestaff_menu_code(1) ==
@@ -107,6 +164,11 @@ int main(void)
               strcmp(save_root, "/tmp/firestaff-dm2-startup-missing") == 0 &&
               save_slot == 3u && last_session == 0,
           "direct resume path parser preserves the real PC-DOS slot spelling");
+    check(dm2_v1_startup_save_path_to_root_slot(
+              "/example/SKSave03.bak", save_root, (int)sizeof(save_root),
+              &save_slot, &last_session) &&
+              save_slot == 3u && !last_session,
+          "backup slot path resolves to its source slot");
     check(dm2_v1_startup_runtime_handoff_receipt_from_state(
               &runtime_handoff, 1, 1) &&
               runtime_handoff.valid &&
