@@ -1,5 +1,13 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — model the source area-damage roll
+
+The `$D352` pre-defense amount is now available as a source RNG helper.
+The pit's base 20 yields 17–22 before defenses. The exhaustive test covers
+every byte-sized base and seed. The original-media verifier checks JP and US
+instruction spans. Active pit transitions and per-slot defense remain unbound.
+See the [source analysis](docs/source-lock/theron-disassembly/theron-area-damage-roll-source-20261216.md).
+
 ## 2026-12-16 — admit source same-level stair exits
 
 Bit-2-set stairs skip the map lookup and probe the entered square on the

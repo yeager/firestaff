@@ -49524,6 +49524,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_map_lookup_disassembly PROPERTIES
         SKIP_RETURN_CODE 77
         LABELS "theron;disassembly;real_data")
+    add_test(NAME theron_v1_area_damage_roll_disassembly
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_area_damage_roll_disassembly.py)
+    set_tests_properties(theron_v1_area_damage_roll_disassembly PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "theron;disassembly;real_data")
     add_test(NAME theron_v1_input_latch_disassembly
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_input_latch_disassembly.py)
@@ -57630,6 +57636,23 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_track02_creature_spa
 endif()
 
 # Theron runtime-authenticated HuC6280 RNG consumer ($4667/$4644/$464a)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_area_damage_roll_source.c")
+    add_executable(test_theron_v1_area_damage_roll_source
+        tests/test_theron_v1_area_damage_roll_source.c
+        src/theron/theron_v1_area_damage_roll_source.c
+        src/theron/theron_v1_rng_source.c)
+    target_include_directories(test_theron_v1_area_damage_roll_source PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_area_damage_roll_source PRIVATE
+            -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_area_damage_roll_source PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_area_damage_roll_source
+        COMMAND test_theron_v1_area_damage_roll_source)
+endif()
+
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_rng_source.c"
         AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/theron/theron_v1_rng_source.c"
         AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/include/theron_v1_rng_source.h")

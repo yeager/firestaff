@@ -6,7 +6,9 @@ The `$DB42` lookup resolves map ordinals and local coordinates over verified
 headers. Single stair steps, including same-level stairs, with open destinations and verified exit actuators
 are supported. Bind the remaining stair paths and active pits after verifying
 their arrival, facing, damage and event ordering. Active pits also depend on
-live RNG and per-slot damage. See the [map lookup analysis](docs/source-lock/theron-disassembly/theron-map-lookup-20261216.md).
+live RNG and per-slot damage. The pre-defense roll is modeled. Bind the
+remaining slot, defense and timing consumers before enabling falls. See the
+[map lookup analysis](docs/source-lock/theron-disassembly/theron-map-lookup-20261216.md).
 
 ## 2026-12-16 — bind startup randomness and pit damage
 
