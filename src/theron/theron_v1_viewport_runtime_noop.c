@@ -247,29 +247,33 @@ THERON_FIXTURE_OVERRIDEABLE void theron_vp_draw_champion_slot(TQR_PlanarFramebuf
 THERON_FIXTURE_OVERRIDEABLE void theron_vp_present(const Theron_V1_Viewport *vp,
                        const TQR_PaletteState *palette,
                        unsigned char *m11_fb, int m11_fb_w, int m11_fb_h) {
-    int y;
+    int src_x, src_y, dst_x, dst_y, copy_w, copy_h;
     (void)palette;
     if (!vp || !vp->initialized || !vp->fb.data || !m11_fb ||
         m11_fb_w <= 0 || m11_fb_h <= 0 ||
+        vp->fb.w <= 0 || vp->fb.h <= 0 || vp->fb.stride < vp->fb.w ||
         (!vp->vram_trace_loaded && !vp->native_vdc_frame_ready)) {
         return;
     }
-    /* Present only an explicitly captured indexed frame.  The M11 surface
-     * is indexed too, so preserve the real BAT/VCE group index rather than
-     * folding it through a procedural palette or inventing a color map. */
-    {
-        int dst_x = (m11_fb_w - vp->fb.w) / 2;
-        int dst_y = (m11_fb_h - vp->fb.h) / 2;
-        if (dst_x < 0) dst_x = 0;
-        if (dst_y < 0) dst_y = 0;
-    for (y = 0; y < vp->fb.h && y + dst_y < m11_fb_h; ++y) {
-        int x;
-        unsigned char *dst = m11_fb + (y + dst_y) * m11_fb_w;
-        const uint8_t *src = vp->fb.data + y * vp->fb.stride;
-        for (x = 0; x < vp->fb.w && x + dst_x < m11_fb_w; ++x) {
-            dst[x + dst_x] = src[x];
-        }
+    /* The compact frame and its palette remain paired. Center the source
+     * when it is smaller, and crop equally from both sides when it is larger.
+     * Uncovered host pixels use host index zero, as on the existing viewport
+     * border. That index represents the current frame's first source color. */
+    src_x = vp->fb.w > m11_fb_w ? (vp->fb.w - m11_fb_w) / 2 : 0;
+    src_y = vp->fb.h > m11_fb_h ? (vp->fb.h - m11_fb_h) / 2 : 0;
+    dst_x = m11_fb_w > vp->fb.w ? (m11_fb_w - vp->fb.w) / 2 : 0;
+    dst_y = m11_fb_h > vp->fb.h ? (m11_fb_h - vp->fb.h) / 2 : 0;
+    copy_w = vp->fb.w < m11_fb_w ? vp->fb.w : m11_fb_w;
+    copy_h = vp->fb.h < m11_fb_h ? vp->fb.h : m11_fb_h;
+    if (copy_w != m11_fb_w || copy_h != m11_fb_h) {
+        for (int y = 0; y < m11_fb_h; ++y)
+            memset(m11_fb + (size_t)y * (size_t)m11_fb_w, 0,
+                   (size_t)m11_fb_w);
     }
+    for (int y = 0; y < copy_h; ++y) {
+        memcpy(m11_fb + (size_t)(y + dst_y) * (size_t)m11_fb_w + dst_x,
+               vp->fb.data + (size_t)(y + src_y) * (size_t)vp->fb.stride + src_x,
+               (size_t)copy_w);
     }
 }
 

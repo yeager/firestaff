@@ -78,8 +78,7 @@ run_event_route "$keyboard_probe" "$keyboard_output" \
     'key:down,wait:32'
 run_event_route "$button_ii_probe" "$button_ii_output" \
     'rightdown:40:40,key:right,rightup:40:40,wait:32'
-# Pair the Button II modifier with forward and backward input on the verified
-# open south corridor, starting each route from the authentic initial pose.
+# Pair Button II with forward and backward input from the JP initial pose.
 run_event_route "$button_ii_up_probe" "$button_ii_up_output" \
     'key:down,rightdown:40:40,key:up,rightup:40:40,wait:32'
 run_event_route "$button_ii_down_probe" "$button_ii_down_output" \
@@ -94,14 +93,13 @@ run_event_route "$keypad_right_probe" "$keypad_right_output" \
 run_event_route "$side_probe" "$side_output" \
     'key:down,click:292:163,click:204:163,wait:32'
 run_event_route "$movement_probe" "$movement_output" \
-    'click:204:144,click:248:144,wait:32'
+    'click:204:144,click:204:144,click:248:144,wait:32'
 run_event_route "$action_probe" "$action_output" \
     'click:204:182,click:292:201,wait:32'
-# Follow the authentic, open JP Ak-Tu-Ba level-0 path from (1,0) to (3,0),
-# then pick up the source-backed wooden shield at (4,0), select its inventory
-# slot and drop it on the party's validated floor square.
+# From (2,3) east, step east, turn south and walk to (3,5).
+# The source item at (3,6) is reachable from this square.
 run_event_route "$item_probe" "$item_output" \
-    'key:s,wait:16,key:d,wait:16,key:d,wait:16,key:w,wait:16,key:e,wait:16,key:g,wait:16,key:i,wait:16,key:p,wait:32'
+    'key:w,wait:16,key:e,wait:16,key:w,wait:16,key:w,wait:16,key:g,wait:16,key:i,wait:16,key:i,wait:16,key:p,wait:16,key:u,wait:8'
 run_event_route "$touch_forward_probe" "$touch_forward_output" \
     'touch-swipe-up,wait:32'
 run_event_route "$touch_turn_probe" "$touch_turn_output" \
@@ -138,18 +136,17 @@ for label, path in (("keyboard", keyboard_path), ("button-ii", button_ii_path),
         raise SystemExit(f"FAIL: {label} SDL route did not use authentic Japan Track 02")
 
 expected_poses = {
-    "keyboard": (1, 1, 0),
-    "button-ii": (1, 0, 1),
-    "button-ii-up": (1, 0, 0),
-    "button-ii-down": (1, 2, 0),
-    "keypad-left": (1, 1, 3),
-    "keypad-right": (1, 1, 1),
-    "side-steps": (1, 1, 0),
-    # Turn west from the authenticated north-facing start, then enter the
-    # coordinate pad. Its relative rotation changes west to east.
-    "movement": (2, 3, 1),
-    "item-transaction": (3, 0, 1),
+    "keyboard": (1, 3, 1),
+    "button-ii": (2, 3, 2),
+    "button-ii-up": (2, 3, 1),
+    "button-ii-down": (1, 3, 1),
+    "keypad-left": (1, 3, 0),
+    "keypad-right": (1, 3, 2),
+    "side-steps": (1, 3, 1),
+    "movement": (1, 3, 3),
+    "item-transaction": (3, 5, 2),
 }
+
 for label, expected in expected_poses.items():
     party = probes[label]["party"]
     actual = (party["mapX"], party["mapY"], party["direction"])
@@ -161,20 +158,15 @@ if probes["actions"].get("gameTick", 0) < 1:
 if probes["touch-forward"].get("lastAction") != "MOVE":
     raise SystemExit("FAIL: Japanese Theron swipe-up did not dispatch MOVE")
 if (probes["touch-turn"].get("lastAction") != "TURN" or
-        probes["touch-turn"]["party"]["direction"] != 3):
-    raise SystemExit("FAIL: Japanese Theron swipe-left did not turn west")
+        probes["touch-turn"]["party"]["direction"] != 0):
+    raise SystemExit("FAIL: Japanese Theron swipe-left did not turn north")
 PY
 
-# The Button II+Up route starts and ends at the initial pose, so require
-# both movement actions while preserving the route's expected pose above.
+# Button II+Up returns to the initial pose through backward and forward moves.
 grep -Eq 'game-action game=theron tick=[0-9]+ input=backward result=1 action="MOVE"' "$button_ii_up_output"
 grep -Eq 'game-action game=theron tick=[0-9]+ input=forward result=1 action="MOVE"' "$button_ii_up_output"
-# In this route the second downward input occurs while Button II is held.
-button_ii_down_moves=$(grep -Ec 'game-action game=theron tick=[0-9]+ input=backward result=1 action="MOVE"' "$button_ii_down_output" || true)
-if (( button_ii_down_moves < 2 )); then
-    printf 'FAIL: Button II+Down route did not record both backward movement actions\n' >&2
-    exit 1
-fi
+grep -Eq 'game-action game=theron tick=[0-9]+ input=backward result=1 action="MOVE"' "$button_ii_down_output"
+grep -Eq 'game-action game=theron tick=[0-9]+ input=backward result=0 action="MOVE" outcome="BLOCKED"' "$button_ii_down_output"
 
 grep -Eq 'game-action game=theron tick=[0-9]+ input=backward result=1 action="MOVE" outcome="THERON STEPPED BACK"' "$keyboard_output"
 grep -Eq 'game-action game=theron tick=[0-9]+ input=turn-right result=1 action="TURN" outcome="RIGHT"' "$button_ii_output"
@@ -185,7 +177,7 @@ grep -Eq 'game-action game=theron tick=[0-9]+ input=pointer-left point=248,132 r
 grep -Eq 'game-action game=theron tick=[0-9]+ input=pointer-left point=204,170 result=1 action="CHAMPION" outcome="ACTIVE CHAMPION CHANGED"' "$action_output"
 grep -Eq 'game-action game=theron tick=[0-9]+ input=pointer-left point=292,189 result=1 action="WAIT" outcome="THERON TICK"' "$action_output"
 grep -Eq 'game-action game=theron tick=[0-9]+ input=pickup result=1 action="ITEM" outcome="ITEM PICKED UP"' "$item_output"
-grep -Eq 'game-action game=theron tick=[0-9]+ input=inventory-toggle result=1 action="ITEM" outcome="ウッドシールド"' "$item_output"
+grep -Eq 'game-action game=theron tick=[0-9]+ input=inventory-toggle result=1 action="ITEM" outcome="青色ズボン"' "$item_output"
 grep -Eq 'game-action game=theron tick=[0-9]+ input=drop result=1 action="ITEM" outcome="ITEM DROPPED"' "$item_output"
 
 printf '%s\n' 'PASS: authentic Theron JP SDL routes keyboard and keypad turns, Button II, mouse-panel movement, touch gestures, champion selection, wait, and source-backed pickup/select/drop'

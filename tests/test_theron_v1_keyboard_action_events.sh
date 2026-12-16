@@ -13,12 +13,14 @@ case "$region" in
         track02_name=TQUS02.bin
         expected_md5=f23601102138f87c33025877767ebf76
         startup_script='enter,enter,down,down,down,down,down,down,enter,down,enter,tab'
+        gameplay_events='key:w,wait:16,key:e,wait:16,key:w,wait:16,key:w,wait:16,key:g,wait:16,key:i,wait:16,key:i,wait:16,key:p,wait:16,key:u,key:return,wait:8'
         data_root=${FIRESTAFF_THERON_US_RAW_BIN_ROOT:-${FIRESTAFF_THERON_RAW_BIN_ROOT:-"$HOME/.firestaff/data/theron"}}
         ;;
     jp)
         track02_name=TQJP02.bin
         expected_md5=b7afb338ad31be1025b53f9aff12d73a
         startup_script='enter,enter,enter,action,tab'
+        gameplay_events='key:w,wait:16,key:e,wait:16,key:w,wait:16,key:w,wait:16,key:g,wait:16,key:i,wait:16,key:i,wait:16,key:p,wait:16,key:u,key:return,wait:8'
         data_root=${FIRESTAFF_THERON_JP_RAW_BIN_ROOT:-"$HOME/.firestaff/data/theron"}
         ;;
     *)
@@ -46,7 +48,6 @@ trap 'rm -f "$probe" "$output"' EXIT
 
 # Start the authentic level-0 game, reach its floor sandals, and send each
 # action through the normal SDL key event path used by a physical keyboard.
-gameplay_events='key:down,key:down,key:q,key:g,key:i,key:i,key:p,key:u,key:return,wait:8'
 FIRESTAFF_AUTOTEST=1 \
 FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$probe" \
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
@@ -76,7 +77,8 @@ if not probe.get("startup", {}).get("levelLoaded"):
 if probe.get("bootAssetMd5") != expected_md5:
     raise SystemExit(f"FAIL: runtime did not use authenticated Theron {region} Track 02")
 party = probe.get("party", {})
-if (party.get("mapX"), party.get("mapY"), party.get("direction")) != (1, 2, 3):
+expected_pose = (3, 5, 2)
+if (party.get("mapX"), party.get("mapY"), party.get("direction")) != expected_pose:
     raise SystemExit(f"FAIL: keyboard action route changed the source-backed pose: {party}")
 if probe.get("gameTick", 0) < 1:
     raise SystemExit("FAIL: Return did not advance the native Theron game tick")

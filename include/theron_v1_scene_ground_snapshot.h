@@ -3,6 +3,7 @@
 
 #include "theron_v1_world.h"
 #include "theron_v1_scene_record_snapshot.h"
+#include "theron_v1_scene_record_us.h"
 #include "theron_v1_track02.h"
 
 typedef struct {
@@ -20,6 +21,13 @@ typedef struct {
 bool theron_v1_scene_ground_snapshot_bounds_jp(const Theron_V1_World *world,
     const char *authenticated_md5, int dungeon_id, int level, int x, int y,
     const TheronV1SceneRecordSnapshot *snapshot, uint8_t stage_offset,
+    uint8_t *table, size_t table_size, TheronV1SceneGroundReceipt *receipt);
+
+/* The US BIN and full ISO use their own packed records and pointer scaling. The caller
+ * associates the authenticated media identity with the world and snapshot. */
+bool theron_v1_scene_ground_snapshot_bounds_us(const Theron_V1_World *world,
+    const char *authenticated_md5, int dungeon_id, int level, int x, int y,
+    const TheronV1SceneRecordSnapshotUS *snapshot, uint8_t stage_offset,
     uint8_t *table, size_t table_size, TheronV1SceneGroundReceipt *receipt);
 
 #endif

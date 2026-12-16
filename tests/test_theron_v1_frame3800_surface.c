@@ -16,6 +16,35 @@ static uint16_t native_frame[320 * 200];
 static uint32_t native_rgba[320 * 200];
 static uint8_t native_indexed[320 * 200];
 static uint8_t host_frame[320 * 200];
+static uint8_t resized_frame[324 * 204 + 2];
+
+/* Check presentation against the authenticated frame, with independent
+ * coordinates for both letterboxing and symmetric cropping. */
+static int check_resized_present(Theron_V1_World *world,
+    Theron_V1_Viewport *viewport, TrAssetBundle *assets,
+    int width, int height, int src_x, int src_y, int dst_x, int dst_y,
+    int copy_w, int copy_h)
+{
+    size_t n = (size_t)width * (size_t)height;
+    memset(resized_frame, 0xff, sizeof(resized_frame));
+    if (!theron_v1_boot_runtime_render_frame(world, viewport, assets, 0, 0,
+            resized_frame + 1, width, height) ||
+        resized_frame[0] != 0xff || resized_frame[n + 1] != 0xff)
+        return 0;
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            uint8_t expected = 0;
+            if (x >= dst_x && x < dst_x + copy_w &&
+                y >= dst_y && y < dst_y + copy_h)
+                expected = native_indexed[(size_t)(y - dst_y + src_y) * 320 +
+                                          (size_t)(x - dst_x + src_x)];
+            if (resized_frame[1 + (size_t)y * (size_t)width + (size_t)x] != expected)
+                return 0;
+        }
+    }
+    return 1;
+}
+
 
 static int read_capture(const char *prefix, const char *suffix,
                         unsigned char *data, size_t size) {
@@ -110,6 +139,12 @@ int main(int argc, char **argv) {
                                                host_frame, 320, 200) ||
         memcmp(host_frame, native_indexed, sizeof(host_frame)))
         goto done;
+    if (!check_resized_present(world, live, assets, 324, 204, 0, 0, 2, 2, 320, 200) ||
+        !check_resized_present(world, live, assets, 316, 196, 2, 2, 0, 0, 316, 196) ||
+        !check_resized_present(world, live, assets, 324, 196, 0, 2, 2, 0, 320, 196)) {
+        fprintf(stderr, "Centered native presentation mismatch\n");
+        goto done;
+    }
     size_t mismatches = 0;
     for (size_t y = 0; y < 200; ++y) {
         for (size_t x = 0; x < 320; ++x) {

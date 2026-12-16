@@ -242,7 +242,12 @@ typedef enum {
     THERON_START_POSE_PROVENANCE_UNSPECIFIED = 0,
     THERON_START_POSE_PROVENANCE_FIRST_FLOOR_FALLBACK = 1,
     THERON_START_POSE_PROVENANCE_SYNTHETIC_FIXTURE = 2,
-    THERON_START_POSE_PROVENANCE_RUNTIME_CAPTURE = 3
+    THERON_START_POSE_PROVENANCE_RUNTIME_CAPTURE = 3,
+    /* JP initializer and source-record teleporter route, traced separately
+     * from the runtime-capture admission contract. */
+    THERON_START_POSE_PROVENANCE_JP_INITIALIZER_ROUTE = 4,
+    /* US raw initializer and matching source-record route. */
+    THERON_START_POSE_PROVENANCE_US_INITIALIZER_ROUTE = 5
 } Theron_StartPoseProvenance;
 
 /* ── Level struct ──────────────────────────────────────────────────── */

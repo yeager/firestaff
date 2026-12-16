@@ -2,6 +2,7 @@
 
 #include "theron_v1_boot.h"
 #include "theron_v1_dungeon_handoff.h"
+#include "theron_v1_mechanics.h"
 #include "theron_v1_track02_dungeon_loader.h"
 #include "theron_v1_stage2_runtime_handoff.h"
 #include "theron_v1_track02.h"
@@ -275,6 +276,91 @@ static int theron_v1_startup_runtime_stage3_loader_ready(
            !stage2_handoff.stage3_first_descriptor_semantics_proven;
 }
 
+/* The JP cold route writes $3F=1, $40=0, $41=0 at
+ * $41F2/$41F6/$41FA. Its first map square is an open coordinate
+ * teleporter. $C1FC copies the initial pose and $C2AF copies the
+ * source destination. See the accompanying source lock. This bounded
+ * route does not establish a general spawn policy for other dungeons.
+ */
+static int theron_v1_startup_apply_initializer_route(
+    Theron_V1_World *world, const uint8_t *media, size_t media_size,
+    const char *md5_hex, Theron_DungeonID dungeon_id) {
+    Theron_V1_Level *level;
+    const Theron_V1_Object *pad = NULL;
+    int previous_pending, previous_type, previous_target, previous_x, previous_y;
+    if (!world || !media || !md5_hex) return 0;
+    /* The two source layouts have independently verified matching
+     * initializer values and Akutuba first-pad records. */
+    int jp = strcmp(md5_hex, THERON_TRACK02_MD5_JP_BIN) == 0 ||
+             strcmp(md5_hex, THERON_TRACK02_MD5_JP_ISO) == 0;
+    int us = strcmp(md5_hex, THERON_TRACK02_MD5_US_BIN) == 0 ||
+             strcmp(md5_hex, THERON_TRACK02_MD5_US_ISO) == 0;
+    if (dungeon_id != THERON_DUNGEON_1_AKUTUBA || (!jp && !us))
+        return 1;
+    if (!theron_v1_track02_raw_bytes_match_md5(media, media_size, md5_hex) ||
+        world->current_dungeon != (int)dungeon_id || world->current_level != 0 ||
+        !world->level_loaded[0][0] || world->transition_pending)
+        return 0;
+    level = &world->levels[0][0];
+    if (!level->source_header_verified || level->width != 5 ||
+        level->height != 7 || level->source_tiles[0][0] != 0xb8u ||
+        level->source_tiles[3][2] != 0xb4u)
+        return 0;
+    for (int i = 0; i < world->object_count; ++i) {
+        const Theron_V1_Object *o = &world->objects[i];
+        if (o->dungeon_id == (int)dungeon_id && o->level == 0 &&
+            o->x == 0 && o->y == 0 && o->type == THERON_OBJTYPE_TELEPORTER &&
+            o->source_category == THERON_CAT_TELEPORTER &&
+            (o->flags & THERON_OBJ_F_TRACK02_COORD_LINK)) {
+            if (pad) return 0;
+            pad = o;
+        }
+    }
+    if (!pad || pad->source_raw_size != 6u ||
+        memcmp(pad->source_raw, (const uint8_t[]){0x00,0x08,0x62,0x74,0x00,0x00}, 6) ||
+        pad->state != 1u || pad->linked_id != ((3 << 5) | 2) ||
+        pad->quantity != 1u || !(pad->flags & (1u << 8)))
+        return 0;
+    /* The source resolver commits coordinates/facing and prepares a
+     * same-level handoff. No level-entry effects are needed here. */
+    {
+        int old_x = world->party.leader_x, old_y = world->party.leader_y;
+        int old_dir = world->party.leader_dir;
+        previous_pending = world->transition_pending;
+        previous_type = world->transition_type;
+        previous_target = world->transition_target_level;
+        previous_x = world->transition_spawn_x;
+        previous_y = world->transition_spawn_y;
+        theron_v1_party_place(world, 0, 0, 1);
+        if (theron_v1_teleporter_resolve(world, 0, 0) < 0 ||
+            !world->transition_pending ||
+            world->transition_type != THERON_TRANSITION_TELEPORTER ||
+            world->transition_target_level != 0 ||
+            world->party.leader_x != 2 || world->party.leader_y != 3 ||
+            world->party.leader_dir != 1) {
+            theron_v1_party_place(world, old_x, old_y, old_dir);
+            world->transition_pending = previous_pending;
+            world->transition_type = previous_type;
+            world->transition_target_level = previous_target;
+            world->transition_spawn_x = previous_x;
+            world->transition_spawn_y = previous_y;
+            return 0;
+        }
+        world->transition_pending = 0;
+        world->transition_type = 0;
+        world->transition_target_level = 0;
+        world->transition_spawn_x = 0;
+        world->transition_spawn_y = 0;
+        level->start_x = 2;
+        level->start_y = 3;
+        level->start_dir = 1;
+        level->start_pose_provenance = jp ?
+            THERON_START_POSE_PROVENANCE_JP_INITIALIZER_ROUTE :
+            THERON_START_POSE_PROVENANCE_US_INITIALIZER_ROUTE;
+    }
+    return 1;
+}
+
 static int theron_v1_startup_runtime_level_load_callback(
     Theron_V1_World *world,
     Theron_DungeonID dungeon_id,
@@ -290,7 +376,10 @@ static int theron_v1_startup_runtime_level_load_callback(
     }
     if (theron_v1_startup_runtime_load_source_dungeon(
             world, ctx->hucard_rom, ctx->hucard_rom_size, ctx->md5_hex,
-            dungeon_id, receipt, receipt_cap)) return 1;
+            dungeon_id, receipt, receipt_cap))
+        return theron_v1_startup_apply_initializer_route(
+            world, ctx->hucard_rom, ctx->hucard_rom_size, ctx->md5_hex,
+            dungeon_id);
     return theron_v1_startup_runtime_load_initial_level(world,
                                                         ctx->hucard_rom,
                                                         ctx->hucard_rom_size,
@@ -324,7 +413,8 @@ int theron_v1_startup_runtime_load_initial_level_verified_only(
     if (theron_v1_startup_runtime_load_source_dungeon(
             world, hucard_rom, hucard_rom_size, md5_hex, dungeon_id,
             receipt, receipt_cap)) {
-        return 1;
+        return theron_v1_startup_apply_initializer_route(
+            world, hucard_rom, hucard_rom_size, md5_hex, dungeon_id);
     }
     return theron_v1_startup_runtime_load_initial_level(
         world, hucard_rom, hucard_rom_size, md5_hex, dungeon_id,

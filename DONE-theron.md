@@ -12811,3 +12811,31 @@ scene snapshot using a caller-supplied stage offset. Authentic JP BIN and
 CUE ISO produce the same results. US remains unsupported for this scene
 route. Live object chains and stage selection remain open. See
 [JP scene ground snapshot](docs/source-lock/theron-disassembly/theron-jp-scene-ground-snapshot-20261216.md).
+
+## 2026-12-16 — startup routes and bounded scene inputs
+
+Direct and interactive Akutuba startup now use the authenticated JP
+initializer and first coordinate teleporter. The US BIN has matching
+initializer values and first-pad bytes, and uses a separately marked
+source projection. Its live CPU mapping remains unverified. See the
+[JP route](docs/source-lock/theron-disassembly/theron-jp-start-initializer-route-20261216.md)
+and [US route](docs/source-lock/theron-disassembly/theron-us-start-initializer-route-20261216.md).
+
+The US raw BIN now supplies a separate bounded scene-record snapshot.
+Its pointer scaling and packed text differ from JP. See
+[US scene records](docs/source-lock/theron-disassembly/theron-us-scene-records-20261216.md).
+The JP neighbor projection preserves the source's byte wrapping and reads
+the initial ground directory. See
+[JP neighbor projection](docs/source-lock/theron-disassembly/theron-jp-scene-neighbor-probe-20261216.md).
+The [palette helpers](docs/THERON_V1_SCENE_PALETTE.md) apply the proven
+background uploads to caller-supplied source bytes. Live stage selection,
+palette ownership and complete native scene rendering remain open.
+The US initial-ground references now join the regional scene-record reader
+for both BIN and full ISO. The bounded join keeps scene selection and live
+dispatch unbound. The [US ISO projection](docs/source-lock/theron-disassembly/theron-us-iso-scene-projection-20261216.md)
+checks the complete user-data association. US palette upload instructions also
+match the bounded helpers after regional address relocation.
+The native viewport presentation now centers both the source crop and the
+host image, and clears uncovered host pixels to the existing border index.
+Authenticated frame 3800 and 4300 tests cover larger, smaller and mixed
+host dimensions with guard bytes. Live scene construction remains open.

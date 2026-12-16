@@ -17,6 +17,7 @@
 #include "theron_v1_scene_assets.h"
 #include "theron_v1_compact_font.h"
 #include "theron_v1_scene_record_snapshot.h"
+#include "theron_v1_scene_record_us.h"
 
 /* ══════════════════════════════════════════════════════════════════════
  * Theron's Quest V1 Boot Profile — Phase 1: Runtime Profile Split
@@ -193,6 +194,7 @@ typedef struct {
     TheronV1SceneAssets scene_assets;
     TheronV1CompactFont compact_font;
     TheronV1SceneRecordSnapshot scene_record_snapshot;
+    TheronV1SceneRecordSnapshotUS scene_record_snapshot_us;
 } Theron_V1_BootProfile;
 
 /* ── Boot API ──────────────────────────────────────────────────────── */

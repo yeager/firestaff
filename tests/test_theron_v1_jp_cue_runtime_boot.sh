@@ -37,11 +37,11 @@ output=$(FIRESTAFF_DEBUG_HUD=1 \
     --boot-probe \
     --boot-probe-frames 0 \
     --debug \
-    --script 'enter,enter,action,right,right,up,left,down,up' \
+    --script 'enter,enter,action,right,right,up,left,down,up,right,up' \
     --boot-probe-expect-phase theron-runtime \
     --boot-probe-expect-runtime \
     --boot-probe-expect-level-loaded 1 \
-    --boot-probe-expect-party 1,2,1 \
+    --boot-probe-expect-party 1,3,3 \
     --boot-probe-expect-champions 1 \
     --boot-probe-expect-startup-active 0 \
     --duration 0 2>&1) || {
@@ -54,7 +54,7 @@ if ! grep -Fq 'FIRESTAFF BOOT PROBE READY: gameId=theron' <<<"$output" ||
    ! grep -Eq "assetMd5=($expected_md5_raw|$expected_md5_iso)" <<<"$output" ||
    ! grep -Fq 'phase=theron-runtime' <<<"$output" ||
    ! grep -Fq 'levelLoaded=1' <<<"$output" ||
-   ! grep -Fq 'party=1,2,1 champions=1' <<<"$output" ||
+   ! grep -Fq 'party=1,3,3 champions=1' <<<"$output" ||
    ! grep -Fq 'startupActive=0' <<<"$output" ||
    ! grep -Fq 'theronTrack01CddaReady=1' <<<"$output" ||
    ! grep -Fq 'theron Track 01 CDDA stream started=1' <<<"$output" ||
@@ -67,14 +67,13 @@ if ! grep -Fq 'FIRESTAFF BOOT PROBE READY: gameId=theron' <<<"$output" ||
     exit 1
 fi
 
-# The current parser fallback starts at the first floor in column order
-# (1,1), facing north. Two right turns and a forward step reach (1,2);
-# the remaining turn and blocked moves leave the party facing east.
-# This checks provisional native behavior. The retail spawn is unbound.
+# JP initialization crosses the open pad at (0,0) to (2,3), facing east.
+# Two right turns face west, and the forward step reaches (1,3).
+# The final right turn faces the wall at (0,3), blocking the last step.
 # Check host receipts separately from the final pose and idle event stream.
 receipt_count=$(grep -cF 'firestaff: theron-input-receipt ' <<<"$output" || true)
 event_count=$(grep -cF 'firestaff: game-event-stream game=theron ' <<<"$output" || true)
-if [[ "$receipt_count" != 6 || "$event_count" != 1 ]] ||
+if [[ "$receipt_count" != 8 || "$event_count" != 1 ]] ||
    ! grep -Eq 'theron-input-receipt .*scope=MOVE .*moved=1' <<<"$output" ||
    ! grep -Eq 'theron-input-receipt .*scope=TURN .*turned=1' <<<"$output" ||
    ! grep -Eq 'theron-input-receipt .*scope=MOVE .*blocked=1' <<<"$output"; then
@@ -90,11 +89,11 @@ directory_output=$(FIRESTAFF_DEBUG_HUD=1 \
     --boot-probe \
     --boot-probe-frames 0 \
     --debug \
-    --script 'enter,enter,action,right,right,up,left,down,up' \
+    --script 'enter,enter,action,right,right,up,left,down,up,right,up' \
     --boot-probe-expect-phase theron-runtime \
     --boot-probe-expect-runtime \
     --boot-probe-expect-level-loaded 1 \
-    --boot-probe-expect-party 1,2,1 \
+    --boot-probe-expect-party 1,3,3 \
     --boot-probe-expect-startup-active 0 \
     --duration 0 2>&1) || {
     printf '%s\n' "$directory_output" >&2
@@ -116,7 +115,7 @@ fi
 sdl_output=$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
     --debug --width 320 --height 224 --scale-mode 0 --presentation-mode v1 \
     --game theron --data-dir "$cue" \
-    --script 'enter,enter,action,key:w,click:204:144,key:q,repeat-key:q,key:q' \
+    --script 'enter,enter,action,key:q,key:w,click:204:144' \
     --duration 5000 2>&1) || {
     printf '%s\n' "$sdl_output" >&2
     exit 1
@@ -124,7 +123,7 @@ sdl_output=$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
 if ! grep -Fq 'renderer ready video-driver=dummy window=320x224 drawable=320x224 present=0,12 320x200' <<<"$sdl_output" ||
    ! grep -Eq 'theron-input-receipt .*scope=MOVE .*blocked=1' <<<"$sdl_output" ||
    ! grep -Eq 'game-action game=theron .*input=pointer-left point=204,132 .*outcome="LEFT"' <<<"$sdl_output" ||
-   [[ $(grep -cF 'firestaff: theron-input-receipt ' <<<"$sdl_output" || true) != 4 ]]; then
+   [[ $(grep -cF 'firestaff: theron-input-receipt ' <<<"$sdl_output" || true) != 3 ]]; then
     printf '%s\n' "$sdl_output" >&2
     printf '%s\n' 'FAIL: native Theron SDL keyboard and mouse controls changed' >&2
     exit 1

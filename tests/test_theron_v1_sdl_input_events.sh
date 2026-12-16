@@ -78,37 +78,23 @@ run_event_route() {
         --data-dir "$data_root" \
         --debug \
         --lang en \
-        --duration 8000 \
+        --duration 2500 \
         --script "$startup_script,wait-game-runtime,$gameplay_events" \
         >"$output" 2>&1
 }
 
-# The mouse and key events enter the normal SDL poll loop.
-# At the source-owned starting tile, the Button II chord turns right without
-# moving; after button release, the same key side-steps right to (2,1).
-# Two TURN R panel clicks and a FORWARD click cross the next source-backed tile.
-run_event_route "$held_probe" "$held_output" \
-    'down,rightdown:40:40,key:right,wait:8'
-run_event_route "$released_probe" "$released_output" \
-    'down,rightdown:40:40,rightup:40:40,key:right,wait:8'
-run_event_route "$keypad_left_probe" "$keypad_left_output" \
-    'key:down,wait:16,rightdown:40:40,key:kp1,wait:8'
-run_event_route "$keypad_right_probe" "$keypad_right_output" \
-    'key:down,wait:16,rightdown:40:40,key:kp3,wait:8'
-run_event_route "$panel_probe" "$panel_output" \
-    'click:292:144,click:292:144,click:248:144,wait:8'
-# Walk to the authentic level-0 sandals, then use the visible mouse controls
-# to pick them up, reselect the exact source slot, and drop it.
-run_event_route "$item_probe" "$item_output" \
-    'key:down,key:down,key:q,click:248:182,click:292:182,click:204:201,wait:8'
-# The left cell beside the initial spawn is a wall in authentic Track 02.
-# Move to an open tile, step right, then return left along the same passage.
-run_event_route "$side_probe" "$side_output" \
-    'key:down,click:292:163,click:204:163,wait:8'
-run_event_route "$action_probe" "$action_output" \
-    'click:204:182,click:292:201,wait:8'
-run_event_route "$left_turn_probe" "$left_turn_output" \
-    'click:204:144,wait:8'
+# The US initializer reaches (2,3) facing east. Exercise the normal
+# SDL poll loop on the open source tiles around that arrival.
+run_event_route "$held_probe" "$held_output"     'rightdown:40:40,key:right,rightup:40:40,wait:32'
+run_event_route "$released_probe" "$released_output"     'key:down,wait:16,rightdown:40:40,rightup:40:40,key:right,wait:32'
+run_event_route "$keypad_left_probe" "$keypad_left_output"     'key:down,wait:16,rightdown:40:40,key:kp1,wait:8'
+run_event_route "$keypad_right_probe" "$keypad_right_output"     'key:down,wait:16,rightdown:40:40,key:kp3,wait:8'
+run_event_route "$panel_probe" "$panel_output"     'click:204:144,click:204:144,click:248:144,wait:32'
+# Walk to (3,5) facing south and reach the source item at (3,6).
+run_event_route "$item_probe" "$item_output"     'key:w,wait:16,key:e,wait:16,key:w,wait:16,key:w,wait:16,click:248:182,click:292:182,click:204:201,wait:32'
+run_event_route "$side_probe" "$side_output"     'key:down,wait:16,click:292:163,wait:16,click:204:163,wait:32'
+run_event_route "$action_probe" "$action_output"     'click:204:182,click:292:201,wait:8'
+run_event_route "$left_turn_probe" "$left_turn_output"     'click:204:144,wait:8'
 # Tab, Button I's Z binding, Space, and Button II's X binding take the same
 # normal SDL keydown path used by a physical keyboard. Verify these
 # non-movement actions independently of the host mouse panel on the
@@ -185,28 +171,28 @@ held_party = held["party"]
 released_party = released["party"]
 panel_party = panel["party"]
 item_party = item["party"]
-if (held_party["mapX"], held_party["mapY"], held_party["direction"]) != (1, 1, 1):
+if (held_party["mapX"], held_party["mapY"], held_party["direction"]) != (2, 3, 2):
     raise SystemExit(f"FAIL: held Button II + Right did not turn in place: {held_party}")
-if (released_party["mapX"], released_party["mapY"], released_party["direction"]) != (2, 1, 0):
+if (released_party["mapX"], released_party["mapY"], released_party["direction"]) != (1, 4, 1):
     raise SystemExit(f"FAIL: Right after Button II release did not side-step: {released_party}")
-for label, probe, expected_direction in (("keypad 1", keypad_left, 3),
-                                         ("keypad 3", keypad_right, 1)):
+for label, probe, expected_direction in (("keypad 1", keypad_left, 0),
+                                         ("keypad 3", keypad_right, 2)):
     party = probe["party"]
     actual = (party["mapX"], party["mapY"], party["direction"])
     # Wait 16 loop frames after key:down so Theron's 200 ms input cadence can
     # apply the move before Button II plus keypad 1/3 turns in place.
-    expected = (1, 1, expected_direction)
+    expected = (1, 3, expected_direction)
     if actual != expected:
         raise SystemExit(f"FAIL: Button II + {label} pose {actual} != {expected}")
-if (panel_party["mapX"], panel_party["mapY"], panel_party["direction"]) != (1, 1, 2):
+if (panel_party["mapX"], panel_party["mapY"], panel_party["direction"]) != (1, 3, 3):
     raise SystemExit(f"FAIL: live SDL mouse-panel turn-and-forward clicks did not move: {panel_party}")
-if (item_party["mapX"], item_party["mapY"], item_party["direction"]) != (1, 2, 3):
+if (item_party["mapX"], item_party["mapY"], item_party["direction"]) != (3, 5, 2):
     raise SystemExit(f"FAIL: live SDL mouse-panel item actions changed the expected pose: {item_party}")
 side_party = side["party"]
-if (side_party["mapX"], side_party["mapY"], side_party["direction"]) != (1, 1, 0):
+if (side_party["mapX"], side_party["mapY"], side_party["direction"]) != (1, 3, 1):
     raise SystemExit(f"FAIL: mouse-panel side steps did not return along the authentic open path: {side_party}")
 if (left_turn["party"]["mapX"], left_turn["party"]["mapY"],
-        left_turn["party"]["direction"]) != (1, 0, 3):
+        left_turn["party"]["direction"]) != (2, 3, 0):
     raise SystemExit(f"FAIL: mouse-panel left turn did not update the source-backed pose: {left_turn['party']}")
 if any(probe.get("bootAssetMd5") != expected_md5 for probe in
        (held, released, keypad_left, keypad_right, panel, item, side, actions,
@@ -218,9 +204,9 @@ if keyboard_actions.get("gameTick", 0) < 2:
 if touch_forward.get("lastAction") != "MOVE":
     raise SystemExit(f"FAIL: Theron swipe-up did not dispatch a movement action: {touch_forward.get('lastAction')!r}")
 if (touch_turn.get("lastAction") != "TURN" or
-        touch_turn["party"]["direction"] != 3):
+        touch_turn["party"]["direction"] != 0):
     raise SystemExit(f"FAIL: Theron swipe-left did not turn through the native input path: {touch_turn}")
-if fractional_panel["party"]["direction"] != 3:
+if fractional_panel["party"]["direction"] != 0:
     raise SystemExit(f"FAIL: fractional-scale panel edge did not turn left: {fractional_panel}")
 
 with open(keyboard_log_path, encoding="utf-8", errors="replace") as stream:
@@ -243,7 +229,7 @@ if before_match.group(1) != back_match.group(1):
 
 PY
 grep -Eq 'game-action game=theron tick=[0-9]+ input=pointer-left point=[0-9]+,[0-9]+ result=1 action="ITEM" outcome="ITEM PICKED UP"' "$item_output"
-grep -Eq 'game-action game=theron tick=[0-9]+ input=pointer-left point=[0-9]+,[0-9]+ result=1 action="ITEM" outcome="SANDALS"' "$item_output"
+grep -Eq 'game-action game=theron tick=[0-9]+ input=pointer-left point=[0-9]+,[0-9]+ result=1 action="ITEM" outcome="BLUE PANTS"' "$item_output"
 grep -Eq 'game-action game=theron tick=[0-9]+ input=pointer-left point=[0-9]+,[0-9]+ result=1 action="ITEM" outcome="ITEM DROPPED"' "$item_output"
 grep -Eq 'game-action game=theron tick=[0-9]+ input=pointer-left point=292,151 result=1 action="MOVE" outcome="THERON STEPPED RIGHT"' "$side_output"
 grep -Eq 'game-action game=theron tick=[0-9]+ input=pointer-left point=204,151 result=1 action="MOVE" outcome="THERON STEPPED LEFT"' "$side_output"

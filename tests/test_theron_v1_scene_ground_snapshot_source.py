@@ -17,6 +17,11 @@ def main():
                                       "f23601102138f87c33025877767ebf76")):
         if hashlib.md5(Path(path).read_bytes()).hexdigest() != expected:
             raise ValueError("Unexpected Track 02 identity")
+    us_iso = os.environ.get("FIRESTAFF_THERON_TRACK02_US_ISO")
+    if us_iso:
+        if hashlib.md5(Path(us_iso).read_bytes()).hexdigest() != "ceb02343868f80cec899e9b239aff2da":
+            raise ValueError("Unexpected US ISO identity")
+        paths.append(us_iso)
     subprocess.run([sys.argv[1], *paths], check=True)
     return 0
 

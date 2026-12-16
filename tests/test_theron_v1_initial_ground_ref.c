@@ -1,4 +1,5 @@
 #include "theron_v1_world.h"
+#include "theron_v1_scene_neighbor_probe.h"
 #include "theron_v1_track02_dungeon_map.h"
 #include "theron_v1_track02_thing_data.h"
 #include <assert.h>
@@ -56,6 +57,25 @@ static void check(const uint8_t *ud, size_t size, Theron_Track02Variant variant)
                         assert(ref < 0xfffeu && id < dd->object_counts[cat]);
                         ++ordinal;
                     } else assert(ref == 0xfffeu && index == 0xffffu);
+                    if (variant == THERON_TRACK02_VARIANT_JP_BIN) {
+                        static const int dx[4] = {0, 1, 0, -1};
+                        static const int dy[4] = {-1, 0, 1, 0};
+                        for (unsigned dir = 0; dir < 4; ++dir) {
+                            TheronV1SceneNeighborProbe probe;
+                            uint16_t neighbor_ref, neighbor_ordinal;
+                            uint8_t nx = (uint8_t)(x + dx[dir]);
+                            uint8_t ny = (uint8_t)(y + dy[dir]);
+                            assert(theron_v1_scene_neighbor_probe_jp(world,
+                                dungeon + 1, m, x, y, dir, &probe));
+                            assert(theron_v1_world_initial_ground_ref(world,
+                                dungeon + 1, m, nx, ny,
+                                &neighbor_ref, &neighbor_ordinal));
+                            assert(probe.x == nx && probe.y == ny &&
+                                probe.opposite_direction == ((dir + 2u) & 3u) &&
+                                probe.ground_ref == neighbor_ref &&
+                                probe.ground_ordinal == neighbor_ordinal);
+                        }
+                    }
                 }
             uint16_t ref = 0, index = 0;
             assert(theron_v1_world_initial_ground_ref(world, dungeon + 1,
