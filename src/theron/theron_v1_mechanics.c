@@ -482,11 +482,19 @@ static int queue_party_pose_change_events(
     return 1;
 }
 
-/* Keep the read-only preview aligned with the host coordinate resolver.
- * The JP tile test and packed destination decode are at $C23B-$C2D5.
- * See docs/source-lock/theron-disassembly/theron-jp-coordinate-teleporter-scope-20261216.md.
- * Chained arrivals remain a host policy pending a complete return-path trace.
- */
+/* JP/US Track 02 movement $C332-$C344 tests the active and imaginary
+ * bits before entering the pit handler. Resolve only the bypass here.
+ * The active real-pit landing and damage route remains gated. */
+static int source_pit_is_bypassed(
+    const Theron_V1_World *world, int x, int y) {
+    uint8_t tile;
+    if (!theron_v1_world_track02_runtime_tile(
+            world, world->current_dungeon, world->current_level, x, y,
+            &tile) || (tile >> 5) != 2u)
+        return 0;
+    return !(tile & 0x08u) || (tile & 0x01u);
+}
+
 /* Track 02 movement tests the decoded scope against the moving actor mask.
  * The party mask is 2. The absolute bit is retained in source flag bit 8. */
 static int source_coordinate_teleporter_moves_party(
@@ -495,6 +503,11 @@ static int source_coordinate_teleporter_moves_party(
             (2u << THERON_OBJ_F_SOURCE_TELEPORTER_SCOPE_SHIFT)) != 0u;
 }
 
+/* Keep the read-only preview aligned with the host coordinate resolver.
+ * The JP tile test and packed destination decode are at $C23B-$C2D5.
+ * See docs/source-lock/theron-disassembly/theron-jp-coordinate-teleporter-scope-20261216.md.
+ * Chained arrivals remain a host policy pending a complete return-path trace.
+ */
 static int source_coordinate_teleporter_query_resolves(
     const Theron_V1_World *world,
     const Theron_V1_Object *source) {
@@ -616,12 +629,14 @@ Theron_MoveResult theron_v1_get_move_result(const Theron_V1_World *world, int di
         return THERON_MOVE_SPECIAL;
     }
     if (tile == THERON_SQUARE_PIT) {
-        /* Track 02 pits lack a Theron movement-consumer receipt; do not
-         * import the DM1/CSB OPEN/IMAGINARY/levitation gate. */
-        if (theron_v1_source_level_needs_stat_consumer(world))
-            return THERON_MOVE_BLOCKED;
+        if (theron_v1_source_level_needs_stat_consumer(world)) {
+            if (!source_pit_is_bypassed(world, nx, ny))
+                return THERON_MOVE_BLOCKED;
+            tile = THERON_SQUARE_FLOOR;
+        } else {
         /* Phase 5 pit logic: fall through */
-        return THERON_MOVE_PIT_FALL;
+            return THERON_MOVE_PIT_FALL;
+        }
     }
     if (tile == THERON_SQUARE_STAIRS_UP || tile == THERON_SQUARE_STAIRS_DOWN ||
         tile == THERON_SQUARE_STAIRS_UNRESOLVED) {
@@ -726,12 +741,13 @@ static int move_party_internal(Theron_V1_World *world, int direction) {
     if (tile == THERON_SQUARE_TYPE7_UNRESOLVED) {
         return THERON_MOVE_BLOCKED;
     }
-    /* Keep the production movement path fail-closed before creature combat;
-     * the source-backed pit consumer remains unresolved (see
-     * docs/source-lock/theron-disassembly/theron-pit-gate-evidence-gap-20261024.md). */
+    /* Apply the original pit bypass before combat. The active real-pit
+     * handler remains unresolved and must not mutate combat or party state. */
     if (tile == THERON_SQUARE_PIT &&
         theron_v1_source_level_needs_stat_consumer(world)) {
-        return THERON_MOVE_BLOCKED;
+        if (!source_pit_is_bypassed(world, nx, ny))
+            return THERON_MOVE_BLOCKED;
+        tile = THERON_SQUARE_FLOOR;
     }
 
     /* ── Creature collision (combat) ── */

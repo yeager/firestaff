@@ -2198,10 +2198,12 @@ static unsigned int assert_real_active_teleporter_destinations_are_loaded(
     return verified;
 }
 
-static void assert_real_source_pits_fail_closed(
+static void assert_real_source_pit_gate(
     Theron_V1_World *world, const char *edition,
     unsigned int attribute_counts[16]) {
     int exercised_source_pit_move = 0;
+    int exercised_bypassed_pit = 0;
+    int exercised_runtime_overlay = 0;
     int saved_level = world->current_level;
 
     for (int level_index = 0;
@@ -2234,6 +2236,31 @@ static void assert_real_source_pits_fail_closed(
                     world->party.leader_x = px;
                     world->party.leader_y = py;
                     world->party.leader_dir = (int8_t)dir;
+                    if (!(source_tile & 0x08u) || (source_tile & 0x01u)) {
+                        assert(theron_v1_get_move_result(world, dir) ==
+                               THERON_MOVE_OK);
+                        if (!exercised_bypassed_pit) {
+                            const Theron_V1_Creature *creature =
+                                theron_v1_creature_at_in_dungeon(
+                                    world, world->current_dungeon,
+                                    level_index, x, y);
+                            if (!creature || !(creature->flags & THERON_CF_ACTIVE)) {
+                                Theron_V1_World *attempt = malloc(sizeof(*attempt));
+                                assert(attempt != NULL);
+                                memcpy(attempt, world, sizeof(*attempt));
+                                assert(theron_v1_move_party(attempt, dir) ==
+                                       THERON_MOVE_OK);
+                                assert(attempt->party.leader_x == x &&
+                                       attempt->party.leader_y == y);
+                                assert(!attempt->transition_pending);
+                                free(attempt);
+                                exercised_bypassed_pit = 1;
+                            }
+                        }
+                        world->party = saved_party;
+                        world->transition_pending = before_pending;
+                        break;
+                    }
                     world->party.levitating = 0;
                     assert(theron_v1_get_move_result(world, dir) ==
                            THERON_MOVE_BLOCKED);
@@ -2241,6 +2268,39 @@ static void assert_real_source_pits_fail_closed(
                     assert(theron_v1_get_move_result(world, dir) ==
                            THERON_MOVE_BLOCKED);
                     world->party.levitating = 0;
+                    if (!exercised_runtime_overlay &&
+                        world->source_square_state_count <
+                            THERON_MAX_SOURCE_SQUARE_STATES) {
+                        const Theron_V1_Creature *creature =
+                            theron_v1_creature_at_in_dungeon(
+                                world, world->current_dungeon, level_index, x, y);
+                        if (!creature || !(creature->flags & THERON_CF_ACTIVE)) {
+                            Theron_V1_World *attempt = malloc(sizeof(*attempt));
+                            assert(attempt != NULL);
+                            memcpy(attempt, world, sizeof(*attempt));
+                            /* Model an actuator closing this authentic pit.
+                             * The source byte itself remains unchanged. */
+                            Theron_V1_SourceSquareState *state =
+                                &attempt->source_square_states[
+                                    attempt->source_square_state_count++];
+                            state->dungeon_id = (int16_t)world->current_dungeon;
+                            state->level = (int16_t)level_index;
+                            state->x = (uint8_t)x;
+                            state->y = (uint8_t)y;
+                            state->tile = (uint8_t)(source_tile & ~0x08u);
+                            assert(theron_v1_get_move_result(attempt, dir) ==
+                                   THERON_MOVE_OK);
+                            assert(theron_v1_move_party(attempt, dir) ==
+                                   THERON_MOVE_OK);
+                            assert(attempt->party.leader_x == x &&
+                                   attempt->party.leader_y == y);
+                            assert(attempt->levels[world->current_dungeon - 1]
+                                                  [level_index].source_tiles[y][x]
+                                   == source_tile);
+                            free(attempt);
+                            exercised_runtime_overlay = 1;
+                        }
+                    }
                     if (!exercised_source_pit_move) {
                         Theron_V1_Creature *creature =
                             theron_v1_creature_at_in_dungeon(
@@ -3711,7 +3771,7 @@ static void test_all_dungeons(
         }
         assert_real_door_source_gate_survives_save(world);
         assert_real_teleporter_source_gate_survives_save(world);
-        assert_real_source_pits_fail_closed(
+        assert_real_source_pit_gate(
             world, "US", pit_attribute_counts);
         assert_real_control_records_have_no_fixture_mutation_aliases(
             world, (unsigned int)result.teleporters_placed,
@@ -3982,7 +4042,7 @@ static void test_all_jp_dungeons(
         }
         assert_real_door_source_gate_survives_save(world);
         assert_real_teleporter_source_gate_survives_save(world);
-        assert_real_source_pits_fail_closed(
+        assert_real_source_pit_gate(
             world, "JP", pit_attribute_counts);
         assert_real_control_records_have_no_fixture_mutation_aliases(
             world, (unsigned int)result.teleporters_placed,

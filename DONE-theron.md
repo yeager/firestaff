@@ -1,5 +1,13 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — honor the original pit bypass bits
+
+The JP and US movement dispatch checks the active and imaginary bits before
+entering the pit handler. Native movement now permits bypassed pits and honors
+runtime square overlays. Active real-pit landing and damage remain gated.
+The authentic JP/US loader regression passed three times on TRV2. See
+[the pit source lock](docs/source-lock/theron-disassembly/theron-pit-bypass-20261216.md).
+
 ## 2026-12-16 — verify the JP frame compositor and sprite plane modes
 
 The optional frame-3800 regression verifies private capture hashes and compares
