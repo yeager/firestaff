@@ -4776,6 +4776,51 @@ static void test_csb_f0349_candidate_hand_guard(void)
     }
 }
 
+static void test_csb_f0297_f0298_floor_hand_load(void)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    uint8_t raw[160];
+    uint16_t thing = (uint16_t)(THING_TYPE_JUNK << 10);
+    uint16_t grabbed = THING_NONE;
+    CSB_V1_Champion *leader;
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[THING_TYPE_JUNK] = 82;
+    dungeon.thing_type_counts[THING_TYPE_JUNK] = 1;
+    raw[real_format_square_offset(1, 1)] = (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 62, 0);
+    test_put_le16(raw, 66, thing);
+    test_put_le16(raw, 82, THING_ENDOFLIST);
+    test_put_le16(raw, 84, 29u); /* C09 apple, F0140 weight 4. */
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.variant_id = CSB_V1_VARIANT_ST_F20E;
+    profile.current_level = 0;
+    profile.party_x = profile.party_y = 1;
+    profile.party_dir = 0;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.LeaderHandThing = THING_NONE;
+    profile.leader_index = 0;
+    leader = &profile.party_state.Champions[0];
+    leader->Load = 100;
+    leader->Attributes = 0;
+    CHECK(csb_v1_runtime_grab_floor_object_for_view_cell_pc34(
+              &profile, 0, &grabbed) && grabbed == thing &&
+              leader->Load == 104 &&
+              (leader->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_LOAD),
+          "F0373/F0297 adds the exact held C09 weight to the leader");
+    leader->Attributes = 0;
+    CHECK(csb_v1_runtime_drop_leader_hand_for_view_cell_pc34(&profile, 0) &&
+              profile.party_state.LeaderHandThing == THING_NONE &&
+              leader->Load == 100 &&
+              (leader->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_LOAD),
+          "F0374/F0298 removes the held C09 weight from the leader");
+}
+
 static void test_csb_f0216_champion_junk(void)
 {
     CSB_V1_DungeonData dungeon;
@@ -12117,6 +12162,7 @@ int main(void)
     test_csb_f0213_giggler_death_has_no_fixed_drop_sound();
     test_csb_f0213_c19_nonmaterial_live_damage();
     test_csb_f0349_candidate_hand_guard();
+    test_csb_f0297_f0298_floor_hand_load();
     test_csb_f0216_champion_junk();
     test_csb_f0328_c10_party_impact();
     test_csb_f0406_shoot_facing();

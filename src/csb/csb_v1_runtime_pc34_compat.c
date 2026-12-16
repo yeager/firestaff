@@ -16078,7 +16078,9 @@ static int csb_v1_runtime_grab_object_for_view_cell(
 
     if (out_thing) *out_thing = THING_NONE;
     if (!profile || !profile->dungeon_handle || !profile->party_state_valid ||
-        profile->leader_index < 0 || view_cell < 0 || view_cell > 3 ||
+        profile->leader_index < 0 ||
+        profile->leader_index >= profile->party_state.ChampionCount ||
+        profile->leader_index >= CSB_V1_MAX_CHAMPIONS || view_cell < 0 || view_cell > 3 ||
         csb_v1_runtime_export_leader_hand_thing(profile) != THING_NONE) {
         return 0;
     }
@@ -16150,6 +16152,13 @@ static int csb_v1_runtime_grab_object_for_view_cell(
     if (profile->csbwin_gameblock2_summary_valid) {
         profile->csbwin_object_in_hand = profile->party_state.LeaderHandThing;
     }
+    /* CHAMPION.C F0297 adds the held object's F0140 weight to G0411. */
+    {
+        CSB_V1_Champion *leader = &profile->party_state.Champions[profile->leader_index];
+        leader->Load = (uint16_t)(leader->Load +
+            csb_v1_runtime_get_object_weight_pc34_compat(profile, pile_top));
+        leader->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
+    }
     if (out_thing) *out_thing = profile->party_state.LeaderHandThing;
     return 1;
 }
@@ -16174,9 +16183,13 @@ static int csb_v1_runtime_drop_leader_hand_at_cell(
     CSB_V1_DungeonData *dungeon;
     uint16_t hand, placed;
     int level, x, y, dir, type, size, rebirth_index = -1;
+    CSB_V1_Champion *leader;
+    uint16_t old_load, old_attributes;
 
     if (!profile || !(dungeon = profile->dungeon_handle) ||
         !profile->party_state_valid || profile->leader_index < 0 ||
+        profile->leader_index >= profile->party_state.ChampionCount ||
+        profile->leader_index >= CSB_V1_MAX_CHAMPIONS ||
         view_cell < 0 || view_cell > 3) return 0;
     hand = csb_v1_runtime_export_leader_hand_thing(profile);
     if (hand == THING_NONE || hand == THING_ENDOFLIST ||
@@ -16197,10 +16210,19 @@ static int csb_v1_runtime_drop_leader_hand_at_cell(
     placed = (uint16_t)((hand & 0x3fffu) | (((dir + view_cell) & 3) << 14));
     /* CLIKVIEW.C F0374 removes the hand object before F0267 places it.
      * The square-list owner also handles creation of an empty square entry. */
+    /* F0298 removes the held weight before F0267 moves the object. */
+    leader = &profile->party_state.Champions[profile->leader_index];
+    old_load = leader->Load;
+    old_attributes = leader->Attributes;
+    leader->Load = (uint16_t)(leader->Load -
+        csb_v1_runtime_get_object_weight_pc34_compat(profile, hand));
+    leader->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
     profile->party_state.LeaderHandThing = THING_NONE;
     if (profile->csbwin_gameblock2_summary_valid)
         profile->csbwin_object_in_hand = THING_NONE;
     if (!csb_v1_runtime_append_thing_to_square_tail(dungeon, placed, level, x, y)) {
+        leader->Load = old_load;
+        leader->Attributes = old_attributes;
         profile->party_state.LeaderHandThing = hand;
         if (profile->csbwin_gameblock2_summary_valid)
             profile->csbwin_object_in_hand = hand;
