@@ -102,6 +102,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_host_motion_pad",
     "theron_v1_host_held_direction",
     "theron_jp_native_motion_route",
+    "theron_v1_gameplay_iiup_jp",
 )
 
 CTEST_REQUIRED_TESTS = (

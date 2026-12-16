@@ -71863,3 +71863,10 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_scene_sprite_palette_trace PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
+    add_test(NAME theron_v1_gameplay_iiup_jp COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_v1_gameplay_iiup_jp.py")
+    set_tests_properties(theron_v1_gameplay_iiup_jp PROPERTIES
+        LABELS "theron;real_data;reference" SKIP_RETURN_CODE 77)
+endif()

@@ -39,3 +39,5 @@ decoded Akutuba map. The origin is a closed teleporter square and the
 destination is ordinary floor. The descriptor checks use level 1, which
 contains source doors; level 0 contains none. The test does not reproduce
 the captured IRQ cadence or establish every collision path.
+The [capture verifier](../../theron-gameplay-reference-iiup.md) checks the
+private input, writer and pose evidence with pinned identities.

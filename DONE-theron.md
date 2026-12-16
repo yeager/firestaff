@@ -13340,3 +13340,6 @@ native scene or timing parity.
 - Compared the observed JP cold forward movement with the native world
   facade and corrected the descriptor test to use a level containing doors.
   See [JP motion](docs/source-lock/theron-disassembly/theron-jp-native-motion-route-20261216.md).
+
+- Added the optional hash-pinned JP II+UP capture verifier. See
+  [gameplay reference](docs/theron-gameplay-reference-iiup.md).
