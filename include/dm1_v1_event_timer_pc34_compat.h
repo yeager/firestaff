@@ -107,7 +107,9 @@
 /* F0234 differs between the generic MEDIA203 path and PC34 MEDIA707. */
 enum DM1_EventOrderPolicy_V1 {
     DM1_EVENT_ORDER_MEDIA203_STRICT = 0,
-    DM1_EVENT_ORDER_PC34_MEDIA707 = 1
+    DM1_EVENT_ORDER_PC34_MEDIA707 = 1,
+    /* F31/Amiga F0234 uses Type_Priority, F0237/F0238 use a free chain. */
+    DM1_EVENT_ORDER_FMTOWNS_MEDIA203_CHAIN = 2
 };
 
 /* ================================================================

@@ -156,6 +156,11 @@ int csb_v1_media720_f0635_floorpit_origin(
 int csb_v1_media720_f0635_amiga_floorpit_origin(
     const uint8_t *layout, size_t size, int zone_index,
     int bitmap_width, int bitmap_height, int *out_x, int *out_y);
+/* Resolve F0104 against the boot-owned decoded C696 layout. */
+int csb_v1_fmtowns_media720_floorpit_layout_origin(
+    const uint8_t *layout, size_t layout_size, int graphic_index,
+    int zone_index, int bitmap_width, int bitmap_height, int *out_x, int *out_y);
+
 int csb_v1_fmtowns_media720_floorpit_origin(
     const uint8_t *graphics, size_t graphics_size, int graphic_index,
     int zone_index, int bitmap_width, int bitmap_height,

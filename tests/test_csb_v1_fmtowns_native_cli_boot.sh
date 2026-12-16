@@ -210,8 +210,9 @@ done
 # the user-owned ZIP, without materialising any member, and bind it to the
 # executable's authenticated C28 six-bit palette.
 entrance_capture_dir=$(mktemp -d "$scratch_root/csb-fmtowns-entrance.XXXXXX")
-FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR="$entrance_capture_dir" \
-SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy run_firestaff \
+env FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR="$entrance_capture_dir" \
+    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy HOME="$isolated_home" \
+    "$firestaff_cli" \
     --presentation-mode v1 --width 320 --height 200 \
     --game csb --data-dir "$data_dir" --platform fm-towns $edition_arg \
     --boot-probe --boot-probe-frames 720 \
@@ -293,8 +294,9 @@ PY
 for modern_mode in v20 v21; do
     modern_capture_dir="$entrance_capture_dir/$modern_mode"
     mkdir -p "$modern_capture_dir"
-    FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR="$modern_capture_dir" \
-    SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy run_firestaff \
+    env FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR="$modern_capture_dir" \
+        SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy HOME="$isolated_home" \
+        "$firestaff_cli" \
         --presentation-mode "$modern_mode" --width 320 --height 200 \
         --game csb --data-dir "$data_dir" --platform fm-towns $edition_arg \
         --boot-probe --boot-probe-frames 720 \

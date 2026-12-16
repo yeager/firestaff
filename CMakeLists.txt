@@ -61952,6 +61952,19 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_user_save_corpu
         LABELS "csb;fmtowns;real_data;save;corpus;skip_safe"
         ENVIRONMENT
             "FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip;FIRESTAFF_CSB_FMTOWNS_SAVE_CORPUS_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns-save-corpus;FIRESTAFF_AUDIO_ENABLE_SDL=0")
+    set(_csb_save_archive "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN.zip")
+    set(_csb_save_corpus "${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns-save-corpus")
+    if(EXISTS "${_csb_save_archive}" AND EXISTS "${_csb_save_corpus}/CSBGAME-JP.DAT")
+        foreach(_case GROUP TIMELINE)
+            string(TOLOWER "${_case}" _case_name)
+            add_test(NAME csb_v1_fmtowns_ja_saved_${_case_name}_real
+                     COMMAND test_csb_v1_fmtowns_user_save_corpus)
+            set_tests_properties(csb_v1_fmtowns_ja_saved_${_case_name}_real PROPERTIES
+                SKIP_RETURN_CODE 77
+                LABELS "csb;fmtowns;japanese;save;real-data;skip-safe"
+                ENVIRONMENT "FIRESTAFF_CSB_FMTOWNS_${_case}_SAVE_TEST=1;FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR=${_csb_save_archive};FIRESTAFF_CSB_FMTOWNS_SAVE_CORPUS_DIR=${_csb_save_corpus};FIRESTAFF_AUDIO_ENABLE_SDL=0;TMPDIR=${CMAKE_CURRENT_BINARY_DIR}")
+        endforeach()
+    endif()
 endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_mini_resume_real.c")

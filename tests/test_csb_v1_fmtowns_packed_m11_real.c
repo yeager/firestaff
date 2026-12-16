@@ -275,6 +275,23 @@ static int check_fmtowns_floor_pit_render(M11_GameViewState *view,
             continue;
         }
 
+        {
+            int raw_x = 0, raw_y = 0, cached_x = 0, cached_y = 0;
+            int raw_ok = csb_v1_fmtowns_media720_floorpit_origin(
+                profile->fmtowns_graphics_bytes, profile->fmtowns_graphics_size,
+                graphic, zone, (int)bitmap->width, (int)bitmap->height, &raw_x, &raw_y);
+            int cached_ok = csb_v1_fmtowns_media720_floorpit_layout_origin(
+                profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+                graphic, zone, (int)bitmap->width, (int)bitmap->height,
+                &cached_x, &cached_y);
+            if (!raw_ok || !cached_ok || raw_x != cached_x || raw_y != cached_y) {
+                fprintf(stderr, "FAIL: F31 C%d/G%03d cached pit origin differs\n",
+                        zone, graphic);
+                result = 0;
+                continue;
+            }
+        }
+
         for (int level = 0; level < dungeon->level_count && level_found < 0;
              ++level) {
             for (int y = 0; y < dungeon->level_heights[level] && level_found < 0;

@@ -67,6 +67,13 @@ static int32_t r_i32(const unsigned char* p) { return (int32_t)r_u32(p); }
  *    same time and same type, then priority comparison OR (A <= B).
  * ================================================================ */
 
+/* F31 MEDIA720 shares the linked allocator, but F0234 is MEDIA203. */
+static int dm1v1_event_uses_free_chain(const struct DM1_EventQueue_V1 *queue)
+{
+    return queue && (queue->orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707 ||
+        queue->orderingPolicy == DM1_EVENT_ORDER_FMTOWNS_MEDIA203_CHAIN);
+}
+
 static int dm1v1_event_is_before(
     const struct DM1_EventQueue_V1* queue,
     const struct DM1_Event_V1* a, int indexA,
@@ -288,7 +295,7 @@ int dm1v1_event_delete(
     /* F0237 pushes a freed PC34 physical slot onto the unused-chain head.
      * An imported legacy helper image has no such chain; preserve that
      * unknown state and let F0238 fail closed rather than inventing links. */
-    if (queue->orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707) {
+    if (dm1v1_event_uses_free_chain(queue)) {
         if (queue->pc34FreeListValid) {
             queue->pc34FreeNext[eventIndex] =
                 (uint16_t)queue->firstUnusedIndex;
@@ -387,7 +394,7 @@ int dm1v1_event_add(
 
     if (!queue || !event) return -1;
 
-    if (queue->orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707 &&
+    if (dm1v1_event_uses_free_chain(queue) &&
         !queue->pc34FreeListValid) {
         return -1;
     }
@@ -399,10 +406,10 @@ int dm1v1_event_add(
 
     /* --- Merge logic for corridor/wall/door square events (C05..C10) --- */
     if (ev.type >= DM1_EVENT_CORRIDOR && ev.type <= DM1_EVENT_DOOR) {
-        scanCount = queue->orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707
+        scanCount = dm1v1_event_uses_free_chain(queue)
             ? queue->maxEvents : queue->eventCount;
         for (int ti = 0; ti < scanCount; ti++) {
-            i = queue->orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707
+            i = dm1v1_event_uses_free_chain(queue)
                 ? ti : queue->timeline[ti];
             struct DM1_Event_V1* existing = &queue->events[i];
             if (existing->type == DM1_EVENT_NONE) continue;
@@ -431,10 +438,10 @@ int dm1v1_event_add(
     }
     /* --- Merge logic for DOOR_ANIMATION (C01) --- */
     else if (ev.type == DM1_EVENT_DOOR_ANIMATION) {
-        scanCount = queue->orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707
+        scanCount = dm1v1_event_uses_free_chain(queue)
             ? queue->maxEvents : queue->eventCount;
         for (int ti = 0; ti < scanCount; ti++) {
-            i = queue->orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707
+            i = dm1v1_event_uses_free_chain(queue)
                 ? ti : queue->timeline[ti];
             struct DM1_Event_V1* existing = &queue->events[i];
             if (existing->type == DM1_EVENT_NONE) continue;
@@ -476,7 +483,7 @@ int dm1v1_event_add(
 
     /* F0238 pops the PC34 unused chain (LIFO). MEDIA203 retains its legacy
      * first-unused/lowest-free behavior. */
-    if (queue->orderingPolicy == DM1_EVENT_ORDER_PC34_MEDIA707) {
+    if (dm1v1_event_uses_free_chain(queue)) {
         newIndex = queue->firstUnusedIndex;
         if (newIndex < 0 || newIndex >= queue->maxEvents ||
             queue->events[newIndex].type != DM1_EVENT_NONE) return -1;
@@ -490,7 +497,7 @@ int dm1v1_event_add(
     queue->events[newIndex] = ev;
     queue->allocationHistoryPresent = 1;
 
-    if (queue->orderingPolicy != DM1_EVENT_ORDER_PC34_MEDIA707) {
+    if (!dm1v1_event_uses_free_chain(queue)) {
         /* Advance firstUnusedIndex to next free slot (legacy policy). */
         do {
             queue->firstUnusedIndex++;

@@ -988,6 +988,32 @@ void csb_v1_fmtowns_game_startup_state_free(
     memset(state, 0, sizeof(*state));
 }
 
+/* LOADSAVE.C F0435/F0433 call TIMELINE.C F0651. It reconstructs
+ * unused EVENT links in ascending physical-slot order. F0237 subsequently
+ * pushes deleted slots and F0238 pops them. F0234 remains MEDIA203 on F31. */
+static int csb_v1_fmtowns_rebuild_timeline_chain(
+    struct DM1_EventQueue_V1 *queue)
+{
+    int first = DM1_EVENT_FREE_SLOT_END, previous = -1, used = 0;
+    if (!queue || queue->maxEvents <= 0 ||
+        queue->maxEvents > DM1_EVENT_MAX_COUNT) return 0;
+    for (int i = 0; i < queue->maxEvents; ++i) {
+        queue->pc34FreeNext[i] = DM1_EVENT_FREE_SLOT_END;
+        if (queue->events[i].type != DM1_EVENT_NONE) {
+            ++used;
+            continue;
+        }
+        if (previous < 0) first = i;
+        else queue->pc34FreeNext[previous] = (uint16_t)i;
+        previous = i;
+    }
+    if (used != queue->eventCount) return 0;
+    queue->firstUnusedIndex = first;
+    queue->orderingPolicy = DM1_EVENT_ORDER_FMTOWNS_MEDIA203_CHAIN;
+    queue->pc34FreeListValid = 1;
+    return 1;
+}
+
 int csb_v1_fmtowns_game_load_startup_state(
     const CSB_V1_FmtownsGameHandoffReceipt *receipt,
     CSB_V1_FmtownsStartupState *out_state)
@@ -1015,8 +1041,9 @@ int csb_v1_fmtowns_game_load_startup_state(
         receipt->startup_mini_event_maximum_count > DM1_EVENT_MAX_COUNT ||
         receipt->startup_mini_event_count >
             receipt->startup_mini_event_maximum_count ||
-        receipt->startup_mini_first_unused_event_index >
-            receipt->startup_mini_event_maximum_count ||
+        (receipt->startup_mini_first_unused_event_index >
+            receipt->startup_mini_event_maximum_count &&
+         receipt->startup_mini_first_unused_event_index != DM1_EVENT_FREE_SLOT_END) ||
         receipt->startup_mini_current_active_group_count >
             receipt->startup_mini_active_group_capacity ||
         receipt->startup_mini_size == 0u ||
@@ -1100,16 +1127,23 @@ int csb_v1_fmtowns_game_load_startup_state(
             csb_v1_fmtowns_game_startup_state_free(out_state);
             return 0;
         }
-        /* LOADSAVE.C F0435 reads four native F31 portrait bitmaps after
-         * the five save parts. F31 uses the low nibble for the first pixel
-         * (PORTRAIT.C F7251 swaps pixels). Store the equivalent high-nibble
-         * first packed bitmap used by the shared runtime mirror. */
+        /* F0435 reads four planar portraits. F7251 converts the four
+         * big-endian planes to pixels; the runtime mirror packs its first
+         * pixel in the high nibble of the first 464 bytes. */
         for (index = 0u; index < CSB_V1_FMTOWNS_STARTUP_PORTRAIT_COUNT; ++index) {
             uint8_t *dst = out_state->party.Champions[index].Portrait;
-            for (size_t byte = 0u; byte < CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES; ++byte) {
-                uint8_t value = portraits.source_bytes[index][byte];
-                dst[byte] = (uint8_t)((value << 4) | (value >> 4));
+            uint8_t pixels[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
+            if (!csb_v1_fmtowns_portrait_decode_planar(
+                    portraits.source_bytes[index], CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
+                    pixels, sizeof(pixels))) {
+                free(events);
+                free(timeline);
+                csb_v1_fmtowns_game_startup_state_free(out_state);
+                return 0;
             }
+            memset(dst, 0, sizeof(out_state->party.Champions[index].Portrait));
+            for (size_t byte = 0u; byte < CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES; ++byte)
+                dst[byte] = (uint8_t)((pixels[byte * 2u] << 4) | pixels[byte * 2u + 1u]);
         }
     }
     if (!csb_v1_fmtowns_game_load_startup_dungeon(receipt, &out_state->dungeon)) {
@@ -1151,6 +1185,10 @@ int csb_v1_fmtowns_game_load_startup_state(
     }
     free(events);
     free(timeline);
+    if (!csb_v1_fmtowns_rebuild_timeline_chain(&out_state->timeline_queue)) {
+        csb_v1_fmtowns_game_startup_state_free(out_state);
+        return 0;
+    }
     if (!csb_v1_fmtowns_game_resolve_active_group_owners(out_state)) {
         csb_v1_fmtowns_game_startup_state_free(out_state);
         return 0;
@@ -1327,10 +1365,14 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
         runtime->timeline_queue.eventCount < 0 ||
         runtime->timeline_queue.eventCount > runtime->timeline_queue.maxEvents ||
         runtime->timeline_queue.firstUnusedIndex < 0 ||
-        runtime->timeline_queue.firstUnusedIndex >
-            runtime->timeline_queue.maxEvents) {
+        (runtime->timeline_queue.firstUnusedIndex >
+            runtime->timeline_queue.maxEvents &&
+         runtime->timeline_queue.firstUnusedIndex != DM1_EVENT_FREE_SLOT_END)) {
         return 0;
     }
+    /* F0433 canonicalizes the unused chain before writing the EVENT array. */
+    if (!csb_v1_fmtowns_rebuild_timeline_chain(&runtime->timeline_queue))
+        return 0;
     file_size = receipt.source_size;
     file_bytes = (unsigned char *)malloc(file_size);
     if (!file_bytes || !(file = fopen(save_path, "rb")) ||
@@ -1349,20 +1391,24 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
                sizeof(portraits->source_bytes));
     } else {
         size_t champion_index, byte_index;
-        const size_t portrait_bytes = sizeof(portraits->source_bytes);
+        const size_t portrait_bytes = CSB_V1_FMTOWNS_STARTUP_PORTRAIT_COUNT *
+            CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES;
         if (receipt.portraits_offset > file_size ||
             portrait_bytes > file_size - receipt.portraits_offset) goto done;
-        for (champion_index = 0; champion_index < CSB_V1_MAX_CHAMPIONS;
+        for (champion_index = 0; champion_index < CSB_V1_FMTOWNS_STARTUP_PORTRAIT_COUNT;
              ++champion_index) {
-            for (byte_index = 0;
-                 byte_index < sizeof(runtime->party_state.Champions[champion_index].Portrait);
+            uint8_t pixels[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
+            for (byte_index = 0; byte_index < CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES;
                  ++byte_index) {
                 unsigned char pixel_pair =
                     runtime->party_state.Champions[champion_index].Portrait[byte_index];
-                file_bytes[receipt.portraits_offset + champion_index *
-                    sizeof(runtime->party_state.Champions[champion_index].Portrait) +
-                    byte_index] = (unsigned char)((pixel_pair << 4) | (pixel_pair >> 4));
+                pixels[byte_index * 2u] = pixel_pair >> 4;
+                pixels[byte_index * 2u + 1u] = pixel_pair & 15u;
             }
+            if (!csb_v1_fmtowns_portrait_encode_planar(pixels, sizeof(pixels),
+                    file_bytes + receipt.portraits_offset +
+                        champion_index * CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
+                    CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES)) goto done;
         }
     }
     /* F0433/F0802 writes a save-specific dungeon tail, not necessarily the
@@ -1374,10 +1420,46 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
      * authenticated tail byte-for-byte and patch only the owned parts. */
     if (!runtime->dungeon_handle) goto done;
     if ((uint32_t)runtime->dungeon_handle->raw_size ==
-            receipt.dungeon_tail_size &&
-        !csb_v1_fmtowns_game_write_dungeon_tail(
-            file_bytes, file_size, &receipt, runtime->dungeon_handle)) {
-        goto done;
+            receipt.dungeon_tail_size) {
+        /* GROUP.C F0183/F0184: the native C04 Cells byte is an
+         * ACTIVE_GROUP slot while on the party map. Runtime keeps Cells
+         * directly, so encode a private dungeon copy for F0433. */
+        const CSB_V1_DungeonData *dungeon = runtime->dungeon_handle;
+        CSB_V1_DungeonData native = *dungeon;
+        unsigned char *raw = (unsigned char *)malloc((size_t)dungeon->raw_size);
+        unsigned int active = 0u;
+        if (!raw) goto done;
+        memcpy(raw, dungeon->raw_data, (size_t)dungeon->raw_size);
+        native.raw_data = raw;
+        for (index = 0u; index < CSB_V1_RUNTIME_ACTIVE_GROUP_CAP; ++index) {
+            const CSB_V1_RuntimeActiveGroupState *group =
+                &runtime->active_group_state[index];
+            const unsigned char *record;
+            unsigned char *dst;
+            int type, size;
+            if (!group->valid) continue;
+            if (index >= receipt.active_group_capacity ||
+                group->map_index != runtime->current_level ||
+                (record = csb_v1_dungeon_get_thing_record(
+                    dungeon, group->group_thing, &type, NULL, &size)) == NULL ||
+                type != CSB_V1_THING_TYPE_GROUP || size < 16 ||
+                record < dungeon->raw_data ||
+                record + 16 > dungeon->raw_data + dungeon->raw_size) {
+                free(raw);
+                goto done;
+            }
+            dst = raw + (record - dungeon->raw_data);
+            dst[5] = (unsigned char)index;
+            dst[15] = (unsigned char)((dst[15] & ~3u) | (group->directions & 3u));
+            ++active;
+        }
+        if (active != runtime->active_group_state_count ||
+            !csb_v1_fmtowns_game_write_dungeon_tail(
+                file_bytes, file_size, &receipt, &native)) {
+            free(raw);
+            goto done;
+        }
+        free(raw);
     }
     memcpy(header, file_bytes, sizeof(header));
     if (!redmcsb_f7061_is_read_save_header_successful_pc34(
@@ -1464,7 +1546,13 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
         const CSB_V1_RuntimeActiveGroupState *state =
             &runtime->active_group_state[index];
         unsigned char *dst = parts[1] + index * CSB_V1_FMTOWNS_ACTIVE_GROUP_BYTES;
-        if (!state->valid) continue;
+        /* F0184 marks a free slot with GroupThingIndex = -1.
+         * F0183 stores M013_INDEX(group), not the THING type bits. */
+        if (!state->valid) {
+            csb_v1_fmtowns_game_write_le16(dst, 0xffffu);
+            continue;
+        }
+        csb_v1_fmtowns_game_write_le16(dst, state->group_thing & 0x03ffu);
         csb_v1_fmtowns_game_write_le16(dst + 2u, state->directions);
         dst[3u] = state->cells;
         dst[4u] = (unsigned char)state->last_move_time;
@@ -1486,6 +1574,8 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
         dst[4u] = event->type; dst[5u] = event->priority;
         dst[6u] = event->b_mapX; dst[7u] = event->b_mapY;
         dst[8u] = event->c_cell; dst[9u] = event->c_effect;
+        if (event->type == DM1_EVENT_NONE)
+            csb_v1_fmtowns_game_write_le16(dst, runtime->timeline_queue.pc34FreeNext[index]);
         csb_v1_fmtowns_game_write_le16(
             parts[4] + index * CSB_V1_FMTOWNS_TIMELINE_ENTRY_BYTES,
             runtime->timeline_queue.timeline[index]);
@@ -1690,6 +1780,19 @@ int csb_v1_fmtowns_game_apply_startup_state(
         !(new_dungeon = (CSB_V1_DungeonData *)malloc(sizeof(*new_dungeon))) ) {
         return 0;
     }
+    /* Validate every raw owner before transferring any runtime ownership. */
+    for (slot = 0u; slot < state->active_group_capacity; ++slot) {
+        const unsigned char *record;
+        int type, size;
+        if ((int16_t)csb_v1_fmtowns_game_read_le16(state->active_groups[slot]) < 0)
+            continue;
+        record = csb_v1_dungeon_get_thing_record(&state->dungeon,
+            state->active_group_owners[slot].group_thing, &type, NULL, &size);
+        if (!record || type != CSB_V1_THING_TYPE_GROUP || size < 16) {
+            free(new_dungeon);
+            return 0;
+        }
+    }
     if (csb_v1_runtime_set_party_state(runtime, &state->party) != 0) {
         free(new_dungeon);
         return 0;
@@ -1729,6 +1832,18 @@ int csb_v1_fmtowns_game_apply_startup_state(
         uint32_t last_move_time;
 
         if (group_index < 0) continue;
+        /* F0435 restores ACTIVE_GROUP and the dungeon together. Convert
+         * the native C04 slot reference to the runtime's direct Cells and
+         * Direction representation before publishing the dungeon. */
+        {
+            int type, size;
+            unsigned char *record = (unsigned char *)
+                csb_v1_dungeon_get_thing_record(new_dungeon,
+                    state->active_group_owners[slot].group_thing,
+                    &type, NULL, &size);
+            record[5] = raw[3u];
+            record[15] = (unsigned char)((record[15] & ~3u) | (raw[2u] & 3u));
+        }
         target = &runtime->active_group_state[slot];
         target->valid = 1;
         target->group_thing = state->active_group_owners[slot].group_thing;

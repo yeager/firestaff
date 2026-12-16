@@ -1997,3 +1997,20 @@ primary spell controls. On a champion's death, the presentation closes only
 the affected inventory and releases the corresponding pointer holds. Focused
 tests cover these paths; Japanese font appearance remains dependent on the
 available source ROM.
+
+## CSB F31 inventory, action order and save state (2026-12-16)
+
+F31 inventory controls use the source's right column and action priority.
+Pit presentation retains the decoded C696 layout. Native active group slots
+and the timeline's unused slot chain are reconstructed on save and load;
+F31 retains its own event ordering policy. Original Japanese save corpus
+tests cover group and timeline round trips, alongside the English and
+Japanese startup handoffs.
+
+F31 saves convert all four portraits between native Atari ST planes and the
+runtime's packed pixels. The native payload is 464 bytes per portrait, even
+though the shared champion structure reserves a larger buffer. A sanitizer
+regression covers saving a real campaign.
+
+The FM Towns CLI screenshot tests scope their capture directory to each
+process. Later launches cannot recreate the directory after test cleanup.

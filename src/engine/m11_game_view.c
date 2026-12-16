@@ -11359,17 +11359,15 @@ static int m11_csb_fmtowns_floor_pit_geometry(
 {
     const M11_GameViewState *state = (const M11_GameViewState *)user_data;
     const CSB_V1_BootProfile *profile;
-    const uint8_t *graphics;
-    size_t graphics_size;
-
-    if (!state ||
-        !(profile = (const CSB_V1_BootProfile *)state->csbBootProfile) ||
+    if (!state || !(profile = (const CSB_V1_BootProfile *)state->csbBootProfile) ||
         !m11_csb_is_fmtowns_profile(profile) ||
-        !(graphics = profile->fmtowns_graphics_bytes) ||
-        !(graphics_size = profile->fmtowns_graphics_size)) return 0;
-    return csb_v1_fmtowns_media720_floorpit_origin(
-        graphics, graphics_size, graphic_index, zone_index,
-        bitmap_width, bitmap_height, out_x, out_y);
+        !profile->fmtowns_layout696_bytes || !profile->fmtowns_layout696_size)
+        return 0;
+    /* F0104/F0635 use the same boot-owned C696 as F0108. Avoid copying
+     * the complete graphics data record for every visible pit each frame. */
+    return csb_v1_fmtowns_media720_floorpit_layout_origin(
+        profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+        graphic_index, zone_index, bitmap_width, bitmap_height, out_x, out_y);
 }
 
 static int m11_csb_fmtowns_floor_ornament_geometry(
@@ -49622,7 +49620,12 @@ static M11_GameInputResult m11_dispatch_source_action_parent(M11_GameViewState *
          * champion's action menu is open.  Those icon cells overlap the
          * action rows, so give only a different champion's icon priority;
          * the current champion keeps the row/gap ownership below. */
-        if (state->actingChampionOrdinal != 0 &&
+        /* F31 COMMAND.C F0359 C111 -> F0371 uses G0452 exclusively
+         * while G0506 is set. G0453's icon list belongs to the else
+         * branch, even where an icon cell overlaps a visible action row. */
+        const int csb_fmtowns = m11_source_is_csb(state) &&
+            m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile);
+        if (!csb_fmtowns && state->actingChampionOrdinal != 0 &&
             action_area_routes_GetTouchMatrixInvariant() &&
             m11_resolve_action_icon_pointer(state, x, y, &sourceRoute) &&
             state->actingChampionOrdinal !=
@@ -69508,7 +69511,7 @@ static int m11_draw_csb_fmtowns_active_menu(
 
     if (!state || !framebuffer || framebufferWidth < 320 ||
         framebufferHeight < 200 || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
-        state->inventoryPanelActive || state->actingChampionOrdinal == 0 ||
+        state->actingChampionOrdinal == 0 ||
         !m11_csb_startup_package_identity_current(state)) return 0;
     profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
     if (!m11_csb_is_fmtowns_profile(profile)) return 0;
@@ -78522,7 +78525,7 @@ static void m11_draw_csb_fmtowns_idle_icons(
     int japanese;
     if (!state || !framebuffer || framebufferWidth < 320 || framebufferHeight < 200 ||
         state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
-        state->inventoryPanelActive || state->actingChampionOrdinal != 0 ||
+        state->actingChampionOrdinal != 0 ||
         !m11_csb_startup_package_identity_current(state)) return;
     profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
     if (!m11_csb_is_fmtowns_profile(profile)) return;
@@ -91769,6 +91772,20 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                 memset(framebuffer, 0,
                        (size_t)framebufferWidth *
                            (size_t)framebufferHeight);
+            } else if (state->inventoryPanelActive &&
+                       !state->candidateMirrorPanelActive &&
+                       m11_csb_is_fmtowns_profile(
+                           (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+                /* PANEL.C F0355/F0347 replaces only C003 with C017.
+                 * COMMAND.C G0447 retains the independent right column. */
+                (void)m11_draw_csb_fmtowns_active_menu(state, framebuffer,
+                    framebufferWidth, framebufferHeight);
+                (void)m11_draw_v1_spell_area_overlay(state, framebuffer,
+                    framebufferWidth, framebufferHeight);
+                m11_draw_csb_fmtowns_idle_icons(state, framebuffer,
+                    framebufferWidth, framebufferHeight);
+                m11_draw_csb_fmtowns_movement(state, framebuffer,
+                    framebufferWidth, framebufferHeight);
             } else if (!state->inventoryPanelActive) {
                 /* Preserve the exact profile aperture across HUD drawing.
                  * F31 C696 C007 is (0,33) EN / (0,31) JP; other CSB

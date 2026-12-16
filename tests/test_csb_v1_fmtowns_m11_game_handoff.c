@@ -940,20 +940,21 @@ static int f31_check_champion_name_colors(const M11_GameViewState *view,
 static int f31_check_inventory_status_portrait(M11_GameViewState *view)
 {
     CSB_V1_FmtownsStartupPortraitReceipt portraits;
-    uint8_t pixels[320 * 200];
+    uint8_t pixels[320 * 200], portrait[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
     int owner, x, y;
     if (!view || !view->inventoryPanelActive ||
         !csb_v1_fmtowns_game_load_startup_portraits(
             &view->csbFmtownsGameHandoffReceipt, &portraits)) return 0;
     owner = view->dm1InventoryChampionOrdinal - 1;
-    if (owner < 0 || owner >= view->world.party.championCount || owner >= 4)
+    if (owner < 0 || owner >= view->world.party.championCount || owner >= 4 ||
+        !csb_v1_fmtowns_portrait_decode_planar(portraits.source_bytes[owner],
+            CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES, portrait, sizeof(portrait)))
         return 0;
     memset(pixels, 0, sizeof(pixels));
     f31_draw_source_frame(view, pixels, 320, 200);
     for (y = 0; y < 29; ++y) {
         for (x = 0; x < 32; ++x) {
-            uint8_t packed = portraits.source_bytes[owner][y * 16 + x / 2];
-            uint8_t expected = (x & 1) ? packed >> 4 : packed & 15u;
+            uint8_t expected = portrait[y * 32 + x];
             if (pixels[y * 320 + owner * 69 + 7 + x] != expected) return 0;
         }
     }
@@ -2214,12 +2215,17 @@ int main(void)
             {
                 CSB_V1_FmtownsStartupPortraitReceipt saved_portraits;
                 CSB_V1_FmtownsStartupState restored;
+                uint8_t saved_pixels[CSB_FMTOWNS_PORTRAIT_PIXEL_COUNT];
                 memset(&saved_portraits, 0, sizeof(saved_portraits));
                 memset(&restored, 0, sizeof(restored));
                 CHECK(csb_v1_fmtowns_game_load_user_save_portraits(
                           &user_save, &saved_portraits) &&
-                          saved_portraits.source_bytes[0][0] == 0x3au,
-                      "F31 F0433 writes live portrait pixels in native nibble order");
+                          csb_v1_fmtowns_portrait_decode_planar(
+                              saved_portraits.source_bytes[0],
+                              CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
+                              saved_pixels, sizeof(saved_pixels)) &&
+                          saved_pixels[0] == 10u && saved_pixels[1] == 3u,
+                      "F31 F0433 writes live portrait pixels in native planes");
                 CHECK(csb_v1_fmtowns_game_load_user_save_state(&user_save, &restored) &&
                           restored.party.Champions[0].Portrait[0] == 0xa3u,
                       "F31 F0435 restores the live portrait in runtime pixel order");
@@ -2403,6 +2409,25 @@ int main(void)
               mini_state.active_group_count == 8u &&
               mini_state.active_group_resolved_count == 8u,
           "F31 MINI.DAT preserves its actual event heap and active-group bytes");
+    if (mini_state.valid) {
+        int portraits_match = 1;
+        for (size_t owner = 0; owner < CSB_V1_FMTOWNS_STARTUP_PORTRAIT_COUNT; ++owner) {
+            if (!csb_v1_fmtowns_portrait_decode_planar(
+                    mini_portraits.source_bytes[owner],
+                    CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES,
+                    portrait_pixels, sizeof(portrait_pixels))) {
+                portraits_match = 0;
+                break;
+            }
+            for (size_t byte = 0; byte < CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES; ++byte) {
+                uint8_t expected = (uint8_t)((portrait_pixels[byte * 2u] << 4) |
+                                              portrait_pixels[byte * 2u + 1u]);
+                if (mini_state.party.Champions[owner].Portrait[byte] != expected)
+                    portraits_match = 0;
+            }
+        }
+        CHECK(portraits_match, "F31 F0435 converts all four native planar portraits");
+    }
     if (mini_state.valid && mini_state.dungeon.raw_data &&
         direct_handoff.startup_mini_dungeon_tail_size > 0u) {
         const size_t tail_size = direct_handoff.startup_mini_dungeon_tail_size;
@@ -4354,6 +4379,79 @@ int main(void)
             (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_FREEZE_TOGGLE);
             CHECK(!view.csbGameFrozen && !view.csbFmtownsFrozenFrameValid,
                   "F31 C148 releases the frozen raster");
+        }
+        /* F0371 selects G0452 while G0506 is set. Construct a second
+         * source-backed champion from the admitted original for this
+         * two-player overlap test, then restore both owners. */
+        {
+            CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+            M11_GameViewState *saved_view = malloc(sizeof(*saved_view));
+            CSB_V1_RuntimeProfile *saved_runtime = malloc(sizeof(*saved_runtime));
+            CHECK(saved_view && saved_runtime, "F31 action priority snapshot");
+            if (saved_view && saved_runtime) {
+                memcpy(saved_view, &view, sizeof(view));
+                memcpy(saved_runtime, &profile->runtime, sizeof(*saved_runtime));
+                if (profile->runtime.party_state.ChampionCount == 1) {
+                    profile->runtime.party_state.Champions[1] =
+                        profile->runtime.party_state.Champions[0];
+                    profile->runtime.party_state.ChampionCount = 2;
+                    view.world.party.champions[1] = view.world.party.champions[0];
+                    view.world.party.championCount = 2;
+                }
+                CHECK(M11_GameView_SetActingChampion(&view, 0) &&
+                          M11_GameView_SetActingChampion(&view, 1) &&
+                          M11_GameView_SetActingChampion(&view, 0),
+                      "F31 overlap fixture admits two source actors");
+                (void)M11_GameView_HandlePointerButton(&view, 256,
+                    language == CSB_FMTOWNS_SWITCH_JAPANESE ? 99 : 91,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34);
+                CHECK(view.actingChampionOrdinal == 0,
+                      "F31 C113 row wins over underlying other-champion icon");
+                memcpy(&profile->runtime, saved_runtime, sizeof(*saved_runtime));
+                memcpy(&view, saved_view, sizeof(view));
+            }
+            free(saved_runtime);
+            free(saved_view);
+        }
+        /* PANEL.C F0355 replaces C003's viewport with C017.
+         * C009/C010/C013 outside that aperture retain their current
+         * source pixels, including the open action menu or idle icons. */
+        {
+            CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+            M11_GameViewState *saved_view = malloc(sizeof(*saved_view));
+            CSB_V1_RuntimeProfile *saved_runtime = malloc(sizeof(*saved_runtime));
+            CHECK(saved_view && saved_runtime, "F31 right-column snapshot");
+            if (saved_view && saved_runtime) {
+                unsigned char before[320 * 200], after[320 * 200];
+                const int top = language == CSB_FMTOWNS_SWITCH_JAPANESE ? 85 : 77;
+                memcpy(saved_view, &view, sizeof(view));
+                memcpy(saved_runtime, &profile->runtime, sizeof(*saved_runtime));
+                if (view.inventoryPanelActive) M11_GameView_ToggleInventoryPanel(&view);
+                for (int active = 0; active < 2; ++active) {
+                    int mismatches = 0;
+                    M11_GameView_ClearActingChampion(&view);
+                    if (active) CHECK(M11_GameView_SetActingChampion(&view, 0),
+                                      "F31 right-column source actor");
+                    memset(before, 0, sizeof(before));
+                    f31_draw_source_frame(&view, before, 320, 200);
+                    (void)M11_GameView_HandlePointerButton(&view, 50, 5,
+                        DM1_V1_MOUSE_MASK_RIGHT_PC34);
+                    CHECK(view.inventoryPanelActive, "F31 native inventory opens");
+                    memset(after, 0, sizeof(after));
+                    f31_draw_source_frame(&view, after, 320, 200);
+                    for (int y = top; y < 200; ++y)
+                        for (int x = 233; x < 320; ++x)
+                            mismatches += before[y * 320 + x] != after[y * 320 + x];
+                    CHECK(mismatches == 0,
+                          "F31 inventory preserves the source action and movement columns");
+                    (void)M11_GameView_HandlePointerButton(&view, 50, 5,
+                        DM1_V1_MOUSE_MASK_RIGHT_PC34);
+                }
+                memcpy(&profile->runtime, saved_runtime, sizeof(*saved_runtime));
+                memcpy(&view, saved_view, sizeof(view));
+            }
+            free(saved_runtime);
+            free(saved_view);
         }
         /* Retail F31 C696 C082 is x234..318, EN y86..96 / JP y94..113.
          * C098 is a separate Pass zone. The old seven-pixel text-line
