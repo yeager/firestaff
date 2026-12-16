@@ -7,9 +7,8 @@
  * Hall-of-Records and all seven dungeons. Unlike the synthetic cross-route
  * probe, this probe contains no constructed levels or object tables: it loads
  * real startup and full-dungeon bytes, then exercises movement, turning,
- * blocking and stairs on the decoded Track 02 grids. Stair attributes remain
- * unresolved per docs/source-lock/tqr_v1_phase2_data_formats_H2339.md §2.3;
- * this probe verifies the real-data path remains fail-closed.
+ * blocking and stairs on the decoded Track 02 grids. The source-bound
+ * routes admit a subset of stairs and retain the original door tile state.
  *
  * Run:
  *   ./build/firestaff_theron_v1_mechanics_playability_probe
@@ -292,23 +291,80 @@ static int stair_movement_state_matches(
         world->world_tick == snapshot->world_tick;
 }
 
+/* A rejected source stair must have an identifiable geometry or content
+ * boundary. Check the source data independently of the movement preview. */
+static int stair_has_unresolved_source_content(
+    const Theron_V1_World *world, int level, int x, int y, int facing) {
+    const int dungeon = world->current_dungeon;
+    Theron_V1_SourceStairExit exit;
+    Theron_V1_SourceMapPosition landing;
+    uint8_t stair, tile;
+    if (!theron_v1_world_track02_runtime_tile(world, dungeon, level, x, y,
+                                             &stair) ||
+        !theron_v1_source_stair_exit(world, dungeon, level, (uint8_t)x,
+                                     (uint8_t)y, (uint8_t)facing, &exit))
+        return 1;
+    if (stair & 4u) {
+        landing.level = level;
+        landing.x = x;
+        landing.y = y;
+    } else if (!theron_v1_source_map_lookup(world, dungeon, level,
+                   (uint8_t)x, (uint8_t)y, 1u, &landing)) return 1;
+    if (!theron_v1_world_track02_runtime_tile(world, dungeon, landing.level,
+            landing.x, landing.y, &tile) || (tile >> 5) != 1u ||
+        !theron_v1_world_track02_runtime_tile(world, dungeon, exit.position.level,
+            exit.position.x, exit.position.y, &tile) || (tile >> 5) != 1u)
+        return 1;
+    for (unsigned int i = 0u; i < world->source_object_count; ++i) {
+        const Theron_V1_SourceObjectRecord *o = &world->source_objects[i];
+        if (o->dungeon_id == dungeon &&
+            ((o->level == level && o->x == x && o->y == y) ||
+             (o->level == landing.level && o->x == landing.x &&
+              o->y == landing.y) ||
+             (o->level == exit.position.level && o->x == exit.position.x &&
+              o->y == exit.position.y)))
+            return 1;
+    }
+    for (unsigned int i = 0u; i < world->source_monster_count; ++i) {
+        const Theron_V1_SourceMonsterRecord *m = &world->source_monsters[i];
+        if (m->dungeon_id == dungeon &&
+            ((m->level == level && m->x == x && m->y == y) ||
+             (m->level == landing.level && m->x == landing.x &&
+              m->y == landing.y) ||
+             (m->level == exit.position.level && m->x == exit.position.x &&
+              m->y == exit.position.y)))
+            return 1;
+    }
+    for (int i = 0; i < world->creature_count; ++i) {
+        const Theron_V1_Creature *c = &world->creatures[i];
+        if ((c->flags & THERON_CF_ACTIVE) && c->dungeon_id == dungeon &&
+            c->level == exit.position.level && c->x == exit.position.x &&
+            c->y == exit.position.y) return 1;
+    }
+    return 0;
+}
+
 static void test_authentic_door_boundaries(
     const uint8_t *user_data, size_t user_data_size,
     Theron_Track02Variant variant) {
     Theron_V1_World *world = (Theron_V1_World *)calloc(1u, sizeof(*world));
+    Theron_V1_World *attempt = (Theron_V1_World *)malloc(sizeof(*attempt));
     int dungeon_door_records[THERON_DUNGEON_COUNT] = {0};
     int dungeon_doors_with_approach[THERON_DUNGEON_COUNT] = {0};
-    int dungeon_rejected_interactions[THERON_DUNGEON_COUNT] = {0};
+    int dungeon_verified_doors[THERON_DUNGEON_COUNT] = {0};
     int loaded_dungeons = 0;
     int door_records = 0;
     int invalid_source_doors = 0;
     int doors_without_floor_approach = 0;
     int doors_overlapped_by_active_creature = 0;
     int doors_with_approach = 0;
-    int rejected_interactions = 0;
+    int verified_doors = 0;
+    int open_doors = 0;
 
-    if (!world) {
+    if (!world || !attempt) {
         CHECK_INT("allocate authentic door boundary world", 0, 1);
+        free(world);
+        free(attempt);
         return;
     }
     for (int dungeon_id = 1; dungeon_id <= THERON_DUNGEON_COUNT;
@@ -385,24 +441,36 @@ static void test_authentic_door_boundaries(
             door_x = door->x;
             door_y = door->y;
             door_level = door->level;
-            world->current_level = door_level;
-            world->party.leader_x = approach_x;
-            world->party.leader_y = approach_y;
-            world->party.leader_dir = direction_from_delta(
+            memcpy(attempt, world, sizeof(*attempt));
+            attempt->current_level = door_level;
+            attempt->party.leader_x = approach_x;
+            attempt->party.leader_y = approach_y;
+            attempt->party.leader_dir = direction_from_delta(
                 door_x - approach_x, door_y - approach_y);
-            valid = door->state == THERON_DOOR_STATE_CLOSED &&
-                theron_v1_move_party_original_command(
-                    world, THERON_ORIGINAL_COMMAND_MOVE_FORWARD) ==
-                    THERON_MOVE_BLOCKED &&
-                world->party.leader_x == approach_x &&
-                world->party.leader_y == approach_y &&
-                theron_v1_door_open(world, door_x, door_y) == -1 &&
-                theron_v1_click_route(world, door_x, door_y,
-                                      THERON_CMD_USE) == -1 &&
-                door->state == THERON_DOOR_STATE_CLOSED;
+            {
+                /* The map byte, independently of the object record, owns
+                 * initial closed/open state (DMBUILDER6 dm_tile_door). */
+                int closed = (level->source_tiles[door_y][door_x] & 4u) != 0u;
+                int expected_state = closed ? THERON_DOOR_STATE_CLOSED :
+                                              THERON_DOOR_STATE_OPEN;
+                int move;
+                if (!closed) ++open_doors;
+                valid = door->state == expected_state;
+                move = theron_v1_move_party_original_command(
+                    attempt, THERON_ORIGINAL_COMMAND_MOVE_FORWARD);
+                valid = valid && move == (closed ? THERON_MOVE_BLOCKED :
+                                                    THERON_MOVE_OK) &&
+                    attempt->party.leader_x == (closed ? approach_x : door_x) &&
+                    attempt->party.leader_y == (closed ? approach_y : door_y) &&
+                    theron_v1_door_open(attempt, door_x, door_y) ==
+                        (closed ? -1 : 0) &&
+                    theron_v1_click_route(attempt, door_x, door_y,
+                                          THERON_CMD_USE) == (closed ? -1 : 0) &&
+                    attempt->objects[i].state == expected_state;
+            }
             if (valid) {
-                ++rejected_interactions;
-                ++dungeon_rejected_interactions[dungeon_id - 1];
+                ++verified_doors;
+                ++dungeon_verified_doors[dungeon_id - 1];
             }
         }
     }
@@ -417,22 +485,24 @@ static void test_authentic_door_boundaries(
               invalid_source_doors + doors_without_floor_approach +
                   doors_overlapped_by_active_creature + doors_with_approach,
               door_records);
-    CHECK_INT("each approached authentic door blocks movement and rejects unbound interaction",
-              rejected_interactions, doors_with_approach);
-    printf("  authentic doors: records=%d invalid=%d no-floor-approach=%d active-creature-overlap=%d approached=%d fail-closed=%d\n",
+    CHECK_INT("each approached authentic door follows its source open/closed state",
+              verified_doors, doors_with_approach);
+    CHECK_INT("authentic approached doors with the source open bit", open_doors, 4);
+    printf("  authentic doors: records=%d invalid=%d no-floor-approach=%d active-creature-overlap=%d approached=%d open=%d verified=%d\n",
            door_records, invalid_source_doors, doors_without_floor_approach,
            doors_overlapped_by_active_creature, doors_with_approach,
-           rejected_interactions);
+           open_doors, verified_doors);
     for (int dungeon = 0; dungeon < THERON_DUNGEON_COUNT; ++dungeon) {
-        printf("  dungeon %d authentic doors: records=%d approached=%d fail-closed=%d\n",
+        printf("  dungeon %d authentic doors: records=%d approached=%d verified=%d\n",
                dungeon + 1, dungeon_door_records[dungeon],
                dungeon_doors_with_approach[dungeon],
-               dungeon_rejected_interactions[dungeon]);
-        CHECK_INT("each dungeon's approached authentic doors fail closed",
-                  dungeon_rejected_interactions[dungeon],
+               dungeon_verified_doors[dungeon]);
+        CHECK_INT("each dungeon's approached doors match source state",
+                  dungeon_verified_doors[dungeon],
                   dungeon_doors_with_approach[dungeon]);
     }
     free(world);
+    free(attempt);
 }
 
 /* ── World setup ───────────────────────────────────────────────────── */
@@ -765,6 +835,9 @@ static void test_real_full_dungeon_and_stairs(
     int stairs_overlapped_by_active_creature = 0;
     int approaches_overlapped_by_active_creature = 0;
     int blocked_stair_cells = 0;
+    int supported_stair_cells = 0;
+    int verified_stair_cells = 0;
+    Theron_V1_World *attempt = NULL;
     int loaded_dungeons = 0;
     int expected_stair_cells = 0;
     int expected_tested_stair_cells = 0;
@@ -784,6 +857,12 @@ static void test_real_full_dungeon_and_stairs(
         g_fail++;
         return;
     }
+    attempt = (Theron_V1_World *)malloc(sizeof(*attempt));
+    if (!attempt) {
+        CHECK_INT("allocate authentic stair attempt world", 0, 1);
+        free(world);
+        return;
+    }
     if (theron_v1_track02_raw_user_data_size(
             size, md5, &sector_count, &user_data_size) !=
             THERON_TRACK02_SIGNAL_OK || sector_count == 0u ||
@@ -794,6 +873,7 @@ static void test_real_full_dungeon_and_stairs(
         printf("  [FAIL] normalize authentic raw sectors\n");
         g_fail++;
         free(user_data);
+        free(attempt);
         free(world);
         return;
     }
@@ -850,16 +930,35 @@ static void test_real_full_dungeon_and_stairs(
                     world->party.leader_x = approach_x;
                     world->party.leader_y = approach_y;
                     world->party.leader_dir = direction;
-                    before = stair_movement_snapshot(world);
-                    query = theron_v1_get_move_result(world, direction);
-                    if (query == THERON_MOVE_BLOCKED &&
-                        stair_movement_state_matches(world, &before) &&
-                        theron_v1_move_party_original_command(
-                            world,
-                            THERON_ORIGINAL_COMMAND_MOVE_FORWARD) ==
-                            THERON_MOVE_BLOCKED &&
-                        stair_movement_state_matches(world, &before)) {
+                    memcpy(attempt, world, sizeof(*attempt));
+                    before = stair_movement_snapshot(attempt);
+                    query = theron_v1_get_move_result(attempt, direction);
+                    if (query == THERON_MOVE_BLOCKED) {
                         ++blocked_stair_cells;
+                        if (stair_has_unresolved_source_content(
+                                attempt, level_index, x, y, direction) &&
+                            stair_movement_state_matches(attempt, &before) &&
+                            theron_v1_move_party_original_command(
+                                attempt, THERON_ORIGINAL_COMMAND_MOVE_FORWARD) ==
+                                THERON_MOVE_BLOCKED &&
+                            stair_movement_state_matches(attempt, &before))
+                            ++verified_stair_cells;
+                    } else if (query == THERON_MOVE_STAIRS) {
+                        Theron_V1_SourceStairExit exit;
+                        ++supported_stair_cells;
+                        if (theron_v1_source_stair_exit(attempt, dungeon_id,
+                                level_index, (uint8_t)x, (uint8_t)y,
+                                (uint8_t)direction, &exit) &&
+                            stair_movement_state_matches(attempt, &before) &&
+                            theron_v1_move_party_original_command(
+                                attempt, THERON_ORIGINAL_COMMAND_MOVE_FORWARD) ==
+                                THERON_MOVE_STAIRS &&
+                            attempt->current_level == exit.position.level &&
+                            attempt->party.leader_x == exit.position.x &&
+                            attempt->party.leader_y == exit.position.y &&
+                            attempt->party.leader_dir == exit.facing &&
+                            attempt->world_tick == before.world_tick + 1u)
+                            ++verified_stair_cells;
                     }
                     ++tested_stair_cells;
                 }
@@ -872,21 +971,29 @@ static void test_real_full_dungeon_and_stairs(
     printf("active-creature overlap stair/approach=%d/%d, ",
            stairs_overlapped_by_active_creature,
            approaches_overlapped_by_active_creature);
-    printf("query/move fail-closed and transactional=%d\n",
-           blocked_stair_cells);
+    printf("source-supported=%d blocked=%d verified=%d\n",
+           supported_stair_cells, blocked_stair_cells, verified_stair_cells);
     CHECK_INT("all seven authentic campaign dungeons load for stair checks",
               loaded_dungeons, THERON_DUNGEON_COUNT);
     CHECK_INT("regional authentic stair census matches the locked source",
               authentic_stair_cells, expected_stair_cells);
     CHECK_INT("regional approachable-stair coverage matches the locked source",
               tested_stair_cells, expected_tested_stair_cells);
-    CHECK_INT("every approachable authentic stair fails closed atomically",
-              tested_stair_cells, blocked_stair_cells);
+    CHECK_INT("all approachable stairs are classified",
+              supported_stair_cells + blocked_stair_cells, tested_stair_cells);
+    CHECK_INT("supported stairs reach the source exit and blocked stairs roll back",
+              verified_stair_cells, tested_stair_cells);
+    CHECK_INT("authentic source-supported stair exits are exercised",
+              supported_stair_cells > 0 && blocked_stair_cells > 0, 1);
+    CHECK_INT("regional source-supported stair exit census",
+              supported_stair_cells,
+              variant == THERON_TRACK02_VARIANT_US_BIN ? 13 : 15);
     CHECK_INT("no authentic stair target is obscured by active combat",
               stairs_overlapped_by_active_creature, 0);
     CHECK_INT("no authentic stair approach is obscured by active combat",
               approaches_overlapped_by_active_creature, 0);
     free(user_data);
+    free(attempt);
     free(world);
 }
 
@@ -1099,170 +1206,157 @@ static void test_real_campaign_movement(
     free(user_data);
 }
 
-/* Run the production teleporter resolver over the coordinate-linked records
- * loaded from every authentic dungeon. Valid chains must publish a bounded
- * destination; closed, incomplete, or cyclic routes must leave party and
- * transition state untouched. */
+/* Independently follow the source coordinate records. The resolver is
+ * transactional and only admits a root whose scope includes the party.
+ * An excluded or closed destination pad ends the chain at that square. */
+typedef enum {
+    PROBE_PAD_INVALID, PROBE_PAD_CLOSED, PROBE_PAD_EXCLUDED,
+    PROBE_PAD_WALL, PROBE_PAD_CYCLE, PROBE_PAD_DESTINATION
+} ProbePadRoute;
+
+static ProbePadRoute probe_pad_route(
+    const Theron_V1_World *world, const Theron_V1_Object *root,
+    int *out_level, int *out_x, int *out_y, int *out_facing) {
+    const Theron_V1_Object *pad = root;
+    const Theron_V1_Object *visited[THERON_TELEPORTER_CHAIN_MAX];
+    int facing = world->party.leader_dir & 3;
+    int dungeon = world->current_dungeon;
+    if (!root->state) return PROBE_PAD_CLOSED;
+    if (!(root->flags & (2u << THERON_OBJ_F_SOURCE_TELEPORTER_SCOPE_SHIFT)))
+        return PROBE_PAD_EXCLUDED;
+    for (unsigned int n = 0; n < THERON_TELEPORTER_CHAIN_MAX; ++n) {
+        int level, x, y;
+        const Theron_V1_Level *map;
+        const Theron_V1_Object *next = NULL;
+        for (unsigned int j = 0; j < n; ++j)
+            if (visited[j] == pad) return PROBE_PAD_CYCLE;
+        visited[n] = pad;
+        facing = (pad->flags & (1u << 8)) ? (pad->quantity & 3) :
+                 ((facing + pad->quantity) & 3);
+        level = (pad->linked_id >> 10) & 0x3f;
+        x = pad->linked_id & 0x1f;
+        y = (pad->linked_id >> 5) & 0x1f;
+        if (level >= THERON_MAX_LEVELS_PER_DUNGEON ||
+            !world->level_loaded[dungeon - 1][level]) return PROBE_PAD_INVALID;
+        map = &world->levels[dungeon - 1][level];
+        if (x >= map->width || y >= map->height) return PROBE_PAD_INVALID;
+        if (map->squares[y][x] == THERON_SQUARE_WALL) return PROBE_PAD_WALL;
+        if (map->squares[y][x] == THERON_SQUARE_TELEPORTER) {
+            for (int j = 0; j < world->object_count; ++j) {
+                const Theron_V1_Object *o = &world->objects[j];
+                if (o->dungeon_id == dungeon && o->level == level &&
+                    o->x == x && o->y == y &&
+                    o->type == THERON_OBJTYPE_TELEPORTER) {
+                    next = o;
+                    break;
+                }
+            }
+            if (!next || !(next->flags & THERON_OBJ_F_TRACK02_COORD_LINK))
+                return PROBE_PAD_INVALID;
+            if (next != pad && next->state &&
+                (next->flags & (2u << THERON_OBJ_F_SOURCE_TELEPORTER_SCOPE_SHIFT))) {
+                pad = next;
+                continue;
+            }
+        }
+        *out_level = level;
+        *out_x = x;
+        *out_y = y;
+        *out_facing = facing;
+        return PROBE_PAD_DESTINATION;
+    }
+    return PROBE_PAD_CYCLE;
+}
+
 static void test_real_campaign_teleporters(
     const uint8_t *data, size_t size, const char *md5,
     Theron_Track02Variant variant) {
     uint8_t *user_data = NULL;
-    size_t sector_count = 0u, user_data_size = 0u, copied_size = 0u;
+    size_t sectors = 0u, ud_size = 0u, copied = 0u;
     Theron_V1_World *world = NULL;
-    int source_teleporters = 0;
-    int resolved = 0;
-    int blocked = 0;
-    int disabled = 0;
-    int enabled = 0;
-    int enabled_blocked = 0;
-    int blocked_bad_level = 0;
-    int blocked_bad_coordinate = 0;
-    int blocked_wall_target = 0;
-    int blocked_missing_endpoint = 0;
-    int blocked_active_chain = 0;
-    int blocked_other = 0;
-
+    int counts[6] = {0};
+    int verified = 0, total = 0;
     printf("[test:real_campaign_teleporter_resolution]\n");
-    if (theron_v1_track02_raw_user_data_size(
-            size, md5, &sector_count, &user_data_size) !=
-            THERON_TRACK02_SIGNAL_OK || sector_count == 0u ||
-        !(user_data = (uint8_t *)malloc(user_data_size)) ||
-        theron_v1_track02_copy_raw_user_data(
-            data, size, md5, user_data, user_data_size, &copied_size) !=
-            THERON_TRACK02_SIGNAL_OK || copied_size != user_data_size) {
-        printf("  [FAIL] normalize authentic teleporter sectors\n");
-        g_fail++;
+    if (theron_v1_track02_raw_user_data_size(size, md5, &sectors, &ud_size) !=
+            THERON_TRACK02_SIGNAL_OK || !sectors ||
+        !(user_data = malloc(ud_size)) ||
+        theron_v1_track02_copy_raw_user_data(data, size, md5, user_data,
+            ud_size, &copied) != THERON_TRACK02_SIGNAL_OK || copied != ud_size ||
+        !(world = calloc(1u, sizeof(*world)))) {
+        CHECK_INT("load authentic teleporter data", 0, 1);
         free(user_data);
         return;
     }
-    world = (Theron_V1_World *)calloc(1u, sizeof(*world));
-    if (!world) {
-        printf("  [FAIL] allocate authentic teleporter world\n");
-        g_fail++;
-        free(user_data);
-        return;
-    }
-
-    for (int dungeon_id = 1; dungeon_id <= THERON_DUNGEON_COUNT;
-         ++dungeon_id) {
-        Theron_DungeonLoadResult result;
+    for (int dungeon = 1; dungeon <= THERON_DUNGEON_COUNT; ++dungeon) {
+        Theron_DungeonLoadResult loaded;
         theron_v1_world_init(world);
-        world->current_dungeon = dungeon_id;
-        if (theron_v1_track02_load_full_dungeon_for_variant(
-                world, dungeon_id, user_data, user_data_size,
-                variant, &result) != 0 || result.levels_loaded <= 0) {
-            printf("  [FAIL] load authentic dungeon %d teleporters\n",
-                   dungeon_id);
-            g_fail++;
+        world->current_dungeon = dungeon;
+        if (theron_v1_track02_load_full_dungeon_for_variant(world, dungeon,
+                user_data, ud_size, variant, &loaded) != 0) {
+            CHECK_INT("load authentic teleporter dungeon", 0, 1);
             continue;
         }
         for (int i = 0; i < world->object_count; ++i) {
-            Theron_V1_Object *source = &world->objects[i];
-            int before_x, before_y, before_level, status;
-            if (source->dungeon_id != dungeon_id ||
-                source->type != THERON_OBJTYPE_TELEPORTER ||
-                !(source->flags & THERON_OBJ_F_TRACK02_COORD_LINK))
-                continue;
-            source_teleporters++;
-            if (source->state == 0u) disabled++;
-            else enabled++;
-            world->current_level = source->level;
-            before_x = world->party.leader_x;
-            before_y = world->party.leader_y;
-            before_level = world->current_level;
+            const Theron_V1_Object *pad = &world->objects[i];
+            int level = -1, x = -1, y = -1, facing = -1;
+            int old_x, old_y, old_dir, status;
+            Theron_StairMovementSnapshot before;
+            ProbePadRoute expected;
+            if (pad->dungeon_id != dungeon ||
+                pad->type != THERON_OBJTYPE_TELEPORTER ||
+                !(pad->flags & THERON_OBJ_F_TRACK02_COORD_LINK)) continue;
+            ++total;
+            world->current_level = pad->level;
+            world->party.leader_x = pad->x;
+            world->party.leader_y = pad->y;
+            world->party.leader_dir = i & 3;
             world->transition_pending = 0;
             world->transition_type = 0;
             world->transition_target_level = -1;
-            status = theron_v1_teleporter_resolve(
-                world, source->x, source->y);
-            if (status == 0 && world->transition_pending &&
-                world->transition_type == THERON_TRANSITION_TELEPORTER &&
-                world->transition_target_level >= 0 &&
-                world->transition_target_level < THERON_MAX_LEVELS_PER_DUNGEON &&
-                world->level_loaded[dungeon_id - 1]
-                                   [world->transition_target_level] &&
-                world->party.leader_x == world->transition_spawn_x &&
-                world->party.leader_y == world->transition_spawn_y) {
-                resolved++;
-            } else if (status < 0 && !world->transition_pending &&
-                       world->transition_type == 0 &&
-                       world->transition_target_level == -1 &&
-                       world->party.leader_x == before_x &&
-                       world->party.leader_y == before_y &&
-                       world->current_level == before_level) {
-                blocked++;
-                if (source->state != 0u) {
-                    int target_level = (source->linked_id >> 10) & 0x3f;
-                    int target_x = source->linked_id & 0x1f;
-                    int target_y = (source->linked_id >> 5) & 0x1f;
-                    const Theron_V1_Level *target_level_data = NULL;
-                    const Theron_V1_Object *target = NULL;
-                    enabled_blocked++;
-                    if (target_level < 0 ||
-                        target_level >= THERON_MAX_LEVELS_PER_DUNGEON ||
-                        !world->level_loaded[dungeon_id - 1][target_level]) {
-                        blocked_bad_level++;
-                    } else {
-                        target_level_data =
-                            &world->levels[dungeon_id - 1][target_level];
-                        if (target_x < 0 || target_x >= target_level_data->width ||
-                            target_y < 0 || target_y >= target_level_data->height) {
-                            blocked_bad_coordinate++;
-                        } else if (target_level_data->squares[target_y][target_x] ==
-                                   THERON_SQUARE_WALL) {
-                            blocked_wall_target++;
-                        } else if (target_level_data->squares[target_y][target_x] ==
-                                   THERON_SQUARE_TELEPORTER) {
-                            for (int j = 0; j < world->object_count; ++j) {
-                                const Theron_V1_Object *candidate =
-                                    &world->objects[j];
-                                if (candidate->type == THERON_OBJTYPE_TELEPORTER &&
-                                    candidate->dungeon_id == dungeon_id &&
-                                    candidate->level == target_level &&
-                                    candidate->x == target_x &&
-                                    candidate->y == target_y) {
-                                    target = candidate;
-                                    break;
-                                }
-                            }
-                            if (!target || !(target->flags &
-                                    THERON_OBJ_F_TRACK02_COORD_LINK)) {
-                                blocked_missing_endpoint++;
-                            } else if (target->state != 0u) {
-                                blocked_active_chain++;
-                            } else {
-                                blocked_other++;
-                            }
-                        } else {
-                            blocked_other++;
-                        }
-                    }
-                }
-            } else {
-                printf("  [FAIL] dungeon %d teleporter at %d,%d violated commit/rollback boundary (status=%d)\n",
-                       dungeon_id, source->x, source->y, status);
-                g_fail++;
+            old_x = world->party.leader_x;
+            old_y = world->party.leader_y;
+            old_dir = world->party.leader_dir;
+            before = stair_movement_snapshot(world);
+            expected = probe_pad_route(world, pad, &level, &x, &y, &facing);
+            ++counts[expected];
+            status = theron_v1_teleporter_resolve(world, pad->x, pad->y);
+            if (expected == PROBE_PAD_DESTINATION) {
+                if (status == 0 && world->transition_pending &&
+                    world->transition_type == THERON_TRANSITION_TELEPORTER &&
+                    world->transition_target_level == level &&
+                    world->transition_spawn_x == x && world->transition_spawn_y == y &&
+                    world->party.leader_x == x && world->party.leader_y == y &&
+                    world->party.leader_dir == facing &&
+                    world->current_level == before.current_level)
+                    ++verified;
+            } else if (status < 0 && world->party.leader_x == old_x &&
+                       world->party.leader_y == old_y &&
+                       world->party.leader_dir == old_dir &&
+                       stair_movement_state_matches(world, &before)) {
+                ++verified;
             }
         }
     }
-    CHECK_INT("authentic campaign has coordinate-linked teleporters",
-              source_teleporters, 335);
-    CHECK_INT("authentic campaign disabled teleporter count",
-              disabled, 165);
-    CHECK_INT("authentic campaign enabled teleporter count", enabled, 170);
-    CHECK_INT("authentic campaign resolver commits", resolved, 72);
-    CHECK_INT("authentic campaign resolver fails closed", enabled_blocked, 98);
-    CHECK_INT("authentic open links targeting walls remain blocked",
-              blocked_wall_target, 89);
-    CHECK_INT("authentic active-link chains remain blocked",
-              blocked_active_chain, 9);
-    CHECK_INT("every authentic teleporter commits or rolls back",
-              resolved + blocked, source_teleporters);
-    printf("  teleporter records=%d disabled=%d enabled=%d resolved=%d fail-closed=%d enabled-fail-closed=%d [bad-level=%d bad-coordinate=%d wall=%d missing-endpoint=%d active-chain=%d other=%d]\n",
-           source_teleporters, disabled, enabled, resolved, blocked,
-           enabled_blocked, blocked_bad_level, blocked_bad_coordinate,
-           blocked_wall_target, blocked_missing_endpoint,
-           blocked_active_chain, blocked_other);
+    CHECK_INT("authentic coordinate-linked teleporter records", total, 335);
+    CHECK_INT("every source-scoped teleporter commits or rolls back as decoded",
+              verified, total);
+    CHECK_INT("authentic disabled pads", counts[PROBE_PAD_CLOSED], 165);
+    CHECK_INT("authentic enabled pads", total - counts[PROBE_PAD_CLOSED], 170);
+    CHECK_INT("source-scoped pads excluding the party",
+              counts[PROBE_PAD_EXCLUDED], 105);
+    CHECK_INT("source-scoped routes ending at walls", counts[PROBE_PAD_WALL], 33);
+    CHECK_INT("source-scoped routes reaching a destination",
+              counts[PROBE_PAD_DESTINATION], 32);
+    CHECK_INT("authentic source routes have no cycles or invalid endpoints",
+              counts[PROBE_PAD_CYCLE] + counts[PROBE_PAD_INVALID], 0);
+    CHECK_INT("source-scoped routes include destinations and blocked paths",
+              counts[PROBE_PAD_DESTINATION] > 0 &&
+              counts[PROBE_PAD_EXCLUDED] > 0 && counts[PROBE_PAD_WALL] > 0, 1);
+    printf("  teleporter records=%d closed=%d excluded=%d wall=%d "
+           "cycle=%d invalid=%d destination=%d verified=%d\n",
+           total, counts[PROBE_PAD_CLOSED], counts[PROBE_PAD_EXCLUDED],
+           counts[PROBE_PAD_WALL], counts[PROBE_PAD_CYCLE],
+           counts[PROBE_PAD_INVALID], counts[PROBE_PAD_DESTINATION], verified);
     free(world);
     free(user_data);
 }

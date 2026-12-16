@@ -2186,9 +2186,13 @@ int main(void) {
               "JP L3114 tier-5 callees stay out of the US-proven scope");
         check(theron_v1_track02_verify_stage2_45xx_tier2_callees(
                   data, data_size, THERON_TRACK02_MD5_JP_BIN,
-                  &tier2_45xx) == THERON_TRACK02_SIGNAL_NOT_FOUND &&
-                  !tier2_45xx.valid,
-              "JP $45xx tier-2 windows stay out of the US-proven scope");
+                  &tier2_45xx) == THERON_TRACK02_SIGNAL_OK &&
+                  tier2_45xx.valid &&
+                  tier2_45xx.variant == THERON_TRACK02_VARIANT_JP_BIN &&
+                  tier2_45xx.l43a1_proven && tier2_45xx.l42bf_proven &&
+                  tier2_45xx.gap45a6_proven && tier2_45xx.l424b_call_sites_proven &&
+                  tier2_45xx.adjacency_proven,
+              "JP $45xx tier-2 windows are independently byte-bound");
         put_user(data, 1155u, 0xcdu, 0x00u);
         check(theron_v1_track02_find_ipl_loader(data, data_size,
                                                  THERON_TRACK02_MD5_JP_BIN,

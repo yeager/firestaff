@@ -25,6 +25,17 @@ static int write_file(const char *path, const void *contents, size_t length) {
     return 1;
 }
 
+/* Minimal PCM container for parser tests. It carries no game audio. */
+static int write_pcm_wave(const char *path) {
+    static const unsigned char wave[48] = {
+        'R','I','F','F', 40,0,0,0, 'W','A','V','E',
+        'f','m','t',' ', 16,0,0,0, 1,0, 2,0,
+        0x44,0xac,0,0, 0x10,0xb1,2,0, 4,0, 16,0,
+        'd','a','t','a', 4,0,0,0, 0,0,0,0
+    };
+    return write_file(path, wave, sizeof(wave));
+}
+
 static int file_exists(const char *path) {
     FILE *file = fopen(path, "rb");
     if (file) fclose(file);
@@ -70,7 +81,7 @@ static int run_synthetic_tests(void) {
             if (i == 2u) continue;
             snprintf(track_path, sizeof(track_path), "%s/track%02zu.wav",
                      directory, i);
-            if (!write_file(track_path, "wav", 3u)) failed = 1;
+            if (!write_pcm_wave(track_path)) failed = 1;
         }
         if (!failed) {
             snprintf(track_path, sizeof(track_path), "%s/track02.iso", directory);
@@ -177,7 +188,7 @@ static int run_synthetic_tests(void) {
             }
         }
         snprintf(track_path, sizeof(track_path), "%s/track01.wav", directory);
-        if (!failed && !write_file(track_path, "wav", 3u)) failed = 1;
+        if (!failed && !write_pcm_wave(track_path)) failed = 1;
         snprintf(track_path, sizeof(track_path), "%s/track02.iso", directory);
         if (!failed && !write_file(track_path, "iso", 3u)) failed = 1;
         /* Ensure Track 03 from the complete test is gone so it is missing. */

@@ -625,9 +625,8 @@ static void check_source_evidence(InvTally* t) {
           evidence && strstr(evidence, "THQUEST.ASM") != NULL);
     CHECK(t, "mechanics evidence cites the phase-2 data-format record",
           evidence && strstr(evidence, "phase2_data_formats") != NULL);
-    CHECK(t, "mechanics evidence cites the unresolved C240 code window",
-          evidence && (strstr(evidence, "C240") != NULL ||
-                       strstr(evidence, "c240") != NULL));
+    CHECK(t, "mechanics evidence cites the coordinate teleporter source",
+          evidence && strstr(evidence, "C23B-C2D5") != NULL);
 }
 
 /* ── Main ──────────────────────────────────────────────────────── */

@@ -245,7 +245,7 @@ static void check_source_evidence(void) {
     CHECK("mechanics evidence string present", evidence && strlen(evidence) > 40);
     CHECK("mechanics evidence cites THQUEST", evidence && strstr(evidence, "THQUEST.ASM"));
     CHECK("mechanics evidence cites Track 02 movement source lock",
-          evidence && strstr(evidence, "theron-runtime-spawn-capture.md"));
+          evidence && strstr(evidence, "theron-jp-coordinate-teleporter-scope-20261216.md"));
 }
 
 int main(void) {

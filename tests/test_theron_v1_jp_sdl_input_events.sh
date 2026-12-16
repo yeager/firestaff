@@ -145,7 +145,9 @@ expected_poses = {
     "keypad-left": (1, 1, 3),
     "keypad-right": (1, 1, 1),
     "side-steps": (1, 1, 0),
-    "movement": (2, 3, 3),
+    # Turn west from the authenticated north-facing start, then enter the
+    # coordinate pad. Its relative rotation changes west to east.
+    "movement": (2, 3, 1),
     "item-transaction": (3, 0, 1),
 }
 for label, expected in expected_poses.items():

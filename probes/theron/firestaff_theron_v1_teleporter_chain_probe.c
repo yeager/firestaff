@@ -292,7 +292,8 @@ int main(void)
             .x = 1, .y = 1, .level = 0, .dungeon_id = 1,
             .linked_id = (1 << 10) | (3 << 5) | 4,
             .state = 1,
-            .flags = THERON_OBJ_F_TRACK02_COORD_LINK
+            .flags = THERON_OBJ_F_TRACK02_COORD_LINK |
+                     (2u << THERON_OBJ_F_SOURCE_TELEPORTER_SCOPE_SHIFT)
         };
         world.objects[1] = (Theron_V1_Object){
             .id = 2, .type = THERON_OBJTYPE_CHEST,

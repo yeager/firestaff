@@ -11,6 +11,16 @@ data_root=${FIRESTAFF_THERON_RAW_BIN_ROOT:-"$HOME/.firestaff/data/theron"}
 track02="$data_root/TQUS02.bin"
 expected_md5=f23601102138f87c33025877767ebf76
 
+# Track 02 alone boots the native runtime. Track 19 tables are bound only
+# when the matching, separately authenticated companion is present.
+track19_ready=0
+track19_variant=0
+if [[ -f "$data_root/TQUS19.iso" ||
+      -f "$data_root/Dungeon Master - Theron's Quest (USA) (Track 19).bin" ]]; then
+    track19_ready=1
+    track19_variant=2
+fi
+
 if [[ ! -x "$app" ]]; then
     printf 'FAIL: Firestaff executable is unavailable: %s\n' "$app" >&2
     exit 1
@@ -59,9 +69,9 @@ if ! grep -Fq 'FIRESTAFF BOOT PROBE READY: gameId=theron' "$output" ||
    ! grep -Fq 'theronSpawnSourceVariant=2' "$output" ||
    ! grep -Fq 'theronTrack02ItemNameBanks=7' "$output" ||
    ! grep -Fq 'theronTrack02ItemNameVariant=2' "$output" ||
-   ! grep -Fq 'theronTrack19NameBankReady=1' "$output" ||
-   ! grep -Fq 'theronTrack19NameVariant=2' "$output" ||
-   ! grep -Fq 'theronTrack19ItemMappingProven=1' "$output" ||
+   ! grep -Fq "theronTrack19NameBankReady=$track19_ready" "$output" ||
+   ! grep -Fq "theronTrack19NameVariant=$track19_variant" "$output" ||
+   ! grep -Fq "theronTrack19ItemMappingProven=$track19_ready" "$output" ||
    grep -Eiq 'System Card|PCE Fast|Mednafen' "$output" ||
    grep -Fq 'deterministic fallback assets' "$output"; then
     cat "$output" >&2

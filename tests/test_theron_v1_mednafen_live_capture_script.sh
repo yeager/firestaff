@@ -286,7 +286,7 @@ if ! grep -Fq 'wait_for_host_key_scancode_presses' "$script" ||
     printf '%s\n' 'FAIL: live capture must require an observed SDL key-down for every requested host key' >&2
     exit 1
 fi
-host_key_gate_dir=$(mktemp -d "$repo/build/theron-host-key-gate.XXXXXX")
+host_key_gate_dir=$(mktemp -d "${FIRESTAFF_TEST_BUILD_DIR:-$repo}/.theron-host-key-gate.XXXXXX")
 trap 'rm -rf -- "$host_key_gate_dir"' EXIT
 cat >"$host_key_gate_dir/input.trace" <<'THERON_HOST_KEY_TRACE'
 host_key_event type=up scancode=91 repeat=0

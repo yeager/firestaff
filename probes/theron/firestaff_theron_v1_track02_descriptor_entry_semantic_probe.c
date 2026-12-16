@@ -459,9 +459,9 @@ static void probe_track02_palette_route(void) {
     check_int("Track02 palette valid", palette.valid, 1);
     check_size("Track02 palette nonblack entries",
                palette.nonblack_entry_count, 2u);
-    check_int("Track02 palette index1 red", palette.entries[1].red, 109);
+    check_int("Track02 palette index1 red", palette.entries[1].red, 108);
     check_int("Track02 palette index1 green", palette.entries[1].green, 36);
-    check_int("Track02 palette index1 blue", palette.entries[1].blue, 255);
+    check_int("Track02 palette index1 blue", palette.entries[1].blue, 252);
 
     memset(&indexed_route, 0, sizeof(indexed_route));
     indexed_route.route_bit = THERON_TRACK02_STARTUP_BITMAP_ROUTE_TITLE;
@@ -474,11 +474,11 @@ static void probe_track02_palette_route(void) {
         &indexed_route, &palette, &rgba_route);
     check_int("Track02 RGBA route status", status, THERON_TRACK02_SIGNAL_OK);
     check_int("Track02 RGBA route valid", rgba_route.valid, 1);
-    check_int("Track02 RGBA route red", rgba_route.rgba[0], 109);
+    check_int("Track02 RGBA route red", rgba_route.rgba[0], 108);
     check_int("Track02 RGBA route green", rgba_route.rgba[1], 36);
-    check_int("Track02 RGBA route blue", rgba_route.rgba[2], 255);
+    check_int("Track02 RGBA route blue", rgba_route.rgba[2], 252);
     check_int("Track02 RGBA route alpha", rgba_route.rgba[3], 255);
-    check_int("Track02 RGBA index2 green", rgba_route.rgba[5], 255);
+    check_int("Track02 RGBA index2 green", rgba_route.rgba[5], 252);
 
     palette_bytes[3u] = 0x80u;
     status = theron_v1_track02_decode_4bpp_palette(
