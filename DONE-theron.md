@@ -1,3 +1,13 @@
+## 2026-12-16 — connect outline lists and fix exit handoff
+
+The native VDC bridge now accepts the observed nonflat inline contour lists.
+The source test exercises the authentic JP lists through the bridge.
+Flat records remain unsupported. The runtime exit handoff now advances
+campaign progression once and publishes stage selection. The boot input
+regression covers the exit directions. All three focused tests passed on TRV2.
+The original completion trigger remains unproven.
+See [outline lists](docs/THERON_V1_OUTLINE_LIST.md).
+
 ## 2026-12-16 — verify scene continuation and stair coordinates
 
 The scene tail now models the $DADE branch through the $DB02 call

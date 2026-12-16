@@ -474,6 +474,15 @@ static int test_exit_dungeon(void)
     ASSERT(receipt.exited == 1, "exited flag should be set");
     ASSERT(receipt.exit_receipt.result == THERON_STARTUP_OK,
            "exit receipt result should be OK");
+    ASSERT(receipt.exit_receipt.state_receipt_valid &&
+           receipt.exit_receipt.state_receipt.flow.phase ==
+               THERON_STARTUP_PHASE_STAGE_SELECT &&
+           receipt.exit_receipt.state_receipt.flow.selected_dungeon ==
+               THERON_DUNGEON_2_DRATOR &&
+           world.current_dungeon == THERON_DUNGEON_2_DRATOR &&
+           world.progression.current_dungeon == THERON_DUNGEON_2_DRATOR &&
+           !world.level_loaded[0][0] && !world.dungeon_complete,
+           "exit must advance once and publish the stage-select handoff");
     ASSERT(receipt.exit_receipt.host_receipt.input_result ==
                THERON_STARTUP_INPUT_RESULT_REDRAW,
            "exit receipt host input result should be REDRAW");
@@ -488,13 +497,16 @@ static int test_exit_dungeon(void)
 static int test_lateral_exit_dungeon(void)
 {
     static const int inputs[] = {
-        M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_RIGHT
+        M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_RIGHT,
+        M12_MENU_INPUT_DOWN
     };
-    static const int directions[] = { THERON_DIR_EAST, THERON_DIR_WEST };
+    static const int directions[] = {
+        THERON_DIR_EAST, THERON_DIR_WEST, THERON_DIR_SOUTH
+    };
     Theron_V1_World world;
     Theron_V1_BootRuntimeInputReceipt receipt;
 
-    TEST("Both lateral moves hand off when entering an exit");
+    TEST("Lateral and backward moves hand off on exit");
     for (unsigned int i = 0; i < sizeof(inputs) / sizeof(inputs[0]); ++i) {
         setup_room_with_exit(&world);
         world.party.leader_dir = directions[i];
@@ -506,7 +518,10 @@ static int test_lateral_exit_dungeon(void)
                "lateral exit should hand off to stage select");
         ASSERT(receipt.exited && !receipt.moved,
                "exit should be reported without a normal move");
-        ASSERT(receipt.exit_receipt.result == THERON_STARTUP_OK &&
+        ASSERT(receipt.exit_receipt.state_receipt_valid &&
+                   receipt.exit_receipt.state_receipt.flow.phase ==
+                       THERON_STARTUP_PHASE_STAGE_SELECT &&
+                   receipt.exit_receipt.result == THERON_STARTUP_OK &&
                    receipt.exit_receipt.host_receipt.input_result ==
                        THERON_STARTUP_INPUT_RESULT_REDRAW,
                "lateral exit should carry the startup handoff receipt");
