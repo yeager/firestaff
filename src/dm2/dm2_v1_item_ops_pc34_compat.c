@@ -752,11 +752,12 @@ int dm2_v1_new_game_apply_source_item_bonuses(
     return 1;
 }
 
-int dm2_v1_process_source_item_bonus_for_timer(
+static int dm2_v1_process_source_item_bonus_for_timer_impl(
     DM2_V1_Hero *hero, int16_t hero_index, uint16_t item_ref, int16_t slot,
     int16_t mode, const DM2_V1_RecordPoolSet *pools,
     const DM2_V1_AssetLoader *loader,
-    DM2_V1_ProcessItemBonusReceipt *out_receipt)
+    DM2_V1_ProcessItemBonusReceipt *out_receipt,
+    int allow_deferred_light_recalc)
 {
     DM2_V1_SksaveItemBonusContext context;
     DM2_V1_ProcessItemBonusCallbacks callbacks;
@@ -794,7 +795,7 @@ int dm2_v1_process_source_item_bonus_for_timer(
     input.mode = mode;
     dm2_v1_PROCESS_ITEM_BONUS(&input, &callbacks, &bonus);
     if (context.invalid || !bonus.valid || bonus.blocked ||
-        bonus.light_bonus_dirty) {
+        (bonus.light_bonus_dirty && !allow_deferred_light_recalc)) {
         if (out_receipt) *out_receipt = bonus;
         return 0;
     }
@@ -858,6 +859,28 @@ int dm2_v1_process_source_item_bonus_for_timer(
     }
     if (out_receipt) *out_receipt = bonus;
     return 1;
+}
+
+int dm2_v1_process_source_item_bonus_for_timer(
+    DM2_V1_Hero *hero, int16_t hero_index, uint16_t item_ref, int16_t slot,
+    int16_t mode, const DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader,
+    DM2_V1_ProcessItemBonusReceipt *out_receipt)
+{
+    return dm2_v1_process_source_item_bonus_for_timer_impl(
+        hero, hero_index, item_ref, slot, mode, pools, loader, out_receipt, 0);
+}
+
+int dm2_v1_process_source_item_bonus_for_timer_deferred_light(
+    DM2_V1_Hero *hero, int16_t hero_index, uint16_t item_ref, int16_t slot,
+    int16_t mode, const DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader,
+    DM2_V1_ProcessItemBonusReceipt *out_receipt)
+{
+    /* Inventory clicks apply the same source stat deltas but defer the global
+     * light walk until the complete ownership swap has committed in memory. */
+    return dm2_v1_process_source_item_bonus_for_timer_impl(
+        hero, hero_index, item_ref, slot, mode, pools, loader, out_receipt, 1);
 }
 
 int dm2_v1_sksave_process_source_item_bonus_roots(

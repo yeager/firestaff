@@ -242,6 +242,14 @@ int dm2_v1_process_source_item_bonus_for_timer(
     const DM2_V1_AssetLoader *loader,
     DM2_V1_ProcessItemBonusReceipt *out_receipt);
 
+/* Inventory ownership transactions can defer the source light walk until all
+ * hand/slot owners have changed, then recalculate once at the commit boundary. */
+int dm2_v1_process_source_item_bonus_for_timer_deferred_light(
+    DM2_V1_Hero *hero, int16_t hero_index, uint16_t item_ref, int16_t slot,
+    int16_t mode, const DM2_V1_RecordPoolSet *pools,
+    const DM2_V1_AssetLoader *loader,
+    DM2_V1_ProcessItemBonusReceipt *out_receipt);
+
 #ifdef __cplusplus
 }
 #endif

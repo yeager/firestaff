@@ -24357,22 +24357,26 @@ int dm2_v1_runtime_set_leader_hand_object(uint32_t object) {
 typedef struct {
     DM2_V1_RuntimeState *runtime;
     int failed;
+    int light_recalc_pending;
 } DM2_RuntimeClickItemSlotContext;
 
 static int dm2_runtime_click_item_slot_apply_bonus(
-    DM2_V1_RuntimeState *rt, int hero_index, uint16_t item,
+    DM2_RuntimeClickItemSlotContext *click, int hero_index, uint16_t item,
     int16_t slot, int16_t mode)
 {
+    DM2_V1_RuntimeState *rt = click ? click->runtime : NULL;
     const DM2_V1_AssetLoader *loader;
     DM2_V1_ProcessItemBonusReceipt receipt;
-    if (!rt || hero_index < 0 || hero_index >= rt->source_party.heros_in_party ||
+    if (!click || !rt || hero_index < 0 ||
+        hero_index >= rt->source_party.heros_in_party ||
         item == 0u || item == 0xffffu || !rt->record_pools_valid ||
         !rt->record_pools.valid || !(loader = dm2_v1_boot_asset_loader(rt->boot)))
         return 0;
     memset(&receipt, 0, sizeof(receipt));
-    if (!dm2_v1_process_source_item_bonus_for_timer(
+    if (!dm2_v1_process_source_item_bonus_for_timer_deferred_light(
             &rt->source_party.hero[hero_index], (int16_t)hero_index, item,
             slot, mode, &rt->record_pools, loader, &receipt)) return 0;
+    if (receipt.light_bonus_recalc) click->light_recalc_pending = 1;
     dm2_runtime_copy_source_hero_to_snapshot(
         &rt->session_snapshot, hero_index, &rt->source_party.hero[hero_index]);
     return 1;
@@ -24482,7 +24486,7 @@ static int dm2_runtime_click_slot_remove_hand(void *context)
     }
     if (item != 0xffffu && item != 0u &&
         !dm2_runtime_click_item_slot_apply_bonus(
-            ctx->runtime, actor, item, -1, -1)) {
+            ctx, actor, item, -1, -1)) {
         ctx->failed = 1;
         return 0;
     }
@@ -24505,7 +24509,7 @@ static void dm2_runtime_click_slot_remove_possession(
         dm2_v1_runtime_set_champion_inventory_object(
             (uint8_t)hero, (uint8_t)slot, 0xffffu) != 0 ||
         !dm2_runtime_click_item_slot_apply_bonus(
-            ctx->runtime, hero, item, (int16_t)slot, -1)) {
+            ctx, hero, item, (int16_t)slot, -1)) {
         ctx->failed = 1;
     }
 }
@@ -24523,7 +24527,7 @@ static void dm2_runtime_click_slot_take_object(
     actor = dm2_runtime_click_slot_event_hero(context);
     if (dm2_v1_runtime_set_leader_hand_object((uint16_t)item) != 0 ||
         !dm2_runtime_click_item_slot_apply_bonus(
-            ctx->runtime, actor, (uint16_t)item, -1, 1)) {
+            ctx, actor, (uint16_t)item, -1, 1)) {
         ctx->failed = 1;
     }
 }
@@ -24552,7 +24556,7 @@ static void dm2_runtime_click_slot_equip_item(
         return;
     }
     if (!dm2_runtime_click_item_slot_apply_bonus(
-            rt, hero, (uint16_t)item, (int16_t)slot, 1)) {
+            ctx, hero, (uint16_t)item, (int16_t)slot, 1)) {
         ctx->failed = 1;
     }
 }
@@ -24594,6 +24598,8 @@ int dm2_v1_runtime_click_item_slot(
     uint32_t inventory_before[4][30];
     uint32_t hand_before;
     int16_t redraw_before;
+    DM2_V1_GdatSceneLightM11Receipt scene_light_before;
+    DM2_V1_CLightM11Receipt c_light_before;
     int valid;
     if (out_receipt) memset(out_receipt, 0, sizeof(*out_receipt));
     if (!rt->boot || !rt->source_party_valid || !rt->session_snapshot_valid ||
@@ -24633,7 +24639,16 @@ int dm2_v1_runtime_click_item_slot(
            sizeof(inventory_before));
     hand_before = rt->leader_hand_object;
     redraw_before = rt->source_v1e0b6c;
+    scene_light_before = rt->gdat_scene_light_receipt;
+    c_light_before = rt->c_light_receipt;
     dm2_v1_click_item_slot(source_slot_index, &callbacks, &context, &receipt);
+    if (!context.failed && context.light_recalc_pending &&
+        rt->c_light_map_descriptor.dynamic_light &&
+        !dm2_runtime_recalc_dynamic_light(
+            rt, rt->gdat_scene_source_word_mask, rt->gdat_scene_rain,
+            rt->gdat_scene_highest_light_level)) {
+        context.failed = 1;
+    }
     if (context.failed) {
         rt->source_party = party_before;
         rt->session_snapshot = session_before;
@@ -24641,6 +24656,8 @@ int dm2_v1_runtime_click_item_slot(
                sizeof(inventory_before));
         rt->leader_hand_object = hand_before;
         rt->source_v1e0b6c = redraw_before;
+        rt->gdat_scene_light_receipt = scene_light_before;
+        rt->c_light_receipt = c_light_before;
         return 0;
     }
     valid = receipt.handled && receipt.item_swapped;
