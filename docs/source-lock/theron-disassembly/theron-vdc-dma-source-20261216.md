@@ -38,3 +38,13 @@ The private JP frame 4300 replay over frames 4230–4300 matched
 This closes the earlier CPU-only snapshot discrepancy for this window.
 The verifier replays observed values and does not establish a native
 DMA timing schedule or a map-to-pixel relationship.
+
+## Sprite attribute transfer
+
+PCE Fast's `DoSATDMA` copies 256 VRAM words from SATB ($13) at the
+VBlank boundary when SATB is pending or DCR bit 4 is set. The source
+sets a two-scanline completion counter and requests an interrupt on
+completion if DCR bit 0 is enabled. The native SAT helper models the
+copy and counter with caller-supplied boundaries. It rejects unmapped
+source ranges. The private JP frame 4300 SAT matches the 512-byte
+VRAM region starting at word address $7F00.

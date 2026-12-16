@@ -57778,6 +57778,19 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_upload_source
     add_test(NAME theron_v1_bitmap_upload_source COMMAND test_theron_v1_bitmap_upload_source)
 endif()
 
+# HuC6270 sprite attribute table DMA.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_vdc_sat_dma.c")
+    add_executable(test_theron_v1_vdc_sat_dma
+        tests/test_theron_v1_vdc_sat_dma.c src/theron/theron_v1_vdc_sat_dma.c)
+    target_include_directories(test_theron_v1_vdc_sat_dma PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_vdc_sat_dma PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_vdc_sat_dma PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_vdc_sat_dma COMMAND test_theron_v1_vdc_sat_dma)
+endif()
+
 # HuC6270 VRAM-to-VRAM DMA cycles.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_vdc_dma.c")
     add_executable(test_theron_v1_vdc_dma

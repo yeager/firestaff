@@ -6,6 +6,12 @@ requests. The source analyses cover the
 [map chain](docs/source-lock/theron-disassembly/theron-map-chain-step-20261216.md)
 and [audio calls](docs/source-lock/theron-disassembly/theron-syscard-audio-source-20261216.md).
 
+## 2026-12-16 — model sprite attribute DMA
+
+The native helper copies SAT data at a caller-supplied VBlank boundary
+and models the two-scanline completion counter. The JP frame 4300 SAT
+matches its VRAM source region. See the [DMA analysis](docs/source-lock/theron-disassembly/theron-vdc-dma-source-20261216.md).
+
 ## 2026-12-16 — decode source bitmap upload words
 
 The direct and table-lookup upload helpers reproduce the source's
