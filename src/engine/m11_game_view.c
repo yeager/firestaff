@@ -49807,6 +49807,25 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     return M11_GAME_INPUT_IGNORED;
                 }
             }
+            /* JewelCase has its own graphics hash. Its magic-map controls use
+             * the edition's GDAT rectangles; the PC input owner below admits
+             * only the English/French source tables. */
+            if (profile->platform == DM2_PLATFORM_PC_JEWEL && (buttonMask & 1u)) {
+                DM2_V1_BootExpandedRectReceipt rect;
+                for (int rune = 0; rune < 4; ++rune) {
+                    if (dm2_v1_boot_query_expanded_rect_receipt(profile,
+                            (uint16_t)(101 + rune), &rect) &&
+                        x >= rect.rect.x && y >= rect.rect.y &&
+                        x < rect.rect.x + rect.rect.w && y < rect.rect.y + rect.rect.h &&
+                        dm2_v1_runtime_click_magical_map_rune(rune)) {
+                        m11_dm2_sync_spell_mana_to_view(
+                            state, dm2_v1_runtime_get_active_champion_index());
+                        return M11_GAME_INPUT_REDRAW;
+                    }
+                }
+                if (dm2_v1_runtime_click_magic_map(x, y))
+                    return M11_GAME_INPUT_REDRAW;
+            }
             if (!(profile->platform == DM2_PLATFORM_FMTOWNS_JA
                       ? dm2_v1_dungeon_input_owner_init_fmtowns(
                             &input_owner, profile)
@@ -49882,8 +49901,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 return M11_GAME_INPUT_IGNORED;
             case 150:
                 if ((profile->platform == DM2_PLATFORM_PC_EN ||
-                     profile->platform == DM2_PLATFORM_PC_FR ||
-                     profile->platform == DM2_PLATFORM_PC_JEWEL) &&
+                     profile->platform == DM2_PLATFORM_PC_FR) &&
                     dm2_v1_runtime_click_magic_map(x, y))
                     return M11_GAME_INPUT_REDRAW;
                 return M11_GAME_INPUT_IGNORED;

@@ -4112,3 +4112,5 @@ including the open-pit base and class-6 text frame condition.
 
 2026-12-16 DM2 PC JewelCase now routes magic-map clicks through the same
 handler as its admitted renderer. Original-media input verification remains open.
+The JewelCase route resolves map and rune rectangles from its own GDAT
+because the shared PC input owner admits only English/French graphics hashes.
