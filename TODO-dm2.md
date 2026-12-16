@@ -1,8 +1,13 @@
-2026-12-16 DOS startup/runtime capture: The retail DOS game entered a
-presented dungeon frame after the title/menu route and Enter input. The frame
-shows the dungeon viewport and HUD; this verifies original-game startup into
-runtime only. Firestaff was not captured at the same pose, so viewport and HUD
-parity remain unverified. SKProject `SKWINSPX/src/v5/skguidr5.cpp` confirms
+2026-12-16 DOS startup/runtime capture: An earlier DOSBox-X capture reached
+the retail FTL logo, intro and main menu, but its New click did not dispatch.
+Separately, the installed Firestaff v3.0.426 passed
+`tests/test_dm2_v1_dos_native_cli_boot.sh` against the local retail DOS ZIP:
+the intro RGB digest matched, the menu was visible, scripted New Game reached
+a presented dungeon frame with visible viewport and HUD, AUTO discovered the
+DOS archive, and the observed input matrix passed. This is useful legacy
+runtime evidence, not verification of the current source checkout. Firestaff
+was not captured at the same pose as the original, so viewport and HUD parity
+remain unverified. SKProject `SKWINSPX/src/v5/skguidr5.cpp` confirms
 the expanded detail pane draws current/max HP, stamina and mana in rects
 `0x226–0x228` (`DM2_DRAW_PLAYER_3STAT_TEXT`). Firestaff binds the selected
 hero index, but that alone does not establish the source inventory/detail-pane
@@ -13,13 +18,15 @@ not yield a valid crop for that route. Keep the detail pane open until its
 source rectangle/draw semantics and live visibility state are resolved. Do
 not draw these values into the compact HUD.
 
-2026-12-16 H2313 DOS capture retry: two DOSBox-X attempts against the local
-English retail archive were rejected by the raw-frame health gate. Captures
-contained the DOSBox console, repeated publisher frames, blank frames and
-intro-movie frames; neither route reached a distinct gameplay image. The
-H2312 title-to-first-dungeon event list is not yet validated for this
-DOSBox-X boot route. No capture was promoted; establish the actual intro/menu
-timing and input sequence before retrying the same-pose comparison.
+2026-12-16 H2313 DOS capture retry: two additional DOSBox-X attempts against
+the local English retail archive were rejected by the raw-frame health gate.
+Those attempts contained the DOSBox console, repeated publisher frames, blank
+frames and intro-movie frames; neither reached a distinct gameplay image.
+This does not supersede the earlier DOSBox-X capture that reached the original
+menu, or the separate legacy Firestaff runtime test above. The H2312
+title-to-first-dungeon event list remains unvalidated for this DOSBox-X boot
+route. No failed capture was promoted; a same-pose original/Firestaff capture
+pair is still required.
 
 2026-12-15 DOS zero-scale HUD follow-up: Retail tests verify the source
 pane remains visible for empty bars. Additional poses and platforms remain
