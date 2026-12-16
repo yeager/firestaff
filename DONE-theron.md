@@ -12712,3 +12712,10 @@ $6B:C710 using the JP or US Track 02 table. Both destinations are checked before
 writing. Later neighbor draws and live scene state remain open. The source
 contract and capture boundary are documented in
 [Scene stage bands](docs/THERON_V1_SCENE_STAGE_BANDS.md).
+
+## 2026-12-16 — retain verified scene assets
+
+The boot profile retains bounded copies of the initial canvas commands and
+surface table before releasing the raw Track 02 buffer. The reader verifies
+the entire JP/US BIN identity. Scene selection and live display state remain
+open. See [Scene source assets](docs/THERON_V1_SCENE_ASSETS.md).

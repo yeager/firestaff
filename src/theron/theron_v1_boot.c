@@ -118,7 +118,7 @@ static int theron_v1_inventory_source_item_name_utf8(
 }
 
 static int boot_init_source_theron_party(
-    const Theron_V1_BootProfile *profile,
+    Theron_V1_BootProfile *profile,
     Theron_V1_World *world) {
     uint8_t *bytes = NULL;
     uint8_t *user_data = NULL;
@@ -234,6 +234,14 @@ static int boot_init_source_theron_party(
             theron_v1_world_bind_track02_campaign_mask_source(
                 world, &campaign_source, regional_variant);
     }
+    /* The source readers require raw JP/US sectors. Retain their bounded
+     * copies before releasing the authenticated input. Other layouts keep
+     * this optional source route unavailable. */
+    memset(&profile->scene_assets, 0, sizeof profile->scene_assets);
+    if (initialized && (variant == THERON_TRACK02_VARIANT_JP_BIN ||
+                        variant == THERON_TRACK02_VARIANT_US_BIN))
+        (void)theron_v1_scene_assets_read(bytes, length, profile->graphics_md5,
+                                         &profile->scene_assets);
     free(bytes);
     free(user_data);
     (void)sector_count;

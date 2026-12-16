@@ -1,0 +1,27 @@
+#include "theron_v1_scene_assets.h"
+#include "theron_v1_dungeon_handoff.h"
+#include "theron_v1_track02.h"
+
+#include <string.h>
+
+bool theron_v1_scene_assets_read(const uint8_t *track, size_t size,
+    const char *md5_hex, TheronV1SceneAssets *out)
+{
+    TheronV1SceneAssets result = {0};
+    Theron_Track02Variant variant;
+    if (!track || !md5_hex || !out || !size ||
+        size > 128u * 1024u * 1024u || size % 2352u != 0u)
+        return false;
+    variant = theron_v1_track02_variant_for_md5(md5_hex);
+    if ((variant != THERON_TRACK02_VARIANT_JP_BIN &&
+         variant != THERON_TRACK02_VARIANT_US_BIN) ||
+        !theron_v1_track02_raw_bytes_match_md5(track, size, md5_hex) ||
+        !theron_v1_scene_initial_read(track, size, md5_hex, &result.initial) ||
+        !theron_v1_scene_stage_bands_read(track, size, md5_hex, &result.stage_bands) ||
+        !theron_v1_scene_read_surfaces(track, size, md5_hex, &result.surfaces))
+        return false;
+    memcpy(result.track02_md5, md5_hex, sizeof result.track02_md5);
+    result.ready = 1;
+    *out = result;
+    return true;
+}

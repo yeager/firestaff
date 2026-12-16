@@ -14,6 +14,7 @@
 #include "theron_v1_raw_loader_trace.h"
 #include "theron_v1_viewport.h"
 #include "theron_v1_world.h"
+#include "theron_v1_scene_assets.h"
 
 /* ══════════════════════════════════════════════════════════════════════
  * Theron's Quest V1 Boot Profile — Phase 1: Runtime Profile Split
@@ -185,6 +186,9 @@ typedef struct {
      * must not by itself authorize the Soul Room transition. */
     Theron_V1RawLoaderTraceInitialLevelHandoffReceipt
         track02_initial_level_handoff;
+    /* Immutable source copies survive release of the temporary raw BIN.
+     * Scene selection and display state remain independently owned. */
+    TheronV1SceneAssets scene_assets;
 } Theron_V1_BootProfile;
 
 /* ── Boot API ──────────────────────────────────────────────────────── */
