@@ -498,14 +498,14 @@ static void test_amiga_deferred_sound_request(void)
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.timeline_queue.eventCount == 0 &&
               profile.audio_runtime.amigaPendingSoundIndex[0] ==
-                  request.soundIndex &&
-              profile.audio_runtime.totalCompletedPlays == 0u,
-          "A31 due F0261 sound enters F0064 after the current F0065 flush");
+                  CSB_V1_SOUND_NONE &&
+              profile.audio_runtime.totalCompletedPlays == 1u,
+          "A31 due F0261 sound reaches F0065 in the same tick");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.audio_runtime.totalCompletedPlays == 1u &&
               profile.audio_runtime.amigaPendingSoundIndex[0] ==
                   CSB_V1_SOUND_NONE,
-          "A31 next F0065 flush plays and clears the deferred source sound");
+          "A31 following tick does not replay the deferred sound");
     {
         int16_t played_sound = CSB_V1_SOUND_NONE;
         uint8_t left = 0u, right = 0u;
@@ -544,11 +544,12 @@ static void test_timeline_sound_party_map(void)
           "F0064 rejects off-map C20 even at the party's coordinates");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.audio_runtime.amigaPendingSoundIndex[0] ==
-                  CSB_V1_SOUND_SWITCH,
-          "F0064 accepts C20 on the party map");
+                  CSB_V1_SOUND_NONE &&
+              profile.audio_runtime.totalCompletedPlays == 1u,
+          "F0065 plays the party-map C20 after F0261 in the same tick");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.audio_runtime.totalCompletedPlays == 1u,
-          "only the party-map C20 plays on the next F0065");
+          "only the party-map C20 plays once");
     csb_v1_runtime_cleanup(&profile);
 }
 

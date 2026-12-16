@@ -118,37 +118,40 @@ int csb_v1_teleporter_rotation_apply_group_pc34_compat(
 
     memset(&result, 0, sizeof(result));
     creature_count = group->count + 1;
-    new_dirs = group->directions_packed;
-    new_cells = group->cells_packed;
-    result.used_absolute_rotation = teleporter->absolute_rotation ? 1 : 0;
-
-    /* ReDMCSB MOVESENS.C:33-111 F0262 rotates each creature's packed
-     * direction and, unless the group uses C0xFF_SINGLE_CENTERED_CREATURE,
-     * rotates the packed cell value by the same relative delta. */
-    for (i = 0; i < creature_count; ++i) {
-        int old_dir = csb_v1_teleporter_rotation_get_packed_value_pc34_compat(
-            group->directions_packed, i);
-        int new_dir = teleporter->absolute_rotation
+    {
+        const int first_dir = csb_v1_teleporter_rotation_get_packed_value_pc34_compat(
+            group->directions_packed, 0);
+        const int target_dir = teleporter->absolute_rotation
             ? normalize_dir(teleporter->rotation)
-            : normalize_dir(old_dir + teleporter->rotation);
-        int relative_rotation = normalize_dir(new_dir - old_dir);
+            : normalize_dir(first_dir + teleporter->rotation);
+        /* F0262 computes one relative rotation from the first direction.
+         * Its quarter-square condition assigns !absolute to this value,
+         * so an absolute quarter-square teleporter leaves cells alone. */
+        int relative_rotation = normalize_dir(target_dir - first_dir);
+        if (group->creature_size ==
+                CSB_V1_TELEPORTER_ROTATION_SIZE_QUARTER_SQUARE_PC34)
+            relative_rotation = teleporter->absolute_rotation
+                ? 0 : normalize_dir(teleporter->rotation);
+        new_dirs = (uint16_t)target_dir;
+        new_cells = group->cells_packed;
+        result.used_absolute_rotation = teleporter->absolute_rotation ? 1 : 0;
 
-        new_dirs = set_packed_value(new_dirs, i, new_dir);
-
+        /* F0262 skips the entire per-creature loop for centered cells. */
         if (group->cells_packed !=
             CSB_V1_TELEPORTER_ROTATION_SINGLE_CENTERED_CREATURE_PC34) {
-            int old_cell =
-                csb_v1_teleporter_rotation_get_packed_value_pc34_compat(
-                    group->cells_packed, i);
-
-            if (group->creature_size ==
-                    CSB_V1_TELEPORTER_ROTATION_SIZE_QUARTER_SQUARE_PC34 &&
-                !teleporter->absolute_rotation) {
-                relative_rotation = normalize_dir(teleporter->rotation);
-            }
-            if (relative_rotation) {
-                new_cells = set_packed_value(
-                    new_cells, i, old_cell + relative_rotation);
+            for (i = 0; i < creature_count; ++i) {
+                int old_dir = csb_v1_teleporter_rotation_get_packed_value_pc34_compat(
+                    group->directions_packed, i);
+                int new_dir = teleporter->absolute_rotation
+                    ? normalize_dir(teleporter->rotation)
+                    : normalize_dir(old_dir + teleporter->rotation);
+                new_dirs = set_packed_value(new_dirs, i, new_dir);
+                if (relative_rotation) {
+                    int old_cell = csb_v1_teleporter_rotation_get_packed_value_pc34_compat(
+                        group->cells_packed, i);
+                    new_cells = set_packed_value(
+                        new_cells, i, old_cell + relative_rotation);
+                }
             }
         }
     }

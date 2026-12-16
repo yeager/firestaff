@@ -271,6 +271,40 @@ int main(void)
         return 1;
     }
 
+    /* F1186 executes between F1204/F1205 calls. A sound immediately
+     * following a displayed frame must start before its VBlank delay ends. */
+    {
+        uint32_t elapsed = 0u;
+        uint32_t steps;
+        int saw_immediate_sound = 0;
+        if (!csb_v1_amiga_enda_playback_init(&timing_playback, data, size)) {
+            free(data);
+            return 1;
+        }
+        for (steps = 0u; steps < 2000u; ++steps) {
+            int result = csb_v1_amiga_enda_playback_advance(
+                &timing_playback, elapsed, &event);
+            elapsed = 0u;
+            if (result < 0) break;
+            if (result == 0) {
+                elapsed = timing_playback.wait_vbl;
+                continue;
+            }
+            if (event.kind == CSB_V1_AMIGA_ENDA_EVENT_SOUND &&
+                timing_playback.wait_vbl != 0u) {
+                saw_immediate_sound = 1;
+                break;
+            }
+            if (event.kind == CSB_V1_AMIGA_ENDA_EVENT_DONE) break;
+        }
+        if (!saw_immediate_sound) {
+            free(data);
+            fputs("FAIL: ENDA SO must run before the next frame deadline\n",
+                  stderr);
+            return 1;
+        }
+    }
+
     if (!csb_v1_amiga_enda_runtime_init(&runtime, data, size) ||
         csb_v1_amiga_enda_runtime_advance(
             &runtime, 1u, check_runtime_sound, &runtime_sounds) != 1 ||
@@ -285,8 +319,16 @@ int main(void)
         uint32_t ticks;
         int result = 0;
         for (ticks = 0u; ticks < 6000u && result != 2; ++ticks) {
+            uint32_t previous_sounds = runtime_sounds.count;
             result = csb_v1_amiga_enda_runtime_advance(
                 &runtime, 1u, check_runtime_sound, &runtime_sounds);
+            if (runtime_sounds.count != previous_sounds &&
+                (result != 1 || runtime.playback.wait_vbl != 8u)) {
+                free(data);
+                fputs("FAIL: ENDA SO must start with its preceding frame\n",
+                      stderr);
+                return 1;
+            }
             if (result < 0) {
                 free(data);
                 fputs("FAIL: ENDA runtime rejected authentic playback\n",

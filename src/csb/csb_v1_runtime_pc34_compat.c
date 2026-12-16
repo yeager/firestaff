@@ -3718,23 +3718,6 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile,
     int i;
     int dispatched;
 
-    /* Source: ReDMCSB GAMELOOP.C F0002 lines 69-124 calls
-     * F0065_SOUND_ProcessPendingSound before F0261_TIMELINE_Process_CPSEF()
-     * and then increments G0313_ul_GameTime.  TIMELINE.C F0240 lines
-     * 702-708 expires the first heap event when event_time <= G0313_ul_GameTime. */
-    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
-        profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
-        profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
-        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
-        (void)csb_v1_audio_runtime_flush_pending_amiga(
-            &profile->audio_runtime);
-    } else if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
-        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
-        (void)csb_v1_audio_runtime_flush_pending_fmtowns(
-            &profile->audio_runtime);
-    } else {
-        (void)csb_v1_audio_runtime_flush_pending(&profile->audio_runtime);
-    }
     profile->timeline_queue.gameTick = profile->game_time;
     queue_snapshot = profile->timeline_queue;
     source_queue_snapshot = queue_snapshot;
@@ -3804,6 +3787,22 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile,
     /* GAMELOOP.C:101-108 calls F0292 after timeline processing and
      * before F0320. The host may bind a source-owned inventory panel here. */
     if (panel_hook) panel_hook(profile, panel_context);
+    /* GAMELOOP.C F0002 runs F0261 before F0065 and F0320.
+     * A C20 dispatched by this timeline pass must be audible in this
+     * same tick, together with previously queued prioritized sounds. */
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
+        (void)csb_v1_audio_runtime_flush_pending_amiga(
+            &profile->audio_runtime);
+    } else if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        (void)csb_v1_audio_runtime_flush_pending_fmtowns(
+            &profile->audio_runtime);
+    } else {
+        (void)csb_v1_audio_runtime_flush_pending(&profile->audio_runtime);
+    }
     csb_v1_runtime_apply_pending_champion_damage(profile);
     /* GAMELOOP.C F0002: G0303 is tested immediately after F0320.
      * A final knockout exits before advancing G0313 or running time effects. */
@@ -11409,14 +11408,15 @@ static int csb_v1_runtime_link_stolen_thing_to_group_slot(
     return 1;
 }
 
-/* ReDMCSB CHAMPION.C F0299: slot-sensitive modifiers are removed by
- * F0300 before the stolen object is linked into the Giggler's slot. */
-static void csb_v1_runtime_remove_stolen_object_modifiers_pc34(
+/* ReDMCSB CHAMPION.C F0299 applies slot-sensitive modifiers with
+ * factor +1 on F0301 insertion and -1 on F0300 removal. */
+static void csb_v1_runtime_object_modifiers_pc34(
     CSB_V1_RuntimeProfile *profile, CSB_V1_Champion *champion,
-    int slot, uint16_t thing)
+    int slot, uint16_t thing, int factor)
 {
     const uint8_t *record;
     int type, size, icon, stat = -1, modifier = 0, value;
+    if (!profile || !champion || !profile->dungeon_handle) return;
     record = csb_v1_dungeon_get_thing_record(
         profile->dungeon_handle, thing, &type, NULL, &size);
     if (!record || size < 4) return;
@@ -11453,11 +11453,11 @@ static void csb_v1_runtime_remove_stolen_object_modifiers_pc34(
     }
     if (!modifier) return;
     if (stat == CSB_V1_STAT_COUNT) {
-        champion->MaximumMana = (int16_t)(champion->MaximumMana - modifier);
+        champion->MaximumMana = (int16_t)(champion->MaximumMana + factor * modifier);
     } else {
         for (value = CSB_V1_STAT_MIN; value <= CSB_V1_STAT_MAX; ++value)
             champion->Statistics[stat][value] = (uint8_t)(
-                champion->Statistics[stat][value] - modifier);
+                champion->Statistics[stat][value] + factor * modifier);
     }
     champion->Attributes |= 0x0800u | CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
 }
@@ -11534,8 +11534,8 @@ static int csb_v1_runtime_apply_giggler_steal_timeline_record(
                 profile, stolen_thing);
             if (csb_v1_runtime_link_stolen_thing_to_group_slot(
                     dungeon, group_record, stolen_thing)) {
-                csb_v1_runtime_remove_stolen_object_modifiers_pc34(
-                    profile, champion, slot, stolen_thing);
+                csb_v1_runtime_object_modifiers_pc34(
+                    profile, champion, slot, stolen_thing, -1);
                 champion->Slots[slot] = 0xFFFFu;
                 champion->Load = (uint16_t)(champion->Load - stolen_weight);
                 champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
@@ -20261,6 +20261,33 @@ int csb_v1_runtime_add_skill_experience_pc34(
     return 1;
 }
 
+/* ReDMCSB CHAMPION.C F0300/F0301: hand transitions close/open
+ * action-hand scrolls and extinguish/light torches in either hand. */
+static void csb_v1_runtime_hand_object_state_pc34(
+    CSB_V1_RuntimeProfile *profile, int slot, uint16_t thing, int added)
+{
+    uint8_t *record;
+    int type, size, icon;
+    uint16_t word;
+    if (!profile || !profile->dungeon_handle || slot < 0 ||
+        slot > CSB_V1_SLOT_ACTION_HAND) return;
+    icon = csb_v1_runtime_object_icon_index(profile, thing);
+    record = csb_v1_runtime_mutable_thing_record(
+        profile->dungeon_handle, thing, &type, &size);
+    if (!record || size < 4) return;
+    word = csb_v1_runtime_read_u16(record + 2);
+    if (type == THING_TYPE_SCROLL && slot == CSB_V1_SLOT_ACTION_HAND &&
+        icon >= 30 && icon <= 31) {
+        word = (uint16_t)((word & 0x03ffu) | (added ? 0u : 0x0400u));
+    } else if (type == THING_TYPE_WEAPON &&
+               ((!added && icon >= 4 && icon <= 7) || (added && icon == 4))) {
+        word = (uint16_t)((word & 0x7fffu) | (added ? 0x8000u : 0u));
+    } else {
+        return;
+    }
+    csb_v1_runtime_write_u16(record + 2, word);
+}
+
 static int csb_v1_runtime_throw_action_hand_impl(
     CSB_V1_RuntimeProfile *profile,
     int champion_index,
@@ -20356,6 +20383,15 @@ static int csb_v1_runtime_throw_action_hand_impl(
     champion_before = *champion;
     pending_before = profile->champion_pending_damage[champion_index];
     random_before = profile->csbwin_random_seed;
+    /* F0328 computes F0312 strength first, then F0300 removes the
+     * action-hand object (including F0299 modifiers and F0140 load).
+     * Restore the champion snapshot below if projectile creation fails. */
+    csb_v1_runtime_object_modifiers_pc34(
+        profile, champion, CSB_V1_SLOT_ACTION_HAND, thrown_thing, -1);
+    champion->Load = (uint16_t)(champion->Load -
+        csb_v1_runtime_get_object_weight_pc34_compat(profile, thrown_thing));
+    champion->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+    champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x8000u;
     csb_v1_runtime_decrement_stamina_f0325(
         profile, champion_index, throw_stamina_cost);
     if (profile->csbwin_random_seed_valid)
@@ -20431,8 +20467,10 @@ static int csb_v1_runtime_throw_action_hand_impl(
     if (profile->csbwin_random_seed_valid)
         profile->csbwin_random_seed = rng.seed;
 
+    /* Commit F0300 object state only after projectile allocation succeeds. */
+    csb_v1_runtime_hand_object_state_pc34(
+        profile, CSB_V1_SLOT_ACTION_HAND, thrown_thing, 0);
     csb_v1_runtime_schedule_projectile_move_event(profile, &first_move);
-    champion->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
     if (out_projectile_slot) *out_projectile_slot = slot;
     return 1;
 }
@@ -24963,6 +25001,11 @@ static void csb_v1_runtime_apply_door_timeline_record(
         effect = (door_state == 0) ? DM1_EFFECT_CLEAR : DM1_EFFECT_SET;
     }
     if (effect != DM1_EFFECT_SET && effect != DM1_EFFECT_CLEAR) return;
+    /* F0244 handles C10 before F0241. A request to close an already
+     * closed door does not enqueue C01 or apply a collision. */
+    if (record->eventType == DM1_EVENT_DOOR &&
+        ((effect == DM1_EFFECT_CLEAR && door_state == 4) ||
+         (effect == DM1_EFFECT_SET && door_state == 0))) return;
     if (effect == DM1_EFFECT_CLEAR && door_state != 0 &&
         profile->current_level == record->mapIndex &&
         profile->party_x == record->mapX && profile->party_y == record->mapY &&
@@ -24977,7 +25020,9 @@ static void csb_v1_runtime_apply_door_timeline_record(
             profile, record->mapIndex, record->mapX, record->mapY, door_state)) {
         next_state = door_state > 0 ? door_state - 1 : 0;
         *square = (uint8_t)((*square & (uint8_t)~0x07u) | (uint8_t)next_state);
-        csb_v1_runtime_schedule_door_animation_followup(profile, record, DM1_EFFECT_SET);
+        /* F0241 requeues the original CLEAR after a blocked closing step.
+         * The next tick checks the obstruction again. */
+        csb_v1_runtime_schedule_door_animation_followup(profile, record, effect);
         return;
     }
     if ((effect == DM1_EFFECT_SET && door_state == 0) ||
@@ -25126,6 +25171,7 @@ static int csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
     int effect;
     int next_state;
     int party_blocked = 0;
+    int group_blocked = 0;
     uint8_t staged_square;
     int event_index;
     CSB_V1_CSBWin512TimerSummary successor;
@@ -25151,12 +25197,7 @@ static int csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
     door_state = *square & 0x07u;
     effect = timer->ubyte9;
     if (door_state == 5 ||
-        (effect == DM1_EFFECT_SET && door_state == 0) ||
-        (effect == DM1_EFFECT_CLEAR && door_state == 4 &&
-         !(timer->level == profile->current_level &&
-           timer->ubyte6 == profile->party_x &&
-           timer->ubyte7 == profile->party_y &&
-           profile->party_state_valid && profile->party_state.ChampionCount > 0))) {
+        (effect == DM1_EFFECT_SET && door_state == 0)) {
         return 1;
     }
 
@@ -25169,26 +25210,24 @@ static int csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
             csb_v1_runtime_door_sound(profile, record,
                                      CSB_V1_SOUND_PARTY_DAMAGED);
     }
-    /* ReDMCSB TIMELINE.C F0241 lines ~1118-1140: a material creature group
-     * on a closing door reverses the door direction to EFFECT_SET (reopen).
-     * Non-material creatures phase through and do not block. */
-    if (!party_blocked && effect == DM1_EFFECT_CLEAR && profile->dungeon_handle) {
-        int mat = csb_v1_runtime_square_has_material_group(
-            profile->dungeon_handle, timer->level,
-            timer->ubyte6, timer->ubyte7);
-        if (mat > 0) {
-            effect = DM1_EFFECT_SET;
-        }
-    }
+    /* F0241 reduces the door state on impact but preserves CLEAR in
+     * the successor timer. At state zero it still schedules that timer. */
+    if (!party_blocked && effect == DM1_EFFECT_CLEAR)
+        group_blocked = csb_v1_runtime_door_hits_group(
+            profile, timer->level, timer->ubyte6, timer->ubyte7, door_state);
+    if (!party_blocked && !group_blocked &&
+        effect == DM1_EFFECT_CLEAR && door_state == 4) return 1;
     {
-        next_state = party_blocked ? 0 :
+        next_state = party_blocked ? 0 : group_blocked ?
+            (door_state > 0 ? door_state - 1 : 0) :
             door_state + (effect == DM1_EFFECT_SET ? -1 : 1);
         staged_square = (uint8_t)((*square & (uint8_t)~0x07u) |
                                   (uint8_t)next_state);
     }
 
-    if ((effect == DM1_EFFECT_SET && (staged_square & 0x07u) == 0u) ||
-        (effect == DM1_EFFECT_CLEAR && (staged_square & 0x07u) == 4u)) {
+    if (!group_blocked &&
+        ((effect == DM1_EFFECT_SET && (staged_square & 0x07u) == 0u) ||
+         (effect == DM1_EFFECT_CLEAR && (staged_square & 0x07u) == 4u))) {
         *square = staged_square;
         return 1;
     }
@@ -26736,8 +26775,20 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                         uint16_t thing = champion->Slots[quiver[q]];
                         if (thing != THING_NONE && thing != THING_ENDOFLIST &&
                             ((thing >> 10) & 0x0fu) == THING_TYPE_WEAPON) {
+                            /* F0258 moves through F0300/F0301, so a weapon
+                             * returned to the action hand gains its F0299
+                             * slot modifier. A direct slot copy loses it. */
+                            csb_v1_runtime_object_modifiers_pc34(
+                                profile, champion, quiver[q], thing, -1);
                             champion->Slots[destination] = thing;
                             champion->Slots[quiver[q]] = THING_NONE;
+                            csb_v1_runtime_object_modifiers_pc34(
+                                profile, champion, destination, thing, 1);
+                            csb_v1_runtime_hand_object_state_pc34(
+                                profile, destination, thing, 1);
+                            champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
+                            if (destination == CSB_V1_SLOT_ACTION_HAND)
+                                champion->Attributes |= 0x8000u;
                             break;
                         }
                     }
@@ -26797,8 +26848,20 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
             break;
         case DM1_EVENT_INVISIBILITY:
             /* TIMELINE.C C71 removes one overlapping invisibility effect. */
-            if (profile->csbwin_character_tail_invisible > 0u)
+            if (profile->csbwin_character_tail_invisible > 0u) {
                 --profile->csbwin_character_tail_invisible;
+                /* TIMELINE.C F0261 C71 calls F0293(MASK0x0400_ICON)
+                 * only when the last overlapping invisibility expires. */
+                if (!profile->csbwin_character_tail_invisible) {
+                    int champion_index;
+                    for (champion_index = 0;
+                         champion_index < profile->party_state.ChampionCount &&
+                         champion_index < CSB_V1_MAX_CHAMPIONS;
+                         ++champion_index)
+                        profile->party_state.Champions[champion_index].Attributes |=
+                            CSB_V1_CHAMPION_ATTRIBUTE_ICON;
+                }
+            }
             profile->party_state.Event71CountInvisibility =
                 profile->csbwin_character_tail_invisible;
             break;
@@ -35219,44 +35282,13 @@ static int csb_v1_runtime_f0259_saved_slot_pc34(
         icon = csb_v1_runtime_object_icon_index(profile, thing);
         if (icon < 0) return 0;
         if (apply) {
-            int cursed = (csb_v1_runtime_read_u16(record + 2) & 0x0100u) != 0;
-            int mana = 0, strength = 0, stat;
-            /* Both slots through C12 apply the same curse. Moving to a
-             * backpack removes it, while C01 alone adds weapon bonuses. */
-            if (cursed && destination > 12) {
-                for (stat = CSB_V1_STAT_MIN; stat <= CSB_V1_STAT_MAX; ++stat)
-                    c->Statistics[CSB_V1_STAT_LUCK][stat] = (uint8_t)(
-                        c->Statistics[CSB_V1_STAT_LUCK][stat] + 3);
-            }
-            if (!cursed && destination == CSB_V1_SLOT_ACTION_HAND) {
-                if (icon >= 20 && icon <= 22) mana = 4;
-                else if (icon == 38) mana = 1;
-                else if (icon == 40) mana = 4;
-                else if (icon == 41) mana = 2;
-                else if (icon == 45) strength = 5;
-                else if (icon >= 58 && icon <= 66) {
-                    static const int bonuses[] = {2, 1, 6, 4, 10, 8, 16, 7, 5};
-                    mana = bonuses[icon - 58];
-                }
-            }
-            if (mana) c->MaximumMana = (int16_t)(c->MaximumMana + mana);
-            if (strength) {
-                for (stat = CSB_V1_STAT_MIN; stat <= CSB_V1_STAT_MAX; ++stat)
-                    c->Statistics[CSB_V1_STAT_STR][stat] = (uint8_t)(
-                        c->Statistics[CSB_V1_STAT_STR][stat] + strength);
-            }
-            if (destination <= CSB_V1_SLOT_ACTION_HAND && icon == 4) {
-                uint8_t *mutable_record = csb_v1_runtime_mutable_thing_record(
-                    profile->dungeon_handle, thing, NULL, NULL);
-                if (mutable_record)
-                    csb_v1_runtime_write_u16(mutable_record + 2,
-                        csb_v1_runtime_read_u16(mutable_record + 2) | 0x8000u);
-            }
+            csb_v1_runtime_object_modifiers_pc34(profile, c, slots[i], thing, -1);
+            csb_v1_runtime_object_modifiers_pc34(profile, c, destination, thing, 1);
+            csb_v1_runtime_hand_object_state_pc34(profile, destination, thing, 1);
             c->Slots[slots[i]] = THING_NONE;
             c->Slots[destination] = thing;
             c->Attributes |= 0x0200u; /* load */
             if (destination == CSB_V1_SLOT_ACTION_HAND) c->Attributes |= 0x8000u;
-            if (cursed || mana || strength) c->Attributes |= 0x0900u;
         }
         return 1;
     }
@@ -35886,103 +35918,6 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             return 1;
         }
         return 0;
-    }
-    if (timer->function == 1u) {
-        uint8_t *square;
-        int square_type;
-        int door_state;
-        int next_door_state;
-        int party_blocked = 0;
-        struct DM1_Event_V1 next;
-        CSB_V1_CSBWin512TimerSummary successor;
-        int event_index;
-
-        /* CSBWin CSBCode.cpp:6429 dispatches TT_1 to Timer.cpp:1224-1341.
-         * Retain ProcessTT_1's collision-free state step and its exact
-         * +1-tick successor through Timer.cpp's DeleteTimer/SetTimer pool
-         * transaction. Party damage and crush sound applied when party stands
-         * on a closing door. Material creature groups reverse door direction
-         * (F0241: door reopens when blocked by a material creature). */
-        if (timer->valid && !timer->truncated &&
-            timer->source_index == timer_index &&
-            record->eventType == timer->function &&
-            record->mapIndex == timer->level &&
-            record->mapX == timer->ubyte6 && record->mapY == timer->ubyte7 &&
-            record->cell == timer->ubyte8 && record->effect == timer->ubyte9 &&
-            record->aux0 == timer->ubyte5 && timer->ubyte9 <= 1u) {
-            square = csb_v1_runtime_square_byte_ptr(
-                profile, record->mapIndex, record->mapX, record->mapY,
-                &square_type);
-            if (!square || square_type != 4) return 1;
-            door_state = *square & 0x07u;
-            if (door_state == 5) return 1;
-            if (timer->ubyte9 == 0u && door_state == 0) {
-                return 1;
-            }
-
-            /* Timer.cpp probes the first group after its party route. A
-             * material group takes the damage/reaction path, which must not
-             * be replaced by a synthetic door animation. */
-            if (!profile->dungeon_handle) return 1;
-            if (timer->ubyte9 == 1u && door_state != 0 &&
-                profile->current_level == record->mapIndex &&
-                profile->party_x == record->mapX &&
-                profile->party_y == record->mapY &&
-                profile->party_state_valid &&
-                profile->party_state.ChampionCount > 0) {
-                party_blocked = 1;
-                if (csb_v1_runtime_door_hits_party(profile))
-                    csb_v1_runtime_door_sound(profile, record,
-                                              CSB_V1_SOUND_PARTY_DAMAGED);
-            }
-            {
-                uint8_t eff2 = timer->ubyte9;
-                if (!party_blocked && eff2 == 1u && csb_v1_runtime_door_hits_group(
-                        profile, record->mapIndex, record->mapX,
-                        record->mapY, door_state)) eff2 = 0u;
-                if (!party_blocked && eff2 == 1u && door_state == 4) return 1;
-                next_door_state = party_blocked ? 0 :
-                    door_state + (eff2 == 0u ? -1 : 1);
-                if (next_door_state < 0) next_door_state = 0;
-                if (next_door_state > 4) next_door_state = 4;
-                if (!party_blocked && (next_door_state == 0 || next_door_state == 4)) {
-                    *square = (uint8_t)((*square & (uint8_t)~0x07u) |
-                                        (uint8_t)next_door_state);
-                    return 1;
-                }
-            /* The materialized M10 dispatch runs after its source timer's
-             * saved tick. Preserve the existing runtime bridge's live clock
-             * boundary while still making SetTimer own the replacement slot. */
-            if (profile->game_time >= 0x00ffffffu) return 1;
-            memset(&next, 0, sizeof(next));
-            next.map_time = DM1_MAP_TIME_MAKE(
-                timer->level, profile->game_time + 1u);
-            next.type = timer->function;
-            next.priority = timer->ubyte5;
-            next.b_mapX = timer->ubyte6;
-            next.b_mapY = timer->ubyte7;
-            next.c_cell = timer->ubyte8;
-            next.c_effect = eff2;
-            event_index = csb_v1_runtime_add_timeline_event(profile, &next);
-            if (event_index >= 0 && event_index < DM1_EVENT_MAX_COUNT) {
-                successor = *timer;
-                successor.time = profile->game_time + 1u;
-                successor.ubyte9 = eff2;
-                if (csb_v1_runtime_replace_dispatched_csbwin_timer(
-                        profile, queue_slot, timer_index, &successor,
-                        event_index)) {
-                    *square = (uint8_t)((*square & (uint8_t)~0x07u) |
-                                        (uint8_t)next_door_state);
-                } else {
-                    (void)dm1v1_event_delete(&profile->timeline_queue,
-                                              event_index);
-                }
-            }
-            }
-        }
-        /* TT_1 aliases shared door animation. Invalid and collision-owned
-         * saved receipts must never reach that generic mutation path. */
-        return 1;
     }
     if (timer->function == 5u) {
         uint8_t *text_record;

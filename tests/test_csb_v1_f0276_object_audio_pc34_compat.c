@@ -116,11 +116,19 @@ int main(void)
           "second C49 boundary materializes the object on C004");
     CHECK(profile.projectiles.count == 0,
           "C49 impact consumes the projectile");
-    CHECK(profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_SWITCH &&
-              profile.audio_runtime.pendingVolume == 2 &&
-              profile.audio_runtime.pendingPriority == 15u &&
-              profile.audio_runtime.totalRequests == 1u,
-          "Audible C004 retains the source switch volume and priority");
+    {
+        int16_t sound = CSB_V1_SOUND_NONE, volume = 0;
+        const CsbV1Pc34SoundSpec *spec =
+            csb_v1_audio_runtime_pc34_sound_spec(CSB_V1_SOUND_SWITCH);
+        CHECK(profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE &&
+              profile.audio_runtime.totalRequests == 1u &&
+              profile.audio_runtime.totalCompletedPlays == 1u &&
+              csb_v1_audio_runtime_completed_play_details_at(
+                  &profile.audio_runtime, 1u, &sound, &volume) &&
+              sound == CSB_V1_SOUND_SWITCH && volume == 2 &&
+              spec && spec->priority == 15u,
+              "Audible C004 plays the source switch volume and priority");
+    }
     CHECK(profile.timeline_queue.eventCount == 1 &&
               profile.timeline_queue.events[0].type == DM1_EVENT_FAKEWALL &&
               profile.timeline_queue.events[0].c_effect == DM1_EFFECT_SET,

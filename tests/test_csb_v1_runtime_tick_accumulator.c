@@ -2021,6 +2021,34 @@ static void test_csb_c70_light_decay(void)
     }
 }
 
+static void test_csb_invisibility_expiry_marks_champion_icons(void)
+{
+    CSB_V1_RuntimeProfile p;
+    struct DM1_Event_V1 event;
+    csb_v1_runtime_init(&p, NULL);
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 2;
+    p.csbwin_character_tail_invisible = 2;
+    p.party_state.Champions[0].Attributes = 0;
+    p.party_state.Champions[1].Attributes = 0;
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_INVISIBILITY;
+    event.map_time = DM1_MAP_TIME_MAKE(0, 0);
+    CHECK(csb_v1_runtime_add_timeline_event(&p, &event) >= 0,
+          "C71 first expiry queued");
+    event.map_time = DM1_MAP_TIME_MAKE(0, 1);
+    CHECK(csb_v1_runtime_add_timeline_event(&p, &event) >= 0,
+          "C71 final expiry queued");
+    CHECK(csb_v1_runtime_tick_v1(&p) &&
+          !(p.party_state.Champions[0].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_ICON) &&
+          !(p.party_state.Champions[1].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_ICON),
+          "C71 overlapping expiry leaves champion icons unchanged");
+    CHECK(csb_v1_runtime_tick_v1(&p) &&
+          (p.party_state.Champions[0].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_ICON) &&
+          (p.party_state.Champions[1].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_ICON),
+          "C71 final expiry marks every champion icon for redraw");
+}
+
 static void test_csb_overlapping_spell_expiry(void)
 {
     static const int types[] = {
@@ -2610,6 +2638,38 @@ static void test_csb_door_crush_reopens_on_party(void)
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
           (raw[real_format_square_offset(1, 0)] & 7u) == 1u,
           "F0241 closes after the occupied door reopens");
+}
+
+static void test_csb_door_closed_trigger_noop(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[128];
+    int i;
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    raw[real_format_square_offset(1, 0)] = (uint8_t)((4u << 5) | 4u);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.party_x = 1;
+    profile.party_y = 0;
+    profile.party_state_valid = 1;
+    profile.champion_count = profile.party_state.ChampionCount = 2;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 12345u;
+    for (i = 0; i < 2; ++i) {
+        CSB_V1_Champion *c = &profile.party_state.Champions[i];
+        memset(c->Slots, 0xff, sizeof(c->Slots));
+        c->CurrentHealth = c->MaximumHealth = 100;
+    }
+    queue_square_event(&profile, DM1_EVENT_DOOR, DM1_EFFECT_CLEAR, 1, 0);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          (raw[real_format_square_offset(1, 0)] & 7u) == 4u,
+          "F0244 leaves a fully closed door unchanged");
+    CHECK(profile.party_state.Champions[0].CurrentHealth == 100 &&
+          profile.party_state.Champions[1].CurrentHealth == 100 &&
+          profile.timeline_queue.eventCount == 0,
+          "F0244 closed-door CLEAR has no collision or successor");
 }
 
 static void test_timeline_square_events_mutate_real_format_map_bytes(void)
@@ -3322,7 +3382,8 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
     CHECK(profile.active_group_state_count == 1u &&
               (profile.active_group_state[0].aspect[0] & 0x80u) != 0u,
           "bounded C38 attack sets native active-group attack aspect bit");
-    CHECK(profile.audio_runtime.pendingSoundIndex ==
+    CHECK(profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE &&
+              profile.audio_runtime.lastPlayedSoundIndex ==
               CSB_V1_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM &&
               profile.audio_runtime.totalRequests ==
                   c38_audio_requests_before + 1u,
@@ -3511,7 +3572,8 @@ static void test_c37_group_approach_creates_empty_destination_thing_list(void)
     CHECK(test_get_le16(raw, 60 + 1 * 2) == 2u &&
               test_get_le16(raw, 60 + 2 * 2) == 2u,
           "C37 empty-destination move increments later column first-thing counts");
-    CHECK(profile.audio_runtime.pendingSoundIndex ==
+    CHECK(profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE &&
+              profile.audio_runtime.lastPlayedSoundIndex ==
               CSB_V1_SOUND_MOVE_MUMMY_TROLIN_ANTMAN_STONE_GOLEM_GIGGLER_VEXIRK_DEMON &&
               profile.audio_runtime.totalRequests == 1u,
           "C37 empty-destination move requests source-mapped movement sound");
@@ -4315,7 +4377,8 @@ static void test_c37_archenemy_double_move_requests_buzz(void)
                   0,
                   2) == (int)(4u << 10),
           "C37 archenemy double-move skips the blocked first square and lands two squares away");
-    CHECK(profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_BUZZ &&
+    CHECK(profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE &&
+              profile.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_BUZZ &&
               profile.audio_runtime.totalRequests == 1u,
           "C37 archenemy double-move requests prioritized M560 buzz at the landing square");
     CHECK(profile.active_group_state_count == 1u &&
@@ -4411,7 +4474,8 @@ static void test_c37_f0204_fluxcage_alternate_candidate(void)
               profile.active_group_state[0].map_x == 4 &&
               profile.active_group_state[0].map_y == 1,
           "F0204 skips the primary Fluxcage and lands through its alternate candidate");
-    CHECK(profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_BUZZ &&
+    CHECK(profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE &&
+              profile.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_BUZZ &&
               profile.audio_runtime.totalRequests == 1u,
           "successful Fluxcage-count fallback requests the landing buzz");
 }
@@ -5015,6 +5079,7 @@ static void test_c37_vertical_material_door_blocks_short_creature(void)
 
 static void test_f0241_vertical_door_group_collision(void)
 {
+    for (int saved = 0; saved <= 1; ++saved)
     for (int door_state = 1; door_state <= 2; ++door_state) {
         CSB_V1_RuntimeProfile profile;
         CSB_V1_DungeonData dungeon;
@@ -5044,8 +5109,28 @@ static void test_f0241_vertical_door_group_collision(void)
         profile.party_y = 2;
         seed_test_active_group_target(&profile, (uint16_t)(4u << 10),
                                       0, 0, 1, 0, 0);
-        queue_square_event(&profile, DM1_EVENT_DOOR_ANIMATION,
-                           DM1_EFFECT_CLEAR, 0, 1);
+        if (saved) {
+            CSB_V1_CSBWin512TimerSummary *timer = &profile.csbwin_timers[0];
+            profile.csbwin_body_runtime_summary_valid = 1;
+            profile.csbwin_num_timer = 1;
+            profile.csbwin_timer_summary_count = 1;
+            profile.csbwin_timer_summary_total = 1;
+            profile.csbwin_max_timers = 1;
+            profile.csbwin_timer_queue_summary_total = 1;
+            profile.csbwin_timer_queue_summary_count = 1;
+            profile.csbwin_timer_queue[0] = 0;
+            timer->valid = 1;
+            timer->source_index = 0;
+            timer->function = DM1_EVENT_DOOR_ANIMATION;
+            timer->ubyte6 = 0;
+            timer->ubyte7 = 1;
+            timer->ubyte9 = DM1_EFFECT_CLEAR;
+            CHECK(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1,
+                  "F0241 saved timer materializes");
+        } else {
+            queue_square_event(&profile, DM1_EVENT_DOOR_ANIMATION,
+                               DM1_EFFECT_CLEAR, 0, 1);
+        }
         CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
               "F0241 closing door dispatches");
         if (door_state == 1) {
@@ -5057,7 +5142,15 @@ static void test_f0241_vertical_door_group_collision(void)
             CHECK((raw[real_format_square_offset(0, 1)] & 7u) == 1u &&
                       test_get_le16(raw, 80) < 40u && count_queued_event_type(
                           &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) == 1,
-                  "F0241 damages the group and reopens at its height");
+                  "F0241 damages the group and opens one step at its height");
+            if (saved) {
+                CHECK(profile.csbwin_timers[0].ubyte9 == DM1_EFFECT_CLEAR &&
+                          profile.csbwin_timers[0].time == profile.game_time,
+                      "F0241 saved collision retains CLEAR and next deadline");
+            }
+            CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                      (raw[real_format_square_offset(0, 1)] & 7u) == 2u,
+                  "F0241 retries CLEAR after a creature collision");
         }
     }
 }
@@ -5446,6 +5539,104 @@ static int test_csb_giggler_group_slot_chain_contains(const uint8_t *raw,
     return 0;
 }
 
+static void test_csb_c11_quiver_weapon_slot_modifiers(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    CSB_V1_Champion *c;
+    int i;
+    const uint16_t staff = (uint16_t)(THING_TYPE_WEAPON << 10);
+    make_c38_giggler_steal_fixture(&p, &dungeon, raw, sizeof(raw), 0);
+    dm1v1_event_queue_init(&p.timeline_queue, 0);
+    dungeon.thing_data_bases[THING_TYPE_WEAPON] = 98;
+    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+    test_put_le16(raw, 98, THING_ENDOFLIST);
+    test_put_le16(raw, 100, 34u); /* C058 staff: +2 maximum mana in C01. */
+    c = &p.party_state.Champions[0];
+    for (i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+    c->Slots[12] = staff;
+    c->MaximumMana = 10;
+    c->Attributes = 0;
+    c->EnableActionEventIndex = -1;
+    c->ActionIndex = DM1_ACTION_PUNCH;
+    CHECK(csb_v1_runtime_object_icon_index(&p, staff) == 58,
+          "C11 quiver fixture is source C058 staff");
+    CHECK(csb_v1_runtime_schedule_enable_action_pc34(&p, 0, 1) &&
+          csb_v1_runtime_mark_enable_action_slot_pc34(&p, 0, 2),
+          "C11 schedules action-hand refill");
+    CHECK(csb_v1_runtime_tick_v1(&p) && csb_v1_runtime_tick_v1(&p) &&
+          c->Slots[12] == THING_NONE &&
+          c->Slots[CSB_V1_SLOT_ACTION_HAND] == staff,
+          "F0259 moves source C058 from quiver to action hand");
+    CHECK(c->MaximumMana == 12,
+          "F0301 applies C058 action-hand maximum mana modifier");
+    CHECK((c->Attributes & 0x8b00u) == 0x8b00u,
+          "F0301 marks load, action hand, panel and statistics");
+}
+
+static void test_csb_f0300_hand_object_state(void)
+{
+    static const struct { int type; uint16_t before, after; int icon; } cases[] = {
+        { THING_TYPE_SCROLL, 0x0037u, 0x0437u, 30 },
+        { THING_TYPE_WEAPON, 0x8c02u, 0x0c02u, 5 }
+    };
+    size_t i;
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[160];
+        CSB_V1_Champion *c;
+        uint16_t thing = (uint16_t)(cases[i].type << 10);
+        int projectile = -1;
+        make_c38_giggler_steal_fixture(&p, &dungeon, raw, sizeof(raw), 0);
+        dm1v1_event_queue_init(&p.timeline_queue, 0);
+        dungeon.thing_data_bases[cases[i].type] = 98;
+        dungeon.thing_type_counts[cases[i].type] = 1;
+        test_put_le16(raw, 98, THING_ENDOFLIST);
+        test_put_le16(raw, 100, cases[i].before);
+        c = &p.party_state.Champions[0];
+        c->Slots[CSB_V1_SLOT_ACTION_HAND] = thing;
+        c->Load = (uint16_t)csb_v1_runtime_get_object_weight_pc34_compat(&p, thing);
+        CHECK(csb_v1_runtime_object_icon_index(&p, thing) == cases[i].icon,
+              "F0300 fixture has source open scroll or lit torch");
+        CHECK(csb_v1_runtime_throw_action_hand(&p, 0, &projectile) && projectile >= 0,
+              "F0328 removes the object through the action-hand path");
+        CHECK(test_get_le16(raw, 100) == cases[i].after,
+              "F0300 closes scroll or extinguishes torch preserving payload");
+    }
+}
+
+static void test_csb_f0328_removes_action_hand_modifiers(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    CSB_V1_Champion *c;
+    int projectile = -1;
+    const uint16_t staff = (uint16_t)(THING_TYPE_WEAPON << 10);
+    make_c38_giggler_steal_fixture(&p, &dungeon, raw, sizeof(raw), 0);
+    dm1v1_event_queue_init(&p.timeline_queue, 0);
+    dungeon.thing_data_bases[THING_TYPE_WEAPON] = 98;
+    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
+    test_put_le16(raw, 98, THING_ENDOFLIST);
+    test_put_le16(raw, 100, 34u); /* C058 staff grants +2 maximum mana. */
+    c = &p.party_state.Champions[0];
+    c->Slots[CSB_V1_SLOT_ACTION_HAND] = staff;
+    c->MaximumMana = 12;
+    c->Load = (uint16_t)csb_v1_runtime_get_object_weight_pc34_compat(&p, staff);
+    c->Attributes = 0;
+    CHECK(csb_v1_runtime_object_icon_index(&p, staff) == 58 && c->Load > 0,
+          "F0328 fixture owns a weighted C058 action-hand staff");
+    CHECK(csb_v1_runtime_throw_action_hand(&p, 0, &projectile) && projectile >= 0,
+          "F0328 throws the source action-hand staff");
+    CHECK(c->Slots[CSB_V1_SLOT_ACTION_HAND] == THING_NONE &&
+          c->MaximumMana == 10 && c->Load == 0,
+          "F0300 removes the staff's mana bonus and weight");
+    CHECK((c->Attributes & 0x8b00u) == 0x8b00u,
+          "F0300 marks action hand, load, panel and statistics");
+}
+
 static void test_c38_giggler_steals_hand_slots_into_group_slot_chain(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -5759,7 +5950,8 @@ static void test_c38_red_dragon_launches_source_projectile(void)
                       "F0213 applies the C15 fireball burst at creation and records its C25 receipt");
                 CHECK(sound_requests_after_f0213 ==
                           sound_requests_before_impact + 1u &&
-                          profile.audio_runtime.pendingSoundIndex == expected_sound,
+                          profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE &&
+                          profile.audio_runtime.lastPlayedSoundIndex == expected_sound,
                       "F0213 requests the correct Atari ST explosion sound exactly once at C15 creation");
                 CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
                       "C25 fireball runs on the tick following its F0213 creation");
@@ -7544,7 +7736,8 @@ static void test_csb_f0213_giggler_death_has_no_fixed_drop_sound(void)
     CHECK(test_get_le16(raw, 82) == 0xffffu,
           "lethal F0213 removes the single C02 group from its Thing slot");
     CHECK(profile.audio_runtime.totalRequests == sound_requests_before + 1u &&
-              profile.audio_runtime.pendingSoundIndex ==
+              profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE &&
+              profile.audio_runtime.lastPlayedSoundIndex ==
                   CSB_V1_ATARI_ST_SOUND_WEAK_EXPLOSION,
           "F0213 emits its explosion sound without an inapplicable fixed-drop thud");
 }
@@ -13453,6 +13646,9 @@ int main(void)
     test_csb_f0304_throw_experience();
     test_csb_f0330_c11_lifecycle();
     test_csb_f0401_influence_experience();
+    test_csb_c11_quiver_weapon_slot_modifiers();
+    test_csb_f0300_hand_object_state();
+    test_csb_f0328_removes_action_hand_modifiers();
     test_csb_f0325_pending_stamina_damage();
     test_csb_f0328_throw_stamina_underflow();
     test_csb_f0390_runtime_acting_order();
@@ -13487,9 +13683,11 @@ int main(void)
     test_csb_f0412_magic_map();
     test_csb_magic_map_expiry();
     test_csb_c70_light_decay();
+    test_csb_invisibility_expiry_marks_champion_icons();
     test_csb_overlapping_spell_expiry();
     test_timeline_events_fire_before_game_time_increment();
     test_csb_door_crush_reopens_on_party();
+    test_csb_door_closed_trigger_noop();
     test_timeline_square_events_mutate_real_format_map_bytes();
     test_timeline_corridor_text_and_generator_mutations();
     test_c37_group_approach_creates_empty_destination_thing_list();

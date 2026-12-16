@@ -37,6 +37,26 @@ static int csb_v1_amiga_enda_runtime_apply_palette(
     return 1;
 }
 
+/* The authentic ENDA SO records immediately follow displayed frames.
+ * F1186 runs before the next F1227 waits for the frame deadline. */
+static int csb_v1_amiga_enda_runtime_dispatch_adjacent_sound(
+    CSB_V1_AmigaEndaRuntime *runtime,
+    CSB_V1_AmigaEndaSoundCallback play_sound, void *sound_context)
+{
+    CSB_V1_AmigaEndaPlayback *playback = &runtime->playback;
+    while (playback->next_offset <= playback->size &&
+           playback->size - playback->next_offset >= 6u &&
+           playback->data[playback->next_offset] == 'S' &&
+           playback->data[playback->next_offset + 1u] == 'O') {
+        CSB_V1_AmigaEndaEvent event;
+        if (csb_v1_amiga_enda_playback_advance(playback, 0u, &event) != 1 ||
+            event.kind != CSB_V1_AMIGA_ENDA_EVENT_SOUND) return 0;
+        ++runtime->sound_event_count;
+        if (play_sound) play_sound(sound_context, &event);
+    }
+    return 1;
+}
+
 int csb_v1_amiga_enda_runtime_init(CSB_V1_AmigaEndaRuntime *runtime,
                                    const uint8_t *data, size_t size)
 {
@@ -92,6 +112,8 @@ int csb_v1_amiga_enda_runtime_advance(
                 return -1;
             }
             ++runtime->base_frame_count;
+            if (!csb_v1_amiga_enda_runtime_dispatch_adjacent_sound(
+                    runtime, play_sound, sound_context)) return -1;
             return 1;
         }
         case CSB_V1_AMIGA_ENDA_EVENT_DELTA_FRAME: {
@@ -107,6 +129,8 @@ int csb_v1_amiga_enda_runtime_advance(
                 return -1;
             }
             ++runtime->delta_frame_count;
+            if (!csb_v1_amiga_enda_runtime_dispatch_adjacent_sound(
+                    runtime, play_sound, sound_context)) return -1;
             return 1;
         }
         case CSB_V1_AMIGA_ENDA_EVENT_SOUND:

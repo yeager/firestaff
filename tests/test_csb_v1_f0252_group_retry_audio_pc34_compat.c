@@ -87,11 +87,14 @@ static void run_retry(int audible)
           "F0252 commits the linked raw C04 relocation before audio");
     if (audible) {
         CHECK(profile.audio_runtime.totalRequests == requests_before + 2u &&
-                  profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_BUZZ,
+                  profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE &&
+                  profile.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_BUZZ,
               "C61 publishes the source buzz alongside F0267 movement audio");
     } else {
         CHECK(profile.audio_runtime.totalRequests == requests_before + 1u &&
-                  profile.audio_runtime.pendingSoundIndex != CSB_V1_SOUND_BUZZ,
+                  profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE &&
+                  profile.audio_runtime.lastPlayedSoundIndex != CSB_V1_SOUND_NONE &&
+                  profile.audio_runtime.lastPlayedSoundIndex != CSB_V1_SOUND_BUZZ,
               "C60 retains F0267 movement audio without the C61 buzz");
     }
 }

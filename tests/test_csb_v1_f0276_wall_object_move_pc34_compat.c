@@ -174,11 +174,19 @@ int main(void)
               profile.timeline_queue.events[0].type == DM1_EVENT_FAKEWALL &&
               profile.timeline_queue.events[0].c_effect == DM1_EFFECT_SET,
           "F0276 C001 object arrival consumes its loaded wall C03 record");
-    CHECK(profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_SWITCH &&
-              profile.audio_runtime.pendingVolume == 3 &&
-              profile.audio_runtime.pendingPriority == 15u &&
-              profile.audio_runtime.totalRequests == 1u,
-          "Audible C001 requests the original prioritized switch sound");
+    {
+        int16_t sound = CSB_V1_SOUND_NONE, volume = 0;
+        const CsbV1Pc34SoundSpec *spec =
+            csb_v1_audio_runtime_pc34_sound_spec(CSB_V1_SOUND_SWITCH);
+        CHECK(profile.audio_runtime.pendingSoundIndex == CSB_V1_SOUND_NONE &&
+              profile.audio_runtime.totalRequests == 1u &&
+              profile.audio_runtime.totalCompletedPlays == 1u &&
+              csb_v1_audio_runtime_completed_play_details_at(
+                  &profile.audio_runtime, 1u, &sound, &volume) &&
+              sound == CSB_V1_SOUND_SWITCH && volume == 3 &&
+              spec && spec->priority == 15u,
+              "Audible C001 plays the original prioritized switch sound after F0261");
+    }
 
     make_loaded_chain(&dungeon, raw, 1, 1, 0);
     put_le16(raw, 76, (unsigned short)((DM1_EFFECT_HOLD << 3) | (1u << 5)));

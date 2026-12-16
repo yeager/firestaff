@@ -236,8 +236,8 @@ static void test_group_relative_and_absolute_rotation(void)
              "party-map attacking group returns activeGroupIndex + 2");
     check_packed4(result.directions_packed, 2, 2, 2, 2,
                   "absolute group teleporter sets every direction to rotation");
-    check_packed4(result.cells_packed, 2, 2, 2, 2,
-                  "absolute group teleporter rotates each cell by direction delta");
+    check_packed4(result.cells_packed, 2, 3, 0, 1,
+                  "absolute group teleporter rotates all cells by the first direction delta");
 }
 
 static void test_group_centered_and_quarter_rotation(void)
@@ -287,6 +287,17 @@ static void test_group_centered_and_quarter_rotation(void)
                  result.cells_packed, 1),
              1,
              "quarter-square relative teleporter rotates second cell by teleporter rotation");
+    {
+        CSB_V1_TeleporterRotationRuntimeTeleporterPc34 absolute = abs_teleporter(2);
+        CHECK_EQ(csb_v1_teleporter_rotation_apply_group_pc34_compat(
+                     &absolute, &group, &result), 0,
+                 "absolute quarter-square teleporter applies");
+        check_packed4(result.directions_packed, 2, 2, 0, 0,
+                      "absolute quarter-square teleporter sets directions");
+        CHECK_EQ(result.cells_packed, group.cells_packed,
+                 "F0262 absolute quarter-square teleporter preserves cells");
+    }
+
 }
 
 static void test_projectile_and_object_rotation(void)

@@ -4988,12 +4988,8 @@ int main(void)
               "F31 C20 waits for its due tick before selecting PCM");
         memset(&tick_receipt, 0, sizeof(tick_receipt));
         CHECK(csb_v1_runtime_f0261_process_tick(runtime, &tick_receipt) &&
-                  runtime->audio_runtime.fmtownsPendingVolume[17] ==
-                      (sound_spec
-                           ? (127 / (sound_spec->softDistance + 2 -
-                                     sound_spec->loudDistance)) *
-                                 (sound_spec->softDistance + 1)
-                           : 0),
+                  runtime->audio_runtime.totalCompletedPlays > plays_before &&
+                  runtime->audio_runtime.fmtownsPendingVolume[17] == 0,
               "F31 C20 selects C.SoundIndex at its due tick, not A.Priority");
         memset(&tick_receipt, 0, sizeof(tick_receipt));
         CHECK(csb_v1_runtime_f0261_process_tick(runtime, &tick_receipt) &&

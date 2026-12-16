@@ -72,13 +72,6 @@ int csb_v1_amiga_enda_playback_advance(
         else
             playback->pending_vbl += elapsed_vbl;
     }
-    if (playback->wait_vbl > playback->pending_vbl) {
-        playback->wait_vbl = (uint16_t)(playback->wait_vbl - playback->pending_vbl);
-        playback->pending_vbl = 0u;
-        return 0;
-    }
-    playback->pending_vbl -= playback->wait_vbl;
-    playback->wait_vbl = 0u;
 
     /* Reject hostile loop structures without unbounded work in one host tick.
      * The authentic ENDA stream needs fewer than 500 record transitions. */
@@ -90,6 +83,22 @@ int csb_v1_amiga_enda_playback_advance(
 
         if (!csb_v1_amiga_enda_playback_step(playback, offset, &step))
             return -1;
+        /* F1204/F1205 call F1227 before setting the new VBlank count.
+         * F1181/F1186 still run immediately between presentations. Only the
+         * next F1227 must wait for the preceding frame's deadline. */
+        if ((step.tag0 == 'E' && step.tag1 == 'N') ||
+            (step.tag0 == 'D' && step.tag1 == 'L') ||
+            (step.tag0 == 'D' && step.tag1 == 'O')) {
+            /* F1199 also waits for the final presentation before returning. */
+            if (playback->wait_vbl > playback->pending_vbl) {
+                playback->wait_vbl = (uint16_t)(
+                    playback->wait_vbl - playback->pending_vbl);
+                playback->pending_vbl = 0u;
+                return 0;
+            }
+            playback->pending_vbl -= playback->wait_vbl;
+            playback->wait_vbl = 0u;
+        }
         playback->next_offset = step.next_offset;
 
         if (step.tag0 == 'F' && step.tag1 == 'O') {
