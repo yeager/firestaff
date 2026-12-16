@@ -2,12 +2,16 @@
 presented dungeon frame after the title/menu route and Enter input. The frame
 shows the dungeon viewport and HUD; this verifies original-game startup into
 runtime only. Firestaff was not captured at the same pose, so viewport and HUD
-parity remain unverified. SKProject `SKWINSPX/src/v5/skguidr5.cpp` also confirms
+parity remain unverified. SKProject `SKWINSPX/src/v5/skguidr5.cpp` confirms
 the expanded detail pane draws current/max HP, stamina and mana in rects
-`0x226–0x228` (`DM2_DRAW_PLAYER_3STAT_TEXT`); Firestaff's production M11 pass
-does not yet bind that text or an authenticated expanded-pane state. Do not
-draw these values into the compact HUD without source state proving the pane
-is expanded.
+`0x226–0x228` (`DM2_DRAW_PLAYER_3STAT_TEXT`). Firestaff binds the selected
+hero index, but that alone does not establish the source inventory/detail-pane
+visibility transition needed by the production M11 renderer. The source query
+for rectangle 549 currently resolves to `(104,222,45,25)`, while the loaded
+`INTERFACE_CHARSHEET/0/0` image is 224x136; the generic image-blit query does
+not yield a valid crop for that route. Keep the detail pane open until its
+source rectangle/draw semantics and live visibility state are resolved. Do
+not draw these values into the compact HUD.
 
 2026-12-15 DOS zero-scale HUD follow-up: Retail tests verify the source
 pane remains visible for empty bars. Additional poses and platforms remain
