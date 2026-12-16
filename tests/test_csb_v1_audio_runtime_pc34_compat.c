@@ -406,7 +406,7 @@ static void test_amiga_deferred_sound_request(void)
     csb_v1_runtime_cleanup(&profile);
 }
 
-static void test_immediate_clears_pending(void)
+static void test_immediate_preserves_pending(void)
 {
     CsbV1AudioRuntime runtime;
     CsbV1AudioRequest request;
@@ -421,9 +421,13 @@ static void test_immediate_clears_pending(void)
           "immediate request plays");
     CHECK(runtime.lastPlayedSoundIndex == CSB_V1_SOUND_SCREAM,
           "immediate sound becomes last played");
-    CHECK(runtime.pendingSoundIndex == CSB_V1_SOUND_NONE,
-          "immediate request clears stale pending sound");
+    CHECK(runtime.pendingSoundIndex == CSB_V1_SOUND_MOVE_SKELETON &&
+              runtime.pendingVolume == 2 && runtime.pendingPriority == 40,
+          "F0064 immediate playback preserves the pending sound");
     CHECK(runtime.totalImmediatePlays == 1, "immediate play counted");
+    CHECK(csb_v1_audio_runtime_flush_pending(&runtime) == 1 &&
+              runtime.lastPlayedSoundIndex == CSB_V1_SOUND_MOVE_SKELETON,
+          "F0065 subsequently plays the retained pending sound");
 }
 
 static void test_pending_priority_arbitration(void)
@@ -535,7 +539,7 @@ int main(void)
     test_completed_play_history();
     test_amiga_stereo_queue();
     test_amiga_deferred_sound_request();
-    test_immediate_clears_pending();
+    test_immediate_preserves_pending();
     test_pending_priority_arbitration();
     test_flush_contract();
     test_save_snapshot_is_runtime_bounded();

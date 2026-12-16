@@ -153,11 +153,9 @@ static void test_f0064_f0065_pending_sound_runtime(void)
 
     CHECK(csb_v1_audio_runtime_request(&runtime, &immediate) == 1);
     CHECK(runtime.lastPlayedSoundIndex == CSB_V1_SOUND_PARTY_DAMAGED);
-    CHECK(runtime.pendingSoundIndex == CSB_V1_SOUND_NONE);
+    CHECK(runtime.pendingSoundIndex == CSB_V1_SOUND_SPELL);
+    CHECK(runtime.pendingVolume == 48 && runtime.pendingPriority == 6);
     CHECK(runtime.totalImmediatePlays == 1);
-    CHECK(csb_v1_audio_runtime_flush_pending(&runtime) == 0);
-
-    CHECK(csb_v1_audio_runtime_request(&runtime, &equalHigherPriority) == 1);
     CHECK(csb_v1_audio_runtime_flush_pending(&runtime) == 1);
     CHECK(runtime.lastPlayedSoundIndex == CSB_V1_SOUND_SPELL);
     CHECK(runtime.pendingSoundIndex == CSB_V1_SOUND_NONE);

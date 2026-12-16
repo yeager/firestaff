@@ -570,7 +570,8 @@ int csb_v1_audio_runtime_request(CsbV1AudioRuntime* runtime,
         csb_v1_audio_record_completed_play(runtime, request->soundIndex,
                                            request->volume, 0u, 0u);
         runtime->totalImmediatePlays++;
-        csb_v1_audio_clear_pending(runtime);
+        /* ReDMCSB F0064 immediately starts the sample. G0583/G0584
+         * remain owned by F0065 until the next pending-sound flush. */
         return 1;
     }
 
