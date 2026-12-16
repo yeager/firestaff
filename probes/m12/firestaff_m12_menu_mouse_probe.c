@@ -109,8 +109,8 @@ static void main_card_center(int entry, int* cx, int* cy) {
     const int gridLeft = railX + railW + 44;
     const int gridTop = 40;
     const int gridBottom = 1080 - 130;
-    const int gap = 22;
-    const int cols = 3;
+    const int gap = 18;
+    const int cols = 4;
     const int cardW = (1920 - gridLeft - 48 - gap * (cols - 1)) / cols;
     const int cardH = (gridBottom - gridTop - gap) / 2;
     int col = entry % cols;
@@ -141,7 +141,7 @@ int main(void) {
         M12_StartupMenuState s;
         init_probe_menu_state(&s);
         int allOk = 1;
-        for (int entry = 0; entry < 4; ++entry) {
+        for (int entry = 0; entry < 5; ++entry) {
             int cx, cy;
             main_card_center(entry, &cx, &cy);
             M12_MouseHit h_ = M12_ModernMenu_HitTest(&s, cx, cy);
@@ -152,7 +152,7 @@ int main(void) {
             }
         }
         record(&t, "INV_MOUSE_01", allOk,
-               "hit-test maps visible game card centres to entry indices 0..3");
+               "hit-test maps visible game card centres to entry indices 0..4");
     }
 
     /* ---------- INV_MOUSE_02 ---------- */
