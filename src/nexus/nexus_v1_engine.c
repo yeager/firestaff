@@ -62,6 +62,8 @@ static const Nexus_V1_KnownFileHash g_nexus_known_boot_files[] = {
     {"RLOWFIX.BIN", "bb650a4e6f7b6374ba8aa86a61f8f523"},
     {"TITLE.BIN", "0b293be24d06eb550b27442ac9e8924c"},
     {"TITLE.BIN", "5c917a7db5bb0409d5d84086886c9aa6"},
+    /* Japanese retail TITLE.BIN, also identified in asset_status_m12.c. */
+    {"TITLE.BIN", "693e0f451da462072ff39dfec553c544"},
     {"GAMEOVER.BIN", "d692c8f25400cdcd44559194873c1e12"},
     {"LOGOBG.DG2", "c594ac2c06e07a9e26a9945668a7b08a"},
     {"TITLE.CG", "80fa961fa95d7a0cb57e9a62f48786c8"},

@@ -293,13 +293,20 @@ int main(void)
     free(test_engine);
     {
         const char *data_dir = getenv("FIRESTAFF_NEXUS_DATA_DIR");
-        if (data_dir && data_dir[0] &&
-            nexus_v1_launcher_init(data_dir) == 0) {
+        int launcher_ready = data_dir && data_dir[0]
+            ? nexus_v1_launcher_init(data_dir) == 0 : 0;
+        if (data_dir && data_dir[0] && !launcher_ready) {
+            fprintf(stderr, "FAIL: initialize authentic Nexus launcher\n");
+            ++failures;
+        }
+        if (launcher_ready) {
             int input_kind;
             for (input_kind = 0; input_kind < 2; ++input_kind) {
                 M11_GameViewState live_state;
                 Nexus_V1_Engine *engine = nexus_v1_launcher_get_engine();
+                Nexus_TitleScreen *live_title = calloc(1U, sizeof(*live_title));
                 M11_GameInputResult input_result;
+                int title_load_result = live_title ? nexus_title_load(live_title, engine) : -1;
                 M11_GameView_Init(&live_state);
                 live_state.active = 1;
                 live_state.sourceKind = M11_GAME_SOURCE_NEXUS_DGN;
@@ -312,8 +319,60 @@ int main(void)
                 }
                 nexus_v1_retail_title_menu_init(
                     &live_state.nexusState.retail_title_menu);
+                if (!live_title || title_load_result != 0 ||
+                    live_title->retail_menu_source_region ==
+                        NEXUS_V1_TITLE_MENU_SOURCE_NONE) {
+                    fprintf(stderr, "Title load result=%d region=%d\n", title_load_result,
+                            live_title ? live_title->retail_menu_source_region : -1);
+                    if (live_title) nexus_title_free(live_title);
+                    free(live_title);
+                    fprintf(stderr, "FAIL: load authentic Nexus title for Configuration\n");
+                    ++failures;
+                    M11_GameView_Shutdown(&live_state);
+                    nexus_v1_launcher_shutdown();
+                    break;
+                }
+                live_state.nexusTitleScreen = live_title;
                 (void)M11_GameView_HandleInput(
                     &live_state, M12_MENU_INPUT_ACTION);
+                (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_DOWN);
+                (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_DOWN);
+                (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_ACCEPT);
+                if (!live_state.nexusState.retail_title_menu.configuration_active ||
+                    (input_kind == 0
+                        ? M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_ACCEPT)
+                        : M11_GameView_HandlePointerButton(&live_state, 220, 70,
+                            DM1_V1_MOUSE_MASK_LEFT_PC34)) != M11_GAME_INPUT_REDRAW ||
+                    engine->audio.music_enabled) {
+                    fprintf(stderr, "FAIL: authentic Configuration music selection\n");
+                    ++failures;
+                }
+                if (input_kind == 0) {
+                    for (int row = 0; row < 3; ++row) {
+                        (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_DOWN);
+                        (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_ACCEPT);
+                    }
+                } else {
+                    (void)M11_GameView_HandlePointerButton(&live_state, 190, 94,
+                        DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    (void)M11_GameView_HandlePointerButton(&live_state, 250, 116,
+                        DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    (void)M11_GameView_HandlePointerButton(&live_state, 220, 140,
+                        DM1_V1_MOUSE_MASK_LEFT_PC34);
+                }
+                (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_BACK);
+                (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_ACCEPT);
+                if (!live_state.nexusState.retail_title_menu.configuration_active ||
+                    live_state.nexusState.retail_title_menu.music_enabled ||
+                    live_state.nexusState.retail_title_menu.stereo_enabled ||
+                    !live_state.nexusState.retail_title_menu.easy_level_enabled ||
+                    live_state.nexusState.retail_title_menu.monster_gauge_enabled) {
+                    fprintf(stderr, "FAIL: retain authentic Configuration selections\n");
+                    ++failures;
+                }
+                (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_BACK);
+                (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_UP);
+                (void)M11_GameView_HandleInput(&live_state, M12_MENU_INPUT_UP);
                 if (input_kind == 0) {
                     input_result = M11_GameView_HandleInput(
                         &live_state, M12_MENU_INPUT_ACCEPT);
@@ -331,6 +390,7 @@ int main(void)
                     engine->game.party_x != 29 ||
                     engine->game.party_y != 47 ||
                     engine->game.party_dir != NEXUS_DIR_NORTH ||
+                    engine->audio.music_enabled ||
                     live_state.nexusState.champion_select_active) {
                     fprintf(stderr,
                             "FAIL: authentic retail New Game %s handoff\n",

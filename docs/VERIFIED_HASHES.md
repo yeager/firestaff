@@ -76,6 +76,7 @@ startup route:
 | Region/source | File | MD5 | SHA256 | Size |
 |---|---|---|---|---:|
 | Japanese Saturn retail | `RLOWFIX.BIN` | `bb650a4e6f7b6374ba8aa86a61f8f523` | `f2686bf3d6b971c5eaa613b2619b7e1bb7958a8045876296a83509f137be18b0` | 72,332 |
+| Japanese Saturn retail | `TITLE.BIN` | `693e0f451da462072ff39dfec553c544` | `51f1f18b68acf5993b00ffcb458ef2a7372b21595656f3ed5b95520c9a305fc3` | 112,216 |
 
 ## All Files
 

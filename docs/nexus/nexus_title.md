@@ -882,3 +882,14 @@ Firestaff output plane, and verification report are retained in
 The test and report verify one NBG1 contribution; they do not compose the full
 VDP1+VDP2 frame, establish all MAPD transition frames or original-Saturn
 parity, or permit production rendering.
+
+### Japanese retail title admission and live menu handoff
+
+The Japanese retail `TITLE.BIN` is accepted by the boot asset validator using
+its independently recorded MD5. The live menu test loads the authentic title,
+changes the music setting through keyboard and pointer input, returns to the
+main menu, and starts a new game. Both paths check the initial dungeon position
+and the retained music setting. Set `FIRESTAFF_NEXUS_DATA_DIR` to the extracted
+Japanese retail directory when running `nexus_v1_m11_retail_title_menu`.
+The test verifies the host handoff and music flag, with CD audio decoding still
+subject to its separate evidence requirements.
