@@ -13095,3 +13095,8 @@ The $A097 call and IRQ scheduling remain caller-owned.
 
 The [main presentation continuation](docs/source-lock/theron-disassembly/theron-main-present-20261216.md)
 projects the source outline path and the external interaction call boundary.
+
+The [input action boundaries](docs/THERON_V1_SCENE_INPUT_ACTION.md) cover
+the direction repeat gate and pending counters. A focused test composes
+the held pad, live IRQ and these boundaries. Movement and queue processing
+remain outside that test.

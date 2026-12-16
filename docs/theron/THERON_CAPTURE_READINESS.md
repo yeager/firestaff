@@ -2183,3 +2183,13 @@ The generated reports live at:
 - `parity-evidence/theron_v1_runtime_screenshot_promotion_checklist.md` —
   per-row reviewer checklist with machine + reviewer sign-off verdicts
   and the current `REVIEW_CHECKLIST_NO_ROW_PROMOTED` lock.
+
+## Native Debug probe on December 16
+
+The current Debug build on TRV2 was run three times with
+`--game theron --debug --boot-probe --script 'enter,enter,action'`.
+The JP CUE route reached `theron-runtime` with `levelLoaded=1`,
+authenticated spawn and Track 01 and Track 19 readiness. The US raw
+Track 02 route reached the same runtime and authenticated spawn in
+three runs. The probe reports the host runtime handoff. It does not
+verify playable native scene rendering or complete input parity.
