@@ -24,6 +24,12 @@ links use source level coordinates. Retail English and French fixtures pass.
 Ladder-based links, upper-pit fallback and the remaining scout behavior
 still need source and runtime verification.
 
+2026-12-16 DOS magic maps: successful scout destination clicks now mark the
+right panel dirty after writing the minion target. This follows the source
+panel refresh side effect. The conditional party-teleporter destination
+override and source creature-cache release still need runtime state owners and
+authenticated regression coverage.
+
 2026-12-15 DOS magic maps: linked teleporter destinations now use the
 source creature marker rule. Retail English and French fixtures verify the
 marker. Scout click redirection through teleporters, stairs and pits, and
@@ -72,51 +78,26 @@ separately.
 
 2026-12-15 French DOS startup: the original French IBMIOP intro now plays through the M11 presenter using edition-specific authenticated media. The real-media tests cover 217 native intro frames and 600 END display ticks, including 12 holds. Physical display and audio and full gameplay parity remain unverified.
 
-2026-12-09 SKProject map-click event variants: the bounded
-`dm2_v1_skproject_click_magical_map_at` receipt now requires an explicit
-runtime variant and accepts DOS/SPX v5 event `0x55` or SKWIN/SPX v4 event
-`0x96`, matching `SKULLWIN/c_1031.cpp:834-1001`,
-`SKWINSPX/src/v4/skuievnt.cpp:636-694`, `SKWINSPX/src/v5/SK1031.cpp:834-1001`,
-and `SKWIN/SkWinCore.cpp:24955-25049`. Tests cover each source event ID and
-cross-variant rejection. Firestaff's authenticated PC click matrix currently
-emits event 150 for rect 99; the live M11 DM2 event switch handles map rune
-events 151-154 but has no event-150 case, so that route falls through as
-ignored input. The matrix has no corresponding event-85 route for the DOS/SPX
-v5 source variant either. `dm2_v1_runtime_collect_magic_map_grid` has callers
-only in save/load tests, and the GUI map-grid draw callback has no production
-owner. M11's generic `m11_draw_fullscreen_map` is not a substitute: the DM2
-branch returns from `M11_GameView_Draw` before the common overlay dispatch,
-and the generic renderer uses host tile colors rather than the DM2 GDAT map
-atlas. The [DM2 manual's Magick Maps section](https://www.mocagh.org/ftl/dm2-manual.pdf#page=21)
-says a map is readied in a hand and activated through its action button;
-advanced maps expose creature/item/projectile/stationary controls. The
-[hintbook's Scout Map section](https://www.mocagh.org/ftl/dm2-hintbook.pdf#page=9)
-requires clicks to send the minion to a marked cell and repeated clicks to
-route it up or down stairs and pits. Greatstone's local PC1.0 graphics
-catalogue and DMWeb's data-file notes remain evidence for authentic GDAT
-identity and heterogeneous-record boundaries, not proof of a live map UI.
-Keep this feature PARTIAL: no production M11 map composition/click transaction
-owns rect 99, map-level/tile resolution, minion validation, teleporter
-override, destination mutation, cache release, panel refresh, or
-edition-specific routes. The exact SKWINSPX v4 transaction is
-`CLICK_MAGICAL_MAP_AT` (`skuievnt.cpp:603-661`): derive the selected map item
-from active champion/hand, require a map chip and a valid minion missile,
-subtract rect 99's origin and map offsets, reject interline pixels, divide by
-source cell width/gap, resolve the destination with `CALC_VECTOR_W_DIR` then
-`LOCATE_OTHER_LEVEL`, inspect the destination tile, apply the special
-teleporter target override, write the minion destination, free its creature
-cache, refresh the right panel, and restore the active map. SKWINSPX v5
-`DM2_CLICK_MAGICAL_MAP_AT` (`SK1031.cpp:806-970`) follows the same sequence
-with event `0x55`; its map geometry is supplied by `v1d274a/e` and `v1d274c/50`,
-and the world origin/facing by `v1e0b82/83/84`. Keep the separate event IDs and
-the per-edition geometry/state owners explicit. The focused cell test uses
-the SKProject map-chip dimensions (7x7 pixels with one-pixel interlines), not
-guessed map-cell sizes. The bounded helper's
-`source_curacthero` argument is one-based like SKProject's `curacthero`;
-`dm2_v1_runtime_get_active_champion_index` returns zero-based and must be
-converted by a future caller. A focused regression rejects zero to prevent
-that caller-boundary off-by-one. Do not claim map-click parity until the live
-transaction and rendered map are bound to authenticated platform input/data.
+2026-12-09 SKProject map-click event variants: focused helper tests cover the
+DOS/SPX v5 event `0x55` and SKWIN/SPX v4 event `0x96`, with cross-variant
+rejection. The DOS production path now owns rect 99 composition and scout
+clicks: it resolves map cells, validates the live minion missile, applies
+stairs and pit destination lookup, writes the minion destination, and marks
+the right panel dirty. Retail English and French fixtures cover rendered
+GDAT map panels, rune controls, dynamic markers, map clicks and vertical
+destination changes. The source transaction also conditionally redirects a
+click on a party teleporter target and frees the minion creature cache; these
+two side effects are still missing. The live map renderer and input route are
+DOS-specific. SPX v4/v5, Amiga, Macintosh and FM Towns routes, complete dynamic
+tile summaries and full gameplay parity remain open. Source comparison:
+`SKWINSPX/src/v4/skuievnt.cpp::CLICK_MAGICAL_MAP_AT`,
+`SKWINSPX/src/v5/SK1031.cpp::DM2_CLICK_MAGICAL_MAP_AT`, and
+`SKWINSPX/src/v5/skguidrw.cpp` map marker state and draw owner. The retail
+[DM2 manual](https://www.mocagh.org/ftl/dm2-manual.pdf#page=21) and
+[hintbook](https://www.mocagh.org/ftl/dm2-hintbook.pdf#page=9) describe scout
+map destination selection and stair/pit routing. DMWeb full-level maps and
+Greatstone's original-resource catalogues provide topology and asset identity
+cross-checks, not runtime behavior authority.
 
 2026-12-09 DM2 map-reference cross-check: DMWeb publishes full-level DM2
 maps generated with DMDC2 and alternate maps by Miriam Egas/Daniel Dekkers
