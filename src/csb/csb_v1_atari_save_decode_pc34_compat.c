@@ -1,6 +1,7 @@
 #include "csb_v1_atari_save_decode_pc34_compat.h"
 #include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "csb_v1_dungeon_tail_pc34_compat.h"
+#include "csb_v1_runtime_pc34_compat.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -507,10 +508,10 @@ int csb_v1_atari_save_decode_party_pc34_compat(
             champion->Statistics[target][CSB_V1_STAT_MIN] = source[72u + stat * 3u];
         }
         for (stat = 0; stat < CSB_V1_FULL_SKILL_COUNT; ++stat) {
-            uint16_t level = read_be16(source + 92u + (size_t)stat * 6u);
+            champion->SkillTemporaryExperience[stat] =
+                (int16_t)read_be16(source + 92u + (size_t)stat * 6u);
             champion->SkillExperience[stat] = ((uint32_t)read_be16(source + 94u + (size_t)stat * 6u) << 16) |
                                                read_be16(source + 96u + (size_t)stat * 6u);
-            if (stat < CSB_V1_SKILL_COUNT) champion->Skills[stat] = (uint8_t)(level > 255u ? 255u : level);
         }
         champion->SkillExperienceValid = 1u;
         for (stat = 0; stat < CSB_V1_SLOT_COUNT; ++stat) {
@@ -518,6 +519,32 @@ int csb_v1_atari_save_decode_party_pc34_compat(
         }
         champion->Load = read_be16(source + 272u);
         champion->ShieldStrength = read_be16(source + 274u);
+    }
+    {
+        /* F0303 derives mastery from base/hidden experience and temporary
+         * experience. The on-disk SKILL word is never a mastery level.
+         * Ignore equipment here because Skills is the unmodified cache. */
+        CSB_V1_RuntimeProfile *profile =
+            (CSB_V1_RuntimeProfile *)calloc(1u, sizeof(*profile));
+        int skill;
+        if (!profile) return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+        profile->variant_id = info.initial_word_bytes ? CSB_V1_VARIANT_AMIGA35_EN
+                                             : CSB_V1_VARIANT_ST20_EN;
+        profile->party_state_valid = 1;
+        profile->party_state.ChampionCount = 1;
+        for (i = 0; i < info.champion_count; ++i) {
+            profile->party_state.Champions[0] = out_party->Champions[i];
+            for (skill = 0; skill < CSB_V1_SKILL_COUNT; ++skill) {
+                int level = csb_v1_runtime_get_champion_skill_level(
+                    profile, 0, skill | 0x4000);
+                if (level < 1 || level > 255) {
+                    free(profile);
+                    return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+                }
+                out_party->Champions[i].Skills[skill] = (uint8_t)level;
+            }
+        }
+        free(profile);
     }
     if (out_info) *out_info = info;
     return CSB_V1_ATARI_SAVE_OK;
@@ -643,9 +670,8 @@ static void csb_v1_atari_save_write_owned_champion(uint8_t *dst,
             champion->Statistics[source_stat][CSB_V1_STAT_MIN];
     }
     for (i = 0; i < CSB_V1_FULL_SKILL_COUNT; ++i) {
-        uint16_t level = (i < CSB_V1_SKILL_COUNT) ? champion->Skills[i] :
-            read_be16(dst + 92u + (size_t)i * 6u);
-        write_be16(dst + 92u + (size_t)i * 6u, level);
+        write_be16(dst + 92u + (size_t)i * 6u,
+                   (uint16_t)champion->SkillTemporaryExperience[i]);
         write_be16(dst + 94u + (size_t)i * 6u,
                    (uint16_t)(champion->SkillExperience[i] >> 16));
         write_be16(dst + 96u + (size_t)i * 6u,

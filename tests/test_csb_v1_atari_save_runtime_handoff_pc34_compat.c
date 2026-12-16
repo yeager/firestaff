@@ -77,7 +77,9 @@ static int native_champion_header_matches(const uint8_t *bytes,
     size_t count = info->character_data_bytes / 2u;
     return native_plain_word(characters, character_key, count, second + 12u) == 0x5152u &&
            native_plain_word(characters, character_key, count, second + 14u) == 0x0301u &&
-           native_plain_word(characters, character_key, count, second + 32u) == 0xfff6u;
+           native_plain_word(characters, character_key, count, second + 32u) == 0xfff6u &&
+           native_plain_word(characters, character_key, count, second + 46u) == 1u &&
+           native_plain_word(characters, character_key, count, second + 46u + 19u * 3u) == 321u;
 }
 
 int main(void)
@@ -454,6 +456,9 @@ int main(void)
         strcmp(runtime.party_state.Champions[0].Name, "HALK") != 0 ||
         /* The supplied Atari MINI has ActionDefense = -10 at CHAMPION +64. */
         runtime.party_state.Champions[0].ActionDefense != 0xfff6u ||
+        runtime.party_state.Champions[0].SkillTemporaryExperience[0] != 0 ||
+        runtime.party_state.Champions[0].SkillExperience[0] != 17000u ||
+        runtime.party_state.Champions[0].Skills[0] != 7u ||
         csb_v1_dungeon_get_current() != runtime.dungeon_handle ||
         strcmp(csb_v1_runtime_original_atari_save_source_path(&runtime), path) != 0 ||
         !csb_v1_runtime_original_atari_save_source_current(&runtime) ||
@@ -481,7 +486,10 @@ int main(void)
         }
         memset(&event, 0, sizeof(event));
         event.map_time = UINT32_C(0x040003e8);
-        event.type = DM1_EVENT_LIGHT;
+        /* Native 68k EVENT.C.SoundIndex is a big-endian int16_t. */
+        event.type = DM1_EVENT_PLAY_SOUND;
+        event.c_cell = 0u;
+        event.c_effect = CSB_V1_SOUND_SWITCH;
         if (dm1v1_event_add(&timeline, &event) != 25) {
             free(bytes);
             csb_v1_runtime_cleanup(&runtime);
@@ -499,7 +507,9 @@ int main(void)
             csb_v1_atari_save_decode_timeline_pc34_compat(copy, size, &restored) !=
                 CSB_V1_ATARI_SAVE_OK ||
             restored.eventCount != 26 || restored.firstUnusedIndex != 26 ||
-            restored.events[25].type != DM1_EVENT_LIGHT ||
+            restored.events[25].type != DM1_EVENT_PLAY_SOUND ||
+            restored.events[25].c_cell != 0u ||
+            restored.events[25].c_effect != CSB_V1_SOUND_SWITCH ||
             restored.events[25].map_time != event.map_time ||
             memcmp(restored.timeline, timeline.timeline,
                    (size_t)timeline.eventCount * sizeof(timeline.timeline[0])) != 0) {
@@ -527,6 +537,10 @@ int main(void)
             party.Champions[1].Direction = 3u;
             party.Champions[1].Cell = 1u;
             party.Champions[1].ActionDefense = 0xfff6u;
+            party.Champions[1].SkillExperience[0] = 499u;
+            party.Champions[1].SkillTemporaryExperience[0] = 1;
+            party.Champions[1].SkillTemporaryExperience[19] = 321;
+            party.Champions[1].Skills[0] = 99u; /* stale cache must not be written */
             party.Champions[1].CsbWinByte30 = 17u;
             party.Champions[1].CsbWinByte31 = 23u;
             party.Champions[1].CsbWinByte33 = -7;
@@ -540,6 +554,10 @@ int main(void)
                 decoded_party.Champions[1].Direction != 3u ||
                 decoded_party.Champions[1].Cell != 1u ||
                 decoded_party.Champions[1].ActionDefense != 0xfff6u ||
+                decoded_party.Champions[1].SkillTemporaryExperience[0] != 1 ||
+                decoded_party.Champions[1].SkillTemporaryExperience[19] != 321 ||
+                decoded_party.Champions[1].SkillExperience[0] != 499u ||
+                decoded_party.Champions[1].Skills[0] != 2u ||
                 decoded_party.Champions[1].CsbWinByte30 != 17u ||
                 decoded_party.Champions[1].CsbWinByte31 != 23u ||
                 decoded_party.Champions[1].CsbWinByte33 != -7) {
