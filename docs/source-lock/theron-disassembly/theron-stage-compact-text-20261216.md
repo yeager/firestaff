@@ -2,7 +2,8 @@
 
 At JP $C75C the stage path sets $07=$08 and $09=$08, calls
 $5D97 with the stage index, and passes the resulting $208A/$208B
-pointer to $5E3A at $C76B. The inline bytes begin $0B,$35.
+pointer to $5E3A at $C76B. The stage-zero inline command is $0B,$02,$14,$2D.
+The first byte is patched from the stage table at $C7C2.
 The US call is at $C76A with its relocated callees. The caller must
 resolve the live pointer and run the preceding $A47D cursor setup.
 
