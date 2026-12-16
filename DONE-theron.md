@@ -1,5 +1,12 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — validate startup RNG seed arithmetic
+
+The source helper test now checks the two carry-dependent additions for all
+256 interrupt-timer values. Three runs passed on TRV2. The source startup
+caller and timer increment are documented in the [RNG notes](docs/source-lock/theron-disassembly/theron-us-rng-helper.asm).
+Native startup timing and world ownership remain open.
+
 ## 2026-12-16 — exercise native SDL keyboard and mouse controls
 
 The JP runtime smoke test now enters the dungeon and sends keyboard and mouse

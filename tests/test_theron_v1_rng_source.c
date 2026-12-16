@@ -36,6 +36,18 @@ int main(void) {
     state.state_28bb = 0x29u;
     assert(theron_v1_rng_next(&state) == 0x9du);
 
+    /* $464A (JP) / $4650 (US): independently evaluate the two ADCs,
+     * including the carry from ASL and the first addition, for every
+     * possible interrupt-timer byte. */
+    for (unsigned int timer = 0u; timer < 256u; ++timer) {
+        unsigned int first = ((timer << 1u) & 255u) + 0x42u + (timer >> 7u);
+        unsigned int second = timer + 0x64u + (first >> 8u);
+        theron_v1_rng_seed(&state, (uint8_t)timer);
+        assert(state.state_28b9 == (uint8_t)first);
+        assert(state.state_28ba == (uint8_t)(second ^ 0x4du));
+        assert(state.state_28bb == state.state_28ba);
+    }
+
     {
         uint8_t remainder = 0xffu;
         assert(theron_v1_source_divide_u16_u8(450u, 10u, &remainder) == 45u);

@@ -1,5 +1,16 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-16 — bind startup randomness and pit damage
+
+The original startup seed at `$4035` uses the interrupt timer `$28B7`.
+The existing source RNG helper accepts that byte, but the native world does
+not yet own the timer or the RNG state. Establish the startup timing contract
+before binding it to world state and persistence. The active-pit route calls
+the area-damage routine, which computes per-slot damage before adding it to
+the pending damage accumulator. The `$14` argument is not a fixed HP loss.
+Bind the pit destination, live party slots and RNG ownership before enabling
+this route. See the [RNG source notes](docs/source-lock/theron-disassembly/theron-us-rng-helper.asm).
+
 ## 2026-12-16 — verify native movement and presentation against the original
 
 The native loader now retains the initial door state and the coordinate

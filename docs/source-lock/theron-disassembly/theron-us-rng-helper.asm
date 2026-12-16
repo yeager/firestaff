@@ -38,6 +38,15 @@
 ; consumers at $C96B/$CC4C. Their US-BIN byte spans are now statically
 ; bounded and hash-verified in theron-us-rng-consumers.asm, but their runtime
 ; bank/callee state and semantic return contract remain unresolved.
+;
+; Startup seed ownership, static JP/US comparison (2026-12-16): fixed entry
+; $4035 calls JP $464A / US $4650. Both 23-byte bodies read $28B7 twice,
+; propagate carry through the two ADC instructions, and initialize
+; $28B9/$28BA/$28BB. The interrupt path increments $28B7 at JP $4349 / US
+; $434C. The startup wait at JP $4526 observes this timer before the seed
+; call; the later $4053 clears it. The startup seed therefore depends on
+; interrupt timing. The native helper accepts the source byte explicitly.
+; World ownership and an authentic startup timing contract remain open.
 
         .setcpu "huc6280"
         .org    $4667
