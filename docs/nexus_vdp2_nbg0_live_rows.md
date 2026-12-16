@@ -6,6 +6,12 @@ without a live sample. It validates the frame's register profile before
 replaying enabled layers. This path remains outside production-renderer
 admission.
 
+Each row state includes Ymir's horizontal and vertical fractional scroll
+accumulators at its first output row. The vertical accumulator advances by
+the row increment within a range. Supply separate ranges when the captured
+state changes. The frame-7486 verifier checks the observed zero horizontal
+accumulator and the complete vertical sequence against the pinned trace.
+
 ## Bitmap address wrapping
 
 The MAPD decoder admits `CHCTLA=0x0013`, whose NBG0 bitmap size field

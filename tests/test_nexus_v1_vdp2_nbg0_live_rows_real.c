@@ -44,7 +44,7 @@ int main(void)
     Nexus_V1_Vdp2YmirNbg0ScanlineCaptureInput input;
     Nexus_V1_Vdp2YmirNbg0ScanlineCaptureReceipt receipt;
     const Nexus_V1_Vdp2YmirNbg0RowState rows[] = {
-        {0U, 224U, 0x1f79U, 0x0bcdU, 0x00cdU, 0x00cdU}
+        {0U, 224U, 0x1f79U, 0x0bcdU, 0x00cdU, 0x00cdU, 0U, 0U}
     };
     FILE *out = NULL; size_t p; int rc = 1;
     if (!root || !*root) {
@@ -81,15 +81,16 @@ int main(void)
     if (!nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(fb, &input, &receipt) || !receipt.valid || !receipt.capture_only || receipt.renderer_permitted || !receipt.nbg1_transparency_verified || receipt.uncovered_rows != 0 || receipt.nbg0_pixels != 21455 || receipt.vdp1_pixels != 50225 || receipt.vdp1_sprite_pixels != 47253 || receipt.back_screen_pixels != 2972) {
         fprintf(stderr, "FAIL: live-row replay receipt nbg0=%d vdp1=%d uncovered=%d\n", receipt.nbg0_pixels, receipt.vdp1_pixels, receipt.uncovered_rows); goto done;
     }
-    /* Probe the ninth horizontal pixel bit using the authentic VRAM and a
-     * register value displaced by 256 pixels. */
+    /* Probe the ninth horizontal pixel bit and live fractional accumulators
+     * using authentic VRAM. Row 50 contains visible bitmap differences. */
     {
         Nexus_V1_Vdp2YmirNbg0RowState probe_rows[] = {
-            {0U, 224U, 0x11f65U, 0x0bc6U, 0x00cdU, 0x00cdU},
-            {223U, 1U, 0x11f65U, 0x0bc6U, 0x00cdU, 0x00cdU}
+            {0U, 224U, 0x11f65U, 0x0bc6U, 0x00cdU, 0x00cdU, 0U, 0U},
+            {50U, 1U, 0x11e65U, 0x0ac6U, 0x00cdU, 0x00cdU,
+             0x100U, 50U * 0x00cdU + 0x100U}
         };
         uint8_t probe_registers[512U];
-        size_t bytes = 223U * 320U * sizeof(uint32_t);
+        size_t bytes = 224U * 320U * sizeof(uint32_t);
         uint32_t *expected = (uint32_t *)malloc(bytes);
         if (!expected) goto done;
         memcpy(probe_registers, regs.data, sizeof(probe_registers));
@@ -106,7 +107,7 @@ int main(void)
             receipt.uncovered_rows != 223 ||
             memcmp(expected, fb->rgba_buffer, bytes) != 0) {
             free(expected);
-            fprintf(stderr, "FAIL: register fallback truncated NBG0 scroll\n");
+            fprintf(stderr, "FAIL: NBG0 fallback or fractional scroll differs\n");
             goto done;
         }
         free(expected);

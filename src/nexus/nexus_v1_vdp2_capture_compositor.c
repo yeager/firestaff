@@ -546,14 +546,17 @@ int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
             }
         }
         if (state) {
-            scroll_h = state->scroll_h_11_8; scroll_v = state->scroll_v_11_8;
-            row_inc_h = state->increment_h_8_8; row_inc_v = state->increment_v_8_8;
+            scroll_h = state->scroll_h_11_8 + state->fractional_scroll_x_11_8;
+            scroll_v = state->scroll_v_11_8 + state->fractional_scroll_y_11_8 +
+                (uint32_t)(y - state->first_output_row) * state->increment_v_8_8;
+            row_inc_h = state->increment_h_8_8;
         } else {
+            scroll_v += (uint32_t)y * row_inc_v;
             ++receipt.uncovered_rows;
         }
         for (x = 0U; x < NEXUS_V1_VDP2_YMIR_MENU_WIDTH; ++x) {
             uint32_t source_x_fp = scroll_h + (uint32_t)x * row_inc_h;
-            uint32_t source_y_fp = scroll_v + (uint32_t)y * row_inc_v;
+            uint32_t source_y_fp = scroll_v;
             unsigned int source_x = (source_x_fp >> 8U) & 0x1ffU;
             unsigned int source_y = (source_y_fp >> 8U) & 0xffU;
             size_t source = (size_t)source_y * 512U + source_x;

@@ -164,6 +164,9 @@ typedef struct {
     uint32_t scroll_v_11_8;
     uint16_t increment_h_8_8;
     uint16_t increment_v_8_8;
+    /* Ymir accumulators at first_output_row. Vertical advances per row. */
+    uint32_t fractional_scroll_x_11_8;
+    uint32_t fractional_scroll_y_11_8;
 } Nexus_V1_Vdp2YmirNbg0RowState;
 
 typedef struct {

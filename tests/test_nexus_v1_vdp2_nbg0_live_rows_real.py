@@ -112,7 +112,8 @@ def main() -> int:
         required_columns = {
             "frame_index", "vdp2_frame_serial", "row_vcnt", "alternate_field",
             "scroll_h_11_8", "scroll_v_11_8", "scroll_inc_h_11_8",
-            "scroll_inc_v_11_8", "priority", "color_calculation",
+            "scroll_inc_v_11_8", "fractional_scroll_x_11_8",
+            "fractional_scroll_y_11_8", "priority", "color_calculation",
             "color_calculation_ratio", "bitmap", "color_format",
             "nbg0_enabled", "layer_enabled", "rbg1_enabled",
         }
@@ -130,8 +131,10 @@ def main() -> int:
         "bitmap": "1", "color_format": "1", "nbg0_enabled": "1",
         "layer_enabled": "1", "rbg1_enabled": "0",
     }
-    for row in rows:
-        if any(row.get(key) != value for key, value in expected_row.items()):
+    for row_index, row in enumerate(rows):
+        if (any(row.get(key) != value for key, value in expected_row.items()) or
+                row["fractional_scroll_x_11_8"] != "0" or
+                row["fractional_scroll_y_11_8"] != str(row_index * 205)):
             raise SystemExit(f"Ymir row {row.get('row_vcnt')} differs from the full-height capture state")
 
     register_words = {
