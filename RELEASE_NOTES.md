@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM2 DOS`: Preserve drawable floor objects after leading map records.
+
 - `DM2 DOS`: Resolve adjacent ornaments on cross-view magic-map doors in mounted and resumed games.
 
 - `DM2 DOS`: Preserve teleporter map summaries with long record chains.

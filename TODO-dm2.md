@@ -4098,3 +4098,7 @@ before indexing the saved tile span.
 Cross-view doors now query front-side ornaments from the adjacent live
 record chain using the selected map's decoration table, for mounted and
 saved maps. Same-pose original-media comparison remains open.
+
+2026-12-16 DM2 floor summaries skip DB0/DB1 before retaining the
+drawable root. Saved floor and pit summaries no longer discard unresolved
+DB2/DB3 chains by reporting an empty root. Floor decoration on these chains remains open.

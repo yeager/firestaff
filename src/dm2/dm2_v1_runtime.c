@@ -1132,8 +1132,9 @@ static int dm2_runtime_saved_magic_map_summary(
         out->valid = 1;
         return 1;
     }
-    if (tile_class == 1u || (tile_class == 2u && !(saved_tile & 8u)) ||
-        (tile_class == 6u && (saved_tile & 4u)))
+    if (saved_root == DM2_THING_END_MARKER &&
+        (tile_class == 1u || (tile_class == 2u && !(saved_tile & 8u)) ||
+         (tile_class == 6u && (saved_tile & 4u))))
         return dm2_saved_map_gdat_summary(loader, saved_owner, map, x, y,
                                          saved_tile, tick, out);
 
@@ -1224,8 +1225,8 @@ static int dm2_runtime_magic_map_teleporter_summary(
     return 1;
 }
 
-/* SKWIN/SkWinCore.cpp:2000-2066, 2237-2251, 234c. A floor
- * whose first record is DB4 or later has no floor actuator/text decoration
+/* SKWINDOS/dm2byf.cpp:5770-5791 skips DB0/DB1 on floors. Once the
+ * next record is DB4 or later, the floor has no actuator/text decoration
  * to resolve. Its root remains available for the map's object overlays. */
 static int dm2_runtime_magic_map_floor_root_summary(
     const DM2_V1_DungeonData *dungeon, const DM2_V1_AssetLoader *loader,
@@ -1234,8 +1235,21 @@ static int dm2_runtime_magic_map_floor_root_summary(
     DM2_V1_MagicMapTileSummaryReceipt *out)
 {
     uint16_t ornament = 0;
+    uint8_t seen[256] = {0};
     int style;
-    if (!dungeon || !loader || !out || (raw >> 5) != 1 || root == 0xffffu ||
+    if (!dungeon || !loader || !out || (raw >> 5) != 1 || root == 0xffffu) return 0;
+    /* SKW_SUMMARIZE_STONE_ROOM skips DB0 and DB1 on floors. DB2 and
+     * DB3 require the floor decoration walk before publishing word 2. */
+    while (root != DM2_THING_END_MARKER && ((root >> 10) & 15u) <= 1u) {
+        unsigned key = root & 0x07ffu;
+        int16_t next;
+        if ((seen[key >> 3] & (1u << (key & 7u))) ||
+            !dm2_v1_record_pool_next_link(&g_dm2_runtime.record_pools, (int16_t)root, &next))
+            return 0;
+        seen[key >> 3] |= (uint8_t)(1u << (key & 7u));
+        root = (uint16_t)next;
+    }
+    if (root == 0xffffu ||
         (root != DM2_THING_END_MARKER && ((root >> 10) & 15u) < 4u)) return 0;
     style = owner ? dm2_saved_map_graphics_style(owner, map) :
         dm2_v1_dungeon_get_map_graphics_style(dungeon, map);
