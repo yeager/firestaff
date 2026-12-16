@@ -42,8 +42,46 @@ static bool dispatch(uint8_t *status, TheronV1SceneLiveIrqResult *route)
         &sequence,&sprites,&pad,1,NULL,status,route);
 }
 
+static void cpu_samples(void)
+{
+    /* Every mask, source combination, IRQ1 pulse and I-bit state. */
+    for (unsigned p=0;p<256;p++)
+    for (unsigned mask=0;mask<8;mask++)
+    for (unsigned pending=0;pending<8;pending++)
+    for (unsigned pulse=0;pulse<2;pulse++) {
+        TheronV1CpuIrqSample sample={(uint8_t)p,(uint8_t)mask,
+            (uint16_t)(pending|(pulse?0x200u:0u))};
+        uint16_t expected=0;
+        if (!(p&4u)) {
+            if ((pending&mask&4u)!=0) expected=0xfffa;
+            else if ((mask&2u) && ((pending&2u)||pulse)) expected=0xfff8;
+            else if ((pending&mask&1u)!=0) expected=0xfff6;
+        }
+        assert(theron_v1_cpu_irq_vector(sample)==expected);
+    }
+    reset();
+    TheronV1CpuIrqSample sample={0,7,0};
+    assert(theron_v1_scene_host_irq_accept_cpu(&host,&video,sample)==THERON_HOST_IRQ_IDLE);
+    vblank();
+    sample.previous_p=4;
+    assert(theron_v1_scene_host_irq_accept_cpu(&host,&video,sample)==THERON_HOST_IRQ_MASKED);
+    assert(video.irq_asserted && !host.accepted);
+    sample.previous_p=0; sample.pending=4;
+    assert(theron_v1_scene_host_irq_accept_cpu(&host,&video,sample)==THERON_HOST_IRQ_DEFERRED);
+    assert(video.irq_asserted && !host.accepted);
+    sample.pending=1; sample.mask_delay=1;
+    assert(theron_v1_scene_host_irq_accept_cpu(&host,&video,sample)==THERON_HOST_IRQ_DEFERRED);
+    assert(video.irq_asserted && !host.accepted);
+    sample.pending=0; sample.mask_delay=0;
+    assert(theron_v1_scene_host_irq_accept_cpu(&host,&video,sample)==THERON_HOST_IRQ_MASKED);
+    sample.mask_delay=3;
+    assert(theron_v1_scene_host_irq_accept_cpu(&host,&video,sample)==THERON_HOST_IRQ_ACCEPTED);
+    assert(video.irq_asserted && video.status==0x20 && host.accepted==&video);
+}
+
 int main(void)
 {
+    cpu_samples();
     uint8_t status = 0xff;
     TheronV1SceneLiveIrqResult route = THERON_LIVE_IRQ_INVALID;
     reset();

@@ -3177,3 +3177,13 @@ that route against native Firestaff. Preserve this evidence boundary in
   ownership and subsequent movement before claiming gameplay parity.
 - Schedule the cold presentation bridge from source-owned host timing and
   IRQ delivery. A stable display boundary is currently supplied by tests.
+
+## 2026-12-16 — live scene continuation ownership
+
+- The bounded descriptor selector and post-call party stores now accept
+  explicit live bank and register state. Connect the actual $502F trigger,
+  external calls and $C2AF copy before updating gameplay pose.
+- The post-search idle route now preserves the source restart or return.
+  Connect the caller's continuation and live movement ownership.
+- CPU IRQ priority can be projected from explicit boundary snapshots.
+  Instruction timing and delayed mask ownership remain unbound.

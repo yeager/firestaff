@@ -14,7 +14,8 @@ typedef enum {
     THERON_HOST_IRQ_INVALID = -1,
     THERON_HOST_IRQ_IDLE = 0,
     THERON_HOST_IRQ_MASKED,
-    THERON_HOST_IRQ_ACCEPTED
+    THERON_HOST_IRQ_ACCEPTED,
+    THERON_HOST_IRQ_DEFERRED
 } TheronV1SceneHostIrqResult;
 
 /* At the CPU interrupt sampling boundary, consider only the modeled VDC
@@ -23,6 +24,28 @@ typedef enum {
 TheronV1SceneHostIrqResult theron_v1_scene_host_irq_accept(
     TheronV1SceneHostIrq *host, TheronV1VdcDisplayClock *vdc_clock,
     bool cpu_irq_enabled);
+
+/* CPU state at the actual instruction sampling boundary. mask_delay
+ * contains enabled source bits (timer=4, IRQ1=2, IRQ2=1), and pending
+ * contains the live CPU input bits, including the IRQ1 pulse at bit 9.
+ * previous_p is the CPU's interrupt-sampling status latch. */
+typedef struct {
+    uint8_t previous_p,mask_delay;
+    uint16_t pending;
+} TheronV1CpuIrqSample;
+
+/* Return the selected HuC6280 vector, or zero when no IRQ is accepted.
+ * This projects the PCE Fast CPU's priority and delayed mask at a supplied
+ * boundary. It advances no CPU cycles or instruction state. */
+uint16_t theron_v1_cpu_irq_vector(TheronV1CpuIrqSample sample);
+
+/* Reserve the VDC only if IRQ1 wins CPU arbitration. A higher-priority
+ * source returns DEFERRED for the caller to handle. The asserted VDC
+ * contributes its IRQ1 level to the supplied pending bits. No status is read.
+ */
+TheronV1SceneHostIrqResult theron_v1_scene_host_irq_accept_cpu(
+    TheronV1SceneHostIrq *host,TheronV1VdcDisplayClock *vdc_clock,
+    TheronV1CpuIrqSample sample);
 
 /* At $42BF (US address shifted by region), read/acknowledge the live VDC
  * status and dispatch the source IRQ. No status is sampled at acceptance.

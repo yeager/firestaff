@@ -1,5 +1,30 @@
 #include "theron_v1_scene_host_irq.h"
 
+uint16_t theron_v1_cpu_irq_vector(TheronV1CpuIrqSample sample)
+{
+    if (sample.previous_p & 0x04u) return 0;
+    uint16_t enabled=sample.pending & sample.mask_delay & 7u;
+    if (enabled & 4u) return 0xfffau;
+    if ((enabled & 2u) || ((sample.pending & 0x0200u) && (sample.mask_delay & 2u)))
+        return 0xfff8u;
+    if (enabled & 1u) return 0xfff6u;
+    return 0;
+}
+
+TheronV1SceneHostIrqResult theron_v1_scene_host_irq_accept_cpu(
+    TheronV1SceneHostIrq *host,TheronV1VdcDisplayClock *video,
+    TheronV1CpuIrqSample sample)
+{
+    if (!host || host->accepted || !video || !video->device)
+        return THERON_HOST_IRQ_INVALID;
+    if (!video->irq_asserted) return THERON_HOST_IRQ_IDLE;
+    sample.pending |= 2u;
+    uint16_t vector=theron_v1_cpu_irq_vector(sample);
+    if (!vector) return THERON_HOST_IRQ_MASKED;
+    if (vector!=0xfff8u) return THERON_HOST_IRQ_DEFERRED;
+    return theron_v1_scene_host_irq_accept(host,video,true);
+}
+
 TheronV1SceneHostIrqResult theron_v1_scene_host_irq_accept(
     TheronV1SceneHostIrq *host, TheronV1VdcDisplayClock *vdc_clock,
     bool cpu_irq_enabled)

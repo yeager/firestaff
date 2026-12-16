@@ -13263,3 +13263,7 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Added a bounded post-search mode-selection continuation with explicit
   nested-search and fallback boundaries. See
   [post-search selection](docs/theron-scene-post-search.md).
+
+- Added live-bank descriptor selection and the guarded post-call party stores. See [pose ownership](docs/theron-scene-pose-owner.md).
+
+- Added the post-search idle continuation and its guarded search restart. See [idle continuation](docs/theron-scene-post-idle.md).

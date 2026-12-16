@@ -30,3 +30,24 @@ pad continuation, reset and invalid calls. The JP cold replay also
 shows the source IRQ returning to the main wait while the timer advances.
 Its observed status and vector provenance are recorded separately from
 the modeled VDC test.
+
+## CPU arbitration at an explicit boundary
+
+The optional `theron_v1_cpu_irq_vector` projects the PCE Fast HuC6280
+instruction-boundary IRQ priority using the supplied previous-P latch,
+delayed enable mask and pending inputs. Timer precedes IRQ1, which precedes
+IRQ2. The IRQ1 pulse in bit 9 is included. The reference is Mednafen
+1.32.1 PCE Fast `huc6280.cpp` IRQ selection and `huc6280.h` source bits.
+
+`theron_v1_scene_host_irq_accept_cpu` adds the modeled VDC's asserted IRQ1
+level to the pending inputs and reserves it only when IRQ1 wins. A higher
+priority or otherwise selected source is left to the caller. Neither
+function reads VDC status or advances CPU state.
+
+The CPU owner must provide the actual instruction boundary, previous-P
+latch, delayed mask and pending sources. It must also model instruction
+cycle consumption, IRQ entry, mask updates, and other interrupt sources.
+The reference VDC calls `HuC6280_Run(2)` between VBlank status sampling
+and IRQ assertion. That is a scheduled execution budget and may cross an
+instruction boundary. It does not establish a host-frame delay or make
+the native scan clock a CPU scheduler.
