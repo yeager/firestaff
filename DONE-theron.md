@@ -1,3 +1,13 @@
+## 2026-12-16 — decode scene surfaces, bounds and case 2
+
+The native reader checks the JP and US surface-table helper and reads its
+entries from original media. The bounds decoder and store model the source
+byte arithmetic and paired layout. A bounded case 2 cursor preserves source
+call order. Live resource selection and rendering ownership remain open.
+See [surfaces](docs/THERON_V1_SCENE_SURFACES_SOURCE.md),
+[bounds](docs/THERON_V1_SCENE_BOUNDS.md) and
+[case 2](docs/THERON_V1_SCENE_CASE2.md).
+
 ## 2026-12-16 — connect native scene and palette transports
 
 The first case 1 scene commands now reach native VDC writes. The selected

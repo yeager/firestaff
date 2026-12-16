@@ -3,7 +3,8 @@
 The case 1 planner and VDC bridge accept source stage flags, bounds, surface
 entries and the selected champion byte separately. Trace their live producers
 and bind the remaining scene cases before enabling native world rendering.
-The bounded initial-selection and CDDA IRQ helpers still require live callers.
+The bounded initial-selection, case 2 and CDDA IRQ helpers still require live callers.
+Trace the resource string that supplies the scene bounds and verify its selection.
 The stage-2 palette upload and VDC/VCE frame adapter are available. The frame
 regressions use captured device state and do not establish native scene ownership.
 
