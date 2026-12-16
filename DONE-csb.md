@@ -2103,3 +2103,9 @@ rules. Japanese text still requires a verified font source.
 Amiga A35M Quit returns to the launcher. Credits accept source keyboard and
 right mouse dismissal; only Return or the entrance button opens the entrance.
 APPB language selection uses the edition's source order and inclusive bounds.
+
+Atari F0342 now displays the four waterskin charge descriptions and the
+compass facing from the live party direction, using source text and layout.
+FM Towns displays C019 for any held object while the eye is pressed,
+independently of the availability of English description text. Amiga APPB
+accepts only the source left-button event mask.

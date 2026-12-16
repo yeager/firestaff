@@ -7412,6 +7412,114 @@ static void expect_atari_native_object_indicator(M11_GameViewState *view)
         expect_true(samples > 0 && bad == 0,
             "Atari F0342 ordinary junk uses the source mouth mask and weight");
     }
+    {
+        static const char *const labels[] = {"(EMPTY)", "(ALMOST EMPTY)", "(ALMOST FULL)", "(FULL)"};
+        CSB_V1_Champion saved = profile->runtime.party_state.Champions[0];
+        uint16_t water = THING_NONE;
+        uint8_t *record = NULL;
+        unsigned int bad = 0, samples = 0;
+        for (int i = 0; i < d->thing_type_counts[THING_TYPE_JUNK]; ++i) {
+            uint16_t candidate = (uint16_t)((THING_TYPE_JUNK << 10) | i);
+            int type = -1, size = 0;
+            record = (uint8_t *)csb_v1_dungeon_get_thing_record(d, candidate, &type, NULL, &size);
+            if (record && type == THING_TYPE_JUNK && size >= 4) {
+                water = candidate;
+                break;
+            }
+        }
+        if (water != THING_NONE && M11_Font_IsLoaded(&view->originalFont)) {
+            unsigned char low = record[2], high = record[3];
+            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = water;
+            view->v1EyePressActive = 0;
+            record[2] = 1u; /* JUNK.WATERSKIN */
+            for (int charge = 0; charge < 4; ++charge) {
+                int icon;
+                record[3] = (unsigned char)(charge << 6);
+                icon = csb_v1_boot_runtime_object_icon_index_pc34(profile, water);
+                if (icon < 8 || icon > 9) { ++bad; continue; }
+                memset(frame, 0, 320u * 200u);
+                M11_GameView_Draw(view, frame, 320, 200);
+                for (int i = 0; labels[charge][i]; ++i)
+                    for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                        for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                            unsigned char expected = M11_Font_GetPixel(&view->originalFont,
+                                (unsigned char)labels[charge][i] * M11_FONT_CHAR_CELL_WIDTH +
+                                M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
+                            ++samples;
+                            bad += frame[(116 + row) * 320 + 156 + i * 6 + col] != expected;
+                        }
+                for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                    for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                        unsigned char expected = M11_Font_GetPixel(&view->originalFont,
+                            (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH +
+                            M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
+                        bad += frame[(123 + row) * 320 + 156 + col] != expected;
+                    }
+            }
+            record[2] = low;
+            record[3] = high;
+        }
+        profile->runtime.party_state.Champions[0] = saved;
+        expect_true(samples > 0 && bad == 0,
+            "Atari F0342 water states precede weight without a consumable label");
+    }
+    {
+        static const char *const labels[] = {
+            "PARTY FACING NORTH", "PARTY FACING EAST", "PARTY FACING SOUTH", "PARTY FACING WEST"
+        };
+        CSB_V1_Champion saved = profile->runtime.party_state.Champions[0];
+        int old_direction = profile->runtime.party_dir;
+        uint16_t compass = THING_NONE;
+        uint8_t *record = NULL;
+        unsigned int bad = 0, samples = 0;
+        for (int i = 0; i < d->thing_type_counts[THING_TYPE_JUNK]; ++i) {
+            uint16_t candidate = (uint16_t)((THING_TYPE_JUNK << 10) | i);
+            int type = -1, size = 0;
+            record = (uint8_t *)csb_v1_dungeon_get_thing_record(d, candidate, &type, NULL, &size);
+            if (record && type == THING_TYPE_JUNK && size >= 4) {
+                compass = candidate;
+                break;
+            }
+        }
+        if (compass != THING_NONE && M11_Font_IsLoaded(&view->originalFont)) {
+            unsigned char low = record[2], high = record[3];
+            profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = compass;
+            view->v1EyePressActive = 0;
+            record[2] = 0u; /* JUNK.COMPASS */
+            record[3] = 0u;
+            for (int dir = 0; dir < 4; ++dir) {
+                profile->runtime.party_dir = dir;
+                if (csb_v1_boot_runtime_object_icon_index_pc34(profile, compass) != dir) {
+                    ++bad;
+                    continue;
+                }
+                memset(frame, 0, 320u * 200u);
+                M11_GameView_Draw(view, frame, 320, 200);
+                for (int i = 0; labels[dir][i]; ++i)
+                    for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                        for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                            unsigned char expected = M11_Font_GetPixel(&view->originalFont,
+                                (unsigned char)labels[dir][i] * M11_FONT_CHAR_CELL_WIDTH +
+                                M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
+                            ++samples;
+                            bad += frame[(116 + row) * 320 + 156 + i * 6 + col] != expected;
+                        }
+                for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                    for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                        unsigned char expected = M11_Font_GetPixel(&view->originalFont,
+                            (unsigned char)'W' * M11_FONT_CHAR_CELL_WIDTH +
+                            M11_FONT_X_OFFSET + col, row) ? 13u : 12u;
+                        bad += frame[(123 + row) * 320 + 156 + col] != expected;
+                    }
+            }
+            record[2] = low;
+            record[3] = high;
+        }
+        profile->runtime.party_dir = old_direction;
+        profile->runtime.party_state.Champions[0] = saved;
+        expect_true(samples > 0 && bad == 0,
+            "Atari F0342 compass reports all four party directions before weight");
+    }
     expect_true(attribute_bad == 0, "Atari F0336 attributes follow the object name");
     expect_true(weight_bad == 0, "Atari F0342 weight follows attributes in source line order");
     expect_true(glyph_count > 0 && glyph_bad == 0,
@@ -8038,6 +8146,11 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
                         "A31M APPB rejects points just outside native zones");
         }
     }
+    expect_true(M11_GameView_HandlePointerButton(
+                    &view, 99, 100, DM1_V1_MOUSE_MASK_LEFT_PC34 |
+                                   DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                    M11_GAME_INPUT_IGNORED && view.csbAmigaAppbSelectionActive,
+                "A31M APPB ignores simultaneous left/right buttons");
     expect_true(M11_GameView_HandlePointerButtonRelease(
                     &view, 99, 100, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_IGNORED && view.csbAmigaAppbSelectionActive,
@@ -8284,6 +8397,11 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
                         "A35M APPB rejects points just outside native zones");
         }
     }
+    expect_true(M11_GameView_HandlePointerButton(
+                    &view, 154, 147, DM1_V1_MOUSE_MASK_LEFT_PC34 |
+                                   DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                    M11_GAME_INPUT_IGNORED && view.csbAmigaAppbSelectionActive,
+                "A35M APPB ignores simultaneous left/right buttons");
     expect_true(M11_GameView_HandlePointerButtonRelease(
                     &view, 154, 147, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_IGNORED && view.csbAmigaAppbSelectionActive,

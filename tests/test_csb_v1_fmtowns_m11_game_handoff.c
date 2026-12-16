@@ -2049,7 +2049,7 @@ static void check_f31_english_scroll(M11_GameViewState *view)
 }
 
 
-static void check_f31_chest_pixels(M11_GameViewState *view)
+static void check_f31_chest_pixels(M11_GameViewState *view, int saved_session)
 {
     CSB_V1_BootProfile *bp = view->csbBootProfile;
     CSB_V1_DungeonData *d;
@@ -2073,6 +2073,12 @@ static void check_f31_chest_pixels(M11_GameViewState *view)
             if (icon >= 0 && icon < 224) { index = i; break; }
         }
         if (index >= 0) { chest = candidate; break; }
+    }
+    /* A resumed campaign can legitimately contain no nonempty chest.
+     * The new-game route still requires the original chest fixture. */
+    if (saved_session && chest == THING_NONE) {
+        puts("SKIP: F31 saved dungeon has no nonempty chest");
+        return;
     }
     CHECK(chest != THING_NONE && index >= 0, "F31 original nonempty chest");
     if (chest == THING_NONE || index < 0) return;
@@ -2218,6 +2224,39 @@ static void check_f31_object_panel_indicator(M11_GameViewState *view)
         }
         if (wrong) fprintf(stderr, "F31 C503 eye=%d wrong=%d checked=%d\n", eye, wrong, checked);
         CHECK(checked > 0 && !wrong, "F31 F0339 draws source C018/C019 at C503");
+    }
+    /* F0352 sends every held Thing to F0342. Even if the native
+     * text cannot be rendered, F0339 still draws C019. Use an actual
+     * food Thing and isolate the indicator from the description body. */
+    {
+        int icon = -1;
+        uint16_t food = f31_find_original_food_thing(&bp->runtime, &icon);
+        CSB_V1_FmtownsItemDecodeReceipt receipt = {0};
+        int x, y, checked = 0, wrong = 0;
+        CHECK(food != THING_NONE && icon >= 168 && icon <= 175,
+              "F31 C019 uses an original ordinary food Thing");
+        view->v1EyePressActive = 1;
+        view->v1ObjectDescriptionPanelActive = 0;
+        view->leaderHandObjectPresent = 1;
+        view->leaderHandThing = food;
+        CHECK(csb_v1_fmtowns_graphics_decode_item(bp->fmtowns_graphics_bytes,
+            bp->fmtowns_graphics_size, 19, art, sizeof(art), &receipt) &&
+            receipt.valid && f31_eye_zone(bp, receipt.width, receipt.height, &x, &y),
+            "F31 C019 resolves native source geometry");
+        if (food != THING_NONE && receipt.valid &&
+            f31_eye_zone(bp, receipt.width, receipt.height, &x, &y)) {
+            memset(frame, 0x5a, sizeof(frame));
+            f31_draw_source_frame(view, frame, 320, 200);
+            for (int j = 0; j < receipt.height; ++j)
+                for (int i = 0; i < receipt.width; ++i) {
+                    unsigned char pixel = art[j*receipt.width+i];
+                    if (pixel == 8) continue;
+                    ++checked;
+                    if (frame[(vy+y+j)*320+vx+x+i] != pixel) ++wrong;
+                }
+            CHECK(checked > 0 && wrong == 0,
+                  "F31 F0339 draws C019 for ordinary held objects without text");
+        }
     }
     champ->Slots[CHAMPION_SLOT_ACTION_HAND] = old;
     *view = saved;
@@ -6789,7 +6828,7 @@ int main(void)
 
     check_f31_object_panel_indicator(&view);
     check_f31_eye_button(&view);
-    check_f31_chest_pixels(&view);
+    check_f31_chest_pixels(&view, user_save_path && user_save_path[0]);
     check_f31_english_scroll(&view);
     check_f31_damage_pixels(&view);
 

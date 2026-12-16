@@ -6169,10 +6169,8 @@ static int m11_csb_atari_st_object_name(
     char name[CSB_V1_OBJECT_NAME_MAX_CHARS + 1u], text[80];
     int y = 33 + 87 - 4, type = THING_GET_TYPE(thing), size = 0, weight;
     unsigned int flags;
-    /* Compass, water/waterskin and champion bones have special
-     * descriptions in F0342. Handle the ordinary junk path here. */
-    if (type == THING_TYPE_JUNK &&
-        (icon <= 3 || (icon >= 8 && icon <= 9) || icon == 147)) return 1;
+    /* Champion bones have a separate F0342 description. */
+    if (type == THING_TYPE_JUNK && icon == 147) return 1;
     if (type != THING_TYPE_WEAPON && type != THING_TYPE_ARMOUR &&
         type != THING_TYPE_POTION && type != THING_TYPE_JUNK) return 1;
     dungeon = profile->runtime.dungeon_handle;
@@ -6210,6 +6208,22 @@ static int m11_csb_atari_st_object_name(
     if (type == THING_TYPE_WEAPON && icon >= 4 && icon <= 7 &&
         (flags & 0x3c00u) == 0u)
         m11_csb_atari_st_description_line(state, pixels, &y, "(BURNT OUT)");
+    /* PANEL.C F0342:1296-1319 prints PARTY FACING and the
+     * G0430 direction name selected by F0033's compass icon. */
+    if (type == THING_TYPE_JUNK && icon >= 0 && icon <= 3) {
+        static const char *const directions[4] = {"NORTH", "EAST", "SOUTH", "WEST"};
+        (void)snprintf(text, sizeof(text), "PARTY FACING %s", directions[icon]);
+        m11_csb_atari_st_description_line(state, pixels, &y, text);
+    }
+    /* PANEL.C F0342:1323-1376 reports the water/waterskin charge
+     * state instead of the consumable attribute. DEFS.H JUNK stores
+     * ChargeCount in bits 14..15. */
+    if (type == THING_TYPE_JUNK && icon >= 8 && icon <= 9) {
+        static const char *const states[4] = {
+            "(EMPTY)", "(ALMOST EMPTY)", "(ALMOST FULL)", "(FULL)"
+        };
+        m11_csb_atari_st_description_line(state, pixels, &y, states[(flags >> 14) & 3u]);
+    }
     /* PANEL.C F0342:1249-1265,1420 and F0336:235-322 use
      * poisoned, broken, cursed in that order. Armour has no poison bit. */
     {
@@ -6221,7 +6235,8 @@ static int m11_csb_atari_st_object_name(
         if ((type == THING_TYPE_WEAPON || type == THING_TYPE_ARMOUR) && (flags & 0x0100u)) attributes[count++] = "CURSED";
         /* F0342:1412-1413 uses the G0237 AllowedSlots mouth bit for
          * ordinary junk. F0336 renders its CONSUMABLE attribute. */
-        if ((type == THING_TYPE_POTION || type == THING_TYPE_JUNK) &&
+        if ((type == THING_TYPE_POTION ||
+             (type == THING_TYPE_JUNK && !(icon >= 8 && icon <= 9))) &&
             (csb_v1_runtime_object_allowed_slots(&profile->runtime, thing) & 1u))
             attributes[count++] = "CONSUMABLE";
         if (count) {
@@ -11260,12 +11275,15 @@ static void m11_draw_csb_fmtowns_object_panel_indicator(
     thing = state->v1EyePressActive ?
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) :
         bp->runtime.party_state.Champions[owner].Slots[CHAMPION_SLOT_ACTION_HAND];
-    if (thing == THING_NONE || thing == THING_ENDOFLIST ||
-        (THING_GET_TYPE(thing) != THING_TYPE_SCROLL &&
-         THING_GET_TYPE(thing) != THING_TYPE_CONTAINER &&
-         !(state->v1EyePressActive && state->v1ObjectDescriptionPanelActive &&
-           state->v1ObjectDescriptionThing == thing &&
-           bp->variant_id == CSB_V1_VARIANT_FMTOWNS_EN))) return;
+    if (thing == THING_NONE || thing == THING_ENDOFLIST) return;
+    /* PANEL.C F0352:2146-2154 calls F0342 for any held Thing.
+     * F0342:1472 always finishes with F0339, even when the object
+     * description text or its font could not be presented. C019 is
+     * independent of that text and applies to both F31 editions.
+     * Without the eye, F0347 only calls F0342 for scrolls and chests. */
+    if (!state->v1EyePressActive &&
+        THING_GET_TYPE(thing) != THING_TYPE_SCROLL &&
+        THING_GET_TYPE(thing) != THING_TYPE_CONTAINER) return;
     graphic = state->v1EyePressActive ? 19u : 18u;
     if (!m11_csb_install_runtime_source_graphic(state, graphic)) return;
     icon = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, graphic);
@@ -13425,10 +13443,11 @@ static int m11_csb_handle_amiga_appb_pointer_press(
     M11_GameViewState *state, int x, int y, int button_mask)
 {
     if (!state || !state->csbAmigaAppbSelectionActive ||
-        (button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0) {
+        button_mask != DM1_V1_MOUSE_MASK_LEFT_PC34) {
         return 0;
     }
-    /* SWITCHDA.C:1111-1127: F1288 consumes a left-button release and F0798
+    /* SWITCH.C:562-566: F1288 accepts USIO Buttons == 2, not a
+     * simultaneous left/right press. SWITCHDA.C:1111-1127 supplies the boxes. F0798
      * tests the source-owned French, English and German boxes. DEFS.H
      * MEDIA723 defines inclusive right/bottom as origin + extent - 1. */
     /* SWITCHDA.C G3306/G3307 orders A35M boxes FNCH, ENGL, GRMN.

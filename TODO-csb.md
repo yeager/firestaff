@@ -2866,3 +2866,7 @@ Native inventory detail coverage now includes Atari burnt-out torches and
 potion power glyphs, and English FM Towns food, water and potion inspection.
 Verify Japanese inspection text against a verified font source and compare
 same-state original frames for the remaining platform presentation paths.
+
+Atari F0342 coverage now includes waterskin charge and compass direction.
+FM Towns C019 is independent of the description text. Japanese object text
+still needs a verified font source.
