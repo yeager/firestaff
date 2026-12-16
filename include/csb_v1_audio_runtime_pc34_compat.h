@@ -289,6 +289,11 @@ int csb_v1_audio_runtime_amiga_spatial_volume(
     int16_t partyX, int16_t partyY, int16_t partyDirection,
     int16_t sourceX, int16_t sourceY,
     uint8_t* outLeftVolume, uint8_t* outRightVolume);
+/* Read an original Amiga GRAPHICS.DAT already owned by the boot profile.
+ * The returned payload owns only the selected sample, never the container. */
+int csb_v1_audio_runtime_load_amiga_sound_payload_bytes(
+    const uint8_t* graphics, size_t graphicsSize, int16_t soundIndex,
+    CsbV1AmigaSoundPayload* outPayload);
 int csb_v1_audio_runtime_load_amiga_sound_payload(
     const char* graphicsDatPath, int16_t soundIndex,
     CsbV1AmigaSoundPayload* outPayload);

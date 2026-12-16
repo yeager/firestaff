@@ -4741,6 +4741,7 @@ static int csb_v1_runtime_stage_openroom_text_message(
     memmove(out_receipt->text, out_receipt->text + 1,
             strlen(out_receipt->text));
     out_receipt->valid = 1;
+    out_receipt->source_color = 15; /* CSBWin Timer.cpp:1701 */
     out_receipt->text_thing = thing;
     out_receipt->source_game_time = profile->game_time;
     return 1;
@@ -4806,7 +4807,6 @@ static int csb_v1_runtime_dsa_display_text(void *user, const char *text,
     CSB_V1_RuntimeProfile *profile = (CSB_V1_RuntimeProfile *)user;
     size_t length;
 
-    (void)color; /* Color is retained by the DSA receipt, not remapped here. */
     if (!profile || !text) return 0;
     length = strlen(text);
     if (length == 0u || length >= CSB_V1_RUNTIME_TEXT_MESSAGE_MAX_CHARS ||
@@ -4814,6 +4814,9 @@ static int csb_v1_runtime_dsa_display_text(void *user, const char *text,
     memset(&profile->csbwin_text_message_receipt, 0,
            sizeof(profile->csbwin_text_message_receipt));
     profile->csbwin_text_message_receipt.valid = 1;
+    /* CSBWin DSA.cpp passes the color to PrintWithSubstitution, and
+     * Graphics.cpp::BltOneChar uses its low four bitplanes. */
+    profile->csbwin_text_message_receipt.source_color = (uint8_t)(color & 15);
     profile->csbwin_text_message_receipt.text_thing = THING_NONE;
     profile->csbwin_text_message_receipt.source_game_time = profile->game_time;
     memcpy(profile->csbwin_text_message_receipt.text, text, length + 1u);
@@ -11406,6 +11409,59 @@ static int csb_v1_runtime_link_stolen_thing_to_group_slot(
     return 1;
 }
 
+/* ReDMCSB CHAMPION.C F0299: slot-sensitive modifiers are removed by
+ * F0300 before the stolen object is linked into the Giggler's slot. */
+static void csb_v1_runtime_remove_stolen_object_modifiers_pc34(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_Champion *champion,
+    int slot, uint16_t thing)
+{
+    const uint8_t *record;
+    int type, size, icon, stat = -1, modifier = 0, value;
+    record = csb_v1_dungeon_get_thing_record(
+        profile->dungeon_handle, thing, &type, NULL, &size);
+    if (!record || size < 4) return;
+    icon = csb_v1_runtime_object_icon_index(profile, thing);
+    if (slot <= 12 && (type == THING_TYPE_WEAPON || type == THING_TYPE_ARMOUR) &&
+        (csb_v1_runtime_read_u16(record + 2) & 0x0100u)) {
+        stat = CSB_V1_STAT_LUCK;
+        modifier = -3;
+    } else if (icon == 137 && slot < 30) {
+        stat = CSB_V1_STAT_LUCK;
+        modifier = 10;
+    } else if (slot == CSB_V1_SLOT_ACTION_HAND) {
+        static const int staff_mana[] = {2, 1, 6, 4, 10, 8, 16, 7, 5};
+        if (icon == 45) { stat = CSB_V1_STAT_STR; modifier = 5; }
+        else {
+            stat = CSB_V1_STAT_COUNT; /* MaximumMana */
+            if (icon >= 20 && icon <= 22) modifier = 4;
+            else if (icon >= 58 && icon <= 66) modifier = staff_mana[icon - 58];
+            else if (icon == 38) modifier = 1;
+            else if (icon == 40) modifier = 4;
+            else if (icon == 41) modifier = 2;
+        }
+    } else if (slot == 4 && icon == 142) {
+        stat = CSB_V1_STAT_STR; modifier = 10;
+    } else if (slot == 2 && (icon == 104 || icon == 140)) {
+        stat = icon == 104 ? CSB_V1_STAT_WIS : CSB_V1_STAT_DEX; modifier = 10;
+    } else if (slot == 3 && (icon == 141 || icon == 81)) {
+        stat = icon == 141 ? CSB_V1_STAT_ANTIFIRE : CSB_V1_STAT_DEX;
+        modifier = icon == 141 ? 12 : 8;
+    } else if (slot == 10) {
+        if (icon >= 10 && icon <= 11) { stat = CSB_V1_STAT_ANTIMAGIC; modifier = 15; }
+        else if (icon == 81) { stat = CSB_V1_STAT_DEX; modifier = 8; }
+        else if (icon == 122) { stat = CSB_V1_STAT_COUNT; modifier = 3; }
+    }
+    if (!modifier) return;
+    if (stat == CSB_V1_STAT_COUNT) {
+        champion->MaximumMana = (int16_t)(champion->MaximumMana - modifier);
+    } else {
+        for (value = CSB_V1_STAT_MIN; value <= CSB_V1_STAT_MAX; ++value)
+            champion->Statistics[stat][value] = (uint8_t)(
+                champion->Statistics[stat][value] - modifier);
+    }
+    champion->Attributes |= 0x0800u | CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+}
+
 static int csb_v1_runtime_apply_giggler_steal_timeline_record(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_DungeonData *dungeon,
@@ -11478,6 +11534,8 @@ static int csb_v1_runtime_apply_giggler_steal_timeline_record(
                 profile, stolen_thing);
             if (csb_v1_runtime_link_stolen_thing_to_group_slot(
                     dungeon, group_record, stolen_thing)) {
+                csb_v1_runtime_remove_stolen_object_modifiers_pc34(
+                    profile, champion, slot, stolen_thing);
                 champion->Slots[slot] = 0xFFFFu;
                 champion->Load = (uint16_t)(champion->Load - stolen_weight);
                 champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;

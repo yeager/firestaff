@@ -1626,6 +1626,12 @@ static int m11_csb_f31j_inscription_glyph(
     size_t bytes = 0u;
     uint8_t width = 0u, height = 0u;
     (void)context;
+    if (!m11_csb_bind_fmtowns_font_rom()) return 0;
+    if (!trail) {
+        /* The native ANK table is available only through the ROM shim. */
+        return fmtowns_bios_host_current_pc34() == fmtowns_tbios_shim_host_pc34() &&
+               fmtowns_tbios_shim_fetch_ank_glyph_pc34(lead, glyph);
+    }
     return fmtowns_bios_host_fetch_sjis_glyph_pc34(lead, trail, glyph, 32u,
         &bytes, &width, &height) == FMTOWNS_BIOS_HOST_OK &&
         bytes == 32u && width == 16u && height == 16u;
@@ -1637,6 +1643,9 @@ static int m11_draw_csb_f31j_front_inscription(
     int viewport_x, int viewport_y)
 {
     const M11_AssetSlot *plaque;
+    const M11_AssetLoader *loader;
+    CSB_V1_FmtownsItemDecodeReceipt font_receipt;
+    uint8_t font[768];
     int x[4], y[4];
     if (viewport_x < 0 || viewport_y < 0 ||
         framebuffer_width < DM1_VIEWPORT_WIDTH ||
@@ -1644,14 +1653,21 @@ static int m11_draw_csb_f31j_front_inscription(
         viewport_x > framebuffer_width - DM1_VIEWPORT_WIDTH ||
         viewport_y > framebuffer_height - DM1_VIEWPORT_HEIGHT ||
         !m11_csb_media720_inscription_lines(state, x, y) ||
-        !m11_csb_install_runtime_source_graphic(state, 260u) ||
-        !m11_csb_bind_fmtowns_font_rom()) return 0;
-    /* F0107 selects C260 in F31J. Its width controls F0646 wrapping. */
+        !m11_csb_install_runtime_source_graphic(state, 260u)) return 0;
+    loader = &state->assetLoader;
+    /* M653 is a raw 1024x6 one-bit bitmap, not an ordinary 4-bit graphic. */
+    if (!loader->csbFmtowns || !loader->csbFmtownsData ||
+        loader->csbFmtownsDataSize <= 0 ||
+        !csb_v1_fmtowns_graphics_copy_raw_item(loader->csbFmtownsData,
+            (size_t)loader->csbFmtownsDataSize, 695u, font, sizeof(font),
+            &font_receipt) || !font_receipt.valid ||
+        font_receipt.stream_byte_count != sizeof(font)) return 0;
     plaque = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 260u);
     if (!plaque || !plaque->loaded || !plaque->pixels || !plaque->width) return 0;
     return csb_v1_f31j_inscription_raster(
         (const uint8_t *)receipt->source_text, strlen(receipt->source_text) + 1u,
         (int)plaque->width, x, y, m11_csb_f31j_inscription_glyph, NULL,
+        font, sizeof(font),
         framebuffer + (size_t)viewport_y * (size_t)framebuffer_width + viewport_x,
         (size_t)framebuffer_width, DM1_VIEWPORT_WIDTH, DM1_VIEWPORT_HEIGHT);
 }
@@ -6048,6 +6064,81 @@ static int m11_csb_hud_leader_index(const M11_GameViewState *state);
 /* ReDMCSB CHAMDRAW.C F0292 prints each living champion's name in the C232
  * top status strip. The inventory champion instead gets name and title at
  * viewport (3,7), with the original punctuation-sensitive title gap. */
+static int m11_draw_dm1_m653_cell_at_baseline(
+    const M11_FontState *font, unsigned char *framebuffer,
+    int framebufferWidth, int framebufferHeight, int baselineX, int baselineY,
+    unsigned char ch, unsigned char foreground, unsigned char background);
+
+/* TEXT.C F0040/F0052/F0053 advance six pixels per M653 glyph.
+ * The generic font string API advances eight pixels per bitmap cell. */
+static void m11_csb_atari_st_print_identity(
+    const M11_FontState *font, uint8_t *pixels, int x, int top,
+    const char *text, uint8_t color, uint8_t background)
+{
+    while (*text) {
+        (void)m11_draw_dm1_m653_cell_at_baseline(
+            font, pixels, 320, 200, x, top + 4, (unsigned char)*text,
+            color, background);
+        x += 6;
+        ++text;
+    }
+}
+
+/* PANEL.C F0355 expands C017 and prints the three labels. CHAMDRAW.C
+ * F0290/F0289 then prints the padded current/maximum values. F0040
+ * samples six-pixel cells from the eight-pixel-wide M653 source. */
+static void m11_csb_atari_st_inventory_text(
+    const M11_FontState *font, uint8_t *pixels, int x, int y, const char *text)
+{
+    while (*text) {
+        (void)M11_Font_DrawChar(font, pixels, 320, 200, x, y,
+                                (unsigned char)*text++, 13u, 12, 1);
+        x += 6;
+    }
+}
+
+static int m11_csb_draw_atari_st_inventory_values(
+    const M11_GameViewState *state, uint8_t *pixels)
+{
+    static const char *const labels[] = {"HEALTH", "STAMINA", "MANA"};
+    const struct ChampionState_Compat *champion;
+    int index, field;
+    int current[3], maximum[3];
+
+    if (!state || !pixels || !state->inventoryPanelActive ||
+        !state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) !=
+            M11_FONT_GRAPHIC_INDEX_LEGACY) return 0;
+    index = m11_inventory_champion_index(state);
+    if (index < 0 || index >= state->world.party.championCount ||
+        index >= CHAMPION_MAX_PARTY) return 0;
+    champion = &state->world.party.champions[index];
+    if (!champion->present || !champion->hp.current) return 0;
+    current[0] = champion->hp.current;
+    maximum[0] = champion->hp.maximum;
+    current[1] = champion->stamina.current / 10u;
+    maximum[1] = champion->stamina.maximum / 10u;
+    current[2] = champion->mana.current;
+    maximum[2] = champion->mana.maximum;
+    for (field = 0; field < 3; ++field) {
+        char cur[4], max[4];
+        int y = 33 + 116 + 8 * field - 4;
+        if (!CSB_ChampionPanel_FormatIntegerF0288(current[field], 1, 3,
+                                                  cur, sizeof(cur)) ||
+            !CSB_ChampionPanel_FormatIntegerF0288(maximum[field], 1, 3,
+                                                  max, sizeof(max))) return 0;
+        m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
+                                         48 + 5, y, labels[field]);
+        m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
+                                         48 + 55, y, cur);
+        m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
+                                         48 + 73, y, "/");
+        m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
+                                         48 + 79, y, max);
+    }
+    return 1;
+}
+
 static int m11_csb_draw_atari_st_champion_identity(
     const M11_GameViewState *state, uint8_t *pixels)
 {
@@ -6087,16 +6178,16 @@ static int m11_csb_draw_atari_st_champion_identity(
             int title_x;
 
             m11_format_champion_title(champion->title, title, sizeof(title));
-            M11_Font_DrawString(&state->originalFont, pixels, 320, 200,
-                                48 + 3, 33 + 3, name, color, 12, 1);
+            m11_csb_atari_st_print_identity(
+                &state->originalFont, pixels, 48 + 3, 33 + 3, name, color, 12);
             title_x = 48 + 3 + (int)(6u * strlen(name));
             if (title[0] && title[0] != ',' && title[0] != ';' &&
                 title[0] != '-') {
                 title_x += 6;
             }
             if (title[0]) {
-                M11_Font_DrawString(&state->originalFont, pixels, 320, 200,
-                                    title_x, 33 + 3, title, color, 12, 1);
+                m11_csb_atari_st_print_identity(
+                    &state->originalFont, pixels, title_x, 33 + 3, title, color, 12);
             }
         } else {
             const int x = index * 69;
@@ -6106,8 +6197,8 @@ static int m11_csb_draw_atari_st_champion_identity(
              * paints the individual glyph cells over that source bitmap. */
             if (champion->hp.current != 0u)
                 m11_fill_rect(pixels, 320, 200, x, 0, 43, 7, 1u);
-            M11_Font_DrawString(&state->originalFont, pixels, 320, 200,
-                                x + 1, 1, name, color, 1, 1);
+            m11_csb_atari_st_print_identity(
+                &state->originalFont, pixels, x + 1, 1, name, color, 1);
         }
     }
     return 1;
@@ -6266,11 +6357,10 @@ static int m11_csb_present_atari_st_runtime_hud(
             return 0;
         }
         (void)m11_csb_draw_csbwin_food_water_panel(state, &layout, candidate);
+        /* F0355/F0290 paint the Atari M653 text before F0333 overlays
+         * an open chest. The CSBWin text path has different glyph spacing. */
+        (void)m11_csb_draw_atari_st_inventory_values(state, candidate);
         if (!m11_csb_compose_csbwin_chest(state, profile, &layout, candidate)) return 0;
-        /* Text is a separately admitted raw M653 consumer.  A malformed
-         * font must not invent glyphs or suppress the already verified C017
-         * pixel layer; it leaves only this source text undrawn. */
-        (void)m11_csb_draw_csbwin_inventory_life_forces(state, candidate);
     }
     memset(champion_bars, 0, sizeof(champion_bars));
     for (y = 0; y < state->world.party.championCount && y < 4; ++y) {
@@ -20611,6 +20701,21 @@ static int m11_pc34_source_sound_graphics_admitted(const M11_GameViewState* stat
          !strcmp(state->bootAssetMd5,"f934d97e43e1ba6e5159839acbcd0611"));
 }
 
+static int m11_csb_load_amiga_sound_payload(
+    const CSB_V1_BootProfile *profile, int16_t index,
+    CsbV1AmigaSoundPayload *payload)
+{
+    if (!profile) return 0;
+    /* Archive-backed boot already owns GRAPHICS.DAT in RAM. F0064 retains
+     * the sound buffer; re-opening the archive for every play stalls frames. */
+    if (profile->media_graphics_bytes && profile->media_graphics_size)
+        return csb_v1_audio_runtime_load_amiga_sound_payload_bytes(
+            profile->media_graphics_bytes, profile->media_graphics_size,
+            index, payload);
+    return csb_v1_audio_runtime_load_amiga_sound_payload(
+        profile->graphics_path, index, payload);
+}
+
 static void m11_audio_emit_csb_amiga_runtime_stereo(
     M11_GameViewState* state, int soundIndex,
     unsigned char leftVolume, unsigned char rightVolume)
@@ -20621,8 +20726,7 @@ static void m11_audio_emit_csb_amiga_runtime_stereo(
     profile = (const CSB_V1_BootProfile*)state->csbBootProfile;
     if (!profile || !profile->graphics_path[0]) return;
     memset(&payload, 0, sizeof(payload));
-    if (csb_v1_audio_runtime_load_amiga_sound_payload(
-            profile->graphics_path, (int16_t)soundIndex, &payload)) {
+    if (m11_csb_load_amiga_sound_payload(profile, (int16_t)soundIndex, &payload)) {
         (void)M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(
             &state->audioState, payload.bytes, (int)payload.byteCount,
             (int)payload.spec.period,
@@ -20756,9 +20860,8 @@ static void m11_audio_emit_source_sound_with_volume(
              csbProfile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
              csbProfile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
              csbProfile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) &&
-            csb_v1_audio_runtime_load_amiga_sound_payload(
-                csbProfile->graphics_path, (int16_t)soundIndex,
-                &amigaPayload)) {
+            m11_csb_load_amiga_sound_payload(
+                csbProfile, (int16_t)soundIndex, &amigaPayload)) {
             DM1_SoundSystem listener;
             DM1_SoundVolume stereo;
             DM1_Sound_Init(&listener);
@@ -88237,7 +88340,7 @@ static void m11_clear_csb_v1_message_area_source_owned(
             g_activeOriginalFont, framebuffer,
             framebufferWidth, framebufferHeight,
             messageRect.x, messageRect.y,
-            presented, M11_COLOR_WHITE);
+            presented, receipt->source_color & 15u);
     }
 }
 

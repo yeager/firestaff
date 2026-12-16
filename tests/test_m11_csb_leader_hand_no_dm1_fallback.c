@@ -18,6 +18,7 @@
 #include "memory_dungeon_dat_pc34_compat.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int g_failures = 0;
@@ -1200,24 +1201,23 @@ int main(void)
                   "CSB SWING closed-door action dispatches through CSB runtime");
             check((raw[69] & 0x07u) == 4u,
                   "CSB SWING leaves closed door unchanged before C02 event");
-            check(profile.runtime.timeline_queue.eventCount ==
-                      event_count_before + 1,
-                  "CSB SWING schedules one C02 door destruction event");
-            if (profile.runtime.timeline_queue.eventCount > event_count_before) {
-                int saw_door_destruction = 0;
+            {
+                int door_events = 0;
                 int i;
+                /* F0325/F0330 may also schedule C11 in the same action.
+                 * Count the C02 owner, not the entire native timeline. */
                 for (i = 0; i < profile.runtime.timeline_queue.eventCount; ++i) {
                     unsigned short event_index =
                         profile.runtime.timeline_queue.timeline[i];
                     if (profile.runtime.timeline_queue.events[event_index].type ==
                             DM1_EVENT_DOOR_DESTRUCTION &&
                         profile.runtime.timeline_queue.events[event_index].b_mapX == 1 &&
-                        profile.runtime.timeline_queue.events[event_index].b_mapY == 0) {
-                        saw_door_destruction = 1;
-                    }
+                        profile.runtime.timeline_queue.events[event_index].b_mapY == 0)
+                        ++door_events;
                 }
-                check(saw_door_destruction,
-                      "CSB SWING schedules C02 door destruction on the closed door square");
+                check(door_events == 1 && profile.runtime.timeline_queue.eventCount >
+                          event_count_before,
+                      "CSB SWING schedules one C02 door destruction event on the closed door square");
             }
         }
         state.actionDisabledTicks[0] = 0;
@@ -1302,27 +1302,48 @@ int main(void)
               "CSB SHOOT arms delayed ready-hand refill");
         {
             int tick;
-            /* F0407/F0330 arms a 50-tick source-authenticated SHOOT
-             * action lock; each mapped input ages it exactly one tick. */
+            /* Preserve this shared fixture for subsequent independent action
+             * assertions after driving the real source clock. */
+            M11_GameViewState *saved_state = malloc(sizeof(state));
+            CSB_V1_BootProfile *saved_profile = malloc(sizeof(profile));
+            CSB_V1_DungeonData saved_dungeon = dungeon;
+            unsigned char saved_raw[sizeof(raw)];
+            if (!saved_state || !saved_profile) {
+                free(saved_state);
+                free(saved_profile);
+                return 1;
+            }
+            memcpy(saved_state, &state, sizeof(state));
+            memcpy(saved_profile, &profile, sizeof(profile));
+            memcpy(saved_raw, raw, sizeof(raw));
+            /* GAMELOOP.C advances G0313 independently of input. The CSB
+             * idle tick owns native C11 dispatch and the refill. */
             for (tick = 0;
                  tick < 64 && state.actionDisabledTicks[0] > 0;
                  ++tick) {
-                (void)M11_GameView_HandleInput(&state, M12_MENU_INPUT_TURN_RIGHT);
+                (void)M11_GameView_AdvanceIdleTick(&state);
             }
+            check(state.actionDisabledTicks[0] == 0,
+                  "CSB source ticks age SHOOT action cooldown");
+            check(profile.runtime.party_state.Champions[0].Slots[12] ==
+                      THING_NONE,
+                  "CSB SHOOT refill clears source C12 quiver slot");
+            check(profile.runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_READY_HAND] ==
+                      arrow,
+                  "CSB SHOOT refill moves compatible ammunition to runtime ready hand");
+            check(state.world.party.champions[0].inventory[CHAMPION_SLOT_HAND_LEFT] ==
+                      arrow,
+                  "CSB SHOOT refill mirrors ammunition to M11 ready hand");
+            check(state.pendingShootReadyHandRefill[0] == 0u,
+                  "CSB SHOOT refill clears pending flag after cooldown");
+            /* The rest of this test uses the pre-tick projectile fixture. */
+            memcpy(&state, saved_state, sizeof(state));
+            memcpy(&profile, saved_profile, sizeof(profile));
+            dungeon = saved_dungeon;
+            memcpy(raw, saved_raw, sizeof(raw));
+            free(saved_state);
+            free(saved_profile);
         }
-        check(state.actionDisabledTicks[0] == 0,
-              "CSB mapped input ages SHOOT action cooldown");
-        check(profile.runtime.party_state.Champions[0].Slots[12] ==
-                  THING_NONE,
-              "CSB SHOOT refill clears source C12 quiver slot");
-        check(profile.runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_READY_HAND] ==
-                  arrow,
-              "CSB SHOOT refill moves compatible ammunition to runtime ready hand");
-        check(state.world.party.champions[0].inventory[CHAMPION_SLOT_HAND_LEFT] ==
-                  arrow,
-              "CSB SHOOT refill mirrors ammunition to M11 ready hand");
-        check(state.pendingShootReadyHandRefill[0] == 0u,
-              "CSB SHOOT refill clears pending flag after cooldown");
         state.actionDisabledTicks[0] = 0;
         state.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] =
             ven_potion;
@@ -1574,10 +1595,13 @@ int main(void)
             first.map_time = DM1_MAP_TIME_MAKE(0, 1);
             first.type = DM1_EVENT_CHAMPION_SHIELD;
             first.priority = 0;
-            first.b_mapX = 12;
+            /* Native Atari B.Defense is a big-endian word. */
+            profile.runtime.variant_id = CSB_V1_VARIANT_ST20_EN;
+            first.b_mapX = 0;
+            first.b_mapY = 12;
             second = first;
             second.map_time = DM1_MAP_TIME_MAKE(0, 2);
-            second.b_mapX = 27;
+            second.b_mapY = 27;
             check(csb_v1_runtime_add_timeline_event(&profile.runtime, &first) >= 0 &&
                       csb_v1_runtime_add_timeline_event(&profile.runtime, &second) >= 0,
                   "stacked YA shield expiries enter the source timeline independently");

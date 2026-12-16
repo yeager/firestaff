@@ -156,6 +156,30 @@ static void test_amiga_graphics_sound_view(void)
           "Amiga graphics item reaches F1051 sound view");
     CHECK(view.byteCount == 4u && view.samples == graphics + headerSize + 2u,
           "Amiga graphics sound view preserves source bytes");
+    {
+        CsbV1AmigaSoundPayload payload;
+        /* SWITCH selects C672. The resident source must suffice without
+         * reopening an archive or retaining a pointer into its container. */
+        graphics[4u + 672u * 2u + 1u] = 6u;
+        graphics[4u + 749u * 2u + 672u * 2u + 1u] = 6u;
+        graphics[headerSize + 6u] = 0x12u;
+        graphics[headerSize + 7u] = 0x34u;
+        graphics[headerSize + 8u] = 0x56u;
+        graphics[headerSize + 9u] = 0x78u;
+        memset(&payload, 0, sizeof(payload));
+        CHECK(csb_v1_audio_runtime_load_amiga_sound_payload_bytes(
+                  graphics, sizeof(graphics), CSB_V1_SOUND_SWITCH, &payload) &&
+              payload.byteCount == 4u && payload.spec.graphicIndex == 672u &&
+              payload.bytes[0] == 0x56u && payload.bytes[1] == 0x78u,
+              "Amiga resident graphics loads the selected sample without a path");
+        graphics[headerSize + 8u] = 0u;
+        CHECK(payload.bytes && payload.bytes[0] == 0x56u,
+              "Amiga resident sample owns its bytes independently");
+        csb_v1_audio_runtime_amiga_sound_payload_free(&payload);
+        CHECK(!csb_v1_audio_runtime_load_amiga_sound_payload_bytes(
+                  graphics, 8u, CSB_V1_SOUND_SWITCH, &payload),
+              "Amiga truncated resident graphics fail closed");
+    }
     graphics[4u + 749u * 2u + 1u] = 0x07;
     CHECK(csb_v1_audio_runtime_amiga_graphics_sound_view(
               graphics, sizeof(graphics), 0u, &view) == 0,
@@ -190,7 +214,6 @@ static void test_amiga_original_graphics_sound_view(void)
           "original Amiga switch preserves F1051 table-derived byte count");
     CHECK(view.samples != NULL && view.samples[0] == 0x00u,
           "original Amiga switch begins after its two source bytes");
-    free(bytes);
     memset(&payload, 0, sizeof(payload));
     CHECK(csb_v1_audio_runtime_load_amiga_sound_payload(path,
               CSB_V1_SOUND_SWITCH, &payload) == 1,
@@ -198,7 +221,19 @@ static void test_amiga_original_graphics_sound_view(void)
     CHECK(payload.byteCount == 130u && payload.spec.graphicIndex == 672u &&
               payload.spec.period == 112u && payload.bytes != NULL,
           "original Amiga source table preserves record and period");
+    {
+        CsbV1AmigaSoundPayload resident;
+        memset(&resident, 0, sizeof(resident));
+        CHECK(csb_v1_audio_runtime_load_amiga_sound_payload_bytes(
+                  bytes, byteCount, CSB_V1_SOUND_SWITCH, &resident) &&
+              resident.byteCount == payload.byteCount &&
+              resident.spec.period == payload.spec.period &&
+              memcmp(resident.bytes, payload.bytes, payload.byteCount) == 0,
+              "Original Amiga resident and path samples agree");
+        csb_v1_audio_runtime_amiga_sound_payload_free(&resident);
+    }
     csb_v1_audio_runtime_amiga_sound_payload_free(&payload);
+    free(bytes);
     /* ReDMCSB DATA.C:1264-1310 and SOUND.C F1051:286-291 select every
      * A31/A35 sound through the same table and skip its two source bytes. */
     for (int index = 0; index < CSB_V1_SOUND_COUNT; ++index) {

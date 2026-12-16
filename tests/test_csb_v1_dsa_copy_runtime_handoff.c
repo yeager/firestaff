@@ -778,10 +778,12 @@ static void test_textfetch_textsay_runtime_binding(void)
     check(csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
               &profile, &runner, &action, NULL, 0, NULL) == 1 &&
               profile.csbwin_text_message_receipt.valid &&
+              profile.csbwin_text_message_receipt.source_color == 4 &&
               strcmp(profile.csbwin_text_message_receipt.text, "HEL") == 0 &&
               csb_v1_runtime_get_last_csbwin_dsa_execution_receipt_pc34(
                   &profile, &receipt) == 1 && receipt.text_message_changed &&
               receipt.text_message_after.valid &&
+              receipt.text_message_after.source_color == 4 &&
               strcmp(receipt.text_message_after.text, "HEL") == 0,
           "TEXT@ and TEXTSAY publish a real DB2/F0507 text receipt");
 

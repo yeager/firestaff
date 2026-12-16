@@ -5495,6 +5495,47 @@ static void test_c38_giggler_steals_hand_slots_into_group_slot_chain(void)
           "C38 Giggler theft search stays within the bounded regression window");
 }
 
+static void test_c38_giggler_removes_equipped_object_modifiers(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    uint32_t t;
+    int found = 0;
+    int i;
+
+    printf("\n-- CSB C38 Giggler removes source slot modifiers --\n");
+    for (t = 0; t < 512u && !found; ++t) {
+        make_c38_giggler_steal_fixture(&profile, &dungeon, raw, sizeof(raw), t);
+        /* F0141/F0033: junk subtype 39 is C122 Moonstone, subtype 46
+         * is C137 Rabbit's Foot. Neck grants +3 mana, foot +10 luck. */
+        dungeon.thing_data_bases[10] = 98;
+        dungeon.thing_type_counts[10] = 2;
+        profile.party_state.Champions[0].Slots[11] = (uint16_t)(10u << 10);
+        profile.party_state.Champions[0].Slots[10] = (uint16_t)((10u << 10) | 1u);
+        test_put_le16(raw, 100, 46u);
+        test_put_le16(raw, 104, 39u);
+        profile.party_state.Champions[0].MaximumMana = 13;
+        for (i = CSB_V1_STAT_MIN; i <= CSB_V1_STAT_MAX; ++i)
+            profile.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK][i] = 40;
+        profile.party_state.Champions[0].Load = 100;
+        CHECK(csb_v1_runtime_object_icon_index(&profile, (10u << 10) | 1u) == 122 &&
+              csb_v1_runtime_object_icon_index(&profile, 10u << 10) == 137,
+              "C38 fixture uses source Moonstone and Rabbit's Foot icons");
+        (void)csb_v1_runtime_tick_v1(&profile);
+        found = profile.party_state.Champions[0].Slots[10] == 0xffffu &&
+                profile.party_state.Champions[0].Slots[11] == 0xffffu;
+    }
+    CHECK(found, "C38 Giggler steals both modifier-bearing objects");
+    CHECK(profile.party_state.Champions[0].MaximumMana == 10,
+          "C38 stolen neck Moonstone removes its maximum mana bonus");
+    for (i = CSB_V1_STAT_MIN; i <= CSB_V1_STAT_MAX; ++i)
+        CHECK(profile.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK][i] == 30,
+              "C38 stolen Rabbit's Foot removes luck from each statistic value");
+    CHECK((profile.party_state.Champions[0].Attributes & 0x0900u) == 0x0900u,
+          "C38 stolen modifiers mark panel and statistics for redraw");
+}
+
 static void test_c38_red_dragon_launches_source_projectile(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -13477,6 +13518,7 @@ int main(void)
     test_c37_attack_entry_turns_active_group_per_creature();
     test_c38_poison_followup_and_c75_tick();
     test_c38_giggler_steals_hand_slots_into_group_slot_chain();
+    test_c38_giggler_removes_equipped_object_modifiers();
     test_c38_red_dragon_launches_source_projectile();
     test_csb_f0213_fire_resistance_uses_resistances_nibble();
     test_csb_f0213_giggler_death_has_no_fixed_drop_sound();

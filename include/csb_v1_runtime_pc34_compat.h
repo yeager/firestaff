@@ -123,6 +123,7 @@ typedef struct {
 typedef struct {
     int valid;
     uint16_t text_thing;
+    uint8_t source_color; /* CSBWin QuePrintLines four-plane foreground */
     uint32_t source_game_time;
     char text[CSB_V1_RUNTIME_TEXT_MESSAGE_MAX_CHARS];
 } CSB_V1_RuntimeTextMessageReceipt;

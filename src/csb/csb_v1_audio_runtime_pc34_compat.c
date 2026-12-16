@@ -157,33 +157,40 @@ void csb_v1_audio_runtime_amiga_sound_payload_free(
     memset(payload, 0, sizeof(*payload));
 }
 
-int csb_v1_audio_runtime_load_amiga_sound_payload(
-    const char* graphicsDatPath, int16_t soundIndex,
+int csb_v1_audio_runtime_load_amiga_sound_payload_bytes(
+    const uint8_t* graphics, size_t graphicsSize, int16_t soundIndex,
     CsbV1AmigaSoundPayload* outPayload)
 {
     const CsbV1AmigaSoundSpec* spec;
     CsbV1AmigaSoundPayloadView view;
-    uint8_t* graphics = NULL;
-    size_t graphicsSize = 0u;
-    int result = 0;
-
-    if (!graphicsDatPath || !outPayload) return 0;
+    if (!outPayload) return 0;
     memset(outPayload, 0, sizeof(*outPayload));
     spec = csb_v1_audio_runtime_amiga_sound_spec(soundIndex);
-    if (!spec || !asset_read_path_alloc(graphicsDatPath, &graphics,
-                                        &graphicsSize) ||
-        !graphics || graphicsSize == 0u ||
-        !csb_v1_audio_runtime_amiga_graphics_sound_view(
-            graphics, graphicsSize, spec->graphicIndex, &view)) goto cleanup;
+    if (!spec || !csb_v1_audio_runtime_amiga_graphics_sound_view(
+            graphics, graphicsSize, spec->graphicIndex, &view) ||
+        !view.byteCount) return 0;
     outPayload->bytes = (uint8_t*)malloc(view.byteCount);
-    if (!outPayload->bytes) goto cleanup;
+    if (!outPayload->bytes) return 0;
     memcpy(outPayload->bytes, view.samples, view.byteCount);
     outPayload->byteCount = view.byteCount;
     outPayload->spec = *spec;
-    result = 1;
-cleanup:
+    return 1;
+}
+
+int csb_v1_audio_runtime_load_amiga_sound_payload(
+    const char* graphicsDatPath, int16_t soundIndex,
+    CsbV1AmigaSoundPayload* outPayload)
+{
+    uint8_t* graphics = NULL;
+    size_t graphicsSize = 0u;
+    int result;
+    if (!outPayload) return 0;
+    memset(outPayload, 0, sizeof(*outPayload));
+    if (!graphicsDatPath || !asset_read_path_alloc(
+            graphicsDatPath, &graphics, &graphicsSize)) return 0;
+    result = csb_v1_audio_runtime_load_amiga_sound_payload_bytes(
+        graphics, graphicsSize, soundIndex, outPayload);
     free(graphics);
-    if (!result) csb_v1_audio_runtime_amiga_sound_payload_free(outPayload);
     return result;
 }
 

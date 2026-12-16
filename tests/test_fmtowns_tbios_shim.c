@@ -10,8 +10,8 @@
 
 static uint8_t *make_valid_rom_fixture(void) {
     uint8_t *rom = (uint8_t *)calloc(1, FIX_ROM_SIZE);
-    /* JIS row 0x21/column 0x21 resolves to native FNT slot zero. */
-    for (int i = 0; i < 32; ++i) rom[i] = (uint8_t)(0xb0 + i);
+    /* JIS row 0x21/column 0x21 resolves to native FNT slot 33. */
+    for (int i = 0; i < 32; ++i) rom[33 * 32 + i] = (uint8_t)(0xb0 + i);
     return rom;
 }
 
@@ -73,6 +73,7 @@ int main(void) {
 
     uint8_t buf[32];
     size_t n; uint8_t gw, gh;
+    assert(!fmtowns_tbios_shim_fetch_ank_glyph_pc34('A', buf));
     /* Fail-closed: UNBOUND without ROM. */
     assert(host->tbios_fetch_sjis_glyph(NULL, 0x93, 0xfa, buf, sizeof(buf), &n, &gw, &gh)
            == FMTOWNS_BIOS_HOST_UNBOUND);
@@ -91,8 +92,17 @@ int main(void) {
     assert(fmtowns_tbios_shim_load_rom_pc34(rom, FIX_ROM_SIZE) == 1);
     assert(fmtowns_tbios_shim_has_rom_pc34() == 1);
 
+    /* Native ROM ANK table is 256 consecutive 8x16 glyphs. */
+    for (int i = 0; i < 16; ++i) rom[0x3d800 + 'A' * 16 + i] = (uint8_t)(i + 1);
+    memset(buf, 0xff, sizeof(buf));
+    assert(fmtowns_tbios_shim_fetch_ank_glyph_pc34('A', buf));
+    for (int i = 0; i < 16; ++i) {
+        assert(buf[i * 2] == (uint8_t)(i + 1));
+        assert(buf[i * 2 + 1] == 0);
+    }
+
     /* SJIS path: (0x81, 0x40) maps to JIS row 0x21, col 0x21 and
-     * therefore FMT_FNT native slot zero. */
+     * therefore FMT_FNT native slot 33. */
     memset(buf, 0, sizeof(buf));
     assert(host->tbios_fetch_sjis_glyph(NULL, 0x81, 0x40, buf, sizeof(buf), &n, &gw, &gh)
            == FMTOWNS_BIOS_HOST_OK);

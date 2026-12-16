@@ -110,7 +110,8 @@ static int test_f31j_glyph(void *context, uint8_t lead, uint8_t trail,
                            uint8_t glyph[32])
 {
     (void)context;
-    if (lead != 0x82u || (trail != 0xa0u && trail != 0xa2u)) return 0;
+    if (!((lead == 0x82u && (trail == 0xa0u || trail == 0xa2u)) ||
+          (lead == 'A' && trail == 0u))) return 0;
     memset(glyph, 0, 32u);
     glyph[0] = 0x80u;
     glyph[31] = 0x01u;
@@ -126,7 +127,7 @@ static void test_f31j_egb_inscription(void)
     int x[4] = {32, 32, 32, 32}, y[4] = {20, 40, 50, 60};
     memset(pixels, 7, sizeof(pixels));
     check(csb_v1_f31j_inscription_raster(text, sizeof(text), 94, x, y,
-        test_f31j_glyph, NULL, pixels, 64u, 64, 64),
+        test_f31j_glyph, NULL, NULL, 0u, pixels, 64u, 64, 64),
         "F31J EGB raster accepts complete Japanese lines");
     check(pixels[5 * 64 + 16] == 2 && pixels[5 * 64 + 32] == 2 &&
           pixels[6 * 64 + 17] == 15 && pixels[6 * 64 + 18] == 7 &&
@@ -134,14 +135,26 @@ static void test_f31j_egb_inscription(void)
           "F31J EGB shadow, foreground, centering and transparency");
     memset(pixels, 7, sizeof(pixels));
     check(!csb_v1_f31j_inscription_raster(invalid, sizeof(invalid), 94, x, y,
-        test_f31j_glyph, NULL, pixels, 64u, 64, 64) && pixels[5 * 64 + 24] == 7,
+        test_f31j_glyph, NULL, NULL, 0u, pixels, 64u, 64, 64) && pixels[5 * 64 + 24] == 7,
         "F31J truncated glyph leaves viewport unchanged");
-    check(!csb_v1_f31j_inscription_raster(mixed, sizeof(mixed), 94, x, y,
-        test_f31j_glyph, NULL, pixels, 64u, 64, 64) && pixels[5 * 64 + 24] == 7,
-        "F31J unsupported ANK mixed text leaves viewport unchanged");
+    check(csb_v1_f31j_inscription_raster(mixed, sizeof(mixed), 94, x, y,
+        test_f31j_glyph, NULL, NULL, 0u, pixels, 64u, 64, 64) &&
+          pixels[5 * 64 + 20] == 2 && pixels[5 * 64 + 36] == 2,
+        "F31J mixed Japanese and ANK use 16- and 8-pixel glyphs");
+    {
+        uint8_t font[768] = {0};
+        const uint8_t ascii[] = {'A', 'B', 0};
+        font['A'] = 0x10u; /* M653 row zero, character A, bit 3. */
+        memset(pixels, 7, sizeof(pixels));
+        check(csb_v1_f31j_inscription_raster(ascii, sizeof(ascii), 94, x, y,
+            NULL, NULL, font, sizeof(font), pixels, 64u, 64, 64) &&
+              pixels[16 * 64 + 26] == 2 && pixels[16 * 64 + 27] == 13,
+            "F31J ASCII rows use native M653 six-pixel cells");
+    }
+    memset(pixels, 7, sizeof(pixels));
     x[0] = 0; y[0] = 0;
     check(csb_v1_f31j_inscription_raster(text, sizeof(text), 94, x, y,
-        test_f31j_glyph, NULL, pixels, 64u, 64, 64),
+        test_f31j_glyph, NULL, NULL, 0u, pixels, 64u, 64, 64),
         "F31J raster clips glyphs at viewport edge");
 }
 

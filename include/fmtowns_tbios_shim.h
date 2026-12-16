@@ -42,6 +42,10 @@ extern "C" {
 int fmtowns_tbios_shim_load_rom_pc34(const uint8_t *font_rom_bytes,
                                      size_t font_rom_size);
 
+/* Read an 8x16 single-byte glyph from the native font-ROM ANK table.
+ * Output uses the high byte of each 16-bit row, matching the SJIS API. */
+int fmtowns_tbios_shim_fetch_ank_glyph_pc34(uint8_t code, uint8_t glyph[32]);
+
 /* Return 1 if a ROM is currently loaded and validated. */
 int fmtowns_tbios_shim_has_rom_pc34(void);
 

@@ -84,6 +84,20 @@ static unsigned int fnt_rom_code(uint8_t jis_high, uint8_t jis_low) {
     return 0x400u + block * 32u * 16u + y * 32u + x;
 }
 
+int fmtowns_tbios_shim_fetch_ank_glyph_pc34(uint8_t code, uint8_t glyph[32])
+{
+    /* FM Towns Font ROM ANK table, 256 consecutive 8x16 glyphs.
+     * ScummVM graphics/sjis.cpp FontTowns::loadData seeks to 251904. */
+    size_t offset = 0x3d800u + (size_t)code * 16u;
+    size_t row;
+    if (!g_rom || !glyph || offset + 16u > g_rom_size) return 0;
+    for (row = 0u; row < 16u; ++row) {
+        glyph[row * 2u] = g_rom[offset + row];
+        glyph[row * 2u + 1u] = 0u;
+    }
+    return 1;
+}
+
 static fmtowns_bios_status_t shim_fetch_sjis(
         void *ctx, uint8_t lead, uint8_t trail,
         uint8_t *out, size_t cap, size_t *n,

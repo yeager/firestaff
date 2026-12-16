@@ -73,6 +73,26 @@ static int atari_st_native_leader(const M11_GameViewState *view)
                ? profile->runtime.leader_index : -1;
 }
 
+/* Independent F0040 oracle: six-pixel cells sampled from M653's
+ * eight-pixel source stride, opaque foreground/background. */
+static void draw_atari_f0040_text(const M11_FontState *font,
+    unsigned char *pixels, int x, int y, const char *text,
+    unsigned char fg, unsigned char bg)
+{
+    while (*text) {
+        int row, col;
+        int source_x = (unsigned char)*text * M11_FONT_CHAR_CELL_WIDTH +
+                       M11_FONT_X_OFFSET;
+        for (row = 0; row < 6; ++row)
+            for (col = 0; col < 6; ++col)
+                if (x + col >= 0 && x + col < 320 && y + row >= 0 && y + row < 200)
+                    pixels[(y + row) * 320 + x + col] =
+                        M11_Font_GetPixel(font, source_x + col, row) ? fg : bg;
+        x += 6;
+        ++text;
+    }
+}
+
 static int check_atari_st_champion_status_name(
     const M11_GameViewState *view, const unsigned char *framebuffer,
     int champion_index)
@@ -96,8 +116,8 @@ static int check_atari_st_champion_status_name(
     memcpy(expected, framebuffer, sizeof(expected));
     for (row = 0; row < 7; ++row)
         memset(expected + (size_t)row * 320u + (size_t)x, 1, 43u);
-    M11_Font_DrawString(&view->originalFont, expected, 320, 200,
-                        x + 1, 1, name, color, 1, 1);
+    draw_atari_f0040_text(&view->originalFont, expected,
+                          x + 1, 1, name, color, 1);
     for (row = 0; row < 9; ++row) {
         if (memcmp(expected + (size_t)row * 320u + (size_t)x,
                    framebuffer + (size_t)row * 320u + (size_t)x,
@@ -118,6 +138,56 @@ static int check_atari_st_champion_status_name(
                 }
             }
             return 0;
+        }
+    }
+    return 1;
+}
+
+/* Check the native F0355/F0290 text independently of the compositor.
+ * F0040 reads six glyph pixels from each eight-pixel M653 cell. */
+static int check_atari_st_inventory_values(const M11_GameViewState *view,
+                                            const unsigned char *pixels)
+{
+    static const char *const labels[] = {"HEALTH", "STAMINA", "MANA"};
+    const struct ChampionState_Compat *champion;
+    int values[3], maximums[3], index, field, part, row, col;
+    if (!view || !pixels || !view->inventoryPanelActive ||
+        !view->originalFontAvailable) return 0;
+    index = view->world.party.activeChampionIndex;
+    if (index < 0 || index >= view->world.party.championCount ||
+        index >= CHAMPION_MAX_PARTY) return 0;
+    champion = &view->world.party.champions[index];
+    values[0] = champion->hp.current; maximums[0] = champion->hp.maximum;
+    values[1] = champion->stamina.current / 10u;
+    maximums[1] = champion->stamina.maximum / 10u;
+    values[2] = champion->mana.current; maximums[2] = champion->mana.maximum;
+    for (field = 0; field < 3; ++field) {
+        char current[16], maximum[16];
+        const char *texts[4];
+        const int xs[4] = {53, 103, 121, 127};
+        snprintf(current, sizeof(current), "%3d", values[field] % 1000);
+        snprintf(maximum, sizeof(maximum), "%3d", maximums[field] % 1000);
+        texts[0] = labels[field]; texts[1] = current;
+        texts[2] = "/"; texts[3] = maximum;
+        for (part = 0; part < 4; ++part) {
+            for (int ch = 0; texts[part][ch]; ++ch) {
+                int source_x = (unsigned char)texts[part][ch] *
+                               M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET;
+                for (row = 0; row < 6; ++row)
+                    for (col = 0; col < 6; ++col) {
+                        int expected = M11_Font_GetPixel(&view->originalFont,
+                                                         source_x + col, row)
+                                           ? 13 : 12;
+                        int y = 33 + 116 + 8 * field - 4 + row;
+                        int x = xs[part] + 6 * ch + col;
+                        if (pixels[y * 320 + x] != expected) {
+                            fprintf(stderr, "Atari F0290 field=%d part=%d at %d,%d expected=%d actual=%u\n",
+                                    field, part, x, y, expected,
+                                    (unsigned)pixels[y * 320 + x]);
+                            return 0;
+                        }
+                    }
+            }
         }
     }
     return 1;
@@ -152,11 +222,11 @@ static int check_atari_st_inventory_champion_identity(
                        51 + (int)(6u * strlen(name));
     if (right > 272) right = 272;
     memcpy(expected, framebuffer, sizeof(expected));
-    M11_Font_DrawString(&view->originalFont, expected, 320, 200,
-                        51, 36, name, color, 12, 1);
+    draw_atari_f0040_text(&view->originalFont, expected,
+                          51, 36, name, color, 12);
     if (title[0]) {
-        M11_Font_DrawString(&view->originalFont, expected, 320, 200,
-                            title_x, 36, title, color, 12, 1);
+        draw_atari_f0040_text(&view->originalFont, expected,
+                              title_x, 36, title, color, 12);
     }
     for (row = 36; row < 44; ++row) {
         if (memcmp(expected + (size_t)row * 320u + 51u,
@@ -194,8 +264,8 @@ static int check_atari_st_dead_status(const char *graphics_path,
     format_hud_name(view->world.party.champions[index].name, name);
     /* S20/S21 F0292 blits C008 and calls F0053 directly; the unused
      * portion of the name strip remains the original C008 pixels. */
-    M11_Font_DrawString(&view->originalFont, expected, 320, 200,
-                        index * 69 + 1, 1, name, 13, 1, 1);
+    draw_atari_f0040_text(&view->originalFont, expected,
+                          index * 69 + 1, 1, name, 13, 1);
     for (int row = 0; row < 29; ++row)
         for (int col = 0; col < 67; ++col) {
             int offset = row * 320 + index * 69 + col;
@@ -1555,6 +1625,8 @@ int main(void)
                 unsigned int outside_changes = 0u;
                 memset(base_frame, 0, sizeof(base_frame));
                 M11_GameView_Draw(&view, base_frame, 320, 200);
+                CHECK(check_atari_st_inventory_values(&view, base_frame),
+                      "real Atari F0355/F0290 draws native labels and values");
                 CHECK(check_atari_st_inventory_champion_identity(&view,
                                                                  base_frame),
                       "real Atari F0292 draws the inventory champion name and title in C017");
@@ -1838,9 +1910,8 @@ int main(void)
                                                        atlas + (ay + iy) * aw + ax, 16);
                                         free(atlas);
                                     }
-                                    CHECK(draw_atari_st_csbwin_inventory_life_forces(profile->graphics_path,
-                                              &view.world.party.champions[0], expectedPanel),
-                                          "original M653 life-force text overlays the chest panel");
+                                    /* beforeChest already contains the native F0290
+                                     * text. F0333 overlays C025 after that text. */
                                     for (int cy = 0; cy < ph; ++cy) for (int cx = 0; cx < pw; ++cx) {
                                         int sx = 128 + cx, sy = 85 + cy;
                                         CHECK(framebuffer[sy * 320 + sx] == expectedPanel[(sy - 33) * 224 + sx - 48],

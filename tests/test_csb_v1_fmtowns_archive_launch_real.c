@@ -1,11 +1,24 @@
 #include "csb_v1_boot.h"
 #include "csb_v1_fmtowns_game.h"
+#include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_inscription_presentation.h"
 #include "dm1_v1_viewport_floor_ceiling_items_pc34_compat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* Original C02 and M653 are exercised with a synthetic EGB glyph source.
+ * The independent ROM shim test checks the ANK table addressing. */
+static int test_egb_glyph(void *context, uint8_t lead, uint8_t trail,
+                          uint8_t glyph[32])
+{
+    int row;
+    (void)context; (void)lead; (void)trail;
+    memset(glyph, 0, 32u);
+    for (row = 0; row < 16; ++row) glyph[row * 2] = 0x80u;
+    return 1;
+}
 
 int main(void) {
     const char *archive = getenv("FIRESTAFF_CSB_FMTOWNS_ARCHIVE");
@@ -227,6 +240,18 @@ int main(void) {
         const CSB_V1_DungeonData *dungeon =
             (const CSB_V1_DungeonData *)launch.profile->runtime.dungeon_handle;
         int index, decoded_count = 0, high_byte_count = 0;
+        uint8_t font[768], viewport[224 * 136];
+        CSB_V1_FmtownsItemDecodeReceipt font_receipt;
+        const int ax[4] = {112, 112, 112, 112}, ay[4] = {30, 50, 70, 90};
+        if (japanese && (!csb_v1_fmtowns_graphics_copy_raw_item(
+            launch.profile->fmtowns_graphics_bytes, launch.profile->fmtowns_graphics_size,
+            695u, font, sizeof(font), &font_receipt) ||
+            !font_receipt.valid || font_receipt.stream_byte_count != sizeof(font))) {
+            fprintf(stderr, "FAIL: F31J native M653 font\n");
+            csb_v1_fmtowns_game_startup_state_free(&startup);
+            csb_v1_boot_startup_launch_cleanup_pc34(&launch);
+            return 1;
+        }
         for (index = 0; dungeon && index < dungeon->thing_type_counts[2] &&
                         index < 1024; ++index) {
             char decoded_text[256];
@@ -240,6 +265,15 @@ int main(void) {
                 if ((unsigned char)decoded_text[byte] >= 0x80u)
                     ++high_byte_count;
             if (japanese) {
+                memset(viewport, 7, sizeof(viewport));
+                if (!csb_v1_f31j_inscription_raster((const uint8_t *)decoded_text,
+                    strlen(decoded_text) + 1u, 94, ax, ay, test_egb_glyph, NULL,
+                    font, sizeof(font), viewport, 224u, 224, 136)) {
+                    fprintf(stderr, "FAIL: F31J C02 %d cannot rasterize\n", index);
+                    csb_v1_fmtowns_game_startup_state_free(&startup);
+                    csb_v1_boot_startup_launch_cleanup_pc34(&launch);
+                    return 1;
+                }
                 const size_t decoded_size = strlen(decoded_text) + 1u;
                 size_t at = 0u;
                 while (at + 1u < decoded_size) {

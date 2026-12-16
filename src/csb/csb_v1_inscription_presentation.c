@@ -122,64 +122,119 @@ int csb_v1_f31j_f0646_printable_substring(
     return 1;
 }
 
+/* F0818 tests the remaining string for a high bit or a leading ESC. */
+static int f31j_is_japanese(const uint8_t *s, size_t size)
+{
+    size_t i;
+    if (size && s[0] == 0x1bu) return 1;
+    for (i = 0u; i < size && s[i]; ++i) if (s[i] & 0x80u) return 1;
+    return 0;
+}
+
+/* F0646's ASCII branch uses six-pixel cells and breaks at spaces. */
+static int f31j_ascii_substring(const uint8_t *text, size_t size, size_t *at,
+    int limit, uint8_t row[256], CSB_V1_F31JPrintableSubstringReceipt *r)
+{
+    size_t start = *at, i = start, space = (size_t)-1;
+    int width = 0, space_width = 0;
+    while (i < size && text[i] && text[i] != '\n') {
+        if (text[i] & 0x80u) return 0;
+        if (text[i] == ' ') { space = i; space_width = width; }
+        if (width + 6 >= limit) {
+            if (space == (size_t)-1) return 0;
+            i = space; width = space_width;
+            memcpy(row, text + start, i - start);
+            row[i - start] = 0u;
+            r->output_size = i - start; r->pixel_width = width;
+            *at = i + 1u;
+            return 1;
+        }
+        width += 6; ++i;
+    }
+    if (i - start >= 256u || i == start) return 0;
+    memcpy(row, text + start, i - start); row[i - start] = 0u;
+    r->output_size = i - start; r->pixel_width = width; *at = i;
+    return 1;
+}
+
 int csb_v1_f31j_inscription_raster(
     const uint8_t *text, size_t text_size, int plaque_width,
     const int anchor_x[4], const int anchor_y[4],
     CSB_V1_F31JGlyphProvider glyph_provider, void *context,
+    const uint8_t *interface_font, size_t interface_font_size,
     uint8_t *viewport, size_t stride, int width, int height)
 {
-    struct Glyph { int x, y, line; uint8_t bits[32]; } glyphs[128];
+    struct Glyph { int x, y, line, w, h, opaque; uint8_t bits[32]; } glyphs[256];
     size_t index = 0u, count = 0u;
-    int line;
+    int line, japanese;
     if (!text || !text_size || text_size > 256u || !anchor_x || !anchor_y ||
-        !glyph_provider || !viewport || width <= 0 || width > 32768 ||
-        height <= 0 || height > 32768 || stride < (size_t)width ||
-        stride > (size_t)-1 / (size_t)height ||
+        !viewport || width <= 0 || width > 32768 || height <= 0 || height > 32768 ||
+        stride < (size_t)width || stride > (size_t)-1 / (size_t)height ||
         plaque_width <= 16 || plaque_width > 32768) return 0;
+    japanese = f31j_is_japanese(text, text_size);
     for (line = 0; line < 3 && index < text_size && text[index]; ++line) {
         uint8_t row[256];
-        CSB_V1_F31JPrintableSubstringReceipt receipt;
+        CSB_V1_F31JPrintableSubstringReceipt r;
         size_t i = 0u;
-        int x;
+        int x, row_japanese;
         if (anchor_x[line] < 0 || anchor_x[line] > width ||
-            anchor_y[line] < 0 || anchor_y[line] > height ||
-            !csb_v1_f31j_f0646_printable_substring(text, text_size, &index,
-                plaque_width, row, sizeof(row), &receipt)) return 0;
-        x = anchor_x[line] - ((receipt.pixel_width + 1) >> 1);
-        while (i < receipt.output_size) {
-            uint8_t lead = row[i++];
-            if (lead == 0x1bu) continue;
-            if (!f31j_sjis_lead(lead) || i >= receipt.output_size ||
-                !f31j_sjis_trail(row[i]) || count >= 128u) return 0;
-            glyphs[count].x = x;
-            glyphs[count].y = anchor_y[line] - 15;
-            glyphs[count].line = line;
-            if (!glyph_provider(context, lead, row[i++], glyphs[count].bits))
-                return 0;
-            ++count;
-            x += 16;
+            anchor_y[line] < 0 || anchor_y[line] > height) return 0;
+        memset(&r, 0, sizeof(r));
+        if (japanese ? !csb_v1_f31j_f0646_printable_substring(text, text_size,
+                &index, plaque_width, row, sizeof(row), &r)
+                     : !f31j_ascii_substring(text, text_size, &index,
+                plaque_width, row, &r)) return 0;
+        x = anchor_x[line] - ((r.pixel_width + 1) >> 1);
+        row_japanese = f31j_is_japanese(row, r.output_size);
+        while (i < r.output_size) {
+            uint8_t lead = row[i++], trail = 0u;
+            struct Glyph *g;
+            if (row_japanese && (lead == 0x1bu || lead == 0x7cu)) continue;
+            if (count >= 256u) return 0;
+            g = &glyphs[count]; memset(g, 0, sizeof(*g));
+            g->x = x; g->line = line;
+            if (row_japanese) {
+                if (f31j_sjis_lead(lead)) {
+                    if (i >= r.output_size || !f31j_sjis_trail(row[i])) return 0;
+                    trail = row[i++]; g->w = 16;
+                } else g->w = 8;
+                if (!glyph_provider || !glyph_provider(context, lead, trail, g->bits))
+                    return 0;
+                g->h = 16; g->y = anchor_y[line] - 15;
+            } else {
+                int y, col;
+                if (!interface_font || interface_font_size != 768u || lead >= 128u)
+                    return 0;
+                g->w = 6; g->h = 6; g->y = anchor_y[line] - 4; g->opaque = 1;
+                /* F0644 reads at character*8 + (8-G2082), width 6. */
+                for (y = 0; y < 6; ++y) for (col = 0; col < 6; ++col) {
+                    unsigned int bit = (unsigned int)lead * 8u + 3u + (unsigned int)col;
+                    if (bit < 1024u &&
+                        (interface_font[y * 128 + bit / 8u] & (0x80u >> (bit & 7u))))
+                        g->bits[y * 2 + col / 8] |= (uint8_t)(0x80u >> (col & 7));
+                }
+            }
+            x += g->w; ++count;
         }
         if (index < text_size && text[index] == '\n') ++index;
     }
-    /* Reject truncated text before touching the destination. */
     if (!count || index >= text_size || text[index] != 0u) return 0;
-    /* F0107 draws C15 at (left+1, bottom+1), then C02 at (left,
-     * bottom). F0644 uses transparent C13 for unset EGB pixels. */
     for (line = 0; line < 3; ++line) {
         int pass;
         for (pass = 0; pass < 2; ++pass) {
-            size_t g;
+            size_t n;
             int shift = pass == 0 ? 1 : 0;
-            for (g = 0u; g < count; ++g) {
+            for (n = 0u; n < count; ++n) {
                 int row, col;
-                if (glyphs[g].line != line) continue;
-                for (row = 0; row < 16; ++row) for (col = 0; col < 16; ++col) {
-                    int x = glyphs[g].x + col + shift;
-                    int y = glyphs[g].y + row + shift;
+                struct Glyph *g = &glyphs[n];
+                if (g->line != line) continue;
+                for (row = 0; row < g->h; ++row) for (col = 0; col < g->w; ++col) {
+                    int x = g->x + col + shift, y = g->y + row + shift;
+                    int ink = (g->bits[row * 2 + col / 8] & (0x80u >> (col & 7))) != 0;
                     if (x >= 0 && x < width && y >= 0 && y < height &&
-                        (glyphs[g].bits[row * 2 + col / 8] & (0x80u >> (col & 7))))
+                        (ink || g->opaque))
                         viewport[(size_t)y * stride + (size_t)x] =
-                            (uint8_t)(pass == 0 ? 15 : 2);
+                            (uint8_t)(ink ? (pass == 0 ? 15 : 2) : 13);
                 }
             }
         }
