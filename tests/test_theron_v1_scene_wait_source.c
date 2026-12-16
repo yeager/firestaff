@@ -1,14 +1,21 @@
 #include "theron_v1_scene_wait_source.h"
 #include "theron_v1_scene_clock_source.h"
+#include "theron_v1_scene_live_irq_source.h"
 #include <assert.h>
 #include <stdio.h>
 
 static void tick(TheronV1SceneClock *clock, Theron_V1_CddaSequence *seq)
 {
-    assert(theron_v1_scene_clock_irq_begin(clock, seq, 0));
-    assert(theron_v1_scene_clock_irq_route(clock, 1) == THERON_V1_CDDA_IRQ_BUSY);
-    /* Physical pad and gameplay consumer are caller-owned here. */
-    assert(theron_v1_scene_clock_irq_finish(clock));
+    TheronV1SceneLiveIrq irq = {0};
+    TheronV1SceneSpriteIrq sprites = {0};
+    TheronV1SceneJoypadIrq pad = {0};
+    /* A busy display still polls the pad and increments the timer.
+     * The sprite gate takes the source's immediate gameplay return. */
+    sprites.gate_2922 = 1;
+    assert(theron_v1_scene_live_irq_begin(&irq, clock, seq, &sprites, &pad,
+        0, 1, NULL) == THERON_LIVE_IRQ_POLL_PAD);
+    assert(theron_v1_scene_live_irq_pad(&irq, 15, 15) == THERON_LIVE_IRQ_DONE);
+    assert(pad.input_28b8 == 0 && sprites.partial_2927 == 1);
 }
 
 int main(void)

@@ -70417,3 +70417,62 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
     set_tests_properties(theron_v1_scene_wait_disassembly PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_host_input_adapter.c")
+    add_executable(test_theron_v1_host_input_adapter tests/test_theron_v1_host_input_adapter.c)
+    target_link_libraries(test_theron_v1_host_input_adapter PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_host_input_adapter PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_host_input_adapter PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_host_input_adapter PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_host_input_adapter COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_host_input_adapter.py"
+        "$<TARGET_FILE:test_theron_v1_host_input_adapter>")
+    set_tests_properties(theron_v1_host_input_adapter PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_render_slot_scan.c")
+    add_executable(test_theron_v1_scene_render_slot_scan tests/test_theron_v1_scene_render_slot_scan.c)
+    target_link_libraries(test_theron_v1_scene_render_slot_scan PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_render_slot_scan PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_render_slot_scan PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_render_slot_scan_media COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_render_slot_scan_media.py" "$<TARGET_FILE:test_theron_v1_scene_render_slot_scan>")
+    set_tests_properties(theron_v1_scene_render_slot_scan_media PROPERTIES LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_main_display.c")
+    add_executable(test_theron_v1_scene_main_display tests/test_theron_v1_scene_main_display.c)
+    target_link_libraries(test_theron_v1_scene_main_display PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_main_display PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_main_display PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_main_display COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_main_display.py"
+        "$<TARGET_FILE:test_theron_v1_scene_main_display>")
+    set_tests_properties(theron_v1_scene_main_display PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_main_present.c")
+    add_executable(test_theron_v1_scene_main_present tests/test_theron_v1_scene_main_present.c)
+    target_link_libraries(test_theron_v1_scene_main_present PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_main_present PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_main_present PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_main_present COMMAND test_theron_v1_scene_main_present)
+    add_test(NAME theron_v1_scene_main_present_disassembly COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_main_present_disassembly.py")
+    set_tests_properties(theron_v1_scene_main_present theron_v1_scene_main_present_disassembly PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()

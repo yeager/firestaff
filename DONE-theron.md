@@ -13081,3 +13081,17 @@ records the authenticated glyph census and unresolved bitmap source.
 The [scene wait projection](docs/source-lock/theron-disassembly/theron-scene-wait-20261216.md)
 models the timer sample and comparison, counted waits and the main-loop
 continuation through $4DBD. IRQ delivery and external calls remain caller-owned.
+
+The [host input adapter](docs/THERON_V1_HOST_INPUT_ADAPTER.md) projects held
+pad controls to the source port samples. The separate mouse peripheral model
+has no verified live game consumer and is not connected to SDL.
+
+The [JP render slot scan](docs/THERON_V1_SCENE_RENDER_SLOT_SCAN.md) matches
+the alternate cold path and yields before each source handler.
+
+The [main display continuation](docs/THERON_V1_SCENE_MAIN_DISPLAY.md)
+projects the source mapper, IRQ enable and redraw/palette queue boundaries.
+The $A097 call and IRQ scheduling remain caller-owned.
+
+The [main presentation continuation](docs/source-lock/theron-disassembly/theron-main-present-20261216.md)
+projects the source outline path and the external interaction call boundary.
