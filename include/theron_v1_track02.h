@@ -163,6 +163,9 @@ typedef struct {
     size_t loop_count;
     int audio_is_vorbis;
     int output_started;
+    /* Opt-in finite playback. Zero preserves the existing looping behavior. */
+    int play_once;
+    int input_ended;
 } Theron_Track01CddaStream;
 typedef Theron_Track01CddaStream Theron_CddaStream;
 
@@ -189,6 +192,8 @@ int theron_v1_cdda_stream_start_memory(
     size_t audio_size,
     Theron_CddaStream *out_stream);
 int theron_v1_cdda_stream_pump(Theron_CddaStream *stream);
+/* True after a finite stream's input and queued output have drained. */
+int theron_v1_cdda_stream_finished(const Theron_CddaStream *stream);
 void theron_v1_cdda_stream_stop(Theron_CddaStream *stream);
 /* Track 01 compatibility API used by the title lifecycle. */
 int theron_v1_track01_cdda_stream_start(

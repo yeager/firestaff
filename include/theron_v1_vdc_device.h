@@ -4,6 +4,7 @@
 #include "theron_v1_vdc_dma.h"
 #include "theron_v1_vdc_sat_dma.h"
 #include "theron_v1_vdc_vrr.h"
+#include <stddef.h>
 
 typedef struct {
     Theron_V1_VdcWriteTransport ports;
@@ -30,5 +31,12 @@ void theron_v1_vdc_device_scanline_end(Theron_V1_VdcDevice *device);
 bool theron_v1_vdc_device_render_line(const Theron_V1_VdcDevice *device,
     unsigned int y, uint16_t scroll_x, uint16_t scroll_y,
     unsigned int width, uint16_t *pixels);
+
+/* Render a stable device snapshot to indexed VCE addresses. The caller
+ * supplies the visible dimensions, scroll and output stride in pixels.
+ * The device is unchanged. No display timing or palette conversion is run. */
+bool theron_v1_vdc_device_render_frame(const Theron_V1_VdcDevice *device,
+    uint16_t scroll_x, uint16_t scroll_y, unsigned int width,
+    unsigned int height, uint16_t *pixels, size_t stride, size_t pixel_count);
 
 #endif

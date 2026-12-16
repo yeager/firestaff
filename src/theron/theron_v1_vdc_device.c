@@ -80,3 +80,18 @@ bool theron_v1_vdc_device_render_line(const Theron_V1_VdcDevice *device,
                                             y, width, pixels);
     return true;
 }
+
+bool theron_v1_vdc_device_render_frame(const Theron_V1_VdcDevice *device,
+    uint16_t scroll_x, uint16_t scroll_y, unsigned int width,
+    unsigned int height, uint16_t *pixels, size_t stride, size_t pixel_count)
+{
+    if (!device || !pixels || !width || width > 1024u || !height ||
+        height > 1024u || stride < width || pixel_count < width ||
+        (size_t)(height - 1u) > (pixel_count - width) / stride)
+        return false;
+    for (unsigned y = 0; y < height; ++y)
+        if (!theron_v1_vdc_device_render_line(device, y, scroll_x, scroll_y,
+                                               width, pixels + (size_t)y * stride))
+            return false;
+    return true;
+}

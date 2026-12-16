@@ -5,6 +5,7 @@
 
 static Theron_V1_VdcDevice device;
 static uint16_t pixels[320];
+static uint16_t frame[3 * 20];
 
 static void reg(unsigned index, unsigned value)
 {
@@ -30,6 +31,16 @@ int main(void)
     assert(pixels[0] == 1 && pixels[1] == 0);
     assert(theron_v1_vdc_device_render_line(&device, 0, 1, 0, 16, pixels));
     assert(pixels[0] == 0);
+    for (unsigned i = 0; i < 60; ++i) frame[i] = 0xffffu;
+    assert(theron_v1_vdc_device_render_frame(&device, 1, 0, 16, 3, frame, 20, 56));
+    for (unsigned y = 0; y < 3; ++y) {
+        assert(theron_v1_vdc_device_render_line(&device, y, 1, 0, 16, pixels));
+        for (unsigned x = 0; x < 16; ++x) assert(frame[y * 20 + x] == pixels[x]);
+        for (unsigned x = 16; x < 20; ++x) assert(frame[y * 20 + x] == 0xffffu);
+    }
+    assert(!theron_v1_vdc_device_render_frame(&device, 1, 0, 16, 3, frame, 20, 55));
+    assert(!theron_v1_vdc_device_render_frame(&device, 1, 0, 16, 3, frame, 15, 60));
+    assert(!theron_v1_vdc_device_render_frame(&device, 1, 0, 16, 0, frame, 20, 60));
 
     /* A SATB write schedules transfer and the copied sprite wins the mix. */
     device.vram[0xfe00] = 64;

@@ -4,6 +4,7 @@
  */
 #include "theron_v1_boot.h"
 #include "theron_v1_mechanics.h"
+#include "theron_v1_runtime_admission.h"
 #include "theron_v1_track02_dungeon_loader.h"
 #include "theron_v1_startup_flow.h"
 #include "menu_input_m12.h"
@@ -149,6 +150,56 @@ int main(int argc, char **argv)
     }
     printf("JP native motion route passed on source map 0, "
            "16 steps and 8 turns\n");
+    /* Verify every pose-relative drawing input against the loaded JP map.
+     * The directional offsets here are independent of the descriptor code. */
+    {
+        static const int offsets[4][5][2] = {
+            {{0,0},{0,-1},{-1,0},{1,0},{0,-2}},
+            {{0,0},{1,0},{0,-1},{0,1},{2,0}},
+            {{0,0},{0,1},{1,0},{-1,0},{0,2}},
+            {{0,0},{-1,0},{0,1},{0,-1},{-2,0}}
+        };
+        const Theron_V1_Level *map = &base->levels[0][0];
+        unsigned int poses = 0u, outside = 0u;
+        memcpy(w, base, sizeof(*w));
+        for (int yy = 0; yy < map->height; ++yy)
+            for (int xx = 0; xx < map->width; ++xx) {
+                if (map->squares[yy][xx] == THERON_SQUARE_WALL ||
+                    map->squares[yy][xx] == THERON_SQUARE_SECRET) continue;
+                for (int dir = 0; dir < 4; ++dir) {
+                    Theron_V1WorldDrawCell cells[THERON_V1_WORLD_DRAW_CELL_COUNT];
+                    w->party.leader_x = xx;
+                    w->party.leader_y = yy;
+                    w->party.leader_dir = dir;
+                    assert(theron_v1_runtime_describe_world_draw_cells(w, cells));
+                    for (int i = 0; i < THERON_V1_WORLD_DRAW_CELL_COUNT; ++i) {
+                        int cx = xx + offsets[dir][i][0];
+                        int cy = yy + offsets[dir][i][1];
+                        int inside = cx >= 0 && cy >= 0 &&
+                                     cx < map->width && cy < map->height;
+                        assert(cells[i].x == cx && cells[i].y == cy);
+                        assert(cells[i].in_bounds == inside);
+                        assert(cells[i].source_tile_valid == inside);
+                        assert(cells[i].square == (inside ? map->squares[cy][cx] :
+                                                           THERON_SQUARE_WALL));
+                        if (inside) assert(cells[i].source_tile == map->source_tiles[cy][cx]);
+                        else ++outside;
+                    }
+                    ++poses;
+                }
+            }
+        assert(poses > 0u && outside > 0u);
+        {
+            Theron_V1WorldDrawCell cells[THERON_V1_WORLD_DRAW_CELL_COUNT];
+            w->levels[0][0].source_header_verified = 0;
+            assert(!theron_v1_runtime_describe_world_draw_cells(w, cells));
+            w->levels[0][0].source_header_verified = 1;
+            w->party.leader_dir = 4;
+            assert(!theron_v1_runtime_describe_world_draw_cells(w, cells));
+        }
+        printf("JP source draw descriptors passed for %u poses (%u outside cells)\n",
+               poses, outside);
+    }
     free(loaded);
     free(w);
     free(base);

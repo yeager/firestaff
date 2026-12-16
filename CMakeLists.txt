@@ -57816,6 +57816,18 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_upload_source
     add_test(NAME theron_v1_bitmap_upload_source COMMAND test_theron_v1_bitmap_upload_source)
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_cdda_transport.c")
+    add_executable(test_theron_v1_cdda_transport tests/test_theron_v1_cdda_transport.c)
+    target_link_libraries(test_theron_v1_cdda_transport PRIVATE firestaff_theron)
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_cdda_transport PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_cdda_transport PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_cdda_transport COMMAND test_theron_v1_cdda_transport)
+    set_tests_properties(theron_v1_cdda_transport PROPERTIES ENVIRONMENT "SDL_AUDIODRIVER=dummy")
+endif()
+
 # Source rectangle and VRR plane projections.
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_jp_native_motion_route.c")
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
@@ -57831,7 +57843,8 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
     set_tests_properties(theron_jp_native_motion_route PROPERTIES SKIP_RETURN_CODE 77 LABELS real_data)
 endif()
 
-foreach(theron_projection IN ITEMS rect_draw rect_vdc vrr_mask_source)
+if(BUILD_TESTING AND THERON_SOURCES)
+foreach(theron_projection IN ITEMS rect_draw rect_vdc outline_draw outline_vdc vrr_mask_source vrr_mask_vdc)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_${theron_projection}.c")
         add_executable(test_theron_v1_${theron_projection}
             tests/test_theron_v1_${theron_projection}.c)
@@ -57845,6 +57858,15 @@ foreach(theron_projection IN ITEMS rect_draw rect_vdc vrr_mask_source)
         add_test(NAME theron_v1_${theron_projection} COMMAND test_theron_v1_${theron_projection})
     endif()
 endforeach()
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_outline_draw_source.py")
+    add_test(NAME theron_v1_outline_draw_source
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_outline_draw_source.py")
+    set_tests_properties(theron_v1_outline_draw_source PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;disassembly;real_data"
+        ENVIRONMENT "FIRESTAFF_THERON_V1_OUTLINE_TEST_BINARY=$<TARGET_FILE:test_theron_v1_outline_vdc>")
+endif()
 
 # Source bitmap uploads through the native VDC.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_vdc.c")

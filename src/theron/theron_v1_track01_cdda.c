@@ -283,6 +283,7 @@ int theron_v1_cdda_stream_start_memory(
 }
 
 int theron_v1_cdda_stream_pump(Theron_CddaStream *stream) {
+    if (stream && stream->input_ended) return 1;
 #if THERON_HAVE_SDL_AUDIO
 #if THERON_HAVE_VORBISFILE
     if (stream && stream->audio_is_vorbis) {
@@ -300,6 +301,10 @@ int theron_v1_cdda_stream_pump(Theron_CddaStream *stream) {
                                    &bitstream);
             (void)bitstream;
             if (decoded == 0) {
+                if (stream->play_once) {
+                    stream->input_ended = 1;
+                    break;
+                }
                 if (rewound_without_data ||
                     ov_pcm_seek((OggVorbis_File *)stream->audio_file, 0) != 0) {
                     return 0;
@@ -344,6 +349,10 @@ int theron_v1_cdda_stream_pump(Theron_CddaStream *stream) {
             size_t remaining;
             size_t chunk_bytes;
             if (stream->memory_audio_offset == audio_end) {
+                if (stream->play_once) {
+                    stream->input_ended = 1;
+                    break;
+                }
                 stream->memory_audio_offset = stream->audio_start_byte;
                 ++stream->loop_count;
             }
@@ -382,6 +391,10 @@ int theron_v1_cdda_stream_pump(Theron_CddaStream *stream) {
         size_t chunk_bytes;
         if (stream->memory_audio_offset >=
             stream->audio_start_byte + stream->audio_data_bytes) {
+            if (stream->play_once) {
+                stream->input_ended = 1;
+                break;
+            }
             if (fseek((FILE *)stream->audio_file,
                       (long)stream->audio_start_byte,
                       SEEK_SET) != 0) {
@@ -410,6 +423,17 @@ int theron_v1_cdda_stream_pump(Theron_CddaStream *stream) {
             (chunk_bytes % THERON_TRACK01_CDDA_SECTOR_BYTES != 0u);
     }
     return 1;
+#else
+    (void)stream;
+    return 0;
+#endif
+}
+
+int theron_v1_cdda_stream_finished(const Theron_CddaStream *stream) {
+#if THERON_HAVE_SDL_AUDIO
+    return stream && stream->output_started && stream->play_once &&
+           stream->input_ended && stream->sdl_stream &&
+           SDL_GetAudioStreamQueued((SDL_AudioStream *)stream->sdl_stream) == 0;
 #else
     (void)stream;
     return 0;

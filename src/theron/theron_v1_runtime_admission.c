@@ -5017,13 +5017,68 @@ int theron_v1_runtime_bind_track02_m11_level_consumption(
     return 1;
 }
 
+static int theron_v1_runtime_describe_draw_cells_internal(
+    const Theron_V1_World *world,
+    Theron_V1WorldDrawCell out[THERON_V1_WORLD_DRAW_CELL_COUNT],
+    int require_source) {
+    static const int dx[4] = {0, 1, 0, -1};
+    static const int dy[4] = {-1, 0, 1, 0};
+    Theron_V1WorldDrawCell cells[THERON_V1_WORLD_DRAW_CELL_COUNT] = {{0}};
+    const Theron_V1_Level *map;
+    int dungeon, level, x, y, dir;
+    if (!out) return 0;
+    memset(out, 0, sizeof(cells));
+    if (!world) return 0;
+    dungeon = world->current_dungeon;
+    level = world->current_level;
+    x = world->party.leader_x;
+    y = world->party.leader_y;
+    dir = world->party.leader_dir;
+    if (dungeon < 1 || dungeon > THERON_DUNGEON_COUNT ||
+        level < 0 || level >= THERON_MAX_LEVELS_PER_DUNGEON ||
+        !world->level_loaded[dungeon - 1][level] || dir < 0 || dir > 3)
+        return 0;
+    map = &world->levels[dungeon - 1][level];
+    if (map->width <= 0 || map->height <= 0 ||
+        map->width > THERON_MAX_MAP_SIZE || map->height > THERON_MAX_MAP_SIZE ||
+        x < 0 || y < 0 || x >= map->width || y >= map->height ||
+        (require_source && !map->source_header_verified))
+        return 0;
+    cells[0].x = x; cells[0].y = y;
+    cells[1].x = x + dx[dir]; cells[1].y = y + dy[dir];
+    cells[2].x = x + dx[(dir + 3) & 3];
+    cells[2].y = y + dy[(dir + 3) & 3];
+    cells[3].x = x + dx[(dir + 1) & 3];
+    cells[3].y = y + dy[(dir + 1) & 3];
+    cells[4].x = x + 2 * dx[dir]; cells[4].y = y + 2 * dy[dir];
+    for (int i = 0; i < THERON_V1_WORLD_DRAW_CELL_COUNT; ++i) {
+        Theron_V1WorldDrawCell *cell = &cells[i];
+        cell->in_bounds = cell->x >= 0 && cell->y >= 0 &&
+            cell->x < map->width && cell->y < map->height;
+        cell->square = cell->in_bounds ? map->squares[cell->y][cell->x] :
+                                       THERON_SQUARE_WALL;
+        if (cell->in_bounds && map->source_header_verified) {
+            if (!theron_v1_world_track02_runtime_tile(
+                    world, dungeon, level, cell->x, cell->y, &cell->source_tile))
+                return 0;
+            cell->source_tile_valid = 1;
+        }
+    }
+    memcpy(out, cells, sizeof(cells));
+    return 1;
+}
+
+int theron_v1_runtime_describe_world_draw_cells(
+    const Theron_V1_World *world,
+    Theron_V1WorldDrawCell out[THERON_V1_WORLD_DRAW_CELL_COUNT]) {
+    return theron_v1_runtime_describe_draw_cells_internal(world, out, 1);
+}
+
 int theron_v1_runtime_bind_track02_m11_dungeon_draw_route(
     const Theron_V1RuntimeTrack02M11LevelConsumptionReceipt *level,
     const Theron_V1RuntimeTrack02LevelTransitionRuntimeReceipt *transition,
     const Theron_V1_World *world,
     Theron_V1RuntimeTrack02M11DungeonDrawRouteReceipt *out) {
-    static const int dx[4] = {0, 1, 0, -1};
-    static const int dy[4] = {-1, 0, 1, 0};
     Theron_V1RuntimeTrack02M11DungeonDrawRouteReceipt receipt = {0};
     const Theron_V1_Level *loaded;
     uint32_t geometry_hash = 2166136261u;
@@ -5031,7 +5086,6 @@ int theron_v1_runtime_bind_track02_m11_dungeon_draw_route(
     uint32_t route_hash = 2166136261u;
     int dungeon_slot;
     int target_level;
-    int sample_coords[5][2];
     size_t object_count = 0u;
     size_t i;
 
@@ -5117,30 +5171,14 @@ int theron_v1_runtime_bind_track02_m11_dungeon_draw_route(
         return 0;
     }
 
-    sample_coords[0][0] = world->party.leader_x;
-    sample_coords[0][1] = world->party.leader_y;
-    sample_coords[1][0] = world->party.leader_x + dx[world->party.leader_dir];
-    sample_coords[1][1] = world->party.leader_y + dy[world->party.leader_dir];
-    sample_coords[2][0] = world->party.leader_x +
-        dx[(world->party.leader_dir + 3) & 3];
-    sample_coords[2][1] = world->party.leader_y +
-        dy[(world->party.leader_dir + 3) & 3];
-    sample_coords[3][0] = world->party.leader_x +
-        dx[(world->party.leader_dir + 1) & 3];
-    sample_coords[3][1] = world->party.leader_y +
-        dy[(world->party.leader_dir + 1) & 3];
-    sample_coords[4][0] = world->party.leader_x +
-        2 * dx[world->party.leader_dir];
-    sample_coords[4][1] = world->party.leader_y +
-        2 * dy[world->party.leader_dir];
-
-    for (i = 0u; i < 5u; ++i) {
-        int x = sample_coords[i][0];
-        int y = sample_coords[i][1];
-        int square = THERON_SQUARE_WALL;
-        if (x >= 0 && y >= 0 && x < loaded->width && y < loaded->height) {
-            square = loaded->squares[y][x];
-        }
+    if (!theron_v1_runtime_describe_draw_cells_internal(
+            world, receipt.cells, loaded->source_header_verified != 0))
+        return 0;
+    receipt.source_cells_bound = loaded->source_header_verified != 0;
+    for (i = 0u; i < THERON_V1_WORLD_DRAW_CELL_COUNT; ++i) {
+        int x = receipt.cells[i].x;
+        int y = receipt.cells[i].y;
+        int square = receipt.cells[i].square;
         geometry_hash = theron_v1_runtime_mix_hash(
             geometry_hash, (uint32_t)i);
         geometry_hash = theron_v1_runtime_mix_hash(
@@ -5232,14 +5270,7 @@ int theron_v1_runtime_bind_track02_m11_dungeon_draw_route(
     receipt.party_dir = world->party.leader_dir;
     receipt.current_square =
         loaded->squares[world->party.leader_y][world->party.leader_x];
-    if (sample_coords[1][0] >= 0 && sample_coords[1][1] >= 0 &&
-        sample_coords[1][0] < loaded->width &&
-        sample_coords[1][1] < loaded->height) {
-        receipt.forward_square =
-            loaded->squares[sample_coords[1][1]][sample_coords[1][0]];
-    } else {
-        receipt.forward_square = THERON_SQUARE_WALL;
-    }
+    receipt.forward_square = receipt.cells[1].square;
     receipt.sampled_object_count = object_count;
     receipt.level_geometry_hash = geometry_hash;
     receipt.object_placement_hash = object_hash;

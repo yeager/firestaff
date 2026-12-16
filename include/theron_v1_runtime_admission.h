@@ -1128,6 +1128,19 @@ typedef struct {
     int fallback_visuals_allowed;
 } Theron_V1RuntimeTrack02M11LevelConsumptionReceipt;
 
+/* Host drawing inputs in pose-relative order. A cell outside the map is
+ * represented as a wall with in_bounds == 0 and no source byte. These
+ * descriptors do not authorize a pixel mapping. */
+#define THERON_V1_WORLD_DRAW_CELL_COUNT 5
+typedef struct {
+    int x;
+    int y;
+    int in_bounds;
+    int square;
+    int source_tile_valid;
+    uint8_t source_tile;
+} Theron_V1WorldDrawCell;
+
 typedef struct {
     int valid;
     int m11_level_consumption_consumed;
@@ -1170,6 +1183,8 @@ typedef struct {
     int dungeon_draw_route_allowed;
     int dungeon_pixel_blit_allowed;
     int fallback_visuals_allowed;
+    int source_cells_bound;
+    Theron_V1WorldDrawCell cells[THERON_V1_WORLD_DRAW_CELL_COUNT];
 } Theron_V1RuntimeTrack02M11DungeonDrawRouteReceipt;
 
 typedef struct {
@@ -1599,6 +1614,12 @@ int theron_v1_runtime_bind_track02_m11_dungeon_draw_route(
     const Theron_V1RuntimeTrack02LevelTransitionRuntimeReceipt *transition,
     const Theron_V1_World *world,
     Theron_V1RuntimeTrack02M11DungeonDrawRouteReceipt *out);
+
+/* Describe the current, forward, left, right and second-forward cells from
+ * a verified Track 02 level. No graphics bank or pixel mapping is inferred. */
+int theron_v1_runtime_describe_world_draw_cells(
+    const Theron_V1_World *world,
+    Theron_V1WorldDrawCell out[THERON_V1_WORLD_DRAW_CELL_COUNT]);
 
 int theron_v1_runtime_bind_track02_level1_draw_blocker(
     const Theron_V1RuntimeTrack02M11LevelConsumptionReceipt *level,
