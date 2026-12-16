@@ -586,6 +586,51 @@ static int find_attackable_group_at_party_position(
     return 0;
 }
 
+/* Independent ReDMCSB BASE.C F0027/F0028/F0029 generator. */
+static uint16_t source_g0349_next(uint32_t *seed)
+{
+    *seed = *seed * UINT32_C(0xBB40E62D) + UINT32_C(11);
+    return (uint16_t)(*seed >> 8);
+}
+
+/* MEDIA029 F0216 SLIME, then F0321/F0313 and F0217. This bounded
+ * fixture has a small enough attack to exclude the F0321 wound loop:
+ * even zero defense scales it below the Atari F0307 minimum of 13. */
+static int source_atari_slime_impact_seed(
+    uint32_t seed, const struct ProjectileInstance_Compat *projectile,
+    uint16_t existing_wounds, uint32_t *out_seed, int *out_poison_roll)
+{
+    int slime_roll;
+    int attack;
+    int minimum_attack;
+    int slot;
+
+    if (!projectile || !out_seed || !out_poison_roll ||
+        projectile->projectileSubtype != PROJECTILE_SUBTYPE_SLIME ||
+        projectile->kineticEnergy < 0 || projectile->attack < 0) return 0;
+    slime_roll = source_g0349_next(&seed) & 15; /* M003(16), poison + 10 */
+    attack = slime_roll + (source_g0349_next(&seed) & 31); /* M003(32) */
+    attack = ((attack + projectile->kineticEnergy) >> 4) + 1;
+    attack += source_g0349_next(&seed) % ((attack >> 1) + 1); /* M002 */
+    attack += source_g0349_next(&seed) & 3; /* M004 */
+    minimum_attack = attack >> 1;
+    attack -= 32 - (projectile->attack >> 3);
+    if (attack < minimum_attack) attack = minimum_attack;
+    if (attack <= 0 || attack > 6) return 0;
+
+    /* F0313 is called for head and torso, each with a vitality roll
+     * and an additional M004 penalty roll if that slot is wounded. */
+    for (slot = 2; slot <= 3; ++slot) {
+        (void)source_g0349_next(&seed);
+        if (existing_wounds & (1u << slot))
+            (void)source_g0349_next(&seed);
+    }
+    (void)source_g0349_next(&seed); /* F0321 M003(128) wound check */
+    *out_poison_roll = source_g0349_next(&seed) & 1; /* F0217 M005 */
+    *out_seed = seed;
+    return 1;
+}
+
 static int run_real_mini_ranged_projectile_probe(
     const char *save_path, CSB_V1_BootProfile *asset_boot)
 {
@@ -608,6 +653,9 @@ static int run_real_mini_ranged_projectile_probe(
     int hit_poison_after = 0;
     uint32_t hit_seed_before = 0;
     uint32_t hit_seed_after = 0;
+    uint16_t hit_wounds_before = 0;
+    struct ProjectileInstance_Compat hit_projectile_before_tick;
+    int hit_projectile_snapshot_valid = 0;
     int level;
     int i;
 
@@ -773,6 +821,22 @@ static int run_real_mini_ranged_projectile_probe(
         csb_v1_runtime_cleanup(&runtime);
         return 1;
     }
+    /* Stop only this source group from scheduling unrelated C33/AI ticks.
+     * The authentic C14 projectile remains in the projectile list and owns
+     * its own C49 movement events. This isolates combat RNG at impact. */
+    for (i = 0; i < runtime.timeline_queue.eventCount;) {
+        const uint16_t event_index = runtime.timeline_queue.timeline[i];
+        const struct DM1_Event_V1 *event =
+            &runtime.timeline_queue.events[event_index];
+        if (event->type >= DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
+            event->type <= DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_3 &&
+            DM1_MAP_TIME_MAP(event->map_time) == chosen_level &&
+            event->b_mapX == chosen_x && event->b_mapY == chosen_y) {
+            (void)dm1v1_event_delete(&runtime.timeline_queue, event_index);
+            continue;
+        }
+        ++i;
+    }
     if (runtime.party_state.ChampionCount > 0) {
         /* Keep the source C14 collision cell occupied by the champion in
          * this controlled hit fixture. The original save's leader is in cell
@@ -861,10 +925,14 @@ static int run_real_mini_ranged_projectile_probe(
         const uint32_t seed_before = runtime.csbwin_random_seed;
         for (i = 0; impact_tick < 0 && i < 64; ++i) {
             uint8_t matching_slime_slots[PROJECTILE_LIST_CAPACITY] = { 0 };
+            struct ProjectileInstance_Compat projectile_before_tick[PROJECTILE_LIST_CAPACITY];
             int health_tick_before = champion_count > 0
                 ? runtime.party_state.Champions[0].CurrentHealth : 0;
             int poison_tick_before = champion_count > 0
                 ? runtime.party_state.Champions[0].PoisonDose : 0;
+            const uint32_t seed_before_tick = runtime.csbwin_random_seed;
+            const uint16_t wounds_before_tick = champion_count > 0
+                ? runtime.party_state.Champions[0].Wounds : 0;
             int projectile_index;
             int matched_c49 = 0;
             for (projectile_index = 0;
@@ -877,6 +945,7 @@ static int run_real_mini_ranged_projectile_probe(
                     projectile->ownerIndex == ((int)source_group_thing << 2) &&
                     projectile->projectileSubtype == PROJECTILE_SUBTYPE_SLIME) {
                     matching_slime_slots[projectile_index] = 1u;
+                    projectile_before_tick[projectile_index] = *projectile;
                 }
             }
             if (csb_v1_runtime_tick_v1(&runtime) != 1) break;
@@ -897,17 +966,32 @@ static int run_real_mini_ranged_projectile_probe(
             if (matched_c49 && champion_count > 0 &&
                 (runtime.party_state.Champions[0].CurrentHealth < health_tick_before ||
                  runtime.party_state.Champions[0].PoisonDose > poison_tick_before)) {
+                if (runtime.last_timeline_dispatch.count != 1 ||
+                    projectile_index < 0 ||
+                    projectile_index >= PROJECTILE_LIST_CAPACITY ||
+                    !matching_slime_slots[projectile_index]) {
+                    fprintf(stderr,
+                            "FAIL: isolated Swamp Slime C49 impact had %d same-tick dispatches instead of one\n",
+                            runtime.last_timeline_dispatch.count);
+                    csb_v1_runtime_cleanup(&runtime);
+                    return 1;
+                }
+                hit_projectile_before_tick =
+                    projectile_before_tick[projectile_index];
+                hit_projectile_snapshot_valid = 1;
                 impact_tick = (int)(runtime.game_time - source_test_start_time);
                 hit_health_before = health_tick_before;
                 hit_health_after = runtime.party_state.Champions[0].CurrentHealth;
                 hit_poison_before = poison_tick_before;
                 hit_poison_after = runtime.party_state.Champions[0].PoisonDose;
-                hit_seed_before = seed_before;
+                hit_seed_before = seed_before_tick;
                 hit_seed_after = runtime.csbwin_random_seed;
+                hit_wounds_before = wounds_before_tick;
                 break;
             }
         }
         if (impact_tick < 0 || !runtime.csbwin_random_seed_valid ||
+            !hit_projectile_snapshot_valid ||
             hit_seed_after == hit_seed_before) {
             fprintf(stderr,
                     "FAIL: original MINI.DAT Swamp Slime C04 0x%04x SLIME C14 did not hit the leader on its C49 event within 64 ticks (HP=%d->%d poison=%d->%d seed=%08x->%08x projectiles=%u)\n",
@@ -921,9 +1005,29 @@ static int run_real_mini_ranged_projectile_probe(
             csb_v1_runtime_cleanup(&runtime);
             return 1;
         }
-        printf("PASS: original MINI.DAT Swamp Slime C04 0x%04x SLIME C14 hit leader on its C49 event after %d source tick(s); HP=%d->%d poison=%d->%d G0349=%08x->%08x\n",
-               (unsigned int)source_group_thing, impact_tick, hit_health_before,
-               hit_health_after, hit_poison_before, hit_poison_after,
+        {
+            uint32_t expected_seed = 0;
+            int poison_roll = -1;
+            if (!source_atari_slime_impact_seed(
+                    hit_seed_before, &hit_projectile_before_tick,
+                    hit_wounds_before, &expected_seed, &poison_roll) ||
+                expected_seed != hit_seed_after ||
+                (poison_roll == 0 && hit_poison_after != hit_poison_before)) {
+                fprintf(stderr,
+                        "FAIL: Atari SLIME C49 source RNG mismatch (seed %08x -> %08x, expected %08x, poison roll %d, wounds %04x)\n",
+                        hit_seed_before, hit_seed_after, expected_seed,
+                        poison_roll, hit_wounds_before);
+                csb_v1_runtime_cleanup(&runtime);
+                return 1;
+            }
+        }
+        printf("PASS: original MINI.DAT Swamp Slime C04 0x%04x SLIME C14 hit leader on its isolated C49 event after %d source tick(s); projectile E=%d A=%d assoc=%04x; HP=%d->%d poison=%d->%d G0349=%08x->%08x\n",
+               (unsigned int)source_group_thing, impact_tick,
+               hit_projectile_before_tick.kineticEnergy,
+               hit_projectile_before_tick.attack,
+               (unsigned int)(uint16_t)hit_projectile_before_tick.reserved1,
+               hit_health_before, hit_health_after,
+               hit_poison_before, hit_poison_after,
                hit_seed_before, hit_seed_after);
     }
     printf("PASS: original MINI.DAT Swamp Slime at level %d (%d,%d) "

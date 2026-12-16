@@ -2615,10 +2615,18 @@ and cross-platform gameplay remain unverified.
   hit after 82 source ticks: HP 602 to 598, poison dose unchanged at 0, and
   persistent G0349 changed from `eb1665fa` to `6ad16590`. The preceding test
   also verifies the live C14 raster against the selected native M613 graphic.
+- The controlled hit now removes the selected group's unrelated AI events after
+  launch and requires C49 to be the only dispatch on the impact tick. It captures
+  the projectile, existing wounds, and G0349 immediately before that tick. An
+  independent MEDIA029 oracle checks the resulting G0349 state using F0216's
+  SLIME draws, F0313's head and torso rolls and wound penalties, F0321's wound
+  check, and F0217's poison roll. The bounded attack excludes further wound
+  rolls under Atari's F0307 behavior. A missed poison roll must leave poison
+  unchanged. This check covers the isolated source path, not a stock-game replay.
 - Correction: an earlier 240-tick result (HP 602 to 559, poison 0 to 15) was
   caused by a C38 Swamp Slime melee event, not by a C14/C49 projectile impact.
   The test proves this controlled original-media projectile hit but does not
-  compare each F0216/F0217 draw and damage result with a paired stock-game run,
+  compare F0216/F0217 damage with a paired stock-game run,
   cover death side effects, or establish parity for other projectile types and
   platforms.
 
