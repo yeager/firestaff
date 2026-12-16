@@ -12736,3 +12736,11 @@ selected record flag before each ordered VDC rectangle. Authentic JP/US
 tables and all stage/visibility combinations have regression coverage.
 The live source of visibility bytes remains open. See
 [Scene neighbor bands](docs/THERON_V1_SCENE_NEIGHBORS.md).
+
+## 2026-12-16 — JP glyph preparation
+
+The native helper normalizes caller-supplied JP BIOS glyph rows and calculates
+proportional or fixed advances. Tests cover blank glyphs, individual pixels,
+widths and patterns, and compare the JP and US instruction windows to original
+media. BIOS font lookup, cursor layout and VDC writes remain unbound. See the
+[JP glyph preparation evidence](docs/source-lock/theron-disassembly/theron-jp-glyph-prepare-20261216.md).

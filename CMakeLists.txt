@@ -69068,3 +69068,19 @@ if(BUILD_TESTING)
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
         LABELS "dm1;pc34;native;synthetic;source-runtime")
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_jp_glyph_prepare.c")
+    add_executable(test_theron_v1_jp_glyph_prepare tests/test_theron_v1_jp_glyph_prepare.c)
+    target_link_libraries(test_theron_v1_jp_glyph_prepare PRIVATE firestaff_theron)
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_jp_glyph_prepare PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_jp_glyph_prepare PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_jp_glyph_prepare COMMAND test_theron_v1_jp_glyph_prepare)
+    add_test(NAME theron_v1_jp_glyph_prepare_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_jp_glyph_prepare_source.py")
+    set_tests_properties(theron_v1_jp_glyph_prepare_source PROPERTIES SKIP_RETURN_CODE 77
+        LABELS "theron;real_data;disassembly")
+    set_tests_properties(theron_v1_jp_glyph_prepare PROPERTIES LABELS "theron;disassembly")
+endif()
