@@ -13013,3 +13013,11 @@ bands and bounded intervening draw. The
 [stage text cursor](docs/source-lock/theron-disassembly/theron-stage-text-cursor-20261216.md)
 reads regional source tables and passes the resolved cursor to the
 compact renderer. Live text RAM remains caller-owned.
+
+The [bitmap setup](parity-evidence/theron_v1_bitmap_setup_20261216.md)
+and [iterator](parity-evidence/theron_v1_bitmap_iterator_20261216.md)
+match the bounded cold JP source traces. The
+[stage text RAM](docs/source-lock/theron-disassembly/theron-stage-text-ram-20261216.md)
+projects eight supported JP records and their measured text into the
+initial scene draw. The desktop input route supports keyboard Button II
+chords and clears stale hover when the pointer leaves the game area.
