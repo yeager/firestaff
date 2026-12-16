@@ -13275,3 +13275,5 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Extended camera return handling through the eighth call and added bounded post-copy direction and chain continuation. See [camera probes](docs/theron-scene-a097-calls.md) and [pose continuation](docs/theron-scene-pose-continue.md).
 
 - Bound the first five camera probes to the authenticated live world map. Later probes and scratch timing remain caller-owned. See [world projection](docs/source-lock/theron-disassembly/theron-scene-a000-world-20261216.md).
+
+- Extended live world probes to calls six through eight and added the pending IRQ return bridge. See [pending return](docs/theron-scene-cc4d-return.md).

@@ -1,7 +1,7 @@
 #ifndef THERON_V1_SCENE_A000_WORLD_H
 #define THERON_V1_SCENE_A000_WORLD_H
 
-#include "theron_v1_scene_a097_calls.h"
+#include "theron_v1_scene_a097_tail.h"
 #include "theron_v1_world.h"
 
 typedef struct {
@@ -23,6 +23,14 @@ bool theron_v1_scene_a000_world_read(const uint8_t *track, size_t size,
 bool theron_v1_scene_a000_world_project(
     const TheronV1SceneA000WorldSource *source,
     const TheronV1SceneA097Calls *calls, const Theron_V1_World *world,
+    const char *world_md5, TheronV1SceneA000Result *out);
+
+/* Project the pending sixth, seventh or eighth $A000 call after the
+ * $A097 tail owner has applied the preceding stores and branches.
+ * As above, the caller owns return handling and IRQ timing. */
+bool theron_v1_scene_a000_world_tail_project(
+    const TheronV1SceneA000WorldSource *source,
+    const TheronV1SceneA097Tail *tail, const Theron_V1_World *world,
     const char *world_md5, TheronV1SceneA000Result *out);
 
 #endif

@@ -29,19 +29,13 @@ static bool read_tile(void *context, uint8_t x, uint8_t y, uint8_t *tile)
                                                x,y,tile) != 0;
 }
 
-bool theron_v1_scene_a000_world_project(
-    const TheronV1SceneA000WorldSource *source,
-    const TheronV1SceneA097Calls *calls, const Theron_V1_World *world,
-    const char *world_md5, TheronV1SceneA000Result *out)
+static bool project_at(const TheronV1SceneA000WorldSource *source,
+    unsigned index, const Theron_V1_World *world, const char *world_md5,
+    TheronV1SceneA000Result *out)
 {
-    if (!source || source->tag != WORLD_TAG || !calls || !calls->active ||
-        calls->next >= 5u || !world || !world_md5 || !out ||
-        strcmp(source->track02_md5,world_md5) ||
-        (calls->next == 0u &&
-         calls->prelude.route != THERON_A097_CALL_FIRST_A000) ||
-        (calls->next != 0u &&
-         calls->prelude.route != THERON_A097_CALL_SECOND_A000))
-        return false;
+    if (!source || source->tag != WORLD_TAG || index >= 8u ||
+        !world || !world_md5 || !out ||
+        strcmp(source->track02_md5,world_md5)) return false;
 
     int dungeon=world->current_dungeon, level=world->current_level;
     int x=world->party.leader_x, y=world->party.leader_y;
@@ -58,7 +52,32 @@ bool theron_v1_scene_a000_world_project(
         x < 0 || x >= map->width || y < 0 || y >= map->height)
         return false;
     TileContext context={world,dungeon,level};
-    return theron_v1_scene_a000_project(&source->calls.calls,calls->next,
+    return theron_v1_scene_a000_project(&source->calls.calls,index,
         (uint8_t)x,(uint8_t)y,(uint8_t)facing,(uint8_t)map->width,
         (uint8_t)map->height,read_tile,&context,out);
+}
+
+bool theron_v1_scene_a000_world_project(
+    const TheronV1SceneA000WorldSource *source,
+    const TheronV1SceneA097Calls *calls, const Theron_V1_World *world,
+    const char *world_md5, TheronV1SceneA000Result *out)
+{
+    if (!calls || !calls->active || calls->next >= 5u ||
+        (calls->next == 0u &&
+         calls->prelude.route != THERON_A097_CALL_FIRST_A000) ||
+        (calls->next != 0u &&
+         calls->prelude.route != THERON_A097_CALL_SECOND_A000))
+        return false;
+    return project_at(source,calls->next,world,world_md5,out);
+}
+
+bool theron_v1_scene_a000_world_tail_project(
+    const TheronV1SceneA000WorldSource *source,
+    const TheronV1SceneA097Tail *tail, const Theron_V1_World *world,
+    const char *world_md5, TheronV1SceneA000Result *out)
+{
+    /* The tail becomes inactive when the eighth call is pending. */
+    if (!tail || tail->next < 5u || tail->next > 7u ||
+        tail->active != (tail->next < 7u)) return false;
+    return project_at(source,tail->next,world,world_md5,out);
 }

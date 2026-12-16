@@ -56,6 +56,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_direction_dispatch",
     "theron_v1_scene_direction_check",
     "theron_v1_scene_direction_return",
+    "theron_v1_scene_cc4d_return",
     "theron_v1_scene_direction_special",
     "theron_v1_scene_direction_special_compose",
     "theron_v1_scene_direction_special_wrappers",

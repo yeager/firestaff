@@ -7,6 +7,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+static bool project(unsigned i,const TheronV1SceneA000WorldSource *source,
+    const TheronV1SceneA097Calls *calls,const TheronV1SceneA097Tail *tail,
+    const Theron_V1_World *world,const char *md5,TheronV1SceneA000Result *out)
+{
+    return i<5u ? theron_v1_scene_a000_world_project(source,calls,world,md5,out) :
+                  theron_v1_scene_a000_world_tail_project(source,tail,world,md5,out);
+}
+
 static int run(const char *path, const char *md5)
 {
     FILE *f=fopen(path,"rb");
@@ -32,8 +40,9 @@ static int run(const char *path, const char *md5)
     TheronV1SceneA097Ram ram={.ram_2702=ram_bytes,.ram_size=sizeof ram_bytes};
     TheronV1SceneA097Calls calls={0};
     assert(theron_v1_scene_a097_calls_begin(&calls,&source.calls,&ram,0,false));
+    TheronV1SceneA097Tail tail={0};
     bool tested_mutation=false;
-    for (unsigned i=0;i<5u;++i) {
+    for (unsigned i=0;i<8u;++i) {
         TheronV1SceneA000Result out;
         for (int y=0;y<map->height;++y) for (int x=0;x<map->width;++x)
             for (int facing=0;facing<4;++facing) {
@@ -46,7 +55,7 @@ static int run(const char *path, const char *md5)
                 uint8_t tile=0;
                 if (tx<map->width && ty<map->height)
                     assert(theron_v1_world_track02_runtime_tile(world,dungeon,level,tx,ty,&tile));
-                assert(theron_v1_scene_a000_world_project(&source,&calls,world,md5,&out));
+                assert(project(i,&source,&calls,&tail,world,md5,&out));
                 assert(out.target.x==tx && out.target.y==ty &&
                     out.target.final_direction==right && out.tile==tile &&
                     out.returned_x==(tile&0xe0u));
@@ -59,25 +68,38 @@ static int run(const char *path, const char *md5)
                     world->source_square_state_count=1;
                     world->source_square_states[0]=(Theron_V1_SourceSquareState){
                         .dungeon_id=dungeon,.level=level,.x=tx,.y=ty,.tile=0x48u};
-                    assert(theron_v1_scene_a000_world_project(&source,&calls,world,md5,&out));
+                    assert(project(i,&source,&calls,&tail,world,md5,&out));
                     assert(out.tile==0x48u && out.returned_x==0x40u);
                     world->source_square_states[0].tile=0x60u;
                     TheronV1SceneA000Result saved=out;
-                    assert(!theron_v1_scene_a000_world_project(&source,&calls,world,md5,&out));
+                    assert(!project(i,&source,&calls,&tail,world,md5,&out));
                     assert(!memcmp(&out,&saved,sizeof out));
                     world->source_square_state_count=0;
                     *base=saved_tile;
                     tested_mutation=true;
                 }
             }
-        assert(theron_v1_scene_a000_world_project(&source,&calls,world,md5,&out));
-        assert(theron_v1_scene_a097_calls_resume(&calls,&source.calls,&ram,out.returned_x));
-        assert(ram_bytes[source.calls.offsets[i]]==out.returned_x);
+        assert(project(i,&source,&calls,&tail,world,md5,&out));
+        if (i<5u) {
+            assert(theron_v1_scene_a097_calls_resume(&calls,&source.calls,&ram,out.returned_x));
+            assert(ram_bytes[source.calls.offsets[i]]==out.returned_x);
+            if (i==4u)
+                assert(theron_v1_scene_a097_tail_begin(&tail,&source.calls,&calls,&ram,
+                                                       out.returned_x));
+        } else if (i<7u) {
+            assert(theron_v1_scene_a097_tail_resume(&tail,&ram,out.returned_x));
+        }
     }
     assert(tested_mutation);
     TheronV1SceneA000Result out, before;
     memset(&out,0x55,sizeof out); before=out;
     assert(!theron_v1_scene_a000_world_project(&source,&calls,world,md5,&out));
+    assert(theron_v1_scene_a000_world_tail_project(&source,&tail,world,md5,&out));
+    memset(&out,0x55,sizeof out); before=out;
+    tail.active=true;
+    assert(!theron_v1_scene_a000_world_tail_project(&source,&tail,world,md5,&out));
+    tail.active=false; tail.next=8;
+    assert(!theron_v1_scene_a000_world_tail_project(&source,&tail,world,md5,&out));
     calls=(TheronV1SceneA097Calls){0};
     assert(theron_v1_scene_a097_calls_begin(&calls,&source.calls,&ram,0,false));
     assert(!theron_v1_scene_a000_world_project(&source,&calls,world,"wrong",&out));
@@ -104,6 +126,6 @@ int main(void)
         ++tested;
     }
     if (!tested) { puts("SKIP: private Track 02 media not staged"); return 77; }
-    puts("PASS: live world map projection at five authenticated $A000 calls");
+    puts("PASS: live world map projection at eight authenticated $A000 calls");
     return 0;
 }
