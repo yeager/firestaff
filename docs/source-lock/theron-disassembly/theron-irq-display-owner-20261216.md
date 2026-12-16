@@ -29,3 +29,13 @@ instruction spans. Set FIRESTAFF_THERON_TRACK02_JP_RAW and/or
 FIRESTAFF_THERON_TRACK02_RAW to private original BINs. Pass the focused
 C test executable as an optional argument to exercise the queue with
 original source bytes. The verifier returns 77 if no media is staged.
+
+## Cold VDC port replay
+
+The optional VDC trace test replays the observed port writes from four
+complete JP IRQ work calls and compares the resulting port, DMA and VRAM
+state with the source projection. Both $06 branches occur. The private
+trace SHA-256 is `ee8e78fab5b64d6ce3ed3f939bbcc39b739b1a7980162c00b9a833ff928fb439`.
+Set `FIRESTAFF_THERON_V1_SCENE_IRQ_VDC_TRACE` to the private VDC I/O trace
+to run the check. The trace is not distributed. DMA cycles are outside
+this comparison.
