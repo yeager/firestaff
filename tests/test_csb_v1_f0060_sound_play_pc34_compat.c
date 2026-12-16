@@ -104,6 +104,16 @@ static void test_f0061_loud_table_and_index_mask(void)
     CHECK(amplitudes.channelB == 3);
     CHECK(amplitudes.channelC == 1);
 
+    /* SOUND.C V0061005 channel A remains at 11 for indices 8-11. */
+    amplitudes = csb_v1_audio_runtime_channel_amplitudes_soft(26);
+    CHECK(amplitudes.channelA == 11);
+    CHECK(amplitudes.channelB == 7);
+    CHECK(amplitudes.channelC == 4);
+    amplitudes = csb_v1_audio_runtime_channel_amplitudes_soft(11);
+    CHECK(amplitudes.channelA == 11);
+    CHECK(amplitudes.channelB == 8);
+    CHECK(amplitudes.channelC == 5);
+
     amplitudes = csb_v1_audio_runtime_channel_amplitudes_soft(15);
     CHECK(amplitudes.channelA == 12);
     CHECK(amplitudes.channelB == 9);

@@ -481,7 +481,7 @@ csb_v1_audio_runtime_channel_amplitudes_soft(int16_t amplitudeIndex)
 {
     static const uint8_t channel_a_soft[16] = {
         0, 5, 7, 8, 9, 9, 10, 10,
-        11, 11, 12, 12, 12, 12, 12, 12
+        11, 11, 11, 11, 12, 12, 12, 12
     };
     static const uint8_t channel_b_soft[16] = {
         0, 0, 1, 2, 2, 5, 2, 6,
