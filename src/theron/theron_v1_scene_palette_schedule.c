@@ -1,0 +1,94 @@
+#include "theron_v1_scene_palette_schedule.h"
+
+static bool waiting(const TheronV1PaletteSchedule *s)
+{
+    return s && s->phase >= THERON_PAL_SPRITE_FIRST &&
+        s->phase <= THERON_PAL_BACKGROUND_SECOND;
+}
+
+bool theron_v1_palette_schedule_sprite(TheronV1PaletteSchedule *s,
+    const TheronV1SceneSpritePaletteSource *source, uint8_t base,
+    const TheronV1ScenePaletteBank *bank, uint8_t *mpr3,
+    uint8_t scratch[64], TheronV1SceneIrqPalette *queue)
+{
+    if (!s || s->phase != THERON_PAL_SCHEDULE_IDLE) return false;
+    if (theron_v1_scene_sprite_palette_begin(&s->sprite,source,base,bank,mpr3,
+            scratch,queue)!=THERON_SPRITE_PALETTE_WAIT_FIRST) return false;
+    s->phase=THERON_PAL_SPRITE_FIRST;
+    return true;
+}
+
+bool theron_v1_palette_schedule_background(TheronV1PaletteSchedule *s,
+    const TheronV1ScenePaletteOwnerSource *source, uint8_t base,
+    const TheronV1ScenePaletteBank *bank, uint8_t *mpr3,
+    uint8_t scratch[64], TheronV1SceneIrqPalette *queue)
+{
+    if (!s || s->phase != THERON_PAL_SPRITE_DONE) return false;
+    if (theron_v1_scene_background_begin(&s->background,source,base,bank,mpr3,
+            scratch,queue)!=THERON_PALETTE_OWNER_WAIT_FIRST) return false;
+    s->phase=THERON_PAL_BACKGROUND_FIRST;
+    return true;
+}
+
+TheronV1SceneVblankWaitResult theron_v1_palette_schedule_wait_enter(
+    TheronV1PaletteSchedule *s, const TheronV1SceneVblankWaitSource *source,
+    bool *irq_enabled)
+{
+    if (!waiting(s) || s->entered) return THERON_VBLANK_WAIT_INVALID;
+    TheronV1SceneVblankWaitResult r=
+        theron_v1_scene_vblank_wait_enter(source,&s->wait,irq_enabled);
+    if (r==THERON_VBLANK_WAIT_SAMPLE) s->entered=true;
+    return r;
+}
+
+TheronV1SceneVblankWaitResult theron_v1_palette_schedule_wait_sample(
+    TheronV1PaletteSchedule *s, const TheronV1SceneVblankWaitSource *source,
+    const TheronV1SceneClock *clock)
+{
+    if (!waiting(s) || !s->entered || s->sampled) return THERON_VBLANK_WAIT_INVALID;
+    TheronV1SceneVblankWaitResult r=
+        theron_v1_scene_vblank_wait_sample(source,&s->wait,clock);
+    if (r==THERON_VBLANK_WAIT_PENDING) s->sampled=true;
+    return r;
+}
+
+TheronV1SceneVblankWaitResult theron_v1_palette_schedule_wait_poll(
+    TheronV1PaletteSchedule *s, const TheronV1SceneVblankWaitSource *source,
+    const TheronV1SceneClock *clock, bool *irq_enabled)
+{
+    if (!waiting(s) || !s->sampled || s->returned) return THERON_VBLANK_WAIT_INVALID;
+    TheronV1SceneVblankWaitResult r=
+        theron_v1_scene_vblank_wait_poll(source,&s->wait,clock,irq_enabled);
+    if (r==THERON_VBLANK_WAIT_DONE) s->returned=true;
+    return r;
+}
+
+bool theron_v1_palette_schedule_resume(TheronV1PaletteSchedule *s,
+    const uint8_t pair[2], uint8_t scratch[64],
+    TheronV1SceneIrqPalette *queue, uint8_t *redraw)
+{
+    if (!waiting(s) || !s->returned) return false;
+    TheronV1PaletteSchedulePhase next;
+    switch (s->phase) {
+    case THERON_PAL_SPRITE_FIRST:
+        if (theron_v1_scene_sprite_palette_after_first(&s->sprite,pair,scratch,queue)
+            !=THERON_SPRITE_PALETTE_WAIT_SECOND) return false;
+        next=THERON_PAL_SPRITE_SECOND; break;
+    case THERON_PAL_SPRITE_SECOND:
+        if (theron_v1_scene_sprite_palette_after_second(&s->sprite,redraw)
+            !=THERON_SPRITE_PALETTE_DONE) return false;
+        next=THERON_PAL_SPRITE_DONE; break;
+    case THERON_PAL_BACKGROUND_FIRST:
+        if (theron_v1_scene_background_after_first_wait(&s->background,scratch,queue)
+            !=THERON_PALETTE_OWNER_WAIT_SECOND) return false;
+        next=THERON_PAL_BACKGROUND_SECOND; break;
+    case THERON_PAL_BACKGROUND_SECOND:
+        if (theron_v1_scene_background_after_second_wait(&s->background)
+            !=THERON_PALETTE_OWNER_DONE) return false;
+        next=THERON_PAL_BACKGROUND_DONE; break;
+    default: return false;
+    }
+    s->phase=next;
+    s->entered=s->sampled=s->returned=false;
+    return true;
+}

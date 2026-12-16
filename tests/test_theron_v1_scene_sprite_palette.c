@@ -83,7 +83,7 @@ static int run(const char *path, const char *md5, bool jp)
 int main(void)
 {
     const char *paths[]={getenv("FIRESTAFF_THERON_TRACK02_JP_RAW"),
-        getenv("FIRESTAFF_THERON_TRACK02_JP_ISO"),getenv("FIRESTAFF_THERON_TRACK02_RAW"),
+        getenv("FIRESTAFF_THERON_TRACK02_JP_ISO"),getenv("FIRESTAFF_THERON_TRACK02_US_RAW"),
         getenv("FIRESTAFF_THERON_TRACK02_US_ISO")};
     const char *md5[]={"b7afb338ad31be1025b53f9aff12d73a",
         "62a39bbf43415c9739c41c2481080a49","f23601102138f87c33025877767ebf76",

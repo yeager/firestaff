@@ -13208,3 +13208,6 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Added the bounded desktop direction-to-pad projection and tested it
   through the source latch and selector. Live input scheduling and strafe
   remain open. See [desktop directional input](docs/theron-host-motion-pad.md).
+- Added the four source timer waits for sprite and background palette
+  scheduling. The JP call trace establishes the intervening handoff
+  boundaries. See [palette scheduling](docs/theron-scene-palette-schedule.md).
