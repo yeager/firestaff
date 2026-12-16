@@ -170,3 +170,23 @@ In frame 1605, the node matching LEV01 entry 9 is associated with
 the display copy at `0x06097174`. This is a slot association for that
 capture. It does not by itself establish the projected vertices or
 admit the viewport.
+
+## Projection source and matrix pointer
+
+A read trace at `0x0608ed2c` records the first MAC.L of the
+projection routine. R1 and R5 identify the source vertex and R4
+points 32 bytes into the matrix. The analyzer verifies the retail
+file hash and finds the complete ordered vertex span in capture-end
+WRAM before joining the observed addresses.
+
+For Japanese retail frame 1605, all 117 vertices of LEV01 entry 9
+were read with matrix pointer `0x06097144` in a complete zero-drop
+trace. The master read 58 and the slave read 59. This binds the
+vertex stream to a matrix address during the routine. The matrix
+contents and final screen coordinates still require separate
+verification.
+
+```sh
+python3 scripts/analyze_nexus_ymir_projection_sources.py /path/to/dumps \
+  /path/to/retail-source --level 1 --entry 9 --frame 1605
+```
