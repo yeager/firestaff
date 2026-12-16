@@ -266,6 +266,9 @@ struct DM2_V1_RuntimeState {
     /* DRAW_MAJIC_MAP publishes the view used by CLICK_MAGICAL_MAP_AT. */
     int magic_map_view_valid, magic_map_view_item;
     int magic_map_view_map, magic_map_view_x, magic_map_view_y, magic_map_view_dir;
+    int magic_map_view_offset_x, magic_map_view_offset_y;
+    int magic_map_marker_state;
+    int magic_map_marker_map[3], magic_map_marker_x[3], magic_map_marker_y[3];
     int16_t source_v1e0b4e;
     int source_drag_in_progress;
     int16_t source_drag_position;
@@ -18987,6 +18990,9 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
     rt->magic_map_view_x = view_x;
     rt->magic_map_view_y = view_y;
     rt->magic_map_view_dir = dir;
+    rt->magic_map_view_offset_x = offset_x;
+    rt->magic_map_view_offset_y = offset_y;
+    rt->magic_map_marker_state = 0;
     (void)dm2_v1_runtime_collect_magic_map_grid(view_x, view_y, center_map, dir,
         (int16_t)offset_x, (int16_t)offset_y, &grid);
     if (!grid.cell_count) return;
@@ -19011,6 +19017,9 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
                 &marker_map[2], &marker_x[2], &marker_y[2]);
         }
     }
+    memcpy(rt->magic_map_marker_map, marker_map, sizeof(marker_map));
+    memcpy(rt->magic_map_marker_x, marker_x, sizeof(marker_x));
+    memcpy(rt->magic_map_marker_y, marker_y, sizeof(marker_y));
     d = calloc(1, sizeof(*d));
     if (!d) return;
     d->profile = rt->boot;
@@ -19091,6 +19100,7 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
                     marker_frame = m == 0 ? 2 : m == 1 ? 0x0b : 0x0a;
                     flags |= 0x40;
                     marker_drawn = 1;
+                    rt->magic_map_marker_state = m + 1;
                     break;
                 }
             }
@@ -27937,21 +27947,6 @@ static int dm2_runtime_scout_vertical_level(DM2_V1_RuntimeState *rt,
     return 1;
 }
 
-static int dm2_runtime_scout_vertical_destination(DM2_V1_RuntimeState *rt,
-    const DM2_V1_RuntimeMagicMapCell *cell, int *out_map, int *out_x, int *out_y)
-{
-    const DM2_V1_DungeonData *dungeon;
-    if (!rt || !rt->boot ||
-        (rt->boot->platform != DM2_PLATFORM_PC_EN &&
-         rt->boot->platform != DM2_PLATFORM_PC_FR &&
-         rt->boot->platform != DM2_PLATFORM_PC_JEWEL) ||
-        !cell || !cell->valid || !(dungeon = rt->boot->dungeon_data) ||
-        cell->map < 0 || cell->map >= dungeon->level_count ||
-        dungeon->level_count > DM2_V1_MAX_LEVELS) return 0;
-    return dm2_runtime_scout_vertical_level(rt, cell, 1, out_map, out_x, out_y) ||
-        dm2_runtime_scout_vertical_level(rt, cell, -1, out_map, out_x, out_y);
-}
-
 /* SKWIN/SkWinCore.cpp::CLICK_MAGICAL_MAP_AT: only a scout map
  * with a live minion accepts a destination. Screen coordinates address the
  * same 7x7 cells and one-pixel interlines used by DRAW_MAJIC_MAP. */
@@ -27980,9 +27975,13 @@ int dm2_v1_runtime_click_magic_map(int screen_x, int screen_y)
     map = rt->magic_map_view_map;
     x = rt->magic_map_view_x;
     y = rt->magic_map_view_y;
-    rx = screen_x - (rect.x + 1); ry = screen_y - (rect.y + 1);
-    if (rx < 0 || ry < 0 || rx >= rect.w - 2 || ry >= rect.h - 2 ||
-        rx % 8 == 7 || ry % 8 == 7) return 0;
+    if (screen_x < rect.x || screen_y < rect.y ||
+        screen_x >= rect.x + rect.w || screen_y >= rect.y + rect.h) return 0;
+    /* CLICK_MAGICAL_MAP_AT subtracts the expanded rectangle origin
+     * adjusted by the saved draw offsets, then rejects interlines. */
+    rx = screen_x - rect.x + rt->magic_map_view_offset_x;
+    ry = screen_y - rect.y + rt->magic_map_view_offset_y;
+    if (rx < 0 || ry < 0 || rx % 8 < 1 || ry % 8 < 1) return 0;
     (void)dm2_v1_runtime_collect_magic_map_grid(x, y, map, rt->magic_map_view_dir,
         0, 0, &grid);
     for (unsigned i = 0; i < grid.cell_count; ++i) {
@@ -27992,19 +27991,20 @@ int dm2_v1_runtime_click_magic_map(int screen_x, int screen_y)
             continue;
         if (type == 0 || type == 7 || (type == 6 && !(cell->tile_value & 5))) return 0;
         query.rt = rt; query.hero_index = rt->source_curacthero - 1;
-        {
-            uint16_t destination = dm2_runtime_record_rd16(rt, record + 6);
-            int target_map, target_x, target_y;
-            /* The source redirects only a click on the existing destination
-             * marker. The minion's current location is a separate marker. */
-            if ((destination >> 10) != 63 &&
-                cell->map == (destination >> 10) &&
-                cell->x == (destination & 31) &&
-                cell->y == ((destination >> 5) & 31) &&
-                dm2_runtime_scout_vertical_destination(rt, cell,
-                    &target_map, &target_x, &target_y))
+        /* CLICK_MAGICAL_MAP_AT (SkWinCore.cpp:25020-25036) redirects
+         * only the rendered destination marker, using the state selected
+         * by _29ee_1946. A visible lower marker has priority at state 1. */
+        if (cell->map == rt->magic_map_marker_map[0] &&
+            cell->x == rt->magic_map_marker_x[0] &&
+            cell->y == rt->magic_map_marker_y[0]) {
+            int state = rt->magic_map_marker_state;
+            int target = state == 1 && rt->magic_map_marker_map[1] >= 0 ? 1 :
+                (state == 1 || state == 3) && rt->magic_map_marker_map[2] >= 0 ? 2 : 0;
+            if (target)
                 return dm2_runtime_set_minion_destination(&query, item,
-                    (int16_t)target_x, (int16_t)target_y, (int16_t)target_map);
+                    (int16_t)rt->magic_map_marker_x[target],
+                    (int16_t)rt->magic_map_marker_y[target],
+                    (int16_t)rt->magic_map_marker_map[target]);
         }
         return dm2_runtime_set_minion_destination(&query, item, cell->x, cell->y, cell->map);
     }

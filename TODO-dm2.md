@@ -4126,3 +4126,5 @@ scan and resolves upper/lower alternatives. Same-pose retail comparison
 remains open.
 Scout-map rendering now derives the center and pixel offsets from the
 minion’s source 5x5 position. Retail comparison during movement remains open.
+Scout-map clicks now use the last rendered destination marker state for
+vertical redirects. Original-media interaction verification remains open.

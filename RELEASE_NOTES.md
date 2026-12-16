@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM2 PC`: Use the displayed scout-map marker state for vertical destination clicks.
+
 - `DM2 PC`: Follow the scout minion’s position when centering the magic map.
 
 - `DM2 PC`: Resolve vertical alternatives for magic-map destination markers.
