@@ -4124,3 +4124,5 @@ remains open.
 The PC magic-map destination marker now follows the source first-match
 scan and resolves upper/lower alternatives. Same-pose retail comparison
 remains open.
+Scout-map rendering now derives the center and pixel offsets from the
+minion’s source 5x5 position. Retail comparison during movement remains open.

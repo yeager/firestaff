@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM2 PC`: Follow the scout minion’s position when centering the magic map.
+
 - `DM2 PC`: Resolve vertical alternatives for magic-map destination markers.
 
 - `DM2 PC`: Show the source gray overlay on disabled magic maps.

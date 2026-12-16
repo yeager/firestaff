@@ -263,6 +263,9 @@ struct DM2_V1_RuntimeState {
     int16_t source_v1e0b6c;
     int16_t source_v1e0b7c;
     int16_t source_v1e0b62;
+    /* DRAW_MAJIC_MAP publishes the view used by CLICK_MAGICAL_MAP_AT. */
+    int magic_map_view_valid, magic_map_view_item;
+    int magic_map_view_map, magic_map_view_x, magic_map_view_y, magic_map_view_dir;
     int16_t source_v1e0b4e;
     int source_drag_in_progress;
     int16_t source_drag_position;
@@ -18372,6 +18375,38 @@ static int dm2_map_center(DM2_V1_RuntimeState *rt, uint16_t item,
     return 0;
 }
 
+/* SKWIN/SkWinCore.cpp::DRAW_MAJIC_MAP (11090-11116) uses the
+ * minion's 5x5 position to shift the map center and pixel origin. */
+static void dm2_map_scout_view_center(DM2_V1_RuntimeState *rt, uint16_t item,
+    int dir, int *x, int *y, int *offset_x, int *offset_y)
+{
+    static const int8_t direction_turn[4] = {0, 3, 2, 1};
+    static const int8_t pixel_shift[5] = {-2, -3, 0, -1, -2};
+    static const int8_t dx[4] = {0, 1, 0, -1};
+    static const int8_t dy[4] = {-1, 0, 1, 0};
+    const uint8_t *map_record, *creature;
+    uint16_t creature_handle;
+    uint8_t pos = 12;
+    *offset_x = 0; *offset_y = 0;
+    if (!rt->game_load_candidate || dir < 0 || dir > 3 ||
+        !(map_record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)item)) ||
+        (dm2_runtime_record_rd16(rt, map_record + 4) >> 13) != 1u) return;
+    creature_handle = dm2_runtime_record_rd16(rt, map_record + 2);
+    if (dm2_v1_record_handle_pool((int16_t)creature_handle) != 4 ||
+        !(creature = dm2_v1_record_pool_address(&rt->record_pools,
+                                                (int16_t)creature_handle))) return;
+    if (!dm2_v1_game_load_query_creature_5x5_pos(&rt->record_pools, &rt->caii,
+            &rt->game_load_candidate->caii_source,
+            rt->game_load_candidate->asset_loader, (int16_t)creature_handle,
+            (uint8_t)((dir + direction_turn[creature[15] & 3]) & 3),
+            (uint32_t)rt->tick_count, &pos) || pos > 24) return;
+    if (pos % 5 > 2) { *x += dx[(dir + 1) & 3]; *y += dy[(dir + 1) & 3]; }
+    if (pos / 5 > 2) { *x += dx[(dir + 2) & 3]; *y += dy[(dir + 2) & 3]; }
+    /* DOS map chips are 7 pixels with a 1-pixel interline. */
+    *offset_x = pixel_shift[pos % 5] * 2;
+    *offset_y = pixel_shift[pos / 5] * 2;
+}
+
 /* SKW_29ee_1946 uses GET_TELEPORTER_DETAIL on the minion's square.
  * Read the committed map's ground links when resuming a save, as the
  * mounted dungeon's roots can differ from the live map. */
@@ -18906,6 +18941,7 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
     DM2_MagicMapDraw *d;
     uint16_t item;
     int center_map = rt->dungeon_level, center_x = x, center_y = y;
+    int view_x, view_y, offset_x = 0, offset_y = 0;
     int teleport_map = -1, teleport_x = -1, teleport_y = -1;
     uint16_t missile = 0xffffu, destination = 0xffffu;
     int marker_map[3] = {-1, -1, -1};
@@ -18942,7 +18978,17 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
                 destination = dm2_runtime_record_rd16(rt, record + 6);
         }
     }
-    (void)dm2_v1_runtime_collect_magic_map_grid(center_x, center_y, center_map, dir, 0, 0, &grid);
+    view_x = center_x; view_y = center_y;
+    if (missile != 0xffffu)
+        dm2_map_scout_view_center(rt, item, dir, &view_x, &view_y, &offset_x, &offset_y);
+    rt->magic_map_view_valid = 1;
+    rt->magic_map_view_item = item;
+    rt->magic_map_view_map = center_map;
+    rt->magic_map_view_x = view_x;
+    rt->magic_map_view_y = view_y;
+    rt->magic_map_view_dir = dir;
+    (void)dm2_v1_runtime_collect_magic_map_grid(view_x, view_y, center_map, dir,
+        (int16_t)offset_x, (int16_t)offset_y, &grid);
     if (!grid.cell_count) return;
     /* SKWIN/SkWinCore.cpp::_29ee_18eb and _29ee_1946 (9203-9227,
      * 10962-10985) resolve the destination and its vertical alternatives.
@@ -19035,8 +19081,8 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
         const DM2_V1_GameLoadRuntimeSessionCandidate *saved = dm2_runtime_map_candidate(rt);
         int style, flags = rt->source_v1e0b62 & ~0x70;
         int marker_frame = -1;
-        int px = d->clip.x + (cell->side + 3) * 8;
-        int py = d->clip.y + (3 - cell->forward) * 8;
+        int px = d->clip.x + offset_x + (cell->side + 3) * 8;
+        int py = d->clip.y + offset_y + (3 - cell->forward) * 8;
         if (!cell->valid || !cell->tile_summary_valid) continue;
         if (!marker_drawn) {
             for (int m = 0; m < 3; ++m) {
@@ -25139,6 +25185,7 @@ int dm2_v1_runtime_activate_action_hand(int hero_index, int hand) {
     rt->source_spell_panel_flag = 1;
     rt->source_v1e0b6c = 1;
     rt->source_v1e0b62 = 0;
+    rt->magic_map_view_valid = 0;
     rt->source_party.curacthero = rt->source_curacthero;
     rt->source_party.curactmode = rt->source_curactmode;
     if (dm2_runtime_active_magic_map(rt, NULL)) {
@@ -27927,10 +27974,17 @@ int dm2_v1_runtime_click_magic_map(int screen_x, int screen_y)
             dimensions.rect.w, dimensions.rect.h, &rect)) return 0;
     map = rt->dungeon_level; x = dm2_v1_runtime_get_party_x(); y = dm2_v1_runtime_get_party_y();
     if (!dm2_map_center(rt, item, &map, &x, &y, &missile) || missile == 0xffffu) return 0;
+    /* Source clicks use the center saved by _29ee_1946. Requerying the
+     * creature here would also advance its animation timer a second time. */
+    if (!rt->magic_map_view_valid || rt->magic_map_view_item != item) return 0;
+    map = rt->magic_map_view_map;
+    x = rt->magic_map_view_x;
+    y = rt->magic_map_view_y;
     rx = screen_x - (rect.x + 1); ry = screen_y - (rect.y + 1);
     if (rx < 0 || ry < 0 || rx >= rect.w - 2 || ry >= rect.h - 2 ||
         rx % 8 == 7 || ry % 8 == 7) return 0;
-    (void)dm2_v1_runtime_collect_magic_map_grid(x, y, map, dm2_v1_runtime_get_party_dir(), 0, 0, &grid);
+    (void)dm2_v1_runtime_collect_magic_map_grid(x, y, map, rt->magic_map_view_dir,
+        0, 0, &grid);
     for (unsigned i = 0; i < grid.cell_count; ++i) {
         const DM2_V1_RuntimeMagicMapCell *cell = &grid.cells[i];
         int type = cell->tile_value >> 5;
