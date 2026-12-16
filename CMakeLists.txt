@@ -757,6 +757,14 @@ target_include_directories(test_nexus_v1_fixed_turn PRIVATE ${CMAKE_CURRENT_SOUR
 add_test(NAME nexus_v1_fixed_turn COMMAND test_nexus_v1_fixed_turn)
 set_tests_properties(nexus_v1_fixed_turn PROPERTIES LABELS "nexus;movement;capture-aligned")
 
+add_executable(test_nexus_v1_scene_node
+    tests/test_nexus_v1_scene_node.c
+    src/nexus/nexus_v1_scene_node.c
+    src/nexus/nexus_v1_sh2_trig.c)
+target_include_directories(test_nexus_v1_scene_node PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_test(NAME nexus_v1_scene_node COMMAND test_nexus_v1_scene_node)
+set_tests_properties(nexus_v1_scene_node PROPERTIES LABELS "nexus;projection")
+
 add_executable(test_nexus_v1_sh2_trig
     tests/test_nexus_v1_sh2_trig.c
     src/nexus/nexus_v1_sh2_trig.c)

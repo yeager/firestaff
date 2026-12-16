@@ -1,0 +1,36 @@
+# Nexus scene node rotations
+
+The scene traversal at `0x06089a80` reads a 36-byte big-endian node.
+The word at offset 2 selects the order of the three angle words at
+offsets 4, 6 and 8. The translation words begin at offset 12. The
+addresses at offsets 24, 28 and 32 are retained as Saturn addresses for
+the mesh, sibling and child.
+
+`nexus_v1_scene_node_decode` decodes this record without dereferencing
+Saturn addresses. The rotation operations retain the values 4, 5 and 6
+written by the traversal to the SCU DSP input port. Kinds 0 through 5
+follow the six branches at `0x06089b50`. Other kinds skip the rotation
+calls in that branch. The operation values do not establish the resulting
+matrix or visibility.
+
+`nexus_v1_scene_node_dsp_inputs` combines the decoded node and the
+retail `DM.BIN` table into sixteen node-local words. Translation and
+operation 3 come first. Each rotation contributes cosine, sine, sine
+and the operation code. The function leaves its
+output untouched when the input is invalid. The resulting words match
+the recorded port writes for all 18 observed nodes.
+
+Japanese retail frame 1605 contains 18 observed nodes and 54 rotations.
+All 18 nodes have kind 0. The native decoder matches the captured angles
+and port writes for those nodes. The other five orders come from the
+disassembled branches and are covered by decoder unit tests.
+
+With a complete Ymir capture of the DSP input trace, run
+
+```sh
+python3 scripts/analyze_nexus_ymir_scene_rotations.py CAPTURE_DUMPS DM.BIN --frame 1605
+```
+
+Pass `--native-library PATH` for a library containing both the scene-node
+and SH-2 trigonometry helpers. Node fields are read from capture-end WRAM,
+so captures with modified nodes can fail the comparison.
