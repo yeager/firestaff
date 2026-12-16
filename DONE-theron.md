@@ -12857,3 +12857,10 @@ The bounded startup initializer now covers all seven quest banks for
 JP and US BIN and ISO. Each authenticated map and first pad is checked.
 Quest 7 differs in its first link byte. The original cold trace establishes
 execution for Akutuba; the other quests use the matching source projection.
+
+The bounded BAT writer now emits the source surface pair through native
+VDC ports. Its first rectangles match the authenticated JP frame 4300
+VRAM. The display-start adapter derives the active dimensions and scroll
+from the VDC registers. Selection and frame timing remain caller-owned.
+[Scene BAT and display](docs/THERON_V1_SCENE_BAT_DISPLAY.md) records the
+source checks and capture boundary.
