@@ -27,6 +27,14 @@ int main(void)
         uint8_t out=0x5a;
         assert(!theron_v1_host_held_direction_add(M12_MENU_INPUT_ACTION,held,&out));
         assert(out==0x5a);
+        assert(theron_v1_host_held_button_add(M12_MENU_INPUT_ACTION,
+            (uint8_t)held,&out));
+        assert(out==(held|THERON_PAD_I));
+        TheronV1PadReads button_reads=theron_v1_host_pad_reads(out);
+        assert((uint8_t)~((button_reads.first<<4)|button_reads.second)==out);
+        out=0x5a;
+        assert(!theron_v1_host_held_button_add(M12_MENU_INPUT_ACCEPT,held,&out));
+        assert(out==0x5a);
     }
     uint8_t held=0;
     assert(theron_v1_host_held_direction_add(M12_MENU_INPUT_STRAFE_LEFT,held,&held));
@@ -36,6 +44,7 @@ int main(void)
     assert(theron_v1_host_held_direction_add(M12_MENU_INPUT_TURN_RIGHT,held,&held));
     assert(held==(THERON_PAD_LEFT|THERON_PAD_UP|THERON_PAD_RIGHT|THERON_PAD_II));
     assert(!theron_v1_host_held_direction_add(M12_MENU_INPUT_UP,0,NULL));
-    puts("PASS: Theron held direction pad");
+    assert(!theron_v1_host_held_button_add(M12_MENU_INPUT_ACTION,0,NULL));
+    puts("PASS: Theron held direction and button pad");
     return 0;
 }

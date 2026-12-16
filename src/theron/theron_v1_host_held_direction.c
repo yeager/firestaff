@@ -18,3 +18,11 @@ bool theron_v1_host_held_direction_add(M12_MenuInput input,uint8_t held,
     *out=(uint8_t)(held|bit|modifier);
     return true;
 }
+
+bool theron_v1_host_held_button_add(M12_MenuInput input,uint8_t held,
+    uint8_t *out)
+{
+    if (!out || input!=M12_MENU_INPUT_ACTION) return false;
+    *out=(uint8_t)(held|THERON_PAD_I);
+    return true;
+}

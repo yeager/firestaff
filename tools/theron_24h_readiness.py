@@ -99,6 +99,8 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_jp_bios_glyph",
     "theron_v1_jp_bios_glyph_vdc",
     "theron_v1_scene_draw_jp",
+    "theron_v1_scene_object_call",
+    "theron_v1_scene_direction_zero",
     "theron_v1_bitmap_lookup_cold_trace",
     "theron_v1_boot_scene_draw_jp",
     "theron_v1_scene_ground_plain",
@@ -116,6 +118,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_gameplay_iiup_jp",
     "theron_v1_gameplay_teleport_jp",
     "theron_v1_activation_jp",
+    "theron_v1_activation_queue_jp",
 )
 
 CTEST_REQUIRED_TESTS = (

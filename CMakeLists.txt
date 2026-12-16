@@ -70051,6 +70051,32 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_direction_zero.c")
+    add_executable(test_theron_v1_scene_direction_zero tests/test_theron_v1_scene_direction_zero.c)
+    target_link_libraries(test_theron_v1_scene_direction_zero PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_direction_zero PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_direction_zero PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_direction_zero COMMAND test_theron_v1_scene_direction_zero)
+    set_tests_properties(theron_v1_scene_direction_zero PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_object_call.c")
+    add_executable(test_theron_v1_scene_object_call tests/test_theron_v1_scene_object_call.c)
+    target_link_libraries(test_theron_v1_scene_object_call PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_object_call PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_object_call PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_object_call COMMAND test_theron_v1_scene_object_call)
+    set_tests_properties(theron_v1_scene_object_call PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_lookup_cold_trace.c")
     add_executable(test_theron_v1_bitmap_lookup_cold_trace tests/test_theron_v1_bitmap_lookup_cold_trace.c)
     target_link_libraries(test_theron_v1_bitmap_lookup_cold_trace PRIVATE firestaff_theron)
@@ -72016,6 +72042,10 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
+    add_test(NAME theron_v1_activation_queue_jp COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_v1_activation_queue_jp.py")
+    set_tests_properties(theron_v1_activation_queue_jp PROPERTIES
+        LABELS "theron;real_data;reference" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_activation_jp COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_v1_activation_jp.py")
     set_tests_properties(theron_v1_activation_jp PROPERTIES

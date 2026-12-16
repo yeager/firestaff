@@ -13004,9 +13004,12 @@ static void m11_theron_observe_host_motion(M11_GameViewState *view)
     if (focused) {
         for (int sc = 0; sc < count; ++sc) {
             uint8_t next;
-            if (keys[sc] && theron_v1_host_held_direction_add(
-                    M11_TheronGameplayInputFromScancode(sc), pad, &next))
-                pad=next;
+            if (keys[sc]) {
+                M12_MenuInput input=M11_TheronGameplayInputFromScancode(sc);
+                if (theron_v1_host_held_direction_add(input,pad,&next) ||
+                    theron_v1_host_held_button_add(input,pad,&next))
+                    pad=next;
+            }
         }
     }
     int mouse_primary = focused &&

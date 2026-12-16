@@ -11,4 +11,9 @@
  * Unsupported controls leave out unchanged. */
 bool theron_v1_host_held_direction_add(M12_MenuInput input,uint8_t held,
     uint8_t *out);
+/* Add the independently held Button I desktop action to a pad snapshot.
+ * ACCEPT remains a desktop wait shortcut and is intentionally excluded.
+ * The caller owns focus and physical-key sampling. */
+bool theron_v1_host_held_button_add(M12_MenuInput input,uint8_t held,
+    uint8_t *out);
 #endif

@@ -2215,3 +2215,15 @@ US source-record test also checks that the runtime tile and live teleporter
 state agree after a delayed event. These tests cover the bounded event
 consumer. Original timer allocation identity and full scene parity remain
 open.
+
+## Source-bound scene and input checks
+
+The native scene checks now cover the three object-call entries selected
+by draw gates 5–7 and the mode-zero direction branch through its external
+display call. See [object calls](../theron-v1-scene-object-call.md) and
+[direction processing](../theron-v1-direction-zero-source.md) for the
+boundaries. Held desktop Button I is retained in the native pad snapshot.
+The [activation queue reference](../theron-gameplay-activation-queue-reference.md)
+also joins the original queue write and restore to the teleporter trace.
+These checks do not establish complete native scene scheduling or input
+parity.
