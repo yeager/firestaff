@@ -241,6 +241,8 @@ static int boot_init_source_theron_party(
     memset(&profile->bitmap_banks, 0, sizeof profile->bitmap_banks);
     memset(&profile->scene_startup_source, 0, sizeof profile->scene_startup_source);
     memset(&profile->scene_cold_pose_source, 0, sizeof profile->scene_cold_pose_source);
+    memset(&profile->scene_vblank_wait_source, 0, sizeof profile->scene_vblank_wait_source);
+    memset(&profile->scene_post_ground_source, 0, sizeof profile->scene_post_ground_source);
     memset(&profile->scene_palette_owner_source, 0, sizeof profile->scene_palette_owner_source);
     memset(&profile->scene_palette_initial, 0, sizeof profile->scene_palette_initial);
     memset(&profile->compact_font, 0, sizeof profile->compact_font);
@@ -263,6 +265,10 @@ static int boot_init_source_theron_party(
                                                   &profile->scene_startup_source);
         (void)theron_v1_scene_cold_pose_source_read(bytes, length, profile->graphics_md5,
                                                    &profile->scene_cold_pose_source);
+        (void)theron_v1_scene_vblank_wait_source_read(bytes, length, profile->graphics_md5,
+                                                      &profile->scene_vblank_wait_source);
+        (void)theron_v1_scene_post_ground_read_jp(bytes, length, profile->graphics_md5,
+                                                  &profile->scene_post_ground_source);
         (void)theron_v1_scene_palette_owner_read(bytes, length, profile->graphics_md5,
                                                &profile->scene_palette_owner_source);
         if (variant == THERON_TRACK02_VARIANT_JP_BIN ||

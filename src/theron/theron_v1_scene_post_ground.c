@@ -1,0 +1,47 @@
+#include "theron_v1_scene_post_ground.h"
+#include "theron_v1_scene_media_internal.h"
+
+#include <string.h>
+
+#define POST_TAG UINT32_C(0x50475231)
+
+static const uint8_t code_0[] = {0xa5,0xda,0xc9,0x01,0xd0,0x14,0x73,0x2b,0x29,0x2e,0x29,0x03,0x00,0x82,0x20,0xdd,0x45,0x02,0xaf,0x20,0xdd,0x45,0xc6,0x67,0x80};
+static const uint8_t code_1[] = {0x20,0x3a,0x45,0x01,0x86,0xbb,0xec,0xf3,0x2d,0xf0,0x0c,0xe0,0xff,0xf0,0x09,0xbd,0x77,0x29,0x1d,0x7b,0x29,0xd0,0x01,0x60,0xae};
+static const uint8_t code_2[] = {0x20,0x3a,0x45,0x01,0x86,0xbb,0xec,0x39,0x2e,0xf0,0x0c,0xe0,0xff,0xf0,0x09,0xbd,0x77,0x29,0x1d,0x7b,0x29,0xd0,0x01,0x60,0xad,0x39,0x2e,0xc9,0xff};
+static const uint8_t code_3[] = {0xad,0x39,0x2e,0xc9,0xff,0xd0,0x05,0x20,0xdd,0x45,0x27,0x09};
+static const uint8_t code_4[] = {0xa6,0xbb,0x8e,0x39,0x2e,0xa6,0xbb,0x20,0x10,0xc7,0xae,0x39,0x2e,0xbd,0x57,0x29};
+
+static bool check(const uint8_t *track, size_t size, const char *md5,
+    unsigned bank, unsigned address, const uint8_t *expected, size_t length)
+{
+    uint8_t bytes[64];
+    size_t user=0x81800u+(bank-0x68u)*0x2000u+(address&0x1fffu);
+    return length<=sizeof bytes && scene_media_copy_user(track,size,md5,user,
+        bytes,length) && !memcmp(bytes,expected,length);
+}
+
+bool theron_v1_scene_post_ground_read_jp(const uint8_t *track, size_t size,
+    const char *md5, TheronV1ScenePostGroundSource *out)
+{
+    if (!out || !scene_media_jp(md5) ||
+        !theron_v1_track02_raw_bytes_match_md5(track,size,md5)) return false;
+    if (!check(track,size,md5,0x6au,0xcdf4u,code_0,sizeof code_0)) return false;
+    if (!check(track,size,md5,0x6du,0xcf02u,code_1,sizeof code_1)) return false;
+    if (!check(track,size,md5,0x6bu,0xc7c6u,code_2,sizeof code_2)) return false;
+    if (!check(track,size,md5,0x6bu,0xc7deu,code_3,sizeof code_3)) return false;
+    if (!check(track,size,md5,0x6bu,0xc807u,code_4,sizeof code_4)) return false;
+    out->tag=POST_TAG;
+    return true;
+}
+
+bool theron_v1_scene_post_ground_initial_jp(
+    const TheronV1ScenePostGroundSource *source, TheronV1ScenePostGroundState *state)
+{
+    if (!source || source->tag!=POST_TAG || !state || state->count_da!=1u ||
+        state->selected_2df3!=0u || state->previous_2e39!=0xffu ||
+        !state->stage0_bounds) return false;
+    /* $CDF9 TII precedes the two far calls. $CF02 returns on X==$2DF3;
+     * $C7C6 sees X=0, previous=$FF and nonzero bounds. */
+    memcpy(state->new_292e,state->old_292b,3);
+    return true;
+}

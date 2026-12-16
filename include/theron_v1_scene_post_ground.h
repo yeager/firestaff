@@ -1,0 +1,26 @@
+#ifndef THERON_V1_SCENE_POST_GROUND_H
+#define THERON_V1_SCENE_POST_GROUND_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct { uint32_t tag; } TheronV1ScenePostGroundSource;
+typedef struct {
+    uint8_t count_da, selected_2df3, previous_2e39;
+    uint16_t stage0_bounds;
+    uint8_t old_292b[3], new_292e[3];
+} TheronV1ScenePostGroundState;
+
+/* Authenticate the JP post-ground, $CF02 and $C7C6 source paths. */
+bool theron_v1_scene_post_ground_read_jp(const uint8_t *, size_t, const char *,
+    TheronV1ScenePostGroundSource *);
+/* Bounded cold display path at $CDF4: DA=1, selected $2DF3=0,
+ * previous $2E39=$FF, and nonzero stage-0 bounds. Copy $292B..$292D
+ * into $292E..$2930. $CF02 returns immediately with X=0, then
+ * $C7C6 enters the stage-0 initial canvas. The caller owns that draw
+ * and the $C807 stage commit. Stop before executing $C7DE.
+ * Unsupported inputs leave state unchanged. */
+bool theron_v1_scene_post_ground_initial_jp(const TheronV1ScenePostGroundSource *,
+    TheronV1ScenePostGroundState *);
+#endif

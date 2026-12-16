@@ -1,0 +1,15 @@
+# Cold JP post-ground display path
+
+At $CDF4, $DA=1 copies $292B..$292D to $292E..$2930. $CE02
+calls $6D:CF02 with X=0. When $2DF3 is zero, $CF02 returns at $CF19.
+$CE07 then calls $6B:C7C6 with X=0. With $2E39=$FF and nonzero
+$2977/$297B bounds, this enters $C7DE and the initial canvas path.
+The helper projects only the copy and the guarded path to that boundary.
+The caller owns the actual canvas, stage commit and subsequent drawing.
+
+Cold JP run28 observed these branches at frame 4233 with bounds $00AF.
+$C7EA/$C807/$C710 followed at frame 4234 and $C81E/$C85D at frames
+4234/4235. $CE0C branches to $CE16 after the initial draw. The
+$DA!=1 path and other $CF02/$C7C6 branches are unsupported here.
+The source reader authenticates the complete JP BIN or ISO and checks
+the relevant instructions. No VDC writes or other scratch RAM are modeled.

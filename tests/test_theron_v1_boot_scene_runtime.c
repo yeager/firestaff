@@ -3,6 +3,7 @@
 #include "theron_v1_track02.h"
 #include "theron_v1_map_chain_step.h"
 #include "theron_v1_startup_display.h"
+#include "theron_v1_startup_bat_wait.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,19 +29,31 @@ static void initialize_display(const Theron_V1_BootProfile *profile)
     assert(theron_v1_startup_display_bat_call(&display, &profile->scene_assets, &vdc));
     TheronV1SceneClock display_clock = {0};
     Theron_V1_CddaSequence display_sequence = {0};
-    assert(theron_v1_scene_clock_irq_begin(&display_clock, &display_sequence, 0));
-    (void)theron_v1_scene_clock_irq_route(&display_clock, 0);
-    assert(theron_v1_scene_clock_irq_finish(&display_clock));
-    assert(theron_v1_startup_display_bat_wait(&display, &profile->scene_assets,
-        &vdc, 0, display_clock.timer_28b7));
-    while (vdc.dma.running)
-        assert(theron_v1_vdc_device_dma_cycle(&vdc) != THERON_V1_DMA_INVALID);
-    uint8_t before_wait = display_clock.timer_28b7;
-    assert(theron_v1_scene_clock_irq_begin(&display_clock, &display_sequence, 0));
-    (void)theron_v1_scene_clock_irq_route(&display_clock, 0);
-    assert(theron_v1_scene_clock_irq_finish(&display_clock));
-    assert(theron_v1_startup_display_bat_wait(&display, &profile->scene_assets,
-        &vdc, before_wait, display_clock.timer_28b7));
+    TheronV1StartupBatWait wait = {0};
+    bool irq_enabled = false;
+    for (unsigned pass = 0; pass < 2; ++pass) {
+        assert(theron_v1_startup_bat_wait_enter(&wait, &display,
+            &profile->scene_vblank_wait_source, &irq_enabled) == THERON_VBLANK_WAIT_SAMPLE);
+        assert(irq_enabled);
+        assert(theron_v1_scene_vblank_wait_sample(&profile->scene_vblank_wait_source,
+            &wait.wait, &display_clock) == THERON_VBLANK_WAIT_PENDING);
+        assert(theron_v1_startup_bat_wait_poll(&wait, &display,
+            &profile->scene_vblank_wait_source, &display_clock, &irq_enabled,
+            &profile->scene_assets, &vdc) == THERON_VBLANK_WAIT_PENDING);
+        if (pass) {
+            while (vdc.dma.running)
+                assert(theron_v1_vdc_device_dma_cycle(&vdc) != THERON_V1_DMA_INVALID);
+        }
+        assert(theron_v1_scene_clock_irq_begin(&display_clock, &display_sequence, 0));
+        (void)theron_v1_scene_clock_irq_route(&display_clock, 0);
+        assert(theron_v1_scene_clock_irq_finish(&display_clock));
+        assert(theron_v1_startup_bat_wait_poll(&wait, &display,
+            &profile->scene_vblank_wait_source, &display_clock, &irq_enabled,
+            &profile->scene_assets, &vdc) == THERON_VBLANK_WAIT_DONE);
+        assert(!irq_enabled);
+    }
+    assert(theron_v1_startup_bat_wait_enter(&wait, &display,
+        &profile->scene_vblank_wait_source, &irq_enabled) == THERON_VBLANK_WAIT_INVALID);
     assert(display.phase == THERON_STARTUP_DISPLAY_READY);
 }
 
@@ -109,6 +122,9 @@ int main(int argc, char **argv)
     assert(theron_v1_startup_runtime_load_initial_level_verified_only(world, raw,
         length, md5, THERON_DUNGEON_1_AKUTUBA, NULL, 0));
     free(raw); /* All source data needed below is retained by the profile/world. */
+    assert(profile->scene_vblank_wait_source.ready);
+    assert(profile->scene_vblank_wait_source.jp == jp);
+    assert((profile->scene_post_ground_source.tag != 0) == jp);
 
     TheronV1BootSceneRuntime cold_runtime = {0};
     /* The staged world has already resolved the initial teleporter. The

@@ -13138,3 +13138,10 @@ projects the bounded regional palette queues and selector routes.
 The [cold pose](docs/THERON_V1_SCENE_COLD_POSE.md) keeps the initializer
 pose separate from the teleported world. The [JP palette bank](docs/source-lock/theron-disassembly/theron-scene-palette-initial-20261216.md)
 retains an authenticated starting snapshot for an explicitly owned live copy.
+
+## 2026-12-16 — source BAT wait and cold post-ground boundary
+
+- Bound the two startup BAT waits to the authenticated regional timer routine.
+  The caller delivers IRQs and DMA cycles explicitly.
+- Retained the authenticated JP cold post-ground path through the initial
+  canvas boundary. Other branches and live scene scheduling remain open.
