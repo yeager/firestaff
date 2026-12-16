@@ -12839,3 +12839,9 @@ The native viewport presentation now centers both the source crop and the
 host image, and clears uncovered host pixels to the existing border index.
 Authenticated frame 3800 and 4300 tests cover larger, smaller and mixed
 host dimensions with guard bytes. Live scene construction remains open.
+
+The bounded JP pose projection now resolves the current party coordinate
+and its source-directed neighbor for caller-selected stages 0 and 1.
+The authentic source test covers every map coordinate and direction.
+[JP pose projection](docs/THERON_V1_SCENE_POSE.md) records the remaining
+stage and live rendering boundaries.

@@ -69294,3 +69294,18 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
     set_tests_properties(theron_v1_scene_palette_source PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly;vdc")
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_pose.c")
+    add_executable(test_theron_v1_scene_pose tests/test_theron_v1_scene_pose.c)
+    target_link_libraries(test_theron_v1_scene_pose PRIVATE firestaff_theron)
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_scene_pose PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_scene_pose PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_scene_pose_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_scene_pose.py"
+        --test "$<TARGET_FILE:test_theron_v1_scene_pose>")
+    set_tests_properties(theron_v1_scene_pose_source PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
+endif()
