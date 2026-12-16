@@ -1309,6 +1309,36 @@ static void test_csb_c70_light_decay(void)
     }
 }
 
+static void test_csb_overlapping_spell_expiry(void)
+{
+    static const int types[] = {
+        DM1_EVENT_INVISIBILITY, DM1_EVENT_THIEVES_EYE, DM1_EVENT_FOOTPRINTS
+    };
+    size_t i;
+    for (i = 0; i < sizeof(types) / sizeof(types[0]); ++i) {
+        CSB_V1_RuntimeProfile profile;
+        struct DM1_Event_V1 event;
+        uint8_t *count;
+        csb_v1_runtime_init(&profile, NULL);
+        count = i == 0 ? &profile.csbwin_character_tail_invisible :
+            i == 1 ? &profile.csbwin_character_tail_see_thru_walls :
+                     &profile.csbwin_character_tail_magic_footprints_active;
+        *count = 2;
+        memset(&event, 0, sizeof(event));
+        event.type = (uint8_t)types[i];
+        event.map_time = DM1_MAP_TIME_MAKE(0, 0);
+        CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+              "first overlapping spell expiry is queued");
+        event.map_time = DM1_MAP_TIME_MAKE(0, 1);
+        CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+              "second overlapping spell expiry is queued");
+        csb_v1_runtime_tick_v1(&profile);
+        CHECK(*count == 1, "first expiry preserves the other active effect");
+        csb_v1_runtime_tick_v1(&profile);
+        CHECK(*count == 0, "second expiry removes the final active effect");
+    }
+}
+
 static void test_timeline_events_fire_before_game_time_increment(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -12483,6 +12513,7 @@ int main(void)
     test_csb_f0412_fireball();
     test_csb_f0412_light_and_darkness();
     test_csb_c70_light_decay();
+    test_csb_overlapping_spell_expiry();
     test_timeline_events_fire_before_game_time_increment();
     test_timeline_square_events_mutate_real_format_map_bytes();
     test_timeline_corridor_text_and_generator_mutations();

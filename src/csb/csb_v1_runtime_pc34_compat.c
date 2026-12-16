@@ -25568,7 +25568,9 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
             csb_v1_runtime_apply_light_event(profile, record);
             break;
         case DM1_EVENT_INVISIBILITY:
-            profile->csbwin_character_tail_invisible = 0;
+            /* TIMELINE.C C71 removes one overlapping invisibility effect. */
+            if (profile->csbwin_character_tail_invisible > 0u)
+                --profile->csbwin_character_tail_invisible;
             break;
         case DM1_EVENT_CHAMPION_SHIELD:
             if (record->aux0 >= 0 && record->aux0 < CSB_V1_MAX_CHAMPIONS &&
@@ -25589,7 +25591,8 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
             }
             break;
         case DM1_EVENT_THIEVES_EYE:
-            profile->csbwin_character_tail_see_thru_walls = 0;
+            if (profile->csbwin_character_tail_see_thru_walls > 0u)
+                --profile->csbwin_character_tail_see_thru_walls;
             break;
         case DM1_EVENT_PARTY_SHIELD:
             profile->csbwin_character_tail_party_shield = 0;
@@ -25601,7 +25604,8 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
             profile->csbwin_character_tail_fire_shield = 0;
             break;
         case DM1_EVENT_FOOTPRINTS:
-            profile->csbwin_character_tail_magic_footprints_active = 0;
+            if (profile->csbwin_character_tail_magic_footprints_active > 0u)
+                --profile->csbwin_character_tail_magic_footprints_active;
             break;
         default:
             break;
