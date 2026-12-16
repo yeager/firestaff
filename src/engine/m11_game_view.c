@@ -2273,15 +2273,24 @@ static int m11_dm2_startup_save_slots(
     for (uint8_t slot = 0u; slot < 10u; ++slot) {
         uint8_t *bytes = NULL;
         size_t byte_count = 0u;
+        uint16_t slot_bit = (uint16_t)(1u << slot);
+        const char *slot_path = NULL;
         M11_DM2_StartupSaveSlot *entry;
-        if ((corpus.valid_slot_mask & (uint16_t)(1u << slot)) == 0u) {
+        /* SKW_SELECT_LOAD_GAME opens SKSAVE<n>.DAT first and falls back to
+         * the same slot's .BAK when the primary is absent or fails its
+         * header gate. Keep a backup-only slot selectable too, and read its
+         * displayed name from the exact file the load path will admit. */
+        if ((corpus.valid_slot_mask & slot_bit) != 0u) {
+            slot_path = corpus.direct_slots[slot].primary_path;
+        } else if ((corpus.valid_slot_backup_mask & slot_bit) != 0u) {
+            slot_path = corpus.direct_slots[slot].backup_path;
+        }
+        if (!slot_path || !slot_path[0]) {
             continue;
         }
         if (count >= 10 ||
-            !corpus.direct_slots[slot].primary_path[0] ||
-            !asset_read_path_alloc(
-                corpus.direct_slots[slot].primary_path, &bytes,
-                &byte_count) || byte_count <= 42u) {
+            !asset_read_path_alloc(slot_path, &bytes, &byte_count) ||
+            byte_count <= 42u) {
             free(bytes);
             continue;
         }

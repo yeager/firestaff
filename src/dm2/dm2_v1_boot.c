@@ -4487,7 +4487,8 @@ static int dm2_v1_boot_discover_dosbox_save_root(
     if (configured && configured[0] &&
         dm2_v1_sksave_corpus_scan(configured, &corpus) &&
         (corpus.has_last_session || corpus.has_last_session_backup ||
-         corpus.valid_slot_mask != 0u)) {
+         corpus.valid_slot_mask != 0u ||
+         corpus.valid_slot_backup_mask != 0u)) {
         snprintf(out_root, out_root_size, "%s", configured);
         return 1;
     }
@@ -4499,7 +4500,8 @@ static int dm2_v1_boot_discover_dosbox_save_root(
     snprintf(candidate, sizeof(candidate), "%s/<downloads>/dm2", home);
     if (!dm2_v1_sksave_corpus_scan(candidate, &corpus) ||
         (!corpus.has_last_session && !corpus.has_last_session_backup &&
-         corpus.valid_slot_mask == 0u)) {
+         corpus.valid_slot_mask == 0u &&
+         corpus.valid_slot_backup_mask == 0u)) {
         return 0;
     }
     snprintf(out_root, out_root_size, "%s", candidate);
