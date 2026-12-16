@@ -1277,6 +1277,20 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
                     view->audioState.csbAmigaRuntimeSoundHash != 0u &&
                     view->audioState.csbAmigaRuntimeSoundSourceVolume == 64,
                 "Amiga C407 Enter starts F0441 and its authenticated F0709 C01 cue");
+    if (c002 && c003 && c004) {
+        int changed = 0;
+        const int gap_left = (int)c002->width - 4;
+        const int gap_right = 232 - (int)c003->width + 4;
+        M11_GameView_Draw(view, framebuffer, 320, 200);
+        /* F0797's C432 viewport replaces C004 before F0438 draws the
+         * moving doors. The first opening exposes this narrow central gap. */
+        for (int y = 33; y < 169; ++y)
+            for (int x = gap_left; x < gap_right; ++x)
+                if (framebuffer[y * 320 + x] != c004->pixels[y * 320 + x])
+                    ++changed;
+        expect_true(changed > 0,
+                    "Amiga opening reveals F0797 viewport instead of C004 placeholder");
+    }
     while (view->csbState.startup_entrance_active && ticks++ < 64) {
         (void)M11_GameView_AdvanceIdleTick(view);
         if (ticks == 1) {

@@ -11214,6 +11214,51 @@ static int m11_csb_present_amiga_entrance_credits(
     return 1;
 }
 
+/* F0797 draws a temporary 5x5 map before F0439/F0438 overlay the doors.
+ * It uses the initial material set, independent of the loaded campaign map. */
+static int m11_csb_amiga_entrance_graphic_provider(
+    void *user_data, int graphic_index, const uint8_t **out_pixels,
+    int *out_width, int *out_height)
+{
+    M11_GameViewState *state = (M11_GameViewState *)user_data;
+    const M11_AssetSlot *asset;
+    unsigned int source;
+    if (!state || !out_pixels || !out_width || !out_height) return 0;
+    if (graphic_index == -1) source = 78u;
+    else if (graphic_index == -2) source = 79u;
+    else if (graphic_index >= 86 && graphic_index <= 107)
+        source = (unsigned int)graphic_index;
+    else return 0;
+    asset = M11_AssetLoader_Load(&state->assetLoader, source);
+    if (!asset || !asset->loaded || !asset->pixels) return 0;
+    *out_pixels = asset->pixels;
+    *out_width = asset->width;
+    *out_height = asset->height;
+    return 1;
+}
+
+static void m11_csb_draw_amiga_entrance_micro_viewport(
+    M11_GameViewState *state, unsigned char *framebuffer, int stride)
+{
+    CSB_V1_ViewportConfig cfg;
+    uint8_t grid[25] = {0};
+    for (int y = 0; y < 5; ++y) grid[y * 5 + 2] = 32;
+    grid[7] = 32;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = framebuffer + (size_t)33 * (size_t)stride;
+    cfg.viewport_stride = stride;
+    cfg.dungeon_grid = grid;
+    cfg.dungeon_width = 5;
+    cfg.dungeon_height = 5;
+    cfg.wall_set_index = 0;
+    cfg.real_graphics_session = 1;
+    cfg.graphic_provider_callback = m11_csb_amiga_entrance_graphic_provider;
+    cfg.graphic_provider_user_data = state;
+    csb_v1_viewport_render_frame(&cfg, CSB_V1_F0797_VIEW_DIRECTION_SOUTH_PC34,
+                                CSB_V1_F0797_VIEW_X_PC34,
+                                CSB_V1_F0797_VIEW_Y_PC34);
+}
+
 /* Native A31/A35 F0441/F0438 entrance composition. DATA.C MEDIA626 gives
  * these releases their own G0020 register 5; C004 supplies the screen and
  * C002/C003 own the closed and moving door strips at C427/C430/C431. */
@@ -11274,6 +11319,10 @@ static int m11_csb_present_amiga_entrance(M11_GameViewState *state,
     memset(framebuffer, 0, (size_t)framebuffer_width * (size_t)framebuffer_height);
     M11_AssetLoader_Blit(screen, framebuffer, framebuffer_width,
                          framebuffer_height, 0, 0, -1);
+    /* F0439 copies C004, then C432's F0797 viewport, then the native
+     * C430/C431 strips. The opening doorway must reveal the micro-dungeon. */
+    m11_csb_draw_amiga_entrance_micro_viewport(state, framebuffer,
+                                              framebuffer_width);
     if (!state->csbState.startup_entrance_opening_active) {
         M11_AssetLoader_BlitRegion(left, 0, 0, left->width, left->height, framebuffer,
                                    framebuffer_width, framebuffer_height,
