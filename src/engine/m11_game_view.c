@@ -27279,9 +27279,20 @@ static int m11_csb_consume_source_rune_cost(
         cost = source_cost.manaCost;
     }
     if (cost < 0 || champion->mana.current < cost) {
+        if (state->debugMovementTraceEnabled)
+            fprintf(stderr, "firestaff: csb rune caster=%d row=%d symbol=%d "
+                    "cost=%d mana=%u result=insufficient\n",
+                    caster, symbol_step, symbol_index, cost,
+                    (unsigned)champion->mana.current);
         m11_set_status(state, "RUNE", "NOT ENOUGH MANA");
         return 0;
     }
+    if (state->debugMovementTraceEnabled)
+        fprintf(stderr, "firestaff: csb rune caster=%d row=%d symbol=%d "
+                "cost=%d mana=%u->%u result=accepted\n",
+                caster, symbol_step, symbol_index, cost,
+                (unsigned)champion->mana.current,
+                (unsigned)(champion->mana.current - cost));
     champion->mana.current = (int16_t)(champion->mana.current - cost);
     if (profile->runtime.party_state_valid &&
         caster < profile->runtime.party_state.ChampionCount) {
@@ -27360,12 +27371,25 @@ int M11_GameView_EnterRune(M11_GameViewState* state, int symbolIndex) {
     }
     DM1_V1_SpellPanelStatePc34 panel =
         m11_dm1_spell_panel_state_pc34(state);
-    DM1_V1_SpellPanelReceiptPc34 receipt =
-        dm1_v1_spell_panel_enter_rune_pc34(&panel, symbolIndex);
+    DM1_V1_SpellPanelReceiptPc34 receipt;
+    int csb_wrap = m11_source_is_csb(state) &&
+                   panel.rune_count == DM1_V1_SPELL_RUNE_SEQUENCE_MAX_PC34;
+    /* F0399 wraps SymbolStep to zero after the fourth rune. The next
+     * accepted rune replaces the sequence, even without an explicit recant. */
+    if (csb_wrap) {
+        panel.rune_count = 0;
+        panel.rune_row = 0;
+    }
+    receipt = dm1_v1_spell_panel_enter_rune_pc34(&panel, symbolIndex);
     if (!receipt.accepted) return 0;
     if (m11_source_is_csb(state) &&
         !m11_csb_consume_source_rune_cost(state, panel.rune_row, symbolIndex)) {
         return 0;
+    }
+    if (m11_source_is_csb(state)) {
+        if (csb_wrap) memset(&state->spellBuffer, 0, sizeof(state->spellBuffer));
+        if (receipt.rune_count == DM1_V1_SPELL_RUNE_SEQUENCE_MAX_PC34)
+            receipt.rune_row = 0;
     }
     m11_apply_dm1_spell_panel_receipt(state, &receipt);
 
@@ -27806,9 +27830,9 @@ static int m11_apply_dm1_spell_failure_feedback_f0412(
  * needs its source-owned effect, XP, RNG and timeline consumers, but the
  * meaningless-spell path is self-contained: F0408 clears Symbols after the
  * F0410 result while retaining the selected caster and spell panel. */
-static int m11_csb_fmtowns_spell_table_contains(
+static int m11_csb_fmtowns_spell_table_lookup(
     const M11_GameViewState *state,
-    uint32_t symbols)
+    uint32_t symbols, CSB_V1_MagicSpellPc34 *out)
 {
     const CSB_V1_FmtownsGameHandoffReceipt *handoff;
     unsigned int index;
@@ -27822,10 +27846,15 @@ static int m11_csb_fmtowns_spell_table_contains(
         const uint32_t source_symbols = handoff->spells[index].symbols;
         /* MENU.C F0409: a zero high byte means that the definition has no
          * power symbol, so only the three spell-symbol bytes are compared. */
-        if ((source_symbols & 0xff000000u) != 0u) {
-            if (source_symbols == symbols) return 1;
-        } else if ((source_symbols & 0x00ffffffu) ==
-                   (symbols & 0x00ffffffu)) {
+        if (((source_symbols & 0xff000000u) != 0u && source_symbols == symbols) ||
+            ((source_symbols & 0xff000000u) == 0u &&
+             (source_symbols & 0x00ffffffu) == (symbols & 0x00ffffffu))) {
+            if (out) {
+                out->spell_id = source_symbols;
+                out->skill_required = handoff->spells[index].base_required_skill_level;
+                out->skill_kind = handoff->spells[index].skill_index;
+                out->descriptor = handoff->spells[index].attributes;
+            }
             return 1;
         }
     }
@@ -27868,55 +27897,48 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
         return m11_cast_nexus_light_spell(state);
     }
     if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
-        /* CSB shares C100/C101..C109 spell-panel geometry with DM1, but not
-         * DM1's spell table or effect executor. Original CSB needs its
-         * edition's MENU.C F0408/F0412 transaction; optional CSBWin DSA
-         * filters are a separate extension, not a prerequisite for retail
-         * Atari/Amiga/FM Towns casts. Keep the rune line intact until its owner can
-         * consume it; falling through here would debit a CSB champion and
-         * mutate the world through DM1's F0750--F0754 route. */
-        int csb_spell_known = -1;
-
-        /* MENU.C F0409:1685-1690 returns NULL without consulting G0487 when
-         * Symbols[1] is empty, so a lone power rune is always meaningless.
-         * F0408:1655-1659 then clears it while retaining the panel/caster. */
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        CSB_V1_MagicSpellPc34 source_spell;
+        CSB_V1_TorchCastReceiptPc34 receipt;
+        int known = -1;
+        int caster = m11_dm1_spell_caster_index(state);
+        uint8_t runes[4] = {0, 0, 0, 0};
+        memset(&source_spell, 0, sizeof(source_spell));
+        memset(&receipt, 0, sizeof(receipt));
+        for (int i = 0; i < state->spellBuffer.runeCount && i < 4; ++i)
+            runes[i] = (uint8_t)state->spellBuffer.runes[i];
         if (state->spellBuffer.runeCount == 1) {
-            csb_spell_known = 0;
+            known = 0; /* F0409 rejects a lone power symbol. */
+        } else if (profile && profile->atari_magic_spell_table.valid) {
+            const CSB_V1_MagicSpellPc34 *found =
+                csb_v1_magic_spell_lookup_pc34(&profile->atari_magic_spell_table, runes);
+            known = found != NULL;
+            if (found) source_spell = *found;
+        } else if (F0750_MAGIC_EncodeRuneSequence_Compat(&state->spellBuffer, &packed)) {
+            known = m11_csb_fmtowns_spell_table_lookup(state, packed, &source_spell);
         }
-
-        /* S20/S21 load C560 into G0487 at startup (STARTUP2.C F0750).
-         * Use that edition's decoded table for F0409, just as F31 uses
-         * its executable table below. An absent table is not a miss. */
-        if (csb_spell_known != 0 && state->csbBootProfile) {
-            const CSB_V1_BootProfile *profile =
-                (const CSB_V1_BootProfile *)state->csbBootProfile;
-            if (profile->atari_magic_spell_table.valid) {
-                uint8_t runes[4] = {0, 0, 0, 0};
-                int i;
-                for (i = 0; i < state->spellBuffer.runeCount && i < 4; ++i)
-                    runes[i] = (uint8_t)state->spellBuffer.runes[i];
-                csb_spell_known = csb_v1_magic_spell_lookup_pc34(
-                    &profile->atari_magic_spell_table, runes) != NULL;
-            }
-        }
-
-        /* The F31 table is retained from the exact CHTWE/CHTWJ executable.
-         * It lets Firestaff complete only the non-mutating F0409/F0408
-         * failure path.  Do not promote a known spell to DM1's executor. */
-        if (csb_spell_known < 0 &&
-            F0750_MAGIC_EncodeRuneSequence_Compat(&state->spellBuffer,
-                                                   &packed)) {
-            csb_spell_known = m11_csb_fmtowns_spell_table_contains(state, packed);
-        } else if (csb_spell_known < 0 &&
-                   state->csbFmtownsGameHandoffReceipt.valid &&
-                   state->csbFmtownsGameHandoffReceipt.spell_table_verified) {
-            csb_spell_known = 0;
-        }
-        if (csb_spell_known == 0) {
+        if (known == 0) {
             M11_GameView_ClearSpell(state);
             m11_set_status(state, "CAST", "CSB MEANINGLESS SPELL");
-            m11_set_inspect_readout(state, "CSB SPELL FAILED",
-                                    "SOURCE G0487: MEANINGLESS SPELL");
+            m11_set_inspect_readout(state, "CSB SPELL FAILED", "SOURCE G0487: MEANINGLESS SPELL");
+            return 1;
+        }
+        /* Only the authenticated Torch record is currently admitted. F0412
+         * consumes the native, already-paid symbols and owns XP and C70/C11. */
+        if (known == 1 && profile &&
+            csb_v1_runtime_cast_torch_pc34(&profile->runtime, caster,
+                source_spell.spell_id, source_spell.skill_required,
+                source_spell.skill_kind, source_spell.descriptor, &receipt)) {
+            if (state->debugMovementTraceEnabled)
+                fprintf(stderr, "firestaff: csb cast caster=%d spell=%08x "
+                        "result=%d xp=%d light=%d light_ticks=%d action_ticks=%d\n",
+                        caster, (unsigned)source_spell.spell_id, receipt.result,
+                        receipt.experience, receipt.light_power,
+                        receipt.light_ticks, receipt.disabled_ticks);
+            m11_sync_csb_state_from_boot_profile(state, profile);
+            (void)m11_csb_spell_sync_runtime_to_legacy(state);
+            m11_set_status(state, "CAST", receipt.result == 1
+                ? "CSB TORCH CAST" : "CSB SPELL NEEDS PRACTICE");
             return 1;
         }
         m11_set_status(state, "CAST", "CSB CAST OWNER UNAVAILABLE");

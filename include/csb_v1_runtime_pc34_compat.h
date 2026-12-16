@@ -2918,6 +2918,23 @@ int csb_v1_runtime_schedule_enable_action_pc34(
 int csb_v1_runtime_mark_enable_action_slot_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index, int slot_ordinal);
 
+/* Bounded F0412 Torch transaction. The caller must pass the selected
+ * edition's authenticated G0487 record. Runes and paid mana belong to the
+ * native champion. Returns 1 for a handled success or practice failure,
+ * 0 for an unsupported or uncommittable transaction without mutation. */
+typedef struct {
+    int result; /* 1 success, 2 needs practice */
+    int skill_index;
+    int experience;
+    int light_power;
+    int light_ticks;
+    int disabled_ticks;
+} CSB_V1_TorchCastReceiptPc34;
+int csb_v1_runtime_cast_torch_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out);
+
 /* Record the currently selected F0407 champion action in the CSB runtime party
  * snapshot.  This is the M11 action-row bridge for actions whose exact combat
  * effects are still bounded elsewhere; it avoids dispatching CSB actions

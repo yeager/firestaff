@@ -1025,6 +1025,89 @@ static void test_csb_party_scents_decay_on_source_tick_boundaries(void)
           "F0331 removes expired leading scents and rechecks shifted entries");
 }
 
+/* MENU.C F0412 Torch uses native paid symbols and F0304, then F0330.
+ * Exercise both source byte orders and the F0257 decay without sleeping
+ * through the full light duration. */
+static void test_csb_f0412_torch(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_FMTOWNS_EN};
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_Champion *c;
+        CSB_V1_TorchCastReceiptPc34 receipt;
+        int event_index, light_index = -1;
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = variants[v];
+        p.party_state_valid = 1;
+        p.champion_count = p.party_state.ChampionCount = 1;
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_random_seed = 0;
+        c = &p.party_state.Champions[0];
+        c->CurrentHealth = c->MaximumHealth = 100;
+        c->SkillExperienceValid = 1;
+        c->SkillExperience[16] = 4000; /* F0303 level four */
+        c->EnableActionEventIndex = -1;
+        c->ActionIndex = CSB_V1_ACTION_NONE;
+        c->Incantation[0] = 0x60; c->Incantation[1] = 0x69;
+        c->SymbolStep = 2;
+        for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+        c->CurrentMana = 17; /* F0399 has already charged the runes */
+        CHECK(csb_v1_runtime_cast_torch_pc34(&p, 0, 0x00690000u, 1, 16, 0x3c53, &receipt) &&
+              receipt.result == 1 && receipt.experience == 36 &&
+              receipt.light_power == 2 && receipt.light_ticks == 2640 &&
+              receipt.disabled_ticks == 15 && c->CurrentMana == 17 &&
+              c->Incantation[0] == 0 && c->SymbolStep == 0 &&
+              c->SkillExperience[16] == 4036 && c->SkillExperience[3] == 36 &&
+              p.party_state.MagicalLightAmount == 12,
+              "F0412 Torch uses paid runes, native XP and G0039 light");
+        event_index = c->EnableActionEventIndex;
+        CHECK(event_index >= 0 &&
+              p.timeline_queue.events[event_index].type == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+              DM1_MAP_TIME_TIME(p.timeline_queue.events[event_index].map_time) == 15u &&
+              (c->Attributes & 8u), "F0412 Torch schedules C11 at fifteen ticks");
+        for (int i = 0; i < p.timeline_queue.maxEvents; ++i)
+            if (p.timeline_queue.events[i].type == DM1_EVENT_LIGHT) light_index = i;
+        CHECK(light_index >= 0 &&
+              DM1_MAP_TIME_TIME(p.timeline_queue.events[light_index].map_time) == 2640u,
+              "F0404 schedules C70 at source light duration");
+        for (int i = 0; i < 16; ++i) csb_v1_runtime_tick_v1(&p);
+        CHECK(c->EnableActionEventIndex == -1 && !(c->Attributes & 8u) &&
+              p.party_state.MagicalLightAmount == 12, "F0253 releases Torch action before light expires");
+        p.game_time = 2640;
+        CHECK(csb_v1_runtime_tick_v1(&p) && p.party_state.MagicalLightAmount == 5,
+              "F0257 removes the first Torch light difference");
+        p.game_time = 2644;
+        CHECK(csb_v1_runtime_tick_v1(&p) && p.party_state.MagicalLightAmount == 0,
+              "F0257 removes the final Torch light difference");
+        csb_v1_runtime_cleanup(&p);
+    }
+    {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_Champion *c;
+        CSB_V1_TorchCastReceiptPc34 receipt;
+        csb_v1_runtime_init(&p, NULL);
+        p.party_state_valid = 1;
+        p.champion_count = p.party_state.ChampionCount = 1;
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_random_seed = 0;
+        c = &p.party_state.Champions[0];
+        c->CurrentHealth = c->MaximumHealth = 100;
+        c->SkillExperienceValid = 1;
+        c->EnableActionEventIndex = -1;
+        c->ActionIndex = CSB_V1_ACTION_NONE;
+        c->Incantation[0] = 0x60; c->Incantation[1] = 0x69;
+        c->SymbolStep = 2;
+        for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+        CHECK(csb_v1_runtime_cast_torch_pc34(&p, 0, 0x00690000u, 1, 16, 0x3c53, &receipt) &&
+              receipt.result == 2 && receipt.experience == 18 &&
+              c->SkillExperience[16] == 18 && c->Incantation[0] == 0 &&
+              c->SymbolStep == 0 && c->EnableActionEventIndex == -1 &&
+              p.party_state.MagicalLightAmount == 0 && p.timeline_queue.eventCount == 0,
+              "F0412 practice failure awards reduced XP and clears symbols without C70/C11");
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
 static void test_csb_c70_light_decay(void)
 {
     static const int variants[] = {
@@ -12127,6 +12210,7 @@ int main(void)
     test_csb_party_scents_decay_on_source_tick_boundaries();
     test_csb_f0331_temporary_experience_cadence();
     test_csb_f0331_needs_and_statistics();
+    test_csb_f0412_torch();
     test_csb_c70_light_decay();
     test_timeline_events_fire_before_game_time_increment();
     test_timeline_square_events_mutate_real_format_map_bytes();

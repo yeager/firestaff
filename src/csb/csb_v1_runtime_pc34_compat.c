@@ -20500,6 +20500,103 @@ int csb_v1_runtime_mark_enable_action_slot_pc34(
     return 1;
 }
 
+/* ReDMCSB MENU.C F0408/F0412 and F0404, CHAMPION.C F0303/F0304/F0330.
+ * A successful Torch creates C70 before the XP award and C11. F0408
+ * clears the first symbol after success or practice failure. Work on a
+ * staged profile so queue/XP admission failures leave the live state alone.
+ * The caller authenticates the edition-specific G0487 entry. */
+int csb_v1_runtime_cast_torch_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out)
+{
+    CSB_V1_RuntimeProfile *staged;
+    CSB_V1_Champion *champion;
+    CSB_V1_TorchCastReceiptPc34 receipt;
+    struct DM1_Event_V1 event;
+    static const int light_amount[16] =
+        {0, 5, 12, 24, 33, 40, 46, 51, 59, 68, 76, 82, 89, 94, 97, 100};
+    int ordinal, required, level, experience, missing, wisdom, power, ticks;
+    unsigned word;
+    if (out) memset(out, 0, sizeof(*out));
+    if (!profile || !out || !profile->party_state_valid ||
+        !profile->csbwin_random_seed_valid ||
+        champion_index < 0 || champion_index >= CSB_V1_MAX_CHAMPIONS ||
+        champion_index >= profile->party_state.ChampionCount ||
+        spell_id != UINT32_C(0x00690000) || base_skill != 1 ||
+        skill_index != 16 || attributes != 0x3c53u) return 0;
+    champion = &profile->party_state.Champions[champion_index];
+    if (champion->CurrentHealth <= 0 || !champion->SkillExperienceValid ||
+        champion->Incantation[0] < 0x60 || champion->Incantation[0] > 0x65 ||
+        champion->Incantation[1] != 0x69 ||
+        champion->Incantation[2] || champion->Incantation[3]) return 0;
+    level = csb_v1_runtime_get_champion_skill_level(profile, champion_index, skill_index);
+    if (level < 0 || !(staged = (CSB_V1_RuntimeProfile *)malloc(sizeof(*staged)))) return 0;
+    *staged = *profile;
+    champion = &staged->party_state.Champions[champion_index];
+    memset(&receipt, 0, sizeof(receipt));
+    receipt.skill_index = skill_index;
+    ordinal = champion->Incantation[0] - 0x5f;
+    required = base_skill + ordinal;
+    experience = (csb_v1_runtime_main_random16(staged) & 7) +
+        (required << 4) + ((ordinal - 1) * base_skill << 3) + required * required;
+    missing = required - level;
+    wisdom = champion->Statistics[CSB_V1_STAT_WIS][CSB_V1_STAT_CUR] + 15;
+    if (wisdom > 115) wisdom = 115;
+    while (missing > 0) {
+        if ((csb_v1_runtime_main_random16(staged) & 127) > wisdom) {
+            experience >>= required - level;
+            if (csb_v1_runtime_add_skill_experience_pc34(
+                    staged, champion_index, skill_index, experience) < 0) goto fail;
+            receipt.result = 2;
+            receipt.experience = experience;
+            goto finish;
+        }
+        --missing;
+    }
+    power = (level >> 2) + 1;
+    ticks = 2000 + ((((ordinal + 1) << 2) - 3) << 7);
+    if (power < 1 || power > 15 || staged->current_level < 0 ||
+        staged->current_level > 255 || staged->game_time > 0xffffffu ||
+        (uint32_t)ticks > 0xffffffu - staged->game_time) goto fail;
+    /* MagicalLightAmount belongs to the party, not the champion. */
+    word = (unsigned)(staged->party_state.MagicalLightAmount + light_amount[power]) & 0xffffu;
+    staged->party_state.MagicalLightAmount = (int16_t)(word >= 32768u
+        ? (int)word - 65536 : (int)word);
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_LIGHT;
+    event.map_time = DM1_MAP_TIME_MAKE(staged->current_level, staged->game_time + (uint32_t)ticks);
+    word = (unsigned)(-power) & 0xffffu;
+    if (csb_v1_runtime_native_words_are_big_endian(staged->variant_id)) {
+        event.b_mapX = (uint8_t)(word >> 8);
+        event.b_mapY = (uint8_t)word;
+    } else {
+        event.b_mapX = (uint8_t)word;
+        event.b_mapY = (uint8_t)(word >> 8);
+    }
+    if (csb_v1_runtime_add_timeline_event(staged, &event) < 0 ||
+        csb_v1_runtime_add_skill_experience_pc34(
+            staged, champion_index, skill_index, experience) < 0 ||
+        !csb_v1_runtime_schedule_enable_action_pc34(staged, champion_index, 15)) goto fail;
+    receipt.result = 1;
+    receipt.experience = experience;
+    receipt.light_power = power;
+    receipt.light_ticks = ticks;
+    receipt.disabled_ticks = 15;
+finish:
+    champion->Incantation[0] = 0;
+    champion->SymbolStep = 0;
+    profile->party_state = staged->party_state;
+    profile->timeline_queue = staged->timeline_queue;
+    profile->csbwin_random_seed = staged->csbwin_random_seed;
+    *out = receipt;
+    free(staged);
+    return 1;
+fail:
+    free(staged);
+    return 0;
+}
+
 int csb_v1_runtime_record_champion_action(
     CSB_V1_RuntimeProfile *profile,
     int champion_index,

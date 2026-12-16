@@ -4138,8 +4138,60 @@ int main(void)
                           "F31 F0409 accepts source Zokathra symbols but blocks unimplemented F0412 mutation");
                 }
             }
-            /* This proves presentation only, not a successful spell cast.
-             * The independent CSB cast-owner gap remains explicitly open. */
+            /* F0409 uses the original F31 executable's G0487 record.
+             * Enter the two paid runes through the public F0399 path, then
+             * check the native F0412/F0404/F0330 transaction. */
+            {
+                CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+                int caster = view.dm1SpellCasting.magicCasterIndex;
+                int found = 0;
+                for (unsigned i = 0; i < CSB_V1_FMTOWNS_GAME_SPELL_COUNT; ++i) {
+                    const CSB_V1_FmtownsGameSpell *spell =
+                        &view.csbFmtownsGameHandoffReceipt.spells[i];
+                    if (spell->symbols == 0x00690000u &&
+                        spell->base_required_skill_level == 1 &&
+                        spell->skill_index == 16 && spell->attributes == 0x3c53u) found = 1;
+                }
+                CHECK(found && view.csbFmtownsGameHandoffReceipt.spell_table_verified,
+                      "F31 original G0487 authenticates the Torch record");
+                CHECK(profile && caster >= 0 &&
+                          caster < profile->runtime.party_state.ChampionCount &&
+                          M11_GameView_ClearSpell(&view) &&
+                          M11_GameView_EnterRune(&view, 0) &&
+                          M11_GameView_EnterRune(&view, 3),
+                      "F31 F0399 pays and enters the original Torch symbols");
+                if (found && profile && caster >= 0 &&
+                    caster < profile->runtime.party_state.ChampionCount &&
+                    view.spellBuffer.runeCount == 2) {
+                    CSB_V1_RuntimeProfile *runtime = &profile->runtime;
+                    CSB_V1_Champion *champion = &runtime->party_state.Champions[caster];
+                    int mana = champion->CurrentMana;
+                    int light = runtime->party_state.MagicalLightAmount;
+                    uint32_t xp = champion->SkillExperience[16];
+                    uint32_t now = runtime->game_time;
+                    int event_index;
+                    /* The next F0027 practice roll is 15, which succeeds at
+                     * any valid Wisdom. This seeds the native RNG only. */
+                    runtime->csbwin_random_seed = 3;
+                    CHECK(M11_GameView_CastSpell(&view) == 1 &&
+                              view.spellBuffer.runeCount == 0 && view.spellPanelOpen &&
+                              champion->Incantation[0] == 0 && champion->SymbolStep == 0 &&
+                              champion->CurrentMana == mana &&
+                              champion->SkillExperience[16] > xp &&
+                              runtime->party_state.MagicalLightAmount > light,
+                          "F31 F0412 Torch applies native light and XP without a second mana debit");
+                    event_index = champion->EnableActionEventIndex;
+                    CHECK(event_index >= 0 &&
+                              runtime->timeline_queue.events[event_index].type ==
+                                  DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+                              DM1_MAP_TIME_TIME(runtime->timeline_queue.events[event_index].map_time) == now + 15u,
+                          "F31 F0412 Torch schedules native C11");
+                    for (int tick = 0; tick < 16; ++tick) (void)M11_GameView_AdvanceIdleTick(&view);
+                    CHECK(champion->EnableActionEventIndex == -1 &&
+                              !(champion->Attributes & 8u),
+                          "F31 F0253 releases the Torch action gate");
+                }
+            }
         }
         /* F31 G0447 keeps C012 (status selection) separate from C007
          * (inventory): a named status rectangle must never inherit the
