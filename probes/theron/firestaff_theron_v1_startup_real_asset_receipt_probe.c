@@ -1024,26 +1024,14 @@ static void check_real_asset_path(void) {
                                    "real receipt line names semantic role");
                 check_str_contains(line, "semantic_name=",
                                    "real receipt line names semantic status");
-                if (strcmp(c->expected_md5, THERON_TRACK02_MD5_US_ISO) == 0 &&
-                    r.descriptor_offset == 0x5b2406u) {
-                    check_str_contains(line, "bitmap_real_routes=0",
-                                       "retail ISO line keeps bitmap completion closed");
-                    check_str_contains(line, "bitmap_real_mask=0x3",
-                                       "retail ISO line names observed bitmap routes");
-                    check_str_contains(line, "bitmap_fallback_mask=0xc",
-                                       "retail ISO line names missing bitmap routes");
-                    check_str_contains(line, "bitmap_fallback=1",
-                                       "retail ISO line keeps bitmap fallback enabled");
-                } else {
-                    check_str_contains(line, "bitmap_real_routes=1",
-                                       "real receipt line names real bitmap route completion");
-                    check_str_contains(line, "bitmap_real_mask=0xf",
-                                       "real receipt line names complete bitmap route mask");
-                    check_str_contains(line, "bitmap_fallback_mask=0x0",
-                                       "real receipt line clears bitmap fallback mask");
-                    check_str_contains(line, "bitmap_fallback=0",
-                                       "real receipt line suppresses bitmap fallback");
-                }
+                check_str_contains(line, "bitmap_real_routes=1",
+                                   "real receipt line names real bitmap route completion");
+                check_str_contains(line, "bitmap_real_mask=0xf",
+                                   "real receipt line names complete bitmap route mask");
+                check_str_contains(line, "bitmap_fallback_mask=0x0",
+                                   "real receipt line clears bitmap fallback mask");
+                check_str_contains(line, "bitmap_fallback=0",
+                                   "real receipt line suppresses bitmap fallback");
                 check_str_contains(line, "bitmap_atlas_routes=4",
                                    "real receipt line names bitmap atlas route count");
             }
