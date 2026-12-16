@@ -1237,8 +1237,10 @@ int theron_v1_startup_layout_build(
 #endif
         elements[count].kind = THERON_STARTUP_LAYOUT_ELEMENT_MIRROR;
         elements[count].phase = state->phase;
-        elements[count].cursor =
-            (mirror_available && state->soul_cursor == i) ? 1 : 0;
+        /* Preserve the cursor's mirror identity even if its roster record
+         * is unavailable. Dropping it makes the view-model consumer fall
+         * back to a different mirror. Activation still requires enabled. */
+        elements[count].cursor = (state->soul_cursor == i) ? 1 : 0;
         elements[count].enabled = mirror_available ? 1 : 0;
         elements[count].selected = selected_mirror ? 1 : 0;
         elements[count].mirror_index = i;

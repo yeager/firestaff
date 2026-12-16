@@ -12696,3 +12696,11 @@ native rendering, or Theron parity. The private evidence bundle is at
   [run 14 report](docs/source-lock/theron-disassembly/theron-jp-d365-follow-cold-run14-20261203.md),
   [run 13 report](docs/source-lock/theron-disassembly/theron-jp-d365-follow-cold-run13-20261203.md),
   and [tool contract](docs/source-lock/theron-disassembly/theron-jp-d365-follow-trace-tool-20261203.md).
+
+## 2026-12-16 — preserve the Soul Room cursor identity
+
+An unavailable mirror now retains its cursor identity in the startup view.
+Accept cannot activate a different mirror through a fallback. Navigation still
+skips unavailable records. Regression coverage includes a sparse roster and
+navigation from an unavailable entry. The isolated TRV2 run passed 335 tests
+with authentic US media available.
