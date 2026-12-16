@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `Theron`: Accept the title with the desktop left mouse button anywhere on the display.
+
 - `DM2 PC`: Use the displayed scout-map marker state for vertical destination clicks.
 
 - `DM2 PC`: Follow the scout minion’s position when centering the magic map.

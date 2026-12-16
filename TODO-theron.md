@@ -1,6 +1,6 @@
 ## 2026-12-16 — bind live scene dispatch and text resources
 
-The bounded dispatcher exposes its source call boundaries. The text record
+The bounded dispatcher and scene tail expose their source call boundaries. The text record
 and copy helpers cover the observed type-2 path. Establish which live
 records select each resource and connect the remaining drawing routines.
 The original frame 4300 writer is a generic tile operation. Its caller and

@@ -48997,6 +48997,13 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         if (state->theronState.startup_phase != THERON_STARTUP_PHASE_IN_DUNGEON ||
             !state->theronState.level_loaded) {
             if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
+                /* The retail manual assigns Button I to title selection.
+                 * The desktop left button represents that controller button
+                 * here, so the title needs no pointer hit target. Stage and
+                 * Soul Room selections retain their position-based routes. */
+                if (state->theronState.startup_phase == THERON_STARTUP_PHASE_TITLE) {
+                    return M11_GameView_HandleInput(state, M12_MENU_INPUT_ACCEPT);
+                }
                 return m11_theron_handle_startup_pointer(state, x, y);
             }
             if ((buttonMask & DM1_V1_MOUSE_MASK_RIGHT_PC34) != 0) {

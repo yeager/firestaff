@@ -1,3 +1,14 @@
+## 2026-12-16 — model the scene tail and title button
+
+The bounded scene tail now follows the $DA5B branch and the return
+from $5D97 through the next call or clear-rectangle preparation.
+The source window and branch tests passed on TRV2. Live state ownership
+remains open. See [scene tail](docs/THERON_V1_SCENE_TAIL.md).
+
+Desktop left clicks on the Theron title now use the existing Button I
+acceptance route across the display. Stage and Soul Room pointer targets
+remain unchanged. The authentic JP title regression passed on TRV2.
+
 ## 2026-12-16 — verify the text-to-bounds projection
 
 An integration test reads the authentic JP packed record, resolves its text,
