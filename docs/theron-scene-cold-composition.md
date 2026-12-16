@@ -18,3 +18,9 @@ whose `.before.ram` file matches the recorded identity. Set
 `FIRESTAFF_THERON_TRACK02_JP_RAW` or
 `FIRESTAFF_THERON_TRACK02_JP_ISO` to the authentic media. Missing inputs
 skip the test. No capture or game media is distributed.
+
+The JP presentation bridge can bind a successful cold draw to the production
+render adapter and publish at a caller-supplied stable display boundary. It
+checks the world pose before publication and consumes the draw on publication.
+The caller still owns timing, IRQ delivery and display stability. This bridge
+is not yet scheduled by M11.

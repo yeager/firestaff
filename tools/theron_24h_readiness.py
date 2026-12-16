@@ -49,12 +49,14 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_a000_return_trace",
     "theron_v1_scene_palette_post_trace",
     "theron_v1_scene_cold_composition_jp",
+    "theron_v1_boot_scene_present_jp",
     "theron_v1_scene_direction_coordinates",
     "theron_v1_scene_direction_dispatch",
     "theron_v1_scene_direction_check",
     "theron_v1_scene_direction_special",
     "theron_v1_scene_direction_special_compose",
     "theron_v1_scene_direction_special_wrappers",
+    "theron_v1_scene_input_dispatch",
     "theron_v1_scene_palette_publication",
     "theron_v1_scene_palette_publication_trace",
     "theron_v1_host_scan_frame",
@@ -80,7 +82,7 @@ CTEST_REQUIRED_TESTS = (
     "theron_v1_shop_price_table",
     "theron_v1_world_serialize_purchase_state",
     "theron_v1_direct_launch",
-    "theron_v1_m11_direct_launch",
+    "m11_direct_launch_prepare_all_games",
     "theron_v1_launcher_scan_reuse",
     "theron_v1_track02_bank",
     "theron_v2_phase_gate_pc34",
@@ -98,7 +100,7 @@ CTEST_REQUIRED_TESTS = (
 
 V1_TESTS = frozenset(
     name for name in CTEST_REQUIRED_TESTS
-    if name == "tier1_strict_boot_probe" or name.startswith("theron_v1_")
+    if name in {"tier1_strict_boot_probe", "m11_direct_launch_prepare_all_games"} or name.startswith("theron_v1_")
 )
 V2_TESTS = frozenset(name for name in CTEST_REQUIRED_TESTS if name.startswith("theron_v2_") or name.startswith("theron_v22_"))
 

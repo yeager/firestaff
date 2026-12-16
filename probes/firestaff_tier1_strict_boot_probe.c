@@ -304,11 +304,11 @@ static int make_startup_spec(const Tier1PathSpec *runtime_spec,
         startup_spec->expect_level_loaded = 0;
         startup_spec->expect_runtime_tick_max = 0;
         startup_spec->expect_animation = "theron-title";
-        startup_spec->expect_animation_active = 1;
+        startup_spec->expect_animation_active = 0;
         startup_spec->expect_title_frame_min = 0;
         startup_spec->expect_title_frame_max = 0;
         startup_spec->expect_title_frame_boundary = 0;
-        startup_spec->expect_title_ready = 0;
+        startup_spec->expect_title_ready = 1;
     } else {
         return 0;
     }

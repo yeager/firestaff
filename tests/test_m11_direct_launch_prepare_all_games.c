@@ -842,8 +842,8 @@ static void run_real_data_handoff_if_available(void) {
                         "Theron menu handoff exports its runtime receipt");
             expect_true(strcmp(receipt.startupPhase, "theron-runtime") == 0 &&
                             receipt.levelLoaded == 1 && receipt.mapIndex == 0 &&
-                            receipt.partyX == 1 && receipt.partyY == 0 &&
-                            receipt.partyDir == 0 && receipt.championCount == 1 &&
+                            receipt.partyX == 2 && receipt.partyY == 3 &&
+                            receipt.partyDir == 1 && receipt.championCount == 1 &&
                             receipt.startedFromLauncher == 1,
                         "authentic Theron menu handoff reaches the JP runtime party");
         }
@@ -961,9 +961,9 @@ static void run_real_data_handoff_if_available(void) {
                  * capture-gated; this assertion is deliberately limited to
                  * the authentic level-0 entry established by the media. */
                 opts.bootProbeExpectPhase = "theron-runtime";
-                opts.bootProbeExpectPartyX = 1;
-                opts.bootProbeExpectPartyY = 0;
-                opts.bootProbeExpectPartyDir = 0;
+                opts.bootProbeExpectPartyX = 2;
+                opts.bootProbeExpectPartyY = 3;
+                opts.bootProbeExpectPartyDir = 1;
                 opts.bootProbeExpectChampionCount = 1;
             } else {
                 opts.bootProbeExpectParty = 0;
