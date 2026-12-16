@@ -11,6 +11,7 @@ int main(int argc, char **argv)
     TheronV1SceneAssets assets, before;
     TheronV1SceneInitialSource initial;
     TheronV1SceneStageBandsSource bands;
+    TheronV1SceneTileDispatchSource dispatch;
     TheronV1SceneSurfaces surfaces;
     assert(argc == 3);
     FILE *f = fopen(argv[1], "rb");
@@ -23,6 +24,7 @@ int main(int argc, char **argv)
     assert(theron_v1_scene_initial_read(raw, (size_t)length, argv[2], &initial));
     assert(theron_v1_scene_read_surfaces(raw, (size_t)length, argv[2], &surfaces));
     assert(theron_v1_scene_stage_bands_read(raw, (size_t)length, argv[2], &bands));
+    assert(theron_v1_scene_tile_dispatch_read(raw, (size_t)length, argv[2], &dispatch));
     assert(theron_v1_scene_assets_read(raw, (size_t)length, argv[2], &assets));
     assert(assets.ready && !strcmp(assets.track02_md5, argv[2]));
     before = assets;
@@ -34,6 +36,7 @@ int main(int argc, char **argv)
     free(raw);
     assert(!memcmp(&assets.initial, &initial, sizeof initial));
     assert(!memcmp(&assets.stage_bands, &bands, sizeof bands));
+    assert(!memcmp(&assets.tile_dispatch, &dispatch, sizeof dispatch));
     assert(!memcmp(&assets.surfaces, &surfaces, sizeof surfaces));
     puts("PASS: verified scene assets survive source buffer release");
     return 0;

@@ -12719,3 +12719,11 @@ The boot profile retains bounded copies of the initial canvas commands and
 surface table before releasing the raw Track 02 buffer. The reader verifies
 the entire JP/US BIN identity. Scene selection and live display state remain
 open. See [Scene source assets](docs/THERON_V1_SCENE_ASSETS.md).
+
+## 2026-12-16 — indexed scene tile dispatch
+
+The source reader retains the regional $5C8C pointer columns and resolves
+the bounded ordinary path through the far-call mapping. Tests compare all
+entries against the original JP and US BINs. The special $40 path and
+live selector production remain separate. See
+[Scene tile dispatch](docs/THERON_V1_SCENE_TILE_DISPATCH.md).

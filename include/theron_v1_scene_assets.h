@@ -3,6 +3,7 @@
 
 #include "theron_v1_scene_initial.h"
 #include "theron_v1_scene_stage_bands.h"
+#include "theron_v1_scene_tile_dispatch.h"
 #include "theron_v1_scene_surfaces_source.h"
 
 /* Owned copies of the source commands and surface table. These values
@@ -13,6 +14,7 @@ typedef struct {
     char track02_md5[33];
     TheronV1SceneInitialSource initial;
     TheronV1SceneStageBandsSource stage_bands;
+    TheronV1SceneTileDispatchSource tile_dispatch;
     TheronV1SceneSurfaces surfaces;
 } TheronV1SceneAssets;
 
