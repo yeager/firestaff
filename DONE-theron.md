@@ -13145,3 +13145,20 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
   The caller delivers IRQs and DMA cycles explicitly.
 - Retained the authenticated JP cold post-ground path through the initial
   canvas boundary. Other branches and live scene scheduling remain open.
+
+## 2026-12-16 — cold JP gate ownership
+
+- Bound the fresh JP scene entry to the observed zeroed cold RAM and
+  override bytes. The live clock remains caller-owned. The general
+  entry remains available for explicitly supplied regional state.
+
+- The first gate is nested inside the synchronous $4190 startup call,
+  before the $4053 timer clear. The JP initializer advances the live
+  RNG while preserving the clock phase and timer. The caller still
+  owns the nested call position and IRQ delivery.
+- Added bounded live JP palette-cycle and ground-write projections.
+  Their authenticated replay tests cover the observed writes. The
+  source caller and full scene scheduling remain open.
+- Compared the native VDC renderer with all 64,000 active pixels of
+  the private JP frame-4300 capture. The stable snapshot matches.
+  Source scene generation and mid-frame changes remain separate work.

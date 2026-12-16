@@ -48,6 +48,12 @@ bool theron_v1_boot_scene_begin_clock(const Theron_V1_BootProfile *profile,
     const TheronV1SceneClock *clock, const uint8_t override_267c[7],
     bool decimal_mode, TheronV1SceneRecordPayload *receipt);
 
+/* Explicit source gate variant of the cold pose projection. The caller
+ * owns the gate timing and live samples. */
+bool theron_v1_boot_scene_begin_cold_at_gate(const Theron_V1_BootProfile *profile,
+    const Theron_V1_World *world, TheronV1BootSceneRuntime *runtime,
+    const TheronV1BootSceneGate *gate, TheronV1SceneRecordPayload *receipt);
+
 /* At the cold initializer's first scene gate, use its authenticated
  * pre-teleport pose. The staged native world may already contain the
  * teleport result. Its pose is preserved and checked during publication.

@@ -125,21 +125,19 @@ bool theron_v1_boot_scene_begin_clock(const Theron_V1_BootProfile *profile,
         theron_v1_boot_scene_begin(profile, world, runtime, &gate, receipt);
 }
 
-bool theron_v1_boot_scene_begin_cold(const Theron_V1_BootProfile *profile,
+bool theron_v1_boot_scene_begin_cold_at_gate(const Theron_V1_BootProfile *profile,
     const Theron_V1_World *world, TheronV1BootSceneRuntime *runtime,
-    const TheronV1SceneClock *clock, const uint8_t override_267c[7],
-    bool decimal_mode, TheronV1SceneRecordPayload *receipt)
+    const TheronV1BootSceneGate *gate, TheronV1SceneRecordPayload *receipt)
 {
     uint8_t region;
     TheronV1SceneColdPose cold;
     TheronV1ScenePoseProbe pose = {0};
-    TheronV1BootSceneGate gate;
     if (!world || world->current_level != 0 ||
         world->current_dungeon < 1 || world->current_dungeon > THERON_DUNGEON_COUNT ||
         !profile_region(profile, &region) ||
         profile->scene_cold_pose_source.jp != (region == 1u) ||
         !theron_v1_scene_cold_pose_project(&profile->scene_cold_pose_source, &cold) ||
-        !gate_from_clock(clock, override_267c, decimal_mode, &gate))
+        !gate)
         return false;
     const Theron_V1_Level *level = &world->levels[world->current_dungeon - 1][0];
     if (!world->level_loaded[world->current_dungeon - 1][0] ||
@@ -153,7 +151,17 @@ bool theron_v1_boot_scene_begin_cold(const Theron_V1_BootProfile *profile,
     pose.x = cold.x;
     pose.y = cold.y;
     pose.direction = cold.direction;
-    return begin_at_pose(profile, world, runtime, &gate, receipt, &pose);
+    return begin_at_pose(profile, world, runtime, gate, receipt, &pose);
+}
+
+bool theron_v1_boot_scene_begin_cold(const Theron_V1_BootProfile *profile,
+    const Theron_V1_World *world, TheronV1BootSceneRuntime *runtime,
+    const TheronV1SceneClock *clock, const uint8_t override_267c[7],
+    bool decimal_mode, TheronV1SceneRecordPayload *receipt)
+{
+    TheronV1BootSceneGate gate;
+    return gate_from_clock(clock, override_267c, decimal_mode, &gate) &&
+        theron_v1_boot_scene_begin_cold_at_gate(profile, world, runtime, &gate, receipt);
 }
 
 bool theron_v1_boot_scene_publish(const Theron_V1_BootProfile *profile,
