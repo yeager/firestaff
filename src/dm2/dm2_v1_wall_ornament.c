@@ -228,7 +228,11 @@ static int dm2_wall_special_anchor_offset(int node_type, int width, int height,
     }
 }
 
-int dm2_v1_wall_ornament_query_blit_rect_with_offset(
+/* SKWinCore.cpp:12667-12720 and SKWINSPX/src/v4/skbltgfx.cpp:842-1197
+ * resolve parent-rectangle clipping. A well-formed image with an empty
+ * intersection is clipped out, not malformed source geometry. */
+DM2_V1_WallOrnamentBlitStatus
+dm2_v1_wall_ornament_query_blit_rect_with_offset_status(
     const uint8_t *raw_rects, size_t raw_length, uint16_t rect_number,
     int big_endian, int alignment_override, int image_width, int image_height,
     int picture_offset_x, int picture_offset_y,
@@ -362,20 +366,35 @@ int dm2_v1_wall_ornament_query_blit_rect_with_offset(
         clipped_height = output_height - source_y < clip.height
             ? output_height - source_y : clip.height;
     }
-    if (clipped_width <= 0 || clipped_height <= 0 ||
-        image_x < INT16_MIN || image_x > INT16_MAX ||
+    if (image_x < INT16_MIN || image_x > INT16_MAX ||
         image_y < INT16_MIN || image_y > INT16_MAX ||
         clip.x < INT16_MIN || clip.x > INT16_MAX ||
         clip.y < INT16_MIN || clip.y > INT16_MAX ||
         source_x > INT16_MAX || source_y > INT16_MAX ||
-        clipped_width > INT16_MAX || clipped_height > INT16_MAX) return 0;
+        clip.width <= 0 || clip.height <= 0 ||
+        clipped_width > INT16_MAX || clipped_height > INT16_MAX)
+        return DM2_V1_WALL_BLIT_INVALID;
+    if (clipped_width <= 0 || clipped_height <= 0)
+        return DM2_V1_WALL_BLIT_CLIPPED;
     out->destination_width = (int16_t)clipped_width;
     out->destination_height = (int16_t)clipped_height;
     out->source_x = (int16_t)source_x;
     out->source_y = (int16_t)source_y;
     out->source_width = (int16_t)clipped_width;
     out->source_height = (int16_t)clipped_height;
-    return 1;
+    return DM2_V1_WALL_BLIT_VISIBLE;
+}
+
+int dm2_v1_wall_ornament_query_blit_rect_with_offset(
+    const uint8_t *raw_rects, size_t raw_length, uint16_t rect_number,
+    int big_endian, int alignment_override, int image_width, int image_height,
+    int picture_offset_x, int picture_offset_y,
+    DM2_V1_WallOrnamentBlitRect *out)
+{
+    return dm2_v1_wall_ornament_query_blit_rect_with_offset_status(
+        raw_rects, raw_length, rect_number, big_endian, alignment_override,
+        image_width, image_height, picture_offset_x, picture_offset_y, out) ==
+        DM2_V1_WALL_BLIT_VISIBLE;
 }
 
 int dm2_v1_wall_ornament_query_blit_rect(
@@ -423,6 +442,32 @@ int dm2_v1_wall_ornament_query_loaded_blit_rect_with_offset(
         DM2_GDAT_ENTRY_TYPE_RAW4, 0, &raw_length);
     if (!raw_rects || !raw_length) return 0;
     return dm2_v1_wall_ornament_query_blit_rect_with_offset(
+        raw_rects, raw_length, rect_number, loader->big_endian,
+        alignment_override, image_width, image_height,
+        picture_offset_x, picture_offset_y, out);
+}
+
+DM2_V1_WallOrnamentBlitStatus
+dm2_v1_wall_ornament_query_loaded_blit_rect_with_offset_status(
+    const DM2_V1_AssetLoader *loader, uint16_t rect_number,
+    int alignment_override, int image_width, int image_height,
+    int picture_offset_x, int picture_offset_y,
+    DM2_V1_WallOrnamentBlitRect *out)
+{
+    const uint8_t *raw_rects;
+    size_t raw_length = 0u;
+    if (!loader || !dm2_v1_asset_loader_verify(loader)) {
+        if (out) memset(out, 0, sizeof(*out));
+        return DM2_V1_WALL_BLIT_INVALID;
+    }
+    raw_rects = dm2_v1_asset_load_typed_sized(
+        loader, DM2_GDAT_CATEGORY_INTERFACE_GENERAL, 0,
+        DM2_GDAT_ENTRY_TYPE_RAW4, 0, &raw_length);
+    if (!raw_rects || !raw_length) {
+        if (out) memset(out, 0, sizeof(*out));
+        return DM2_V1_WALL_BLIT_INVALID;
+    }
+    return dm2_v1_wall_ornament_query_blit_rect_with_offset_status(
         raw_rects, raw_length, rect_number, loader->big_endian,
         alignment_override, image_width, image_height,
         picture_offset_x, picture_offset_y, out);

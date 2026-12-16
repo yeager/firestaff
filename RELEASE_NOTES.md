@@ -1,3 +1,5 @@
+- `DM2 DOS wall-alcove clipping`: Prevent a valid item wholly outside its source clip from suppressing visible wall controls while keeping invalid geometry fail-closed. Authentic DOS EN/FR door-button tests pass.
+
 - `DM2 DOS`: Place and retrieve items in DB2 and DB3 wall alcoves.
 
 - `DM2 DOS`: Retrieve an unmaterialized wall key through the record recycler.

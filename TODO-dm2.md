@@ -3973,6 +3973,11 @@ and does not validate a 40-record source chain. Still compare placement and
 clipping pixel-for-pixel against retail, verify side views and longer stacks,
 and cover Mac/Amiga record chains. Missing item graphics now block the
 alcove's source-material receipt.
+2026-12-16 follow-up: a valid alcove item fully outside its parent clip is now
+classified as clipped rather than invalid, so it no longer blocks visible
+wall material or button routing. Authentic DOS EN/FR door-button regressions
+and native Mac/Amiga/FMTowns new-game routes pass. Exact alcove pixel parity,
+side views, long source chains, and Mac/Amiga chain coverage remain open.
 
 2026-12-16 DOSBox-X original startup capture follow-up: the harness now keeps
 the PID-owned SDL drawable separate from its window-manager frame and maps

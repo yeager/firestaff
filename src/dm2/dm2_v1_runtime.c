@@ -16752,6 +16752,7 @@ static void dm2_runtime_bind_alcove_items(
         uint8_t category, item, field;
         DM2_V1_QueryGdatSummaryImageReceipt image;
         DM2_V1_WallOrnamentBlitRect blit;
+        DM2_V1_WallOrnamentBlitStatus blit_status;
         DM2_V1_SourceImageRender *render;
         int width, height, ox, oy, x0, y0, x1, y1;
         if (((handle >> 14) & 3) != ((party_dir + 2) & 3)) break;
@@ -16808,10 +16809,18 @@ static void dm2_runtime_bind_alcove_items(
              * offset. The stack displacement is applied before stretching. */
             width = ((int)image.metadata.width * stretch_x + (stretch_x >> 1)) >> 6;
             height = ((int)image.metadata.height * stretch_y + (stretch_y >> 1)) >> 6;
-            if (width <= 0 || height <= 0 ||
-                !dm2_v1_wall_ornament_query_loaded_blit_rect_with_offset(loader,
-                    surface->wall_ornate_rect_number, surface->wall_ornate_ref_point,
-                    width, height, ox, oy, &blit)) {
+            if (width <= 0 || height <= 0) {
+                entry->alcove_items_complete = 0u;
+                goto next_record;
+            }
+            blit_status =
+                dm2_v1_wall_ornament_query_loaded_blit_rect_with_offset_status(
+                    loader, surface->wall_ornate_rect_number,
+                    surface->wall_ornate_ref_point, width, height, ox, oy,
+                    &blit);
+            if (blit_status == DM2_V1_WALL_BLIT_CLIPPED)
+                goto next_record;
+            if (blit_status != DM2_V1_WALL_BLIT_VISIBLE) {
                 entry->alcove_items_complete = 0u;
                 goto next_record;
             }

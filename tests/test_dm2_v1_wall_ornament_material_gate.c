@@ -447,6 +447,17 @@ int main(void)
                     return 1;
                 }
             }
+            if (dm2_v1_wall_ornament_query_blit_rect_with_offset_status(
+                    anchor_table, sizeof(anchor_table), 0x1000u,
+                    0, -1, 4, 6, 30000, 0, &anchored) !=
+                    DM2_V1_WALL_BLIT_CLIPPED ||
+                dm2_v1_wall_ornament_query_blit_rect_with_offset(
+                    anchor_table, sizeof(anchor_table), 0x1000u,
+                    0, -1, 4, 6, 30000, 0, &anchored)) {
+                fputs("FAIL: offscreen QUERY_BLIT_RECT status classification\n",
+                      stderr);
+                return 1;
+            }
             {
                 DM2_V1_WallOrnamentBlitRect legacy_anchor;
                 DM2_V1_WallOrnamentBlitRect explicit_offset_anchor;

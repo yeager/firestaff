@@ -1460,6 +1460,13 @@ their GDAT image, local palette, source offsets, wall-rectangle clip, and
 stack displacement. The source DOS EN/FR fixture confirms a viewport pixel
 change when an item is inserted and retains both interaction directions.
 
+2026-12-16: Treat a valid alcove item fully outside its parent clip as
+non-rendered instead of marking the entire alcove chain incomplete. This keeps
+unrelated offscreen stack members from suppressing visible wall controls.
+Authentic DOS EN/FR door-button tests pass; native Mac, Amiga, and FM Towns
+new-game real-media routes also pass. These platform boot checks do not prove
+alcove pixel parity outside DOS.
+
 2026-12-16: DOS command execution now resolves the compacted CMDSTR action
 list after the source location, action, charge, and skill filters. The
 magical-map panel draws those selected actions' container-GDAT icons in the

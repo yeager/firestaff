@@ -70,6 +70,12 @@ typedef struct {
     int16_t source_height;
 } DM2_V1_WallOrnamentBlitRect;
 
+typedef enum {
+    DM2_V1_WALL_BLIT_INVALID = 0,
+    DM2_V1_WALL_BLIT_VISIBLE = 1,
+    DM2_V1_WALL_BLIT_CLIPPED = 2
+} DM2_V1_WallOrnamentBlitStatus;
+
 int dm2_v1_wall_ornament_rect_number(
     int source_cell, int lateral, unsigned position, uint16_t *out_rect_number);
 
@@ -90,6 +96,22 @@ int dm2_v1_wall_ornament_query_blit_rect(
 int dm2_v1_wall_ornament_query_blit_rect_with_offset(
     const uint8_t *raw_rects, size_t raw_length, uint16_t rect_number,
     int big_endian, int alignment_override, int image_width, int image_height,
+    int picture_offset_x, int picture_offset_y,
+    DM2_V1_WallOrnamentBlitRect *out);
+
+DM2_V1_WallOrnamentBlitStatus
+dm2_v1_wall_ornament_query_blit_rect_with_offset_status(
+    const uint8_t *raw_rects, size_t raw_length, uint16_t rect_number,
+    int big_endian, int alignment_override, int image_width, int image_height,
+    int picture_offset_x, int picture_offset_y,
+    DM2_V1_WallOrnamentBlitRect *out);
+
+/* Status variant distinguishes a valid image wholly outside its parent clip
+ * from invalid source geometry. Existing boolean callers keep the old API. */
+DM2_V1_WallOrnamentBlitStatus
+dm2_v1_wall_ornament_query_loaded_blit_rect_with_offset_status(
+    const DM2_V1_AssetLoader *loader, uint16_t rect_number,
+    int alignment_override, int image_width, int image_height,
     int picture_offset_x, int picture_offset_y,
     DM2_V1_WallOrnamentBlitRect *out);
 
