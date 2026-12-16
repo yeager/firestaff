@@ -58,6 +58,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_direction_return",
     "theron_v1_scene_cc4d_return",
     "theron_v1_scene_cc80_return",
+    "theron_v1_scene_cc88_return",
     "theron_v1_scene_direction_special",
     "theron_v1_scene_direction_special_compose",
     "theron_v1_scene_direction_special_wrappers",
@@ -74,6 +75,8 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_pose_owner",
     "theron_v1_scene_pose_continue",
     "theron_v1_scene_pose_loop",
+    "theron_v1_scene_pose_lookup",
+    "theron_v1_scene_pose_lookup_world",
     "theron_v1_scene_palette_publication",
     "theron_v1_scene_palette_publication_trace",
     "theron_v1_host_scan_frame",
@@ -203,14 +206,18 @@ def coverage_check(data_dir: Path) -> dict[str, Any]:
     theron = data.get("summary", {}).get("theron", {})
     rows = [r for r in data.get("rows", []) if r.get("game") == "theron"]
     not_ready = [r for r in rows if r.get("status") != "READY"]
+    missing_variants = sorted({"JP Track 02", "US Track 02"} -
+                              {r.get("variant") for r in rows})
     out.update(
         {
             "ok": (isinstance(theron.get("total"), int) and
                    theron["total"] > 0 and theron["total"] == len(rows) and
-                   theron["total"] == theron.get("ready") and not not_ready),
+                   theron["total"] == theron.get("ready") and
+                   not not_ready and not missing_variants),
             "summary": theron,
             "rows": rows,
             "missing_or_not_ready": not_ready,
+            "missing_variants": missing_variants,
         }
     )
     return out

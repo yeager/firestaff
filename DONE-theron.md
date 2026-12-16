@@ -13281,3 +13281,9 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Added the source descriptor loop and the empty pending-queue return. See [descriptor loop](docs/theron-scene-pose-loop.md) and [CC80 return](docs/theron-scene-cc80-return.md).
 
 - Extended live camera probes through the thirteenth call and required the retained world media receipt for each projection. See [late probes](docs/source-lock/theron-disassembly/theron-scene-a097-late-20261216.md).
+
+- Added the source-backed live-column descriptor lookup. See [lookup](docs/theron-scene-pose-lookup.md).
+
+- Added the nonzero pending-queue continuation through $CCE5. See [CC88 return](docs/theron-scene-cc88-return.md).
+
+- Bound the descriptor lookup to the authenticated live world column and retained references. See [world lookup](docs/theron-scene-pose-lookup-world.md).

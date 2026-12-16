@@ -16,12 +16,15 @@ spec.loader.exec_module(readiness)
 
 class SceneEvidenceTests(unittest.TestCase):
     def test_coverage_requires_real_rows(self):
+        jp = {"game": "theron", "variant": "JP Track 02", "status": "READY"}
+        us = {"game": "theron", "variant": "US Track 02", "status": "READY"}
         for summary, rows, expected in (
             ({}, [], False),
             ({"total": 0, "ready": 0}, [], False),
-            ({"total": 2, "ready": 2}, [{"game": "theron", "status": "READY"}], False),
-            ({"total": 1, "ready": 1}, [{"game": "theron", "status": "MISSING"}], False),
-            ({"total": 1, "ready": 1}, [{"game": "theron", "status": "READY"}], True),
+            ({"total": 1, "ready": 1}, [jp], False),
+            ({"total": 2, "ready": 2}, [jp], False),
+            ({"total": 2, "ready": 2}, [jp, dict(us, status="MISSING")], False),
+            ({"total": 2, "ready": 2}, [jp, us], True),
         ):
             result = {"ok": True, "stdout": json.dumps({"summary": {"theron": summary}, "rows": rows})}
             with patch.object(readiness, "run", return_value=result):
