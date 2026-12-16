@@ -735,6 +735,16 @@ add_test(NAME nexus_v1_saturn_position COMMAND test_nexus_v1_saturn_position)
 set_tests_properties(nexus_v1_saturn_position PROPERTIES
     LABELS "nexus;position;capture-aligned")
 
+add_executable(test_nexus_v1_title_nbg0_source
+    tests/test_nexus_v1_title_nbg0_source.c
+    src/nexus/nexus_v1_title_nbg0_source.c)
+target_include_directories(test_nexus_v1_title_nbg0_source PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_test(NAME nexus_v1_title_nbg0_source COMMAND test_nexus_v1_title_nbg0_source)
+add_test(NAME nexus_v1_title_nbg0_source_retail COMMAND test_nexus_v1_title_nbg0_source --retail)
+set_tests_properties(nexus_v1_title_nbg0_source_retail PROPERTIES SKIP_RETURN_CODE 77)
+set_tests_properties(nexus_v1_title_nbg0_source nexus_v1_title_nbg0_source_retail
+    PROPERTIES LABELS "nexus;title;capture-aligned")
+
 add_executable(test_nexus_v1_fixed_turn
     tests/test_nexus_v1_fixed_turn.c
     src/nexus/nexus_v1_fixed_turn.c)

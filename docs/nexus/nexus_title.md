@@ -895,3 +895,17 @@ Set `FIRESTAFF_NEXUS_DATA_DIR` to the extracted
 Japanese retail directory when running `nexus_v1_m11_retail_title_menu`.
 The test verifies the host handoff and music flag, with CD audio decoding still
 subject to its separate evidence requirements.
+
+### Japanese NBG0 source span materialization
+
+`nexus_v1_title_nbg0_copy_source` copies the authenticated Japanese
+`TITLE.BIN` span at 0xb8a2 into the observed VDP2 bus-order VRAM range
+starting at 0xd404. It verifies the complete source identity and destination
+capacity before writing. This materializes the final 921-byte span only.
+It does not reproduce the individual write events or construct the rest
+of NBG0. The source and transfer evidence are described in
+`scripts/verify_nexus_title_nbg0_full_run_source.py`.
+
+The real-data test can be run with
+`FIRESTAFF_NEXUS_JAPANESE_TITLE_BIN` pointing to the extracted Japanese
+retail file. The test is skipped when that file is unavailable.
