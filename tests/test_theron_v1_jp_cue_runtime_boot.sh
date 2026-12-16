@@ -67,6 +67,19 @@ if ! grep -Fq 'FIRESTAFF BOOT PROBE READY: gameId=theron' <<<"$output" ||
     exit 1
 fi
 
+# The script enters the dungeon before issuing six movement and turn inputs.
+# Check host receipts separately from the final pose and idle event stream.
+receipt_count=$(grep -cF 'firestaff: theron-input-receipt ' <<<"$output" || true)
+event_count=$(grep -cF 'firestaff: game-event-stream game=theron ' <<<"$output" || true)
+if [[ "$receipt_count" != 6 || "$event_count" != 1 ]] ||
+   ! grep -Eq 'theron-input-receipt .*scope=MOVE .*moved=1' <<<"$output" ||
+   ! grep -Eq 'theron-input-receipt .*scope=TURN .*turned=1' <<<"$output" ||
+   ! grep -Eq 'theron-input-receipt .*scope=MOVE .*blocked=1' <<<"$output"; then
+    printf '%s\n' "$output" >&2
+    printf '%s\n' 'FAIL: native Theron input receipts or event-stream diagnostics changed' >&2
+    exit 1
+fi
+
 directory_output=$(FIRESTAFF_DEBUG_HUD=1 \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
     --theron-native jp \
