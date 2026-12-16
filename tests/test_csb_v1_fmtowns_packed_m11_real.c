@@ -118,10 +118,22 @@ static int check_fmtowns_f0108_all_lane_geometry(
             int x = 0, y = 0;
             const int graphic = 385 + selector * 6 + increments[view];
             const int zone = 1500 + view;
-            if (!csb_v1_fmtowns_media720_floor_ornament_origin(
+            int cached_x = 0, cached_y = 0;
+            const int raw_ok = csb_v1_fmtowns_media720_floor_ornament_origin(
                     profile->fmtowns_graphics_bytes,
                     profile->fmtowns_graphics_size, graphic, zone,
-                    16, 7, &x, &y)) {
+                    16, 7, &x, &y);
+            const int cached_ok = csb_v1_fmtowns_media720_floor_ornament_layout_origin(
+                    profile->fmtowns_layout696_bytes,
+                    profile->fmtowns_layout696_size, graphic, zone,
+                    16, 7, &cached_x, &cached_y);
+            if (raw_ok != cached_ok ||
+                (raw_ok && (x != cached_x || y != cached_y))) {
+                fprintf(stderr, "FAIL: F31 C696 cached F0108 G%d/C%d\n",
+                        graphic, zone);
+                return 0;
+            }
+            if (!raw_ok) {
                 /* ReDMCSB COORD.C F0635 returns NULL for the two farthest
                  * lanes in the authentic F31 C696 layout. */
                 if (view > 1) {

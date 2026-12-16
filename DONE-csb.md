@@ -1968,3 +1968,18 @@ absence of a destination scent after stairs. F31 inventory dispatch now uses
 the native hand controls and ignores blank panel pixels. These checks cover
 the source paths and original-media handoffs exercised by the tests.
 
+
+## CSB native death, rest and FM Towns freeze (2026-12-16)
+
+F0318 drops champion possessions in source order; F0319 allocates protected
+champion bones through the native dungeon allocator. Focused runtime tests
+cover item order, cell placement and champion index. Allocation fails closed
+when the dungeon cannot provide a valid record.
+
+The M11 rest state now reaches the CSB runtime before each tick and follows
+native wake events. FM Towns C147/C148 stop the source clock and pause/resume
+CDDA, with source pointer zones and a retained frozen frame. F31 floor
+ornaments use the native footprint flag and cached C696 layout. English and
+Japanese original-media handoffs and a saved Japanese campaign are covered.
+Japanese frozen text requires a font ROM; without one it remains blank.
+Original Japanese glyph appearance has not been verified without that ROM.

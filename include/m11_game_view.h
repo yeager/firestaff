@@ -2230,6 +2230,8 @@ typedef struct M11_GameViewState {
     /* Frontend-owned, nonserialized; appended to preserve existing offsets. */
     M11_Dm1RawKeyboardProvider dm1RawKeyboard;
     DM1SourceInputRuntimePc34_Compat dm1SourceInputRuntime;
+    unsigned char csbFmtownsFrozenFrame[320 * 200];
+    int csbFmtownsFrozenFrameValid;
 } M11_GameViewState;
 
 /* Raw F0712 admission; no semantic token or host shortcut substitutes for

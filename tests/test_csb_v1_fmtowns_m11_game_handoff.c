@@ -1,3 +1,4 @@
+#include "fmtowns_tbios_shim.h"
 /* Real FM Towns CSB Game-program handoff.
  *
  * This opt-in test uses a materialized original F31E/F31J media root. It
@@ -4194,6 +4195,166 @@ int main(void)
                   view.csbState.runtime_viewport_pixel_hash != 0u,
               "F31 F0128 redraws its source-owned aperture after live movement input");
         f31_wait_native_c11(&view);
+        {
+            const int jp = language == CSB_FMTOWNS_SWITCH_JAPANESE;
+            const int viewport_y = jp ? 31 : 33;
+            CHECK(M11_GameView_HandleInput(&view, M12_MENU_INPUT_REST_TOGGLE) ==
+                      M11_GAME_INPUT_REDRAW && view.resting,
+                  "F31 C145 enters resting mode");
+            (void)M11_GameView_HandlePointerButton(
+                &view, 0, viewport_y + 136, DM1_V1_MOUSE_MASK_LEFT_PC34);
+            CHECK(view.resting, "F31 C146 excludes the first row below C007");
+            if (!view.resting)
+                (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_REST_TOGGLE);
+            CHECK(M11_GameView_HandlePointerButton(
+                      &view, 0, viewport_y, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                      M11_GAME_INPUT_REDRAW && !view.resting,
+                  "F31 C146 wakes on the first native C007 row");
+            if (view.resting)
+                (void)M11_GameView_HandlePointerButton(
+                    &view, 319, 199, DM1_V1_MOUSE_MASK_RIGHT_PC34);
+        }
+        {
+            CHECK(!view.csbGameFrozen, "F31 starts unfrozen");
+            CHECK(M11_GameView_HandlePointerButton(
+                      &view, 1, 199, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                      M11_GAME_INPUT_REDRAW && view.csbGameFrozen,
+                  "F31 C147 freezes at the last source pixel");
+            {
+                const uint32_t frozenTime = live_profile->runtime.game_time;
+                CHECK(M11_GameView_AdvanceIdleTick(&view) == M11_GAME_INPUT_IGNORED &&
+                          live_profile->runtime.game_time == frozenTime,
+                      "F31 C147 stops the native source clock");
+                CHECK(M11_GameView_HandleInput(&view, M12_MENU_INPUT_UP) ==
+                          M11_GAME_INPUT_IGNORED,
+                      "F31 frozen game rejects movement");
+            }
+            CHECK(M11_GameView_HandlePointerButton(
+                      &view, 320, 199, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                      M11_GAME_INPUT_IGNORED && view.csbGameFrozen,
+                  "F31 C148 excludes pixels outside C002");
+            CHECK(M11_GameView_HandlePointerButton(
+                      &view, 319, 199, DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
+                      M11_GAME_INPUT_REDRAW && !view.csbGameFrozen,
+                  "F31 C148 unfreezes on a right click anywhere in C002");
+            CHECK(M11_GameView_HandlePointerButton(
+                      &view, 0, 198, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                      M11_GAME_INPUT_REDRAW && view.csbGameFrozen,
+                  "F31 C147 includes the first source pixel");
+            CHECK(M11_GameView_HandlePointerButton(
+                      &view, 112, 80, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                      M11_GAME_INPUT_REDRAW && !view.csbGameFrozen,
+                  "F31 C148 unfreezes on a left click without dungeon interaction");
+        }
+        {
+            /* Exercise the actual SDL CDDA transport with a short silent
+             * Red Book buffer. No original audio is embedded in the test. */
+            static const uint8_t pcm[4096] = {0};
+            const int music_before = M11_GameView_GetMusicEnabled(&view);
+            const int played = M11_Audio_PlayCdda(&view.audioState, pcm,
+                                                   sizeof(pcm), 1);
+            CHECK(played, "F31 freeze audio test opens the SDL CDDA transport");
+            if (played) {
+                view.csbFmtownsCddaPlaying = 1;
+                view.csbFmtownsCddaPaused = 0;
+                (void)M11_GameView_SetMusicEnabled(&view, 1);
+                (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_FREEZE_TOGGLE);
+                CHECK(view.csbGameFrozen && view.csbFmtownsCddaPaused &&
+                          view.audioState.cddaPaused,
+                      "F31 C147 pauses the active CDDA transport");
+                (void)M11_GameView_SetMusicEnabled(&view, 0);
+                (void)M11_GameView_SetMusicEnabled(&view, 1);
+                CHECK(view.audioState.cddaPaused,
+                      "F31 enabling music does not resume a frozen game");
+                (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_FREEZE_TOGGLE);
+                CHECK(!view.csbGameFrozen && !view.csbFmtownsCddaPaused &&
+                          !view.audioState.cddaPaused,
+                      "F31 C148 resumes the same CDDA transport");
+                (void)M11_Audio_StopCdda(&view.audioState);
+                view.csbFmtownsCddaPlaying = 0;
+                view.csbFmtownsCddaPaused = 0;
+                (void)M11_GameView_SetMusicEnabled(&view, music_before);
+            }
+        }
+        {
+            /* F31 C147/F0649 C006: independently compare the complete
+             * source viewport to native font cells and replay the frozen
+             * raster without another F0128 draw. */
+            unsigned char frozen[320 * 200], replay[320 * 200];
+            const int jp = language == CSB_FMTOWNS_SWITCH_JAPANESE;
+            const int vy = jp ? 31 : 33;
+            int errors = 0, ink = 0;
+            CHECK(M11_GameView_HandleInput(&view, M12_MENU_INPUT_FREEZE_TOGGLE) ==
+                      M11_GAME_INPUT_REDRAW && view.csbGameFrozen,
+                  "F31 C147 enters frozen presentation");
+            memset(frozen, 0x5a, sizeof(frozen));
+            M11_GameView_Draw(&view, frozen, 320, 200);
+            {
+                const int tops[] = {jp ? 50 : 42, jp ? 85 : 77, jp ? 159 : 124};
+                const int heights[] = {33, jp ? 72 : 45, jp ? 41 : 45};
+                int bad = 0;
+                for (int area = 0; area < 3; ++area) {
+                    if (area == 2 && view.inventoryPanelActive) continue;
+                    for (int y = tops[area]; y < tops[area] + heights[area]; ++y)
+                        for (int x = 233; x < 320; ++x)
+                            if (((x ^ y) & 1) == 0 &&
+                                frozen[y * 320 + x] != 0) ++bad;
+                }
+                CHECK(bad == 0, "F31 C147 hatches native C009/C013/C011");
+            }
+            if (!jp) {
+                const char *label = "GAME FROZEN";
+                for (int y = 0; y < 136; ++y) for (int x = 0; x < 224; ++x) {
+                    int expected = 0;
+                    if (y >= 66 && y < 72 && x >= 79 && x < 145) {
+                        int c = (x - 79) / 6, col = (x - 79) % 6;
+                        expected = M11_Font_GetPixel(&view.originalFont,
+                            (unsigned char)label[c] * 8 + 3 + col, y - 66) ? 4 : 0;
+                    }
+                    int actual = frozen[(vy + y) * 320 + x];
+                    if (actual != expected) ++errors;
+                    if (actual == 4) ++ink;
+                }
+                CHECK(ink > 0 && errors == 0,
+                      "F31E frozen C006 matches original C695 font and black viewport");
+            } else {
+                const uint8_t bytes[] = {0xb9,0xde,0xb0,0xd1,0x92,0x86,0x92,0x66};
+                const int offsets[] = {0,1,2,3,4,6};
+                int has_rom = fmtowns_tbios_shim_has_rom_pc34();
+                int gx = 80;
+                for (int g = 0; g < 6; ++g) {
+                    uint8_t glyph[32] = {0}, gw = 0, gh = 0;
+                    size_t count = 0;
+                    int at = offsets[g], gw_pixels = g < 4 ? 8 : 16;
+                    if (has_rom) {
+                        int ok = g < 4
+                            ? fmtowns_tbios_shim_fetch_ank_glyph_pc34(bytes[at], glyph)
+                            : fmtowns_bios_host_fetch_sjis_glyph_pc34(bytes[at],
+                                  bytes[at + 1], glyph, sizeof(glyph), &count,
+                                  &gw, &gh) == FMTOWNS_BIOS_HOST_OK;
+                        CHECK(ok, "F31J frozen source glyph is available");
+                    }
+                    for (int row = 0; row < 16; ++row)
+                        for (int col = 0; col < gw_pixels; ++col) {
+                            int expected = glyph[row * 2 + col / 8] &
+                                           (0x80u >> (col & 7)) ? 4 : 0;
+                            int actual = frozen[(vy + 60 + row) * 320 + gx + col];
+                            if (actual != expected) ++errors;
+                            if (actual == 4) ++ink;
+                        }
+                    gx += gw_pixels;
+                }
+                CHECK(errors == 0 && (!has_rom || ink > 0),
+                      "F31J frozen C006 uses native ANK/JIS or remains black without ROM");
+            }
+            memset(replay, 0xa5, sizeof(replay));
+            M11_GameView_Draw(&view, replay, 320, 200);
+            CHECK(memcmp(frozen, replay, sizeof(frozen)) == 0,
+                  "F31 C147 replays the frozen raster");
+            (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_FREEZE_TOGGLE);
+            CHECK(!view.csbGameFrozen && !view.csbFmtownsFrozenFrameValid,
+                  "F31 C148 releases the frozen raster");
+        }
         /* Retail F31 C696 C082 is x234..318, EN y86..96 / JP y94..113.
          * C098 is a separate Pass zone. The old seven-pixel text-line
          * approximation incorrectly dispatched the name band. This
@@ -5145,6 +5306,24 @@ int main(void)
                          !view.csbFmtownsGameMusicPending;
     if (!user_save_path || !user_save_path[0]) CHECK(game_music_started,
           "F31 live map music waits 100 F0743 updates then selects its retail CUE track");
+
+    /* C145/C146 must reach the native G0300 owner across idle ticks. */
+    if (!user_save_path || !user_save_path[0]) {
+        CSB_V1_RuntimeProfile *runtime =
+            &((CSB_V1_BootProfile *)view.csbBootProfile)->runtime;
+        CHECK(M11_GameView_HandleInput(&view, M12_MENU_INPUT_REST_TOGGLE) ==
+                  M11_GAME_INPUT_REDRAW && view.resting,
+              "F31 C145 enters resting state");
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(runtime->csbwin_party_sleeping && view.resting,
+              "F31 resting reaches the native tick");
+        CHECK(M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) ==
+                  M11_GAME_INPUT_REDRAW && !view.resting,
+              "F31 C146 wakes the party");
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(!runtime->csbwin_party_sleeping,
+              "F31 wake reaches the native tick");
+    }
 
     /* The F31 C20 event carries sound priority in A.Priority and the PCM
      * selector in C.SoundIndex. Exercise the due-tick decoder against the

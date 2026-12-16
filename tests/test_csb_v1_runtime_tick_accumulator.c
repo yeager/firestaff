@@ -7008,6 +7008,8 @@ static void test_csb_f0349_candidate_hand_guard(void)
         else
             accepted = csb_v1_runtime_consume_food_from_leader_hand_pc34(&profile, 0);
         CHECK(accepted, "F0349 permits the same held consumable after leaving the mirror");
+        CHECK(profile.audio_runtime.totalRequests == (family == 3 ? 0u : 1u),
+              "F0349 retained drinks swallow immediately while food defers C08 to presentation");
         CHECK(champion->CurrentHealth == 100 && champion->CurrentStamina == 50,
               "F0349 clamps both vitals after every held consumable");
     }
@@ -12743,6 +12745,83 @@ static void make_two_level_current_stairs_fixture(
     profile->party_dir = CSB_V1_DIR_NORTH;
 }
 
+static void test_csb_f0318_death_drops_slots_in_source_order(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[128];
+    CSB_V1_Champion *champion;
+    uint16_t first, second, third;
+
+    make_real_format_sensor_dungeon(&dungeon, raw, sizeof(raw), 1, 1,
+                                    (uint8_t)(1u << 5), 0, 0, 0);
+    dungeon.thing_data_bases[10] = 90;
+    dungeon.thing_type_counts[10] = 4;
+    test_put_le16(raw, 102, THING_NONE); /* free bones allocation */
+    /* Existing floor object, plus two separately owned inventory objects. */
+    test_put_le16(raw, 66, (uint16_t)((10u << 10) | 2u));
+    for (int i = 0; i < 3; ++i) {
+        test_put_le16(raw, 90 + i * 4, THING_ENDOFLIST);
+        test_put_le16(raw, 92 + i * 4, (uint16_t)(i + 1));
+    }
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.party_state_valid = 1;
+    profile.champion_count = profile.party_state.ChampionCount = 2;
+    profile.party_x = profile.party_y = 1;
+    champion = &profile.party_state.Champions[0];
+    memset(champion->Slots, 0xff, sizeof(champion->Slots));
+    champion->CurrentHealth = 1;
+    champion->Cell = 2;
+    champion->Slots[CSB_V1_SLOT_FEET] = (uint16_t)(10u << 10);
+    champion->Slots[CSB_V1_SLOT_READY_HAND] = (uint16_t)((10u << 10) | 1u);
+    profile.party_state.Champions[1].CurrentHealth = 100;
+    profile.champion_pending_damage[0] = 2;
+    (void)csb_v1_runtime_tick_v1(&profile);
+    first = (uint16_t)csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 1);
+    second = (uint16_t)(raw[98] | (raw[99] << 8));
+    third = (uint16_t)(raw[90] | (raw[91] << 8));
+    CHECK(champion->CurrentHealth == 0 &&
+          champion->Slots[CSB_V1_SLOT_FEET] == THING_NONE &&
+          champion->Slots[CSB_V1_SLOT_READY_HAND] == THING_NONE &&
+          first == (uint16_t)((10u << 10) | 2u) &&
+          second == (uint16_t)((2u << 14) | (10u << 10)) &&
+          third == (uint16_t)((2u << 14) | (10u << 10) | 1u),
+          "F0318 drops feet before hands after existing floor things");
+    CHECK((uint16_t)(raw[94] | (raw[95] << 8)) ==
+              (uint16_t)((2u << 14) | (10u << 10) | 3u) &&
+          (uint16_t)(raw[104] | (raw[105] << 8)) == (5u | 0x80u) &&
+          (uint16_t)(raw[102] | (raw[103] << 8)) == THING_ENDOFLIST,
+          "F0319 appends protected champion-zero bones after dropped objects");
+    profile.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&profile);
+
+    /* A different champion index must survive in the native two-bit field. */
+    make_real_format_sensor_dungeon(&dungeon, raw, sizeof(raw), 1, 1,
+                                    (uint8_t)(1u << 5), 0, 0, 0);
+    dungeon.thing_data_bases[10] = 90;
+    dungeon.thing_type_counts[10] = 1;
+    test_put_le16(raw, 90, THING_NONE);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.party_state_valid = 1;
+    profile.champion_count = profile.party_state.ChampionCount = 2;
+    profile.party_x = profile.party_y = 1;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    champion = &profile.party_state.Champions[1];
+    memset(champion->Slots, 0xff, sizeof(champion->Slots));
+    champion->CurrentHealth = 1;
+    champion->Cell = 3;
+    profile.champion_pending_damage[1] = 2;
+    (void)csb_v1_runtime_tick_v1(&profile);
+    CHECK((uint16_t)(raw[92] | (raw[93] << 8)) == (5u | 0x80u | 0x4000u) &&
+          (uint16_t)(raw[68] | (raw[69] << 8)) ==
+              (uint16_t)((3u << 14) | (10u << 10)),
+          "F0319 encodes champion one and its cell in the bones");
+    profile.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&profile);
+}
+
 static void test_input_current_stairs_turn_and_back_take_stairs(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -15741,6 +15820,7 @@ int main(void)
     test_explosion_c25_door_destruction_writeback();
     test_timeline_wall_gate_and_generator_sensor_mutations();
     test_input_forward_c008_party_possession_sensor();
+    test_csb_f0318_death_drops_slots_in_source_order();
     test_input_current_stairs_turn_and_back_take_stairs();
     test_input_floor_sensor_leave_before_enter();
     test_input_turn_nondirectional_hold_sensor();

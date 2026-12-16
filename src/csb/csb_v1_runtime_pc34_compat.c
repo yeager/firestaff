@@ -160,6 +160,10 @@ static int csb_v1_runtime_append_thing_to_square_tail(
     int map_x, int map_y);
 static int csb_v1_runtime_validate_square_thing_chain(
     const CSB_V1_DungeonData *dungeon, int level, int map_x, int map_y);
+static int csb_v1_runtime_apply_object_consequences_at_square(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
+    uint16_t *inout_thing, int source_map_x, int *inout_map_index,
+    int *inout_map_x, int *inout_map_y);
 static int csb_v1_runtime_apply_f0213_initial_burst(
     CSB_V1_RuntimeProfile *profile,
     struct ExplosionInstance_Compat *explosion,
@@ -9868,6 +9872,53 @@ static uint32_t csb_v1_runtime_creature_attack_seed(
     return (seed != 0u) ? seed : 1u;
 }
 
+static void csb_v1_runtime_create_champion_bones_f0319(
+    CSB_V1_RuntimeProfile *profile, int champion_index);
+
+/* CHAMPION.C F0318 / DATA.C G0057: remove each slot through F0300
+ * in source drop order, then place it through F0267's square owners.
+ * An invalid record or full square must not silently destroy a possession. */
+static void csb_v1_runtime_drop_dead_champion_objects_f0318(
+    CSB_V1_RuntimeProfile *profile, int champion_index)
+{
+    static const uint8_t drop_order[CSB_V1_SLOT_COUNT] = {
+        5, 4, 9, 8, 7, 12, 6, 11, 3, 13, 14, 15, 16, 17, 18,
+        19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 10, 2, 0, 1
+    };
+    CSB_V1_DungeonData *dungeon = profile->dungeon_handle;
+    CSB_V1_Champion *champion = &profile->party_state.Champions[champion_index];
+    int i, level = profile->current_level, x = profile->party_x, y = profile->party_y;
+
+    if (!dungeon || csb_v1_dungeon_get_raw_square(dungeon, level, x, y) < 0 ||
+        !csb_v1_runtime_validate_square_thing_chain(dungeon, level, x, y))
+        return;
+    for (i = 0; i < CSB_V1_SLOT_COUNT; ++i) {
+        int slot = drop_order[i], type, size;
+        uint16_t item = champion->Slots[slot], placed;
+        if (item == THING_NONE || item == THING_ENDOFLIST ||
+            !csb_v1_dungeon_get_thing_record(dungeon, item, &type, NULL, &size) ||
+            type < 5 || type > 10 || size < 4)
+            continue;
+        placed = (uint16_t)((item & 0x3fffu) | ((champion->Cell & 3u) << 14));
+        if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                profile, champion_index, slot, THING_NONE))
+            continue;
+        if (!csb_v1_runtime_append_thing_to_square_tail(
+                dungeon, placed, level, x, y)) {
+            (void)csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                profile, champion_index, slot, item);
+            continue;
+        }
+        csb_v1_runtime_process_object_floor_sensors_at(
+            profile, dungeon, placed, level, x, y, 1);
+        {
+            int moved_level = level, moved_x = x, moved_y = y;
+            (void)csb_v1_runtime_apply_object_consequences_at_square(
+                profile, dungeon, &placed, -1, &moved_level, &moved_x, &moved_y);
+        }
+    }
+}
+
 static void csb_v1_runtime_mark_champion_dead(
     CSB_V1_RuntimeProfile *profile,
     int champion_index)
@@ -9887,6 +9938,8 @@ static void csb_v1_runtime_mark_champion_dead(
         profile, champion_index);
     (void)csb_v1_champion_kill(
         &profile->party_state.Champions[champion_index]);
+    csb_v1_runtime_drop_dead_champion_objects_f0318(profile, champion_index);
+    csb_v1_runtime_create_champion_bones_f0319(profile, champion_index);
     /* F0319 clears the spell entry and faces the party after death. */
     profile->party_state.Champions[champion_index].SymbolStep = 0u;
     profile->party_state.Champions[champion_index].Incantation[0] = 0;
@@ -21563,6 +21616,42 @@ static uint16_t csb_v1_runtime_discard_junk_f0165_pc34(uint16_t type, void *user
         do { map = (map + 1) % d->level_count; } while (map == p->current_level);
         if (map == start) map = p->current_level;
     }
+}
+
+/* CHAMPION.C F0319 calls F0166 with CHAMPION_BONES after F0318.
+ * The native JUNK word stores type 5, DoNotDiscard and champion index. */
+static void csb_v1_runtime_create_champion_bones_f0319(
+    CSB_V1_RuntimeProfile *profile, int champion_index)
+{
+    CSB_V1_DungeonData *dungeon = profile->dungeon_handle;
+    CSB_V1_DiscardJunkContextPc34 discard;
+    uint16_t thing, placed;
+    uint8_t *record;
+    int level = profile->current_level, x = profile->party_x, y = profile->party_y;
+    if (!dungeon || champion_index < 0 || champion_index >= CSB_V1_MAX_CHAMPIONS ||
+        csb_v1_dungeon_get_raw_square(dungeon, level, x, y) < 0 ||
+        !csb_v1_runtime_validate_square_thing_chain(dungeon, level, x, y))
+        return;
+    discard.profile = profile;
+    discard.invalid = 0;
+    thing = csb_v1_dungeon_f0166_get_unused_thing_pc34(
+        dungeon, 0x8000u | THING_TYPE_JUNK,
+        csb_v1_runtime_discard_junk_f0165_pc34, &discard);
+    if (thing == THING_NONE || discard.invalid) return;
+    record = csb_v1_runtime_mutable_thing_record(dungeon, thing, NULL, NULL);
+    if (!record) return;
+    csb_v1_runtime_write_u16(record + 2,
+        (uint16_t)(5u | 0x80u | ((unsigned)champion_index << 14)));
+    placed = (uint16_t)((thing & 0x3fffu) |
+        ((profile->party_state.Champions[champion_index].Cell & 3u) << 14));
+    if (!csb_v1_runtime_append_thing_to_square_tail(dungeon, placed, level, x, y)) {
+        csb_v1_runtime_write_u16(record, THING_NONE);
+        return;
+    }
+    csb_v1_runtime_process_object_floor_sensors_at(
+        profile, dungeon, placed, level, x, y, 1);
+    (void)csb_v1_runtime_apply_object_consequences_at_square(
+        profile, dungeon, &placed, -1, &level, &x, &y);
 }
 
 /* MENU.C F0412 C7: F0166 allocates ordinary JUNK, then F0301

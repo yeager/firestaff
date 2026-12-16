@@ -9534,8 +9534,9 @@ static int m11_csb_viewport_floor_ornament_ordinal(
         profile, relative_forward, relative_side);
     /* ReDMCSB DUNGEON.C:F0172:2717 sets M558's 0x8000 footprint bit
      * independently of its ordinary ordinal; DUNVIEW.C:F0108:3960-4008
-     * consumes it recursively on the MEDIA720 Amiga path. */
-    if (m11_csb_is_amiga_profile(profile) &&
+     * consumes it recursively on the MEDIA720 Amiga and FM Towns paths. */
+    if ((m11_csb_is_amiga_profile(profile) ||
+         m11_csb_is_fmtowns_profile(profile)) &&
         csb_v1_boot_floor_footprints_visible_pc34(
             profile, relative_forward, relative_side)) {
         ordinal |= 0x8000;
@@ -11271,10 +11272,10 @@ static int m11_csb_fmtowns_floor_ornament_geometry(
     if (!state ||
         !(profile = (const CSB_V1_BootProfile *)state->csbBootProfile) ||
         !m11_csb_is_fmtowns_profile(profile) ||
-        !profile->fmtowns_graphics_bytes || !profile->fmtowns_graphics_size)
+        !profile->fmtowns_layout696_bytes || !profile->fmtowns_layout696_size)
         return 0;
-    return csb_v1_fmtowns_media720_floor_ornament_origin(
-        profile->fmtowns_graphics_bytes, profile->fmtowns_graphics_size,
+    return csb_v1_fmtowns_media720_floor_ornament_layout_origin(
+        profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
         graphic_index, zone_index, bitmap_width, bitmap_height, out_x, out_y);
 }
 
@@ -39834,7 +39835,7 @@ int M11_GameView_SetMusicEnabled(M11_GameViewState* state, int enabled) {
         if (!enabled) {
             if (M11_Audio_PauseCdda(&state->audioState))
                 state->csbFmtownsCddaPaused = 1;
-        } else if (state->csbFmtownsCddaPaused &&
+        } else if (!state->csbGameFrozen && state->csbFmtownsCddaPaused &&
                    M11_Audio_ResumeCdda(&state->audioState)) {
             state->csbFmtownsCddaPaused = 0;
         }
@@ -40381,6 +40382,10 @@ static M11_GameInputResult m11_enqueue_terminal_mouse(M11_GameViewState *,int,in
 static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* state) {
     int mouthRedraw;
     if(m11_dm1_loss_owner(state))return M11_GAME_INPUT_IGNORED;
+    /* COMMAND.C C147 stops G0301 until C148 restores it. */
+    if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbGameFrozen)
+        return M11_GAME_INPUT_IGNORED;
     if (!state || !state->active || M11_GameView_IsPaused(state) ||
         (state->dm1IigsActive && state->dm1IigsFrozen)) {
         return M11_GAME_INPUT_IGNORED;
@@ -40741,6 +40746,11 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             (void)csb_v1_runtime_set_acting_champion_ordinal(
                 &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime, 0);
         }
+        /* COMMAND.C C145/C146 owns G0300. Publish the M11 input state
+         * before F0002 so F0303/F0331 and damage see the resting party. */
+        ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.csbwin_party_sleeping =
+            state->resting || state->world.partyIsResting ||
+            state->world.lifecycle.rest.isResting;
         /* PANEL.C F0337 selects G0304 before GAMELOOP.C reaches GROUP.C
          * F0200. Publish that same source palette row to the opaque CSB
          * runtime before it dispatches one V1 tick. */
@@ -40753,6 +40763,11 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             return mouthRedraw ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
         csb_time_after = ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.game_time;
+        /* F0321 can wake the party during the native tick. Clear the
+         * presentation mirrors before the next host input is dispatched. */
+        if (state->resting &&
+            !((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.csbwin_party_sleeping)
+            m11_wake_party_from_rest(state);
         /* F0002 exits after fatal F0320 before advancing G0313. The
          * runtime still reports a processed tick, so publish its final
          * champion state without advancing the UI clock or input locks. */
@@ -50218,12 +50233,54 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         }
     }
 
+    /* COMMAND.C G0447/G0451: C147 owns the two bottom-left
+     * pixels; once frozen C148 owns both buttons over C002. Resolve
+     * before any dungeon or HUD route, preserving the previous UI. */
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        if (state->csbGameFrozen) {
+            if (x >= 0 && x < 320 && y >= 0 && y < 200 &&
+                (buttonMask & (DM1_V1_MOUSE_MASK_LEFT_PC34 |
+                               DM1_V1_MOUSE_MASK_RIGHT_PC34)))
+                return M11_GameView_HandleInput(state, M12_MENU_INPUT_FREEZE_TOGGLE);
+            return M11_GAME_INPUT_IGNORED;
+        }
+        if (!state->resting &&
+            (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
+            x >= 0 && x <= 1 && y >= 198 && y <= 199)
+            return M11_GameView_HandleInput(state, M12_MENU_INPUT_FREEZE_TOGGLE);
+    }
+
     /* COMMAND.C resolves all live C007..C116 UI commands against the
      * current party.  CSB's party authority is GAMEBLOCK, so refresh the
      * presentation mirror once after the startup-only dispatcher and before
      * movement, champion, action, or spell hit testing. */
     if (m11_source_is_csb(state) && state->csbBootProfile) {
         m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
+    }
+
+    /* COMMAND.C G0450 (MEDIA731): C146 owns the resting pointer
+     * list. C007 is the native viewport, C002 the entire screen.
+     * Resolve it before the ordinary dungeon and HUD routes. */
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->resting && state->csbBootProfile &&
+        m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        int vx = 0, vy = 0;
+        csb_v1_boot_viewport_origin_pc34(
+            (const CSB_V1_BootProfile *)state->csbBootProfile, &vx, &vy);
+        if (((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) &&
+             x >= vx && x < vx + 224 && y >= vy && y < vy + 136) ||
+            ((buttonMask & DM1_V1_MOUSE_MASK_RIGHT_PC34) &&
+             x >= 0 && x < 320 && y >= 0 && y < 200)) {
+            m11_wake_party_from_rest(state);
+            m11_log_event(state, M11_COLOR_LIGHT_BLUE, "T%u: WOKE UP",
+                          (unsigned int)state->world.gameTick);
+            m11_set_status(state, "REST", "PARTY AWAKE");
+            return M11_GAME_INPUT_REDRAW;
+        }
+        return M11_GAME_INPUT_IGNORED;
     }
 
     /* ReDMCSB COMMAND.C F0359:1985-1990 dispatches G0457's C160..C162
@@ -84058,6 +84115,20 @@ static M11_GameInputResult m11_csb_handle_source_keyboard(M11_GameViewState* sta
      * movement paths so CSB keeps its own keyboard contract. */
     if (input == M12_MENU_INPUT_FREEZE_TOGGLE) {
         state->csbGameFrozen = !state->csbGameFrozen;
+        state->csbFmtownsFrozenFrameValid = 0;
+        /* F31 COMMAND.C C147/C148 calls MUSIC.C F0740/F0738.
+         * Preserve a pause requested by the music setting itself. */
+        if (m11_csb_is_fmtowns_profile(
+                (const CSB_V1_BootProfile *)state->csbBootProfile) &&
+            state->csbFmtownsCddaPlaying) {
+            if (state->csbGameFrozen) {
+                if (M11_Audio_PauseCdda(&state->audioState))
+                    state->csbFmtownsCddaPaused = 1;
+            } else if (state->dm1MusicOn && state->csbFmtownsCddaPaused &&
+                       M11_Audio_ResumeCdda(&state->audioState)) {
+                state->csbFmtownsCddaPaused = 0;
+            }
+        }
         state->csbDiskMenuActive = 0;
         state->csbDiskMenuStage = M11_CSB_SAVE_DISK_MENU_NONE;
         m11_set_status(state, "CSB", state->csbGameFrozen ? "FROZEN" : "UNFROZEN");
@@ -93002,6 +93073,62 @@ static void m11_draw_dm1_original_frozen(M11_GameViewState *state,
     }
 }
 
+/* COMMAND.C F0380 C147 -> F0456, F0649(C006), F0097.
+ * F31 C696 C006 is centered on the 224x136 C003 viewport.
+ * F0645/F0644 uses six-pixel M653 cells for ASCII; F0952 uses
+ * 8x16 ANK and 16x16 JIS for the F31J literal. */
+static void m11_draw_csb_fmtowns_frozen(M11_GameViewState *state,
+    unsigned char *frame, int width, int height)
+{
+    const CSB_V1_BootProfile *profile =
+        (const CSB_V1_BootProfile *)state->csbBootProfile;
+    int vx = 0, vy = 0;
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    /* F0456 -> F0136 uses C009/C013/C011. F31 C696 resolves
+     * the 87-pixel right column to these native screen rectangles.
+     * F0697 writes black only at the EGB hatch pattern's set bits. */
+    const int jp = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+    if (!state->inventoryPanelActive)
+        m11_hatch_rect(frame, width, height, 233, jp ? 159 : 124,
+                       87, jp ? 41 : 45, 0, 1);
+    m11_hatch_rect(frame, width, height, 233, jp ? 50 : 42, 87, 33, 0, 1);
+    m11_hatch_rect(frame, width, height, 233, jp ? 85 : 77,
+                   87, jp ? 72 : 45, 0, 1);
+    m11_fill_rect(frame, width, height, vx, vy, 224, 136, 0);
+    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        /* F31J source literal: half-width ANK B9 DE B0 D1,
+         * then JIS pairs 9286 and 9266. F0952 advances 8/16. */
+        static const uint8_t text[] = {0xb9,0xde,0xb0,0xd1,0x92,0x86,0x92,0x66};
+        static const int offsets[] = {0,1,2,3,4,6};
+        uint8_t glyphs[6][32];
+        int i, row, col;
+        for (i = 0; i < 6; ++i) {
+            int at = offsets[i];
+            uint8_t trail = i < 4 ? 0 : text[at + 1];
+            if (!m11_csb_f31j_inscription_glyph(NULL, text[at], trail, glyphs[i]))
+                return; /* No fabricated Japanese font when ROM is absent. */
+        }
+        int x = vx + 80, y = vy + 60;
+        for (i = 0; i < 6; ++i) {
+            int glyph_width = i < 4 ? 8 : 16;
+            for (row = 0; row < 16; ++row)
+                for (col = 0; col < glyph_width; ++col)
+                    frame[(y + row) * width + x + col] =
+                        (glyphs[i][row * 2 + col / 8] & (0x80u >> (col & 7))) ? 4 : 0;
+            x += glyph_width;
+        }
+    } else if (state->originalFontAvailable &&
+               M11_Font_ResolvedGraphicIndex(&state->originalFont) == 695) {
+        const unsigned char *text = (const unsigned char *)"GAME FROZEN";
+        int x = vx + 79;
+        /* F0635 centers the 65x6 measured text; F0644 uses the
+         * returned bottom coordinate plus the source baseline offset. */
+        for (int i = 0; text[i]; ++i)
+            (void)m11_draw_dm1_m653_cell_at_baseline(&state->originalFont,
+                frame, width, height, x + 6 * i, vy + 70, text[i], 4, 0);
+    }
+}
+
 /* F0444 owns the whole screen after F0002 returns. Do not execute an
  * ordinary dungeon F0128 or host death plaque to produce this frame. */
 static void m11_draw_dm1_source_loss(M11_GameViewState *state,unsigned char *frame,int width,int height)
@@ -93076,6 +93203,22 @@ void M11_GameView_Draw(M11_GameViewState* state,
                        int framebufferHeight) {
     if(m11_dm1_loss_owner(state)) {
         m11_draw_dm1_source_loss(state,framebuffer,framebufferWidth,framebufferHeight);
+        return;
+    }
+    if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbGameFrozen && m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile) &&
+        framebuffer && framebufferWidth == 320 && framebufferHeight == 200) {
+        if (state->csbFmtownsFrozenFrameValid) {
+            memcpy(framebuffer, state->csbFmtownsFrozenFrame, 320 * 200);
+        } else {
+            m11_game_view_draw_source(state, framebuffer, framebufferWidth,
+                                      framebufferHeight);
+            m11_draw_csb_fmtowns_frozen(state, framebuffer, framebufferWidth,
+                                        framebufferHeight);
+            memcpy(state->csbFmtownsFrozenFrame, framebuffer, 320 * 200);
+            state->csbFmtownsFrozenFrameValid = 1;
+        }
         return;
     }
     if (M11_GameView_Dm1OriginalFrozen(state) && framebuffer &&

@@ -1061,6 +1061,16 @@ static int media720_f0635_floor_ornament_origin(
         bitmap_width, bitmap_height, out_x, out_y);
 }
 
+int csb_v1_fmtowns_media720_floor_ornament_layout_origin(
+    const uint8_t *layout, size_t layout_size, int graphic_index,
+    int zone_index, int bitmap_width, int bitmap_height,
+    int *out_x, int *out_y)
+{
+    return media720_f0635_floor_ornament_origin(
+        layout, layout_size, 0, graphic_index, zone_index,
+        bitmap_width, bitmap_height, out_x, out_y);
+}
+
 int csb_v1_fmtowns_media720_floor_ornament_origin(
     const uint8_t *graphics, size_t graphics_size, int graphic_index,
     int zone_index, int bitmap_width, int bitmap_height,
@@ -1085,8 +1095,8 @@ int csb_v1_fmtowns_media720_floor_ornament_origin(
         free(layout);
         return 0;
     }
-    resolved = media720_f0635_floor_ornament_origin(
-        layout, receipt.stream_byte_count, 0, graphic_index, zone_index,
+    resolved = csb_v1_fmtowns_media720_floor_ornament_layout_origin(
+        layout, receipt.stream_byte_count, graphic_index, zone_index,
         bitmap_width, bitmap_height, out_x, out_y);
     free(layout);
     return resolved;
