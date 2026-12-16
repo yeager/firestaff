@@ -108,7 +108,7 @@ int csb_v1_viewport_f0110_door_button_raster_pc34(
 {
     CSB_V1_ViewportDoorButtonPlanPc34 plan;
     const DM1_WallFrame *zone;
-    int dst_width, dst_height, written = 0, y;
+    int dst_width, dst_height, bitmap_width, bitmap_height, written = 0, y;
     uint32_t x_step = 0u, y_step = 0u, y_position;
 
     if (!source_pixels || source_width <= 0 || source_height <= 0 ||
@@ -127,18 +127,29 @@ int csb_v1_viewport_f0110_door_button_raster_pc34(
         zone->right_x >= viewport_width || zone->bottom_y >= viewport_height)
         return 0;
 
+    bitmap_width = source_width;
+    bitmap_height = source_height;
     if (view_door_button_index != DM1_VIEW_DOOR_BUTTON_D1C) {
-        /* ReDMCSB BLTSHRNK.C F0129 uses a 6.6 source step and starts each
-         * axis at half one source step (F0720/F0721); its G0198/G0199 map is
-         * applied after sampling. */
+        /* F0110 selects C21 for D2 and C14 for D3. F0675 computes
+         * M078 dimensions before F0791/F0635 clips to the zone. The
+         * zone is not the requested bitmap size (e.g. D2 is 12 pixels
+         * wide, but a 16-pixel source scales to 10). F0129 samples
+         * using 6.6 steps based on those un-clipped dimensions. */
+        const unsigned int scale = view_door_button_index ==
+            DM1_VIEW_DOOR_BUTTON_D2C ? 21u : 14u;
+        bitmap_width = (int)(((uint64_t)(unsigned int)source_width * scale +
+                              (scale >> 1)) >> 5);
+        bitmap_height = (int)(((uint64_t)(unsigned int)source_height * scale +
+                               (scale >> 1)) >> 5);
+        if (bitmap_width <= 0 || bitmap_height <= 0) return 0;
         x_step = (uint32_t)(((uint64_t)(unsigned int)source_width << 6) /
-                            (unsigned int)dst_width);
+                            (unsigned int)bitmap_width);
         y_step = (uint32_t)(((uint64_t)(unsigned int)source_height << 6) /
-                            (unsigned int)dst_height);
+                            (unsigned int)bitmap_height);
         if (x_step == 0u || y_step == 0u) return 0;
-    } else if (dst_width > source_width || dst_height > source_height) {
-        return 0;
     }
+    if (dst_width > bitmap_width) dst_width = bitmap_width;
+    if (dst_height > bitmap_height) dst_height = bitmap_height;
 
     y_position = (view_door_button_index == DM1_VIEW_DOOR_BUTTON_D1C)
         ? 0u : y_step >> 1;

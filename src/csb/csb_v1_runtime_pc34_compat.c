@@ -5532,15 +5532,6 @@ static int csb_v1_runtime_direction_from_source_to_destination(
     int source_y,
     int dest_x,
     int dest_y);
-static void csb_v1_runtime_set_active_group_aspect_attacking(
-    CSB_V1_RuntimeProfile *profile,
-    uint16_t group_thing,
-    int level,
-    int map_x,
-    int map_y,
-    int creature_type,
-    int creature_index,
-    int attacking);
 static void csb_v1_runtime_compact_active_group_state_after_kill(
     CSB_V1_RuntimeProfile *profile,
     uint16_t group_thing,
@@ -5910,26 +5901,6 @@ static void csb_v1_runtime_schedule_c38_after_attack(
         creature_index,
         behavior_delay,
         aspect_time - profile->game_time);
-}
-
-static void csb_v1_runtime_schedule_c38_followup_event(
-    CSB_V1_RuntimeProfile *profile,
-    int map_index,
-    int map_x,
-    int map_y,
-    int creature_type,
-    int creature_index,
-    uint32_t attack_delay_ticks)
-{
-    csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
-        profile,
-        map_index,
-        map_x,
-        map_y,
-        creature_type,
-        creature_index,
-        attack_delay_ticks,
-        1u);
 }
 
 static void csb_v1_runtime_apply_creature_aspect_timeline_record(
@@ -7919,7 +7890,6 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
         int thing_type;
         int thing_size;
         int behavior;
-        int next_behavior;
         int movement_ticks;
         int creature_count;
         int creature_size;
@@ -11357,22 +11327,6 @@ static int csb_v1_runtime_drop_group_slot_possessions(
     return 1;
 }
 
-static uint32_t csb_v1_runtime_champion_occupied_slot_mask(
-    const CSB_V1_Champion *champion)
-{
-    uint32_t mask = 0u;
-    int i;
-
-    if (!champion) return 0u;
-    for (i = 0; i < CSB_V1_SLOT_COUNT && i < 32; ++i) {
-        uint16_t thing = champion->Slots[i];
-        if (thing != 0xFFFFu && thing != 0xFFFEu) {
-            mask |= (uint32_t)(1u << i);
-        }
-    }
-    return mask;
-}
-
 static int csb_v1_runtime_link_stolen_thing_to_group_slot(
     CSB_V1_DungeonData *dungeon,
     uint8_t *group_record,
@@ -11462,6 +11416,43 @@ static void csb_v1_runtime_object_modifiers_pc34(
     champion->Attributes |= 0x0800u | CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
 }
 
+/* CHAMPION.C F0308. M005 and M002 advance the same G0349 stream.
+ * A successful first gate leaves Luck unchanged. */
+static int csb_v1_runtime_is_lucky_f0308_pc34(
+    const CSB_V1_RuntimeProfile *profile, CSB_V1_Champion *champion,
+    struct RngState_Compat *rng, int percentage)
+{
+    int current, minimum, maximum, lucky = 0, legacy;
+    uint16_t *stat = champion->Statistics[CSB_V1_STAT_LUCK];
+    legacy = profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20J ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+    if (F0732_COMBAT_RngRandom_Compat(rng, 2) &&
+        F0732_COMBAT_RngRandom_Compat(rng, 100) > percentage) return 1;
+    current = legacy ? (int)(uint8_t)stat[CSB_V1_STAT_CUR] : (int)(int8_t)(uint8_t)stat[CSB_V1_STAT_CUR];
+    minimum = legacy ? (int)(uint8_t)stat[CSB_V1_STAT_MIN] : (int)(int8_t)(uint8_t)stat[CSB_V1_STAT_MIN];
+    maximum = legacy ? (int)(uint8_t)stat[CSB_V1_STAT_MAX] : (int)(int8_t)(uint8_t)stat[CSB_V1_STAT_MAX];
+    if (legacy && current > 0)
+        lucky = F0732_COMBAT_RngRandom_Compat(rng, current) > percentage;
+    else if (!legacy && current > 0)
+        lucky = F0732_COMBAT_RngRandom_Compat(rng, (unsigned char)current << 1) > percentage;
+    current += lucky ? -2 : 2;
+    current = current < minimum ? minimum : current > maximum ? maximum : current;
+    stat[CSB_V1_STAT_CUR] = (uint8_t)current;
+    return lucky;
+}
+
+static void csb_v1_runtime_hand_object_state_pc34(
+    CSB_V1_RuntimeProfile *profile, int slot, uint16_t thing, int added);
+
+static void csb_v1_runtime_write_f0190_flee_delay_to_active_group(
+    CSB_V1_RuntimeProfile *, uint16_t, int, int, int, int);
+static void csb_v1_runtime_write_f0190_flee_delay_to_item16(
+    CSB_V1_RuntimeProfile *, uint16_t, int, int, int, int);
+
 static int csb_v1_runtime_apply_giggler_steal_timeline_record(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_DungeonData *dungeon,
@@ -11475,10 +11466,8 @@ static int csb_v1_runtime_apply_giggler_steal_timeline_record(
     CSB_V1_F0193GigglerStealReceiptPc34 giggler_receipt;
     struct DM1GigglerStealResult_Compat steal;
     struct RngState_Compat rng;
-    uint32_t remaining_mask;
     uint16_t flags;
     int dexterity;
-    int attempt;
 
     if (!profile || !dungeon || !group_record || !record ||
         !csb_v1_runtime_f0193_giggler_steal_receipt_pc34(
@@ -11491,42 +11480,32 @@ static int csb_v1_runtime_apply_giggler_steal_timeline_record(
     }
 
     champion = &profile->party_state.Champions[champion_index];
-    dexterity = csb_v1_runtime_stat_or_default(
-        champion,
-        CSB_V1_STAT_DEX,
-        CSB_V1_STAT_CUR);
-    F0730_COMBAT_RngInit_Compat(
-        &rng,
-        csb_v1_runtime_creature_attack_seed(
-            profile,
-            record,
-            DM1_CREATURE_TYPE_GIGGLER,
-            creature_index,
-            champion_index));
-    if (!F0822_DM1_GIGGLER_ResolveStealAttempt_Compat(
-            dexterity,
-            csb_v1_runtime_champion_occupied_slot_mask(champion),
-            0,
-            &rng,
-            &steal)) {
-        return 0;
-    }
-
-    /* ReDMCSB GROUP.C F0193 lines 1032-1075 walks the source G0025 steal
-     * table (DATA.C:244-251) with the shared resolver's counter and
-     * backpack RANDOM(17) expansion; the returned stolenSlotMask already
-     * carries the exact source slot indices, so the runtime consumes the
-     * mask directly instead of re-walking a local slot table. */
-    remaining_mask = steal.stolenSlotMask;
-    for (attempt = 0; attempt < CSB_V1_SLOT_COUNT && attempt < 32 &&
-                    remaining_mask != 0u; ++attempt) {
-        int slot = attempt;
-        uint32_t slot_mask = (uint32_t)(1u << slot);
-        uint16_t stolen_thing;
-
-        if ((remaining_mask & slot_mask) == 0u) continue;
-        remaining_mask &= ~slot_mask;
-        stolen_thing = champion->Slots[slot];
+    F0730_COMBAT_RngInit_Compat(&rng, profile->csbwin_random_seed_valid
+        ? profile->csbwin_random_seed : csb_v1_runtime_creature_attack_seed(
+            profile, record, DM1_CREATURE_TYPE_GIGGLER, creature_index, champion_index));
+    dexterity = csb_v1_runtime_champion_dexterity_pc34_compat(
+        profile, champion_index, &rng);
+    {
+        static const int source_slots[8] = {10, 11, 13, 12, 10, 13, 6, 13};
+        int hand_table = profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+            profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI ||
+            profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+            profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+        int percentage = 100 - dexterity;
+        int counter;
+        memset(&steal, 0, sizeof(steal));
+        counter = F0732_COMBAT_RngRandom_Compat(&rng, 8);
+        while (percentage > 0 &&
+               !csb_v1_runtime_is_lucky_f0308_pc34(profile, champion, &rng, percentage)) {
+            int slot = hand_table ? (counter == 0 ? 1 : 0) : source_slots[counter & 7];
+            uint16_t stolen_thing;
+            if (!hand_table && slot == 13)
+                slot += F0732_COMBAT_RngRandom_Compat(&rng, 17);
+            stolen_thing = champion->Slots[slot];
+            if (stolen_thing != THING_NONE && stolen_thing != THING_ENDOFLIST) {
+                steal.objectStolen = 1;
         {
             /* ReDMCSB CHAMPION.C F0300 subtracts F0140's object weight
              * and marks LOAD when F0193 removes a stolen possession. */
@@ -11536,37 +11515,68 @@ static int csb_v1_runtime_apply_giggler_steal_timeline_record(
                     dungeon, group_record, stolen_thing)) {
                 csb_v1_runtime_object_modifiers_pc34(
                     profile, champion, slot, stolen_thing, -1);
+                /* CHAMPION.C F0300 clears the neck item's charge. The
+                 * illumulet also removes the source's power-2 light. */
+                if (slot == CSB_V1_SLOT_NECK) {
+                    int icon = csb_v1_runtime_object_icon_index(profile, stolen_thing);
+                    if (icon >= 10 && icon <= 13) {
+                        int type, size;
+                        uint8_t *object = csb_v1_runtime_mutable_thing_record(
+                            dungeon, stolen_thing, &type, &size);
+                        if (object && type == THING_TYPE_JUNK && size >= 4) {
+                            uint16_t word = csb_v1_runtime_read_u16(object + 2);
+                            csb_v1_runtime_write_u16(object + 2, word & 0x3fffu);
+                            if (icon >= 12) {
+                                unsigned light = (unsigned)(
+                                    profile->party_state.MagicalLightAmount - 12) & 0xffffu;
+                                profile->party_state.MagicalLightAmount = (int16_t)(
+                                    light >= 32768u ? (int)light - 65536 : (int)light);
+                            }
+                        }
+                    }
+                }
+                /* F0193 removes possessions via F0300, including the
+                 * hand's object state and F0388's acting-champion clear. */
+                csb_v1_runtime_hand_object_state_pc34(profile, slot, stolen_thing, 0);
+                if (slot == CSB_V1_SLOT_ACTION_HAND) {
+                    champion->Attributes |= 0x8000u;
+                    if (profile->acting_champion_ordinal == champion_index + 1) {
+                        profile->acting_champion_ordinal = 0;
+                        profile->f0388_clear_acting_pending = 1;
+                    }
+                }
                 champion->Slots[slot] = 0xFFFFu;
                 champion->Load = (uint16_t)(champion->Load - stolen_weight);
                 champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
             }
         }
+            }
+            counter = (counter + 1) & 7;
+            percentage -= 20;
+        }
+        if (F0732_COMBAT_RngRandom_Compat(&rng, 8) == 0 ||
+            (steal.objectStolen && F0732_COMBAT_RngRandom_Compat(&rng, 2) != 0)) {
+            steal.shouldFlee = 1;
+            steal.fleeDelayTicks = F0732_COMBAT_RngRandom_Compat(&rng, 64) + 20;
+            steal.newBehavior = DM1_BEHAVIOR_FLEE;
+        }
+        if (profile->csbwin_random_seed_valid) profile->csbwin_random_seed = rng.seed;
     }
 
-    flags = csb_v1_runtime_read_u16(group_record + 14);
     if (steal.shouldFlee) {
+        /* GROUP.C F0193 writes ACTIVE_GROUP.DelayFleeingFromTarget and
+         * Behavior immediately. F0209 owns the next event; the delay is
+         * fear duration, not a timer delay before the group can move. */
+        csb_v1_runtime_write_f0190_flee_delay_to_active_group(
+            profile, group_thing, record->mapIndex, record->mapX,
+            record->mapY, steal.fleeDelayTicks);
+        csb_v1_runtime_write_f0190_flee_delay_to_item16(
+            profile, group_thing, record->mapIndex, record->mapX,
+            record->mapY, steal.fleeDelayTicks);
+        flags = csb_v1_runtime_read_u16(group_record + 14);
         flags = (uint16_t)((flags & 0xFFF0u) |
                            (uint16_t)(steal.newBehavior & 0x0F));
         csb_v1_runtime_write_u16(group_record + 14, flags);
-        csb_v1_runtime_schedule_c37_group_event(
-            profile,
-            record->mapIndex,
-            record->mapX,
-            record->mapY,
-            DM1_CREATURE_TYPE_GIGGLER,
-            (uint32_t)((steal.fleeDelayTicks > 0) ?
-                           steal.fleeDelayTicks :
-                           1));
-    } else if (!profile->game_over) {
-        csb_v1_runtime_schedule_c38_followup_event(
-            profile,
-            record->mapIndex,
-            record->mapX,
-            record->mapY,
-            DM1_CREATURE_TYPE_GIGGLER,
-            creature_index,
-            (uint32_t)csb_v1_runtime_creature_attack_ticks(
-                DM1_CREATURE_TYPE_GIGGLER));
     }
     return 1;
 }
@@ -12019,65 +12029,6 @@ static void csb_v1_runtime_set_active_group_target(
      * longer visible. */
     state->target_map_x = target_x;
     state->target_map_y = target_y;
-}
-
-static void csb_v1_runtime_set_active_group_aspect_attacking(
-    CSB_V1_RuntimeProfile *profile,
-    uint16_t group_thing,
-    int level,
-    int map_x,
-    int map_y,
-    int creature_type,
-    int creature_index,
-    int attacking)
-{
-    CSB_V1_RuntimeActiveGroupState *state;
-    struct RngState_Compat rng;
-    uint32_t seed;
-    int random_value;
-
-    if (!profile || creature_index < 0 || creature_index > 3) return;
-    state = csb_v1_runtime_active_group_state_for_thing(profile, group_thing);
-    if (!state) {
-        state = csb_v1_runtime_active_group_state_for(
-            profile,
-            group_thing,
-            level,
-            map_x,
-            map_y,
-            1);
-    }
-    if (!state) return;
-
-    if (creature_type < 0 || creature_type >= DM1_CREATURE_TYPE_COUNT) {
-        if (attacking) {
-            state->aspect[creature_index] =
-                (uint8_t)(state->aspect[creature_index] | 0x80u);
-        } else {
-            state->aspect[creature_index] =
-                (uint8_t)(state->aspect[creature_index] & ~0x80u);
-        }
-        return;
-    }
-
-    /* ReDMCSB GROUP.C F0179 lines 222-305 rewrites ActiveGroup.Aspect
-     * with horizontal/vertical offset bits plus attack/non-attack flip
-     * state, preserving only IS_ATTACKING and FLIP_BITMAP from the previous
-     * value before the update. Firestaff reuses the shared DM1/CSB creature
-     * graphic-info helper for that bit layout and keeps the RNG local to
-     * this bounded runtime slice. */
-    seed = profile->dungeon_seed ^
-           (uint32_t)(profile->game_time * 2654435761u) ^
-           ((uint32_t)group_thing << 10) ^
-           ((uint32_t)(creature_index & 3) << 4) ^
-           (attacking ? 0xA17Au : 0x51C3u);
-    F0730_COMBAT_RngInit_Compat(&rng, seed);
-    random_value = F0732_COMBAT_RngRandom_Compat(&rng, 65536);
-    state->aspect[creature_index] = dm1_creature_cycle_aspect_frame(
-        creature_type,
-        state->aspect[creature_index],
-        attacking,
-        random_value);
 }
 
 static void csb_v1_runtime_set_active_group_direction_all(
@@ -16622,6 +16573,16 @@ int csb_v1_runtime_decode_visible_inscription_text_pc34(
     return used > 0;
 }
 
+/* PANEL.C F0349 clamps both vitals after every successful consumption,
+ * including the water, waterskin and food branches. */
+static void csb_v1_runtime_f0349_clamp_vitals(CSB_V1_Champion *champion)
+{
+    if (champion->CurrentStamina > champion->MaximumStamina)
+        champion->CurrentStamina = champion->MaximumStamina;
+    if (champion->CurrentHealth > champion->MaximumHealth)
+        champion->CurrentHealth = champion->MaximumHealth;
+}
+
 int csb_v1_runtime_consume_water_potion_from_leader_hand_pc34(
     CSB_V1_RuntimeProfile *profile,
     int champion_index)
@@ -16671,6 +16632,7 @@ int csb_v1_runtime_consume_water_potion_from_leader_hand_pc34(
     water = champion->Water + 1600;
     if (water > 2048) water = 2048;
     champion->Water = (int16_t)water;
+    csb_v1_runtime_f0349_clamp_vitals(champion);
     word = (uint16_t)((word & 0x80ffu) | (20u << 8));
     csb_v1_runtime_write_u16(record + 2, word);
     /* DUNGEON.C F0140: every non-empty potion weighs 3 and C20 weighs 1. */
@@ -16751,6 +16713,7 @@ int csb_v1_runtime_drink_waterskin_from_leader_hand_pc34(
     water = champion->Water + 800;
     if (water > 2048) water = 2048;
     champion->Water = (int16_t)water;
+    csb_v1_runtime_f0349_clamp_vitals(champion);
     leader->Load = (uint16_t)(leader->Load - (old_weight - new_weight));
     leader->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
     champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
@@ -16917,10 +16880,7 @@ int csb_v1_runtime_consume_potion_from_leader_hand_pc34(
     default:
         break;
     }
-    if (champion->CurrentStamina > champion->MaximumStamina)
-        champion->CurrentStamina = champion->MaximumStamina;
-    if (champion->CurrentHealth > champion->MaximumHealth)
-        champion->CurrentHealth = champion->MaximumHealth;
+    csb_v1_runtime_f0349_clamp_vitals(champion);
     csb_v1_runtime_write_u16(record + 2,
                              (uint16_t)((word & 0x80ffu) | (20u << 8)));
     leader->Load = (uint16_t)(leader->Load - (old_weight - new_weight));
@@ -16986,6 +16946,7 @@ int csb_v1_runtime_consume_food_from_leader_hand_pc34(
     food = champion->Food + kFoodAmounts[icon_index - 168];
     if (food > 2048) food = 2048;
     champion->Food = (int16_t)food;
+    csb_v1_runtime_f0349_clamp_vitals(champion);
     csb_v1_runtime_write_u16(record, THING_NONE);
     profile->party_state.LeaderHandThing = THING_NONE;
     if (profile->csbwin_gameblock2_summary_valid) {
@@ -17667,6 +17628,53 @@ unsigned int csb_v1_runtime_champion_movement_ticks_pc34_compat(
     if (csb_v1_runtime_object_icon_index(profile,
             champion->Slots[CSB_V1_SLOT_FEET]) == 194 && ticks > 0u) ticks--;
     return ticks;
+}
+
+/* CHAMPION.C F0311. MEDIA609 applies the minimum-two clamp on
+ * Amiga/F31; the Atari source branch omits it. */
+int csb_v1_runtime_champion_dexterity_pc34_compat(
+    const CSB_V1_RuntimeProfile *profile, int champion_index,
+    struct RngState_Compat *rng)
+{
+    const CSB_V1_Champion *champion;
+    unsigned int maximum_load;
+    int dexterity, lower, upper;
+    if (!profile || !profile->party_state_valid || !rng || champion_index < 0 ||
+        champion_index >= profile->party_state.ChampionCount ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS) return 0;
+    champion = &profile->party_state.Champions[champion_index];
+    maximum_load = csb_v1_runtime_champion_maximum_load_pc34_compat(
+        profile, champion_index);
+    if (!maximum_load) return 0;
+    dexterity = F0732_COMBAT_RngRandom_Compat(rng, 8) +
+        champion->Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_CUR];
+    dexterity -= (int)(((long)(dexterity >> 1) * champion->Load) / maximum_load);
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI ||
+        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        if (dexterity < 2) dexterity = 2;
+    }
+    if (profile->csbwin_party_sleeping) dexterity >>= 1;
+    /* Atari ST 2.1 original disassembly v66a8 evaluates the upper
+     * bound first, as do F31 CHTWE/CHTWJ.EXP. Amiga 3.3 KAOS.FTL
+     * F0311 evaluates the lower first. Other variants retain the existing
+     * order until independently verified. */
+    if (profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+        profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        upper = 100 - F0732_COMBAT_RngRandom_Compat(rng, 8);
+        lower = 1 + F0732_COMBAT_RngRandom_Compat(rng, 8);
+    } else {
+        lower = 1 + F0732_COMBAT_RngRandom_Compat(rng, 8);
+        upper = 100 - F0732_COMBAT_RngRandom_Compat(rng, 8);
+    }
+    dexterity >>= 1;
+    if (dexterity < lower) dexterity = lower;
+    if (dexterity > upper) dexterity = upper;
+    return dexterity;
 }
 
 static int csb_v1_runtime_f0312_action_hand_strength(

@@ -1413,6 +1413,11 @@ unsigned int csb_v1_runtime_champion_maximum_load_pc34_compat(
     const CSB_V1_RuntimeProfile *profile, int champion_index);
 unsigned int csb_v1_runtime_champion_movement_ticks_pc34_compat(
     const CSB_V1_RuntimeProfile *profile, int champion_index);
+struct RngState_Compat;
+/* ReDMCSB CHAMPION.C F0311. Consumes the source dexterity and bound rolls. */
+int csb_v1_runtime_champion_dexterity_pc34_compat(
+    const CSB_V1_RuntimeProfile *profile, int champion_index,
+    struct RngState_Compat *rng);
 int csb_v1_runtime_set_load_bonus_dungeon(CSB_V1_RuntimeProfile *profile,
                                           int enabled);
 int csb_v1_runtime_get_load_bonus_dungeon(

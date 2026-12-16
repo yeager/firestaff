@@ -2217,6 +2217,9 @@ static void make_c38_giggler_steal_fixture(CSB_V1_RuntimeProfile *profile,
     csb_v1_runtime_init(profile, NULL);
     profile->chaos_magic.magic_initialized = 1;
     profile->dungeon_seed = 0xC5B10742u;
+    profile->variant_id = CSB_V1_VARIANT_ST21_EN;
+    profile->csbwin_random_seed_valid = 1;
+    profile->csbwin_random_seed = game_time * UINT32_C(2654435761);
     profile->dungeon_handle = dungeon;
     profile->current_level = 0;
     profile->party_x = 1;
@@ -2603,6 +2606,51 @@ static int expected_c38_shared_combat_damage(
             result.damageApplied > 0)
         ? result.damageApplied
         : 0;
+}
+
+static void test_csb_f0311_dexterity(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_Champion *champion;
+    int variant;
+    const int variants[] = {CSB_V1_VARIANT_ST21_EN,
+                            CSB_V1_VARIANT_FMTOWNS_EN,
+                            CSB_V1_VARIANT_FMTOWNS_JA,
+                            CSB_V1_VARIANT_AMIGA31_EN};
+    csb_v1_runtime_init(&profile, NULL);
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.csbwin_party_sleeping = 1;
+    champion = &profile.party_state.Champions[0];
+    memset(champion->Slots, 0xff, sizeof(champion->Slots));
+    champion->Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_CUR] = 30;
+    champion->Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_CUR] = 0;
+    champion->MaximumStamina = champion->CurrentStamina = 100;
+    champion->Load = 0;
+    for (variant = 0; variant < 4; variant++) {
+        struct RngState_Compat rng;
+        uint32_t expected_seed = 1u;
+        int dexterity, lower, upper;
+        profile.variant_id = variants[variant];
+        rng.seed = expected_seed;
+        dexterity = test_source_random(&expected_seed, 8);
+        if (variant != 0 && dexterity < 2) dexterity = 2;
+        dexterity >>= 1;
+        if (variant < 3) {
+            upper = 100 - test_source_random(&expected_seed, 8);
+            lower = 1 + test_source_random(&expected_seed, 8);
+        } else {
+            lower = 1 + test_source_random(&expected_seed, 8);
+            upper = 100 - test_source_random(&expected_seed, 8);
+        }
+        dexterity >>= 1;
+        if (dexterity < lower) dexterity = lower;
+        if (dexterity > upper) dexterity = upper;
+        CHECK(csb_v1_runtime_champion_dexterity_pc34_compat(
+                  &profile, 0, &rng) == dexterity,
+              "F0311 applies variant-specific bounds and rest");
+        CHECK(rng.seed == expected_seed, "F0311 consumes three source rolls");
+    }
 }
 
 static void test_csb_door_crush_reopens_on_party(void)
@@ -5637,6 +5685,158 @@ static void test_csb_f0328_removes_action_hand_modifiers(void)
           "F0300 marks action hand, load, panel and statistics");
 }
 
+static void test_c38_giggler_flee_duration(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData d;
+    uint8_t raw[160];
+    unsigned i;
+    int found = 0;
+    for (i = 0; i < 512u && !found; ++i) {
+        unsigned j;
+        make_c38_giggler_steal_fixture(&p, &d, raw, sizeof(raw), i);
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_random_seed = i * 2654435761u;
+        (void)csb_v1_runtime_tick_v1(&p);
+        if ((test_get_le16(raw, 96) & 15u) != 5u) continue;
+        found = 1;
+        CHECK(count_queued_event_type(&p, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 0,
+              "F0193 does not schedule C37 for the fear duration");
+        CHECK(count_queued_event_type(&p, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) == 1,
+              "F0209 retains its next creature behavior event");
+        for (j = 0; j < p.active_group_state_count; ++j)
+            if (p.active_group_state[j].valid &&
+                p.active_group_state[j].group_thing == (4u << 10)) break;
+        CHECK(j < p.active_group_state_count &&
+              p.active_group_state[j].delay_fleeing_from_target >= 20u &&
+              p.active_group_state[j].delay_fleeing_from_target <= 83u,
+              "F0193 stores the fear duration in the active group");
+    }
+    CHECK(found, "C38 reaches a source flee decision");
+}
+
+
+static void test_c38_giggler_f0308_luck(void)
+{
+    static const struct { int variant; uint32_t seed; int expected; } cases[] = {
+        { CSB_V1_VARIANT_AMIGA31_EN, 0u, 34 },
+        { CSB_V1_VARIANT_AMIGA35_EN, 0u, 34 },
+        { CSB_V1_VARIANT_FMTOWNS_EN, 2654435761u, 36 },
+        { CSB_V1_VARIANT_FMTOWNS_JA, 2654435761u, 36 }
+    };
+    size_t i;
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData d;
+        uint8_t raw[160];
+        uint16_t *luck;
+        make_c38_giggler_steal_fixture(&p, &d, raw, sizeof(raw), 0);
+        p.variant_id = (CSB_V1_VariantId)cases[i].variant;
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_random_seed = cases[i].seed;
+        luck = p.party_state.Champions[0].Statistics[CSB_V1_STAT_LUCK];
+        luck[CSB_V1_STAT_MIN] = 1;
+        luck[CSB_V1_STAT_MAX] = 100;
+        (void)csb_v1_runtime_tick_v1(&p);
+        /* The tick consumes four RNG draws before F0193. F0311's
+         * platform-specific bound order precedes the F0308 checks. */
+        CHECK(luck[CSB_V1_STAT_CUR] == cases[i].expected,
+              "F0193 checks F0308 before each theft using the native luck range");
+    }
+}
+static void test_c38_giggler_action_hand_state(void)
+{
+    static const struct { int type, slot; uint16_t before, after; } cases[] = {
+        { THING_TYPE_SCROLL, CSB_V1_SLOT_ACTION_HAND, 0x0037u, 0x0437u },
+        { THING_TYPE_WEAPON, CSB_V1_SLOT_ACTION_HAND, 0x8c02u, 0x0c02u },
+        { THING_TYPE_SCROLL, CSB_V1_SLOT_READY_HAND, 0x0037u, 0x0037u },
+        { THING_TYPE_WEAPON, CSB_V1_SLOT_READY_HAND, 0x8c02u, 0x0c02u }
+    };
+    size_t i;
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[160];
+        uint16_t thing = (uint16_t)(cases[i].type << 10);
+        unsigned tick;
+        int found = 0;
+        for (tick = 0; tick < 512u && !found; ++tick) {
+            CSB_V1_Champion *c;
+            int slot;
+            make_c38_giggler_steal_fixture(&p, &dungeon, raw, sizeof(raw), tick);
+            dungeon.thing_data_bases[cases[i].type] = 98;
+            dungeon.thing_type_counts[cases[i].type] = 1;
+            test_put_le16(raw, 98, THING_ENDOFLIST);
+            test_put_le16(raw, 100, cases[i].before);
+            c = &p.party_state.Champions[0];
+            for (slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot) c->Slots[slot] = THING_NONE;
+            c->Slots[cases[i].slot] = thing;
+            c->Attributes = 0;
+            p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+            p.csbwin_random_seed_valid = 1;
+            p.csbwin_random_seed = tick * 2654435761u;
+            p.acting_champion_ordinal = 1;
+            p.f0388_clear_acting_pending = 0;
+            (void)csb_v1_runtime_tick_v1(&p);
+            if (c->Slots[cases[i].slot] == THING_NONE) {
+                found = 1;
+                CHECK(test_get_le16(raw, 100) == cases[i].after,
+                      "F0300 stolen action-hand object changes state");
+                if (cases[i].slot == CSB_V1_SLOT_ACTION_HAND) {
+                    CHECK((c->Attributes & 0x8000u) != 0,
+                          "F0300 marks stolen action hand");
+                    CHECK(p.acting_champion_ordinal == 0 &&
+                          csb_v1_runtime_take_f0388_clear_acting(&p),
+                          "F0300 clears the acting champion via F0388");
+                } else {
+                    CHECK(p.acting_champion_ordinal == 1,
+                          "F0300 ready-hand removal preserves acting champion");
+                }
+            }
+        }
+        CHECK(found, "C38 steals the source action-hand object");
+    }
+}
+
+static void test_c38_giggler_stolen_neck_charge(void)
+{
+    static const struct { unsigned subtype, icon; int light; } cases[] = {
+        {2, 11, 40}, {3, 13, 28}
+    };
+    size_t i;
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[160];
+        uint16_t thing = (uint16_t)(THING_TYPE_JUNK << 10);
+        unsigned tick;
+        int found = 0;
+        for (tick = 0; tick < 512u && !found; ++tick) {
+            CSB_V1_Champion *c;
+            int slot;
+            make_c38_giggler_steal_fixture(&p, &dungeon, raw, sizeof(raw), tick);
+            dungeon.thing_data_bases[THING_TYPE_JUNK] = 98;
+            dungeon.thing_type_counts[THING_TYPE_JUNK] = 1;
+            test_put_le16(raw, 98, THING_ENDOFLIST);
+            test_put_le16(raw, 100, (uint16_t)(0x4000u | cases[i].subtype));
+            c = &p.party_state.Champions[0];
+            for (slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot) c->Slots[slot] = THING_NONE;
+            c->Slots[CSB_V1_SLOT_NECK] = thing;
+            p.party_state.MagicalLightAmount = 40;
+            if (csb_v1_runtime_object_icon_index(&p, thing) != (int)cases[i].icon) break;
+            (void)csb_v1_runtime_tick_v1(&p);
+            if (c->Slots[CSB_V1_SLOT_NECK] == THING_NONE) {
+                found = 1;
+                CHECK(test_get_le16(raw, 100) == cases[i].subtype,
+                      "F0300 stolen neck item loses its charge");
+                CHECK(p.party_state.MagicalLightAmount == cases[i].light,
+                      "F0300 removes only the illumulet's power-2 light");
+            }
+        }
+        CHECK(found, "C38 steals the charged source neck item");
+    }
+}
+
 static void test_c38_giggler_steals_hand_slots_into_group_slot_chain(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -6072,6 +6272,12 @@ static void test_csb_f0349_candidate_hand_guard(void)
               "F0349 candidate refuses held consumables without mutation");
 
         profile.candidate_champion_ordinal = 0;
+        /* PANEL.C F0349 clamps both vitals after every consumed object,
+         * including water, waterskins and food, not only other potions. */
+        champion->CurrentHealth = 101;
+        champion->MaximumHealth = 100;
+        champion->CurrentStamina = 51;
+        champion->MaximumStamina = 50;
         if (family == 0)
             accepted = csb_v1_runtime_consume_water_potion_from_leader_hand_pc34(&profile, 0);
         else if (family == 1)
@@ -6081,6 +6287,8 @@ static void test_csb_f0349_candidate_hand_guard(void)
         else
             accepted = csb_v1_runtime_consume_food_from_leader_hand_pc34(&profile, 0);
         CHECK(accepted, "F0349 permits the same held consumable after leaving the mirror");
+        CHECK(champion->CurrentHealth == 100 && champion->CurrentStamina == 50,
+              "F0349 clamps both vitals after every held consumable");
     }
 }
 
@@ -13687,6 +13895,7 @@ int main(void)
     test_csb_overlapping_spell_expiry();
     test_timeline_events_fire_before_game_time_increment();
     test_csb_door_crush_reopens_on_party();
+    test_csb_f0311_dexterity();
     test_csb_door_closed_trigger_noop();
     test_timeline_square_events_mutate_real_format_map_bytes();
     test_timeline_corridor_text_and_generator_mutations();
@@ -13715,6 +13924,10 @@ int main(void)
     test_c37_half_square_direction_debounces_same_tick();
     test_c37_attack_entry_turns_active_group_per_creature();
     test_c38_poison_followup_and_c75_tick();
+    test_c38_giggler_stolen_neck_charge();
+    test_c38_giggler_flee_duration();
+    test_c38_giggler_f0308_luck();
+    test_c38_giggler_action_hand_state();
     test_c38_giggler_steals_hand_slots_into_group_slot_chain();
     test_c38_giggler_removes_equipped_object_modifiers();
     test_c38_red_dragon_launches_source_projectile();
