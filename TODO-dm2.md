@@ -4027,3 +4027,13 @@ its initial champion marker comes from the dungeon at
 TRV2. The
 capture artifacts and temporary DOSBox-X process remained local; no game data
 was copied.
+
+2026-12-16 DM2 DOS right-panel refresh audit: `DM2_ACTIVATE_ACTION_HAND`
+synchronously calls `DM2_UPDATE_RIGHT_PANEL` in the source; Firestaff's
+`dm2_v1_UPDATE_RIGHT_PANEL` helper only maps a transmitted UI event to a mode
+receipt and has no production M11 caller or draw/flush owner. The named-symbol
+rows for `UPDATE_RIGHT_PANEL` and `DM2_UPDATE_RIGHT_PANEL` were incorrectly
+marked complete and now remain partial. Bind the real event and panel mode to
+the live runtime, implement the source panel branch with authenticated GDAT
+commands, and verify the input-to-redraw path against retail. Do not equate the
+receipt helper with a rendered panel.
