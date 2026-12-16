@@ -13267,3 +13267,5 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Added live-bank descriptor selection and the guarded post-call party stores. See [pose ownership](docs/theron-scene-pose-owner.md).
 
 - Added the post-search idle continuation and its guarded search restart. See [idle continuation](docs/theron-scene-post-idle.md).
+
+- Added the five ordered display camera probes and their guarded return stores. See [display prelude](docs/theron-scene-a097-calls.md).

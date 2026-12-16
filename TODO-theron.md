@@ -3187,3 +3187,7 @@ that route against native Firestaff. Preserve this evidence boundary in
   Connect the caller's continuation and live movement ownership.
 - CPU IRQ priority can be projected from explicit boundary snapshots.
   Instruction timing and delayed mask ownership remain unbound.
+
+- The first five $A097 camera returns now preserve the source store order.
+  Bind the live world tile reader and resolve the $A0EE continuation before
+  using the result for live display.

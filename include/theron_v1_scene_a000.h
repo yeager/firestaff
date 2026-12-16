@@ -5,11 +5,11 @@
 
 typedef struct {
     TheronV1SceneCameraSource camera;
-    uint8_t calls[2][5];
+    uint8_t calls[5][5];
     uint32_t tag;
 } TheronV1SceneA000Source;
 
-/* Authenticate the source camera transform and the first two $A097
+/* Authenticate the source camera transform and the first five $A097
  * call sites, including their inline arguments. */
 bool theron_v1_scene_a000_read(const uint8_t *track, size_t size,
     const char *md5, TheronV1SceneA000Source *out);
@@ -24,7 +24,7 @@ typedef struct {
     uint8_t tile, returned_x;
 } TheronV1SceneA000Result;
 
-/* Project the returned X for one of the first two $A097 calls. The
+/* Project the returned X for one of the first five $A097 calls. The
  * caller owns live $40/$41/$3F, $2D/$2E and the mapped tile reader.
  * Out-of-bounds coordinates return zero without reading a tile.
  * This projects the return value, not the bank or scratch writes of

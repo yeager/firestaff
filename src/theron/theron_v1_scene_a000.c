@@ -27,7 +27,7 @@ bool theron_v1_scene_a000_read(const uint8_t *track, size_t size,
         routine[0x16] != 0xa9u || routine[0x17] != 3u ||
         routine[0x18] != 0x4cu || routine[0x19] != (jp ? 0xa3u : 0xa5u) ||
         routine[0x1a] != 0x59u) return false;
-    for (unsigned i = 0; i < 2; ++i) {
+    for (unsigned i = 0; i < 5; ++i) {
         if (!scene_media_copy_user(track, size, md5, bank + 0xc6u + i*8u,
                                    result.calls[i], sizeof result.calls[i]) ||
             result.calls[i][0] != 0x20u || result.calls[i][1] != 0u ||
@@ -44,7 +44,7 @@ bool theron_v1_scene_a000_project(const TheronV1SceneA000Source *source,
     void *context, TheronV1SceneA000Result *out)
 {
     TheronV1SceneA000Result result = {0};
-    if (!source || source->tag != A000_TAG || index >= 2u || !out ||
+    if (!source || source->tag != A000_TAG || index >= 5u || !out ||
         !theron_v1_scene_camera_target(&source->camera, x, y, facing,
                                        source->calls[index], 5u, &result.target))
         return false;
