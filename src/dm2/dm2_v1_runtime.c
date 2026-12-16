@@ -991,6 +991,8 @@ static int dm2_saved_map_gdat_summary(const DM2_V1_AssetLoader *loader,
     return 1;
 }
 
+static int dm2_runtime_map_wall_root(DM2_V1_RuntimeState *rt, uint16_t *root);
+
 /* The save-owned tile byte and c_map root are authoritative after GAME_LOAD.
  * Reuse the already source-bounded empty-chain summary only when the mounted
  * tile byte also matches and both owners prove an empty root. This permits
@@ -1034,7 +1036,6 @@ static int dm2_runtime_saved_magic_map_summary(
      * facing across the view also queries the adjacent record chain. */
     if (direction >= 0 && direction < 4 && (tile_class == 3u || tile_class == 4u)) {
         uint16_t link = saved_root;
-        unsigned count = 0;
         int cross_door = tile_class == 4u &&
             (((unsigned)saved_tile >> 3) & 1u) != ((unsigned)direction & 1u);
         if (cross_door) {
@@ -1051,15 +1052,7 @@ static int dm2_runtime_saved_magic_map_summary(
             if (neighbor == 0xffffu || (neighbor != DM2_THING_END_MARKER &&
                 ((neighbor >> 10) & 15u) <= 3u)) return 0;
         }
-        while (link != DM2_THING_END_MARKER && ((link >> 10) & 15u) <= 3u) {
-            int16_t next;
-            if (link == 0xffffu || count++ >= 256u ||
-                !dm2_v1_record_pool_next_link(&g_dm2_runtime.record_pools,
-                                               (int16_t)link, &next) ||
-                (uint16_t)next == link) return 0;
-            link = (uint16_t)next;
-        }
-        if (link == 0xffffu) return 0;
+        if (!dm2_runtime_map_wall_root(&g_dm2_runtime, &link)) return 0;
         out->level = map; out->x = x; out->y = y; out->direction = direction;
         out->tile_type = (uint8_t)tile_class;
         out->words[0] = tile_class == 4u ? (uint16_t)(0x10u + cross_door) : (uint16_t)(0x12u +
@@ -1150,19 +1143,27 @@ static int dm2_runtime_magic_map_teleporter_summary(
     const DM2_V1_SksaveMapOwner *owner, DM2_V1_MagicMapTileSummaryReceipt *out)
 {
     uint16_t root;
+    uint8_t seen[512] = {0};
     int first;
     if ((tile >> 5) != 5u) return 0;
     if (owner) {
         if (!dm2_v1_sksave_map_owner_tile_record_link(owner, map, x, y, &root)) return 0;
     } else {
         first = dm2_v1_dungeon_get_first_thing(rt->boot->dungeon_data, map, x, y);
+        if (first < -1 || first == 0xffff || (first < 0 && (tile & 0x10u))) return 0;
         root = first < 0 ? DM2_THING_END_MARKER : (uint16_t)first;
     }
-    for (unsigned n = 0; root != DM2_THING_END_MARKER && n < 64; ++n) {
+    /* SKW_SUMMARIZE_STONE_ROOM, SKWINDOS/dm2byf.cpp:5770-5782.
+     * The source skips the entire DB0..DB3 prefix. Detect cycles by
+     * record identity so a long valid chain is not truncated. */
+    while (root != DM2_THING_END_MARKER) {
         int16_t next;
         int pool = dm2_v1_record_handle_pool((int16_t)root);
+        unsigned key = root & 0x0fffu;
         if (pool < 0) return 0;
         if (pool > 3) break;
+        if (seen[key >> 3] & (1u << (key & 7u))) return 0;
+        seen[key >> 3] |= (uint8_t)(1u << (key & 7u));
         if (!dm2_v1_record_pool_next_link(&rt->record_pools, (int16_t)root, &next) ||
             (uint16_t)next == root) return 0;
         root = (uint16_t)next;
@@ -1268,8 +1269,6 @@ static int dm2_saved_map_decoration_candidates(const DM2_V1_SksaveMapOwner *owne
 
 /* SKW_0cee_185a (dm2byh.cpp:1509) decorates walls and suppresses
  * ornate alcoves outside the map. The caller has checked the root. */
-static int dm2_runtime_map_wall_root(DM2_V1_RuntimeState *rt, uint16_t *root);
-
 static int dm2_runtime_map_wall_summary(DM2_V1_RuntimeState *rt,
     const DM2_V1_SksaveMapOwner *owner, int map, int x, int y, int direction, uint8_t tile,
     uint16_t root,

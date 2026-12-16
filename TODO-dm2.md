@@ -4087,3 +4087,9 @@ receipt helper with a rendered panel.
 collision, stair and pit transitions, and stair-facing queries. Mounted games
 retain their original tile decoding. Resume transitions still require
 original-media runtime verification.
+
+2026-12-16 DM2 DOS teleporter map summaries now traverse the complete
+DB0..DB3 prefix with cycle detection. Long valid chains no longer fail at
+the previous 64-record limit. Original-media coverage remains open.
+Saved stair and door summaries use the same traversal instead of the
+previous 256-record limit. Door-side ornament handling remains open.
