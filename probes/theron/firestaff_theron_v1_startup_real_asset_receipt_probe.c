@@ -233,52 +233,6 @@ static void check_real_bitmap_routes_complete(
           name);
 }
 
-static void check_real_retail_iso_bitmap_partial(
-    const Theron_V1_StartupReceipt *r,
-    const char *prefix) {
-    char name[160];
-    unsigned int required_mask =
-        THERON_TRACK02_STARTUP_BITMAP_ROUTE_TITLE |
-        THERON_TRACK02_STARTUP_BITMAP_ROUTE_STAGE |
-        THERON_TRACK02_STARTUP_BITMAP_ROUTE_SOUL_ROOM |
-        THERON_TRACK02_STARTUP_BITMAP_ROUTE_FORCEFIELD;
-    unsigned int real_mask =
-        THERON_TRACK02_STARTUP_BITMAP_ROUTE_TITLE |
-        THERON_TRACK02_STARTUP_BITMAP_ROUTE_STAGE;
-
-    snprintf(name, sizeof(name), "%s retail ISO bitmap decode is OK", prefix);
-    check(r->startup_bitmap_decode_status == THERON_TRACK02_SIGNAL_OK, name);
-    snprintf(name, sizeof(name), "%s retail ISO reports all observed bitmap routes",
-             prefix);
-    check((r->startup_bitmap_route_mask & required_mask) == required_mask &&
-              (r->startup_bitmap_atlas_route_mask & required_mask) == required_mask,
-          name);
-    snprintf(name, sizeof(name), "%s retail ISO keeps real bitmap routes explicit",
-             prefix);
-    check(r->startup_bitmap_real_route_mask == real_mask &&
-              r->startup_bitmap_fallback_route_mask ==
-                  (required_mask & ~real_mask),
-          name);
-    snprintf(name, sizeof(name), "%s retail ISO does not claim complete bitmap proof",
-             prefix);
-    check(r->startup_bitmap_real_routes_complete == 0 &&
-              r->startup_bitmap_fallback_routes_allowed == 1,
-          name);
-    snprintf(name, sizeof(name), "%s retail ISO preserves real bitmap pixels", prefix);
-    check(r->startup_bitmap_atlas_nonzero_pixel_count > 0u &&
-              r->startup_bitmap_atlas_checksum != 0u,
-          name);
-    snprintf(name, sizeof(name), "%s retail ISO keeps only title/stage atlas widths",
-             prefix);
-    check(r->startup_bitmap_title_atlas_tile_count >= 8u &&
-              r->startup_bitmap_stage_atlas_tile_count >= 8u &&
-              r->startup_bitmap_title_atlas_width >= 64u &&
-              r->startup_bitmap_stage_atlas_width >= 64u &&
-              r->startup_bitmap_soul_room_atlas_tile_count < 8u &&
-              r->startup_bitmap_forcefield_atlas_tile_count < 8u,
-          name);
-}
-
 static void check_startup_chapter_placeholder(
     const Theron_V1_StartupReceipt *r,
     const char *prefix) {
@@ -1022,12 +976,18 @@ static void check_real_asset_path(void) {
          * variants.  JP Rev 1 ISO is a documented zero-fill so the
          * offsets stay zero. */
         if (strcmp(c->expected_md5, THERON_TRACK02_MD5_JP_REV1_ISO) != 0) {
+            check_real_bitmap_routes_complete(&r, "real receipt startup");
             if (strcmp(c->expected_md5, THERON_TRACK02_MD5_US_ISO) == 0 &&
                 r.descriptor_offset == 0x5b2406u) {
-                check_real_retail_iso_bitmap_partial(
-                    &r, "real receipt startup");
-            } else {
-                check_real_bitmap_routes_complete(&r, "real receipt startup");
+                check(r.startup_bitmap_iso_route_mask == 0x0fu &&
+                          r.startup_bitmap_iso_route_count == 4u &&
+                          r.startup_bitmap_iso_atlas_tile_count >= 56u,
+                      "US ISO receipt proves all four bitmap routes");
+                check(r.startup_bitmap_title_atlas_width >= 128u &&
+                          r.startup_bitmap_stage_atlas_width >= 128u &&
+                          r.startup_bitmap_soul_room_atlas_width >= 112u &&
+                          r.startup_bitmap_forcefield_atlas_width >= 112u,
+                      "US ISO receipt widens all startup bitmap routes");
             }
             check(r.descriptor_offset != 0u,
                   "real receipt has non-zero descriptor_offset");

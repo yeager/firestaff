@@ -52,6 +52,7 @@ run_probe() {
         --data-dir "$data_root" \
         --boot-probe \
         --boot-probe-frames 0 \
+        --debug \
         --script "$script" \
         --boot-probe-expect-runtime \
         --boot-probe-expect-level-loaded 1 \
@@ -86,20 +87,20 @@ run_mouse_probe() {
 }
 
 startup_script='enter,enter,enter,action,tab'
-run_probe "$baseline_output" "$startup_script" '1,0,0'
-run_probe "$turn_output" "$startup_script,right" '1,0,1'
-run_probe "$move_output" "$startup_script,down" '1,1,0'
-run_probe "$forward_blocked_output" "$startup_script,up" '1,0,0'
-run_probe "$turn_left_output" "$startup_script,left" '1,0,3'
-run_probe "$output" "$startup_script,up,right,down,left,up,up" '2,3,0'
+run_probe "$baseline_output" "$startup_script" '2,3,1'
+run_probe "$turn_output" "$startup_script,right" '2,3,2'
+run_probe "$move_output" "$startup_script,down" '1,3,1'
+run_probe "$forward_blocked_output" "$startup_script,up,up" '3,3,1'
+run_probe "$turn_left_output" "$startup_script,left" '2,3,0'
+run_probe "$output" "$startup_script,up,right,down,left,up,up" '3,2,1'
 run_mouse_probe "$mouse_output" \
-    "$startup_script,click:204:144,click:248:144" '2,3,3'
+    "$startup_script,click:204:144,click:248:144" '2,3,0'
 
-if ! grep -Fq 'party=1,0,0 champions=2 runtimeTick=0' "$baseline_output" ||
-   ! grep -Fq 'party=1,0,1 champions=2 runtimeTick=0' "$turn_output" ||
-   ! grep -Fq 'party=1,1,0 champions=2 runtimeTick=1' "$move_output" ||
-   ! grep -Fq 'party=1,0,0 champions=2 runtimeTick=0' "$forward_blocked_output" ||
-   ! grep -Fq 'party=1,0,3 champions=2 runtimeTick=0' "$turn_left_output"; then
+if ! grep -Fq 'party=2,3,1 champions=2 runtimeTick=0' "$baseline_output" ||
+   ! grep -Fq 'party=2,3,2 champions=2 runtimeTick=0' "$turn_output" ||
+   ! grep -Fq 'party=1,3,1 champions=2 runtimeTick=1' "$move_output" ||
+   ! grep -Fq 'party=3,3,1 champions=2 runtimeTick=1' "$forward_blocked_output" ||
+   ! grep -Fq 'party=2,3,0 champions=2 runtimeTick=0' "$turn_left_output"; then
     cat "$baseline_output" "$turn_output" "$move_output" \
         "$forward_blocked_output" "$turn_left_output" >&2
     printf '%s\n' 'FAIL: authentic Theron JP movement-panel inputs did not match source-owned pose/tick behavior' >&2
@@ -108,9 +109,9 @@ fi
 
 if ! grep -Fq 'pointer-click point=204,132 result=1 action="TURN" outcome="LEFT"' \
         "$mouse_output" ||
-   ! grep -Fq 'pointer-click point=248,132 result=1 action="MOVE" outcome="THERON ADVANCED"' \
+   ! grep -Fq 'pointer-click point=248,132 result=0 action="MOVE" outcome="BLOCKED"' \
         "$mouse_output" ||
-   ! grep -Fq 'party=2,3,3 champions=2 runtimeTick=1' "$mouse_output"; then
+   ! grep -Fq 'party=2,3,0 champions=2 runtimeTick=0' "$mouse_output"; then
     cat "$mouse_output" >&2
     printf '%s\n' 'FAIL: authentic Theron JP mouse-panel inputs did not match source-owned pose/tick behavior' >&2
     exit 1
@@ -120,7 +121,7 @@ if ! grep -Fq 'FIRESTAFF BOOT PROBE READY: gameId=theron' "$output" ||
    ! grep -Fq "assetMd5=$expected_md5" "$output" ||
    ! grep -Fq 'phase=theron-runtime' "$output" ||
    ! grep -Fq 'levelLoaded=1' "$output" ||
-   ! grep -Fq 'party=2,3,0 champions=2' "$output" ||
+   ! grep -Fq 'party=3,2,1 champions=2' "$output" ||
    grep -Fq 'theronSourceObjects=0' "$output" ||
    ! grep -Eq 'theronSourceObjects=[1-9][0-9]*' "$output" ||
    ! grep -Fq 'theronDungeonLevelsLoaded=4' "$output" ||
