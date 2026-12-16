@@ -13352,3 +13352,15 @@ native scene or timing parity.
 
 - Added the bounded JP open-teleporter capture verifier. See
   [teleporter reference](docs/theron-gameplay-reference-teleport.md).
+
+- Added the source-backed JP BIOS glyph VDC compositor. See
+  [JP glyph composition](docs/source-lock/theron-disassembly/theron-jp-bios-glyph-vdc-20261217.md).
+
+- Added the unmasked ground VDC write executor and comparison against 234
+  captured cold JP executions. Dispatcher integration remains open. See
+  [ground writes](docs/theron-v1-scene-ground-plain.md) and
+  [trace comparison](docs/theron-v1-scene-ground-plain-trace.md).
+
+- Added the bounded JP ordinary scene-text renderer with compact and BIOS
+  glyphs. See [JP scene drawing](docs/source-lock/theron-disassembly/theron-jp-ordinary-scene-draw-20261217.md).
+  Live entry-state scheduling remains to be connected.

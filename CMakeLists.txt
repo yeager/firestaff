@@ -71915,3 +71915,40 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
     set_tests_properties(theron_v1_gameplay_teleport_jp PROPERTIES
         LABELS "theron;real_data;reference" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
+    foreach(theron_test IN ITEMS jp_bios_glyph_vdc scene_ground_plain scene_ground_plain_trace)
+        add_executable(test_theron_v1_${theron_test} tests/test_theron_v1_${theron_test}.c)
+        target_link_libraries(test_theron_v1_${theron_test} PRIVATE firestaff_theron)
+        if(MSVC)
+            target_compile_options(test_theron_v1_${theron_test} PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(test_theron_v1_${theron_test} PRIVATE -UNDEBUG -Wall -Wextra -O2)
+        endif()
+    endforeach()
+    add_test(NAME theron_v1_jp_bios_glyph_vdc COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_startup_media.py"
+        "$<TARGET_FILE:test_theron_v1_jp_bios_glyph_vdc>" jp_bios_glyph_vdc)
+    add_test(NAME theron_v1_scene_ground_plain COMMAND test_theron_v1_scene_ground_plain)
+    add_test(NAME theron_v1_scene_ground_plain_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_ground_plain_trace.py"
+        --test "$<TARGET_FILE:test_theron_v1_scene_ground_plain_trace>")
+    set_tests_properties(theron_v1_jp_bios_glyph_vdc theron_v1_scene_ground_plain
+        theron_v1_scene_ground_plain_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
+    add_executable(test_theron_v1_scene_draw_jp tests/test_theron_v1_scene_draw_jp.c)
+    target_link_libraries(test_theron_v1_scene_draw_jp PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_draw_jp PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_draw_jp PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_draw_jp COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_startup_media.py"
+        "$<TARGET_FILE:test_theron_v1_scene_draw_jp>" scene_draw_jp)
+    set_tests_properties(theron_v1_scene_draw_jp PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
