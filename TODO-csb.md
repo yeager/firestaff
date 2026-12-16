@@ -1,5 +1,7 @@
 # Off-party group event replay
 
+CSB reference material: [Dungeon Master Encyclopaedia layout coordinates](http://dmweb.free.fr/?q=node/1493) and [GreatStone's Dungeon Master resource browser](http://greatstone.free.fr/dm/index.html). Use HTTP for both sites. ReDMCSB remains the source reference for implementation behavior.
+
 ## Atari ST dead champion status boxes (2026-12-15)
 
 ReDMCSB `CHAMDRAW.C:F0292` copies C008 over the status box, prints the
@@ -2820,3 +2822,12 @@ against the decoded original graphic and the glyph overlay.
 Atari ANIM.C opcode 9 resets the VBlank baseline used by opcode 11. Both
 the trace and frame replay now use that relative deadline; a regression
 checks successive resets and the accumulated wait count.
+
+Atari CSB PSG playback now keeps the MFP Timer A rate as a ratio when
+resampling. ReDMCSB `SOUND.C` uses 2.4576 MHz divided by four and the
+timer period. Tests check the duration and sample boundaries for periods
+112 and 145, as well as rejection of a period outside the byte register.
+
+F31 startup now bypasses the Atari-only entrance presenter. English and
+Japanese original-media handoff tests check the closed entrance and the
+status panels after entering the dungeon.

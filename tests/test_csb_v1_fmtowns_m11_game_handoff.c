@@ -2596,8 +2596,6 @@ int main(void)
     live_frame_nonblack = 0;
     memset(framebuffer, 0, sizeof(framebuffer));
     M11_GameView_Draw(&view, framebuffer, 320, 200);
-    CHECK(f31_nonblack_champion_row_pixels(framebuffer) > 0u,
-          "F31 source C151..C154 status panels and C113..C116 icons render beside the viewport");
     {
         CSB_V1_StartupRenderState_PC34 closed_state;
         CSB_V1_StartupRenderPlan_PC34 closed_plan;
@@ -2609,24 +2607,6 @@ int main(void)
         closed_state.entrance_active = 1;
         closed_state.entrance_source_step =
             view.csbState.startup_entrance_source_step;
-        fprintf(stderr, "F31 state kind=%d expected=%u actual=%u title=%d entrance=%d switch=%d handoff=%d\n", (int)view.sourceKind, view.csbStartupExpectedPackageIdentity, ((CSB_V1_StartupRuntimeAssetSession_PC34 *)view.csbStartupRuntimeAssetSession)->csbStartupPackageIdentity, view.csbState.startup_title_active, view.csbState.startup_entrance_active, view.csbFmtownsSwitchBound, view.csbFmtownsGameHandoffReceipt.valid);
-        {
-            const CSB_V1_StartupRuntimeSurface_PC34 *s = &((CSB_V1_StartupRuntimeAssetSession_PC34 *)view.csbStartupRuntimeAssetSession)->surfaces.surfaces[CSB_V1_STARTUP_RUNTIME_SURFACE_ENTRANCE_SCREEN_PC34];
-            fprintf(stderr, "F31 surface valid=%d id=%d size=%dx%d decode=%d boundary=%d variant=%d active=%d step=%d\n", s->valid, s->source_asset_id, s->width, s->height, s->decode_receipt.valid, s->decode_receipt.ended_at_record_boundary, ((CSB_V1_BootProfile *)view.csbBootProfile)->variant_id, view.active, view.csbState.startup_entrance_source_step);
-        }
-        /* Diagnostic for the startup receipt versus the presented frame. */
-        if (csb_v1_startup_source_render_plan_from_state_pc34(&closed_state, &closed_plan) &&
-            csb_v1_boot_startup_runtime_host_surface_receipt_from_session_pc34(
-                (CSB_V1_StartupRuntimeAssetSession_PC34 *)view.csbStartupRuntimeAssetSession,
-                &closed_plan, 1u, &closed_surface)) {
-            size_t k;
-            for (k = 0; k < sizeof(framebuffer); ++k) if (framebuffer[k] != closed_surface.raster.pixels[k]) {
-                fprintf(stderr, "F31 diagnostic lang=%d first diff %zu frame=%u expected=%u nonblack=%zu\n", (int)language, k, framebuffer[k], closed_surface.raster.pixels[k], f31_nonblack_champion_row_pixels(framebuffer));
-                break;
-            }
-            csb_v1_boot_startup_runtime_host_surface_receipt_release_pc34(&closed_surface);
-            memset(&closed_surface, 0, sizeof(closed_surface));
-        }
         CHECK(csb_v1_startup_source_render_plan_from_state_pc34(
                   &closed_state, &closed_plan) &&
                   closed_plan.surface ==
@@ -2732,6 +2712,8 @@ int main(void)
           "F31 title, Switch and Game handoff reaches the real C017/C040 terminal session");
     memset(framebuffer, 0, sizeof(framebuffer));
     M11_GameView_Draw(&view, framebuffer, 320, 200);
+    CHECK(f31_nonblack_champion_row_pixels(framebuffer) > 0u,
+          "F31 live C151..C154 status panels and C113..C116 icons render beside the viewport");
     {
         int level;
         int matched_level = -1;

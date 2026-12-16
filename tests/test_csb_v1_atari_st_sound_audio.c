@@ -52,6 +52,29 @@ int main(void)
                  "decoded PSG stream retains source identity and output");
     ok &= expect(state.csbAtariStPsg.samples[0] != 0.0f,
                  "nonzero source-format PSG amplitude remains audible");
+    {
+        /* 1000 alternating nonzero nibbles exercise the fractional MFP rate.
+         * SOUND.C uses 614400 / period Hz without rounding to whole Hz. */
+        unsigned char longSound[502];
+        unsigned int longHash;
+        memset(longSound, 0x56, sizeof(longSound));
+        longSound[0] = 0x03u;
+        longSound[1] = 0xe8u;
+        longHash = fnv1a(longSound, (int)sizeof(longSound));
+        ok &= expect(M11_Audio_PlayCsbAtariStPsg(&state, longSound,
+                         (int)sizeof(longSound), 112, longHash) &&
+                     state.csbAtariStPsg.sampleCount == 4020 &&
+                     state.csbAtariStPsg.samples[4] != state.csbAtariStPsg.samples[5],
+                     "112 Timer-A period retains exact duration and sample boundary");
+        ok &= expect(M11_Audio_PlayCsbAtariStPsg(&state, longSound,
+                         (int)sizeof(longSound), 145, longHash) &&
+                     state.csbAtariStPsg.sampleCount == 5204 &&
+                     state.csbAtariStPsg.samples[5] != state.csbAtariStPsg.samples[6],
+                     "145 Timer-A period retains exact duration and sample boundary");
+        ok &= expect(!M11_Audio_PlayCsbAtariStPsg(&state, longSound,
+                         (int)sizeof(longSound), 256, longHash),
+                     "Timer-A period must fit its source register");
+    }
     ok &= expect(M11_Audio_PlayCsbAtariStPsgAtSourceVolume(
                      &state, snd1, (int)sizeof(snd1), 112, hash, 0) &&
                      state.csbAtariStSoundSourceVolume == 0,

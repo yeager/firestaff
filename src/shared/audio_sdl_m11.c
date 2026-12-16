@@ -2278,7 +2278,7 @@ int M11_Audio_PlayCsbAtariStPsgAtSourceVolume(
     CsbV1StSoundDecodeResult decoded;
     uint8_t* levels = NULL;
     size_t level_count;
-    unsigned int source_rate;
+    const uint64_t timer_hz = 614400u; /* MFP 2.4576 MHz / 4 */
     unsigned int output_count;
     unsigned int output_index;
 
@@ -2292,14 +2292,13 @@ int M11_Audio_PlayCsbAtariStPsgAtSourceVolume(
         m11_sound_clear(&state->csbAtariStPsg);
     }
     if (!state || !state->initialized || !source || sourceBytes < 3 ||
-        sourcePeriod <= 10 || sourceHash == 0u ||
+        sourcePeriod <= 10 || sourcePeriod > 255 || sourceHash == 0u ||
         (sourceVolume != 0 && sourceVolume != 1) ||
         m11_fnv1a_bytes(source, sourceBytes) != sourceHash) {
         return 0;
     }
     level_count = ((size_t)source[0] << 8) | source[1];
-    if (level_count == 0u || level_count > 65536u ||
-        (source_rate = 2457600u / (4u * (unsigned int)sourcePeriod)) == 0u) {
+    if (level_count == 0u || level_count > 65536u) {
         return 0;
     }
     levels = (uint8_t*)malloc(level_count);
@@ -2307,13 +2306,15 @@ int M11_Audio_PlayCsbAtariStPsgAtSourceVolume(
             source, (size_t)sourceBytes, 0u, levels, level_count,
             &decoded) != 0 ||
         decoded.sampleCount != level_count) goto done;
-    output_count = (unsigned int)((level_count * M11_AUDIO_SAMPLE_RATE +
-        source_rate - 1u) / source_rate);
+    /* F0060 writes the period to the MFP Timer A data byte. Keep the
+     * fractional rate until resampling so long samples retain their duration. */
+    output_count = (unsigned int)(((uint64_t)level_count * M11_AUDIO_SAMPLE_RATE *
+        (unsigned)sourcePeriod + timer_hz - 1u) / timer_hz);
     if (output_count == 0u || output_count > 262144u ||
         !m11_sound_reserve(&state->csbAtariStPsg, (int)output_count)) goto done;
     for (output_index = 0u; output_index < output_count; ++output_index) {
-        size_t source_index = (size_t)output_index * source_rate /
-            M11_AUDIO_SAMPLE_RATE;
+        size_t source_index = (size_t)((uint64_t)output_index * timer_hz /
+            ((uint64_t)M11_AUDIO_SAMPLE_RATE * (unsigned)sourcePeriod));
         CsbV1PsgChannelAmplitudes amplitudes;
         int summed;
         if (source_index >= level_count) source_index = level_count - 1u;

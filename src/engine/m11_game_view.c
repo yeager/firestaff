@@ -89075,7 +89075,9 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             return;
         }
         if (state->csbState.startup_entrance_active &&
-            !state->csbState.startup_title_active) {
+            !state->csbState.startup_title_active && state->csbBootProfile &&
+            (((const CSB_V1_BootProfile *)state->csbBootProfile)->variant_id == CSB_V1_VARIANT_ST20_EN ||
+             ((const CSB_V1_BootProfile *)state->csbBootProfile)->variant_id == CSB_V1_VARIANT_ST21_EN)) {
             if (!m11_csb_present_atari_st_entrance(
                     csb_state, framebuffer, framebufferWidth,
                     framebufferHeight)) {
