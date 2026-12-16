@@ -90,7 +90,7 @@ required_receipts = {
     "pickup": 1,
     "drop": 1,
     "use-item": 1,
-    "action": 1,
+    "accept": 1,
 }
 for input_name, required_count in required_receipts.items():
     receipt_count = sum(f"input={input_name} " in line for line in events)
@@ -110,7 +110,7 @@ if successful_inventory_toggles < 2:
 for required in (
     'input=pickup result=1 action="ITEM" outcome="ITEM PICKED UP"',
     'input=drop result=1 action="ITEM" outcome="ITEM DROPPED"',
-    'input=action result=1 action="WAIT" outcome="THERON TICK"',
+    'input=accept result=1 action="WAIT" outcome="THERON TICK"',
 ):
     if not any(required in line for line in events):
         raise SystemExit(f"FAIL: authentic {region} SDL action receipt missing: {required}")

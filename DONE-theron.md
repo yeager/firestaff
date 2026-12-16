@@ -13021,3 +13021,9 @@ match the bounded cold JP source traces. The
 projects eight supported JP records and their measured text into the
 initial scene draw. The desktop input route supports keyboard Button II
 chords and clears stale hover when the pointer leaves the game area.
+
+The [boot scene adapter](docs/THERON_V1_BOOT_SCENE_RUNTIME.md) joins
+authenticated world pose, bounded scene preparation, regional text RAM and
+ordinary boot viewport publication. The [US text projection](docs/THERON_V1_STAGE_TEXT_RAM_US.md)
+covers eight bounded records and has an optional private cold-trace check.
+Live gate scheduling and later scene mutations remain caller-owned.

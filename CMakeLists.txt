@@ -70101,3 +70101,33 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
     set_tests_properties(theron_v1_bitmap_setup_trace PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_boot_scene_runtime.c")
+    add_executable(test_theron_v1_boot_scene_runtime tests/test_theron_v1_boot_scene_runtime.c)
+    target_link_libraries(test_theron_v1_boot_scene_runtime PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_boot_scene_runtime PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_boot_scene_runtime PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_boot_scene_runtime_media COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_boot_scene_runtime_media.py"
+        "$<TARGET_FILE:test_theron_v1_boot_scene_runtime>")
+    set_tests_properties(theron_v1_boot_scene_runtime_media PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_stage_text_ram_us.c")
+    add_executable(test_theron_v1_scene_stage_text_ram_us tests/test_theron_v1_scene_stage_text_ram_us.c)
+    target_link_libraries(test_theron_v1_scene_stage_text_ram_us PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_stage_text_ram_us PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_stage_text_ram_us PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_stage_text_ram_us_media COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_stage_text_ram_us_media.py"
+        "$<TARGET_FILE:test_theron_v1_scene_stage_text_ram_us>")
+    set_tests_properties(theron_v1_scene_stage_text_ram_us_media PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()

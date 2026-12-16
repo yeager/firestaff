@@ -20,6 +20,9 @@
 #include "theron_v1_scene_slot.h"
 #include "theron_v1_scene_stage_owner_us.h"
 #include "theron_v1_scene_startup_transition.h"
+#include "theron_v1_scene_stage_text_source.h"
+#include "theron_v1_scene_stage_text_ram_jp.h"
+#include "theron_v1_scene_stage_text_ram_us.h"
 #include "theron_v1_bitmap_bank_source.h"
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -198,6 +201,9 @@ typedef struct {
     TheronV1BitmapBankSource bitmap_banks;
     TheronV1SceneStartupSource scene_startup_source;
     TheronV1CompactFont compact_font;
+    TheronV1SceneStageTextSource scene_stage_text_source;
+    TheronV1SceneStageTextNamesJP scene_stage_text_names_jp;
+    TheronV1SceneStageTextNamesUS scene_stage_text_names_us;
     TheronV1SceneRecordPayloadJP scene_record_payload_jp;
     TheronV1SceneSlotSource scene_slot_source_jp;
     TheronV1SceneSlotSource scene_slot_source_us;

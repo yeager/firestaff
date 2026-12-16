@@ -3145,3 +3145,9 @@ that route against native Firestaff. Preserve this evidence boundary in
   connect geometry to rendering.
 - Bind the stage seed and binary arithmetic state to the two source
   stage-word writes, and establish the remaining stage array producers.
+
+## 2026-12-16 — live boot scene scheduling
+
+- Connect the bounded boot scene adapter to source-owned gate samples and
+  display state. Resolve subsequent stage and object mutations before
+  claiming complete native gameplay.
