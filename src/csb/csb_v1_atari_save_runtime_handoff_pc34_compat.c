@@ -105,6 +105,11 @@ int csb_v1_atari_save_commit_runtime_handoff_pc34_compat(
     profile->party_y = info->party_y;
     profile->party_dir = info->party_direction & 3;
     profile->game_time = info->game_time;
+    /* F0435 restores PARTY_INFO together with the event queue. */
+    profile->csbwin_character_tail_see_thru_walls =
+        candidate->party.Event73CountThievesEye;
+    profile->csbwin_character_tail_invisible =
+        candidate->party.Event71CountInvisibility;
     profile->csbwin_last_monster_attack_time = info->last_monster_attack_time;
     profile->csbwin_last_party_move_time = info->last_party_move_time;
     profile->csbwin_party_move_disable_timer = info->party_move_disable_timer;

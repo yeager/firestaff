@@ -15,6 +15,7 @@
 #include "csb_v1_runtime_pc34_compat.h"
 #include "csb_v1_save_load_pc34_compat.h"
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
+#include "dm1_v1_spell_casting_pc34_compat.h"
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_creature_render_pc34_compat.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
@@ -1285,8 +1286,108 @@ static void test_csb_f0412_lightning(void)
     }
 }
 
+static void test_csb_f0412_vision(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+                                   CSB_V1_VARIANT_FMTOWNS_EN};
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        for (int invisible = 0; invisible < 2; ++invisible) {
+            CSB_V1_RuntimeProfile p;
+            CSB_V1_TorchCastReceiptPc34 receipt;
+            int first = invisible ? (v ? 64 : 8) : 16;
+            int second = invisible ? (v ? 96 : 12) : 36;
+            int seen_first = 0, seen_second = 0;
+            csb_v1_runtime_init(&p, NULL);
+            p.variant_id = variants[v];
+            p.party_state_valid = p.csbwin_random_seed_valid = 1;
+            p.champion_count = p.party_state.ChampionCount = 2;
+            for (int i = 0; i < 2; ++i) {
+                CSB_V1_Champion *c = &p.party_state.Champions[i];
+                c->CurrentHealth = c->MaximumHealth = 100;
+                c->SkillExperienceValid = 1;
+                c->SkillExperience[invisible ? 17 : 18] = 64000;
+                c->EnableActionEventIndex = -1;
+                c->Incantation[0] = (uint8_t)(0x60 + i);
+                c->Incantation[1] = 0x68; c->Incantation[2] = 0x6d;
+                c->Incantation[3] = invisible ? 0x77 : 0x76;
+                c->SymbolStep = 4;
+                CHECK(csb_v1_runtime_cast_vision_pc34(&p, i,
+                          invisible ? 0x00686d77u : 0x00686d76u, 3,
+                          invisible ? 17 : 18, invisible ? 0xb433 : 0x8423, &receipt) &&
+                      receipt.result == 1 && receipt.disabled_ticks == (invisible ? 45 : 33) &&
+                      !c->Incantation[0] && !c->SymbolStep,
+                      "F0412 vision cast clears paid runes and schedules C11");
+            }
+            CHECK((invisible ? p.csbwin_character_tail_invisible :
+                               p.csbwin_character_tail_see_thru_walls) == 2,
+                  "F0412 vision retains overlapping source counters");
+            for (int i = 0; i < p.timeline_queue.maxEvents; ++i) {
+                struct DM1_Event_V1 *e = &p.timeline_queue.events[i];
+                if (e->type != (invisible ? DM1_EVENT_INVISIBILITY : DM1_EVENT_THIEVES_EYE))
+                    continue;
+                if (DM1_MAP_TIME_TIME(e->map_time) == (unsigned)first) ++seen_first;
+                if (DM1_MAP_TIME_TIME(e->map_time) == (unsigned)second) ++seen_second;
+            }
+            CHECK(seen_first == 1 && seen_second == 1,
+                  "F0412 vision schedules source-specific C71/C73 durations");
+            p.game_time = (uint32_t)first;
+            CHECK(csb_v1_runtime_tick_v1(&p) &&
+                  (invisible ? p.csbwin_character_tail_invisible :
+                               p.csbwin_character_tail_see_thru_walls) == 1,
+                  "F0261 expires only the first vision contribution");
+            p.game_time = (uint32_t)second;
+            CHECK(csb_v1_runtime_tick_v1(&p) &&
+                  (invisible ? p.csbwin_character_tail_invisible :
+                               p.csbwin_character_tail_see_thru_walls) == 0,
+                  "F0261 expires the last vision contribution");
+            csb_v1_runtime_cleanup(&p);
+        }
+    }
+}
+
 /* MENU.C F0412:1926-1942 and TIMELINE.C F0257. Test both native
  * word orders, exact C70 timing/sign and the C11 disabled duration. */
+static void test_csb_f0412_footprints(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_Champion *c;
+    CSB_V1_TorchCastReceiptPc34 receipt;
+    csb_v1_runtime_init(&p, NULL);
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.pc34_party_scents.count = 4;
+    c = &p.party_state.Champions[0];
+    c->CurrentHealth = c->MaximumHealth = 100;
+    c->SkillExperienceValid = 1;
+    c->SkillExperience[18] = 64000;
+    c->EnableActionEventIndex = -1;
+    c->ActionIndex = CSB_V1_ACTION_NONE;
+    for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+    for (int ordinal = 1; ordinal <= 3; ordinal += 2) {
+        c->Incantation[0] = (uint8_t)(0x5f + ordinal);
+        c->Incantation[1] = 0x66; c->Incantation[2] = 0x70; c->Incantation[3] = 0x73;
+        c->SymbolStep = 4;
+        CHECK(csb_v1_runtime_cast_footprints_pc34(&p, 0, 0x00667073u,
+                  1, 18, 0x4863, &receipt) && receipt.result == 1 &&
+              receipt.light_ticks == (ordinal == 1 ? 64 : 256) &&
+              p.pc34_party_scents.firstScentIndex == 4 &&
+              p.pc34_party_scents.lastScentIndex == (ordinal == 1 ? 4 : 0),
+              "F0412 Footprints selects the source scent window and duration");
+    }
+    CHECK(p.csbwin_character_tail_magic_footprints_active == 2,
+          "overlapping Footprints retains two active effects");
+    p.game_time = 64;
+    CHECK(csb_v1_runtime_tick_v1(&p) &&
+          p.csbwin_character_tail_magic_footprints_active == 1,
+          "first C79 expiry preserves the second Footprints effect");
+    p.game_time = 256;
+    CHECK(csb_v1_runtime_tick_v1(&p) &&
+          p.csbwin_character_tail_magic_footprints_active == 0,
+          "second C79 expiry removes the final Footprints effect");
+    csb_v1_runtime_cleanup(&p);
+}
+
 static void test_csb_f0412_light_and_darkness(void)
 {
     static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_FMTOWNS_EN};
@@ -1363,6 +1464,7 @@ static void test_csb_f0412_light_and_darkness(void)
  * >50 quarter-strength boundary, in the native word order. */
 static void test_csb_f0412_party_shield(void)
 {
+    const DM1_Spell *spell = &dm1_spells[0]; /* ReDMCSB G0487: Ya Ir */
     static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_FMTOWNS_EN};
     for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
         CSB_V1_RuntimeProfile p;
@@ -1384,9 +1486,10 @@ static void test_csb_f0412_party_shield(void)
         c->ActionIndex = CSB_V1_ACTION_NONE;
         for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
         c->Incantation[0] = 0x60; c->Incantation[1] = 0x66;
-        c->Incantation[2] = 0x6f; c->SymbolStep = 3;
+        c->Incantation[2] = (uint8_t)(spell->symbols >> 8); c->SymbolStep = 3;
         CHECK(csb_v1_runtime_cast_party_shield_pc34(
-                  &p, 0, 0x00666e00u, 2, 15, 0x7843, &receipt) &&
+                  &p, 0, (uint32_t)spell->symbols, spell->baseRequiredSkillLevel,
+                  spell->skillIndex, spell->attributes, &receipt) &&
               receipt.result == 1 && receipt.disabled_ticks == 30 &&
               p.party_state.ShieldDefense == 58 && !c->SymbolStep,
               "F0412 applies full Party Shield at defense 50");
@@ -1404,9 +1507,11 @@ static void test_csb_f0412_party_shield(void)
         p.game_time = 30;
         CHECK(csb_v1_runtime_tick_v1(&p), "C11 releases first shield action");
         c->Incantation[0] = 0x61; c->Incantation[1] = 0x66;
-        c->Incantation[2] = 0x6f; c->Incantation[3] = 0; c->SymbolStep = 3;
+        c->Incantation[2] = (uint8_t)(spell->symbols >> 8);
+        c->Incantation[3] = 0; c->SymbolStep = 3;
         CHECK(csb_v1_runtime_cast_party_shield_pc34(
-                  &p, 0, 0x00666e00u, 2, 15, 0x7843, &receipt) &&
+                  &p, 0, (uint32_t)spell->symbols, spell->baseRequiredSkillLevel,
+                  spell->skillIndex, spell->attributes, &receipt) &&
               receipt.result == 1 && p.party_state.ShieldDefense == 61,
               "F0412 quarters the second shield above defense 50");
         p.game_time = 64;
@@ -1417,6 +1522,41 @@ static void test_csb_f0412_party_shield(void)
               "F0261 subtracts the second C74 defense independently");
         csb_v1_runtime_cleanup(&p);
     }
+}
+
+/* TIMELINE.C F0261:2002-2013. Independent caster counters are
+ * decremented in source byte arithmetic; C83 clears direction only. */
+static void test_csb_magic_map_expiry(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_Champion *c;
+    struct DM1_Event_V1 event;
+    csb_v1_runtime_init(&p, NULL);
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 2;
+    c = &p.party_state.Champions[1];
+    c->MagicMapWizardSpellCount = 2;
+    c->MagicMapNinjaSpellCount = 1;
+    c->MagicMapFighterSpellCount = 3;
+    c->MagicMapPriestSpellDirectionOrdinal = 4;
+    c->MagicMapPriestLocationWord = 0x1234;
+    memset(&event, 0, sizeof(event));
+    event.priority = 1;
+    event.map_time = DM1_MAP_TIME_MAKE(0, 0);
+    for (int type = 80; type <= 83; ++type) {
+        event.type = (uint8_t)type;
+        CHECK(dm1v1_event_add(&p.timeline_queue, &event) >= 0,
+              "native magic-map expiry admitted");
+    }
+    CHECK(csb_v1_runtime_tick_v1(&p) &&
+          c->MagicMapWizardSpellCount == 1 && c->MagicMapNinjaSpellCount == 0 &&
+          c->MagicMapFighterSpellCount == 2 &&
+          c->MagicMapPriestSpellDirectionOrdinal == 0 &&
+          c->MagicMapPriestLocationWord == 0x1234 &&
+          p.party_state.Champions[0].MagicMapWizardSpellCount == 0,
+          "F0261 C80-C83 expire only the selected caster's map state");
+    csb_v1_runtime_cleanup(&p);
 }
 
 static void test_csb_c70_light_decay(void)
@@ -12721,8 +12861,11 @@ int main(void)
     test_csb_f0412_torch();
     test_csb_f0412_fireball();
     test_csb_f0412_lightning();
+    test_csb_f0412_footprints();
+    test_csb_f0412_vision();
     test_csb_f0412_light_and_darkness();
     test_csb_f0412_party_shield();
+    test_csb_magic_map_expiry();
     test_csb_c70_light_decay();
     test_csb_overlapping_spell_expiry();
     test_timeline_events_fire_before_game_time_increment();

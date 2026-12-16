@@ -515,6 +515,10 @@ int csb_v1_atari_save_decode_party_pc34_compat(
         characters + 4u * info.character_record_bytes);
     out_party->ShieldDefense = (int16_t)read_be16(
         characters + 4u * info.character_record_bytes + 4u);
+    out_party->Event73CountThievesEye =
+        characters[4u * info.character_record_bytes + 2u];
+    out_party->Event71CountInvisibility =
+        characters[4u * info.character_record_bytes + 86u];
     for (i = 0; i < info.champion_count; ++i) {
         const uint8_t *source = characters +
             (size_t)i * info.character_record_bytes;
@@ -568,6 +572,11 @@ int csb_v1_atari_save_decode_party_pc34_compat(
         }
         champion->Load = read_be16(source + 272u);
         champion->ShieldStrength = read_be16(source + 274u);
+        champion->MagicMapWizardSpellCount = source[280u];
+        champion->MagicMapNinjaSpellCount = source[281u];
+        champion->MagicMapFighterSpellCount = source[282u];
+        champion->MagicMapPriestSpellDirectionOrdinal = source[283u];
+        champion->MagicMapPriestLocationWord = read_be16(source + 284u);
     }
     if (info.initial_word_magic == 0xdeadu) {
         const uint8_t *portraits = bytes + info.dungeon_offset -
@@ -741,6 +750,11 @@ static void csb_v1_atari_save_write_owned_champion(uint8_t *dst,
     }
     write_be16(dst + 272u, champion->Load);
     write_be16(dst + 274u, champion->ShieldStrength);
+    dst[280u] = champion->MagicMapWizardSpellCount;
+    dst[281u] = champion->MagicMapNinjaSpellCount;
+    dst[282u] = champion->MagicMapFighterSpellCount;
+    dst[283u] = champion->MagicMapPriestSpellDirectionOrdinal;
+    write_be16(dst + 284u, champion->MagicMapPriestLocationWord);
 }
 
 static int csb_v1_atari_save_patch_gameblock2_internal(
@@ -832,6 +846,10 @@ static int csb_v1_atari_save_patch_gameblock2_internal(
         }
         write_be16(characters + 4u * info.character_record_bytes + 4u,
                    (uint16_t)party->ShieldDefense);
+        characters[4u * info.character_record_bytes + 2u] =
+            party->Event73CountThievesEye;
+        characters[4u * info.character_record_bytes + 86u] =
+            party->Event71CountInvisibility;
         for (i = 0u; i < info.character_data_bytes / 2u; ++i) {
             character_words[i] = read_be16(characters + i * 2u);
         }

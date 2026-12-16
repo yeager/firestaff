@@ -1130,6 +1130,113 @@ static void verify_original_equipment_mastery(CSB_V1_RuntimeProfile *runtime)
           "F31 equipment oracle restores the complete source champion");
 }
 
+/* Exercise F31's original G0487 through the same public rune and cast
+ * paths as the UI. No original media is copied into the test. */
+static void check_f31_native_spell_casts(M11_GameViewState *view)
+{
+    static const struct {
+        uint32_t id;
+        uint8_t runes[4], buttons[4], count;
+        uint16_t attributes;
+    } spells[] = {
+        {0x00697072u, {0x60, 0x69, 0x70, 0x72}, {0, 3, 4, 0}, 4, 0x3c71},
+        {0x00666f00u, {0x60, 0x66, 0x6f, 0},    {0, 0, 3, 0}, 3, 0x7843},
+        {0x00686e76u, {0x60, 0x68, 0x6e, 0x76}, {0, 2, 2, 4}, 4, 0x7822},
+        {0x00667073u, {0x60, 0x66, 0x70, 0x73}, {0, 0, 4, 1}, 4, 0x4863}
+    };
+    CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    M11_GameViewState *saved_view;
+    CSB_V1_RuntimeProfile *saved_runtime;
+    int caster;
+    CHECK(profile && profile->runtime.party_state_valid &&
+          view->csbFmtownsGameHandoffReceipt.spell_table_verified,
+          "F31 spell cast fixture has authenticated game table and native party");
+    if (!profile || !profile->runtime.party_state_valid) return;
+    caster = view->dm1SpellCasting.magicCasterIndex;
+    CHECK(caster >= 0 && caster < profile->runtime.party_state.ChampionCount &&
+          caster < view->world.party.championCount,
+          "F31 spell cast fixture has an active native caster");
+    if (caster < 0 || caster >= profile->runtime.party_state.ChampionCount ||
+        caster >= view->world.party.championCount) return;
+    saved_view = malloc(sizeof(*saved_view));
+    saved_runtime = malloc(sizeof(*saved_runtime));
+    CHECK(saved_view && saved_runtime, "F31 spell fixture snapshots host and native state");
+    if (!saved_view || !saved_runtime) {
+        free(saved_view);
+        free(saved_runtime);
+        return;
+    }
+    *saved_view = *view;
+    *saved_runtime = profile->runtime;
+    for (unsigned i = 0; i < sizeof(spells) / sizeof(spells[0]); ++i) {
+        CSB_V1_Champion *champion;
+        uint32_t xp;
+        int found = 0, entered = 1, skill = -1, events, projectiles;
+        int16_t shield;
+        for (unsigned j = 0; j < CSB_V1_FMTOWNS_GAME_SPELL_COUNT; ++j) {
+            const CSB_V1_FmtownsGameSpell *s = &view->csbFmtownsGameHandoffReceipt.spells[j];
+            if (s->symbols == spells[i].id && s->attributes == spells[i].attributes) {
+                found = 1;
+                skill = s->skill_index;
+            }
+        }
+        CHECK(found && skill >= 0 && skill < 20, "F31 native spell matches original G0487");
+        if (!found || skill < 0 || skill >= 20) continue;
+        champion = &profile->runtime.party_state.Champions[caster];
+        champion->CurrentMana = 1000;
+        champion->SkillExperienceValid = 1;
+        champion->SkillExperience[skill] = 100000;
+        champion->SkillTemporaryExperience[skill] = 0;
+        champion->Slots[CSB_V1_SLOT_READY_HAND] = THING_NONE;
+        champion->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+        view->world.party.champions[caster].mana.current = 1000;
+        profile->runtime.csbwin_random_seed_valid = 1;
+        profile->runtime.csbwin_random_seed = 0;
+        profile->runtime.party_state.ShieldDefense = 0;
+        xp = champion->SkillExperience[skill];
+        events = profile->runtime.timeline_queue.eventCount;
+        projectiles = profile->runtime.projectiles.count;
+        shield = profile->runtime.party_state.ShieldDefense;
+        if (!view->spellPanelOpen) entered = M11_GameView_OpenSpellPanel(view);
+        entered = entered && M11_GameView_ClearSpell(view);
+        for (unsigned r = 0; entered && r < spells[i].count; ++r)
+            entered = M11_GameView_EnterRune(view, spells[i].buttons[r]);
+        CHECK(entered && view->spellBuffer.runeCount == spells[i].count &&
+              memcmp(champion->Incantation, spells[i].runes, spells[i].count) == 0,
+              "F31 public rune input reaches the original native symbols");
+        if (entered) {
+            int cast = M11_GameView_CastSpell(view);
+            CHECK(cast, "F31 native F0412 dispatch accepts the original spell");
+            if (i == 0) {
+                CHECK(view->spellPanelOpen && view->spellBuffer.runeCount == 4 &&
+                      champion->Incantation[3] == 0x72 &&
+                      champion->SkillExperience[skill] == xp &&
+                      profile->runtime.timeline_queue.eventCount == events,
+                      "F31 missing potion flask preserves symbols without XP or action");
+            } else {
+                CHECK(view->spellBuffer.runeCount == 0 && champion->Incantation[0] == 0 &&
+                      champion->SkillExperience[skill] > xp &&
+                      profile->runtime.timeline_queue.eventCount > events,
+                      "F31 successful spell clears symbols and schedules native action");
+                if (i == 1)
+                    CHECK(profile->runtime.party_state.ShieldDefense > shield,
+                          "F31 shield updates native party defense");
+                else if (i == 3)
+                    CHECK(profile->runtime.csbwin_character_tail_magic_footprints_active >
+                              saved_runtime->csbwin_character_tail_magic_footprints_active,
+                          "F31 footprints activates native scent tracking");
+                else
+                    CHECK(profile->runtime.projectiles.count > projectiles,
+                          "F31 lightning creates a native projectile");
+            }
+        }
+        profile->runtime = *saved_runtime;
+        *view = *saved_view;
+    }
+    free(saved_runtime);
+    free(saved_view);
+}
+
 int main(void)
 {
     const char *data_dir = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR");
@@ -1776,6 +1883,13 @@ int main(void)
             if (resumed_profile && resumed_profile->runtime.party_state_valid) {
                 resumed_profile->runtime.party_state.Champions[0].Portrait[0] = 0xa3u;
                 resumed_profile->runtime.party_state.ShieldDefense = 53;
+                resumed_profile->runtime.csbwin_character_tail_see_thru_walls = 17u;
+                resumed_profile->runtime.csbwin_character_tail_invisible = 29u;
+                resumed_profile->runtime.party_state.Champions[0].MagicMapWizardSpellCount = 2;
+                resumed_profile->runtime.party_state.Champions[0].MagicMapNinjaSpellCount = 3;
+                resumed_profile->runtime.party_state.Champions[0].MagicMapFighterSpellCount = 4;
+                resumed_profile->runtime.party_state.Champions[0].MagicMapPriestSpellDirectionOrdinal = 2;
+                resumed_profile->runtime.party_state.Champions[0].MagicMapPriestLocationWord = 0x1234;
             }
             CHECK(M11_GameView_QuickSave(&resumed_view),
                   "F31 resumed session writes its authenticated native CSBGAME.DAT slot");
@@ -1802,8 +1916,17 @@ int main(void)
                 CHECK(csb_v1_fmtowns_game_load_user_save_state(&user_save, &restored) &&
                           restored.party.Champions[0].Portrait[0] == 0xa3u,
                       "F31 F0435 restores the live portrait in runtime pixel order");
+                CHECK(restored.party.Champions[0].MagicMapWizardSpellCount == 2 &&
+                          restored.party.Champions[0].MagicMapNinjaSpellCount == 3 &&
+                          restored.party.Champions[0].MagicMapFighterSpellCount == 4 &&
+                          restored.party.Champions[0].MagicMapPriestSpellDirectionOrdinal == 2 &&
+                          restored.party.Champions[0].MagicMapPriestLocationWord == 0x1234,
+                      "F31 F0433/F0435 round-trips native magic-map state");
                 CHECK(restored.party.ShieldDefense == 53,
                       "F31 F0433/F0435 round-trips the native PARTY_INFO shield word");
+                CHECK(restored.party.Event73CountThievesEye == 17u &&
+                          restored.party.Event71CountInvisibility == 29u,
+                      "F31 F0433/F0435 round-trips native vision counters");
                 csb_v1_fmtowns_game_startup_state_free(&restored);
             }
             check_f31_saved_f0349_food(&resumed_view);
@@ -4099,6 +4222,8 @@ int main(void)
             }
             free(graphics);
             view.presentationMode = savedMode;
+
+            check_f31_native_spell_casts(&view);
 
             /* F0408 clears a source-invalid incantation after F0409 cannot
              * find it in the authenticated G0487 table.  This is deliberately

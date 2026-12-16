@@ -2964,6 +2964,10 @@ int csb_v1_runtime_cast_party_shield_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index,
     uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
     uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out);
+int csb_v1_runtime_cast_footprints_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out);
 
 /* F0412 Fireball uses the native F0327/F0326 projectile route. A
  * handled practice failure clears the runes without creating a projectile. */
@@ -2988,6 +2992,13 @@ int csb_v1_runtime_cast_lightning_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index,
     uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
     uint16_t attributes, CSB_V1_FireballCastReceiptPc34 *out);
+
+/* F0412 Thieves' Eye and Invisibility share the paid-rune and XP
+ * transaction. Their native C73/C71 counters may overlap. */
+int csb_v1_runtime_cast_vision_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out);
 
 /* Record the currently selected F0407 champion action in the CSB runtime party
  * snapshot.  This is the M11 action-row bridge for actions whose exact combat

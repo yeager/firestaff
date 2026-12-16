@@ -131,10 +131,24 @@ static int check_shield_roundtrip(const uint8_t *bytes, size_t size,
     patch.party_direction = info->party_direction;
     patch.party_map_index = info->party_map_index;
     changed.ShieldDefense = 53;
+    changed.Event73CountThievesEye = 17u;
+    changed.Event71CountInvisibility = 29u;
+    changed.Champions[0].MagicMapWizardSpellCount = 2;
+    changed.Champions[0].MagicMapNinjaSpellCount = 3;
+    changed.Champions[0].MagicMapFighterSpellCount = 4;
+    changed.Champions[0].MagicMapPriestSpellDirectionOrdinal = 2;
+    changed.Champions[0].MagicMapPriestLocationWord = 0x1234;
     ok = csb_v1_atari_save_patch_gameblock2_and_party_pc34_compat(
              bytes, size, &patch, &changed, output, size, NULL) == CSB_V1_ATARI_SAVE_OK &&
          csb_v1_atari_save_decode_party_pc34_compat(output, size, &restored, NULL) ==
-             CSB_V1_ATARI_SAVE_OK && restored.ShieldDefense == 53;
+             CSB_V1_ATARI_SAVE_OK && restored.ShieldDefense == 53 &&
+         restored.Event73CountThievesEye == 17u &&
+         restored.Event71CountInvisibility == 29u &&
+         restored.Champions[0].MagicMapWizardSpellCount == 2 &&
+         restored.Champions[0].MagicMapNinjaSpellCount == 3 &&
+         restored.Champions[0].MagicMapFighterSpellCount == 4 &&
+         restored.Champions[0].MagicMapPriestSpellDirectionOrdinal == 2 &&
+         restored.Champions[0].MagicMapPriestLocationWord == 0x1234;
     free(output);
     if (!ok) fputs("FAIL: native PARTY_INFO shield roundtrip\n", stderr);
     return ok;

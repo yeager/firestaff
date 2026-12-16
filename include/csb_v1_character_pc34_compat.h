@@ -217,7 +217,13 @@ typedef struct {
     uint8_t  reincarnateAttributePenalty;  /* default 2, max 16 — attribute tier loss */
     uint8_t  reincarnateStatPenalty;      /* default 8, max 16 — stat point loss denominator */
     uint8_t  randomPoints;                /* default 12 — random +1 boosts on reincarnate */
-    uint8_t  Padding3[2];                 /* alignment to 8 bytes */
+    /* ReDMCSB DEFS.H CHAMPION magic-map fields. Location is the native
+     * source bitfield word, retained verbatim for F0433/F0435. */
+    uint8_t  MagicMapWizardSpellCount;
+    uint8_t  MagicMapNinjaSpellCount;
+    uint8_t  MagicMapFighterSpellCount;
+    uint8_t  MagicMapPriestSpellDirectionOrdinal;
+    uint16_t MagicMapPriestLocationWord;
 } CSB_V1_Champion;
 
 /* ── CSB V1 Party State ───────────────────────────────────────────── */
@@ -240,7 +246,10 @@ typedef struct {
     int16_t         MagicalLightAmount;
     /* ReDMCSB PARTY_INFO.ShieldDefense, signed word at byte 4. */
     int16_t         ShieldDefense;
-    uint8_t         Reserved[58];             /* future expansion */
+    /* Native PARTY_INFO byte 2 and byte 86 respectively. */
+    uint8_t         Event73CountThievesEye;
+    uint8_t         Event71CountInvisibility;
+    uint8_t         Reserved[56];             /* future expansion */
 } CSB_V1_PartyState;
 
 /* ── Function declarations ─────────────────────────────────────────── */

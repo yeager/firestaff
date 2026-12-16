@@ -407,6 +407,7 @@ int csb_v1_runtime_write_original_atari_save_to_path(
     const char *destination_path)
 {
     CSB_V1_AtariSaveGameBlock2Patch patch;
+    CSB_V1_PartyState saved_party;
     uint8_t *source = NULL;
     uint8_t *output = NULL;
     uint8_t *group_output = NULL;
@@ -501,8 +502,13 @@ int csb_v1_runtime_write_original_atari_save_to_path(
     patch.party_move_disable_timer = profile->csbwin_party_move_disable_timer;
     patch.word11712 = profile->csbwin_word11712;
     patch.word11714 = profile->csbwin_word11714;
+    /* The live spell counters advance in the timeline runtime. Preserve
+     * those values in native PARTY_INFO when writing the F0433 save. */
+    saved_party = profile->party_state;
+    saved_party.Event73CountThievesEye = profile->csbwin_character_tail_see_thru_walls;
+    saved_party.Event71CountInvisibility = profile->csbwin_character_tail_invisible;
     if (csb_v1_atari_save_patch_gameblock2_and_party_pc34_compat(
-            group_output, size, &patch, &profile->party_state, output, size, NULL) !=
+            group_output, size, &patch, &saved_party, output, size, NULL) !=
         CSB_V1_ATARI_SAVE_OK ||
         csb_v1_atari_save_patch_timeline_pc34_compat(
             output, size, &profile->timeline_queue) != CSB_V1_ATARI_SAVE_OK ||
@@ -20531,11 +20537,20 @@ static int csb_v1_runtime_cast_light_family_pc34(
            skill_index == 17 && attributes == 0x5803u) ||
           (spell_id == UINT32_C(0x006a6f77) && base_skill == 1 &&
            skill_index == 15 && attributes == 0x3013u) ||
-          (spell_id == UINT32_C(0x00666e00) && base_skill == 2 &&
-           skill_index == 15 && attributes == 0x7843u))) return 0;
+          (spell_id == UINT32_C(0x00667073) && base_skill == 1 &&
+           skill_index == 18 && attributes == 0x4863u) ||
+          (spell_id == UINT32_C(0x00666f00) && base_skill == 2 &&
+           skill_index == 15 && attributes == 0x7843u) ||
+          (spell_id == UINT32_C(0x00686d76) && base_skill == 3 &&
+           skill_index == 18 && attributes == 0x8423u) ||
+          (spell_id == UINT32_C(0x00686d77) && base_skill == 3 &&
+           skill_index == 17 && attributes == 0xb433u))) return 0;
     effect = spell_id == UINT32_C(0x00690000) ? 5 :
         spell_id == UINT32_C(0x00686f76) ? 0 :
-        spell_id == UINT32_C(0x006a6f77) ? 1 : 4;
+        spell_id == UINT32_C(0x006a6f77) ? 1 :
+        spell_id == UINT32_C(0x00667073) ? 6 :
+        spell_id == UINT32_C(0x00686d76) ? 2 :
+        spell_id == UINT32_C(0x00686d77) ? 3 : 4;
     disabled_ticks = (attributes >> 10) & 63;
     champion = &profile->party_state.Champions[champion_index];
     if (champion->CurrentHealth <= 0 || !champion->SkillExperienceValid ||
@@ -20550,7 +20565,16 @@ static int csb_v1_runtime_cast_light_family_pc34(
                          champion->Incantation[3] != 0x77)) ||
         (effect == 4 && (champion->Incantation[1] != 0x66 ||
                          champion->Incantation[2] != 0x6f ||
-                         champion->Incantation[3]))) return 0;
+                         champion->Incantation[3])) ||
+        (effect == 2 && (champion->Incantation[1] != 0x68 ||
+                         champion->Incantation[2] != 0x6d ||
+                         champion->Incantation[3] != 0x76)) ||
+        (effect == 3 && (champion->Incantation[1] != 0x68 ||
+                         champion->Incantation[2] != 0x6d ||
+                         champion->Incantation[3] != 0x77)) ||
+        (effect == 6 && (champion->Incantation[1] != 0x66 ||
+                         champion->Incantation[2] != 0x70 ||
+                         champion->Incantation[3] != 0x73))) return 0;
     level = csb_v1_runtime_get_champion_skill_level(profile, champion_index, skill_index);
     if (level < 0 || !(staged = (CSB_V1_RuntimeProfile *)malloc(sizeof(*staged)))) return 0;
     *staged = *profile;
@@ -20577,7 +20601,52 @@ static int csb_v1_runtime_cast_light_family_pc34(
     }
     memset(&event, 0, sizeof(event));
     event.map_time = DM1_MAP_TIME_MAKE(staged->current_level, staged->game_time);
-    if (effect == 4) {
+    /* MENU.C F0412:1945-1966. L1267 aliases both spell power and
+     * ticks. C73 squares the halved power. C71 uses power*8 on
+     * MEDIA720 (Amiga/F31) and unscaled power on Atari MEDIA123. */
+    if (effect == 2 || effect == 3) {
+        uint8_t *count = effect == 2 ? &staged->csbwin_character_tail_see_thru_walls
+                                     : &staged->csbwin_character_tail_invisible;
+        int source_power = (ordinal + 1) << 2;
+        int late = staged->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+                   staged->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+                   staged->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+                   staged->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI ||
+                   staged->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+                   staged->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+        ticks = effect == 2 ? (source_power >> 1) * (source_power >> 1)
+                           : source_power * (late ? 8 : 1);
+        if (staged->current_level < 0 || staged->current_level > 255 ||
+            staged->game_time > 0xffffffu ||
+            (uint32_t)ticks > 0xffffffu - staged->game_time) goto fail;
+        *count = (uint8_t)(*count + 1u);
+        memset(&event, 0, sizeof(event));
+        event.type = effect == 2 ? DM1_EVENT_THIEVES_EYE : DM1_EVENT_INVISIBILITY;
+        event.map_time = DM1_MAP_TIME_MAKE(staged->current_level, staged->game_time + (uint32_t)ticks);
+        if (csb_v1_runtime_add_timeline_event(staged, &event) < 0 ||
+            csb_v1_runtime_add_skill_experience_pc34(
+                staged, champion_index, skill_index, experience) < 0 ||
+            !csb_v1_runtime_schedule_enable_action_pc34(staged, champion_index, disabled_ticks)) goto fail;
+        receipt.result = 1;
+        receipt.experience = experience;
+        receipt.disabled_ticks = disabled_ticks;
+        goto finish;
+    }
+    else if (effect == 6) {
+        /* MENU.C F0412 C79 captures the current scent window. Lower
+         * power reveals existing scents as well as future movement. */
+        if (staged->pc34_party_scents.count > DM1_V1_NEEDS_SCENT_CAPACITY)
+            goto fail;
+        power = (ordinal + 1) << 2;
+        ticks = power * power;
+        ++staged->csbwin_character_tail_magic_footprints_active;
+        staged->pc34_party_scents.firstScentIndex = staged->pc34_party_scents.count;
+        staged->pc34_party_scents.lastScentIndex = ordinal < 3
+            ? staged->pc34_party_scents.count : 0;
+        event.type = DM1_EVENT_FOOTPRINTS;
+        word = 0;
+        signed_power = 0;
+    } else if (effect == 4) {
         /* MENU.C F0412:1965-1980. C74 stores the applied defense
          * (quartered only when existing defense exceeds 50) and expires
          * after spell power squared. Each cast owns its own event. */
@@ -20638,8 +20707,16 @@ static int csb_v1_runtime_cast_light_family_pc34(
 finish:
     champion->Incantation[0] = 0;
     champion->SymbolStep = 0;
+    /* Persist the runtime counters in PARTY_INFO as well as the live tail. */
+    staged->party_state.Event73CountThievesEye = staged->csbwin_character_tail_see_thru_walls;
+    staged->party_state.Event71CountInvisibility = staged->csbwin_character_tail_invisible;
     profile->party_state = staged->party_state;
+    profile->csbwin_character_tail_see_thru_walls = staged->csbwin_character_tail_see_thru_walls;
+    profile->csbwin_character_tail_invisible = staged->csbwin_character_tail_invisible;
     profile->csbwin_character_tail_party_shield = staged->csbwin_character_tail_party_shield;
+    profile->csbwin_character_tail_magic_footprints_active =
+        staged->csbwin_character_tail_magic_footprints_active;
+    profile->pc34_party_scents = staged->pc34_party_scents;
     profile->timeline_queue = staged->timeline_queue;
     profile->csbwin_random_seed = staged->csbwin_random_seed;
     *out = receipt;
@@ -20812,6 +20889,19 @@ fail:
     return 0;
 }
 
+int csb_v1_runtime_cast_vision_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out)
+{
+    if (spell_id != UINT32_C(0x00686d76) && spell_id != UINT32_C(0x00686d77)) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return csb_v1_runtime_cast_light_family_pc34(profile, champion_index,
+        spell_id, base_skill, skill_index, attributes, out);
+}
+
 int csb_v1_runtime_cast_torch_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index,
     uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
@@ -20843,7 +20933,20 @@ int csb_v1_runtime_cast_party_shield_pc34(
     uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
     uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out)
 {
-    if (spell_id != UINT32_C(0x00666e00)) {
+    if (spell_id != UINT32_C(0x00666f00)) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return csb_v1_runtime_cast_light_family_pc34(profile, champion_index,
+        spell_id, base_skill, skill_index, attributes, out);
+}
+
+int csb_v1_runtime_cast_footprints_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out)
+{
+    if (spell_id != UINT32_C(0x00667073)) {
         if (out) memset(out, 0, sizeof(*out));
         return 0;
     }
@@ -25750,6 +25853,8 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
             /* TIMELINE.C C71 removes one overlapping invisibility effect. */
             if (profile->csbwin_character_tail_invisible > 0u)
                 --profile->csbwin_character_tail_invisible;
+            profile->party_state.Event71CountInvisibility =
+                profile->csbwin_character_tail_invisible;
             break;
         case DM1_EVENT_CHAMPION_SHIELD:
             if (record->aux0 >= 0 && record->aux0 < CSB_V1_MAX_CHAMPIONS &&
@@ -25769,9 +25874,26 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                 shielded->Attributes |= 0x1000u;
             }
             break;
+        /* TIMELINE.C F0261:2002-2013. C80-C82 decrement the
+         * caster's independent byte counters. C83 clears only the direction
+         * ordinal; its stored location remains untouched. */
+        case 80: case 81: case 82: case 83: {
+            CSB_V1_Champion *c;
+            if (!profile->party_state_valid || record->aux0 < 0 ||
+                record->aux0 >= profile->party_state.ChampionCount ||
+                record->aux0 >= CSB_V1_MAX_CHAMPIONS) break;
+            c = &profile->party_state.Champions[record->aux0];
+            if (record->eventType == 80) --c->MagicMapWizardSpellCount;
+            else if (record->eventType == 81) --c->MagicMapNinjaSpellCount;
+            else if (record->eventType == 82) --c->MagicMapFighterSpellCount;
+            else c->MagicMapPriestSpellDirectionOrdinal = 0;
+            break;
+        }
         case DM1_EVENT_THIEVES_EYE:
             if (profile->csbwin_character_tail_see_thru_walls > 0u)
                 --profile->csbwin_character_tail_see_thru_walls;
+                profile->party_state.Event73CountThievesEye =
+                    profile->csbwin_character_tail_see_thru_walls;
             break;
         case DM1_EVENT_PARTY_SHIELD: {
             unsigned word = csb_v1_runtime_native_words_are_big_endian(profile->variant_id)
@@ -26614,6 +26736,8 @@ int csb_v1_runtime_set_party_state(CSB_V1_RuntimeProfile *profile,
     }
 
     profile->party_state = *party;
+    profile->csbwin_character_tail_see_thru_walls = party->Event73CountThievesEye;
+    profile->csbwin_character_tail_invisible = party->Event71CountInvisibility;
     profile->party_state.LeaderHandThing =
         csb_v1_runtime_normalize_leader_hand_thing(
             profile->party_state.LeaderHandThing);
@@ -27288,6 +27412,8 @@ int csb_v1_runtime_apply_csbwin_body_runtime_summaries(
            sizeof(profile->csbwin_character_tail_byte13220));
     profile->csbwin_character_tail_invisible =
         summary->character_tail_invisible;
+    profile->party_state.Event73CountThievesEye = summary->character_tail_see_thru_walls;
+    profile->party_state.Event71CountInvisibility = summary->character_tail_invisible;
 
     profile->csbwin_item16_summary_count = summary->item16_summary_count;
     profile->csbwin_item16_summary_total = summary->item16_summary_total;

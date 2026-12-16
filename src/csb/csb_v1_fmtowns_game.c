@@ -811,6 +811,8 @@ int csb_v1_fmtowns_game_load_startup_party(
         bytes + party_magical_light_amount_offset);
     out_party->ShieldDefense = (int16_t)csb_v1_fmtowns_game_read_le16(
         bytes + party_info_offset + 4u);
+    out_party->Event73CountThievesEye = bytes[party_info_offset + 2u];
+    out_party->Event71CountInvisibility = bytes[party_info_offset + 86u];
     for (champion_index = 0u; champion_index < champion_count;
          ++champion_index) {
         const unsigned char *source = bytes + champion_index * champion_bytes;
@@ -863,6 +865,11 @@ int csb_v1_fmtowns_game_load_startup_party(
                 source + slots_offset + (uint32_t)stat * 2u);
         champion->Load = csb_v1_fmtowns_game_read_le16(source + load_offset);
         champion->ShieldStrength = csb_v1_fmtowns_game_read_le16(source + shield_offset);
+        champion->MagicMapWizardSpellCount = source[280u];
+        champion->MagicMapNinjaSpellCount = source[281u];
+        champion->MagicMapFighterSpellCount = source[282u];
+        champion->MagicMapPriestSpellDirectionOrdinal = source[283u];
+        champion->MagicMapPriestLocationWord = csb_v1_fmtowns_game_read_le16(source + 284u);
     }
     return 1;
 }
@@ -1219,9 +1226,16 @@ static void csb_v1_fmtowns_game_patch_party_part(
         csb_v1_fmtowns_game_write_le16(dst + load_offset, champion->Load);
         csb_v1_fmtowns_game_write_le16(dst + shield_offset,
                                        champion->ShieldStrength);
+        dst[280u] = champion->MagicMapWizardSpellCount;
+        dst[281u] = champion->MagicMapNinjaSpellCount;
+        dst[282u] = champion->MagicMapFighterSpellCount;
+        dst[283u] = champion->MagicMapPriestSpellDirectionOrdinal;
+        csb_v1_fmtowns_game_write_le16(dst + 284u, champion->MagicMapPriestLocationWord);
     }
     csb_v1_fmtowns_game_write_le16(bytes + champion_bytes * CSB_V1_MAX_CHAMPIONS + 4u,
                                    (uint16_t)party->ShieldDefense);
+    bytes[champion_bytes * CSB_V1_MAX_CHAMPIONS + 2u] = party->Event73CountThievesEye;
+    bytes[champion_bytes * CSB_V1_MAX_CHAMPIONS + 86u] = party->Event71CountInvisibility;
 }
 
 static int csb_v1_fmtowns_game_write_user_save_internal(
@@ -1398,7 +1412,12 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
     csb_v1_fmtowns_game_write_le16(
         parts[0] + CSB_V1_FMTOWNS_GLOBAL_CURRENT_ACTIVE_GROUP_COUNT_OFFSET,
         runtime->active_group_state_count);
-    csb_v1_fmtowns_game_patch_party_part(parts[2], &runtime->party_state);
+    {
+        CSB_V1_PartyState saved_party = runtime->party_state;
+        saved_party.Event73CountThievesEye = runtime->csbwin_character_tail_see_thru_walls;
+        saved_party.Event71CountInvisibility = runtime->csbwin_character_tail_invisible;
+        csb_v1_fmtowns_game_patch_party_part(parts[2], &saved_party);
+    }
     /* The runtime table is sparse after a group dies.  F31 indexes ACTIVE_GROUP
      * records by table slot, so preserve holes and do not compact the live
      * states into the first N source records. */

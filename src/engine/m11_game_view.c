@@ -10353,6 +10353,7 @@ static void m11_audio_emit_csb_amiga_runtime_stereo(
     M11_GameViewState* state, int soundIndex,
     unsigned char leftVolume, unsigned char rightVolume);
 
+static void m11_c71_refresh_icon_count(M11_GameViewState *state, int hero, int invisible);
 static void m11_sync_csb_action_gates(M11_GameViewState *state);
 static void m11_sync_csb_state_from_boot_profile(M11_GameViewState *state,
                                                  const void *boot_profile)
@@ -10419,6 +10420,20 @@ static void m11_sync_csb_state_from_boot_profile(M11_GameViewState *state,
         audio_runtime->totalImmediatePlays;
     state->csbRuntimeAudioPendingFlushesConsumed =
         audio_runtime->totalPendingFlushes;
+    /* C71/C73 counters are owned by the native CSB party. The viewport and
+     * icon presentation consume the same counts, including overlapping casts. */
+    {
+        int old_invisible = state->world.magic.event71CountInvisibility;
+        int invisible = profile->runtime.csbwin_character_tail_invisible;
+        int eye = profile->runtime.csbwin_character_tail_see_thru_walls;
+        state->world.magic.event71CountInvisibility = invisible;
+        state->world.lifecycle.status.invisibilityCount = (uint16_t)invisible;
+        state->world.magic.event73CountThievesEye = eye;
+        state->world.lifecycle.status.thievesEyeCount = (uint16_t)eye;
+        if (!!old_invisible != !!invisible)
+            for (int i = 0; i < state->world.party.championCount && i < CHAMPION_MAX_PARTY; ++i)
+                m11_c71_refresh_icon_count(state, i, invisible != 0);
+    }
     m11_sync_csb_action_gates(state);
 }
 
@@ -27956,7 +27971,13 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
              csb_v1_runtime_cast_light_pc34(&profile->runtime, caster,
                 source_spell.spell_id, source_spell.skill_required,
                 source_spell.skill_kind, source_spell.descriptor, &receipt) ||
+             csb_v1_runtime_cast_vision_pc34(&profile->runtime, caster,
+                source_spell.spell_id, source_spell.skill_required,
+                source_spell.skill_kind, source_spell.descriptor, &receipt) ||
              csb_v1_runtime_cast_party_shield_pc34(&profile->runtime, caster,
+                source_spell.spell_id, source_spell.skill_required,
+                source_spell.skill_kind, source_spell.descriptor, &receipt) ||
+             csb_v1_runtime_cast_footprints_pc34(&profile->runtime, caster,
                 source_spell.spell_id, source_spell.skill_required,
                 source_spell.skill_kind, source_spell.descriptor, &receipt) ||
              ((csb_v1_runtime_cast_fireball_pc34(&profile->runtime, caster,
@@ -28001,11 +28022,14 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
             } else {
                 m11_set_status(state, "CAST",
                     potion_cast ? "CSB POTION CAST" :
+                    source_spell.spell_id == UINT32_C(0x00686d76) ? "CSB THIEVES EYE CAST" :
+                    source_spell.spell_id == UINT32_C(0x00686d77) ? "CSB INVISIBILITY CAST" :
+                    source_spell.spell_id == UINT32_C(0x00667073) ? "CSB FOOTPRINTS CAST" :
                     source_spell.spell_id == UINT32_C(0x00686e76) ? "CSB LIGHTNING CAST" :
                     source_spell.spell_id == UINT32_C(0x00696f00) ? "CSB FIREBALL CAST" :
                     source_spell.spell_id == UINT32_C(0x00686f76) ? "CSB LIGHT CAST" :
                     source_spell.spell_id == UINT32_C(0x006a6f77) ? "CSB DARKNESS CAST" :
-                    source_spell.spell_id == UINT32_C(0x00666e00) ? "CSB SHIELD CAST" :
+                    source_spell.spell_id == UINT32_C(0x00666f00) ? "CSB SHIELD CAST" :
                     "CSB TORCH CAST");
             }
             return 1;

@@ -807,7 +807,9 @@ static void expect_amiga_native_spell_families(M11_GameViewState *view, const ch
         {{0, 3, 3, 0}, {0x60, 0x69, 0x6f, 0}, 3, 3, 16, 0xa802, 0x00696f00u},
         {{0, 2, 3, 4}, {0x60, 0x68, 0x6f, 0x76}, 4, 4, 17, 0x5803, 0x00686f76u},
         {{0, 4, 3, 5}, {0x60, 0x6a, 0x6f, 0x77}, 4, 1, 15, 0x3013, 0x006a6f77u},
-        {{0, 2, 2, 4}, {0x60, 0x68, 0x6e, 0x76}, 4, 4, 17, 0x7822, 0x00686e76u}
+        {{0, 2, 2, 4}, {0x60, 0x68, 0x6e, 0x76}, 4, 4, 17, 0x7822, 0x00686e76u},
+        {{0, 2, 1, 4}, {0x60, 0x68, 0x6d, 0x76}, 4, 3, 18, 0x8423, 0x00686d76u},
+        {{0, 2, 1, 5}, {0x60, 0x68, 0x6d, 0x77}, 4, 3, 17, 0xb433, 0x00686d77u}
     };
     CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
     if (!profile || !profile->amiga_magic_rune_cost_table.valid) {
@@ -893,6 +895,20 @@ static void expect_amiga_native_spell_families(M11_GameViewState *view, const ch
                 if (runtime->timeline_queue.events[j].type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS &&
                     DM1_MAP_TIME_TIME(runtime->timeline_queue.events[j].map_time) == now + 1u) ++found;
             expect_true(found == 1, "Amiga projectile spell queues native first C48");
+        } else if (spells[n].id == UINT32_C(0x00686d76) ||
+                   spells[n].id == UINT32_C(0x00686d77)) {
+            int eye = spells[n].id == UINT32_C(0x00686d76);
+            int found = 0;
+            for (int j = 0; j < runtime->timeline_queue.maxEvents; ++j)
+                if (runtime->timeline_queue.events[j].type ==
+                    (eye ? DM1_EVENT_THIEVES_EYE : DM1_EVENT_INVISIBILITY)) ++found;
+            expect_true(found == 1 && (eye ?
+                runtime->csbwin_character_tail_see_thru_walls == 1 :
+                runtime->csbwin_character_tail_invisible == 1),
+                "Amiga vision spell queues its native expiry");
+            expect_true(eye ? view->world.lifecycle.status.thievesEyeCount == 1 :
+                              view->world.lifecycle.status.invisibilityCount == 1,
+                "Amiga vision status mirrors the native count");
         } else {
             expect_true(n == 1 ? runtime->party_state.MagicalLightAmount > light :
                                  runtime->party_state.MagicalLightAmount < light,
