@@ -238,10 +238,14 @@ static int boot_init_source_theron_party(
      * copies before releasing the authenticated input. Other layouts keep
      * this optional source route unavailable. */
     memset(&profile->scene_assets, 0, sizeof profile->scene_assets);
+    memset(&profile->compact_font, 0, sizeof profile->compact_font);
     if (initialized && (variant == THERON_TRACK02_VARIANT_JP_BIN ||
-                        variant == THERON_TRACK02_VARIANT_US_BIN))
+                        variant == THERON_TRACK02_VARIANT_US_BIN)) {
         (void)theron_v1_scene_assets_read(bytes, length, profile->graphics_md5,
                                          &profile->scene_assets);
+        (void)theron_v1_compact_font_read(bytes, length, profile->graphics_md5,
+                                          &profile->compact_font);
+    }
     free(bytes);
     free(user_data);
     (void)sector_count;

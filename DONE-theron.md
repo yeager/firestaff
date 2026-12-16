@@ -12744,3 +12744,12 @@ proportional or fixed advances. Tests cover blank glyphs, individual pixels,
 widths and patterns, and compare the JP and US instruction windows to original
 media. BIOS font lookup, cursor layout and VDC writes remain unbound. See the
 [JP glyph preparation evidence](docs/source-lock/theron-disassembly/theron-jp-glyph-prepare-20261216.md).
+
+## 2026-12-16 — US compact glyph preparation
+
+The boot profile retains compact glyph rows from the authenticated raw track.
+The native helper shifts them into
+main and spill bytes. Tests cover every proven glyph and tile offset, and
+verify the original instruction and font data. Cursor advance and VDC
+composition remain caller-owned. See the
+[US glyph preparation evidence](docs/source-lock/theron-disassembly/theron-us-glyph-prepare-20261216.md).
