@@ -1294,6 +1294,12 @@ bool theron_v1_world_initial_ground_ref(const Theron_V1_World *world,
 
 /* ── Square query ─────────────────────────────────────────────────── */
 
+static uint8_t track02_mutable_tile_mask(uint8_t family)
+{
+    return family == THERON_TILE_PIT || family == THERON_TILE_TELEPORTER ? 0x08u :
+           family == THERON_TILE_FAKEWALL ? 0x04u : 0u;
+}
+
 int theron_v1_world_track02_runtime_tile(
     const Theron_V1_World *world, int dungeon_id, int level, int x, int y,
     uint8_t *out_tile)
@@ -1315,8 +1321,7 @@ int theron_v1_world_track02_runtime_tile(
             state->x == x && state->y == y) {
             const uint8_t source_tile = map->source_tiles[y][x];
             const uint8_t family = source_tile >> 5;
-            const uint8_t mutable_mask = family == THERON_TILE_PIT ? 0x08u :
-                family == THERON_TILE_FAKEWALL ? 0x04u : 0u;
+            const uint8_t mutable_mask = track02_mutable_tile_mask(family);
             if (!mutable_mask || (state->tile >> 5) != family ||
                 ((state->tile ^ source_tile) & (uint8_t)~mutable_mask) != 0u)
                 return 0;
@@ -3637,6 +3642,9 @@ static int theron_v1_world_set_track02_runtime_tile(
     if (!map->source_header_verified || x < 0 || x >= map->width || y < 0 ||
         y >= map->height || (tile >> 5) != (map->source_tiles[y][x] >> 5))
         return 0;
+    const uint8_t source_tile = map->source_tiles[y][x];
+    const uint8_t mask = track02_mutable_tile_mask(source_tile >> 5);
+    if (!mask || ((tile ^ source_tile) & (uint8_t)~mask)) return 0;
     for (unsigned int i = 0; i < world->source_square_state_count; ++i) {
         Theron_V1_SourceSquareState *state = &world->source_square_states[i];
         if (state->dungeon_id == dungeon_id && state->level == level &&
@@ -3748,8 +3756,8 @@ static int theron_v1_world_live_object_matches_source_record(
 }
 
 /* Consume only remote square events whose complete original state owner is
- * represented in the Theron runtime.  The Track 02 map byte remains immutable
- * provenance; a category-1 live object owns a teleporter's mutable OPEN bit.
+ * represented in the Theron runtime. The original map byte remains immutable
+ * provenance; the runtime tile and category-1 object share the OPEN bit.
  * Other target families stay queued until their F0238 owner is source-bound. */
 static void theron_v1_world_dispatch_source_actuator_events(
     Theron_V1_World *world)
@@ -3840,20 +3848,35 @@ static void theron_v1_world_dispatch_source_actuator_events(
                         candidate->source_category ==
                             THERON_CAT_TELEPORTER &&
                         (candidate->flags & THERON_OBJ_F_TRACK02_COORD_LINK)) {
-                        target = candidate;
-                        break;
+                        for (unsigned int k = 0; k < world->source_object_count; ++k) {
+                            const Theron_V1_SourceObjectRecord *source =
+                                &world->source_objects[k];
+                            if (source->category == THERON_CAT_TELEPORTER &&
+                                theron_v1_world_live_object_matches_source_record(
+                                    candidate, source)) {
+                                target = candidate;
+                                break;
+                            }
+                        }
+                        if (target) break;
                     }
                 }
                 if (target) {
-                    if (event.effect == TQ_ACT_EFFECT_SET) {
-                        target->state = 1u;
-                        consumed = 1;
-                    } else if (event.effect == TQ_ACT_EFFECT_CLEAR) {
-                        target->state = 0u;
-                        consumed = 1;
-                    } else if (event.effect == TQ_ACT_EFFECT_TOGGLE) {
-                        target->state = target->state ? 0u : 1u;
-                        consumed = 1;
+                    uint8_t tile;
+                    if (theron_v1_world_track02_runtime_tile(world, event.dungeon_id,
+                            event.level, event.target_x, event.target_y, &tile)) {
+                        if (event.effect == TQ_ACT_EFFECT_SET) tile |= 0x08u;
+                        else if (event.effect == TQ_ACT_EFFECT_CLEAR) tile &= (uint8_t)~0x08u;
+                        else if (event.effect == TQ_ACT_EFFECT_TOGGLE) tile ^= 0x08u;
+                        if ((event.effect == TQ_ACT_EFFECT_SET ||
+                             event.effect == TQ_ACT_EFFECT_CLEAR ||
+                             event.effect == TQ_ACT_EFFECT_TOGGLE) &&
+                            theron_v1_world_set_track02_runtime_tile(world,
+                                event.dungeon_id, event.level, event.target_x,
+                                event.target_y, tile)) {
+                            target->state = (tile & 0x08u) ? 1u : 0u;
+                            consumed = 1;
+                        }
                     }
                 }
             } else if ((source_tile >> 5) == THERON_TILE_DOOR) {

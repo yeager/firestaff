@@ -2205,3 +2205,13 @@ authenticated spawn and Track 01 and Track 19 readiness. The US raw
 Track 02 route reached the same runtime and authenticated spawn in
 three runs. The probe reports the host runtime handoff. It does not
 verify playable native scene rendering or complete input parity.
+
+## Runtime teleporter tile state
+
+The JP Akutuba source actuator at level 0, (2,3) opens its linked
+teleporter after 15 world ticks in the native test. The runtime tile changes
+from `B4` to `BC`, and the immutable source map retains `B4`. The matching
+US source-record test also checks that the runtime tile and live teleporter
+state agree after a delayed event. These tests cover the bounded event
+consumer. Original timer allocation identity and full scene parity remain
+open.

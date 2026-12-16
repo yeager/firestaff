@@ -96,6 +96,31 @@ int main(int argc, char **argv)
             names, (int)catalog.name_count) == THERON_STARTUP_OK);
         free(raw);
     }
+    /* The authentic JP party actuator opens the teleporter after its delay.
+     * The source map stays immutable while the runtime tile changes B4 -> BC. */
+    {
+        uint8_t tile;
+        Theron_V1_Object *target = NULL;
+        memcpy(w, base, sizeof(*w));
+        for (int i = 0; i < w->object_count; ++i) {
+            Theron_V1_Object *o = &w->objects[i];
+            if (o->dungeon_id == 1 && o->level == 0 && o->x == 2 && o->y == 3 &&
+                o->type == THERON_OBJTYPE_TELEPORTER) {
+                assert(!target);
+                target = o;
+            }
+        }
+        assert(target && target->state == 0u);
+        assert(theron_v1_world_track02_runtime_tile(w, 1, 0, 2, 3, &tile) && tile == 0xb4u);
+        assert(theron_v1_world_queue_track02_party_events(w, 0, 2, 3, 0, 0, 1) > 0);
+        for (int i = 0; i < 14; ++i) theron_v1_world_tick(w);
+        assert(target->state == 0u);
+        assert(theron_v1_world_track02_runtime_tile(w, 1, 0, 2, 3, &tile) && tile == 0xb4u);
+        theron_v1_world_tick(w);
+        assert(target->state == 1u);
+        assert(theron_v1_world_track02_runtime_tile(w, 1, 0, 2, 3, &tile) && tile == 0xbcu);
+        assert(w->levels[0][0].source_tiles[3][2] == 0xb4u);
+    }
     /* A cold JP II+UP capture commits (2,3) -> (3,3) with facing 1.
      * Exercise that observed pose on the decoded Akutuba map. The native
      * facade receives the normalized forward command; IRQ cadence remains

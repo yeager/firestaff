@@ -4947,6 +4947,13 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
                                          [trigger_source->level]
                                          .source_tiles[trigger.target_y]
                                                       [trigger.target_x];
+        {
+            uint8_t tile;
+            assert(theron_v1_world_track02_runtime_tile(&world,
+                trigger_source->dungeon_id, trigger_source->level,
+                trigger.target_x, trigger.target_y, &tile));
+            assert(((tile & 0x08u) != 0u) == (initial_state != 0u));
+        }
         assert(theron_v1_world_queue_track02_party_events(
                    &world, trigger_source->level, trigger_source->x,
                    trigger_source->y, 1, 0,
@@ -4968,6 +4975,14 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
         theron_v1_world_tick(&world);
         assert(world.world_tick == due_tick);
         assert(target->state == expected_state);
+        {
+            uint8_t tile;
+            assert(theron_v1_world_track02_runtime_tile(&world,
+                trigger_source->dungeon_id, trigger_source->level,
+                trigger.target_x, trigger.target_y, &tile));
+            assert(((tile & 0x08u) != 0u) == (expected_state != 0u));
+            assert(((tile ^ source_tile_before) & (uint8_t)~0x08u) == 0u);
+        }
         assert(world.levels[trigger_source->dungeon_id - 1]
                            [trigger_source->level]
                            .source_tiles[trigger.target_y][trigger.target_x] ==
