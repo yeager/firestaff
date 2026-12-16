@@ -27287,6 +27287,9 @@ static int m11_csb_consume_source_rune_cost(
         caster < profile->runtime.party_state.ChampionCount) {
         profile->runtime.party_state.Champions[caster].CurrentMana =
             (int16_t)champion->mana.current;
+        /* SYMBOL.C F0399 marks the native statistics panel after a debit. */
+        profile->runtime.party_state.Champions[caster].Attributes |=
+            CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
     }
     return 1;
 }
