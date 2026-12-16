@@ -58012,6 +58012,21 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
         "FIRESTAFF_THERON_VCE_TEST_BINARY=$<TARGET_FILE:test_theron_v1_vce_palette_ports>")
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_stage_bands.c")
+    add_executable(test_theron_v1_scene_stage_bands tests/test_theron_v1_scene_stage_bands.c)
+    target_link_libraries(test_theron_v1_scene_stage_bands PRIVATE firestaff_theron)
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_scene_stage_bands PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_scene_stage_bands PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_scene_stage_bands_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_stage_bands_source.py")
+    set_tests_properties(theron_v1_scene_stage_bands_source PROPERTIES SKIP_RETURN_CODE 77
+        LABELS "theron;disassembly;real_data" ENVIRONMENT
+        "FIRESTAFF_THERON_V1_SCENE_STAGE_BANDS_TEST_BINARY=$<TARGET_FILE:test_theron_v1_scene_stage_bands>")
+endif()
+
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_surfaces_source.c")
     add_executable(test_theron_v1_scene_surfaces_source tests/test_theron_v1_scene_surfaces_source.c)
     target_link_libraries(test_theron_v1_scene_surfaces_source PRIVATE firestaff_theron)

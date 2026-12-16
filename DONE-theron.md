@@ -12704,3 +12704,11 @@ Accept cannot activate a different mirror through a fallback. Navigation still
 skips unavailable records. Regression coverage includes a sparse roster and
 navigation from an unavailable entry. The isolated TRV2 run passed 335 tests
 with authentic US media available.
+
+## 2026-12-16 — source scene stage bands
+
+The native VDC consumer now draws the first two stage-band commands from
+$6B:C710 using the JP or US Track 02 table. Both destinations are checked before
+writing. Later neighbor draws and live scene state remain open. The source
+contract and capture boundary are documented in
+[Scene stage bands](docs/THERON_V1_SCENE_STAGE_BANDS.md).
