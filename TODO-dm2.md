@@ -4114,3 +4114,7 @@ including the open-pit base and class-6 text frame condition.
 handler as its admitted renderer. Original-media input verification remains open.
 The JewelCase route resolves map and rune rectangles from its own GDAT
 because the shared PC input owner admits only English/French graphics hashes.
+
+The magic-map teleporter lookup now follows the complete live record chain
+with cycle detection, matching SKProject _0cee_0897. Long-chain retail
+rendering remains unverified.

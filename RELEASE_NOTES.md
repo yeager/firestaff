@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM2`: Preserve magic-map teleporter markers after long record chains.
+
 - `DM2 PC JewelCase`: Route magic-map clicks to the existing map handler.
 
 - `DM2 DOS`: Apply floor ornament rules to pits and class-6 floors on magic maps.

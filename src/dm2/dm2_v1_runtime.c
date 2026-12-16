@@ -18378,6 +18378,11 @@ static int dm2_map_center(DM2_V1_RuntimeState *rt, uint16_t item,
 static const uint8_t *dm2_map_teleporter_record(DM2_V1_RuntimeState *rt,
                                                int map, int x, int y)
 {
+    /* SKWIN/SkWinCore.cpp::_0cee_0897 (40536-40560) follows the
+     * tile's record links to the cross-scene actuator. Direction bits
+     * do not identify a different record. Bound malformed cycles by
+     * the 14-bit pool/index identity rather than a fixed chain length. */
+    uint8_t seen[0x4000 / 8] = {0};
     const DM2_V1_DungeonData *dungeon = rt->boot->dungeon_data;
     const DM2_V1_SksaveMapOwner *owner = NULL;
     uint16_t root;
@@ -18407,11 +18412,17 @@ static const uint8_t *dm2_map_teleporter_record(DM2_V1_RuntimeState *rt,
     }
     if (tile < 0 || (tile >> 5) != 5 || dm2_v1_record_handle_pool((int16_t)root) != 1 ||
         !(first = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)root))) return NULL;
-    for (unsigned n = 0; n < 64; ++n) {
+    for (;;) {
         int16_t next;
         const uint8_t *record;
         if (!dm2_v1_record_pool_next_link(&rt->record_pools, (int16_t)root, &next) ||
             next == (int16_t)0xfffe || next == (int16_t)0xffff || (uint16_t)next == root) break;
+        {
+            unsigned identity = (uint16_t)next & 0x3fffu;
+            uint8_t bit = (uint8_t)(1u << (identity & 7u));
+            if (seen[identity >> 3] & bit) break;
+            seen[identity >> 3] |= bit;
+        }
         record = dm2_v1_record_pool_address(&rt->record_pools, next);
         if (!record) break;
         if (dm2_v1_record_handle_pool(next) == 3 &&
