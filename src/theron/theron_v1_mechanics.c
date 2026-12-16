@@ -99,7 +99,7 @@ int theron_v1_source_map_lookup(const Theron_V1_World *world,
     return 0;
 }
 
-/* Model the single bit-2-clear stair step at $C3FC. $DB16 probes from
+/* Model the single stair step at $C3FC. $DB16 probes from
  * the destination tile, then $C404 advances in the selected direction.
  * $C41A adjusts facing relative to the reverse direction. This prepares
  * a candidate only. The caller must handle the next $C23B tile dispatch. */
@@ -113,10 +113,15 @@ int theron_v1_source_stair_exit(const Theron_V1_World *world, int dungeon,
     if (!out || facing > 3u ||
         !theron_v1_world_track02_runtime_tile(
             world, dungeon, source_level, x, y, &tile) ||
-        (tile >> 5) != 3u || (tile & 4u) ||
-        !theron_v1_source_map_lookup(world, dungeon, source_level,
-                                     x, y, 1u, &landing) ||
-        !theron_v1_world_track02_runtime_tile(
+        (tile >> 5) != 3u)
+        return 0;
+    if (tile & 4u) {
+        landing.level = source_level;
+        landing.x = x;
+        landing.y = y;
+    } else if (!theron_v1_source_map_lookup(world, dungeon, source_level,
+                                            x, y, 1u, &landing)) return 0;
+    if (!theron_v1_world_track02_runtime_tile(
             world, dungeon, landing.level, landing.x, landing.y, &tile))
         return 0;
     map = &world->levels[dungeon - 1][landing.level];
@@ -594,7 +599,7 @@ static int source_pit_is_bypassed(
 static int source_stair_plain_exit(const Theron_V1_World *world, int x, int y,
                                    Theron_V1_SourceStairExit *out) {
     Theron_V1_SourceMapPosition landing;
-    uint8_t tile;
+    uint8_t tile, stair;
     int dungeon, level;
     if (!world || !out || world->transition_pending || x < 0 || x > 255 ||
         y < 0 || y > 255 || world->party.leader_dir < 0 ||
@@ -603,12 +608,18 @@ static int source_stair_plain_exit(const Theron_V1_World *world, int x, int y,
     level = world->current_level;
     if (!theron_v1_source_stair_exit(world, dungeon, level, (uint8_t)x,
             (uint8_t)y, (uint8_t)world->party.leader_dir, out) ||
-        !theron_v1_source_map_lookup(world, dungeon, level, (uint8_t)x,
-                                    (uint8_t)y, 1u, &landing) ||
+        !theron_v1_world_track02_runtime_tile(world, dungeon, level, x, y, &stair))
+        return 0;
+    if (stair & 4u) {
+        landing.level = level;
+        landing.x = x;
+        landing.y = y;
+    } else if (!theron_v1_source_map_lookup(world, dungeon, level, (uint8_t)x,
+                                            (uint8_t)y, 1u, &landing) ||
         !theron_v1_world_track02_runtime_tile(world, dungeon, landing.level,
-                                             landing.x, landing.y, &tile) ||
-        (tile >> 5) != 1u ||
-        !theron_v1_world_track02_runtime_tile(world, dungeon, out->position.level,
+                                              landing.x, landing.y, &tile) ||
+        (tile >> 5) != 1u) return 0;
+    if (!theron_v1_world_track02_runtime_tile(world, dungeon, out->position.level,
             out->position.x, out->position.y, &tile) || (tile >> 5) != 1u)
         return 0;
     for (unsigned int i = 0u; i < world->source_object_count; ++i) {
@@ -675,6 +686,12 @@ static int source_stair_plain_exit(const Theron_V1_World *world, int x, int y,
              (m->level == landing.level &&
               ((m->x == landing.x && m->y == landing.y) ||
                (m->x == out->position.x && m->y == out->position.y))))) return 0;
+    }
+    for (int i = 0; i < world->creature_count; ++i) {
+        const Theron_V1_Creature *creature = &world->creatures[i];
+        if ((creature->flags & THERON_CF_ACTIVE) && creature->dungeon_id == dungeon &&
+            creature->level == out->position.level && creature->x == out->position.x &&
+            creature->y == out->position.y) return 0;
     }
     return 1;
 }
@@ -1063,7 +1080,8 @@ static int move_party_internal(Theron_V1_World *world, int direction) {
                 return THERON_MOVE_BLOCKED;
             memcpy(previous, world->creatures, sizeof(previous));
             world->current_level = exit.position.level;
-            if (theron_v1_world_spawn_level_creatures(world) < 0) {
+            if (previous_level != exit.position.level &&
+                theron_v1_world_spawn_level_creatures(world) < 0) {
                 world->current_level = previous_level;
                 world->creature_count = previous_count;
                 memcpy(world->creatures, previous, sizeof(previous));
@@ -1077,7 +1095,8 @@ static int move_party_internal(Theron_V1_World *world, int direction) {
             world->party.leader_x = exit.position.x;
             world->party.leader_y = exit.position.y;
             world->party.leader_dir = (int8_t)exit.facing;
-            theron_v1_world_init_generators(world);
+            if (previous_level != exit.position.level)
+                theron_v1_world_init_generators(world);
             theron_v1_world_runtime_media_invalidate_cache(world);
             theron_v1_apply_post_move_effects(world);
             return THERON_MOVE_STAIRS;

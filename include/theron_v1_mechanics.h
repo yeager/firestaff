@@ -139,8 +139,9 @@ int theron_v1_source_map_lookup(const Theron_V1_World *world,
                                 uint8_t x, uint8_t y, uint8_t delta,
                                 Theron_V1_SourceMapPosition *out);
 
-/* One bit-2-clear stair step through $C716/$DB16/$C404. The caller must
- * resolve any subsequent special square and publish events separately. */
+/* One stair step through $C3FC/$DB16/$C404. Bit 2 clear also calls $C716
+ * to select the destination map. The caller resolves subsequent squares
+ * and publishes events separately. */
 typedef struct {
     Theron_V1_SourceMapPosition position;
     int facing;

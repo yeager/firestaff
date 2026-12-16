@@ -1,5 +1,12 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — admit source same-level stair exits
+
+Bit-2-set stairs skip the map lookup and probe the entered square on the
+current map. The native route preserves the current creature pool and uses
+the same verified exit and event checks. The original JP/US geometry is
+covered across all stair cells by the loader regression.
+
 ## 2026-12-16 — admit plain source stair exits
 
 Native movement now handles a bit-2-clear stair step when the landing and
