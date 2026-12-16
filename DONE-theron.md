@@ -1,5 +1,12 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — model the source four-plane masked write
+
+The native helper now applies the source `$BA18–$BA43` operation to four
+plane bytes. Original JP and US instruction copies verify the branch and
+mask setup. The helper does not establish a map-to-viewport binding. See the
+[source analysis](docs/source-lock/theron-disassembly/theron-source-plane-mask-20261216.md).
+
 ## 2026-12-16 — model the JP map bit-4 lookup boundary
 
 The `$4FD4` branch now exposes its bank and indexed read addresses through

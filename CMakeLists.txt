@@ -49536,6 +49536,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_map_bit4_lookup_source PROPERTIES
         SKIP_RETURN_CODE 77
         LABELS "theron;disassembly;real_data")
+    add_test(NAME theron_v1_source_plane_mask_disassembly
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_source_plane_mask_disassembly.py)
+    set_tests_properties(theron_v1_source_plane_mask_disassembly PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "theron;disassembly;real_data")
     add_test(NAME theron_v1_input_latch_disassembly
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_input_latch_disassembly.py)
@@ -57639,6 +57645,22 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_track02_creature_spa
         theron_v1_track02_creature_spawn_jp_real_media PROPERTIES
         SKIP_RETURN_CODE 77
         LABELS "theron;real-media;regional;no-synthetic")
+endif()
+
+# Theron source four-plane masked write.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_source_plane_mask.c")
+    add_executable(test_theron_v1_source_plane_mask
+        tests/test_theron_v1_source_plane_mask.c
+        src/theron/theron_v1_source_plane_mask.c)
+    target_include_directories(test_theron_v1_source_plane_mask PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_source_plane_mask PRIVATE
+            -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_source_plane_mask PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_source_plane_mask COMMAND test_theron_v1_source_plane_mask)
 endif()
 
 # Theron source map-byte branch and indexed bus addresses.
