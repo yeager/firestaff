@@ -2831,3 +2831,8 @@ timer period. Tests check the duration and sample boundaries for periods
 F31 startup now bypasses the Atari-only entrance presenter. English and
 Japanese original-media handoff tests check the closed entrance and the
 status panels after entering the dungeon.
+
+Amiga entrance composition now resolves C002/C003 placement from each
+edition's C696 C430/C431 zones. The A31M and A35E original-media handoffs
+check native image sizes and pixel placement. Matched original animation
+captures are still needed for full opening-frame parity.

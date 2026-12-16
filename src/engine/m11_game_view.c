@@ -11216,7 +11216,7 @@ static int m11_csb_present_amiga_entrance_credits(
 
 /* Native A31/A35 F0441/F0438 entrance composition. DATA.C MEDIA626 gives
  * these releases their own G0020 register 5; C004 supplies the screen and
- * C002/C003 own the closed and moving door strips at y=28. */
+ * C002/C003 own the closed and moving door strips at C427/C430/C431. */
 static int m11_csb_present_amiga_entrance(M11_GameViewState *state,
                                           unsigned char *framebuffer,
                                           int framebuffer_width,
@@ -11230,6 +11230,9 @@ static int m11_csb_present_amiga_entrance(M11_GameViewState *state,
     const M11_AssetSlot *screen;
     const M11_AssetSlot *left;
     const M11_AssetSlot *right;
+    CSB_V1_AmigaGraphicsItem layout_item;
+    const uint8_t *layout;
+    int left_x, left_y, right_x, right_y;
     uint8_t rgb4[256][3];
     int color;
     int step;
@@ -11245,10 +11248,22 @@ static int m11_csb_present_amiga_entrance(M11_GameViewState *state,
         !(left = M11_AssetLoader_Load(&state->assetLoader, 2u)) ||
         !(right = M11_AssetLoader_Load(&state->assetLoader, 3u)) ||
         screen->width != 320u || screen->height != 200u ||
-        left->width < 105u || left->height < 161u ||
-        right->width < 127u || right->height < 161u) {
+        left->height != 161u || right->height != 161u ||
+        !csb_v1_amiga_graphics_item(state->assetLoader.csbAmigaData,
+            (size_t)state->assetLoader.csbAmigaDataSize, 696u, &layout_item) ||
+        layout_item.compressedByteCount != layout_item.decompressedByteCount ||
+        (size_t)layout_item.dataOffset > (size_t)state->assetLoader.csbAmigaDataSize ||
+        (size_t)layout_item.decompressedByteCount >
+            (size_t)state->assetLoader.csbAmigaDataSize - layout_item.dataOffset) {
         return 0;
     }
+    layout = state->assetLoader.csbAmigaData + layout_item.dataOffset;
+    if (!csb_v1_media720_f0635_amiga_entrance_origin(layout,
+            layout_item.decompressedByteCount, 430, left->width, left->height,
+            &left_x, &left_y) ||
+        !csb_v1_media720_f0635_amiga_entrance_origin(layout,
+            layout_item.decompressedByteCount, 431, right->width, right->height,
+            &right_x, &right_y)) return 0;
     for (color = 0; color < 256; ++color) {
         const unsigned int rgb12 = amiga_entrance_palette_rgb4[color & 15];
         rgb4[color][0] = (uint8_t)((rgb12 >> 8) & 15u);
@@ -11260,34 +11275,34 @@ static int m11_csb_present_amiga_entrance(M11_GameViewState *state,
     M11_AssetLoader_Blit(screen, framebuffer, framebuffer_width,
                          framebuffer_height, 0, 0, -1);
     if (!state->csbState.startup_entrance_opening_active) {
-        M11_AssetLoader_BlitRegion(left, 0, 0, 105, 161, framebuffer,
+        M11_AssetLoader_BlitRegion(left, 0, 0, left->width, left->height, framebuffer,
                                    framebuffer_width, framebuffer_height,
-                                   0, 28, -1);
-        M11_AssetLoader_BlitRegion(right, 0, 0, 127, 161, framebuffer,
+                                   left_x, left_y, -1);
+        M11_AssetLoader_BlitRegion(right, 0, 0, right->width, right->height, framebuffer,
                                    framebuffer_width, framebuffer_height,
-                                   105, 28, -1);
+                                   right_x, right_y, -1);
         return 1;
     }
     step = state->csbState.startup_entrance_opening_step;
     if (step < 1 || step >= 32) return 1;
     {
-        const int left_width = 101 - 4 * (step - 1);
-        const int right_x = 109 + 4 * (step - 1);
+        const int left_width = (int)left->width - 4 * step;
+        const int moving_right_x = right_x + 4 * step;
         if (left_width > 0) {
             const int source_x = (step & 0xfcu) << 2;
             if (source_x >= 0 && source_x + left_width <= (int)left->width) {
                 M11_AssetLoader_BlitRegion(left, source_x, 0, left_width, 161,
                                            framebuffer, framebuffer_width,
-                                           framebuffer_height, 0, 28, -1);
+                                           framebuffer_height, left_x, left_y, -1);
             }
         }
-        if (right_x <= 231) {
-            const int right_width = 232 - right_x;
+        if (4 * step < right->width) {
+            const int right_width = (int)right->width - 4 * step;
             const int source_x = (step & 3) << 2;
             if (source_x >= 0 && source_x + right_width <= (int)right->width) {
                 M11_AssetLoader_BlitRegion(right, source_x, 0, right_width, 161,
                                            framebuffer, framebuffer_width,
-                                           framebuffer_height, right_x, 28, -1);
+                                           framebuffer_height, moving_right_x, right_y, -1);
             }
         }
     }

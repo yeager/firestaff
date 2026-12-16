@@ -1219,13 +1219,32 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
     c004 = M11_AssetLoader_Load(&view->assetLoader, 4u);
     c002 = M11_AssetLoader_Load(&view->assetLoader, 2u);
     c003 = M11_AssetLoader_Load(&view->assetLoader, 3u);
+    /* The native editions store different widths. F0635 positions the
+     * C431 bitmap against the right edge of C429, with an eight-pixel inset. */
     expect_true(view && view->csbState.startup_entrance_active &&
                     !view->csbState.startup_entrance_opening_active &&
                     c004 && c004->width == 320u && c004->height == 200u &&
-                    c002 && c002->width == 128u && c002->height == 161u &&
-                    c003 && c003->width == 128u && c003->height == 161u &&
+                    c002 && c002->height == 161u &&
+                    c003 && c003->height == 161u &&
+                    ((c002->width == 105u && c003->width == 128u) ||
+                     (c002->width == 128u && c003->width == 105u)) &&
                     count_nonzero_pixels(framebuffer, sizeof(framebuffer)) > 0,
                 label);
+    if (c002 && c003 && c004) {
+        int mismatches = 0;
+        const int right_x = 232 - (int)c003->width;
+        for (int y = 0; y < 161; ++y) {
+            for (int x = 0; x < 240; ++x) {
+                unsigned char expected = c004->pixels[(y + 30) * 320 + x];
+                if (x < c002->width) expected = c002->pixels[y * c002->width + x];
+                if (x >= right_x && x < 232)
+                    expected = c003->pixels[y * c003->width + x - right_x];
+                if (framebuffer[(y + 30) * 320 + x] != expected) ++mismatches;
+            }
+        }
+        expect_true(mismatches == 0,
+                    "Amiga C696 C427/C430/C431 place original door pixels at native anchors");
+    }
     expect_true(M11_GameView_HandlePointerButton(
                     view, 10, 10, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_IGNORED &&

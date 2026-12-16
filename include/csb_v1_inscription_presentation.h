@@ -55,6 +55,11 @@ typedef struct CSB_V1_F31JPrintableSubstringReceipt {
     int stopped_at_explicit_break;
 } CSB_V1_F31JPrintableSubstringReceipt;
 
+/* ReDMCSB COORD.C F0635/F0788, native C427/C430/C431 entrance zones. */
+int csb_v1_media720_f0635_amiga_entrance_origin(
+    const uint8_t *layout, size_t size, int zone_index,
+    int bitmap_width, int bitmap_height, int *out_x, int *out_y);
+
 int csb_v1_inscription_presentation_plan(
     CSB_V1_VariantId variant,
     CSB_V1_InscriptionPresentationPlan *out);
