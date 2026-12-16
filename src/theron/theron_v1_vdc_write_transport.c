@@ -20,13 +20,16 @@ bool theron_v1_vdc_write_port(Theron_V1_VdcWriteTransport *transport,
         break;
     case 3u:
         if (selected == 2u) {
-            uint16_t address = transport->registers[0] & 0x7fffu;
-            vram[2u * address] = transport->vwr_low;
-            vram[2u * address + 1u] = value;
-            transport->registers[0] = (uint16_t)(transport->registers[0] +
+            uint16_t address = transport->registers[0];
+            bool mapped = address < THERON_V1_VDC_VRAM_WORDS;
+            if (mapped) {
+                vram[2u * address] = transport->vwr_low;
+                vram[2u * address + 1u] = value;
+                if (committed_address) *committed_address = address;
+            }
+            transport->registers[0] = (uint16_t)(address +
                 increments[(transport->registers[5] >> 11u) & 3u]);
-            if (committed_address) *committed_address = address;
-            return true;
+            return mapped;
         }
         transport->registers[selected] = (uint16_t)(
             (transport->registers[selected] & 0x00ffu) | ((uint16_t)value << 8u));

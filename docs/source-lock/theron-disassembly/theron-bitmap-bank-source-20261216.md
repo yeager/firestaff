@@ -33,3 +33,9 @@ Run the optional source verifier with
 `FIRESTAFF_THERON_TRACK02_JP_RAW` and/or
 `FIRESTAFF_THERON_TRACK02_RAW` pointing at private original BINs.
 Without either file it exits with status 77.
+
+The native VDC bridge emits the decoded words through the CPU port
+transport. The direct path sets MAWR and selects VWR. The banked
+path requires an existing VWR selection and destination. CR controls
+the address increment. Live source-buffer ownership and call timing
+remain unbound.

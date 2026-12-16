@@ -20,3 +20,7 @@ source-derived world drawing and input paths connected to it.
 The cold JP gameplay frame 4300 also matches all 64,000 active
 pixels. The optional regression verifies the private capture's
 hashes using FIRESTAFF_THERON_FRAME4300_PREFIX.
+
+PCE Fast's VWR path skips writes when MAWR is outside the mapped
+32K-word VRAM range and still advances the 16-bit address. The native
+transport follows this behavior, including wrap at $FFFF.

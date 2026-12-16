@@ -5988,6 +5988,7 @@ int theron_v1_boot_runtime_handle_m12_input_with_inventory_slot(
             theron_v1_boot_runtime_finish_exit(world, boot_profile, out_receipt);
             return 1;
         }
+        out_receipt->handled = 1;
         out_receipt->blocked = (move_result == THERON_MOVE_BLOCKED) ? 1 : 0;
         out_receipt->moved = out_receipt->blocked ? 0 : 1;
         out_receipt->result = out_receipt->moved
@@ -6010,6 +6011,7 @@ int theron_v1_boot_runtime_handle_m12_input_with_inventory_slot(
             theron_v1_boot_runtime_finish_exit(world, boot_profile, out_receipt);
             return 1;
         }
+        out_receipt->handled = 1;
         out_receipt->blocked = (move_result == THERON_MOVE_BLOCKED) ? 1 : 0;
         out_receipt->moved = out_receipt->blocked ? 0 : 1;
         out_receipt->result = out_receipt->moved

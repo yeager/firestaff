@@ -389,6 +389,7 @@ static int test_move_forward(void)
            "UP should succeed");
     ASSERT(receipt.result == THERON_V1_BOOT_RUNTIME_INPUT_RESULT_REDRAW,
            "UP should redraw");
+    ASSERT(receipt.handled == 1, "UP should be marked handled");
     ASSERT(receipt.moved == 1, "moved flag should be set");
     ASSERT(receipt.party_y == 2, "should step north to y=2");
     ASSERT(receipt.party_x == 3, "x should stay 3");
@@ -416,6 +417,7 @@ static int test_move_backward(void)
            "DOWN should succeed");
     ASSERT(receipt.result == THERON_V1_BOOT_RUNTIME_INPUT_RESULT_REDRAW,
            "DOWN should redraw");
+    ASSERT(receipt.handled == 1, "DOWN should be marked handled");
     ASSERT(receipt.moved == 1, "moved flag should be set");
     ASSERT(receipt.party_y == 4, "should step south to y=4");
     ASSERT(receipt.party_x == 3, "x should stay 3");
@@ -442,10 +444,17 @@ static int test_move_blocked(void)
            "blocked UP should fill receipt");
     ASSERT(receipt.result == THERON_V1_BOOT_RUNTIME_INPUT_RESULT_IGNORED,
            "blocked move should be ignored");
+    ASSERT(receipt.handled == 1, "blocked UP should be marked handled");
     ASSERT(receipt.blocked == 1, "blocked flag should be set");
     ASSERT(receipt.moved == 0, "moved flag should be clear");
     ASSERT(strcmp(receipt.status, "BLOCKED") == 0,
            "status should be BLOCKED");
+    world.party.leader_y = 6;
+    ASSERT(theron_v1_boot_runtime_handle_m12_input(&world, NULL,
+            M12_MENU_INPUT_DOWN, &receipt) == 1,
+           "blocked DOWN should fill receipt");
+    ASSERT(receipt.handled == 1 && receipt.blocked == 1 && receipt.moved == 0,
+           "blocked DOWN should be marked handled without moving");
     PASS();
     return 1;
 }

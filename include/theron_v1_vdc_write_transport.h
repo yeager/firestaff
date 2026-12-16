@@ -16,7 +16,8 @@ typedef struct {
 
 /* Apply a physical port's low two address bits and byte. Returns true
  * when a VWR high-byte write commits a word to caller-owned little-endian VRAM. The
- * optional address receives the 15-bit word address of that commit.
+ * optional address receives the mapped word address of that commit.
+ * Unmapped MAWR writes advance the address without committing a word.
  * A null transport or VRAM pointer leaves state unchanged. */
 bool theron_v1_vdc_write_port(Theron_V1_VdcWriteTransport *transport,
                               uint8_t vram[THERON_V1_VDC_VRAM_BYTES],

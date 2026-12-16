@@ -19,15 +19,22 @@ int main(void) {
     for (unsigned mode = 0; mode < 4u; ++mode) {
         memset(&t, 0, sizeof(t));
         reg(&t, 5u, (uint16_t)(mode << 11u));
-        reg(&t, 0u, 0xffffu);
+        reg(&t, 0u, 0x7fffu);
         assert(!theron_v1_vdc_write_port(&t, vram, 0u, 0xe2u, NULL));
         assert(!theron_v1_vdc_write_port(&t, vram, 2u, 0x34u, NULL));
         assert(theron_v1_vdc_write_port(&t, vram, 3u, 0x12u, &address));
         assert(address == 0x7fffu && vram[2u * address] == 0x34u &&
                vram[2u * address + 1u] == 0x12u);
+        assert(t.registers[0] == 0x7fffu + increments[mode]);
+        assert(!theron_v1_vdc_write_port(&t, vram, 3u, 0x56u, &address));
+        assert(t.registers[0] == 0x7fffu + 2u * increments[mode]);
+        reg(&t, 0u, 0xffffu);
+        assert(!theron_v1_vdc_write_port(&t, vram, 0u, 2u, NULL));
+        assert(!theron_v1_vdc_write_port(&t, vram, 2u, 0x34u, NULL));
+        assert(!theron_v1_vdc_write_port(&t, vram, 3u, 0x12u, NULL));
         assert(t.registers[0] == (uint16_t)(0xffffu + increments[mode]));
         assert(theron_v1_vdc_write_port(&t, vram, 3u, 0x56u, &address));
-        assert(address == ((0x7fffu + increments[mode]) & 0x7fffu));
+        assert(address == (uint16_t)(0xffffu + increments[mode]));
         assert(vram[2u * address] == 0x34u && vram[2u * address + 1u] == 0x56u);
         assert(!theron_v1_vdc_write_port(&t, vram, 1u, 0xffu, NULL));
     }

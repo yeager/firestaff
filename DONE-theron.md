@@ -6,6 +6,14 @@ requests. The source analyses cover the
 [map chain](docs/source-lock/theron-disassembly/theron-map-chain-step-20261216.md)
 and [audio calls](docs/source-lock/theron-disassembly/theron-syscard-audio-source-20261216.md).
 
+## 2026-12-16 — connect source bitmap uploads to VDC ports
+
+The direct and banked source projections now emit their words through
+the native VDC transport. Unmapped MAWR writes advance without
+mirroring into VRAM. UP and DOWN input receipts consistently report
+handled actions, including blocked movement. Live bitmap buffer
+ownership and world drawing remain unbound.
+
 ## 2026-12-16 — verify native VDC on a gameplay frame
 
 The native device and capture renderer match the authenticated JP
