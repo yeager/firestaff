@@ -81,6 +81,12 @@ static void test_pc34_source_sound_table(void)
     CHECK(amiga && amiga->graphicIndex == 673u && amiga->period == 79u &&
               amiga->priority == 72u,
           "Amiga C03 source row uses its native period and priority");
+    /* DATA.C MEDIA746 A31/A35, C25: the rock attack sample uses
+     * period 112. Period 138 changes the Paula playback pitch. */
+    amiga = csb_v1_audio_runtime_amiga_sound_spec(25);
+    CHECK(amiga && amiga->graphicIndex == 689u && amiga->period == 112u &&
+              amiga->priority == 55u,
+          "Amiga C25 rock attack uses the native DATA.C period");
 }
 
 static void test_amiga_source_sound_record(void)
