@@ -1,11 +1,13 @@
 # Theron cold scene composition
 
 The optional JP integration test combines the nested startup schedule,
-initializer, captured scan-window state, live bank detachment, ground lookup
+initializer, reconstructed direction-zero scan slots, live bank detachment, ground lookup
 and first $C807 draw. It compares 3,392 ordered VWR commits and the resulting
 VDC state against the direct native draw. Both JP BIN and ISO are supported.
 
-The private run30 RAM capture supplies the scan window at handler returns.
+The test reconstructs direction-zero slots from authenticated media and
+compares them with the private run30 RAM capture. Other window bytes and
+the camera selector are still supplied by the capture at handler returns.
 The test initializes banks from authenticated Track 02 and applies the
 modeled detach mutations to those banks. BIOS display shadows and IRQ
 delivery are explicit inputs. The test does not execute the full CPU or

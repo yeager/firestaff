@@ -71015,6 +71015,23 @@ if(BUILD_TESTING AND THERON_SOURCES)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_scene_initial_slots_jp tests/test_theron_v1_scene_initial_slots_jp.c)
+    target_link_libraries(test_theron_v1_scene_initial_slots_jp PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_initial_slots_jp PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_initial_slots_jp PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_initial_slots_jp COMMAND test_theron_v1_scene_initial_slots_jp)
+    set_tests_properties(theron_v1_scene_initial_slots_jp PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_scene_initial_slots_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_initial_slots_trace.py")
+    set_tests_properties(theron_v1_scene_initial_slots_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_scene_palette_publication_trace COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_palette_publication_trace.py")
     set_tests_properties(theron_v1_scene_palette_publication_trace PROPERTIES

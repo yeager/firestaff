@@ -13230,3 +13230,6 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Bound palette publication to the main-display draw return. The JP
   trace records the queue and later IRQ flush, with no individual VCE
   writes in that trace.
+- Reconstructed the cold JP direction slot window from the authenticated
+  initial map chain. The cold composition test compares it with captured
+  RAM before scanning. Mutable chains remain caller-owned.

@@ -14,6 +14,7 @@
 #include "theron_v1_scene_cold_schedule_jp.h"
 #include "theron_v1_scene_draw_gate_source.h"
 #include "theron_v1_scene_cold_scan_jp.h"
+#include "theron_v1_scene_initial_slots_jp.h"
 #include "theron_v1_scene_media_internal.h"
 #include "theron_v1_scene_live_stages.h"
 #include "theron_v1_scene_initial_draw.h"
@@ -80,6 +81,7 @@ typedef struct {
     TheronV1SceneClock *clock;
     TheronV1SceneRecordPayload *receipt;
     const TheronV1SceneColdScanSource *scan_source;
+    const TheronV1SceneInitialSlotsSource *initial_slots;
     const uint8_t *ram;
     struct Bank *bank;
     unsigned outer,inner,writes;
@@ -144,9 +146,19 @@ static bool allocator(void *opaque,TheronV1SceneColdScheduleJP *s)
            ram[0x97b]==owner->slots[0].bound_297b);
     TheronV1SceneColdScan scan;
     uint8_t mpr=0;
+    TheronV1SceneCameraTarget target;
+    assert(theron_v1_scene_camera_adjacent(&c->scan_source->scan.scan.camera,
+        gate.x_0040,gate.y_0041,gate.direction_003f,&target));
+    uint8_t slots[THERON_SCENE_INITIAL_SLOTS_WINDOW_SIZE];
+    memcpy(slots,ram+0xc0b,sizeof slots); /* Other owners retain their bytes. */
+    unsigned slot_count=0;
+    assert(theron_v1_scene_initial_slots_jp(c->initial_slots,c->world,
+        c->world->current_dungeon,c->world->current_level,target.x,target.y,
+        (uint8_t)(owner->active_count-1u),slots,sizeof slots,&slot_count));
+    assert(slot_count==3 && !memcmp(slots,ram+0xc0b,0xf0u));
     assert(theron_v1_scene_cold_scan_begin_jp(c->scan_source,c->mode,
         owner->active_count,gate.x_0040,gate.y_0041,gate.direction_003f,
-        ram+0xc0b,0xf0,&scan));
+        slots,0xf0,&scan));
     static const uint16_t handles[]={0xd808,0xd807,0xd806};
     for (unsigned i=0;i<3;i++) {
         assert(scan.route==THERON_COLD_SCAN_HANDLER && scan.handle==handles[i] &&
@@ -156,7 +168,7 @@ static bool allocator(void *opaque,TheronV1SceneColdScheduleJP *s)
             c->world->current_level,scan.x,scan.y,&ground,NULL) && ground==0xcc02u);
         Bank before=*c->bank;
         assert(theron_v1_scene_cold_scan_detach_resume_jp(c->scan_source,&scan,
-            ground,ram[0x32],ram+0xc0b,0xf0,bank_view,c->bank,&mpr,&scan));
+            ground,ram[0x32],slots,0xf0,bank_view,c->bank,&mpr,&scan));
         assert(memcmp(&before,c->bank,sizeof before)!=0);
     }
     assert(scan.route==THERON_COLD_SCAN_GROUND && scan.cursor==30u);
@@ -227,7 +239,9 @@ int main(int argc,char **argv)
     uint8_t *raw=malloc((size_t)len); assert(raw && fread(raw,1,(size_t)len,f)==(size_t)len);
     fclose(f);
     TheronV1SceneColdScanSource scan;
+    TheronV1SceneInitialSlotsSource initial_slots;
     TheronV1SceneColdShadowsSource shadow_source;
+    assert(theron_v1_scene_initial_slots_read_jp(raw,(size_t)len,md5,&initial_slots));
     assert(theron_v1_scene_cold_shadows_read_jp(raw,(size_t)len,md5,&shadow_source));
     assert(theron_v1_scene_cold_scan_read_jp(raw,(size_t)len,md5,&scan));
     /* Private PCE Fast run30 capture, not redistributable game data.
@@ -266,6 +280,7 @@ int main(int argc,char **argv)
     TheronV1SceneRecordPayload receipt;
     Context c={.profile=profile,.world=world,.scan_source=&scan,.runtime=&runtime,
         .clock=&clock,.receipt=&receipt,.shadow_source=&shadow_source,
+        .initial_slots=&initial_slots,
         .ram=captured_ram,.bank=&bank};
     assert(theron_v1_scene_cold_shadows_start_jp(&shadow_source,&c.shadows));
     memcpy(c.flags,profile->scene_assets.neighbors.initial_flags,sizeof c.flags);
