@@ -654,7 +654,7 @@ static int run_real_mini_ranged_projectile_probe(
     uint32_t hit_seed_before = 0;
     uint32_t hit_seed_after = 0;
     uint16_t hit_wounds_before = 0;
-    struct ProjectileInstance_Compat hit_projectile_before_tick;
+    struct ProjectileInstance_Compat hit_projectile_before_tick = {0};
     int hit_projectile_snapshot_valid = 0;
     int level;
     int i;
