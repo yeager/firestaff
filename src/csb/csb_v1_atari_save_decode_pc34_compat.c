@@ -132,6 +132,49 @@ static void copy_text(char *dst, size_t dst_size, const uint8_t *src, size_t src
     dst[count] = '\0';
 }
 
+/* ReDMCSB PORTRAIT.C F0515/F0516 transpose four Amiga bitplanes
+ * into ST words on disk and back. The host portrait uses packed pixels,
+ * with the left pixel in the high nibble. A 32x29 portrait has 116 bytes
+ * per plane and 464 bytes in either representation. */
+static void csb_v1_amiga_portrait_from_st(const uint8_t *source,
+                                          uint8_t *packed)
+{
+    size_t x, y, plane;
+    for (y = 0u; y < 29u; ++y) {
+        for (x = 0u; x < 32u; ++x) {
+            uint8_t color = 0u;
+            for (plane = 0u; plane < 4u; ++plane) {
+                size_t offset = y * 16u + (x / 16u) * 8u + plane * 2u +
+                                (x % 16u) / 8u;
+                if (source[offset] & (uint8_t)(0x80u >> (x & 7u)))
+                    color |= (uint8_t)(1u << plane);
+            }
+            if ((x & 1u) == 0u) packed[y * 16u + x / 2u] = (uint8_t)(color << 4);
+            else packed[y * 16u + x / 2u] |= color;
+        }
+    }
+}
+
+static void csb_v1_amiga_portrait_to_st(const uint8_t *packed,
+                                        uint8_t *destination)
+{
+    size_t x, y, plane;
+    memset(destination, 0, 464u);
+    for (y = 0u; y < 29u; ++y) {
+        for (x = 0u; x < 32u; ++x) {
+            uint8_t pair = packed[y * 16u + x / 2u];
+            uint8_t color = (uint8_t)((x & 1u) ? pair & 15u : pair >> 4);
+            for (plane = 0u; plane < 4u; ++plane) {
+                if (color & (1u << plane)) {
+                    size_t offset = y * 16u + (x / 16u) * 8u + plane * 2u +
+                                    (x % 16u) / 8u;
+                    destination[offset] |= (uint8_t)(0x80u >> (x & 7u));
+                }
+            }
+        }
+    }
+}
+
 const char *csb_v1_atari_save_decode_source_evidence_pc34_compat(void)
 {
     return
@@ -520,6 +563,16 @@ int csb_v1_atari_save_decode_party_pc34_compat(
         champion->Load = read_be16(source + 272u);
         champion->ShieldStrength = read_be16(source + 274u);
     }
+    if (info.initial_word_magic == 0xdeadu) {
+        const uint8_t *portraits = bytes + info.dungeon_offset -
+            info.initial_word_bytes - info.portrait_data_bytes;
+        /* F0435 reads four ST-planar portraits, then F0516 converts the
+         * active Amiga champions. The encrypted CHAMPION contains pointers,
+         * not the portrait pixels. */
+        for (i = 0; i < info.champion_count; ++i)
+            csb_v1_amiga_portrait_from_st(portraits + (size_t)i * 464u,
+                                         out_party->Champions[i].Portrait);
+    }
     {
         /* F0303 derives mastery from base/hidden experience and temporary
          * experience. The on-disk SKILL word is never a mastery level.
@@ -777,6 +830,14 @@ static int csb_v1_atari_save_patch_gameblock2_internal(
         block2[CSB_BLOCK2_CHARACTER_CHECKSUM_WORD] = encrypt_words(
             character_words, info.character_data_bytes,
             block2[CSB_BLOCK2_CHARACTER_KEY_WORD], out_bytes + character_offset);
+        if (info.initial_word_magic == 0xdeadu) {
+            size_t portrait_offset = info.dungeon_offset - info.portrait_data_bytes;
+            /* F0433 converts active Amiga portraits before writing all four
+             * raw portrait blocks. Keep inactive blocks byte-exact. */
+            for (i = 0u; i < (size_t)party->ChampionCount; ++i)
+                csb_v1_amiga_portrait_to_st(party->Champions[i].Portrait,
+                    out_bytes + portrait_offset + i * 464u);
+        }
     }
 
     block2[CSB_BLOCK2_BLOCK3_CHECKSUM_WORD] = encrypt_words(

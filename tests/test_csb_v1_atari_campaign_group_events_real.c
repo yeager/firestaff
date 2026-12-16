@@ -1664,6 +1664,9 @@ static int verify_authentic_player_melee_damage(
     }
 
     runtime->party_state.PartyDirection = (uint8_t)runtime->party_dir;
+    /* F0407 targets the acting champion's Direction, which can differ from
+     * the party direction. This probe constructs an adjacent facing pose. */
+    runtime->party_state.Champions[0].Direction = (uint8_t)runtime->party_dir;
     memset(&mirror, 0, sizeof(mirror));
     if (!csb_v1_boot_runtime_m11_mirror_receipt_pc34(boot, &mirror) ||
         !mirror.valid || !mirror.party.valid ||

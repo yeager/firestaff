@@ -9,6 +9,7 @@
 #include "asset_status_m12.h"
 #include "csb_v1_boot.h"
 #include "csb_v1_dungeon_loader_pc34_compat.h"
+#include "csb_v1_dungeon_world_pc34_compat.h"
 #include "csb_v1_f0070_champion_formation_pc34_compat.h"
 #include "csb_v1_fmtowns_game.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
@@ -1743,6 +1744,34 @@ int main(void)
                 csb_v1_fmtowns_game_startup_state_free(&restored);
             }
             check_f31_saved_f0349_food(&resumed_view);
+            {
+                CSB_V1_DungeonData *dungeon = resumed_profile->runtime.dungeon_handle;
+                const uint8_t *source_sensor = csb_v1_dungeon_get_thing_record(
+                    dungeon, (uint16_t)(CSB_THING_TYPE_SENSOR << 10),
+                    NULL, NULL, NULL);
+                int old_type = source_sensor ? source_sensor[2] & 0x7f : -1;
+                int new_type = old_type >= 0 ? old_type ^ 1 : -1;
+                int saved = 0, loaded = 0;
+                CHECK(source_sensor && resumed_view.world.things &&
+                          resumed_view.world.things->sensorCount > 0 &&
+                          resumed_view.world.things->sensors[0].sensorType == old_type,
+                      "F31 query world initially matches the native sensor");
+                if (source_sensor) {
+                    size_t offset = (size_t)(source_sensor - dungeon->raw_data);
+                    dungeon->raw_data[offset + 2u] =
+                        (uint8_t)((source_sensor[2] & 0x80u) | new_type);
+                    saved = M11_GameView_QuickSave(&resumed_view);
+                    /* Leave the old query snapshot and live body unchanged
+                     * until F0435 reads the modified private slot. */
+                    dungeon->raw_data[offset + 2u] =
+                        (uint8_t)((dungeon->raw_data[offset + 2u] & 0x80u) | old_type);
+                    loaded = saved && M11_GameView_QuickLoad(&resumed_view);
+                }
+                CHECK(saved && loaded && resumed_view.world.things &&
+                          resumed_view.world.things->sensorCount > 0 &&
+                          resumed_view.world.things->sensors[0].sensorType == new_type,
+                      "F31 F0435 rebuilds the query world from the saved sensor");
+            }
         }
         M11_GameView_Shutdown(&resumed_view);
             (void)test_set_env("FIRESTAFF_QUICKSAVE_PATH", NULL);
@@ -3535,6 +3564,9 @@ int main(void)
                 const int row_top = menu_y + 9 + contact_row *
                     (japanese ? 21 : 12);
                 const int click_y = row_top + (japanese ? 10 : 5);
+                /* F0407 draws the stamina bit before F0231. This inverse
+                 * F0027 seed yields 0x7ae3 at the start of the melee roll. */
+                runtime->csbwin_random_seed = UINT32_C(0x39544538);
                 seed_before = runtime->csbwin_random_seed;
                 hp_before = f31_group_total_hp(group_record);
                 CHECK(runtime->csbwin_random_seed_valid &&
@@ -3554,10 +3586,12 @@ int main(void)
                     seed_before, seed_after, &draws);
                 CHECK(group_record && hp_after + 4u == hp_before,
                       "F31 PUNCH's authentic F0231 roll applies its four-point hit to the adjacent retail group");
-                CHECK(seed_before == UINT32_C(0x00007ae3) &&
+                CHECK(f31_f0027_advance(seed_before, 1u) == UINT32_C(0x00007ae3) &&
                           draw_count_valid &&
-                          draws == 16u &&
-                          seed_after == UINT32_C(0xfd81f133) &&
+                          draws == 18u &&
+                          f31_f0027_advance(seed_before, 17u) ==
+                              UINT32_C(0xfd81f133) &&
+                          seed_after == UINT32_C(0xdc4b3802) &&
                           seed_after == f31_f0027_advance(seed_before, draws),
                       "F31 F0231 commits the source hit, strength and conditional damage draws to BASE.C F0027");
             }
@@ -4637,6 +4671,71 @@ int main(void)
             CHECK(runtime->candidate_champion_ordinal == 0,
                   "F31 clears the native candidate ordinal after closing");
             view.inventoryPanelActive = 0;
+        }
+    }
+
+    /* F31 is in MEDIA348: F0326 gates movement in the launch direction
+     * for four ticks after a projectile spell. Exercise the live F0407
+     * path on the original boot profile, not a standalone launch helper. */
+    {
+        CSB_V1_RuntimeProfile *runtime = view.csbBootProfile
+            ? &((CSB_V1_BootProfile *)view.csbBootProfile)->runtime : NULL;
+        if (runtime && runtime->party_state_valid &&
+            view.world.party.championCount > 0) {
+            struct ProjectileList_Compat saved_projectiles = runtime->projectiles;
+            int before = runtime->projectiles.count;
+            view.inventoryPanelActive = 0;
+            view.dialogOverlayActive = 0;
+            view.mapOverlayActive = 0;
+            view.world.party.champions[0].mana.current =
+                view.world.party.champions[0].mana.maximum;
+            view.actionDisabledTicks[0] = 0;
+            view.world.projectileDisabledMovementTicks = 0;
+            /* The mirror is already facing the party, while the native
+             * champion retains a different direction. F0406 must still
+             * update the native record before F0326 and subsequent F0231. */
+            view.world.party.champions[0].direction = view.world.party.direction;
+            runtime->party_state.Champions[0].Direction =
+                (uint8_t)((runtime->party_dir + 1) & 3);
+            int fired = M11_GameView_TriggerNonMeleeActionByIndex(
+                      &view, 0, DM1_ACTION_FIREBALL);
+            /* The public action completes one GAMELOOP iteration, which
+             * ages G0311 from 4 to 3 before returning to the caller. */
+            CHECK(fired &&
+                      runtime->projectiles.count == before + 1 &&
+                      view.world.projectileDisabledMovementTicks == 3 &&
+                      view.world.lastProjectileDisabledMovementDirection ==
+                          view.world.party.direction &&
+                      runtime->party_state.Champions[0].Direction ==
+                          (runtime->party_dir & 3),
+                  "F31 F0326 spell gates movement in the launch direction");
+            runtime->projectiles = saved_projectiles;
+            view.world.projectileDisabledMovementTicks = 0;
+            {
+                unsigned char rows[3] = {0xffu, 0xffu, 0xffu};
+                int row = -1, i;
+                uint8_t damage_facing = (uint8_t)((runtime->party_dir + 1) & 3);
+                /* F0402 uses the champion's current direction. A damage
+                 * reaction may have turned it away after F0406. */
+                runtime->party_state.Champions[0].Direction = damage_facing;
+                runtime->party_state.Champions[0].MaximumDamageReceived = 0;
+                view.world.party.champions[0].direction = damage_facing;
+                view.actionDisabledTicks[0] = 0;
+                if (M11_GameView_SetActingChampion(&view, 0) &&
+                    M11_GameView_GetActingActionIndices(&view, rows)) {
+                    for (i = 0; i < 3 && rows[i] != 0xffu; ++i) {
+                        if (f31_is_melee_contact_action(rows[i])) {
+                            row = i;
+                            break;
+                        }
+                    }
+                }
+                CHECK(row >= 0 && M11_GameView_TriggerActionRow(&view, row) &&
+                          runtime->party_state.Champions[0].Direction == damage_facing,
+                      "F31 F0402 melee preserves the native damage-facing direction");
+            }
+        } else {
+            CHECK(0, "F31 projectile gate fixture has a live party");
         }
     }
 

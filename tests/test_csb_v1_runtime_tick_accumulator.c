@@ -4899,6 +4899,9 @@ static void test_csb_swamp_slime_c49_poison_effect(void)
         make_c38_giggler_steal_fixture(
             &profile, &dungeon, raw, sizeof(raw), 41u);
         raw[86] = CSB_CREATURE_TYPE_SWAMP_SLIME;
+        /* CHAMPION.ActionDefense is signed. A negative source modifier
+         * must not become a 65526-point shield on the C49 impact path. */
+        profile.party_state.Champions[0].ActionDefense = (uint16_t)(int16_t)-10;
         profile.variant_id = CSB_V1_VARIANT_ST_F20E;
         profile.csbwin_random_seed_valid = 1;
         profile.csbwin_random_seed =
@@ -10249,6 +10252,189 @@ static void test_csbwin_item16_claims_live_ai_ownership(void)
           "CSBWin ITEM16 ownership claim is idempotent");
 }
 
+static void test_csb_f0407_closed_door_actions(void)
+{
+    static const int actions[] = {
+        DM1_ACTION_CHOP, DM1_ACTION_KICK, DM1_ACTION_SWING,
+        DM1_ACTION_HACK, DM1_ACTION_BERZERK, DM1_ACTION_BASH
+    };
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeMeleeActionResult result;
+    uint8_t raw[128];
+    size_t i;
+
+    printf("\n-- CSB F0407 closed-door actions --\n");
+    for (i = 0; i < sizeof(actions) / sizeof(actions[0]); ++i) {
+        uint8_t group_raw[160];
+        make_c38_giggler_steal_fixture(&profile, &dungeon, group_raw, sizeof(group_raw), 100u);
+        group_raw[87] = 0u;
+        profile.party_dir = 0;
+        profile.party_state.Champions[0].Direction = 0;
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed = 1u;
+        profile.active_group_state_count = 1u;
+        profile.active_group_state[0].valid = 1;
+        profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+        profile.active_group_state[0].map_index = 0;
+        profile.active_group_state[0].map_x = 1;
+        profile.active_group_state[0].map_y = 1;
+        profile.active_group_state[0].cells = 0u;
+        profile.active_group_state[0].directions = 0u;
+        CHECK(csb_v1_runtime_perform_melee_action(&profile, 0, actions[i], &result) &&
+                  result.hit_group && !result.hit_door,
+              "F0407 falls through to F0402 against a creature");
+
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        dungeon.square_first_thing_base = 66;
+        dungeon.square_first_thing_count = 1;
+        dungeon.thing_data_bases[0] = 70;
+        dungeon.thing_type_counts[0] = 1;
+        dungeon.map_door_set0[0] = 1; /* Wooden door, defense 42. */
+        raw[real_format_square_offset(1, 1)] = (4u << 5) | 0x10u | 4u;
+        test_put_le16(raw, 60, 0u);
+        test_put_le16(raw, 62, 0u);
+        test_put_le16(raw, 64, 1u); /* Column 2 starts after the one list. */
+        test_put_le16(raw, 66, 0u); /* C00 door */
+        test_put_le16(raw, 70, 0xfffeu);
+        test_put_le16(raw, 72, 0x0100u); /* MeleeDestructible, type 0. */
+
+        csb_v1_runtime_init(&profile, NULL);
+        profile.dungeon_handle = &dungeon;
+        profile.current_level = 0;
+        profile.party_x = 1;
+        profile.party_y = 2;
+        profile.party_dir = 0;
+        profile.party_state_valid = 1;
+        profile.party_state.ChampionCount = 1;
+        profile.party_state.Champions[0].CurrentHealth = 100;
+        profile.party_state.Champions[0].MaximumHealth = 100;
+        profile.party_state.Champions[0].Direction = 0;
+        profile.party_state.Champions[0].CurrentStamina = 1000;
+        profile.party_state.Champions[0].MaximumStamina = 1000;
+        profile.party_state.Champions[0].Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_CUR] = 160;
+        for (int slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot)
+            profile.party_state.Champions[0].Slots[slot] = 0xffffu;
+        profile.csbwin_random_seed_valid = 1;
+        profile.csbwin_random_seed = 1u;
+
+        CHECK(csb_v1_runtime_perform_melee_action(&profile, 0, actions[i], &result) &&
+                  result.performed && result.hit_door && result.door_event_scheduled &&
+                  count_queued_event_type(&profile, DM1_EVENT_DOOR_DESTRUCTION) == 1,
+              "F0407 door action schedules C02 for a destructible wooden door");
+        CHECK((raw[real_format_square_offset(1, 1)] & 7u) == 4u,
+              "F0232 leaves the door closed during the action");
+        CHECK(csb_v1_runtime_tick_v1(&profile) && csb_v1_runtime_tick_v1(&profile) &&
+                  (raw[real_format_square_offset(1, 1)] & 7u) == 4u,
+              "F0232 keeps the door closed through the first two tick boundaries");
+        CHECK(csb_v1_runtime_tick_v1(&profile) &&
+                  (raw[real_format_square_offset(1, 1)] & 7u) == 5u,
+              "C02 destroys the door at GameTime plus two");
+    }
+    raw[real_format_square_offset(1, 1)] = (4u << 5) | 0x10u | 4u;
+    test_put_le16(raw, 72, 0u); /* Not melee-destructible. */
+    CHECK(csb_v1_runtime_perform_melee_action(&profile, 0, DM1_ACTION_CHOP, &result) &&
+              result.hit_door && !result.door_event_scheduled &&
+              count_queued_event_type(&profile, DM1_EVENT_DOOR_DESTRUCTION) == 0,
+          "F0232 rejects a non-destructible door");
+    test_put_le16(raw, 72, 0x0100u);
+    dungeon.map_door_set0[0] = 0; /* Portcullis defense 110 exceeds F0312 cap. */
+    CHECK(csb_v1_runtime_perform_melee_action(&profile, 0, DM1_ACTION_CHOP, &result) &&
+              result.hit_door && !result.door_event_scheduled &&
+              count_queued_event_type(&profile, DM1_EVENT_DOOR_DESTRUCTION) == 0,
+          "F0232 rejects a door whose defense exceeds melee strength");
+    raw[real_format_square_offset(1, 1)] = (4u << 5) | 0x10u | 3u;
+    CHECK(csb_v1_runtime_perform_melee_action(&profile, 0, DM1_ACTION_CHOP, &result) &&
+              !result.hit_door && !result.door_event_scheduled,
+          "F0407 falls through to melee when the door is not fully closed");
+}
+
+static void test_csb_f0402_facing_and_action_skill(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeMeleeActionResult result;
+    CSB_V1_Champion original;
+    uint8_t raw[160];
+    uint32_t seed;
+    int i, critical_difference = 0;
+
+    make_c38_giggler_steal_fixture(&profile, &dungeon, raw, sizeof(raw), 200u);
+    raw[87] = 0u;
+    test_put_le16(raw, 96u, 0x0226u);
+    test_put_le16(raw, 90u, 43u);
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0x5ca1ab1eu;
+    profile.party_dir = 0;
+    profile.party_state.ChampionCount = profile.champion_count = 2;
+    profile.party_state.Champions[0].Cell = 2;
+    profile.party_state.Champions[0].Direction = 0;
+    profile.party_state.Champions[1].Cell = 1;
+    profile.party_state.Champions[1].CurrentHealth = 100;
+    profile.active_group_state_count = 1u;
+    profile.active_group_state[0].valid = 1;
+    profile.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+    profile.active_group_state[0].map_index = 0;
+    profile.active_group_state[0].map_x = 1;
+    profile.active_group_state[0].map_y = 1;
+    profile.active_group_state[0].cells = 0x0cu;
+    CHECK(csb_v1_runtime_perform_melee_action(
+              &profile, 0, DM1_ACTION_PUNCH, &result) && !result.performed,
+          "F0402 blocks a back-row champion with a living ally ahead");
+    profile.party_state.Champions[1].CurrentHealth = 0;
+    CHECK(csb_v1_runtime_perform_melee_action(
+              &profile, 0, DM1_ACTION_PUNCH, &result) && result.performed,
+          "F0402 permits the back-row attack when the front cell is empty");
+    profile.party_state.Champions[0].Direction = 2;
+    CHECK(csb_v1_runtime_perform_melee_action(
+              &profile, 0, DM1_ACTION_PUNCH, &result) && !result.performed &&
+              result.target_map_x == 1 && result.target_map_y == 3,
+          "F0402 targets champion direction even when party direction differs");
+
+    profile.party_state.ChampionCount = profile.champion_count = 1;
+    profile.party_state.Champions[0].Cell = 0;
+    profile.party_state.Champions[0].Direction = 0;
+    profile.party_state.Champions[0].SkillExperienceValid = 1;
+    for (i = 0; i < CSB_V1_SLOT_COUNT; ++i)
+        profile.party_state.Champions[0].Slots[i] = THING_NONE;
+    for (i = 0; i < CSB_V1_STAT_COUNT; ++i) {
+        profile.party_state.Champions[0].Statistics[i][CSB_V1_STAT_MIN] = 60;
+        profile.party_state.Champions[0].Statistics[i][CSB_V1_STAT_CUR] = 60;
+        profile.party_state.Champions[0].Statistics[i][CSB_V1_STAT_MAX] = 60;
+    }
+    memset(profile.party_state.Champions[0].SkillExperience, 0,
+           sizeof(profile.party_state.Champions[0].SkillExperience));
+    memset(profile.party_state.Champions[0].SkillTemporaryExperience, 0,
+           sizeof(profile.party_state.Champions[0].SkillTemporaryExperience));
+    original = profile.party_state.Champions[0];
+    for (seed = 1u; seed < 8192u && !critical_difference; ++seed) {
+        int low_damage, high_damage;
+        profile.party_state.Champions[0] = original;
+        profile.champion_pending_damage[0] = 0;
+        profile.csbwin_random_seed = seed;
+        test_put_le16(raw, 90u, 1000u);
+        test_put_le16(raw, 88u, 1000u);
+        if (!csb_v1_runtime_perform_melee_action(
+                &profile, 0, DM1_ACTION_PUNCH, &result)) break;
+        low_damage = result.damage;
+        profile.party_state.Champions[0] = original;
+        /* PUNCH uses C09 FIGHT, with C01 NINJA as its base;
+         * C04 and C00 remain unchanged. */
+        profile.party_state.Champions[0].SkillExperience[9] = 8000u;
+        profile.party_state.Champions[0].SkillExperience[1] = 8000u;
+        profile.champion_pending_damage[0] = 0;
+        profile.csbwin_random_seed = seed;
+        test_put_le16(raw, 90u, 1000u);
+        test_put_le16(raw, 88u, 1000u);
+        if (!csb_v1_runtime_perform_melee_action(
+                &profile, 0, DM1_ACTION_PUNCH, &result)) break;
+        high_damage = result.damage;
+        critical_difference = low_damage > 0 && high_damage > low_damage;
+    }
+    CHECK(critical_difference,
+          "F0231 critical roll uses PUNCH's G0496 FIGHT skill rather than SWING");
+}
+
 static void test_csb_melee_action_returns_native_hp_receipt(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -10281,6 +10467,8 @@ static void test_csb_melee_action_returns_native_hp_receipt(void)
     profile.active_group_state[0].cells = 0x0cu;
     profile.active_group_state[0].directions = 0u;
     profile.party_state.Champions[0].Cell = 0;
+    profile.party_state.Champions[0].SkillExperienceValid = 1;
+    profile.csbwin_last_monster_attack_time = 90u;
     for (i = 0; i < CSB_V1_SLOT_COUNT; ++i)
         profile.party_state.Champions[0].Slots[i] = 0xffffu;
     for (i = 0; i < CSB_V1_STAT_COUNT; ++i) {
@@ -10295,14 +10483,18 @@ static void test_csb_melee_action_returns_native_hp_receipt(void)
     /* F0229 selects an ordered melee target without RNG. F0231 resolves its
      * hit gate before calling F0312 for strength, then uses the shared BASE.C
      * F0027/G0349 stream for damage. */
-    for (i = 0; i < 15; ++i) {
+    for (i = 0; i < 16; ++i) {
         expected_random_seed =
             expected_random_seed * UINT32_C(0xbb40e62d) + UINT32_C(11);
     }
-    CHECK(expected_random_seed == UINT32_C(0x82b0b38f) &&
+    CHECK(expected_random_seed == UINT32_C(0x13220a2e) &&
               profile.csbwin_random_seed == expected_random_seed &&
               result.damage == 1 && result.creature_hp_after == 42,
-          "CSB F0231 resolves the hit gate before F0312 and preserves its 15-draw G0349 stream");
+          "CSB F0231 resolves the hit gate before F0312 and preserves its 16-draw G0349 stream including F0325");
+    CHECK(profile.party_state.Champions[0].SkillExperience[9] == 2u &&
+              profile.party_state.Champions[0].SkillExperience[1] == 2u &&
+              profile.champion_pending_damage[0] == 3u,
+          "F0231 hit awards source skill XP before six stamina and queues underflow");
     CHECK(result.performed && result.action_index == DM1_ACTION_PUNCH &&
               result.target_map_index == 0 && result.target_map_x == 1 &&
               result.target_map_y == 1,
@@ -10314,11 +10506,34 @@ static void test_csb_melee_action_returns_native_hp_receipt(void)
                   (result.damage >= result.creature_hp_before
                        ? 0 : result.creature_hp_before - result.damage),
           "CSB melee receipt reports the targeted C04 creature and native HP delta");
+    {
+        uint32_t seed;
+        int found_miss = 0;
+        for (seed = 1; seed < 8192u && !found_miss; ++seed) {
+            CSB_V1_Champion *c = &profile.party_state.Champions[0];
+            memset(c->SkillExperience, 0, sizeof(c->SkillExperience));
+            memset(c->SkillTemporaryExperience, 0, sizeof(c->SkillTemporaryExperience));
+            c->CurrentStamina = 0;
+            profile.champion_pending_damage[0] = 0;
+            profile.csbwin_random_seed = seed;
+            test_put_le16(raw, 90u, 43u);
+            if (csb_v1_runtime_perform_melee_action(
+                    &profile, 0, DM1_ACTION_PUNCH, &result) &&
+                result.performed && result.hit_group && !result.damage) {
+                found_miss = c->SkillExperience[9] == 0u &&
+                    profile.champion_pending_damage[0] == 1u;
+                expected_random_seed = profile.csbwin_random_seed;
+            }
+        }
+        CHECK(found_miss, "F0231 miss spends two or three stamina without hit XP");
+    }
     profile.party_dir = 3;
+    profile.party_state.Champions[0].Direction = 3;
     CHECK(csb_v1_runtime_perform_melee_action(
               &profile, 0, DM1_ACTION_PUNCH, &result) == 1 &&
+              !result.performed &&
               profile.csbwin_random_seed == expected_random_seed,
-          "CSB melee with no target leaves the shared G0349 stream untouched");
+          "CSB F0402 with no target returns false without consuming G0349");
 }
 
 static void test_csb_media029_f0308_luck_range(void)
@@ -11528,6 +11743,8 @@ int main(void)
     test_input_command_queue_move_boundary_does_not_claim_movement();
     test_csbwin_gameblock2_summary_applies_runtime_handoff();
     test_csbwin_item16_claims_live_ai_ownership();
+    test_csb_f0407_closed_door_actions();
+    test_csb_f0402_facing_and_action_skill();
     test_csb_melee_action_returns_native_hp_receipt();
     test_csb_media029_f0308_luck_range();
     test_csbwin_resume_file_applies_runtime_handoff();

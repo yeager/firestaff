@@ -719,9 +719,11 @@ int main(void)
                 return 1;
             }
             for (size_t sample = 0u; sample < count; ++sample) {
-                unsigned char expected = (unsigned char)(original[offset + 2u + sample] + 0x80u);
-                if (expected & 0x80u) expected ^= 0x7fu;
-                if (sound.bytes[sample] != expected) {
+                /* F0060 converts to RF5C68 sign-magnitude. The host payload
+                 * additionally converts that representation to signed PCM. */
+                unsigned char raw = original[offset + 2u + sample];
+                int expected = raw < 0x80u ? 0x7f - (int)raw : 0x80 - (int)raw;
+                if (sound.bytes[sample] != (unsigned char)(int8_t)expected) {
                     fputs("FAIL: F31 PCM does not match TOWNSIO.C F0060 conversion\n", stderr);
                     csb_v1_audio_runtime_fmtowns_sound_payload_free(&sound);
                     M11_GameView_Shutdown(&view);

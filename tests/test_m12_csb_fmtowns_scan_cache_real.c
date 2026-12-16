@@ -59,7 +59,7 @@ int main(void)
         return 1;
     }
     if (snprintf(cachePath, sizeof(cachePath),
-                 "%s/.firestaff/cache/asset_scan_cache.dat", home) >=
+                 "%s/.firestaff/cache/asset_scan_cache_v2.dat", home) >=
         (int)sizeof(cachePath)) {
         fputs("FAIL: scan-cache path is too long\n", stderr);
         return 1;
@@ -73,8 +73,8 @@ int main(void)
         !M12_AssetStatus_GetVersion(&cold, "csb", (size_t)english)->matched ||
         !M12_AssetStatus_GetVersion(&cold, "csb", (size_t)japanese)->matched ||
         coldEvidence.fullImageReads == 0U) {
-        fputs("FAIL: cold scan did not authenticate both original CSB FM Towns editions\n",
-              stderr);
+        fprintf(stderr, "FAIL: cold scan did not authenticate both original CSB FM Towns editions (fullReads=%u receipts=%u)\n",
+                coldEvidence.fullImageReads, coldEvidence.cachedReceipts);
         return 1;
     }
     if (!scan_once(archive, &warm, &warmEvidence) ||

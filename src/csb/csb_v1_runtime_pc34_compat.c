@@ -53,6 +53,7 @@
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "dm1_v1_combat_pc34_compat.h"
 #include "firestaff/dm1/v1/G0492_pc34_compat.h"
+#include "firestaff/dm1/v1/G0496_pc34_compat.h"
 #include "firestaff/dm1/v1/G0493_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
 #include "memory_champion_lifecycle_pc34_compat.h"
@@ -9453,7 +9454,9 @@ static int csb_v1_runtime_fill_defender_combat_snapshot(
             }
         }
         out->partyShieldDefense += (int)champion->ShieldStrength;
-        out->partyShieldDefense += (int)champion->ActionDefense;
+        /* CHAMPION.ActionDefense is a signed source word (DEFS.H).
+         * Negative action modifiers must remain negative after decoding. */
+        out->partyShieldDefense += (int)(int16_t)champion->ActionDefense;
     }
     return 1;
 }
@@ -19770,6 +19773,27 @@ int csb_v1_runtime_f0266_group_move_projectile_receipt_pc34(
     return 1;
 }
 
+/* F0325 queues half of any stamina underflow for F0320. */
+static void csb_v1_runtime_decrement_stamina_f0325(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int decrement)
+{
+    CSB_V1_Champion *champion = &profile->party_state.Champions[champion_index];
+    int remaining;
+    if (decrement <= 0) return;
+    remaining = (int)champion->CurrentStamina - decrement;
+    if (remaining <= 0) {
+        champion->CurrentStamina = 0;
+        profile->champion_pending_damage[champion_index] = (uint16_t)(
+            profile->champion_pending_damage[champion_index] +
+            ((unsigned int)(-remaining) >> 1));
+    } else {
+        champion->CurrentStamina = (int16_t)(remaining > champion->MaximumStamina
+            ? champion->MaximumStamina : remaining);
+    }
+    champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD |
+                            CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+}
+
 /* F0304 operates on the native 20-skill table, not the four cached
  * presentation levels. Stage the complete award so a missing level-up RNG
  * cannot leave a partial update. */
@@ -19952,21 +19976,8 @@ static int csb_v1_runtime_throw_action_hand_impl(
     champion_before = *champion;
     pending_before = profile->champion_pending_damage[champion_index];
     random_before = profile->csbwin_random_seed;
-    /* F0325 queues stamina underflow for F0320 on the next loop pass. */
-    {
-        int remaining = (int)champion->CurrentStamina - throw_stamina_cost;
-        if (remaining <= 0) {
-            unsigned int damage = (unsigned int)(-remaining) >> 1;
-            champion->CurrentStamina = 0;
-            profile->champion_pending_damage[champion_index] = (uint16_t)(
-                profile->champion_pending_damage[champion_index] + damage);
-        } else {
-            champion->CurrentStamina = (int16_t)(remaining > champion->MaximumStamina
-                ? champion->MaximumStamina : remaining);
-        }
-        champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD |
-                                CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
-    }
+    csb_v1_runtime_decrement_stamina_f0325(
+        profile, champion_index, throw_stamina_cost);
     if (profile->csbwin_random_seed_valid)
         profile->csbwin_random_seed = rng.seed;
     if (champion->SkillExperienceValid) {
@@ -20325,6 +20336,14 @@ int csb_v1_runtime_record_champion_action(
 static int csb_v1_runtime_action_is_melee_contact(int action_index)
 {
     switch (action_index) {
+    /* F0407 falls through to F0402 when these actions do not hit a
+     * closed door. They are ordinary melee attacks on every other square. */
+    case DM1_ACTION_CHOP:
+    case DM1_ACTION_KICK:
+    case DM1_ACTION_SWING:
+    case DM1_ACTION_HACK:
+    case DM1_ACTION_BERZERK:
+    case DM1_ACTION_BASH:
     case DM1_ACTION_PUNCH:
     case DM1_ACTION_STAB_NINJA:
     case DM1_ACTION_STAB_FIGHTER:
@@ -20373,8 +20392,7 @@ static int csb_v1_runtime_door_defense_pc34(
     return (int)s_i34_door_defense[door_set & 3];
 }
 
-static void csb_v1_runtime_request_closed_door_melee_sounds(
-    CSB_V1_RuntimeProfile *profile)
+static void csb_v1_runtime_request_melee_sound(CSB_V1_RuntimeProfile *profile)
 {
     CsbV1AudioRequest request;
 
@@ -20385,6 +20403,15 @@ static void csb_v1_runtime_request_closed_door_melee_sounds(
     request.mapY = (int16_t)profile->party_y;
     request.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
     (void)csb_v1_runtime_request_source_sound(profile, &request);
+}
+
+static void csb_v1_runtime_request_closed_door_melee_sounds(
+    CSB_V1_RuntimeProfile *profile)
+{
+    CsbV1AudioRequest request;
+
+    if (!profile) return;
+    csb_v1_runtime_request_melee_sound(profile);
 
     memset(&request, 0, sizeof(request));
     request.soundIndex = CSB_V1_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM;
@@ -20624,7 +20651,9 @@ int csb_v1_runtime_perform_melee_action(
     }
 
     dungeon = profile->dungeon_handle;
-    csb_v1_runtime_projectile_step(profile->party_dir, &dx, &dy);
+    /* F0407 targets the acting champion's facing, which may differ from
+     * the party facing. F0406 is only called by specific other actions. */
+    csb_v1_runtime_projectile_step(champion->Direction & 3, &dx, &dy);
     target_x = profile->party_x + dx;
     target_y = profile->party_y + dy;
     raw_square = csb_v1_dungeon_get_raw_square(
@@ -20639,7 +20668,6 @@ int csb_v1_runtime_perform_melee_action(
         target_y);
     if (out_result) {
         out_result->action_index = action_index;
-        out_result->performed = 1;
         out_result->target_map_index = profile->current_level;
         out_result->target_map_x = target_x;
         out_result->target_map_y = target_y;
@@ -20673,9 +20701,14 @@ int csb_v1_runtime_perform_melee_action(
             &rng,
             out_result)) {
         profile->csbwin_random_seed = rng.seed;
+        if (out_result) out_result->performed = 1;
         return 1;
     }
     if (!csb_v1_runtime_action_is_melee_contact(action_index)) return 1;
+
+    /* MENU.C F0402 requests M563 even when the target square is empty or
+     * the champion cannot reach. The closed-door branch requested it above. */
+    csb_v1_runtime_request_melee_sound(profile);
 
     first_thing = csb_v1_dungeon_get_first_thing(
         dungeon,
@@ -20729,7 +20762,10 @@ int csb_v1_runtime_perform_melee_action(
             profile->party_x,
             profile->party_y,
             &rng);
-        if (creature_index < 0 || creature_index >= creature_count) return 1;
+        if (creature_index < 0 || creature_index >= creature_count) {
+            profile->csbwin_random_seed = rng.seed;
+            return 1;
+        }
 
         if (!csb_v1_runtime_fill_creature_combat_snapshot(
                 creature_type,
@@ -20737,9 +20773,34 @@ int csb_v1_runtime_perform_melee_action(
                 &defender)) {
             return 1;
         }
+        /* F0402 returns FALSE for a blocked back-row champion and
+         * for DISRUPT against a material creature. A resolved F0231 miss
+         * still returns TRUE to F0407. */
+        {
+            int relative_cell = (champion->Cell + 4 - champion->Direction) & 3;
+            int blocked_cell = relative_cell == 2 ? (champion->Cell + 3) & 3 :
+                (champion->Cell + 1) & 3;
+            int i;
+            if (relative_cell >= 2) {
+                for (i = 0; i < profile->party_state.ChampionCount &&
+                            i < CSB_V1_MAX_CHAMPIONS; ++i) {
+                    const CSB_V1_Champion *other = &profile->party_state.Champions[i];
+                    if (other->Cell == blocked_cell && other->CurrentHealth) {
+                        profile->csbwin_random_seed = rng.seed;
+                        return 1;
+                    }
+                }
+            }
+            if (action_index == DM1_ACTION_DISRUPT &&
+                !(defender.attributes & 0x0040)) {
+                profile->csbwin_random_seed = rng.seed;
+                return 1;
+            }
+        }
         hp_ptr = record + 6 + creature_index * 2;
         hp = csb_v1_runtime_read_u16(hp_ptr);
         if (hp == 0) return 1;
+        if (out_result) out_result->performed = 1;
         defender.healthBefore = (int)hp;
 
         memset(&attacker, 0, sizeof(attacker));
@@ -20755,8 +20816,11 @@ int csb_v1_runtime_perform_melee_action(
         attacker.strengthActionHand = 0;
         attacker.skillLevelParry =
             csb_v1_runtime_imported_skill_level(champion, 7);
+        /* F0231's critical roll uses the action's G0496 skill, not a
+         * fixed fighter skill. Ninja and weapon actions can differ. */
         attacker.skillLevelAction =
-            csb_v1_runtime_imported_skill_level(champion, 4);
+            csb_v1_runtime_imported_skill_level(champion,
+                dm1_v1_graphic560_action_skill_index_get_pc34(action_index));
         attacker.statisticLuck = csb_v1_runtime_stat_or_default(
             champion,
             CSB_V1_STAT_LUCK,
@@ -20821,6 +20885,27 @@ int csb_v1_runtime_perform_melee_action(
                     hp_ptr,
                     (uint16_t)((int)hp - combat.damageApplied));
             }
+        }
+        /* PROJEXPL.C F0231:1535-1545 follows F0190 with its own
+         * skill award, then F0325. A miss takes only the cheaper F0325
+         * branch. F0407's separate cost and XP run after this return. */
+        if (combat.outcome != COMBAT_OUTCOME_NO_ACTION) {
+            int stamina_cost;
+            if (combat.hitLanded) {
+                int skill = dm1_v1_graphic560_action_skill_index_get_pc34(action_index);
+                int creature_experience = (defender.properties >> 8) & 0x0f;
+                int experience = ((combat.damageApplied * creature_experience) >> 4) + 3;
+                profile->csbwin_random_seed = rng.seed;
+                if (champion->SkillExperienceValid && skill >= 0)
+                    (void)csb_v1_runtime_add_skill_experience_pc34(
+                        profile, champion_index, skill, experience);
+                rng.seed = profile->csbwin_random_seed;
+                stamina_cost = 4 + F0732_COMBAT_RngRandom_Compat(&rng, 4);
+            } else {
+                stamina_cost = 2 + F0732_COMBAT_RngRandom_Compat(&rng, 2);
+            }
+            csb_v1_runtime_decrement_stamina_f0325(
+                profile, champion_index, stamina_cost);
         }
         if (out_result) {
             out_result->hit_group = 1;
@@ -37170,6 +37255,24 @@ void csb_v1_runtime_f0207_record_damage_direction_pc34_compat(
         champion->DirectionMaximumDamageReceived =
             (uint16_t)((primary_direction + 2) & 3);
     }
+}
+
+int csb_v1_runtime_f0406_face_party_pc34_compat(
+    CSB_V1_RuntimeProfile *profile, int champion_index)
+{
+    CSB_V1_Champion *champion;
+    uint8_t direction;
+
+    if (!profile || !profile->party_state_valid || champion_index < 0 ||
+        champion_index >= profile->party_state.ChampionCount ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS) return 0;
+    champion = &profile->party_state.Champions[champion_index];
+    direction = (uint8_t)(profile->party_dir & 3);
+    if (champion->Direction == direction) return 0;
+    /* MENU.C F0406:1185-1195 changes only Direction and MASK0x0400_ICON. */
+    champion->Direction = direction;
+    champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_ICON;
+    return 1;
 }
 
 /* MENU.C F0390 skips the direction pass while resting or recruiting.

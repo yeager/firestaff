@@ -38621,6 +38621,18 @@ static int m11_csb_fmtowns_load_user_save_path(M11_GameViewState *state,
         return 0;
     }
     csb_v1_fmtowns_game_startup_state_free(&startup_state);
+    /* F0435 replaces the native dungeon as well as the party. The M11
+     * query world must own a snapshot of that same body, including disabled
+     * sensors and changed square chains from the selected slot. */
+    if (state->world.dungeon || state->world.things) {
+        F0883_WORLD_Free_Compat(&state->world);
+        memset(&state->world, 0, sizeof(state->world));
+        state->mirrorCatalogAvailable = 0;
+    }
+    if (!m11_csb_bind_verified_dungeon_world_snapshot(state, profile, 0)) {
+        m11_set_status(state, "LOAD", "FM TOWNS DUNGEON QUERY INVALID");
+        return 0;
+    }
     if (state->csbStartupRuntimeAssetSession) {
         CSB_V1_StartupRuntimeAssetSession_PC34 *session =
             (CSB_V1_StartupRuntimeAssetSession_PC34 *)
@@ -38706,6 +38718,15 @@ int M11_GameView_QuickLoad(M11_GameViewState* state) {
             return 0;
         }
         csb_v1_fmtowns_game_startup_state_free(&startup_state);
+        if (state->world.dungeon || state->world.things) {
+            F0883_WORLD_Free_Compat(&state->world);
+            memset(&state->world, 0, sizeof(state->world));
+            state->mirrorCatalogAvailable = 0;
+        }
+        if (!m11_csb_bind_verified_dungeon_world_snapshot(state, profile, 0)) {
+            m11_set_status(state, "LOAD", "FM TOWNS DUNGEON QUERY INVALID");
+            return 0;
+        }
         m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
         state->loadGameTick = profile->runtime.game_time;
         state->lastSaveTick = profile->runtime.game_time;
@@ -68407,7 +68428,19 @@ static int m11_apply_action_begin_plan_f0407(
     in.currentStamina = (int)champ->stamina.current;
     in.maximumStamina = (int)champ->stamina.maximum;
     in.currentHealth = (int)champ->hp.current;
-    if (m11_is_dm1_source_kind(state->sourceKind) &&
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        struct RngState_Compat sourceRng;
+        int staminaBit;
+        if (!profile || !profile->runtime.csbwin_random_seed_valid) return 0;
+        sourceRng.seed = profile->runtime.csbwin_random_seed;
+        /* F0407 draws the stamina bit before action-specific F0402/F0328
+         * randomness. CSB's native stream owns that draw. */
+        staminaBit = F0732_COMBAT_RngRandom_Compat(&sourceRng, 2);
+        if (!dm1_v1_action_begin_plan_source_stamina_f0407_pc34(
+                &in, staminaBit, &plan) || !plan.valid) return 0;
+        profile->runtime.csbwin_random_seed = sourceRng.seed;
+    } else if (m11_is_dm1_source_kind(state->sourceKind) &&
         strcmp(state->sourceId, "dm1") == 0) {
         struct RngState_Compat sourceRng = state->world.masterRng;
         /* MENU.C F0407:1272 consumes F0028 before action-specific RNG,
@@ -69117,15 +69150,24 @@ static void m11_set_champion_direction_to_party_f0406(
     M11_GameViewState* state,
     struct ChampionState_Compat* champ) {
     unsigned char partyDirection;
+    int championIndex;
+    int nativeChanged = 0;
     if (!state || !champ) return;
     partyDirection = (unsigned char)(state->world.party.direction & 3);
-    if (champ->direction == partyDirection) return;
+    championIndex = (int)(champ - state->world.party.champions);
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbBootProfile) {
+        nativeChanged = csb_v1_runtime_f0406_face_party_pc34_compat(
+            &((CSB_V1_BootProfile*)state->csbBootProfile)->runtime,
+            championIndex);
+    }
+    if (champ->direction == partyDirection && !nativeChanged) return;
     /* ReDMCSB MENU.C F0406 lines 1185-1195 sets Champion.Direction to
      * G0308_i_PartyDirection and marks MASK0x0400_ICON dirty.  Firestaff's
      * ChampionState_Compat has no separate icon-dirty bit, so mirror the
      * source state mutation here and let normal redraw paths observe it. */
     champ->direction = partyDirection;
-    m11_c71_refresh_icon(state,(int)(champ-state->world.party.champions));
+    m11_c71_refresh_icon(state, championIndex);
 }
 
 
@@ -72913,7 +72955,8 @@ static int m11_perform_csb_melee_action(M11_GameViewState* state,
     champ = &state->world.party.champions[championIndex];
     if (!champ->present || champ->hp.current == 0) return 0;
 
-    m11_set_champion_direction_to_party_f0406(state, champ);
+    /* F0402 uses the champion's current facing. F0407 calls F0406 for
+     * particular ranged actions, not for melee contact. */
     memset(&result, 0, sizeof(result));
     if (!csb_v1_runtime_perform_melee_action_from_boot_profile_pc34(
             state->csbBootProfile,
@@ -72922,19 +72965,51 @@ static int m11_perform_csb_melee_action(M11_GameViewState* state,
             &result)) {
         return 0;
     }
-    if (state->debugMovementTraceEnabled && result.performed) {
+    if (state->debugMovementTraceEnabled) {
         fprintf(stderr,
                 "firestaff: game-combat game=csb tick=%u type=player-attack "
                 "champion=%d action=%d target=%d,%d group=%u creature=%d "
-                "hit=%d damage=%d hp=%d->%d killed-group=%d\n",
+                "performed=%d target-group=%d hit=%d damage=%d hp=%d->%d killed-group=%d "
+                "door=%d door-event=%d\n",
                 (unsigned int)state->world.gameTick, championIndex,
                 result.action_index, result.target_map_x, result.target_map_y,
                 (unsigned int)result.group_thing, result.creature_index,
-                result.hit_group, result.damage, result.creature_hp_before,
-                result.creature_hp_after, result.killed_group);
+                result.performed, result.hit_group, result.damage > 0, result.damage,
+                result.creature_hp_before, result.creature_hp_after,
+                result.killed_group, result.hit_door,
+                result.door_event_scheduled);
     }
-    m11_write_csb_runtime_champion_vitals(state, championIndex);
-    return 1;
+    /* F0231 may award a level or spend stamina before F0407's separate
+     * completion tail. Keep those native changes in the M11 mirror. */
+    (void)m11_sync_csb_champion_progress(state, championIndex);
+    return result.performed;
+}
+
+static void m11_csb_f0326_projectile_movement_gate(
+    M11_GameViewState* state)
+{
+    const CSB_V1_BootProfile* profile;
+    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !state->csbBootProfile) return;
+    profile = (const CSB_V1_BootProfile*)state->csbBootProfile;
+    /* ReDMCSB CHAMPION.C F0326:2068-2069, MEDIA348. S21E, A31,
+     * A35 and F31 set G0311/G0312 after shooting or casting. Earlier
+     * Atari programs do not set these globals on this path. */
+    switch (profile->variant_id) {
+    case CSB_V1_VARIANT_ST21_EN:
+    case CSB_V1_VARIANT_AMIGA31_EN:
+    case CSB_V1_VARIANT_AMIGA31_MULTI:
+    case CSB_V1_VARIANT_AMIGA35_EN:
+    case CSB_V1_VARIANT_AMIGA35_MULTI:
+    case CSB_V1_VARIANT_FMTOWNS_EN:
+    case CSB_V1_VARIANT_FMTOWNS_JA:
+        state->world.projectileDisabledMovementTicks = 4;
+        state->world.lastProjectileDisabledMovementDirection =
+            state->world.party.direction;
+        break;
+    default:
+        break;
+    }
 }
 
 static int m11_spawn_csb_champion_projectile(
@@ -72970,6 +73045,7 @@ static int m11_spawn_csb_champion_projectile(
             &projectileSlot)) {
         return 0;
     }
+    m11_csb_f0326_projectile_movement_gate(state);
     if (state->debugMovementTraceEnabled) {
         fprintf(stderr,
                 "firestaff: game-action game=csb tick=%u type=projectile-launch "
@@ -73427,6 +73503,7 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                     championIndex,
                     &projectileSlot);
                 if (!spawned) goto shoot_no_ammunition;
+                m11_csb_f0326_projectile_movement_gate(state);
                 champ->inventory[CHAMPION_SLOT_HAND_LEFT] = THING_NONE;
                 state->pendingShootReadyHandRefill[championIndex] = 1u;
                 m11_log_event(state, M11_COLOR_YELLOW,

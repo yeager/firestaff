@@ -157,6 +157,57 @@ int main(void)
                   stderr);
             return 1;
         }
+        {
+            /* F0516 converts the source's ST-interleaved planes into the
+             * Amiga portrait. Check every pixel independently, then mutate
+             * one pixel and verify F0515 writes exactly its plane bit. */
+            const size_t portrait_offset = info.dungeon_offset - info.portrait_data_bytes;
+            const uint8_t *source = bytes + portrait_offset;
+            uint8_t *patched = (uint8_t *)malloc(size);
+            CSB_V1_AtariSaveGameBlock2Patch portrait_patch = {0};
+            CSB_V1_PartyState restored;
+            size_t x, y, plane, bit_offset = 12u * 16u + 8u;
+            if (!patched) { free(bytes); return 1; }
+            for (y = 0u; y < 29u; ++y) {
+                for (x = 0u; x < 32u; ++x) {
+                    unsigned int color = 0u;
+                    unsigned int packed = party.Champions[0].Portrait[y * 16u + x / 2u];
+                    for (plane = 0u; plane < 4u; ++plane) {
+                        size_t offset = y * 16u + (x / 16u) * 8u + plane * 2u +
+                                        (x % 16u) / 8u;
+                        if (source[offset] & (0x80u >> (x & 7u))) color |= 1u << plane;
+                    }
+                    if (((x & 1u) ? packed & 15u : packed >> 4) != color) {
+                        free(patched); free(bytes);
+                        fputs("FAIL: Amiga portrait source plane conversion\n", stderr);
+                        return 1;
+                    }
+                }
+            }
+            party.Champions[0].Portrait[12u * 16u + 17u / 2u] ^= 1u;
+            portrait_patch.game_time = info.game_time;
+            portrait_patch.random_seed = info.random_seed;
+            portrait_patch.leader_hand_thing = info.leader_hand_thing;
+            portrait_patch.party_x = info.party_x;
+            portrait_patch.party_y = info.party_y;
+            portrait_patch.party_direction = info.party_direction;
+            portrait_patch.party_map_index = info.party_map_index;
+            if (csb_v1_atari_save_patch_gameblock2_and_party_pc34_compat(
+                    bytes, size, &portrait_patch, &party, patched, size, NULL) !=
+                    CSB_V1_ATARI_SAVE_OK ||
+                patched[portrait_offset + bit_offset] != (uint8_t)(source[bit_offset] ^ 0x40u) ||
+                memcmp(patched + portrait_offset, source, bit_offset) != 0 ||
+                memcmp(patched + portrait_offset + bit_offset + 1u,
+                       source + bit_offset + 1u, info.portrait_data_bytes - bit_offset - 1u) != 0 ||
+                csb_v1_atari_save_decode_party_pc34_compat(patched, size, &restored, NULL) !=
+                    CSB_V1_ATARI_SAVE_OK ||
+                memcmp(restored.Champions[0].Portrait, party.Champions[0].Portrait, 464u) != 0) {
+                free(patched); free(bytes);
+                fputs("FAIL: Amiga portrait mutation roundtrip\n", stderr);
+                return 1;
+            }
+            free(patched);
+        }
         normalization_probe = (uint8_t *)malloc(info.dungeon_size);
         if (!normalization_probe) { free(bytes); return 1; }
         memcpy(normalization_probe, bytes + info.dungeon_offset,

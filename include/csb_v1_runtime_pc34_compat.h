@@ -2311,6 +2311,11 @@ int csb_v1_runtime_f0390_refresh_champion_directions_pc34_compat(
     CSB_V1_RuntimeProfile *profile, int candidate_active,
     unsigned int acting_ordinal);
 
+/* ReDMCSB MENU.C F0406 aligns the selected champion to the party and
+ * marks its icon only when the native direction changes. */
+int csb_v1_runtime_f0406_face_party_pc34_compat(
+    CSB_V1_RuntimeProfile *profile, int champion_index);
+
 
 /* ReDMCSB PROJEXPL.C F0216 adapter for a natural CSB C04-owned C14. The
  * event index binds the temporary raw C14 projection to its dispatched C48/
