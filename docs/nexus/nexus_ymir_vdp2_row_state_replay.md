@@ -19,7 +19,8 @@ millions of detail lines. Combine it with repeatable `--detail-frame FRAME`
 and `--detail-row ROW` selectors to inspect only selected authentic rows. Repeat
 `--watch-vram ADDRESS:LENGTH` or `--watch-cram ADDRESS:LENGTH` to inspect other
 authentic map, character, or palette ranges. Watch ranges are printed only with
-`--row-details`.
+`--row-details`. Watch ranges require this option so a request for bytes
+cannot silently produce only the summary.
 
 Every event CSV record must contain all eight expected columns, though
 event-specific cells are intentionally empty: write events have an empty `row`,

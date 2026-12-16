@@ -248,6 +248,16 @@ class YmirVdp2RowStateTests(unittest.TestCase):
         self.assertIn("usage:", error_output.getvalue())
         self.assertNotIn("Traceback", error_output.getvalue())
 
+    def test_watch_ranges_require_row_details(self) -> None:
+        for option in ("--watch-vram", "--watch-cram"):
+            with self.subTest(option=option):
+                error_output = io.StringIO()
+                with patch.object(sys, "argv", ["verify", "missing-capture", option, "0:1"]), \
+                        redirect_stderr(error_output), self.assertRaises(SystemExit) as exit_info:
+                    vdp2_row_state.main()
+                self.assertEqual(exit_info.exception.code, 2)
+                self.assertIn("require --row-details", error_output.getvalue())
+
     def test_validates_and_replays_the_validated_disk_stream_once(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             dumps = Path(directory) / "dumps"

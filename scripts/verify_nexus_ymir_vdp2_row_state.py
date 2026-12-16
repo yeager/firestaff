@@ -184,6 +184,8 @@ def main() -> int:
     args = parser.parse_args()
     if (args.detail_frame or args.detail_row) and not args.row_details:
         parser.error("--detail-frame and --detail-row require --row-details")
+    if (args.watch_vram or args.watch_cram) and not args.row_details:
+        parser.error("--watch-vram and --watch-cram require --row-details")
     dumps = args.capture / "dumps" if (args.capture / "dumps").is_dir() else args.capture
     receipt, events, vram, cram, final_vram, final_cram = validate_bundle(dumps)
     vram_watches = args.watch_vram
