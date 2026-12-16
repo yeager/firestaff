@@ -13293,3 +13293,7 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Added the zero-$CD queue selector through the $CCBE handoff. See [CC9E return](docs/theron-scene-cc9e-return.md).
 
 - Added the $CCBE divide and queue return and the scene post-copy mapping boundary. See [CCBE return](docs/theron-scene-ccbe-return.md) and [post-copy](docs/theron-scene-pose-postcopy.md).
+
+- Composed the bounded input queue dispatch and scene tile setup. See [queue dispatch](docs/theron-scene-queue-dispatch.md) and [tile setup](docs/source-lock/theron-disassembly/theron-scene-tile-setup-20261216.md).
+
+- Composed the post-copy direction and far-draw boundary. See [pose dispatch](docs/theron-scene-pose-dispatch.md).
