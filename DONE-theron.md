@@ -13205,3 +13205,6 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
   and first draw in an authentic-media integration test. The test compares
   ordered VWR commits with the direct native draw. See
   [cold scene composition](docs/theron-scene-cold-composition.md).
+- Added the bounded desktop direction-to-pad projection and tested it
+  through the source latch and selector. Live input scheduling and strafe
+  remain open. See [desktop directional input](docs/theron-host-motion-pad.md).
