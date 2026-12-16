@@ -2978,8 +2978,9 @@ int csb_v1_runtime_cast_magic_map_pc34(
 int csb_v1_runtime_action_light_f0407_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index);
 
-/* MEDIA359 G0497 gives C036 HEAL zero base XP before any healing. */
-int csb_v1_runtime_action_heal_zero_base_xp_pc34(CSB_V1_VariantId variant);
+/* Select the source G0497 base XP before the action-specific F0407 branch. */
+int csb_v1_runtime_action_base_xp_pc34(
+    CSB_V1_VariantId variant, int action_index, int default_xp);
 
 /* F0407 C039 WINDOW: native WATER skill, random C73 duration and F0405. */
 int csb_v1_runtime_action_window_f0407_pc34(

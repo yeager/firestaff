@@ -173,7 +173,7 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
             ? dungeon->map_door_set1[runtime->current_level]
             : dungeon->map_door_set0[runtime->current_level];
         int panel_graphic, random4 = 0;
-        int count, i;
+        int i;
 
         /* D3R is the side-square route. Its G0208 button zone is D3R, but
          * F0111 owns the side-door plan (G0181), never the center D3C panel.

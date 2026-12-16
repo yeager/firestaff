@@ -68861,6 +68861,18 @@ static void m11_dm1_award_throw_xp(M11_GameViewState* state,
         m11_current_xp_map_difficulty(state), NULL);
 }
 
+/* F0407 reads G0497 before dispatch. Preserve the native media table
+ * for both command entry points without changing the DM1 route. */
+static int m11_csb_action_base_xp_f0407(
+    const M11_GameViewState *state, int action_index, int default_xp)
+{
+    const CSB_V1_BootProfile *profile;
+    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) return default_xp;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    return profile ? csb_v1_runtime_action_base_xp_pc34(
+        profile->runtime.variant_id, action_index, default_xp) : default_xp;
+}
+
 static void m11_award_action_xp_f0407(M11_GameViewState* state,
                                       int championIndex,
                                       unsigned char actionIndex,
@@ -71078,6 +71090,16 @@ static int m11_add_influence_experience(M11_GameViewState* state,
     if (!state || championIndex < 0 ||
         championIndex >= CHAMPION_MAX_PARTY || experience <= 0) {
         return 0;
+    }
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        /* F0401 awards C14_INFLUENCE even on resistance. Its native
+         * F0304 updates both the hidden skill and the priest base skill. */
+        if (!profile || csb_v1_runtime_add_skill_experience_pc34(
+                &profile->runtime, championIndex, 14, experience) <= 0)
+            return 0;
+        (void)m11_sync_csb_champion_progress(state, championIndex);
+        return 1;
     }
     if (state->world.dungeon && state->world.dungeon->maps &&
         state->world.party.mapIndex >= 0 &&
@@ -73437,15 +73459,6 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                 !healPlan.valid) {
                 return 0;
             }
-            if ((healPlan.alreadyFullHealth || healPlan.noMana) &&
-                state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-                outActionExperienceGain) {
-                const CSB_V1_BootProfile *profile =
-                    (const CSB_V1_BootProfile *)state->csbBootProfile;
-                if (profile && csb_v1_runtime_action_heal_zero_base_xp_pc34(
-                        profile->runtime.variant_id))
-                    *outActionExperienceGain = 0;
-            }
             if (healPlan.alreadyFullHealth) {
                 /* ReDMCSB MENU.C F0407 lines 1275 and 1524-1539 leaves
                  * ActionPerformed TRUE when HEAL has no missing health; the
@@ -74420,7 +74433,8 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
         return 0;
     }
     m11_write_csb_runtime_champion_vitals(state, championIndex);
-    actionExperienceGain = beginPlan.actionExperienceGain;
+    actionExperienceGain = m11_csb_action_base_xp_f0407(
+        state, chosen, beginPlan.actionExperienceGain);
     if (beginPlan.isMeleeContact) {
         unsigned char disabledTicks = (unsigned char)beginPlan.disabledTicks;
         unsigned char closedDoorDisabledTicks = 0u;
@@ -74641,7 +74655,8 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
     m11_write_csb_runtime_champion_vitals(state, championIndex);
     /* ReDMCSB MENU.C F0407 lines 1626-1628 applies the common G0497
      * action-XP tail for every action whose table entry is nonzero. */
-    actionExperienceGain = beginPlan.actionExperienceGain;
+    actionExperienceGain = m11_csb_action_base_xp_f0407(
+        state, actionIndex, beginPlan.actionExperienceGain);
     performed = m11_perform_non_melee_action(state, championIndex,
                                              (unsigned char)actionIndex,
                                              champName,

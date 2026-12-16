@@ -43,11 +43,11 @@ static int16_t floor_ornament_index(void *ctx, int16_t index) {
     return index == 0 ? 5 : index == 1 ? 12 : 99;
 }
 static int16_t random_four(void *ctx) { return (int16_t)((TestState *)ctx)->random; }
-static int16_t next_thing(void *ctx, int16_t thing) { return ((TestState *)ctx)->next[thing]; }
-static int16_t type(void *ctx, int16_t thing) { return ((TestState *)ctx)->types[thing]; }
-static int16_t slot(void *ctx, int16_t thing) { return ((TestState *)ctx)->slots[thing]; }
+static int16_t next_thing(void *ctx, int16_t thing) { return ((TestState *)ctx)->next[(uint16_t)thing & 15u]; }
+static int16_t type(void *ctx, int16_t thing) { return ((TestState *)ctx)->types[(uint16_t)thing & 15u]; }
+static int16_t slot(void *ctx, int16_t thing) { return ((TestState *)ctx)->slots[(uint16_t)thing & 15u]; }
 static int16_t aspect(void *ctx, int16_t value) { return ((TestState *)ctx)->aspects[value]; }
-static int16_t explosion(void *ctx, int16_t thing) { return ((TestState *)ctx)->explosion[thing]; }
+static int16_t explosion(void *ctx, int16_t thing) { return ((TestState *)ctx)->explosion[(uint16_t)thing & 15u]; }
 
 static int expect(int condition, const char *message) {
     if (!condition) {
@@ -82,7 +82,7 @@ int main(void) {
 
     memset(&state, 0, sizeof(state));
     state.square.element = REDMCSB_F0804_ELEMENT_TELEPORTER;
-    state.square.firstThing = 1;
+    state.square.firstThing = 0x4001;
     state.types[1] = REDMCSB_F0804_THING_PROJECTILE;
     state.next[1] = 2;
     state.types[2] = REDMCSB_F0804_THING_EXPLOSION;

@@ -557,7 +557,7 @@ int main(void)
 
     profile.csbwin_timers[0].time = profile.game_time;
     profile.csbwin_timers[0].source_index = 0u;
-    profile.csbwin_timers[0].ubyte6 = 1u;
+    profile.csbwin_timers[0].ubyte6 = 31u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].EnableActionEventIndex == 19 &&
@@ -566,6 +566,112 @@ int main(void)
               profile.party_state.Champions[0].CsbWinWord64 == 37 &&
               profile.party_state.Champions[0].ActionIndex == 33u,
           "action-enable rearm branch remains blocked without saved inventory handoff");
+
+    /* F0259 moves C12 before C07..C09 into the empty action hand.
+     * Ordinary source records avoid special F0299/F0301 effects. */
+    dungeon.thing_data_bases[5] = 112;
+    dungeon.thing_type_counts[5] = 2;
+    put_le16(raw, 112u, 0xfffeu);
+    put_le16(raw, 114u, 10u);
+    put_le16(raw, 116u, 0xfffeu);
+    put_le16(raw, 118u, 11u);
+    for (i = 0; i < CSB_V1_SLOT_COUNT; ++i)
+        profile.party_state.Champions[0].Slots[i] = THING_NONE;
+    profile.party_state.Champions[0].Slots[12] = (uint16_t)(5u << 10);
+    profile.party_state.Champions[0].Slots[7] = (uint16_t)((5u << 10) | 1u);
+    profile.csbwin_timers[0].ubyte6 = 2u;
+    profile.csbwin_timers[0].time = profile.game_time;
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.party_state.Champions[0].ActionIndex == CSB_V1_ACTION_NONE &&
+              profile.party_state.Champions[0].Slots[1] == (5u << 10) &&
+              profile.party_state.Champions[0].Slots[12] == THING_NONE &&
+              profile.party_state.Champions[0].Slots[7] == ((5u << 10) | 1u),
+          "restored C11 transfers the first quiver object to the action hand");
+    profile.party_state.Champions[0].ActionIndex = 33u;
+    profile.csbwin_timers[0].time = profile.game_time;
+    check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+              csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.party_state.Champions[0].Slots[1] == (5u << 10) &&
+              profile.party_state.Champions[0].Slots[7] == ((5u << 10) | 1u),
+          "restored C11 leaves an occupied action hand unchanged");
+    /* F0299 C01 bonuses are applied on arrival, except when cursed.
+     * Each source weapon subtype resolves through the object icon table. */
+    {
+        static CSB_V1_RuntimeProfile saved_profile;
+        uint8_t saved_raw[sizeof(raw)];
+        static const int subtype[] = {4, 14, 16, 17, 21, 34, 35, 36, 37, 38, 39, 40, 41, 42};
+        static const int mana[] = {4, 1, 4, 2, 0, 2, 1, 6, 4, 10, 8, 16, 7, 5};
+        CSB_V1_Champion *c = &profile.party_state.Champions[0];
+        saved_profile = profile;
+        memcpy(saved_raw, raw, sizeof(raw));
+        for (unsigned j = 0; j < sizeof(subtype) / sizeof(subtype[0]); ++j) {
+            for (i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+            c->Slots[12] = (uint16_t)(5u << 10);
+            c->MaximumMana = 100;
+            for (i = 0; i < 3; ++i) c->Statistics[CSB_V1_STAT_STR][i] = 250;
+            c->ActionIndex = 33u;
+            put_le16(raw, 114u, (uint16_t)subtype[j]);
+            profile.csbwin_timers[0].time = profile.game_time;
+            check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+                      csb_v1_runtime_tick_v1(&profile) == 1 &&
+                      c->Slots[1] == (5u << 10) &&
+                      c->MaximumMana == 100 + mana[j] &&
+                      c->Statistics[CSB_V1_STAT_STR][0] == (subtype[j] == 21 ? 255 : 250) &&
+                      c->Statistics[CSB_V1_STAT_STR][1] == (subtype[j] == 21 ? 255 : 250) &&
+                      c->Statistics[CSB_V1_STAT_STR][2] == (subtype[j] == 21 ? 255 : 250),
+                  "restored C11 applies the source action-hand item modifier");
+        }
+        for (i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+        c->Slots[12] = (uint16_t)(5u << 10);
+        c->MaximumMana = 100;
+        c->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_CUR] = 30;
+        c->ActionIndex = 33u;
+        put_le16(raw, 114u, (uint16_t)(34u | 0x0100u));
+        profile.csbwin_timers[0].time = profile.game_time;
+        check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+                  csb_v1_runtime_tick_v1(&profile) == 1 && c->Slots[1] == (5u << 10) &&
+                  c->MaximumMana == 100 && c->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_CUR] == 30,
+              "cursed item retains its existing luck penalty without a new mana bonus");
+        profile = saved_profile;
+        memcpy(raw, saved_raw, sizeof(raw));
+    }
+    {
+        static CSB_V1_RuntimeProfile saved_profile;
+        uint8_t saved_raw[sizeof(raw)];
+        CSB_V1_Champion *c = &profile.party_state.Champions[0];
+        saved_profile = profile;
+        memcpy(saved_raw, raw, sizeof(raw));
+        for (i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+        c->Slots[12] = (uint16_t)(5u << 10);
+        c->ActionIndex = 33u;
+        put_le16(raw, 114u, 2u); /* unlit torch, source subtype C02 */
+        profile.csbwin_timers[0].ubyte6 = 1u; /* C00 ready hand */
+        profile.csbwin_timers[0].time = profile.game_time;
+        check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+                  csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  c->Slots[0] == (5u << 10) && c->Slots[12] == THING_NONE &&
+                  raw[114] == 2u && raw[115] == 0x80u,
+              "restored C11 lights a torch moved to the ready hand");
+        for (i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+        c->Slots[12] = (uint16_t)(5u << 10);
+        for (i = 0; i < 3; ++i) c->Statistics[CSB_V1_STAT_LUCK][i] = 20;
+        c->ActionIndex = 33u;
+        put_le16(raw, 114u, 10u | 0x0100u);
+        profile.csbwin_timers[0].ubyte6 = 14u; /* C13 backpack */
+        profile.csbwin_timers[0].time = profile.game_time;
+        check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
+                  csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  c->Slots[13] == (5u << 10) && c->Slots[12] == THING_NONE &&
+                  c->Statistics[CSB_V1_STAT_LUCK][0] == 23 &&
+                  c->Statistics[CSB_V1_STAT_LUCK][1] == 23 &&
+                  c->Statistics[CSB_V1_STAT_LUCK][2] == 23,
+              "restored C11 removes the curse modifier on backpack arrival");
+        profile = saved_profile;
+        memcpy(raw, saved_raw, sizeof(raw));
+    }
+    dungeon.thing_type_counts[5] = 0;
+    profile.csbwin_timers[0].ubyte6 = 0u;
 
     profile.party_state.Champions[0].HideDamageReceivedEventIndex = 23;
     profile.csbwin_timers[0].function = 12u;

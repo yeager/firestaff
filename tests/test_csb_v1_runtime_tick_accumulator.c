@@ -728,6 +728,29 @@ static void test_csb_f0304_throw_experience(void)
     csb_v1_runtime_cleanup(&p);
 }
 
+/* MENU.C F0401 awards C14 on success or resistance, independently
+ * of the action's G0497 award. CHAMPION.C F0304 also updates C02. */
+static void test_csb_f0401_influence_experience(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_Champion *c;
+    csb_v1_runtime_init(&p, NULL);
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    p.party_state_valid = 1;
+    p.party_state.ChampionCount = p.champion_count = 1;
+    p.game_time = 200;
+    p.csbwin_last_monster_attack_time = 0;
+    c = &p.party_state.Champions[0];
+    c->SkillExperienceValid = 1;
+    CHECK(csb_v1_runtime_add_skill_experience_pc34(&p, 0, 14, 35) == 1 &&
+          c->SkillExperience[14] == 35 && c->SkillExperience[2] == 35,
+          "F0401 CALM awards influence and priest base experience");
+    CHECK(csb_v1_runtime_add_skill_experience_pc34(&p, 0, 14, 17) == 1 &&
+          c->SkillExperience[14] == 52 && c->SkillExperience[2] == 52,
+          "F0401 resisted CALM awards half influence experience");
+    csb_v1_runtime_cleanup(&p);
+}
+
 static void test_csb_f0330_c11_lifecycle(void)
 {
     CSB_V1_RuntimeProfile p;
@@ -1635,19 +1658,28 @@ static void test_csb_f0407_action_light(void)
     }
 }
 
-static void test_csb_f0407_heal_base_xp(void)
+static void test_csb_f0407_media_action_base_xp(void)
 {
     static const CSB_V1_VariantId zero[] = {
         CSB_V1_VARIANT_ST_F20E, CSB_V1_VARIANT_ST_F20J,
         CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
         CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA
     };
-    for (unsigned i = 0; i < sizeof(zero) / sizeof(zero[0]); ++i)
-        CHECK(csb_v1_runtime_action_heal_zero_base_xp_pc34(zero[i]),
-              "F0407 HEAL MEDIA359 has zero base experience");
-    CHECK(!csb_v1_runtime_action_heal_zero_base_xp_pc34(CSB_V1_VARIANT_AMIGA35_EN) &&
-          !csb_v1_runtime_action_heal_zero_base_xp_pc34(CSB_V1_VARIANT_AMIGA35_MULTI),
-          "F0407 HEAL MEDIA728 retains its five base experience");
+    static const int actions[] = {4, 36, 37, 41};
+    static const int later[] = {1, 5, 1, 3};
+    for (unsigned v = 0; v < sizeof(zero) / sizeof(zero[0]); ++v) {
+        for (unsigned a = 0; a < sizeof(actions) / sizeof(actions[0]); ++a)
+            CHECK(csb_v1_runtime_action_base_xp_pc34(zero[v], actions[a], later[a]) == 0,
+                  "F0407 MEDIA359 special action has zero base experience");
+        CHECK(csb_v1_runtime_action_base_xp_pc34(zero[v], 39, 30) == 30,
+              "F0407 other action experience remains unchanged");
+    }
+    for (unsigned a = 0; a < sizeof(actions) / sizeof(actions[0]); ++a)
+        CHECK(csb_v1_runtime_action_base_xp_pc34(
+                  CSB_V1_VARIANT_AMIGA35_EN, actions[a], later[a]) == later[a] &&
+              csb_v1_runtime_action_base_xp_pc34(
+                  CSB_V1_VARIANT_AMIGA35_MULTI, actions[a], later[a]) == later[a],
+              "F0407 MEDIA728 retains its source base experience");
 }
 
 /* MENU.C C039 uses G0496[39] = WATER and M002 (modulo).
@@ -13275,6 +13307,7 @@ int main(void)
     test_native_scent_word_bit_order();
     test_csb_f0304_throw_experience();
     test_csb_f0330_c11_lifecycle();
+    test_csb_f0401_influence_experience();
     test_csb_f0325_pending_stamina_damage();
     test_csb_f0328_throw_stamina_underflow();
     test_csb_f0390_runtime_acting_order();
@@ -13302,7 +13335,7 @@ int main(void)
     test_csb_f0412_party_shield();
     test_csb_f0407_action_light();
     test_csb_f0407_action_window();
-    test_csb_f0407_heal_base_xp();
+    test_csb_f0407_media_action_base_xp();
     test_csb_f0403_action_shields();
     test_csb_f0412_fire_shield();
     test_csb_f0412_magic_map();

@@ -20822,10 +20822,11 @@ int csb_v1_runtime_action_light_f0407_pc34(
     return 1;
 }
 
-/* MENU.C G0497 C036: MEDIA359 (F20, A31/A33, F31)
- * starts at zero; MEDIA728 (A35) starts at five. F0407 replaces this
- * value with 2 + 2 per cycle only when healing actually occurs. */
-int csb_v1_runtime_action_heal_zero_base_xp_pc34(CSB_V1_VariantId variant)
+/* MENU.C G0497 differs in four entries between MEDIA359 and
+ * MEDIA728. F0401's independent INFLUENCE award and F0407's successful
+ * HEAL override remain separate from this initial action XP. */
+int csb_v1_runtime_action_base_xp_pc34(
+    CSB_V1_VariantId variant, int action_index, int default_xp)
 {
     switch (variant) {
     case CSB_V1_VARIANT_ST_F20E:
@@ -20834,10 +20835,13 @@ int csb_v1_runtime_action_heal_zero_base_xp_pc34(CSB_V1_VariantId variant)
     case CSB_V1_VARIANT_AMIGA31_MULTI:
     case CSB_V1_VARIANT_FMTOWNS_EN:
     case CSB_V1_VARIANT_FMTOWNS_JA:
-        return 1;
+        if (action_index == 4 || action_index == 36 ||
+            action_index == 37 || action_index == 41) return 0;
+        break;
     default:
-        return 0;
+        break;
     }
+    return default_xp;
 }
 
 /* MENU.C F0407 C039: G0496[39] is C18 WATER. M002 uses
@@ -34630,6 +34634,75 @@ int csb_v1_runtime_get_last_csbwin_dsa_execution_receipt_pc34(
     return 1;
 }
 
+/* F0259 checks C12 before C07..C09. F0300/F0301 move the
+ * source object through its slot modifiers. The saved C11 owns the
+ * destination ordinal, including hand lighting and backpack curse removal. */
+static int csb_v1_runtime_f0259_saved_slot_pc34(
+    CSB_V1_RuntimeProfile *profile, unsigned champion_index, int destination, int apply)
+{
+    static const int slots[] = {12, 7, 8, 9};
+    CSB_V1_Champion *c;
+    unsigned i;
+    if (!profile || champion_index >= CSB_V1_MAX_CHAMPIONS ||
+        destination < 0 || destination >= CSB_V1_SLOT_COUNT) return 0;
+    c = &profile->party_state.Champions[champion_index];
+    if (c->Slots[destination] != THING_NONE) return 1;
+    for (i = 0; i < sizeof(slots) / sizeof(slots[0]); ++i) {
+        uint16_t thing = c->Slots[slots[i]];
+        const uint8_t *record;
+        int type, size, icon;
+        if (thing == THING_NONE || thing == THING_ENDOFLIST ||
+            ((thing >> 10) & 15u) != THING_TYPE_WEAPON) continue;
+        record = csb_v1_dungeon_get_thing_record(profile->dungeon_handle,
+            thing, &type, NULL, &size);
+        if (!record || type != THING_TYPE_WEAPON || size < 4) return 0;
+        icon = csb_v1_runtime_object_icon_index(profile, thing);
+        if (icon < 0) return 0;
+        if (apply) {
+            int cursed = (csb_v1_runtime_read_u16(record + 2) & 0x0100u) != 0;
+            int mana = 0, strength = 0, stat;
+            /* Both slots through C12 apply the same curse. Moving to a
+             * backpack removes it, while C01 alone adds weapon bonuses. */
+            if (cursed && destination > 12) {
+                for (stat = CSB_V1_STAT_MIN; stat <= CSB_V1_STAT_MAX; ++stat)
+                    c->Statistics[CSB_V1_STAT_LUCK][stat] = (uint8_t)(
+                        c->Statistics[CSB_V1_STAT_LUCK][stat] + 3);
+            }
+            if (!cursed && destination == CSB_V1_SLOT_ACTION_HAND) {
+                if (icon >= 20 && icon <= 22) mana = 4;
+                else if (icon == 38) mana = 1;
+                else if (icon == 40) mana = 4;
+                else if (icon == 41) mana = 2;
+                else if (icon == 45) strength = 5;
+                else if (icon >= 58 && icon <= 66) {
+                    static const int bonuses[] = {2, 1, 6, 4, 10, 8, 16, 7, 5};
+                    mana = bonuses[icon - 58];
+                }
+            }
+            if (mana) c->MaximumMana = (int16_t)(c->MaximumMana + mana);
+            if (strength) {
+                for (stat = CSB_V1_STAT_MIN; stat <= CSB_V1_STAT_MAX; ++stat)
+                    c->Statistics[CSB_V1_STAT_STR][stat] = (uint8_t)(
+                        c->Statistics[CSB_V1_STAT_STR][stat] + strength);
+            }
+            if (destination <= CSB_V1_SLOT_ACTION_HAND && icon == 4) {
+                uint8_t *mutable_record = csb_v1_runtime_mutable_thing_record(
+                    profile->dungeon_handle, thing, NULL, NULL);
+                if (mutable_record)
+                    csb_v1_runtime_write_u16(mutable_record + 2,
+                        csb_v1_runtime_read_u16(mutable_record + 2) | 0x8000u);
+            }
+            c->Slots[slots[i]] = THING_NONE;
+            c->Slots[destination] = thing;
+            c->Attributes |= 0x0200u; /* load */
+            if (destination == CSB_V1_SLOT_ACTION_HAND) c->Attributes |= 0x8000u;
+            if (cursed || mana || strength) c->Attributes |= 0x0900u;
+        }
+        return 1;
+    }
+    return 1;
+}
+
 static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record,
@@ -35580,7 +35653,10 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             record->mapIndex == timer->level &&
             record->mapX == timer->ubyte6 && record->mapY == timer->ubyte7 &&
             record->cell == timer->ubyte8 && record->effect == timer->ubyte9 &&
-            record->aux0 == timer->ubyte5 && timer->ubyte6 == 0u &&
+            record->aux0 == timer->ubyte5 &&
+            (timer->ubyte6 == 0u || (timer->ubyte6 <= CSB_V1_SLOT_COUNT &&
+             csb_v1_runtime_f0259_saved_slot_pc34(profile, timer->ubyte5,
+                 (int)timer->ubyte6 - 1, 0))) &&
             profile->party_state_valid &&
             profile->champion_count > 0 &&
             profile->champion_count <= CSB_V1_MAX_CHAMPIONS &&
@@ -35605,6 +35681,9 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
                 champion->CsbWinWord64 = (int16_t)champion->ActionDefense;
             }
             champion->ActionIndex = CSB_V1_ACTION_NONE;
+            if (timer->ubyte6 != 0u)
+                (void)csb_v1_runtime_f0259_saved_slot_pc34(profile, timer->ubyte5,
+                    (int)timer->ubyte6 - 1, 1);
         }
         /* Function 11 aliases the shared action-enable event. A malformed
          * restored TT_11 must not reach that generic path on a later pass. */

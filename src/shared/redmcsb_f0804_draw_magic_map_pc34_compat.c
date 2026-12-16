@@ -25,7 +25,8 @@ static int16_t f0804_normalize(int16_t value) {
 }
 
 static int16_t f0804_cell(int16_t thing) {
-    return (int16_t)(thing & 3);
+    /* DEFS.H M011_CELL: THING bits 14..15, independent of DB index. */
+    return (int16_t)(((uint16_t)thing >> 14) & 3u);
 }
 
 static int f0804_west_east(int16_t direction) {
