@@ -4464,6 +4464,45 @@ int main(void)
             view.presentationMode = savedMode;
         }
         {
+            /* F0367 resolves C159 and C211/C212 inside the C151
+             * status box. The gap below the name is not a leader command. */
+            const int leader = view.world.party.activeChampionIndex;
+            CHECK(!view.inventoryPanelActive && leader >= 0,
+                  "F31 status test starts without the selected inventory");
+            CHECK(M11_GameView_HandlePointerButton(
+                      &view, 4, 7, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                      M11_GAME_INPUT_IGNORED &&
+                      view.world.party.activeChampionIndex == leader,
+                  "F31 C151 gap does not select a leader");
+            CSB_V1_BootProfile *mutable_profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+            if (mutable_profile && mutable_profile->runtime.party_state_valid &&
+                leader >= 0 && leader < view.world.party.championCount) {
+                CSB_V1_Champion *champ =
+                    &mutable_profile->runtime.party_state.Champions[leader];
+                const uint16_t hand = mutable_profile->runtime.party_state.LeaderHandThing;
+                const uint16_t slot = champ->Slots[CSB_V1_SLOT_READY_HAND];
+                const int old_drag = view.v1InventoryDragActive;
+                const int old_drag_slot = view.v1InventoryDragSourceSlotBox;
+                if (hand == THING_NONE && slot != THING_NONE &&
+                    slot != THING_ENDOFLIST) {
+                    const int load = champ->Load;
+                    CHECK(M11_GameView_HandlePointerButton(
+                              &view, 69 * leader + 4, 10,
+                              DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+                              mutable_profile->runtime.party_state.LeaderHandThing == slot &&
+                              champ->Slots[CSB_V1_SLOT_READY_HAND] == THING_NONE &&
+                              view.v1InventoryDragActive &&
+                              view.v1InventoryDragSourceSlotBox == 2 * leader,
+                          "F31 C211 status hand transfers its native object");
+                    champ->Slots[CSB_V1_SLOT_READY_HAND] = slot;
+                    champ->Load = load;
+                    mutable_profile->runtime.party_state.LeaderHandThing = hand;
+                    view.v1InventoryDragActive = old_drag;
+                    view.v1InventoryDragSourceSlotBox = old_drag_slot;
+                }
+            }
+        }
+        {
             static const int modes[] = {M12_PRESENTATION_V1_ORIGINAL,
                 M12_PRESENTATION_V20_FILTERED, M12_PRESENTATION_V21_UPSCALED};
             const int savedMode = view.presentationMode;
@@ -5208,6 +5247,13 @@ int main(void)
                 const int japanese = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
                 const int music_before = M11_GameView_GetMusicEnabled(&view);
                 const int music_y = (japanese ? 31 : 33) + 3;
+                if (japanese) {
+                    (void)M11_GameView_HandlePointerButton(
+                        &view, 168, 43, DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    CHECK(M11_GameView_GetMusicEnabled(&view) == music_before,
+                          "F31J C568 excludes the first pixel below the native button");
+                    (void)M11_GameView_SetMusicEnabled(&view, music_before);
+                }
                 CHECK(M11_GameView_HandlePointerButton(
                           &view, 168, music_y, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                           M11_GAME_INPUT_REDRAW &&

@@ -49320,8 +49320,26 @@ static int m11_csb_fmtowns_top_row_pointer(
                 return 1;
             }
             if (x >= status_left[slot] && x <= status_left[slot] + 42) {
-                *out_result = m11_set_active_champion(state, slot)
-                    ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+                const int local_x = x - status_left[slot];
+                /* CLIKCHAM.C F0367 first selects the inventory owner as
+                 * leader on any status click. Otherwise G0455 resolves
+                 * C159..C162 (name) or C211..C218 (hand slots). F31 C696
+                 * places the 16x16 hands at (4,10) and (24,10). */
+                if (state->dm1InventoryChampionOrdinal == slot + 1 ||
+                    y <= 6) {
+                    *out_result = m11_set_active_champion(state, slot)
+                        ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+                } else if (y >= 10 && y <= 25 &&
+                           ((local_x >= 4 && local_x <= 19) ||
+                            (local_x >= 24 && local_x <= 39))) {
+                    const int hand_slot = 2 * slot + (local_x >= 24);
+                    if (m11_process_v1_status_hand_slot_box_click(
+                            state, hand_slot)) {
+                        state->v1InventoryDragActive = 1;
+                        state->v1InventoryDragSourceSlotBox = hand_slot;
+                        *out_result = M11_GAME_INPUT_REDRAW;
+                    }
+                }
                 return 1;
             }
         }
@@ -50318,6 +50336,19 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 state->v1InventoryDragActive = 1;
                 state->v1InventoryDragSourceSlotBox = source_slot + 8;
                 return M11_GAME_INPUT_REDRAW;
+            }
+            if (m11_csb_is_fmtowns_profile(
+                    (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+                const CSB_V1_BootProfile *profile =
+                    (const CSB_V1_BootProfile *)state->csbBootProfile;
+                int vx, vy;
+                csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+                /* C101 owns the remainder of C017 after G0449's native
+                 * controls and G0456's chest slots. It has no action on
+                 * blank pixels. Do not let the PC34 table reinterpret
+                 * those pixels as C140/C141/C145 or C070/C071. */
+                if (m11_point_in_rect(x, y, vx, vy, 224, 136))
+                    return M11_GAME_INPUT_IGNORED;
             }
         }
         CSB_V1_CommandInputGeometryResultPc34Compat csb_pointer;

@@ -1962,3 +1962,9 @@ the party map defer while frozen, except archenemies. Focused tick regressions
 cover these cases; direct reaction paths and full original-game parity remain
 separate work.
 
+The follow-up CSB regressions cover frozen C31 bump reactions, preserved
+monster aspect deadlines, F0319 death facing and caster selection, and the
+absence of a destination scent after stairs. F31 inventory dispatch now uses
+the native hand controls and ignores blank panel pixels. These checks cover
+the source paths and original-media handoffs exercised by the tests.
+

@@ -573,6 +573,56 @@ static void test_csb_f0320_damage_display_and_c12_priority(void)
           "F0254 hides the priority champion without clearing combat facing damage");
 }
 
+static void test_csb_f0319_reassigns_dead_caster(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 3;
+    profile.champion_count = 3;
+    profile.party_state.LeaderIndex = 0;
+    profile.leader_index = 0;
+    profile.party_state.MagicCasterIndex = 1;
+    profile.magic_caster_index = 1;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[1].CurrentHealth = 1;
+    profile.party_state.Champions[2].CurrentHealth = 100;
+    profile.champion_pending_damage[1] = 2u;
+    (void)csb_v1_runtime_tick_v1(&profile);
+    CHECK(profile.party_state.Champions[1].CurrentHealth == 0 &&
+          profile.party_state.MagicCasterIndex == 0 &&
+          profile.magic_caster_index == 0 && profile.leader_index == 0 &&
+          !profile.game_over,
+          "F0319 selects the first living caster when the caster dies");
+}
+
+static void test_csb_f0319_death_clears_entry_and_faces_party(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_Champion *dead;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 2;
+    profile.champion_count = 2;
+    profile.party_state.LeaderIndex = 0;
+    profile.leader_index = 0;
+    profile.party_dir = 1;
+    dead = &profile.party_state.Champions[0];
+    dead->CurrentHealth = 1;
+    dead->Direction = 3;
+    dead->SymbolStep = 2;
+    dead->Incantation[0] = 'a';
+    dead->Incantation[1] = 'b';
+    dead->MaximumDamageReceived = 7;
+    profile.party_state.Champions[1].CurrentHealth = 100;
+    profile.champion_pending_damage[0] = 2u;
+    (void)csb_v1_runtime_tick_v1(&profile);
+    CHECK(dead->CurrentHealth == 0 && dead->SymbolStep == 0 &&
+          dead->Incantation[0] == 0 && dead->Incantation[1] == 'b' &&
+          dead->Direction == 1 && dead->MaximumDamageReceived == 0,
+          "F0319 clears the symbol entry and faces the party on death");
+}
+
 static void test_csb_f0002_final_damage_stops_clock(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -3913,6 +3963,64 @@ static void test_c37_group_approach_creates_empty_destination_thing_list(void)
 
 /* ReDMCSB GROUP.C F0209:2006-2033: C31 is not an ordinary C37 update.  A
  * party bump deletes obsolete group work and immediately enters C6 attack. */
+/* F0366 invokes F0209 with a negative C31 creation request. */
+static void test_csb_bump_freeze_creation(void)
+{
+    int scenario;
+    for (scenario = 0; scenario < 3; ++scenario) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData dungeon;
+        CSB_V1_PartyState party;
+        struct Dm1V1InputCommandQueuePc34Compat queue;
+        CSB_V1_InputCommandRuntimeResult result;
+        uint8_t raw[144];
+        int next;
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        dungeon.square_first_thing_base = 66;
+        dungeon.square_first_thing_count = 1;
+        dungeon.thing_data_bases[4] = 70;
+        dungeon.thing_type_counts[4] = 1;
+        raw[real_format_square_offset(1, 1)] = (1u << 5) | 0x10u;
+        raw[real_format_square_offset(1, 2)] = 1u << 5;
+        test_put_le16(raw, 62, 0);
+        test_put_le16(raw, 66, (uint16_t)(4u << 10));
+        test_put_le16(raw, 70, 0xfffeu);
+        raw[74] = scenario == 2 ? 23u : 9u;
+        raw[75] = 0xffu;
+        test_put_le16(raw, 76, 40u);
+        csb_v1_runtime_init(&p, NULL);
+        csb_v1_character_init_default(&party);
+        party.ChampionCount = 1;
+        party.Champions[0].CurrentHealth = 100;
+        party.PartyDirection = CSB_V1_DIR_NORTH;
+        party.FreezeLifeTicks = scenario ? 2 : 0;
+        (void)csb_v1_runtime_set_party_state(&p, &party);
+        p.dungeon_handle = &dungeon;
+        p.current_level = 0;
+        p.party_x = 1;
+        p.party_y = 2;
+        p.party_dir = CSB_V1_DIR_NORTH;
+        DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+        CHECK(DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
+                  &queue, DM1_V1_COMMAND_MOVE_FORWARD, 0, 0) == 1 &&
+              csb_v1_runtime_process_input_queue(
+                  &p, &queue, 0, 0, 0, &result) == 1 &&
+              result.movement_blocked_by_group,
+              "F0366 detects the occupied destination");
+        next = find_queued_event_type(&p, DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT);
+        if (scenario == 1) {
+            CHECK(next < 0 && !result.movement_group_reaction_scheduled,
+                  "F0209 ignores a frozen non-archenemy's direct C31 request");
+        } else {
+            CHECK(next >= 0 && result.movement_group_reaction_scheduled &&
+                  DM1_MAP_TIME_TIME(p.timeline_queue.events[next].map_time) == 1u &&
+                  p.timeline_queue.events[next].priority ==
+                      (scenario == 2 ? 243u : 234u),
+                  "F0209 schedules C31 with source priority and archenemy immunity");
+        }
+    }
+}
+
 static void test_c31_party_bump_enters_attack_and_clears_stale_group_work(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -4410,14 +4518,22 @@ static void test_c37_wander_uses_shared_rng_absolute_direction(void)
     CHECK(test_get_le16(raw, 66) == 0xfffeu &&
               test_get_le16(raw, 68) == (uint16_t)(4u << 10),
           "C37 uses absolute F0029 east rather than C04-relative facing");
+    /* Mummy F0179: horizontal and vertical offsets and signs, aspect jitter. */
+    for (int i = 0; i < 5; ++i)
+        expected_random_state = expected_random_state *
+            UINT32_C(0xbb40e62d) + UINT32_C(11);
     CHECK(profile.csbwin_random_seed == expected_random_state,
           "C37 preserves shared G0349 order through wander and C37 scheduling");
-    c37_event_index = find_queued_event_type(
-        &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+    c37_event_index = find_queued_group_boundary(&profile);
     CHECK(c37_event_index >= 0 &&
-              DM1_MAP_TIME_TIME(profile.timeline_queue.events[c37_event_index].map_time) ==
-                  expected_c37_delay,
+              queued_group_behavior_deadline(
+                  &profile.timeline_queue.events[c37_event_index]) == expected_c37_delay,
           "C0 requeues C37 at M004_RANDOM(4) plus MovementTicks minus one");
+    CHECK(c37_event_index >= 0 &&
+              (profile.timeline_queue.events[c37_event_index].type ==
+                   DM1_EVENT_UPDATE_ASPECT_GROUP ||
+               profile.timeline_queue.events[c37_event_index].c_effect > 0u),
+          "C0 preserves the next aspect boundary in the F0208 event");
 }
 
 /* ReDMCSB GROUP.C F0209:2174-2184 delays a legal C0 wander step until half
@@ -4494,13 +4610,16 @@ static void test_c37_wander_respects_last_move_cadence(void)
           "C0 does not move before half MovementTicks have elapsed");
     CHECK(profile.active_group_state[0].last_move_time == 0u,
           "deferred C0 movement preserves LastMoveTime");
+    /* Mummy F0179: horizontal and vertical offsets and signs, aspect jitter. */
+    for (int i = 0; i < 5; ++i)
+        expected_random_state = expected_random_state *
+            UINT32_C(0xbb40e62d) + UINT32_C(11);
     CHECK(profile.csbwin_random_seed == expected_random_state,
           "deferred C0 movement preserves source RNG draw order");
-    c37_event_index = find_queued_event_type(
-        &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+    c37_event_index = find_queued_group_boundary(&profile);
     CHECK(c37_event_index >= 0 &&
-              DM1_MAP_TIME_TIME(profile.timeline_queue.events[c37_event_index].map_time) ==
-                  expected_delay,
+              queued_group_behavior_deadline(
+                  &profile.timeline_queue.events[c37_event_index]) == expected_delay,
           "deferred C0 movement schedules remaining cadence plus source jitter");
 }
 
@@ -4913,7 +5032,7 @@ static void test_c37_visible_diagonal_party_starts_pursuit(void)
     test_put_le16(raw, 60, 0u);
     test_put_le16(raw, 66, (uint16_t)(4u << 10));
     test_put_le16(raw, 84, 0xfffeu);
-    raw[88] = 11u; /* Side-attacking creature makes the diagonal F0200 case stable. */
+    raw[88] = 11u; /* Side-attacking creature makes diagonal sight stable. */
     raw[89] = 0xffu;
     test_put_le16(raw, 90, 40u);
     test_put_le16(raw, 98, (uint16_t)(0x0100u | (1u << 5))); /* C0, one creature, east. */
@@ -4922,6 +5041,8 @@ static void test_c37_visible_diagonal_party_starts_pursuit(void)
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
     profile.current_level = 0;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 256u;
     profile.party_x = 1;
     profile.party_y = 1; /* Visible diagonal party, within this creature's sight range. */
     profile.champion_count = 1;
@@ -4960,6 +5081,13 @@ static void test_c37_visible_diagonal_party_starts_pursuit(void)
               count_queued_event_type(
                   &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP) == 1,
           "visible diagonal party does not wander and queues C37 pursuit");
+    {
+        int event_index = find_queued_event_type(
+            &profile, DM1_EVENT_UPDATE_BEHAVIOR_GROUP);
+        CHECK(event_index >= 0 &&
+                  profile.timeline_queue.events[event_index].c_effect > 0u,
+              "C0 to C7 carries the source aspect deadline through F0208");
+    }
     profile.active_group_state[0].last_move_time = profile.game_time;
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "visible C7 pursuit dispatches at the next source behavior event");
@@ -4972,7 +5100,7 @@ static void test_c37_visible_diagonal_party_starts_pursuit(void)
             ? queued_group_behavior_deadline(
                   &profile.timeline_queue.events[c37_index]) - profile.game_time
             : 0u;
-        CHECK(c37_index >= 0 && c37_delay >= 24u && c37_delay <= 27u,
+        CHECK(c37_index >= 0 && c37_delay >= 23u && c37_delay <= 26u,
               "visible C7 schedules its remaining quarter interval plus jitter");
         CHECK(c37_index >= 0 &&
                   profile.timeline_queue.events[c37_index].type ==
@@ -12687,6 +12815,9 @@ static void test_input_current_stairs_turn_and_back_take_stairs(void)
     CHECK(profile.party_state.Champions[0].CurrentStamina == 99 &&
               profile.party_state.Champions[1].CurrentStamina == 100,
           "F0366 charges only living champions before taking stairs");
+    CHECK(profile.pc34_party_scents.count == 0u &&
+              profile.csbwin_last_party_move_time == 0u,
+          "F0364 stair removal does not add a destination scent");
 }
 
 static void test_input_floor_sensor_leave_before_enter(void)
@@ -15496,6 +15627,8 @@ int main(void)
     test_tick_v1_steps_exactly_once_and_honors_stop_states();
     test_csb_f0320_wound_dirty_flag();
     test_csb_f0320_damage_display_and_c12_priority();
+    test_csb_f0319_reassigns_dead_caster();
+    test_csb_f0319_death_clears_entry_and_faces_party();
     test_csb_f0002_final_damage_stops_clock();
     test_csb_party_scents_decay_on_source_tick_boundaries();
     test_csb_f0331_temporary_experience_cadence();
@@ -15541,6 +15674,7 @@ int main(void)
     test_timeline_square_events_mutate_real_format_map_bytes();
     test_timeline_corridor_text_and_generator_mutations();
     test_c37_group_approach_creates_empty_destination_thing_list();
+    test_csb_bump_freeze_creation();
     test_c31_party_bump_enters_attack_and_clears_stale_group_work();
     test_c29_danger_reaction_uses_absolute_escape_direction();
     test_c30_projectile_reaction_ignores_attacking_group();

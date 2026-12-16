@@ -338,7 +338,18 @@ static void test_csb_leader_selection_persists(void)
         view.world.party.champions[1].present = 1;
         view.world.party.champions[0].hp.current = 100;
         view.world.party.champions[1].hp.current = 100;
-        check(M11_GameView_HandlePointerButton(&view, 79, 10,
+        /* C159..C162 are the name rows (y=0..6). F31 C213 at
+         * (73..88,10..25) is the second champion's ready hand, and
+         * F0367 dispatches it to F0302 rather than F0368. */
+        if (variants[i] == CSB_V1_VARIANT_FMTOWNS_EN ||
+            variants[i] == CSB_V1_VARIANT_FMTOWNS_JA) {
+            (void)M11_GameView_HandlePointerButton(&view, 79, 10,
+                                                   M11_DM1_MOUSE_MASK_LEFT);
+            check(boot.runtime.leader_index == 0 &&
+                  boot.runtime.party_state.LeaderIndex == 0,
+                  "F31 C213 hand click does not select a leader");
+        }
+        check(M11_GameView_HandlePointerButton(&view, 79, 6,
                   M11_DM1_MOUSE_MASK_LEFT) == M11_GAME_INPUT_REDRAW,
               "CSB status-name click selects second leader");
         check(boot.runtime.leader_index == 1 &&

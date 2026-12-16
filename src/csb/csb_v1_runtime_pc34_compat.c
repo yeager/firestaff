@@ -4168,22 +4168,47 @@ static void csb_v1_runtime_schedule_party_bump_group_reaction(
     CSB_V1_InputCommandRuntimeResult *result)
 {
     struct DM1_Event_V1 event;
+    int thing, guard, movement_ticks;
+    const struct CreatureBehaviorProfile_Compat *creature = NULL;
 
-    if (!profile || !result || level < 0 || level > 255 ||
-        map_x < 0 || map_x > 255 || map_y < 0 || map_y > 255) {
-        return;
+    if (!profile || !result || !profile->dungeon_handle ||
+        level != profile->current_level || level < 0 || level > 255 ||
+        map_x < 0 || map_x > 255 || map_y < 0 || map_y > 255) return;
+
+    /* CLIKMENU.C F0366 calls F0209 with the negative C31 creation
+     * request. GROUP.C resolves the group and rejects that request while
+     * Freeze Life is active, except for an archenemy. */
+    thing = csb_v1_dungeon_get_first_thing(profile->dungeon_handle,
+                                           level, map_x, map_y);
+    for (guard = 0; guard < 128 && thing >= 0 &&
+         thing != 0xfffe && thing != 0xffff; ++guard) {
+        const uint8_t *data;
+        int type, size;
+        data = csb_v1_dungeon_get_thing_record(profile->dungeon_handle,
+            (uint16_t)thing, &type, NULL, &size);
+        if (!data || size < 2) return;
+        if (type == 4 && size >= 16) {
+            creature = CREATURE_GetProfile_Compat((int)data[4]);
+            movement_ticks = csb_v1_runtime_creature_movement_ticks(
+                profile, data[4]);
+            break;
+        }
+        thing = csb_v1_dungeon_f0159_get_next_thing_pc34(
+            profile->dungeon_handle, (uint16_t)thing);
     }
+    if (!creature || (profile->party_state_valid &&
+        profile->party_state.FreezeLifeTicks &&
+        !(creature->attributes & DM1_ATTR_ARCHENEMY))) return;
+
     memset(&event, 0, sizeof(event));
     event.map_time = DM1_MAP_TIME_MAKE(level, profile->game_time + 1u);
     event.type = DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT;
+    event.priority = (uint8_t)(255 - movement_ticks);
     event.b_mapX = (uint8_t)map_x;
     event.b_mapY = (uint8_t)map_y;
     if (dm1v1_event_add(&profile->timeline_queue, &event) >= 0) {
         result->movement_group_reaction_scheduled = 1;
     }
-    /* ReDMCSB: CLIKMENU.C F0366 lines 305-310 calls GROUP.C F0209 with
-     * CM1_EVENT_CREATE_REACTION_EVENT_31_PARTY_IS_ADJACENT. GROUP.C
-     * F0209 lines 1971-1979 materializes C31 with its fixed one-tick delay. */
 }
 
 static int csb_v1_runtime_sample_destination_square(
@@ -8416,9 +8441,13 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                         profile->party_x, profile->party_y);
                     /* GROUP.C T0209054 changes behavior and target only.
                      * Facing changes on subsequent movement or attack. */
-                    csb_v1_runtime_schedule_c37_group_event(
+                    /* GROUP.C T0209054 sets C37 at GameTime+1, then
+                     * T0209135/F0208 also preserves the aspect deadline. */
+                    csb_v1_runtime_schedule_c7_f0208_event(
                         profile, record->mapIndex, record->mapX, record->mapY,
-                        (int)thing_record[4], 1u);
+                        group_thing, thing_record, creature_count, 1u,
+                        (uint32_t)record->effect,
+                        record->effect > 0 ? 0 : -1, 0);
                     return;
                 }
                 int wander_dir = (int)(flags >> 14) & 0x03;
@@ -8532,13 +8561,16 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                             w_map, wander_x, wander_y, 1, 1);
                     }
                 }
-                csb_v1_runtime_schedule_c37_group_event(
-                    profile,
-                    record->mapIndex,
+                /* GROUP.C F0209 queues C37 through F0208, preserving the
+                 * earlier of the behavior and F0179 aspect deadlines. */
+                csb_v1_runtime_schedule_c7_f0208_event(
+                    profile, record->mapIndex,
                     wandered ? wander_x : record->mapX,
                     wandered ? wander_y : record->mapY,
-                    (int)thing_record[4],
-                    csb_v1_runtime_c7_c37_delay(profile, movement_ticks));
+                    group_thing, thing_record, creature_count,
+                    csb_v1_runtime_c7_c37_delay(profile, movement_ticks),
+                    (uint32_t)record->effect,
+                    record->effect > 0 ? 0 : -1, 0);
                 return;
             }
             if (behavior == 5) {
@@ -9855,6 +9887,11 @@ static void csb_v1_runtime_mark_champion_dead(
         profile, champion_index);
     (void)csb_v1_champion_kill(
         &profile->party_state.Champions[champion_index]);
+    /* F0319 clears the spell entry and faces the party after death. */
+    profile->party_state.Champions[champion_index].SymbolStep = 0u;
+    profile->party_state.Champions[champion_index].Incantation[0] = 0;
+    profile->party_state.Champions[champion_index].Direction =
+        (uint8_t)(profile->party_dir & 3);
     profile->party_state.Champions[champion_index].MaximumDamageReceived = 0u;
     profile->champion_display_damage[champion_index] = 0u;
     if (profile->party_state.Champions[champion_index].PoisonEventCount) {
@@ -9874,6 +9911,17 @@ static void csb_v1_runtime_mark_champion_dead(
             }
         }
         profile->party_state.Champions[champion_index].PoisonEventCount = 0u;
+    }
+    /* F0319 selects the first living champion when the caster dies,
+     * independently of the leader selector. No selector is redrawn
+     * after the final knockout. */
+    if (profile->party_state.MagicCasterIndex == champion_index ||
+        profile->magic_caster_index == champion_index) {
+        int next_caster = csb_v1_runtime_first_living_champion(
+            &profile->party_state);
+        if (next_caster >= 0) {
+            (void)csb_v1_runtime_set_magic_caster(profile, next_caster);
+        }
     }
     if (profile->party_state.LeaderIndex == champion_index ||
         profile->leader_index == champion_index) {
@@ -40186,10 +40234,13 @@ int csb_v1_runtime_process_input_queue(
         break;
     }
 
-    if (local_result.movement_step_applied ||
-        local_result.teleporter_transition_applied ||
-        local_result.stair_transition_applied ||
-        local_result.pit_fall_applied) {
+    /* CLIKMENU.C F0364/F0366 enter stairs through F0267 with
+     * destination X = -1. MOVESENS.C records scent only when
+     * destination X >= 0, so stairs do not append a scent. */
+    if (!local_result.stair_transition_applied &&
+        (local_result.movement_step_applied ||
+         local_result.teleporter_transition_applied ||
+         local_result.pit_fall_applied)) {
         csb_v1_runtime_record_party_scent(
             profile, local_result.old_party_x, local_result.old_party_y,
             profile->current_level, profile->party_x, profile->party_y);

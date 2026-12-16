@@ -1581,12 +1581,27 @@ static int verify_authentic_atari_hud_after_damage(CSB_V1_BootProfile *boot)
             }
         }
     }
-    filled_rows = ((unsigned int)mirror.party.party.champions[0].hp.current * 25u +
-                   mirror.party.party.champions[0].hp.maximum - 1u) /
-                  mirror.party.party.champions[0].hp.maximum;
-    if (filled_rows >= 25u || frame[2u * 320u + 46u] != 12u ||
-        frame[(2u + 25u - filled_rows) * 320u + 46u] != 7u) {
-        fprintf(stderr, "FAIL: authentic Atari F0287 health fill boundary is not the live partial value\n");
+    /* F0287 rounds the fixed point height up. A damaged champion can
+     * still fill all 25 rows (e.g. 289/300); partial HP need not leave
+     * a blank pixel row. */
+    {
+        const unsigned int scaled =
+            ((unsigned int)mirror.party.party.champions[0].hp.current *
+             1024u * 25u) / mirror.party.party.champions[0].hp.maximum;
+        filled_rows = (scaled >> 10) + ((scaled & 1023u) != 0u);
+    }
+    if (filled_rows > 25u ||
+        (filled_rows == 0u && frame[2u * 320u + 46u] != 12u) ||
+        (filled_rows > 0u &&
+         frame[(2u + 25u - filled_rows) * 320u + 46u] != 7u) ||
+        (filled_rows > 0u && filled_rows < 25u &&
+         frame[(1u + 25u - filled_rows) * 320u + 46u] != 12u)) {
+        fprintf(stderr, "FAIL: authentic Atari F0287 health fill boundary is not the live partial value (health=%u/%u rows=%u top=%u boundary=%u)\n",
+                (unsigned)mirror.party.party.champions[0].hp.current,
+                (unsigned)mirror.party.party.champions[0].hp.maximum, filled_rows,
+                (unsigned)frame[2u * 320u + 46u],
+                filled_rows <= 25u ?
+                    (unsigned)frame[(2u + 25u - filled_rows) * 320u + 46u] : 0u);
         goto done;
     }
     printf("PASS: original Atari M11 HUD redraws source F0287 health %u/%u (%u/25 rows) after C38 damage\n",
