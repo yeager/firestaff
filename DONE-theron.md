@@ -13005,3 +13005,11 @@ replays five cold JP flows, including nonzero VWR writes. The
 [compact stage text](docs/source-lock/theron-disassembly/theron-stage-compact-text-20261216.md)
 matches 160 ordered cold JP VWR commits and the resulting VRAM. Its caller
 still owns pointer resolution and initial cursor state.
+
+The [masked lookup flow](parity-evidence/theron_v1_bitmap_masked_flow_20261216.md)
+matches 80 ordered writes across five cold JP flows. The
+[initial draw](docs/THERON_V1_SCENE_INITIAL_DRAW.md) composes the initial
+bands and bounded intervening draw. The
+[stage text cursor](docs/source-lock/theron-disassembly/theron-stage-text-cursor-20261216.md)
+reads regional source tables and passes the resolved cursor to the
+compact renderer. Live text RAM remains caller-owned.

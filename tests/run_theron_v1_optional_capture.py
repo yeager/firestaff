@@ -4,10 +4,13 @@ import os
 import subprocess
 import sys
 
-if len(sys.argv) != 3:
+if len(sys.argv) not in (3, 4):
     raise SystemExit(2)
 path = os.environ.get(sys.argv[1])
 if not path:
     print("SKIP: private capture is unavailable")
     raise SystemExit(77)
-raise SystemExit(subprocess.run([sys.argv[2], path], check=False).returncode)
+command = [sys.argv[2], path]
+if len(sys.argv) == 4:
+    command.append(path + sys.argv[3])
+raise SystemExit(subprocess.run(command, check=False).returncode)

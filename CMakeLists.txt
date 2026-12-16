@@ -69962,3 +69962,64 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
     set_tests_properties(theron_v1_bitmap_lookup_flow_trace PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_initial_draw.c")
+    add_executable(test_theron_v1_scene_initial_draw tests/test_theron_v1_scene_initial_draw.c)
+    target_link_libraries(test_theron_v1_scene_initial_draw PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_initial_draw PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_initial_draw PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_initial_draw_media COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_media_binary.py"
+        "$<TARGET_FILE:test_theron_v1_scene_initial_draw>")
+    set_tests_properties(theron_v1_scene_initial_draw_media PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_stage_text_source.c")
+    add_executable(test_theron_v1_scene_stage_text_source tests/test_theron_v1_scene_stage_text_source.c)
+    target_link_libraries(test_theron_v1_scene_stage_text_source PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_stage_text_source PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_stage_text_source PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_stage_text_cursor_media COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_media_binary.py"
+        "$<TARGET_FILE:test_theron_v1_scene_stage_text_source>")
+    set_tests_properties(theron_v1_scene_stage_text_cursor_media PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_masked_flow.c")
+    add_executable(test_theron_v1_bitmap_masked_flow tests/test_theron_v1_bitmap_masked_flow.c)
+    target_link_libraries(test_theron_v1_bitmap_masked_flow PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_bitmap_masked_flow PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_bitmap_masked_flow PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_bitmap_masked_flow COMMAND test_theron_v1_bitmap_masked_flow)
+    add_test(NAME theron_v1_bitmap_masked_flow_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_masked_flow_source.py")
+    set_tests_properties(theron_v1_bitmap_masked_flow theron_v1_bitmap_masked_flow_source PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_masked_flow_trace.c")
+    add_executable(test_theron_v1_bitmap_masked_flow_trace tests/test_theron_v1_bitmap_masked_flow_trace.c)
+    target_link_libraries(test_theron_v1_bitmap_masked_flow_trace PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_bitmap_masked_flow_trace PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_bitmap_masked_flow_trace PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_bitmap_masked_flow_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_theron_v1_optional_capture.py"
+        FIRESTAFF_THERON_V1_BITMAP_MASKED_FLOW_TRACE
+        "$<TARGET_FILE:test_theron_v1_bitmap_masked_flow_trace>" ".vram")
+    set_tests_properties(theron_v1_bitmap_masked_flow_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
