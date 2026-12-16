@@ -6,6 +6,21 @@ requests. The source analyses cover the
 [map chain](docs/source-lock/theron-disassembly/theron-map-chain-step-20261216.md)
 and [audio calls](docs/source-lock/theron-disassembly/theron-syscard-audio-source-20261216.md).
 
+## 2026-12-16 — decode source bitmap upload words
+
+The direct and table-lookup upload helpers reproduce the source's
+16-word port order. The lookup table mapping and destination remain
+caller-owned. See the [upload analysis](docs/source-lock/theron-disassembly/theron-bitmap-upload-source-20261216.md).
+
+## 2026-12-16 — model HuC6270 VRAM DMA cycles
+
+The native helper models the source read/write phases, register
+advancement, completion and interrupt request. Scheduling and SAT DMA
+remain caller-owned. A separate observer and merged verifier cover
+recorded CPU and internal DMA writes. The JP frame 4300 snapshot matched
+all 20,112 touched words with both streams included. See the
+[DMA analysis](docs/source-lock/theron-disassembly/theron-vdc-dma-source-20261216.md).
+
 ## 2026-12-16 — share sprite scanline composition and verify VDC I/O
 
 The capture renderer now uses the native sprite scanline helper.

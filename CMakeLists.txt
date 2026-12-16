@@ -49566,6 +49566,11 @@ if(BUILD_TESTING AND THERON_SOURCES)
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_map_chain_step_source.py)
     set_tests_properties(theron_v1_map_chain_step_source PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "theron;disassembly;real_data")
+    add_test(NAME theron_v1_bitmap_upload_disassembly
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_upload_disassembly.py)
+    set_tests_properties(theron_v1_bitmap_upload_disassembly PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;disassembly;real_data")
     add_test(NAME theron_v1_cdda_sequence_disassembly
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_cdda_sequence_disassembly.py)
@@ -57757,6 +57762,34 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_cdda_sequence_source
         target_compile_options(test_theron_v1_cdda_sequence_source PRIVATE /UNDEBUG)
     endif()
     add_test(NAME theron_v1_cdda_sequence_source COMMAND test_theron_v1_cdda_sequence_source)
+endif()
+
+# Theron source bitmap upload projections.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_upload_source.c")
+    add_executable(test_theron_v1_bitmap_upload_source
+        tests/test_theron_v1_bitmap_upload_source.c
+        src/theron/theron_v1_bitmap_upload_source.c)
+    target_include_directories(test_theron_v1_bitmap_upload_source PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_bitmap_upload_source PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_bitmap_upload_source PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_bitmap_upload_source COMMAND test_theron_v1_bitmap_upload_source)
+endif()
+
+# HuC6270 VRAM-to-VRAM DMA cycles.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_vdc_dma.c")
+    add_executable(test_theron_v1_vdc_dma
+        tests/test_theron_v1_vdc_dma.c src/theron/theron_v1_vdc_dma.c
+        src/theron/theron_v1_vdc_write_transport.c)
+    target_include_directories(test_theron_v1_vdc_dma PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_vdc_dma PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_vdc_dma PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_vdc_dma COMMAND test_theron_v1_vdc_dma)
 endif()
 
 # Direct HuC6270 sprite scanline composition.
