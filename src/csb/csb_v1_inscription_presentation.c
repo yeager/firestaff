@@ -339,6 +339,21 @@ static int media720_f0635_bitmap_anchor(
     return 1;
 }
 
+int csb_v1_media720_f0292_identity_origin(
+    const uint8_t *layout, size_t size, int be, size_t text_length,
+    int *out_x, int *out_y)
+{
+    int x, y;
+    /* TEXT.C F0645 measures 6*n-1 by 5 for the Latin font. F0648
+     * resolves C553 and passes its bottom to the text printer. */
+    if (!out_x || !out_y || !text_length || text_length > 28u ||
+        !media720_f0635_bitmap_anchor(layout, size, be, 553,
+            (int)text_length * 6 - 1, 5, &x, &y)) return 0;
+    *out_x = x;
+    *out_y = y - 1;
+    return 1;
+}
+
 int csb_v1_media720_f0290_value_origin(
     const uint8_t *layout, size_t size, int be, int value_index,
     int *out_x, int *out_y)

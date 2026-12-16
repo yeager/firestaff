@@ -10015,6 +10015,32 @@ static void m11_draw_csb_fmtowns_inventory_values(
                 champ->mana.current, champ->mana.maximum,
                 values[i], sizeof(values[i]))) return;
     }
+    {
+        char name[CHAMPION_NAME_LENGTH + 1];
+        char title[CHAMPION_TITLE_LENGTH + 1];
+        char identity[30];
+        int identity_x, identity_y;
+        unsigned char color = (unsigned char)CSB_ChampionPanel_NameColor(
+            owner, party->world.party.activeChampionIndex);
+        m11_format_champion_name(champ->name, name, sizeof(name));
+        m11_format_champion_title(champ->title, title, sizeof(title));
+        /* CHAMDRAW.C F0292 concatenates a separating space except
+         * before punctuation. F0648 places the result in native C553. */
+        snprintf(identity, sizeof(identity), "%s%s%s", name,
+            title[0] == ',' || title[0] == ';' || title[0] == '-' ? "" : " ",
+            title);
+        if (!title[0]) snprintf(identity, sizeof(identity), "%s", name);
+        if (csb_v1_media720_f0292_identity_origin(
+                profile->fmtowns_layout696_bytes,
+                profile->fmtowns_layout696_size, 0, strlen(identity),
+                &identity_x, &identity_y)) {
+            for (int c = 0; identity[c]; ++c)
+                (void)M11_Font_DrawChar(&state->originalFont, framebuffer,
+                    framebufferWidth, framebufferHeight,
+                    viewport_x + identity_x + c * 6, viewport_y + identity_y,
+                    (unsigned char)identity[c], color, 12, 1);
+        }
+    }
     if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
         static const char *const labels[3] = { "HEALTH", "STAMINA", "MANA" };
         int label_x[3], label_y[3];

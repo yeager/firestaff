@@ -716,6 +716,57 @@ static int f31_check_champion_name_colors(const M11_GameViewState *view,
     return checked > 0;
 }
 
+/* F0292/F0648 renders the selected champion's name and title in C553. */
+static int f31_check_inventory_identity(M11_GameViewState *view)
+{
+    const CSB_V1_BootProfile *profile;
+    const CSB_V1_Champion *champ;
+    uint8_t expected[320 * 200], actual[320 * 200];
+    char name[9], title[21], identity[30];
+    size_t n, t;
+    int owner, x, y, vx, vy;
+    unsigned char color;
+
+    if (!view || !view->inventoryPanelActive || !view->csbBootProfile ||
+        !view->originalFontAvailable) return 0;
+    profile = (const CSB_V1_BootProfile *)view->csbBootProfile;
+    owner = view->dm1InventoryChampionOrdinal - 1;
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
+        owner >= CSB_V1_MAX_CHAMPIONS) return 0;
+    champ = &profile->runtime.party_state.Champions[owner];
+    if (!champ->CurrentHealth) return 0;
+    memcpy(name, champ->Name, 8u);
+    memcpy(title, champ->Title, 20u);
+    name[8] = title[20] = '\0';
+    n = strlen(name);
+    t = strlen(title);
+    while (n && name[n - 1] == ' ') name[--n] = '\0';
+    while (t && title[t - 1] == ' ') title[--t] = '\0';
+    if (!n) return 0;
+    snprintf(identity, sizeof(identity), "%s%s%s", name,
+        t && title[0] != ',' && title[0] != ';' && title[0] != '-' ? " " : "",
+        title);
+    if (!csb_v1_media720_f0292_identity_origin(profile->fmtowns_layout696_bytes,
+            profile->fmtowns_layout696_size, 0, strlen(identity), &x, &y))
+        return 0;
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    x += vx;
+    y += vy;
+    if (x < vx || y < vy || x + (int)strlen(identity) * 6 > vx + 224 ||
+        y + 6 > vy + 136) return 0;
+    color = owner == profile->runtime.party_state.LeaderIndex ? 9u : 13u;
+    memset(expected, 12, sizeof(expected));
+    memset(actual, 0, sizeof(actual));
+    for (size_t i = 0; identity[i]; ++i)
+        (void)M11_Font_DrawChar(&view->originalFont, expected, 320, 200,
+            x + (int)i * 6, y, (unsigned char)identity[i], color, 12, 1);
+    M11_GameView_Draw(view, actual, 320, 200);
+    for (int row = y; row < y + 6; ++row)
+        if (memcmp(expected + row * 320 + x, actual + row * 320 + x,
+                   strlen(identity) * 6u) != 0) return 0;
+    return 1;
+}
+
 static size_t f31_nonblack_champion_row_pixels(const uint8_t *framebuffer)
 {
     static const int status_left[] = {0, 69, 138, 207};
@@ -3977,8 +4028,11 @@ int main(void)
               "F31 C012 status rectangle remains a selection-only source route");
         CHECK(M11_GameView_HandlePointerButton(
                   &view, 50, 10, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
-                  M11_GAME_INPUT_REDRAW && view.inventoryPanelActive &&
-                  M11_GameView_HandlePointerButton(
+                  M11_GAME_INPUT_REDRAW && view.inventoryPanelActive,
+              "F31 C187 opens inventory for native identity rendering");
+        CHECK(f31_check_inventory_identity(&view),
+              "F31 F0292 C553 presents the selected name and title in source colors");
+        CHECK(M11_GameView_HandlePointerButton(
                       &view, 50, 10, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                   M11_GAME_INPUT_REDRAW && !view.inventoryPanelActive,
               "F31 C187 bar opens and closes inventory through C007");

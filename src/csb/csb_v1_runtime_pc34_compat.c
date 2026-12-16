@@ -3422,6 +3422,7 @@ static void csb_v1_runtime_apply_pending_champion_damage(
         }
         champion->CurrentHealth = (int16_t)(champion->CurrentHealth - damage);
         champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+        if (wounds) champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_WOUNDS;
         /* F0320 refreshes an existing C12 and fixes its heap placement
          * after each new damage application. */
         {

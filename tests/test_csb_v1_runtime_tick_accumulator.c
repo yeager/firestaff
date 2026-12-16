@@ -521,6 +521,29 @@ static void test_tick_v1_steps_exactly_once_and_honors_stop_states(void)
           "game_over runtime_tick does not accumulate wall time");
 }
 
+static void test_csb_f0320_wound_dirty_flag(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_state.Champions[0].CurrentHealth = 20;
+    profile.champion_pending_damage[0] = 3u;
+    profile.champion_pending_wounds[0] = 4u;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          profile.party_state.Champions[0].CurrentHealth == 17 &&
+          (profile.party_state.Champions[0].Wounds & 4u) &&
+          (profile.party_state.Champions[0].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_WOUNDS),
+          "F0320 marks surviving wounded champion for redraw");
+    profile.party_state.Champions[0].Attributes = 0u;
+    profile.champion_pending_wounds[0] = 8u;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          (profile.party_state.Champions[0].Wounds & 8u) &&
+          !(profile.party_state.Champions[0].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_WOUNDS) &&
+          profile.champion_pending_wounds[0] == 0u,
+          "F0320 consumes wound-only pending state without marking redraw");
+}
+
 static void test_csb_f0002_final_damage_stops_clock(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -11138,6 +11161,7 @@ int main(void)
     test_subquantum_frame_slices_fire_one_tick();
     test_multi_quantum_tick_and_due_probe();
     test_tick_v1_steps_exactly_once_and_honors_stop_states();
+    test_csb_f0320_wound_dirty_flag();
     test_csb_f0002_final_damage_stops_clock();
     test_csb_party_scents_decay_on_source_tick_boundaries();
     test_timeline_events_fire_before_game_time_increment();
