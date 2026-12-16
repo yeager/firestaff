@@ -7301,12 +7301,17 @@ int dm2_v1_dungeon_magic_map_class34_summary(
         static const int8_t dx[4] = { 0, 1, 0, -1 };
         static const int8_t dy[4] = { -1, 0, 1, 0 };
         unsigned adjacent_direction = ((unsigned)direction + 1u) & 3u;
-        int adjacent_raw = dm2_v1_dungeon_get_tile_raw(
-            d, level, x + dx[adjacent_direction],
-            y + dy[adjacent_direction]);
-        int adjacent_first = dm2_v1_dungeon_get_first_thing(
-            d, level, x + dx[adjacent_direction],
-            y + dy[adjacent_direction]);
+        int ax = x + dx[adjacent_direction];
+        int ay = y + dy[adjacent_direction];
+        int adjacent_raw = 0;
+        int adjacent_first = -1;
+        /* SKW_GET_TILE_RECORD_LINK (dm2byc.cpp:914-935) returns the end
+         * marker outside the map. A border door has no adjacent query. */
+        if (ax >= 0 && ax < d->level_widths[level] &&
+            ay >= 0 && ay < d->level_heights[level]) {
+            adjacent_raw = dm2_v1_dungeon_get_tile_raw(d, level, ax, ay);
+            adjacent_first = dm2_v1_dungeon_get_first_thing(d, level, ax, ay);
+        }
         if (adjacent_raw < 0 || adjacent_raw > 0xff || adjacent_first < -1 ||
             adjacent_first == (int)DM2_THING_NULL_MARKER ||
             (d->square_bytes == 1 && (adjacent_raw & 0x10) != 0 &&

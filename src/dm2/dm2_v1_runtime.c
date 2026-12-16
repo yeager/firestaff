@@ -945,10 +945,10 @@ static int dm2_runtime_magic_map_class2_empty_summary(
 /* The save-owned tile byte and c_map root are authoritative after GAME_LOAD.
  * Reuse the already source-bounded empty-chain summary only when the mounted
  * tile byte also matches and both owners prove an empty root. This permits
- * immutable map/GDAT inputs to supply their existing summary fields without
- * borrowing a different saved DB chain. Record-bearing classes remain closed.
+ * immutable map/GDAT inputs only when the saved tile and empty root agree.
+ * Stairs, doors and class 7 use the saved root directly.
  * Source: SKULLWIN/c_gui_vp.cpp::DM2_SUMMARIZE_STONE_ROOM:2557-2856. */
-static int dm2_runtime_saved_magic_map_empty_summary(
+static int dm2_runtime_saved_magic_map_summary(
     const DM2_V1_DungeonData *dungeon,
     const DM2_V1_AssetLoader *loader,
     const DM2_V1_SksaveMapOwner *saved_owner,
@@ -965,8 +965,65 @@ static int dm2_runtime_saved_magic_map_empty_summary(
     memset(out, 0, sizeof(*out));
     if (!dungeon || !saved_owner || !saved_owner->valid ||
         !dm2_v1_sksave_map_owner_tile_record_link(
-            saved_owner, map, x, y, &saved_root) ||
-        saved_root != DM2_THING_END_MARKER) return 0;
+            saved_owner, map, x, y, &saved_root)) return 0;
+
+    /* SKW_SUMMARIZE_STONE_ROOM returns immediately for class 7,
+     * preserving the tile's original record root. */
+    if (tile_class == 7u && saved_root != 0xffffu) {
+        out->level = map; out->x = x; out->y = y; out->direction = direction;
+        out->tile_type = 7;
+        out->words[0] = 7u;
+        out->words[1] = saved_tile;
+        out->words[2] = saved_root;
+        out->words[3] = out->words[4] = out->words[5] = out->words[6] = 0xffu;
+        out->valid = 1;
+        return 1;
+    }
+
+    /* SKW_SUMMARIZE_STONE_ROOM (dm2byf.cpp:5635-5700, 5770-5782).
+     * Filter the saved chain before publishing the object root. A door
+     * facing across the view also queries the adjacent record chain. */
+    if (direction >= 0 && direction < 4 && (tile_class == 3u || tile_class == 4u)) {
+        uint16_t link = saved_root;
+        unsigned count = 0;
+        int cross_door = tile_class == 4u &&
+            (((unsigned)saved_tile >> 3) & 1u) != ((unsigned)direction & 1u);
+        if (cross_door) {
+            static const int dx[4] = {0, 1, 0, -1};
+            static const int dy[4] = {-1, 0, 1, 0};
+            unsigned side = ((unsigned)direction + 1u) & 3u;
+            int nx = x + dx[side], ny = y + dy[side];
+            uint16_t neighbor = DM2_THING_END_MARKER;
+            if (nx >= 0 && nx < dungeon->level_widths[map] &&
+                ny >= 0 && ny < dungeon->level_heights[map] &&
+                !dm2_v1_sksave_map_owner_tile_record_link(saved_owner, map, nx, ny,
+                                                          &neighbor)) return 0;
+            /* DB0..DB3 can change ornament words in SKW_0cee_1a46. */
+            if (neighbor == 0xffffu || (neighbor != DM2_THING_END_MARKER &&
+                ((neighbor >> 10) & 15u) <= 3u)) return 0;
+        }
+        while (link != DM2_THING_END_MARKER && ((link >> 10) & 15u) <= 3u) {
+            int16_t next;
+            if (link == 0xffffu || count++ >= 256u ||
+                !dm2_v1_record_pool_next_link(&g_dm2_runtime.record_pools,
+                                               (int16_t)link, &next) ||
+                (uint16_t)next == link) return 0;
+            link = (uint16_t)next;
+        }
+        if (link == 0xffffu) return 0;
+        out->level = map; out->x = x; out->y = y; out->direction = direction;
+        out->tile_type = (uint8_t)tile_class;
+        out->words[0] = tile_class == 4u ? (uint16_t)(0x10u + cross_door) : (uint16_t)(0x12u +
+            ((((unsigned)saved_tile >> 3) & 1u) != ((unsigned)direction & 1u)));
+        out->words[1] = saved_tile;
+        out->words[2] = link;
+        out->words[3] = saved_tile & (tile_class == 4u ? 7u : 4u);
+        out->words[4] = tile_class == 4u ? saved_root : 0xffu;
+        out->words[5] = out->words[6] = 0xffu;
+        out->valid = 1;
+        return 1;
+    }
+    if (saved_root != DM2_THING_END_MARKER) return 0;
 
     /* A saved c_map tile can differ from the mounted source map. The current
      * helpers read the immutable map byte and record root, so only call them
@@ -1080,11 +1137,164 @@ static int dm2_runtime_magic_map_floor_root_summary(
     return 1;
 }
 
+static const DM2_V1_GameLoadRuntimeSessionCandidate *dm2_runtime_map_candidate(
+    const DM2_V1_RuntimeState *rt)
+{
+    if (!rt->boot->source_game_load_session_ready) return NULL;
+    if (rt->boot->game_load_runtime_session_candidate)
+        return rt->boot->game_load_runtime_session_candidate;
+    return rt->game_load_candidate;
+}
+
+/* SKULLWIN/c_savegame.cpp::DM2_READ_DUNGEON_STRUCTURE loads the saved
+ * descriptors and map-data span before LOAD_LOCALLEVEL_GRAPHICS_TABLE. */
+static int dm2_saved_map_decoration_candidates(const DM2_V1_SksaveMapOwner *owner,
+    int map, DM2_V1_SkprojectMapDecorationCandidateReceipt *out, uint16_t *seed)
+{
+    const DM2_V1_OriginalRawDungeonReceipt *d;
+    const uint8_t *raw;
+    size_t desc, start, end, limit;
+    uint16_t w10, w12;
+    if (!owner || !(d = owner->dungeon) || !d->valid || !(raw = owner->raw_body) ||
+        map < 0 || map >= d->map_count || owner->raw_body_size < 44u ||
+        d->map_data_offset > owner->raw_body_size ||
+        d->map_data_byte_count > owner->raw_body_size - d->map_data_offset) return 0;
+    desc = 44u + (size_t)map * 16u;
+    if (desc + 16u > owner->raw_body_size) return 0;
+    if (d->words_big_endian) {
+        *seed = (uint16_t)((raw[0] << 8) | raw[1]);
+        w10 = (uint16_t)((raw[desc + 10] << 8) | raw[desc + 11]);
+        w12 = (uint16_t)((raw[desc + 12] << 8) | raw[desc + 13]);
+    } else {
+        *seed = (uint16_t)(raw[0] | (raw[1] << 8));
+        w10 = (uint16_t)(raw[desc + 10] | (raw[desc + 11] << 8));
+        w12 = (uint16_t)(raw[desc + 12] | (raw[desc + 13] << 8));
+    }
+    start = (size_t)d->map_data_relative_offsets[map] +
+        (size_t)d->map_widths[map] * d->map_heights[map] + ((w12 >> 4) & 15u);
+    end = start + (w10 & 15u) + ((w10 >> 8) & 15u) + (w12 & 15u);
+    limit = d->map_data_byte_count;
+    for (int i = 0; i < d->map_count; ++i) {
+        size_t next = d->map_data_relative_offsets[i];
+        if (i != map && next == d->map_data_relative_offsets[map]) return 0;
+        if (next > d->map_data_relative_offsets[map] && next < limit) limit = next;
+    }
+    if (end > limit) return 0;
+    memset(out, 0, sizeof(*out));
+    out->wall_graphic_count = (uint8_t)(w10 & 15u);
+    out->wall_random_decoration_count = (uint8_t)((w10 >> 4) & 15u);
+    if (out->wall_random_decoration_count > out->wall_graphic_count) return 0;
+    memcpy(out->candidates, raw + d->map_data_offset + start, out->wall_graphic_count);
+    out->valid = 1;
+    return 1;
+}
+
+/* SKW_0cee_185a (dm2byh.cpp:1509) decorates the synthetic passage
+ * border and suppresses ornate alcoves outside the map. */
+static int dm2_runtime_map_border_wall_summary(DM2_V1_RuntimeState *rt,
+    const DM2_V1_SksaveMapOwner *owner, int map, int x, int y, int direction, uint8_t tile,
+    DM2_V1_MagicMapTileSummaryReceipt *out)
+{
+    const DM2_V1_DungeonData *dungeon = rt->boot->dungeon_data;
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(rt->boot);
+    DM2_V1_SkprojectMapDecorationCandidateReceipt candidates;
+    DM2_V1_SkprojectMap0CEEWallDecorationState state;
+    DM2_V1_SkprojectMap0CEEWallDecorationReceipt receipt;
+    uint8_t alcoves[256] = {0};
+    uint16_t seed = dungeon->random_decoration_seed;
+    static const uint8_t gate_bits[4] = {8, 4, 2, 1};
+    if (!loader || direction < 0 || direction > 3 || (tile >> 5) != 0 ||
+        !(owner ? dm2_saved_map_decoration_candidates(owner, map, &candidates, &seed) :
+          dm2_v1_dungeon_skproject_map_decoration_candidates(dungeon, map, &candidates)) ||
+        !candidates.valid || candidates.wall_random_decoration_count > candidates.wall_graphic_count)
+        return 0;
+    for (unsigned i = 0; i < candidates.wall_graphic_count; ++i) {
+        uint8_t ornament = candidates.candidates[i];
+        uint16_t value = 0;
+        if (ornament != 0xffu && dm2_v1_query_gdat_entry_data_index(
+                loader, 9, ornament, 11, 10, &value) && value) alcoves[ornament] = 1;
+    }
+    memset(&state, 0, sizeof(state));
+    state.map_width = (int16_t)dungeon->level_widths[map];
+    state.map_height = (int16_t)dungeon->level_heights[map];
+    state.current_map_index = (int16_t)map;
+    state.x = (int16_t)x; state.y = (int16_t)y;
+    state.dungeon_seed = seed;
+    state.wall_random_decoration_count = candidates.wall_random_decoration_count;
+    state.candidate_table = candidates.candidates;
+    state.candidate_table_count = candidates.wall_graphic_count;
+    state.ornate_alcove_flags = alcoves;
+    state.rotation = (uint16_t)direction;
+    for (int i = 0; i < 4; ++i)
+        state.gates[i] = (tile & gate_bits[(i + direction) & 3]) != 0;
+    memset(out, 0, sizeof(*out));
+    if (!dm2_v1_skproject_map_0cee_wall_decoration_chain(
+            &state, &out->words[3], &receipt) || !receipt.valid) return 0;
+    out->level = map; out->x = x; out->y = y; out->direction = direction;
+    out->words[1] = tile;
+    out->words[2] = DM2_THING_END_MARKER;
+    out->valid = 1;
+    return 1;
+}
+
+/* SKWIN/SkWinCore.cpp:2846 IS_TILE_PASSAGE, using the saved map and
+ * live teleporter records rather than the mounted dungeon. */
+static int dm2_saved_map_passage(DM2_V1_RuntimeState *rt,
+    const DM2_V1_SksaveMapOwner *owner, int map, int x, int y)
+{
+    const DM2_V1_DungeonData *dungeon = rt->boot->dungeon_data;
+    size_t offset;
+    uint16_t root;
+    const uint8_t *record;
+    int tile;
+    if (!owner || !owner->map_tiles || map < 0 || map >= dungeon->level_count ||
+        x < 0 || x >= dungeon->level_widths[map] ||
+        y < 0 || y >= dungeon->level_heights[map]) return 0;
+    offset = (size_t)owner->map_tile_offsets[map] +
+        (size_t)x * (size_t)dungeon->level_heights[map] + (size_t)y;
+    if (offset >= owner->map_tiles_size) return 0;
+    tile = owner->map_tiles[offset] >> 5;
+    if (tile == 0 || tile == 7) return 0;
+    if (tile != 5) return 1;
+    if (!dm2_v1_sksave_map_owner_tile_record_link(owner, map, x, y, &root) ||
+        dm2_v1_record_handle_pool((int16_t)root) != 1 ||
+        !(record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)root)))
+        return 0;
+    return (dm2_runtime_record_rd16(rt, record + 4) & 1u) == 0;
+}
+
+/* SKWIN/SkWinCore.cpp:2887-2974 GET_TILE_VALUE synthesizes the border
+ * from the nearest passable tiles. Record links outside the map are empty. */
+static int dm2_saved_map_border_value(DM2_V1_RuntimeState *rt,
+    const DM2_V1_SksaveMapOwner *owner, int map, int x, int y)
+{
+    const DM2_V1_DungeonData *dungeon = rt->boot->dungeon_data;
+    int w = dungeon->level_widths[map], h = dungeon->level_heights[map];
+    int xi = x >= 0 && x < w, yi = y >= 0 && y < h;
+    int ex, ey;
+    if (x < -1 || x > w || y < -1 || y > h || (xi && yi)) return 0xe0;
+    if (!xi && !yi) {
+        ex = x == -1 ? 0 : w - 1;
+        ey = y == -1 ? 0 : h - 1;
+        return dm2_saved_map_passage(rt, owner, map, ex, ey) ? 0 : 0xe0;
+    }
+    if (!yi) {
+        ey = y == -1 ? 0 : h - 1;
+        if (dm2_saved_map_passage(rt, owner, map, x, ey)) return y == -1 ? 2 : 8;
+        if ((x > 0 && dm2_saved_map_passage(rt, owner, map, x - 1, ey)) ||
+            (x + 1 < w && dm2_saved_map_passage(rt, owner, map, x + 1, ey))) return 0;
+    } else {
+        ex = x == -1 ? 0 : w - 1;
+        if (dm2_saved_map_passage(rt, owner, map, ex, y)) return x == -1 ? 4 : 1;
+        if ((y > 0 && dm2_saved_map_passage(rt, owner, map, ex, y - 1)) ||
+            (y + 1 < h && dm2_saved_map_passage(rt, owner, map, ex, y + 1))) return 0;
+    }
+    return 0xe0;
+}
+
 /* SKULLWIN/c_gui_draw.cpp::DM2_guidraw_29ee_1946 and
- * SKWINDOS/dm2byf.cpp::SKW_29ee_1946. This pass resolves the source map and
- * tile byte for each visible cell, including same-level overlaps and active
- * teleporter rejection. DRAW_MAP_CHIP still owns the separate summary/GDAT
- * composition, so this receipt deliberately makes no pixel-draw claim. */
+ * SKWINDOS/dm2byf.cpp::SKW_29ee_1946. Resolve the source map and tile
+ * byte for each visible cell, including overlaps and teleporter rejection. */
 int dm2_v1_runtime_collect_magic_map_grid(
     int16_t party_x, int16_t party_y, int16_t party_map, int16_t heading,
     int16_t pixel_offset_x, int16_t pixel_offset_y,
@@ -1123,9 +1333,8 @@ int dm2_v1_runtime_collect_magic_map_grid(
      * SKULLWIN/c_savegame.cpp::DM2_savegame_2066_2498 (lines 129-220), then
      * DRAW_MAP_CHIP consumes it for class-1/raw-bit-0x08 cells and the
      * class-7 LOCATE_OTHER_LEVEL fallback in SKULLWIN/c_gui_draw.cpp
-     * (lines 2532-2562 and 3753-3766). Empty-chain summaries are admitted
-     * below only when saved and mounted tile bytes match and the candidate's
-     * own root is OBJECT_END_MARKER. */
+     * (lines 2532-2562 and 3753-3766). Saved summaries use live roots where
+     * supported. Other branches require matching mounted tiles and empty roots. */
     if (rt->boot->source_game_load_session_ready &&
         rt->boot->game_load_runtime_session_candidate) {
         saved_candidate = (DM2_V1_GameLoadRuntimeSessionCandidate *)
@@ -1154,6 +1363,12 @@ int dm2_v1_runtime_collect_magic_map_grid(
             saved_map_owner->dungeon->map_count != dungeon->level_count ||
             saved_map_owner->dungeon->map_level_numbers[party_map] !=
                 dungeon->map_level_number[party_map]) return 0;
+        /* Border geometry and map descriptors below use the mounted sizes. */
+        for (int map = 0; map < dungeon->level_count; ++map) {
+            if (saved_map_owner->dungeon->map_widths[map] != dungeon->level_widths[map] ||
+                saved_map_owner->dungeon->map_heights[map] != dungeon->level_heights[map])
+                return 0;
+        }
     }
     memset(&map_selectors, 0, sizeof(map_selectors));
     if (party_map >= dungeon->level_count ||
@@ -1204,11 +1419,14 @@ int dm2_v1_runtime_collect_magic_map_grid(
                 const int width = saved_map_owner->dungeon->map_widths[selected_map];
                 const int height = saved_map_owner->dungeon->map_heights[selected_map];
                 if (x >= 0 && x < width && y >= 0 && y < height) {
-                    tile_value = saved_map_owner->map_tiles[
-                        (size_t)saved_map_owner->map_tile_offsets[selected_map] +
-                        (size_t)x * (size_t)height + (size_t)y];
+                    size_t offset = (size_t)saved_map_owner->map_tile_offsets[selected_map] +
+                        (size_t)x * (size_t)height + (size_t)y;
+                    tile_value = saved_map_owner->map_tiles &&
+                        offset < saved_map_owner->map_tiles_size
+                        ? saved_map_owner->map_tiles[offset] : -1;
                 } else {
-                    tile_value = -1;
+                    tile_value = dm2_saved_map_border_value(rt, saved_map_owner,
+                                                           selected_map, x, y);
                 }
             } else {
                 tile_value = dm2_v1_dungeon_c_map_get_tile_value(
@@ -1226,6 +1444,29 @@ int dm2_v1_runtime_collect_magic_map_grid(
             }
             cell->tile_value = (uint8_t)tile_value;
             cell->tile_type = (uint8_t)((tile_value >> 5) & 0x07);
+            /* SKW_GET_TILE_VALUE synthesizes a solid 0xe0 border outside
+             * the map; SKW_GET_TILE_RECORD_LINK returns the end marker.
+             * There is no mounted tile for the class-7 summary helper. */
+            if (tile_value == 0xe0 &&
+                (x < 0 || x >= dungeon->level_widths[selected_map] ||
+                 y < 0 || y >= dungeon->level_heights[selected_map])) {
+                cell->tile_summary_words[0] = 7u;
+                cell->tile_summary_words[1] = 0xe0u;
+                cell->tile_summary_words[2] = DM2_THING_END_MARKER;
+                for (int word = 3; word <= 6; ++word)
+                    cell->tile_summary_words[word] = 0xffu;
+                cell->tile_summary_valid = 1u;
+            }
+            if (selected_map == party_map && cell->tile_type == 0u &&
+                (x < 0 || x >= dungeon->level_widths[selected_map] ||
+                 y < 0 || y >= dungeon->level_heights[selected_map])) {
+                DM2_V1_MagicMapTileSummaryReceipt summary;
+                if (dm2_runtime_map_border_wall_summary(rt, saved_map_owner, selected_map, x, y,
+                        heading, cell->tile_value, &summary)) {
+                    memcpy(cell->tile_summary_words, summary.words, sizeof(summary.words));
+                    cell->tile_summary_valid = 1u;
+                }
+            }
             if (cell->tile_type == 5u) {
                 DM2_V1_MagicMapTileSummaryReceipt summary;
                 if (dm2_runtime_magic_map_teleporter_summary(rt, selected_map,
@@ -1292,7 +1533,7 @@ int dm2_v1_runtime_collect_magic_map_grid(
                     dm2_v1_boot_asset_loader(rt->boot);
                 int summary_ok = 0;
                 if (cell->tile_type != 0u || selected_map == party_map) {
-                    summary_ok = dm2_runtime_saved_magic_map_empty_summary(
+                    summary_ok = dm2_runtime_saved_magic_map_summary(
                         dungeon, loader, saved_map_owner, selected_map,
                         x, y, heading, (uint32_t)rt->tick_count,
                         cell->tile_value, &summary) && summary.valid;
@@ -17837,10 +18078,9 @@ static const uint8_t *dm2_map_teleporter_record(DM2_V1_RuntimeState *rt,
     const uint8_t *first;
     if (!dungeon || map < 0 || map >= dungeon->level_count || x < 0 || y < 0 ||
         x >= dungeon->level_widths[map] || y >= dungeon->level_heights[map]) return NULL;
-    if (rt->boot->source_game_load_session_ready &&
-        rt->boot->game_load_runtime_session_candidate) {
+    if (dm2_runtime_map_candidate(rt)) {
         const DM2_V1_GameLoadRuntimeSessionCandidate *candidate =
-            rt->boot->game_load_runtime_session_candidate;
+            dm2_runtime_map_candidate(rt);
         if (!candidate->valid || !candidate->candidate_hash ||
             !candidate->source_transaction_hash || !candidate->sksave_map_owner_valid ||
             !candidate->sksave_map_owner.valid) return NULL;
@@ -18044,18 +18284,65 @@ static bool dm2_map_door_state(void *ctx, int32_t x, int32_t y,
     return true;
 }
 
+static int dm2_runtime_map_tile(DM2_V1_RuntimeState *rt, int map, int x, int y);
+
+/* SKWIN/SkWinCore.cpp:2846 IS_TILE_PASSAGE. */
+static int dm2_runtime_map_passage(DM2_V1_RuntimeState *rt, int map, int x, int y)
+{
+    int tile = dm2_runtime_map_tile(rt, map, x, y);
+    int link;
+    const uint8_t *record;
+    if (tile < 0 || (tile >> 5) == 0 || (tile >> 5) == 7) return 0;
+    if ((tile >> 5) != 5) return 1;
+    if (dm2_runtime_map_candidate(rt)) {
+        uint16_t root;
+        const DM2_V1_GameLoadRuntimeSessionCandidate *candidate =
+            dm2_runtime_map_candidate(rt);
+        const DM2_V1_SksaveMapOwner *owner = &candidate->sksave_map_owner;
+        if (!dm2_v1_sksave_map_owner_tile_record_link(owner, map, x, y, &root))
+            return 0;
+        link = root;
+    } else {
+        link = dm2_v1_dungeon_get_first_thing(rt->boot->dungeon_data, map, x, y);
+    }
+    if (link < 0 || dm2_v1_record_handle_pool((int16_t)link) != 1 ||
+        !(record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)link)))
+        return 0;
+    return (dm2_runtime_record_rd16(rt, record + 4) & 1u) == 0;
+}
+
 static bool dm2_map_tile_direction(void *ctx, int32_t x, int32_t y, uint8_t *dir)
 {
     DM2_MagicMapDraw *d = ctx;
-    const DM2_V1_DungeonData *dungeon = d->profile->dungeon_data;
     int east, nx, ny, raw;
+    (void)x;
+    (void)y;
     if (!d->cell) return false;
-    /* SKWIN _0cee_06dc_GET_TILE_DIRECTION (41785). */
+    /* SKWIN/SkWinCore.cpp:41785 _0cee_06dc_GET_TILE_DIRECTION reads
+     * GET_TILE_VALUE from the active map, including the resumed map owner. */
     east = (d->cell->tile_value & 8) == 0;
-    nx = x + (east ? 1 : 0);
-    ny = y + (east ? 0 : -1);
-    raw = dm2_v1_dungeon_get_tile_raw(dungeon, d->cell->map, nx, ny);
-    if (raw < 0) return false;
+    nx = d->cell->x + (east ? 1 : 0);
+    ny = d->cell->y + (east ? 0 : -1);
+    raw = dm2_runtime_map_tile(&g_dm2_runtime, d->cell->map, nx, ny);
+    if (raw < 0) {
+        const DM2_V1_DungeonData *dungeon = d->profile->dungeon_data;
+        int map = d->cell->map;
+        int width = dungeon->level_widths[map], height = dungeon->level_heights[map];
+        int passage = 0;
+        if (nx >= 0 && nx < width && ny >= 0 && ny < height) return false;
+        /* GET_TILE_VALUE (2890-2940) synthesizes the border from adjacent
+         * passages. Only the east and north borders are queried here. */
+        if (east && nx == width && ny >= 0 && ny < height) {
+            passage = dm2_runtime_map_passage(&g_dm2_runtime, map, width - 1, ny) ||
+                (ny > 0 && dm2_runtime_map_passage(&g_dm2_runtime, map, width - 1, ny - 1)) ||
+                (ny + 1 < height && dm2_runtime_map_passage(&g_dm2_runtime, map, width - 1, ny + 1));
+        } else if (!east && ny == -1 && nx >= 0 && nx < width) {
+            passage = dm2_runtime_map_passage(&g_dm2_runtime, map, nx, 0) ||
+                (nx > 0 && dm2_runtime_map_passage(&g_dm2_runtime, map, nx - 1, 0)) ||
+                (nx + 1 < width && dm2_runtime_map_passage(&g_dm2_runtime, map, nx + 1, 0));
+        }
+        raw = passage ? 0 : 0xe0;
+    }
     *dir = (uint8_t)(east + ((((raw >> 5) == 0 || (raw >> 5) == 3) ? 1 : 0) << 1));
     return true;
 }
@@ -18305,7 +18592,9 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
     DM2_V1_SkprojectQueryCls2Receipt cls_receipt;
     if (!(rt->source_v1e0b62 & 0x8000) ||
         !dm2_runtime_active_magic_map(rt, &item) || !rt->boot ||
-        (rt->boot->platform != DM2_PLATFORM_PC_EN && rt->boot->platform != DM2_PLATFORM_PC_FR) ||
+        (rt->boot->platform != DM2_PLATFORM_PC_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_FR &&
+         rt->boot->platform != DM2_PLATFORM_PC_JEWEL) ||
         width < 320 || height < 200 ||
         !dm2_v1_boot_query_expanded_rect_receipt(rt->boot, 99, &dimensions) ||
         !dm2_v1_boot_query_blit_rect_for_dimensions(rt->boot, 99,
@@ -27141,19 +27430,20 @@ static int dm2_runtime_scout_ladder_root(void *context, int map, int x, int y)
         ? (int)root : (int)DM2_THING_END_MARKER;
 }
 
-static int dm2_runtime_scout_tile(DM2_V1_RuntimeState *rt,
-                                  int map, int x, int y)
+static int dm2_runtime_map_tile(DM2_V1_RuntimeState *rt,
+                                int map, int x, int y)
 {
     const DM2_V1_DungeonData *dungeon = rt->boot->dungeon_data;
     const DM2_V1_GameLoadRuntimeSessionCandidate *candidate =
-        rt->boot->game_load_runtime_session_candidate;
+        dm2_runtime_map_candidate(rt);
     if (!dungeon || map < 0 || map >= dungeon->level_count ||
         x < 0 || y < 0 || x >= dungeon->level_widths[map] ||
         y >= dungeon->level_heights[map]) return -1;
-    if (rt->boot->source_game_load_session_ready && candidate) {
+    if (candidate) {
         const DM2_V1_SksaveMapOwner *owner = &candidate->sksave_map_owner;
         size_t offset;
-        if (!candidate->valid || !candidate->sksave_map_owner_valid ||
+        if (!candidate->valid || !candidate->candidate_hash ||
+            !candidate->source_transaction_hash || !candidate->sksave_map_owner_valid ||
             !owner->valid || !owner->map_tiles) return -1;
         offset = (size_t)owner->map_tile_offsets[map] +
             (size_t)x * (size_t)dungeon->level_heights[map] + (size_t)y;
@@ -27220,7 +27510,7 @@ static int dm2_runtime_scout_vertical_level(DM2_V1_RuntimeState *rt,
         x >= dungeon->level_widths[target] || y >= dungeon->level_heights[target])
         return 0;
     if (require_pit) {
-        int tile = dm2_runtime_scout_tile(rt, target, x, y);
+        int tile = dm2_runtime_map_tile(rt, target, x, y);
         if (tile < 0 || (tile >> 5) != 2 || (tile & 0x09) != 0x08) return 0;
     }
     *out_map = target;

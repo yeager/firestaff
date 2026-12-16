@@ -4052,3 +4052,21 @@ marked complete and now remain partial. Bind the real event and panel mode to
 the live runtime, implement the source panel branch with authenticated GDAT
 commands, and verify the input-to-redraw path against retail. Do not equate the
 receipt helper with a rendered panel.
+
+2026-12-16 DM2 DOS map direction: the adjacent tile lookup now uses the same active saved-map owner as scout navigation. SKWIN/SkWinCore.cpp:41785 reads GET_TILE_VALUE from the current map. Edge behavior and same-pose retail rendering still need verification.
+
+2026-12-16 DM2 DOS saved-map stairs: source tile bits and facing now produce the stair summary directly from the saved tile, with DB0..DB3 filtered through the live record pools. SKWINDOS/dm2byf.cpp:5635-5700,5770-5782 supplies the source path. Retail visual verification remains open.
+
+2026-12-16 DM2 DOS saved-map doors now use the live tile and root for the source summary. Cross-view doors are supported when the adjacent root is empty or DB4 and later; DB0..DB3 still require the full ornament query (SKWINDOS/dm2byf.cpp:5667-5700).
+
+2026-12-16 DM2 DOS cross-view doors at the map edge treat the absent neighboring record as the source end marker (SKWINDOS/dm2byc.cpp:914-935). Interior neighbors retain their record checks.
+
+2026-12-16 DM2 DOS mounted-map borders now retain the synthesized 0xe0 tile and end-marker summary instead of querying a nonexistent dungeon square. Saved-map borders now use live passage and teleporter state for the border value. Passage-shaped border summaries remain open.
+
+2026-12-16 DM2 PC JewelCase now admits the DOS magic-map renderer, matching its existing click route and PC framebuffer. The renderer still requires the edition’s own GDAT rectangles, palette and images. Original JewelCase visual verification remains open.
+
+2026-12-16 DM2 DOS saved class-7 tiles retain their saved record root as required by the early SKW_SUMMARIZE_STONE_ROOM return.
+
+2026-12-16 DM2 DOS mounted passage borders now resolve source wall decorations and suppress alcoves outside the map using GDAT metadata. SKWIN/SkWinCore.cpp:9298-9328 describes the boundary rule. Saved passage-border decoration still requires saved graphics-table provenance.
+
+2026-12-16 DM2 DOS saved passage borders now read wall decoration tables and the random seed from the bounded SKSAVE body, respecting its word order. The mounted dungeon is no longer used for those tables.

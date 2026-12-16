@@ -2,6 +2,7 @@
 
 ## User-facing changes
 
+- `DM2 DOS`: Resolve magic-map stair directions from world coordinates and the active saved map, including map borders.
 - `DM2 DOS`: Restore active champion turn controls independently of party direction. Render the GDAT magic-map terrain, markers, floor objects, creatures, carried items, missiles, clouds, rune labels, direct-color icons and teleporter creature markers and route scout clicks through stairs and pits using saved map and ladder links. Advanced map overlays and scout behavior remain incomplete.
 - `DM2 DOS`: Restore generic portrait crops and status bars in the HUD and draw source-owned magic-map command slots. Correct zero-scale bar pixels and clip native floor and ceiling planes without rescaling.
 - `DM2 DOS`: Keep selected-hand panel visibility unchanged after scout-map destination clicks; the normal runtime frame redraws the map.
