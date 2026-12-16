@@ -1225,9 +1225,56 @@ static int dm2_runtime_magic_map_teleporter_summary(
     return 1;
 }
 
-/* SKWINDOS/dm2byf.cpp:5770-5791 skips DB0/DB1 on floors. Once the
- * next record is DB4 or later, the floor has no actuator/text decoration
- * to resolve. Its root remains available for the map's object overlays. */
+/* SKWINDOS/dm2byc.cpp:1291 and dm2byf.cpp:5791-5838 select the
+ * floor table after the wall table, then resolve actuator animation. */
+static int dm2_runtime_floor_actuator_summary(const DM2_V1_DungeonData *dungeon,
+    const DM2_V1_AssetLoader *loader, const DM2_V1_SksaveMapOwner *owner,
+    int map, const uint8_t *record, uint32_t tick, uint16_t words[8])
+{
+    DM2_V1_SkprojectMapDecorationCandidateReceipt candidates;
+    uint16_t w2 = dm2_runtime_record_rd16(&g_dm2_runtime, record + 2);
+    uint16_t w4 = dm2_runtime_record_rd16(&g_dm2_runtime, record + 4);
+    unsigned index = w4 >> 12, type = w2 & 0x7fu, data = w2 >> 7;
+    const uint8_t *raw;
+    size_t size, offset;
+    uint16_t seed;
+    unsigned graphic, frame = 0, phase = 0;
+    uint32_t time = tick;
+    int animated = 0;
+    if (type == 0x30u) words[6] = 0;
+    if (!index) return 1;
+    if (!(owner ? dm2_saved_map_decoration_candidates(owner, map, &candidates, &seed) :
+          dm2_v1_dungeon_skproject_map_decoration_candidates(dungeon, map, &candidates)) ||
+        !candidates.valid || index > candidates.floor_graphic_count) return 0;
+    raw = owner ? owner->raw_body : dungeon->raw_data;
+    size = owner ? owner->raw_body_size : (size_t)dungeon->raw_size;
+    offset = (size_t)candidates.candidate_table_offset + candidates.wall_graphic_count + index - 1u;
+    if (!raw || offset >= size) return 0;
+    graphic = raw[offset];
+    if (graphic == 0xffu) return 1;
+    if (type == 0x27u) {
+        if ((int)data - 1 != map) return 1;
+        animated = (w4 & 1u) != 0;
+    } else if (type == 0x2cu && (w4 & 1u)) {
+        phase = data & 0xffu;
+        animated = 1;
+    } else if (type == 0x32u && (w4 & 1u)) {
+        time = data;
+        animated = 1;
+    }
+    if (animated) {
+        DM2_V1_QueryOrnateAnimFrameReceipt animation;
+        memset(&animation, 0, sizeof(animation));
+        if (!dm2_v1_query_ornate_anim_frame_receipt(loader, 10, graphic, time, phase,
+                &animation) || !animation.accepted) return 0;
+        frame = animation.frame;
+    }
+    words[5] = (uint16_t)(graphic | (frame * 2560u));
+    return 1;
+}
+
+/* SKWINDOS/dm2byf.cpp:5770-5910 resolves floor text and skips DB0/DB1.
+ * The first DB4+ record remains available for the map's object overlays. */
 static int dm2_runtime_magic_map_floor_root_summary(
     const DM2_V1_DungeonData *dungeon, const DM2_V1_AssetLoader *loader,
     const DM2_V1_SksaveMapOwner *owner, int map, int x, int y,
@@ -1235,22 +1282,9 @@ static int dm2_runtime_magic_map_floor_root_summary(
     DM2_V1_MagicMapTileSummaryReceipt *out)
 {
     uint16_t ornament = 0;
-    uint8_t seen[256] = {0};
+    uint8_t seen[512] = {0};
     int style;
     if (!dungeon || !loader || !out || (raw >> 5) != 1 || root == 0xffffu) return 0;
-    /* SKW_SUMMARIZE_STONE_ROOM skips DB0 and DB1 on floors. DB2 and
-     * DB3 require the floor decoration walk before publishing word 2. */
-    while (root != DM2_THING_END_MARKER && ((root >> 10) & 15u) <= 1u) {
-        unsigned key = root & 0x07ffu;
-        int16_t next;
-        if ((seen[key >> 3] & (1u << (key & 7u))) ||
-            !dm2_v1_record_pool_next_link(&g_dm2_runtime.record_pools, (int16_t)root, &next))
-            return 0;
-        seen[key >> 3] |= (uint8_t)(1u << (key & 7u));
-        root = (uint16_t)next;
-    }
-    if (root == 0xffffu ||
-        (root != DM2_THING_END_MARKER && ((root >> 10) & 15u) < 4u)) return 0;
     style = owner ? dm2_saved_map_graphics_style(owner, map) :
         dm2_v1_dungeon_get_map_graphics_style(dungeon, map);
     if (style < 0 || style > 15) return 0;
@@ -1269,6 +1303,50 @@ static int dm2_runtime_magic_map_floor_root_summary(
             out->words[5] |= (uint16_t)((uint32_t)animation.frame * 2560u);
         }
     }
+    while (root != DM2_THING_END_MARKER && ((root >> 10) & 15u) <= 3u) {
+        unsigned key = root & 0x0fffu;
+        unsigned pool = (root >> 10) & 15u;
+        const uint8_t *record;
+        int16_t next;
+        if ((seen[key >> 3] & (1u << (key & 7u))) ||
+            !(record = dm2_v1_record_pool_address(&g_dm2_runtime.record_pools, (int16_t)root)) ||
+            !dm2_v1_record_pool_next_link(&g_dm2_runtime.record_pools, (int16_t)root, &next))
+            return 0;
+        seen[key >> 3] |= (uint8_t)(1u << (key & 7u));
+        if (pool == 3u && !dm2_runtime_floor_actuator_summary(
+                dungeon, loader, owner, map, record, tick, out->words)) return 0;
+        if (pool == 2u) {
+            uint16_t word = dm2_runtime_record_rd16(&g_dm2_runtime, record + 2);
+            unsigned mode = (word >> 11) & 31u;
+            unsigned frame = 0;
+            int animated = 0, draw = ((word & 6u) == 2u);
+            if (draw) {
+                switch (mode) {
+                case 0: case 10: case 16: break;
+                case 2: animated = 1; break;
+                case 5: animated = word & 1u; break;
+                case 15: frame = 1; break;
+                case 17: frame = (raw & 8u) != 0; break;
+                case 20: out->words[6] = 0; draw = 0; break;
+                default: draw = 0; break;
+                }
+            }
+            if (draw) {
+                unsigned graphic = (word >> 3) & 0xffu;
+                if (animated) {
+                    DM2_V1_QueryOrnateAnimFrameReceipt animation;
+                    memset(&animation, 0, sizeof(animation));
+                    if (!dm2_v1_query_ornate_anim_frame_receipt(loader, 10, graphic,
+                            tick, 0, &animation) || !animation.accepted) return 0;
+                    frame = animation.frame;
+                }
+                out->words[5] = (uint16_t)(graphic | (frame * 2560u));
+            }
+        }
+        root = (uint16_t)next;
+    }
+    if (root == 0xffffu) return 0;
+    out->words[2] = root;
     out->valid = 1;
     return 1;
 }
@@ -1317,8 +1395,10 @@ static int dm2_saved_map_decoration_candidates(const DM2_V1_SksaveMapOwner *owne
     }
     if (end > limit) return 0;
     memset(out, 0, sizeof(*out));
+    out->candidate_table_offset = (uint32_t)(d->map_data_offset + start);
     out->wall_graphic_count = (uint8_t)(w10 & 15u);
     out->wall_random_decoration_count = (uint8_t)((w10 >> 4) & 15u);
+    out->floor_graphic_count = (uint8_t)((w10 >> 8) & 15u);
     if (out->wall_random_decoration_count > out->wall_graphic_count) return 0;
     memcpy(out->candidates, raw + d->map_data_offset + start, out->wall_graphic_count);
     out->valid = 1;

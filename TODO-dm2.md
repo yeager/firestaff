@@ -4102,3 +4102,7 @@ saved maps. Same-pose original-media comparison remains open.
 2026-12-16 DM2 floor summaries skip DB0/DB1 before retaining the
 drawable root. Saved floor and pit summaries no longer discard unresolved
 DB2/DB3 chains by reporting an empty root. Floor decoration on these chains remains open.
+
+DM2 floor summaries now resolve DB2 text and DB3 actuator decorations using
+the source floor table and animation rules. Original-media comparison
+remains open.

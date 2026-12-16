@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM2 DOS`: Resolve source floor text and actuator decorations on magic maps.
+
 - `DM2 DOS`: Preserve drawable floor objects after leading map records.
 
 - `DM2 DOS`: Resolve adjacent ornaments on cross-view magic-map doors in mounted and resumed games.
