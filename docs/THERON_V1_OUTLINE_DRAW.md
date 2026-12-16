@@ -40,8 +40,9 @@ Missing original media exits with status 77. Keep media and traces private.
 The `theron_v1_outline_to_vdc` bridge applies the same segments through
 the native VWR transport. It requires a one-word increment and validates
 the complete destination before writing. Its test can supply the native
-sample and coverage mask to the source verifier above. The bridge preserves
-segment order, while CPU timing and scratch registers remain caller-owned.
+sample, coverage mask and observed native VWR address sequence to the
+source verifier above. The bridge preserves segment order, while CPU
+timing and scratch registers remain caller-owned.
 
 The helper accepts ordered records with positive height and a horizontal span
 representable in one byte. Reversed, flat, sentinel and out-of-buffer records

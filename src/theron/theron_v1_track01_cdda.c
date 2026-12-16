@@ -440,6 +440,28 @@ int theron_v1_cdda_stream_finished(const Theron_CddaStream *stream) {
 #endif
 }
 
+int theron_v1_cdda_stream_pause(Theron_CddaStream *stream) {
+#if THERON_HAVE_SDL_AUDIO
+    return stream && stream->output_started && stream->sdl_stream &&
+           SDL_PauseAudioStreamDevice((SDL_AudioStream *)stream->sdl_stream);
+#else
+    (void)stream;
+    return 0;
+#endif
+}
+
+int theron_v1_cdda_stream_gain(Theron_CddaStream *stream, float gain) {
+#if THERON_HAVE_SDL_AUDIO
+    return stream && stream->output_started && stream->sdl_stream &&
+           gain >= 0.0f && gain <= 1.0f &&
+           SDL_SetAudioStreamGain((SDL_AudioStream *)stream->sdl_stream, gain);
+#else
+    (void)stream;
+    (void)gain;
+    return 0;
+#endif
+}
+
 void theron_v1_cdda_stream_stop(Theron_CddaStream *stream) {
     if (!stream) return;
 #if THERON_HAVE_SDL_AUDIO

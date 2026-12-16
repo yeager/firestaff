@@ -89584,12 +89584,6 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             g_m11_font_scale_override = 0;
             return;
         }
-        /* The authenticated VDC/VCE replay is indexed all the way through
-         * the viewport presenter.  Install its real VCE colors before M11
-         * converts that indexed surface to the user-visible screenshot;
-         * otherwise a valid capture is presented through the cleared host
-         * palette and becomes an apparently black frame. */
-        (void)m11_theron_install_authenticated_vce_palette(viewport);
         if (!theron_v1_boot_runtime_render_frame(
                 world,
                 viewport,
@@ -89605,6 +89599,11 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
              * source-owned surface visible. */
             memset(framebuffer, 0,
                    (size_t)framebufferWidth * (size_t)framebufferHeight);
+        } else {
+            /* Rendering compacts the visible VCE entries into host indices.
+             * Install the palette after that mapping exists, including on
+             * the first frame after a capture is loaded. */
+            (void)m11_theron_install_authenticated_vce_palette(viewport);
         }
         m11_theron_draw_mouse_controls(state, framebuffer,
                                        framebufferWidth, framebufferHeight);

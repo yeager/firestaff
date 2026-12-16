@@ -11,6 +11,19 @@ int main(void) {
     Theron_V1_CddaTransport transport = {0};
     Theron_V1_CddaSequence sequence = {0};
     Theron_V1_CddaCommands commands;
+    Theron_V1_CddaSubq status;
+    Theron_V1_CddaCommand pause = {.command = THERON_V1_AUDIO_CD_PAUSE};
+    Theron_V1_CddaCommand fade = {.command = THERON_V1_AUDIO_CD_FADE, .a = 0x0c};
+    assert(theron_v1_cdda_transport_subq(&transport, &status) && !status.success);
+    assert(!theron_v1_cdda_transport_control(&transport, &pause));
+    assert(!theron_v1_cdda_transport_set_fade_gain(&transport, 0.5f));
+    assert(theron_v1_cdda_transport_control(&transport, &fade));
+    assert(transport.fade_control == 0x0c);
+    assert(theron_v1_cdda_transport_set_fade_gain(&transport, 0.5f));
+    assert(!theron_v1_cdda_transport_set_fade_gain(&transport, -1.0f));
+    fade.a = 0;
+    assert(theron_v1_cdda_transport_control(&transport, &fade));
+    assert(transport.fade_control == 0 && transport.fade_gain == 1.0f);
     assert(theron_v1_cdda_transport_pump(&transport) == THERON_V1_CDDA_TRANSPORT_IDLE);
     assert(theron_v1_cdda_transport_pump(NULL) == THERON_V1_CDDA_TRANSPORT_ERROR);
     assert(theron_v1_source_cdda_request(&sequence, &commands) && commands.count == 1);
@@ -51,7 +64,20 @@ int main(void) {
             Theron_V1_CddaSubq subq = {true, 1};
             assert(theron_v1_cdda_transport_play(&transport, &commands.commands[0], cue, md5));
             assert(transport.track == 13);
-            assert(theron_v1_cdda_transport_pump(&transport) == THERON_V1_CDDA_TRANSPORT_PLAYING);
+            assert(theron_v1_cdda_transport_subq(&transport, &status) &&
+                   status.success && status.first_byte == 0);
+            fade.a = 0x0c;
+            assert(theron_v1_cdda_transport_control(&transport, &fade));
+            assert(theron_v1_cdda_transport_set_fade_gain(&transport, 0.5f));
+            assert(theron_v1_cdda_transport_control(&transport, &pause));
+            assert(theron_v1_cdda_transport_subq(&transport, &status) &&
+                   status.success && status.first_byte == 2);
+            assert(theron_v1_cdda_transport_control(&transport, &pause));
+            assert(theron_v1_cdda_transport_pump(&transport) == THERON_V1_CDDA_TRANSPORT_PAUSED);
+            fade.a = 0;
+            assert(theron_v1_cdda_transport_control(&transport, &fade));
+            /* Replace the paused track with the next source request. */
+            assert(theron_v1_cdda_transport_pump(&transport) == THERON_V1_CDDA_TRANSPORT_PAUSED);
             assert(!theron_v1_cdda_transport_play(&transport, &commands.commands[0],
                                                    cue, "unverified"));
             assert(transport.track == 13);
@@ -60,6 +86,9 @@ int main(void) {
             assert(commands.count == 1 && sequence.phase == 3);
             assert(theron_v1_cdda_transport_play(&transport, &commands.commands[0], cue, md5));
             assert(transport.track == 17);
+            assert(theron_v1_cdda_transport_pump(&transport) == THERON_V1_CDDA_TRANSPORT_PLAYING);
+            assert(theron_v1_cdda_transport_subq(&transport, &status) &&
+                   status.success && status.first_byte == 0);
             assert(theron_v1_cdda_transport_pump(&transport) == THERON_V1_CDDA_TRANSPORT_PLAYING);
             theron_v1_cdda_transport_stop(&transport);
             assert(theron_v1_cdda_transport_pump(&transport) == THERON_V1_CDDA_TRANSPORT_IDLE);

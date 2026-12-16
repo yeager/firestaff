@@ -1139,6 +1139,11 @@ typedef struct {
     int square;
     int source_tile_valid;
     uint8_t source_tile;
+    /* A door occurrence joined to its live state, when present. */
+    int door_present;
+    uint8_t door_state;
+    uint16_t door_source_ref;
+    uint8_t door_source_raw[4];
 } Theron_V1WorldDrawCell;
 
 typedef struct {

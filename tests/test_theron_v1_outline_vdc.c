@@ -7,10 +7,23 @@
 static Theron_V1_VdcDevice device, before;
 static uint16_t reference[0x8000];
 
+static void print_address(void *context, uint16_t address, uint16_t word)
+{
+    (void)context;
+    (void)word;
+    printf("%u\n", (unsigned)address);
+}
+
 int main(int argc, char **argv)
 {
     const TheronV1RectSurface surface = {0x4800, 0x90};
     const uint8_t sample[4] = {2, 20, 9, 26};
+    if (argc == 2 && !strcmp(argv[1], "--addresses")) {
+        theron_v1_vdc_device_init(&device);
+        theron_v1_vdc_device_set_vwr_observer(&device, print_address, NULL);
+        return !theron_v1_outline_to_vdc(&device, &surface, 2, sample) ||
+               fflush(stdout) == EOF;
+    }
     if (argc == 2 && (!strcmp(argv[1], "--sample") || !strcmp(argv[1], "--mask"))) {
         uint8_t color = !strcmp(argv[1], "--mask") ? 15 : 2;
         theron_v1_vdc_device_init(&device);

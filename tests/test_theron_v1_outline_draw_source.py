@@ -70,6 +70,11 @@ def main():
         expected_writes = [(pc, base + i) for pc, base in tiles for i in range(16)]
         if len(selected) != 192 or [(pc, addr) for _, pc, addr, _ in selected] != expected_writes:
             raise ValueError("Incomplete or unexpected outline VWR order")
+        # The native VDC observer reports the actual committed word addresses.
+        native_addresses = [int(value) for value in
+                            subprocess.check_output([binary, "--addresses"], text=True).splitlines()]
+        if native_addresses != [addr for _, _, addr, _ in selected]:
+            raise ValueError("Native VDC outline write order differs from capture")
         sample = subprocess.check_output([binary, "--sample"])
         mask = subprocess.check_output([binary, "--mask"])
         if len(sample) != 0x10000 or len(mask) != 0x10000:

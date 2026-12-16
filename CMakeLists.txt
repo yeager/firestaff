@@ -49537,6 +49537,18 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_frame3800_surface PROPERTIES
         SKIP_RETURN_CODE 77
         LABELS "theron;capture;real_data")
+    add_executable(test_m11_theron_first_frame_palette
+        tests/test_m11_theron_first_frame_palette.c)
+    target_link_libraries(test_m11_theron_first_frame_palette PRIVATE
+        firestaff_m11 firestaff_theron firestaff_m12 SDL3::SDL3 m)
+    target_include_directories(test_m11_theron_first_frame_palette PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    add_test(NAME theron_m11_first_frame_palette
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_frame3800_surface.py
+            --gameplay-4300 - $<TARGET_FILE:test_m11_theron_first_frame_palette>)
+    set_tests_properties(theron_m11_first_frame_palette PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;capture;real_data")
     add_test(NAME theron_v1_teleporter_disassembly
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_teleporter_disassembly.py)
@@ -57818,6 +57830,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_upload_source
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_cdda_transport.c")
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
     add_executable(test_theron_v1_cdda_transport tests/test_theron_v1_cdda_transport.c)
     target_link_libraries(test_theron_v1_cdda_transport PRIVATE firestaff_theron)
     if(NOT MSVC)
@@ -57827,6 +57840,14 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
     endif()
     add_test(NAME theron_v1_cdda_transport COMMAND test_theron_v1_cdda_transport)
     set_tests_properties(theron_v1_cdda_transport PROPERTIES ENVIRONMENT "SDL_AUDIODRIVER=dummy")
+    add_test(NAME theron_v1_syscard_cdda_control_disassembly
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_syscard_cdda_control_disassembly.py")
+    set_tests_properties(theron_v1_syscard_cdda_control_disassembly PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;disassembly;real_data")
+    add_test(NAME theron_v1_cdda_schedule_disassembly
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_cdda_schedule_disassembly.py")
+    set_tests_properties(theron_v1_cdda_schedule_disassembly PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;disassembly;real_data")
 endif()
 
 # Source rectangle and VRR plane projections.
@@ -57845,7 +57866,7 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
-foreach(theron_projection IN ITEMS rect_draw rect_vdc outline_draw outline_vdc vrr_mask_source vrr_mask_vdc)
+foreach(theron_projection IN ITEMS rect_draw rect_vdc outline_draw outline_vdc vrr_mask_source vrr_mask_vdc cdda_schedule_source cdda_runtime scene_case1)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_${theron_projection}.c")
         add_executable(test_theron_v1_${theron_projection}
             tests/test_theron_v1_${theron_projection}.c)
@@ -57857,6 +57878,9 @@ foreach(theron_projection IN ITEMS rect_draw rect_vdc outline_draw outline_vdc v
             target_compile_options(test_theron_v1_${theron_projection} PRIVATE /UNDEBUG)
         endif()
         add_test(NAME theron_v1_${theron_projection} COMMAND test_theron_v1_${theron_projection})
+        if(theron_projection STREQUAL "cdda_runtime")
+            set_tests_properties(theron_v1_cdda_runtime PROPERTIES ENVIRONMENT "SDL_AUDIODRIVER=dummy")
+        endif()
     endif()
 endforeach()
 endif()
@@ -57867,6 +57891,10 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
     set_tests_properties(theron_v1_outline_draw_source PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "theron;disassembly;real_data"
         ENVIRONMENT "FIRESTAFF_THERON_V1_OUTLINE_TEST_BINARY=$<TARGET_FILE:test_theron_v1_outline_vdc>")
+    add_test(NAME theron_v1_scene_case1_source
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_case1_source.py")
+    set_tests_properties(theron_v1_scene_case1_source PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;disassembly;real_data")
 endif()
 
 # Source bitmap uploads through the native VDC.

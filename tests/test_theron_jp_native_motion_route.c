@@ -160,7 +160,7 @@ int main(int argc, char **argv)
             {{0,0},{-1,0},{0,1},{0,-1},{-2,0}}
         };
         const Theron_V1_Level *map = &base->levels[0][0];
-        unsigned int poses = 0u, outside = 0u;
+        unsigned int poses = 0u, outside = 0u, doors = 0u;
         memcpy(w, base, sizeof(*w));
         for (int yy = 0; yy < map->height; ++yy)
             for (int xx = 0; xx < map->width; ++xx) {
@@ -184,11 +184,48 @@ int main(int argc, char **argv)
                                                            THERON_SQUARE_WALL));
                         if (inside) assert(cells[i].source_tile == map->source_tiles[cy][cx]);
                         else ++outside;
+                        if (inside && map->squares[cy][cx] == THERON_SQUARE_DOOR) {
+                            const Theron_V1_SourceObjectRecord *source = NULL;
+                            Theron_V1_Object *door = NULL;
+                            for (unsigned int j = 0; j < w->source_object_count; ++j) {
+                                const Theron_V1_SourceObjectRecord *s = &w->source_objects[j];
+                                if (s->dungeon_id == 1 && s->level == 0 &&
+                                    s->x == cx && s->y == cy && s->category == 0)
+                                    source = s;
+                            }
+                            for (int j = 0; j < w->object_count; ++j) {
+                                Theron_V1_Object *o = &w->objects[j];
+                                if (o->dungeon_id == 1 && o->level == 0 &&
+                                    o->x == cx && o->y == cy && o->type == THERON_OBJTYPE_DOOR)
+                                    door = o;
+                            }
+                            assert(cells[i].door_present == (source != NULL && door != NULL));
+                            if (source && door) {
+                                assert(cells[i].door_state == door->state);
+                                assert(cells[i].door_source_ref == source->source_ref);
+                                assert(memcmp(cells[i].door_source_raw, source->raw, 4) == 0);
+                                if (doors == 0u) {
+                                    Theron_V1WorldDrawCell updated[THERON_V1_WORLD_DRAW_CELL_COUNT];
+                                    uint8_t state = door->state;
+                                    door->state = THERON_DOOR_STATE_LOCKED;
+                                    assert(theron_v1_runtime_describe_world_draw_cells(w, updated));
+                                    assert(updated[i].door_state == door->state);
+                                    door->state = THERON_DOOR_STATE_LOCKED + 1u;
+                                    assert(!theron_v1_runtime_describe_world_draw_cells(w, updated));
+                                    door->state = THERON_DOOR_STATE_LOCKED;
+                                    door->source_raw[0] ^= 1u;
+                                    assert(!theron_v1_runtime_describe_world_draw_cells(w, updated));
+                                    door->source_raw[0] ^= 1u;
+                                    door->state = state;
+                                }
+                                ++doors;
+                            }
+                        }
                     }
                     ++poses;
                 }
             }
-        assert(poses > 0u && outside > 0u);
+        assert(poses > 0u && outside > 0u && doors > 0u);
         {
             Theron_V1WorldDrawCell cells[THERON_V1_WORLD_DRAW_CELL_COUNT];
             w->levels[0][0].source_header_verified = 0;
@@ -197,8 +234,8 @@ int main(int argc, char **argv)
             w->party.leader_dir = 4;
             assert(!theron_v1_runtime_describe_world_draw_cells(w, cells));
         }
-        printf("JP source draw descriptors passed for %u poses (%u outside cells)\n",
-               poses, outside);
+        printf("JP source draw descriptors passed for %u poses (%u outside cells, %u doors)\n",
+               poses, outside, doors);
     }
     free(loaded);
     free(w);

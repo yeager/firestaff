@@ -12,15 +12,33 @@ void theron_v1_vdc_device_init(Theron_V1_VdcDevice *device)
     }
 }
 
+void theron_v1_vdc_device_set_vwr_observer(Theron_V1_VdcDevice *device,
+    Theron_V1_VdcVwrObserver observer, void *context)
+{
+    if (!device) return;
+    device->vwr_observer = observer;
+    device->vwr_observer_context = context;
+}
+
 bool theron_v1_vdc_device_write(Theron_V1_VdcDevice *device, uint8_t port,
                                  uint8_t value, uint16_t *address)
 {
+    uint16_t committed_address = 0;
     if (!device) return false;
     bool load_marr = device->ports.selected == 1u && (port & 3u) == 3u;
     if (device->ports.selected == 0x13u && ((port & 3u) == 2u || (port & 3u) == 3u))
         theron_v1_vdc_satb_written(&device->sat_dma);
     bool committed = theron_v1_vdc_dma_write_port(&device->ports, &device->dma,
-                                        device->vram, port, value, address);
+                                        device->vram, port, value, &committed_address);
+    if (committed) {
+        if (address) *address = committed_address;
+        if (device->vwr_observer) {
+            unsigned byte = 2u * committed_address;
+            uint16_t word = (uint16_t)device->vram[byte] |
+                            ((uint16_t)device->vram[byte + 1u] << 8u);
+            device->vwr_observer(device->vwr_observer_context, committed_address, word);
+        }
+    }
     if (load_marr)
         theron_v1_vdc_vrr_marr_loaded(&device->vrr, &device->ports, device->vram);
     return committed;

@@ -6,6 +6,11 @@
 #include "theron_v1_vdc_vrr.h"
 #include <stddef.h>
 
+/* Observes CPU VWR commits after the word is stored. The callback must not
+ * mutate the device. DMA commits use the separate DMA cycle interface. */
+typedef void (*Theron_V1_VdcVwrObserver)(void *context, uint16_t address,
+                                         uint16_t word);
+
 typedef struct {
     Theron_V1_VdcWriteTransport ports;
     Theron_V1_VdcDma dma;
@@ -13,11 +18,15 @@ typedef struct {
     Theron_V1_VdcVrr vrr;
     uint8_t vram[THERON_V1_VDC_VRAM_BYTES];
     uint8_t sat[512];
+    Theron_V1_VdcVwrObserver vwr_observer;
+    void *vwr_observer_context;
 } Theron_V1_VdcDevice;
 
 /* Initialize a cleared device. The host schedules DMA, VBlank and scanline
  * boundaries explicitly and owns interrupt acknowledgement. */
 void theron_v1_vdc_device_init(Theron_V1_VdcDevice *device);
+void theron_v1_vdc_device_set_vwr_observer(Theron_V1_VdcDevice *device,
+    Theron_V1_VdcVwrObserver observer, void *context);
 bool theron_v1_vdc_device_write(Theron_V1_VdcDevice *device, uint8_t port,
                                  uint8_t value, uint16_t *address);
 bool theron_v1_vdc_device_read_vrr(Theron_V1_VdcDevice *device,

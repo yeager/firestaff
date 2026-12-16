@@ -6,6 +6,16 @@
 static Theron_V1_VdcDevice device;
 static uint16_t pixels[320];
 static uint16_t frame[3 * 20];
+static unsigned observed;
+static uint16_t observed_address, observed_word;
+
+static void observe_vwr(void *context, uint16_t address, uint16_t word)
+{
+    assert(context == &observed);
+    ++observed;
+    observed_address = address;
+    observed_word = word;
+}
 
 static void reg(unsigned index, unsigned value)
 {
@@ -17,15 +27,19 @@ static void reg(unsigned index, unsigned value)
 int main(void)
 {
     theron_v1_vdc_device_init(&device);
+    theron_v1_vdc_device_set_vwr_observer(&device, observe_vwr, &observed);
     /* BAT word 0 points to pattern 1, whose first pixel has plane 0 set. */
     reg(0, 0);
     theron_v1_vdc_device_write(&device, 0, 2, NULL);
     theron_v1_vdc_device_write(&device, 2, 1, NULL);
     theron_v1_vdc_device_write(&device, 3, 0, NULL);
+    assert(observed == 1 && observed_address == 0 && observed_word == 1);
     reg(0, 16);
     theron_v1_vdc_device_write(&device, 0, 2, NULL);
     theron_v1_vdc_device_write(&device, 2, 0x80, NULL);
     theron_v1_vdc_device_write(&device, 3, 0, NULL);
+    assert(observed == 2 && observed_address == 16 && observed_word == 0x80);
+    theron_v1_vdc_device_set_vwr_observer(&device, NULL, NULL);
     reg(5, 0x80);
     assert(theron_v1_vdc_device_render_line(&device, 0, 0, 0, 16, pixels));
     assert(pixels[0] == 1 && pixels[1] == 0);

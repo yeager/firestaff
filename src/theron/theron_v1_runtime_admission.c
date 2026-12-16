@@ -1,4 +1,6 @@
 #include "theron_v1_runtime_admission.h"
+#include "theron_v1_mechanics.h"
+#include "theron_v1_track02_thing_data.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -5017,6 +5019,53 @@ int theron_v1_runtime_bind_track02_m11_level_consumption(
     return 1;
 }
 
+static int theron_v1_runtime_describe_draw_door(
+    const Theron_V1_World *world, int dungeon, int level,
+    Theron_V1WorldDrawCell *cell) {
+    const Theron_V1_SourceObjectRecord *source = NULL;
+    const Theron_V1_Object *door = NULL;
+    if (!world || !cell ||
+        world->source_object_count > THERON_MAX_SOURCE_OBJECT_RECORDS ||
+        world->object_count < 0 || world->object_count > THERON_MAX_OBJECTS)
+        return 0;
+    for (unsigned int i = 0; i < world->source_object_count; ++i) {
+        const Theron_V1_SourceObjectRecord *candidate = &world->source_objects[i];
+        if (candidate->dungeon_id != dungeon || candidate->level != level ||
+            candidate->x != cell->x || candidate->y != cell->y ||
+            candidate->category != THERON_CAT_DOOR)
+            continue;
+        if (source || candidate->raw_size != 4u) return 0;
+        source = candidate;
+    }
+    for (int i = 0; i < world->object_count; ++i) {
+        const Theron_V1_Object *candidate = &world->objects[i];
+        if (candidate->dungeon_id != dungeon || candidate->level != level ||
+            candidate->x != cell->x || candidate->y != cell->y ||
+            candidate->type != THERON_OBJTYPE_DOOR)
+            continue;
+        if (door) return 0;
+        door = candidate;
+    }
+    if (!source && !door) return 1;
+    if (!source || !door || !door->source_origin_valid ||
+        door->source_dungeon != dungeon || door->source_level != level ||
+        door->source_x != cell->x || door->source_y != cell->y ||
+        door->source_category != THERON_CAT_DOOR ||
+        door->source_ref != source->source_ref ||
+        door->source_next_ref != source->next_ref ||
+        door->source_index != source->source_index ||
+        door->source_position != source->position ||
+        door->source_raw_size != 4u ||
+        memcmp(door->source_raw, source->raw, 4u) != 0 ||
+        door->state > THERON_DOOR_STATE_LOCKED)
+        return 0;
+    cell->door_present = 1;
+    cell->door_state = door->state;
+    cell->door_source_ref = source->source_ref;
+    memcpy(cell->door_source_raw, source->raw, 4u);
+    return 1;
+}
+
 static int theron_v1_runtime_describe_draw_cells_internal(
     const Theron_V1_World *world,
     Theron_V1WorldDrawCell out[THERON_V1_WORLD_DRAW_CELL_COUNT],
@@ -5062,6 +5111,9 @@ static int theron_v1_runtime_describe_draw_cells_internal(
                     world, dungeon, level, cell->x, cell->y, &cell->source_tile))
                 return 0;
             cell->source_tile_valid = 1;
+            if (cell->square == THERON_SQUARE_DOOR &&
+                !theron_v1_runtime_describe_draw_door(world, dungeon, level, cell))
+                return 0;
         }
     }
     memcpy(out, cells, sizeof(cells));

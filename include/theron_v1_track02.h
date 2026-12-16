@@ -194,6 +194,9 @@ int theron_v1_cdda_stream_start_memory(
 int theron_v1_cdda_stream_pump(Theron_CddaStream *stream);
 /* True after a finite stream's input and queued output have drained. */
 int theron_v1_cdda_stream_finished(const Theron_CddaStream *stream);
+/* Pause the SDL device or set a normalized output gain on an active stream. */
+int theron_v1_cdda_stream_pause(Theron_CddaStream *stream);
+int theron_v1_cdda_stream_gain(Theron_CddaStream *stream, float gain);
 void theron_v1_cdda_stream_stop(Theron_CddaStream *stream);
 /* Track 01 compatibility API used by the title lifecycle. */
 int theron_v1_track01_cdda_stream_start(

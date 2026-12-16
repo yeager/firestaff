@@ -39,3 +39,7 @@ background/sprite composition. The optional authentic frame tests
 compare all 64,000 active pixels for the pinned JP frames. They validate
 composition from captured device state. World-to-drawing command
 generation and complete native frame scheduling remain separate work.
+
+An optional VWR observer reports each mapped CPU word commit after the
+write. It supports native debug traces and comparison with original
+VWR address order. DMA writes remain visible through the DMA cycle API.
