@@ -722,6 +722,19 @@ set_tests_properties(nexus_v1_champion_plrd PROPERTIES
     ENVIRONMENT "FIRESTAFF_NEXUS_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/nexus"
     LABELS "nexus;champions;real-media;tier4")
 
+add_executable(test_nexus_v1_saturn_position
+    tests/test_nexus_v1_saturn_position.c
+    src/nexus/nexus_v1_saturn_position.c)
+target_include_directories(test_nexus_v1_saturn_position PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
+if(NOT MSVC)
+    target_compile_options(test_nexus_v1_saturn_position PRIVATE
+        -Wall -Wextra -Werror -pedantic)
+endif()
+add_test(NAME nexus_v1_saturn_position COMMAND test_nexus_v1_saturn_position)
+set_tests_properties(nexus_v1_saturn_position PROPERTIES
+    LABELS "nexus;position;capture-aligned")
+
 add_executable(test_nexus_v1_fixed_projection
     tests/test_nexus_v1_fixed_projection.c
     src/nexus/nexus_v1_fixed_projection.c)

@@ -219,3 +219,62 @@ before writing X-high/Y-low words. With the verified frame-1605 matrix
 and LEV01 entry 9 vertices, the native batch output matches all 117
 independently recorded table words. It does not perform clipping,
 visibility, material selection or scene admission.
+## Player position and camera state
+
+The player-state copy at `0x06010d00` reads the entity pointer from
+`0x0606455c` and writes the three position words to `0x0604be38`.
+Subsequent instructions adjust the vertical component. The call at
+`0x06010d44` passes that state to the camera-state routine, which copies
+it to `0x06097088`. The camera position at `0x0609707c` is a separate
+field. The camera matrix routine reads that field at `0x0608a0f6`.
+
+For the Japanese retail save, frame 1605 in independent control and Up
+captures gives the following 16.16 player positions.
+
+| Input | X | Y | Z |
+| --- | --- | --- | --- |
+| Control | `0x0024e000` | `0x0000e666` | `0x003b6000` |
+| Up for 30 frames | `0x0024e000` | `0x0000e666` | `0x003ae800` |
+
+The player-state writes match the camera-state copies and the final
+entity X/Z words. Both captures have zero dropped read and write rows.
+The camera-position field is zero in both captures. These observations
+identify the player-position handoff for this save. They do not prove
+movement rules, collision handling, camera offsets or general input
+parity.
+
+```sh
+python3 scripts/analyze_nexus_ymir_player_state.py /path/to/capture/dumps
+```
+
+The analyzer checks the retail instruction bytes, complete trace receipts,
+the final frame's three state writes, the entity pointer and final WRAM
+values. The final dump cannot establish earlier frame values.
+
+## Grid placement and observed movement
+
+The placement routine at `0x0601abc0` writes entity X/Z at
+`0x0601abfc` and `0x0601ac02`. It multiplies each signed grid word by
+`0x14000`, adds the signed 16.16 product of the corresponding offset
+long and `0x400`, then adds `0xa000`. The offset longs are at source
+offsets 8 and 12. The C helper `nexus_v1_saturn_position` reproduces
+these X/Z calculations with 32-bit wrapping. Height is handled separately.
+
+For the control capture, the placement source contains grid words 29
+and 47 and zero offsets. For Up, the Z offset is `-1966080`. The
+native helper reproduces both final entity positions. A separate complete
+write trace records 30 successive Z changes of `-0x400`, at VDP1 frames
+1307 through 1336, followed by a constant position. The capture input
+schedule uses emulator capture frames, which differ from VDP1 frame
+numbers after loading a state.
+
+```sh
+python3 scripts/analyze_nexus_ymir_player_state.py /path/to/camera/dumps \
+  --motion-dump /path/to/position-write/dumps \
+  --position-library /path/to/native-position-library
+```
+
+The optional motion trace must come from the same deterministic input
+sequence. The analyzer compares final positions across captures and
+reports the observed changes. It does not infer collision rules or
+generalize the observed step to other directions or states.
