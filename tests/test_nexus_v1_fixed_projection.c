@@ -65,6 +65,30 @@ int main(void) {
         for (corner = 0; corner < 4; ++corner) CHECK(result[corner] == UINT32_C(0xffffff80));
         CHECK(nexus_v1_fixed_face_order(NULL, bounds, result) == -1);
     }
+    {
+        static Nexus_V1_DgnMesh mesh;
+        const Nexus_V1_DgnMeshFixedVertex vertices[3] = {
+            {65536, 0, 65536}, {0, 65536, 65536}, {-65536, 0, 65536}
+        };
+        const Nexus_V1_DgnMeshSourceFace faces[1] = {{{0, 1, 2, 2}, 0, 0}};
+        Nexus_V1_DgnMeshInput input = {vertices, 3, faces, 1, 1, 1, 1};
+        const int32_t bounds[4] = {-160, 160, -112, 112};
+        uint32_t table[3] = {1, 2, 3}, ordered[4] = {4, 5, 6, 7};
+        CHECK(nexus_v1_dgn_mesh_build(&input, &mesh));
+        CHECK(!nexus_v1_fixed_project_mesh(&mesh, matrix, table, 2));
+        CHECK(table[0] == 1 && table[1] == 2 && table[2] == 3);
+        CHECK(nexus_v1_fixed_project_mesh(&mesh, matrix, table, 3));
+        CHECK(table[0] == 0x01000000U && table[1] == 0x00000100U &&
+              table[2] == 0xff000000U);
+        CHECK(nexus_v1_fixed_order_mesh_face(&mesh, 0, table, 3, bounds, ordered) == 1);
+        CHECK(ordered[0] == table[0] && ordered[1] == table[1] &&
+              ordered[2] == table[2] && ordered[3] == table[2]);
+        CHECK(nexus_v1_fixed_order_mesh_face(&mesh, 1, table, 3, bounds, ordered) == -1);
+        mesh.faces[0].first_corner = -1;
+        CHECK(nexus_v1_fixed_order_mesh_face(&mesh, 0, table, 3, bounds, ordered) == -1);
+        mesh.canonical_source_verified = 0;
+        CHECK(!nexus_v1_fixed_project_mesh(&mesh, matrix, table, 3));
+    }
     CHECK(nexus_v1_fixed_project(xyz, matrix, xy));
     CHECK(xy[0] == 256 && xy[1] == -256);
     xyz[0] = -65536;

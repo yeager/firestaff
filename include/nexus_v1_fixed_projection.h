@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include <stddef.h>
 
+#include "nexus_v1_dgn_mesh.h"
+
 /*
  * Compose two row-major 3x4 affine matrices as observed at SH-2 0x06088c72.
  * The output may alias either input. Return zero on arithmetic overflow.
@@ -45,5 +47,24 @@ int nexus_v1_fixed_face(const uint32_t *table, size_t table_count,
  */
 int nexus_v1_fixed_face_order(const uint32_t corners[4], const int32_t bounds[4],
                               uint32_t ordered[4]);
+
+/*
+ * Project the vertices of a validated Structure3 mesh into caller-owned storage.
+ * The matrix must be bound to the source instance by the caller. No draw
+ * submission is authorized by this operation. Failure leaves the table intact.
+ */
+int nexus_v1_fixed_project_mesh(const Nexus_V1_DgnMesh *mesh,
+                                 const int32_t matrix[12], uint32_t *table,
+                                 size_t table_count);
+
+/*
+ * Gather and order one source face using the projected table. Triangle
+ * corners repeat the third vertex, as in the source. Return the same status
+ * as nexus_v1_fixed_face_order. Invalid input leaves the output unchanged.
+ */
+int nexus_v1_fixed_order_mesh_face(const Nexus_V1_DgnMesh *mesh,
+                                    size_t face_index, const uint32_t *table,
+                                    size_t table_count, const int32_t bounds[4],
+                                    uint32_t ordered[4]);
 
 #endif

@@ -329,3 +329,28 @@ This comparison does not establish command submission or final rasterization.
 python3 scripts/analyze_nexus_ymir_face_order.py \
   --dump /path/to/ymir/dumps --library /path/to/native-library
 ```
+
+## Structure3 mesh adapter
+
+The fixed projection module accepts a validated `Nexus_V1_DgnMesh` and
+projects its vertices into caller-owned storage. It can gather and order a
+face from the mesh's original corner indices. The caller must supply the
+instance matrix and screen bounds. The adapter does not authorize raster
+submission or infer a live instance matrix.
+
+The face-gather analyzer can also verify the adapter against the original
+retail mesh. Build a test library with the probe and pass `--verify-mesh`
+alongside the existing analyzer arguments.
+
+```sh
+cc -std=c11 -shared -fPIC -Iinclude \
+  tests/nexus_v1_fixed_projection_probe.c \
+  src/nexus/nexus_v1_fixed_projection.c src/nexus/nexus_v1_dgn_mesh.c \
+  -o /path/to/mesh-library
+```
+
+For LEV01 entry 9, all 117 projected vertices and 64 joined faces
+passed the adapter comparison. The ordering check compares the adapter
+against the native ordering helper using the original source indices.
+The separate staging and ordering traces establish the captured
+intermediate results. No live draw or scene ownership is proven here.

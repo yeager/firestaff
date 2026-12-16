@@ -175,3 +175,55 @@ int nexus_v1_fixed_face_order(const uint32_t corners[4], const int32_t bounds[4]
     for (i = 0; i < 4; ++i) ordered[i] = result[i];
     return 1;
 }
+
+static int valid_mesh(const Nexus_V1_DgnMesh *mesh)
+{
+    return mesh && mesh->status == NEXUS_V1_DGN_MESH_READY_GEOMETRY &&
+        mesh->canonical_source_verified && mesh->can_submit_geometry &&
+        mesh->vertex_count > 0 && mesh->vertex_count <= NEXUS_V1_DGN_MESH_MAX_VERTICES &&
+        mesh->face_count > 0 && mesh->face_count <= NEXUS_V1_DGN_MESH_MAX_FACES &&
+        mesh->corner_count > 0 && mesh->corner_count <= NEXUS_V1_DGN_MESH_MAX_CORNERS;
+}
+
+int nexus_v1_fixed_project_mesh(const Nexus_V1_DgnMesh *mesh,
+                                 const int32_t matrix[12], uint32_t *table,
+                                 size_t table_count)
+{
+    size_t i;
+    unsigned pass;
+    if (!valid_mesh(mesh) || !matrix || !table || table_count < (size_t)mesh->vertex_count)
+        return 0;
+    for (pass = 0; pass < 2; ++pass) {
+        for (i = 0; i < (size_t)mesh->vertex_count; ++i) {
+            const Nexus_V1_DgnMeshFixedVertex *v = &mesh->vertices[i];
+            int32_t xyz[3] = {v->x, v->y, v->z}, xy[2];
+            if (!nexus_v1_fixed_project(xyz, matrix, xy) ||
+                xy[0] < -32768 || xy[0] > 32767 || xy[1] < -32768 || xy[1] > 32767)
+                return 0;
+            if (pass) table[i] = ((uint32_t)(uint16_t)xy[0] << 16) | (uint16_t)xy[1];
+        }
+    }
+    return 1;
+}
+
+int nexus_v1_fixed_order_mesh_face(const Nexus_V1_DgnMesh *mesh,
+                                    size_t face_index, const uint32_t *table,
+                                    size_t table_count, const int32_t bounds[4],
+                                    uint32_t ordered[4])
+{
+    const Nexus_V1_DgnMeshFace *face;
+    uint16_t indices[4];
+    uint32_t corners[4];
+    int i;
+    if (!valid_mesh(mesh) || face_index >= (size_t)mesh->face_count ||
+        !table || table_count < (size_t)mesh->vertex_count || !bounds || !ordered)
+        return -1;
+    face = &mesh->faces[face_index];
+    if ((face->corner_count != 3 && face->corner_count != 4) || face->first_corner < 0 ||
+        face->first_corner > mesh->corner_count - face->corner_count) return -1;
+    for (i = 0; i < face->corner_count; ++i)
+        indices[i] = mesh->corner_vertex_indexes[face->first_corner + i];
+    if (face->corner_count == 3) indices[3] = indices[2];
+    if (!nexus_v1_fixed_face(table, (size_t)mesh->vertex_count, indices, corners)) return -1;
+    return nexus_v1_fixed_face_order(corners, bounds, ordered);
+}
