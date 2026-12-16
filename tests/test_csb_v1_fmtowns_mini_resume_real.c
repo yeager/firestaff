@@ -215,7 +215,6 @@ static int audit_original_f0172_ordinals(M11_GameViewState *view)
                         if (element == DUNGEON_ELEMENT_TELEPORTER) {
                             ++teleporter_sensor_overrides;
                         }
-                        break;
                     }
                     thing = (int)csb_v1_dungeon_f0159_get_next_thing_pc34(
                         dungeon, handle);

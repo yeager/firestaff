@@ -653,8 +653,40 @@ static void test_fmtowns_game_program_handoff(void)
     csb_v1_boot_cleanup(&profile);
 }
 
+static void test_sensor_order(void)
+{
+    static CSB_V1_BootProfile profile;
+    static CSB_V1_DungeonData dungeon;
+    static uint8_t raw[96];
+    memset(&profile, 0, sizeof(profile));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0, sizeof(raw));
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.square_bytes = 1;
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 1;
+    dungeon.square_first_thing_base = 20;
+    dungeon.square_first_thing_count = 1;
+    dungeon.thing_data_bases[3] = 40;
+    dungeon.thing_type_counts[3] = 2;
+    raw[0] = 0x30; /* Corridor with a Thing list. */
+    raw[20] = 0x00; raw[21] = 0x0c; /* Sensor zero. */
+    raw[40] = 0x01; raw[41] = 0x0c; /* Next sensor. */
+    raw[44] = 0; raw[45] = 0;
+    raw[48] = 0xfe; raw[49] = 0xff;
+    raw[52] = 0; raw[53] = 0x10;
+    profile.runtime.dungeon_handle = &dungeon;
+    CHECK(csb_v1_boot_floor_ornament_ordinal_pc34(&profile, 0, 0) == 1,
+          "last floor sensor overrides zero");
+    raw[45] = 0x10; raw[53] = 0;
+    CHECK(csb_v1_boot_floor_ornament_ordinal_pc34(&profile, 0, 0) == 0,
+          "last zero floor sensor suppresses ornament");
+}
+
 int main(void)
 {
+    test_sensor_order();
     printf("=== CSB V1 Boot Profile Smoke Test ===\n\n");
     test_defaults();
     test_scan_missing_data();

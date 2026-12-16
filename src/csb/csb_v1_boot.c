@@ -10474,7 +10474,6 @@ int csb_v1_boot_floor_ornament_ordinal_pc34(
                     (uint16_t)record[4] | ((uint16_t)record[5] << 8);
                 ordinal = (int)((flags_word >> 12) & 0x0fu);
             }
-            break;
         }
         thing = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, thing);
     }
