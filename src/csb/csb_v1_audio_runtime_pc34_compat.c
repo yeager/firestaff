@@ -257,17 +257,19 @@ int csb_v1_audio_runtime_load_fmtowns_sound_payload_bytes(
         (size_t)sampleBytes > (size_t)storedBytes - 2u) goto cleanup;
     outPayload->bytes = (uint8_t*)malloc(sampleBytes);
     if (!outPayload->bytes) goto cleanup;
-    /* F31 is not F20 PCM.  TOWNSIO.C F0060 first biases the signed source
-     * byte by 0x80 and then folds the upper half before placing it in the
-     * Towns SND buffer.  The host transport consumes signed PCM, so retain
-     * the exact resulting byte representation here rather than handing the
-     * raw GRAPHICS.DAT record to SDL.  Leaving this conversion to a caller
-     * used to make CSB effects sound as a harsh, repeatedly triggered buzz.
-     */
+    /* TOWNSIO.C F0060 converts the source to RF5C68 sign-magnitude PCM.
+     * The host consumes signed linear PCM, so decode the chip representation
+     * after applying the original conversion. Bit 7 is positive and the
+     * low seven bits are magnitude (RF5C68, as in MAME rf5c68.cpp).
+     * Treating these bytes as two's complement turns both zero encodings
+     * into different amplitudes and produces severe distortion. */
     for (index = 0u; index < sampleBytes; ++index) {
         uint8_t sample = (uint8_t)(graphics[dataOffset + 2u + index] + 0x80u);
+        int magnitude;
         if (sample & 0x80u) sample ^= 0x7fu;
-        outPayload->bytes[index] = sample;
+        magnitude = sample & 0x7fu;
+        outPayload->bytes[index] =
+            (uint8_t)(int8_t)((sample & 0x80u) ? magnitude : -magnitude);
     }
     outPayload->byteCount = sampleBytes;
     outPayload->spec = *spec;

@@ -495,6 +495,9 @@ int csb_v1_atari_save_decode_party_pc34_compat(
         champion->MaximumStamina = (int16_t)read_be16(source + 58u);
         champion->CurrentMana = (int16_t)read_be16(source + 60u);
         champion->MaximumMana = (int16_t)read_be16(source + 62u);
+        /* ReDMCSB DEFS.H CHAMPION.ActionDefense is a signed word at +64.
+         * Preserve its full bit pattern in the runtime's uint16_t field. */
+        champion->ActionDefense = read_be16(source + 64u);
         champion->Food = (int16_t)read_be16(source + 66u);
         champion->Water = (int16_t)read_be16(source + 68u);
         for (stat = 0; stat < CSB_V1_STAT_COUNT; ++stat) {
@@ -627,6 +630,7 @@ static void csb_v1_atari_save_write_owned_champion(uint8_t *dst,
     write_be16(dst + 58u, (uint16_t)champion->MaximumStamina);
     write_be16(dst + 60u, (uint16_t)champion->CurrentMana);
     write_be16(dst + 62u, (uint16_t)champion->MaximumMana);
+    write_be16(dst + 64u, champion->ActionDefense);
     write_be16(dst + 66u, (uint16_t)champion->Food);
     write_be16(dst + 68u, (uint16_t)champion->Water);
     for (i = 0; i < CSB_V1_STAT_COUNT; ++i) {

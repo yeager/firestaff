@@ -76,7 +76,8 @@ static int native_champion_header_matches(const uint8_t *bytes,
     size_t second = info->character_record_bytes / 2u;
     size_t count = info->character_data_bytes / 2u;
     return native_plain_word(characters, character_key, count, second + 12u) == 0x5152u &&
-           native_plain_word(characters, character_key, count, second + 14u) == 0x0301u;
+           native_plain_word(characters, character_key, count, second + 14u) == 0x0301u &&
+           native_plain_word(characters, character_key, count, second + 32u) == 0xfff6u;
 }
 
 int main(void)
@@ -451,6 +452,8 @@ int main(void)
         runtime.game_time != 19u || runtime.party_state.PartyMapX != 22 ||
         runtime.party_state.ChampionCount != 1 ||
         strcmp(runtime.party_state.Champions[0].Name, "HALK") != 0 ||
+        /* The supplied Atari MINI has ActionDefense = -10 at CHAMPION +64. */
+        runtime.party_state.Champions[0].ActionDefense != 0xfff6u ||
         csb_v1_dungeon_get_current() != runtime.dungeon_handle ||
         strcmp(csb_v1_runtime_original_atari_save_source_path(&runtime), path) != 0 ||
         !csb_v1_runtime_original_atari_save_source_current(&runtime) ||
@@ -523,6 +526,7 @@ int main(void)
             strcpy(party.Champions[1].Title, "ABCDEFGHIJKLMNOPQRS");
             party.Champions[1].Direction = 3u;
             party.Champions[1].Cell = 1u;
+            party.Champions[1].ActionDefense = 0xfff6u;
             party.Champions[1].CsbWinByte30 = 17u;
             party.Champions[1].CsbWinByte31 = 23u;
             party.Champions[1].CsbWinByte33 = -7;
@@ -535,6 +539,7 @@ int main(void)
                 strcmp(decoded_party.Champions[1].Title, "ABCDEFGHIJKLMNOPQRS") != 0 ||
                 decoded_party.Champions[1].Direction != 3u ||
                 decoded_party.Champions[1].Cell != 1u ||
+                decoded_party.Champions[1].ActionDefense != 0xfff6u ||
                 decoded_party.Champions[1].CsbWinByte30 != 17u ||
                 decoded_party.Champions[1].CsbWinByte31 != 23u ||
                 decoded_party.Champions[1].CsbWinByte33 != -7) {

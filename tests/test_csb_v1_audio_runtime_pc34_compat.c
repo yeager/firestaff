@@ -258,11 +258,23 @@ static void test_fmtowns_source_sample_cap(void)
         (uint8_t)(31938u >> 8);
     graphics[header] = 32000u >> 8;
     graphics[header + 1u] = (uint8_t)32000u;
+    graphics[header + 2u] = 0u;
+    graphics[header + 3u] = 127u;
+    graphics[header + 4u] = 128u;
+    graphics[header + 5u] = 255u;
+    graphics[header + 6u] = 1u;
+    graphics[header + 7u] = 129u;
     CHECK(csb_v1_audio_runtime_load_fmtowns_sound_payload_bytes(
               graphics, size, CSB_V1_SOUND_METALLIC_THUD, &payload) &&
           payload.byteCount == 31936u && payload.bytes &&
-          payload.bytes[0] == 0xffu,
+          (int8_t)payload.bytes[0] == 127,
           "F0060 clamps before reading the F31 PCM payload");
+    CHECK(payload.bytes && (int8_t)payload.bytes[1] == 0 &&
+          (int8_t)payload.bytes[2] == 0 &&
+          (int8_t)payload.bytes[3] == -127 &&
+          (int8_t)payload.bytes[4] == 126 &&
+          (int8_t)payload.bytes[5] == -1,
+          "F31 RF5C68 sign-magnitude becomes signed linear host PCM");
     csb_v1_audio_runtime_fmtowns_sound_payload_free(&payload);
     /* A record shorter than the clamped count still fails admission. */
     graphics[4u + index * 2u] = 2u;
