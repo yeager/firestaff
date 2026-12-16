@@ -103,3 +103,33 @@ The neutral traces are from the face-selection and movement captures. The Up
 traces are from the paired movement vertex-table and matrix-writer captures.
 The helper is compiled into the Nexus library, but the viewport remains gated
 until the runtime matrix and source-instance ownership are established.
+
+## Affine matrix composition
+
+The retail SH-2 routine at `0x06088c72` composes row-major 3x4 matrices.
+Its caller at `0x06089ca2` passes the parent matrix in R4, the stack
+matrix in R5 and the destination in R6. The routine uses three signed
+MAC.L operations and XTRCT for each coefficient. Translation includes
+the parent translation. The C helper uses checked 64-bit arithmetic and
+rejects results outside signed 32-bit range.
+
+In the Japanese retail frame 1605 capture, the last call targeting
+`0x06097144` has R4=`0x060969d4` and R5=`0x06096ac4`. Composing the
+capture-end WRAM matrices reproduces all 12 recorded output words. The
+destination in the final dump also matches those writes. Input values
+come from the end of the capture, so this check does not establish that
+they were unchanged throughout the call. Earlier writes cannot safely
+be used as a substitute for call-time input snapshots.
+
+Use a Ymir debug capture with read-register tracing at
+`0x06088c8a`, a complete write trace covering the destination at the
+chosen frame, and a WRAM dump. Run the analyzer with the dump directory.
+
+```sh
+python3 scripts/analyze_nexus_ymir_matrix_compose.py /path/to/dumps \
+  --frame 1605 --destination 0x06097144 --native-library /path/to/libprojection.so
+```
+
+The analyzer checks the Python and optional native results against the
+recorded stores. Runtime instance ownership and viewport admission
+remain unresolved.

@@ -22,6 +22,31 @@ static int64_t divide_floor(int64_t numerator, int64_t denominator) {
     return quotient;
 }
 
+
+int nexus_v1_fixed_compose(const int32_t left[12], const int32_t right[12],
+                           int32_t output[12]) {
+    int32_t result[12];
+    unsigned row, column, k;
+    if (!left || !right || !output) return 0;
+    for (row = 0; row < 3; ++row) {
+        for (column = 0; column < 4; ++column) {
+            int64_t sum = 0;
+            int64_t value;
+            for (k = 0; k < 3; ++k) {
+                if (!add_checked(&sum, (int64_t)left[4 * row + k] * right[4 * k + column]))
+                    return 0;
+            }
+            if (column == 3 && !add_checked(&sum, (int64_t)left[4 * row + 3] * 65536))
+                return 0;
+            value = divide_floor(sum, 65536);
+            if (value < INT32_MIN || value > INT32_MAX) return 0;
+            result[4 * row + column] = (int32_t)value;
+        }
+    }
+    for (k = 0; k < 12; ++k) output[k] = result[k];
+    return 1;
+}
+
 int nexus_v1_fixed_project(const int32_t xyz[3], const int32_t matrix[12],
                            int32_t xy[2]) {
     int32_t transformed[3];
