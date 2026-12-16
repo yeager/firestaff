@@ -1143,6 +1143,11 @@ void dm1_viewport_3d_draw_floor_ceiling(DM1_Viewport3DState *state);
  *
  * Source: DUNVIEW.C F0100_DUNGEONVIEW_DrawWallSetBitmap (line 3048)
  */
+/* Draw a decoded indexed source using its own dimensions and row stride. */
+void dm1_viewport_3d_draw_indexed_wall(
+    DM1_Viewport3DState *state, const uint8_t *pixels,
+    int width, int height, const DM1_WallFrame *frame, bool mirrored);
+
 void dm1_viewport_3d_draw_wall(DM1_Viewport3DState *state,
                                const uint8_t *wall_bitmap,
                                const DM1_WallFrame *frame);

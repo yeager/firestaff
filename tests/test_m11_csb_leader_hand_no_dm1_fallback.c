@@ -924,6 +924,61 @@ int main(void)
                   state.v1ObjectDescriptionThing == dagger,
               "CSB eye panel retains the F0141-admitted runtime Thing receipt");
         (void)M11_GameView_DismissDialogOverlay(&state);
+        (void)M11_GameView_HandlePointerButtonRelease(&state, 20, 54, 0);
+        /* PANEL.C F0342 uses the native potion Power and F0303 skill of
+         * G0423, not the unrelated DM1 world.things / skill mirror. */
+        {
+            CSB_V1_Champion saved_champion = profile.runtime.party_state.Champions[0];
+            CSB_V1_Champion *native = &profile.runtime.party_state.Champions[0];
+            int i;
+            for (i = 0; i < (int)(sizeof(native->Slots) / sizeof(native->Slots[0])); ++i)
+                native->Slots[i] = THING_NONE;
+            native->SkillExperienceValid = 1;
+            native->SkillExperience[2] = 1000;
+            native->SkillTemporaryExperience[2] = 0;
+            profile.runtime.object_names[151][0] = 0;
+            snprintf(profile.runtime.object_names[151],
+                     sizeof(profile.runtime.object_names[151]), "%s", "VEN POTION");
+            snprintf(profile.runtime.object_names[163],
+                     sizeof(profile.runtime.object_names[163]), "%s", "WATER FLASK");
+            check(M11_GameView_SetV1LeaderHandObject(&state, ven_potion),
+                  "CSB potion eye admits native potion");
+            check(M11_GameView_HandlePointerButton(&state, 20, 54,
+                      M11_DM1_MOUSE_MASK_LEFT) == M11_GAME_INPUT_REDRAW &&
+                  strcmp(state.v1ObjectDescriptionName, "a VEN POTION") == 0,
+                  "CSB skilled priest sees native potion power symbol");
+            (void)M11_GameView_DismissDialogOverlay(&state);
+            (void)M11_GameView_HandlePointerButtonRelease(&state, 20, 54, 0);
+            native->SkillExperience[2] = 0;
+            check(M11_GameView_HandlePointerButton(&state, 20, 54,
+                      M11_DM1_MOUSE_MASK_LEFT) == M11_GAME_INPUT_REDRAW &&
+                  strcmp(state.v1ObjectDescriptionName, "VEN POTION") == 0,
+                  "CSB unskilled priest sees no power symbol");
+            (void)M11_GameView_DismissDialogOverlay(&state);
+            (void)M11_GameView_HandlePointerButtonRelease(&state, 20, 54, 0);
+            native->SkillExperience[2] = 1000;
+            write_u16(raw + 14, (15u << 8) | 80u);
+            check(M11_GameView_HandlePointerButton(&state, 20, 54,
+                      M11_DM1_MOUSE_MASK_LEFT) == M11_GAME_INPUT_REDRAW &&
+                  strcmp(state.v1ObjectDescriptionName, "WATER FLASK") == 0,
+                  "CSB water flask never shows a power symbol");
+            (void)M11_GameView_DismissDialogOverlay(&state);
+            (void)M11_GameView_HandlePointerButtonRelease(&state, 20, 54, 0);
+            snprintf(profile.runtime.object_names[195],
+                     sizeof(profile.runtime.object_names[195]), "%s", "EMPTY FLASK");
+            write_u16(raw + 14, (20u << 8) | 160u);
+            check(M11_GameView_HandlePointerButton(&state, 20, 54,
+                      M11_DM1_MOUSE_MASK_LEFT) == M11_GAME_INPUT_REDRAW &&
+                  strcmp(state.v1ObjectDescriptionName, "c EMPTY FLASK") == 0,
+                  "CSB empty flask retains its previous power symbol");
+            (void)M11_GameView_DismissDialogOverlay(&state);
+            (void)M11_GameView_HandlePointerButtonRelease(&state, 20, 54, 0);
+            write_u16(raw + 14, (3u << 8) | 80u);
+            profile.runtime.party_state.Champions[0] = saved_champion;
+            check(M11_GameView_SetV1LeaderHandObject(&state, dagger),
+                  "restore CSB leader-hand object after potion eye");
+        }
+        (void)M11_GameView_DismissDialogOverlay(&state);
         /* ReDMCSB COMMAND.C C116 opens champion 0's action list through
          * F0389; C114 then invokes its second row through F0391. Exercise
          * the real pointer route, not just the public action helper. */

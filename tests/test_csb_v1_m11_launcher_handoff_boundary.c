@@ -469,6 +469,21 @@ static int frame_region_matches_bitmap(const unsigned char *framebuffer,
     return 1;
 }
 
+/* Native Amiga frames carry the copper palette bank in the high nibble.
+ * Compare the source bitmap's four-bit pixels independently of that bank. */
+static int frame_region_matches_csb_amiga_bitmap(
+    const unsigned char *framebuffer, int stride, int x, int y,
+    const unsigned char *bitmap, int width, int height)
+{
+    if (!framebuffer || !bitmap || x < 0 || y < 0 || width <= 0 ||
+        height <= 0 || stride < x + width) return 0;
+    for (int row = 0; row < height; ++row)
+        for (int col = 0; col < width; ++col)
+            if ((framebuffer[(y + row) * stride + x + col] & 15u) !=
+                bitmap[row * width + col]) return 0;
+    return 1;
+}
+
 static int frame_rect_is_color(const unsigned char* pixels,
                                int x,
                                int y,
@@ -530,6 +545,14 @@ static void expect_amiga_dungeon_palette(const char *label)
             }
         }
     }
+    /* DATA.C G0021 row 1 color 1 = 0x444; row 5 color 1 = 0x000.
+     * Bank 0 is the fixed G0347 UI palette, bank 1 is dungeon row 0. */
+    if (matches) {
+        const uint8_t row1[3] = {16u, 16u, 16u};
+        const uint8_t row5[3] = {0u, 0u, 0u};
+        matches = !memcmp(palette[33], row1, 3) &&
+                  !memcmp(palette[97], row5, 3);
+    }
     expect_true(matches, label);
 }
 
@@ -551,7 +574,7 @@ static void expect_amiga_c013_source_frame(M11_GameViewState *view,
                     queried_width == 87u && queried_height == 45u &&
                     c013 && c013->loaded && c013->pixels &&
                     c013->width == 87u && c013->height == 45u &&
-                    frame_region_matches_bitmap(framebuffer, 320,
+                    frame_region_matches_csb_amiga_bitmap(framebuffer, 320,
                                                 movement.x, movement.y,
                                                 c013->pixels, c013->width,
                                                 c013->height) &&
@@ -568,6 +591,20 @@ static void expect_amiga_c013_source_frame(M11_GameViewState *view,
                 label);
     expect_amiga_dungeon_palette(
         "Amiga C013 publishes the original G0021 dungeon palette");
+    {
+        int palette_index = M11_GameView_GetDungeonPaletteIndex(view);
+        int bands_ok = palette_index >= 0 && palette_index < 6;
+        for (int y = 0; y < 200 && bands_ok; ++y) {
+            unsigned int bank = y >= 31 && y < 170 ?
+                (unsigned int)palette_index + 1u : 0u;
+            for (int x = 0; x < 320; ++x)
+                if ((framebuffer[y * 320 + x] >> 4) != bank) {
+                    bands_ok = 0;
+                    break;
+                }
+        }
+        expect_true(bands_ok, "Amiga F0508 copper bands cover the full screen");
+    }
 }
 
 /* ReDMCSB ACTIDRAW.C F0387 replaces C013 with C010 while a champion is
@@ -595,11 +632,11 @@ static void expect_amiga_c010_action_menu_source_frame(M11_GameViewState *view,
     expect_true(c010 && c010->loaded && c010->pixels &&
                     c010->width == 87u && c010->height == 45u &&
                     c013 && c013->loaded && c013->pixels &&
-                    frame_region_matches_bitmap(framebuffer, 320,
+                    frame_region_matches_csb_amiga_bitmap(framebuffer, 320,
                                                 action.x, action.y,
                                                 c010->pixels, c010->width,
                                                 c010->height) &&
-                    !frame_region_matches_bitmap(framebuffer, 320,
+                    !frame_region_matches_csb_amiga_bitmap(framebuffer, 320,
                                                  action.x, action.y,
                                                  c013->pixels, c013->width,
                                                  c013->height),
@@ -1295,7 +1332,7 @@ static void expect_amiga_c009_spell_source_frame(M11_GameViewState *view,
     c009 = M11_AssetLoader_Load(&view->assetLoader, 9u);
     expect_true(c009 && c009->loaded && c009->pixels &&
                     c009->width == 87u && c009->height == 25u &&
-                    frame_region_matches_bitmap(framebuffer, 320, 233, 42,
+                    frame_region_matches_csb_amiga_bitmap(framebuffer, 320, 233, 42,
                                                 c009->pixels, c009->width,
                                                 c009->height),
                 label);
@@ -2570,7 +2607,7 @@ static void expect_amiga_f0104_original_pit_material(
                     }
                     if (production_pit_frame[destination] !=
                         production_corridor_frame[destination]) {
-                        if (production_pit_frame[destination] == source_pixel)
+                        if ((production_pit_frame[destination] & 15u) == source_pixel)
                             ++production_source_pixels;
                     }
                 }

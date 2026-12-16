@@ -55,6 +55,19 @@ int main(void)
     memset(pixels, 3, sizeof(pixels));
     if (csb_v1_atari_hud_draw_bar_graphs(pixels, sizeof(pixels), champions) ||
         pixels[46 + WIDTH * 2] != 3u) return 4;
+    /* F0287 truncates the fixed point ratio before rounding. Mana
+     * saturates before division, including a zero maximum. */
+    champions[0].current[0] = 50u;
+    champions[0].maximum[0] = 100u;
+    champions[0].current[1] = 985u;
+    champions[0].maximum[1] = 1026u;
+    champions[0].current[2] = 1u;
+    champions[0].maximum[2] = 0u;
+    if (!csb_v1_atari_hud_draw_bar_graphs(pixels, sizeof(pixels), champions) ||
+        !expect_pixel(pixels, 53, 2, 12u, "stamina fixed point top") ||
+        !expect_pixel(pixels, 53, 3, 7u, "stamina fixed point fill") ||
+        !expect_pixel(pixels, 60, 2, 7u, "mana saturates before division"))
+        return 8;
     /* F0393 selected caster 1: selected [247,291] x [42,49],
      * living caster 0 [233,244], caster 3 [308,319]. F0006
      * toggles only the third Atari bitplane, preserving other bits. */

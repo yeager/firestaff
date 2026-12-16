@@ -2347,6 +2347,9 @@ int csb_v1_runtime_f0390_refresh_champion_directions_pc34_compat(
 /* F0407/F0225 bounded native route. Returns 1 for a completed
  * no-Chaos/boundary action, 0 for invalid input, -1 for the unresolved
  * Lord Chaos relocation/endgame branch. No effects are committed on -1. */
+/* F0225 native ordinary-corridor Chaos route. -2 means F0446 is needed;
+ * -1 means the selected F0267 route is unsupported. Neither mutates state. */
+int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index);
 int csb_v1_runtime_fuse_no_chaos_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index);
 int csb_v1_runtime_f0406_face_party_pc34_compat(
@@ -2783,6 +2786,13 @@ int csb_v1_runtime_write_container_slots(
     uint16_t container_thing,
     const uint16_t slots[8]);
 
+/* CHAMPION.C F0302/F0300/F0301: commit a chest-slot exchange
+ * and its inventory champion's incremental load change. */
+int csb_v1_runtime_exchange_chest_slots_f0302(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint16_t container_thing, const uint16_t slots[8],
+    uint16_t removed, uint16_t added);
+
 int csb_v1_runtime_set_thing_next(
     CSB_V1_RuntimeProfile *profile,
     uint16_t thing,
@@ -2842,6 +2852,9 @@ int csb_v1_runtime_drink_waterskin_from_leader_hand_pc34(
 int csb_v1_runtime_consume_food_from_leader_hand_pc34(
     CSB_V1_RuntimeProfile *profile,
     int champion_index);
+/* CLIKVIEW.C F0377:419-496, after F0601 identifies the facing fountain.
+ * Returns 1 for a drink or a filled native container, 0 for no change. */
+int csb_v1_runtime_use_facing_fountain_pc34(CSB_V1_RuntimeProfile *profile);
 /* PANEL.C F0349 requests C08 after the four food mouth frames. */
 int csb_v1_runtime_request_food_swallow_pc34(
     CSB_V1_RuntimeProfile *profile);

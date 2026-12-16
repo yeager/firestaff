@@ -1776,6 +1776,7 @@ int M11_GameView_GetCsbAtariFloorClickBounds(
 static CSB_V1_AtariF0115ClickBounds s_m11_csb_atari_c05_click_zone[4];
 static int s_m11_csb_atari_facing_alcove;
 static int s_m11_csb_atari_facing_vi_altar;
+static int s_m11_csb_atari_facing_fountain;
 
 int M11_GameView_GetCsbAtariViAltarClickBounds(
     const M11_GameViewState *state, int *x, int *y, int *width, int *height)
@@ -8346,6 +8347,8 @@ static int m11_csb_atari_st_draw_wall_ornament(
         s_m11_csb_atari_facing_alcove = is_alcove;
         s_m11_csb_atari_facing_vi_altar =
             is_alcove && global_ordinal == csb_atari_st_g0192_alcove[1];
+        /* DUNVIEW.C F0107 -> F0601, G0193 contains wall ornament 35. */
+        s_m11_csb_atari_facing_fountain = global_ordinal == 35u;
     }
     /* ReDMCSB DUNVIEW.C F0107 calls the zero-order F0115 pass only after
      * drawing the D1C front wall (view square M606). Side-wall ornaments and
@@ -8633,6 +8636,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
         s_m11_csb_atari_c05_click_zone);
     s_m11_csb_atari_facing_alcove = 0;
     s_m11_csb_atari_facing_vi_altar = 0;
+    s_m11_csb_atari_facing_fountain = 0;
     memset(&s_m11_csb_atari_alcove_target, 0,
            sizeof(s_m11_csb_atari_alcove_target));
 
@@ -11647,8 +11651,6 @@ static int m11_csb_present_amiga_runtime_surface(
     const M11_AssetSlot *spell_surface = NULL;
     const M11_AssetSlot *inventory_surface = NULL;
     const M11_AssetSlot *portrait_surface = NULL;
-    uint8_t rgb4[256][3];
-    int color;
     int row;
     int portrait_index;
     int status_box_index;
@@ -11741,14 +11743,6 @@ static int m11_csb_present_amiga_runtime_surface(
     palette_index = m11_compute_dungeon_palette_index(state);
     if (palette_index < 0) palette_index = 0;
     if (palette_index > 5) palette_index = 5;
-    memset(rgb4, 0, sizeof(rgb4));
-    for (color = 0; color < 256; ++color) {
-        const uint16_t source = s_amiga_dungeon_palette_rgb4[palette_index][color & 15];
-        rgb4[color][0] = (uint8_t)((source >> 8) & 15u);
-        rgb4[color][1] = (uint8_t)((source >> 4) & 15u);
-        rgb4[color][2] = (uint8_t)(source & 15u);
-    }
-    if (M11_Render_SetIndexedPaletteRgb4(rgb4) != M11_RENDER_OK) goto done;
     memset(framebuffer, 0, (size_t)framebuffer_width *
                            (size_t)framebuffer_height);
     if (!state->inventoryPanelActive && !state->candidateMirrorPanelActive &&
@@ -11817,6 +11811,15 @@ static int m11_csb_present_amiga_runtime_surface(
                    32u);
         }
     }
+    /* ReDMCSB DRAWVIEW.C F0565 and EXEC.C F0508 switch the
+     * middle palette at scanlines 31/170. The top and bottom retain
+     * G0347 (initialized from G0021[0]); inventory uses G0347 throughout.
+     * Reuse the indexed scanline banking also used by the Amiga DM1 route.
+     * The old global palette darkened champion and bottom HUD pixels. */
+    if (!m11_dm1_amiga_apply_runtime_palette(
+            framebuffer, framebuffer_width, framebuffer_height, palette_index,
+            state->inventoryPanelActive || state->candidateMirrorPanelActive ||
+                state->candidateMirrorRenameActive)) goto done;
     ok = 1;
 done:
     return ok;
@@ -26877,8 +26880,19 @@ int M11_GameView_ProbeF0230ParryAdjustedAttack(
 static int m11_game_view_get_f0352_potion_priest_skill(
     const M11_GameViewState* state,
     int championIndex) {
-    int priestSkill = M11_GameView_GetSkillLevel(
-        state, championIndex, DM1_SKILL_IDX_PRIEST);
+    int priestSkill;
+    if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbBootProfile) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        /* PANEL.C F0342 queries F0303 against the inventory champion,
+         * including native temporary experience and equipment. */
+        priestSkill = csb_v1_runtime_get_champion_skill_level(
+            &profile->runtime, championIndex, 2);
+    } else {
+        priestSkill = M11_GameView_GetSkillLevel(
+            state, championIndex, DM1_SKILL_IDX_PRIEST);
+    }
     return priestSkill < 0 ? 0 : priestSkill;
 }
 
@@ -55283,6 +55297,31 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
             return M11_GAME_INPUT_REDRAW;
         }
     }
+    /* F0377 checks front-wall fountain before the throw lane. For an
+     * occupied hand, the source's two front-floor drop boxes take precedence.
+     * The fountain flag and C05 rectangle belong to the same F0107 frame. */
+    if (atariSt && state == s_m11_csb_atari_click_owner &&
+        s_m11_csb_atari_facing_fountain &&
+        m11_csb_atari_c05_contains(localX, localY) &&
+        !(DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE &&
+          localY + 33 >= 148 && localY + 33 <= 168 &&
+          localX >= 24 && localX <= 199)) {
+        CSB_V1_BootProfile *boot = (CSB_V1_BootProfile *)state->csbBootProfile;
+        unsigned short hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
+        int changed = csb_v1_runtime_use_facing_fountain_pc34(&boot->runtime);
+        /* F0372 follows the fountain branch even for an unsuitable object. */
+        int triggered = csb_v1_boot_runtime_trigger_front_wall_ornament_click_pc34(
+            boot, hand, &leaderHand);
+        if (changed || triggered > 0) {
+            m11_sync_csb_state_from_boot_profile(state, boot);
+            m11_set_status(state, "FOUNTAIN", changed ?
+                (hand == THING_NONE ? "DRANK WATER" : "CONTAINER FILLED") :
+                "WALL SENSOR");
+            m11_refresh_hash(state);
+            return M11_GAME_INPUT_REDRAW;
+        }
+        return M11_GAME_INPUT_IGNORED;
+    }
     if (atariSt &&
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != THING_NONE) {
         /* CLIKVIEW.C F0377 uses COMMAND.C G0462 for held-object drops.
@@ -71359,7 +71398,7 @@ static int m11_perform_fuse_action(M11_GameViewState* state,
     int mapIndex, mapX, mapY;
     if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
         CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
-        return profile && csb_v1_runtime_fuse_no_chaos_pc34(
+        return profile && csb_v1_runtime_fuse_pc34(
             &profile->runtime, championIndex) == 1;
     }
     if (!m11_party_front_square(state, &mapIndex, &mapX, &mapY)) return 0;
@@ -74539,7 +74578,7 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                 int result;
                 if (!profile) return 0;
                 m11_set_champion_direction_to_party_f0406(state, champ);
-                result = csb_v1_runtime_fuse_no_chaos_pc34(&profile->runtime, championIndex);
+                result = csb_v1_runtime_fuse_pc34(&profile->runtime, championIndex);
                 /* Lord Chaos movement and F0446 require native CSB ownership.
                  * Never route those branches through the DM1 world. */
                 if (result < 0) {
@@ -76884,6 +76923,28 @@ static int m11_draw_v1_eye_panel_body(M11_GameViewState* state) {
         DM1_V1_M11Runtime_CloseOpenChestPc34Compat(state);
 
         if (itemType == THING_TYPE_POTION &&
+            state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+            state->csbBootProfile) {
+            const CSB_V1_BootProfile *profile =
+                (const CSB_V1_BootProfile *)state->csbBootProfile;
+            const uint8_t *record;
+            int type, size;
+            record = csb_v1_dungeon_get_thing_record(
+                profile->runtime.dungeon_handle, thing, &type, NULL, &size);
+            /* F0342 reads POTION.Power from the native Thing. CSB has no
+             * populated DM1 world.things potion array on this route. F31J
+             * uses its Japanese name path without the English prefix. */
+            if (record && type == THING_TYPE_POTION && size >= 4 &&
+                profile->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) {
+                char formatted[64];
+                if (INVENTORY_Compat_FormatPotionEyeDescription(
+                        itemType, itemIcon, record[2],
+                        (unsigned)m11_game_view_get_f0352_potion_priest_skill(
+                            state, championIndex),
+                        itemName, formatted, sizeof(formatted), NULL))
+                    snprintf(itemName, sizeof(itemName), "%s", formatted);
+            }
+        } else if (itemType == THING_TYPE_POTION &&
             state->world.things && state->world.things->potions &&
             thingIndex >= 0 && thingIndex < state->world.things->potionCount) {
             char eyePanelName[64];
@@ -77189,7 +77250,10 @@ static int m11_process_v1_chest_slot_box_click(M11_GameViewState* state,
         /* Keep CSB's runtime-owned linked storage current for its consumers
          * and native saves, but do not reconstruct G0425 from that packed
          * projection while the panel remains open (CHEST.C F0333/F0334). */
-        if (!m11_v1_write_open_chest_slots(state, slots)) return 0;
+        CSB_V1_BootProfile *boot = state->csbBootProfile;
+        if (!boot || !csb_v1_runtime_exchange_chest_slots_f0302(
+                &boot->runtime, m11_inventory_champion_index(state),
+                state->v1OpenChestThing, slots, slotThing, leaderThing)) return 0;
     }
     {
         /* CHAMPION.C F0302 changes G0425; CHEST.C F0334 consumes it on
@@ -90672,16 +90736,16 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             int palette_level = m11_compute_dungeon_palette_index(state);
             if (palette_level < 0) palette_level = 0;
             if (palette_level > 5) palette_level = 5;
-            /* PALETTE.C F0390 selects C00_LIGHT0..C05_LIGHT5. F31 stores
-             * dungeon colours at DAC indices 16..31, while M11's decoded
-             * four-bit raster carries their low source nibble. */
+            /* F31 DRAWVIEW.C F0097 selects C00..C05 only for DAC
+             * 16..31. C08_INVENTORY restores the bright row there.
+             * The UI's DAC 0..15 retains G8149_ICON (the LIGHT0 RGB
+             * values). The host uses bit 4 for that separate UI bank. */
+            if (state->inventoryPanelActive) palette_level = 0;
             for (color = 0; color < 256; ++color) {
-                rgb6[color][0] = state->csbFmtownsDungeonPaletteRgb6
-                    [palette_level][color & 15][0];
-                rgb6[color][1] = state->csbFmtownsDungeonPaletteRgb6
-                    [palette_level][color & 15][1];
-                rgb6[color][2] = state->csbFmtownsDungeonPaletteRgb6
-                    [palette_level][color & 15][2];
+                int row = (color & 16) ? 0 : palette_level;
+                memcpy(rgb6[color],
+                       state->csbFmtownsDungeonPaletteRgb6[row][color & 15],
+                       3u);
             }
             (void)M11_Render_SetIndexedPaletteRgb6(rgb6);
             csb_v22_inplace_draw_clear_indexed_palette();
@@ -91117,6 +91181,25 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                     framebufferWidth, framebufferHeight);
                 m11_draw_csb_fmtowns_movement(state, framebuffer,
                     framebufferWidth, framebufferHeight);
+            }
+            if (m11_csb_is_fmtowns_profile(
+                    (const CSB_V1_BootProfile *)state->csbBootProfile) &&
+                !state->inventoryPanelActive &&
+                m11_compute_dungeon_palette_index(state) != 0) {
+                int vx, vy, x, y;
+                csb_v1_boot_viewport_origin_pc34(
+                    (const CSB_V1_BootProfile *)state->csbBootProfile,
+                    &vx, &vy);
+                /* F31 BlitToViewport sets DAC bit 4 for the 224x136
+                 * aperture. Screen-owned HUD pixels retain indices 0..15.
+                 * Keep viewport indices untouched for its source receipt. */
+                for (y = 0; y < 200; ++y)
+                    for (x = 0; x < 320; ++x)
+                        if (x < vx || x >= vx + 224 ||
+                            y < vy || y >= vy + 136)
+                            framebuffer[y * framebufferWidth + x] =
+                                (unsigned char)((framebuffer[
+                                    y * framebufferWidth + x] & 15u) | 16u);
             }
         }
         m11_draw_ra_overlay(state, framebuffer, framebufferWidth,

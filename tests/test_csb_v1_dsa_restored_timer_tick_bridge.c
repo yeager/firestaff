@@ -45,8 +45,58 @@ static uint32_t fnv1a32(const uint8_t *bytes, size_t size)
     return hash;
 }
 
+/* TIMELINE.C F0255 CHANGE8_03_FIX frees consumed bones from
+ * S21E onward. S20E only unlinks them, preserving F0164's ENDOfLIST. */
+static void check_altar_bones_edition_ownership(void)
+{
+    static const int variants[] = {
+        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
+        CSB_V1_VARIANT_FMTOWNS_EN
+    };
+    for (unsigned i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData d = {0};
+        struct DM1_Event_V1 event = {0};
+        uint8_t raw[160] = {0};
+        uint16_t bones = 10u << 10;
+        d.level_count = 1;
+        d.level_widths[0] = d.level_heights[0] = 1;
+        d.level_offsets[0] = 80;
+        d.square_bytes = 1;
+        d.square_first_thing_base = 62;
+        d.square_first_thing_count = 1;
+        d.thing_data_bases[10] = 100;
+        d.thing_type_counts[10] = 1;
+        d.raw_data = raw;
+        d.raw_size = sizeof(raw);
+        raw[80] = 0x30;
+        put_le16(raw, 62, bones);
+        put_le16(raw, 100, 0xfffe);
+        put_le16(raw, 102, 5u | (1u << 14));
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = variants[i];
+        p.dungeon_handle = &d;
+        p.party_state_valid = 1;
+        p.party_state.ChampionCount = 2;
+        p.champion_count = 2;
+        event.map_time = DM1_MAP_TIME_MAKE(0, p.game_time);
+        event.type = DM1_EVENT_VI_ALTAR_REBIRTH;
+        event.priority = 1;
+        event.c_effect = 1;
+        check(dm1v1_event_add(&p.timeline_queue, &event) >= 0 &&
+                  csb_v1_runtime_tick_v1(&p) == 1 &&
+                  raw[62] == 0xfe && raw[63] == 0xff &&
+                  raw[100] == (variants[i] == CSB_V1_VARIANT_ST20_EN ? 0xfe : 0xff) &&
+                  raw[101] == 0xff,
+              "F0255 consumes bones with edition-specific record ownership");
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
 int main(void)
 {
+    check_altar_bones_edition_ownership();
     int i;
     uint8_t raw[128] = { 0 };
     uint8_t tail[2u * CSB_V1_CSBWIN_EXPOOL_BLOCK_BYTES] = { 0 };

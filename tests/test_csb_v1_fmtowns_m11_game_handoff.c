@@ -48,6 +48,25 @@
 #include <unistd.h>
 #endif
 
+/* Source-pixel tests compare four-bit art indices. The production F31
+ * presenter may add the host UI palette bank in bit 4; the dark-palette
+ * regression below separately checks that bank and its RGB values. */
+static void f31_draw_source_frame(M11_GameViewState *view,
+                                  unsigned char *pixels, int width, int height)
+{
+    M11_GameView_Draw(view, pixels, width, height);
+    if (view && pixels && view->csbState.runtime_viewport_source_session_ready &&
+        width >= 320 && height >= 200) {
+        int vx, vy;
+        csb_v1_boot_viewport_origin_pc34(
+            (const CSB_V1_BootProfile *)view->csbBootProfile, &vx, &vy);
+        for (int y = 0; y < 200; ++y)
+            for (int x = 0; x < 320; ++x)
+                if (x < vx || x >= vx + 224 || y < vy || y >= vy + 136)
+                    pixels[y * width + x] &= 15u;
+    }
+}
+
 static int failures;
 
 #define CHECK(condition, message) do { \
@@ -116,7 +135,7 @@ static void check_f31_inventory_values(M11_GameViewState *view)
     if (!receipt.valid || !view->originalFontAvailable) return;
     csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
     memset(pixels, 0x5a, sizeof(pixels));
-    M11_GameView_Draw(view, pixels, 320, 200);
+    f31_draw_source_frame(view, pixels, 320, 200);
     if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
         static const char *const labels[] = { "HEALTH", "STAMINA", "MANA" };
         int label_matches = 0, label_pixels = 0;
@@ -249,7 +268,7 @@ static void check_f31_inventory_slots(M11_GameViewState *view)
     runtime->acting_champion_ordinal = owner + 1;
     csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
     memset(framebuffer, 0x5a, sizeof(framebuffer));
-    M11_GameView_Draw(view, framebuffer, 320, 200);
+    f31_draw_source_frame(view, framebuffer, 320, 200);
     for (int slot = 0; slot < 3; ++slot) {
         int x = vx + profile->fmtowns_inventory_rectangle_x[slot];
         int y = vy + profile->fmtowns_inventory_rectangle_y[slot];
@@ -866,7 +885,7 @@ static int f31_check_inventory_status_portrait(M11_GameViewState *view)
     if (owner < 0 || owner >= view->world.party.championCount || owner >= 4)
         return 0;
     memset(pixels, 0, sizeof(pixels));
-    M11_GameView_Draw(view, pixels, 320, 200);
+    f31_draw_source_frame(view, pixels, 320, 200);
     for (y = 0; y < 29; ++y) {
         for (x = 0; x < 32; ++x) {
             uint8_t packed = portraits.source_bytes[owner][y * 16 + x / 2];
@@ -921,7 +940,7 @@ static int f31_check_inventory_identity(M11_GameViewState *view)
     for (size_t i = 0; identity[i]; ++i)
         (void)M11_Font_DrawChar(&view->originalFont, expected, 320, 200,
             x + (int)i * 6, y, (unsigned char)identity[i], color, 12, 1);
-    M11_GameView_Draw(view, actual, 320, 200);
+    f31_draw_source_frame(view, actual, 320, 200);
     for (int row = y; row < y + 6; ++row)
         if (memcmp(expected + row * 320 + x, actual + row * 320 + x,
                    strlen(identity) * 6u) != 0) return 0;
@@ -1152,7 +1171,7 @@ static void check_f31_saved_f0349_food(M11_GameViewState *view)
                   view->v1MouthVisualIconIndex == expected_icon,
               "F31 saved F0349 presents alternating original C205/C206 frames");
         memset(framebuffer, 0, sizeof(framebuffer));
-        M11_GameView_Draw(view, framebuffer, 320, 200);
+        f31_draw_source_frame(view, framebuffer, 320, 200);
         CHECK(M11_GameView_AcknowledgeFoodPresentation(view, serial),
               "F31 saved F0349 acknowledges only the presented frame");
         for (int wait = 0; wait < 8; ++wait) {
@@ -1425,7 +1444,7 @@ static void check_f31_damage_pixels(M11_GameViewState *view)
         bp->runtime.champion_display_damage[0] = amounts[j];
         bp->runtime.champion_display_damage[1] = amounts[j];
         memset(frame, 0x5a, sizeof(frame));
-        M11_GameView_Draw(view, frame, 320, 200);
+        f31_draw_source_frame(view, frame, 320, 200);
         for (slot = 0; slot < 2; ++slot) {
             const M11_AssetSlot *art = slot == 0 ? big : small;
             int dest_x = slot * 69 + (slot == 0 ? 7 : 0);
@@ -1778,7 +1797,7 @@ int main(void)
               !view.csbFmtownsEndingActive,
           "source SWITCHTW Story rectangle binds retail STORY.ANM");
     memset(framebuffer, 0, sizeof(framebuffer));
-    M11_GameView_Draw(&view, framebuffer, 320, 200);
+    f31_draw_source_frame(&view, framebuffer, 320, 200);
     for (tick = 0u; tick < sizeof(framebuffer); ++tick) {
         if (framebuffer[tick] != 0u) {
             live_frame_nonblack = 1;
@@ -2841,7 +2860,7 @@ int main(void)
                   !view.csbFmtownsSwitchBound && !view.csbState.startup_entrance_active,
               "F31E Utility opens its verified C06 game-source chooser");
         memset(framebuffer, 0, sizeof(framebuffer));
-        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        f31_draw_source_frame(&view, framebuffer, 320, 200);
         CHECK(memcmp(framebuffer, view.csbFmtownsSwitchPixels,
                      sizeof(framebuffer)) != 0,
               "F31E Utility presents its C06 source chooser, not SWITCHTW");
@@ -3091,7 +3110,7 @@ int main(void)
                   view.csbFmtownsUtilityFilePickerActive,
               "F31E C06 F7004 PORTRAIT enters the source-owned file picker");
         memset(framebuffer, 0, sizeof(framebuffer));
-        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        f31_draw_source_frame(&view, framebuffer, 320, 200);
         CHECK(framebuffer[63u * 320u + 77u] == 13u,
               "F31E C06 file picker presents its real list and arrow raster");
         result = M11_GameView_HandlePointerButton(
@@ -3104,7 +3123,7 @@ int main(void)
         result = M11_GameView_HandlePointerButton(
             &view, 290, 67, DM1_V1_MOUSE_MASK_LEFT_PC34);
         memset(framebuffer, 0, sizeof(framebuffer));
-        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        f31_draw_source_frame(&view, framebuffer, 320, 200);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
                   view.csbFmtownsUtilitySelectedColor == 3u &&
                   framebuffer[68u * 320u + 287u] == 15u,
@@ -3147,7 +3166,7 @@ int main(void)
         result = M11_GameView_HandlePointerButton(
             &view, 157, 60, DM1_V1_MOUSE_MASK_LEFT_PC34);
         memset(framebuffer, 0, sizeof(framebuffer));
-        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        f31_draw_source_frame(&view, framebuffer, 320, 200);
         CHECK(result == M11_GAME_INPUT_REDRAW &&
                   view.csbFmtownsUtilityPortraitModified[0] != 0u &&
                   framebuffer[60u * 320u + 157u] == 3u,
@@ -3199,7 +3218,7 @@ int main(void)
                   japanese_utility_width == 640 && japanese_utility_height == 400,
               "F31J Utility opens its ROM-bound native 640x400 C06 chooser");
         memset(framebuffer, 0, sizeof(framebuffer));
-        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        f31_draw_source_frame(&view, framebuffer, 320, 200);
         for (tick = 0u; tick < sizeof(framebuffer); ++tick) {
             const size_t y = tick / 320u;
             const size_t x = tick % 320u;
@@ -3289,7 +3308,7 @@ int main(void)
           "F31 Game replaces SWITCHTW C26 with source C28_ENTRANCE_CSB");
     live_frame_nonblack = 0;
     memset(framebuffer, 0, sizeof(framebuffer));
-    M11_GameView_Draw(&view, framebuffer, 320, 200);
+    f31_draw_source_frame(&view, framebuffer, 320, 200);
     {
         CSB_V1_StartupRenderState_PC34 closed_state;
         CSB_V1_StartupRenderPlan_PC34 closed_plan;
@@ -3342,7 +3361,7 @@ int main(void)
     for (tick = 0u; tick < 240u && view.csbState.startup_entrance_active;
          ++tick) {
         (void)M11_GameView_AdvanceIdleTick(&view);
-        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        f31_draw_source_frame(&view, framebuffer, 320, 200);
         if (view.csbState.startup_entrance_opening_active &&
             view.csbState.startup_entrance_opening_step > 0 &&
             memcmp(framebuffer,
@@ -3405,7 +3424,7 @@ int main(void)
               terminal.valid && terminal.c017_ready && terminal.c040_ready,
           "F31 title, Switch and Game handoff reaches the real C017/C040 terminal session");
     memset(framebuffer, 0, sizeof(framebuffer));
-    M11_GameView_Draw(&view, framebuffer, 320, 200);
+    f31_draw_source_frame(&view, framebuffer, 320, 200);
     CHECK(f31_nonblack_champion_row_pixels(framebuffer) > 0u,
           "F31 live C151..C154 status panels and C113..C116 icons render beside the viewport");
     CHECK(f31_check_champion_name_colors(&view, framebuffer),
@@ -3419,13 +3438,59 @@ int main(void)
         profile->runtime.leader_index = -1;
         profile->runtime.party_state.LeaderIndex = -1;
         memset(framebuffer, 0xee, sizeof(framebuffer));
-        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        f31_draw_source_frame(&view, framebuffer, 320, 200);
         CHECK(f31_check_champion_name_colors(&view, framebuffer),
               "F31 F0292 uses nonleader colors when G0411 is NONE");
         profile->runtime.leader_index = leader;
         profile->runtime.party_state.LeaderIndex = saved_party_leader;
         memset(framebuffer, 0, sizeof(framebuffer));
-        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        f31_draw_source_frame(&view, framebuffer, 320, 200);
+    }
+    {
+        /* F31 DRAWVIEW.C F0097 selects the LIGHT row for DAC 16..31,
+         * while G8149_ICON remains bright at DAC 0..15. Force an unlit
+         * dungeon using the live native party record, then restore it. */
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+        if (profile && profile->runtime.dungeon_handle &&
+            profile->runtime.current_level >= 0 &&
+            profile->runtime.current_level <
+                profile->runtime.dungeon_handle->level_count) {
+            CSB_V1_RuntimeProfile *runtime = &profile->runtime;
+            CSB_V1_DungeonData *dungeon = runtime->dungeon_handle;
+            int map = runtime->current_level;
+            int old_difficulty = dungeon->map_experience_multiplier[map];
+            int old_light = runtime->party_state.MagicalLightAmount;
+            uint16_t hands[CSB_V1_MAX_CHAMPIONS][2];
+            int vx, vy;
+            for (int c = 0; c < CSB_V1_MAX_CHAMPIONS; ++c)
+                for (int h = 0; h < 2; ++h) {
+                    hands[c][h] = runtime->party_state.Champions[c].Slots[h];
+                    runtime->party_state.Champions[c].Slots[h] = THING_NONE;
+                }
+            dungeon->map_experience_multiplier[map] = 1;
+            runtime->party_state.MagicalLightAmount = 0;
+            csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+            memset(framebuffer, 0, sizeof(framebuffer));
+            M11_GameView_Draw(&view, framebuffer, 320, 200);
+            CHECK(M11_GameView_GetDungeonPaletteIndex(&view) == 5 &&
+                      M11_Render_CopyIndexedPaletteRgb6(presented_palette) &&
+                      memcmp(presented_palette[1],
+                             view.csbFmtownsDungeonPaletteRgb6[5][1], 3u) == 0 &&
+                      memcmp(presented_palette[17],
+                             view.csbFmtownsDungeonPaletteRgb6[0][1], 3u) == 0 &&
+                      (framebuffer[vy * 320 + vx] & 16u) == 0u &&
+                      (framebuffer[199 * 320 + 319] & 16u) != 0u,
+                  "F31 dark viewport keeps the screen HUD on the bright DAC bank");
+            for (int c = 0; c < CSB_V1_MAX_CHAMPIONS; ++c)
+                for (int h = 0; h < 2; ++h)
+                    runtime->party_state.Champions[c].Slots[h] = hands[c][h];
+            dungeon->map_experience_multiplier[map] = old_difficulty;
+            runtime->party_state.MagicalLightAmount = old_light;
+            memset(framebuffer, 0, sizeof(framebuffer));
+            f31_draw_source_frame(&view, framebuffer, 320, 200);
+        } else {
+            CHECK(0, "F31 native dungeon is available for palette testing");
+        }
     }
     {
         int level;
@@ -3460,6 +3525,14 @@ int main(void)
     if (view.csbBootProfile)
         verify_original_equipment_mastery(
             &((CSB_V1_BootProfile *)view.csbBootProfile)->runtime);
+    {
+        const int top = language == CSB_FMTOWNS_SWITCH_JAPANESE ? 31 : 33;
+        int valid_indices = 1;
+        for (int y = top; y < top + 136; ++y)
+            for (int x = 0; x < 224; ++x)
+                if (framebuffer[y * 320 + x] > 15u) valid_indices = 0;
+        CHECK(valid_indices, "F31 F0128 viewport contains only native four-bit indices");
+    }
     live_viewport_hash = f31_viewport_fnv1a(framebuffer, language);
     CHECK(live_viewport_hash == view.csbState.runtime_viewport_pixel_hash,
           "F31 final source-positioned aperture matches the complete runtime frame receipt");
@@ -3908,7 +3981,7 @@ int main(void)
          * MINI.DAT/GRAPHICS.DAT pair, without adding a test object or
          * manufacturing a viewport state. */
         memset(framebuffer, 0, sizeof(framebuffer));
-        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        f31_draw_source_frame(&view, framebuffer, 320, 200);
         CHECK(f31_has_native_runtime_group_sprite(&view),
               "F31 F0115 draws the adjacent retail Prison group with a native sprite");
         CHECK(f31_visible_group_sprite_matches_img2(&view),
@@ -3923,11 +3996,11 @@ int main(void)
             unsigned int old_dose = champion->PoisonDose;
             unsigned int old_count = champion->PoisonEventCount;
             unsigned char clean_strip[320 * 31];
-            M11_GameView_Draw(&view, framebuffer, 320, 200);
+            f31_draw_source_frame(&view, framebuffer, 320, 200);
             memcpy(clean_strip, framebuffer, sizeof(clean_strip));
             champion->PoisonDose = 1u;
             champion->PoisonEventCount = 1u;
-            M11_GameView_Draw(&view, framebuffer, 320, 200);
+            f31_draw_source_frame(&view, framebuffer, 320, 200);
             CHECK(memcmp(clean_strip, framebuffer, sizeof(clean_strip)) == 0,
                   "F31 poison does not draw the C502 inventory label on the status row");
             champion->PoisonDose = old_dose;
@@ -4051,7 +4124,7 @@ int main(void)
                   live_profile->runtime.last_input_dispatch.dispatchedMove,
               "F31 live viewport routes C003 through the dungeon command queue");
         memset(framebuffer, 0, sizeof(framebuffer));
-        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        f31_draw_source_frame(&view, framebuffer, 320, 200);
         CHECK(live_viewport_hash != 0u &&
                   f31_viewport_fnv1a(framebuffer, language) != live_viewport_hash &&
                   view.csbState.runtime_viewport_source_session_ready &&
@@ -4091,7 +4164,7 @@ int main(void)
                 for (int mode = 0; mode < 3; ++mode) {
                     int mismatch = 0;
                     view.presentationMode = modes[mode];
-                    M11_GameView_Draw(&view, framebuffer, 320, 200);
+                    f31_draw_source_frame(&view, framebuffer, 320, 200);
                     if (jp && mode == 0 && getenv("FIRESTAFF_FMTOWNS_FONT_ROM")) {
                         const CSB_V1_BootProfile *p =
                             (const CSB_V1_BootProfile *)view.csbBootProfile;
@@ -4204,7 +4277,7 @@ int main(void)
                     int beforeY = live_profile->runtime.party_y;
                     int beforeLevel = live_profile->runtime.current_level;
                     view.presentationMode = modes[mode];
-                    M11_GameView_Draw(&view, framebuffer, 320, 200);
+                    f31_draw_source_frame(&view, framebuffer, 320, 200);
                     for (int y = 0; y < height; ++y)
                         for (int x = 0; x < 87; ++x)
                             if (framebuffer[(panelY + y) * 320 + 233 + x] !=
@@ -4256,7 +4329,7 @@ int main(void)
                           mirror.valid && mirror.party.valid,
                       "F31 idle oracle uses the current original party receipt");
                 view.presentationMode = modes[mode];
-                M11_GameView_Draw(&view, framebuffer, 320, 200);
+                f31_draw_source_frame(&view, framebuffer, 320, 200);
                 for (int slot = 0; mirror.valid && mirror.party.valid &&
                      slot < mirror.party.party.championCount && slot < 4; ++slot) {
                     const struct ChampionState_Compat *champ = &mirror.party.party.champions[slot];
@@ -4362,7 +4435,7 @@ int main(void)
                               live_profile->runtime.party_state.Champions[caster].Incantation[before] != 0,
                           "F31 public rune click reaches the original champion incantation");
                 }
-                M11_GameView_Draw(&view, framebuffer, 320, 200);
+                f31_draw_source_frame(&view, framebuffer, 320, 200);
                 /* CASTER.C:90 blits C009 at C013's bottom-right. C696
                  * 220..264 are identical in CDATA/CJDATA; root C013's
                  * bottom is74/82. Border excludes all name/rune text. */
@@ -4376,7 +4449,7 @@ int main(void)
                 {
                     int savedFontAvailable = view.originalFontAvailable;
                     view.originalFontAvailable = 0;
-                    M11_GameView_Draw(&view, framebuffer, 320, 200);
+                    f31_draw_source_frame(&view, framebuffer, 320, 200);
                     mismatch = 0;
                     for (int y = 0; y < 25; ++y)
                         for (int x = 0; x < 87; ++x) {
@@ -4387,7 +4460,7 @@ int main(void)
                     CHECK(mismatch == 0,
                           "F31 C009 background remains source-rendered when the M653 font receipt is absent");
                     view.originalFontAvailable = savedFontAvailable;
-                    M11_GameView_Draw(&view, framebuffer, 320, 200);
+                    f31_draw_source_frame(&view, framebuffer, 320, 200);
                 }
                 mismatch = 0;
                 /* MENUDRAW.C:62-78 and105-119 draw six available/four
@@ -4424,7 +4497,7 @@ int main(void)
                     /* Perturb only the host presentation mirror. The
                      * original party, G0514 and incantation remain intact. */
                     view.dm1SpellCasting.magicCasterIndex = -1;
-                    M11_GameView_Draw(&view, framebuffer, 320, 200);
+                    f31_draw_source_frame(&view, framebuffer, 320, 200);
                     mismatch = 0;
                     for (int y = 0; y < 33; ++y)
                         if (memcmp(sourcePanel + y * 87,
@@ -4443,7 +4516,7 @@ int main(void)
                               live_profile->runtime.magic_caster_index == -1 &&
                               live_profile->runtime.party_state.MagicCasterIndex == -1,
                           "F31 close clears both source caster selectors");
-                    M11_GameView_Draw(&view, framebuffer, 320, 200);
+                    f31_draw_source_frame(&view, framebuffer, 320, 200);
                     mismatch = 0;
                     for (int y = 0; y < 33; ++y)
                         for (int x = 0; x < 87; ++x)
@@ -4668,7 +4741,7 @@ int main(void)
                 const M11_AssetSlot *poison;
                 int vx, vy;
                 champion->PoisonEventCount = 1u;
-                M11_GameView_Draw(&view, framebuffer, 320, 200);
+                f31_draw_source_frame(&view, framebuffer, 320, 200);
                 poison = M11_AssetLoader_Load(&view.assetLoader, 32u);
                 csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
                 if (poison && poison->pixels) {
@@ -4713,7 +4786,7 @@ int main(void)
                   M11_GAME_INPUT_REDRAW && !view.inventoryPanelActive,
               "F31 C187 bar opens and closes inventory through C007");
         memset(framebuffer, 0, sizeof(framebuffer));
-        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        f31_draw_source_frame(&view, framebuffer, 320, 200);
         CHECK(f31_check_champion_name_colors(&view, framebuffer),
               "F31 closing inventory restores compact champion names");
         {
@@ -5097,7 +5170,7 @@ int main(void)
                 CHECK(view.v1FoodAwaitingPresentation &&
                           view.v1MouthVisualIconIndex == expected_icon,
                       "F31 F0349 presents the original alternating C205/C206 frame");
-                M11_GameView_Draw(&view, framebuffer, 320, 200);
+                f31_draw_source_frame(&view, framebuffer, 320, 200);
                 CHECK(M11_GameView_AcknowledgeFoodPresentation(&view, serial),
                       "F31 F0349 acknowledges only the presented source frame");
                 for (int wait = 0; wait < 8; ++wait) {
@@ -5159,7 +5232,7 @@ int main(void)
                 int ox, oy, x, y, compared = 0, mismatches = 0;
                 csb_v1_boot_viewport_origin_pc34(profile, &ox, &oy);
                 memset(framebuffer, 0xee, sizeof(framebuffer));
-                M11_GameView_Draw(&view, framebuffer, 320, 200);
+                f31_draw_source_frame(&view, framebuffer, 320, 200);
                 panel = M11_AssetLoader_Load(&view.assetLoader, 40u);
                 if (panel && panel->pixels && panel->width == 144 && panel->height == 73) {
                     for (y = 35; y < 73; ++y) for (x = 30; x < 144; ++x) {
@@ -5199,7 +5272,7 @@ int main(void)
                       "F31 C696 resolves the C574/C575 rename anchors");
                 csb_v1_boot_viewport_origin_pc34(profile, &ox, &oy);
                 memset(framebuffer, 0xee, sizeof(framebuffer));
-                M11_GameView_Draw(&view, framebuffer, 320, 200);
+                f31_draw_source_frame(&view, framebuffer, 320, 200);
                 {
                     const M11_AssetSlot *panel =
                         M11_AssetLoader_Load(&view.assetLoader, 27u);
@@ -5444,7 +5517,7 @@ int main(void)
                 }
                 csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
                 memset(framebuffer, 0x5a, sizeof(framebuffer));
-                M11_GameView_Draw(&view, framebuffer, 320, 200);
+                f31_draw_source_frame(&view, framebuffer, 320, 200);
                 for (y = 0; y < 5; ++y) for (x = 0; x < 144; ++x) {
                     unsigned char c = panel->pixels[y * 144 + x];
                     if (c == 8) continue;
@@ -5560,7 +5633,7 @@ int main(void)
                     }
                     for (int repaint = 0; repaint < 2; ++repaint) {
                         memset(framebuffer, 0x5a, sizeof(framebuffer));
-                        M11_GameView_Draw(&view, framebuffer, 320, 200);
+                        f31_draw_source_frame(&view, framebuffer, 320, 200);
                         for (int yy = 0; yy < 7; ++yy) for (int xx = 0; xx < 7; ++xx) {
                             uint8_t pixel = icons->pixels[((icon >> 4) * 7 + yy) *
                                 icons->width + (icon & 15) * 7 + xx];
@@ -5594,7 +5667,7 @@ int main(void)
                                   CSB_MAGIC_MAP_F0347_OPEN_OR_CHANGE),
                               "F31 publish corner map");
                         memset(framebuffer, 0x5a, sizeof(framebuffer));
-                        M11_GameView_Draw(&view, framebuffer, 320, 200);
+                        f31_draw_source_frame(&view, framebuffer, 320, 200);
                         for (int yy = 0; yy < 7; ++yy) for (int xx = 0; xx < 7; ++xx) {
                             uint8_t pixel = icons->pixels[yy * icons->width + xx];
                             if (pixel == 10u) continue;

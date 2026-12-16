@@ -29,11 +29,10 @@ static int bar_height(uint16_t current, uint16_t maximum, unsigned *out)
         *out = 0u;
         return 1;
     }
-    scaled = (uint32_t)current * BAR_ROWS;
-    /* F0287's 10-bit fixed point calculation rounds every nonzero
-     * fractional remainder upward. Clipping at 25 is equivalent to its
-     * 25 source scanlines even when a stat temporarily exceeds its maximum. */
-    *out = (unsigned)((scaled + maximum - 1u) / maximum);
+    /* F0287 truncates the division in 10-bit fixed point first, then
+     * rounds the resulting fractional bits upward. */
+    scaled = (((uint32_t)current << 10) * BAR_ROWS) / maximum;
+    *out = (unsigned)((scaled + 1023u) >> 10);
     if (*out > BAR_ROWS) *out = BAR_ROWS;
     return 1;
 }
@@ -70,9 +69,15 @@ int csb_v1_atari_hud_draw_bar_graphs(
             unsigned mask_part;
             unsigned row;
             const unsigned x_group = k_byte_offsets[champion][stat] / 8u;
-            if (!bar_height(champions[champion].current[stat],
-                            champions[champion].maximum[stat], &height))
+            /* F0287 saturates mana before dividing by its maximum. */
+            if (stat == 2u &&
+                champions[champion].current[stat] >
+                    champions[champion].maximum[stat]) {
+                height = BAR_ROWS;
+            } else if (!bar_height(champions[champion].current[stat],
+                                   champions[champion].maximum[stat], &height)) {
                 return 0;
+            }
             for (row = 0u; row < BAR_ROWS; ++row) {
                 const unsigned source_line = BAR_ROWS - 1u - row;
                 const uint8_t color = height > source_line

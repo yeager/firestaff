@@ -1804,6 +1804,56 @@ int dm1_viewport_3d_flip_floor_ceiling_for_parity(
  *     }
  *   Blits with transparency (skips pixels matching color 10).
  * ──────────────────────────────────────────────────────────────────────── */
+/* A native GRAPHICS.DAT record has its own decoded dimensions.  The
+ * platform's F0132 blit uses those dimensions, not the PC34 frame stride.
+ * In particular F31 M646 records can be smaller than the PC34 frame. */
+void dm1_viewport_3d_draw_indexed_wall(
+    DM1_Viewport3DState *state, const uint8_t *pixels,
+    int width, int height, const DM1_WallFrame *frame, bool mirrored)
+{
+    DM1_ViewportBlitClipGate gate;
+    int x, y;
+    if (!state || !state->viewport_pixels || !pixels || !frame ||
+        width <= 0 || height <= 0) return;
+    gate = dm1_viewport_3d_resolve_wall_blit_clip_gate(frame, width, height);
+    if (!gate.visible) return;
+    for (y = 0; y < gate.height; ++y) {
+        const uint8_t *src = pixels + (size_t)(gate.src_y + y) * (size_t)width;
+        uint8_t *dst = state->viewport_pixels +
+            (size_t)(gate.dst_y + y) * (size_t)state->viewport_stride + gate.dst_x;
+        for (x = 0; x < gate.width; ++x) {
+            uint8_t pixel = src[mirrored ? width - 1 - gate.src_x - x
+                                         : gate.src_x + x];
+            if (pixel != COLOR_TRANSPARENT) dst[x] = pixel;
+        }
+    }
+}
+
+/* Source-backed CSB walls must retain the dimensions returned by the
+ * graphic provider. The legacy DM1 atlas still uses the original frame
+ * stride and its established blit path. */
+static void dm1_viewport_3d_draw_selected_wall(
+    DM1_Viewport3DState *state, const uint8_t *atlas,
+    DM1_WallSetIndex wall, const DM1_WallFrame *frame, bool mirrored)
+{
+    const uint8_t *pixels = NULL;
+    int width = 0, height = 0;
+    if (!state || !frame) return;
+    if (state->source_graphics_required) {
+        int graphic = dm1_v1_graphic_wallset0_index_pc34((int)wall);
+        if (graphic >= 0 && state->graphic_provider_callback &&
+            state->graphic_provider_callback(state->graphic_provider_user_data,
+                graphic, &pixels, &width, &height)) {
+            dm1_viewport_3d_draw_indexed_wall(state, pixels, width, height,
+                                              frame, mirrored);
+        }
+        return;
+    }
+    pixels = dm1_viewport_3d_selected_wall_bitmap(state, atlas, wall);
+    if (mirrored) dm1_viewport_3d_draw_wall_parity_mirrored(state, pixels, frame);
+    else dm1_viewport_3d_draw_wall(state, pixels, frame);
+}
+
 void dm1_viewport_3d_draw_wall(DM1_Viewport3DState *state,
                                const uint8_t *wall_bitmap,
                                const DM1_WallFrame *frame)
@@ -2681,6 +2731,11 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
                         state, step->square, d0_x, d0_y, 56, 62, 1, 863);
                 continue;
             }
+            /* F0125/F0126 draw a foreground wall only in C00. A native
+             * source page can contain a farther pit or corridor here;
+             * painting a wall for it would cover that already drawn zone. */
+            if (state->source_graphics_required &&
+                d0_element != DM1_VP_ELEMENT_WALL) continue;
         }
 
         /* Amiga/other source-backed sessions provide wall and floor material
@@ -2714,30 +2769,12 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
          *   D2R2=-9, D2L2=-8, D2R=-12, D2L=-11, D2C=-10,
          *   D3R2=-4, D3L2=-3, D3R=-7, D3L=-6, D3C=-5
          */
-        const uint8_t *wall_bmp = NULL;
-        if (step->square == DM1_VIEW_SQUARE_D0L || step->square == DM1_VIEW_SQUARE_D0R) {
-            /* D0L/D0R: wall_idx from select_wall_bitmap() already encodes
-             * the native or opposite G2107 entry.  F0105 handles the
-             * horizontal flip, so the selected native bitmap is used here.
-             * ReDMCSB DUNVIEW.C:8016-8033 (D0L), 8126-8139 (D0R). */
-            wall_bmp = dm1_viewport_3d_selected_wall_bitmap(state, bm_base, wall_idx);
-        } else {
-            /* D3L2/D3R2/D2L2/D2R2: use the selected G2107-derived bitmap
-             * offset.  Parity has already swapped the selected WallSetIndex;
-             * F0105 handles any horizontal flip. */
-            wall_bmp = dm1_viewport_3d_selected_wall_bitmap(state, bm_base, wall_idx);
-        }
-
         const DM1_WallFrame *fr = dm1_viewport_3d_get_wall_frame(step->square);
-        if (!fr || !wall_bmp) continue;
+        if (!fr) continue;
 
         /* F0105 (flipped) -> copy+flip to temp then blit
          * F0100/F0104 (native) -> direct blit */
-        if (flip_h) {
-            dm1_viewport_3d_draw_wall_parity_mirrored(state, wall_bmp, fr);
-        } else {
-            dm1_viewport_3d_draw_wall(state, wall_bmp, fr);
-        }
+        dm1_viewport_3d_draw_selected_wall(state, bm_base, wall_idx, fr, flip_h);
     }
 
     /* Step 12: Native wall set remains stable on PC34/I34E.
@@ -4420,13 +4457,8 @@ static void dm1_viewport_3d_draw_d3_side_square(
     map_cell = (size_t)map_y * (size_t)state->dungeon_width + (size_t)map_x;
 
     if (element == DM1_VP_ELEMENT_WALL) {
-        const uint8_t *wall = dm1_viewport_3d_selected_wall_bitmap(
-            state, wall_base, right ? DM1_WALL_D3R : DM1_WALL_D3L);
-        if (state->parity_flip) {
-            dm1_viewport_3d_draw_wall_parity_mirrored(state, wall, frame);
-        } else {
-            dm1_viewport_3d_draw_wall(state, wall, frame);
-        }
+        dm1_viewport_3d_draw_selected_wall(state, wall_base,
+            right ? DM1_WALL_D3R : DM1_WALL_D3L, frame, state->parity_flip);
         dm1_viewport_3d_draw_wall_ornament_f0107(state,
             right ? DM1_V1_VIEW_WALL_D3R_LEFT_PC34
                   : DM1_V1_VIEW_WALL_D3L_RIGHT_PC34,
@@ -4560,13 +4592,8 @@ static int dm1_viewport_3d_draw_center_wall_element(
     if (!fr) return 1;
 
     {
-        const uint8_t *wall = dm1_viewport_3d_selected_wall_bitmap(
-            state, bm_base, native_wall);
-        if (state->parity_flip) {
-            dm1_viewport_3d_draw_wall_parity_mirrored(state, wall, fr);
-        } else {
-            dm1_viewport_3d_draw_wall(state, wall, fr);
-        }
+        dm1_viewport_3d_draw_selected_wall(
+            state, bm_base, native_wall, fr, state->parity_flip);
     }
 
     dm1_viewport_3d_draw_wall_ornament_f0107(state, vwi, map_x, map_y);
@@ -4632,13 +4659,7 @@ static int dm1_viewport_3d_draw_side_wall_element(
     {
         bool flip_h = state->parity_flip;
         DM1_WallSetIndex wall_idx = flip_h ? parity_wall : native_wall;
-        const uint8_t *wall = dm1_viewport_3d_selected_wall_bitmap(
-            state, bm_base, wall_idx);
-        if (flip_h) {
-            dm1_viewport_3d_draw_wall_parity_mirrored(state, wall, fr);
-        } else {
-            dm1_viewport_3d_draw_wall(state, wall, fr);
-        }
+        dm1_viewport_3d_draw_selected_wall(state, bm_base, wall_idx, fr, flip_h);
     }
 
     dm1_viewport_3d_draw_wall_ornament_f0107(state, vwi, map_x, map_y);
@@ -4854,13 +4875,7 @@ void dm1_viewport_3d_draw_csb_back_wall(DM1_Viewport3DState *state,
     if (element == DM1_VP_ELEMENT_WALL) { /* C00_ELEMENT_WALL */
         bool flip_h = state->parity_flip;
         DM1_WallSetIndex wall_idx = flip_h ? parity_wall : native_wall;
-        const uint8_t *wall_bmp = dm1_viewport_3d_selected_wall_bitmap(state, bm_base, wall_idx);
-
-        if (flip_h) {
-            dm1_viewport_3d_draw_wall_parity_mirrored(state, wall_bmp, fr);
-        } else {
-            dm1_viewport_3d_draw_wall(state, wall_bmp, fr);
-        }
+        dm1_viewport_3d_draw_selected_wall(state, bm_base, wall_idx, fr, flip_h);
 
         /* F0107 wall ornament overlay.
          * Source: DUNVIEW.C:6263-6264 (D3L2) · DUNVIEW.C:6330-6331 (D3R2) */
@@ -5071,13 +5086,7 @@ void dm1_viewport_3d_draw_csb_near_wall(DM1_Viewport3DState *state,
     if (element == DM1_VP_ELEMENT_WALL) { /* C00_ELEMENT_WALL */
         bool flip_h = state->parity_flip;
         DM1_WallSetIndex wall_idx = flip_h ? parity_wall : native_wall;
-        const uint8_t *wall_bmp = dm1_viewport_3d_selected_wall_bitmap(state, bm_base, wall_idx);
-
-        if (flip_h) {
-            dm1_viewport_3d_draw_wall_parity_mirrored(state, wall_bmp, fr);
-        } else {
-            dm1_viewport_3d_draw_wall(state, wall_bmp, fr);
-        }
+        dm1_viewport_3d_draw_selected_wall(state, bm_base, wall_idx, fr, flip_h);
         {
             int vwi = (square == DM1_VIEW_SQUARE_D2L2)
                 ? DM1_V1_VIEW_WALL_D2L_RIGHT_PC34

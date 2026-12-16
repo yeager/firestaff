@@ -4623,7 +4623,7 @@ static void test_dm1_v1_viewport_3d_source_evidence_drift_regression(void)
           "DM1_V1_MovementPipeline_DecrementCooldownsPc34Compat(",
           "pass406.decrement_cooldowns" },
         { "src/engine/m11_game_view.c",
-          "DM1_V1_MovementPipeline_ProcessOneTickPc34Compat(",
+          "DM1_V1_MovementPipeline_ProcessOneTickWithSourceDiscardPc34Compat(",
           "pass406.process_one_tick" },
         { "src/engine/m11_game_view.c",
           "return state->lastDm1V1MovementPipelineResult.viewportDirty ||",
@@ -5270,8 +5270,37 @@ static void test_ornament_cache_requires_source_owned_map_metadata(void)
     check_int("ornament_cache.inscription_global_index", global_index, 0);
 }
 
+/* F0132 consumes the decoded graphic's dimensions even when the
+ * destination frame is wider or taller than that platform's bitmap. */
+static void test_indexed_wall_uses_native_source_stride(void)
+{
+    uint8_t viewport[224 * 136];
+    const uint8_t source[6] = {1, 10, 3, 4, 5, 6};
+    DM1_Viewport3DState state;
+    DM1_WallFrame frame = {2, 9, 3, 6, 8, 4, 0, 0};
+    memset(viewport, 9, sizeof(viewport));
+    dm1_viewport_3d_init(&state, viewport, 224);
+    dm1_viewport_3d_draw_indexed_wall(&state, source, 3, 2, &frame, false);
+    if (viewport[3 * 224 + 2] != 1 || viewport[3 * 224 + 3] != 9 ||
+        viewport[3 * 224 + 4] != 3 || viewport[4 * 224 + 2] != 4 ||
+        viewport[4 * 224 + 4] != 6 || viewport[5 * 224 + 2] != 9 ||
+        viewport[3 * 224 + 5] != 9) {
+        fprintf(stderr, "FAIL: indexed wall clips to native width and height\n");
+        ++g_failures;
+    }
+    memset(viewport, 9, sizeof(viewport));
+    dm1_viewport_3d_draw_indexed_wall(&state, source, 3, 2, &frame, true);
+    if (viewport[3 * 224 + 2] != 3 || viewport[3 * 224 + 3] != 9 ||
+        viewport[3 * 224 + 4] != 1 || viewport[4 * 224 + 2] != 6 ||
+        viewport[4 * 224 + 4] != 4) {
+        fprintf(stderr, "FAIL: mirrored indexed wall uses native source width\n");
+        ++g_failures;
+    }
+}
+
 int main(void)
 {
+    test_indexed_wall_uses_native_source_stride();
     test_f0107_wall_ornament_blit_material();
     test_redmcsb_g0163_wall_frames();
     test_redmcsb_f0115_object_c2500_geometry();

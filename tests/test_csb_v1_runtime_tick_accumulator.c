@@ -5867,6 +5867,51 @@ static void test_csb_f0253_refill_cursed_modifiers(void)
 
 /* CHAMPION.C F0302 delegates the old and new possessions to
  * F0300/F0301. Exercise both directions with original subtype words. */
+static void test_csb_f0302_chest_load(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData d;
+    uint8_t raw[160];
+    uint16_t chest = THING_TYPE_CONTAINER << 10;
+    uint16_t scroll = THING_TYPE_SCROLL << 10;
+    uint16_t slots[8];
+    make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+    d.thing_data_bases[THING_TYPE_CONTAINER] = 100;
+    d.thing_type_counts[THING_TYPE_CONTAINER] = 1;
+    d.thing_data_bases[THING_TYPE_SCROLL] = 112;
+    d.thing_type_counts[THING_TYPE_SCROLL] = 1;
+    test_put_le16(raw, 100, THING_ENDOFLIST);
+    test_put_le16(raw, 102, THING_ENDOFLIST);
+    test_put_le16(raw, 112, THING_ENDOFLIST);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.party_state_valid = 1;
+    p.party_state.ChampionCount = 2;
+    p.party_state.Champions[0].Load = 50;
+    p.party_state.Champions[1].Load = 75;
+    for (int i = 0; i < 8; ++i) slots[i] = THING_NONE;
+    slots[3] = scroll;
+    CHECK(csb_v1_runtime_exchange_chest_slots_f0302(
+              &p, 0, chest, slots, THING_NONE, scroll) &&
+          p.party_state.Champions[0].Load == 51 &&
+          p.party_state.Champions[1].Load == 75 &&
+          (p.party_state.Champions[0].Attributes & CSB_V1_CHAMPION_ATTRIBUTE_LOAD) &&
+          test_get_le16(raw, 102) == scroll,
+          "F0301 charges chest insertion to inventory champion");
+    slots[3] = THING_NONE;
+    CHECK(csb_v1_runtime_exchange_chest_slots_f0302(
+              &p, 0, chest, slots, scroll, THING_NONE) &&
+          p.party_state.Champions[0].Load == 50 &&
+          test_get_le16(raw, 102) == THING_ENDOFLIST,
+          "F0300 removes chest-slot weight from inventory champion");
+    CHECK(!csb_v1_runtime_exchange_chest_slots_f0302(
+              &p, 2, chest, slots, scroll, THING_NONE) &&
+          p.party_state.Champions[0].Load == 50,
+          "Invalid chest owner cannot change load");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
 static void test_csb_f0302_equipment_modifiers(void)
 {
     CSB_V1_RuntimeProfile p;
@@ -5955,6 +6000,58 @@ static void test_csb_c11_quiver_weapon_slot_modifiers(void)
           "F0301 applies C058 action-hand maximum mana modifier");
     CHECK((c->Attributes & 0x8b00u) == 0x8b00u,
           "F0301 marks load, action hand, panel and statistics");
+}
+
+/* CHAMPION.C F0300/F0301 clear G0506 via F0388 only for the
+ * acting champion's action hand, on both removal and insertion. */
+static void test_csb_f0300_f0301_acting_champion(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData d;
+    CSB_V1_Champion *c;
+    uint8_t raw[160];
+    uint16_t weapon = THING_TYPE_WEAPON << 10;
+    make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+    d.thing_data_bases[THING_TYPE_WEAPON] = 100;
+    d.thing_type_counts[THING_TYPE_WEAPON] = 1;
+    test_put_le16(raw, 100, THING_ENDOFLIST);
+    test_put_le16(raw, 102, 34u);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.party_state_valid = 1;
+    p.party_state.ChampionCount = 2;
+    c = &p.party_state.Champions[0];
+    for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+    p.acting_champion_ordinal = 1;
+    CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+              &p, 0, CSB_V1_SLOT_READY_HAND, weapon) &&
+          p.acting_champion_ordinal == 1 &&
+          !csb_v1_runtime_take_f0388_clear_acting(&p),
+          "F0301 ready hand preserves the acting champion");
+    CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+              &p, 0, CSB_V1_SLOT_READY_HAND, THING_NONE) &&
+          csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+              &p, 0, CSB_V1_SLOT_ACTION_HAND, weapon) &&
+          p.acting_champion_ordinal == 0 &&
+          csb_v1_runtime_take_f0388_clear_acting(&p),
+          "F0301 action hand clears the acting champion via F0388");
+    p.acting_champion_ordinal = 2;
+    CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+              &p, 0, CSB_V1_SLOT_ACTION_HAND, THING_NONE) &&
+          p.acting_champion_ordinal == 2 &&
+          !csb_v1_runtime_take_f0388_clear_acting(&p),
+          "F0300 another champion's action hand preserves G0506");
+    CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+              &p, 0, CSB_V1_SLOT_ACTION_HAND, weapon),
+          "F0301 restore action hand for removal");
+    p.acting_champion_ordinal = 1;
+    CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+              &p, 0, CSB_V1_SLOT_ACTION_HAND, THING_NONE) &&
+          p.acting_champion_ordinal == 0 &&
+          csb_v1_runtime_take_f0388_clear_acting(&p),
+          "F0300 action hand clears the acting champion via F0388");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
 }
 
 static void test_csb_f0300_hand_object_state(void)
@@ -14694,6 +14791,138 @@ static void test_f0224_c29_chaos_reaction(void)
     CHECK(reactions == 1, "F0224 requests source-timed C29 only on the third cage");
 }
 
+/* F0225 picks east first with seed 6; F0267 moves the native C04,
+ * then F0180 clears the unusable behavior and schedules C37 at +1. */
+static void test_csb_f0225_chaos_corridor(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
+    uint8_t *raw = malloc(128);
+    int events = 0, i;
+    if (!d || !raw) { free(d); free(raw); CHECK(0, "allocate Chaos fixture"); return; }
+    make_real_format_square_event_dungeon(d, raw, 128);
+    d->square_first_thing_base = 66; d->square_first_thing_count = 2;
+    d->thing_data_bases[4] = 70; d->thing_type_counts[4] = 1;
+    raw[real_format_square_offset(1, 1)] = 0x30;
+    raw[real_format_square_offset(0, 1)] = 0;
+    raw[real_format_square_offset(1, 0)] = 0;
+    raw[real_format_square_offset(1, 2)] = 0;
+    test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0); test_put_le16(raw, 64, 1);
+    test_put_le16(raw, 66, 0x1000); test_put_le16(raw, 68, 0xffff);
+    test_put_le16(raw, 70, 0xfffe); raw[74] = 23; raw[75] = 0xff;
+    test_put_le16(raw, 84, 0x0207);
+    csb_v1_dungeon_set_current(d);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = d; p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.party_x = 0; p.party_y = 1; p.party_dir = 1; p.game_time = 100;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
+    CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1, "F0225 moves Chaos to the selected plain corridor");
+    CHECK(csb_v1_dungeon_get_first_thing(d, 0, 1, 1) < 0 &&
+          csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x1000,
+          "F0267 moves the native group chain");
+    CHECK(test_get_le16(raw, 84) == 0x0200 &&
+          p.csbwin_random_seed == 0x63856519u && p.explosions.count == 1,
+          "F0180 resets behavior, F0225 consumes one random and creates HNM");
+    for (i = 0; i < p.timeline_queue.maxEvents; ++i)
+        if (p.timeline_queue.events[i].type == DM1_EVENT_UPDATE_BEHAVIOR_GROUP &&
+            DM1_MAP_TIME_TIME(p.timeline_queue.events[i].map_time) == 101 &&
+            p.timeline_queue.events[i].priority == 243 &&
+            p.timeline_queue.events[i].b_mapX == 2 &&
+            p.timeline_queue.events[i].b_mapY == 1) ++events;
+    CHECK(events == 1, "F0180 schedules destination C37 with source movement priority");
+    p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
+}
+
+static void test_csb_f0225_endgame_guard(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData d;
+    uint8_t raw[128];
+    make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+    d.square_first_thing_base = 66; d.square_first_thing_count = 2;
+    d.thing_data_bases[4] = 70; d.thing_type_counts[4] = 1;
+    raw[real_format_square_offset(1, 1)] = 0x30;
+    raw[real_format_square_offset(0, 1)] = 0;
+    raw[real_format_square_offset(2, 1)] = 0;
+    raw[real_format_square_offset(1, 0)] = 0;
+    raw[real_format_square_offset(1, 2)] = 0;
+    test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0);
+    test_put_le16(raw, 64, 1); test_put_le16(raw, 66, 0x1000);
+    test_put_le16(raw, 70, 0xfffe); raw[74] = 23;
+    csb_v1_runtime_init(&p, NULL); p.dungeon_handle = &d;
+    p.party_state_valid = 1; p.party_state.ChampionCount = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    p.party_x = 0; p.party_y = 1; p.party_dir = 1;
+    p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
+    CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == -2 &&
+          p.csbwin_random_seed == 6 && p.explosions.count == 0,
+          "F0446 requirement leaves the native action unpublished");
+    p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p);
+}
+
+static void test_csb_f0377_fountain(void)
+{
+    static const int variants[] = {
+        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_AMIGA35_EN,
+        CSB_V1_VARIANT_FMTOWNS_EN
+    };
+    size_t i;
+    for (i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        CSB_V1_DungeonData dungeon;
+        CSB_V1_RuntimeProfile profile;
+        uint8_t raw[160];
+        uint32_t sounds;
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        dungeon.thing_data_bases[THING_TYPE_POTION] = 82;
+        dungeon.thing_type_counts[THING_TYPE_POTION] = 1;
+        dungeon.thing_data_bases[THING_TYPE_JUNK] = 90;
+        dungeon.thing_type_counts[THING_TYPE_JUNK] = 1;
+        test_put_le16(raw, 82, THING_ENDOFLIST);
+        test_put_le16(raw, 84, (20u << 8) | 160u);
+        test_put_le16(raw, 90, THING_ENDOFLIST);
+        test_put_le16(raw, 92, 1u);
+        csb_v1_runtime_init(&profile, NULL);
+        profile.variant_id = variants[i];
+        profile.dungeon_handle = &dungeon;
+        profile.party_state_valid = 1;
+        profile.party_state.ChampionCount = 1;
+        profile.leader_index = 0;
+        profile.party_state.LeaderHandThing = THING_NONE;
+        profile.party_state.Champions[0].Water = 100;
+        profile.party_state.Champions[0].Load = 1;
+        sounds = profile.audio_runtime.totalRequests;
+        CHECK(csb_v1_runtime_use_facing_fountain_pc34(&profile) &&
+                  profile.party_state.Champions[0].Water == 2048 &&
+                  profile.audio_runtime.totalRequests == sounds + 1,
+              "F0377 empty hand drinks to full and requests one swallow");
+        profile.party_state.LeaderHandThing = (uint16_t)(THING_TYPE_POTION << 10);
+        sounds = profile.audio_runtime.totalRequests;
+        CHECK(csb_v1_runtime_use_facing_fountain_pc34(&profile) &&
+                  raw[84] == 160 && raw[85] == 15 &&
+                  profile.party_state.Champions[0].Load == 3 &&
+                  profile.audio_runtime.totalRequests == sounds,
+              "F0377 fills the same empty flask, preserves power and updates load");
+        profile.party_state.LeaderHandThing = (uint16_t)(THING_TYPE_JUNK << 10);
+        profile.party_state.Champions[0].Load = 1;
+        CHECK(csb_v1_runtime_use_facing_fountain_pc34(&profile) &&
+                  raw[92] == 1 && raw[93] == 0xc0 &&
+                  profile.party_state.Champions[0].Load == 7 &&
+                  profile.audio_runtime.totalRequests == sounds,
+              "F0377 fills a waterskin to three charges without a swallow");
+        CHECK(csb_v1_runtime_use_facing_fountain_pc34(&profile) &&
+                  raw[93] == 0xc0 &&
+                  profile.party_state.Champions[0].Load == 7,
+              "F0377 full waterskin does not gain weight twice");
+        test_put_le16(raw, 84, (3u << 8) | 80u);
+        profile.party_state.LeaderHandThing = (uint16_t)(THING_TYPE_POTION << 10);
+        CHECK(!csb_v1_runtime_use_facing_fountain_pc34(&profile) &&
+                  raw[84] == 80 && raw[85] == 3,
+              "F0377 does not replace a nonempty potion");
+    }
+}
+
 int main(void)
 {
     test_f0224_c24_native_lifecycle();
@@ -14704,8 +14933,10 @@ int main(void)
     test_csb_f0401_influence_experience();
     test_csb_f0326_shoot_pool_and_order();
     test_csb_f0253_refill_cursed_modifiers();
+    test_csb_f0302_chest_load();
     test_csb_f0302_equipment_modifiers();
     test_csb_c11_quiver_weapon_slot_modifiers();
+    test_csb_f0300_f0301_acting_champion();
     test_csb_f0300_hand_object_state();
     test_csb_f0321_psychic_source_factor();
     test_csb_f0328_removes_action_hand_modifiers();
@@ -14736,6 +14967,8 @@ int main(void)
     test_csb_f0412_weaken();
     test_csb_detached_runtime_cleanup();
     test_csb_f0225_no_chaos();
+    test_csb_f0225_chaos_corridor();
+    test_csb_f0225_endgame_guard();
     test_csb_f0412_poison();
     test_csb_f0412_footprints();
     test_csb_f0412_vision();
@@ -14841,6 +15074,7 @@ int main(void)
     test_offparty_group_c37_uses_media357_movement_ticks();
     test_offparty_teleporter_uses_creature_wariness();
     test_offparty_group_teleporter_hands_off_to_party_map();
+    test_csb_f0377_fountain();
     printf("\nPASSED: %d\nFAILED: %d\n", passed, failed);
     if (failed == 0) {
         puts("ok: CSB V1 runtime tick boundary accumulates sub-55ms frame slices, fires source-locked V1 quanta, and dispatches timeline events before game_time increments");
