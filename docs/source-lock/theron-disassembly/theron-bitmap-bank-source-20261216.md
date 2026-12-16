@@ -7,7 +7,7 @@ and $71 reverses each byte's bits. All sampled reads matched the
 corresponding original payload byte. The original JP and US tables
 are checked by the optional media verifier.
 
-The banked helper accepts MPR5 explicitly and rejects other banks.
+The banked helper uses the original retained tables and accepts MPR5 explicitly. It rejects other banks.
 The observed banks do not establish that other banks cannot be used.
 The caller still owns the live MPR state and source bytes. The helper
 does not reconstruct tile placement or schedule VDC writes.
@@ -39,3 +39,8 @@ transport. The direct path sets MAWR and selects VWR. The banked
 path requires an existing VWR selection and destination. CR controls
 the address increment. Live source-buffer ownership and call timing
 remain unbound.
+
+The live lookup-half adapter reads each index and its mapped $A000
+byte in source order, then writes the corresponding VDC port. It
+requires VWR already selected and leaves address and timing ownership
+to the caller. The retained-table adapter uses the original bank bytes.

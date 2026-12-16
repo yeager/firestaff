@@ -11,7 +11,8 @@ clear carry used by the following ADC #$A0.
 
 The $C672/$C685/$C698/$C6AB transfers write eight bytes each to
 $2062/$206A/$2072/$207A. Dispatch at $C64B also has a conditional
-$2082 transfer. The resolver handles one block only. The caller owns
+$2082 transfer. The resolver handles one block only and assumes the CPU decimal flag is clear.
+The sampled calls had decimal mode clear. The caller owns
 dispatch, ordered pointer reads, MPR changes, TII reads and writes,
 and timing. A source may be outside the MPR5 window after address
 arithmetic. The caller must use the complete CPU mapping and preserve

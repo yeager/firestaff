@@ -20,6 +20,7 @@
 #include "theron_v1_scene_slot.h"
 #include "theron_v1_scene_stage_owner_us.h"
 #include "theron_v1_scene_startup_transition.h"
+#include "theron_v1_bitmap_bank_source.h"
 
 /* ══════════════════════════════════════════════════════════════════════
  * Theron's Quest V1 Boot Profile — Phase 1: Runtime Profile Split
@@ -194,6 +195,7 @@ typedef struct {
     /* Immutable source copies survive release of the temporary raw BIN.
      * Scene selection and display state remain independently owned. */
     TheronV1SceneAssets scene_assets;
+    TheronV1BitmapBankSource bitmap_banks;
     TheronV1SceneStartupSource scene_startup_source;
     TheronV1CompactFont compact_font;
     TheronV1SceneRecordPayloadJP scene_record_payload_jp;

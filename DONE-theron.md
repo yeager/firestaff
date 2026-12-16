@@ -12961,3 +12961,18 @@ The US slot selector now verifies the regional retry and index paths
 against original media. The [bitmap block resolver](docs/source-lock/theron-disassembly/theron-bitmap-block-source-20261216.md)
 models the source address and MPR5 request for one eight-byte transfer.
 The live transfer and complete mapping remain caller-owned.
+
+The [intervening rectangle](docs/THERON_V1_SCENE_INTERVENING_BLIT.md)
+matches 288 ordered native VWR commits to the private JP capture.
+Bitmap lookup banks now retain the authenticated source bytes at boot.
+
+The [JP initial bitmap banks](docs/source-lock/theron-disassembly/theron-jp-initial-bitmap-banks-20261216.md)
+retain authenticated CD source bytes separately from caller-owned live RAM.
+The [bitmap continuation](docs/THERON_V1_BITMAP_ADVANCE.md) models the
+pointer updates around the explicit $CA98 call boundary.
+
+The [intervening glyph renderer](docs/THERON_V1_SCENE_INTERVENING_GLYPH.md)
+matches the six observed JP calls and ordered VRAM writes.
+
+The [bitmap destination producer](parity-evidence/theron_v1_bitmap_destination_source_20261216.md)
+matches 20 complete cold JP source sequences.

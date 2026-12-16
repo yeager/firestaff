@@ -57852,7 +57852,11 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_bank_source.c
     else()
         target_compile_options(test_theron_v1_bitmap_bank_source PRIVATE /UNDEBUG)
     endif()
-    add_test(NAME theron_v1_bitmap_bank_source COMMAND test_theron_v1_bitmap_bank_source)
+    add_test(NAME theron_v1_bitmap_bank_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_bank_media.py"
+        "$<TARGET_FILE:test_theron_v1_bitmap_bank_source>")
+    set_tests_properties(theron_v1_bitmap_bank_source PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
 endif()
 
 # Theron source bitmap upload projections.
@@ -58121,7 +58125,11 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_vdc.c")
     else()
         target_compile_options(test_theron_v1_bitmap_vdc PRIVATE /UNDEBUG)
     endif()
-    add_test(NAME theron_v1_bitmap_vdc COMMAND test_theron_v1_bitmap_vdc)
+    add_test(NAME theron_v1_bitmap_vdc COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_bank_media.py"
+        "$<TARGET_FILE:test_theron_v1_bitmap_vdc>")
+    set_tests_properties(theron_v1_bitmap_vdc PROPERTIES
+        LABELS "theron;real_data" SKIP_RETURN_CODE 77)
 endif()
 
 # Native HuC6270 device composition.
@@ -69377,6 +69385,102 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_stage_words_source.py")
     set_tests_properties(theron_v1_scene_stage_words_source PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_initial_banks.c")
+    add_executable(test_theron_v1_bitmap_initial_banks tests/test_theron_v1_bitmap_initial_banks.c)
+    target_link_libraries(test_theron_v1_bitmap_initial_banks PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_bitmap_initial_banks PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_bitmap_initial_banks PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_bitmap_initial_banks COMMAND test_theron_v1_bitmap_initial_banks)
+    add_test(NAME theron_v1_cold_cd_ram_join COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_cold_cd_ram_join.py")
+    set_tests_properties(theron_v1_bitmap_initial_banks theron_v1_cold_cd_ram_join
+        PROPERTIES LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_advance.c")
+    add_executable(test_theron_v1_bitmap_advance tests/test_theron_v1_bitmap_advance.c)
+    target_link_libraries(test_theron_v1_bitmap_advance PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_bitmap_advance PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_bitmap_advance PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_bitmap_advance COMMAND test_theron_v1_bitmap_advance)
+    add_test(NAME theron_v1_bitmap_advance_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_advance_source.py")
+    set_tests_properties(theron_v1_bitmap_advance theron_v1_bitmap_advance_source
+        PROPERTIES LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_intervening_blit.c")
+    add_executable(test_theron_v1_scene_intervening_blit tests/test_theron_v1_scene_intervening_blit.c)
+    target_link_libraries(test_theron_v1_scene_intervening_blit PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_intervening_blit PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_intervening_blit PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_intervening_blit COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_intervening_blit_capture.py"
+        "$<TARGET_FILE:test_theron_v1_scene_intervening_blit>")
+    add_test(NAME theron_v1_scene_intervening_blit_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_intervening_blit_source.py")
+    set_tests_properties(theron_v1_scene_intervening_blit theron_v1_scene_intervening_blit_source
+        PROPERTIES LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_intervening_glyph.c")
+    add_executable(test_theron_v1_scene_intervening_glyph tests/test_theron_v1_scene_intervening_glyph.c)
+    target_link_libraries(test_theron_v1_scene_intervening_glyph PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_intervening_glyph PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_intervening_glyph PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_intervening_glyph_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_intervening_glyph_source.py"
+        "$<TARGET_FILE:test_theron_v1_scene_intervening_glyph>")
+    set_tests_properties(theron_v1_scene_intervening_glyph_source
+        PROPERTIES LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_destination.c")
+    add_executable(test_theron_v1_bitmap_destination tests/test_theron_v1_bitmap_destination.c)
+    target_link_libraries(test_theron_v1_bitmap_destination PRIVATE firestaff_theron)
+    add_executable(test_theron_v1_bitmap_destination_trace tests/test_theron_v1_bitmap_destination_trace.c)
+    target_link_libraries(test_theron_v1_bitmap_destination_trace PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_bitmap_destination PRIVATE /UNDEBUG)
+        target_compile_options(test_theron_v1_bitmap_destination_trace PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_bitmap_destination PRIVATE -UNDEBUG -Wall -Wextra -O2)
+        target_compile_options(test_theron_v1_bitmap_destination_trace PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_bitmap_destination COMMAND test_theron_v1_bitmap_destination)
+    add_test(NAME theron_v1_bitmap_destination_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_destination_source.py")
+    set_tests_properties(theron_v1_bitmap_destination theron_v1_bitmap_destination_source
+        PROPERTIES LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_blocks.c")
+    add_executable(test_theron_v1_bitmap_blocks tests/test_theron_v1_bitmap_blocks.c)
+    target_link_libraries(test_theron_v1_bitmap_blocks PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_bitmap_blocks PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_bitmap_blocks PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_bitmap_blocks_media COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_blocks_media.py"
+        "$<TARGET_FILE:test_theron_v1_bitmap_blocks>")
+    set_tests_properties(theron_v1_bitmap_blocks_media PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_block_source.c")

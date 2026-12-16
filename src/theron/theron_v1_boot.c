@@ -238,6 +238,7 @@ static int boot_init_source_theron_party(
      * Exact JP and US ISOs use their regional user-data coordinates with
      * 224- and 225-sector adjustments respectively. */
     memset(&profile->scene_assets, 0, sizeof profile->scene_assets);
+    memset(&profile->bitmap_banks, 0, sizeof profile->bitmap_banks);
     memset(&profile->scene_startup_source, 0, sizeof profile->scene_startup_source);
     memset(&profile->compact_font, 0, sizeof profile->compact_font);
     memset(&profile->scene_record_payload_jp, 0, sizeof profile->scene_record_payload_jp);
@@ -249,6 +250,8 @@ static int boot_init_source_theron_party(
                         variant == THERON_TRACK02_VARIANT_US_ISO ||
                         (variant == THERON_TRACK02_VARIANT_JP_REV1_ISO &&
                          !strcmp(profile->graphics_md5, THERON_TRACK02_MD5_JP_ISO)))) {
+        (void)theron_v1_bitmap_bank_source_read(bytes, length, profile->graphics_md5,
+                                               &profile->bitmap_banks);
         (void)theron_v1_scene_startup_source_read(bytes, length, profile->graphics_md5,
                                                   &profile->scene_startup_source);
         (void)theron_v1_scene_assets_read(bytes, length, profile->graphics_md5,
