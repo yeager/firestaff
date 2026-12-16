@@ -1,3 +1,18 @@
+## 2026-12-16 — decode map chain steps and System Card audio requests
+
+The bounded map-chain planner resolves one source record step. The audio
+decoder identifies System Card vectors and the observed CDDA track-mode
+requests. The source analyses cover the
+[map chain](docs/source-lock/theron-disassembly/theron-map-chain-step-20261216.md)
+and [audio calls](docs/source-lock/theron-disassembly/theron-syscard-audio-source-20261216.md).
+
+## 2026-12-16 — decode VDC background pixels from VRAM
+
+The capture renderer now reads the selected BAT pattern directly from
+VRAM. The bounded decoder matches the existing tile decoder on an
+authentic captured VRAM image. The test does not bind game-owned map
+records to rendered patterns.
+
 ## 2026-12-16 — model two-sample startup RNG seeding
 
 The source reads the interrupt timer twice and propagates carry between

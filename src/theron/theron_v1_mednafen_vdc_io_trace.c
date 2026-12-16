@@ -237,7 +237,7 @@ int theron_v1_mednafen_vdc_io_verify_vram_snapshot(
     const char *vram_path,
     Theron_V1VdcIoVramReplayReceipt *out) {
     Theron_V1_VdcWriteTransport transport = {{0}, 0u, 0u};
-    uint16_t replay[THERON_V1_VDC_VRAM_WORDS] = {0};
+    uint8_t replay[THERON_V1_VDC_VRAM_BYTES] = {0};
     uint8_t written[THERON_V1_VDC_VRAM_WORDS] = {0};
     uint8_t snapshot[65536];
     FILE *file;
@@ -273,7 +273,9 @@ int theron_v1_mednafen_vdc_io_verify_vram_snapshot(
         expected = (uint16_t)(snapshot[address * 2u] |
                               (snapshot[address * 2u + 1u] << 8));
         out->written_word_count++;
-        if (replay[address] == expected) out->matched_word_count++;
+        uint16_t actual = (uint16_t)(replay[2u * address] |
+                                     ((uint16_t)replay[2u * address + 1u] << 8u));
+        if (actual == expected) out->matched_word_count++;
         else out->mismatched_word_count++;
     }
     out->atomic_snapshot_verified = out->written_word_count > 0u &&

@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-static uint16_t vram[THERON_V1_VDC_VRAM_WORDS];
+static uint8_t vram[THERON_V1_VDC_VRAM_BYTES];
 
 static void reg(Theron_V1_VdcWriteTransport *t, uint8_t n, uint16_t v) {
     assert(!theron_v1_vdc_write_port(t, vram, 0u, n, NULL));
@@ -23,11 +23,12 @@ int main(void) {
         assert(!theron_v1_vdc_write_port(&t, vram, 0u, 0xe2u, NULL));
         assert(!theron_v1_vdc_write_port(&t, vram, 2u, 0x34u, NULL));
         assert(theron_v1_vdc_write_port(&t, vram, 3u, 0x12u, &address));
-        assert(address == 0x7fffu && vram[address] == 0x1234u);
+        assert(address == 0x7fffu && vram[2u * address] == 0x34u &&
+               vram[2u * address + 1u] == 0x12u);
         assert(t.registers[0] == (uint16_t)(0xffffu + increments[mode]));
         assert(theron_v1_vdc_write_port(&t, vram, 3u, 0x56u, &address));
         assert(address == ((0x7fffu + increments[mode]) & 0x7fffu));
-        assert(vram[address] == 0x5634u);
+        assert(vram[2u * address] == 0x34u && vram[2u * address + 1u] == 0x56u);
         assert(!theron_v1_vdc_write_port(&t, vram, 1u, 0xffu, NULL));
     }
     assert(!theron_v1_vdc_write_port(NULL, vram, 0u, 0u, NULL));

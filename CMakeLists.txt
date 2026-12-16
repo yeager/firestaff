@@ -9009,6 +9009,7 @@ add_executable(firestaff_theron_v1_mechanics_champions_probe
     src/theron/theron_v1_shop.c
     src/theron/theron_v1_viewport.c
     src/theron/theron_v1_vram_trace_loader.c
+    src/theron/theron_v1_vdc_background.c
     src/theron/theron_v1_dungeon_progression.c
         src/theron/theron_v1_track02_dungeon_text.c)
 target_include_directories(firestaff_theron_v1_mechanics_champions_probe PRIVATE
@@ -11252,6 +11253,7 @@ add_executable(firestaff_theron_v2_hud_launch_mode_probe
     src/theron/theron_v1_track02_font_glyphs.c
     src/theron/theron_v1_viewport.c
     src/theron/theron_v1_vram_trace_loader.c
+    src/theron/theron_v1_vdc_background.c
     src/theron/theron_v1_palette.c
     src/theron/theron_v1_track02_level_data_blocks.c
     src/theron/theron_v1_world.c
@@ -49234,6 +49236,7 @@ if(BUILD_TESTING AND THERON_SOURCES)
         probes/theron/firestaff_theron_v1_viewport_renderer_probe.c
         src/theron/theron_v1_viewport.c
         src/theron/theron_v1_vram_trace_loader.c
+        src/theron/theron_v1_vdc_background.c
         src/theron/theron_v1_track02_font_glyphs.c
     )
     target_link_libraries(firestaff_theron_v1_viewport_renderer_probe PRIVATE
@@ -49260,6 +49263,7 @@ if(BUILD_TESTING AND THERON_SOURCES)
         src/theron/theron_v1_ui_chrome_runtime_noop.c
         src/theron/theron_v1_viewport.c
         src/theron/theron_v1_vram_trace_loader.c
+        src/theron/theron_v1_vdc_background.c
         src/theron/theron_v1_track02_font_glyphs.c
     )
     target_link_libraries(test_theron_rendering PRIVATE
@@ -49451,6 +49455,7 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_v1_vram_trace_loader
         tests/test_theron_v1_vram_trace_loader.c
         src/theron/theron_v1_vram_trace_loader.c
+        src/theron/theron_v1_vdc_background.c
         src/theron/theron_v1_viewport.c
         src/theron/theron_v1_palette.c
         src/theron/theron_v1_track02_font_glyphs.c
@@ -49467,6 +49472,8 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(firestaff_theron_v1_authenticated_capture_bmp
         probes/theron/firestaff_theron_v1_authenticated_capture_bmp.c
         src/theron/theron_v1_vram_trace_loader.c
+        src/theron/theron_v1_vdc_background.c
+        src/theron/theron_v1_vdc_write_transport.c
         src/theron/theron_v1_palette.c)
     target_link_libraries(firestaff_theron_v1_authenticated_capture_bmp PRIVATE
         firestaff_theron firestaff_m12)
@@ -49480,6 +49487,7 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_v1_vram_trace_real_capture
         tests/test_theron_v1_vram_trace_real_capture.c
         src/theron/theron_v1_vram_trace_loader.c
+        src/theron/theron_v1_vdc_background.c
         src/theron/theron_v1_viewport.c
         src/theron/theron_v1_track02_font_glyphs.c
         src/theron/theron_v1_viewport_runtime_noop.c
@@ -49500,6 +49508,8 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_v1_frame3800_surface
         tests/test_theron_v1_frame3800_surface.c
         src/theron/theron_v1_vram_trace_loader.c
+        src/theron/theron_v1_vdc_background.c
+        src/theron/theron_v1_vdc_write_transport.c
         src/theron/theron_v1_palette.c)
     target_link_libraries(test_theron_v1_frame3800_surface PRIVATE
         firestaff_theron firestaff_m12)
@@ -49543,6 +49553,16 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_source_plane_mask_disassembly PROPERTIES
         SKIP_RETURN_CODE 77
         LABELS "theron;disassembly;real_data")
+    add_test(NAME theron_v1_map_chain_step_source
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_map_chain_step_source.py)
+    set_tests_properties(theron_v1_map_chain_step_source PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;disassembly;real_data")
+    add_test(NAME theron_v1_syscard_audio_disassembly
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_syscard_audio_disassembly.py)
+    set_tests_properties(theron_v1_syscard_audio_disassembly PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;disassembly;real_data")
     add_test(NAME theron_v1_startup_timer_disassembly
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_startup_timer_disassembly.py)
@@ -57682,6 +57702,52 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_track02_creature_spa
         theron_v1_track02_creature_spawn_jp_real_media PROPERTIES
         SKIP_RETURN_CODE 77
         LABELS "theron;real-media;regional;no-synthetic")
+endif()
+
+# Theron source map-chain address planning.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_map_chain_step.c")
+    add_executable(test_theron_v1_map_chain_step
+        tests/test_theron_v1_map_chain_step.c
+        src/theron/theron_v1_map_chain_step.c)
+    target_include_directories(test_theron_v1_map_chain_step PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_map_chain_step PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_map_chain_step PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_map_chain_step COMMAND test_theron_v1_map_chain_step)
+endif()
+
+# Theron System Card audio command decoding.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_syscard_audio_source.c")
+    add_executable(test_theron_v1_syscard_audio_source
+        tests/test_theron_v1_syscard_audio_source.c
+        src/theron/theron_v1_syscard_audio_source.c)
+    target_include_directories(test_theron_v1_syscard_audio_source PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_syscard_audio_source PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_syscard_audio_source PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_syscard_audio_source COMMAND test_theron_v1_syscard_audio_source)
+endif()
+
+# Direct HuC6270 background pattern decoding.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_vdc_background.c")
+    add_executable(test_theron_v1_vdc_background
+        tests/test_theron_v1_vdc_background.c
+        src/theron/theron_v1_vdc_background.c
+        src/theron/theron_v1_vdc_write_transport.c
+        src/theron/theron_v1_palette.c)
+    target_include_directories(test_theron_v1_vdc_background PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_vdc_background PRIVATE
+            -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_vdc_background PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_vdc_background COMMAND test_theron_v1_vdc_background)
 endif()
 
 # Theron source startup timer samples for RNG seeding.

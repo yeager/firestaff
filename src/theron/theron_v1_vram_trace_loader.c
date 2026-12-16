@@ -15,6 +15,7 @@
  */
 
 #include "theron_v1_vram_trace_loader.h"
+#include "theron_v1_vdc_background.h"
 #include "theron_v1_mednafen_vdc_io_trace.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -717,19 +718,15 @@ int theron_v1_vram_trace_render_authenticated_screen(Theron_V1_Viewport *vp) {
                     int bat_word = (int)((sy >> 3) * (unsigned)bat_width +
                                          (sx >> 3));
                     int atlas_index = vp->bat_atlas_indices[bat_word];
-                    const TQR_Tile *tile;
-                    uint8_t decoded[64];
-                    uint8_t pixel;
-                    if (atlas_index < 0 || atlas_index >= vp->palette.tile_count)
+                    uint16_t pixel;
+                    /* Keep the capture admission check while decoding the
+                     * selected pattern directly from its VRAM bytes. */
+                    if (atlas_index < 0 || atlas_index >= vp->palette.tile_count ||
+                        !vp->palette.tiles[atlas_index].data ||
+                        !theron_v1_vdc_background_pixel(vp->vram_trace_data,
+                            (uint16_t)bat_word, sx & 7u, sy & 7u, &pixel))
                         continue;
-                    tile = &vp->palette.tiles[atlas_index];
-                    if (!tile->data) continue;
-                    tqr_decode_tile(decoded, tile->data, tile->bpp);
-                    pixel = decoded[(sy & 7u) * 8u + (sx & 7u)];
-                    vp->vdc_source_frame[y * vp->vdc_display_width + x] = pixel == 0u
-                        ? 0u
-                        : (uint16_t)(tile->pal_group * TQR_PALETTE_GROUP_SIZE +
-                                     pixel);
+                    vp->vdc_source_frame[y * vp->vdc_display_width + x] = pixel;
                     ++rendered;
                 }
             }

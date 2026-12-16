@@ -1,3 +1,10 @@
+## 2026-12-16 — connect map chain and audio requests to live state
+
+Trace the final map handle to its drawing consumer. Bind the audio
+state machine and disc availability before publishing CDDA requests.
+See the [map analysis](docs/source-lock/theron-disassembly/theron-map-chain-step-20261216.md)
+and [audio analysis](docs/source-lock/theron-disassembly/theron-syscard-audio-source-20261216.md).
+
 ## 2026-12-16 — connect the live map route to the first-person view
 
 The cold JP trace verifies one pose commit. Its saved values have no

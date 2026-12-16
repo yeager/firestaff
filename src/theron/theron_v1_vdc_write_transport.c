@@ -1,7 +1,7 @@
 #include "theron_v1_vdc_write_transport.h"
 
 bool theron_v1_vdc_write_port(Theron_V1_VdcWriteTransport *transport,
-                              uint16_t vram[THERON_V1_VDC_VRAM_WORDS],
+                              uint8_t vram[THERON_V1_VDC_VRAM_BYTES],
                               uint8_t port, uint8_t value,
                               uint16_t *committed_address) {
     static const uint16_t increments[4] = {1u, 32u, 64u, 128u};
@@ -21,7 +21,8 @@ bool theron_v1_vdc_write_port(Theron_V1_VdcWriteTransport *transport,
     case 3u:
         if (selected == 2u) {
             uint16_t address = transport->registers[0] & 0x7fffu;
-            vram[address] = (uint16_t)(transport->vwr_low | ((uint16_t)value << 8u));
+            vram[2u * address] = transport->vwr_low;
+            vram[2u * address + 1u] = value;
             transport->registers[0] = (uint16_t)(transport->registers[0] +
                 increments[(transport->registers[5] >> 11u) & 3u]);
             if (committed_address) *committed_address = address;

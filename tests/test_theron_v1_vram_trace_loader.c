@@ -190,6 +190,9 @@ static void test_authenticated_screen_obeys_cr_layer_enables(void) {
     memset(framebuffer, 0, sizeof(framebuffer));
     memset(tile, 0xff, sizeof(tile));
     memset(vram, 0, sizeof(vram));
+    /* The BAT selects pattern 1 in the same VRAM image. */
+    vram[0] = 1u;
+    memset(vram + 32u, 0xff, 32u);
     memset(sat, 0, sizeof(sat));
     vp.fb.data = framebuffer;
     vp.fb.w = vp.fb.stride = 8;
@@ -252,7 +255,11 @@ static void test_sat_priority_before_background_mix(void) {
     vp.vdc_sat_loaded = 1;
     vp.vdc_sat_trace_data = sat;
     vp.vdc_cr = 0x00c0u;
-    tile[0] = 0x80u; /* BG index 1 at x=0, transparent nibble at x=1. */
+    /* Place the BG BAT away from sprite pattern 0 in shared VRAM. */
+    vp.vdc_byr = 8u;
+    vp.bat_atlas_indices[64] = 0;
+    vram[128] = 2u; vram[129] = 0x30u; /* Pattern 2, palette 3. */
+    vram[64] = 0x80u; /* BG index 1 at x=0, clear at x=1. */
     for (int i = 0; i < 2; ++i) {
         sat[i * 8] = 0x40u;     /* y=0 */
         sat[i * 8 + 2] = 0x20u; /* x=0 */
