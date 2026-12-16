@@ -33,6 +33,10 @@ int main(int argc, char **argv)
     assert(theron_v1_compact_font_read(raw, (size_t)length, argv[2], &font));
     TheronV1SceneStageTextSource text_source;
     assert(theron_v1_scene_stage_text_source_read(raw, (size_t)length, argv[2], &text_source));
+    TheronV1SceneStageTextNamesJP names;
+    bool jp = !strcmp(argv[2], "b7afb338ad31be1025b53f9aff12d73a") ||
+              !strcmp(argv[2], "62a39bbf43415c9739c41c2481080a49");
+    if (jp) assert(theron_v1_scene_stage_text_names_read_jp(raw, (size_t)length, argv[2], &names));
     free(raw);
 
     /* The cold JP trace supplies the live text for stage zero. */
@@ -68,6 +72,21 @@ int main(int argc, char **argv)
             &font, &text_source, text, sizeof text, slots, 2, &ap, 0, af, 0, rows));
         assert(a.count == e.count && a.hash == e.hash && ap == ep);
         assert(!memcmp(af, ef, sizeof af));
+        assert(!memcmp(actual.vram, expected.vram, sizeof actual.vram));
+        /* Bind the same captured name through the authenticated RAM projection. */
+        TheronV1SceneRecordPayload receipt = {0};
+        TheronV1SceneStageTextRamJP ram = {{0}};
+        receipt.record.selected_handle = 0x0800;
+        receipt.record.packed = names.packed[0];
+        assert(theron_v1_scene_stage_text_ram_write_jp(&names, &receipt, &ram));
+        theron_v1_vdc_device_init(&actual);
+        a = (Writes){0, 0};
+        theron_v1_vdc_device_set_vwr_observer(&actual, observe, &a);
+        memcpy(af, assets.neighbors.initial_flags, sizeof af);
+        ap = 0xff;
+        assert(theron_v1_scene_initial_draw_with_ram_jp(&actual, &assets, &font,
+            &text_source, &ram, slots, 2, &ap, 0, af, 0, rows));
+        assert(a.count == e.count && a.hash == e.hash && ap == ep);
         assert(!memcmp(actual.vram, expected.vram, sizeof actual.vram));
         before = actual;
         ap = 0xff;

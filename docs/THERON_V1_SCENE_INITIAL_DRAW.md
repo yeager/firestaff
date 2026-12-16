@@ -20,3 +20,6 @@ The variant with text inserts the source-cursor text draw at $C75C,
 between the stage bands and the $C772 neighbor dispatch. It accepts
 the live text resolved by the caller. A cold JP stage-zero text
 sample exercises the ordered composition and preflight failure.
+
+The JP RAM variant resolves the stage name from the measured source
+slot before composing the draw. The caller owns the current RAM contents.
