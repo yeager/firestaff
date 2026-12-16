@@ -512,6 +512,17 @@ int csb_v1_atari_save_decode_party_pc34_compat(
     return CSB_V1_ATARI_SAVE_OK;
 }
 
+static int csb_v1_atari_save_dungeon_checksum_valid(
+    const uint8_t *bytes, size_t size)
+{
+    uint16_t checksum = 0u;
+    size_t i;
+    if (!bytes || size < 4u) return 0;
+    for (i = 0u; i < size - 2u; ++i)
+        checksum = (uint16_t)(checksum + bytes[i]);
+    return checksum == read_be16(bytes + size - 2u);
+}
+
 int csb_v1_atari_save_load_dungeon_pc34_compat(
     const uint8_t *bytes, size_t size, CSB_V1_DungeonData *out_dungeon,
     CSB_V1_AtariSaveInfo *out_info)
@@ -526,15 +537,9 @@ int csb_v1_atari_save_load_dungeon_pc34_compat(
     if (info.dungeon_size < 4u || info.dungeon_size > (size_t)0x7fffffff) {
         return CSB_V1_ATARI_SAVE_ERR_COUNTS;
     }
-    {
-        uint16_t checksum = 0u;
-        size_t i;
-        const uint8_t *tail = bytes + info.dungeon_offset;
-        for (i = 0u; i < info.dungeon_size - 2u; ++i)
-            checksum = (uint16_t)(checksum + tail[i]);
-        if (checksum != read_be16(tail + info.dungeon_size - 2u))
-            return CSB_V1_ATARI_SAVE_ERR_DUNGEON_CHECKSUM;
-    }
+    if (!csb_v1_atari_save_dungeon_checksum_valid(
+            bytes + info.dungeon_offset, info.dungeon_size))
+        return CSB_V1_ATARI_SAVE_ERR_DUNGEON_CHECKSUM;
     /* F0422 writes the checksum after the dungeon; it is not map data. */
     info.dungeon_size -= 2u;
     little_endian = (uint8_t *)malloc(info.dungeon_size);
@@ -562,8 +567,12 @@ int csb_v1_atari_save_patch_dungeon_pc34_compat(
 {
     CSB_V1_AtariSaveInfo info;
     if (!bytes || !dungeon) return CSB_V1_ATARI_SAVE_ERR_NULL;
-    if (csb_v1_atari_save_decode_pc34_compat(bytes, size, &info) != CSB_V1_ATARI_SAVE_OK ||
-        !csb_v1_dungeon_encode_be_tail_pc34_compat(
+    if (csb_v1_atari_save_decode_pc34_compat(bytes, size, &info) != CSB_V1_ATARI_SAVE_OK)
+        return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+    if (!csb_v1_atari_save_dungeon_checksum_valid(
+            bytes + info.dungeon_offset, info.dungeon_size))
+        return CSB_V1_ATARI_SAVE_ERR_DUNGEON_CHECKSUM;
+    if (!csb_v1_dungeon_encode_be_tail_pc34_compat(
             dungeon, bytes + info.dungeon_offset, info.dungeon_size))
         return CSB_V1_ATARI_SAVE_ERR_COUNTS;
     return CSB_V1_ATARI_SAVE_OK;

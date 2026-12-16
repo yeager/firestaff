@@ -519,6 +519,8 @@ int main(void)
             memcpy(copy, bytes, size);
             copy[size - 1u] ^= 1u;
             if (csb_v1_atari_save_load_dungeon_pc34_compat(copy, size, &restored, NULL) !=
+                    CSB_V1_ATARI_SAVE_ERR_DUNGEON_CHECKSUM ||
+                csb_v1_atari_save_patch_dungeon_pc34_compat(copy, size, live) !=
                     CSB_V1_ATARI_SAVE_ERR_DUNGEON_CHECKSUM) {
                 free(copy); free(bytes); csb_v1_runtime_cleanup(&runtime); return 1;
             }
