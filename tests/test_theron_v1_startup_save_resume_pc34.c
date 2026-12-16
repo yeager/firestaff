@@ -2020,32 +2020,6 @@ static void test_startup_session_facts_wrappers(void) {
     media_receipt.startup_bitmap_stage_atlas_width = 96u;
     media_receipt.startup_bitmap_soul_room_atlas_width = 96u;
     media_receipt.startup_bitmap_forcefield_atlas_width = 96u;
-    {
-        Theron_StartupMediaStateReceipt sparse_media = media_receipt;
-        Theron_V1_BootStartupViewModel sparse_view;
-        Theron_V1_BootRuntimeStartupSnapshot sparse_snapshot = snapshot;
-        Theron_StartupAction action;
-        Theron_StartupInputReceipt input_receipt;
-        sparse_media.startup_roster_names[1][0] = '\0';
-        sparse_snapshot.startup_phase = THERON_STARTUP_PHASE_SOUL_ROOM;
-        sparse_snapshot.startup_cursor = 1;
-        sparse_snapshot.startup_roster_names = NULL;
-        sparse_snapshot.startup_roster_titles = NULL;
-        sparse_snapshot.startup_roster_name_count = 0;
-        expect_true(theron_v1_boot_startup_view_model_from_snapshot_with_media_receipt(
-                        &sparse_snapshot, &sparse_media, &sparse_view) &&
-                    theron_v1_boot_startup_execute_input_from_view_model(
-                        &sparse_view, THERON_STARTUP_INPUT_ACCEPT,
-                        &action, &input_receipt) &&
-                    action.kind == THERON_STARTUP_ACTION_NONE,
-                    "unavailable Soul Room cursor cannot activate another mirror");
-        expect_true(theron_v1_boot_startup_execute_input_from_view_model(
-                        &sparse_view, THERON_STARTUP_INPUT_RIGHT,
-                        &action, &input_receipt) &&
-                    action.kind == THERON_STARTUP_ACTION_MOVE_SOUL_CURSOR &&
-                    action.cursor == THERON_STARTUP_HERO_MIRROR_COUNT,
-                    "Soul Room navigation skips unavailable mirror records");
-    }
     media_snapshot = snapshot;
     media_snapshot.startup_phase = THERON_STARTUP_PHASE_READY;
     media_snapshot.startup_text_prompt = NULL;

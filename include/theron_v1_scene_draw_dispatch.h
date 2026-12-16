@@ -26,4 +26,11 @@ bool theron_v1_scene_draw_dispatch_record(
     const TheronV1SceneDrawDispatchSource *source, uint8_t selector,
     const uint8_t **record, size_t *length);
 
+
+/* Copy the selected record and its terminator into the caller's $27F3
+ * scratch buffer. Insufficient capacity leaves the buffer unchanged. */
+bool theron_v1_scene_draw_dispatch_copy(
+    const TheronV1SceneDrawDispatchSource *source, uint8_t selector,
+    uint8_t *scratch, size_t capacity, size_t *written);
+
 #endif

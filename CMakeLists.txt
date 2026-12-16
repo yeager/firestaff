@@ -9178,6 +9178,15 @@ add_test(NAME theron_v1_production_tqsv_gate
 set_tests_properties(theron_v1_production_tqsv_gate PROPERTIES
     LABELS "tier1;theron;production;save;no-synthetic")
 
+add_executable(test_theron_v1_soul_focus tests/test_theron_v1_soul_focus.c)
+target_link_libraries(test_theron_v1_soul_focus PRIVATE firestaff_theron)
+if(NOT MSVC)
+    target_compile_options(test_theron_v1_soul_focus PRIVATE -UNDEBUG -Wall -Wextra -O2)
+else()
+    target_compile_options(test_theron_v1_soul_focus PRIVATE /UNDEBUG)
+endif()
+add_test(NAME theron_v1_soul_focus COMMAND test_theron_v1_soul_focus)
+
 add_executable(test_theron_v1_startup_save_resume_pc34
     tests/test_theron_v1_startup_save_resume_pc34.c
     # Compile the startup implementation into this fixture target so its

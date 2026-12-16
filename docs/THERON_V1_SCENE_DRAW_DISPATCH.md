@@ -9,7 +9,8 @@ data in the mapped bank, rather than an executable far target.
 The columns are 89 bytes apart in both editions. The reader verifies
 the regional instruction window and copy routine, then retains the
 bounded source records. The record view borrows storage from the boot
-profile's source copy. It excludes the terminator from its length.
+profile's source copy. It excludes the terminator from its length. The
+copy helper includes the terminator in the caller-owned scratch buffer.
 
 The helper does not derive the selector from a world square or execute
 the subsequent drawing operations. Tests compare every admitted record

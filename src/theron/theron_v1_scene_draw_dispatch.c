@@ -95,3 +95,19 @@ bool theron_v1_scene_draw_dispatch_record(
     *length = n;
     return true;
 }
+
+
+bool theron_v1_scene_draw_dispatch_copy(
+    const TheronV1SceneDrawDispatchSource *source, uint8_t selector,
+    uint8_t *scratch, size_t capacity, size_t *written)
+{
+    const uint8_t *record;
+    size_t length;
+    if (!scratch || !written ||
+        !theron_v1_scene_draw_dispatch_record(source, selector, &record, &length) ||
+        capacity <= length)
+        return false;
+    memmove(scratch, record, length + 1u);
+    *written = length + 1u;
+    return true;
+}
