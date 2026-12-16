@@ -49,6 +49,7 @@ int main(int argc, char **argv)
     assert(theron_v1_rect_draw_to_vdc(&expected, &surface, source.clear));
     for (unsigned i = 0; i < 20; i += 4)
         assert(theron_v1_outline_to_vdc(&expected, &surface, 8, source.outline + i));
+    assert(theron_v1_scene_initial_sprite_to_vdc(&expected, &surface, &source.sprite));
     assert(theron_v1_scene_initial_to_vdc(&actual, 0xff, 0, 0xaf,
         (const uint8_t (*)[8])surfaces.entries, 11, &source));
     assert(a.count && a.count == e.count && a.hash == e.hash);

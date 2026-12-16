@@ -70748,17 +70748,34 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
-if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_ground_write.c")
-    add_executable(test_theron_v1_scene_ground_write tests/test_theron_v1_scene_ground_write.c)
-    target_link_libraries(test_theron_v1_scene_ground_write PRIVATE firestaff_theron)
-    target_include_directories(test_theron_v1_scene_ground_write PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
-    if(MSVC)
-        target_compile_options(test_theron_v1_scene_ground_write PRIVATE /UNDEBUG)
-    else()
-        target_compile_options(test_theron_v1_scene_ground_write PRIVATE -UNDEBUG -Wall -Wextra -O2)
+foreach(ground_test IN ITEMS scene_ground_write scene_ground_chain)
+    if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_${ground_test}.c")
+        add_executable(test_theron_v1_${ground_test} tests/test_theron_v1_${ground_test}.c)
+        target_link_libraries(test_theron_v1_${ground_test} PRIVATE firestaff_theron)
+        target_include_directories(test_theron_v1_${ground_test} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+        if(MSVC)
+            target_compile_options(test_theron_v1_${ground_test} PRIVATE /UNDEBUG)
+        else()
+            target_compile_options(test_theron_v1_${ground_test} PRIVATE -UNDEBUG -Wall -Wextra -O2)
+        endif()
+        add_test(NAME theron_v1_${ground_test} COMMAND test_theron_v1_${ground_test})
+        set_tests_properties(theron_v1_${ground_test} PROPERTIES
+            LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     endif()
-    add_test(NAME theron_v1_scene_ground_write COMMAND test_theron_v1_scene_ground_write)
-    set_tests_properties(theron_v1_scene_ground_write PROPERTIES
+endforeach()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_scene_initial_sprite tests/test_theron_v1_scene_initial_sprite.c)
+    target_link_libraries(test_theron_v1_scene_initial_sprite PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_initial_sprite PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_initial_sprite PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_initial_sprite COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_initial_sprite_trace.py"
+        "$<TARGET_FILE:test_theron_v1_scene_initial_sprite>")
+    set_tests_properties(theron_v1_scene_initial_sprite PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
@@ -70819,5 +70836,24 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_cold_scene_vram_trace COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_cold_scene_vram.py")
     set_tests_properties(theron_v1_cold_scene_vram_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_boot_scene_c807_jp tests/test_theron_v1_boot_scene_c807_jp.c)
+    target_link_libraries(test_theron_v1_boot_scene_c807_jp PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_boot_scene_c807_jp PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_boot_scene_c807_jp PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_boot_scene_c807_jp COMMAND test_theron_v1_boot_scene_c807_jp)
+    set_tests_properties(theron_v1_boot_scene_c807_jp PROPERTIES LABELS "theron;disassembly")
+    add_executable(theron_v1_cold_scene_runner tests/theron_v1_cold_scene_runner.c)
+    target_link_libraries(theron_v1_cold_scene_runner PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_cold_scene_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_cold_scene_trace.py"
+        --runner "$<TARGET_FILE:theron_v1_cold_scene_runner>")
+    set_tests_properties(theron_v1_cold_scene_trace PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()

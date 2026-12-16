@@ -3148,6 +3148,10 @@ that route against native Firestaff. Preserve this evidence boundary in
 
 ## 2026-12-16 — live boot scene scheduling
 
+- The first cold JP gate runs inside $4190 before the timer clear.
+  The bounded initializer preserves this phase and updates the live RNG.
+  Connect the precise nested gate and subsequent draw calls to the native
+  runtime with source-owned IRQ delivery.
 - Connect the bounded boot scene adapter to source-owned gate samples and
   display state. Resolve subsequent stage and object mutations before
   claiming complete native gameplay.

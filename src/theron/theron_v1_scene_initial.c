@@ -30,6 +30,7 @@ bool theron_v1_scene_initial_read(const uint8_t *track, size_t size,
     uint8_t entry[36], clear[17], branch[12];
     size_t base;
     unsigned entry_pc, clear_pc, branch_pc;
+    TheronV1SceneInitialSprite sprite;
     const uint8_t *entry_prefix, *clear_prefix, *branch_prefix;
     if (!track || !md5 || !source) return false;
     if (!scene_media_authenticate_iso(track,size,md5)) return false;
@@ -54,10 +55,12 @@ bool theron_v1_scene_initial_read(const uint8_t *track, size_t size,
         !read_window(track, size, md5, base, 0x6b, clear_pc, clear, sizeof clear) ||
         !read_window(track, size, md5, base, 0x6b, branch_pc, branch, sizeof branch) ||
         memcmp(branch, branch_prefix, sizeof branch) || memcmp(entry, entry_prefix, sizeof jp_entry) ||
-        memcmp(clear, clear_prefix, sizeof jp_clear) || entry[35] != 0xff)
+        memcmp(clear, clear_prefix, sizeof jp_clear) || entry[35] != 0xff ||
+        !theron_v1_scene_initial_sprite_read(track,size,md5,&sprite))
         return false;
     memcpy(source->clear, clear + sizeof jp_clear, sizeof source->clear);
     memcpy(source->outline, entry + sizeof jp_entry, sizeof source->outline);
+    source->sprite = sprite;
     return true;
 }
 
@@ -75,7 +78,9 @@ bool theron_v1_scene_initial_to_vdc(Theron_V1_VdcDevice *device,
     /* Restrict this bridge to the source clear command and its five ordered
      * outlines. The entire destination is checked before any VWR write. */
     static const uint8_t clear_command[5] = {0,0,0,0x60,0x28};
-    if (memcmp(source->clear, clear_command, sizeof clear_command) ||
+    if (!source->sprite.ready || surface.base_word != 0x5200u ||
+        surface.row_stride_words != 0xc0u ||
+        memcmp(source->clear, clear_command, sizeof clear_command) ||
         source->outline[20] != 0xff || !surface.row_stride_words ||
         (surface.row_stride_words & 15u) || surface.row_stride_words < 0xc0u)
         return false;
@@ -89,5 +94,6 @@ bool theron_v1_scene_initial_to_vdc(Theron_V1_VdcDevice *device,
     }
     if (!theron_v1_rect_draw_to_vdc(device, &surface, source->clear)) return false;
     return theron_v1_outline_list_to_vdc(device, &surface, 8,
-        source->outline, sizeof source->outline, NULL);
+        source->outline, sizeof source->outline, NULL) &&
+        theron_v1_scene_initial_sprite_to_vdc(device, &surface, &source->sprite);
 }

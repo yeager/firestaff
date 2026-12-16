@@ -13118,8 +13118,9 @@ The [JP handler return](docs/theron-scene-handler-return.md) restores the
 saved scan cursor and Y after the far call.
 
 The [turn validation](docs/THERON_V1_SCENE_TURN_VALIDATE.md) projects
-the regional check and selector routes. The boot scene adapter now accepts
-the live startup clock after its source wait and clear.
+the regional check and selector routes. The general boot scene adapter
+accepts a clock after its wait and clear. The first cold JP gate instead
+runs inside $4190 before that wait.
 
 The [JP scan resume](docs/theron-scene-scan-resume.md) composes handler
 return with the next slot scan. The [$A000 map probe](docs/source-lock/theron-disassembly/theron-scene-a000-20261216.md)
@@ -13162,3 +13163,13 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Compared the native VDC renderer with all 64,000 active pixels of
   the private JP frame-4300 capture. The stable snapshot matches.
   Source scene generation and mid-frame changes remain separate work.
+
+## 2026-12-16 — ordered JP cold scene writes
+
+- Added the source-backed initial sprite and bounded live ground-chain traversal.
+- The private JP cold capture reproduces 3,392 ordered scene VWR writes and
+  all 65,536 final VRAM bytes. The comparison explicitly excludes 272
+  separately scheduled SAT writes.
+- Added a bounded adapter for the first $C807 draw inside the $4200
+  allocator. IRQ scheduling, SAT updates and display publication remain
+  separate integration work.

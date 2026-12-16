@@ -128,6 +128,7 @@ int main(int argc, char **argv)
     assert(profile->scene_palette_selector_source.region == (jp ? 1u : 2u));
     assert((profile->scene_palette_cycle_source.tag != 0u) == jp);
     assert((profile->scene_ground_write_source.tag != 0u) == jp);
+    assert((profile->scene_ground_chain_source.tag != 0u) == jp);
     assert((profile->scene_post_ground_source.tag != 0) == jp);
 
     TheronV1BootSceneRuntime cold_runtime;

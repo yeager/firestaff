@@ -27,6 +27,7 @@
 #include "theron_v1_scene_palette_selector.h"
 #include "theron_v1_scene_palette_cycle.h"
 #include "theron_v1_scene_ground_write.h"
+#include "theron_v1_scene_ground_chain.h"
 #include "theron_v1_scene_stage_text_source.h"
 #include "theron_v1_scene_stage_text_ram_jp.h"
 #include "theron_v1_scene_stage_text_ram_us.h"
@@ -215,6 +216,7 @@ typedef struct {
     TheronV1ScenePaletteSelectorSource scene_palette_selector_source;
     TheronV1ScenePaletteCycleSource scene_palette_cycle_source;
     TheronV1SceneGroundWriteSource scene_ground_write_source;
+    TheronV1SceneGroundChainSource scene_ground_chain_source;
     /* Immutable cold JP bank. Copy it before applying live writes. */
     TheronV1ScenePaletteInitialBank scene_palette_initial;
     TheronV1CompactFont compact_font;
