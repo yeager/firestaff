@@ -16,3 +16,7 @@ scheduling and layer composition.
 This device does not schedule the video clock, emulate the CPU or
 generate Theron's world geometry. Native gameplay still needs the
 source-derived world drawing and input paths connected to it.
+
+The cold JP gameplay frame 4300 also matches all 64,000 active
+pixels. The optional regression verifies the private capture's
+hashes using FIRESTAFF_THERON_FRAME4300_PREFIX.

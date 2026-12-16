@@ -6,6 +6,13 @@ requests. The source analyses cover the
 [map chain](docs/source-lock/theron-disassembly/theron-map-chain-step-20261216.md)
 and [audio calls](docs/source-lock/theron-disassembly/theron-syscard-audio-source-20261216.md).
 
+## 2026-12-16 — verify native VDC on a gameplay frame
+
+The native device and capture renderer match the authenticated JP
+frame 4300 surface across all 64,000 active pixels. The private
+capture is hash-checked before the regression runs. This verifies
+composition of captured state and leaves world drawing unbound.
+
 ## 2026-12-16 — compose the native VDC device
 
 The device combines port writes, DMA, SAT transfer and indexed

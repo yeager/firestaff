@@ -28,7 +28,8 @@ int main(int argc, char **argv) {
     unsigned char sat[THERON_VDC_SAT_SIZE], surface[512 * 242 * 4];
     Theron_V1_Viewport *vp = calloc(1, sizeof(*vp));
     int result = 1;
-    if (argc != 2 || !vp) {
+    int gameplay = argc == 3 && !strcmp(argv[2], "--gameplay-4300");
+    if ((argc != 2 && !gameplay) || !vp) {
         fprintf(stderr, "usage: frame3800_surface CAPTURE_PREFIX\n");
         free(vp);
         return 2;
@@ -51,7 +52,7 @@ int main(int argc, char **argv) {
     vp->vdc_sat_loaded = 1;
     vp->vdc_state_loaded = 1;
     vp->vdc_bxr = 0;
-    vp->vdc_byr = 0x00c8;
+    vp->vdc_byr = gameplay ? 0u : 0x00c8u;
     vp->vdc_cr = 0x00c8;
     vp->vdc_mwr = 0x005a;
     vp->vdc_bat_width = vp->vdc_bat_height = 64;
@@ -83,7 +84,8 @@ int main(int argc, char **argv) {
                 ++mismatches;
         }
     }
-    printf("JP frame 3800: %zu / 64000 active pixels differ\n", mismatches);
+    printf("JP frame %u: %zu / 64000 active pixels differ\n",
+           gameplay ? 4300u : 3800u, mismatches);
     result = mismatches ? 1 : 0;
 done:
     vp->vdc_sat_trace_data = NULL;

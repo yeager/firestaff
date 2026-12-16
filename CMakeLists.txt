@@ -49527,6 +49527,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_frame3800_surface.py
             - $<TARGET_FILE:test_theron_v1_frame3800_surface>)
+    add_test(NAME theron_v1_frame4300_surface
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_frame3800_surface.py
+            --gameplay-4300 - $<TARGET_FILE:test_theron_v1_frame3800_surface>)
+    set_tests_properties(theron_v1_frame4300_surface PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;capture;real_data")
     set_tests_properties(theron_v1_frame3800_surface PROPERTIES
         SKIP_RETURN_CODE 77
         LABELS "theron;capture;real_data")
@@ -49565,6 +49571,11 @@ if(BUILD_TESTING AND THERON_SOURCES)
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_map_chain_step_source.py)
     set_tests_properties(theron_v1_map_chain_step_source PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;disassembly;real_data")
+    add_test(NAME theron_v1_bitmap_bank_disassembly
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_bank_disassembly.py)
+    set_tests_properties(theron_v1_bitmap_bank_disassembly PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "theron;disassembly;real_data")
     add_test(NAME theron_v1_bitmap_upload_disassembly
         COMMAND ${Python3_EXECUTABLE}
@@ -57762,6 +57773,20 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_cdda_sequence_source
         target_compile_options(test_theron_v1_cdda_sequence_source PRIVATE /UNDEBUG)
     endif()
     add_test(NAME theron_v1_cdda_sequence_source COMMAND test_theron_v1_cdda_sequence_source)
+endif()
+
+# Theron bitmap lookup tables for observed MPR5 banks.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_bank_source.c")
+    add_executable(test_theron_v1_bitmap_bank_source
+        tests/test_theron_v1_bitmap_bank_source.c)
+    target_link_libraries(test_theron_v1_bitmap_bank_source PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_bitmap_bank_source PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_bitmap_bank_source PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_bitmap_bank_source PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_bitmap_bank_source COMMAND test_theron_v1_bitmap_bank_source)
 endif()
 
 # Theron source bitmap upload projections.

@@ -16,17 +16,31 @@ HASHES = {
 }
 
 
+GAMEPLAY_4300_HASHES = {
+    "receipt": "c4e43f5e988ed787dbdb83c6f969bf62b15541b3c57d3d91169f48866b9be9da",
+    "vdc-state": "2390ae5ddbd036b47bfbb5b64d497327169ab9528e2f9207232b68aaaf69e1f8",
+    "vram": "6d640c063dfb0cdf0c767d650fb80b87d358fc43ef42064218eb5d33b6768f69",
+    "vce": "ba02dbd8f03665cce75dae462f53c0120757adc5864d751693d0744e2d0b2875",
+    "sat": "c546ac140d8bd70165a4fa6dc45d8fa511b4238911976a7553e9e213fab2439d",
+    "surface": "6a53a6a787782385d177c63048c6ad74877116ff79947d9d2ce10572245c9dd2",
+}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("prefix", help="capture path without suffix, or - for the CTest environment")
     parser.add_argument("executable", type=Path, help="compiled C regression")
+    parser.add_argument("--gameplay-4300", action="store_true")
     args = parser.parse_args()
     if args.prefix == "-":
-        args.prefix = os.environ.get("FIRESTAFF_THERON_FRAME3800_PREFIX")
+        variable = ("FIRESTAFF_THERON_FRAME4300_PREFIX" if args.gameplay_4300
+                    else "FIRESTAFF_THERON_FRAME3800_PREFIX")
+        args.prefix = os.environ.get(variable)
         if not args.prefix:
-            print("SKIP: private Theron JP frame 3800 capture is not staged")
+            print(f"SKIP: private Theron capture is not staged ({variable})")
             return 77
-    for suffix, expected in HASHES.items():
+    hashes = GAMEPLAY_4300_HASHES if args.gameplay_4300 else HASHES
+    for suffix, expected in hashes.items():
         path = Path(f"{args.prefix}.{suffix}")
         try:
             actual = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -34,8 +48,10 @@ def main():
             parser.exit(1, f"Cannot read {path}: {exc}\n")
         if actual != expected:
             parser.exit(1, f"SHA-256 mismatch: {path}\n")
-    return subprocess.run([str(args.executable.resolve()), str(args.prefix)],
-                          check=False).returncode
+    command = [str(args.executable.resolve()), str(args.prefix)]
+    if args.gameplay_4300:
+        command.append("--gameplay-4300")
+    return subprocess.run(command, check=False).returncode
 
 
 if __name__ == "__main__":
