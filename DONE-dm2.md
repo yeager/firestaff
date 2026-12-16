@@ -58,8 +58,8 @@
 - 2026-12-15: DOS magic maps draw living champion, minion and ordinary
   destination markers from the selected map's GDAT atlas. In-memory scout
   fixtures on English and French retail media verify a destination click and
-  the changed marker. Teleporter redirection and invisibility markers remain
-  unverified.
+  the changed marker. Exact ladder-marker override conditions, cache release
+  and invisibility markers remain unverified.
 
 - 2026-12-15: DOS magic-map panel rendering now uses GDAT terrain chips and
   panel artwork. English and French retail-data tests with an in-memory map

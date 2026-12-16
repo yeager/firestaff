@@ -27214,19 +27214,10 @@ int dm2_v1_runtime_click_magic_map(int screen_x, int screen_y)
                 cell->y == ((destination >> 5) & 31) &&
                 dm2_runtime_scout_vertical_destination(rt, cell,
                     &target_map, &target_x, &target_y))
-                {
-                    int changed = dm2_runtime_set_minion_destination(&query, item,
-                        (int16_t)target_x, (int16_t)target_y, (int16_t)target_map);
-                    if (changed) rt->source_v1e0b6c = 1;
-                    return changed;
-                }
+                return dm2_runtime_set_minion_destination(&query, item,
+                    (int16_t)target_x, (int16_t)target_y, (int16_t)target_map);
         }
-        {
-            int changed = dm2_runtime_set_minion_destination(
-                &query, item, cell->x, cell->y, cell->map);
-            if (changed) rt->source_v1e0b6c = 1;
-            return changed;
-        }
+        return dm2_runtime_set_minion_destination(&query, item, cell->x, cell->y, cell->map);
     }
     return 0;
 }

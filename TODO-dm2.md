@@ -24,16 +24,20 @@ links use source level coordinates. Retail English and French fixtures pass.
 Ladder-based links, upper-pit fallback and the remaining scout behavior
 still need source and runtime verification.
 
-2026-12-16 DOS magic maps: successful scout destination clicks now mark the
-right panel dirty after writing the minion target. This follows the source
-panel refresh side effect. The conditional party-teleporter destination
-override and source creature-cache release still need runtime state owners and
-authenticated regression coverage.
+2026-12-16 DOS magic maps source recheck: `source_v1e0b6c` controls whether the
+selected hand panel is visible; it is not a dirty flag, so do not set it to
+imitate `UPDATE_RIGHT_PANEL`. Successful clicks update the minion destination
+record and the next runtime frame redraws the map. The source's conditional
+marker override uses the stored down/up ladder destinations from
+`DM2_query_29ee_18eb`; it is not a party-teleporter redirect. The runtime has
+DOS ladder, stair and pit routing, but matching the source marker-state
+conditions and the source creature-cache release still need implementation
+and authenticated regression coverage.
 
 2026-12-15 DOS magic maps: linked teleporter destinations now use the
 source creature marker rule. Retail English and French fixtures verify the
-marker. Scout click redirection through teleporters, stairs and pits, and
-invisibility markers still require verification and implementation.
+marker. Scout click redirection through the source's ladder, stair and pit
+rules, and invisibility markers still require verification and implementation.
 
 2026-12-15 DOS magic map: the PC panel now draws GDAT map artwork and
 bounded terrain chips, and routes event 150 to scout-map destination handling.
@@ -43,9 +47,10 @@ leaving the panel. Earlier statements below about there being no live map
 renderer or event 150 handler describe the previous state.
 
 Remaining map work includes additional dynamic tile and stationary overlays,
-complete dynamic tile summaries, teleporter redirection and full scout
-behavior. DOS command slots now draw eligible CMDSTR icons, and click dispatch
-resolves the compacted source action list. Unsupported action types and
+complete dynamic tile summaries, exact ladder-marker override conditions,
+source creature-cache release and full scout behavior. DOS command slots now
+draw eligible CMDSTR icons, and click dispatch resolves the compacted source
+action list. Unsupported action types and
 platform-specific input and presentation beyond PC English and French remain
 open. An in-memory scout fixture verifies destination clicks and marker
 changes with retail data. The grid collector can return incomplete summaries,
@@ -3275,7 +3280,7 @@ production loop behind a host callback. All three source definitions are now
 
 2026-11-03 SKProject `CLICK_MAGICAL_MAP_AT` vector correction: the bounded Firestaff receipt now passes forward=`3-row` and side=`column-3`, matching DOS `dm2byh.cpp`, SPX v4 `skuievnt.cpp`, and SPX v5 `SK1031.cpp`. Its focused assertion confirms a map click to the right of a north-facing party targets the eastern tile. The full event transaction and all-platform owner gaps below remain open.
 
-2026-11-02 SKProject `CLICK_MAGICAL_MAP_AT` recheck: DOS `SKWINDOS/dm2byh.cpp:3944-4024`, SPX v4 `SKWINSPX/src/v4/skuievnt.cpp:636-694`, and SPX v5 `SKWINSPX/src/v5/SK1031.cpp:834-1001` require their variant's magical-map event, a map-chip in the active hand, and its owned minion missile. DOS and SPX v5 use event `0x55`; SPX v4 uses `UI_EVENTCODE_x96_MAGIC_MAP`=`0x96` (`SKWINSPX/src/v0/skdefine.h:1382`). They apply expanded-map-rect offsets and source cell/vector math, locate and temporarily select the destination level, admit valid floor/alcove/trick-wall tiles while rejecting walls and map exits, apply the conditional party-teleporter destination override, set the minion destination, free its creature cache, refresh the right panel, and restore the previous map. SPX v4 uses rectangle 99 and its selected-hand/container API; DOS/v5 use rectangle 0x63 and their respective source-global state. The authenticated PC click matrix resolves the map image as event 150 (`0x96`, rect `0x63`), but M11's dispatcher omits 150 and only handles rune events 151..154. The FM Towns event table has no 150 entry, and the Mac/Amiga C080 routes have no bound map-click owner. Firestaff's `dm2_v1_skproject_click_magical_map_at` remains test-only. It now validates active-hand mode and facing, applies `CALC_VECTOR_W_DIR`, checks a caller-supplied destination tile and records a caller-resolved map. It still does not verify the owned missile, run `LOCATE_OTHER_LEVEL`, switch maps, find the teleporter override record, release the creature cache, mutate the minion destination or refresh the panel. The passage input and production event 150 route are also unbound. Keep all source variants partial until one source-backed gameplay owner performs the full transaction and is reachable through each supported edition/platform input route.
+2026-11-02 SKProject `CLICK_MAGICAL_MAP_AT` source recheck (historical status): DOS `SKWINDOS/dm2byh.cpp:3944-4024`, SPX v4 `SKWINSPX/src/v4/skuievnt.cpp:636-694`, and SPX v5 `SKWINSPX/src/v5/SK1031.cpp:834-1001` require their variant's magical-map event, a map-chip in the active hand, and its owned minion missile. DOS and SPX v5 use event `0x55`; SPX v4 uses `UI_EVENTCODE_x96_MAGIC_MAP`=`0x96` (`SKWINSPX/src/v0/skdefine.h:1382`). They apply expanded-map-rect offsets and source cell/vector math, locate and temporarily select the destination level, admit valid floor/alcove/trick-wall tiles while rejecting walls and map exits, apply a conditional redirect to the stored down/up ladder destination from `DM2_query_29ee_18eb`, set the minion destination, flush the source creature cache, refresh the right panel, and restore the previous map. The redirect is not a party teleporter destination. SPX v4 uses rectangle 99 and its selected-hand/container API; DOS/v5 use rectangle 0x63 and their respective source-global state. At the time of this check, Firestaff's bounded helper was test-only and the production route lacked event ownership, destination mutation and refresh. Later implementation and current gaps are summarized above. Keep platform coverage distinct: DOS has the production map and click route; the other editions/platforms still need their own owners and source-backed verification.
 
 2026-11-02 status-pane geometry correction: the retail SKProject
 `SKW_DRAW_PLAYER_3STAT_PANE` selects `INTERFACE_GENERAL/2` and draws it at
