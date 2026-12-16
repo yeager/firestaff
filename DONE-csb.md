@@ -2038,3 +2038,13 @@ allowed slot's defense rolls before elemental shield checks; magic skips
 the armor damage scale.
 The C066 Sceptre of Lyf grants five maximum mana. The native equipment
 modifier table includes all nine C058 through C066 entries.
+
+## CSB native teleporter, entrance and scroll presentation (2026-12-16)
+
+Atari F0113 draws the source teleporter and fluxcage masks in the native
+random draw order. Its phase is still sampled at host draw time; exact
+source frame ownership remains to be verified. Amiga entrance playback
+includes the rattle, the pause before opening and the credits timeout.
+English F31 scrolls use C023 and the source text baselines and black on white
+colors from F0340. F31 chest
+panels use C025 and the native C537 through C544 item zones.

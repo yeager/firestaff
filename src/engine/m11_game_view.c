@@ -1196,6 +1196,9 @@ static int m11_draw_explosion_sprite_bound_ex(const M11_GameViewState* state,
                                               int depthIndex,
                                               int transparentColor,
                                               int usesF0791Blit);
+static int m11_v1_open_chest_valid(const M11_GameViewState* state);
+static int m11_v1_read_open_chest_slots(const M11_GameViewState* state,
+                                        unsigned short outSlots[8]);
 static int m11_draw_dm_object_icon_index(const M11_GameViewState* state,
                                          unsigned char* framebuffer,
                                          int framebufferWidth,
@@ -6756,6 +6759,82 @@ static int m11_csb_atari_st_pit_material(
         wall, pit_invisible, out_graphic, out_mirrored, out_rect);
 }
 
+/* ReDMCSB DUNVIEW.C F0113 draws a visible open teleporter after F0115.
+ * G0188's eight-byte G20E records match the Atari GRAPHICS.DAT 0x22e
+ * teleporter records. The field is a 16x64 planar strip, even though
+ * IMAGE1 exposes the same 512 bytes as a 32x32 indexed raster. */
+static int m11_csb_atari_st_draw_teleporter_field(
+    M11_GameViewState *state, const CSB_V1_CSBWinViewportLayout022e *layout,
+    CSB_V1_CSBWinViewportWall wall, uint32_t game_time,
+    unsigned char *viewport, int width, int height)
+{
+    static const int8_t recipe_index[CSB_V1_CSBWIN_VIEWPORT_WALL_COUNT] = {
+        -1, 1, 0, 2, -1, 4, 3, 5, 7, 6, 8, 10, 9, 11
+    };
+    const M11_AssetSlot *field_asset, *mask_asset = NULL;
+    const uint8_t *recipe;
+    const CSB_V1_CSBWinViewportProjectionRectangle *projection;
+    CSB_V1_CSBWinPlanarBitmap field, mask;
+    uint8_t *field_bytes = NULL, *mask_bytes = NULL;
+    size_t field_size = 0u, mask_size = 0u;
+    uint8_t rect;
+    uint32_t phase;
+    int ok = 0, index;
+
+    if (!state || !layout || !viewport ||
+        (unsigned)wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_COUNT) return 0;
+    index = recipe_index[wall];
+    /* The outer D3 edge has a separate clipped source command. */
+    if (index < 0) return 1;
+    if (!csb_v1_csbwin_viewport_wall_projection_rectangle(wall, &rect)) return 0;
+    recipe = layout->teleporter_rectangles[index];
+    projection = &layout->rectangles[rect];
+    if (!m11_csb_install_runtime_source_graphic(state, (uint16_t)(73u + recipe[0])))
+        return 0;
+    field_asset = M11_AssetLoader_Load(&state->assetLoader, 73u + recipe[0]);
+    if (!field_asset || !field_asset->loaded || !field_asset->pixels ||
+        field_asset->width != 32u || field_asset->height != 32u ||
+        recipe[7] != 64u ||
+        !csb_v1_csbwin_planar_bitmap_pack_indexed(field_asset->pixels, 32u, 32u,
+                                                  &field_bytes, &field_size))
+        goto done;
+    memset(&field, 0, sizeof(field));
+    memset(&mask, 0, sizeof(mask));
+    field.bytes = field_bytes;
+    field.width = 16u;
+    field.height = 64u;
+    field.byte_stride = 8u;
+    if (field_size != 512u) goto done;
+    if (recipe[3] != 0xffu) {
+        uint16_t graphic = (uint16_t)(69u + (recipe[3] & 0x7fu));
+        if (!m11_csb_install_runtime_source_graphic(state, graphic)) goto done;
+        mask_asset = M11_AssetLoader_Load(&state->assetLoader, graphic);
+        if (!mask_asset || !mask_asset->loaded || !mask_asset->pixels ||
+            mask_asset->width != recipe[4] * 2u ||
+            mask_asset->height != recipe[5] ||
+            !csb_v1_csbwin_planar_bitmap_pack_indexed(mask_asset->pixels,
+                mask_asset->width, mask_asset->height, &mask_bytes, &mask_size))
+            goto done;
+        mask.bytes = mask_bytes;
+        mask.width = mask_asset->width;
+        mask.height = mask_asset->height;
+        mask.byte_stride = (uint16_t)(((unsigned)mask.width + 15u) / 16u * 8u);
+        if (mask_size != (size_t)mask.byte_stride * mask.height) goto done;
+    }
+    /* A render-local phase keeps the visual noise independent of gameplay
+     * RNG. Repeated presentation of the same game tick stays stable. */
+    phase = game_time * 2654435761u + (uint32_t)index * 2246822519u;
+    phase ^= phase >> 16;
+    ok = csb_v1_csbwin_planar_bitmap_blit_teleporter(
+        &field, recipe[3] == 0xffu ? NULL : &mask, recipe, projection,
+        (uint8_t)(phase & 1u), (uint8_t)((phase >> 1) & 31u),
+        viewport, width, height, width);
+done:
+    free(mask_bytes);
+    free(field_bytes);
+    return ok;
+}
+
 /* CSBWin CSBCode.cpp::CheckCeilingPit (TAG004f04) first performs the
  * source MAP.C F0154 level-minus-one coordinate conversion.  An open pit
  * there is then drawn through one of the nine Data.h CeilingPit records
@@ -7931,13 +8010,12 @@ static int m11_csb_atari_st_draw_fluxcage_for_square(
         return -1;
     }
 
-    /* ReDMCSB DUNVIEW.C F0133 argument order: lastUnit first, then firstUnit.
-     * M005_RANDOM(2) consumes one bit; M003_RANDOM(32) masks the next RNG
-     * result with 31. Both draws occur only when the deferred F0113 route is
-     * actually visible, after the C15 source-chain scan. */
+    /* Atari CMAIN u5026 calls F0027 (&31) before F0028 (&1)
+     * when pushing the F0113 arguments. The source evaluates the first
+     * unit before the last-unit bit, despite their order in C. */
+    first_unit = csb_v1_runtime_main_random_mask(mutable_runtime, 31);
     last_unit = plan.base_last_unit +
         csb_v1_runtime_main_random_bit(mutable_runtime);
-    first_unit = csb_v1_runtime_main_random_mask(mutable_runtime, 31);
     if (last_unit < 0 || first_unit < 0) return -1;
 
     pixels = csb_v1_atari_f0113_blit_fluxcage(
@@ -9220,6 +9298,11 @@ static int m11_csb_present_atari_st_runtime_viewport(
             if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                     state, dungeon, &profile->runtime, viewport,
                     source_function, 0u) < 0) return 0;
+            /* G20E F0172 sets M554 only when OPEN and VISIBLE are both set. */
+            if (square_type == 5 && (raw_square & 0x0cu) == 0x0cu &&
+                !m11_csb_atari_st_draw_teleporter_field(state, &layout,
+                    draw->wall, profile->runtime.game_time, viewport,
+                    VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
             continue;
         }
         uint8_t before_d3c_wall[VIEWPORT_WIDTH * VIEWPORT_HEIGHT];
@@ -9368,6 +9451,15 @@ static int m11_csb_present_atari_st_runtime_viewport(
     if (m11_csb_atari_st_draw_scheduled_cell(
             state, dungeon, &profile->runtime, viewport, 127u, 0u) < 0) {
         return 0;
+    }
+    {
+        int raw = csb_v1_dungeon_f0152_get_relative_square_pc34(
+            dungeon, profile->runtime.current_level, profile->runtime.party_dir,
+            0, 0, profile->runtime.party_x, profile->runtime.party_y);
+        if (raw >= 0 && ((raw >> 5) & 7) == 5 && (raw & 0x0c) == 0x0c &&
+            !m11_csb_atari_st_draw_teleporter_field(state, &layout,
+                CSB_V1_CSBWIN_VIEWPORT_WALL_F0, profile->runtime.game_time,
+                viewport, VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
     }
     /* ANIM.C yields the same retained ST screen that M11 used for its final
      * title frame.  The native F0128 runtime page owns only the 224x136
@@ -10631,6 +10723,101 @@ static void m11_draw_csb_fmtowns_inventory_values(
 
 #include "m11_csb_magic_map.inc"
 
+/* F31E PANEL.C F0341/F0340 and TEXT.C F0645/TEXT2.C F0644.
+ * C560 is a type-0 child of C101. F0636 resolves its 1x1 anchor;
+ * the English font measures 6*n-1 pixels and prints to a baseline.
+ * F0340:796 selects C00 black text on C15 white. */
+static void m11_draw_csb_fmtowns_english_scroll(
+    const M11_GameViewState *state, unsigned char *fb, int width, int height)
+{
+    const CSB_V1_BootProfile *bp;
+    const M11_AssetSlot *panel;
+    char text[DM1_V1_SCROLL_TEXT_MAX_LENGTH], *lines[200];
+    unsigned short thing;
+    int owner, vx, vy, anchor_x, anchor_y, count = 0, i;
+    char *p;
+    if (!state || !fb || !state->inventoryPanelActive ||
+        state->candidateMirrorPanelActive || state->dm1PressingMouth ||
+        !(bp = state->csbBootProfile) ||
+        bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN ||
+        !bp->runtime.party_state_valid || !state->originalFontAvailable ||
+        !M11_Font_IsLoaded(&state->originalFont)) return;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= bp->runtime.party_state.ChampionCount ||
+        owner >= CHAMPION_MAX_PARTY) return;
+    thing = state->v1EyePressActive ?
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) :
+        bp->runtime.party_state.Champions[owner].Slots[CHAMPION_SLOT_ACTION_HAND];
+    if (THING_GET_TYPE(thing) != THING_TYPE_SCROLL ||
+        !csb_v1_runtime_decode_scroll_text_pc34(&bp->runtime, thing, text, sizeof(text)) ||
+        !strcmp(text, "MAGICMAP") || !strncmp(text, "MAGICMAP\n", 9) ||
+        strstr(text, "CREANAME") ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          560u, 1, 1, &anchor_x, &anchor_y)) return;
+    /* The English route only accepts the source's ASCII glyph stream.
+     * Japanese and special substitutions retain their separate owners. */
+    for (p = text; *p; ++p)
+        if (*p != '\n' && ((unsigned char)*p < 32u || (unsigned char)*p > 126u))
+            return;
+    for (p = text; *p && count < 200; ) {
+        lines[count++] = p;
+        while (*p && *p != '\n') ++p;
+        if (*p) *p++ = 0;
+    }
+    if (!count || *p || !m11_csb_install_runtime_source_graphic(state, 23u)) return;
+    panel = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 23u);
+    if (!panel || !panel->loaded || !panel->pixels ||
+        panel->width != 144u || panel->height != 73u) return;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    M11_AssetLoader_Blit(panel, fb, width, height, vx + 80, vy + 52, 8);
+    for (i = 0; i < count; ++i) {
+        size_t len = strlen(lines[i]);
+        int x = vx + anchor_x - (int)((6 * len - (len != 0)) >> 1);
+        int y = vy + anchor_y - (((7 * count - 2) >> 1)) + 6 - 5 + i * 7;
+        for (size_t c = 0; c < len; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                x + (int)c * 6, y, (unsigned char)lines[i][c], 0u, 15, 1);
+    }
+}
+
+/* CHEST.C F0333 presents C025 over C017, then F0038 copies only
+ * occupied chest icons. C537..C544 are F31 C696 viewport zones. */
+static void m11_draw_csb_fmtowns_chest(
+    const M11_GameViewState *state, unsigned char *fb, int width, int height)
+{
+    const CSB_V1_BootProfile *bp;
+    const M11_AssetSlot *panel;
+    unsigned short slots[8];
+    int vx, vy;
+    if (!state || !fb || !state->inventoryPanelActive ||
+        state->candidateMirrorPanelActive || state->dm1PressingMouth ||
+        state->v1OpenChestThing == THING_NONE ||
+        THING_GET_TYPE(state->v1OpenChestThing) != THING_TYPE_CONTAINER ||
+        !(bp = state->csbBootProfile) || !m11_csb_is_fmtowns_profile(bp) ||
+        !bp->fmtowns_inventory_rectangles_valid ||
+        !m11_v1_open_chest_valid(state)) return;
+    if (!m11_csb_install_runtime_source_graphic(state, 25u)) return;
+    panel = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 25u);
+    if (!panel || !panel->loaded || !panel->pixels ||
+        panel->width != 144u || panel->height != 73u) return;
+    (void)m11_v1_read_open_chest_slots(state, slots);
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    M11_AssetLoader_Blit(panel, fb, width, height, vx + 80, vy + 52, 8);
+    for (int i = 0; i < 8; ++i) {
+        int slot = 30 + i;
+        int x = bp->fmtowns_inventory_rectangle_x[slot];
+        int y = bp->fmtowns_inventory_rectangle_y[slot];
+        int icon;
+        if (slots[i] == THING_NONE || slots[i] == THING_ENDOFLIST ||
+            bp->fmtowns_inventory_rectangle_width[slot] != 16 ||
+            bp->fmtowns_inventory_rectangle_height[slot] != 16 ||
+            x < 0 || y < 0 || x + 16 > 224 || y + 16 > 136) continue;
+        icon = csb_v1_boot_runtime_object_icon_index_pc34(bp, slots[i]);
+        (void)m11_draw_dm_object_icon_index(state, fb, width, height,
+                                            icon, vx + x, vy + y, 0);
+    }
+}
+
 /* PANEL.C F0355 draws all thirty F0291 slots after expanding C017
  * and before F0292/F0354 redraw the selected status portrait. F31's
  * C696 owns the slot positions; the M11 mirror has a different slot order.
@@ -10818,6 +11005,10 @@ static int m11_draw_csb_v1_inventory_surface(
                                                framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_food_water_panel(state, framebuffer,
                                             framebufferWidth, framebufferHeight);
+        m11_draw_csb_fmtowns_english_scroll(state, framebuffer,
+                                             framebufferWidth, framebufferHeight);
+        m11_draw_csb_fmtowns_chest(state, framebuffer,
+                                    framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_magic_map_for_scroll(state, framebuffer,
                                                   framebufferWidth, framebufferHeight);
         return 1;
@@ -10852,6 +11043,10 @@ static int m11_draw_csb_v1_inventory_surface(
                                         framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_food_water_panel(state, framebuffer,
                                         framebufferWidth, framebufferHeight);
+    m11_draw_csb_fmtowns_english_scroll(state, framebuffer,
+                                         framebufferWidth, framebufferHeight);
+    m11_draw_csb_fmtowns_chest(state, framebuffer,
+                                framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_magic_map_for_scroll(state, framebuffer,
                                               framebufferWidth, framebufferHeight);
     return 1;
@@ -12336,7 +12531,8 @@ static int m11_csb_present_amiga_entrance(M11_GameViewState *state,
      * C430/C431 strips. The opening doorway must reveal the micro-dungeon. */
     m11_csb_draw_amiga_entrance_micro_viewport(state, framebuffer,
                                               framebuffer_width);
-    if (!state->csbState.startup_entrance_opening_active) {
+    if (!state->csbState.startup_entrance_opening_active ||
+        state->csbState.startup_entrance_opening_step == 0) {
         M11_AssetLoader_BlitRegion(left, 0, 0, left->width, left->height, framebuffer,
                                    framebuffer_width, framebuffer_height,
                                    left_x, left_y, -1);
@@ -40944,6 +41140,16 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             return M11_GAME_INPUT_REDRAW;
         }
         if (m11_csb_is_amiga_profile(csb_profile) &&
+            state->csbState.startup_entrance_credits_active) {
+            /* ENTRANCE.C F0442 waits up to 1800 vertical blanks on C005.
+             * Returning from credits redraws the entrance, never starts it. */
+            if (state->csbState.startup_entrance_credits_remaining_ticks > 0 &&
+                --state->csbState.startup_entrance_credits_remaining_ticks == 0) {
+                state->csbState.startup_entrance_credits_active = 0;
+            }
+            return M11_GAME_INPUT_REDRAW;
+        }
+        if (m11_csb_is_amiga_profile(csb_profile) &&
             state->csbState.startup_entrance_active) {
             /* ReDMCSB ENTRANCE.C F0438 waits two VBlanks between each of
              * the 31 C002/C003 door composites on A31/A35. M11's native
@@ -40951,6 +41157,25 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
              * in the otherwise entrance-local delay field rather than
              * advancing one visual door frame per host idle call. */
             if (state->csbState.startup_entrance_opening_active) {
+                /* ENTRANCE.C F0441 calls F0022_MAIN_Delay(20) after
+                 * C01, before F0438 opens the doors. Each Amiga PAL
+                 * vertical blank is 20 ms. Keep C004 and closed doors
+                 * visible throughout this source-owned delay. */
+                if (state->csbState.startup_entrance_opening_step == 0 &&
+                    state->csbState.startup_entrance_opening_delay_ticks > 0) {
+                    if (--state->csbState.startup_entrance_opening_delay_ticks == 0)
+                        state->csbState.startup_entrance_opening_step = 1;
+                    return M11_GAME_INPUT_REDRAW;
+                }
+                enum { CSB_AMIGA_ENTRANCE_RATTLE = 3 }; /* C03_SOUND_DOOR_RATTLE_ENTRANCE */
+                /* ENTRANCE.C F0438 starts C03 immediately and every 40
+                 * vertical blanks while the entrance doors open. */
+                if ((state->csbState.startup_entrance_opening_step == 1 ||
+                     state->csbState.startup_entrance_opening_step == 21) &&
+                    state->csbState.startup_entrance_opening_delay_ticks == 0) {
+                    m11_csb_emit_amiga_entrance_sound(
+                        state, CSB_AMIGA_ENTRANCE_RATTLE);
+                }
                 int elapsed = state->csbState.startup_entrance_opening_delay_ticks +
                     20;
                 while (elapsed >= 40 &&
@@ -46592,7 +46817,8 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                 m11_csb_emit_amiga_entrance_sound(
                     state, CSB_V1_SOUND_SWITCH);
                 state->csbState.startup_entrance_opening_active = 1;
-                state->csbState.startup_entrance_opening_step = 1;
+                state->csbState.startup_entrance_opening_step = 0;
+                state->csbState.startup_entrance_opening_delay_ticks = 20;
                 return M11_GAME_INPUT_REDRAW;
             }
             return M11_GAME_INPUT_IGNORED;
@@ -50503,7 +50729,7 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                  * original save corpus before it may mutate this runtime. */
                 if (entrance_zone.commandId == 203u) {
                     state->csbState.startup_entrance_credits_active = 1;
-                    state->csbState.startup_entrance_credits_remaining_ticks = 0;
+                    state->csbState.startup_entrance_credits_remaining_ticks = 1800;
                     return M11_GAME_INPUT_REDRAW;
                 }
                 if (entrance_zone.commandId == 200u) {
@@ -50512,7 +50738,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                     m11_csb_emit_amiga_entrance_sound(
                         state, CSB_V1_SOUND_SWITCH);
                     state->csbState.startup_entrance_opening_active = 1;
-                    state->csbState.startup_entrance_opening_step = 1;
+                    state->csbState.startup_entrance_opening_step = 0;
+                    state->csbState.startup_entrance_opening_delay_ticks = 20;
                     return M11_GAME_INPUT_REDRAW;
                 }
             }

@@ -1,3 +1,14 @@
+# Unreleased development notes
+
+## CSB
+
+- Correct Atari teleporter field drawing and fluxcage random draw order.
+  Exact source-frame ownership of the random stream remains open.
+- Restore Amiga entrance rattle timing, the opening pause and credits timeout.
+- Draw English FM Towns scrolls and native chest contents in the inventory.
+
+---
+
 # Firestaff v3.0.431
 
 ## User-facing changes

@@ -147,9 +147,10 @@ int main(void)
         goto cleanup_view;
     }
     expected_runtime = *runtime;
+    /* Atari CMAIN u5026: F0027 (&31) precedes F0028 (&1). */
+    first_unit = csb_v1_runtime_main_random_mask(&expected_runtime, 31);
     last_unit = plan.base_last_unit +
         csb_v1_runtime_main_random_bit(&expected_runtime);
-    first_unit = csb_v1_runtime_main_random_mask(&expected_runtime, 31);
     memset(actual, 0xee, sizeof(actual));
     memset(expected, 0xee, sizeof(expected));
     written = csb_v1_atari_f0113_blit_fluxcage(

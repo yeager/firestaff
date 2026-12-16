@@ -1583,6 +1583,160 @@ static void check_f31_damage_pixels(M11_GameViewState *view)
     view->v1FoodWaterPanelActive = food; view->v1EyePressActive = eye;
 }
 
+
+static void check_f31_english_scroll(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *bp = view->csbBootProfile;
+    CSB_V1_DungeonData *d;
+    CSB_V1_Champion *champ;
+    M11_GameViewState saved;
+    unsigned short old;
+    unsigned char frame[320 * 200], art[144 * 73];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    char text[DM1_V1_SCROLL_TEXT_MAX_LENGTH];
+    int n, count = 0, first_len = 0, first_y, first_x, wrong = 0, tested = 0;
+    if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_EN) return;
+    d = bp->runtime.dungeon_handle;
+    CHECK(d && bp->runtime.party_state_valid &&
+          bp->runtime.party_state.ChampionCount > 0, "F31E scroll has native party");
+    if (!d || !bp->runtime.party_state_valid ||
+        bp->runtime.party_state.ChampionCount <= 0) return;
+    for (n = 0; n < d->thing_type_counts[THING_TYPE_SCROLL]; ++n) {
+        if (!csb_v1_runtime_decode_scroll_text_pc34(&bp->runtime,
+                (uint16_t)(0x1c00u | n), text, sizeof(text)) ||
+            !strcmp(text, "MAGICMAP") || !strncmp(text, "MAGICMAP\n", 9) ||
+            strstr(text, "CREANAME")) continue;
+        int valid = 1;
+        for (char *p = text; *p; ++p)
+            if (*p != '\n' && ((unsigned char)*p < 32 || (unsigned char)*p > 126))
+                valid = 0;
+        if (valid && text[0] && text[0] != '\n') break;
+    }
+    CHECK(n < d->thing_type_counts[THING_TYPE_SCROLL], "F31E original ordinary scroll exists");
+    if (n >= d->thing_type_counts[THING_TYPE_SCROLL]) return;
+    memset(&receipt, 0, sizeof(receipt));
+    CHECK(csb_v1_fmtowns_graphics_decode_item(bp->fmtowns_graphics_bytes,
+          bp->fmtowns_graphics_size, 23u, art, sizeof(art), &receipt) &&
+          receipt.valid && receipt.width == 144 && receipt.height == 73,
+          "F31E original C023 scroll panel");
+    if (!receipt.valid || receipt.width != 144 || receipt.height != 73) return;
+    saved = *view;
+    champ = &bp->runtime.party_state.Champions[0];
+    old = champ->Slots[CHAMPION_SLOT_ACTION_HAND];
+    champ->Slots[CHAMPION_SLOT_ACTION_HAND] = (uint16_t)(0x1c00u | n);
+    view->inventoryPanelActive = 1;
+    view->dm1InventoryChampionOrdinal = 1;
+    view->candidateMirrorPanelActive = view->dm1PressingMouth = 0;
+    view->v1EyePressActive = view->v1FoodWaterPanelActive = 0;
+    view->dialogOverlayActive = view->mapOverlayActive = 0;
+    for (char *p = text; *p; ++p) if (*p == '\n') ++count;
+    if (text[strlen(text) - 1] != '\n') ++count;
+    while (text[first_len] && text[first_len] != '\n') ++first_len;
+    first_x = 163 - ((6 * first_len - 1) >> 1);
+    first_y = 33 + 87 - ((7 * count - 2) >> 1);
+    memset(frame, 0x5a, sizeof(frame));
+    f31_draw_source_frame(view, frame, 320, 200);
+    for (int y = 0; y < 73; ++y) for (int x = 0; x < 144; ++x) {
+        int py = 33 + 52 + y, px = 80 + x;
+        if (py >= first_y && py < first_y + count * 7) continue;
+        if (art[y * 144 + x] == 8) continue;
+        ++tested;
+        if (frame[py * 320 + px] != art[y * 144 + x]) ++wrong;
+    }
+    for (int y = 0; y < 6; ++y) for (int x = 0; x < 6; ++x) {
+        int bit = M11_Font_GetPixel(&view->originalFont,
+            (unsigned char)text[0] * 8 + 3 + x, y);
+        ++tested;
+        if (frame[(first_y + y) * 320 + first_x + x] != (bit ? 0 : 15)) ++wrong;
+    }
+    if (wrong) fprintf(stderr, "F31E scroll pixels wrong=%d tested=%d text=%s\\n",
+                       wrong, tested, text);
+    CHECK(tested > 100 && !wrong, "F31E F0341 draws source C023 and centered native scroll text");
+    champ->Slots[CHAMPION_SLOT_ACTION_HAND] = old;
+    *view = saved;
+}
+
+
+static void check_f31_chest_pixels(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *bp = view->csbBootProfile;
+    CSB_V1_DungeonData *d;
+    CSB_V1_Champion *champ;
+    M11_GameViewState saved;
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    unsigned short slots[8], chest = THING_NONE, old;
+    unsigned char frame[320 * 200], panel[144 * 73], atlas[256 * 32];
+    int n, count = 0, icon = -1, index = -1, vx, vy;
+    int checked = 0, wrong = 0, icon_checked = 0;
+    if (!bp || !bp->runtime.party_state_valid ||
+        bp->runtime.party_state.ChampionCount < 1 ||
+        !(d = bp->runtime.dungeon_handle)) return;
+    for (n = 0; n < d->thing_type_counts[THING_TYPE_CONTAINER]; ++n) {
+        unsigned short candidate = (unsigned short)((THING_TYPE_CONTAINER << 10) | n);
+        count = csb_v1_boot_runtime_read_container_slots_pc34(bp, candidate, slots);
+        if (count <= 0) continue;
+        for (int i = 0; i < 8; ++i) {
+            if (slots[i] == THING_NONE || slots[i] == THING_ENDOFLIST) continue;
+            icon = csb_v1_boot_runtime_object_icon_index_pc34(bp, slots[i]);
+            if (icon >= 0 && icon < 224) { index = i; break; }
+        }
+        if (index >= 0) { chest = candidate; break; }
+    }
+    CHECK(chest != THING_NONE && index >= 0, "F31 original nonempty chest");
+    if (chest == THING_NONE || index < 0) return;
+    memset(&receipt, 0, sizeof(receipt));
+    CHECK(csb_v1_fmtowns_graphics_decode_item(bp->fmtowns_graphics_bytes,
+        bp->fmtowns_graphics_size, 25u, panel, sizeof(panel), &receipt) &&
+        receipt.valid && receipt.width == 144 && receipt.height == 73,
+        "F31 C025 original chest panel");
+    if (!receipt.valid || receipt.width != 144 || receipt.height != 73) return;
+    memset(&receipt, 0, sizeof(receipt));
+    CHECK(csb_v1_fmtowns_graphics_decode_item(bp->fmtowns_graphics_bytes,
+        bp->fmtowns_graphics_size, (uint16_t)(42 + icon / 32), atlas,
+        sizeof(atlas), &receipt) && receipt.valid && receipt.width >= 256 &&
+        receipt.height >= 32, "F31 original chest icon atlas");
+    if (!receipt.valid || receipt.width < 256 || receipt.height < 32) return;
+    saved = *view;
+    champ = &bp->runtime.party_state.Champions[0];
+    old = champ->Slots[CHAMPION_SLOT_ACTION_HAND];
+    champ->Slots[CHAMPION_SLOT_ACTION_HAND] = chest;
+    view->inventoryPanelActive = 1;
+    view->dm1InventoryChampionOrdinal = 1;
+    view->candidateMirrorPanelActive = view->dm1PressingMouth = 0;
+    view->v1EyePressActive = view->v1FoodWaterPanelActive = 0;
+    view->dialogOverlayActive = view->mapOverlayActive = 0;
+    view->v1OpenChestThing = chest;
+    view->v1OpenChestSlotsValid = 0;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    memset(frame, 0x5a, sizeof(frame));
+    f31_draw_source_frame(view, frame, 320, 200);
+    for (int y = 0; y < 73; ++y) for (int x = 0; x < 144; ++x) {
+        int px = vx + 80 + x, py = vy + 52 + y, occupied = 0;
+        for (int i = 0; i < 8; ++i) {
+            int sx = vx + bp->fmtowns_inventory_rectangle_x[30+i];
+            int sy = vy + bp->fmtowns_inventory_rectangle_y[30+i];
+            if (slots[i] != THING_NONE && slots[i] != THING_ENDOFLIST &&
+                px >= sx && px < sx + 16 && py >= sy && py < sy + 16)
+                occupied = 1;
+        }
+        if (occupied || panel[y * 144 + x] == 8) continue;
+        ++checked;
+        if (frame[py * 320 + px] != panel[y * 144 + x]) ++wrong;
+    }
+    for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x) {
+        int px = vx + bp->fmtowns_inventory_rectangle_x[30+index] + x;
+        int py = vy + bp->fmtowns_inventory_rectangle_y[30+index] + y;
+        int sx = (icon & 15) * 16 + x, sy = ((icon & 31) >> 4) * 16 + y;
+        ++icon_checked;
+        if (frame[py * 320 + px] != atlas[sy * receipt.width + sx]) ++wrong;
+    }
+    if (wrong) fprintf(stderr, "F31 chest pixels wrong=%d panel=%d icon=%d\n",
+                       wrong, checked, icon_checked);
+    CHECK(checked > 1000 && icon_checked == 256 && !wrong,
+          "F31 F0333 draws original C025 and opaque C537 chest icons");
+    champ->Slots[CHAMPION_SLOT_ACTION_HAND] = old;
+    *view = saved;
+}
 int main(void)
 {
     const char *data_dir = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR");
@@ -6074,6 +6228,8 @@ int main(void)
         }
     }
 
+    check_f31_chest_pixels(&view);
+    check_f31_english_scroll(&view);
     check_f31_damage_pixels(&view);
 
     /* Real F31 scroll, native C012/C024, and the M11 inventory dispatch. */

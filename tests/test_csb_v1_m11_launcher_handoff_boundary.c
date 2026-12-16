@@ -1902,9 +1902,27 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
                     M11_GAME_INPUT_REDRAW &&
                     view->csbState.startup_entrance_credits_active,
                 "Amiga C411 Credits click opens original C005 only in its source zone");
+    for (int tick = 0; tick < 1799; ++tick)
+        (void)M11_GameView_AdvanceIdleTick(view);
+    expect_true(view->csbState.startup_entrance_credits_active &&
+                    view->csbState.startup_entrance_credits_remaining_ticks == 1,
+                "Amiga F0442 keeps C005 visible through VBlank 1799");
+    (void)M11_GameView_AdvanceIdleTick(view);
+    expect_true(!view->csbState.startup_entrance_credits_active &&
+                    !view->csbState.startup_entrance_opening_active &&
+                    view->csbState.startup_entrance_active,
+                "Amiga F0442 returns to entrance at VBlank 1800");
+    expect_true(M11_GameView_HandlePointerButton(
+                    view, 250, 190, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                    M11_GAME_INPUT_REDRAW &&
+                    view->csbState.startup_entrance_credits_active &&
+                    view->csbState.startup_entrance_credits_remaining_ticks == 1800,
+                "Amiga C411 reopens credits with a fresh timeout");
     expect_true(M11_GameView_HandleInput(view, M12_MENU_INPUT_ACCEPT) ==
                     M11_GAME_INPUT_REDRAW &&
-                    !view->csbState.startup_entrance_credits_active,
+                    !view->csbState.startup_entrance_credits_active &&
+                    !view->csbState.startup_entrance_opening_active &&
+                    view->csbState.startup_entrance_active,
                 "Amiga C005 consumes dismissal before Prison input");
     /* The admitted archive owns GRAPHICS.DAT in memory. An entrance
      * click must use those same bytes even if its backing path is no
@@ -1931,13 +1949,32 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
                    sizeof(graphics_path));
         expect_true(input_result == M11_GAME_INPUT_REDRAW &&
                     view->csbState.startup_entrance_opening_active &&
-                    view->csbState.startup_entrance_opening_step == 1 &&
+                    view->csbState.startup_entrance_opening_step == 0 &&
+                    view->csbState.startup_entrance_opening_delay_ticks == 20 &&
                     view->audioState.csbAmigaRuntimeSoundAccepted &&
                     view->audioState.csbAmigaRuntimeSoundByteCount > 0 &&
                     view->audioState.csbAmigaRuntimeSoundPeriod == 112 &&
                     view->audioState.csbAmigaRuntimeSoundHash != 0u &&
                     view->audioState.csbAmigaRuntimeSoundSourceVolume == 64,
                 "Amiga C407 Enter starts F0441 and its authenticated F0709 C01 cue");
+    }
+    /* F0441 delays 20 PAL VBlanks after C01. During the delay the
+     * actual closed door strips remain visible, then F0438 starts. */
+    {
+        unsigned char closed[320u * 200u];
+        unsigned char held[320u * 200u];
+        M11_GameView_Draw(view, closed, 320, 200);
+        for (int tick = 0; tick < 19; ++tick)
+            (void)M11_GameView_AdvanceIdleTick(view);
+        M11_GameView_Draw(view, held, 320, 200);
+        expect_true(view->csbState.startup_entrance_opening_step == 0 &&
+                    view->csbState.startup_entrance_opening_delay_ticks == 1 &&
+                    memcmp(closed, held, sizeof(closed)) == 0,
+                    "Amiga F0441 holds closed source doors for 20 PAL VBlanks");
+        (void)M11_GameView_AdvanceIdleTick(view);
+        expect_true(view->csbState.startup_entrance_opening_step == 1 &&
+                    view->csbState.startup_entrance_opening_delay_ticks == 0,
+                    "Amiga F0438 begins after F0441's 20 VBlank delay");
     }
     if (c002 && c003 && c004) {
         int changed = 0;
@@ -1953,8 +1990,20 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
         expect_true(changed > 0,
                     "Amiga opening reveals F0797 viewport instead of C004 placeholder");
     }
+    view->audioState.csbAmigaRuntimeSoundAccepted = 0;
     while (view->csbState.startup_entrance_active && ticks++ < 64) {
         (void)M11_GameView_AdvanceIdleTick(view);
+        if (ticks == 1 || ticks == 41) {
+            expect_true(view->audioState.csbAmigaRuntimeSoundAccepted &&
+                            view->audioState.csbAmigaRuntimeSoundPeriod == 79 &&
+                            view->audioState.csbAmigaRuntimeSoundHash != 0u &&
+                            view->audioState.csbAmigaRuntimeSoundSourceVolume == 64,
+                        "Amiga F0438 plays authenticated C03 at 0 and 40 VBlanks");
+            view->audioState.csbAmigaRuntimeSoundAccepted = 0;
+        } else if (ticks == 40) {
+            expect_true(!view->audioState.csbAmigaRuntimeSoundAccepted,
+                        "Amiga F0438 does not repeat C03 before 40 VBlanks");
+        }
         if (ticks == 1) {
             expect_true(view->csbState.startup_entrance_opening_step == 1,
                         "Amiga door holds its first composite for one PAL VBlank");
@@ -5723,6 +5772,77 @@ static void expect_atari_mini_object_view(
     free(save_bytes);
 }
 
+/* Exercise F0113 through the live F0128 renderer using the original
+ * Atari MINI dungeon and GRAPHICS.DAT. Select an original corridor with
+ * three adjacent corridor squares. Change only its square byte, preserving
+ * the original Thing chain. */
+static void expect_atari_mini_teleporter_field(
+    M11_GameViewState *view, CSB_V1_DungeonData *dungeon,
+    CSB_V1_BootProfile *profile)
+{
+    CSB_V1_DungeonData *old_dungeon;
+    int old_level, old_x, old_y, old_dir, old_inventory;
+    unsigned char visible[320 * 200], invisible[320 * 200], closed[320 * 200];
+    size_t offset;
+    uint8_t original;
+    unsigned changed = 0u;
+    int level = -1, map_x = 0, map_y = 0;
+    if (!view || !dungeon || !profile || dungeon->square_bytes != 1) {
+        expect_true(0, "Atari MINI F0113 original corridor fixture");
+        return;
+    }
+    for (int l = 0; l < dungeon->level_count && level < 0; ++l)
+        for (int x = 1; x + 1 < dungeon->level_widths[l] && level < 0; ++x)
+            for (int y = 0; y + 3 < dungeon->level_heights[l]; ++y) {
+                int n;
+                for (n = 0; n <= 3; ++n) {
+                    int raw = csb_v1_dungeon_get_raw_square(dungeon, l, x, y + n);
+                    if (raw < 0 || ((raw >> 5) & 7) != 1) break;
+                }
+                if (n == 4) { level = l; map_x = x; map_y = y; break; }
+            }
+    if (level < 0) {
+        expect_true(0, "Atari MINI F0113 original corridor fixture");
+        return;
+    }
+    offset = (size_t)dungeon->level_offsets[level] +
+        (size_t)map_x * (size_t)dungeon->level_heights[level] + (size_t)map_y;
+    original = dungeon->raw_data[offset];
+    old_dungeon = profile->runtime.dungeon_handle;
+    old_level = profile->runtime.current_level;
+    old_x = profile->runtime.party_x;
+    old_y = profile->runtime.party_y;
+    old_dir = profile->runtime.party_dir;
+    old_inventory = view->inventoryPanelActive;
+    view->inventoryPanelActive = 0;
+    profile->runtime.dungeon_handle = dungeon;
+    profile->runtime.current_level = level;
+    profile->runtime.party_x = map_x;
+    profile->runtime.party_y = map_y + 3;
+    profile->runtime.party_dir = 0;
+    dungeon->raw_data[offset] = 0xacu; /* open + visible */
+    memset(visible, 0, sizeof(visible));
+    M11_GameView_Draw(view, visible, 320, 200);
+    dungeon->raw_data[offset] = 0xa8u; /* open + invisible */
+    memset(invisible, 0, sizeof(invisible));
+    M11_GameView_Draw(view, invisible, 320, 200);
+    dungeon->raw_data[offset] = 0xa4u; /* closed + visible */
+    memset(closed, 0, sizeof(closed));
+    M11_GameView_Draw(view, closed, 320, 200);
+    for (int y = 33 + 25; y <= 33 + 75; ++y)
+        for (int x = 48 + 74; x <= 48 + 149; ++x)
+            changed += visible[y * 320 + x] != invisible[y * 320 + x];
+    dungeon->raw_data[offset] = original;
+    profile->runtime.dungeon_handle = old_dungeon;
+    profile->runtime.current_level = old_level;
+    profile->runtime.party_x = old_x;
+    profile->runtime.party_y = old_y;
+    profile->runtime.party_dir = old_dir;
+    view->inventoryPanelActive = old_inventory;
+    expect_true(changed > 0u && memcmp(invisible, closed, sizeof(closed)) == 0,
+        "Atari F0113 paints the original D3C field only when open and visible");
+}
+
 static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
                                                  const char *data_dir)
 {
@@ -5769,6 +5889,7 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
     }
     profile = (CSB_V1_BootProfile *)view->csbBootProfile;
     if (profile) {
+        expect_atari_mini_teleporter_field(view, candidate, profile);
         expect_atari_mini_random_wall_ornament(view, candidate, profile);
     } else {
         expect_true(0, "Atari M11 profile is available for Utility MINI F0171 test");
