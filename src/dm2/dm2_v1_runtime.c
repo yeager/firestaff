@@ -1268,6 +1268,8 @@ static int dm2_saved_map_decoration_candidates(const DM2_V1_SksaveMapOwner *owne
 
 /* SKW_0cee_185a (dm2byh.cpp:1509) decorates walls and suppresses
  * ornate alcoves outside the map. The caller has checked the root. */
+static int dm2_runtime_map_wall_root(DM2_V1_RuntimeState *rt, uint16_t *root);
+
 static int dm2_runtime_map_wall_summary(DM2_V1_RuntimeState *rt,
     const DM2_V1_SksaveMapOwner *owner, int map, int x, int y, int direction, uint8_t tile,
     uint16_t root,
@@ -1311,6 +1313,25 @@ static int dm2_runtime_map_wall_summary(DM2_V1_RuntimeState *rt,
     memset(out, 0, sizeof(*out));
     if (!dm2_v1_skproject_map_0cee_wall_decoration_chain(
             &state, &out->words[3], &receipt) || !receipt.valid) return 0;
+    if (root != DM2_THING_END_MARKER && ((root >> 10) & 15u) <= 3u) {
+        uint16_t filtered = root;
+        if (!dm2_runtime_map_wall_root(rt, &filtered)) return 0;
+        for (int side = 0; side < 4; ++side) {
+            int16_t words[8];
+            DM2_V1_SkprojectQuery0cee1a46Receipt query;
+            int found;
+            for (int i = 0; i < 8; ++i) words[i] = (int16_t)out->words[i];
+            found = dm2_v1_skproject_query_0cee_1a46_live_summary(dungeon,
+                &rt->record_pools, root, (int16_t)direction, (int16_t)side,
+                (uint32_t)rt->tick_count, candidates.candidates,
+                candidates.wall_graphic_count, loader, words, &query);
+            if (!found && (!query.blocked_no_wall_gfx || query.blocked_missing_record_pool ||
+                query.blocked_actuator_animation_path || query.blocked_text_animation_path))
+                return 0;
+            for (int i = 3; i < 8; ++i) out->words[i] = (uint16_t)words[i];
+        }
+        root = filtered;
+    }
     out->level = map; out->x = x; out->y = y; out->direction = direction;
     out->words[1] = tile;
     out->words[2] = root;
@@ -1337,16 +1358,19 @@ static int dm2_runtime_map_wall_summary(DM2_V1_RuntimeState *rt,
     return 1;
 }
 
-/* SKW_0cee_1a46 skips DB0 and DB1 before handling text and actuators.
- * DB2/DB3 need the full ornament query and remain unsupported here. */
+/* SKW_0cee_1a46 returns the first object after the DB0..DB3 prefix. */
 static int dm2_runtime_map_wall_root(DM2_V1_RuntimeState *rt, uint16_t *root)
 {
-    for (unsigned count = 0; *root != DM2_THING_END_MARKER; ++count) {
+    uint8_t seen[512] = {0};
+    while (*root != DM2_THING_END_MARKER) {
         unsigned pool = (*root >> 10) & 15u;
+        unsigned key = *root & 0x0fffu;
         int16_t next;
-        if (*root == 0xffffu || count >= 256u) return 0;
+        if (*root == 0xffffu) return 0;
         if (pool > 3u) return 1;
-        if (pool > 1u || !dm2_v1_record_pool_next_link(
+        if ((seen[key >> 3] & (1u << (key & 7u))) != 0u) return 0;
+        seen[key >> 3] |= (uint8_t)(1u << (key & 7u));
+        if (!dm2_v1_record_pool_next_link(
                 &rt->record_pools, (int16_t)*root, &next) || (uint16_t)next == *root)
             return 0;
         *root = (uint16_t)next;
@@ -1589,7 +1613,7 @@ int dm2_v1_runtime_collect_magic_map_grid(
                         else if (cell->tile_value & 0x10u) root_ok = 0;
                     }
                 }
-                if (root_ok && dm2_runtime_map_wall_root(rt, &root) &&
+                if (root_ok && root != 0xffffu &&
                     dm2_runtime_map_wall_summary(rt, saved_map_owner, selected_map, x, y,
                         heading, cell->tile_value, root, &summary)) {
                     memcpy(cell->tile_summary_words, summary.words, sizeof(summary.words));

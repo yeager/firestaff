@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM2 DOS`: Resolve magic-map wall ornaments from live text and actuator records.
+
 - `DM2 DOS`: Hide magic-map wall decorations on sides occupied by doors.
 
 - `DM2 DOS`: Read magic-map graphics styles from the resumed save’s map descriptors.

@@ -4080,3 +4080,5 @@ receipt helper with a rendered panel.
 2026-12-16 DM2 DOS wall summaries now follow the selected map’s decoration table for overlapping maps as well. Mounted walls with DB4+ roots share the same source path as saved walls.
 
 2026-12-16 DM2 DOS map walls skip DB0/DB1 roots as SKW_0cee_1a46 does and suppress decorations on neighboring door sides. DB2/DB3 still require the complete wall ornament query.
+
+2026-12-16 DM2 DOS wall summaries now query DB2/DB3 through the source-shaped ornament walker against live record pools. The query retains saved word order and detects cyclic chains. Same-pose retail verification remains open.

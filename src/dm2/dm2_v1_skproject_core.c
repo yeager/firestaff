@@ -14755,8 +14755,18 @@ int dm2_v1_skproject_query_0cee_1a46(
    Walks thing list for text (type 2) and actuator (type 3) records.
    For actuators, resolves GraphicNumber via wall decoration table
    and computes animation frame via QUERY_ORNATE_ANIM_FRAME. */
+static uint16_t dm2_skproject_wall_record_word(const struct DM2_V1_DungeonData *d,
+    const DM2_V1_RecordPoolSet *pools, const uint8_t *record)
+{
+    if (!pools) return dm2_v1_dungeon_read_record_u16(d, record);
+    return pools->source_words_big_endian
+        ? (uint16_t)((record[0] << 8) | record[1])
+        : (uint16_t)(record[0] | (record[1] << 8));
+}
+
 static int dm2_v1_skproject_query_0cee_1a46_ext_impl(
     const struct DM2_V1_DungeonData *d,
+    const DM2_V1_RecordPoolSet *pools,
     uint16_t first_thing,
     int16_t view_dir,
     int16_t side_index,
@@ -14797,7 +14807,8 @@ static int dm2_v1_skproject_query_0cee_1a46_ext_impl(
         if (out_receipt) *out_receipt = receipt;
         return 0;
     }
-    if (!d->raw_data || !d->record_graph_complete) {
+    if ((!pools && (!d->raw_data || !d->record_graph_complete)) ||
+        (pools && !pools->record_graph_complete)) {
         receipt.blocked_missing_record_pool = 1;
         if (out_receipt) *out_receipt = receipt;
         return 0;
@@ -14808,7 +14819,9 @@ static int dm2_v1_skproject_query_0cee_1a46_ext_impl(
      * authoritative for a side. */
     {
         uint16_t thing = first_thing;
-        int max_steps = 32;
+        uint8_t seen[2048];
+        int max_steps = pools ? 16384 : 32;
+        if (pools) memset(seen, 0, sizeof(seen));
         for (int step = 0; step < max_steps; ++step) {
             int type = -1;
             int size = 0;
@@ -14817,16 +14830,37 @@ static int dm2_v1_skproject_query_0cee_1a46_ext_impl(
             int next;
 
             if (thing == DM2_THING_END_MARKER) break;
-            record = dm2_v1_dungeon_get_thing_record(d, thing, &type, NULL, &size);
-            if (!record || size < 2) break;
+            if (pools) {
+                unsigned key = thing & 0x3fffu;
+                if ((seen[key >> 3] & (1u << (key & 7u))) != 0u) {
+                    receipt.blocked_missing_record_pool = 1;
+                    if (out_receipt) *out_receipt = receipt;
+                    return 0;
+                }
+                seen[key >> 3] |= (uint8_t)(1u << (key & 7u));
+            }
+            if (pools) {
+                type = (thing >> 10) & 15u;
+                size = dm2_v1_record_pool_record_size(type);
+                record = dm2_v1_record_pool_address(pools, (int16_t)thing);
+            } else {
+                record = dm2_v1_dungeon_get_thing_record(d, thing, &type, NULL, &size);
+            }
+            if (!record || size < 2) {
+                if (pools) {
+                    receipt.blocked_missing_record_pool = 1;
+                    if (out_receipt) *out_receipt = receipt;
+                    return 0;
+                }
+                break;
+            }
             if (type > 3) break;
             object_dir = (int)((thing >> 14) & 3u);
             if ((visited_orientations & (uint8_t)(1u << object_dir)) != 0u)
                 goto next_thing;
 
             if (type == 2 && size >= 4) {
-                uint16_t text_word = dm2_v1_dungeon_read_record_u16(
-                    d, record + 2);
+                uint16_t text_word = dm2_skproject_wall_record_word(d, pools, record + 2);
                 int text_mode = (int)((text_word >> 1) & 3u);
                 int text_index = (int)((text_word >> 3) & 0x1fffu);
                 int text_ext_usage = (text_index >> 8) & 0x1fu;
@@ -14921,8 +14955,8 @@ static int dm2_v1_skproject_query_0cee_1a46_ext_impl(
                  * Use the dungeon accessor here just as the text and link
                  * walkers do, instead of interpreting actuator state as PC
                  * little-endian bytes. */
-                uint16_t w2 = dm2_v1_dungeon_read_record_u16(d, record + 2);
-                uint16_t w4 = dm2_v1_dungeon_read_record_u16(d, record + 4);
+                uint16_t w2 = dm2_skproject_wall_record_word(d, pools, record + 2);
+                uint16_t w4 = dm2_skproject_wall_record_word(d, pools, record + 4);
                 uint16_t graphic_number = (w4 >> 12) & 0x0fu;
                 uint16_t actuator_type = w2 & 0x7fu;
                 uint16_t active_status = w4 & 0x01u;
@@ -15069,8 +15103,21 @@ static int dm2_v1_skproject_query_0cee_1a46_ext_impl(
             }
 
 next_thing:
-            next = dm2_v1_dungeon_get_next_thing(d, thing);
-            if (next < 0 || next == (int)thing) break;
+            if (pools) {
+                int16_t next_link;
+                next = dm2_v1_record_pool_next_link(pools, (int16_t)thing, &next_link)
+                    ? (int)(uint16_t)next_link : -1;
+            } else {
+                next = dm2_v1_dungeon_get_next_thing(d, thing);
+            }
+            if (next < 0 || next == (int)thing) {
+                if (pools) {
+                    receipt.blocked_missing_record_pool = 1;
+                    if (out_receipt) *out_receipt = receipt;
+                    return 0;
+                }
+                break;
+            }
             thing = (uint16_t)next;
         }
     }
@@ -15094,7 +15141,7 @@ int dm2_v1_skproject_query_0cee_1a46_ext(
     DM2_V1_SkprojectQuery0cee1a46Receipt *out_receipt)
 {
     return dm2_v1_skproject_query_0cee_1a46_ext_impl(
-        d, first_thing, view_dir, side_index, game_tick,
+        d, NULL, first_thing, view_dir, side_index, game_tick,
         wall_gfx_list, wall_gfx_count, asset_loader_ptr, NULL,
         out_wall_gfx_index, out_wall_gfx_field, out_receipt);
 }
@@ -15114,9 +15161,26 @@ int dm2_v1_skproject_query_0cee_1a46_ext_summary(
     DM2_V1_SkprojectQuery0cee1a46Receipt *out_receipt)
 {
     return dm2_v1_skproject_query_0cee_1a46_ext_impl(
-        d, first_thing, view_dir, side_index, game_tick,
+        d, NULL, first_thing, view_dir, side_index, game_tick,
         wall_gfx_list, wall_gfx_count, asset_loader_ptr, summary_words,
         out_wall_gfx_index, out_wall_gfx_field, out_receipt);
+}
+
+int dm2_v1_skproject_query_0cee_1a46_live_summary(
+    const struct DM2_V1_DungeonData *d, const struct DM2_V1_RecordPoolSet *pools,
+    uint16_t first_thing, int16_t view_dir, int16_t side_index, uint32_t game_tick,
+    const uint8_t *wall_gfx_list, int wall_gfx_count, const void *asset_loader,
+    int16_t summary_words[8], DM2_V1_SkprojectQuery0cee1a46Receipt *out_receipt)
+{
+    int16_t index, field;
+    if (out_receipt) memset(out_receipt, 0, sizeof(*out_receipt));
+    if (!pools || !pools->valid || !summary_words) {
+        if (out_receipt) out_receipt->blocked_missing_record_pool = 1;
+        return 0;
+    }
+    return dm2_v1_skproject_query_0cee_1a46_ext_impl(
+        d, pools, first_thing, view_dir, side_index, game_tick, wall_gfx_list,
+        wall_gfx_count, asset_loader, summary_words, &index, &field, out_receipt);
 }
 
 /* SKULLWIN/c_querydb.cpp:3735 DM2_query_48ae_011a. */
