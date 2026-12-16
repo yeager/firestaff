@@ -12762,3 +12762,28 @@ corrected grid. Regression coverage compares every tile in all seven dungeons
 against the authenticated JP and US source streams. Mixed teleporter and
 floor-generator dispatch remains unproven for Theron. See
 [Map dimensions](docs/THERON_V1_TRACK02_MAP_DIMENSIONS.md).
+
+## 2026-12-16 — bounded glyph composition and scene bounds
+
+The US glyph helper plans ordered tile spans and applies the source color
+planes to caller-owned tile data. It also advances the source cursor. The JP
+scene record bridge decodes the three bounds words from the selected packed
+record. Live descriptor selection and full scene rendering remain open. See [US glyph composition](docs/source-lock/theron-disassembly/theron-us-glyph-composite-20261216.md)
+and [JP scene record bounds](docs/source-lock/theron-disassembly/theron-jp-scene-record-bounds.md).
+
+## 2026-12-16 — JP scene descriptor chain
+
+The bounded bridge follows source handles to the first type-2 descriptor and
+passes its packed record to the bounds decoder. The coordinate-to-handle lookup
+and stage selection remain caller-owned. See
+[JP scene record chain](docs/source-lock/theron-disassembly/theron-jp-scene-record-chain.md).
+
+The US glyph adapter now performs ordered VDC tile reads and writes, including
+repeated addresses. Its tests check the device observer and final registers.
+The text cursor and live screen ownership remain separate. See
+[US glyph VDC](docs/source-lock/theron-disassembly/theron-us-glyph-vdc-20261216.md).
+
+The boot profile retains a bounded JP descriptor snapshot for resolving scene
+bounds after the raw track buffer is released. The snapshot rejects handles
+outside its verified projection. See
+[JP scene record snapshot](docs/source-lock/theron-disassembly/theron-jp-scene-record-snapshot.md).
