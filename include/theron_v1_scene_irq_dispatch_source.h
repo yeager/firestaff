@@ -27,7 +27,7 @@ typedef enum {
  * bit 2 set skips the IRQ. A nonzero $08 bypasses display work. The
  * display branch calls $4359, $D6ED and the VDC work in source order.
  *
- * The caller performs the joypad call and then
+ * The caller performs the physical pad poll and then
  * theron_v1_scene_clock_irq_finish for BUSY, DISPLAY, or an active
  * unsupported display. No timer increment occurs here. An unsupported
  * display leaves the IRQ active; palette/callback effects may already

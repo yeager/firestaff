@@ -31,3 +31,9 @@ published on failure.
 The test accepts `bin <JP raw track>` or `iso <JP normalized ISO>`.
 It requires private authentic media. The source reader checks the full
 image identity and the $D7D7 instruction window.
+
+Set `FIRESTAFF_THERON_V1_SCENE_OBJECT_SLOT_TRACE` to replay the three
+private cold JP slot receipts against authenticated BIN descriptor bytes.
+The trace records selected slots, and the replay initializes the unobserved
+RAM window as empty. The private trace SHA-256 is
+`d65fd7ed790ac36c45bb07f2d656b0f8e06cc5212e68898639981935a76c5bba`.

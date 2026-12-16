@@ -1,0 +1,104 @@
+#include "theron_v1_scene_object_continuation.h"
+#include "theron_v1_scene_media_internal.h"
+
+#include <string.h>
+
+#define CONTINUATION_TAG UINT32_C(0x4f434e31)
+
+static bool source_bytes(const uint8_t *track, size_t size, const char *md5,
+    unsigned bank, unsigned address, const uint8_t *expected, size_t length)
+{
+    uint8_t bytes[128];
+    size_t user = 0x81800u + (bank - 0x68u) * 0x2000u + (address & 0x1fffu);
+    return length <= sizeof bytes &&
+        scene_media_copy_user(track,size,md5,user,bytes,length) &&
+        !memcmp(bytes,expected,length);
+}
+
+static const uint8_t add[] = {
+    0x20,0x9d,0x5d,0x18,0x7d,0xbf,0x29,0x9d,0xbf,0x29,0x98,0x7d,
+    0xc3,0x29,0x9d,0xc3,0x29,0x80,0x18,0x20,0x9d,0x5d,0x85,0x8a,
+    0x84,0x8b,0xbd,0xbf,0x29,0x38,0xe5,0x8a,0x9d,0xbf,0x29,0xbd,
+    0xc3,0x29,0xe5,0x8b,0x9d,0xc3,0x29,0xda,0x20,0x97,0x5b,0xa8,
+    0xf0,0x05,0x20,0xdd,0x45,0xed,0x92,0xfa,0x60,
+};
+
+static const uint8_t dispatch[] = {
+    0x85,0xb9,0x64,0xb8,0xa5,0xb7,0xc5,0xdb,0xd0,0x02,0xe6,0xb8,
+    0xa5,0xb9,0x85,0x8a,0xa9,0x01,0x85,0x8b,0xa5,0xbb,0xa6,0xba,
+    0x20,0xdd,0x45,0x91,
+};
+
+static const uint8_t trampoline[] = {
+    0x20,0xdd,0x45,0xfd,0x93,0x60,
+};
+
+static const uint8_t geometry[] = {
+    0xa5,0x36,0xc9,0xff,0xd0,0x04,0xa5,0x37,0xc9,0xff,0xd0,0x03,
+    0x62,0xc2,0x60,0xda,0x64,0x8b,0x20,0x0c,0x51,0x85,0x8a,0xa5,
+    0x8a,0xc9,0x05,0xd0,0x0a,0x20,0x88,0x54,0xa0,0x00,0xb1,0x14,
+    0x4c,0xb6,0xd4,0xc9,0x06,0xd0,0x0a,0x20,0xab,0x54,0xa0,0x00,
+    0xb1,0x14,
+};
+
+static const uint8_t index_code[] = {
+    0x20,0x62,0x52,0x85,0x14,0x64,0x15,0x0a,0x26,0x15,0x65,0x14,
+    0x85,0x14,0x90,0x02,0xe6,0x15,0x18,0x69,0xb1,0x85,0x14,0xa5,
+    0x15,0x69,0x99,0x85,0x15,0xa9,
+};
+
+static const uint8_t field[] = {
+    0xa9,0x02,0x20,0xc5,0x51,0x29,0x7f,0x60,
+};
+
+static const uint8_t special[] = {
+    0x8a,0x1a,0xa8,0xc5,0xdb,0xd0,0x03,0xa9,0x01,0x60,0x62,
+};
+
+bool theron_v1_scene_object_continuation_read_jp(const uint8_t *track,
+    size_t size, const char *md5, TheronV1SceneObjectContinuationSource *out)
+{
+    TheronV1SceneObjectContinuationSource result;
+    if (!out || !scene_media_jp(md5) ||
+        !theron_v1_scene_object_selector_read(track,size,md5,&result.selectors) ||
+        !source_bytes(track,size,md5,0x6au,0xd663u,add,sizeof add) ||
+        !source_bytes(track,size,md5,0x6au,0xd821u,dispatch,sizeof dispatch) ||
+        !source_bytes(track,size,md5,0x68u,0x5d9du,trampoline,sizeof trampoline) ||
+        !source_bytes(track,size,md5,0x6cu,0xd3fdu,geometry,sizeof geometry) ||
+        !source_bytes(track,size,md5,0x68u,0x54abu,index_code,sizeof index_code) ||
+        !source_bytes(track,size,md5,0x68u,0x5262u,field,sizeof field) ||
+        !source_bytes(track,size,md5,0x68u,0x5b97u,special,sizeof special) ||
+        !scene_media_copy_user(track,size,md5,
+            0x81800u + 11u * 0x2000u + (0x99b1u & 0x1fffu),
+            (uint8_t *)result.geometry,sizeof result.geometry))
+        return false;
+    result.tag = CONTINUATION_TAG;
+    *out = result;
+    return true;
+}
+
+bool theron_v1_scene_object_continue_jp(
+    const TheronV1SceneObjectContinuationSource *source,
+    uint16_t handle, uint8_t record_byte2, uint8_t direction, uint8_t db,
+    uint8_t low[4], uint8_t high[4], TheronV1SceneObjectContinuation *out)
+{
+    TheronV1SceneObjectSelector selected;
+    TheronV1SceneObjectContinuation result;
+    if (!source || source->tag != CONTINUATION_TAG || !low || !high || !out ||
+        direction >= 4u || (uint8_t)(direction + 1u) == db ||
+        !theron_v1_scene_object_selector_resolve(&source->selectors,
+            handle,record_byte2,&selected))
+        return false;
+    /* $6C:D3FD/$68:54AB reads the first byte of a three-byte
+     * record. $D663 adds the 16-bit result to the direction pointer. */
+    result.displacement = source->geometry[record_byte2 & 0x7fu][0];
+    result.pointer_before = (uint16_t)(low[direction] |
+                              (uint16_t)high[direction] << 8u);
+    result.pointer_after = (uint16_t)(result.pointer_before + result.displacement);
+    result.selector = selected.selector;
+    result.direction = direction;
+    low[direction] = (uint8_t)result.pointer_after;
+    high[direction] = (uint8_t)(result.pointer_after >> 8u);
+    *out = result;
+    return true;
+}

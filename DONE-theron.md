@@ -13060,3 +13060,15 @@ External calls and physical input remain caller-owned.
 The [JP object slot bridge](docs/THERON_V1_SCENE_OBJECT_SLOT.md) composes
 the selector and overlapping slot stores through the first $D7D7 writes.
 The subsequent object work remains outside this boundary.
+
+The [US message glyph bridge](docs/THERON_V1_SCENE_US_MESSAGE_GLYPH.md)
+renders bounded source-selected plans with the authenticated compact font.
+JP BIOS glyphs and live message selection remain unresolved.
+
+The [live IRQ wrapper](docs/source-lock/theron-disassembly/theron-live-scene-irq-20261216.md)
+composes display, physical pad latch, timer and gameplay input in source
+order. Reset and external-call continuations remain caller-owned.
+
+The [JP object continuation](docs/THERON_V1_SCENE_OBJECT_CONTINUATION.md)
+uses the distinct source geometry table to update the direction pointer
+and reach the ordinary selector boundary. The special branch remains open.

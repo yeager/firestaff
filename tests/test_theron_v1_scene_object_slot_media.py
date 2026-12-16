@@ -11,7 +11,11 @@ def main():
         suffix = "RAW" if kind == "bin" else "ISO"
         path = os.environ.get(f"FIRESTAFF_THERON_TRACK02_JP_{suffix}")
         if path:
-            subprocess.run([sys.argv[1], kind, path], check=True)
+            command = [sys.argv[1], kind, path]
+            trace = os.environ.get("FIRESTAFF_THERON_V1_SCENE_OBJECT_SLOT_TRACE")
+            if kind == "bin" and trace:
+                command.append(trace)
+            subprocess.run(command, check=True)
             checked += 1
     return 0 if checked else 77
 

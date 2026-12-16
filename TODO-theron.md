@@ -3167,3 +3167,6 @@ that route against native Firestaff. Preserve this evidence boundary in
   state, including the external calls and reset path.
 - Resolve the source work following the first object-slot stores and
   connect the live orientation and cursor producers.
+- Resolve the JP BIOS glyph provider and live message surface selection.
+- Continue from the ordinary $D821 selector through the actual drawing
+  consumer, and resolve the $5B97 special branch.
