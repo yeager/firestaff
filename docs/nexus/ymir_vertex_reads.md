@@ -190,3 +190,25 @@ verification.
 python3 scripts/analyze_nexus_ymir_projection_sources.py /path/to/dumps \
   /path/to/retail-source --level 1 --entry 9 --frame 1605
 ```
+
+## Pointer-bound projection against table writes
+
+The bound-projection analyzer compares captured matrix stores with the
+retail vertex stream and independently captured projected-table writes.
+It requires complete traces and verifies the matrix store instruction
+order. It can also check the compiled C projection helper.
+
+For frame 1605, the fifth of nine captured matrices at `0x06097144`
+reproduces all 117 projected-table words for LEV01 entry 9 at
+`0x060615a0`. The table address comes from the separate face/read join.
+The other eight candidates match zero words. The matrix and source
+reads share a capture, while the table writes come from an independent
+run. The matching words do not establish the order of stores and reads.
+
+```sh
+python3 scripts/analyze_nexus_ymir_bound_projection.py \
+  --projection-dump /path/to/projection/dumps \
+  --table-dump /path/to/vertex-table/dumps \
+  --retail /path/to/retail-source --level 1 --entry 9 --frame 1605 \
+  --matrix 0x06097144 --table 0x060615a0 --require-all
+```
