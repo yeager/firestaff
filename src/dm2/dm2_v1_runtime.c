@@ -27289,10 +27289,11 @@ int dm2_v1_runtime_get_inventory_icon_source(
     callbacks.get_gametick = dm2_runtime_inventory_icon_gametick;
     callbacks.get_v1e0258 = dm2_runtime_inventory_icon_heading;
     callbacks.rand16 = dm2_runtime_inventory_icon_rand16;
+    /* DRAW_ITEMS_HANDS_OR_INVENTORY passes itemNo (0..29) to
+     * DRAW_ITEM_ICON at table slot itemNo + 8. The animation helper receives
+     * that itemNo after DRAW_ITEM_ICON subtracts the table offset. */
     icon = dm2_v1_guidraw_2405_014a(
-        (int32_t)(uint16_t)record, slot >= 8u ? (int32_t)slot - 8
-                                             : ((int32_t)slot & 1),
-        1, &callbacks, rt);
+        (int32_t)(uint16_t)record, (int32_t)slot, 1, &callbacks, rt);
     if (icon < 0) return 0;
     result.source_record = (uint16_t)record;
     result.image_field = (uint8_t)icon;

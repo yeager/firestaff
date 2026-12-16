@@ -88906,13 +88906,12 @@ static void m11_draw_dm2_source_inventory_icons(
     int framebuffer_width, int framebuffer_height,
     const DM2_V1_AssetLoader *loader)
 {
-    static const uint16_t slot_rects[30] = {
-        0x00d1u, 0x00d2u, 0x00d3u, 0x00d4u,
-        0x00d5u, 0x00d6u, 0x00d7u, 0x00d8u,
+    static const uint16_t inventory_slot_rects[30] = {
         0x01fbu, 0x01fcu, 0x01fdu, 0x01feu, 0x01ffu, 0x0200u,
         0x0201u, 0x0202u, 0x0203u, 0x0204u, 0x0205u, 0x0206u,
         0x0207u, 0x0208u, 0x0209u, 0x020au, 0x020bu, 0x020cu,
-        0x020du, 0x020eu, 0x020fu, 0x0210u
+        0x020du, 0x020eu, 0x020fu, 0x0210u, 0x0211u, 0x0212u,
+        0x0213u, 0x0214u, 0x0215u, 0x0216u, 0x0217u, 0x0218u
     };
     const DM2_V1_BootProfile *profile;
     int champion;
@@ -88927,11 +88926,10 @@ static void m11_draw_dm2_source_inventory_icons(
     if (!profile || profile->platform != DM2_PLATFORM_PC_EN ||
         champion < 0 || champion >= 4) return;
 
-    /* DOS/SKWIN inventory body and backpack slots (8..29) use static GDAT
-     * pictures. The first eight hand slots use DRAW_ICON_PICT_ENTRY's
-     * button-group coordinate/palette transaction and are deliberately not
-     * approximated here. */
-    for (int slot = 8; slot < 30; ++slot) {
+    /* SKProject DRAW_ITEMS_HANDS_OR_INVENTORY maps hero itemNo 0..29 to
+     * DRAW_ITEM_ICON table slots 8..37. The first eight shared squad-hand
+     * slots are a separate DRAW_ICON_PICT_ENTRY/button-group transaction. */
+    for (int slot = 0; slot < 30; ++slot) {
         DM2_V1_RuntimeInventoryIconSource source;
         DM2_V1_QueryGdatSummaryImageReceipt summary;
         DM2_V1_GdatGfxRawMaterialReceipt material;
@@ -88966,7 +88964,7 @@ static void m11_draw_dm2_source_inventory_icons(
         if (!pixels || width <= 0 || height <= 0 ||
             (format != DM2_IMG_FMT_IMG3 && format != DM2_IMG_FMT_U4) ||
             !dm2_v1_boot_query_blit_rect_details(
-                profile, slot_rects[slot], width, height, &destination,
+                profile, inventory_slot_rects[slot], width, height, &destination,
                 &source_x, &source_y) ||
             source_x < 0 || source_y < 0 || destination.x < 0 ||
             destination.y < 0 || destination.w <= 0 || destination.h <= 0 ||

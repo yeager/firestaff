@@ -123,13 +123,12 @@ static int dos_inventory_icons_match_retail_gdat(
     DM2_V1_BootProfile *profile,
     const uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT])
 {
-    static const uint16_t slot_rects[30] = {
-        0x00d1u, 0x00d2u, 0x00d3u, 0x00d4u,
-        0x00d5u, 0x00d6u, 0x00d7u, 0x00d8u,
+    static const uint16_t inventory_slot_rects[30] = {
         0x01fbu, 0x01fcu, 0x01fdu, 0x01feu, 0x01ffu, 0x0200u,
         0x0201u, 0x0202u, 0x0203u, 0x0204u, 0x0205u, 0x0206u,
         0x0207u, 0x0208u, 0x0209u, 0x020au, 0x020bu, 0x020cu,
-        0x020du, 0x020eu, 0x020fu, 0x0210u
+        0x020du, 0x020eu, 0x020fu, 0x0210u, 0x0211u, 0x0212u,
+        0x0213u, 0x0214u, 0x0215u, 0x0216u, 0x0217u, 0x0218u
     };
     const DM2_V1_AssetLoader *loader =
         profile ? dm2_v1_boot_asset_loader(profile) : NULL;
@@ -137,7 +136,7 @@ static int dos_inventory_icons_match_retail_gdat(
     unsigned int icons_checked = 0u;
 
     if (!loader || champion < 0 || champion >= 4) return 0;
-    for (int slot = 8; slot < 30; ++slot) {
+    for (int slot = 0; slot < 30; ++slot) {
         DM2_V1_RuntimeInventoryIconSource source;
         DM2_V1_QueryGdatSummaryImageReceipt summary;
         DM2_V1_GdatGfxRawMaterialReceipt material;
@@ -175,7 +174,7 @@ static int dos_inventory_icons_match_retail_gdat(
                 continue;
             }
             if (!dm2_v1_boot_query_blit_rect_details(
-                    profile, slot_rects[slot], width, height, &destination,
+                    profile, inventory_slot_rects[slot], width, height, &destination,
                     &source_x, &source_y) ||
                 source_x < 0 || source_y < 0 || destination.x < 0 ||
                 destination.y < 0 || destination.w <= 0 || destination.h <= 0 ||
@@ -217,7 +216,7 @@ static int dos_inventory_icons_match_retail_gdat(
         ++icons_checked;
     }
     if (icons_checked == 0u) {
-        fputs("DM2 inventory panel has no source-mapped items in slots 8..29\n",
+        fputs("DM2 inventory panel has no source-mapped items in hero slots 0..29\n",
               stderr);
         return 0;
     }

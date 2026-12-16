@@ -1810,7 +1810,7 @@ void dm2_v1_runtime_clear_new_game_party_state(void);
 int dm2_v1_runtime_new_game_party_state_is_clear(void);
 uint32_t dm2_v1_runtime_get_champion_inventory_object(uint8_t champion,
                                                       uint8_t slot);
-/* Source DRAW_ITEM_ICON material tuple for a non-empty hero inventory slot.
+/* Source DRAW_ITEM_ICON material tuple for a non-empty hero item slot (0..29).
  * Category, item type, and animated image field come from the live record and
  * GDAT DBSPEC; this does not return or synthesize image pixels. */
 typedef struct {

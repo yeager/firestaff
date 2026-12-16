@@ -25,16 +25,18 @@ proves only the panel base frame and close action; source item names, slot
 icons and selection, food/water/stat details, and the original frame-level
 palette comparison are still open.
 
-2026-12-16 DM2 DOS inventory icons: M11 now reads the active source hero's
-item records, uses SKProject's `GET_ITEM_ICON_ANIM_FRAME` logic to resolve each
-icon GDAT field, then draws available 16-colour IMG3/U4 assets into source
-inventory rectangle IDs 0x1FB–0x210 for slots 8–29 with the source transparent
-index 0x0C. The DOS real-media test opens retail SKSAVE0 and compares the
-opaque icon pixels against the original GDAT images and local palettes; eleven
-populated icon routes passed. The source rows stay partial: slots 0–7 still
-need their button-group blitter, per-slot CHARSHEET/0/0 backdrops and selection
-slabs are not yet composed, icon assets without an admitted 16-colour receipt
-are skipped, and non-DOS M11 routes remain unverified.
+2026-12-16 DM2 DOS inventory icons: correcting an indexing error in the first
+implementation, M11 now reads the active source hero's item slots 0–29 and
+maps them to SKProject rectangle table entries 8–37 (RAW4 IDs 0x1FB–0x218).
+It uses `GET_ITEM_ICON_ANIM_FRAME` with the hero item number and draws available
+16-colour IMG3/U4 assets with transparent index 0x0C. The DOS real-media test
+opens retail SKSAVE0 and compares opaque icon pixels against original GDAT
+images and local palettes; 14 populated icon routes passed. The source rows
+stay partial: shared hand slots 0–7 still need their button-group blitter,
+per-slot CHARSHEET/0/0 backdrops and selection slabs are not composed, assets
+without an admitted 16-colour receipt are skipped, and non-DOS M11 routes
+remain unverified. Earlier notes describing hero slots 8–29 as the inventory
+range were incorrect and are superseded by this correction.
 
 2026-12-16 current-source startup/runtime verification: commit `218b6edeb`
 was built as Firestaff v3.0.430 on TRV2 and tested locally against the original
