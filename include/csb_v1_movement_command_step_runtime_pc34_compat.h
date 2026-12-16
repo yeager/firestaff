@@ -36,6 +36,12 @@ typedef struct {
     int stamina_pending_damage[CSB_V1_MAX_CHAMPIONS];
 } CSB_V1_MovementCommandStepRuntimeResultPc34Compat;
 
+/* F0366 charges stamina before testing whether backward on stairs takes
+ * the F0364 route instead of an ordinary step. */
+void csb_v1_movement_command_step_runtime_decrement_stamina_pc34_compat(
+    CSB_V1_RuntimeProfile *profile,
+    CSB_V1_MovementCommandStepRuntimeResultPc34Compat *result);
+
 int csb_v1_movement_command_step_runtime_apply_pc34_compat(
     CSB_V1_RuntimeProfile *profile,
     int command,

@@ -556,6 +556,9 @@ static void test_forward_command_applies_real_format_stairs(void)
           "stair-down result exposes raw real-format square byte");
     CHECK(result.stair_transition_applied == 1,
           "stair-down result reports level transition");
+    CHECK(result.movement_timing_applied == 0 &&
+          result.disabled_movement_ticks_after == 0,
+          "F0366 entering stairs returns before ordinary movement timing");
     CHECK(result.stair_up == 0,
           "stair-down result reports downward direction");
     CHECK(result.old_party_level == 0 && result.new_party_level == 1,
@@ -582,6 +585,9 @@ static void test_forward_command_applies_real_format_stairs(void)
           "stair-up result exposes destination stair square type");
     CHECK(result.stair_transition_applied == 1,
           "stair-up result reports level transition");
+    CHECK(result.movement_timing_applied == 0 &&
+          result.disabled_movement_ticks_after == 0,
+          "F0366 entering upward stairs preserves the movement gates");
     CHECK(result.stair_up == 1,
           "stair-up result reports upward direction");
     CHECK(result.old_party_level == 1 && result.new_party_level == 0,
@@ -676,6 +682,9 @@ static void test_forward_command_handles_real_format_door_fakewall_and_pit(void)
           "CSB runtime consumes the open-pit movement command");
     CHECK(result.movement_step_applied == 1,
           "open-pit movement applies coordinate step before falling");
+    CHECK(result.movement_timing_applied == 1 &&
+          result.disabled_movement_ticks_after > 0,
+          "F0366 still publishes movement timing after a pit entry");
     CHECK(result.movement_destination_square_type == 2,
           "open-pit movement exposes destination pit type");
     CHECK(result.pit_open == 1,

@@ -82577,7 +82577,7 @@ static M11_GameInputResult m11_csb_handle_source_keyboard(M11_GameViewState* sta
                 m11_set_status(state, "CSB", "DESTINATION GROUPS FAILED");
                 return M11_GAME_INPUT_REDRAW;
             }
-            if (bridge.runtime_result.movement_step_applied) {
+            if (bridge.runtime_result.movement_timing_applied) {
                 state->world.disabledMovementTicks =
                     bridge.runtime_result.disabled_movement_ticks_after;
                 state->world.projectileDisabledMovementTicks = 0;

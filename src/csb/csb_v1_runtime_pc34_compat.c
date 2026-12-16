@@ -36359,8 +36359,11 @@ int csb_v1_runtime_process_input_queue(
                 csb_v1_runtime_current_square_is_stairs(profile, NULL, NULL)) {
                 local_result.movement_command_handled = 1;
                 local_result.movement_step_attempted = 1;
-                local_result.disabled_movement_ticks_after =
-                    csb_v1_runtime_party_movement_ticks_pc34_compat(profile);
+                /* F0366 charges stamina before the backward-on-stairs
+                 * early return, but never writes G0310/G0311 here. */
+                memset(&step_result, 0, sizeof(step_result));
+                csb_v1_movement_command_step_runtime_decrement_stamina_pc34_compat(
+                    profile, &step_result);
                 csb_v1_runtime_take_current_stairs(profile, &local_result);
             } else {
                 local_result.unsupported_runtime_command =
@@ -36379,6 +36382,15 @@ int csb_v1_runtime_process_input_queue(
                 local_result.disabled_movement_ticks_after =
                     step_result.disabled_movement_ticks_after;
                 csb_v1_runtime_sample_destination_square(profile, &local_result);
+                if (local_result.movement_step_applied &&
+                    local_result.movement_destination_square_type !=
+                        DM1_SQUARE_STAIRS) {
+                    local_result.movement_timing_applied = 1;
+                } else {
+                    /* F0366 returns through F0364 before setting the
+                     * movement delay when the destination is stairs. */
+                    local_result.disabled_movement_ticks_after = 0;
+                }
                 if (local_result.movement_blocked_by_wall) {
                     if (local_result.movement_destination_square_type == 4) {
                         local_result.movement_blocked_by_door = 1;

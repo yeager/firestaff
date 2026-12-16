@@ -47,7 +47,7 @@ static void csb_v1_step_destination(
         north_count[(dir + 1) & 3] * right_count[arrow_index];
 }
 
-static void csb_v1_step_decrement_party_stamina(
+void csb_v1_movement_command_step_runtime_decrement_stamina_pc34_compat(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_MovementCommandStepRuntimeResultPc34Compat *result)
 {
@@ -122,7 +122,8 @@ int csb_v1_movement_command_step_runtime_apply_pc34_compat(
     local_result.command_handled = 1;
     local_result.step_attempted = 1;
 
-    csb_v1_step_decrement_party_stamina(profile, &local_result);
+    csb_v1_movement_command_step_runtime_decrement_stamina_pc34_compat(
+        profile, &local_result);
 
     /* Source-lock: ReDMCSB CLIKMENU.C F0366 lines 224-233 maps
      * C003..C006 to forward/right step counts, then line 269 calls

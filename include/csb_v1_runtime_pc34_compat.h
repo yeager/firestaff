@@ -1259,6 +1259,9 @@ typedef struct {
     int movement_destination_raw_square;
     int movement_destination_door_state;
     int disabled_movement_ticks_after;
+    /* F0366 publishes G0310/G0311 only after an ordinary successful
+     * move. F0364 stairs and blocked moves leave both gates unchanged. */
+    int movement_timing_applied;
     int stair_transition_applied;
     int stair_up;
     int pit_fall_applied;

@@ -346,6 +346,29 @@ int main(void)
               &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
               &shift_x) == 0 && shift_x == 0,
           "F0171 emits no random ornament when the raw wall flag is clear");
+    /* F0151 supplies a synthetic east-facing wall immediately west of a
+     * corridor. F0171 still selects non-alcove ornaments on that wall. */
+    make_wall_text_fixture(&runtime, &dungeon, raw, 1);
+    raw[1] = 0x20u; /* (0,1) is a corridor. */
+    raw[9] = 4u; /* Non-alcove global ornament. */
+    dungeon.map_wall_ornament_count[0] = 1;
+    dungeon.map_random_wall_ornament_count[0] = 1;
+    dungeon.ornament_random_seed = 52u;
+    check(csb_v1_wall_aspect_inscription_ordinal_callback(
+              &runtime, -1, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
+              &shift_x) == 5,
+          "F0151 synthetic boundary wall receives its F0171 ornament");
+    raw[1] = 0u;
+    check(csb_v1_wall_aspect_inscription_ordinal_callback(
+              &runtime, -1, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
+              &shift_x) == 0,
+          "F0151 boundary next to a wall has no random permission");
+    raw[1] = 0x20u;
+    raw[9] = 1u; /* Alcoves cannot occur outside the map. */
+    check(csb_v1_wall_aspect_inscription_ordinal_callback(
+              &runtime, -1, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
+              &shift_x) == 0,
+          "F0171 suppresses a random alcove on a synthetic boundary wall");
     /* F0172's face-matched sensor assignment takes precedence over F0171,
      * even when its explicit C03 ordinal is zero. */
     make_wall_text_fixture(&runtime, &dungeon, raw, 1);

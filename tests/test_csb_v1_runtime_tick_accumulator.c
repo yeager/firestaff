@@ -8932,9 +8932,20 @@ static void test_input_current_stairs_turn_and_back_take_stairs(void)
     CHECK(result.movement_step_applied == 0 &&
               result.runtime_state_changed == 1,
           "TURN_RIGHT on current stairs does not claim an ordinary movement step");
+    CHECK(result.movement_timing_applied == 0,
+          "turning on stairs leaves the movement gates unchanged");
 
     make_two_level_current_stairs_fixture(
         &profile, &dungeon, raw, sizeof(raw));
+    profile.party_state_valid = 1;
+    profile.champion_count = 2;
+    profile.party_state.ChampionCount = 2;
+    profile.party_state.Champions[0].CurrentHealth = 100;
+    profile.party_state.Champions[0].CurrentStamina = 100;
+    profile.party_state.Champions[0].MaximumStamina = 100;
+    profile.party_state.Champions[1].CurrentHealth = 0;
+    profile.party_state.Champions[1].CurrentStamina = 100;
+    profile.party_state.Champions[1].MaximumStamina = 100;
     DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
     CHECK(DM1_V1_InputCommandQueue_EnqueueCommandPc34Compat(
               &queue,
@@ -8952,8 +8963,12 @@ static void test_input_current_stairs_turn_and_back_take_stairs(void)
     CHECK(profile.current_level == 1 &&
               profile.party_x == 1 &&
               profile.party_y == 1 &&
-              result.disabled_movement_ticks_after == 1,
-          "MOVE_BACKWARD on current stairs lands on the matching lower stairs");
+              result.disabled_movement_ticks_after == 0 &&
+              result.movement_timing_applied == 0,
+          "MOVE_BACKWARD on current stairs lands without ordinary movement timing");
+    CHECK(profile.party_state.Champions[0].CurrentStamina == 99 &&
+              profile.party_state.Champions[1].CurrentStamina == 100,
+          "F0366 charges only living champions before taking stairs");
 }
 
 static void test_input_turn_directional_floor_sensor(void)

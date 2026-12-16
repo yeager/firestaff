@@ -839,7 +839,9 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
      * wall-side bits before F0172 applies explicit Things. The old fallback
      * ignored these bits and treated a local ordinal as a global M615 index,
      * painting ornaments on unrelated wall faces. */
-    raw_square = csb_v1_dungeon_get_raw_square(
+    /* F0151 synthesizes a wall with a face permission beside a boundary
+     * corridor. F0171 then suppresses only out-of-map random alcoves. */
+    raw_square = csb_v1_dungeon_f0151_get_square_pc34(
         dungeon, runtime->current_level, map_x, map_y);
     /* A resolved empty face must suppress the legacy square-wide fallback.
      * F0171/F0172 leave that face at ordinal zero. */
