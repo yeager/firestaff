@@ -12808,8 +12808,8 @@ identities remain outside this path. See
 
 The bounded adapter joins an initial ground reference to the retained JP
 scene snapshot using a caller-supplied stage offset. Authentic JP BIN and
-CUE ISO produce the same results. US remains unsupported for this scene
-route. Live object chains and stage selection remain open. See
+CUE ISO produce the same results. The separate US reader now covers BIN
+and full ISO. Live object chains and stage selection remain open. See
 [JP scene ground snapshot](docs/source-lock/theron-disassembly/theron-jp-scene-ground-snapshot-20261216.md).
 
 ## 2026-12-16 — startup routes and bounded scene inputs
@@ -12845,3 +12845,10 @@ and its source-directed neighbor for caller-selected stages 0 and 1.
 The authentic source test covers every map coordinate and direction.
 [JP pose projection](docs/THERON_V1_SCENE_POSE.md) records the remaining
 stage and live rendering boundaries.
+
+The authenticated US ISO now retains the scene command tables, surfaces
+and compact font through the regional user-data projection. The US pose
+probe follows the independently checked US instruction addresses for
+caller-selected stages 0 and 1. See [US ISO assets](docs/source-lock/theron-disassembly/theron-us-iso-retained-assets-20261216.md)
+and [US pose](docs/THERON_V1_SCENE_POSE_US.md). Both BIN and ISO pass
+source-backed tests. Live stage selection remains open.

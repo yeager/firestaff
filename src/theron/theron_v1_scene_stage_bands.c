@@ -33,6 +33,10 @@ bool theron_v1_scene_stage_bands_read(const uint8_t *track, size_t size,
     case THERON_TRACK02_VARIANT_JP_BIN:
         base = 0x81800u; entry = 0x4958; table_pc = 0x499e; calls_pc = 0xc743;
         expected_calls = jp_calls; expected_commands = jp_commands; break;
+    case THERON_TRACK02_VARIANT_US_ISO:
+        if (!scene_media_us_iso(md5)) return false;
+        /* The authenticated ISO shares the US BIN user-data coordinates. */
+        /* fall through */
     case THERON_TRACK02_VARIANT_US_BIN:
         base = 0x82000u; entry = 0x495e; table_pc = 0x49a4; calls_pc = 0xc751;
         expected_calls = us_calls; expected_commands = us_commands; break;

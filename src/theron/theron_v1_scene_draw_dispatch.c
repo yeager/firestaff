@@ -36,6 +36,10 @@ bool theron_v1_scene_draw_dispatch_read(const uint8_t *track, size_t size,
     case THERON_TRACK02_VARIANT_JP_BIN:
         base = 0x81800u; entry = 0x5c8cu; table = 0x94c5u;
         copy_user = base + 0x457au; expected = jp_code; break;
+    case THERON_TRACK02_VARIANT_US_ISO:
+        if (!scene_media_us_iso(md5)) return false;
+        /* The authenticated ISO shares the US BIN user-data coordinates. */
+        /* fall through */
     case THERON_TRACK02_VARIANT_US_BIN:
         base = 0x82000u; entry = 0x5c8eu; table = 0x9465u;
         copy_user = base + 0x455cu; expected = us_code; break;

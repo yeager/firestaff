@@ -12,10 +12,10 @@ bool theron_v1_scene_assets_read(const uint8_t *track, size_t size,
     Theron_Track02Variant variant;
     if (!track || !md5_hex || !out || !size ||
         size > 128u * 1024u * 1024u ||
-        (scene_media_jp_iso(md5_hex) ? size % 2048u : size % 2352u) != 0u)
+        (scene_media_iso(md5_hex) ? size % 2048u : size % 2352u) != 0u)
         return false;
     variant = theron_v1_track02_variant_for_md5(md5_hex);
-    if ((!scene_media_jp_iso(md5_hex) &&
+    if ((!scene_media_iso(md5_hex) &&
          variant != THERON_TRACK02_VARIANT_JP_BIN &&
          variant != THERON_TRACK02_VARIANT_US_BIN) ||
         !theron_v1_track02_raw_bytes_match_md5(track, size, md5_hex) ||

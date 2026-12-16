@@ -71,6 +71,10 @@ bool theron_v1_scene_neighbors_read(const uint8_t *track, size_t size,
         base=0x81800u; branch_pc=0xc772; draw_pc=0x495d; mask_pc=0x46d4; commands_pc=0x4970;
         table_pc=0x7857; geometry_pc=0x499e;
         branch_code=jp_branch; draw_code=jp_draw; mask_code=jp_mask; commands_code=jp_commands; break;
+    case THERON_TRACK02_VARIANT_US_ISO:
+        if (!scene_media_us_iso(md5)) return false;
+        /* The authenticated ISO shares the US BIN user-data coordinates. */
+        /* fall through */
     case THERON_TRACK02_VARIANT_US_BIN:
         base=0x82000u; branch_pc=0xc780; draw_pc=0x4963; mask_pc=0x46da; commands_pc=0x4976;
         table_pc=0x7865; geometry_pc=0x49a4;

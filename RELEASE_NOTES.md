@@ -2,6 +2,10 @@
 
 ## User-facing changes
 
+- `Theron`: Start Akutuba at the source-backed teleporter destination in
+  JP and US editions. Center and clear the native viewport when the host
+  window has different dimensions. Full scene rendering remains incomplete.
+
 - `Theron`: Accept the title with the desktop left mouse button anywhere on the display.
 
 - `DM2 PC`: Use the displayed scout-map marker state for vertical destination clicks.

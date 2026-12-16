@@ -235,14 +235,15 @@ static int boot_init_source_theron_party(
                 world, &campaign_source, regional_variant);
     }
     /* Retain bounded source copies before releasing the authenticated input.
-     * The exact JP CUE ISO uses the same user-data addresses with its
-     * 224-sector INDEX 01 adjustment. Other layouts remain unavailable. */
+     * Exact JP and US ISOs use their regional user-data coordinates with
+     * 224- and 225-sector adjustments respectively. */
     memset(&profile->scene_assets, 0, sizeof profile->scene_assets);
     memset(&profile->compact_font, 0, sizeof profile->compact_font);
     memset(&profile->scene_record_snapshot, 0, sizeof profile->scene_record_snapshot);
     memset(&profile->scene_record_snapshot_us, 0, sizeof profile->scene_record_snapshot_us);
     if (initialized && (variant == THERON_TRACK02_VARIANT_JP_BIN ||
                         variant == THERON_TRACK02_VARIANT_US_BIN ||
+                        variant == THERON_TRACK02_VARIANT_US_ISO ||
                         (variant == THERON_TRACK02_VARIANT_JP_REV1_ISO &&
                          !strcmp(profile->graphics_md5, THERON_TRACK02_MD5_JP_ISO)))) {
         (void)theron_v1_scene_assets_read(bytes, length, profile->graphics_md5,

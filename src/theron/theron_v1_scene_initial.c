@@ -41,6 +41,10 @@ bool theron_v1_scene_initial_read(const uint8_t *track, size_t size,
     case THERON_TRACK02_VARIANT_JP_BIN:
         base = 0x81800u; entry_pc = 0x4927; clear_pc = 0xc7f5; branch_pc = 0xc7de;
         entry_prefix = jp_entry; clear_prefix = jp_clear; branch_prefix = jp_branch; break;
+    case THERON_TRACK02_VARIANT_US_ISO:
+        if (!scene_media_us_iso(md5)) return false;
+        /* The authenticated ISO shares the US BIN user-data coordinates. */
+        /* fall through */
     case THERON_TRACK02_VARIANT_US_BIN:
         base = 0x82000u; entry_pc = 0x492d; clear_pc = 0xc803; branch_pc = 0xc7ec;
         entry_prefix = us_entry; clear_prefix = us_clear; branch_prefix = us_branch; break;

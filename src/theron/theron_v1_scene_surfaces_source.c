@@ -18,7 +18,7 @@ bool theron_v1_scene_read_surfaces(const uint8_t *track, size_t size,
     variant = theron_v1_track02_variant_for_md5(md5_hex);
     if (variant == THERON_TRACK02_VARIANT_JP_BIN || scene_media_jp_iso(md5_hex)) {
         bank_base = 0x81800u; helper_address = 0xb8c3u; table_address = 0x4842u;
-    } else if (variant == THERON_TRACK02_VARIANT_US_BIN) {
+    } else if (variant == THERON_TRACK02_VARIANT_US_BIN || scene_media_us_iso(md5_hex)) {
         bank_base = 0x82000u; helper_address = 0xb946u; table_address = 0x4848u;
     } else return false;
     size_t helper_offset = (0x70u - 0x68u) * 0x2000u + (helper_address & 0x1fffu);

@@ -21,7 +21,7 @@ typedef struct {
 } TheronV1SceneAssets;
 
 /* Verify the complete image identity and copy the bounded source data.
- * Supports the JP/US MODE1/2352 and the exact JP CUE ISO layout.
+ * Supports JP/US MODE1/2352 and the exact JP/US ISO projections.
  * The output is unchanged on failure and borrows no input storage. */
 bool theron_v1_scene_assets_read(const uint8_t *track, size_t size,
     const char *md5_hex, TheronV1SceneAssets *out);
