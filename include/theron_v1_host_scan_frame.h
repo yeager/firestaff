@@ -18,6 +18,19 @@ typedef enum {
 typedef bool (*TheronV1HostScanCallback)(void *context,
     TheronV1HostScanEvent event, unsigned line, int scan_event);
 
+typedef enum {
+    THERON_HOST_SCAN_STEP_INVALID = -1,
+    THERON_HOST_SCAN_STEP_MORE = 0,
+    THERON_HOST_SCAN_STEP_WRAPPED = 1
+} TheronV1HostScanStep;
+
+/* Advance one physical line of an active display clock. Begin the frame with
+ * theron_v1_vdc_display_frame_begin. The callback owns CPU and DMA work,
+ * interrupt delivery and live VCE changes. A failure can leave partial
+ * progress. The caller must recover or discard that clock. */
+TheronV1HostScanStep theron_v1_host_scan_line(TheronV1VdcDisplayClock *clock,
+    const uint8_t *vce_control, TheronV1HostScanCallback callback, void *context);
+
 /* Advance to the next physical wrap from a between-frame boundary.
  * Read the live VCE control byte at each line end. The callback may update
  * device state through normal device operations, but must not advance the

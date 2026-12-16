@@ -24,3 +24,8 @@ render adapter and publish at a caller-supplied stable display boundary. It
 checks the world pose before publication and consumes the draw on publication.
 The caller still owns timing, IRQ delivery and display stability. This bridge
 is not yet scheduled by M11.
+
+The host scan interface also supports advancing a single physical line after
+frame begin. The caller owns CPU work, DMA and IRQ delivery through callbacks.
+The full-frame helper uses the same step operation and retains its bounded
+wrap limit. Partial failure requires caller recovery.

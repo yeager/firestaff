@@ -71032,6 +71032,10 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_24h_readiness_tool COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_24h_readiness.py")
     set_tests_properties(theron_24h_readiness_tool PROPERTIES LABELS "theron;tooling")
+    add_test(NAME theron_v1_scene_live_pose_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_live_pose_trace.py")
+    set_tests_properties(theron_v1_scene_live_pose_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_test(NAME theron_v1_scene_cold_camera_trace COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_cold_camera_trace.py")
     set_tests_properties(theron_v1_scene_cold_camera_trace PROPERTIES
@@ -71059,6 +71063,34 @@ if(BUILD_TESTING AND THERON_SOURCES)
     endif()
     add_test(NAME theron_v1_host_scan_irq COMMAND test_theron_v1_host_scan_irq)
     set_tests_properties(theron_v1_host_scan_irq PROPERTIES LABELS "theron;display;interrupts")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_scene_input_current tests/test_theron_v1_scene_input_current.c)
+    target_link_libraries(test_theron_v1_scene_input_current PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_scene_input_current PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_input_current PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_input_current PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_input_current COMMAND test_theron_v1_scene_input_current)
+    set_tests_properties(theron_v1_scene_input_current PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_scene_idle_dispatch tests/test_theron_v1_scene_idle_dispatch.c)
+    target_link_libraries(test_theron_v1_scene_idle_dispatch PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_scene_idle_dispatch PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_idle_dispatch PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_idle_dispatch PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_idle_dispatch COMMAND test_theron_v1_scene_idle_dispatch)
+    set_tests_properties(theron_v1_scene_idle_dispatch PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)

@@ -13241,3 +13241,13 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
   projects the special setup from caller-owned sprite state.
 - Added an opt-in $FE direction-check continuation. Corrected the palette
   trace to use live CPU registers and verified the $A000 return boundary.
+- Extended the bounded direction search and turn wrappers with explicit
+  special context and atomic failure handling. Added source-backed input
+  dispatch, idle handling and current-direction continuation tests for JP/US.
+- Added a cold JP presentation bridge to the production render adapter.
+  Display timing and IRQ ownership remain with the caller.
+- Added incremental host scanline stepping and verified its event sequence
+  against full-frame stepping. The live host still owns CPU and DMA timing.
+- Verified JP cold-to-live pose provenance against private captures and
+  authenticated source bytes. Corrected stale Theron startup expectations
+  in the shared launch probes.

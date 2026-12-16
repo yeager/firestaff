@@ -3172,5 +3172,8 @@ that route against native Firestaff. Preserve this evidence boundary in
 - Resolve the source work following the first object-slot stores and
   connect the live orientation and cursor producers.
 - Resolve the JP BIOS glyph provider and live message surface selection.
-- Continue from the ordinary $D821 selector through the actual drawing
-  consumer, and resolve the $5B97 special branch.
+- Connect the bounded input dispatch, idle and direction continuations to
+  live scene state and the actual drawing consumer. Resolve mutable bank
+  ownership and subsequent movement before claiming gameplay parity.
+- Schedule the cold presentation bridge from source-owned host timing and
+  IRQ delivery. A stable display boundary is currently supplied by tests.
