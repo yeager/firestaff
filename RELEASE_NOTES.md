@@ -1,49 +1,39 @@
+# Firestaff v3.0.431
+
+## User-facing changes
+
+- `DM2 DOS`: Restore active champion turn controls independently of party direction. Render the GDAT magic-map terrain, markers, floor objects, creatures, carried items, missiles, clouds, rune labels, direct-color icons and teleporter creature markers and route scout clicks through stairs and pits using saved map and ladder links. Advanced map overlays and scout behavior remain incomplete.
+- `DM2 DOS`: Restore generic portrait crops and status bars in the HUD and draw source-owned magic-map command slots. Correct zero-scale bar pixels and clip native floor and ceiling planes without rescaling.
+- `DM2 DOS`: Keep selected-hand panel visibility unchanged after scout-map destination clicks; the normal runtime frame redraws the map.
+- `DM2 DOS`: Render complete direction-linked wall-alcove item chains without the former 256-record cutoff, using the source record-address space for cycle detection.
 - `DM2 DOS wall-alcove clipping`: Prevent a valid item wholly outside its source clip from suppressing visible wall controls while keeping invalid geometry fail-closed. Authentic DOS EN/FR door-button tests pass.
+- `DM2 DOS`: Restore pointer input for wall buttons and two-state switches, matching wall-key transfers, and actuator status release on timer 0x57.
+- `DM2 DOS`: Restore directed object references and source slot ownership in moneybox transfers, including French input and resumed saves.
+- `DM2 Amiga and FM Towns`: Restore dungeon presentation when native squad HUD elements are drawn.
 
-- `DM2 DOS`: Place and retrieve items in DB2 and DB3 wall alcoves.
+- `DM2 DOS lighting verification`: Check the original map’s U4 ceiling palette alongside unchanged IMG9 indices. The test uses a synthetic light parameter; live lighting and same-pose visual parity remain open.
 
-- `DM2 DOS`: Retrieve an unmaterialized wall key through the record recycler.
+## Developer changes
 
-- `DM2 DOS`: Insert and retrieve existing matching wall keys.
+- `DM2 DOS capture tooling`: Map source coordinates to the PID-owned SDL drawable and its window-manager frame. Reject captures that do not reach gameplay.
+- `DM2 DOS verification`: Compare startup menu and portrait pixels with original source data.
 
-- `DM2 DOS`: Clip floor and ceiling source pixels at wall boundaries without rescaling them.
+- `Verification`: Extend original-media tests for DM2 map, input, HUD and Macintosh startup timing. Refresh DM1 localization source references and align the DM2 source boundary with the live map renderer.
+- `DM2 parity evidence`: Add source comparisons for scout-marker ladder redirects and map-click routes, and document missing event ownership on Mac, Amiga and FM Towns.
 
-- `DM2 DOS`: Operate wall buttons and two-state switches with the pointer.
+## Known limitations
 
-- `DM2`: Release the wall actuator's active bit when timer 0x57 fires.
+Full platform parity and unassisted DM1 completion remain unverified. Nexus full-screen composition and live gameplay remain gated. Original game media is not included.
 
-- `DM2 DOS`: Preserve native floor and ceiling placement during movement.
+## Release assets
 
-- `DM2 DOS`: Resolve scout-map ladder links and upward pit landings.
+Packages cover macOS arm64 and x86_64, Windows x86_64, Linux x86_64 and arm64, Steam Deck, iOS arm64 and Android arm64. The versioned SPDX source SBOM and checksums are attached.
 
-- `DM2 DOS`: Repeated scout-map clicks on stairs and open pits can select the linked level.
+Full changelog: https://github.com/yeager/firestaff/compare/v3.0.430...v3.0.431
 
-- `DM2 DOS`: Show scout creature markers through linked teleporters.
+---
 
 # Firestaff v3.0.430
-
-- `DM2 DOS`: Preserve the original status-pane background for zero-scale bars.
-
-- `DM2 DOS`: Verify HUD name glyphs and shadows against original font data.
-
-
-- `DM2 DOS`: Add source-pixel checks for the English and French startup menu and generic HUD portraits.
-
-
-- `DM2 DOS`: Restore HUD composition when a champion uses the original generic portrait, and preserve its source crop.
-
-
-- `DM2 DOS`: Correct magic-map creature markers and retain visible scout destinations after the minion is removed.
-
-- `DM2 DOS`: Draw original GDAT magic-map rune labels.
-
-- `DM2 DOS`: Draw animated clouds and missiles on the magic map.
-
-- `DM2 DOS`: Show creature map chips and directional animation on the magic map.
-
-- `DM2 DOS`: Show floor objects on the magic map when the object rune is enabled.
-
-- `DM2 DOS`: Draw the magic-map panel and terrain from GDAT. Advanced map overlays and scout behavior remain incomplete.
 
 - `DM2 DOS`: Restore directed object references and source slot ownership during moneybox transfers.
 
@@ -51,14 +41,6 @@
 
 
 ## User-facing changes
-
-- `DM2 Amiga`: Restore dungeon presentation when native squad HUD
-  elements are drawn.
-
-- `DM2 FM Towns`: Restore dungeon presentation when the native squad HUD
-  contains formation icons and the selected status pane.
-
-- DM2 DOS: route the active champion’s turn buttons to their individual facing.
 
 - `DM2 DOS`: Restore source door material admission and physical button input. Verify the pressed and released images with original English and French media.
 
