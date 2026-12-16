@@ -665,13 +665,17 @@ if windows:
     return 1
 }
 
-window="$(find_dosbox_window || true)"
-if [[ -z "$window" ]]; then
-    echo "ERROR: could not find DOSBox X window for pid $pid" >&2
-    exit 3
-fi
-capture_window="$window"
-input_window="$(printf '%s\n' "$(xdotool search --onlyvisible --name 'DOSBox-X' 2>/dev/null || true)" | python3 -c '
+window=""
+capture_window=""
+input_window=""
+refresh_dosbox_windows() {
+    local child parent
+    child="$(find_dosbox_window || true)"
+    if [[ -z "$child" ]]; then
+        echo "ERROR: could not find DOSBox X window for pid $pid" >&2
+        return 1
+    fi
+    parent="$(printf '%s\n' "$(xdotool search --onlyvisible --name 'DOSBox-X' 2>/dev/null || true)" | python3 -c '
 import subprocess, sys
 child = sys.argv[1]
 def geom(wid):
@@ -691,8 +695,12 @@ for wid in sys.stdin.read().split():
 if matches:
     _, wid, g = max(matches)
     print(wid)
-' "$window")"
-[[ -n "$input_window" ]] || input_window="$window"
+' "$child")"
+    window="$child"
+    capture_window="$child"
+    input_window="${parent:-$child}"
+}
+refresh_dosbox_windows || exit 3
 echo "input-window=${input_window} capture-window=${capture_window} input-geometry=$(xdotool getwindowgeometry --shell "$input_window" | tr '\n' ' ')"
 # A window-targeted XTEST key does not need focus.  Avoid EWMH activate/focus
 # requests entirely: on some remote X servers they consume the first injected
@@ -700,6 +708,7 @@ echo "input-window=${input_window} capture-window=${capture_window} input-geomet
 
 tap_key() {
     local key="$1"
+    refresh_dosbox_windows || return 1
     xdotool key --window "$window" "$key"
     sleep 0.12
 }
@@ -731,6 +740,7 @@ PY
 }
 
 shot() {
+    refresh_dosbox_windows || return 1
     if [[ "$capture_backend" == "host" ]]; then
         local raw out
         host_capture_index=$((host_capture_index + 1))
@@ -792,6 +802,7 @@ PY
 click_original_frame() {
     local x="$1" y="$2" button="${3:-1}"
     local px py
+    refresh_dosbox_windows || return 1
     # DOSBox-X can drop a button transition unless its window has focus.
     # Under a bare Xvfb server windowfocus may wait forever for a window
     # manager acknowledgement.  It is an assist, not a precondition: keep
@@ -820,6 +831,7 @@ held_button=0
 press_original_frame() {
     local x="$1" y="$2" button="${3:-1}"
     local px py
+    refresh_dosbox_windows || return 1
     timeout 1 xdotool windowfocus "$input_window" >/dev/null 2>&1 || true
     read -r px py < <(source_to_screen "$x" "$y")
     xdotool mousemove "$px" "$py"
