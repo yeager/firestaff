@@ -13040,3 +13040,7 @@ The [bitmap call-site bridge](parity-evidence/theron_v1_bitmap_callsite_20261216
 matches 1,248 cold JP VWR commits and the final VRAM for two calls. The
 [scene clock](docs/source-lock/theron-disassembly/theron-scene-clock-owner-20261216.md)
 models source counter, seed and wait boundaries with caller-delivered IRQs.
+
+The [IRQ display projection](docs/source-lock/theron-disassembly/theron-irq-display-owner-20261216.md)
+models the palette queue and VDC work in source order. The caller owns IRQ
+delivery, the intervening banked call, DMA progression and acknowledgement.

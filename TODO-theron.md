@@ -3159,3 +3159,5 @@ that route against native Firestaff. Preserve this evidence boundary in
 - Bind the verified bitmap call sites and clock to their actual live scene
   selectors and interrupt delivery. Fixed screen blits do not establish the
   first-person world selector or host timing.
+- Connect accepted IRQ delivery and DMA progression to the source-owned
+  display projection before scheduling live native frame publication.
