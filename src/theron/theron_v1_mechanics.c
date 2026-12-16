@@ -20,6 +20,7 @@
 #include "theron_v1_combat.h"
 #include "theron_v1_world.h"
 #include "theron_v1_track02_thing_data.h"
+#include "theron_v1_track02_dungeon_map.h"
 #include "theron_v1_track02_item_categories.h"
 #include <stdio.h>
 #include <string.h>
@@ -48,6 +49,53 @@ static uint8_t look_ahead(const Theron_V1_World *world, int x, int y) {
 /* ── Helper: canonicalize direction (-1 left, +1 right) ──────────── */
 static int normalize_dir(int dir) {
     return ((dir % THERON_DIR_COUNT) + THERON_DIR_COUNT) % THERON_DIR_COUNT;
+}
+
+/* JP $DB42-$DB9E and the corresponding US routine use per-dungeon
+ * relocated arrays for offsets, map ordinals and inclusive dimensions.
+ * ADC wraps to a byte; SBC rejects coordinates below a target offset.
+ * See docs/source-lock/theron-disassembly/theron-map-lookup-20261216.md. */
+int theron_v1_source_map_lookup(const Theron_V1_World *world,
+                                int dungeon, int source_level,
+                                uint8_t x, uint8_t y, uint8_t delta,
+                                Theron_V1_SourceMapPosition *out) {
+    int count;
+    const Theron_V1_Level *source;
+    uint8_t global_x, global_y, ordinal;
+    if (!world || !out || dungeon < 1 || dungeon > THERON_DUNGEON_COUNT)
+        return 0;
+    count = theron_v1_track02_dungeon_map_count((unsigned int)(dungeon - 1));
+    if (count <= 0 || count > THERON_MAX_LEVELS_PER_DUNGEON ||
+        source_level < 0 || source_level >= count)
+        return 0;
+    /* A missing earlier map could change the first matching result. */
+    for (int i = 0; i < count; ++i) {
+        const Theron_V1_Level *level = &world->levels[dungeon - 1][i];
+        if (!world->level_loaded[dungeon - 1][i] ||
+            !level->source_header_verified || level->source_header_level_index > 255u ||
+            level->width < 1 || level->width > 256 ||
+            level->height < 1 || level->height > 256)
+            return 0;
+    }
+    source = &world->levels[dungeon - 1][source_level];
+    if (x >= source->width || y >= source->height) return 0;
+    global_x = (uint8_t)(x + source->source_map_x_offset);
+    global_y = (uint8_t)(y + source->source_map_y_offset);
+    ordinal = (uint8_t)(source->source_header_level_index + delta);
+    for (int i = 0; i < count; ++i) {
+        const Theron_V1_Level *target = &world->levels[dungeon - 1][i];
+        int local_x = (int)global_x - target->source_map_x_offset;
+        int local_y = (int)global_y - target->source_map_y_offset;
+        if (target->source_header_level_index == ordinal &&
+            local_x >= 0 && local_x < target->width &&
+            local_y >= 0 && local_y < target->height) {
+            out->level = i;
+            out->x = local_x;
+            out->y = local_y;
+            return 1;
+        }
+    }
+    return 0;
 }
 
 /* Control-square consumers own a source category, not whichever object was

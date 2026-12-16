@@ -49518,6 +49518,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_teleporter_disassembly PROPERTIES
         SKIP_RETURN_CODE 77
         LABELS "theron;disassembly;real_data")
+    add_test(NAME theron_v1_map_lookup_disassembly
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_map_lookup_disassembly.py)
+    set_tests_properties(theron_v1_map_lookup_disassembly PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "theron;disassembly;real_data")
     add_test(NAME theron_tia_vram_ram_join_format
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_join_theron_tia_vram_ram.py)

@@ -27,6 +27,67 @@
 
 static int assert_real_item_roundtrip(Theron_V1_World *world);
 
+/* Compare the native lookup with the original header arrays, including
+ * inclusive edges and byte-wrapped source coordinates/ordinals. */
+static void assert_real_source_map_lookup(Theron_V1_World *world, int dungeon,
+                                          const Theron_DungeonData *maps, int jp) {
+    static const uint8_t deltas[] = {0u, 1u, 255u, 128u};
+    static const int active[2][7] = {{6, 44, 34, 25, 16, 2, 5},
+                                     {7, 42, 33, 25, 16, 2, 5}};
+    static const int resolved[7] = {5, 38, 30, 12, 16, 2, 3};
+    int active_count = 0, resolved_count = 0;
+    for (unsigned int s = 0u; s < maps->map_count; ++s) {
+        const Theron_MapHeader *source = &maps->maps[s].header;
+        const uint8_t xs[] = {0u, source->x_dim / 2u, source->x_dim};
+        const uint8_t ys[] = {0u, source->y_dim / 2u, source->y_dim};
+        for (unsigned int xi = 0u; xi < 3u; ++xi)
+            for (unsigned int yi = 0u; yi < 3u; ++yi)
+                for (unsigned int di = 0u; di < sizeof(deltas); ++di) {
+                    unsigned int gx = (xs[xi] + source->x_offset) & 255u;
+                    unsigned int gy = (ys[yi] + source->y_offset) & 255u;
+                    unsigned int ordinal = (source->map_id + deltas[di]) & 255u;
+                    int expected = -1, ex = 0, ey = 0;
+                    Theron_V1_SourceMapPosition result = {-1, -1, -1};
+                    for (unsigned int t = 0u; t < maps->map_count; ++t) {
+                        const Theron_MapHeader *target = &maps->maps[t].header;
+                        if (target->map_id != ordinal || gx < target->x_offset ||
+                            gy < target->y_offset ||
+                            gx - target->x_offset > target->x_dim ||
+                            gy - target->y_offset > target->y_dim) continue;
+                        expected = (int)t;
+                        ex = (int)(gx - target->x_offset);
+                        ey = (int)(gy - target->y_offset);
+                        break;
+                    }
+                    assert(theron_v1_source_map_lookup(world, dungeon, (int)s,
+                               xs[xi], ys[yi], deltas[di], &result) == (expected >= 0));
+                    if (expected >= 0)
+                        assert(result.level == expected && result.x == ex && result.y == ey);
+                    else
+                        assert(result.level == -1 && result.x == -1 && result.y == -1);
+                }
+        for (unsigned int x = 0u; x <= source->x_dim; ++x)
+            for (unsigned int y = 0u; y <= source->y_dim; ++y) {
+                uint8_t tile = maps->maps[s].tiles[x][y];
+                Theron_V1_SourceMapPosition result;
+                if ((tile >> 5) != 2u || !(tile & 8u) || (tile & 1u)) continue;
+                ++active_count;
+                resolved_count += theron_v1_source_map_lookup(
+                    world, dungeon, (int)s, (uint8_t)x, (uint8_t)y, 1u, &result);
+            }
+    }
+    assert(active_count == active[jp != 0][dungeon - 1]);
+    assert(resolved_count == resolved[dungeon - 1]);
+    if (maps->map_count > 0u) {
+        Theron_V1_SourceMapPosition result = {-1, -1, -1};
+        uint8_t verified = world->levels[dungeon - 1][0].source_header_verified;
+        world->levels[dungeon - 1][0].source_header_verified = 0u;
+        assert(!theron_v1_source_map_lookup(world, dungeon, 0, 0u, 0u, 0u, &result));
+        world->levels[dungeon - 1][0].source_header_verified = verified;
+        assert(result.level == -1);
+    }
+}
+
 static uint8_t *load_track02_ud(const char *path, size_t *out_size) {
     FILE *fp;
     long fsize;
@@ -3465,6 +3526,7 @@ static void test_all_dungeons(
             THERON_AUTHENTIC_STAIR_PARTY_ACTUATOR_COUNT -
                 stair_party_actuator_count);
         assert(source_maps.map_count == (uint8_t)result.levels_loaded);
+        assert_real_source_map_lookup(world, d + 1, &source_maps, 0);
         assert(world->source_thing_directory_verified[d] == 1);
         assert(world->source_column_thing_count_total[d] ==
                source_maps.column_thing_count_total);
@@ -3954,6 +4016,7 @@ static void test_all_jp_dungeons(
         assert(result.source_object_count ==
                (unsigned int)result.source_occurrences_decoded);
         assert(result.levels_loaded == source_maps.map_count);
+        assert_real_source_map_lookup(world, d + 1, &source_maps, 1);
         for (unsigned int map_index = 0u;
              map_index < source_maps.map_count; ++map_index) {
             const Theron_Map *raw_map = &source_maps.maps[map_index];

@@ -1,5 +1,12 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-16 — connect source map lookup to verified transitions
+
+The `$DB42` lookup now resolves map ordinals and local coordinates over
+verified headers. Bind its callers to pit and stair movement after verifying
+their arrival, facing, damage and event ordering. The active-pit source route
+also depends on live RNG and per-slot damage. See the [map lookup analysis](docs/source-lock/theron-disassembly/theron-map-lookup-20261216.md).
+
 ## 2026-12-16 — bind startup randomness and pit damage
 
 The original startup seed at `$4035` uses the interrupt timer `$28B7`.

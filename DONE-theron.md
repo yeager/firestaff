@@ -1,5 +1,13 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — decode the original map lookup
+
+The native read-only helper now resolves map ordinals and local coordinates
+using the original byte arithmetic and inclusive dimensions. The source
+verifier checks all fourteen JP/US dungeon copies. The real-media loader test
+also counts active pit cells with a resolvable destination. Pit transitions
+and damage remain gated. See the [map lookup analysis](docs/source-lock/theron-disassembly/theron-map-lookup-20261216.md).
+
 ## 2026-12-16 — validate startup RNG seed arithmetic
 
 The source helper test now checks the two carry-dependent additions for all

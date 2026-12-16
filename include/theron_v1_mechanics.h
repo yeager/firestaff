@@ -126,6 +126,19 @@ typedef enum {
 Theron_MoveResult theron_v1_get_move_result(const Theron_V1_World *world,
                                             int direction);
 
+/* Source $DB42 map lookup. delta is the original Y-register byte. The
+ * result identifies a loaded map and local coordinates without changing
+ * world state. Returns 1 on a match and 0 for missing evidence or no match. */
+typedef struct {
+    int level;
+    int x;
+    int y;
+} Theron_V1_SourceMapPosition;
+int theron_v1_source_map_lookup(const Theron_V1_World *world,
+                                int dungeon, int source_level,
+                                uint8_t x, uint8_t y, uint8_t delta,
+                                Theron_V1_SourceMapPosition *out);
+
 /* ── Door interactions ─────────────────────────────────────────────── */
 int  theron_v1_door_open(Theron_V1_World *world, int x, int y);
 int  theron_v1_door_close(Theron_V1_World *world, int x, int y);
