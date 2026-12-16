@@ -26,3 +26,17 @@ The caller executes each handler, supplies the updated live slot
 RAM and $32, binds the live map column and references at the final
 coordinates, and owns the VDC draw and interrupt timing. Unsupported
 handler types and non-cold post-ground states stop the projection.
+
+An optional capture replay additionally uses the authenticated 8 KB
+cold RAM snapshot and the loaded original map's initial tile, column
+and reference tables. The snapshot is taken at $C7DE after the scan.
+Its three occupied slots agree with the separately captured $CD9A
+trace. The replay checks the ordered handles, ground lookup and
+post-ground copy. It supplies the observed handler returns without
+executing the handlers. Initial map tables and the sampled source
+bank do not establish later mutable game state.
+
+Set FIRESTAFF_THERON_COLD_CAPTURE_PREFIX to the prefix of
+vdc.before.ram and FIRESTAFF_THERON_COLD_SCAN_TRACE to scan.tsv,
+along with a JP Track 02 path, to run theron_v1_cold_scan_capture.
+The test pins the two private capture hashes. Missing inputs skip it.

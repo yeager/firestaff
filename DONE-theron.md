@@ -13192,3 +13192,8 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Added a bounded JP cold scan composition through the ground and post-ground
   boundary. Type-6 handler execution and live source shadows remain
   caller-owned.
+
+- Added a bounded cold non-head list detach using authenticated JP bank data.
+- The cold scan capture replay uses the original loaded map and sampled RAM.
+  Native `--debug` reports host idle ticks and explicitly unbound source clocks.
+  JP and US debug boot probes verify the diagnostic boundary.

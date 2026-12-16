@@ -65,6 +65,7 @@ enum {
 #include "theron_v1_startup_runtime_entry.h"
 #include "theron_v1_srm_classifier.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_timing_debug.h"
 #include "theron_v1_viewport.h"
 #include "theron_v1_world.h"
 #include "csb_v1_boot.h"
@@ -40679,6 +40680,16 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                 state->theronState.party_y = receipt.party_y;
                 state->theronState.party_dir = receipt.party_dir;
                 state->theronState.tick_count = receipt.tick_count;
+                if (state->debugMovementTraceEnabled &&
+                    (receipt.tick_count == 1 ||
+                     (receipt.tick_count > 0 && receipt.tick_count % 300 == 0))) {
+                    char timing_line[256];
+                    if (theron_v1_format_host_idle_timing(
+                            timing_line, sizeof timing_line, receipt.tick_count,
+                            NULL, NULL)) {
+                        fprintf(stderr, "%s\n", timing_line);
+                    }
+                }
             }
         }
         return M11_GAME_INPUT_REDRAW;

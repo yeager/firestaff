@@ -70958,3 +70958,45 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_scene_cold_scan_jp PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(theron_v1_cold_scan_capture_runner tests/theron_v1_cold_scan_capture_runner.c)
+    target_link_libraries(theron_v1_cold_scan_capture_runner PRIVATE firestaff_theron)
+    target_include_directories(theron_v1_cold_scan_capture_runner PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    add_test(NAME theron_v1_cold_scan_capture COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_cold_scan_capture.py"
+        --runner "$<TARGET_FILE:theron_v1_cold_scan_capture_runner>")
+    set_tests_properties(theron_v1_cold_scan_capture PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_timing_debug tests/test_theron_v1_timing_debug.c)
+    target_link_libraries(test_theron_v1_timing_debug PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_timing_debug PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_timing_debug PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_timing_debug COMMAND test_theron_v1_timing_debug)
+    set_tests_properties(theron_v1_timing_debug PROPERTIES LABELS "theron;debug")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_scene_cold_detach_jp tests/test_theron_v1_scene_cold_detach_jp.c)
+    target_link_libraries(test_theron_v1_scene_cold_detach_jp PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_scene_cold_detach_jp PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_cold_detach_jp PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_cold_detach_jp PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_cold_detach_jp COMMAND test_theron_v1_scene_cold_detach_jp)
+    set_tests_properties(theron_v1_scene_cold_detach_jp PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_timing_debug_runtime COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_timing_debug_runtime.py"
+        "$<TARGET_FILE:firestaff>")
+    set_tests_properties(theron_v1_timing_debug_runtime PROPERTIES
+        LABELS "theron;real_data;debug;runtime" SKIP_RETURN_CODE 77)
+endif()
