@@ -1,5 +1,15 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — terminate a self-linked teleporter after one rotation
+
+The projected JP and US control flow sets the self-link flag when the decoded
+level and coordinates match the current pad. The host now terminates that
+route after applying its rotation once. Both original-media loader suites
+passed three times on TRV2. Neither edition contains an active self-linked
+pad in the scanned corpus, so the focused regression mutates a loaded
+authentic pad to exercise this branch. Live bank mapping remains unverified.
+See the [teleporter source lock](docs/source-lock/theron-disassembly/theron-jp-coordinate-teleporter-scope-20261216.md).
+
 ## 2026-12-16 — honor the original pit bypass bits
 
 The JP and US movement dispatch checks the active and imaginary bits before

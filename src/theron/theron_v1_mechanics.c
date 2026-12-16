@@ -506,7 +506,8 @@ static int source_coordinate_teleporter_moves_party(
 /* Keep the read-only preview aligned with the host coordinate resolver.
  * The JP tile test and packed destination decode are at $C23B-$C2D5.
  * See docs/source-lock/theron-disassembly/theron-jp-coordinate-teleporter-scope-20261216.md.
- * Chained arrivals remain a host policy pending a complete return-path trace.
+ * The candidate $C328 return path stops when $A6 marks a self-link.
+ * Its live MPR mapping remains unconfirmed.
  */
 static int source_coordinate_teleporter_query_resolves(
     const Theron_V1_World *world,
@@ -583,6 +584,12 @@ static int source_coordinate_teleporter_query_resolves(
         if (!current ||
             !(current->flags & THERON_OBJ_F_TRACK02_COORD_LINK))
             return 0;
+        /* $C293 increments $A6 when level and coordinates are unchanged.
+         * $C328 then exits after applying this pad's rotation. */
+        if (target_level == visited_level[visited_count - 1u] &&
+            target_x == visited_x[visited_count - 1u] &&
+            target_y == visited_y[visited_count - 1u])
+            return 1;
         /* A closed destination pad is a terminal arrival, just as in the
          * mutating resolver; it is not another link in the chain. */
         if (current->state == 0u ||
@@ -1105,7 +1112,8 @@ bool theron_v1_pit_check_and_trigger(Theron_V1_World *world,
  * Track 02 coordinate-teleporter chain
  *
  * The JP $C23B-$C2D5 route tests the tile and decodes the coordinate link.
- * Chained arrivals are a host policy pending a complete return-path trace.
+ * The candidate $C328-$C446 return path retests arrivals through $C23B
+ * unless $A6 marks a self-link. Live MPR mapping remains unconfirmed.
  * See the coordinate-teleporter source lock. The iteration limit is a host
  * fail-closed guard, not a claim about an original iteration cap.
  * ══════════════════════════════════════════════════════════════════════ */
@@ -1156,7 +1164,8 @@ int theron_v1_teleporter_resolve(Theron_V1_World *world, int x, int y) {
             target_level = (link_id >> 10) & 0x3F;
             /* JP $C27A-$C2D5 decodes the destination and copies x/y
              * through TII $20B4,$2040,$0002 at $C2AF. The host then
-             * checks the destination tile for a further coordinate link. */
+             * checks the destination tile for a further coordinate link.
+             * The candidate $C293/$C328 self-link path exits after rotation. */
             int dungeon_slot = world->current_dungeon - 1;
             Theron_V1_Level *destination = NULL;
             Theron_V1_Object *target_teleporter = NULL;
@@ -1183,7 +1192,9 @@ int theron_v1_teleporter_resolve(Theron_V1_World *world, int x, int y) {
                     !(target_teleporter->flags &
                       THERON_OBJ_F_TRACK02_COORD_LINK))
                     return -1;
-                if (target_teleporter->state != 0u &&
+                if (!(target_level == current_level && target_x == cx &&
+                      target_y == cy) &&
+                    target_teleporter->state != 0u &&
                     source_coordinate_teleporter_moves_party(
                         target_teleporter)) {
                     cx = target_x;

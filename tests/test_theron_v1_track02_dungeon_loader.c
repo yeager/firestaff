@@ -6394,6 +6394,10 @@ static int authentic_teleporter_test_terminal(
                 !(target_teleporter->flags &
                   THERON_OBJ_F_TRACK02_COORD_LINK))
                 return 0;
+            /* The candidate $C328 path exits on the $C293 self-link flag. */
+            if (target_level == current->level && target_x == current->x &&
+                target_y == current->y)
+                goto terminal;
             if (target_teleporter->state != 0u &&
                 (target_teleporter->flags &
                  (2u << THERON_OBJ_F_SOURCE_TELEPORTER_SCOPE_SHIFT))) {
@@ -6405,13 +6409,16 @@ static int authentic_teleporter_test_terminal(
             /* A closed pad or one excluding the party ends this chain. */
             terminal_closed_teleporter = 1;
         }
+terminal:
         *out_level = target_level;
         *out_x = target_x;
         *out_y = target_y;
         *out_terminal_closed_teleporter = terminal_closed_teleporter;
         *out_chain_hops = chain_hops;
         return destination->squares[target_y][target_x] == THERON_SQUARE_FLOOR ||
-                       terminal_closed_teleporter
+                       terminal_closed_teleporter ||
+                       (target_level == current->level &&
+                        target_x == current->x && target_y == current->y)
                    ? 1
                    : 3;
     }
@@ -6510,6 +6517,8 @@ static void test_authentic_coordinate_teleporter_movement_corpus(
     unsigned int special_terminal_chains_deferred = 0u;
     unsigned int chained_routes_without_floor_approach = 0u;
     int missing_link_gate_checked = 0;
+    int self_link_checked = 0;
+    unsigned int authentic_self_links = 0u;
     Theron_TeleporterMetadataCensus routed_metadata = {0};
 
     assert(world != NULL && attempt_world != NULL);
@@ -6544,6 +6553,11 @@ static void test_authentic_coordinate_teleporter_movement_corpus(
                 teleporter->level >= THERON_MAX_LEVELS_PER_DUNGEON ||
                 !world->level_loaded[dungeon_id - 1][teleporter->level])
                 continue;
+
+            if (teleporter->linked_id ==
+                ((teleporter->level << 10) | (teleporter->y << 5) |
+                 teleporter->x))
+                ++authentic_self_links;
 
             source_level = &world->levels[dungeon_id - 1][teleporter->level];
             if (teleporter->x < 0 || teleporter->x >= source_level->width ||
@@ -6586,6 +6600,36 @@ static void test_authentic_coordinate_teleporter_movement_corpus(
 
             world->current_level = teleporter->level;
             world->party.leader_dir = approach_direction;
+            if (!self_link_checked &&
+                (teleporter->flags &
+                 (2u << THERON_OBJ_F_SOURCE_TELEPORTER_SCOPE_SHIFT))) {
+                /* Controlled mutation of a real loaded pad. This exercises
+                 * the original self-link branch even if the media has none. */
+                for (int absolute = 0; absolute < 2; ++absolute) {
+                    Theron_V1_Object *pad;
+                    memcpy(attempt_world, world, sizeof(*world));
+                    pad = &attempt_world->objects[object_index];
+                    pad->linked_id = (pad->level << 10) | (pad->y << 5) |
+                                     pad->x;
+                    pad->quantity = 1;
+                    pad->flags = (pad->flags & ~(1u << 8)) |
+                                 ((unsigned int)absolute << 8);
+                    assert(theron_v1_get_move_result(
+                               attempt_world, approach_direction) ==
+                           THERON_MOVE_TELEPORT);
+                    assert(theron_v1_move_party_original_command(
+                               attempt_world,
+                               THERON_ORIGINAL_COMMAND_MOVE_FORWARD) ==
+                           THERON_MOVE_TELEPORT);
+                    assert(attempt_world->current_level == pad->level);
+                    assert(attempt_world->party.leader_x == pad->x);
+                    assert(attempt_world->party.leader_y == pad->y);
+                    assert(attempt_world->party.leader_dir ==
+                           (absolute ? 1 : ((approach_direction + 1) & 3)));
+                    assert(attempt_world->transition_pending == 0);
+                }
+                self_link_checked = 1;
+            }
             if (terminal_status == 4) {
                 memcpy(attempt_world, world, sizeof(*world));
                 assert(theron_v1_get_move_result(world, approach_direction) ==
@@ -6739,6 +6783,10 @@ static void test_authentic_coordinate_teleporter_movement_corpus(
     assert(unresolved_chained_routes_blocked ==
            unresolved_chained_routes_with_approach);
     assert(missing_link_gate_checked == 1);
+    assert(self_link_checked == 1);
+    printf("  authentic %s self-linked pads: %u; controlled self-link "
+           "rotation and termination verified\n",
+           variant == 1 ? "JP" : "US", authentic_self_links);
     printf("  authentic %s coordinate-teleporter movement routes: %u total, "
            "%u preview/command comparisons (%u teleport, %u blocked; "
            "%u direct-wall blocks), "
