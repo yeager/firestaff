@@ -57,6 +57,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_direction_check",
     "theron_v1_scene_direction_return",
     "theron_v1_scene_cc4d_return",
+    "theron_v1_scene_cc80_return",
     "theron_v1_scene_direction_special",
     "theron_v1_scene_direction_special_compose",
     "theron_v1_scene_direction_special_wrappers",
@@ -67,10 +68,12 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_input_search",
     "theron_v1_scene_post_search",
     "theron_v1_scene_a097_calls",
+    "theron_v1_scene_a097_late",
     "theron_v1_scene_a000_world",
     "theron_v1_scene_post_idle",
     "theron_v1_scene_pose_owner",
     "theron_v1_scene_pose_continue",
+    "theron_v1_scene_pose_loop",
     "theron_v1_scene_palette_publication",
     "theron_v1_scene_palette_publication_trace",
     "theron_v1_host_scan_frame",
@@ -202,7 +205,9 @@ def coverage_check(data_dir: Path) -> dict[str, Any]:
     not_ready = [r for r in rows if r.get("status") != "READY"]
     out.update(
         {
-            "ok": theron.get("total") == theron.get("ready") and not not_ready,
+            "ok": (isinstance(theron.get("total"), int) and
+                   theron["total"] > 0 and theron["total"] == len(rows) and
+                   theron["total"] == theron.get("ready") and not not_ready),
             "summary": theron,
             "rows": rows,
             "missing_or_not_ready": not_ready,

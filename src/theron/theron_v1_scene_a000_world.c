@@ -1,6 +1,5 @@
 #include "theron_v1_scene_a000_world.h"
-#include "theron_v1_track02.h"
-#include "theron_v1_dungeon_handoff.h"
+#include "theron_v1_scene_world_source_internal.h"
 
 #include <string.h>
 
@@ -39,18 +38,7 @@ static bool project_at(const TheronV1SceneA000WorldSource *source,
         !world || !world_md5 || !out ||
         strcmp(source->track02_md5,world_md5)) return false;
 
-    /* The world retains the authenticated identity of the media that loaded
-     * it, including the ISO/BIN distinction. Require that receipt as well
-     * as the caller's identity before reading any live map tiles. */
-    const Theron_Track02SpawnSource *media=&world->track02_spawn_source;
-    bool jp=!strcmp(source->track02_md5,THERON_TRACK02_MD5_JP_BIN) ||
-            !strcmp(source->track02_md5,THERON_TRACK02_MD5_JP_ISO);
-    int variant=jp ? THERON_V1_TRACK02_VARIANT_JP_BIN :
-                     THERON_V1_TRACK02_VARIANT_US_BIN;
-    if (!media->authenticated || media->variant!=variant ||
-        world->track02_spawn_source_variant!=variant ||
-        !memchr(media->source_md5,0,sizeof media->source_md5) ||
-        strcmp(media->source_md5,source->track02_md5)) return false;
+    if (!theron_scene_world_source_matches(world,source->track02_md5)) return false;
 
     int dungeon=world->current_dungeon, level=world->current_level;
     int x=world->party.leader_x, y=world->party.leader_y;

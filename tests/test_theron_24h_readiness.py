@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import importlib.util
+import json
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -14,6 +15,18 @@ spec.loader.exec_module(readiness)
 
 
 class SceneEvidenceTests(unittest.TestCase):
+    def test_coverage_requires_real_rows(self):
+        for summary, rows, expected in (
+            ({}, [], False),
+            ({"total": 0, "ready": 0}, [], False),
+            ({"total": 2, "ready": 2}, [{"game": "theron", "status": "READY"}], False),
+            ({"total": 1, "ready": 1}, [{"game": "theron", "status": "MISSING"}], False),
+            ({"total": 1, "ready": 1}, [{"game": "theron", "status": "READY"}], True),
+        ):
+            result = {"ok": True, "stdout": json.dumps({"summary": {"theron": summary}, "rows": rows})}
+            with patch.object(readiness, "run", return_value=result):
+                self.assertEqual(readiness.coverage_check(ROOT)["ok"], expected)
+
     def test_ctest_summary(self):
         output = ("The following tests did not run:\n"
                   "\t5385 - theron_v1_scene_initial_slots_trace (Skipped)\n"

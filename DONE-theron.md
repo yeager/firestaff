@@ -13277,3 +13277,7 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Bound the first five camera probes to the authenticated live world map. Later probes and scratch timing remain caller-owned. See [world projection](docs/source-lock/theron-disassembly/theron-scene-a000-world-20261216.md).
 
 - Extended live world probes to calls six through eight and added the pending IRQ return bridge. See [pending return](docs/theron-scene-cc4d-return.md).
+
+- Added the source descriptor loop and the empty pending-queue return. See [descriptor loop](docs/theron-scene-pose-loop.md) and [CC80 return](docs/theron-scene-cc80-return.md).
+
+- Extended live camera probes through the thirteenth call and required the retained world media receipt for each projection. See [late probes](docs/source-lock/theron-disassembly/theron-scene-a097-late-20261216.md).
