@@ -460,6 +460,8 @@ int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
     Nexus_V1_Vdp2YmirNbg0ScanlineCaptureReceipt receipt;
     const uint8_t *registers;
     uint32_t base_h, base_v;
+    uint32_t back_address;
+    int back_per_line;
     uint16_t inc_h, inc_v;
     unsigned int blend_ratio;
     size_t state_index;
@@ -490,6 +492,11 @@ int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
         SCAN_REG(0xe0U) != 0x1536U || SCAN_REG(0xf8U) != 0x0404U ||
         SCAN_REG(0xecU) != 0x0043U || SCAN_REG(0x100U) != 0x1010U) return 0;
     blend_ratio = 31U - (SCAN_REG(0x108U) & 31U);
+    /* Ymir VDP2DrawLineColorAndBackScreens reads BKTA in word units,
+     * with an optional word per output line. */
+    back_address = ((uint32_t)(SCAN_REG(0xacU) & 7U) << 17U) |
+                   ((uint32_t)SCAN_REG(0xaeU) << 1U);
+    back_per_line = (SCAN_REG(0xacU) & 0x8000U) != 0U;
     base_h = (uint32_t)(((SCAN_REG(0x70U) & 0x07ffU) << 8U) |
                         (SCAN_REG(0x72U) >> 8U));
     base_v = (uint32_t)(((SCAN_REG(0x74U) & 0x07ffU) << 8U) |
@@ -518,6 +525,8 @@ int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
     for (y = 0U; y < NEXUS_V1_VDP2_YMIR_MENU_HEIGHT; ++y) {
         const Nexus_V1_Vdp2YmirNbg0RowState *state = NULL;
         uint32_t scroll_h = base_h, scroll_v = base_v;
+        uint32_t line_back_address = (back_address + (back_per_line ? y * 2U : 0U)) & 0x7ffffU;
+        uint32_t back_color = capture_rgb555(read_be16(input->vdp2_vram + line_back_address));
         uint16_t row_inc_h = inc_h, row_inc_v = inc_v;
         for (state_index = 0U; state_index < input->row_state_count; ++state_index) {
             const Nexus_V1_Vdp2YmirNbg0RowState *candidate = &input->row_states[state_index];
@@ -542,7 +551,10 @@ int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
             uint8_t index = input->vdp2_vram[source];
             size_t sprite_source = (size_t)y * 512U + x;
             uint16_t sprite = read_be16(input->vdp1_display_framebuffer + sprite_source * 2U);
-            uint32_t lower = (sprite & 0x8000U) ? capture_rgb555(sprite) : UINT32_C(0xff000000);
+            /* Indexed sprite priority and color calculation need a separate
+             * decode. Do not treat an unhandled sprite as the back screen. */
+            if (sprite != 0U && (sprite & 0x8000U) == 0U) return 0;
+            uint32_t lower = (sprite & 0x8000U) ? capture_rgb555(sprite) : back_color;
             if (index != 0U) {
                 uint16_t top = read_be16(input->vdp2_cram + (size_t)index * 2U);
                 framebuffer->rgba_buffer[dest] =

@@ -27,6 +27,12 @@ frame-7486 VRAM with the ninth horizontal pixel bit set in a probe register
 and compares fallback rows with explicit row state. The altered register is
 a boundary probe and does not represent the captured frame's scroll.
 
+The scanline compositor reads the back-screen color from the BKTA VRAM
+address, including the per-line mode selected by BKTAU. Frame 7486's back
+table is black. A probe copies a color from its authentic VRAM into one table
+entry to exercise the per-line lookup. The capture-only path rejects indexed
+VDP1 sprites until their priority and color calculation are decoded.
+
 ## Full-height authentic capture
 
 The current real-data regression uses an authentic Japanese retail cold boot

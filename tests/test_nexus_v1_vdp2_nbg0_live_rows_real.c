@@ -115,6 +115,87 @@ int main(void)
         if (!nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(fb, &input, &receipt))
             goto done;
     }
+    /* Probe the per-line back screen with a color from the captured VRAM.
+     * The retail frame's back table is black, so preserve the original bytes. */
+    {
+        uint8_t *probe_vram = (uint8_t *)malloc(vram.size);
+        size_t color_offset, pixel;
+        uint16_t color;
+        if (!probe_vram) goto done;
+        for (color_offset = 0U; color_offset + 1U < vram.size; color_offset += 2U)
+            if ((vram.data[color_offset] & 0x7fU) || vram.data[color_offset + 1U]) break;
+        for (pixel = 320U; pixel < 320U * 224U; ++pixel) {
+            size_t y = pixel / 320U, x = pixel % 320U;
+            size_t sx = ((0x1f79U + x * 0xcdU) >> 8U) & 511U;
+            size_t sy = ((0x0bcdU + y * 0xcdU) >> 8U) & 255U;
+            size_t sprite = (y * 512U + x) * 2U;
+            const uint8_t *display = input.vdp1_display_framebuffer;
+            if (!(display[sprite] & 0x80U) && vram.data[sy * 512U + sx] == 0U)
+                break;
+        }
+        if (color_offset + 1U >= vram.size || pixel == 320U * 224U) {
+            free(probe_vram);
+            goto done;
+        }
+        color = (uint16_t)(((uint16_t)vram.data[color_offset] << 8U) |
+                           vram.data[color_offset + 1U]);
+        memcpy(probe_vram, vram.data, vram.size);
+        {
+            size_t back = 0x7f000U + (pixel / 320U) * 2U;
+            probe_vram[back] = vram.data[color_offset];
+            probe_vram[back + 1U] = vram.data[color_offset + 1U];
+        }
+        input.vdp2_vram = probe_vram;
+        if (!nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(fb, &input, &receipt) ||
+            fb->rgba_buffer[pixel] != (UINT32_C(0xff000000) |
+                (((uint32_t)color & 0x1fU) << 19U) |
+                (((uint32_t)color & 0x03e0U) << 6U) |
+                (((uint32_t)color & 0x7c00U) >> 7U))) {
+            free(probe_vram);
+            fprintf(stderr, "FAIL: per-line NBG0 back-screen color\n");
+            goto done;
+        }
+        {
+            uint8_t probe_registers[512U];
+            memcpy(probe_registers, regs.data, sizeof(probe_registers));
+            probe_registers[0xac] &= 0x7fU;
+            probe_vram[0x7f000U] = vram.data[color_offset];
+            probe_vram[0x7f001U] = vram.data[color_offset + 1U];
+            input.vdp2_registers = probe_registers;
+            if (!nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(fb, &input, &receipt) ||
+                fb->rgba_buffer[pixel] != (UINT32_C(0xff000000) |
+                    (((uint32_t)color & 0x1fU) << 19U) |
+                    (((uint32_t)color & 0x03e0U) << 6U) |
+                    (((uint32_t)color & 0x7c00U) >> 7U))) {
+                free(probe_vram);
+                fprintf(stderr, "FAIL: single-color NBG0 back screen\n");
+                goto done;
+            }
+        }
+        free(probe_vram);
+        input.vdp2_registers = regs.data;
+        input.vdp2_vram = vram.data;
+        if (!nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(fb, &input, &receipt))
+            goto done;
+    }
+    {
+        uint8_t *probe_display = (uint8_t *)malloc(input.vdp1_display_framebuffer_size);
+        if (!probe_display) goto done;
+        memcpy(probe_display, input.vdp1_display_framebuffer,
+               input.vdp1_display_framebuffer_size);
+        probe_display[0] = 0U; probe_display[1] = 1U;
+        input.vdp1_display_framebuffer = probe_display;
+        if (nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(fb, &input, &receipt) ||
+            receipt.valid) {
+            free(probe_display);
+            fprintf(stderr, "FAIL: unhandled indexed sprite was accepted\n");
+            goto done;
+        }
+        free(probe_display);
+        input.vdp1_display_framebuffer = fbs.data + 512U * 256U * 2U;
+        if (!nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(fb, &input, &receipt))
+            goto done;
+    }
     if (!replay_path || !(out = fopen(replay_path, "wb"))) { fprintf(stderr, "FAIL: replay output path\n"); goto done; }
     for (p = 0; p < 320U*224U; ++p) {
         uint32_t c = fb->rgba_buffer[p]; uint8_t rgb[3] = {(uint8_t)(c>>16U), (uint8_t)(c>>8U), (uint8_t)c};
