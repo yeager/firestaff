@@ -558,6 +558,22 @@ int main(void)
         return 1;
     }
     profile = (const CSB_V1_BootProfile*)view.csbBootProfile;
+    if (!japanese) {
+        for (int label = 0; label < 3; ++label) {
+            int x = 0, y = 0;
+            if (!csb_v1_media720_f0355_label_origin(
+                    profile->fmtowns_layout696_bytes,
+                    profile->fmtowns_layout696_size, 0, label, &x, &y) ||
+                x < 0 || x + (label == 1 ? 42 : label == 0 ? 36 : 24) > 224 ||
+                y < 0 || y + 6 > 136) {
+                fprintf(stderr, "FAIL: F31E C%d F0355 label origin\n",
+                        547 + label);
+                return 1;
+            }
+            printf("PASS: original F31E C%d label origin (%d,%d)\n",
+                   547 + label, x, y);
+        }
+    }
     for (int value = 0; value < 3; ++value) {
         int x = 0, y = 0;
         if (!csb_v1_media720_f0290_value_origin(

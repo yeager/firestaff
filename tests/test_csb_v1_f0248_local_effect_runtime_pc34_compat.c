@@ -90,6 +90,8 @@ static int test_runtime(void)
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
+    /* Keep this ordering test in the neutral F0304 window. */
+    profile.csbwin_last_monster_attack_time = (uint32_t)-50;
     profile.party_state_valid = 1;
     profile.party_state.ChampionCount = 2;
     profile.party_state.Champions[0].CurrentHealth = 80;

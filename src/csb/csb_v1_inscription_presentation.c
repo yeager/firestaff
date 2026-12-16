@@ -354,6 +354,21 @@ int csb_v1_media720_f0290_value_origin(
     return 1;
 }
 
+int csb_v1_media720_f0355_label_origin(
+    const uint8_t *layout, size_t size, int be, int label_index,
+    int *out_x, int *out_y)
+{
+    static const int lengths[3] = { 6, 7, 4 }; /* HEALTH, STAMINA, MANA */
+    int x, y;
+    if (!out_x || !out_y || label_index < 0 || label_index > 2 ||
+        !media720_f0635_bitmap_anchor(layout, size, be, 547 + label_index,
+                                     lengths[label_index] * 6 - 1, 5,
+                                     &x, &y)) return 0;
+    *out_x = x;
+    *out_y = y - 1; /* F0644's six-row glyph starts at bottom minus five. */
+    return 1;
+}
+
 int csb_v1_inscription_media720_f0635_wall_ornament_anchor(
     const uint8_t *layout, size_t size, int be,
     int coordinate_set, int view_wall_index,

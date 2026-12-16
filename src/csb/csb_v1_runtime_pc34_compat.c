@@ -21258,10 +21258,7 @@ static void csb_v1_runtime_add_party_steal_skill_experience(
      * leader-only).  CHAMPION.C F0304 lines 865-893 then credits the hidden
      * C08 skill, grows its TemporaryExperience by F0026-bounded share/8
      * (cap 32000), and credits the same share to base skill
-     * C01 = (C08-C04)>>2 because Steal is a Ninja hidden skill.  This
-     * runtime slice owns no creature-attack clock (G0361/G0313) or map
-     * difficulty, so the quiescent-timeline F0304 path (no >>1/<<1 combat
-     * scaling, difficulty factor 0) is the faithful model here. */
+     * C01 = (C08-C04)>>2 because Steal is a Ninja hidden skill. */
     enum {
         CSB_V1_SKILL_STEAL_C08 = 8,
         CSB_V1_STEAL_XP_TOTAL_C10 = 300,
@@ -21293,6 +21290,24 @@ static void csb_v1_runtime_add_party_steal_skill_experience(
         share = (uint32_t)CSB_V1_STEAL_XP_TOTAL_C10;
     }
     if (share == 0) return;
+    {
+        const CSB_V1_DungeonData *dungeon =
+            (const CSB_V1_DungeonData *)profile->dungeon_handle;
+        int difficulty = 0;
+        /* F0304 compares G0361 with G0313-150 and G0313-25.
+         * Use a modular elapsed interval to retain the 32-bit clock
+         * across rollover and the initial -200 attack timestamp. */
+        int32_t elapsed = (int32_t)(profile->game_time -
+                                    profile->csbwin_last_monster_attack_time);
+        if (elapsed > 150) share >>= 1;
+        if (dungeon && profile->current_level >= 0 &&
+            profile->current_level < dungeon->level_count)
+            difficulty = dungeon->map_difficulty[profile->current_level];
+        if (difficulty > 0 && difficulty <= 15)
+            share *= (uint32_t)difficulty;
+        if (share == 0) return;
+        if (elapsed < 25) share <<= 1;
+    }
     for (champion_index = first_index;
          champion_index < last_index;
          ++champion_index) {
@@ -24516,6 +24531,8 @@ void csb_v1_runtime_init(CSB_V1_RuntimeProfile *profile, const char *data_dir)
 
     profile->game_ticks    = 0;
     profile->game_time     = 0;
+    /* ReDMCSB PROJEXPL.C initializes G0361 to -200. */
+    profile->csbwin_last_monster_attack_time = (uint32_t)-200;
     profile->total_play_ms = 0;
     profile->tick_count    = 0;
     profile->csbwin_party_sleeping = 0;

@@ -41,7 +41,8 @@ static void queue_projectile_move(CSB_V1_RuntimeProfile *profile,
           "C49 move enters the live CSB timeline");
 }
 
-int main(void)
+static void run_case(uint32_t elapsed, int difficulty, unsigned int share,
+                     unsigned int temporary)
 {
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
@@ -53,6 +54,7 @@ int main(void)
     memset(&dungeon, 0, sizeof(dungeon));
     memset(raw, 0, sizeof(raw));
     dungeon.level_count = 1;
+    dungeon.map_difficulty[0] = difficulty;
     dungeon.level_widths[0] = 3;
     dungeon.level_heights[0] = 3;
     dungeon.square_bytes = 1;
@@ -84,6 +86,9 @@ int main(void)
 
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
+    /* C10 fires at tick 1. Subtraction deliberately crosses the
+     * 32-bit boundary for older attacks. */
+    profile.csbwin_last_monster_attack_time = 1u - elapsed;
     profile.dungeon_handle = &dungeon;
     profile.champion_count = 2;
     profile.party_state_valid = 1;
@@ -120,18 +125,29 @@ int main(void)
           "first C49 boundary advances the projectile");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "second C49 boundary materializes the object on C10");
-    CHECK(profile.party_state.Champions[0].SkillExperience[8] == 190u &&
-              profile.party_state.Champions[1].SkillExperience[8] == 200u,
+    CHECK(profile.party_state.Champions[0].SkillExperience[8] == 40u + share &&
+              profile.party_state.Champions[1].SkillExperience[8] == 50u + share,
           "C10 divides 300 Steal XP by both party champions");
-    CHECK(profile.party_state.Champions[0].SkillExperience[1] == 230u &&
-              profile.party_state.Champions[1].SkillExperience[1] == 240u,
+    CHECK(profile.party_state.Champions[0].SkillExperience[1] == 80u + share &&
+              profile.party_state.Champions[1].SkillExperience[1] == 90u + share,
           "C10 credits the ReDMCSB hidden-skill base Ninja XP");
-    CHECK(profile.party_state.Champions[0].SkillTemporaryExperience[8] == 18 &&
-              profile.party_state.Champions[1].SkillTemporaryExperience[8] == 18,
+    CHECK(profile.party_state.Champions[0].SkillTemporaryExperience[8] == (int)temporary &&
+              profile.party_state.Champions[1].SkillTemporaryExperience[8] == (int)temporary,
           "C10 applies F0304 temporary experience to Steal");
     CHECK(profile.timeline_queue.eventCount == 0,
           "C10 LocalEffect does not queue an F0268 remote event");
 
+}
+
+int main(void)
+{
+    /* Strict F0304 thresholds at 150 and 25, plus map difficulty. */
+    run_case(151u, 0, 75u, 9u);
+    run_case(150u, 0, 150u, 18u);
+    run_case(25u, 0, 150u, 18u);
+    run_case(24u, 0, 300u, 37u);
+    run_case(151u, 3, 225u, 28u);
+    run_case(24u, 3, 900u, 100u);
     printf("PASSED: %d\nFAILED: %d\n", passed, failed);
     return failed ? 1 : 0;
 }

@@ -10015,6 +10015,24 @@ static void m11_draw_csb_fmtowns_inventory_values(
                 champ->mana.current, champ->mana.maximum,
                 values[i], sizeof(values[i]))) return;
     }
+    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
+        static const char *const labels[3] = { "HEALTH", "STAMINA", "MANA" };
+        int label_x[3], label_y[3];
+        /* PANEL.C F0355 uses C547..C549 only in F31E. F31J's
+         * native C017 supplies its labels without these text calls. */
+        for (int i = 0; i < 3; ++i)
+            if (!csb_v1_media720_f0355_label_origin(
+                    profile->fmtowns_layout696_bytes,
+                    profile->fmtowns_layout696_size, 0, i,
+                    &label_x[i], &label_y[i])) return;
+        for (int i = 0; i < 3; ++i)
+            for (int c = 0; labels[i][c]; ++c)
+                (void)M11_Font_DrawChar(&state->originalFont, framebuffer,
+                    framebufferWidth, framebufferHeight,
+                    viewport_x + label_x[i] + c * 6,
+                    viewport_y + label_y[i], (unsigned char)labels[i][c],
+                    13u, 12, 1);
+    }
     for (int i = 0; i < 3; ++i)
         for (int c = 0; values[i][c]; ++c)
             (void)M11_Font_DrawChar(&state->originalFont, framebuffer,

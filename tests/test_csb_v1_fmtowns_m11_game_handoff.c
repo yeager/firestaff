@@ -91,6 +91,29 @@ static void check_f31_inventory_values(M11_GameViewState *view)
     csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
     memset(pixels, 0x5a, sizeof(pixels));
     M11_GameView_Draw(view, pixels, 320, 200);
+    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN) {
+        static const char *const labels[] = { "HEALTH", "STAMINA", "MANA" };
+        int label_matches = 0, label_pixels = 0;
+        for (int i = 0; i < 3; ++i) {
+            int x, y;
+            if (!csb_v1_media720_f0355_label_origin(
+                    profile->fmtowns_layout696_bytes,
+                    profile->fmtowns_layout696_size, 0, i, &x, &y)) continue;
+            for (int c = 0; labels[i][c]; ++c)
+                for (int row = 0; row < 6; ++row)
+                    for (int col = 0; col < 6; ++col) {
+                        int bit = (unsigned char)labels[i][c] * 8 + 3 + col;
+                        int on = (font[row * 128 + bit / 8] >> (7 - bit % 8)) & 1;
+                        int px = vx + x + c * 6 + col, py = vy + y + row;
+                        if (px < 0 || px >= 320 || py < 0 || py >= 200) continue;
+                        ++label_pixels;
+                        if (pixels[py * 320 + px] == (on ? 13 : 12))
+                            ++label_matches;
+                    }
+        }
+        CHECK(label_pixels == 17 * 6 * 6 && label_matches == label_pixels,
+              "F31E F0355 labels match every original C695 glyph pixel");
+    }
     for (int i = 0; i < 3; ++i) {
         const struct ChampionState_Compat *champ =
             &mirror.party.party.champions[owner];

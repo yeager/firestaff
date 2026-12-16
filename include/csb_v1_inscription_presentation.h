@@ -66,6 +66,11 @@ int csb_v1_media720_f0290_value_origin(
     const uint8_t *layout, size_t size, int big_endian, int value_index,
     int *out_x, int *out_y);
 
+/* F31E F0355 labels C547..C549. F31J has no corresponding text calls. */
+int csb_v1_media720_f0355_label_origin(
+    const uint8_t *layout, size_t size, int big_endian, int label_index,
+    int *out_x, int *out_y);
+
 int csb_v1_inscription_presentation_plan(
     CSB_V1_VariantId variant,
     CSB_V1_InscriptionPresentationPlan *out);
