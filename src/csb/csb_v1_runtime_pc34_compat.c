@@ -16433,7 +16433,10 @@ int csb_v1_runtime_consume_water_potion_from_leader_hand_pc34(
     int new_weight;
     int water;
 
-    if (!profile || !profile->party_state_valid ||
+    /* PANEL.C F0349:1821-1823 refuses held-object consumption while
+     * any candidate champion is selected at a mirror. */
+    if (!profile || profile->candidate_champion_ordinal ||
+        !profile->party_state_valid ||
         champion_index < 0 ||
         champion_index >= profile->party_state.ChampionCount ||
         champion_index >= CSB_V1_MAX_CHAMPIONS ||
@@ -16497,7 +16500,10 @@ int csb_v1_runtime_drink_waterskin_from_leader_hand_pc34(
     int charge_count;
     int water;
 
-    if (!profile || !profile->party_state_valid ||
+    /* PANEL.C F0349:1821-1823 refuses held-object consumption while
+     * any candidate champion is selected at a mirror. */
+    if (!profile || profile->candidate_champion_ordinal ||
+        !profile->party_state_valid ||
         champion_index < 0 ||
         champion_index >= profile->party_state.ChampionCount ||
         champion_index >= CSB_V1_MAX_CHAMPIONS ||
@@ -16582,7 +16588,10 @@ int csb_v1_runtime_consume_potion_from_leader_hand_pc34(
     int thing_type, record_size, type, power, counter, adjusted;
     int old_weight, new_weight = 1, event_index, i;
 
-    if (!profile || !profile->party_state_valid ||
+    /* PANEL.C F0349:1821-1823 refuses held-object consumption while
+     * any candidate champion is selected at a mirror. */
+    if (!profile || profile->candidate_champion_ordinal ||
+        !profile->party_state_valid ||
         champion_index < 0 || champion_index >= profile->party_state.ChampionCount ||
         champion_index >= CSB_V1_MAX_CHAMPIONS ||
         profile->leader_index < 0 ||
@@ -16733,7 +16742,10 @@ int csb_v1_runtime_consume_food_from_leader_hand_pc34(
     int object_weight;
     int food;
 
-    if (!profile || !profile->party_state_valid ||
+    /* PANEL.C F0349:1821-1823 refuses held-object consumption while
+     * any candidate champion is selected at a mirror. */
+    if (!profile || profile->candidate_champion_ordinal ||
+        !profile->party_state_valid ||
         champion_index < 0 ||
         champion_index >= profile->party_state.ChampionCount ||
         champion_index >= CSB_V1_MAX_CHAMPIONS ||

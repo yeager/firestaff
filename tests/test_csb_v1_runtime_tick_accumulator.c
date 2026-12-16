@@ -4712,6 +4712,70 @@ static void test_c38_red_dragon_launches_source_projectile(void)
     }
 }
 
+static void test_csb_f0349_candidate_hand_guard(void)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    uint8_t raw[160];
+    int family;
+
+    for (family = 0; family < 4; ++family) {
+        CSB_V1_Champion *champion;
+        uint16_t thing;
+        uint16_t word;
+        int rejected, accepted;
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        if (family < 2) {
+            dungeon.thing_data_bases[THING_TYPE_POTION] = 82;
+            dungeon.thing_type_counts[THING_TYPE_POTION] = 1;
+            thing = THING_TYPE_POTION << 10;
+            word = (uint16_t)(((family == 0 ? 15u : 6u) << 8) | 80u);
+        } else {
+            dungeon.thing_data_bases[THING_TYPE_JUNK] = 82;
+            dungeon.thing_type_counts[THING_TYPE_JUNK] = 1;
+            thing = THING_TYPE_JUNK << 10;
+            word = (uint16_t)(family == 2 ? (1u | (1u << 14)) : 29u);
+        }
+        test_put_le16(raw, 82, THING_ENDOFLIST);
+        test_put_le16(raw, 84, word);
+        csb_v1_runtime_init(&profile, NULL);
+        profile.dungeon_handle = &dungeon;
+        profile.variant_id = CSB_V1_VARIANT_ST_F20E;
+        profile.party_state_valid = 1;
+        profile.party_state.ChampionCount = 1;
+        profile.party_state.LeaderHandThing = thing;
+        profile.leader_index = 0;
+        champion = &profile.party_state.Champions[0];
+        champion->CurrentHealth = champion->MaximumHealth = 100;
+        champion->Load = 100;
+        champion->Water = champion->Food = 0;
+        profile.candidate_champion_ordinal = 1;
+        if (family == 0)
+            rejected = csb_v1_runtime_consume_water_potion_from_leader_hand_pc34(&profile, 0);
+        else if (family == 1)
+            rejected = csb_v1_runtime_consume_potion_from_leader_hand_pc34(&profile, 0);
+        else if (family == 2)
+            rejected = csb_v1_runtime_drink_waterskin_from_leader_hand_pc34(&profile, 0);
+        else
+            rejected = csb_v1_runtime_consume_food_from_leader_hand_pc34(&profile, 0);
+        CHECK(!rejected && profile.party_state.LeaderHandThing == thing &&
+                  champion->Load == 100 && champion->Water == 0 && champion->Food == 0 &&
+                  (uint16_t)(raw[84] | ((uint16_t)raw[85] << 8)) == word,
+              "F0349 candidate refuses held consumables without mutation");
+
+        profile.candidate_champion_ordinal = 0;
+        if (family == 0)
+            accepted = csb_v1_runtime_consume_water_potion_from_leader_hand_pc34(&profile, 0);
+        else if (family == 1)
+            accepted = csb_v1_runtime_consume_potion_from_leader_hand_pc34(&profile, 0);
+        else if (family == 2)
+            accepted = csb_v1_runtime_drink_waterskin_from_leader_hand_pc34(&profile, 0);
+        else
+            accepted = csb_v1_runtime_consume_food_from_leader_hand_pc34(&profile, 0);
+        CHECK(accepted, "F0349 permits the same held consumable after leaving the mirror");
+    }
+}
+
 static void test_csb_f0216_champion_junk(void)
 {
     CSB_V1_DungeonData dungeon;
@@ -12052,6 +12116,7 @@ int main(void)
     test_csb_f0213_fire_resistance_uses_resistances_nibble();
     test_csb_f0213_giggler_death_has_no_fixed_drop_sound();
     test_csb_f0213_c19_nonmaterial_live_damage();
+    test_csb_f0349_candidate_hand_guard();
     test_csb_f0216_champion_junk();
     test_csb_f0328_c10_party_impact();
     test_csb_f0406_shoot_facing();
