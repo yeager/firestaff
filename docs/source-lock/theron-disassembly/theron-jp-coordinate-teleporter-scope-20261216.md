@@ -1,18 +1,24 @@
 # Theron JP coordinate teleporter scope and facing
 
-The authenticated JP Track 02 movement routine at logical $C27A copies
-the packed destination into the party coordinate workspace. At $C281–$C283
-the party path stores $02 in the actor mask at $B3. The shared test at
-$C2DB–$C2F3 calls $5391, compares its result, and intersects the decoded
-scope with the actor mask. A scope without the party bit therefore does not
-move the party. The adjacent monster and object paths use different masks.
+For this JP Track 02 overlay, the logical address equals the raw BIN offset
+minus $96820. The mapping is checked by the absolute JMP $C332 and JMP $C3E3
+targets, which land on the corresponding pit and stair dispatch comparisons.
 
-At $C344 the routine calls $53A9, saves the processor flags, calls $53B0,
-and restores the flags. The conditional path adds the current facing at
-$3F before masking to two bits and calling $45DD. This supports relative
-rotation on the party route. The packed field layout and absolute/relative
-interpretation also match the reference CSB implementation. The scope test
-and movement instructions above are from Theron's own JP data.
+The party path stores $02 in the actor mask at $C203–$C205
+(raw $A2A23, bytes A9 02 85 B3). The shared tile test begins at
+$C23B (raw $A2A5B), and the open bit is tested at $C24C. The scope
+decoder call at $C25D and mask intersection at $C26D–$C277
+(raw $A2A7D and $A2A8D) determine whether the actor is included.
+The adjacent monster and object paths use different masks.
+
+The packed destination decode begins at $C27A (raw $A2A9A). The
+coordinate TII at $C2AF copies the packed x/y pair. At $C2C6–$C2D5
+(raw $A2AE6) the routine calls $53A9, saves the processor flags, calls
+$53B0, and restores the flags. The conditional path adds the current
+facing at $3F before masking to two bits and calling $45DD. This supports
+relative rotation on the party route. The packed field layout also matches
+the reference CSB implementation. The scope test and movement instructions
+above are from Theron's own JP data.
 
 The native regression uses the authentic Ak-Tu-Ba coordinate pad for four
 incoming facings and changes only the decoded scope for the excluded-party

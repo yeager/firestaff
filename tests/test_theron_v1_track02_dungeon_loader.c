@@ -6247,10 +6247,10 @@ static void test_authentic_coordinate_teleporter_without_endpoint(
     }
 }
 
-/* Follow only authentic Track 02 coordinate records. The Theron source lock
- * records the C240-C2D8 destination-tile re-test and wall rejection at
- * docs/source-lock/theron-disassembly/theron-runtime-spawn-capture.md:466-477.
- * This helper leaves special-square arrivals outside the movement claim. */
+/* Follow authentic Track 02 coordinate records using the host chain policy.
+ * The JP source lock establishes the packed decode, while the complete
+ * return path remains under investigation. Special-square arrivals are
+ * outside the movement claim. */
 static int authentic_teleporter_test_terminal(
     const Theron_V1_World *world,
     int dungeon_id,
@@ -6574,14 +6574,13 @@ static void test_authentic_coordinate_teleporter_movement_corpus(
                     ++direct_wall_routes_blocked;
             }
 
-            /* THQUEST.ASM $C240-$C2D8 re-enters the destination-tile test for
-             * open pads, while the host resolver fails closed without a
-             * supported terminal. Exercise authentic wall terminals and
+            /* The host resolver follows open destination pads and fails
+             * closed without a supported terminal. Exercise authentic wall terminals and
              * unresolved chains through the command path below. Special-square
              * arrivals above check host preview/mutator consistency only;
              * defer their game policy until its consumer is source-bound.
-             * See theron_v1_teleporter_resolve() and
-             * docs/source-lock/theron-disassembly/theron-runtime-spawn-capture.md:466-477.
+             * See theron_v1_teleporter_resolve() and the coordinate-teleporter
+             * source lock.
              */
             if (terminal_status == 0 && chain_hops > 0u)
                 ++unresolved_chained_routes_with_approach;

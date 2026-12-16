@@ -482,11 +482,10 @@ static int queue_party_pose_change_events(
     return 1;
 }
 
-/* Keep the read-only preview aligned with the Track 02 coordinate-link
- * resolver without modifying party or transition state. THQUEST.ASM
- * $C240-$C2D8 re-tests destination tiles, follows open destination pads and
- * rejects wall arrivals; see
- * docs/source-lock/theron-disassembly/theron-runtime-spawn-capture.md:466-477.
+/* Keep the read-only preview aligned with the host coordinate resolver.
+ * The JP tile test and packed destination decode are at $C23B-$C2D5.
+ * See docs/source-lock/theron-disassembly/theron-jp-coordinate-teleporter-scope-20261216.md.
+ * Chained arrivals remain a host policy pending a complete return-path trace.
  */
 /* Track 02 movement tests the decoded scope against the moving actor mask.
  * The party mask is 2. The absolute bit is retained in source flag bit 8. */
@@ -654,10 +653,9 @@ Theron_MoveResult theron_v1_get_move_result(const Theron_V1_World *world, int di
                 break;
             }
         }
-        /* The bound THQUEST.ASM T600 $C240-$C2D8 route follows packed
-         * coordinate links and re-tests the destination tile; see
-         * docs/source-lock/theron-disassembly/
-         * theron-runtime-spawn-capture.md:466-477. Authenticated Track 02
+        /* The JP $C23B-$C2D5 route tests the tile and decodes the packed
+         * coordinate link. See the coordinate-teleporter source lock.
+         * Authenticated Track 02
          * map bytes cannot fall back to a host object-ID route when the
          * matching coordinate-link record is missing. Keep this preview
          * aligned with the mutating resolver; unauthenticated fixtures retain
@@ -1090,11 +1088,10 @@ bool theron_v1_pit_check_and_trigger(Theron_V1_World *world,
 /* ══════════════════════════════════════════════════════════════════════
  * Track 02 coordinate-teleporter chain
  *
- * Theron source lock: THQUEST.ASM $C240-$C2D8 re-tests the destination tile;
- * an open destination teleporter continues the loop and a closed one settles.
- * See docs/source-lock/theron-disassembly/theron-runtime-spawn-capture.md
- * lines 466-477. The host iteration limit below is a fail-closed guard, not a
- * claim about an original iteration cap.
+ * The JP $C23B-$C2D5 route tests the tile and decodes the coordinate link.
+ * Chained arrivals are a host policy pending a complete return-path trace.
+ * See the coordinate-teleporter source lock. The iteration limit is a host
+ * fail-closed guard, not a claim about an original iteration cap.
  * ══════════════════════════════════════════════════════════════════════ */
 
 int theron_v1_teleporter_resolve(Theron_V1_World *world, int x, int y) {
@@ -1108,10 +1105,9 @@ int theron_v1_teleporter_resolve(Theron_V1_World *world, int x, int y) {
         Theron_V1_Object *o = theron_v1_control_object_at(
             world, current_level, cx, cy, THERON_OBJTYPE_TELEPORTER);
         if (!o) break;
-        /* THQUEST.ASM T600's bound $C240-$C2D8 coordinate path consumes the
-         * packed destination directly; see
-         * docs/source-lock/theron-disassembly/
-         * theron-runtime-spawn-capture.md:466-477. Never reinterpret an
+        /* The JP $C27A-$C2D5 coordinate path consumes the packed
+         * destination directly. See the coordinate-teleporter source lock.
+         * Never reinterpret an
          * authenticated Track 02 coordinate word as a legacy object ID. */
         if (theron_v1_source_level_requires_item_provenance_at(
                 world, world->current_dungeon, current_level) &&
@@ -1142,10 +1138,9 @@ int theron_v1_teleporter_resolve(Theron_V1_World *world, int x, int y) {
             target_x = link_id & 0x1F;
             target_y = (link_id >> 5) & 0x1F;
             target_level = (link_id >> 10) & 0x3F;
-            /* Original $C27A-$C2D8 decodes the packed destination directly,
-             * copies x/y through TII $20B4,$2040,$0002, then re-enters the
-             * tile test at $C240.  The destination does not need an object
-             * endpoint unless its map byte is itself a teleporter. */
+            /* JP $C27A-$C2D5 decodes the destination and copies x/y
+             * through TII $20B4,$2040,$0002 at $C2AF. The host then
+             * checks the destination tile for a further coordinate link. */
             int dungeon_slot = world->current_dungeon - 1;
             Theron_V1_Level *destination = NULL;
             Theron_V1_Object *target_teleporter = NULL;
@@ -1181,9 +1176,8 @@ int theron_v1_teleporter_resolve(Theron_V1_World *world, int x, int y) {
                     iteration++;
                     continue;
                 }
-                /* $C24C AND #$08 falls through to the ordinary movement
-                 * completion branch when the destination pad is closed.
-                 * Ten real US and ten JP links exercise this terminal case. */
+                /* The JP $C24C open-bit test distinguishes closed pads.
+                 * The host treats a closed arrival pad as a terminal. */
             }
 
             world->transition_spawn_x = target_x;
@@ -1194,11 +1188,9 @@ int theron_v1_teleporter_resolve(Theron_V1_World *world, int x, int y) {
             world->party.leader_x = target_x;
             world->party.leader_y = target_y;
             world->party.leader_dir = (int8_t)party_facing;
-            /* THQUEST.ASM:T600's coordinate path is recorded at
-             * docs/source-lock/theron-disassembly/theron-runtime-spawn-capture.md:466-476.
-             * The ADPCM trace proves transport, not event/sample ownership
-             * (same file:463-464); do not map this transition to a generic
-             * host sample. */
+            /* The JP coordinate decode is recorded in the coordinate-
+             * teleporter source lock. Event/sample ownership remains open;
+             * do not map this transition to a generic host sample. */
             return 0;
         }
         Theron_V1_Object *target = NULL;
@@ -1526,5 +1518,5 @@ const char *theron_v1_mechanics_source_evidence(void) {
     return "THQUEST.ASM T520/T560/T600/T700/T800/T900  "
            "+ tqr_v1_phase2_data_formats_H2339.md  "
            "+ Theron Track 02 movement source lock "
-           "(C240-C2D8; theron-runtime-spawn-capture.md:466-477)";
+           "(JP C23B-C2D5; theron-jp-coordinate-teleporter-scope-20261216.md)";
 }

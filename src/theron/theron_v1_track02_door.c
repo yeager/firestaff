@@ -35,8 +35,8 @@ int theron_v1_track02_teleporter_decode(const uint8_t *raw6, Theron_Teleporter *
      *   bits 11:10: rotation
      *   bit 12:     absolute (vs relative)
      *   bits 14:13: scope (0=objects, 1=monsters, 2=party+objects, 3=all)
-     *   The original party route sets actor mask $02 at $C281-$C283
-     *   and intersects it with the decoded scope at $C2EB-$C2F3.
+     *   The original party route sets actor mask $02 at $C203-$C205
+     *   and intersects it with the decoded scope at $C26D-$C277.
      *   bit 15:     sound
      * Word 2 (16-bit LE):
      *   bits 7:0:   unused
