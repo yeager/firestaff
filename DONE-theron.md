@@ -12887,3 +12887,8 @@ authenticated world records to the ordinary object selector. The
 source RNG calls and writes from a caller-owned binary seed. The source
 asset bundle retains BAT records and the JP selector tables at boot.
 Live mutation, seed ownership and the complete rendering route remain open.
+
+The [stage post-processing helper](docs/THERON_V1_SCENE_STAGE_POST.md)
+models the text-derived timers, values and four byte planes. A private JP
+before/after trace passes byte-for-byte replay under sanitizers. The
+map-to-text selection remains unbound.
