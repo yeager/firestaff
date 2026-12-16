@@ -133,3 +133,40 @@ python3 scripts/analyze_nexus_ymir_matrix_compose.py /path/to/dumps \
 The analyzer checks the Python and optional native results against the
 recorded stores. Runtime instance ownership and viewport admission
 remain unresolved.
+
+## Scene node mesh ownership
+
+The SH-2 read at `0x06089b3a` exposes the scene node in R13.
+The node's word at offset 2 selects the rotation path and its long
+words at offsets 12, 16 and 20 supply translation. Offset 24 points
+to the runtime mesh header. The analyzer compares all vertex bytes and
+the first eight bytes of each 12-byte face against hash-verified
+Structure3 entries. The loader changes the final four face bytes, so
+those bytes are excluded from this geometry comparison.
+
+For Japanese retail frame 1605, 15 of 18 distinct observed node
+addresses match a unique retail entry, covering nine runtime mesh
+headers. For example, node `0x060677d4` points to the mesh matching
+`LEV01.DGN` entry 9. The node and mesh bytes come from the capture-end
+WRAM dump. This establishes a candidate mesh identity and does not
+establish the call-time transform or material ownership.
+
+```sh
+python3 scripts/analyze_nexus_ymir_scene_nodes.py /path/to/dumps \
+  /path/to/retail-source --frame 1605
+```
+
+The dump must include the complete read trace with register snapshots
+at `0x06089b3a` and the final high WRAM image.
+
+For the traversal-to-display link, capture read registers at
+`0x06089c64` and writes covering `0x060969d4` through
+`0x060971d3` in the same run. Add `--bind-calls` to the analyzer.
+It pairs the previous node stored at `0x06089cd8` with the next
+matrix call, and checks all 12 display-copy addresses at `0x0608d60e`.
+The traversal and display use opposite slots within each pair.
+
+In frame 1605, the node matching LEV01 entry 9 is associated with
+the display copy at `0x06097174`. This is a slot association for that
+capture. It does not by itself establish the projected vertices or
+admit the viewport.
