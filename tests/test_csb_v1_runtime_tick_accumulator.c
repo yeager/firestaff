@@ -2214,6 +2214,8 @@ static void make_c38_giggler_steal_fixture(CSB_V1_RuntimeProfile *profile,
     for (i = 0; i < CSB_V1_SLOT_COUNT; ++i) {
         profile->party_state.Champions[0].Slots[i] = 0xffffu;
     }
+    /* Two zero-subtype junk objects each weigh one F0140 load unit. */
+    profile->party_state.Champions[0].Load = 2;
     /* ReDMCSB DATA.C G0025 lines 244-251 targets C10_SLOT_NECK (10) and
      * C11_SLOT_POUCH_1 (11) from steal counters 0/4 and 1; CSBWin
      * Monster.cpp::StealFromCharacter keeps the same slot numbering
@@ -5484,6 +5486,11 @@ static void test_c38_giggler_steals_hand_slots_into_group_slot_chain(void)
     CHECK(test_csb_giggler_group_slot_chain_contains(raw, pouch_thing) &&
               test_csb_giggler_group_slot_chain_contains(raw, neck_thing),
           "C38 Giggler theft links both stolen slot objects into the group slot chain");
+    CHECK(profile.party_state.Champions[0].Load == 0,
+          "C38 Giggler theft subtracts both source object weights");
+    CHECK((profile.party_state.Champions[0].Attributes &
+               CSB_V1_CHAMPION_ATTRIBUTE_LOAD) != 0,
+          "C38 Giggler theft marks champion load for redraw");
     CHECK(found_time < 512u,
           "C38 Giggler theft search stays within the bounded regression window");
 }

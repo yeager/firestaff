@@ -122,6 +122,71 @@ int csb_v1_f31j_f0646_printable_substring(
     return 1;
 }
 
+int csb_v1_f31j_inscription_raster(
+    const uint8_t *text, size_t text_size, int plaque_width,
+    const int anchor_x[4], const int anchor_y[4],
+    CSB_V1_F31JGlyphProvider glyph_provider, void *context,
+    uint8_t *viewport, size_t stride, int width, int height)
+{
+    struct Glyph { int x, y, line; uint8_t bits[32]; } glyphs[128];
+    size_t index = 0u, count = 0u;
+    int line;
+    if (!text || !text_size || text_size > 256u || !anchor_x || !anchor_y ||
+        !glyph_provider || !viewport || width <= 0 || width > 32768 ||
+        height <= 0 || height > 32768 || stride < (size_t)width ||
+        stride > (size_t)-1 / (size_t)height ||
+        plaque_width <= 16 || plaque_width > 32768) return 0;
+    for (line = 0; line < 3 && index < text_size && text[index]; ++line) {
+        uint8_t row[256];
+        CSB_V1_F31JPrintableSubstringReceipt receipt;
+        size_t i = 0u;
+        int x;
+        if (anchor_x[line] < 0 || anchor_x[line] > width ||
+            anchor_y[line] < 0 || anchor_y[line] > height ||
+            !csb_v1_f31j_f0646_printable_substring(text, text_size, &index,
+                plaque_width, row, sizeof(row), &receipt)) return 0;
+        x = anchor_x[line] - ((receipt.pixel_width + 1) >> 1);
+        while (i < receipt.output_size) {
+            uint8_t lead = row[i++];
+            if (lead == 0x1bu) continue;
+            if (!f31j_sjis_lead(lead) || i >= receipt.output_size ||
+                !f31j_sjis_trail(row[i]) || count >= 128u) return 0;
+            glyphs[count].x = x;
+            glyphs[count].y = anchor_y[line] - 15;
+            glyphs[count].line = line;
+            if (!glyph_provider(context, lead, row[i++], glyphs[count].bits))
+                return 0;
+            ++count;
+            x += 16;
+        }
+        if (index < text_size && text[index] == '\n') ++index;
+    }
+    /* Reject truncated text before touching the destination. */
+    if (!count || index >= text_size || text[index] != 0u) return 0;
+    /* F0107 draws C15 at (left+1, bottom+1), then C02 at (left,
+     * bottom). F0644 uses transparent C13 for unset EGB pixels. */
+    for (line = 0; line < 3; ++line) {
+        int pass;
+        for (pass = 0; pass < 2; ++pass) {
+            size_t g;
+            int shift = pass == 0 ? 1 : 0;
+            for (g = 0u; g < count; ++g) {
+                int row, col;
+                if (glyphs[g].line != line) continue;
+                for (row = 0; row < 16; ++row) for (col = 0; col < 16; ++col) {
+                    int x = glyphs[g].x + col + shift;
+                    int y = glyphs[g].y + row + shift;
+                    if (x >= 0 && x < width && y >= 0 && y < height &&
+                        (glyphs[g].bits[row * 2 + col / 8] & (0x80u >> (col & 7))))
+                        viewport[(size_t)y * stride + (size_t)x] =
+                            (uint8_t)(pass == 0 ? 15 : 2);
+                }
+            }
+        }
+    }
+    return 1;
+}
+
 static uint16_t layout_u16(const uint8_t *p, int be)
 { return be ? (uint16_t)((p[0] << 8) | p[1]) : (uint16_t)(p[0] | (p[1] << 8)); }
 

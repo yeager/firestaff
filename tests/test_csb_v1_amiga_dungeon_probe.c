@@ -10,6 +10,7 @@
 
 #include "asset_find_by_hash.h"
 #include "csb_v1_dungeon_loader_pc34_compat.h"
+#include "memory_dungeon_dat_pc34_compat.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -66,6 +67,31 @@ static void test_ftl_decompress_and_load(const char *path,
     /* v3.3 French (Meynaf hack) has only 2 levels; original has 12.
      * Accept any valid count > 0. */
     assert(dungeon.level_count > 0 && dungeon.level_count <= 12);
+
+    /* The hash-locked Atari and Amiga dungeon payload is identical. Verify
+     * the serialized C02 layout, independently of host C bitfield order. */
+    {
+        int type, size;
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(
+            &dungeon, (uint16_t)((2u << 10) | 24u), &type, NULL, &size);
+        struct DungeonTextString_Compat text = {0};
+        struct DungeonThings_Compat things = {0};
+        char decoded[256];
+        unsigned word;
+        assert(record && type == THING_TYPE_TEXTSTRING && size == 4);
+        word = (unsigned)record[2] | ((unsigned)record[3] << 8);
+        assert((word & 1u) != 0u && (word >> 3) < (unsigned)dungeon.text_word_count);
+        text.visible = 1;
+        text.textDataWordOffset = (unsigned short)(word >> 3);
+        things.textData = (unsigned short *)(void *)(dungeon.raw_data + dungeon.text_data_base);
+        things.textDataWordCount = dungeon.text_word_count;
+        things.textStrings = &text;
+        things.textStringCount = 1;
+        assert(F0508_DUNGEON_DecodeTextStringThing_Compat(
+            &things, 0, DUNGEON_TEXT_TYPE_MESSAGE, decoded, sizeof(decoded)) > 1);
+        assert(decoded[0] == '\n' && decoded[1] >= 'A' && decoded[1] <= 'Z');
+        puts("  PASS: original C02 visible bit and text offset");
+    }
 
     int map_index = -1, x = -1, y = -1, direction = -1;
     int pose_ok = csb_v1_dungeon_initial_party_pose_pc34(

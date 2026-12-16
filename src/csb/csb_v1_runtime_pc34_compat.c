@@ -4678,6 +4678,23 @@ static uint16_t csb_v1_runtime_read_u16(const uint8_t *p)
     return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
 }
 
+/* Original CSB Dungeon.DAT uses the same normalized TEXTSTRING word
+ * across Atari ST and Amiga. DEFS.H reverses C bitfield declarations
+ * for compiler layout; it does not change the serialized word. */
+enum { CSB_V1_TEXT_VISIBLE = 0x0001u };
+
+static int csb_v1_runtime_text_offset(uint16_t word)
+{
+    return (int)((word >> 3) & 0x1fffu);
+}
+
+static uint16_t csb_v1_runtime_text_apply_effect(uint16_t word, int effect)
+{
+    if (effect == DM1_EFFECT_SET) return (uint16_t)(word | CSB_V1_TEXT_VISIBLE);
+    if (effect == DM1_EFFECT_TOGGLE) return (uint16_t)(word ^ CSB_V1_TEXT_VISIBLE);
+    return (uint16_t)(word & (uint16_t)~CSB_V1_TEXT_VISIBLE);
+}
+
 static int csb_v1_runtime_stage_openroom_text_message(
     CSB_V1_RuntimeProfile *profile, uint16_t thing, uint16_t text_word,
     CSB_V1_RuntimeTextMessageReceipt *out_receipt)
@@ -4690,8 +4707,9 @@ static int csb_v1_runtime_stage_openroom_text_message(
 
     if (!profile || !out_receipt || !profile->dungeon_handle) return 0;
     dungeon = profile->dungeon_handle;
-    text_offset = (int)((text_word >> 3) & 0x1fffu);
-    if (!(text_word & 0x0001u) || dungeon->text_data_base < 0 ||
+    text_offset = csb_v1_runtime_text_offset(text_word);
+    if (!(text_word & CSB_V1_TEXT_VISIBLE) ||
+        dungeon->text_data_base < 0 ||
         dungeon->text_word_count <= 0 || !dungeon->raw_data ||
         text_offset < 0 || text_offset >= dungeon->text_word_count ||
         (long)dungeon->text_data_base +
@@ -4762,7 +4780,7 @@ static int csb_v1_runtime_dsa_read_text(void *user, uint32_t object_index,
         (uint16_t)object_index, &type, NULL, &size);
     if (!record || type != CSB_THING_TYPE_TEXTSTRING || size < 4) return 0;
     text_word = csb_v1_runtime_read_u16(record + 2);
-    offset = (int)((text_word >> 3) & 0x1fffu);
+    offset = csb_v1_runtime_text_offset(text_word);
     if (profile->dungeon_handle->text_data_base < 0 ||
         profile->dungeon_handle->text_word_count <= 0 ||
         offset >= profile->dungeon_handle->text_word_count ||
@@ -11453,11 +11471,17 @@ static int csb_v1_runtime_apply_giggler_steal_timeline_record(
         if ((remaining_mask & slot_mask) == 0u) continue;
         remaining_mask &= ~slot_mask;
         stolen_thing = champion->Slots[slot];
-        if (csb_v1_runtime_link_stolen_thing_to_group_slot(
-                dungeon,
-                group_record,
-                stolen_thing)) {
-            champion->Slots[slot] = 0xFFFFu;
+        {
+            /* ReDMCSB CHAMPION.C F0300 subtracts F0140's object weight
+             * and marks LOAD when F0193 removes a stolen possession. */
+            int stolen_weight = csb_v1_runtime_get_object_weight_pc34_compat(
+                profile, stolen_thing);
+            if (csb_v1_runtime_link_stolen_thing_to_group_slot(
+                    dungeon, group_record, stolen_thing)) {
+                champion->Slots[slot] = 0xFFFFu;
+                champion->Load = (uint16_t)(champion->Load - stolen_weight);
+                champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
+            }
         }
     }
 
@@ -16442,17 +16466,9 @@ int csb_v1_runtime_decode_scroll_text_pc34(
         return 0;
     }
     scroll_word = csb_v1_runtime_read_u16(scroll_record + 2);
-    /* DEFS.H SCROLL reverses the Closed/TextStringThingIndex bitfield for
-     * X30/A31/A33/A35. Supported CSB Amiga media therefore owns bits 6..15;
-     * Atari and F31 own bits 0..9. */
-    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
-        profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
-        profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
-        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
-        text_index = (int)((scroll_word >> 6) & 0x03ffu);
-    } else {
-        text_index = (int)(scroll_word & 0x03ffu);
-    }
+    /* The normalized source word retains TextStringThingIndex in bits
+     * 0..9 on the supported CSB media, including Amiga. */
+    text_index = (int)(scroll_word & 0x03ffu);
     text_thing = (uint16_t)(((uint16_t)THING_TYPE_TEXTSTRING << 10) |
                             (uint16_t)text_index);
     text_record = csb_v1_dungeon_get_thing_record(
@@ -16461,14 +16477,7 @@ int csb_v1_runtime_decode_scroll_text_pc34(
         dungeon->text_data_base < 0 || dungeon->text_word_count <= 0 ||
         !dungeon->raw_data) return 0;
     text_word = csb_v1_runtime_read_u16(text_record + 2);
-    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
-        profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
-        profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
-        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
-        text_offset = (int)(text_word & 0x1fffu);
-    } else {
-        text_offset = (int)((text_word >> 3) & 0x1fffu);
-    }
+    text_offset = csb_v1_runtime_text_offset(text_word);
     if (text_offset < 0 || text_offset >= dungeon->text_word_count ||
         (long)dungeon->text_data_base +
             (long)dungeon->text_word_count * 2L > dungeon->raw_size) return 0;
@@ -16511,16 +16520,8 @@ int csb_v1_runtime_decode_visible_inscription_text_pc34(
         dungeon, text_thing, &type, NULL, &size);
     if (!record || type != THING_TYPE_TEXTSTRING || size < 4) return 0;
     word = csb_v1_runtime_read_u16(record + 2);
-    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
-        profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
-        profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
-        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
-        visible = (word & 0x8000u) != 0;
-        offset = word & 0x1fffu;
-    } else {
-        visible = (word & 0x0001u) != 0;
-        offset = (word >> 3) & 0x1fffu;
-    }
+    visible = (word & CSB_V1_TEXT_VISIBLE) != 0;
+    offset = csb_v1_runtime_text_offset(word);
     if (!visible || offset < 0 || offset >= dungeon->text_word_count ||
         dungeon->text_data_base < 0) return 0;
     memset(&text_string, 0, sizeof(text_string));
@@ -25852,13 +25853,8 @@ static void csb_v1_runtime_apply_corridor_timeline_record(
         if (!thing_record) break;
         if (thing_type == 2 && thing_size >= 4) {
             uint16_t text_word = csb_v1_runtime_read_u16(thing_record + 2);
-            if (record->effect == DM1_EFFECT_TOGGLE) {
-                text_word ^= 0x0001u;
-            } else if (record->effect == DM1_EFFECT_SET) {
-                text_word |= 0x0001u;
-            } else {
-                text_word &= (uint16_t)~0x0001u;
-            }
+            text_word = csb_v1_runtime_text_apply_effect(
+                text_word, record->effect);
             csb_v1_runtime_write_u16(thing_record + 2, text_word);
         } else if (thing_type == 3 && thing_size >= 8) {
             uint16_t type_data = csb_v1_runtime_read_u16(thing_record + 2);
@@ -26038,13 +26034,8 @@ static void csb_v1_runtime_apply_wall_sensor_timeline_record(
             csb_v1_teleporter_rotation_thing_cell_pc34_compat(
                 (uint16_t)thing) == (record->cell & 3)) {
             uint16_t text_word = csb_v1_runtime_read_u16(sensor + 2);
-            if (record->effect == DM1_EFFECT_TOGGLE) {
-                text_word ^= 0x0001u;
-            } else if (record->effect == DM1_EFFECT_SET) {
-                text_word |= 0x0001u;
-            } else {
-                text_word &= (uint16_t)~0x0001u;
-            }
+            text_word = csb_v1_runtime_text_apply_effect(
+                text_word, record->effect);
             csb_v1_runtime_write_u16(sensor + 2, text_word);
         } else if (thing_type == 3 && thing_size >= 8) {
             next_word = csb_v1_runtime_read_u16(sensor + 0);
@@ -35973,17 +35964,15 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
                 return 1;
             }
             text_word = csb_v1_runtime_read_u16(text_record + 2);
-            next_text_word = text_word;
-            if (timer->ubyte9 == 0u) next_text_word |= 0x0001u;
-            else if (timer->ubyte9 == 1u) {
-                next_text_word &= (uint16_t)~0x0001u;
-            } else next_text_word ^= 0x0001u;
+            next_text_word = csb_v1_runtime_text_apply_effect(
+                text_word, timer->ubyte9);
             target_is_party_square = timer->level == profile->current_level &&
                 profile->party_x == timer->ubyte6 &&
                 profile->party_y == timer->ubyte7;
             memset(&message_receipt, 0, sizeof(message_receipt));
-            if (target_is_party_square && !(text_word & 0x0001u) &&
-                (next_text_word & 0x0001u)) {
+            if (target_is_party_square &&
+                !(text_word & CSB_V1_TEXT_VISIBLE) &&
+                (next_text_word & CSB_V1_TEXT_VISIBLE)) {
                 (void)csb_v1_runtime_stage_openroom_text_message(
                     profile, (uint16_t)thing, next_text_word,
                     &message_receipt);
@@ -35994,7 +35983,8 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             } else if (target_is_party_square &&
                        profile->csbwin_text_message_receipt.valid &&
                        profile->csbwin_text_message_receipt.text_thing ==
-                           (uint16_t)thing && !(next_text_word & 0x0001u)) {
+                           (uint16_t)thing &&
+                       !(next_text_word & CSB_V1_TEXT_VISIBLE)) {
                 memset(&profile->csbwin_text_message_receipt, 0,
                        sizeof(profile->csbwin_text_message_receipt));
             }
@@ -36037,9 +36027,8 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
                 return 1;
             }
             text_word = csb_v1_runtime_read_u16(text_record + 2);
-            if (timer->ubyte9 == 0u) text_word |= 0x0001u;
-            else if (timer->ubyte9 == 1u) text_word &= (uint16_t)~0x0001u;
-            else text_word ^= 0x0001u;
+            text_word = csb_v1_runtime_text_apply_effect(
+                text_word, timer->ubyte9);
             csb_v1_runtime_write_u16(text_record + 2, text_word);
             return 1;
         }

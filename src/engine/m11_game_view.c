@@ -1620,9 +1620,45 @@ static int m11_csb_fmtowns_wall_ornament_geometry(
         out_source_x, out_source_y, out_scale_x32, out_scale_y32, out_x, out_y);
 }
 
+static int m11_csb_f31j_inscription_glyph(
+    void *context, uint8_t lead, uint8_t trail, uint8_t glyph[32])
+{
+    size_t bytes = 0u;
+    uint8_t width = 0u, height = 0u;
+    (void)context;
+    return fmtowns_bios_host_fetch_sjis_glyph_pc34(lead, trail, glyph, 32u,
+        &bytes, &width, &height) == FMTOWNS_BIOS_HOST_OK &&
+        bytes == 32u && width == 16u && height == 16u;
+}
+
+static int m11_draw_csb_f31j_front_inscription(
+    const M11_GameViewState *state, const CSB_V1_VisibleInscriptionReceipt *receipt,
+    unsigned char *framebuffer, int framebuffer_width, int framebuffer_height,
+    int viewport_x, int viewport_y)
+{
+    const M11_AssetSlot *plaque;
+    int x[4], y[4];
+    if (viewport_x < 0 || viewport_y < 0 ||
+        framebuffer_width < DM1_VIEWPORT_WIDTH ||
+        framebuffer_height < DM1_VIEWPORT_HEIGHT ||
+        viewport_x > framebuffer_width - DM1_VIEWPORT_WIDTH ||
+        viewport_y > framebuffer_height - DM1_VIEWPORT_HEIGHT ||
+        !m11_csb_media720_inscription_lines(state, x, y) ||
+        !m11_csb_install_runtime_source_graphic(state, 260u) ||
+        !m11_csb_bind_fmtowns_font_rom()) return 0;
+    /* F0107 selects C260 in F31J. Its width controls F0646 wrapping. */
+    plaque = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 260u);
+    if (!plaque || !plaque->loaded || !plaque->pixels || !plaque->width) return 0;
+    return csb_v1_f31j_inscription_raster(
+        (const uint8_t *)receipt->source_text, strlen(receipt->source_text) + 1u,
+        (int)plaque->width, x, y, m11_csb_f31j_inscription_glyph, NULL,
+        framebuffer + (size_t)viewport_y * (size_t)framebuffer_width + viewport_x,
+        (size_t)framebuffer_width, DM1_VIEWPORT_WIDTH, DM1_VIEWPORT_HEIGHT);
+}
+
 /* ReDMCSB DUNGEON.C F0172 publishes the selected native C02 while F0107
  * consumes M648. MEDIA020 uses G0203 and MEDIA720 resolves C1000..C1003
- * from selected C696 material. F31J's F0644 path remains closed. */
+ * from selected C696 material. F31J uses the native EGB glyph path above. */
 static int m11_draw_csb_front_inscription(
     const M11_GameViewState *state, unsigned char *framebuffer,
     int framebuffer_width, int framebuffer_height)
@@ -1641,8 +1677,12 @@ static int m11_draw_csb_front_inscription(
      * remain viewport-local. Preserve other platform presentation paths. */
     if (m11_csb_is_fmtowns_profile(boot))
         csb_v1_boot_viewport_origin_pc34(boot, &viewport_x, &viewport_y);
-    if (!csb_v1_visible_front_inscription_receipt(&boot->runtime, &receipt) ||
-        !csb_v1_inscription_presentation_plan(boot->runtime.variant_id, &plan) ||
+    if (!csb_v1_visible_front_inscription_receipt(&boot->runtime, &receipt))
+        return 0;
+    if (boot->runtime.variant_id == CSB_V1_VARIANT_FMTOWNS_JA)
+        return m11_draw_csb_f31j_front_inscription(state, &receipt, framebuffer,
+            framebuffer_width, framebuffer_height, viewport_x, viewport_y);
+    if (!csb_v1_inscription_presentation_plan(boot->runtime.variant_id, &plan) ||
         !plan.valid ||
         !m11_csb_install_runtime_source_graphic(state, plan.font_graphic))
         return 0;
@@ -6003,6 +6043,8 @@ static int m11_csb_draw_csbwin_inventory_life_forces(
     return 1;
 }
 
+static int m11_csb_hud_leader_index(const M11_GameViewState *state);
+
 /* ReDMCSB CHAMDRAW.C F0292 prints each living champion's name in the C232
  * top status strip. The inventory champion instead gets name and title at
  * viewport (3,7), with the original punctuation-sensitive title gap. */
@@ -6023,7 +6065,7 @@ static int m11_csb_draw_atari_st_champion_identity(
             &state->world.party.champions[index];
         char name[CHAMPION_NAME_TEXT_CAPACITY];
         const uint8_t color = champion->hp.current == 0u ? 13u :
-            (index == state->world.party.activeChampionIndex ? 9u : 13u);
+            (index == m11_csb_hud_leader_index(state) ? 9u : 13u);
 
         if (!champion->present) continue;
         m11_format_champion_name(champion->name, name, sizeof(name));

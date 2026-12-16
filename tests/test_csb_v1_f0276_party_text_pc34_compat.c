@@ -175,6 +175,27 @@ int main(void)
         CHECK(!csb_v1_runtime_text_message_active_pc34(&profile), label);
     }
 
+    /* The original Amiga and Atari Dungeon.DAT share the normalized
+     * TEXTSTRING layout: Visible is bit 0 and the offset starts at bit 3. */
+    for (variantIndex = 0;
+         variantIndex < (int)(sizeof(amigaVariants) / sizeof(amigaVariants[0]));
+         ++variantIndex) {
+        char label[96];
+        make_dungeon(&dungeon, raw, 1);
+        put_le16(raw, 70, (2u << 3) | 1u);
+        put_le16(raw, 74, 2u << 3);
+        put_le16(raw, 78, 1u);
+        prepare_party(&profile, &dungeon);
+        profile.variant_id = amigaVariants[variantIndex];
+        (void)snprintf(label, sizeof(label),
+                       "Amiga variant %d decodes only source-visible C02s",
+                       (int)profile.variant_id);
+        CHECK(move_forward(&profile) && profile.csb_party_text_rows_receipt.valid &&
+                  strcmp(profile.csb_party_text_rows_receipt.rows[2], "HEL") == 0 &&
+                  strcmp(profile.csb_party_text_rows_receipt.rows[3], "TWO") == 0,
+              label);
+    }
+
     make_dungeon(&dungeon, raw, 0);
     prepare_party(&profile, &dungeon);
     CHECK(move_forward(&profile), "F0267 still moves onto an invisible C02 square");

@@ -106,8 +106,48 @@ static void make_wall_text_fixture(CSB_V1_RuntimeProfile *runtime,
     runtime->variant_id = CSB_V1_VARIANT_ST21_EN;
 }
 
+static int test_f31j_glyph(void *context, uint8_t lead, uint8_t trail,
+                           uint8_t glyph[32])
+{
+    (void)context;
+    if (lead != 0x82u || (trail != 0xa0u && trail != 0xa2u)) return 0;
+    memset(glyph, 0, 32u);
+    glyph[0] = 0x80u;
+    glyph[31] = 0x01u;
+    return 1;
+}
+
+static void test_f31j_egb_inscription(void)
+{
+    uint8_t pixels[64 * 64];
+    const uint8_t text[] = {0x82, 0xa0, 0x82, 0xa2, '\n', 0x82, 0xa0, 0};
+    const uint8_t invalid[] = {0x82, 0xa0, 0x82, 0};
+    const uint8_t mixed[] = {0x82, 0xa0, 'A', 0};
+    int x[4] = {32, 32, 32, 32}, y[4] = {20, 40, 50, 60};
+    memset(pixels, 7, sizeof(pixels));
+    check(csb_v1_f31j_inscription_raster(text, sizeof(text), 94, x, y,
+        test_f31j_glyph, NULL, pixels, 64u, 64, 64),
+        "F31J EGB raster accepts complete Japanese lines");
+    check(pixels[5 * 64 + 16] == 2 && pixels[5 * 64 + 32] == 2 &&
+          pixels[6 * 64 + 17] == 15 && pixels[6 * 64 + 18] == 7 &&
+          pixels[20 * 64 + 31] == 2 && pixels[25 * 64 + 24] == 2,
+          "F31J EGB shadow, foreground, centering and transparency");
+    memset(pixels, 7, sizeof(pixels));
+    check(!csb_v1_f31j_inscription_raster(invalid, sizeof(invalid), 94, x, y,
+        test_f31j_glyph, NULL, pixels, 64u, 64, 64) && pixels[5 * 64 + 24] == 7,
+        "F31J truncated glyph leaves viewport unchanged");
+    check(!csb_v1_f31j_inscription_raster(mixed, sizeof(mixed), 94, x, y,
+        test_f31j_glyph, NULL, pixels, 64u, 64, 64) && pixels[5 * 64 + 24] == 7,
+        "F31J unsupported ANK mixed text leaves viewport unchanged");
+    x[0] = 0; y[0] = 0;
+    check(csb_v1_f31j_inscription_raster(text, sizeof(text), 94, x, y,
+        test_f31j_glyph, NULL, pixels, 64u, 64, 64),
+        "F31J raster clips glyphs at viewport edge");
+}
+
 int main(void)
 {
+    test_f31j_egb_inscription();
     {
         /* Three C696 text anchors, including the historical C551/C552 order. */
         const uint8_t layout[] = {

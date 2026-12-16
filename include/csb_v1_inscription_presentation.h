@@ -184,6 +184,17 @@ int csb_v1_f31j_f0646_printable_substring(
     int max_width, uint8_t *output, size_t output_capacity,
     CSB_V1_F31JPrintableSubstringReceipt *out_receipt);
 
+/* F31J DUNVIEW.C F0107 / TEXT2.C F0644: render an all-Japanese
+ * inscription using native 16x16 EGB glyphs. The callback returns 32 bytes
+ * of MSB-first raster data. Unsupported mixed ANK strings fail unchanged. */
+typedef int (*CSB_V1_F31JGlyphProvider)(
+    void *context, uint8_t lead, uint8_t trail, uint8_t glyph[32]);
+int csb_v1_f31j_inscription_raster(
+    const uint8_t *text, size_t text_size, int plaque_width,
+    const int anchor_x[4], const int anchor_y[4],
+    CSB_V1_F31JGlyphProvider glyph_provider, void *context,
+    uint8_t *viewport, size_t stride, int width, int height);
+
 /* ReDMCSB COORD.C F0639/F0635 over the selected F31 GRAPHICS.DAT item 696.
  * C507..C536 are children of the C105 16x16 pointer-box record.  The call
  * rejects any other record graph instead of falling back to Atari/PC data. */

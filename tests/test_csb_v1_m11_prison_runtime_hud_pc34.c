@@ -64,6 +64,15 @@ static void format_hud_title(const unsigned char raw[CHAMPION_TITLE_LENGTH],
     out[end] = '\0';
 }
 
+/* F0292 uses G0411, independent of the selected inventory champion. */
+static int atari_st_native_leader(const M11_GameViewState *view)
+{
+    const CSB_V1_BootProfile *profile =
+        view ? (const CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    return profile && profile->runtime.party_state_valid
+               ? profile->runtime.leader_index : -1;
+}
+
 static int check_atari_st_champion_status_name(
     const M11_GameViewState *view, const unsigned char *framebuffer,
     int champion_index)
@@ -80,7 +89,7 @@ static int check_atari_st_champion_status_name(
         champion_index >= 4 || !view->originalFontAvailable ||
         !M11_Font_IsLoaded(&view->originalFont)) return 0;
     x = champion_index * 69;
-    color = champion_index == view->world.party.activeChampionIndex ? 9u : 13u;
+    color = champion_index == atari_st_native_leader(view) ? 9u : 13u;
     champion = &view->world.party.champions[champion_index];
     if (!champion->present || champion->hp.current == 0u) return 0;
     format_hud_name(champion->name, name);
@@ -126,7 +135,7 @@ static int check_atari_st_inventory_champion_identity(
     int row;
     const int champion_index = view ? view->world.party.activeChampionIndex : -1;
     const uint8_t color = champion_index >= 0 &&
-        champion_index == view->world.party.activeChampionIndex ? 9u : 13u;
+        champion_index == atari_st_native_leader(view) ? 9u : 13u;
 
     if (!view || !framebuffer || !view->inventoryPanelActive ||
         champion_index < 0 || champion_index >= view->world.party.championCount ||
@@ -1508,6 +1517,18 @@ int main(void)
                   "real Atari MINI.DAT frame preserves static C232 HUD material outside live C028 icons");
             CHECK(check_atari_st_champion_status_name(&view, framebuffer, 0),
                   "real Atari MINI.DAT draws HALK's live F0292 C232 name row");
+            if (profile && profile->runtime.party_state.ChampionCount > 0) {
+                CSB_V1_BootProfile *mutable_profile = (CSB_V1_BootProfile *)profile;
+                int leader = mutable_profile->runtime.leader_index;
+                /* G0411 can be NONE even with a living champion. The
+                 * presentation mirror may still supply an active slot. */
+                mutable_profile->runtime.leader_index = -1;
+                memset(framebuffer, 0, sizeof(framebuffer));
+                M11_GameView_Draw(&view, framebuffer, 320, 200);
+                CHECK(check_atari_st_champion_status_name(&view, framebuffer, 0),
+                      "Atari F0292 uses C13 when G0411 has no leader");
+                mutable_profile->runtime.leader_index = leader;
+            }
             if (profile && profile->runtime.party_state.ChampionCount > 0) {
                 CSB_V1_BootProfile *mutable_profile = (CSB_V1_BootProfile *)profile;
                 int health = mutable_profile->runtime.party_state.Champions[0].CurrentHealth;

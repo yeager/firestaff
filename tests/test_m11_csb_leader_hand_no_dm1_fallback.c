@@ -749,12 +749,12 @@ int main(void)
                       (unsigned short)((THING_TYPE_GROUP << 10) | 0));
             raw[69] = (unsigned char)((1u << 5) | 0x10u);
             profile.runtime.variant_id = CSB_V1_VARIANT_AMIGA31_MULTI;
-            write_u16(raw + 30, 0x8000u); /* Amiga: Visible bit 15, offset bits 0..12. */
+            write_u16(raw + 30, 1u); /* Native TEXTSTRING: Visible bit 0. */
             check(csb_v1_runtime_decode_visible_inscription_text_pc34(
                       &profile.runtime, inscription, decoded_inscription,
                       sizeof(decoded_inscription)) &&
                       strcmp(decoded_inscription, "AA") == 0,
-                  "CSB inscription decoder owns reversed Amiga TextString bitfields");
+                  "CSB inscription decoder uses normalized Amiga TextString bits");
             write_u16(raw + 30, 0u);
             check(!csb_v1_runtime_decode_visible_inscription_text_pc34(
                       &profile.runtime, inscription, decoded_inscription,
