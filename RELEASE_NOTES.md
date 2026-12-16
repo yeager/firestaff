@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM2 Resume`: Read saved tiles for collision and vertical transitions. Original-media verification remains open.
+
 - `DM2 DOS`: Resolve magic-map wall ornaments from live text and actuator records.
 
 - `DM2 DOS`: Hide magic-map wall decorations on sides occupied by doors.

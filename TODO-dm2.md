@@ -4082,3 +4082,8 @@ receipt helper with a rendered panel.
 2026-12-16 DM2 DOS map walls skip DB0/DB1 roots as SKW_0cee_1a46 does and suppress decorations on neighboring door sides. DB2/DB3 still require the complete wall ornament query.
 
 2026-12-16 DM2 DOS wall summaries now query DB2/DB3 through the source-shaped ornament walker against live record pools. The query retains saved word order and detects cyclic chains. Same-pose retail verification remains open.
+
+2026-12-16 DM2 resumed movement now reads the saved tile owner for
+collision, stair and pit transitions, and stair-facing queries. Mounted games
+retain their original tile decoding. Resume transitions still require
+original-media runtime verification.

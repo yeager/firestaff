@@ -1870,6 +1870,8 @@ typedef struct {
     int level;
 } DM2_RuntimeTurnTileContext;
 
+static int dm2_runtime_map_tile(DM2_V1_RuntimeState *rt, int map, int x, int y);
+
 static uint8_t dm2_runtime_turn_tile_value(int16_t x, int16_t y,
                                             void *user)
 {
@@ -1877,8 +1879,7 @@ static uint8_t dm2_runtime_turn_tile_value(int16_t x, int16_t y,
         (const DM2_RuntimeTurnTileContext *)user;
     int raw;
     if (!context || !context->dungeon) return 0u;
-    raw = dm2_v1_dungeon_get_tile_raw(context->dungeon, context->level,
-                                      x, y);
+    raw = dm2_runtime_map_tile(&g_dm2_runtime, context->level, x, y);
     return raw < 0 ? 0u : (uint8_t)raw;
 }
 
@@ -1900,9 +1901,10 @@ static int dm2_runtime_resolve_entered_stairs(
     if (!dungeon || source_map < 0 || source_map >= dungeon->level_count ||
         dungeon->level_count > DM2_V1_MAX_LEVELS)
         return 0;
-    raw = dm2_v1_dungeon_get_tile_raw(dungeon, source_map, source_x, source_y);
-    if (raw < 0 || dm2_v1_dungeon_get_square_type(
-            dungeon, source_map, source_x, source_y) != 3)
+    raw = dm2_runtime_map_tile(&g_dm2_runtime, source_map, source_x, source_y);
+    if (raw < 0 || (dm2_runtime_map_candidate(&g_dm2_runtime)
+            ? raw >> 5 : dm2_v1_dungeon_get_square_type(
+                dungeon, source_map, source_x, source_y)) != 3)
         return 0;
 
     if (!dm2_runtime_build_locate_map_descriptors(
@@ -1957,9 +1959,10 @@ static int dm2_runtime_resolve_entered_pit(
     if (!dungeon || source_map < 0 || source_map >= dungeon->level_count ||
         dungeon->level_count > DM2_V1_MAX_LEVELS)
         return 0;
-    raw = dm2_v1_dungeon_get_tile_raw(dungeon, source_map, source_x, source_y);
-    if (raw < 0 || dm2_v1_dungeon_get_square_type(
-            dungeon, source_map, source_x, source_y) != 2 ||
+    raw = dm2_runtime_map_tile(&g_dm2_runtime, source_map, source_x, source_y);
+    if (raw < 0 || (dm2_runtime_map_candidate(&g_dm2_runtime)
+            ? raw >> 5 : dm2_v1_dungeon_get_square_type(
+                dungeon, source_map, source_x, source_y)) != 2 ||
         (raw & 0x08) == 0 || (raw & 0x01) != 0)
         return 0;
     if (!dm2_runtime_build_locate_map_descriptors(
@@ -1992,8 +1995,11 @@ static int dm2_runtime_resolve_entered_pit(
     /* c_move's destination owner still rejects a wall/inaccessible landing;
      * a pit route is not allowed to manufacture a safe landing tile. */
     {
-        int target_type = dm2_v1_dungeon_get_square_type(dungeon, target, x, y);
-        if (target_type == 0 || target_type == 13)
+        int tile = dm2_runtime_map_tile(&g_dm2_runtime, target, x, y);
+        int target_type = dm2_runtime_map_candidate(&g_dm2_runtime)
+            ? (tile < 0 ? -1 : tile >> 5)
+            : dm2_v1_dungeon_get_square_type(dungeon, target, x, y);
+        if (target_type < 0 || target_type == 0 || target_type == 13)
             return -1;
     }
     if (out_map) *out_map = target;
@@ -18437,8 +18443,6 @@ static bool dm2_map_door_state(void *ctx, int32_t x, int32_t y,
     return true;
 }
 
-static int dm2_runtime_map_tile(DM2_V1_RuntimeState *rt, int map, int x, int y);
-
 /* SKWIN/SkWinCore.cpp:2846 IS_TILE_PASSAGE. */
 static int dm2_runtime_map_passage(DM2_V1_RuntimeState *rt, int map, int x, int y)
 {
@@ -23342,13 +23346,14 @@ int dm2_v1_runtime_move(int dir) {
      *         dm2_special_squares.md — door tile type and state encoding. */
     if (!rt->outdoor && rt->boot->dungeon_data) {
         DM2_V1_DungeonData *dd = (DM2_V1_DungeonData *)rt->boot->dungeon_data;
-        int raw = dm2_v1_dungeon_get_tile_raw(dd, target_map, nx, ny);
+        int saved_map = dm2_runtime_map_candidate(rt) != NULL;
+        int raw = dm2_runtime_map_tile(rt, target_map, nx, ny);
         if (raw < 0) {
             blocked = 1;
             move_request.target_raw_valid = 0;
         } else {
-            int raw_tile_type = dm2_runtime_square_type_at(
-                dd, target_map, nx, ny, raw);
+            int raw_tile_type = saved_map ? raw >> 5 :
+                dm2_runtime_square_type_at(dd, target_map, nx, ny, raw);
             int tile_type = dm2_runtime_normalize_square_type_for_dungeon(
                 dd, raw_tile_type, raw);
             move_request.target_raw_valid = 1;
@@ -23368,8 +23373,8 @@ int dm2_v1_runtime_move(int dir) {
                 tile_type == DM2_SQUARE_LAVA ||
                 tile_type == DM2_SQUARE_INACCESSIBLE) {
                 blocked = 1;
-            } else if (dm2_runtime_is_door_at(
-                           dd, target_map, nx, ny, raw)) {
+            } else if (saved_map ? tile_type == DM2_SQUARE_DOOR :
+                       dm2_runtime_is_door_at(dd, target_map, nx, ny, raw)) {
                 /* Door tile: door state in lower 3 bits.
                  * DM2_DOOR_STATE_OPEN=0 (passable), DM2_DOOR_STATE_CLOSED=4 (impassable).
                  * Source: dm2_v1_object_model.h DM2_DoorState enum.
