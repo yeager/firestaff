@@ -2,8 +2,31 @@
 
 #include <assert.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <string.h>
 
-int main(void) {
+/* Text protocol for the original-instruction differential test. */
+static int process_cases(void) {
+    unsigned int a, b, c, d, mask, color;
+    int fields;
+    while ((fields = scanf("%u %u %u %u %u %u", &a, &b, &c, &d,
+                            &mask, &color)) != EOF) {
+        uint8_t planes[4];
+        if (fields != 6 || (a | b | c | d | mask | color) > 255u) return 1;
+        planes[0] = (uint8_t)a;
+        planes[1] = (uint8_t)b;
+        planes[2] = (uint8_t)c;
+        planes[3] = (uint8_t)d;
+        theron_v1_source_plane_mask(planes, (uint8_t)mask, (uint8_t)color);
+        if (printf("%u %u %u %u\n", planes[0], planes[1],
+                   planes[2], planes[3]) < 0) return 1;
+    }
+    return ferror(stdin) || ferror(stdout);
+}
+
+int main(int argc, char **argv) {
+    if (argc == 2 && strcmp(argv[1], "--cases") == 0) return process_cases();
+    if (argc != 1) return 1;
     theron_v1_source_plane_mask(0, 0u, 0u);
     for (unsigned int old = 0u; old < 256u; ++old)
         for (unsigned int mask = 0u; mask < 256u; ++mask)

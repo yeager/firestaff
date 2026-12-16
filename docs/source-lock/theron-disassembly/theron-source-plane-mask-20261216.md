@@ -8,6 +8,9 @@ byte operations for one row.
 
 The source verifier checks all fourteen copies per edition against the
 authenticated BIN identity and the SHA-256 of the 44-byte write sequence.
+CTest also executes the original instruction block on varied inputs and
+compares its output with the native helper. The C test independently checks
+every old byte, mask and four-bit color combination.
 The optional reference capture observed VRAM read/modify/write at this
 boundary. Its map and pose ownership remains unresolved. The helper does
 not choose the mask, color, destination, or VDC transfer. See the

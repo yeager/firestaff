@@ -1,5 +1,20 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — model bounded type-2 damage scaling
+
+The source helper scales the pit's 17–22 pre-defense roll using an already
+averaged armor value from 0 to 100. All 606 supported pairs are tested.
+The original-media verifier checks both editions. Equipment defense, wound
+RNG and pending damage remain unbound. See the [source analysis](docs/source-lock/theron-disassembly/theron-type2-damage-scale-source-20261216.md).
+
+## 2026-12-16 — verify the bounded VRAM read/modify/write trace
+
+The offline verifier joins VRR, source operand writers, TIA and VWR events.
+Four authentic JP captures each joined 128 stores, 2,560 transferred bytes
+and 1,280 VWR words. The sampled input and control bytes were zero, with
+`$FF` masks. Nonzero behavior remains supported by instruction decoding.
+See the [trace analysis](docs/source-lock/theron-disassembly/theron-jp-vram-read-modify-write-20261216.md).
+
 ## 2026-12-16 — model the source four-plane masked write
 
 The native helper now applies the source `$BA18–$BA43` operation to four
