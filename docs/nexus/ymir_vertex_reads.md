@@ -59,3 +59,47 @@ python3 scripts/analyze_nexus_ymir_projected_writes.py \
   --frame 1605 --retail-data /path/to/retail-source \
   --firestaff-repo . --output /path/to/report.json
 ```
+
+## Captured matrix projection
+
+The optional matrix comparison reconstructs the twelve words written to
+`0x06097144` by the retail matrix routine. The Firestaff helper evaluates
+three 16.16 dot products plus translation. It follows the observed SH-2
+division and multiply sequence by dividing `256 << 32` by depth with signed
+truncation, then taking the high 32 bits of each signed product. It rejects
+arithmetic overflow and zero depth. It does not implement clipping or select the active instance.
+
+For the neutral frame 1605, the unique best captured matrix gives zero error
+on 51 master-labelled and 42 slave-labelled source vertices of `LEV01.DGN`
+entry 9. Both groups select matrix index 4 in trace reconstruction order.
+Using the same source indices and table base with the independent Up capture,
+the corresponding Up matrix produces all 93 observed table values. This
+cross-run check inherits the neutral source bindings and does not establish
+read/write ordering or prove arbitrary scene ownership.
+
+Build the C helper as a shared library and pass it with `--native-library`
+to compare it against the reference for every candidate vertex. For example
+on Linux the following command builds the helper outside the repository.
+
+```sh
+cc -std=c99 -shared -fPIC -Iinclude src/nexus/nexus_v1_fixed_projection.c \
+  -o /path/to/libprojection.so
+```
+
+Add the following options to the projected-table comparison above. The matrix
+and validation receipts must each describe a complete zero-drop trace.
+
+```sh
+  --matrix-writes /path/to/control-matrix/dumps/sh2-memory-write-trace.csv \
+  --matrix-receipt /path/to/control-matrix/dumps/sh2-memory-write-trace-bundle.txt \
+  --validation-writes /path/to/up-vertices/dumps/sh2-memory-write-trace.csv \
+  --validation-receipt /path/to/up-vertices/dumps/sh2-memory-write-trace-bundle.txt \
+  --validation-matrix-writes /path/to/up-matrix/dumps/sh2-memory-write-trace.csv \
+  --validation-matrix-receipt /path/to/up-matrix/dumps/sh2-memory-write-trace-bundle.txt \
+  --native-library /path/to/libprojection.so
+```
+
+The neutral traces are from the face-selection and movement captures. The Up
+traces are from the paired movement vertex-table and matrix-writer captures.
+The helper is compiled into the Nexus library, but the viewport remains gated
+until the runtime matrix and source-instance ownership are established.

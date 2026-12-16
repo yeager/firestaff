@@ -10,6 +10,9 @@ from pathlib import Path
 from analyze_nexus_ymir_vertex_reads import join_reads
 from analyze_nexus_ymir_face_to_command import be16, be32, face_indices_match_cyclically, load_hashes
 from analyze_nexus_ymir_vertex_correspondence import connected_faces, fit_projection
+from analyze_nexus_ymir_matrix_projection import (
+    compare_matrices, compare_projected_writes, matrices, native_projector, project,
+)
 
 
 def read_receipt(path):
@@ -78,12 +81,13 @@ def compare(records, faces, writes):
             if record["cpu"] in writers:
                 counts["same_cpu_vertices"] += 1
         counts["fully_matching_faces" if all(matches) else "partial_faces"] += 1
-        results.append({"cpu": key[0], "face_address": hex(key[1]), "writer_cpus": matches})
+        results.append({"cpu": key[0], "face_address": hex(key[1]),
+                        "table_address": record["table_address"], "writer_cpus": matches})
     return dict(counts), results
 
 
 
-def retail_projections(records, faces, data_dir, repo):
+def retail_projections(records, faces, data_dir, repo, include_samples=False):
     """Fit hypotheses from directly ordered, write-matched retail vertices."""
     expected, files, groups = load_hashes(repo), {}, defaultdict(list)
     by_pointer = {(f["cpu"], int(f["face_wram_address"], 16)): f for f in faces}
@@ -125,10 +129,11 @@ def retail_projections(records, faces, data_dir, repo):
             offset = base + vo + v * 12
             vertices[v] = tuple(int.from_bytes(raw[offset+i:offset+i+4], "big", signed=True)
                                 for i in (0, 4, 8))
-        groups[(record["cpu"], name, entry)].append((indices, set(points), (vertices, points)))
+        groups[(record["cpu"], name, entry, record["table_address"])].append(
+            (indices, set(points), (vertices, points)))
         counts["retail_faces"] += 1
     models = []
-    for (cpu, name, entry), faces_in_group in sorted(groups.items()):
+    for (cpu, name, entry, table), faces_in_group in sorted(groups.items()):
         for component in connected_faces(faces_in_group):
             samples = {}
             consistent = True
@@ -144,7 +149,11 @@ def retail_projections(records, faces, data_dir, repo):
             counts["consistent_components"] += 1
             model = fit_projection([samples[v] for v in sorted(samples)])
             if model:
-                models.append(dict(cpu=cpu, dgn=name, entry=entry, vertices=len(samples), **model))
+                result = dict(cpu=cpu, dgn=name, entry=entry, table_address=table, vertices=len(samples), **model)
+                if include_samples:
+                    result["samples"] = [{"index": v, "xyz": samples[v][0], "xy": samples[v][1]}
+                                         for v in sorted(samples)]
+                models.append(result)
     counts["fitted_components"] = len(models)
     return dict(counts), models
 
@@ -155,7 +164,21 @@ def main():
     parser.add_argument("--frame", type=int, required=True)
     parser.add_argument("--retail-data", type=Path)
     parser.add_argument("--firestaff-repo", type=Path)
+    parser.add_argument("--matrix-writes", type=Path)
+    parser.add_argument("--matrix-receipt", type=Path)
+    for name in ("validation-writes", "validation-receipt", "validation-matrix-writes",
+                 "validation-matrix-receipt"):
+        parser.add_argument("--" + name, type=Path)
+    parser.add_argument("--native-library", type=Path)
     args = parser.parse_args()
+    validation = (args.validation_writes, args.validation_receipt,
+                  args.validation_matrix_writes, args.validation_matrix_receipt)
+    if any(validation) and (not all(validation) or not args.matrix_writes):
+        parser.error("cross-run validation requires all four validation inputs and matrix inputs")
+    if args.native_library and not args.matrix_writes:
+        parser.error("native comparison requires matrix inputs")
+    if bool(args.matrix_writes) != bool(args.matrix_receipt) or (args.matrix_writes and not args.retail_data):
+        parser.error("matrix comparison requires both matrix inputs and retail data")
     if bool(args.retail_data) != bool(args.firestaff_repo):
         parser.error("retail data and Firestaff repository must be supplied together")
     receipt = read_receipt(args.receipt)
@@ -170,7 +193,25 @@ def main():
     if args.retail_data:
         with args.faces.open(newline="") as faces:
             stats, models = retail_projections(results, csv.DictReader(faces),
-                                              args.retail_data, args.firestaff_repo)
+                                              args.retail_data, args.firestaff_repo,
+                                              include_samples=bool(args.matrix_writes))
+        if args.matrix_writes:
+            matrix_receipt = read_receipt(args.matrix_receipt)
+            with args.matrix_writes.open(newline="") as stream:
+                captured = matrices(csv.DictReader(stream), matrix_receipt, args.frame)
+            projector = native_projector(args.native_library) if args.native_library else project
+            report["matrix_comparison"] = compare_matrices(models, captured, projector)
+            if args.validation_writes:
+                wr = read_receipt(args.validation_receipt)
+                mr = read_receipt(args.validation_matrix_receipt)
+                with args.validation_writes.open(newline="") as stream:
+                    written = projected_writes(csv.DictReader(stream), wr, args.frame)
+                with args.validation_matrix_writes.open(newline="") as stream:
+                    validation_matrices = matrices(csv.DictReader(stream), mr, args.frame)
+                report["cross_run_projection"] = compare_projected_writes(
+                    models, validation_matrices, written, projector)
+            for model in models:
+                del model["samples"]
         report["retail_projection_hypotheses"] = {"counts": stats, "models": models}
     args.output.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps({"reads": read_counts, "writes": counts}, sort_keys=True))
