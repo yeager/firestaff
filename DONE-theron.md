@@ -13306,3 +13306,7 @@ The rebuilt desktop executable also passed the JP and US raw-media
 `--debug` boot probes for keyboard and mouse controls on TRV2. These
 probes exercise the current runtime route and do not establish full
 native scene or timing parity.
+
+- Added the source-backed ground scan and a JP live-capture comparison for world pose selection. See [ground scan](docs/theron-scene-ground-scan.md) and [world lookup](docs/theron-scene-pose-lookup-world.md).
+
+- Composed the host pad sample with the bounded IRQ queue path. See [host IRQ queue](docs/theron-host-irq-queue.md).

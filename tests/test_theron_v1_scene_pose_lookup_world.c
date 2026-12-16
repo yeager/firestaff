@@ -16,7 +16,10 @@ static bool view(void *ctx,uint8_t bank,TheronV1SceneGroundBank *out)
     *out=(TheronV1SceneGroundBank){bank,b->bytes,sizeof b->bytes};
     return true;
 }
-static void check(const char *path,const char *md5,bool jp,bool raw)
+typedef struct { unsigned pointer,b2,b3,b5; } CaptureRecord;
+
+static void check(const char *path,const char *md5,bool jp,bool raw,
+                  const CaptureRecord *capture)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
     long length=ftell(f); assert(length>0 && !fseek(f,0,SEEK_SET));
@@ -33,6 +36,23 @@ static void check(const char *path,const char *md5,bool jp,bool raw)
     for (unsigned i=0;i<8192u;++i,++off) {
         size_t pos=raw ? off/2048u*2352u+16u+off%2048u : off-(jp?224u:225u)*2048u;
         assert(pos<(size_t)length); bank->bytes[i]=media[pos];
+    }
+    if (capture) {
+        /* The pinned live trace enters $C23B at (0,0), then selects
+         * $75B7. Its record bytes are checked against the mapped bank. */
+        assert(jp && capture->pointer>=0x6000u && capture->pointer<=0x7ffau);
+        size_t at=capture->pointer-0x6000u;
+        assert(bank->bytes[at+2u]==capture->b2 &&
+               bank->bytes[at+3u]==capture->b3 &&
+               bank->bytes[at+5u]==capture->b5);
+        TheronV1SceneRecordPoseState before={0};
+        TheronV1ScenePoseWorldStep step;
+        assert(theron_v1_scene_pose_world_step(&source,world,md5,1,0,0,0,
+            4,3,0x68,0,&before,view,bank,&step)==THERON_POSE_LOOP_DECODE_C27A);
+        assert(step.descriptor.pointer_3a==capture->pointer &&
+            step.descriptor.pose.x_00b4==(capture->b2&31u) &&
+            step.descriptor.pose.y_00b5==((capture->b2>>5u)|((capture->b3&3u)<<3u)) &&
+            step.descriptor.pose.value_00b0==capture->b5);
     }
     unsigned matched=0; bool tested_overlay=false, tested_reference=false;
     for (int level=0;level<THERON_MAX_LEVELS_PER_DUNGEON;++level) {
@@ -114,8 +134,20 @@ static void check(const char *path,const char *md5,bool jp,bool raw)
     assert(!memcmp(&out,&saved,sizeof out));
     free(bank); free(world); free(media);
 }
-int main(void)
+int main(int argc,char **argv)
 {
+    if (argc==8 && !strcmp(argv[1],"--capture-jp")) {
+        CaptureRecord record={(unsigned)strtoul(argv[4],NULL,16),
+            (unsigned)strtoul(argv[5],NULL,16),(unsigned)strtoul(argv[6],NULL,16),
+            (unsigned)strtoul(argv[7],NULL,16)};
+        bool raw=!strcmp(argv[3],"bin");
+        assert(raw || !strcmp(argv[3],"iso"));
+        check(argv[2],raw?THERON_TRACK02_MD5_JP_BIN:THERON_TRACK02_MD5_JP_ISO,
+              true,raw,&record);
+        puts("PASS: live JP record matches world-backed pose");
+        return 0;
+    }
+    if (argc!=1) return 1;
     static const struct { const char *env,*md5; bool jp,raw; } variants[]={
         {"FIRESTAFF_THERON_TRACK02_JP_RAW",THERON_TRACK02_MD5_JP_BIN,true,true},
         {"FIRESTAFF_THERON_TRACK02_JP_ISO",THERON_TRACK02_MD5_JP_ISO,true,false},
@@ -126,7 +158,7 @@ int main(void)
     for (unsigned i=0;i<4;++i) {
         const char *path=getenv(variants[i].env);
         if (!path) continue;
-        check(path,variants[i].md5,variants[i].jp,variants[i].raw);
+        check(path,variants[i].md5,variants[i].jp,variants[i].raw,NULL);
         ran=true;
     }
     if (!ran) return 77;

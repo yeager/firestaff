@@ -71362,6 +71362,34 @@ if(BUILD_TESTING AND THERON_SOURCES)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_scene_ground_scan tests/test_theron_v1_scene_ground_scan.c)
+    target_link_libraries(test_theron_v1_scene_ground_scan PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_scene_ground_scan PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_ground_scan PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_ground_scan PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_ground_scan COMMAND test_theron_v1_scene_ground_scan)
+    set_tests_properties(theron_v1_scene_ground_scan PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_host_irq_queue tests/test_theron_v1_host_irq_queue.c)
+    target_link_libraries(test_theron_v1_host_irq_queue PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_host_irq_queue PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_host_irq_queue PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_host_irq_queue PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_host_irq_queue COMMAND test_theron_v1_host_irq_queue)
+    set_tests_properties(theron_v1_host_irq_queue PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_v1_scene_cc9e_return tests/test_theron_v1_scene_cc9e_return.c)
     target_link_libraries(test_theron_v1_scene_cc9e_return PRIVATE firestaff_theron)
     target_include_directories(test_theron_v1_scene_cc9e_return PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
@@ -71414,6 +71442,14 @@ if(BUILD_TESTING AND THERON_SOURCES)
     endif()
     add_test(NAME theron_v1_scene_pose_lookup_world COMMAND test_theron_v1_scene_pose_lookup_world)
     set_tests_properties(theron_v1_scene_pose_lookup_world PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
+    add_test(NAME theron_v1_scene_pose_world_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_pose_world_trace.py"
+        "$<TARGET_FILE:test_theron_v1_scene_pose_lookup_world>")
+    set_tests_properties(theron_v1_scene_pose_world_trace PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 

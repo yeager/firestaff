@@ -24,3 +24,8 @@ the descriptor selection and admission decision. It returns the existing
 other-tile, exit, or decode routes. The caller supplies live scratch and
 bank views and owns the subsequent continuation. Rejected inputs leave
 the result unchanged.
+
+The optional world trace test authenticates the pinned JP capture and
+compares its first live descriptor and decoded pose with the world step.
+It supplies the observed initial coordinate and descriptor bytes. The
+test does not establish subsequent drawing or interrupt timing.
