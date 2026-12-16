@@ -610,6 +610,17 @@
 
 # Firestaff DONE — DM2
 
+- 2026-12-16: Ran `dm2_v1_dos_m11_new_game_real_media` against the local
+  source-locked DOS-English ZIP after compiling its M11 integration target.
+  The original title Resume route opened the ten-row source chooser, navigated
+  populated slots, selected SKSAVE3 through `RECT_451`, and restored the party
+  to map 8 at (8,21), facing north. This closes the previous syntax-only test
+  gap for that route. `dm2_v1_dos_sksave_archive_menu_resume` also passed its
+  direct CLI, M12 Quick Resume, and V2.2 save-load checks. The ZIP hash stayed
+  at `d9ef03aff70dfe432cfc9906397bd992cb5cb6e23407d51fbc7f5b3b6ba7f929`.
+  Empty slots, other DOS locales, non-PC saves, and native visual/input parity
+  remain open; this is not complete save or campaign parity.
+
 - 2026-10-12: Extended the authentic FM Towns startup regression to keep
   original DOS, Amiga, Mac and FM Towns archives together while a normal M12
   route selected Towns, played the full title, started New Game and reached

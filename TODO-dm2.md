@@ -8,10 +8,14 @@ selection. Reference: SKProject `SKW_SELECT_LOAD_GAME` and
 v5 equivalents in `sksvgame.cpp:744-786` and `uidialog.cpp:454-482`.
 `test_dm2_v1_dialogue_box_viewport_real_data` passes against the local DOS
 archive, including all ten rows and selected/unselected source-font colors.
-The M11 real-media integration test now covers the one-list keyboard route
-and `RECT_451` pointer selection, but has only passed compiler syntax checks;
-its runtime menu/load path and screenshot remain unverified. Empty rows and
-non-PC save formats remain unverified.
+The M11 real-media integration test now passes against the original DOS
+English ZIP. It opens title Resume, advances through the populated slots,
+selects slot 3 inside `RECT_451`, and verifies restoration to map 8 at
+(8,21), facing north. The existing slot-0 resume and direct/M12 Quick Resume
+regression also passes against the same archive. The archive SHA-256 remains
+`d9ef03aff70dfe432cfc9906397bd992cb5cb6e23407d51fbc7f5b3b6ba7f929`.
+Empty rows, other DOS locales, non-PC save formats, screenshot comparison,
+and native display/input remain unverified.
 
 2026-12-16 current-source startup/runtime verification: commit `218b6edeb`
 was built as Firestaff v3.0.430 on TRV2 and tested locally against the original
