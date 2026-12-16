@@ -40,5 +40,18 @@ int main(void)
                     THERON_SCENE_DIRECTION_INCREMENT, true, &draw));
                 assert(draw && !memcmp(&state, &expected, sizeof state));
             }
+    for (unsigned stage = 0; stage < 4; ++stage)
+        for (unsigned selector = 0; selector < 256; ++selector) {
+            TheronV1SceneDirectionState state, expected;
+            memset(&state, 0x55, sizeof state);
+            expected = state;
+            if (selector != 3) {
+                expected.rows[stage] = 0;
+                expected.direction[stage] = 0;
+            }
+            bool draw = false;
+            assert(theron_v1_scene_direction_reset(&state, stage, selector, &draw));
+            assert(draw == (selector != 3) && !memcmp(&state, &expected, sizeof state));
+        }
     return 0;
 }

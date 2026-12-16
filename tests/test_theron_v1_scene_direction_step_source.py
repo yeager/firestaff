@@ -30,6 +30,13 @@ def main():
             code = window(f, kind == "ISO", region == "JP", 0x6b, pc, 0x50)
             index = window(f, kind == "ISO", region == "JP", 0x68,
                            0x5b8d if region == "JP" else 0x5b8f, 9)
+            reset = window(f, kind == "ISO", region == "JP", 0x6b,
+                           0x4450 if region == "JP" else 0x445e, 26)
+        reset_hash = ("7791a2f47991ab196f3e3362739b0901028ca472200e26c3cee7d36c5ac9f3d8"
+                      if region == "JP" else
+                      "31457fd0af01569b2130a378eea83926c721e6d13a1b60e57c8d4da31b726773")
+        if hashlib.sha256(reset).hexdigest() != reset_hash:
+            raise ValueError(f"Unexpected direction reset source in {region} {kind}")
         if hashlib.sha256(code).hexdigest() != digest or index.hex() != "0a0a858a8a18658aa8":
             raise ValueError(f"Unexpected direction source in {region} {kind}")
         count += 1

@@ -25,4 +25,10 @@ bool theron_v1_scene_direction_step(TheronV1SceneDirectionState *state,
     uint8_t stage, uint8_t ba, TheronV1SceneDirectionStep step,
     bool decimal_mode, bool *draw);
 
+/* $4450 tests the result of $C47F. Unless it is 3, clear the
+ * selected stage's first row and direction, then call the scene draws.
+ * stage is the live X after $C47F. The caller retains its A result. */
+bool theron_v1_scene_direction_reset(TheronV1SceneDirectionState *state,
+    uint8_t stage, uint8_t selector_result, bool *draw);
+
 #endif

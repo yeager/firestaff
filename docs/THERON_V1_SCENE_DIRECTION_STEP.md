@@ -19,3 +19,8 @@ and four directions with binary arithmetic. The source verifier checks
 the original JP/US BIN and ISO instruction spans. The unit test covers
 all stages, directions and byte values of $BA. No runtime occurrence
 of either path is asserted by the source check.
+
+At JP $4450 (US $445E), the $C47F result is compared with three.
+For other results the source clears the stage's first row and
+direction, then calls the scene drawing routines. The reset adapter
+accepts the live post-selector stage index and result.

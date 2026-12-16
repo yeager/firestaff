@@ -31,3 +31,15 @@ bool theron_v1_scene_direction_step(TheronV1SceneDirectionState *state,
     *draw = true;
     return true;
 }
+
+bool theron_v1_scene_direction_reset(TheronV1SceneDirectionState *state,
+    uint8_t stage, uint8_t selector_result, bool *draw)
+{
+    if (!state || !draw || stage >= 4u) return false;
+    *draw = selector_result != 3u;
+    if (*draw) {
+        state->rows[stage] = 0;
+        state->direction[stage] = 0;
+    }
+    return true;
+}
