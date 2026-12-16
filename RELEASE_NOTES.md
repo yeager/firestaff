@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM2 PC`: Resolve vertical alternatives for magic-map destination markers.
+
 - `DM2 PC`: Show the source gray overlay on disabled magic maps.
 
 - `DM2`: Preserve magic-map teleporter markers after long record chains.

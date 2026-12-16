@@ -4121,3 +4121,6 @@ rendering remains unverified.
 The PC magic-map panel now applies the source checker overlay when its
 mana flag is absent or its disabled flag is set. Retail overlay comparison
 remains open.
+The PC magic-map destination marker now follows the source first-match
+scan and resolves upper/lower alternatives. Same-pose retail comparison
+remains open.

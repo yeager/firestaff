@@ -18891,6 +18891,10 @@ static void dm2_map_draw_rune_labels(DM2_MagicMapDraw *d)
     }
 }
 
+static int dm2_runtime_scout_vertical_level(DM2_V1_RuntimeState *rt,
+    const DM2_V1_RuntimeMagicMapCell *cell, int delta,
+    int *out_map, int *out_x, int *out_y);
+
 static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, int y,
                                         uint8_t *fb, int stride, int width, int height)
 {
@@ -18904,6 +18908,10 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
     int center_map = rt->dungeon_level, center_x = x, center_y = y;
     int teleport_map = -1, teleport_x = -1, teleport_y = -1;
     uint16_t missile = 0xffffu, destination = 0xffffu;
+    int marker_map[3] = {-1, -1, -1};
+    int marker_x[3] = {-1, -1, -1};
+    int marker_y[3] = {-1, -1, -1};
+    int marker_drawn = 0;
     uint8_t cls2;
     DM2_V1_SkprojectQueryCls2Receipt cls_receipt;
     if (!(rt->source_v1e0b62 & 0x8000) ||
@@ -18930,12 +18938,33 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
             unsigned subtype = dm2_runtime_record_rd16(rt, record + 4) >> 13;
             /* The stored destination remains visible even when a scout's
              * minion missile has been removed. Only clicks require it. */
-            if (subtype == 1 || subtype == 2)
+            if (subtype == 2 || (subtype == 1 && missile != 0xffffu))
                 destination = dm2_runtime_record_rd16(rt, record + 6);
         }
     }
     (void)dm2_v1_runtime_collect_magic_map_grid(center_x, center_y, center_map, dir, 0, 0, &grid);
     if (!grid.cell_count) return;
+    /* SKWIN/SkWinCore.cpp::_29ee_18eb and _29ee_1946 (9203-9227,
+     * 10962-10985) resolve the destination and its vertical alternatives.
+     * Only the first matching cell in source scan order receives flag 0x40. */
+    /* DRAW_MAJIC_MAP sets 0x40 from the container destination on each draw. */
+    if ((destination >> 10) != 63u) {
+        int map = destination >> 10;
+        int mx = destination & 31;
+        int my = (destination >> 5) & 31;
+        int tile = dm2_runtime_map_tile(rt, map, mx, my);
+        if (tile >= 0) {
+            DM2_V1_RuntimeMagicMapCell origin = {0};
+            origin.valid = 1;
+            origin.map = (int16_t)map; origin.x = (int16_t)mx; origin.y = (int16_t)my;
+            origin.tile_value = (uint8_t)tile;
+            marker_map[0] = map; marker_x[0] = mx; marker_y[0] = my;
+            (void)dm2_runtime_scout_vertical_level(rt, &origin, -1,
+                &marker_map[1], &marker_x[1], &marker_y[1]);
+            (void)dm2_runtime_scout_vertical_level(rt, &origin, 1,
+                &marker_map[2], &marker_x[2], &marker_y[2]);
+        }
+    }
     d = calloc(1, sizeof(*d));
     if (!d) return;
     d->profile = rt->boot;
@@ -19004,10 +19033,22 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
     for (unsigned i = 0; i < grid.cell_count; ++i) {
         const DM2_V1_RuntimeMagicMapCell *cell = &grid.cells[i];
         const DM2_V1_GameLoadRuntimeSessionCandidate *saved = dm2_runtime_map_candidate(rt);
-        int style, flags = rt->source_v1e0b62 & ~0x10;
+        int style, flags = rt->source_v1e0b62 & ~0x70;
+        int marker_frame = -1;
         int px = d->clip.x + (cell->side + 3) * 8;
         int py = d->clip.y + (3 - cell->forward) * 8;
         if (!cell->valid || !cell->tile_summary_valid) continue;
+        if (!marker_drawn) {
+            for (int m = 0; m < 3; ++m) {
+                if (cell->map == marker_map[m] && cell->x == marker_x[m] &&
+                    cell->y == marker_y[m]) {
+                    marker_frame = m == 0 ? 2 : m == 1 ? 0x0b : 0x0a;
+                    flags |= 0x40;
+                    marker_drawn = 1;
+                    break;
+                }
+            }
+        }
         style = cell->map_graphic_selector_valid ? cell->map_graphic_selector :
             saved && saved->sksave_map_owner_valid
                 ? dm2_saved_map_graphics_style(&saved->sksave_map_owner, cell->map)
@@ -19043,12 +19084,9 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
             flags |= 0x20;
         if (cell->map == teleport_map && cell->x == teleport_x && cell->y == teleport_y)
             flags |= 0x20;
-        if (cls_receipt.valid && (missile != 0xffffu || (destination >> 10) != 63u)) {
-            int frame = -1;
+        if (cls_receipt.valid && marker_frame >= 0) {
+            int frame = marker_frame;
             DM2_MagicMapAtlas *markers;
-            if ((destination >> 10) != 63u && cell->map == (destination >> 10) &&
-                cell->x == (destination & 31) && cell->y == ((destination >> 5) & 31))
-                frame = 2;
             markers = frame >= 0 ? dm2_map_atlas(d, DM2_GDAT_CATEGORY_CONTAINERS,
                                                    cls2, 0x40) : NULL;
             if (markers && (frame + 1) * 7 <= markers->width)
