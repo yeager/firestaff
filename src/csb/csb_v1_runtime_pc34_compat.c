@@ -9235,6 +9235,25 @@ static void csb_v1_runtime_mark_champion_dead(
         profile, champion_index);
     (void)csb_v1_champion_kill(
         &profile->party_state.Champions[champion_index]);
+    profile->party_state.Champions[champion_index].MaximumDamageReceived = 0u;
+    if (profile->party_state.Champions[champion_index].PoisonEventCount) {
+        int event_index;
+        /* F0319 calls F0323 on death, including C75 events just queued
+         * before F0320 applied a lethal pending hit. */
+        for (event_index = 0;
+             event_index < profile->timeline_queue.maxEvents &&
+             event_index < DM1_EVENT_MAX_COUNT; ++event_index) {
+            struct DM1_Event_V1 *event =
+                &profile->timeline_queue.events[event_index];
+            if (event->type == DM1_EVENT_POISON_CHAMPION &&
+                event->priority == (uint8_t)champion_index) {
+                (void)dm1v1_event_delete(&profile->timeline_queue, event_index);
+                profile->csbwin_poison_event_attack_valid[event_index] = 0u;
+                profile->csbwin_poison_event_attack[event_index] = 0u;
+            }
+        }
+        profile->party_state.Champions[champion_index].PoisonEventCount = 0u;
+    }
     if (profile->party_state.LeaderIndex == champion_index ||
         profile->leader_index == champion_index) {
         next_leader = csb_v1_runtime_first_living_champion(
@@ -9285,7 +9304,7 @@ static void csb_v1_runtime_schedule_poison_champion_event(
     }
 }
 
-static void csb_v1_runtime_apply_poison_attack_to_champion(
+static int csb_v1_runtime_apply_poison_attack_to_champion(
     CSB_V1_RuntimeProfile *profile,
     int champion_index,
     int poison_attack)
@@ -9300,28 +9319,24 @@ static void csb_v1_runtime_apply_poison_attack_to_champion(
         champion_index >= profile->party_state.ChampionCount ||
         champion_index >= CSB_V1_MAX_CHAMPIONS ||
         poison_attack <= 0) {
-        return;
+        return 0;
     }
     champion = &profile->party_state.Champions[champion_index];
     if (champion->CurrentHealth <= 0 ||
         (champion->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD) != 0) {
-        return;
+        return 0;
     }
 
-    /* ReDMCSB CHAMPION.C F0322 lines 1949-1960 applies immediate
-     * max(1, Attack >> 6) damage, increments PoisonEventCount when
-     * rescheduling C75, and stores Attack-1 in EVENT.B.Attack. The shared
-     * event retains the low byte for ordinary V1 dispatch while the runtime
-     * slot receipt preserves the full CSBWin timerWord6 continuation. */
+    /* F0322 calls F0321 to accumulate damage in G0409. F0320 applies it
+     * after the timeline pass. CSBWin DamageCharacter likewise queues
+     * d.PendingDamage. C75 is scheduled before that damage is applied. */
     poison_damage = poison_attack >> 6;
     if (poison_damage < 1) poison_damage = 1;
-    if (poison_damage >= champion->CurrentHealth) {
-        champion->CurrentHealth = 0;
-        csb_v1_runtime_mark_champion_dead(profile, champion_index);
-        return;
-    }
-    champion->CurrentHealth = (int16_t)(champion->CurrentHealth -
-                                        poison_damage);
+    if (poison_damage > UINT16_MAX -
+            profile->champion_pending_damage[champion_index]) return 0;
+    profile->champion_pending_damage[champion_index] = (uint16_t)(
+        profile->champion_pending_damage[champion_index] + poison_damage);
+    champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
 
     dose = (unsigned int)champion->PoisonDose +
            (unsigned int)poison_attack;
@@ -9335,6 +9350,7 @@ static void csb_v1_runtime_apply_poison_attack_to_champion(
             champion_index,
             next_attack);
     }
+    return 1;
 }
 
 /* CSBWin DSA.cpp STKOP_CausePoison delegates its two source words to
@@ -9383,13 +9399,13 @@ static int csb_v1_runtime_dsa_commit_cause_poison(
     }
     champion = &profile->party_state.Champions[character_selector];
     event_count_before = champion->PoisonEventCount;
-    csb_v1_runtime_apply_poison_attack_to_champion(
-        profile, character_selector, poison_value);
+    if (!csb_v1_runtime_apply_poison_attack_to_champion(
+            profile, character_selector, poison_value)) return 0;
 
     /* A live survivor with a positive continuation must own one concrete
      * source C75.  A full queue cannot silently turn this into a partial
      * damage-only publish because the enclosing profile candidate is dropped. */
-    if (champion->CurrentHealth > 0 && poison_value > 1 &&
+    if (poison_value > 1 &&
         champion->PoisonEventCount != (uint8_t)(event_count_before + 1u)) {
         return 0;
     }
@@ -13962,30 +13978,18 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                     creature_index);
                 return;
             }
-            if (profile->party_state.Champions[champion_index].CurrentHealth <=
-                damage) {
-                profile->party_state.Champions[champion_index].Wounds =
-                    (uint16_t)(profile->party_state
-                                   .Champions[champion_index]
-                                   .Wounds |
-                               (uint16_t)combat.woundMaskAdded);
-                csb_v1_runtime_mark_champion_dead(profile, champion_index);
-            } else {
-                profile->party_state.Champions[champion_index].Wounds =
-                    (uint16_t)(profile->party_state
-                                   .Champions[champion_index]
-                                   .Wounds |
-                               (uint16_t)combat.woundMaskAdded);
-                profile->party_state.Champions[champion_index].CurrentHealth =
-                    (int16_t)(profile->party_state
-                                  .Champions[champion_index]
-                                  .CurrentHealth -
-                              damage);
+            /* F0321 accumulates the hit and wounds until F0320 after the
+             * timeline pass. F0322 can therefore schedule poison even when
+             * the preceding hit will prove lethal at that boundary. */
+            if (damage <= UINT16_MAX -
+                    profile->champion_pending_damage[champion_index]) {
+                profile->champion_pending_damage[champion_index] = (uint16_t)(
+                    profile->champion_pending_damage[champion_index] + damage);
+                profile->champion_pending_wounds[champion_index] |=
+                    (uint16_t)combat.woundMaskAdded;
                 if (combat.poisonAttackPending > 0) {
-                    csb_v1_runtime_apply_poison_attack_to_champion(
-                        profile,
-                        champion_index,
-                        combat.poisonAttackPending);
+                    (void)csb_v1_runtime_apply_poison_attack_to_champion(
+                        profile, champion_index, combat.poisonAttackPending);
                 }
             }
             csb_v1_runtime_schedule_c38_after_attack(
@@ -31681,6 +31685,9 @@ static int csb_v1_runtime_dsa_execution_receipt_current(
         champion = &profile->party_state.Champions[
             receipt->last_cause_poison_character_selector];
         if (champion->CurrentHealth != receipt->last_cause_poison_health_after ||
+            profile->champion_pending_damage[
+                receipt->last_cause_poison_character_selector] !=
+                receipt->last_cause_poison_pending_after ||
             champion->PoisonDose != receipt->last_cause_poison_dose_after ||
             champion->PoisonEventCount !=
                 receipt->last_cause_poison_event_count_after) {
@@ -34295,6 +34302,8 @@ int csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
     int cause_poison_attack = 0;
     int16_t cause_poison_health_before = 0;
     int16_t cause_poison_health_after = 0;
+    uint16_t cause_poison_pending_before = 0u;
+    uint16_t cause_poison_pending_after = 0u;
     uint16_t cause_poison_dose_before = 0u;
     uint16_t cause_poison_dose_after = 0u;
     uint8_t cause_poison_event_count_before = 0u;
@@ -34513,17 +34522,23 @@ int csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
         after = &profile_candidate.party_state.Champions[cause_poison_selector];
         if (before->CurrentHealth <= 0 ||
             (before->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_DEAD) != 0 ||
-            after->CurrentHealth >= before->CurrentHealth) {
+            after->CurrentHealth != before->CurrentHealth ||
+            profile_candidate.champion_pending_damage[cause_poison_selector] <=
+                profile->champion_pending_damage[cause_poison_selector]) {
             free(dungeon_raw_candidate);
             return 0;
         }
         cause_poison_health_before = before->CurrentHealth;
         cause_poison_health_after = after->CurrentHealth;
+        cause_poison_pending_before =
+            profile->champion_pending_damage[cause_poison_selector];
+        cause_poison_pending_after =
+            profile_candidate.champion_pending_damage[cause_poison_selector];
         cause_poison_dose_before = before->PoisonDose;
         cause_poison_dose_after = after->PoisonDose;
         cause_poison_event_count_before = before->PoisonEventCount;
         cause_poison_event_count_after = after->PoisonEventCount;
-        if (after->CurrentHealth > 0 && cause_poison_attack > 1) {
+        if (cause_poison_attack > 1) {
             cause_poison_timer_attack = (uint16_t)(cause_poison_attack - 1);
             if (after->PoisonEventCount !=
                     (uint8_t)(before->PoisonEventCount + 1u) ||
@@ -35027,6 +35042,9 @@ int csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
     }
     if (cause_poison_receipt_valid) {
         profile->party_state = profile_candidate.party_state;
+        memcpy(profile->champion_pending_damage,
+               profile_candidate.champion_pending_damage,
+               sizeof(profile->champion_pending_damage));
         profile->leader_index = profile_candidate.leader_index;
         profile->game_over = profile_candidate.game_over;
         profile->timeline_queue = profile_candidate.timeline_queue;
@@ -35422,6 +35440,10 @@ int csb_v1_runtime_run_csbwin_dsa_filter_stack_action(
             cause_poison_health_before;
         execution_receipt.last_cause_poison_health_after =
             cause_poison_health_after;
+        execution_receipt.last_cause_poison_pending_before =
+            cause_poison_pending_before;
+        execution_receipt.last_cause_poison_pending_after =
+            cause_poison_pending_after;
         execution_receipt.last_cause_poison_dose_before =
             cause_poison_dose_before;
         execution_receipt.last_cause_poison_dose_after =

@@ -1795,8 +1795,9 @@ static void test_timeline_corridor_text_and_generator_mutations(void)
               profile.audio_runtime.totalRequests ==
                   c38_audio_requests_before + 1u,
           "bounded C38 attack requests source-mapped prioritized attack sound");
-    CHECK(profile.timeline_queue.eventCount == 1,
-          "bounded C38 attack queues one F0208 continuation");
+    CHECK(profile.timeline_queue.eventCount == 2 &&
+              find_queued_event_type(&profile, DM1_EVENT_HIDE_DAMAGE_RECEIVED) >= 0,
+          "bounded C38 attack queues F0208 continuation and F0320's C12");
     c33_event_index =
         find_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_0);
     c38_event_index =
@@ -3777,7 +3778,7 @@ static void test_c38_poison_followup_and_c75_tick(void)
           "poison C38 dispatch remains a creature-AI event");
     CHECK(profile.party_state.Champions[0].CurrentHealth ==
               500 - expected_damage - poison_damage,
-          "poison C38 applies melee damage plus immediate F0322 poison damage");
+          "F0320 applies the queued C38 and F0322 poison damage together");
     CHECK(profile.party_state.Champions[0].PoisonDose ==
               (uint16_t)expected_poison &&
               profile.party_state.Champions[0].PoisonEventCount == 1u,
@@ -3823,6 +3824,22 @@ static void test_c38_poison_followup_and_c75_tick(void)
     CHECK(profile.party_state.Champions[0].PoisonEventCount == 1u &&
               find_queued_event_type(&profile, DM1_EVENT_POISON_CHAMPION) >= 0,
           "C75 decrements the consumed event then reschedules Attack-1");
+
+    {
+        int next_poison = find_queued_event_type(&profile, DM1_EVENT_POISON_CHAMPION);
+        CHECK(next_poison >= 0, "lethal C75 fixture has a continuation");
+        if (next_poison >= 0) {
+            profile.party_state.Champions[0].CurrentHealth = 1;
+            profile.timeline_queue.events[next_poison].map_time =
+                DM1_MAP_TIME_MAKE(profile.current_level, profile.game_time);
+            (void)dm1v1_event_fix_existing_placement(&profile.timeline_queue, next_poison);
+            CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                      profile.party_state.Champions[0].CurrentHealth == 0 &&
+                      profile.party_state.Champions[0].PoisonEventCount == 0u &&
+                      find_queued_event_type(&profile, DM1_EVENT_POISON_CHAMPION) < 0,
+                  "F0320 kills after C75 reschedules and F0319 removes poison timers");
+        }
+    }
 }
 
 static int test_csb_giggler_group_slot_chain_contains(const uint8_t *raw,

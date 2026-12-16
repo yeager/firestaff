@@ -1238,7 +1238,9 @@ static void test_cause_poison_runtime_save_transaction(void)
               receipt.last_cause_poison_character_selector == 0 &&
               receipt.last_cause_poison_attack == 128 &&
               receipt.last_cause_poison_health_before == 20 &&
-              receipt.last_cause_poison_health_after == 18 &&
+              receipt.last_cause_poison_health_after == 20 &&
+              receipt.last_cause_poison_pending_before == 0u &&
+              receipt.last_cause_poison_pending_after == 2u &&
               receipt.last_cause_poison_dose_before == 0u &&
               receipt.last_cause_poison_dose_after == 128u &&
               receipt.last_cause_poison_event_count_before == 0u &&
@@ -1253,7 +1255,11 @@ static void test_cause_poison_runtime_save_transaction(void)
           "CausePoison receipt rejects mutated TT_75 event material");
     profile.timeline_queue.events[receipt.last_cause_poison_timer_event_index]
         .map_time ^= 1u;
-    for (tick = 0; tick < 37; ++tick) {
+    check(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.party_state.Champions[0].CurrentHealth == 18 &&
+              profile.champion_pending_damage[0] == 0u,
+          "F0320 applies the queued poison damage on the next game-loop pass");
+    for (tick = 1; tick < 37; ++tick) {
         check(csb_v1_runtime_tick_v1(&profile) == 1,
               "CausePoison advances the source-owned C75 timeline");
     }

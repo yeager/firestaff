@@ -268,6 +268,8 @@ typedef struct {
     int32_t last_cause_poison_attack;
     int16_t last_cause_poison_health_before;
     int16_t last_cause_poison_health_after;
+    uint16_t last_cause_poison_pending_before;
+    uint16_t last_cause_poison_pending_after;
     uint16_t last_cause_poison_dose_before;
     uint16_t last_cause_poison_dose_after;
     uint8_t last_cause_poison_event_count_before;
