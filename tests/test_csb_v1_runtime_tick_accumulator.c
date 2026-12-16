@@ -1635,6 +1635,65 @@ static void test_csb_f0407_action_light(void)
     }
 }
 
+static void test_csb_f0407_heal_base_xp(void)
+{
+    static const CSB_V1_VariantId zero[] = {
+        CSB_V1_VARIANT_ST_F20E, CSB_V1_VARIANT_ST_F20J,
+        CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+        CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA
+    };
+    for (unsigned i = 0; i < sizeof(zero) / sizeof(zero[0]); ++i)
+        CHECK(csb_v1_runtime_action_heal_zero_base_xp_pc34(zero[i]),
+              "F0407 HEAL MEDIA359 has zero base experience");
+    CHECK(!csb_v1_runtime_action_heal_zero_base_xp_pc34(CSB_V1_VARIANT_AMIGA35_EN) &&
+          !csb_v1_runtime_action_heal_zero_base_xp_pc34(CSB_V1_VARIANT_AMIGA35_MULTI),
+          "F0407 HEAL MEDIA728 retains its five base experience");
+}
+
+/* MENU.C C039 uses G0496[39] = WATER and M002 (modulo).
+ * Independent C73 timers must expire independently. */
+static void test_csb_f0407_action_window(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN,
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_FMTOWNS_EN};
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_Champion *c;
+        uint32_t seed;
+        unsigned delay;
+        int skill, found = 0;
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = variants[v]; p.party_state_valid = 1;
+        p.party_state.ChampionCount = p.champion_count = 1;
+        p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 12345;
+        p.current_level = 2;
+        c = &p.party_state.Champions[0];
+        c->CurrentHealth = 100; c->SkillExperienceValid = 1;
+        for (int j = 0; j < CSB_V1_SLOT_COUNT; ++j) c->Slots[j] = THING_NONE;
+        c->SkillExperience[18] = 4000;
+        skill = csb_v1_runtime_get_champion_skill_level(&p, 0, 18);
+        seed = 12345u * UINT32_C(0xbb40e62d) + 11u;
+        delay = ((seed >> 8) & 0xffffu) % (unsigned)(skill + 8) + 5u;
+        CHECK(csb_v1_runtime_action_window_f0407_pc34(&p, 0) &&
+              p.csbwin_random_seed == seed && p.party_state.Event73CountThievesEye == 1 &&
+              p.csbwin_character_tail_see_thru_walls == 1,
+              "F0407 WINDOW uses native WATER skill and random stream");
+        for (int j = 0; j < DM1_EVENT_MAX_COUNT; ++j)
+            if (p.timeline_queue.events[j].type == DM1_EVENT_THIEVES_EYE &&
+                DM1_MAP_TIME_TIME(p.timeline_queue.events[j].map_time) == delay &&
+                DM1_MAP_TIME_MAP(p.timeline_queue.events[j].map_time) == 2) found++;
+        CHECK(found == 1, "F0407 WINDOW schedules C73 with source modulo duration");
+        CHECK(csb_v1_runtime_action_window_f0407_pc34(&p, 0) &&
+              p.party_state.Event73CountThievesEye == 2,
+              "F0407 WINDOW stacks independent C73 events");
+        p.game_time = 40;
+        CHECK(csb_v1_runtime_tick_v1(&p) && p.party_state.Event73CountThievesEye == 0 &&
+              p.csbwin_character_tail_see_thru_walls == 0,
+              "F0257 C73 expires both window counters");
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
 /* MENU.C F0403/F0407 C033/C034: low mana still schedules a
  * half-duration event; zero mana schedules nothing. */
 static void test_csb_f0403_action_shields(void)
@@ -11415,6 +11474,7 @@ static void test_csbwin_gameblock2_summary_applies_runtime_handoff(void)
               profile.party_state.Champions[0].Fingerprint == 0xBEEFu &&
               profile.party_state.Champions[0].CauseOfDamage == 0x0042u &&
               profile.party_state.Champions[0].MonsterCausingDamage == 0x0055u &&
+              profile.party_state.Champions[0].ActionDefense == (uint16_t)-7 &&
               profile.party_state.Champions[0].CsbWinWord64 == -7,
           "CSBWin champion handoff copies status, food, water, load, and body metadata");
     CHECK(strcmp(profile.party_state.Champions[1].Name, "BORIS") == 0 &&
@@ -11425,6 +11485,7 @@ static void test_csbwin_gameblock2_summary_applies_runtime_handoff(void)
     profile.current_level = 6;
     {
         CSB_V1_CSBWin512BodyReport exported;
+        profile.party_state.Champions[0].ActionDefense = (uint16_t)-14;
         memset(&exported, 0, sizeof(exported));
         CHECK(csb_v1_runtime_export_csbwin_champion_summaries(
                   &profile, &exported) == 2,
@@ -11492,7 +11553,7 @@ static void test_csbwin_gameblock2_summary_applies_runtime_handoff(void)
                   exported.champions[0].fingerprint == 0xBEEFu &&
                   exported.champions[0].cause_of_damage == 0x0042u &&
                   exported.champions[0].monster_causing_damage == 0x0055u &&
-                  exported.champions[0].word64 == -7,
+                  exported.champions[0].word64 == -14,
               "CSBWin champion export preserves status and body metadata");
         CHECK(exported.champions[2].valid == 0 &&
                   exported.champions[3].valid == 0,
@@ -13240,6 +13301,8 @@ int main(void)
     test_csb_f0412_light_and_darkness();
     test_csb_f0412_party_shield();
     test_csb_f0407_action_light();
+    test_csb_f0407_action_window();
+    test_csb_f0407_heal_base_xp();
     test_csb_f0403_action_shields();
     test_csb_f0412_fire_shield();
     test_csb_f0412_magic_map();

@@ -20762,6 +20762,31 @@ fail:
     return 0;
 }
 
+/* F0405 decrements the charge bits in the action-hand thing record. */
+static void csb_v1_runtime_decrement_action_hand_charges(
+    CSB_V1_RuntimeProfile *profile, const CSB_V1_Champion *c)
+{
+    uint16_t thing;
+    uint8_t *record;
+    unsigned word;
+    int type, size, shift, mask, charges;
+    thing = c->Slots[CSB_V1_SLOT_ACTION_HAND];
+    if (thing == THING_NONE || thing == THING_ENDOFLIST || !profile->dungeon_handle)
+        return;
+    record = csb_v1_runtime_mutable_thing_record(profile->dungeon_handle, thing, &type, &size);
+    if (!record || size < 4) return;
+    if (type == THING_TYPE_WEAPON) { shift = 10; mask = 15; }
+    else if (type == THING_TYPE_ARMOUR) { shift = 9; mask = 15; }
+    else if (type == THING_TYPE_JUNK) { shift = 14; mask = 3; }
+    else return;
+    word = csb_v1_runtime_read_u16(record + 2);
+    charges = (int)((word >> shift) & (unsigned)mask);
+    if (charges > 0) {
+        word = (word & ~((unsigned)mask << shift)) | ((unsigned)(charges - 1) << shift);
+        csb_v1_runtime_write_u16(record + 2, (uint16_t)word);
+    }
+}
+
 /* MENU.C F0407:1607-1612, F0404:1135-1140 and F0405.
  * C70 owns the two-step decay. Charges belong to the native object. */
 int csb_v1_runtime_action_light_f0407_pc34(
@@ -20770,9 +20795,6 @@ int csb_v1_runtime_action_light_f0407_pc34(
     CSB_V1_Champion *c;
     struct DM1_Event_V1 event;
     unsigned amount, word;
-    uint16_t thing;
-    uint8_t *record;
-    int type, size, shift, mask, charges;
     if (!profile || !profile->party_state_valid || champion_index < 0 ||
         champion_index >= profile->party_state.ChampionCount ||
         champion_index >= CSB_V1_MAX_CHAMPIONS || profile->current_level < 0 ||
@@ -20796,21 +20818,69 @@ int csb_v1_runtime_action_light_f0407_pc34(
     profile->party_state.MagicalLightAmount = (int16_t)(amount >= 32768u
         ? (int)amount - 65536 : (int)amount);
 
-    thing = c->Slots[CSB_V1_SLOT_ACTION_HAND];
-    if (thing == THING_NONE || thing == THING_ENDOFLIST || !profile->dungeon_handle)
+    csb_v1_runtime_decrement_action_hand_charges(profile, c);
+    return 1;
+}
+
+/* MENU.C G0497 C036: MEDIA359 (F20, A31/A33, F31)
+ * starts at zero; MEDIA728 (A35) starts at five. F0407 replaces this
+ * value with 2 + 2 per cycle only when healing actually occurs. */
+int csb_v1_runtime_action_heal_zero_base_xp_pc34(CSB_V1_VariantId variant)
+{
+    switch (variant) {
+    case CSB_V1_VARIANT_ST_F20E:
+    case CSB_V1_VARIANT_ST_F20J:
+    case CSB_V1_VARIANT_AMIGA31_EN:
+    case CSB_V1_VARIANT_AMIGA31_MULTI:
+    case CSB_V1_VARIANT_FMTOWNS_EN:
+    case CSB_V1_VARIANT_FMTOWNS_JA:
         return 1;
-    record = csb_v1_runtime_mutable_thing_record(profile->dungeon_handle, thing, &type, &size);
-    if (!record || size < 4) return 1;
-    if (type == THING_TYPE_WEAPON) { shift = 10; mask = 15; }
-    else if (type == THING_TYPE_ARMOUR) { shift = 9; mask = 15; }
-    else if (type == THING_TYPE_JUNK) { shift = 14; mask = 3; }
-    else return 1;
-    word = csb_v1_runtime_read_u16(record + 2);
-    charges = (int)((word >> shift) & (unsigned)mask);
-    if (charges > 0) {
-        word = (word & ~((unsigned)mask << shift)) | ((unsigned)(charges - 1) << shift);
-        csb_v1_runtime_write_u16(record + 2, (uint16_t)word);
+    default:
+        return 0;
     }
+}
+
+/* MENU.C F0407 C039: G0496[39] is C18 WATER. M002 uses
+ * modulo (not a bit mask), then C73 expires the independent counter. */
+int csb_v1_runtime_action_window_f0407_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index)
+{
+    CSB_V1_RuntimeProfile *staged;
+    CSB_V1_Champion *c;
+    struct DM1_Event_V1 event;
+    int skill, ticks;
+    if (!profile || !profile->party_state_valid || !profile->csbwin_random_seed_valid ||
+        champion_index < 0 || champion_index >= CSB_V1_MAX_CHAMPIONS ||
+        champion_index >= profile->party_state.ChampionCount ||
+        profile->party_state.Champions[champion_index].CurrentHealth <= 0 ||
+        profile->current_level < 0 || profile->current_level > 255 ||
+        profile->game_time > 0xffffffu) return 0;
+    skill = csb_v1_runtime_get_champion_skill_level(profile, champion_index, 18);
+    if (skill < 0 || skill > 127 ||
+        !(staged = (CSB_V1_RuntimeProfile *)malloc(sizeof(*staged)))) return 0;
+    *staged = *profile;
+    ticks = csb_v1_runtime_main_random16(staged) % (skill + 8) + 5;
+    if ((unsigned)ticks > 0xffffffu - staged->game_time) {
+        free(staged);
+        return 0;
+    }
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_THIEVES_EYE;
+    event.map_time = DM1_MAP_TIME_MAKE(staged->current_level, staged->game_time + (unsigned)ticks);
+    if (csb_v1_runtime_add_timeline_event(staged, &event) < 0) {
+        free(staged);
+        return 0;
+    }
+    staged->csbwin_character_tail_see_thru_walls =
+        (uint8_t)(staged->csbwin_character_tail_see_thru_walls + 1u);
+    staged->party_state.Event73CountThievesEye = staged->csbwin_character_tail_see_thru_walls;
+    profile->party_state = staged->party_state;
+    profile->timeline_queue = staged->timeline_queue;
+    profile->csbwin_random_seed = staged->csbwin_random_seed;
+    profile->csbwin_character_tail_see_thru_walls = staged->csbwin_character_tail_see_thru_walls;
+    c = &profile->party_state.Champions[champion_index];
+    csb_v1_runtime_decrement_action_hand_charges(profile, c);
+    free(staged);
     return 1;
 }
 
@@ -27571,6 +27641,8 @@ int csb_v1_runtime_apply_csbwin_champion_summaries(
         dst->CurrentMana = src->mana;
         dst->MaximumMana = src->max_mana;
         dst->CsbWinWord64 = src->word64;
+        /* CSBWin word +64 is CHAMPION.ActionDefense. */
+        dst->ActionDefense = (uint16_t)src->word64;
         for (stat_index = 0; stat_index < CSB_V1_STAT_COUNT; ++stat_index) {
             const int csbwin_attr = attr_to_stat[stat_index];
             dst->Statistics[stat_index][CSB_V1_STAT_MIN] =
@@ -27733,7 +27805,7 @@ int csb_v1_runtime_export_csbwin_champion_summaries(
         dst->max_stamina = src->MaximumStamina;
         dst->mana = src->CurrentMana;
         dst->max_mana = src->MaximumMana;
-        dst->word64 = src->CsbWinWord64;
+        dst->word64 = (int16_t)src->ActionDefense;
         dst->food = src->Food;
         dst->water = src->Water;
         for (stat_index = 0; stat_index < CSB_V1_STAT_COUNT; ++stat_index) {
@@ -35524,7 +35596,14 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             }
             champion->EnableActionEventIndex = -1;
             champion->Attributes &= (uint16_t)~0x0008u;
-            champion->CsbWinWord64 = 0;
+            if (champion->ActionIndex != CSB_V1_ACTION_NONE &&
+                champion->ActionIndex < 44u) {
+                /* F0253 removes this action's signed G0495 modifier.
+                 * Other defense contributions remain in the source word. */
+                champion->ActionDefense = (uint16_t)(champion->ActionDefense -
+                    dm1_v1_graphic560_action_defense_get_pc34(champion->ActionIndex));
+                champion->CsbWinWord64 = (int16_t)champion->ActionDefense;
+            }
             champion->ActionIndex = CSB_V1_ACTION_NONE;
         }
         /* Function 11 aliases the shared action-enable event. A malformed

@@ -2978,6 +2978,13 @@ int csb_v1_runtime_cast_magic_map_pc34(
 int csb_v1_runtime_action_light_f0407_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index);
 
+/* MEDIA359 G0497 gives C036 HEAL zero base XP before any healing. */
+int csb_v1_runtime_action_heal_zero_base_xp_pc34(CSB_V1_VariantId variant);
+
+/* F0407 C039 WINDOW: native WATER skill, random C73 duration and F0405. */
+int csb_v1_runtime_action_window_f0407_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index);
+
 /* F0403/F0407 action shields. Returns 1 when handled, with success
  * separately indicating the full-mana cast. Low mana still creates an
  * event; zero mana does not. */

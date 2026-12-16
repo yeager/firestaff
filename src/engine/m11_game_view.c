@@ -73437,12 +73437,21 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                 !healPlan.valid) {
                 return 0;
             }
+            if ((healPlan.alreadyFullHealth || healPlan.noMana) &&
+                state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                outActionExperienceGain) {
+                const CSB_V1_BootProfile *profile =
+                    (const CSB_V1_BootProfile *)state->csbBootProfile;
+                if (profile && csb_v1_runtime_action_heal_zero_base_xp_pc34(
+                        profile->runtime.variant_id))
+                    *outActionExperienceGain = 0;
+            }
             if (healPlan.alreadyFullHealth) {
                 /* ReDMCSB MENU.C F0407 lines 1275 and 1524-1539 leaves
                  * ActionPerformed TRUE when HEAL has no missing health; the
-                 * PC34 EN/I34E G0497 HEAL entry remains active, so the common
-                 * tail still disables the action, spends stamina, and awards
-                 * table XP. */
+                 * G0497 entry remains active, so the common tail still
+                 * disables the action and spends stamina. The base XP is
+                 * zero for MEDIA359 and five for MEDIA728. */
                 m11_log_event(state, M11_COLOR_YELLOW,
                               "T%u: %s IS ALREADY AT FULL HEALTH",
                               (unsigned int)state->world.gameTick,
@@ -73551,6 +73560,14 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
              * ~1518-1526): duration is random(skill + 8) + 5, then a
              * C73 Thieves Eye timeout is scheduled and the party C73
              * counter is incremented before F0405 decrements charges. */
+            if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+                CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+                if (!profile || !csb_v1_runtime_action_window_f0407_pc34(
+                        &profile->runtime, championIndex)) return 0;
+                m11_log_event(state, M11_COLOR_LIGHT_GREEN, "T%u: %s OPENS A MAGIC WINDOW",
+                              (unsigned)state->world.gameTick, champName);
+                return 1;
+            }
             skillLevel = M11_GameView_GetSkillLevel(state, championIndex,
                                                     DM1_SKILL_IDX_EARTH);
             if (skillLevel < 0) skillLevel = 0;
