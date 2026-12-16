@@ -757,6 +757,15 @@ target_include_directories(test_nexus_v1_fixed_turn PRIVATE ${CMAKE_CURRENT_SOUR
 add_test(NAME nexus_v1_fixed_turn COMMAND test_nexus_v1_fixed_turn)
 set_tests_properties(nexus_v1_fixed_turn PROPERTIES LABELS "nexus;movement;capture-aligned")
 
+add_executable(test_nexus_v1_sh2_trig
+    tests/test_nexus_v1_sh2_trig.c
+    src/nexus/nexus_v1_sh2_trig.c)
+target_include_directories(test_nexus_v1_sh2_trig PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+add_test(NAME nexus_v1_sh2_trig_retail COMMAND test_nexus_v1_sh2_trig)
+set_tests_properties(nexus_v1_sh2_trig_retail PROPERTIES
+    SKIP_RETURN_CODE 77 LABELS "nexus;projection;retail-data"
+    ENVIRONMENT "FIRESTAFF_NEXUS_DATA_DIR=${FIRESTAFF_WORKSPACE_DATA_DIR}/nexus")
+
 add_executable(test_nexus_v1_fixed_projection
     tests/test_nexus_v1_fixed_projection.c
     src/nexus/nexus_v1_fixed_projection.c

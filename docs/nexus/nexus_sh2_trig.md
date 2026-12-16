@@ -1,0 +1,47 @@
+# Nexus SH-2 trigonometry
+
+The retail `DM.BIN` contains the signed big-endian lookup table used by
+the software cosine and sine routines at Saturn addresses `0x06087424`
+and `0x06087450`. The table starts at file offset `0x7745c`. The
+corresponding loaded address is `0x0608745c`. The Japanese retail file and
+the local English retail file have the same SHA-256
+`3bbca125e0bfb486897e4926541e7c31adbff010d01a9b0c736637f432aad124`.
+
+The routines discard the low four angle bits, reflect the second half
+of the table, sign-extend the selected word, and shift it left twice.
+Sine uses the cosine routine with a wrapped `0xc000` angle offset.
+The native helper reads the table from the supplied file. No table is
+copied into the source tree.
+
+A complete Ymir read trace for Japanese retail frame 1605 records seven
+reads at the table-load instruction. Each address equals the loaded table
+base plus the reflected byte offset in R4. The full 4,098 table bytes also
+match the captured WRAM image.
+
+## SCU DSP rotation inputs
+
+The scene traversal calls `0x060426a4`. This routine folds a signed
+16-bit angle into a quadrant and interpolates a separate table at
+`DM.BIN` offset `0x3273c`. Each table entry contains a delta and a
+base word. The routine writes cosine, sine, and sine to the SCU DSP data
+port at `0x25fe008c`. The output uses a maximum magnitude of 65,535.
+The native helper `nexus_v1_sh2_dsp_trig` reproduces these writes.
+
+A complete Ymir trace of Japanese retail frame 1605 contains 57 calls.
+The native helper and the independent Python calculation match all
+171 recorded port writes. This verifies the inputs supplied to the DSP.
+The DSP program and its resulting matrices still require verification.
+
+To repeat the comparison with a capture containing the SH-2 read at
+`0x060426d2` and writes to the DSP data port, run
+
+```sh
+python3 scripts/analyze_nexus_ymir_dsp_trig.py CAPTURE_DUMPS DM.BIN --frame 1605
+```
+
+Pass `--native-library PATH` to compare a shared library built from
+`src/nexus/nexus_v1_sh2_trig.c` as well. The analyzer rejects incomplete
+traces and checks the port-write order.
+
+Run `ctest -R nexus_v1_sh2_trig_retail` to verify the native helpers
+against the installed retail data. The test skips if `DM.BIN` is absent.
