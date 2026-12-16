@@ -12998,3 +12998,10 @@ checks ordered bus and VDC writes.
 
 The [scene direction step](docs/THERON_V1_SCENE_DIRECTION_STEP.md)
 models the bounded regional direction and row updates.
+
+The [scene camera](docs/THERON_V1_SCENE_CAMERA.md) now authenticates both
+regional source layouts. The [plain bitmap lookup](parity-evidence/theron_v1_bitmap_lookup_flow_20261216.md)
+replays five cold JP flows, including nonzero VWR writes. The
+[compact stage text](docs/source-lock/theron-disassembly/theron-stage-compact-text-20261216.md)
+matches 160 ordered cold JP VWR commits and the resulting VRAM. Its caller
+still owns pointer resolution and initial cursor state.
