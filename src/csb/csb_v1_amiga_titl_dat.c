@@ -171,6 +171,7 @@ int csb_v1_amiga_grf1_decode_base(const uint8_t *stream,
         uint8_t command;
         uint8_t color;
         size_t count;
+        int literal_leading_pixel;
 
         if (source >= stream_size) return 0;
         command = stream[source++];
@@ -186,6 +187,7 @@ int csb_v1_amiga_grf1_decode_base(const uint8_t *stream,
             }
         }
         if (count == 0u) return 0;
+        literal_leading_pixel = (int)(count & 1u);
         /* EXPAND.C returns once the destination bitmap is full, even when
          * this encoded run describes more pixels than remain. */
         if (count > total - pixel) count = total - pixel;
@@ -196,7 +198,7 @@ int csb_v1_amiga_grf1_decode_base(const uint8_t *stream,
             memset(pixels + pixel, color, count);
             pixel += count;
         } else if ((command & 0x20u) == 0u) {
-            if ((count & 1u) != 0u) {
+            if (literal_leading_pixel) {
                 pixels[pixel++] = color;
                 --count;
             }
@@ -205,8 +207,11 @@ int csb_v1_amiga_grf1_decode_base(const uint8_t *stream,
                 if (source >= stream_size) return 0;
                 packed = stream[source++];
                 pixels[pixel++] = (uint8_t)(packed >> 4u);
-                pixels[pixel++] = (uint8_t)(packed & 0x0fu);
-                count -= 2u;
+                --count;
+                if (count != 0u) {
+                    pixels[pixel++] = (uint8_t)(packed & 0x0fu);
+                    --count;
+                }
             }
         } else {
             size_t previous = (size_t)width;
@@ -334,7 +339,9 @@ static int csb_v1_amiga_grf1_apply_delta_in_place(
             memset(pixels + pixel, color, draw_count);
         } else if ((command & 0x20u) == 0u) {
             size_t written = 0u;
-            if ((draw_count & 1u) != 0u) {
+            /* F0466 selects the leading colour from the encoded count.
+             * Clipping at the bitmap end must preserve that selection. */
+            if ((count & 1u) != 0u) {
                 pixels[pixel + written++] = color;
             }
             while (written < draw_count) {
@@ -342,7 +349,9 @@ static int csb_v1_amiga_grf1_apply_delta_in_place(
                 if (source >= stream_size) return 0;
                 packed = stream[source++];
                 pixels[pixel + written++] = (uint8_t)(packed >> 4u);
-                pixels[pixel + written++] = (uint8_t)(packed & 0x0fu);
+                if (written < draw_count) {
+                    pixels[pixel + written++] = (uint8_t)(packed & 0x0fu);
+                }
             }
             pixel += draw_count;
             continue;

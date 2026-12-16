@@ -8,6 +8,34 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* F0466 stops at the bitmap boundary even in the middle of a packed
+ * literal. The encoded count, rather than the clipped count, determines
+ * whether the command's low nibble is a leading pixel. */
+static int check_clipped_literal(void)
+{
+    static const uint8_t stream[] = {
+        0x01, 0x40, 0x00, 0xc8, /* 320 x 200 */
+        0xc1, 0xf9, 0xfe,       /* 63999 pixels of colour 1 */
+        0x95, 0x01, 0xab        /* two literals, only high nibble fits */
+    };
+    uint8_t *pixels = (uint8_t *)malloc(64001u);
+    int ok;
+    if (!pixels) return 0;
+    memset(pixels, 0, 64001u);
+    pixels[64000u] = 0x7eu;
+    ok = csb_v1_amiga_grf1_decode_base(stream, sizeof(stream), pixels,
+                                       64000u, NULL) &&
+         pixels[63998u] == 1u && pixels[63999u] == 10u &&
+         pixels[64000u] == 0x7eu;
+    memset(pixels, 0, 64000u);
+    ok = ok && csb_v1_amiga_grf1_apply_delta(stream, sizeof(stream), pixels,
+                                             64000u, NULL) &&
+         pixels[63998u] == 1u && pixels[63999u] == 10u &&
+         pixels[64000u] == 0x7eu;
+    free(pixels);
+    return ok;
+}
+
 int main(void)
 {
     const char *path = getenv("FIRESTAFF_CSB_AMIGA_TITL");
@@ -24,6 +52,10 @@ int main(void)
     uint64_t frame_hash = UINT64_C(1469598103934665603);
     size_t pixel_index;
 
+    if (!check_clipped_literal()) {
+        fputs("FAIL: F0466 clipped literal order or destination boundary\n", stderr);
+        return 1;
+    }
     if (!path || !*path) {
         puts("skip: FIRESTAFF_CSB_AMIGA_TITL is not set");
         return 77;
@@ -70,7 +102,9 @@ int main(void)
         pixels[89u * 320u + 186u] != 7u) {
         free(pixels);
         free(data);
-        fputs("FAIL: cannot decode real Amiga TITL.DAT EN frame\n", stderr);
+        fprintf(stderr, "FAIL: cannot decode real Amiga TITL.DAT EN frame (%u x %u, %zu bytes, %zu pixels)\n",
+                (unsigned)frame.width, (unsigned)frame.height,
+                frame.source_bytes_consumed, frame.decoded_pixel_count);
         return 1;
     }
     /* The first thirty DL records have complete source-backed command streams.
