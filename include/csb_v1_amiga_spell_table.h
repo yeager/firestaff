@@ -17,4 +17,9 @@ typedef enum {
 int csb_v1_amiga_spell_table_from_program(
     const uint8_t *program, size_t size, CSB_AmigaSpellEdition edition,
     CSB_V1_MagicSpellTablePc34 *out);
+/* Publish both source-owned G0485/G0486 and G0487 from the same
+ * authenticated DATA hunk. Both outputs are cleared on failure. */
+int csb_v1_amiga_spell_table_and_cost_from_program(
+    const uint8_t *program, size_t size, CSB_AmigaSpellEdition edition,
+    CSB_V1_MagicSpellTablePc34 *out, CSB_V1_MagicRuneCostTablePc34 *out_cost);
 #endif

@@ -27255,19 +27255,29 @@ static int m11_csb_consume_source_rune_cost(
     }
     champion = &state->world.party.champions[caster];
     power_rune = symbol_step == 0 ? -1 : (int)state->spellBuffer.runes[0];
-    /* ReDMCSB MENU.C's G0485--G0487 Graphic560 records are loaded into the
-     * original executable's menu-data block, not an arbitrary IMG3 entry in
-     * GRAPHICS.DAT. Use the source-locked PC34 G0485/G0486 owner directly;
-     * CSBgraphics.dat is an optional CSBWin override and is not game-rule
-     * data. */
-    memset(&source_cost, 0, sizeof(source_cost));
-    if (!dm1_v1_graphic560_symbol_mana_cost_f0399_pc34(
-            symbol_step, symbol_index, (char)power_rune, &source_cost) ||
-        !source_cost.accepted) {
-        m11_set_status(state, "RUNE", "CSB RUNE DATA UNAVAILABLE");
-        return 0;
+    /* F0399 debits the selected program's G0485/G0486 before appending
+     * a symbol. Original Amiga programs bind these tables from C03_GAME;
+     * other CSB editions retain their existing source-locked owner. */
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) {
+        if (!csb_v1_magic_rune_cost_compute_pc34(
+                &profile->amiga_magic_rune_cost_table, symbol_step,
+                symbol_index, power_rune, &cost)) {
+            m11_set_status(state, "RUNE", "CSB RUNE DATA UNAVAILABLE");
+            return 0;
+        }
+    } else {
+        memset(&source_cost, 0, sizeof(source_cost));
+        if (!dm1_v1_graphic560_symbol_mana_cost_f0399_pc34(
+                symbol_step, symbol_index, (char)power_rune, &source_cost) ||
+            !source_cost.accepted) {
+            m11_set_status(state, "RUNE", "CSB RUNE DATA UNAVAILABLE");
+            return 0;
+        }
+        cost = source_cost.manaCost;
     }
-    cost = source_cost.manaCost;
     if (cost < 0 || champion->mana.current < cost) {
         m11_set_status(state, "RUNE", "NOT ENOUGH MANA");
         return 0;

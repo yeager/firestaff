@@ -1330,8 +1330,9 @@ static int csb_v1_boot_load_amiga_spell_table(CSB_V1_BootProfile *profile)
     }
     if (!md5 || strcmp(actual, md5) != 0 ||
         !asset_read_path_alloc(path, &bytes, &size)) return 0;
-    ok = csb_v1_amiga_spell_table_from_program(
-        bytes, size, edition, &profile->atari_magic_spell_table);
+    ok = csb_v1_amiga_spell_table_and_cost_from_program(
+        bytes, size, edition, &profile->atari_magic_spell_table,
+        &profile->amiga_magic_rune_cost_table);
     free(bytes);
     return ok;
 }
@@ -10176,6 +10177,8 @@ int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile)
     (void)csb_v1_boot_load_action_names_c699(profile);
     memset(&profile->atari_magic_spell_table, 0,
            sizeof(profile->atari_magic_spell_table));
+    memset(&profile->amiga_magic_rune_cost_table, 0,
+           sizeof(profile->amiga_magic_rune_cost_table));
     if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
         profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
         CSB_AtariStLoader loader;

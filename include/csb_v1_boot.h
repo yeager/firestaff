@@ -202,6 +202,8 @@ typedef struct CSB_V1_BootProfile {
 
     /* Source-verified Atari C560/G0487, retained for the CSB cast owner. */
     CSB_V1_MagicSpellTablePc34 atari_magic_spell_table;
+    /* Original Amiga C03_GAME DATA G0485/G0486; empty for other editions. */
+    CSB_V1_MagicRuneCostTablePc34 amiga_magic_rune_cost_table;
 
     CSB_V1_RuntimeProfile runtime;
 } CSB_V1_BootProfile;

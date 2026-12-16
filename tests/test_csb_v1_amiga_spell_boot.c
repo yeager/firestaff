@@ -33,6 +33,28 @@ int main(void)
              p.variant_id == variants[i] && p.assets_verified &&
              csb_v1_boot_enter_game(&p) == 0;
         spell = csb_v1_magic_spell_lookup_pc34(&p.atari_magic_spell_table, runes);
+        /* SYMBOL.C F0399 uses the selected row, then the first
+         * symbol's multiplier for nonzero steps, with integer truncation. */
+        static const unsigned char base[4][6] = {
+            {1,2,3,4,5,6}, {2,3,4,5,6,7}, {4,5,6,7,7,9}, {2,2,3,4,6,7}
+        };
+        static const unsigned char multiplier[6] = {8,12,16,20,24,28};
+        int row, column, power;
+        for (row = 0; row < 4; ++row) {
+            for (column = 0; column < 6; ++column) {
+                for (power = 0; power < 6; ++power) {
+                    int cost = -1;
+                    int expected = row ? (base[row][column] * multiplier[power]) >> 3
+                                       : base[row][column];
+                    if (!csb_v1_magic_rune_cost_compute_pc34(
+                            &p.amiga_magic_rune_cost_table, row, column,
+                            0x60 + power, &cost) || cost != expected)
+                        ok = 0;
+                }
+            }
+        }
+        ok = ok && p.amiga_magic_rune_cost_table.valid &&
+             p.amiga_magic_rune_cost_table.decoded_payload_fnv1a == fingerprints[i];
         ok = ok && p.atari_magic_spell_table.valid &&
              p.atari_magic_spell_table.spell_count == 29u &&
              p.atari_magic_spell_table.decoded_payload_fnv1a == fingerprints[i] &&

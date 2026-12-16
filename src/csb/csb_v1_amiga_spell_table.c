@@ -23,9 +23,9 @@ static uint32_t spell_be32(const uint8_t *p)
            ((uint32_t)p[2] << 8) | p[3];
 }
 
-int csb_v1_amiga_spell_table_from_program(
+int csb_v1_amiga_spell_table_and_cost_from_program(
     const uint8_t *program, size_t size, CSB_AmigaSpellEdition edition,
-    CSB_V1_MagicSpellTablePc34 *out)
+    CSB_V1_MagicSpellTablePc34 *out, CSB_V1_MagicRuneCostTablePc34 *out_cost)
 {
     /* ReDMCSB COMPILE.H EXEID 23/33/36/37/40 identifies C03_GAME.
      * MENU.C G0487 has 29 eight-byte big-endian SPELL records for
@@ -44,9 +44,11 @@ int csb_v1_amiga_spell_table_from_program(
     FirestaffFtlChecksumReport checksums;
     FirestaffFtl ftl;
     CSB_V1_MagicSpellTablePc34 table;
+    CSB_V1_MagicRuneCostTablePc34 cost;
     size_t i;
     int ok = 0;
     if (out) memset(out, 0, sizeof(*out));
+    if (out_cost) memset(out_cost, 0, sizeof(*out_cost));
     if (!program || !out || (unsigned)edition >= sizeof(programs)/sizeof(programs[0]))
         return 0;
     layout = &programs[edition];
@@ -69,6 +71,17 @@ int csb_v1_amiga_spell_table_from_program(
      * for the 232-byte G0487 span in all five original programs. */
     if (!data || spell_fnv(data + layout->spell_offset, 29u * 8u) != 0xb19b8a6cu)
         goto cleanup;
+    /* MENU.C G0485[4][6] and G0486[6] immediately precede G0487
+     * in each admitted Amiga DATA hunk. The signed spell records do not
+     * establish the byte tables by themselves. */
+    if (layout->spell_offset < 30u ||
+        spell_fnv(data + layout->spell_offset - 30u, 30u) != 0xac3fc8d9u)
+        goto cleanup;
+    memset(&cost, 0, sizeof(cost));
+    memcpy(cost.base_cost, data + layout->spell_offset - 30u, 24u);
+    memcpy(cost.power_multiplier, data + layout->spell_offset - 6u, 6u);
+    cost.decoded_payload_fnv1a = spell_fnv(data, layout->data_size);
+    cost.valid = 1;
     memset(&table, 0, sizeof(table));
     for (i = 0; i < 29u; ++i) {
         const uint8_t *r = data + layout->spell_offset + i * 8u;
@@ -81,8 +94,17 @@ int csb_v1_amiga_spell_table_from_program(
     table.decoded_payload_fnv1a = spell_fnv(data, layout->data_size);
     table.valid = 1;
     *out = table;
+    if (out_cost) *out_cost = cost;
     ok = 1;
 cleanup:
     FirestaffFtl_Free(&ftl);
     return ok;
+}
+
+int csb_v1_amiga_spell_table_from_program(
+    const uint8_t *program, size_t size, CSB_AmigaSpellEdition edition,
+    CSB_V1_MagicSpellTablePc34 *out)
+{
+    return csb_v1_amiga_spell_table_and_cost_from_program(
+        program, size, edition, out, NULL);
 }
