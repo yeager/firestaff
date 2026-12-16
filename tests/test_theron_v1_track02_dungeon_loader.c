@@ -27,6 +27,56 @@
 
 static int assert_real_item_roundtrip(Theron_V1_World *world);
 
+static void assert_real_source_stair_exits(Theron_V1_World *world, int dungeon,
+                                           const Theron_DungeonData *maps) {
+    static const int dx[] = {0, 1, 0, -1}, dy[] = {-1, 0, 1, 0};
+    static const int facing_after[4][4] = {
+        {3, 2, 2, 3}, {0, 0, 3, 3}, {0, 1, 1, 0}, {1, 1, 2, 2}
+    };
+    for (unsigned int s = 0u; s < maps->map_count; ++s) {
+        const Theron_MapHeader *source = &maps->maps[s].header;
+        for (unsigned int x = 0u; x <= source->x_dim; ++x)
+            for (unsigned int y = 0u; y <= source->y_dim; ++y) {
+                uint8_t tile = maps->maps[s].tiles[x][y];
+                int target = -1, lx = 0, ly = 0, direction = 0, ex = 0, ey = 0;
+                if ((tile >> 5) != 3u) continue;
+                if (!(tile & 4u)) {
+                    unsigned int gx = (x + source->x_offset) & 255u;
+                    unsigned int gy = (y + source->y_offset) & 255u;
+                    unsigned int ordinal = (source->map_id + 1u) & 255u;
+                    for (unsigned int t = 0u; t < maps->map_count; ++t) {
+                        const Theron_MapHeader *h = &maps->maps[t].header;
+                        if (h->map_id != ordinal || gx < h->x_offset || gy < h->y_offset ||
+                            gx - h->x_offset > h->x_dim || gy - h->y_offset > h->y_dim)
+                            continue;
+                        target = (int)t;
+                        lx = (int)(gx - h->x_offset);
+                        ly = (int)(gy - h->y_offset);
+                        direction = (maps->maps[t].tiles[lx][ly] & 8u) ? 0 : 1;
+                        int px = (uint8_t)(lx + dx[direction]);
+                        int py = (uint8_t)(ly + dy[direction]);
+                        uint8_t probe = (px > h->x_dim || py > h->y_dim) ? 0u :
+                            maps->maps[t].tiles[px][py];
+                        if ((probe >> 5) == 0u || (probe >> 5) == 3u) direction += 2;
+                        ex = (uint8_t)(lx + dx[direction]);
+                        ey = (uint8_t)(ly + dy[direction]);
+                        if (ex > h->x_dim || ey > h->y_dim) target = -1;
+                        break;
+                    }
+                }
+                for (unsigned int facing = 0u; facing < 4u; ++facing) {
+                    Theron_V1_SourceStairExit result = {{-1, -1, -1}, -1};
+                    int ok = theron_v1_source_stair_exit(world, dungeon, (int)s,
+                        (uint8_t)x, (uint8_t)y, (uint8_t)facing, &result);
+                    assert(ok == (target >= 0));
+                    if (ok)
+                        assert(result.position.level == target && result.position.x == ex &&
+                               result.position.y == ey && result.facing == facing_after[direction][facing]);
+                }
+            }
+    }
+}
+
 /* Compare the native lookup with the original header arrays, including
  * inclusive edges and byte-wrapped source coordinates/ordinals. */
 static void assert_real_source_map_lookup(Theron_V1_World *world, int dungeon,
@@ -78,6 +128,7 @@ static void assert_real_source_map_lookup(Theron_V1_World *world, int dungeon,
     }
     assert(active_count == active[jp != 0][dungeon - 1]);
     assert(resolved_count == resolved[dungeon - 1]);
+    assert_real_source_stair_exits(world, dungeon, maps);
     if (maps->map_count > 0u) {
         Theron_V1_SourceMapPosition result = {-1, -1, -1};
         uint8_t verified = world->levels[dungeon - 1][0].source_header_verified;

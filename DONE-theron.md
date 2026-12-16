@@ -1,5 +1,13 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — model the source stair exit candidate
+
+The read-only stair helper resolves a bit-2-clear map step, probes the
+destination neighbor and computes the exit position and facing. Original
+JP/US header and instruction checks cover the source arithmetic. The helper
+rejects missing destinations and out-of-bounds exits. It leaves subsequent
+tile dispatch and event publication unbound. See the [map lookup analysis](docs/source-lock/theron-disassembly/theron-map-lookup-20261216.md).
+
 ## 2026-12-16 — suppress repeated SDL action presses
 
 The JP `$4747` and US `$474D` input paths compare the low-button latch

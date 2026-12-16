@@ -98,6 +98,50 @@ int theron_v1_source_map_lookup(const Theron_V1_World *world,
     return 0;
 }
 
+/* Model the single bit-2-clear stair step at $C3FC. $DB16 probes from
+ * the destination tile, then $C404 advances in the selected direction.
+ * $C41A adjusts facing relative to the reverse direction. This prepares
+ * a candidate only. The caller must handle the next $C23B tile dispatch. */
+int theron_v1_source_stair_exit(const Theron_V1_World *world, int dungeon,
+                               int source_level, uint8_t x, uint8_t y,
+                               uint8_t facing, Theron_V1_SourceStairExit *out) {
+    Theron_V1_SourceMapPosition landing;
+    uint8_t tile, probe;
+    int direction, reverse, exit_x, exit_y;
+    const Theron_V1_Level *map;
+    if (!out || facing > 3u ||
+        !theron_v1_world_track02_runtime_tile(
+            world, dungeon, source_level, x, y, &tile) ||
+        (tile >> 5) != 3u || (tile & 4u) ||
+        !theron_v1_source_map_lookup(world, dungeon, source_level,
+                                     x, y, 1u, &landing) ||
+        !theron_v1_world_track02_runtime_tile(
+            world, dungeon, landing.level, landing.x, landing.y, &tile))
+        return 0;
+    map = &world->levels[dungeon - 1][landing.level];
+    direction = (tile & 8u) ? 0 : 1;
+    {
+        int px = (int)(uint8_t)(landing.x + g_theron_dir_dx[direction]);
+        int py = (int)(uint8_t)(landing.y + g_theron_dir_dy[direction]);
+        /* $50F1 returns zero outside the map, which $DB16 treats as wall. */
+        if (px >= map->width || py >= map->height)
+            probe = 0u;
+        else if (!theron_v1_world_track02_runtime_tile(
+                     world, dungeon, landing.level, px, py, &probe))
+            return 0;
+    }
+    if ((probe >> 5) == 0u || (probe >> 5) == 3u) direction += 2;
+    exit_x = (int)(uint8_t)(landing.x + g_theron_dir_dx[direction]);
+    exit_y = (int)(uint8_t)(landing.y + g_theron_dir_dy[direction]);
+    if (exit_x >= map->width || exit_y >= map->height) return 0;
+    reverse = (direction + 2) & 3;
+    out->position.level = landing.level;
+    out->position.x = exit_x;
+    out->position.y = exit_y;
+    out->facing = (reverse + (((int)facing - reverse + 1) & 2) / 2) & 3;
+    return 1;
+}
+
 /* Control-square consumers own a source category, not whichever object was
  * placed first at the coordinate.  Track 02 currently orders all real US/JP
  * door and teleporter occurrences first, but that ordering is not a runtime

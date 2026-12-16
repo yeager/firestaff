@@ -139,6 +139,16 @@ int theron_v1_source_map_lookup(const Theron_V1_World *world,
                                 uint8_t x, uint8_t y, uint8_t delta,
                                 Theron_V1_SourceMapPosition *out);
 
+/* One bit-2-clear stair step through $C716/$DB16/$C404. The caller must
+ * resolve any subsequent special square and publish events separately. */
+typedef struct {
+    Theron_V1_SourceMapPosition position;
+    int facing;
+} Theron_V1_SourceStairExit;
+int theron_v1_source_stair_exit(const Theron_V1_World *world, int dungeon,
+                               int source_level, uint8_t x, uint8_t y,
+                               uint8_t facing, Theron_V1_SourceStairExit *out);
+
 /* ── Door interactions ─────────────────────────────────────────────── */
 int  theron_v1_door_open(Theron_V1_World *world, int x, int y);
 int  theron_v1_door_close(Theron_V1_World *world, int x, int y);

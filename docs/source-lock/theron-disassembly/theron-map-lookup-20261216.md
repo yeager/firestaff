@@ -25,3 +25,20 @@ The active-pit route also calls `$D352` for area damage. Its `$D1B8` producer
 computes per-slot damage before adding to the pending accumulator at `$D312`.
 The `$14` argument is not a fixed HP loss. Live RNG ownership, levitation,
 party damage and transition ordering remain to be bound before enabling falls.
+
+## Stair exit candidate
+
+At `$C3FC`, a clear tile bit 2 calls `$C716`, which invokes `$DB42` with
+delta one and updates the map and local coordinates. A set bit skips this
+map change. The following `$DB16` reads the destination tile, probes north
+when bit 3 is set and east otherwise, and adds two to the probe direction
+when the neighbor is a wall or stair. `$50AF` advances one square in the
+resulting direction. `$C41C–$C434` adjusts facing relative to its reverse.
+The source probe returns zero outside the map. The native candidate rejects
+an out-of-bounds exit and missing map data.
+
+The helper models one bit-2-clear step. It leaves subsequent tile dispatch,
+event ordering and publication of the transition to the caller. The separate
+`$CCEF` query supports signed deltas and does not establish an upward move in
+this dispatch. The original `$C716` does not guard a `$FF` lookup result.
+The native helper rejects that case.
