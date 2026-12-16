@@ -24,10 +24,46 @@ static int process_cases(void) {
     return ferror(stdin) || ferror(stdout);
 }
 
+static int process_tiles(void) {
+    unsigned int value, mask, color;
+    int status;
+    while ((status = scanf("%u", &value)) != EOF) {
+        uint8_t tile[32];
+        if (status != 1 || value > 255u) return 1;
+        tile[0] = (uint8_t)value;
+        for (unsigned int i = 1u; i < 32u; ++i) {
+            if (scanf("%u", &value) != 1 || value > 255u) return 1;
+            tile[i] = (uint8_t)value;
+        }
+        if (scanf("%u %u", &mask, &color) != 2 || mask > 255u || color > 255u)
+            return 1;
+        theron_v1_source_plane_mask_tile(tile, (uint8_t)mask, (uint8_t)color);
+        for (unsigned int i = 0u; i < 32u; ++i)
+            if (printf("%u%c", (unsigned int)tile[i], i == 31u ? '\n' : ' ') < 0)
+                return 1;
+    }
+    return ferror(stdin) || ferror(stdout);
+}
+
 int main(int argc, char **argv) {
     if (argc == 2 && strcmp(argv[1], "--cases") == 0) return process_cases();
+    if (argc == 2 && strcmp(argv[1], "--tiles") == 0) return process_tiles();
     if (argc != 1) return 1;
     theron_v1_source_plane_mask(0, 0u, 0u);
+    theron_v1_source_plane_mask_tile(0, 0u, 0u);
+    for (unsigned int mask = 0u; mask < 256u; ++mask)
+        for (unsigned int color = 0u; color < 16u; ++color) {
+            uint8_t tile[32];
+            for (unsigned int i = 0u; i < 32u; ++i)
+                tile[i] = (uint8_t)(i * 73u + mask);
+            theron_v1_source_plane_mask_tile(tile, (uint8_t)mask, (uint8_t)color);
+            for (unsigned int i = 0u; i < 32u; ++i) {
+                unsigned int plane = (i >= 16u ? 2u : 0u) + i % 2u;
+                unsigned int old = (uint8_t)(i * 73u + mask);
+                assert(tile[i] == ((old & (mask ^ 255u)) |
+                    ((color & (1u << plane)) ? mask : 0u)));
+            }
+        }
     for (unsigned int old = 0u; old < 256u; ++old)
         for (unsigned int mask = 0u; mask < 256u; ++mask)
             for (unsigned int color = 0u; color < 16u; ++color) {

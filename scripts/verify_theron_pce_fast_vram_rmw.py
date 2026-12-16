@@ -215,19 +215,24 @@ def verify(up_path, vrr_path, tia_path, vwr_path):
 
 
 def verify_native_helper(observations, executable):
-    """Compare complete traced rows with the native four-plane helper."""
-    require(len(observations) % 4 == 0, "incomplete plane group")
+    """Compare complete traced tiles with the native four-plane helper."""
+    require(len(observations) % 32 == 0, "incomplete tile group")
     cases, expected = [], []
-    for i in range(0, len(observations), 4):
-        group = observations[i:i + 4]
-        require([r["plane"] for r in group] == list(range(4)), "wrong plane order")
+    for i in range(0, len(observations), 32):
+        group = observations[i:i + 32]
         mask, control = group[0]["mask"], group[0]["control"]
         require(all(r["mask"] == mask and r["control"] == control for r in group),
                 "inconsistent plane group inputs")
-        cases.append(" ".join(str(v) for v in
-                              [*(r["old"] for r in group), mask, control]))
-        expected.append(tuple(r["output"] for r in group))
-    result = subprocess.run([executable, "--cases"], input="\n".join(cases) + "\n",
+        old, output = [0] * 32, [0] * 32
+        for index, row in enumerate(group):
+            plane, line = index % 4, index // 4
+            offset = (plane // 2) * 16 + line * 2 + plane % 2
+            require(row["plane"] == plane and row["ram_address"] == 0x1f0062 + offset,
+                    "wrong tile plane address")
+            old[offset], output[offset] = row["old"], row["output"]
+        cases.append(" ".join(map(str, [*old, mask, control])))
+        expected.append(tuple(output))
+    result = subprocess.run([executable, "--tiles"], input="\n".join(cases) + "\n",
                             text=True, capture_output=True, check=True)
     actual = [tuple(map(int, row.split())) for row in result.stdout.splitlines()]
     require(actual == expected, "native plane helper differs from traced stores")

@@ -17,8 +17,8 @@ byte, `control` is the byte at `$B7`, and `output` is the stored byte.
 The remaining fields identify the frame, store PC, shared event and RAM
 address. No observations are printed before the complete join succeeds.
 
-Add `--native-helper "$PLANE_MASK_TEST"` to compare complete four-plane
-groups with the built `test_theron_v1_source_plane_mask` executable.
+Add `--native-helper "$PLANE_MASK_TEST"` to compare complete 32-byte
+tiles with the built `test_theron_v1_source_plane_mask` executable.
 
 At `$B9CF`, the code loads the lookup byte, stores it at `$A9`, and
 stores its complement at `$A8`. The four store paths use `AND $A8` and

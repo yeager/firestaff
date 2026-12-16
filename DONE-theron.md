@@ -1,5 +1,12 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — compare complete source-masked tiles
+
+The native mask helper now processes the 32-byte four-plane tile layout.
+Four authentic JP trace runs match its output for every observed tile.
+The captured masks and controls cover only the zero-input case. The
+instruction differential test covers additional inputs.
+
 ## 2026-12-16 — model bounded type-2 damage scaling
 
 The source helper scales the pit's 17–22 pre-defense roll using an already

@@ -11,3 +11,19 @@ void theron_v1_source_plane_mask(uint8_t planes[4], uint8_t mask,
             ((color & (1u << plane)) ? mask : 0u));
     }
 }
+
+void theron_v1_source_plane_mask_tile(uint8_t tile[32], uint8_t mask,
+                                      uint8_t color) {
+    if (!tile) return;
+    /* $BA18-$BA47 advances X twice per iteration. The $62/$63 and
+     * $72/$73 pairs occupy the two halves of the transferred tile. */
+    for (unsigned int row = 0u; row < 8u; ++row) {
+        uint8_t planes[4] = {tile[2u * row], tile[2u * row + 1u],
+                             tile[16u + 2u * row], tile[17u + 2u * row]};
+        theron_v1_source_plane_mask(planes, mask, color);
+        tile[2u * row] = planes[0];
+        tile[2u * row + 1u] = planes[1];
+        tile[16u + 2u * row] = planes[2];
+        tile[17u + 2u * row] = planes[3];
+    }
+}
