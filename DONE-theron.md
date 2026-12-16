@@ -12976,3 +12976,9 @@ matches the six observed JP calls and ordered VRAM writes.
 
 The [bitmap destination producer](parity-evidence/theron_v1_bitmap_destination_source_20261216.md)
 matches 20 complete cold JP source sequences.
+
+The [partial bitmap upload](docs/source-lock/theron-disassembly/theron-bitmap-partial-vdc-20261216.md)
+models both masked and unmasked VDC passes.
+
+The [bitmap selection](parity-evidence/theron_v1_bitmap_selection_source_20261216.md)
+models the upload latch and readback masks.
