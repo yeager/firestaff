@@ -2236,6 +2236,14 @@ typedef struct M11_GameViewState {
     DM1SourceInputRuntimePc34_Compat dm1SourceInputRuntime;
     unsigned char csbFmtownsFrozenFrame[320 * 200];
     int csbFmtownsFrozenFrameValid;
+    /* F0002 owns the Atari F0128 frame. Host repaint only copies this page. */
+    int csbAtariStSourceViewportValid;
+    uint32_t csbAtariStSourceViewportTime;
+    int csbAtariStSourceViewportLevel;
+    int csbAtariStSourceViewportX;
+    int csbAtariStSourceViewportY;
+    int csbAtariStSourceViewportDirection;
+    uint8_t csbAtariStSourceViewport[224 * 136];
 } M11_GameViewState;
 
 /* Raw F0712 admission; no semantic token or host shortcut substitutes for

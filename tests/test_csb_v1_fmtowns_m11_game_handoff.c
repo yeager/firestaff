@@ -1200,6 +1200,46 @@ static int test_set_env(const char *name, const char *value)
 #endif
 }
 
+/* F0349 paints the entire C205/C206 icon into the C696 C545 box.
+ * Compare the native C048 pixels, including color zero, at the actual
+ * language-specific viewport origin rather than assuming PC coordinates. */
+static void check_f31_food_mouth_pixels(M11_GameViewState *view,
+                                        const unsigned char *frame, int icon)
+{
+    const CSB_V1_BootProfile *bp = (const CSB_V1_BootProfile *)view->csbBootProfile;
+    CSB_V1_F31InventorySlotRectangle face[2] = {{0}};
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    unsigned char atlas[256 * 32];
+    int vx, vy, wrong = 0;
+    if (!bp || (icon != 205 && icon != 206)) return;
+    CHECK(csb_v1_media720_f0635_f31_face_rectangles(
+              bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, 0, face) &&
+              face[0].width == 16 && face[0].height == 16,
+          "F31 F0349 C545 original mouth box");
+    if (face[0].width != 16 || face[0].height != 16) return;
+    memset(&receipt, 0, sizeof(receipt));
+    CHECK(csb_v1_fmtowns_graphics_decode_item(bp->fmtowns_graphics_bytes,
+              bp->fmtowns_graphics_size, 48u, atlas, sizeof(atlas), &receipt) &&
+              receipt.valid && receipt.width == 256 && receipt.height == 32,
+          "F31 F0349 C048 original mouth atlas");
+    if (!receipt.valid || receipt.width != 256 || receipt.height != 32) return;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    if (vx + face[0].x < 0 || vy + face[0].y < 0 ||
+        vx + face[0].x + 16 > 320 || vy + face[0].y + 16 > 200) {
+        CHECK(0, "F31 F0349 mouth rectangle lies inside the screen");
+        return;
+    }
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 16; ++x) {
+            const int sx = (icon & 15) * 16 + x;
+            const int sy = ((icon & 31) >> 4) * 16 + y;
+            const int dx = vx + face[0].x + x, dy = vy + face[0].y + y;
+            if ((frame[dy * 320 + dx] & 15) != atlas[sy * 256 + sx])
+                ++wrong;
+        }
+    CHECK(wrong == 0, "F31 F0349 presents every original C205/C206 mouth pixel");
+}
+
 /* The authenticated later F31 save contains the food-free prison exit plus
  * populated campaign Thing pools. Exercise F0349 against that saved runtime
  * so original-media coverage does not depend on fresh-start inventory. */
@@ -1277,6 +1317,7 @@ static void check_f31_saved_f0349_food(M11_GameViewState *view)
               "F31 saved F0349 presents alternating original C205/C206 frames");
         memset(framebuffer, 0, sizeof(framebuffer));
         f31_draw_source_frame(view, framebuffer, 320, 200);
+        check_f31_food_mouth_pixels(view, framebuffer, expected_icon);
         CHECK(M11_GameView_AcknowledgeFoodPresentation(view, serial),
               "F31 saved F0349 acknowledges only the presented frame");
         for (int wait = 0; wait < 8; ++wait) {
@@ -1584,6 +1625,28 @@ static void check_f31_damage_pixels(M11_GameViewState *view)
 }
 
 
+static int f31_eye_zone(const CSB_V1_BootProfile *bp, int w, int h,
+                        int *x, int *y);
+
+/* The source C018 is overlaid after C023/C025. Its pixels are checked
+ * independently by check_f31_object_panel_indicator. */
+static int f31_arrow_area(const CSB_V1_BootProfile *bp, int x, int y)
+{
+    static const unsigned char *cached;
+    static int ax, ay, w, h, valid;
+    if (cached != bp->fmtowns_graphics_bytes) {
+        CSB_V1_FmtownsItemDecodeReceipt receipt = {0};
+        unsigned char art[1024];
+        cached = bp->fmtowns_graphics_bytes;
+        valid = csb_v1_fmtowns_graphics_decode_item(bp->fmtowns_graphics_bytes,
+            bp->fmtowns_graphics_size, 18u, art, sizeof(art), &receipt) &&
+            receipt.valid && f31_eye_zone(bp, receipt.width, receipt.height, &ax, &ay);
+        w = receipt.width;
+        h = receipt.height;
+    }
+    return valid && x >= ax && x < ax + w && y >= ay && y < ay + h;
+}
+
 static void check_f31_english_scroll(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *bp = view->csbBootProfile;
@@ -1638,6 +1701,7 @@ static void check_f31_english_scroll(M11_GameViewState *view)
     f31_draw_source_frame(view, frame, 320, 200);
     for (int y = 0; y < 73; ++y) for (int x = 0; x < 144; ++x) {
         int py = 33 + 52 + y, px = 80 + x;
+        if (f31_arrow_area(bp, px - 0, py - 33)) continue;
         if (py >= first_y && py < first_y + count * 7) continue;
         if (art[y * 144 + x] == 8) continue;
         ++tested;
@@ -1719,7 +1783,8 @@ static void check_f31_chest_pixels(M11_GameViewState *view)
                 px >= sx && px < sx + 16 && py >= sy && py < sy + 16)
                 occupied = 1;
         }
-        if (occupied || panel[y * 144 + x] == 8) continue;
+        if (occupied || f31_arrow_area(bp, px - vx, py - vy) ||
+            panel[y * 144 + x] == 8) continue;
         ++checked;
         if (frame[py * 320 + px] != panel[y * 144 + x]) ++wrong;
     }
@@ -1737,6 +1802,142 @@ static void check_f31_chest_pixels(M11_GameViewState *view)
     champ->Slots[CHAMPION_SLOT_ACTION_HAND] = old;
     *view = saved;
 }
+/* Independent C696 C101/C503 record reader for the F0339 oracle. */
+static int f31_eye_zone(const CSB_V1_BootProfile *bp, int w, int h,
+                        int *x, int *y)
+{
+    const unsigned char *p = bp->fmtowns_layout696_bytes;
+    size_t size = bp->fmtowns_layout696_size, off;
+    unsigned ranges;
+    int px = -1, py = -1, ax = 0, ay = 0, type = -1, parent = -1;
+    if (!p || size < 4 || (p[0] | p[1] << 8) != 0xfc0d) return 0;
+    ranges = p[2] | p[3] << 8;
+    if (ranges > (size - 4) / 4) return 0;
+    off = 4 + 4 * (size_t)ranges;
+    for (unsigned r = 0; r < ranges; ++r) {
+        unsigned first = p[4+4*r] | p[5+4*r] << 8;
+        unsigned last = p[6+4*r] | p[7+4*r] << 8;
+        if (last < first || (size_t)(last-first+1) > (size-off)/8) return 0;
+        for (unsigned n = first; n <= last; ++n, off += 8) {
+            const unsigned char *q = p + off;
+            if (n == 101) {
+                px = (int16_t)(q[4] | q[5] << 8) - 72;
+                py = (int16_t)(q[6] | q[7] << 8) - 37;
+            }
+            if (n == 503) {
+                type = q[0] | q[1] << 8;
+                parent = q[2] | q[3] << 8;
+                ax = (int16_t)(q[4] | q[5] << 8);
+                ay = (int16_t)(q[6] | q[7] << 8);
+            }
+        }
+    }
+    if (px < 0 || py < 0 || parent != 101 || type < 0 || type > 8) return 0;
+    if (type == 0 || type == 5 || type == 7) ax -= (w+1)/2;
+    if (type == 2 || type == 3) ax -= w-1;
+    if (type == 0 || type == 6 || type == 8) ay -= (h+1)/2;
+    if (type == 3 || type == 4 || type == 7) ay -= h-1;
+    if (type == 6) ax -= w-1;
+    *x = px+ax; *y = py+ay;
+    return *x >= 0 && *y >= 0 && *x+w <= 224 && *y+h <= 136;
+}
+
+static void check_f31_object_panel_indicator(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *bp = view->csbBootProfile;
+    CSB_V1_DungeonData *d;
+    CSB_V1_Champion *champ;
+    M11_GameViewState saved;
+    uint16_t old, chest;
+    unsigned char frame[320*200], art[1024];
+    int vx, vy;
+    if (!bp || !bp->runtime.party_state_valid ||
+        bp->runtime.party_state.ChampionCount < 1 ||
+        !(d = bp->runtime.dungeon_handle) ||
+        !d->thing_type_counts[THING_TYPE_CONTAINER]) return;
+    chest = (uint16_t)(THING_TYPE_CONTAINER << 10);
+    champ = &bp->runtime.party_state.Champions[0];
+    saved = *view;
+    old = champ->Slots[CHAMPION_SLOT_ACTION_HAND];
+    champ->Slots[CHAMPION_SLOT_ACTION_HAND] = chest;
+    view->inventoryPanelActive = 1;
+    view->dm1InventoryChampionOrdinal = 1;
+    view->candidateMirrorPanelActive = view->dm1PressingMouth = 0;
+    view->v1FoodWaterPanelActive = 0;
+    view->dialogOverlayActive = view->mapOverlayActive = 0;
+    view->v1OpenChestThing = chest;
+    view->v1OpenChestSlotsValid = 0;
+    view->leaderHandObjectPresent = 1;
+    view->leaderHandThing = chest;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    for (int eye = 0; eye <= 1; ++eye) {
+        CSB_V1_FmtownsItemDecodeReceipt receipt = {0};
+        int x, y, checked = 0, wrong = 0;
+        view->v1EyePressActive = eye;
+        CHECK(csb_v1_fmtowns_graphics_decode_item(bp->fmtowns_graphics_bytes,
+            bp->fmtowns_graphics_size, eye ? 19 : 18, art, sizeof(art), &receipt) &&
+            receipt.valid && f31_eye_zone(bp, receipt.width, receipt.height, &x, &y),
+            "F31 C503 source indicator geometry");
+        if (!receipt.valid || !f31_eye_zone(bp, receipt.width, receipt.height, &x, &y))
+            continue;
+        memset(frame, 0x5a, sizeof(frame));
+        f31_draw_source_frame(view, frame, 320, 200);
+        for (int j = 0; j < receipt.height; ++j) for (int i = 0; i < receipt.width; ++i) {
+            unsigned char pixel = art[j*receipt.width+i];
+            if (pixel == 8) continue;
+            ++checked;
+            if (frame[(vy+y+j)*320+vx+x+i] != pixel) ++wrong;
+        }
+        if (wrong) fprintf(stderr, "F31 C503 eye=%d wrong=%d checked=%d\n", eye, wrong, checked);
+        CHECK(checked > 0 && !wrong, "F31 F0339 draws source C018/C019 at C503");
+    }
+    champ->Slots[CHAMPION_SLOT_ACTION_HAND] = old;
+    *view = saved;
+}
+
+/* PANEL.C F0352/F0353: C203/C202 are opaque 16x16 icon atlas
+ * crops, positioned by C546 in the original C696 layout. */
+static void check_f31_eye_button(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *bp = view->csbBootProfile;
+    CSB_V1_F31InventorySlotRectangle face[2];
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    M11_GameViewState saved;
+    unsigned char frame[320*200], atlas[256*32];
+    int vx, vy;
+    if (!bp || !csb_v1_media720_f0635_f31_face_rectangles(
+            bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, 0, face)) {
+        CHECK(0, "F31 C546 eye zone");
+        return;
+    }
+    memset(&receipt, 0, sizeof(receipt));
+    CHECK(csb_v1_fmtowns_graphics_decode_item(bp->fmtowns_graphics_bytes,
+        bp->fmtowns_graphics_size, 48, atlas, sizeof(atlas), &receipt) &&
+        receipt.valid && receipt.width == 256 && receipt.height == 32,
+        "F31 original C048 icon atlas");
+    if (!receipt.valid || receipt.width != 256 || receipt.height != 32) return;
+    saved = *view;
+    view->inventoryPanelActive = 1;
+    view->dm1InventoryChampionOrdinal = 1;
+    view->candidateMirrorPanelActive = view->dm1PressingMouth = 0;
+    view->dialogOverlayActive = view->mapOverlayActive = 0;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    for (int eye = 0; eye <= 1; ++eye) {
+        int icon = eye ? 203 : 202, wrong = 0;
+        view->v1EyePressActive = eye;
+        memset(frame, 0x5a, sizeof(frame));
+        f31_draw_source_frame(view, frame, 320, 200);
+        for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x) {
+            int sx = (icon & 15)*16 + x, sy = ((icon & 31)>>4)*16 + y;
+            if (frame[(vy+face[1].y+y)*320+vx+face[1].x+x] !=
+                atlas[sy*256+sx]) ++wrong;
+        }
+        if (wrong) fprintf(stderr, "F31 C546 eye=%d wrong=%d\n", eye, wrong);
+        CHECK(!wrong, "F31 C546 presents opaque C202/C203 source pixels");
+    }
+    *view = saved;
+}
+
 int main(void)
 {
     const char *data_dir = getenv("FIRESTAFF_CSB_FMTOWNS_GAME_DATA_DIR");
@@ -6228,6 +6429,8 @@ int main(void)
         }
     }
 
+    check_f31_object_panel_indicator(&view);
+    check_f31_eye_button(&view);
     check_f31_chest_pixels(&view);
     check_f31_english_scroll(&view);
     check_f31_damage_pixels(&view);

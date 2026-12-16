@@ -6071,88 +6071,65 @@ static int m11_csb_compose_csbwin_inventory_icons(
     return 1;
 }
 
-/* Viewport.cpp::DisplayFoodWater is a separate, transient C017 paint.  C232
- * supplies the three destination rectangles, but the selected character's
- * signed food/water values supply the bars.  Keep this apart from the static
- * C232 HUD plan: C017 has already replaced that aperture at this point. */
-static int m11_csb_copy_csbwin_graphic_to_rect(
-    M11_GameViewState *state, uint16_t graphic_index,
-    const CSB_V1_CSBWinRect0232 *destination, uint8_t *pixels)
+/* ReDMCSB PANEL.C F0345 (PANEL.C:1579-1611) paints native
+ * graphics into the viewport. DATA.C:314-319 gives inclusive boxes.
+ * Atari ST uses the native palette indices and transparent keys C08/C12. */
+static int m11_csb_atari_st_food_graphic(
+    M11_GameViewState *state, uint16_t graphic, int x, int y,
+    int width, int height, uint8_t transparent, uint8_t *pixels)
 {
     const uint8_t *source = NULL;
-    int source_width = 0;
-    int source_height = 0;
-    int width;
-    int height;
-    int row;
-
-    if (!state || !destination || !pixels ||
-        !csb_v1_csbwin_layout_0232_rect_is_screen_valid(destination) ||
-        !m11_csb_csbwin_hud_source_resolver(state, graphic_index, &source,
-                                             &source_width, &source_height)) {
-        return 0;
-    }
-    width = destination->x2 - destination->x1 + 1;
-    height = destination->y2 - destination->y1 + 1;
-    if (!source || source_width < width || source_height < height) return 0;
-    for (row = 0; row < height; ++row) {
-        memcpy(pixels + (size_t)(destination->y1 + row) * 320u +
-                   (size_t)destination->x1,
-               source + (size_t)row * (size_t)source_width, (size_t)width);
-    }
+    int source_width = 0, source_height = 0;
+    int row, col;
+    if (!pixels || x < 0 || y < 0 || x + width > 320 || y + height > 200 ||
+        !m11_csb_csbwin_hud_source_resolver(state, graphic, &source,
+                                            &source_width, &source_height) ||
+        !source || source_width != width || source_height != height) return 0;
+    for (row = 0; row < height; ++row)
+        for (col = 0; col < width; ++col) {
+            uint8_t color = source[row * width + col];
+            if (color != transparent) pixels[(y + row) * 320 + x + col] = color;
+        }
     return 1;
 }
 
-static int m11_csb_draw_csbwin_food_water_bar(
-    uint8_t *pixels, int value, int y, uint8_t color)
+/* ReDMCSB PANEL.C F0343/F0344 (PANEL.C:1480-1550): inclusive
+ * horizontal bars, with a black shadow offset by two pixels. */
+static int m11_csb_atari_st_food_bar(uint8_t *pixels, int value, int y,
+                                     uint8_t normal_color)
 {
     int width;
-
-    /* CHARDESC keeps this same signed range.  Do not permit an unverified
-     * host value to turn Viewport.cpp::DrawHorzBar into an invented shape. */
+    uint8_t color;
     if (!pixels || value < -1024 || value > 2048) return 0;
-    if (value < 0) color = 11u;
-    if (value < -512) color = 8u;
-    width = (value + 1024) / 32;
-    if (width >= 96) width = 95;
-    /* DrawHorzBar stores inclusive x2/y2 endpoints. */
-    /* TAG0088b2's active CSBWin palette maps source colour 0 (black) to
-     * indexed pixel 12.  The C020 surface and the real frame use that same
-     * index; writing host index 0 here would visibly cut a false seam. */
-    m11_fill_rect(pixels, 320, 200, 115, y + 2, width + 1, 7, 12u);
-    m11_fill_rect(pixels, 320, 200, 113, y, width + 1, 7, color);
+    color = value < -512 ? 8u : value < 0 ? 11u : normal_color;
+    width = value + 1024;
+    if (width == 3072) width = 3071;
+    width >>= 5;
+    m11_fill_rect(pixels, 320, 200, 48 + 115, 33 + y + 2, width + 1, 7, 0u);
+    m11_fill_rect(pixels, 320, 200, 48 + 113, 33 + y, width + 1, 7, color);
     return 1;
 }
 
-static int m11_csb_draw_csbwin_food_water_panel(
-    M11_GameViewState *state, const CSB_V1_CSBWinLayout0232 *layout,
-    uint8_t *pixels)
+static int m11_csb_atari_st_draw_food_water_panel(M11_GameViewState *state,
+                                                  uint8_t *pixels)
 {
-    const struct ChampionState_Compat *champion;
-
-    if (!state || !layout || !layout->valid || !pixels ||
-        !state->v1FoodWaterPanelActive || !state->inventoryPanelActive ||
-        state->world.party.activeChampionIndex < 0 ||
-        state->world.party.activeChampionIndex >= state->world.party.championCount ||
-        state->world.party.activeChampionIndex >= CHAMPION_MAX_PARTY) {
-        return 0;
-    }
-    champion = &state->world.party.champions[
-        state->world.party.activeChampionIndex];
-    if (!champion->present || champion->hp.current == 0u ||
-        !m11_csb_copy_csbwin_graphic_to_rect(state, 20u,
-                                              &layout->food_water_box, pixels) ||
-        !m11_csb_copy_csbwin_graphic_to_rect(state, 30u,
-                                              &layout->food_label_box, pixels) ||
-        !m11_csb_copy_csbwin_graphic_to_rect(state, 31u,
-                                              &layout->water_label_box, pixels) ||
-        (state->csbwinPoisonCount[state->world.party.activeChampionIndex] != 0u &&
-         !m11_csb_copy_csbwin_graphic_to_rect(state, 32u,
-                                               &layout->poison_box, pixels)) ||
-        !m11_csb_draw_csbwin_food_water_bar(pixels, champion->food, 69, 5u) ||
-        !m11_csb_draw_csbwin_food_water_bar(pixels, champion->water, 92, 14u)) {
-        return 0;
-    }
+    const CSB_V1_BootProfile *profile;
+    const CSB_V1_Champion *champion;
+    int index;
+    if (!state || !pixels || !state->inventoryPanelActive ||
+        !state->v1FoodWaterPanelActive) return 0;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    index = m11_inventory_champion_index(state);
+    if (!profile || !profile->runtime.party_state_valid || index < 0 ||
+        index >= profile->runtime.party_state.ChampionCount) return 0;
+    champion = &profile->runtime.party_state.Champions[index];
+    if (!m11_csb_atari_st_food_graphic(state, 20u, 128, 85, 144, 73, 8u, pixels) ||
+        !m11_csb_atari_st_food_graphic(state, 30u, 160, 93, 48, 9, 12u, pixels) ||
+        !m11_csb_atari_st_food_graphic(state, 31u, 160, 116, 48, 9, 12u, pixels) ||
+        (champion->PoisonEventCount &&
+         !m11_csb_atari_st_food_graphic(state, 32u, 160, 138, 96, 15, 12u, pixels)) ||
+        !m11_csb_atari_st_food_bar(pixels, champion->Food, 69, 5u) ||
+        !m11_csb_atari_st_food_bar(pixels, champion->Water, 92, 14u)) return 0;
     return 1;
 }
 
@@ -6269,7 +6246,7 @@ static int m11_csb_draw_atari_st_inventory_values(
     const M11_GameViewState *state, uint8_t *pixels)
 {
     static const char *const labels[] = {"HEALTH", "STAMINA", "MANA"};
-    M11_GameViewState source_party_state;
+    M11_GameViewState *source_party_state;
     const struct ChampionState_Compat *champion;
     int index, field;
     int current[3], maximum[3];
@@ -6280,13 +6257,49 @@ static int m11_csb_draw_atari_st_inventory_values(
             M11_FONT_GRAPHIC_INDEX_LEGACY) return 0;
     /* F0290 reads the selected native CHARDESC, just as F0292 does for
      * the champion row. The M11 party can lag the live CSB runtime. */
-    state = m11_csb_v1_party_hud_source_state(state, &source_party_state);
-    if (!state) return 0;
+    /* The full presentation state is too large for nested HUD stack frames. */
+    source_party_state = malloc(sizeof(*source_party_state));
+    if (!source_party_state) return 0;
+    state = m11_csb_v1_party_hud_source_state(state, source_party_state);
+    if (!state) goto fail;
     index = m11_inventory_champion_index(state);
     if (index < 0 || index >= state->world.party.championCount ||
-        index >= CHAMPION_MAX_PARTY) return 0;
+        index >= CHAMPION_MAX_PARTY) goto fail;
     champion = &state->world.party.champions[index];
-    if (!champion->present || !champion->hp.current) return 0;
+    if (!champion->present || !champion->hp.current) goto fail;
+    {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        const CSB_V1_Champion *native;
+        int mouth_wounded, eye_wounded = 0;
+        if (!profile || !profile->runtime.party_state_valid ||
+            index >= profile->runtime.party_state.ChampionCount) goto fail;
+        native = &profile->runtime.party_state.Champions[index];
+        /* CHAMDRAW.C F0292 selects C034 for the mouth when food,
+         * water or poison is adverse. The eye checks the six displayed
+         * statistics (strength through antifire), excluding luck. */
+        mouth_wounded = native->Food < 0 || native->Water < 0 ||
+            native->PoisonEventCount != 0;
+        for (int stat = CSB_V1_STAT_STR; stat <= CSB_V1_STAT_ANTIFIRE; ++stat)
+            if (native->Statistics[stat][CSB_V1_STAT_CUR] <
+                native->Statistics[stat][CSB_V1_STAT_MAX]) eye_wounded = 1;
+        for (int which = 0; which < 2; ++which) {
+            unsigned int graphic = (which ? eye_wounded : mouth_wounded) ? 34u : 33u;
+            const uint8_t *source;
+            const M11_AssetSlot *asset;
+            int width, height;
+            if (!m11_csb_csbwin_hud_source_resolver(
+                    (void *)state, (uint16_t)graphic, &source, &width, &height) ||
+                !source || width != 32 || height != 18) goto fail;
+            asset = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader,
+                                         graphic);
+            if (!asset || !asset->loaded || asset->pixels != source) goto fail;
+            /* F0020 blits G0048/G0049 at viewport (55,12)/(11,12),
+             * using C12 as the transparent color. */
+            M11_AssetLoader_BlitRegion(asset, 0, 0, 18, 18, pixels, 320, 200,
+                                       which ? 59 : 103, 45, 12);
+        }
+    }
     current[0] = champion->hp.current;
     maximum[0] = champion->hp.maximum;
     current[1] = champion->stamina.current / 10u;
@@ -6299,7 +6312,7 @@ static int m11_csb_draw_atari_st_inventory_values(
         if (!CSB_ChampionPanel_FormatIntegerF0288(current[field], 1, 3,
                                                   cur, sizeof(cur)) ||
             !CSB_ChampionPanel_FormatIntegerF0288(maximum[field], 1, 3,
-                                                  max, sizeof(max))) return 0;
+                                                  max, sizeof(max))) goto fail;
         m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
                                          48 + 5, y, labels[field]);
         m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
@@ -6309,7 +6322,38 @@ static int m11_csb_draw_atari_st_inventory_values(
         m11_csb_atari_st_inventory_text(&state->originalFont, pixels,
                                          48 + 79, y, max);
     }
+    {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        unsigned int maximum;
+        unsigned int load;
+        uint8_t color;
+        char kg[4], max_kg[4], value[16];
+
+        if (!profile || !profile->runtime.party_state_valid ||
+            index >= profile->runtime.party_state.ChampionCount) goto fail;
+        load = profile->runtime.party_state.Champions[index].Load;
+        maximum = csb_v1_runtime_champion_maximum_load_pc34_compat(
+            &profile->runtime, index);
+        if (!CSB_ChampionPanel_FormatIntegerF0288((int)(load / 10u), 1, 3,
+                kg, sizeof(kg)) ||
+            !CSB_ChampionPanel_FormatIntegerF0288((int)((maximum + 5u) / 10u),
+                1, 3, max_kg, sizeof(max_kg))) goto fail;
+        snprintf(value, sizeof(value), "%s.%u/%s", kg, load % 10u, max_kg);
+        color = (uint8_t)CSB_ChampionPanel_LoadColor((int)load, (int)maximum);
+        /* CHAMDRAW.C F0292 draws LOAD and the padded decimal value in
+         * viewport coordinates (104,132) and (148,132), with C12 behind
+         * the F0052 glyphs. Atari has no KG suffix. */
+        m11_csb_atari_st_print_identity(&state->originalFont, pixels,
+            48 + 104, 33 + 132 - 4, "LOAD ", color, 12u);
+        m11_csb_atari_st_print_identity(&state->originalFont, pixels,
+            48 + 148, 33 + 132 - 4, value, color, 12u);
+    }
+    free(source_party_state);
     return 1;
+fail:
+    free(source_party_state);
+    return 0;
 }
 
 static int m11_csb_draw_atari_st_champion_identity(
@@ -6529,7 +6573,8 @@ static int m11_csb_present_atari_st_runtime_hud(
                                                      candidate)) {
             return 0;
         }
-        (void)m11_csb_draw_csbwin_food_water_panel(state, &layout, candidate);
+        if (state->v1FoodWaterPanelActive &&
+            !m11_csb_atari_st_draw_food_water_panel(state, candidate)) return 0;
         /* F0355/F0290 paint the Atari M653 text before F0333 overlays
          * an open chest. The CSBWin text path has different glyph spacing. */
         (void)m11_csb_draw_atari_st_inventory_values(state, candidate);
@@ -6765,7 +6810,7 @@ static int m11_csb_atari_st_pit_material(
  * IMAGE1 exposes the same 512 bytes as a 32x32 indexed raster. */
 static int m11_csb_atari_st_draw_teleporter_field(
     M11_GameViewState *state, const CSB_V1_CSBWinViewportLayout022e *layout,
-    CSB_V1_CSBWinViewportWall wall, uint32_t game_time,
+    CSB_V1_CSBWinViewportWall wall, CSB_V1_RuntimeProfile *runtime,
     unsigned char *viewport, int width, int height)
 {
     static const int8_t recipe_index[CSB_V1_CSBWIN_VIEWPORT_WALL_COUNT] = {
@@ -6778,7 +6823,7 @@ static int m11_csb_atari_st_draw_teleporter_field(
     uint8_t *field_bytes = NULL, *mask_bytes = NULL;
     size_t field_size = 0u, mask_size = 0u;
     uint8_t rect;
-    uint32_t phase;
+    int first_unit, last_bit;
     int ok = 0, index;
 
     if (!state || !layout || !viewport ||
@@ -6821,13 +6866,15 @@ static int m11_csb_atari_st_draw_teleporter_field(
         mask.byte_stride = (uint16_t)(((unsigned)mask.width + 15u) / 16u * 8u);
         if (mask_size != (size_t)mask.byte_stride * mask.height) goto done;
     }
-    /* A render-local phase keeps the visual noise independent of gameplay
-     * RNG. Repeated presentation of the same game tick stays stable. */
-    phase = game_time * 2654435761u + (uint32_t)index * 2246822519u;
-    phase ^= phase >> 16;
+    /* DUNVIEW.C F0113 / Atari CMAIN u5026 evaluates M003(32)
+     * before M005(2). This runs only while preparing a source frame;
+     * host presentation copies that frame without advancing G0349. */
+    first_unit = csb_v1_runtime_main_random_mask(runtime, 31);
+    last_bit = csb_v1_runtime_main_random_bit(runtime);
+    if (first_unit < 0 || last_bit < 0) goto done;
     ok = csb_v1_csbwin_planar_bitmap_blit_teleporter(
         &field, recipe[3] == 0xffu ? NULL : &mask, recipe, projection,
-        (uint8_t)(phase & 1u), (uint8_t)((phase >> 1) & 31u),
+        (uint8_t)last_bit, (uint8_t)first_unit,
         viewport, width, height, width);
 done:
     free(mask_bytes);
@@ -9301,7 +9348,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
             /* G20E F0172 sets M554 only when OPEN and VISIBLE are both set. */
             if (square_type == 5 && (raw_square & 0x0cu) == 0x0cu &&
                 !m11_csb_atari_st_draw_teleporter_field(state, &layout,
-                    draw->wall, profile->runtime.game_time, viewport,
+                    draw->wall, &((CSB_V1_BootProfile *)profile)->runtime, viewport,
                     VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
             continue;
         }
@@ -9458,7 +9505,8 @@ static int m11_csb_present_atari_st_runtime_viewport(
             0, 0, profile->runtime.party_x, profile->runtime.party_y);
         if (raw >= 0 && ((raw >> 5) & 7) == 5 && (raw & 0x0c) == 0x0c &&
             !m11_csb_atari_st_draw_teleporter_field(state, &layout,
-                CSB_V1_CSBWIN_VIEWPORT_WALL_F0, profile->runtime.game_time,
+                CSB_V1_CSBWIN_VIEWPORT_WALL_F0,
+                &((CSB_V1_BootProfile *)profile)->runtime,
                 viewport, VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
     }
     /* ANIM.C yields the same retained ST screen that M11 used for its final
@@ -10207,7 +10255,7 @@ static int m11_csb_present_atari_st_runtime_champion_panel(
     M11_GameViewState *state, unsigned char *framebuffer,
     int framebuffer_width, int framebuffer_height)
 {
-    M11_GameViewState source_party_state;
+    M11_GameViewState *source_party_state;
     const M11_GameViewState *party_state;
     CSB_V1_AtariHudChampionBars champion_bars[4];
     unsigned char candidate[320 * 200];
@@ -10228,14 +10276,17 @@ static int m11_csb_present_atari_st_runtime_champion_panel(
         }
         return 0;
     }
-    party_state = m11_csb_v1_party_hud_source_state(state,
-                                                     &source_party_state);
+    /* F0292 can nest inside an already large M11 view stack. Keep its
+     * temporary party mirror off the stack, including during inventory draws. */
+    source_party_state = malloc(sizeof(*source_party_state));
+    if (!source_party_state) return 0;
+    party_state = m11_csb_v1_party_hud_source_state(state, source_party_state);
     if (!party_state) {
         if (state->debugMovementTraceEnabled) {
             fprintf(stderr,
                 "firestaff: csb-atari-f0292 rejected stage=party-receipt\n");
         }
-        return 0;
+        goto fail;
     }
     /* m11_csb_install_runtime_source_graphic gates its decoder through
      * assetsAvailable, although this Atari F20 runtime owns an authenticated
@@ -10249,7 +10300,7 @@ static int m11_csb_present_atari_st_runtime_champion_panel(
             fprintf(stderr,
                 "firestaff: csb-atari-f0292 rejected stage=material-install\n");
         }
-        return 0;
+        goto fail;
     }
     state->assetsAvailable = previous_assets_available;
     /* These source materials were decoded and installed from the active
@@ -10257,8 +10308,8 @@ static int m11_csb_present_atari_st_runtime_champion_panel(
      * flag describes the shared DM1 cache and is false on this runtime path;
      * set it only on the temporary presentation copy so F0292/F0291 consume
      * the verified CSB surfaces without changing runtime ownership. */
-    source_party_state.assetsAvailable = 1;
-    party_state = &source_party_state;
+    source_party_state->assetsAvailable = 1;
+    party_state = source_party_state;
     if (state->debugMovementTraceEnabled) {
         const M11_AssetSlot *slot_box = M11_AssetLoader_Load(
             (M11_AssetLoader *)&state->assetLoader, 33u);
@@ -10300,14 +10351,18 @@ static int m11_csb_present_atari_st_runtime_champion_panel(
     }
     if (!csb_v1_atari_hud_draw_bar_graphs(candidate, sizeof(candidate),
                                           champion_bars)) {
-        return 0;
+        goto fail;
     }
     m11_csb_draw_atari_st_damage_indicators(party_state, candidate);
     for (row = 0; row < 200; ++row) {
         memcpy(framebuffer + (size_t)row * (size_t)framebuffer_width,
                candidate + (size_t)row * 320u, 320u);
     }
+    free(source_party_state);
     return 1;
+fail:
+    free(source_party_state);
+    return 0;
 }
 
 static void m11_draw_csb_v1_runtime_hud(const M11_GameViewState *state,
@@ -10723,6 +10778,80 @@ static void m11_draw_csb_fmtowns_inventory_values(
 
 #include "m11_csb_magic_map.inc"
 
+/* F0002 calls F0128 after F0261, once per source loop, unless resting
+ * or viewing inventory. Prepare the complete Atari viewport here so every
+ * visible F0113 consumes its two RNG draws in source traversal order even
+ * when the host never presents this frame. F0292 remains a separate pass. */
+static void m11_csb_source_frame_and_panel(CSB_V1_RuntimeProfile *runtime,
+                                           void *context)
+{
+    M11_GameViewState *state = context;
+    CSB_V1_BootProfile *boot = state ? state->csbBootProfile : NULL;
+    if (boot && runtime == &boot->runtime &&
+        (boot->variant_id == CSB_V1_VARIANT_ST20_EN ||
+         boot->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+        state->csbAtariStRuntimeHandoffComplete &&
+        !state->resting && !state->world.partyIsResting &&
+        !runtime->csbwin_party_sleeping && !state->inventoryPanelActive) {
+        uint8_t page[320 * 200] = {0};
+        const uint32_t seed = runtime->csbwin_random_seed;
+        state->csbAtariStSourceViewportValid = 0;
+        if (m11_csb_present_atari_st_runtime_viewport(state, page, 320, 200, 0)) {
+            for (int y = 0; y < 136; ++y)
+                memcpy(state->csbAtariStSourceViewport + y * 224,
+                       page + (y + 33) * 320 + 48, 224);
+            state->csbAtariStSourceViewportTime = runtime->game_time;
+            state->csbAtariStSourceViewportLevel = runtime->current_level;
+            state->csbAtariStSourceViewportX = runtime->party_x;
+            state->csbAtariStSourceViewportY = runtime->party_y;
+            state->csbAtariStSourceViewportDirection = runtime->party_dir;
+            state->csbAtariStSourceViewportValid = 1;
+        } else {
+            /* Failed material admission must not partially advance G0349. */
+            runtime->csbwin_random_seed = seed;
+        }
+    }
+    m11_csb_magic_map_source_panel(runtime, context);
+}
+
+/* Presentation may run any number of times between source frames. The
+ * initial handoff can precede the first source tick; render a preview with
+ * a restored RNG snapshot in that case, never consuming gameplay RNG. */
+static int m11_csb_present_atari_st_cached_viewport(
+    M11_GameViewState *state, unsigned char *framebuffer, int width, int height)
+{
+    CSB_V1_BootProfile *boot = state ? state->csbBootProfile : NULL;
+    CSB_V1_RuntimeProfile *runtime;
+    uint32_t seed;
+    int result;
+    if (!boot || !framebuffer || width < 320 || height < 200) return 0;
+    runtime = &boot->runtime;
+    /* F0002 retains the last F0128 page while resting or in inventory.
+     * The inventory compositor replaces this viewport with C017. A long
+     * pause must not fall through to a fresh host-side preview. */
+    if (state->csbAtariStSourceViewportValid &&
+        (state->resting || state->world.partyIsResting ||
+         runtime->csbwin_party_sleeping || state->inventoryPanelActive ||
+         ((runtime->game_time == state->csbAtariStSourceViewportTime ||
+           runtime->game_time == state->csbAtariStSourceViewportTime + 1u) &&
+          runtime->current_level == state->csbAtariStSourceViewportLevel &&
+          runtime->party_x == state->csbAtariStSourceViewportX &&
+          runtime->party_y == state->csbAtariStSourceViewportY &&
+          runtime->party_dir == state->csbAtariStSourceViewportDirection))) {
+        memset(framebuffer, 0, (size_t)width * (size_t)height);
+        for (int y = 0; y < 136; ++y)
+            memcpy(framebuffer + (size_t)(y + 33) * width + 48,
+                   state->csbAtariStSourceViewport + y * 224, 224);
+        return 1;
+    }
+    seed = runtime->csbwin_random_seed;
+    result = m11_csb_present_atari_st_runtime_viewport(
+        state, framebuffer, width, height, 0);
+    runtime->csbwin_random_seed = seed;
+    return result;
+}
+
+
 /* F31E PANEL.C F0341/F0340 and TEXT.C F0645/TEXT2.C F0644.
  * C560 is a type-0 child of C101. F0636 resolves its 1x1 anchor;
  * the English font measures 6*n-1 pixels and prints to a baseline.
@@ -10818,6 +10947,61 @@ static void m11_draw_csb_fmtowns_chest(
     }
 }
 
+/* PANEL.C F0342 always finishes with F0339, including scrolls and
+ * chests. C503 is independent of the C101 panel and uses transparent 8.
+ * Other object descriptions still have their own presentation owner. */
+static void m11_draw_csb_fmtowns_object_panel_indicator(
+    const M11_GameViewState *state, unsigned char *fb, int width, int height)
+{
+    const CSB_V1_BootProfile *bp;
+    const M11_AssetSlot *icon;
+    unsigned short thing;
+    unsigned graphic;
+    int owner, x, y, vx, vy;
+    if (!state || !fb || !state->inventoryPanelActive ||
+        state->candidateMirrorPanelActive || state->dm1PressingMouth ||
+        !(bp = state->csbBootProfile) || !m11_csb_is_fmtowns_profile(bp) ||
+        !bp->runtime.party_state_valid) return;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= bp->runtime.party_state.ChampionCount ||
+        owner >= CHAMPION_MAX_PARTY) return;
+    thing = state->v1EyePressActive ?
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) :
+        bp->runtime.party_state.Champions[owner].Slots[CHAMPION_SLOT_ACTION_HAND];
+    if (thing == THING_NONE || thing == THING_ENDOFLIST ||
+        (THING_GET_TYPE(thing) != THING_TYPE_SCROLL &&
+         THING_GET_TYPE(thing) != THING_TYPE_CONTAINER)) return;
+    graphic = state->v1EyePressActive ? 19u : 18u;
+    if (!m11_csb_install_runtime_source_graphic(state, graphic)) return;
+    icon = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, graphic);
+    if (!icon || !icon->loaded || !icon->pixels ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          503u, icon->width, icon->height, &x, &y)) return;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    M11_AssetLoader_Blit(icon, fb, width, height, vx + x, vy + y, 8);
+}
+
+/* PANEL.C F0352:2146-2152 and F0353:2176-2179 draw the
+ * opaque C203/C202 icon into F31 C546. This is separate from the
+ * C019 object-description indicator at C503. */
+static void m11_draw_csb_fmtowns_eye_button(
+    const M11_GameViewState *state, unsigned char *fb, int width, int height)
+{
+    const CSB_V1_BootProfile *bp;
+    CSB_V1_F31InventorySlotRectangle face[2];
+    int vx, vy;
+    if (!state || !fb || !state->inventoryPanelActive ||
+        state->candidateMirrorPanelActive ||
+        !(bp = state->csbBootProfile) || !m11_csb_is_fmtowns_profile(bp) ||
+        !csb_v1_media720_f0635_f31_face_rectangles(
+            bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, 0, face))
+        return;
+    if (face[1].width != 16 || face[1].height != 16) return;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    (void)m11_draw_dm_object_icon_index(state, fb, width, height,
+        state->v1EyePressActive ? 203 : 202, vx + face[1].x, vy + face[1].y, 0);
+}
+
 /* PANEL.C F0355 draws all thirty F0291 slots after expanding C017
  * and before F0292/F0354 redraw the selected status portrait. F31's
  * C696 owns the slot positions; the M11 mirror has a different slot order.
@@ -10880,6 +11064,29 @@ static void m11_draw_csb_fmtowns_inventory_slots(
         (void)m11_draw_dm_object_icon_index(state, framebuffer,
             framebufferWidth, framebufferHeight, icon, x, y, 0);
     }
+}
+
+/* PANEL.C F0349 draws C205/C206 into C545 before each source VSync
+ * delay. F31's C545 is relative to C003, whose origin differs by language. */
+static void m11_draw_csb_fmtowns_food_mouth(
+    const M11_GameViewState *state, unsigned char *framebuffer,
+    int width, int height)
+{
+    const CSB_V1_BootProfile *profile;
+    CSB_V1_F31InventorySlotRectangle face[2];
+    int vx, vy;
+    if (!state || !framebuffer || !state->v1FoodCsbSourceMode ||
+        !state->v1FoodCommandPending ||
+        (state->v1MouthVisualIconIndex != 205 &&
+         state->v1MouthVisualIconIndex != 206)) return;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    if (!m11_csb_is_fmtowns_profile(profile) ||
+        !csb_v1_media720_f0635_f31_face_rectangles(
+            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+            0, face)) return;
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    (void)m11_draw_dm_object_icon_index(state, framebuffer, width, height,
+        state->v1MouthVisualIconIndex, vx + face[0].x, vy + face[0].y, 0);
 }
 
 static int m11_draw_csb_v1_inventory_surface(
@@ -11003,6 +11210,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                     framebufferHeight);
         m11_draw_csb_fmtowns_inventory_values(state, framebuffer,
                                                framebufferWidth, framebufferHeight);
+        m11_draw_csb_fmtowns_eye_button(state, framebuffer,
+                                        framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_food_water_panel(state, framebuffer,
                                             framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_english_scroll(state, framebuffer,
@@ -11011,6 +11220,10 @@ static int m11_draw_csb_v1_inventory_surface(
                                     framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_magic_map_for_scroll(state, framebuffer,
                                                   framebufferWidth, framebufferHeight);
+        m11_draw_csb_fmtowns_object_panel_indicator(state, framebuffer,
+                                                      framebufferWidth, framebufferHeight);
+        m11_draw_csb_fmtowns_food_mouth(state, framebuffer,
+                                       framebufferWidth, framebufferHeight);
         return 1;
     }
     /* CSB owns the C017/C040 composition and M11 receives only its completed
@@ -11041,6 +11254,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                 framebufferHeight);
     m11_draw_csb_fmtowns_inventory_values(state, framebuffer,
                                         framebufferWidth, framebufferHeight);
+    m11_draw_csb_fmtowns_eye_button(state, framebuffer,
+                                    framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_food_water_panel(state, framebuffer,
                                         framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_english_scroll(state, framebuffer,
@@ -11049,6 +11264,10 @@ static int m11_draw_csb_v1_inventory_surface(
                                 framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_magic_map_for_scroll(state, framebuffer,
                                               framebufferWidth, framebufferHeight);
+    m11_draw_csb_fmtowns_object_panel_indicator(state, framebuffer,
+                                                  framebufferWidth, framebufferHeight);
+    m11_draw_csb_fmtowns_food_mouth(state, framebuffer,
+                                   framebufferWidth, framebufferHeight);
     return 1;
 }
 
@@ -11449,6 +11668,7 @@ static int m11_csb_prepare_atari_st_animation_handoff(
            trace.played_sound_vbls,
            sizeof(state->csbAtariStAnimationSoundVbls));
     state->csbAtariStRuntimeHandoffComplete = 0;
+    state->csbAtariStSourceViewportValid = 0;
     state->csbAtariStViewportRejectionLogged = 0;
     return 1;
 }
@@ -12451,7 +12671,9 @@ static void m11_csb_draw_amiga_entrance_micro_viewport(
     CSB_V1_ViewportConfig cfg;
     uint8_t grid[25] = {0};
     for (int y = 0; y < 5; ++y) grid[y * 5 + 2] = 32;
-    grid[7] = 32;
+    /* ENTRANCE.C F0797 stores columns contiguously. Its square 7
+     * is (1,2), hence row-major index 11 in the viewport grid. */
+    grid[2 * 5 + 1] = 32;
     csb_v1_viewport_init(&cfg);
     cfg.viewport_pixels = framebuffer + (size_t)33 * (size_t)stride;
     cfg.viewport_stride = stride;
@@ -12542,26 +12764,22 @@ static int m11_csb_present_amiga_entrance(M11_GameViewState *state,
         return 1;
     }
     step = state->csbState.startup_entrance_opening_step;
-    if (step < 1 || step >= 32) return 1;
+    if (step < 1 || step >= 64) return 1;
     {
-        const int left_width = (int)left->width - 4 * step;
-        const int moving_right_x = right_x + 4 * step;
+        /* ENTRANCE.C F0438 / COORD.C G2349: Amiga advances two
+         * pixels per composite. L3365 advances by two packed bytes,
+         * passed as the left source X; the right source always starts at 0. */
+        const int left_width = (int)left->width - 2 * step;
+        const int right_width = (int)right->width - 2 * step;
         if (left_width > 0) {
-            const int source_x = (step & 0xfcu) << 2;
-            if (source_x >= 0 && source_x + left_width <= (int)left->width) {
-                M11_AssetLoader_BlitRegion(left, source_x, 0, left_width, 161,
-                                           framebuffer, framebuffer_width,
-                                           framebuffer_height, left_x, left_y, -1);
-            }
+            M11_AssetLoader_BlitRegion(left, 2 * step, 0, left_width, 161,
+                                       framebuffer, framebuffer_width,
+                                       framebuffer_height, left_x, left_y, -1);
         }
-        if (4 * step < right->width) {
-            const int right_width = (int)right->width - 4 * step;
-            const int source_x = (step & 3) << 2;
-            if (source_x >= 0 && source_x + right_width <= (int)right->width) {
-                M11_AssetLoader_BlitRegion(right, source_x, 0, right_width, 161,
-                                           framebuffer, framebuffer_width,
-                                           framebuffer_height, moving_right_x, right_y, -1);
-            }
+        if (right_width > 0) {
+            M11_AssetLoader_BlitRegion(right, 0, 0, right_width, 161,
+                                       framebuffer, framebuffer_width,
+                                       framebuffer_height, right_x + 2 * step, right_y, -1);
         }
     }
     return 1;
@@ -19708,6 +19926,9 @@ static int m11_csb_apply_boot_runtime_receipt(
         state->originalFontAvailable = m11_csb_load_atari_st_m653_font(
             receipt->graphics_path, &state->originalFont);
     }
+    /* A new boot or original-save handoff cannot reuse the previous
+     * campaign's source page, even when its pose and clock happen to match. */
+    state->csbAtariStSourceViewportValid = 0;
     state->csbBootProfile = receipt->profile;
     /* ReDMCSB F0022 is a native sync-count wait on the supported CSB
      * platforms: Atari F022/Vsync, Amiga M526/WaitTOF, and Towns DELAY.
@@ -40039,6 +40260,10 @@ int M11_GameView_QuickLoad(M11_GameViewState* state) {
             m11_set_status(state, "LOAD", "CSB QUICKSAVE INVALID");
             return 0;
         }
+        /* F0435 replaces the dungeon even when the restored pose and
+         * G0313 match the previous frame. Rebuild the source page on the
+         * next F0128 rather than presenting pixels from the old world. */
+        state->csbAtariStSourceViewportValid = 0;
         m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
         state->loadGameTick = game_time;
         state->lastSaveTick = game_time;
@@ -41152,7 +41377,7 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         if (m11_csb_is_amiga_profile(csb_profile) &&
             state->csbState.startup_entrance_active) {
             /* ReDMCSB ENTRANCE.C F0438 waits two VBlanks between each of
-             * the 31 C002/C003 door composites on A31/A35. M11's native
+             * the 63 C002/C003 door composites on A31/A35. M11's native
              * scheduler is millisecond based, so carry the sub-frame debt
              * in the otherwise entrance-local delay field rather than
              * advancing one visual door frame per host idle call. */
@@ -41179,12 +41404,12 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                 int elapsed = state->csbState.startup_entrance_opening_delay_ticks +
                     20;
                 while (elapsed >= 40 &&
-                       state->csbState.startup_entrance_opening_step < 32) {
+                       state->csbState.startup_entrance_opening_step < 64) {
                     elapsed -= 40;
                     ++state->csbState.startup_entrance_opening_step;
                 }
                 state->csbState.startup_entrance_opening_delay_ticks = elapsed;
-                if (state->csbState.startup_entrance_opening_step >= 32) {
+                if (state->csbState.startup_entrance_opening_step >= 64) {
                     state->csbState.startup_entrance_opening_active = 0;
                     state->csbState.startup_entrance_active = 0;
                     state->csbState.startup_entrance_dismissed = 1;
@@ -41275,7 +41500,7 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                 m11_compute_dungeon_palette_index(state)) != 0 ||
             csb_v1_runtime_tick_v1_with_panel_hook_pc34(
                 &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
-                m11_csb_magic_map_source_panel, state) <= 0) {
+                m11_csb_source_frame_and_panel, state) <= 0) {
             return mouthRedraw ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
         }
         csb_time_after = ((CSB_V1_BootProfile *)state->csbBootProfile)->runtime.game_time;
@@ -92239,8 +92464,8 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
         /* Standard CSBWin/Atari has its own C232 HUD layout rather than the
          * PC3.4 C017/C040 terminal session.  Once ANIM.C has yielded to the
          * game, consume that real source layer directly. */
-        if (m11_csb_present_atari_st_runtime_viewport(
-                csb_state, framebuffer, framebufferWidth, framebufferHeight, 0)) {
+        if (m11_csb_present_atari_st_cached_viewport(
+                csb_state, framebuffer, framebufferWidth, framebufferHeight)) {
             /* The 224x136 viewport is a complete, independently owned
              * Viewport.cpp source surface.  C232 is an additional HUD layer;
              * an unavailable C232 bitmap must not discard that verified page
@@ -96228,6 +96453,14 @@ int M11_GameView_TestProbeCsbAtariF0115Explosion(
 
 /* Test-only entry point: run the production ordered F0115 per-square pass,
  * including the deferred C050/F0113 event. */
+/* Test seam: execute the same post-F0261 frame owner without advancing
+ * gameplay, so original-media fixtures can omit host presentation. */
+void M11_GameView_TestPrepareCsbAtariSourceFrame(M11_GameViewState *state)
+{
+    CSB_V1_BootProfile *boot = state ? state->csbBootProfile : NULL;
+    if (boot) m11_csb_source_frame_and_panel(&boot->runtime, state);
+}
+
 int M11_GameView_TestProbeCsbAtariF0115Pass(
     M11_GameViewState *state,
     const CSB_V1_DungeonData *dungeon,

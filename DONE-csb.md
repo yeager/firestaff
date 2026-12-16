@@ -2048,3 +2048,23 @@ includes the rattle, the pause before opening and the credits timeout.
 English F31 scrolls use C023 and the source text baselines and black on white
 colors from F0340. F31 chest
 panels use C025 and the native C537 through C544 item zones.
+
+
+## CSB native frame ownership and panels (2026-12-16)
+
+Atari F0128 prepares its viewport after F0261 and before F0320 on the
+runtime tick. Repaints reuse the prepared page without consuming more
+random values. Rest and inventory retain the last page; new boot and
+successful load invalidate it. F0113 teleporter and fluxcage draws use
+the shared random stream in source argument order. The host still uses
+the nominal runtime tick; the original inner VBlank and input wait
+loop is not fully modeled.
+
+Atari F0292 draws native load text and the mouth and eye indicators.
+The Atari HUD uses heap storage for its temporary party mirrors to avoid
+stack exhaustion during nested presentation. The original-media launcher
+check covers this path on macOS.
+F0345 uses the native panel, labels and inclusive food and water bars.
+Amiga F0438 advances two pixels per composite and F0797 preserves the
+side corridor in the entrance micro dungeon. FM Towns C503/C546 and
+C545 controls use their source panel graphics and layout.

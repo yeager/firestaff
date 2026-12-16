@@ -2836,3 +2836,14 @@ Amiga entrance composition now resolves C002/C003 placement from each
 edition's C696 C430/C431 zones. The A31M and A35E original-media handoffs
 check native image sizes and pixel placement. Matched original animation
 captures are still needed for full opening-frame parity.
+
+
+## CSB source frame and Japanese scroll follow-up (2026-12-16)
+
+- Verify Atari F0002's inner VBlank and input wait cadence against the
+  original. The F0128 page and RNG are now owned by the runtime tick;
+  this does not establish exact source-loop timing.
+- F31 Japanese ordinary scrolls contain high-bit text. The retail archive
+  does not include FMT_FNT.ROM; verify the F0340/F0644 glyph raster with
+  an authenticated font source. The two ASCII scrolls are special
+  MAGICMAP and CREANAME routes.

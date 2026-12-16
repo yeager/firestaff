@@ -6,6 +6,11 @@
   Exact source-frame ownership of the random stream remains open.
 - Restore Amiga entrance rattle timing, the opening pause and credits timeout.
 - Draw English FM Towns scrolls and native chest contents in the inventory.
+- Restore FM Towns object and mouth controls, Atari load and food panels,
+  and Amiga entrance geometry.
+- Avoid stack exhaustion in the Atari inventory HUD.
+- Reuse the Atari viewport between source ticks to avoid advancing random
+  state on host repaint. Exact input wait cadence remains open.
 
 ---
 
