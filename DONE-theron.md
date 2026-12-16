@@ -13224,3 +13224,6 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Extended the palette schedule through the zero base-selector path and
   deferred main-display publication. The cold trace ends at draw entry.
   See [palette continuation](docs/theron-scene-palette-post.md).
+- Added the bounded regional coordinate-table reader and $D539 control
+  loop. Authentic media tests cover all twelve entries. See
+  [direction coordinates](docs/theron-direction-coordinates.md).

@@ -18,10 +18,11 @@ typedef enum {
 typedef bool (*TheronV1HostScanCallback)(void *context,
     TheronV1HostScanEvent event, unsigned line, int scan_event);
 
-/* Advance exactly one physical frame from a between-frame boundary.
+/* Advance to the next physical wrap from a between-frame boundary.
  * Read the live VCE control byte at each line end. The callback may update
  * device state through normal device operations, but must not advance the
- * scan clock itself. Failure after frame begin leaves partial progress;
+ * scan clock itself. A limit of 524 lines bounds repeated VCE timing
+ * changes that prevent wrap. Failure after frame begin leaves partial progress;
  * the caller must recover or discard that clock. No CPU timing is inferred. */
 bool theron_v1_host_scan_frame(TheronV1VdcDisplayClock *clock,
     Theron_V1_VdcDevice *device, const uint8_t *vce_control,

@@ -5,13 +5,15 @@ boundary. Its callback runs before each line, after line start, after VBlank
 status sampling and commitment, before line end, and when SAT completion
 asserts an interrupt. The caller can service status reads between sampling and
 commitment. The live VCE control byte is read at each line end.
+Changing it at the wrap can skip counter zero and extend the frame.
+The driver stops after 524 lines if repeated changes prevent a wrap.
 
 The caller supplies CPU work, DMA cycles and interrupt delivery at the
 appropriate boundaries. The driver establishes no CPU cycle budget or host
 frame rate. A callback failure leaves partial clock and device progress.
 Callbacks must not advance the scan clock independently.
 
-The focused test covers 262- and 263-line frames, SAT completion, an
+The focused test covers 262- and 263-line frames, a delayed wrap, SAT completion, an
 acknowledgment between VBlank sampling and commitment, and interrupted
 execution. Authentic scan timing is verified separately by the existing
 captured VDC trace tests.

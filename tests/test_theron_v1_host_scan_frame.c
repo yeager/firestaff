@@ -10,6 +10,7 @@ typedef struct {
     unsigned lines, samples, commits, sat, next_line;
     int phase;
     bool acknowledge_sample, stop;
+    uint8_t *switch_control;
 } Probe;
 
 static bool observe(void *opaque, TheronV1HostScanEvent event,
@@ -20,7 +21,12 @@ static bool observe(void *opaque, TheronV1HostScanEvent event,
     if (p->stop) return false;
     switch (event) {
     case THERON_HOST_SCAN_BEFORE_LINE:
-        assert(p->phase==0 && line==p->next_line && flags==0);
+        assert(p->phase==0 && flags==0);
+        if (p->switch_control) {
+            unsigned expected=p->next_line<263u?p->next_line:p->next_line-262u;
+            assert(line==expected);
+            if (line==262u) *p->switch_control=0;
+        } else assert(line==p->next_line);
         ++p->lines; p->phase=1; break;
     case THERON_HOST_SCAN_LINE_STARTED:
         assert(p->phase==1);
@@ -55,16 +61,32 @@ static bool observe(void *opaque, TheronV1HostScanEvent event,
     return true;
 }
 
+typedef struct { uint8_t control; unsigned lines; } WrapProbe;
+
+static bool avoid_wrap(void *opaque, TheronV1HostScanEvent event,
+                       unsigned line, int flags)
+{
+    WrapProbe *probe=opaque;
+    (void)flags;
+    if (event==THERON_HOST_SCAN_BEFORE_LINE) {
+        ++probe->lines;
+        if (line==261u) probe->control=4;
+        if (line==262u) probe->control=0;
+    }
+    return true;
+}
+
 int main(void)
 {
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
     assert(vdc);
     theron_v1_vdc_device_init(vdc);
     vdc->ports.registers[5]=8;
-    /* A complete display period avoids repeating VBlank within a frame. */
-    vdc->ports.registers[0x0c]=0x1002;
-    vdc->ports.registers[0x0d]=199;
-    vdc->ports.registers[0x0e]=42;
+    /* Timing registers from the authenticated cold JP display.
+     * The interrupt enables below are controlled test stimuli. */
+    vdc->ports.registers[0x0c]=0x2302;
+    vdc->ports.registers[0x0d]=0x00c7;
+    vdc->ports.registers[0x0e]=0x00e2;
     vdc->ports.registers[15]=1;
     vdc->sat_dma.pending=true;
     TheronV1VdcDisplayClock clock={0};
@@ -79,10 +101,17 @@ int main(void)
     control=4;
     assert(theron_v1_host_scan_frame(&clock,vdc,&control,observe,&probe));
     assert(probe.lines==263 && probe.samples==1 && probe.commits==1 && !probe.sat);
+    probe=(Probe){.clock=&clock,.switch_control=&control};
+    assert(theron_v1_host_scan_frame(&clock,vdc,&control,observe,&probe));
+    assert(probe.lines==524 && probe.samples==1 && probe.commits==1);
     probe=(Probe){.clock=&clock,.stop=true};
     assert(!theron_v1_host_scan_frame(&clock,vdc,&control,observe,&probe));
     assert(clock.scan.active); /* No implicit rollback after callback failure. */
     assert(!theron_v1_host_scan_frame(&clock,vdc,&control,observe,&probe));
+    TheronV1VdcDisplayClock bounded={0};
+    WrapProbe wrap={0};
+    assert(!theron_v1_host_scan_frame(&bounded,vdc,&wrap.control,avoid_wrap,&wrap));
+    assert(wrap.lines==524 && bounded.scan.active);
     free(vdc);
     return 0;
 }

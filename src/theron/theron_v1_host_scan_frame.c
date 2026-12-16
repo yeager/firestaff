@@ -6,8 +6,9 @@ bool theron_v1_host_scan_frame(TheronV1VdcDisplayClock *clock,
 {
     if (!vce_control || !callback ||
         !theron_v1_vdc_display_frame_begin(clock, device)) return false;
-    /* The modeled physical frame wraps at 262 or 263 lines. */
-    for (unsigned count = 0; count < 263u; ++count) {
+    /* A 263-to-262 switch at line 262 skips zero and requires another
+     * 261 lines. Repeated changes can avoid zero indefinitely. */
+    for (unsigned count = 0; count < 524u; ++count) {
         unsigned line = clock->scan.line;
         if (!callback(context, THERON_HOST_SCAN_BEFORE_LINE, line, 0))
             return false;
