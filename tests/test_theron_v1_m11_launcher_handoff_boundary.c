@@ -183,6 +183,7 @@ static void run_theron_pointer_and_button_input_contract(void) {
          control_index < sizeof(mouse_controls) / sizeof(mouse_controls[0]);
          ++control_index) {
         for (input_scale = 1; input_scale <= 2; ++input_scale) {
+          for (int button_i = 0; button_i <= 1; ++button_i) {
             Theron_V1_World world;
             int map_x;
             int map_y;
@@ -230,9 +231,14 @@ static void run_theron_pointer_and_button_input_contract(void) {
             expect_true(mapped,
                         "Theron visible mouse control maps to source space");
             if (!mapped) continue;
-            result = M11_GameView_HandlePointerButton(
-                &view, source_x, source_y,
-                DM1_V1_MOUSE_MASK_LEFT_PC34);
+            if (button_i) {
+                (void)M11_GameView_HandlePointerMove(&view, source_x, source_y);
+                result = M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACTION);
+            } else {
+                result = M11_GameView_HandlePointerButton(
+                    &view, source_x, source_y,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34);
+            }
             expect_true(result == mouse_controls[control_index].expected_result &&
                             view.theronState.party_x ==
                                 mouse_controls[control_index].party_x &&
@@ -248,6 +254,7 @@ static void run_theron_pointer_and_button_input_contract(void) {
                               strcmp(view.lastOutcome,
                                      mouse_controls[control_index].expected_outcome) == 0)),
                         mouse_controls[control_index].label);
+          }
         }
     }
 
@@ -277,6 +284,12 @@ static void run_theron_pointer_and_button_input_contract(void) {
         view.theronState.tick_count = 7;
         view.presentationWidth = 320;
         view.presentationHeight = 200;
+        (void)M11_GameView_HandlePointerMove(&view, 100, 80);
+        expect_true(M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACTION) ==
+                        M11_GAME_INPUT_IGNORED &&
+                        view.theronState.tick_count == 7 &&
+                        world.party.leader_x == 3 && world.party.leader_y == 3,
+                    "Theron Button I outside the control panel does not wait");
         result = M11_GameView_HandlePointerButton(
             &view, 100, 80, DM1_V1_MOUSE_MASK_LEFT_PC34);
         expect_true(result == M11_GAME_INPUT_IGNORED &&

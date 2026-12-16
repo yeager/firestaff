@@ -45712,6 +45712,9 @@ static uint32_t m11_quit_guard_clock(const M11_GameViewState* state)
     return (uint32_t)state->world.gameTick;
 }
 
+static M12_MenuInput m11_theron_mouse_control_input_at(
+    const M11_GameViewState *state, int x, int y);
+
 static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                                              M12_MenuInput input) {
     if (state && (state->pauseReasons & M11_GAME_PAUSE_REASON_FOCUS))
@@ -46562,6 +46565,21 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                     &receipt);
             }
             return m11_theron_apply_startup_action_host_receipt(state, &receipt);
+        }
+        /* Button I selects the control under the cursor. The desktop
+         * control panel owns these hit targets, just as a left click does.
+         * ACCEPT remains the explicit WAIT control and startup confirmation.
+         * The retail movement-panel captures establish Button I dispatch
+         * to commands $01–$06; the desktop panel is a host binding. */
+        if (input == M12_MENU_INPUT_ACTION) {
+            if (!state->pointerPositionKnown)
+                return M11_GAME_INPUT_IGNORED;
+            input = m11_theron_mouse_control_input_at(
+                state, state->pointerX, state->pointerY);
+            input = M11_TheronControlPanelInputWithButtonII(
+                input, state->theronButtonIIHeld);
+            if (input == M12_MENU_INPUT_NONE)
+                return M11_GAME_INPUT_IGNORED;
         }
         /* v2.8.x: M11 no longer maps M12 tokens to Theron mechanics here.
          * The boot-layer runtime input facade owns the token-to-action

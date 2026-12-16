@@ -12155,6 +12155,19 @@ static int m11_game_view_is_theron(const M11_GameViewState* gameView) {
            gameView->sourceKind == M11_GAME_SOURCE_THERON_TRACK02;
 }
 
+/* An unmappable pointer must not keep selecting the last Theron control.
+ * Clear hover through the normal move handler so the old highlight redraws. */
+static M11_GameInputResult m11_theron_forget_pointer(
+    M11_GameViewState *view)
+{
+    M11_GameInputResult result;
+    if (!m11_game_view_is_theron(view) || !view->pointerPositionKnown)
+        return M11_GAME_INPUT_IGNORED;
+    result = m11_current_mouse_HandlePointerMove(view, -1, -1);
+    view->pointerPositionKnown = 0;
+    return result;
+}
+
 static int m11_game_view_supports_held_motion_input(
     const M11_GameViewState* gameView) {
     if (!gameView || !gameView->active) {
@@ -13703,6 +13716,16 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                         gpadInput, (uint32_t)SDL_GetTicks(), 0, 0);
                     continue;
                 }
+                /* In the loaded Theron dungeon, Button I selects the
+                 * control under the cursor. ACCEPT remains the startup
+                 * confirmation and the explicit desktop WAIT command. */
+                if (m11_game_view_is_theron(gameView) &&
+                    gameView->theronState.startup_phase ==
+                        THERON_STARTUP_PHASE_IN_DUNGEON &&
+                    gameView->theronState.level_loaded &&
+                    gpadInput == M12_MENU_INPUT_ACCEPT) {
+                    return M12_MENU_INPUT_ACTION;
+                }
                 return gpadInput;
             }
             continue;
@@ -13788,6 +13811,13 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             }
             continue;
         }
+        if (ev.type == SDL_EVENT_WINDOW_MOUSE_LEAVE &&
+            gameViewResult && m11_game_view_is_theron(gameView)) {
+            *gameViewResult = m11_theron_forget_pointer(gameView);
+            if (*gameViewResult != M11_GAME_INPUT_IGNORED)
+                return M12_MENU_INPUT_NONE;
+            continue;
+        }
         if (ev.type == SDL_EVENT_MOUSE_MOTION &&
             gameView && gameView->active) {
             if (gameViewResult &&
@@ -13829,6 +13859,10 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                 if (*gameViewResult != M11_GAME_INPUT_IGNORED) {
                     return M12_MENU_INPUT_NONE;
                 }
+            } else if (gameViewResult && m11_game_view_is_theron(gameView)) {
+                *gameViewResult = m11_theron_forget_pointer(gameView);
+                if (*gameViewResult != M11_GAME_INPUT_IGNORED)
+                    return M12_MENU_INPUT_NONE;
             }
             continue;
         }
@@ -14583,6 +14617,16 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                         gpadInput, (uint32_t)SDL_GetTicks(), 0, 0);
                     continue;
                 }
+                /* In the loaded Theron dungeon, Button I selects the
+                 * control under the cursor. ACCEPT remains the startup
+                 * confirmation and the explicit desktop WAIT command. */
+                if (m11_game_view_is_theron(gameView) &&
+                    gameView->theronState.startup_phase ==
+                        THERON_STARTUP_PHASE_IN_DUNGEON &&
+                    gameView->theronState.level_loaded &&
+                    gpadInput == M12_MENU_INPUT_ACCEPT) {
+                    return M12_MENU_INPUT_ACTION;
+                }
                 return gpadInput;
             }
             continue;
@@ -14613,6 +14657,13 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                                                 clicked,
                                                 menuPointerChanged);
             }
+            continue;
+        }
+        if (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_LEAVE &&
+            gameViewResult && m11_game_view_is_theron(gameView)) {
+            *gameViewResult = m11_theron_forget_pointer(gameView);
+            if (*gameViewResult != M11_GAME_INPUT_IGNORED)
+                return M12_MENU_INPUT_NONE;
             continue;
         }
         if (ev.type == SDL_MOUSEMOTION &&
@@ -14654,6 +14705,10 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                 if (*gameViewResult != M11_GAME_INPUT_IGNORED) {
                     return M12_MENU_INPUT_NONE;
                 }
+            } else if (gameViewResult && m11_game_view_is_theron(gameView)) {
+                *gameViewResult = m11_theron_forget_pointer(gameView);
+                if (*gameViewResult != M11_GAME_INPUT_IGNORED)
+                    return M12_MENU_INPUT_NONE;
             }
             continue;
         }

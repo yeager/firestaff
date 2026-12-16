@@ -362,13 +362,12 @@ M12_MenuInput M11_TheronGameplayInputFromScancode(int scancode)
             return M12_MENU_INPUT_INVENTORY_TOGGLE;
         case SDL_SCANCODE_U:
             return M12_MENU_INPUT_USE_ITEM;
-        /* The native desktop binding for PC Engine Button I.  Keep the
-         * conventional Return/Space aliases below for the DM1-like layout. */
-        case SDL_SCANCODE_Z:
+        /* Z represents Button I. Return and Space retain the separate
+         * desktop WAIT shortcut in the loaded dungeon. */
+        case SDL_SCANCODE_Z: return M12_MENU_INPUT_ACTION;
         case SDL_SCANCODE_RETURN:
         case SDL_SCANCODE_KP_ENTER:
-        case SDL_SCANCODE_SPACE:
-            return M12_MENU_INPUT_ACTION;
+        case SDL_SCANCODE_SPACE: return M12_MENU_INPUT_ACCEPT;
         case SDL_SCANCODE_X:
             return M12_MENU_INPUT_BACK;
         default:
@@ -482,7 +481,7 @@ M12_MenuInput M11_TheronGameplayInputFromKeycode(int keycode)
 #endif
         case SDLK_RETURN:
         case SDLK_KP_ENTER:
-        case SDLK_SPACE: return M12_MENU_INPUT_ACTION;
+        case SDLK_SPACE: return M12_MENU_INPUT_ACCEPT;
         case SDLK_UP:
         case SDLK_KP_5:
         case SDLK_KP_8: return M12_MENU_INPUT_UP;

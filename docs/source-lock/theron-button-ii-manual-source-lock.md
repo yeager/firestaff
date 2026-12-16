@@ -35,8 +35,12 @@ while pressing Left/Right Arrow or A/D maps those directions to turns instead
 of side-steps, matching the manual's simplified-movement chord. The modifier
 clears on right-button release or focus loss. A standalone Button II press,
 long touch or cancel/back input must not advance the Theron world tick.
-`Return` and `Space` remain separate host wait/tick shortcuts. This source
-lock does not authorize item, combat, transition, or rendering semantics.
+`Z` selects the hovered desktop control through Button I. The same applies
+to a gamepad button bound to Accept during loaded gameplay. The host panel
+dispatches the same commands as a left click. Moving outside the framebuffer
+clears the hover so Button I cannot repeat a stale selection. `Return` and
+`Space` remain separate host wait/tick shortcuts. This source lock does not
+authorize item, combat, transition, or rendering semantics.
 
 Greatstone SCK remains a secondary format/extraction reference. It is not used
 to infer this control contract, and its converted data does not replace

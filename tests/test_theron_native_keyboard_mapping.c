@@ -74,11 +74,11 @@ int main(void)
     CHECK(M11_TheronGameplayInputFromScancode(SDL_SCANCODE_X) ==
           M12_MENU_INPUT_BACK);
     CHECK(M11_TheronGameplayInputFromScancode(SDL_SCANCODE_SPACE) ==
-          M12_MENU_INPUT_ACTION);
+          M12_MENU_INPUT_ACCEPT);
     CHECK(M11_TheronGameplayInputFromScancode(SDL_SCANCODE_RETURN) ==
-          M12_MENU_INPUT_ACTION);
+          M12_MENU_INPUT_ACCEPT);
     CHECK(M11_TheronGameplayInputFromScancode(SDL_SCANCODE_KP_ENTER) ==
-          M12_MENU_INPUT_ACTION);
+          M12_MENU_INPUT_ACCEPT);
 
     CHECK(M11_TheronGameplayInputFromKeycode(SDLK_UP) ==
           M12_MENU_INPUT_UP);
@@ -116,9 +116,9 @@ int main(void)
           M12_MENU_INPUT_BACK);
 #endif
     CHECK(M11_TheronGameplayInputFromKeycode(SDLK_SPACE) ==
-          M12_MENU_INPUT_ACTION);
+          M12_MENU_INPUT_ACCEPT);
     CHECK(M11_TheronGameplayInputFromKeycode(SDLK_RETURN) ==
-          M12_MENU_INPUT_ACTION);
+          M12_MENU_INPUT_ACCEPT);
 
     CHECK(M11_TheronGameplayInputFromScancodeWithButtonII(
               SDL_SCANCODE_LEFT, 0) == M12_MENU_INPUT_STRAFE_LEFT);

@@ -95,13 +95,10 @@ run_event_route "$item_probe" "$item_output"     'key:w,wait:16,key:e,wait:16,ke
 run_event_route "$side_probe" "$side_output"     'key:down,wait:16,click:292:163,wait:16,click:204:163,wait:32'
 run_event_route "$action_probe" "$action_output"     'click:204:182,click:292:201,wait:8'
 run_event_route "$left_turn_probe" "$left_turn_output"     'click:204:144,wait:8'
-# Tab, Button I's Z binding, Space, and Button II's X binding take the same
-# normal SDL keydown path used by a physical keyboard. Verify these
-# non-movement actions independently of the host mouse panel on the
-# hash-verified original runtime. Button II is an explicit ignored input
-# while no source-owned cancel surface is active and must not advance time.
+# Button I selects the hovered control. Exercise both keyboard aliases
+# through the same source-backed turn controls used by mouse clicks.
 run_event_route "$keyboard_action_probe" "$keyboard_action_output" \
-    'key:tab,key:z,key:space,key:x,wait:8'
+    'key:tab,move:204:144,key:z,move:292:144,key:z,move:0:0,key:z,key:space,key:x,wait:8'
 run_event_route "$touch_forward_probe" "$touch_forward_output" \
     'touch-swipe-up,wait:8'
 run_event_route "$touch_turn_probe" "$touch_turn_output" \
@@ -199,8 +196,6 @@ if any(probe.get("bootAssetMd5") != expected_md5 for probe in
         left_turn, keyboard_actions,
         touch_forward, touch_turn, fractional_panel)):
     raise SystemExit("FAIL: runtime event route did not use authenticated USA Track 02")
-if keyboard_actions.get("gameTick", 0) < 2:
-    raise SystemExit("FAIL: keyboard Z and Space did not advance authentic gameplay ticks")
 if touch_forward.get("lastAction") != "MOVE":
     raise SystemExit(f"FAIL: Theron swipe-up did not dispatch a movement action: {touch_forward.get('lastAction')!r}")
 if (touch_turn.get("lastAction") != "TURN" or
@@ -212,6 +207,15 @@ if fractional_panel["party"]["direction"] != 0:
 with open(keyboard_log_path, encoding="utf-8", errors="replace") as stream:
     game_events = [line.strip() for line in stream
                    if "game-action game=theron " in line]
+for outcome in ("LEFT", "RIGHT"):
+    if not any(f'input=action result=1 action="TURN" outcome="{outcome}"' in line
+               for line in game_events):
+        raise SystemExit(f"FAIL: keyboard Button I did not select {outcome} turn")
+if not any('input=accept result=1 action="WAIT" outcome="THERON TICK"' in line
+           for line in game_events):
+    raise SystemExit("FAIL: keyboard Space did not retain the host WAIT shortcut")
+if any('input=action result=1 action="WAIT"' in line for line in game_events):
+    raise SystemExit("FAIL: keyboard Button I unexpectedly waited")
 back_index = next((index for index, line in enumerate(game_events)
                    if ('input=back result=0 action="THERON" '
                        'outcome="NO-OP"') in line), None)
@@ -240,5 +244,6 @@ grep -Eq 'game-action game=theron tick=[0-9]+ input=pointer-left point=182,123 '
 grep -Eq 'game-action game=theron tick=[0-9]+ input=pointer-left point=204,170 result=1 action="CHAMPION" outcome="ACTIVE CHAMPION CHANGED"' "$action_output"
 grep -Eq 'game-action game=theron tick=[0-9]+ input=pointer-left point=292,189 result=1 action="WAIT" outcome="THERON TICK"' "$action_output"
 grep -Eq 'game-action game=theron tick=[0-9]+ input=cycle-champion result=1 action="CHAMPION" outcome="ACTIVE CHAMPION CHANGED"' "$keyboard_action_output"
-[[ $(grep -Ec 'game-action game=theron tick=[0-9]+ input=action result=1 action="WAIT" outcome="THERON TICK"' "$keyboard_action_output") -ge 2 ]]
+grep -Eq 'game-action game=theron tick=[0-9]+ input=action result=1 action="TURN" outcome="LEFT"' "$keyboard_action_output"
+grep -Eq 'game-action game=theron tick=[0-9]+ input=action result=1 action="TURN" outcome="RIGHT"' "$keyboard_action_output"
 printf '%s\n' 'PASS: authentic Theron SDL routes Button II, keyboard, mouse-panel movement, touch gestures, champion/wait, and source-backed item actions'
