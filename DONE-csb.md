@@ -2026,3 +2026,15 @@ authenticated graphics cache.
 
 Atari ST stairs use the native 18-image family and direction-specific edge
 images. Original-media tests exercise the selected bitmap and its placement.
+
+## CSB native Atari graphics and elemental damage (2026-12-16)
+
+Atari ST F0108 uses the source bitmap stride. Door ornaments are composed
+into native door panels before projection, and character damage indicators
+are drawn after the inventory and portraits. Inventory values read the live
+champion state. Amiga F0093 publishes the map's ordered creature palette
+in the dungeon banks while preserving the UI bank. F0321 consumes each
+allowed slot's defense rolls before elemental shield checks; magic skips
+the armor damage scale.
+The C066 Sceptre of Lyf grants five maximum mana. The native equipment
+modifier table includes all nine C058 through C066 entries.

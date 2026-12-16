@@ -1,4 +1,7 @@
 #include "csb_v1_boot.h"
+#include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
+#include "font_m11.h"
+#include "csb_v1_champion_panel_hud_pc34_compat.h"
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "m11_game_view.h"
 #include "memory_champion_state_pc34_compat.h"
@@ -1581,6 +1584,28 @@ static int verify_authentic_atari_hud_after_damage(CSB_V1_BootProfile *boot)
             }
         }
     }
+    /* CSBWin CSBCode.cpp::DisplayCharacterDamage draws C015 at
+     * (69*champion,0)..(+47,6), followed by the number. The small
+     * indicator must not be centered in the entire status box. */
+    {
+        const M11_AssetSlot *damage = M11_AssetLoader_Load(&view.assetLoader, 15u);
+        if (!boot->runtime.champion_display_damage[0] || !damage ||
+            !damage->loaded || !damage->pixels || damage->width != 48u ||
+            damage->height != 7u) {
+            fprintf(stderr, "FAIL: authentic Atari C015 damage surface unavailable\n");
+            goto done;
+        }
+        for (y = 0; y < 7; ++y) for (x = 0; x < 48; ++x) {
+            const unsigned char color = damage->pixels[y * damage->width + x];
+            /* Number glyphs are drawn over the source bitmap. */
+            if (color == 10u || (x >= 13 && x < 38)) continue;
+            if (frame[y * 320 + x] != color) {
+                fprintf(stderr, "FAIL: Atari C015 damage is not at source screen origin (%d,%d)\n", x, y);
+                goto done;
+            }
+        }
+        puts("PASS: authentic Atari C015 damage uses source screen origin");
+    }
     /* F0287 rounds the fixed point height up. A damaged champion can
      * still fill all 25 rows (e.g. 289/300); partial HP need not leave
      * a blank pixel row. */
@@ -1603,6 +1628,99 @@ static int verify_authentic_atari_hud_after_damage(CSB_V1_BootProfile *boot)
                 filled_rows <= 25u ?
                     (unsigned)frame[(2u + 25u - filled_rows) * 320u + 46u] : 0u);
         goto done;
+    }
+    /* CHAMDRAW.C F0290/F0289 reads the selected CHARDESC, not a
+     * potentially stale M11 mirror. Bind the real M653 and exercise the
+     * production inventory compositor with an intentionally stale mirror. */
+    {
+        CSB_AtariStLoader loader;
+        uint8_t font[M11_FONT_BITMAP_BYTES];
+        int loaded;
+        csb_atari_st_graphics_loader_init(&loader);
+        loaded = csb_atari_st_graphics_loader_open(&loader, boot->graphics_path) &&
+            loader.item_count == 563 &&
+            csb_atari_st_graphics_loader_read_item(&loader, 0x22d, font,
+                sizeof(font)) == (int)sizeof(font) &&
+            M11_Font_LoadFromRawBitmap(&view.originalFont,
+                M11_FONT_GRAPHIC_INDEX_LEGACY, font, sizeof(font));
+        csb_atari_st_graphics_loader_close(&loader);
+        if (!loaded) {
+            fprintf(stderr, "FAIL: original Atari M653 unavailable for inventory values\n");
+            goto done;
+        }
+        view.originalFontAvailable = 1;
+        view.inventoryPanelActive = 1;
+        view.dm1InventoryChampionOrdinal = 1;
+        memset(frame, 0, sizeof(frame));
+        M11_GameView_Draw(&view, frame, 320, 200);
+        /* F0288 pads each number to three characters; F0289 prints the
+         * slash separately at x=73. Compare the actual native glyphs. */
+        memcpy(expected, frame, sizeof(expected));
+        {
+            const struct ChampionState_Compat *champ = &mirror.party.party.champions[0];
+            const unsigned current[3] = {champ->hp.current, champ->stamina.current / 10u, champ->mana.current};
+            const unsigned maximum[3] = {champ->hp.maximum, champ->stamina.maximum / 10u, champ->mana.maximum};
+            for (int field = 0; field < 3; ++field) {
+                char cur[4], max[4];
+                int top = 33 + 116 + 8 * field - 4;
+                if (!CSB_ChampionPanel_FormatIntegerF0288((int)current[field], 1, 3, cur, sizeof(cur)) ||
+                    !CSB_ChampionPanel_FormatIntegerF0288((int)maximum[field], 1, 3, max, sizeof(max))) goto done;
+                for (int c = 0; c < 3; ++c) {
+                    M11_Font_DrawChar(&view.originalFont, expected, 320, 200, 103 + 6*c, top, (unsigned char)cur[c], 13, 12, 1);
+                    M11_Font_DrawChar(&view.originalFont, expected, 320, 200, 127 + 6*c, top, (unsigned char)max[c], 13, 12, 1);
+                }
+                M11_Font_DrawChar(&view.originalFont, expected, 320, 200, 121, top, '/', 13, 12, 1);
+                for (int py = top; py < top + 6; ++py)
+                    for (int px = 103; px < 145; ++px)
+                        if (frame[py * 320 + px] != expected[py * 320 + px]) {
+                            fprintf(stderr, "FAIL: Atari F0290 native glyph differs at (%d,%d)\n", px, py);
+                            goto done;
+                        }
+            }
+        }
+        view.world.party.champions[0].hp.current =
+            mirror.party.party.champions[0].hp.current == 1 ? 2 : 1;
+        view.world.party.champions[0].stamina.current = 0;
+        view.world.party.champions[0].mana.current = 0;
+        memset(expected, 0, sizeof(expected));
+        M11_GameView_Draw(&view, expected, 320, 200);
+        for (y = 145; y < 167; ++y) {
+            for (x = 103; x < 145; ++x) {
+                size_t offset = (size_t)y * 320u + (size_t)x;
+                if (frame[offset] != expected[offset]) {
+                    fprintf(stderr, "FAIL: Atari F0290 inventory values depend on stale M11 party at (%d,%d)\n", x, y);
+                    goto done;
+                }
+            }
+        }
+        printf("PASS: authentic Atari F0290 uses native party values despite stale M11 mirror\n");
+    }
+    /* CSBWin DisplayCharacterDamage draws C016 over the selected
+     * champion's portrait, after the normal F0292 portrait pass. */
+    {
+        const M11_AssetSlot *damage = M11_AssetLoader_Load(&view.assetLoader, 16u);
+        if (!boot->runtime.champion_display_damage[0] || !damage ||
+            !damage->loaded || !damage->pixels || damage->width != 32u ||
+            damage->height != 29u) {
+            fprintf(stderr, "FAIL: authentic Atari C016 damage surface unavailable\n");
+            goto done;
+        }
+        view.inventoryPanelActive = 1;
+        view.dm1InventoryChampionOrdinal = 1;
+        memset(frame, 0, sizeof(frame));
+        M11_GameView_Draw(&view, frame, 320, 200);
+        for (y = 0; y < 29; ++y) for (x = 0; x < 32; ++x) {
+            unsigned char color = damage->pixels[y * 32 + x];
+            /* F0623's text is overlaid on the source graphic. */
+            if (color == 10u || (y >= 12 && y <= 18 && x >= 7 && x <= 27))
+                continue;
+            if (frame[y * 320 + x + 7] != color) {
+                fprintf(stderr, "FAIL: Atari selected C016 overwritten at (%d,%d)\n", x, y);
+                goto done;
+            }
+        }
+        puts("PASS: Atari selected C016 is presented over the inventory portrait");
+        view.inventoryPanelActive = 0;
     }
     printf("PASS: original Atari M11 HUD redraws source F0287 health %u/%u (%u/25 rows) after C38 damage\n",
            (unsigned int)mirror.party.party.champions[0].hp.current,

@@ -41,6 +41,23 @@ typedef enum {
     CSB_V1_CSBWIN_VIEWPORT_WALL_COUNT
 } CSB_V1_CSBWinViewportWall;
 
+/* ReDMCSB F0109/F0111 compose door ornaments into the temporary door
+ * bitmap before its moving panels are drawn. Depth is 0=D1, 1=D2, 2=D3. */
+typedef struct {
+    uint16_t graphic_index;
+    uint8_t coordinate_set;
+    uint8_t depth;
+} CSB_V1_AtariDoorOrnamentPlan;
+
+int csb_v1_csbwin_atari_door_ornament_plan(
+    const CSB_V1_DungeonData *dungeon, int level, uint16_t door_word,
+    uint8_t door_state, uint8_t depth, unsigned layer,
+    CSB_V1_AtariDoorOrnamentPlan *out_plan);
+int csb_v1_csbwin_atari_door_ornament_composite(
+    const CSB_V1_AtariDoorOrnamentPlan *plan,
+    const uint8_t *source, uint16_t source_width, uint16_t source_height,
+    uint8_t *panel, uint16_t panel_width, uint16_t panel_height);
+
 /* ReDMCSB DUNVIEW.C F0119/F0121/F0124: Atari floor pits choose the normal
  * or invisible native graphic from SquareAspect[M554]'s 0x04 flag. 0x08 is
  * PIT_OPEN and only controls whether a pit is drawn. The rectangle index is

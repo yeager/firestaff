@@ -788,7 +788,7 @@ static int csb_v1_runtime_fill_defender_combat_snapshot(
     const CSB_V1_RuntimeProfile *profile,
     int champion_index, int attack_type,
     struct CombatantChampionSnapshot_Compat *out);
-static int csb_v1_runtime_scale_champion_damage_f0321(
+int csb_v1_runtime_scale_champion_damage_f0321(
     const CSB_V1_RuntimeProfile *profile, int champion_index,
     int attack_type, int attack, int allowed_wounds,
     const struct CombatantChampionSnapshot_Compat *defender,
@@ -18374,7 +18374,7 @@ static int csb_v1_runtime_resolve_psychic_f0321_pc34(
  * F0313 calls F0312 for each equipped hand shield before its vitality
  * roll. Keep this CSB-owned state and RNG ordering out of the generic
  * snapshot, which cannot represent the per-slot random shield strength. */
-static int csb_v1_runtime_scale_champion_damage_f0321(
+int csb_v1_runtime_scale_champion_damage_f0321(
     const CSB_V1_RuntimeProfile *profile, int champion_index,
     int attack_type, int attack, int allowed_wounds,
     const struct CombatantChampionSnapshot_Compat *defender,
@@ -18402,21 +18402,10 @@ static int csb_v1_runtime_scale_champion_damage_f0321(
         if (out_rng_calls) *out_rng_calls = calls;
         return 1;
     }
-    if (attack_type == COMBAT_ATTACK_NORMAL || attack_type == COMBAT_ATTACK_MAGIC ||
-        attack <= 0)
+    if (attack_type == COMBAT_ATTACK_NORMAL || attack <= 0)
         return F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
             attack_type, attack, allowed_wounds, &local, rng, out_damage,
             out_rng_calls);
-    if (attack_type == COMBAT_ATTACK_FIRE) {
-        int adjusted;
-        /* F0321 C1 subtracts FireShieldDefense after F0307, before
-         * F0313 applies body armor and hand shields. */
-        if (!F0734_COMBAT_GetStatisticAdjustedAttackForSource_Compat(
-                local.statisticAntifire, 255, attack,
-                local.preserveMegamaxF0307Bug, &adjusted)) return 0;
-        attack = adjusted - local.partyShieldDefense;
-        if (attack <= 0) { *out_damage = 0; return 1; }
-    }
     champion = &profile->party_state.Champions[champion_index];
     base = local.separateBodyShield ? local.bodyShieldDefense : local.partyShieldDefense;
     for (int slot = 0; slot < 6; ++slot) {
@@ -18454,6 +18443,23 @@ static int csb_v1_runtime_scale_champion_damage_f0321(
         calls += rolls;
         sum += defense;
         ++count;
+    }
+    /* F0321 evaluates F0313 for every allowed slot before the
+     * elemental switch, even when a shield later cancels the attack.
+     * C5 jumps past the armor scale; C1 continues through it. */
+    if (attack_type == COMBAT_ATTACK_MAGIC || attack_type == COMBAT_ATTACK_FIRE) {
+        int adjusted;
+        int statistic = attack_type == COMBAT_ATTACK_MAGIC
+            ? local.statisticAntimagic : local.statisticAntifire;
+        if (!F0734_COMBAT_GetStatisticAdjustedAttackForSource_Compat(
+                statistic, 255, attack, local.preserveMegamaxF0307Bug,
+                &adjusted)) return 0;
+        attack = adjusted - local.partyShieldDefense;
+        if (attack <= 0 || attack_type == COMBAT_ATTACK_MAGIC) {
+            *out_damage = attack > 0 ? attack : 0;
+            if (out_rng_calls) *out_rng_calls = calls;
+            return 1;
+        }
     }
     if (count) sum /= count;
     if (attack_type == COMBAT_ATTACK_SELF) {

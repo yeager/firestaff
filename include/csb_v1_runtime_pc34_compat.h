@@ -1321,6 +1321,14 @@ void csb_v1_runtime_init(CSB_V1_RuntimeProfile *profile, const char *data_dir);
  * stream. Returns -1 when the original runtime stream is unavailable. */
 int csb_v1_runtime_main_random_bit(CSB_V1_RuntimeProfile *profile);
 
+/* CSB F0321 resolves each equipped shield and wound slot in source RNG order. */
+struct CombatantChampionSnapshot_Compat;
+struct RngState_Compat;
+int csb_v1_runtime_scale_champion_damage_f0321(
+    const CSB_V1_RuntimeProfile *profile, int champion_index,
+    int attack_type, int attack, int allowed_wounds,
+    const struct CombatantChampionSnapshot_Compat *defender,
+    struct RngState_Compat *rng, int *out_damage, int *out_rng_calls);
 /* CHAMPION.C F0321 C6 uses the direct 115-Wisdom factor. */
 int csb_v1_runtime_f0321_psychic_damage_pc34(int attack, int wisdom);
 /* ReDMCSB BASE.C M003_RANDOM/M004_RANDOM consume exactly one G0349 value.

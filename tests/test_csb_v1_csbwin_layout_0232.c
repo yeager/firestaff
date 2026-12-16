@@ -168,6 +168,112 @@ static void check_real_objdesc(const char *path)
     csb_atari_st_graphics_loader_close(&loader);
 }
 
+static void check_floor_decoration_source_stride(void)
+{
+    CSB_V1_CSBWinFloorDecorationDraw draw;
+    uint8_t source[32u * 4u];
+    uint8_t frame[16u * 2u];
+    unsigned i;
+    for (i = 0u; i < sizeof(source); ++i)
+        source[i] = (uint8_t)(((i % 16u) + (i / 16u) * 3u) % 10u);
+    memset(&draw, 0, sizeof(draw));
+    draw.valid = 1;
+    draw.projection.x2 = 15u;
+    draw.projection.y2 = 1u;
+    draw.projection.source_stride = 8u;
+    draw.projection.source_height = 2u;
+    for (int mirror = 0; mirror <= 1; ++mirror) {
+        draw.mirrored = mirror;
+        memset(frame, 0xee, sizeof(frame));
+        CHECK(csb_v1_csbwin_viewport_floor_decoration_blit(
+            &draw, source, 32u, 4u, 10u, frame, 16, 2));
+        for (i = 0u; i < sizeof(frame); ++i) {
+            unsigned x = i % 16u;
+            unsigned src = (i / 16u) * 16u + (mirror ? 15u - x : x);
+            CHECK(frame[i] == source[src]);
+        }
+    }
+}
+
+static void check_atari_door_ornaments(const char *graphics_path,
+                                      const char *dungeon_path)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_AtariDoorOrnamentPlan plan;
+    M11_AssetLoader loader;
+    uint8_t panel[96u * 88u];
+    const M11_AssetSlot *asset;
+    unsigned depth, x, y;
+    if (!graphics_path || !dungeon_path) return;
+    memset(&dungeon, 0, sizeof(dungeon));
+    CHECK(csb_v1_dungeon_load_from_file(&dungeon, dungeon_path) == 0);
+    if (!dungeon.raw_data) return;
+    CHECK(M11_AssetLoader_InitCsbAtariStFromFile(&loader, graphics_path));
+    /* Authentic CSB ST map 0 has one door TOC entry, global 0.
+     * Its ordinal is stored in DOOR bits 1..4. */
+    for (depth = 0u; depth < 3u; ++depth) {
+        CHECK(csb_v1_csbwin_atari_door_ornament_plan(
+            &dungeon, 0, 2u, 4u, (uint8_t)depth, 0u, &plan));
+        CHECK(plan.graphic_index == 303u && plan.coordinate_set == 0u &&
+              plan.depth == depth);
+        CHECK(!csb_v1_csbwin_atari_door_ornament_plan(
+            &dungeon, 0, 0u, 4u, (uint8_t)depth, 0u, &plan));
+        CHECK(!csb_v1_csbwin_atari_door_ornament_plan(
+            &dungeon, 0, 4u, 4u, (uint8_t)depth, 0u, &plan));
+        CHECK(csb_v1_csbwin_atari_door_ornament_plan(
+            &dungeon, 0, 2u, 5u, (uint8_t)depth, 1u, &plan));
+        CHECK(plan.graphic_index == 301u && plan.coordinate_set == 1u);
+    }
+    asset = M11_AssetLoader_Load(&loader, 303u);
+    CHECK(asset && asset->width == 32u && asset->height == 19u);
+    if (asset && asset->pixels && asset->width == 32u && asset->height == 19u) {
+        const unsigned char *source = asset->pixels;
+        CHECK(csb_v1_csbwin_atari_door_ornament_plan(&dungeon, 0, 2u, 4u, 0u, 0u, &plan));
+        memset(panel, 0x0e, sizeof(panel));
+        CHECK(csb_v1_csbwin_atari_door_ornament_composite(
+            &plan, source, 32u, 19u, panel, 96u, 88u));
+        for (y = 0u; y < 88u; ++y) for (x = 0u; x < 96u; ++x) {
+            uint8_t expected = 14u;
+            if (x >= 32u && x < 64u && y >= 13u && y < 32u) {
+                uint8_t color = source[(y - 13u) * 32u + x - 32u];
+                if (color != 9u) expected = color;
+            }
+            CHECK(panel[y * 96u + x] == expected);
+        }
+        /* D3 uses F0129's source-centre sampling and G0200 palette.
+         * First sample at floor((source/destination)/2) in each axis. */
+        CHECK(csb_v1_csbwin_atari_door_ornament_plan(&dungeon, 0, 2u, 4u, 2u, 0u, &plan));
+        memset(panel, 14, sizeof(panel));
+        CHECK(csb_v1_csbwin_atari_door_ornament_composite(
+            &plan, source, 32u, 19u, panel, 48u, 41u));
+        {
+            static const uint8_t palette[16] = {0,12,1,3,4,3,0,6,3,9,10,11,0,2,0,13};
+            for (y = 0u; y < 10u; ++y) for (x = 0u; x < 15u; ++x) {
+                unsigned rx = ((1024u * 32u) / 15u) << 6u;
+                unsigned ry = ((1024u * 19u) / 10u) << 6u;
+                unsigned sx = (((rx >> 1u) + 32767u) + x * rx) >> 16u;
+                unsigned sy = (((ry >> 1u) + 32767u) + y * ry) >> 16u;
+                uint8_t color = palette[source[sy * 32u + sx]];
+                CHECK(panel[(8u + y) * 48u + 17u + x] == (color == 9u ? 14u : color));
+            }
+        }
+    }
+    asset = M11_AssetLoader_Load(&loader, 301u);
+    CHECK(asset && asset->pixels && asset->width == 96u && asset->height == 88u);
+    if (asset && asset->pixels && asset->width == 96u && asset->height == 88u) {
+        CHECK(csb_v1_csbwin_atari_door_ornament_plan(&dungeon, 0, 0u, 5u, 0u, 1u, &plan));
+        memset(panel, 14, sizeof(panel));
+        CHECK(csb_v1_csbwin_atari_door_ornament_composite(
+            &plan, asset->pixels, 96u, 88u, panel, 96u, 88u));
+        for (y = 0u; y < 88u; ++y) for (x = 0u; x < 96u; ++x) {
+            uint8_t color = asset->pixels[y * 96u + x];
+            CHECK(panel[y * 96u + x] == (color == 9u ? 14u : color));
+        }
+    }
+    M11_AssetLoader_Shutdown(&loader);
+    csb_v1_dungeon_free(&dungeon);
+}
+
 static void check_real_floor_decoration_pixels(
     M11_AssetLoader *asset_loader,
     const CSB_V1_CSBWinFloorDecorationDraw *draw,
@@ -198,6 +304,24 @@ static void check_real_floor_decoration_pixels(
                 draw->projection.x1, draw->projection.y1,
                 draw->projection.x2, draw->projection.y2, draw->mirrored);
         CHECK(0);
+    }
+    /* ReDMCSB DUNVIEW.C F0108 passes G0206's byte width to
+     * F0132, which advances the source by that width on every scanline.
+     * The native record may have a larger decoded extent. */
+    if (asset->width > (unsigned)draw->projection.source_stride * 2u &&
+        (asset->width % 16u) == 0u &&
+        ((unsigned)draw->projection.source_stride * 2u % 16u) == 0u) {
+        unsigned yy, xx;
+        unsigned width = (unsigned)draw->projection.source_stride * 2u;
+        for (yy = 0; yy < draw->projection.source_height; ++yy) {
+            for (xx = 0; xx < width; ++xx) {
+                unsigned sx = draw->mirrored ? width - 1u - xx : xx;
+                unsigned char expected = asset->pixels[yy * width + sx];
+                unsigned char actual = frame[(draw->projection.y1 + yy) * 320u +
+                                             draw->projection.x1 + xx];
+                CHECK(actual == (expected == 10u ? 0xeeu : expected));
+            }
+        }
     }
     ++*resolved_count;
     for (y = 0u; y < 200u; ++y) {
@@ -1755,7 +1879,9 @@ int main(void)
     check_real_viewport_wall_plan(real_graphics_dat);
     check_real_viewport_planar_roundtrip(real_graphics_dat);
     check_real_teleporter_composition(real_graphics_dat);
+    check_floor_decoration_source_stride();
     check_real_floor_decorations(real_graphics_dat, real_dungeon_dat);
+    check_atari_door_ornaments(real_graphics_dat, real_dungeon_dat);
     check_real_false_wall_material(real_dungeon_dat);
     }
 

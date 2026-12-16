@@ -511,6 +511,64 @@ static int frame_rect_is_color(const unsigned char* pixels,
 /* ReDMCSB DATA.C G0021's first MEDIA425 row is the full-bright dungeon
  * palette used by native C013/C017/C040 records. Each source RGB4 component
  * maps to the indexed host RGB6 value by shifting it left two places. */
+/* Independent MEDIA746 G0220 RGB4 rows and G0219 selectors.
+ * DUNVIEW.C F0093 restores sets 8/12 and applies map-list writers in order. */
+static void expect_amiga_f0093_rgb4(const M11_GameViewState *view)
+{
+    static const uint16_t source_rgb4[13][6] = {
+        {0x0CA0, 0x0A80, 0x0860, 0x0640, 0x0420, 0x0200},
+        {0x0060, 0x0040, 0x0020, 0x0000, 0x0000, 0x0000},
+        {0x0860, 0x0640, 0x0420, 0x0200, 0x0000, 0x0000},
+        {0x0640, 0x0420, 0x0200, 0x0000, 0x0000, 0x0000},
+        {0x000A, 0x0008, 0x0006, 0x0004, 0x0002, 0x0000},
+        {0x0008, 0x0006, 0x0004, 0x0002, 0x0000, 0x0000},
+        {0x0808, 0x0606, 0x0404, 0x0202, 0x0000, 0x0000},
+        {0x0A0A, 0x0808, 0x0606, 0x0404, 0x0202, 0x0000},
+        {0x0FA0, 0x0C80, 0x0A60, 0x0840, 0x0620, 0x0400},
+        {0x0F80, 0x0C60, 0x0A40, 0x0820, 0x0600, 0x0200},
+        {0x0800, 0x0600, 0x0400, 0x0200, 0x0000, 0x0000},
+        {0x0600, 0x0400, 0x0200, 0x0000, 0x0000, 0x0000},
+        {0x0C86, 0x0A64, 0x0842, 0x0620, 0x0400, 0x0200}
+    };
+    static const uint8_t selectors[27] = {
+        0x01,0x20,0x00,0x31,0x34,0x34,0x00,0x00,0x00,
+        0x00,0x00,0x00,0x20,0x30,0x78,0x65,0x00,0x00,
+        0xA9,0x65,0xA9,0xCB,0x00,0xCB,0xCB,0xCB,0xCB
+    };
+    const CSB_V1_BootProfile *profile =
+        (const CSB_V1_BootProfile *)view->csbBootProfile;
+    const CSB_V1_DungeonData *d = profile ? profile->runtime.dungeon_handle : NULL;
+    uint8_t rgb8[256][3];
+    int owners[2] = {8, 12}, ok = 0, level, count;
+    if (d && (level = profile->runtime.current_level) >= 0 &&
+        level < d->level_count && d->raw_data &&
+        (count = d->map_creature_type_count[level]) >= 0 && count <= 16) {
+        size_t start = (size_t)d->level_offsets[level] +
+            (size_t)d->level_widths[level] * (size_t)d->level_heights[level];
+        if (start <= (size_t)d->raw_size && (size_t)count <= (size_t)d->raw_size - start) {
+            ok = M11_Render_CopyIndexedPaletteRgb8(rgb8);
+            for (int i = 0; i < count && ok; ++i) {
+                unsigned int creature = d->raw_data[start + (size_t)i];
+                if (creature >= 27u) { ok = 0; break; }
+                unsigned int selector = selectors[creature];
+                if (selector & 15u) owners[0] = (int)(selector & 15u) - 1;
+                if (selector >> 4) owners[1] = (int)(selector >> 4) - 1;
+            }
+            for (int row = 0; row < 6 && ok; ++row) {
+                for (int slot = 0; slot < 2; ++slot) {
+                    uint16_t expected = source_rgb4[owners[slot]][row];
+                    int index = (row + 1) * 16 + 9 + slot;
+                    for (int ch = 0; ch < 3; ++ch) {
+                        uint8_t component = (uint8_t)((expected >> (8 - ch * 4)) & 15u);
+                        if (rgb8[index][ch] != component * 17u) ok = 0;
+                    }
+                }
+            }
+        }
+    }
+    expect_true(ok, "Amiga F0093 publishes map-owned RGB4 for all six dungeon rows");
+}
+
 static void expect_amiga_dungeon_palette(const char *label)
 {
     static const uint8_t expected[16][3] = {
@@ -529,8 +587,9 @@ static void expect_amiga_dungeon_palette(const char *label)
 
     for (color = 0; color < 16 && matches; ++color) {
         if (memcmp(palette[color], expected[color], sizeof(expected[color])) != 0 ||
-            memcmp(palette[color + 16], expected[color],
-                   sizeof(expected[color])) != 0) {
+            ((color != 9 && color != 10) &&
+             memcmp(palette[color + 16], expected[color],
+                    sizeof(expected[color])) != 0)) {
             matches = 0;
         } else {
             int channel;
@@ -538,7 +597,8 @@ static void expect_amiga_dungeon_palette(const char *label)
                 const uint8_t expected_rgb8 =
                     (uint8_t)((expected[color][channel] >> 2u) * 17u);
                 if (presented[color][channel] != expected_rgb8 ||
-                    presented[color + 16][channel] != expected_rgb8) {
+                    ((color != 9 && color != 10) &&
+                     presented[color + 16][channel] != expected_rgb8)) {
                     matches = 0;
                     break;
                 }
@@ -591,6 +651,7 @@ static void expect_amiga_c013_source_frame(M11_GameViewState *view,
                 label);
     expect_amiga_dungeon_palette(
         "Amiga C013 publishes the original G0021 dungeon palette");
+    expect_amiga_f0093_rgb4(view);
     {
         int palette_index = M11_GameView_GetDungeonPaletteIndex(view);
         int bands_ok = palette_index >= 0 && palette_index < 6;
@@ -1762,7 +1823,8 @@ static void expect_amiga_c005_credits_source_frame(M11_GameViewState *view,
                 const uint8_t expected_rgb8 = (uint8_t)(
                     (expected_palette[color][channel] >> 2u) * 17u);
                 if (presented[color][channel] != expected_rgb8 ||
-                    presented[color + 16][channel] != expected_rgb8) {
+                    ((color != 9 && color != 10) &&
+                     presented[color + 16][channel] != expected_rgb8)) {
                     palette_matches = 0;
                     break;
                 }
@@ -6611,6 +6673,71 @@ static void expect_atari_native_spell_strip(M11_GameViewState *view)
     free(frame);
 }
 
+/* Original CSB ST DUNGEON map 0, (19,2) has DOOR word 0x0023.
+ * Close the originally open door in the test. From (19,3) north F0111
+ * draws its local ornament 1 (global 0). Clearing the ordinal isolates
+ * the ornament in the real M11 frame. */
+static void expect_atari_native_door_ornament(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    CSB_V1_DungeonData *dungeon;
+    const uint8_t *record;
+    uint8_t original_byte, original_square;
+    size_t square_offset;
+    unsigned char with_ornament[320 * 200], without_ornament[320 * 200];
+    int type = -1, size = 0, thing, old_level, old_x, old_y, old_dir, old_inventory;
+    unsigned changed = 0u;
+    if (!profile || !(dungeon = (CSB_V1_DungeonData *)profile->runtime.dungeon_handle)) {
+        expect_true(0, "Atari native door ornament has a live dungeon");
+        return;
+    }
+    thing = csb_v1_dungeon_get_first_thing(dungeon, 0, 19, 2);
+    record = csb_v1_dungeon_get_thing_record(dungeon, (uint16_t)thing,
+                                            &type, NULL, &size);
+    if (!record || type != 0 || size < 4 ||
+        (uint16_t)(record[2] | ((uint16_t)record[3] << 8)) != 0x0023u) {
+        expect_true(0, "Atari original map 0 door 19,2 has ornament ordinal 1");
+        return;
+    }
+    square_offset = (size_t)dungeon->level_offsets[0] +
+        19u * (size_t)dungeon->level_heights[0] + 2u;
+    if (square_offset >= (size_t)dungeon->raw_size ||
+        dungeon->raw_data[square_offset] != 0x98u) {
+        expect_true(0, "Atari original door square has the expected open state");
+        return;
+    }
+    original_square = dungeon->raw_data[square_offset];
+    dungeon->raw_data[square_offset] = (uint8_t)((original_square & ~7u) | 4u);
+    old_level = profile->runtime.current_level;
+    old_x = profile->runtime.party_x;
+    old_y = profile->runtime.party_y;
+    old_dir = profile->runtime.party_dir;
+    old_inventory = view->inventoryPanelActive;
+    view->inventoryPanelActive = 0;
+    profile->runtime.current_level = 0;
+    profile->runtime.party_x = 19;
+    profile->runtime.party_y = 3;
+    profile->runtime.party_dir = 0;
+    memset(with_ornament, 0, sizeof(with_ornament));
+    M11_GameView_Draw(view, with_ornament, 320, 200);
+    original_byte = record[2];
+    ((uint8_t *)record)[2] = (uint8_t)(original_byte & ~0x1eu);
+    memset(without_ornament, 0, sizeof(without_ornament));
+    M11_GameView_Draw(view, without_ornament, 320, 200);
+    ((uint8_t *)record)[2] = original_byte;
+    dungeon->raw_data[square_offset] = original_square;
+    for (int y = 33; y < 169; ++y)
+        for (int x = 48; x < 272; ++x)
+            if (with_ornament[y * 320 + x] != without_ornament[y * 320 + x])
+                ++changed;
+    expect_true(changed > 0u, "Atari original F0109 door ornament reaches the live viewport");
+    profile->runtime.current_level = old_level;
+    profile->runtime.party_x = old_x;
+    profile->runtime.party_y = old_y;
+    profile->runtime.party_dir = old_dir;
+    view->inventoryPanelActive = old_inventory;
+}
+
 static void run_real_atari_st_launcher_handoffs_if_available(void) {
     static const int requested_modes[] = {
         M12_PRESENTATION_V1_ORIGINAL,
@@ -6928,6 +7055,7 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
                     "Atari ST runtime retains M12's resolved presentation mode");
         if (requested == M12_PRESENTATION_V1_ORIGINAL) {
             expect_atari_first_mirror_from_fresh_start(&view);
+            expect_atari_native_door_ornament(&view);
             expect_atari_native_spell_strip(&view);
             expect_atari_native_shield_borders(&view);
             expect_atari_f0349_empty_hand_route(&view);

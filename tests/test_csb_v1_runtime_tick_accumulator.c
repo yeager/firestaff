@@ -6220,6 +6220,18 @@ static void test_csb_f0302_equipment_modifiers(void)
               &p, 0, CSB_V1_SLOT_ACTION_HAND, THING_NONE) &&
           c->MaximumMana == 10 && c->Load == 0,
           "F0300 removes the staff's weight and mana");
+    /* CHAMPION.C F0299: C066 Sceptre of Lyf grants five mana.
+     * This is the last entry in the inclusive C058..C066 range. */
+    test_put_le16(raw, 102, 42u);
+    CHECK(csb_v1_runtime_object_icon_index(&p, staff) == 66 &&
+          csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+              &p, 0, CSB_V1_SLOT_ACTION_HAND, staff) &&
+          c->MaximumMana == 15,
+          "F0301 grants the C066 Sceptre of Lyf five maximum mana");
+    CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+              &p, 0, CSB_V1_SLOT_ACTION_HAND, THING_NONE) &&
+          c->MaximumMana == 10 && c->Load == 0,
+          "F0300 removes the Sceptre's five mana and weight");
     CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
               &p, 0, CSB_V1_SLOT_NECK, moonstone) &&
           c->MaximumMana == 13,
@@ -6374,6 +6386,47 @@ static void test_csb_f0321_psychic_source_factor(void)
               COMBAT_ATTACK_PSYCHIC, 64, 0, &defender, &rng, &legacy, NULL) &&
           legacy == 70,
           "legacy shared psychic policy remains unchanged");
+}
+
+static void test_csb_f0321_elemental_slot_order(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    struct CombatantChampionSnapshot_Compat defender;
+    struct RngState_Compat rng, expected;
+    int damage, calls;
+    memset(&profile, 0, sizeof(profile));
+    memset(&defender, 0, sizeof(defender));
+    profile.party_state.ChampionCount = 1;
+    profile.variant_id = CSB_V1_VARIANT_ST21_EN;
+    for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i)
+        profile.party_state.Champions[0].Slots[i] = THING_NONE;
+    defender.statisticVitality = 32;
+    defender.statisticAntimagic = 30;
+    defender.statisticAntifire = 30;
+    defender.partyShieldDefense = 100;
+    defender.separateBodyShield = 1;
+    defender.bodyShieldDefense = 80;
+    defender.wounds = 1 << 2;
+    for (int type = COMBAT_ATTACK_FIRE; type <= COMBAT_ATTACK_MAGIC;
+         type += COMBAT_ATTACK_MAGIC - COMBAT_ATTACK_FIRE) {
+        F0730_COMBAT_RngInit_Compat(&rng, 123u);
+        expected = rng;
+        (void)F0732_COMBAT_RngRandom_Compat(&expected, 5);
+        (void)F0732_COMBAT_RngRandom_Compat(&expected, 5);
+        (void)F0732_COMBAT_RngRandom_Compat(&expected, 4);
+        damage = calls = -1;
+        CHECK(csb_v1_runtime_scale_champion_damage_f0321(
+                  &profile, 0, type, 40, (1 << 0) | (1 << 2),
+                  &defender, &rng, &damage, &calls) &&
+              damage == 0 && calls == 3 && rng.seed == expected.seed,
+              "F0321 consumes slot and wound RNG before an elemental shield cancels damage");
+    }
+    defender.partyShieldDefense = 0;
+    F0730_COMBAT_RngInit_Compat(&rng, 123u);
+    CHECK(csb_v1_runtime_scale_champion_damage_f0321(
+              &profile, 0, COMBAT_ATTACK_MAGIC, 64, 1, &defender,
+              &rng, &damage, &calls) && damage == 70 && calls == 1,
+          "F0321 magic consumes armor RNG but bypasses armor damage scaling");
 }
 
 static void test_csb_f0328_removes_action_hand_modifiers(void)
@@ -15696,6 +15749,7 @@ int main(void)
     test_csb_f0300_f0301_acting_champion();
     test_csb_f0300_hand_object_state();
     test_csb_f0321_psychic_source_factor();
+    test_csb_f0321_elemental_slot_order();
     test_csb_f0328_removes_action_hand_modifiers();
     test_csb_f0325_pending_stamina_damage();
     test_csb_f0328_throw_stamina_underflow();

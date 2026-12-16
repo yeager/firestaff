@@ -907,6 +907,8 @@ static int m11_csb_runtime_f0093_map(
     return 1;
 }
 
+static int m11_csb_is_amiga_profile(const CSB_V1_BootProfile *profile);
+
 static int m11_creature_palette_for_depth(
         const M11_GameViewState* state,
         int creatureType,
@@ -919,6 +921,15 @@ static int m11_creature_palette_for_depth(
     int i;
     src = depthIndex >= 2 ? dm1_creature_palette_d3() : dm1_creature_palette_d2();
     if (!src || !palette) return 0;
+    /* Amiga F0109/F0115 copy the native D1 bitmap without a D2/D3
+     * shrink palette. F0093 installs the map's RGB4 replacements. */
+    if (depthIndex == 0 && state &&
+        state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_amiga_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        for (i = 0; i < 16; ++i) palette[i] = (unsigned char)i;
+        return 1;
+    }
     for (i = 0; i < 16; ++i) palette[i] = src[i];
 
     /* ReDMCSB DUNVIEW.C F0093/F0695 changes the active VGA palette entries
@@ -6209,10 +6220,14 @@ static void m11_csb_atari_st_inventory_text(
     }
 }
 
+static const M11_GameViewState *m11_csb_v1_party_hud_source_state(
+    const M11_GameViewState *state, M11_GameViewState *out_state);
+
 static int m11_csb_draw_atari_st_inventory_values(
     const M11_GameViewState *state, uint8_t *pixels)
 {
     static const char *const labels[] = {"HEALTH", "STAMINA", "MANA"};
+    M11_GameViewState source_party_state;
     const struct ChampionState_Compat *champion;
     int index, field;
     int current[3], maximum[3];
@@ -6221,6 +6236,10 @@ static int m11_csb_draw_atari_st_inventory_values(
         !state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont) ||
         M11_Font_ResolvedGraphicIndex(&state->originalFont) !=
             M11_FONT_GRAPHIC_INDEX_LEGACY) return 0;
+    /* F0290 reads the selected native CHARDESC, just as F0292 does for
+     * the champion row. The M11 party can lag the live CSB runtime. */
+    state = m11_csb_v1_party_hud_source_state(state, &source_party_state);
+    if (!state) return 0;
     index = m11_inventory_champion_index(state);
     if (index < 0 || index >= state->world.party.championCount ||
         index >= CHAMPION_MAX_PARTY) return 0;
@@ -6539,7 +6558,7 @@ static int m11_csb_atari_st_resolve_door_panel(
     const CSB_V1_DungeonData *dungeon, int level, int direction,
     int party_x, int party_y, int steps_forward, int steps_right,
     uint8_t nearness, uint8_t *out_door_state, int *out_db0_mode,
-    int *out_has_switch, uint16_t *out_graphic_index)
+    int *out_has_switch, uint16_t *out_graphic_index, uint16_t *out_door_word)
 {
     const uint8_t *record;
     int map_x;
@@ -6580,6 +6599,7 @@ static int m11_csb_atari_st_resolve_door_panel(
             out_graphic_index)) {
         return 0;
     }
+    *out_door_word = door_word;
     *out_door_state = (uint8_t)(raw_square & 0x07);
     *out_db0_mode = (door_word & 0x0020u) != 0u;
     /* CSBWin CSB.h DB0::doorSwitch / CSBCode.cpp TAG004c5e: bit 6
@@ -6618,6 +6638,71 @@ static int m11_csb_blit_atari_st_viewport_graphic(
             &planar, projection, mirrored, viewport, viewport_width,
             viewport_height, viewport_width);
 done:
+    free(packed);
+    return ok;
+}
+
+/* F0111 draws ornaments onto the temporary door before F0102 crops
+ * its moving panels. Compose once, so ornaments move with both halves. */
+static int m11_csb_atari_st_blit_ornamented_door(
+    M11_GameViewState *state, const CSB_V1_DungeonData *dungeon, int level,
+    uint16_t door_word, uint8_t door_state, uint8_t depth,
+    uint16_t graphic, const CSB_V1_CSBWinViewportProjectionRectangle *first,
+    const CSB_V1_CSBWinViewportProjectionRectangle *second,
+    uint8_t *viewport, int viewport_width, int viewport_height)
+{
+    CSB_V1_AtariDoorOrnamentPlan plans[2];
+    unsigned count = 0u, layer;
+    uint16_t width = depth == 0u ? 96u : depth == 1u ? 64u : 48u;
+    uint16_t height = depth == 0u ? 88u : depth == 1u ? 61u : 41u;
+    uint8_t pixels[96u * 88u], *packed = NULL;
+    size_t packed_size = 0u;
+    CSB_V1_CSBWinPlanarBitmap bitmap;
+    const M11_AssetSlot *asset;
+    int ok = 0;
+
+    if (!first && !second) return 1;
+    for (layer = 0u; layer < 2u; ++layer) {
+        if (csb_v1_csbwin_atari_door_ornament_plan(
+                dungeon, level, door_word, door_state, depth, layer,
+                &plans[count])) ++count;
+    }
+    if (!count) {
+        return (!first || m11_csb_blit_atari_st_viewport_graphic(
+                    state, graphic, 0, first, viewport,
+                    viewport_width, viewport_height)) &&
+               (!second || m11_csb_blit_atari_st_viewport_graphic(
+                    state, graphic, 0, second, viewport,
+                    viewport_width, viewport_height));
+    }
+    if (!m11_csb_install_runtime_source_graphic(state, graphic)) return 0;
+    asset = M11_AssetLoader_Load(&state->assetLoader, graphic);
+    if (!asset || !asset->loaded || !asset->pixels ||
+        asset->width != width || asset->height != height) return 0;
+    memcpy(pixels, asset->pixels, (size_t)width * height);
+    for (layer = 0u; layer < count; ++layer) {
+        if (!m11_csb_install_runtime_source_graphic(state, plans[layer].graphic_index))
+            return 0;
+        asset = M11_AssetLoader_Load(&state->assetLoader, plans[layer].graphic_index);
+        if (!asset || !asset->loaded || !asset->pixels ||
+            !csb_v1_csbwin_atari_door_ornament_composite(&plans[layer],
+                asset->pixels, asset->width, asset->height, pixels, width, height))
+            return 0;
+    }
+    if (!csb_v1_csbwin_planar_bitmap_pack_indexed(
+            pixels, width, height, &packed, &packed_size)) return 0;
+    memset(&bitmap, 0, sizeof(bitmap));
+    bitmap.bytes = packed;
+    bitmap.width = width;
+    bitmap.height = height;
+    bitmap.byte_stride = (uint16_t)(width / 2u);
+    if (packed_size == (size_t)bitmap.byte_stride * height &&
+        (!first || csb_v1_csbwin_planar_bitmap_blit_wall_projection(
+            &bitmap, first, 0, viewport, viewport_width, viewport_height,
+            viewport_width)) &&
+        (!second || csb_v1_csbwin_planar_bitmap_blit_wall_projection(
+            &bitmap, second, 0, viewport, viewport_width, viewport_height,
+            viewport_width))) ok = 1;
     free(packed);
     return ok;
 }
@@ -8961,7 +9046,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
             CSB_V1_CSBWinDoorFramePlan door_plan;
             const CSB_V1_CSBWinViewportProjectionRectangle *panel_first;
             const CSB_V1_CSBWinViewportProjectionRectangle *panel_second;
-            uint16_t panel_graphic;
+            uint16_t panel_graphic, door_word = 0u;
             uint8_t door_state;
             int db0_mode;
             int has_switch;
@@ -9015,7 +9100,8 @@ static int m11_csb_present_atari_st_runtime_viewport(
                     wall_locations[draw->wall].right,
                     draw->wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1 ? 0u :
                     draw->wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1 ? 1u : 2u,
-                    &door_state, &db0_mode, &has_switch, &panel_graphic)) {
+                    &door_state, &db0_mode, &has_switch, &panel_graphic,
+                    &door_word)) {
                 if (source_function && m11_csb_atari_st_draw_scheduled_cell(
                         state, dungeon, &profile->runtime, viewport,
                         source_function, 2u) < 0) return 0;
@@ -9024,11 +9110,12 @@ static int m11_csb_present_atari_st_runtime_viewport(
             if (!csb_v1_csbwin_viewport_door_panel_projections(
                     &layout, family, door_state, db0_mode,
                     &panel_first, &panel_second)) return 0;
-            if (panel_first && !m11_csb_blit_atari_st_viewport_graphic(
-                    state, panel_graphic, 0, panel_first, viewport,
-                    VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
-            if (panel_second && !m11_csb_blit_atari_st_viewport_graphic(
-                    state, panel_graphic, 0, panel_second, viewport,
+            if (!m11_csb_atari_st_blit_ornamented_door(
+                    state, dungeon, profile->runtime.current_level,
+                    door_word, door_state,
+                    draw->wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1 ? 0u :
+                    draw->wall >= CSB_V1_CSBWIN_VIEWPORT_WALL_F2L1 ? 1u : 2u,
+                    panel_graphic, panel_first, panel_second, viewport,
                     VIEWPORT_WIDTH, VIEWPORT_HEIGHT)) return 0;
             /* CSBWin Viewport.cpp's facing-door scripts issue
              * DrawDoorSwitch(1, lane) for F3R1/F3/F2/F1 with lanes 0/1/2/3.
@@ -9940,6 +10027,51 @@ static int m11_csb_v1_install_runtime_champion_materials(
  * 67x29 status boxes at a 69px stride, name origins x+1/y=5, and C028/C033-
  * C035 materials. Keep this pass separate from C232: C232 owns the CSBWin
  * control surfaces, while F0292 owns each champion's live state. */
+static void m11_draw_v1_damage_number_text(unsigned char *framebuffer,
+    int framebufferWidth, int framebufferHeight, int x, int y, const char *text);
+
+/* CSBWin DisplayCharacterDamage draws C015/C016 after the portrait
+ * and statistics. The shared panel draws it too early for this native path. */
+static int m11_csb_atari_st_damage_owned(const M11_GameViewState *state)
+{
+    const CSB_V1_BootProfile *profile;
+    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !state->csbAtariStRuntimeHandoffComplete || !state->csbBootProfile)
+        return 0;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    return profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+           profile->variant_id == CSB_V1_VARIANT_ST21_EN;
+}
+
+static void m11_csb_draw_atari_st_damage_indicators(
+    const M11_GameViewState *state, unsigned char *pixels)
+{
+    int slot;
+    for (slot = 0; slot < state->world.party.championCount && slot < 4; ++slot) {
+        const M11_AssetSlot *asset;
+        int big, amount, x;
+        char number[16];
+        if (!state->world.party.champions[slot].present ||
+            state->championDamageTimer[slot] <= 0)
+            continue;
+        big = state->inventoryPanelActive && slot == m11_inventory_champion_index(state);
+        asset = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader,
+                                     big ? 16u : 15u);
+        if (!asset || !asset->loaded || !asset->pixels ||
+            asset->graphicIndex != (unsigned int)(big ? 16 : 15) ||
+            asset->width != 48u - (big ? 16u : 0u) ||
+            asset->height != (big ? 29u : 7u))
+            continue;
+        M11_AssetLoader_BlitRegion(asset, 0, 0, big ? 32 : 48, big ? 29 : 7,
+            pixels, 320, 200, slot * 69 + (big ? 7 : 0), 0, 10 /* C10_COLOR_FLESH */);
+        amount = state->championDamageAmount[slot];
+        x = slot * 69 + (big ? (amount < 10 ? 21 : amount < 100 ? 18 : 15)
+                              : (amount < 10 ? 19 : amount < 100 ? 16 : 13));
+        snprintf(number, sizeof(number), "%d", amount);
+        m11_draw_v1_damage_number_text(pixels, 320, 200, x, big ? 16 : 5, number);
+    }
+}
+
 static int m11_csb_present_atari_st_runtime_champion_panel(
     M11_GameViewState *state, unsigned char *framebuffer,
     int framebuffer_width, int framebuffer_height)
@@ -10039,6 +10171,7 @@ static int m11_csb_present_atari_st_runtime_champion_panel(
                                           champion_bars)) {
         return 0;
     }
+    m11_csb_draw_atari_st_damage_indicators(party_state, candidate);
     for (row = 0; row < 200; ++row) {
         memcpy(framebuffer + (size_t)row * (size_t)framebuffer_width,
                candidate + (size_t)row * 320u, 320u);
@@ -11765,6 +11898,43 @@ static int m11_dm1_amiga_apply_runtime_palette(
     return 1;
 }
 
+/* DUNVIEW.C F0093 restores colors 9/10 from G0220 sets 8/12,
+ * then applies the current map's allowed creatures in source order.
+ * EXEC.C F0508 preserves the separate G0347 UI palette. */
+static int m11_csb_amiga_apply_runtime_palette(
+    const M11_GameViewState *state, unsigned char *framebuffer,
+    int width, int height, int level, int non_dungeon_view)
+{
+    struct DungeonMapDesc_Compat map;
+    CSB_V1_F0093Graphics558ReceiptPc34 graphics;
+    CSB_V1_F0093ReplacementPaletteReceiptPc34 owners;
+    uint8_t rgb4[256][3];
+    int color;
+    if (!m11_csb_runtime_f0093_map(state, &map) ||
+        !csb_v1_f0093_pc34_graphics558_receipt(&graphics) ||
+        !csb_v1_f0093_build_replacement_palette_receipt_pc34(
+            &map, &graphics, &owners)) return 0;
+    if (!m11_dm1_amiga_apply_runtime_palette(
+            framebuffer, width, height, level, non_dungeon_view)) return 0;
+    for (color = 0; color < 256; ++color) {
+        const int row = color >> M11_FB_LEVEL_SHIFT;
+        uint16_t source = s_amiga_dungeon_palette_rgb4[
+            row >= 1 && row <= 6 ? row - 1 : 0][color & 15];
+        if (row >= 1 && row <= 6 && (color & 15) == 9)
+            source = graphics.replacement_sets[
+                owners.palette_9.assigned ? owners.palette_9.replacement_set_index : 8
+            ].dungeon_view_rgb[row - 1];
+        if (row >= 1 && row <= 6 && (color & 15) == 10)
+            source = graphics.replacement_sets[
+                owners.palette_10.assigned ? owners.palette_10.replacement_set_index : 12
+            ].dungeon_view_rgb[row - 1];
+        rgb4[color][0] = (uint8_t)((source >> 8) & 15u);
+        rgb4[color][1] = (uint8_t)((source >> 4) & 15u);
+        rgb4[color][2] = (uint8_t)(source & 15u);
+    }
+    return M11_Render_SetIndexedPaletteRgb4(rgb4) == M11_RENDER_OK;
+}
+
 /* The Amiga APPB/KAOS routes enter C03_GAME outside the PC3.4
  * C017/C040 runtime-session consumer below.  The first independently-bound
  * live game surface is C013: PANEL.C F0395 calls MENUDRAW.C F0021/F0660 to
@@ -11963,8 +12133,8 @@ static int m11_csb_present_amiga_runtime_surface(
      * G0347 (initialized from G0021[0]); inventory uses G0347 throughout.
      * Reuse the indexed scanline banking also used by the Amiga DM1 route.
      * The old global palette darkened champion and bottom HUD pixels. */
-    if (!m11_dm1_amiga_apply_runtime_palette(
-            framebuffer, framebuffer_width, framebuffer_height, palette_index,
+    if (!m11_csb_amiga_apply_runtime_palette(
+            state, framebuffer, framebuffer_width, framebuffer_height, palette_index,
             state->inventoryPanelActive || state->candidateMirrorPanelActive ||
                 state->candidateMirrorRenameActive)) goto done;
     ok = 1;
@@ -86826,7 +86996,8 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
              * F0623:688-699 uses C016/C179..C182 for the inventory
              * champion and C015/C167..C170 for the other status boxes,
              * then prints the centered damage number in the same zone. */
-            if (state->championDamageTimer[slot] > 0) {
+            if (state->championDamageTimer[slot] > 0 &&
+                !m11_csb_atari_st_damage_owned(state)) {
                 int useBigDamage =
                     (!useV2PartyHud &&
                      state->inventoryPanelActive &&
@@ -86874,6 +87045,21 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                                 dmgW = f31Geometry.width; dmgH = f31Geometry.height;
                                 haveDamageGeometry = 1;
                             }
+                        } else if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                                   state->csbAtariStRuntimeHandoffComplete &&
+                                   state->csbBootProfile &&
+                                   (((const CSB_V1_BootProfile *)state->csbBootProfile)->variant_id == CSB_V1_VARIANT_ST20_EN ||
+                                    ((const CSB_V1_BootProfile *)state->csbBootProfile)->variant_id == CSB_V1_VARIANT_ST21_EN)) {
+                            /* CSBWin CSBCode.cpp::DisplayCharacterDamage
+                             * places C015 at (69*index,0), 48x7, and
+                             * C016 at (69*index+7,0), 32x29. Centering
+                             * C015 in the full 67x29 status box overwrites
+                             * the stat bars and leaves the name visible. */
+                            dmgX = slot * 69 + (useBigDamage ? 7 : 0);
+                            dmgY = 0;
+                            dmgW = useBigDamage ? 32 : 48;
+                            dmgH = useBigDamage ? 29 : 7;
+                            haveDamageGeometry = 1;
                         } else if (useBigDamage) {
                             DM1_V1_ChampionStatusRectPc34 dmgRect;
                             if (dm1_v1_champion_inventory_damage_indicator_rect_pc34(

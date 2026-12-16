@@ -629,10 +629,9 @@ int csb_v1_csbwin_viewport_floor_decoration_blit(
                  (int)draw->projection.x1 + 1;
     zone_height = (int)draw->projection.y2 -
                   (int)draw->projection.y1 + 1;
-    /* ReDMCSB MEDIA008 F0132 receives the bitmap pointer and clips its
-     * top-left source span to G0206's ByteWidth/Height. Some Atari source
-     * records are larger backing sheets, so their decoded extent may exceed
-     * the selected native-bitmap crop. */
+    /* ReDMCSB F0108 passes G0206's ByteWidth to F0132 as the
+     * source row stride, including for the dedicated footprint graphics.
+     * Their decoded GRAPHICS.DAT extents can be larger than that stride. */
     if (zone_width <= 0 || zone_height <= 0 ||
         draw->projection.x1 >= frame_width ||
         draw->projection.y1 >= frame_height ||
@@ -652,7 +651,7 @@ int csb_v1_csbwin_viewport_floor_decoration_blit(
             const int source_pixel_x = draw->mirrored
                 ? zone_width - 1 - x : x;
             const uint8_t pixel = source_pixels[
-                (size_t)y * (size_t)source_width + (size_t)source_pixel_x];
+                (size_t)y * (size_t)zone_width + (size_t)source_pixel_x];
             if (destination_x < 0 || destination_x >= frame_width ||
                 pixel == transparent_color) continue;
             frame[(size_t)destination_y * (size_t)frame_width +
@@ -991,5 +990,116 @@ int csb_v1_csbwin_atari_stair_material(
         *out_projection = &layout->stair_edge_rectangles[rect];
     }
     *out_mirrored = source[index].mirrored != 0u;
+    return 1;
+}
+
+/* F0173 copies the per-map door ornament TOC after creatures, wall and floor
+ * ornaments. F0109 uses G0196/G0207; STARTUP2.C assigns reserved masks
+ * C15/C16 to graphics 301/302 and coordinate set 1. */
+int csb_v1_csbwin_atari_door_ornament_plan(
+    const CSB_V1_DungeonData *dungeon, int level, uint16_t door_word,
+    uint8_t door_state, uint8_t depth, unsigned layer,
+    CSB_V1_AtariDoorOrnamentPlan *out_plan)
+{
+    static const uint8_t coordinate_sets[12] = {
+        0, 1, 1, 1, 0, 1, 2, 1, 1, 1, 1, 1
+    };
+    unsigned ordinal = (door_word >> 1u) & 15u;
+    size_t descriptor, offset, count;
+    unsigned global;
+    if (!out_plan) return 0;
+    memset(out_plan, 0, sizeof(*out_plan));
+    if (!dungeon || !dungeon->raw_data || dungeon->square_bytes != 1 ||
+        level < 0 || level >= dungeon->level_count || depth > 2u ||
+        layer > 1u || dungeon->raw_size < 44 ||
+        (size_t)level > (SIZE_MAX - 44u) / 16u) return 0;
+    if (layer == 1u) {
+        if (door_state != 5u) return 0;
+        out_plan->graphic_index = 301u;
+        out_plan->coordinate_set = 1u;
+        out_plan->depth = depth;
+        return 1;
+    }
+    if (!ordinal) return 0;
+    descriptor = 44u + (size_t)level * 16u;
+    if (descriptor + 16u > (size_t)dungeon->raw_size) return 0;
+    count = dungeon->raw_data[descriptor + 12u] & 15u;
+    if (ordinal > count || dungeon->level_offsets[level] < 0 ||
+        dungeon->level_widths[level] <= 0 ||
+        dungeon->level_heights[level] <= 0 ||
+        dungeon->map_creature_type_count[level] < 0 ||
+        dungeon->map_wall_ornament_count[level] < 0 ||
+        dungeon->map_floor_ornament_count[level] < 0) return 0;
+    offset = (size_t)dungeon->level_offsets[level] +
+        (size_t)dungeon->level_widths[level] *
+        (size_t)dungeon->level_heights[level] +
+        (size_t)dungeon->map_creature_type_count[level] +
+        (size_t)dungeon->map_wall_ornament_count[level] +
+        (size_t)dungeon->map_floor_ornament_count[level];
+    if (offset > (size_t)dungeon->raw_size ||
+        count > (size_t)dungeon->raw_size - offset) return 0;
+    global = dungeon->raw_data[offset + ordinal - 1u];
+    if (global >= 12u) return 0;
+    out_plan->graphic_index = (uint16_t)(303u + global);
+    out_plan->coordinate_set = coordinate_sets[global];
+    out_plan->depth = depth;
+    return 1;
+}
+
+/* Source coordinates are relative to the temporary door bitmap. F0129 uses
+ * fixed-point centre sampling and the D2/D3 palette tables before F0132
+ * copies the ornament with color 9 transparent. */
+int csb_v1_csbwin_atari_door_ornament_composite(
+    const CSB_V1_AtariDoorOrnamentPlan *plan,
+    const uint8_t *source, uint16_t source_width, uint16_t source_height,
+    uint8_t *panel, uint16_t panel_width, uint16_t panel_height)
+{
+    static const uint8_t coords[4][3][6] = {
+        {{17,31,8,17,8,10}, {22,42,11,23,16,13}, {32,63,13,31,16,19}},
+        {{0,47,0,40,24,41}, {0,63,0,60,32,61}, {0,95,0,87,48,88}},
+        {{17,31,15,24,8,10}, {22,42,22,34,16,13}, {32,63,31,49,16,19}},
+        {{23,35,31,39,8,9}, {30,48,41,52,16,12}, {44,75,61,79,16,19}}
+    };
+    static const uint8_t palette_d3[16] = {
+        0,12,1,3,4,3,0,6,3,9,10,11,0,2,0,13
+    };
+    static const uint8_t palette_d2[16] = {
+        0,1,2,3,4,3,6,7,5,9,10,11,12,13,14,15
+    };
+    const uint8_t *src_rect, *dst_rect, *palette;
+    unsigned view, sw, sh, dw, dh, x, y;
+    uint32_t rx, ry, start_x, start_y;
+    if (!plan || !source || !panel || plan->coordinate_set >= 4u ||
+        plan->depth > 2u || !source_width || !source_height ||
+        !panel_width || !panel_height) return 0;
+    view = 2u - plan->depth;
+    src_rect = coords[plan->coordinate_set][2];
+    dst_rect = coords[plan->coordinate_set][view];
+    sw = (unsigned)src_rect[4] * 2u;
+    sh = src_rect[5];
+    dw = (unsigned)dst_rect[1] - dst_rect[0] + 1u;
+    dh = (unsigned)dst_rect[3] - dst_rect[2] + 1u;
+    if ((size_t)sw * sh > (size_t)source_width * source_height ||
+        (unsigned)dst_rect[0] + dw > panel_width ||
+        (unsigned)dst_rect[2] + dh > panel_height) return 0;
+    palette = plan->depth == 2u ? palette_d3 : palette_d2;
+    rx = ((1024u * sw) / dw) << 6u;
+    ry = ((1024u * sh) / dh) << 6u;
+    start_x = (rx >> 1u) + 32767u;
+    start_y = (ry >> 1u) + 32767u;
+    for (y = 0u; y < dh; ++y) {
+        unsigned sy = plan->depth ? (start_y + y * ry) >> 16u : y;
+        for (x = 0u; x < dw; ++x) {
+            unsigned sx = plan->depth ? (start_x + x * rx) >> 16u : x;
+            uint8_t color;
+            if (sx >= sw || sy >= sh) return 0;
+            color = source[(size_t)sy * sw + sx];
+            if (color > 15u) return 0;
+            if (plan->depth) color = palette[color];
+            if (color != 9u)
+                panel[((size_t)dst_rect[2] + y) * panel_width +
+                      dst_rect[0] + x] = color;
+        }
+    }
     return 1;
 }
