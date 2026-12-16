@@ -4238,7 +4238,7 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
          ((graphic_index == 57 || graphic_index == 63) && zone_index == 862))) ||
         (state->floor_ornament_geometry_callback &&
           zone_index >= 1500 && zone_index <= 1532 &&
-          ((graphic_index >= 385 && graphic_index <= 436) ||
+          ((graphic_index >= 385 && graphic_index <= 438) ||
            (graphic_index >= 379 && graphic_index <= 384)))) {
         int destination_x = 0, destination_y = 0;
         DM1_ViewportFloorOrnamentGeometryCallback geometry =

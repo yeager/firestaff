@@ -5159,6 +5159,55 @@ static void test_f0104_f0105_use_native_and_owned_flip_routes(void)
     check_int("F0105.source_temp_flips_second_row_right", viewport[DM1_VIEWPORT_WIDTH + 1], 3);
 }
 
+static int test_f31_floor_geometry(void *user_data, int graphic_index,
+                                   int zone_index, int width, int height,
+                                   int *out_x, int *out_y)
+{
+    int *calls = (int *)user_data;
+    if (!calls || (graphic_index != 437 && graphic_index != 438) ||
+        zone_index != 1500 || width != 1 || height != 1) return 0;
+    ++*calls;
+    *out_x = 5;
+    *out_y = 5;
+    return 1;
+}
+
+static void test_f31_last_floor_ornament_native_zones(void)
+{
+    uint8_t viewport[DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT];
+    uint8_t grid[16];
+    const uint8_t pixel = 0x37;
+    DM1_Viewport3DState state;
+    DM1_TestGraphicProvider provider;
+    int calls = 0;
+
+    dm1_viewport_3d_init(&state, viewport, DM1_VIEWPORT_WIDTH);
+    state.dungeon_width = 4;
+    state.dungeon_height = 4;
+    memset(grid, DM1_VP_ELEMENT_CORRIDOR, sizeof(grid));
+    state.dungeon_grid = grid;
+    state.dungeon_aspect_grid = grid;
+    memset(&provider, 0, sizeof(provider));
+    provider.pixels = &pixel;
+    provider.width = provider.height = 1;
+    state.graphic_provider_callback = dm1_test_graphic_provider;
+    state.graphic_provider_user_data = &provider;
+    state.floor_ornament_geometry_callback = test_f31_floor_geometry;
+    state.floor_ornament_geometry_user_data = &calls;
+    /* ReDMCSB M616..M648 includes the final ornament's D1 side and center. */
+    for (int graphic = 437; graphic <= 438; ++graphic) {
+        memset(viewport, 0x5a, sizeof(viewport));
+        calls = 0;
+        provider.expected_index = graphic;
+        state.floor_ornament_indices[0] = graphic;
+        dm1_viewport_3d_draw_csb_back_wall(
+            &state, DM1_VIEW_SQUARE_D3L2, 0, 1, 1);
+        check_int("F0108.last_ornament_native_geometry", calls, 1);
+        check_int("F0108.last_ornament_native_pixel",
+                  viewport[5 * DM1_VIEWPORT_WIDTH + 5], 0x37);
+    }
+}
+
 static void test_f0108_requires_original_graphics_dat_pixels(void)
 {
     uint8_t viewport[DM1_VIEWPORT_WIDTH * DM1_VIEWPORT_HEIGHT];
@@ -5269,6 +5318,7 @@ int main(void)
     test_f0103_requires_f0128_owned_temporary_bitmap();
     test_f0104_f0105_use_native_and_owned_flip_routes();
     test_f0108_requires_original_graphics_dat_pixels();
+    test_f31_last_floor_ornament_native_zones();
     test_ornament_cache_requires_source_owned_map_metadata();
     test_door_front_occlusion_split_passes();
     test_side_door_stairs_occlusion_cell_orders();

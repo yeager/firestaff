@@ -12,21 +12,20 @@ static int test_fmtowns(void)
 {
     const char *path = getenv("FIRESTAFF_CSB_FMTOWNS_MINI");
     enum { TAIL_OFFSET = 10092, TAIL_SIZE = 32682 };
-    uint8_t *original, *encoded;
+    uint8_t *original, *encoded, *save = NULL;
     CSB_V1_DungeonData dungeon, restored;
-    FILE *file;
+    size_t save_size = 0u;
     int square, link;
     uint16_t checksum = 0u;
     size_t i;
     if (!path || !path[0]) { puts("SKIP: FIRESTAFF_CSB_FMTOWNS_MINI not set"); return 77; }
-    file = fopen(path, "rb");
-    CHECK(file != NULL);
+    if (!asset_read_path_alloc(path, &save, &save_size)) return 77;
+    CHECK(save_size >= TAIL_OFFSET + TAIL_SIZE + 2u);
     original = (uint8_t *)malloc(TAIL_SIZE + 2u);
     encoded = (uint8_t *)malloc(TAIL_SIZE + 2u);
     CHECK(original && encoded);
-    CHECK(fseek(file, TAIL_OFFSET, SEEK_SET) == 0);
-    CHECK(fread(original, 1u, TAIL_SIZE + 2u, file) == TAIL_SIZE + 2u);
-    CHECK(fclose(file) == 0);
+    memcpy(original, save + TAIL_OFFSET, TAIL_SIZE + 2u);
+    free(save);
     memset(&dungeon, 0, sizeof(dungeon));
     CHECK(csb_v1_dungeon_load_source_bytes(&dungeon, original, TAIL_SIZE) == 0);
     CHECK(csb_v1_dungeon_encode_le_tail_pc34_compat(&dungeon, encoded, TAIL_SIZE + 2u));
@@ -73,17 +72,7 @@ static int test_atari(const char *path)
     CSB_V1_DungeonData dungeon, restored;
     uint16_t checksum = 0u;
     int square, link;
-    if (strstr(path, "::")) {
-        CHECK(asset_read_virtual_path_alloc(path, &save, &size));
-    } else {
-        FILE *file = fopen(path, "rb");
-        long length;
-        CHECK(file && fseek(file, 0, SEEK_END) == 0 && (length = ftell(file)) > 0 &&
-              fseek(file, 0, SEEK_SET) == 0);
-        size = (size_t)length;
-        save = (uint8_t *)malloc(size);
-        CHECK(save && fread(save, 1u, size, file) == size && fclose(file) == 0);
-    }
+    if (!asset_read_path_alloc(path, &save, &size)) return 77;
     CHECK(csb_v1_atari_save_decode_pc34_compat(save, size, &info) ==
           CSB_V1_ATARI_SAVE_OK && info.dungeon_size > 2u);
     /* F0422's final two bytes are the checksum, not dungeon data. */
@@ -148,8 +137,16 @@ int main(void)
 {
     const char *fmtowns = getenv("FIRESTAFF_CSB_FMTOWNS_MINI");
     const char *atari = getenv("FIRESTAFF_CSB_ATARI_MINI");
-    if ((!fmtowns || !fmtowns[0]) && (!atari || !atari[0])) return 77;
-    if (fmtowns && fmtowns[0] && test_fmtowns() != 0) return 1;
-    if (atari && atari[0] && test_atari(atari) != 0) return 1;
-    return 0;
+    int result, ran = 0;
+    if (fmtowns && fmtowns[0]) {
+        result = test_fmtowns();
+        if (result != 0 && result != 77) return 1;
+        if (result == 0) ++ran;
+    }
+    if (atari && atari[0]) {
+        result = test_atari(atari);
+        if (result != 0 && result != 77) return 1;
+        if (result == 0) ++ran;
+    }
+    return ran ? 0 : 77;
 }

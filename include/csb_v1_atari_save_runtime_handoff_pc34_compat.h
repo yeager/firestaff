@@ -28,6 +28,9 @@ typedef struct {
     CSB_V1_PartyState party;
     struct DM1_EventQueue_V1 timeline;
     CSB_V1_AtariSaveInfo info;
+    CSB_V1_NativeGroupTable native_groups;
+    int active_group_count;
+    CSB_V1_RuntimeActiveGroupState active_groups[CSB_V1_RUNTIME_ACTIVE_GROUP_CAP];
 } CSB_V1_AtariSaveHandoffCandidate;
 
 /* Split the fallible F0435 decode/load phase from the one-way runtime

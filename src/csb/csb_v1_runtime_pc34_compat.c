@@ -40,6 +40,7 @@
 #include "csb_v1_save_load_pc34_compat.h"
 #include "csb_v1_csbwin_save_loader_boundary_pc34_compat.h"
 #include "csb_v1_atari_save_runtime_handoff_pc34_compat.h"
+#include "csb_v1_native_active_groups_pc34_compat.h"
 #include "csb_v1_utility_flow_pc34_compat.h"
 #include "firestaff/csb/v1/startup_sequence_pc34_compat.h"
 #include "dm1_v1_creature_render_pc34_compat.h"
@@ -403,6 +404,9 @@ int csb_v1_runtime_write_original_atari_save_to_path(
     CSB_V1_AtariSaveGameBlock2Patch patch;
     uint8_t *source = NULL;
     uint8_t *output = NULL;
+    uint8_t *group_output = NULL;
+    CSB_V1_DungeonData dungeon_clone;
+    CSB_V1_NativeGroupTable groups;
     size_t size = 0u;
     char temporary_path[1024];
     char backup_path[1024];
@@ -426,7 +430,7 @@ int csb_v1_runtime_write_original_atari_save_to_path(
         /* F0433 only writes CSBGAME slots.  MINI.DAT/MINIF.DAT/MINIG.DAT
          * remain read-only campaign input across Atari/Amiga Utility media. */
         csb_v1_runtime_is_original_campaign_mini_path(destination_path) ||
-        !profile->party_state_valid ||
+        !profile->party_state_valid || !profile->native_groups_valid ||
         !profile->dungeon_handle ||
         profile->current_level < 0 || profile->party_x < 0 ||
         profile->party_y < 0 || profile->party_dir < 0 ||
@@ -448,6 +452,35 @@ int csb_v1_runtime_write_original_atari_save_to_path(
             return -1;
         }
     }
+    /* F0433 serializes active groups as ITEM16 and stores their slot
+     * numbers in C04. Convert only a private raw dungeon copy, so a failed
+     * save cannot change live cells or active-group ownership. */
+    dungeon_clone = *profile->dungeon_handle;
+    dungeon_clone.raw_data = (uint8_t *)malloc((size_t)dungeon_clone.raw_size);
+    group_output = (uint8_t *)malloc(size);
+    if (!dungeon_clone.raw_data || !group_output) {
+        free(dungeon_clone.raw_data);
+        free(group_output);
+        free(output);
+        free(source);
+        return -1;
+    }
+    memcpy(dungeon_clone.raw_data, profile->dungeon_handle->raw_data,
+           (size_t)dungeon_clone.raw_size);
+    if (csb_v1_native_groups_capture_pc34(&profile->native_groups,
+            profile->active_group_state, CSB_V1_RUNTIME_ACTIVE_GROUP_CAP,
+            profile->current_level, &groups) != 0 ||
+        groups.count != profile->active_group_state_count ||
+        csb_v1_native_groups_mark_slots_pc34(&groups, &dungeon_clone,
+                                              profile->current_level) != 0 ||
+        csb_v1_native_groups_patch_pc34(source, size, &groups,
+                                         group_output, size) != 0) {
+        free(dungeon_clone.raw_data);
+        free(group_output);
+        free(output);
+        free(source);
+        return -1;
+    }
     memset(&patch, 0, sizeof(patch));
     patch.game_time = profile->game_time;
     patch.random_seed = profile->csbwin_random_seed_valid
@@ -458,16 +491,20 @@ int csb_v1_runtime_write_original_atari_save_to_path(
     patch.party_direction = (int16_t)(profile->party_dir & 3);
     patch.party_map_index = (int16_t)profile->current_level;
     if (csb_v1_atari_save_patch_gameblock2_and_party_pc34_compat(
-            source, size, &patch, &profile->party_state, output, size, NULL) !=
+            group_output, size, &patch, &profile->party_state, output, size, NULL) !=
         CSB_V1_ATARI_SAVE_OK ||
         csb_v1_atari_save_patch_timeline_pc34_compat(
             output, size, &profile->timeline_queue) != CSB_V1_ATARI_SAVE_OK ||
         csb_v1_atari_save_patch_dungeon_pc34_compat(
-            output, size, profile->dungeon_handle) != CSB_V1_ATARI_SAVE_OK) {
+            output, size, &dungeon_clone) != CSB_V1_ATARI_SAVE_OK) {
+        free(dungeon_clone.raw_data);
+        free(group_output);
         free(output);
         free(source);
         return -1;
     }
+    free(dungeon_clone.raw_data);
+    free(group_output);
     fp = fopen(temporary_path, "wb");
     if (fp) {
         /* fclose() must run exactly once and fp must be cleared regardless of

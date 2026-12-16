@@ -7513,6 +7513,7 @@ add_library(firestaff_m10 STATIC
     src/csb/csb_v1_utility_flow_pc34.c
     src/csb/csb_v1_utility_import_pc34.c
     src/csb/csb_v1_atari_save_decode_pc34_compat.c
+    src/csb/csb_v1_native_active_groups_pc34_compat.c
     src/csb/csb_v1_atari_msa.c
     src/dm1/dm1_v1_atari_st_stx.c
     src/dm1/dm1_v1_graphics_loader_pc34_compat.c
@@ -8244,6 +8245,7 @@ set(M11_SOURCES
     src/csb/csb_hint_oracle_ui_panel.c
     src/csb/csb_hint_oracle_ui_runtime_binding.c
     src/csb/csb_v1_atari_save_decode_pc34_compat.c
+    src/csb/csb_v1_native_active_groups_pc34_compat.c
     src/csb/csb_v1_atari_st_vblank.c
     src/csb/csb_v1_atari_st_animation_assets.c
     src/csb/csb_v1_atari_f0115_creature_plan.c
@@ -45097,6 +45099,28 @@ add_executable(test_nexus_v1_dgn_material_raster
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_CSB_AMIGA_MINI=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back---Expansion-Set-1_Amiga_EN.zip::DM Chaos Strikes Back/DM Chaos Strikes Back - Disk 2.adf::MINI.DAT"
         LABELS "tier2;csb;amiga;save;real_data;source_media;skip_safe")
+    add_executable(test_csb_v1_native_active_groups_pc34_compat
+        tests/test_csb_v1_native_active_groups_pc34_compat.c)
+    target_include_directories(test_csb_v1_native_active_groups_pc34_compat PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_v1_native_active_groups_pc34_compat PRIVATE firestaff_m10)
+    add_test(NAME csb_v1_native_active_groups_synthetic
+        COMMAND test_csb_v1_native_active_groups_pc34_compat --synthetic)
+    set_tests_properties(csb_v1_native_active_groups_synthetic PROPERTIES
+        LABELS "tier1;csb;save;active-group")
+    add_test(NAME csb_v1_native_active_groups_atari_real
+        COMMAND test_csb_v1_native_active_groups_pc34_compat)
+    set_tests_properties(csb_v1_native_active_groups_atari_real PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_CSB_NATIVE_SAVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Game,Chaos_Strikes_Back,Atari_ST,Software.7z::HardDisk/2009-02-22 PP/MINI.DAT;FIRESTAFF_CSB_NATIVE_SAVE_OUTPUT=${CMAKE_CURRENT_BINARY_DIR}/csb-native-atari-CSBGAME.DAT"
+        LABELS "tier2;csb;atari;save;real_data;skip_safe")
+    add_test(NAME csb_v1_native_active_groups_amiga_real
+        COMMAND test_csb_v1_native_active_groups_pc34_compat)
+    set_tests_properties(csb_v1_native_active_groups_amiga_real PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_CSB_NATIVE_SAVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back---Expansion-Set-1_Amiga_EN.zip::DM Chaos Strikes Back/DM Chaos Strikes Back - Disk 2.adf::MINI.DAT;FIRESTAFF_CSB_NATIVE_SAVE_OUTPUT=${CMAKE_CURRENT_BINARY_DIR}/csb-native-amiga-CSBGAME.DAT"
+        LABELS "tier2;csb;amiga;save;real_data;skip_safe")
+
     add_executable(test_csb_v1_atari_save_runtime_handoff_pc34_compat
         tests/test_csb_v1_atari_save_runtime_handoff_pc34_compat.c
     )
@@ -61186,6 +61210,21 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_graphics_dat.c"
     endif()
     add_test(NAME csb_v1_fmtowns_graphics_dat COMMAND test_csb_v1_fmtowns_graphics_dat)
     set_tests_properties(csb_v1_fmtowns_graphics_dat PROPERTIES LABELS "csb;fmtowns")
+    add_executable(test_csb_v1_dungeon_tail_pc34_compat
+        tests/test_csb_v1_dungeon_tail_pc34_compat.c)
+    target_include_directories(test_csb_v1_dungeon_tail_pc34_compat PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_v1_dungeon_tail_pc34_compat PRIVATE firestaff_m10)
+    add_test(NAME csb_v1_dungeon_tail_fmtowns_real
+             COMMAND test_csb_v1_dungeon_tail_pc34_compat)
+    set_tests_properties(csb_v1_dungeon_tail_fmtowns_real PROPERTIES
+        ENVIRONMENT "FIRESTAFF_CSB_FMTOWNS_MINI=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/CDATA/MINI.DAT"
+        LABELS "csb;fmtowns;real_data" SKIP_RETURN_CODE 77)
+    add_test(NAME csb_v1_dungeon_tail_atari_real
+             COMMAND test_csb_v1_dungeon_tail_pc34_compat)
+    set_tests_properties(csb_v1_dungeon_tail_atari_real PROPERTIES
+        ENVIRONMENT "FIRESTAFF_CSB_ATARI_MINI=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Game,Chaos_Strikes_Back,Atari_ST,Software.7z::HardDisk/2009-02-22 PP/MINI.DAT"
+        LABELS "csb;real_data" SKIP_RETURN_CODE 77)
 endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_startup_img3_decode_pc34_compat.c" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/csb/csb_v1_startup_img3_decode_pc34_compat.c")

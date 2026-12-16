@@ -48,6 +48,7 @@
 
 #include "asset_find_by_hash.h"
 #include "csb_v1_game_state_pc34_compat.h"
+#include "csb_v1_native_group_types_pc34_compat.h"
 #include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "csb_v1_character_pc34_compat.h"
 #include "csb_v1_csbwin_512_xor_pad_classify.h"
@@ -786,6 +787,9 @@ typedef struct {
     uint16_t                active_group_state_count;
     CSB_V1_RuntimeActiveGroupState
                             active_group_state[CSB_V1_RUNTIME_ACTIVE_GROUP_CAP];
+    /* Source-only ITEM16 status bits and slot identities for native saves. */
+    int                     native_groups_valid;
+    CSB_V1_NativeGroupTable native_groups;
     int                     half_square_direction_debounce_valid;
     uint16_t                half_square_direction_debounce_group;
     uint32_t                half_square_direction_debounce_time;

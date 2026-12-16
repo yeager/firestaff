@@ -1,4 +1,5 @@
 #include "csb_v1_atari_save_runtime_handoff_pc34_compat.h"
+#include "csb_v1_native_active_groups_pc34_compat.h"
 #include "csb_v1_save_load_pc34_compat.h"
 #include "asset_find_by_hash.h"
 
@@ -512,9 +513,23 @@ int main(void)
         }
         {
             CSB_V1_DungeonData restored;
-            CSB_V1_DungeonData *live = runtime.dungeon_handle;
+            CSB_V1_DungeonData native_clone = *runtime.dungeon_handle;
+            CSB_V1_DungeonData *live = &native_clone;
             int square = live->level_offsets[0];
             uint8_t previous = live->raw_data[square];
+            /* F0433 serializes active C04 slot indices. The runtime owns
+             * packed cells, so transform a private copy before writing. */
+            live->raw_data = (uint8_t *)malloc((size_t)live->raw_size);
+            if (!live->raw_data) {
+                free(copy); free(bytes); csb_v1_runtime_cleanup(&runtime); return 1;
+            }
+            memcpy(live->raw_data, runtime.dungeon_handle->raw_data,
+                   (size_t)live->raw_size);
+            if (csb_v1_native_groups_mark_slots_pc34(&runtime.native_groups,
+                    live, runtime.current_level) != 0) {
+                free(live->raw_data); free(copy); free(bytes);
+                csb_v1_runtime_cleanup(&runtime); return 1;
+            }
             memset(&restored, 0, sizeof(restored));
             memcpy(copy, bytes, size);
             copy[size - 1u] ^= 1u;
@@ -522,14 +537,16 @@ int main(void)
                     CSB_V1_ATARI_SAVE_ERR_DUNGEON_CHECKSUM ||
                 csb_v1_atari_save_patch_dungeon_pc34_compat(copy, size, live) !=
                     CSB_V1_ATARI_SAVE_ERR_DUNGEON_CHECKSUM) {
-                free(copy); free(bytes); csb_v1_runtime_cleanup(&runtime); return 1;
+                free(live->raw_data); free(copy); free(bytes);
+                csb_v1_runtime_cleanup(&runtime); return 1;
             }
             memcpy(copy, bytes, size);
             if (csb_v1_atari_save_patch_dungeon_pc34_compat(copy, size, live) !=
                     CSB_V1_ATARI_SAVE_OK ||
                 memcmp(copy + info.dungeon_offset, bytes + info.dungeon_offset,
                        info.dungeon_size) != 0) {
-                free(copy); free(bytes); csb_v1_runtime_cleanup(&runtime); return 1;
+                free(live->raw_data); free(copy); free(bytes);
+                csb_v1_runtime_cleanup(&runtime); return 1;
             }
             live->raw_data[square] ^= 1u;
             if (csb_v1_atari_save_patch_dungeon_pc34_compat(copy, size, live) !=
@@ -538,10 +555,12 @@ int main(void)
                     CSB_V1_ATARI_SAVE_OK || restored.raw_data[square] != live->raw_data[square]) {
                 live->raw_data[square] = previous;
                 csb_v1_dungeon_free(&restored);
-                free(copy); free(bytes); csb_v1_runtime_cleanup(&runtime); return 1;
+                free(live->raw_data); free(copy); free(bytes);
+                csb_v1_runtime_cleanup(&runtime); return 1;
             }
             live->raw_data[square] = previous;
             csb_v1_dungeon_free(&restored);
+            free(live->raw_data);
         }
         free(copy);
     }

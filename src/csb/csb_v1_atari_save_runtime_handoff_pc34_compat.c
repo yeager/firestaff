@@ -1,4 +1,5 @@
 #include "csb_v1_atari_save_runtime_handoff_pc34_compat.h"
+#include "csb_v1_native_active_groups_pc34_compat.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -39,6 +40,20 @@ int csb_v1_atari_save_prepare_runtime_handoff_pc34_compat(
         free(candidate);
         return result == CSB_V1_ATARI_SAVE_OK ? CSB_V1_ATARI_RUNTIME_ERR_POSE :
                                                  CSB_V1_ATARI_RUNTIME_ERR_DUNGEON;
+    }
+
+    /* The native dungeon stores an ITEM16 slot in each active C04's
+     * Cells byte. Resolve all slots against the unpublished dungeon before
+     * converting those bytes to the runtime's packed cells. */
+    if (csb_v1_native_groups_decode_pc34(bytes, size,
+                                       &out_candidate->native_groups) != 0 ||
+        (out_candidate->active_group_count = csb_v1_native_groups_restore_pc34(
+             &out_candidate->native_groups, candidate, info.party_map_index,
+             out_candidate->active_groups,
+             CSB_V1_RUNTIME_ACTIVE_GROUP_CAP)) < 0) {
+        csb_v1_dungeon_free(candidate);
+        free(candidate);
+        return CSB_V1_ATARI_RUNTIME_ERR_DUNGEON;
     }
 
     /* ReDMCSB LOADSAVE.C F0435 completes all decode/pose checks before it
@@ -92,6 +107,13 @@ int csb_v1_atari_save_commit_runtime_handoff_pc34_compat(
     /* F0435 restores both the event pool and its heap before F0651 rebuilds
      * free-slot management; the saved groups depend on these pending events. */
     profile->timeline_queue = candidate->timeline;
+    memset(profile->active_group_state, 0, sizeof(profile->active_group_state));
+    memcpy(profile->active_group_state, candidate->active_groups,
+           (size_t)candidate->active_group_count * sizeof(candidate->active_groups[0]));
+    profile->active_group_state_count = (uint16_t)candidate->active_group_count;
+    profile->native_groups = candidate->native_groups;
+    profile->native_groups_valid = 1;
+    profile->half_square_direction_debounce_valid = 0;
     /* ReDMCSB LOADSAVE.C F0435 restores GAMEBLOCK2's random state together
      * with the party pose before play resumes.  The native Atari/Amiga
      * writer uses the common runtime random-state mirror, so retain the
