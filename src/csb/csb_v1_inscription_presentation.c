@@ -656,10 +656,12 @@ int csb_v1_fmtowns_media720_wall_ornament_geometry(
         source_width <= 0 || source_width > 32768 ||
         source_height <= 0 || source_height > 32768) return 0;
     /* DUNVIEW.C F0107 MEDIA747/F31: outer D3 side views use C30/C14,
-     * remaining D3 uses C14/C14, and D2/D1 use C21/C21. F0675 rounds
+     * remaining D3 uses C14/C14, D2 uses C21/C21, and D1 uses
+     * F1005 native without scaling. F0675 rounds
      * each scaled dimension independently before F0635 anchors C696. */
-    scale_x = view_wall_index <= 1 ? 30 : (view_wall_index <= 6 ? 14 : 21);
-    scale_y = view_wall_index <= 6 ? 14 : 21;
+    scale_x = view_wall_index <= 1 ? 30 :
+        (view_wall_index <= 6 ? 14 : (view_wall_index <= 11 ? 21 : 32));
+    scale_y = view_wall_index <= 6 ? 14 : (view_wall_index <= 11 ? 21 : 32);
     width = (source_width * scale_x + (scale_x >> 1)) >> 5;
     height = (source_height * scale_y + (scale_y >> 1)) >> 5;
     if (width <= 0 || height <= 0) return 0;

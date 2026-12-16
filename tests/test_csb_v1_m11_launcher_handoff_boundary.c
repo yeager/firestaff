@@ -7337,16 +7337,21 @@ int main(void) {
         static const uint8_t palette_d2[16] = {
             0, 12, 1, 3, 4, 3, 6, 7, 5, 9, 10, 11, 0, 2, 14, 13
         };
+        static const uint8_t palette_native[16] = {
+            0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+        };
         uint8_t actual[16];
         expect_true(csb_v1_viewport_amiga_wall_ornament_palette_map_pc34(
                         6, actual) && memcmp(actual, palette_d3, 16u) == 0 &&
                     csb_v1_viewport_amiga_wall_ornament_palette_map_pc34(
                         7, actual) && memcmp(actual, palette_d2, 16u) == 0 &&
                     csb_v1_viewport_amiga_wall_ornament_palette_map_pc34(
-                        14, actual) && memcmp(actual, palette_d2, 16u) == 0 &&
+                        12, actual) && memcmp(actual, palette_native, 16u) == 0 &&
+                    csb_v1_viewport_amiga_wall_ornament_palette_map_pc34(
+                        14, actual) && memcmp(actual, palette_native, 16u) == 0 &&
                     !csb_v1_viewport_amiga_wall_ornament_palette_map_pc34(
                         15, actual),
-                    "Amiga F0107 switches wall-ornament palettes at MEDIA720 D2 and keeps D1C on D2");
+                    "Amiga F0107 uses D3/D2 palettes and the native D1 palette");
     }
     expect_true(csb_v1_startup_title_stage_for_frame_pc34(0) ==
                     CSB_V1_STARTUP_STAGE_TITLE_PRESENTS_PC34 &&

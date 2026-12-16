@@ -175,14 +175,14 @@ static int dm1_viewport_3d_draw_side_wall_element(
     DM1_ViewSquareIndex square,
     int map_x, int map_y);
 
-int dm1_v1_viewport_3d_blit_wall_ornament_pc34(
+static int dm1_v1_viewport_3d_blit_wall_ornament_impl(
     uint8_t *destination, int destination_width, int destination_height,
     int destination_stride, int destination_x, int destination_y,
     int zone_width, int zone_height,
     const uint8_t *source, int source_width, int source_height,
     int source_stride, int source_x, int source_y,
     int scale_x32, int scale_y32, int transparent_color,
-    int flip_horizontal, const uint8_t *palette_map)
+    int flip_horizontal, const uint8_t *palette_map, int centered)
 {
     int scaled_width;
     int scaled_height;
@@ -233,18 +233,23 @@ int dm1_v1_viewport_3d_blit_wall_ornament_pc34(
     if (clipped_x0 >= clipped_x1 || clipped_y0 >= clipped_y1) return 0;
 
     for (y = clipped_y0; y < clipped_y1; ++y) {
-        int source_y_scaled = source_y + (int)(
-            ((int64_t)y * (int64_t)(source_height - source_y)) /
-            (int64_t)scaled_height);
+        /* F0129/0720/0721 use a truncated 6.6 step, initially half
+         * a step. F0675 flips the completed bitmap, not the source. */
+        int y_step = (int)(((int64_t)(source_height - source_y) << 6) /
+                           scaled_height);
+        int x_step = (int)(((int64_t)(source_width - source_x) << 6) /
+                           scaled_width);
+        int source_y_scaled = source_y + (centered
+            ? (int)(((int64_t)(y_step >> 1) + (int64_t)y * y_step) >> 6)
+            : (int)(((int64_t)y * (source_height - source_y)) / scaled_height));
         int destination_row = (destination_y + y) * destination_stride;
         for (x = clipped_x0; x < clipped_x1; ++x) {
-            int source_x_scaled = flip_horizontal
-                ? source_x + (int)(((int64_t)(scaled_width - 1 - x) *
-                                    (int64_t)(source_width - source_x)) /
-                                   (int64_t)scaled_width)
-                : source_x + (int)(((int64_t)x *
-                                    (int64_t)(source_width - source_x)) /
-                                   (int64_t)scaled_width);
+            int sample_x = flip_horizontal ? scaled_width - 1 - x : x;
+            int source_x_scaled = source_x + (centered
+                ? (int)(((int64_t)(x_step >> 1) +
+                         (int64_t)sample_x * x_step) >> 6)
+                : (int)(((int64_t)sample_x * (source_width - source_x)) /
+                        scaled_width));
             uint8_t pixel = source[source_y_scaled * source_stride +
                                     source_x_scaled];
             if (transparent_color >= 0 && pixel == (uint8_t)transparent_color)
@@ -256,6 +261,38 @@ int dm1_v1_viewport_3d_blit_wall_ornament_pc34(
     }
     return drawn;
 }
+int dm1_v1_viewport_3d_blit_wall_ornament_pc34(
+    uint8_t *destination, int destination_width, int destination_height,
+    int destination_stride, int destination_x, int destination_y,
+    int zone_width, int zone_height,
+    const uint8_t *source, int source_width, int source_height,
+    int source_stride, int source_x, int source_y,
+    int scale_x32, int scale_y32, int transparent_color,
+    int flip_horizontal, const uint8_t *palette_map)
+{
+    return dm1_v1_viewport_3d_blit_wall_ornament_impl(
+        destination, destination_width, destination_height, destination_stride,
+        destination_x, destination_y, zone_width, zone_height, source,
+        source_width, source_height, source_stride, source_x, source_y,
+        scale_x32, scale_y32, transparent_color, flip_horizontal, palette_map, 0);
+}
+
+int dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34(
+    uint8_t *destination, int destination_width, int destination_height,
+    int destination_stride, int destination_x, int destination_y,
+    int zone_width, int zone_height,
+    const uint8_t *source, int source_width, int source_height,
+    int source_stride, int source_x, int source_y,
+    int scale_x32, int scale_y32, int transparent_color,
+    int flip_horizontal, const uint8_t *palette_map)
+{
+    return dm1_v1_viewport_3d_blit_wall_ornament_impl(
+        destination, destination_width, destination_height, destination_stride,
+        destination_x, destination_y, zone_width, zone_height, source,
+        source_width, source_height, source_stride, source_x, source_y,
+        scale_x32, scale_y32, transparent_color, flip_horizontal, palette_map, 1);
+}
+
 
 /* View square → wall frame table index mapping.
  * Placed before csb_v1_vp_get_wall_frame to avoid forward-reference errors. */
@@ -4755,7 +4792,9 @@ static void dm1_viewport_3d_draw_wall_ornament_f0107(
                 plan.width = scaled_width;
                 plan.height = scaled_height;
             }
-            (void)dm1_v1_viewport_3d_blit_wall_ornament_pc34(
+            (void)(state->wall_ornament_redmcsb_sampling
+                ? dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34
+                : dm1_v1_viewport_3d_blit_wall_ornament_pc34)(
                 state->viewport_pixels, DM1_VIEWPORT_WIDTH,
                 DM1_VIEWPORT_HEIGHT, state->viewport_stride,
                 plan.dstX, plan.dstY, plan.width, plan.height,

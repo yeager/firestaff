@@ -1555,7 +1555,8 @@ static int m11_csb_amiga_wall_ornament_geometry(
         view_wall_index < 0 || view_wall_index >= 15)
         return 0;
     /* ReDMCSB DUNVIEW.C MEDIA720 F0107 uses C30 x / C14 y for the
-     * outer D3 side views, C14 for other D3 views, and C21 for D2 and D1.
+     * outer D3 side views, C14 for other D3 views, C21 for D2,
+     * and native F1005 for D1.
      * These are source values, not PC34's D1 scale of 32. */
     if (view_wall_index <= 1) {
         scale_x32 = 30;
@@ -1563,9 +1564,12 @@ static int m11_csb_amiga_wall_ornament_geometry(
     } else if (view_wall_index <= 6) {
         scale_x32 = 14;
         scale_y32 = 14;
-    } else {
+    } else if (view_wall_index <= 11) {
         scale_x32 = 21;
         scale_y32 = 21;
+    } else {
+        scale_x32 = 32;
+        scale_y32 = 32;
     }
     bitmap_width = (source_width * scale_x32 + (scale_x32 >> 1)) >> 5;
     bitmap_height = (source_height * scale_y32 + (scale_y32 >> 1)) >> 5;
@@ -68009,6 +68013,11 @@ static int m11_csb_f0329_throw_leader_hand(
             &projectileSlot)) {
         return 0;
     }
+    /* F0329 calls F0328, which already owns the four-tick C11.
+     * This route has no F0407 action-row slot ordinal. */
+    state->actionDisabledIndex[championIndex] = 0xFFu;
+    state->actionDisabledTicks[championIndex] = 4u;
+    state->actionEnableSlotOrdinal[championIndex] = 0u;
     if (championIndex < state->world.party.championCount &&
         championIndex < CHAMPION_MAX_PARTY) {
         state->world.party.champions[championIndex]
@@ -73640,9 +73649,11 @@ static int m11_perform_csb_throw_action(M11_GameViewState* state,
      * retain the source cost when it reads the presentation mirror. */
     (void)m11_sync_csb_champion_progress(state, championIndex);
 
-    /* F0328 schedules four ticks; F0407 marks that C11 for the action
-     * hand only after the throw succeeds. */
-    m11_disable_champion_action_f0328_throw(state, championIndex, 4);
+    /* Native F0328 has already scheduled C11 before the first C48.
+     * Mirror the lock here; F0407 then marks its action-hand ordinal. */
+    state->actionDisabledIndex[championIndex] = 0xFFu;
+    state->actionDisabledTicks[championIndex] = 4u;
+    state->actionEnableSlotOrdinal[championIndex] = 0u;
     if (csb_v1_runtime_mark_enable_action_slot_pc34(
             &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
             championIndex, DM1_PC34_C01_ACTION_HAND_SLOT_ORDINAL))

@@ -1316,6 +1316,9 @@ void csb_v1_runtime_init(CSB_V1_RuntimeProfile *profile, const char *data_dir);
 /* ReDMCSB BASE.C F0028 consumes one bit from the shared G0349 random
  * stream. Returns -1 when the original runtime stream is unavailable. */
 int csb_v1_runtime_main_random_bit(CSB_V1_RuntimeProfile *profile);
+
+/* CHAMPION.C F0321 C6 uses the direct 115-Wisdom factor. */
+int csb_v1_runtime_f0321_psychic_damage_pc34(int attack, int wisdom);
 /* ReDMCSB BASE.C M003_RANDOM/M004_RANDOM consume exactly one G0349 value.
  * These return -1 when the stream is unavailable or the argument is invalid. */
 int csb_v1_runtime_main_random_mod(CSB_V1_RuntimeProfile *profile,

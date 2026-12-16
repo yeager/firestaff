@@ -51,6 +51,11 @@ int csb_v1_viewport_amiga_wall_ornament_palette_map_pc34(
     const uint8_t *source_palette;
     if (!palette_map || view_wall_index < 0 || view_wall_index >= 15)
         return 0;
+    /* F0107 uses F1005 for D1: no G0198/G0199 palette transform. */
+    if (view_wall_index >= 12) {
+        for (int i = 0; i < 16; ++i) palette_map[i] = (uint8_t)i;
+        return 1;
+    }
     source_palette = view_wall_index <= 6 ? palette_d3 : palette_d2;
     memcpy(palette_map, source_palette, sizeof(palette_d2));
     return 1;
@@ -5453,6 +5458,11 @@ void csb_v1_viewport_render_frame(CSB_V1_ViewportConfig *cfg,
      * CSB GRAPHICS.DAT session must fail closed while that bitmap family has
      * no bound source span. */
     vp.source_graphics_required = cfg->real_graphics_session ? true : false;
+    /* BLTSHRNK.C's C implementation is compiled for F31/I34.
+     * Other CSB platforms use separate video implementations. */
+    vp.wall_ornament_redmcsb_sampling = cfg->runtime_profile &&
+        (cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+         cfg->runtime_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA);
     vp.event73_count_thieves_eye = cfg->event73_count_thieves_eye;
     vp.wall_ornament_ordinal_callback = cfg->wall_ornament_ordinal_callback;
     vp.wall_ornament_ordinal_user_data = cfg->wall_ornament_ordinal_user_data;

@@ -76,12 +76,12 @@ static void assert_real_f31_inventory_layout(const uint8_t *data, size_t size,
         ASSERT(csb_v1_fmtowns_media720_wall_ornament_geometry(
                    raw, item.stream_byte_count, 3, 14, 48, 43, 0,
                    &sx, &sy, &scale_x, &scale_y, &x, &y) &&
-               scale_x == 21 && scale_y == 21 && x == 96 && y == 64,
-               "F31 C1063 anchors D1 front using C21 scaling");
+               scale_x == 32 && scale_y == 32 && x == 88 && y == 56,
+               "F31 C1063 anchors the native D1 front bitmap");
         ASSERT(csb_v1_fmtowns_media720_wall_ornament_geometry(
                    raw, item.stream_byte_count, 3, 14, 48, 43, 10,
                    &sx, &sy, &scale_x, &scale_y, &x, &y) &&
-               x == 96 && y == 73,
+               x == 88 && y == 73,
                "F31 F0107 anchors the clipped inscription height");
         ASSERT(!csb_v1_fmtowns_media720_wall_ornament_geometry(
                     raw, item.stream_byte_count, 3, 15, 48, 43, 0,

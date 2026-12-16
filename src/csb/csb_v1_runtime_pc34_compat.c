@@ -789,6 +789,15 @@ static int csb_v1_runtime_scale_champion_damage_f0321(
     int attack_type, int attack, int allowed_wounds,
     const struct CombatantChampionSnapshot_Compat *defender,
     struct RngState_Compat *rng, int *out_damage, int *out_rng_calls);
+typedef struct {
+    CSB_V1_RuntimeProfile *profile;
+    int champion_index;
+    const struct CombatantChampionSnapshot_Compat *defender;
+} CSB_V1_PsychicDamageContextPc34;
+
+static int csb_v1_runtime_resolve_psychic_f0321_pc34(
+    void *context, int attack, int wounds, int attack_type,
+    struct RngState_Compat *rng, DM1ChampionDamageResult_Compat *out);
 static void csb_v1_runtime_mark_champion_dead(
     CSB_V1_RuntimeProfile *profile,
     int champion_index);
@@ -9457,10 +9466,9 @@ static int csb_v1_runtime_fill_defender_combat_snapshot(
         champion,
         CSB_V1_STAT_ANTIMAGIC,
         CSB_V1_STAT_CUR);
-    out->statisticWisdom = csb_v1_runtime_stat_or_default(
-        champion,
-        CSB_V1_STAT_WIS,
-        CSB_V1_STAT_CUR);
+    out->statisticWisdom = attack_type == COMBAT_ATTACK_PSYCHIC
+        ? (int)(uint8_t)champion->Statistics[CSB_V1_STAT_WIS][CSB_V1_STAT_CUR]
+        : csb_v1_runtime_stat_or_default(champion, CSB_V1_STAT_WIS, CSB_V1_STAT_CUR);
     /* BUG0_41 is the Megamax-generated Atari executable behaviour.  CSB
      * ST 2.0/2.1 therefore preserves it, while PC, Amiga and FM Towns use
      * their respective compiler output and retain the actual statistic. */
@@ -14350,11 +14358,19 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                     attacker.creatureType,
                     creature_index,
                     champion_index));
-            if (!F0736_COMBAT_ResolveCreatureMelee_Compat(
-                    &attacker,
-                    &defender,
-                    &rng,
-                    &combat)) {
+            if (attacker.attackType == COMBAT_ATTACK_PSYCHIC) {
+                CSB_V1_PsychicDamageContextPc34 ctx = {
+                    profile, champion_index, &defender
+                };
+                DM1CreatureMeleePostlude_Compat postlude;
+                if (!F0736_COMBAT_ResolveCreatureMeleeForSource_Compat(
+                        &attacker, &defender, &rng, &combat,
+                        csb_v1_runtime_resolve_psychic_f0321_pc34,
+                        &ctx, &postlude)) return;
+                if (postlude.poisonTriggered)
+                    combat.poisonAttackPending = attacker.poisonAttack;
+            } else if (!F0736_COMBAT_ResolveCreatureMelee_Compat(
+                    &attacker, &defender, &rng, &combat)) {
                 return;
             }
             damage = (combat.outcome == COMBAT_OUTCOME_HIT_DAMAGE &&
@@ -17749,6 +17765,37 @@ static int csb_v1_runtime_f0312_action_hand_strength(
     return strength;
 }
 
+int csb_v1_runtime_f0321_psychic_damage_pc34(int attack, int wisdom)
+{
+    int factor = 115 - wisdom;
+    if (attack <= 0 || factor <= 0) return 0;
+    /* CHAMPION.C F0321 C6 calls F0030 with scale 6, bypassing
+     * F0307 and the armor-defense scale, even on Atari. */
+    return (uint16_t)(((uint32_t)(uint16_t)attack * (uint16_t)factor) >> 6);
+}
+
+static int csb_v1_runtime_resolve_psychic_f0321_pc34(
+    void *context, int attack, int wounds, int attack_type,
+    struct RngState_Compat *rng, DM1ChampionDamageResult_Compat *out)
+{
+    CSB_V1_PsychicDamageContextPc34 *ctx = context;
+    if (!ctx || !rng || !out || attack_type != COMBAT_ATTACK_PSYCHIC) return 0;
+    memset(out, 0, sizeof(*out));
+    if (!csb_v1_runtime_scale_champion_damage_f0321(
+            ctx->profile, ctx->champion_index, attack_type, attack, wounds,
+            ctx->defender, rng, &out->damage, &out->rngCallCount)) return 0;
+    if (out->damage <= 0) return 1;
+    {
+        int calls = 0;
+        if (!F0739c_COMBAT_SelectChampionWoundsF0321ForSourceRng_Compat(
+                out->damage, wounds, ctx->defender, rng,
+                &out->wounds, &calls)) return 0;
+        out->rngCallCount += calls;
+    }
+    out->wakeFromRest = ctx->profile->csbwin_party_sleeping != 0;
+    return 1;
+}
+
 /* CHAMPION.C F0321 calls F0313 independently for each allowed slot.
  * F0313 calls F0312 for each equipped hand shield before its vitality
  * roll. Keep this CSB-owned state and RNG ordering out of the generic
@@ -17769,8 +17816,20 @@ static int csb_v1_runtime_scale_champion_damage_f0321(
     if (out_rng_calls) *out_rng_calls = 0;
     local = *defender;
     local.isResting = profile->csbwin_party_sleeping ? 1 : 0;
+    if (attack_type == COMBAT_ATTACK_PSYCHIC) {
+        int ignored = 0, calls = 0;
+        /* F0321 visits F0313 for allowed slots before the C6 switch,
+         * even though C6 discards that defense. Preserve its RNG draws. */
+        if (attack > 0 && !csb_v1_runtime_scale_champion_damage_f0321(
+                profile, champion_index, COMBAT_ATTACK_BLUNT, attack,
+                allowed_wounds, &local, rng, &ignored, &calls)) return 0;
+        *out_damage = csb_v1_runtime_f0321_psychic_damage_pc34(
+            attack, local.statisticWisdom);
+        if (out_rng_calls) *out_rng_calls = calls;
+        return 1;
+    }
     if (attack_type == COMBAT_ATTACK_NORMAL || attack_type == COMBAT_ATTACK_MAGIC ||
-        attack_type == COMBAT_ATTACK_PSYCHIC || attack <= 0)
+        attack <= 0)
         return F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
             attack_type, attack, allowed_wounds, &local, rng, out_damage,
             out_rng_calls);
@@ -20309,6 +20368,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
     struct TimelineEvent_Compat first_move;
     struct RngState_Compat rng;
     CSB_V1_Champion champion_before;
+    struct DM1_EventQueue_V1 queue_before;
     uint16_t pending_before;
     uint32_t random_before;
     uint16_t thrown_thing;
@@ -20389,6 +20449,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
      * the THROW mastery for projectile energy. Keep the transaction
      * reversible when the projectile pool cannot admit the throw. */
     champion_before = *champion;
+    queue_before = profile->timeline_queue;
     pending_before = profile->champion_pending_damage[champion_index];
     random_before = profile->csbwin_random_seed;
     /* F0328 computes F0312 strength first, then F0300 removes the
@@ -20402,6 +20463,15 @@ static int csb_v1_runtime_throw_action_hand_impl(
     champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x8000u;
     csb_v1_runtime_decrement_stamina_f0325(
         profile, champion_index, throw_stamina_cost);
+    /* F0328 calls F0330 before F0304 and F0212. The C11 must
+     * precede the projectile's first C48 in the native timeline. */
+    if (!csb_v1_runtime_schedule_enable_action_pc34(profile, champion_index, 4)) {
+        *champion = champion_before;
+        profile->timeline_queue = queue_before;
+        profile->champion_pending_damage[champion_index] = pending_before;
+        profile->csbwin_random_seed = random_before;
+        return 0;
+    }
     if (profile->csbwin_random_seed_valid)
         profile->csbwin_random_seed = rng.seed;
     if (champion->SkillExperienceValid) {
@@ -20414,6 +20484,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
         if (csb_v1_runtime_add_skill_experience_pc34(
                 profile, champion_index, LIFECYCLE_SKILL_THROW, xp) < 0) {
             *champion = champion_before;
+            profile->timeline_queue = queue_before;
             profile->champion_pending_damage[champion_index] = pending_before;
             profile->csbwin_random_seed = random_before;
             return 0;
@@ -20467,7 +20538,34 @@ static int csb_v1_runtime_throw_action_hand_impl(
             &profile->projectiles,
             &slot,
             &first_move)) {
+        /* PROJEXPL.C F0212 CHANGE8_00_FIX places the associated
+         * non-explosion Thing on the launch square when C14 is exhausted.
+         * F0328 still completes its stamina/XP and action-hand removal. */
+        struct ProjectileLauncherLaunch_Compat dropped;
+        memset(&dropped, 0, sizeof(dropped));
+        dropped.associatedThing = thrown_thing;
+        dropped.mapX = input.mapX;
+        dropped.mapY = input.mapY;
+        dropped.cell = input.cell;
+        if (profile->projectiles.count >= PROJECTILE_LIST_CAPACITY) {
+            int object_type, object_size;
+            uint8_t *object_record = csb_v1_runtime_mutable_thing_record(
+                profile->dungeon_handle, thrown_thing, &object_type, &object_size);
+            uint16_t old_word = object_record && object_size >= 4
+                ? csb_v1_runtime_read_u16(object_record + 2) : 0;
+            csb_v1_runtime_hand_object_state_pc34(
+                profile, CSB_V1_SLOT_ACTION_HAND, thrown_thing, 0);
+            if (csb_v1_runtime_materialize_launcher_create_failure(
+                    profile, profile->dungeon_handle, profile->current_level, &dropped)) {
+                if (profile->csbwin_random_seed_valid)
+                    profile->csbwin_random_seed = rng.seed;
+                return 1;
+            }
+            if (object_record && object_size >= 4)
+                csb_v1_runtime_write_u16(object_record + 2, old_word);
+        }
         *champion = champion_before;
+        profile->timeline_queue = queue_before;
         profile->champion_pending_damage[champion_index] = pending_before;
         profile->csbwin_random_seed = random_before;
         return 0;

@@ -18073,6 +18073,13 @@ if(BUILD_TESTING)
         COMMAND test_csb_v1_f0110_door_button_raster_pc34
     )
 
+    add_executable(test_csb_v1_f0129_wall_sampling
+        tests/test_csb_v1_f0129_wall_sampling.c)
+    target_include_directories(test_csb_v1_f0129_wall_sampling PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_v1_f0129_wall_sampling PRIVATE firestaff_m10)
+    add_test(NAME csb_v1_f0129_wall_sampling COMMAND test_csb_v1_f0129_wall_sampling)
+
     add_executable(test_csb_v1_original_dungeon_front_door_button_pc34_compat
         tests/test_csb_v1_original_dungeon_front_door_button_pc34_compat.c
         src/csb/csb_v1_boot.c

@@ -152,6 +152,16 @@ int dm1_v1_viewport_3d_blit_wall_ornament_pc34(
     int scale_x32, int scale_y32, int transparent_color,
     int flip_horizontal, const uint8_t *palette_map);
 
+/* Same clipping contract, with ReDMCSB F0129's centered 6.6 sampling. */
+int dm1_v1_viewport_3d_blit_wall_ornament_redmcsb_pc34(
+    uint8_t *destination, int destination_width, int destination_height,
+    int destination_stride, int destination_x, int destination_y,
+    int zone_width, int zone_height,
+    const uint8_t *source, int source_width, int source_height,
+    int source_stride, int source_x, int source_y,
+    int scale_x32, int scale_y32, int transparent_color,
+    int flip_horizontal, const uint8_t *palette_map);
+
 /* Viewport sub-regions — DUNVIEW.C F0098 */
 #define DM1_VIEWPORT_BLACK_AREA_H   37   /* Lines 0..36: cleared to black */
 #define DM1_VIEWPORT_CEILING_H      29   /* Lines 0..28: ceiling bitmap */
@@ -1078,6 +1088,8 @@ typedef struct {
     DM1_ViewportWallOrnamentPaletteCallback
         wall_ornament_palette_callback;
     void *wall_ornament_palette_user_data;
+    /* CSB MEDIA720 F0129 uses 6.6 half-step source sampling. */
+    bool wall_ornament_redmcsb_sampling;
 
     /* Last D3L2/D3R2 source-ordered F0115/door/field runtime decision.
      * Metadata only: this does not claim original pixel parity or install

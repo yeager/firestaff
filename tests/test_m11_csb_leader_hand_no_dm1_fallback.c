@@ -1483,6 +1483,19 @@ int main(void)
             int route_zone = 0;
             int route_command;
 
+            /* This fixture jumps the clock rather than ticking through the
+             * previous action. Retire its expired native C11 as the real
+             * F0386 path would before admitting another throw. */
+            {
+                CSB_V1_Champion *c = &profile.runtime.party_state.Champions[0];
+                int index = c->EnableActionEventIndex;
+                if (index >= 0) {
+                    check(dm1v1_event_delete(&profile.runtime.timeline_queue, index),
+                          "CSB fixture retires expired C11 before clock jump");
+                    c->EnableActionEventIndex = -1;
+                    c->Attributes &= (uint16_t)~0x0008u;
+                }
+            }
             state.actionDisabledTicks[0] = 0;
             profile.runtime.game_time = 200;
             profile.runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] =

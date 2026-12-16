@@ -718,6 +718,17 @@ static void test_csb_f0304_throw_experience(void)
           c->SkillTemporaryExperience[10] == 2 &&
           c->MaximumHealth >= 104 && c->MaximumStamina >= 104,
           "F0328 awards hidden THROW XP and applies ninja level-up before launch");
+    {
+        int c11 = c->EnableActionEventIndex;
+        int c48 = -1;
+        for (int i = 0; i < p.timeline_queue.maxEvents; ++i)
+            if (p.timeline_queue.events[i].type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS)
+                c48 = i;
+        CHECK(c11 >= 0 && c48 > c11 &&
+              p.timeline_queue.events[c11].type == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+              DM1_MAP_TIME_TIME(p.timeline_queue.events[c11].map_time) == p.game_time + 4,
+              "F0328 schedules C11 before the first C48 and retains its four-tick lock");
+    }
     CHECK(csb_v1_runtime_add_skill_experience_pc34(&p, 0, 10, 5) == 1 &&
           c->SkillExperience[10] == 516 && c->SkillExperience[1] == 516 &&
           c->SkillTemporaryExperience[10] == 3,
@@ -5655,6 +5666,25 @@ static void test_csb_f0300_hand_object_state(void)
     }
 }
 
+static void test_csb_f0321_psychic_source_factor(void)
+{
+    struct CombatantChampionSnapshot_Compat defender;
+    struct RngState_Compat rng;
+    int legacy = -1;
+    memset(&defender, 0, sizeof(defender));
+    defender.statisticWisdom = 30;
+    F0730_COMBAT_RngInit_Compat(&rng, 123u);
+    CHECK(csb_v1_runtime_f0321_psychic_damage_pc34(64, 30) == 85 &&
+          csb_v1_runtime_f0321_psychic_damage_pc34(100, 114) == 1 &&
+          csb_v1_runtime_f0321_psychic_damage_pc34(100, 115) == 0 &&
+          csb_v1_runtime_f0321_psychic_damage_pc34(0, 30) == 0,
+          "CSB F0321 C6 uses the direct 115-Wisdom scale");
+    CHECK(F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
+              COMBAT_ATTACK_PSYCHIC, 64, 0, &defender, &rng, &legacy, NULL) &&
+          legacy == 70,
+          "legacy shared psychic policy remains unchanged");
+}
+
 static void test_csb_f0328_removes_action_hand_modifiers(void)
 {
     CSB_V1_RuntimeProfile p;
@@ -6508,6 +6538,46 @@ static void test_csb_f0216_champion_junk(void)
               PROJECTILE_RESULT_HIT_CREATURE, &rng, &receipt) &&
               rng.seed == 0x216u,
           "Invalid champion C10 source is rejected without RNG");
+}
+
+static void test_csb_f0328_projectile_overflow_drops_object(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_Champion *c;
+    uint8_t raw[160];
+    int slot = -1;
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.thing_data_bases[THING_TYPE_JUNK] = 82;
+    dungeon.thing_type_counts[THING_TYPE_JUNK] = 1;
+    /* Preallocate the square's first-thing entry, initially empty. */
+    dungeon.square_first_thing_base = 66;
+    dungeon.square_first_thing_count = 1;
+    raw[real_format_square_offset(1, 1)] |= 0x10u;
+    test_put_le16(raw, 60 + 1 * 2, 0);
+    test_put_le16(raw, 66, THING_ENDOFLIST);
+    test_put_le16(raw, 82, THING_ENDOFLIST);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.current_level = 0;
+    p.party_x = p.party_y = 1;
+    p.party_dir = 1;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.csbwin_random_seed_valid = 1;
+    p.csbwin_random_seed = 123;
+    c = &p.party_state.Champions[0];
+    c->CurrentHealth = c->MaximumHealth = 100;
+    c->CurrentStamina = c->MaximumStamina = 100;
+    c->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_TYPE_JUNK << 10;
+    p.projectiles.count = PROJECTILE_LIST_CAPACITY;
+    CHECK(csb_v1_runtime_throw_action_hand_from_side_pc34(&p, 0, 1, &slot) &&
+              slot == -1 && p.projectiles.count == PROJECTILE_LIST_CAPACITY &&
+              c->Slots[CSB_V1_SLOT_ACTION_HAND] == THING_NONE &&
+              c->CurrentStamina < 100 &&
+              csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 1) ==
+                  ((THING_TYPE_JUNK << 10) | (2 << 14)),
+          "CSB F0212 full pool drops F0328 object on launch square");
 }
 
 static void test_csb_f0328_c10_party_impact(void)
@@ -13856,6 +13926,7 @@ int main(void)
     test_csb_f0401_influence_experience();
     test_csb_c11_quiver_weapon_slot_modifiers();
     test_csb_f0300_hand_object_state();
+    test_csb_f0321_psychic_source_factor();
     test_csb_f0328_removes_action_hand_modifiers();
     test_csb_f0325_pending_stamina_damage();
     test_csb_f0328_throw_stamina_underflow();
@@ -13938,6 +14009,7 @@ int main(void)
     test_csb_f0349_candidate_hand_guard();
     test_csb_f0297_f0298_floor_hand_load();
     test_csb_f0216_champion_junk();
+    test_csb_f0328_projectile_overflow_drops_object();
     test_csb_f0328_c10_party_impact();
     test_csb_f0406_shoot_facing();
     test_csb_f0216_natural_projectile_source_adapter();
