@@ -4106,3 +4106,6 @@ DB2/DB3 chains by reporting an empty root. Floor decoration on these chains rema
 DM2 floor summaries now resolve DB2 text and DB3 actuator decorations using
 the source floor table and animation rules. Original-media comparison
 remains open.
+
+DM2 pit and class-6 floor summaries now share the source floor record walk,
+including the open-pit base and class-6 text frame condition.

@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM2 DOS`: Apply floor ornament rules to pits and class-6 floors on magic maps.
+
 - `DM2 DOS`: Resolve source floor text and actuator decorations on magic maps.
 
 - `DM2 DOS`: Preserve drawable floor objects after leading map records.

@@ -1273,8 +1273,9 @@ static int dm2_runtime_floor_actuator_summary(const DM2_V1_DungeonData *dungeon,
     return 1;
 }
 
-/* SKWINDOS/dm2byf.cpp:5770-5910 resolves floor text and skips DB0/DB1.
- * The first DB4+ record remains available for the map's object overlays. */
+/* SKWINDOS/dm2byf.cpp:5710-5910 shares the floor decoration walk with
+ * pits and class-6 floors. The first DB4+ record remains available for
+ * the map's object overlays. */
 static int dm2_runtime_magic_map_floor_root_summary(
     const DM2_V1_DungeonData *dungeon, const DM2_V1_AssetLoader *loader,
     const DM2_V1_SksaveMapOwner *owner, int map, int x, int y,
@@ -1283,17 +1284,22 @@ static int dm2_runtime_magic_map_floor_root_summary(
 {
     uint16_t ornament = 0;
     uint8_t seen[512] = {0};
+    unsigned tile_class = raw >> 5;
+    int open_pit = tile_class == 2u && (raw & 8u);
     int style;
-    if (!dungeon || !loader || !out || (raw >> 5) != 1 || root == 0xffffu) return 0;
+    if (!dungeon || !loader || !out || root == 0xffffu ||
+        !(tile_class == 1u || tile_class == 2u || (tile_class == 6u && (raw & 4u))))
+        return 0;
     style = owner ? dm2_saved_map_graphics_style(owner, map) :
         dm2_v1_dungeon_get_map_graphics_style(dungeon, map);
     if (style < 0 || style > 15) return 0;
     memset(out, 0, sizeof(*out));
     out->level = map; out->x = x; out->y = y; out->direction = -1;
-    out->tile_type = 1;
-    out->words[0] = 1; out->words[1] = raw; out->words[2] = root;
+    out->tile_type = (uint8_t)tile_class;
+    out->words[0] = open_pit ? 2 : 1; out->words[1] = raw; out->words[2] = root;
     out->words[3] = out->words[4] = out->words[5] = out->words[6] = 0xff;
-    if (dm2_v1_query_gdat_entry_data_index(loader, 8, style, 11, 0x6b, &ornament) && ornament) {
+    if (open_pit) out->words[3] = raw & 4u;
+    if (!open_pit && dm2_v1_query_gdat_entry_data_index(loader, 8, style, 11, 0x6b, &ornament) && ornament) {
         out->words[5] = ornament & 0xff;
         if (ornament & 0x8000) {
             DM2_V1_QueryOrnateAnimFrameReceipt animation;
@@ -1326,7 +1332,7 @@ static int dm2_runtime_magic_map_floor_root_summary(
                 case 2: animated = 1; break;
                 case 5: animated = word & 1u; break;
                 case 15: frame = 1; break;
-                case 17: frame = (raw & 8u) != 0; break;
+                case 17: frame = tile_class != 6u && (raw & 8u) != 0; break;
                 case 20: out->words[6] = 0; draw = 0; break;
                 default: draw = 0; break;
                 }
@@ -1794,9 +1800,10 @@ int dm2_v1_runtime_collect_magic_map_grid(
                     ++receipt.missing_selector_count;
                 }
             }
-            /* Floors containing only DB4+ records retain their object root.
-             * Saved games own their tile links independently of the mount. */
-            if (cell->tile_type == 1u) {
+            /* Floors, pits and class-6 floors share the source decoration
+             * walk. Saved games own their tile links independently of the mount. */
+            if (cell->tile_type == 1u || cell->tile_type == 2u ||
+                (cell->tile_type == 6u && (cell->tile_value & 4u))) {
                 uint16_t root = DM2_THING_END_MARKER;
                 DM2_V1_MagicMapTileSummaryReceipt summary;
                 int root_ok;
