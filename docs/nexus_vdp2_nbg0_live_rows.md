@@ -21,6 +21,12 @@ render-state files through the existing `FIRESTAFF_NEXUS_YMIR_MAPD_NBG0_*`
 variables and set `FIRESTAFF_NEXUS_YMIR_MAPD_NBG0_WRAP_ONLY=1`. The complete
 layer comparison still requires `FIRESTAFF_NEXUS_YMIR_MAPD_NBG0_LAYERS`.
 
+The scanline compositor's register fallback preserves the full 11.8 scroll
+value before applying the bitmap coordinate mask. Its regression uses the
+frame-7486 VRAM with the ninth horizontal pixel bit set in a probe register
+and compares fallback rows with explicit row state. The altered register is
+a boundary probe and does not represent the captured frame's scroll.
+
 ## Full-height authentic capture
 
 The current real-data regression uses an authentic Japanese retail cold boot

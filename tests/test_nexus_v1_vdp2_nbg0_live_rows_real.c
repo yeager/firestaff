@@ -81,6 +81,40 @@ int main(void)
     if (!nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(fb, &input, &receipt) || !receipt.valid || !receipt.capture_only || receipt.renderer_permitted || !receipt.nbg1_transparency_verified || receipt.uncovered_rows != 0 || receipt.nbg0_pixels != 21455 || receipt.vdp1_pixels != 50225) {
         fprintf(stderr, "FAIL: live-row replay receipt nbg0=%d vdp1=%d uncovered=%d\n", receipt.nbg0_pixels, receipt.vdp1_pixels, receipt.uncovered_rows); goto done;
     }
+    /* Probe the ninth horizontal pixel bit using the authentic VRAM and a
+     * register value displaced by 256 pixels. */
+    {
+        Nexus_V1_Vdp2YmirNbg0RowState probe_rows[] = {
+            {0U, 224U, 0x11f65U, 0x0bc6U, 0x00cdU, 0x00cdU},
+            {223U, 1U, 0x11f65U, 0x0bc6U, 0x00cdU, 0x00cdU}
+        };
+        uint8_t probe_registers[512U];
+        size_t bytes = 223U * 320U * sizeof(uint32_t);
+        uint32_t *expected = (uint32_t *)malloc(bytes);
+        if (!expected) goto done;
+        memcpy(probe_registers, regs.data, sizeof(probe_registers));
+        probe_registers[0x70] |= 1U;
+        input.vdp2_registers = probe_registers;
+        input.row_states = probe_rows; input.row_state_count = 1U;
+        if (!nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(fb, &input, &receipt)) {
+            free(expected);
+            goto done;
+        }
+        memcpy(expected, fb->rgba_buffer, bytes);
+        input.row_states = &probe_rows[1]; input.row_state_count = 1U;
+        if (!nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(fb, &input, &receipt) ||
+            receipt.uncovered_rows != 223 ||
+            memcmp(expected, fb->rgba_buffer, bytes) != 0) {
+            free(expected);
+            fprintf(stderr, "FAIL: register fallback truncated NBG0 scroll\n");
+            goto done;
+        }
+        free(expected);
+        input.vdp2_registers = regs.data;
+        input.row_states = rows; input.row_state_count = sizeof(rows)/sizeof(rows[0]);
+        if (!nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(fb, &input, &receipt))
+            goto done;
+    }
     if (!replay_path || !(out = fopen(replay_path, "wb"))) { fprintf(stderr, "FAIL: replay output path\n"); goto done; }
     for (p = 0; p < 320U*224U; ++p) {
         uint32_t c = fb->rgba_buffer[p]; uint8_t rgb[3] = {(uint8_t)(c>>16U), (uint8_t)(c>>8U), (uint8_t)c};

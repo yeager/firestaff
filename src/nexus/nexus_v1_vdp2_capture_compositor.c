@@ -459,7 +459,8 @@ int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
 {
     Nexus_V1_Vdp2YmirNbg0ScanlineCaptureReceipt receipt;
     const uint8_t *registers;
-    uint16_t base_h, base_v, inc_h, inc_v;
+    uint32_t base_h, base_v;
+    uint16_t inc_h, inc_v;
     unsigned int blend_ratio;
     size_t state_index;
     unsigned int y, x;
@@ -489,9 +490,9 @@ int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
         SCAN_REG(0xe0U) != 0x1536U || SCAN_REG(0xf8U) != 0x0404U ||
         SCAN_REG(0xecU) != 0x0043U || SCAN_REG(0x100U) != 0x1010U) return 0;
     blend_ratio = 31U - (SCAN_REG(0x108U) & 31U);
-    base_h = (uint16_t)(((SCAN_REG(0x70U) & 0x07ffU) << 8U) |
+    base_h = (uint32_t)(((SCAN_REG(0x70U) & 0x07ffU) << 8U) |
                         (SCAN_REG(0x72U) >> 8U));
-    base_v = (uint16_t)(((SCAN_REG(0x74U) & 0x07ffU) << 8U) |
+    base_v = (uint32_t)(((SCAN_REG(0x74U) & 0x07ffU) << 8U) |
                         (SCAN_REG(0x76U) >> 8U));
     inc_h = (uint16_t)(((SCAN_REG(0x78U) & 7U) << 8U) |
                        (SCAN_REG(0x7aU) >> 8U));
