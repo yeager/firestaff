@@ -13227,3 +13227,6 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Added the bounded regional coordinate-table reader and $D539 control
   loop. Authentic media tests cover all twelve entries. See
   [direction coordinates](docs/theron-direction-coordinates.md).
+- Bound palette publication to the main-display draw return. The JP
+  trace records the queue and later IRQ flush, with no individual VCE
+  writes in that trace.

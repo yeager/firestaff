@@ -108,11 +108,32 @@ TheronV1ScenePaletteOwnerRoute theron_v1_palette_schedule_base_zero(
     return r;
 }
 
+TheronV1SceneMainDisplayRoute theron_v1_palette_schedule_display_begin(
+    TheronV1PaletteSchedule *s, TheronV1SceneMainDisplay *display,
+    const TheronV1SceneMainDisplaySource *source, TheronV1SceneMainDisplayRam *ram,
+    uint8_t base)
+{
+    if (!s || s->phase != THERON_PAL_BASE_DONE) return THERON_MAIN_DISPLAY_INVALID;
+    TheronV1SceneMainDisplayRoute r=theron_v1_scene_main_display_begin(display,source,ram,base);
+    if (r==THERON_MAIN_DISPLAY_CALL_A097) s->phase=THERON_PAL_DRAW_EXTERNAL;
+    return r;
+}
+
+TheronV1SceneMainDisplayRoute theron_v1_palette_schedule_after_a097(
+    TheronV1PaletteSchedule *s, TheronV1SceneMainDisplay *display,
+    TheronV1SceneMainDisplayRam *ram)
+{
+    if (!s || s->phase != THERON_PAL_DRAW_EXTERNAL) return THERON_MAIN_DISPLAY_INVALID;
+    TheronV1SceneMainDisplayRoute r=theron_v1_scene_main_display_after_a097(display,ram);
+    if (r==THERON_MAIN_DISPLAY_MERGE) s->phase=THERON_PAL_MERGE_READY;
+    return r;
+}
+
 TheronV1ScenePalettePublicationRoute theron_v1_palette_schedule_publish_begin(
     TheronV1PaletteSchedule *s, TheronV1SceneMainDisplay *display,
     TheronV1SceneMainDisplayRam *ram, TheronV1SceneIrqPalette *queue)
 {
-    if (!s || s->phase != THERON_PAL_BASE_DONE)
+    if (!s || s->phase != THERON_PAL_MERGE_READY)
         return THERON_PALETTE_PUBLISH_INVALID;
     TheronV1ScenePalettePublicationRoute r=
         theron_v1_scene_palette_publish_begin(display,ram,queue);

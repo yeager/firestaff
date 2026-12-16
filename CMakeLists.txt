@@ -71015,6 +71015,25 @@ if(BUILD_TESTING AND THERON_SOURCES)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
+    add_test(NAME theron_v1_scene_palette_publication_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_palette_publication_trace.py")
+    set_tests_properties(theron_v1_scene_palette_publication_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_host_scan_irq tests/test_theron_v1_host_scan_irq.c)
+    target_link_libraries(test_theron_v1_host_scan_irq PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_host_scan_irq PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_host_scan_irq PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_host_scan_irq COMMAND test_theron_v1_host_scan_irq)
+    set_tests_properties(theron_v1_host_scan_irq PROPERTIES LABELS "theron;display;interrupts")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_v1_scene_direction_coordinates tests/test_theron_v1_scene_direction_coordinates.c)
     target_link_libraries(test_theron_v1_scene_direction_coordinates PRIVATE firestaff_theron)
     target_include_directories(test_theron_v1_scene_direction_coordinates PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")

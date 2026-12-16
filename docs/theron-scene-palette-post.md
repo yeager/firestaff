@@ -27,3 +27,24 @@ live bank contents from static media.
 
 Set FIRESTAFF_THERON_PALETTE_POST_TRACE to the private capture and run
 the Python test. An unset variable exits 77. A supplied invalid capture fails.
+
+## Draw return and deferred publication
+
+The schedule maps the main-display entry through the existing $4222 owner
+(US $4225) and leaves $A097 execution to the caller. Report the return only
+after the caller has executed all intervening work, including the scene draw.
+The $43C5 owner increments $05/$06 and enables IRQs. The caller can service
+an IRQ before the merge samples live RAM. Publication requires that merge
+boundary.
+
+The optional private JP run42 trace has SHA-256
+a6d6cd0c76e2619feae408ab4009400ff81f4a7e54e2119bccafacd93f39c47e.
+It records $C7DE in frame 4233, $422A/$43C5 in frame 4248, the
+$4398 queue stores and $4241 counter clear in frame 4248, and $435D
+entry with the 16-word base queue in frame 4249. No interrupt occurred
+between the observed queue stores in this run. The trace ends at IRQ
+flush entry and does not record individual VCE port writes. Other IRQ
+interleavings and other scene paths remain unproven.
+
+Set FIRESTAFF_THERON_PALETTE_PUBLICATION_TRACE to the private capture and
+run the publication trace Python test. An unset variable exits 77.

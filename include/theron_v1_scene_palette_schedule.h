@@ -12,7 +12,8 @@ typedef enum {
     THERON_PAL_BACKGROUND_FIRST, THERON_PAL_BACKGROUND_SECOND,
     THERON_PAL_SPRITE_DONE, THERON_PAL_BACKGROUND_DONE,
     THERON_PAL_BASE_DONE, THERON_PAL_BASE_EXTERNAL,
-    THERON_PAL_PUBLISH_CLEAR, THERON_PAL_COMPLETE
+    THERON_PAL_PUBLISH_CLEAR, THERON_PAL_COMPLETE,
+    THERON_PAL_DRAW_EXTERNAL, THERON_PAL_MERGE_READY
 } TheronV1PaletteSchedulePhase;
 
 typedef struct {
@@ -61,6 +62,19 @@ TheronV1ScenePaletteOwnerRoute theron_v1_palette_schedule_base_zero(
     uint8_t base, uint8_t zp29, const TheronV1ScenePaletteBank *bank74,
     const TheronV1ScenePaletteBank *bank76, uint8_t *mpr3, uint8_t *selector,
     uint8_t scratch[32], TheronV1SceneMainDisplayRam *ram);
+
+/* At the main-display entry ($4222 JP / $4225 US), map MPR5 and
+ * hand $A097 to the caller. The caller executes the scene and all other
+ * $A097 work, including any IRQs, before reporting its return. */
+TheronV1SceneMainDisplayRoute theron_v1_palette_schedule_display_begin(
+    TheronV1PaletteSchedule *state, TheronV1SceneMainDisplay *display,
+    const TheronV1SceneMainDisplaySource *source,
+    TheronV1SceneMainDisplayRam *ram, uint8_t bank_base);
+/* At $43C5/$43C8 after $A097 returns, increment $05/$06 and enable IRQs.
+ * The caller may service an IRQ before requesting the merge. */
+TheronV1SceneMainDisplayRoute theron_v1_palette_schedule_after_a097(
+    TheronV1PaletteSchedule *state, TheronV1SceneMainDisplay *display,
+    TheronV1SceneMainDisplayRam *ram);
 
 /* Only after $A097 returns and the main-display owner reaches $43C5's
  * merge. Drawing and IRQ delivery remain caller-owned. */

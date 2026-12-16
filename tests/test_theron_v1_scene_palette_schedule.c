@@ -19,6 +19,8 @@ static int run(const char *path,const char *md5,bool jp)
     TheronV1SceneSpritePaletteSource sprite;
     TheronV1ScenePaletteOwnerSource background;
     TheronV1SceneVblankWaitSource timer;
+    TheronV1SceneMainDisplaySource main_source;
+    assert(theron_v1_scene_main_display_read(raw,(size_t)size,md5,&main_source));
     assert(theron_v1_scene_sprite_palette_read(raw,(size_t)size,md5,&sprite));
     assert(theron_v1_scene_palette_owner_read(raw,(size_t)size,md5,&background));
     assert(theron_v1_scene_vblank_wait_source_read(raw,(size_t)size,md5,&timer));
@@ -88,8 +90,17 @@ static int run(const char *path,const char *md5,bool jp)
     assert(!memcmp(scratch,bank_bytes+0xbf7,32));
     assert(theron_v1_palette_schedule_publish_begin(&schedule,&display,&ram,&queue)
         ==THERON_PALETTE_PUBLISH_INVALID);
-    /* The caller executes the scene and reaches the live main-display merge. */
-    display.route=THERON_MAIN_DISPLAY_MERGE;
+    assert(theron_v1_palette_schedule_display_begin(&schedule,&display,&main_source,&ram,0x68)
+        ==THERON_MAIN_DISPLAY_CALL_A097);
+    assert(schedule.phase==THERON_PAL_DRAW_EXTERNAL && ram.mpr5==0x70);
+    assert(theron_v1_palette_schedule_publish_begin(&schedule,&display,&ram,&queue)
+        ==THERON_PALETTE_PUBLISH_INVALID);
+    /* The caller executes $A097 including the scene. */
+    assert(theron_v1_palette_schedule_after_a097(&schedule,&display,&ram)
+        ==THERON_MAIN_DISPLAY_MERGE);
+    assert(schedule.phase==THERON_PAL_MERGE_READY && ram.irq_enabled);
+    assert(ram.zp05==1 && ram.zp06==1);
+    /* An IRQ can update pending RAM after CLI and before the merge. */
     ram.pending_27a0=4;
     assert(theron_v1_palette_schedule_publish_begin(&schedule,&display,&ram,&queue)
         ==THERON_PALETTE_PUBLISH_CLEAR_COUNTER);
@@ -107,7 +118,11 @@ static int run(const char *path,const char *md5,bool jp)
     assert(theron_v1_palette_schedule_base_zero(&schedule,&background,0x68,5,
         &bank74,&bank,&mpr3,&selector,scratch,&ram)==THERON_PALETTE_OWNER_DONE);
     assert(!ram.palette_2dfe);
-    display.route=THERON_MAIN_DISPLAY_MERGE;
+    display.route=THERON_MAIN_DISPLAY_DONE;
+    assert(theron_v1_palette_schedule_display_begin(&schedule,&display,&main_source,&ram,0x68)
+        ==THERON_MAIN_DISPLAY_CALL_A097);
+    assert(theron_v1_palette_schedule_after_a097(&schedule,&display,&ram)
+        ==THERON_MAIN_DISPLAY_MERGE);
     assert(theron_v1_palette_schedule_publish_begin(&schedule,&display,&ram,&queue)
         ==THERON_PALETTE_PUBLISH_DONE);
     assert(schedule.phase==THERON_PAL_COMPLETE && !queue.count);
