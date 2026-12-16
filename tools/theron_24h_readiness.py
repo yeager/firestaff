@@ -14,6 +14,8 @@ CTest without claiming that Theron is finished:
 - Theron V2 rows are treated as compatibility-boundary and presentation-slice
   checks only; they do not turn the README Custom/V2 status into a finished
   runtime claim.
+- Scene checks report skipped evidence. Use --require-scene-evidence to
+  require execution of every scene check with the private inputs staged.
 
 The script writes a manifest/report so the roll-up can be cited while keeping
 the remaining blockers explicit: semantic Track 02 dungeon-table decoding, full
@@ -39,6 +41,19 @@ PASS = "theron_24h_readiness"
 VERIFY_DIR = ROOT / "parity-evidence" / "verification" / PASS
 MANIFEST = VERIFY_DIR / "manifest.json"
 REPORT = ROOT / "parity-evidence" / f"{PASS}.md"
+
+SCENE_EVIDENCE_TESTS = (
+    "theron_v1_scene_initial_slots_jp",
+    "theron_v1_scene_initial_slots_trace",
+    "theron_v1_scene_cold_composition_jp",
+    "theron_v1_scene_direction_coordinates",
+    "theron_v1_scene_direction_dispatch",
+    "theron_v1_scene_palette_publication",
+    "theron_v1_scene_palette_publication_trace",
+    "theron_v1_host_scan_frame",
+    "theron_v1_host_scan_irq",
+    "theron_v1_host_motion_pad",
+)
 
 CTEST_REQUIRED_TESTS = (
     "tier1_strict_boot_probe",
@@ -72,7 +87,7 @@ CTEST_REQUIRED_TESTS = (
     "theron_v22_inplace_draw_pc34",
     "theron_v22_modern_assets_pc34",
     "theron_v2_smooth_movement_pc34",
-)
+) + SCENE_EVIDENCE_TESTS
 
 V1_TESTS = frozenset(
     name for name in CTEST_REQUIRED_TESTS
@@ -191,6 +206,7 @@ def _ctest_inventory(build_dir: Path, regex: str) -> dict[str, Any]:
         "groups": {
             "v1": sorted(V1_TESTS),
             "v2_boundary": sorted(V2_TESTS),
+            "scene_evidence": list(SCENE_EVIDENCE_TESTS),
         },
         "label_summary": {},
     }
@@ -239,7 +255,13 @@ def _ctest_inventory(build_dir: Path, regex: str) -> dict[str, Any]:
     return inventory
 
 
-def ctest_check(build_dir: Path, *, list_only: bool) -> dict[str, Any]:
+def unexecuted_tests(output: str) -> list[str]:
+    """Read CTest's final list of skipped or disabled tests."""
+    return re.findall(r"^\s*\d+ - (\S+) \((?:Skipped|Disabled)\)\s*$", output, re.MULTILINE)
+
+
+def ctest_check(build_dir: Path, *, list_only: bool,
+                require_scene_evidence: bool = False) -> dict[str, Any]:
     if not build_dir.exists():
         return {
             "ok": False,
@@ -269,17 +291,24 @@ def ctest_check(build_dir: Path, *, list_only: bool) -> dict[str, Any]:
             "-R",
             regex,
             "--output-on-failure",
+            "--no-tests=error",
         ],
         timeout=360,
         env=env,
     )
     no_tests = "No tests were found" in proc["stdout"] or "Total Tests: 0" in proc["stdout"]
+    unexecuted = unexecuted_tests(proc["stdout"])
+    scene_unexecuted = sorted(set(unexecuted).intersection(SCENE_EVIDENCE_TESTS))
     result = {
-        "ok": proc["ok"] and not no_tests,
+        "ok": proc["ok"] and not no_tests and not (require_scene_evidence and scene_unexecuted),
         "regex": regex,
         "inventory": inventory,
         "command": proc,
+        "unexecuted": unexecuted,
+        "scene_evidence_unexecuted": scene_unexecuted,
     }
+    if require_scene_evidence and scene_unexecuted:
+        result["reason"] = "Required scene evidence was skipped or disabled"
     if no_tests:
         result["reason"] = "ctest selected zero tests"
     return result
@@ -336,6 +365,10 @@ def write_outputs(result: dict[str, Any]) -> None:
                     f"{len(inventory.get('matched', []))} required tests "
                     f"({v1_count} V1/boot, {v2_count} V2-boundary); regex `{check['regex']}`"
                 )
+                if check.get("scene_evidence_unexecuted"):
+                    note += ". Scene evidence not executed: " + ", ".join(
+                        f"`{n}`" for n in check["scene_evidence_unexecuted"]
+                    )
                 if check.get("skipped"):
                     note = f"{check.get('reason')}; " + note
         lines.append(f"| `{name}` | `{status}` | {note} |")
@@ -382,13 +415,23 @@ def main() -> int:
         action="store_true",
         help="Inventory required CTest rows but do not run them",
     )
+    parser.add_argument(
+        "--require-scene-evidence",
+        action="store_true",
+        help="Fail if any scene evidence test is skipped or disabled",
+    )
     args = parser.parse_args()
+    if args.require_scene_evidence and (args.list_only or args.skip_ctest):
+        parser.error("--require-scene-evidence requires test execution")
 
     checks: dict[str, Any] = {"coverage": coverage_check(args.data_dir)}
     if args.skip_ctest:
         checks["ctest"] = {"ok": True, "skipped": True, "reason": "--skip-ctest"}
     else:
-        checks["ctest"] = ctest_check(args.build_dir, list_only=args.list_only)
+        checks["ctest"] = ctest_check(
+            args.build_dir, list_only=args.list_only,
+            require_scene_evidence=args.require_scene_evidence,
+        )
 
     ok = all(check.get("ok") for check in checks.values())
     result: dict[str, Any] = {

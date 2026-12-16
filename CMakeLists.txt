@@ -71029,6 +71029,9 @@ if(BUILD_TESTING AND THERON_SOURCES)
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_initial_slots_trace.py")
     set_tests_properties(theron_v1_scene_initial_slots_trace PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_24h_readiness_tool COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_24h_readiness.py")
+    set_tests_properties(theron_24h_readiness_tool PROPERTIES LABELS "theron;tooling")
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
