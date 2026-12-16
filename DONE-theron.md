@@ -12982,3 +12982,12 @@ models both masked and unmasked VDC passes.
 
 The [bitmap selection](parity-evidence/theron_v1_bitmap_selection_source_20261216.md)
 models the upload latch and readback masks.
+
+The [bitmap buffer mutation](docs/source-lock/theron-disassembly/theron-bitmap-buffer-mutation-20261216.md)
+models the bounded readback merge.
+
+The [bitmap readback](parity-evidence/theron_v1_bitmap_readback_source_20261216.md)
+adapter matches the five captured cold JP transfers.
+
+The bounded bitmap upload transaction now composes selection, readback,
+masking, buffer mutation and VDC upload using a caller-owned live bus.
