@@ -75,6 +75,11 @@ add_custom_target(firestaff_gettext_catalogs ALL
 include(CTest)
 
 if(BUILD_TESTING)
+    add_test(NAME nexus_ymir_scene_projection_parser
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_ymir_scene_projection.py)
+    set_tests_properties(nexus_ymir_scene_projection_parser PROPERTIES
+        LABELS "nexus;ymir;tooling;regression")
     add_test(
         NAME symbol_backlog_verification
         COMMAND ${Python3_EXECUTABLE}

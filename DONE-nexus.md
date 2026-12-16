@@ -1,5 +1,16 @@
 # Firestaff DONE — Nexus
 
+## 2026-12-17 — Same-frame scene projection analysis
+
+- The Ymir analysis tool joins vertex reads to hash-verified retail mesh
+  signatures and compares projected coordinates with SH-2 table stores.
+- The authentic frame-1605 capture has 496 vertex reads and no dropped rows.
+  The native projection agrees with the reference implementation on the
+  evaluated candidates. Reused slots and tables leave temporal ownership
+  and draw order unresolved.
+- The scene planner can also project a specified owned candidate using a
+  caller-supplied matrix. Projection still grants no raster permission.
+
 ## 2026-12-16 — Source-owned scene candidate enumeration
 
 - The scene planner exposes the complete ordered list of valid Structure1F
