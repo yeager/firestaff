@@ -4109,3 +4109,6 @@ remains open.
 
 DM2 pit and class-6 floor summaries now share the source floor record walk,
 including the open-pit base and class-6 text frame condition.
+
+2026-12-16 DM2 PC JewelCase now routes magic-map clicks through the same
+handler as its admitted renderer. Original-media input verification remains open.

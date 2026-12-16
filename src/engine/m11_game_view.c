@@ -49882,7 +49882,8 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
                 return M11_GAME_INPUT_IGNORED;
             case 150:
                 if ((profile->platform == DM2_PLATFORM_PC_EN ||
-                     profile->platform == DM2_PLATFORM_PC_FR) &&
+                     profile->platform == DM2_PLATFORM_PC_FR ||
+                     profile->platform == DM2_PLATFORM_PC_JEWEL) &&
                     dm2_v1_runtime_click_magic_map(x, y))
                     return M11_GAME_INPUT_REDRAW;
                 return M11_GAME_INPUT_IGNORED;
