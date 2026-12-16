@@ -4,13 +4,13 @@
 
 bool theron_v1_scene_case1_to_vdc(Theron_V1_VdcDevice *device,
     uint8_t flags, uint16_t bounds, uint8_t stage, uint8_t stage_capacity,
-                                uint8_t selected_champion,
+                                uint8_t comparison_byte,
     const uint8_t (*surfaces)[8], size_t surface_count)
 {
     TheronV1SceneCase1Plan plan;
     TheronV1RectSurface surface;
     if (!device || !surfaces ||
-        !theron_v1_scene_case1_plan(flags, bounds, stage, stage_capacity, selected_champion, &plan) ||
+        !theron_v1_scene_case1_plan(flags, bounds, stage, stage_capacity, comparison_byte, &plan) ||
         plan.surface_index >= surface_count ||
         !theron_v1_rect_surface_decode(surfaces[plan.surface_index], &surface))
         return false;

@@ -12,6 +12,7 @@
 static Theron_V1_VdcDevice native_vdc;
 static uint16_t native_frame[320 * 200];
 static uint32_t native_rgba[320 * 200];
+static uint8_t native_indexed[320 * 200];
 
 static int read_capture(const char *prefix, const char *suffix,
                         unsigned char *data, size_t size) {
@@ -82,6 +83,10 @@ int main(int argc, char **argv) {
             vp->vdc_byr, 320, 200, native_rgba, 320, 320 * 200))
         goto done;
 
+    TheronV1HostPalette host_palette;
+    if (!theron_v1_vce_compact_frame(&native_vce, native_frame, 320 * 200,
+                                     native_indexed, &host_palette))
+        goto done;
     size_t mismatches = 0;
     for (size_t y = 0; y < 200; ++y) {
         for (size_t x = 0; x < 320; ++x) {
@@ -93,6 +98,7 @@ int main(int argc, char **argv) {
             unsigned source = vp->host_palette_source_indices[vp->fb.data[p]];
             unsigned actual = vp->palette.entries[source].rgba & 0x00ffffffu;
             if (actual != expected || (native_rgba[p] & 0xffffffu) != expected ||
+                host_palette.rgba[native_indexed[p]] != native_rgba[p] ||
                 native_frame[p] != vp->vdc_source_frame[p])
                 ++mismatches;
         }

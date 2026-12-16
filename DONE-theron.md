@@ -1,3 +1,10 @@
+## 2026-12-16 — render case 0 and compact native VCE indices
+
+The case 0 rectangle reaches native VDC writes. The native VCE frame adapter
+now produces an exact 8-bit host palette mapping, verified against both JP
+captures. The source bounds trace distinguishes its text handle from the
+later map handle. Live scene ownership remains open.
+
 ## 2026-12-16 — decode scene surfaces, bounds and case 2
 
 The native reader checks the JP and US surface-table helper and reads its
@@ -10,8 +17,8 @@ See [surfaces](docs/THERON_V1_SCENE_SURFACES_SOURCE.md),
 
 ## 2026-12-16 — connect native scene and palette transports
 
-The first case 1 scene commands now reach native VDC writes. The selected
-champion byte is independent of the host surface capacity. The native VCE
+The first case 1 scene commands now reach native VDC writes. The comparison
+byte is independent of the host surface capacity. The native VCE
 palette ports accept the verified stage-2 upload, and the combined VDC/VCE
 frame adapter matches the two authenticated JP frame surfaces. The bounded
 CDDA work-byte transition is also modeled. The initial selection byte and split CDDA IRQ transitions now have bounded

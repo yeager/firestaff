@@ -1,4 +1,5 @@
 #include "theron_v1_stage2_palette_vce.h"
+#include "theron_v1_vdc_vce_frame.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,6 +44,33 @@ static void check_ports(void) {
     }
 }
 
+static void check_compaction(void) {
+    TheronV1VcePalettePorts ports;
+    TheronV1HostPalette palette, before;
+    uint16_t source[258];
+    uint8_t indexed[258], old[258];
+    theron_v1_vce_palette_init(&ports);
+    for (unsigned i = 0; i < 512; ++i) ports.colors[i] = (uint16_t)i;
+    for (unsigned i = 0; i < 258; ++i) source[i] = (uint16_t)(511u - i);
+    memset(indexed, 0x5a, sizeof(indexed));
+    memset(&palette, 0xa5, sizeof(palette));
+    memcpy(old, indexed, sizeof(old)); before = palette;
+    assert(!theron_v1_vce_compact_frame(&ports, source, 257, indexed, &palette));
+    assert(!memcmp(old, indexed, sizeof(old)) && !memcmp(&before, &palette, sizeof(before)));
+    source[0] = 512;
+    assert(!theron_v1_vce_compact_frame(&ports, source, 1, indexed, &palette));
+    assert(!memcmp(old, indexed, sizeof(old)) && !memcmp(&before, &palette, sizeof(before)));
+    source[0] = 511;
+    source[256] = 511;
+    source[257] = 510;
+    assert(theron_v1_vce_compact_frame(&ports, source, 258, indexed, &palette));
+    assert(palette.count == 256 && indexed[256] == 0 && indexed[257] == 1);
+    for (unsigned i = 0; i < 256; ++i) {
+        assert(indexed[i] == i && palette.source_indices[i] == 511u - i);
+        assert(palette.rgba[i] == tqr_bgr333_to_rgba(511u - i));
+    }
+}
+
 static void check_media(const char *path, const char *md5) {
     FILE *file = fopen(path, "rb");
     long length;
@@ -78,7 +106,7 @@ static void check_media(const char *path, const char *md5) {
 
 int main(int argc, char **argv) {
     if (argc == 3) check_media(argv[1], argv[2]);
-    else if (argc == 1) check_ports();
+    else if (argc == 1) { check_ports(); check_compaction(); }
     else return 2;
     return 0;
 }

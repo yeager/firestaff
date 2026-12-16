@@ -16,7 +16,7 @@ typedef struct {
  * the output untouched. Other cases require their own source handlers. */
 bool theron_v1_scene_case1_plan(uint8_t flags, uint16_t bounds,
                                 uint8_t stage, uint8_t stage_capacity,
-                                uint8_t selected_champion,
+                                uint8_t comparison_byte,
                                 TheronV1SceneCase1Plan *plan);
 
 #endif

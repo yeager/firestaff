@@ -22,3 +22,27 @@ bool theron_v1_vdc_vce_render_frame(const Theron_V1_VdcDevice *vdc,
     }
     return true;
 }
+
+bool theron_v1_vce_compact_frame(const TheronV1VcePalettePorts *vce,
+    const uint16_t *source, size_t count, uint8_t *indexed,
+    TheronV1HostPalette *palette) {
+    uint16_t lookup[THERON_V1_VCE_COLORS];
+    TheronV1HostPalette result = {0};
+    if (!vce || !source || !count || !indexed || !palette) return false;
+    for (size_t i = 0; i < THERON_V1_VCE_COLORS; ++i) lookup[i] = 0xffffu;
+    /* Discover all source entries before changing either output. */
+    for (size_t i = 0; i < count; ++i) {
+        uint16_t index = source[i];
+        if (index >= THERON_V1_VCE_COLORS) return false;
+        if (lookup[index] == 0xffffu) {
+            if (result.count == THERON_V1_HOST_PALETTE_COLORS) return false;
+            lookup[index] = (uint16_t)result.count;
+            result.source_indices[result.count] = index;
+            result.rgba[result.count] = tqr_bgr333_to_rgba(vce->colors[index]);
+            ++result.count;
+        }
+    }
+    for (size_t i = 0; i < count; ++i) indexed[i] = (uint8_t)lookup[source[i]];
+    *palette = result;
+    return true;
+}

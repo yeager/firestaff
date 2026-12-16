@@ -17,3 +17,8 @@ The native frame adapter combines a stable VDC snapshot with the VCE
 palette and converts indexed pixels to 0xAARRGGBB. The private frame
 regression uploads the captured palette through the ports and compares
 the resulting pixels with both authenticated JP frame surfaces.
+
+The host palette adapter compacts a contiguous 9-bit VCE index frame into
+8-bit indices with an exact source-entry mapping. It rejects frames with
+more than 256 distinct entries before writing output. The private frame
+regression checks the compacted colors against the native RGBA render.

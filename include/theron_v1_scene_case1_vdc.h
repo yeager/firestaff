@@ -10,7 +10,7 @@
  * unchanged. The caller owns stage selection and VDC timing. */
 bool theron_v1_scene_case1_to_vdc(Theron_V1_VdcDevice *device,
     uint8_t flags, uint16_t bounds, uint8_t stage, uint8_t stage_capacity,
-                                uint8_t selected_champion,
+                                uint8_t comparison_byte,
     const uint8_t (*surfaces)[8], size_t surface_count);
 
 #endif

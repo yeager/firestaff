@@ -3,14 +3,14 @@
 The bounded planner covers the original $DA22 call to bank $68 $4E2C
 with A=$01. The source at bank $6A $DA01 reads the stage flag at $296F,X.
 If bit 4 is set and $2977,X OR $297B,X is nonzero, $DA22 calls case 1.
-The caller supplies the stage index as X, the selected champion byte at
+The caller supplies the stage index as X, the comparison byte at
 $2E1C, and a host-side surface capacity of one through eight. The capacity
-only bounds access. It does not determine the selected champion.
+only bounds access. It does not determine the comparison byte.
 
 $4E2C sets $07 to X+3 and emits a rectangle with bytes
 `01 00 00 46 1d`, followed by outlines `02 14 09 1a` and
 `16 28 09 1a`. The first outline uses color 2. The second uses color 8
-when X+1 equals the selected champion byte at $2E1C and color 2 otherwise. The rectangle and outline
+when X+1 equals the comparison byte at $2E1C and color 2 otherwise. The rectangle and outline
 helpers implement these commands separately.
 
 ## Evidence and limits

@@ -57866,7 +57866,7 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
-foreach(theron_projection IN ITEMS rect_draw rect_vdc outline_draw outline_vdc vrr_mask_source vrr_mask_vdc cdda_schedule_source cdda_runtime cdda_work_source cdda_irq_source scene_case1 scene_case1_vdc scene_case2 scene_selection scene_bounds)
+foreach(theron_projection IN ITEMS rect_draw rect_vdc outline_draw outline_vdc vrr_mask_source vrr_mask_vdc cdda_schedule_source cdda_runtime cdda_work_source cdda_irq_source scene_case0 scene_case1 scene_case1_vdc scene_case2 scene_selection scene_bounds)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_${theron_projection}.c")
         add_executable(test_theron_v1_${theron_projection}
             tests/test_theron_v1_${theron_projection}.c)
@@ -57886,6 +57886,10 @@ endforeach()
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_outline_draw_source.py")
+    add_test(NAME theron_v1_scene_case0_source
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_case0_source.py")
+    set_tests_properties(theron_v1_scene_case0_source PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;disassembly;real_data")
     add_test(NAME theron_v1_scene_case2_source
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_case2_source.py")
     set_tests_properties(theron_v1_scene_case2_source PROPERTIES

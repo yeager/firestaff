@@ -24,6 +24,8 @@ private trace with SHA-256
 At frame 4232 the source bytes AAKP, AFNM and AADC produced $00AF,
 $05DC and $0032. The first value was subsequently observed at $2977
 during case 1 dispatch. The buffer was filled by the $6D:$DAD5 string
-copy path. Its relationship to the live map is unproven. The helper does
+copy path. A subsequent trace identifies a type-2 text handle for this
+resource and a distinct type-3 map handle at the later dispatch. The bounds
+persisted across those events. Their relationship to the live map is unproven. The helper does
 not infer a scene from these values or establish that a copied resource
 is the correct source for every scene. Keep original media and traces private.

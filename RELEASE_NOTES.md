@@ -58,6 +58,8 @@
 
 ## Developer changes
 
+- `Theron`: Add bounded case 0 drawing and exact native VCE-to-host palette compaction.
+
 - `Theron`: Read source scene surfaces from JP and US media and model bounded scene bounds and case 2 dispatch. Live scene ownership remains open.
 
 - `Theron`: Add bounded source scene, CDDA work-byte and HuC6260 palette transports. The native VDC/VCE frame adapter matches two authenticated JP captures. Live scene ownership remains incomplete.
