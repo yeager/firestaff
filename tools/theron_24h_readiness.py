@@ -48,6 +48,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_cold_composition_jp",
     "theron_v1_scene_direction_coordinates",
     "theron_v1_scene_direction_dispatch",
+    "theron_v1_scene_direction_check",
     "theron_v1_scene_palette_publication",
     "theron_v1_scene_palette_publication_trace",
     "theron_v1_host_scan_frame",

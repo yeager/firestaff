@@ -10,3 +10,9 @@ The media test covers JP and US BIN and ISO, including a multi-record
 skip and regional sprite-X differences. It supplies the live bank window,
 X and initial shadows. The bounded projection does not establish that the
 scene selected this bank or that collision and party movement succeeded.
+
+The direct $D4EC/$D4FA check composes the pointer setup, coordinate
+dispatch and existing search or turn continuation for modes 1 through 12.
+The authenticated table test drives the search to its return and checks
+the turn continuation in both regions. The $D588 special case remains
+unsupported. The caller supplies live MPR3 and sprite state.

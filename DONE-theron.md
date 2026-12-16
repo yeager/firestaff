@@ -13236,3 +13236,5 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Added the bounded regional direction dispatch and sprite-shadow writes.
   Collision and live bank selection remain caller-owned. See
   [direction dispatch](docs/theron-direction-dispatch.md).
+- Composed the direct direction check with the search and turn returns.
+  Special $D588 handling and live collision acceptance remain open.
