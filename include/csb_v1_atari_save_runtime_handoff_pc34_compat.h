@@ -26,6 +26,7 @@ typedef enum {
 typedef struct {
     CSB_V1_DungeonData *dungeon;
     CSB_V1_PartyState party;
+    struct DM1_EventQueue_V1 timeline;
     CSB_V1_AtariSaveInfo info;
 } CSB_V1_AtariSaveHandoffCandidate;
 

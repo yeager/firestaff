@@ -1108,8 +1108,8 @@ static int run_real_mini_offparty_c37_probe(const char *save_path)
         }
     }
     for (i = 0; i < runtime.timeline_queue.eventCount; ++i) {
-        const struct DM1_Event_V1 *event =
-            &runtime.timeline_queue.events[i];
+        const struct DM1_Event_V1 *event = &runtime.timeline_queue.events[
+            runtime.timeline_queue.timeline[i]];
         const int map = (int)DM1_MAP_TIME_MAP(event->map_time);
         const int event_type = (int)event->type;
         if (map != runtime.current_level &&
@@ -1121,7 +1121,7 @@ static int run_real_mini_offparty_c37_probe(const char *save_path)
     if (runtime.dungeon_handle->level_count != 11 ||
         runtime.current_level != 4 || runtime.party_x != 22 ||
         runtime.party_y != 18 || !runtime.csbwin_random_seed_valid ||
-        offparty_groups != 145 || offparty_group_events != 0) {
+        offparty_groups != 145 || offparty_group_events != 13) {
         fprintf(stderr,
                 "FAIL: authenticated Atari MINI.DAT state mismatch (maps=%d party-map=%d party=%d,%d groups=%d queued-offparty=%d)\n",
                 runtime.dungeon_handle->level_count, runtime.current_level,
@@ -1140,10 +1140,14 @@ static int run_real_mini_offparty_c37_probe(const char *save_path)
            (unsigned int)runtime.csbwin_random_seed, offparty_groups,
            offparty_group_events);
 
-    /* A real save retains its original dungeon, party, creatures, RNG state,
-     * and current game time. Inject only the single off-party C37 trigger so
-     * the production F0209/F0202/F0267 path can be observed independently of
-     * a new-game C127 mirror-catalog requirement. */
+    /* F0435 restored the 13 original off-party group events above. Isolate
+     * the following controlled F0209/F0202/F0267 probe from those events. */
+    if (!dm1v1_event_queue_init(&runtime.timeline_queue, runtime.game_time) ||
+        !dm1v1_event_queue_set_ordering_policy(
+            &runtime.timeline_queue, DM1_EVENT_ORDER_PC34_MEDIA707)) {
+        csb_v1_runtime_cleanup(&runtime);
+        return 1;
+    }
     for (level = 0; level < runtime.dungeon_handle->level_count; ++level) {
         int x;
         if (level == runtime.current_level) continue;

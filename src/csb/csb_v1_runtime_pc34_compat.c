@@ -458,7 +458,9 @@ int csb_v1_runtime_write_original_atari_save_to_path(
     patch.party_map_index = (int16_t)profile->current_level;
     if (csb_v1_atari_save_patch_gameblock2_and_party_pc34_compat(
             source, size, &patch, &profile->party_state, output, size, NULL) !=
-        CSB_V1_ATARI_SAVE_OK) {
+        CSB_V1_ATARI_SAVE_OK ||
+        csb_v1_atari_save_patch_timeline_pc34_compat(
+            output, size, &profile->timeline_queue) != CSB_V1_ATARI_SAVE_OK) {
         free(output);
         free(source);
         return -1;
@@ -12896,12 +12898,13 @@ static int csb_v1_runtime_apply_projectile_champion_action(
     return 1;
 }
 
-static void csb_v1_runtime_schedule_projectile_group_reaction(
+static void csb_v1_runtime_schedule_impact_group_reaction(
     CSB_V1_RuntimeProfile *profile,
     uint16_t group_thing,
     int level,
     int map_x,
-    int map_y)
+    int map_y,
+    int event_type)
 {
     CSB_V1_DungeonData *dungeon;
     CSB_V1_RuntimeActiveGroupState *active_group;
@@ -12935,7 +12938,7 @@ static void csb_v1_runtime_schedule_projectile_group_reaction(
     reaction.map_time = DM1_MAP_TIME_MAKE(
         level, profile->game_time + (uint32_t)delay);
     reaction.priority = (uint8_t)(255 - movement_ticks);
-    reaction.type = DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE;
+    reaction.type = (uint8_t)event_type;
     reaction.b_mapX = (uint8_t)map_x;
     reaction.b_mapY = (uint8_t)map_y;
     (void)dm1v1_event_add(&profile->timeline_queue, &reaction);
@@ -13153,9 +13156,10 @@ static int csb_v1_runtime_f0218_group_cell_impacts(
                 action_applied = 1;
                 /* F0217 creates C30 immediately after F0190, before its
                  * sound, explosion, C14 unlink, and event deletion tail. */
-                csb_v1_runtime_schedule_projectile_group_reaction(
+                csb_v1_runtime_schedule_impact_group_reaction(
                     profile, group_thing, record->mapIndex,
-                    record->mapX, record->mapY);
+                    record->mapX, record->mapY,
+                    DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE);
             }
         }
         if (impact.emittedExplosion) {
@@ -22501,9 +22505,10 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
                     dungeon, (uint16_t)thing, &type, NULL, &size);
                 if (!record || size < 2) break;
                 if (type == 4) {
-                    csb_v1_runtime_schedule_projectile_group_reaction(
+                    csb_v1_runtime_schedule_impact_group_reaction(
                         profile, (uint16_t)thing, action->targetMapIndex,
-                        action->targetMapX, action->targetMapY);
+                        action->targetMapX, action->targetMapY,
+                        DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE);
                     break;
                 }
                 thing = csb_v1_runtime_read_u16(record);
@@ -22748,6 +22753,62 @@ static void csb_v1_runtime_schedule_door_animation_followup(
     (void)dm1v1_event_add(&profile->timeline_queue, &event);
 }
 
+/* F0241 checks the door's orientation and creature height before applying
+ * F0191(5), then asks F0209 for C29 and reopens the door. */
+static int csb_v1_runtime_door_hits_group(
+    CSB_V1_RuntimeProfile *profile, int level, int x, int y, int door_state)
+{
+    CSB_V1_DungeonData *dungeon;
+    const uint8_t *door;
+    const struct CreatureBehaviorProfile_Compat *creature;
+    struct CombatAction_Compat action;
+    struct RngState_Compat rng;
+    CSB_V1_F0175GroupThingReceiptPc34 group;
+    int first, type, size, vertical, height;
+
+    if (!profile || !(dungeon = profile->dungeon_handle) ||
+        (profile->current_level == level && profile->party_x == x &&
+         profile->party_y == y && profile->party_state_valid &&
+         profile->party_state.ChampionCount > 0) ||
+        !csb_v1_runtime_f0175_group_thing_receipt_pc34(
+            dungeon, level, x, y, &group)) return 0;
+    first = csb_v1_dungeon_get_first_thing(dungeon, level, x, y);
+    if (first < 0) return 0;
+    door = csb_v1_dungeon_get_thing_record(
+        dungeon, (uint16_t)first, &type, NULL, &size);
+    if (!door || type != 0 || size < 4) return 0;
+    creature = CREATURE_GetProfile_Compat(group.creature_attributes.creature_type);
+    if (!creature || (creature->attributes & CREATURE_ATTR_MASK_NON_MATERIAL))
+        return 0;
+    vertical = (csb_v1_runtime_read_u16(door + 2) & 0x0020u) != 0;
+    height = (creature->attributes >> 7) & 3;
+    if (door_state < (vertical ? height : 1)) return 0;
+
+    memset(&action, 0, sizeof(action));
+    action.kind = COMBAT_ACTION_APPLY_DAMAGE_GROUP;
+    action.rawAttackValue = 5;
+    action.targetMapIndex = level;
+    action.targetMapX = x;
+    action.targetMapY = y;
+    if (profile->csbwin_random_seed_valid) rng.seed = profile->csbwin_random_seed;
+    else F0730_COMBAT_RngInit_Compat(&rng, profile->dungeon_seed ^
+        profile->game_time ^ (uint32_t)x ^ ((uint32_t)y << 8) ^ 0xF0241u);
+    (void)csb_v1_runtime_apply_explosion_group_action(profile, &action, &rng);
+    if (profile->csbwin_random_seed_valid) profile->csbwin_random_seed = rng.seed;
+    csb_v1_runtime_schedule_impact_group_reaction(profile, group.group_thing,
+        level, x, y, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE);
+    {
+        CsbV1AudioRequest sound;
+        memset(&sound, 0, sizeof(sound));
+        sound.soundIndex = CSB_V1_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM;
+        sound.mapX = (int16_t)x;
+        sound.mapY = (int16_t)y;
+        sound.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+        (void)csb_v1_runtime_request_source_sound(profile, &sound);
+    }
+    return 1;
+}
+
 static void csb_v1_runtime_apply_door_timeline_record(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record)
@@ -22774,6 +22835,13 @@ static void csb_v1_runtime_apply_door_timeline_record(
         effect = (door_state == 0) ? DM1_EFFECT_CLEAR : DM1_EFFECT_SET;
     }
     if (effect != DM1_EFFECT_SET && effect != DM1_EFFECT_CLEAR) return;
+    if (effect == DM1_EFFECT_CLEAR && csb_v1_runtime_door_hits_group(
+            profile, record->mapIndex, record->mapX, record->mapY, door_state)) {
+        next_state = door_state > 0 ? door_state - 1 : 0;
+        *square = (uint8_t)((*square & (uint8_t)~0x07u) | (uint8_t)next_state);
+        csb_v1_runtime_schedule_door_animation_followup(profile, record, DM1_EFFECT_SET);
+        return;
+    }
     if ((effect == DM1_EFFECT_SET && door_state == 0) ||
         (effect == DM1_EFFECT_CLEAR && door_state == 4)) {
         return;
@@ -33120,9 +33188,6 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
         int square_type;
         int door_state;
         int next_door_state;
-        int thing;
-        int guard = 0;
-        int material_group_occupies = 0;
         struct DM1_Event_V1 next;
         CSB_V1_CSBWin512TimerSummary successor;
         int event_index;
@@ -33146,8 +33211,7 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             if (!square || square_type != 4) return 1;
             door_state = *square & 0x07u;
             if (door_state == 5) return 1;
-            if ((timer->ubyte9 == 0u && door_state == 0) ||
-                (timer->ubyte9 == 1u && door_state == 4)) {
+            if (timer->ubyte9 == 0u && door_state == 0) {
                 return 1;
             }
 
@@ -33202,56 +33266,20 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
                     (void)csb_v1_runtime_request_source_sound(profile, &cs);
                 }
             }
-            thing = csb_v1_dungeon_get_first_thing(
-                profile->dungeon_handle, record->mapIndex, record->mapX,
-                record->mapY);
-            while (thing >= 0 && thing != 0xfffe && thing != 0xffff &&
-                   guard++ < 128) {
-                const uint8_t *thing_record;
-                int type;
-                int size;
-
-                thing_record = csb_v1_dungeon_get_thing_record(
-                    profile->dungeon_handle, (uint16_t)thing, &type, NULL,
-                    &size);
-                if (!thing_record || size < 2) return 1;
-                if (type == 4) {
-                    const struct CreatureBehaviorProfile_Compat *creature;
-
-                    if (size <= 4) return 1;
-                    creature = CREATURE_GetProfile_Compat((int)thing_record[4]);
-                    if (!creature) return 1;
-                    material_group_occupies =
-                        (creature->attributes & CREATURE_ATTR_MASK_NON_MATERIAL)
-                            == 0;
-                    break;
-                }
-                thing = csb_v1_runtime_sensor_next_thing(
-                    profile->dungeon_handle, (uint16_t)thing);
-            }
-            if (guard >= 128) return 1;
-
-            {
-                /* ReDMCSB F0241: a material creature group on a closing door
-                 * reverses the door direction (reopens). */
-                uint8_t eff = timer->ubyte9;
-                if (material_group_occupies && eff == 1u) {
-                    eff = 0u;
-                }
-                next_door_state =
-                    door_state + (eff == 0u ? -1 : 1);
-            }
-            if ((timer->ubyte9 == 0u && !material_group_occupies &&
-                 next_door_state == 0) ||
-                (timer->ubyte9 == 1u && !material_group_occupies &&
-                 next_door_state == 4)) {
-                *square = (uint8_t)((*square & (uint8_t)~0x07u) |
-                                    (uint8_t)next_door_state);
-                return 1;
-            }
             {
                 uint8_t eff2 = timer->ubyte9;
-                if (material_group_occupies && eff2 == 1u) eff2 = 0u;
+                if (eff2 == 1u && csb_v1_runtime_door_hits_group(
+                        profile, record->mapIndex, record->mapX,
+                        record->mapY, door_state)) eff2 = 0u;
+                if (eff2 == 1u && door_state == 4) return 1;
+                next_door_state = door_state + (eff2 == 0u ? -1 : 1);
+                if (next_door_state < 0) next_door_state = 0;
+                if (next_door_state > 4) next_door_state = 4;
+                if (next_door_state == 0 || next_door_state == 4) {
+                    *square = (uint8_t)((*square & (uint8_t)~0x07u) |
+                                        (uint8_t)next_door_state);
+                    return 1;
+                }
             /* The materialized M10 dispatch runs after its source timer's
              * saved tick. Preserve the existing runtime bridge's live clock
              * boundary while still making SetTimer own the replacement slot. */

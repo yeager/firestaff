@@ -14,6 +14,7 @@
 
 #include "csb_v1_dungeon_loader_pc34_compat.h"
 #include "csb_v1_character_pc34_compat.h"
+#include "dm1_v1_event_timer_pc34_compat.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -73,6 +74,16 @@ typedef struct {
 int csb_v1_atari_save_decode_pc34_compat(const uint8_t *bytes,
                                          size_t size,
                                          CSB_V1_AtariSaveInfo *out_info);
+
+/* Restore F0435's native EVENT pool and timeline. F0651 rebuilds the
+ * unused-slot chain from event types after loading. */
+int csb_v1_atari_save_decode_timeline_pc34_compat(
+    const uint8_t *bytes, size_t size, struct DM1_EventQueue_V1 *out_queue);
+
+/* Rewrite the authenticated native EVENT and timeline sections in a
+ * disposable save buffer, including their source checksums. */
+int csb_v1_atari_save_patch_timeline_pc34_compat(
+    uint8_t *bytes, size_t size, const struct DM1_EventQueue_V1 *queue);
 
 /* Decode the native CSB GAMEBLOCK2/character section into the runtime party
  * shape. This consumes original bytes only; unowned timer/ITEM16 bodies stay

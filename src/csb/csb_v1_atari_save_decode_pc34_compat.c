@@ -30,6 +30,7 @@ enum {
     CSB_BLOCK2_TIMER_CHECKSUM_WORD = 47,
     CSB_BLOCK2_TIMER_QUEUE_CHECKSUM_WORD = 48,
     CSB_BLOCK3_TIMER_COUNT_WORD = 12,
+    CSB_BLOCK3_FIRST_UNUSED_TIMER_WORD = 13,
     CSB_BLOCK3_ITEM16_COUNT_WORD = 15,
     CSB_BLOCK3_TIMER_CAPACITY_WORD = 14,
     CSB_BLOCK3_ITEM16_CAPACITY_WORD = 23
@@ -250,6 +251,164 @@ int csb_v1_atari_save_decode_pc34_compat(const uint8_t *bytes,
     out_info->dungeon_offset = initial_bytes + offset;
     out_info->dungeon_size = size - offset;
     return CSB_V1_ATARI_SAVE_OK;
+}
+
+int csb_v1_atari_save_decode_timeline_pc34_compat(
+    const uint8_t *bytes, size_t size, struct DM1_EventQueue_V1 *out_queue)
+{
+    CSB_V1_AtariSaveInfo info;
+    struct DM1_EventQueue_V1 queue;
+    uint16_t block2[CSB_BLOCK2_BYTES / 2u];
+    uint16_t events[DM1_EVENT_MAX_COUNT * (CSB_TIMER_BYTES / 2u)];
+    uint16_t timeline[DM1_EVENT_MAX_COUNT];
+    uint8_t seen[DM1_EVENT_MAX_COUNT] = { 0 };
+    size_t base, event_offset, capacity, count, i;
+    int last_free = -1;
+
+    if (!bytes || !out_queue) return CSB_V1_ATARI_SAVE_ERR_NULL;
+    if (csb_v1_atari_save_decode_pc34_compat(bytes, size, &info) !=
+        CSB_V1_ATARI_SAVE_OK) return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+    if (info.timer_capacity <= 0 || info.timer_capacity > DM1_EVENT_MAX_COUNT ||
+        info.timer_count < 0) return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+    capacity = (size_t)info.timer_capacity;
+    count = (size_t)info.timer_count;
+    base = info.initial_word_bytes;
+    event_offset = base + CSB_BLOCK1_BYTES + CSB_BLOCK2_BYTES + CSB_BLOCK3_BYTES +
+        (size_t)info.item16_capacity * CSB_ITEM16_BYTES + info.character_data_bytes;
+    (void)decrypt_words(bytes + base + CSB_BLOCK1_BYTES, CSB_BLOCK2_BYTES,
+                        read_be16(bytes + base + CSB_BLOCK1_BLOCK2_KEY_OFFSET), block2);
+    (void)decrypt_words(bytes + event_offset, capacity * CSB_TIMER_BYTES,
+                        block2[CSB_BLOCK2_TIMER_KEY_WORD], events);
+    (void)decrypt_words(bytes + event_offset + capacity * CSB_TIMER_BYTES,
+                        capacity * CSB_TIMER_QUEUE_BYTES,
+                        block2[CSB_BLOCK2_TIMER_QUEUE_KEY_WORD], timeline);
+
+    memset(&queue, 0, sizeof(queue));
+    queue.gameTick = info.game_time;
+    queue.maxEvents = (int)capacity;
+    queue.eventCount = (int)count;
+    queue.orderingPolicy = DM1_EVENT_ORDER_PC34_MEDIA707;
+    queue.pc34FreeListValid = 1;
+    queue.allocationHistoryPresent = 1;
+    queue.firstUnusedIndex = DM1_EVENT_FREE_SLOT_END;
+    for (i = 0u; i < count; ++i) {
+        size_t slot = timeline[i];
+        if (slot >= capacity || seen[slot] ||
+            (events[slot * 5u + 2u] >> 8) == DM1_EVENT_NONE)
+            return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+        seen[slot] = 1u;
+        queue.timeline[i] = (uint16_t)slot;
+    }
+    for (i = 0u; i < capacity; ++i) {
+        const uint16_t *words = events + i * 5u;
+        struct DM1_Event_V1 *event = &queue.events[i];
+        unsigned type = words[2] >> 8;
+        if (!type) {
+            if (seen[i]) return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+            /* F0651 rebuilds the free chain in ascending physical order. */
+            if (last_free < 0) queue.firstUnusedIndex = (int)i;
+            else queue.pc34FreeNext[last_free] = (uint16_t)i;
+            queue.pc34FreeNext[i] = DM1_EVENT_FREE_SLOT_END;
+            last_free = (int)i;
+            continue;
+        }
+        if (!seen[i] || type > 83u) return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+        event->map_time = ((uint32_t)words[0] << 16) | words[1];
+        event->type = (uint8_t)type;
+        event->priority = (uint8_t)words[2];
+        event->b_mapX = (uint8_t)(words[3] >> 8);
+        event->b_mapY = (uint8_t)words[3];
+        event->c_cell = (uint8_t)(words[4] >> 8);
+        event->c_effect = (uint8_t)words[4];
+        queue.pc34FreeNext[i] = DM1_EVENT_FREE_SLOT_END;
+    }
+    *out_queue = queue;
+    return CSB_V1_ATARI_SAVE_OK;
+}
+
+int csb_v1_atari_save_patch_timeline_pc34_compat(
+    uint8_t *bytes, size_t size, const struct DM1_EventQueue_V1 *queue)
+{
+    CSB_V1_AtariSaveInfo info;
+    struct DM1_EventQueue_V1 verified;
+    uint16_t block2[CSB_BLOCK2_BYTES / 2u], block3[CSB_BLOCK3_BYTES / 2u];
+    uint16_t events[DM1_EVENT_MAX_COUNT * (CSB_TIMER_BYTES / 2u)];
+    uint16_t timeline[DM1_EVENT_MAX_COUNT];
+    uint8_t seen[DM1_EVENT_MAX_COUNT] = { 0 };
+    uint16_t block2_sum = 0u, header_base;
+    size_t base, offset, capacity, i;
+    int free_slot;
+
+    if (!bytes || !queue) return CSB_V1_ATARI_SAVE_ERR_NULL;
+    if (csb_v1_atari_save_decode_pc34_compat(bytes, size, &info) !=
+            CSB_V1_ATARI_SAVE_OK || info.timer_capacity <= 0 ||
+        info.timer_capacity > DM1_EVENT_MAX_COUNT ||
+        queue->maxEvents != info.timer_capacity || queue->eventCount < 0 ||
+        queue->eventCount > queue->maxEvents || !queue->pc34FreeListValid)
+        return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+    capacity = (size_t)queue->maxEvents;
+    for (i = 0u; i < (size_t)queue->eventCount; ++i) {
+        size_t slot = queue->timeline[i];
+        if (slot >= capacity || seen[slot] || !queue->events[slot].type ||
+            queue->events[slot].type > 83u) return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+        seen[slot] = 1u;
+    }
+    free_slot = queue->firstUnusedIndex;
+    while (free_slot != DM1_EVENT_FREE_SLOT_END) {
+        if (free_slot < 0 || (size_t)free_slot >= capacity || seen[free_slot] ||
+            queue->events[free_slot].type) return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+        seen[free_slot] = 2u;
+        free_slot = queue->pc34FreeNext[free_slot];
+    }
+    for (i = 0u; i < capacity; ++i)
+        if (!seen[i]) return CSB_V1_ATARI_SAVE_ERR_COUNTS;
+
+    base = info.initial_word_bytes;
+    offset = base + CSB_BLOCK1_BYTES + CSB_BLOCK2_BYTES + CSB_BLOCK3_BYTES +
+        (size_t)info.item16_capacity * CSB_ITEM16_BYTES + info.character_data_bytes;
+    (void)decrypt_words(bytes + base + CSB_BLOCK1_BYTES, CSB_BLOCK2_BYTES,
+                        read_be16(bytes + base + CSB_BLOCK1_BLOCK2_KEY_OFFSET), block2);
+    (void)decrypt_words(bytes + base + CSB_BLOCK1_BYTES + CSB_BLOCK2_BYTES,
+                        CSB_BLOCK3_BYTES, block2[CSB_BLOCK2_BLOCK3_KEY_WORD], block3);
+    (void)decrypt_words(bytes + offset, capacity * CSB_TIMER_BYTES,
+                        block2[CSB_BLOCK2_TIMER_KEY_WORD], events);
+    (void)decrypt_words(bytes + offset + capacity * CSB_TIMER_BYTES,
+                        capacity * CSB_TIMER_QUEUE_BYTES,
+                        block2[CSB_BLOCK2_TIMER_QUEUE_KEY_WORD], timeline);
+    for (i = 0u; i < capacity; ++i) {
+        uint16_t *words = events + i * 5u;
+        const struct DM1_Event_V1 *event = &queue->events[i];
+        if (seen[i] == 2u) {
+            words[0] = queue->pc34FreeNext[i];
+            words[2] &= 0x00ffu;
+        } else {
+            words[0] = (uint16_t)(event->map_time >> 16);
+            words[1] = (uint16_t)event->map_time;
+            words[2] = (uint16_t)(((uint16_t)event->type << 8) | event->priority);
+            words[3] = (uint16_t)(((uint16_t)event->b_mapX << 8) | event->b_mapY);
+            words[4] = (uint16_t)(((uint16_t)event->c_cell << 8) | event->c_effect);
+        }
+    }
+    memcpy(timeline, queue->timeline, (size_t)queue->eventCount * sizeof(timeline[0]));
+    block3[CSB_BLOCK3_TIMER_COUNT_WORD] = (uint16_t)queue->eventCount;
+    block3[CSB_BLOCK3_FIRST_UNUSED_TIMER_WORD] = (uint16_t)queue->firstUnusedIndex;
+    block2[CSB_BLOCK2_TIMER_CHECKSUM_WORD] = encrypt_words(
+        events, capacity * CSB_TIMER_BYTES, block2[CSB_BLOCK2_TIMER_KEY_WORD], bytes + offset);
+    block2[CSB_BLOCK2_TIMER_QUEUE_CHECKSUM_WORD] = encrypt_words(
+        timeline, capacity * CSB_TIMER_QUEUE_BYTES, block2[CSB_BLOCK2_TIMER_QUEUE_KEY_WORD],
+        bytes + offset + capacity * CSB_TIMER_BYTES);
+    block2[CSB_BLOCK2_BLOCK3_CHECKSUM_WORD] = encrypt_words(
+        block3, CSB_BLOCK3_BYTES, block2[CSB_BLOCK2_BLOCK3_KEY_WORD],
+        bytes + base + CSB_BLOCK1_BYTES + CSB_BLOCK2_BYTES);
+    for (i = 0u; i < CSB_BLOCK2_BYTES / 2u; ++i)
+        block2_sum = (uint16_t)(block2_sum + block2[i]);
+    (void)encrypt_words(block2, CSB_BLOCK2_BYTES,
+        read_be16(bytes + base + CSB_BLOCK1_BLOCK2_KEY_OFFSET),
+        bytes + base + CSB_BLOCK1_BYTES);
+    write_be16(bytes + base + CSB_BLOCK1_BYTES - 2u, 0u);
+    header_base = block1_checksum(bytes + base);
+    write_be16(bytes + base + CSB_BLOCK1_BYTES - 2u, (uint16_t)(header_base ^ block2_sum));
+    return csb_v1_atari_save_decode_timeline_pc34_compat(bytes, size, &verified);
 }
 
 int csb_v1_atari_save_decode_party_pc34_compat(

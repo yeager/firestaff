@@ -3481,6 +3481,55 @@ static void test_c37_vertical_material_door_blocks_short_creature(void)
           "F0208 selects the earlier C37 behavior boundary when it precedes C32");
 }
 
+static void test_f0241_vertical_door_group_collision(void)
+{
+    for (int door_state = 1; door_state <= 2; ++door_state) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[128];
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        dungeon.square_first_thing_base = 66;
+        dungeon.square_first_thing_count = 1;
+        dungeon.thing_data_bases[0] = 70;
+        dungeon.thing_type_counts[0] = 1;
+        dungeon.thing_data_bases[4] = 74;
+        dungeon.thing_type_counts[4] = 1;
+        raw[real_format_square_offset(0, 1)] =
+            (uint8_t)((4u << 5) | 0x10u | door_state);
+        test_put_le16(raw, 60, 0);
+        test_put_le16(raw, 66, 0u);
+        test_put_le16(raw, 70, (uint16_t)(4u << 10));
+        test_put_le16(raw, 72, 0x0020u); /* vertical */
+        test_put_le16(raw, 74, THING_ENDOFLIST);
+        raw[78] = 2u; /* material creature, M051 height 2 */
+        raw[79] = 0xffu;
+        test_put_le16(raw, 80, 40u);
+        test_put_le16(raw, 88, 0x0207u);
+        csb_v1_runtime_init(&profile, NULL);
+        profile.dungeon_handle = &dungeon;
+        profile.current_level = 0;
+        profile.party_x = 2;
+        profile.party_y = 2;
+        seed_test_active_group_target(&profile, (uint16_t)(4u << 10),
+                                      0, 0, 1, 0, 0);
+        queue_square_event(&profile, DM1_EVENT_DOOR_ANIMATION,
+                           DM1_EFFECT_CLEAR, 0, 1);
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+              "F0241 closing door dispatches");
+        if (door_state == 1) {
+            CHECK((raw[real_format_square_offset(0, 1)] & 7u) == 2u &&
+                      test_get_le16(raw, 80) == 40u && count_queued_event_type(
+                          &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) == 0,
+                  "vertical door closes below the creature height without impact");
+        } else {
+            CHECK((raw[real_format_square_offset(0, 1)] & 7u) == 1u &&
+                      test_get_le16(raw, 80) < 40u && count_queued_event_type(
+                          &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) == 1,
+                  "F0241 damages the group and reopens at its height");
+        }
+    }
+}
+
 static void test_c37_blocked_wall_mirrors_half_square_pair_direction(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -10801,6 +10850,7 @@ int main(void)
     test_c37_hidden_approach_uses_ordered_fallback();
     test_c37_f0202_exhaustion_preserves_group();
     test_c37_vertical_material_door_blocks_short_creature();
+    test_f0241_vertical_door_group_collision();
     test_c37_blocked_wall_mirrors_half_square_pair_direction();
     test_c37_half_square_direction_debounces_same_tick();
     test_c37_attack_entry_turns_active_group_per_creature();

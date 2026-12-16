@@ -24,6 +24,9 @@ int csb_v1_atari_save_prepare_runtime_handoff_pc34_compat(
     memset(out_candidate, 0, sizeof(*out_candidate));
     result = csb_v1_atari_save_decode_party_pc34_compat(bytes, size, &party, &info);
     if (result != CSB_V1_ATARI_SAVE_OK) return CSB_V1_ATARI_RUNTIME_ERR_PARTY;
+    result = csb_v1_atari_save_decode_timeline_pc34_compat(
+        bytes, size, &out_candidate->timeline);
+    if (result != CSB_V1_ATARI_SAVE_OK) return CSB_V1_ATARI_RUNTIME_ERR_PARTY;
     candidate = (CSB_V1_DungeonData *)calloc(1u, sizeof(*candidate));
     if (!candidate) return CSB_V1_ATARI_RUNTIME_ERR_DUNGEON;
     result = csb_v1_atari_save_load_dungeon_pc34_compat(bytes, size,
@@ -86,7 +89,9 @@ int csb_v1_atari_save_commit_runtime_handoff_pc34_compat(
     profile->party_y = info->party_y;
     profile->party_dir = info->party_direction & 3;
     profile->game_time = info->game_time;
-    profile->timeline_queue.gameTick = info->game_time;
+    /* F0435 restores both the event pool and its heap before F0651 rebuilds
+     * free-slot management; the saved groups depend on these pending events. */
+    profile->timeline_queue = candidate->timeline;
     /* ReDMCSB LOADSAVE.C F0435 restores GAMEBLOCK2's random state together
      * with the party pose before play resumes.  The native Atari/Amiga
      * writer uses the common runtime random-state mirror, so retain the

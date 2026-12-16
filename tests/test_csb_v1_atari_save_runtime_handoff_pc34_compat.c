@@ -431,6 +431,56 @@ int main(void)
         free(bytes); csb_v1_runtime_cleanup(&runtime); return 1;
     }
     free(bytes); csb_v1_runtime_cleanup(&runtime);
+    {
+        struct DM1_EventQueue_V1 timeline;
+        struct DM1_EventQueue_V1 restored;
+        struct DM1_Event_V1 event;
+        uint8_t *copy;
+        if (csb_v1_atari_save_decode_timeline_pc34_compat(bytes, size, &timeline) !=
+                CSB_V1_ATARI_SAVE_OK ||
+            timeline.eventCount != 25 || timeline.maxEvents != 436 ||
+            timeline.timeline[0] != 15 ||
+            timeline.events[15].map_time != UINT32_C(0x04000014) ||
+            timeline.events[15].type != DM1_EVENT_UPDATE_BEHAVIOR_GROUP ||
+            timeline.events[15].priority != 247 || timeline.firstUnusedIndex != 25 ||
+            runtime.timeline_queue.eventCount != timeline.eventCount ||
+            memcmp(runtime.timeline_queue.timeline, timeline.timeline,
+                   (size_t)timeline.eventCount * sizeof(timeline.timeline[0])) != 0) {
+            free(bytes);
+            csb_v1_runtime_cleanup(&runtime);
+            return 1;
+        }
+        memset(&event, 0, sizeof(event));
+        event.map_time = UINT32_C(0x040003e8);
+        event.type = DM1_EVENT_LIGHT;
+        if (dm1v1_event_add(&timeline, &event) != 25) {
+            free(bytes);
+            csb_v1_runtime_cleanup(&runtime);
+            return 1;
+        }
+        copy = (uint8_t *)malloc(size);
+        if (!copy) {
+            free(bytes);
+            csb_v1_runtime_cleanup(&runtime);
+            return 1;
+        }
+        memcpy(copy, bytes, size);
+        if (csb_v1_atari_save_patch_timeline_pc34_compat(copy, size, &timeline) !=
+                CSB_V1_ATARI_SAVE_OK ||
+            csb_v1_atari_save_decode_timeline_pc34_compat(copy, size, &restored) !=
+                CSB_V1_ATARI_SAVE_OK ||
+            restored.eventCount != 26 || restored.firstUnusedIndex != 26 ||
+            restored.events[25].type != DM1_EVENT_LIGHT ||
+            restored.events[25].map_time != event.map_time ||
+            memcmp(restored.timeline, timeline.timeline,
+                   (size_t)timeline.eventCount * sizeof(timeline.timeline[0])) != 0) {
+            free(copy);
+            free(bytes);
+            csb_v1_runtime_cleanup(&runtime);
+            return 1;
+        }
+        free(copy);
+    }
     puts("PASS: original MINI.DAT loads through Resume/runtime and direct handoff");
     return 0;
 }
