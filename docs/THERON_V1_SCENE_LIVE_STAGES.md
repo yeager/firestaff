@@ -40,3 +40,8 @@ visibility snapshot from the same stage slots before invoking the
 bounded initial canvas and neighbor operations. It requires the caller
 to establish the $C807 boundary and retains separate neighbor flags.
 It does not execute the intervening $C81E/$C85D operations.
+
+The live case 1 adapter reads the selected slot at $DA01 and draws the
+bounded $4E2C commands when dispatch selects case 1. It accepts $DB and
+$2E1C independently and returns the dispatch boundary before subsequent
+source calls. Other cases leave the device and output unchanged.

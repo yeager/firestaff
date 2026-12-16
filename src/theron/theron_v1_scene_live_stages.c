@@ -1,4 +1,5 @@
 #include "theron_v1_scene_live_stages.h"
+#include "theron_v1_scene_case1_vdc.h"
 #include <string.h>
 
 bool theron_v1_scene_stage_visibility(const TheronV1SceneStageSlot slots[4],
@@ -33,6 +34,26 @@ bool theron_v1_scene_stage_dispatch_start(
         return false;
     if (next.action == THERON_SCENE_DISPATCH_5B97 &&
         !theron_v1_scene_dispatch_after_5b97(&next, (uint8_t)(stage + 1u == db)))
+        return false;
+    *dispatch = next;
+    return true;
+}
+
+bool theron_v1_scene_live_case1_to_vdc(Theron_V1_VdcDevice *device,
+    const TheronV1SceneAssets *assets, const TheronV1SceneStageSlot slots[4],
+    uint8_t active_count, uint8_t stage, uint8_t db, uint8_t comparison_byte,
+    TheronV1SceneDispatch *dispatch)
+{
+    TheronV1SceneDispatch next;
+    if (!device || !assets || !assets->ready || !dispatch ||
+        !theron_v1_scene_stage_dispatch_start(slots, active_count, stage, db, &next) ||
+        next.action != THERON_SCENE_DISPATCH_CASE1)
+        return false;
+    const uint8_t (*surfaces)[8] = (const uint8_t (*)[8])assets->surfaces.entries;
+    uint16_t bounds = (uint16_t)(next.bound_low | ((uint16_t)next.bound_high << 8));
+    if (!theron_v1_scene_case1_to_vdc(device, next.flags, bounds, stage,
+            active_count, comparison_byte, surfaces,
+            sizeof assets->surfaces.entries / sizeof surfaces[0]))
         return false;
     *dispatch = next;
     return true;

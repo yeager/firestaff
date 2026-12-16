@@ -1,4 +1,6 @@
 #include "theron_v1_scene_initial_bands.h"
+#include "theron_v1_scene_live_stages.h"
+#include "theron_v1_scene_case1_vdc.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -87,6 +89,25 @@ int main(int argc, char **argv)
                 slots, (uint8_t)count, &ap, (uint8_t)count, af));
             assert(!memcmp(&actual, &before, sizeof actual));
         }
+    }
+    {
+        TheronV1SceneStageSlot slots[4] = {{0}};
+        TheronV1SceneDispatch dispatch;
+        slots[0].flags = 0x5f;
+        slots[0].bound_2977 = 0xaf;
+        theron_v1_vdc_device_init(&actual);
+        theron_v1_vdc_device_init(&expected);
+        assert(theron_v1_scene_case1_to_vdc(&expected, 0x5f, 0xaf, 0, 4, 1,
+            surfaces, THERON_V1_SCENE_SURFACE_ENTRIES));
+        assert(theron_v1_scene_live_case1_to_vdc(&actual, &assets, slots,
+            4, 0, 1, 1, &dispatch));
+        assert(dispatch.action == THERON_SCENE_DISPATCH_CASE1);
+        assert(!memcmp(actual.vram, expected.vram, sizeof actual.vram));
+        before = actual;
+        slots[0].flags = 0x0f;
+        assert(!theron_v1_scene_live_case1_to_vdc(&actual, &assets, slots,
+            4, 0, 1, 1, &dispatch));
+        assert(!memcmp(&actual, &before, sizeof actual));
     }
     puts("PASS: ordered initial scene bands");
     return 0;
