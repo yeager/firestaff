@@ -50,6 +50,8 @@
 #include "dm1_v1_creature_ai_behavior_pc34_compat.h"
 #include "dm1_v1_sensor_trigger_pc34_compat.h"
 #include "dm1_v1_dungeon_thing_data_pc34_compat.h"
+#include "dm1_v1_c15_layout_pc34_compat.h"
+#include "dm1_v1_c25_owner_receipt_pc34_compat.h"
 #include "dm1_v1_throw_shoot_pc34_compat.h"
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "dm1_v1_combat_pc34_compat.h"
@@ -2207,6 +2209,8 @@ static int csb_v1_runtime_apply_save_image(
     profile->input_dispatch_count = image->input_dispatch_count;
     profile->chaos_magic = image->chaos_magic;
     profile->party_state = image->party_state;
+    memset(profile->champion_display_damage, 0,
+           sizeof(profile->champion_display_damage));
     profile->party_state.LeaderHandThing =
         csb_v1_runtime_normalize_leader_hand_thing(
             profile->party_state.LeaderHandThing);
@@ -3494,6 +3498,9 @@ static void csb_v1_runtime_apply_pending_champion_damage(
             continue;
         }
         champion->CurrentHealth = (int16_t)(champion->CurrentHealth - damage);
+        /* F0320 calls F0623 with this hit's pending damage, not the
+         * combat-facing MaximumDamageReceived accumulator. */
+        profile->champion_display_damage[champion_index] = (uint16_t)damage;
         champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
         if (wounds) champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_WOUNDS;
         /* F0320 refreshes an existing C12 and fixes its heap placement
@@ -9565,6 +9572,7 @@ static void csb_v1_runtime_mark_champion_dead(
     (void)csb_v1_champion_kill(
         &profile->party_state.Champions[champion_index]);
     profile->party_state.Champions[champion_index].MaximumDamageReceived = 0u;
+    profile->champion_display_damage[champion_index] = 0u;
     if (profile->party_state.Champions[champion_index].PoisonEventCount) {
         int event_index;
         /* F0319 calls F0323 on death, including C75 events just queued
@@ -25133,6 +25141,272 @@ static void csb_v1_runtime_apply_open_square_party_consequences(
     csb_v1_runtime_apply_destination_chain(profile, &result);
 }
 
+/* F0264 treats C15 as levitating over pits in the F31 source. F0249
+ * can nevertheless teleport it and F0261 requires its C25 location and
+ * packed Slot to follow. Admit only an imported C15 with an exact owner
+ * receipt and a unique live C25. Sensor-bearing or chained destinations
+ * are deferred until their full F0276 transaction is available. */
+static int csb_v1_runtime_square_blocks_effect_move(
+    const CSB_V1_DungeonData *dungeon, int level, int x, int y,
+    int allowed_c15, int block_sensors)
+{
+    int thing = csb_v1_dungeon_get_first_thing(dungeon, level, x, y);
+    int guard;
+    for (guard = 0; guard < 128 && thing >= 0 &&
+         thing != THING_ENDOFLIST && thing != THING_NONE; ++guard) {
+        const uint8_t *record;
+        int type, size;
+        record = csb_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)thing, &type, NULL, &size);
+        /* C15 fingerprints include Next. Unlinking or appending can
+         * rewrite another C15's Next, invalidating its live owner receipt.
+         * Fail closed until all affected owners can be updated together. */
+        if (!record || size < 2 ||
+            (block_sensors && type == THING_TYPE_SENSOR) ||
+            (type == THING_TYPE_EXPLOSION && thing != allowed_c15)) return 1;
+        thing = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, (uint16_t)thing);
+    }
+    return guard >= 128;
+}
+
+static int csb_v1_runtime_f0249_move_imported_c15(
+    CSB_V1_RuntimeProfile *profile, uint16_t thing, int level, int x, int y)
+{
+    CSB_V1_DungeonData *dungeon = profile->dungeon_handle;
+    CSB_V1_TeleporterRotationRuntimeTeleporterPc34 teleporter;
+    CSB_V1_TeleporterRotationRuntimeObjectResultPc34 rotation;
+    struct ExplosionInstance_Compat *explosion = NULL;
+    struct DM1_Event_V1 *event = NULL;
+    const uint8_t *raw;
+    unsigned short owner;
+    unsigned char priority;
+    int type, size, scope, square, slot = -1;
+    int target_square, target_level, target_x, target_y, receipt;
+
+    if (!dungeon || dungeon->square_bytes != 1 ||
+        !csb_v1_runtime_square_contains_thing(dungeon, thing, level, x, y))
+        return 0;
+    raw = csb_v1_dungeon_get_thing_record(dungeon, thing, &type, NULL, &size);
+    if (!raw || type != THING_TYPE_EXPLOSION || size != 4) return 0;
+    square = csb_v1_dungeon_get_raw_square(dungeon, level, x, y);
+    if (csb_v1_runtime_decode_teleporter_at_square(
+            dungeon, level, x, y, square, &teleporter, &scope) <= 0 ||
+        scope == 1) return 0;
+    target_level = teleporter.target_map_index;
+    target_x = teleporter.target_map_x;
+    target_y = teleporter.target_map_y;
+    target_square = csb_v1_dungeon_get_raw_square(
+        dungeon, target_level, target_x, target_y);
+    if (target_square < 0 ||
+        (target_level == level && target_x == x && target_y == y) ||
+        (((target_square >> 5) & 7) == 5 && (target_square & 8)) ||
+        csb_v1_runtime_square_blocks_effect_move(dungeon, level, x, y, thing, 1) ||
+        csb_v1_runtime_square_blocks_effect_move(
+            dungeon, target_level, target_x, target_y, -1, 1))
+        return 0;
+    for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
+        struct ExplosionInstance_Compat *candidate = &profile->explosions.entries[i];
+        if (!csb_v1_runtime_explosion_instance_active(candidate) ||
+            candidate->mapIndex != level || candidate->mapX != x ||
+            candidate->mapY != y || candidate->sourceC15Fingerprint == 0u ||
+            !dm1_v1_c25_owner_receipt_unpack_pc34(
+                candidate->sourceC25Priority, &owner, &priority) ||
+            owner != thing) continue;
+        if (explosion) return 0;
+        explosion = candidate;
+        slot = i;
+    }
+    if (!explosion || (thing >> 14) != (unsigned)explosion->cell ||
+        (raw[2] & 0x7fu) != explosion->explosionType ||
+        (raw[2] >> 7) != explosion->centered || raw[3] != explosion->attack ||
+        dm1_v1_c15_layout_fingerprint_pc34(raw, 4u) !=
+            explosion->sourceC15Fingerprint) return 0;
+    for (int i = 0; i < profile->timeline_queue.eventCount; ++i) {
+        unsigned int index = profile->timeline_queue.timeline[i];
+        struct DM1_Event_V1 *candidate;
+        if (index >= (unsigned)profile->timeline_queue.maxEvents) return 0;
+        candidate = &profile->timeline_queue.events[index];
+        if (candidate->type != DM1_EVENT_EXPLOSION || candidate->priority != slot ||
+            DM1_MAP_TIME_MAP(candidate->map_time) != level ||
+            DM1_MAP_TIME_TIME(candidate->map_time) != (unsigned)explosion->scheduledAtTick ||
+            candidate->b_mapX != x || candidate->b_mapY != y ||
+            candidate->c_cell != (explosion->cell & 0xff) ||
+            candidate->c_effect != explosion->explosionType) continue;
+        if (event) return 0;
+        event = candidate;
+    }
+    if (!event || csb_v1_teleporter_rotation_apply_object_cell_pc34_compat(
+            &teleporter, thing, x, &rotation) != 0 ||
+        !dm1_v1_c25_owner_receipt_pack_pc34(rotation.thing, priority, &receipt))
+        return 0;
+    if (!csb_v1_runtime_unlink_thing_from_square(dungeon, thing, level, x, y))
+        return 0;
+    if (!csb_v1_runtime_append_thing_to_square_tail(
+            dungeon, rotation.thing, target_level, target_x, target_y)) {
+        (void)csb_v1_runtime_append_thing_to_square_tail(dungeon, thing, level, x, y);
+        return 0;
+    }
+    explosion->mapIndex = target_level;
+    explosion->mapX = target_x;
+    explosion->mapY = target_y;
+    explosion->cell = (rotation.thing >> 14) & 3;
+    explosion->sourceC25Priority = receipt;
+    explosion->sourceC15Fingerprint = dm1_v1_c15_layout_fingerprint_pc34(raw, 4u);
+    event->map_time = DM1_MAP_TIME_MAKE(target_level, DM1_MAP_TIME_TIME(event->map_time));
+    event->b_mapX = (uint8_t)target_x;
+    event->b_mapY = (uint8_t)target_y;
+    event->c_cell = (uint8_t)explosion->cell;
+    if (teleporter.audible)
+        csb_v1_runtime_request_buzz_sound(profile, target_x, target_y);
+    return 1;
+}
+
+/* F0263 rotates C14 direction and, for relative rotation, its packed
+ * cell. F0249 then rewrites the C48/C49 map, location and direction.
+ * C14 levitates over pits, so only a single open teleporter is admitted
+ * here. The runtime queue represents direction in the projectile state. */
+static int csb_v1_runtime_f0249_move_imported_c14(
+    CSB_V1_RuntimeProfile *profile, uint16_t thing, int level, int x, int y)
+{
+    CSB_V1_DungeonData *dungeon = profile->dungeon_handle;
+    CSB_V1_TeleporterRotationRuntimeTeleporterPc34 teleporter;
+    CSB_V1_TeleporterRotationRuntimeProjectileResultPc34 rotation;
+    struct ProjectileInstance_Compat *projectile;
+    struct DM1_Event_V1 *event = NULL;
+    const uint8_t *raw;
+    int type, size, scope, square, target_square, target_level, target_x, target_y;
+    int slot = (thing >> 10) & 15;
+    int projectile_index = thing & 0x03ffu;
+    int event_index;
+
+    if (!dungeon || dungeon->square_bytes != 1 || slot != THING_TYPE_PROJECTILE ||
+        projectile_index >= PROJECTILE_LIST_CAPACITY ||
+        !csb_v1_runtime_square_contains_thing(dungeon, thing, level, x, y))
+        return 0;
+    raw = csb_v1_dungeon_get_thing_record(dungeon, thing, &type, NULL, &size);
+    if (!raw || type != THING_TYPE_PROJECTILE || size != 8) return 0;
+    square = csb_v1_dungeon_get_raw_square(dungeon, level, x, y);
+    if (csb_v1_runtime_decode_teleporter_at_square(
+            dungeon, level, x, y, square, &teleporter, &scope) <= 0 ||
+        scope == 1) return 0;
+    target_level = teleporter.target_map_index;
+    target_x = teleporter.target_map_x;
+    target_y = teleporter.target_map_y;
+    target_square = csb_v1_dungeon_get_raw_square(
+        dungeon, target_level, target_x, target_y);
+    if (target_square < 0 ||
+        (target_level == level && target_x == x && target_y == y) ||
+        (((target_square >> 5) & 7) == 5 && (target_square & 8)) ||
+        csb_v1_runtime_square_blocks_effect_move(dungeon, level, x, y, -1, 0) ||
+        csb_v1_runtime_square_blocks_effect_move(
+            dungeon, target_level, target_x, target_y, -1, 0)) return 0;
+    projectile = &profile->projectiles.entries[projectile_index];
+    if (!csb_v1_runtime_projectile_instance_active(projectile) ||
+        projectile->slotIndex != projectile_index || projectile->mapIndex != level ||
+        projectile->mapX != x || projectile->mapY != y ||
+        projectile->cell != ((thing >> 14) & 3) ||
+        csb_v1_runtime_read_u16(raw + 2) != (uint16_t)projectile->reserved1 ||
+        raw[4] != projectile->kineticEnergy || raw[5] != projectile->attack)
+        return 0;
+    event_index = csb_v1_runtime_read_u16(raw + 6);
+    for (int i = 0; i < profile->timeline_queue.eventCount; ++i) {
+        unsigned int index = profile->timeline_queue.timeline[i];
+        struct DM1_Event_V1 *candidate;
+        if (index >= (unsigned)profile->timeline_queue.maxEvents) return 0;
+        if ((int)index != event_index) continue;
+        candidate = &profile->timeline_queue.events[index];
+        if ((candidate->type != DM1_EVENT_MOVE_PROJECTILE &&
+             candidate->type != DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS) ||
+            candidate->priority != projectile_index ||
+            DM1_MAP_TIME_MAP(candidate->map_time) != level ||
+            DM1_MAP_TIME_TIME(candidate->map_time) != (unsigned)projectile->scheduledAtTick ||
+            candidate->b_mapX != x || candidate->b_mapY != y ||
+            candidate->c_cell != (projectile->cell & 3) ||
+            candidate->c_effect != (projectile->projectileSubtype & 0xff))
+            return 0;
+        if (event) return 0;
+        event = candidate;
+    }
+    if (!event || csb_v1_teleporter_rotation_apply_projectile_pc34_compat(
+            &teleporter, thing, projectile->direction, &rotation) != 0)
+        return 0;
+    if (!csb_v1_runtime_unlink_thing_from_square(dungeon, thing, level, x, y))
+        return 0;
+    if (!csb_v1_runtime_append_thing_to_square_tail(
+            dungeon, rotation.thing, target_level, target_x, target_y)) {
+        (void)csb_v1_runtime_append_thing_to_square_tail(dungeon, thing, level, x, y);
+        return 0;
+    }
+    projectile->mapIndex = target_level;
+    projectile->mapX = target_x;
+    projectile->mapY = target_y;
+    projectile->cell = (rotation.thing >> 14) & 3;
+    projectile->direction = rotation.direction;
+    event->map_time = DM1_MAP_TIME_MAKE(target_level, DM1_MAP_TIME_TIME(event->map_time));
+    event->b_mapX = (uint8_t)target_x;
+    event->b_mapY = (uint8_t)target_y;
+    event->c_cell = (uint8_t)projectile->cell;
+    if (teleporter.audible)
+        csb_v1_runtime_request_buzz_sound(profile, target_x, target_y);
+    return 1;
+}
+
+/* TIMELINE.C F0249 counts the remaining Things after moving C04,
+ * then saves each Next before F0267 can relink it. This bounded bridge
+ * admits ordinary source objects only. C14/C15 also require event
+ * relocation and are deliberately left to their own integration. */
+static void csb_v1_runtime_move_open_square_objects(
+    CSB_V1_RuntimeProfile *profile, int level, int x, int y)
+{
+    CSB_V1_DungeonData *dungeon;
+    uint16_t objects[128], seen[128];
+    int count = 0, seen_count = 0;
+    int thing;
+
+    if (!profile || !(dungeon = profile->dungeon_handle) ||
+        dungeon->square_bytes != 1) return;
+    thing = csb_v1_dungeon_get_first_thing(dungeon, level, x, y);
+    while (thing != THING_ENDOFLIST && thing != THING_NONE && thing >= 0) {
+        const uint8_t *record;
+        int type, size;
+        if (seen_count >= 128) return;
+        for (int i = 0; i < seen_count; ++i)
+            if ((seen[i] & 0x3fffu) == ((uint16_t)thing & 0x3fffu)) return;
+        seen[seen_count++] = (uint16_t)thing;
+        record = csb_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)thing, &type, NULL, &size);
+        if (!record || size < 2) return;
+        if (type == THING_TYPE_EXPLOSION || type == THING_TYPE_PROJECTILE) {
+            objects[count++] = (uint16_t)thing;
+        } else if (type > THING_TYPE_GROUP && type < THING_TYPE_PROJECTILE) {
+            CSB_V1_F0141G0209ObjectInfoReceiptPc34 object;
+            if (csb_v1_runtime_f0141_g0209_object_info_receipt_pc34(
+                    dungeon, (uint16_t)thing, &object))
+                objects[count++] = (uint16_t)thing;
+        }
+        thing = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, (uint16_t)thing);
+    }
+    /* Snapshot identities before moving. A self-targeting teleporter can
+     * relink an object to the source square; it must still be moved once. */
+    for (int i = 0; i < count; ++i) {
+        int destination_level = level, destination_x = x, destination_y = y;
+        uint16_t object = objects[i];
+        if (!csb_v1_runtime_square_contains_thing(dungeon, object, level, x, y))
+            continue;
+        if (THING_GET_TYPE(object) == THING_TYPE_PROJECTILE) {
+            (void)csb_v1_runtime_f0249_move_imported_c14(profile, object, level, x, y);
+            continue;
+        }
+        if (THING_GET_TYPE(object) == THING_TYPE_EXPLOSION) {
+            (void)csb_v1_runtime_f0249_move_imported_c15(profile, object, level, x, y);
+            continue;
+        }
+        (void)csb_v1_runtime_apply_object_consequences_at_square(
+            profile, dungeon, &object, x, &destination_level,
+            &destination_x, &destination_y);
+    }
+}
+
 static void csb_v1_runtime_apply_square_state_timeline_record(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record,
@@ -25181,9 +25455,10 @@ static void csb_v1_runtime_apply_square_state_timeline_record(
             record->eventType == DM1_EVENT_PIT) {
             CSB_V1_F0249OpenSquareGroupReceiptPc34 group_receipt;
 
-            /* TIMELINE.C F0249 moves a source C04 before the party and
-             * ordinary Thing chains. No linked, fingerprinted C04 means no
-             * group move; the pre-existing party path remains independent. */
+            /* F0249 moves the party first, then looks up the current C04
+             * and finally processes ordinary Things. Party movement can
+             * change the source list before the group lookup. */
+            csb_v1_runtime_apply_open_square_party_consequences(profile, record);
             if (csb_v1_runtime_f0249_open_square_group_receipt_pc34(
                     profile, expected_square_type, record->mapIndex,
                     record->mapX, record->mapY, &group_receipt)) {
@@ -25196,7 +25471,8 @@ static void csb_v1_runtime_apply_square_state_timeline_record(
                     profile, &group_receipt.group_thing, &group_map_index,
                     &group_map_x, &group_map_y, &group_alive);
             }
-            csb_v1_runtime_apply_open_square_party_consequences(profile, record);
+            csb_v1_runtime_move_open_square_objects(
+                profile, record->mapIndex, record->mapX, record->mapY);
         }
     } else {
         *square = (uint8_t)(*square & (uint8_t)~open_mask);
@@ -26246,10 +26522,12 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
             }
             break;
         case DM1_EVENT_HIDE_DAMAGE_RECEIVED:
-            if (record->cell >= 0 && record->cell < CSB_V1_MAX_CHAMPIONS &&
-                record->cell < profile->party_state.ChampionCount) {
-                profile->party_state.Champions[record->cell].HideDamageReceivedEventIndex = -1;
-                profile->party_state.Champions[record->cell].MaximumDamageReceived = 0;
+            /* F0254 consumes A.Priority, not C.Cell. C12 only hides the
+             * display; F0402 owns MaximumDamageReceived and facing. */
+            if (record->aux0 >= 0 && record->aux0 < CSB_V1_MAX_CHAMPIONS &&
+                record->aux0 < profile->party_state.ChampionCount) {
+                profile->party_state.Champions[record->aux0].HideDamageReceivedEventIndex = -1;
+                profile->champion_display_damage[record->aux0] = 0u;
             }
             break;
         case DM1_EVENT_VI_ALTAR_REBIRTH:
@@ -27652,6 +27930,8 @@ int csb_v1_runtime_apply_csbwin_champion_summaries(
     }
 
     champion_count = (int)summary->num_character;
+    memset(profile->champion_display_damage, 0,
+           sizeof(profile->champion_display_damage));
     profile->party_state_valid = 1;
     profile->party_state.ChampionCount = champion_count;
     profile->party_state.PartyDirection = (int)(summary->party_facing & 3u);

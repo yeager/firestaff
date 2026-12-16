@@ -545,6 +545,34 @@ static void test_csb_f0320_wound_dirty_flag(void)
           "F0320 consumes wound-only pending state without marking redraw");
 }
 
+static void test_csb_f0320_damage_display_and_c12_priority(void)
+{
+    CSB_V1_RuntimeProfile p;
+    int i;
+    csb_v1_runtime_init(&p, NULL);
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 2;
+    /* F0390 consumes MaximumDamageReceived during ordinary ticks. Resting
+     * skips that independent pass, isolating the C12 handler. */
+    p.csbwin_party_sleeping = 1;
+    for (i = 0; i < 2; ++i) {
+        p.party_state.Champions[i].CurrentHealth = 100;
+        p.party_state.Champions[i].Direction = (uint8_t)(p.party_dir & 3);
+        p.party_state.Champions[i].MaximumDamageReceived = 9;
+        p.party_state.Champions[i].HideDamageReceivedEventIndex = -1;
+        p.champion_pending_damage[i] = (uint16_t)(3 + i);
+    }
+    CHECK(csb_v1_runtime_tick_v1(&p) &&
+          p.champion_display_damage[0] == 3 && p.champion_display_damage[1] == 4,
+          "F0320 retains each source damage number for F0623");
+    for (i = 0; i < 5; ++i) (void)csb_v1_runtime_tick_v1(&p);
+    CHECK(p.champion_display_damage[0] == 0 && p.champion_display_damage[1] == 0 &&
+          p.party_state.Champions[0].HideDamageReceivedEventIndex == -1 &&
+          p.party_state.Champions[1].HideDamageReceivedEventIndex == -1 &&
+          p.party_state.Champions[1].MaximumDamageReceived == 9,
+          "F0254 hides the priority champion without clearing combat facing damage");
+}
+
 static void test_csb_f0002_final_damage_stops_clock(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -13354,6 +13382,7 @@ int main(void)
     test_multi_quantum_tick_and_due_probe();
     test_tick_v1_steps_exactly_once_and_honors_stop_states();
     test_csb_f0320_wound_dirty_flag();
+    test_csb_f0320_damage_display_and_c12_priority();
     test_csb_f0002_final_damage_stops_clock();
     test_csb_party_scents_decay_on_source_tick_boundaries();
     test_csb_f0331_temporary_experience_cadence();

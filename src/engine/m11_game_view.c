@@ -6077,6 +6077,79 @@ static int m11_csb_draw_atari_st_champion_identity(
  * ANIM.C hands control to FTLCODE.  This deliberately does not claim to be
  * a dungeon renderer: no unproven PC34 viewport record is substituted for
  * the still-unbound CSBWin dungeon owner. */
+/* ReDMCSB CASTER.C F0394, SPELDRAW.C F0393, MENUDRAW.C F0397/F0398
+ * and MENU.C F0392 use the Atari 96x33 spell strip, with the second
+ * and third 12-pixel rows copied from C011. C232 alone only paints C009. */
+static void m11_csb_atari_st_spell_cell(
+    const M11_FontState *font, uint8_t *pixels, int x, int baseline,
+    unsigned char character, uint8_t foreground, uint8_t background)
+{
+    if (!font || !M11_Font_IsLoaded(font) || !pixels) return;
+    for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row) {
+        for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+            int dx = x + col, dy = baseline - 4 + row;
+            if (dx >= 224 && dx < 320 && dy >= 42 && dy < 75)
+                pixels[dy * 320 + dx] = M11_Font_GetPixel(font,
+                    (int)character * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col,
+                    row) ? foreground : background;
+        }
+    }
+}
+
+static int m11_csb_atari_st_draw_spell_area(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile, uint8_t *pixels)
+{
+    const uint8_t *lines = NULL;
+    int width = 0, height = 0;
+    int caster;
+    const CSB_V1_Champion *champion;
+    if (!state || !profile || !pixels) return 0;
+    caster = profile->runtime.magic_caster_index;
+    if (!profile->runtime.party_state_valid || caster < 0 ||
+        caster >= profile->runtime.party_state.ChampionCount ||
+        caster >= CSB_V1_MAX_CHAMPIONS) {
+        for (int y = 42; y <= 74; ++y)
+            memset(pixels + y * 320 + 224, 0, 96u);
+        return 1;
+    }
+    champion = &profile->runtime.party_state.Champions[caster];
+    if (champion->SymbolStep > 3u ||
+        !m11_csb_csbwin_hud_source_resolver(state, 11u, &lines, &width, &height) ||
+        !lines || width != 96 || height != 36) return 0;
+    for (int y = 0; y < 12; ++y) {
+        memcpy(pixels + (50 + y) * 320 + 224, lines + (12 + y) * 96, 96u);
+        memcpy(pixels + (62 + y) * 320 + 224, lines + (24 + y) * 96, 96u);
+    }
+    for (int y = 42; y <= 49; ++y)
+        memset(pixels + y * 320 + 233, 0, 87u);
+    /* F0393 highlights the selected tab and other living champions.
+     * The selected tab extends beneath the name, up to the next tab. */
+    for (int index = 0; index < profile->runtime.party_state.ChampionCount &&
+                        index < CSB_V1_MAX_CHAMPIONS; ++index) {
+        int left = 233 + 14 * index + (index > caster ? 33 : 0);
+        int right = index == caster ? (index == 3 ? 319 : left + 44) : left + 11;
+        if (profile->runtime.party_state.Champions[index].CurrentHealth <= 0) continue;
+        for (int y = 42; y <= (index == caster ? 49 : 48); ++y)
+            for (int x = left; x <= right; ++x) pixels[y * 320 + x] ^= 15u;
+    }
+    if (state->originalFontAvailable && M11_Font_IsLoaded(&state->originalFont) &&
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) == M11_FONT_GRAPHIC_INDEX_LEGACY) {
+        const unsigned char *name = (const unsigned char *)champion->Name;
+        /* F0393 prints the selected name in black over the cyan highlight. */
+        for (int i = 0; i < CSB_V1_MAX_NAME_LEN && name[i]; ++i)
+            m11_csb_atari_st_spell_cell(&state->originalFont, pixels,
+                235 + 14 * caster + 6 * i, 48, name[i], 0u, 4u);
+        for (int i = 0; i < 6; ++i)
+            m11_csb_atari_st_spell_cell(&state->originalFont, pixels,
+                239 + 14 * i, 58, (unsigned char)(96 + 6 * champion->SymbolStep + i),
+                4u, 0u);
+        for (int i = 0; i < 4 && champion->Incantation[i]; ++i)
+            m11_csb_atari_st_spell_cell(&state->originalFont, pixels,
+                241 + 9 * i, 70, champion->Incantation[i], 4u, 0u);
+    }
+    return 1;
+}
+
 static int m11_csb_present_atari_st_runtime_hud(
     M11_GameViewState *state, unsigned char *framebuffer,
     int framebuffer_width, int framebuffer_height)
@@ -6119,6 +6192,8 @@ static int m11_csb_present_atari_st_runtime_hud(
         receipt.material_count != CSB_V1_CSBWIN_LAYOUT_0232_HUD_MATERIAL_COUNT) {
         return 0;
     }
+    /* C232's static magic material is completed by the live F0394 pass. */
+    (void)m11_csb_atari_st_draw_spell_area(state, profile, candidate);
     if (state->inventoryPanelActive) {
         const uint8_t *inventory_pixels = NULL;
         int inventory_width = 0;
@@ -9542,6 +9617,14 @@ static const M11_GameViewState *m11_csb_v1_party_hud_source_state(
                     (int16_t)runtime->party_state.Champions[index].ShieldStrength;
             }
         }
+        /* F0623 remains on the source screen until F0254/C12. Repaint
+         * from the runtime receipt, independent of host frame cadence. */
+        for (index = 0; index < CHAMPION_MAX_PARTY; ++index) {
+            out_state->championDamageAmount[index] =
+                runtime->champion_display_damage[index];
+            out_state->championDamageTimer[index] =
+                runtime->champion_display_damage[index] != 0u;
+        }
     }
     out_state->leaderHandObjectPresent = receipt.leader_hand_present;
     out_state->leaderHandThing = receipt.leader_hand_thing;
@@ -10023,6 +10106,76 @@ static int m11_csb_consume_c040_clear_session(M11_GameViewState *state)
     return 1;
 }
 
+/* PANEL.C F0345/F0344: C020, C030..C032 and C103/C104 are
+ * presented in source order. F31J has different label dimensions and a
+ * one-pixel bar shadow; the selected native CHARDESC owns the poison count. */
+static void m11_draw_csb_fmtowns_food_water_panel(
+    const M11_GameViewState *state, unsigned char *framebuffer,
+    int framebufferWidth, int framebufferHeight)
+{
+    const CSB_V1_BootProfile *profile;
+    const CSB_V1_Champion *champ;
+    const M11_AssetSlot *panel, *labels[3] = {NULL, NULL, NULL};
+    CSB_V1_F31FoodWaterLayout layout;
+    int widths[3], heights[3], owner, vx, vy, shadow, count, i;
+
+    if (!state || !framebuffer || !state->inventoryPanelActive ||
+        !state->v1FoodWaterPanelActive || state->candidateMirrorPanelActive)
+        return;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    if (!m11_csb_is_fmtowns_profile(profile) ||
+        !profile->runtime.party_state_valid) return;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
+        owner >= CHAMPION_MAX_PARTY) return;
+    champ = &profile->runtime.party_state.Champions[owner];
+    if (!champ->CurrentHealth ||
+        !m11_csb_install_runtime_source_graphic(state, 20u)) return;
+    panel = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 20u);
+    if (!panel || !panel->loaded || !panel->pixels ||
+        panel->width != 144u || panel->height != 73u) return;
+    count = champ->PoisonEventCount ? 3 : 2;
+    /* Resolve all three label anchors using the native edition's dimensions.
+     * C032 is only fetched and drawn when the source count is nonzero. */
+    for (i = 0; i < 3; ++i) {
+        if (!m11_csb_install_runtime_source_graphic(state, (unsigned int)(30 + i)))
+            return;
+        labels[i] = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader,
+                                        (unsigned int)(30 + i));
+        if (!labels[i] || !labels[i]->loaded || !labels[i]->pixels) return;
+        widths[i] = labels[i]->width;
+        heights[i] = labels[i]->height;
+    }
+    if (!csb_v1_media720_f0345_food_water_layout(
+            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+            0, widths, heights, &layout)) return;
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    M11_AssetLoader_Blit(panel, framebuffer, framebufferWidth, framebufferHeight,
+                        vx + layout.panel_x, vy + layout.panel_y, 8);
+    for (i = 0; i < count; ++i)
+        M11_AssetLoader_Blit(labels[i], framebuffer, framebufferWidth,
+                            framebufferHeight, vx + layout.label_x[i],
+                            vy + layout.label_y[i], 12);
+    shadow = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ? 1 : 2;
+    for (i = 0; i < 2; ++i) {
+        int amount = i == 0 ? champ->Food : champ->Water;
+        int color = amount < -512 ? 8 : amount < 0 ? 11 : i == 0 ? 5 : 14;
+        int percent, width;
+        if (amount < -1024) amount = -1024;
+        if (amount > 2048) amount = 2048;
+        percent = ((amount + 1024) * 10000) / 3072;
+        width = layout.bar_width * percent / 10000;
+        if (width <= 0) continue;
+        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      vx + layout.bar_x[i] + shadow,
+                      vy + layout.bar_y[i] + shadow, width,
+                      layout.bar_height, 0u);
+        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      vx + layout.bar_x[i], vy + layout.bar_y[i], width,
+                      layout.bar_height, (unsigned char)color);
+    }
+}
+
 static void m11_draw_csb_fmtowns_inventory_values(
     const M11_GameViewState *state, unsigned char *framebuffer,
     int framebufferWidth, int framebufferHeight)
@@ -10114,6 +10267,70 @@ static void m11_draw_csb_fmtowns_inventory_values(
 }
 
 #include "m11_csb_magic_map.inc"
+
+/* PANEL.C F0355 draws all thirty F0291 slots after expanding C017
+ * and before F0292/F0354 redraw the selected status portrait. F31's
+ * C696 owns the slot positions; the M11 mirror has a different slot order.
+ * OBJECT.C F0038 copies each 16x16 icon opaquely from C042..C048. */
+static void m11_draw_csb_fmtowns_inventory_slots(
+    const M11_GameViewState *state, unsigned char *framebuffer,
+    int framebufferWidth, int framebufferHeight)
+{
+    const CSB_V1_BootProfile *profile;
+    const CSB_V1_Champion *champ;
+    int owner, vx, vy;
+    if (!state || !framebuffer || state->candidateMirrorPanelActive ||
+        !state->inventoryPanelActive) return;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    if (!m11_csb_is_fmtowns_profile(profile) ||
+        !profile->runtime.party_state_valid ||
+        !profile->fmtowns_inventory_rectangles_valid) return;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
+        owner >= CHAMPION_MAX_PARTY) return;
+    champ = &profile->runtime.party_state.Champions[owner];
+    if (!champ->CurrentHealth) return;
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    for (int slot = 0; slot < 30; ++slot) {
+        int x = vx + profile->fmtowns_inventory_rectangle_x[slot];
+        int y = vy + profile->fmtowns_inventory_rectangle_y[slot];
+        uint16_t thing = champ->Slots[slot];
+        int icon = -1;
+        if (profile->fmtowns_inventory_rectangle_width[slot] != 16 ||
+            profile->fmtowns_inventory_rectangle_height[slot] != 16 ||
+            x < vx || y < vy || x + 16 > vx + 224 ||
+            y + 16 > vy + 136) continue;
+        if (slot <= 5) {
+            unsigned int frame = slot == 1 &&
+                profile->runtime.acting_champion_ordinal == owner + 1
+                ? 35u : (champ->Wounds & (1u << slot)) ? 34u : 33u;
+            const M11_AssetSlot *box;
+            if (m11_csb_install_runtime_source_graphic(state, frame)) {
+                box = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader,
+                                           frame);
+                if (box && box->loaded && box->pixels &&
+                    box->width == 18u && box->height == 18u)
+                    M11_AssetLoader_BlitRegion(box, 0, 0, 18, 18,
+                        framebuffer, framebufferWidth, framebufferHeight,
+                        x - 1, y - 1, 12);
+            }
+        }
+        if (thing != THING_NONE && thing != THING_ENDOFLIST) {
+            icon = csb_v1_boot_runtime_object_icon_index_pc34(profile, thing);
+            /* F0291's F31 action-hand branch increments these indices
+             * even when the object panel is not currently open. */
+            if (slot == 1 && (icon == 144 || icon == 30)) ++icon;
+        } else if (slot <= 5) {
+            icon = 212 + slot * 2 + ((champ->Wounds >> slot) & 1u);
+        } else if (slot >= 10 && slot <= 13) {
+            icon = 208 + slot - 10;
+        } else {
+            icon = 204;
+        }
+        (void)m11_draw_dm_object_icon_index(state, framebuffer,
+            framebufferWidth, framebufferHeight, icon, x, y, 0);
+    }
+}
 
 static int m11_draw_csb_v1_inventory_surface(
     M11_GameViewState *state,
@@ -10230,10 +10447,14 @@ static int m11_draw_csb_v1_inventory_surface(
         M11_AssetLoader_BlitRegion(panel, 0, 0, 224, 136, framebuffer,
                                  framebufferWidth, framebufferHeight,
                                  x, y, -1);
+        m11_draw_csb_fmtowns_inventory_slots(state, framebuffer,
+                                             framebufferWidth, framebufferHeight);
         m11_draw_csb_v1_runtime_hud(state, framebuffer, framebufferWidth,
                                     framebufferHeight);
         m11_draw_csb_fmtowns_inventory_values(state, framebuffer,
                                                framebufferWidth, framebufferHeight);
+        m11_draw_csb_fmtowns_food_water_panel(state, framebuffer,
+                                            framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_magic_map_for_scroll(state, framebuffer,
                                                   framebufferWidth, framebufferHeight);
         return 1;
@@ -10260,9 +10481,13 @@ static int m11_draw_csb_v1_inventory_surface(
      * touch the page.  This is intentionally after the receipt validation:
      * a failed C017/C040 transaction must never expose a generic inventory
      * renderer in its place. */
+    m11_draw_csb_fmtowns_inventory_slots(state, framebuffer,
+                                         framebufferWidth, framebufferHeight);
     m11_draw_csb_v1_runtime_hud(state, framebuffer, framebufferWidth,
                                 framebufferHeight);
     m11_draw_csb_fmtowns_inventory_values(state, framebuffer,
+                                        framebufferWidth, framebufferHeight);
+    m11_draw_csb_fmtowns_food_water_panel(state, framebuffer,
                                         framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_magic_map_for_scroll(state, framebuffer,
                                               framebufferWidth, framebufferHeight);
@@ -75424,7 +75649,9 @@ static int m11_restore_v1_inventory_panel(M11_GameViewState* state) {
      * F0347:1654-1686 restores F0345's FOOD/WATER page for an empty or
      * ordinary action hand; only a scroll or container selects a different
      * panel. C071 had cleared this flag on press, leaving C017 bare. */
-    if (m11_is_dm1_source_kind(state->sourceKind)) {
+    if (m11_is_dm1_source_kind(state->sourceKind) ||
+        (m11_source_is_csb(state) && m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile))) {
         state->v1FoodWaterPanelActive =
             action_hand == THING_NONE || action_hand == THING_ENDOFLIST ||
             (THING_GET_TYPE(action_hand) != THING_TYPE_SCROLL &&
@@ -82976,6 +83203,16 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
             .inventory[CHAMPION_SLOT_ACTION_HAND] == THING_NONE) {
         state->v1FoodWaterPanelActive = 1;
     }
+    if (m11_source_is_csb(state) && m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        unsigned short hand = state->world.party.champions[championIndex]
+            .inventory[CHAMPION_SLOT_ACTION_HAND];
+        /* F0347 selects F0345 for an empty or ordinary action hand. */
+        state->v1FoodWaterPanelActive =
+            hand == THING_NONE || hand == THING_ENDOFLIST ||
+            (THING_GET_TYPE(hand) != THING_TYPE_SCROLL &&
+             THING_GET_TYPE(hand) != THING_TYPE_CONTAINER);
+    }
     m11_clear_v1_mouth_visual(state);
     /* PANEL.C F0355:2427-2432 -> CHAMDRAW.C F0292:1060-1075 ->
      * PANEL.C F0347/F0342 -> CHEST.C F0333:35-58 opens the English
@@ -85026,6 +85263,79 @@ static int m11_draw_dm1_v1_top_row_receipt(
     return 1;
 }
 
+/* F31 C696, CHAMDRAW.C F0623/F0650. C167 is centered in
+ * C155 (43x7), C179 in C171 (32x29). F0635 clips C015 (45x7)
+ * to the name zone, preserving its source offset. */
+typedef struct M11_CsbF31DamageGeometry {
+    int x, y, source_x, width, height, text_x, text_baseline;
+} M11_CsbF31DamageGeometry;
+
+static int m11_csb_f31_damage_geometry(const M11_GameViewState *state,
+    int slot, int big, int amount, M11_CsbF31DamageGeometry *out)
+{
+    const CSB_V1_BootProfile *boot;
+    const unsigned char *data;
+    size_t size, offset;
+    unsigned ranges, i;
+    int seen = 0, ids[5], types[5], parents[5], xs[5], ys[5];
+    int zone_x, zone_w, zone_h, anchor_x, anchor_y, left, text_w;
+    int image_w = big ? 32 : 45, image_h = big ? 29 : 7;
+    if (!state || !out || slot < 0 || slot >= 4 || amount <= 0 ||
+        !(boot = state->csbBootProfile) || !m11_csb_is_fmtowns_profile(boot))
+        return 0;
+    data = boot->fmtowns_layout696_bytes; size = boot->fmtowns_layout696_size;
+    if (!data || size < 4 || (data[0] | data[1] << 8) != 0xfc0d) return 0;
+    ranges = data[2] | data[3] << 8;
+    if (!ranges || ranges > (size - 4) / 4) return 0;
+    offset = 4 + 4 * (size_t)ranges;
+    ids[0] = 150; ids[1] = 151 + slot;
+    ids[2] = (big ? 171 : 155) + slot;
+    ids[3] = (big ? 175 : 159) + slot;
+    ids[4] = (big ? 179 : 167) + slot;
+    for (i = 0; i < ranges; ++i) {
+        unsigned first = data[4 + 4*i] | data[5 + 4*i] << 8;
+        unsigned last = data[6 + 4*i] | data[7 + 4*i] << 8;
+        unsigned n;
+        if (last < first || (size_t)(last - first + 1) > (size - offset) / 8)
+            return 0;
+        for (n = first; n <= last; ++n, offset += 8) {
+            int k;
+            for (k = 0; k < 5; ++k) if (n == (unsigned)ids[k]) {
+                const unsigned char *p = data + offset;
+                types[k] = p[0] | p[1] << 8; parents[k] = p[2] | p[3] << 8;
+                xs[k] = (int16_t)(p[4] | p[5] << 8);
+                ys[k] = (int16_t)(p[6] | p[7] << 8);
+                seen |= 1 << k;
+            }
+        }
+    }
+    if (seen != 31 || types[0] != 9 || parents[0] != 0 ||
+        types[1] != 1 || parents[1] != ids[0] ||
+        types[2] != 9 || parents[2] != ids[1] ||
+        types[3] != 1 || parents[3] != ids[2] ||
+        types[4] != 10 || parents[4] != ids[3] ||
+        xs[0] != 67 || ys[0] != 29 || ys[1] != 0 ||
+        xs[2] != (big ? 32 : 43) || ys[2] != (big ? 29 : 7) ||
+        xs[3] != (big ? 7 : 0) || ys[3] != 0 || xs[4] || ys[4])
+        return 0;
+    zone_x = xs[1] + xs[3]; zone_w = xs[2]; zone_h = ys[2];
+    anchor_x = zone_x + ((zone_w + 1) >> 1);
+    anchor_y = (zone_h + 1) >> 1;
+    left = anchor_x - ((image_w + 1) >> 1);
+    out->x = left < zone_x ? zone_x : left;
+    out->source_x = out->x - left;
+    out->y = anchor_y - ((image_h + 1) >> 1);
+    out->width = image_w - out->source_x;
+    if (out->width > zone_x + zone_w - out->x)
+        out->width = zone_x + zone_w - out->x;
+    out->height = image_h;
+    text_w = (amount < 10 ? 1 : amount < 100 ? 2 : 3) * 6 - 1;
+    out->text_x = anchor_x - ((text_w + 1) >> 1);
+    /* F0644 uses bottom-5; the M11 glyph helper accepts top+4. */
+    out->text_baseline = anchor_y - 3 + 4;
+    return out->width > 0;
+}
+
 static void m11_draw_party_panel(const M11_GameViewState* state,
                                  unsigned char* framebuffer,
                                  int framebufferWidth,
@@ -85471,10 +85781,11 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
             }
 
 
-            /* GRAPHICS.DAT-backed POISONED label (96×15, graphic 32).
-             * Drawn below the status box when champion is poisoned.
-             * Ref: ReDMCSB INVNTORY.C — drawn when poisonDose > 0. */
-            if (state->assetsAvailable && champ->poisonDose > 0) {
+            /* CSB PANEL.C F0345 draws C032 only on the food/water
+             * inventory panel at C502 when PoisonEventCount is nonzero.
+             * Drawing it below a CSB status box overwrites the dungeon. */
+            if (!m11_source_is_csb(state) &&
+                state->assetsAvailable && champ->poisonDose > 0) {
                 const M11_AssetSlot* poisonLbl = M11_AssetLoader_Load(
                     (M11_AssetLoader*)&state->assetLoader,
                     (unsigned int)dm1_v1_graphic_poisoned_label_pc34());
@@ -85526,8 +85837,16 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                 int useBigDamage =
                     (!useV2PartyHud &&
                      state->inventoryPanelActive &&
-                     slot == state->world.party.activeChampionIndex);
+                     slot == (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT
+                         ? m11_inventory_champion_index(state)
+                         : state->world.party.activeChampionIndex));
                 int drewDamageSurface = 0;
+                M11_CsbF31DamageGeometry f31Geometry = {0};
+                int f31Damage = state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                    m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile);
+                int haveF31Geometry = f31Damage &&
+                    m11_csb_f31_damage_geometry(state, slot, useBigDamage,
+                        state->championDamageAmount[slot], &f31Geometry);
                 /* F0623 presents C015/C016 and its F0053 number as one
                  * source-owned operation.  A loaded but non-M653 768-byte
                  * record must not leave the real backing surface behind
@@ -85544,17 +85863,28 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                         (M11_AssetLoader*)&state->assetLoader,
                         (unsigned int)damageGraphic);
                     if (dmgAsset &&
-                        DM1_ChampionPanel_AssetSurfaceAccepted(
+                        (DM1_ChampionPanel_AssetSurfaceAccepted(
                             damageGraphic, damageGraphic,
                             dmgAsset->loaded, dmgAsset->pixels != NULL,
                             dmgAsset->width, dmgAsset->height,
-                            damageWidth, damageHeight)) {
+                            damageWidth, damageHeight) ||
+                         (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                          dmgAsset->loaded && dmgAsset->pixels &&
+                          dmgAsset->graphicIndex == (unsigned int)damageGraphic &&
+                          dmgAsset->width == ((damageWidth + 15) / 16) * 16 &&
+                          dmgAsset->height == damageHeight))) {
                         int dmgX, dmgY, dmgW, dmgH;
                         int haveDamageGeometry = 0;
-                        if (useBigDamage) {
+                        if (f31Damage) {
+                            if (haveF31Geometry) {
+                                dmgX = f31Geometry.x; dmgY = f31Geometry.y;
+                                dmgW = f31Geometry.width; dmgH = f31Geometry.height;
+                                haveDamageGeometry = 1;
+                            }
+                        } else if (useBigDamage) {
                             DM1_V1_ChampionStatusRectPc34 dmgRect;
                             if (dm1_v1_champion_inventory_damage_indicator_rect_pc34(
-                                    slot, (int)dmgAsset->width,
+                                    slot, damageWidth,
                                     (int)dmgAsset->height, &dmgRect)) {
                                 dmgX = dmgRect.x;
                                 dmgY = dmgRect.y;
@@ -85565,7 +85895,7 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                         } else if (!useV2PartyHud) {
                             DM1_V1_ChampionStatusRectPc34 dmgRect;
                             if (dm1_v1_champion_damage_indicator_rect_pc34(
-                                    slot, (int)dmgAsset->width,
+                                    slot, damageWidth,
                                     (int)dmgAsset->height, &dmgRect)) {
                                 dmgX = dmgRect.x;
                                 dmgY = dmgRect.y;
@@ -85584,7 +85914,7 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                         }
                         if (haveDamageGeometry) {
                             M11_AssetLoader_BlitRegion(dmgAsset,
-                                0, 0, dmgW, dmgH,
+                                f31Damage ? f31Geometry.source_x : 0, 0, dmgW, dmgH,
                                 framebuffer, framebufferWidth, framebufferHeight,
                                 /* ReDMCSB CHAMPION.C F0320 uses
                                  * C10_COLOR_FLESH for both C015 and C016.
@@ -85606,7 +85936,12 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                     dmgStyle.color = M11_COLOR_WHITE;
                     snprintf(dmgNum, sizeof(dmgNum), "%d",
                              state->championDamageAmount[slot]);
-                    if (!useV2PartyHud) {
+                    if (f31Damage) {
+                        if (haveF31Geometry && drewDamageSurface)
+                            m11_draw_v1_damage_number_text(framebuffer,
+                                framebufferWidth, framebufferHeight,
+                                f31Geometry.text_x, f31Geometry.text_baseline, dmgNum);
+                    } else if (!useV2PartyHud) {
                         DM1_V1_ChampionStatusRectPc34 origin;
                         if (dm1_v1_champion_damage_number_origin_variant_pc34(
                                 slot, state->championDamageAmount[slot],

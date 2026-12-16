@@ -1694,6 +1694,8 @@ int csb_v1_fmtowns_game_apply_startup_state(
         free(new_dungeon);
         return 0;
     }
+    memset(runtime->champion_display_damage, 0,
+           sizeof(runtime->champion_display_damage));
     csb_v1_runtime_restore_native_party_scents(runtime, &state->party);
     /* Every saved active record must have its uniquely resolved C04 owner
      * before this point. GROUP.C F0183/F0184 uses the saved table index to

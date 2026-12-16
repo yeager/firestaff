@@ -84,6 +84,18 @@ int csb_v1_media720_f0292_identity_origin(
     const uint8_t *layout, size_t size, int big_endian, size_t text_length,
     int *out_x, int *out_y);
 
+/* PANEL.C F0345/F0344 and COORD.C F0635/F0637, viewport-local. */
+typedef struct CSB_V1_F31FoodWaterLayout {
+    int panel_x, panel_y;
+    int label_x[3], label_y[3];
+    int bar_x[2], bar_y[2], bar_width, bar_height;
+} CSB_V1_F31FoodWaterLayout;
+
+int csb_v1_media720_f0345_food_water_layout(
+    const uint8_t *layout, size_t size, int big_endian,
+    const int label_width[3], const int label_height[3],
+    CSB_V1_F31FoodWaterLayout *out);
+
 /* F31E F0355 labels C547..C549. F31J has no corresponding text calls. */
 int csb_v1_media720_f0355_label_origin(
     const uint8_t *layout, size_t size, int big_endian, int label_index,

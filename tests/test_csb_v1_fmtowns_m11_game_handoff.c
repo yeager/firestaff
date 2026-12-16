@@ -204,6 +204,103 @@ static uint16_t f31_find_original_food_thing(
     return THING_NONE;
 }
 
+static uint8_t *load_profile_graphics(const CSB_V1_BootProfile *profile,
+                                      size_t *out_size);
+
+static void check_f31_inventory_slots(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    CSB_V1_RuntimeProfile *runtime = profile ? &profile->runtime : NULL;
+    CSB_V1_Champion *champ;
+    CSB_V1_FmtownsItemDecodeReceipt receipt;
+    uint8_t framebuffer[320 * 200], decoded[256 * 32];
+    uint8_t *graphics;
+    size_t graphics_size = 0;
+    uint16_t saved_slots[3], thing;
+    unsigned int saved_wounds;
+    int saved_acting, owner, icon, vx, vy;
+    int matched = 0, expected = 0, frames = 0, objects = 0;
+    if (!runtime || !runtime->party_state_valid) {
+        CHECK(0, "F31 inventory slot test requires native party");
+        return;
+    }
+    owner = view->dm1InventoryChampionOrdinal - 1;
+    if (owner < 0 || owner >= runtime->party_state.ChampionCount ||
+        owner >= CHAMPION_MAX_PARTY) {
+        CHECK(0, "F31 inventory slot test requires selected champion");
+        return;
+    }
+    champ = &runtime->party_state.Champions[owner];
+    thing = f31_find_original_food_thing(runtime, &icon);
+    graphics = load_profile_graphics(profile, &graphics_size);
+    CHECK(thing != THING_NONE && icon >= 168 && icon <= 175 && graphics,
+          "F31 inventory slot test has an original object and GRAPHICS.DAT");
+    if (thing == THING_NONE || icon < 0 || !graphics) {
+        free(graphics);
+        return;
+    }
+    for (int i = 0; i < 3; ++i) saved_slots[i] = champ->Slots[i];
+    saved_wounds = champ->Wounds;
+    saved_acting = runtime->acting_champion_ordinal;
+    champ->Slots[0] = thing;
+    champ->Slots[1] = champ->Slots[2] = THING_NONE;
+    champ->Wounds = (uint16_t)((champ->Wounds & ~7u) | 1u);
+    runtime->acting_champion_ordinal = owner + 1;
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    memset(framebuffer, 0x5a, sizeof(framebuffer));
+    M11_GameView_Draw(view, framebuffer, 320, 200);
+    for (int slot = 0; slot < 3; ++slot) {
+        int x = vx + profile->fmtowns_inventory_rectangle_x[slot];
+        int y = vy + profile->fmtowns_inventory_rectangle_y[slot];
+        int frame = slot == 0 ? 34 : slot == 1 ? 35 : 33;
+        int icon_index = slot == 0 ? icon : 212 + slot * 2;
+        memset(&receipt, 0, sizeof(receipt));
+        if (csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                (uint16_t)frame, decoded, sizeof(decoded), &receipt) &&
+            receipt.valid && receipt.width == 18 && receipt.height == 18) {
+            for (int row = 0; row < 18; ++row) {
+                for (int col = 0; col < 18; ++col) {
+                    uint8_t pixel = decoded[row * 18 + col];
+                    int px = x - 1 + col, py = y - 1 + row;
+                    if ((row > 0 && row < 17 && col > 0 && col < 17) ||
+                        pixel == 12 || px < 0 || px >= 320 ||
+                        py < 0 || py >= 200) continue;
+                    ++expected;
+                    ++frames;
+                    if (framebuffer[py * 320 + px] == pixel) ++matched;
+                }
+            }
+        }
+        memset(&receipt, 0, sizeof(receipt));
+        if (csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                (uint16_t)(42 + icon_index / 32), decoded, sizeof(decoded),
+                &receipt) && receipt.valid &&
+            receipt.width >= 256 && receipt.height >= 32) {
+            for (int row = 0; row < 16; ++row) {
+                for (int col = 0; col < 16; ++col) {
+                    int sx = (icon_index & 15) * 16 + col;
+                    int sy = ((icon_index & 31) >> 4) * 16 + row;
+                    uint8_t pixel = decoded[sy * receipt.width + sx];
+                    int px = x + col, py = y + row;
+                    if (px < 0 || px >= 320 || py < 0 || py >= 200) continue;
+                    ++expected;
+                    ++objects;
+                    if (framebuffer[py * 320 + px] == pixel) ++matched;
+                }
+            }
+        }
+    }
+    for (int i = 0; i < 3; ++i) champ->Slots[i] = saved_slots[i];
+    champ->Wounds = (uint16_t)saved_wounds;
+    runtime->acting_champion_ordinal = saved_acting;
+    free(graphics);
+    if (matched != expected || objects != 768 || frames == 0)
+        fprintf(stderr, "F31 F0291 slots matched=%d expected=%d frames=%d icons=%d\n",
+                matched, expected, frames, objects);
+    CHECK(matched == expected && objects == 768 && frames > 0,
+          "F31 F0291 draws native wounded, acting and normal frames and opaque object/empty icons");
+}
+
 static uint16_t f31_find_original_water_potion(
     const CSB_V1_RuntimeProfile *runtime)
 {
@@ -1246,6 +1343,119 @@ static void check_f31_native_spell_casts(M11_GameViewState *view)
     }
     free(saved_runtime);
     free(saved_view);
+}
+
+/* F31 F0623/F0650 pixel oracle. C696 C150..182 is independently
+ * checked below. C015 clips one source column on each side; C016 fits
+ * its portrait zone. TEXT.C F0645 measures 6*n-1 by 6 pixels. */
+static int f31_damage_test_record(const CSB_V1_BootProfile *bp, unsigned id,
+                                  int type, int parent, int x, int y)
+{
+    const unsigned char *p = bp->fmtowns_layout696_bytes;
+    size_t size = bp->fmtowns_layout696_size, off;
+    unsigned ranges, i;
+    if (!p || size < 4 || (p[0] | p[1] << 8) != 0xfc0d) return 0;
+    ranges = p[2] | p[3] << 8;
+    if (ranges > (size - 4) / 4) return 0;
+    off = 4 + 4 * (size_t)ranges;
+    for (i = 0; i < ranges; ++i) {
+        unsigned first = p[4 + 4*i] | p[5 + 4*i] << 8;
+        unsigned last = p[6 + 4*i] | p[7 + 4*i] << 8;
+        unsigned n;
+        if (last < first || (size_t)(last - first + 1) > (size - off) / 8) return 0;
+        for (n = first; n <= last; ++n, off += 8) if (n == id) {
+            const unsigned char *q = p + off;
+            return (q[0] | q[1] << 8) == type &&
+                   (q[2] | q[3] << 8) == parent &&
+                   (int16_t)(q[4] | q[5] << 8) == x &&
+                   (int16_t)(q[6] | q[7] << 8) == y;
+        }
+    }
+    return 0;
+}
+
+static void check_f31_damage_pixels(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *bp = view->csbBootProfile;
+    CSB_V1_PartyState party;
+    uint16_t damage[CSB_V1_MAX_CHAMPIONS];
+    unsigned char frame[320 * 200];
+    const M11_AssetSlot *small, *big;
+    int inventory, ordinal, overlay, map, food, eye, i, j;
+    static const int amounts[] = {7, 42, 123};
+    if (!bp || !bp->runtime.party_state_valid) {
+        CHECK(0, "F31 damage fixture has native party");
+        return;
+    }
+    CHECK(f31_damage_test_record(bp, 150, 9, 0, 67, 29),
+          "F31 native C150 status root");
+    for (i = 0; i < 2; ++i) {
+        CHECK(f31_damage_test_record(bp, 151+i, 1, 150, 69*i, 0) &&
+              f31_damage_test_record(bp, 155+i, 9, 151+i, 43, 7) &&
+              f31_damage_test_record(bp, 159+i, 1, 155+i, 0, 0) &&
+              f31_damage_test_record(bp, 167+i, 10, 159+i, 0, 0) &&
+              f31_damage_test_record(bp, 171+i, 9, 151+i, 32, 29) &&
+              f31_damage_test_record(bp, 175+i, 1, 171+i, 7, 0) &&
+              f31_damage_test_record(bp, 179+i, 10, 175+i, 0, 0),
+              "F31 native damage zone hierarchy");
+    }
+    small = M11_AssetLoader_Load(&view->assetLoader, 15);
+    big = M11_AssetLoader_Load(&view->assetLoader, 16);
+    CHECK(small && small->pixels && small->width == 45 && small->height == 7 &&
+          big && big->pixels && big->width == 32 && big->height == 29 &&
+          M11_Font_IsLoaded(&view->originalFont), "F31 native damage graphics and font");
+    if (!small || !small->pixels || !big || !big->pixels) return;
+    party = bp->runtime.party_state;
+    memcpy(damage, bp->runtime.champion_display_damage, sizeof(damage));
+    inventory = view->inventoryPanelActive; ordinal = view->dm1InventoryChampionOrdinal;
+    overlay = view->dialogOverlayActive; map = view->mapOverlayActive;
+    food = view->v1FoodWaterPanelActive; eye = view->v1EyePressActive;
+    bp->runtime.party_state.ChampionCount = 2;
+    bp->runtime.party_state.Champions[1] = bp->runtime.party_state.Champions[0];
+    view->inventoryPanelActive = 1; view->dm1InventoryChampionOrdinal = 1;
+    view->dialogOverlayActive = view->mapOverlayActive = 0;
+    view->v1FoodWaterPanelActive = view->v1EyePressActive = 0;
+    for (j = 0; j < 3; ++j) {
+        char text[8];
+        int n, slot, wrong = 0, compared = 0;
+        snprintf(text, sizeof(text), "%d", amounts[j]);
+        n = (int)strlen(text);
+        memset(bp->runtime.champion_display_damage, 0, sizeof(damage));
+        bp->runtime.champion_display_damage[0] = amounts[j];
+        bp->runtime.champion_display_damage[1] = amounts[j];
+        memset(frame, 0x5a, sizeof(frame));
+        M11_GameView_Draw(view, frame, 320, 200);
+        for (slot = 0; slot < 2; ++slot) {
+            const M11_AssetSlot *art = slot == 0 ? big : small;
+            int dest_x = slot * 69 + (slot == 0 ? 7 : 0);
+            int src_x = slot == 0 ? 0 : 1;
+            int w = slot == 0 ? 32 : 43, h = slot == 0 ? 29 : 7;
+            int tx = slot * 69 + (slot == 0 ? 23 : 22) - 3*n;
+            int ty = slot == 0 ? 12 : 1;
+            int x, y;
+            for (y = 0; y < h; ++y) for (x = 0; x < w; ++x) {
+                int px = dest_x + x, py = y;
+                unsigned char expected = art->pixels[y * art->width + src_x + x];
+                int glyph = px - tx;
+                if (glyph >= 0 && glyph < n * 6 && py >= ty && py < ty + 6) {
+                    int ch = (unsigned char)text[glyph / 6];
+                    int bit = M11_Font_GetPixel(&view->originalFont,
+                        ch * 8 + 3 + glyph % 6, py - ty);
+                    expected = bit ? 15 : 8;
+                } else if (expected == 10) continue;
+                ++compared;
+                if (frame[py * 320 + px] != expected) ++wrong;
+            }
+        }
+        if (wrong) fprintf(stderr, "F31 damage %s pixels wrong=%d compared=%d\n",
+                           text, wrong, compared);
+        CHECK(compared > 100 && !wrong, "F31 F0623 C015/C016 source pixels and centered digits");
+    }
+    bp->runtime.party_state = party;
+    memcpy(bp->runtime.champion_display_damage, damage, sizeof(damage));
+    view->inventoryPanelActive = inventory; view->dm1InventoryChampionOrdinal = ordinal;
+    view->dialogOverlayActive = overlay; view->mapOverlayActive = map;
+    view->v1FoodWaterPanelActive = food; view->v1EyePressActive = eye;
 }
 
 int main(void)
@@ -3702,6 +3912,26 @@ int main(void)
               "F31 F0115 draws the adjacent retail Prison group with a native sprite");
         CHECK(f31_visible_group_sprite_matches_img2(&view),
               "F31 Prison group sprite is byte-identical to its selected IMG2 record");
+        /* PANEL.C F0345 owns C032 only inside the food/water panel.
+         * A poisoned champion must not paint it below a status box over
+         * the live dungeon. Compare the non-viewport HUD strip with a
+         * second draw using the actual native party as the source. */
+        if (live_profile && live_profile->runtime.party_state.ChampionCount > 0) {
+            CSB_V1_Champion *champion =
+                &((CSB_V1_BootProfile *)live_profile)->runtime.party_state.Champions[0];
+            unsigned int old_dose = champion->PoisonDose;
+            unsigned int old_count = champion->PoisonEventCount;
+            unsigned char clean_strip[320 * 31];
+            M11_GameView_Draw(&view, framebuffer, 320, 200);
+            memcpy(clean_strip, framebuffer, sizeof(clean_strip));
+            champion->PoisonDose = 1u;
+            champion->PoisonEventCount = 1u;
+            M11_GameView_Draw(&view, framebuffer, 320, 200);
+            CHECK(memcmp(clean_strip, framebuffer, sizeof(clean_strip)) == 0,
+                  "F31 poison does not draw the C502 inventory label on the status row");
+            champion->PoisonDose = old_dose;
+            champion->PoisonEventCount = old_count;
+        }
         /* F31's real west Prison square contains an 8-byte type-3 Thing
          * before its 16-byte C04 group. Exercise the retail PUNCH row through
          * C696 and prove the combat chain reaches that group, applies an
@@ -4411,6 +4641,43 @@ int main(void)
                   &view, 50, 10, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                   M11_GAME_INPUT_REDRAW && view.inventoryPanelActive,
               "F31 C187 opens inventory for native identity rendering");
+        {
+            CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+            int owner = view.dm1InventoryChampionOrdinal - 1;
+            int matched = 0, visible = 0;
+            CHECK(view.v1FoodWaterPanelActive,
+                  "F31 F0347 selects the food/water panel for an ordinary action hand");
+            if (profile && owner >= 0 &&
+                owner < profile->runtime.party_state.ChampionCount) {
+                CSB_V1_Champion *champion = &profile->runtime.party_state.Champions[owner];
+                unsigned int old_count = champion->PoisonEventCount;
+                const M11_AssetSlot *poison;
+                int vx, vy;
+                champion->PoisonEventCount = 1u;
+                M11_GameView_Draw(&view, framebuffer, 320, 200);
+                poison = M11_AssetLoader_Load(&view.assetLoader, 32u);
+                csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+                if (poison && poison->pixels) {
+                    int japanese = profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA;
+                    /* Native C696 C502 differs between F31E and F31J. */
+                    int left = vx + (japanese ? 132 : 112);
+                    int top = vy + 52 + (japanese ? 63 : 58) -
+                              (((int)poison->height + 1) >> 1);
+                    for (int y = 0; y < (int)poison->height; ++y)
+                        for (int x = 0; x < (int)poison->width; ++x) {
+                            unsigned char pixel = poison->pixels[y * poison->width + x];
+                            if (pixel == 12u) continue;
+                            ++visible;
+                            if (framebuffer[(top + y) * 320 + left + x] == pixel)
+                                ++matched;
+                        }
+                }
+                CHECK(visible > 20 && matched == visible,
+                      "F31 F0345 draws the native C032 at C502 for a poisoned champion");
+                champion->PoisonEventCount = (unsigned char)old_count;
+            }
+        }
+        check_f31_inventory_slots(&view);
         CHECK(f31_check_inventory_status_portrait(&view),
               "F31 F0354 presents the selected original C175 portrait");
         CHECK(f31_check_inventory_identity(&view),
@@ -5047,6 +5314,8 @@ int main(void)
             CHECK(0, "F31 projectile gate fixture has a live party");
         }
     }
+
+    check_f31_damage_pixels(&view);
 
     /* Real F31 scroll, native C012/C024, and the M11 inventory dispatch. */
     {

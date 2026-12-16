@@ -612,6 +612,9 @@ typedef struct {
      * them before it advances G0313. */
     uint16_t                champion_pending_damage[CSB_V1_MAX_CHAMPIONS];
     uint16_t                champion_pending_wounds[CSB_V1_MAX_CHAMPIONS];
+    /* F0623's last displayed damage, retained until the C12 redraw.
+     * This is presentation state, not a CHARDESC save field. */
+    uint16_t                champion_display_damage[CSB_V1_MAX_CHAMPIONS];
 
     /* ── State machine ─────────────────────────── */
     int                     state;   /* CSB_STATE_* enum */

@@ -6256,6 +6256,73 @@ static void expect_atari_native_shield_borders(M11_GameViewState *view)
     free(frame);
 }
 
+/* CASTER.C F0394 and MENU.C F0392: native C011 rows and M653
+ * glyphs complete the static C009 background on the Atari HUD. */
+static void expect_atari_native_spell_strip(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    unsigned char *frame = malloc(320u * 200u);
+    int old_caster, old_inventory;
+    unsigned char old_step, old_symbols[sizeof(profile->runtime.party_state.Champions[0].Incantation)];
+    const M11_AssetSlot *lines;
+    unsigned int nonzero = 0, mismatches = 0;
+    if (!profile || !profile->runtime.party_state_valid ||
+        profile->runtime.party_state.ChampionCount < 1 || !frame) {
+        expect_true(0, "Atari spell strip has a native champion and framebuffer");
+        free(frame);
+        return;
+    }
+    old_caster = profile->runtime.magic_caster_index;
+    old_inventory = view->inventoryPanelActive;
+    view->inventoryPanelActive = 0;
+    old_step = profile->runtime.party_state.Champions[0].SymbolStep;
+    memcpy(old_symbols, profile->runtime.party_state.Champions[0].Incantation,
+           sizeof(old_symbols));
+    profile->runtime.magic_caster_index = -1;
+    memset(frame, 0, 320u * 200u);
+    M11_GameView_Draw(view, frame, 320, 200);
+    for (int y = 42; y <= 74; ++y)
+        for (int x = 224; x < 320; ++x)
+            nonzero += frame[y * 320 + x] != 0;
+    expect_true(nonzero == 0, "Atari F0394 clears the spell strip with no caster");
+    profile->runtime.magic_caster_index = 0;
+    profile->runtime.party_state.Champions[0].SymbolStep = 1;
+    memset(profile->runtime.party_state.Champions[0].Incantation, 0, sizeof(old_symbols));
+    profile->runtime.party_state.Champions[0].Incantation[0] = 96;
+    memset(frame, 0, 320u * 200u);
+    M11_GameView_Draw(view, frame, 320, 200);
+    lines = M11_AssetLoader_Load(&view->assetLoader, 11u);
+    if (!lines || !lines->loaded || !lines->pixels ||
+        lines->width != 96 || lines->height != 36 ||
+        !M11_Font_IsLoaded(&view->originalFont)) {
+        expect_true(0, "Atari spell strip uses authentic C011 and M653");
+    } else {
+        for (int y = 0; y < 24; ++y)
+            for (int x = 0; x < 7; ++x)
+                if (frame[(50 + y) * 320 + 224 + x] !=
+                    lines->pixels[(12 + y) * 96 + x]) ++mismatches;
+        expect_true(mismatches == 0, "Atari F0394 copies C011's second and third rows");
+        mismatches = 0;
+        for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row) {
+            for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                unsigned char expected = M11_Font_GetPixel(&view->originalFont,
+                    102 * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row) ? 4 : 0;
+                if (frame[(54 + row) * 320 + 239 + col] != expected) ++mismatches;
+                expected = M11_Font_GetPixel(&view->originalFont,
+                    96 * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row) ? 4 : 0;
+                if (frame[(66 + row) * 320 + 241 + col] != expected) ++mismatches;
+            }
+        }
+        expect_true(mismatches == 0, "Atari F0397/F0398 use native rune rows and M653 glyphs");
+    }
+    profile->runtime.magic_caster_index = old_caster;
+    view->inventoryPanelActive = old_inventory;
+    profile->runtime.party_state.Champions[0].SymbolStep = old_step;
+    memcpy(profile->runtime.party_state.Champions[0].Incantation, old_symbols,
+           sizeof(old_symbols));
+    free(frame);
+}
+
 static void run_real_atari_st_launcher_handoffs_if_available(void) {
     static const int requested_modes[] = {
         M12_PRESENTATION_V1_ORIGINAL,
@@ -6573,6 +6640,7 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
                     "Atari ST runtime retains M12's resolved presentation mode");
         if (requested == M12_PRESENTATION_V1_ORIGINAL) {
             expect_atari_first_mirror_from_fresh_start(&view);
+            expect_atari_native_spell_strip(&view);
             expect_atari_native_shield_borders(&view);
             expect_atari_f0349_empty_hand_route(&view);
         } else {

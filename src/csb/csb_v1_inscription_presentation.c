@@ -379,6 +379,56 @@ int csb_v1_media720_f0354_portrait_origin(
     return *out_x >= 0 && *out_y >= 0 && *out_x + 32 <= 320 && *out_y + 29 <= 200;
 }
 
+int csb_v1_media720_f0345_food_water_layout(
+    const uint8_t *layout, size_t size, int be,
+    const int label_width[3], const int label_height[3],
+    CSB_V1_F31FoodWaterLayout *out)
+{
+    CSB_V1_LayoutRecordView panel_size, panel, bar_size, zone;
+    CSB_V1_F31FoodWaterLayout result;
+    int i;
+    if (!out || !label_width || !label_height ||
+        !layout_record(layout, size, be, 100u, &panel_size) ||
+        panel_size.type != 9u || panel_size.parent != 4u ||
+        panel_size.data1 != 144 || panel_size.data2 != 73 ||
+        !layout_record(layout, size, be, 101u, &panel) ||
+        panel.type != 0u || panel.parent != 100u ||
+        !layout_record(layout, size, be, 102u, &bar_size) ||
+        bar_size.type != 9u || bar_size.parent != 101u ||
+        bar_size.data1 <= 0 || bar_size.data2 <= 0) return 0;
+    memset(&result, 0, sizeof(result));
+    result.panel_x = panel.data1 - ((panel_size.data1 + 1) >> 1);
+    result.panel_y = panel.data2 - ((panel_size.data2 + 1) >> 1);
+    if (result.panel_x < 0 || result.panel_y < 0 ||
+        result.panel_x + 144 > 224 || result.panel_y + 73 > 136) return 0;
+    for (i = 0; i < 3; ++i) {
+        if (label_width[i] <= 0 || label_height[i] <= 0 ||
+            !layout_record(layout, size, be, (uint16_t)(500 + i), &zone) ||
+            zone.type != 8u || zone.parent != 101u) return 0;
+        /* Type 8 anchors the left edge and vertical midpoint. */
+        result.label_x[i] = result.panel_x + zone.data1;
+        result.label_y[i] = result.panel_y + zone.data2 -
+                            ((label_height[i] + 1) >> 1);
+        if (result.label_x[i] < 0 || result.label_y[i] < 0 ||
+            result.label_x[i] + label_width[i] > 224 ||
+            result.label_y[i] + label_height[i] > 136) return 0;
+    }
+    result.bar_width = bar_size.data1;
+    result.bar_height = bar_size.data2;
+    for (i = 0; i < 2; ++i) {
+        if (!layout_record(layout, size, be, (uint16_t)(103 + i), &zone) ||
+            zone.type != 8u || zone.parent != 102u) return 0;
+        result.bar_x[i] = result.panel_x + zone.data1;
+        result.bar_y[i] = result.panel_y + zone.data2 -
+                          ((result.bar_height + 1) >> 1);
+        if (result.bar_x[i] < 0 || result.bar_y[i] < 0 ||
+            result.bar_x[i] + result.bar_width > 224 ||
+            result.bar_y[i] + result.bar_height > 136) return 0;
+    }
+    *out = result;
+    return 1;
+}
+
 int csb_v1_media720_f0292_status_name_origin(
     const uint8_t *layout, size_t size, int be, int champion_index,
     int *out_x, int *out_y)
