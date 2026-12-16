@@ -1,3 +1,11 @@
+## 2026-12-16 — verify the text-to-bounds projection
+
+An integration test reads the authentic JP packed record, resolves its text,
+copies the bytes and decodes the three observed bounds values. The optional
+source verifier compares the projection with independently captured copy and
+bounds traces. Both tests passed on TRV2 with the private media and traces.
+These captures do not establish live world ownership or an atomic causal trace.
+
 ## 2026-12-16 — model scene dispatch and text resources
 
 The native dispatcher preserves the source call boundaries through cases 1
