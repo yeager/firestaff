@@ -12407,6 +12407,12 @@ static int csb_v1_runtime_apply_group_fall_damage(
         damage = base_attack + F0732_COMBAT_RngRandom_Compat(
             &rng,
             random_window);
+        /* F0191 draws each attack before F0190 rejects Defense 255. */
+        {
+            const struct CreatureBehaviorProfile_Compat *creature =
+                CREATURE_GetProfile_Compat(group_record[4]);
+            if (creature && creature->baseDefense == 255) continue;
+        }
         if (damage < 1) damage = 1;
         if (damage >= (int)hp) {
             if (!csb_v1_runtime_pack_dead_group_creature(
@@ -12778,6 +12784,13 @@ static int csb_v1_runtime_apply_projectile_group_action(
                 return 2;
             }
             if (action->rawAttackValue < 0) return 0;
+            /* F0190 rejects Defense 255. F0217 still schedules C30 for
+             * this surviving group after a positive scaled impact. */
+            {
+                const struct CreatureBehaviorProfile_Compat *creature =
+                    CREATURE_GetProfile_Compat(thing_record[4]);
+                if (creature && creature->baseDefense == 255) return 1;
+            }
             if (action->rawAttackValue >= (int)hp) {
                 return csb_v1_runtime_pack_dead_group_creature(
                     profile,
@@ -22467,11 +22480,35 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
     }
     if (tick_result.emittedCombatAction &&
         tick_result.outAction.kind == COMBAT_ACTION_APPLY_DAMAGE_GROUP) {
-        (void)csb_v1_runtime_apply_projectile_group_action(
+        int applied = csb_v1_runtime_apply_projectile_group_action(
             profile,
             &tick_result.outAction,
             projectile,
             uses_shared_rng ? &rng : NULL);
+        /* F0219 calls F0217 after entering the destination square.
+         * F0217 queues C30 after F0190 unless the group was destroyed. */
+        if (applied == 1 && profile->dungeon_handle) {
+            const struct CombatAction_Compat *action = &tick_result.outAction;
+            CSB_V1_DungeonData *dungeon = profile->dungeon_handle;
+            int thing = csb_v1_dungeon_get_first_thing(
+                dungeon, action->targetMapIndex, action->targetMapX,
+                action->targetMapY);
+            int guard;
+            for (guard = 0; guard < 128 && thing >= 0 &&
+                 thing != 0xFFFE && thing != 0xFFFF; ++guard) {
+                int type = -1, size = 0;
+                const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                    dungeon, (uint16_t)thing, &type, NULL, &size);
+                if (!record || size < 2) break;
+                if (type == 4) {
+                    csb_v1_runtime_schedule_projectile_group_reaction(
+                        profile, (uint16_t)thing, action->targetMapIndex,
+                        action->targetMapX, action->targetMapY);
+                    break;
+                }
+                thing = csb_v1_runtime_read_u16(record);
+            }
+        }
     } else if (tick_result.emittedCombatAction &&
                tick_result.outAction.kind ==
                    COMBAT_ACTION_APPLY_DAMAGE_CHAMPION) {

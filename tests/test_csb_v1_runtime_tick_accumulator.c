@@ -5327,6 +5327,32 @@ static void test_c38_quarter_square_repositions_before_melee(void)
               count_queued_event_type(
                   &profile, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 0,
           "Black Flame healing consumes C14 without explosion or C30 reaction");
+
+    /* F0219 enters a new square and calls F0217. F0190 rejects Defense
+     * 255, but F0217 still queues C30 for the surviving group. */
+    make_c38_wasp_projectile_fixture(
+        &profile, &dungeon, raw, 1, 200u, 0u);
+    raw[86] = CSB_CREATURE_TYPE_LORD_CHAOS;
+    raw[87] = 0xFFu;
+    profile.active_group_state[0].cells = 0xFFu;
+    dungeon.square_first_thing_count = 2;
+    raw[real_format_square_offset(1, 0)] =
+        (uint8_t)((1u << 5) | 0x10u);
+    test_put_le16(raw, 62, 0u);
+    test_put_le16(raw, 66, THING_ENDOFLIST);
+    test_put_le16(raw, 68, (uint16_t)(4u << 10));
+    queue_c14_fireball_for_black_flame(&profile, raw);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "immune group projectile advances");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "immune group projectile impact dispatches");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "immune group projectile crosses into target");
+    CHECK(test_get_le16(raw, 88) == 200u,
+          "F0190 leaves Defense 255 creature health unchanged");
+    CHECK(profile.projectiles.count == 0 && count_queued_event_type(
+              &profile, DM1_EVENT_GROUP_REACTION_HIT_BY_PROJECTILE) == 1,
+          "F0217 consumes C14 and queues C30 for the immune survivor");
 }
 
 static void test_csb_f0213_giggler_death_has_no_fixed_drop_sound(void)
