@@ -806,7 +806,8 @@ static void expect_amiga_native_spell_families(M11_GameViewState *view, const ch
     } spells[] = {
         {{0, 3, 3, 0}, {0x60, 0x69, 0x6f, 0}, 3, 3, 16, 0xa802, 0x00696f00u},
         {{0, 2, 3, 4}, {0x60, 0x68, 0x6f, 0x76}, 4, 4, 17, 0x5803, 0x00686f76u},
-        {{0, 4, 3, 5}, {0x60, 0x6a, 0x6f, 0x77}, 4, 1, 15, 0x3013, 0x006a6f77u}
+        {{0, 4, 3, 5}, {0x60, 0x6a, 0x6f, 0x77}, 4, 1, 15, 0x3013, 0x006a6f77u},
+        {{0, 2, 2, 4}, {0x60, 0x68, 0x6e, 0x76}, 4, 4, 17, 0x7822, 0x00686e76u}
     };
     CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
     if (!profile || !profile->amiga_magic_rune_cost_table.valid) {
@@ -882,16 +883,16 @@ static void expect_amiga_native_spell_families(M11_GameViewState *view, const ch
             DM1_MAP_TIME_TIME(runtime->timeline_queue.events[champion->EnableActionEventIndex].map_time)
                 == now + (unsigned)(spells[n].descriptor >> 10) &&
             view->actionDisabledTicks[caster] > 0, "Amiga native spell schedules C11 and gates actions");
-        if (n == 0) {
+        if (n == 0 || n == 3) {
             expect_true(runtime->projectiles.count == before_count + 1 &&
                 view->world.projectileDisabledMovementTicks == 4 &&
                 view->world.lastProjectileDisabledMovementDirection == (runtime->party_dir & 3),
-                "Amiga Fireball creates C14 and gates movement");
+                "Amiga projectile spell creates C14 and gates movement");
             int found = 0;
             for (int j = 0; j < runtime->timeline_queue.maxEvents; ++j)
                 if (runtime->timeline_queue.events[j].type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS &&
                     DM1_MAP_TIME_TIME(runtime->timeline_queue.events[j].map_time) == now + 1u) ++found;
-            expect_true(found == 1, "Amiga Fireball queues native first C48");
+            expect_true(found == 1, "Amiga projectile spell queues native first C48");
         } else {
             expect_true(n == 1 ? runtime->party_state.MagicalLightAmount > light :
                                  runtime->party_state.MagicalLightAmount < light,
@@ -2044,6 +2045,64 @@ static void expect_amiga_f0410_failure_feedback(M11_GameViewState *view)
     view->dm1V1TextMessage = saved_text;
     (void)M11_GameView_ClearSpell(view);
     view->spellPanelOpen = 0;
+}
+
+/* Exercise the actual A35E G0487 Ku record through the M11 cast
+ * dispatcher. F0412 must retain paid symbols on a missing hand flask. */
+static void expect_amiga_f0412_potion_dispatch(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_Champion *native;
+    CSB_V1_Champion saved;
+    DM1_V1_TextMessageState saved_text;
+    const uint8_t runes[4] = {0x60, 0x69, 0x70, 0x72};
+    const CSB_V1_MagicSpellPc34 *spell;
+    uint32_t saved_seed;
+    int caster, saved_mana;
+    if (!profile || !profile->runtime.party_state_valid) {
+        expect_true(0, "Amiga potion dispatch has a native party");
+        return;
+    }
+    caster = profile->runtime.magic_caster_index;
+    if (caster < 0) caster = profile->runtime.leader_index;
+    spell = csb_v1_magic_spell_lookup_pc34(&profile->atari_magic_spell_table, runes);
+    if (!spell || spell->spell_id != 0x00697072u || spell->descriptor != 0x3c71u ||
+        caster < 0 || caster >= profile->runtime.party_state.ChampionCount ||
+        caster >= view->world.party.championCount || caster >= CHAMPION_MAX_PARTY) {
+        expect_true(0, "Amiga potion dispatch has original Ku record and caster");
+        return;
+    }
+    native = &profile->runtime.party_state.Champions[caster];
+    saved = *native;
+    saved_mana = view->world.party.champions[caster].mana.current;
+    saved_text = view->dm1V1TextMessage;
+    saved_seed = profile->runtime.csbwin_random_seed;
+    native->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+    native->Slots[CSB_V1_SLOT_READY_HAND] = THING_NONE;
+    native->SkillExperienceValid = 1;
+    native->SkillExperience[13] = 100000;
+    native->SkillTemporaryExperience[13] = 0;
+    native->CurrentMana = 1000;
+    view->world.party.champions[caster].mana.current = 1000;
+    profile->runtime.csbwin_random_seed_valid = 1;
+    profile->runtime.csbwin_random_seed = 0;
+    dm1_v1_text_init(&view->dm1V1TextMessage);
+    expect_true(M11_GameView_OpenSpellPanel(view) == 1 &&
+                    M11_GameView_EnterRune(view, 0) == 1 &&
+                    M11_GameView_EnterRune(view, 3) == 1 &&
+                    M11_GameView_EnterRune(view, 4) == 1 &&
+                    M11_GameView_EnterRune(view, 0) == 1 &&
+                    M11_GameView_CastSpell(view) == 1 &&
+                    view->spellPanelOpen && view->spellBuffer.runeCount == 4 &&
+                    native->Incantation[3] == 0x72 && native->SymbolStep == 0 &&
+                    amiga_f0410_text_contains(view, "NEEDS AN EMPTY FLASK IN HAND FOR POTION."),
+                "Amiga F0412 missing flask prints F0410 and retains paid symbols");
+    (void)M11_GameView_ClearSpell(view);
+    view->spellPanelOpen = 0;
+    *native = saved;
+    view->world.party.champions[caster].mana.current = (unsigned short)saved_mana;
+    profile->runtime.csbwin_random_seed = saved_seed;
+    view->dm1V1TextMessage = saved_text;
 }
 
 static void expect_amiga_f0349_empty_hand_route(M11_GameViewState *view,
@@ -6931,6 +6990,7 @@ static void run_real_amiga35_english_direct_handoff_if_available(void) {
     expect_native_live_mirror_and_command_handoff(
         &view, "A35E direct APPB handoff reaches a live native C127 mirror");
     expect_amiga_f0410_failure_feedback(&view);
+    expect_amiga_f0412_potion_dispatch(&view);
     expect_amiga_f0399_rune_mana(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A35E C545 pointer opens the source food/water panel");

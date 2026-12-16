@@ -2940,6 +2940,13 @@ typedef struct {
     int light_ticks;
     int disabled_ticks;
 } CSB_V1_TorchCastReceiptPc34;
+/* F0412 potion family. Result 3 means no flask, so F0408 retains
+ * the paid symbols; results 1 and 2 clear them. */
+int csb_v1_runtime_cast_potion_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    int inventory_champion_index, uint32_t spell_id, uint8_t base_skill,
+    uint8_t skill_index, uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out);
+
 int csb_v1_runtime_cast_torch_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index,
     uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
@@ -2948,6 +2955,12 @@ int csb_v1_runtime_cast_torch_pc34(
 /* F0412 Light/Darkness use the same paid-rune, skill and C70/C11
  * transaction as Torch. Only the authenticated G0487 records are accepted. */
 int csb_v1_runtime_cast_light_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out);
+
+/* F0412 Party Shield (C74), using the authenticated G0487 record. */
+int csb_v1_runtime_cast_party_shield_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index,
     uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
     uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out);
@@ -2966,6 +2979,12 @@ typedef struct {
     int movement_direction;
 } CSB_V1_FireballCastReceiptPc34;
 int csb_v1_runtime_cast_fireball_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_FireballCastReceiptPc34 *out);
+
+/* F0412 Lightning Bolt shares the native projectile transaction with Fireball. */
+int csb_v1_runtime_cast_lightning_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index,
     uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
     uint16_t attributes, CSB_V1_FireballCastReceiptPc34 *out);
@@ -3179,6 +3198,7 @@ typedef struct {
     /* CHARDESC::poisonCount is distinct from the generic accumulated
      * PoisonDose. CSBWin Viewport.cpp::DisplayFoodWater gates C032 here. */
     uint8_t csbwin_poison_count[CHAMPION_MAX_PARTY];
+    int16_t party_shield_defense;
 } CSB_V1_RuntimePartyMirrorReceipt_PC34;
 typedef struct {
     int valid;

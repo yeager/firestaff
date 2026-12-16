@@ -809,6 +809,8 @@ int csb_v1_fmtowns_game_load_startup_party(
     out_party->MagicCasterIndex = -1;
     out_party->MagicalLightAmount = (int16_t)csb_v1_fmtowns_game_read_le16(
         bytes + party_magical_light_amount_offset);
+    out_party->ShieldDefense = (int16_t)csb_v1_fmtowns_game_read_le16(
+        bytes + party_info_offset + 4u);
     for (champion_index = 0u; champion_index < champion_count;
          ++champion_index) {
         const unsigned char *source = bytes + champion_index * champion_bytes;
@@ -1218,6 +1220,8 @@ static void csb_v1_fmtowns_game_patch_party_part(
         csb_v1_fmtowns_game_write_le16(dst + shield_offset,
                                        champion->ShieldStrength);
     }
+    csb_v1_fmtowns_game_write_le16(bytes + champion_bytes * CSB_V1_MAX_CHAMPIONS + 4u,
+                                   (uint16_t)party->ShieldDefense);
 }
 
 static int csb_v1_fmtowns_game_write_user_save_internal(

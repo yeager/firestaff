@@ -112,6 +112,34 @@ static int run_128_map_descriptor_capacity_test(void)
     return 1;
 }
 
+/* Verify PARTY_INFO.ShieldDefense at the native F0433/F0435 boundary
+ * against an authentic, independently checksum-validated save. */
+static int check_shield_roundtrip(const uint8_t *bytes, size_t size,
+                                  const CSB_V1_AtariSaveInfo *info,
+                                  const CSB_V1_PartyState *party)
+{
+    CSB_V1_AtariSaveGameBlock2Patch patch = {0};
+    CSB_V1_PartyState changed = *party, restored;
+    uint8_t *output = (uint8_t *)malloc(size);
+    int ok;
+    if (!output) return 0;
+    patch.game_time = info->game_time;
+    patch.random_seed = info->random_seed;
+    patch.leader_hand_thing = info->leader_hand_thing;
+    patch.party_x = info->party_x;
+    patch.party_y = info->party_y;
+    patch.party_direction = info->party_direction;
+    patch.party_map_index = info->party_map_index;
+    changed.ShieldDefense = 53;
+    ok = csb_v1_atari_save_patch_gameblock2_and_party_pc34_compat(
+             bytes, size, &patch, &changed, output, size, NULL) == CSB_V1_ATARI_SAVE_OK &&
+         csb_v1_atari_save_decode_party_pc34_compat(output, size, &restored, NULL) ==
+             CSB_V1_ATARI_SAVE_OK && restored.ShieldDefense == 53;
+    free(output);
+    if (!ok) fputs("FAIL: native PARTY_INFO shield roundtrip\n", stderr);
+    return ok;
+}
+
 int main(void)
 {
     uint8_t tiny[640] = { 0 };
@@ -156,6 +184,9 @@ int main(void)
             fputs("FAIL: authentic Amiga MINI.DAT compact champion section\n",
                   stderr);
             return 1;
+        }
+        if (!check_shield_roundtrip(bytes, size, &info, &party)) {
+            free(bytes); return 1;
         }
         {
             /* F0516 converts the source's ST-interleaved planes into the
@@ -336,6 +367,9 @@ int main(void)
         party.Champions[0].MaximumStamina != 1262 ||
         party.Champions[0].Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_CUR] != 82u ||
         party.Champions[0].Slots[0] != 0xffffu) {
+        csb_v1_dungeon_free(&dungeon); free(bytes); return 1;
+    }
+    if (!check_shield_roundtrip(bytes, size, &info, &party)) {
         csb_v1_dungeon_free(&dungeon); free(bytes); return 1;
     }
     csb_v1_dungeon_free(&dungeon);

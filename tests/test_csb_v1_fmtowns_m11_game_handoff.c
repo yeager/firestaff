@@ -1773,8 +1773,10 @@ int main(void)
                 free(before);
                 free(after);
             }
-            if (resumed_profile && resumed_profile->runtime.party_state_valid)
+            if (resumed_profile && resumed_profile->runtime.party_state_valid) {
                 resumed_profile->runtime.party_state.Champions[0].Portrait[0] = 0xa3u;
+                resumed_profile->runtime.party_state.ShieldDefense = 53;
+            }
             CHECK(M11_GameView_QuickSave(&resumed_view),
                   "F31 resumed session writes its authenticated native CSBGAME.DAT slot");
             CHECK(resumed_profile && resumed_profile->runtime.csbwin_random_seed_valid &&
@@ -1800,6 +1802,8 @@ int main(void)
                 CHECK(csb_v1_fmtowns_game_load_user_save_state(&user_save, &restored) &&
                           restored.party.Champions[0].Portrait[0] == 0xa3u,
                       "F31 F0435 restores the live portrait in runtime pixel order");
+                CHECK(restored.party.ShieldDefense == 53,
+                      "F31 F0433/F0435 round-trips the native PARTY_INFO shield word");
                 csb_v1_fmtowns_game_startup_state_free(&restored);
             }
             check_f31_saved_f0349_food(&resumed_view);

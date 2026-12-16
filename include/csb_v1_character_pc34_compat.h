@@ -238,7 +238,9 @@ typedef struct {
      * third save part.  It participates directly in PANEL.C F0337's
      * C00..C05 dungeon-view palette selection. */
     int16_t         MagicalLightAmount;
-    uint8_t         Reserved[60];             /* future expansion */
+    /* ReDMCSB PARTY_INFO.ShieldDefense, signed word at byte 4. */
+    int16_t         ShieldDefense;
+    uint8_t         Reserved[58];             /* future expansion */
 } CSB_V1_PartyState;
 
 /* ── Function declarations ─────────────────────────────────────────── */

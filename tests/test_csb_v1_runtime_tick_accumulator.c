@@ -1198,6 +1198,93 @@ static void test_csb_f0412_fireball(void)
     }
 }
 
+static void test_csb_f0412_lightning(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_FMTOWNS_EN};
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        for (int mana_max = 0; mana_max <= 64; mana_max += 64) {
+            CSB_V1_RuntimeProfile p;
+            CSB_V1_Champion *c;
+            CSB_V1_FireballCastReceiptPc34 receipt;
+            int slot, event;
+            csb_v1_runtime_init(&p, NULL);
+            p.variant_id = variants[v];
+            p.party_state_valid = p.csbwin_random_seed_valid = 1;
+            p.champion_count = p.party_state.ChampionCount = 1;
+            p.party_dir = 1;
+            p.game_time = 100;
+            p.csbwin_last_monster_attack_time = 0;
+            p.csbwin_random_seed = 3; /* XP roll 2, practice roll 15 */
+            c = &p.party_state.Champions[0];
+            c->CurrentHealth = c->MaximumHealth = 100;
+            c->CurrentMana = 17;
+            c->MaximumMana = (int16_t)mana_max;
+            c->SkillExperienceValid = 1;
+            c->SkillExperience[17] = 4000; /* F0303 level four */
+            c->EnableActionEventIndex = -1;
+            c->ActionIndex = CSB_V1_ACTION_NONE;
+            c->Direction = 2; c->Cell = 3;
+            c->Incantation[0] = 0x60; c->Incantation[1] = 0x68;
+            c->Incantation[2] = 0x6e; c->Incantation[3] = 0x76; c->SymbolStep = 4;
+            for (int j = 0; j < CSB_V1_SLOT_COUNT; ++j) c->Slots[j] = THING_NONE;
+            int cast_ok = csb_v1_runtime_cast_lightning_pc34(&p, 0, 0x00686e76u, 4, 17, 0x7822, &receipt);
+
+            CHECK(cast_ok &&
+                  receipt.result == 1 && receipt.experience == 107 &&
+                  receipt.kinetic_energy == (mana_max ? 36 : 39) &&
+                  receipt.step_energy == (mana_max ? 2 : 9) &&
+                  receipt.disabled_ticks == 30 && receipt.movement_disabled_ticks == 4 &&
+                  receipt.movement_direction == 1 && c->Direction == 1 &&
+                  c->CurrentMana == 17 && !c->Incantation[0] && !c->SymbolStep &&
+                  c->SkillExperience[17] == 4107 && c->SkillExperience[3] == 107 &&
+                  c->ActionIndex == CSB_V1_ACTION_NONE,
+                  "F0412 Lightning commits native XP, direction and source energy");
+            slot = receipt.projectile_slot;
+            CHECK(slot >= 0 && slot < PROJECTILE_LIST_CAPACITY &&
+                  p.projectiles.entries[slot].projectileSubtype == PROJECTILE_SUBTYPE_LIGHTNING_BOLT &&
+                  p.projectiles.entries[slot].kineticEnergy == (mana_max ? 36 : 39) &&
+                  p.projectiles.entries[slot].stepEnergy == (mana_max ? 2 : 9) &&
+                  p.projectiles.entries[slot].attack == 90 &&
+                  p.projectiles.entries[slot].attackTypeCode == COMBAT_ATTACK_LIGHTNING &&
+                  p.projectiles.entries[slot].direction == 1 &&
+                  p.projectiles.entries[slot].cell == 2 &&
+                  p.projectiles.entries[slot].firstMoveGraceFlag,
+                  "F0326 creates the source C14 at the champion cell");
+            event = c->EnableActionEventIndex;
+            CHECK(event >= 0 && p.timeline_queue.events[event].type == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+                  DM1_MAP_TIME_TIME(p.timeline_queue.events[event].map_time) == 130u,
+                  "F0330 schedules Lightning C11 at +30");
+            {
+                int found = 0;
+                for (int j = 0; j < p.timeline_queue.maxEvents; ++j)
+                    if (p.timeline_queue.events[j].type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS &&
+                        DM1_MAP_TIME_TIME(p.timeline_queue.events[j].map_time) == 101u) found++;
+                CHECK(found == 1, "F0212 schedules the first C48 at +1");
+            }
+            csb_v1_runtime_cleanup(&p);
+        }
+    }
+    {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_Champion *c;
+        CSB_V1_FireballCastReceiptPc34 receipt;
+        csb_v1_runtime_init(&p, NULL);
+        p.party_state_valid = p.csbwin_random_seed_valid = 1;
+        p.champion_count = p.party_state.ChampionCount = 1;
+        c = &p.party_state.Champions[0];
+        c->CurrentHealth = 100; c->SkillExperienceValid = 1;
+        c->EnableActionEventIndex = -1;
+        c->Incantation[0] = 0x60; c->Incantation[1] = 0x68;
+        c->Incantation[2] = 0x6e; c->Incantation[3] = 0x76; c->SymbolStep = 4;
+        CHECK(csb_v1_runtime_cast_lightning_pc34(&p, 0, 0x00686e76u, 4, 17, 0x7822, &receipt) &&
+              receipt.result == 2 && receipt.projectile_slot == -1 &&
+              !c->Incantation[0] && !c->SymbolStep && c->EnableActionEventIndex == -1 &&
+              !p.projectiles.count && !p.timeline_queue.eventCount,
+              "F0412 Lightning practice failure has no C14 or C11");
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
 /* MENU.C F0412:1926-1942 and TIMELINE.C F0257. Test both native
  * word orders, exact C70 timing/sign and the C11 disabled duration. */
 static void test_csb_f0412_light_and_darkness(void)
@@ -1268,6 +1355,67 @@ static void test_csb_f0412_light_and_darkness(void)
             }
             csb_v1_runtime_cleanup(&p);
         }
+    }
+}
+
+/* MENU.C F0412:1965-1980 / TIMELINE.C F0261:1975-1984.
+ * Independent C74 records retain the applied amount, including the
+ * >50 quarter-strength boundary, in the native word order. */
+static void test_csb_f0412_party_shield(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_FMTOWNS_EN};
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_Champion *c;
+        CSB_V1_TorchCastReceiptPc34 receipt;
+        int found = 0;
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = variants[v];
+        p.party_state_valid = 1;
+        p.champion_count = p.party_state.ChampionCount = 1;
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_random_seed = 0;
+        p.party_state.ShieldDefense = 50;
+        c = &p.party_state.Champions[0];
+        c->CurrentHealth = c->MaximumHealth = 100;
+        c->SkillExperienceValid = 1;
+        c->SkillExperience[15] = 64000;
+        c->EnableActionEventIndex = -1;
+        c->ActionIndex = CSB_V1_ACTION_NONE;
+        for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+        c->Incantation[0] = 0x60; c->Incantation[1] = 0x66;
+        c->Incantation[2] = 0x6f; c->SymbolStep = 3;
+        CHECK(csb_v1_runtime_cast_party_shield_pc34(
+                  &p, 0, 0x00666e00u, 2, 15, 0x7843, &receipt) &&
+              receipt.result == 1 && receipt.disabled_ticks == 30 &&
+              p.party_state.ShieldDefense == 58 && !c->SymbolStep,
+              "F0412 applies full Party Shield at defense 50");
+        for (int i = 0; i < p.timeline_queue.maxEvents; ++i) {
+            struct DM1_Event_V1 *e = &p.timeline_queue.events[i];
+            if (e->type == DM1_EVENT_PARTY_SHIELD) {
+                int word = v == 0 ? (e->b_mapX << 8) | e->b_mapY
+                                  : e->b_mapX | (e->b_mapY << 8);
+                ++found;
+                CHECK(word == 8 && DM1_MAP_TIME_TIME(e->map_time) == 64u,
+                      "C74 stores actual defense and spell-power-squared duration");
+            }
+        }
+        CHECK(found == 1, "F0412 schedules one C74");
+        p.game_time = 30;
+        CHECK(csb_v1_runtime_tick_v1(&p), "C11 releases first shield action");
+        c->Incantation[0] = 0x61; c->Incantation[1] = 0x66;
+        c->Incantation[2] = 0x6f; c->Incantation[3] = 0; c->SymbolStep = 3;
+        CHECK(csb_v1_runtime_cast_party_shield_pc34(
+                  &p, 0, 0x00666e00u, 2, 15, 0x7843, &receipt) &&
+              receipt.result == 1 && p.party_state.ShieldDefense == 61,
+              "F0412 quarters the second shield above defense 50");
+        p.game_time = 64;
+        CHECK(csb_v1_runtime_tick_v1(&p) && p.party_state.ShieldDefense == 53,
+              "F0261 subtracts only the first C74 defense");
+        p.game_time = 175;
+        CHECK(csb_v1_runtime_tick_v1(&p) && p.party_state.ShieldDefense == 50,
+              "F0261 subtracts the second C74 defense independently");
+        csb_v1_runtime_cleanup(&p);
     }
 }
 
@@ -5140,6 +5288,66 @@ static void test_csb_f0297_f0298_floor_hand_load(void)
               leader->Load == 100 &&
               (leader->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_LOAD),
           "F0374/F0298 removes the held C09 weight from the leader");
+}
+
+static void test_csb_f0412_ku_potion(void)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_Champion *champion;
+    CSB_V1_TorchCastReceiptPc34 receipt;
+    uint8_t raw[160];
+    uint16_t flask = (uint16_t)(THING_TYPE_POTION << 10);
+    uint32_t seed;
+    int power;
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.thing_data_bases[THING_TYPE_POTION] = 82;
+    dungeon.thing_type_counts[THING_TYPE_POTION] = 1;
+    test_put_le16(raw, 82, THING_ENDOFLIST);
+    test_put_le16(raw, 84, (20u << 8) | 77u);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.variant_id = CSB_V1_VARIANT_ST_F20E;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0;
+    champion = &profile.party_state.Champions[0];
+    champion->CurrentHealth = champion->MaximumHealth = 100;
+    champion->SkillExperienceValid = 1;
+    champion->SkillExperience[13] = 100000;
+    champion->EnableActionEventIndex = -1;
+    champion->ActionIndex = CSB_V1_ACTION_NONE;
+    champion->Load = 100;
+    for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) champion->Slots[i] = THING_NONE;
+    champion->Slots[CSB_V1_SLOT_HEAD] = flask;
+    champion->Incantation[0] = 0x60;
+    champion->Incantation[1] = 0x69;
+    champion->Incantation[2] = 0x70;
+    champion->Incantation[3] = 0x72;
+    champion->SymbolStep = 0;
+    CHECK(csb_v1_runtime_cast_potion_pc34(&profile, 0, 0, 0x00697072u,
+              4, 13, 0x3c71u, &receipt) && receipt.result == 3 &&
+              champion->Incantation[0] == 0x60 && champion->Incantation[3] == 0x72 &&
+              champion->SkillExperience[13] == 100000 && champion->Load == 100 &&
+              profile.csbwin_random_seed != 0 && profile.timeline_queue.eventCount == 0 &&
+              test_get_le16(raw, 84) == ((20u << 8) | 77u),
+          "F0412 missing hand flask retains runes and awards no XP after skill rolls");
+    champion->Slots[CSB_V1_SLOT_HEAD] = THING_NONE;
+    champion->Slots[CSB_V1_SLOT_ACTION_HAND] = flask;
+    profile.csbwin_random_seed = 0;
+    seed = 0;
+    seed = seed * UINT32_C(0xbb40e62d) + 11u; /* experience */
+    seed = seed * UINT32_C(0xbb40e62d) + 11u; /* potion power */
+    power = (int)((seed >> 8) & 15u) + 40;
+    CHECK(csb_v1_runtime_cast_potion_pc34(&profile, 0, 0, 0x00697072u,
+              4, 13, 0x3c71u, &receipt) && receipt.result == 1 &&
+              test_get_le16(raw, 84) == ((7u << 8) | (unsigned)power) &&
+              champion->Load == 102 && champion->Incantation[0] == 0 &&
+              champion->SymbolStep == 0 && champion->EnableActionEventIndex >= 0 &&
+              profile.csbwin_random_seed == seed,
+          "F0412 Ku potion fills the action flask, awards XP and schedules C11");
 }
 
 static void test_csb_f0411_f0412_flask(void)
@@ -12508,10 +12716,13 @@ int main(void)
     test_csb_party_scents_decay_on_source_tick_boundaries();
     test_csb_f0331_temporary_experience_cadence();
     test_csb_f0331_needs_and_statistics();
+    test_csb_f0412_ku_potion();
     test_csb_f0411_f0412_flask();
     test_csb_f0412_torch();
     test_csb_f0412_fireball();
+    test_csb_f0412_lightning();
     test_csb_f0412_light_and_darkness();
+    test_csb_f0412_party_shield();
     test_csb_c70_light_decay();
     test_csb_overlapping_spell_expiry();
     test_timeline_events_fire_before_game_time_increment();

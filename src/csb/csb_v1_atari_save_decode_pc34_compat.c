@@ -509,6 +509,12 @@ int csb_v1_atari_save_decode_party_pc34_compat(
     out_party->LeaderHandThing = (uint16_t)info.leader_hand_thing;
     out_party->LeaderIndex = block3[10] < info.champion_count ? (int)block3[10] : -1;
     out_party->MagicCasterIndex = block3[11] < info.champion_count ? (int)block3[11] : -1;
+    /* PARTY_INFO follows all four native CHAMPION records, even when
+     * fewer champions are present. The decrypted bytes are source order. */
+    out_party->MagicalLightAmount = (int16_t)read_be16(
+        characters + 4u * info.character_record_bytes);
+    out_party->ShieldDefense = (int16_t)read_be16(
+        characters + 4u * info.character_record_bytes + 4u);
     for (i = 0; i < info.champion_count; ++i) {
         const uint8_t *source = characters +
             (size_t)i * info.character_record_bytes;
@@ -824,6 +830,8 @@ static int csb_v1_atari_save_patch_gameblock2_internal(
                 characters + i * info.character_record_bytes,
                 &party->Champions[i]);
         }
+        write_be16(characters + 4u * info.character_record_bytes + 4u,
+                   (uint16_t)party->ShieldDefense);
         for (i = 0u; i < info.character_data_bytes / 2u; ++i) {
             character_words[i] = read_be16(characters + i * 2u);
         }

@@ -10254,6 +10254,7 @@ static void m11_apply_csb_runtime_m11_mirror_receipt(
     state->csbState.tick_count = receipt->view.tick_count;
     if (receipt->party.valid) {
         state->world.party = receipt->party.party;
+        state->world.magic.partyShieldDefense = receipt->party.party_shield_defense;
         memcpy(state->csbwinPoisonCount, receipt->party.csbwin_poison_count,
                sizeof(state->csbwinPoisonCount));
         /* ReDMCSB PANEL.C F0355 owns G0423 independently of
@@ -27911,6 +27912,7 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
         CSB_V1_MagicSpellPc34 source_spell;
         CSB_V1_TorchCastReceiptPc34 receipt;
         CSB_V1_FireballCastReceiptPc34 fireball;
+        int potion_cast = 0;
         int known = -1;
         int caster = m11_dm1_spell_caster_index(state);
         uint8_t runes[4] = {0, 0, 0, 0};
@@ -27944,15 +27946,25 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
         }
         /* F0412 consumes paid symbols and owns XP and C70/C11. */
         if (known == 1 && profile &&
-            (csb_v1_runtime_cast_torch_pc34(&profile->runtime, caster,
+            ((potion_cast = csb_v1_runtime_cast_potion_pc34(&profile->runtime, caster,
+                state->dm1InventoryChampionOrdinal - 1,
+                source_spell.spell_id, source_spell.skill_required,
+                source_spell.skill_kind, source_spell.descriptor, &receipt)) ||
+             csb_v1_runtime_cast_torch_pc34(&profile->runtime, caster,
                 source_spell.spell_id, source_spell.skill_required,
                 source_spell.skill_kind, source_spell.descriptor, &receipt) ||
              csb_v1_runtime_cast_light_pc34(&profile->runtime, caster,
                 source_spell.spell_id, source_spell.skill_required,
                 source_spell.skill_kind, source_spell.descriptor, &receipt) ||
-             (csb_v1_runtime_cast_fireball_pc34(&profile->runtime, caster,
+             csb_v1_runtime_cast_party_shield_pc34(&profile->runtime, caster,
                 source_spell.spell_id, source_spell.skill_required,
-                source_spell.skill_kind, source_spell.descriptor, &fireball) &&
+                source_spell.skill_kind, source_spell.descriptor, &receipt) ||
+             ((csb_v1_runtime_cast_fireball_pc34(&profile->runtime, caster,
+                source_spell.spell_id, source_spell.skill_required,
+                source_spell.skill_kind, source_spell.descriptor, &fireball) ||
+               csb_v1_runtime_cast_lightning_pc34(&profile->runtime, caster,
+                source_spell.spell_id, source_spell.skill_required,
+                source_spell.skill_kind, source_spell.descriptor, &fireball)) &&
               (receipt.result = fireball.result,
                receipt.experience = fireball.experience, 1)))) {
             if (fireball.result == 1) {
@@ -27968,7 +27980,15 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
                         receipt.light_ticks, receipt.disabled_ticks);
             m11_sync_csb_state_from_boot_profile(state, profile);
             (void)m11_csb_spell_sync_runtime_to_legacy(state);
-            if (receipt.result == 2 && caster >= 0 &&
+            if (receipt.result == 3 && caster >= 0 &&
+                caster < state->world.party.championCount && caster < CHAMPION_MAX_PARTY) {
+                char name[16] = {0};
+                m11_format_champion_name(state->world.party.champions[caster].name,
+                                         name, sizeof(name));
+                if (!m11_apply_dm1_spell_failure_feedback_f0412(state, caster,
+                        SPELL_FAILURE_NEEDS_FLASK_IN_HAND, 0, name))
+                    m11_set_status(state, "CAST", "CSB SPELL NEEDS FLASK");
+            } else if (receipt.result == 2 && caster >= 0 &&
                 caster < state->world.party.championCount &&
                 caster < CHAMPION_MAX_PARTY) {
                 char name[16] = {0};
@@ -27980,9 +28000,12 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
                     m11_set_status(state, "CAST", "CSB SPELL NEEDS PRACTICE");
             } else {
                 m11_set_status(state, "CAST",
+                    potion_cast ? "CSB POTION CAST" :
+                    source_spell.spell_id == UINT32_C(0x00686e76) ? "CSB LIGHTNING CAST" :
                     source_spell.spell_id == UINT32_C(0x00696f00) ? "CSB FIREBALL CAST" :
                     source_spell.spell_id == UINT32_C(0x00686f76) ? "CSB LIGHT CAST" :
                     source_spell.spell_id == UINT32_C(0x006a6f77) ? "CSB DARKNESS CAST" :
+                    source_spell.spell_id == UINT32_C(0x00666e00) ? "CSB SHIELD CAST" :
                     "CSB TORCH CAST");
             }
             return 1;
