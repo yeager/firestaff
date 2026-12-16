@@ -1350,6 +1350,70 @@ static void test_csb_f0412_lightning(void)
 
 /* MENU.C F0412: Des Ew uses Earth skill and C003, which F0217
  * permits against non-material creatures. Verify the native C14 and C11. */
+static void test_csb_f0412_open_door(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+                                   CSB_V1_VARIANT_FMTOWNS_EN};
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_FireballCastReceiptPc34 receipt;
+        CSB_V1_Champion *c;
+        int slot, event;
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = variants[v];
+        p.party_state_valid = p.csbwin_random_seed_valid = 1;
+        p.champion_count = p.party_state.ChampionCount = 1;
+        p.party_dir = 1; p.game_time = 100; p.csbwin_random_seed = 3;
+        c = &p.party_state.Champions[0];
+        c->CurrentHealth = c->MaximumHealth = 100;
+        c->CurrentMana = 17; c->MaximumMana = 64;
+        c->SkillExperienceValid = 1; c->SkillExperience[17] = 4000;
+        c->EnableActionEventIndex = -1; c->ActionIndex = CSB_V1_ACTION_NONE;
+        c->Direction = 2; c->Cell = 3;
+        c->Incantation[0] = 0x60; c->Incantation[1] = 0x6b; c->SymbolStep = 2;
+        CHECK(csb_v1_runtime_cast_open_door_pc34(&p, 0, 0x006b0000u, 1, 17, 0x3c42, &receipt) &&
+              receipt.result == 1 && receipt.kinetic_energy == 60 &&
+              receipt.disabled_ticks == 15 && c->CurrentMana == 17 &&
+              c->Direction == 1 && !c->Incantation[0] && !c->SymbolStep &&
+              c->SkillExperience[17] == 4076,
+              "F0412 Zo doubles skill for energy only, preserving XP and facing");
+        slot = receipt.projectile_slot;
+        CHECK(slot >= 0 && slot < PROJECTILE_LIST_CAPACITY &&
+              p.projectiles.entries[slot].projectileSubtype == PROJECTILE_SUBTYPE_OPEN_DOOR &&
+              p.projectiles.entries[slot].attackTypeCode == COMBAT_ATTACK_MAGIC &&
+              p.projectiles.entries[slot].kineticEnergy == 60 &&
+              p.projectiles.entries[slot].attack == 90 &&
+              p.projectiles.entries[slot].reserved1 == 0xff84 &&
+              p.projectiles.entries[slot].firstMoveGraceFlag,
+              "F0412 Zo creates native C004 projectile");
+        event = c->EnableActionEventIndex;
+        CHECK(event >= 0 && p.timeline_queue.events[event].type == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+              DM1_MAP_TIME_TIME(p.timeline_queue.events[event].map_time) == 115u,
+              "F0412 Zo schedules C11 at +15");
+        csb_v1_runtime_cleanup(&p);
+    }
+    {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_FireballCastReceiptPc34 receipt;
+        CSB_V1_Champion *c;
+        csb_v1_runtime_init(&p, NULL);
+        p.party_state_valid = p.csbwin_random_seed_valid = 1;
+        p.champion_count = p.party_state.ChampionCount = 1;
+        c = &p.party_state.Champions[0];
+        c->CurrentHealth = 100; c->SkillExperienceValid = 1;
+        c->EnableActionEventIndex = -1;
+        c->Incantation[0] = 0x60; c->Incantation[1] = 0x6b; c->SymbolStep = 2;
+        int ok = csb_v1_runtime_cast_open_door_pc34(&p, 0, 0x006b0000u, 1, 17, 0x3c42, &receipt);
+        fprintf(stderr, "ZO ok=%d result=%d energy=%d ticks=%d mana=%d dir=%d inc=%d step=%d xp=%u exp=%d\n", ok, receipt.result, receipt.kinetic_energy, receipt.disabled_ticks, c->CurrentMana, c->Direction, c->Incantation[0], c->SymbolStep, c->SkillExperience[17], receipt.experience);
+        CHECK(ok &&
+              receipt.result == 2 && receipt.projectile_slot == -1 &&
+              !c->Incantation[0] && !c->SymbolStep && c->EnableActionEventIndex == -1 &&
+              !p.projectiles.count && !p.timeline_queue.eventCount,
+              "F0412 Zo practice failure creates no C14 or C11");
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
 static void test_csb_f0412_weaken(void)
 {
     static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
@@ -5598,6 +5662,104 @@ static int test_csb_giggler_group_slot_chain_contains(const uint8_t *raw,
     return 0;
 }
 
+/* TIMELINE.C F0253 routes quiver ammunition through F0300/F0301.
+ * A cursed weapon gives -3 Luck in both slots, but both calls still
+ * mark statistics and panel state for redraw. */
+static void test_csb_f0253_refill_cursed_modifiers(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData d;
+    CSB_V1_Champion *c;
+    uint8_t raw[160];
+    int source_slot = -1;
+    uint16_t thing = (THING_TYPE_WEAPON << 10) | 1, out = THING_NONE;
+    make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+    d.thing_data_bases[THING_TYPE_WEAPON] = 100;
+    d.thing_type_counts[THING_TYPE_WEAPON] = 2;
+    test_put_le16(raw, 100, THING_ENDOFLIST);
+    test_put_le16(raw, 102, 25u); /* bow */
+    test_put_le16(raw, 104, THING_ENDOFLIST);
+    test_put_le16(raw, 106, 27u | 0x0100u); /* cursed arrow */
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.party_state_valid = 1;
+    p.party_state.ChampionCount = 1;
+    c = &p.party_state.Champions[0];
+    c->CurrentHealth = 100;
+    c->Load = 50;
+    c->Attributes = 0;
+    for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+    for (int i = CSB_V1_STAT_MIN; i <= CSB_V1_STAT_MAX; ++i)
+        c->Statistics[CSB_V1_STAT_LUCK][i] = 50;
+    c->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_TYPE_WEAPON << 10;
+    c->Slots[12] = thing;
+    CHECK(csb_v1_runtime_refill_ready_hand_after_shoot(&p, 0, &source_slot, &out) &&
+          source_slot == 12 && out == thing &&
+          c->Slots[12] == THING_NONE && c->Slots[CSB_V1_SLOT_READY_HAND] == thing,
+          "F0253 moves the cursed quiver weapon to the ready hand");
+    CHECK(c->Load == 50 && c->Statistics[CSB_V1_STAT_LUCK][CSB_V1_STAT_CUR] == 50 &&
+          (c->Attributes & 0x0b00u) == 0x0b00u,
+          "F0300/F0301 preserve net Luck and load while marking F0299 redraws");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
+/* CHAMPION.C F0302 delegates the old and new possessions to
+ * F0300/F0301. Exercise both directions with original subtype words. */
+static void test_csb_f0302_equipment_modifiers(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData d;
+    CSB_V1_Champion *c;
+    uint8_t raw[160];
+    uint16_t staff = THING_TYPE_WEAPON << 10;
+    uint16_t moonstone = THING_TYPE_JUNK << 10;
+    uint16_t illum = (THING_TYPE_JUNK << 10) | 1;
+    make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+    d.thing_data_bases[THING_TYPE_WEAPON] = 100;
+    d.thing_type_counts[THING_TYPE_WEAPON] = 1;
+    d.thing_data_bases[THING_TYPE_JUNK] = 108;
+    d.thing_type_counts[THING_TYPE_JUNK] = 2;
+    test_put_le16(raw, 100, THING_ENDOFLIST);
+    test_put_le16(raw, 102, 34u); /* C058 staff */
+    test_put_le16(raw, 108, THING_ENDOFLIST);
+    test_put_le16(raw, 110, 39u); /* C122 Moonstone */
+    test_put_le16(raw, 112, THING_ENDOFLIST);
+    test_put_le16(raw, 114, 3u); /* C012 Illumulet */
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.party_state_valid = 1;
+    p.party_state.ChampionCount = 1;
+    c = &p.party_state.Champions[0];
+    for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+    c->MaximumMana = 10;
+    c->Load = 0;
+    CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+              &p, 0, CSB_V1_SLOT_ACTION_HAND, staff) &&
+          c->MaximumMana == 12 && c->Load > 0 &&
+          (c->Attributes & 0x8300u) == 0x8300u,
+          "F0301 adds staff weight, mana and action-hand flags");
+    CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+              &p, 0, CSB_V1_SLOT_ACTION_HAND, THING_NONE) &&
+          c->MaximumMana == 10 && c->Load == 0,
+          "F0300 removes the staff's weight and mana");
+    CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+              &p, 0, CSB_V1_SLOT_NECK, moonstone) &&
+          c->MaximumMana == 13,
+          "F0301 grants Moonstone mana only in the neck slot");
+    CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(&p, 0, CSB_V1_SLOT_NECK, illum) &&
+          c->MaximumMana == 10 && p.party_state.MagicalLightAmount == 12 &&
+          (test_get_le16(raw, 114) & 0xc000u) == 0x4000u,
+          "F0300/F0301 swap neck modifiers and activate the Illumulet");
+    CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+              &p, 0, CSB_V1_SLOT_NECK, THING_NONE) &&
+          p.party_state.MagicalLightAmount == 0 &&
+          (test_get_le16(raw, 114) & 0xc000u) == 0 && c->Load == 0,
+          "F0300 removes Illumulet light, charge and weight");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
 static void test_csb_c11_quiver_weapon_slot_modifiers(void)
 {
     CSB_V1_RuntimeProfile p;
@@ -6580,6 +6742,55 @@ static void test_csb_f0328_projectile_overflow_drops_object(void)
           "CSB F0212 full pool drops F0328 object on launch square");
 }
 
+static void test_csb_f0297_f0298_cursor_load_transfer(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    const uint16_t a = THING_TYPE_JUNK << 10;
+    const uint16_t b = (THING_TYPE_JUNK << 10) | 1;
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.thing_data_bases[THING_TYPE_JUNK] = 82;
+    dungeon.thing_type_counts[THING_TYPE_JUNK] = 2;
+    test_put_le16(raw, 82, THING_ENDOFLIST);
+    test_put_le16(raw, 84, 0); /* C09 subtype 0 weighs 1 */
+    test_put_le16(raw, 86, THING_ENDOFLIST);
+    test_put_le16(raw, 88, 1); /* C09 subtype 1 weighs 3 */
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.party_state_valid = 1;
+    p.party_state.ChampionCount = p.champion_count = 2;
+    p.leader_index = p.party_state.LeaderIndex = 0;
+    p.party_state.LeaderHandThing = THING_NONE;
+    for (int i = 0; i < 2; ++i) {
+        CSB_V1_Champion *c = &p.party_state.Champions[i];
+        c->CurrentHealth = c->MaximumHealth = 100;
+        for (int j = 0; j < CSB_V1_SLOT_COUNT; ++j) c->Slots[j] = THING_NONE;
+    }
+    CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(&p, 0, 0, a) &&
+          csb_v1_runtime_set_leader_hand_f0297_f0298_pc34(&p, b) &&
+          p.party_state.Champions[0].Load == 4,
+          "F0297 includes cursor weight alongside leader possessions");
+    CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(&p, 0, 0, b) &&
+          csb_v1_runtime_set_leader_hand_f0297_f0298_pc34(&p, THING_NONE) &&
+          csb_v1_runtime_set_leader_hand_f0297_f0298_pc34(&p, a) &&
+          p.party_state.Champions[0].Load == 4 &&
+          p.party_state.Champions[0].Slots[0] == b &&
+          p.party_state.LeaderHandThing == a,
+          "F0302 swap preserves cursor and possession loads");
+    CHECK(csb_v1_runtime_set_leader(&p, 1) == 0 &&
+          p.party_state.Champions[0].Load == 3 &&
+          p.party_state.Champions[1].Load == 1 &&
+          csb_v1_runtime_recompute_champion_load_pc34_compat(&p, 0) == 3 &&
+          csb_v1_runtime_recompute_champion_load_pc34_compat(&p, 1) == 1,
+          "F0368 transfers cursor weight to the new leader and import rebuild agrees");
+    CHECK(csb_v1_runtime_set_leader_hand_f0297_f0298_pc34(&p, THING_NONE) &&
+          p.party_state.Champions[1].Load == 0 &&
+          csb_v1_runtime_set_leader_hand_f0297_f0298_pc34(&p, THING_NONE) &&
+          p.party_state.Champions[1].Load == 0,
+          "F0298 removes cursor weight once");
+}
+
 static void test_csb_f0328_c10_party_impact(void)
 {
     CSB_V1_DungeonData dungeon;
@@ -6646,6 +6857,67 @@ static void test_csb_f0328_c10_party_impact(void)
     CHECK(arrived && hit && profile.projectiles.count == 0 &&
               profile.csbwin_random_seed != launch_seed,
           "F0328 C10 reaches C49, damages the champion and consumes shared RNG");
+}
+
+/* MENU.C F0407 removes C00, then F0326 creates C48, and only the
+ * common F0407 tail creates C11. F0212 drops the Thing when F0165 cannot
+ * discard any protected nearby projectile. */
+static void test_csb_f0326_shoot_pool_and_order(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData d;
+    CSB_V1_Champion *c;
+    uint8_t raw[160];
+    int slot, c48, i;
+    for (int full = 0; full <= 1; ++full) {
+        make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+        d.thing_data_bases[THING_TYPE_WEAPON] = 100;
+        d.thing_type_counts[THING_TYPE_WEAPON] = 2;
+        d.square_first_thing_base = 80;
+        d.square_first_thing_count = 1;
+        memset(raw + 60, 0, 6); /* column cumulative Thing counts */
+        raw[0] |= 0x10;
+        test_put_le16(raw, 80, THING_ENDOFLIST);
+        test_put_le16(raw, 100, THING_ENDOFLIST);
+        raw[102] = 25; /* bow */
+        test_put_le16(raw, 104, THING_ENDOFLIST);
+        raw[106] = 27; /* arrow */
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle = &d;
+        p.party_x = p.party_y = 0;
+        p.party_state_valid = 1;
+        p.party_state.ChampionCount = 1;
+        c = &p.party_state.Champions[0];
+        c->CurrentHealth = 100;
+        c->Load = 100;
+        c->EnableActionEventIndex = -1;
+        c->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_TYPE_WEAPON << 10;
+        c->Slots[CSB_V1_SLOT_READY_HAND] = (THING_TYPE_WEAPON << 10) | 1;
+        if (full) {
+            p.projectiles.count = PROJECTILE_LIST_CAPACITY;
+            for (i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
+                p.projectiles.entries[i].reserved3 = 1;
+                p.projectiles.entries[i].mapIndex = 0;
+            }
+        }
+        CHECK(csb_v1_runtime_shoot_ready_hand(&p, 0, &slot) == 1 &&
+              c->Slots[CSB_V1_SLOT_READY_HAND] == THING_NONE && c->Load < 100,
+              "F0407 removes the ready-hand load before F0326 even when C14 is exhausted");
+        if (full) {
+            CHECK(slot == -1 && p.projectiles.count == PROJECTILE_LIST_CAPACITY &&
+                  (test_get_le16(raw, 80) & 0x3fffu) ==
+                    ((THING_TYPE_WEAPON << 10) | 1),
+                  "F0212 drops ammunition on the party square when all C14s are protected");
+        } else {
+            c48 = find_queued_event_type(&p, DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS);
+            CHECK(slot >= 0 && c48 >= 0 && c->EnableActionEventIndex == -1 &&
+                  csb_v1_runtime_schedule_enable_action_pc34(&p, 0, 4) &&
+                  c->EnableActionEventIndex > c48,
+                  "F0326 publishes C48 before the F0407 common-tail C11");
+        }
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
 }
 
 static void test_csb_f0406_shoot_facing(void)
@@ -13924,6 +14196,9 @@ int main(void)
     test_csb_f0304_throw_experience();
     test_csb_f0330_c11_lifecycle();
     test_csb_f0401_influence_experience();
+    test_csb_f0326_shoot_pool_and_order();
+    test_csb_f0253_refill_cursed_modifiers();
+    test_csb_f0302_equipment_modifiers();
     test_csb_c11_quiver_weapon_slot_modifiers();
     test_csb_f0300_hand_object_state();
     test_csb_f0321_psychic_source_factor();
@@ -13949,6 +14224,7 @@ int main(void)
     test_csb_f0412_torch();
     test_csb_f0412_fireball();
     test_csb_f0412_lightning();
+    test_csb_f0412_open_door();
     test_csb_f0412_weaken();
     test_csb_f0412_footprints();
     test_csb_f0412_vision();
@@ -14010,6 +14286,7 @@ int main(void)
     test_csb_f0297_f0298_floor_hand_load();
     test_csb_f0216_champion_junk();
     test_csb_f0328_projectile_overflow_drops_object();
+    test_csb_f0297_f0298_cursor_load_transfer();
     test_csb_f0328_c10_party_impact();
     test_csb_f0406_shoot_facing();
     test_csb_f0216_natural_projectile_source_adapter();

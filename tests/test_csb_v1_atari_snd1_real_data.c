@@ -106,20 +106,16 @@ static int inspect_carrier(const char *archive, const char *member,
                 return 0;
             }
         }
-        if (fingerprints[index].decode_status == -2) {
-            if (M11_Audio_PlayCsbAtariStPsgAtSourceVolume(
-                    &audio, payload.bytes, (int)payload.byteCount,
-                    spec->period, fingerprints[index].hash, 1) ||
-                audio.csbAtariStSoundAccepted) {
-                fprintf(stderr,
-                        "FAIL: truncated Atari SND1 row %d was accepted without authentic sample evidence\n",
-                        index);
-                M11_Audio_Shutdown(&audio);
-                free(levels);
-                csb_v1_audio_runtime_atari_st_sound_payload_free(&payload);
-                return 0;
-            }
-        } else if (!M11_Audio_PlayCsbAtariStPsgAtSourceVolume(
+        if (fingerprints[index].decode_status == -2 &&
+            (decoded.sampleCount + 1u != fingerprints[index].sample_count ||
+             decoded.encodedBytesConsumed != payload.byteCount)) {
+            fprintf(stderr, "FAIL: SND1 row %d has more than one missing sample\n", index);
+            M11_Audio_Shutdown(&audio);
+            free(levels);
+            csb_v1_audio_runtime_atari_st_sound_payload_free(&payload);
+            return 0;
+        }
+        if (!M11_Audio_PlayCsbAtariStPsgAtSourceVolume(
                 &audio, payload.bytes, (int)payload.byteCount,
                 spec->period, fingerprints[index].hash, 1) ||
             !audio.csbAtariStSoundAccepted ||
@@ -140,6 +136,25 @@ static int inspect_carrier(const char *archive, const char *member,
     return 1;
 }
 
+static int check_truncation_transport(void)
+{
+    const unsigned char one_missing[] = {0, 3, 0x59};
+    const unsigned char several_missing[] = {0, 6, 0x59};
+    M11_AudioState audio = {0};
+    int ok;
+    if (!M11_Audio_Init(&audio)) return 0;
+    ok = M11_Audio_PlayCsbAtariStPsgAtSourceVolume(
+             &audio, one_missing, sizeof(one_missing), 112,
+             hash_bytes(one_missing, sizeof(one_missing)), 1) &&
+         audio.csbAtariStPsg.sampleCount > 0 &&
+         !M11_Audio_PlayCsbAtariStPsgAtSourceVolume(
+             &audio, several_missing, sizeof(several_missing), 112,
+             hash_bytes(several_missing, sizeof(several_missing)), 1) &&
+         !audio.csbAtariStSoundAccepted;
+    M11_Audio_Shutdown(&audio);
+    return ok;
+}
+
 int main(void)
 {
     static const ExpectedRejectedRow rejected_rows[] = {
@@ -154,6 +169,10 @@ int main(void)
     Snd1Fingerprint hard_disk[CSB_V1_ATARI_ST_SOUND_COUNT] = {{0}};
     Snd1Fingerprint floppy[CSB_V1_ATARI_ST_SOUND_COUNT] = {{0}};
     const char *archive = getenv("FIRESTAFF_CSB_ATARI_MEDIA");
+    if (!check_truncation_transport()) {
+        fputs("FAIL: Atari transport truncation boundary\n", stderr);
+        return 1;
+    }
     if (!archive || !archive[0]) {
         puts("SKIP: original CSB Atari ST preservation archive is not staged");
         return 77;

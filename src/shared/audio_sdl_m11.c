@@ -2317,10 +2317,19 @@ int M11_Audio_PlayCsbAtariStPsgAtSourceVolume(
         return 0;
     }
     levels = (uint8_t*)malloc(level_count);
-    if (!levels || csb_v1_audio_runtime_decode_st_sound(
-            source, (size_t)sourceBytes, 0u, levels, level_count,
-            &decoded) != 0 ||
-        decoded.sampleCount != level_count) goto done;
+    if (!levels) goto done;
+    {
+        int status = csb_v1_audio_runtime_decode_st_sound(
+            source, (size_t)sourceBytes, 0u, levels, level_count, &decoded);
+        /* Original CSB SND1 rows 1, 12 and 16 end one sample short.
+         * F0061 reads beyond the record without a bound. Play only the
+         * authenticated prefix; do not invent the unknown final sample. */
+        if (status != 0 &&
+            !(status == -2 && decoded.sampleCount + 1u == level_count &&
+              decoded.encodedBytesConsumed == (size_t)sourceBytes)) goto done;
+        if (status == 0 && decoded.sampleCount != level_count) goto done;
+        level_count = decoded.sampleCount;
+    }
     /* F0060 writes the period to the MFP Timer A data byte. Keep the
      * fractional rate until resampling so long samples retain their duration. */
     output_count = (unsigned int)(((uint64_t)level_count * M11_AUDIO_SAMPLE_RATE *

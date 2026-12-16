@@ -9592,8 +9592,7 @@ static void csb_v1_runtime_mark_champion_dead(
         profile->leader_index == champion_index) {
         next_leader = csb_v1_runtime_first_living_champion(
             &profile->party_state);
-        profile->party_state.LeaderIndex = next_leader;
-        profile->leader_index = next_leader;
+        (void)csb_v1_runtime_set_leader(profile, next_leader);
         if (next_leader < 0) {
             /* ReDMCSB CHAMPION.C F0319 lines 1662-1668 sets
              * G0303_B_PartyDead when no champion still has CurrentHealth
@@ -17502,6 +17501,94 @@ int csb_v1_runtime_get_object_weight_pc34_compat(
         profile, thing, 0);
 }
 
+/* CHAMPION.C F0298 removes the old cursor weight from G0411;
+ * F0297 adds the new one. The cursor is not a champion slot. */
+int csb_v1_runtime_set_leader_hand_f0297_f0298_pc34(
+    CSB_V1_RuntimeProfile *profile, uint16_t thing)
+{
+    uint16_t old;
+    int leader;
+    if (!profile || !profile->party_state_valid) return 0;
+    if (thing == THING_ENDOFLIST) thing = THING_NONE;
+    old = csb_v1_runtime_export_leader_hand_thing(profile);
+    if (old == thing) return 1;
+    leader = profile->leader_index;
+    if (leader >= 0 && leader < profile->party_state.ChampionCount &&
+        leader < CSB_V1_MAX_CHAMPIONS) {
+        CSB_V1_Champion *c = &profile->party_state.Champions[leader];
+        c->Load = (uint16_t)(c->Load -
+            csb_v1_runtime_get_object_weight_pc34_compat(profile, old));
+        c->Load = (uint16_t)(c->Load +
+            csb_v1_runtime_get_object_weight_pc34_compat(profile, thing));
+        c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
+    }
+    profile->party_state.LeaderHandThing = thing;
+    if (profile->csbwin_gameblock2_summary_valid)
+        profile->csbwin_object_in_hand = thing;
+    return 1;
+}
+
+/* CHAMPION.C F0300/F0301 remove/add the slot's F0140 weight and
+ * F0299 modifiers. F0302 exchanges the cursor independently. */
+/* CHAMPION.C F0300/F0301. Keep the source-owned equipment effects
+ * at the native slot boundary used by F0302. The caller owns leader hand. */
+int csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int slot,
+    unsigned short thing)
+{
+    CSB_V1_Champion *c;
+    uint16_t old;
+    int pass;
+    if (!profile || !profile->party_state_valid || champion_index < 0 ||
+        champion_index >= profile->party_state.ChampionCount ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS ||
+        slot < 0 || slot >= CSB_V1_SLOT_COUNT) return 0;
+    c = &profile->party_state.Champions[champion_index];
+    old = c->Slots[slot];
+    if (thing == THING_ENDOFLIST) return 0;
+    if (old == thing) return 1;
+    if (thing != THING_NONE && !csb_v1_dungeon_get_thing_record(
+            profile->dungeon_handle, thing, NULL, NULL, NULL)) return 0;
+    if (old != THING_NONE && old != THING_ENDOFLIST &&
+        !csb_v1_dungeon_get_thing_record(
+            profile->dungeon_handle, old, NULL, NULL, NULL)) return 0;
+    for (pass = 0; pass < 2; ++pass) {
+        uint16_t item = pass ? thing : old;
+        int factor = pass ? 1 : -1;
+        int icon, weight, type, size;
+        uint8_t *record;
+        if (item == THING_NONE || item == THING_ENDOFLIST) {
+            if (!pass) c->Slots[slot] = THING_NONE;
+            continue;
+        }
+        icon = csb_v1_runtime_object_icon_index(profile, item);
+        weight = csb_v1_runtime_get_object_weight_pc34_compat(profile, item);
+        record = csb_v1_runtime_mutable_thing_record(
+            profile->dungeon_handle, item, &type, &size);
+        c->Slots[slot] = pass ? item : THING_NONE;
+        csb_v1_runtime_object_modifiers_pc34(profile, c, slot, item, factor);
+        c->Load = (uint16_t)(c->Load + factor * weight);
+        c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
+        if (slot == CSB_V1_SLOT_ACTION_HAND) c->Attributes |= 0x8000u;
+        if (slot <= CSB_V1_SLOT_ACTION_HAND)
+            csb_v1_runtime_hand_object_state_pc34(profile, slot, item, pass);
+        /* F0300/F0301 neck charge and Illumulet light. */
+        if (slot == CSB_V1_SLOT_NECK && type == THING_TYPE_JUNK &&
+            record && size >= 4 && icon >= 10 && icon <= 13) {
+            uint16_t word = csb_v1_runtime_read_u16(record + 2);
+            word = (uint16_t)((word & 0x3fffu) | (pass ? 0x4000u : 0u));
+            csb_v1_runtime_write_u16(record + 2, word);
+            if (icon >= 12) {
+                unsigned light = (unsigned)(
+                    profile->party_state.MagicalLightAmount + factor * 12) & 0xffffu;
+                profile->party_state.MagicalLightAmount = (int16_t)(
+                    light >= 32768u ? (int)light - 65536 : (int)light);
+            }
+        }
+    }
+    return 1;
+}
+
 int csb_v1_runtime_recompute_champion_load_pc34_compat(
     CSB_V1_RuntimeProfile *profile,
     int champion_index)
@@ -17524,6 +17611,9 @@ int csb_v1_runtime_recompute_champion_load_pc34_compat(
         total += csb_v1_runtime_get_object_weight_pc34_compat(
             profile, champion->Slots[slot]);
     }
+    if (champion_index == profile->leader_index)
+        total += csb_v1_runtime_get_object_weight_pc34_compat(
+            profile, csb_v1_runtime_export_leader_hand_thing(profile));
     champion->Load = csb_v1_runtime_clamp_u16(total);
     return total;
 }
@@ -20616,6 +20706,7 @@ int csb_v1_runtime_shoot_ready_hand(
     int attack;
     int kinetic_energy;
     int projectile_slot = -1;
+    CSB_V1_Champion champion_before;
 
     if (out_projectile_slot) *out_projectile_slot = -1;
     if (!profile || !profile->party_state_valid) return 0;
@@ -20658,8 +20749,15 @@ int csb_v1_runtime_shoot_ready_hand(
     kinetic_energy = (int)action_info.kinetic_energy +
                      (int)ready_info.kinetic_energy;
 
-    /* ReDMCSB MENU.C F0407 lines 1363-1396 removes C00 ready hand and
-     * calls CHAMPION.C F0326; F0326 feeds PROJEXPL.C F0212/F0810. */
+    /* F0300 removes the ready-hand modifiers and load before F0326.
+     * F0326 itself does not schedule C11. F0407 does so afterward. */
+    champion_before = *champion;
+    csb_v1_runtime_object_modifiers_pc34(
+        profile, champion, CSB_V1_SLOT_READY_HAND, ready_thing, -1);
+    champion->Load = (uint16_t)(champion->Load -
+        csb_v1_runtime_get_object_weight_pc34_compat(profile, ready_thing));
+    champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
+    champion->Slots[CSB_V1_SLOT_READY_HAND] = THING_NONE;
     if (!csb_v1_runtime_spawn_champion_projectile(
             profile,
             champion_index,
@@ -20674,11 +20772,46 @@ int csb_v1_runtime_shoot_ready_hand(
             0,
             0,
             &projectile_slot)) {
-        return 0;
+        CSB_V1_DungeonData *dungeon = profile->dungeon_handle;
+        uint16_t placed;
+        int cell, i, level = profile->current_level;
+        int x = profile->party_x, y = profile->party_y;
+        /* F0212 tries F0165 before dropping the object. If every owned
+         * projectile is on the party map within its protected 11x11 area,
+         * F0165 cannot discard one. Other layouts need the full F0165 scan. */
+        if (!dungeon || profile->projectiles.count != PROJECTILE_LIST_CAPACITY)
+            goto shoot_failed;
+        for (i = 0; i < PROJECTILE_LIST_CAPACITY; ++i) {
+            const struct ProjectileInstance_Compat *p = &profile->projectiles.entries[i];
+            if (!p->reserved3 || p->mapIndex != level ||
+                p->mapX < x - 5 || p->mapX > x + 5 ||
+                p->mapY < y - 5 || p->mapY > y + 5)
+                goto shoot_failed;
+        }
+        cell = (((((int)champion->Cell & 3) - (profile->party_dir & 3) + 1) & 2) >> 1);
+        cell = (cell + (profile->party_dir & 3)) & 3;
+        placed = (uint16_t)((ready_thing & 0x3fffu) | (cell << 14));
+        /* F0212's CHANGE8_00 branch moves the original Thing to the
+         * party square when no C14 can be obtained. */
+        if (!csb_v1_runtime_append_thing_to_square_tail(
+                dungeon, placed, level, x, y))
+            goto shoot_failed;
+        csb_v1_runtime_process_object_floor_sensors_at(
+            profile, dungeon, placed, level, x, y, 1);
+        (void)csb_v1_runtime_apply_object_consequences_at_square(
+            profile, dungeon, &placed,
+            CSB_V1_TELEPORTER_ROTATION_SOURCE_PROJECTILE_ASSOCIATED_OBJECT_PC34,
+            &level, &x, &y);
+        champion->ActionIndex = 32;
     }
-    champion->Slots[CSB_V1_SLOT_READY_HAND] = THING_NONE;
+    csb_v1_runtime_hand_object_state_pc34(
+        profile, CSB_V1_SLOT_READY_HAND, ready_thing, 0);
     if (out_projectile_slot) *out_projectile_slot = projectile_slot;
     return 1;
+
+shoot_failed:
+    *champion = champion_before;
+    return 0;
 }
 
 int csb_v1_runtime_refill_ready_hand_after_shoot(
@@ -20743,8 +20876,17 @@ int csb_v1_runtime_refill_ready_hand_after_shoot(
         /* ReDMCSB TIMELINE.C F0253 lines ~1597-1607 moves the first
          * compatible quiver object into C00_READY_HAND when the action
          * enable event closes after SHOOT. */
-        champion->Slots[CSB_V1_SLOT_READY_HAND] = ammo_thing;
+        /* F0253 calls F0300 then F0301. Both apply F0299, even
+         * when a cursed quiver weapon has the same net Luck modifier.
+         * Preserve the source's statistics/panel redraw flags as well. */
+        csb_v1_runtime_object_modifiers_pc34(profile, champion, slot, ammo_thing, -1);
         champion->Slots[slot] = THING_NONE;
+        csb_v1_runtime_object_modifiers_pc34(
+            profile, champion, CSB_V1_SLOT_READY_HAND, ammo_thing, 1);
+        csb_v1_runtime_hand_object_state_pc34(
+            profile, CSB_V1_SLOT_READY_HAND, ammo_thing, 1);
+        champion->Slots[CSB_V1_SLOT_READY_HAND] = ammo_thing;
+        champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
         if (out_source_slot) *out_source_slot = slot;
         if (out_thing) *out_thing = ammo_thing;
         return 1;
@@ -21749,7 +21891,9 @@ static int csb_v1_runtime_cast_projectile_spell_pc34(
           (spell_id == UINT32_C(0x00686e76) && base_skill == 4 &&
            skill_index == 17 && attributes == 0x7822u) ||
           (spell_id == UINT32_C(0x006a6d00) && base_skill == 1 &&
-           skill_index == 18 && attributes == 0x5032u)) ||
+           skill_index == 18 && attributes == 0x5032u) ||
+          (spell_id == UINT32_C(0x006b0000) && base_skill == 1 &&
+           skill_index == 17 && attributes == 0x3c42u)) ||
         champion_index < 0 || champion_index >= CSB_V1_MAX_CHAMPIONS ||
         champion_index >= profile->party_state.ChampionCount ||
         profile->current_level < 0 || profile->current_level > 255 ||
@@ -21760,6 +21904,9 @@ static int csb_v1_runtime_cast_projectile_spell_pc34(
         ((spell_id == UINT32_C(0x00686e76))
             ? (champion->Incantation[1] != 0x68 || champion->Incantation[2] != 0x6e ||
                champion->Incantation[3] != 0x76)
+            : spell_id == UINT32_C(0x006b0000)
+                ? (champion->Incantation[1] != 0x6b || champion->Incantation[2] ||
+                   champion->Incantation[3])
             : spell_id == UINT32_C(0x006a6d00)
                 ? (champion->Incantation[1] != 0x6a || champion->Incantation[2] != 0x6d ||
                    champion->Incantation[3])
@@ -21794,7 +21941,10 @@ static int csb_v1_runtime_cast_projectile_spell_pc34(
     }
     /* F0412: clamp (ordinal + 2) * (4 + 2 * skill level) to 21..255.
      * F0327: step energy depends on maximum mana, not current mana. */
-    energy = (ordinal + 2) * (4 + (level << 1));
+    /* MENU.C F0412:1867-1869 doubles only the local Open Door
+     * energy skill, after the original skill was used for practice/XP. */
+    energy = (ordinal + 2) * (4 + ((spell_id == UINT32_C(0x006b0000)
+                                       ? level * 2 : level) << 1));
     if (energy < 21) energy = 21;
     if (energy > 255) energy = 255;
     step = 10 - (champion->MaximumMana >> 3 < 8 ? champion->MaximumMana >> 3 : 8);
@@ -21802,10 +21952,12 @@ static int csb_v1_runtime_cast_projectile_spell_pc34(
     (void)csb_v1_runtime_f0406_face_party_pc34_compat(staged, champion_index);
     action = champion->ActionIndex;
     (void)csb_v1_runtime_spawn_champion_projectile(staged, champion_index,
-        action, weaken ? PROJECTILE_SUBTYPE_HARM_NON_MATERIAL :
+        action, spell_id == UINT32_C(0x006b0000) ? PROJECTILE_SUBTYPE_OPEN_DOOR :
+            weaken ? PROJECTILE_SUBTYPE_HARM_NON_MATERIAL :
             lightning ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT : PROJECTILE_SUBTYPE_FIREBALL,
         PROJECTILE_CATEGORY_MAGICAL, energy, 90,
-        weaken ? COMBAT_ATTACK_MAGIC : lightning ? COMBAT_ATTACK_LIGHTNING : COMBAT_ATTACK_FIRE,
+        (weaken || spell_id == UINT32_C(0x006b0000)) ? COMBAT_ATTACK_MAGIC :
+            lightning ? COMBAT_ATTACK_LIGHTNING : COMBAT_ATTACK_FIRE,
         step, THING_NONE, 0, 0, &slot);
     /* F0326 does not modify ActionIndex; the shared action launcher does. */
     champion->ActionIndex = (uint8_t)action;
@@ -21857,6 +22009,20 @@ int csb_v1_runtime_cast_weaken_pc34(
     uint16_t attributes, CSB_V1_FireballCastReceiptPc34 *out)
 {
     if (spell_id != UINT32_C(0x006a6d00)) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return csb_v1_runtime_cast_projectile_spell_pc34(profile, champion_index,
+        spell_id, base_skill, skill_index, attributes, out);
+}
+
+/* F0412 Zo creates C004; its doubled skill affects projectile energy only. */
+int csb_v1_runtime_cast_open_door_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_FireballCastReceiptPc34 *out)
+{
+    if (spell_id != UINT32_C(0x006b0000)) {
         if (out) memset(out, 0, sizeof(*out));
         return 0;
     }
@@ -38709,6 +38875,32 @@ int csb_v1_runtime_set_leader(CSB_V1_RuntimeProfile *profile,
     CSB_V1_Champion *champion;
     if (!profile || !profile->party_state_valid) return -1;
     if (champion_index == profile->leader_index) return 0;
+    if (champion_index >= profile->party_state.ChampionCount ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS) return -1;
+    if (champion_index >= 0 &&
+        (csb_v1_champion_is_dead(&profile->party_state.Champions[champion_index]) ||
+         profile->party_state.Champions[champion_index].CurrentHealth <= 0))
+        return -1;
+    /* CLIKCHAM.C F0368 transfers G4055's weight from the old leader to
+     * the new leader without moving the held Thing. */
+    {
+        uint16_t hand = csb_v1_runtime_export_leader_hand_thing(profile);
+        int weight = csb_v1_runtime_get_object_weight_pc34_compat(profile, hand);
+        int old = profile->leader_index;
+        if (old >= 0 && old < profile->party_state.ChampionCount &&
+            old < CSB_V1_MAX_CHAMPIONS) {
+            profile->party_state.Champions[old].Load =
+                (uint16_t)(profile->party_state.Champions[old].Load - weight);
+            profile->party_state.Champions[old].Attributes |=
+                CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x0080u;
+        }
+        if (champion_index >= 0) {
+            profile->party_state.Champions[champion_index].Load =
+                (uint16_t)(profile->party_state.Champions[champion_index].Load + weight);
+            profile->party_state.Champions[champion_index].Attributes |=
+                CSB_V1_CHAMPION_ATTRIBUTE_LOAD | 0x0080u | CSB_V1_CHAMPION_ATTRIBUTE_ICON;
+        }
+    }
     if (champion_index < 0) {
         profile->leader_index = -1;
         profile->party_state.LeaderIndex = -1;

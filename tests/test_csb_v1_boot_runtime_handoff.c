@@ -1309,17 +1309,16 @@ static void test_enter_game_preserves_imported_party_and_switches_leader(void)
     CHECK(party_receipt.party.champions[0].portraitBitmapValid == 1 &&
               party_receipt.party.champions[0].portraitBitmap[0] == 0xabu,
           "party mirror receipt carries compatible imported portrait bytes");
+    /* This fixture has no Thing records.  Native equipment mutations must
+     * reject unresolved references before changing the imported party. */
     CHECK(csb_v1_boot_runtime_write_inventory_slot_pc34(
-              &p,
-              0,
-              CSB_V1_SLOT_ACTION_HAND,
-              0x3456u) == 1,
-          "boot runtime inventory facade writes champion action hand");
+              &p, 0, CSB_V1_SLOT_ACTION_HAND, 0x3456u) == 0,
+          "boot runtime rejects an unresolved action-hand Thing");
     memset(&runtime_party, 0, sizeof(runtime_party));
     CHECK(csb_v1_runtime_get_party_state(&p.runtime, &runtime_party) == 2 &&
               runtime_party.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] ==
-                  0x3456u,
-          "runtime party observes boot-owned inventory slot write");
+                  imported.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND],
+          "rejected inventory write preserves the imported slot");
     CHECK(csb_v1_boot_runtime_write_champion_vitals_pc34(
               &p,
               0,

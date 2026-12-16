@@ -264,7 +264,8 @@ csb_v1_audio_runtime_channel_amplitudes_soft(int16_t amplitudeIndex);
 /* Expands F0060's Atari ST packed stream into the PSG amplitude indices that
  * its Timer-A handler would apply. Returns 0 on success, -1 for invalid
  * arguments, -2 for malformed/truncated data, and -3 for insufficient output
- * storage. initialLevel is the already-active PSG level (0..15). */
+ * storage. On -2 the result describes the initialized output prefix.
+ * initialLevel is the already-active PSG level (0..15). */
 int csb_v1_audio_runtime_decode_st_sound(const uint8_t* encoded,
                                          size_t encodedSize,
                                          uint8_t initialLevel,

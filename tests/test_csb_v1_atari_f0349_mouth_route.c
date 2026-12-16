@@ -281,7 +281,6 @@ static int run_atari_f0349(const char *data_dir, const char *mini_path)
               view.dm1InventoryChampionOrdinal ==
                   consumer_index + 1,
           "Atari F0355 selects a living non-leader as F0349 inventory owner");
-    leader->Load = (uint16_t)(load_before + (unsigned int)weight);
     CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(&view, food_thing),
           "controlled hand setup uses the authentic Atari food Thing");
     expected_food = consumer_food_before + food_amounts[food_icon - 168];

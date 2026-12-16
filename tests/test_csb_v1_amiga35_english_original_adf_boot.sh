@@ -67,6 +67,10 @@ title_output=$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
         printf '%s\n' "$title_output" >&2
         exit 1
     }
+if ! grep -Eq 'variant=csb-amiga-a35e route=startup handoff=a35e-appb-bjeload-c03 handoffHash=[1-9a-f][0-9a-f]*' <<< "$title_output"; then
+    printf 'FAIL: CSB A35 native handoff identity missing\n%s\n' "$title_output" >&2
+    exit 1
+fi
 for required in \
     'edition=amiga35-en' \
     "assetMd5=$expected_graphics_md5" \

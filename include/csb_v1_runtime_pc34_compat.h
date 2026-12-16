@@ -1400,6 +1400,11 @@ int csb_v1_runtime_get_object_weight_pc34_compat(
  * The single-champion form returns the calculated load, or -1 for invalid
  * arguments/no loaded dungeon; the party form returns recomputed champions.
  */
+/* Source-owned F0297/F0298 and F0300/F0301 transitions for live UI writes. */
+int csb_v1_runtime_set_leader_hand_f0297_f0298_pc34(
+    CSB_V1_RuntimeProfile *profile, uint16_t thing);
+int csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int slot, uint16_t thing);
 int csb_v1_runtime_recompute_champion_load_pc34_compat(
     CSB_V1_RuntimeProfile *profile,
     int champion_index);
@@ -3040,6 +3045,12 @@ typedef struct {
     int movement_direction;
 } CSB_V1_FireballCastReceiptPc34;
 int csb_v1_runtime_cast_fireball_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_FireballCastReceiptPc34 *out);
+
+/* F0412 Zo doubles skill for Open Door projectile energy only. */
+int csb_v1_runtime_cast_open_door_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index,
     uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
     uint16_t attributes, CSB_V1_FireballCastReceiptPc34 *out);

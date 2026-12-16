@@ -908,6 +908,8 @@ static int csb_v1_audio_runtime_decode_st_sound_internal(
         return -1;
     }
 
+    outResult->sampleCount = 0u;
+    outResult->encodedBytesConsumed = 0u;
     declaredSamples = csb_v1_audio_read_be16(encoded);
     if (outLevelCapacity < declaredSamples) {
         return -3;
@@ -924,7 +926,7 @@ static int csb_v1_audio_runtime_decode_st_sound_internal(
 
             if (!csb_v1_audio_read_nibble(encoded + 2u, encodedSize - 2u,
                                           &nibbleIndex, &nibble)) {
-                return -2;
+                goto truncated;
             }
             if (nibble != 0u) {
                 currentLevel = nibble;
@@ -933,16 +935,16 @@ static int csb_v1_audio_runtime_decode_st_sound_internal(
                     if (!csb_v1_audio_read_nibble(encoded + 2u,
                                                   encodedSize - 2u,
                                                   &nibbleIndex, &nibble)) {
-                        return -2;
+                        goto truncated;
                     }
                     if (repeatValue > (SIZE_MAX >> 3u)) {
-                        return -2;
+                        goto truncated;
                     }
                     repeatValue = (repeatValue << 3u) | (nibble & 0x07u);
                 } while ((nibble & 0x08u) != 0u);
 
                 if (repeatValue > SIZE_MAX - 2u) {
-                    return -2;
+                    goto truncated;
                 }
                 repeatsRemaining = repeatValue + 2u;
             }
@@ -954,6 +956,14 @@ static int csb_v1_audio_runtime_decode_st_sound_internal(
     outResult->sampleCount = emitted;
     outResult->encodedBytesConsumed = 2u + ((nibbleIndex + 1u) / 2u);
     return 0;
+
+truncated:
+    /* Report the initialized prefix without relaxing the strict status.
+     * The Atari renderer can safely play it when only the final sample
+     * is missing in an original SND1 record. */
+    outResult->sampleCount = emitted;
+    outResult->encodedBytesConsumed = 2u + ((nibbleIndex + 1u) / 2u);
+    return -2;
 }
 
 int csb_v1_audio_runtime_decode_st_sound(const uint8_t* encoded,

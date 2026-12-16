@@ -75,6 +75,21 @@ static void test_truncated_stream_is_rejected(void)
             sizeof(truncatedRepeat), 0, levels, sizeof(levels), &result) == -2);
 }
 
+static void test_truncated_result_reports_only_initialized_prefix(void)
+{
+    const uint8_t one_missing[] = {0x00, 0x03, 0x59};
+    const uint8_t several_missing[] = {0x00, 0x06, 0x59};
+    uint8_t levels[6] = {0};
+    CsbV1StSoundDecodeResult result = {0};
+    CHECK(csb_v1_audio_runtime_decode_st_sound(one_missing, sizeof(one_missing),
+            0, levels, sizeof(levels), &result) == -2);
+    CHECK(result.sampleCount == 2 && result.encodedBytesConsumed == 3);
+    CHECK(levels[0] == 5 && levels[1] == 9 && levels[2] == 0);
+    CHECK(csb_v1_audio_runtime_decode_st_sound(several_missing, sizeof(several_missing),
+            0, levels, sizeof(levels), &result) == -2);
+    CHECK(result.sampleCount == 2 && result.encodedBytesConsumed == 3);
+}
+
 static void test_f0061_loud_table_and_index_mask(void)
 {
     CsbV1PsgChannelAmplitudes amplitudes;
@@ -233,6 +248,7 @@ int main(void)
     test_leading_repeat_uses_existing_psg_level();
     test_malformed_and_short_output_are_rejected();
     test_truncated_stream_is_rejected();
+    test_truncated_result_reports_only_initialized_prefix();
     test_f0061_loud_table_and_index_mask();
     test_f0064_f0065_pending_sound_runtime();
     test_load_snapshot_restarts_transient_audio_state();

@@ -28408,7 +28408,10 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
              csb_v1_runtime_cast_footprints_pc34(&profile->runtime, caster,
                 source_spell.spell_id, source_spell.skill_required,
                 source_spell.skill_kind, source_spell.descriptor, &receipt) ||
-             ((csb_v1_runtime_cast_fireball_pc34(&profile->runtime, caster,
+             ((csb_v1_runtime_cast_open_door_pc34(&profile->runtime, caster,
+                source_spell.spell_id, source_spell.skill_required,
+                source_spell.skill_kind, source_spell.descriptor, &fireball) ||
+               csb_v1_runtime_cast_fireball_pc34(&profile->runtime, caster,
                 source_spell.spell_id, source_spell.skill_required,
                 source_spell.skill_kind, source_spell.descriptor, &fireball) ||
                csb_v1_runtime_cast_weaken_pc34(&profile->runtime, caster,
@@ -28470,6 +28473,7 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
                     source_spell.spell_id == UINT32_C(0x00686d76) ? "CSB THIEVES EYE CAST" :
                     source_spell.spell_id == UINT32_C(0x00686d77) ? "CSB INVISIBILITY CAST" :
                     source_spell.spell_id == UINT32_C(0x00667073) ? "CSB FOOTPRINTS CAST" :
+                    source_spell.spell_id == UINT32_C(0x006b0000) ? "CSB OPEN DOOR CAST" :
                     source_spell.spell_id == UINT32_C(0x006a6d00) ? "CSB WEAKEN CAST" :
                     source_spell.spell_id == UINT32_C(0x00686e76) ? "CSB LIGHTNING CAST" :
                     source_spell.spell_id == UINT32_C(0x00696f00) ? "CSB FIREBALL CAST" :
@@ -33537,6 +33541,24 @@ static int m11_start_with_menu_newgame_policy(
                         state->csbAmigaTitlByteCount);
                     if (handoff_hash == 0u) return 0;
                 }
+            } else if (selected_variant == CSB_V1_VARIANT_AMIGA35_EN ||
+                       selected_variant == CSB_V1_VARIANT_AMIGA35_MULTI) {
+                /* A35E APPB is C03_GAME; A35M APPB owns the C08
+                 * language selector before KAOS.FTL. Publish the exact
+                 * authenticated package boundary admitted above. */
+                if (state->csbStartupExpectedPackageIdentity == 0u ||
+                    (selected_variant == CSB_V1_VARIANT_AMIGA35_EN
+                         ? (!state->csbState.startup_entrance_active ||
+                            state->csbState.startup_title_active)
+                         : (!state->csbState.startup_title_active ||
+                            !state->csbAmigaAppbSelectionActive))) {
+                    return 0;
+                }
+                variant = selected_variant == CSB_V1_VARIANT_AMIGA35_EN
+                    ? "csb-amiga-a35e" : "csb-amiga-a35m";
+                handoff = selected_variant == CSB_V1_VARIANT_AMIGA35_EN
+                    ? "a35e-appb-bjeload-c03" : "a35m-appb-c08-lang";
+                handoff_hash = state->csbStartupExpectedPackageIdentity;
             } else if (selected_variant == CSB_V1_VARIANT_FMTOWNS_EN ||
                        selected_variant == CSB_V1_VARIANT_FMTOWNS_JA) {
                 variant = selected_variant == CSB_V1_VARIANT_FMTOWNS_EN
@@ -67973,6 +67995,8 @@ static unsigned int m11_allowed_slots_for_state_thing(
     return m11_allowed_slots_for_thing(state->world.things, thingId);
 }
 
+static int m11_sync_csb_champion_progress(M11_GameViewState *state, int championIndex);
+
 static int m11_write_csb_runtime_inventory_slot(
     M11_GameViewState* state,
     int championIndex,
@@ -67985,11 +68009,11 @@ static int m11_write_csb_runtime_inventory_slot(
      * THING value back into the CSB runtime party snapshot before any later
      * startup/resume/input sync can refresh the mirror. */
     if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) return 1;
-    return csb_v1_boot_runtime_write_inventory_slot_pc34(
-        (CSB_V1_BootProfile*)state->csbBootProfile,
-        championIndex,
-        csbSlot,
-        thing);
+    if (!csb_v1_boot_runtime_write_inventory_slot_pc34(
+            (CSB_V1_BootProfile*)state->csbBootProfile,
+            championIndex, csbSlot, thing)) return 0;
+    (void)m11_sync_csb_champion_progress(state, championIndex);
+    return 1;
 }
 
 static void m11_write_csb_runtime_leader_hand(

@@ -319,6 +319,9 @@ int main(void)
                   1);
         check_str("M564 dagger name", name, "SOURCE DAGGER");
 
+        /* Removing the torch from the action hand extinguishes it under
+         * F0300. Restore the independent lit-name fixture for this check. */
+        write_u16(raw + 6, 2u | (8u << 10) | 0x8000u);
         memset(name, 0, sizeof(name));
         check_int("M564 lit torch uses resolved icon name",
                   csb_v1_runtime_object_name(&profile, lit_torch, name, sizeof(name)),

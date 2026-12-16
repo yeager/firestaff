@@ -368,8 +368,8 @@ int csb_v1_runtime_write_inventory_slot_from_boot_profile_pc34(
     (void)csb_v1_runtime_execute_csbwin_equip_filter(
         runtime, champion_index, csb_slot,
         runtime->party_state.Champions[champion_index].Slots[csb_slot], thing);
-    runtime->party_state.Champions[champion_index].Slots[csb_slot] = thing;
-    return 1;
+    return csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+        runtime, champion_index, csb_slot, thing);
 }
 
 int csb_v1_runtime_write_leader_hand_from_boot_profile_pc34(
@@ -393,11 +393,7 @@ int csb_v1_runtime_write_leader_hand_from_boot_profile_pc34(
         (void)csb_v1_runtime_execute_csbwin_cursor_resume_saved_game_filter(
             runtime, thing);
     }
-    runtime->party_state.LeaderHandThing = thing;
-    if (runtime->csbwin_gameblock2_summary_valid) {
-        runtime->csbwin_object_in_hand = thing;
-    }
-    return 1;
+    return csb_v1_runtime_set_leader_hand_f0297_f0298_pc34(runtime, thing);
 }
 
 int csb_v1_runtime_throw_leader_hand_from_boot_profile_pc34(
