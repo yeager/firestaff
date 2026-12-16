@@ -13297,3 +13297,12 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Composed the bounded input queue dispatch and scene tile setup. See [queue dispatch](docs/theron-scene-queue-dispatch.md) and [tile setup](docs/source-lock/theron-disassembly/theron-scene-tile-setup-20261216.md).
 
 - Composed the post-copy direction and far-draw boundary. See [pose dispatch](docs/theron-scene-pose-dispatch.md).
+
+- Bound the post-draw counter continuation to the authenticated live world. See [pose return](docs/theron-scene-pose-return-world.md).
+
+- Composed the direction return with the pending input queue. See [direction queue](docs/theron-scene-direction-queue.md).
+
+The rebuilt desktop executable also passed the JP and US raw-media
+`--debug` boot probes for keyboard and mouse controls on TRV2. These
+probes exercise the current runtime route and do not establish full
+native scene or timing parity.
