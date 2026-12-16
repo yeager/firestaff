@@ -888,8 +888,10 @@ parity, or permit production rendering.
 The Japanese retail `TITLE.BIN` is accepted by the boot asset validator using
 its independently recorded MD5. The live menu test loads the authentic title,
 changes the music setting through keyboard and pointer input, returns to the
-main menu, and starts a new game. Both paths check the initial dungeon position
-and the retained music setting. Set `FIRESTAFF_NEXUS_DATA_DIR` to the extracted
+main menu, and requests a new game. Both paths check the initial dungeon position
+and the retained music setting. The title remains active when viewport rendering
+is blocked, so the level load alone does not establish a playable handoff.
+Set `FIRESTAFF_NEXUS_DATA_DIR` to the extracted
 Japanese retail directory when running `nexus_v1_m11_retail_title_menu`.
 The test verifies the host handoff and music flag, with CD audio decoding still
 subject to its separate evidence requirements.

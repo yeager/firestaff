@@ -391,17 +391,27 @@ int main(void)
                     engine->game.party_y != 47 ||
                     engine->game.party_dir != NEXUS_DIR_NORTH ||
                     engine->audio.music_enabled ||
+                    (live_state.nexusState.title_active &&
+                     !live_state.nexusState.startup_dgn_render_blocked &&
+                     !live_state.nexusState.startup_dgn_viewport_host_blocks_runtime &&
+                     live_state.nexusState.startup_dgn_render_ready) ||
+                    (!live_state.nexusState.title_active &&
+                     (live_state.nexusState.startup_dgn_render_blocked ||
+                      live_state.nexusState.startup_dgn_viewport_host_blocks_runtime ||
+                      !live_state.nexusState.startup_dgn_render_ready)) ||
                     live_state.nexusState.champion_select_active) {
                     fprintf(stderr,
                             "FAIL: authentic retail New Game %s handoff\n",
                             input_kind == 0 ? "keyboard" : "mouse");
                     ++failures;
                 } else {
-                    printf("PASS: authentic retail New Game %s handoff (level %d, %d,%d,N)\n",
+                    printf("PASS: authentic retail New Game %s level load (level %d, %d,%d,N)\n",
                            input_kind == 0 ? "keyboard" : "mouse",
                            engine->game.current_level,
                            engine->game.party_x,
                            engine->game.party_y);
+                    if (live_state.nexusState.title_active)
+                        puts("Nexus presentation remains blocked at the title");
                 }
                 M11_GameView_Shutdown(&live_state);
                 nexus_v1_launcher_shutdown();
