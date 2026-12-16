@@ -4070,3 +4070,11 @@ receipt helper with a rendered panel.
 2026-12-16 DM2 DOS mounted passage borders now resolve source wall decorations and suppress alcoves outside the map using GDAT metadata. SKWIN/SkWinCore.cpp:9298-9328 describes the boundary rule. Saved passage-border decoration still requires saved graphics-table provenance.
 
 2026-12-16 DM2 DOS saved passage borders now read wall decoration tables and the random seed from the bounded SKSAVE body, respecting its word order. The mounted dungeon is no longer used for those tables.
+
+2026-12-16 DM2 DOS saved class-1/2/6 empty-root summaries now use the saved tile and saved graphics-style descriptor. The map renderer and floor-object summaries also select the saved descriptor. Record-bearing decoration branches remain incomplete.
+
+2026-12-16 DM2 DOS class-6 tiles without bit 0x04 and with empty roots now produce the source plain-wall summary for mounted and saved maps. SKW_SUMMARIZE_STONE_ROOM case 6 leaves the ornament words unset.
+
+2026-12-16 DM2 DOS saved class-0 walls now use the saved decoration table and retain roots at DB4 and later. DB0..DB3 wall ornament records still require the full source query.
+
+2026-12-16 DM2 DOS wall summaries now follow the selected map’s decoration table for overlapping maps as well. Mounted walls with DB4+ roots share the same source path as saved walls.

@@ -7459,6 +7459,20 @@ int dm2_v1_dungeon_magic_map_class6_empty_summary(
     int level, int x, int y, uint32_t tick,
     DM2_V1_MagicMapTileSummaryReceipt *out)
 {
+    int raw = dm2_v1_dungeon_get_tile_raw(d, level, x, y);
+    int first = dm2_v1_dungeon_get_first_thing(d, level, x, y);
+    if (out && raw >= 0 && raw <= 0xff && ((unsigned)raw >> 5) == 6u &&
+        !(raw & 4) && (first == -1 || first == (int)DM2_THING_END_MARKER) &&
+        !(d->square_bytes == 1 && (raw & 0x10))) {
+        memset(out, 0, sizeof(*out));
+        out->level = level; out->x = x; out->y = y; out->direction = -1;
+        out->tile_type = 6;
+        out->words[0] = 0u; out->words[1] = (uint16_t)raw;
+        out->words[2] = DM2_THING_END_MARKER;
+        out->words[3] = out->words[4] = out->words[5] = out->words[6] = 0xffu;
+        out->valid = 1;
+        return 1;
+    }
     return dm2_v1_dungeon_magic_map_empty_gdat_summary(
         d, loader, level, x, y, tick, 6u, 0x04u, out);
 }

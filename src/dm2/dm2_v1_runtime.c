@@ -942,6 +942,55 @@ static int dm2_runtime_magic_map_class2_empty_summary(
     int level, int x, int y, uint32_t tick,
     DM2_V1_MagicMapTileSummaryReceipt *out);
 
+/* SKWIN/DME.h::Map_definitions::MapGraphicsStyle reads descriptor w14. */
+static int dm2_saved_map_graphics_style(const DM2_V1_SksaveMapOwner *owner, int map)
+{
+    size_t pos;
+    const uint8_t *raw;
+    uint16_t word;
+    if (!owner || !owner->dungeon || !owner->dungeon->valid ||
+        map < 0 || map >= owner->dungeon->map_count || !(raw = owner->raw_body)) return -1;
+    pos = 44u + (size_t)map * 16u + 14u;
+    if (pos > owner->raw_body_size || owner->raw_body_size - pos < 2u) return -1;
+    word = owner->dungeon->words_big_endian
+        ? (uint16_t)((raw[pos] << 8) | raw[pos + 1])
+        : (uint16_t)(raw[pos] | (raw[pos + 1] << 8));
+    return (word >> 4) & 15;
+}
+
+/* SKW_SUMMARIZE_STONE_ROOM: classes 1, 2 and 6 can share the
+ * graphics-style GDAT 0x6b branch when their saved root is empty. */
+static int dm2_saved_map_gdat_summary(const DM2_V1_AssetLoader *loader,
+    const DM2_V1_SksaveMapOwner *owner, int map, int x, int y,
+    uint8_t tile, uint32_t tick, DM2_V1_MagicMapTileSummaryReceipt *out)
+{
+    DM2_V1_QueryOrnateAnimFrameReceipt animation;
+    uint16_t ornament = 0;
+    int style = dm2_saved_map_graphics_style(owner, map);
+    unsigned type = tile >> 5;
+    if (!loader || !loader->loaded || style < 0 ||
+        !(type == 1u || (type == 2u && !(tile & 8u)) ||
+          (type == 6u && (tile & 4u)))) return 0;
+    (void)dm2_v1_query_gdat_entry_data_index(loader, 8, style, 11, 0x6b, &ornament);
+    memset(out, 0, sizeof(*out));
+    out->level = map; out->x = x; out->y = y; out->direction = -1;
+    out->tile_type = (uint8_t)type;
+    out->words[0] = 1u; out->words[1] = tile; out->words[2] = DM2_THING_END_MARKER;
+    out->words[3] = out->words[4] = out->words[5] = out->words[6] = 0xffu;
+    if (ornament) {
+        out->words[5] = ornament & 0xffu;
+        if (ornament & 0x8000u) {
+            memset(&animation, 0, sizeof(animation));
+            if (!dm2_v1_query_ornate_anim_frame_receipt(loader, 10, ornament & 0xffu,
+                    tick, 0u, &animation) || !animation.accepted || !animation.receipt_hash)
+                return 0;
+            out->words[5] |= (uint16_t)((uint32_t)animation.frame * 2560u);
+        }
+    }
+    out->valid = 1;
+    return 1;
+}
+
 /* The save-owned tile byte and c_map root are authoritative after GAME_LOAD.
  * Reuse the already source-bounded empty-chain summary only when the mounted
  * tile byte also matches and both owners prove an empty root. This permits
@@ -1024,6 +1073,32 @@ static int dm2_runtime_saved_magic_map_summary(
         return 1;
     }
     if (saved_root != DM2_THING_END_MARKER) return 0;
+    if (tile_class == 6u && !(saved_tile & 4u)) {
+        /* SKW_SUMMARIZE_STONE_ROOM case 6 uses a plain wall summary
+         * when bit 2 is clear. An empty root leaves the ornaments unset. */
+        out->level = map; out->x = x; out->y = y; out->direction = direction;
+        out->tile_type = 6;
+        out->words[0] = 0u; out->words[1] = saved_tile;
+        out->words[2] = DM2_THING_END_MARKER;
+        out->words[3] = out->words[4] = out->words[5] = out->words[6] = 0xffu;
+        out->valid = 1;
+        return 1;
+    }
+    if (tile_class == 2u && (saved_tile & 8u)) {
+        /* SKW_SUMMARIZE_STONE_ROOM case 2 keeps the class and records
+         * bit 2 when bit 3 is set. The empty chain adds no ornaments. */
+        out->level = map; out->x = x; out->y = y; out->direction = direction;
+        out->tile_type = 2;
+        out->words[0] = 2u; out->words[1] = saved_tile;
+        out->words[2] = DM2_THING_END_MARKER; out->words[3] = saved_tile & 4u;
+        out->words[4] = out->words[5] = out->words[6] = 0xffu;
+        out->valid = 1;
+        return 1;
+    }
+    if (tile_class == 1u || (tile_class == 2u && !(saved_tile & 8u)) ||
+        (tile_class == 6u && (saved_tile & 4u)))
+        return dm2_saved_map_gdat_summary(loader, saved_owner, map, x, y,
+                                         saved_tile, tick, out);
 
     /* A saved c_map tile can differ from the mounted source map. The current
      * helpers read the immutable map byte and record root, so only call them
@@ -1109,14 +1184,16 @@ static int dm2_runtime_magic_map_teleporter_summary(
  * to resolve. Its root remains available for the map's object overlays. */
 static int dm2_runtime_magic_map_floor_root_summary(
     const DM2_V1_DungeonData *dungeon, const DM2_V1_AssetLoader *loader,
-    int map, int x, int y, uint8_t raw, uint16_t root, uint32_t tick,
+    const DM2_V1_SksaveMapOwner *owner, int map, int x, int y,
+    uint8_t raw, uint16_t root, uint32_t tick,
     DM2_V1_MagicMapTileSummaryReceipt *out)
 {
     uint16_t ornament = 0;
     int style;
     if (!dungeon || !loader || !out || (raw >> 5) != 1 || root == 0xffffu ||
         (root != DM2_THING_END_MARKER && ((root >> 10) & 15u) < 4u)) return 0;
-    style = dm2_v1_dungeon_get_map_graphics_style(dungeon, map);
+    style = owner ? dm2_saved_map_graphics_style(owner, map) :
+        dm2_v1_dungeon_get_map_graphics_style(dungeon, map);
     if (style < 0 || style > 15) return 0;
     memset(out, 0, sizeof(*out));
     out->level = map; out->x = x; out->y = y; out->direction = -1;
@@ -1189,10 +1266,11 @@ static int dm2_saved_map_decoration_candidates(const DM2_V1_SksaveMapOwner *owne
     return 1;
 }
 
-/* SKW_0cee_185a (dm2byh.cpp:1509) decorates the synthetic passage
- * border and suppresses ornate alcoves outside the map. */
-static int dm2_runtime_map_border_wall_summary(DM2_V1_RuntimeState *rt,
+/* SKW_0cee_185a (dm2byh.cpp:1509) decorates walls and suppresses
+ * ornate alcoves outside the map. The caller has checked the root. */
+static int dm2_runtime_map_wall_summary(DM2_V1_RuntimeState *rt,
     const DM2_V1_SksaveMapOwner *owner, int map, int x, int y, int direction, uint8_t tile,
+    uint16_t root,
     DM2_V1_MagicMapTileSummaryReceipt *out)
 {
     const DM2_V1_DungeonData *dungeon = rt->boot->dungeon_data;
@@ -1208,11 +1286,14 @@ static int dm2_runtime_map_border_wall_summary(DM2_V1_RuntimeState *rt,
           dm2_v1_dungeon_skproject_map_decoration_candidates(dungeon, map, &candidates)) ||
         !candidates.valid || candidates.wall_random_decoration_count > candidates.wall_graphic_count)
         return 0;
-    for (unsigned i = 0; i < candidates.wall_graphic_count; ++i) {
-        uint8_t ornament = candidates.candidates[i];
-        uint16_t value = 0;
-        if (ornament != 0xffu && dm2_v1_query_gdat_entry_data_index(
-                loader, 9, ornament, 11, 10, &value) && value) alcoves[ornament] = 1;
+    if (x < 0 || x >= dungeon->level_widths[map] ||
+        y < 0 || y >= dungeon->level_heights[map]) {
+        for (unsigned i = 0; i < candidates.wall_graphic_count; ++i) {
+            uint8_t ornament = candidates.candidates[i];
+            uint16_t value = 0;
+            if (ornament != 0xffu && dm2_v1_query_gdat_entry_data_index(
+                    loader, 9, ornament, 11, 10, &value) && value) alcoves[ornament] = 1;
+        }
     }
     memset(&state, 0, sizeof(state));
     state.map_width = (int16_t)dungeon->level_widths[map];
@@ -1232,7 +1313,7 @@ static int dm2_runtime_map_border_wall_summary(DM2_V1_RuntimeState *rt,
             &state, &out->words[3], &receipt) || !receipt.valid) return 0;
     out->level = map; out->x = x; out->y = y; out->direction = direction;
     out->words[1] = tile;
-    out->words[2] = DM2_THING_END_MARKER;
+    out->words[2] = root;
     out->valid = 1;
     return 1;
 }
@@ -1457,12 +1538,25 @@ int dm2_v1_runtime_collect_magic_map_grid(
                     cell->tile_summary_words[word] = 0xffu;
                 cell->tile_summary_valid = 1u;
             }
-            if (selected_map == party_map && cell->tile_type == 0u &&
-                (x < 0 || x >= dungeon->level_widths[selected_map] ||
-                 y < 0 || y >= dungeon->level_heights[selected_map])) {
+            if (cell->tile_type == 0u) {
+                uint16_t root = DM2_THING_END_MARKER;
+                int root_ok = 1;
                 DM2_V1_MagicMapTileSummaryReceipt summary;
-                if (dm2_runtime_map_border_wall_summary(rt, saved_map_owner, selected_map, x, y,
-                        heading, cell->tile_value, &summary)) {
+                if (x >= 0 && x < dungeon->level_widths[selected_map] &&
+                    y >= 0 && y < dungeon->level_heights[selected_map]) {
+                    if (saved_map_owner) {
+                        root_ok = dm2_v1_sksave_map_owner_tile_record_link(
+                            saved_map_owner, selected_map, x, y, &root);
+                    } else {
+                        int first = dm2_v1_dungeon_get_first_thing(dungeon, selected_map, x, y);
+                        if (first >= 0) root = (uint16_t)first;
+                        else if (cell->tile_value & 0x10u) root_ok = 0;
+                    }
+                }
+                if (root_ok && root != 0xffffu &&
+                    (root == DM2_THING_END_MARKER || ((root >> 10) & 15u) > 3u) &&
+                    dm2_runtime_map_wall_summary(rt, saved_map_owner, selected_map, x, y,
+                        heading, cell->tile_value, root, &summary)) {
                     memcpy(cell->tile_summary_words, summary.words, sizeof(summary.words));
                     cell->tile_summary_valid = 1u;
                 }
@@ -1519,7 +1613,7 @@ int dm2_v1_runtime_collect_magic_map_grid(
                     if (first >= 0) root = (uint16_t)first;
                 }
                 if (root_ok && dm2_runtime_magic_map_floor_root_summary(
-                        dungeon, dm2_v1_boot_asset_loader(rt->boot), selected_map,
+                        dungeon, dm2_v1_boot_asset_loader(rt->boot), saved_map_owner, selected_map,
                         x, y, cell->tile_value, root, (uint32_t)rt->tick_count, &summary)) {
                     memcpy(cell->tile_summary_words, summary.words, sizeof(cell->tile_summary_words));
                     cell->tile_summary_valid = 1u;
@@ -18687,12 +18781,15 @@ static void dm2_runtime_draw_magic_map(DM2_V1_RuntimeState *rt, int dir, int x, 
     cb.fill_rect_summary = dm2_map_fill; cb.blit = dm2_map_blit;
     for (unsigned i = 0; i < grid.cell_count; ++i) {
         const DM2_V1_RuntimeMagicMapCell *cell = &grid.cells[i];
+        const DM2_V1_GameLoadRuntimeSessionCandidate *saved = dm2_runtime_map_candidate(rt);
         int style, flags = rt->source_v1e0b62 & ~0x10;
         int px = d->clip.x + (cell->side + 3) * 8;
         int py = d->clip.y + (3 - cell->forward) * 8;
         if (!cell->valid || !cell->tile_summary_valid) continue;
         style = cell->map_graphic_selector_valid ? cell->map_graphic_selector :
-            dm2_v1_dungeon_get_map_graphics_style(rt->boot->dungeon_data, cell->map);
+            saved && saved->sksave_map_owner_valid
+                ? dm2_saved_map_graphics_style(&saved->sksave_map_owner, cell->map)
+                : dm2_v1_dungeon_get_map_graphics_style(rt->boot->dungeon_data, cell->map);
         if (style < 0 || style > 127) continue;
         if ((rt->source_v1e0b62 & 0x10) && cell->map == rt->dungeon_level &&
             cell->x == x && cell->y == y) flags |= 0x10;
