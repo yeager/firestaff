@@ -292,6 +292,42 @@ static int run_external_ymir_priority_stack_capture(
                 goto cleanup;
         }
     }
+    /* With SPCTL type 6 and the sprite window enabled, 0x8000 and
+     * 0x0000 both expose the underlying layers. Probe a visible RGB sprite. */
+    {
+        Nexus_V1_Vdp2YmirPriorityStackPlane *zero_plane = malloc(sizeof(*zero_plane));
+        Nexus_V1_Vdp2YmirPriorityStackReceipt zero_receipt, window_receipt;
+        size_t pixel, offset;
+        int zero_ok, window_ok;
+        if (!zero_plane) goto cleanup;
+        for (pixel = 0U; pixel < NEXUS_V1_VDP2_CAPTURE_PIXELS; ++pixel) {
+            offset = ((pixel / 320U) * 512U + pixel % 320U) * 2U;
+            if (plane->top_layer_buffer[pixel] == NEXUS_V1_VDP2_STACK_LAYER_VDP1 &&
+                (vdp1_display[offset] & 0x80U)) break;
+        }
+        if (pixel == NEXUS_V1_VDP2_CAPTURE_PIXELS) {
+            free(zero_plane);
+            goto cleanup;
+        }
+        offset = ((pixel / 320U) * 512U + pixel % 320U) * 2U;
+        vdp1_display[offset] = 0U; vdp1_display[offset + 1U] = 0U;
+        zero_ok = nexus_v1_vdp2_capture_compose_ymir_priority_stack(
+            zero_plane, vdp1_display, NEXUS_V1_SATURN_VDP1_VRAM_BYTES,
+            vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES, cram, NEXUS_V1_SATURN_VDP2_CRAM_BYTES,
+            registers, 512U, NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, 1, &zero_receipt);
+        vdp1_display[offset] = 0x80U;
+        window_ok = nexus_v1_vdp2_capture_compose_ymir_priority_stack(
+            plane, vdp1_display, NEXUS_V1_SATURN_VDP1_VRAM_BYTES,
+            vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES, cram, NEXUS_V1_SATURN_VDP2_CRAM_BYTES,
+            registers, 512U, NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, 1, &window_receipt);
+        if (zero_ok != window_ok || memcmp(&zero_receipt, &window_receipt, sizeof(zero_receipt)) ||
+            memcmp(zero_plane, plane, sizeof(*plane))) {
+            free(zero_plane);
+            fprintf(stderr, "FAIL: sprite-window transparency differs from zero\n");
+            goto cleanup;
+        }
+        free(zero_plane);
+    }
     ok = 1;
 cleanup:
     free(plane);

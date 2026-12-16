@@ -564,7 +564,10 @@ int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
             uint8_t index = input->vdp2_vram[source];
             size_t sprite_source = (size_t)y * 512U + x;
             uint16_t sprite = read_be16(input->vdp1_display_framebuffer + sprite_source * 2U);
-            uint32_t lower = (sprite & 0x8000U) ? capture_rgb555(sprite) : back_color;
+            /* Ymir VDP2DrawSpritePixel treats 0x8000 as transparent for
+             * sprite types 2-7 with SPCTL.SPWINEN set. This profile is type 6. */
+            int sprite_visible = (sprite & 0x8000U) && sprite != 0x8000U;
+            uint32_t lower = sprite_visible ? capture_rgb555(sprite) : back_color;
             if (index != 0U) {
                 uint16_t top = read_be16(input->vdp2_cram + (size_t)index * 2U);
                 framebuffer->rgba_buffer[dest] =
@@ -573,7 +576,7 @@ int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
             } else {
                 framebuffer->rgba_buffer[dest] = lower;
                 ++receipt.vdp1_pixels;
-                if (sprite & 0x8000U) ++receipt.vdp1_sprite_pixels;
+                if (sprite_visible) ++receipt.vdp1_sprite_pixels;
                 else ++receipt.back_screen_pixels;
             }
         }

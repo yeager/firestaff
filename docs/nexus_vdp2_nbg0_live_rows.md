@@ -60,9 +60,11 @@ NBG1 PND entries in the authentic 64×64 map and the transparent character data
 at `0x20000` before permitting the NBG0-only capture replay. The CTest was
 built and run on TRV2 with the external evidence configured: Firestaff matched
 all 71,680 same-pass Ymir RGB pixels. Its capture-only receipt reports 21,455
-NBG0 pixels and 50,225 underlay pixels. The latter comprise 47,253 direct
-VDP1 sprite pixels and 2,972 back-screen pixels, as reported separately by
-the replay receipt.
+NBG0 pixels and 50,225 underlay pixels. The latter comprise 41,341 direct
+VDP1 sprite pixels and 8,884 back-screen pixels. In the captured SPCTL profile,
+Ymir's `VDP2DrawSpritePixel` treats `0x8000` as transparent when the sprite
+window is enabled for type 6. The receipt includes these 5,912 pixels in the
+back-screen count.
 
 The independent Ymir layer analyzer also matches source colors and priorities
 at all 71,680 positions and reconstructs the complete same-pass RGB image. See

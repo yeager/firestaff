@@ -1048,12 +1048,14 @@ int nexus_v1_vdp2_capture_compose_ymir_priority_stack(
                         register_byte_order)));
             }
         }
-        if ((sprite & 0x8000U) != 0U) {
+        /* SPCTL=0x1536 selects type 6 with sprite-window handling.
+         * Ymir VDP2DrawSpritePixel treats 0x8000 as transparent here. */
+        if ((sprite & 0x8000U) != 0U && sprite != 0x8000U) {
             ymir_stack_consider(plane, pixel,
                 ymir_sprite_priority(vdp2_registers, 0U), 0U,
                 NEXUS_V1_VDP2_STACK_LAYER_VDP1,
                 ymir_rgb555_shift((uint16_t)(sprite & 0x7fffU)));
-        } else if (sprite != 0U) {
+        } else if (sprite != 0U && sprite != 0x8000U) {
             uint8_t priority = ymir_sprite_priority(vdp2_registers,
                 ((unsigned int)sprite >> 12U) & 7U);
             uint16_t colour_code = sprite & 0x03ffU;

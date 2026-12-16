@@ -36,8 +36,10 @@ On 2026-11-02 the test was built and run on TRV2 against this frame-matched
 capture. CTest executed the test (not a skip): all 71,680 Firestaff RGB pixels
 matched the same-pass Ymir RGBX pixels exactly, and the wrapper verified all
 4,096 NBG1 PND entries plus the transparent character bytes before the C
-replay. The C receipt reports 21,455 NBG0 pixels and 50,225 VDP1 underlay
-pixels. This confirms the complete captured NBG0 row span in the capture-only
+replay. The C receipt reports 21,455 NBG0 pixels and 50,225 underlay pixels,
+including 41,341 direct sprite pixels and 8,884 back-screen pixels. The
+captured sprite-window profile makes `0x8000` transparent. This confirms the
+complete captured NBG0 row span in the capture-only
 compositor for this one frame.
 
 To reproduce it with the same external evidence bundle:

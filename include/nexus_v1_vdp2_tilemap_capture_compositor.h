@@ -191,7 +191,8 @@ int nexus_v1_vdp2_capture_decode_ymir_nbg1_tilemap_plane(
 
 /* Capture-only pixel-priority stack for a hash-verified Ymir gameplay frame.
  * The VDP1 framebuffer is RGB555 when bit 15 is set and palette/type-6 data
- * otherwise. This lane rejects unsupported color-calculation and shadow
+ * otherwise. The type-6 sprite-window profile makes 0x8000 transparent.
+ * This lane rejects unsupported color-calculation and shadow
  * cases; it does not grant production renderer permission. */
 typedef struct {
     uint32_t rgba_buffer[NEXUS_V1_VDP2_CAPTURE_PIXELS];

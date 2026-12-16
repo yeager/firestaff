@@ -78,7 +78,7 @@ int main(void)
         goto done;
     }
     input.nbg1_transparency_verified = 1;
-    if (!nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(fb, &input, &receipt) || !receipt.valid || !receipt.capture_only || receipt.renderer_permitted || !receipt.nbg1_transparency_verified || receipt.uncovered_rows != 0 || receipt.nbg0_pixels != 21455 || receipt.vdp1_pixels != 50225 || receipt.vdp1_sprite_pixels != 47253 || receipt.back_screen_pixels != 2972) {
+    if (!nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(fb, &input, &receipt) || !receipt.valid || !receipt.capture_only || receipt.renderer_permitted || !receipt.nbg1_transparency_verified || receipt.uncovered_rows != 0 || receipt.nbg0_pixels != 21455 || receipt.vdp1_pixels != 50225 || receipt.vdp1_sprite_pixels != 41341 || receipt.back_screen_pixels != 8884) {
         fprintf(stderr, "FAIL: live-row replay receipt nbg0=%d vdp1=%d uncovered=%d\n", receipt.nbg0_pixels, receipt.vdp1_pixels, receipt.uncovered_rows); goto done;
     }
     /* Probe the ninth horizontal pixel bit and live fractional accumulators
@@ -131,7 +131,8 @@ int main(void)
             size_t sy = ((0x0bcdU + y * 0xcdU) >> 8U) & 255U;
             size_t sprite = (y * 512U + x) * 2U;
             const uint8_t *display = input.vdp1_display_framebuffer;
-            if (!(display[sprite] & 0x80U) && vram.data[sy * 512U + sx] == 0U)
+            if (display[sprite] == 0x80U && display[sprite + 1U] == 0U &&
+                vram.data[sy * 512U + sx] == 0U)
                 break;
         }
         if (color_offset + 1U >= vram.size || pixel == 320U * 224U) {
