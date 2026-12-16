@@ -86,9 +86,11 @@ typedef struct {
     void* dm1AmigaStereoStream[2];
     unsigned char dm1AmigaStereoLeftVolume[2];
     unsigned char dm1AmigaStereoRightVolume[2];
-    /* CSB Amiga runtime effects and ANIM SO/SD cues use a shared stereo
-     * stream, separate from the DM1 A36 overlapping-sound mixer. */
+    /* ANIM SO/SD cues have their own stream. Gameplay uses two Paula pairs. */
     void* csbAmigaEndaStereoStream;
+    void* csbAmigaRuntimeStereoStream[2];
+    unsigned char csbAmigaRuntimeLeftVolume[2];
+    unsigned char csbAmigaRuntimeRightVolume[2];
     /* Independent native SONG.DAT transport; never contains SFX PCM. */
     void* musicStream;
     void* movieStream; /* DM2 Mac mixed film PCM, isolated from SFX. */
@@ -103,6 +105,7 @@ typedef struct {
     int   hostResumeSdlStream;
     int   hostResumeDm1AmigaStereoStream[2];
     int   hostResumeCsbAmigaEndaStereoStream;
+    int   hostResumeCsbAmigaRuntimeStereoStream[2];
     int   hostResumeMusicStream;
     int   hostResumeMovieStream;
     int   hostResumeCddaStream;

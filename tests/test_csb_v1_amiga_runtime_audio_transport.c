@@ -4,6 +4,10 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
+#include <stdlib.h>
+#ifndef FIRESTAFF_NO_SDL_AUDIO
+#include <SDL3/SDL.h>
+#endif
 
 static unsigned int fnv1a(const unsigned char* bytes, int count)
 {
@@ -21,6 +25,74 @@ static int expect(int condition, const char* message)
     if (condition) return 1;
     fprintf(stderr, "FAIL: %s\n", message);
     return 0;
+}
+
+static int test_two_runtime_pairs(void)
+{
+#ifndef FIRESTAFF_NO_SDL_AUDIO
+    M11_AudioState state = {0};
+    unsigned char source[8192];
+    unsigned int hash;
+    int ok = 1;
+    if (!getenv("FIRESTAFF_TEST_CSB_SDL")) return 1;
+    memset(source, 0x40, sizeof(source));
+    hash = fnv1a(source, (int)sizeof(source));
+    ok &= expect(M11_Audio_Init(&state) && M11_Audio_IsAvailable(&state),
+                 "SDL dummy playback initializes");
+    if (!ok) { M11_Audio_Shutdown(&state); return 0; }
+    ok &= expect(M11_Audio_SetHostPaused(&state, 1),
+                 "host pauses before opening runtime pairs");
+    ok &= expect(M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(
+                     &state, source, sizeof(source), 112, hash, 48, 16) &&
+                 M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(
+                     &state, source, sizeof(source), 112, hash, 4, 4),
+                 "two simultaneous Amiga sounds are submitted");
+    for (int i = 0; i < 2; ++i) {
+        SDL_AudioStream *stream = (SDL_AudioStream*)
+            state.csbAmigaRuntimeStereoStream[i];
+        ok &= expect(stream && SDL_GetAudioStreamQueued(stream) > 0 &&
+                     SDL_AudioStreamDevicePaused(stream) &&
+                     state.hostResumeCsbAmigaRuntimeStereoStream[i],
+                     "each pair owns a paused stream with queued audio");
+    }
+    ok &= expect(state.csbAmigaRuntimeStereoStream[0] !=
+                 state.csbAmigaRuntimeStereoStream[1] &&
+                 !state.csbAmigaEndaStereoStream &&
+                 state.csbAmigaRuntimeLeftVolume[0] == 48 &&
+                 state.csbAmigaRuntimeRightVolume[1] == 4,
+                 "runtime pairs overlap independently of cinematic audio");
+    /* A paused host cannot drain a pair. The existing transport defers
+     * the replacement behind that pair until resume. F0502 ranks pair 0
+     * louder, so F0060 selects pair 1. */
+    ok &= expect(M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(
+                     &state, source, sizeof(source), 112, hash, 12, 12) &&
+                 state.csbAmigaRuntimeLeftVolume[0] == 48 &&
+                 state.csbAmigaRuntimeLeftVolume[1] == 12 &&
+                 state.csbAmigaRuntimeRightVolume[1] == 12,
+                 "F0060 selects the weaker occupied pair");
+    ok &= expect(M11_Audio_SetVolumes(&state, 64, 128, 128, 128) &&
+                 M11_Audio_SetHostPaused(&state, 0),
+                 "master gain and host resume apply to both pairs");
+    for (int i = 0; i < 2; ++i) {
+        SDL_AudioStream *stream = (SDL_AudioStream*)
+            state.csbAmigaRuntimeStereoStream[i];
+        ok &= expect(stream && !SDL_AudioStreamDevicePaused(stream) &&
+                     !state.hostResumeCsbAmigaRuntimeStereoStream[i] &&
+                     SDL_GetAudioStreamGain(stream) == 0.5f,
+                     "each pair resumes with the updated master gain");
+    }
+    ok &= expect(M11_Audio_SetHostPaused(&state, 1) &&
+                 M11_Audio_SetHostPaused(&state, 0),
+                 "active pairs survive host pause and resume");
+    M11_Audio_Shutdown(&state);
+    ok &= expect(!state.csbAmigaRuntimeStereoStream[0] &&
+                 !state.csbAmigaRuntimeStereoStream[1],
+                 "shutdown destroys both runtime streams");
+    return ok;
+#else
+    /* The transport is unavailable in builds without SDL. */
+    return 1;
+#endif
 }
 
 int main(void)
@@ -148,5 +220,6 @@ int main(void)
                            (int)sizeof(endaSource)) ^ 1u),
                  "ENDA rejects a mismatched authenticated source hash");
     M11_Audio_Shutdown(&state);
+    ok &= test_two_runtime_pairs();
     return ok ? 0 : 1;
 }

@@ -40794,7 +40794,8 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_amiga_runtime_audio_tra
     add_test(NAME csb_v1_amiga_runtime_audio_transport
              COMMAND test_csb_v1_amiga_runtime_audio_transport)
     set_tests_properties(csb_v1_amiga_runtime_audio_transport PROPERTIES
-        LABELS "csb;audio;amiga;runtime;source-lock")
+        LABELS "csb;audio;amiga;runtime;source-lock"
+        ENVIRONMENT "SDL_AUDIODRIVER=dummy;FIRESTAFF_TEST_CSB_SDL=1")
 endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_atari_st_sound_audio.c")

@@ -1334,6 +1334,13 @@ void M11_Audio_Shutdown(M11_AudioState* state) {
             (SDL_AudioStream*)state->csbAmigaEndaStereoStream);
         state->csbAmigaEndaStereoStream = NULL;
     }
+    for (int i = 0; i < 2; ++i) {
+        if (state->csbAmigaRuntimeStereoStream[i]) {
+            SDL_DestroyAudioStream(
+                (SDL_AudioStream*)state->csbAmigaRuntimeStereoStream[i]);
+            state->csbAmigaRuntimeStereoStream[i] = NULL;
+        }
+    }
     if (state->iigsStream) {
         SDL_DestroyAudioStream((SDL_AudioStream*)state->iigsStream);
         state->iigsStream = NULL;
@@ -1379,6 +1386,8 @@ void M11_Audio_Shutdown(M11_AudioState* state) {
     state->iigsMixer = NULL;
     state->hostResumeIigsStream = 0;
     state->hostResumeCsbAmigaEndaStereoStream = 0;
+    memset(state->hostResumeCsbAmigaRuntimeStereoStream, 0,
+           sizeof(state->hostResumeCsbAmigaRuntimeStereoStream));
     memset(state->hostResumeDm1AmigaStereoStream, 0,
            sizeof(state->hostResumeDm1AmigaStereoStream));
     state->csbAmigaEndaSoundAccepted = 0;
@@ -1518,6 +1527,12 @@ int M11_Audio_SetVolumes(M11_AudioState* state,
         SDL_SetAudioStreamGain(
             (SDL_AudioStream*)state->csbAmigaEndaStereoStream,
             (float)state->masterVolume / M11_AUDIO_VOLUME_MAX);
+    }
+    for (int i = 0; i < 2; ++i) {
+        if (state->csbAmigaRuntimeStereoStream[i])
+            SDL_SetAudioStreamGain(
+                (SDL_AudioStream*)state->csbAmigaRuntimeStereoStream[i],
+                (float)state->masterVolume / M11_AUDIO_VOLUME_MAX);
     }
     if (state->sdlStream) {
         float gain = (float)state->masterVolume / (float)M11_AUDIO_VOLUME_MAX;
@@ -2768,8 +2783,36 @@ int M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(
 #if M11_HAVE_SDL_AUDIO
     if (state->backend == M11_AUDIO_BACKEND_SDL3 &&
         m11_sdl_audio_backend_enabled()) {
-        SDL_AudioStream* stream =
-            (SDL_AudioStream*)state->csbAmigaEndaStereoStream;
+        int slot = -1;
+        int waitForPair = 0;
+        SDL_AudioStream* stream;
+        for (int i = 0; i < 2; ++i) {
+            SDL_AudioStream* candidate = (SDL_AudioStream*)
+                state->csbAmigaRuntimeStereoStream[i];
+            if (!candidate || (SDL_GetAudioStreamQueued(candidate) == 0 &&
+                               SDL_GetAudioStreamAvailable(candidate) == 0)) {
+                slot = i;
+                break;
+            }
+        }
+        if (slot < 0) {
+            int total0 = state->csbAmigaRuntimeLeftVolume[0] +
+                         state->csbAmigaRuntimeRightVolume[0];
+            int total1 = state->csbAmigaRuntimeLeftVolume[1] +
+                         state->csbAmigaRuntimeRightVolume[1];
+            int class0 = total0 > 25 ? 2 : total0 < 15 ? 0 : 1;
+            int class1 = total1 > 25 ? 2 : total1 < 15 ? 0 : 1;
+            /* SOUND.C F0060/F0502 selects pair 2 only when pair 1
+             * is louder. ADCMD_FINISH/WaitIO then drains the chosen pair. */
+            slot = class0 > class1 ? 1 : 0;
+            waitForPair = 1;
+        }
+        stream = (SDL_AudioStream*)state->csbAmigaRuntimeStereoStream[slot];
+        if (waitForPair && m11_dm1_a36_wait_for_pair(state, stream) == 0) {
+            free(stereo);
+            state->csbAmigaRuntimeSoundAccepted = 0;
+            return 0;
+        }
         if (!stream) {
             SDL_AudioSpec spec;
             SDL_zero(spec);
@@ -2779,21 +2822,27 @@ int M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaStereoVolume(
             stream = FIRESTAFF_M11_SDL_OPEN_AUDIO_DEVICE_STREAM(
                 Firestaff_AudioDevice_ResolvePlayback(), &spec, NULL, NULL);
             if (stream) {
-                state->csbAmigaEndaStereoStream = stream;
+                state->csbAmigaRuntimeStereoStream[slot] = stream;
                 (void)SDL_SetAudioStreamGain(stream,
                     (float)state->masterVolume / M11_AUDIO_VOLUME_MAX);
                 if (state->hostPaused) {
-                    state->hostResumeCsbAmigaEndaStereoStream = 1;
+                    state->hostResumeCsbAmigaRuntimeStereoStream[slot] = 1;
                 } else if (!SDL_ResumeAudioStreamDevice(stream)) {
                     SDL_DestroyAudioStream(stream);
-                    state->csbAmigaEndaStereoStream = NULL;
+                    state->csbAmigaRuntimeStereoStream[slot] = NULL;
                     stream = NULL;
                 }
             }
         }
         if (stream && SDL_PutAudioStreamData(stream, stereo,
-                (int)(frames * 2u * sizeof(float))))
+                (int)(frames * 2u * sizeof(float)))) {
+            state->csbAmigaRuntimeLeftVolume[slot] = leftVolume;
+            state->csbAmigaRuntimeRightVolume[slot] = rightVolume;
             ++state->csbAmigaRuntimeSoundQueuedCount;
+        } else {
+            accepted = 0;
+            state->csbAmigaRuntimeSoundAccepted = 0;
+        }
     }
 #endif
     free(stereo);
@@ -3411,6 +3460,15 @@ int M11_Audio_SetHostPaused(M11_AudioState* state, int paused)
                 state->hostResumeCsbAmigaEndaStereoStream = 1;
             else ok = 0;
         }
+        for (int i = 0; i < 2; ++i) {
+            SDL_AudioStream* stream =
+                (SDL_AudioStream*)state->csbAmigaRuntimeStereoStream[i];
+            if (stream && !SDL_AudioStreamDevicePaused(stream)) {
+                if (SDL_PauseAudioStreamDevice(stream))
+                    state->hostResumeCsbAmigaRuntimeStereoStream[i] = 1;
+                else ok = 0;
+            }
+        }
         if (state->sdlStream &&
             !SDL_AudioStreamDevicePaused((SDL_AudioStream*)state->sdlStream)) {
             if (SDL_PauseAudioStreamDevice((SDL_AudioStream*)state->sdlStream))
@@ -3456,6 +3514,15 @@ int M11_Audio_SetHostPaused(M11_AudioState* state, int paused)
                     (SDL_AudioStream*)state->csbAmigaEndaStereoStream))
                 state->hostResumeCsbAmigaEndaStereoStream = 0;
             else ok = 0;
+        }
+        for (int i = 0; i < 2; ++i) {
+            if (state->hostResumeCsbAmigaRuntimeStereoStream[i]) {
+                if (!state->csbAmigaRuntimeStereoStream[i] ||
+                    SDL_ResumeAudioStreamDevice((SDL_AudioStream*)
+                        state->csbAmigaRuntimeStereoStream[i]))
+                    state->hostResumeCsbAmigaRuntimeStereoStream[i] = 0;
+                else ok = 0;
+            }
         }
         if (state->hostResumeSdlStream) {
             if (!state->sdlStream ||
