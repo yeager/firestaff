@@ -108,4 +108,23 @@ if ! grep -Fq 'theronTrack01CddaReady=1' <<<"$directory_output" ||
     exit 1
 fi
 
+# Exercise the normal SDL event loop after the startup script enters the
+# dungeon. The explicit 1x window places the source canvas at (0,12).
+sdl_output=$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app" \
+    --debug --width 320 --height 224 --scale-mode 0 --presentation-mode v1 \
+    --game theron --data-dir "$cue" \
+    --script 'enter,enter,action,key:w,click:204:144,key:q' \
+    --duration 5000 2>&1) || {
+    printf '%s\n' "$sdl_output" >&2
+    exit 1
+}
+if ! grep -Fq 'renderer ready video-driver=dummy window=320x224 drawable=320x224 present=0,12 320x200' <<<"$sdl_output" ||
+   ! grep -Eq 'theron-input-receipt .*scope=MOVE .*blocked=1' <<<"$sdl_output" ||
+   ! grep -Eq 'game-action game=theron .*input=pointer-left point=204,132 .*outcome="LEFT"' <<<"$sdl_output" ||
+   [[ $(grep -cF 'firestaff: theron-input-receipt ' <<<"$sdl_output" || true) != 3 ]]; then
+    printf '%s\n' "$sdl_output" >&2
+    printf '%s\n' 'FAIL: native Theron SDL keyboard and mouse controls changed' >&2
+    exit 1
+fi
+
 printf '%s\n' 'PASS: authentic Theron JP CUE and directory routes stream Track 01 audio, bind Track 19, and accept native runtime input'

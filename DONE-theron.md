@@ -1,5 +1,13 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — exercise native SDL keyboard and mouse controls
+
+The JP runtime smoke test now enters the dungeon and sends keyboard and mouse
+events through the normal SDL loop. It checks a blocked forward move and the
+left-turn panel click at an explicit 1× window size. Three runs passed on
+TRV2 using the original JP CUE. The test verifies host input routing and
+receipts; world-space mouse targeting and native scene rendering remain open.
+
 ## 2026-12-16 — terminate a self-linked teleporter after one rotation
 
 The projected JP and US control flow sets the self-link flag when the decoded
