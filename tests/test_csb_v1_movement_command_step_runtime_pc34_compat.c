@@ -207,6 +207,31 @@ static void test_stamina_underflow_applies_on_next_game_tick(void)
              "F0320 consumes pending stamina damage before advancing time");
 }
 
+static void test_dead_champion_does_not_spend_movement_stamina(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_PartyState party;
+    CSB_V1_MovementCommandStepRuntimeResultPc34Compat result;
+    CSB_V1_Champion *dead;
+
+    seed_profile(&profile, &party, 10, 10, CSB_V1_DIR_NORTH);
+    profile.party_state.ChampionCount = 2;
+    dead = &profile.party_state.Champions[1];
+    dead->CurrentHealth = 0;
+    dead->CurrentStamina = 0;
+    dead->Attributes = 0;
+    dead->Load = 500;
+    profile.champion_pending_damage[1] = 0;
+    CHECK_EQ(csb_v1_movement_command_step_runtime_apply_pc34_compat(
+                 &profile, DM1_V1_COMMAND_MOVE_FORWARD, NULL, NULL, &result),
+             1, "movement with a dead champion succeeds");
+    CHECK_EQ(result.stamina_affected_count, 1, "only living champions pay stamina");
+    CHECK_EQ(result.stamina_cost[1], 0, "dead champion has no movement cost");
+    CHECK_EQ(dead->Attributes, 0, "dead champion is not marked for repaint");
+    CHECK_EQ(profile.champion_pending_damage[1], 0,
+             "dead champion receives no stamina deficit damage");
+}
+
 static void test_forward_direction_matrix(void)
 {
     static const int expected_x[4] = { 12, 13, 12, 11 };
@@ -339,6 +364,7 @@ int main(void)
     test_party_movement_ticks_uses_slowest_living_champion();
     test_one_forward_step_through_queue();
     test_stamina_underflow_applies_on_next_game_tick();
+    test_dead_champion_does_not_spend_movement_stamina();
     test_forward_direction_matrix();
     test_wall_collision_does_not_advance();
     test_second_step_waits_for_first_resolution();

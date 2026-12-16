@@ -54,8 +54,8 @@ static void csb_v1_step_decrement_party_stamina(
     int champion_index;
 
     if (!profile || !result || !profile->party_state_valid) return;
-    /* ReDMCSB CLIKMENU.C F0366:224-255 invokes F0325 for every PC3.4
-     * GAMEBLOCK member before stairs, wall, door, or group resolution. */
+    /* ReDMCSB CLIKMENU.C F0366:239-250 invokes F0325 only for living
+     * champions before resolving movement (MEDIA346 includes I34). */
     for (champion_index = 0;
          champion_index < profile->party_state.ChampionCount &&
          champion_index < CSB_V1_MAX_CHAMPIONS;
@@ -67,6 +67,8 @@ static void csb_v1_step_decrement_party_stamina(
                 profile, champion_index);
         int cost;
         int stamina_after;
+
+        if (champion->CurrentHealth == 0) continue;
 
         /* A real CHAMPION has nonzero maximum load. Keep malformed imported
          * records safe without manufacturing a divide-by-zero host path. */
