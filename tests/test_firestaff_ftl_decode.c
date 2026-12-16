@@ -333,6 +333,27 @@ static int csb_amiga_swsh_real_media(const char* path) {
         free(bytes);
         return 1;
     }
+    {
+        /* F0904 loads the palette only for -1, then waits for the
+         * indicated number of vertical blanks. Consecutive color writes
+         * must share one presentation, including the final zero wait. */
+        unsigned int loads = 0u, vblanks = 0u;
+        size_t index;
+        for (index = 0u; index < CSB_V1_AMIGA_SWSH_PALETTE_EVENT_COUNT;
+             ++index) {
+            if (assets.palette[index].command == -1) {
+                ++loads;
+                vblanks += assets.palette[index].parameter;
+            }
+        }
+        if (loads != 10u || vblanks != 30u) {
+            fprintf(stderr, "Unexpected CSB SWSH palette load schedule: %u/%u\n",
+                    loads, vblanks);
+            FirestaffFtl_Free(&ftl);
+            free(bytes);
+            return 1;
+        }
+    }
     FirestaffFtl_Free(&ftl);
     free(bytes);
     puts("PASS: original CSB Amiga SWSH hunk checksums, palette schedule, "

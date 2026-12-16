@@ -697,12 +697,21 @@ static int f31_check_champion_name_colors(const M11_GameViewState *view,
         int count = 0, x, y, i;
         unsigned char color;
         if (!champ->present || !champ->hp.current) continue;
-        while (count < 7 && champ->name[count]) ++count;
+        while (count < 8 && champ->name[count]) ++count;
         while (count > 0 && champ->name[count - 1] == ' ') --count;
         if (!count) return 0;
         memset(expected, 1, sizeof(expected));
         color = slot == view->world.party.activeChampionIndex ? 9u : 13u;
-        x = slot * 69 + (43 - count * 6) / 2;
+        /* F31 C163 is type 18 in C696, left-aligned in C159. */
+        {
+            const CSB_V1_BootProfile *profile =
+                (const CSB_V1_BootProfile *)view->csbBootProfile;
+            int y;
+            if (!profile || !csb_v1_media720_f0292_status_name_origin(
+                    profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+                    0, slot, &x, &y) || x != slot * 69 + 1 || y != 1)
+                return 0;
+        }
         for (i = 0; i < count; ++i)
             (void)M11_Font_DrawChar(&view->originalFont, expected, 320, 200,
                 x + i * 6, 1, champ->name[i], color, 1, 1);
@@ -714,6 +723,30 @@ static int f31_check_champion_name_colors(const M11_GameViewState *view,
         ++checked;
     }
     return checked > 0;
+}
+
+/* F0354 blits the source champion's packed portrait opaquely to C175+n. */
+static int f31_check_inventory_status_portrait(M11_GameViewState *view)
+{
+    CSB_V1_FmtownsStartupPortraitReceipt portraits;
+    uint8_t pixels[320 * 200];
+    int owner, x, y;
+    if (!view || !view->inventoryPanelActive ||
+        !csb_v1_fmtowns_game_load_startup_portraits(
+            &view->csbFmtownsGameHandoffReceipt, &portraits)) return 0;
+    owner = view->dm1InventoryChampionOrdinal - 1;
+    if (owner < 0 || owner >= view->world.party.championCount || owner >= 4)
+        return 0;
+    memset(pixels, 0, sizeof(pixels));
+    M11_GameView_Draw(view, pixels, 320, 200);
+    for (y = 0; y < 29; ++y) {
+        for (x = 0; x < 32; ++x) {
+            uint8_t packed = portraits.source_bytes[owner][y * 16 + x / 2];
+            uint8_t expected = (x & 1) ? packed >> 4 : packed & 15u;
+            if (pixels[y * 320 + owner * 69 + 7 + x] != expected) return 0;
+        }
+    }
+    return 1;
 }
 
 /* F0292/F0648 renders the selected champion's name and title in C553. */
@@ -1655,6 +1688,33 @@ int main(void)
                       resumed_profile->runtime.timeline_queue.maxEvents <=
                           user_save.event_maximum_count,
                   "F31 resumed runtime remains within its authenticated F0433 save envelope");
+            {
+                size_t before_size = 0, after_size = 0;
+                uint8_t *before = load_file(writeback_path, &before_size);
+                uint8_t *after;
+                int candidate_set = resumed_profile &&
+                    csb_v1_runtime_set_candidate_champion_ordinal(
+                        &resumed_profile->runtime, 1) == 0;
+                CHECK(candidate_set && !M11_GameView_QuickSave(&resumed_view),
+                      "F31 C140 rejects saving a pending native G0299 candidate");
+                if (resumed_profile)
+                    (void)csb_v1_runtime_set_candidate_champion_ordinal(
+                        &resumed_profile->runtime, 0);
+                resumed_view.candidateMirrorPanelActive = 1;
+                CHECK(!M11_GameView_QuickSave(&resumed_view),
+                      "F31 C140 rejects a candidate panel before native publication");
+                resumed_view.candidateMirrorPanelActive = 0;
+                after = load_file(writeback_path, &after_size);
+                CHECK(before && after && before_size == after_size &&
+                          memcmp(before, after, before_size) == 0 &&
+                          resumed_profile &&
+                          resumed_profile->runtime.csbwin_random_seed == random_before,
+                      "F31 rejected C140 preserves the slot and source RNG");
+                free(before);
+                free(after);
+            }
+            if (resumed_profile && resumed_profile->runtime.party_state_valid)
+                resumed_profile->runtime.party_state.Champions[0].Portrait[0] = 0xa3u;
             CHECK(M11_GameView_QuickSave(&resumed_view),
                   "F31 resumed session writes its authenticated native CSBGAME.DAT slot");
             CHECK(resumed_profile && resumed_profile->runtime.csbwin_random_seed_valid &&
@@ -1668,6 +1728,20 @@ int main(void)
                       writeback_path, &user_save) && user_save.valid &&
                       user_save.dungeon_tail_size > 0u,
                   "F31 resumed writeback remains readable through the native F0435 reader");
+            {
+                CSB_V1_FmtownsStartupPortraitReceipt saved_portraits;
+                CSB_V1_FmtownsStartupState restored;
+                memset(&saved_portraits, 0, sizeof(saved_portraits));
+                memset(&restored, 0, sizeof(restored));
+                CHECK(csb_v1_fmtowns_game_load_user_save_portraits(
+                          &user_save, &saved_portraits) &&
+                          saved_portraits.source_bytes[0][0] == 0x3au,
+                      "F31 F0433 writes live portrait pixels in native nibble order");
+                CHECK(csb_v1_fmtowns_game_load_user_save_state(&user_save, &restored) &&
+                          restored.party.Champions[0].Portrait[0] == 0xa3u,
+                      "F31 F0435 restores the live portrait in runtime pixel order");
+                csb_v1_fmtowns_game_startup_state_free(&restored);
+            }
             check_f31_saved_f0349_food(&resumed_view);
         }
         M11_GameView_Shutdown(&resumed_view);
@@ -4030,6 +4104,8 @@ int main(void)
                   &view, 50, 10, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                   M11_GAME_INPUT_REDRAW && view.inventoryPanelActive,
               "F31 C187 opens inventory for native identity rendering");
+        CHECK(f31_check_inventory_status_portrait(&view),
+              "F31 F0354 presents the selected original C175 portrait");
         CHECK(f31_check_inventory_identity(&view),
               "F31 F0292 C553 presents the selected name and title in source colors");
         {
@@ -4048,6 +4124,10 @@ int main(void)
                       &view, 50, 10, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                   M11_GAME_INPUT_REDRAW && !view.inventoryPanelActive,
               "F31 C187 bar opens and closes inventory through C007");
+        memset(framebuffer, 0, sizeof(framebuffer));
+        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        CHECK(f31_check_champion_name_colors(&view, framebuffer),
+              "F31 closing inventory restores compact champion names");
         {
             /* G0447 binds the F31 C113..C116 cells to C125..C128, and
              * F0380 routes those commands directly to IO.C F0070.  Select
@@ -4443,6 +4523,121 @@ int main(void)
     if (!user_save_path || !user_save_path[0]) {
         (void)check_f31_original_c15_water(&view);
         (void)check_f31_original_c13_mana(&view);
+    }
+
+    /* Publish the open candidate's G0299 ordinal to the native F0331 owner,
+     * then clear it as soon as the candidate panel closes. */
+    {
+        CSB_V1_RuntimeProfile *runtime = view.csbBootProfile
+            ? &((CSB_V1_BootProfile *)view.csbBootProfile)->runtime : NULL;
+        if (runtime && runtime->party_state_valid &&
+            runtime->party_state.ChampionCount > 0 && !runtime->game_over &&
+            !runtime->victory) {
+            view.dialogOverlayActive = 0;
+            view.mapOverlayActive = 0;
+            view.inventoryPanelActive = 1;
+            view.dm1InventoryChampionOrdinal = 1;
+            view.candidateMirrorPanelActive = 1;
+            view.candidateMirrorPartyIndex = 0;
+            view.actingChampionOrdinal = 1;
+            M11_GameInputResult candidate_tick = M11_GameView_AdvanceIdleTick(&view);
+            if (runtime->candidate_champion_ordinal != 1)
+                fprintf(stderr, "F31 G0299 tick=%d active=%d pause=%u utility=%d startup=%d/%d time=%u\n",
+                        candidate_tick, view.active, view.pauseReasons,
+                        view.csbFmtownsUtilityBound, view.csbState.startup_title_active,
+                        view.csbState.startup_entrance_active, runtime->game_time);
+            CHECK(runtime->candidate_champion_ordinal == 1,
+                  "F31 publishes the open candidate's party ordinal to F0331");
+            {
+                const CSB_V1_BootProfile *profile =
+                    (const CSB_V1_BootProfile *)view.csbBootProfile;
+                const M11_AssetSlot *panel;
+                int ox, oy, x, y, compared = 0, mismatches = 0;
+                csb_v1_boot_viewport_origin_pc34(profile, &ox, &oy);
+                memset(framebuffer, 0xee, sizeof(framebuffer));
+                M11_GameView_Draw(&view, framebuffer, 320, 200);
+                panel = M11_AssetLoader_Load(&view.assetLoader, 40u);
+                if (panel && panel->pixels && panel->width == 144 && panel->height == 73) {
+                    for (y = 35; y < 73; ++y) for (x = 30; x < 144; ++x) {
+                        unsigned char pixel = panel->pixels[y * 144 + x];
+                        if (pixel == 6u) continue;
+                        ++compared;
+                        if (framebuffer[(oy + 52 + y) * 320 + ox + 80 + x] != pixel)
+                            ++mismatches;
+                    }
+                }
+                CHECK(compared > 100 && mismatches == 0,
+                      "F31 candidate presents native C040 pixels");
+            }
+            {
+                const CSB_V1_BootProfile *profile =
+                    (const CSB_V1_BootProfile *)view.csbBootProfile;
+                int nx = 0, ny = 0, tx = 0, ty = 0, ox = 0, oy = 0;
+                int glyph_matches = 0, glyph_errors = 0;
+                int panel_pixels = 0, panel_errors = 0;
+                dm1_v1_resurrection_rename_ui_gate_init_pc34(
+                    &view.candidateMirrorRename,
+                    DM1_V1_RESURRECTION_RENAME_UI_COMMAND_REINCARNATE_PC34_COMPAT);
+                view.candidateMirrorRenameActive = 1;
+                CHECK(M11_GameView_ApplyMirrorCandidateRenameAscii(&view, 'T') &&
+                          M11_GameView_ApplyMirrorCandidateRenameAscii(&view, 'E') &&
+                          M11_GameView_ApplyMirrorCandidateRenameAscii(&view, '\r') &&
+                          M11_GameView_ApplyMirrorCandidateRenameAscii(&view, 'K') &&
+                          strcmp(view.candidateMirrorRename.name, "TE") == 0 &&
+                          strcmp(view.candidateMirrorRename.title, "K") == 0,
+                      "F31 C161 accepts source name and title keyboard input");
+                CHECK(csb_v1_fmtowns_f0281_rename_origin(
+                          profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+                          0, &nx, &ny) &&
+                          csb_v1_fmtowns_f0281_rename_origin(
+                          profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+                          1, &tx, &ty) && nx == 177 && ny == 58 && tx == 105 && ty == 77,
+                      "F31 C696 resolves the C574/C575 rename anchors");
+                csb_v1_boot_viewport_origin_pc34(profile, &ox, &oy);
+                memset(framebuffer, 0xee, sizeof(framebuffer));
+                M11_GameView_Draw(&view, framebuffer, 320, 200);
+                {
+                    const M11_AssetSlot *panel =
+                        M11_AssetLoader_Load(&view.assetLoader, 27u);
+                    if (panel && panel->pixels && panel->width == 144 &&
+                        panel->height == 73) {
+                        for (int row = 35; row < 73; ++row)
+                            for (int col = 30; col < 144; ++col) {
+                                unsigned char pixel = panel->pixels[row * 144 + col];
+                                if (pixel == 4u) continue;
+                                ++panel_pixels;
+                                if (framebuffer[(oy + 52 + row) * 320 +
+                                                ox + 80 + col] != pixel)
+                                    ++panel_errors;
+                            }
+                    }
+                }
+                CHECK(panel_pixels > 100 && panel_errors == 0,
+                      "F31 C161 composites native C027 with cyan transparency");
+                for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+                    for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+                        int expected = M11_Font_GetPixel(&view.originalFont,
+                            'T' * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + col, row)
+                            ? 13 : 12;
+                        int actual = framebuffer[(oy + ny - 4 + row) * 320 +
+                                                 ox + nx + col];
+                        ++glyph_matches;
+                        if (actual != expected) ++glyph_errors;
+                    }
+                CHECK(glyph_matches > 0 && glyph_errors == 0,
+                      "F31 C161 renders the typed name in native M653 pixels");
+                view.candidateMirrorRenameActive = 0;
+                memset(&view.candidateMirrorRename, 0, sizeof(view.candidateMirrorRename));
+            }
+            CHECK(view.actingChampionOrdinal == 0,
+                  "F31 consumes the F0388 acting-champion clear receipt");
+            view.candidateMirrorPanelActive = 0;
+            view.candidateMirrorPartyIndex = -1;
+            (void)M11_GameView_AdvanceIdleTick(&view);
+            CHECK(runtime->candidate_champion_ordinal == 0,
+                  "F31 clears the native candidate ordinal after closing");
+            view.inventoryPanelActive = 0;
+        }
     }
 
     /* F0002 returns after a fatal F0320 before advancing G0313. M11

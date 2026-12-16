@@ -571,6 +571,303 @@ static void test_csb_f0002_final_damage_stops_clock(void)
           "F0002 does not advance G0313 or run F0331 after the final knockout");
 }
 
+static void test_csb_f0331_needs_and_statistics(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_Champion *c;
+    int i;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.party_state_valid = 1;
+    profile.champion_count = profile.party_state.ChampionCount = 3;
+    for (i = 0; i < 3; ++i) {
+        c = &profile.party_state.Champions[i];
+        memset(c->Slots, 0xff, sizeof(c->Slots));
+        c->CurrentHealth = 100;
+        c->MaximumHealth = 200;
+        c->CurrentStamina = 500;
+        c->MaximumStamina = 512;
+        c->CurrentMana = 0;
+        c->MaximumMana = 80;
+        c->Food = c->Water = 100;
+        c->Statistics[CSB_V1_STAT_WIS][CSB_V1_STAT_CUR] = 50;
+        c->Statistics[CSB_V1_STAT_VIT][CSB_V1_STAT_CUR] = 60;
+    }
+    c = &profile.party_state.Champions[0];
+    c->Statistics[CSB_V1_STAT_WIS][CSB_V1_STAT_MAX] = 52;
+    c->Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_CUR] = 30;
+    c->Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_MAX] = 10;
+    profile.party_state.Champions[1].CurrentHealth = 0;
+    CHECK(csb_v1_runtime_set_candidate_champion_ordinal(&profile, 3) == 0,
+          "F0331 needs fixture marks the third champion as candidate");
+    profile.game_time = 255u;
+    profile.csbwin_last_party_move_time = 200u;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          c->CurrentMana == 3 && c->CurrentStamina == 466 &&
+          c->CurrentHealth == 102 && c->Food == 92 && c->Water == 96 &&
+          c->Statistics[CSB_V1_STAT_WIS][CSB_V1_STAT_CUR] == 51 &&
+          c->Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_CUR] == 27 &&
+          (c->Attributes & (CSB_V1_CHAMPION_ATTRIBUTE_LOAD |
+                            CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS)) ==
+              (CSB_V1_CHAMPION_ATTRIBUTE_LOAD |
+               CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS),
+          "F0331 applies mana cost before stamina recovery, food, health and statistic drift");
+    CHECK(profile.party_state.Champions[1].Food == 100 &&
+          profile.party_state.Champions[2].Food == 100,
+          "F0331 excludes dead and candidate champions");
+    c->CurrentStamina = 0;
+    c->CurrentMana = 0;
+    c->CurrentHealth = 100;
+    c->Food = c->Water = -600;
+    profile.game_time = 383u;
+    profile.csbwin_last_party_move_time = 383u;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          c->CurrentHealth == 100 && c->CurrentStamina == 0 &&
+          profile.champion_pending_damage[0] == 25u,
+          "F0325 queues mana and starvation stamina overflow without immediate HP loss");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 && c->CurrentHealth == 75,
+          "F0320 applies queued F0331 stamina damage on the next tick");
+    csb_v1_runtime_cleanup(&profile);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.party_state_valid = 1;
+    profile.champion_count = profile.party_state.ChampionCount = 1;
+    c = &profile.party_state.Champions[0];
+    memset(c->Slots, 0xff, sizeof(c->Slots));
+    c->CurrentHealth = c->MaximumHealth = 100;
+    profile.party_dir = 2;
+    c->Direction = 0;
+    c->MaximumDamageReceived = 9;
+    c->Attributes = 0;
+    profile.game_time = 447u;
+    profile.csbwin_last_monster_attack_time = 400u;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 && c->Direction == 0 &&
+          c->MaximumDamageReceived == 0,
+          "F0331 retains damage direction during the creature attack interval");
+    c->MaximumDamageReceived = 9;
+    c->DirectionMaximumDamageReceived = 3;
+    profile.leader_index = -1;
+    profile.game_time = 511u;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 && c->Direction == 2 &&
+          c->MaximumDamageReceived == 0 && (c->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_ICON),
+          "F0331 restores party facing and marks the icon after the attack interval");
+    csb_v1_runtime_cleanup(&profile);
+}
+
+static int find_queued_event_type(const CSB_V1_RuntimeProfile *profile, int type);
+static void test_put_le16(uint8_t *buf, int offset, uint16_t value);
+
+static void test_csb_f0304_throw_experience(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimePartyMirrorReceipt_PC34 receipt;
+    CSB_V1_Champion *c;
+    uint8_t raw[128] = { 0 };
+    int projectile;
+    memset(&dungeon, 0, sizeof(dungeon));
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.thing_data_bases[THING_TYPE_JUNK] = 100;
+    dungeon.thing_type_counts[THING_TYPE_JUNK] = 1;
+    test_put_le16(raw, 100, THING_ENDOFLIST);
+    test_put_le16(raw, 102, 25);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.game_time = 200;
+    p.csbwin_last_monster_attack_time = 190;
+    p.csbwin_random_seed_valid = 1;
+    p.csbwin_random_seed = 0x12345678u;
+    c = &p.party_state.Champions[0];
+    c->CurrentHealth = c->MaximumHealth = 100;
+    c->CurrentStamina = c->MaximumStamina = 100;
+    c->SkillExperienceValid = 1;
+    c->SkillExperience[1] = c->SkillExperience[10] = 490;
+    c->Slots[CSB_V1_SLOT_ACTION_HAND] = (uint16_t)(THING_TYPE_JUNK << 10);
+    CHECK(csb_v1_runtime_throw_action_hand(&p, 0, &projectile) == 1 &&
+          c->SkillExperience[10] == 506 && c->SkillExperience[1] == 506 &&
+          c->SkillTemporaryExperience[10] == 2 &&
+          c->MaximumHealth >= 104 && c->MaximumStamina >= 104,
+          "F0328 awards hidden THROW XP and applies ninja level-up before launch");
+    CHECK(csb_v1_runtime_add_skill_experience_pc34(&p, 0, 10, 5) == 1 &&
+          c->SkillExperience[10] == 516 && c->SkillExperience[1] == 516 &&
+          c->SkillTemporaryExperience[10] == 3,
+          "F0407 awards its separate THROW XP after F0328");
+    CHECK(csb_v1_runtime_party_mirror_receipt_from_profile_pc34(&p, &receipt) &&
+          receipt.party.champions[0].skillExperience[1] == 516,
+          "party mirror exposes native base-skill experience");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+
+    csb_v1_runtime_init(&p, NULL);
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.game_time = 200;
+    p.csbwin_last_monster_attack_time = 190;
+    p.csbwin_random_seed_valid = 1;
+    p.csbwin_random_seed = 0x12345678u;
+    c = &p.party_state.Champions[0];
+    c->SkillExperienceValid = 1;
+    c->SkillExperience[1] = c->SkillExperience[10] = 490;
+    c->MaximumHealth = c->MaximumStamina = 100;
+    c->Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_MAX] = 50;
+    c->Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_MAX] = 50;
+    CHECK(csb_v1_runtime_add_skill_experience_pc34(&p, 0, 10, 8) == 1 &&
+          c->SkillExperience[1] == 506 && c->MaximumHealth == 104 &&
+          c->MaximumStamina == 104 &&
+          c->Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_MAX] == 51 &&
+          c->Statistics[CSB_V1_STAT_DEX][CSB_V1_STAT_MAX] == 52 &&
+          p.csbwin_random_seed == 0xb0e7f6d6u,
+          "F0304 level-up consumes the source RNG sequence and updates maxima");
+    c->SkillExperience[1] = c->SkillExperience[10] = 490;
+    p.csbwin_random_seed_valid = 0;
+    CHECK(csb_v1_runtime_add_skill_experience_pc34(&p, 0, 10, 8) == -1 &&
+          c->SkillExperience[1] == 490 && c->SkillExperience[10] == 490,
+          "F0304 rejects an unresolvable level-up without partial XP");
+    csb_v1_runtime_cleanup(&p);
+}
+
+static void test_csb_f0328_throw_stamina_underflow(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[128] = { 0 };
+    CSB_V1_Champion *c;
+    int projectile;
+    memset(&dungeon, 0, sizeof(dungeon));
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.thing_data_bases[THING_TYPE_JUNK] = 100;
+    dungeon.thing_type_counts[THING_TYPE_JUNK] = 1;
+    /* F0140 junk subtype 25 weighs 81; F0305 costs 40 stamina. */
+    test_put_le16(raw, 100, THING_ENDOFLIST);
+    test_put_le16(raw, 102, 25);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    c = &p.party_state.Champions[0];
+    c->CurrentHealth = c->MaximumHealth = 100;
+    c->CurrentStamina = 5;
+    c->MaximumStamina = 100;
+    c->Slots[CSB_V1_SLOT_ACTION_HAND] = (uint16_t)(THING_TYPE_JUNK << 10);
+    CHECK(csb_v1_runtime_get_object_weight_pc34_compat(&p,
+              c->Slots[CSB_V1_SLOT_ACTION_HAND]) == 81 &&
+          csb_v1_runtime_throw_action_hand(&p, 0, &projectile) == 1 &&
+          c->CurrentStamina == 0 && p.champion_pending_damage[0] == 17 &&
+          c->CurrentHealth == 100,
+          "F0328 spends F0305 weight stamina and queues F0325 overflow");
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 && c->CurrentHealth == 83,
+          "F0320 applies throw stamina overflow on the next tick");
+    p.dungeon_handle = NULL; /* The fixture owns the stack-allocated dungeon. */
+    csb_v1_runtime_cleanup(&p);
+}
+
+static void test_csb_f0390_runtime_acting_order(void)
+{
+    CSB_V1_RuntimeProfile p;
+    csb_v1_runtime_init(&p, NULL);
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    CHECK(csb_v1_runtime_set_acting_champion_ordinal(&p, 1) == 0 &&
+          csb_v1_runtime_set_acting_champion_ordinal(&p, 2) == -1,
+          "G0506 accepts only an existing champion ordinal");
+    p.csbwin_party_sleeping = 1;
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 && p.acting_champion_ordinal == 0 &&
+          (p.party_state.Champions[0].Attributes & 0x8000u) &&
+          csb_v1_runtime_take_f0388_clear_acting(&p) == 1 &&
+          csb_v1_runtime_take_f0388_clear_acting(&p) == 0,
+          "F0390 invokes F0388 while resting and publishes one UI clear receipt");
+    csb_v1_runtime_cleanup(&p);
+}
+
+static void test_csb_f0322_native_poison_words(void)
+{
+    const CSB_V1_VariantId variants[2] = {
+        CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_ST21_EN
+    };
+    int i;
+    for (i = 0; i < 2; ++i) {
+        CSB_V1_RuntimeProfile p;
+        struct DM1_Event_V1 event;
+        int next;
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = variants[i];
+        p.party_state_valid = 1;
+        p.champion_count = p.party_state.ChampionCount = 1;
+        p.party_state.Champions[0].CurrentHealth = 100;
+        p.party_state.Champions[0].MaximumHealth = 100;
+        p.party_state.Champions[0].PoisonEventCount = 1;
+        memset(&event, 0, sizeof(event));
+        event.type = DM1_EVENT_POISON_CHAMPION;
+        event.map_time = DM1_MAP_TIME_MAKE(0, p.game_time);
+        event.c_cell = i == 0 ? 3 : 1;
+        event.c_effect = i == 0 ? 1 : 3;
+        CHECK(csb_v1_runtime_add_timeline_event(&p, &event) >= 0 &&
+              csb_v1_runtime_tick_v1(&p) == 1 &&
+              p.party_state.Champions[0].CurrentHealth == 96 &&
+              p.party_state.Champions[0].PoisonEventCount == 1,
+              "C75 reads full native 0x0103 attack before F0320");
+        next = find_queued_event_type(&p, DM1_EVENT_POISON_CHAMPION);
+        CHECK(next >= 0 && p.timeline_queue.events[next].c_cell == (i == 0 ? 2 : 1) &&
+              p.timeline_queue.events[next].c_effect == (i == 0 ? 1 : 2),
+              "C75 writes native 0x0102 continuation for saving");
+        if (next >= 0) {
+            p.timeline_queue.events[next].map_time = DM1_MAP_TIME_MAKE(0, p.game_time);
+            (void)dm1v1_event_fix_existing_placement(&p.timeline_queue, next);
+            CHECK(csb_v1_runtime_set_candidate_champion_ordinal(&p, 1) == 0 &&
+                  csb_v1_runtime_tick_v1(&p) == 1 &&
+                  p.party_state.Champions[0].CurrentHealth == 96 &&
+                  p.party_state.Champions[0].PoisonEventCount == 0 &&
+                  find_queued_event_type(&p, DM1_EVENT_POISON_CHAMPION) < 0,
+                  "C75 consumes its count but F0322 ignores a mirror candidate");
+        }
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
+static void test_csb_f0331_temporary_experience_cadence(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.party_state_valid = 1;
+    profile.champion_count = profile.party_state.ChampionCount = 3;
+    profile.party_state.Champions[0].CurrentHealth = 10;
+    profile.party_state.Champions[1].CurrentHealth = 0;
+    profile.party_state.Champions[2].CurrentHealth = 10;
+    profile.party_state.Champions[0].SkillTemporaryExperience[0] = 2;
+    profile.party_state.Champions[0].SkillTemporaryExperience[19] = 1;
+    profile.party_state.Champions[0].SkillTemporaryExperience[1] = -1;
+    profile.party_state.Champions[1].SkillTemporaryExperience[0] = 2;
+    profile.party_state.Champions[2].SkillTemporaryExperience[0] = 2;
+    CHECK(csb_v1_runtime_set_candidate_champion_ordinal(&profile, 3) == 0 &&
+          csb_v1_runtime_set_candidate_champion_ordinal(&profile, 4) == -1 &&
+          profile.candidate_champion_ordinal == 3,
+          "G0299 candidate ordinal is 1-based and rejects invalid values");
+    profile.game_time = 62u;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          profile.party_state.Champions[0].SkillTemporaryExperience[0] == 2,
+          "F0331 does not decay temporary XP before the 64-tick boundary");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          profile.party_state.Champions[0].SkillTemporaryExperience[0] == 1 &&
+          profile.party_state.Champions[0].SkillTemporaryExperience[19] == 0 &&
+          profile.party_state.Champions[0].SkillTemporaryExperience[1] == -1 &&
+          profile.party_state.Champions[1].SkillTemporaryExperience[0] == 2 &&
+          profile.party_state.Champions[2].SkillTemporaryExperience[0] == 2,
+          "F0331 decays positive XP only for living non-candidates across all skills");
+    CHECK(csb_v1_runtime_set_candidate_champion_ordinal(&profile, 0) == 0,
+          "G0299 clears after candidate confirmation");
+    profile.csbwin_party_sleeping = 1;
+    profile.game_time = 79u;
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          profile.party_state.Champions[0].SkillTemporaryExperience[0] == 0 &&
+          profile.party_state.Champions[0].SkillTemporaryExperience[19] == 0 &&
+          profile.party_state.Champions[2].SkillTemporaryExperience[0] == 1,
+          "resting F0331 uses 16-tick cadence and never underflows zero");
+    csb_v1_runtime_cleanup(&profile);
+}
+
 static void test_csb_party_scents_decay_on_source_tick_boundaries(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -3956,9 +4253,9 @@ static void test_c38_poison_followup_and_c75_tick(void)
           "C75 poison event dispatches on the current tick");
     CHECK(profile.party_state.Champions[0].CurrentHealth == 49,
           "C75 poison tick applies max(1, Attack >> 6) damage");
-    CHECK(profile.party_state.Champions[0].MaximumDamageReceived == 42u &&
+    CHECK(profile.party_state.Champions[0].MaximumDamageReceived == 0u &&
               profile.party_state.Champions[0].DirectionMaximumDamageReceived == 3u,
-          "F0320 does not replace the melee indicator with poison damage");
+          "F0320 leaves the poison direction alone and F0390 clears the old maximum");
     CHECK(profile.party_state.Champions[0].PoisonDose == 105,
           "C75 poison tick accumulates the carried attack into poison dose");
     CHECK(profile.party_state.Champions[0].PoisonEventCount == 1u &&
@@ -4079,9 +4376,9 @@ static void test_c38_red_dragon_launches_source_projectile(void)
     {
         unsigned int indicator =
             (unsigned int)(501 - profile.party_state.Champions[0].CurrentHealth);
-        CHECK(profile.party_state.Champions[0].MaximumDamageReceived == indicator &&
+        CHECK(profile.party_state.Champions[0].MaximumDamageReceived == 0u &&
                   profile.party_state.Champions[0].DirectionMaximumDamageReceived == 0u,
-              "F0207 records individual melee damage plus one and its direction");
+              "F0207 records melee direction before F0390 consumes the maximum");
         make_c38_giggler_steal_fixture(
             &profile, &dungeon, raw, sizeof(raw), 41u);
         raw[86] = CSB_CREATURE_TYPE_RED_DRAGON;
@@ -4090,9 +4387,9 @@ static void test_c38_red_dragon_launches_source_projectile(void)
         profile.party_state.Champions[0].MaximumDamageReceived = (uint16_t)indicator;
         profile.party_state.Champions[0].DirectionMaximumDamageReceived = 3u;
         CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
-                  profile.party_state.Champions[0].MaximumDamageReceived == indicator &&
+                  profile.party_state.Champions[0].MaximumDamageReceived == 0u &&
                   profile.party_state.Champions[0].DirectionMaximumDamageReceived == 3u,
-              "equal F0207 damage retains the previous direction");
+              "equal F0207 damage retains direction before F0390 clears the maximum");
     }
 
     {
@@ -4109,10 +4406,10 @@ static void test_c38_red_dragon_launches_source_projectile(void)
             profile.csbwin_random_seed = test_c38_seed_before_f0228(12u);
             (void)csb_v1_runtime_tick_v1(&profile);
             found_miss = profile.party_state.Champions[0].CurrentHealth == 500 &&
-                profile.party_state.Champions[0].MaximumDamageReceived == 1u &&
+                profile.party_state.Champions[0].MaximumDamageReceived == 0u &&
                 profile.party_state.Champions[0].DirectionMaximumDamageReceived == 0u;
         }
-        CHECK(found_miss, "F0207 records one for a missed melee attack");
+        CHECK(found_miss, "missed melee attack leaves health and direction unchanged after F0390");
     }
 
     make_c38_giggler_steal_fixture(
@@ -11155,6 +11452,10 @@ static void test_csb_f0390_champion_damage_directions(void)
 
 int main(void)
 {
+    test_csb_f0304_throw_experience();
+    test_csb_f0328_throw_stamina_underflow();
+    test_csb_f0390_runtime_acting_order();
+    test_csb_f0322_native_poison_words();
     test_csb_f0207_damage_direction_byte_boundary();
     test_csb_f0390_champion_damage_directions();
     printf("=== CSB V1 Runtime Tick Accumulator Follow-up ===\n\n");
@@ -11164,6 +11465,8 @@ int main(void)
     test_csb_f0320_wound_dirty_flag();
     test_csb_f0002_final_damage_stops_clock();
     test_csb_party_scents_decay_on_source_tick_boundaries();
+    test_csb_f0331_temporary_experience_cadence();
+    test_csb_f0331_needs_and_statistics();
     test_timeline_events_fire_before_game_time_increment();
     test_timeline_square_events_mutate_real_format_map_bytes();
     test_timeline_corridor_text_and_generator_mutations();

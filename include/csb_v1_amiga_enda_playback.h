@@ -39,6 +39,8 @@ typedef struct {
     size_t size;
     size_t next_offset;
     uint16_t wait_vbl;
+    uint32_t pending_vbl;
+    uint8_t clock_started;
     uint8_t loop_depth;
     uint8_t finished;
     struct {
@@ -55,7 +57,8 @@ int csb_v1_amiga_enda_playback_init(CSB_V1_AmigaEndaPlayback *playback,
 
 /* Advance by elapsed Amiga VBLs. Returns 1 with an event, 0 while waiting or
  * after DO, and -1 for malformed control flow. Each image event sets its own
- * post-frame wait from ANIMSTEP.Attribute, matching F1204/F1205. */
+ * post-frame wait from ANIMSTEP.Attribute, matching F1204/F1205. Excess
+ * elapsed VBLs remain banked; call again with zero to drain due events. */
 int csb_v1_amiga_enda_playback_advance(
     CSB_V1_AmigaEndaPlayback *playback, uint32_t elapsed_vbl,
     CSB_V1_AmigaEndaEvent *event);

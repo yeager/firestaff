@@ -161,6 +161,22 @@ static int layout_record(const uint8_t *layout, size_t size, int be,
     return 0;
 }
 
+int csb_v1_fmtowns_f0281_rename_origin(
+    const uint8_t *layout, size_t size, int title, int *out_x, int *out_y)
+{
+    CSB_V1_LayoutRecordView panel, zone;
+    if (!out_x || !out_y ||
+        !layout_record(layout, size, 0, 101u, &panel) ||
+        panel.type != 0u || panel.parent != 100u ||
+        !layout_record(layout, size, 0, title ? 575u : 574u, &zone) ||
+        zone.type != 4u || zone.parent != 101u) return 0;
+    /* F0636 resolves the one-pixel margin of the bottom-left anchor.
+     * C101 is centered in the 224x136 viewport. */
+    *out_x = panel.data1 - ((144 + 1) >> 1) + zone.data1;
+    *out_y = panel.data2 - ((73 + 1) >> 1) + zone.data2;
+    return *out_x >= 0 && *out_x < 224 && *out_y >= 0 && *out_y < 136;
+}
+
 static int f31_slot_rectangles(
     const uint8_t *layout, size_t size, int be,
     int first, int count, CSB_V1_F31InventorySlotRectangle *out_rectangles)
@@ -337,6 +353,63 @@ static int media720_f0635_bitmap_anchor(
             return 0;
     }
     return 1;
+}
+
+int csb_v1_media720_f0354_portrait_origin(
+    const uint8_t *layout, size_t size, int be, int champion_index,
+    int *out_x, int *out_y)
+{
+    CSB_V1_LayoutRecordView base, status, portrait_size, portrait;
+    if (!out_x || !out_y || champion_index < 0 || champion_index >= 4 ||
+        !layout_record(layout, size, be, 150u, &base) ||
+        base.type != 9u || base.parent != 0u ||
+        base.data1 != 67 || base.data2 != 29 ||
+        !layout_record(layout, size, be, (uint16_t)(151 + champion_index), &status) ||
+        status.type != 1u || status.parent != 150u ||
+        !layout_record(layout, size, be, (uint16_t)(171 + champion_index), &portrait_size) ||
+        portrait_size.type != 9u || portrait_size.parent != 151u + champion_index ||
+        portrait_size.data1 != 32 || portrait_size.data2 != 29 ||
+        !layout_record(layout, size, be, (uint16_t)(175 + champion_index), &portrait) ||
+        portrait.type != 1u || portrait.parent != 171u + champion_index)
+        return 0;
+    /* C175 is a top-left child of the 32x29 C171 size record.
+     * C151 supplies the status box's screen origin. */
+    *out_x = status.data1 + portrait.data1;
+    *out_y = status.data2 + portrait.data2;
+    return *out_x >= 0 && *out_y >= 0 && *out_x + 32 <= 320 && *out_y + 29 <= 200;
+}
+
+int csb_v1_media720_f0292_status_name_origin(
+    const uint8_t *layout, size_t size, int be, int champion_index,
+    int *out_x, int *out_y)
+{
+    CSB_V1_LayoutRecordView base, status, clear_size, clear, text;
+    if (!out_x || !out_y || champion_index < 0 || champion_index >= 4 ||
+        !layout_record(layout, size, be, 150u, &base) ||
+        base.type != 9u || base.parent != 0u ||
+        base.data1 != 67 || base.data2 != 29 ||
+        !layout_record(layout, size, be, (uint16_t)(151 + champion_index),
+                       &status) ||
+        status.type != 1u || status.parent != 150u ||
+        !layout_record(layout, size, be, (uint16_t)(155 + champion_index),
+                       &clear_size) ||
+        clear_size.type != 9u || clear_size.parent != 151u + champion_index ||
+        clear_size.data1 != 43 || clear_size.data2 != 7 ||
+        !layout_record(layout, size, be, (uint16_t)(159 + champion_index),
+                       &clear) ||
+        clear.type != 1u || clear.parent != 155u + champion_index ||
+        !layout_record(layout, size, be, (uint16_t)(163 + champion_index),
+                       &text) ||
+        text.type != 18u || text.parent != 159u + champion_index ||
+        text.data1 != 1 || text.data2 != 0) return 0;
+    /* F0635 type 18 anchors at the left edge and vertical midpoint of
+     * C159. F0650 measures an ASCII glyph row as five pixels high, then
+     * F0644 writes six rows from the resulting bottom coordinate. */
+    *out_x = status.data1 + clear.data1 + text.data1;
+    *out_y = status.data2 + clear.data2 +
+             ((clear_size.data2 + 1) >> 1) - 3;
+    return *out_x >= 0 && *out_x + 6 <= 320 &&
+           *out_y >= 0 && *out_y + 6 <= 200;
 }
 
 int csb_v1_media720_f0292_identity_origin(

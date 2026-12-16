@@ -2362,6 +2362,11 @@ int main(void) {
                             .inventory[CHAMPION_SLOT_ACTION_HAND] ==
                             THING_NONE,
                         "M11 CSB startup THROW clears M11 action-hand mirror");
+            expect_true(profile->runtime.party_state.Champions[0].CurrentStamina <
+                            profile->runtime.party_state.Champions[0].MaximumStamina &&
+                        view.world.party.champions[0].stamina.current ==
+                            profile->runtime.party_state.Champions[0].CurrentStamina,
+                        "M11 CSB startup THROW preserves native stamina cost");
         }
     }
 

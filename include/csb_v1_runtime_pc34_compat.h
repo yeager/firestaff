@@ -842,6 +842,9 @@ typedef struct {
      * Also accessible via csb_v1_dungeon_get_current() for dungeon-layer
      * accessor stubs in csb_v1_dungeon_world_pc34_compat.c. */
     CSB_V1_DungeonData *dungeon_handle;
+    int candidate_champion_ordinal; /* G0299, zero = none */
+    int acting_champion_ordinal; /* G0506, zero = none */
+    int f0388_clear_acting_pending;
 } CSB_V1_RuntimeProfile;
 
 /* ReDMCSB TEXT.C F0046: supported Atari ST, Amiga A31/A35, and FM Towns
@@ -1344,6 +1347,15 @@ int csb_v1_runtime_set_party_state(CSB_V1_RuntimeProfile *profile,
                                    const CSB_V1_PartyState *party);
 int csb_v1_runtime_get_party_state(const CSB_V1_RuntimeProfile *profile,
                                    CSB_V1_PartyState *out_party);
+/* ReDMCSB G0299: the pending mirror candidate is 1-based, or zero when
+ * no candidate is open. F0331 excludes that champion from time effects. */
+int csb_v1_runtime_set_candidate_champion_ordinal(
+    CSB_V1_RuntimeProfile *profile, int ordinal);
+/* G0506 is 1-based. Consume the F0388 UI clear receipt after a tick. */
+int csb_v1_runtime_set_acting_champion_ordinal(
+    CSB_V1_RuntimeProfile *profile, int ordinal);
+int csb_v1_runtime_take_f0388_clear_acting(
+    CSB_V1_RuntimeProfile *profile);
 
 /* ReDMCSB REVIVE.C F0280 is shared by PC I34, Atari S20/S21 and Amiga
  * A31/A35 (MEDIA720): materialize one live champion from a decoded original
@@ -2826,6 +2838,13 @@ int csb_v1_runtime_group_overlay_info(
     const CSB_V1_DungeonData *dungeon,
     uint16_t group_thing,
     CSB_V1_RuntimeGroupOverlayInfo *out_info);
+
+/* ReDMCSB CHAMPION.C F0304. Returns 1 for an applied award, 0 for
+ * zero experience, or -1 if the native champion state cannot be updated.
+ * Level-up maxima and the native random seed are committed together. */
+int csb_v1_runtime_add_skill_experience_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    int skill_index, int experience);
 
 /* Bounded champion action-hand THROW boundary for M11 CSB playability.
  * Uses the CSB runtime party snapshot and projectile list directly, without

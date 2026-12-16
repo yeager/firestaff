@@ -245,6 +245,32 @@ int main(void)
         return 1;
     }
 
+    /* A delayed host tick must retain the 20 VBLs past the first frame.
+     * The next zero-time call can then present the following 8-VBL frame. */
+    if (!csb_v1_amiga_enda_playback_init(&timing_playback, data, size)) {
+        free(data);
+        return 1;
+    }
+    do {
+        if (csb_v1_amiga_enda_playback_advance(
+                &timing_playback, 0u, &event) != 1) {
+            free(data);
+            return 1;
+        }
+    } while (event.kind != CSB_V1_AMIGA_ENDA_EVENT_BASE_FRAME);
+    if (csb_v1_amiga_enda_playback_advance(
+            &timing_playback, 100u, &event) != 1 ||
+        event.kind != CSB_V1_AMIGA_ENDA_EVENT_DELTA_FRAME ||
+        timing_playback.pending_vbl != 20u ||
+        csb_v1_amiga_enda_playback_advance(
+            &timing_playback, 0u, &event) != 1 ||
+        event.kind != CSB_V1_AMIGA_ENDA_EVENT_DELTA_FRAME ||
+        timing_playback.pending_vbl != 12u) {
+        free(data);
+        fputs("FAIL: ENDA lost elapsed VBLs across frame boundaries\n", stderr);
+        return 1;
+    }
+
     if (!csb_v1_amiga_enda_runtime_init(&runtime, data, size) ||
         csb_v1_amiga_enda_runtime_advance(
             &runtime, 1u, check_runtime_sound, &runtime_sounds) != 1 ||

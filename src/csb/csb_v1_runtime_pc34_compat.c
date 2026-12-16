@@ -21,6 +21,7 @@
 #include "dm1_v1_early_runtime_f0019_f0028_pc34_compat.h"
 #include "dm1_v1_projectile_impact_attack_f0216_pc34_compat.h"
 #include "dm1_v1_main_math_f0024_f0026_f0030_pc34_compat.h"
+#include "dm1_v1_champion_needs_pc34_compat.h"
 #include "csb_v1_inscription_presentation.h"
 #include "csb_v1_f0145_f0148_effective_group_owner_pc34_compat.h"
 #include "csb_v1_f0247_launcher_materialization_pc34_compat.h"
@@ -54,6 +55,7 @@
 #include "firestaff/dm1/v1/G0492_pc34_compat.h"
 #include "firestaff/dm1/v1/G0493_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
+#include "memory_champion_lifecycle_pc34_compat.h"
 #include "memory_creature_ai_pc34_compat.h"
 #include "memory_tick_orchestrator_pc34_compat.h"
 #include "memory_dungeon_dat_pc34_compat.h"
@@ -824,6 +826,18 @@ static int csb_v1_runtime_rotate_wall_cell_sensors(
     int cell);
 static uint16_t csb_v1_runtime_csbwin_item16_group_thing(
     uint16_t monster_index);
+static int csb_v1_runtime_native_words_are_big_endian(CSB_V1_VariantId variant)
+{
+    return variant == CSB_V1_VARIANT_ST20_EN ||
+           variant == CSB_V1_VARIANT_ST21_EN ||
+           variant == CSB_V1_VARIANT_ST_F20E ||
+           variant == CSB_V1_VARIANT_ST_F20J ||
+           variant == CSB_V1_VARIANT_AMIGA31_EN ||
+           variant == CSB_V1_VARIANT_AMIGA31_MULTI ||
+           variant == CSB_V1_VARIANT_AMIGA35_EN ||
+           variant == CSB_V1_VARIANT_AMIGA35_MULTI;
+}
+
 int csb_v1_runtime_request_source_sound(
     CSB_V1_RuntimeProfile *profile,
     CsbV1AudioRequest *request);
@@ -3099,6 +3113,8 @@ int csb_v1_runtime_party_mirror_receipt_from_profile_pc34(
             int level = csb_v1_runtime_get_champion_skill_level(
                 profile, i, skill);
             dst->skillLevels[skill] = (uint8_t)((level > 0) ? level : 1);
+            if (src->SkillExperienceValid)
+                dst->skillExperience[skill] = src->SkillExperience[skill];
         }
         /* ReDMCSB DEFS.H:779-809 and PANEL.C F0354 read C00..C29 by their
          * semantic source slots.  Every one of those champion slots has an
@@ -3480,6 +3496,146 @@ static void csb_v1_runtime_f0331_decay_scents(CSB_V1_RuntimeProfile *profile)
     }
 }
 
+/* CHAMPION.C F0331:2332-2361 decrements each positive temporary
+ * experience once per time-effects pass for living, non-candidate champions.
+ * Zero and negative values are left unchanged. */
+static void csb_v1_runtime_f0331_decay_temporary_experience(
+    CSB_V1_RuntimeProfile *profile)
+{
+    int champion_index, skill;
+    int count;
+    if (!profile || !profile->party_state_valid) return;
+    count = profile->party_state.ChampionCount;
+    if (count < 0 || count > CSB_V1_MAX_CHAMPIONS) return;
+    for (champion_index = 0; champion_index < count; ++champion_index) {
+        CSB_V1_Champion *champion =
+            &profile->party_state.Champions[champion_index];
+        if (!champion->CurrentHealth ||
+            champion_index + 1 == profile->candidate_champion_ordinal) continue;
+        for (skill = 0; skill < CSB_V1_FULL_SKILL_COUNT; ++skill) {
+            if (champion->SkillTemporaryExperience[skill] > 0)
+                --champion->SkillTemporaryExperience[skill];
+        }
+    }
+}
+
+/* ReDMCSB CHAMPION.C F0331 (MEDIA529). The shared needs calculation
+ * implements the later-edition vital and food/water rules. F0325 queues
+ * stamina overflow as normal pending damage for the next F0320 pass. */
+static void csb_v1_runtime_f0331_apply_needs(CSB_V1_RuntimeProfile *profile)
+{
+    int i, stat;
+    if (!profile || !profile->party_state_valid ||
+        profile->party_state.ChampionCount < 0 ||
+        profile->party_state.ChampionCount > CSB_V1_MAX_CHAMPIONS) return;
+    for (i = 0; i < profile->party_state.ChampionCount; ++i) {
+        CSB_V1_Champion *c = &profile->party_state.Champions[i];
+        DM1_ChampionNeeds needs;
+        DM1_NeedsTickContext ctx;
+        DM1_NeedsTickResult result;
+        int neck_icon = -1;
+        if (!c->CurrentHealth || i + 1 == profile->candidate_champion_ordinal)
+            continue;
+        memset(&needs, 0, sizeof(needs));
+        needs.current_health = c->CurrentHealth;
+        needs.max_health = c->MaximumHealth;
+        needs.current_stamina = c->CurrentStamina;
+        needs.max_stamina = c->MaximumStamina;
+        needs.current_mana = c->CurrentMana;
+        needs.max_mana = c->MaximumMana;
+        needs.food = c->Food;
+        needs.water = c->Water;
+        needs.vitality_current = (uint8_t)c->Statistics[CSB_V1_STAT_VIT][CSB_V1_STAT_CUR];
+        needs.wisdom_current = (uint8_t)c->Statistics[CSB_V1_STAT_WIS][CSB_V1_STAT_CUR];
+        needs.alive = 1;
+        /* F0303 includes equipment and returns 1 while resting. */
+        if (c->CurrentMana < c->MaximumMana) {
+            needs.wizard_skill_level = csb_v1_runtime_get_champion_skill_level(profile, i, 3);
+            needs.priest_skill_level = csb_v1_runtime_get_champion_skill_level(profile, i, 2);
+            if (needs.wizard_skill_level < 0 || needs.priest_skill_level < 0)
+                continue; /* Unresolved source equipment cannot establish F0303. */
+        }
+        if (c->Slots[CSB_V1_SLOT_NECK] != THING_NONE &&
+            c->Slots[CSB_V1_SLOT_NECK] != THING_ENDOFLIST) {
+            neck_icon = csb_v1_runtime_object_icon_index(profile, c->Slots[CSB_V1_SLOT_NECK]);
+            if (neck_icon < 0) continue;
+        }
+        needs.has_ekkhard_cross = neck_icon == 121;
+        ctx.game_time = profile->game_time;
+        /* F0331 assigns the elapsed time to a uint16_t before comparisons. */
+        ctx.last_movement_time = ctx.game_time -
+            (uint16_t)(ctx.game_time - profile->csbwin_last_party_move_time);
+        ctx.party_is_resting = profile->csbwin_party_sleeping;
+        dm1_needs_apply_time_effects_with_policy(&needs, &ctx, &result,
+                                                 DM1_NEEDS_EDITION_LATER);
+        c->CurrentStamina = (int16_t)(c->CurrentStamina + result.stamina_delta);
+        c->CurrentMana = (int16_t)(c->CurrentMana + result.mana_delta);
+        c->CurrentHealth = (int16_t)(c->CurrentHealth + result.health_delta);
+        c->Food = result.food_after;
+        c->Water = result.water_after;
+        if (result.pending_health_damage > 0) {
+            /* F0321 C0_ATTACK_NORMAL bypasses armor and wound selection.
+             * F0320 applies the accumulated damage on the next game-loop pass. */
+            profile->champion_pending_damage[i] = (uint16_t)(
+                profile->champion_pending_damage[i] + result.pending_health_damage);
+        }
+        c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD |
+                         CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+        /* F0331 adjusts all seven statistics on the 256/64 tick boundary. */
+        if ((profile->game_time & (profile->csbwin_party_sleeping ? 63u : 255u)) == 0u) {
+            for (stat = 0; stat < CSB_V1_STAT_COUNT; ++stat) {
+                uint16_t maximum = c->Statistics[stat][CSB_V1_STAT_MAX];
+                uint16_t *current = &c->Statistics[stat][CSB_V1_STAT_CUR];
+                if (*current < maximum) ++*current;
+                else if (*current > maximum && maximum)
+                    *current = (uint16_t)(*current - *current / maximum);
+            }
+        }
+        /* F0331 turns a champion toward the party after 60 ticks without
+         * a creature attack, clearing the remembered damage direction. */
+        if (!profile->csbwin_party_sleeping && c->Direction != (profile->party_dir & 3) &&
+            profile->csbwin_last_monster_attack_time < profile->game_time - 60u) {
+            c->Direction = (uint8_t)(profile->party_dir & 3);
+            c->MaximumDamageReceived = 0;
+            c->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_ICON;
+        }
+    }
+}
+
+/* PANEL.C F0338 consumes one charge from each held torch, except the
+ * appended mirror candidate. A depleted weapon loses DoNotDiscard. */
+static void csb_v1_runtime_f0338_decrease_torches(CSB_V1_RuntimeProfile *profile)
+{
+    int count, champion_index, slot;
+    if (!profile || !profile->party_state_valid || !profile->dungeon_handle) return;
+    count = profile->party_state.ChampionCount;
+    if (count < 0 || count > CSB_V1_MAX_CHAMPIONS) return;
+    if (profile->candidate_champion_ordinal && count) --count;
+    for (champion_index = 0; champion_index < count; ++champion_index) {
+        for (slot = CSB_V1_SLOT_ACTION_HAND; slot >= CSB_V1_SLOT_READY_HAND; --slot) {
+            uint16_t thing = profile->party_state.Champions[champion_index].Slots[slot];
+            uint8_t *record;
+            uint16_t word;
+            int type, size, charge;
+            int icon = csb_v1_runtime_object_icon_index(profile, thing);
+            if (icon < 4 || icon > 7) continue;
+            record = csb_v1_runtime_mutable_thing_record(profile->dungeon_handle,
+                                                          thing, &type, &size);
+            if (!record || type != THING_TYPE_WEAPON || size < 4) continue;
+            word = (uint16_t)(record[2] | ((uint16_t)record[3] << 8));
+            charge = (word >> 10) & 15;
+            if (!charge) continue;
+            --charge;
+            word = (uint16_t)((word & ~0x3c00u) | ((unsigned)charge << 10));
+            if (!charge) word &= (uint16_t)~0x0080u;
+            record[2] = (uint8_t)word;
+            record[3] = (uint8_t)(word >> 8);
+            if (slot == CSB_V1_SLOT_ACTION_HAND)
+                profile->party_state.Champions[champion_index].Attributes |= 0x8000u;
+        }
+    }
+}
+
 static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile)
 {
     struct DM1_EventQueue_V1 queue_snapshot;
@@ -3587,12 +3743,28 @@ static void csb_v1_fire_tick(CSB_V1_RuntimeProfile *profile)
      * serialized and replayed without manufacturing a stale source tick. */
     profile->timeline_queue.gameTick = profile->game_time;
 
+    /* GAMELOOP.C calls F0338 after G0313 advances at each 512-tick
+     * boundary, before the F0331 time-effects pass. */
+    if ((profile->game_time & 511u) == 0u)
+        csb_v1_runtime_f0338_decrease_torches(profile);
+
+    /* GAMELOOP.C calls F0390 every tick before F0331. Its F0388 branch
+     * clears G0506 while resting or recruiting; the UI consumes the receipt. */
+    if (csb_v1_runtime_f0390_refresh_champion_directions_pc34_compat(
+            profile, profile->candidate_champion_ordinal != 0,
+            (unsigned int)profile->acting_champion_ordinal)) {
+        profile->acting_champion_ordinal = 0;
+        profile->f0388_clear_acting_pending = 1;
+    }
+
     /* ReDMCSB GAMELOOP.C F0002 calls CHAMPION.C F0331 at the 64-tick
      * boundary, or every 16 ticks while the party sleeps. F0331 owns the
      * scent decay before its other champion time effects. */
     if (profile->champion_count > 0 && (profile->game_time &
          (profile->csbwin_party_sleeping ? 15u : 63u)) == 0u) {
         csb_v1_runtime_f0331_decay_scents(profile);
+        csb_v1_runtime_f0331_apply_needs(profile);
+        csb_v1_runtime_f0331_decay_temporary_experience(profile);
     }
 
     /* Chaos Magic spell grid is versioned on each tick.
@@ -5114,7 +5286,9 @@ int csb_v1_runtime_request_source_sound(
             event.priority = amiga_spec->priority;
             event.b_mapX = (uint8_t)request->mapX;
             event.b_mapY = (uint8_t)request->mapY;
-            event.c_cell = (uint8_t)request->soundIndex;
+            /* EVENT.C.SoundIndex is an int16_t on the 68k. */
+            event.c_cell = 0u;
+            event.c_effect = (uint8_t)request->soundIndex;
             return csb_v1_runtime_add_timeline_event(profile, &event) >= 0;
         }
         if (!csb_v1_audio_runtime_amiga_spatial_volume(
@@ -5137,6 +5311,18 @@ int csb_v1_runtime_request_source_sound(
         profile->variant_id == CSB_V1_VARIANT_ST_F20J) {
         st_spec = csb_v1_audio_runtime_atari_st_sound_spec(
             request->soundIndex);
+        if (st_spec && request->mode == CSB_V1_MODE_PLAY_ONE_TICK_LATER) {
+            struct DM1_Event_V1 event;
+            memset(&event, 0, sizeof(event));
+            event.map_time = DM1_MAP_TIME_MAKE(
+                (uint32_t)profile->current_level, profile->game_time + 1u);
+            event.type = DM1_EVENT_PLAY_SOUND;
+            event.priority = st_spec->priority;
+            event.b_mapX = (uint8_t)request->mapX;
+            event.b_mapY = (uint8_t)request->mapY;
+            event.c_effect = (uint8_t)request->soundIndex;
+            return csb_v1_runtime_add_timeline_event(profile, &event) >= 0;
+        }
         if (!st_spec || distance >= (int)st_spec->softDistance) return 0;
         request->volume = (int16_t)(
             distance < (int)st_spec->loudDistance ? 2 : 1);
@@ -9365,7 +9551,16 @@ static void csb_v1_runtime_schedule_poison_champion_event(
     event.priority = (uint8_t)champion_index;
     event.b_mapX = (uint8_t)profile->party_x;
     event.b_mapY = (uint8_t)profile->party_y;
-    event.c_effect = (uint8_t)(poison_attack & 0xff);
+    /* EVENT.B.Attack is a word in the edition's native byte order.
+     * The two shared event bytes also pass through native save writers. */
+    if (profile->variant_id != CSB_V1_VARIANT_UNKNOWN &&
+        !csb_v1_runtime_native_words_are_big_endian(profile->variant_id)) {
+        event.c_cell = (uint8_t)poison_attack;
+        event.c_effect = (uint8_t)((unsigned)poison_attack >> 8);
+    } else {
+        event.c_cell = (uint8_t)((unsigned)poison_attack >> 8);
+        event.c_effect = (uint8_t)poison_attack;
+    }
     event_index = csb_v1_runtime_add_timeline_event(profile, &event);
     if (event_index >= 0 && event_index < DM1_EVENT_MAX_COUNT) {
         profile->csbwin_poison_event_attack[event_index] =
@@ -9393,7 +9588,8 @@ static int csb_v1_runtime_apply_poison_attack_to_champion(
         champion_index < 0 ||
         champion_index >= profile->party_state.ChampionCount ||
         champion_index >= CSB_V1_MAX_CHAMPIONS ||
-        poison_attack <= 0) {
+        poison_attack <= 0 ||
+        champion_index + 1 == profile->candidate_champion_ordinal) {
         return 0;
     }
     champion = &profile->party_state.Champions[champion_index];
@@ -9541,7 +9737,11 @@ static void csb_v1_runtime_apply_poison_event_record(
         0u) {
         profile->party_state.Champions[champion_index].PoisonEventCount--;
     }
-    poison_attack = record->effect;
+    if (profile->variant_id != CSB_V1_VARIANT_UNKNOWN &&
+        !csb_v1_runtime_native_words_are_big_endian(profile->variant_id))
+        poison_attack = (record->effect << 8) | record->cell;
+    else
+        poison_attack = (record->cell << 8) | record->effect;
     if (event_index < DM1_EVENT_MAX_COUNT &&
         profile->csbwin_poison_event_attack_valid[event_index]) {
         poison_attack = profile->csbwin_poison_event_attack[event_index];
@@ -16380,8 +16580,11 @@ int csb_v1_runtime_consume_potion_from_leader_hand_pc34(
         for (i = 0; i < profile->timeline_queue.maxEvents; ++i) {
             struct DM1_Event_V1 *event = &profile->timeline_queue.events[i];
             if (event->type == DM1_EVENT_POISON_CHAMPION &&
-                event->priority == (uint8_t)champion_index)
+                event->priority == (uint8_t)champion_index) {
                 (void)dm1v1_event_delete(&profile->timeline_queue, i);
+                profile->csbwin_poison_event_attack_valid[i] = 0u;
+                profile->csbwin_poison_event_attack[i] = 0u;
+            }
         }
         champion->PoisonEventCount = 0;
         break;
@@ -19567,6 +19770,93 @@ int csb_v1_runtime_f0266_group_move_projectile_receipt_pc34(
     return 1;
 }
 
+/* F0304 operates on the native 20-skill table, not the four cached
+ * presentation levels. Stage the complete award so a missing level-up RNG
+ * cannot leave a partial update. */
+int csb_v1_runtime_add_skill_experience_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    int skill_index, int experience)
+{
+    static const int stat_to_lifecycle[CSB_V1_STAT_COUNT] = {
+        LIFECYCLE_STAT_STRENGTH, LIFECYCLE_STAT_DEXTERITY,
+        LIFECYCLE_STAT_WISDOM, LIFECYCLE_STAT_VITALITY,
+        LIFECYCLE_STAT_ANTIMAGIC, LIFECYCLE_STAT_ANTIFIRE,
+        LIFECYCLE_STAT_LUCK
+    };
+    struct ChampionLifecycleState_Compat life;
+    struct RngState_Compat rng;
+    CSB_V1_Champion *champion;
+    enum DM1SkillAccumulatorPolicy policy;
+    int difficulty = 0, modulus = 3, before, after, gained, base, i, j;
+    if (!profile || !profile->party_state_valid || champion_index < 0 ||
+        champion_index >= profile->party_state.ChampionCount ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS || skill_index < 0 ||
+        skill_index >= CSB_V1_FULL_SKILL_COUNT ||
+        experience < 0 || experience > 65535) return -1;
+    if (!experience) return 0;
+    champion = &profile->party_state.Champions[champion_index];
+    if (!champion->SkillExperienceValid) return -1;
+    policy = (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+              profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA ||
+              profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+              profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+              profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+              profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI)
+        ? DM1_SKILL_ACCUMULATOR_UNSIGNED_LATE
+        : DM1_SKILL_ACCUMULATOR_SIGNED_EARLY;
+    if (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+        profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) modulus = 4;
+    if (profile->dungeon_handle && profile->current_level >= 0 &&
+        profile->current_level < profile->dungeon_handle->level_count)
+        difficulty = profile->dungeon_handle->map_difficulty[profile->current_level];
+    memset(&life, 0, sizeof(life));
+    for (i = 0; i < CSB_V1_FULL_SKILL_COUNT; ++i) {
+        memcpy(&life.skills20[i].experience, &champion->SkillExperience[i],
+               sizeof(champion->SkillExperience[i]));
+        life.skills20[i].temporaryExperience = champion->SkillTemporaryExperience[i];
+    }
+    for (i = 0; i < CSB_V1_STAT_COUNT; ++i) {
+        life.statistics[stat_to_lifecycle[i]][LIFECYCLE_STAT_MAXIMUM] =
+            (uint8_t)champion->Statistics[i][CSB_V1_STAT_MAX];
+        life.statistics[stat_to_lifecycle[i]][LIFECYCLE_STAT_CURRENT] =
+            (uint8_t)champion->Statistics[i][CSB_V1_STAT_CUR];
+        life.statistics[stat_to_lifecycle[i]][LIFECYCLE_STAT_MINIMUM] =
+            (uint8_t)champion->Statistics[i][CSB_V1_STAT_MIN];
+    }
+    life.maxHealth = champion->MaximumHealth;
+    life.maxStamina = champion->MaximumStamina;
+    life.maxMana = champion->MaximumMana;
+    gained = F0849_LIFECYCLE_AddSkillExperienceWithPolicy_Compat(
+        &life, skill_index, experience, difficulty, profile->game_time,
+        profile->csbwin_last_monster_attack_time, &before, &after, policy);
+    base = skill_index < 4 ? skill_index : (skill_index - 4) >> 2;
+    /* F0303 returns one while resting, suppressing the F0304 level-up. */
+    if (gained && !profile->csbwin_party_sleeping) {
+        if (!profile->csbwin_random_seed_valid) return -1;
+        rng.seed = profile->csbwin_random_seed;
+        if (!F0850_LIFECYCLE_ApplyLevelUpWithAntimagic_Compat(
+                &life, base, after, modulus, &rng, NULL)) return -1;
+        profile->csbwin_random_seed = rng.seed;
+        champion->MaximumHealth = life.maxHealth;
+        champion->MaximumStamina = life.maxStamina;
+        champion->MaximumMana = life.maxMana;
+        for (i = 0; i < CSB_V1_STAT_COUNT; ++i)
+            champion->Statistics[i][CSB_V1_STAT_MAX] =
+                life.statistics[stat_to_lifecycle[i]][LIFECYCLE_STAT_MAXIMUM];
+        champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+    }
+    for (j = 0; j < CSB_V1_FULL_SKILL_COUNT; ++j) {
+        memcpy(&champion->SkillExperience[j], &life.skills20[j].experience,
+               sizeof(champion->SkillExperience[j]));
+        champion->SkillTemporaryExperience[j] = life.skills20[j].temporaryExperience;
+    }
+    for (j = 0; j < CSB_V1_SKILL_COUNT; ++j)
+        champion->Skills[j] = (uint8_t)csb_v1_runtime_imported_skill_level(champion, j);
+    return 1;
+}
+
 static int csb_v1_runtime_throw_action_hand_impl(
     CSB_V1_RuntimeProfile *profile,
     int champion_index,
@@ -19579,6 +19869,9 @@ static int csb_v1_runtime_throw_action_hand_impl(
     struct ProjectileCreateInput_Compat input;
     struct TimelineEvent_Compat first_move;
     struct RngState_Compat rng;
+    CSB_V1_Champion champion_before;
+    uint16_t pending_before;
+    uint32_t random_before;
     uint16_t thrown_thing;
     int slot = -1;
     int party_dir;
@@ -19591,6 +19884,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
     int projectile_subtype = PROJECTILE_SUBTYPE_KINETIC_ARROW;
     int potion_power = 0;
     int potion_subtype;
+    int throw_stamina_cost;
 
     if (out_projectile_slot) *out_projectile_slot = -1;
     if (!profile || !profile->party_state_valid) return 0;
@@ -19610,6 +19904,10 @@ static int csb_v1_runtime_throw_action_hand_impl(
     if (thrown_thing == THING_NONE || thrown_thing == THING_ENDOFLIST) {
         return 0;
     }
+    /* F0328 spends F0305's weight-based stamina in addition to the
+     * independent F0407 action cost. The source includes container contents. */
+    throw_stamina_cost = dm1_v1_throwing_stamina_cost_from_weight_pc34(
+        csb_v1_runtime_get_object_weight_pc34_compat(profile, thrown_thing));
     if (csb_v1_runtime_weapon_info_for_thing(
             profile, thrown_thing, &weapon_info)) {
         weapon_info_ptr = &weapon_info;
@@ -19634,12 +19932,13 @@ static int csb_v1_runtime_throw_action_hand_impl(
     if (throw_side > 1) return 0;
     F0730_COMBAT_RngInit_Compat(
         &rng,
-        profile->dungeon_seed ^
+        profile->csbwin_random_seed_valid ? profile->csbwin_random_seed :
+        (profile->dungeon_seed ^
             ((uint32_t)profile->game_time * 1103515245u) ^
             ((uint32_t)(champion_index & 0x03) << 24) ^
             ((uint32_t)(THING_GET_TYPE(thrown_thing) & 0x0F) << 16) ^
             ((uint32_t)(THING_GET_INDEX(thrown_thing) & 0x03FF) << 4) ^
-            0xF0328u);
+            0xF0328u));
     kinetic_energy = csb_v1_runtime_f0312_action_hand_strength(
         profile,
         champion_index,
@@ -19647,6 +19946,46 @@ static int csb_v1_runtime_throw_action_hand_impl(
         thrown_thing,
         weapon_info_ptr,
         &rng);
+    /* F0328 calls F0325 and F0304 after F0312, before it reads
+     * the THROW mastery for projectile energy. Keep the transaction
+     * reversible when the projectile pool cannot admit the throw. */
+    champion_before = *champion;
+    pending_before = profile->champion_pending_damage[champion_index];
+    random_before = profile->csbwin_random_seed;
+    /* F0325 queues stamina underflow for F0320 on the next loop pass. */
+    {
+        int remaining = (int)champion->CurrentStamina - throw_stamina_cost;
+        if (remaining <= 0) {
+            unsigned int damage = (unsigned int)(-remaining) >> 1;
+            champion->CurrentStamina = 0;
+            profile->champion_pending_damage[champion_index] = (uint16_t)(
+                profile->champion_pending_damage[champion_index] + damage);
+        } else {
+            champion->CurrentStamina = (int16_t)(remaining > champion->MaximumStamina
+                ? champion->MaximumStamina : remaining);
+        }
+        champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD |
+                                CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+    }
+    if (profile->csbwin_random_seed_valid)
+        profile->csbwin_random_seed = rng.seed;
+    if (champion->SkillExperienceValid) {
+        int xp = 8;
+        if (weapon_info_ptr) {
+            xp += 4;
+            if (weapon_info.weapon_class <= 12)
+                xp += weapon_kinetic_energy >> 2;
+        }
+        if (csb_v1_runtime_add_skill_experience_pc34(
+                profile, champion_index, LIFECYCLE_SKILL_THROW, xp) < 0) {
+            *champion = champion_before;
+            profile->champion_pending_damage[champion_index] = pending_before;
+            profile->csbwin_random_seed = random_before;
+            return 0;
+        }
+        if (profile->csbwin_random_seed_valid)
+            rng.seed = profile->csbwin_random_seed;
+    }
     throw_skill_level = csb_v1_runtime_get_champion_skill_level(
         profile,
         champion_index,
@@ -19693,8 +20032,13 @@ static int csb_v1_runtime_throw_action_hand_impl(
             &profile->projectiles,
             &slot,
             &first_move)) {
+        *champion = champion_before;
+        profile->champion_pending_damage[champion_index] = pending_before;
+        profile->csbwin_random_seed = random_before;
         return 0;
     }
+    if (profile->csbwin_random_seed_valid)
+        profile->csbwin_random_seed = rng.seed;
 
     csb_v1_runtime_schedule_projectile_move_event(profile, &first_move);
     champion->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
@@ -24465,11 +24809,18 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
         case DM1_EVENT_PLAY_SOUND:
             {
                 CsbV1AudioRequest snd;
+                /* TIMELINE.C F0261 sets the current map from the event
+                 * before F0064. Its prioritized mode rejects sounds on
+                 * maps other than the party's, even at matching X/Y. */
+                if (record->mapIndex != profile->current_level) break;
                 memset(&snd, 0, sizeof(snd));
                 /* ReDMCSB SOUND.C F0064:1537-1544 stores the scheduled
                  * sound index in EVENT.C.SoundIndex. F31 and A31/A35 use
                  * the same source field; PC reference fixtures use Priority. */
-                snd.soundIndex = (profile->variant_id ==
+                snd.soundIndex = csb_v1_runtime_native_words_are_big_endian(
+                    profile->variant_id)
+                    ? (int16_t)(((uint16_t)record->cell << 8) | record->effect)
+                    : (profile->variant_id ==
                                       CSB_V1_VARIANT_FMTOWNS_EN ||
                                   profile->variant_id ==
                                       CSB_V1_VARIANT_FMTOWNS_JA ||
@@ -24481,7 +24832,8 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                                       CSB_V1_VARIANT_AMIGA35_EN ||
                                   profile->variant_id ==
                                       CSB_V1_VARIANT_AMIGA35_MULTI)
-                    ? (int16_t)record->cell : (int16_t)record->aux0;
+                    ? (int16_t)(((uint16_t)record->effect << 8) | record->cell)
+                    : (int16_t)record->aux0;
                 snd.mapX = (int16_t)record->mapX;
                 snd.mapY = (int16_t)record->mapY;
                 snd.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
@@ -25301,6 +25653,35 @@ static int csb_v1_runtime_target_champion_for_adjacent_attack(
     return -1;
 }
 
+int csb_v1_runtime_set_candidate_champion_ordinal(
+    CSB_V1_RuntimeProfile *profile, int ordinal)
+{
+    if (!profile || ordinal < 0 || ordinal > CSB_V1_MAX_CHAMPIONS ||
+        (ordinal && (!profile->party_state_valid ||
+                     ordinal > profile->party_state.ChampionCount))) return -1;
+    profile->candidate_champion_ordinal = ordinal;
+    return 0;
+}
+
+int csb_v1_runtime_set_acting_champion_ordinal(
+    CSB_V1_RuntimeProfile *profile, int ordinal)
+{
+    if (!profile || ordinal < 0 || ordinal > CSB_V1_MAX_CHAMPIONS ||
+        (ordinal && (!profile->party_state_valid ||
+                     ordinal > profile->party_state.ChampionCount))) return -1;
+    profile->acting_champion_ordinal = ordinal;
+    return 0;
+}
+
+int csb_v1_runtime_take_f0388_clear_acting(CSB_V1_RuntimeProfile *profile)
+{
+    int pending;
+    if (!profile) return 0;
+    pending = profile->f0388_clear_acting_pending;
+    profile->f0388_clear_acting_pending = 0;
+    return pending;
+}
+
 int csb_v1_runtime_set_party_state(CSB_V1_RuntimeProfile *profile,
                                    const CSB_V1_PartyState *party)
 {
@@ -25449,7 +25830,25 @@ int csb_v1_runtime_append_mirror_candidate_source_compat(
         champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_MALE;
     }
     champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_ICON;
-    champion->Cell = (uint8_t)((slot + party.PartyDirection) & 3);
+    /* REVIVE.C F0280:174-181 starts at view front-left and
+     * advances until F0285 finds no living champion in that absolute
+     * cell. Party order can change independently of formation cells. */
+    {
+        int view_cell;
+        for (view_cell = 0; view_cell < CSB_V1_MAX_CHAMPIONS; ++view_cell) {
+            const int cell = (party.PartyDirection + view_cell) & 3;
+            int index;
+            for (index = 0; index < slot; ++index) {
+                if (party.Champions[index].Cell == cell &&
+                    party.Champions[index].CurrentHealth != 0) break;
+            }
+            if (index == slot) {
+                champion->Cell = (uint8_t)cell;
+                break;
+            }
+        }
+        if (view_cell == CSB_V1_MAX_CHAMPIONS) return -1;
+    }
     champion->Direction = (uint8_t)(party.PartyDirection & 3);
     champion->DirectionMaximumDamageReceived =
         (uint16_t)(party.PartyDirection & 3);

@@ -44,6 +44,9 @@ typedef struct CSB_V1_F31InventorySlotRectangle {
     int height;
 } CSB_V1_F31InventorySlotRectangle;
 
+int csb_v1_fmtowns_f0281_rename_origin(
+    const uint8_t *layout, size_t size, int title, int *out_x, int *out_y);
+
 typedef struct CSB_V1_F31JPrintableSubstringReceipt {
     int valid;
     size_t source_begin;
@@ -64,6 +67,16 @@ int csb_v1_media720_f0635_amiga_entrance_origin(
  * The returned coordinates are viewport-local glyph top-left. */
 int csb_v1_media720_f0290_value_origin(
     const uint8_t *layout, size_t size, int big_endian, int value_index,
+    int *out_x, int *out_y);
+
+/* PANEL.C F0354 resolves the selected C175..C178 screen portrait zone. */
+int csb_v1_media720_f0354_portrait_origin(
+    const uint8_t *layout, size_t size, int big_endian, int champion_index,
+    int *out_x, int *out_y);
+
+/* F0292/F0650 resolves the F31 C163 status name at its left-centered anchor. */
+int csb_v1_media720_f0292_status_name_origin(
+    const uint8_t *layout, size_t size, int big_endian, int champion_index,
     int *out_x, int *out_y);
 
 /* F0292/F0648 resolves the C553 name/title against the native layout. */

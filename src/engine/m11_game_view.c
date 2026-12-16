@@ -397,6 +397,13 @@ static int m11_csb_original_save_runtime_receipt_current(
 static int m11_csb_activate_fmtowns_ending(M11_GameViewState *state);
 static int m11_csb_activate_amiga_ending(M11_GameViewState *state);
 static int m11_csb_is_fmtowns_profile(const CSB_V1_BootProfile *profile);
+static int m11_csb_bind_verified_dungeon_world_snapshot(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    int direct_save_requested);
+static int m11_draw_dm1_pc34_interface_text(
+    const M11_FontState *font, unsigned char *framebuffer,
+    int framebufferWidth, int framebufferHeight, int x, int y,
+    const char *text, unsigned char foreground, unsigned char background);
 static unsigned int m11_audio_source_fnv1a(const uint8_t *bytes, size_t count);
 static const char *m11_nexus_startup_render_blocker_message(
     const M11_GameViewState *state);
@@ -1331,6 +1338,9 @@ static int m11_draw_v1_spell_area_overlay(const M11_GameViewState* state,
 static int m11_build_dm1_spell_area_overlay_plan(
     const M11_GameViewState* state,
     DM1_V1_ChampionPanelSpellAreaOverlayPlanPc34* outPlan);
+static int m11_draw_saved_champion_portrait_pc34(
+    const struct ChampionState_Compat *champion, unsigned char *framebuffer,
+    int framebufferWidth, int framebufferHeight, int dstX, int dstY);
 static void m11_draw_v1_champion_icons(const M11_GameViewState* state,
                                        unsigned char* framebuffer,
                                        int framebufferWidth,
@@ -10081,6 +10091,89 @@ static int m11_draw_csb_v1_inventory_surface(
     }
     session = (const CSB_V1_StartupRuntimeAssetSession_PC34 *)
         state->csbStartupRuntimeAssetSession;
+    if (m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile) &&
+        state->candidateMirrorPanelActive) {
+        const CSB_V1_BootProfile *profile =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        const M11_AssetSlot *panel, *candidate;
+        int x, y, name_x = 0, name_y = 0, title_x = 0, title_y = 0;
+        unsigned int graphic = state->candidateMirrorRenameActive ? 27u : 40u;
+        /* PANEL.C F0347 clears C562/C564/C566 on C017 before F0346
+         * overlays C040 on C101 with color 6 transparent. The candidate
+         * portrait itself is drawn from the live champion by F0354. */
+        if (!profile || !profile->runtime.party_state_valid ||
+            state->candidateMirrorPartyIndex < 0 ||
+            state->candidateMirrorPartyIndex >= CHAMPION_MAX_PARTY ||
+            profile->runtime.candidate_champion_ordinal !=
+                state->candidateMirrorPartyIndex + 1 ||
+            state->dm1InventoryChampionOrdinal !=
+                state->candidateMirrorPartyIndex + 1 ||
+            !m11_csb_install_runtime_source_graphic(state, 17u) ||
+            !m11_csb_install_runtime_source_graphic(state, graphic)) return 0;
+        if (state->candidateMirrorRenameActive &&
+            (!state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont) ||
+             !csb_v1_fmtowns_f0281_rename_origin(profile->fmtowns_layout696_bytes,
+                 profile->fmtowns_layout696_size, 0, &name_x, &name_y) ||
+             !csb_v1_fmtowns_f0281_rename_origin(profile->fmtowns_layout696_bytes,
+                 profile->fmtowns_layout696_size, 1, &title_x, &title_y))) return 0;
+        panel = M11_AssetLoader_Load(&state->assetLoader, 17u);
+        candidate = M11_AssetLoader_Load(&state->assetLoader, graphic);
+        if (!panel || !panel->pixels || panel->width != 224 || panel->height != 136 ||
+            !candidate || !candidate->pixels || candidate->width != 144 ||
+            candidate->height != 73) return 0;
+        csb_v1_boot_viewport_origin_pc34(profile, &x, &y);
+        M11_AssetLoader_BlitRegion(panel, 0, 0, 224, 136, framebuffer,
+                                  framebufferWidth, framebufferHeight, x, y, -1);
+        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      x + 179, y + 2, 11, 11, 12u);
+        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      x + 190, y + 2, 19, 11, 12u);
+        m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
+                      x + 209, y + 2, 11, 11, 12u);
+        M11_AssetLoader_BlitRegion(candidate, 0, 0, 144, 73, framebuffer,
+                                  framebufferWidth, framebufferHeight,
+                                  x + 80, y + 52, graphic == 27u ? 4 : 6);
+        m11_draw_csb_v1_runtime_hud(state, framebuffer, framebufferWidth,
+                                    framebufferHeight);
+        if (state->candidateMirrorRenameActive) {
+            const DM1_V1_ResurrectionRenameUiGatePc34Compat *rename =
+                &state->candidateMirrorRename;
+            /* REVIVE.C F0281 / COORD.C F0636 / TEXT.C F0052:
+             * C027 uses color 4 transparency, and C574/C575 own the
+             * text baselines. Repaint the guides before the live fields. */
+            (void)m11_draw_dm1_pc34_interface_text(&state->originalFont,
+                framebuffer, framebufferWidth, framebufferHeight,
+                x + name_x, y + name_y, "_______", 13u, 12u);
+            (void)m11_draw_dm1_pc34_interface_text(&state->originalFont,
+                framebuffer, framebufferWidth, framebufferHeight,
+                x + title_x, y + title_y, "___________________", 13u, 12u);
+            if (rename->name[0])
+                (void)m11_draw_dm1_pc34_interface_text(&state->originalFont,
+                    framebuffer, framebufferWidth, framebufferHeight,
+                    x + name_x, y + name_y, rename->name, 13u, 12u);
+            if (rename->title[0])
+                (void)m11_draw_dm1_pc34_interface_text(&state->originalFont,
+                    framebuffer, framebufferWidth, framebufferHeight,
+                    x + title_x, y + title_y, rename->title, 13u, 12u);
+            if (!(rename->fieldMode ==
+                      DM1_V1_RESURRECTION_RENAME_UI_FIELD_TITLE_PC34_COMPAT &&
+                  rename->characterIndex >=
+                      DM1_V1_RESURRECTION_RENAME_UI_TITLE_MAX_PC34_COMPAT)) {
+                int cursor_x = rename->fieldMode ==
+                    DM1_V1_RESURRECTION_RENAME_UI_FIELD_TITLE_PC34_COMPAT
+                    ? title_x : name_x;
+                int cursor_y = rename->fieldMode ==
+                    DM1_V1_RESURRECTION_RENAME_UI_FIELD_TITLE_PC34_COMPAT
+                    ? title_y : name_y;
+                (void)m11_draw_dm1_pc34_interface_text(&state->originalFont,
+                    framebuffer, framebufferWidth, framebufferHeight,
+                    x + cursor_x + rename->characterIndex * 6, y + cursor_y,
+                    "_", 9u, 12u);
+            }
+        }
+        return 1;
+    }
     if (session && session->direct_resume_loaded &&
         m11_csb_is_fmtowns_profile(
             (const CSB_V1_BootProfile *)state->csbBootProfile)) {
@@ -17946,6 +18039,15 @@ static int m11_csb_enter_fmtowns_game(M11_GameViewState *state,
         csb_v1_fmtowns_game_startup_state_free(&startup_state);
         return 0;
     }
+    /* F0435 replaced the bootstrap dungeon with MINI.DAT's authenticated
+     * dungeon. Rebuild the query projection from that same live body before
+     * any C127 sensor lookup. The bootstrap may belong to C06 on F31J. */
+    if (state->world.dungeon || state->world.things) {
+        F0883_WORLD_Free_Compat(&state->world);
+        memset(&state->world, 0, sizeof(state->world));
+        state->mirrorCatalogAvailable = 0;
+    }
+    (void)m11_csb_bind_verified_dungeon_world_snapshot(state, profile, 0);
     /* The F31 MINI.DAT transaction has replaced the runtime dungeon and its
      * party tuple.  Publish that same runtime receipt before rendering C004:
      * otherwise M11 keeps the bootstrap DUNGEON.DAT pose (map 0, 9,0) while
@@ -18351,7 +18453,8 @@ static int m11_csb_bind_verified_dungeon_world_snapshot(
     if (direct_save_requested || state->world.dungeon || state->world.things ||
         !profile->dungeon_verified || !profile->dungeon_path[0] ||
         !profile->runtime.dungeon_handle ||
-        !profile->runtime.dungeon_handle->new_game_sft_reserved ||
+        (!profile->runtime.dungeon_handle->new_game_sft_reserved &&
+         !m11_csb_is_fmtowns_profile(profile)) ||
         profile->runtime.dungeon_handle != csb_v1_dungeon_get_current()) {
         if (state->debugMovementTraceEnabled) {
             fprintf(stderr,
@@ -18390,7 +18493,10 @@ static int m11_csb_bind_verified_dungeon_world_snapshot(
      * the media body. That changes this live buffer but leaves its original
      * checksum trailer untouched. Keep an exact copy through RawMapData,
      * excluding the now-stale trailer. */
-    snapshot_byte_count = source->raw_size - 2;
+    /* F31 F0435's authenticated MINI dungeon ends at RawMapData,
+     * without the bootstrap file's optional checksum word. */
+    snapshot_byte_count = source->raw_size -
+        (m11_csb_is_fmtowns_profile(profile) ? 0 : 2);
     if (snapshot_byte_count <= 0) return 0;
     memset(&world, 0, sizeof(world));
     snapshot_bytes = (uint8_t *)malloc((size_t)snapshot_byte_count);
@@ -38021,6 +38127,14 @@ static void m11_dm2_clear_unbound_feedback(M11_GameViewState *state)
 }
 
 int M11_GameView_QuickSave(M11_GameViewState* state) {
+    /* COMMAND.C C140 calls F0433 only with a nonempty party and G0299
+     * clear. A pending candidate belongs to F0282, and G0299 is not part
+     * of the saved GLOBAL_DATA. Host shortcuts must obey the same gate. */
+    if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbBootProfile &&
+        (state->candidateMirrorPanelActive || state->candidateMirrorRenameActive ||
+         ((const CSB_V1_BootProfile *)state->csbBootProfile)
+             ->runtime.candidate_champion_ordinal != 0)) return 0;
     /* PANEL.C F0349:1928-1944 owns the command until the final delay.
      * Direct host shortcuts must not persist an unfinished consumption. */
     if (state && (state->v1FoodCommandPending ||
@@ -39614,7 +39728,8 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
      * Keep other games' overlay policy until their loops are verified. */
     if (state->gameWon || state->dialogOverlayActive ||
         state->mapOverlayActive ||
-        (state->inventoryPanelActive && !m11_is_dm1_source_kind(state->sourceKind))) {
+        (state->inventoryPanelActive && !m11_is_dm1_source_kind(state->sourceKind) &&
+         state->sourceKind != M11_GAME_SOURCE_CSB_BOOT)) {
         return mouthRedraw ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
     }
     if (state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02) {
@@ -39787,6 +39902,29 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             (const CSB_V1_BootProfile *)state->csbBootProfile;
         uint32_t csb_time_before = csb_tick_profile->runtime.game_time;
         uint32_t csb_time_after;
+        /* G0299 is the party ordinal of the open mirror candidate. F0331
+         * excludes it even though F0280 has already appended it to M516. */
+        int csb_candidate_ordinal = 0;
+        if (state->candidateMirrorPanelActive &&
+            state->candidateMirrorPartyIndex >= 0 &&
+            state->candidateMirrorPartyIndex <
+                csb_tick_profile->runtime.party_state.ChampionCount) {
+            csb_candidate_ordinal = state->candidateMirrorPartyIndex + 1;
+        }
+        if (csb_v1_runtime_set_candidate_champion_ordinal(
+                &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
+                csb_candidate_ordinal) != 0) {
+            return M11_GAME_INPUT_IGNORED;
+        }
+        /* G0506 belongs to the action UI, but F0390 consumes it inside
+         * the source tick before F0331 updates champion directions. */
+        if (csb_v1_runtime_set_acting_champion_ordinal(
+                &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
+                (int)state->actingChampionOrdinal) != 0) {
+            M11_GameView_ClearActingChampion(state);
+            (void)csb_v1_runtime_set_acting_champion_ordinal(
+                &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime, 0);
+        }
         /* PANEL.C F0337 selects G0304 before GAMELOOP.C reaches GROUP.C
          * F0200. Publish that same source palette row to the opaque CSB
          * runtime before it dispatches one V1 tick. */
@@ -39805,12 +39943,9 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
             return M11_GAME_INPUT_REDRAW;
         }
-        /* MENU.C F0390 consumes the source damage-direction maxima before
-         * the next input pass. F0388 also clears the acting UI while the
-         * party is resting or the candidate panel owns the action area. */
-        if (csb_v1_runtime_f0390_refresh_champion_directions_pc34_compat(
-                &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
-                state->candidateMirrorPanelActive, state->actingChampionOrdinal)) {
+        /* F0388's UI clear was requested by the source F0390 phase. */
+        if (csb_v1_runtime_take_f0388_clear_acting(
+                &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime)) {
             M11_GameView_ClearActingChampion(state);
         }
         /* ReDMCSB GAMELOOP.C:150-155 advances its tick counters on an idle
@@ -41101,11 +41236,12 @@ static void m11_repair_dead_party_leader(M11_GameViewState* state) {
     state->world.party.activeChampionIndex = -1;
 }
 
-/* ReDMCSB REVIVE.C F0280 is compiled for the source record families below
- * (COMPILE.H MEDIA720).  They all decode the same C127 mirror text into
- * M516_CHAMPIONS; no PC34-only serialization occurs at this runtime boundary.
- * Keep FM Towns outside this gate until its distinct text path has equivalent
- * runtime evidence. */
+/* ReDMCSB REVIVE.C F0280 decodes the party-square TEXTSTRING and
+ * copies the C026 portrait for these native families. F31J explicitly
+ * passes NOT_JAPANESE_TEXT for the encoded champion record, so the
+ * ordinary F0168 text decode applies. M11 and GAMEBLOCK use the shared
+ * high-nibble-first portrait representation; native save boundaries
+ * perform their platform-specific conversion. */
 static int m11_csb_native_mirror_runtime_supported(
     const CSB_V1_BootProfile* profile)
 {
@@ -41117,6 +41253,8 @@ static int m11_csb_native_mirror_runtime_supported(
         case CSB_V1_VARIANT_AMIGA31_MULTI:
         case CSB_V1_VARIANT_AMIGA35_EN:
         case CSB_V1_VARIANT_AMIGA35_MULTI:
+        case CSB_V1_VARIANT_FMTOWNS_EN:
+        case CSB_V1_VARIANT_FMTOWNS_JA:
             return 1;
         default:
             return 0;
@@ -41149,6 +41287,10 @@ static int m11_csb_append_native_mirror_candidate_to_runtime(
             &state->world.party.champions[champion_index]) != 0) {
         return 0;
     }
+    /* F0280 sets G0299 when the candidate is appended, before F0355
+     * opens that champion's inventory. F0331 must exclude this ordinal. */
+    if (csb_v1_runtime_set_candidate_champion_ordinal(
+            &profile->runtime, champion_index + 1) != 0) return 0;
     m11_sync_csb_state_from_boot_profile(state, profile);
     return state->world.party.championCount == champion_index + 1 &&
            state->world.party.champions[champion_index].present;
@@ -41703,7 +41845,8 @@ static int m11_recruit_dm1_front_mirror_text_string(
         return 0;
     }
     slot = state->world.party.championCount;
-    if (m11_dm1_mirror_edition_policy(state) != M11_DM1_MIRROR_UNBOUND) {
+    if (!m11_source_is_csb(state) &&
+        m11_dm1_mirror_edition_policy(state) != M11_DM1_MIRROR_UNBOUND) {
         if (!m11_dm1_source_stage_mirror_candidate(state, &candidate,
                                                   &sourceLifecycle,
                                                   &sourceStagedRng)) {
@@ -42756,7 +42899,7 @@ static int m11_select_mirror_candidate_by_ordinal(M11_GameViewState* state,
     if (!m11_front_mirror_first_sensor_index_pc34(state, &firstSensorIndex)) {
         return 0;
     }
-    if (m11_is_dm1_source_kind(state->sourceKind)) {
+    if (m11_is_dm1_source_kind(state->sourceKind) || m11_source_is_csb(state)) {
         /* F0280 does not consult a catalogue ordered by arbitrary TEXTSTRING
          * storage. It finds the first text thing on the party source square. */
         F0600_CHAMPION_InitEmpty_Compat(&sourceRecord);
@@ -42781,7 +42924,10 @@ static int m11_select_mirror_candidate_by_ordinal(M11_GameViewState* state,
                                 "NO ROOM FOR ANOTHER CHAMPION");
         return 0;
     }
-    if (m11_front_mirror_record_already_in_party(state, mirrorOrdinal)) {
+    if (sourceRecordFromFrontText
+            ? F0626_PARTY_ContainsChampionName_Compat(&state->world.party,
+                                                     sourceRecord.name)
+            : m11_front_mirror_record_already_in_party(state, mirrorOrdinal)) {
         m11_set_status(state, "MIRROR", "DISABLED");
         m11_set_inspect_readout(state, "CHAMPION MIRROR",
                                 "THIS MIRROR HAS ALREADY JOINED THE PARTY");
@@ -42803,7 +42949,9 @@ static int m11_select_mirror_candidate_by_ordinal(M11_GameViewState* state,
             (const CSB_V1_BootProfile *)state->csbBootProfile;
         if (csb_profile &&
             (csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-             csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
+             csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+             csb_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+             csb_profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
             (!m11_csb_install_runtime_source_graphic(state, 17u) ||
              !m11_csb_install_runtime_source_graphic(state, 26u) ||
              !m11_csb_install_runtime_source_graphic(state, 40u))) {
@@ -42952,6 +43100,11 @@ static int m11_select_mirror_candidate_by_ordinal(M11_GameViewState* state,
     state->candidateMirrorOrdinal = mirrorOrdinal;
     state->candidateMirrorPartyIndex = previousPartyCount;
     state->candidateMirrorPanelActive = 1;
+    if (m11_source_is_csb(state)) {
+        /* PANEL.C G0423 owns the candidate inventory independently of
+         * G0411 (the leader). Preserve it across GAMEBLOCK mirror refresh. */
+        state->dm1InventoryChampionOrdinal = previousPartyCount + 1;
+    }
     if (m11_dm1_english_input_identity(state) && M11_GameView_UsesDm1SourceCommandQueue(state)) {
         /* REVIVE.C F0280:353 -> F0355: candidate inventory owner. */
         state->dm1InventoryChampionOrdinal = previousPartyCount + 1;
@@ -43822,6 +43975,11 @@ int M11_GameView_ConfirmMirrorCandidate(M11_GameViewState* state,
     memset(&state->candidateMirrorRename, 0, sizeof(state->candidateMirrorRename));
     state->candidateMirrorPanelActive = 0;
     state->inventoryPanelActive = 0;
+    if (m11_source_is_csb(state)) {
+        state->dm1InventoryChampionOrdinal = 0;
+        (void)csb_v1_runtime_set_candidate_champion_ordinal(
+            &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime, 0);
+    }
     if (m11_dm1_english_input_identity(state)) {
         state->dm1InventoryChampionOrdinal = 0;
         state->dm1NormalPanel = state->dm1VisiblePanel = M11_DM1_PANEL_NONE;
@@ -44140,6 +44298,11 @@ int M11_GameView_CancelMirrorCandidate(M11_GameViewState* state) {
     memset(&state->candidateMirrorRename, 0, sizeof(state->candidateMirrorRename));
     state->candidateMirrorPanelActive = 0;
     state->inventoryPanelActive = 0;
+    if (m11_source_is_csb(state)) {
+        state->dm1InventoryChampionOrdinal = 0;
+        (void)csb_v1_runtime_set_candidate_champion_ordinal(
+            &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime, 0);
+    }
     if (m11_dm1_english_input_identity(state)) {
         state->dm1InventoryChampionOrdinal = 0;
         state->dm1NormalPanel = state->dm1VisiblePanel = M11_DM1_PANEL_NONE;
@@ -54483,21 +54646,10 @@ static M11_GameInputResult m11_process_csb_v1_c080_click(M11_GameViewState* stat
     if (queued <= 0) {
         return M11_GAME_INPUT_IGNORED;
     }
-    /* ReDMCSB MOVESENS.C F0275 routes C127 straight to REVIVE.C F0280,
-     * independently of the ordinary sensor queue. Consume the runtime's
-     * newly populated C040 candidate panel after that source-owned click. */
-    if (m11_csb_refresh_party_mirror_from_runtime(state) &&
-        state->csbState.c040_panel_session_active) {
-        state->candidateMirrorPanelActive = 1;
-        state->candidateMirrorOrdinal = state->world.party.championCount;
-        state->candidateMirrorPartyIndex = state->world.party.championCount;
-        state->inventoryPanelActive = 0;
-        state->inventorySelectedSlot = -1;
-        state->dm1InventoryChampionOrdinal = 0;
-        m11_set_status(state, "MIRROR", "RESURRECT OR REINCARNATE");
-        m11_refresh_hash(state);
-        return M11_GAME_INPUT_REDRAW;
-    }
+    /* C127 is handled above by the visible C026 hit and the F0280
+     * selection transaction.  A C040 presentation receipt can outlive that
+     * frame and is not evidence that this sensor click selected a candidate.
+     * Other wall sensors must never create a candidate from that receipt. */
     if (leaderHand == THING_NONE || leaderHand == THING_ENDOFLIST) {
         DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(state);
     } else {
@@ -67217,6 +67369,36 @@ static void m11_write_csb_runtime_champion_vitals(
         champ->mana.current);
 }
 
+/* Copy only the progression fields changed by native F0304/F0850 and
+ * F0325. Inventory, formation and UI ownership stay with their own paths. */
+static int m11_sync_csb_champion_progress(M11_GameViewState *state,
+                                         int championIndex)
+{
+    CSB_V1_RuntimeM11MirrorReceipt_PC34 receipt;
+    struct ChampionState_Compat *dst;
+    const struct ChampionState_Compat *src;
+    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY ||
+        championIndex >= state->world.party.championCount) return 0;
+    memset(&receipt, 0, sizeof(receipt));
+    if (!csb_v1_boot_runtime_m11_mirror_receipt_pc34(
+            (const CSB_V1_BootProfile *)state->csbBootProfile, &receipt) ||
+        !receipt.valid || !receipt.party.valid ||
+        championIndex >= receipt.party.party.championCount) return 0;
+    dst = &state->world.party.champions[championIndex];
+    src = &receipt.party.party.champions[championIndex];
+    dst->hp = src->hp;
+    dst->stamina = src->stamina;
+    dst->mana = src->mana;
+    memcpy(dst->attributes, src->attributes, sizeof(dst->attributes));
+    memcpy(dst->attributeMaximums, src->attributeMaximums,
+           sizeof(dst->attributeMaximums));
+    memcpy(dst->skillLevels, src->skillLevels, sizeof(dst->skillLevels));
+    memcpy(dst->skillExperience, src->skillExperience,
+           sizeof(dst->skillExperience));
+    return 1;
+}
+
 static unsigned int m11_v1_inventory_source_slot_box_mask(int sourceSlotBoxIndex) {
     switch (sourceSlotBoxIndex) {
         case 0:
@@ -68397,6 +68579,18 @@ static void m11_award_action_xp_f0407(M11_GameViewState* state,
         return;
     }
     if (plan.skillIndex < 0 || plan.skillIndex >= LIFECYCLE_SKILL_COUNT) return;
+
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        /* F0407's common award follows action-specific F0304 calls such as
+         * F0328. Apply it once to the native champion and mirror the result. */
+        if (profile && csb_v1_runtime_add_skill_experience_pc34(
+                &profile->runtime, championIndex, plan.skillIndex,
+                plan.experienceGain) > 0) {
+            (void)m11_sync_csb_champion_progress(state, championIndex);
+        }
+        return;
+    }
 
     /* ReDMCSB CHAMPION.C F0304 reads CurrentMap->Difficulty, not the
      * current map ordinal.  A headless M11 action has no loaded map record,
@@ -72680,6 +72874,11 @@ static int m11_perform_csb_throw_action(M11_GameViewState* state,
         return 0;
     }
 
+    /* F0328/F0325 spends the object's weight in the native champion.
+     * The common F0407 completion tail writes M11 vitals back afterward;
+     * retain the source cost when it reads the presentation mirror. */
+    (void)m11_sync_csb_champion_progress(state, championIndex);
+
     champ->inventory[CHAMPION_SLOT_ACTION_HAND] = THING_NONE;
     state->world.projectileDisabledMovementTicks = 4;
     state->world.lastProjectileDisabledMovementDirection =
@@ -73926,6 +74125,8 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
     }
 action_tail_award_and_clear:
     if (m11_native_command_failed(state, "ACTION")) return 0;
+    /* F0407's common F0325 cost precedes the final F0304 award. */
+    m11_write_csb_runtime_champion_vitals(state, championIndex);
     m11_award_action_xp_f0407(
         state, championIndex, chosen, actionExperienceGain);
 
@@ -84568,6 +84769,24 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
              * text color (the selected game's F0292 palette), not a
              * double rectangular border around the status box. */
 
+            /* F0292/F0354 replaces the selected status contents with
+             * the saved 32x29 portrait at native C175+n on F31. */
+            if (m11_csb_is_fmtowns_profile(
+                    (const CSB_V1_BootProfile *)state->csbBootProfile) &&
+                state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                state->inventoryPanelActive && !isDead &&
+                slot == m11_inventory_champion_index(state)) {
+                const CSB_V1_BootProfile *profile =
+                    (const CSB_V1_BootProfile *)state->csbBootProfile;
+                int portrait_x, portrait_y;
+                if (csb_v1_media720_f0354_portrait_origin(
+                        profile->fmtowns_layout696_bytes,
+                        profile->fmtowns_layout696_size, 0, slot,
+                        &portrait_x, &portrait_y))
+                    (void)m11_draw_saved_champion_portrait_pc34(
+                        champ, framebuffer, framebufferWidth, framebufferHeight,
+                        portrait_x, portrait_y);
+            } else {
             /* V1 champion name/title status text. Source F0292 does not
              * draw the 19x14 champion icon inside the compact status box.
              * It clears C159+n (43x7) to C01 then writes Name[8] at the
@@ -84598,11 +84817,30 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                 }
                 {
                     DM1_V1_ChampionStatusRectPc34 nameTextRect;
-                    if (!dm1_v1_champion_status_name_text_rect_pc34(
+                    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                        m11_csb_is_fmtowns_profile(
+                            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+                        const CSB_V1_BootProfile *profile =
+                            (const CSB_V1_BootProfile *)state->csbBootProfile;
+                        int name_x, name_y;
+                        if (state->originalFontAvailable &&
+                            csb_v1_media720_f0292_status_name_origin(
+                                profile->fmtowns_layout696_bytes,
+                                profile->fmtowns_layout696_size, 0, slot,
+                                &name_x, &name_y)) {
+                            /* C163 is left-aligned even though F0650's
+                             * name says centered. F0635 owns the alignment. */
+                            for (int i = 0; i < CHAMPION_NAME_LENGTH && name[i]; ++i)
+                                (void)m11_draw_dm1_m653_cell_at_baseline(
+                                    &state->originalFont, framebuffer,
+                                    framebufferWidth, framebufferHeight,
+                                    name_x + i * 6, name_y + 4,
+                                    (unsigned char)name[i], nameColor, 1);
+                        }
+                    } else if (!dm1_v1_champion_status_name_text_rect_pc34(
                             slot, &nameTextRect)) {
                         continue;
-                    }
-                    m11_draw_dm1_status_name_text(
+                    } else m11_draw_dm1_status_name_text(
                         framebuffer, framebufferWidth, framebufferHeight,
                         nameTextRect.x,
                         nameTextRect.y + DM1_V1_CPNBC_NAME_BOX_PRINT_Y_PC34,
@@ -84619,6 +84857,7 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                     m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
                                   x + nameOffX, y + 3, name, &g_text_small);
                 }
+            }
             }
             if (isDead && useV2PartyHud) {
                 M11_TextStyle ds = g_text_small;
@@ -84732,7 +84971,11 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
              * ready/action hand slot boxes at zones C211..C218 for
              * present living champions; these are separate from the
              * right-column action icon cells. */
-            if (!useV2PartyHud && !isDead) {
+            if (!useV2PartyHud && !isDead &&
+                !(state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                  m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
+                  state->inventoryPanelActive &&
+                  slot == m11_inventory_champion_index(state))) {
                 int readyX, readyY, actionX, actionY;
                 DM1_V1_ChampionStatusRectPc34 readyRect;
                 DM1_V1_ChampionStatusRectPc34 actionRect;

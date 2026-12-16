@@ -308,41 +308,10 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
 
 int M11_GameView_DropsIdleCatchupForStartup(const M11_GameViewState* gameView)
 {
-    if (!gameView) return 0;
-    if (gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
-        (gameView->csbState.startup_title_active ||
-         (gameView->csbAmigaEndaActive &&
-          !gameView->csbAmigaEndaFinished))) {
-        const CSB_V1_BootProfile* profile =
-            (const CSB_V1_BootProfile*)gameView->csbBootProfile;
-        if (profile &&
-            ((gameView->csbState.startup_title_active &&
-              (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-               profile->variant_id == CSB_V1_VARIANT_ST21_EN)) ||
-             ((gameView->csbAmigaEndaActive &&
-               !gameView->csbAmigaEndaFinished) &&
-              (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
-               profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
-               profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
-               profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI)))) {
-            /* ReDMCSB ANIM.C draws each source frame before it waits for the
-             * next VBlank. If host rendering falls behind, advance one
-             * source frame per present rather than consuming several
-             * VBlanks and showing only the final image in the batch. */
-            return 1;
-        }
-    }
-    if (gameView->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
-        gameView->dm2State.startup_menu_active) {
-        /* DM2 movie and animation steps advance in Draw against absolute
-         * source deadlines. Keep elapsed scheduler debt so a slow or low-Hz
-         * host can decode overdue source steps in order before the next
-         * present, instead of stretching the intro to the display cadence. */
-        return 0;
-    }
-    /* CSB startup advances one source VBlank per elapsed source interval.
-     * Keep accumulator debt across a blocking present so 30/60/120 Hz host
-     * displays cannot slow the original title and entrance timeline. */
+    /* Preserve elapsed source time across host presents. Discarding the
+     * remainder after each Atari or Amiga PAL frame slows 50-Hz media on
+     * 60-Hz displays. Slow hosts still decode each overdue source step. */
+    (void)gameView;
     return 0;
 }
 
@@ -845,6 +814,9 @@ typedef struct {
     uint32_t csbAtariPresentedFrameCount;
     uint32_t csbAtariSkippedVblCount;
     int csbAtariPresentationTracked;
+    uint32_t csbTownsFrameIndex;
+    int csbTownsTitleBound;
+    int csbTownsSwitchBound;
 } M11_DebugStartupTrace;
 
 static int m11_game_option_slot(const char *gameId);
@@ -910,6 +882,12 @@ static void m11_debug_trace_startup_frame(M11_DebugStartupTrace* trace,
         current.partyY != trace->previous.partyY ||
         current.partyDir != trace->previous.partyDir ||
         current.championCount != trace->previous.championCount ||
+        (gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+         (gameView->csbFmtownsTitleBound != trace->csbTownsTitleBound ||
+          gameView->csbFmtownsSwitchBound != trace->csbTownsSwitchBound ||
+          (gameView->csbFmtownsTitleBound &&
+           gameView->csbFmtownsTitleFrameReceipt.frame_index !=
+               trace->csbTownsFrameIndex))) ||
         (gameView->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
          (gameView->dm2FmtownsTitleBound !=
               trace->dm2TitleBound ||
@@ -990,10 +968,27 @@ static void m11_debug_trace_startup_frame(M11_DebugStartupTrace* trace,
             current.partyY,
             current.partyDir,
             current.championCount);
+    if (gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        gameView->csbFmtownsTitleBound) {
+        const CSB_V1_FmtownsAnmFrameReceipt *frame =
+            &gameView->csbFmtownsTitleFrameReceipt;
+        fprintf(stderr,
+                "firestaff: csb-fmtowns-animation frame=%u valid=%d source-offset=%u source-delay-timer-a=%u remaining-timer-a=%u palette-applied=%d pixels=%08x cdda-track=%u\n",
+                frame->frame_index, frame->valid, frame->source_chunk_offset,
+                (unsigned)frame->timer_a_ticks,
+                (unsigned)gameView->csbFmtownsFrameTimerARemaining,
+                frame->palette_applied, frame->pixel_fnv1a,
+                (unsigned)frame->cdda_track);
+    }
     trace->previousPerfCounter = perfNow;
     trace->previousCpuSeconds = cpuNow;
     trace->previousCpuAvailable = cpuAvailable;
     trace->previous = current;
+    if (gameView->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+        trace->csbTownsTitleBound = gameView->csbFmtownsTitleBound;
+        trace->csbTownsSwitchBound = gameView->csbFmtownsSwitchBound;
+        trace->csbTownsFrameIndex = gameView->csbFmtownsTitleFrameReceipt.frame_index;
+    }
     if (gameView->sourceKind == M11_GAME_SOURCE_DM2_BOOT) {
         trace->dm2TitleBound = gameView->dm2FmtownsTitleBound;
         trace->dm2TitleFinished = gameView->dm2FmtownsTitleFinished;
@@ -6992,6 +6987,12 @@ static int m11_play_ftl_swoosh_for_game_if_available(
                         }
                     }
                     amigaComplete = 1;
+                    /* F0904 writes ColorTable entries in sequence. Only a
+                     * -1 record calls LoadRGB4 and waits for PAL WaitTOF.
+                     * Anchor those waits to one source clock so host Present
+                     * time is included in the interval. */
+                    Uint64 nextVblankMs =
+                        (m11_intro_active_ticks() / 20u) * 20u;
                     for (unsigned int eventIndex = 0u;
                          eventIndex < CSB_V1_AMIGA_SWSH_PALETTE_EVENT_COUNT;
                          ++eventIndex) {
@@ -7010,26 +7011,19 @@ static int m11_play_ftl_swoosh_for_game_if_available(
                                 (unsigned char)(((color >> 4) & 0x0fu) * 17u);
                             palette[event->command][2] =
                                 (unsigned char)((color & 0x0fu) * 17u);
-                            m11_swsh_indexed_to_rgba(indexed, rgba, palette);
-                            if (M11_Render_PresentRGBA(rgba,
-                                    CSB_V1_AMIGA_SWSH_WIDTH,
-                                    CSB_V1_AMIGA_SWSH_HEIGHT) !=
-                                    M11_RENDER_OK) {
-                                amigaComplete = 0;
-                                break;
-                            }
-                            ++sourceFrames;
                         } else {
                             m11_swsh_indexed_to_rgba(indexed, rgba, palette);
+                            nextVblankMs += (Uint64)event->parameter * 20u;
                             if (M11_Render_PresentRGBA(rgba,
                                     CSB_V1_AMIGA_SWSH_WIDTH,
                                     CSB_V1_AMIGA_SWSH_HEIGHT) !=
                                     M11_RENDER_OK ||
-                                m11_delay_ms_with_intro_event_pump(
-                                    event->parameter * 20u)) {
+                                m11_wait_for_intro_active_tick(
+                                    nextVblankMs, NULL)) {
                                 amigaComplete = 0;
                                 break;
                             }
+                            ++sourceFrames;
                             sourceVblanks += event->parameter;
                         }
                     }

@@ -519,6 +519,7 @@ static int build_source_layout_dungeon(uint8_t *buf, int buf_size,
 
     if (!buf || buf_size < raw_map + squares) return -1;
     memset(buf, 0, (size_t)buf_size);
+    buf[2] = 9;                          /* DUNGEON_HEADER.RawMapDataByteCount */
     buf[4] = 1;                         /* DUNGEON_HEADER.MapCount */
     buf[8] = 0x00;                      /* InitialPartyLocation: (0,0,N) */
     /* MAP[0]: offset 0; bit A = map 0, width 3, height 3. */
@@ -5451,6 +5452,44 @@ static void test_runtime_mirror_accepts_empty_source_title(void)
     csb_v1_runtime_cleanup(&runtime);
 }
 
+/* F0280 starts at the party direction and F0285 searches living
+ * champions by Cell, independently of their M516 party index. */
+static void test_runtime_mirror_formation_cells(void)
+{
+    static const char text[] =
+        "NECRO\n\n\nM\nABHIAGHCAAIA\nDBCGDEDOCAEADM\nEFFGFGGHGEFEIFIE";
+    struct ChampionState_Compat mirror;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_PartyState party;
+
+    F0600_CHAMPION_InitEmpty_Compat(&mirror);
+    csb_v1_runtime_init(&runtime, NULL);
+    CHECK(F0606_CHAMPION_ParseMirrorTextIdentity_Compat(text, &mirror) &&
+              csb_v1_runtime_append_mirror_candidate_source_compat(&runtime, &mirror) == 0 &&
+              csb_v1_runtime_append_mirror_candidate_source_compat(&runtime, &mirror) == 0,
+          "F0280 prepares two source candidates for formation test");
+    if (runtime.party_state.ChampionCount != 2) {
+        csb_v1_runtime_cleanup(&runtime);
+        return;
+    }
+    party = runtime.party_state;
+    party.PartyDirection = 2;
+    party.Champions[0].Cell = 2;
+    party.Champions[1].Cell = 0;
+    CHECK(csb_v1_runtime_set_party_state(&runtime, &party) == 0 &&
+              csb_v1_runtime_append_mirror_candidate_source_compat(&runtime, &mirror) == 0 &&
+              runtime.party_state.Champions[2].Cell == 3 &&
+              runtime.party_state.Champions[2].Direction == 2,
+          "F0280 selects the first free cell from the nonzero party direction");
+    party = runtime.party_state;
+    party.Champions[2].CurrentHealth = 0;
+    CHECK(csb_v1_runtime_set_party_state(&runtime, &party) == 0 &&
+              csb_v1_runtime_append_mirror_candidate_source_compat(&runtime, &mirror) == 0 &&
+              runtime.party_state.Champions[3].Cell == 3,
+          "F0285 permits reuse of a dead champion cell");
+    csb_v1_runtime_cleanup(&runtime);
+}
+
 /* Stock CSBWin Game/CSB installations preserve mixed-case original names:
  * graphics.dat, Dungeon.dat, and csbgame2.dat.  The scanner advertises the
  * pair by content hash; direct boot must consume that same verified pair
@@ -5499,6 +5538,7 @@ int main(void)
     test_staged_csbwin_mixed_case_directory_boot();
     test_runtime_boot_rejects_unmaterialized_media();
     test_runtime_mirror_accepts_empty_source_title();
+    test_runtime_mirror_formation_cells();
     test_enter_game_rotate_party_aligns_champion_state();
     test_enter_game_with_missing_dungeon_path_keeps_runtime_safe();
     test_enter_game_rejects_legacy_fixture_dungeon();

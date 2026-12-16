@@ -1051,6 +1051,26 @@ int csb_v1_fmtowns_game_load_startup_state(
         csb_v1_fmtowns_game_startup_state_free(out_state);
         return 0;
     }
+    {
+        CSB_V1_FmtownsStartupPortraitReceipt portraits;
+        if (!csb_v1_fmtowns_game_load_startup_portraits(receipt, &portraits)) {
+            free(events);
+            free(timeline);
+            csb_v1_fmtowns_game_startup_state_free(out_state);
+            return 0;
+        }
+        /* LOADSAVE.C F0435 reads four native F31 portrait bitmaps after
+         * the five save parts. F31 uses the low nibble for the first pixel
+         * (PORTRAIT.C F7251 swaps pixels). Store the equivalent high-nibble
+         * first packed bitmap used by the shared runtime mirror. */
+        for (index = 0u; index < CSB_V1_FMTOWNS_STARTUP_PORTRAIT_COUNT; ++index) {
+            uint8_t *dst = out_state->party.Champions[index].Portrait;
+            for (size_t byte = 0u; byte < CSB_V1_FMTOWNS_STARTUP_PORTRAIT_BYTES; ++byte) {
+                uint8_t value = portraits.source_bytes[index][byte];
+                dst[byte] = (uint8_t)((value << 4) | (value >> 4));
+            }
+        }
+    }
     if (!csb_v1_fmtowns_game_load_startup_dungeon(receipt, &out_state->dungeon)) {
         free(events);
         free(timeline);
@@ -1249,8 +1269,8 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
     if (!file_bytes || !(file = fopen(save_path, "rb")) ||
         fread(file_bytes, 1u, file_size, file) != file_size) goto done;
     fclose(file); file = NULL;
-    /* F7052 writes C06's encoded portrait array after the five save parts.
-     * Its bytes are planar F31 data, not a Firestaff portrait model. */
+    /* F0433 writes the native low-nibble-first portrait array after the
+     * five save parts. The runtime keeps the left pixel in the high nibble. */
     if (portraits) {
         if (!portraits->valid || portraits->language != game_receipt->language ||
             portraits->variant_id != game_receipt->variant_id ||
@@ -1260,6 +1280,23 @@ static int csb_v1_fmtowns_game_write_user_save_internal(
                 file_size - receipt.portraits_offset) goto done;
         memcpy(file_bytes + receipt.portraits_offset, portraits->source_bytes,
                sizeof(portraits->source_bytes));
+    } else {
+        size_t champion_index, byte_index;
+        const size_t portrait_bytes = sizeof(portraits->source_bytes);
+        if (receipt.portraits_offset > file_size ||
+            portrait_bytes > file_size - receipt.portraits_offset) goto done;
+        for (champion_index = 0; champion_index < CSB_V1_MAX_CHAMPIONS;
+             ++champion_index) {
+            for (byte_index = 0;
+                 byte_index < sizeof(runtime->party_state.Champions[champion_index].Portrait);
+                 ++byte_index) {
+                unsigned char pixel_pair =
+                    runtime->party_state.Champions[champion_index].Portrait[byte_index];
+                file_bytes[receipt.portraits_offset + champion_index *
+                    sizeof(runtime->party_state.Champions[champion_index].Portrait) +
+                    byte_index] = (unsigned char)((pixel_pair << 4) | (pixel_pair >> 4));
+            }
+        }
     }
     /* F0433/F0802 writes a save-specific dungeon tail, not necessarily the
      * complete CD DUNGEON.DAT image. Some authentic C03/C04 slots carry a

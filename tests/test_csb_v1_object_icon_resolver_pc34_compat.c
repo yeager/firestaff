@@ -98,6 +98,41 @@ static void init_dungeon(CSB_V1_DungeonData *dungeon,
     dungeon->thing_data_bases[THING_TYPE_ARMOUR] = 40;
 }
 
+static void test_f0338_held_torch_decay(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    unsigned char raw[64];
+    const uint16_t torch0 = (uint16_t)(THING_TYPE_WEAPON << 10);
+    const uint16_t torch1 = (uint16_t)(torch0 | 1u);
+    const uint16_t torch2 = (uint16_t)(torch0 | 2u);
+    csb_v1_runtime_init(&profile, NULL);
+    init_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 3;
+    write_u16(raw + 2, 2u | 0x0080u | 0x8000u | (1u << 10));
+    write_u16(raw + 6, 2u | 0x0080u | 0x8000u | (8u << 10));
+    write_u16(raw + 10, 2u | 0x0080u | 0x8000u | (2u << 10));
+    profile.dungeon_handle = &dungeon;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 2;
+    profile.champion_count = 2;
+    profile.party_state.Champions[0].Slots[CSB_V1_SLOT_READY_HAND] = torch1;
+    profile.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = torch0;
+    profile.party_state.Champions[1].Slots[CSB_V1_SLOT_READY_HAND] = torch2;
+    check_int("F0338 candidate ordinal", csb_v1_runtime_set_candidate_champion_ordinal(&profile, 2), 0);
+    profile.game_time = 510u;
+    check_int("F0338 tick before boundary", csb_v1_runtime_tick_v1(&profile), 1);
+    check_int("F0338 waits for 512", (raw[3] >> 2) & 15, 1);
+    check_int("F0338 boundary tick", csb_v1_runtime_tick_v1(&profile), 1);
+    check_int("F0338 depleted charge", (raw[3] >> 2) & 15, 0);
+    check_int("F0338 clears discard protection", raw[2] & 0x80, 0);
+    check_int("F0338 keeps lit flag", raw[3] & 0x80, 0x80);
+    check_int("F0338 drains other hand", (raw[7] >> 2) & 15, 7);
+    check_int("F0338 skips candidate", (raw[11] >> 2) & 15, 2);
+    profile.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&profile);
+}
+
 int main(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -303,6 +338,7 @@ int main(void)
         check_str("fallback after rejected M564 table", name, "DAGGER");
     }
 
+    test_f0338_held_torch_decay();
     if (g_failures != 0) return 1;
     printf("PASS: csb_v1_object_icon_resolver_pc34_compat\n");
     return 0;

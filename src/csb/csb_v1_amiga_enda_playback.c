@@ -63,11 +63,21 @@ int csb_v1_amiga_enda_playback_advance(
     if (!playback || !playback->data || !event) return -1;
     memset(event, 0, sizeof(*event));
     if (playback->finished) return 0;
-    if (playback->wait_vbl > elapsed_vbl) {
-        playback->wait_vbl = (uint16_t)(playback->wait_vbl - elapsed_vbl);
+    /* No frame has been displayed before the first image. Afterwards keep
+     * elapsed time beyond a frame boundary so advance(0) can drain all due
+     * frames without stretching the source VBlank schedule. */
+    if (playback->clock_started) {
+        if (elapsed_vbl > UINT32_MAX - playback->pending_vbl)
+            playback->pending_vbl = UINT32_MAX;
+        else
+            playback->pending_vbl += elapsed_vbl;
+    }
+    if (playback->wait_vbl > playback->pending_vbl) {
+        playback->wait_vbl = (uint16_t)(playback->wait_vbl - playback->pending_vbl);
+        playback->pending_vbl = 0u;
         return 0;
     }
-    elapsed_vbl -= playback->wait_vbl;
+    playback->pending_vbl -= playback->wait_vbl;
     playback->wait_vbl = 0u;
 
     /* Reject hostile loop structures without unbounded work in one host tick.
@@ -164,8 +174,8 @@ int csb_v1_amiga_enda_playback_advance(
                 event->kind == CSB_V1_AMIGA_ENDA_EVENT_DELTA_FRAME) {
                 event->duration_vbl = step.attribute;
                 playback->wait_vbl = step.attribute;
+                playback->clock_started = 1u;
             }
-            (void)elapsed_vbl;
             return 1;
         }
     }

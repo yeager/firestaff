@@ -221,9 +221,29 @@ int main(void) {
         view.csbAmigaEndaActive = 1;
         expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 20u,
                         "CSB Amiga ending follows the source 50 Hz VBlank cadence");
-        if (!M11_GameView_DropsIdleCatchupForStartup(&view)) {
-            fprintf(stderr, "FAIL: CSB Amiga ending must present each source frame\n");
+        if (M11_GameView_DropsIdleCatchupForStartup(&view)) {
+            fprintf(stderr, "FAIL: CSB Amiga ending must retain PAL clock debt\n");
             ++failures;
+        }
+        /* Match the host loop's accumulator at 30, 60 and 120 Hz.
+         * Discarding the remainder after a present slows a 50 Hz stream. */
+        for (index = 30; index <= 120; index *= 2) {
+            uint32_t debt = 0u, ticks = 0u, elapsed = 0u;
+            int present;
+            for (present = 1; present <= index; ++present) {
+                uint32_t now = (uint32_t)(present * 1000 / index);
+                debt += now - elapsed;
+                elapsed = now;
+                while (debt >= 20u) {
+                    debt -= 20u;
+                    ++ticks;
+                    if (M11_GameView_DropsIdleCatchupForStartup(&view)) {
+                        debt = 0u;
+                        break;
+                    }
+                }
+            }
+            expect_interval(ticks, 50u, "CSB Amiga ending preserves one second of PAL ticks");
         }
         view.csbAmigaEndaActive = 0;
         if (M11_GameView_DropsIdleCatchupForStartup(&view)) {
@@ -234,6 +254,10 @@ int main(void) {
         profile.variant_id = CSB_V1_VARIANT_ST20_EN;
         expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 20u,
                         "Atari ST startup follows the source 50 Hz VBlank cadence");
+        if (M11_GameView_DropsIdleCatchupForStartup(&view)) {
+            fprintf(stderr, "FAIL: Atari CSB title must retain PAL clock debt\n");
+            ++failures;
+        }
         view.csbState.startup_title_active = 0;
         view.csbState.startup_entrance_active = 1;
         expect_interval(M11_GameView_IdleTickIntervalMs(&view, 400), 20u,

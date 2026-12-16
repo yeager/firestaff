@@ -449,7 +449,8 @@ static void test_amiga_deferred_sound_request(void)
         ? &profile.timeline_queue.events[event_index] : NULL;
     CHECK(event && event->type == DM1_EVENT_PLAY_SOUND &&
               event->map_time == DM1_MAP_TIME_MAKE(2, 42u) &&
-              event->priority == 10u && event->c_cell == request.soundIndex &&
+              event->priority == 10u && event->c_cell == 0u &&
+              event->c_effect == request.soundIndex &&
               event->b_mapX == 12u && event->b_mapY == 10u,
           "A31 delayed event retains due time, priority, sound index and source square");
     CHECK(profile.audio_runtime.totalCompletedPlays == 0u &&
@@ -478,6 +479,41 @@ static void test_amiga_deferred_sound_request(void)
                   played_sound == request.soundIndex && left > 0u && right > 0u,
               "A31 deferred F0064 playback retains its stereo sound receipt");
     }
+    csb_v1_runtime_cleanup(&profile);
+}
+
+static void test_timeline_sound_party_map(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    struct DM1_Event_V1 event;
+    csb_v1_runtime_init(&profile, NULL);
+    profile.variant_id = CSB_V1_VARIANT_AMIGA31_EN;
+    profile.current_level = 2;
+    profile.party_x = 10;
+    profile.party_y = 10;
+    profile.party_dir = 0;
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_PLAY_SOUND;
+    event.c_effect = CSB_V1_SOUND_SWITCH;
+    event.b_mapX = 10;
+    event.b_mapY = 10;
+    event.map_time = DM1_MAP_TIME_MAKE(1, 0);
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+          "off-map C20 is scheduled");
+    event.map_time = DM1_MAP_TIME_MAKE(2, 1);
+    CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+          "party-map C20 is scheduled");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.audio_runtime.amigaPendingSoundIndex[0] ==
+                  CSB_V1_SOUND_NONE,
+          "F0064 rejects off-map C20 even at the party's coordinates");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.audio_runtime.amigaPendingSoundIndex[0] ==
+                  CSB_V1_SOUND_SWITCH,
+          "F0064 accepts C20 on the party map");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.audio_runtime.totalCompletedPlays == 1u,
+          "only the party-map C20 plays on the next F0065");
     csb_v1_runtime_cleanup(&profile);
 }
 
@@ -632,6 +668,7 @@ int main(void)
     test_amiga_stereo_queue();
     test_amiga_one_silent_channel();
     test_amiga_deferred_sound_request();
+    test_timeline_sound_party_map();
     test_immediate_preserves_pending();
     test_pending_priority_arbitration();
     test_flush_contract();

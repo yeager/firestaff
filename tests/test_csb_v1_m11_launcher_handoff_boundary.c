@@ -45,6 +45,7 @@
 #include "main_loop_m11.h"
 #include <SDL3/SDL.h>
 #include "memory_dungeon_dat_pc34_compat.h"
+#include "memory_champion_state_pc34_compat.h"
 #include "menu_startup_m12.h"
 #include "render_sdl_m11.h"
 #include "vga_palette_pc34_compat.h"
@@ -702,6 +703,8 @@ static void expect_amiga_native_player_melee_damage(M11_GameViewState *view,
     int action_row = -1, action_x, action_y, action_w, action_h;
     int row_x, row_y, first_thing, linked = 0, creature;
     unsigned int hp_before = 0u, hp_after = 0u;
+    uint32_t base_xp_before = 0u;
+    DM1_ActionXpRoute xp_route;
     unsigned char framebuffer[320u * 200u];
 
     if (!view || !(profile = (CSB_V1_BootProfile *)view->csbBootProfile) ||
@@ -825,6 +828,14 @@ static void expect_amiga_native_player_melee_damage(M11_GameViewState *view,
         !amiga_native_action_row_center(view, action_row, &row_x, &row_y))
         return;
     M11_GameView_ClearActingChampion(view);
+    memset(&xp_route, 0, sizeof(xp_route));
+    if (!dm1_v1_action_xp_route(DM1_ACTION_PUNCH, &xp_route) ||
+        xp_route.baseSkillIndex < 0 || xp_route.baseSkillIndex >= 4) {
+        expect_true(0, "Amiga PUNCH resolves its native base skill");
+        return;
+    }
+    base_xp_before = runtime->party_state.Champions[0]
+        .SkillExperience[xp_route.baseSkillIndex];
     for (creature = 0; creature < 4; ++creature)
         hp_before += (unsigned int)group[6 + creature * 2] |
             ((unsigned int)group[7 + creature * 2] << 8);
@@ -841,6 +852,13 @@ static void expect_amiga_native_player_melee_damage(M11_GameViewState *view,
             ((unsigned int)group[7 + creature * 2] << 8);
     expect_true(hp_after < hp_before,
                 "Amiga C696 PUNCH pointer input reduces original C04 HP");
+    expect_true(runtime->party_state.Champions[0]
+                    .SkillExperience[xp_route.baseSkillIndex] != base_xp_before &&
+                view->world.party.champions[0]
+                    .skillExperience[xp_route.baseSkillIndex] ==
+                runtime->party_state.Champions[0]
+                    .SkillExperience[xp_route.baseSkillIndex],
+                "Amiga PUNCH common F0407 awards native XP and mirrors the base skill");
     if (hp_after < hp_before)
         printf("PASS: %s native Amiga PUNCH damaged original C04 0x%04x (%u -> %u HP)\n",
                edition, (unsigned int)target_thing, hp_before, hp_after);
@@ -2194,6 +2212,7 @@ static int native_handoff_find_live_c127_pose(M11_GameViewState *view,
                         if (sensor_index >= 0 &&
                             sensor_index < view->world.things->sensorCount &&
                             view->world.things->sensors[sensor_index].sensorType == 127 &&
+                            view->world.things->sensors[sensor_index].sensorData != 0 &&
                             party_x >= 0 && party_x < (int)map->width &&
                             party_y >= 0 && party_y < (int)map->height) {
                             view->world.party.mapIndex = map_index;
@@ -2445,6 +2464,81 @@ static void expect_native_live_mirror_and_command_handoff(
         return;
     }
     {
+        /* F0280 reads the first TEXTSTRING on the party square. C127's
+         * SensorData selects C026, independently of text storage order and
+         * the appended party index. Check the original live chain. */
+        const struct DungeonThings_Compat *things = view->world.things;
+        const int head = F0510_DUNGEON_GetSquareFirstThingIndex_Compat(
+            view->world.dungeon, view->world.party.mapIndex,
+            view->world.party.mapX, view->world.party.mapY);
+        int text_index = -1;
+        if (head >= 0 && head < things->squareFirstThingCount) {
+            unsigned short thing = things->squareFirstThings[head];
+            for (int guard = 0; guard < 128 && thing != THING_NONE &&
+                 thing != THING_ENDOFLIST; ++guard) {
+                if (THING_GET_TYPE(thing) == THING_TYPE_TEXTSTRING) {
+                    text_index = (int)THING_GET_INDEX(thing);
+                    break;
+                }
+                thing = native_handoff_next_thing(things, thing);
+            }
+        }
+        struct ChampionState_Compat source;
+        char name[CHAMPION_NAME_LENGTH + 1] = {0};
+        F0600_CHAMPION_InitEmpty_Compat(&source);
+        const int decoded = text_index >= 0 &&
+            F0607_CHAMPION_ParseMirrorTextString_Compat(things, text_index,
+                                                       &source) &&
+            F0628_CHAMPION_UnpackName_Compat(&source, name, sizeof(name));
+        expect_true(decoded &&
+                    strcmp(name, profile->runtime.party_state.Champions[0].Name) == 0 &&
+                    view->candidateMirrorOrdinal == mirror_ordinal &&
+                    view->candidateMirrorPartyIndex == 0,
+                    "C127 portrait and party-square source text retain distinct identities");
+    }
+    {
+        const CSB_V1_Champion before = profile->runtime.party_state.Champions[0];
+        const uint32_t start = profile->runtime.game_time;
+        int ticks = 0;
+        /* Cross an actual F0331 boundary through M11's idle entry. The
+         * candidate is already in M516 but G0299 excludes it from needs. */
+        do {
+            uint32_t previous = profile->runtime.game_time;
+            (void)M11_GameView_AdvanceIdleTick(view);
+            if (profile->runtime.game_time == previous) break;
+            ++ticks;
+        } while ((profile->runtime.game_time & 63u) != 0u && ticks < 64);
+        const CSB_V1_Champion *after = &profile->runtime.party_state.Champions[0];
+        expect_true(ticks > 0 && profile->runtime.game_time > start &&
+                    (profile->runtime.game_time & 63u) == 0u &&
+                    view->candidateMirrorPanelActive && view->inventoryPanelActive &&
+                    view->dm1InventoryChampionOrdinal == 1 &&
+                    profile->runtime.candidate_champion_ordinal == 1 &&
+                    profile->runtime.party_state.ChampionCount == 1 &&
+                    after->Food == before.Food && after->Water == before.Water &&
+                    memcmp(after->Statistics, before.Statistics,
+                           sizeof(before.Statistics)) == 0 &&
+                    memcmp(after->SkillTemporaryExperience,
+                           before.SkillTemporaryExperience,
+                           sizeof(before.SkillTemporaryExperience)) == 0,
+                    "idle tick preserves G0423/G0299 and F0331 skips the candidate");
+    }
+    /* C162 removes only the staged last champion and leaves the C127
+     * sensor available. Reopening must use the same portrait, not slot 0. */
+    expect_true(M11_GameView_CancelMirrorCandidate(view) == 1 &&
+                    !view->candidateMirrorPanelActive &&
+                    view->world.party.championCount == 0 &&
+                    profile->runtime.party_state.ChampionCount == 0 &&
+                    profile->runtime.candidate_champion_ordinal == 0 &&
+                    view->dm1InventoryChampionOrdinal == 0,
+                "C162 removes only the staged native candidate");
+    expect_true(M11_GameView_SelectFrontMirrorCandidate(view) == 1 &&
+                    view->candidateMirrorPanelActive &&
+                    view->candidateMirrorOrdinal == mirror_ordinal &&
+                    view->candidateMirrorPartyIndex == 0 &&
+                    profile->runtime.party_state.ChampionCount == 1,
+                "C162 leaves the original C127 available for reselection");
+    {
         const int front_x = profile->runtime.party_x +
             (int[]){ 0, 1, 0, -1 }[profile->runtime.party_dir & 3];
         const int front_y = profile->runtime.party_y +
@@ -2475,6 +2569,24 @@ static void expect_native_live_mirror_and_command_handoff(
             view->leaderHandObjectPresent = 0;
             view->leaderHandThing = THING_NONE;
         }
+    }
+    if (getenv("FIRESTAFF_CSB_TEST_REINCARNATE")) {
+        expect_true(M11_GameView_BeginMirrorCandidateReincarnateRename(view) &&
+                    view->candidateMirrorRenameActive,
+                    "C161 opens the native candidate rename modal");
+        expect_true(M11_GameView_ApplyMirrorCandidateRenameAscii(view, 'T') &&
+                    M11_GameView_ApplyMirrorCandidateRenameAscii(view, 'E') &&
+                    M11_GameView_ApplyMirrorCandidateRenameAscii(view, 'S') &&
+                    M11_GameView_ApplyMirrorCandidateRenameAscii(view, 'T') &&
+                    M11_GameView_ApplyMirrorCandidateRenameCommand(view, 166) &&
+                    !view->candidateMirrorPanelActive &&
+                    !view->candidateMirrorRenameActive &&
+                    profile->runtime.party_state.ChampionCount == 1 &&
+                    strcmp(profile->runtime.party_state.Champions[0].Name, "TEST") == 0 &&
+                    profile->runtime.candidate_champion_ordinal == 0 &&
+                    view->dm1InventoryChampionOrdinal == 0,
+                    "C161 commits renamed native candidate and clears G0299/G0423");
+        return;
     }
     initial_direction = profile->runtime.party_dir;
     /* A31/A35 does not merely share the C026 atlas: its native C040 page
@@ -2607,6 +2719,66 @@ static void expect_native_live_mirror_and_command_handoff(
             ? (uint16_t)(record[2] | ((uint16_t)record[3] << 8)) : 0xFFFFu;
         expect_true(record != NULL && (type_data & 0x007Fu) == 0u,
                     "native C160 confirmation disables the real front C127 sensor");
+    }
+    {
+        /* A second real mirror makes G0423/G0299 differ from G0411.
+         * Restore the original pose after the probe for subsequent tests. */
+        const int old_map = view->world.party.mapIndex;
+        const int old_x = view->world.party.mapX;
+        const int old_y = view->world.party.mapY;
+        const int old_dir = view->world.party.direction;
+        const int old_level = profile->runtime.current_level;
+        const int old_rx = profile->runtime.party_x;
+        const int old_ry = profile->runtime.party_y;
+        const int old_rd = profile->runtime.party_dir;
+        int second_ordinal = -1;
+        const int found = native_handoff_find_live_c127_pose(view, &second_ordinal);
+        if (found) {
+            profile->runtime.current_level = view->world.party.mapIndex;
+            profile->runtime.party_x = view->world.party.mapX;
+            profile->runtime.party_y = view->world.party.mapY;
+            profile->runtime.party_dir = view->world.party.direction & 3;
+            profile->runtime.party_state.PartyMapX = profile->runtime.party_x;
+            profile->runtime.party_state.PartyMapY = profile->runtime.party_y;
+            profile->runtime.party_state.PartyDirection = profile->runtime.party_dir;
+        }
+        const int selected = found && M11_GameView_SelectFrontMirrorCandidate(view);
+        expect_true(selected && view->candidateMirrorPartyIndex == 1 &&
+                    view->dm1InventoryChampionOrdinal == 2 &&
+                    profile->runtime.candidate_champion_ordinal == 2 &&
+                    profile->runtime.party_state.LeaderIndex == 0,
+                    "second C127 uses G0423/G0299 independently of the leader");
+        if (selected) {
+            const uint32_t before_tick = profile->runtime.game_time;
+            (void)M11_GameView_AdvanceIdleTick(view);
+            expect_true(profile->runtime.game_time != before_tick &&
+                        view->candidateMirrorPanelActive &&
+                        view->inventoryPanelActive &&
+                        view->dm1InventoryChampionOrdinal == 2 &&
+                        profile->runtime.candidate_champion_ordinal == 2 &&
+                        profile->runtime.party_state.LeaderIndex == 0,
+                        "idle preserves second candidate inventory instead of leader");
+            expect_true(M11_GameView_CancelMirrorCandidate(view) &&
+                        profile->runtime.party_state.ChampionCount == 1 &&
+                        profile->runtime.candidate_champion_ordinal == 0 &&
+                        view->dm1InventoryChampionOrdinal == 0,
+                        "C162 removes only the second candidate");
+        }
+        view->world.party.mapIndex = old_map;
+        view->world.party.mapX = old_x;
+        view->world.party.mapY = old_y;
+        view->world.party.direction = old_dir;
+        profile->runtime.current_level = old_level;
+        profile->runtime.party_x = old_rx;
+        profile->runtime.party_y = old_ry;
+        profile->runtime.party_dir = old_rd;
+        profile->runtime.party_state.PartyMapX = old_rx;
+        profile->runtime.party_state.PartyMapY = old_ry;
+        profile->runtime.party_state.PartyDirection = old_rd;
+        view->csbState.current_level = old_level;
+        view->csbState.party_x = old_rx;
+        view->csbState.party_y = old_ry;
+        view->csbState.party_dir = old_rd;
     }
 }
 
