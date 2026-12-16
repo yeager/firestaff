@@ -3997,8 +3997,11 @@ static void test_c38_red_dragon_launches_source_projectile(void)
     profile.csbwin_random_seed_valid = 1;
     profile.csbwin_random_seed = test_c38_seed_before_f0228(25u); /* M003 and F0207 M005 pass after F0228. */
 
+    profile.csbwin_last_monster_attack_time = UINT32_MAX;
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C38 red-dragon attack dispatches at the source timeline boundary");
+    CHECK(profile.csbwin_last_monster_attack_time == profile.game_time - 1u,
+          "F0207 records the attack attempt at the source tick");
     CHECK(profile.projectiles.count == 1,
           "C38 red dragon admits one real C14 projectile");
     CHECK(profile.projectiles.entries[0].projectileCategory ==
@@ -4985,9 +4988,12 @@ static void test_c38_attacking_aspect_continues_without_damage(void)
         DM1_EFFECT_SET,
         1,
         1);
+    profile.csbwin_last_monster_attack_time = UINT32_MAX;
     first_tick = profile.game_time;
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "active-attack C38 dispatches at the current timeline boundary");
+    CHECK(profile.csbwin_last_monster_attack_time == UINT32_MAX,
+          "attack animation continuation does not call F0207");
     CHECK(profile.party_state.Champions[0].CurrentHealth == 500 &&
               (profile.active_group_state[0].aspect[0] & 0x80u) == 0u,
           "F0179(false) clears active attack immediately without another hit");

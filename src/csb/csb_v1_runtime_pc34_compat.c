@@ -13919,6 +13919,11 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                         }
                     }
                 }
+                /* GROUP.C F0207 records the attack attempt before choosing
+                 * its target, including attempts that find no champion.
+                 * Animation continuations and cell repositioning return
+                 * above without calling F0207. */
+                profile->csbwin_last_monster_attack_time = profile->game_time;
                 creature_cell = active_group
                     ? (active_group->cells == 0xFFu
                            ? 0xFF
