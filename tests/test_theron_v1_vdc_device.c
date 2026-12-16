@@ -1,0 +1,58 @@
+#include "theron_v1_vdc_device.h"
+
+#include <assert.h>
+#include <stdio.h>
+
+static Theron_V1_VdcDevice device;
+static uint16_t pixels[320];
+
+static void reg(unsigned index, unsigned value)
+{
+    theron_v1_vdc_device_write(&device, 0, (uint8_t)index, NULL);
+    theron_v1_vdc_device_write(&device, 2, (uint8_t)value, NULL);
+    theron_v1_vdc_device_write(&device, 3, (uint8_t)(value >> 8), NULL);
+}
+
+int main(void)
+{
+    theron_v1_vdc_device_init(&device);
+    /* BAT word 0 points to pattern 1, whose first pixel has plane 0 set. */
+    reg(0, 0);
+    theron_v1_vdc_device_write(&device, 0, 2, NULL);
+    theron_v1_vdc_device_write(&device, 2, 1, NULL);
+    theron_v1_vdc_device_write(&device, 3, 0, NULL);
+    reg(0, 16);
+    theron_v1_vdc_device_write(&device, 0, 2, NULL);
+    theron_v1_vdc_device_write(&device, 2, 0x80, NULL);
+    theron_v1_vdc_device_write(&device, 3, 0, NULL);
+    reg(5, 0x80);
+    assert(theron_v1_vdc_device_render_line(&device, 0, 0, 0, 16, pixels));
+    assert(pixels[0] == 1 && pixels[1] == 0);
+    assert(theron_v1_vdc_device_render_line(&device, 0, 1, 0, 16, pixels));
+    assert(pixels[0] == 0);
+
+    /* A SATB write schedules transfer and the copied sprite wins the mix. */
+    device.vram[0xfe00] = 64;
+    device.vram[0xfe02] = 32;
+    device.vram[0xfe06] = 0x80;
+    device.vram[0] = 0x80;
+    device.vram[1] = 0x80;
+    reg(0x13, 0x7f00);
+    assert(theron_v1_vdc_device_vblank(&device) == THERON_V1_SAT_DMA_COPIED);
+    reg(5, 0x40);
+    assert(theron_v1_vdc_device_render_line(&device, 0, 0, 0, 16, pixels));
+    assert(pixels[0] == 0x101);
+    reg(0x0f, 1);
+    theron_v1_vdc_device_scanline_end(&device);
+    theron_v1_vdc_device_scanline_end(&device);
+    assert(device.sat_dma.irq_pending);
+    reg(0x10, 0);
+    reg(0x11, 1);
+    reg(0x12, 0);
+    assert(theron_v1_vdc_device_dma_cycle(&device) == THERON_V1_DMA_READ);
+    assert(theron_v1_vdc_device_dma_cycle(&device) == THERON_V1_DMA_COMPLETE);
+    assert(device.vram[2] == 0x80);
+    assert(!theron_v1_vdc_device_render_line(&device, 0, 0, 0, 1025, pixels));
+    puts("PASS: native VDC device");
+    return 0;
+}

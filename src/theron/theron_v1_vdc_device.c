@@ -1,0 +1,68 @@
+#include "theron_v1_vdc_device.h"
+#include "theron_v1_vdc_background.h"
+#include "theron_v1_vdc_sprites.h"
+
+#include <string.h>
+
+void theron_v1_vdc_device_init(Theron_V1_VdcDevice *device)
+{
+    if (device) memset(device, 0, sizeof(*device));
+}
+
+bool theron_v1_vdc_device_write(Theron_V1_VdcDevice *device, uint8_t port,
+                                 uint8_t value, uint16_t *address)
+{
+    if (!device) return false;
+    if (device->ports.selected == 0x13u && ((port & 3u) == 2u || (port & 3u) == 3u))
+        theron_v1_vdc_satb_written(&device->sat_dma);
+    return theron_v1_vdc_dma_write_port(&device->ports, &device->dma,
+                                        device->vram, port, value, address);
+}
+
+Theron_V1_VdcDmaStep theron_v1_vdc_device_dma_cycle(Theron_V1_VdcDevice *device)
+{
+    if (!device) return THERON_V1_DMA_INVALID;
+    return theron_v1_vdc_dma_cycle(&device->ports, &device->dma, device->vram);
+}
+
+Theron_V1_VdcSatResult theron_v1_vdc_device_vblank(Theron_V1_VdcDevice *device)
+{
+    if (!device) return THERON_V1_SAT_DMA_INVALID;
+    return theron_v1_vdc_sat_dma_vblank(&device->sat_dma, &device->ports,
+                                       device->vram, device->sat);
+}
+
+void theron_v1_vdc_device_scanline_end(Theron_V1_VdcDevice *device)
+{
+    if (device)
+        theron_v1_vdc_sat_dma_scanline(&device->sat_dma, device->ports.registers[0x0f]);
+}
+
+bool theron_v1_vdc_device_render_line(const Theron_V1_VdcDevice *device,
+    unsigned int y, uint16_t scroll_x, uint16_t scroll_y,
+    unsigned int width, uint16_t *pixels)
+{
+    static const unsigned bat_widths[4] = {32u, 64u, 128u, 128u};
+    unsigned bat_width, bat_height, sy;
+    uint16_t cr, mwr;
+    if (!device || !pixels || !width || width > 1024u || y >= 1024u) return false;
+    cr = device->ports.registers[5];
+    mwr = device->ports.registers[9];
+    bat_width = bat_widths[(mwr >> 4u) & 3u];
+    bat_height = (mwr & 0x40u) ? 64u : 32u;
+    sy = ((unsigned)scroll_y + y) & (bat_height * 8u - 1u);
+    for (unsigned x = 0; x < width; ++x) {
+        uint16_t pixel = 0;
+        if (cr & 0x80u) {
+            unsigned sx = ((unsigned)scroll_x + x) & (bat_width * 8u - 1u);
+            uint16_t bat = (uint16_t)((sy >> 3u) * bat_width + (sx >> 3u));
+            (void)theron_v1_vdc_background_pixel(device->vram, bat, sx & 7u,
+                                               sy & 7u, &pixel);
+        }
+        pixels[x] = pixel;
+    }
+    if (cr & 0x40u)
+        return theron_v1_vdc_sprite_scanline(device->vram, device->sat, mwr,
+                                            y, width, pixels);
+    return true;
+}

@@ -2,10 +2,14 @@
  * so that the capture files are authenticated before this program reads them.
  * The pinned register values are from the hash-verified frame state. */
 #include "theron_v1_vram_trace_loader.h"
+#include "theron_v1_vdc_device.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static Theron_V1_VdcDevice native_vdc;
+static uint16_t native_line[320];
 
 static int read_capture(const char *prefix, const char *suffix,
                         unsigned char *data, size_t size) {
@@ -57,8 +61,16 @@ int main(int argc, char **argv) {
         theron_v1_vram_trace_render_authenticated_screen(vp) <= 0)
         goto done;
 
+    theron_v1_vdc_device_init(&native_vdc);
+    memcpy(native_vdc.vram, vram, sizeof(vram));
+    memcpy(native_vdc.sat, sat, sizeof(sat));
+    native_vdc.ports.registers[5] = vp->vdc_cr;
+    native_vdc.ports.registers[9] = vp->vdc_mwr;
+
     size_t mismatches = 0;
     for (size_t y = 0; y < 200; ++y) {
+        if (!theron_v1_vdc_device_render_line(&native_vdc, (unsigned)y,
+                vp->vdc_bxr, vp->vdc_byr, 320, native_line)) goto done;
         for (size_t x = 0; x < 320; ++x) {
             size_t p = y * 320 + x;
             size_t s = ((y + 23) * 512 + x + 10) * 4;
@@ -67,7 +79,8 @@ int main(int argc, char **argv) {
                 ((unsigned)surface[s + 1] << 8) | ((unsigned)surface[s + 2] << 16);
             unsigned source = vp->host_palette_source_indices[vp->fb.data[p]];
             unsigned actual = vp->palette.entries[source].rgba & 0x00ffffffu;
-            if (actual != expected) ++mismatches;
+            if (actual != expected || native_line[x] != vp->vdc_source_frame[p])
+                ++mismatches;
         }
     }
     printf("JP frame 3800: %zu / 64000 active pixels differ\n", mismatches);

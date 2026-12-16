@@ -57778,6 +57778,19 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_upload_source
     add_test(NAME theron_v1_bitmap_upload_source COMMAND test_theron_v1_bitmap_upload_source)
 endif()
 
+# Native HuC6270 device composition.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_vdc_device.c")
+    add_executable(test_theron_v1_vdc_device tests/test_theron_v1_vdc_device.c)
+    target_link_libraries(test_theron_v1_vdc_device PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_vdc_device PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_vdc_device PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_vdc_device PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_vdc_device COMMAND test_theron_v1_vdc_device)
+endif()
+
 # HuC6270 sprite attribute table DMA.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_vdc_sat_dma.c")
     add_executable(test_theron_v1_vdc_sat_dma

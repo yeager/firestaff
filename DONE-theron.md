@@ -6,6 +6,14 @@ requests. The source analyses cover the
 [map chain](docs/source-lock/theron-disassembly/theron-map-chain-step-20261216.md)
 and [audio calls](docs/source-lock/theron-disassembly/theron-syscard-audio-source-20261216.md).
 
+## 2026-12-16 — compose the native VDC device
+
+The device combines port writes, DMA, SAT transfer and indexed
+scanline rendering with caller-supplied timing. Its JP frame 3800
+output matches the captured surface across all 64,000 active pixels.
+World drawing and video timing remain unbound. See the
+[device analysis](docs/source-lock/theron-disassembly/theron-native-vdc-device-20261216.md).
+
 ## 2026-12-16 — model sprite attribute DMA
 
 The native helper copies SAT data at a caller-supplied VBlank boundary
