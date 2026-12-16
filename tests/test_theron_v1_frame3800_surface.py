@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Verify private capture hashes before running the native frame regression."""
+import argparse
+import hashlib
+from pathlib import Path
+import subprocess
+
+HASHES = {
+    "receipt": "67d1afe5aa947c5b3b8b8b41f4513333f25cf2c566e0347e257798cde7b7e3eb",
+    "vdc-state": "ffd2a0bbc6610c3ba837fd095b1ba3ca64ae4b4c88d61710a465aa2853147dc3",
+    "vram": "33c7fc87e27cd0fa29f9f08878c840ce2fda86b4e9dbe236e542e8701c174a93",
+    "vce": "ba02dbd8f03665cce75dae462f53c0120757adc5864d751693d0744e2d0b2875",
+    "sat": "fed997c3a2d1f2437f87c2d020db68769ed1fdfa25680f45d86fb89d28d6432a",
+    "surface": "2457ac29f017f16ce78c9d0dd5e05b10ba863e96dc2d5b90b49ced0580c89abb",
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("prefix", type=Path, help="capture path without suffix")
+    parser.add_argument("executable", type=Path, help="compiled C regression")
+    args = parser.parse_args()
+    for suffix, expected in HASHES.items():
+        path = Path(f"{args.prefix}.{suffix}")
+        try:
+            actual = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError as exc:
+            parser.exit(1, f"Cannot read {path}: {exc}\n")
+        if actual != expected:
+            parser.exit(1, f"SHA-256 mismatch: {path}\n")
+    return subprocess.run([str(args.executable.resolve()), str(args.prefix)],
+                          check=False).returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

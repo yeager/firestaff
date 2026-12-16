@@ -1,5 +1,15 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — verify the JP frame compositor and sprite plane modes
+
+The optional frame-3800 regression verifies private capture hashes and compares
+all 64,000 active pixels against the original JP surface. Three TRV2 runs had
+zero differences. A separate source-based test covers the alternate two-plane
+sprite mode, which the captured frames do not exercise. See the
+[frame regression](docs/source-lock/theron-jp-frame3800-surface-regression-20261216.md)
+and [sprite plane decoding](docs/source-lock/theron-vdc-sat-two-plane-20261216.md).
+Native world-to-screen rendering remains open.
+
 ## 2026-12-16 — resolve sprite priority and recover title audio
 
 - Resolve SAT sprite priority before comparing the winning sprite with the

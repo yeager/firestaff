@@ -272,6 +272,48 @@ static void test_sat_priority_before_background_mix(void) {
     printf("PASS: test_sat_priority_before_background_mix\n");
 }
 
+static void test_sat_two_plane_mode(void) {
+    Theron_V1_Viewport vp = {0};
+    uint8_t framebuffer[32 * 8] = {0};
+    uint8_t vram[THERON_VRAM_SIZE] = {0};
+    uint8_t sat[THERON_VDC_SAT_SIZE] = {0};
+
+    vp.fb.data = framebuffer;
+    vp.fb.w = vp.fb.stride = 32;
+    vp.fb.h = 8;
+    vp.vram_trace_data = vram;
+    vp.vram_trace_loaded = vp.vdc_state_loaded = vp.vdc_sat_loaded = 1;
+    vp.vdc_sat_trace_data = sat;
+    vp.vdc_bat_width = vp.vdc_bat_height = 64;
+    vp.vdc_display_width = 32;
+    vp.vdc_display_height = 8;
+    vp.vdc_cr = 0x0040u;
+    vp.vdc_mwr = 0x0004u;
+    /* SAT pattern bit 0 selects the lower or upper plane pair. */
+    sat[0] = sat[8] = 0x40u;
+    sat[2] = 0x20u;
+    sat[10] = 0x30u;
+    sat[12] = 1u;
+    vram[1] = 0x80u;
+    vram[33] = 0x40u;
+    vram[65] = 0x20u;
+    vram[97] = 0x10u;
+    assert(theron_v1_vram_trace_render_authenticated_screen(&vp) == 0);
+    assert(vp.vdc_source_frame[0] == 0x101u);
+    assert(vp.vdc_source_frame[1] == 0x102u);
+    assert(vp.vdc_source_frame[2] == 0u);
+    assert(vp.vdc_source_frame[16] == 0u);
+    assert(vp.vdc_source_frame[18] == 0x101u);
+    assert(vp.vdc_source_frame[19] == 0x102u);
+    vp.vdc_mwr = 0u;
+    assert(theron_v1_vram_trace_render_authenticated_screen(&vp) == 0);
+    assert(vp.vdc_source_frame[2] == 0x104u);
+    assert(vp.vdc_source_frame[3] == 0x108u);
+    assert(vp.vdc_source_frame[18] == 0x104u);
+    free(vp.vdc_source_frame);
+    printf("PASS: test_sat_two_plane_mode\n");
+}
+
 static void test_bgr333_decode(void) {
     /* HuC6260 GRB333: G[8:6] R[5:3] B[2:0]
      * White: R=7 G=7 B=7 → 0x01FF */
@@ -394,6 +436,7 @@ int main(void) {
     test_populate_tiles();
     test_authenticated_screen_obeys_cr_layer_enables();
     test_sat_priority_before_background_mix();
+    test_sat_two_plane_mode();
     test_null_safety();
     test_verified_real_capture();
     printf("All VRAM trace loader tests passed.\n");

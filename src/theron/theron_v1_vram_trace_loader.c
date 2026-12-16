@@ -745,6 +745,7 @@ int theron_v1_vram_trace_render_authenticated_screen(Theron_V1_Viewport *vp) {
                 uint16_t sprite_line[1024] = {0};
                 struct SpritePiece {
                     uint16_t flags, pattern, palette;
+                    unsigned cgmode;
                     int x, row;
                 } active[16];
                 int active_count = 0;
@@ -774,6 +775,7 @@ int theron_v1_vram_trace_render_authenticated_screen(Theron_V1_Viewport *vp) {
                         if ((flags & 0x0800u) && width == 32) pattern ^= 1u;
                         active[active_count].flags = flags;
                         active[active_count].pattern = (uint16_t)pattern;
+                        active[active_count].cgmode = pn & 1u;
                         active[active_count].palette = (uint16_t)((flags & 0xfu) << 4);
                         active[active_count].x = piece_x;
                         active[active_count].row = row & 15;
@@ -785,9 +787,19 @@ int theron_v1_vram_trace_render_authenticated_screen(Theron_V1_Viewport *vp) {
                     size_t word_base = (size_t)sp->pattern * 64u +
                                        (size_t)sp->row;
                     uint16_t planes[4];
-                    if (word_base + 48u >= THERON_VRAM_SIZE / 2u) continue;
-                    for (int plane = 0; plane < 4; ++plane) {
-                        size_t byte = (word_base + (size_t)plane * 16u) * 2u;
+                    /* PCE Fast CheckFixSpriteTileCache uses MWR bits 2..3
+                     * combined with SAT pattern bit 0. Modes 4/5 select
+                     * two planes from the lower/upper half of the pattern. */
+                    unsigned special = (vp->vdc_mwr & 0x0cu) | sp->cgmode;
+                    int plane_count = (special == 4u || special == 5u) ? 2 : 4;
+                    size_t plane_offset = plane_count == 2 ?
+                        (size_t)(special & 1u) * 32u : 0u;
+                    if (word_base + plane_offset +
+                        (size_t)(plane_count - 1) * 16u >=
+                        THERON_VRAM_SIZE / 2u) continue;
+                    for (int plane = 0; plane < plane_count; ++plane) {
+                        size_t byte = (word_base + plane_offset +
+                                       (size_t)plane * 16u) * 2u;
                         planes[plane] = (uint16_t)vp->vram_trace_data[byte] |
                             ((uint16_t)vp->vram_trace_data[byte + 1] << 8);
                     }
@@ -796,7 +808,7 @@ int theron_v1_vram_trace_render_authenticated_screen(Theron_V1_Viewport *vp) {
                         unsigned pixel = 0;
                         int dx = sp->x + px;
                         if (dx < 0 || dx >= vp->vdc_display_width) continue;
-                        for (int plane = 0; plane < 4; ++plane)
+                        for (int plane = 0; plane < plane_count; ++plane)
                             pixel |= ((planes[plane] >> bit) & 1u) << plane;
                         if (!pixel) continue;
                         /* Lower SAT numbers overwrite higher ones, even
