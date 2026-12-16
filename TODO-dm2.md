@@ -87,14 +87,18 @@ separately.
 DOS/SPX v5 event `0x55` and SKWIN/SPX v4 event `0x96`, with cross-variant
 rejection. The DOS production path now owns rect 99 composition and scout
 clicks: it resolves map cells, validates the live minion missile, applies
-stairs and pit destination lookup, writes the minion destination, and marks
-the right panel dirty. Retail English and French fixtures cover rendered
-GDAT map panels, rune controls, dynamic markers, map clicks and vertical
-destination changes. The source transaction also conditionally redirects a
-click on a party teleporter target and frees the minion creature cache; these
-two side effects are still missing. The live map renderer and input route are
-DOS-specific. SPX v4/v5, Amiga, Macintosh and FM Towns routes, complete dynamic
-tile summaries and full gameplay parity remain open. Source comparison:
+stairs and pit destination lookup, and writes the minion destination.
+`source_v1e0b6c` is the hand-panel visibility flag, not a dirty flag; do not
+imitate `UPDATE_RIGHT_PANEL(0)` by setting it. The source's conditional
+destination override uses the stored down/up ladder results from
+`DM2_query_29ee_18eb`, not a party teleporter target. The source also flushes
+the creature cache through `DM2_1c9a_0247`; Firestaff's current runtime has no
+preserved GFX cache entries for this map path, so this call has no modeled
+effect yet. Retail English and French fixtures cover rendered GDAT map panels,
+rune controls, dynamic markers, map clicks and vertical destination changes.
+The live map renderer and input route are DOS-specific. SPX v4/v5, Amiga,
+Macintosh and FM Towns routes, complete dynamic tile summaries and full
+gameplay parity remain open. Source comparison:
 `SKWINSPX/src/v4/skuievnt.cpp::CLICK_MAGICAL_MAP_AT`,
 `SKWINSPX/src/v5/SK1031.cpp::DM2_CLICK_MAGICAL_MAP_AT`, and
 `SKWINSPX/src/v5/skguidrw.cpp` map marker state and draw owner. The retail
@@ -3859,6 +3863,26 @@ support.
   against SKProject and original-media captures. Verify outdoor HUD and input
   ownership separately. Scripted DOS arrival and the Amiga stat-bar regression
   cover only the tested paths.
+- Active teleporter fields remain blocked in a source-authenticated scene.
+  SKProject `DM2_DRAW_TELEPORTER_TILE` (`SKWINSPX/src/v5/skguivwp.cpp:824+`)
+  selects RAW4 rectangles `0x2be..0x2cd` through `table1d6cc0`, then consumes
+  per-view-cell field/flip/offset bytes from `table1d6ce0`. Existing Firestaff
+  RAW4 helpers can resolve geometry, but the teleporter renderer currently
+  receives neither the source view selector/state nor the per-cell source
+  values and has no RAW4 loader input. Thread those authenticated inputs and
+  the source effect/palette path through the scene renderer before removing
+  the active-scene gate; the old `placements[]` rectangles are not valid
+  parity evidence.
+- Amiga inventory graphics are decoded, but pointer-to-slot input remains
+  unresolved. SKProject v5 `uiinput.cpp` maps already-decoded events 20..65
+  to inventory slots; it does not define Amiga pointer coordinates or their
+  event IDs. The Mac route reconstructs Mac-specific A5 resource tables and
+  cannot supply Amiga hitboxes. The locally provided Amiga media contains
+  installer disks and `dm2_arcsplit` payload pieces, not an installed
+  executable with a presently authenticated Amiga slot table. Recover and
+  disassemble the installed Amiga input owner or find a source-level Amiga
+  reference before binding slot clicks; decoded CHARSHEET pixels alone do not
+  prove hit regions.
 - Continue gameplay and campaign verification using the DMWeb DM2 maps and
   walkthroughs and Greatstone's map, FTL and PAK format references. Both sites
   are accessed over HTTP. Full DM2 completion remains unverified.
