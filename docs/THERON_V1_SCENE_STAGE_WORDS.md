@@ -9,7 +9,8 @@ The $4661 routine updates the two-byte state at $28B9/$28BA. Its ASL
 and ROL establish the carry consumed by ADC #$4E. EOR #$3A updates
 the low byte, then EOR $28BA and ADC #$C3 update the high byte.
 The returned accumulator is the new high byte. The helper requires
-binary arithmetic and caller-owned seed state. It does not initialize
+binary arithmetic and caller-owned seed state. It uses the shared
+source RNG helper for both calls. It does not initialize
 the seed, the rest of the stage arrays or the world pose.
 
 An isolated cold JP trace at frame 4232 observed seed $2942, then
