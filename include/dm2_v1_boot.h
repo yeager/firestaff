@@ -2560,6 +2560,9 @@ typedef struct {
     DM2_V1_InterfaceRect version_text_rect;
     DM2_V1_InterfaceRect primary_text_rect;
     DM2_V1_InterfaceRect secondary_text_rect;
+    char save_list_names[10][35];
+    uint16_t save_list_present_mask;
+    uint8_t save_list_selected_row;
     uint32_t command_hash;
 } DM2_V1_DialogueOpenPanelHostCommand;
 

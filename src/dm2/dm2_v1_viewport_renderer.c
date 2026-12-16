@@ -2498,7 +2498,11 @@ void dm2_v1_viewport_set_gdat_dialogue_open_panel_host_command(
         command->draw.text_size[0] == 0u || command->draw.text_size[1] == 0u ||
         command->draw.text_hash[0] == 0u || command->draw.text_hash[1] == 0u ||
         command->draw.panel_rect_index != DM2_V1_DIALOGUE_OPEN_PANEL_RECT_INDEX ||
+        command->draw.save_list_rect_index !=
+            DM2_V1_DIALOGUE_OPEN_PANEL_SAVE_LIST_RECT ||
         command->panel_rect.w <= 0 || command->panel_rect.h <= 0 ||
+        command->save_list_rect.w <= 0 || command->save_list_rect.h <= 0 ||
+        command->save_list_selected_row > 9u ||
         command->version_text_rect.w <= 0 || command->version_text_rect.h <= 0 ||
         command->primary_text_rect.w <= 0 || command->primary_text_rect.h <= 0 ||
         command->secondary_text_rect.w <= 0 || command->secondary_text_rect.h <= 0 ||
@@ -11695,7 +11699,8 @@ void dm2_v1_render_dialogue_open_panel(DM2_V1_ViewportState *s)
         command->panel_rect.h <= 0 || command->version_text_rect.w <= 0 ||
         command->version_text_rect.h <= 0 || command->primary_text_rect.w <= 0 ||
         command->primary_text_rect.h <= 0 || command->secondary_text_rect.w <= 0 ||
-        command->secondary_text_rect.h <= 0) {
+        command->secondary_text_rect.h <= 0 || command->save_list_rect.w <= 0 ||
+        command->save_list_rect.h <= 0 || command->save_list_selected_row > 9u) {
         dm2_v1_block_source_material(
             s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
         return;
@@ -11744,6 +11749,25 @@ void dm2_v1_render_dialogue_open_panel(DM2_V1_ViewportState *s)
         return;
     }
     s->gdat_dialogue_open_panel_consumed_count = 4;
+    for (unsigned int row = 0u; row < 10u; ++row) {
+        uint16_t bit = (uint16_t)(1u << row);
+        DM2_V1_ViewportRect row_rect = {
+            command->save_list_rect.x,
+            command->save_list_rect.y + 4 + (int)row * 7,
+            command->save_list_rect.w,
+            6
+        };
+        if ((command->save_list_present_mask & bit) == 0u) continue;
+        if (!dm2_v1_render_hud_source_font(
+                s, &row_rect, command->save_list_names[row],
+                row == command->save_list_selected_row ? 15u : 11u,
+                0u, 1)) {
+            dm2_v1_block_source_material(
+                s, DM2_V1_VIEWPORT_BLOCKED_MATERIAL_HUD_CORE);
+            return;
+        }
+        ++s->gdat_dialogue_open_panel_consumed_count;
+    }
     s->gdat_dialogue_open_panel_consumed_hash = command->command_hash;
 }
 

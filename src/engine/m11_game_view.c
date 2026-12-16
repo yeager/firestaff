@@ -2367,63 +2367,39 @@ static int m11_dm2_startup_save_path_for_slot(
 static int m11_dm2_startup_save_select_show_page(M11_GameViewState *state)
 {
     M11_DM2_StartupSaveSlot slots[10];
-    char text[64];
-    char choice1[64];
-    char choice2[64];
-    const char *next = NULL;
-    const char *cancel;
     int slot_count = 0;
-    int first;
-    int visible;
 
     if (!state || !m11_dm2_startup_save_slots(
             state, slots, &slot_count)) {
         if (state) {
             state->dm2StartupSaveSelectActive = 0;
             state->dm2StartupSaveSelectVisibleCount = 0u;
+            memset(state->dm2StartupSaveSelectNames, 0,
+                   sizeof(state->dm2StartupSaveSelectNames));
             m11_set_status(state, NULL, NULL);
         }
         return 0;
     }
-    first = state->dm2StartupSaveSelectPage * 2;
-    if (first < 0 || first >= slot_count) {
-        state->dm2StartupSaveSelectPage = 0;
-        first = 0;
-    }
-    visible = slot_count - first;
-    if (visible > 2) visible = 2;
-    snprintf(text, sizeof(text), "%s %d/%d",
-             m11_translate_for_state(state, "LOAD"), first / 2 + 1,
-             (slot_count + 1) / 2);
-    if (slots[first].label[0]) {
-        snprintf(choice1, sizeof(choice1), "%s", slots[first].label);
-    } else {
-        snprintf(choice1, sizeof(choice1), "%s %u",
-                 m11_translate_for_state(state, "LOAD"),
-                 (unsigned int)slots[first].slot + 1u);
-    }
-    choice2[0] = '\0';
-    if (visible == 2) {
-        if (slots[first + 1].label[0]) {
-            snprintf(choice2, sizeof(choice2), "%s",
-                     slots[first + 1].label);
-        } else {
-            snprintf(choice2, sizeof(choice2), "%s %u",
-                     m11_translate_for_state(state, "LOAD"),
-                     (unsigned int)slots[first + 1].slot + 1u);
-        }
-    }
-    if (first + visible < slot_count) next = "NEXT";
-    cancel = "CANCEL";
-    if (!M11_GameView_ShowDialogOverlayChoices(
-            state, text, choice1, choice2, next, cancel)) {
-        return 0;
-    }
+    memset(state->dm2StartupSaveSelectNames, 0,
+           sizeof(state->dm2StartupSaveSelectNames));
+    memset(state->dm2StartupSaveSelectVisibleSlots, 0,
+           sizeof(state->dm2StartupSaveSelectVisibleSlots));
+    M11_GameView_DismissDialogOverlay(state);
     state->dm2StartupSaveSelectActive = 1;
-    state->dm2StartupSaveSelectVisibleCount = (uint8_t)visible;
-    state->dm2StartupSaveSelectVisibleSlots[0] = slots[first].slot;
-    state->dm2StartupSaveSelectVisibleSlots[1] = visible > 1
-        ? slots[first + 1].slot : 0u;
+    state->dm2StartupSaveSelectVisibleCount = (uint8_t)slot_count;
+    state->dm2StartupSaveSelectSelectedRow = 0;
+    for (int i = 0; i < slot_count; ++i) {
+        uint8_t slot = slots[i].slot;
+        state->dm2StartupSaveSelectVisibleSlots[i] = slot;
+        snprintf(state->dm2StartupSaveSelectNames[slot],
+                 sizeof(state->dm2StartupSaveSelectNames[slot]), "%s",
+                 slots[i].label);
+    }
+    /* Keep the established DM2 startup input dispatch active while the
+     * startup draw branch renders the source panel and row list itself. */
+    state->dialogOverlayActive = 1;
+    state->dialogOverlayText[0] = '\0';
+    state->dialogChoiceCount = slot_count + 1;
     state->dialogSelectedChoice = 1;
     return 1;
 }
@@ -2432,7 +2408,6 @@ static M11_GameInputResult m11_dm2_startup_save_select_handle_choice(
     M11_GameViewState *state, int choice)
 {
     uint8_t visible_count;
-    int next_choice;
 
     if (!state || !state->dm2StartupSaveSelectActive || choice <= 0) {
         return M11_GAME_INPUT_IGNORED;
@@ -2458,16 +2433,10 @@ static M11_GameInputResult m11_dm2_startup_save_select_handle_choice(
         m11_set_status(state, NULL, NULL);
         return M11_GAME_INPUT_REDRAW;
     }
-    next_choice = (int)visible_count + 1;
-    if (visible_count > 0u && choice == next_choice &&
-        state->dialogChoiceCount > next_choice) {
-        ++state->dm2StartupSaveSelectPage;
-        return m11_dm2_startup_save_select_show_page(state)
-            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
-    }
     state->dm2StartupSaveSelectActive = 0;
     state->dm2StartupSaveSelectVisibleCount = 0u;
-    state->dm2StartupSaveSelectPage = 0;
+    memset(state->dm2StartupSaveSelectNames, 0,
+           sizeof(state->dm2StartupSaveSelectNames));
     M11_GameView_DismissDialogOverlay(state);
     return M11_GAME_INPUT_REDRAW;
 }
@@ -2489,6 +2458,11 @@ static M11_GameInputResult m11_dm2_startup_save_select_handle_input(
         state->dialogSelectedChoice =
             ((state->dialogSelectedChoice - 1 +
               (input == M12_MENU_INPUT_UP ? count - 1 : 1)) % count) + 1;
+        if (state->dialogSelectedChoice <=
+            state->dm2StartupSaveSelectVisibleCount) {
+            state->dm2StartupSaveSelectSelectedRow =
+                state->dialogSelectedChoice - 1;
+        }
         return M11_GAME_INPUT_REDRAW;
     }
     if (input == M12_MENU_INPUT_ACCEPT || input == M12_MENU_INPUT_ACTION) {
@@ -46835,6 +46809,7 @@ static M11_GameInputResult m11_dm2_handle_startup_pointer(
     DM2_V1_StartupHostActionReceipt action_receipt;
     DM2_V1_StartupMenuAuxPointerLayout aux_layout;
     DM2_V1_StartupMenuPointerHitReceipt source_hit;
+    DM2_V1_DialogueSavePointerReceipt save_pointer;
 
     if (!state ||
         state->sourceKind != M11_GAME_SOURCE_DM2_BOOT ||
@@ -46928,6 +46903,28 @@ static M11_GameInputResult m11_dm2_handle_startup_pointer(
     if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) == 0) {
         return M11_GAME_INPUT_IGNORED;
     }
+    if (state->dm2StartupSaveSelectActive) {
+        memset(&save_pointer, 0, sizeof(save_pointer));
+        if (!dm2_v1_boot_dialogue_save_pointer_receipt(
+                (DM2_V1_BootProfile *)state->dm2BootProfile, 451u, 451u,
+                y, &save_pointer) || !save_pointer.valid ||
+            x < save_pointer.event_rect.x ||
+            x >= save_pointer.event_rect.x + save_pointer.event_rect.w ||
+            save_pointer.selected_slot < 0 ||
+            save_pointer.selected_slot >= 10) {
+            return M11_GAME_INPUT_IGNORED;
+        }
+        for (unsigned int i = 0u;
+             i < state->dm2StartupSaveSelectVisibleCount && i < 10u; ++i) {
+            if (state->dm2StartupSaveSelectVisibleSlots[i] ==
+                (uint8_t)save_pointer.selected_slot) {
+                state->dm2StartupSaveSelectSelectedRow = (int)i;
+                state->dialogSelectedChoice = (int)i + 1;
+                return M11_GAME_INPUT_REDRAW;
+            }
+        }
+        return M11_GAME_INPUT_IGNORED;
+    }
     memset(&source_hit, 0, sizeof(source_hit));
     if (dm2_v1_boot_startup_menu_pointer_hit(
             (DM2_V1_BootProfile *)state->dm2BootProfile, x, y,
@@ -46950,7 +46947,6 @@ static M11_GameInputResult m11_dm2_handle_startup_pointer(
             return M11_GAME_INPUT_IGNORED;
         }
         state->dm2StartupSaveSelectActive = 1;
-        state->dm2StartupSaveSelectPage = 0;
         if (m11_dm2_startup_save_select_show_page(state)) {
             return M11_GAME_INPUT_REDRAW;
         }
@@ -46986,7 +46982,6 @@ static M11_GameInputResult m11_dm2_handle_startup_pointer(
             return M11_GAME_INPUT_IGNORED;
         }
         state->dm2StartupSaveSelectActive = 1;
-        state->dm2StartupSaveSelectPage = 0;
         if (m11_dm2_startup_save_select_show_page(state)) {
             return M11_GAME_INPUT_REDRAW;
         }
@@ -76677,10 +76672,12 @@ static int m11_draw_dm2_save_dialogue_panel(
     const uint8_t *font_rows = NULL;
     uint32_t font_hash = 0u;
     uint8_t action_palette[16];
+    int expected_consumed_count = 4;
 
     if (!state || !framebuffer ||
         state->sourceKind != M11_GAME_SOURCE_DM2_BOOT ||
-        !state->dm2SaveDialoguePanelActive || !state->dm2BootProfile ||
+        (!state->dm2SaveDialoguePanelActive &&
+         !state->dm2StartupSaveSelectActive) || !state->dm2BootProfile ||
         framebufferWidth < DM2_VP_WIDTH ||
         framebufferHeight < DM2_VP_HEIGHT) {
         return 0;
@@ -76696,6 +76693,38 @@ static int m11_draw_dm2_save_dialogue_panel(
         !dm2_v1_boot_interface_action_table(profile, &action_table) ||
         !dm2_v1_boot_interface_font_table(profile, &font_rows, &font_hash)) {
         return 0;
+    }
+    if (state->dm2StartupSaveSelectActive) {
+        command.save_list_selected_row = state->dm2StartupSaveSelectVisibleSlots[
+            state->dm2StartupSaveSelectSelectedRow];
+        for (unsigned int i = 0u;
+             i < state->dm2StartupSaveSelectVisibleCount && i < 10u; ++i) {
+            uint8_t slot = state->dm2StartupSaveSelectVisibleSlots[i];
+            if (slot < 10u) {
+                command.save_list_present_mask |= (uint16_t)(1u << slot);
+            }
+        }
+        for (unsigned int row = 0u; row < 10u; ++row) {
+            if (command.save_list_present_mask & (uint16_t)(1u << row)) {
+                ++expected_consumed_count;
+            }
+            snprintf(command.save_list_names[row],
+                     sizeof(command.save_list_names[row]), "%s",
+                     state->dm2StartupSaveSelectNames[row]);
+        }
+        /* Bind the host supplied slot labels and selection to this draw
+         * receipt; stale or mismatched list data cannot reuse the base panel
+         * hash. */
+        for (size_t i = 0u; i < sizeof(command.save_list_names); ++i) {
+            command.command_hash =
+                (command.command_hash ^
+                 ((const uint8_t *)command.save_list_names)[i]) * 16777619u;
+        }
+        command.command_hash =
+            (command.command_hash ^ command.save_list_present_mask) * 16777619u;
+        command.command_hash =
+            (command.command_hash ^ command.save_list_selected_row) * 16777619u;
+        if (command.command_hash == 0u) command.command_hash = 1u;
     }
     memcpy(action_palette, interface_palette.palette16,
            sizeof(action_palette));
@@ -76715,7 +76744,8 @@ static int m11_draw_dm2_save_dialogue_panel(
     dm2_v1_viewport_set_gdat_dialogue_open_panel_host_command(
         &viewport, &command, 1);
     dm2_v1_render_dialogue_open_panel(&viewport);
-    return viewport.gdat_dialogue_open_panel_consumed_count == 4 &&
+    return viewport.gdat_dialogue_open_panel_consumed_count ==
+            expected_consumed_count &&
         viewport.gdat_dialogue_open_panel_consumed_hash == command.command_hash &&
         viewport.blocked_material_draw_count == 0;
 }
@@ -89361,6 +89391,10 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             /* SHOW_MENU_SCREEN and DM2_SHOW_CREDITS own pixels, input and
              * music, not an M11 status line.  A missing source image stays
              * black/fails closed; a decoded one is presented directly. */
+            if (((const M11_GameViewState *)state)->dm2StartupSaveSelectActive) {
+                (void)m11_draw_dm2_save_dialogue_panel(
+                    state, framebuffer, framebufferWidth, framebufferHeight);
+            }
             (void)startup_menu_drawn;
             m11_draw_ra_overlay(state, framebuffer, framebufferWidth,
                                 framebufferHeight);
@@ -91054,10 +91088,12 @@ int M11_GameView_DismissDialogOverlay(M11_GameViewState* state) {
     state->dm2MacOpenGameActive = 0;
     state->dm2MacOpenGamePage = 0;
     state->dm2StartupSaveSelectActive = 0;
-    state->dm2StartupSaveSelectPage = 0;
+    state->dm2StartupSaveSelectSelectedRow = 0;
     state->dm2StartupSaveSelectVisibleCount = 0u;
     memset(state->dm2StartupSaveSelectVisibleSlots, 0,
            sizeof(state->dm2StartupSaveSelectVisibleSlots));
+    memset(state->dm2StartupSaveSelectNames, 0,
+           sizeof(state->dm2StartupSaveSelectNames));
     state->dialogOverlayText[0] = '\0';
     state->dialogChoiceCount = 0;
     memset(state->dialogChoices, 0, sizeof(state->dialogChoices));

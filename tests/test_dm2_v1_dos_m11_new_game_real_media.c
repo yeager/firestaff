@@ -778,11 +778,12 @@ int main(int argc, char **argv)
         M11_GameView_Shutdown(&view);
         puts("PASS: DM2 DOS title RESUME selects and restores authentic SKSAVE0.DAT");
     }
-    /* A retail archive with four populated slots reaches the second chooser
-     * page. Navigate to the source slot 3 label, then restore its real pose. */
+    /* A retail archive with four populated slots exposes them in one
+     * source-geometry list. Navigate to numbered slot 3, then restore it. */
     {
         DM2_SKSaveCorpusReceipt corpus;
         DM2_V1_BootProfile *profile;
+        DM2_V1_DialogueOpenPanelHostCommand save_panel;
         DM2_V1_StartupMenuPointerLayout resume_layout;
         char save_root[1024];
 
@@ -818,7 +819,9 @@ int main(int argc, char **argv)
         profile = (DM2_V1_BootProfile *)view.dm2BootProfile;
         memset(&resume_layout, 0, sizeof(resume_layout));
         if (!profile || !dm2_v1_boot_startup_menu_pointer_layout(
-                            profile, &resume_layout) || !resume_layout.valid) {
+                            profile, &resume_layout) || !resume_layout.valid ||
+            !dm2_v1_boot_dialogue_open_panel_host_command(profile,
+                                                          &save_panel)) {
             fputs("FAIL: second DM2 DOS RESUME did not admit its source hitbox\n",
                   stderr);
             M11_GameView_Shutdown(&view);
@@ -838,16 +841,17 @@ int main(int argc, char **argv)
                 M11_GAME_INPUT_REDRAW ||
             M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) !=
                 M11_GAME_INPUT_REDRAW ||
-            M11_GameView_GetDialogSelectedChoice(&view) != 3 ||
-            M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) !=
-                M11_GAME_INPUT_REDRAW ||
-            !view.dm2StartupSaveSelectActive ||
-            view.dm2StartupSaveSelectPage != 1 ||
-            view.dialogChoiceCount != 3 ||
-            M11_GameView_GetDialogSelectedChoice(&view) != 1 ||
             M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) !=
                 M11_GAME_INPUT_REDRAW ||
-            M11_GameView_GetDialogSelectedChoice(&view) != 2 ||
+            M11_GameView_GetDialogSelectedChoice(&view) != 4 ||
+            view.dialogChoiceCount !=
+                (int)view.dm2StartupSaveSelectVisibleCount + 1 ||
+            M11_GameView_HandlePointerButton(
+                &view, save_panel.save_list_rect.x + 1,
+                save_panel.save_list_rect.y + 4 + 7 * 3,
+                DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+            M11_GameView_GetDialogSelectedChoice(&view) != 4 ||
+            view.dm2StartupSaveSelectSelectedRow != 3 ||
             M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) !=
                 M11_GAME_INPUT_REDRAW ||
             view.dm2StartupSaveSelectActive ||
@@ -855,7 +859,7 @@ int main(int argc, char **argv)
             !view.dm2State.level_loaded || view.world.party.mapIndex != 8 ||
             view.dm2State.party_x != 8 || view.dm2State.party_y != 21 ||
             view.dm2State.party_dir != 0) {
-            fputs("FAIL: DM2 DOS title RESUME page navigation did not restore authentic SKSAVE3.DAT\n",
+            fputs("FAIL: DM2 DOS ten-row RESUME selection did not restore authentic SKSAVE3.DAT\n",
                   stderr);
             M11_GameView_Shutdown(&view);
             return 1;

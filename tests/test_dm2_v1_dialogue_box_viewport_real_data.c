@@ -7,6 +7,28 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int text_glyph_uses_palette(
+    const uint8_t *framebuffer,
+    int framebuffer_stride,
+    const uint8_t *font_rows,
+    int x,
+    int y,
+    unsigned char character,
+    uint8_t palette_index)
+{
+    for (int glyph_y = 0; glyph_y < 6; ++glyph_y) {
+        uint8_t bits = font_rows[glyph_y * 128 + character];
+        for (int glyph_x = 0; glyph_x < 3; ++glyph_x) {
+            if ((bits & (0x10u >> (glyph_x * 2))) != 0u &&
+                framebuffer[(y + glyph_y) * framebuffer_stride + x + glyph_x] ==
+                    palette_index) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -158,6 +180,22 @@ int main(void)
     dm2_v1_viewport_set_gdat_interface_font(&viewport, font_rows, font_hash);
     dm2_v1_viewport_set_gdat_interface_text_palette(
         &viewport, 1, interface_palette.hash, action_palette);
+    open_panel.save_list_present_mask = 0x03ffu;
+    open_panel.save_list_selected_row = 7u;
+    for (unsigned int row = 0u; row < 10u; ++row) {
+        snprintf(open_panel.save_list_names[row],
+                 sizeof(open_panel.save_list_names[row]), "ROW %u", row + 1u);
+    }
+    for (size_t i = 0u; i < sizeof(open_panel.save_list_names); ++i) {
+        open_panel.command_hash =
+            (open_panel.command_hash ^
+             ((const uint8_t *)open_panel.save_list_names)[i]) * 16777619u;
+    }
+    open_panel.command_hash =
+        (open_panel.command_hash ^ open_panel.save_list_present_mask) * 16777619u;
+    open_panel.command_hash =
+        (open_panel.command_hash ^ open_panel.save_list_selected_row) * 16777619u;
+    if (open_panel.command_hash == 0u) open_panel.command_hash = 1u;
     dm2_v1_viewport_set_gdat_dialogue_open_panel_host_command(
         &viewport, &open_panel, 1);
     dm2_v1_render_dialogue_open_panel(&viewport);
@@ -170,12 +208,27 @@ int main(void)
         open_panel.version_text_rect.w <= 0 ||
         open_panel.primary_text_rect.w <= 0 ||
         open_panel.secondary_text_rect.w <= 0 ||
-        viewport.gdat_dialogue_open_panel_consumed_count != 4 ||
+        open_panel.draw.save_list_rect_index != 451u ||
+        open_panel.save_list_rect.w <= 0 || open_panel.save_list_rect.h <= 0 ||
+        viewport.gdat_dialogue_open_panel_consumed_count != 14 ||
         viewport.gdat_dialogue_open_panel_consumed_hash != open_panel.command_hash ||
         viewport.blocked_material_draw_count != 0) {
         fprintf(stderr, "FAIL: canonical open dialogue panel did not consume its source labels (%s/%s/%s)\n",
                 open_panel.draw.version_text, open_panel.draw.text[0],
                 open_panel.draw.text[1]);
+        ++failures;
+    }
+    if (!text_glyph_uses_palette(
+            framebuffer, DM2_VP_WIDTH, font_rows,
+            open_panel.save_list_rect.x,
+            open_panel.save_list_rect.y + 4, 'R', action_palette[11]) ||
+        !text_glyph_uses_palette(
+            framebuffer, DM2_VP_WIDTH, font_rows,
+            open_panel.save_list_rect.x,
+            open_panel.save_list_rect.y + 4 + 7 * 7, 'R',
+            action_palette[15])) {
+        fputs("FAIL: save list rows did not draw with source selected/unselected colors\n",
+              stderr);
         ++failures;
     }
 

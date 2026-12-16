@@ -2157,9 +2157,10 @@ typedef struct M11_GameViewState {
      * only its page and corpus identity; every display/selection rebuilds
      * the admitted retail SKSave list before acting on a slot. */
     int dm2StartupSaveSelectActive;
-    int dm2StartupSaveSelectPage;
+    int dm2StartupSaveSelectSelectedRow;
     uint8_t dm2StartupSaveSelectVisibleCount;
-    uint8_t dm2StartupSaveSelectVisibleSlots[2];
+    uint8_t dm2StartupSaveSelectVisibleSlots[10];
+    char dm2StartupSaveSelectNames[10][35];
     /* Macintosh File/Open Game is a source-save chooser, rather than a
      * quickload alias.  It retains only navigation state; each confirmation
      * rescans and imports the exact original candidate in memory. */

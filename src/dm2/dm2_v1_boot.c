@@ -11635,7 +11635,10 @@ int dm2_v1_boot_dialogue_open_panel_host_command(
             DM2_V1_DIALOGUE_OPEN_PANEL_SECONDARY_TEXT_RECT,
             dm2_v1_boot_dialogue_text_width(out_command->draw.text[1],
                                              out_command->draw.text_size[1]),
-            6, &out_command->secondary_text_rect)) {
+            6, &out_command->secondary_text_rect) ||
+        !dm2_v1_boot_expand_hud_rect(raw, raw_size,
+            out_command->draw.save_list_rect_index,
+            &out_command->save_list_rect)) {
         memset(out_command, 0, sizeof(*out_command));
         return 0;
     }
@@ -11659,6 +11662,16 @@ int dm2_v1_boot_dialogue_open_panel_host_command(
         hash = dm2_v1_boot_packaged_capture_hash_step(
             hash, (uint32_t)rects[i]->h);
     }
+    hash = dm2_v1_boot_packaged_capture_hash_step(
+        hash, out_command->draw.save_list_rect_index);
+    hash = dm2_v1_boot_packaged_capture_hash_step(
+        hash, (uint32_t)out_command->save_list_rect.x);
+    hash = dm2_v1_boot_packaged_capture_hash_step(
+        hash, (uint32_t)out_command->save_list_rect.y);
+    hash = dm2_v1_boot_packaged_capture_hash_step(
+        hash, (uint32_t)out_command->save_list_rect.w);
+    hash = dm2_v1_boot_packaged_capture_hash_step(
+        hash, (uint32_t)out_command->save_list_rect.h);
     out_command->command_hash = hash ? hash : 1u;
     out_command->valid = 1;
     return 1;

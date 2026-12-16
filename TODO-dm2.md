@@ -1,3 +1,18 @@
+2026-12-16 DM2 DOS Resume list integration: the PC Resume chooser now keeps
+all discovered numbered slots in one source-geometry list, uses the
+authenticated `RECT_451` and source font/palette, and draws selection with
+palette 15 versus 11 for other populated rows. It is composed over the
+source-owned startup panel and keeps the existing exact `.DAT`/`.BAK` load
+selection. Reference: SKProject `SKW_SELECT_LOAD_GAME` and
+`SKW_2066_398a` (`c_savegame.cpp:96-140`, `dm2bya.cpp:1622-1637`), with the
+v5 equivalents in `sksvgame.cpp:744-786` and `uidialog.cpp:454-482`.
+`test_dm2_v1_dialogue_box_viewport_real_data` passes against the local DOS
+archive, including all ten rows and selected/unselected source-font colors.
+The M11 real-media integration test now covers the one-list keyboard route
+and `RECT_451` pointer selection, but has only passed compiler syntax checks;
+its runtime menu/load path and screenshot remain unverified. Empty rows and
+non-PC save formats remain unverified.
+
 2026-12-16 current-source startup/runtime verification: commit `218b6edeb`
 was built as Firestaff v3.0.430 on TRV2 and tested locally against the original
 DOS archive without copying game media to TRV2. The DOS test verified the
