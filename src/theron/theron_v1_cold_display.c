@@ -15,8 +15,10 @@ static void write_word(Theron_V1_VdcDevice *vdc, uint8_t reg, uint16_t word)
 bool theron_v1_cold_display_begin(Theron_V1_ColdDisplay *state,
     Theron_V1_ColdDisplayShadows *shadows, Theron_V1_VdcDevice *vdc, bool us)
 {
-    if (!state || !shadows || !vdc || !(shadows->cr_low & 8u) ||
-        (shadows->bios_flags & 2u)) return false;
+    if (!state || !shadows || !vdc ||
+        (state->phase != THERON_COLD_DISPLAY_IDLE &&
+         state->phase != THERON_COLD_DISPLAY_READY) ||
+        !(shadows->cr_low & 8u) || (shadows->bios_flags & 2u)) return false;
     /* $4006-$4015, E09F and E09C. */
     shadows->satb = 0x7f00u;
     write_word(vdc, 0x13u, shadows->satb);

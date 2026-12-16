@@ -11,6 +11,7 @@ typedef struct {
 } Theron_V1_ColdDisplayShadows;
 
 typedef enum {
+    THERON_COLD_DISPLAY_IDLE,
     THERON_COLD_DISPLAY_WAIT_BACKGROUND,
     THERON_COLD_DISPLAY_WAIT_SPRITES,
     THERON_COLD_DISPLAY_READY
@@ -20,7 +21,9 @@ typedef struct {
     Theron_V1_ColdDisplayPhase phase;
 } Theron_V1_ColdDisplay;
 
-/* Project the normal $4006-$402C startup calls. US selects $42BF instead
+/* Initialize state to zero before first use. Begin accepts idle or ready
+ * state and rejects an already pending startup.
+ * Project the normal $4006-$402C startup calls. US selects $42BF instead
  * of JP $42BC. Requires the ordinary enabled VBlank IRQ path (F3 bit 3
  * set and F5 bit 1 clear). Emits SATB and DCR port writes, installs the
  * callback shadow and sets the background-enable shadow. No VBlank occurs
