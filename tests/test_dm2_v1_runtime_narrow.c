@@ -7,6 +7,117 @@
 #include <stdio.h>
 #include <string.h>
 
+typedef struct {
+    int merchant;
+    int bulk;
+    int inventory[4];
+    int inventory_count;
+    int shop[4];
+    int shop_count;
+    int opened_moneyboxes;
+    int noise_count;
+    int noise_item;
+} MerchantFixture;
+
+static int merchant_is_merchant(void *ctx, int creature_idx)
+{
+    MerchantFixture *f = ctx;
+    assert(creature_idx == 42);
+    return f->merchant;
+}
+static int32_t merchant_next_inventory(void *ctx, int creature_idx)
+{
+    MerchantFixture *f = ctx;
+    assert(creature_idx == 42);
+    return f->inventory_count ? f->inventory[0] : -1;
+}
+static int32_t merchant_next_shop(void *ctx, int creature_idx)
+{
+    MerchantFixture *f = ctx;
+    assert(creature_idx == 42);
+    return f->shop_count ? f->shop[0] : -1;
+}
+static int merchant_bulk(void *ctx, int creature_idx)
+{
+    MerchantFixture *f = ctx;
+    assert(creature_idx == 42);
+    return f->bulk;
+}
+static int merchant_is_moneybox(void *ctx, int32_t item)
+{
+    (void)ctx;
+    return item == 9;
+}
+static void merchant_open_moneybox(void *ctx, int32_t item)
+{
+    MerchantFixture *f = ctx;
+    assert(item == 9);
+    ++f->opened_moneyboxes;
+}
+static void merchant_place(void *ctx, int creature_idx, int32_t item)
+{
+    MerchantFixture *f = ctx;
+    assert(creature_idx == 42 && f->inventory_count > 0);
+    assert(f->inventory[0] == item);
+    memmove(f->inventory, f->inventory + 1,
+            (size_t)(--f->inventory_count) * sizeof(f->inventory[0]));
+    f->shop[f->shop_count++] = (int)item;
+}
+static void merchant_noise(void *ctx, int creature_idx, int32_t item)
+{
+    MerchantFixture *f = ctx;
+    assert(creature_idx == 42);
+    ++f->noise_count;
+    f->noise_item = (int)item;
+}
+static void merchant_take(void *ctx, int creature_idx, int32_t item)
+{
+    MerchantFixture *f = ctx;
+    assert(creature_idx == 42 && f->shop_count > 0);
+    assert(f->shop[0] == item);
+    memmove(f->shop, f->shop + 1,
+            (size_t)(--f->shop_count) * sizeof(f->shop[0]));
+    f->inventory[f->inventory_count++] = (int)item;
+}
+
+static void test_merchant_place_and_take(void)
+{
+    MerchantFixture f = {0};
+    DM2_V1_PlaceMerchandiseCallbacks place = {
+        merchant_is_merchant, merchant_next_inventory, merchant_bulk,
+        merchant_is_moneybox, merchant_open_moneybox, merchant_place,
+        merchant_noise
+    };
+    DM2_V1_TakeMerchandiseCallbacks take = {
+        merchant_is_merchant, merchant_next_shop, merchant_bulk, merchant_take
+    };
+    f.merchant = 1;
+    f.inventory[0] = 9;
+    f.inventory[1] = 12;
+    f.inventory[2] = 17;
+    f.inventory_count = 3;
+    assert(dm2_v1_place_merchandise(42, &place, &f) == 0);
+    assert(f.inventory_count == 2 && f.inventory[0] == 12);
+    assert(f.shop_count == 1 && f.shop[0] == 9);
+    assert(f.opened_moneyboxes == 1);
+    assert(f.noise_count == 1 && f.noise_item == 9);
+
+    f.bulk = 1;
+    assert(dm2_v1_place_merchandise(42, &place, &f) == 0);
+    assert(f.inventory_count == 0);
+    assert(f.shop_count == 3 && f.shop[1] == 12 && f.shop[2] == 17);
+    assert(f.noise_count == 2 && f.noise_item == 12);
+    /* Each handler invocation queues noise for only its first moved item. */
+
+    assert(dm2_v1_take_merchandise(42, &take, &f) == 0);
+    assert(f.shop_count == 0 && f.inventory_count == 3);
+    assert(f.inventory[0] == 9 && f.inventory[1] == 12 && f.inventory[2] == 17);
+    assert(dm2_v1_take_merchandise(42, &take, &f) == 1);
+    f.merchant = 0;
+    assert(dm2_v1_place_merchandise(42, &place, &f) == 1);
+    puts("test_merchant_place_and_take OK");
+}
+
 /* ---- timer category: DM2_PROCESS_TIMER_RESURRECTION ----
  * Note: the narrow 3-param form declared in runtime_narrow was superseded
  * by the receipt-based 4-param form in dm2_v1_tim_proc_pc34_compat.
@@ -385,7 +496,7 @@ static void test_creature_can_handle_it_class_above_31(void)
 
     /* Highest reachable class, 0x3d == 61. */
     caps.handle_mask = (uint64_t)1 << 61;
-    assert(dm2_v1_creature_can_handle_it(&caps, 0x143d, 0, NULL, NULL) != 0);
+    assert(dm2_v1_creature_can_handle_it(&caps, 0x143d, 0x3d, NULL, NULL) != 0);
 
     /* 0x3e follows the moneybox sentinel rule; 0x3f is the all-items rule. */
     caps.handle_mask = ~(uint64_t)0;
@@ -402,6 +513,7 @@ static void test_creature_can_handle_it_class_above_31(void)
 
 int main(void)
 {
+    test_merchant_place_and_take();
     test_creature_can_handle_it_class_above_31();
     test_wound_player();
     test_adjust_skills();

@@ -35,6 +35,7 @@
 #include "dm2_v1_dbitem_alloc_pc34_compat.h"
 #include "dm2_v1_random_pc34_compat.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_merchandise_pc34_compat.h"
 #include "dm2_v1_viewport_renderer.h"
 #include "dm2_v1_change_player_pos_pc34_compat.h"
 #include "dm2_v1_gdat_hud_m11_command.h"
@@ -8771,6 +8772,9 @@ static int32_t dm2_runtime_ccm_proceed_walking(
 static int dm2_runtime_ccm_creature_shoot(
     DM2_RuntimeCcmGoalContext *goal, uint8_t *slot,
     uint16_t creature_type);
+static int32_t dm2_runtime_ccm_merchandise(
+    DM2_RuntimeCcmGoalContext *goal, uint8_t command, uint8_t *slot,
+    uint16_t creature_type);
 
 /* c_1c9a.cpp FIND_WALK_PATH adapters.  These callbacks deliberately expose
  * only the currently committed GAME_LOAD map and party owners.  Tile
@@ -9245,6 +9249,10 @@ static int32_t dm2_runtime_ccm_proceed_walking(
         return 0;
     if (command == 0x08u || command == 0x26u)
         return dm2_runtime_ccm_attack_party(goal, command, creature_type);
+    if (command == DM2_CCM_PLACE_MERCHANDISE ||
+        command == DM2_CCM_TAKE_MERCHANDISE)
+        return dm2_runtime_ccm_merchandise(
+            goal, command, slot, creature_type);
     rt = goal->runtime;
     if (command == 0x06u || command == 0x07u) {
         DM2_V1_CreatureCCM06Callbacks callbacks;
@@ -25357,6 +25365,444 @@ creature_shoot_rollback:
     rt->session_rng = rng_before;
     free(raw_before);
     return -1;
+}
+
+typedef struct {
+    DM2_RuntimeCcmGoalContext *goal;
+    uint8_t *slot;
+    uint8_t creature_type;
+    uint8_t source_variant;
+    uint16_t mask_variant;
+    DM2_RuntimeCreatureMaskContext mask_context;
+    DM2_V1_CreatureCanHandleCallbacks mask_callbacks;
+    int failed;
+} DM2_RuntimeCcmMerchandise;
+
+static int dm2_runtime_ccm_merchandise_is_merchant(void *, int);
+static int32_t dm2_runtime_ccm_merchandise_next_inventory_item(void *, int);
+static int dm2_runtime_ccm_merchandise_is_moneybox(void *, int32_t);
+static void dm2_runtime_ccm_merchandise_mark_moneybox_opened(void *, int32_t);
+static void dm2_runtime_ccm_merchandise_place_item(void *, int, int32_t);
+static void dm2_runtime_ccm_merchandise_queue_noise(void *, int, int32_t);
+static int dm2_runtime_ccm_merchandise_bulk_active(void *, int);
+static int32_t dm2_runtime_ccm_merchandise_next_shop_item(void *, int);
+static void dm2_runtime_ccm_merchandise_take_item(void *, int, int32_t);
+
+static int dm2_runtime_ccm_merchandise_sync_record(
+    DM2_RuntimeCcmMerchandise *merch, int16_t handle)
+{
+    DM2_V1_RuntimeState *rt;
+    DM2_V1_DungeonData *dungeon;
+    const uint8_t *source;
+    const uint8_t *raw_const;
+    uint8_t *raw;
+    int raw_size = 0;
+    int record_size;
+    if (!merch || !merch->goal || !(rt = merch->goal->runtime) ||
+        !rt->boot || !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
+        !dungeon->raw_data ||
+        !(source = dm2_v1_record_pool_address(&rt->record_pools, handle)) ||
+        (record_size = dm2_v1_record_pool_record_size(
+             dm2_v1_record_handle_pool(handle))) <= 0 ||
+        !(raw_const = dm2_v1_dungeon_get_thing_record(
+              dungeon, (uint16_t)handle, NULL, NULL, &raw_size)) ||
+        raw_size < record_size) {
+        if (merch) merch->failed = 1;
+        return 0;
+    }
+    raw = (uint8_t *)(uintptr_t)raw_const;
+    memcpy(raw, source, (size_t)record_size);
+    return 1;
+}
+
+static int dm2_runtime_ccm_merchandise_accepts(
+    DM2_RuntimeCcmMerchandise *merch, uint16_t item)
+{
+    DM2_V1_CreatureCanHandleState state;
+    int db = dm2_v1_record_handle_pool((int16_t)item);
+    if (!merch || !merch->slot || db < 5 || db > 10) return 0;
+    memset(&state, 0, sizeof(state));
+    state.item_record = item;
+    state.capability = merch->slot[0x1e];
+    state.creature_type = merch->creature_type;
+    state.mask_variant = merch->mask_variant;
+    state.source_variant = merch->source_variant;
+    return dm2_v1_creature_can_handle_it_source_state(
+        &state, &merch->mask_callbacks, &merch->mask_context);
+}
+
+static int32_t dm2_runtime_ccm_merchandise_next_in_possession(
+    DM2_RuntimeCcmMerchandise *merch)
+{
+    DM2_V1_RuntimeState *rt;
+    const uint8_t *creature;
+    int16_t link;
+    if (!merch || !merch->goal || !(rt = merch->goal->runtime) ||
+        !(creature = dm2_v1_record_pool_address(
+              &rt->record_pools, merch->goal->record_handle)) ||
+        dm2_v1_record_pool_record_size(4) < 10) {
+        if (merch) merch->failed = 1;
+        return -1;
+    }
+    link = (int16_t)dm2_runtime_record_rd16(rt, creature + 2u);
+    for (int step = 0; step < 512; ++step) {
+        uint16_t item = (uint16_t)link;
+        int16_t next;
+        if (item == 0xfffeu || item == 0xffffu) return -1;
+        if (dm2_runtime_ccm_merchandise_accepts(merch, item))
+            return (int32_t)item;
+        if (!dm2_v1_record_pool_next_link(&rt->record_pools, link, &next) ||
+            (uint16_t)next == item) {
+            merch->failed = 1;
+            return -1;
+        }
+        link = next;
+    }
+    merch->failed = 1;
+    return -1;
+}
+
+static int dm2_runtime_ccm_merchandise_is_merchant(
+    void *context, int creature_idx)
+{
+    DM2_RuntimeCcmMerchandise *merch = context;
+    DM2_V1_RuntimeState *rt;
+    const uint8_t *record;
+    uint16_t flags = 0u;
+    if (!merch || !merch->goal || creature_idx != merch->goal->record_handle ||
+        !(rt = merch->goal->runtime) ||
+        !(record = dm2_v1_record_pool_address(
+              &rt->record_pools, merch->goal->record_handle)) ||
+        !dm2_v1_creature_ai_spec_flags(record[4], &flags)) {
+        if (merch) merch->failed = 1;
+        return 0;
+    }
+    return (flags & 1u) != 0u;
+}
+
+static int32_t dm2_runtime_ccm_merchandise_next_inventory_item(
+    void *context, int creature_idx)
+{
+    DM2_RuntimeCcmMerchandise *merch = context;
+    if (!dm2_runtime_ccm_merchandise_is_merchant(context, creature_idx))
+        return -1;
+    return dm2_runtime_ccm_merchandise_next_in_possession(merch);
+}
+
+static int dm2_runtime_ccm_merchandise_bulk_active(
+    void *context, int creature_idx)
+{
+    DM2_RuntimeCcmMerchandise *merch = context;
+    if (!merch || !merch->slot || !merch->goal ||
+        creature_idx != merch->goal->record_handle) return 0;
+    return (merch->slot[0x1e] & 0x40u) != 0u;
+}
+
+static int dm2_runtime_ccm_merchandise_is_moneybox(
+    void *context, int32_t item)
+{
+    DM2_RuntimeCcmMerchandise *merch = context;
+    DM2_RuntimeHandActivationQuery query;
+    if (!merch || !merch->goal || !merch->goal->runtime ||
+        item < 0 || item > 0xffff) return 0;
+    query.rt = merch->goal->runtime;
+    query.hero_index = -1;
+    return dm2_runtime_hand_is_moneybox(&query, (uint16_t)item);
+}
+
+static void dm2_runtime_ccm_merchandise_mark_moneybox_opened(
+    void *context, int32_t item)
+{
+    DM2_RuntimeCcmMerchandise *merch = context;
+    DM2_V1_RuntimeState *rt;
+    uint8_t *record;
+    if (!merch || !merch->goal || !(rt = merch->goal->runtime) ||
+        item < 0 || item > 0xffff ||
+        dm2_v1_record_handle_pool((int16_t)item) != 9 ||
+        !(record = dm2_v1_record_pool_address_mut(
+              &rt->record_pools, (int16_t)item)) ||
+        dm2_v1_record_pool_record_size(9) < 8) {
+        if (merch) merch->failed = 1;
+        return;
+    }
+    record[7] |= 0x04u;
+    (void)dm2_runtime_ccm_merchandise_sync_record(merch, (int16_t)item);
+}
+
+static void dm2_runtime_ccm_merchandise_queue_noise(
+    void *context, int creature_idx, int32_t item_value)
+{
+    DM2_RuntimeCcmMerchandise *merch = context;
+    uint16_t item;
+    DM2_V1_RuntimeState *rt;
+    DM2_V1_SoundQueueEnv env;
+    DM2_V1_SoundQueueReceipt receipt;
+    DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    uint8_t cls1 = 0xffu, cls2 = 0xffu;
+    if (item_value < 0 || item_value > 0xffff) return;
+    item = (uint16_t)item_value;
+    if (!merch || !merch->goal ||
+        creature_idx != merch->goal->record_handle ||
+        !(rt = merch->goal->runtime) ||
+        !rt->sound_queue_ready ||
+        !dm2_v1_skproject_query_cls1_from_record_ex(
+            item, &rt->record_pools, &cls1, &cls1_receipt) ||
+        !cls1_receipt.valid ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            item, &rt->record_pools, &cls2, &cls2_receipt) ||
+        !cls2_receipt.valid) return;
+    env = rt->sound_env;
+    env.current_map = (int16_t)merch->goal->map;
+    env.gametick = rt->tick_count;
+    memset(&receipt, 0, sizeof(receipt));
+    (void)dm2_v1_sound_queue_noise_gen2(
+        &rt->sound_queue, (int8_t)cls1, (int8_t)cls2, 0x85, 0xfe,
+        (int16_t)merch->goal->x, (int16_t)merch->goal->y,
+        1, 0x3a, 0x80, &env, &receipt);
+}
+
+static void dm2_runtime_ccm_merchandise_place_item(
+    void *context, int creature_idx, int32_t item_value)
+{
+    DM2_RuntimeCcmMerchandise *merch = context;
+    DM2_V1_RuntimeState *rt;
+    DM2_V1_DungeonData *dungeon;
+    const uint8_t *creature_const;
+    uint8_t *creature;
+    int16_t head;
+    int16_t direction;
+    int16_t directed_item;
+    DM2_V1_MoveRecordToReceipt move;
+    if (!merch || !merch->goal || creature_idx != merch->goal->record_handle ||
+        item_value < 0 || item_value > 0xffff ||
+        !(rt = merch->goal->runtime) || !rt->boot ||
+        !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
+        !(creature_const = dm2_v1_record_pool_address(
+              &rt->record_pools, merch->goal->record_handle)) ||
+        !(creature = dm2_v1_record_pool_address_mut(
+              &rt->record_pools, merch->goal->record_handle)) ||
+        !dm2_runtime_ccm_merchandise_accepts(merch, (uint16_t)item_value)) {
+        if (merch) merch->failed = 1;
+        return;
+    }
+    head = (int16_t)dm2_runtime_record_rd16(rt, creature_const + 2u);
+    if (!dm2_v1_record_pool_cut_from_list(
+            &rt->record_pools, &head, (int16_t)item_value)) {
+        merch->failed = 1;
+        return;
+    }
+    dm2_runtime_record_wr16(rt, creature + 2u, (uint16_t)head);
+    if (!dm2_runtime_ccm_merchandise_sync_record(
+            merch, merch->goal->record_handle) ||
+        !dm2_runtime_ccm_merchandise_sync_record(
+            merch, (int16_t)item_value)) {
+        merch->failed = 1;
+        return;
+    }
+    direction = (int8_t)merch->slot[0x1c];
+    if (direction == -1)
+        direction = (int16_t)dm2_v1_drops_randdir(&rt->session_rng);
+    else direction &= 3;
+    directed_item = (int16_t)(((uint16_t)item_value & 0x3fffu) |
+                               ((uint16_t)direction << 14));
+    memset(&move, 0, sizeof(move));
+    if (!dm2_v1_move_record_to(
+            &rt->record_pools, dungeon, &rt->timer_queue, directed_item,
+            -1, -1, (int16_t)merch->goal->x, (int16_t)merch->goal->y,
+            direction, merch->goal->map, (uint32_t)rt->tick_count, &move) ||
+        !move.valid || move.fail_closed) {
+        merch->failed = 1;
+        return;
+    }
+}
+
+static int32_t dm2_runtime_ccm_merchandise_next_shop_item(
+    void *context, int creature_idx)
+{
+    DM2_RuntimeCcmMerchandise *merch = context;
+    DM2_V1_RuntimeState *rt;
+    DM2_V1_DungeonData *dungeon;
+    int16_t link;
+    if (!dm2_runtime_ccm_merchandise_is_merchant(context, creature_idx) ||
+        !(rt = merch->goal->runtime) || !rt->boot ||
+        !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data)) {
+        if (merch) merch->failed = 1;
+        return -1;
+    }
+    link = (int16_t)dm2_v1_dungeon_get_first_thing(
+        dungeon, merch->goal->map, merch->goal->x, merch->goal->y);
+    for (int step = 0; step < 512; ++step) {
+        uint16_t item = (uint16_t)link;
+        int16_t next;
+        if (item == 0xfffeu || item == 0xffffu) return -1;
+        if (dm2_v1_record_handle_pool(link) >= 5 &&
+            dm2_v1_record_handle_pool(link) <= 10 &&
+            (merch->slot[0x1c] == 0xffu ||
+             ((item >> 14) & 3u) == (merch->slot[0x1c] & 3u)) &&
+            dm2_runtime_ccm_merchandise_accepts(merch, item))
+            return (int32_t)item;
+        if (!dm2_v1_record_pool_next_link(&rt->record_pools, link, &next) ||
+            (uint16_t)next == item) {
+            merch->failed = 1;
+            return -1;
+        }
+        link = next;
+    }
+    merch->failed = 1;
+    return -1;
+}
+
+static void dm2_runtime_ccm_merchandise_take_item(
+    void *context, int creature_idx, int32_t item_value)
+{
+    DM2_RuntimeCcmMerchandise *merch = context;
+    DM2_V1_RuntimeState *rt;
+    DM2_V1_DungeonData *dungeon;
+    uint8_t *creature;
+    int16_t item, possession;
+    DM2_V1_MoveRecordToReceipt move;
+    if (!merch || !merch->goal || creature_idx != merch->goal->record_handle ||
+        item_value < 0 || item_value > 0xffff ||
+        !(rt = merch->goal->runtime) || !rt->boot ||
+        !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
+        !dm2_runtime_ccm_merchandise_accepts(merch, (uint16_t)item_value) ||
+        !(creature = dm2_v1_record_pool_address_mut(
+              &rt->record_pools, merch->goal->record_handle))) {
+        if (merch) merch->failed = 1;
+        return;
+    }
+    item = (int16_t)item_value;
+    memset(&move, 0, sizeof(move));
+    if (!dm2_v1_move_record_to(
+            &rt->record_pools, dungeon, &rt->timer_queue, item,
+            (int16_t)merch->goal->x, (int16_t)merch->goal->y,
+            -1, -1, -1, merch->goal->map,
+            (uint32_t)rt->tick_count, &move) || !move.valid ||
+        move.fail_closed) {
+        merch->failed = 1;
+        return;
+    }
+    item = (int16_t)((uint16_t)item_value & 0x3fffu);
+    possession = (int16_t)dm2_runtime_record_rd16(rt, creature + 2u);
+    if (!dm2_v1_record_pool_append_to_list(
+            &rt->record_pools, &possession, item)) {
+        merch->failed = 1;
+        return;
+    }
+    dm2_runtime_record_wr16(rt, creature + 2u, (uint16_t)possession);
+    if (!dm2_runtime_ccm_merchandise_sync_record(merch, item) ||
+        !dm2_runtime_ccm_merchandise_sync_record(
+            merch, merch->goal->record_handle))
+        merch->failed = 1;
+}
+
+static int32_t dm2_runtime_ccm_merchandise(
+    DM2_RuntimeCcmGoalContext *goal, uint8_t command, uint8_t *slot,
+    uint16_t creature_type)
+{
+    DM2_RuntimeCcmMerchandise merch;
+    DM2_V1_PlaceMerchandiseCallbacks place_callbacks;
+    DM2_V1_TakeMerchandiseCallbacks take_callbacks;
+    DM2_V1_RuntimeState *rt;
+    DM2_V1_DungeonData *dungeon;
+    const DM2_V1_AssetLoader *loader;
+    const uint8_t *creature;
+    uint16_t ai_flags = 0u;
+    DM2_V1_RecordPoolSet pools_before;
+    DM2_V1_SourceTimerQueue queue_before;
+    DM2_V1_SoundQueueState sound_before;
+    DM2_V1_DropRng rng_before;
+    uint8_t *raw_before = NULL;
+    int32_t source_result;
+
+    memset(&pools_before, 0, sizeof(pools_before));
+    if (!goal || !slot || !(rt = goal->runtime) || !rt->boot ||
+        !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
+        !rt->record_pools_valid || !rt->record_pools.record_graph_complete ||
+        !dungeon->raw_data || dungeon->raw_size <= 0 ||
+        dm2_v1_record_handle_pool(goal->record_handle) != 4 ||
+        !(creature = dm2_v1_record_pool_address(
+              &rt->record_pools, goal->record_handle)) ||
+        dm2_v1_record_pool_record_size(4) < 16 ||
+        creature[4] != (uint8_t)creature_type ||
+        goal->map < 0 || goal->map >= dungeon->level_count ||
+        goal->x < 0 || goal->y < 0 ||
+        goal->x >= dungeon->level_widths[goal->map] ||
+        goal->y >= dungeon->level_heights[goal->map] ||
+        !dm2_v1_creature_ai_spec_flags((int)creature_type, &ai_flags) ||
+        (ai_flags & 1u) == 0u ||
+        (command != DM2_CCM_PLACE_MERCHANDISE &&
+         command != DM2_CCM_TAKE_MERCHANDISE))
+        return 1;
+
+    memset(&merch, 0, sizeof(merch));
+    merch.goal = goal;
+    merch.slot = slot;
+    merch.creature_type = (uint8_t)creature_type;
+    merch.source_variant =
+        (rt->boot->platform == DM2_PLATFORM_PC_EN ||
+         rt->boot->platform == DM2_PLATFORM_PC_FR) ? 5u : 4u;
+    merch.mask_variant = dm2_runtime_record_rd16(rt, creature + 8u);
+    merch.mask_context.goal = goal;
+    merch.mask_context.loader = loader;
+    merch.mask_context.creature_type = (uint8_t)creature_type;
+    merch.mask_context.mask_variant = merch.mask_variant;
+    merch.mask_callbacks.is_moneybox = dm2_runtime_creature_mask_is_moneybox;
+    merch.mask_callbacks.moneybox_is_closed =
+        dm2_runtime_creature_mask_moneybox_closed;
+    merch.mask_callbacks.get_mask_item_index =
+        dm2_runtime_creature_mask_item_index;
+    merch.mask_callbacks.query_item_mask = dm2_runtime_creature_mask_query;
+
+    if (!dm2_v1_record_pool_set_clone(&pools_before, &rt->record_pools) ||
+        !(raw_before = (uint8_t *)malloc((size_t)dungeon->raw_size))) {
+        dm2_v1_record_pool_set_free(&pools_before);
+        free(raw_before);
+        return 1;
+    }
+    memcpy(raw_before, dungeon->raw_data, (size_t)dungeon->raw_size);
+    queue_before = rt->timer_queue;
+    sound_before = rt->sound_queue;
+    rng_before = rt->session_rng;
+    memset(&place_callbacks, 0, sizeof(place_callbacks));
+    place_callbacks.is_merchant = dm2_runtime_ccm_merchandise_is_merchant;
+    place_callbacks.next_inventory_item =
+        dm2_runtime_ccm_merchandise_next_inventory_item;
+    place_callbacks.bulk_transfer_active =
+        dm2_runtime_ccm_merchandise_bulk_active;
+    place_callbacks.is_container_moneybox =
+        dm2_runtime_ccm_merchandise_is_moneybox;
+    place_callbacks.mark_moneybox_opened =
+        dm2_runtime_ccm_merchandise_mark_moneybox_opened;
+    place_callbacks.place_item_on_shop_tile =
+        dm2_runtime_ccm_merchandise_place_item;
+    place_callbacks.queue_shop_noise = dm2_runtime_ccm_merchandise_queue_noise;
+    memset(&take_callbacks, 0, sizeof(take_callbacks));
+    take_callbacks.is_merchant = dm2_runtime_ccm_merchandise_is_merchant;
+    take_callbacks.next_shop_item = dm2_runtime_ccm_merchandise_next_shop_item;
+    take_callbacks.bulk_transfer_active =
+        dm2_runtime_ccm_merchandise_bulk_active;
+    take_callbacks.take_item_into_inventory =
+        dm2_runtime_ccm_merchandise_take_item;
+    source_result = command == DM2_CCM_PLACE_MERCHANDISE
+        ? dm2_v1_place_merchandise(goal->record_handle, &place_callbacks, &merch)
+        : dm2_v1_take_merchandise(goal->record_handle, &take_callbacks, &merch);
+    if (merch.failed) {
+        memcpy(dungeon->raw_data, raw_before, (size_t)dungeon->raw_size);
+        dm2_v1_record_pool_set_free(&rt->record_pools);
+        rt->record_pools = pools_before;
+        memset(&pools_before, 0, sizeof(pools_before));
+        rt->timer_queue = queue_before;
+        rt->sound_queue = sound_before;
+        rt->session_rng = rng_before;
+        free(raw_before);
+        return 1;
+    }
+    dm2_v1_record_pool_set_free(&pools_before);
+    free(raw_before);
+    return source_result;
 }
 
 static int dm2_runtime_hand_is_chest(void *context, uint16_t item_ref)

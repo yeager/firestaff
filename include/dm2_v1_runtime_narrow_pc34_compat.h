@@ -20,6 +20,7 @@
 
 #include <stdint.h>
 #include "dm2_v1_change_player_pos_pc34_compat.h"
+#include "dm2_v1_merchandise_pc34_compat.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -937,42 +938,6 @@ typedef struct {
 
 int32_t dm2_v1_creature_activates_wall(
     int creature_idx, const DM2_V1_CreatureActivatesWallCallbacks *cb, void *ctx);
-
-/* ---- DM2_PLACE_MERCHANDISE (c_creature.cpp:2411) ----
- * A merchant creature (ai spec flags bit0 set) offloads items from its
- * carried inventory onto its shop tile, one at a time, looping while
- * the creature's "bulk transfer" flag (byte@0x1e bit 0x40) stays set.
- * Moneybox containers get flagged as "already opened" once placed. The
- * first placed item queues a shop noise. Returns 1 if nothing was
- * placed (not a merchant, or no eligible items), 0 if at least one item
- * was placed. */
-typedef struct {
-    int (*is_merchant)(void *ctx, int creature_idx);
-    int32_t (*next_inventory_item)(void *ctx, int creature_idx); /* -1 = none left */
-    int (*bulk_transfer_active)(void *ctx, int creature_idx);
-    int (*is_container_moneybox)(void *ctx, int32_t item);
-    void (*mark_moneybox_opened)(void *ctx, int32_t item);
-    void (*place_item_on_shop_tile)(void *ctx, int creature_idx, int32_t item);
-    void (*queue_shop_noise)(void *ctx, int creature_idx, int32_t item);
-} DM2_V1_PlaceMerchandiseCallbacks;
-
-int32_t dm2_v1_place_merchandise(
-    int creature_idx, const DM2_V1_PlaceMerchandiseCallbacks *cb, void *ctx);
-
-/* ---- DM2_TAKE_MERCHANDISE (c_creature.cpp:2509) ----
- * A merchant creature (ai spec flags bit0 set) reclaims unsold
- * merchandise from its shop tile back into its own inventory, looping
- * while the creature's "bulk transfer" flag stays set. Returns 1 if
- * nothing was taken back, 0 if at least one item was reclaimed. */
-typedef struct {
-    int (*is_merchant)(void *ctx, int creature_idx);
-    int32_t (*next_shop_item)(void *ctx, int creature_idx); /* -1 = none left */
-    int (*bulk_transfer_active)(void *ctx, int creature_idx);
-    void (*take_item_into_inventory)(void *ctx, int creature_idx, int32_t item);
-} DM2_V1_TakeMerchandiseCallbacks;
-
-int32_t dm2_v1_take_merchandise(
-    int creature_idx, const DM2_V1_TakeMerchandiseCallbacks *cb, void *ctx);
 
 /* =====================================================================
  * c_item.cpp — item ops

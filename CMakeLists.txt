@@ -7389,6 +7389,7 @@ list(REMOVE_ITEM M10_SOURCES
 # source because the active M11 runtime calls that one transaction.
 list(REMOVE_ITEM M10_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_runtime_narrow_pc34_compat.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_merchandise_pc34_compat.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/dm2/dm2_v1_change_player_pos_pc34_compat.c")
 # `dm2_v1_runtime_parity_pc34_compat.c` contains callback-only timer, record,
 # creature and actuator transcripts with no live DB/CCM owner.  Its sole
