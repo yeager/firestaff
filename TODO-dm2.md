@@ -3420,6 +3420,19 @@ routine owns gameplay UI behavior; both are now `PARTIAL`. All four active
 DOS/SPX definitions also remain `PARTIAL` until their source state gates,
 remaining panels, callbacks, and supported platform routes are covered.
 
+2026-12-16 DM2 DOS food/water/poison HUD follow-up: the source-shaped
+`DM2_DRAW_FOOD_WATER_POISON_PANEL` receipt and compatibility helper are not a
+production panel. `dm2_runtime_populate_hud_party` binds live food/water/poison
+only while its stat bridge reads `source_party`; `DM2_V1_HudPartyState` and the
+DOS M11 renderer do not retain the selected panel mode or draw category-7
+images, food/water bars, labels, and conditional poison from authentic GDAT.
+`REFRESH_PLAYER_STAT_DISP` remains partial, and the named-symbol ledger's
+`IMPLEMENTED_PARITY` label was incorrect; both now record this feature as
+partial. Next, bind the source panel mode and selected hero through the real
+DOS UI event path, then admit authenticated rect/image/palette commands and
+compare a live panel capture with the original. Do not infer this panel from
+`party.curactmode` or a selected portrait alone.
+
 2026-11-02 SKProject 14cd_102e audit correction:
 Compared DOS, SPX v4, SPX v5 and SKULLWIN recursive creature item counters.
 SPX/SKULLWIN recurse into creature possessions and optionally chests, then
