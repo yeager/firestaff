@@ -70566,3 +70566,34 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
     set_tests_properties(theron_v1_scene_handler_return_media PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_scan_resume.c")
+    add_executable(test_theron_v1_scene_scan_resume tests/test_theron_v1_scene_scan_resume.c)
+    target_link_libraries(test_theron_v1_scene_scan_resume PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_scan_resume PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_scan_resume PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_scan_resume_media COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_scan_resume_media.py"
+        "$<TARGET_FILE:test_theron_v1_scene_scan_resume>")
+    set_tests_properties(theron_v1_scene_scan_resume_media PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_a000.c")
+    add_executable(test_theron_v1_scene_a000 tests/test_theron_v1_scene_a000.c)
+    target_link_libraries(test_theron_v1_scene_a000 PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_a000 PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_a000 PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_a000 COMMAND test_theron_v1_scene_a000)
+    set_tests_properties(theron_v1_scene_a000 PROPERTIES LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_scene_a000_disassembly COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_a000_disassembly.py")
+    set_tests_properties(theron_v1_scene_a000_disassembly PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()

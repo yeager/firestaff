@@ -13120,3 +13120,7 @@ saved scan cursor and Y after the far call.
 The [turn validation](docs/THERON_V1_SCENE_TURN_VALIDATE.md) projects
 the regional check and selector routes. The boot scene adapter now accepts
 the live startup clock after its source wait and clear.
+
+The [JP scan resume](docs/theron-scene-scan-resume.md) composes handler
+return with the next slot scan. The [$A000 map probe](docs/source-lock/theron-disassembly/theron-scene-a000-20261216.md)
+accepts a caller-owned live map reader.
