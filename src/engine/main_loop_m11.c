@@ -12417,8 +12417,10 @@ static int m11_push_script_event_token(const char* token, size_t len) {
         return 1;
     }
 
-    if (strncmp(buffer, "key:", 4) == 0) {
-        const char *keyName = buffer + 4;
+    if (strncmp(buffer, "key:", 4) == 0 ||
+        strncmp(buffer, "repeat-key:", 11) == 0) {
+        int repeat = strncmp(buffer, "repeat-key:", 11) == 0;
+        const char *keyName = buffer + (repeat ? 11 : 4);
         int commandModifier = strncmp(keyName, "command+", 8) == 0;
         if (commandModifier) keyName += 8;
         /* A key: token is one complete press, as consecutive CLI key:
@@ -12433,7 +12435,7 @@ static int m11_push_script_event_token(const char* token, size_t len) {
 #if SDL_VERSION_ATLEAST(3, 0, 0)
         ev.type = SDL_EVENT_KEY_DOWN;
         ev.key.down = true;
-        ev.key.repeat = false;
+        ev.key.repeat = repeat != 0;
         ev.key.key = (SDL_Keycode)m11_script_keycode_from_name(keyName);
         ev.key.scancode = SDL_GetScancodeFromKey(ev.key.key, NULL);
         /* SDL3's keycode-to-scancode conversion has no mapping for keypad
@@ -12457,12 +12459,13 @@ static int m11_push_script_event_token(const char* token, size_t len) {
 #else
         ev.type = SDL_KEYDOWN;
         ev.key.state = SDL_PRESSED;
-        ev.key.repeat = 0;
+        ev.key.repeat = repeat != 0;
         ev.key.keysym.sym = (SDL_Keycode)m11_script_keycode_from_name(keyName);
         ev.key.keysym.scancode = SDL_GetScancodeFromKey(ev.key.keysym.sym);
         if (commandModifier) ev.key.keysym.mod = KMOD_GUI;
 #endif
         if(SDL_PushEvent(&ev)<=0)return 0;
+        if (repeat) return 1;
 #if SDL_VERSION_ATLEAST(3, 0, 0)
         ev.type = SDL_EVENT_KEY_UP;
         ev.key.down = false;
@@ -12556,8 +12559,10 @@ static int m11_script_event_token_is_valid(const char* token, size_t len) {
         strcmp(buffer, "touch-swipe-left") == 0) {
         return 1;
     }
-    if (strncmp(buffer, "key:", 4) == 0) {
-        const char *keyName = buffer + 4;
+    if (strncmp(buffer, "key:", 4) == 0 ||
+        strncmp(buffer, "repeat-key:", 11) == 0) {
+        const char *keyName = buffer +
+            (strncmp(buffer, "repeat-key:", 11) == 0 ? 11 : 4);
         if (strncmp(keyName, "command+", 8) == 0) keyName += 8;
         return keyName[0] != '\0' &&
                m11_script_keycode_from_name(keyName) != 0x7fffffff;
@@ -14087,6 +14092,14 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             continue;
         }
         if (ev.type == SDL_EVENT_KEY_DOWN) {
+            /* Theron polls held movement separately. The JP $4747 / US
+             * $474D low-button latch suppresses repeated action presses
+             * until the button changes. SDL autorepeat must not create
+             * new actions. */
+            if (ev.key.repeat &&
+                m11_game_view_is_theron(gameView) &&
+                m11_game_view_supports_held_motion_input(gameView))
+                continue;
             if (m11_game_view_is_theron(gameView) &&
                 gameView->theronState.startup_phase == THERON_STARTUP_PHASE_TITLE &&
                 theronStartHold) {
@@ -14867,6 +14880,10 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             return M12_MENU_INPUT_NONE;
         }
         if (ev.type == SDL_KEYDOWN) {
+            if (ev.key.repeat &&
+                m11_game_view_is_theron(gameView) &&
+                m11_game_view_supports_held_motion_input(gameView))
+                continue;
             if (m11_game_view_is_theron(gameView) &&
                 gameView->theronState.startup_phase == THERON_STARTUP_PHASE_TITLE &&
                 theronStartHold) {

@@ -1,5 +1,15 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — suppress repeated SDL action presses
+
+The JP `$4747` and US `$474D` input paths compare the low-button latch
+before dispatching the panel action. Native gameplay now ignores SDL key
+autorepeat and continues to sample held movement separately. The JP runtime
+test sends an explicit repeat between two real presses. Three runs passed on
+TRV2. The [source latch verifier](tests/test_theron_v1_input_latch_disassembly.py)
+also passed against both original editions. Panel action ownership remains
+incomplete.
+
 ## 2026-12-16 — decode the original map lookup
 
 The native read-only helper now resolves map ordinals and local coordinates
