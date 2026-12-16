@@ -1,6 +1,7 @@
 #ifndef THERON_V1_HOST_PAD_ADAPTER_H
 #define THERON_V1_HOST_PAD_ADAPTER_H
 #include "theron_v1_scene_joypad_irq_source.h"
+#include "theron_v1_scene_live_irq_source.h"
 
 /* Held host controls in the source pad's post-inversion bit order.
  * The SDL layer owns key bindings and sampling. */
@@ -20,4 +21,10 @@ TheronV1PadReads theron_v1_host_pad_reads(uint8_t held);
  * latch. The caller owns IRQ scheduling and all subsequent dispatch. */
 TheronV1ScenePadResult theron_v1_host_pad_latch(
     TheronV1SceneJoypadIrq *state, uint8_t held);
+
+/* Sample the current held controls at the live IRQ's POLL_PAD boundary.
+ * The caller owns when this boundary occurs and the held-control snapshot.
+ * The returned continuation has the same ownership as live_irq_pad. */
+TheronV1SceneLiveIrqResult theron_v1_host_irq_sample_pad(
+    TheronV1SceneLiveIrq *irq, uint8_t held);
 #endif

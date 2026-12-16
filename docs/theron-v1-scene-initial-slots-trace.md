@@ -15,7 +15,8 @@ The window capture is pinned to
 `671f716f5aef8ff60f966ea203123385c4d5f0cca5fb7bf1ad1ab845bcc7ab0d`.
 It samples before $CD9A and before each $CDBD in frame 4233, recording
 $2C0B–$2CFA and $2032, with the last observed CPU RAM writer. It
-contains 180 bytes last written by System Card $3810, 54 bytes cleared
+contains 180 bytes last written by a RAM-resident routine at $3810,
+54 bytes cleared
 by $D54D/$D552, and six handle bytes stored by $D811/$D816. The last
 writer of $2032 is $50BA. The verifier checks each byte, address,
 writer PC, physical PC and writer frame.
@@ -28,7 +29,8 @@ correlates the three source handles with the window's direction-zero
 stages 5, 4 and 3. The native initial-slot test independently resolves
 the same slots from authenticated media and the initial map chain.
 
-The observations establish this cold replay only. They do not prove
+The installer of the RAM-resident routine remains unverified. The
+observations establish this cold replay only. They do not prove
 that $32 or the window stays unchanged during arbitrary later handlers.
 Other directions have different owners, and live list mutations require
 their own state. The trace hashes identify the reviewed captures and

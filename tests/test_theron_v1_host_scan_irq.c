@@ -16,6 +16,7 @@ typedef struct {
     TheronV1SceneSpriteIrq sprites;
     TheronV1SceneJoypadIrq pad;
     bool cpu_enabled;
+    uint8_t held;
     unsigned accepted, masked;
 } Host;
 
@@ -42,9 +43,8 @@ static bool scan_event(void *opaque, TheronV1HostScanEvent event,
     assert(theron_v1_scene_host_irq_read_dispatch(&h->host,&h->irq,&h->clock,
         &h->sequence,&h->sprites,&h->pad,1,NULL,&status,&route));
     assert(status==0x20 && route==THERON_LIVE_IRQ_POLL_PAD);
-    TheronV1PadReads reads=theron_v1_host_pad_reads(0);
-    assert(theron_v1_scene_live_irq_pad(&h->irq,reads.first,reads.second)
-        ==THERON_LIVE_IRQ_DONE);
+    assert(theron_v1_host_irq_sample_pad(&h->irq,h->held)==THERON_LIVE_IRQ_DONE);
+    assert(h->pad.input_28b8==h->held);
     return true;
 }
 
@@ -64,10 +64,14 @@ int main(void)
     assert(h.masked==1 && !h.accepted && h.video.irq_asserted &&
            h.clock.timer_28b7==255);
     h.cpu_enabled=true;
+    h.held=THERON_PAD_UP|THERON_PAD_LEFT;
     assert(theron_v1_host_scan_frame(&h.video,vdc,&control,scan_event,&h));
-    assert(h.accepted==1 && !h.video.irq_asserted && !h.clock.timer_28b7);
+    assert(h.accepted==1 && !h.video.irq_asserted && !h.clock.timer_28b7 &&
+        h.pad.input_28b8==(THERON_PAD_UP|THERON_PAD_LEFT));
+    h.held=0;
     assert(theron_v1_host_scan_frame(&h.video,vdc,&control,scan_event,&h));
-    assert(h.accepted==2 && h.clock.timer_28b7==1 && !h.irq.stage);
+    assert(h.accepted==2 && h.clock.timer_28b7==1 && !h.irq.stage &&
+        !h.pad.input_28b8);
     free(vdc);
     return 0;
 }
