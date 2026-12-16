@@ -1,4 +1,5 @@
 #include "csb_v1_atari_st_animation_assets.h"
+#include "csb_v1_atari_st_animation_discovery.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -160,6 +161,42 @@ int main(void)
         free(rgba);
     }
     if (root && root[0] && cache_root && cache_root[0]) {
+        /* ANIM.C opcode 9 resets the baseline and opcode 11 waits relative
+         * to it. The second wait must retain time elapsed before the reset. */
+        static const uint8_t relative_waits[] = {
+            0,9, 0,10, 0,5, 0,11, 0,12, 0,9,
+            0,10, 0,3, 0,11, 0,10, 0,1
+        };
+        CSB_V1_AtariStAnimationDiscoveryReceipt discovery;
+        char script_path[ASSET_PATH_MAX], data_path[ASSET_PATH_MAX];
+        CSB_V1_AtariStAnimationTraceReceipt timing;
+        CHECK(csb_v1_atari_st_animation_discover(root, &discovery) &&
+                  csb_v1_atari_st_animation_materialize(&discovery, cache_root,
+                      script_path, data_path) &&
+                  csb_v1_atari_st_animation_trace_script(data_path, relative_waits,
+                      sizeof(relative_waits), &timing) && timing.valid &&
+                  timing.waited_vbl_count == 22u,
+              "Atari waits use the last reset VBlank baseline");
+        {
+            /* Keep one authentic image visible across a relative wait, then
+             * change its palette. At VBL 12 the second palette is still pending. */
+            static const uint8_t replay_waits[] = {
+                0,3, 0,36, 0,3, 0,0, 0,5, 0,3, 0,0, 0,0,
+                0,3, 0,7, 0,7, 0,1, 0,7, 0,7,
+                0,9, 0,10, 0,5, 0,9, 0,11, 0,10,
+                0,3, 0,2, 0,2, 0,1, 0,7, 0,2, 0,1
+            };
+            uint8_t pixels[CSB_V1_ATARI_ST_ANIMATION_INDEXED_BYTES];
+            uint8_t early_palette[16][3], late_palette[16][3];
+            CHECK(csb_v1_atari_st_animation_decode_frame_at_vbl_indexed(
+                      data_path, replay_waits, sizeof(replay_waits), 12u,
+                      pixels, early_palette, &timing) && timing.waited_vbl_count == 17u &&
+                      csb_v1_atari_st_animation_decode_frame_at_vbl_indexed(
+                      data_path, replay_waits, sizeof(replay_waits), 17u,
+                      pixels, late_palette, &timing) &&
+                      memcmp(early_palette, late_palette, sizeof(early_palette)) != 0,
+                  "Atari frame replay preserves the palette until the relative deadline");
+        }
         uint8_t *rgba = (uint8_t *)malloc(CSB_V1_ATARI_ST_ANIMATION_RGBA_BYTES);
         uint8_t indexed[CSB_V1_ATARI_ST_ANIMATION_INDEXED_BYTES];
         uint8_t indexed_palette[16][3];
