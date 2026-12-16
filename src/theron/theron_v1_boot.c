@@ -246,6 +246,7 @@ static int boot_init_source_theron_party(
     memset(&profile->scene_palette_owner_source, 0, sizeof profile->scene_palette_owner_source);
     memset(&profile->scene_palette_selector_source, 0, sizeof profile->scene_palette_selector_source);
     memset(&profile->scene_palette_cycle_source, 0, sizeof profile->scene_palette_cycle_source);
+    memset(&profile->scene_sprite_palette_source, 0, sizeof profile->scene_sprite_palette_source);
     memset(&profile->scene_ground_write_source, 0, sizeof profile->scene_ground_write_source);
     memset(&profile->scene_ground_chain_source, 0, sizeof profile->scene_ground_chain_source);
     memset(&profile->scene_palette_initial, 0, sizeof profile->scene_palette_initial);
@@ -279,6 +280,8 @@ static int boot_init_source_theron_party(
                                                   &profile->scene_palette_selector_source);
         (void)theron_v1_scene_palette_cycle_read_jp(bytes, length, profile->graphics_md5,
                                                    &profile->scene_palette_cycle_source);
+        (void)theron_v1_scene_sprite_palette_read(bytes, length, profile->graphics_md5,
+                                                  &profile->scene_sprite_palette_source);
         (void)theron_v1_scene_ground_write_read_jp(bytes, length, profile->graphics_md5,
                                                   &profile->scene_ground_write_source);
         (void)theron_v1_scene_ground_chain_read_jp(bytes, length, profile->graphics_md5,

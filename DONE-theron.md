@@ -13197,3 +13197,11 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - The cold scan capture replay uses the original loaded map and sampled RAM.
   Native `--debug` reports host idle ticks and explicitly unbound source clocks.
   JP and US debug boot probes verify the diagnostic boundary.
+
+- Added the source-backed sprite palette queue and its two wait
+  continuations. The JP capture reconstructs the complete cold palette
+  from recorded VCE writes. Live IRQ delivery remains caller-owned.
+- Composed the JP cold startup, captured scan window, live bank mutations
+  and first draw in an authentic-media integration test. The test compares
+  ordered VWR commits with the direct native draw. See
+  [cold scene composition](docs/theron-scene-cold-composition.md).

@@ -71000,3 +71000,36 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_timing_debug_runtime PROPERTIES
         LABELS "theron;real_data;debug;runtime" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_scene_cold_composition_jp tests/test_theron_v1_scene_cold_composition_jp.c)
+    target_link_libraries(test_theron_v1_scene_cold_composition_jp PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_scene_cold_composition_jp PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_cold_composition_jp PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_cold_composition_jp PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_cold_composition_jp COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_cold_composition_media.py"
+        "$<TARGET_FILE:test_theron_v1_scene_cold_composition_jp>")
+    set_tests_properties(theron_v1_scene_cold_composition_jp PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_scene_sprite_palette tests/test_theron_v1_scene_sprite_palette.c)
+    target_link_libraries(test_theron_v1_scene_sprite_palette PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_sprite_palette PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_sprite_palette PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_sprite_palette COMMAND test_theron_v1_scene_sprite_palette)
+    add_test(NAME theron_v1_scene_sprite_palette_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_sprite_palette_trace.py")
+    set_tests_properties(theron_v1_scene_sprite_palette PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    set_tests_properties(theron_v1_scene_sprite_palette_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()

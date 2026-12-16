@@ -126,6 +126,7 @@ int main(int argc, char **argv)
     assert(profile->scene_vblank_wait_source.ready);
     assert(profile->scene_vblank_wait_source.jp == jp);
     assert(profile->scene_palette_selector_source.region == (jp ? 1u : 2u));
+    assert(profile->scene_sprite_palette_source.tag != 0u);
     assert((profile->scene_palette_cycle_source.tag != 0u) == jp);
     assert((profile->scene_ground_write_source.tag != 0u) == jp);
     assert((profile->scene_ground_chain_source.tag != 0u) == jp);

@@ -1,0 +1,18 @@
+# Theron cold scene composition
+
+The optional JP integration test combines the nested startup schedule,
+initializer, captured scan-window state, live bank detachment, ground lookup
+and first $C807 draw. It compares 3,392 ordered VWR commits and the resulting
+VDC state against the direct native draw. Both JP BIN and ISO are supported.
+
+The private run30 RAM capture supplies the scan window at handler returns.
+The test initializes banks from authenticated Track 02 and applies the
+modeled detach mutations to those banks. BIOS display shadows and IRQ
+delivery are explicit inputs. The test does not execute the full CPU or
+prove that the native host schedules the same interrupts.
+
+Set `FIRESTAFF_THERON_COLD_CAPTURE_PREFIX` to the private capture prefix
+whose `.before.ram` file matches the recorded identity. Set
+`FIRESTAFF_THERON_TRACK02_JP_RAW` or
+`FIRESTAFF_THERON_TRACK02_JP_ISO` to the authentic media. Missing inputs
+skip the test. No capture or game media is distributed.
