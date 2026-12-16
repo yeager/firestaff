@@ -70491,3 +70491,48 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
     set_tests_properties(theron_v1_scene_input_action PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_a097.c")
+    add_executable(test_theron_v1_scene_a097 tests/test_theron_v1_scene_a097.c)
+    target_link_libraries(test_theron_v1_scene_a097 PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_a097 PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_a097 PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_a097 COMMAND test_theron_v1_scene_a097)
+    add_test(NAME theron_v1_scene_a097_disassembly COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_a097_disassembly.py")
+    set_tests_properties(theron_v1_scene_a097 theron_v1_scene_a097_disassembly PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_object_detach.c")
+    add_executable(test_theron_v1_scene_object_detach tests/test_theron_v1_scene_object_detach.c)
+    target_link_libraries(test_theron_v1_scene_object_detach PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_object_detach PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_object_detach PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_object_detach_media COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_object_detach_media.py"
+        "$<TARGET_FILE:test_theron_v1_scene_object_detach>")
+    set_tests_properties(theron_v1_scene_object_detach_media PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_direction_select.c")
+    add_executable(test_theron_v1_scene_direction_select tests/test_theron_v1_scene_direction_select.c)
+    target_link_libraries(test_theron_v1_scene_direction_select PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_direction_select PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_direction_select PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_direction_select COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_direction_select.py"
+        "$<TARGET_FILE:test_theron_v1_scene_direction_select>")
+    set_tests_properties(theron_v1_scene_direction_select PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()

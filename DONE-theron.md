@@ -13100,3 +13100,16 @@ The [input action boundaries](docs/THERON_V1_SCENE_INPUT_ACTION.md) cover
 the direction repeat gate and pending counters. A focused test composes
 the held pad, live IRQ and these boundaries. Movement and queue processing
 remain outside that test.
+
+The [$A097 prelude](docs/source-lock/theron-disassembly/theron-scene-a097-20261216.md)
+projects the source RAM setup through the first two external $A000 calls.
+The Theron debug event receipt now reports whether a native or captured
+VDC frame is present.
+
+The [JP non-head object removal](docs/theron-scene-object-detach.md)
+projects the observed linked-list stores. Square resolution, head removal
+and placement side effects remain outside this helper.
+
+The [direction selector](docs/THERON_V1_SCENE_DIRECTION_SELECT.md)
+projects the source selection and turn counter boundary. It stops before
+mode-specific work and movement validation.

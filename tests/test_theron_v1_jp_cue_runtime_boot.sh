@@ -74,6 +74,7 @@ fi
 receipt_count=$(grep -cF 'firestaff: theron-input-receipt ' <<<"$output" || true)
 event_count=$(grep -cF 'firestaff: game-event-stream game=theron ' <<<"$output" || true)
 if [[ "$receipt_count" != 8 || "$event_count" != 1 ]] ||
+   ! grep -Eq 'game-event-stream game=theron .*native-vdc-frame-ready=[01] captured-vdc-frame=[01]' <<<"$output" ||
    ! grep -Eq 'theron-input-receipt .*scope=MOVE .*moved=1' <<<"$output" ||
    ! grep -Eq 'theron-input-receipt .*scope=TURN .*turned=1' <<<"$output" ||
    ! grep -Eq 'theron-input-receipt .*scope=MOVE .*blocked=1' <<<"$output"; then

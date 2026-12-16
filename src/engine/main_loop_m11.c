@@ -88,6 +88,7 @@
 #include "dm2_v1_mac_input.h"
 #include "fs_gesture_navigation_gate.h"
 #include "theron_v1_world.h"
+#include "theron_v1_viewport.h"
 #include "theron_v1_track02_creature_spawn.h"
 #include "nexus_v1_engine.h"
 #include "nexus_v1_hud_hit_rects.h"
@@ -3926,9 +3927,14 @@ static void m11_debug_game_events(const M11_GameViewState* state) {
          * Report that limitation once per launch instead of every frame. */
         if (g_m11_theron_event_stream_debug_launch_serial !=
             g_m11_sync_launch_serial) {
+            const Theron_V1_Viewport* viewport =
+                (const Theron_V1_Viewport*)state->theronViewport;
             fprintf(stderr,
                     "firestaff: game-event-stream game=theron source=native-runtime "
-                    "status=unavailable reason=compatibility-tick-result-is-not-authoritative\n");
+                    "status=unavailable reason=compatibility-tick-result-is-not-authoritative "
+                    "native-vdc-frame-ready=%d captured-vdc-frame=%d\n",
+                    viewport ? !!viewport->native_vdc_frame_ready : 0,
+                    viewport ? !!viewport->vram_trace_loaded : 0);
             g_m11_theron_event_stream_debug_launch_serial =
                 g_m11_sync_launch_serial;
         }
