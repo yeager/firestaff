@@ -29,6 +29,19 @@ int main(void) {
         CHECK(nexus_v1_fixed_project_table(vertices, 2, matrix, table, 2));
         CHECK(table[0] == UINT32_C(0x0100ff00) && table[1] == 0);
     }
+    {
+        const uint32_t table[3] = {UINT32_C(0xff8b0021), UINT32_C(0xffba0021),
+                                   UINT32_C(0xffaa0028)};
+        const uint16_t indices[4] = {2, 0, 1, 2};
+        const uint16_t invalid[4] = {0, 1, 2, 3};
+        uint32_t corners[4] = {1, 2, 3, 4};
+        CHECK(!nexus_v1_fixed_face(table, 3, invalid, corners));
+        CHECK(corners[0] == 1 && corners[1] == 2 && corners[2] == 3 && corners[3] == 4);
+        CHECK(!nexus_v1_fixed_face(NULL, 3, indices, corners));
+        CHECK(nexus_v1_fixed_face(table, 3, indices, corners));
+        CHECK(corners[0] == table[2] && corners[1] == table[0] &&
+              corners[2] == table[1] && corners[3] == table[2]);
+    }
     CHECK(nexus_v1_fixed_project(xyz, matrix, xy));
     CHECK(xy[0] == 256 && xy[1] == -256);
     xyz[0] = -65536;

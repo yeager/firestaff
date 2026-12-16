@@ -29,4 +29,12 @@ int nexus_v1_fixed_project_table(const int32_t (*vertices)[3], size_t vertex_cou
                                  const int32_t matrix[12], uint32_t *table,
                                  size_t table_count);
 
+/*
+ * Gather the four packed projected vertices in face-index order, as in
+ * the SH-2 primitive builder at 0x0608f0c2..0x0608f0e2. Clipping and
+ * winding changes occur later. Invalid indices leave the output unchanged.
+ */
+int nexus_v1_fixed_face(const uint32_t *table, size_t table_count,
+                        const uint16_t indices[4], uint32_t corners[4]);
+
 #endif

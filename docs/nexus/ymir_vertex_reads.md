@@ -290,3 +290,24 @@ python3 scripts/analyze_nexus_ymir_placement_writes.py \
   --entity-dump /path/to/entity/dumps \
   --position-library /path/to/native-position-library
 ```
+
+## Projected face gathering
+
+The primitive builder at `0x0608f0c2..0x0608f0e2` gathers four
+packed projected vertices in face-index order. The C helper
+`nexus_v1_fixed_face` validates all indices before writing the four
+corners. It leaves clipping and winding to the later stages.
+
+For LEV01 entry 9 in frame 1605, the native projection and gather
+reproduce all 64 joined, ordered staging records for the bound table.
+The projection matrix, table writes and staging records come from
+separate deterministic captures. This comparison does not establish
+the live read/write ordering or authorize VDP1 submission.
+
+```sh
+python3 scripts/analyze_nexus_ymir_face_gather.py \
+  --projection /path/to/projection/dumps --table-dump /path/to/table/dumps \
+  --face-dump /path/to/face-read/dumps --faces /path/to/face-join.csv \
+  --retail /path/to/retail-source --level 1 --entry 9 --frame 1605 \
+  --matrix 0x06097144 --table 0x060615a0 --library /path/to/native-library
+```

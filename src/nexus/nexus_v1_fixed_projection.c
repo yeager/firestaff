@@ -97,3 +97,17 @@ int nexus_v1_fixed_project_table(const int32_t (*vertices)[3], size_t vertex_cou
     }
     return 1;
 }
+
+int nexus_v1_fixed_face(const uint32_t *table, size_t table_count,
+                        const uint16_t indices[4], uint32_t corners[4])
+{
+    uint32_t result[4];
+    unsigned i;
+    if (!table || !indices || !corners) return 0;
+    for (i = 0; i < 4; ++i) {
+        if ((size_t)indices[i] >= table_count) return 0;
+        result[i] = table[indices[i]];
+    }
+    for (i = 0; i < 4; ++i) corners[i] = result[i];
+    return 1;
+}
