@@ -8,7 +8,9 @@ import sys
 def main():
     checked = 0
     for kind, variable in (("bin", "FIRESTAFF_THERON_TRACK02_JP_RAW"),
-                           ("iso", "FIRESTAFF_THERON_TRACK02_JP_ISO")):
+                           ("iso", "FIRESTAFF_THERON_TRACK02_JP_ISO"),
+                           ("us-bin", "FIRESTAFF_THERON_TRACK02_RAW"),
+                           ("us-iso", "FIRESTAFF_THERON_TRACK02_US_ISO")):
         path = os.environ.get(variable)
         if path:
             subprocess.run([sys.argv[1], kind, path], check=True)

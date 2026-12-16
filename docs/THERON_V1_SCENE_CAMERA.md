@@ -21,8 +21,9 @@ The helper models the coordinate calculation for a caller-supplied
 current command. It does not derive command order or claim that
 the $70 route produced the observed cached scene slots.
 
-The source reader authenticates the complete JP BIN or ISO and
-checks the instructions and direction tables. Coordinates and
+The source reader authenticates the complete JP or US BIN or ISO and
+checks the regional instructions and direction tables. US relocates the
+vector tables to $5089/$508D and the transform to $506F. Coordinates and
 offsets wrap at 8 bits. For the command transform, final_direction
 is the $31 value after $506A. For the adjacent transform it is the
 input facing, which selects the single vector. Invalid input

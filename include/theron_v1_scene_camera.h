@@ -14,7 +14,7 @@ typedef struct {
     uint8_t x, y, final_direction;
 } TheronV1SceneCameraTarget;
 
-/* Authenticate the JP source and retain the $5084/$5088 direction tables. */
+/* Authenticate JP/US source and retain the regional direction tables. */
 bool theron_v1_scene_camera_read(const uint8_t *track, size_t size,
     const char *md5, TheronV1SceneCameraSource *out);
 
