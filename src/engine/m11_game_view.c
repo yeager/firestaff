@@ -46324,6 +46324,11 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                     }
                     menu_result = nexus_v1_retail_title_menu_reduce(
                         &state->nexusState.retail_title_menu, menu_input, 0);
+                    if (menu_result ==
+                        NEXUS_V1_RETAIL_TITLE_MENU_RESULT_CONFIGURATION_CHANGED) {
+                        nexus_sound_set_music(&state->nexusEngine->audio,
+                            state->nexusState.retail_title_menu.music_enabled);
+                    }
                     return menu_result ==
                                    NEXUS_V1_RETAIL_TITLE_MENU_RESULT_SELECTION_CHANGED ||
                                menu_result ==
@@ -47802,6 +47807,10 @@ static M11_GameInputResult m11_nexus_handle_startup_pointer(
             Nexus_V1_RetailTitleMenuResult menu_result =
                 nexus_v1_retail_title_menu_select_configuration_pointer(
                     &state->nexusState.retail_title_menu, x, y);
+            if (menu_result == NEXUS_V1_RETAIL_TITLE_MENU_RESULT_CONFIGURATION_CHANGED) {
+                nexus_sound_set_music(&state->nexusEngine->audio,
+                    state->nexusState.retail_title_menu.music_enabled);
+            }
             return menu_result ==
                            NEXUS_V1_RETAIL_TITLE_MENU_RESULT_SELECTION_CHANGED ||
                        menu_result ==

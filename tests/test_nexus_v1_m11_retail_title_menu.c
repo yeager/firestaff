@@ -12,12 +12,18 @@
 int main(void)
 {
     M11_GameViewState state;
+    Nexus_V1_Engine *test_engine = calloc(1U, sizeof(*test_engine));
     int failures = 0;
+
+    if (!test_engine || nexus_sound_init(&test_engine->audio) != 0) {
+        free(test_engine);
+        return 1;
+    }
 
     M11_GameView_Init(&state);
     state.active = 1;
     state.sourceKind = M11_GAME_SOURCE_NEXUS_DGN;
-    state.nexusEngine = (Nexus_V1_Engine *)(uintptr_t)1;
+    state.nexusEngine = test_engine;
     state.nexusState.title_active = 1;
     state.nexusState.title_frame = 0;
     while (!nexus_title_full_boot_start_ready(state.nexusState.title_frame)) {
@@ -217,6 +223,20 @@ int main(void)
                 fprintf(stderr, "FAIL: English Configuration opens with Music ON\n");
                 ++failures;
             }
+            if (M11_GameView_HandleInput(&state, M12_MENU_INPUT_ACCEPT) !=
+                    M11_GAME_INPUT_REDRAW || test_engine->audio.music_enabled ||
+                M11_GameView_HandlePointerButton(&state, 185, 70,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+                !test_engine->audio.music_enabled ||
+                M11_GameView_HandlePointerButton(&state, 220, 70,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+                test_engine->audio.music_enabled ||
+                M11_GameView_HandlePointerButton(&state, 185, 70,
+                    DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+                !test_engine->audio.music_enabled) {
+                fprintf(stderr, "FAIL: Configuration music reaches the sound engine\n");
+                ++failures;
+            }
             if (M11_GameView_HandleInput(&state, M12_MENU_INPUT_DOWN) !=
                     M11_GAME_INPUT_REDRAW ||
                 state.nexusState.retail_title_menu.configuration_row !=
@@ -269,6 +289,8 @@ int main(void)
         ++failures;
     }
     M11_GameView_Shutdown(&state);
+    nexus_sound_shutdown(&test_engine->audio);
+    free(test_engine);
     {
         const char *data_dir = getenv("FIRESTAFF_NEXUS_DATA_DIR");
         if (data_dir && data_dir[0] &&

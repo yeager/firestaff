@@ -1895,6 +1895,10 @@ reusing the five-plane title image. The authentic capture shows a different
 scene behind this page, and its DGN/VDP2 background composition is still
 unbound.
 
+M11 forwards music changes from both keyboard and pointer input to the Nexus
+sound engine's music setting. This updates the engine flag. Saturn CD audio
+still requires the verified decoder handoff before host playback is available.
+
 Firestaff's English- and Japanese-region reducer and renderer draw that
 authentic page foreground, animate its source-bound focus marker, route
 keyboard and mouse selection, and return to the title menu on Exit/B. The
