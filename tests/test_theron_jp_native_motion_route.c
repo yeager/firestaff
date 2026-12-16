@@ -96,6 +96,26 @@ int main(int argc, char **argv)
             names, (int)catalog.name_count) == THERON_STARTUP_OK);
         free(raw);
     }
+    /* A cold JP II+UP capture commits (2,3) -> (3,3) with facing 1.
+     * Exercise that observed pose on the decoded Akutuba map. The native
+     * facade receives the normalized forward command; IRQ cadence remains
+     * covered by the separate source trace. */
+    {
+        Theron_V1_BootRuntimeInputReceipt receipt;
+        memcpy(w, base, sizeof(*w));
+        w->party.leader_x = 2;
+        w->party.leader_y = 3;
+        w->party.leader_dir = 1;
+        /* The arrival square is a closed teleporter in the source map. */
+        assert(w->levels[0][0].source_tiles[3][2] == 0xb4u);
+        assert(clear_floor(w, 3, 3));
+        assert(theron_v1_boot_runtime_handle_m12_input(
+            w, NULL, M12_MENU_INPUT_UP, &receipt) == 1);
+        assert(receipt.moved && !receipt.blocked && receipt.party_x == 3 &&
+               receipt.party_y == 3 && receipt.party_dir == 1);
+        assert(w->party.leader_x == 3 && w->party.leader_y == 3 &&
+               w->party.leader_dir == 1);
+    }
     /* Each direction may use a different real edge in this corridor map. */
     for (int d = 0; d < 4; ++d) {
         for (int yy = 1; yy + 1 < base->levels[0][0].height && xs[d] < 0; ++yy)
@@ -159,9 +179,11 @@ int main(int argc, char **argv)
             {{0,0},{0,1},{1,0},{-1,0},{0,2}},
             {{0,0},{-1,0},{0,1},{0,-1},{-2,0}}
         };
-        const Theron_V1_Level *map = &base->levels[0][0];
+        /* Level 1 contains source doors; level 0 has none. */
+        const Theron_V1_Level *map = &base->levels[0][1];
         unsigned int poses = 0u, outside = 0u, doors = 0u;
         memcpy(w, base, sizeof(*w));
+        w->current_level = 1;
         for (int yy = 0; yy < map->height; ++yy)
             for (int xx = 0; xx < map->width; ++xx) {
                 if (map->squares[yy][xx] == THERON_SQUARE_WALL ||
@@ -189,13 +211,13 @@ int main(int argc, char **argv)
                             Theron_V1_Object *door = NULL;
                             for (unsigned int j = 0; j < w->source_object_count; ++j) {
                                 const Theron_V1_SourceObjectRecord *s = &w->source_objects[j];
-                                if (s->dungeon_id == 1 && s->level == 0 &&
+                                if (s->dungeon_id == 1 && s->level == 1 &&
                                     s->x == cx && s->y == cy && s->category == 0)
                                     source = s;
                             }
                             for (int j = 0; j < w->object_count; ++j) {
                                 Theron_V1_Object *o = &w->objects[j];
-                                if (o->dungeon_id == 1 && o->level == 0 &&
+                                if (o->dungeon_id == 1 && o->level == 1 &&
                                     o->x == cx && o->y == cy && o->type == THERON_OBJTYPE_DOOR)
                                     door = o;
                             }
@@ -228,9 +250,9 @@ int main(int argc, char **argv)
         assert(poses > 0u && outside > 0u && doors > 0u);
         {
             Theron_V1WorldDrawCell cells[THERON_V1_WORLD_DRAW_CELL_COUNT];
-            w->levels[0][0].source_header_verified = 0;
+            w->levels[0][1].source_header_verified = 0;
             assert(!theron_v1_runtime_describe_world_draw_cells(w, cells));
-            w->levels[0][0].source_header_verified = 1;
+            w->levels[0][1].source_header_verified = 1;
             w->party.leader_dir = 4;
             assert(!theron_v1_runtime_describe_world_draw_cells(w, cells));
         }

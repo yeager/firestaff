@@ -23,6 +23,8 @@ bool theron_v1_scene_startup_source_read(const uint8_t *track, size_t size,
 {
     static const Span jp[] = {
                 {0x68u,0x4031u,37u,UINT32_C(0x55fc7136)},
+        {0x68u,0x4190u,32u,UINT32_C(0x32f8826c)},
+        {0x68u,0x4200u,24u,UINT32_C(0x266709b1)},
         {0x68u,0x421du,5u,UINT32_C(0xabf6d8ff)},
         {0x68u,0x464au,24u,UINT32_C(0xab6543e9)},
         {0x6eu,0xdd99u,25u,UINT32_C(0xf64d812e)},
@@ -32,6 +34,8 @@ bool theron_v1_scene_startup_source_read(const uint8_t *track, size_t size,
     };
     static const Span us[] = {
                 {0x68u,0x4031u,37u,UINT32_C(0x3f016811)},
+        {0x68u,0x4190u,32u,UINT32_C(0xda2c8586)},
+        {0x68u,0x4200u,24u,UINT32_C(0x4347135b)},
         {0x68u,0x421du,5u,UINT32_C(0xcf05e4a3)},
         {0x68u,0x4650u,24u,UINT32_C(0xab6543e9)},
         {0x6eu,0xdd99u,25u,UINT32_C(0xe8dda871)},

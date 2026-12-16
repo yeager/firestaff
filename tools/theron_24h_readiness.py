@@ -88,9 +88,12 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_pose_world_trace",
     "theron_v1_scene_ground_scan",
     "theron_v1_scene_ground_projection",
+    "theron_v1_scene_ground_dispatch",
     "theron_v1_scene_draw_gates",
     "theron_v1_scene_draw_cache_clear",
     "theron_v1_scene_draw_record",
+    "theron_v1_scene_cold_schedule_us",
+    "theron_v1_scene_draw_us",
     "theron_v1_scene_palette_publication",
     "theron_v1_scene_palette_publication_trace",
     "theron_v1_host_irq_queue",
@@ -98,6 +101,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_host_scan_irq",
     "theron_v1_host_motion_pad",
     "theron_v1_host_held_direction",
+    "theron_jp_native_motion_route",
 )
 
 CTEST_REQUIRED_TESTS = (

@@ -29,5 +29,13 @@ python3 scripts/verify_theron_jp_native_motion_route.py /path/to/TQJP02.bin /pat
 ```
 
 This checks native input-to-world integration on ordinary source floor
-cells. It does not establish original input cadence, collision on special
-tiles, an original pose-to-map join, or rendered parity.
+cells. The general route does not establish original input cadence, collision
+on special tiles, every pose-to-map join, or rendered parity.
+
+A separate cold JP capture observed II+UP at frame 4400 and the `$C1FC`
+coordinate copy from `(2,3)` to `(3,3)` at frame 4408, with facing 1.
+The native test now checks the same pose and forward command against the
+decoded Akutuba map. The origin is a closed teleporter square and the
+destination is ordinary floor. The descriptor checks use level 1, which
+contains source doors; level 0 contains none. The test does not reproduce
+the captured IRQ cadence or establish every collision path.

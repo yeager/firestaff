@@ -13326,3 +13326,17 @@ native scene or timing parity.
 - Extended the cold startup wait to the US regional RAM addresses, with
   cross-region timer rejection and JP/US media checks. The JP nested scheduler
   remains restricted to JP.
+
+- Added the US nested cold scheduler for the $2EFC allocator mode. The
+  startup source reader now verifies both regional $4190 and $4200 spans.
+  The caller still owns the nested work and IRQ delivery.
+
+- Added the bounded US ordinary-text VDC renderer. See
+  [US text rendering](docs/theron-scene-draw-us.md) for its live-state requirements.
+
+- Added source-backed ground draw dispatch through the ordered handler filter.
+  See [ground dispatch](docs/theron-scene-ground-dispatch.md).
+
+- Compared the observed JP cold forward movement with the native world
+  facade and corrected the descriptor test to use a level containing doors.
+  See [JP motion](docs/source-lock/theron-disassembly/theron-jp-native-motion-route-20261216.md).

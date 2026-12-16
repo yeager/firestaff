@@ -1,0 +1,37 @@
+#ifndef THERON_V1_SCENE_COLD_SCHEDULE_US_H
+#define THERON_V1_SCENE_COLD_SCHEDULE_US_H
+#include "theron_v1_scene_startup_wait.h"
+
+typedef struct TheronV1SceneColdScheduleUS TheronV1SceneColdScheduleUS;
+typedef bool (*TheronV1SceneColdCallUS)(void *context,
+    TheronV1SceneColdScheduleUS *schedule);
+
+/* Zero initialize. The source wait remains available for the existing
+ * sample/poll/clear operations after start returns. */
+struct TheronV1SceneColdScheduleUS {
+    TheronV1SceneStartupWait startup;
+    uint8_t *mode_2efc;
+    unsigned phase;
+    bool allocator_called, allocator_succeeded;
+};
+
+/* Enter $4190 after the seed reads. call_4190 executes the caller-owned
+ * source work and invokes allocator_4200 at its actual nested boundary.
+ * Upon return this executes the $4040 branch and $4526 wait entry.
+ * Failure can leave live source effects in place. */
+TheronV1SceneStartupWaitResult theron_v1_scene_cold_schedule_start_us(
+    const TheronV1SceneStartupSource *source,const TheronV1SceneVblankWaitSource *timer,
+    TheronV1SceneColdScheduleUS *schedule,TheronV1SceneClock *clock,
+    TheronV1SceneStartupWaitRam *ram,uint8_t *mode_2efc,bool *irq_enabled,
+    TheronV1SceneColdCallUS call_4190,void *context);
+
+/* Call only from call_4190 at $4200. The allocator runs with $2EFC
+ * incremented and the startup owner still inside $4190. Its caller can
+ * perform the initial gate, source scan and draw before returning.
+ * The mode is cleared on return, including a reported failure. */
+bool theron_v1_scene_cold_schedule_allocator_us(
+    TheronV1SceneColdScheduleUS *schedule,TheronV1SceneColdCallUS call_4200,
+    void *context);
+bool theron_v1_scene_cold_schedule_in_4200_us(
+    const TheronV1SceneColdScheduleUS *schedule);
+#endif
