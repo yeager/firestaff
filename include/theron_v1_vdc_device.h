@@ -3,11 +3,13 @@
 
 #include "theron_v1_vdc_dma.h"
 #include "theron_v1_vdc_sat_dma.h"
+#include "theron_v1_vdc_vrr.h"
 
 typedef struct {
     Theron_V1_VdcWriteTransport ports;
     Theron_V1_VdcDma dma;
     Theron_V1_VdcSatDma sat_dma;
+    Theron_V1_VdcVrr vrr;
     uint8_t vram[THERON_V1_VDC_VRAM_BYTES];
     uint8_t sat[512];
 } Theron_V1_VdcDevice;
@@ -17,6 +19,8 @@ typedef struct {
 void theron_v1_vdc_device_init(Theron_V1_VdcDevice *device);
 bool theron_v1_vdc_device_write(Theron_V1_VdcDevice *device, uint8_t port,
                                  uint8_t value, uint16_t *address);
+bool theron_v1_vdc_device_read_vrr(Theron_V1_VdcDevice *device,
+                                    uint8_t port, uint8_t *value);
 Theron_V1_VdcDmaStep theron_v1_vdc_device_dma_cycle(Theron_V1_VdcDevice *device);
 Theron_V1_VdcSatResult theron_v1_vdc_device_vblank(Theron_V1_VdcDevice *device);
 void theron_v1_vdc_device_scanline_end(Theron_V1_VdcDevice *device);

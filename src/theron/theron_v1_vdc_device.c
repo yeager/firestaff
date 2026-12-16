@@ -6,17 +6,31 @@
 
 void theron_v1_vdc_device_init(Theron_V1_VdcDevice *device)
 {
-    if (device) memset(device, 0, sizeof(*device));
+    if (device) {
+        memset(device, 0, sizeof(*device));
+        theron_v1_vdc_vrr_init(&device->vrr);
+    }
 }
 
 bool theron_v1_vdc_device_write(Theron_V1_VdcDevice *device, uint8_t port,
                                  uint8_t value, uint16_t *address)
 {
     if (!device) return false;
+    bool load_marr = device->ports.selected == 1u && (port & 3u) == 3u;
     if (device->ports.selected == 0x13u && ((port & 3u) == 2u || (port & 3u) == 3u))
         theron_v1_vdc_satb_written(&device->sat_dma);
-    return theron_v1_vdc_dma_write_port(&device->ports, &device->dma,
+    bool committed = theron_v1_vdc_dma_write_port(&device->ports, &device->dma,
                                         device->vram, port, value, address);
+    if (load_marr)
+        theron_v1_vdc_vrr_marr_loaded(&device->vrr, &device->ports, device->vram);
+    return committed;
+}
+
+bool theron_v1_vdc_device_read_vrr(Theron_V1_VdcDevice *device,
+                                    uint8_t port, uint8_t *value)
+{
+    if (!device) return false;
+    return theron_v1_vdc_vrr_read(&device->vrr, &device->ports, device->vram, port, value);
 }
 
 Theron_V1_VdcDmaStep theron_v1_vdc_device_dma_cycle(Theron_V1_VdcDevice *device)

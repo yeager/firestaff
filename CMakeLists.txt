@@ -49572,6 +49572,16 @@ if(BUILD_TESTING AND THERON_SOURCES)
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_map_chain_step_source.py)
     set_tests_properties(theron_v1_map_chain_step_source PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "theron;disassembly;real_data")
+    add_test(NAME theron_v1_rect_draw_source
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_rect_draw_source.py)
+    set_tests_properties(theron_v1_rect_draw_source PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;disassembly;real_data")
+    add_test(NAME theron_v1_vrr_mask_disassembly
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_vrr_mask_disassembly.py)
+    set_tests_properties(theron_v1_vrr_mask_disassembly PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;disassembly;real_data")
     add_test(NAME theron_v1_bitmap_bank_disassembly
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_bank_disassembly.py)
@@ -50516,6 +50526,7 @@ if(BUILD_TESTING AND THERON_SOURCES)
         NAME theron_v1_bank1f_consumer_receipt
         COMMAND test_theron_v1_bank1f_consumer_receipt
     )
+    set_tests_properties(theron_v1_bank1f_consumer_receipt PROPERTIES SKIP_RETURN_CODE 77)
 
     add_executable(test_theron_v1_cmd_semantics
         tests/test_theron_v1_cmd_semantics.c
@@ -51033,6 +51044,8 @@ if(BUILD_TESTING AND THERON_SOURCES)
         NAME theron_v1_mednafen_live_capture_script
         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_mednafen_live_capture_script.sh
     )
+    set_tests_properties(theron_v1_mednafen_live_capture_script PROPERTIES
+        ENVIRONMENT "FIRESTAFF_TEST_BUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}")
     add_test(
         NAME theron_v1_runtime_page_write_join
         COMMAND ${Python3_EXECUTABLE}
@@ -57802,6 +57815,36 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_upload_source
     endif()
     add_test(NAME theron_v1_bitmap_upload_source COMMAND test_theron_v1_bitmap_upload_source)
 endif()
+
+# Source rectangle and VRR plane projections.
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_jp_native_motion_route.c")
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_executable(test_theron_jp_native_motion_route tests/test_theron_jp_native_motion_route.c)
+    target_link_libraries(test_theron_jp_native_motion_route PRIVATE firestaff_theron firestaff_m12 m)
+    target_include_directories(test_theron_jp_native_motion_route PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include" "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(NOT MSVC)
+        target_compile_options(test_theron_jp_native_motion_route PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_jp_native_motion_route COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_jp_native_motion_route.py"
+        --test "$<TARGET_FILE:test_theron_jp_native_motion_route>")
+    set_tests_properties(theron_jp_native_motion_route PROPERTIES SKIP_RETURN_CODE 77 LABELS real_data)
+endif()
+
+foreach(theron_projection IN ITEMS rect_draw rect_vdc vrr_mask_source)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_${theron_projection}.c")
+        add_executable(test_theron_v1_${theron_projection}
+            tests/test_theron_v1_${theron_projection}.c)
+        target_link_libraries(test_theron_v1_${theron_projection} PRIVATE firestaff_theron)
+        target_include_directories(test_theron_v1_${theron_projection} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+        if(NOT MSVC)
+            target_compile_options(test_theron_v1_${theron_projection} PRIVATE -UNDEBUG -Wall -Wextra -O2)
+        else()
+            target_compile_options(test_theron_v1_${theron_projection} PRIVATE /UNDEBUG)
+        endif()
+        add_test(NAME theron_v1_${theron_projection} COMMAND test_theron_v1_${theron_projection})
+    endif()
+endforeach()
 
 # Source bitmap uploads through the native VDC.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_vdc.c")

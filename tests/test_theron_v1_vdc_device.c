@@ -52,6 +52,19 @@ int main(void)
     assert(theron_v1_vdc_device_dma_cycle(&device) == THERON_V1_DMA_READ);
     assert(theron_v1_vdc_device_dma_cycle(&device) == THERON_V1_DMA_COMPLETE);
     assert(device.vram[2] == 0x80);
+    {
+        uint8_t value;
+        device.vram[0] = 0x34; device.vram[1] = 0x12;
+        device.vram[2] = 0x78; device.vram[3] = 0x56;
+        reg(1, 0);
+        theron_v1_vdc_device_write(&device, 0, 2, NULL);
+        assert(theron_v1_vdc_device_read_vrr(&device, 2, &value) && value == 0x34);
+        assert(theron_v1_vdc_device_read_vrr(&device, 3, &value) && value == 0x12);
+        assert(device.ports.registers[1] == 1);
+        assert(theron_v1_vdc_device_read_vrr(&device, 2, &value) && value == 0x78);
+        reg(1, 0x8000);
+        assert(!theron_v1_vdc_device_read_vrr(&device, 2, &value));
+    }
     assert(!theron_v1_vdc_device_render_line(&device, 0, 0, 0, 1025, pixels));
     puts("PASS: native VDC device");
     return 0;
