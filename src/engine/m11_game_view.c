@@ -46070,19 +46070,18 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                 memset(&material, 0, sizeof(material));
                 /* The host control is admitted only when the original
                  * CHARSHEET frame is present in the selected platform's
-                 * GRAPHICS.DAT. Amiga and FM Towns use authentic 16-colour
-                 * routes (the latter is IMG2/IMG6); this is a source-
-                 * material gate, not a replacement DM1 panel. */
+                 * GRAPHICS.DAT. Admitted frames carry the source's exact
+                 * 16-entry local palette and RAW4 placement; this is a
+                 * source-material gate, not a replacement DM1 panel. */
                 if ((!m11_dm2_is_fmtowns_profile(profile) &&
                      !m11_dm2_is_amiga_profile(profile) &&
-                     !m11_dm2_is_mac_profile(profile)) || !loader ||
+                     !m11_dm2_is_mac_profile(profile) &&
+                     !(profile && (profile->platform == DM2_PLATFORM_PC_EN ||
+                                   profile->platform == DM2_PLATFORM_PC_FR))) || !loader ||
                     !dm2_v1_query_gdat_summary_image_receipt(
                         loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 1,
                         &summary) || !summary.accepted ||
-                    summary.colors != (m11_dm2_is_fmtowns_profile(profile) ||
-                                       m11_dm2_is_amiga_profile(profile) ||
-                                       m11_dm2_is_mac_profile(profile)
-                                           ? 16u : 255u) ||
+                    summary.colors != 16u ||
                     !dm2_v1_gdat_image_raw_material_receipt(
                         loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 1,
                         &material) || !material.accepted ||
@@ -88394,6 +88393,7 @@ static int m11_draw_dm2_source_inventory_panel(
     int is_fmtowns;
     int is_amiga;
     int is_mac;
+    int is_dos;
     uint16_t required_colors;
 
     is_fmtowns = state && m11_dm2_is_fmtowns_profile(
@@ -88402,13 +88402,19 @@ static int m11_draw_dm2_source_inventory_panel(
         (const DM2_V1_BootProfile *)state->dm2BootProfile);
     is_mac = state && m11_dm2_is_mac_profile(
         (const DM2_V1_BootProfile *)state->dm2BootProfile);
-    /* HME-242 CHARSHEET is an IMG2/IMG6 four-bit surface, like the Amiga
-     * form.  The 255-colour expectation belonged to the PC IMG9 path and
-     * rejected the authenticated Towns panel after input had opened it. */
-    required_colors = (is_fmtowns || is_amiga || is_mac) ? 16u : 255u;
+    {
+        const DM2_V1_BootProfile *profile = state
+            ? (const DM2_V1_BootProfile *)state->dm2BootProfile : NULL;
+        is_dos = profile && (profile->platform == DM2_PLATFORM_PC_EN ||
+                             profile->platform == DM2_PLATFORM_PC_FR);
+    }
+    /* The admitted CHARSHEET/0/1 image is a local-palette IMG3/U4 frame on
+     * DOS as well as the Amiga, Towns and Mac forms. The old 255-colour
+     * expectation rejected the verified DOS frame before placement. */
+    required_colors = 16u;
     if (!state || !framebuffer || framebuffer_width <= 0 ||
         framebuffer_height <= 0 ||
-        (!is_fmtowns && !is_amiga && !is_mac)) {
+        (!is_dos && !is_fmtowns && !is_amiga && !is_mac)) {
         return 0;
     }
     profile = (const DM2_V1_BootProfile *)state->dm2BootProfile;

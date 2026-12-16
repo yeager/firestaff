@@ -610,6 +610,15 @@
 
 # Firestaff DONE — DM2
 
+- 2026-12-16: Fixed the DOS M11 inventory panel's CHARSHEET admission. The
+  retail DOS-English `INTERFACE_CHARSHEET/0/1` image is a local-palette
+  16-colour IMG3/U4 source frame, clipped through `RECT_1EE`; treating it as a
+  255-colour panel rejected it. M11 now uses the authenticated source palette
+  and RAW4 placement, and the DOS New Game real-media regression compares
+  every displayed panel pixel to the retail GDAT image and checks the close
+  route. Item names/icons, selection, detail subpanels and original-frame
+  palette comparison remain open; this is panel-base parity only.
+
 - 2026-12-16: Ran `dm2_v1_dos_m11_new_game_real_media` against the local
   source-locked DOS-English ZIP after compiling its M11 integration target.
   The original title Resume route opened the ten-row source chooser, navigated

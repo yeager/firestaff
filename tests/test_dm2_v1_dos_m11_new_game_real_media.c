@@ -7,6 +7,7 @@
 #include "dm2_v1_runtime.h"
 #include "dm2_v1_startup_menu.h"
 #include "dm2_v1_dungeon_input_owner.h"
+#include "dm2_v1_inventory_panel.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -681,6 +682,69 @@ int main(int argc, char **argv)
         fputs("FAIL: new-game DOS spell panel input\n", stderr);
         M11_GameView_Shutdown(&view);
         return 1;
+    }
+    {
+        DM2_V1_BootProfile *profile =
+            (DM2_V1_BootProfile *)view.dm2BootProfile;
+        const DM2_V1_AssetLoader *loader =
+            dm2_v1_boot_asset_loader(profile);
+        DM2_V1_InventoryPanelSurveyFrameReceipt frame;
+        DM2_V1_GdatRaw4BlitPlacement placement;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t *pixels = NULL;
+        int width = 0;
+        int height = 0;
+        int exact_pixels = 1;
+
+        memset(&frame, 0, sizeof(frame));
+        memset(&placement, 0, sizeof(placement));
+        if (!loader ||
+            !dm2_v1_inventory_panel_survey_frame_receipt(loader, &frame) ||
+            !frame.valid ||
+            !dm2_v1_gdat_door_overlay_query_raw4_blit_placement(
+                loader, frame.expanded_rect_index, frame.decoded_width,
+                frame.decoded_height, &placement) ||
+            !(pixels = dm2_v1_asset_load_image_field(
+                  loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 1,
+                  &width, &height, &format)) ||
+            width != frame.decoded_width || height != frame.decoded_height ||
+            format != frame.format ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+                M11_GAME_INPUT_REDRAW || !view.inventoryPanelActive) {
+            dm2_v1_asset_free_pixels(pixels);
+            fputs("FAIL: DM2 DOS source CHARSHEET inventory frame did not open\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        memset(framebuffer, 0, sizeof(framebuffer));
+        M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+        for (int row = 0; exact_pixels && row < placement.destination.h; ++row) {
+            for (int column = 0; column < placement.destination.w; ++column) {
+                const uint8_t index = pixels[
+                    (size_t)(placement.source_y + row) * (size_t)width +
+                    (size_t)(placement.source_x + column)];
+                const uint8_t expected = frame.palette16[index & 0x0fu];
+                const size_t offset =
+                    (size_t)(placement.destination.y + row) * M11_FB_WIDTH +
+                    (size_t)(placement.destination.x + column);
+                if (offset >= sizeof(framebuffer) ||
+                    framebuffer[offset] != expected) {
+                    exact_pixels = 0;
+                    break;
+                }
+            }
+        }
+        dm2_v1_asset_free_pixels(pixels);
+        if (!exact_pixels ||
+            M11_GameView_HandleInput(&view, M12_MENU_INPUT_BACK) !=
+                M11_GAME_INPUT_REDRAW || view.inventoryPanelActive) {
+            fputs("FAIL: DM2 DOS CHARSHEET pixels or close route differ from retail GDAT\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        puts("PASS: DM2 DOS inventory draws the exact clipped retail CHARSHEET frame and closes");
     }
     M11_GameView_Shutdown(&view);
     puts("PASS: DM2 DOS real-GDAT mouse New Game admits map-0 indoor runtime");

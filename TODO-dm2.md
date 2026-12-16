@@ -17,6 +17,14 @@ regression also passes against the same archive. The archive SHA-256 remains
 Empty rows, other DOS locales, non-PC save formats, screenshot comparison,
 and native display/input remain unverified.
 
+2026-12-16 DM2 DOS inventory frame: the DOS-English M11 route now admits the
+authenticated 16-colour `INTERFACE_CHARSHEET/0/1` image, its local palette,
+and the clipped `RECT_1EE` placement. The real-media New Game regression
+compares every displayed destination pixel against that source image. This
+proves only the panel base frame and close action; source item names, slot
+icons and selection, food/water/stat details, and the original frame-level
+palette comparison are still open.
+
 2026-12-16 current-source startup/runtime verification: commit `218b6edeb`
 was built as Firestaff v3.0.430 on TRV2 and tested locally against the original
 DOS archive without copying game media to TRV2. The DOS test verified the
