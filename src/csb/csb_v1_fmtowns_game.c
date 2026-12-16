@@ -327,6 +327,7 @@ static int csb_v1_fmtowns_game_bind_spell_table(
     CSB_V1_FmtownsSwitchLanguage language)
 {
     uint8_t bytes[CSB_V1_FMTOWNS_GAME_SPELL_COUNT * 8u];
+    uint8_t costs[30];
     uint32_t offset;
     unsigned int index;
     if (language == CSB_FMTOWNS_SWITCH_ENGLISH) offset = 0x2a07cu;
@@ -334,6 +335,17 @@ static int csb_v1_fmtowns_game_bind_spell_table(
     else return 0;
     if (!csb_v1_fmtowns_game_read_executable_span(receipt, offset, bytes, sizeof(bytes)) ||
         csb_v1_fmtowns_game_bytes_fnv1a(bytes, sizeof(bytes)) != 0x9fd916c2u) return 0;
+    /* MENU.C G0485/G0486 are 24 base costs and six multipliers,
+     * immediately following G0487 in both authenticated F31 programs. */
+    if (!csb_v1_fmtowns_game_read_executable_span(
+            receipt, offset + sizeof(bytes), costs, sizeof(costs)) ||
+        csb_v1_fmtowns_game_bytes_fnv1a(costs, sizeof(costs)) != 0xac3fc8d9u)
+        return 0;
+    memcpy(receipt->magic_rune_cost_table.base_cost, costs, 24u);
+    memcpy(receipt->magic_rune_cost_table.power_multiplier, costs + 24u, 6u);
+    receipt->magic_rune_cost_table.decoded_payload_fnv1a = 0xac3fc8d9u;
+    receipt->magic_rune_cost_table.valid = 1;
+    receipt->magic_rune_cost_source_offset = offset + (uint32_t)sizeof(bytes);
     for (index = 0; index < CSB_V1_FMTOWNS_GAME_SPELL_COUNT; ++index) {
         const uint8_t *record = bytes + index * 8u;
         CSB_V1_FmtownsGameSpell *spell = &receipt->spells[index];

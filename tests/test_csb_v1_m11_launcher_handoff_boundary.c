@@ -682,6 +682,119 @@ static void expect_amiga_native_action_row_geometry(M11_GameViewState *view,
     }
 }
 
+/* Exercise the selected Amiga program's G0485/G0486/G0487 through
+ * production M11 input. The original source tables own both rune debits;
+ * F0412 must not charge mana again. C11 runs on the live game clock.
+ * Probe the actual queued C70 on an isolated native clock after the cast. */
+static void expect_amiga_native_torch(M11_GameViewState *view, const char *edition)
+{
+    CSB_V1_BootProfile *profile;
+    CSB_V1_RuntimeProfile *runtime;
+    CSB_V1_Champion *champion;
+    const CSB_V1_MagicSpellPc34 *spell;
+    uint8_t runes[4] = {0x60, 0x69, 0, 0};
+    struct DM1_Event_V1 light_event;
+    CSB_V1_RuntimeProfile probe;
+    int caster, cost0, cost1, mana, light, power, event_index;
+    int have_light = 0, tick;
+    uint32_t xp, now;
+    if (!view || !(profile = (CSB_V1_BootProfile *)view->csbBootProfile)) {
+        expect_true(0, "Amiga Torch requires a native boot profile");
+        return;
+    }
+    runtime = &profile->runtime;
+    spell = csb_v1_magic_spell_lookup_pc34(&profile->atari_magic_spell_table, runes);
+    expect_true(profile->amiga_magic_rune_cost_table.valid && spell &&
+                spell->spell_id == 0x00690000u && spell->skill_required == 1 &&
+                spell->skill_kind == 16 && spell->descriptor == 0x3c53u,
+                "Amiga authenticated G0485/G0486/G0487 owns Torch");
+    if (!spell || !profile->amiga_magic_rune_cost_table.valid) return;
+    for (tick = 0; tick < 256; ++tick) {
+        int pending = 0;
+        for (int i = 0; i < runtime->party_state.ChampionCount; ++i)
+            pending |= (runtime->party_state.Champions[i].Attributes & 8u) != 0;
+        if (!pending) break;
+        (void)M11_GameView_AdvanceIdleTick(view);
+    }
+    if (!view->spellPanelOpen && !M11_GameView_OpenSpellPanel(view)) {
+        expect_true(0, "Amiga Torch opens native spell panel");
+        return;
+    }
+    caster = view->dm1SpellCasting.magicCasterIndex;
+    expect_true(caster >= 0 && caster < runtime->party_state.ChampionCount,
+                "Amiga Torch selects a live source caster");
+    if (caster < 0 || caster >= runtime->party_state.ChampionCount) return;
+    champion = &runtime->party_state.Champions[caster];
+    if (!csb_v1_magic_rune_cost_compute_pc34(&profile->amiga_magic_rune_cost_table,
+            0, 0, -1, &cost0) ||
+        !csb_v1_magic_rune_cost_compute_pc34(&profile->amiga_magic_rune_cost_table,
+            1, 3, 0x60, &cost1)) {
+        expect_true(0, "Amiga Torch resolves original rune costs");
+        return;
+    }
+    expect_true(M11_GameView_ClearSpell(view), "Amiga Torch clears prior symbols");
+    mana = champion->CurrentMana;
+    expect_true(M11_GameView_EnterRune(view, 0) &&
+                champion->CurrentMana == mana - cost0 &&
+                M11_GameView_EnterRune(view, 3) &&
+                champion->CurrentMana == mana - cost0 - cost1 &&
+                champion->Incantation[0] == 0x60 && champion->Incantation[1] == 0x69,
+                "Amiga F0399 charges both source costs and writes native Torch symbols");
+    if (view->spellBuffer.runeCount != 2) return;
+    /* F0412: first power ordinal is one; Torch adds two. */
+    power = 3;
+    xp = champion->SkillExperience[16];
+    light = runtime->party_state.MagicalLightAmount;
+    now = runtime->game_time;
+    mana = champion->CurrentMana;
+    /* F0027 seed 3 yields a practice roll of 15, which passes even
+     * the minimum valid Wisdom threshold. */
+    runtime->csbwin_random_seed = 3;
+    expect_true(M11_GameView_CastSpell(view) == 1 &&
+                champion->CurrentMana == mana && champion->Incantation[0] == 0 &&
+                champion->SymbolStep == 0 && view->spellBuffer.runeCount == 0 &&
+                champion->SkillExperience[16] > xp &&
+                runtime->party_state.MagicalLightAmount > light,
+                "Amiga F0412 grants native XP/light without a second mana debit");
+    event_index = champion->EnableActionEventIndex;
+    expect_true(event_index >= 0 && event_index < runtime->timeline_queue.maxEvents &&
+                runtime->timeline_queue.events[event_index].type == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+                DM1_MAP_TIME_TIME(runtime->timeline_queue.events[event_index].map_time) == now + 15u &&
+                view->actionDisabledTicks[caster] > 0,
+                "Amiga Torch schedules native C11 and gates the action UI");
+    memset(&light_event, 0, sizeof(light_event));
+    for (int i = 0; i < runtime->timeline_queue.maxEvents; ++i) {
+        const struct DM1_Event_V1 *event = &runtime->timeline_queue.events[i];
+        if (event->type == DM1_EVENT_LIGHT &&
+            DM1_MAP_TIME_TIME(event->map_time) == now + 2640u) {
+            light_event = *event;
+            have_light = 1;
+            break;
+        }
+    }
+    expect_true(have_light, "Amiga Torch queues C70 for its source duration");
+    for (tick = 0; tick < 16; ++tick) (void)M11_GameView_AdvanceIdleTick(view);
+    expect_true(champion->EnableActionEventIndex == -1 &&
+                !(champion->Attributes & 8u) && !view->actionDisabledTicks[caster],
+                "Amiga F0253 releases the live Torch action gate");
+    if (have_light && power > 0 && power <= 15) {
+        static const int amounts[16] = {0, 5, 12, 24, 33, 40, 46, 51, 59, 68, 76, 82, 89, 94, 97, 100};
+        csb_v1_runtime_init(&probe, NULL);
+        probe.variant_id = runtime->variant_id;
+        probe.party_state_valid = 1;
+        probe.party_state.MagicalLightAmount = (int16_t)(light + amounts[power]);
+        probe.game_time = now + 2640u;
+        probe.current_level = runtime->current_level;
+        expect_true(csb_v1_runtime_add_timeline_event(&probe, &light_event) >= 0 &&
+                    csb_v1_runtime_tick_v1(&probe) &&
+                    probe.party_state.MagicalLightAmount ==
+                        light + amounts[power - 1],
+                    "Amiga F0257 consumes the original C70 light difference at expiry");
+        csb_v1_runtime_cleanup(&probe);
+    }
+    printf("PASS: %s native Torch rune/cast C70/C11 checked\n", edition);
+}
+
 /* Controlled source scenario: the authenticated A31M map has original C04
  * 0x1003 at (1,10) and the open approach tile at (1,11). The party is placed
  * at that known melee stance after a native champion has been selected; all
@@ -1632,6 +1745,197 @@ static void expect_amiga_native_footprints(M11_GameViewState *view,
  * viewport-relative rectangle through C105. Verify both the retail layout
  * record and the ordinary pointer dispatch before treating the shared
  * coordinates as platform parity. */
+/* SYMBOL.C F0399 uses the selected Amiga APPB program's G0485/G0486. */
+static void expect_amiga_f0399_rune_mana(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_Champion *native;
+    struct ChampionState_Compat *ui;
+    const CSB_V1_MagicRuneCostTablePc34 *table;
+    int caster, first_cost, next_cost, saved_mana, initial;
+    uint16_t saved_attributes;
+
+    if (!profile || !profile->runtime.party_state_valid) {
+        expect_true(0, "Amiga F0399 has a native party");
+        return;
+    }
+    table = &profile->amiga_magic_rune_cost_table;
+    caster = profile->runtime.magic_caster_index;
+    if (caster < 0) caster = profile->runtime.leader_index;
+    if (!table->valid || caster < 0 ||
+        caster >= profile->runtime.party_state.ChampionCount ||
+        caster >= view->world.party.championCount || caster >= CHAMPION_MAX_PARTY) {
+        expect_true(0, "Amiga F0399 has native G0485/G0486 and a caster");
+        return;
+    }
+    native = &profile->runtime.party_state.Champions[caster];
+    ui = &view->world.party.champions[caster];
+    first_cost = table->base_cost[0][0];
+    next_cost = (table->base_cost[1][1] * table->power_multiplier[0]) >> 3;
+    expect_true(first_cost > 0 && next_cost > 0 &&
+                    ui->mana.current == native->CurrentMana,
+                "Amiga original caster starts with matching UI and native mana");
+    if (first_cost <= 0 || next_cost <= 0 ||
+        ui->mana.current != native->CurrentMana) return;
+    saved_mana = native->CurrentMana;
+    saved_attributes = native->Attributes;
+    /* Supply only the minimum test mana if the original caster is too low. */
+    if (saved_mana < first_cost + next_cost) {
+        ui->mana.current = (unsigned short)(first_cost + next_cost);
+        native->CurrentMana = (int16_t)(first_cost + next_cost);
+    }
+    initial = native->CurrentMana;
+    expect_true(M11_GameView_OpenSpellPanel(view) == 1 &&
+                    M11_GameView_EnterRune(view, 0) == 1 &&
+                    view->spellBuffer.runeCount == 1 &&
+                    view->spellBuffer.runes[0] == 0x60u &&
+                    ui->mana.current == initial - first_cost &&
+                    native->CurrentMana == initial - first_cost &&
+                    native->Incantation[0] == 0x60 &&
+                    native->SymbolStep == 1 &&
+                    (native->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS),
+                "Amiga F0399 charges G0485 and mirrors mana, symbols and statistics");
+    ui->mana.current = (unsigned short)(next_cost - 1);
+    native->CurrentMana = (int16_t)(next_cost - 1);
+    {
+        CSB_V1_Champion before = *native;
+        expect_true(M11_GameView_EnterRune(view, 1) == 0 &&
+                        ui->mana.current == next_cost - 1 &&
+                        memcmp(native, &before, sizeof(before)) == 0 &&
+                        view->spellBuffer.runeCount == 1 && view->spellRuneRow == 1,
+                    "Amiga F0399 rejects unaffordable rune without changing either owner");
+    }
+    ui->mana.current = (unsigned short)(initial - first_cost);
+    native->CurrentMana = (int16_t)(initial - first_cost);
+    expect_true(M11_GameView_EnterRune(view, 1) == 1 &&
+                    ui->mana.current == initial - first_cost - next_cost &&
+                    native->CurrentMana == initial - first_cost - next_cost &&
+                    native->Incantation[1] == 0x67 && native->SymbolStep == 2,
+                "Amiga F0399 charges G0485 times G0486 for the second rune");
+    (void)M11_GameView_ClearSpell(view);
+    {
+        int expected = 1000;
+        ui->mana.current = (unsigned short)expected;
+        native->CurrentMana = (int16_t)expected;
+        for (int step = 0; step < 5; ++step) {
+            int row = step & 3;
+            int cost = table->base_cost[row][0];
+            if (row) cost = (cost * table->power_multiplier[0]) >> 3;
+            expected -= cost;
+            expect_true(M11_GameView_EnterRune(view, 0) == 1 &&
+                            ui->mana.current == expected &&
+                            native->CurrentMana == expected &&
+                            native->SymbolStep == ((row + 1) & 3) &&
+                            view->spellRuneRow == ((row + 1) & 3) &&
+                            view->spellBuffer.runeCount == row + 1 &&
+                            native->Incantation[row] == 0x60 + row * 6 &&
+                            native->Incantation[row + 1] == 0,
+                        "Amiga F0399 wraps after four symbols and starts a new paid sequence");
+        }
+    }
+    (void)M11_GameView_ClearSpell(view);
+    view->spellPanelOpen = 0;
+    ui->mana.current = (unsigned short)saved_mana;
+    native->CurrentMana = (int16_t)saved_mana;
+    native->Attributes = saved_attributes;
+}
+
+static int amiga_f0410_text_contains(const M11_GameViewState *view,
+                                      const char *needle)
+{
+    char text[DM1_V1_MESSAGE_AREA_ROW_COUNT * DM1_V1_MESSAGE_MAX_LENGTH + 1];
+    size_t used = 0;
+    for (int i = 0; i < DM1_V1_MESSAGE_AREA_ROW_COUNT; ++i) {
+        const DM1_V1_MessageRow *row = dm1_v1_text_get_row(
+            &view->dm1V1TextMessage, i);
+        if (!row) continue;
+        size_t n = strlen(row->text);
+        if (n > sizeof(text) - used - 1) return 0;
+        memcpy(text + used, row->text, n);
+        used += n;
+    }
+    text[used] = 0;
+    return strstr(text, needle) != NULL;
+}
+
+/* Real C03 party and G0487 torch record, with deterministic F0412 failure
+ * inputs. F0408 keeps C009 open and clears only the current symbols. */
+static void expect_amiga_f0410_failure_feedback(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_Champion *native;
+    struct ChampionState_Compat *ui;
+    CSB_V1_Champion saved;
+    DM1_V1_TextMessageState saved_text;
+    uint32_t saved_seed;
+    int caster;
+    if (!profile || !profile->runtime.party_state_valid ||
+        !profile->atari_magic_spell_table.valid) {
+        expect_true(0, "Amiga F0410 has original spell table and party");
+        return;
+    }
+    caster = profile->runtime.magic_caster_index;
+    if (caster < 0) caster = profile->runtime.leader_index;
+    if (caster < 0 || caster >= profile->runtime.party_state.ChampionCount ||
+        caster >= view->world.party.championCount || caster >= CHAMPION_MAX_PARTY) {
+        expect_true(0, "Amiga F0410 has an original caster");
+        return;
+    }
+    native = &profile->runtime.party_state.Champions[caster];
+    ui = &view->world.party.champions[caster];
+    saved = *native;
+    saved_text = view->dm1V1TextMessage;
+    saved_seed = profile->runtime.csbwin_random_seed;
+    {
+        const uint8_t runes[4] = {0x60, 0x69, 0, 0};
+        const CSB_V1_MagicSpellPc34 *torch =
+            csb_v1_magic_spell_lookup_pc34(&profile->atari_magic_spell_table, runes);
+        expect_true(torch && torch->spell_id == 0x00690000u &&
+                        torch->skill_required == 1 && torch->skill_kind == 16 &&
+                        torch->descriptor == 0x3c53u,
+                    "Amiga original G0487 identifies the Torch spell");
+        if (!torch) return;
+    }
+    ui->mana.current = 1000;
+    native->CurrentMana = 1000;
+    dm1_v1_text_init(&view->dm1V1TextMessage);
+    expect_true(M11_GameView_OpenSpellPanel(view) == 1 &&
+                    M11_GameView_EnterRune(view, 0) == 1 &&
+                    M11_GameView_CastSpell(view) == 1 &&
+                    view->spellPanelOpen && view->spellBuffer.runeCount == 0 &&
+                    view->spellRuneRow == 0 && native->Incantation[0] == 0 &&
+                    native->SymbolStep == 0 &&
+                    amiga_f0410_text_contains(view, "MUMBLES A MEANINGLESS SPELL."),
+                "Amiga F0410 meaningless prints native message and clears symbols with C009 open");
+    dm1_v1_text_init(&view->dm1V1TextMessage);
+    native->SkillExperienceValid = 1;
+    native->SkillExperience[16] = 0;
+    native->SkillExperience[3] = 0;
+    native->SkillTemporaryExperience[16] = 0;
+    native->SkillTemporaryExperience[3] = 0;
+    native->Statistics[CSB_V1_STAT_WIS][CSB_V1_STAT_CUR] = 0;
+    profile->runtime.csbwin_random_seed_valid = 1;
+    profile->runtime.csbwin_random_seed = 0;
+    {
+        int a = M11_GameView_EnterRune(view, 0);
+        int b = M11_GameView_EnterRune(view, 3);
+        int c = M11_GameView_CastSpell(view);
+        int text_ok = amiga_f0410_text_contains(view, "NEEDS MORE PRACTICE WITH THIS");
+        int skill_ok = amiga_f0410_text_contains(view, "WIZARD");
+        expect_true(a && b && c && view->spellPanelOpen &&
+                    view->spellBuffer.runeCount == 0 && view->spellRuneRow == 0 &&
+                    native->Incantation[0] == 0 && native->SymbolStep == 0 &&
+                    text_ok && skill_ok && native->SkillExperience[16] > 0,
+                "Amiga F0410 practice prints skill, awards XP and clears native symbols with C009 open");
+    }
+    *native = saved;
+    ui->mana.current = (unsigned short)saved.CurrentMana;
+    profile->runtime.csbwin_random_seed = saved_seed;
+    view->dm1V1TextMessage = saved_text;
+    (void)M11_GameView_ClearSpell(view);
+    view->spellPanelOpen = 0;
+}
+
 static void expect_amiga_f0349_empty_hand_route(M11_GameViewState *view,
                                                 const char *label)
 {
@@ -6193,6 +6497,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     expect_native_live_mirror_and_command_handoff(
         &view, "A31M APPB handoff reaches a live native C127 mirror");
     expect_amiga_native_player_melee_damage(&view, "A31M");
+    expect_amiga_native_torch(&view, "A31M");
     expect_amiga_f0349_empty_hand_route(
         &view, "A31M C545 pointer opens the source food/water panel");
     {
@@ -6384,6 +6689,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
         &view, "A35M candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
         &view, "A35M APPB handoff reaches a live native C127 mirror");
+    expect_amiga_native_torch(&view, "A35M");
     expect_amiga_f0349_empty_hand_route(
         &view, "A35M C545 pointer opens the source food/water panel");
     M11_GameView_Shutdown(&view);
@@ -6512,6 +6818,8 @@ static void run_real_amiga35_english_direct_handoff_if_available(void) {
         &view, "A35E candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
         &view, "A35E direct APPB handoff reaches a live native C127 mirror");
+    expect_amiga_f0410_failure_feedback(&view);
+    expect_amiga_f0399_rune_mana(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A35E C545 pointer opens the source food/water panel");
     M11_GameView_Shutdown(&view);
@@ -6627,6 +6935,7 @@ static void run_real_amiga31_english_direct_handoff_if_available(void) {
         &view, "A31E candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
         &view, "A31E direct APPB handoff reaches a live native C127 mirror");
+    expect_amiga_f0399_rune_mana(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A31E C545 pointer opens the source food/water panel");
     {

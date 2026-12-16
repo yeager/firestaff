@@ -181,6 +181,9 @@ typedef struct CSB_V1_FmtownsGameHandoffReceipt {
     uint32_t startup_mini_dungeon_tail_offset;
     uint32_t startup_mini_dungeon_tail_size;
     int music_table_verified;
+    /* Original F31 CHTWE/CHTWJ G0485/G0486, immediately after G0487. */
+    CSB_V1_MagicRuneCostTablePc34 magic_rune_cost_table;
+    uint32_t magic_rune_cost_source_offset;
     int spell_table_verified;
     uint32_t spell_table_source_offset;
     uint32_t spell_table_fnv1a;

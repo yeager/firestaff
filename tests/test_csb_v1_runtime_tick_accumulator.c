@@ -1054,11 +1054,11 @@ static void test_csb_f0412_torch(void)
         c->CurrentMana = 17; /* F0399 has already charged the runes */
         CHECK(csb_v1_runtime_cast_torch_pc34(&p, 0, 0x00690000u, 1, 16, 0x3c53, &receipt) &&
               receipt.result == 1 && receipt.experience == 36 &&
-              receipt.light_power == 2 && receipt.light_ticks == 2640 &&
+              receipt.light_power == 3 && receipt.light_ticks == 2640 &&
               receipt.disabled_ticks == 15 && c->CurrentMana == 17 &&
               c->Incantation[0] == 0 && c->SymbolStep == 0 &&
               c->SkillExperience[16] == 4036 && c->SkillExperience[3] == 36 &&
-              p.party_state.MagicalLightAmount == 12,
+              p.party_state.MagicalLightAmount == 24,
               "F0412 Torch uses paid runes, native XP and G0039 light");
         event_index = c->EnableActionEventIndex;
         CHECK(event_index >= 0 &&
@@ -1072,11 +1072,14 @@ static void test_csb_f0412_torch(void)
               "F0404 schedules C70 at source light duration");
         for (int i = 0; i < 16; ++i) csb_v1_runtime_tick_v1(&p);
         CHECK(c->EnableActionEventIndex == -1 && !(c->Attributes & 8u) &&
-              p.party_state.MagicalLightAmount == 12, "F0253 releases Torch action before light expires");
+              p.party_state.MagicalLightAmount == 24, "F0253 releases Torch action before light expires");
         p.game_time = 2640;
-        CHECK(csb_v1_runtime_tick_v1(&p) && p.party_state.MagicalLightAmount == 5,
+        CHECK(csb_v1_runtime_tick_v1(&p) && p.party_state.MagicalLightAmount == 12,
               "F0257 removes the first Torch light difference");
         p.game_time = 2644;
+        CHECK(csb_v1_runtime_tick_v1(&p) && p.party_state.MagicalLightAmount == 5,
+              "F0257 removes the second Torch light difference");
+        p.game_time = 2648;
         CHECK(csb_v1_runtime_tick_v1(&p) && p.party_state.MagicalLightAmount == 0,
               "F0257 removes the final Torch light difference");
         csb_v1_runtime_cleanup(&p);
@@ -1108,6 +1111,79 @@ static void test_csb_f0412_torch(void)
     }
 }
 
+/* MENU.C F0412:1926-1942 and TIMELINE.C F0257. Test both native
+ * word orders, exact C70 timing/sign and the C11 disabled duration. */
+static void test_csb_f0412_light_and_darkness(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_FMTOWNS_EN};
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        for (int darkness = 0; darkness < 2; ++darkness) {
+            CSB_V1_RuntimeProfile p;
+            CSB_V1_Champion *c;
+            CSB_V1_TorchCastReceiptPc34 receipt;
+            int light_event = -1, word, expected_power = darkness ? -3 : 5;
+            int skill = darkness ? 15 : 17;
+            int duration = darkness ? 98 : 12048;
+            int disabled = darkness ? 12 : 22;
+            csb_v1_runtime_init(&p, NULL);
+            p.variant_id = variants[v];
+            p.party_state_valid = 1;
+            p.champion_count = p.party_state.ChampionCount = 1;
+            p.csbwin_random_seed_valid = 1;
+            p.csbwin_random_seed = 0;
+            p.party_state.MagicalLightAmount = 40;
+            c = &p.party_state.Champions[0];
+            c->CurrentHealth = c->MaximumHealth = 100;
+            c->SkillExperienceValid = 1;
+            c->SkillExperience[skill] = 64000; /* F0303 level eight */
+            c->EnableActionEventIndex = -1;
+            c->ActionIndex = CSB_V1_ACTION_NONE;
+            for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+            c->Incantation[0] = 0x61;
+            c->Incantation[1] = darkness ? 0x6a : 0x68;
+            c->Incantation[2] = darkness ? 0x6f : 0x6f;
+            c->Incantation[3] = darkness ? 0x77 : 0x76;
+            c->SymbolStep = 4;
+            c->CurrentMana = 17;
+            CHECK(csb_v1_runtime_get_champion_skill_level(&p, 0, skill) == 8,
+                  "F0412 light fixture has native skill level eight");
+            CHECK(csb_v1_runtime_cast_light_pc34(&p, 0,
+                      darkness ? 0x006a6f77u : 0x00686f76u,
+                      darkness ? 1 : 4, skill, darkness ? 0x3013 : 0x5803, &receipt) &&
+                  receipt.result == 1 && receipt.light_power == expected_power &&
+                  receipt.light_ticks == duration && receipt.disabled_ticks == disabled &&
+                  p.party_state.MagicalLightAmount == (darkness ? 16 : 80) &&
+                  c->CurrentMana == 17 && !c->SymbolStep && !c->Incantation[0],
+                  "F0412 Light/Darkness uses source skill scaling and paid runes");
+            CHECK(c->EnableActionEventIndex >= 0 &&
+                  DM1_MAP_TIME_TIME(p.timeline_queue.events[c->EnableActionEventIndex].map_time) ==
+                      (unsigned)disabled, "F0412 Light/Darkness schedules source C11");
+            for (int i = 0; i < p.timeline_queue.maxEvents; ++i)
+                if (p.timeline_queue.events[i].type == DM1_EVENT_LIGHT) light_event = i;
+            CHECK(light_event >= 0, "F0412 Light/Darkness schedules C70");
+            if (light_event >= 0) {
+                struct DM1_Event_V1 *event = &p.timeline_queue.events[light_event];
+                word = v == 0 ? ((int)event->b_mapX << 8) | event->b_mapY
+                              : event->b_mapX | ((int)event->b_mapY << 8);
+                CHECK(word == ((-expected_power) & 0xffff) &&
+                      DM1_MAP_TIME_TIME(event->map_time) == (unsigned)duration,
+                      "F0412 C70 retains the inverse light delta and source duration");
+                p.game_time = (uint32_t)duration;
+                CHECK(csb_v1_runtime_tick_v1(&p) &&
+                      p.party_state.MagicalLightAmount == (darkness ? 28 : 73),
+                      "F0257 removes the first Light/Darkness increment");
+                for (int step = 1; step < (darkness ? 3 : 5); ++step) {
+                    p.game_time += 4;
+                    CHECK(csb_v1_runtime_tick_v1(&p), "F0257 continues light decay");
+                }
+                CHECK(p.party_state.MagicalLightAmount == 40,
+                      "F0257 restores pre-cast light after decay");
+            }
+            csb_v1_runtime_cleanup(&p);
+        }
+    }
+}
+
 static void test_csb_c70_light_decay(void)
 {
     static const int variants[] = {
@@ -1121,7 +1197,7 @@ static void test_csb_c70_light_decay(void)
             CSB_V1_RuntimeProfile profile;
             struct DM1_Event_V1 event;
             unsigned word = (unsigned)(sign * 3) & 0xffffu;
-            int big = variants[i] == CSB_V1_VARIANT_ST20_EN;
+            int big = variants[i] != CSB_V1_VARIANT_FMTOWNS_EN;
             int tick;
             csb_v1_runtime_init(&profile, NULL);
             profile.variant_id = variants[i];
@@ -12211,6 +12287,7 @@ int main(void)
     test_csb_f0331_temporary_experience_cadence();
     test_csb_f0331_needs_and_statistics();
     test_csb_f0412_torch();
+    test_csb_f0412_light_and_darkness();
     test_csb_c70_light_decay();
     test_timeline_events_fire_before_game_time_increment();
     test_timeline_square_events_mutate_real_format_map_bytes();

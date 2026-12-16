@@ -3394,7 +3394,7 @@ static void csb_v1_runtime_apply_offparty_group_event(
 }
 
 /* ReDMCSB TIMELINE.C F0257: C70 owns a signed B.LightPower word.
- * Atari stores the high byte first. Amiga and FM Towns store it low first.
+ * Atari and Amiga store the high byte first; FM Towns stores it low first.
  * Each step changes only the difference to the next weaker power. */
 static void csb_v1_runtime_apply_light_event(
     CSB_V1_RuntimeProfile *profile, const struct DM1_DispatchRecord_V1 *record)
@@ -3406,10 +3406,7 @@ static void csb_v1_runtime_apply_light_event(
     int power, magnitude, delta;
     struct DM1_Event_V1 next;
     if (!profile || !record || !profile->party_state_valid) return;
-    if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
-        profile->variant_id == CSB_V1_VARIANT_ST_F20J ||
-        profile->variant_id == CSB_V1_VARIANT_ST_F20E) {
+    if (csb_v1_runtime_native_words_are_big_endian(profile->variant_id)) {
         word = ((unsigned)record->mapX << 8) | (unsigned)record->mapY;
     } else {
         word = (unsigned)record->mapX | ((unsigned)record->mapY << 8);
@@ -3429,10 +3426,7 @@ static void csb_v1_runtime_apply_light_event(
     next.map_time = DM1_MAP_TIME_MAKE(profile->current_level, profile->game_time + 4u);
     power += power < 0 ? 1 : -1;
     word = (unsigned)power & 0xffffu;
-    if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
-        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
-        profile->variant_id == CSB_V1_VARIANT_ST_F20J ||
-        profile->variant_id == CSB_V1_VARIANT_ST_F20E) {
+    if (csb_v1_runtime_native_words_are_big_endian(profile->variant_id)) {
         next.b_mapX = (uint8_t)(word >> 8);
         next.b_mapY = (uint8_t)word;
     } else {
@@ -20505,7 +20499,7 @@ int csb_v1_runtime_mark_enable_action_slot_pc34(
  * clears the first symbol after success or practice failure. Work on a
  * staged profile so queue/XP admission failures leave the live state alone.
  * The caller authenticates the edition-specific G0487 entry. */
-int csb_v1_runtime_cast_torch_pc34(
+static int csb_v1_runtime_cast_light_family_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index,
     uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
     uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out)
@@ -20517,19 +20511,33 @@ int csb_v1_runtime_cast_torch_pc34(
     static const int light_amount[16] =
         {0, 5, 12, 24, 33, 40, 46, 51, 59, 68, 76, 82, 89, 94, 97, 100};
     int ordinal, required, level, experience, missing, wisdom, power, ticks;
+    int effect, signed_power, disabled_ticks;
     unsigned word;
     if (out) memset(out, 0, sizeof(*out));
     if (!profile || !out || !profile->party_state_valid ||
         !profile->csbwin_random_seed_valid ||
         champion_index < 0 || champion_index >= CSB_V1_MAX_CHAMPIONS ||
         champion_index >= profile->party_state.ChampionCount ||
-        spell_id != UINT32_C(0x00690000) || base_skill != 1 ||
-        skill_index != 16 || attributes != 0x3c53u) return 0;
+        !((spell_id == UINT32_C(0x00690000) && base_skill == 1 &&
+           skill_index == 16 && attributes == 0x3c53u) ||
+          (spell_id == UINT32_C(0x00686f76) && base_skill == 4 &&
+           skill_index == 17 && attributes == 0x5803u) ||
+          (spell_id == UINT32_C(0x006a6f77) && base_skill == 1 &&
+           skill_index == 15 && attributes == 0x3013u))) return 0;
+    effect = spell_id == UINT32_C(0x00690000) ? 5 :
+        spell_id == UINT32_C(0x00686f76) ? 0 : 1;
+    disabled_ticks = (attributes >> 10) & 63;
     champion = &profile->party_state.Champions[champion_index];
     if (champion->CurrentHealth <= 0 || !champion->SkillExperienceValid ||
         champion->Incantation[0] < 0x60 || champion->Incantation[0] > 0x65 ||
-        champion->Incantation[1] != 0x69 ||
-        champion->Incantation[2] || champion->Incantation[3]) return 0;
+        (effect == 5 && (champion->Incantation[1] != 0x69 ||
+                         champion->Incantation[2] || champion->Incantation[3])) ||
+        (effect == 0 && (champion->Incantation[1] != 0x68 ||
+                         champion->Incantation[2] != 0x6f ||
+                         champion->Incantation[3] != 0x76)) ||
+        (effect == 1 && (champion->Incantation[1] != 0x6a ||
+                         champion->Incantation[2] != 0x6f ||
+                         champion->Incantation[3] != 0x77))) return 0;
     level = csb_v1_runtime_get_champion_skill_level(profile, champion_index, skill_index);
     if (level < 0 || !(staged = (CSB_V1_RuntimeProfile *)malloc(sizeof(*staged)))) return 0;
     *staged = *profile;
@@ -20554,19 +20562,31 @@ int csb_v1_runtime_cast_torch_pc34(
         }
         --missing;
     }
-    power = (level >> 2) + 1;
-    ticks = 2000 + ((((ordinal + 1) << 2) - 3) << 7);
-    if (power < 1 || power > 15 || staged->current_level < 0 ||
+    /* MENU.C F0412:1926-1942 reuses L1267 for spell power after
+     * the skill check. Its value is four times (power ordinal + 1). */
+    if (effect == 5) {
+        power = ordinal + 2;
+        ticks = 2000 + ((((ordinal + 1) << 2) - 3) << 7);
+    } else if (effect == 0) {
+        power = ((ordinal + 1) << 1) - 1;
+        ticks = 10000 + ((((ordinal + 1) << 2) - 8) * 512);
+    } else {
+        power = ordinal + 1;
+        ticks = 98;
+    }
+    signed_power = effect == 1 ? -power : power;
+    if (power < 0 || power > 15 || staged->current_level < 0 ||
         staged->current_level > 255 || staged->game_time > 0xffffffu ||
         (uint32_t)ticks > 0xffffffu - staged->game_time) goto fail;
     /* MagicalLightAmount belongs to the party, not the champion. */
-    word = (unsigned)(staged->party_state.MagicalLightAmount + light_amount[power]) & 0xffffu;
+    word = (unsigned)(staged->party_state.MagicalLightAmount +
+        (effect == 1 ? -light_amount[power] : light_amount[power])) & 0xffffu;
     staged->party_state.MagicalLightAmount = (int16_t)(word >= 32768u
         ? (int)word - 65536 : (int)word);
     memset(&event, 0, sizeof(event));
     event.type = DM1_EVENT_LIGHT;
     event.map_time = DM1_MAP_TIME_MAKE(staged->current_level, staged->game_time + (uint32_t)ticks);
-    word = (unsigned)(-power) & 0xffffu;
+    word = (unsigned)(-signed_power) & 0xffffu;
     if (csb_v1_runtime_native_words_are_big_endian(staged->variant_id)) {
         event.b_mapX = (uint8_t)(word >> 8);
         event.b_mapY = (uint8_t)word;
@@ -20577,12 +20597,12 @@ int csb_v1_runtime_cast_torch_pc34(
     if (csb_v1_runtime_add_timeline_event(staged, &event) < 0 ||
         csb_v1_runtime_add_skill_experience_pc34(
             staged, champion_index, skill_index, experience) < 0 ||
-        !csb_v1_runtime_schedule_enable_action_pc34(staged, champion_index, 15)) goto fail;
+        !csb_v1_runtime_schedule_enable_action_pc34(staged, champion_index, disabled_ticks)) goto fail;
     receipt.result = 1;
     receipt.experience = experience;
-    receipt.light_power = power;
+    receipt.light_power = signed_power;
     receipt.light_ticks = ticks;
-    receipt.disabled_ticks = 15;
+    receipt.disabled_ticks = disabled_ticks;
 finish:
     champion->Incantation[0] = 0;
     champion->SymbolStep = 0;
@@ -20595,6 +20615,32 @@ finish:
 fail:
     free(staged);
     return 0;
+}
+
+int csb_v1_runtime_cast_torch_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out)
+{
+    if (spell_id != UINT32_C(0x00690000)) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return csb_v1_runtime_cast_light_family_pc34(profile, champion_index,
+        spell_id, base_skill, skill_index, attributes, out);
+}
+
+int csb_v1_runtime_cast_light_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out)
+{
+    if (spell_id != UINT32_C(0x00686f76) && spell_id != UINT32_C(0x006a6f77)) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return csb_v1_runtime_cast_light_family_pc34(profile, champion_index,
+        spell_id, base_skill, skill_index, attributes, out);
 }
 
 int csb_v1_runtime_record_champion_action(

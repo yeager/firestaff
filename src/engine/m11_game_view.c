@@ -27268,6 +27268,15 @@ static int m11_csb_consume_source_rune_cost(
             m11_set_status(state, "RUNE", "CSB RUNE DATA UNAVAILABLE");
             return 0;
         }
+    } else if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
+               profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        if (!state->csbFmtownsGameHandoffReceipt.valid ||
+            !csb_v1_magic_rune_cost_compute_pc34(
+                &state->csbFmtownsGameHandoffReceipt.magic_rune_cost_table,
+                symbol_step, symbol_index, power_rune, &cost)) {
+            m11_set_status(state, "RUNE", "CSB RUNE DATA UNAVAILABLE");
+            return 0;
+        }
     } else {
         memset(&source_cost, 0, sizeof(source_cost));
         if (!dm1_v1_graphic560_symbol_mana_cost_f0399_pc34(
@@ -27820,7 +27829,8 @@ static int m11_apply_dm1_spell_failure_feedback_f0412(
     if (receipt.clearsSymbolsOnCastClick) {
         M11_GameView_ClearSpell(state);
         /* MENU.C F0408:1655-1659 redraws both symbol rows, not a close. */
-        if (!m11_is_dm1_source_kind(state->sourceKind)) state->spellPanelOpen = 0;
+        if (!m11_is_dm1_source_kind(state->sourceKind) &&
+            !m11_source_is_csb(state)) state->spellPanelOpen = 0;
     }
     return 1;
 }
@@ -27918,17 +27928,26 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
             known = m11_csb_fmtowns_spell_table_lookup(state, packed, &source_spell);
         }
         if (known == 0) {
-            M11_GameView_ClearSpell(state);
-            m11_set_status(state, "CAST", "CSB MEANINGLESS SPELL");
-            m11_set_inspect_readout(state, "CSB SPELL FAILED", "SOURCE G0487: MEANINGLESS SPELL");
+            char name[16] = {0};
+            if (caster >= 0 && caster < state->world.party.championCount &&
+                caster < CHAMPION_MAX_PARTY)
+                m11_format_champion_name(state->world.party.champions[caster].name,
+                                         name, sizeof(name));
+            if (!m11_apply_dm1_spell_failure_feedback_f0412(
+                    state, caster, SPELL_FAILURE_MEANINGLESS_SPELL, -1, name)) {
+                M11_GameView_ClearSpell(state);
+                m11_set_status(state, "CAST", "CSB MEANINGLESS SPELL");
+            }
             return 1;
         }
-        /* Only the authenticated Torch record is currently admitted. F0412
-         * consumes the native, already-paid symbols and owns XP and C70/C11. */
+        /* F0412 consumes paid symbols and owns XP and C70/C11. */
         if (known == 1 && profile &&
-            csb_v1_runtime_cast_torch_pc34(&profile->runtime, caster,
+            (csb_v1_runtime_cast_torch_pc34(&profile->runtime, caster,
                 source_spell.spell_id, source_spell.skill_required,
-                source_spell.skill_kind, source_spell.descriptor, &receipt)) {
+                source_spell.skill_kind, source_spell.descriptor, &receipt) ||
+             csb_v1_runtime_cast_light_pc34(&profile->runtime, caster,
+                source_spell.spell_id, source_spell.skill_required,
+                source_spell.skill_kind, source_spell.descriptor, &receipt))) {
             if (state->debugMovementTraceEnabled)
                 fprintf(stderr, "firestaff: csb cast caster=%d spell=%08x "
                         "result=%d xp=%d light=%d light_ticks=%d action_ticks=%d\n",
@@ -27937,8 +27956,22 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
                         receipt.light_ticks, receipt.disabled_ticks);
             m11_sync_csb_state_from_boot_profile(state, profile);
             (void)m11_csb_spell_sync_runtime_to_legacy(state);
-            m11_set_status(state, "CAST", receipt.result == 1
-                ? "CSB TORCH CAST" : "CSB SPELL NEEDS PRACTICE");
+            if (receipt.result == 2 && caster >= 0 &&
+                caster < state->world.party.championCount &&
+                caster < CHAMPION_MAX_PARTY) {
+                char name[16] = {0};
+                m11_format_champion_name(state->world.party.champions[caster].name,
+                                         name, sizeof(name));
+                if (!m11_apply_dm1_spell_failure_feedback_f0412(state, caster,
+                        SPELL_FAILURE_NEEDS_MORE_PRACTICE,
+                        source_spell.skill_kind, name))
+                    m11_set_status(state, "CAST", "CSB SPELL NEEDS PRACTICE");
+            } else {
+                m11_set_status(state, "CAST",
+                    source_spell.spell_id == UINT32_C(0x00686f76) ? "CSB LIGHT CAST" :
+                    source_spell.spell_id == UINT32_C(0x006a6f77) ? "CSB DARKNESS CAST" :
+                    "CSB TORCH CAST");
+            }
             return 1;
         }
         m11_set_status(state, "CAST", "CSB CAST OWNER UNAVAILABLE");

@@ -1537,6 +1537,41 @@ int main(void)
                   direct_handoff.spell_table_source_offset == offset &&
                   direct_handoff.spell_table_fnv1a == 0x9fd916c2u,
               "F31 handoff binds the original language-specific 29-spell table");
+        {
+            uint8_t costs[30];
+            int cost_loaded = 0;
+            if (direct_handoff.executable_bytes && offset >= sizeof(costs)) {
+                memcpy(costs, direct_handoff.executable_bytes + offset + sizeof(table), sizeof(costs));
+                cost_loaded = 1;
+            } else {
+                FILE *file = fopen(direct_handoff.executable_path, "rb");
+                if (file) {
+                    cost_loaded = fseek(file, (long)(offset + sizeof(table)), SEEK_SET) == 0 &&
+                        fread(costs, 1, sizeof(costs), file) == sizeof(costs);
+                    fclose(file);
+                }
+            }
+            CHECK(cost_loaded && direct_handoff.magic_rune_cost_table.valid &&
+                      direct_handoff.magic_rune_cost_source_offset == offset + sizeof(table) &&
+                      direct_handoff.magic_rune_cost_table.decoded_payload_fnv1a == 0xac3fc8d9u &&
+                      memcmp(direct_handoff.magic_rune_cost_table.base_cost, costs, 24) == 0 &&
+                      memcmp(direct_handoff.magic_rune_cost_table.power_multiplier, costs + 24, 6) == 0,
+                  "F31 binds original G0485/G0486 costs from the selected executable");
+            for (int row = 0; cost_loaded && row < 4; ++row) {
+                for (int symbol = 0; symbol < 6; ++symbol) {
+                    for (int power = 0; power < 6; ++power) {
+                        int actual_cost = -1;
+                        int expected_cost = costs[row * 6 + symbol];
+                        if (row) expected_cost = (expected_cost * costs[24 + power]) >> 3;
+                        CHECK(csb_v1_magic_rune_cost_compute_pc34(
+                                  &direct_handoff.magic_rune_cost_table, row, symbol,
+                                  row ? 96 + power : -1, &actual_cost) &&
+                                  actual_cost == expected_cost,
+                              "F31 F0399 cost matches original G0485/G0486");
+                    }
+                }
+            }
+        }
         for (int i = 0; loaded && i < 29; ++i) {
             const uint8_t *raw = table + 8 * i;
             const CSB_V1_FmtownsGameSpell *spell = &direct_handoff.spells[i];
