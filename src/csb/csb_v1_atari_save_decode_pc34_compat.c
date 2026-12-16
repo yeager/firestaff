@@ -244,6 +244,13 @@ int csb_v1_atari_save_decode_pc34_compat(const uint8_t *bytes,
     out_info->item16_count = (int16_t)block3[CSB_BLOCK3_ITEM16_COUNT_WORD];
     out_info->timer_capacity = (int16_t)block3[CSB_BLOCK3_TIMER_CAPACITY_WORD];
     out_info->item16_capacity = (int16_t)block3[CSB_BLOCK3_ITEM16_CAPACITY_WORD];
+    /* ReDMCSB LOADSAVE.C F0435 restores these GAMEBLOCK words before
+     * returning to the loop. The two longs retain their full bit patterns. */
+    out_info->last_monster_attack_time = ((uint32_t)block3[16] << 16) | block3[17];
+    out_info->last_party_move_time = ((uint32_t)block3[18] << 16) | block3[19];
+    out_info->party_move_disable_timer = block3[20];
+    out_info->word11712 = block3[21];
+    out_info->word11714 = block3[22];
     out_info->initial_word_bytes = initial_bytes;
     out_info->initial_word_magic = initial_magic;
     out_info->character_data_bytes = character_bytes;
@@ -701,6 +708,17 @@ static int csb_v1_atari_save_patch_gameblock2_internal(
     block3[7] = (uint16_t)patch->party_y;
     block3[8] = (uint16_t)patch->party_direction;
     block3[9] = (uint16_t)patch->party_map_index;
+    if (patch->timing_valid) {
+        /* ReDMCSB F0433 writes the last attack/movement times and both
+         * movement-disable counters plus the projectile direction. */
+        block3[16] = (uint16_t)(patch->last_monster_attack_time >> 16);
+        block3[17] = (uint16_t)patch->last_monster_attack_time;
+        block3[18] = (uint16_t)(patch->last_party_move_time >> 16);
+        block3[19] = (uint16_t)patch->last_party_move_time;
+        block3[20] = patch->party_move_disable_timer;
+        block3[21] = patch->word11712;
+        block3[22] = patch->word11714;
+    }
     if (party) {
         block3[10] = party->LeaderIndex >= 0 && party->LeaderIndex < party->ChampionCount
             ? (uint16_t)party->LeaderIndex : UINT16_MAX;

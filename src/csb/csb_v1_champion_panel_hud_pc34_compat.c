@@ -254,13 +254,14 @@ int CSB_ChampionPanel_IsDeadStatusBox(int currentHealth)
     return currentHealth <= 0;
 }
 
-/* ReDMCSB CHAMDRAW.C F0289 — status value zone. */
+/* ReDMCSB CHAMDRAW.C F0290 sends stamina to C551 and mana to C552,
+ * despite the historical names of those zones. */
 int CSB_ChampionPanel_StatusValueZone(int valueIndex)
 {
     switch (valueIndex) {
     case 0: return CSB_ZONE_HEALTH_VALUE;
-    case 1: return CSB_ZONE_STAMINA_VALUE;
-    case 2: return CSB_ZONE_MANA_VALUE;
+    case 1: return CSB_ZONE_MANA_VALUE;
+    case 2: return CSB_ZONE_STAMINA_VALUE;
     default: return -1;
     }
 }

@@ -52,6 +52,14 @@ int csb_v1_atari_save_handoff_runtime_pc34_compat(
     CSB_V1_RuntimeProfile *profile, const uint8_t *bytes, size_t size,
     CSB_V1_AtariSaveInfo *out_info);
 
+/* M11 owns the live input gates after F0435. Transfer them at native load
+ * and immediately before F0433, never on an ordinary frame sync. */
+struct GameWorld_Compat;
+void csb_v1_atari_save_restore_movement_pc34_compat(
+    const CSB_V1_RuntimeProfile *profile, struct GameWorld_Compat *world);
+void csb_v1_atari_save_capture_movement_pc34_compat(
+    CSB_V1_RuntimeProfile *profile, const struct GameWorld_Compat *world);
+
 const char *csb_v1_atari_save_runtime_handoff_source_evidence_pc34_compat(void);
 
 #ifdef __cplusplus

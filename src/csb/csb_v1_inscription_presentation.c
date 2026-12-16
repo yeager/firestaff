@@ -339,6 +339,21 @@ static int media720_f0635_bitmap_anchor(
     return 1;
 }
 
+int csb_v1_media720_f0290_value_origin(
+    const uint8_t *layout, size_t size, int be, int value_index,
+    int *out_x, int *out_y)
+{
+    int x, y;
+    if (!out_x || !out_y || value_index < 0 || value_index > 2 ||
+        !media720_f0635_bitmap_anchor(layout, size, be, 550 + value_index,
+                                     47, 5, &x, &y)) return 0;
+    /* F0645 measures seven 6-pixel cells minus one spacing pixel, height 5.
+     * F0644 places its six-row bitmap at the resolved bottom minus five. */
+    *out_x = x;
+    *out_y = y - 1;
+    return 1;
+}
+
 int csb_v1_inscription_media720_f0635_wall_ornament_anchor(
     const uint8_t *layout, size_t size, int be,
     int coordinate_set, int view_wall_index,
@@ -767,45 +782,42 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
         return 1; /* M615 global index 0 is the unreadable plaque. */
     }
 
-    /* ReDMCSB F0172 walks the ordered C02/C03 prefix and only applies a
-     * sensor to the wall face encoded by its Thing cell. Its high-nibble
-     * ordinal is map-local; F0107's graphics are indexed globally. */
-    thing = csb_v1_dungeon_get_first_thing(
-        dungeon, runtime->current_level, map_x, map_y);
-    while (thing >= 0 && thing != CSB_THING_ENDOFLIST &&
-           thing != CSB_THING_PARTY && safety++ < 4096) {
-        const int type = CSB_THING_TYPE((uint16_t)thing);
-        const uint8_t *record;
-        int size = 0;
-        if (type > CSB_THING_TYPE_SENSOR) break;
-        if (type == CSB_THING_TYPE_SENSOR &&
-            THING_GET_CELL((uint16_t)thing) == wall_cell &&
-            (record = csb_v1_dungeon_get_thing_record(
-                 dungeon, (uint16_t)thing, NULL, NULL, &size)) != NULL &&
-            size >= 6) {
-            const uint16_t flags = (uint16_t)record[4] |
-                                   ((uint16_t)record[5] << 8);
-            const unsigned local_ordinal = flags >> 12;
-            const unsigned map_count = (unsigned)dungeon->map_wall_ornament_count[
-                runtime->current_level];
-            /* F0172 assigns the sensor ordinal over F0171's random result,
-             * including ordinal zero (an explicit empty wall face). */
-            if (local_ordinal == 0u) return 0;
-            if (local_ordinal != 0u && local_ordinal == map_count + 1u) {
-                return 1; /* F0174's final slot is the M615 inscription. */
+    /* F0172 assigns each matching sensor in list order. A later sensor on
+     * the same face overrides the earlier one, including ordinal zero. */
+    {
+        int local_ordinal = -1;
+        thing = csb_v1_dungeon_get_first_thing(
+            dungeon, runtime->current_level, map_x, map_y);
+        while (thing >= 0 && thing != CSB_THING_ENDOFLIST &&
+               thing != CSB_THING_PARTY && safety++ < 4096) {
+            const int type = CSB_THING_TYPE((uint16_t)thing);
+            const uint8_t *record;
+            int size = 0;
+            if (type > CSB_THING_TYPE_SENSOR) break;
+            if (type == CSB_THING_TYPE_SENSOR &&
+                THING_GET_CELL((uint16_t)thing) == wall_cell &&
+                (record = csb_v1_dungeon_get_thing_record(
+                     dungeon, (uint16_t)thing, NULL, NULL, &size)) != NULL &&
+                size >= 6) {
+                const uint16_t flags = (uint16_t)record[4] |
+                                       ((uint16_t)record[5] << 8);
+                local_ordinal = (int)(flags >> 12);
             }
-            if (local_ordinal != 0u && local_ordinal <= map_count) {
-                uint8_t global_index;
-                if (csb_v1_dungeon_get_wall_ornament_index(
-                        dungeon, runtime->current_level,
-                        (int)local_ordinal - 1, &global_index)) {
-                    return (int)global_index + 1;
-                }
-                return -1;
-            }
+            thing = csb_v1_dungeon_f0159_get_next_thing_pc34(
+                dungeon, (uint16_t)thing);
         }
-        thing = csb_v1_dungeon_f0159_get_next_thing_pc34(
-            dungeon, (uint16_t)thing);
+        if (local_ordinal >= 0) {
+            const int map_count = dungeon->map_wall_ornament_count[
+                runtime->current_level];
+            uint8_t global_index;
+            if (local_ordinal == 0) return 0;
+            if (local_ordinal == map_count + 1) return 1;
+            if (local_ordinal <= map_count &&
+                csb_v1_dungeon_get_wall_ornament_index(
+                    dungeon, runtime->current_level, local_ordinal - 1,
+                    &global_index)) return (int)global_index + 1;
+            return -1;
+        }
     }
 
     /* ReDMCSB DUNGEON.C F0171 computes four distinct ordinals from the raw
@@ -864,7 +876,7 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
                 dungeon->map_random_wall_ornament_count[
                     runtime->current_level],
                 direction, map_x, map_y,
-                dungeon->map_levels[runtime->current_level],
+                runtime->current_level, /* G0272 is the map index, not its height. */
                 dungeon->level_widths[runtime->current_level],
                 dungeon->level_heights[runtime->current_level],
                 dungeon->ornament_random_seed,

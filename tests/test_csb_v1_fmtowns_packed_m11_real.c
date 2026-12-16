@@ -558,6 +558,19 @@ int main(void)
         return 1;
     }
     profile = (const CSB_V1_BootProfile*)view.csbBootProfile;
+    for (int value = 0; value < 3; ++value) {
+        int x = 0, y = 0;
+        if (!csb_v1_media720_f0290_value_origin(
+                profile->fmtowns_layout696_bytes,
+                profile->fmtowns_layout696_size, 0, value, &x, &y) ||
+            x < 0 || x + 47 >= 224 || y < 0 || y + 5 >= 136) {
+            fprintf(stderr, "FAIL: F31 C%d F0290 origin (%d,%d)\n",
+                    550 + value, x, y);
+            return 1;
+        }
+        printf("PASS: original F31 C%d F0290 origin (%d,%d)\n",
+               550 + value, x, y);
+    }
     if (!check_fmtowns_inscription_anchors(profile)) {
         M11_GameView_Shutdown(&view);
         return 1;

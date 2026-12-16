@@ -71,6 +71,7 @@ enum {
 #include "csb_v1_graphics_hidden_item_skip_pc34_compat.h"
 #include "csb_hint_oracle_atari_runtime.h"
 #include "csb_v1_atari_save_decode_pc34_compat.h"
+#include "csb_v1_atari_save_runtime_handoff_pc34_compat.h"
 #include "csb_v1_fmtowns_cd.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
 #include "csb_v1_fmtowns_stairs.h"
@@ -9975,6 +9976,53 @@ static int m11_csb_consume_c040_clear_session(M11_GameViewState *state)
     return 1;
 }
 
+static void m11_draw_csb_fmtowns_inventory_values(
+    const M11_GameViewState *state, unsigned char *framebuffer,
+    int framebufferWidth, int framebufferHeight)
+{
+    const CSB_V1_BootProfile *profile;
+    M11_GameViewState mirror;
+    const M11_GameViewState *party;
+    const struct ChampionState_Compat *champ;
+    int owner, viewport_x, viewport_y, x[3], y[3];
+    char values[3][16];
+
+    if (!state || !framebuffer || state->candidateMirrorPanelActive ||
+        !state->originalFontAvailable ||
+        !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) !=
+            M11_FONT_GRAPHIC_INDEX_PC34) return;
+    profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
+    if (!m11_csb_is_fmtowns_profile(profile) ||
+        !profile->fmtowns_layout696_bytes) return;
+    party = m11_csb_v1_party_hud_source_state(state, &mirror);
+    if (!party) return;
+    owner = m11_inventory_champion_index(party);
+    if (owner < 0 || owner >= party->world.party.championCount ||
+        owner >= CHAMPION_MAX_PARTY) return;
+    champ = &party->world.party.champions[owner];
+    if (!champ->present || !champ->hp.current) return;
+    csb_v1_boot_viewport_origin_pc34(profile, &viewport_x, &viewport_y);
+    /* F0290/F0289 resolve all three C696 zones before F0644 writes
+     * opaque M653 cells. Reject a partial layout before touching the page. */
+    for (int i = 0; i < 3; ++i) {
+        if (!csb_v1_media720_f0290_value_origin(
+                profile->fmtowns_layout696_bytes,
+                profile->fmtowns_layout696_size, 0, i, &x[i], &y[i]) ||
+            !CSB_ChampionPanel_FormatStatusValue(
+                i, champ->hp.current, champ->hp.maximum,
+                champ->stamina.current, champ->stamina.maximum,
+                champ->mana.current, champ->mana.maximum,
+                values[i], sizeof(values[i]))) return;
+    }
+    for (int i = 0; i < 3; ++i)
+        for (int c = 0; values[i][c]; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, framebuffer,
+                framebufferWidth, framebufferHeight,
+                viewport_x + x[i] + c * 6, viewport_y + y[i],
+                (unsigned char)values[i][c], 13u, 12, 1);
+}
+
 static int m11_draw_csb_v1_inventory_surface(
     M11_GameViewState *state,
     unsigned char *framebuffer,
@@ -9990,6 +10038,29 @@ static int m11_draw_csb_v1_inventory_surface(
     }
     session = (const CSB_V1_StartupRuntimeAssetSession_PC34 *)
         state->csbStartupRuntimeAssetSession;
+    if (session && session->direct_resume_loaded &&
+        m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        const M11_AssetSlot *panel;
+        int x, y;
+        /* F0435 resumes after ENTRANCE.C, so no F0807 terminal receipt
+         * exists. PANEL.C F0347 expands the native C017 directly. */
+        if (state->candidateMirrorPanelActive ||
+            !m11_csb_install_runtime_source_graphic(state, 17u)) return 0;
+        panel = M11_AssetLoader_Load(&state->assetLoader, 17u);
+        if (!panel || !panel->loaded || !panel->pixels ||
+            panel->width != 224 || panel->height != 136) return 0;
+        csb_v1_boot_viewport_origin_pc34(
+            (const CSB_V1_BootProfile *)state->csbBootProfile, &x, &y);
+        M11_AssetLoader_BlitRegion(panel, 0, 0, 224, 136, framebuffer,
+                                 framebufferWidth, framebufferHeight,
+                                 x, y, -1);
+        m11_draw_csb_v1_runtime_hud(state, framebuffer, framebufferWidth,
+                                    framebufferHeight);
+        m11_draw_csb_fmtowns_inventory_values(state, framebuffer,
+                                               framebufferWidth, framebufferHeight);
+        return 1;
+    }
     /* CSB owns the C017/C040 composition and M11 receives only its completed
      * source receipt. This leaves M11 responsible for the viewport beneath
      * PANEL.C's rectangle, not for any startup asset or transparency rule. */
@@ -10014,6 +10085,8 @@ static int m11_draw_csb_v1_inventory_surface(
      * renderer in its place. */
     m11_draw_csb_v1_runtime_hud(state, framebuffer, framebufferWidth,
                                 framebufferHeight);
+    m11_draw_csb_fmtowns_inventory_values(state, framebuffer,
+                                        framebufferWidth, framebufferHeight);
     return 1;
 }
 
@@ -17813,6 +17886,16 @@ static int m11_csb_enter_fmtowns_game(M11_GameViewState *state,
      * the F7057-validated 4*319-byte M516_CHAMPIONS array directly, then
      * ENTRANCE.C F0806/F0807 opens the Prison doors around that live state. */
     profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+    /* F31 CHTWE/CHTWJ owns raw M653 before both MINI and user-save
+     * F0435 handoffs. A direct load bypasses the common startup font block. */
+    state->originalFontAvailable =
+        profile->fmtowns_graphics_bytes && profile->fmtowns_graphics_size
+            ? m11_csb_load_fmtowns_m653_font_buffer(
+                  profile->fmtowns_graphics_bytes, profile->fmtowns_graphics_size,
+                  &state->originalFont)
+            : m11_csb_load_fmtowns_m653_font(
+                  profile->graphics_path, &state->originalFont);
+    if (!state->originalFontAvailable) return 0;
     memset(&startup_state, 0, sizeof(startup_state));
     if (!csb_v1_fmtowns_game_load_startup_state(&handoff, &startup_state) ||
         !csb_v1_fmtowns_game_apply_startup_state(&startup_state,
@@ -18583,6 +18666,9 @@ static int m11_csb_apply_boot_runtime_receipt(
         }
         state->csbOriginalSaveRuntimeReceipt = original_save_receipt;
         state->csbOriginalSaveRuntimeReceiptRequired = 1;
+        csb_v1_atari_save_restore_movement_pc34_compat(
+            &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
+            &state->world);
 
         /* CSBWin's stock Game/CSB package carries the original Atari ST
          * MEDIA332 pair.  F0435 has already restored its live world above;
@@ -38074,6 +38160,11 @@ int M11_GameView_QuickSave(M11_GameViewState* state) {
         original_atari_source =
             csb_v1_runtime_original_atari_save_source_path(&profile->runtime);
         if (original_atari_source) {
+            /* Publish the live G0310/G0311/G0312 input gates before F0433
+             * serializes GAMEBLOCK2. Ordinary frame sync must not reload
+             * these from the original save after each tick. */
+            csb_v1_atari_save_capture_movement_pc34_compat(
+                &profile->runtime, &state->world);
             /* ReDMCSB LOADSAVE.C F0433/F0435 use one original save format
              * across this resumed Atari/Amiga route.  Preserve unowned timer
              * and dungeon bytes by patching a verified original template into
@@ -38336,7 +38427,7 @@ static int m11_csb_fmtowns_load_user_save_path(M11_GameViewState *state,
     CSB_V1_FmtownsUserSaveReceipt user_save;
     CSB_V1_FmtownsStartupState startup_state;
     CSB_V1_BootProfile *profile;
-    int loaded;
+    int loaded, startup_mini;
 
     if (!state || !path || !path[0] || !state->csbBootProfile) {
         return 0;
@@ -38348,10 +38439,11 @@ static int m11_csb_fmtowns_load_user_save_path(M11_GameViewState *state,
      * header, five obfuscated save parts and dungeon tail as one
      * transaction.  A genuine user slot can therefore resume, while F0433
      * remains closed until byte-correct native writing is proven. */
-    if (state->csbFmtownsGameHandoffReceipt.startup_mini_bytes &&
+    startup_mini = state->csbFmtownsGameHandoffReceipt.startup_mini_bytes &&
         state->csbFmtownsGameHandoffReceipt.startup_mini_bytes_size != 0u &&
         strcmp(path,
-               state->csbFmtownsGameHandoffReceipt.startup_mini_path) == 0) {
+               state->csbFmtownsGameHandoffReceipt.startup_mini_path) == 0;
+    if (startup_mini) {
         loaded = csb_v1_fmtowns_game_load_startup_state(
             &state->csbFmtownsGameHandoffReceipt, &startup_state);
     } else {
@@ -38369,6 +38461,14 @@ static int m11_csb_fmtowns_load_user_save_path(M11_GameViewState *state,
         return 0;
     }
     csb_v1_fmtowns_game_startup_state_free(&startup_state);
+    if (state->csbStartupRuntimeAssetSession) {
+        CSB_V1_StartupRuntimeAssetSession_PC34 *session =
+            (CSB_V1_StartupRuntimeAssetSession_PC34 *)
+                state->csbStartupRuntimeAssetSession;
+        /* F0435 returns directly to GAMELOOP after a user save. The
+         * original MINI seed still goes through ENTRANCE.C F0806/F0807. */
+        session->direct_resume_loaded = startup_mini ? 0 : 1;
+    }
     m11_sync_csb_state_from_boot_profile(state, state->csbBootProfile);
     state->loadGameTick = profile->runtime.game_time;
     state->lastSaveTick = profile->runtime.game_time;
@@ -38474,6 +38574,9 @@ int M11_GameView_QuickLoad(M11_GameViewState* state) {
             game_time = original_receipt.runtime_game_time_after;
             state->csbOriginalSaveRuntimeReceipt = original_receipt;
             state->csbOriginalSaveRuntimeReceiptRequired = 1;
+            csb_v1_atari_save_restore_movement_pc34_compat(
+                &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
+                &state->world);
         } else {
             /* Do not fall back to csb_v1_runtime_load_game_from_path_pc34:
              * that accepts Firestaff-private snapshots and corpus-less

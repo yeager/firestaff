@@ -60,6 +60,12 @@ int csb_v1_media720_f0635_amiga_entrance_origin(
     const uint8_t *layout, size_t size, int zone_index,
     int bitmap_width, int bitmap_height, int *out_x, int *out_y);
 
+/* F0290/F0289: resolve the seven-character numeric value through C696.
+ * The returned coordinates are viewport-local glyph top-left. */
+int csb_v1_media720_f0290_value_origin(
+    const uint8_t *layout, size_t size, int big_endian, int value_index,
+    int *out_x, int *out_y);
+
 int csb_v1_inscription_presentation_plan(
     CSB_V1_VariantId variant,
     CSB_V1_InscriptionPresentationPlan *out);

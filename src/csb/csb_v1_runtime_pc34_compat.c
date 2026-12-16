@@ -490,6 +490,12 @@ int csb_v1_runtime_write_original_atari_save_to_path(
     patch.party_y = (int16_t)profile->party_y;
     patch.party_direction = (int16_t)(profile->party_dir & 3);
     patch.party_map_index = (int16_t)profile->current_level;
+    patch.timing_valid = 1;
+    patch.last_monster_attack_time = profile->csbwin_last_monster_attack_time;
+    patch.last_party_move_time = profile->csbwin_last_party_move_time;
+    patch.party_move_disable_timer = profile->csbwin_party_move_disable_timer;
+    patch.word11712 = profile->csbwin_word11712;
+    patch.word11714 = profile->csbwin_word11714;
     if (csb_v1_atari_save_patch_gameblock2_and_party_pc34_compat(
             group_output, size, &patch, &profile->party_state, output, size, NULL) !=
         CSB_V1_ATARI_SAVE_OK ||
@@ -21110,16 +21116,19 @@ static void csb_v1_runtime_apply_party_floor_sensor_consequences(
             0,
             result);
     }
-    if (result->new_party_level == result->old_party_level) {
-        result->sensor_destination_add_checked = 1;
-        csb_v1_runtime_process_party_floor_sensors_at(
-            profile,
-            profile->party_x,
-            profile->party_y,
-            1,
-            0,
-            result);
-    }
+    /* On a map change MOVESENS.C F0267 defers the destination pass.
+     * GAMELOOP.C:58-63 runs F0003, then F0267 with no source square
+     * on the new party map. The runtime has already switched maps and
+     * initialized their groups, so perform that arrival pass here.
+     * Retain the deferred-map receipt for callers observing the boundary. */
+    result->sensor_destination_add_checked = 1;
+    csb_v1_runtime_process_party_floor_sensors_at(
+        profile,
+        profile->party_x,
+        profile->party_y,
+        1,
+        0,
+        result);
 }
 
 static void csb_v1_runtime_apply_party_turn_floor_sensor_add_consequences(

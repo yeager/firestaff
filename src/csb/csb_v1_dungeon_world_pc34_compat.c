@@ -256,6 +256,40 @@ static uint8_t *csb_dungeon_mutable_thing_record(CSB_V1_DungeonData *d,
     return (uint8_t *)record;
 }
 
+/* A square can contain many Things. The first-Thing table counts occupied
+ * squares, so it cannot bound traversal of a Thing chain. Bound traversal by
+ * the number of loaded Thing records to reject cycles in malformed data. */
+static int csb_dungeon_thing_chain_limit(const CSB_V1_DungeonData *d) {
+    int type;
+    int count = 0;
+    if (!d) return 0;
+    for (type = 0; type < 16; ++type) {
+        int n = d->thing_type_counts[type];
+        if (n < 0 || n > 1024 || count > 16384 - n) return 0;
+        count += n;
+    }
+    return count;
+}
+
+/* Validate the whole chain before changing any links. Finding the requested
+ * Thing alone does not establish that the remaining list is well formed. */
+static int csb_dungeon_chain_valid(CSB_V1_DungeonData *d, uint16_t first,
+                                   uint16_t forbidden) {
+    int remaining = csb_dungeon_thing_chain_limit(d);
+    uint16_t current = first;
+    while (current != CSB_THING_ENDOFLIST && remaining-- > 0) {
+        uint8_t *record;
+        int size;
+        if (current == CSB_THING_PARTY ||
+            (forbidden != CSB_THING_PARTY &&
+             (current & 0x3fffu) == (forbidden & 0x3fffu))) return 0;
+        record = csb_dungeon_mutable_thing_record(d, current, &size);
+        if (!record || size < 2) return 0;
+        current = csb_dungeon_read_u16(record);
+    }
+    return current == CSB_THING_ENDOFLIST;
+}
+
 static int csb_dungeon_unlink_thing(CSB_V1_DungeonData *d, uint16_t thing,
                                     int map_x, int map_y) {
     int slot = csb_dungeon_square_list_slot(d, map_x, map_y, 1);
@@ -266,11 +300,13 @@ static int csb_dungeon_unlink_thing(CSB_V1_DungeonData *d, uint16_t thing,
     uint8_t *record;
     int size;
     int guard;
+    int limit = csb_dungeon_thing_chain_limit(d);
     int square_offset;
     if (slot < 0 || slot >= d->square_first_thing_count) return -1;
     first_things = d->raw_data + d->square_first_thing_base;
     current = csb_dungeon_read_u16(first_things + slot * 2);
-    for (guard = 0; guard < d->square_first_thing_count; ++guard) {
+    if (!csb_dungeon_chain_valid(d, current, CSB_THING_PARTY)) return -1;
+    for (guard = 0; guard < limit; ++guard) {
         if (current == CSB_THING_ENDOFLIST || current == CSB_THING_PARTY) return -2;
         record = csb_dungeon_mutable_thing_record(d, current, &size);
         if (!record || size < 2) return -1;
@@ -317,11 +353,16 @@ static int csb_dungeon_link_thing(CSB_V1_DungeonData *d, uint16_t thing,
     uint16_t next;
     int size;
     int guard;
+    int limit = csb_dungeon_thing_chain_limit(d);
     int square_offset;
     if (slot < 0 || slot > d->square_first_thing_count) return -1;
     record = csb_dungeon_mutable_thing_record(d, thing, &size);
     if (!record || size < 2) return -1;
     first_things = d->raw_data + d->square_first_thing_base;
+    if (present_slot >= 0 &&
+        !csb_dungeon_chain_valid(d,
+            csb_dungeon_read_u16(first_things + present_slot * 2), thing))
+        return -1;
     csb_dungeon_write_u16(record, CSB_THING_ENDOFLIST);
     if (present_slot < 0) {
         if (slot >= d->square_first_thing_count ||
@@ -340,7 +381,7 @@ static int csb_dungeon_link_thing(CSB_V1_DungeonData *d, uint16_t thing,
         return csb_dungeon_adjust_column_counts(d, map_x, 1);
     }
     current = csb_dungeon_read_u16(first_things + present_slot * 2);
-    for (guard = 0; guard < d->square_first_thing_count; ++guard) {
+    for (guard = 0; guard < limit; ++guard) {
         uint8_t *current_record;
         if (current == CSB_THING_ENDOFLIST || current == CSB_THING_PARTY) return -1;
         current_record = csb_dungeon_mutable_thing_record(d, current, &size);

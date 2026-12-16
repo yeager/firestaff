@@ -108,6 +108,27 @@ static void make_wall_text_fixture(CSB_V1_RuntimeProfile *runtime,
 
 int main(void)
 {
+    {
+        /* Three C696 text anchors, including the historical C551/C552 order. */
+        const uint8_t layout[] = {
+            0x0d, 0xfc, 1, 0, 0x26, 2, 0x28, 2,
+            1, 0, 4, 0, 55, 0, 120, 0,
+            1, 0, 4, 0, 55, 0, 128, 0,
+            1, 0, 4, 0, 55, 0, 135, 0
+        };
+        int x = 0, y = 0;
+        check(csb_v1_media720_f0290_value_origin(
+                  layout, sizeof(layout), 0, 1, &x, &y) &&
+              x == 55 && y == 127,
+              "F0290 resolves C551 stamina text baseline");
+        check(csb_v1_media720_f0290_value_origin(
+                  layout, sizeof(layout), 0, 2, &x, &y) &&
+              x == 55 && y == 134,
+              "F0290 resolves C552 mana text baseline");
+        check(!csb_v1_media720_f0290_value_origin(
+                  layout, sizeof(layout), 0, 3, &x, &y),
+              "F0290 rejects invalid value index");
+    }
     CSB_V1_InscriptionPresentationPlan plan;
     unsigned char layout[52] = { 0x0d, 0xfc, 1, 0, 0xe8, 3, 0xeb, 3 };
     int x[4] = { 0, 0, 0, 0 };
@@ -308,7 +329,7 @@ int main(void)
     raw[9] = 4u;    /* local ornament zero maps to global wall ornament four */
     dungeon.map_wall_ornament_count[0] = 1;
     dungeon.map_random_wall_ornament_count[0] = 1;
-    dungeon.map_levels[0] = 0;
+    dungeon.map_levels[0] = 1; /* Height differs from the current map index. */
     dungeon.level_offsets[0] = 0;
     dungeon.ornament_random_seed = 60u; /* F0170 right-side result is ordinal one */
     runtime.variant_id = CSB_V1_VARIANT_AMIGA35_EN;
@@ -340,6 +361,26 @@ int main(void)
               &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
               &shift_x) == 0 && shift_x == 0,
           "F0172 zero-ordinal sensor suppresses an otherwise allowed random ornament");
+    /* F0172 processes all matching sensors, so the last assignment wins. */
+    dungeon.thing_type_counts[3] = 2;
+    dungeon.map_wall_ornament_count[0] = 1;
+    raw[9] = 4u;
+    put16(raw + 72, (unsigned short)((1u << 14) | (3u << 10) | 1u));
+    put16(raw + 76, 0u);
+    put16(raw + 80, 0xfffeu);
+    put16(raw + 84, 0x1000u);
+    check(csb_v1_wall_aspect_inscription_ordinal_callback(
+              &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
+              &shift_x) == 5,
+          "F0172 later sensor overrides an earlier zero on the same face");
+    put16(raw + 76, 0x1000u);
+    put16(raw + 84, 0u);
+    check(csb_v1_wall_aspect_inscription_ordinal_callback(
+              &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
+              &shift_x) == 0,
+          "F0172 later zero sensor suppresses an earlier ornament");
+    dungeon.thing_type_counts[3] = 1;
+    put16(raw + 72, 0xfffeu);
     /* A sensor on one face must not trigger the square-wide legacy fallback
      * on another face, even when the map has no random ornaments. */
     dungeon.map_wall_ornament_count[0] = 1;

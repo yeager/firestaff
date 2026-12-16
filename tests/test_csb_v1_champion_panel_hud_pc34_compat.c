@@ -238,8 +238,9 @@ static void test_is_dead(void)
 static void test_status_value_zone(void)
 {
     assert(CSB_ChampionPanel_StatusValueZone(0) == CSB_ZONE_HEALTH_VALUE);
-    assert(CSB_ChampionPanel_StatusValueZone(1) == CSB_ZONE_STAMINA_VALUE);
-    assert(CSB_ChampionPanel_StatusValueZone(2) == CSB_ZONE_MANA_VALUE);
+    /* F0290 uses C551 for stamina and C552 for mana. */
+    assert(CSB_ChampionPanel_StatusValueZone(1) == 551);
+    assert(CSB_ChampionPanel_StatusValueZone(2) == 552);
     assert(CSB_ChampionPanel_StatusValueZone(3) == -1);
     printf("  status_value_zone OK\n");
 }

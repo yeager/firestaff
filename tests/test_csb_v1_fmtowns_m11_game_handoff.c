@@ -12,6 +12,8 @@
 #include "csb_v1_f0070_champion_formation_pc34_compat.h"
 #include "csb_v1_fmtowns_game.h"
 #include "csb_v1_fmtowns_graphics_dat.h"
+#include "csb_v1_inscription_presentation.h"
+#include "csb_v1_champion_panel_hud_pc34_compat.h"
 #include "csb_v1_runtime_pc34_compat.h"
 #include "csb_v1_fmtowns_stairs.h"
 #include "csb_v1_fmtowns_portrait.h"
@@ -52,6 +54,77 @@ static int failures;
         ++failures; \
     } \
 } while (0)
+
+static void check_f31_inventory_values(M11_GameViewState *view)
+{
+    const CSB_V1_BootProfile *profile =
+        (const CSB_V1_BootProfile *)view->csbBootProfile;
+    CSB_V1_RuntimeM11MirrorReceipt_PC34 mirror;
+    CSB_V1_FmtownsItemDecodeReceipt receipt = {0};
+    unsigned char font[M11_FONT_BITMAP_BYTES], pixels[320 * 200];
+    int owner = view->dm1InventoryChampionOrdinal - 1;
+    int vx = 0, vy = 0, matches = 0, foreground = 0;
+    CHECK(profile && owner >= 0 &&
+          csb_v1_boot_runtime_m11_mirror_receipt_pc34(profile, &mirror) &&
+          mirror.party.valid && owner < mirror.party.party.championCount,
+          "F31 inventory values use current CSB party");
+    if (!profile || owner < 0 ||
+        !csb_v1_boot_runtime_m11_mirror_receipt_pc34(profile, &mirror) ||
+        !mirror.party.valid || owner >= mirror.party.party.championCount) return;
+    {
+    int copied = csb_v1_fmtowns_graphics_copy_raw_item(
+        profile->fmtowns_graphics_bytes, profile->fmtowns_graphics_size,
+        695u, font, sizeof(font), &receipt);
+    if (!copied || !receipt.valid || !view->originalFontAvailable ||
+        view->originalFont.graphicIndex != 695 ||
+        (copied && memcmp(font, view->originalFont.bitmap, sizeof(font)) != 0))
+        fprintf(stderr, "F31 C695 copied=%d valid=%d fontAvailable=%d index=%d bytes=%zu\n",
+                copied, receipt.valid, view->originalFontAvailable,
+                view->originalFont.graphicIndex, receipt.stream_byte_count);
+    CHECK(copied && receipt.valid &&
+          view->originalFontAvailable &&
+          view->originalFont.graphicIndex == 695 &&
+          memcmp(font, view->originalFont.bitmap, sizeof(font)) == 0,
+          "F31 inventory font equals original CSB C695");
+    }
+    if (!receipt.valid || !view->originalFontAvailable) return;
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    memset(pixels, 0x5a, sizeof(pixels));
+    M11_GameView_Draw(view, pixels, 320, 200);
+    for (int i = 0; i < 3; ++i) {
+        const struct ChampionState_Compat *champ =
+            &mirror.party.party.champions[owner];
+        char value[16];
+        int x, y;
+        if (!csb_v1_media720_f0290_value_origin(
+                profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+                0, i, &x, &y) ||
+            !CSB_ChampionPanel_FormatStatusValue(
+                i, champ->hp.current, champ->hp.maximum,
+                champ->stamina.current, champ->stamina.maximum,
+                champ->mana.current, champ->mana.maximum,
+                value, sizeof(value))) continue;
+        for (int c = 0; value[c]; ++c) {
+            for (int row = 0; row < 6; ++row) {
+                for (int col = 0; col < 6; ++col) {
+                    int bit = (unsigned char)value[c] * 8 + 3 + col;
+                    int on = (font[row * 128 + bit / 8] >> (7 - bit % 8)) & 1;
+                    int px = vx + x + c * 6 + col, py = vy + y + row;
+                    if (px < 0 || px >= 320 || py < 0 || py >= 200) continue;
+                    if (pixels[py * 320 + px] == (on ? 13 : 12)) {
+                        ++matches;
+                        if (on) ++foreground;
+                    }
+                }
+            }
+        }
+    }
+    if (matches != 3 * 7 * 6 * 6 || foreground == 0)
+        fprintf(stderr, "F31 F0290 matched=%d foreground=%d owner=%d\n",
+                matches, foreground, owner);
+    CHECK(matches == 3 * 7 * 6 * 6 && foreground > 0,
+          "F31 F0290 framebuffer matches every original C695 glyph pixel");
+}
 
 static uint16_t f31_find_original_food_thing(
     const CSB_V1_RuntimeProfile *runtime, int *out_icon)
@@ -786,6 +859,7 @@ static void check_f31_saved_f0349_food(M11_GameViewState *view)
     }
     CHECK(M11_GameView_SetActingChampion(view, leader_index),
           "F31 saved inventory selects the actual leader for C070");
+    check_f31_inventory_values(view);
     leader->Load = (uint16_t)(load_before + (unsigned int)weight);
     runtime->party_state.LeaderHandThing = food_thing;
     expected_food += food_amounts[icon - 168];
@@ -4189,6 +4263,7 @@ int main(void)
             }
             CHECK(M11_GameView_SetActingChampion(&view, runtime->leader_index),
                   "F31 inventory selects the real source leader for C070");
+            check_f31_inventory_values(&view);
             leader->Load = (uint16_t)(leader->Load + object_weight);
             runtime->party_state.LeaderHandThing = food_thing;
             expected_food += food_amounts[icon - 168];

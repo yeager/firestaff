@@ -1,5 +1,6 @@
 #include "csb_v1_atari_save_runtime_handoff_pc34_compat.h"
 #include "csb_v1_native_active_groups_pc34_compat.h"
+#include "memory_tick_orchestrator_pc34_compat.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -104,6 +105,11 @@ int csb_v1_atari_save_commit_runtime_handoff_pc34_compat(
     profile->party_y = info->party_y;
     profile->party_dir = info->party_direction & 3;
     profile->game_time = info->game_time;
+    profile->csbwin_last_monster_attack_time = info->last_monster_attack_time;
+    profile->csbwin_last_party_move_time = info->last_party_move_time;
+    profile->csbwin_party_move_disable_timer = info->party_move_disable_timer;
+    profile->csbwin_word11712 = info->word11712;
+    profile->csbwin_word11714 = info->word11714;
     /* F0435 restores both the event pool and its heap before F0651 rebuilds
      * free-slot management; the saved groups depend on these pending events. */
     profile->timeline_queue = candidate->timeline;
@@ -145,4 +151,27 @@ int csb_v1_atari_save_handoff_runtime_pc34_compat(
     csb_v1_atari_save_discard_runtime_handoff_candidate_pc34_compat(
         &candidate);
     return result;
+}
+
+/* LOADSAVE.C F0435/F0433: G0310, G0311 and G0312 belong to the
+ * source GAMEBLOCK2. GAMELOOP.C ages the first two in the live world. */
+void csb_v1_atari_save_restore_movement_pc34_compat(
+    const CSB_V1_RuntimeProfile *profile, struct GameWorld_Compat *world)
+{
+    if (!profile || !world) return;
+    world->disabledMovementTicks =
+        (int16_t)profile->csbwin_party_move_disable_timer;
+    world->projectileDisabledMovementTicks = (int16_t)profile->csbwin_word11712;
+    world->lastProjectileDisabledMovementDirection = profile->csbwin_word11714;
+}
+
+void csb_v1_atari_save_capture_movement_pc34_compat(
+    CSB_V1_RuntimeProfile *profile, const struct GameWorld_Compat *world)
+{
+    if (!profile || !world) return;
+    profile->csbwin_party_move_disable_timer =
+        (uint16_t)world->disabledMovementTicks;
+    profile->csbwin_word11712 = (uint16_t)world->projectileDisabledMovementTicks;
+    profile->csbwin_word11714 =
+        (uint16_t)world->lastProjectileDisabledMovementDirection;
 }

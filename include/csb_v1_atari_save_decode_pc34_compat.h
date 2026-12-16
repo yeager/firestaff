@@ -47,6 +47,11 @@ typedef struct {
     int16_t item16_count;
     int16_t timer_capacity;
     int16_t item16_capacity;
+    uint32_t last_monster_attack_time;
+    uint32_t last_party_move_time;
+    uint16_t party_move_disable_timer;
+    uint16_t word11712;
+    uint16_t word11714;
     size_t initial_word_bytes;    /* 0, or DMWeb's ignored 0x5223/0xDEAD */
     uint16_t initial_word_magic;  /* 0xDEAD Amiga AU2, 0x5223 X68000 */
     size_t character_data_bytes;  /* 3328 Atari, 1408 Amiga/X68000 */
@@ -67,6 +72,13 @@ typedef struct {
     int16_t party_y;
     int16_t party_direction;
     int16_t party_map_index;
+    /* When absent, preserve the native timing words from the source. */
+    int timing_valid;
+    uint32_t last_monster_attack_time;
+    uint32_t last_party_move_time;
+    uint16_t party_move_disable_timer;
+    uint16_t word11712;
+    uint16_t word11714;
 } CSB_V1_AtariSaveGameBlock2Patch;
 
 /* Decode original big-endian Atari ST CSB save data, including MINI.DAT.

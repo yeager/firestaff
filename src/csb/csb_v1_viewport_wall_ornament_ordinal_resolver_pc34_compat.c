@@ -45,7 +45,7 @@ int csb_v1_viewport_wall_ornament_ordinal_resolve_pc34(
     if (res->randomWallOrnamentCount > 0) {
         int mapWidth = d->level_widths[level];
         int mapHeight = d->level_heights[level];
-        int mapIndex = d->map_levels[level];
+        int mapIndex = level; /* G0272 is the map index, not its height. */
         int rndOrd = dm1_v1_dungeon_get_random_ornament_ordinal_pc34(
             1,
             res->randomWallOrnamentCount,

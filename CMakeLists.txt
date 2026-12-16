@@ -17903,6 +17903,16 @@ if(BUILD_TESTING)
         COMMAND test_csb_v1_f0276_party_c002_sensor_pc34_compat
     )
 
+    add_executable(test_csb_v1_party_map_arrival_pc34_compat
+        tests/test_csb_v1_party_map_arrival_pc34_compat.c)
+    target_include_directories(test_csb_v1_party_map_arrival_pc34_compat PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_v1_party_map_arrival_pc34_compat PRIVATE firestaff_m10)
+    add_test(NAME csb_v1_party_map_arrival_pc34_compat
+        COMMAND test_csb_v1_party_map_arrival_pc34_compat)
+    set_tests_properties(csb_v1_party_map_arrival_pc34_compat PROPERTIES
+        LABELS "tier1;csb;movement;stairs;sensor")
+
     add_executable(test_csb_v1_f0276_party_c005_stairs_pc34_compat
         tests/test_csb_v1_f0276_party_c005_stairs_pc34_compat.c
     )
@@ -45099,6 +45109,24 @@ add_executable(test_nexus_v1_dgn_material_raster
         SKIP_RETURN_CODE 77
         ENVIRONMENT "FIRESTAFF_CSB_AMIGA_MINI=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back---Expansion-Set-1_Amiga_EN.zip::DM Chaos Strikes Back/DM Chaos Strikes Back - Disk 2.adf::MINI.DAT"
         LABELS "tier2;csb;amiga;save;real_data;source_media;skip_safe")
+    add_executable(test_csb_v1_native_save_timing_pc34_compat
+        tests/test_csb_v1_native_save_timing_pc34_compat.c)
+    target_include_directories(test_csb_v1_native_save_timing_pc34_compat PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_v1_native_save_timing_pc34_compat PRIVATE firestaff_m10)
+    add_test(NAME csb_v1_native_save_timing_atari_real
+        COMMAND test_csb_v1_native_save_timing_pc34_compat)
+    set_tests_properties(csb_v1_native_save_timing_atari_real PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_CSB_TIMING_SAVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Game,Chaos_Strikes_Back,Atari_ST,Software.7z::HardDisk/2009-02-22 PP/MINI.DAT;FIRESTAFF_CSB_TIMING_OUTPUT=${CMAKE_CURRENT_BINARY_DIR}/csb-timing-atari-CSBGAME.DAT"
+        LABELS "tier2;csb;atari;save;real_data;skip_safe")
+    add_test(NAME csb_v1_native_save_timing_amiga_real
+        COMMAND test_csb_v1_native_save_timing_pc34_compat)
+    set_tests_properties(csb_v1_native_save_timing_amiga_real PROPERTIES
+        SKIP_RETURN_CODE 77
+        ENVIRONMENT "FIRESTAFF_CSB_TIMING_SAVE=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/Dungeon-Master-Chaos-Strikes-Back---Expansion-Set-1_Amiga_EN.zip::DM Chaos Strikes Back/DM Chaos Strikes Back - Disk 2.adf::MINI.DAT;FIRESTAFF_CSB_TIMING_OUTPUT=${CMAKE_CURRENT_BINARY_DIR}/csb-timing-amiga-CSBGAME.DAT"
+        LABELS "tier2;csb;amiga;save;real_data;skip_safe")
+
     add_executable(test_csb_v1_native_active_groups_pc34_compat
         tests/test_csb_v1_native_active_groups_pc34_compat.c)
     target_include_directories(test_csb_v1_native_active_groups_pc34_compat PRIVATE
