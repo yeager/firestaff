@@ -145,6 +145,7 @@ typedef struct {
     int16_t weight;
     int16_t ench_power;
     int8_t ench_aura;
+    int16_t food;
     int16_t first_item;
     uint16_t heroflag;
     uint8_t hand_cooldown[3];
@@ -1733,6 +1734,9 @@ int dm2_v1_runtime_import_original_sksave_state_entry(
  * pool; no host-side object cache is used. */
 uint32_t dm2_v1_runtime_get_leader_hand_object(void);
 int dm2_v1_runtime_set_leader_hand_object(uint32_t object);
+/* M11 event 70: consume a source-authenticated food item from the leader's
+ * cursor hand. Returns 1 only when the food transaction commits. */
+int dm2_v1_runtime_consume_food_from_leader_hand(void);
 /* Source UI event 142/143 (SLEEP/WAKE). This state is owned by the DM2
  * runtime input boundary and is consumed only by source HUD overlay logic. */
 int dm2_v1_runtime_is_sleeping(void);

@@ -50849,6 +50849,32 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
     if (state->inventoryPanelActive && !state->showDebugHUD) {
         int space = DM1_V1_MOUSE_SPACE_NONE_PC34;
         int zoneId = 0;
+        /* Skullkeep's inventory is a separate GDAT-owned input page. Its
+         * mouth rectangle is event 70 at (56,56), not DM1/CSB's C545
+         * rectangle. Resolve this source context before the shared PC34
+         * inventory table can assign the same pixels to another control. */
+        if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+            (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
+            DM2_V1_BootProfile *profile =
+                (DM2_V1_BootProfile *)state->dm2BootProfile;
+            DM2_V1_DungeonInputOwner owner;
+            DM2_V1_DungeonInputReceipt route;
+            if (profile &&
+                (profile->platform == DM2_PLATFORM_PC_EN ||
+                 profile->platform == DM2_PLATFORM_PC_FR) &&
+                dm2_v1_dungeon_input_owner_init(
+                    &owner, profile->graphics_md5) &&
+                dm2_v1_dungeon_input_owner_route_pc_view(
+                    &owner, DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    (int16_t)x, (int16_t)y, buttonMask,
+                    NULL, NULL, &route) && route.accepted &&
+                route.event_index == 70u) {
+                if (!dm2_v1_runtime_consume_food_from_leader_hand())
+                    return M11_GAME_INPUT_IGNORED;
+                m11_sync_dm2_state_from_runtime(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
+        }
         /* CSBWin's C017 inventory owns its active slot geometry in C232.
          * Resolve that data-owned layer before any PC3.4 C507 table can see
          * the same screen coordinates. */
@@ -50951,6 +50977,12 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
          * Ref: PANEL.C F0349_INVENTORY_ProcessCommand70_ClickOnMouth
          *      PANEL.C F0352_INVENTORY_ProcessCommand71_ClickOnEye */
         if (command == 70 && zoneId == 545) {
+            /* DM2 event 70 was already resolved against its inventory-owned
+             * GDAT geometry above. Do not let the shared DM1/CSB C545 table
+             * reinterpret a Skullkeep click as an edible-item action. */
+            if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT) {
+                return M11_GAME_INPUT_IGNORED;
+            }
             if (m11_process_v1_mouth_click(state)) {
                 return M11_GAME_INPUT_REDRAW;
             }

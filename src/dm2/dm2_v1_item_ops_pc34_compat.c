@@ -826,10 +826,24 @@ int dm2_v1_process_source_item_bonus_for_timer(
         for (slot_index = 0; slot_index < DM2_NUM_ITEMS; ++slot_index) {
             DM2_V1_SourceItemWeightReceipt weight;
             uint16_t root = (uint16_t)hero->item[slot_index];
+            int root_type;
             if (root == OBJECT_NULL_WORD) continue;
             if (root == OBJECT_END_WORD ||
-                !dm2_v1_query_source_item_weight(root, pools, loader,
-                                                 &weight) ||
+                !dm2_v1_record_pool_address(pools, (int16_t)root)) {
+                *hero = backup;
+                if (out_receipt) {
+                    *out_receipt = bonus;
+                    out_receipt->blocked = 1;
+                }
+                return 0;
+            }
+            root_type = dm2_v1_record_handle_pool((int16_t)root);
+            /* The source inventory can retain authenticated non-item roots.
+             * Only DB5..DB10 carry item weights; the SKSAVE weight pass uses
+             * the same range. */
+            if (root_type < 5 || root_type > 10) continue;
+            if (!dm2_v1_query_source_item_weight(root, pools, loader,
+                                                  &weight) ||
                 !weight.valid || weight.blocked) {
                 *hero = backup;
                 if (out_receipt) {

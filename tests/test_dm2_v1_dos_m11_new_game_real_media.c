@@ -8,6 +8,7 @@
 #include "dm2_v1_startup_menu.h"
 #include "dm2_v1_dungeon_input_owner.h"
 #include "dm2_v1_inventory_panel.h"
+#include "dm2_v1_record_pool_pc34_compat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -51,6 +52,346 @@ static int dos_click_source_event(M11_GameViewState *view,
             return result == M11_GAME_INPUT_REDRAW;
         }
     }
+    return 0;
+}
+
+static int dos_find_source_event_point(
+    const DM2_V1_DungeonInputOwner *owner, unsigned event,
+    int *out_x, int *out_y)
+{
+    if (!owner || !out_x || !out_y) return 0;
+    for (int y = 0; y < 200; ++y) {
+        for (int x = 0; x < 320; ++x) {
+            DM2_V1_DungeonInputReceipt route;
+            if (dm2_v1_dungeon_input_owner_route_pc_view(
+                    owner, DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    (int16_t)x, (int16_t)y, DM1_V1_MOUSE_MASK_LEFT_PC34,
+                    NULL, NULL, &route) && route.accepted &&
+                route.event_index == event) {
+                *out_x = x;
+                *out_y = y;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+typedef struct {
+    const DM2_V1_AssetLoader *loader;
+    const DM2_V1_RecordPoolSet *pools;
+    int edible_count;
+    uint16_t map0_food_object;
+    int map0_food_x;
+    int map0_food_y;
+    int map0_food_delta;
+} DM2_DosFoodFloorScan;
+
+typedef struct {
+    uint8_t champion;
+    uint8_t slot;
+    uint32_t object;
+    DM2_V1_RuntimeInventoryIconSource source;
+    DM2_V1_GdatWordQueryReceipt food;
+} DM2_DosFoodInventoryCandidate;
+
+static int dos_scan_food_floor_thing(
+    void *context, uint16_t thing, int type, int index,
+    const uint8_t *record, int record_size, int level, int x, int y)
+{
+    DM2_DosFoodFloorScan *scan = (DM2_DosFoodFloorScan *)context;
+    DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    DM2_V1_GdatWordQueryReceipt food;
+    uint8_t cls1 = 0xffu, cls2 = 0xffu;
+    (void)index;
+    if (!scan || !scan->loader || !scan->pools || !record || record_size < 2 ||
+        type < 5 || type > 10 ||
+        !dm2_v1_skproject_query_cls1_from_record_ex(
+            thing, scan->pools, &cls1, &cls1_receipt) ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            thing, scan->pools, &cls2, &cls2_receipt) ||
+        !cls1_receipt.valid || !cls2_receipt.valid ||
+        !dm2_v1_query_gdat_food_value_from_record_receipt(
+            scan->loader, cls1, cls2, &food) || !food.accepted ||
+        (int16_t)food.value == 0)
+        return 0;
+    ++scan->edible_count;
+    if (level == 0 && !scan->map0_food_object) {
+        scan->map0_food_object = thing;
+        scan->map0_food_x = x;
+        scan->map0_food_y = y;
+        scan->map0_food_delta = (int16_t)food.value;
+    }
+    return 0;
+}
+
+/* Read-only check of admitted File_header floor chains. This locates a real
+ * item for live pickup without rewriting the source archive or save slots. */
+static int dos_scan_food_on_source_floors(
+    DM2_V1_BootProfile *profile, DM2_DosFoodFloorScan *out_scan)
+{
+    const DM2_V1_DungeonData *dungeon = profile
+        ? (const DM2_V1_DungeonData *)profile->dungeon_data : NULL;
+    DM2_DosFoodFloorScan scan;
+    DM2_V1_RecordPoolSet pools;
+    if (!dungeon || !dm2_v1_boot_asset_loader(profile) ||
+        !dm2_v1_record_pool_set_init_from_dungeon(&pools, dungeon))
+        return -1;
+    memset(&scan, 0, sizeof(scan));
+    scan.loader = dm2_v1_boot_asset_loader(profile);
+    scan.pools = &pools;
+    for (int level = 0; level < dungeon->level_count; ++level) {
+        for (int y = 0; y < dungeon->level_heights[level]; ++y) {
+            for (int x = 0; x < dungeon->level_widths[level]; ++x) {
+                if (dm2_v1_dungeon_walk_square_things(
+                        dungeon, level, x, y, 256,
+                        dos_scan_food_floor_thing, &scan) < 0) {
+                    dm2_v1_record_pool_set_free(&pools);
+                    return -1;
+                }
+            }
+        }
+    }
+    dm2_v1_record_pool_set_free(&pools);
+    printf("DM2 admitted static floor scan: %d edible candidates across %d maps\n",
+           scan.edible_count, dungeon->level_count);
+    if (scan.map0_food_object)
+        printf("DM2 map-0 edible floor item: tile=(%d,%d) object=%04x food=%d\n",
+               scan.map0_food_x, scan.map0_food_y,
+               scan.map0_food_object, scan.map0_food_delta);
+    if (out_scan) *out_scan = scan;
+    return scan.edible_count;
+}
+
+static int dos_count_edible_inventory_items(
+    const DM2_V1_AssetLoader *loader, int *out_count,
+    DM2_DosFoodInventoryCandidate *out_candidate)
+{
+    int count = 0;
+    if (out_count) *out_count = 0;
+    if (out_candidate) memset(out_candidate, 0, sizeof(*out_candidate));
+    if (!loader || !out_count || !out_candidate) return 0;
+    for (int champion = 0;
+         champion < dm2_v1_runtime_get_champion_count(); ++champion) {
+        DM2_V1_RuntimeSourceHeroStateReceipt hero_state;
+        if (!dm2_v1_runtime_get_source_hero_state(
+                (uint8_t)champion, &hero_state) || hero_state.cur_hp <= 0)
+            continue;
+        for (int slot = 0; slot < 30; ++slot) {
+            DM2_V1_RuntimeInventoryIconSource source;
+            DM2_V1_GdatWordQueryReceipt food;
+            uint32_t object = dm2_v1_runtime_get_champion_inventory_object(
+                (uint8_t)champion, (uint8_t)slot);
+            if (object == 0u || object == 0xffffu) continue;
+            memset(&source, 0, sizeof(source));
+            memset(&food, 0, sizeof(food));
+            if (dm2_v1_runtime_get_inventory_icon_source(
+                    (uint8_t)champion, (uint8_t)slot, &source) &&
+                dm2_v1_query_gdat_food_value_from_record_receipt(
+                    loader, source.category, source.item_type, &food) &&
+                food.accepted && (int16_t)food.value != 0) {
+                if (count == 0) {
+                    out_candidate->champion = (uint8_t)champion;
+                    out_candidate->slot = (uint8_t)slot;
+                    out_candidate->object = object;
+                    out_candidate->source = source;
+                    out_candidate->food = food;
+                }
+                ++count;
+            }
+        }
+    }
+    *out_count = count;
+    return 1;
+}
+
+/* Test the authentic inventory mouth event with source-owned food. If the
+ * leader hand is empty or non-food, swap an authentic edible inventory record
+ * into it while preserving one owner for every item. */
+static int dos_resume_food_consume_input(
+    M11_GameViewState *view, DM2_V1_BootProfile *profile)
+{
+    DM2_V1_DungeonInputOwner owner;
+    DM2_V1_RuntimeSourceHeroStateReceipt before, after;
+    DM2_V1_RuntimeInventoryIconSource source;
+    DM2_V1_GdatWordQueryReceipt food;
+    DM2_DosFoodInventoryCandidate candidate;
+    const DM2_V1_AssetLoader *loader = dm2_v1_boot_asset_loader(profile);
+    int hero = dm2_v1_runtime_get_active_champion_index();
+    int hand = dm2_v1_runtime_get_active_hand();
+    uint32_t original_hand = dm2_v1_runtime_get_leader_hand_object();
+    int mouth_x = -1, mouth_y = -1;
+    int inventory_opened = 0;
+    int edible_inventory_count = -1;
+    int candidate_was_swapped = 0;
+    int leader_hand_is_food = 0;
+    int dead_hand_food = 0;
+
+    if (!view || !profile || hero < 0 || hand < 0 || hand > 1 ||
+        !dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &before) ||
+        !dm2_v1_dungeon_input_owner_init(&owner, profile->graphics_md5)) {
+        fprintf(stderr, "DM2 food input admission failed: hero=%d hand=%d profile=%p\n",
+                hero, hand, (void *)profile);
+        return 0;
+    }
+    if (!dos_count_edible_inventory_items(
+            loader, &edible_inventory_count, &candidate))
+        return 0;
+    memset(&source, 0, sizeof(source));
+    memset(&food, 0, sizeof(food));
+    if (loader && original_hand != 0u && original_hand != 0xffffu) {
+        const DM2_V1_DungeonData *dungeon =
+            (const DM2_V1_DungeonData *)profile->dungeon_data;
+        DM2_V1_RecordPoolSet hand_pools;
+        DM2_V1_SkprojectQueryCls1Receipt hand_cls1_receipt;
+        DM2_V1_SkprojectQueryCls2Receipt hand_cls2_receipt;
+        uint8_t hand_cls1 = 0xffu, hand_cls2 = 0xffu;
+        if (dungeon && dm2_v1_record_pool_set_init_from_dungeon(
+                &hand_pools, dungeon)) {
+            leader_hand_is_food =
+                dm2_v1_skproject_query_cls1_from_record_ex(
+                    (uint16_t)original_hand, &hand_pools, &hand_cls1,
+                    &hand_cls1_receipt) && hand_cls1_receipt.valid &&
+                dm2_v1_skproject_query_cls2_from_record(
+                    (uint16_t)original_hand, &hand_pools, &hand_cls2,
+                    &hand_cls2_receipt) && hand_cls2_receipt.valid &&
+                dm2_v1_query_gdat_food_value_from_record_receipt(
+                    loader, hand_cls1, hand_cls2, &food) &&
+                food.accepted && (int16_t)food.value != 0;
+            if (leader_hand_is_food) {
+                (void)dm2_v1_runtime_get_inventory_icon_source(
+                    (uint8_t)hero, (uint8_t)hand, &source);
+                source.source_record = (uint16_t)original_hand;
+                source.category = hand_cls1;
+                source.item_type = hand_cls2;
+            }
+            dm2_v1_record_pool_set_free(&hand_pools);
+        }
+    }
+    if (leader_hand_is_food && before.cur_hp <= 0)
+        dead_hand_food = 1;
+    if (leader_hand_is_food) {
+        candidate.champion = (uint8_t)hero;
+        candidate.slot = (uint8_t)hand;
+        candidate.object = original_hand;
+        candidate.source = source;
+        candidate.food = food;
+    } else {
+        if (edible_inventory_count == 0) {
+            puts("SKIP: no living DM2 DOS hero has edible GDAT inventory food");
+            return 1;
+        }
+        /* Food can only be consumed by a living leader. The source
+         * SET_SPELLING_CHAMPION path publishes a live champion as curacthero;
+         * keep the test fixture on the owner of the authenticated food. */
+        if (hero != candidate.champion) {
+            if (!dm2_v1_runtime_select_spell_champion(candidate.champion)) {
+                fputs("DM2 food input admission failed: could not select living food owner\n",
+                      stderr);
+                return 0;
+            }
+            hero = candidate.champion;
+            hand = dm2_v1_runtime_get_active_hand();
+            original_hand = dm2_v1_runtime_get_leader_hand_object();
+            if (hand < 0 || hand > 1 ||
+                !dm2_v1_runtime_get_source_hero_state(
+                    (uint8_t)hero, &before)) return 0;
+        }
+        source = candidate.source;
+        food = candidate.food;
+    }
+    if (!view->inventoryPanelActive) {
+        if (M11_GameView_HandleInput(
+                view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+            M11_GAME_INPUT_REDRAW) {
+            fputs("DM2 food input admission failed: inventory panel did not open\n",
+                  stderr);
+            return 0;
+        }
+        inventory_opened = 1;
+    }
+    if (!dos_find_source_event_point(&owner, 70u, &mouth_x, &mouth_y)) {
+        if (inventory_opened)
+            (void)M11_GameView_HandleInput(
+                view, M12_MENU_INPUT_INVENTORY_TOGGLE);
+        fputs("DM2 food input admission failed: no source event 70 hitbox\n",
+              stderr);
+        return 0;
+    }
+
+    if (dead_hand_food) {
+        M11_GameInputResult input_result = M11_GameView_HandlePointerButton(
+            view, mouth_x, mouth_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (input_result == M11_GAME_INPUT_IGNORED &&
+            dm2_v1_runtime_get_leader_hand_object() == original_hand &&
+            dm2_v1_runtime_get_source_hero_state((uint8_t)hero, &after) &&
+            after.food == before.food) {
+            puts("PASS: authentic DM2 DOS mouth event rejects food held by a dead leader");
+            return 1;
+        }
+        fputs("FAIL: dead DM2 leader changed state when consuming held food\n",
+              stderr);
+        return 0;
+    }
+
+    /* Test fixture swaps ownership of an authentic edible inventory record
+     * with the leader's active hand. Both inventory slots retain exactly one
+     * owner, and runtime state dies with this in-memory media session. */
+    if (original_hand != candidate.object) {
+        if (dm2_v1_runtime_set_champion_inventory_object(
+                candidate.champion, candidate.slot, original_hand) != 0)
+            return 0;
+        if (dm2_v1_runtime_set_leader_hand_object(candidate.object) != 0) {
+            (void)dm2_v1_runtime_set_champion_inventory_object(
+                candidate.champion, candidate.slot, candidate.object);
+            return 0;
+        }
+        candidate_was_swapped = 1;
+    }
+
+    {
+        int expected_food = before.food + (int16_t)food.value;
+        M11_GameInputResult input_result;
+        const uint32_t candidate_hand = dm2_v1_runtime_get_leader_hand_object();
+        const uint32_t candidate_slot_before =
+            dm2_v1_runtime_get_champion_inventory_object(
+                candidate.champion, candidate.slot);
+        int have_after;
+        if (expected_food > 0x800) expected_food = 0x800;
+        input_result = M11_GameView_HandlePointerButton(
+            view, mouth_x, mouth_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        have_after = dm2_v1_runtime_get_source_hero_state(
+            (uint8_t)hero, &after);
+        if (input_result == M11_GAME_INPUT_REDRAW &&
+            dm2_v1_runtime_get_leader_hand_object() == 0xffffu &&
+            dm2_v1_runtime_get_champion_inventory_object(
+                (uint8_t)hero, (uint8_t)hand) == 0u &&
+            (!candidate_was_swapped ||
+             dm2_v1_runtime_get_champion_inventory_object(
+                 candidate.champion, candidate.slot) ==
+                    (original_hand == 0u || original_hand == 0xffffu
+                         ? 0u : original_hand)) &&
+            have_after && after.food == expected_food) {
+            puts("PASS: authentic DM2 DOS mouth event consumes the leader's GDAT food item");
+            return 1;
+        }
+        fprintf(stderr, "DM2 mouth verification: input=%d candidate=%04x leaderHandBefore=%04x leaderHandAfter=%04x activeSlotAfter=%04x sourceSlotBefore=%04x sourceSlotAfter=%04x food=%d expected=%d delta=%d\n",
+                input_result, candidate.object, (unsigned)candidate_hand,
+                (unsigned)dm2_v1_runtime_get_leader_hand_object(),
+                (unsigned)dm2_v1_runtime_get_champion_inventory_object(
+                    (uint8_t)hero, (uint8_t)hand),
+                (unsigned)candidate_slot_before,
+                (unsigned)dm2_v1_runtime_get_champion_inventory_object(
+                    candidate.champion, candidate.slot),
+                have_after ? after.food : -1, expected_food,
+                (int16_t)food.value);
+    }
+    if (inventory_opened)
+        (void)M11_GameView_HandleInput(
+            view, M12_MENU_INPUT_INVENTORY_TOGGLE);
+    fputs("FAIL: active leader-hand food did not complete the source mouth transaction\n",
+          stderr);
     return 0;
 }
 
@@ -649,6 +990,88 @@ static int dos_french_title_enter(const char *archive)
     return ok;
 }
 
+/* Probe slots omitted by the existing slot-0/slot-3 presentation checks.
+ * This keeps all four retail save members in the food-candidate search while
+ * leaving the archive and extracted save files read-only. */
+static int dos_resume_slot_food_probe(const char *archive, int slot)
+{
+    M11_GameViewState view;
+    M11_GameLaunchSpec spec;
+    DM2_SKSaveCorpusReceipt corpus;
+    DM2_V1_StartupMenuPointerLayout layout;
+    DM2_V1_DialogueOpenPanelHostCommand save_panel;
+    DM2_V1_BootProfile *profile;
+    uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT];
+    char save_root[1024];
+    int ok = 0;
+
+    if (!archive || slot < 1 || slot > 2 || !file_readable(archive))
+        return 0;
+    if (snprintf(save_root, sizeof(save_root), "%s::data", archive) < 0 ||
+        !dm2_v1_sksave_corpus_scan_ordered(save_root, 0, &corpus) ||
+        !(corpus.valid_slot_mask & (1u << slot)))
+        return 0;
+
+    memset(&spec, 0, sizeof(spec));
+    spec.gameId = "dm2";
+    spec.sourceId = "dm2";
+    spec.title = "DUNGEON MASTER II";
+    spec.dataDir = archive;
+    spec.launcherOptionsBound = 1;
+    spec.presentationWidth = M11_FB_WIDTH;
+    spec.presentationHeight = M11_FB_HEIGHT;
+    spec.sourceKind = M11_GAME_SOURCE_BUILTIN_CATALOG;
+    M11_GameView_Init(&view);
+    if (!M11_GameView_Start(&view, &spec)) {
+        M11_GameView_Shutdown(&view);
+        return 0;
+    }
+    view.bootProbeFastForward = 1;
+    for (int i = 0; i < 220 && !view.dm2DosMveIntroComplete; ++i)
+        M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
+    profile = (DM2_V1_BootProfile *)view.dm2BootProfile;
+    memset(&layout, 0, sizeof(layout));
+    memset(&save_panel, 0, sizeof(save_panel));
+    if (!profile || !view.dm2State.startup_menu_active ||
+        !dm2_v1_boot_startup_menu_pointer_layout(profile, &layout) ||
+        !layout.valid ||
+        !dm2_v1_boot_dialogue_open_panel_host_command(profile, &save_panel))
+        goto done;
+    dm2_v1_boot_set_save_root(profile, save_root);
+    snprintf(view.dm2State.startup_save_root,
+             sizeof(view.dm2State.startup_save_root), "%s", save_root);
+    view.dm2State.startup_slot_mask = corpus.valid_slot_mask;
+    if (M11_GameView_HandlePointerButton(
+            &view,
+            layout.resume_game.x + layout.resume_game.w / 2,
+            layout.resume_game.y + layout.resume_game.h / 2,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        !view.dm2StartupSaveSelectActive)
+        goto done;
+    for (int i = 0; i < slot; ++i) {
+        if (M11_GameView_HandleInput(&view, M12_MENU_INPUT_DOWN) !=
+            M11_GAME_INPUT_REDRAW)
+            goto done;
+    }
+    if (M11_GameView_HandlePointerButton(
+            &view, save_panel.save_list_rect.x + 1,
+            save_panel.save_list_rect.y + 4 + 7 * slot,
+            DM1_V1_MOUSE_MASK_LEFT_PC34) != M11_GAME_INPUT_REDRAW ||
+        view.dm2StartupSaveSelectSelectedRow != slot ||
+        M11_GameView_HandleInput(&view, M12_MENU_INPUT_ACCEPT) !=
+            M11_GAME_INPUT_REDRAW || view.dm2StartupSaveSelectActive ||
+        !view.dm2State.level_loaded)
+        goto done;
+    printf("PASS: authentic DM2 DOS SKSAVE%d enters the live runtime\n", slot);
+    ok = dos_resume_food_consume_input(&view, profile);
+
+done:
+    if (!ok && view.dm2BootProfile)
+        fprintf(stderr, "FAIL: DM2 DOS SKSAVE%d food-candidate probe\n", slot);
+    M11_GameView_Shutdown(&view);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -1006,6 +1429,7 @@ int main(int argc, char **argv)
         int width = 0;
         int height = 0;
         int exact_pixels = 1;
+        DM2_DosFoodFloorScan floor_scan;
 
         memset(&frame, 0, sizeof(frame));
         memset(&placement, 0, sizeof(placement));
@@ -1056,6 +1480,21 @@ int main(int argc, char **argv)
             return 1;
         }
         puts("PASS: DM2 DOS inventory draws the exact clipped retail CHARSHEET frame and closes");
+        /* Identify source food records independently of the current inventory
+         * so missing candidates are recorded as a skip, not a false pass. */
+        memset(&floor_scan, 0, sizeof(floor_scan));
+        if (dos_scan_food_on_source_floors(profile, &floor_scan) < 0) {
+            fputs("FAIL: could not scan admitted DM2 DOS floor records for food\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        if (!dos_resume_food_consume_input(&view, profile)) {
+            fputs("FAIL: new-game DM2 DOS mouth event rejected active-hand food\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
     }
     M11_GameView_Shutdown(&view);
     puts("PASS: DM2 DOS real-GDAT mouse New Game admits map-0 indoor runtime");
@@ -1383,8 +1822,18 @@ int main(int argc, char **argv)
                               "SKIP: no eligible champion for DOS spell clicks");
             }
         }
+        if (!dos_resume_food_consume_input(&view, profile)) {
+            fputs("FAIL: authentic DM2 DOS mouth event did not consume a food item\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
         M11_GameView_Shutdown(&view);
         puts("PASS: DM2 DOS title RESUME pages slots and restores authentic SKSAVE3.DAT");
+    }
+    for (int slot = 1; slot <= 2; ++slot) {
+        if (!dos_resume_slot_food_probe(archive, slot))
+            return 1;
     }
     if (!nonpc_title_resume_rejects_dos_saves(
             fmtowns_archive, archive, DM2_PLATFORM_FMTOWNS_JA, "FM Towns") ||

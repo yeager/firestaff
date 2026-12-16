@@ -24354,6 +24354,142 @@ int dm2_v1_runtime_set_leader_hand_object(uint32_t object) {
     return 0;
 }
 
+int dm2_v1_runtime_consume_food_from_leader_hand(void)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_V1_DungeonData *dungeon;
+    const DM2_V1_AssetLoader *loader;
+    DM2_V1_RecordPoolSet pools_before;
+    DM2_V1_Party party_before;
+    DM2_V1_SessionState session_before;
+    DM2_V1_ProcessItemBonusReceipt bonus_receipt;
+    DM2_V1_GdatWordQueryReceipt food_receipt;
+    DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    uint8_t cls1 = 0xffu, cls2 = 0xffu;
+    uint8_t *record;
+    uint8_t *raw_record;
+    uint8_t *raw_before = NULL;
+    uint16_t item;
+    int hero_index, hand, db_type, food_delta, committed = 0;
+    uint32_t hand_before;
+    int16_t inventory_before[DM2_MAX_HEROES][2];
+
+    memset(&pools_before, 0, sizeof(pools_before));
+    memset(&bonus_receipt, 0, sizeof(bonus_receipt));
+    memset(&food_receipt, 0, sizeof(food_receipt));
+    if (!rt->boot ||
+        (rt->boot->platform != DM2_PLATFORM_PC_EN &&
+         rt->boot->platform != DM2_PLATFORM_PC_FR) ||
+        !rt->boot->source_game_load_session_ready ||
+        !rt->source_party_valid || !rt->session_snapshot_valid ||
+        !rt->record_pools_valid || !rt->record_pools.valid ||
+        !(loader = dm2_v1_boot_asset_loader(rt->boot)) ||
+        !(dungeon = (DM2_V1_DungeonData *)rt->boot->dungeon_data) ||
+        !dungeon->raw_data || dungeon->raw_size <= 0) {
+        return 0;
+    }
+    hero_index = dm2_v1_runtime_get_active_champion_index();
+    hand = rt->source_party.curactmode;
+    if (hero_index < 0 || hero_index >= rt->source_party.heros_in_party ||
+        rt->source_party.curacthero != hero_index + 1 || hand < 0 || hand > 1 ||
+        rt->source_party.hero[hero_index].curHP <= 0 ||
+        rt->leader_hand_object == 0u || rt->leader_hand_object == 0xffffu ||
+        rt->leader_hand_object > 0xffffu) {
+        return 0;
+    }
+    item = (uint16_t)rt->leader_hand_object;
+    if ((uint16_t)rt->source_party.hero[hero_index].item[hand] != item ||
+        !(record = dm2_v1_record_pool_address_mut(
+              &rt->record_pools, (int16_t)item))) {
+        return 0;
+    }
+    db_type = dm2_v1_record_handle_pool((int16_t)item);
+    if (db_type < 5 || db_type > 10 ||
+        !dm2_v1_skproject_query_cls1_from_record_ex(
+            item, &rt->record_pools, &cls1, &cls1_receipt) ||
+        !cls1_receipt.valid ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            item, &rt->record_pools, &cls2, &cls2_receipt) ||
+        !cls2_receipt.valid ||
+        !dm2_v1_query_gdat_food_value_from_record_receipt(
+            loader, cls1, cls2, &food_receipt) || !food_receipt.accepted ||
+        food_receipt.value == 0u) {
+        return 0;
+    }
+    /* DOS dm2byb.cpp:136-138 exposes the field as signed x16. The retail
+     * PC runtime consumes any nonzero value, including negative values. */
+    food_delta = (int16_t)food_receipt.value;
+    if (food_delta == 0) return 0;
+    raw_record = (uint8_t *)(uintptr_t)dm2_v1_dungeon_get_thing_record(
+        dungeon, item, NULL, NULL, NULL);
+    if (!raw_record ||
+        !dm2_v1_record_pool_set_clone(&pools_before, &rt->record_pools) ||
+        !(raw_before = (uint8_t *)malloc((size_t)dungeon->raw_size))) {
+        dm2_v1_record_pool_set_free(&pools_before);
+        free(raw_before);
+        return 0;
+    }
+    memcpy(raw_before, dungeon->raw_data, (size_t)dungeon->raw_size);
+    party_before = rt->source_party;
+    session_before = rt->session_snapshot;
+    memcpy(inventory_before, rt->champion_inventory_objects,
+           sizeof(inventory_before));
+    hand_before = rt->leader_hand_object;
+
+    /* SKW_PLAYER_CONSUME_OBJECT removes the cursor hand before applying the
+     * item's effects. The item record stays live until PROCESS_ITEM_BONUS has
+     * read its GDAT properties. */
+    if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) {
+        goto rollback;
+    }
+    rt->session_snapshot.original_leader_hand_object = 0xffffu;
+    rt->champion_inventory_objects[hero_index][hand] = 0xffffu;
+    {
+        DM2_V1_Hero *hero = &rt->source_party.hero[hero_index];
+        int food = hero->food + food_delta;
+        if (food > 0x800) food = 0x800;
+        hero->food = (int16_t)food;
+        /* c_item::PROCESS_ITEM_BONUS treats slots >= 0x1e as non-equipment
+         * uses while retaining the mode-2 weight refresh. */
+        if (!dm2_v1_process_source_item_bonus_for_timer(
+                hero, (int16_t)hero_index, item, 0x1e, 2,
+                &rt->record_pools, loader, &bonus_receipt)) {
+            goto rollback;
+        }
+        if (!dm2_v1_record_pool_dealloc_record(
+                &rt->record_pools, (int16_t)item)) {
+            goto rollback;
+        }
+        dm2_runtime_copy_source_hero_to_snapshot(
+            &rt->session_snapshot, hero_index, hero);
+    }
+    {
+        const uint8_t *pool_record = dm2_v1_record_pool_address(
+            &rt->record_pools, (int16_t)item);
+        const int record_size = dm2_v1_record_pool_record_size(db_type);
+        if (!pool_record || record_size <= 0) goto rollback;
+        memcpy(raw_record, pool_record, (size_t)record_size);
+    }
+    committed = 1;
+
+rollback:
+    if (!committed) {
+        memcpy(dungeon->raw_data, raw_before, (size_t)dungeon->raw_size);
+        dm2_v1_record_pool_set_free(&rt->record_pools);
+        rt->record_pools = pools_before;
+        memset(&pools_before, 0, sizeof(pools_before));
+        rt->source_party = party_before;
+        rt->session_snapshot = session_before;
+        memcpy(rt->champion_inventory_objects, inventory_before,
+               sizeof(inventory_before));
+        rt->leader_hand_object = hand_before;
+    }
+    dm2_v1_record_pool_set_free(&pools_before);
+    free(raw_before);
+    return committed;
+}
+
 int dm2_v1_runtime_is_sleeping(void) {
     return g_dm2_runtime.source_sleeping != 0;
 }
@@ -26412,6 +26548,7 @@ int dm2_v1_runtime_get_source_hero_state(
     out_state->weight = hero->weight;
     out_state->ench_power = hero->ench_power;
     out_state->ench_aura = hero->ench_aura;
+    out_state->food = hero->food;
     out_state->first_item = hero->item[0];
     out_state->heroflag = (uint16_t)hero->heroflag;
     for (unsigned hand = 0u; hand < 3u; ++hand)

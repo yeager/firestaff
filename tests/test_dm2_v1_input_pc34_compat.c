@@ -59,6 +59,12 @@ static void cb_try_cast_spell(void *ctx)
     g_track.called = 1;
 }
 
+static void cb_consume_object(void *ctx)
+{
+    (void)ctx;
+    g_track.called = 1;
+}
+
 static void cb_click_viewport(void *ctx, int16_t x, int16_t y)
 {
     (void)ctx;
@@ -321,6 +327,27 @@ static void test_handle_ui_event_spell(void)
     printf("  PASS: handle_ui_event_spell\n");
 }
 
+static void test_handle_ui_event_consume_object(void)
+{
+    DM2_V1_HandleUiEventCallbacks cb;
+    DM2_V1_HandleUiEventRequest req;
+    DM2_V1_HandleUiEventReceipt receipt;
+
+    memset(&cb, 0, sizeof(cb));
+    memset(&req, 0, sizeof(req));
+    cb.consume_object = cb_consume_object;
+    req.event_idx = 70;
+    reset_track();
+
+    dm2_v1_handle_ui_event(&cb, NULL, &req, &receipt);
+    assert(g_track.called == 1);
+    assert(receipt.handled == 1);
+    assert(receipt.dispatch_category == 16);
+    assert(receipt.dispatched_idx == 70);
+
+    printf("  PASS: handle_ui_event_consume_object\n");
+}
+
 static void test_handle_ui_event_viewport(void)
 {
     DM2_V1_HandleUiEventCallbacks cb;
@@ -361,8 +388,9 @@ int main(void)
     test_exec_event_null_safety();
     test_1031_03f2_basic();
     test_handle_ui_event_spell();
+    test_handle_ui_event_consume_object();
     test_handle_ui_event_viewport();
 
-    printf("All 12 tests passed.\n");
+    printf("All 14 tests passed.\n");
     return 0;
 }

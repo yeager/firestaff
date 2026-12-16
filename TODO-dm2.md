@@ -1,3 +1,22 @@
+2026-12-16 DM2 DOS food input: M11 resolves event 70's mouth rectangle from
+the PC inventory page before the shared DM1/CSB hit table. Dungeon-view event
+70 remains forward movement. The
+14-case `dm2_v1_input_pc34_compat` test passes. The real-media test found 55
+edible floor records across 44 maps, including `e80b` at map 0 `(4,4)`. The
+New Game party has no edible inventory object; the authentic Resume party
+inventories exercise the path using retail GDAT objects. The transaction now
+uses the source `PROCESS_ITEM_BONUS` mode-2 weight refresh and skips authenticated
+non-item database roots outside DB5..DB10, matching the SKSAVE weight pass.
+The retail real-media integration passes food consumption in three Resume
+sessions and verifies the signed GDAT food delta, `0x800` cap, hand clearing,
+record deallocation, and ownership-preserving test setup. Floor-to-hand pickup
+remains unverified: a test-only pose at the four cardinal neighbors of the map-0 food
+did not produce a renderer-owned click target. Keep this `PARTIAL`; food
+animation/sound, water/potion/scroll routes, FM Towns mouth-event binding, and
+floor pickup remain open.
+References: SKProject DOS `dm2byb.cpp:136-138`, `dm2byh.cpp:2512+`,
+`PROCESS_ITEM_BONUS`; SPX v5 `uiinput.cpp:406-407`, `skhero.cpp:3064-3106`.
+
 2026-12-16 DM2 DOS Resume list integration: the PC Resume chooser now keeps
 all discovered numbered slots in one source-geometry list, uses the
 authenticated `RECT_451` and source font/palette, and draws selection with
