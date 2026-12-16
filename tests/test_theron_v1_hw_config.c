@@ -36,97 +36,76 @@ static uint8_t *load_track02(size_t *out_size) {
 }
 
 static int test_cd_play_candidate_scan(void) {
-    static const uint8_t stage2_cd_play_caller[] = {
-        0x20u, 0x03u, 0x44u, 0xc6u, 0x5bu, 0xa0u, 0x01u, 0xb1u,
-        0x1cu, 0xf0u, 0x13u, 0x44u, 0x54u, 0x44u, 0x31u, 0x64u,
-        0xf9u, 0x64u, 0xfau, 0xa9u, 0x0eu, 0x85u, 0xffu, 0xc6u,
-        0xf8u, 0x20u, 0x3fu, 0xe0u
-    };
     static const struct {
         const char *basename;
         const char *md5;
         const char *region;
-        size_t stage2_sector;
+        size_t source_user_offset;
     } media[] = {
-        { "TQUS02.bin", THERON_TRACK02_MD5_US_BIN, "US",
-          THERON_TRACK02_IPL_US_INDEX01_RAW_SECTOR +
-              THERON_TRACK02_IPL_STAGE2_RECORD },
-        { "TQJP02.bin", THERON_TRACK02_MD5_JP_BIN, "JP",
-          THERON_TRACK02_IPL_JP_INDEX01_RAW_SECTOR +
-              THERON_TRACK02_IPL_STAGE2_RECORD }
+        { "TQUS02.bin", THERON_TRACK02_MD5_US_BIN, "US", 0x8240fu },
+        { "TQJP02.bin", THERON_TRACK02_MD5_JP_BIN, "JP", 0x81c0bu }
     };
     size_t available_regions = 0u;
-    size_t region_index;
-
-    for (region_index = 0u;
-         region_index < sizeof(media) / sizeof(media[0]); ++region_index) {
-        size_t size;
-        size_t code_sites = 0u;
-        size_t stage2_cd_play_sites = 0u;
-        uint8_t *data = load_track02_named(media[region_index].basename, &size);
+    for (size_t region = 0u; region < sizeof(media) / sizeof(media[0]); ++region) {
+        size_t size, proven = 0u;
+        uint8_t *data = load_track02_named(media[region].basename, &size);
         Theron_Track02CdPlayCandidateCatalog catalog;
         Theron_Track02SignalStatus status;
-        size_t i;
-
         if (!data) {
             printf("SKIP cd_play_candidates %s (authentic data unavailable)\n",
-                   media[region_index].region);
+                   media[region].region);
             continue;
         }
         ++available_regions;
         status = theron_v1_track02_scan_cd_play_candidates(
-            data, size, media[region_index].md5, &catalog);
-        assert(status == THERON_TRACK02_SIGNAL_OK);
-        assert(catalog.valid);
-        assert(catalog.code_sites > 0u);
+            data, size, media[region].md5, &catalog);
+        assert(status == THERON_TRACK02_SIGNAL_OK && catalog.valid);
         {
-            const size_t caller_user_offset = 0x375u;
-            const size_t caller_raw_offset =
-                media[region_index].stage2_sector *
-                    THERON_TRACK02_RAW_SECTOR_BYTES +
-                THERON_TRACK02_RAW_USER_DATA_OFFSET + caller_user_offset;
-            assert(caller_raw_offset <= size &&
-                   sizeof(stage2_cd_play_caller) <= size - caller_raw_offset);
-            assert(memcmp(data + caller_raw_offset, stage2_cd_play_caller,
-                          sizeof(stage2_cd_play_caller)) == 0);
-        }
-        for (i = 0u; i < catalog.total_sites; ++i) {
-            if (!catalog.sites[i].in_code_region) continue;
-            ++code_sites;
-            assert(catalog.sites[i].prior_ff_immediate_found);
-            if (catalog.sites[i].sector == media[region_index].stage2_sector &&
-                catalog.sites[i].user_data_offset == 0x38eu) {
-                const size_t expected_raw_offset =
-                    media[region_index].stage2_sector *
-                        THERON_TRACK02_RAW_SECTOR_BYTES +
-                    THERON_TRACK02_RAW_USER_DATA_OFFSET + 0x38eu;
-                assert(catalog.sites[i].raw_offset == expected_raw_offset);
-                ++stage2_cd_play_sites;
+            Theron_Track02SyscardCatalogReceipt calls;
+            size_t cd_play = 0u, ad_play = 0u, ad_cplay = 0u;
+            size_t cd_read = 0u, cd_fade = 0u, cd_boot = 0u;
+            assert(theron_v1_track02_catalog_syscard_calls(
+                data, size, media[region].md5, &calls) == THERON_TRACK02_SIGNAL_OK);
+            for (size_t j = 0u; j + 2u < size; ++j) {
+                unsigned int target;
+                if (data[j] != 0x20u) continue;
+                target = data[j + 1u] | ((unsigned int)data[j + 2u] << 8u);
+                cd_play += target == 0xe012u;
+                ad_play += target == 0xe03cu;
+                ad_cplay += target == 0xe03fu;
+                cd_read += target == 0xe009u;
+                cd_fade += target == 0xe02du;
+                cd_boot += target == 0xe000u;
             }
-            printf("  %s $E03F call-site candidate: sector %zu, nearby $FF immediate $%02X (not a track mapping)\n",
-                   media[region_index].region, catalog.sites[i].sector,
-                   catalog.sites[i].prior_ff_immediate);
+            assert(calls.cd_play_count == cd_play && calls.ad_play_count == ad_play);
+            assert(calls.ad_cplay_count == ad_cplay && calls.cd_read_count == cd_read);
+            assert(calls.cd_fade_count == cd_fade && calls.cd_boot_count == cd_boot);
+            assert(cd_play && ad_play && ad_cplay && cd_read && cd_fade && cd_boot);
         }
-        printf("  %s static candidates: total=%zu code=%zu with_nearby_ff_immediate=%zu\n",
-               media[region_index].region, catalog.total_sites,
-               catalog.code_sites, catalog.sites_with_ff_immediate);
-        assert(code_sites == catalog.code_sites);
-        assert(catalog.sites_with_ff_immediate == catalog.code_sites);
-        assert(stage2_cd_play_sites == 1u);
-        if (strcmp(media[region_index].region, "US") == 0) {
-            assert(catalog.code_sites >= 2u);
-            for (i = 0u; i < catalog.total_sites; ++i) {
-                if (catalog.sites[i].in_code_region)
-                    assert(catalog.sites[i].prior_ff_immediate == 0x0Eu);
+        assert(catalog.code_sites == 1u && catalog.sites_with_bh_mode == 1u);
+        assert(catalog.total_sites > catalog.code_sites);
+        for (size_t i = 0u; i < catalog.total_sites; ++i) {
+            const Theron_Track02CdPlayCandidate *site = &catalog.sites[i];
+            assert(site->raw_offset + 2u < size);
+            assert(data[site->raw_offset] == 0x20u);
+            assert(data[site->raw_offset + 1u] == 0x12u);
+            assert(data[site->raw_offset + 2u] == 0xe0u);
+            if (!site->in_code_region) {
+                assert(!site->bh_mode_proven);
+                continue;
             }
+            ++proven;
+            assert(site->bh_mode_proven && site->bh_mode == 0x80u);
+            assert(site->sector * THERON_TRACK02_RAW_USER_DATA_BYTES +
+                   site->user_data_offset == media[region].source_user_offset);
         }
+        assert(proven == 1u);
+        printf("PASS %s CD_PLAY source setup and unclassified byte hits\n",
+               media[region].region);
         free(data);
     }
-    if (available_regions == 0u) {
+    if (!available_regions)
         printf("SKIP cd_play_candidates (no authentic regional data)\n");
-        return 0;
-    }
-    printf("PASS cd_play_candidate_scan\n");
     return 0;
 }
 
@@ -193,7 +172,7 @@ static int test_joypad_action_map(void) {
     return 0;
 }
 
-static int test_cd_play_data_false_positive_filter(void) {
+static int test_cd_play_unclassified_hits(void) {
     size_t size;
     uint8_t *data = load_track02(&size);
     Theron_Track02CdPlayCandidateCatalog catalog;
@@ -203,13 +182,13 @@ static int test_cd_play_data_false_positive_filter(void) {
     theron_v1_track02_scan_cd_play_candidates(
         data, size, THERON_TRACK02_MD5_US_BIN, &catalog);
 
-    /* Total sites > code sites means data false positives were detected */
+    /* Unclassified byte hits are not claimed as executed code. */
     assert(catalog.total_sites > catalog.code_sites);
-    printf("  Filtered %zu data false positives\n",
+    printf("  Unclassified %zu byte-pattern hits\n",
            catalog.total_sites - catalog.code_sites);
 
     free(data);
-    printf("PASS cd_play_data_false_positive_filter\n");
+    printf("PASS cd_play_unclassified_hits\n");
     return 0;
 }
 
@@ -240,7 +219,7 @@ static int test_vdc_config_sites_populated(void) {
 
 static int test_hw_config_summary(void) {
     printf("\n=== Theron V1 Hardware Configuration Summary ===\n");
-    printf("  $E03F: static call-site candidates only; register semantics and runtime selection unverified\n");
+    printf("  $E012: source-bound CD_PLAY setup; other byte hits remain unclassified\n");
     printf("  VDC: MWR/CR/SATB/HSR/HDR/VDW proven from st0/st1/st2 triplets\n");
     printf("  Joypad: all 5 button groups (I/II/Select/Run/D-pad) proven\n");
     printf("PASS hw_config_summary\n");
@@ -252,7 +231,7 @@ static const struct { const char *name; test_fn fn; } tests[] = {
     {"cd_play_candidate_scan", test_cd_play_candidate_scan},
     {"vdc_display_config", test_vdc_display_config},
     {"joypad_action_map", test_joypad_action_map},
-    {"cd_play_data_false_positive_filter", test_cd_play_data_false_positive_filter},
+    {"cd_play_unclassified_hits", test_cd_play_unclassified_hits},
     {"vdc_config_sites_populated", test_vdc_config_sites_populated},
     {"hw_config_summary", test_hw_config_summary},
 };

@@ -6,6 +6,20 @@ requests. The source analyses cover the
 [map chain](docs/source-lock/theron-disassembly/theron-map-chain-step-20261216.md)
 and [audio calls](docs/source-lock/theron-disassembly/theron-syscard-audio-source-20261216.md).
 
+## 2026-12-16 — model the source CDDA sequence
+
+The bounded request and polling model emits ordered System Card commands
+and uses caller-supplied interrupt ticks and CD_SUBQ results. Playback
+and gameplay event ownership remain unbound. See the
+[sequence analysis](docs/source-lock/theron-disassembly/theron-cdda-sequence-source-20261216.md).
+
+## 2026-12-16 — correct System Card vector catalog
+
+The catalog identifies CD_PLAY at $E012 and AD_CPLAY at $E03F.
+Only the source-bound startup setup establishes the observed BH value.
+Other byte-pattern hits remain unclassified. See the
+[System Card analysis](docs/source-lock/theron-disassembly/theron-syscard-audio-source-20261216.md).
+
 ## 2026-12-16 — decode VDC background pixels from VRAM
 
 The capture renderer now reads the selected BAT pattern directly from

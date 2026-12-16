@@ -211,21 +211,24 @@ static void test_pce_io_catalog(const uint8_t *data, size_t size) {
 }
 
 static void test_syscard_cd_play_sites(const uint8_t *data, size_t size) {
-    Theron_Track02SyscardCatalogReceipt receipt;
-    size_t i, code_cd_play = 0;
-
-    theron_v1_track02_catalog_syscard_calls(
-        data, size, THERON_TRACK02_MD5_US_BIN, &receipt);
-
-    for (i = 0; i < receipt.call_site_count; i++) {
-        if (receipt.call_sites[i].vector == THERON_SYSCARD_CD_PLAY &&
-            receipt.call_sites[i].in_user_data) {
-            code_cd_play++;
+    Theron_Track02CdPlayCandidateCatalog catalog;
+    size_t proven = 0u;
+    assert(THERON_SYSCARD_CD_PLAY == 0xe012u);
+    assert(THERON_SYSCARD_AD_CPLAY == 0xe03fu);
+    assert(THERON_SYSCARD_CD_READ == 0xe009u);
+    assert(THERON_SYSCARD_CD_BOOT == 0xe000u);
+    assert(theron_v1_track02_scan_cd_play_candidates(
+        data, size, THERON_TRACK02_MD5_US_BIN, &catalog) ==
+        THERON_TRACK02_SIGNAL_OK);
+    for (size_t i = 0u; i < catalog.total_sites; ++i) {
+        if (catalog.sites[i].in_code_region) {
+            assert(catalog.sites[i].bh_mode_proven);
+            assert(catalog.sites[i].bh_mode == 0x80u);
+            ++proven;
         }
     }
-    assert(code_cd_play >= 2);
-    printf("  PASS: syscard_cd_play_sites (%zu in-code CD_PLAY calls)\n",
-           code_cd_play);
+    assert(proven == 1u);
+    printf("  PASS: syscard_cd_play_sites (%zu source-bound setup)\n", proven);
 }
 
 static void test_vm_structure_summary(const uint8_t *data, size_t size) {

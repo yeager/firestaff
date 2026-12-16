@@ -13440,8 +13440,8 @@ Theron_Track02SignalStatus theron_v1_track02_catalog_pce_io(
 }
 
 static int tqr_is_syscard_vector(uint16_t addr) {
-    return addr >= 0xE009u && addr <= 0xE054u &&
-           ((addr - 0xE009u) % 3u) == 0u;
+    return addr >= 0xE000u && addr <= 0xE057u &&
+           ((addr - 0xE000u) % 3u) == 0u;
 }
 
 Theron_Track02SignalStatus theron_v1_track02_catalog_syscard_calls(
@@ -13506,6 +13506,14 @@ Theron_Track02SignalStatus theron_v1_track02_scan_cd_play_candidates(
     size_t track02_size,
     const char *md5_hex,
     Theron_Track02CdPlayCandidateCatalog *out_catalog) {
+    static const uint8_t jp_setup[] = {
+        0xa9, 0x80, 0x85, 0xfb, 0xa9, 0x83, 0x85, 0xff,
+        0x86, 0xf8, 0xe8, 0x86, 0xfc
+    };
+    static const uint8_t us_setup[] = {
+        0xa9, 0x80, 0x85, 0xfb, 0xa9, 0x83, 0x85, 0xff,
+        0x86, 0xf8, 0x84, 0xfc
+    };
     Theron_Track02IplLoaderReceipt loader;
     Theron_Track02SignalStatus status;
     size_t i;
@@ -13520,63 +13528,50 @@ Theron_Track02SignalStatus theron_v1_track02_scan_cd_play_candidates(
     out_catalog->variant = loader.variant;
 
     for (i = 0u; i + 2u < track02_size; ++i) {
-        size_t sector, sector_off;
+        size_t sector, sector_off, user_offset;
         Theron_Track02CdPlayCandidate *site;
-        int in_code;
+        const uint8_t *setup = NULL;
+        size_t setup_size = 0u;
 
-        if (track02_data[i] != 0x20u) continue;
-        if (track02_data[i + 1u] != 0x3Fu || track02_data[i + 2u] != 0xE0u)
+        if (track02_data[i] != 0x20u ||
+            track02_data[i + 1u] != (THERON_SYSCARD_CD_PLAY & 255u) ||
+            track02_data[i + 2u] != (THERON_SYSCARD_CD_PLAY >> 8u))
             continue;
-
         sector = i / TQR_RAW_SECTOR_BYTES;
         sector_off = i % TQR_RAW_SECTOR_BYTES;
-
-        /* Filter: must be in sector user data */
-        if (sector_off < 16u || sector_off >= 2064u) continue;
-
-        /* Data false positive filter: in graphics tile data, the bytes
-         * $20 $3F $E0 appear as pixel data, and the following bytes
-         * typically echo the target ($3F $E0) again.  Real code would
-         * never have $3F $E0 at +3/+4 after JSR $E03F. */
-        in_code = 1;
-        if (i + 4u < track02_size &&
-            track02_data[i + 3u] == 0x3Fu &&
-            track02_data[i + 4u] == 0xE0u) {
-            in_code = 0;
-        }
-
-        if (out_catalog->total_sites >=
-            THERON_TRACK02_MAX_CD_PLAY_CANDIDATES)
+        if (sector_off < TQR_RAW_SECTOR_USER_DATA_OFFSET ||
+            sector_off + 2u >= TQR_RAW_SECTOR_USER_DATA_OFFSET +
+                               TQR_RAW_SECTOR_USER_DATA_BYTES)
             continue;
+        user_offset = sector * TQR_RAW_SECTOR_USER_DATA_BYTES +
+                      sector_off - TQR_RAW_SECTOR_USER_DATA_OFFSET;
 
+        if (out_catalog->total_sites >= THERON_TRACK02_MAX_CD_PLAY_CANDIDATES)
+            continue;
         site = &out_catalog->sites[out_catalog->total_sites++];
         site->raw_offset = i;
         site->sector = sector;
-        site->user_data_offset = sector_off - 16u;
-        site->in_code_region = in_code;
+        site->user_data_offset = sector_off - TQR_RAW_SECTOR_USER_DATA_OFFSET;
 
-        if (in_code) {
+        /* Only the source-bound fixed-code setup proves BH=$80. Other
+         * byte matches may be repeated banks or data. $FF is DH, not the
+         * track number. The source stores X into AL at $F8. */
+        if (loader.variant == THERON_TRACK02_VARIANT_JP_BIN &&
+            user_offset == 0x81c0bu) {
+            setup = jp_setup;
+            setup_size = sizeof(jp_setup);
+        } else if (loader.variant == THERON_TRACK02_VARIANT_US_BIN &&
+                   user_offset == 0x8240fu) {
+            setup = us_setup;
+            setup_size = sizeof(us_setup);
+        }
+        if (setup && sector_off >= TQR_RAW_SECTOR_USER_DATA_OFFSET + setup_size &&
+            memcmp(track02_data + i - setup_size, setup, setup_size) == 0) {
+            site->in_code_region = 1;
+            site->bh_mode_proven = 1;
+            site->bh_mode = 0x80u;
             ++out_catalog->code_sites;
-            /* Record a nearby byte pattern only; it is not a decoded
-             * System Card argument or a proven track number. In the
-             * source-locked US caller L4339, $0E is stored to $FF before
-             * JSR $E03F (theron-us-stage2-huc6280.asm:593-596); the meaning
-             * of that register value remains unresolved. */
-            if (i >= 4u) {
-                size_t scan_start = (i >= 32u) ? i - 32u : 0u;
-                size_t j;
-                for (j = i - 1u; j >= scan_start + 3u; --j) {
-                    if (track02_data[j] == 0x85u &&
-                        track02_data[j + 1u] == 0xFFu &&
-                        track02_data[j - 2u] == 0xA9u) {
-                        site->prior_ff_immediate = track02_data[j - 1u];
-                        site->prior_ff_immediate_found = 1;
-                        ++out_catalog->sites_with_ff_immediate;
-                        break;
-                    }
-                    if (j == 0) break;
-                }
-            }
+            ++out_catalog->sites_with_bh_mode;
         }
     }
 

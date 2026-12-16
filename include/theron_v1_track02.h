@@ -4521,30 +4521,32 @@ Theron_Track02SignalStatus theron_v1_track02_classify_cmd_semantics(
 
 const char *theron_v1_track02_cmd_role_name(Theron_Track02CmdRole role);
 
-/* PC Engine CD System Card call vectors. */
-#define THERON_SYSCARD_CD_BOOT   0xE009u
-#define THERON_SYSCARD_CD_RESET  0xE00Cu
-#define THERON_SYSCARD_CD_BASE   0xE00Fu
-#define THERON_SYSCARD_CD_READ   0xE012u
-#define THERON_SYSCARD_CD_GRPRD  0xE015u
-#define THERON_SYSCARD_CD_PREP   0xE018u
-#define THERON_SYSCARD_CD_FADE   0xE01Bu
-#define THERON_SYSCARD_AD_TRANS  0xE027u
-#define THERON_SYSCARD_AD_READ   0xE02Au
-#define THERON_SYSCARD_AD_WRITE  0xE02Du
-#define THERON_SYSCARD_AD_PLAY   0xE030u
-#define THERON_SYSCARD_AD_CPLAY  0xE033u
-#define THERON_SYSCARD_AD_STOP   0xE036u
-#define THERON_SYSCARD_AD_STAT   0xE039u
-#define THERON_SYSCARD_CD_SCAN   0xE03Cu
-#define THERON_SYSCARD_CD_PLAY   0xE03Fu
-#define THERON_SYSCARD_CD_SEARCH 0xE042u
-#define THERON_SYSCARD_CD_PAUSE  0xE045u
-#define THERON_SYSCARD_CD_DINFO  0xE048u
-#define THERON_SYSCARD_CD_CONTR  0xE04Bu
-#define THERON_SYSCARD_CD_SUBRD  0xE04Eu
-#define THERON_SYSCARD_CD_PCMRD  0xE051u
-#define THERON_SYSCARD_CD_FAD    0xE054u
+/* PC Engine System Card jump-table vectors. Names follow the System Card
+ * method map at https://stum.de/2025/pcenginebiosoffsets/ . */
+#define THERON_SYSCARD_CD_BOOT    0xE000u
+#define THERON_SYSCARD_CD_RESET   0xE003u
+#define THERON_SYSCARD_CD_BASE    0xE006u
+#define THERON_SYSCARD_CD_READ    0xE009u
+#define THERON_SYSCARD_CD_SEEK    0xE00Cu
+#define THERON_SYSCARD_CD_EXEC    0xE00Fu
+#define THERON_SYSCARD_CD_PLAY    0xE012u
+#define THERON_SYSCARD_CD_SEARCH  0xE015u
+#define THERON_SYSCARD_CD_PAUSE   0xE018u
+#define THERON_SYSCARD_CD_STAT    0xE01Bu
+#define THERON_SYSCARD_CD_SUBQ    0xE01Eu
+#define THERON_SYSCARD_CD_DINFO   0xE021u
+#define THERON_SYSCARD_CD_CONTNTS 0xE024u
+#define THERON_SYSCARD_CD_SUBRD   0xE027u
+#define THERON_SYSCARD_CD_PCMRD   0xE02Au
+#define THERON_SYSCARD_CD_FADE    0xE02Du
+#define THERON_SYSCARD_AD_RESET   0xE030u
+#define THERON_SYSCARD_AD_TRANS   0xE033u
+#define THERON_SYSCARD_AD_READ    0xE036u
+#define THERON_SYSCARD_AD_WRITE   0xE039u
+#define THERON_SYSCARD_AD_PLAY    0xE03Cu
+#define THERON_SYSCARD_AD_CPLAY   0xE03Fu
+#define THERON_SYSCARD_AD_STOP    0xE042u
+#define THERON_SYSCARD_AD_STAT    0xE045u
 
 #define THERON_TRACK02_MAX_SYSCARD_CALL_SITES 300u
 
@@ -4558,9 +4560,8 @@ typedef struct {
 
 /* Receipt for the system card call site catalog.  Scans the entire Track 02
  * BIN for JSR ($20) instructions targeting system card vectors ($E000+).
- * Reports all call sites with their raw offsets, sectors, and user data
- * positions.  Only sites within sector user data (offset 16..2063) are
- * flagged as code (vs. data false positives). */
+ * Reports byte-pattern hits with raw offsets, sectors and user-data
+ * positions. Sector membership does not prove execution or code ownership. */
 typedef struct {
     int valid;
     Theron_Track02Variant variant;
@@ -4619,25 +4620,26 @@ Theron_Track02SignalStatus theron_v1_track02_catalog_syscard_calls(
     const char *md5_hex,
     Theron_Track02SyscardCatalogReceipt *out_receipt);
 
-/* Static $E03F call-site candidates. This byte-pattern census does not
- * decode callers or establish the meaning of values stored in $FF. */
+/* Static $E012 CD_PLAY byte-pattern candidates. Only the source-bound
+ * startup setup is marked as code. Other hits remain unclassified, including
+ * repeated bank data. This does not establish a gameplay event or track. */
 #define THERON_TRACK02_MAX_CD_PLAY_CANDIDATES 16u
 
 typedef struct {
     size_t raw_offset;
     size_t sector;
     size_t user_data_offset;
-    uint8_t prior_ff_immediate; /* nearby LDA #xx → STA $FF byte pattern */
-    int prior_ff_immediate_found;
-    int in_code_region; /* heuristic: likely code, not data */
+    uint8_t bh_mode; /* source-bound $FB (BH) value when proven */
+    int bh_mode_proven;
+    int in_code_region;
 } Theron_Track02CdPlayCandidate;
 
 typedef struct {
     int valid;
     Theron_Track02Variant variant;
     size_t total_sites;
-    size_t code_sites;       /* sites in code regions only */
-    size_t sites_with_ff_immediate;
+    size_t code_sites;
+    size_t sites_with_bh_mode;
     Theron_Track02CdPlayCandidate
         sites[THERON_TRACK02_MAX_CD_PLAY_CANDIDATES];
 } Theron_Track02CdPlayCandidateCatalog;

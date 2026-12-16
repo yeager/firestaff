@@ -25,3 +25,10 @@ not evidence of an ADPCM sample being played.
 The optional verifier checks the original JP/US Track 02 setup
 bytes using FIRESTAFF_THERON_TRACK02_JP_RAW and
 FIRESTAFF_THERON_TRACK02_RAW. It exits 77 when neither is staged.
+
+## Catalog correction
+
+The System Card jump table starts at $E000. The catalog now identifies
+$E012 as CD_PLAY and $E03F as AD_CPLAY. The source-bound startup
+setup stores $80 in BH. Other matching byte sequences remain
+unclassified until their execution is established.
