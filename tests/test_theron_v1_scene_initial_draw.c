@@ -1,5 +1,6 @@
 #include "theron_v1_scene_initial_draw.h"
 #include "theron_v1_scene_intervening_draw.h"
+#include "theron_v1_scene_live_stages.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,7 +31,50 @@ int main(int argc, char **argv)
     TheronV1CompactFont font;
     assert(theron_v1_scene_assets_read(raw, (size_t)length, argv[2], &assets));
     assert(theron_v1_compact_font_read(raw, (size_t)length, argv[2], &font));
+    TheronV1SceneStageTextSource text_source;
+    assert(theron_v1_scene_stage_text_source_read(raw, (size_t)length, argv[2], &text_source));
     free(raw);
+
+    /* The cold JP trace supplies the live text for stage zero. */
+    if (!strcmp(argv[2], "b7afb338ad31be1025b53f9aff12d73a") ||
+        !strcmp(argv[2], "62a39bbf43415c9739c41c2481080a49")) {
+        static const uint8_t text[] = "THERON";
+        TheronV1SceneStageSlot slots[4] = {{0}};
+        uint8_t rows[16] = {0}, visible[4], af[6], ef[6], ap = 0xff, ep = 0xff;
+        const uint8_t (*surfaces)[8] = (const uint8_t (*)[8])assets.surfaces.entries;
+        size_t surface_count = sizeof assets.surfaces.entries / sizeof surfaces[0];
+        slots[0].bound_2977 = 0xaf;
+        slots[1].bound_2977 = 1;
+        memcpy(af, assets.neighbors.initial_flags, sizeof af);
+        memcpy(ef, af, sizeof ef);
+        theron_v1_vdc_device_init(&actual);
+        theron_v1_vdc_device_init(&expected);
+        Writes a = {0, 0}, e = {0, 0};
+        theron_v1_vdc_device_set_vwr_observer(&actual, observe, &a);
+        theron_v1_vdc_device_set_vwr_observer(&expected, observe, &e);
+        assert(theron_v1_scene_stage_visibility(slots, 2, visible));
+        assert(theron_v1_scene_initial_to_vdc(&expected, ep, 0, 0xaf, surfaces,
+                                              surface_count, &assets.initial));
+        ep = 0;
+        assert(theron_v1_scene_stage_bands_to_vdc(&expected, 0, surfaces,
+                                                 surface_count, &assets.stage_bands));
+        assert(theron_v1_scene_stage_text_draw(&expected, &text_source,
+            &assets.surfaces, &font, 0, text, sizeof text));
+        assert(theron_v1_scene_neighbors_to_vdc(&expected, 0, visible, ef,
+            surfaces, surface_count, &assets.neighbors));
+        assert(theron_v1_scene_intervening_draw_to_vdc(&expected, &assets,
+            &font, 0, 0, rows));
+        assert(theron_v1_scene_initial_draw_with_text_to_vdc(&actual, &assets,
+            &font, &text_source, text, sizeof text, slots, 2, &ap, 0, af, 0, rows));
+        assert(a.count == e.count && a.hash == e.hash && ap == ep);
+        assert(!memcmp(af, ef, sizeof af));
+        assert(!memcmp(actual.vram, expected.vram, sizeof actual.vram));
+        before = actual;
+        ap = 0xff;
+        assert(!theron_v1_scene_initial_draw_with_text_to_vdc(&actual, &assets,
+            &font, &text_source, text, sizeof text - 1u, slots, 2, &ap, 0, af, 0, rows));
+        assert(ap == 0xff && !memcmp(&before, &actual, sizeof actual));
+    }
 
     for (unsigned count = 1; count <= 4; ++count) {
         for (unsigned stage = 0; stage < count; ++stage) {

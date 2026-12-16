@@ -15,3 +15,8 @@ It uses authenticated regional Track 02 images. The separate
 intervening capture test compares the cold JP stream with original
 execution. This composition does not derive all live scene state or
 publish a complete frame.
+
+The variant with text inserts the source-cursor text draw at $C75C,
+between the stage bands and the $C772 neighbor dispatch. It accepts
+the live text resolved by the caller. A cold JP stage-zero text
+sample exercises the ordered composition and preflight failure.
