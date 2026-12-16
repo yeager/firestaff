@@ -522,6 +522,16 @@ int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
         }
     }
 
+    /* Indexed sprite priority and color calculation need a separate decode.
+     * Reject them before writing any output pixels. */
+    for (y = 0U; y < NEXUS_V1_VDP2_YMIR_MENU_HEIGHT; ++y) {
+        for (x = 0U; x < NEXUS_V1_VDP2_YMIR_MENU_WIDTH; ++x) {
+            size_t sprite_source = (size_t)y * 512U + x;
+            uint16_t sprite = read_be16(input->vdp1_display_framebuffer + sprite_source * 2U);
+            if (sprite != 0U && (sprite & 0x8000U) == 0U) return 0;
+        }
+    }
+
     for (y = 0U; y < NEXUS_V1_VDP2_YMIR_MENU_HEIGHT; ++y) {
         const Nexus_V1_Vdp2YmirNbg0RowState *state = NULL;
         uint32_t scroll_h = base_h, scroll_v = base_v;
@@ -551,9 +561,6 @@ int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
             uint8_t index = input->vdp2_vram[source];
             size_t sprite_source = (size_t)y * 512U + x;
             uint16_t sprite = read_be16(input->vdp1_display_framebuffer + sprite_source * 2U);
-            /* Indexed sprite priority and color calculation need a separate
-             * decode. Do not treat an unhandled sprite as the back screen. */
-            if (sprite != 0U && (sprite & 0x8000U) == 0U) return 0;
             uint32_t lower = (sprite & 0x8000U) ? capture_rgb555(sprite) : back_color;
             if (index != 0U) {
                 uint16_t top = read_be16(input->vdp2_cram + (size_t)index * 2U);

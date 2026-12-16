@@ -183,13 +183,22 @@ int main(void)
         if (!probe_display) goto done;
         memcpy(probe_display, input.vdp1_display_framebuffer,
                input.vdp1_display_framebuffer_size);
-        probe_display[0] = 0U; probe_display[1] = 1U;
+        size_t last = (223U * 512U + 319U) * 2U;
+        probe_display[last] = 0U; probe_display[last + 1U] = 1U;
+        memset(fb, 0xa5, sizeof(*fb));
         input.vdp1_display_framebuffer = probe_display;
         if (nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(fb, &input, &receipt) ||
             receipt.valid) {
             free(probe_display);
             fprintf(stderr, "FAIL: unhandled indexed sprite was accepted\n");
             goto done;
+        }
+        for (p = 0U; p < 320U * 224U; ++p) {
+            if (fb->rgba_buffer[p] != UINT32_C(0xa5a5a5a5)) {
+                free(probe_display);
+                fprintf(stderr, "FAIL: rejected indexed sprite changed output\n");
+                goto done;
+            }
         }
         free(probe_display);
         input.vdp1_display_framebuffer = fbs.data + 512U * 256U * 2U;

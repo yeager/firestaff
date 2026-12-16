@@ -264,7 +264,8 @@ int nexus_v1_vdp2_capture_replay_ymir_title_prompt(
 
 /* Capture-only NBG0 bitmap replay using Ymir's live per-row scroll and
  * coordinate increments. Uncovered rows fall back to captured final
- * registers; caller must bind row states to the retained emulator trace. */
+ * registers; caller must bind row states to the retained emulator trace.
+ * Rejected input leaves the framebuffer unchanged. */
 int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
     Nexus_V1_Vdp2YmirMenuCaptureFramebuffer *framebuffer,
     const Nexus_V1_Vdp2YmirNbg0ScanlineCaptureInput *input,
