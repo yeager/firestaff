@@ -12898,3 +12898,9 @@ source direction vectors and reproduces the observed adjacent-square
 query. A separate command-offset projection is covered exhaustively.
 The authenticated initial-chain test joins the observed query to the
 three selector inputs. Cached stage-slot ownership remains open.
+
+The [cold display projection](docs/theron-cold-display.md) models the
+normal startup shadow writes and two caller-timed VBlank boundaries.
+JP/US instruction checks and the private System Card source checks pass.
+The native helper has no firmware runtime dependency. Geometry setup,
+IRQ delivery and SAT DMA scheduling remain caller-owned.
