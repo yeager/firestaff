@@ -17,6 +17,7 @@
  */
 
 #include "theron_v1_mechanics.h"
+#include "theron_v1_grid_step.h"
 #include "theron_v1_combat.h"
 #include "theron_v1_world.h"
 #include "theron_v1_track02_thing_data.h"
@@ -127,8 +128,11 @@ int theron_v1_source_stair_exit(const Theron_V1_World *world, int dungeon,
     map = &world->levels[dungeon - 1][landing.level];
     direction = (tile & 8u) ? 0 : 1;
     {
-        int px = (int)(uint8_t)(landing.x + g_theron_dir_dx[direction]);
-        int py = (int)(uint8_t)(landing.y + g_theron_dir_dy[direction]);
+        TheronV1GridPosition step;
+        if (!theron_v1_grid_step((uint8_t)landing.x, (uint8_t)landing.y,
+                                  (uint8_t)direction, &step)) return 0;
+        int px = step.x;
+        int py = step.y;
         /* $50F1 returns zero outside the map, which $DB16 treats as wall. */
         if (px >= map->width || py >= map->height)
             probe = 0u;
@@ -137,8 +141,13 @@ int theron_v1_source_stair_exit(const Theron_V1_World *world, int dungeon,
             return 0;
     }
     if ((probe >> 5) == 0u || (probe >> 5) == 3u) direction += 2;
-    exit_x = (int)(uint8_t)(landing.x + g_theron_dir_dx[direction]);
-    exit_y = (int)(uint8_t)(landing.y + g_theron_dir_dy[direction]);
+    {
+        TheronV1GridPosition step;
+        if (!theron_v1_grid_step((uint8_t)landing.x, (uint8_t)landing.y,
+                                  (uint8_t)direction, &step)) return 0;
+        exit_x = step.x;
+        exit_y = step.y;
+    }
     if (exit_x >= map->width || exit_y >= map->height) return 0;
     reverse = (direction + 2) & 3;
     out->position.level = landing.level;

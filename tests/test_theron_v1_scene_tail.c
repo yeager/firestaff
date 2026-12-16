@@ -28,5 +28,29 @@ int main(void)
             assert(theron_v1_scene_tail_begin(&t, stage, flags, 1, stage, 0));
             assert(t.action == THERON_SCENE_TAIL_5D97 && t.port_flags == 0xb0);
         }
+    for (unsigned selector = 0; selector < 2; ++selector) {
+        assert(theron_v1_scene_tail_begin(&t, 0, 1, 1, 0, 0));
+        assert(theron_v1_scene_tail_after_5d97(&t, selector, 0, 0));
+        assert(theron_v1_scene_tail_begin_dade(&t, 2));
+        assert(t.action == THERON_SCENE_TAIL_D961);
+    }
+    for (unsigned flags = 0; flags < 256; ++flags)
+        for (unsigned bits = 0; bits < 256; ++bits)
+            for (unsigned state = 0; state < 2; ++state) {
+                assert(theron_v1_scene_tail_begin(&t, 0, 0, 1, 0, 0));
+                assert(theron_v1_scene_tail_begin_dade(&t, flags));
+                assert(!theron_v1_scene_tail_begin_dade(&t, flags));
+                if (!(flags & 2u)) {
+                    assert(t.action == THERON_SCENE_TAIL_DB31);
+                    continue;
+                }
+                assert(t.action == THERON_SCENE_TAIL_D961);
+                TheronV1SceneTail alt = t;
+                assert(theron_v1_scene_tail_after_d961(&alt, 0, bits, state));
+                assert(alt.action == THERON_SCENE_TAIL_DB31);
+                assert(theron_v1_scene_tail_after_d961(&t, 1, bits, state));
+                assert(t.action == THERON_SCENE_TAIL_DRAW_45DD);
+                assert(t.draw_argument_y == ((bits & 0x80u) || state ? 12 : 1));
+            }
     return 0;
 }

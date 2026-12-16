@@ -1,3 +1,12 @@
+## 2026-12-16 — verify scene continuation and stair coordinates
+
+The scene tail now models the $DADE branch through the $DB02 call
+boundary. Source and branch tests passed on TRV2. The stair route uses
+the source byte-wrapped grid step for its probe and exit. The grid step
+and combat mechanics tests passed with authentic JP source and trace.
+See [scene tail](docs/THERON_V1_SCENE_TAIL.md) and
+[grid step](docs/THERON_V1_GRID_STEP.md).
+
 ## 2026-12-16 — model the scene tail and title button
 
 The bounded scene tail now follows the $DA5B branch and the return

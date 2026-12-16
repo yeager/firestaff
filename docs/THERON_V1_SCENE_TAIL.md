@@ -11,6 +11,10 @@ before the clear-rectangle sequence. The helper stops at these call
 boundaries. It does not execute the subroutines, clear VRAM or establish
 the live stage and flag producers.
 
+At $DADE the continuation tests bit 1 of $B9. After $D961 it uses $BA
+and the selected source bytes to prepare Y for the $DB02 bank call.
+The continuation stops at that call or at $DB31.
+
 The source verifier checks the JP instruction window against the
 hash-verified private Track 02. Set FIRESTAFF_THERON_TRACK02_JP_RAW to
 run it. The unit test covers byte values, branches and wraparound.

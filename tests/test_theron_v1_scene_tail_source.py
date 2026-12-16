@@ -21,7 +21,13 @@ def main():
     if hashlib.sha256(code).hexdigest() != (
             "f81f945556e7215d925e4314edc9a8ecf8b2db1b6c62b720b5b56edcc9d5d95b"):
         raise ValueError("Unexpected JP scene tail")
-    print("PASS: authentic JP scene tail instruction window")
+    start = 0x81800 + 2 * 0x2000 + (0xdade & 0x1fff)
+    code = bytes(raw[p // 2048 * 2352 + 16 + p % 2048]
+                 for p in range(start, start + 0x27))
+    if hashlib.sha256(code).hexdigest() != (
+            "1b7a54a5c7c4e71f1ebfd3c25c1d37537758e525d6820e0920addf17d9913572"):
+        raise ValueError("Unexpected JP scene tail continuation")
+    print("PASS: authentic JP scene tail instruction windows")
     return 0
 
 
