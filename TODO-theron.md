@@ -52,7 +52,7 @@ the combat loop. See the [source analysis](docs/source-lock/theron-disassembly/t
 
 ## 2026-12-16 — complete source-owned scene and display startup
 
-Resolve stage occupancy and fallback against live slot state. Connect the
+Bind the stage selector to live slot state and source writes. Connect the
 initial text payload to stage initialization and the remaining scene draw
 consumers. Retain the VDC, VCE and BIOS shadows across source-owned waits
 and DMA before publishing native frames. The bounded projections do not

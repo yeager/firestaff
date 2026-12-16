@@ -1,3 +1,19 @@
+## 2026-12-16 — coordinate source display startup
+
+The startup coordinator connects the bounded geometry and cold-display
+projections to the BAT initialization sequence. It requires caller-owned
+VBlank and DMA boundaries and verified source assets. Live device ownership
+and native scene publication remain open.
+See [startup display](docs/theron-startup-display.md).
+
+## 2026-12-16 — resolve source stage slots
+
+The JP boot profile retains the source slot selector. It resolves
+candidate, stage-10 and cursor fallback against caller-owned slot bytes,
+with an explicit result for exhausted snapshots. The original slot
+writes and live cursor ownership remain unbound.
+See [scene slot selection](docs/THERON_V1_SCENE_SLOT.md).
+
 ## 2026-12-16 — render the source initial canvas
 
 The initial-canvas consumer reads the verified JP and US commands and

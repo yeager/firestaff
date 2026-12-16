@@ -240,7 +240,7 @@ static int boot_init_source_theron_party(
     memset(&profile->scene_assets, 0, sizeof profile->scene_assets);
     memset(&profile->compact_font, 0, sizeof profile->compact_font);
     memset(&profile->scene_record_payload_jp, 0, sizeof profile->scene_record_payload_jp);
-    memset(&profile->scene_stage_source_jp, 0, sizeof profile->scene_stage_source_jp);
+    memset(&profile->scene_slot_source_jp, 0, sizeof profile->scene_slot_source_jp);
     memset(&profile->scene_record_snapshot_us, 0, sizeof profile->scene_record_snapshot_us);
     if (initialized && (variant == THERON_TRACK02_VARIANT_JP_BIN ||
                         variant == THERON_TRACK02_VARIANT_US_BIN ||
@@ -256,8 +256,8 @@ static int boot_init_source_theron_party(
              !strcmp(profile->graphics_md5, THERON_TRACK02_MD5_JP_ISO))) {
             (void)theron_v1_scene_record_payload_read_jp(bytes, length,
                 profile->graphics_md5, &profile->scene_record_payload_jp);
-            (void)theron_v1_scene_stage_read(bytes, length,
-                profile->graphics_md5, &profile->scene_stage_source_jp);
+            (void)theron_v1_scene_slot_read(bytes, length,
+                profile->graphics_md5, &profile->scene_slot_source_jp);
         }
     }
     if (initialized && (variant == THERON_TRACK02_VARIANT_US_BIN ||

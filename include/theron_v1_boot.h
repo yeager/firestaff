@@ -17,7 +17,7 @@
 #include "theron_v1_scene_assets.h"
 #include "theron_v1_compact_font.h"
 #include "theron_v1_scene_record_payload_jp.h"
-#include "theron_v1_scene_stage_candidate.h"
+#include "theron_v1_scene_slot.h"
 #include "theron_v1_scene_record_us.h"
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -195,7 +195,7 @@ typedef struct {
     TheronV1SceneAssets scene_assets;
     TheronV1CompactFont compact_font;
     TheronV1SceneRecordPayloadJP scene_record_payload_jp;
-    TheronV1SceneStageSource scene_stage_source_jp;
+    TheronV1SceneSlotSource scene_slot_source_jp;
     TheronV1SceneRecordSnapshotUS scene_record_snapshot_us;
 } Theron_V1_BootProfile;
 
