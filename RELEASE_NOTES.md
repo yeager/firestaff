@@ -58,6 +58,8 @@
 
 ## Developer changes
 
+- `Theron`: Model the bounded scene dispatcher and source-backed text record and copy operations. Live world rendering remains incomplete.
+
 - `Theron`: Add bounded case 0 drawing and exact native VCE-to-host palette compaction.
 
 - `Theron`: Read source scene surfaces from JP and US media and model bounded scene bounds and case 2 dispatch. Live scene ownership remains open.

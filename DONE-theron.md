@@ -1,3 +1,12 @@
+## 2026-12-16 — model scene dispatch and text resources
+
+The native dispatcher preserves the source call boundaries through cases 1
+and 2. Bounded helpers resolve the packed type-2 text address and copy the
+source text with its control bytes. A private JP trace verifies the observed
+text handle and subsequent bounds. Live world ownership remains open.
+See [text record](docs/THERON_V1_TEXT_RECORD.md) and
+[text copy](docs/THERON_V1_TEXT_COPY.md).
+
 ## 2026-12-16 — render case 0 and compact native VCE indices
 
 The case 0 rectangle reaches native VDC writes. The native VCE frame adapter
