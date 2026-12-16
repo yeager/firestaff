@@ -71952,3 +71952,19 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
     set_tests_properties(theron_v1_scene_draw_jp PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND NOT MSVC)
+    # The test overrides the weak legacy viewport functions.
+    add_executable(test_theron_v1_boot_native_frame_preservation
+        tests/test_theron_v1_boot_native_frame_preservation.c)
+    target_link_libraries(test_theron_v1_boot_native_frame_preservation PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_boot_native_frame_preservation PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_boot_native_frame_preservation PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_boot_native_frame_preservation
+        COMMAND test_theron_v1_boot_native_frame_preservation)
+    set_tests_properties(theron_v1_boot_native_frame_preservation PROPERTIES
+        LABELS "theron;native;render")
+endif()
