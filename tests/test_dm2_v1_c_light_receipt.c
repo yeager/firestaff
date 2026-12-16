@@ -572,7 +572,6 @@ static void test_real_pc_u4_ceiling_light_palette(void)
     DM2_V1_GdatSceneM11CommandPlan plan;
     DM2_V1_GdatSceneLightM11Receipt scene;
     DM2_V1_CLightMapDescriptorReceipt map;
-    DM2_V1_CLightM11Receipt light;
     int ok = 0;
 
     memset(&plan, 0, sizeof(plan));
@@ -595,27 +594,18 @@ static void test_real_pc_u4_ceiling_light_palette(void)
               dungeon->initial_party_pose_valid &&
               plan.commands[0].format == DM2_IMG_FMT_IMG9 &&
               plan.commands[1].format == DM2_IMG_FMT_U4 &&
-              !plan.commands[1].physical_palette_indices);
+              !plan.commands[1].physical_palette_indices &&
+              map.dynamic_light == 1u);
     /* Map 1's descriptor selects dynamic light, so this media-only test
      * cannot claim a live c_light state. Exercise the palette translator with
-     * an explicitly synthetic receipt; runtime light admission has separate
-     * source-state tests above. */
-    memset(&light, 0, sizeof(light));
-    light.valid = 1;
-    light.graphicsset = plan.graphicsset;
-    light.light_level = 1u;
-    light.dynamic_map = map.dynamic_light;
-    light.scene_control_hash = scene.scene_control_hash;
-    light.map_descriptor_hash = map.descriptor_hash;
-    light.source_state_hash = 0x55463443u;
-    light.receipt_hash = 0x55463443u;
+     * an explicitly synthetic parameter/hash; runtime light admission has
+     * separate source-state tests above. */
     {
         uint8_t before[16];
         memcpy(before, plan.commands[1].palette16, sizeof(before));
         ok = dm2_v1_boot_gdat_scene_m11_apply_light_palette(
-                 profile, 0, light.light_level * 10u,
-                 light.receipt_hash, &plan) &&
-             plan.commands[1].palette_light_receipt_hash == light.receipt_hash &&
+                 profile, 0, 10u, 0x55463443u, &plan) &&
+             plan.commands[1].palette_light_receipt_hash == 0x55463443u &&
              plan.commands[1].palette_transform_hash != 0u &&
              memcmp(before, plan.commands[1].palette16, sizeof(before)) != 0 &&
              plan.commands[0].palette_light_receipt_hash == 0u &&
