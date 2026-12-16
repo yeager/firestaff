@@ -2,6 +2,7 @@
 #define NEXUS_V1_DGN_SCENE_RUNTIME_PLAN_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 #include "nexus_v1_dgn_mesh.h"
 #include "nexus_v1_dungeon.h"
@@ -88,6 +89,26 @@ typedef struct {
     int fallback_visuals_permitted;
     int no_draw_only;
 } Nexus_V1_DgnSceneRuntimePlanReceipt;
+
+/* Source-owned candidates in the party, forward and side cells. This is
+ * an ownership query, not a visibility or draw-order decision. */
+typedef struct {
+    int structure1f_index;
+    int owner_x;
+    int owner_y;
+    int structure1a_index;
+    int structure3_model_index;
+    int face_ordinal;
+    int z_rotation;
+} Nexus_V1_DgnSceneOwnedCandidate;
+
+/* Returns 1 when the complete list fits. A NULL output with zero capacity
+ * queries the required count. On insufficient capacity, the output is untouched
+ * and required_count still reports the full count. */
+int nexus_v1_dgn_scene_owned_candidates(
+    const Nexus_V1_DgnSceneRuntimePlanInput *input,
+    Nexus_V1_DgnSceneOwnedCandidate *output, size_t capacity,
+    size_t *required_count);
 
 int nexus_v1_dgn_scene_runtime_plan_build(
     const Nexus_V1_DgnSceneRuntimePlanInput *input,

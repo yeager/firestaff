@@ -54,6 +54,78 @@ static int owner_cell_is_in_view(const Nexus_V1_DgnSceneRuntimePlanReceipt *view
             entry->structure1a_owner_y == view->right_y);
 }
 
+static int owned_entry_in_view(const Nexus_V1_DgnSceneRuntimePlanReceipt *view,
+                               const Nexus_V1_Level *level,
+                               const Nexus_V1_DgnStructure1FEntry *entry)
+{
+    return entry->structure1a_relation_valid &&
+        owner_cell_is_in_view(view, entry) &&
+        (int)entry->structure1a_structure3_model_index <
+            level->structure3_directory.entry_count &&
+        entry->face < level->structure3_entry_face_counts[
+            entry->structure1a_structure3_model_index];
+}
+
+int nexus_v1_dgn_scene_owned_candidates(
+    const Nexus_V1_DgnSceneRuntimePlanInput *input,
+    Nexus_V1_DgnSceneOwnedCandidate *output, size_t capacity,
+    size_t *required_count)
+{
+    Nexus_V1_DgnSceneRuntimePlanReceipt view;
+    size_t count = 0, index;
+    int dx, dy;
+    if (!required_count) return 0;
+    *required_count = 0;
+    if (!input || !input->level || !input->dgn_data || input->dgn_size <= 0 ||
+        !input->dgn_source_hash_verified ||
+        input->level->structure1f_entry_count < 0 ||
+        input->level->structure1f_entry_count > NEXUS_DGN_MAX_STRUCTURE1F_ENTRIES ||
+        input->level->structure3_directory.entry_count < 0 ||
+        input->level->structure3_directory.entry_count > NEXUS_DGN_MAX_STRUCTURE3_ENTRIES ||
+        input->party_x < 0 || input->party_x >= NEXUS_MAX_MAP_SIZE ||
+        input->party_y < 0 || input->party_y >= NEXUS_MAX_MAP_SIZE ||
+        nexus_v1_level_get_square(input->level, input->party_x, input->party_y) < 0)
+        return 0;
+
+    memset(&view, 0, sizeof(view));
+    view.party_x = input->party_x;
+    view.party_y = input->party_y;
+    step_for_dir(input->party_dir, &dx, &dy);
+    view.forward_x = view.party_x + dx;
+    view.forward_y = view.party_y + dy;
+    step_for_dir((input->party_dir & 3) + 3, &dx, &dy);
+    view.left_x = view.party_x + dx;
+    view.left_y = view.party_y + dy;
+    step_for_dir((input->party_dir & 3) + 1, &dx, &dy);
+    view.right_x = view.party_x + dx;
+    view.right_y = view.party_y + dy;
+
+    for (index = 0; index < (size_t)input->level->structure1f_entry_count; ++index)
+        if (owned_entry_in_view(&view, input->level,
+                                &input->level->structure1f_entries[index]))
+            ++count;
+    *required_count = count;
+    if (!output) return capacity == 0;
+    if (capacity < count) return 0;
+
+    count = 0;
+    for (index = 0; index < (size_t)input->level->structure1f_entry_count; ++index) {
+        const Nexus_V1_DgnStructure1FEntry *entry =
+            &input->level->structure1f_entries[index];
+        Nexus_V1_DgnSceneOwnedCandidate *candidate;
+        if (!owned_entry_in_view(&view, input->level, entry)) continue;
+        candidate = &output[count++];
+        candidate->structure1f_index = (int)index;
+        candidate->owner_x = entry->structure1a_owner_x;
+        candidate->owner_y = entry->structure1a_owner_y;
+        candidate->structure1a_index = entry->structure1a_index;
+        candidate->structure3_model_index = entry->structure1a_structure3_model_index;
+        candidate->face_ordinal = entry->face;
+        candidate->z_rotation = entry->structure1a_z_rotation;
+    }
+    return 1;
+}
+
 static int build_scene_plan(
     const Nexus_V1_DgnSceneRuntimePlanInput *input,
     const int32_t *matrix, const int32_t *bounds,
@@ -122,12 +194,7 @@ static int build_scene_plan(
     for (index = 0; index < input->level->structure1f_entry_count; ++index) {
         const Nexus_V1_DgnStructure1FEntry *entry =
             &input->level->structure1f_entries[index];
-        if (entry->structure1a_relation_valid &&
-            owner_cell_is_in_view(out_receipt, entry) &&
-            (int)entry->structure1a_structure3_model_index <
-                input->level->structure3_directory.entry_count &&
-            entry->face < input->level->structure3_entry_face_counts[
-                entry->structure1a_structure3_model_index]) {
+        if (owned_entry_in_view(out_receipt, input->level, entry)) {
             selected = entry;
             out_receipt->selected_structure1f_entry_index = index;
             break;

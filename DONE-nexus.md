@@ -1,5 +1,14 @@
 # Firestaff DONE — Nexus
 
+## 2026-12-16 — Source-owned scene candidate enumeration
+
+- The scene planner exposes the complete ordered list of valid Structure1F
+  ownership chains in the party, forward and side cells. A capacity query
+  reports the required size without modifying the output.
+- The authentic LEV01 test verifies multiple candidates and their source
+  identities. This list does not establish visibility or draw order and
+  grants no raster submission permission.
+
 ## 2026-11-02 — Decode authentic MAPD NBG0 bitmap rows in C
 
 - Added a capture-only C decoder for the authentic frame-891 / VDP2 serial-1280 NBG0 8bpp bitmap profile. It consumes hash-pinned VDP2 VRAM, CRAM, registers, and all 224 Ymir per-row scroll states.

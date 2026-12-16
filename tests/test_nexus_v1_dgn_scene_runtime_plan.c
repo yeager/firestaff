@@ -230,6 +230,59 @@ static void test_lev01_owned_scene_plan(void)
               !receipt.fallback_geometry_permitted &&
               !receipt.fallback_visuals_permitted && receipt.no_draw_only,
           "LEV01 scene plan retains the source-owned Structure1F to Structure3 chain without raster or fallback promotion");
+    {
+        int saved_x = input.party_x, saved_y = input.party_y, saved_dir = input.party_dir;
+        int found_multiple = 0;
+        int index;
+        for (index = 0; index < level.structure1f_entry_count && !found_multiple; ++index) {
+            const Nexus_V1_DgnStructure1FEntry *entry = &level.structure1f_entries[index];
+            int dir;
+            if (!entry->structure1a_relation_valid) continue;
+            input.party_x = entry->structure1a_owner_x;
+            input.party_y = entry->structure1a_owner_y;
+            for (dir = 0; dir < 4 && !found_multiple; ++dir) {
+                size_t count = 0, actual = 0, j;
+                Nexus_V1_DgnSceneOwnedCandidate *list;
+                input.party_dir = dir;
+                if (!nexus_v1_dgn_scene_owned_candidates(&input, NULL, 0, &count) ||
+                    count < 2) continue;
+                found_multiple = 1;
+                list = (Nexus_V1_DgnSceneOwnedCandidate *)calloc(count, sizeof(*list));
+                CHECK(list != NULL, "Allocate complete source-owned candidate list");
+                if (!list) break;
+                list[0].structure1f_index = -1;
+                CHECK(!nexus_v1_dgn_scene_owned_candidates(&input, list, count - 1, &actual) &&
+                          actual == count && list[0].structure1f_index == -1,
+                      "Insufficient capacity leaves the output untouched");
+                CHECK(nexus_v1_dgn_scene_owned_candidates(&input, list, count, &actual) &&
+                          actual == count, "Complete candidate list fits");
+                for (j = 0; j < count; ++j) {
+                    const Nexus_V1_DgnSceneOwnedCandidate *c = &list[j];
+                    const Nexus_V1_DgnStructure1FEntry *source;
+                    if (c->structure1f_index < 0 ||
+                        c->structure1f_index >= level.structure1f_entry_count) {
+                        CHECK(0, "Candidate index is within the source table");
+                        continue;
+                    }
+                    source = &level.structure1f_entries[c->structure1f_index];
+                    CHECK((j == 0 || c->structure1f_index > list[j-1].structure1f_index) &&
+                              source->structure1a_relation_valid &&
+                              c->owner_x == source->structure1a_owner_x &&
+                              c->owner_y == source->structure1a_owner_y &&
+                              c->structure1a_index == source->structure1a_index &&
+                              c->structure3_model_index == source->structure1a_structure3_model_index &&
+                              c->face_ordinal == source->face &&
+                              c->z_rotation == source->structure1a_z_rotation,
+                          "Candidates retain source identity and record order");
+                }
+                free(list);
+            }
+        }
+        CHECK(found_multiple, "Retail LEV01 contains multiple source-owned candidates");
+        input.party_x = saved_x;
+        input.party_y = saved_y;
+        input.party_dir = saved_dir;
+    }
     if (found) {
         /* A deliberately degenerate matrix tests plumbing only. It is not
          * a captured instance transform or a renderable scene. */

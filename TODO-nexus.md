@@ -4,6 +4,14 @@ Reviewed 2026-11-02. The items below track open work and include completed
 diagnostics as context. Verified evidence is also recorded in the Nexus capture
 and reverse-engineering records and in [DONE-nexus.md](DONE-nexus.md).
 
+## Scene projection and ordering
+
+The source-owned candidate list covers the party, forward and side cells.
+Bind each candidate to the observed SH-2 instance transform and projected
+vertex table before using it for draw ordering. Establish visibility and
+VDP1 material ownership from same-frame evidence. Candidate membership alone
+does not establish that a face is visible.
+
 ## 2026-11-02 — Capture VDP2 output for the authentic frame-1605 VDP1 replay
 
 An inventory of retained Ymir `nexus-vdp2-layer-outputs.bin` receipts found
