@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "csb_v1_graphics_atari_st_loader_pc34_compat.h"
 
 /* CSBWin's separately decoded menu-data payload uses entry 0x230. Data.h
  * places Byte19016 at 0x4ca and Byte19010 at 0x4d0 of its fixed 0x4e8-byte
@@ -58,6 +59,11 @@ int csb_v1_magic_spell_table_from_decoded_graphic_pc34(
     const uint8_t *decoded_graphic, size_t decoded_size,
     CSB_V1_MagicSpellTablePc34 *out_table);
 
+
+/* ReDMCSB STARTUP2.C F0750 loads C560 into G0505+1 on S20/S21.
+ * Admit the original Atari G0487 bytes, never a compiled spell table. */
+int csb_v1_atari_st_magic_spell_table_from_loader_pc34(
+    const CSB_AtariStLoader *loader, CSB_V1_MagicSpellTablePc34 *out_table);
 
 /* Mirrors ReDMCSB MENU.C F0409 / CSBWin Magic.cpp::Incantation2Spell. The
  * entered power rune is assembled in bits 31..24; normal source entries

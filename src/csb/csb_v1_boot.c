@@ -10130,6 +10130,24 @@ int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile)
     }
     (void)csb_v1_boot_load_object_names_m564(profile);
     (void)csb_v1_boot_load_action_names_c699(profile);
+    memset(&profile->atari_magic_spell_table, 0,
+           sizeof(profile->atari_magic_spell_table));
+    if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN) {
+        CSB_AtariStLoader loader;
+        int opened;
+        csb_atari_st_graphics_loader_init(&loader);
+        opened = profile->media_graphics_bytes && profile->media_graphics_size
+            ? csb_atari_st_graphics_loader_open_bytes(
+                  &loader, profile->media_graphics_bytes,
+                  profile->media_graphics_size)
+            : csb_atari_st_graphics_loader_open(&loader, profile->graphics_path);
+        if (opened)
+            (void)csb_v1_atari_st_magic_spell_table_from_loader_pc34(
+                &loader, &profile->atari_magic_spell_table);
+        csb_atari_st_graphics_loader_close(&loader);
+    }
+
     /* Load the verified DUNGEON.DAT into the runtime so that the
      * dungeon-layer accessors (csb_v1_dungeon_get_current_level,
      * csb_v1_dungeon_get_square_type, ...) become live immediately

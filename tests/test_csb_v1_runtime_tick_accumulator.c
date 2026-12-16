@@ -727,6 +727,92 @@ static void test_csb_f0304_throw_experience(void)
     csb_v1_runtime_cleanup(&p);
 }
 
+static void test_csb_f0330_c11_lifecycle(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_Champion *c;
+    int event_index;
+    csb_v1_runtime_init(&p, NULL);
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    c = &p.party_state.Champions[0];
+    c->CurrentHealth = c->MaximumHealth = 100;
+    c->EnableActionEventIndex = -1;
+    c->ActionIndex = DM1_ACTION_PUNCH;
+    c->ActionDefense = 20;
+    for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+    c->Slots[12] = (uint16_t)((THING_TYPE_WEAPON << 10) | 3);
+    CHECK(csb_v1_runtime_add_action_defense_pc34(&p, 0, DM1_ACTION_PUNCH) &&
+          (int16_t)c->ActionDefense == 10,
+          "F0391 adds signed G0495 action defense");
+    CHECK(csb_v1_runtime_schedule_enable_action_pc34(&p, 0, 4),
+          "F0330 creates C11");
+    event_index = c->EnableActionEventIndex;
+    CHECK(event_index >= 0 &&
+          p.timeline_queue.events[event_index].type == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+          DM1_MAP_TIME_TIME(p.timeline_queue.events[event_index].map_time) == 4u &&
+          (c->Attributes & 0x8008u) == 0x8008u,
+          "F0330 records source owner, time and disabled attributes");
+    CHECK(csb_v1_runtime_schedule_enable_action_pc34(&p, 0, 2),
+          "F0330 replaces an earlier C11");
+    event_index = c->EnableActionEventIndex;
+    CHECK(event_index >= 0 &&
+          DM1_MAP_TIME_TIME(p.timeline_queue.events[event_index].map_time) == 5u &&
+          p.timeline_queue.eventCount == 1 &&
+          csb_v1_runtime_mark_enable_action_slot_pc34(&p, 0, 2),
+          "F0330 extends the prior deadline and F0259 records slot ordinal");
+    for (int i = 0; i < 5; ++i) CHECK(csb_v1_runtime_tick_v1(&p),
+                                      "C11 remains pending before its deadline");
+    CHECK(c->EnableActionEventIndex >= 0 && c->ActionIndex == DM1_ACTION_PUNCH &&
+          (int16_t)c->ActionDefense == 10,
+          "C11 has not released action or defense early");
+    CHECK(csb_v1_runtime_tick_v1(&p) &&
+          c->EnableActionEventIndex == -1 &&
+          c->ActionIndex == CSB_V1_ACTION_NONE &&
+          (int16_t)c->ActionDefense == 20 &&
+          !(c->Attributes & 0x0008u) &&
+          c->Slots[CSB_V1_SLOT_ACTION_HAND] ==
+              (uint16_t)((THING_TYPE_WEAPON << 10) | 3) &&
+          c->Slots[12] == THING_NONE,
+          "F0253 restores defense and F0259 moves the quiver weapon");
+    CHECK(csb_v1_runtime_tick_v1(&p) && (int16_t)c->ActionDefense == 20,
+          "C11 cannot restore defense twice");
+    csb_v1_runtime_cleanup(&p);
+}
+
+static void test_csb_f0325_pending_stamina_damage(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_Champion *c;
+    csb_v1_runtime_init(&p, NULL);
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    c = &p.party_state.Champions[0];
+    c->CurrentHealth = c->MaximumHealth = 100;
+    c->CurrentStamina = 1;
+    c->MaximumStamina = 100;
+    CHECK(!csb_v1_runtime_decrement_stamina_pc34(&p, 1, 8) &&
+          !csb_v1_runtime_decrement_stamina_pc34(&p, 0, 0),
+          "F0325 rejects invalid champion and cost");
+    CHECK(csb_v1_runtime_decrement_stamina_pc34(&p, 0, 8) &&
+          c->CurrentStamina == 0 && c->CurrentHealth == 100 &&
+          p.champion_pending_damage[0] == 3,
+          "F0325 queues half the stamina underflow without immediate HP loss");
+    CHECK(csb_v1_runtime_tick_v1(&p) && c->CurrentHealth == 97 &&
+          p.champion_pending_damage[0] == 0,
+          "F0320 applies queued stamina damage on the next tick");
+    CHECK(csb_v1_runtime_decrement_stamina_pc34(&p, 0, 1) &&
+          p.champion_pending_damage[0] == 0 &&
+          csb_v1_runtime_tick_v1(&p) && c->CurrentHealth == 97,
+          "F0325 rounds odd underflow down and F0320 does not apply damage twice");
+    c->CurrentHealth = 2;
+    CHECK(csb_v1_runtime_decrement_stamina_pc34(&p, 0, 6) &&
+          c->CurrentHealth == 2 && p.champion_pending_damage[0] == 3 &&
+          csb_v1_runtime_tick_v1(&p) && c->CurrentHealth == 0,
+          "F0320 handles lethal queued stamina damage");
+    csb_v1_runtime_cleanup(&p);
+}
+
 static void test_csb_f0328_throw_stamina_underflow(void)
 {
     CSB_V1_RuntimeProfile p;
@@ -937,6 +1023,44 @@ static void test_csb_party_scents_decay_on_source_tick_boundaries(void)
           profile.pc34_party_scents.entries[1].strength == 0u &&
           profile.pc34_party_scents.entries[2].strength == 8u,
           "F0331 removes expired leading scents and rechecks shifted entries");
+}
+
+static void test_csb_c70_light_decay(void)
+{
+    static const int variants[] = {
+        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_AMIGA35_EN,
+        CSB_V1_VARIANT_FMTOWNS_EN
+    };
+    size_t i;
+    int sign;
+    for (i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        for (sign = -1; sign <= 1; sign += 2) {
+            CSB_V1_RuntimeProfile profile;
+            struct DM1_Event_V1 event;
+            unsigned word = (unsigned)(sign * 3) & 0xffffu;
+            int big = variants[i] == CSB_V1_VARIANT_ST20_EN;
+            int tick;
+            csb_v1_runtime_init(&profile, NULL);
+            profile.variant_id = variants[i];
+            profile.party_state_valid = 1;
+            profile.party_state.MagicalLightAmount = 100;
+            memset(&event, 0, sizeof(event));
+            event.type = DM1_EVENT_LIGHT;
+            event.map_time = DM1_MAP_TIME_MAKE(0, 0);
+            event.b_mapX = (uint8_t)(big ? word >> 8 : word);
+            event.b_mapY = (uint8_t)(big ? word : word >> 8);
+            CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+                  "C70 source event is queued");
+            CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  profile.party_state.MagicalLightAmount == 100 + sign * 12 &&
+                  profile.timeline_queue.eventCount == 1,
+                  "F0257 applies only the 3-to-2 light difference");
+            for (tick = 0; tick < 8; ++tick) csb_v1_runtime_tick_v1(&profile);
+            CHECK(profile.party_state.MagicalLightAmount == 100 + sign * 24 &&
+                  profile.timeline_queue.eventCount == 0,
+                  "F0257 requeues every four ticks through power one");
+        }
+    }
 }
 
 static void test_timeline_events_fire_before_game_time_increment(void)
@@ -4588,6 +4712,47 @@ static void test_c38_red_dragon_launches_source_projectile(void)
     }
 }
 
+static void test_csb_f0406_shoot_facing(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    CSB_V1_Champion *champion;
+    int slot = -1;
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.thing_data_bases[THING_TYPE_WEAPON] = 82;
+    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 2;
+    test_put_le16(raw, 82, THING_ENDOFLIST);
+    raw[84] = 25; /* C05 bow, class 20 */
+    test_put_le16(raw, 86, THING_ENDOFLIST);
+    raw[88] = 27; /* C05 arrow, class 10 */
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.party_dir = 2;
+    champion = &profile.party_state.Champions[0];
+    champion->CurrentHealth = 100;
+    champion->Direction = 1;
+    champion->Attributes = 0;
+    champion->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_TYPE_WEAPON << 10;
+    champion->Slots[CSB_V1_SLOT_READY_HAND] = THING_TYPE_WEAPON << 10;
+    CHECK(!csb_v1_runtime_shoot_ready_hand(&profile, 0, &slot) &&
+              champion->Direction == 1 && champion->Attributes == 0 &&
+              profile.projectiles.count == 0,
+          "F0407 invalid ammunition does not face the champion");
+    champion->Slots[CSB_V1_SLOT_READY_HAND] = (THING_TYPE_WEAPON << 10) | 1;
+    int fired = csb_v1_runtime_shoot_ready_hand(&profile, 0, &slot);
+    CHECK(fired &&
+              slot >= 0 && champion->Direction == 2 &&
+              (champion->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_ICON) &&
+              champion->Slots[CSB_V1_SLOT_READY_HAND] == THING_NONE &&
+              profile.projectiles.entries[slot].reserved1 ==
+                  ((THING_TYPE_WEAPON << 10) | 1),
+          "F0407 valid SHOOT faces party before F0326 and preserves the C05");
+}
+
 static void test_csb_f0216_natural_projectile_source_adapter(void)
 {
     static const CSB_V1_VariantId c05_variants[] = {
@@ -4720,6 +4885,32 @@ static void test_csb_f0216_natural_projectile_source_adapter(void)
               PROJECTILE_RESULT_HIT_CHAMPION, &rng, &receipt) &&
               rng.seed == expected_seed,
           "launcher C15/subtype mismatch is rejected without consuming G0349");
+    projectile.ownerKind = PROJECTILE_OWNER_CHAMPION;
+    projectile.reserved1 = 0xff82;
+    rng.seed = 0x216u;
+    expected_seed = rng.seed;
+    attack = test_source_random(&expected_seed, 16);
+    attack += test_source_random(&expected_seed, 16) + 10;
+    attack *= 5; /* Same F20E F0216 branch for a champion's C15. */
+    attack = ((attack + projectile.kineticEnergy) >> 4) + 1;
+    attack += test_source_random(&expected_seed, (attack >> 1) + 1);
+    attack += test_source_random(&expected_seed, 4);
+    expected_attack = attack - (32 - (projectile.attack >> 3));
+    if ((attack >> 1) > expected_attack) expected_attack = attack >> 1;
+    CHECK(csb_v1_runtime_projectile_impact_f0216_for_source(
+              &projectile, CSB_V1_VARIANT_ST_F20E, 19u,
+              PROJECTILE_RESULT_HIT_CHAMPION, &rng, &receipt) &&
+              receipt.impactAttack == expected_attack &&
+              receipt.attackTypeCode == COMBAT_ATTACK_LIGHTNING &&
+              rng.seed == expected_seed,
+          "champion C15 resolves through native F0216");
+    projectile.reserved1 = 0xff80;
+    rng.seed = 0x216u;
+    CHECK(!csb_v1_runtime_projectile_impact_f0216_for_source(
+              &projectile, CSB_V1_VARIANT_ST_F20E, 19u,
+              PROJECTILE_RESULT_HIT_CHAMPION, &rng, &receipt) &&
+              rng.seed == 0x216u,
+          "champion C15/subtype mismatch does not consume G0349");
     projectile.ownerKind = PROJECTILE_OWNER_CREATURE;
     projectile.reserved1 = 0;
     CHECK(!csb_v1_runtime_projectile_impact_f0216_for_source(
@@ -5876,6 +6067,8 @@ static void test_csb_f0213_giggler_death_has_no_fixed_drop_sound(void)
           "C02 F0213 fixture dispatches the first fireball movement");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C02 F0213 fixture dispatches the second fireball movement");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "C02 fireball C49 reaches the group square");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C02 fireball C49 impact creates and resolves its F0213 burst");
     CHECK(profile.explosions.count > 0 &&
@@ -8957,6 +9150,7 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     CHECK(profile.party_state.Champions[0].CurrentHealth == 100,
           "C49 projectile entering an empty party cell does not damage the champion");
 
+    for (int spell_owner = 0; spell_owner < 2; ++spell_owner) {
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     csb_v1_runtime_init(&profile, NULL);
     profile.chaos_magic.magic_initialized = 1;
@@ -8994,8 +9188,9 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
         memset(&first_move, 0, sizeof(first_move));
         projectile_input.category = PROJECTILE_CATEGORY_MAGICAL;
         projectile_input.subtype = PROJECTILE_SUBTYPE_LIGHTNING_BOLT;
-        projectile_input.ownerKind = PROJECTILE_OWNER_LAUNCHER;
-        projectile_input.ownerIndex = 8;
+        projectile_input.ownerKind = spell_owner
+            ? PROJECTILE_OWNER_CHAMPION : PROJECTILE_OWNER_LAUNCHER;
+        projectile_input.ownerIndex = spell_owner ? 1 : 8;
         projectile_input.mapIndex = 0;
         projectile_input.mapX = 1;
         projectile_input.mapY = 1;
@@ -9039,8 +9234,10 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
               profile.party_state.Champions[2].HideDamageReceivedEventIndex >= 0,
           "C49 damage schedules its HUD hide event without changing the melee indicator");
     CHECK(profile.csbwin_random_seed != 0x216u,
-          "C49 launcher C15 hit consumes shared G0349 through F0216");
+          "C49 launcher/champion C15 hit consumes shared G0349 through F0216");
+    }
 
+    for (int weapon_owner = 0; weapon_owner < 2; ++weapon_owner) {
     make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
     dungeon.thing_data_bases[THING_TYPE_WEAPON] = 82;
     dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
@@ -9062,6 +9259,7 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     profile.party_state.Champions[0].MaximumHealth = 100;
     profile.party_state.Champions[0].Attributes = 0;
     profile.party_state.Champions[0].Cell = 1;
+    profile.party_state.Champions[0].Direction = 3;
     profile.variant_id = CSB_V1_VARIANT_ST_F20E;
     profile.csbwin_random_seed_valid = 1;
     profile.csbwin_random_seed = 0xC050u;
@@ -9086,11 +9284,25 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
         projectile_input.stepEnergy = 1;
         projectile_input.currentTick = (int)profile.game_time;
         projectile_input.associatedThing = (int)(THING_TYPE_WEAPON << 10);
+        if (weapon_owner) {
+            profile.party_x = 1;
+            profile.party_dir = 3;
+            CHECK(csb_v1_runtime_spawn_champion_projectile(
+                      &profile, 0, 32, PROJECTILE_SUBTYPE_KINETIC_ARROW,
+                      PROJECTILE_CATEGORY_KINETIC, 20, 20, COMBAT_ATTACK_NORMAL,
+                      1, (uint16_t)(THING_TYPE_WEAPON << 10), 0, 0,
+                      &projectile_slot) && projectile_slot == 0 &&
+                      profile.projectiles.entries[0].reserved1 ==
+                          (THING_TYPE_WEAPON << 10),
+                  "F0326 creates the champion's exact C05 projectile");
+            profile.party_x = 0;
+        } else {
         CHECK(F0810_PROJECTILE_Create_Compat(
                   &projectile_input, &profile.projectiles,
                   &projectile_slot, &first_move) == 1 && projectile_slot == 0,
               "C49 C05 fixture creates a weapon-associated launcher projectile");
         queue_projectile_move_event(&profile, &first_move);
+        }
     }
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1,
@@ -9104,6 +9316,7 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
               profile.party_state.Champions[0].CurrentHealth < 100 &&
               profile.csbwin_random_seed != 0xC050u,
           "C05 F0216 applies champion damage and advances shared G0349");
+    }
 
     make_real_format_sensor_dungeon(
         &dungeon,
@@ -11668,6 +11881,8 @@ static void test_csb_f0390_champion_damage_directions(void)
 int main(void)
 {
     test_csb_f0304_throw_experience();
+    test_csb_f0330_c11_lifecycle();
+    test_csb_f0325_pending_stamina_damage();
     test_csb_f0328_throw_stamina_underflow();
     test_csb_f0390_runtime_acting_order();
     test_csb_f0322_native_poison_words();
@@ -11682,6 +11897,7 @@ int main(void)
     test_csb_party_scents_decay_on_source_tick_boundaries();
     test_csb_f0331_temporary_experience_cadence();
     test_csb_f0331_needs_and_statistics();
+    test_csb_c70_light_decay();
     test_timeline_events_fire_before_game_time_increment();
     test_timeline_square_events_mutate_real_format_map_bytes();
     test_timeline_corridor_text_and_generator_mutations();
@@ -11715,6 +11931,7 @@ int main(void)
     test_csb_f0213_fire_resistance_uses_resistances_nibble();
     test_csb_f0213_giggler_death_has_no_fixed_drop_sound();
     test_csb_f0213_c19_nonmaterial_live_damage();
+    test_csb_f0406_shoot_facing();
     test_csb_f0216_natural_projectile_source_adapter();
     test_csb_swamp_slime_creates_source_slime_thing();
     test_csb_swamp_slime_c49_poison_effect();

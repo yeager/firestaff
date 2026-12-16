@@ -704,6 +704,7 @@ static void expect_amiga_native_player_melee_damage(M11_GameViewState *view,
     int row_x, row_y, first_thing, linked = 0, creature;
     unsigned int hp_before = 0u, hp_after = 0u;
     uint32_t base_xp_before = 0u;
+    int defense_before;
     DM1_ActionXpRoute xp_route;
     unsigned char framebuffer[320u * 200u];
 
@@ -749,6 +750,10 @@ static void expect_amiga_native_player_melee_damage(M11_GameViewState *view,
     runtime->party_state.PartyMapX = 1;
     runtime->party_state.PartyMapY = 11;
     runtime->party_state.PartyDirection = 0;
+    /* MENU.C F0407:1268 targets Champion.Direction. The imported A31M
+     * champion faces east independently of the party; set the controlled
+     * melee stance north so its target is the authenticated C04. */
+    runtime->party_state.Champions[0].Direction = 0;
     /* F0145 state is seeded from this authentic record to isolate the
      * F0407/F0402/F0231 player action from off-party C37 scheduling. */
     {
@@ -836,6 +841,7 @@ static void expect_amiga_native_player_melee_damage(M11_GameViewState *view,
     }
     base_xp_before = runtime->party_state.Champions[0]
         .SkillExperience[xp_route.baseSkillIndex];
+    defense_before = (int16_t)runtime->party_state.Champions[0].ActionDefense;
     for (creature = 0; creature < 4; ++creature)
         hp_before += (unsigned int)group[6 + creature * 2] |
             ((unsigned int)group[7 + creature * 2] << 8);
@@ -859,6 +865,53 @@ static void expect_amiga_native_player_melee_damage(M11_GameViewState *view,
                 runtime->party_state.Champions[0]
                     .SkillExperience[xp_route.baseSkillIndex],
                 "Amiga PUNCH common F0407 awards native XP and mirrors the base skill");
+    /* MENU.C F0391 / F0407 and TIMELINE.C F0253. PUNCH has G0495=-10
+     * and G0491=1. The UI must remain disabled through the tick before the
+     * native C11 is dispatched, and must not apply its defense twice. */
+    {
+        CSB_V1_Champion *champion = &runtime->party_state.Champions[0];
+        int event_index = champion->EnableActionEventIndex;
+        uint32_t deadline = 0;
+        int valid_event = event_index >= 0 &&
+            event_index < runtime->timeline_queue.maxEvents &&
+            event_index < DM1_EVENT_MAX_COUNT &&
+            runtime->timeline_queue.events[event_index].type ==
+                DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+            runtime->timeline_queue.events[event_index].priority == 0;
+        expect_true(valid_event && champion->ActionIndex == DM1_ACTION_PUNCH &&
+                    (int16_t)champion->ActionDefense == defense_before - 10,
+                    "Amiga PUNCH schedules native C11 with signed defense");
+        if (valid_event) {
+            deadline = DM1_MAP_TIME_TIME(
+                runtime->timeline_queue.events[event_index].map_time);
+            expect_true(deadline == runtime->game_time + 1u,
+                        "Amiga PUNCH C11 uses the source duration");
+            (void)M11_GameView_HandlePointerButton(
+                view, action_x + action_w / 2, action_y + action_h / 2,
+                DM1_V1_MOUSE_MASK_LEFT_PC34);
+            expect_true(M11_GameView_GetActingChampionOrdinal(view) == 0u,
+                        "Amiga PUNCH C11 blocks reopening the action menu");
+            for (int tick = 0; tick < 8 &&
+                 champion->EnableActionEventIndex >= 0; ++tick) {
+                (void)M11_GameView_AdvanceIdleTick(view);
+                if (runtime->game_time <= deadline &&
+                    champion->EnableActionEventIndex >= 0) {
+                    expect_true((int16_t)champion->ActionDefense == defense_before - 10,
+                                "Amiga PUNCH defense remains until C11 dispatch");
+                }
+            }
+            expect_true(champion->EnableActionEventIndex == -1 &&
+                        champion->ActionIndex == CSB_V1_ACTION_NONE &&
+                        (int16_t)champion->ActionDefense == defense_before,
+                        "Amiga PUNCH C11 restores native defense and action");
+            (void)M11_GameView_HandlePointerButton(
+                view, action_x + action_w / 2, action_y + action_h / 2,
+                DM1_V1_MOUSE_MASK_LEFT_PC34);
+            expect_true(M11_GameView_GetActingChampionOrdinal(view) == 1u,
+                        "Amiga PUNCH action menu reopens after C11");
+            M11_GameView_ClearActingChampion(view);
+        }
+    }
     if (hp_after < hp_before)
         printf("PASS: %s native Amiga PUNCH damaged original C04 0x%04x (%u -> %u HP)\n",
                edition, (unsigned int)target_thing, hp_before, hp_after);
@@ -5743,6 +5796,18 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
             M11_GameView_Shutdown(&view);
             M12_StartupMenu_Destroy(&menu);
             continue;
+        }
+        {
+            const CSB_V1_BootProfile *profile =
+                (const CSB_V1_BootProfile *)view.csbBootProfile;
+            const uint8_t fireball[4] = {0x68, 0x69, 0x6f, 0x00};
+            const uint8_t invalid[4] = {0x60, 0x60, 0x60, 0x00};
+            expect_true(profile && profile->atari_magic_spell_table.valid &&
+                csb_v1_magic_spell_lookup_pc34(
+                    &profile->atari_magic_spell_table, fireball) &&
+                !csb_v1_magic_spell_lookup_pc34(
+                    &profile->atari_magic_spell_table, invalid),
+                "Atari startup binds the native C560 spell table");
         }
         if (requested == M12_PRESENTATION_V20_FILTERED)
             expect_true(view.debugMovementTraceEnabled == 1,

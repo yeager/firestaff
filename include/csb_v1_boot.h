@@ -8,6 +8,7 @@
 #include "csb_v1_csbgraphics_runtime_plan.h"
 #include "csb_v1_csbwin_save_loader_boundary_pc34_compat.h"
 #include "csb_v1_runtime_pc34_compat.h"
+#include "csb_v1_magic_rune_cost_pc34_compat.h"
 #include "csb_v1_startup_img3_decode_pc34_compat.h"
 #include "csb_v1_startup_real_asset_receipt.h"
 #include "csb_v1_viewport_pc34_compat.h"
@@ -198,6 +199,9 @@ typedef struct CSB_V1_BootProfile {
             CSB_V1_BOOT_POST_TELEPORT_PROJECTILE_MAX_PC34];
     size_t post_teleport_projectile_handoff_count;
     int post_teleport_projectile_runtime_frame_active;
+
+    /* Source-verified Atari C560/G0487, retained for the CSB cast owner. */
+    CSB_V1_MagicSpellTablePc34 atari_magic_spell_table;
 
     CSB_V1_RuntimeProfile runtime;
 } CSB_V1_BootProfile;

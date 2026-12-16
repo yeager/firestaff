@@ -2844,6 +2844,11 @@ int csb_v1_runtime_group_overlay_info(
     uint16_t group_thing,
     CSB_V1_RuntimeGroupOverlayInfo *out_info);
 
+/* ReDMCSB F0325. Spend stamina now and queue underflow for F0320.
+ * Returns 1 on an applied cost, 0 on invalid input. */
+int csb_v1_runtime_decrement_stamina_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int decrement);
+
 /* ReDMCSB CHAMPION.C F0304. Returns 1 for an applied award, 0 for
  * zero experience, or -1 if the native champion state cannot be updated.
  * Level-up maxima and the native random seed are committed together. */
@@ -2901,6 +2906,17 @@ int csb_v1_runtime_spawn_champion_projectile(
     int poison_attack,
     int potion_power,
     int *out_projectile_slot);
+
+/* ReDMCSB MENU.C F0391 / CHAMPION.C F0330 / TIMELINE.C C11.
+ * The defense addition belongs to action selection, the schedule to the
+ * * completion tail. Mark a throw's C11 destination only after F0328.
+ * Each operation returns 1 on success and 0 without mutation on failure. */
+int csb_v1_runtime_add_action_defense_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int action_index);
+int csb_v1_runtime_schedule_enable_action_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int ticks);
+int csb_v1_runtime_mark_enable_action_slot_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int slot_ordinal);
 
 /* Record the currently selected F0407 champion action in the CSB runtime party
  * snapshot.  This is the M11 action-row bridge for actions whose exact combat

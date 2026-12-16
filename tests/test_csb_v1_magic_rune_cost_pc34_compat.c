@@ -1,6 +1,7 @@
 #include "csb_v1_magic_rune_cost_pc34_compat.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int failures;
@@ -11,6 +12,57 @@ static void check_int(const char *name, int actual, int expected)
         fprintf(stderr, "FAIL %s: got %d expected %d\n", name, actual, expected);
         ++failures;
     }
+}
+
+static void test_atari_original_spell_table(void)
+{
+    const char *path = getenv("FIRESTAFF_CSB_ATARI_GRAPHICS_DAT");
+    CSB_AtariStLoader loader;
+    CSB_V1_MagicSpellTablePc34 table;
+    const CSB_V1_MagicSpellPc34 *spell;
+    const uint8_t light[4] = { 0x60u, 0x68u, 0x6fu, 0x76u };
+    size_t offset;
+
+    if (!path || !path[0]) {
+        puts("SKIP: authentic Atari GRAPHICS.DAT not specified");
+        return;
+    }
+    csb_atari_st_graphics_loader_init(&loader);
+    check_int("atari.open", csb_atari_st_graphics_loader_open(&loader, path), 1);
+    check_int("atari.bind", csb_v1_atari_st_magic_spell_table_from_loader_pc34(
+        &loader, &table), 1);
+    if (!table.valid) {
+        ++failures;
+        csb_atari_st_graphics_loader_close(&loader);
+        return;
+    }
+    check_int("atari.payload", (int)table.decoded_payload_fnv1a, (int)0x474d380cu);
+    spell = csb_v1_magic_spell_lookup_pc34(&table, light);
+    check_int("atari.light", spell != NULL, 1);
+    if (spell) {
+        check_int("atari.light.id", (int)spell->spell_id, 0x00686f76);
+        check_int("atari.light.base", spell->skill_required, 4);
+        check_int("atari.light.skill", spell->skill_kind, 17);
+        check_int("atari.light.attributes", spell->descriptor, 0x5803);
+    }
+    /* The original item is uncompressed. Mutating its G0487 byte must
+     * invalidate the receipt even when the remaining catalog is intact. */
+    if (loader.loaded && loader.items[560].compressed_size ==
+                             loader.items[560].decompressed_size) {
+        offset = (size_t)loader.items[560].data_offset +
+                 CSB_V1_MAGIC_SPELL_TABLE_OFFSET_PC34;
+        if (offset < loader.dat_byte_count) {
+            loader.dat_bytes[offset] ^= 1u;
+            check_int("atari.reject.changed",
+                csb_v1_atari_st_magic_spell_table_from_loader_pc34(&loader, &table), 0);
+            check_int("atari.reject.cleared", table.valid, 0);
+        } else {
+            ++failures;
+        }
+    } else {
+        ++failures;
+    }
+    csb_atari_st_graphics_loader_close(&loader);
 }
 
 int main(void)
@@ -101,6 +153,7 @@ int main(void)
               csb_v1_magic_spell_lookup_pc34(&spell_table, wrong_power_spell)
                   == NULL, 1);
 
+    test_atari_original_spell_table();
     if (failures) return 1;
     puts("csb_v1_magic_rune_cost_pc34_compat: PASS");
     return 0;

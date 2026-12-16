@@ -93,6 +93,27 @@ int csb_v1_magic_spell_table_from_decoded_graphic_pc34(
     return 1;
 }
 
+int csb_v1_atari_st_magic_spell_table_from_loader_pc34(
+    const CSB_AtariStLoader *loader, CSB_V1_MagicSpellTablePc34 *out_table)
+{
+    uint8_t decoded[CSB_V1_MAGIC_RUNE_TABLE_DECODED_SIZE_PC34];
+    const size_t table_size = CSB_V1_MAGIC_SPELL_COUNT_PC34 *
+                              CSB_V1_MAGIC_SPELL_RECORD_SIZE_PC34;
+    if (out_table) memset(out_table, 0, sizeof(*out_table));
+    if (!loader || !out_table || !loader->loaded || loader->item_count != 563u ||
+        loader->items[560].decompressed_size != sizeof(decoded) ||
+        csb_atari_st_graphics_loader_read_item(
+            loader, 560u, decoded, sizeof(decoded)) != (int)sizeof(decoded))
+        return 0;
+    /* Authentic S21 GRAPHICS.DAT, C560 G0487 span SHA256
+     * c1307710dea41a262848b4f46c5d64e7783eba6587eec2388ea1f64104511976.
+     * Hash just the source table to avoid rejecting unrelated globals. */
+    if (fnv1a32(decoded + CSB_V1_MAGIC_SPELL_TABLE_OFFSET_PC34, table_size) !=
+        0x1fe0b547u) return 0;
+    return csb_v1_magic_spell_table_from_decoded_graphic_pc34(
+        decoded, sizeof(decoded), out_table);
+}
+
 const CSB_V1_MagicSpellPc34 *csb_v1_magic_spell_lookup_pc34(
     const CSB_V1_MagicSpellTablePc34 *table, const uint8_t runes[4])
 {

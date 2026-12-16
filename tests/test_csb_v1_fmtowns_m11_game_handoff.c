@@ -56,6 +56,30 @@ static int failures;
     } \
 } while (0)
 
+/* F0386 hatches the action icon until F0253 clears MASK0x0008.
+ * Real actions and Pass may schedule C11 in each presentation mode. */
+static void f31_wait_native_c11(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    int pending = 0;
+    for (int tick = 0; profile && tick < 256; ++tick) {
+        pending = 0;
+        for (int slot = 0; slot < profile->runtime.party_state.ChampionCount &&
+             slot < CSB_V1_MAX_CHAMPIONS; ++slot)
+            pending |= (profile->runtime.party_state.Champions[slot].Attributes &
+                        0x0008u) != 0u;
+        if (!pending) break;
+        (void)M11_GameView_AdvanceIdleTick(view);
+    }
+    pending = 0;
+    for (int slot = 0; profile &&
+         slot < profile->runtime.party_state.ChampionCount &&
+         slot < CSB_V1_MAX_CHAMPIONS; ++slot)
+        pending |= (profile->runtime.party_state.Champions[slot].Attributes &
+                    0x0008u) != 0u;
+    CHECK(profile && !pending, "F31 native C11 expires before the idle-pixel oracle");
+}
+
 static void check_f31_inventory_values(M11_GameViewState *view)
 {
     const CSB_V1_BootProfile *profile =
@@ -3609,6 +3633,7 @@ int main(void)
                   view.csbState.runtime_viewport_source_session_ready &&
                   view.csbState.runtime_viewport_pixel_hash != 0u,
               "F31 F0128 redraws its source-owned aperture after live movement input");
+        f31_wait_native_c11(&view);
         /* Retail F31 C696 C082 is x234..318, EN y86..96 / JP y94..113.
          * C098 is a separate Pass zone. The old seven-pixel text-line
          * approximation incorrectly dispatched the name band. This
@@ -3801,6 +3826,7 @@ int main(void)
             for (int mode = 0; graphics && mode < 3; ++mode) {
                 CSB_V1_RuntimeM11MirrorReceipt_PC34 mirror;
                 int checked = 0, clicked = 0;
+                f31_wait_native_c11(&view);
                 memset(&mirror, 0, sizeof(mirror));
                 CHECK(csb_v1_boot_runtime_m11_mirror_receipt_pc34(live_profile, &mirror) &&
                           mirror.valid && mirror.party.valid,
@@ -4699,9 +4725,18 @@ int main(void)
                 (uint8_t)((runtime->party_dir + 1) & 3);
             int fired = M11_GameView_TriggerNonMeleeActionByIndex(
                       &view, 0, DM1_ACTION_FIREBALL);
+            int bound_spell = 0;
+            for (int slot = 0; slot < PROJECTILE_LIST_CAPACITY; ++slot) {
+                const struct ProjectileInstance_Compat *p =
+                    &runtime->projectiles.entries[slot];
+                if (p->reserved3 && p->ownerKind == PROJECTILE_OWNER_CHAMPION &&
+                    p->ownerIndex == 0 &&
+                    p->projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL &&
+                    p->reserved1 == 0xff80) bound_spell = 1;
+            }
             /* The public action completes one GAMELOOP iteration, which
              * ages G0311 from 4 to 3 before returning to the caller. */
-            CHECK(fired &&
+            CHECK(fired && bound_spell &&
                       runtime->projectiles.count == before + 1 &&
                       view.world.projectileDisabledMovementTicks == 3 &&
                       view.world.lastProjectileDisabledMovementDirection ==
@@ -4730,7 +4765,14 @@ int main(void)
                         }
                     }
                 }
-                CHECK(row >= 0 && M11_GameView_TriggerActionRow(&view, row) &&
+                if (row >= 0) {
+                    runtime->party_state.Champions[0].ActionIndex = 0xffu;
+                    /* F0402 may legitimately return false when the selected
+                     * facing has no target. F0407 still records the action. */
+                    (void)M11_GameView_TriggerActionRow(&view, row);
+                }
+                CHECK(row >= 0 &&
+                          runtime->party_state.Champions[0].ActionIndex == rows[row] &&
                           runtime->party_state.Champions[0].Direction == damage_facing,
                       "F31 F0402 melee preserves the native damage-facing direction");
             }

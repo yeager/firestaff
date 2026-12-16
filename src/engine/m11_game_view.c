@@ -10352,6 +10352,7 @@ static void m11_audio_emit_csb_amiga_runtime_stereo(
     M11_GameViewState* state, int soundIndex,
     unsigned char leftVolume, unsigned char rightVolume);
 
+static void m11_sync_csb_action_gates(M11_GameViewState *state);
 static void m11_sync_csb_state_from_boot_profile(M11_GameViewState *state,
                                                  const void *boot_profile)
 {
@@ -10417,6 +10418,7 @@ static void m11_sync_csb_state_from_boot_profile(M11_GameViewState *state,
         audio_runtime->totalImmediatePlays;
     state->csbRuntimeAudioPendingFlushesConsumed =
         audio_runtime->totalPendingFlushes;
+    m11_sync_csb_action_gates(state);
 }
 
 static int m11_csb_prepare_atari_st_animation_handoff(
@@ -23517,6 +23519,53 @@ static void m11_consume_action_lock_c11(M11_GameViewState* state,
     }
 }
 
+/* CSB's F0330/F0253 own C11 in the native heap. Project only the input
+ * gate; never create a second DM1 event or remove defense on a host timer. */
+static void m11_sync_csb_action_gates(M11_GameViewState *state)
+{
+    const CSB_V1_BootProfile *profile;
+    int i;
+    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !(profile = (const CSB_V1_BootProfile *)state->csbBootProfile)) return;
+    for (i = 0; i < CHAMPION_MAX_PARTY; ++i) {
+        const CSB_V1_Champion *champion;
+        const struct DM1_Event_V1 *event;
+        int index;
+        uint32_t due, remaining;
+        state->actionDisabledTicks[i] = 0;
+        state->actionDisabledIndex[i] = 0xffu;
+        state->actionEnableSlotOrdinal[i] = 0xffu;
+        state->pendingShootReadyHandRefill[i] = 0;
+        if (i >= profile->runtime.party_state.ChampionCount) continue;
+        champion = &profile->runtime.party_state.Champions[i];
+        /* F0386 hatches MASK0x0008, not the numeric event-index field.
+         * The event index identifies the native owner of that gate. */
+        if (!(champion->Attributes & 0x0008u)) continue;
+        index = champion->EnableActionEventIndex;
+        if (index < 0) {
+            state->actionDisabledTicks[i] = 255u;
+            continue;
+        }
+        if (index >= profile->runtime.timeline_queue.maxEvents ||
+            index >= DM1_EVENT_MAX_COUNT) {
+            state->actionDisabledTicks[i] = 255u;
+            continue;
+        }
+        event = &profile->runtime.timeline_queue.events[index];
+        if (event->type != DM1_EVENT_ENABLE_CHAMPION_ACTION || event->priority != i) {
+            state->actionDisabledTicks[i] = 255u;
+            continue;
+        }
+        due = DM1_MAP_TIME_TIME(event->map_time);
+        remaining = due > profile->runtime.game_time
+            ? due - profile->runtime.game_time : 1u;
+        state->actionDisabledTicks[i] = remaining > 255u ? 255u : (unsigned char)remaining;
+        state->actionDisabledIndex[i] = champion->ActionIndex;
+        state->actionEnableSlotOrdinal[i] = event->b_mapX;
+        state->pendingShootReadyHandRefill[i] = champion->ActionIndex == DM1_ACTION_SHOOT;
+    }
+}
+
 static void m11_decrement_action_disabled_ticks(M11_GameViewState* state) {
     DM1_V1_LiveActionEffectsAdvancePlanPc34 advancePlan;
     int i;
@@ -23757,6 +23806,13 @@ static void m11_disable_champion_action_f0328_throw(
      * THROW after F0328 succeeds. */
     state->actionDisabledIndex[championIndex] = 0xFFu;
     state->actionEnableSlotOrdinal[championIndex] = 0u;
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        if (profile && csb_v1_runtime_schedule_enable_action_pc34(
+                &profile->runtime, championIndex, ticks))
+            state->actionDisabledTicks[championIndex] = (unsigned char)ticks;
+        return;
+    }
     m11_materialize_action_lock(state, championIndex, 0xFF, ticks);
     (void)DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
         &state->world, championIndex, ticks, 0);
@@ -27815,14 +27871,30 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
             csb_spell_known = 0;
         }
 
+        /* S20/S21 load C560 into G0487 at startup (STARTUP2.C F0750).
+         * Use that edition's decoded table for F0409, just as F31 uses
+         * its executable table below. An absent table is not a miss. */
+        if (csb_spell_known != 0 && state->csbBootProfile) {
+            const CSB_V1_BootProfile *profile =
+                (const CSB_V1_BootProfile *)state->csbBootProfile;
+            if (profile->atari_magic_spell_table.valid) {
+                uint8_t runes[4] = {0, 0, 0, 0};
+                int i;
+                for (i = 0; i < state->spellBuffer.runeCount && i < 4; ++i)
+                    runes[i] = (uint8_t)state->spellBuffer.runes[i];
+                csb_spell_known = csb_v1_magic_spell_lookup_pc34(
+                    &profile->atari_magic_spell_table, runes) != NULL;
+            }
+        }
+
         /* The F31 table is retained from the exact CHTWE/CHTWJ executable.
          * It lets Firestaff complete only the non-mutating F0409/F0408
          * failure path.  Do not promote a known spell to DM1's executor. */
-        if (csb_spell_known != 0 &&
+        if (csb_spell_known < 0 &&
             F0750_MAGIC_EncodeRuneSequence_Compat(&state->spellBuffer,
                                                    &packed)) {
             csb_spell_known = m11_csb_fmtowns_spell_table_contains(state, packed);
-        } else if (csb_spell_known != 0 &&
+        } else if (csb_spell_known < 0 &&
                    state->csbFmtownsGameHandoffReceipt.valid &&
                    state->csbFmtownsGameHandoffReceipt.spell_table_verified) {
             csb_spell_known = 0;
@@ -39969,10 +40041,8 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
                 &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime)) {
             M11_GameView_ClearActingChampion(state);
         }
-        /* ReDMCSB GAMELOOP.C:150-155 advances its tick counters on an idle
-         * pass; TIMELINE.C F0253:1574-1612 owns the due C11 action receipt.
-         * Keep M11's action-lock mirror on that same CSB source tick or a
-         * melee lock can outlive the source's champion re-enable. */
+        /* ReDMCSB GAMELOOP.C advances the source clock after F0261.
+         * Native F0253 has already consumed any due C11. */
         state->world.gameTick++;
         /* GAMELOOP.C:150-155 decrements both locks every source game tick.
          * The CSB runtime owns the authoritative party state while M11 keeps
@@ -39983,7 +40053,6 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         if (state->world.projectileDisabledMovementTicks > 0) {
             state->world.projectileDisabledMovementTicks--;
         }
-        m11_decrement_action_disabled_ticks(state);
         {
             struct TickResult_Compat timelineResult;
             memset(&timelineResult, 0, sizeof(timelineResult));
@@ -68389,6 +68458,17 @@ static int m11_apply_champion_stamina_cost_f0325(M11_GameViewState* state,
     champ = &state->world.party.champions[championIndex];
     if (!champ->present || champ->hp.current == 0) return 0;
 
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        if (!profile || !csb_v1_runtime_decrement_stamina_pc34(
+                &profile->runtime, championIndex, cost)) return 0;
+        /* F0325 changes stamina immediately; F0320 owns any queued damage
+         * at the next source loop boundary. Keep HP unchanged here. */
+        champ->stamina.current = (unsigned short)
+            profile->runtime.party_state.Champions[championIndex].CurrentStamina;
+        return cost;
+    }
+
     memset(&in, 0, sizeof(in));
     in.currentStamina = (int)champ->stamina.current;
     in.maximumStamina = (int)champ->stamina.maximum;
@@ -68460,7 +68540,15 @@ static int m11_apply_action_begin_plan_f0407(
         return 0;
     }
 
-    champ->actionDefense += plan.defenseDelta;
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        if (!profile || !csb_v1_runtime_add_action_defense_pc34(
+                &profile->runtime, championIndex, actionIndex)) return 0;
+        champ->actionDefense = (int16_t)
+            profile->runtime.party_state.Champions[championIndex].ActionDefense;
+    } else {
+        champ->actionDefense += plan.defenseDelta;
+    }
     champ->actionIndex = (unsigned char)plan.resultingActionIndex;
     /* ReDMCSB MENU.C F0407:1613-1628 resolves the chosen action before
      * its common F0325 stamina tail.  In particular, F0402/F0231 must
@@ -68485,6 +68573,13 @@ static int m11_apply_action_completion_plan_f0407(
     DM1_ActionF0407CompletionPlanPc34 plan;
     if (!state || !actionExperienceGain) return 0;
     if (championIndex < 0 || championIndex >= CHAMPION_MAX_PARTY) return 0;
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        /* MENU.C F0391 records ActionIndex after F0407, including failed
+         * actions. F0407's C11 remains owned by the native CSB queue. */
+        if (!profile || !csb_v1_runtime_record_champion_action(
+                &profile->runtime, championIndex, actionIndex)) return 0;
+    }
     memset(&in, 0, sizeof(in));
     in.actionIndex = (int)actionIndex;
     in.performed = performed;
@@ -68515,20 +68610,31 @@ static int m11_apply_action_completion_plan_f0407(
         state->actionEnableSlotOrdinal[championIndex] =
             (unsigned char)plan.actionEnableSlotOrdinal;
         if (plan.disabledTicks > 0) {
-            m11_materialize_action_lock(state, championIndex,
-                                        plan.actionDisabledIndex,
-                                        plan.disabledTicks);
+            if (state->sourceKind != M11_GAME_SOURCE_CSB_BOOT)
+                m11_materialize_action_lock(state, championIndex,
+                                            plan.actionDisabledIndex,
+                                            plan.disabledTicks);
             /* MENU.C F0407's common tail calls F0330 for every non-zero
              * G0491 duration.  C11 starts with SlotOrdinal zero; THROW may
              * replace it with the action-hand ordinal after its F0328 route. */
             state->actionEnableSlotOrdinal[championIndex] = 0u;
-            int scheduled=DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
-                &state->world, championIndex, plan.disabledTicks, 1);
+            int scheduled;
+            if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+                CSB_V1_BootProfile *profile =
+                    (CSB_V1_BootProfile *)state->csbBootProfile;
+                scheduled = profile && csb_v1_runtime_schedule_enable_action_pc34(
+                    &profile->runtime, championIndex, plan.disabledTicks);
+            } else {
+                scheduled = DM1_V1_F0330_ScheduleEnableChampionActionPc34Compat(
+                    &state->world, championIndex, plan.disabledTicks, 1);
+            }
             if(!scheduled&&F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
                 state->world.pc34NativeTimelineFault=1;return 0;
             }
         }
     }
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT)
+        m11_sync_csb_action_gates(state);
     /* ReDMCSB MENU.C F0407:1620-1625: the F0330 action lock precedes the
      * common F0325 stamina decrement, including the preserved-lock tail. */
     (void)m11_apply_champion_stamina_cost_f0325(
@@ -72927,6 +73033,15 @@ static int m11_perform_csb_throw_action(M11_GameViewState* state,
      * retain the source cost when it reads the presentation mirror. */
     (void)m11_sync_csb_champion_progress(state, championIndex);
 
+    /* F0328 schedules four ticks; F0407 marks that C11 for the action
+     * hand only after the throw succeeds. */
+    m11_disable_champion_action_f0328_throw(state, championIndex, 4);
+    if (csb_v1_runtime_mark_enable_action_slot_pc34(
+            &((CSB_V1_BootProfile *)state->csbBootProfile)->runtime,
+            championIndex, DM1_PC34_C01_ACTION_HAND_SLOT_ORDINAL))
+        state->actionEnableSlotOrdinal[championIndex] =
+            DM1_PC34_C01_ACTION_HAND_SLOT_ORDINAL;
+
     champ->inventory[CHAMPION_SLOT_ACTION_HAND] = THING_NONE;
     state->world.projectileDisabledMovementTicks = 4;
     state->world.lastProjectileDisabledMovementDirection =
@@ -72941,11 +73056,13 @@ static int m11_perform_csb_throw_action(M11_GameViewState* state,
 
 static int m11_perform_csb_melee_action(M11_GameViewState* state,
                                         int championIndex,
-                                        unsigned char chosen)
+                                        unsigned char chosen,
+                                        int *outClosedDoor)
 {
     struct ChampionState_Compat* champ;
     CSB_V1_RuntimeMeleeActionResult result;
 
+    if (outClosedDoor) *outClosedDoor = 0;
     if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) return 0;
     if (championIndex < 0 ||
         championIndex >= state->world.party.championCount ||
@@ -72965,6 +73082,7 @@ static int m11_perform_csb_melee_action(M11_GameViewState* state,
             &result)) {
         return 0;
     }
+    if (outClosedDoor) *outClosedDoor = result.hit_door;
     if (state->debugMovementTraceEnabled) {
         fprintf(stderr,
                 "firestaff: game-combat game=csb tick=%u type=player-attack "
@@ -73503,6 +73621,10 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                     championIndex,
                     &projectileSlot);
                 if (!spawned) goto shoot_no_ammunition;
+                /* F0406 follows ammunition validation and precedes F0326.
+                 * The native shoot owner performs it before spawning; mirror
+                 * the champion icon and direction in the presentation state. */
+                m11_set_champion_direction_to_party_f0406(state, champ);
                 m11_csb_f0326_projectile_movement_gate(state);
                 champ->inventory[CHAMPION_SLOT_HAND_LEFT] = THING_NONE;
                 state->pendingShootReadyHandRefill[championIndex] = 1u;
@@ -74112,14 +74234,19 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
         int observedDamage = 0;
         int observedCombatOutcome = COMBAT_OUTCOME_INVALID;
         if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+            int closedDoor = 0;
             memset(&meleeOutcomeIn, 0, sizeof(meleeOutcomeIn));
             memset(&meleeOutcomePlan, 0, sizeof(meleeOutcomePlan));
             performed = m11_perform_csb_melee_action(
-                state, championIndex, chosen);
+                state, championIndex, chosen, &closedDoor);
             meleeOutcomeIn.actionIndex = (int)chosen;
             meleeOutcomeIn.defaultDisabledTicks = (int)disabledTicks;
             meleeOutcomeIn.combatOutcome =
-                performed ? COMBAT_OUTCOME_MISS : COMBAT_OUTCOME_INVALID;
+                performed && !closedDoor ? COMBAT_OUTCOME_MISS : COMBAT_OUTCOME_INVALID;
+            /* MENU.C F0407's closed-door branch always uses six ticks,
+             * even when F0232 cannot destroy the door. */
+            meleeOutcomeIn.closedDoorBranchPerformed = closedDoor;
+            meleeOutcomeIn.closedDoorDisabledTicks = closedDoor ? 6 : 0;
             if (dm1_v1_melee_runtime_outcome_plan_f0407_f0231_pc34(
                     &meleeOutcomeIn, &meleeOutcomePlan) &&
                 meleeOutcomePlan.valid) {

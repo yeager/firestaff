@@ -20,6 +20,7 @@
 #include "csb_v1_runtime_pc34_compat.h"
 #include "dm1_v1_early_runtime_f0019_f0028_pc34_compat.h"
 #include "dm1_v1_projectile_impact_attack_f0216_pc34_compat.h"
+#include "dm1_v1_group_targeting_f0175_f0178_pc34_compat.h"
 #include "dm1_v1_main_math_f0024_f0026_f0030_pc34_compat.h"
 #include "dm1_v1_champion_needs_pc34_compat.h"
 #include "csb_v1_inscription_presentation.h"
@@ -53,6 +54,7 @@
 #include "dm1_v1_action_xp_graphic560_pc34_compat.h"
 #include "dm1_v1_combat_pc34_compat.h"
 #include "firestaff/dm1/v1/G0492_pc34_compat.h"
+#include "firestaff/dm1/v1/G0495_pc34_compat.h"
 #include "firestaff/dm1/v1/G0496_pc34_compat.h"
 #include "firestaff/dm1/v1/G0493_pc34_compat.h"
 #include "memory_combat_pc34_compat.h"
@@ -3136,7 +3138,7 @@ int csb_v1_runtime_party_mirror_receipt_from_profile_pc34(
         out_receipt->csbwin_poison_count[i] = src->PoisonEventCount;
         dst->food = src->Food;
         dst->water = src->Water;
-        dst->actionDefense = 0;
+        dst->actionDefense = (int)(int16_t)src->ActionDefense;
         dst->actionIndex = src->ActionIndex;
         (void)csb_v1_runtime_copy_portrait_compat(dst, src);
     }
@@ -3389,6 +3391,55 @@ static void csb_v1_runtime_apply_offparty_group_event(
         }
         thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
     }
+}
+
+/* ReDMCSB TIMELINE.C F0257: C70 owns a signed B.LightPower word.
+ * Atari stores the high byte first. Amiga and FM Towns store it low first.
+ * Each step changes only the difference to the next weaker power. */
+static void csb_v1_runtime_apply_light_event(
+    CSB_V1_RuntimeProfile *profile, const struct DM1_DispatchRecord_V1 *record)
+{
+    static const int amounts[16] = {
+        0, 5, 12, 24, 33, 40, 46, 51, 59, 68, 76, 82, 89, 94, 97, 100
+    };
+    unsigned word;
+    int power, magnitude, delta;
+    struct DM1_Event_V1 next;
+    if (!profile || !record || !profile->party_state_valid) return;
+    if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20J ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20E) {
+        word = ((unsigned)record->mapX << 8) | (unsigned)record->mapY;
+    } else {
+        word = (unsigned)record->mapX | ((unsigned)record->mapY << 8);
+    }
+    power = word >= 32768u ? (int)word - 65536 : (int)word;
+    if (power < -15 || power > 15 || power == 0) return;
+    magnitude = power < 0 ? -power : power;
+    delta = amounts[magnitude] - amounts[magnitude - 1];
+    if (power < 0) delta = -delta;
+    word = (unsigned)(profile->party_state.MagicalLightAmount + delta) & 0xffffu;
+    profile->party_state.MagicalLightAmount = (int16_t)(word >= 32768u
+        ? (int)word - 65536 : (int)word);
+    if (magnitude <= 1 || profile->game_time > 0xfffffbu ||
+        profile->current_level < 0 || profile->current_level > 255) return;
+    memset(&next, 0, sizeof(next));
+    next.type = DM1_EVENT_LIGHT;
+    next.map_time = DM1_MAP_TIME_MAKE(profile->current_level, profile->game_time + 4u);
+    power += power < 0 ? 1 : -1;
+    word = (unsigned)power & 0xffffu;
+    if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20J ||
+        profile->variant_id == CSB_V1_VARIANT_ST_F20E) {
+        next.b_mapX = (uint8_t)(word >> 8);
+        next.b_mapY = (uint8_t)word;
+    } else {
+        next.b_mapX = (uint8_t)word;
+        next.b_mapY = (uint8_t)(word >> 8);
+    }
+    (void)csb_v1_runtime_add_timeline_event(profile, &next);
 }
 
 static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
@@ -19794,6 +19845,19 @@ static void csb_v1_runtime_decrement_stamina_f0325(
                             CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
 }
 
+int csb_v1_runtime_decrement_stamina_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int decrement)
+{
+    if (!profile || !profile->party_state_valid || decrement <= 0 ||
+        decrement > 32767 || champion_index < 0 ||
+        champion_index >= profile->party_state.ChampionCount ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS ||
+        profile->party_state.Champions[champion_index].CurrentHealth <= 0)
+        return 0;
+    csb_v1_runtime_decrement_stamina_f0325(profile, champion_index, decrement);
+    return 1;
+}
+
 /* F0304 operates on the native 20-skill table, not the four cached
  * presentation levels. Stage the complete award so a missing level-up RNG
  * cannot leave a partial update. */
@@ -20120,6 +20184,10 @@ int csb_v1_runtime_shoot_ready_hand(
         return 0;
     }
 
+    /* MENU.C F0407:1392 calls F0406 after ammunition validation and
+     * before removing the ready-hand object and launching through F0326. */
+    (void)csb_v1_runtime_f0406_face_party_pc34_compat(profile, champion_index);
+
     skill_level = csb_v1_runtime_get_champion_skill_level(
         profile,
         champion_index,
@@ -20284,10 +20352,15 @@ int csb_v1_runtime_spawn_champion_projectile(
     input.poisonAttack = poison_attack;
     input.attackTypeCode = attack_type_code;
     input.potionPower = potion_power;
+    /* F0327 passes the C15 explosion Thing to F0326/F0212. Preserve
+     * that exact C14.Slot identity for F0216, even though no allocated
+     * inventory Thing accompanies a spell. */
     input.associatedThing =
-        (associated_thing != THING_NONE && associated_thing != THING_ENDOFLIST)
-            ? (int)associated_thing
-            : (int)THING_NONE;
+        projectile_category == PROJECTILE_CATEGORY_MAGICAL
+            ? (int)(0xff00u | (unsigned int)projectile_subtype)
+            : ((associated_thing != THING_NONE &&
+                associated_thing != THING_ENDOFLIST)
+                   ? (int)associated_thing : (int)THING_NONE);
     input.firstMoveGraceFlag = 1;
 
     if (!F0810_PROJECTILE_Create_Compat(
@@ -20301,6 +20374,95 @@ int csb_v1_runtime_spawn_champion_projectile(
     csb_v1_runtime_schedule_projectile_move_event(profile, &first_move);
     champion->ActionIndex = (uint8_t)action_index;
     if (out_projectile_slot) *out_projectile_slot = slot;
+    return 1;
+}
+
+static int csb_v1_runtime_c11_champion_valid(
+    const CSB_V1_RuntimeProfile *profile, int champion_index)
+{
+    return profile && profile->party_state_valid && champion_index >= 0 &&
+        champion_index < profile->party_state.ChampionCount &&
+        champion_index < CSB_V1_MAX_CHAMPIONS &&
+        profile->party_state.Champions[champion_index].CurrentHealth > 0;
+}
+
+/* MENU.C F0391 adds G0495 before F0407. The source signed byte table
+ * matches Atari C560 G0495 at 0x98 and the compiled Amiga G0495. */
+int csb_v1_runtime_add_action_defense_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int action_index)
+{
+    CSB_V1_Champion *champion;
+    int defense;
+    if (!csb_v1_runtime_c11_champion_valid(profile, champion_index) ||
+        action_index < 0 || action_index >= 44) return 0;
+    defense = dm1_v1_graphic560_action_defense_get_pc34(action_index);
+    champion = &profile->party_state.Champions[champion_index];
+    champion->ActionDefense = (uint16_t)(champion->ActionDefense + defense);
+    champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_STATISTICS;
+    return 1;
+}
+
+/* CHAMPION.C F0330 replaces the existing C11 with a delayed event.
+ * Preserve its physical index and heap ownership until the replacement
+ * succeeds. B.SlotOrdinal starts at zero on every new event. */
+int csb_v1_runtime_schedule_enable_action_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int ticks)
+{
+    CSB_V1_Champion *champion;
+    struct DM1_EventQueue_V1 staged;
+    struct DM1_Event_V1 event;
+    uint32_t now, target;
+    int old_index, new_index;
+    if (!csb_v1_runtime_c11_champion_valid(profile, champion_index) ||
+        ticks <= 0 || ticks > 65535) return 0;
+    now = profile->game_time;
+    if (now > 0x00ffffffu || (uint32_t)ticks > 0x00ffffffu - now)
+        return 0;
+    champion = &profile->party_state.Champions[champion_index];
+    old_index = champion->EnableActionEventIndex;
+    target = now + (uint32_t)ticks;
+    staged = profile->timeline_queue;
+    if (old_index >= 0) {
+        uint32_t current;
+        if (old_index >= staged.maxEvents || old_index >= DM1_EVENT_MAX_COUNT ||
+            staged.events[old_index].type != DM1_EVENT_ENABLE_CHAMPION_ACTION ||
+            staged.events[old_index].priority != champion_index ||
+            (profile->csbwin_num_timer > 0 &&
+             profile->csbwin_timeline_event_queue_slot[old_index] !=
+                CSB_V1_CSBWIN_TIMER_QUEUE_NONE)) return 0;
+        current = DM1_MAP_TIME_TIME(staged.events[old_index].map_time);
+        if (current < now) return 0;
+        if (target >= current) target += (current - now) >> 1;
+        else target = current + ((uint32_t)ticks >> 1);
+        if (target > 0x00ffffffu ||
+            !dm1v1_event_delete(&staged, old_index)) return 0;
+    }
+    memset(&event, 0, sizeof(event));
+    event.map_time = DM1_MAP_TIME_MAKE(profile->current_level, target);
+    event.type = DM1_EVENT_ENABLE_CHAMPION_ACTION;
+    event.priority = (uint8_t)champion_index;
+    new_index = dm1v1_event_add(&staged, &event);
+    if (new_index < 0) return 0;
+    profile->timeline_queue = staged;
+    champion->EnableActionEventIndex = (int16_t)new_index;
+    if (old_index < 0) champion->Attributes |= 0x8008u;
+    return 1;
+}
+
+int csb_v1_runtime_mark_enable_action_slot_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int slot_ordinal)
+{
+    int index;
+    if (!csb_v1_runtime_c11_champion_valid(profile, champion_index) ||
+        slot_ordinal <= 0 || slot_ordinal > CSB_V1_SLOT_COUNT) return 0;
+    index = profile->party_state.Champions[champion_index].EnableActionEventIndex;
+    if (index < 0 || index >= profile->timeline_queue.maxEvents ||
+        index >= DM1_EVENT_MAX_COUNT ||
+        profile->timeline_queue.events[index].type != DM1_EVENT_ENABLE_CHAMPION_ACTION ||
+        profile->timeline_queue.events[index].priority != champion_index ||
+        dm1v1_event_get_timeline_index(&profile->timeline_queue, index) < 0)
+        return 0;
+    profile->timeline_queue.events[index].b_mapX = (uint8_t)slot_ordinal;
     return 1;
 }
 
@@ -22684,13 +22846,13 @@ int csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
     memset(out_receipt, 0, sizeof(*out_receipt));
     if (!projectile || !rng || source_event_index == 0xffffu ||
         (projectile->projectileCategory != PROJECTILE_CATEGORY_MAGICAL &&
-         !(projectile->ownerKind == PROJECTILE_OWNER_LAUNCHER &&
+         !((projectile->ownerKind == PROJECTILE_OWNER_LAUNCHER ||
+            projectile->ownerKind == PROJECTILE_OWNER_CHAMPION) &&
            projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC))) {
         return 0;
     }
-    /* F0212 stores the caller's exact Thing in C14.Slot. Natural C04 spells
-     * carry their C15 pseudo-Thing; launcher projectiles must prove the same
-     * association instead of borrowing the runtime subtype as authority. */
+    /* F0212 stores the caller's exact Thing in C14.Slot. F0326 can
+     * launch either a C15 spell or a real C05 weapon. */
     associated_thing = (unsigned short)projectile->reserved1;
     if (projectile->ownerKind == PROJECTILE_OWNER_CREATURE) {
         if (associated_thing != 0 && associated_thing != THING_NONE &&
@@ -22698,12 +22860,14 @@ int csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
             (unsigned short)(0xff00u | projectile->projectileSubtype)) {
             return 0;
         }
-    } else if (projectile->ownerKind == PROJECTILE_OWNER_LAUNCHER) {
+    } else if (projectile->ownerKind == PROJECTILE_OWNER_LAUNCHER ||
+               projectile->ownerKind == PROJECTILE_OWNER_CHAMPION) {
         if (projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
             projectile->projectileSubtype == PROJECTILE_SUBTYPE_KINETIC_ARROW &&
             THING_GET_TYPE(associated_thing) == THING_TYPE_WEAPON) {
             c05_weapon_source = 1;
-        } else if (associated_thing !=
+        } else if (projectile->projectileCategory != PROJECTILE_CATEGORY_MAGICAL ||
+                   associated_thing !=
                    (unsigned short)(0xff00u | projectile->projectileSubtype)) {
             return 0;
         }
@@ -22758,7 +22922,8 @@ int csb_v1_runtime_projectile_impact_f0216_for_source_in_dungeon(
     default:
         return 0;
     }
-    source_thing = projectile->ownerKind == PROJECTILE_OWNER_LAUNCHER
+    source_thing = projectile->ownerKind == PROJECTILE_OWNER_LAUNCHER ||
+                   projectile->ownerKind == PROJECTILE_OWNER_CHAMPION
         ? associated_thing
         : (unsigned short)(0xff00u |
                            (unsigned short)projectile->projectileSubtype);
@@ -22853,13 +23018,16 @@ static int csb_v1_runtime_projectile_has_f0216_source(
     }
     if (!projectile ||
         (projectile->ownerKind != PROJECTILE_OWNER_CREATURE &&
-         projectile->ownerKind != PROJECTILE_OWNER_LAUNCHER) ||
+         projectile->ownerKind != PROJECTILE_OWNER_LAUNCHER &&
+         projectile->ownerKind != PROJECTILE_OWNER_CHAMPION) ||
         (projectile->projectileCategory != PROJECTILE_CATEGORY_MAGICAL &&
-         !(projectile->ownerKind == PROJECTILE_OWNER_LAUNCHER &&
+         !((projectile->ownerKind == PROJECTILE_OWNER_LAUNCHER ||
+            projectile->ownerKind == PROJECTILE_OWNER_CHAMPION) &&
            projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC))) {
         return 0;
     }
-    if (projectile->ownerKind == PROJECTILE_OWNER_LAUNCHER &&
+    if ((projectile->ownerKind == PROJECTILE_OWNER_LAUNCHER ||
+         projectile->ownerKind == PROJECTILE_OWNER_CHAMPION) &&
         projectile->projectileCategory == PROJECTILE_CATEGORY_KINETIC &&
         projectile->projectileSubtype == PROJECTILE_SUBTYPE_KINETIC_ARROW &&
         THING_GET_TYPE((unsigned short)projectile->reserved1) ==
@@ -22948,6 +23116,65 @@ static void csb_v1_runtime_apply_projectile_move_timeline_record(
             digest.destPartyDirection = profile->party_dir & 3;
             digest.destHasCreatureGroup = 0;
             digest.destCreatureCellMask = 0;
+        }
+    }
+    if (uses_shared_rng && projectile->ownerKind == PROJECTILE_OWNER_CHAMPION &&
+        !projectile->firstMoveGraceFlag &&
+        !(profile->current_level == projectile->mapIndex &&
+          profile->party_x == projectile->mapX &&
+          profile->party_y == projectile->mapY &&
+          (csb_v1_runtime_party_champion_cell_mask(profile) &
+           (1 << projectile->cell)))) {
+        struct ExplosionInstance_Compat current_square;
+        struct CellContentDigest_Compat current_digest;
+        CSB_V1_F0175GroupThingReceiptPc34 group_receipt;
+        DM1_V1_GroupCellContextF0176Pc34 group_context;
+        DM1_V1_CreatureOrdinalResultF0176Pc34 creature_ordinal;
+        int group_cell_matches = 0;
+        memset(&current_square, 0, sizeof(current_square));
+        current_square.mapIndex = projectile->mapIndex;
+        current_square.mapX = projectile->mapX;
+        current_square.mapY = projectile->mapY;
+        /* F0219 checks F0175/F0217 in the C14's current square before
+         * moving. Use the same real Thing-chain lookup as C15 bursts.
+         * Non-material groups let ordinary projectiles continue. */
+        if (csb_v1_runtime_f0175_group_thing_receipt_pc34(
+                profile->dungeon_handle, projectile->mapIndex,
+                projectile->mapX, projectile->mapY, &group_receipt)) {
+            int type = -1, size = 0, i;
+            const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                profile->dungeon_handle, group_receipt.group_thing,
+                &type, NULL, &size);
+            if (record && type == 4 && size >= 16) {
+                const struct CreatureBehaviorProfile_Compat *creature =
+                    CREATURE_GetProfile_Compat(record[4]);
+                CSB_V1_RuntimeActiveGroupState *active =
+                    csb_v1_runtime_active_group_state_for_thing(
+                        profile, group_receipt.group_thing);
+                memset(&group_context, 0, sizeof(group_context));
+                group_context.creatureCountMinusOne =
+                    (csb_v1_runtime_read_u16(record + 14) >> 5) & 3;
+                group_context.packedCells = active ? active->cells : record[5];
+                group_context.groupDirection = active
+                    ? active->directions & 3
+                    : (csb_v1_runtime_read_u16(record + 14) >> 8) & 3;
+                group_context.creatureSize = creature ? creature->attributes & 3 : 0;
+                for (i = 0; i < 4; ++i)
+                    group_context.creatureHealth[i] =
+                        csb_v1_runtime_read_u16(record + 6 + i * 2);
+                group_cell_matches = F0176_GROUP_GetCreatureOrdinalInCell(
+                    &group_context, projectile->cell, &creature_ordinal);
+            }
+        }
+        if (group_cell_matches && csb_v1_runtime_build_explosion_digest(
+                profile, &current_square, &current_digest) &&
+            current_digest.destHasCreatureGroup &&
+            (!current_digest.destCreatureIsNonMaterial ||
+             projectile->projectileSubtype == PROJECTILE_SUBTYPE_HARM_NON_MATERIAL ||
+             (projectile->projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL &&
+              current_digest.destCreatureType == DM1_CREATURE_BLACK_FLAME))) {
+            current_digest.destCreatureCellMask = 1 << projectile->cell;
+            digest = current_digest;
         }
     }
     if (uses_shared_rng) {
@@ -24874,9 +25101,43 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                 profile, record, event_indices[i]);
             break;
         case DM1_EVENT_ENABLE_CHAMPION_ACTION:
-            if (record->cell >= 0 && record->cell < CSB_V1_MAX_CHAMPIONS &&
-                record->cell < profile->party_state.ChampionCount) {
-                profile->party_state.Champions[record->cell].EnableActionEventIndex = -1;
+            /* TIMELINE.C F0253 uses A.Priority, not C.Cell. Restore the
+             * source defense and action state before the optional F0259
+             * weapon move identified by B.SlotOrdinal. */
+            if (record->aux0 >= 0 && record->aux0 < CSB_V1_MAX_CHAMPIONS &&
+                record->aux0 < profile->party_state.ChampionCount) {
+                int index = record->aux0;
+                CSB_V1_Champion *champion = &profile->party_state.Champions[index];
+                int action = champion->ActionIndex;
+                int destination = record->mapX - 1;
+                static const int quiver[] = { 12, 7, 8, 9 };
+                champion->EnableActionEventIndex = -1;
+                champion->Attributes &= (uint16_t)~0x0008u;
+                if (action >= 0 && action < 44)
+                    champion->ActionDefense = (uint16_t)(
+                        champion->ActionDefense -
+                        dm1_v1_graphic560_action_defense_get_pc34(action));
+                if (champion->CurrentHealth > 0) {
+                    if (action == DM1_ACTION_SHOOT &&
+                        champion->Slots[CSB_V1_SLOT_READY_HAND] == THING_NONE)
+                        (void)csb_v1_runtime_refill_ready_hand_after_shoot(
+                            profile, index, NULL, NULL);
+                    champion->Attributes |= 0x8000u;
+                }
+                champion->ActionIndex = CSB_V1_ACTION_NONE;
+                if (destination >= 0 && destination < CSB_V1_SLOT_COUNT &&
+                    champion->Slots[destination] == THING_NONE) {
+                    size_t q;
+                    for (q = 0; q < sizeof(quiver) / sizeof(quiver[0]); ++q) {
+                        uint16_t thing = champion->Slots[quiver[q]];
+                        if (thing != THING_NONE && thing != THING_ENDOFLIST &&
+                            ((thing >> 10) & 0x0fu) == THING_TYPE_WEAPON) {
+                            champion->Slots[destination] = thing;
+                            champion->Slots[quiver[q]] = THING_NONE;
+                            break;
+                        }
+                    }
+                }
             }
             break;
         case DM1_EVENT_HIDE_DAMAGE_RECEIVED:
@@ -24926,7 +25187,7 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
             }
             break;
         case DM1_EVENT_LIGHT:
-            profile->csbwin_character_tail_brightness = 0;
+            csb_v1_runtime_apply_light_event(profile, record);
             break;
         case DM1_EVENT_INVISIBILITY:
             profile->csbwin_character_tail_invisible = 0;

@@ -1602,6 +1602,82 @@ done:
     return ok;
 }
 
+static int verify_authentic_closed_door_cooldown(CSB_V1_BootProfile *boot)
+{
+    CSB_V1_RuntimeProfile *runtime = &boot->runtime;
+    CSB_V1_DungeonData *dungeon = runtime->dungeon_handle;
+    CSB_V1_RuntimeM11MirrorReceipt_PC34 mirror;
+    M11_GameViewState view;
+    static const int dx[] = {0, 1, 0, -1}, dy[] = {-1, 0, 1, 0};
+    int level = runtime->current_level, x, y, direction, row = -1;
+    unsigned char actions[3];
+
+    /* A controlled pose on the authentic map isolates F0407's closed-door
+     * cooldown from movement and random combat outcomes. */
+    for (level = 0; level < dungeon->level_count; ++level)
+    for (x = 0; x < dungeon->level_widths[level]; ++x) {
+        for (y = 0; y < dungeon->level_heights[level]; ++y) {
+            int square = csb_v1_dungeon_get_raw_square(dungeon, level, x, y);
+            int thing_type = -1;
+            int thing;
+            if (square < 0 || (square >> 5) != 4 || (square & 7) != 4) continue;
+            thing = csb_v1_dungeon_get_first_thing(dungeon, level, x, y);
+            if (thing < 0 || !csb_v1_dungeon_get_thing_record(
+                    dungeon, (uint16_t)thing, &thing_type, NULL, NULL) ||
+                thing_type != CSB_THING_TYPE_DOOR) continue;
+            for (direction = 0; direction < 4; ++direction) {
+                int px = x - dx[direction], py = y - dy[direction];
+                if (csb_v1_dungeon_get_square_type(dungeon, level, px, py) != 1)
+                    continue;
+                runtime->current_level = level;
+                runtime->party_x = px;
+                runtime->party_y = py;
+                runtime->party_dir = direction;
+                runtime->party_state.PartyDirection = (uint8_t)direction;
+                runtime->party_state.Champions[0].Direction = (uint8_t)direction;
+                goto found_door;
+            }
+        }
+    }
+    fputs("FAIL: no authentic closed door with adjacent corridor\n", stderr);
+    return 0;
+
+found_door:
+    memset(&mirror, 0, sizeof(mirror));
+    if (!csb_v1_boot_runtime_m11_mirror_receipt_pc34(boot, &mirror) ||
+        !mirror.valid || !mirror.party.valid) return 0;
+    M11_GameView_Init(&view);
+    view.active = 1;
+    view.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+    view.csbBootProfile = boot;
+    view.csbState.level_loaded = mirror.view.level_loaded;
+    view.csbState.current_level = mirror.view.current_level;
+    view.csbState.party_x = mirror.view.party_x;
+    view.csbState.party_y = mirror.view.party_y;
+    view.csbState.party_dir = mirror.view.party_dir;
+    view.world.party = mirror.party.party;
+    view.world.gameTick = (uint32_t)runtime->game_time;
+    if (M11_GameView_SetActingChampion(&view, 0) &&
+        M11_GameView_GetActingActionIndices(&view, actions)) {
+        for (int i = 0; i < 3; ++i)
+            if (actions[i] == DM1_ACTION_KICK) row = i;
+    }
+    if (row < 0 || !M11_GameView_TriggerActionRow(&view, row) ||
+        view.actionDisabledTicks[0] != 6) {
+        fprintf(stderr, "FAIL: authentic closed-door KICK cooldown row=%d ticks=%u\n",
+                row, (unsigned)view.actionDisabledTicks[0]);
+        view.csbBootProfile = NULL;
+        view.active = 0;
+        M11_GameView_Shutdown(&view);
+        return 0;
+    }
+    view.csbBootProfile = NULL;
+    view.active = 0;
+    M11_GameView_Shutdown(&view);
+    puts("PASS: authentic closed-door KICK uses the six-tick F0407 cooldown");
+    return 1;
+}
+
 static int verify_authentic_player_melee_damage(
     CSB_V1_BootProfile *boot)
 {
@@ -2076,6 +2152,10 @@ int main(int argc, char **argv)
      * player-to-monster direction missing from the campaign attack check. */
     if (!verify_authentic_player_melee_damage(
             &boot)) {
+        csb_v1_boot_cleanup(&boot);
+        return 1;
+    }
+    if (!verify_authentic_closed_door_cooldown(&boot)) {
         csb_v1_boot_cleanup(&boot);
         return 1;
     }
