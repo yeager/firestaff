@@ -922,3 +922,74 @@ int csb_v1_csbwin_viewport_build_door_frame_plan(
     out_plan->valid = 1;
     return 1;
 }
+
+/* ReDMCSB DUNVIEW.C F0096 / DEFS.H MEDIA020 place the original Atari
+ * ST stair family at 90..107, before door sets at 108. Codea59a.cpp
+ * classifies stair orientation by the party axis. */
+int csb_v1_csbwin_atari_stair_material(
+    CSB_V1_CSBWinViewportWall wall, uint8_t raw_square, int party_direction,
+    uint16_t wall_set, uint16_t *out_graphic, int *out_mirrored,
+    const CSB_V1_CSBWinViewportLayout022e *layout,
+    const CSB_V1_CSBWinViewportProjectionRectangle **out_projection)
+{
+    static const struct {
+        int8_t facing_rect;
+        int8_t facing_slot;
+        int8_t edge_rect;
+        int8_t edge_slot;
+        uint8_t mirrored;
+    } source[CSB_V1_CSBWIN_VIEWPORT_WALL_COUNT] = {
+        { -1, -1, -1, -1, 0 }, { 10, 6, -1, -1, 0 },
+        {  9, 5, -1, -1, 0 }, {  8, 6, -1, -1, 1 },
+        { -1, -1, -1, -1, 0 }, {  7, 4, 7, 3, 0 },
+        {  6, 3, -1, -1, 0 }, {  5, 4, 6, 3, 1 },
+        {  4, 2, 5, 2, 0 }, {  3, 1, -1, -1, 0 },
+        {  2, 2, 4, 2, 1 }, { -1, -1, 1, 0, 0 },
+        { -1, -1, -1, -1, 0 }, { -1, -1, 0, 0, 1 }
+    };
+    const unsigned int index = (unsigned int)wall;
+    int stair_facing;
+    int stair_up;
+    int slot;
+    int rect;
+
+    if (out_graphic) *out_graphic = 0u;
+    if (out_mirrored) *out_mirrored = 0;
+    if (out_projection) *out_projection = NULL;
+    if (!layout || !out_graphic || !out_mirrored || !out_projection ||
+        index >= CSB_V1_CSBWIN_VIEWPORT_WALL_COUNT || wall_set > 15u ||
+        party_direction < 0 || party_direction > 3) {
+        return 0;
+    }
+    stair_facing = ((raw_square >> 3) & 1u) !=
+        (unsigned int)(party_direction & 1);
+    stair_up = (raw_square & 0x04u) != 0u;
+    slot = stair_facing ? source[index].facing_slot : source[index].edge_slot;
+    rect = stair_facing ? source[index].facing_rect : source[index].edge_rect;
+    /* Viewport.cpp DrawCellF1L1/F1R1 selects both the edge graphic and
+     * its rectangle by the stair direction, unlike the F2/F0 edges. */
+    if (!stair_facing && !stair_up) {
+        if (wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1) {
+            slot = 1;
+            rect = 3;
+        } else if (wall == CSB_V1_CSBWIN_VIEWPORT_WALL_F1R1) {
+            slot = 1;
+            rect = 2;
+        }
+    }
+    if (slot < 0 || rect < 0) return 0;
+    if (stair_facing) {
+        /* Original Atari ST MEDIA020 has one global stair family,
+         * M645=90 through M633=108. WallSet selects wall graphics only. */
+        *out_graphic = (uint16_t)(
+            stair_up ? 96u - (unsigned int)slot :
+                       103u - (unsigned int)slot);
+        *out_projection = stair_up ? &layout->stair_facing_up_rectangles[rect]
+            : &layout->stair_facing_down_rectangles[rect];
+    } else {
+        *out_graphic = (uint16_t)(107u - (unsigned int)slot);
+        *out_projection = &layout->stair_edge_rectangles[rect];
+    }
+    *out_mirrored = source[index].mirrored != 0u;
+    return 1;
+}

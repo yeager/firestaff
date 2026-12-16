@@ -433,4 +433,11 @@ int csb_v1_csbwin_viewport_build_door_frame_plan(
 int csb_v1_csbwin_viewport_projection_rectangle_is_valid(
     const CSB_V1_CSBWinViewportProjectionRectangle *rectangle);
 
+/* CSBWin Viewport.cpp stair bitmap and rectangle selection. */
+int csb_v1_csbwin_atari_stair_material(
+    CSB_V1_CSBWinViewportWall wall, uint8_t raw_square, int party_direction,
+    uint16_t wall_set, uint16_t *out_graphic, int *out_mirrored,
+    const CSB_V1_CSBWinViewportLayout022e *layout,
+    const CSB_V1_CSBWinViewportProjectionRectangle **out_projection);
+
 #endif

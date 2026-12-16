@@ -323,6 +323,46 @@ static void check_f31_inventory_slots(M11_GameViewState *view)
                   "F31 inventory bottom-right matches the displayed slot");
         }
     }
+    /* F31 G0449/C696 owns both halves of a drag. In F31J the native
+     * backpack slot 22 overlaps PC3.4's unrelated slot 14 at (83,64).
+     * A release there must exchange with 22 even when the press came from 14.
+     * F0302 commits each click independently against the leader hand. */
+    {
+        const int from = 14, to = 22;
+        const CSB_V1_Champion saved_champ = *champ;
+        const uint16_t saved_hand = runtime->party_state.LeaderHandThing;
+        const int saved_drag = view->v1InventoryDragActive;
+        const int saved_drag_slot = view->v1InventoryDragSourceSlotBox;
+        int sx, sy, tx, ty;
+        csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+        sx = vx + profile->fmtowns_inventory_rectangle_x[from] + 8;
+        sy = vy + profile->fmtowns_inventory_rectangle_y[from] + 8;
+        tx = vx + profile->fmtowns_inventory_rectangle_x[to] + 8;
+        ty = vy + profile->fmtowns_inventory_rectangle_y[to] + 8;
+        if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+            tx = 83;
+            ty = 64;
+        }
+        champ->Slots[from] = thing;
+        champ->Slots[to] = THING_NONE;
+        runtime->party_state.LeaderHandThing = THING_NONE;
+        CHECK(M11_GameView_HandlePointerButton(view, sx, sy,
+                  DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+                  champ->Slots[from] == THING_NONE &&
+                  runtime->party_state.LeaderHandThing == thing &&
+                  view->v1InventoryDragActive,
+              "F31 C696 native backpack press picks up the original object");
+        CHECK(M11_GameView_HandlePointerButtonRelease(view, tx, ty,
+                  DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_REDRAW &&
+                  champ->Slots[to] == thing &&
+                  runtime->party_state.LeaderHandThing == THING_NONE &&
+                  !view->v1InventoryDragActive,
+              "F31 C696 native backpack release places the object in the displayed destination");
+        *champ = saved_champ;
+        runtime->party_state.LeaderHandThing = saved_hand;
+        view->v1InventoryDragActive = saved_drag;
+        view->v1InventoryDragSourceSlotBox = saved_drag_slot;
+    }
     for (int i = 0; i < 3; ++i) saved_slots[i] = champ->Slots[i];
     saved_wounds = champ->Wounds;
     saved_acting = runtime->acting_champion_ordinal;
@@ -4283,6 +4323,10 @@ int main(void)
                 view.csbFmtownsCddaPlaying = 1;
                 view.csbFmtownsCddaPaused = 0;
                 (void)M11_GameView_SetMusicEnabled(&view, 1);
+                (void)M11_GameView_SetMusicEnabled(&view, 0);
+                (void)M11_GameView_SetMusicEnabled(&view, 1);
+                CHECK(view.csbFmtownsCddaPaused && view.audioState.cddaPaused,
+                      "F31 C141 enable does not invoke F0738 CD resume");
                 (void)M11_GameView_HandleInput(&view, M12_MENU_INPUT_FREEZE_TOGGLE);
                 CHECK(view.csbGameFrozen && view.csbFmtownsCddaPaused &&
                           view.audioState.cddaPaused,
@@ -4447,6 +4491,59 @@ int main(void)
                     (void)M11_GameView_HandlePointerButton(&view, 50, 5,
                         DM1_V1_MOUSE_MASK_RIGHT_PC34);
                 }
+                memcpy(&profile->runtime, saved_runtime, sizeof(*saved_runtime));
+                memcpy(&view, saved_view, sizeof(view));
+            }
+            free(saved_runtime);
+            free(saved_view);
+        }
+        /* PANEL.C F0355:2267-2272 rejects a dead champion before
+         * changing G0423, including a right-click on the status box. */
+        {
+            CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+            M11_GameViewState *saved_view = malloc(sizeof(*saved_view));
+            CSB_V1_RuntimeProfile *saved_runtime = malloc(sizeof(*saved_runtime));
+            CHECK(saved_view && saved_runtime, "F31 dead inventory snapshot");
+            if (saved_view && saved_runtime) {
+                memcpy(saved_view, &view, sizeof(view));
+                memcpy(saved_runtime, &profile->runtime, sizeof(*saved_runtime));
+                if (view.inventoryPanelActive) M11_GameView_ToggleInventoryPanel(&view);
+                profile->runtime.party_state.Champions[0].CurrentHealth = 0;
+                view.world.party.champions[0].hp.current = 0;
+                (void)M11_GameView_HandlePointerButton(&view, 50, 5,
+                    DM1_V1_MOUSE_MASK_RIGHT_PC34);
+                CHECK(!view.inventoryPanelActive && view.dm1InventoryChampionOrdinal == 0,
+                      "F31 dead champion cannot open inventory through C007");
+                memcpy(&profile->runtime, saved_runtime, sizeof(*saved_runtime));
+                memcpy(&view, saved_view, sizeof(view));
+            }
+            free(saved_runtime);
+            free(saved_view);
+        }
+        /* PANEL.C F0355 and COMMAND.C F0380 reject inventory changes
+         * while G0331/G0333 or G2152 owns a held control. */
+        {
+            CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+            M11_GameViewState *saved_view = malloc(sizeof(*saved_view));
+            CSB_V1_RuntimeProfile *saved_runtime = malloc(sizeof(*saved_runtime));
+            CHECK(saved_view && saved_runtime, "F31 held-control snapshot");
+            if (saved_view && saved_runtime) {
+                memcpy(saved_view, &view, sizeof(view));
+                memcpy(saved_runtime, &profile->runtime, sizeof(*saved_runtime));
+                if (view.inventoryPanelActive) M11_GameView_ToggleInventoryPanel(&view);
+                for (int held = 0; held < 3; ++held) {
+                    const int ordinal = view.dm1InventoryChampionOrdinal;
+                    view.v1EyePressActive = held == 0;
+                    view.dm1PressingMouth = held == 1;
+                    view.dm1PressingClosedWall = held == 2;
+                    (void)M11_GameView_HandlePointerButton(&view, 50, 5,
+                        DM1_V1_MOUSE_MASK_RIGHT_PC34);
+                    CHECK(!view.inventoryPanelActive &&
+                              view.dm1InventoryChampionOrdinal == ordinal,
+                          "F31 C007 cannot change inventory while a control is held");
+                }
+            }
+            if (saved_view && saved_runtime) {
                 memcpy(&profile->runtime, saved_runtime, sizeof(*saved_runtime));
                 memcpy(&view, saved_view, sizeof(view));
             }
@@ -5439,6 +5536,31 @@ int main(void)
                          !view.csbFmtownsGameMusicPending;
     if (!user_save_path || !user_save_path[0]) CHECK(game_music_started,
           "F31 live map music waits 100 F0743 updates then selects its retail CUE track");
+
+    /* F0743 checks F2257 before consuming the countdown or requesting a
+     * replacement track. A pending selection must wait for the physical CD
+     * to finish, even after its source countdown has expired. */
+    if (!user_save_path || !user_save_path[0]) {
+        const uint8_t previous_track = expected_game_music_track == 2u ? 3u : 2u;
+        view.csbFmtownsGameMusicSelectedTrack = expected_game_music_track;
+        view.csbFmtownsGameMusicPlayingTrack = previous_track;
+        view.csbFmtownsGameMusicPending = 1;
+        view.csbFmtownsGameMusicCountdown = 0;
+        view.csbFmtownsCddaPlaying = 1;
+        view.csbFmtownsCddaPaused = 0;
+        view.csbFmtownsCddaSourceTicksRemaining = 2u;
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(view.csbFmtownsGameMusicPending &&
+                  view.csbFmtownsGameMusicCountdown == 0 &&
+                  view.csbFmtownsGameMusicPlayingTrack == previous_track &&
+                  view.csbFmtownsCddaSourceTicksRemaining == 1u,
+              "F31 F0743 waits for F2257 without consuming its countdown");
+        (void)M11_GameView_AdvanceIdleTick(&view);
+        CHECK(!view.csbFmtownsGameMusicPending &&
+                  view.csbFmtownsGameMusicPlayingTrack ==
+                      expected_game_music_track,
+              "F31 F0743 requests the selected track after CD completion");
+    }
 
     /* C145/C146 must reach the native G0300 owner across idle ticks. */
     if (!user_save_path || !user_save_path[0]) {

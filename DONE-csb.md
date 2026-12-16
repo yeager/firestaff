@@ -2014,3 +2014,15 @@ regression covers saving a real campaign.
 
 The FM Towns CLI screenshot tests scope their capture directory to each
 process. Later launches cannot recreate the directory after test cleanup.
+
+## CSB native stairs, inventory and music (2026-12-16)
+
+F31 stair fronts use the active wall set and C696 positions for D1, D2
+and D3, with mirrored right-side graphics. Inventory respects dead and
+held-control restrictions and native slot ownership on release. Torch light
+is recalculated from the source hand slots. F0743 waits for CD playback to
+finish, and F0738 resumes on unfreeze. Amiga entrance sound uses the
+authenticated graphics cache.
+
+Atari ST stairs use the native 18-image family and direction-specific edge
+images. Original-media tests exercise the selected bitmap and its placement.

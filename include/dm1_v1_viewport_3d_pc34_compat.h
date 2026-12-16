@@ -1091,6 +1091,9 @@ typedef struct {
     /* CSB MEDIA720 F0129 uses 6.6 half-step source sampling. */
     bool wall_ornament_redmcsb_sampling;
 
+    /* MEDIA720 F0096 wall-set base for native stair graphics, or zero. */
+    int media720_stairs_base;
+
     /* Last D3L2/D3R2 source-ordered F0115/door/field runtime decision.
      * Metadata only: this does not claim original pixel parity or install
      * synthetic replacement art. */

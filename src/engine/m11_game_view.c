@@ -6632,69 +6632,6 @@ static int m11_csb_atari_st_pit_material(
         wall, pit_invisible, out_graphic, out_mirrored, out_rect);
 }
 
-/* CSBWin Codea59a.cpp:356-370 classifies a raw roomSTAIRS cell from its
- * N/S bit and the party axis.  Code390e.cpp:117-139 then initializes the
- * eighteen native stair graphics for the active WallSet: up[6..0] =
- * 90..96, down[6..0] = 97..103 and edge[3..0] = 104..107, offset by
- * WallSet * 18.  Keep both facts together so the ST path never borrows the
- * PC34 staircase family.  F0's two-centre-cell composition stays with its
- * separate source owner; this helper covers the material-plan lanes only. */
-static int m11_csb_atari_st_stair_material(
-    CSB_V1_CSBWinViewportWall wall, uint8_t raw_square, int party_direction,
-    uint16_t wall_set, uint16_t *out_graphic, int *out_mirrored,
-    const CSB_V1_CSBWinViewportLayout022e *layout,
-    const CSB_V1_CSBWinViewportProjectionRectangle **out_projection)
-{
-    static const struct {
-        int8_t facing_rect;
-        int8_t facing_slot;
-        int8_t edge_rect;
-        int8_t edge_slot;
-        uint8_t mirrored;
-    } source[CSB_V1_CSBWIN_VIEWPORT_WALL_COUNT] = {
-        { -1, -1, -1, -1, 0 }, { 10, 6, -1, -1, 0 },
-        {  9, 5, -1, -1, 0 }, {  8, 6, -1, -1, 1 },
-        { -1, -1, -1, -1, 0 }, {  7, 4, 7, 3, 0 },
-        {  6, 3, -1, -1, 0 }, {  5, 4, 6, 3, 1 },
-        {  4, 2, 5, 2, 0 }, {  3, 1, -1, -1, 0 },
-        {  2, 2, 4, 2, 1 }, { -1, -1, 1, 0, 0 },
-        { -1, -1, -1, -1, 0 }, { -1, -1, 0, 0, 1 }
-    };
-    const unsigned int index = (unsigned int)wall;
-    int stair_facing;
-    int stair_up;
-    int slot;
-    int rect;
-
-    if (out_graphic) *out_graphic = 0u;
-    if (out_mirrored) *out_mirrored = 0;
-    if (out_projection) *out_projection = NULL;
-    if (!layout || !out_graphic || !out_mirrored || !out_projection ||
-        index >= CSB_V1_CSBWIN_VIEWPORT_WALL_COUNT || wall_set > 15u ||
-        party_direction < 0 || party_direction > 3) {
-        return 0;
-    }
-    stair_facing = ((raw_square >> 3) & 1u) !=
-        (unsigned int)(party_direction & 1);
-    stair_up = (raw_square & 0x04u) != 0u;
-    slot = stair_facing ? source[index].facing_slot : source[index].edge_slot;
-    rect = stair_facing ? source[index].facing_rect : source[index].edge_rect;
-    if (slot < 0 || rect < 0) return 0;
-    if (stair_facing) {
-        *out_graphic = (uint16_t)(wall_set * 18u +
-            (stair_up ? 96u - (unsigned int)slot :
-                        103u - (unsigned int)slot));
-        *out_projection = stair_up ? &layout->stair_facing_up_rectangles[rect]
-            : &layout->stair_facing_down_rectangles[rect];
-    } else {
-        *out_graphic = (uint16_t)(wall_set * 18u +
-            107u - (unsigned int)slot);
-        *out_projection = &layout->stair_edge_rectangles[rect];
-    }
-    *out_mirrored = source[index].mirrored != 0u;
-    return 1;
-}
-
 /* CSBWin CSBCode.cpp::CheckCeilingPit (TAG004f04) first performs the
  * source MAP.C F0154 level-minus-one coordinate conversion.  An open pit
  * there is then drawn through one of the nine Data.h CeilingPit records
@@ -9001,7 +8938,7 @@ static int m11_csb_present_atari_st_runtime_viewport(
             int mirrored;
             const CSB_V1_CSBWinViewportProjectionRectangle *projection;
 
-            if (m11_csb_atari_st_stair_material(
+            if (csb_v1_csbwin_atari_stair_material(
                     draw->wall, (uint8_t)raw_square,
                     profile->runtime.party_dir, (uint16_t)wall_set, &graphic,
                     &mirrored, &layout, &projection) &&
@@ -11363,6 +11300,37 @@ static int m11_csb_fmtowns_floor_pit_geometry(
         !m11_csb_is_fmtowns_profile(profile) ||
         !profile->fmtowns_layout696_bytes || !profile->fmtowns_layout696_size)
         return 0;
+    if ((zone_index >= 805 && zone_index <= 810) ||
+        (zone_index >= 818 && zone_index <= 823)) {
+        static const int offsets[6] = { 2, 3, 2, 4, 5, 4 };
+        const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
+        int level = profile->runtime.current_level;
+        int down = zone_index >= 818;
+        int lane = zone_index - (down ? 818 : 805);
+        int wall_set;
+        if (!dungeon || level < 0 || level >= dungeon->level_count) return 0;
+        wall_set = dungeon->map_wall_set[level];
+        if (wall_set < 0 || wall_set >= 4 ||
+            graphic_index != 108 + wall_set * 40 + (down ? 7 : 0) +
+                offsets[lane]) return 0;
+        return csb_v1_media720_f0635_stairs_front_d12_origin(
+            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+            0, zone_index, bitmap_width, bitmap_height, out_x, out_y);
+    }
+    if (zone_index == 800 || zone_index == 801 ||
+        zone_index == 813 || zone_index == 814) {
+        const CSB_V1_DungeonData *dungeon = profile->runtime.dungeon_handle;
+        int level = profile->runtime.current_level;
+        int wall_set, expected;
+        if (!dungeon || level < 0 || level >= dungeon->level_count) return 0;
+        wall_set = dungeon->map_wall_set[level];
+        if (wall_set < 0 || wall_set >= 4) return 0;
+        expected = 108 + wall_set * 40 + (zone_index < 813 ? 0 : 7);
+        if (graphic_index != expected) return 0;
+        return csb_v1_media720_f0635_stairs_front_d3_origin(
+            profile->fmtowns_layout696_bytes, profile->fmtowns_layout696_size,
+            0, zone_index, bitmap_width, bitmap_height, out_x, out_y);
+    }
     /* F0104/F0635 use the same boot-owned C696 as F0108. Avoid copying
      * the complete graphics data record for every visible pit each frame. */
     return csb_v1_fmtowns_media720_floorpit_layout_origin(
@@ -16136,7 +16104,7 @@ static void m11_csb_update_fmtowns_game_music(M11_GameViewState *state)
         state->csbFmtownsGameMusicCountdown = 100;
     }
     if (state->csbFmtownsGameMusicPending &&
-        selected_track != 0u &&
+        !(state->csbFmtownsCddaPlaying && !state->csbFmtownsCddaPaused) &&
         selected_track != state->csbFmtownsGameMusicPlayingTrack &&
         state->csbFmtownsGameMusicCountdown-- <= 0) {
         state->csbFmtownsGameMusicPending = 0;
@@ -21108,9 +21076,8 @@ static void m11_csb_emit_amiga_entrance_sound(M11_GameViewState* state,
         return;
     }
     memset(&payload, 0, sizeof(payload));
-    if (csb_v1_audio_runtime_load_amiga_sound_payload(profile->graphics_path,
-                                                       (int16_t)sound_index,
-                                                       &payload)) {
+    if (m11_csb_load_amiga_sound_payload(profile, (int16_t)sound_index,
+                                         &payload)) {
         (void)M11_Audio_PlayCsbAmigaRuntimePcmAtPaulaVolume(
             &state->audioState, payload.bytes, (int)payload.byteCount,
             (int)payload.spec.period,
@@ -39938,16 +39905,12 @@ int M11_GameView_SetMusicEnabled(M11_GameViewState* state, int enabled) {
     csb_profile = (const CSB_V1_BootProfile *)state->csbBootProfile;
     if (m11_csb_is_fmtowns_profile(csb_profile) &&
         state->csbFmtownsCddaPlaying) {
-        /* ReDMCSB MUSIC.C F0740/F0738, MEDIA670_F31E_F31J: the original
-         * pauses the physical CD stream when music is turned off and calls
-         * cdr_continue on the same stream when it is re-enabled. */
-        if (!enabled) {
-            if (M11_Audio_PauseCdda(&state->audioState))
-                state->csbFmtownsCddaPaused = 1;
-        } else if (!state->csbGameFrozen && state->csbFmtownsCddaPaused &&
-                   M11_Audio_ResumeCdda(&state->audioState)) {
-            state->csbFmtownsCddaPaused = 0;
-        }
+        /* COMMAND.C C141 changes only the pending music setting. F0740
+         * pauses the CD when that setting turns off. F0738 resumes it on
+         * C148 unfreeze, not on C141 enable. A later F0719 can also start
+         * a new source track. */
+        if (!enabled && M11_Audio_PauseCdda(&state->audioState))
+            state->csbFmtownsCddaPaused = 1;
     } else if (!enabled) {
         m11_dm1_stop_fmtowns_cdda(state);
     }
@@ -49121,6 +49084,28 @@ static M11_GameInputResult m11_handle_pointer_release_unchecked(
     state->v1InventoryDragSourceSlotBox = 0;
     if (!state->inventoryPanelActive || state->showDebugHUD) {
         return M11_GAME_INPUT_IGNORED;
+    }
+    {
+        const CSB_V1_BootProfile *profile =
+            state->sourceKind == M11_GAME_SOURCE_CSB_BOOT
+                ? (const CSB_V1_BootProfile *)state->csbBootProfile : NULL;
+        int nativeSlot = -1, vx, vy;
+        /* F31 C017/C696 replaces the PC3.4 inventory surface. Resolve
+         * mouse-up through the same source rectangles as mouse-down before
+         * the unrelated PC3.4 status/slot tables can consume this point.
+         * F0302 already committed the press, so never exchange it twice. */
+        if (m11_csb_is_fmtowns_profile(profile)) {
+            if (m11_csb_fmtowns_inventory_source_slot_at_point(
+                    state, x, y, &nativeSlot)) {
+                if (nativeSlot + 8 == sourceSlotBox)
+                    return M11_GAME_INPUT_REDRAW;
+                return m11_process_v1_inventory_slot_box_click(state, nativeSlot + 8)
+                    ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
+            }
+            csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+            if (m11_point_in_rect(x, y, vx, vy, 224, 136))
+                return M11_GAME_INPUT_IGNORED;
+        }
     }
     {
         int nativeSlot = -1;
@@ -84116,6 +84101,24 @@ static M11_GameInputResult m11_toggle_champion_inventory(M11_GameViewState* stat
         m11_set_status(state, NULL, NULL);
         return M11_GAME_INPUT_REDRAW;
     }
+
+    /* PANEL.C F0355:2267-2272 rejects a dead champion before
+     * comparing G0423 or changing the inventory owner. F31 uses the
+     * source-refreshed party above, including for C007..C010 clicks. */
+    if (m11_source_is_csb(state) && m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile) &&
+        state->world.party.champions[championIndex].hp.current == 0)
+        return M11_GAME_INPUT_IGNORED;
+
+    /* PANEL.C F0355 rejects G2152's held closed fake wall and
+     * G0331/G0333's held eye/mouth. COMMAND.C F0380 also blocks
+     * ordinary commands during eye/mouth holds. This is a champion
+     * inventory toggle, never the special-inventory refresh. */
+    if (m11_source_is_csb(state) && m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile) &&
+        (state->v1EyePressActive || state->dm1PressingMouth ||
+         state->dm1PressingClosedWall))
+        return M11_GAME_INPUT_IGNORED;
 
     sameOpen = state->inventoryPanelActive &&
                m11_inventory_champion_index(state) == championIndex;

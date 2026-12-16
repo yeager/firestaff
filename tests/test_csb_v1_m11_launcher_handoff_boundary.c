@@ -1844,9 +1844,30 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
                     M11_GAME_INPUT_REDRAW &&
                     !view->csbState.startup_entrance_credits_active,
                 "Amiga C005 consumes dismissal before Prison input");
-    expect_true(M11_GameView_HandlePointerButton(
-                    view, 250, 50, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
-                    M11_GAME_INPUT_REDRAW &&
+    /* The admitted archive owns GRAPHICS.DAT in memory. An entrance
+     * click must use those same bytes even if its backing path is no
+     * longer available. Restore the path before any later operation. */
+    {
+        CSB_V1_BootProfile *mutable_profile =
+            (CSB_V1_BootProfile *)view->csbBootProfile;
+        char graphics_path[sizeof(mutable_profile->graphics_path)];
+        int input_result;
+        if (mutable_profile && mutable_profile->media_graphics_bytes &&
+            mutable_profile->media_graphics_size) {
+            memcpy(graphics_path, mutable_profile->graphics_path,
+                   sizeof(graphics_path));
+            snprintf(mutable_profile->graphics_path,
+                     sizeof(mutable_profile->graphics_path),
+                     "/nonexistent/csb-test/GRAPHICS.DAT");
+        } else {
+            graphics_path[0] = '\0';
+        }
+        input_result = M11_GameView_HandlePointerButton(
+                    view, 250, 50, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (graphics_path[0])
+            memcpy(mutable_profile->graphics_path, graphics_path,
+                   sizeof(graphics_path));
+        expect_true(input_result == M11_GAME_INPUT_REDRAW &&
                     view->csbState.startup_entrance_opening_active &&
                     view->csbState.startup_entrance_opening_step == 1 &&
                     view->audioState.csbAmigaRuntimeSoundAccepted &&
@@ -1855,6 +1876,7 @@ static void expect_amiga_prison_entrance_handoff(M11_GameViewState *view,
                     view->audioState.csbAmigaRuntimeSoundHash != 0u &&
                     view->audioState.csbAmigaRuntimeSoundSourceVolume == 64,
                 "Amiga C407 Enter starts F0441 and its authenticated F0709 C01 cue");
+    }
     if (c002 && c003 && c004) {
         int changed = 0;
         const int gap_left = (int)c002->width - 4;

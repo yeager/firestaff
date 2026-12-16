@@ -585,6 +585,77 @@ static void check_real_viewport_wall_catalog(const char *path)
     }
 }
 
+static void check_real_atari_stair_edges(const char *path)
+{
+    CSB_V1_CSBWinViewportLayout022e layout;
+    M11_AssetLoader loader;
+    if (!path || !path[0]) return;
+    memset(&layout, 0, sizeof(layout));
+    CHECK(csb_v1_csbwin_viewport_layout_022e_read_graphics_dat(path, &layout));
+    CHECK(M11_AssetLoader_InitCsbAtariStFromFile(&loader, path));
+    if (!layout.valid || !loader.initialized) {
+        if (loader.initialized) M11_AssetLoader_Shutdown(&loader);
+        return;
+    }
+    for (unsigned set = 0; set < 4; ++set) {
+        for (int right = 0; right < 2; ++right) {
+            for (int up = 0; up < 2; ++up) {
+                uint16_t graphic = 0;
+                int mirrored = -1;
+                const CSB_V1_CSBWinViewportProjectionRectangle *projection = NULL;
+                const int rect = right ? (up ? 4 : 2) : (up ? 5 : 3);
+                const uint16_t expected = (uint16_t)(up ? 105u : 106u);
+                const CSB_V1_CSBWinViewportWall wall = right
+                    ? CSB_V1_CSBWIN_VIEWPORT_WALL_F1R1
+                    : CSB_V1_CSBWIN_VIEWPORT_WALL_F1L1;
+                CHECK(csb_v1_csbwin_atari_stair_material(
+                    wall, (uint8_t)(0x60u | (up ? 4u : 0u)), 0,
+                    (uint16_t)set, &graphic, &mirrored, &layout, &projection));
+                CHECK(graphic == expected && mirrored == right &&
+                      projection == &layout.stair_edge_rectangles[rect]);
+                const M11_AssetSlot *asset = M11_AssetLoader_Load(&loader, graphic);
+                CHECK(asset && asset->loaded && asset->pixels && projection &&
+                      asset->width >= 2u * projection->source_stride &&
+                      asset->height >= projection->source_height);
+                if (asset && asset->loaded && asset->pixels && projection &&
+                    asset->width >= 2u * projection->source_stride &&
+                    asset->height >= projection->source_height) {
+                    uint8_t *packed = NULL;
+                    size_t packed_size = 0u;
+                    CSB_V1_CSBWinPlanarBitmap bitmap;
+                    uint8_t viewport[224u * 136u];
+                    unsigned matched = 0u;
+                    memset(&bitmap, 0, sizeof(bitmap));
+                    CHECK(csb_v1_csbwin_planar_bitmap_pack_indexed(
+                        asset->pixels, asset->width, asset->height,
+                        &packed, &packed_size));
+                    bitmap.bytes = packed;
+                    bitmap.width = asset->width;
+                    bitmap.height = asset->height;
+                    bitmap.byte_stride = (uint16_t)(((asset->width + 15u) / 16u) * 8u);
+                    memset(viewport, 0xa5, sizeof(viewport));
+                    CHECK(packed_size == (size_t)bitmap.byte_stride * bitmap.height);
+                    CHECK(csb_v1_csbwin_planar_bitmap_blit_wall_projection(
+                        &bitmap, projection, mirrored, viewport, 224, 136, 224));
+                    for (int y = projection->y1; y <= projection->y2; ++y) {
+                        for (int x = projection->x1; x <= projection->x2; ++x) {
+                            int sx = mirrored ? projection->x2 - x : x - projection->x1;
+                            int sy = y - projection->y1;
+                            uint8_t color = asset->pixels[(size_t)sy * asset->width + sx];
+                            if (color != 10u &&
+                                viewport[(size_t)y * 224u + (size_t)x] == color)
+                                ++matched;
+                        }
+                    }
+                    CHECK(matched > 0u);
+                    free(packed);
+                }
+            }
+        }
+    }
+    M11_AssetLoader_Shutdown(&loader);
+}
+
 static void check_real_atari_floor_pit_material(const char *path)
 {
     static const struct {
@@ -1679,6 +1750,7 @@ int main(void)
         check_real_hud_composition(real_graphics_dat);
         check_real_viewport_wall_catalog(real_graphics_dat);
         check_real_viewport_projection_layout(real_graphics_dat);
+        check_real_atari_stair_edges(real_graphics_dat);
         check_real_atari_floor_pit_material(real_graphics_dat);
     check_real_viewport_wall_plan(real_graphics_dat);
     check_real_viewport_planar_roundtrip(real_graphics_dat);

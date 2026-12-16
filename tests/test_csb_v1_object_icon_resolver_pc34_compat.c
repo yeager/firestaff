@@ -112,6 +112,10 @@ static void test_f0338_held_torch_decay(void)
     write_u16(raw + 2, 2u | 0x0080u | 0x8000u | (1u << 10));
     write_u16(raw + 6, 2u | 0x0080u | 0x8000u | (8u << 10));
     write_u16(raw + 10, 2u | 0x0080u | 0x8000u | (2u << 10));
+    dungeon.level_count = 1;
+    dungeon.map_difficulty[0] = 1;
+    profile.current_level = 0;
+    profile.dungeon_view_palette_index = 5;
     profile.dungeon_handle = &dungeon;
     profile.party_state_valid = 1;
     profile.party_state.ChampionCount = 2;
@@ -124,11 +128,28 @@ static void test_f0338_held_torch_decay(void)
     check_int("F0338 tick before boundary", csb_v1_runtime_tick_v1(&profile), 1);
     check_int("F0338 waits for 512", (raw[3] >> 2) & 15, 1);
     check_int("F0338 boundary tick", csb_v1_runtime_tick_v1(&profile), 1);
+    /* F0337 includes the candidate's unchanged charge 2. Charges 7,2,0
+     * contribute 51 + 6 = 57, selecting palette row 2. */
+    check_int("F0338 refreshes F0337 palette immediately",
+              profile.dungeon_view_palette_index, 2);
     check_int("F0338 depleted charge", (raw[3] >> 2) & 15, 0);
     check_int("F0338 clears discard protection", raw[2] & 0x80, 0);
     check_int("F0338 keeps lit flag", raw[3] & 0x80, 0x80);
     check_int("F0338 drains other hand", (raw[7] >> 2) & 15, 7);
     check_int("F0338 skips candidate", (raw[11] >> 2) & 15, 2);
+    dungeon.map_difficulty[0] = 0;
+    profile.dungeon_view_palette_index = 5;
+    profile.game_time = 1023u;
+    check_int("F0338 next boundary", csb_v1_runtime_tick_v1(&profile), 1);
+    check_int("F0337 difficulty zero selects brightest palette",
+              profile.dungeon_view_palette_index, 0);
+    /* With no charged party-hand torches, F0338 does not call F0337. */
+    raw[7] &= (unsigned char)~0x3cu;
+    profile.dungeon_view_palette_index = 4;
+    profile.game_time = 1535u;
+    check_int("F0338 empty boundary", csb_v1_runtime_tick_v1(&profile), 1);
+    check_int("F0338 unchanged charges do not refresh palette",
+              profile.dungeon_view_palette_index, 4);
     profile.dungeon_handle = NULL;
     csb_v1_runtime_cleanup(&profile);
 }

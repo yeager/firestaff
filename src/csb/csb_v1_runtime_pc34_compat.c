@@ -3879,9 +3879,60 @@ static void csb_v1_runtime_f0331_apply_needs(CSB_V1_RuntimeProfile *profile)
 
 /* PANEL.C F0338 consumes one charge from each held torch, except the
  * appended mirror candidate. A depleted weapon loses DoNotDiscard. */
+/* PANEL.C F0337 selects G0304 from all eight hand slots, including
+ * the candidate, after F0338 changes any torch charge. The source keeps
+ * the five strongest contributions and then adds MagicalLightAmount. */
+static void csb_v1_runtime_f0337_refresh_torch_palette(CSB_V1_RuntimeProfile *profile)
+{
+    static const uint8_t light[16] = {
+        0, 5, 12, 24, 33, 40, 46, 51, 59, 68, 76, 82, 89, 94, 97, 100
+    };
+    static const uint8_t threshold[6] = {99, 75, 50, 25, 1, 0};
+    uint8_t charges[8] = {0};
+    int total, index;
+    if (!profile || !profile->dungeon_handle || !profile->party_state_valid ||
+        profile->current_level < 0 ||
+        profile->current_level >= profile->dungeon_handle->level_count ||
+        profile->party_state.ChampionCount < 0 ||
+        profile->party_state.ChampionCount > CSB_V1_MAX_CHAMPIONS) return;
+    if (profile->dungeon_handle->map_difficulty[profile->current_level] == 0) {
+        profile->dungeon_view_palette_index = 0;
+        return;
+    }
+    for (int i = 0; i < profile->party_state.ChampionCount; ++i) {
+        for (int slot = 0; slot < 2; ++slot) {
+            uint16_t thing = profile->party_state.Champions[i].Slots[slot];
+            const uint8_t *record;
+            int type, size, icon;
+            if (thing == THING_NONE || thing == THING_ENDOFLIST) continue;
+            icon = csb_v1_runtime_object_icon_index(profile, thing);
+            if (icon < 4 || icon > 7) continue;
+            record = csb_v1_dungeon_get_thing_record(profile->dungeon_handle,
+                                                       thing, &type, NULL, &size);
+            if (record && type == THING_TYPE_WEAPON && size >= 4)
+                charges[i * 2 + slot] = (uint8_t)((record[3] >> 2) & 15u);
+        }
+    }
+    total = profile->party_state.MagicalLightAmount;
+    for (int i = 0; i < 5; ++i) {
+        int best = i;
+        for (int j = i + 1; j < 8; ++j)
+            if (charges[j] > charges[best]) best = j;
+        if (best != i) {
+            uint8_t value = charges[i];
+            charges[i] = charges[best];
+            charges[best] = value;
+        }
+        total += ((int)light[charges[i]] << (6 - i)) >> 6;
+    }
+    index = total > 0 ? 0 : 5;
+    while (index < 5 && threshold[index] > total) ++index;
+    profile->dungeon_view_palette_index = (uint8_t)index;
+}
+
 static void csb_v1_runtime_f0338_decrease_torches(CSB_V1_RuntimeProfile *profile)
 {
-    int count, champion_index, slot;
+    int count, champion_index, slot, changed = 0;
     if (!profile || !profile->party_state_valid || !profile->dungeon_handle) return;
     count = profile->party_state.ChampionCount;
     if (count < 0 || count > CSB_V1_MAX_CHAMPIONS) return;
@@ -3901,6 +3952,7 @@ static void csb_v1_runtime_f0338_decrease_torches(CSB_V1_RuntimeProfile *profile
             charge = (word >> 10) & 15;
             if (!charge) continue;
             --charge;
+            changed = 1;
             word = (uint16_t)((word & ~0x3c00u) | ((unsigned)charge << 10));
             if (!charge) word &= (uint16_t)~0x0080u;
             record[2] = (uint8_t)word;
@@ -3909,6 +3961,8 @@ static void csb_v1_runtime_f0338_decrease_torches(CSB_V1_RuntimeProfile *profile
                 profile->party_state.Champions[champion_index].Attributes |= 0x8000u;
         }
     }
+    /* F0338 calls F0337 only when at least one charge changed. */
+    if (changed) csb_v1_runtime_f0337_refresh_torch_palette(profile);
 }
 
 /* F0261 is shared by the normal F0002 loop and F0445's endgame

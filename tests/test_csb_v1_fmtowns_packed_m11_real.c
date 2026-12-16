@@ -407,6 +407,167 @@ static int check_fmtowns_floor_pit_render(M11_GameViewState *view,
     return result;
 }
 
+
+/* F0676/F0677 use the same wall-set stair bitmap for both sides, with
+ * F0105 mirroring on the right. C800/C801 and C813/C814 anchor it. */
+static int resolve_f31_stairs(void *user_data, int graphic, int zone,
+                             int width, int height, int *x, int *y)
+{
+    F31PitSource *source = (F31PitSource *)user_data;
+    if (!source || !source->profile) return 0;
+    source->geometry_calls++;
+    if ((zone >= 805 && zone <= 810) || (zone >= 818 && zone <= 823))
+        return csb_v1_media720_f0635_stairs_front_d12_origin(
+            source->profile->fmtowns_layout696_bytes,
+            source->profile->fmtowns_layout696_size, 0, zone,
+            width, height, x, y);
+    return csb_v1_media720_f0635_stairs_front_d3_origin(
+        source->profile->fmtowns_layout696_bytes,
+        source->profile->fmtowns_layout696_size, 0, zone,
+        width, height, x, y);
+}
+
+/* Independent F0635 decoder for source C696 stair anchors. */
+static int expected_f31_stair_origin(const CSB_V1_BootProfile *profile,
+                                     int zone, int width, int *x, int *y)
+{
+    const uint8_t *layout = profile->fmtowns_layout696_bytes;
+    size_t size = profile->fmtowns_layout696_size, record;
+    if (!layout || size < 4 || f31_le16(layout) != 0xfc0d) return 0;
+    unsigned ranges = f31_le16(layout + 2);
+    if (!ranges || ranges > (size - 4) / 4) return 0;
+    record = 4 + ranges * 4;
+    for (unsigned r = 0; r < ranges; ++r) {
+        unsigned first = f31_le16(layout + 4 + r * 4);
+        unsigned last = f31_le16(layout + 6 + r * 4);
+        if (last < first) return 0;
+        for (unsigned i = first; i <= last; ++i, record += 8) {
+            if (record + 8 > size) return 0;
+            if ((int)i != zone) continue;
+            int type = f31_le16(layout + record);
+            int parent = f31_le16(layout + record + 2);
+            int dx = (int16_t)f31_le16(layout + record + 4);
+            int dy = (int16_t)f31_le16(layout + record + 6);
+            if (parent != 4 || (type != 11 && type != 12 && type != 15))
+                return 0;
+            *x = type == 11 ? dx : type == 12 ? 224 + dx - width :
+                 112 + dx - ((width + 1) >> 1);
+            *y = dy;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int check_fmtowns_front_stairs(M11_GameViewState *view,
+                                      CSB_V1_BootProfile *profile)
+{
+    CSB_V1_DungeonData *d = profile->runtime.dungeon_handle;
+    const int old_level = profile->runtime.current_level;
+    const int old_x = profile->runtime.party_x, old_y = profile->runtime.party_y;
+    const int old_dir = profile->runtime.party_dir;
+    unsigned char frame[320u * 200u], baseline[320u * 200u];
+    int result = 1, vx = 0, vy = 0;
+    if (!d || d->square_bytes != 1) return 0;
+    csb_v1_boot_viewport_origin_pc34(profile, &vx, &vy);
+    for (int depth = 1; depth <= 3; ++depth)
+    for (int down = 0; down < 2; ++down)
+    for (int side = -1; side <= 1; ++side) {
+        if (depth == 3 && side == 0) continue;
+        int right = side > 0;
+        int level = -1, px = 0, py = 0, dir = 0, sx = 0, sy = 0;
+        int offset_index = depth == 3 ? 0 :
+            depth == 2 ? (side == 0 ? 3 : 2) : (side == 0 ? 5 : 4);
+        int graphic = 108 + (down ? 7 : 0) + offset_index;
+        int zone = (depth == 3 ? 800 + right :
+                    depth == 2 ? 806 + side : 809 + side) + down * 13;
+        const M11_AssetSlot *bitmap = M11_AssetLoader_Load(&view->assetLoader, graphic);
+        int x = 0, y = 0;
+        if (!bitmap || !bitmap->loaded || !bitmap->pixels) { result = 0; continue; }
+        for (int l = 0; l < d->level_count && level < 0; ++l) {
+            if (d->map_wall_set[l] != 0) continue;
+            for (int yy = 0; yy < d->level_heights[l] && level < 0; ++yy)
+                for (int xx = 0; xx < d->level_widths[l] && level < 0; ++xx) {
+                    if (csb_v1_dungeon_get_square_type(d, l, xx, yy) != 1) continue;
+                    for (int direction = 0; direction < 4 && level < 0; ++direction)
+                        for (int qy = 0; qy < d->level_heights[l] && level < 0; ++qy)
+                            for (int qx = 0; qx < d->level_widths[l]; ++qx) {
+                                int rx, ry;
+                                if (csb_v1_dungeon_get_square_type(d, l, qx, qy) != 1 ||
+                                    csb_v1_dungeon_f0150_get_relative_location_pc34(
+                                      direction, depth, depth == 3 ? side * 2 : side, xx, yy, &rx, &ry) ||
+                                    rx != qx || ry != qy) continue;
+                                { int nx, ny;
+                                  if (csb_v1_dungeon_f0150_get_relative_location_pc34(
+                                      direction, depth, side < 0 ? -1 : 1, xx, yy, &nx, &ny) ||
+                                      (side != 0 && csb_v1_dungeon_get_square_type(d, l, nx, ny) == 0)) continue;
+                                }
+                                level = l; px = xx; py = yy; dir = direction;
+                                sx = qx; sy = qy; break;
+                            }
+                }
+        }
+        if (level < 0) { result = 0; continue; }
+        size_t offset = (size_t)d->level_offsets[level] +
+            (size_t)sx * (size_t)d->level_heights[level] + (size_t)sy;
+        uint8_t original = d->raw_data[offset];
+        int ornaments = d->map_random_floor_ornament_count[level];
+        profile->runtime.current_level = level;
+        profile->runtime.party_x = px; profile->runtime.party_y = py;
+        profile->runtime.party_dir = dir;
+        csb_v1_dungeon_set_current(d);
+        csb_v1_dungeon_set_current_level(level);
+        d->map_random_floor_ornament_count[level] = 0;
+        F31PitSource source = { profile, bitmap, graphic, 0, 0, 0 };
+        CSB_V1_ViewportRuntimeDrawerBinding binding;
+        CSB_V1_ViewportRuntimeDrawCounts counts;
+        memset(&binding, 0, sizeof(binding)); memset(&counts, 0, sizeof(counts));
+        binding.real_graphics_session = 1;
+        binding.graphic_provider_callback = provide_f31_pit_graphic;
+        binding.graphic_provider_user_data = &source;
+        binding.floor_pit_geometry_callback = resolve_f31_stairs;
+        binding.floor_pit_geometry_user_data = &source;
+        int geometry = resolve_f31_stairs(&source, graphic, zone,
+                         bitmap->width, bitmap->height, &x, &y);
+        memset(baseline, 0, sizeof(baseline));
+        int baseline_ok = csb_v1_boot_render_viewport_frame_pc34(
+            profile, baseline, 320, 200, &binding, &counts);
+        source.bitmap_calls = source.geometry_calls = 0u;
+        d->raw_data[offset] = (uint8_t)(0x60u | ((unsigned)((dir & 1) ^ 1) << 3) | (down ? 0u : 4u));
+        memset(frame, 0, sizeof(frame));
+        int rendered = csb_v1_boot_render_viewport_frame_pc34(
+            profile, frame, 320, 200, &binding, &counts);
+        unsigned matches = 0;
+        int expected_x = 0, expected_y = 0;
+        if (geometry && expected_f31_stair_origin(profile, zone, bitmap->width,
+                                                   &expected_x, &expected_y) &&
+            x == expected_x && y == expected_y)
+            for (unsigned by = 0; by < bitmap->height; ++by)
+                for (unsigned bx = 0; bx < bitmap->width; ++bx) {
+                    unsigned src_x = right ? bitmap->width - 1u - bx : bx;
+                    int tx = vx + x + (int)bx, ty = vy + y + (int)by;
+                    uint8_t color = bitmap->pixels[(size_t)by * bitmap->width + src_x];
+                    if (tx >= 0 && tx < 320 && ty >= 0 && ty < 200 &&
+                        color != 10u && frame[(size_t)ty * 320u + tx] == color &&
+                        baseline[(size_t)ty * 320u + tx] != color)
+                        ++matches;
+                }
+        d->raw_data[offset] = original;
+        d->map_random_floor_ornament_count[level] = ornaments;
+        if (!baseline_ok || !rendered || !matches || !source.bitmap_calls || !source.geometry_calls) {
+            fprintf(stderr, "FAIL: F31 stairs G%d/C%d rendered=%d geometry=%d matches=%u calls=%u\n",
+                    graphic, zone, rendered, geometry, matches, source.bitmap_calls);
+            result = 0;
+        } else printf("PASS: F31 stairs G%d/C%d exact source pixels=%u\n", graphic, zone, matches);
+    }
+    profile->runtime.current_level = old_level;
+    profile->runtime.party_x = old_x; profile->runtime.party_y = old_y;
+    profile->runtime.party_dir = old_dir;
+    csb_v1_dungeon_set_current(d);
+    csb_v1_dungeon_set_current_level(old_level);
+    return result;
+}
+
 static int check_fmtowns_d2c_floor_ornament_render(
     M11_GameViewState *view, CSB_V1_BootProfile *profile)
 {
@@ -826,6 +987,10 @@ int main(void)
         return 1;
     }
     puts("PASS: original F31 MINI.DAT party and dungeon loaded for inventory");
+    if (!check_fmtowns_front_stairs(&view, (CSB_V1_BootProfile *)view.csbBootProfile)) {
+        M11_GameView_Shutdown(&view);
+        return 1;
+    }
     if (!check_fmtowns_floor_pit_render(&view,
             (CSB_V1_BootProfile *)view.csbBootProfile)) {
         M11_GameView_Shutdown(&view);

@@ -152,6 +152,16 @@ int csb_v1_media720_f0635_floorpit_origin(
     int zone_index, int bitmap_width, int bitmap_height,
     int *out_x, int *out_y);
 
+/* F0635 origins for MEDIA720 F0676/F0677 D3L2/D3R2 front stairs. */
+int csb_v1_media720_f0635_stairs_front_d3_origin(
+    const uint8_t *layout, size_t size, int big_endian, int zone_index,
+    int bitmap_width, int bitmap_height, int *out_x, int *out_y);
+
+/* F0635 origins for MEDIA720 D2/D1 front stair zones. */
+int csb_v1_media720_f0635_stairs_front_d12_origin(
+    const uint8_t *layout, size_t size, int big_endian, int zone_index,
+    int bitmap_width, int bitmap_height, int *out_x, int *out_y);
+
 /* Amiga compatibility wrapper retained for existing call sites. */
 int csb_v1_media720_f0635_amiga_floorpit_origin(
     const uint8_t *layout, size_t size, int zone_index,

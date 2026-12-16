@@ -165,6 +165,10 @@ static void dm1_viewport_3d_draw_wall_ornament_f0107(
     int view_wall_index,
     int map_x, int map_y);
 
+static void dm1_viewport_3d_draw_csb_f31_stairs_front(
+    DM1_Viewport3DState *state, DM1_ViewSquareIndex square,
+    int map_x, int map_y, int up_zone, int flipped);
+
 static int dm1_viewport_3d_draw_center_wall_element(
     DM1_Viewport3DState *state,
     DM1_ViewSquareIndex square,
@@ -2323,6 +2327,9 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         int side_result = dm1_viewport_3d_draw_side_wall_element(
             state, DM1_VIEW_SQUARE_D2L, (int)d2l_x, (int)d2l_y);
         if (side_result == 2)
+            dm1_viewport_3d_draw_csb_f31_stairs_front(
+                state, DM1_VIEW_SQUARE_D2L, d2l_x, d2l_y, 805, 0);
+        if (side_result == 2)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D2L, d2l_x, d2l_y, 52, 58, 0, 855);
         if (side_result == 2)
@@ -2359,6 +2366,9 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         int side_result = dm1_viewport_3d_draw_side_wall_element(
             state, DM1_VIEW_SQUARE_D2R, (int)d2r_x, (int)d2r_y);
         if (side_result == 2)
+            dm1_viewport_3d_draw_csb_f31_stairs_front(
+                state, DM1_VIEW_SQUARE_D2R, d2r_x, d2r_y, 807, 1);
+        if (side_result == 2)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D2R, d2r_x, d2r_y, 52, 58, 1, 857);
         if (side_result == 2)
@@ -2391,6 +2401,9 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             state, DM1_VIEW_SQUARE_D2C, 2, 0);
         center_result = dm1_viewport_3d_draw_center_wall_element(
             state, DM1_VIEW_SQUARE_D2C, (int)d2c_x, (int)d2c_y);
+        if (center_result == 2)
+            dm1_viewport_3d_draw_csb_f31_stairs_front(
+                state, DM1_VIEW_SQUARE_D2C, d2c_x, d2c_y, 806, 0);
         if (center_result == 2)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D2C, d2c_x, d2c_y, 53, 59, 0, 856);
@@ -2451,6 +2464,9 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         side_result = dm1_viewport_3d_draw_side_wall_element(
             state, DM1_VIEW_SQUARE_D1L, (int)d1l_x, (int)d1l_y);
         if (side_result == 2)
+            dm1_viewport_3d_draw_csb_f31_stairs_front(
+                state, DM1_VIEW_SQUARE_D1L, d1l_x, d1l_y, 808, 0);
+        if (side_result == 2)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D1L, d1l_x, d1l_y, 54, 60, 0, 858);
         if (side_result == 2)
@@ -2487,6 +2503,9 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         side_result = dm1_viewport_3d_draw_side_wall_element(
             state, DM1_VIEW_SQUARE_D1R, (int)d1r_x, (int)d1r_y);
         if (side_result == 2)
+            dm1_viewport_3d_draw_csb_f31_stairs_front(
+                state, DM1_VIEW_SQUARE_D1R, d1r_x, d1r_y, 810, 1);
+        if (side_result == 2)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D1R, d1r_x, d1r_y, 54, 60, 1, 860);
         if (side_result == 2)
@@ -2518,6 +2537,9 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
             state, DM1_VIEW_SQUARE_D1C, 1, 0);
         center_result = dm1_viewport_3d_draw_center_wall_element(
             state, DM1_VIEW_SQUARE_D1C, (int)d1c_x, (int)d1c_y);
+        if (center_result == 2)
+            dm1_viewport_3d_draw_csb_f31_stairs_front(
+                state, DM1_VIEW_SQUARE_D1C, d1c_x, d1c_y, 809, 0);
         if (center_result == 2)
             (void)dm1_viewport_3d_draw_floor_pit_zone(
                 state, DM1_VIEW_SQUARE_D1C, d1c_x, d1c_y, 55, 61, 0, 859);
@@ -4273,6 +4295,19 @@ static int dm1_viewport_3d_draw_d3_door_front_plan(
     return 1;
 }
 
+/* MEDIA720 F0096 C00..C12, with mirrored lateral views sharing
+ * their left bitmap. F0676/F0677 and F0120..F0124 select these zones. */
+static int dm1_viewport_3d_media720_stairs_graphic(
+    const DM1_Viewport3DState *state, int zone)
+{
+    static const int offsets[11] = { 0, 0, 0, 1, 0, 2, 3, 2, 4, 5, 4 };
+    int down = zone >= 813;
+    int ordinal = zone - (down ? 813 : 800);
+    if (!state || state->media720_stairs_base <= 0 ||
+        ordinal < 0 || ordinal >= 11) return 0;
+    return state->media720_stairs_base + (down ? 7 : 0) + offsets[ordinal];
+}
+
 static int dm1_viewport_3d_draw_native_zone_graphic(
     DM1_Viewport3DState *state,
     DM1_ViewSquareIndex square,
@@ -4298,7 +4333,9 @@ static int dm1_viewport_3d_draw_native_zone_graphic(
      * Those source bitmaps must be blitted at their zone coordinates instead
      * of being cropped into the unrelated PC34 wall frame. */
     if ((state->floor_pit_geometry_callback &&
-        ((graphic_index == 49 && (zone_index == 850 || zone_index == 851)) ||
+        ((dm1_viewport_3d_media720_stairs_graphic(state, zone_index) ==
+              graphic_index && graphic_index > 0) ||
+         (graphic_index == 49 && (zone_index == 850 || zone_index == 851)) ||
          ((graphic_index == 52 || graphic_index == 58) &&
           (zone_index == 855 || zone_index == 857)) ||
          ((graphic_index == 53 || graphic_index == 59) && zone_index == 856) ||
@@ -4401,6 +4438,26 @@ static void dm1_viewport_3d_draw_csb_f31_floor_ornament(
             state, square, footprint_graphic, footprint_flip,
             1500 + view_index);
     }
+}
+
+static void dm1_viewport_3d_draw_csb_f31_stairs_front(
+    DM1_Viewport3DState *state, DM1_ViewSquareIndex square,
+    int map_x, int map_y, int up_zone, int flipped)
+{
+    size_t cell;
+    int zone, graphic;
+    if (!state || state->media720_stairs_base <= 0 ||
+        !state->dungeon_stairs_up_grid || map_x < 0 ||
+        map_x >= state->dungeon_width || map_y < 0 ||
+        map_y >= state->dungeon_height ||
+        dm1_viewport_3d_get_dungeon_element(state, map_x, map_y) !=
+            DM1_VP_ELEMENT_STAIRS_FRONT) return;
+    cell = (size_t)map_y * (size_t)state->dungeon_width + (size_t)map_x;
+    zone = up_zone + (state->dungeon_stairs_up_grid[cell] ? 0 : 13);
+    graphic = dm1_viewport_3d_media720_stairs_graphic(state, zone);
+    if (graphic > 0)
+        (void)dm1_viewport_3d_draw_native_zone_graphic(
+            state, square, graphic, flipped, zone);
 }
 
 static int dm1_viewport_3d_draw_floor_pit_zone(
@@ -4914,7 +4971,9 @@ void dm1_viewport_3d_draw_csb_back_wall(DM1_Viewport3DState *state,
     if (element == DM1_VP_ELEMENT_STAIRS_FRONT) {
         size_t cell = (size_t)map_y * (size_t)state->dungeon_width + (size_t)map_x;
         int stairs_up = state->dungeon_stairs_up_grid && state->dungeon_stairs_up_grid[cell];
-        int graphic_index = state->stairs_indices[stairs_up ? 0 : 7];
+        int graphic_index = state->media720_stairs_base > 0
+            ? state->media720_stairs_base + (stairs_up ? 0 : 7)
+            : state->stairs_indices[stairs_up ? 0 : 7];
         int flipped = square == DM1_VIEW_SQUARE_D3R2;
         state->last_d3_back_wall_receipt.stairs_front_drawn = true;
         state->last_d3_back_wall_receipt.stairs_front_up = stairs_up != 0;
