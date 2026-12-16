@@ -1,3 +1,10 @@
+## 2026-12-16 — model two-sample startup RNG seeding
+
+The source reads the interrupt timer twice and propagates carry between
+the seed operations. All sample pairs are covered by the bounded test.
+The interrupt schedule remains unbound. See the
+[timer analysis](docs/source-lock/theron-disassembly/theron-startup-timer-source-20261216.md).
+
 ## 2026-12-16 — share VDC write transport with trace verification
 
 Extracted register selection and VRAM word commits into a native bounded
