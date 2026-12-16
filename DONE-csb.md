@@ -1927,3 +1927,10 @@ media in a controlled in-memory placement. Poison damage was not observed in
 this run. It does not yet compare every F0216/F0217 draw and damage result with
 a paired stock-game run, cover death side effects, or establish parity for
 other projectile types and platforms.
+- 2026-12-16: Restore CSB F0321/F0322 queued damage and poison timing:
+  C38 and C75 queue damage before F0320 applies it, and lethal cleanup
+  removes pending poison events. The tick and DSA regressions and two
+  original Atari map routes pass; the original routes did not trigger poison.
+  Also fix clipped packed literals at the Amiga GRF1 bitmap boundary. The
+  boundary regression and original TITL.DAT frame hash pass.
+

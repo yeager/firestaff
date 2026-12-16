@@ -167,7 +167,12 @@ int main(void) {
     CHECK(reloaded.gameOptions[M12_GAME_SELECT_CSB].resolution ==
           M12_RES_3840x2160);
     intent = M12_StartupMenu_GetLaunchIntent(&reloaded);
-    CHECK(intent.valid == 0);
+    /* A missing CSB V2.2 art pack falls back to V2.1 at launch. */
+    CHECK(intent.valid == 1);
+    CHECK(intent.presentationMode == M12_PRESENTATION_V21_UPSCALED);
+    CHECK(intent.options.resolution == M12_RES_3840x2160);
+    CHECK(intent.resolutionWidth == 3840);
+    CHECK(intent.resolutionHeight == 2160);
 
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
