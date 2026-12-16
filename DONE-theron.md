@@ -13124,3 +13124,6 @@ the live startup clock after its source wait and clear.
 The [JP scan resume](docs/theron-scene-scan-resume.md) composes handler
 return with the next slot scan. The [$A000 map probe](docs/source-lock/theron-disassembly/theron-scene-a000-20261216.md)
 accepts a caller-owned live map reader.
+
+The [direction mode](docs/THERON_V1_SCENE_DIRECTION_MODE.md) projects
+the bounded mode dispatch. Candidate checks and movement remain open.

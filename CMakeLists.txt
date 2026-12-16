@@ -70597,3 +70597,25 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
     set_tests_properties(theron_v1_scene_a000_disassembly PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_direction_mode.c")
+    add_executable(test_theron_v1_scene_direction_mode tests/test_theron_v1_scene_direction_mode.c)
+    target_link_libraries(test_theron_v1_scene_direction_mode PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_direction_mode PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_direction_mode PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_direction_mode COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_direction_mode.py"
+        "$<TARGET_FILE:test_theron_v1_scene_direction_mode>")
+    set_tests_properties(theron_v1_scene_direction_mode PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_test(NAME theron_v1_cold_scan_resume_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_cold_scan_resume.py")
+    set_tests_properties(theron_v1_cold_scan_resume_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()

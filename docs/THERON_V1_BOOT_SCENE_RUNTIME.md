@@ -13,6 +13,11 @@ world pose invalidates the prepared scene. Initialization failures leave the
 adapter and receipt unchanged. A publication failure can leave completed VDC
 writes and draw shadows in place.
 
+The clock adapter accepts the source clock after its wait and timer clear.
+It checks that the live RNG still matches the two seed reads, then uses
+those values at the first allocation gate. An in-progress IRQ or an
+intervening RNG advance is outside this bounded route.
+
 The caller supplies the live gate samples, initial owner state, stage,
 neighbor flags, scratch rows and display registers. This adapter does not
 schedule the gate or model subsequent live mutations. It supports the bounded
@@ -20,5 +25,6 @@ text records documented for each region. It does not establish a complete
 playable scene.
 
 The optional media test exercises the public launch, authenticated world load,
-scene preparation, VDC publication and ordinary boot rendering for available
-JP and US BIN/ISO media.
+source clock and display initialization, BAT DMA, scene preparation, VDC
+publication and ordinary boot rendering for available JP and US BIN/ISO media.
+It compares every published pixel's source index with the native VDC output.
