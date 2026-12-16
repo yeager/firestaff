@@ -1,3 +1,9 @@
+## 2026-12-16 — model body armor averaging
+
+Added the source-bounded six-part mask and integer average. The caller must
+compute selected defenses in source order. The helper does not consume RNG
+or bind equipment to the live combat loop. See the [source analysis](docs/source-lock/theron-disassembly/theron-body-armor-average-source-20261216.md).
+
 # Firestaff DONE — Theron's Quest
 
 ## 2026-12-16 — model pending damage decisions

@@ -1,3 +1,9 @@
+## 2026-12-16 — bind body armor selection to live combat
+
+The bounded six-part average is available. Verify the per-part defense
+producer, equipment mapping and source RNG order before publishing it to
+the combat loop. See the [source analysis](docs/source-lock/theron-disassembly/theron-body-armor-average-source-20261216.md).
+
 # Firestaff TODO — Theron's Quest
 
 ## 2026-12-16 — connect source map lookup to verified transitions

@@ -49543,6 +49543,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_source_plane_mask_disassembly PROPERTIES
         SKIP_RETURN_CODE 77
         LABELS "theron;disassembly;real_data")
+    add_test(NAME theron_v1_body_armor_average_disassembly
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_body_armor_average_disassembly.py)
+    set_tests_properties(theron_v1_body_armor_average_disassembly PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "theron;disassembly;real_data")
     add_test(NAME theron_v1_type2_damage_scale_disassembly
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_type2_damage_scale_disassembly.py)
@@ -57663,6 +57669,23 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_track02_creature_spa
         theron_v1_track02_creature_spawn_jp_real_media PROPERTIES
         SKIP_RETURN_CODE 77
         LABELS "theron;real-media;regional;no-synthetic")
+endif()
+
+# Theron source body armor selection and averaging.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_body_armor_average_source.c")
+    add_executable(test_theron_v1_body_armor_average_source
+        tests/test_theron_v1_body_armor_average_source.c
+        src/theron/theron_v1_body_armor_average_source.c)
+    target_include_directories(test_theron_v1_body_armor_average_source PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_body_armor_average_source PRIVATE
+            -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_body_armor_average_source PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_body_armor_average_source
+        COMMAND test_theron_v1_body_armor_average_source)
 endif()
 
 # Theron source pending damage arithmetic and consumption decisions.
