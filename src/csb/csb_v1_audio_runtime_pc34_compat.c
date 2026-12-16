@@ -862,7 +862,17 @@ void csb_v1_audio_runtime_load_snapshot(CsbV1AudioRuntime* runtime,
         return;
     }
     runtime->lastCreatureAttackTime = snapshot->lastCreatureAttackTime;
+    /* F0435 saves the creature-attack timestamp, not the F0064 pending
+     * sound queues. Drop transient requests for every platform on load. */
     csb_v1_audio_clear_pending(runtime);
+    for (int slot = 0; slot < 2; ++slot) {
+        runtime->amigaPendingSoundIndex[slot] = CSB_V1_SOUND_NONE;
+        runtime->amigaPendingLeftVolume[slot] = 0u;
+        runtime->amigaPendingRightVolume[slot] = 0u;
+        runtime->amigaPendingPriority[slot] = 0u;
+    }
+    memset(runtime->fmtownsPendingVolume, 0,
+           sizeof(runtime->fmtownsPendingVolume));
 }
 
 static int csb_v1_audio_runtime_decode_st_sound_internal(

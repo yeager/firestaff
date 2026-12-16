@@ -108,8 +108,6 @@ int CSB_ChampionPanel_BuildStatusBoxModel(
     int championIndex, int leaderIndex, int isInventoryChampion,
     int currentHealth, CSB_ChampionPanel_StatusBoxModel *outModel)
 {
-    (void)leaderIndex;
-
     if (!outModel || championIndex < 0 || championIndex >= CSB_CHAMPION_COUNT)
         return 0;
 
@@ -120,6 +118,7 @@ int CSB_ChampionPanel_BuildStatusBoxModel(
     outModel->nameBackgroundColor = -1;
 
     if (currentHealth > 0) {
+        outModel->nameColor = CSB_ChampionPanel_NameColor(championIndex, leaderIndex);
         outModel->drawKind = CSB_STATUS_BOX_DRAW_ALIVE;
         outModel->fillColor = CSB_COLOR_DARKEST_GRAY;
         if (isInventoryChampion) {

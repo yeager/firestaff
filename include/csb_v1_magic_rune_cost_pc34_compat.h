@@ -5,20 +5,21 @@
 #include <stdint.h>
 
 /* CSBWin's separately decoded menu-data payload uses entry 0x230. Data.h
- * places Byte19016 at 0x4cc and Byte19010 at 0x4d2 of its fixed 0x4e8-byte
+ * places Byte19016 at 0x4ca and Byte19010 at 0x4d0 of its fixed 0x4e8-byte
  * payload. This parser is for an already authenticated CSBWin payload only.
  * Original Atari, Amiga and FM Towns CSB have edition-specific G0485--G0487
  * admission. This CSBWin parser does not authenticate those original tables. */
 #define CSB_V1_MAGIC_RUNE_TABLE_GRAPHICS_ENTRY_PC34 0x230u
 #define CSB_V1_MAGIC_RUNE_TABLE_DECODED_SIZE_PC34 0x4e8u
-#define CSB_V1_MAGIC_RUNE_POWER_MULTIPLIER_OFFSET_PC34 0x4ccu
-#define CSB_V1_MAGIC_RUNE_BASE_COST_OFFSET_PC34 0x4d2u
+#define CSB_V1_MAGIC_RUNE_POWER_MULTIPLIER_OFFSET_PC34 0x4cau
+#define CSB_V1_MAGIC_RUNE_BASE_COST_OFFSET_PC34 0x4d0u
 #define CSB_V1_MAGIC_RUNE_ROW_COUNT_PC34 4
 #define CSB_V1_MAGIC_RUNE_SYMBOLS_PER_ROW_PC34 6
-/* CSBWin Data.h: `SPELL Spells[25]` is immediately before Byte19016 in
+/* CSBCode.cpp reads graphic 0x230 at d.Byte20244 + 2. Offsets
+ * are relative to that destination. CSBWin Data.h: `SPELL Spells[25]` is immediately before Byte19016 in
  * graphic 0x230. CSBCode.cpp:10284 byte-swaps spellID/word6 after decoding.
  */
-#define CSB_V1_MAGIC_SPELL_TABLE_OFFSET_PC34 0x404u
+#define CSB_V1_MAGIC_SPELL_TABLE_OFFSET_PC34 0x402u
 #define CSB_V1_MAGIC_SPELL_COUNT_PC34 25u
 #define CSB_V1_MAGIC_SPELL_RECORD_SIZE_PC34 8u
 

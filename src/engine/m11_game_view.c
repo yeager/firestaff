@@ -84529,7 +84529,7 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
 
             /* No invented active-champion frame in V1.  The source
              * indicates leader/active state through the champion-name
-             * text color (yellow for leader, gold otherwise), not a
+             * text color (the selected game's F0292 palette), not a
              * double rectangular border around the status box. */
 
             /* V1 champion name/title status text. Source F0292 does not
@@ -84537,11 +84537,18 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
              * It clears C159+n (43x7) to C01 then writes Name[8] at the
              * fixed C163+n TEXT2 origin, clipped to seven 6px cells. */
             if (!useV2PartyHud) {
-                unsigned char nameColor = (unsigned char)
-                    dm1_v1_champion_status_name_color_pc34(
-                        (int)champ->present,
-                        (int)champ->hp.current,
-                        slot == state->world.party.activeChampionIndex);
+                unsigned char nameColor;
+                if (m11_source_is_csb(state) && champ->hp.current > 0) {
+                    /* CSB F0292 uses C09 for the leader and C13 for other
+                     * living champions. DM1 uses a different palette pair. */
+                    nameColor = (unsigned char)CSB_ChampionPanel_NameColor(
+                        slot, state->world.party.activeChampionIndex);
+                } else {
+                    nameColor = (unsigned char)
+                        dm1_v1_champion_status_name_color_pc34(
+                            (int)champ->present, (int)champ->hp.current,
+                            slot == state->world.party.activeChampionIndex);
+                }
                 {
                     DM1_V1_ChampionStatusRectPc34 nameRect;
                     if (!dm1_v1_champion_status_name_rect_pc34(slot,

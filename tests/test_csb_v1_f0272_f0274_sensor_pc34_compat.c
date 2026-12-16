@@ -12,7 +12,11 @@ static int failed;
     else { ++failed; printf("  FAIL: %s\\n", message); } \
 } while (0)
 
-enum { kObjectType = 27, kSensorOffset = 68, kWeaponOffset = 80 };
+/* F0274 compares F0032's icon/type, not the WEAPON.Type subtype.
+ * DEFS.H C027 is the Firestaff icon. F0141 adds the weapon info
+ * base 23 to subtype 7, selecting ObjectInfo[30].Type == 27. */
+enum { kObjectType = 27, kWeaponSubtype = 7,
+       kSensorOffset = 68, kWeaponOffset = 80 };
 
 static void put_le16(unsigned char *bytes, int offset, unsigned short value)
 {
@@ -53,7 +57,7 @@ static void make_fixture(CSB_V1_RuntimeProfile *profile,
     put_le16(raw, kSensorOffset + 4, (unsigned short)((3u << 7) | (DM1_EFFECT_SET << 3)));
     put_le16(raw, kSensorOffset + 6, sensor_target(2, 0, 3));
     put_le16(raw, kWeaponOffset, 0xfffeu);
-    put_le16(raw, kWeaponOffset + 2, kObjectType);
+    put_le16(raw, kWeaponOffset + 2, kWeaponSubtype);
     csb_v1_runtime_init(profile, NULL);
     profile->dungeon_handle = dungeon;
     profile->current_level = 0;

@@ -99,6 +99,10 @@ static void test_status_box_model_alive(void)
     (void)m;
     assert(CSB_ChampionPanel_BuildStatusBoxModel(0, 0, 0, 100, &m));
     assert(m.drawKind == CSB_STATUS_BOX_DRAW_ALIVE);
+    assert(m.nameColor == CSB_COLOR_GOLD);
+    assert(CSB_ChampionPanel_BuildStatusBoxModel(1, 0, 0, 100, &m));
+    assert(m.nameColor == CSB_COLOR_LIGHTEST_GRAY);
+    assert(CSB_ChampionPanel_BuildStatusBoxModel(0, 0, 0, 100, &m));
     assert(m.fillColor == CSB_COLOR_DARKEST_GRAY);
     assert(m.drawPortrait == 0);
     assert(m.propagatedAttributes & CSB_ATTR_NAME_TITLE);

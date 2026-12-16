@@ -505,8 +505,24 @@ static void test_save_snapshot_is_runtime_bounded(void)
     request = req(CSB_V1_SOUND_BUZZ, CSB_V1_MODE_PLAY_IF_PRIORITIZED, 1, 75);
     CHECK(csb_v1_audio_runtime_request(&restored, &request) == 1,
           "restored runtime starts with local pending candidate");
+    CHECK(csb_v1_audio_runtime_request_amiga(&restored, 1, 12u, 13u, 15u,
+              CSB_V1_MODE_PLAY_IF_PRIORITIZED) &&
+          csb_v1_audio_runtime_request_amiga(&restored, 2, 20u, 21u, 72u,
+              CSB_V1_MODE_PLAY_IF_PRIORITIZED),
+          "pre-load Amiga requests occupy both transient slots");
+    CHECK(csb_v1_audio_runtime_request_fmtowns(&restored, &request) == 1,
+          "pre-load F31 request occupies its transient slot");
     csb_v1_audio_runtime_load_snapshot(&restored, &snapshot);
 
+    CHECK(restored.amigaPendingSoundIndex[0] == CSB_V1_SOUND_NONE &&
+          restored.amigaPendingSoundIndex[1] == CSB_V1_SOUND_NONE &&
+          restored.amigaPendingLeftVolume[0] == 0u &&
+          restored.amigaPendingRightVolume[1] == 0u &&
+          restored.amigaPendingPriority[0] == 0u,
+          "load drops both transient Amiga sound slots");
+    CHECK(csb_v1_audio_runtime_flush_pending_fmtowns(&restored) == 0 &&
+          csb_v1_audio_runtime_flush_pending_amiga(&restored) == 0,
+          "load cannot replay pre-load F31 or Amiga sounds");
     CHECK(restored.lastCreatureAttackTime == 12345,
           "load restores LastCreatureAttackTime");
     CHECK(restored.pendingSoundIndex == CSB_V1_SOUND_NONE,

@@ -56,6 +56,19 @@ int main(void)
 
     check_int("table.accept", csb_v1_magic_rune_cost_table_from_decoded_graphic_pc34(
         graphic, sizeof(graphic), &table), 1);
+    /* CSBCode.cpp loads at Byte20244 + 2. The final base cost
+     * occupies the last byte of the 0x4e8-byte graphic. */
+    check_int("layout.spells_end", CSB_V1_MAGIC_SPELL_TABLE_OFFSET_PC34 +
+        CSB_V1_MAGIC_SPELL_COUNT_PC34 * CSB_V1_MAGIC_SPELL_RECORD_SIZE_PC34,
+        CSB_V1_MAGIC_RUNE_POWER_MULTIPLIER_OFFSET_PC34);
+    check_int("layout.costs_end", CSB_V1_MAGIC_RUNE_BASE_COST_OFFSET_PC34 +
+        CSB_V1_MAGIC_RUNE_ROW_COUNT_PC34 *
+            CSB_V1_MAGIC_RUNE_SYMBOLS_PER_ROW_PC34,
+        sizeof(graphic));
+    graphic[sizeof(graphic) - 1u] = 23u;
+    check_int("table.last", csb_v1_magic_rune_cost_table_from_decoded_graphic_pc34(
+        graphic, sizeof(graphic), &table), 1);
+    check_int("table.last_cost", table.base_cost[3][5], 23);
     check_int("table.row0", csb_v1_magic_rune_cost_compute_pc34(
         &table, 0, 0, -1, &cost), 1);
     check_int("table.row0.cost", cost, 1);

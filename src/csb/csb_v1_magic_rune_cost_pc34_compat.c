@@ -33,7 +33,13 @@ int csb_v1_magic_rune_cost_table_from_decoded_graphic_pc34(
 
     if (out_table) memset(out_table, 0, sizeof(*out_table));
     if (!decoded_graphic || !out_table ||
-        decoded_size != CSB_V1_MAGIC_RUNE_TABLE_DECODED_SIZE_PC34) return 0;
+        decoded_size != CSB_V1_MAGIC_RUNE_TABLE_DECODED_SIZE_PC34 ||
+        CSB_V1_MAGIC_RUNE_POWER_MULTIPLIER_OFFSET_PC34 > decoded_size ||
+        sizeof(table.power_multiplier) >
+            decoded_size - CSB_V1_MAGIC_RUNE_POWER_MULTIPLIER_OFFSET_PC34 ||
+        CSB_V1_MAGIC_RUNE_BASE_COST_OFFSET_PC34 > decoded_size ||
+        sizeof(table.base_cost) >
+            decoded_size - CSB_V1_MAGIC_RUNE_BASE_COST_OFFSET_PC34) return 0;
 
     memset(&table, 0, sizeof(table));
     memcpy(table.power_multiplier,
