@@ -131,7 +131,9 @@ binding therefore remain gated.
 The same frame's normal 8bpp sprite at command row 80 is joined to Japanese
 retail `MENU.BPK` entry 144: its decoded 16x41 indexed surface matches all 656
 captured VDP1 VRAM bytes at offset `0x643c0`, and each nontransparent palette
-index used by the sprite matches the same-frame VDP2 CRAM entry. This accounts
+index used by the sprite matches the same-frame VDP2 CRAM entry. The composed
+frame's 431 visible row-80 pixels have inclusive bounds `(64,4)`–`(75,44)`.
+The regression checks these bounds using the command-owner plane. This accounts
 for the row's 431 visible pixels as a retail menu-archive sprite. A separate,
 complete cold-boot SCU-DMA capture records transfer 3303 writing 1,312 bytes
 to VDP1 offset `0x643c0`; its first 656 payload bytes match the same retail

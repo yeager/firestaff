@@ -102,6 +102,7 @@ def main() -> int:
         vdp1_top_pixels = 0
         cram_pixels = 0
         cram_owner_counts: Counter[int] = Counter()
+        cram_owner_bounds: dict[int, tuple[int, int, int, int]] = {}
         source_owner_counts: Counter[str] = Counter()
         for pixel in range(FRAME_WIDTH * FRAME_HEIGHT):
             x = pixel % FRAME_WIDTH
@@ -121,6 +122,11 @@ def main() -> int:
             if cram_sprite:
                 cram_pixels += 1
                 cram_owner_counts[owner] += 1
+                if owner in cram_owner_bounds:
+                    x0, y0, x1, y1 = cram_owner_bounds[owner]
+                    cram_owner_bounds[owner] = (min(x0, x), min(y0, y), max(x1, x), max(y1, y))
+                else:
+                    cram_owner_bounds[owner] = (x, y, x, y)
                 if owner == 79 and sprite != 0x7083:
                     print(f"FAIL: row-79 pixel {pixel} does not carry CMDCOLR 0x7083")
                     return 1
@@ -140,6 +146,9 @@ def main() -> int:
         if cram_owner_counts != Counter({79: 60, 80: 431}):
             print(f"FAIL: CRAM VDP1 pixels do not map to the verified polyline/sprite rows: {dict(cram_owner_counts)}")
             return 1
+        if cram_owner_bounds != {79: (272, 8, 287, 23), 80: (64, 4, 75, 44)}:
+            print(f"FAIL: visible CRAM command bounds differ from the authenticated frame: {cram_owner_bounds}")
+            return 1
         expected_source_owner_counts = Counter({
             "retail-dgn-indexed": 65500,
             "retail-menu-bpk-mode4": 431,
@@ -150,6 +159,7 @@ def main() -> int:
             return 1
         print(f"Pixel ownership: {vdp1_top_pixels} visible VDP1 pixels map to source-verified command rows; the 491 CRAM pixels map to row 79={cram_owner_counts[79]} and row 80={cram_owner_counts[80]}")
         print(f"VDP1 pixel source counts: {dict(source_owner_counts)}")
+        print(f"Visible CRAM command bounds (inclusive): {cram_owner_bounds}")
 
         join = subprocess.run(
             [sys.executable, str(ROOT / "tests" /
