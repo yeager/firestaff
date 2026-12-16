@@ -24,6 +24,12 @@
 
 - `DM2 DOS`: Preserve teleporter map summaries with long record chains.
 
+- `Theron`: Preserve initial door states and coordinate teleporter facing from
+  source data. Return to stage selection on lateral exits and handle CD-audio
+  output failures safely. Return, keypad Enter and Space honor the title hold.
+  Right-button chords turn the party from the control panel. Palette conversion is consistent.
+  Full native gameplay and rendering remain incomplete.
+
 - `DM2 Resume`: Read saved tiles for collision and vertical transitions. Original-media verification remains open.
 
 - `DM2 DOS`: Resolve magic-map wall ornaments from live text and actuator records.

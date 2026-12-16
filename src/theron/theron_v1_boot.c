@@ -5874,6 +5874,22 @@ void theron_v1_boot_runtime_input_receipt_init(
     receipt->status = "NO-OP";
 }
 
+/* All four relative movement commands can enter an exit square. The
+ * movement resolver owns the transition, and the host must leave gameplay
+ * for each direction when that resolver reports an exit. */
+static void theron_v1_boot_runtime_finish_exit(
+    Theron_V1_World *world, const void *boot_profile,
+    Theron_V1_BootRuntimeInputReceipt *receipt)
+{
+    (void)theron_v1_boot_startup_return_to_stage_select_after_exit_profile_host_receipt(
+        &receipt->exit_receipt, boot_profile, world);
+    receipt->handled = 1;
+    receipt->exited = 1;
+    receipt->result = THERON_V1_BOOT_RUNTIME_INPUT_RESULT_EXIT_DUNGEON;
+    receipt->status_scope = "MOVE";
+    receipt->status = "EXIT DUNGEON";
+}
+
 int theron_v1_boot_runtime_handle_m12_input_with_inventory_slot(
     Theron_V1_World *world,
     const void *boot_profile,
@@ -5944,6 +5960,10 @@ int theron_v1_boot_runtime_handle_m12_input_with_inventory_slot(
             &out_receipt->party_y,
             &out_receipt->party_dir,
             &out_receipt->tick_count);
+        if (move_result == THERON_MOVE_EXIT) {
+            theron_v1_boot_runtime_finish_exit(world, boot_profile, out_receipt);
+            return 1;
+        }
         out_receipt->handled = 1;
         out_receipt->blocked = move_result == THERON_MOVE_BLOCKED ? 1 : 0;
         out_receipt->moved = out_receipt->blocked ? 0 : 1;
@@ -5965,16 +5985,7 @@ int theron_v1_boot_runtime_handle_m12_input_with_inventory_slot(
             &out_receipt->party_dir,
             &out_receipt->tick_count);
         if (move_result == THERON_MOVE_EXIT) {
-            (void)theron_v1_boot_startup_return_to_stage_select_after_exit_profile_host_receipt(
-                &out_receipt->exit_receipt,
-                boot_profile,
-                world);
-            out_receipt->handled = 1;
-            out_receipt->exited = 1;
-            out_receipt->result =
-                THERON_V1_BOOT_RUNTIME_INPUT_RESULT_EXIT_DUNGEON;
-            out_receipt->status_scope = "MOVE";
-            out_receipt->status = "EXIT DUNGEON";
+            theron_v1_boot_runtime_finish_exit(world, boot_profile, out_receipt);
             return 1;
         }
         out_receipt->blocked = (move_result == THERON_MOVE_BLOCKED) ? 1 : 0;
@@ -5996,16 +6007,7 @@ int theron_v1_boot_runtime_handle_m12_input_with_inventory_slot(
             &out_receipt->party_dir,
             &out_receipt->tick_count);
         if (move_result == THERON_MOVE_EXIT) {
-            (void)theron_v1_boot_startup_return_to_stage_select_after_exit_profile_host_receipt(
-                &out_receipt->exit_receipt,
-                boot_profile,
-                world);
-            out_receipt->handled = 1;
-            out_receipt->exited = 1;
-            out_receipt->result =
-                THERON_V1_BOOT_RUNTIME_INPUT_RESULT_EXIT_DUNGEON;
-            out_receipt->status_scope = "MOVE";
-            out_receipt->status = "EXIT DUNGEON";
+            theron_v1_boot_runtime_finish_exit(world, boot_profile, out_receipt);
             return 1;
         }
         out_receipt->blocked = (move_result == THERON_MOVE_BLOCKED) ? 1 : 0;

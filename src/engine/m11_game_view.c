@@ -48784,6 +48784,11 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
             M12_MenuInput control_input =
                 m11_theron_mouse_control_input_at(state, x, y);
+            /* Button II modifies lateral directions for the panel just as it
+             * does for keyboard directions. A right-button chord must not
+             * silently side-step when the player intended to turn. */
+            control_input = M11_TheronControlPanelInputWithButtonII(
+                control_input, state->theronButtonIIHeld);
             /* Only the explicit host control panel has defined pointer
              * semantics. Theron's PCE controller cursor samples do not
              * establish world-space mouse hit targets; treating every other

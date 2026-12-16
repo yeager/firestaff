@@ -203,6 +203,8 @@ M12_MenuInput M11_TheronGameplayInputFromScancodeWithButtonII(
 M12_MenuInput M11_TheronGameplayInputFromKeycodeWithButtonII(
     int keycode, int buttonIIHeld);
 M12_MenuInput M11_TheronMouseButtonToInput(int button);
+M12_MenuInput M11_TheronControlPanelInputWithButtonII(
+    M12_MenuInput input, int buttonIIHeld);
 M12_MenuInput M11_TheronTouchButtonInput(int longPress);
 
 typedef enum {

@@ -1,5 +1,14 @@
 # Firestaff TODO — Theron's Quest
 
+## 2026-12-16 — verify native movement and presentation against the original
+
+The native loader now retains the initial door state and the coordinate
+teleporter party mask and rotation. Capture original-game door interaction,
+movement through door tiles without object records, and chained teleporter
+arrival to establish their dynamic behavior. Native source-derived rendering
+and a playable end-to-end campaign remain open. See the
+[source analysis](docs/source-lock/theron-disassembly/theron-jp-coordinate-teleporter-scope-20261216.md).
+
 ## 2026-12-04 — trace CDDA commands from an authentic JP gameplay state (run 17)
 
 A bounded state-only replay loaded the documented authentic-media first-person

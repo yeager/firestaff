@@ -1,5 +1,20 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — restore source door state and coordinate teleporter facing
+
+- Initialize door state from the authenticated map tile's closed bit, preserving
+  the separate door record fields.
+- Apply the party scope mask and source rotation on coordinate teleporter
+  movement, including chained arrivals and strafing.
+- Return to stage selection when a lateral move enters an exit.
+- Route Return, keypad Enter and Space through the existing title hold check.
+- Use the same PCE RGB8 conversion for Track 02 and viewport palettes.
+- Handle SDL audio resume and queue failures and prevent empty Vorbis streams
+  from looping indefinitely.
+- The [source analysis](docs/source-lock/theron-disassembly/theron-jp-coordinate-teleporter-scope-20261216.md)
+  records the instruction and format evidence. Native rendering, door
+  interaction and full gameplay parity remain open.
+
 ## 2026-12-04 — record independent authentic JP first-person state inspection
 
 - Replayed authentic JP Rev. 1 media in a separate isolated Mednafen profile,

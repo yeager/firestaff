@@ -152,7 +152,6 @@ int theron_v1_cdda_stream_start(
 #else
     out_stream->audio_file = audio_file;
 #endif
-    SDL_ResumeAudioStreamDevice(sdl_stream);
     out_stream->sdl_stream = sdl_stream;
     out_stream->audio_start_byte = handoff->audio_start_byte;
     out_stream->audio_data_bytes = handoff->audio_data_bytes;
@@ -160,6 +159,10 @@ int theron_v1_cdda_stream_start(
     out_stream->audio_is_vorbis = handoff->audio_is_vorbis;
     out_stream->memory_audio_offset = handoff->audio_start_byte;
     out_stream->output_started = 1;
+    if (!SDL_ResumeAudioStreamDevice(sdl_stream)) {
+        theron_v1_cdda_stream_stop(out_stream);
+        return 0;
+    }
     return 1;
 #else
     (void)handoff;
@@ -265,7 +268,10 @@ int theron_v1_cdda_stream_start_memory(
     out_stream->audio_is_vorbis = handoff->audio_is_vorbis;
     out_stream->memory_audio_offset = handoff->audio_start_byte;
     out_stream->output_started = 1;
-    SDL_ResumeAudioStreamDevice(sdl_stream);
+    if (!SDL_ResumeAudioStreamDevice(sdl_stream)) {
+        theron_v1_cdda_stream_stop(out_stream);
+        return 0;
+    }
     return 1;
 #else
     (void)handoff;
@@ -282,8 +288,10 @@ int theron_v1_cdda_stream_pump(Theron_CddaStream *stream) {
     if (stream && stream->audio_is_vorbis) {
         uint8_t pcm[THERON_TRACK01_CDDA_SECTOR_BYTES];
         int queued_bytes;
+        int rewound_without_data = 0;
         if (!stream->output_started || !stream->sdl_stream || !stream->audio_file) return 0;
         queued_bytes = SDL_GetAudioStreamQueued((SDL_AudioStream *)stream->sdl_stream);
+        if (queued_bytes < 0) return 0;
         while (queued_bytes < (int)(THERON_TRACK01_CDDA_MAX_QUEUED_SECTORS *
                                     THERON_TRACK01_CDDA_SECTOR_BYTES)) {
             int bitstream = 0;
@@ -292,9 +300,11 @@ int theron_v1_cdda_stream_pump(Theron_CddaStream *stream) {
                                    &bitstream);
             (void)bitstream;
             if (decoded == 0) {
-                if (ov_pcm_seek((OggVorbis_File *)stream->audio_file, 0) != 0) {
+                if (rewound_without_data ||
+                    ov_pcm_seek((OggVorbis_File *)stream->audio_file, 0) != 0) {
                     return 0;
                 }
+                rewound_without_data = 1;
                 ++stream->loop_count;
                 continue;
             }
@@ -303,6 +313,7 @@ int theron_v1_cdda_stream_pump(Theron_CddaStream *stream) {
                                         pcm, (int)decoded)) {
                 return 0;
             }
+            rewound_without_data = 0;
             queued_bytes += (int)decoded;
             ++stream->sectors_queued;
         }
@@ -323,8 +334,11 @@ int theron_v1_cdda_stream_pump(Theron_CddaStream *stream) {
         if (audio_end > stream->memory_audio_size ||
             stream->memory_audio_offset < stream->audio_start_byte ||
             stream->memory_audio_offset > audio_end) return 0;
-        queued_bytes = (size_t)SDL_GetAudioStreamQueued(
-            (SDL_AudioStream *)stream->sdl_stream);
+        {
+            int queued = SDL_GetAudioStreamQueued((SDL_AudioStream *)stream->sdl_stream);
+            if (queued < 0) return 0;
+            queued_bytes = (size_t)queued;
+        }
         while (queued_bytes < (size_t)(THERON_TRACK01_CDDA_MAX_QUEUED_SECTORS *
                                        THERON_TRACK01_CDDA_SECTOR_BYTES)) {
             size_t remaining;
@@ -351,14 +365,16 @@ int theron_v1_cdda_stream_pump(Theron_CddaStream *stream) {
     }
     uint8_t sector[THERON_TRACK01_CDDA_SECTOR_BYTES];
     size_t queued_bytes;
-    size_t queued_sectors;
 
     if (!stream || !stream->output_started || !stream->audio_file ||
         !stream->sdl_stream || stream->audio_sector_count == 0u) {
         return 0;
     }
-    queued_bytes = (size_t)SDL_GetAudioStreamQueued(
-        (SDL_AudioStream *)stream->sdl_stream);
+    {
+        int queued = SDL_GetAudioStreamQueued((SDL_AudioStream *)stream->sdl_stream);
+        if (queued < 0) return 0;
+        queued_bytes = (size_t)queued;
+    }
     while (queued_bytes < (size_t)(THERON_TRACK01_CDDA_MAX_QUEUED_SECTORS *
                                    THERON_TRACK01_CDDA_SECTOR_BYTES)) {
         size_t audio_bytes_read;

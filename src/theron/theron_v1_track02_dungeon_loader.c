@@ -10,6 +10,7 @@
 #include "theron_v1_track02_retrieval_text_source.h"
 #include "theron_v1_track02_campaign_mask_source.h"
 #include "theron_v1_world.h"
+#include "theron_v1_mechanics.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -514,10 +515,11 @@ int theron_v1_track02_load_full_dungeon_for_variant(
                  * runtime animation state.  Likewise, the two-bit thing
                  * position must not occupy the low object/door flag bits:
                  * position 1 previously looked LOCKED and position 2 looked
-                 * BROKEN to the mechanics layer.  Every source door enters
-                 * the level closed; retain its record fields in a dedicated
-                 * non-overlapping metadata range. */
-                obj.state = 0; /* THERON_DOOR_STATE_CLOSED */
+                 * BROKEN to the mechanics layer. The map tile's bit 2 is
+                 * the initial closed flag (DMBUILDER6 src/tile.h:51-58,
+                 * dm_tile_door at 7f080387). Retain record fields separately. */
+                obj.state = (dd.maps[map].tiles[tx][ty] & 0x04u)
+                    ? THERON_DOOR_STATE_CLOSED : THERON_DOOR_STATE_OPEN;
                 obj.quantity = door.ornate;
                 obj.flags = ((uint32_t)pos <<
                              THERON_OBJ_F_SOURCE_POSITION_SHIFT);

@@ -106,6 +106,18 @@ static void verify_stage2_vce_palette(const char *path,
         assert(state.entries[0xe0u + i].bgr333 == (word & 0x01ffu));
         assert(state.entries[0xe0u + i].rgba ==
                tqr_bgr333_to_rgba(word & 0x01ffu));
+        /* Compare both palette consumers against the default PCE conversion
+         * used by Beetle PCE Fast for the authenticated VCE payload. */
+        {
+            const Theron_Track02PaletteEntry *entry =
+                &palette.groups[i / 16u].entries[i % 16u];
+            assert(entry->blue == 36u * (word & 7u));
+            assert(entry->red == 36u * ((word >> 3u) & 7u));
+            assert(entry->green == 36u * ((word >> 6u) & 7u));
+            assert(state.entries[0xe0u + i].rgba ==
+                   (0xff000000u | ((uint32_t)entry->red << 16u) |
+                    ((uint32_t)entry->green << 8u) | entry->blue));
+        }
     }
     {
         TQR_PaletteState rejected_state;

@@ -222,6 +222,8 @@ int main(int argc, char **argv) {
                           : THERON_TRACK02_MD5_US_ISO);
         const char *real_track02_marker = real_raw_track ? ".bin"
             : (real_is_jp ? "TQJP02" : "TQUS02");
+        size_t real_pcm_offset = 0u;
+        size_t real_pcm_bytes = 0u;
         if (real_cue && real_cue[0] &&
             (theron_v1_track01_cdda_handoff_from_verified_media(
                  real_cue, real_md5, &handoff) !=
@@ -233,12 +235,17 @@ int main(int argc, char **argv) {
                     strstr(handoff.audio_path, ".bin") == NULL)
                  : (strstr(handoff.audio_path, ".wav")
                      ? (handoff.audio_is_vorbis ||
+                        !theron_v1_track02_pcm_wave_data_span(
+                            handoff.audio_path, &real_pcm_offset, &real_pcm_bytes) ||
+                        handoff.audio_start_byte != real_pcm_offset ||
+                        handoff.audio_data_bytes != real_pcm_bytes ||
                         handoff.audio_start_byte == 0u ||
                         handoff.audio_sector_count == 0u ||
                         handoff.audio_start_byte > handoff.audio_file_bytes ||
-                        handoff.audio_file_bytes - handoff.audio_start_byte !=
-                            handoff.audio_sector_count *
-                                THERON_TRACK01_CDDA_SECTOR_BYTES)
+                        real_pcm_bytes > handoff.audio_file_bytes - handoff.audio_start_byte ||
+                        handoff.audio_sector_count !=
+                            real_pcm_bytes / THERON_TRACK01_CDDA_SECTOR_BYTES +
+                            (real_pcm_bytes % THERON_TRACK01_CDDA_SECTOR_BYTES != 0u))
                      : (!handoff.audio_is_vorbis ||
                         strstr(handoff.audio_path, ".ogg") == NULL))) ||
              strstr(handoff.track02_path, real_track02_marker) == NULL)) {

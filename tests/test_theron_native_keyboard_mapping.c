@@ -29,6 +29,19 @@ int main(void)
 
     CHECK(M11_TheronNavigationInputFromScancode(SDL_SCANCODE_Z) ==
           M12_MENU_INPUT_ACTION);
+    /* Title activation must enter the hold handler for every desktop alias. */
+    CHECK(M11_TheronNavigationInputFromScancode(SDL_SCANCODE_RETURN) ==
+          M12_MENU_INPUT_ACTION);
+    CHECK(M11_TheronNavigationInputFromScancode(SDL_SCANCODE_KP_ENTER) ==
+          M12_MENU_INPUT_ACTION);
+    CHECK(M11_TheronNavigationInputFromScancode(SDL_SCANCODE_SPACE) ==
+          M12_MENU_INPUT_ACTION);
+    CHECK(M11_TheronNavigationInputFromKeycode(SDLK_RETURN) ==
+          M12_MENU_INPUT_ACTION);
+    CHECK(M11_TheronNavigationInputFromKeycode(SDLK_KP_ENTER) ==
+          M12_MENU_INPUT_ACTION);
+    CHECK(M11_TheronNavigationInputFromKeycode(SDLK_SPACE) ==
+          M12_MENU_INPUT_ACTION);
     CHECK(M11_TheronNavigationInputFromScancode(SDL_SCANCODE_X) ==
           M12_MENU_INPUT_BACK);
 
@@ -63,6 +76,8 @@ int main(void)
     CHECK(M11_TheronGameplayInputFromScancode(SDL_SCANCODE_SPACE) ==
           M12_MENU_INPUT_ACTION);
     CHECK(M11_TheronGameplayInputFromScancode(SDL_SCANCODE_RETURN) ==
+          M12_MENU_INPUT_ACTION);
+    CHECK(M11_TheronGameplayInputFromScancode(SDL_SCANCODE_KP_ENTER) ==
           M12_MENU_INPUT_ACTION);
 
     CHECK(M11_TheronGameplayInputFromKeycode(SDLK_UP) ==
@@ -121,6 +136,18 @@ int main(void)
               SDL_SCANCODE_KP_3, 1) == M12_MENU_INPUT_TURN_RIGHT);
     CHECK(M11_TheronGameplayInputFromScancodeWithButtonII(
               SDL_SCANCODE_UP, 1) == M12_MENU_INPUT_UP);
+    CHECK(M11_TheronControlPanelInputWithButtonII(
+              M12_MENU_INPUT_STRAFE_LEFT, 0) == M12_MENU_INPUT_STRAFE_LEFT);
+    CHECK(M11_TheronControlPanelInputWithButtonII(
+              M12_MENU_INPUT_STRAFE_RIGHT, 0) == M12_MENU_INPUT_STRAFE_RIGHT);
+    CHECK(M11_TheronControlPanelInputWithButtonII(
+              M12_MENU_INPUT_STRAFE_LEFT, 1) == M12_MENU_INPUT_TURN_LEFT);
+    CHECK(M11_TheronControlPanelInputWithButtonII(
+              M12_MENU_INPUT_STRAFE_RIGHT, 1) == M12_MENU_INPUT_TURN_RIGHT);
+    CHECK(M11_TheronControlPanelInputWithButtonII(
+              M12_MENU_INPUT_UP, 1) == M12_MENU_INPUT_UP);
+    CHECK(M11_TheronControlPanelInputWithButtonII(
+              M12_MENU_INPUT_NONE, 1) == M12_MENU_INPUT_NONE);
 
     CHECK(M11_TheronGameplayInputFromKeycodeWithButtonII(
               SDLK_LEFT, 0) == M12_MENU_INPUT_STRAFE_LEFT);

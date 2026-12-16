@@ -1800,6 +1800,8 @@ static void assert_real_chests_are_not_itemrecords(
 static void assert_real_doors_preserve_record_without_runtime_aliases(
     const Theron_V1_World *world, unsigned int expected_doors) {
     unsigned int doors = 0u;
+    unsigned int open_doors = 0u;
+    unsigned int closed_doors = 0u;
 
     for (int i = 0; i < world->object_count; ++i) {
         const Theron_V1_Object *object = &world->objects[i];
@@ -1836,7 +1838,14 @@ static void assert_real_doors_preserve_record_without_runtime_aliases(
         assert(object->source_raw_size == source->raw_size);
         assert(memcmp(object->source_raw, source->raw, source->raw_size) == 0);
         assert(theron_v1_track02_door_decode(source->raw, &door) == 0);
-        assert(object->state == THERON_DOOR_STATE_CLOSED);
+        {
+            uint8_t tile = world->levels[object->dungeon_id - 1][object->level]
+                               .source_tiles[object->y][object->x];
+            assert(object->state == ((tile & 0x04u)
+                ? THERON_DOOR_STATE_CLOSED : THERON_DOOR_STATE_OPEN));
+            if (tile & 0x04u) ++closed_doors;
+            else ++open_doors;
+        }
         assert((object->flags & (THERON_DOOR_F_LOCKED |
                                  THERON_DOOR_F_SECRET |
                                  THERON_DOOR_F_BROKEN |
@@ -1863,6 +1872,11 @@ static void assert_real_doors_preserve_record_without_runtime_aliases(
         ++doors;
     }
     assert(doors == expected_doors);
+    /* Ak-Tu-Ba contains both initially open and initially closed doors. */
+    if (world->current_dungeon == 1) {
+        assert(open_doors > 0u);
+        assert(closed_doors > 0u);
+    }
 }
 
 typedef struct {
@@ -1960,13 +1974,6 @@ static void print_real_firestaff_routed_teleporter_metadata_census(
     const char *region, const Theron_TeleporterMetadataCensus *census,
     unsigned int expected_routes) {
     static const unsigned int expected[4][4][2][2] = {
-        [0][0][0][0] = 8u,
-        [0][1][0][0] = 1u,
-        [0][2][0][0] = 1u,
-        [0][2][0][1] = 1u,
-        [1][0][0][0] = 2u,
-        [1][0][1][0] = 1u,
-        [1][3][1][0] = 1u,
         [2][0][0][1] = 10u,
         [2][0][1][1] = 1u,
         [3][0][0][1] = 2u,
@@ -2398,7 +2405,10 @@ static void assert_real_door_source_gate_survives_save(
     size_t size;
 
     for (int i = 0; i < world->object_count; ++i) {
-        if (world->objects[i].type == THERON_OBJTYPE_DOOR) {
+        /* This test exercises the unresolved closed-door opening gate.
+         * Some authentic doors start open, where opening is a no-op. */
+        if (world->objects[i].type == THERON_OBJTYPE_DOOR &&
+            world->objects[i].state == THERON_DOOR_STATE_CLOSED) {
             door = &world->objects[i];
             break;
         }
@@ -6258,6 +6268,9 @@ static int authentic_teleporter_test_terminal(
     unsigned int chain_hops = 0u;
 
     *out_chain_hops = 0u;
+    if (!(source->flags &
+          (2u << THERON_OBJ_F_SOURCE_TELEPORTER_SCOPE_SHIFT)))
+        return 4; /* Active pad excludes the party. */
 
     for (unsigned int iteration = 0u;
          iteration < THERON_TELEPORTER_CHAIN_MAX;
@@ -6321,14 +6334,15 @@ static int authentic_teleporter_test_terminal(
                 !(target_teleporter->flags &
                   THERON_OBJ_F_TRACK02_COORD_LINK))
                 return 0;
-            if (target_teleporter->state != 0u) {
+            if (target_teleporter->state != 0u &&
+                (target_teleporter->flags &
+                 (2u << THERON_OBJ_F_SOURCE_TELEPORTER_SCOPE_SHIFT))) {
                 current = target_teleporter;
                 ++chain_hops;
                 *out_chain_hops = chain_hops;
                 continue;
             }
-            /* The source's C24C OPEN-bit test falls through on a closed
-             * arrival pad; it is a terminal tile, not another chain hop. */
+            /* A closed pad or one excluding the party ends this chain. */
             terminal_closed_teleporter = 1;
         }
         *out_level = target_level;
@@ -6423,6 +6437,7 @@ static void test_authentic_coordinate_teleporter_movement_corpus(
     unsigned int preview_comparisons = 0u;
     unsigned int preview_teleports = 0u;
     unsigned int preview_blocks = 0u;
+    unsigned int scope_excluded_routes = 0u;
     unsigned int direct_wall_routes_blocked = 0u;
     unsigned int cross_level_routes_tested = 0u;
     unsigned int closed_terminal_routes_tested = 0u;
@@ -6511,6 +6526,19 @@ static void test_authentic_coordinate_teleporter_movement_corpus(
 
             world->current_level = teleporter->level;
             world->party.leader_dir = approach_direction;
+            if (terminal_status == 4) {
+                memcpy(attempt_world, world, sizeof(*world));
+                assert(theron_v1_get_move_result(world, approach_direction) ==
+                       THERON_MOVE_OK);
+                assert(theron_v1_move_party_original_command(
+                           attempt_world, THERON_ORIGINAL_COMMAND_MOVE_FORWARD) ==
+                       THERON_MOVE_OK);
+                assert(attempt_world->party.leader_x == teleporter->x);
+                assert(attempt_world->party.leader_y == teleporter->y);
+                assert(attempt_world->party.leader_dir == approach_direction);
+                ++scope_excluded_routes;
+                continue;
+            }
             if (!missing_link_gate_checked) {
                 assert_authentic_teleporter_preview_fails_closed_without_link(
                     world, attempt_world, dungeon_id, teleporter,
@@ -6632,23 +6660,23 @@ static void test_authentic_coordinate_teleporter_movement_corpus(
             }
         }
     }
-    assert(routes_tested > 0u);
-    assert(preview_comparisons == 91u);
-    assert(preview_teleports == 45u);
-    assert(preview_blocks == 46u);
-    assert(cross_level_routes_tested > 0u);
-    assert(routes_tested == 41u);
-    assert(cross_level_routes_tested == 4u);
+    assert(preview_comparisons == 56u);
+    assert(scope_excluded_routes == 35u);
+    assert(preview_teleports + preview_blocks == preview_comparisons);
+    assert(preview_teleports == 28u);
+    assert(preview_blocks == 28u);
+    assert(routes_tested == 26u);
+    assert(cross_level_routes_tested == 0u);
     assert(closed_terminal_routes_tested == 8u);
     assert(chained_routes_tested == 0u);
-    assert(active_chain_roots == 14u);
-    assert(chained_wall_routes_blocked == 4u);
-    assert(direct_wall_routes_blocked == 42u);
+    assert(active_chain_roots == 4u);
+    assert(chained_wall_routes_blocked == 2u);
+    assert(direct_wall_routes_blocked == 26u);
     assert(unresolved_chained_routes_with_approach == 0u);
     assert(unresolved_chained_routes_blocked == 0u);
-    assert(special_terminal_routes_deferred == 9u);
+    assert(special_terminal_routes_deferred == 3u);
     assert(special_terminal_chains_deferred == 1u);
-    assert(chained_routes_without_floor_approach == 9u);
+    assert(chained_routes_without_floor_approach == 1u);
     assert(unresolved_chained_routes_blocked ==
            unresolved_chained_routes_with_approach);
     assert(missing_link_gate_checked == 1);
@@ -6720,6 +6748,45 @@ static void test_authentic_jp_akutuba_coordinate_teleporter(
     assert(world->party.leader_x == 2);
     assert(world->party.leader_y == 3);
     assert(world->transition_pending == 0);
+
+    /* Enter the same authentic pad with each facing using the appropriate
+     * movement command. Strafing must retain the incoming facing until the
+     * pad applies its source rotation. */
+    for (int facing = 0; facing < 4; ++facing) {
+        const int rotation = teleporter->quantity & 3;
+        const int expected = (teleporter->flags & (1u << 8))
+            ? rotation : ((facing + rotation) & 3);
+        world->party.leader_x = 1;
+        world->party.leader_y = 0;
+        world->party.leader_dir = (int8_t)facing;
+        assert(theron_v1_move_party_original_command(
+                   world, (uint8_t)(THERON_ORIGINAL_COMMAND_MOVE_FORWARD +
+                                     ((3 - facing) & 3))) ==
+               THERON_MOVE_TELEPORT);
+        assert(world->party.leader_x == 2 && world->party.leader_y == 3);
+        assert(world->party.leader_dir == expected);
+    }
+
+    /* Change only the decoded scope of the real pad to exercise the
+     * original actor-mask branch for objects and monsters. */
+    {
+        const uint32_t original_flags = teleporter->flags;
+        for (unsigned int scope = 0; scope < 2; ++scope) {
+            teleporter->flags =
+                (original_flags & ~THERON_OBJ_F_SOURCE_TELEPORTER_SCOPE_MASK) |
+                (scope << THERON_OBJ_F_SOURCE_TELEPORTER_SCOPE_SHIFT);
+            world->party.leader_x = 1;
+            world->party.leader_y = 0;
+            world->party.leader_dir = 3;
+            assert(theron_v1_get_move_result(world, 3) == THERON_MOVE_OK);
+            assert(theron_v1_move_party_original_command(
+                       world, THERON_ORIGINAL_COMMAND_MOVE_FORWARD) ==
+                   THERON_MOVE_OK);
+            assert(world->party.leader_x == 0 && world->party.leader_y == 0);
+            assert(world->party.leader_dir == 3);
+        }
+        teleporter->flags = original_flags;
+    }
 
     printf("  authentic JP Akutuba coordinate teleporter host route commits OK\n");
     free(world);

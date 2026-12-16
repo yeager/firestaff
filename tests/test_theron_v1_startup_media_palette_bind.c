@@ -95,9 +95,9 @@ static void check_real_palette(
     CHECK(evidence.palette.entries[0].red == 0);
     CHECK(evidence.palette.entries[0].green == 0);
     CHECK(evidence.palette.entries[0].blue == 0);
-    CHECK(evidence.palette.entries[15].red == 255);
-    CHECK(evidence.palette.entries[15].green == 255);
-    CHECK(evidence.palette.entries[15].blue == 255);
+    CHECK(evidence.palette.entries[15].red == 252);
+    CHECK(evidence.palette.entries[15].green == 252);
+    CHECK(evidence.palette.entries[15].blue == 252);
     CHECK(!theron_v1_startup_media_bind_runtime_palette(
         &world, track02, track02_bytes, md5));
     CHECK(!world.runtime_media.startup_palette_valid);

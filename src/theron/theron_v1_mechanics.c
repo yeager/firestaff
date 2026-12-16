@@ -488,6 +488,14 @@ static int queue_party_pose_change_events(
  * rejects wall arrivals; see
  * docs/source-lock/theron-disassembly/theron-runtime-spawn-capture.md:466-477.
  */
+/* Track 02 movement tests the decoded scope against the moving actor mask.
+ * The party mask is 2. The absolute bit is retained in source flag bit 8. */
+static int source_coordinate_teleporter_moves_party(
+    const Theron_V1_Object *teleporter) {
+    return (teleporter->flags &
+            (2u << THERON_OBJ_F_SOURCE_TELEPORTER_SCOPE_SHIFT)) != 0u;
+}
+
 static int source_coordinate_teleporter_query_resolves(
     const Theron_V1_World *world,
     const Theron_V1_Object *source) {
@@ -515,7 +523,9 @@ static int source_coordinate_teleporter_query_resolves(
         if (!current || current->dungeon_id != world->current_dungeon ||
             current->type != THERON_OBJTYPE_TELEPORTER ||
             !(current->flags & THERON_OBJ_F_TRACK02_COORD_LINK) ||
-            current->state == 0u || current->level < 0 ||
+            current->state == 0u ||
+            !source_coordinate_teleporter_moves_party(current) ||
+            current->level < 0 ||
             current->level >= THERON_MAX_LEVELS_PER_DUNGEON)
             return 0;
         for (unsigned int i = 0u; i < visited_count; ++i) {
@@ -563,7 +573,8 @@ static int source_coordinate_teleporter_query_resolves(
             return 0;
         /* A closed destination pad is a terminal arrival, just as in the
          * mutating resolver; it is not another link in the chain. */
-        if (current->state == 0u)
+        if (current->state == 0u ||
+            !source_coordinate_teleporter_moves_party(current))
             return 1;
     }
     return 0;
@@ -658,7 +669,8 @@ Theron_MoveResult theron_v1_get_move_result(const Theron_V1_World *world, int di
         }
         if (teleporter &&
             (teleporter->flags & THERON_OBJ_F_TRACK02_COORD_LINK)) {
-            if (teleporter->state == 0u)
+            if (teleporter->state == 0u ||
+                !source_coordinate_teleporter_moves_party(teleporter))
                 return THERON_MOVE_OK;
             if (!source_coordinate_teleporter_query_resolves(world,
                                                               teleporter))
@@ -693,7 +705,8 @@ int theron_v1_move_party_original_command(Theron_V1_World *world,
     result = theron_v1_move_party(
         world, (facing + command_type -
                 THERON_ORIGINAL_COMMAND_MOVE_FORWARD) & 3);
-    world->party.leader_dir = (int8_t)facing;
+    if (result != THERON_MOVE_TELEPORT)
+        world->party.leader_dir = (int8_t)facing;
     return result;
 }
 
@@ -767,16 +780,18 @@ static int move_party_internal(Theron_V1_World *world, int direction) {
             world, world->current_level, nx, ny,
             THERON_OBJTYPE_TELEPORTER);
         /* An authenticated Track 02 pad with the source OPEN attribute
-         * clear is ordinary passable floor.  AKUTUBA M0 (2,1), raw B4,
-         * exercises this route in the original; B8 pads activate. */
+         * clear is ordinary passable floor. Pads excluding the party are
+         * also passable without teleporting the party. */
         if (teleporter &&
             (teleporter->flags & THERON_OBJ_F_TRACK02_COORD_LINK) &&
-            teleporter->state == 0u) {
+            (teleporter->state == 0u ||
+             !source_coordinate_teleporter_moves_party(teleporter))) {
             tile = THERON_SQUARE_FLOOR;
         } else {
             const int previous_level = world->current_level;
             const int previous_x = world->party.leader_x;
             const int previous_y = world->party.leader_y;
+            const int previous_facing = world->party.leader_dir;
             const int previous_transition_pending = world->transition_pending;
             const int previous_transition_type = world->transition_type;
             const int previous_target_level = world->transition_target_level;
@@ -800,6 +815,7 @@ static int move_party_internal(Theron_V1_World *world, int direction) {
                 world->current_level = previous_level;
                 world->party.leader_x = previous_x;
                 world->party.leader_y = previous_y;
+                world->party.leader_dir = (int8_t)previous_facing;
                 world->transition_pending = previous_transition_pending;
                 world->transition_type = previous_transition_type;
                 world->transition_target_level = previous_target_level;
@@ -1086,6 +1102,7 @@ int theron_v1_teleporter_resolve(Theron_V1_World *world, int x, int y) {
     int iteration = 0;
     int cx = x, cy = y;
     int current_level = world->current_level;
+    int party_facing = world->party.leader_dir & 3;
 
     while (iteration < THERON_TELEPORTER_CHAIN_MAX) {
         Theron_V1_Object *o = theron_v1_control_object_at(
@@ -1102,6 +1119,9 @@ int theron_v1_teleporter_resolve(Theron_V1_World *world, int x, int y) {
             return -1;
         if ((o->flags & THERON_OBJ_F_TRACK02_COORD_LINK) && o->state == 0u)
             return -1;
+        if ((o->flags & THERON_OBJ_F_TRACK02_COORD_LINK) &&
+            !source_coordinate_teleporter_moves_party(o))
+            return -1;
 
         /* Find the teleporter's target */
         int link_id = o->linked_id;
@@ -1109,6 +1129,16 @@ int theron_v1_teleporter_resolve(Theron_V1_World *world, int x, int y) {
         int target_x = 0;
         int target_y = 0;
         if (o->flags & THERON_OBJ_F_TRACK02_COORD_LINK) {
+            /* Track 02 movement preserves the absolute flag across the
+             * rotation decode (PHP/PLP), adds the old facing for relative
+             * rotation, and masks it to two bits before setting facing.
+             * Apply each traversed pad in order, committing only on arrival.
+             * JP Track 02 instruction bytes at the coordinate route:
+             * 20 A9 53 08 20 B0 53 28 D0 05 18 65 3F 29 03 20 DD 45.
+             */
+            party_facing = (o->flags & (1u << 8))
+                ? (o->quantity & 3)
+                : ((party_facing + o->quantity) & 3);
             target_x = link_id & 0x1F;
             target_y = (link_id >> 5) & 0x1F;
             target_level = (link_id >> 10) & 0x3F;
@@ -1142,7 +1172,9 @@ int theron_v1_teleporter_resolve(Theron_V1_World *world, int x, int y) {
                     !(target_teleporter->flags &
                       THERON_OBJ_F_TRACK02_COORD_LINK))
                     return -1;
-                if (target_teleporter->state != 0u) {
+                if (target_teleporter->state != 0u &&
+                    source_coordinate_teleporter_moves_party(
+                        target_teleporter)) {
                     cx = target_x;
                     cy = target_y;
                     current_level = target_level;
@@ -1161,6 +1193,7 @@ int theron_v1_teleporter_resolve(Theron_V1_World *world, int x, int y) {
             world->transition_target_level = target_level;
             world->party.leader_x = target_x;
             world->party.leader_y = target_y;
+            world->party.leader_dir = (int8_t)party_facing;
             /* THQUEST.ASM:T600's coordinate path is recorded at
              * docs/source-lock/theron-disassembly/theron-runtime-spawn-capture.md:466-476.
              * The ADPCM trace proves transport, not event/sample ownership

@@ -155,6 +155,9 @@ M12_MenuInput M11_TheronNavigationInputFromScancode(int scancode)
          * selection and Button II to cancel.  Keep Z/X layout-stable across
          * keyboard layouts, as in the documented desktop controller map. */
         case SDL_SCANCODE_Z:
+        case SDL_SCANCODE_RETURN:
+        case SDL_SCANCODE_KP_ENTER:
+        case SDL_SCANCODE_SPACE:
             return M12_MENU_INPUT_ACTION;
         case SDL_SCANCODE_X:
             return M12_MENU_INPUT_BACK;
@@ -304,6 +307,9 @@ M12_MenuInput M11_TheronNavigationInputFromKeycode(int keycode)
         case SDLK_x: return M12_MENU_INPUT_BACK;
 #endif
         case SDLK_UP: return M12_MENU_INPUT_UP;
+        case SDLK_RETURN: return M12_MENU_INPUT_ACTION;
+        case SDLK_KP_ENTER: return M12_MENU_INPUT_ACTION;
+        case SDLK_SPACE: return M12_MENU_INPUT_ACTION;
         case SDLK_KP_8: return M12_MENU_INPUT_UP;
         case SDLK_DOWN: return M12_MENU_INPUT_DOWN;
         case SDLK_KP_2: return M12_MENU_INPUT_DOWN;
@@ -360,6 +366,7 @@ M12_MenuInput M11_TheronGameplayInputFromScancode(int scancode)
          * conventional Return/Space aliases below for the DM1-like layout. */
         case SDL_SCANCODE_Z:
         case SDL_SCANCODE_RETURN:
+        case SDL_SCANCODE_KP_ENTER:
         case SDL_SCANCODE_SPACE:
             return M12_MENU_INPUT_ACTION;
         case SDL_SCANCODE_X:
@@ -519,6 +526,16 @@ M12_MenuInput M11_TheronGameplayInputFromKeycodeWithButtonII(
         }
     }
     return M11_TheronGameplayInputFromKeycode(keycode);
+}
+
+M12_MenuInput M11_TheronControlPanelInputWithButtonII(
+    M12_MenuInput input, int buttonIIHeld)
+{
+    if (buttonIIHeld) {
+        if (input == M12_MENU_INPUT_STRAFE_LEFT) return M12_MENU_INPUT_TURN_LEFT;
+        if (input == M12_MENU_INPUT_STRAFE_RIGHT) return M12_MENU_INPUT_TURN_RIGHT;
+    }
+    return input;
 }
 
 M12_MenuInput M11_TheronMouseButtonToInput(int button)

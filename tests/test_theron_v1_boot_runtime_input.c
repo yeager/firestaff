@@ -323,6 +323,19 @@ static int test_turn_event_capacity_failure_reports_blocked(void)
         live_actuator->y = source->y;
         live_actuator->source_ref = source->source_ref;
         live_actuator->source_index = source->source_index;
+        /* Match the live object's complete source identity, as the Track 02
+         * loader does. Otherwise the actuator is rejected before the queue
+         * capacity check and this fixture cannot exercise a failed turn. */
+        live_actuator->source_origin_valid = 1u;
+        live_actuator->source_dungeon = (uint8_t)source->dungeon_id;
+        live_actuator->source_level = (uint8_t)source->level;
+        live_actuator->source_x = (uint8_t)source->x;
+        live_actuator->source_y = (uint8_t)source->y;
+        live_actuator->source_next_ref = source->next_ref;
+        live_actuator->source_category = source->category;
+        live_actuator->source_position = source->position;
+        live_actuator->source_raw_size = source->raw_size;
+        memcpy(live_actuator->source_raw, source->raw, source->raw_size);
         live_actuator->state = TQ_ACT_FLOOR_PARTY;
         world.party.champion_count = 1;
         world.source_actuator_event_count =
@@ -459,6 +472,38 @@ static int test_exit_dungeon(void)
            "scope should be MOVE");
     ASSERT(strcmp(receipt.status, "EXIT DUNGEON") == 0,
            "status should be EXIT DUNGEON");
+    PASS();
+    return 1;
+}
+
+static int test_lateral_exit_dungeon(void)
+{
+    static const int inputs[] = {
+        M12_MENU_INPUT_STRAFE_LEFT, M12_MENU_INPUT_STRAFE_RIGHT
+    };
+    static const int directions[] = { THERON_DIR_EAST, THERON_DIR_WEST };
+    Theron_V1_World world;
+    Theron_V1_BootRuntimeInputReceipt receipt;
+
+    TEST("Both lateral moves hand off when entering an exit");
+    for (unsigned int i = 0; i < sizeof(inputs) / sizeof(inputs[0]); ++i) {
+        setup_room_with_exit(&world);
+        world.party.leader_dir = directions[i];
+        ASSERT(theron_v1_boot_runtime_handle_m12_input(
+                   &world, NULL, inputs[i], &receipt) == 1,
+               "lateral exit should be handled");
+        ASSERT(receipt.result ==
+                   THERON_V1_BOOT_RUNTIME_INPUT_RESULT_EXIT_DUNGEON,
+               "lateral exit should hand off to stage select");
+        ASSERT(receipt.exited && !receipt.moved,
+               "exit should be reported without a normal move");
+        ASSERT(receipt.exit_receipt.result == THERON_STARTUP_OK &&
+                   receipt.exit_receipt.host_receipt.input_result ==
+                       THERON_STARTUP_INPUT_RESULT_REDRAW,
+               "lateral exit should carry the startup handoff receipt");
+        ASSERT(receipt.party_dir == directions[i],
+               "lateral exit should preserve facing");
+    }
     PASS();
     return 1;
 }
@@ -728,6 +773,7 @@ int main(void)
     test_move_backward();
     test_move_blocked();
     test_exit_dungeon();
+    test_lateral_exit_dungeon();
     test_wait_tick();
     test_button_ii_does_not_tick_world();
     test_idle_tick();

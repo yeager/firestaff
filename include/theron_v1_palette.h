@@ -145,12 +145,18 @@ static inline uint32_t tqr_bgr444_to_rgba(uint16_t bgr444) {
 
 /* HuC6260 GRB333 → RGBA8 expansion (real PCE VCE format).
  * 9-bit color: G[8:6] R[5:3] B[2:0], 3 bits per channel.
- * Multiply by 36 to expand 0-7 → 0-252. */
+ * Match Beetle PCE Fast's default VDC_SetPixelFormat conversion,
+ * 36 * component (0..252). Custom emulator color maps may differ. */
+static inline uint8_t tqr_pce_component_to_rgb8(unsigned value) {
+    return (uint8_t)((value & 7u) * 36u);
+}
 static inline uint32_t tqr_bgr333_to_rgba(uint16_t bgr333) {
     unsigned b =  bgr333        & 0x7;
     unsigned r = (bgr333 >> 3)  & 0x7;
     unsigned g = (bgr333 >> 6)  & 0x7;
-    return 0xFF000000U | ((r * 36) << 16) | ((g * 36) << 8) | (b * 36);
+    return 0xFF000000U | ((uint32_t)tqr_pce_component_to_rgb8(r) << 16) |
+           ((uint32_t)tqr_pce_component_to_rgb8(g) << 8) |
+           tqr_pce_component_to_rgb8(b);
 }
 
 /* Initialize an unbound palette.  All entries remain zero until verified

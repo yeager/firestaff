@@ -2100,10 +2100,6 @@ Theron_Track02SignalStatus theron_v1_track02_decode_4bpp_tile(
                         : THERON_TRACK02_SIGNAL_NOT_FOUND;
 }
 
-static uint8_t expand_pce_palette_component(uint16_t value) {
-    return (uint8_t)((value * 255u + 3u) / 7u);
-}
-
 Theron_Track02SignalStatus theron_v1_track02_decode_4bpp_palette(
     const uint8_t *palette_bytes,
     size_t palette_size,
@@ -2132,9 +2128,9 @@ Theron_Track02SignalStatus theron_v1_track02_decode_4bpp_palette(
         /* HuC6260 CTW/CTR: B=bits 0..2, R=bits 3..5, G=bits 6..8.
          * This decodes a caller-supplied, separately verified payload only;
          * it does not identify a Track 02 palette window or promote it. */
-        entry->blue = expand_pce_palette_component(raw_word & 0x0007u);
-        entry->red = expand_pce_palette_component((raw_word >> 3u) & 0x0007u);
-        entry->green = expand_pce_palette_component((raw_word >> 6u) & 0x0007u);
+        entry->blue = tqr_pce_component_to_rgb8(raw_word & 0x0007u);
+        entry->red = tqr_pce_component_to_rgb8((raw_word >> 3u) & 0x0007u);
+        entry->green = tqr_pce_component_to_rgb8((raw_word >> 6u) & 0x0007u);
         if (raw_word != 0u) {
             ++out_palette->nonblack_entry_count;
         }

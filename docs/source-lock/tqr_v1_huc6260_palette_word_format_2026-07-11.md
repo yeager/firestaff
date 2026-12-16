@@ -39,3 +39,8 @@ existing raw/MODE1 provenance and explicitly leaves both
 
 No Track 02 palette offset, object table, non-startup level record, or runtime
 route is established by this note.
+
+For RGB8 output, both palette paths use `36 * component` (0–252), matching
+the default conversion in [Beetle PCE Fast's VDC_SetPixelFormat](https://github.com/libretro/beetle-pce-fast-libretro/blob/2e08e70fdb558ad865b738d48ffab5b03c4716e7/mednafen/pce_fast/vdc.c#L250-L269).
+The hardware format defines the 3-bit components. This conversion is a host
+display convention and does not establish an analog calibration.
