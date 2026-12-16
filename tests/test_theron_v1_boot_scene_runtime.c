@@ -11,6 +11,44 @@ static Theron_V1_VdcDevice vdc;
 static TheronV1VcePalettePorts vce;
 static Theron_V1_Viewport viewport;
 
+/* The independently retained stream and stage projections must agree for
+ * every record admitted to the bounded stage-copy path. */
+static void check_stage_streams(const Theron_V1_BootProfile *profile, bool jp)
+{
+    const TheronV1SceneRecordStreams *streams = &profile->scene_record_streams;
+    const uint8_t *valid = jp ? profile->scene_stage_text_names_jp.valid :
+                                profile->scene_stage_text_names_us.valid;
+    const uint8_t *name_size = jp ? profile->scene_stage_text_names_jp.name_size :
+                                    profile->scene_stage_text_names_us.name_size;
+    const uint8_t *aux_size = jp ? profile->scene_stage_text_names_jp.auxiliary_size :
+                                   profile->scene_stage_text_names_us.auxiliary_size;
+    const uint16_t *packed = jp ? profile->scene_stage_text_names_jp.packed :
+                                  profile->scene_stage_text_names_us.packed;
+    const uint8_t (*names)[8] = jp ? profile->scene_stage_text_names_jp.names :
+                                     profile->scene_stage_text_names_us.names;
+    const uint8_t (*aux)[20] = jp ? profile->scene_stage_text_names_jp.auxiliary :
+                                      profile->scene_stage_text_names_us.auxiliary;
+    unsigned admitted = 0;
+    for (unsigned i = 0; i < 17; ++i) {
+        if (!valid[i]) continue;
+        ++admitted;
+        assert(streams->valid[i] && streams->first_three_fit[i] &&
+               streams->packed[i] == packed[i]);
+        uint8_t fields[2][20] = {{0}};
+        unsigned field = 0, n = 0, a = 0;
+        for (unsigned j = 0; j < streams->length[i] && field < 3; ++j) {
+            uint8_t c = streams->bytes[i][j];
+            if (c == 0x0a) { ++field; continue; }
+            if (!field) { assert(n < 7); fields[0][n++] = c; }
+            else { assert(a < 19); fields[1][a++] = c; }
+        }
+        assert(field == 3 && name_size[i] == n + 1 && aux_size[i] == a + 1);
+        assert(!memcmp(names[i], fields[0], n + 1));
+        assert(!memcmp(aux[i], fields[1], a + 1));
+    }
+    assert(admitted == 8);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 4) return 77;
@@ -32,6 +70,8 @@ int main(int argc, char **argv)
     assert(profile && world && profile->assets_verified &&
         profile->scene_stage_text_source.ready && profile->scene_record_streams.ready);
     if (jp) assert(profile->scene_stage_text_names_jp.ready);
+    else assert(profile->scene_stage_text_names_us.ready);
+    check_stage_streams(profile, jp);
     theron_v1_world_init(world);
     assert(theron_v1_startup_runtime_load_initial_level_verified_only(world, raw,
         length, md5, THERON_DUNGEON_1_AKUTUBA, NULL, 0));
