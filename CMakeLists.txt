@@ -49512,6 +49512,12 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_frame3800_surface PROPERTIES
         SKIP_RETURN_CODE 77
         LABELS "theron;capture;real_data")
+    add_test(NAME theron_v1_teleporter_disassembly
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_teleporter_disassembly.py)
+    set_tests_properties(theron_v1_teleporter_disassembly PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "theron;disassembly;real_data")
 
     add_executable(test_theron_v1_srm_launch_discovery
         tests/test_theron_v1_srm_launch_discovery.c

@@ -44,3 +44,16 @@ port trace has its own sequence and timestamp, so its sequence cannot be
 joined directly to the shared-event sequences of other probes. Until those
 joins and code paths are verified, the hardware compositor remains a
 screen-space reference.
+
+For captures with a shared event sequence, the following diagnostic joins
+the existing TIA, RAM writer and VWR commit formats.
+
+```sh
+python3 scripts/join_theron_tia_vram_ram.py "$TIA_TRACE" "$RAM_WRITES" "$VWR_COMMITS"
+```
+
+It checks adjacent low/high TIA writes against the VWR word and preceding
+observed RAM writes. The TIA observer covers only `$4600–$46FF`, and VWR
+traces exclude DMA writes. Missing writes, trace caps and unobserved producers
+limit the result. A joined byte does not identify a map cell or pose. No
+authentic co-captured triplet has yet been verified.

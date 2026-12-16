@@ -20,6 +20,24 @@ relative rotation on the party route. The packed field layout also matches
 the reference CSB implementation. The scope test and movement instructions
 above are from Theron's own JP data.
 
+The instruction sequence after the call to `$45DD` contains an inline word
+`$58EC` at `$C2D8–$C2D9`. The projected helper adjusts its return address past
+that word, so execution resumes at `$C2DA` with `BRA $C328`. The projected
+`$C328` path exits to `$C446` when `$A6` is nonzero. Otherwise it reaches
+`$C435`, which decrements the 16-bit counter and branches to `$C23B` while
+the counter is nonzero. The counter is initialized to 1000 at `$C233`.
+The destination comparison at `$C27A–$C299` sets `$A6` for a self-link.
+This establishes a source candidate for re-testing destination tiles and
+terminating self-links. The live MPR mapping for the helper invocation and
+the complete side effects remain unverified. The host's shorter chain guard
+and cycle rejection can differ from the original counter behavior.
+
+The CTest `theron_v1_teleporter_disassembly` checks the instruction anchors,
+inline branch and coordinate transfer against the hash-identified private JP
+and US Track 02 BINs. Set `FIRESTAFF_THERON_TRACK02_JP_RAW` and
+`FIRESTAFF_THERON_TRACK02_RAW` to run both editions. This is a static source
+projection check and does not establish the live bank mapping.
+
 The native regression uses the authentic Ak-Tu-Ba coordinate pad for four
 incoming facings and changes only the decoded scope for the excluded-party
 cases. This checks the host implementation against the decoded fields.
