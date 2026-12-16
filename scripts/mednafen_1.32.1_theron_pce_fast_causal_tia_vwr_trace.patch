@@ -1,0 +1,177 @@
+--- a/src/pce_fast/pce.cpp
++++ b/src/pce_fast/pce.cpp
+@@ -647,9 +647,114 @@
+   fflush(stderr);
+  }
+ }
++
++/* Private reference-only causal probe. */
++extern bool TheronTracePCEFastVWRTraceGateOpen;
++extern uint32 TheronTraceCDSharedEventSequence;
++struct TheronCausalByte
++{
++ uint32 event;
++ uint16 pc;
++ uint8 value;
++ bool valid;
++};
++static TheronCausalByte TheronCausalRAM[8192];
++struct TheronCausalWindowConfig
++{
++ bool enabled;
++ unsigned first, last, lead;
++};
++static const TheronCausalWindowConfig &TheronCausalConfig(void)
++{
++ static TheronCausalWindowConfig config = {false, 0, 0, 10};
++ static bool initialized = false;
++ if(!initialized)
++ {
++  initialized = true;
++  const char *path = getenv("FIRESTAFF_THERON_CAUSAL_TIA_TRACE");
++  const char *window = getenv("FIRESTAFF_THERON_CAUSAL_FRAME_WINDOW");
++  char *end = NULL;
++  if(path && *path && window && *window >= '0' && *window <= '9')
++  {
++   unsigned long first = strtoul(window, &end, 10);
++   if(end && *end == ':' && end[1] >= '0' && end[1] <= '9')
++   {
++    char *tail = NULL;
++    unsigned long last = strtoul(end + 1, &tail, 10);
++    if(tail && !*tail && first <= last && last <= 10000000UL)
++    {
++     config.enabled = true;
++     config.first = (unsigned)first;
++     config.last = (unsigned)last;
++    }
++   }
++  }
++  const char *lead = getenv("FIRESTAFF_THERON_CAUSAL_RAM_LEAD_FRAMES");
++  if(config.enabled && lead && *lead >= '0' && *lead <= '9')
++  {
++   char *tail = NULL;
++   unsigned long parsed = strtoul(lead, &tail, 10);
++   if(tail && !*tail && parsed <= 10000UL) config.lead = (unsigned)parsed;
++  }
++ }
++ return config;
++}
++bool TheronCausalEnabled(void)
++{
++ return TheronCausalConfig().enabled;
++}
++bool TheronCausalInWindow(bool with_lead)
++{
++ const TheronCausalWindowConfig &c = TheronCausalConfig();
++ unsigned first = with_lead && c.first > c.lead ? c.first - c.lead :
++                  (with_lead ? 0 : c.first);
++ return c.enabled && TheronPCEFastScriptFrame >= first &&
++        TheronPCEFastScriptFrame <= c.last;
++}
++static void TheronCausalRAMWrite(uint32 physical, uint8 value)
++{
++ if(!TheronCausalInWindow(true) || !TheronTracePCEFastVWRTraceGateOpen ||
++    physical < 0x1f0000 || physical >= 0x1f2000)
++  return;
++ TheronCausalByte &byte = TheronCausalRAM[physical & 0x1fff];
++ byte.event = TheronTraceCDSharedEventSequence++;
++ byte.pc = TheronTraceInstructionPC;
++ byte.value = value;
++ byte.valid = true;
++}
++void TheronCausalTIASource(uint32 source, uint32 destination, uint8 value)
++{
++ if(!TheronCausalInWindow(false) || !TheronTracePCEFastVWRTraceGateOpen ||
++    source < 0x1f0000 || source >= 0x1f2000 ||
++    (destination != 0x1fe002 && destination != 0x1fe003))
++  return;
++ static FILE *trace = NULL;
++ static unsigned count = 0;
++ static bool attempted = false;
++ if(!attempted)
++ {
++  attempted = true;
++  const char *path = getenv("FIRESTAFF_THERON_CAUSAL_TIA_TRACE");
++  if(path && *path) trace = fopen(path, "wx");
++  if(trace)
++   fputs("FIRESTAFF_THERON_CAUSAL_TIA_V1 shared=TheronTraceCDSharedEventSequence scope=ram-to-vdc-tia-after-input-gate\n", trace);
++ }
++ if(!trace || count >= 8192) return;
++ const TheronCausalByte &byte = TheronCausalRAM[source & 0x1fff];
++ const uint32 event = TheronTraceCDSharedEventSequence++;
++ fprintf(trace, "causal_tia frame=%u row=%u event_sequence=%u pc=%04x physical_pc=%06x source=%06x destination=%06x value=%02x writer_valid=%u writer_event=%u writer_pc=%04x writer_value=%02x\n",
++         TheronPCEFastScriptFrame, count++, event, TheronTraceInstructionPC, TheronTraceInstructionPhysicalPC,
++         source, destination, value, byte.valid ? 1 : 0,
++         byte.valid ? byte.event : 0, byte.valid ? byte.pc : 0,
++         byte.valid ? byte.value : 0);
++ if(count == 8192) fputs("causal_tia_limit_reached=8192\n", trace);
++ fflush(trace);
++}
++
+ void TheronTracePCEFastMainRAMTargetWrite(uint32 logical_address,
+                                          uint32 physical_address, uint8 value)
+ {
++ TheronCausalRAMWrite(physical_address, value);
+  static FILE *trace = NULL;
+  static bool trace_attempted = false;
+  static bool truncated_reported = false;
+--- a/src/pce_fast/huc6280.cpp
++++ b/src/pce_fast/huc6280.cpp
+@@ -2290,6 +2290,8 @@
+   fflush(trace);
+  }
+ }
++extern bool TheronCausalEnabled(void);
++extern void TheronCausalTIASource(uint32 source, uint32 destination, uint8 value);
+ static INLINE void TheronTIAByteTraceTransfer(unsigned int source, unsigned int destination)
+ {
+  const unsigned int source_slot = source >> 13;
+@@ -2299,6 +2301,7 @@
+  const unsigned int destination_slot = destination >> 13;
+  const uint8 destination_mpr = HuCPU.MPR[destination_slot];
+  const uint32 destination_physical = ((uint32)destination_mpr << 13) | (destination & 0x1FFF);
++ if(TheronCausalEnabled()) TheronCausalTIASource(source_physical, destination_physical, value);
+  WrMem(destination, value);
+  FILE *trace = TheronTIAByteTraceOpen();
+  if(!trace)
+@@ -2324,9 +2327,19 @@
+  fflush(trace);
+ }
+FIRESTAFF_PATCH_BLANK_CONTEXT
++
++static INLINE void TheronCausalTIATransfer(unsigned int source, unsigned int destination)
++{
++ const uint32 src_phys = ((uint32)HuCPU.MPR[source >> 13] << 13) | (source & 0x1fff);
++ const uint32 dst_phys = ((uint32)HuCPU.MPR[destination >> 13] << 13) | (destination & 0x1fff);
++ const uint8 value = RdMem(source);
++ TheronCausalTIASource(src_phys, dst_phys, value);
++ WrMem(destination, value);
++}
++
+ #define BMT_TDD	BMT_PREHONK(TDD); do { ADDCYC(6); WrMem(HuCPU.bmt_dest, RdMem(HuCPU.bmt_src)); HuCPU.bmt_src--; HuCPU.bmt_dest--; BMT_HONKHONK(TDD); HuCPU.bmt_length--; } while(HuCPU.bmt_length);
+ #define BMT_TAI BMT_PREHONK(TAI); {HuCPU.bmt_alternate = 0; do { ADDCYC(6); WrMem(HuCPU.bmt_dest, RdMem(HuCPU.bmt_src + HuCPU.bmt_alternate)); HuCPU.bmt_dest++; HuCPU.bmt_alternate ^= 1; BMT_HONKHONK(TAI); HuCPU.bmt_length--; } while(HuCPU.bmt_length); }
+-#define BMT_TIA BMT_PREHONK(TIA); {HuCPU.bmt_alternate = 0; if(TheronTraceInstructionPC == 0x468C) TheronTIAByteTraceStart(); do { ADDCYC(6); if(TheronTraceInstructionPC == 0x468C) TheronTIAByteTraceTransfer(HuCPU.bmt_src, HuCPU.bmt_dest + HuCPU.bmt_alternate); else WrMem(HuCPU.bmt_dest + HuCPU.bmt_alternate, RdMem(HuCPU.bmt_src)); HuCPU.bmt_src++; HuCPU.bmt_alternate ^= 1; BMT_HONKHONK(TIA); HuCPU.bmt_length--; } while(HuCPU.bmt_length); }FIRESTAFF_PATCH_TRAILING_SPACE
++#define BMT_TIA BMT_PREHONK(TIA); {HuCPU.bmt_alternate = 0; if(TheronTraceInstructionPC == 0x468C) TheronTIAByteTraceStart(); do { ADDCYC(6); if(TheronTraceInstructionPC == 0x468C) TheronTIAByteTraceTransfer(HuCPU.bmt_src, HuCPU.bmt_dest + HuCPU.bmt_alternate); else if(TheronCausalEnabled()) TheronCausalTIATransfer(HuCPU.bmt_src, HuCPU.bmt_dest + HuCPU.bmt_alternate); else WrMem(HuCPU.bmt_dest + HuCPU.bmt_alternate, RdMem(HuCPU.bmt_src)); HuCPU.bmt_src++; HuCPU.bmt_alternate ^= 1; BMT_HONKHONK(TIA); HuCPU.bmt_length--; } while(HuCPU.bmt_length); }FIRESTAFF_PATCH_TRAILING_SPACE
+ #define BMT_TII BMT_PREHONK(TII); do { ADDCYC(6); WrMem(HuCPU.bmt_dest, RdMem(HuCPU.bmt_src)); HuCPU.bmt_src++; HuCPU.bmt_dest++; BMT_HONKHONK(TII); HuCPU.bmt_length--; } while(HuCPU.bmt_length);FIRESTAFF_PATCH_TRAILING_SPACE
+ #define BMT_TIN BMT_PREHONK(TIN); do { ADDCYC(6); WrMem(HuCPU.bmt_dest, RdMem(HuCPU.bmt_src)); HuCPU.bmt_src++; BMT_HONKHONK(TIN); HuCPU.bmt_length--; } while(HuCPU.bmt_length);
+FIRESTAFF_PATCH_BLANK_CONTEXT
+--- a/src/pce_fast/vdc.cpp
++++ b/src/pce_fast/vdc.cpp
+@@ -69,6 +69,9 @@
+ static uint16 TheronPCEFastVRAMCommitInputRaw;
+ static bool TheronPCEFastVRAMCommitInputModeInitialized;
+ extern uint32 TheronTraceCDSharedEventSequence;
++extern unsigned TheronPCEFastScriptFrame;
++extern bool TheronCausalEnabled(void);
++extern bool TheronCausalInWindow(bool with_lead);
+ extern bool TheronTracePCEFastVWRTraceGateOpen;
+FIRESTAFF_PATCH_BLANK_CONTEXT
+ /* HuC6280 opcode fetches use FastPageR in mednafen-1.32.1
+@@ -111,6 +114,7 @@
+ static void TheronTracePCEFastVRAMCommit(int chip, uint32 display_counter,
+                                          uint16 address, uint16 value)
+ {
++ if(TheronCausalEnabled() && !TheronCausalInWindow(false)) return;
+  if(TheronPCEFastVRAMCommitDisabled ||
+     TheronPCEFastVRAMCommitCount >= TheronPCEFastVRAMCommitLimit)
+   return;

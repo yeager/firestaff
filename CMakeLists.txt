@@ -49535,6 +49535,11 @@ if(BUILD_TESTING AND THERON_SOURCES)
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_join_theron_tia_vram_ram.py)
     set_tests_properties(theron_tia_vram_ram_join_format PROPERTIES
         LABELS "theron;trace;format")
+    add_test(NAME theron_causal_tia_vwr_format
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_pce_fast_causal_tia_vwr.py)
+    set_tests_properties(theron_causal_tia_vwr_format PROPERTIES
+        LABELS "theron;trace;format")
 
     add_executable(test_theron_v1_srm_launch_discovery
         tests/test_theron_v1_srm_launch_discovery.c
