@@ -12,3 +12,8 @@ from the Track 02 routine. The caller supplies the receipt from the original
 media reader and owns dispatch. The adapter leaves other palette entries
 unchanged. Its media test checks original JP and US identities and compares
 the resulting entries with the existing source decoder.
+
+The native frame adapter combines a stable VDC snapshot with the VCE
+palette and converts indexed pixels to 0xAARRGGBB. The private frame
+regression uploads the captured palette through the ports and compares
+the resulting pixels with both authenticated JP frame surfaces.

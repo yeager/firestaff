@@ -1,3 +1,13 @@
+## 2026-12-16 — connect native scene and palette transports
+
+The first case 1 scene commands now reach native VDC writes. The selected
+champion byte is independent of the host surface capacity. The native VCE
+palette ports accept the verified stage-2 upload, and the combined VDC/VCE
+frame adapter matches the two authenticated JP frame surfaces. The bounded
+CDDA work-byte transition is also modeled. The initial selection byte and split CDDA IRQ transitions now have bounded
+source helpers. Live scene ownership and complete gameplay remain open. See [scene](docs/THERON_V1_SCENE_CASE1.md) and
+[palette](docs/THERON_V1_VCE_PALETTE_PORTS.md).
+
 ## 2026-12-16 — decode map chain steps and System Card audio requests
 
 The bounded map-chain planner resolves one source record step. The audio

@@ -3,6 +3,7 @@
  * The pinned register values are from the hash-verified frame state. */
 #include "theron_v1_vram_trace_loader.h"
 #include "theron_v1_vdc_device.h"
+#include "theron_v1_vdc_vce_frame.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,6 +11,7 @@
 
 static Theron_V1_VdcDevice native_vdc;
 static uint16_t native_frame[320 * 200];
+static uint32_t native_rgba[320 * 200];
 
 static int read_capture(const char *prefix, const char *suffix,
                         unsigned char *data, size_t size) {
@@ -71,6 +73,15 @@ int main(int argc, char **argv) {
             vp->vdc_byr, 320, 200, native_frame, 320, 320 * 200))
         goto done;
 
+    TheronV1VcePalettePorts native_vce;
+    theron_v1_vce_palette_init(&native_vce);
+    for (size_t i = 0; i < sizeof(vce); ++i)
+        if (!theron_v1_vce_palette_write(&native_vce, (uint8_t)(4u + (i & 1u)), vce[i]))
+            goto done;
+    if (!theron_v1_vdc_vce_render_frame(&native_vdc, &native_vce, vp->vdc_bxr,
+            vp->vdc_byr, 320, 200, native_rgba, 320, 320 * 200))
+        goto done;
+
     size_t mismatches = 0;
     for (size_t y = 0; y < 200; ++y) {
         for (size_t x = 0; x < 320; ++x) {
@@ -81,7 +92,8 @@ int main(int argc, char **argv) {
                 ((unsigned)surface[s + 1] << 8) | ((unsigned)surface[s + 2] << 16);
             unsigned source = vp->host_palette_source_indices[vp->fb.data[p]];
             unsigned actual = vp->palette.entries[source].rgba & 0x00ffffffu;
-            if (actual != expected || native_frame[p] != vp->vdc_source_frame[p])
+            if (actual != expected || (native_rgba[p] & 0xffffffu) != expected ||
+                native_frame[p] != vp->vdc_source_frame[p])
                 ++mismatches;
         }
     }

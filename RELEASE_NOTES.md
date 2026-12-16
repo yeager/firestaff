@@ -58,6 +58,8 @@
 
 ## Developer changes
 
+- `Theron`: Add bounded source scene, CDDA work-byte and HuC6260 palette transports. The native VDC/VCE frame adapter matches two authenticated JP captures. Live scene ownership remains incomplete.
+
 - `Theron`: Log explicit native input receipts under `--debug` and report
   the unavailable full event stream once per launch.
 
