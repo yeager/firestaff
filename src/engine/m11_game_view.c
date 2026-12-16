@@ -72969,14 +72969,14 @@ static int m11_perform_csb_melee_action(M11_GameViewState* state,
         fprintf(stderr,
                 "firestaff: game-combat game=csb tick=%u type=player-attack "
                 "champion=%d action=%d target=%d,%d group=%u creature=%d "
-                "performed=%d target-group=%d hit=%d damage=%d hp=%d->%d killed-group=%d "
-                "door=%d door-event=%d\n",
+                "hit=%d damage=%d hp=%d->%d killed-group=%d performed=%d "
+                "target-group=%d door=%d door-event=%d\n",
                 (unsigned int)state->world.gameTick, championIndex,
                 result.action_index, result.target_map_x, result.target_map_y,
                 (unsigned int)result.group_thing, result.creature_index,
-                result.performed, result.hit_group, result.damage > 0, result.damage,
-                result.creature_hp_before, result.creature_hp_after,
-                result.killed_group, result.hit_door,
+                result.damage > 0, result.damage, result.creature_hp_before,
+                result.creature_hp_after, result.killed_group, result.performed,
+                result.hit_group, result.hit_door,
                 result.door_event_scheduled);
     }
     /* F0231 may award a level or spend stamina before F0407's separate
