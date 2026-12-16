@@ -13287,3 +13287,7 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Added the nonzero pending-queue continuation through $CCE5. See [CC88 return](docs/theron-scene-cc88-return.md).
 
 - Bound the descriptor lookup to the authenticated live world column and retained references. See [world lookup](docs/theron-scene-pose-lookup-world.md).
+
+- Added source-authenticated scene drawing predicates and ordered entry selection. See [drawing gates](docs/source-lock/theron-disassembly/theron-scene-draw-gates-20261216.md).
+
+- Added the zero-$CD queue selector through the $CCBE handoff. See [CC9E return](docs/theron-scene-cc9e-return.md).
