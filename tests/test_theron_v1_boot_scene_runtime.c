@@ -13,6 +13,37 @@ static TheronV1VcePalettePorts vce;
 static Theron_V1_Viewport viewport;
 static uint16_t source_pixels[320 * 200];
 
+static void initialize_display(const Theron_V1_BootProfile *profile)
+{
+    /* Exercise the source display initialization and its two DMA waits
+     * before publishing the scene. The BIOS shadows are explicit inputs. */
+    Theron_V1_StartupDisplay display = {0};
+    Theron_V1_DisplayGeometryShadows geometry = {0};
+    Theron_V1_ColdDisplayShadows cold = {.cr_low = 8};
+    uint8_t control = 0;
+    assert(theron_v1_startup_display_begin(&display, &profile->scene_assets,
+        &geometry, &cold, &vdc, &control));
+    assert(theron_v1_startup_display_vblank(&display, &cold, &vdc));
+    assert(theron_v1_startup_display_vblank(&display, &cold, &vdc));
+    assert(theron_v1_startup_display_bat_call(&display, &profile->scene_assets, &vdc));
+    TheronV1SceneClock display_clock = {0};
+    Theron_V1_CddaSequence display_sequence = {0};
+    assert(theron_v1_scene_clock_irq_begin(&display_clock, &display_sequence, 0));
+    (void)theron_v1_scene_clock_irq_route(&display_clock, 0);
+    assert(theron_v1_scene_clock_irq_finish(&display_clock));
+    assert(theron_v1_startup_display_bat_wait(&display, &profile->scene_assets,
+        &vdc, 0, display_clock.timer_28b7));
+    while (vdc.dma.running)
+        assert(theron_v1_vdc_device_dma_cycle(&vdc) != THERON_V1_DMA_INVALID);
+    uint8_t before_wait = display_clock.timer_28b7;
+    assert(theron_v1_scene_clock_irq_begin(&display_clock, &display_sequence, 0));
+    (void)theron_v1_scene_clock_irq_route(&display_clock, 0);
+    assert(theron_v1_scene_clock_irq_finish(&display_clock));
+    assert(theron_v1_startup_display_bat_wait(&display, &profile->scene_assets,
+        &vdc, before_wait, display_clock.timer_28b7));
+    assert(display.phase == THERON_STARTUP_DISPLAY_READY);
+}
+
 /* The independently retained stream and stage projections must agree for
  * every record admitted to the bounded stage-copy path. */
 static void check_stage_streams(const Theron_V1_BootProfile *profile, bool jp)
@@ -78,6 +109,43 @@ int main(int argc, char **argv)
     assert(theron_v1_startup_runtime_load_initial_level_verified_only(world, raw,
         length, md5, THERON_DUNGEON_1_AKUTUBA, NULL, 0));
     free(raw); /* All source data needed below is retained by the profile/world. */
+
+    TheronV1BootSceneRuntime cold_runtime = {0};
+    /* The staged world has already resolved the initial teleporter. The
+     * source gate at frame 4232 used the earlier initializer pose. */
+    {
+        assert(world->party.leader_x == 2 && world->party.leader_y == 3 &&
+               world->party.leader_dir == 1);
+        TheronV1SceneClock clock = {0};
+        Theron_V1_CddaSequence sequence = {0};
+        TheronV1BootSceneRuntime unchanged = {0};
+        TheronV1SceneRecordPayload cold_receipt;
+        uint8_t overrides[7] = {0};
+        assert(!theron_v1_boot_scene_begin_cold(profile, world, &cold_runtime, &clock,
+            overrides, false, &cold_receipt));
+        assert(!memcmp(&cold_runtime, &unchanged, sizeof cold_runtime));
+        assert(theron_v1_scene_clock_seed_first(&clock));
+        assert(theron_v1_scene_clock_seed_second(&clock));
+        assert(theron_v1_scene_clock_wait_begin(&clock));
+        assert(theron_v1_scene_clock_irq_begin(&clock, &sequence, 0));
+        (void)theron_v1_scene_clock_irq_route(&clock, 0);
+        assert(theron_v1_scene_clock_irq_finish(&clock));
+        assert(theron_v1_scene_clock_wait_poll(&clock));
+        assert(theron_v1_scene_clock_clear(&clock));
+        assert(!theron_v1_boot_scene_begin_clock(profile, world, &cold_runtime, &clock,
+            overrides, false, &cold_receipt));
+        ++world->party.leader_x;
+        assert(!theron_v1_boot_scene_begin_cold(profile, world, &cold_runtime, &clock,
+            overrides, false, &cold_receipt));
+        --world->party.leader_x;
+        assert(theron_v1_boot_scene_begin_cold(profile, world, &cold_runtime, &clock,
+            overrides, false, &cold_receipt));
+        assert(cold_runtime.x == 0 && cold_runtime.y == 0 && cold_runtime.direction == 1);
+        assert(cold_receipt.ground_ref == 0x0400u);
+        assert(cold_runtime.world_x == 2 && cold_runtime.world_y == 3 && cold_runtime.world_direction == 1);
+        assert(world->party.leader_x == 2 && world->party.leader_y == 3 &&
+               world->party.leader_dir == 1);
+    }
 
     TheronV1BootSceneRuntime runtime = {0}, saved;
     TheronV1BootSceneGate gate = {0};
@@ -148,33 +216,26 @@ int main(int argc, char **argv)
 
     theron_v1_vdc_device_init(&vdc);
     theron_v1_vce_palette_init(&vce);
-    /* Exercise the source display initialization and its two DMA waits
-     * before publishing the scene. The BIOS shadows are explicit inputs. */
-    Theron_V1_StartupDisplay display = {0};
-    Theron_V1_DisplayGeometryShadows geometry = {0};
-    Theron_V1_ColdDisplayShadows cold = {.cr_low = 8};
-    uint8_t control = 0;
-    assert(theron_v1_startup_display_begin(&display, &profile->scene_assets,
-        &geometry, &cold, &vdc, &control));
-    assert(theron_v1_startup_display_vblank(&display, &cold, &vdc));
-    assert(theron_v1_startup_display_vblank(&display, &cold, &vdc));
-    assert(theron_v1_startup_display_bat_call(&display, &profile->scene_assets, &vdc));
-    TheronV1SceneClock display_clock = {0};
-    Theron_V1_CddaSequence display_sequence = {0};
-    assert(theron_v1_scene_clock_irq_begin(&display_clock, &display_sequence, 0));
-    (void)theron_v1_scene_clock_irq_route(&display_clock, 0);
-    assert(theron_v1_scene_clock_irq_finish(&display_clock));
-    assert(theron_v1_startup_display_bat_wait(&display, &profile->scene_assets,
-        &vdc, 0, display_clock.timer_28b7));
-    while (vdc.dma.running)
-        assert(theron_v1_vdc_device_dma_cycle(&vdc) != THERON_V1_DMA_INVALID);
-    uint8_t before_wait = display_clock.timer_28b7;
-    assert(theron_v1_scene_clock_irq_begin(&display_clock, &display_sequence, 0));
-    (void)theron_v1_scene_clock_irq_route(&display_clock, 0);
-    assert(theron_v1_scene_clock_irq_finish(&display_clock));
-    assert(theron_v1_startup_display_bat_wait(&display, &profile->scene_assets,
-        &vdc, before_wait, display_clock.timer_28b7));
-    assert(display.phase == THERON_STARTUP_DISPLAY_READY);
+    if (jp) {
+        TheronV1ScenePaletteInitialBank live = profile->scene_palette_initial;
+        TheronV1ScenePaletteBank bank;
+        TheronV1ScenePaletteOwner palette = {0};
+        TheronV1SceneIrqPalette queue = {0};
+        uint8_t mpr3 = 0, scratch[64];
+        assert(theron_v1_scene_palette_initial_bank_view(&live, &bank));
+        assert(theron_v1_scene_background_begin(&palette,
+            &profile->scene_palette_owner_source, 0x68, &bank, &mpr3, scratch,
+            &queue) == THERON_PALETTE_OWNER_WAIT_FIRST);
+        assert(theron_v1_scene_irq_palette_flush(&queue, scratch, sizeof scratch, &vce));
+        assert(theron_v1_scene_background_after_first_wait(&palette, scratch, &queue) ==
+            THERON_PALETTE_OWNER_WAIT_SECOND);
+        assert(theron_v1_scene_irq_palette_flush(&queue, scratch, sizeof scratch, &vce));
+        assert(theron_v1_scene_background_after_second_wait(&palette) ==
+            THERON_PALETTE_OWNER_DONE);
+        assert(vce.colors[0x10] == ((live.bytes[0xbf7] |
+            (uint16_t)live.bytes[0xbf8] << 8u) & 0x1ffu));
+    }
+    initialize_display(profile);
     viewport.initialized = 1;
     viewport.fb.data = calloc(1, 1);
     assert(viewport.fb.data);
@@ -206,6 +267,20 @@ int main(int argc, char **argv)
     assert(frame && theron_v1_boot_runtime_render_frame(world, &viewport, &bundle,
         0, 0, frame, 320, 200));
     assert(!memcmp(frame, viewport.fb.data, 320 * 200));
+    /* Re-enter the actual cold scene with its separate initializer pose.
+     * The native world remains at its already staged teleport destination. */
+    world->party.leader_x = 2;
+    world->party.leader_y = 3;
+    world->party.leader_dir = 1;
+    theron_v1_vdc_device_init(&vdc);
+    initialize_display(profile);
+    previous = 0xffu;
+    memcpy(flags, profile->scene_assets.neighbors.initial_flags, sizeof flags);
+    assert(theron_v1_boot_scene_publish(profile, world, &cold_runtime, &viewport,
+        &vdc, &vce, &previous, 0, flags, cold_runtime.direction, rows));
+    assert(previous == 0 && viewport.native_vdc_frame_ready);
+    assert(world->party.leader_x == 2 && world->party.leader_y == 3 &&
+           world->party.leader_dir == 1);
     free(frame); free(viewport.fb.data);
     theron_v1_boot_startup_launch_cleanup(&launch);
     printf("PASS: %s %s authenticated world-to-boot viewport publication\n", argv[1], argv[2]);

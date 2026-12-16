@@ -21,7 +21,8 @@ typedef struct {
     TheronV1SceneStageTextRamUS text_ram_us;
     uint8_t region;
     char track02_md5[33];
-    int dungeon, level, x, y, direction;
+    int dungeon, level, x, y, direction; /* pose at the scene gate */
+    int world_x, world_y, world_direction; /* native world snapshot */
 } TheronV1BootSceneRuntime;
 
 typedef struct {
@@ -43,6 +44,16 @@ bool theron_v1_boot_scene_begin(const Theron_V1_BootProfile *profile,
  * to remain unchanged until the gate. The caller owns the live $267C bytes
  * and processor decimal flag. Failure leaves all state unchanged. */
 bool theron_v1_boot_scene_begin_clock(const Theron_V1_BootProfile *profile,
+    const Theron_V1_World *world, TheronV1BootSceneRuntime *runtime,
+    const TheronV1SceneClock *clock, const uint8_t override_267c[7],
+    bool decimal_mode, TheronV1SceneRecordPayload *receipt);
+
+/* At the cold initializer's first scene gate, use its authenticated
+ * pre-teleport pose. The staged native world may already contain the
+ * teleport result. Its pose is preserved and checked during publication.
+ * The caller owns the source gate timing and must not use this for later
+ * scene updates. */
+bool theron_v1_boot_scene_begin_cold(const Theron_V1_BootProfile *profile,
     const Theron_V1_World *world, TheronV1BootSceneRuntime *runtime,
     const TheronV1SceneClock *clock, const uint8_t override_267c[7],
     bool decimal_mode, TheronV1SceneRecordPayload *receipt);

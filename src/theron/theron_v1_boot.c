@@ -240,6 +240,9 @@ static int boot_init_source_theron_party(
     memset(&profile->scene_assets, 0, sizeof profile->scene_assets);
     memset(&profile->bitmap_banks, 0, sizeof profile->bitmap_banks);
     memset(&profile->scene_startup_source, 0, sizeof profile->scene_startup_source);
+    memset(&profile->scene_cold_pose_source, 0, sizeof profile->scene_cold_pose_source);
+    memset(&profile->scene_palette_owner_source, 0, sizeof profile->scene_palette_owner_source);
+    memset(&profile->scene_palette_initial, 0, sizeof profile->scene_palette_initial);
     memset(&profile->compact_font, 0, sizeof profile->compact_font);
     memset(&profile->scene_stage_text_source, 0, sizeof profile->scene_stage_text_source);
     memset(&profile->scene_stage_text_names_jp, 0, sizeof profile->scene_stage_text_names_jp);
@@ -258,6 +261,21 @@ static int boot_init_source_theron_party(
                                                &profile->bitmap_banks);
         (void)theron_v1_scene_startup_source_read(bytes, length, profile->graphics_md5,
                                                   &profile->scene_startup_source);
+        (void)theron_v1_scene_cold_pose_source_read(bytes, length, profile->graphics_md5,
+                                                   &profile->scene_cold_pose_source);
+        (void)theron_v1_scene_palette_owner_read(bytes, length, profile->graphics_md5,
+                                               &profile->scene_palette_owner_source);
+        if (variant == THERON_TRACK02_VARIANT_JP_BIN ||
+            (variant == THERON_TRACK02_VARIANT_JP_REV1_ISO &&
+             !strcmp(profile->graphics_md5, THERON_TRACK02_MD5_JP_ISO))) {
+            TheronV1BitmapInitialBanks *initial = malloc(sizeof *initial);
+            if (initial) {
+                if (theron_v1_bitmap_initial_banks_read(bytes, length, profile->graphics_md5, initial))
+                    (void)theron_v1_scene_palette_initial_bank_init(initial,
+                        profile->graphics_md5, &profile->scene_palette_initial);
+                free(initial);
+            }
+        }
         (void)theron_v1_scene_assets_read(bytes, length, profile->graphics_md5,
                                          &profile->scene_assets);
         (void)theron_v1_compact_font_read(bytes, length, profile->graphics_md5,

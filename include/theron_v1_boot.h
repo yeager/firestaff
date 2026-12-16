@@ -20,6 +20,8 @@
 #include "theron_v1_scene_slot.h"
 #include "theron_v1_scene_stage_owner_us.h"
 #include "theron_v1_scene_startup_transition.h"
+#include "theron_v1_scene_cold_pose.h"
+#include "theron_v1_scene_palette_initial.h"
 #include "theron_v1_scene_stage_text_source.h"
 #include "theron_v1_scene_stage_text_ram_jp.h"
 #include "theron_v1_scene_stage_text_ram_us.h"
@@ -201,6 +203,10 @@ typedef struct {
     TheronV1SceneAssets scene_assets;
     TheronV1BitmapBankSource bitmap_banks;
     TheronV1SceneStartupSource scene_startup_source;
+    TheronV1SceneColdPoseSource scene_cold_pose_source;
+    TheronV1ScenePaletteOwnerSource scene_palette_owner_source;
+    /* Immutable cold JP bank. Copy it before applying live writes. */
+    TheronV1ScenePaletteInitialBank scene_palette_initial;
     TheronV1CompactFont compact_font;
     TheronV1SceneStageTextSource scene_stage_text_source;
     TheronV1SceneStageTextNamesJP scene_stage_text_names_jp;

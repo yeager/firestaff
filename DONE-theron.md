@@ -13127,3 +13127,14 @@ accepts a caller-owned live map reader.
 
 The [direction mode](docs/THERON_V1_SCENE_DIRECTION_MODE.md) projects
 the bounded mode dispatch. Candidate checks and movement remain open.
+
+The [direction search](docs/THERON_V1_SCENE_DIRECTION_SEARCH.md) models
+the bounded candidate loop around the caller-owned source check.
+
+The [JP ground lookup](docs/theron-scene-ground-lookup.md) accepts live
+column and reference data. The [palette owner](docs/source-lock/theron-disassembly/theron-scene-palette-owner-20261216.md)
+projects the bounded regional palette queues and selector routes.
+
+The [cold pose](docs/THERON_V1_SCENE_COLD_POSE.md) keeps the initializer
+pose separate from the teleported world. The [JP palette bank](docs/source-lock/theron-disassembly/theron-scene-palette-initial-20261216.md)
+retains an authenticated starting snapshot for an explicitly owned live copy.
