@@ -30,6 +30,7 @@
 #include "dm1_v1_input_command_queue_pc34_compat.h"
 #include "dm1_v1_inventory_consumables_pc34_compat.h"
 #include "fs_portable_compat.h"
+#include "fmtowns_bios_host.h"
 #include "redmcsb_f7062_save_header_pc34_compat.h"
 #include "render_sdl_m11.h"
 #include "vga_palette_pc34_compat.h"
@@ -2608,6 +2609,24 @@ int main(void)
         closed_state.entrance_active = 1;
         closed_state.entrance_source_step =
             view.csbState.startup_entrance_source_step;
+        fprintf(stderr, "F31 state kind=%d expected=%u actual=%u title=%d entrance=%d switch=%d handoff=%d\n", (int)view.sourceKind, view.csbStartupExpectedPackageIdentity, ((CSB_V1_StartupRuntimeAssetSession_PC34 *)view.csbStartupRuntimeAssetSession)->csbStartupPackageIdentity, view.csbState.startup_title_active, view.csbState.startup_entrance_active, view.csbFmtownsSwitchBound, view.csbFmtownsGameHandoffReceipt.valid);
+        {
+            const CSB_V1_StartupRuntimeSurface_PC34 *s = &((CSB_V1_StartupRuntimeAssetSession_PC34 *)view.csbStartupRuntimeAssetSession)->surfaces.surfaces[CSB_V1_STARTUP_RUNTIME_SURFACE_ENTRANCE_SCREEN_PC34];
+            fprintf(stderr, "F31 surface valid=%d id=%d size=%dx%d decode=%d boundary=%d variant=%d active=%d step=%d\n", s->valid, s->source_asset_id, s->width, s->height, s->decode_receipt.valid, s->decode_receipt.ended_at_record_boundary, ((CSB_V1_BootProfile *)view.csbBootProfile)->variant_id, view.active, view.csbState.startup_entrance_source_step);
+        }
+        /* Diagnostic for the startup receipt versus the presented frame. */
+        if (csb_v1_startup_source_render_plan_from_state_pc34(&closed_state, &closed_plan) &&
+            csb_v1_boot_startup_runtime_host_surface_receipt_from_session_pc34(
+                (CSB_V1_StartupRuntimeAssetSession_PC34 *)view.csbStartupRuntimeAssetSession,
+                &closed_plan, 1u, &closed_surface)) {
+            size_t k;
+            for (k = 0; k < sizeof(framebuffer); ++k) if (framebuffer[k] != closed_surface.raster.pixels[k]) {
+                fprintf(stderr, "F31 diagnostic lang=%d first diff %zu frame=%u expected=%u nonblack=%zu\n", (int)language, k, framebuffer[k], closed_surface.raster.pixels[k], f31_nonblack_champion_row_pixels(framebuffer));
+                break;
+            }
+            csb_v1_boot_startup_runtime_host_surface_receipt_release_pc34(&closed_surface);
+            memset(&closed_surface, 0, sizeof(closed_surface));
+        }
         CHECK(csb_v1_startup_source_render_plan_from_state_pc34(
                   &closed_state, &closed_plan) &&
                   closed_plan.surface ==
@@ -3352,6 +3371,36 @@ int main(void)
                     int mismatch = 0;
                     view.presentationMode = modes[mode];
                     M11_GameView_Draw(&view, framebuffer, 320, 200);
+                    if (jp && mode == 0 && getenv("FIRESTAFF_FMTOWNS_FONT_ROM")) {
+                        const CSB_V1_BootProfile *p =
+                            (const CSB_V1_BootProfile *)view.csbBootProfile;
+                        const char *label = csb_v1_runtime_action_name_c699(
+                            &p->runtime, fmtowns_actions[0]);
+                        size_t length = strlen(label), glyph_size = 0u;
+                        uint8_t glyph[32], gw = 0u, gh = 0u;
+                        int mismatch = 0;
+                        CHECK(length > 0u && (length % 2u) == 0u &&
+                              fmtowns_bios_host_fetch_sjis_glyph_pc34(
+                                  (uint8_t)label[0], (uint8_t)label[1],
+                                  glyph, sizeof(glyph), &glyph_size, &gw, &gh) ==
+                                      FMTOWNS_BIOS_HOST_OK &&
+                              glyph_size == sizeof(glyph) && gw == 16u && gh == 16u,
+                              "F31J action label binds the source Towns glyph");
+                        if (length > 0u && (length % 2u) == 0u &&
+                            glyph_size == sizeof(glyph)) {
+                            int left = 277 - ((int)(length / 2u) * 16 + 1) / 2;
+                            for (int gy = 0; gy < 16; ++gy)
+                                for (int gx = 0; gx < 16; ++gx) {
+                                    uint8_t expected =
+                                        (glyph[gy * 2 + gx / 8] & (0x80u >> (gx & 7)))
+                                            ? 4u : 0u;
+                                    if (framebuffer[(96 + gy) * 320 + left + gx] != expected)
+                                        ++mismatch;
+                                }
+                            CHECK(mismatch == 0,
+                                  "F31J action label uses source glyph pixels at C085");
+                        }
+                    }
                     CHECK(f31_viewport_fnv1a(framebuffer, language) ==
                               view.csbState.runtime_viewport_pixel_hash,
                           "F31 full viewport remains source-positioned beside the active menu in every mode");

@@ -183,8 +183,8 @@ static int check_atari_st_dead_status(const char *graphics_path,
         memcpy(expected + row * 320 + index * 69, graphic + row * width, 67);
     free(graphic);
     format_hud_name(view->world.party.champions[index].name, name);
-    for (int row = 0; row < 7; ++row)
-        memset(expected + row * 320 + index * 69, 1, 43);
+    /* S20/S21 F0292 blits C008 and calls F0053 directly; the unused
+     * portion of the name strip remains the original C008 pixels. */
     M11_Font_DrawString(&view->originalFont, expected, 320, 200,
                         index * 69 + 1, 1, name, 13, 1, 1);
     for (int row = 0; row < 29; ++row)
@@ -682,7 +682,8 @@ static int check_atari_st_c017_inventory_viewport(
 /* Walk from the saved pose using ordinary M11 commands. Only corridor
  * squares without creatures are considered for this route. */
 static int check_atari_natural_floor_route(M11_GameViewState *view,
-                                          CSB_V1_RuntimeProfile *runtime)
+                                          CSB_V1_RuntimeProfile *runtime,
+                                          int keep_object)
 {
     static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
     CSB_V1_DungeonData *dungeon = runtime->dungeon_handle;
@@ -713,7 +714,8 @@ static int check_atari_natural_floor_route(M11_GameViewState *view,
                 int type = (thing >> 10) & 15, relative = (((thing >> 14) & 3) - d) & 3;
                 if (type == 4) group = 1;
                 if ((relative == 2 || relative == 3) &&
-                    csb_v1_runtime_object_icon_index(runtime, (uint16_t)thing) >= 0)
+                    csb_v1_runtime_object_icon_index(runtime, (uint16_t)thing) >= 0 &&
+                    csb_v1_runtime_object_icon_index(runtime, (uint16_t)thing) != 147)
                     candidate = relative;
                 thing = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, (uint16_t)thing);
             }
@@ -764,6 +766,7 @@ static int check_atari_natural_floor_route(M11_GameViewState *view,
         unsigned short hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view);
         int relative, drop_x, drop_y;
         if (hand == THING_NONE) return 0;
+        if (keep_object) return 1;
         relative = (((hand >> 14) & 3) - facing) & 3;
         if (relative != 2 && relative != 3) return 0;
         drop_x = 48 + (relative == 2 ? 145 : 75);
@@ -773,6 +776,120 @@ static int check_atari_natural_floor_route(M11_GameViewState *view,
             view, drop_x, drop_y, DM1_V1_MOUSE_MASK_LEFT_PC34);
         return DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view) == THING_NONE;
     }
+}
+
+/* F0172 maps each wall sensor's one-based local ornament to the level's
+ * ornament table. F0192 identifies the Vi Altar as global ornament 2. */
+static int atari_vi_altar_wall(const CSB_V1_DungeonData *dungeon,
+                              int level, int x, int y, int side)
+{
+    int thing, guard, ordinal = 0;
+    uint8_t global;
+    if (csb_v1_dungeon_get_square_type(dungeon, level, x, y) != 0) return 0;
+    thing = csb_v1_dungeon_get_first_thing(dungeon, level, x, y);
+    for (guard = 0; guard < 128 && thing >= 0 && thing != 0xfffe && thing != 0xffff; ++guard) {
+        int type = (thing >> 10) & 15, size = 0;
+        if (type > 3) break; /* Sensor is the last wall thing type. */
+        if (type == 3 && ((thing >> 14) & 3) == side) {
+            const uint8_t *record = csb_v1_dungeon_get_thing_record(
+                dungeon, (uint16_t)thing, NULL, NULL, &size);
+            if (record && size >= 6) ordinal = record[5] >> 4;
+        }
+        thing = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, (uint16_t)thing);
+    }
+    return ordinal > 0 && csb_v1_dungeon_get_wall_ornament_index(
+        dungeon, level, ordinal - 1, &global) && global == 2;
+}
+
+static int check_atari_natural_vi_altar(M11_GameViewState *view,
+                                        CSB_V1_RuntimeProfile *runtime)
+{
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    CSB_V1_DungeonData *dungeon = runtime->dungeon_handle;
+    int parent[1024], queue[1024], route[1024];
+    int width, height, head = 0, tail = 0, goal = -1, facing = -1;
+    int start, length = 0, x, y, d, bx, by, bw, bh;
+    unsigned char frame[320 * 200];
+    if (!dungeon || runtime->current_level < 0 || runtime->current_level >= dungeon->level_count) return 0;
+    width = dungeon->level_widths[runtime->current_level];
+    height = dungeon->level_heights[runtime->current_level];
+    if (width <= 0 || height <= 0 || width > 32 || height > 32) return 0;
+    start = runtime->party_y * 32 + runtime->party_x;
+    if (start < 0 || start >= 1024) return 0;
+    for (x = 0; x < 1024; ++x) parent[x] = -2;
+    parent[start] = -1;
+    queue[tail++] = start;
+    while (head < tail && goal < 0) {
+        int pos = queue[head++];
+        x = pos % 32; y = pos / 32;
+        for (d = 0; d < 4; ++d) {
+            int nx = x + dx[d], ny = y + dy[d], next, thing, guard;
+            if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+            if (atari_vi_altar_wall(dungeon, runtime->current_level, nx, ny, (d + 2) & 3)) {
+                goal = pos; facing = d; break;
+            }
+            next = ny * 32 + nx;
+            if (parent[next] != -2 || csb_v1_dungeon_get_square_type(
+                    dungeon, runtime->current_level, nx, ny) != 1) continue;
+            thing = csb_v1_dungeon_get_first_thing(dungeon, runtime->current_level, nx, ny);
+            for (guard = 0; guard < 128 && thing >= 0 && thing != 0xfffe && thing != 0xffff; ++guard) {
+                if (((thing >> 10) & 15) == 4) break;
+                thing = csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon, (uint16_t)thing);
+            }
+            if (thing >= 0 && thing != 0xfffe && thing != 0xffff) continue;
+            parent[next] = pos; queue[tail++] = next;
+        }
+    }
+    if (goal < 0) return 0;
+    for (x = goal; parent[x] >= 0; x = parent[x]) route[length++] = x;
+    for (x = length - 1; x >= 0; --x) {
+        int next = route[x], delta = next % 32 - runtime->party_x;
+        int delta_y = next / 32 - runtime->party_y;
+        int dir = delta == 1 ? 1 : delta == -1 ? 3 : delta_y == 1 ? 2 : 0;
+        for (d = 0; d < 4 && (runtime->party_dir & 3) != dir; ++d)
+            (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_TURN_RIGHT);
+        if ((runtime->party_dir & 3) != dir) return 0;
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_UP);
+        if (runtime->party_x != next % 32 || runtime->party_y != next / 32) return 0;
+    }
+    for (d = 0; d < 4 && (runtime->party_dir & 3) != facing; ++d)
+        (void)M11_GameView_HandleInput(view, M12_MENU_INPUT_TURN_RIGHT);
+    if ((runtime->party_dir & 3) != facing) return 0;
+    M11_GameView_Draw(view, frame, 320, 200);
+    if (!M11_GameView_GetCsbAtariViAltarClickBounds(view, &bx, &by, &bw, &bh)) return 0;
+    {
+        unsigned short hand = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view);
+        int sx, sy;
+        if (hand == THING_NONE) return 0;
+        sx = bx + bw / 2;
+        sy = by + bh / 2;
+        (void)M11_GameView_HandlePointer(view, sx, sy, 1);
+        (void)M11_GameView_HandlePointerButtonRelease(view, sx, sy, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view) != THING_NONE) return 0;
+        M11_GameView_Draw(view, frame, 320, 200);
+        if (!M11_GameView_GetCsbAtariViAltarClickBounds(view, &bx, &by, &bw, &bh)) return 0;
+        (void)M11_GameView_HandlePointer(view, bx + bw / 2, by + bh / 2, 1);
+        (void)M11_GameView_HandlePointerButtonRelease(view, bx + bw / 2, by + bh / 2,
+                                                      DM1_V1_MOUSE_MASK_LEFT_PC34);
+        return (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(view) & 0x3fff) == (hand & 0x3fff);
+    }
+}
+
+static void check_atari_vi_altar_route(const M11_GameLaunchSpec *spec)
+{
+    M11_GameViewState view;
+    CSB_V1_BootProfile *profile;
+    M11_GameView_Init(&view);
+    if (!M11_GameView_Start(&view, spec)) {
+        CHECK(0, "Atari Vi Altar route session starts");
+        M11_GameView_Shutdown(&view);
+        return;
+    }
+    profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+    CHECK(profile && check_atari_natural_floor_route(&view, &profile->runtime, 1) &&
+              check_atari_natural_vi_altar(&view, &profile->runtime),
+          "Atari saved pose walks with an original object to the Vi Altar and transfers it through rendered clicks");
+    M11_GameView_Shutdown(&view);
 }
 
 /* A disposable original MINI session exercises the viewport's held-object
@@ -801,7 +918,7 @@ static void check_atari_floor_drop(const M11_GameLaunchSpec *spec)
     runtime = profile ? &profile->runtime : NULL;
     CHECK(runtime && runtime->dungeon_handle, "Atari floor interaction has a dungeon");
     if (!runtime || !runtime->dungeon_handle) goto done;
-    CHECK(check_atari_natural_floor_route(&view, runtime),
+    CHECK(check_atari_natural_floor_route(&view, runtime, 0),
           "Atari saved pose walks to a rendered object, picks it up and drops it");
     dir = runtime->party_dir & 3;
     for (x = 0; x < runtime->dungeon_handle->level_widths[runtime->current_level] && !found; ++x) {
@@ -2493,6 +2610,8 @@ int main(void)
         }
     }
     M11_GameView_Shutdown(&view);
+    if (atari_mini && atari_mini[0] && spec.savePath)
+        check_atari_vi_altar_route(&spec);
     if (atari_mini && atari_mini[0] && spec.savePath)
         check_atari_floor_drop(&spec);
     if (relaunch_save_available) {

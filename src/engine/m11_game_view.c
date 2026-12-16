@@ -1690,6 +1690,20 @@ static CSB_V1_AtariF0115ClickBounds s_m11_csb_atari_c05_click_zone[4];
 static int s_m11_csb_atari_facing_alcove;
 static int s_m11_csb_atari_facing_vi_altar;
 
+int M11_GameView_GetCsbAtariViAltarClickBounds(
+    const M11_GameViewState *state, int *x, int *y, int *width, int *height)
+{
+    const CSB_V1_AtariF0115ClickBounds *box = &s_m11_csb_atari_c05_click_zone[0];
+    if (!state || state != s_m11_csb_atari_click_owner ||
+        !s_m11_csb_atari_facing_vi_altar || !box->valid ||
+        !x || !y || !width || !height) return 0;
+    *x = 48 + box->left;
+    *y = 33 + box->top;
+    *width = box->right - box->left + 1;
+    *height = box->bottom - box->top + 1;
+    return 1;
+}
+
 static void m11_csb_atari_c05_set_zone(int left, int right,
                                         int top, int bottom)
 {
@@ -6018,7 +6032,11 @@ static int m11_csb_draw_atari_st_champion_identity(
         } else {
             const int x = index * 69;
 
-            m11_fill_rect(pixels, 320, 200, x, 0, 43, 7, 1u);
+            /* S20/S21 F0292 clears the name strip only for a living
+             * champion. For a dead champion F0292 blits C008, then F0053
+             * paints the individual glyph cells over that source bitmap. */
+            if (champion->hp.current != 0u)
+                m11_fill_rect(pixels, 320, 200, x, 0, 43, 7, 1u);
             M11_Font_DrawString(&state->originalFont, pixels, 320, 200,
                                 x + 1, 1, name, color, 1, 1);
         }
@@ -67620,6 +67638,70 @@ static int m11_draw_dm1_fmtowns_dmenu_backdrop(
     return 1;
 }
 
+/* F31J F0952 obtains 16x16 double-byte glyphs from EGB_sjisString.
+ * Validate the complete string before changing the source panel. The
+ * current ROM shim does not supply single-byte EGB glyphs. */
+static int m11_draw_csb_fmtowns_japanese_label(
+    const M11_GameViewState *state, unsigned char *pixels,
+    int width, int height, int x, int y,
+    const unsigned char *text, int centered, unsigned char foreground,
+    unsigned char background)
+{
+    size_t count = 0u, i;
+    if (!pixels || !text || !*text) return 0;
+    /* F0818 selects the M653 font when the entire string is ASCII. */
+    {
+        size_t length = 0u;
+        int japanese = text[0] == 0x1bu;
+        while (length < 64u && text[length]) {
+            if (text[length] & 0x80u) japanese = 1;
+            ++length;
+        }
+        if (length == 64u) return 0;
+        if (!japanese) {
+            int baseline = centered ? y + 9 : y + 4;
+            if (!m11_dm1_pc34_hud_font_is_source_bound(state)) return 0;
+            if (centered) x -= ((int)length * 6) >> 1;
+            for (size_t j = 0u; j < length; ++j)
+                (void)m11_draw_dm1_m653_cell_clipped_at_baseline(
+                    g_activeOriginalFont, pixels, width, height,
+                    x + (int)j * 6, baseline, text[j], foreground, background,
+                    233, 85, 87, 72);
+            return 1;
+        }
+    }
+    if (!m11_csb_bind_fmtowns_font_rom()) return 0;
+    while (text[count]) {
+        unsigned char glyph[32], gw = 0, gh = 0;
+        size_t bytes = 0u;
+        unsigned char lead = text[count], trail = text[count + 1u];
+        if (!trail || lead == 0x1bu || lead == 0x7cu ||
+            fmtowns_bios_host_fetch_sjis_glyph_pc34(lead, trail, glyph,
+                sizeof(glyph), &bytes, &gw, &gh) != FMTOWNS_BIOS_HOST_OK ||
+            bytes != sizeof(glyph) || gw != 16u || gh != 16u) return 0;
+        count += 2u;
+        if (count > 64u) return 0;
+    }
+    if (centered) x -= ((int)(count / 2u) * 16 + 1) >> 1;
+    for (i = 0u; i < count; i += 2u) {
+        unsigned char glyph[32], gw = 0, gh = 0;
+        size_t bytes = 0u;
+        int row, col;
+        if (fmtowns_bios_host_fetch_sjis_glyph_pc34(text[i], text[i + 1u],
+                glyph, sizeof(glyph), &bytes, &gw, &gh) != FMTOWNS_BIOS_HOST_OK)
+            return 0;
+        for (row = 0; row < 16; ++row) for (col = 0; col < 16; ++col) {
+            int px = x + col, py = y + row;
+            if (px >= 0 && px < width && py >= 0 && py < height)
+                pixels[py * width + px] =
+                    (glyph[row * 2 + col / 8] & (0x80u >> (col & 7)))
+                        ? foreground : background;
+        }
+        x += 16;
+    }
+    return 1;
+}
+
 /* F31's C696 binds ACTIDRAW.C F0387:323,333-374 to C010 and
  * C011/C077/C079 independently of the DM1 executable receipt. This narrow
  * final-page overlay does not admit the generic PC-sized HUD or establish
@@ -67690,8 +67772,27 @@ static int m11_draw_csb_fmtowns_active_menu(
                 label, 12, 4, 0, &clip);
         }
     }
-    /* F31J F0952 system-glyph ownership remains unresolved. C010 alone
-     * is authentic background evidence, not Japanese text parity. */
+    else {
+        unsigned char name[CHAMPION_NAME_LENGTH + 1];
+        const CSB_V1_RuntimeProfile *runtime = &profile->runtime;
+        int row;
+        memcpy(name, party->world.party.champions[actor].name,
+               CHAMPION_NAME_LENGTH);
+        name[CHAMPION_NAME_LENGTH] = 0u;
+        /* C080 is anchored at (2,2) in C011. C085..C087 center
+         * the measured text in the C082..C084 85x20 zones.
+         * TEXT.C F0644 uses the bottom of the resolved zone. */
+        (void)m11_draw_csb_fmtowns_japanese_label(state, framebuffer,
+            framebufferWidth, framebufferHeight, 235, 87,
+            name, 0, 0, 4);
+        for (row = 0; row < 3; ++row) {
+            const char *label = csb_v1_runtime_action_name_c699(runtime, actions[row]);
+            if (actions[row] != 0xffu && label && label[0])
+                (void)m11_draw_csb_fmtowns_japanese_label(state, framebuffer,
+                    framebufferWidth, framebufferHeight, 277, 96 + 21 * row,
+                    (const unsigned char *)label, 1, 4, 0);
+        }
+    }
     return 1;
 }
 

@@ -141,3 +141,21 @@ Original-media tests compare every final C013 pixel and exercise left/right
 rotation with unchanged source party position in both languages/all three
 modes. Traversal, exact edge/gap coverage and inventory-open controls remain
 separate verification work.
+
+## Japanese action labels
+
+ReDMCSB TEXT.C F0818 selects F0952 for strings with a high bit or an
+initial escape. JAPANESE.C F0952 uses EGB_sjisString for F31J, with
+16 by 16 double-byte cells. ASCII strings instead use the M653 font
+through TEXT2.C F0644. The action menu consumes raw C699 labels, with
+C080 for the champion and C085 through C087 for the centered action rows.
+The optional user supplied FMT_FNT.ROM can provide double-byte glyphs
+through the existing Towns ROM host. Without it, Japanese labels remain
+unrendered. Mixed single and double-byte strings remain unsupported by
+the current host. Full raster parity requires a matching original capture.
+
+The Japanese real-media handoff test compares the first action glyph to
+the bound ROM when `FIRESTAFF_FMTOWNS_FONT_ROM` is set. A separate build
+of the unmodified M11 source also reproduced the existing startup
+assertion failures for C151 through C154 status panels and C004 closed
+doors. Those failures occur before the active menu checks.

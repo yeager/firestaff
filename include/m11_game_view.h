@@ -4249,6 +4249,8 @@ int M11_GameView_GetV1ViewportBaseGraphic(int layer,
 int M11_GameView_GetCsbAtariFloorClickBounds(
     const M11_GameViewState *state, int view_cell,
     int *x, int *y, int *width, int *height);
+int M11_GameView_GetCsbAtariViAltarClickBounds(
+    const M11_GameViewState *state, int *x, int *y, int *width, int *height);
 
 #ifdef __cplusplus
 }

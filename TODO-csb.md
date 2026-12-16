@@ -2808,4 +2808,15 @@ The Atari MINI.DAT regression now also walks from its saved pose through
 connected corridor squares using M11 turn and forward commands, then clicks
 the rendered floor object and drops it through the viewport. It uses no
 position writes for that route. This covers one reachable object on the
-saved level. A natural altar visit remains unverified.
+saved level. The Atari MINI route now also walks to the visible Vi Altar,
+places an original object through its rendered click bounds, and picks up
+the same object. The natural champion rebirth route remains unverified.
+
+Atari S20/S21 F0292 leaves the unused portion of the dead champion's C008
+name area intact. The renderer now preserves those pixels and draws only
+the name glyphs over C008. The real-media HUD test compares the full box
+against the decoded original graphic and the glyph overlay.
+
+Atari ANIM.C opcode 9 resets the VBlank baseline used by opcode 11. Both
+the trace and frame replay now use that relative deadline; a regression
+checks successive resets and the accumulated wait count.
