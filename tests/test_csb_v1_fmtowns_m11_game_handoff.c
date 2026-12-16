@@ -726,7 +726,12 @@ static int f31_check_champion_name_colors(const M11_GameViewState *view,
         while (count > 0 && champ->name[count - 1] == ' ') --count;
         if (!count) return 0;
         memset(expected, 1, sizeof(expected));
-        color = slot == view->world.party.activeChampionIndex ? 9u : 13u;
+        {
+            const CSB_V1_BootProfile *profile =
+                (const CSB_V1_BootProfile *)view->csbBootProfile;
+            if (!profile) return 0;
+            color = slot == profile->runtime.leader_index ? 9u : 13u;
+        }
         /* F31 C163 is type 18 in C696, left-aligned in C159. */
         {
             const CSB_V1_BootProfile *profile =
@@ -3194,6 +3199,23 @@ int main(void)
           "F31 live C151..C154 status panels and C113..C116 icons render beside the viewport");
     CHECK(f31_check_champion_name_colors(&view, framebuffer),
           "F31 F0292 live names use the source leader and nonleader colors");
+    {
+        /* CLIKCHAM.C permits toggling the leader to NONE. The input
+         * mirror's default champion must not turn gold in F0292. */
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view.csbBootProfile;
+        int leader = profile->runtime.leader_index;
+        int saved_party_leader = profile->runtime.party_state.LeaderIndex;
+        profile->runtime.leader_index = -1;
+        profile->runtime.party_state.LeaderIndex = -1;
+        memset(framebuffer, 0xee, sizeof(framebuffer));
+        M11_GameView_Draw(&view, framebuffer, 320, 200);
+        CHECK(f31_check_champion_name_colors(&view, framebuffer),
+              "F31 F0292 uses nonleader colors when G0411 is NONE");
+        profile->runtime.leader_index = leader;
+        profile->runtime.party_state.LeaderIndex = saved_party_leader;
+        memset(framebuffer, 0, sizeof(framebuffer));
+        M11_GameView_Draw(&view, framebuffer, 320, 200);
+    }
     {
         int level;
         int matched_level = -1;

@@ -9484,6 +9484,22 @@ static void m11_clear_csb_v1_party_hud_source_surfaces(
     }
 }
 
+/* CHAMDRAW.C F0292 compares the name owner with G0411, which may
+ * be CHAMPION_NONE even while living champions remain. The generic party
+ * receipt supplies a default active champion for input and cannot express
+ * that source state. */
+static int m11_csb_hud_leader_index(const M11_GameViewState *state)
+{
+    const CSB_V1_BootProfile *profile;
+    int leader;
+    if (!state || state->sourceKind != M11_GAME_SOURCE_CSB_BOOT ||
+        !(profile = (const CSB_V1_BootProfile *)state->csbBootProfile) ||
+        !profile->runtime.party_state_valid) return -1;
+    leader = profile->runtime.leader_index;
+    return leader >= 0 && leader < profile->runtime.party_state.ChampionCount &&
+           leader < CSB_V1_MAX_CHAMPIONS ? leader : -1;
+}
+
 static const M11_GameViewState *m11_csb_v1_party_hud_source_state(
     const M11_GameViewState *state,
     M11_GameViewState *out_state)
@@ -10031,7 +10047,7 @@ static void m11_draw_csb_fmtowns_inventory_values(
         char identity[30];
         int identity_x, identity_y;
         unsigned char color = (unsigned char)CSB_ChampionPanel_NameColor(
-            owner, party->world.party.activeChampionIndex);
+            owner, m11_csb_hud_leader_index(state));
         m11_format_champion_name(champ->name, name, sizeof(name));
         m11_format_champion_title(champ->title, title, sizeof(title));
         /* CHAMDRAW.C F0292 concatenates a separating space except
@@ -85217,7 +85233,7 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                     /* CSB F0292 uses C09 for the leader and C13 for other
                      * living champions. DM1 uses a different palette pair. */
                     nameColor = (unsigned char)CSB_ChampionPanel_NameColor(
-                        slot, state->world.party.activeChampionIndex);
+                        slot, m11_csb_hud_leader_index(state));
                 } else {
                     nameColor = (unsigned char)
                         dm1_v1_champion_status_name_color_pc34(
