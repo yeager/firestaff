@@ -41,6 +41,31 @@ static void check(const char *path,const char *md5,bool jp,bool raw)
         for (int x=0;x<map->width;++x) for (int y=0;y<map->height;++y) {
             uint16_t handle,ordinal;
             assert(theron_v1_world_initial_ground_ref(world,1,level,x,y,&handle,&ordinal));
+            uint8_t tile;
+            assert(theron_v1_world_track02_runtime_tile(world,1,level,x,y,&tile));
+            TheronV1SceneRecordPoseState before={0};
+            TheronV1ScenePoseWorldStep step;
+            memset(&step,0x55,sizeof step);
+            TheronV1ScenePoseWorldStep saved=step;
+            TheronV1ScenePoseLoopRoute gate=theron_v1_scene_pose_loop_tile(&source.lookup.loop,tile);
+            TheronV1ScenePoseLoopRoute route=theron_v1_scene_pose_world_step(&source,world,
+                md5,1,level,x,y,4,3,0x68,0x1234,&before,view,bank,&step);
+            if (gate!=THERON_POSE_LOOP_LOOKUP_502F) {
+                assert(route==gate && step.tile==tile);
+            } else {
+                TheronV1ScenePoseLoopResult direct;
+                TheronV1ScenePoseLoopRoute expected=ordinal==UINT16_MAX ?
+                    THERON_POSE_LOOP_INVALID : theron_v1_scene_pose_loop_after_lookup(
+                        &source.lookup.loop,tile,4,3,0x68,handle,0x1234,&before,view,bank,&direct);
+                assert(route==expected);
+                if (route==THERON_POSE_LOOP_INVALID) assert(!memcmp(&step,&saved,sizeof step));
+                else {
+                    assert(step.tile==tile && step.lookup.handle==handle &&
+                           step.lookup.ordinal==ordinal &&
+                           step.descriptor.pointer_3a==direct.pointer_3a &&
+                           step.descriptor.counter_after_lookup==0x1234);
+                }
+            }
             TheronV1ScenePoseLookup result;
             bool ok=theron_v1_scene_pose_lookup_world(&source,world,md5,1,level,x,y,
                                                        view,bank,&result);
@@ -76,6 +101,11 @@ static void check(const char *path,const char *md5,bool jp,bool raw)
     assert(matched && tested_overlay && tested_reference);
     TheronV1ScenePoseLookup out={0x1234,0x5678,0x9abc,0xde},saved=out;
     assert(!theron_v1_scene_pose_lookup_world(&source,world,"wrong",1,0,0,0,view,bank,&out));
+    TheronV1ScenePoseWorldStep step, saved_step;
+    memset(&step,0x55,sizeof step); saved_step=step;
+    assert(theron_v1_scene_pose_world_step(&source,world,"wrong",1,0,0,0,4,3,
+        0x68,0,NULL,view,bank,&step)==THERON_POSE_LOOP_INVALID);
+    assert(!memcmp(&step,&saved_step,sizeof step));
     world->track02_spawn_source.source_md5[0]^=1;
     assert(!theron_v1_scene_pose_lookup_world(&source,world,md5,1,0,0,0,view,bank,&out));
     world->track02_spawn_source.source_md5[0]^=1;

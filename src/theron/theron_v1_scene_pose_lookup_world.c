@@ -52,3 +52,30 @@ bool theron_v1_scene_pose_lookup_world(const TheronV1ScenePoseLookupWorldSource 
     *out=result;
     return true;
 }
+
+TheronV1ScenePoseLoopRoute theron_v1_scene_pose_world_step(
+    const TheronV1ScenePoseLookupWorldSource *source,const Theron_V1_World *world,
+    const char *world_md5,int dungeon,int level,int x,int y,uint8_t ad,uint8_t b3,
+    uint8_t base,uint16_t counter,const TheronV1SceneRecordPoseState *before,
+    TheronV1SceneGroundBankView view,void *ctx,TheronV1ScenePoseWorldStep *out)
+{
+    TheronV1ScenePoseWorldStep result={0};
+    if (!source || source->tag!=WORLD_LOOKUP_TAG || !world || !world_md5 || !out ||
+        !memchr(source->track02_md5,0,sizeof source->track02_md5) ||
+        strcmp(source->track02_md5,world_md5) ||
+        world->source_square_state_count>THERON_MAX_SOURCE_SQUARE_STATES ||
+        !theron_scene_world_source_matches(world,source->track02_md5) ||
+        !theron_v1_world_track02_runtime_tile(world,dungeon,level,x,y,&result.tile))
+        return THERON_POSE_LOOP_INVALID;
+    TheronV1ScenePoseLoopRoute route=
+        theron_v1_scene_pose_loop_tile(&source->lookup.loop,result.tile);
+    if (route==THERON_POSE_LOOP_LOOKUP_502F) {
+        if (!theron_v1_scene_pose_lookup_world(source,world,world_md5,dungeon,level,x,y,
+                                               view,ctx,&result.lookup))
+            return THERON_POSE_LOOP_INVALID;
+        route=theron_v1_scene_pose_loop_after_lookup(&source->lookup.loop,result.tile,
+            ad,b3,base,result.lookup.handle,counter,before,view,ctx,&result.descriptor);
+    }
+    if (route!=THERON_POSE_LOOP_INVALID) *out=result;
+    return route;
+}

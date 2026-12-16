@@ -18,3 +18,9 @@ coordinate, or perform the subsequent $5142 operation. It leaves the
 world and bank views unchanged. Tests load authenticated JP and US worlds
 from BIN and ISO, compare every first-dungeon coordinate, exercise allowed
 and rejected overlays, and reject mismatched source receipts.
+
+The world step also projects the $C23B tile gate and, on the open path,
+the descriptor selection and admission decision. It returns the existing
+other-tile, exit, or decode routes. The caller supplies live scratch and
+bank views and owns the subsequent continuation. Rejected inputs leave
+the result unchanged.

@@ -23,4 +23,22 @@ bool theron_v1_scene_pose_lookup_world(const TheronV1ScenePoseLookupWorldSource 
     const Theron_V1_World *,const char *world_md5,int dungeon,int level,
     int x,int y,TheronV1SceneGroundBankView view,void *context,
     TheronV1ScenePoseLookup *out);
+
+typedef struct {
+    uint8_t tile;
+    /* Lookup and descriptor fields are valid only after the open tile path. */
+    TheronV1ScenePoseLookup lookup;
+    TheronV1ScenePoseLoopResult descriptor;
+} TheronV1ScenePoseWorldStep;
+
+/* Project one $C23B iteration using the live world tile and its descriptor.
+ * The caller supplies live scratch and bank views. This does not execute
+ * either exit path or the subsequent $C27A continuation. Invalid inputs
+ * leave out unchanged. */
+TheronV1ScenePoseLoopRoute theron_v1_scene_pose_world_step(
+    const TheronV1ScenePoseLookupWorldSource *,const Theron_V1_World *,
+    const char *world_md5,int dungeon,int level,int x,int y,uint8_t ad,
+    uint8_t b3,uint8_t base_0000,uint16_t counter,
+    const TheronV1SceneRecordPoseState *before,TheronV1SceneGroundBankView view,
+    void *context,TheronV1ScenePoseWorldStep *out);
 #endif
