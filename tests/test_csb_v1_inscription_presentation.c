@@ -318,12 +318,12 @@ int main(void)
           "F0171 checks the allowed right wall and maps local ordinal to global M615 index");
     check(csb_v1_wall_aspect_inscription_ordinal_callback(
               &runtime, 0, 1, DM1_V1_VIEW_WALL_D3R2_LEFT_PC34,
-              &shift_x) < 0 && shift_x == 0,
+              &shift_x) == 0 && shift_x == 0,
           "F0171 does not copy an east-wall ornament onto the opposite face");
     raw[1] = 0u;
     check(csb_v1_wall_aspect_inscription_ordinal_callback(
               &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
-              &shift_x) < 0 && shift_x == 0,
+              &shift_x) == 0 && shift_x == 0,
           "F0171 emits no random ornament when the raw wall flag is clear");
     /* F0172's face-matched sensor assignment takes precedence over F0171,
      * even when its explicit C03 ordinal is zero. */
@@ -340,6 +340,15 @@ int main(void)
               &runtime, 0, 1, DM1_V1_VIEW_WALL_D3L2_RIGHT_PC34,
               &shift_x) == 0 && shift_x == 0,
           "F0172 zero-ordinal sensor suppresses an otherwise allowed random ornament");
+    /* A sensor on one face must not trigger the square-wide legacy fallback
+     * on another face, even when the map has no random ornaments. */
+    dungeon.map_wall_ornament_count[0] = 1;
+    dungeon.map_random_wall_ornament_count[0] = 0;
+    put16(raw + 76, 0x1000u);
+    check(csb_v1_wall_aspect_inscription_ordinal_callback(
+              &runtime, 0, 1, DM1_V1_VIEW_WALL_D3R2_LEFT_PC34,
+              &shift_x) == 0 && shift_x == 0,
+          "F0172 leaves an unrelated wall face empty without legacy fallback");
     if (failures) return 1;
     puts("CSB inscription presentation source plans: PASS");
     return 0;

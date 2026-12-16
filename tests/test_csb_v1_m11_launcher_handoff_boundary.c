@@ -1383,6 +1383,10 @@ static void expect_amiga_native_d1c_mirror(M11_GameViewState *view,
         &profile->runtime, 10, 7, 14, &lines);
     expect_true(callback_ordinal == 44,
                 "A31M F0172 resolves the authentic D1C Champion Mirror to global ordinal 43");
+    callback_ordinal = csb_v1_wall_aspect_inscription_ordinal_callback(
+        &profile->runtime, 10, 7, 12, &lines);
+    expect_true(callback_ordinal == 0 && lines == 0,
+                "A31M F0172 leaves the adjacent face of the Champion Mirror wall empty");
 
     memset(with_mirror, 0, sizeof(with_mirror));
     M11_GameView_Draw(view, with_mirror, 320, 200);

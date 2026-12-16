@@ -780,6 +780,13 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
      * painting ornaments on unrelated wall faces. */
     raw_square = csb_v1_dungeon_get_raw_square(
         dungeon, runtime->current_level, map_x, map_y);
+    /* A resolved empty face must suppress the legacy square-wide fallback.
+     * F0171/F0172 leave that face at ordinal zero. */
+    if (raw_square >= 0 && dungeon->square_bytes == 1 &&
+        (dungeon->map_wall_ornament_count[runtime->current_level] >= 0 &&
+         dungeon->map_wall_ornament_count[runtime->current_level] <= 16) &&
+        dungeon->map_random_wall_ornament_count[runtime->current_level] <= 0)
+        return 0;
     if (raw_square < 0 || dungeon->square_bytes != 1 ||
         dungeon->map_wall_ornament_count[runtime->current_level] < 0 ||
         dungeon->map_wall_ornament_count[runtime->current_level] > 16 ||
@@ -842,7 +849,7 @@ int csb_v1_wall_aspect_inscription_ordinal_callback(
         }
         if (selected_ordinal <= 0 || selected_ordinal >
             dungeon->map_wall_ornament_count[runtime->current_level]) {
-            return -1;
+            return 0;
         }
         {
             uint8_t global_index;
