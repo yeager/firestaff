@@ -9,7 +9,7 @@ fi
 scratch_root=${FIRESTAFF_TEST_SCRATCH:-"$PWD/.codex-scratch"}
 mkdir -p "$scratch_root"
 scratch=$(mktemp -d "$scratch_root/csb-amiga-loose-case.XXXXXX")
-trap 'rc=$?; if ((rc)); then cat "$scratch"/*.log >&2; fi; if [[ ${FIRESTAFF_KEEP_TEST_SCRATCH:-0} == 1 ]]; then echo "TEST SCRATCH PRESERVED: $scratch"; else rm -rf "$scratch"; fi' EXIT
+trap 'rc=$?; if ((rc && rc != 77)); then for log in "$scratch"/*.log; do [[ ! -f "$log" ]] || cat "$log" >&2; done; fi; if [[ ${FIRESTAFF_KEEP_TEST_SCRATCH:-0} == 1 ]]; then echo "TEST SCRATCH PRESERVED: $scratch"; else rm -rf "$scratch"; fi' EXIT
 : > "$scratch/Case"
 if [[ -e "$scratch/case" ]]; then
     echo 'SKIP: filename ambiguity needs case-sensitive scratch storage'
