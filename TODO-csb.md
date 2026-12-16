@@ -1,3 +1,10 @@
+## Native message presentation
+
+F31J F0819 Japanese message rendering and the continuous F0047 scroll
+animation still need source-faithful presentation and matching captures.
+Compare Amiga inventory and message transitions against an interactive
+reference at the same game state before claiming full visual parity.
+
 # Off-party group event replay
 
 CSB reference material: [Dungeon Master Encyclopaedia layout coordinates](http://dmweb.free.fr/?q=node/1493) and [GreatStone's Dungeon Master resource browser](http://greatstone.free.fr/dm/index.html). Use HTTP for both sites. ReDMCSB remains the source reference for implementation behavior.

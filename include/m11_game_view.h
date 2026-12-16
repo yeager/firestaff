@@ -2247,6 +2247,11 @@ typedef struct M11_GameViewState {
     /* Native CSB Amiga F0351 source layout, resolved once at boot. */
     int csbAmigaF0351TextOriginsValid;
     int csbAmigaF0351TextOrigins[4];
+    /* Borrowed from the authenticated Amiga graphics bank for this view. */
+    const uint8_t *csbAmigaLayout696;
+    size_t csbAmigaLayout696Size;
+    int csbAmigaInventorySlotValid;
+    int16_t csbAmigaInventorySlotXY[30][2];
 } M11_GameViewState;
 
 /* Raw F0712 admission; no semantic token or host shortcut substitutes for

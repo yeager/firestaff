@@ -101,15 +101,41 @@ static void check_long_message(void)
     for (i = 0; i < 46; ++i) put_le16(raw, 160 + i * 2, 0u);
     put_le16(raw, 252, (unsigned short)(31u << 10));
     prepare_party(&profile, &dungeon);
+    profile.variant_id = CSB_V1_VARIANT_AMIGA31_EN;
     CHECK(move_forward(&profile), "F0267 enters the long C02 square");
     CHECK(profile.csbwin_text_message_receipt.valid &&
               strlen(profile.csbwin_text_message_receipt.text) == 138u,
           "F0276 retains the full 138-glyph decoded receipt");
     CHECK(profile.csb_party_text_rows_receipt.valid &&
-              strlen(profile.csb_party_text_rows_receipt.rows[3]) == 127u &&
-              strspn(profile.csb_party_text_rows_receipt.rows[3], "A") == 127u &&
-              !profile.csb_party_text_rows_receipt.rows[2][0],
-          "F0047 bounds a long display row and preserves adjacent rows");
+              strlen(profile.csb_party_text_rows_receipt.rows[1]) == 53u &&
+              strlen(profile.csb_party_text_rows_receipt.rows[2]) == 53u &&
+              strncmp(profile.csb_party_text_rows_receipt.rows[2], "  ", 2u) == 0 &&
+              strlen(profile.csb_party_text_rows_receipt.rows[3]) == 36u &&
+              strncmp(profile.csb_party_text_rows_receipt.rows[3], "  ", 2u) == 0 &&
+              profile.csb_party_text_row_colors[1] == 15u &&
+              profile.csb_party_text_row_colors[2] == 15u &&
+              profile.csb_party_text_row_colors[3] == 15u,
+          "F0646 splits long words and F0047 indents continuation rows");
+}
+
+static void check_f0646_rows(void)
+{
+    char rows[4][128], long_text[230];
+    memset(long_text, 'A', sizeof(long_text));
+    long_text[sizeof(long_text) - 1u] = 0;
+    CHECK(csb_v1_runtime_format_dungeon_text_rows_pc34(
+              "ONE\nTWO", rows) == 2 &&
+          strcmp(rows[0], "ONE") == 0 && strcmp(rows[1], "TWO") == 0,
+          "Explicit line break is retained in bounded text rows");
+    CHECK(csb_v1_runtime_format_dungeon_text_rows_pc34(
+              "01234567890123456789012345678901234567890123456789 WORD NEXT", rows) == 2 &&
+          strcmp(rows[0], "01234567890123456789012345678901234567890123456789") == 0 &&
+          strcmp(rows[1], "  WORD NEXT") == 0,
+          "F0646 prefers the final space and F0047 applies the continuation inset");
+    CHECK(csb_v1_runtime_format_dungeon_text_rows_pc34(long_text, rows) == 4 &&
+          strlen(rows[0]) == 53u && strlen(rows[1]) == 53u &&
+          strlen(rows[2]) == 53u && strlen(rows[3]) == 25u,
+          "Only the last four source rows survive scrolling");
 }
 
 int main(void)
@@ -125,6 +151,7 @@ int main(void)
     unsigned char raw[256];
     int variantIndex;
 
+    check_f0646_rows();
     make_dungeon(&dungeon, raw, 1);
     prepare_party(&profile, &dungeon);
     CHECK(move_forward(&profile), "F0267 moves party onto the loaded C02 square");
@@ -133,7 +160,9 @@ int main(void)
           "F0276 retains the last visible C02 receipt after processing the chain in order");
     CHECK(profile.csb_party_text_rows_receipt.valid &&
               strcmp(profile.csb_party_text_rows_receipt.rows[2], "HEL") == 0 &&
-              strcmp(profile.csb_party_text_rows_receipt.rows[3], "TWO") == 0,
+              strcmp(profile.csb_party_text_rows_receipt.rows[3], "TWO") == 0 &&
+              profile.csb_party_text_row_colors[2] == 15u &&
+              profile.csb_party_text_row_colors[3] == 15u,
           "F0276 prints multiple visible C02s in source order and skips hidden text");
     profile.game_time = profile.csbwin_text_message_receipt.source_game_time + 69u;
     CHECK(csb_v1_runtime_text_message_active_pc34(&profile),

@@ -415,6 +415,52 @@ static void check_f31_inventory_slots(M11_GameViewState *view)
             }
         }
     }
+    /* F0291 F31 keeps an open scroll at C030 in the action hand.
+     * MEDIA225's increment to C031 is absent for F31. Exercise both
+     * source states against the original atlas, then restore the record. */
+    {
+        CSB_V1_DungeonData *dungeon = runtime->dungeon_handle;
+        int n, type = -1, size = 0;
+        uint8_t *record = NULL;
+        for (n = 0; dungeon && n < dungeon->thing_type_counts[THING_TYPE_SCROLL]; ++n) {
+            uint16_t scroll = (uint16_t)((THING_TYPE_SCROLL << 10) | n);
+            record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+                dungeon, scroll, &type, NULL, &size);
+            if (record && type == THING_TYPE_SCROLL && size >= 4) break;
+            record = NULL;
+        }
+        CHECK(record != NULL, "F31 F0291 has an original scroll record");
+        if (record) {
+            uint8_t saved_byte = record[3];
+            champ->Slots[1] = (uint16_t)((THING_TYPE_SCROLL << 10) | n);
+            for (int closed = 0; closed <= 1; ++closed) {
+                int icon_index = 30 + closed, same = 0;
+                int x = vx + profile->fmtowns_inventory_rectangle_x[1];
+                int y = vy + profile->fmtowns_inventory_rectangle_y[1];
+                record[3] = (uint8_t)((saved_byte & 3u) | (closed ? 4u : 0u));
+                CHECK(csb_v1_runtime_object_icon_index(runtime, champ->Slots[1]) == icon_index,
+                      "F31 F0033 resolves the native scroll state");
+                memset(&receipt, 0, sizeof(receipt));
+                if (csb_v1_fmtowns_graphics_decode_item(graphics, graphics_size,
+                        42u, decoded, sizeof(decoded), &receipt) &&
+                    receipt.valid && receipt.width >= 256 && receipt.height >= 32) {
+                    memset(framebuffer, 0x5a, sizeof(framebuffer));
+                    f31_draw_source_frame(view, framebuffer, 320, 200);
+                    for (int row = 0; row < 16; ++row)
+                        for (int col = 0; col < 16; ++col) {
+                            int px = x + col, py = y + row;
+                            int sx = (icon_index & 15) * 16 + col;
+                            int sy = ((icon_index & 31) >> 4) * 16 + row;
+                            if (px >= 0 && px < 320 && py >= 0 && py < 200 &&
+                                framebuffer[py * 320 + px] == decoded[sy * receipt.width + sx])
+                                ++same;
+                        }
+                }
+                CHECK(same == 256, "F31 F0291 draws the native action-hand scroll state");
+            }
+            record[3] = saved_byte;
+        }
+    }
     for (int i = 0; i < 3; ++i) champ->Slots[i] = saved_slots[i];
     champ->Wounds = (uint16_t)saved_wounds;
     runtime->acting_champion_ordinal = saved_acting;

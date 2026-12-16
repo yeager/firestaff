@@ -1,3 +1,12 @@
+## Native Amiga inventory and message rows (2026-12-17)
+
+ReDMCSB CHAMDRAW.C F0290/F0291/F0292 and PANEL.C F0355 now use the
+selected champion's native Amiga inventory slots, icon atlases, identity,
+statistics and load text zones. F0304 level messages retain each row's
+foreground; F0646 wraps supported Amiga dungeon messages at source width.
+Original A31/A35 English and multilingual media exercise the panel and native
+font paths. F31J text and continuous message scroll animation remain open.
+
 - 2026-12-16: Bind original Amiga M564/C699/C700 text to the selected language. A failed binding restores the previous boot. FM Towns no longer requires C032 when the champion is not poisoned.
 
 ## Native skill, statistics and scroll panels (2026-12-17)

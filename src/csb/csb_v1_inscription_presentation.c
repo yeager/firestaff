@@ -843,6 +843,20 @@ int csb_v1_media720_f0351_text_origins(
     return 1;
 }
 
+int csb_v1_media720_f0648_text_origin(
+    const uint8_t *layout, size_t size, int be, int zone,
+    size_t text_length, int *out_x, int *out_y)
+{
+    int x, y;
+    if (!out_x || !out_y || zone < 547 || zone > 555 ||
+        !text_length || text_length > 28u ||
+        !media720_f0635_bitmap_anchor(layout, size, be, zone,
+            (int)text_length * 6 - 1, 5, &x, &y)) return 0;
+    *out_x = x;
+    *out_y = y - 1;
+    return 1;
+}
+
 int csb_v1_media720_f0355_label_origin(
     const uint8_t *layout, size_t size, int be, int label_index,
     int *out_x, int *out_y)

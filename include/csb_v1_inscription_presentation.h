@@ -113,6 +113,11 @@ int csb_v1_media720_f0351_text_origins(
     const uint8_t *layout, size_t size, int big_endian,
     int *skill_x, int *skill_y, int *stat_x, int *stat_y);
 
+/* F0648 resolves a Latin text bitmap against a native viewport zone. */
+int csb_v1_media720_f0648_text_origin(
+    const uint8_t *layout, size_t size, int big_endian, int zone,
+    size_t text_length, int *out_x, int *out_y);
+
 /* F31E F0355 labels C547..C549. F31J has no corresponding text calls. */
 int csb_v1_media720_f0355_label_origin(
     const uint8_t *layout, size_t size, int big_endian, int label_index,

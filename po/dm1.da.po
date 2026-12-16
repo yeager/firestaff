@@ -2507,7 +2507,7 @@ msgstr "SPILLET ER FRYSET"
 #: src/engine/m11_game_view.c:94162 src/engine/m11_game_view.c:94460
 #: src/engine/m11_game_view.c:94479 src/engine/m11_game_view.c:94526
 #: src/engine/m11_game_view.c:94615 src/engine/m11_game_view.c:94614
-#: src/engine/m11_game_view.c:94918
+#: src/engine/m11_game_view.c:94918 src/engine/m11_game_view.c:95103
 msgid "RESTART THIS GAME"
 msgstr "GENSTART DETTE SPIL"
 
@@ -2561,6 +2561,6 @@ msgstr "GENSTART DETTE SPIL"
 #: src/engine/m11_game_view.c:94163 src/engine/m11_game_view.c:94461
 #: src/engine/m11_game_view.c:94480 src/engine/m11_game_view.c:94527
 #: src/engine/m11_game_view.c:94616 src/engine/m11_game_view.c:94615
-#: src/engine/m11_game_view.c:94919
+#: src/engine/m11_game_view.c:94919 src/engine/m11_game_view.c:95104
 msgid "QUIT GAME"
 msgstr "AFSLUT SPILLET"

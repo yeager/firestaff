@@ -829,6 +829,8 @@ static void test_csb_f0304_throw_experience(void)
     p.csbwin_random_seed = 0x12345678u;
     c = &p.party_state.Champions[0];
     c->SkillExperienceValid = 1;
+    p.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    memcpy(c->Name, "ARI", 4);
     c->SkillExperience[1] = c->SkillExperience[10] = 490;
     c->MaximumHealth = c->MaximumStamina = 100;
     c->Statistics[CSB_V1_STAT_STR][CSB_V1_STAT_MAX] = 50;
@@ -844,6 +846,19 @@ static void test_csb_f0304_throw_experience(void)
           !p.skill_recently_upgraded[0][0] && !p.skill_recently_upgraded[0][2] &&
           !p.skill_recently_upgraded[1][1],
           "F0304 marks only the champion's upgraded base skill");
+    CHECK(p.csb_party_text_rows_receipt.valid &&
+          strcmp(p.csb_party_text_rows_receipt.rows[3],
+                 "ARI JUST GAINED A NINJA LEVEL!") == 0 &&
+          p.csb_party_text_row_colors[3] == 7,
+          "F0304 publishes the source name and base skill in champion color");
+    {
+        CSB_V1_RuntimePartyTextRowsReceipt saved = p.csb_party_text_rows_receipt;
+        p.csbwin_random_seed_valid = 0;
+        c->SkillExperience[1] = c->SkillExperience[10] = 490;
+        CHECK(csb_v1_runtime_add_skill_experience_pc34(&p, 0, 10, 8) == -1 &&
+              memcmp(&saved, &p.csb_party_text_rows_receipt, sizeof(saved)) == 0,
+              "F0304 rejected award leaves C015 unchanged");
+    }
     memset(p.skill_recently_upgraded, 0, sizeof(p.skill_recently_upgraded));
     c->SkillExperience[1] = c->SkillExperience[10] = 490;
     p.csbwin_random_seed_valid = 0;
@@ -851,6 +866,19 @@ static void test_csb_f0304_throw_experience(void)
           c->SkillExperience[1] == 490 && c->SkillExperience[10] == 490 &&
           !p.skill_recently_upgraded[0][1],
           "F0304 rejects an unresolvable level-up without partial XP or highlight");
+    p.variant_id = CSB_V1_VARIANT_AMIGA31_MULTI;
+    p.csbwin_random_seed_valid = 1;
+    p.language_text_count = 65;
+    p.language_text_offsets[63] = 0;
+    p.language_text_offsets[64] = 5;
+    memcpy(p.language_text_bytes, "Der \0 ist Ninja!",
+           sizeof("Der \0 ist Ninja!"));
+    c->SkillExperience[1] = c->SkillExperience[10] = 490;
+    CHECK(csb_v1_runtime_add_skill_experience_pc34(&p, 0, 10, 8) == 1 &&
+          strcmp(p.csb_party_text_rows_receipt.rows[3], "Der ARI ist Ninja!") == 0 &&
+          p.csb_party_text_row_colors[2] == 7 &&
+          p.csb_party_text_row_colors[3] == 7,
+          "F0304 uses selected C700 fragments and preserves scrolling colors");
     csb_v1_runtime_cleanup(&p);
 }
 

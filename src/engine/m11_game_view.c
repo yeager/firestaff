@@ -6914,11 +6914,16 @@ static int m11_csb_present_atari_st_runtime_hud(
             /* F0355/F0290 paint the Atari M653 text before F0333 overlays
              * an open chest. The CSBWin text path has different glyph spacing. */
             (void)m11_csb_draw_atari_st_inventory_values(state, candidate);
-            if (!m11_csb_atari_st_draw_object_description_material(
-                    state, profile, &layout, candidate)) return 0;
-            m11_csb_atari_st_draw_scroll(state, profile, candidate);
-            if (!m11_csb_compose_csbwin_chest(state, profile, &layout, candidate)) return 0;
-            if (!m11_csb_atari_st_draw_object_indicator(state, profile, candidate)) return 0;
+            /* F0292 gives the held-mouth F0345 panel priority over
+             * F0347/F0342. A previous action-hand scroll, chest or object
+             * must not paint over it while the mouth is held. */
+            if (!state->v1FoodWaterPanelActive || state->v1EyePressActive) {
+                if (!m11_csb_atari_st_draw_object_description_material(
+                        state, profile, &layout, candidate)) return 0;
+                m11_csb_atari_st_draw_scroll(state, profile, candidate);
+                if (!m11_csb_compose_csbwin_chest(state, profile, &layout, candidate)) return 0;
+                if (!m11_csb_atari_st_draw_object_indicator(state, profile, candidate)) return 0;
+            }
         }
     }
     memset(champion_bars, 0, sizeof(champion_bars));
@@ -11626,9 +11631,10 @@ static void m11_draw_csb_fmtowns_inventory_slots(
         }
         if (thing != THING_NONE && thing != THING_ENDOFLIST) {
             icon = csb_v1_boot_runtime_object_icon_index_pc34(profile, thing);
-            /* F0291's F31 action-hand branch increments these indices
-             * even when the object panel is not currently open. */
-            if (slot == 1 && (icon == 144 || icon == 30)) ++icon;
+            /* F0291 F31 increments the closed chest in the inventory
+             * action hand. The scroll increment belongs to MEDIA225,
+             * which does not include F31 (the source calls it BUG2_00). */
+            if (slot == 1 && icon == 144) ++icon;
         } else if (slot <= 5) {
             icon = 212 + slot * 2 + ((champ->Wounds >> slot) & 1u);
         } else if (slot >= 10 && slot <= 13) {
@@ -13007,6 +13013,9 @@ static void m11_csb_bind_amiga_language_text_material(
     int *origins;
     if (!state) return;
     state->csbAmigaF0351TextOriginsValid = 0;
+    state->csbAmigaLayout696 = NULL;
+    state->csbAmigaLayout696Size = 0;
+    state->csbAmigaInventorySlotValid = 0;
     if (!profile ||
         (profile->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
          profile->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI &&
@@ -13032,6 +13041,23 @@ static void m11_csb_bind_amiga_language_text_material(
         (size_t)layout.dataOffset > size ||
         (size_t)layout.decompressedByteCount > size - (size_t)layout.dataOffset)
         return;
+    state->csbAmigaLayout696 = graphics + layout.dataOffset;
+    state->csbAmigaLayout696Size = layout.decompressedByteCount;
+    {
+        CSB_V1_F31InventorySlotRectangle rects[30];
+        if (csb_v1_media720_f0635_f31_inventory_rectangles(
+                state->csbAmigaLayout696, state->csbAmigaLayout696Size, 1, rects)) {
+            int valid = 1;
+            for (int i = 0; i < 30; ++i) {
+                if (rects[i].width != 16 || rects[i].height != 16 ||
+                    rects[i].x < 1 || rects[i].y < 1 ||
+                    rects[i].x + 17 > 224 || rects[i].y + 17 > 136) valid = 0;
+                state->csbAmigaInventorySlotXY[i][0] = (int16_t)rects[i].x;
+                state->csbAmigaInventorySlotXY[i][1] = (int16_t)rects[i].y;
+            }
+            state->csbAmigaInventorySlotValid = valid;
+        }
+    }
     origins = state->csbAmigaF0351TextOrigins;
     state->csbAmigaF0351TextOriginsValid =
         csb_v1_media720_f0351_text_origins(graphics + layout.dataOffset,
@@ -13142,6 +13168,140 @@ static void m11_csb_draw_amiga_language_statistics(
         for (int c = 0; maximum[c]; ++c)
             (void)M11_Font_DrawChar(&state->originalFont, fb, width, height, tx + 18 + c * 6,
                 33 + ty + i * 7 - 4, (unsigned char)maximum[c], 13u, 12, 1);
+    }
+}
+
+/* CHAMDRAW.C F0291 and PANEL.C F0355 use the selected native CHARDESC
+ * and C696's thirty C507..C536 slot zones. OBJECT.C F0038 copies each
+ * 16x16 icon opaquely from the C042..C048 atlases after the body-slot frame.
+ * The Amiga viewport starts at screen (0,33). */
+static int m11_csb_draw_amiga_inventory_slots(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    unsigned char *framebuffer, int width, int height)
+{
+    const CSB_V1_Champion *champ;
+    int owner;
+    if (!state || !profile || !framebuffer || width < 320 || height < 200)
+        return 0;
+    if (!state->inventoryPanelActive || state->candidateMirrorPanelActive ||
+        state->candidateMirrorRenameActive || !profile->runtime.party_state_valid)
+        return 1;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
+        owner >= CSB_V1_MAX_CHAMPIONS) return 1;
+    champ = &profile->runtime.party_state.Champions[owner];
+    if (!champ->CurrentHealth) return 1;
+    if (!state->csbAmigaInventorySlotValid) return 0;
+    for (int slot = 0; slot < 30; ++slot) {
+        const int x = state->csbAmigaInventorySlotXY[slot][0],
+                  y = state->csbAmigaInventorySlotXY[slot][1];
+        const uint16_t thing = champ->Slots[slot];
+        int icon;
+        if (slot <= 5) {
+            unsigned int frame = slot == 1 &&
+                profile->runtime.acting_champion_ordinal == owner + 1
+                ? 35u : (champ->Wounds & (1u << slot)) ? 34u : 33u;
+            const M11_AssetSlot *box = M11_AssetLoader_Load(&state->assetLoader, frame);
+            if (!box || !box->loaded || !box->pixels ||
+                box->width < 18 || box->height < 18) return 0;
+            M11_AssetLoader_BlitRegion(box, 0, 0, 18, 18, framebuffer,
+                width, height, x - 1, 33 + y - 1, 12);
+        }
+        if (thing != THING_NONE && thing != THING_ENDOFLIST) {
+            icon = csb_v1_boot_runtime_object_icon_index_pc34(profile, thing);
+            if (slot == 1 && icon == 144) ++icon;
+        } else if (slot <= 5) {
+            icon = 212 + slot * 2 + ((champ->Wounds >> slot) & 1u);
+        } else if (slot >= 10 && slot <= 13) {
+            icon = 208 + slot - 10;
+        } else {
+            icon = 204;
+        }
+        if (!m11_draw_dm_object_icon_index(state, framebuffer, width, height,
+                                            icon, x, 33 + y, 0)) return 0;
+    }
+    return 1;
+}
+
+
+/* CHAMDRAW.C F0290/F0292 and PANEL.C F0355 use the selected
+ * champion's native C696 text zones. C700 owns multilingual labels; A31E
+ * and A35E compile the English strings directly. The layout is borrowed
+ * from the same authenticated graphics bank as M653. */
+static void m11_csb_draw_amiga_inventory_values(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    uint8_t *fb, int width, int height)
+{
+    static const char *const labels[] = {"HEALTH", "STAMINA", "MANA"};
+    const CSB_V1_Champion *champ;
+    const uint8_t *layout;
+    size_t size;
+    int owner, x, y, maximum, color, english;
+    char identity[32], value[32], load_value[40];
+    if (!state || !profile || !fb || !state->inventoryPanelActive ||
+        state->candidateMirrorPanelActive || state->candidateMirrorRenameActive ||
+        !state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont) ||
+        !(layout = state->csbAmigaLayout696) ||
+        !(size = state->csbAmigaLayout696Size) || !profile->runtime.party_state_valid)
+        return;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
+        owner >= CSB_V1_MAX_CHAMPIONS) return;
+    champ = &profile->runtime.party_state.Champions[owner];
+    if (!champ->CurrentHealth) return;
+    english = profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+              profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN;
+    snprintf(identity, sizeof(identity), "%.*s%s%.*s",
+        (int)sizeof(champ->Name) - 1, champ->Name,
+        champ->Title[0] == ',' || champ->Title[0] == ';' || champ->Title[0] == '-' ? "" : " ",
+        (int)sizeof(champ->Title) - 1, champ->Title);
+    color = CSB_ChampionPanel_NameColor(owner, m11_csb_hud_leader_index(state));
+    if (csb_v1_media720_f0292_identity_origin(layout, size, 1, strlen(identity), &x, &y))
+        for (int c = 0; identity[c]; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                x + 6 * c, 33 + y, (unsigned char)identity[c], (uint8_t)color, 12, 1);
+    for (int i = 0; i < 3; ++i) {
+        const char *label = english ? labels[i] :
+            csb_v1_runtime_language_text_c700(&profile->runtime, 48u + (unsigned)i);
+        if (label[0] && csb_v1_media720_f0648_text_origin(
+                layout, size, 1, 547 + i, strlen(label), &x, &y))
+            for (int c = 0; label[c]; ++c)
+                (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                    x + 6 * c, 33 + y, (unsigned char)label[c], 13u, 12, 1);
+        if (!csb_v1_media720_f0290_value_origin(layout, size, 1, i, &x, &y) ||
+            !CSB_ChampionPanel_FormatStatusValue(i, champ->CurrentHealth,
+                champ->MaximumHealth, champ->CurrentStamina, champ->MaximumStamina,
+                champ->CurrentMana, champ->MaximumMana, value, sizeof(value))) continue;
+        for (int c = 0; value[c]; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                x + 6 * c, 33 + y, (unsigned char)value[c], 13u, 12, 1);
+    }
+    maximum = (int)csb_v1_runtime_champion_maximum_load_pc34_compat(&profile->runtime, owner);
+    color = CSB_ChampionPanel_LoadColor(champ->Load, maximum);
+    {
+        const char *label = english ? "LOAD " :
+            csb_v1_runtime_language_text_c700(&profile->runtime, 36u);
+        const char *decimal = english ? "." :
+            csb_v1_runtime_language_text_c700(&profile->runtime, 38u);
+        const char *unit = english ? " KG" :
+            csb_v1_runtime_language_text_c700(&profile->runtime, 40u);
+        char current[16], max_text[16];
+        if (label[0] && csb_v1_media720_f0648_text_origin(
+                layout, size, 1, 554, strlen(label), &x, &y))
+            for (int c = 0; label[c]; ++c)
+                (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                    x + 6 * c, 33 + y, (unsigned char)label[c], (uint8_t)color, 12, 1);
+        if (!CSB_ChampionPanel_FormatIntegerF0288(champ->Load / 10, 1, 3,
+                current, sizeof(current)) ||
+            !CSB_ChampionPanel_FormatIntegerF0288((maximum + 5) / 10, 1, 3,
+                max_text, sizeof(max_text))) return;
+        snprintf(load_value, sizeof(load_value), "%s%s%d/%s%s", current, decimal,
+                 champ->Load % 10, max_text, unit);
+        if (csb_v1_media720_f0648_text_origin(
+                layout, size, 1, 555, strlen(load_value), &x, &y))
+            for (int c = 0; load_value[c]; ++c)
+                (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                    x + 6 * c, 33 + y, (unsigned char)load_value[c], (uint8_t)color, 12, 1);
     }
 }
 
@@ -13294,6 +13454,11 @@ static int m11_csb_present_amiga_runtime_surface(
             memcpy(destination, source, (size_t)expected_width);
         }
     }
+    if (!m11_csb_draw_amiga_inventory_slots(
+            state, profile, framebuffer, framebuffer_width, framebuffer_height))
+        goto done;
+    m11_csb_draw_amiga_inventory_values(
+        state, profile, framebuffer, framebuffer_width, framebuffer_height);
     m11_csb_draw_amiga_language_statistics(
         state, profile, framebuffer, framebuffer_width, framebuffer_height);
     if (spell_surface) {
@@ -90684,7 +90849,10 @@ static void m11_clear_csb_v1_message_area_source_owned(
         return;
     }
     if (party_rows && party_rows->valid &&
-        boot_profile->runtime.game_time - party_rows->source_game_time < 70u) {
+        (uint32_t)(boot_profile->runtime.game_time - party_rows->source_game_time) < 70u &&
+        (!receipt->valid ||
+         (uint32_t)(boot_profile->runtime.game_time - party_rows->source_game_time) <=
+         (uint32_t)(boot_profile->runtime.game_time - receipt->source_game_time))) {
         int row;
         for (row = 0; row < DM1_V1_MESSAGE_AREA_ROW_COUNT; ++row) {
             const char *text = party_rows->rows[row];
@@ -90699,11 +90867,28 @@ static void m11_clear_csb_v1_message_area_source_owned(
                 framebufferWidth, framebufferHeight,
                 messageRect.x,
                 messageRect.y + row * DM1_V1_TEXT_LINE_HEIGHT,
-                presented, M11_COLOR_WHITE);
+                presented, boot_profile->runtime.csb_party_text_row_colors[row] & 15u);
         }
         return;
     }
     if (!csb_v1_runtime_text_message_active_pc34(&boot_profile->runtime)) return;
+    if (receipt->text_thing != THING_NONE &&
+        csb_v1_runtime_dungeon_text_uses_f0646_pc34(&boot_profile->runtime)) {
+        char rows[4][128];
+        int count = csb_v1_runtime_format_dungeon_text_rows_pc34(receipt->text, rows);
+        for (int row = 0; row < count; ++row) {
+            const char *presented = fs_po_gettext_in_domain("csb", rows[row]);
+            message_width = (int)m11_count_visible_glyphs_utf8(presented) *
+                            DM1_V1_TEXT_CHARACTER_WIDTH;
+            if (message_width < 1 || message_width > messageRect.w) continue;
+            (void)m11_draw_original_font_utf8_presentation(
+                g_activeOriginalFont, framebuffer, framebufferWidth,
+                framebufferHeight, messageRect.x,
+                messageRect.y + (4 - count + row) * DM1_V1_TEXT_LINE_HEIGHT,
+                presented, receipt->source_color & 15u);
+        }
+        return;
+    }
     {
         const char* presented = fs_po_gettext_in_domain("csb", receipt->text);
         message_width = (int)m11_count_visible_glyphs_utf8(presented) *

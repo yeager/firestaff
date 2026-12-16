@@ -5003,6 +5003,66 @@ static uint16_t csb_v1_runtime_text_apply_effect(uint16_t word, int effect)
     return (uint16_t)(word & (uint16_t)~CSB_V1_TEXT_VISIBLE);
 }
 
+int csb_v1_runtime_dungeon_text_uses_f0646_pc34(
+    const CSB_V1_RuntimeProfile *profile)
+{
+    if (!profile) return 0;
+    switch (profile->variant_id) {
+    case CSB_V1_VARIANT_AMIGA31_EN:
+    case CSB_V1_VARIANT_AMIGA31_MULTI:
+    case CSB_V1_VARIANT_AMIGA35_EN:
+    case CSB_V1_VARIANT_AMIGA35_MULTI:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/* TEXT.C F0646 (A31/A35), F0047: measure six pixels
+ * per byte, prefer the last space on overflow, otherwise split the word.
+ * F0047 starts continuation rows at pixel 12. F0168's MESSAGE separator
+ * is a space; the caller handles the initial newline separately. */
+int csb_v1_runtime_format_dungeon_text_rows_pc34(
+    const char *text, char rows[4][128])
+{
+    int count = 0, indent = 0;
+    if (!text || !rows) return 0;
+    memset(rows, 0, 4u * 128u);
+    while (*text) {
+        size_t n = 0u, space = (size_t)-1, take, consume;
+        int width = 0;
+        const int available = 320 - indent * 6;
+        while (text[n] && text[n] != '\n') {
+            if (text[n] == ' ') space = n;
+            if (width + 6 >= available) break;
+            width += 6;
+            ++n;
+        }
+        take = n;
+        consume = n;
+        if (text[n] && text[n] != '\n') {
+            if (space != (size_t)-1) {
+                take = space;
+                consume = space + 1u;
+            }
+        } else if (text[n] == '\n') {
+            ++consume;
+        }
+        if (!consume && !take) break;
+        if (count == 4) {
+            memmove(rows[0], rows[1], 3u * sizeof(rows[0]));
+            count = 3;
+        }
+        memset(rows[count], 0, sizeof(rows[count]));
+        memset(rows[count], ' ', (size_t)indent);
+        memcpy(rows[count] + indent, text, take);
+        ++count;
+        indent = text[n] == '\n' ? 0 : 2;
+        text += consume;
+    }
+    return count;
+}
+
 static int csb_v1_runtime_stage_openroom_text_message(
     CSB_V1_RuntimeProfile *profile, uint16_t thing, uint16_t text_word,
     CSB_V1_RuntimeTextMessageReceipt *out_receipt)
@@ -5038,18 +5098,19 @@ static int csb_v1_runtime_stage_openroom_text_message(
     decoded = F0508_DUNGEON_DecodeTextStringThing_Compat(
         &things, 0, DUNGEON_TEXT_TYPE_MESSAGE, out_receipt->text,
         (int)sizeof(out_receipt->text));
-    /* F0168 prepends the source message separator.  C015 owns a single
-     * QuePrintLines row here, so reject multi-line/empty output rather than
-     * approximating the unavailable queue and wrapping behavior. */
-    if (decoded <= 1 || out_receipt->text[0] != '\n' ||
-        strchr(out_receipt->text + 1, '\n') != NULL) {
+    /* F0168 prepends the MESSAGE line feed. Reject a saturated decode:
+     * it cannot prove that the source terminator was reached. */
+    if (decoded <= 1 || (size_t)decoded >= sizeof(out_receipt->text) - 1u ||
+        out_receipt->text[0] != '\n' ||
+        (!csb_v1_runtime_dungeon_text_uses_f0646_pc34(profile) &&
+         strchr(out_receipt->text + 1, '\n') != NULL)) {
         memset(out_receipt, 0, sizeof(*out_receipt));
         return 0;
     }
     memmove(out_receipt->text, out_receipt->text + 1,
             strlen(out_receipt->text));
     out_receipt->valid = 1;
-    out_receipt->source_color = 15; /* CSBWin Timer.cpp:1701 */
+    out_receipt->source_color = 15; /* MOVESENS.C F0276 calls F0047 with 15. */
     out_receipt->text_thing = thing;
     out_receipt->source_game_time = profile->game_time;
     return 1;
@@ -20821,6 +20882,61 @@ int csb_v1_runtime_decrement_stamina_pc34(
     return 1;
 }
 
+/* F0304 calls F0051 before its F0047 fragments. C015 owns four
+ * scrolling rows; keep the foreground with the row, not with host telemetry. */
+static void csb_v1_runtime_level_message_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int base_skill)
+{
+    static const char *const names[4] = { "FIGHTER", "NINJA", "PRIEST", "WIZARD" };
+    static const uint8_t colors[4] = { 7, 11, 8, 14 }; /* DATA.C G0046 */
+    CSB_V1_RuntimePartyTextRowsReceipt *rows;
+    const CSB_V1_Champion *champion;
+    const char *prefix = "", *suffix = "";
+    char line[128];
+    int length, row;
+    if (!profile || champion_index < 0 || champion_index >= CSB_V1_MAX_CHAMPIONS ||
+        base_skill < 0 || base_skill >= 4) return;
+    champion = &profile->party_state.Champions[champion_index];
+    switch (profile->variant_id) {
+    case CSB_V1_VARIANT_ST20_EN:
+    case CSB_V1_VARIANT_ST21_EN:
+    case CSB_V1_VARIANT_ST_F20E:
+    case CSB_V1_VARIANT_FMTOWNS_EN:
+    case CSB_V1_VARIANT_AMIGA31_EN:
+    case CSB_V1_VARIANT_AMIGA35_EN:
+        length = snprintf(line, sizeof(line), "%.*s JUST GAINED A %s LEVEL!",
+            (int)sizeof(champion->Name), champion->Name, names[base_skill]);
+        break;
+    case CSB_V1_VARIANT_AMIGA31_MULTI:
+    case CSB_V1_VARIANT_AMIGA35_MULTI:
+        /* LANGUAGE.C F0758: C61/C62 through C67/C68, selected C700. */
+        prefix = csb_v1_runtime_language_text_c700(profile, 61u + 2u * base_skill);
+        suffix = csb_v1_runtime_language_text_c700(profile, 62u + 2u * base_skill);
+        /* An empty prefix is valid in a selected language. */
+        if (profile->language_text_count <= 62u + 2u * base_skill ||
+            !suffix[0]) return;
+        length = snprintf(line, sizeof(line), "%s%.*s%s", prefix,
+            (int)sizeof(champion->Name), champion->Name, suffix);
+        break;
+    default:
+        /* F31J uses F0819 and Japanese glyphs. Do not substitute English. */
+        return;
+    }
+    if (length <= 0 || (size_t)length >= sizeof(line)) return;
+    rows = &profile->csb_party_text_rows_receipt;
+    if (!rows->valid || (uint32_t)(profile->game_time - rows->source_game_time) >= 70u)
+        memset(rows, 0, sizeof(*rows));
+    for (row = 0; row < 3; ++row) {
+        memcpy(rows->rows[row], rows->rows[row + 1], sizeof(rows->rows[row]));
+        profile->csb_party_text_row_colors[row] = profile->csb_party_text_row_colors[row + 1];
+    }
+    memset(rows->rows[3], 0, sizeof(rows->rows[3]));
+    memcpy(rows->rows[3], line, (size_t)length);
+    profile->csb_party_text_row_colors[3] = colors[champion_index];
+    rows->valid = 1;
+    rows->source_game_time = profile->game_time;
+}
+
 /* F0304 operates on the native 20-skill table, not the four cached
  * presentation levels. Stage the complete award so a missing level-up RNG
  * cannot leave a partial update. */
@@ -20900,6 +21016,9 @@ int csb_v1_runtime_add_skill_experience_pc34(
         /* CHAMPION.C F0304:981 marks the base skill, including when
          * the award was for a hidden skill. */
         profile->skill_recently_upgraded[champion_index][base] = 1;
+        /* F0292's statistics flag is consumed by the HUD draw pass.
+         * F0051/F0047 append the source level announcement to C015. */
+        csb_v1_runtime_level_message_pc34(profile, champion_index, base);
     }
     for (j = 0; j < CSB_V1_FULL_SKILL_COUNT; ++j) {
         memcpy(&champion->SkillExperience[j], &life.skills20[j].experience,
@@ -20951,6 +21070,8 @@ static int csb_v1_runtime_throw_action_hand_impl(
     struct TimelineEvent_Compat first_move;
     struct RngState_Compat rng;
     CSB_V1_Champion champion_before;
+    CSB_V1_RuntimePartyTextRowsReceipt message_before;
+    uint8_t upgrades_before[CSB_V1_MAX_CHAMPIONS][4];
     struct DM1_EventQueue_V1 queue_before;
     uint16_t pending_before;
     uint32_t random_before;
@@ -21032,6 +21153,8 @@ static int csb_v1_runtime_throw_action_hand_impl(
      * the THROW mastery for projectile energy. Keep the transaction
      * reversible when the projectile pool cannot admit the throw. */
     champion_before = *champion;
+    message_before = profile->csb_party_text_rows_receipt;
+    memcpy(upgrades_before, profile->skill_recently_upgraded, sizeof(upgrades_before));
     queue_before = profile->timeline_queue;
     pending_before = profile->champion_pending_damage[champion_index];
     random_before = profile->csbwin_random_seed;
@@ -21050,6 +21173,8 @@ static int csb_v1_runtime_throw_action_hand_impl(
      * precede the projectile's first C48 in the native timeline. */
     if (!csb_v1_runtime_schedule_enable_action_pc34(profile, champion_index, 4)) {
         *champion = champion_before;
+        profile->csb_party_text_rows_receipt = message_before;
+        memcpy(profile->skill_recently_upgraded, upgrades_before, sizeof(upgrades_before));
         profile->timeline_queue = queue_before;
         profile->champion_pending_damage[champion_index] = pending_before;
         profile->csbwin_random_seed = random_before;
@@ -21067,6 +21192,8 @@ static int csb_v1_runtime_throw_action_hand_impl(
         if (csb_v1_runtime_add_skill_experience_pc34(
                 profile, champion_index, LIFECYCLE_SKILL_THROW, xp) < 0) {
             *champion = champion_before;
+        profile->csb_party_text_rows_receipt = message_before;
+        memcpy(profile->skill_recently_upgraded, upgrades_before, sizeof(upgrades_before));
             profile->timeline_queue = queue_before;
             profile->champion_pending_damage[champion_index] = pending_before;
             profile->csbwin_random_seed = random_before;
@@ -21148,6 +21275,8 @@ static int csb_v1_runtime_throw_action_hand_impl(
                 csb_v1_runtime_write_u16(object_record + 2, old_word);
         }
         *champion = champion_before;
+        profile->csb_party_text_rows_receipt = message_before;
+        memcpy(profile->skill_recently_upgraded, upgrades_before, sizeof(upgrades_before));
         profile->timeline_queue = queue_before;
         profile->champion_pending_damage[champion_index] = pending_before;
         profile->csbwin_random_seed = random_before;
@@ -22062,6 +22191,9 @@ finish:
     staged->party_state.Event73CountThievesEye = staged->csbwin_character_tail_see_thru_walls;
     staged->party_state.Event71CountInvisibility = staged->csbwin_character_tail_invisible;
     profile->party_state = staged->party_state;
+    profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    memcpy(profile->skill_recently_upgraded, staged->skill_recently_upgraded,
+           sizeof(profile->skill_recently_upgraded));
     profile->csbwin_character_tail_see_thru_walls = staged->csbwin_character_tail_see_thru_walls;
     profile->csbwin_character_tail_invisible = staged->csbwin_character_tail_invisible;
     profile->csbwin_character_tail_party_shield = staged->csbwin_character_tail_party_shield;
@@ -22197,6 +22329,9 @@ int csb_v1_runtime_action_window_f0407_pc34(
         (uint8_t)(staged->csbwin_character_tail_see_thru_walls + 1u);
     staged->party_state.Event73CountThievesEye = staged->csbwin_character_tail_see_thru_walls;
     profile->party_state = staged->party_state;
+    profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    memcpy(profile->skill_recently_upgraded, staged->skill_recently_upgraded,
+           sizeof(profile->skill_recently_upgraded));
     profile->timeline_queue = staged->timeline_queue;
     profile->csbwin_random_seed = staged->csbwin_random_seed;
     profile->csbwin_character_tail_see_thru_walls = staged->csbwin_character_tail_see_thru_walls;
@@ -22262,6 +22397,9 @@ int csb_v1_runtime_action_shield_f0403_pc34(
     }
     csb_v1_runtime_mark_shield_status_pc34(staged);
     profile->party_state = staged->party_state;
+    profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    memcpy(profile->skill_recently_upgraded, staged->skill_recently_upgraded,
+           sizeof(profile->skill_recently_upgraded));
     profile->timeline_queue = staged->timeline_queue;
     /* F0407 calls F0405 only when F0403 returns TRUE. */
     if (success) csb_v1_runtime_decrement_action_hand_charges(profile,
@@ -22394,6 +22532,9 @@ finish:
     c->Incantation[0] = 0;
     c->SymbolStep = 0;
     profile->party_state = staged->party_state;
+    profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    memcpy(profile->skill_recently_upgraded, staged->skill_recently_upgraded,
+           sizeof(profile->skill_recently_upgraded));
     profile->timeline_queue = staged->timeline_queue;
     profile->csbwin_random_seed = staged->csbwin_random_seed;
     free(staged);
@@ -22555,6 +22696,9 @@ finish:
     champion->Incantation[0] = 0;
     champion->SymbolStep = 0;
     profile->party_state = staged->party_state;
+    profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    memcpy(profile->skill_recently_upgraded, staged->skill_recently_upgraded,
+           sizeof(profile->skill_recently_upgraded));
     profile->timeline_queue = staged->timeline_queue;
     profile->csbwin_random_seed = staged->csbwin_random_seed;
     *out = receipt;
@@ -22765,6 +22909,9 @@ finish_projectile_spell:
     champion->Incantation[0] = 0;
     champion->SymbolStep = 0;
     profile->party_state = staged->party_state;
+    profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
+    memcpy(profile->skill_recently_upgraded, staged->skill_recently_upgraded,
+           sizeof(profile->skill_recently_upgraded));
     profile->timeline_queue = staged->timeline_queue;
     profile->projectiles = staged->projectiles;
     profile->csbwin_random_seed = staged->csbwin_random_seed;
@@ -23950,21 +24097,30 @@ static void csb_v1_runtime_process_party_floor_sensors_at_level(
                         &message_receipt)) {
                     CSB_V1_RuntimePartyTextRowsReceipt *rows =
                         &profile->csb_party_text_rows_receipt;
-                    int row;
+                    char formatted[4][128];
+                    int row, count;
                     if (!rows->valid ||
                         (uint32_t)(profile->game_time - rows->source_game_time) >= 70u) {
                         memset(rows, 0, sizeof(*rows));
                     }
-                    for (row = 0; row < 3; ++row) {
-                        memcpy(rows->rows[row], rows->rows[row + 1],
-                               sizeof(rows->rows[row]));
-                    }
-                    memset(rows->rows[3], 0, sizeof(rows->rows[3]));
-                    {
+                    if (csb_v1_runtime_dungeon_text_uses_f0646_pc34(profile)) {
+                        count = csb_v1_runtime_format_dungeon_text_rows_pc34(
+                            message_receipt.text, formatted);
+                    } else {
+                        memset(formatted, 0, sizeof(formatted));
                         size_t length = strlen(message_receipt.text);
-                        if (length >= sizeof(rows->rows[3]))
-                            length = sizeof(rows->rows[3]) - 1u;
-                        memcpy(rows->rows[3], message_receipt.text, length);
+                        if (length >= sizeof(formatted[0])) length = sizeof(formatted[0]) - 1u;
+                        memcpy(formatted[0], message_receipt.text, length);
+                        count = 1;
+                    }
+                    for (int line = 0; line < count; ++line) {
+                        for (row = 0; row < 3; ++row) {
+                            memcpy(rows->rows[row], rows->rows[row + 1],
+                                   sizeof(rows->rows[row]));
+                            profile->csb_party_text_row_colors[row] = profile->csb_party_text_row_colors[row + 1];
+                        }
+                        memcpy(rows->rows[3], formatted[line], sizeof(rows->rows[3]));
+                        profile->csb_party_text_row_colors[3] = message_receipt.source_color;
                     }
                     rows->valid = 1;
                     rows->source_game_time = profile->game_time;

@@ -861,12 +861,23 @@ typedef struct {
      * F0304 sets them on a level gain; F0353 clears only the viewed
      * champion when the leader hand is empty. They are not save data. */
     uint8_t skill_recently_upgraded[CSB_V1_MAX_CHAMPIONS][4];
+    /* F0047 foregrounds follow the four C015 rows when they scroll. */
+    uint8_t csb_party_text_row_colors[4];
 } CSB_V1_RuntimeProfile;
 
 /* ReDMCSB TEXT.C F0046: supported Atari ST, Amiga A31/A35, and FM Towns
  * C015 rows expire after 70 ticks. */
 int csb_v1_runtime_text_message_active_pc34(
     const CSB_V1_RuntimeProfile *profile);
+
+int csb_v1_runtime_dungeon_text_uses_f0646_pc34(
+    const CSB_V1_RuntimeProfile *profile);
+
+/* F0646/F0047, six-pixel text on the 320-pixel Amiga message area.
+ * Input is F0168 MESSAGE text after its initial line feed. Retains the
+ * last four source rows; continuation rows include the source's 12px inset. */
+int csb_v1_runtime_format_dungeon_text_rows_pc34(
+    const char *text, char rows[4][128]);
 
 typedef struct {
     const uint8_t *portrait;

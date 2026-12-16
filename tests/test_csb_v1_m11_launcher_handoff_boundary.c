@@ -33,6 +33,7 @@
 #include "asset_find_by_hash.h"
 #include "csb_v1_amiga_graphics_dat.h"
 #include "csb_v1_inscription_presentation.h"
+#include "csb_v1_champion_panel_hud_pc34_compat.h"
 #include "csb_v1_csbwin_layout_0232.h"
 #include "csb_v1_f0070_champion_formation_pc34_compat.h"
 #include "csb_v1_viewport_pc34_compat.h"
@@ -3171,6 +3172,51 @@ static void expect_amiga_language_statistics(M11_GameViewState *view)
         expect_true(matches, "Amiga F0351 draws the selected C700 statistic label with M653");
     }
     }
+    /* F0290/F0292 use the same native font and C696, but the
+     * values remain visible outside the eye's C020 statistics panel. */
+    {
+        CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[0];
+        static const char *const values[] = {"100/150", "120/200", " 30/ 40"};
+        int x, y, matches = view->csbAmigaLayout696 != NULL;
+        champ->CurrentHealth = 100; champ->MaximumHealth = 150;
+        champ->CurrentStamina = 1200; champ->MaximumStamina = 2000;
+        champ->CurrentMana = 30; champ->MaximumMana = 40;
+        snprintf(champ->Name, sizeof(champ->Name), "TEST");
+        snprintf(champ->Title, sizeof(champ->Title), "THE BRAVE");
+        view->v1EyePressActive = 0;
+        view->v1ChampionStatsPanelActive = 0;
+        memset(framebuffer, 0xff, sizeof(framebuffer));
+        M11_GameView_Draw(view, framebuffer, 320, 200);
+        for (int i = 0; i < 3; ++i) {
+            if (!csb_v1_media720_f0290_value_origin(view->csbAmigaLayout696,
+                    view->csbAmigaLayout696Size, 1, i, &x, &y)) {
+                matches = 0; continue;
+            }
+            for (int c = 0; values[i][c]; ++c)
+                for (int row = 0; row < 6; ++row)
+                    for (int col = 0; col < 6; ++col) {
+                        unsigned int bit = (unsigned char)values[i][c] * 8u + 3u + col;
+                        unsigned int pixel = (font[row * 128u + bit / 8u] >>
+                                              (7u - bit % 8u)) & 1u;
+                        if ((framebuffer[(33 + y + row) * 320 + x + c * 6 + col] & 15u)
+                            != (pixel ? 13u : 12u)) matches = 0;
+                    }
+        }
+        expect_true(matches, "Amiga F0290 draws native health, stamina and mana values");
+        matches = csb_v1_media720_f0292_identity_origin(view->csbAmigaLayout696,
+            view->csbAmigaLayout696Size, 1, strlen("TEST THE BRAVE"), &x, &y);
+        if (matches) for (int c = 0; "TEST THE BRAVE"[c]; ++c)
+            for (int row = 0; row < 6; ++row)
+                for (int col = 0; col < 6; ++col) {
+                    unsigned int bit = (unsigned char)"TEST THE BRAVE"[c] * 8u + 3u + col;
+                    unsigned int pixel = (font[row * 128u + bit / 8u] >>
+                                          (7u - bit % 8u)) & 1u;
+                    if ((framebuffer[(33 + y + row) * 320 + x + c * 6 + col] & 15u)
+                        != (pixel ? CSB_ChampionPanel_NameColor(0, profile->runtime.leader_index) : 12u))
+                        matches = 0;
+                }
+        expect_true(matches, "Amiga F0292 draws the selected champion's native name and title");
+    }
     profile->runtime.party_state.Champions[0] = old_champion;
     profile->runtime.party_state.ChampionCount = old_count_native;
     profile->runtime.party_state_valid = old_valid;
@@ -3211,6 +3257,88 @@ static void expect_amiga_c017_inventory_source_frame(M11_GameViewState *view,
                 label);
     expect_true(M11_GameView_ToggleInventoryPanel(view) == 0,
                 "Amiga inventory command restores C013 source surface");
+}
+
+/* F0291/F0355: compare the actual Amiga inventory framebuffer with
+ * independent decodes of the original C048 icon atlas and C035 frame. */
+static void expect_amiga_native_inventory_slots(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    CSB_V1_AmigaGraphicsItem layout;
+    CSB_V1_F31InventorySlotRectangle rects[30];
+    CSB_V1_Champion saved;
+    unsigned char *frame = malloc(320u * 200u);
+    unsigned char *atlas = malloc(256u * 32u);
+    unsigned char *box = malloc(64u * 64u);
+    uint16_t aw = 0, ah = 0, bw = 0, bh = 0;
+    int inventory, candidate, rename, ordinal, acting;
+    unsigned int bad = 0, border_bad = 0;
+    const uint8_t *graphics = view->assetLoader.csbAmigaData;
+    size_t size = (size_t)view->assetLoader.csbAmigaDataSize;
+    if (!profile || !profile->runtime.party_state_valid ||
+        profile->runtime.party_state.ChampionCount < 1 ||
+        !frame || !atlas || !box || !graphics ||
+        !csb_v1_amiga_graphics_item(graphics, size, 696u, &layout) ||
+        layout.compressedByteCount != layout.decompressedByteCount ||
+        (size_t)layout.dataOffset > size ||
+        (size_t)layout.decompressedByteCount > size - (size_t)layout.dataOffset ||
+        !csb_v1_media720_f0635_f31_inventory_rectangles(
+            graphics + layout.dataOffset, layout.decompressedByteCount, 1, rects) ||
+        !csb_v1_amiga_graphics_decode_item(graphics, size, 48u,
+                                           atlas, 256u * 32u, &aw, &ah) ||
+        aw != 256u || ah != 32u ||
+        !csb_v1_amiga_graphics_decode_item(graphics, size, 35u,
+                                           box, 64u * 64u, &bw, &bh) ||
+        bw < 18u || bh < 18u) {
+        expect_true(0, "Amiga F0291 has original C696/C048/C035 material");
+        free(box); free(atlas); free(frame);
+        return;
+    }
+    saved = profile->runtime.party_state.Champions[0];
+    inventory = view->inventoryPanelActive;
+    candidate = view->candidateMirrorPanelActive;
+    rename = view->candidateMirrorRenameActive;
+    ordinal = view->dm1InventoryChampionOrdinal;
+    acting = profile->runtime.acting_champion_ordinal;
+    view->inventoryPanelActive = 1;
+    view->candidateMirrorPanelActive = 0;
+    view->candidateMirrorRenameActive = 0;
+    view->dm1InventoryChampionOrdinal = 1;
+    profile->runtime.acting_champion_ordinal = 1;
+    profile->runtime.party_state.Champions[0].Wounds = 1;
+    for (int i = 0; i < 30; ++i)
+        profile->runtime.party_state.Champions[0].Slots[i] = THING_NONE;
+    memset(frame, 0xff, 320u * 200u);
+    M11_GameView_Draw(view, frame, 320, 200);
+    /* C048 contains all empty-slot icons 204..223. Compare every
+     * complete icon, including its opaque background. */
+    for (int i = 0; i < 30; ++i) {
+        int icon = i <= 5 ? 212 + 2 * i + (i == 0) :
+                   i <= 13 && i >= 10 ? 208 + i - 10 : 204;
+        int local = icon - 192;
+        int sx = (local & 15) * 16, sy = (local >> 4) * 16;
+        int x = rects[i].x, y = 33 + rects[i].y;
+        for (int row = 0; row < 16; ++row)
+            for (int col = 0; col < 16; ++col)
+                bad += frame[(y + row) * 320 + x + col] !=
+                       atlas[(sy + row) * aw + sx + col];
+    }
+    /* The action hand's C035 border remains visible around its icon. */
+    for (int row = 0; row < 18; ++row)
+        for (int col = 0; col < 18; ++col)
+            if ((row == 0 || row == 17 || col == 0 || col == 17) &&
+                box[row * bw + col] != 12u)
+                border_bad += frame[(33 + rects[1].y - 1 + row) * 320 +
+                                    rects[1].x - 1 + col] != box[row * bw + col];
+    expect_true(bad == 0, "Amiga F0291 draws all thirty original opaque inventory icons");
+    expect_true(border_bad == 0, "Amiga F0291 draws C035 acting-hand frame");
+    profile->runtime.party_state.Champions[0] = saved;
+    profile->runtime.acting_champion_ordinal = acting;
+    view->inventoryPanelActive = inventory;
+    view->candidateMirrorPanelActive = candidate;
+    view->candidateMirrorRenameActive = rename;
+    view->dm1InventoryChampionOrdinal = ordinal;
+    free(box); free(atlas); free(frame);
 }
 
 /* REVIVE.C F0280 selects one 32x29 cell from C026 before PANEL.C F0354
@@ -7203,6 +7331,32 @@ static void expect_atari_native_food_panel(M11_GameViewState *view)
             }
     }
     expect_true(labels_bad == 0, "Atari F0345 copies original transparent food, water and poison labels");
+    /* F0292 gives F0345 priority while the mouth is held, even when
+     * the action hand contains an object. F0342/F0339 must not paint
+     * the object's arrow over the food panel. */
+    {
+        unsigned char reference[9 * 16];
+        int eye = view->v1EyePressActive;
+        unsigned short hand = profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND];
+        unsigned int changed = 0;
+        view->v1EyePressActive = 0;
+        profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+        memset(frame, 0, 320u * 200u);
+        M11_GameView_Draw(view, frame, 320, 200);
+        for (int y = 0; y < 9; ++y)
+            memcpy(reference + y * 16, frame + (90 + y) * 320 + 131, 16);
+        profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] =
+            (unsigned short)(THING_TYPE_WEAPON << 10);
+        memset(frame, 0, 320u * 200u);
+        M11_GameView_Draw(view, frame, 320, 200);
+        for (int y = 0; y < 9; ++y)
+            for (int x = 0; x < 16; ++x)
+                changed += reference[y * 16 + x] != frame[(90 + y) * 320 + 131 + x];
+        expect_true(changed == 0, "Atari F0345 mouth panel suppresses F0339 action-hand indicator");
+        profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = hand;
+        view->v1EyePressActive = eye;
+    }
+
     profile->runtime.party_state.Champions[0] = saved;
     view->inventoryPanelActive = inventory;
     view->v1FoodWaterPanelActive = food_panel;
@@ -8748,6 +8902,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
         &view, "A31M candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
         &view, "A31M APPB handoff reaches a live native C127 mirror");
+    expect_amiga_native_inventory_slots(&view);
     expect_amiga_native_player_melee_damage(&view, "A31M");
     expect_amiga_native_torch(&view, "A31M");
     expect_amiga_native_spell_families(&view, "A31M");
