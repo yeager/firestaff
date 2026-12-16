@@ -3,6 +3,7 @@
 
 #include "dm2_v1_surface_snapshot.h"
 #include "dm2_v1_timeline.h"
+#include "dm2_v1_event_handlers_pc34_compat.h"
 /*
  * dm2_v1_runtime.h — DM2 V1 Runtime Mechanics Parity API
  *
@@ -1829,6 +1830,12 @@ typedef struct {
 int dm2_v1_runtime_get_inventory_icon_source(
     uint8_t champion, uint8_t slot,
     DM2_V1_RuntimeInventoryIconSource *out_source);
+/* Dispatch SKProject c_events.cpp::DM2_CLICK_ITEM_SLOT for source table
+ * entries 0..37. Entries 0..7 address the other champions' hands; entries
+ * 8..37 address the selected hero's 30 CHARSHEET slots. */
+int dm2_v1_runtime_click_item_slot(
+    int16_t source_slot_index,
+    DM2_V1_ClickItemSlotReceipt *out_receipt);
 /* Read-only receipt for the source-owned c_hero timer fields.  This exposes
  * no host surrogate and is used to verify narrow source timer consumers. */
 int dm2_v1_runtime_get_source_hero_timer_state(uint8_t champion,

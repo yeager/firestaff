@@ -3160,6 +3160,44 @@ static unsigned m11_dm2_mac_source_word(const uint8_t *p)
     return ((unsigned)p[0] << 8u) | p[1];
 }
 
+/* SKProject v1d653c.dat supplies rectangle IDs d1-d8 for the other
+ * champions' hand slots, followed by 1fb-218 for the selected hero's 30
+ * CHARSHEET slots. UI event indices are those table ordinals; the dispatcher
+ * forwards event 20+ordinal to DM2_CLICK_ITEM_SLOT(event-20). */
+static int m11_dm2_dos_inventory_slot_at_pointer(
+    const DM2_V1_BootProfile *profile, int x, int y, unsigned button_mask,
+    int *out_source_slot)
+{
+    static const uint16_t source_rects[38] = {
+        0x0d1u, 0x0d2u, 0x0d3u, 0x0d4u, 0x0d5u, 0x0d6u, 0x0d7u, 0x0d8u,
+        0x1fbu, 0x1fcu, 0x1fdu, 0x1feu, 0x1ffu, 0x200u, 0x201u, 0x202u,
+        0x203u, 0x204u, 0x205u, 0x206u, 0x207u, 0x208u, 0x209u, 0x20au,
+        0x20bu, 0x20cu, 0x20du, 0x20eu, 0x20fu, 0x210u, 0x211u, 0x212u,
+        0x213u, 0x214u, 0x215u, 0x216u, 0x217u, 0x218u
+    };
+    if (out_source_slot) *out_source_slot = -1;
+    if (!profile || !out_source_slot ||
+        (profile->platform != DM2_PLATFORM_PC_EN &&
+         profile->platform != DM2_PLATFORM_PC_FR) ||
+        !(button_mask & DM1_V1_MOUSE_MASK_LEFT_PC34)) return 0;
+    for (int slot = 0; slot < (int)(sizeof(source_rects) / sizeof(source_rects[0]));
+         ++slot) {
+        DM2_V1_BootExpandedRectReceipt rect;
+        memset(&rect, 0, sizeof(rect));
+        if (!dm2_v1_boot_query_expanded_rect_receipt(
+                profile, source_rects[slot], &rect) || !rect.valid ||
+            rect.rect.x < 0 || rect.rect.y < 0 || rect.rect.w <= 0 ||
+            rect.rect.h <= 0) continue;
+        if (x >= rect.rect.x && y >= rect.rect.y &&
+            x < rect.rect.x + rect.rect.w &&
+            y < rect.rect.y + rect.rect.h) {
+            *out_source_slot = slot;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* Retail CODE(1)+0x006e expands DATA(0)/ZERO(0) into these A5 globals.
  * CHARSHEET view 8 reaches leaf 24, whose object chain starts at record 55.
  * CODE(8)+0x0446 takes the first matching object and +0x025c masks its Rect
@@ -50909,6 +50947,53 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
         }
         /* The open Mac CHARSHEET owns the modal pointer. Unknown source
          * controls must not become viewport movement or host item slots. */
+        return M11_GAME_INPUT_IGNORED;
+    }
+
+    if (state->sourceKind == M11_GAME_SOURCE_DM2_BOOT &&
+        state->inventoryPanelActive &&
+        state->dm2BootProfile &&
+        (((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform ==
+             DM2_PLATFORM_PC_EN ||
+         ((const DM2_V1_BootProfile *)state->dm2BootProfile)->platform ==
+             DM2_PLATFORM_PC_FR)) {
+        const DM2_V1_BootProfile *profile =
+            (const DM2_V1_BootProfile *)state->dm2BootProfile;
+        int source_slot = -1;
+        if (m11_dm2_dos_inventory_slot_at_pointer(
+                profile, x, y, buttonMask, &source_slot)) {
+            DM2_V1_ClickItemSlotReceipt receipt;
+            memset(&receipt, 0, sizeof(receipt));
+            if (!dm2_v1_runtime_click_item_slot(
+                    (int16_t)source_slot, &receipt) || !receipt.handled ||
+                !receipt.item_swapped) {
+                return M11_GAME_INPUT_IGNORED;
+            }
+            state->inventorySelectedSlot = source_slot >= 8
+                ? source_slot - 8 : source_slot;
+            m11_sync_dm2_state_from_runtime(state);
+            return M11_GAME_INPUT_REDRAW;
+        }
+        if ((buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0) {
+            DM2_V1_DungeonInputOwner owner;
+            DM2_V1_DungeonInputReceipt route;
+            if (dm2_v1_dungeon_input_owner_init(
+                    &owner, profile->graphics_md5) &&
+                dm2_v1_dungeon_input_owner_route_pc_view(
+                    &owner, DM2_TOUCH_CLICK_VIEW_INVENTORY_PC34_COMPAT,
+                    (int16_t)x, (int16_t)y, buttonMask,
+                    NULL, NULL, &route) && route.accepted &&
+                route.event_index == 70u) {
+                if (!dm2_v1_runtime_consume_food_from_leader_hand())
+                    return M11_GAME_INPUT_IGNORED;
+                m11_sync_dm2_state_from_runtime(state);
+                return M11_GAME_INPUT_REDRAW;
+            }
+        }
+        /* The DOS inventory is modal. Only admitted source rectangles own
+         * this pointer, along with its source mouth action above; unknown
+         * regions must not fall through to dungeon movement or the shared
+         * DM1 panel. */
         return M11_GAME_INPUT_IGNORED;
     }
 

@@ -24354,6 +24354,300 @@ int dm2_v1_runtime_set_leader_hand_object(uint32_t object) {
     return 0;
 }
 
+typedef struct {
+    DM2_V1_RuntimeState *runtime;
+    int failed;
+} DM2_RuntimeClickItemSlotContext;
+
+static int dm2_runtime_click_item_slot_apply_bonus(
+    DM2_V1_RuntimeState *rt, int hero_index, uint16_t item,
+    int16_t slot, int16_t mode)
+{
+    const DM2_V1_AssetLoader *loader;
+    DM2_V1_ProcessItemBonusReceipt receipt;
+    if (!rt || hero_index < 0 || hero_index >= rt->source_party.heros_in_party ||
+        item == 0u || item == 0xffffu || !rt->record_pools_valid ||
+        !rt->record_pools.valid || !(loader = dm2_v1_boot_asset_loader(rt->boot)))
+        return 0;
+    memset(&receipt, 0, sizeof(receipt));
+    if (!dm2_v1_process_source_item_bonus_for_timer(
+            &rt->source_party.hero[hero_index], (int16_t)hero_index, item,
+            slot, mode, &rt->record_pools, loader, &receipt)) return 0;
+    dm2_runtime_copy_source_hero_to_snapshot(
+        &rt->session_snapshot, hero_index, &rt->source_party.hero[hero_index]);
+    return 1;
+}
+
+static int16_t dm2_runtime_click_slot_event_hero(void *context)
+{
+    DM2_RuntimeClickItemSlotContext *ctx = context;
+    return ctx && ctx->runtime ? ctx->runtime->source_event_hero_index : -1;
+}
+
+static int16_t dm2_runtime_click_slot_party_count(void *context)
+{
+    DM2_RuntimeClickItemSlotContext *ctx = context;
+    return ctx && ctx->runtime && ctx->runtime->source_party_valid
+        ? (int16_t)ctx->runtime->source_party.heros_in_party : 0;
+}
+
+static int16_t dm2_runtime_click_slot_hp(void *context, int hero)
+{
+    DM2_RuntimeClickItemSlotContext *ctx = context;
+    if (!ctx || !ctx->runtime || hero < 0 || hero >=
+        ctx->runtime->source_party.heros_in_party) return 0;
+    return ctx->runtime->source_party.hero[hero].curHP;
+}
+
+static int16_t dm2_runtime_click_slot_item(void *context, int hero, int slot)
+{
+    DM2_RuntimeClickItemSlotContext *ctx = context;
+    if (!ctx || !ctx->runtime || hero < 0 || hero >=
+        ctx->runtime->source_party.heros_in_party || slot < 0 || slot >= 30)
+        return -1;
+    return ctx->runtime->source_party.hero[hero].item[slot];
+}
+
+static int16_t dm2_runtime_click_slot_hand_container(void *context, int slot)
+{
+    (void)context;
+    (void)slot;
+    return -1;
+}
+
+static int16_t dm2_runtime_click_slot_held_item(void *context)
+{
+    DM2_RuntimeClickItemSlotContext *ctx = context;
+    uint32_t item;
+    if (!ctx || !ctx->runtime) return -1;
+    item = ctx->runtime->leader_hand_object;
+    return item == 0u || item == 0xffffu || item > 0xffffu
+        ? -1 : (int16_t)item;
+}
+
+static int16_t dm2_runtime_click_slot_inventory_hero(void *context)
+{
+    DM2_RuntimeClickItemSlotContext *ctx = context;
+    return ctx && ctx->runtime ? ctx->runtime->source_v1e0976 : 0;
+}
+
+static int16_t dm2_runtime_click_slot_active_hero(void *context)
+{
+    DM2_RuntimeClickItemSlotContext *ctx = context;
+    return ctx && ctx->runtime ? ctx->runtime->source_party.curacthero : 0;
+}
+
+static int16_t dm2_runtime_click_slot_blocked_hero(void *context)
+{
+    DM2_RuntimeClickItemSlotContext *ctx = context;
+    return ctx && ctx->runtime ? ctx->runtime->source_next_champion_number : 0;
+}
+
+static int dm2_runtime_click_slot_item_fits(
+    void *context, int16_t item, int slot, int mode)
+{
+    DM2_RuntimeClickItemSlotContext *ctx = context;
+    DM2_V1_SkprojectQueryCls1Receipt cls1_receipt;
+    DM2_V1_SkprojectQueryCls2Receipt cls2_receipt;
+    DM2_V1_ItemFitForEquipReceipt fit;
+    const DM2_V1_AssetLoader *loader;
+    uint8_t cls1 = 0xffu, cls2 = 0xffu;
+    (void)mode;
+    if (!ctx || !ctx->runtime || item < 0 ||
+        !(loader = dm2_v1_boot_asset_loader(ctx->runtime->boot)) ||
+        !dm2_v1_skproject_query_cls1_from_record_ex(
+            (uint16_t)item, &ctx->runtime->record_pools, &cls1,
+            &cls1_receipt) || !cls1_receipt.valid ||
+        !dm2_v1_skproject_query_cls2_from_record(
+            (uint16_t)item, &ctx->runtime->record_pools, &cls2,
+            &cls2_receipt) || !cls2_receipt.valid ||
+        !dm2_v1_is_item_fit_for_equip_receipt(
+            loader, cls1, cls2, slot, 0, 0, &fit) || !fit.accepted) {
+        return 0;
+    }
+    return fit.result != 0u;
+}
+
+static int dm2_runtime_click_slot_remove_hand(void *context)
+{
+    DM2_RuntimeClickItemSlotContext *ctx = context;
+    int actor;
+    uint16_t item;
+    if (!ctx || !ctx->runtime) return 0;
+    item = (uint16_t)dm2_runtime_click_slot_held_item(context);
+    actor = dm2_runtime_click_slot_event_hero(context);
+    if (dm2_v1_runtime_set_leader_hand_object(0xffffu) != 0) {
+        ctx->failed = 1;
+        return 0;
+    }
+    if (item != 0xffffu && item != 0u &&
+        !dm2_runtime_click_item_slot_apply_bonus(
+            ctx->runtime, actor, item, -1, -1)) {
+        ctx->failed = 1;
+        return 0;
+    }
+    return 1;
+}
+
+static void dm2_runtime_click_slot_remove_possession(
+    void *context, int hero, int slot)
+{
+    DM2_RuntimeClickItemSlotContext *ctx = context;
+    uint16_t item;
+    if (!ctx || !ctx->runtime || hero < 0 || hero >=
+        ctx->runtime->source_party.heros_in_party || slot < 0 || slot >= 30) {
+        if (ctx) ctx->failed = 1;
+        return;
+    }
+    item = (uint16_t)ctx->runtime->source_party.hero[hero].item[slot];
+    if (item == 0xffffu) return;
+    if (item == 0u ||
+        dm2_v1_runtime_set_champion_inventory_object(
+            (uint8_t)hero, (uint8_t)slot, 0xffffu) != 0 ||
+        !dm2_runtime_click_item_slot_apply_bonus(
+            ctx->runtime, hero, item, (int16_t)slot, -1)) {
+        ctx->failed = 1;
+    }
+}
+
+static void dm2_runtime_click_slot_take_object(
+    void *context, int16_t item, int mode)
+{
+    DM2_RuntimeClickItemSlotContext *ctx = context;
+    int actor;
+    (void)mode;
+    if (!ctx || !ctx->runtime || item < 0) {
+        if (ctx) ctx->failed = 1;
+        return;
+    }
+    actor = dm2_runtime_click_slot_event_hero(context);
+    if (dm2_v1_runtime_set_leader_hand_object((uint16_t)item) != 0 ||
+        !dm2_runtime_click_item_slot_apply_bonus(
+            ctx->runtime, actor, (uint16_t)item, -1, 1)) {
+        ctx->failed = 1;
+    }
+}
+
+static void dm2_runtime_click_slot_equip_item(
+    void *context, int hero, int16_t item, int slot)
+{
+    DM2_RuntimeClickItemSlotContext *ctx = context;
+    DM2_V1_RuntimeState *rt;
+    int active, hand;
+    if (!ctx || !(rt = ctx->runtime) || hero < 0 || hero >=
+        rt->source_party.heros_in_party || slot < 0 || slot >= 30 || item < 0) {
+        if (ctx) ctx->failed = 1;
+        return;
+    }
+    active = rt->source_party.curacthero - 1;
+    hand = rt->source_party.curactmode;
+    if (hero == active && slot == hand) {
+        if (dm2_v1_runtime_set_leader_hand_object((uint16_t)item) != 0) {
+            ctx->failed = 1;
+            return;
+        }
+    } else if (dm2_v1_runtime_set_champion_inventory_object(
+                   (uint8_t)hero, (uint8_t)slot, (uint16_t)item) != 0) {
+        ctx->failed = 1;
+        return;
+    }
+    if (!dm2_runtime_click_item_slot_apply_bonus(
+            rt, hero, (uint16_t)item, (int16_t)slot, 1)) {
+        ctx->failed = 1;
+    }
+}
+
+static void dm2_runtime_click_slot_noop(void *context, int param)
+{
+    (void)context;
+    (void)param;
+}
+
+static void dm2_runtime_click_slot_noop_void(void *context)
+{
+    (void)context;
+}
+
+static void dm2_runtime_click_slot_update_panel(void *context, int mode)
+{
+    DM2_RuntimeClickItemSlotContext *ctx = context;
+    (void)mode;
+    if (ctx && ctx->runtime) ctx->runtime->source_v1e0b6c = 1;
+}
+
+static void dm2_runtime_click_slot_clear_drag(void *context)
+{
+    DM2_RuntimeClickItemSlotContext *ctx = context;
+    if (ctx && ctx->runtime) ctx->runtime->source_drag_in_progress = 0;
+}
+
+int dm2_v1_runtime_click_item_slot(
+    int16_t source_slot_index,
+    DM2_V1_ClickItemSlotReceipt *out_receipt)
+{
+    DM2_V1_RuntimeState *rt = &g_dm2_runtime;
+    DM2_RuntimeClickItemSlotContext context;
+    DM2_V1_ClickItemSlotCallbacks callbacks;
+    DM2_V1_ClickItemSlotReceipt receipt;
+    DM2_V1_Party party_before;
+    DM2_V1_SessionState session_before;
+    uint32_t inventory_before[4][30];
+    uint32_t hand_before;
+    int16_t redraw_before;
+    int valid;
+    if (out_receipt) memset(out_receipt, 0, sizeof(*out_receipt));
+    if (!rt->boot || !rt->source_party_valid || !rt->session_snapshot_valid ||
+        !rt->record_pools_valid || !rt->record_pools.valid ||
+        source_slot_index < 0 || source_slot_index >= 38 ||
+        rt->source_party.heros_in_party == 0u ||
+        rt->source_party.heros_in_party > DM2_MAX_HEROES) return 0;
+
+    memset(&context, 0, sizeof(context));
+    memset(&callbacks, 0, sizeof(callbacks));
+    memset(&receipt, 0, sizeof(receipt));
+    context.runtime = rt;
+    callbacks.get_event_heroidx = dm2_runtime_click_slot_event_hero;
+    callbacks.get_heros_in_party = dm2_runtime_click_slot_party_count;
+    callbacks.get_hero_curHP = dm2_runtime_click_slot_hp;
+    callbacks.get_hero_item = dm2_runtime_click_slot_item;
+    callbacks.get_hand_container_item = dm2_runtime_click_slot_hand_container;
+    callbacks.get_held_item = dm2_runtime_click_slot_held_item;
+    callbacks.get_v1e0976 = dm2_runtime_click_slot_inventory_hero;
+    callbacks.get_curacthero = dm2_runtime_click_slot_active_hero;
+    callbacks.get_v1e0288 = dm2_runtime_click_slot_blocked_hero;
+    callbacks.is_item_fit_for_equip = dm2_runtime_click_slot_item_fits;
+    callbacks.remove_object_from_hand = dm2_runtime_click_slot_remove_hand;
+    callbacks.remove_possession = dm2_runtime_click_slot_remove_possession;
+    callbacks.take_object = dm2_runtime_click_slot_take_object;
+    callbacks.equip_item_to_hand = dm2_runtime_click_slot_equip_item;
+    callbacks.hide_mouse = dm2_runtime_click_slot_noop_void;
+    callbacks.show_mouse = dm2_runtime_click_slot_noop_void;
+    callbacks.update_right_panel = dm2_runtime_click_slot_update_panel;
+    callbacks.events_2e62_0cfa = dm2_runtime_click_slot_noop;
+    callbacks.events_443c_0434 = dm2_runtime_click_slot_clear_drag;
+    callbacks.v1e0b6c = &rt->source_v1e0b6c;
+
+    party_before = rt->source_party;
+    session_before = rt->session_snapshot;
+    memcpy(inventory_before, rt->champion_inventory_objects,
+           sizeof(inventory_before));
+    hand_before = rt->leader_hand_object;
+    redraw_before = rt->source_v1e0b6c;
+    dm2_v1_click_item_slot(source_slot_index, &callbacks, &context, &receipt);
+    if (context.failed) {
+        rt->source_party = party_before;
+        rt->session_snapshot = session_before;
+        memcpy(rt->champion_inventory_objects, inventory_before,
+               sizeof(inventory_before));
+        rt->leader_hand_object = hand_before;
+        rt->source_v1e0b6c = redraw_before;
+        return 0;
+    }
+    valid = receipt.handled && receipt.item_swapped;
+    if (valid && out_receipt) *out_receipt = receipt;
+    return valid;
+}
+
 int dm2_v1_runtime_consume_food_from_leader_hand(void)
 {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;

@@ -628,6 +628,113 @@ static int dos_inventory_icons_match_retail_gdat(
     return 1;
 }
 
+static int dos_inventory_item_click_roundtrip(
+    M11_GameViewState *view, DM2_V1_BootProfile *profile)
+{
+    int champion;
+    uint32_t held_before;
+    if (!view || !profile) return 0;
+    /* DOS click-slot events consume v1e0976. Select a real source status
+     * portrait before opening CHARSHEET, just as the game's eye/status route
+     * does; the host inventory shortcut does not manufacture this owner. */
+    if (view->inventoryPanelActive && M11_GameView_HandleInput(
+            view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+            M11_GAME_INPUT_REDRAW) return 0;
+    if (dm2_v1_runtime_get_inventory_eye_champion_index() < 0 &&
+        M11_GameView_HandlePointerButton(
+            view, 1, 1, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+            M11_GAME_INPUT_REDRAW) return 0;
+    champion = dm2_v1_runtime_get_inventory_eye_champion_index();
+    if (champion < 0 || champion >= 4) {
+        fputs("DM2 DOS inventory click test could not select source status hero\n",
+              stderr);
+        return 0;
+    }
+    held_before = dm2_v1_runtime_get_leader_hand_object();
+    if (M11_GameView_HandleInput(
+            view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+            M11_GAME_INPUT_REDRAW || !view->inventoryPanelActive) return 0;
+    /* Backpack cells avoid equipment/body-part admission. Clicking the same
+     * retail cell twice restores ownership in this in-memory save session. */
+    for (int slot = 13; slot < 30; ++slot) {
+        uint32_t item = dm2_v1_runtime_get_champion_inventory_object(
+            (uint8_t)champion, (uint8_t)slot);
+        DM2_V1_BootExpandedRectReceipt rect;
+        M11_GameInputResult input_result;
+        if (item == 0u || item == 0xffffu) continue;
+        memset(&rect, 0, sizeof(rect));
+        if (!dm2_v1_boot_query_expanded_rect_receipt(
+                profile, (uint16_t)(0x01fbu + slot), &rect) ||
+            !rect.valid || rect.rect.w <= 0 || rect.rect.h <= 0) continue;
+        input_result = M11_GameView_HandlePointerButton(
+            view, rect.rect.x + rect.rect.w / 2,
+            rect.rect.y + rect.rect.h / 2,
+            DM1_V1_MOUSE_MASK_LEFT_PC34);
+        {
+            const uint32_t slot_after =
+                dm2_v1_runtime_get_champion_inventory_object(
+                    (uint8_t)champion, (uint8_t)slot);
+            const uint32_t expected_slot =
+                held_before == 0u || held_before == 0xffffu
+                    ? 0u : held_before;
+            if (input_result != M11_GAME_INPUT_REDRAW ||
+                dm2_v1_runtime_get_leader_hand_object() != item ||
+                (slot_after != expected_slot &&
+                 !(expected_slot == 0u && slot_after == 0xffffu))) {
+                fprintf(stderr,
+                        "DM2 DOS inventory click did not transfer hero %d slot %d to the source hand (input=%d held=%04x expected=%04x slot=%04x)\n",
+                        champion, slot, (int)input_result,
+                        (unsigned)dm2_v1_runtime_get_leader_hand_object(),
+                        (unsigned)item,
+                        (unsigned)slot_after);
+                return 0;
+            }
+        }
+        input_result = M11_GameView_HandlePointerButton(
+            view, rect.rect.x + rect.rect.w / 2,
+            rect.rect.y + rect.rect.h / 2,
+            DM1_V1_MOUSE_MASK_LEFT_PC34);
+        if (input_result != M11_GAME_INPUT_REDRAW ||
+            dm2_v1_runtime_get_champion_inventory_object(
+                (uint8_t)champion, (uint8_t)slot) != item) {
+            fprintf(stderr,
+                    "DM2 DOS inventory click did not return hero %d slot %d to its source record\n",
+                    champion, slot);
+            return 0;
+        }
+        {
+            const uint32_t held_after = dm2_v1_runtime_get_leader_hand_object();
+            if ((held_before == 0u || held_before == 0xffffu)
+                    ? (held_after != 0u && held_after != 0xffffu)
+                    : held_after != held_before) {
+                fputs("DM2 DOS inventory click roundtrip changed the original hand owner\n",
+                      stderr);
+                return 0;
+            }
+        }
+        if (M11_GameView_HandleInput(
+                view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+                M11_GAME_INPUT_REDRAW || view->inventoryPanelActive) {
+            fputs("DM2 DOS inventory click test could not close CHARSHEET\n",
+                  stderr);
+            return 0;
+        }
+        if (M11_GameView_HandlePointerButton(
+                view, 1, 1, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+                M11_GAME_INPUT_REDRAW ||
+            dm2_v1_runtime_get_inventory_eye_champion_index() != -1) {
+            fputs("DM2 DOS inventory click test could not close status owner\n",
+                  stderr);
+            return 0;
+        }
+        puts("PASS: DM2 DOS CHARSHEET click transfers and restores an authentic inventory item");
+        return 1;
+    }
+    fputs("DM2 DOS retail save has no occupied backpack cell for click verification\n",
+          stderr);
+    return 0;
+}
+
 static int dos_squad_hand_items_match_retail_gdat(
     DM2_V1_BootProfile *profile,
     const uint8_t framebuffer[M11_FB_WIDTH * M11_FB_HEIGHT])
@@ -1609,6 +1716,12 @@ int main(int argc, char **argv)
         M11_GameView_Draw(&view, framebuffer, M11_FB_WIDTH, M11_FB_HEIGHT);
         if (!dos_inventory_icons_match_retail_gdat(profile, framebuffer)) {
             fputs("FAIL: resumed DM2 DOS inventory GDAT icons differ from source slots\n",
+                  stderr);
+            M11_GameView_Shutdown(&view);
+            return 1;
+        }
+        if (!dos_inventory_item_click_roundtrip(&view, profile)) {
+            fputs("FAIL: resumed DM2 DOS inventory source click transaction failed\n",
                   stderr);
             M11_GameView_Shutdown(&view);
             return 1;
