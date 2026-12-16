@@ -4225,7 +4225,9 @@ static void csb_v1_runtime_apply_destination_teleporter(
         tp_sound.soundIndex = CSB_V1_SOUND_BUZZ;
         tp_sound.mapX = (int16_t)profile->party_x;
         tp_sound.mapY = (int16_t)profile->party_y;
-        tp_sound.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+        /* MOVESENS.C F0267 requests party teleporter BUZZ with C00,
+         * unlike the creature teleporter's C01 request. */
+        tp_sound.mode = CSB_V1_MODE_PLAY_IMMEDIATELY;
         (void)csb_v1_runtime_request_source_sound(profile, &tp_sound);
     }
 }
@@ -4527,12 +4529,18 @@ static void csb_v1_runtime_apply_destination_pit(
     (void)csb_v1_runtime_initialize_destination_groups(profile, result);
     result->new_party_level = target_level;
     result->pit_fall_applied = 1;
-    (void)csb_v1_runtime_apply_party_fall_damage(
-        profile,
-        result,
-        target_level,
-        target_x,
-        target_y);
+    /* MOVESENS.C F0267 requests C00 SCREAM only if F0324 damaged
+     * at least one champion, at the new party coordinates. */
+    if (csb_v1_runtime_apply_party_fall_damage(
+            profile, result, target_level, target_x, target_y) > 0) {
+        CsbV1AudioRequest sound;
+        memset(&sound, 0, sizeof(sound));
+        sound.soundIndex = CSB_V1_SOUND_SCREAM;
+        sound.mapX = (int16_t)target_x;
+        sound.mapY = (int16_t)target_y;
+        sound.mode = CSB_V1_MODE_PLAY_IMMEDIATELY;
+        (void)csb_v1_runtime_request_source_sound(profile, &sound);
+    }
 }
 
 static void csb_v1_runtime_copy_first_teleporter_result(
@@ -6285,6 +6293,64 @@ static int csb_v1_runtime_find_group_thing_location(
         }
     }
     return 0;
+}
+
+/* MENU.C F0407 C043 and PROJEXPL.C F0225: face the party direction,
+ * create centered HARM_NON_MATERIAL 255 on the front square, then query
+ * F0222. The Chaos relocation/F0446 branch needs native transport and
+ * endgame ownership; leave that branch explicitly unsupported here. */
+int csb_v1_runtime_fuse_no_chaos_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index)
+{
+    static const int dx[4] = {0, 1, 0, -1};
+    static const int dy[4] = {-1, 0, 1, 0};
+    CSB_V1_DungeonData *dungeon;
+    struct ExplosionCreateInput_Compat input;
+    struct TimelineEvent_Compat first;
+    const uint8_t *record;
+    int x, y, dir, thing, type, size, slot = -1;
+    if (!profile || !profile->party_state_valid ||
+        champion_index < 0 || champion_index >= profile->party_state.ChampionCount ||
+        champion_index >= CSB_V1_MAX_CHAMPIONS ||
+        profile->party_state.Champions[champion_index].CurrentHealth <= 0 ||
+        !(dungeon = profile->dungeon_handle) || profile->current_level < 0 ||
+        profile->current_level >= dungeon->level_count ||
+        profile->current_level > 255 || profile->game_time > 0xffffffu) return 0;
+    dir = profile->party_dir & 3;
+    x = profile->party_x + dx[dir];
+    y = profile->party_y + dy[dir];
+    if (csb_v1_dungeon_get_raw_square(dungeon, profile->current_level, x, y) < 0) {
+        (void)csb_v1_runtime_f0406_face_party_pc34_compat(profile, champion_index);
+        return 1;
+    }
+    /* F0175/F0162 returns the first group on the square, after any
+     * lower-numbered Things. Inspect it before publishing an unsupported
+     * transaction, while preserving F0225's normal HNM-before-query order. */
+    thing = csb_v1_dungeon_f0162_get_square_first_object_pc34(
+        dungeon, profile->current_level, x, y);
+    if (thing != THING_ENDOFLIST && thing != THING_NONE && thing >= 0 &&
+        (((unsigned)thing >> 10) & 15u) == THING_TYPE_GROUP) {
+        record = csb_v1_dungeon_get_thing_record(
+            dungeon, (uint16_t)thing, &type, NULL, &size);
+        if (!record || type != THING_TYPE_GROUP || size < 5) return 0;
+        if (record[4] == 23) return -1; /* C23_CREATURE_LORD_CHAOS */
+    }
+    (void)csb_v1_runtime_f0406_face_party_pc34_compat(profile, champion_index);
+    memset(&input, 0, sizeof(input));
+    memset(&first, 0, sizeof(first));
+    input.explosionType = C003_EXPLOSION_HARM_NON_MATERIAL;
+    input.attack = 255;
+    input.mapIndex = profile->current_level;
+    input.mapX = x; input.mapY = y;
+    input.cell = EXPLOSION_CELL_CENTERED; input.centered = 1;
+    input.currentTick = (int)profile->game_time;
+    input.ownerIndex = -1; input.creatorProjectileSlot = -1;
+    /* F0213 returns void on C15 exhaustion. F0225 still completes. */
+    if (F0821_EXPLOSION_Create_Compat(&input, &profile->explosions, &slot, &first)) {
+        csb_v1_runtime_request_f0213_creation_sound(profile, &profile->explosions.entries[slot]);
+        csb_v1_runtime_schedule_explosion_advance_event(profile, &first);
+    }
+    return 1;
 }
 
 static int csb_v1_runtime_square_contains_fluxcage(
@@ -21068,11 +21134,249 @@ int csb_v1_runtime_mark_enable_action_slot_pc34(
     return 1;
 }
 
+/* F0165/F0164 for ordinary JUNK. The source scans map columns then
+ * rows, protects the party's 11x11 area and skips squares with active
+ * sensors. The caller operates on a private dungeon transaction. */
+typedef struct {
+    CSB_V1_RuntimeProfile *profile;
+    int invalid;
+} CSB_V1_DiscardJunkContextPc34;
+
+static int csb_v1_runtime_discard_junk_unlink_f0164_pc34(
+    CSB_V1_DungeonData *d, uint16_t thing, int map, int x, int y)
+{
+    uint8_t *first, *record;
+    int i, column, columns = 0, counts_base, offset, index;
+    first = csb_v1_runtime_square_first_thing_ptr(d, map, x, y);
+    record = csb_v1_runtime_mutable_thing_record(d, thing, NULL, NULL);
+    if (!first || !record) return 0;
+    if ((csb_v1_runtime_read_u16(first) & 0x3fffu) != (thing & 0x3fffu) ||
+        csb_v1_runtime_read_u16(record) != THING_ENDOFLIST)
+        return csb_v1_runtime_unlink_thing_from_square(d, thing, map, x, y);
+    /* F0164 removes the square's first-thing entry if this is its last
+     * Thing, shifts the remaining entries and adjusts later columns. */
+    index = (int)(first - (d->raw_data + d->square_first_thing_base)) / 2;
+    if (index < 0 || index >= d->square_first_thing_count) return 0;
+    column = x;
+    for (i = 0; i < d->level_count; ++i) {
+        if (i < map) column += d->level_widths[i];
+        columns += d->level_widths[i];
+    }
+    counts_base = 44 + d->level_count * 16;
+    if (column < 0 || column >= columns || counts_base < 0 ||
+        counts_base + columns * 2 > d->raw_size) return 0;
+    for (i = column + 1; i < columns; ++i)
+        if (!csb_v1_runtime_read_u16(d->raw_data + counts_base + i * 2)) return 0;
+    offset = d->square_first_thing_base + (d->square_first_thing_count - 1) * 2;
+    if (offset < 0 || offset > d->raw_size - 2) return 0;
+    d->raw_data[d->level_offsets[map] + x * d->level_heights[map] + y] &= (uint8_t)~0x10u;
+    if (first < d->raw_data + offset)
+        memmove(first, first + 2, (size_t)((d->raw_data + offset) - first));
+    csb_v1_runtime_write_u16(d->raw_data + offset, THING_NONE);
+    for (i = column + 1; i < columns; ++i) {
+        uint8_t *p = d->raw_data + counts_base + i * 2;
+        csb_v1_runtime_write_u16(p, (uint16_t)(csb_v1_runtime_read_u16(p) - 1));
+    }
+    csb_v1_runtime_write_u16(record, THING_ENDOFLIST);
+    return 1;
+}
+
+static uint16_t csb_v1_runtime_discard_junk_f0165_pc34(uint16_t type, void *user)
+{
+    CSB_V1_DiscardJunkContextPc34 *ctx = (CSB_V1_DiscardJunkContextPc34 *)user;
+    CSB_V1_RuntimeProfile *p;
+    CSB_V1_DungeonData *d;
+    int map, start, x, y, guard;
+    if (!ctx || !(p = ctx->profile) || !(d = p->dungeon_handle) ||
+        type != THING_TYPE_JUNK || d->square_bytes != 1 ||
+        d->level_count <= 0 || d->level_count > CSB_V1_MAX_MAPS ||
+        p->current_level < 0 || p->current_level >= d->level_count) {
+        if (ctx) ctx->invalid = 1;
+        return THING_NONE;
+    }
+    start = p->f0165_last_discarded_junk_map;
+    if (start >= d->level_count) start = 0;
+    if (start == p->current_level) start = (start + 1) % d->level_count;
+    map = start;
+    for (;;) {
+        if (d->level_widths[map] <= 0 || d->level_widths[map] > 32 ||
+            d->level_heights[map] <= 0 || d->level_heights[map] > 32) {
+            ctx->invalid = 1;
+            return THING_NONE;
+        }
+        for (x = 0; x < d->level_widths[map]; ++x) {
+            for (y = 0; y < d->level_heights[map]; ++y) {
+                int square = csb_v1_dungeon_get_raw_square(d, map, x, y);
+                int first;
+                uint16_t thing;
+                if (square < 0) { ctx->invalid = 1; return THING_NONE; }
+                if (!(square & 0x10)) continue;
+                first = csb_v1_dungeon_get_first_thing(d, map, x, y);
+                if (first < 0 || first == THING_NONE || first == THING_ENDOFLIST) {
+                    ctx->invalid = 1;
+                    return THING_NONE;
+                }
+                if (map == p->current_level &&
+                    x >= p->party_x - 5 && x <= p->party_x + 5 &&
+                    y >= p->party_y - 5 && y <= p->party_y + 5) continue;
+                thing = (uint16_t)first;
+                for (guard = 0; guard < 1024 && thing != THING_ENDOFLIST; ++guard) {
+                    const uint8_t *record;
+                    int actual_type, size;
+                    uint16_t word;
+                    record = csb_v1_dungeon_get_thing_record(d, thing, &actual_type, NULL, &size);
+                    if (!record || size < 2) { ctx->invalid = 1; return THING_NONE; }
+                    if (actual_type == 3 || actual_type == THING_TYPE_JUNK) {
+                        if (size < 4) { ctx->invalid = 1; return THING_NONE; }
+                        word = csb_v1_runtime_read_u16(record + 2);
+                        if (actual_type == 3 && (word & 0x7fu)) break;
+                        if (actual_type == THING_TYPE_JUNK && !(word & 0x80u)) {
+                            if (!csb_v1_runtime_discard_junk_unlink_f0164_pc34(
+                                    d, thing, map, x, y)) {
+                                ctx->invalid = 1;
+                                return THING_NONE;
+                            }
+                            p->f0165_last_discarded_junk_map = (uint8_t)map;
+                            return (uint16_t)(thing & 0x3fffu);
+                        }
+                    }
+                    thing = csb_v1_runtime_read_u16(record);
+                }
+                if (guard == 1024) { ctx->invalid = 1; return THING_NONE; }
+            }
+        }
+        if (map == p->current_level || d->level_count == 1) {
+            p->f0165_last_discarded_junk_map = (uint8_t)map;
+            return THING_NONE;
+        }
+        do { map = (map + 1) % d->level_count; } while (map == p->current_level);
+        if (map == start) map = p->current_level;
+    }
+}
+
+/* MENU.C F0412 C7: F0166 allocates ordinary JUNK, then F0301
+ * inserts it in READY or ACTION, otherwise F0267 moves it from nowhere
+ * to the party square. All raw record/list edits occur on a private copy. */
+int csb_v1_runtime_cast_zokathra_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out)
+{
+    CSB_V1_RuntimeProfile *staged = NULL;
+    CSB_V1_DungeonData dungeon_copy, *original_dungeon;
+    CSB_V1_DiscardJunkContextPc34 discard;
+    CSB_V1_Champion *champion;
+    CSB_V1_TorchCastReceiptPc34 receipt = {0};
+    uint8_t *raw_copy = NULL, *record;
+    uint16_t thing;
+    int ordinal, required, level, experience, missing, wisdom, ticks, slot;
+    if (out) memset(out, 0, sizeof(*out));
+    if (!profile || !out || spell_id != UINT32_C(0x006b6e76) ||
+        base_skill != 0 || skill_index != 3 || attributes != 0x3c73u ||
+        !csb_v1_runtime_c11_champion_valid(profile, champion_index) ||
+        !profile->csbwin_random_seed_valid) return 0;
+    champion = &profile->party_state.Champions[champion_index];
+    if (champion->CurrentHealth <= 0 || !champion->SkillExperienceValid ||
+        champion->Incantation[0] < 0x60 || champion->Incantation[0] > 0x65 ||
+        champion->Incantation[1] != 0x6b || champion->Incantation[2] != 0x6e ||
+        champion->Incantation[3] != 0x76) return 0;
+    level = csb_v1_runtime_get_champion_skill_level(profile, champion_index, skill_index);
+    if (level < 0 || !(staged = (CSB_V1_RuntimeProfile *)malloc(sizeof(*staged)))) return 0;
+    *staged = *profile;
+    champion = &staged->party_state.Champions[champion_index];
+    receipt.skill_index = skill_index;
+    ordinal = champion->Incantation[0] - 0x5f;
+    required = base_skill + ordinal;
+    experience = (csb_v1_runtime_main_random16(staged) & 7) +
+        (required << 4) + ((ordinal - 1) * base_skill << 3) + required * required;
+    missing = required - level;
+    wisdom = champion->Statistics[CSB_V1_STAT_WIS][CSB_V1_STAT_CUR] + 15;
+    if (wisdom > 115) wisdom = 115;
+    while (missing > 0) {
+        if ((csb_v1_runtime_main_random16(staged) & 127) > wisdom) {
+            experience >>= required - level;
+            receipt.result = 2;
+            goto award;
+        }
+        --missing;
+    }
+    original_dungeon = profile->dungeon_handle;
+    if (!original_dungeon || !original_dungeon->raw_data ||
+        original_dungeon->raw_size <= 0 ||
+        !(raw_copy = (uint8_t *)malloc((size_t)original_dungeon->raw_size))) goto fail;
+    memcpy(raw_copy, original_dungeon->raw_data, (size_t)original_dungeon->raw_size);
+    dungeon_copy = *original_dungeon;
+    dungeon_copy.raw_data = raw_copy;
+    staged->dungeon_handle = &dungeon_copy;
+    discard.profile = staged;
+    discard.invalid = 0;
+    thing = csb_v1_dungeon_f0166_get_unused_thing_pc34(
+        &dungeon_copy, THING_TYPE_JUNK, csb_v1_runtime_discard_junk_f0165_pc34, &discard);
+    if (discard.invalid) goto fail;
+    if (thing != THING_NONE) {
+        record = csb_v1_runtime_mutable_thing_record(&dungeon_copy, thing, NULL, NULL);
+        if (!record) goto fail;
+        csb_v1_runtime_write_u16(record + 2, 51u);
+        slot = champion->Slots[CSB_V1_SLOT_READY_HAND] == THING_NONE
+            ? CSB_V1_SLOT_READY_HAND
+            : champion->Slots[CSB_V1_SLOT_ACTION_HAND] == THING_NONE
+                ? CSB_V1_SLOT_ACTION_HAND : -1;
+        if (slot >= 0) {
+            if (!csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+                    staged, champion_index, slot, thing)) goto fail;
+        } else {
+            int map = staged->current_level, x = staged->party_x, y = staged->party_y;
+            uint16_t placed = thing;
+            if (csb_v1_dungeon_get_raw_square(&dungeon_copy, map, x, y) < 0 ||
+                !csb_v1_runtime_append_thing_to_square_tail(
+                    &dungeon_copy, placed, map, x, y)) goto fail;
+            csb_v1_runtime_process_object_floor_sensors_at(
+                staged, &dungeon_copy, placed, map, x, y, 1);
+            (void)csb_v1_runtime_apply_object_consequences_at_square(
+                staged, &dungeon_copy, &placed, -1, &map, &x, &y);
+        }
+    }
+    receipt.result = 1;
+    ticks = (attributes >> 10) & 63;
+    receipt.disabled_ticks = ticks;
+award:
+    if (csb_v1_runtime_add_skill_experience_pc34(
+            staged, champion_index, skill_index, experience) < 0) goto fail;
+    if (receipt.result == 1 && ticks && !csb_v1_runtime_schedule_enable_action_pc34(
+            staged, champion_index, ticks)) goto fail;
+    receipt.experience = experience;
+    champion->Incantation[0] = 0;
+    champion->SymbolStep = 0;
+    if (raw_copy) {
+        memcpy(original_dungeon->raw_data, raw_copy, (size_t)original_dungeon->raw_size);
+        staged->dungeon_handle = original_dungeon;
+    }
+    *profile = *staged;
+    *out = receipt;
+    free(raw_copy);
+    free(staged);
+    return 1;
+fail:
+    free(raw_copy);
+    free(staged);
+    return 0;
+}
+
 /* ReDMCSB MENU.C F0408/F0412 and F0404, CHAMPION.C F0303/F0304/F0330.
  * A successful Torch creates C70 before the XP award and C11. F0408
  * clears the first symbol after success or practice failure. Work on a
  * staged profile so queue/XP admission failures leave the live state alone.
  * The caller authenticates the edition-specific G0487 entry. */
+/* F0403 and F0412 call F0293 with MASK0x1000 for every
+ * champion. TIMELINE.C F0261 does the same on shield expiry. */
+static void csb_v1_runtime_mark_shield_status_pc34(CSB_V1_RuntimeProfile *p)
+{
+    int i;
+    if (!p || !p->party_state_valid) return;
+    for (i = 0; i < p->party_state.ChampionCount && i < CSB_V1_MAX_CHAMPIONS; ++i)
+        p->party_state.Champions[i].Attributes |= 0x1000u;
+}
+
 static int csb_v1_runtime_cast_light_family_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index,
     uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
@@ -21289,6 +21593,8 @@ static int csb_v1_runtime_cast_light_family_pc34(
 finish:
     champion->Incantation[0] = 0;
     champion->SymbolStep = 0;
+    if (receipt.result == 1 && (effect == 4 || effect == 7))
+        csb_v1_runtime_mark_shield_status_pc34(staged);
     /* Persist the runtime counters in PARTY_INFO as well as the live tail. */
     staged->party_state.Event73CountThievesEye = staged->csbwin_character_tail_see_thru_walls;
     staged->party_state.Event71CountInvisibility = staged->csbwin_character_tail_invisible;
@@ -21491,8 +21797,12 @@ int csb_v1_runtime_action_shield_f0403_pc34(
         staged->csbwin_character_tail_fire_shield = staged->party_state.FireShieldDefense;
         staged->csbwin_character_tail_spell_shield = staged->party_state.SpellShieldDefense;
     }
+    csb_v1_runtime_mark_shield_status_pc34(staged);
     profile->party_state = staged->party_state;
     profile->timeline_queue = staged->timeline_queue;
+    /* F0407 calls F0405 only when F0403 returns TRUE. */
+    if (success) csb_v1_runtime_decrement_action_hand_charges(profile,
+        &profile->party_state.Champions[champion_index]);
     profile->csbwin_character_tail_fire_shield = staged->csbwin_character_tail_fire_shield;
     profile->csbwin_character_tail_spell_shield = staged->csbwin_character_tail_spell_shield;
     *out_success = success;
@@ -21881,7 +22191,7 @@ static int csb_v1_runtime_cast_projectile_spell_pc34(
     CSB_V1_RuntimeProfile *staged;
     CSB_V1_Champion *champion;
     CSB_V1_FireballCastReceiptPc34 receipt;
-    int ordinal, required, level, experience, missing, wisdom, lightning, weaken;
+    int ordinal, required, level, experience, missing, wisdom, lightning, weaken, poison_bolt, poison_cloud;
     int energy, step, slot = -1, action;
     if (out) memset(out, 0, sizeof(*out));
     if (!profile || !out || !profile->party_state_valid ||
@@ -21893,7 +22203,11 @@ static int csb_v1_runtime_cast_projectile_spell_pc34(
           (spell_id == UINT32_C(0x006a6d00) && base_skill == 1 &&
            skill_index == 18 && attributes == 0x5032u) ||
           (spell_id == UINT32_C(0x006b0000) && base_skill == 1 &&
-           skill_index == 17 && attributes == 0x3c42u)) ||
+           skill_index == 17 && attributes == 0x3c42u) ||
+          (spell_id == UINT32_C(0x006a6c00) && base_skill == 1 &&
+           skill_index == 19 && attributes == 0x4062u) ||
+          (spell_id == UINT32_C(0x00686c00) && base_skill == 3 &&
+           skill_index == 19 && attributes == 0x6c72u)) ||
         champion_index < 0 || champion_index >= CSB_V1_MAX_CHAMPIONS ||
         champion_index >= profile->party_state.ChampionCount ||
         profile->current_level < 0 || profile->current_level > 255 ||
@@ -21907,6 +22221,12 @@ static int csb_v1_runtime_cast_projectile_spell_pc34(
             : spell_id == UINT32_C(0x006b0000)
                 ? (champion->Incantation[1] != 0x6b || champion->Incantation[2] ||
                    champion->Incantation[3])
+            : spell_id == UINT32_C(0x006a6c00)
+                ? (champion->Incantation[1] != 0x6a || champion->Incantation[2] != 0x6c ||
+                   champion->Incantation[3])
+            : spell_id == UINT32_C(0x00686c00)
+                ? (champion->Incantation[1] != 0x68 || champion->Incantation[2] != 0x6c ||
+                   champion->Incantation[3])
             : spell_id == UINT32_C(0x006a6d00)
                 ? (champion->Incantation[1] != 0x6a || champion->Incantation[2] != 0x6d ||
                    champion->Incantation[3])
@@ -21914,6 +22234,8 @@ static int csb_v1_runtime_cast_projectile_spell_pc34(
                    champion->Incantation[3]))) return 0;
     lightning = spell_id == UINT32_C(0x00686e76);
     weaken = spell_id == UINT32_C(0x006a6d00);
+    poison_bolt = spell_id == UINT32_C(0x006a6c00);
+    poison_cloud = spell_id == UINT32_C(0x00686c00);
     level = csb_v1_runtime_get_champion_skill_level(profile, champion_index, skill_index);
     if (level < 0 || !(staged = (CSB_V1_RuntimeProfile *)malloc(sizeof(*staged)))) return 0;
     *staged = *profile;
@@ -21954,9 +22276,12 @@ static int csb_v1_runtime_cast_projectile_spell_pc34(
     (void)csb_v1_runtime_spawn_champion_projectile(staged, champion_index,
         action, spell_id == UINT32_C(0x006b0000) ? PROJECTILE_SUBTYPE_OPEN_DOOR :
             weaken ? PROJECTILE_SUBTYPE_HARM_NON_MATERIAL :
+            poison_bolt ? PROJECTILE_SUBTYPE_POISON_BOLT :
+            poison_cloud ? PROJECTILE_SUBTYPE_POISON_CLOUD :
             lightning ? PROJECTILE_SUBTYPE_LIGHTNING_BOLT : PROJECTILE_SUBTYPE_FIREBALL,
         PROJECTILE_CATEGORY_MAGICAL, energy, 90,
-        (weaken || spell_id == UINT32_C(0x006b0000)) ? COMBAT_ATTACK_MAGIC :
+        (weaken || poison_bolt || poison_cloud ||
+         spell_id == UINT32_C(0x006b0000)) ? COMBAT_ATTACK_MAGIC :
             lightning ? COMBAT_ATTACK_LIGHTNING : COMBAT_ATTACK_FIRE,
         step, THING_NONE, 0, 0, &slot);
     /* F0326 does not modify ActionIndex; the shared action launcher does. */
@@ -22036,6 +22361,23 @@ int csb_v1_runtime_cast_lightning_pc34(
     uint16_t attributes, CSB_V1_FireballCastReceiptPc34 *out)
 {
     if (spell_id != UINT32_C(0x00686e76)) {
+        if (out) memset(out, 0, sizeof(*out));
+        return 0;
+    }
+    return csb_v1_runtime_cast_projectile_spell_pc34(profile, champion_index,
+        spell_id, base_skill, skill_index, attributes, out);
+}
+
+/* MENU.C G0487 and F0412: Des Ven and Oh Ven use Water (Neta).
+ * F0327 launches C15 FF86/FF87 with the common projectile transaction.
+ * F0216/F0217 derive poison and cloud effects from that exact C14 identity. */
+int csb_v1_runtime_cast_poison_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_FireballCastReceiptPc34 *out)
+{
+    if (spell_id != UINT32_C(0x006a6c00) &&
+        spell_id != UINT32_C(0x00686c00)) {
         if (out) memset(out, 0, sizeof(*out));
         return 0;
     }
@@ -25422,11 +25764,140 @@ static void csb_v1_runtime_apply_group_aspect_timeline_record(
     }
 }
 
+/* F0164 removes the square's first-thing slot when its last Thing is
+ * unlinked. The generic unlink helper leaves an empty list in place, so
+ * compact that slot here as the native C24 path requires. */
+static int csb_v1_runtime_unlink_fluxcage_pc34(
+    CSB_V1_DungeonData *dungeon, uint16_t thing, int level, int x, int y)
+{
+    uint8_t *first, *square, *raw;
+    int type, size, index, col, columns = 0, column_index = x;
+    if (!dungeon || ((thing >> 10) & 15u) != 15u ||
+        !csb_v1_runtime_square_contains_thing(dungeon, thing, level, x, y))
+        return 0;
+    raw = csb_v1_runtime_mutable_thing_record(dungeon, thing, &type, &size);
+    first = csb_v1_runtime_square_first_thing_ptr(dungeon, level, x, y);
+    if (!raw || type != 15 || size < 4 || !first ||
+        (csb_v1_runtime_read_u16(raw + 2) & 127u) != 50u) return 0;
+    if (csb_v1_runtime_read_u16(first) == thing &&
+        csb_v1_runtime_read_u16(raw) == 0xfffeu) {
+        index = (int)(first - (dungeon->raw_data +
+                               dungeon->square_first_thing_base)) / 2;
+        for (int i = 0; i < dungeon->level_count; ++i) {
+            if (i < level) column_index += dungeon->level_widths[i];
+            columns += dungeon->level_widths[i];
+        }
+        col = 44 + dungeon->level_count * 16;
+        if (index < 0 || index >= dungeon->square_first_thing_count ||
+            col < 0 || columns < 0 || col + columns * 2 > dungeon->raw_size)
+            return 0;
+        square = csb_v1_runtime_square_byte_ptr(
+            &(CSB_V1_RuntimeProfile){ .dungeon_handle = dungeon }, level, x, y, NULL);
+        if (!square) return 0;
+        memmove(first, first + 2,
+                (size_t)(dungeon->square_first_thing_count - index - 1) * 2u);
+        csb_v1_runtime_write_u16(dungeon->raw_data +
+            dungeon->square_first_thing_base +
+            (dungeon->square_first_thing_count - 1) * 2, 0xffffu);
+        *square &= (uint8_t)~0x10u;
+        for (int i = column_index + 1; i < columns; ++i) {
+            uint8_t *count = dungeon->raw_data + col + i * 2;
+            csb_v1_runtime_write_u16(count,
+                (uint16_t)(csb_v1_runtime_read_u16(count) - 1u));
+        }
+    } else if (!csb_v1_runtime_unlink_thing_from_square(
+                   dungeon, thing, level, x, y)) return 0;
+    csb_v1_runtime_write_u16(raw, 0xffffu);
+    return 1;
+}
+
+/* ReDMCSB TIMELINE.C C24: the event owns the exact C15 handle, not
+ * whatever happens to occupy the square when the timer expires. */
 static void csb_v1_runtime_apply_remove_fluxcage_record(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record)
 {
-    (void)profile; (void)record;
+    uint16_t thing;
+    if (!profile || !record || !profile->dungeon_handle || profile->victory)
+        return;
+    thing = csb_v1_runtime_native_words_are_big_endian(profile->variant_id)
+        ? (uint16_t)((record->cell << 8) | record->effect)
+        : (uint16_t)(record->cell | (record->effect << 8));
+    (void)csb_v1_runtime_unlink_fluxcage_pc34(profile->dungeon_handle,
+        thing, record->mapIndex, record->mapX, record->mapY);
+}
+
+/* ReDMCSB PROJEXPL.C F0224 links a zeroed C15, then publishes C24
+ * for G0313+100. Its adjacent Lord Chaos check requests C29 only when
+ * exactly two other cardinal squares contain fluxcages. */
+int csb_v1_runtime_action_fluxcage_f0224_pc34(
+    CSB_V1_RuntimeProfile *profile, int level, int x, int y)
+{
+    static const int dx[4] = {0, -1, 1, 0};
+    static const int dy[4] = {-1, 0, 0, 1};
+    CSB_V1_DungeonData *dungeon;
+    struct DM1_Event_V1 event;
+    uint8_t *raw;
+    uint16_t thing;
+    int square_type, type, size;
+    if (!profile || !(dungeon = profile->dungeon_handle) ||
+        level != profile->current_level || level < 0 || level > 255 ||
+        x < 0 || x > 255 || y < 0 || y > 255 ||
+        !csb_v1_runtime_square_byte_ptr(profile, level, x, y, &square_type) ||
+        square_type == 0 || square_type == 3) return 0;
+    thing = csb_v1_dungeon_f0166_get_unused_thing_pc34(dungeon, 15, NULL, NULL);
+    if (thing == 0xffffu) return 0;
+    raw = csb_v1_runtime_mutable_thing_record(dungeon, thing, &type, &size);
+    if (!raw || type != 15 || size < 4) return 0;
+    raw[2] = 50u;
+    if (!csb_v1_runtime_append_thing_to_square_tail(dungeon, thing, level, x, y)) {
+        csb_v1_runtime_write_u16(raw, 0xffffu);
+        return 0;
+    }
+    memset(&event, 0, sizeof(event));
+    event.type = DM1_EVENT_REMOVE_FLUXCAGE;
+    event.map_time = DM1_MAP_TIME_MAKE(level, profile->game_time + 100u);
+    event.b_mapX = (uint8_t)x;
+    event.b_mapY = (uint8_t)y;
+    if (csb_v1_runtime_native_words_are_big_endian(profile->variant_id)) {
+        event.c_cell = (uint8_t)(thing >> 8);
+        event.c_effect = (uint8_t)thing;
+    } else {
+        event.c_cell = (uint8_t)thing;
+        event.c_effect = (uint8_t)(thing >> 8);
+    }
+    if (csb_v1_runtime_add_timeline_event(profile, &event) < 0) {
+        (void)csb_v1_runtime_unlink_fluxcage_pc34(dungeon, thing, level, x, y);
+        return 0;
+    }
+    for (int i = 0; i < 4; ++i) {
+        int gx = x + dx[i], gy = y + dy[i], current, count = 0;
+        uint16_t group = 0xffffu;
+        current = csb_v1_dungeon_get_first_thing(dungeon, level, gx, gy);
+        for (int guard = 0; current >= 0 && current != 0xfffe &&
+             current != 0xffff && guard < 128; ++guard) {
+            const uint8_t *r = csb_v1_dungeon_get_thing_record(
+                dungeon, (uint16_t)current, &type, NULL, &size);
+            if (!r || size < 2) break;
+            if (type == 4) {
+                if (size >= 5 && r[4] == 23u) group = (uint16_t)current;
+                break;
+            }
+            current = csb_v1_runtime_read_u16(r);
+        }
+        if (group == 0xffffu) continue;
+        for (int j = 0; j < 4; ++j) {
+            int fx = gx + dx[j], fy = gy + dy[j];
+            if (fx != x || fy != y)
+                count += csb_v1_runtime_square_contains_fluxcage(
+                    dungeon, level, fx, fy);
+        }
+        if (count == 2)
+            csb_v1_runtime_schedule_impact_group_reaction(profile, group,
+                level, gx, gy, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE);
+        break;
+    }
+    return 1;
 }
 
 static int csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
@@ -27187,6 +27658,7 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                 ? (int)remaining - 65536 : (int)remaining);
             if (profile->csbwin_body_runtime_summary_valid)
                 profile->csbwin_character_tail_party_shield = profile->party_state.ShieldDefense;
+            csb_v1_runtime_mark_shield_status_pc34(profile);
             break;
         }
         case DM1_EVENT_SPELLSHIELD: {
@@ -27198,6 +27670,7 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                 ? (int)remaining - 65536 : (int)remaining);
             if (profile->csbwin_body_runtime_summary_valid)
                 profile->csbwin_character_tail_spell_shield = profile->party_state.SpellShieldDefense;
+            csb_v1_runtime_mark_shield_status_pc34(profile);
             break;
         }
         case DM1_EVENT_FIRESHIELD: {
@@ -27209,6 +27682,7 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
                 ? (int)remaining - 65536 : (int)remaining);
             if (profile->csbwin_body_runtime_summary_valid)
                 profile->csbwin_character_tail_fire_shield = profile->party_state.FireShieldDefense;
+            csb_v1_runtime_mark_shield_status_pc34(profile);
             break;
         }
         case DM1_EVENT_FOOTPRINTS:
@@ -39273,7 +39747,7 @@ int csb_v1_runtime_process_input_queue(
     case DM1_V1_COMMAND_MOVE_BACKWARD:
     case DM1_V1_COMMAND_MOVE_LEFT:
         {
-            CSB_V1_MovementCommandStepRuntimeResultPc34Compat step_result;
+            CSB_V1_MovementCommandStepRuntimeResultPc34Compat step_result = {0};
             int step_status =
                 (local_result.queue_result.command ==
                      DM1_V1_COMMAND_MOVE_BACKWARD &&
@@ -39533,8 +40007,13 @@ void csb_v1_runtime_cleanup(CSB_V1_RuntimeProfile *profile) {
      * csb_v1_dungeon_free() does NOT free the struct itself (only inner
      * pointers), so free(dungeon_handle) is safe after csb_v1_dungeon_unload().
      */
-    csb_v1_dungeon_unload();
+    /* A detached probe may have no dungeon while another profile owns the
+     * global current dungeon. Unload the singleton only for its owner. */
     if (profile->dungeon_handle) {
+        if (csb_v1_dungeon_get_current() == profile->dungeon_handle)
+            csb_v1_dungeon_unload();
+        else
+            csb_v1_dungeon_free(profile->dungeon_handle);
         free(profile->dungeon_handle);
         profile->dungeon_handle = NULL;
     }

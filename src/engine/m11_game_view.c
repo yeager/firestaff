@@ -23791,6 +23791,19 @@ static int m11_native_f0224_profile_admit(M11_GameViewState* state)
     return 1;
 }
 
+/* CSB owns a separate native dungeon and timeline. Admit only its
+ * Fluxcage path here; the general DM1 native spell gate remains unchanged. */
+static int m11_fluxcage_profile_admit(M11_GameViewState* state)
+{
+    if (state && !strcmp(state->sourceId, "csb")) {
+        const CSB_V1_BootProfile *boot =
+            (const CSB_V1_BootProfile *)state->csbBootProfile;
+        return boot && boot->runtime.dungeon_handle &&
+            !boot->runtime.victory && !boot->runtime.game_over;
+    }
+    return m11_native_f0224_profile_admit(state);
+}
+
 static int m11_c72_party_or_champion_shield(const M11_GameViewState* state,int hero)
 {
     return state&&DM1_PC34_C72HasShieldBorder(state->world.magic.partyShieldDefense,
@@ -28387,6 +28400,9 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
                 state->dm1InventoryChampionOrdinal - 1,
                 source_spell.spell_id, source_spell.skill_required,
                 source_spell.skill_kind, source_spell.descriptor, &receipt)) ||
+             csb_v1_runtime_cast_zokathra_pc34(&profile->runtime, caster,
+                source_spell.spell_id, source_spell.skill_required,
+                source_spell.skill_kind, source_spell.descriptor, &receipt) ||
              csb_v1_runtime_cast_torch_pc34(&profile->runtime, caster,
                 source_spell.spell_id, source_spell.skill_required,
                 source_spell.skill_kind, source_spell.descriptor, &receipt) ||
@@ -28418,6 +28434,9 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
                 source_spell.spell_id, source_spell.skill_required,
                 source_spell.skill_kind, source_spell.descriptor, &fireball) ||
                csb_v1_runtime_cast_lightning_pc34(&profile->runtime, caster,
+                source_spell.spell_id, source_spell.skill_required,
+                source_spell.skill_kind, source_spell.descriptor, &fireball) ||
+               csb_v1_runtime_cast_poison_pc34(&profile->runtime, caster,
                 source_spell.spell_id, source_spell.skill_required,
                 source_spell.skill_kind, source_spell.descriptor, &fireball)) &&
               (receipt.result = fireball.result,
@@ -28470,6 +28489,7 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
                      source_spell.spell_id == UINT32_C(0x00687172) ||
                      source_spell.spell_id == UINT32_C(0x006b6f75)) ? "CSB MAGIC MAP CAST" :
                     potion_cast ? "CSB POTION CAST" :
+                    source_spell.spell_id == UINT32_C(0x006b6e76) ? "CSB ZOKATHRA CAST" :
                     source_spell.spell_id == UINT32_C(0x00686d76) ? "CSB THIEVES EYE CAST" :
                     source_spell.spell_id == UINT32_C(0x00686d77) ? "CSB INVISIBILITY CAST" :
                     source_spell.spell_id == UINT32_C(0x00667073) ? "CSB FOOTPRINTS CAST" :
@@ -70291,6 +70311,12 @@ static int m11_spawn_fluxcage_f0224(M11_GameViewState* state,
     int sourceFluxcage = 0;
     int squareType;
     int slot = -1;
+    if (state && !strcmp(state->sourceId, "csb")) {
+        CSB_V1_BootProfile *boot = (CSB_V1_BootProfile *)state->csbBootProfile;
+        if (!boot || mapIndex != boot->runtime.current_level) return 0;
+        return csb_v1_runtime_action_fluxcage_f0224_pc34(
+            &boot->runtime, mapIndex, mapX, mapY);
+    }
     if (!state || !state->world.dungeon || !state->world.things) return 0;
     if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline)) {
         int created=0;
@@ -71329,8 +71355,13 @@ static int m11_perform_fuse_action_at(M11_GameViewState* state,
 }
 
 static int m11_perform_fuse_action(M11_GameViewState* state,
-                                   const char* champName) {
+                                   const char* champName, int championIndex) {
     int mapIndex, mapX, mapY;
+    if (state && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        return profile && csb_v1_runtime_fuse_no_chaos_pc34(
+            &profile->runtime, championIndex) == 1;
+    }
     if (!m11_party_front_square(state, &mapIndex, &mapX, &mapY)) return 0;
     return m11_perform_fuse_action_at(state, champName, mapIndex, mapX, mapY);
 }
@@ -71503,7 +71534,7 @@ static int m11_apply_party_shield_f0403(M11_GameViewState* state,
         int successful;
         if (!profile || ticks != 280 || !useMana ||
             !csb_v1_runtime_action_shield_f0403_pc34(
-                &profile->runtime, championIndex, spellShield, &successful)) return 0;
+                &profile->runtime, championIndex, spellShield, &successful)) return -1;
         (void)m11_sync_csb_champion_progress(state, championIndex);
         state->world.magic.fireShieldDefense = profile->runtime.party_state.FireShieldDefense;
         state->world.magic.spellShieldDefense = profile->runtime.party_state.SpellShieldDefense;
@@ -73922,8 +73953,18 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
             healIn.currentHealth = (int)champ->hp.current;
             healIn.maximumHealth = (int)champ->hp.maximum;
             healIn.currentMana = (int)champ->mana.current;
-            skillLevel = M11_GameView_GetSkillLevel(state, championIndex,
-                                                    DM1_SKILL_IDX_HEAL);
+            if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+                CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+                if (!profile) return 0;
+                /* ReDMCSB MENU.C F0407 C036 calls native F0303 for
+                 * C13_HEAL, including CSB equipment and temporary XP. */
+                skillLevel = csb_v1_runtime_get_champion_skill_level(
+                    &profile->runtime, championIndex, DM1_SKILL_IDX_HEAL);
+                if (skillLevel < 0) return 0;
+            } else {
+                skillLevel = M11_GameView_GetSkillLevel(state, championIndex,
+                                                        DM1_SKILL_IDX_HEAL);
+            }
             healIn.healSkillLevel = skillLevel < 0 ? 0 : skillLevel;
             if (!dm1_v1_action_heal_plan_f0407_pc34(&healIn, &healPlan) ||
                 !healPlan.valid) {
@@ -74177,6 +74218,7 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
              * and disabled ticks. */
             int successful = m11_apply_party_shield_f0403(
                 state, championIndex, chosen == 33, 280, 1);
+            if (successful < 0) return -1;
             if(F0729_TIMELINE_IsNativePC34_Compat(&state->world.timeline) &&
                state->world.pc34NativeTimelineFault)return 0; /* F0238/F0019 cuts F0407's later tail. */
             if (chosen == 33) {
@@ -74190,7 +74232,7 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                               (unsigned int)state->world.gameTick,
                               champName);
             }
-            if (successful) {
+            if (successful && state->sourceKind != M11_GAME_SOURCE_CSB_BOOT) {
                 m11_decrement_action_hand_charges_f0405(state, championIndex);
             }
             return successful;
@@ -74492,6 +74534,22 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
         }
         case 43: /* FUSE */
         {
+            if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT) {
+                CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+                int result;
+                if (!profile) return 0;
+                m11_set_champion_direction_to_party_f0406(state, champ);
+                result = csb_v1_runtime_fuse_no_chaos_pc34(&profile->runtime, championIndex);
+                /* Lord Chaos movement and F0446 require native CSB ownership.
+                 * Never route those branches through the DM1 world. */
+                if (result < 0) {
+                    m11_log_event(state, M11_COLOR_LIGHT_RED,
+                        "T%u: CSB FUSE LORD CHAOS ROUTE UNAVAILABLE",
+                        (unsigned)state->world.gameTick);
+                    return 0;
+                }
+                return result == 1;
+            }
             DM1_ActionDirectionInputPc34 dirIn;
             DM1_ActionDirectionPlanPc34 dirPlan;
             memset(&dirIn, 0, sizeof(dirIn));
@@ -74894,7 +74952,7 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
      * MENU.C F0391:803-841 passes G0506's actor to F0407 without
      * changing the leader. Carry the attacker explicitly in TickInput's
      * commandArg1; never repurpose leader/hand ownership, even temporarily. */
-    if(chosen==DM1_ACTION_FLUXCAGE&&!m11_native_f0224_profile_admit(state))return 0;
+    if(chosen==DM1_ACTION_FLUXCAGE&&!m11_fluxcage_profile_admit(state))return 0;
     if(!m11_native_c70_action_admit(state,chosen,championIndex)||
        !m11_native_c73_window_admit(state,chosen,championIndex))return 0;
     if (!m11_apply_action_begin_plan_f0407(
@@ -75000,7 +75058,7 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
                                                  chosen, champName,
                                                  &actionExperienceGain,
                                                  &cancelActionDisable);
-        if(m11_native_command_failed(state,"ACTION"))return 0;
+        if (performed < 0 || m11_native_command_failed(state,"ACTION")) return 0;
         if (performed && state->dm1Pc34F0446Phase) {
             m11_refresh_hash(state);
             state->lastTickResult.worldHashPost = state->lastWorldHash;
@@ -75011,6 +75069,11 @@ int M11_GameView_TriggerActionRow(M11_GameViewState* state,
             state, championIndex, chosen, performed, cancelActionDisable, 0,
             beginPlan.staminaCost,
             &actionExperienceGain, disabledTicks);
+        /* F0403 may return FALSE, but F0407 leaves ActionPerformed TRUE
+         * after reducing XP and cooldown in the completion plan. */
+        if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+            (chosen == DM1_ACTION_SPELLSHIELD || chosen == DM1_ACTION_FIRESHIELD))
+            performed = 1;
     }
 action_tail_award_and_clear:
     if (m11_native_command_failed(state, "ACTION")) return 0;
@@ -75069,7 +75132,7 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
                                               int championIndex,
                                               int actionIndex) {
     if (m11_native_input_blocked(state)) return 0;
-    if(actionIndex==DM1_ACTION_FLUXCAGE&&!m11_native_f0224_profile_admit(state))return 0;
+    if(actionIndex==DM1_ACTION_FLUXCAGE&&!m11_fluxcage_profile_admit(state))return 0;
     if(!m11_native_c70_action_admit(state,actionIndex,championIndex)||
        !m11_native_c73_window_admit(state,actionIndex,championIndex))return 0;
     const struct ChampionState_Compat* champ;
@@ -75132,7 +75195,7 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
                                              champName,
                                              &actionExperienceGain,
                                              &cancelActionDisable);
-    if(m11_native_command_failed(state,"ACTION"))return 0;
+    if (performed < 0 || m11_native_command_failed(state,"ACTION")) return 0;
     if (performed && state->dm1Pc34F0446Phase) {
         m11_refresh_hash(state);
         state->lastTickResult.worldHashPost = state->lastWorldHash;
@@ -75164,6 +75227,9 @@ int M11_GameView_TriggerNonMeleeActionByIndex(M11_GameViewState* state,
             beginPlan.staminaCost,
             &actionExperienceGain,
             (unsigned char)beginPlan.disabledTicks);
+        if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+            (actionIndex == DM1_ACTION_SPELLSHIELD || actionIndex == DM1_ACTION_FIRESHIELD))
+            performed = 1;
     }
     if (m11_native_command_failed(state, "ACTION")) return 0;
     m11_award_action_xp_f0407(
@@ -75203,7 +75269,7 @@ int M11_GameView_ProbeF0407FuseImmediate(M11_GameViewState* state,
      * point so probes can inspect F0225's immediate Harm Non Material
      * explosion before the following M11 CMD_NONE tick advances it. */
     m11_set_champion_direction_to_party_f0406(state, champ);
-    return m11_perform_fuse_action(state, champName);
+    return m11_perform_fuse_action(state, champName, championIndex);
 }
 
 /* ---------------------------------------------------------------
@@ -83237,8 +83303,11 @@ static int m11_cycle_active_champion(M11_GameViewState* state) {
         int candidate = (start + step) % CHAMPION_MAX_PARTY;
         if (candidate < state->world.party.championCount &&
             state->world.party.champions[candidate].present &&
-            (!m11_is_dm1_source_kind(state->sourceKind) ||
+            (!(m11_is_dm1_source_kind(state->sourceKind) || m11_source_is_csb(state)) ||
              state->world.party.champions[candidate].hp.current > 0)) {
+            if (m11_source_is_csb(state)) {
+                return m11_set_active_champion(state, candidate);
+            }
             state->world.party.activeChampionIndex = candidate;
             /* ReDMCSB CLIKCHAM.C F0368:67 aligns a newly selected leader. */
             if (candidate != start && m11_is_dm1_source_kind(state->sourceKind)) {
@@ -83273,14 +83342,23 @@ static int m11_set_active_champion(M11_GameViewState* state, int championIndex) 
     }
     /* ReDMCSB CLIKCHAM.C F0368:55 rejects dead champions before
      * changing either leader identity or held-object load ownership. */
-    if (m11_is_dm1_source_kind(state->sourceKind) &&
+    if ((m11_is_dm1_source_kind(state->sourceKind) || m11_source_is_csb(state)) &&
         state->world.party.champions[championIndex].hp.current <= 0) {
         return 0;
     }
     if (state->world.party.activeChampionIndex == championIndex) {
         return 1;
     }
-
+    if (m11_source_is_csb(state) && state->csbBootProfile) {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
+        if (profile->runtime.party_state_valid) {
+            /* F0367/F0368 changes G0411 and transfers G4055's weight in
+             * GAMEBLOCK. A HUD-only selection would be lost on the next
+             * runtime mirror and leave the held object's owner unchanged. */
+            if (csb_v1_runtime_set_leader(&profile->runtime, championIndex) < 0 ||
+                !m11_csb_refresh_party_mirror_from_runtime(state)) return 0;
+        }
+    }
     state->world.party.activeChampionIndex = championIndex;
     m11_c71_refresh_icon(state,championIndex);
     /* ReDMCSB CLIKCHAM.C F0368:55-76: publish the held-weight transfer
@@ -83572,6 +83650,13 @@ static M11_GameInputResult m11_csb_handle_source_keyboard(M11_GameViewState* sta
 
     if (state->csbDiskMenuActive) {
         return M11_GAME_INPUT_IGNORED;
+    }
+
+    /* Firestaff's cycle shortcut selects the same native F0368 leader as
+     * a status-name click; keep it behind the CSB modal input gates. */
+    if (input == M12_MENU_INPUT_CYCLE_CHAMPION && !state->resting) {
+        return m11_cycle_active_champion(state)
+            ? M11_GAME_INPUT_REDRAW : M11_GAME_INPUT_IGNORED;
     }
 
     /* COMMAND.C C145 replaces the normal input list with G0450/G0460;

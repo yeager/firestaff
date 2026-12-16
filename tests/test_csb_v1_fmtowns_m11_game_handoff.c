@@ -4487,11 +4487,8 @@ int main(void)
 
             check_f31_native_spell_casts(&view);
 
-            /* F0408 clears a source-invalid incantation after F0409 cannot
-             * find it in the authenticated G0487 table.  This is deliberately
-             * narrower than a successful F0412 cast: no effect, XP, RNG or
-             * timeline state may be borrowed from DM1 while that owner is
-             * still being implemented. */
+            /* F0408 clears invalid incantations without consuming RNG;
+             * a valid F0412 cast uses the native CSB runtime. */
             {
                 int caster = view.dm1SpellCasting.magicCasterIndex;
                 CSB_V1_BootProfile *mutable_profile =
@@ -4542,26 +4539,42 @@ int main(void)
                               mutable_profile->runtime.csbwin_random_seed == rng_before,
                           "F31 lone power rune follows F0409/F0408 meaningless-spell path");
 
-                    /* The source table's Zokathra definition has a zero
-                     * high byte, so F0409 compares its lower three spell
-                     * symbols and accepts every valid power rune.  F0412's
-                     * allocation transaction is deliberately still closed. */
-                    view.spellBuffer.runes[0] = 0x60u;
-                    view.spellBuffer.runes[1] = 0x6bu;
-                    view.spellBuffer.runes[2] = 0x6eu;
-                    view.spellBuffer.runes[3] = 0x76u;
-                    view.spellBuffer.runeCount = 4;
-                    source_champion->Incantation[0] = 0x60;
-                    source_champion->Incantation[1] = 0x6b;
-                    source_champion->Incantation[2] = 0x6e;
-                    source_champion->Incantation[3] = 0x76;
-                    rng_before = mutable_profile->runtime.csbwin_random_seed;
-                    CHECK(M11_GameView_CastSpell(&view) == 0 &&
-                              view.spellPanelOpen && view.spellBuffer.runeCount == 4 &&
-                              source_champion->Incantation[0] == 0x60 &&
-                              source_champion->Incantation[3] == 0x76 &&
-                              mutable_profile->runtime.csbwin_random_seed == rng_before,
-                          "F31 F0409 accepts source Zokathra symbols but blocks unimplemented F0412 mutation");
+                    /* Keep the native allocation and timeline local to this
+                     * test so the following Torch cast starts unchanged. */
+                    CSB_V1_RuntimeProfile *saved_runtime =
+                        malloc(sizeof(*saved_runtime));
+                    CSB_V1_DungeonData *dungeon =
+                        mutable_profile->runtime.dungeon_handle;
+                    uint8_t *saved_raw = dungeon && dungeon->raw_data &&
+                            dungeon->raw_size > 0
+                        ? malloc((size_t)dungeon->raw_size) : NULL;
+                    CHECK(saved_runtime && saved_raw,
+                          "F31 Zokathra fixture snapshots native state");
+                    if (saved_runtime && saved_raw) {
+                        *saved_runtime = mutable_profile->runtime;
+                        memcpy(saved_raw, dungeon->raw_data, (size_t)dungeon->raw_size);
+                        view.spellBuffer.runes[0] = 0x60u;
+                        view.spellBuffer.runes[1] = 0x6bu;
+                        view.spellBuffer.runes[2] = 0x6eu;
+                        view.spellBuffer.runes[3] = 0x76u;
+                        view.spellBuffer.runeCount = 4;
+                        source_champion->Incantation[0] = 0x60;
+                        source_champion->Incantation[1] = 0x6b;
+                        source_champion->Incantation[2] = 0x6e;
+                        source_champion->Incantation[3] = 0x76;
+                        mutable_profile->runtime.csbwin_random_seed = 3;
+                        rng_before = mutable_profile->runtime.csbwin_random_seed;
+                        CHECK(M11_GameView_CastSpell(&view) == 1 &&
+                                  view.spellPanelOpen && view.spellBuffer.runeCount == 0 &&
+                                  source_champion->Incantation[0] == 0 &&
+                                  source_champion->SymbolStep == 0 &&
+                                  mutable_profile->runtime.csbwin_random_seed != rng_before,
+                              "F31 F0412 resolves native Zokathra and clears its symbols");
+                        memcpy(dungeon->raw_data, saved_raw, (size_t)dungeon->raw_size);
+                        mutable_profile->runtime = *saved_runtime;
+                    }
+                    free(saved_raw);
+                    free(saved_runtime);
                 }
             }
             /* F0409 uses the original F31 executable's G0487 record.

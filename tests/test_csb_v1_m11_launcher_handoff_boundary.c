@@ -810,7 +810,9 @@ static void expect_amiga_native_spell_families(M11_GameViewState *view, const ch
         {{0, 2, 2, 4}, {0x60, 0x68, 0x6e, 0x76}, 4, 4, 17, 0x7822, 0x00686e76u},
         {{0, 2, 1, 4}, {0x60, 0x68, 0x6d, 0x76}, 4, 3, 18, 0x8423, 0x00686d76u},
         {{0, 2, 1, 5}, {0x60, 0x68, 0x6d, 0x77}, 4, 3, 17, 0xb433, 0x00686d77u},
-        {{0, 4, 1, 0}, {0x60, 0x6a, 0x6d, 0}, 3, 1, 18, 0x5032, 0x006a6d00u}
+        {{0, 4, 1, 0}, {0x60, 0x6a, 0x6d, 0}, 3, 1, 18, 0x5032, 0x006a6d00u},
+        {{0, 4, 0, 0}, {0x60, 0x6a, 0x6c, 0}, 3, 1, 19, 0x4062, 0x006a6c00u},
+        {{0, 2, 0, 0}, {0x60, 0x68, 0x6c, 0}, 3, 3, 19, 0x6c72, 0x00686c00u}
     };
     CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
     if (!profile || !profile->amiga_magic_rune_cost_table.valid) {
@@ -852,6 +854,15 @@ static void expect_amiga_native_spell_families(M11_GameViewState *view, const ch
             }
             cost_sum += cost;
         }
+        /* These independent casts share a single original-media party.
+         * Refill the controlled caster for the added poison cases after the
+         * preceding source rune costs have been verified. */
+        if (n >= 6 && champion->CurrentMana < cost_sum) {
+            champion->CurrentMana = (int16_t)(champion->MaximumMana > cost_sum
+                ? champion->MaximumMana : cost_sum);
+            view->world.party.champions[caster].mana.current =
+                (unsigned short)champion->CurrentMana;
+        }
         mana = champion->CurrentMana;
         expect_true(mana >= cost_sum, "Amiga source caster has sufficient mana");
         if (mana < cost_sum) return;
@@ -886,7 +897,9 @@ static void expect_amiga_native_spell_families(M11_GameViewState *view, const ch
             DM1_MAP_TIME_TIME(runtime->timeline_queue.events[champion->EnableActionEventIndex].map_time)
                 == now + (unsigned)(spells[n].descriptor >> 10) &&
             view->actionDisabledTicks[caster] > 0, "Amiga native spell schedules C11 and gates actions");
-        if (n == 0 || n == 3 || spells[n].id == UINT32_C(0x006a6d00)) {
+        if (n == 0 || n == 3 || spells[n].id == UINT32_C(0x006a6d00) ||
+            spells[n].id == UINT32_C(0x006a6c00) ||
+            spells[n].id == UINT32_C(0x00686c00)) {
             expect_true(runtime->projectiles.count == before_count + 1 &&
                 view->world.projectileDisabledMovementTicks == 4 &&
                 view->world.lastProjectileDisabledMovementDirection == (runtime->party_dir & 3),
@@ -921,6 +934,109 @@ static void expect_amiga_native_spell_families(M11_GameViewState *view, const ch
         }
     }
     printf("PASS: %s native Fireball/Light/Darkness rune casts checked\n", edition);
+}
+
+/* F0407 C036 uses F0303(C13_HEAL) on the native CSB champion.
+ * Deliberately diverge the legacy presentation XP to expose a DM1 query. */
+static void expect_amiga_native_heal_skill(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_RuntimeProfile *runtime;
+    CSB_V1_Champion *native;
+    struct ChampionState_Compat *ui;
+    DM1_ActionHealInputPc34 input;
+    DM1_ActionHealPlanPc34 plan;
+    int caster, skill, legacy;
+    if (!profile) { expect_true(0, "CSB HEAL requires native party"); return; }
+    runtime = &profile->runtime;
+    for (int tick = 0; tick < 256; ++tick) {
+        int pending = 0;
+        for (int j = 0; j < runtime->party_state.ChampionCount; ++j)
+            pending |= (runtime->party_state.Champions[j].Attributes & 8u) != 0;
+        if (!pending) break;
+        (void)M11_GameView_AdvanceIdleTick(view);
+    }
+    caster = runtime->leader_index;
+    if (caster < 0 || caster >= runtime->party_state.ChampionCount) {
+        expect_true(0, "CSB HEAL selects native leader"); return;
+    }
+    native = &runtime->party_state.Champions[caster];
+    ui = &view->world.party.champions[caster];
+    native->SkillExperienceValid = 1;
+    native->SkillExperience[13] = 16000;
+    native->SkillExperience[2] = 0;
+    native->SkillTemporaryExperience[13] = 0;
+    native->SkillTemporaryExperience[2] = 0;
+    view->world.lifecycle.champions[caster].skills20[13].experience = 0;
+    view->world.lifecycle.champions[caster].skills20[13].temporaryExperience = 0;
+    view->world.lifecycle.champions[caster].skills20[2].experience = 0;
+    view->world.lifecycle.champions[caster].skills20[2].temporaryExperience = 0;
+    skill = csb_v1_runtime_get_champion_skill_level(runtime, caster, 13);
+    legacy = M11_GameView_GetSkillLevel(view, caster, 13);
+    expect_true(skill > 1 && skill != legacy, "CSB HEAL fixture separates native and DM1 skill");
+    native->MaximumHealth = 100; native->CurrentHealth = 50;
+    native->CurrentMana = 20;
+    ui->hp.maximum = 100; ui->hp.current = 50; ui->mana.current = 20;
+    memset(&input, 0, sizeof(input));
+    input.maximumHealth = 100; input.currentHealth = 50;
+    input.currentMana = 20; input.healSkillLevel = skill;
+    if (!dm1_v1_action_heal_plan_f0407_pc34(&input, &plan)) {
+        expect_true(0, "CSB HEAL source plan"); return;
+    }
+    expect_true(M11_GameView_TriggerNonMeleeActionByIndex(view, caster, 36) &&
+                ui->hp.current == 50 + plan.healedAmount &&
+                ui->mana.current == 20 - plan.manaCost &&
+                native->CurrentHealth == ui->hp.current &&
+                native->CurrentMana == ui->mana.current,
+                "CSB C036 HEAL uses native F0303 skill and mirrors vitals");
+}
+
+/* The native CSB dungeon must own F0225 even when the DM1 world has
+ * no dungeon. Probe the actual F0407 boundary on an original map. */
+static void expect_amiga_native_fuse_no_chaos(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_RuntimeProfile *runtime;
+    __typeof__(view->world.dungeon) old_dungeon;
+    int old_dir, old_ui_dir, caster, dir, target_x = -1, target_y = -1;
+    int before_count, old_champion_dir;
+    static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    if (!profile || !(runtime = &profile->runtime)->dungeon_handle) {
+        expect_true(0, "CSB FUSE requires native dungeon"); return;
+    }
+    caster = runtime->leader_index;
+    if (caster < 0 || caster >= runtime->party_state.ChampionCount) {
+        expect_true(0, "CSB FUSE requires native champion"); return;
+    }
+    old_dir = runtime->party_dir; old_ui_dir = view->world.party.direction;
+    old_champion_dir = runtime->party_state.Champions[caster].Direction;
+    for (dir = 0; dir < 4; ++dir) {
+        int x = runtime->party_x + dx[dir], y = runtime->party_y + dy[dir];
+        if (csb_v1_dungeon_get_raw_square(runtime->dungeon_handle,
+                runtime->current_level, x, y) >= 0) {
+            target_x = x; target_y = y; break;
+        }
+    }
+    if (target_x < 0) { expect_true(0, "CSB FUSE has an in-bounds target"); return; }
+    runtime->party_dir = dir; view->world.party.direction = dir;
+    before_count = runtime->explosions.count;
+    old_dungeon = view->world.dungeon; view->world.dungeon = NULL;
+    expect_true(M11_GameView_ProbeF0407FuseImmediate(view, caster) &&
+        runtime->explosions.count == before_count + 1,
+        "CSB FUSE creates native HNM without the DM1 dungeon");
+    {
+        int found = 0;
+        for (int i = 0; i < EXPLOSION_LIST_CAPACITY; ++i) {
+            const struct ExplosionInstance_Compat *e = &runtime->explosions.entries[i];
+            if (e->reserved0 && e->explosionType == C003_EXPLOSION_HARM_NON_MATERIAL &&
+                e->attack == 255 && e->mapIndex == runtime->current_level &&
+                e->mapX == target_x && e->mapY == target_y && e->centered) ++found;
+        }
+        expect_true(found > 0, "CSB FUSE publishes the original centered HNM target");
+    }
+    view->world.dungeon = old_dungeon;
+    runtime->party_dir = old_dir; view->world.party.direction = old_ui_dir;
+    runtime->party_state.Champions[caster].Direction = old_champion_dir;
 }
 
 /* Controlled source scenario: the authenticated A31M map has original C04
@@ -6850,6 +6966,8 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
     expect_amiga_native_player_melee_damage(&view, "A31M");
     expect_amiga_native_torch(&view, "A31M");
     expect_amiga_native_spell_families(&view, "A31M");
+    expect_amiga_native_fuse_no_chaos(&view);
+    expect_amiga_native_heal_skill(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A31M C545 pointer opens the source food/water panel");
     {
@@ -7043,6 +7161,8 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
         &view, "A35M APPB handoff reaches a live native C127 mirror");
     expect_amiga_native_torch(&view, "A35M");
     expect_amiga_native_spell_families(&view, "A35M");
+    expect_amiga_native_fuse_no_chaos(&view);
+    expect_amiga_native_heal_skill(&view);
     expect_amiga_f0349_empty_hand_route(
         &view, "A35M C545 pointer opens the source food/water panel");
     M11_GameView_Shutdown(&view);

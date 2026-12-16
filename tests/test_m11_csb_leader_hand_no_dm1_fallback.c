@@ -302,8 +302,61 @@ static void test_csb_stairs_projectile_movement_gate(void)
           "F0366 stair entry retains aged G0311 and leaves G0310 unchanged");
 }
 
+static void test_csb_leader_selection_persists(void)
+{
+    static const int variants[] = {
+        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
+        CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI,
+        CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA
+    };
+    CSB_V1_BootProfile boot;
+    CSB_V1_PartyState party;
+    M11_GameViewState view;
+
+    for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        memset(&boot, 0, sizeof(boot));
+        memset(&view, 0, sizeof(view));
+        csb_v1_runtime_init(&boot.runtime, NULL);
+        boot.variant_id = variants[i];
+        boot.runtime.variant_id = variants[i];
+        csb_v1_character_init_default(&party);
+        party.ChampionCount = 2;
+        party.LeaderIndex = 0;
+        party.MagicCasterIndex = -1;
+        party.Champions[0].CurrentHealth = 100;
+        party.Champions[1].CurrentHealth = 100;
+        party.LeaderHandThing = THING_NONE;
+        check(csb_v1_runtime_set_party_state(&boot.runtime, &party) == 0,
+              "CSB leader selection fixture imports native party");
+        view.sourceKind = M11_GAME_SOURCE_CSB_BOOT;
+        view.csbBootProfile = &boot;
+        view.active = 1;
+        view.world.party.championCount = 2;
+        view.world.party.activeChampionIndex = 0;
+        view.world.party.champions[0].present = 1;
+        view.world.party.champions[1].present = 1;
+        view.world.party.champions[0].hp.current = 100;
+        view.world.party.champions[1].hp.current = 100;
+        check(M11_GameView_HandlePointerButton(&view, 79, 10,
+                  M11_DM1_MOUSE_MASK_LEFT) == M11_GAME_INPUT_REDRAW,
+              "CSB status-name click selects second leader");
+        check(boot.runtime.leader_index == 1 &&
+              boot.runtime.party_state.LeaderIndex == 1 &&
+              view.world.party.activeChampionIndex == 1,
+              "CSB leader selection is stored in native party and HUD");
+        check(M11_GameView_HandleInput(&view, M12_MENU_INPUT_CYCLE_CHAMPION) ==
+                  M11_GAME_INPUT_REDRAW &&
+              boot.runtime.leader_index == 0 &&
+              boot.runtime.party_state.LeaderIndex == 0,
+              "CSB keyboard cycle stores the next native leader");
+        csb_v1_runtime_cleanup(&boot.runtime);
+    }
+}
+
 int main(void)
 {
+    test_csb_leader_selection_persists();
     M11_GameViewState state;
     char name[32];
     unsigned short thing = (unsigned short)((THING_TYPE_WEAPON << 10) | 0);
@@ -1627,6 +1680,42 @@ int main(void)
             check(csb_v1_runtime_tick_v1(&profile.runtime) == 1 &&
                       shielded->ShieldStrength == 0,
                   "second YA expiry subtracts the remaining stacked defense");
+        }
+        {
+            CSB_V1_Champion *c = &profile.runtime.party_state.Champions[0];
+            int i, found = 0;
+            uint32_t start;
+            dm1v1_event_queue_init(&profile.runtime.timeline_queue, 0);
+            profile.runtime.state = CSB_STATE_GAME;
+            profile.runtime.paused = 0;
+            profile.runtime.game_time = 0;
+            profile.runtime.csbwin_random_seed_valid = 1;
+            profile.runtime.csbwin_random_seed = 3;
+            c->CurrentHealth = c->MaximumHealth = 100;
+            c->CurrentStamina = c->MaximumStamina = 100;
+            c->CurrentMana = 3;
+            c->EnableActionEventIndex = -1;
+            state.actionDisabledTicks[0] = 0;
+            state.dm1Pc34F0446Phase = 0;
+            state.world.party.champions[0].hp.current = 100;
+            state.world.party.champions[0].hp.maximum = 100;
+            state.world.party.champions[0].stamina.current = 100;
+            state.world.party.champions[0].stamina.maximum = 100;
+            state.world.party.champions[0].mana.current = 3;
+            start = profile.runtime.game_time;
+            check(M11_GameView_TriggerNonMeleeActionByIndex(
+                      &state, 0, DM1_ACTION_SPELLSHIELD) == 1,
+                  "CSB partial shield still completes the F0407 input phase");
+            check(profile.runtime.party_state.SpellShieldDefense == 4 &&
+                      c->CurrentMana == 0,
+                  "CSB partial shield applies its source defense and spends mana");
+            for (i = 0; i < profile.runtime.timeline_queue.eventCount; ++i) {
+                unsigned short index = profile.runtime.timeline_queue.timeline[i];
+                const struct DM1_Event_V1 *event = &profile.runtime.timeline_queue.events[index];
+                if (event->type == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+                    DM1_MAP_TIME_TIME(event->map_time) == start + 15) found = 1;
+            }
+            check(found, "CSB partial shield schedules half of the source cooldown");
         }
     }
 

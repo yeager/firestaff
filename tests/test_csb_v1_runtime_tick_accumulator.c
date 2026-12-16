@@ -1480,6 +1480,167 @@ static void test_csb_f0412_weaken(void)
     }
 }
 
+/* G0487 F0412: Des Ven / Oh Ven are Water spells. F0327 launches
+ * FF86 / FF87 with attack 90; F0216 distinguishes poison bolt from cloud. */
+static void test_csb_f0412_poison(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN,
+        CSB_V1_VARIANT_AMIGA35_MULTI, CSB_V1_VARIANT_FMTOWNS_EN};
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        for (int cloud = 0; cloud < 2; ++cloud) {
+            CSB_V1_RuntimeProfile p;
+            CSB_V1_Champion *c;
+            CSB_V1_FireballCastReceiptPc34 receipt;
+            DM1ProjectileImpactReceipt_Compat impact;
+            struct RngState_Compat rng = {0};
+            int slot, event;
+            csb_v1_runtime_init(&p, NULL);
+            p.variant_id = variants[v];
+            p.party_state_valid = p.csbwin_random_seed_valid = 1;
+            p.champion_count = p.party_state.ChampionCount = 1;
+            p.party_dir = 1; p.game_time = 100; p.csbwin_random_seed = 3;
+            p.csbwin_last_monster_attack_time = 0;
+            c = &p.party_state.Champions[0];
+            c->CurrentHealth = c->MaximumHealth = 100;
+            c->CurrentMana = 17; c->MaximumMana = 64;
+            c->SkillExperienceValid = 1; c->SkillExperience[19] = 4000;
+            c->EnableActionEventIndex = -1; c->ActionIndex = CSB_V1_ACTION_NONE;
+            c->Direction = 2; c->Cell = 3;
+            c->Incantation[0] = 0x60; c->Incantation[1] = cloud ? 0x68 : 0x6a;
+            c->Incantation[2] = 0x6c; c->SymbolStep = 3;
+            CHECK(csb_v1_runtime_cast_poison_pc34(&p, 0,
+                  cloud ? 0x00686c00u : 0x006a6c00u, cloud ? 3 : 1,
+                  19, cloud ? 0x6c72 : 0x4062, &receipt) &&
+                  receipt.result == 1 && receipt.experience == (cloud ? 82 : 38) &&
+                  receipt.kinetic_energy == 36 && receipt.step_energy == 2 &&
+                  receipt.disabled_ticks == (cloud ? 27 : 16) &&
+                  c->CurrentMana == 17 && c->Direction == 1 &&
+                  c->SkillExperience[19] == (cloud ? 4082 : 4038) &&
+                  !c->Incantation[0] && !c->SymbolStep,
+                  "F0412 poison commits Water XP, facing, and paid runes");
+            slot = receipt.projectile_slot;
+            CHECK(slot >= 0 && slot < PROJECTILE_LIST_CAPACITY &&
+                  p.projectiles.entries[slot].projectileSubtype ==
+                      (cloud ? PROJECTILE_SUBTYPE_POISON_CLOUD : PROJECTILE_SUBTYPE_POISON_BOLT) &&
+                  p.projectiles.entries[slot].reserved1 == (cloud ? 0xff87 : 0xff86) &&
+                  p.projectiles.entries[slot].attackTypeCode == COMBAT_ATTACK_MAGIC &&
+                  p.projectiles.entries[slot].attack == 90 &&
+                  p.projectiles.entries[slot].kineticEnergy == 36 &&
+                  p.projectiles.entries[slot].firstMoveGraceFlag,
+                  "F0326 creates the source poison C14");
+            if (slot >= 0 && slot < PROJECTILE_LIST_CAPACITY) {
+                memset(&impact, 0, sizeof(impact));
+                CHECK(csb_v1_runtime_projectile_impact_f0216_for_source(
+                      &p.projectiles.entries[slot], p.variant_id, 1,
+                      PROJECTILE_RESULT_HIT_CREATURE, &rng, &impact) &&
+                      impact.attackTypeCode == COMBAT_ATTACK_MAGIC &&
+                      impact.impactAttack == (cloud ? 0 :
+                          variants[v] == CSB_V1_VARIANT_ST20_EN ? 1 : 3) &&
+                      impact.poisonAttack == (cloud ? 0 : 36),
+                      "F0216 preserves platform poison and cloud impact behavior");
+            }
+            event = c->EnableActionEventIndex;
+            CHECK(event >= 0 && p.timeline_queue.events[event].type == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+                  DM1_MAP_TIME_TIME(p.timeline_queue.events[event].map_time) ==
+                      (unsigned)(100 + (cloud ? 27 : 16)),
+                  "F0330 schedules the poison C11 at the source delay");
+            csb_v1_runtime_cleanup(&p);
+        }
+    }
+    {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_FireballCastReceiptPc34 receipt;
+        CSB_V1_Champion *c;
+        csb_v1_runtime_init(&p, NULL);
+        p.party_state_valid = p.csbwin_random_seed_valid = 1;
+        p.champion_count = p.party_state.ChampionCount = 1;
+        c = &p.party_state.Champions[0];
+        c->CurrentHealth = 100; c->SkillExperienceValid = 1;
+        c->EnableActionEventIndex = -1;
+        c->Incantation[0] = 0x60; c->Incantation[1] = 0x6a;
+        c->Incantation[2] = 0x6c; c->SymbolStep = 3;
+        CHECK(!csb_v1_runtime_cast_poison_pc34(&p, 0, 0x00686c00u,
+              3, 19, 0x6c72, &receipt) && c->Incantation[1] == 0x6a &&
+              !p.projectiles.count && !p.timeline_queue.eventCount,
+              "F0412 rejects mismatched poison runes without mutation");
+        CHECK(csb_v1_runtime_cast_poison_pc34(&p, 0, 0x006a6c00u,
+              1, 19, 0x4062, &receipt) && receipt.result == 2 &&
+              receipt.projectile_slot == -1 && !c->Incantation[0] &&
+              c->EnableActionEventIndex == -1 && !p.projectiles.count &&
+              !p.timeline_queue.eventCount,
+              "F0412 poison practice failure creates no C14 or C11");
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
+/* F0225: F0213 HNM255 is published on an in-bounds square even
+ * without Chaos. A boundary has no C15; Chaos requires native F0267/F0446. */
+static void test_csb_f0225_no_chaos(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData d;
+    uint8_t raw[128];
+    int event;
+    memset(&d, 0, sizeof(d)); memset(raw, 0, sizeof(raw));
+    d.raw_data = raw; d.raw_size = sizeof(raw);
+    d.level_count = 1; d.level_widths[0] = d.level_heights[0] = 3;
+    d.square_bytes = 1; d.level_offsets[0] = 0;
+    memset(raw, 0x20, 9); /* source corridor squares */
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d; p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 1;
+    p.party_x = p.party_y = 1; p.party_dir = 1; p.game_time = 100;
+    p.party_state.Champions[0].CurrentHealth = 100;
+    p.party_state.Champions[0].Direction = 0;
+    CHECK(csb_v1_runtime_fuse_no_chaos_pc34(&p, 0) == 1 &&
+          p.party_state.Champions[0].Direction == 1 && p.explosions.count == 1 &&
+          p.explosions.entries[0].explosionType == C003_EXPLOSION_HARM_NON_MATERIAL &&
+          p.explosions.entries[0].attack == 255 &&
+          p.explosions.entries[0].mapX == 2 && p.explosions.entries[0].mapY == 1 &&
+          p.explosions.entries[0].centered,
+          "F0225 creates centered native HNM255 on the front square");
+    event = 0;
+    for (int j = 0; j < p.timeline_queue.maxEvents; ++j)
+        if (p.timeline_queue.events[j].type == DM1_EVENT_EXPLOSION &&
+            DM1_MAP_TIME_TIME(p.timeline_queue.events[j].map_time) == 101u) ++event;
+    CHECK(event == 1, "F0213 schedules the native C25 at +1");
+    p.party_x = 2;
+    CHECK(csb_v1_runtime_fuse_no_chaos_pc34(&p, 0) == 1 && p.explosions.count == 1,
+          "F0225 boundary completes without creating a C15");
+    p.party_x = 1;
+    raw[7] = 0x30; /* target square has a first-Thing list */
+    d.square_first_thing_base = 80; d.square_first_thing_count = 1;
+    raw[80] = 0; raw[81] = 0x10; /* C04 group 0 */
+    d.thing_data_bases[4] = 90; d.thing_type_counts[4] = 1;
+    raw[90] = 0xfe; raw[91] = 0xff; raw[94] = 23; /* Lord Chaos */
+    CHECK(csb_v1_runtime_fuse_no_chaos_pc34(&p, 0) == -1 && p.explosions.count == 1,
+          "F0225 refuses the unresolved native Chaos branch without publishing");
+    raw[94] = 1;
+    CHECK(csb_v1_runtime_fuse_no_chaos_pc34(&p, 0) == 1 && p.explosions.count == 2,
+          "F0225 creates HNM for a non-Chaos group");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
+/* A temporary runtime must not unload another runtime's current dungeon. */
+static void test_csb_detached_runtime_cleanup(void)
+{
+    CSB_V1_RuntimeProfile probe;
+    CSB_V1_DungeonData *dungeon = calloc(1, sizeof(*dungeon));
+    if (!dungeon) { CHECK(0, "allocate dungeon owner fixture"); return; }
+    dungeon->raw_data = malloc(8);
+    if (!dungeon->raw_data) { free(dungeon); CHECK(0, "allocate dungeon bytes"); return; }
+    dungeon->raw_size = 8; dungeon->raw_data[0] = 0x5a;
+    csb_v1_dungeon_set_current(dungeon);
+    csb_v1_runtime_init(&probe, NULL);
+    csb_v1_runtime_cleanup(&probe);
+    CHECK(csb_v1_dungeon_get_current() == dungeon && dungeon->raw_data &&
+          dungeon->raw_data[0] == 0x5a,
+          "detached runtime cleanup preserves the current dungeon owner");
+    csb_v1_dungeon_unload();
+    free(dungeon);
+}
+
 static void test_csb_f0412_vision(void)
 {
     static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
@@ -6528,6 +6689,234 @@ static void test_csb_f0297_f0298_floor_hand_load(void)
               (leader->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_LOAD),
           "F0374/F0298 removes the held C09 weight from the leader");
 }
+
+static void test_csb_f0165_zokathra_reclaims_junk(void)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p, before;
+    CSB_V1_Champion *c;
+    CSB_V1_TorchCastReceiptPc34 receipt;
+    uint8_t raw[600], saved[600];
+    uint16_t junk = (uint16_t)(THING_TYPE_JUNK << 10);
+    uint16_t sensor = (uint16_t)(3 << 10);
+    int mode;
+    for (mode = 0; mode < 6; ++mode) {
+        memset(&d, 0, sizeof(d));
+        memset(raw, 0, sizeof(raw));
+        d.level_count = 1;
+        d.level_widths[0] = d.level_heights[0] = 8;
+        d.level_offsets[0] = 100;
+        d.square_bytes = 1;
+        d.raw_data = raw;
+        d.raw_size = sizeof(raw);
+        d.square_first_thing_base = 300;
+        d.square_first_thing_count = 1;
+        d.thing_data_bases[THING_TYPE_JUNK] = 400;
+        d.thing_type_counts[THING_TYPE_JUNK] = 4;
+        d.thing_data_bases[3] = 440;
+        d.thing_type_counts[3] = 1;
+        for (int i = 0; i < 64; ++i) raw[100 + i] = 1u << 5;
+        for (int i = 0; i < 4; ++i) test_put_le16(raw, 400 + i * 4,
+            i ? THING_NONE : THING_ENDOFLIST);
+        test_put_le16(raw, 402, mode == 2 ? 0x80u | 29u : 29u);
+        if (mode == 1) {
+            raw[100 + 1 * 8 + 1] |= 0x10u;
+            for (int x = 2; x < 8; ++x) test_put_le16(raw, 60 + x * 2, 1);
+        } else raw[100 + 7 * 8 + 7] |= 0x10u;
+        test_put_le16(raw, 300, (mode == 3 || mode == 5) ? sensor : junk);
+        if (mode == 3 || mode == 5) {
+            test_put_le16(raw, 440, junk);
+            test_put_le16(raw, 442, mode == 3 ? 1u : 0u);
+        }
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle = &d;
+        p.variant_id = CSB_V1_VARIANT_ST_F20E;
+        p.current_level = 0;
+        p.party_x = p.party_y = 1;
+        p.party_state_valid = 1;
+        p.party_state.ChampionCount = 1;
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_random_seed = 3;
+        c = &p.party_state.Champions[0];
+        c->CurrentHealth = c->MaximumHealth = 100;
+        c->SkillExperienceValid = 1;
+        c->SkillExperience[3] = 100000;
+        c->EnableActionEventIndex = -1;
+        c->ActionIndex = CSB_V1_ACTION_NONE;
+        for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+        c->Incantation[0] = 0x60; c->Incantation[1] = 0x6b;
+        c->Incantation[2] = 0x6e; c->Incantation[3] = 0x76;
+        if (mode == 4) p.game_time = 0xffffffu;
+        before = p;
+        memcpy(saved, raw, sizeof(raw));
+        if (mode == 4) {
+            CHECK(!csb_v1_runtime_cast_zokathra_pc34(
+                      &p, 0, 0x006b6e76u, 0, 3, 0x3c73u, &receipt) &&
+                      !memcmp(&p, &before, sizeof(p)) && !memcmp(raw, saved, sizeof(raw)),
+                  "F0165 reclamation rolls back with failed Zokathra C11");
+            continue;
+        }
+        CHECK(csb_v1_runtime_cast_zokathra_pc34(
+                  &p, 0, 0x006b6e76u, 0, 3, 0x3c73u, &receipt) && receipt.result == 1,
+              "F0165 Zokathra cast completes");
+        if (mode == 0)
+            CHECK(c->Slots[CSB_V1_SLOT_READY_HAND] == junk &&
+                      !(raw[100 + 7 * 8 + 7] & 0x10u) &&
+                      test_get_le16(raw, 300) == THING_NONE &&
+                      test_get_le16(raw, 402) == 51,
+                  "F0165 reclaims remote JUNK and removes its last square entry");
+        if (mode == 1 || mode == 2 || mode == 3)
+            CHECK(c->Slots[CSB_V1_SLOT_READY_HAND] == THING_NONE &&
+                      !memcmp(raw, saved, sizeof(raw)),
+                  "F0165 preserves party proximity, protected JUNK and active sensors");
+        if (mode == 5)
+            CHECK(c->Slots[CSB_V1_SLOT_READY_HAND] == junk &&
+                      test_get_le16(raw, 300) == sensor &&
+                      test_get_le16(raw, 440) == THING_ENDOFLIST &&
+                      (raw[100 + 7 * 8 + 7] & 0x10u),
+                  "F0165 unlinks JUNK after a disabled sensor without removing the square");
+    }
+}
+
+static void test_csb_f0412_zokathra(void)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile p, before;
+    CSB_V1_Champion *c;
+    CSB_V1_TorchCastReceiptPc34 receipt;
+    uint8_t raw[160], saved[160];
+    const uint16_t junk = (uint16_t)(THING_TYPE_JUNK << 10);
+    int case_index;
+    for (case_index = 0; case_index < 6; ++case_index) {
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        dungeon.thing_data_bases[THING_TYPE_JUNK] = 82;
+        dungeon.thing_type_counts[THING_TYPE_JUNK] = 6;
+        dungeon.square_first_thing_base = 66;
+        dungeon.square_first_thing_count = 1;
+        raw[real_format_square_offset(1, 1)] |= 0x10u;
+        test_put_le16(raw, 62, 0);
+        test_put_le16(raw, 66, THING_ENDOFLIST);
+        for (int i = 0; i < 6; ++i) {
+            test_put_le16(raw, 82 + 4*i, i < 2 ? THING_ENDOFLIST : THING_NONE);
+            test_put_le16(raw, 84 + 4*i, i < 2 ? 29 : 0);
+        }
+        csb_v1_runtime_init(&p, NULL);
+        p.dungeon_handle = &dungeon;
+        p.variant_id = CSB_V1_VARIANT_ST_F20E;
+        p.current_level = 0;
+        p.party_x = p.party_y = 1;
+        p.party_state_valid = 1;
+        p.party_state.ChampionCount = 1;
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_random_seed = 3;
+        c = &p.party_state.Champions[0];
+        c->CurrentHealth = c->MaximumHealth = 100;
+        c->SkillExperienceValid = 1;
+        c->SkillExperience[3] = 100000;
+        c->EnableActionEventIndex = -1;
+        c->ActionIndex = CSB_V1_ACTION_NONE;
+        for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+        c->Incantation[0] = 0x60; c->Incantation[1] = 0x6b;
+        c->Incantation[2] = 0x6e; c->Incantation[3] = 0x76;
+        if (case_index == 1 || case_index == 2 || case_index == 3) c->Slots[CSB_V1_SLOT_READY_HAND] = junk;
+        if (case_index == 2 || case_index == 3) c->Slots[CSB_V1_SLOT_ACTION_HAND] = junk | 1;
+        if (case_index == 3) p.game_time = 0xffffffu;
+        if (case_index == 4) dungeon.thing_type_counts[THING_TYPE_JUNK] = 3;
+        if (case_index == 5) {
+            c->Incantation[0] = 0x65;
+            c->SkillExperience[3] = 0;
+            c->Statistics[CSB_V1_STAT_WIS][CSB_V1_STAT_CUR] = 0;
+            p.csbwin_random_seed = 0;
+        }
+        before = p;
+        memcpy(saved, raw, sizeof(raw));
+        if (case_index == 3) {
+            CHECK(!csb_v1_runtime_cast_zokathra_pc34(
+                      &p, 0, 0x006b6e76u, 0, 3, 0x3c73u, &receipt) &&
+                      !memcmp(&p, &before, sizeof(p)) &&
+                      !memcmp(raw, saved, sizeof(raw)),
+                  "F0412 Zokathra rolls back raw allocation and state on C11 failure");
+            continue;
+        }
+        if (case_index == 4) {
+            CHECK(csb_v1_runtime_cast_zokathra_pc34(
+                      &p, 0, 0x006b6e76u, 0, 3, 0x3c73u, &receipt) &&
+                      receipt.result == 1 && c->Incantation[0] == 0 &&
+                      c->EnableActionEventIndex >= 0 &&
+                      !memcmp(raw, saved, sizeof(raw)) &&
+                      c->Slots[CSB_V1_SLOT_READY_HAND] == THING_NONE,
+                  "F0412 Zokathra exhausted pool preserves reserved bones and awards cast");
+            continue;
+        }
+        if (case_index == 5) {
+            CHECK(csb_v1_runtime_cast_zokathra_pc34(
+                      &p, 0, 0x006b6e76u, 0, 3, 0x3c73u, &receipt) &&
+                      receipt.result == 2 && receipt.experience > 0 &&
+                      c->Incantation[0] == 0 && c->EnableActionEventIndex == -1 &&
+                      !memcmp(raw, saved, sizeof(raw)),
+                  "F0412 Zokathra practice failure awards XP without allocating");
+            continue;
+        }
+        CHECK(csb_v1_runtime_cast_zokathra_pc34(
+                  &p, 0, 0x006b6e76u, 0, 3, 0x3c73u, &receipt) &&
+                  receipt.result == 1 && receipt.disabled_ticks == 15 &&
+                  c->Incantation[0] == 0 && c->SymbolStep == 0 &&
+                  c->EnableActionEventIndex >= 0 &&
+                  test_get_le16(raw, 90) == THING_ENDOFLIST &&
+                  test_get_le16(raw, 92) == 51,
+              "F0412 Zokathra allocates native ordinary JUNK and schedules C11");
+        if (case_index == 0)
+            CHECK(c->Slots[CSB_V1_SLOT_READY_HAND] == (junk | 2),
+                  "F0412 Zokathra prefers ready hand");
+        if (case_index == 1)
+            CHECK(c->Slots[CSB_V1_SLOT_ACTION_HAND] == (junk | 2),
+                  "F0412 Zokathra uses action hand when ready is occupied");
+        if (case_index == 2)
+            CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 1, 1) == (junk | 2) &&
+                      c->Slots[CSB_V1_SLOT_READY_HAND] == junk &&
+                      c->Slots[CSB_V1_SLOT_ACTION_HAND] == (junk | 1),
+                  "F0412 Zokathra moves to party square with both hands occupied");
+    }
+}
+static void test_csb_f0403_native_charge_status(void)
+{
+    CSB_V1_DungeonData d;
+    CSB_V1_RuntimeProfile p;
+    uint8_t raw[160];
+    CSB_V1_Champion *c;
+    int success;
+    make_real_format_square_event_dungeon(&d, raw, sizeof(raw));
+    d.thing_data_bases[THING_TYPE_JUNK] = 82;
+    d.thing_type_counts[THING_TYPE_JUNK] = 1;
+    test_put_le16(raw, 82, THING_ENDOFLIST);
+    test_put_le16(raw, 84, (2u << 14) | 29u);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &d;
+    p.variant_id = CSB_V1_VARIANT_ST20_EN;
+    p.party_state_valid = 1;
+    p.party_state.ChampionCount = 2;
+    c = &p.party_state.Champions[0];
+    c->CurrentHealth = 100;
+    c->CurrentMana = 3;
+    c->Slots[CSB_V1_SLOT_ACTION_HAND] = THING_TYPE_JUNK << 10;
+    c->Attributes = p.party_state.Champions[1].Attributes = 0;
+    CHECK(csb_v1_runtime_action_shield_f0403_pc34(&p, 0, 1, &success) &&
+              !success && test_get_le16(raw, 84) == ((2u << 14) | 29u) &&
+              (c->Attributes & 0x1000u) &&
+              (p.party_state.Champions[1].Attributes & 0x1000u),
+          "F0403 partial shield refreshes party status without spending a charge");
+    c->CurrentMana = 4;
+    CHECK(csb_v1_runtime_action_shield_f0403_pc34(&p, 0, 0, &success) &&
+              success && test_get_le16(raw, 84) == ((1u << 14) | 29u),
+          "F0405 full shield spends the native action-hand charge once");
+    c->Attributes = p.party_state.Champions[1].Attributes = 0;
+    p.game_time = 140;
+    CHECK(csb_v1_runtime_tick_v1(&p) &&
+              (c->Attributes & 0x1000u) &&
+              (p.party_state.Champions[1].Attributes & 0x1000u),
+          "C77 expiry refreshes all champion status boxes");
+}
+
 
 static void test_csb_f0412_ku_potion(void)
 {
@@ -14190,8 +14579,125 @@ static void test_native_scent_word_bit_order(void)
     }
 }
 
+static void test_f0224_c24_native_lifecycle(void)
+{
+    printf("\n-- CSB F0224/C24 native Fluxcage lifecycle --\n");
+    for (int endian = 0; endian < 2; ++endian) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[160];
+        uint16_t first, second;
+        memset(&dungeon, 0, sizeof(dungeon));
+        memset(raw, 0, sizeof(raw));
+        dungeon.level_count = 1;
+        dungeon.level_widths[0] = 5;
+        dungeon.level_heights[0] = 5;
+        dungeon.level_offsets[0] = 0;
+        dungeon.square_bytes = 1;
+        dungeon.raw_data = raw;
+        dungeon.raw_size = sizeof(raw);
+        dungeon.square_first_thing_base = 72;
+        dungeon.square_first_thing_count = 4;
+        dungeon.thing_data_bases[15] = 96;
+        dungeon.thing_type_counts[15] = 4;
+        for (int i = 0; i < 25; ++i) raw[i] = 1u << 5;
+        for (int i = 0; i < 4; ++i) {
+            test_put_le16(raw, 72 + i * 2, 0xffffu);
+            test_put_le16(raw, 96 + i * 4, 0xffffu);
+        }
+        csb_v1_runtime_init(&profile, NULL);
+        profile.variant_id = endian ? CSB_V1_VARIANT_ST20_EN : CSB_V1_VARIANT_FMTOWNS_EN;
+        profile.dungeon_handle = &dungeon;
+        profile.game_time = 12;
+        raw[1 * 5 + 1] = 0;
+        raw[1 * 5 + 2] = 3u << 5;
+        CHECK(!csb_v1_runtime_action_fluxcage_f0224_pc34(&profile, 0, 1, 1) &&
+              !csb_v1_runtime_action_fluxcage_f0224_pc34(&profile, 0, 1, 2) &&
+              !csb_v1_runtime_action_fluxcage_f0224_pc34(&profile, 0, -1, 0),
+              "F0224 rejects walls, stairs and out-of-map targets");
+        CHECK(csb_v1_runtime_action_fluxcage_f0224_pc34(&profile, 0, 2, 2),
+              "F0224 allocates and links C15");
+        first = (uint16_t)csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 2);
+        CHECK(first == (15u << 10) && raw[98] == 50 && raw[99] == 0,
+              "F0224 creates the source cell-zero C050 record");
+        CHECK(profile.timeline_queue.eventCount == 1 &&
+              profile.timeline_queue.events[profile.timeline_queue.timeline[0]].type == DM1_EVENT_REMOVE_FLUXCAGE &&
+              DM1_MAP_TIME_TIME(profile.timeline_queue.events[profile.timeline_queue.timeline[0]].map_time) == 112,
+              "C24 owns the exact thing at G0313+100");
+        (void)csb_v1_runtime_tick_v1(&profile);
+        CHECK(csb_v1_runtime_action_fluxcage_f0224_pc34(&profile, 0, 2, 2),
+              "second cage may share a square");
+        second = (uint16_t)((15u << 10) | 1u);
+        for (int i = 0; i < 99; ++i) (void)csb_v1_runtime_tick_v1(&profile);
+        CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 2) == first,
+              "C24 does not expire before its source tick");
+        (void)csb_v1_runtime_tick_v1(&profile);
+        CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 2) == second &&
+              test_get_le16(raw, 96) == 0xffffu,
+              "first C24 frees only its own C15");
+        (void)csb_v1_runtime_tick_v1(&profile);
+        CHECK(csb_v1_dungeon_get_first_thing(&dungeon, 0, 2, 2) == -1 &&
+              !(raw[2 * 5 + 2] & 0x10u) && test_get_le16(raw, 96 + 4) == 0xffffu &&
+              test_get_le16(raw, 72) == 0xffffu,
+              "last C24 removes the square slot and frees the C15");
+        CHECK(csb_v1_runtime_action_fluxcage_f0224_pc34(&profile, 0, 3, 3),
+              "freed C15 and square slot can be reused");
+    }
+}
+
+static void test_f0224_c29_chaos_reaction(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[176];
+    int reactions = 0;
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0, sizeof(raw));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = 5;
+    dungeon.level_heights[0] = 5;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.square_first_thing_base = 72;
+    dungeon.square_first_thing_count = 8;
+    dungeon.thing_data_bases[15] = 128;
+    dungeon.thing_type_counts[15] = 4;
+    dungeon.thing_data_bases[4] = 112;
+    dungeon.thing_type_counts[4] = 1;
+    for (int i = 0; i < 25; ++i) raw[i] = 1u << 5;
+    for (int i = 0; i < 8; ++i) test_put_le16(raw, 72 + 2 * i, 0xffffu);
+    for (int i = 0; i < 4; ++i) test_put_le16(raw, 128 + 4 * i, 0xffffu);
+    raw[2 * 5 + 2] |= 0x10u;
+    test_put_le16(raw, 72, 4u << 10);
+    test_put_le16(raw, 60 + 3 * 2, 1);
+    test_put_le16(raw, 60 + 4 * 2, 1);
+    test_put_le16(raw, 112, 0xfffeu);
+    raw[116] = 23; /* C23 Lord Chaos */
+    csb_v1_runtime_init(&profile, NULL);
+    profile.variant_id = CSB_V1_VARIANT_ST20_EN;
+    profile.dungeon_handle = &dungeon;
+    profile.game_time = 50;
+    seed_test_active_group_target(&profile, 4u << 10, 2, 2, 2, 2, 0);
+    profile.active_group_state[0].last_move_time = 50;
+    CHECK(csb_v1_runtime_action_fluxcage_f0224_pc34(&profile, 0, 2, 1) &&
+          csb_v1_runtime_action_fluxcage_f0224_pc34(&profile, 0, 1, 2) &&
+          csb_v1_runtime_action_fluxcage_f0224_pc34(&profile, 0, 3, 2),
+          "three native cages surround Lord Chaos");
+    for (int i = 0; i < profile.timeline_queue.eventCount; ++i) {
+        const struct DM1_Event_V1 *e =
+            &profile.timeline_queue.events[profile.timeline_queue.timeline[i]];
+        if (e->type == DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE &&
+            e->b_mapX == 2 && e->b_mapY == 2 && e->priority == 243 &&
+            DM1_MAP_TIME_TIME(e->map_time) == 53) ++reactions;
+    }
+    CHECK(reactions == 1, "F0224 requests source-timed C29 only on the third cage");
+}
+
 int main(void)
 {
+    test_f0224_c24_native_lifecycle();
+    test_f0224_c29_chaos_reaction();
     test_native_scent_word_bit_order();
     test_csb_f0304_throw_experience();
     test_csb_f0330_c11_lifecycle();
@@ -14219,6 +14725,8 @@ int main(void)
     test_csb_party_scents_decay_on_source_tick_boundaries();
     test_csb_f0331_temporary_experience_cadence();
     test_csb_f0331_needs_and_statistics();
+    test_csb_f0165_zokathra_reclaims_junk();
+    test_csb_f0412_zokathra();
     test_csb_f0412_ku_potion();
     test_csb_f0411_f0412_flask();
     test_csb_f0412_torch();
@@ -14226,6 +14734,9 @@ int main(void)
     test_csb_f0412_lightning();
     test_csb_f0412_open_door();
     test_csb_f0412_weaken();
+    test_csb_detached_runtime_cleanup();
+    test_csb_f0225_no_chaos();
+    test_csb_f0412_poison();
     test_csb_f0412_footprints();
     test_csb_f0412_vision();
     test_csb_f0412_light_and_darkness();
@@ -14234,6 +14745,7 @@ int main(void)
     test_csb_f0407_action_window();
     test_csb_f0407_media_action_base_xp();
     test_csb_f0403_action_shields();
+    test_csb_f0403_native_charge_status();
     test_csb_f0412_fire_shield();
     test_csb_f0412_magic_map();
     test_csb_magic_map_expiry();

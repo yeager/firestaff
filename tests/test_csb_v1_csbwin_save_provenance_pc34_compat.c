@@ -209,6 +209,32 @@ static void test_staged_real_csbwin_save(void)
           "legacy CSBGAME2 handoff cleanup releases the adopted world");
 }
 
+static void test_discovery_return_for_verified_body(void)
+{
+    uint8_t bytes[65536];
+    CSB_V1_CSBWinSaveDiscoveryResult discovery;
+    size_t size = firestaff_test_build_csbwin_resume_fixture(bytes, sizeof(bytes), 0);
+    int rc;
+    CHECK(size > 512u, "builds complete CSBWin discovery fixture");
+    if (size <= 512u) return;
+    rc = csb_v1_csbwin_save_loader_boundary_classify("csbgame.dat", bytes, size, &discovery);
+    CHECK(rc == 0 && discovery.filename_candidate && discovery.xor512_body_valid &&
+          discovery.should_attempt_import &&
+          strcmp(discovery.decision_label, "accept_csbwin_512_runtime_handoff_ready") == 0,
+          "verified CSBWin body is discoverable by launcher");
+    rc = csb_v1_csbwin_save_loader_boundary_classify("unrelated.dat", bytes, size, &discovery);
+    CHECK(rc == 0 && discovery.xor512_body_valid && !discovery.should_attempt_import,
+          "unrelated filename does not authorize an import");
+    rc = csb_v1_csbwin_save_loader_boundary_classify("csbgame.dat", bytes, 512u, &discovery);
+    CHECK(rc != 0 && discovery.xor512_valid && !discovery.xor512_body_valid &&
+          !discovery.should_attempt_import,
+          "header alone does not authorize an import");
+    bytes[512u] ^= 0x40u;
+    rc = csb_v1_csbwin_save_loader_boundary_classify("csbgame.dat", bytes, size, &discovery);
+    CHECK(rc != 0 && !discovery.xor512_body_valid && !discovery.should_attempt_import,
+          "corrupt body remains rejected");
+}
+
 int main(void)
 {
     const char *good = "firestaff-csbwin-provenance-good.sav";
@@ -218,6 +244,8 @@ int main(void)
     CSB_V1_CSBWinSaveProvenance_PC34 provenance;
     uint32_t preserved_time;
     int preserved_x;
+
+    test_discovery_return_for_verified_body();
 
     CHECK(firestaff_test_write_csbwin_resume_fixture(good, 0),
           "writes checksum-verified CSBWin save");

@@ -775,6 +775,9 @@ static void test_forward_command_applies_real_format_teleporter(void)
           "open-teleporter movement updates party coordinates to target");
     CHECK(profile.current_level == 1 && csb_v1_dungeon_get_current_level() == 1,
           "open-teleporter movement updates profile and dungeon current level");
+    CHECK(profile.audio_runtime.totalImmediatePlays == 1 &&
+          profile.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_BUZZ,
+          "audible party teleporter immediately plays the source buzz");
     CHECK(profile.party_dir == CSB_V1_DIR_EAST,
           "relative teleporter rotation turns north to east through F0284");
     CHECK(profile.party_state.Champions[0].Cell == 1 &&
@@ -811,6 +814,9 @@ static void test_forward_command_chains_real_format_pits(void)
           "chained-pit movement follows both open pits");
     CHECK(result.pit_fall_damaged_champion_count == 4,
           "chained-pit movement applies F0324 damage once per champion per pit");
+    CHECK(profile.audio_runtime.totalImmediatePlays == 2 &&
+          profile.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_SCREAM,
+          "each damaging party pit immediately plays one source scream");
     CHECK(result.pit_fall_total_damage > 0 &&
           profile.party_state.Champions[0].CurrentHealth == 100 &&
           profile.party_state.Champions[1].CurrentHealth == 100 &&
@@ -1200,6 +1206,8 @@ static void test_pit_fall_uses_shared_random_stream(void)
           result.pit_fall_applied && result.pit_fall_damaged_champion_count == 0 &&
           profile.csbwin_random_seed == UINT32_C(0x9c78ff32),
           "F0324 draws for each slot even when F0321 rejects a victorious party");
+    CHECK(profile.audio_runtime.totalImmediatePlays == 0,
+          "a pit without damaged champions does not request a scream");
 }
 
 static void test_pit_fall_hand_shield(void)

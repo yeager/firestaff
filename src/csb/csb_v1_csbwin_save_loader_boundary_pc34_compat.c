@@ -511,6 +511,18 @@ int csb_v1_csbwin_save_loader_boundary_classify(
 
     rc = csb_v1_csbwin_save_loader_boundary_check(bytes, size, shape,
                                                   &out->loader);
+    /* The compact CSBGAME importer correctly rejects the 512-byte
+     * wrapper. A verified CSBWin CSB body has its own runtime importer
+     * (SaveGame.cpp:1768-1855), so do not report the compact reader's
+     * BAD_MAGIC as the discovery result. Full dungeon validation remains
+     * the responsibility of the atomic runtime handoff. */
+    if (out->xor512_body_valid &&
+        out->xor512_body_report.header.verdict == CSB_V1_CSBWIN_512_VERDICT_CSB) {
+        out->should_attempt_import = out->filename_candidate ? 1 : 0;
+        out->decision_label =
+            csb_v1_csbwin_save_loader_boundary_decision_name(out);
+        return 0;
+    }
     out->should_attempt_import =
         (out->filename_candidate &&
          out->loader.contract_match &&
@@ -811,11 +823,14 @@ const char *csb_v1_csbwin_save_loader_boundary_decision_name(
     if (!result->filename_candidate) {
         return "reject_non_csbwin_save_filename";
     }
+    if (is_csbwin_512_shape(result->shape) && result->xor512_body_valid) {
+        return result->xor512_body_report.header.verdict ==
+                       CSB_V1_CSBWIN_512_VERDICT_CSB
+            ? "accept_csbwin_512_runtime_handoff_ready"
+            : "reject_csbwin_512_wrong_game";
+    }
     if (result->should_attempt_import) {
         return "accept_loader_ready";
-    }
-    if (is_csbwin_512_shape(result->shape) && result->xor512_body_valid) {
-        return "accept_csbwin_512_runtime_handoff_ready";
     }
     if (is_csbwin_512_shape(result->shape) && result->xor512_valid) {
         return "reject_csbwin_512_header_valid_import_pending";

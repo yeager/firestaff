@@ -849,6 +849,8 @@ typedef struct {
     int candidate_champion_ordinal; /* G0299, zero = none */
     int acting_champion_ordinal; /* G0506, zero = none */
     int f0388_clear_acting_pending;
+    /* DUNGEON.C F0165 static last-map cursor, scoped to this runtime. */
+    uint8_t f0165_last_discarded_junk_map;
 } CSB_V1_RuntimeProfile;
 
 /* ReDMCSB TEXT.C F0046: supported Atari ST, Amiga A31/A35, and FM Towns
@@ -2342,6 +2344,11 @@ int csb_v1_runtime_f0390_refresh_champion_directions_pc34_compat(
 
 /* ReDMCSB MENU.C F0406 aligns the selected champion to the party and
  * marks its icon only when the native direction changes. */
+/* F0407/F0225 bounded native route. Returns 1 for a completed
+ * no-Chaos/boundary action, 0 for invalid input, -1 for the unresolved
+ * Lord Chaos relocation/endgame branch. No effects are committed on -1. */
+int csb_v1_runtime_fuse_no_chaos_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index);
 int csb_v1_runtime_f0406_face_party_pc34_compat(
     CSB_V1_RuntimeProfile *profile, int champion_index);
 
@@ -2971,6 +2978,13 @@ typedef struct {
 } CSB_V1_TorchCastReceiptPc34;
 /* F0412 potion family. Result 3 means no flask, so F0408 retains
  * the paid symbols; results 1 and 2 clear them. */
+/* F0412 Zokathra creates a native JUNK in the first free hand or on
+ * the party square. Raw dungeon changes are committed with the cast. */
+int csb_v1_runtime_cast_zokathra_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out);
+
 int csb_v1_runtime_cast_potion_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index,
     int inventory_champion_index, uint32_t spell_id, uint8_t base_skill,
@@ -3015,6 +3029,10 @@ int csb_v1_runtime_action_shield_f0403_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index,
     int spell_shield, int *out_success);
 
+/* ReDMCSB F0224 creates the native C15 and schedules its C24 expiry. */
+int csb_v1_runtime_action_fluxcage_f0224_pc34(
+    CSB_V1_RuntimeProfile *profile, int level, int x, int y);
+
 /* F0412 Fire Shield (C78), with an independent native defense word. */
 int csb_v1_runtime_cast_fire_shield_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index,
@@ -3044,6 +3062,10 @@ typedef struct {
     int movement_disabled_ticks;
     int movement_direction;
 } CSB_V1_FireballCastReceiptPc34;
+int csb_v1_runtime_cast_poison_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_FireballCastReceiptPc34 *out);
 int csb_v1_runtime_cast_fireball_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index,
     uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
