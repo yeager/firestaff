@@ -479,5 +479,11 @@ int theron_v1_track01_cdda_lifecycle_update(
         !theron_v1_track01_cdda_stream_start(handoff, stream)) {
         return 0;
     }
-    return theron_v1_track01_cdda_stream_pump(stream);
+    if (!theron_v1_track01_cdda_stream_pump(stream)) {
+        /* A failed queue or decode can leave an unusable stream marked as
+         * started. Release it so the next title update can reopen it. */
+        theron_v1_track01_cdda_stream_stop(stream);
+        return 0;
+    }
+    return 1;
 }

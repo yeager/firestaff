@@ -24,6 +24,9 @@
 
 - `DM2 DOS`: Preserve teleporter map summaries with long record chains.
 
+- `Theron`: Correct overlapping sprite priority in admitted VDC captures and
+  recover title CD audio after a failed stream pump.
+
 - `Theron`: Preserve initial door states and coordinate teleporter facing from
   source data. Return to stage selection on lateral exits and handle CD-audio
   output failures safely. Return, keypad Enter and Space honor the title hold.
@@ -51,6 +54,9 @@
 - `DM2 DOS lighting verification`: Check the original map’s U4 ceiling palette alongside unchanged IMG9 indices. The test uses a synthetic light parameter; live lighting and same-pose visual parity remain open.
 
 ## Developer changes
+
+- `Theron`: Log explicit native input receipts under `--debug` and report
+  the unavailable full event stream once per launch.
 
 - `DM2 DOS capture tooling`: Map source coordinates to the PID-owned SDL drawable and its window-manager frame. Reject captures that do not reach gameplay.
 - `DM2 DOS verification`: Compare startup menu and portrait pixels with original source data.

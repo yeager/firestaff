@@ -227,6 +227,51 @@ static void test_authenticated_screen_obeys_cr_layer_enables(void) {
     printf("PASS: test_authenticated_screen_obeys_cr_layer_enables\n");
 }
 
+static void test_sat_priority_before_background_mix(void) {
+    Theron_V1_Viewport vp = {0};
+    uint8_t framebuffer[16 * 8] = {0};
+    uint8_t tile[32] = {0};
+    uint8_t vram[THERON_VRAM_SIZE] = {0};
+    uint8_t sat[THERON_VDC_SAT_SIZE] = {0};
+
+    /* A synthetic overlap isolates the HuC6270 SAT ordering rule. The
+     * lower-numbered sprite is behind BG, the other sprite is in front. */
+    vp.fb.data = framebuffer;
+    vp.fb.w = vp.fb.stride = 16;
+    vp.fb.h = 8;
+    vp.vram_trace_data = vram;
+    vp.vram_trace_loaded = 1;
+    vp.palette.tile_count = 1;
+    vp.palette.tiles[0].data = tile;
+    vp.palette.tiles[0].bpp = 4;
+    vp.palette.tiles[0].pal_group = 3;
+    vp.vdc_state_loaded = 1;
+    vp.vdc_bat_width = vp.vdc_bat_height = 64;
+    vp.vdc_display_width = 16;
+    vp.vdc_display_height = 8;
+    vp.vdc_sat_loaded = 1;
+    vp.vdc_sat_trace_data = sat;
+    vp.vdc_cr = 0x00c0u;
+    tile[0] = 0x80u; /* BG index 1 at x=0, transparent nibble at x=1. */
+    for (int i = 0; i < 2; ++i) {
+        sat[i * 8] = 0x40u;     /* y=0 */
+        sat[i * 8 + 2] = 0x20u; /* x=0 */
+    }
+    sat[8 + 4] = 2u;  /* Sprite pattern 1. */
+    sat[8 + 6] = 0x80u; /* In front of BG. */
+    vram[1] = 0xc0u; /* Pattern 0, plane 0, pixels x=0 and x=1. */
+    vram[128 + 32 + 1] = 0xc0u; /* Pattern 1, plane 1. */
+
+    assert(theron_v1_vram_trace_render_authenticated_screen(&vp) > 0);
+    assert(vp.vdc_source_frame[0] == 49u); /* BG hides winning sprite. */
+    assert(vp.vdc_source_frame[1] == 0x101u); /* Winning sprite over BG 0. */
+    sat[6] = 0x80u;
+    assert(theron_v1_vram_trace_render_authenticated_screen(&vp) > 0);
+    assert(vp.vdc_source_frame[0] == 0x101u);
+    free(vp.vdc_source_frame);
+    printf("PASS: test_sat_priority_before_background_mix\n");
+}
+
 static void test_bgr333_decode(void) {
     /* HuC6260 GRB333: G[8:6] R[5:3] B[2:0]
      * White: R=7 G=7 B=7 → 0x01FF */
@@ -348,6 +393,7 @@ int main(void) {
     test_load_tqtr_extended_vram_alignment();
     test_populate_tiles();
     test_authenticated_screen_obeys_cr_layer_enables();
+    test_sat_priority_before_background_mix();
     test_null_safety();
     test_verified_real_capture();
     printf("All VRAM trace loader tests passed.\n");

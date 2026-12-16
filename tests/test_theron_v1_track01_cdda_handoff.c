@@ -185,6 +185,17 @@ int main(int argc, char **argv) {
                     stream.loop_count != (THERON_TRACK01_CDDA_MAX_QUEUED_SECTORS - 2u) / 2u)) {
         failed = 1;
     }
+    /* A failed pump must release the old stream and permit a fresh start on
+     * the following update. Invalidate the stream receipt to force failure. */
+    if (!failed) {
+        stream.audio_sector_count = 0u;
+        if (theron_v1_track01_cdda_lifecycle_update(&handoff, 1, &stream) ||
+            stream.output_started || stream.audio_file || stream.sdl_stream ||
+            !theron_v1_track01_cdda_lifecycle_update(&handoff, 1, &stream) ||
+            !stream.output_started || !stream.sectors_queued) {
+            failed = 1;
+        }
+    }
     if (!failed && (!stream.output_started ||
                     !theron_v1_track01_cdda_lifecycle_update(&handoff, 0, &stream) ||
                     stream.output_started || stream.audio_file || stream.sdl_stream)) {

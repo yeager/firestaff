@@ -1,5 +1,15 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — resolve sprite priority and recover title audio
+
+- Resolve SAT sprite priority before comparing the winning sprite with the
+  background. The [source analysis](docs/source-lock/theron-vdc-sat-priority-20261216.md)
+  limits this change to captured VDC screen composition.
+- Reset failed CD-audio streams so the next title update can reopen them.
+- Emit explicit Theron input receipts under `--debug` and report the unavailable
+  full event stream once per launch. Native world rendering and full event
+  ownership remain incomplete.
+
 ## 2026-12-16 — restore source door state and coordinate teleporter facing
 
 - Initialize door state from the authenticated map tile's closed bit, preserving

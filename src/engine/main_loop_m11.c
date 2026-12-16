@@ -3236,6 +3236,7 @@ static struct {
 } g_m11_debug_health_snapshot;
 
 static unsigned int g_m11_theron_spawn_source_debug_launch_serial;
+static unsigned int g_m11_theron_event_stream_debug_launch_serial = ~0u;
 
 static struct {
     unsigned int launchSerial;
@@ -3922,6 +3923,20 @@ static void m11_debug_game_events(const M11_GameViewState* state) {
     m11_debug_theron_spawn_source(state);
     if (strcmp(state->sourceId, "dm1") == 0) {
         m11_debug_dm1_combat_receipt(state, "tick", 0);
+        return;
+    }
+    if (state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02) {
+        /* Theron emits individual input receipts at the host boundary.
+         * Its compatibility tick does not provide a complete event stream.
+         * Report that limitation once per launch instead of every frame. */
+        if (g_m11_theron_event_stream_debug_launch_serial !=
+            g_m11_sync_launch_serial) {
+            fprintf(stderr,
+                    "firestaff: game-event-stream game=theron source=native-runtime "
+                    "status=unavailable reason=compatibility-tick-result-is-not-authoritative\n");
+            g_m11_theron_event_stream_debug_launch_serial =
+                g_m11_sync_launch_serial;
+        }
         return;
     }
     if (state->sourceKind != M11_GAME_SOURCE_BUILTIN_CATALOG &&

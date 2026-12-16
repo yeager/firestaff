@@ -688,6 +688,7 @@ int theron_v1_vram_trace_render_authenticated_screen(Theron_V1_Viewport *vp) {
         int bat_height = vp->vdc_bat_height;
         size_t frame_pixels;
         if (bat_width <= 0 || bat_height <= 0 ||
+            vp->vdc_display_width > 1024u ||
             vp->vdc_display_width > vp->fb.w ||
             vp->vdc_display_height > vp->fb.h || !vp->vdc_sat_loaded ||
             !vp->vdc_sat_trace_data) return -1;
@@ -739,6 +740,9 @@ int theron_v1_vram_trace_render_authenticated_screen(Theron_V1_Viewport *vp) {
          * two pieces, exactly as Mednafen's FetchSpriteData path does. */
         if (vp->vdc_cr & 0x0040u) {
             for (int y = 0; y < vp->vdc_display_height; ++y) {
+                /* Sprite priority is resolved among SAT entries before
+                 * comparing the winning sprite with the background. */
+                uint16_t sprite_line[1024] = {0};
                 struct SpritePiece {
                     uint16_t flags, pattern, palette;
                     int x, row;
@@ -791,16 +795,23 @@ int theron_v1_vram_trace_render_authenticated_screen(Theron_V1_Viewport *vp) {
                         int bit = (sp->flags & 0x0800u) ? px : 15 - px;
                         unsigned pixel = 0;
                         int dx = sp->x + px;
-                        uint16_t *dst;
                         if (dx < 0 || dx >= vp->vdc_display_width) continue;
                         for (int plane = 0; plane < 4; ++plane)
                             pixel |= ((planes[plane] >> bit) & 1u) << plane;
                         if (!pixel) continue;
-                        dst = &vp->vdc_source_frame[
-                            y * vp->vdc_display_width + dx];
-                        if ((*dst & 0x0fu) == 0u || (sp->flags & 0x0080u))
-                            *dst = (uint16_t)(0x100u | sp->palette | pixel);
+                        /* Lower SAT numbers overwrite higher ones, even
+                         * when the winning sprite is behind the background.
+                         * Bit 15 carries the priority through the mix. */
+                        sprite_line[dx] = (uint16_t)(0x100u | sp->palette |
+                            pixel | ((sp->flags & 0x0080u) ? 0x8000u : 0u));
                     }
+                }
+                for (int x = 0; x < vp->vdc_display_width; ++x) {
+                    uint16_t *bg = &vp->vdc_source_frame[
+                        y * vp->vdc_display_width + x];
+                    uint16_t sprite = sprite_line[x];
+                    if (sprite && ((sprite & 0x8000u) || (*bg & 0x0fu) == 0u))
+                        *bg = sprite & 0x01ffu;
                 }
             }
         }

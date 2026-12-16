@@ -35878,8 +35878,11 @@ static void m11_theron_update_track01_cdda_lifecycle(M11_GameViewState *state)
                 &state->theronTrack01CddaStream)) {
             return;
         }
-        (void)theron_v1_track01_cdda_stream_pump(
-            &state->theronTrack01CddaStream);
+        if (!theron_v1_track01_cdda_stream_pump(
+                &state->theronTrack01CddaStream)) {
+            /* The borrowed media remains available for the next update. */
+            theron_v1_track01_cdda_stream_stop(&state->theronTrack01CddaStream);
+        }
         return;
     }
     (void)theron_v1_track01_cdda_lifecycle_update(
@@ -45699,6 +45702,20 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                     state->inventorySelectedSlot,
                     &receipt)) {
                 return M11_GAME_INPUT_IGNORED;
+            }
+            if (state->debugMovementTraceEnabled) {
+                /* This receipt comes from the explicit input handler.
+                 * Idle compatibility ticks do not produce input receipts. */
+                fprintf(stderr,
+                        "firestaff: theron-input-receipt input=%d result=%d "
+                        "scope=%s status=%s party=%d,%d,%d tick=%d "
+                        "moved=%d turned=%d blocked=%d exited=%d\n",
+                        (int)input, (int)receipt.result,
+                        receipt.status_scope ? receipt.status_scope : "unknown",
+                        receipt.status ? receipt.status : "unknown",
+                        receipt.party_x, receipt.party_y, receipt.party_dir,
+                        receipt.tick_count, receipt.moved, receipt.turned,
+                        receipt.blocked, receipt.exited);
             }
             state->theronState.party_x = receipt.party_x;
             state->theronState.party_y = receipt.party_y;
