@@ -3163,3 +3163,5 @@ that route against native Firestaff. Preserve this evidence boundary in
   display projection before scheduling live native frame publication.
 - Establish live $C2DC message selection and glyph rendering before using
   the bounded message layout in native presentation.
+- Connect the sprite IRQ callback and joypad source boundaries to live
+  state, including the external calls and reset path.

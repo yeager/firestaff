@@ -70298,3 +70298,19 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
     set_tests_properties(theron_v1_scene_message_layout_media PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_sprite_joypad_irq_source.c")
+    add_executable(test_theron_v1_scene_sprite_joypad_irq_source tests/test_theron_v1_scene_sprite_joypad_irq_source.c)
+    target_link_libraries(test_theron_v1_scene_sprite_joypad_irq_source PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_sprite_joypad_irq_source PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_sprite_joypad_irq_source PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_sprite_joypad_irq_source COMMAND test_theron_v1_scene_sprite_joypad_irq_source)
+    add_test(NAME theron_v1_scene_sprite_joypad_disassembly COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_sprite_joypad_disassembly.py")
+    set_tests_properties(theron_v1_scene_sprite_joypad_irq_source PROPERTIES LABELS "theron;disassembly")
+    set_tests_properties(theron_v1_scene_sprite_joypad_disassembly PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()

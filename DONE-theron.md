@@ -13052,3 +13052,7 @@ finishes the IRQ and owns hardware timing.
 The [message layout](docs/THERON_V1_SCENE_MESSAGE_LAYOUT.md) projects
 the bounded source coordinate tables and line commands. Six streams per
 region fit the table bounds. Live selection and glyph rendering remain open.
+
+The [sprite and joypad IRQ projections](docs/source-lock/theron-disassembly/theron-sprite-joypad-irq-20261216.md)
+cover source staging, pad latch and gameplay-consumer boundaries.
+External calls and physical input remain caller-owned.
