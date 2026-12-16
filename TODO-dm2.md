@@ -3925,3 +3925,16 @@ and does not validate a 40-record source chain. Still compare placement and
 clipping pixel-for-pixel against retail, verify side views and longer stacks,
 and cover Mac/Amiga record chains. Missing item graphics now block the
 alcove's source-material receipt.
+
+2026-12-16 DOSBox-X original startup capture: using the existing extracted
+DOS files under `.firestaff/data/dm2/dos_extract`, the local host-window
+capture route reached the original FTL logo, Skullkeep intro and main menu;
+the 320x200 frame-health gate passed for those states. This supplies authentic
+startup/menu frames, not a gameplay pose. A click at the visible `New` label
+and a held press at the same source coordinates both left the menu unchanged,
+so the attempted route was rejected as duplicate frames. SKProject maps the
+`New` menu action to UI event `0xD7` in
+`SKWINSPX/src/v4/skuievnt.cpp:935-938`; resolve DOSBox-X mouse/event delivery
+before recording a gameplay capture or comparing HUD pixels. The temporary
+emulator, capture output and generated stage lock were removed; original game
+files remained in their existing local data directory.
