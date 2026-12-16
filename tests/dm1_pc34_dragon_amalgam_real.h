@@ -29,6 +29,15 @@ typedef struct Dm1Pc34DragonAmalgamEvidence {
     unsigned char completeFirestaffRecovered;
 } Dm1Pc34DragonAmalgamEvidence;
 
+static int dm1dragon_amalgam_axe_owned(M11_GameViewState *s)
+{
+    if (!s || dm1cavern_owners(s, 0x141eu) != 1) return 0;
+    if (dm1fd_inventory_has_thing(s, 0x141eu)) return 1;
+    for (int map = 0; map < s->world.dungeon->header.mapCount; ++map)
+        if (find_floor_thing(s, map, 0x141eu, NULL, NULL)) return 1;
+    return 0;
+}
+
 static int dm1dragon_amalgam_idle_tick(M11_GameViewState *s)
 {
     if (!s || M11_GameView_AdvanceIdleTick(s) == M11_GAME_INPUT_IGNORED)
@@ -499,7 +508,7 @@ static int dm1dragon_amalgam_exchange_real(
         s016->sensorType != 0 ||
         dm1cavern_owners(s, originalStaff) != 1 ||
         dm1fd_inventory_has_thing(s, originalStaff) ||
-        !dm1fd_inventory_has_thing(s, 0x141eu) ||
+        !dm1dragon_amalgam_axe_owned(s) ||
         dm1cavern_owners(s, 0x141eu) != 1)
         return dm1dragon_amalgam_failed(s, __func__, __LINE__);
     evidence->originalFirestaffExchanged = 1;
@@ -512,7 +521,7 @@ static int dm1dragon_amalgam_exchange_real(
         dm1cavern_owners(s, originalStaff) != 1 ||
         dm1fd_inventory_has_thing(s, originalStaff) ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE ||
-        !dm1fd_inventory_has_thing(s, 0x141eu) ||
+        !dm1dragon_amalgam_axe_owned(s) ||
         dm1cavern_owners(s, 0x141eu) != 1)
         return dm1dragon_amalgam_failed(s, __func__, __LINE__);
     evidence->completeFirestaffRecovered = 1;
@@ -527,7 +536,7 @@ static int dm1_pc34_dragon_amalgam_real(
     if (!s || !fb || !evidence || s->world.party.mapIndex != 13 ||
         !dm1fd_inventory_has_thing(s, 0x1467u) ||
         dm1cavern_owners(s, 0x1467u) != 1 ||
-        !dm1fd_inventory_has_thing(s, 0x141eu) ||
+        !dm1dragon_amalgam_axe_owned(s) ||
         dm1cavern_owners(s, 0x141eu) != 1 ||
         dm1cavern_owners(s, 0x2884u) != 0 ||
         dm1fd_inventory_has_thing(s, 0x2884u) ||
@@ -591,7 +600,7 @@ static int dm1_pc34_dragon_amalgam_real(
         !chain_has(s, 13, 24, 3, 0x1467u) ||
         dm1cavern_owners(s, 0x1467u) != 1 ||
         dm1fd_inventory_has_thing(s, 0x1467u) ||
-        !dm1fd_inventory_has_thing(s, 0x141eu) ||
+        !dm1dragon_amalgam_axe_owned(s) ||
         dm1cavern_owners(s, 0x141eu) != 1 ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE)
         return dm1dragon_amalgam_failed(s, __func__, __LINE__);

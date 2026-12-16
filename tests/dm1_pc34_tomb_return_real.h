@@ -34,7 +34,7 @@ static int dm1_tomb_return_inventory_guard(
     M11_GameViewState *s, unsigned short level9RaKey)
 {
     const unsigned short carried[] = {
-        0x28feu, level9RaKey, 0x28a8u, 0x28a7u, 0x2913u, 0x141eu
+        0x28feu, level9RaKey, 0x28a8u, 0x28a7u, 0x2913u
     };
     if (!s || level9RaKey == THING_NONE || level9RaKey == THING_ENDOFLIST)
         return 0;
@@ -42,7 +42,14 @@ static int dm1_tomb_return_inventory_guard(
         if (!dm1fd_inventory_has_thing(s, carried[i]) ||
             dm1cavern_owners(s, carried[i]) != 1)
             return 0;
-    return 1;
+    /* The original map3 Axe may be an authentic floor owner after earlier
+     * combat. Tomb traversal needs the five keys carried; it only requires
+     * the Axe to remain uniquely owned, because it is not spent by the locks. */
+    if (dm1cavern_owners(s, 0x141eu) != 1) return 0;
+    if (dm1fd_inventory_has_thing(s, 0x141eu)) return 1;
+    for (int map = 0; map < s->world.dungeon->header.mapCount; ++map)
+        if (find_floor_thing(s, map, 0x141eu, NULL, NULL)) return 1;
+    return 0;
 }
 
 /* F0705 prediction plus an ordinary one-step input owns each transition.
@@ -161,7 +168,7 @@ static int dm1_tomb_return_close_arena_pit(
     DM1_TOMB_REQUIRE(s, (*pit & 8u) == 0 &&
         s->world.party.mapIndex == 7 && s->world.party.mapX == 14 &&
         s->world.party.mapY == 20 && dm1_tomb_return_inventory_guard(s, level9RaKey),
-        "the original pit closes before crossing to the final stair, with all five keys/Axe carried");
+        "the original pit closes before crossing to the final stair, with all five keys carried and the Axe uniquely owned");
     return 1;
 dm1_tomb_return_fail:
     return 0;
@@ -207,7 +214,7 @@ static int dm1_pc34_tomb_return_real(
         lock->targetMapX == 1 && lock->targetMapY == 9 && lock->targetCell == 0 &&
         ((*lockTarget >> 5) == DUNGEON_ELEMENT_FAKEWALL) &&
         ((*lockTarget & 4u) == 0) && dm1_tomb_return_inventory_guard(s, level9RaKey),
-        "original C004 Skeleton lock, closed fakewall and five carried keys/Axe match PC34");
+        "original C004 Skeleton lock, closed fakewall, five carried keys and uniquely owned Axe match PC34");
 
     DM1_TOMB_REQUIRE(s, dm1fd_walk_with_native_route_combat(s, fb, 12, 0, 8) &&
         s->world.party.mapIndex == 12 && s->world.party.mapX == 0 &&
@@ -249,7 +256,7 @@ static int dm1_pc34_tomb_return_real(
     DM1_TOMB_REQUIRE(s, (*lockTarget >> 5) == DUNGEON_ELEMENT_FAKEWALL &&
         (*lockTarget & 4u) != 0 && key_owner_count(s, extraSkeletonThing) == 0 &&
         dm1_tomb_return_inventory_guard(s, level9RaKey),
-        "the original fakewall1,9 opens while all five other keys and the Axe remain carried");
+            "the original fakewall1,9 opens while all five keys remain carried and the Axe uniquely owned");
     evidence->skeleton_lock_opened = 1;
 
     for (int i = 0; i < 6; ++i) {
@@ -263,7 +270,7 @@ static int dm1_pc34_tomb_return_real(
                 stairs[i][4], stairs[i][5], stairs[i][6]) &&
             dm1_tomb_return_inventory_guard(s, level9RaKey) &&
             key_owner_count(s, extraSkeletonThing) == 0,
-            "native F0705 stair handoff reaches its exact landing without losing carried keys/Axe");
+            "native F0705 stair handoff reaches its exact landing without losing carried keys or the Axe owner");
     }
     evidence->upward_stairs_completed = 1;
     DM1_TOMB_REQUIRE(s, s->world.party.mapIndex == 6 &&
@@ -271,7 +278,7 @@ static int dm1_pc34_tomb_return_real(
         s->world.party.direction == 1 &&
         dm1_tomb_return_inventory_guard(s, level9RaKey) &&
         key_owner_count(s, extraSkeletonThing) == 0,
-        "natural upward route reaches Tomb entry map6(27,26,d1) preserving all five keys/Axe");
+        "natural upward route reaches Tomb entry map6(27,26,d1) preserving all five keys and the unique Axe owner");
     evidence->reached_tomb = 1;
     dm1fd_tomb_return_hunt = previousTombReturnHunt;
     puts("PASS natural Level13 Skeleton lock and six native upward stair transitions to Tomb");

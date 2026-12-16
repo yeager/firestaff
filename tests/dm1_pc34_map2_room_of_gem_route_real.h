@@ -54,6 +54,24 @@ static int dm1gem_retired_lifetime(M11_GameViewState *s,unsigned short t)
  return dm1cavern_owners(s,t)==0&&s->world.things->junks[index].next==THING_NONE&&
   dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+index*4)==THING_NONE;
 }
+/* A consumed Gold slot can already have been reused by a real Screamer drop
+ * on the preceding Copper route. first_descent records that successor's
+ * original payload when ordinary floor pickup admits it. This keeps the Gem
+ * oracle attached to lifetimes rather than assuming a source free-list slot
+ * stays vacant across later creature deaths. */
+static int dm1gem_screamer_ration_successor(M11_GameViewState *s,unsigned short t)
+{
+ int index=THING_GET_INDEX(t);
+ for(int i=0;i<dm1iron_screamer_food_count;i++) {
+  if((dm1iron_screamer_food_things[i]&0x3fff)!=(t&0x3fff))continue;
+  const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_JUNK]+index*4;
+  if(dm1cavern_consumed_food[index])return dm1gem_retired_lifetime(s,t);
+  return s->world.things->junks[index].type==33&&dm1cavern_owners(s,t)==1&&
+   dm1topaz_word(raw)==s->world.things->junks[index].next&&
+   memcmp(dm1iron_screamer_food_payload[i],raw+2,2)==0;
+ }
+ return 0;
+}
 /* IO.C F0070 rotates a dragged champion into the chosen party-relative
  * cell through actual icon input. Apply this after genuine combat turns. */
 static int dm1gem_place_formation(M11_GameViewState *s,unsigned char *fb)
@@ -258,7 +276,17 @@ static int dm1_pc34_map2_room_of_gem_route_real(M11_GameViewState *s,unsigned ch
   GEM_REQUIRE(dm1cavern_owners(s,t)==(eaten?0:1),"resume with every still-owned original chest, content, equipment, possession and flask lifetime preserved");
  }
  static const unsigned short previousGold[]={0x280d,0x281c};
- for(int i=0;i<2;i++)GEM_REQUIRE(dm1gem_retired_lifetime(s,previousGold[i]),"the two genuinely consumed preceding Gold item lifetimes are free before any new Gem combat allocation");
+ for(int i=0;i<2;i++) {
+  unsigned short t=previousGold[i];int index=THING_GET_INDEX(t);
+  const unsigned char *raw=s->world.things->rawThingData[THING_TYPE_JUNK]+index*4;
+  if(!dm1gem_retired_lifetime(s,t)&&!dm1gem_screamer_ration_successor(s,t))
+   fprintf(stderr,"Gem prior Gold audit %04x owners%d rawNext%04x rawPayload%04x typedNext%04x type%d food%d gemReuse%d\n",
+    t,dm1cavern_owners(s,t),dm1topaz_word(raw),dm1topaz_word(raw+2),
+    s->world.things->junks[index].next,s->world.things->junks[index].type,
+    dm1cavern_consumed_food[index],dm1gem_reused_junk[index]);
+  GEM_REQUIRE(dm1gem_retired_lifetime(s,t)||dm1gem_screamer_ration_successor(s,t),
+   "each preceding Gold lifetime is retired or replaced by its exact source-proven Screamer ration owner");
+ }
  GEM_REQUIRE(dm1gem_snapshot_free_junk(s),"capture free native records once before Gem route allocations");
  unsigned char previousLocks[2][8],previousDoors[2][4];
  for(int i=0;i<2;i++){memcpy(previousLocks[i],s->world.things->rawThingData[THING_TYPE_SENSOR]+(11+i)*8,8);memcpy(previousDoors[i],s->world.things->rawThingData[THING_TYPE_DOOR]+(29+i)*4,4);}
@@ -493,7 +521,8 @@ static int dm1_pc34_map2_room_of_gem_route_real(M11_GameViewState *s,unsigned ch
    "remaining original food, scroll and coin owners keep their exact raw/typed central chest chain order");
  }
  for(int i=0;i<2;i++) {
-  if(!dm1gem_retired_lifetime(s,previousGold[i])) {
+  if(!dm1gem_retired_lifetime(s,previousGold[i])&&
+     !dm1gem_screamer_ration_successor(s,previousGold[i])) {
    int index=THING_GET_INDEX(previousGold[i]);
    fprintf(stderr,"Gem preceding Gold %04x owners%d rawNext%04x rawPayload%04x typedNext%04x type%d tracked%d\n",
     previousGold[i],dm1cavern_owners(s,previousGold[i]),
@@ -501,8 +530,8 @@ static int dm1_pc34_map2_room_of_gem_route_real(M11_GameViewState *s,unsigned ch
     dm1topaz_word(s->world.things->rawThingData[THING_TYPE_JUNK]+index*4+2),
     s->world.things->junks[index].next,s->world.things->junks[index].type,dm1gem_reused_junk[index]);
   }
-  GEM_REQUIRE(dm1gem_retired_lifetime(s,previousGold[i]),
-   "each preceding consumed Gold is still retired or has its exact source-proven free-to-Boulder birth and unique new owner");
+  GEM_REQUIRE(dm1gem_retired_lifetime(s,previousGold[i])||dm1gem_screamer_ration_successor(s,previousGold[i]),
+   "each preceding Gold lifetime is retired or has one exact source-proven successor item owner");
  }
  for(int i=0;i<2;i++)GEM_REQUIRE(memcmp(previousLocks[i],s->world.things->rawThingData[THING_TYPE_SENSOR]+(11+i)*8,8)==0&&
   memcmp(previousDoors[i],s->world.things->rawThingData[THING_TYPE_DOOR]+(29+i)*4,4)==0&&(dm1central_square(s,22+i*2,30)&7)==0,

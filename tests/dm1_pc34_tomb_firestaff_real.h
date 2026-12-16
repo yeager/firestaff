@@ -292,8 +292,7 @@ static int dm1_pc34_tomb_three_ra_ruby_final_ra_firestaff_real(
         if (!dm1fd_inventory_has_thing(s, entryKeys[i]) ||
             dm1cavern_owners(s, entryKeys[i]) != 1)
             return 0;
-    if (!dm1fd_inventory_has_thing(s, 0x141eu) ||
-        dm1cavern_owners(s, 0x141eu) != 1 ||
+    if (dm1cavern_owners(s, 0x141eu) != 1 ||
         dm1cavern_owners(s, 0x287au) != 1 ||
         chain_has(s, 6, 28, 8, 0x287au) == 0 ||
         M11_GameView_GetObjectIconIndexForThing(s, 0x287au) != 190)
@@ -368,7 +367,6 @@ static int dm1_pc34_tomb_three_ra_ruby_final_ra_firestaff_real(
         dm1fd_inventory_has_thing(s, 0x287au) ||
         dm1fd_inventory_has_thing(s, 0x2913u) == 0 ||
         dm1cavern_owners(s, 0x2913u) != 1 ||
-        dm1fd_inventory_has_thing(s, 0x141eu) == 0 ||
         dm1cavern_owners(s, 0x141eu) != 1)
         return 0;
 

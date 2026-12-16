@@ -3,6 +3,15 @@
 #ifndef DM1_PC34_COMPLETE_STAFF_CHAOS_RETURN_REAL_H
 #define DM1_PC34_COMPLETE_STAFF_CHAOS_RETURN_REAL_H
 
+static int dm1cs_return_axe_owned(M11_GameViewState *s)
+{
+    if (!s || dm1cavern_owners(s, 0x141eu) != 1) return 0;
+    if (dm1fd_inventory_has_thing(s, 0x141eu)) return 1;
+    for (int map = 0; map < s->world.dungeon->header.mapCount; ++map)
+        if (find_floor_thing(s, map, 0x141eu, NULL, NULL)) return 1;
+    return 0;
+}
+
 static int dm1cs_return_failed(const M11_GameViewState *s,
                                const char *function, int line)
 {
@@ -69,7 +78,7 @@ static int dm1_pc34_complete_staff_chaos_return_real(
         s->world.party.direction != 0 ||
         !dm1fd_inventory_has_thing(s, 0x9450u) ||
         dm1cavern_owners(s, 0x9450u) != 1 ||
-        !dm1fd_inventory_has_thing(s, 0x141eu) ||
+        !dm1cs_return_axe_owned(s) ||
         dm1cavern_owners(s, 0x141eu) != 1 ||
         dm1_v1_dungeon_get_object_type_pc34(s->world.things, 0x9450u) != 28 ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE ||
@@ -140,7 +149,7 @@ static int dm1_pc34_complete_staff_chaos_return_real(
         s->world.party.mapY != 7 || s->partyDead || s->world.partyDead ||
         !dm1fd_inventory_has_thing(s, 0x9450u) ||
         dm1cavern_owners(s, 0x9450u) != 1 ||
-        !dm1fd_inventory_has_thing(s, 0x141eu) ||
+        !dm1cs_return_axe_owned(s) ||
         dm1cavern_owners(s, 0x141eu) != 1)
         return dm1cs_return_failed(s, __func__, __LINE__);
 
@@ -157,7 +166,7 @@ static int dm1_pc34_complete_staff_chaos_return_real(
         portalPlate->sensorType != DM1_SENSOR_DISABLED ||
         !dm1fd_inventory_has_thing(s, 0x9450u) ||
         dm1cavern_owners(s, 0x9450u) != 1 ||
-        !dm1fd_inventory_has_thing(s, 0x141eu) ||
+        !dm1cs_return_axe_owned(s) ||
         dm1cavern_owners(s, 0x141eu) != 1)
         return dm1cs_return_failed(s, __func__, __LINE__);
 
@@ -174,7 +183,7 @@ static int dm1_pc34_complete_staff_chaos_return_real(
         portalPlate->sensorType != DM1_SENSOR_DISABLED ||
         !dm1fd_inventory_has_thing(s, 0x9450u) ||
         dm1cavern_owners(s, 0x9450u) != 1 ||
-        !dm1fd_inventory_has_thing(s, 0x141eu) ||
+        !dm1cs_return_axe_owned(s) ||
         dm1cavern_owners(s, 0x141eu) != 1)
         return dm1cs_return_failed(s, __func__, __LINE__);
 
@@ -206,7 +215,7 @@ static int dm1_pc34_complete_staff_chaos_return_real(
         s->world.party.mapY != 11 || s->world.party.direction != 3 ||
         !dm1fd_inventory_has_thing(s, 0x9450u) ||
         dm1cavern_owners(s, 0x9450u) != 1 ||
-        !dm1fd_inventory_has_thing(s, 0x141eu) ||
+        !dm1cs_return_axe_owned(s) ||
         dm1cavern_owners(s, 0x141eu) != 1 ||
         !chain_has(s, 13, 24, 3, 0x1467u) ||
         dm1cavern_owners(s, 0x1467u) != 1 ||

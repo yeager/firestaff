@@ -451,7 +451,11 @@ static int dm1g68_lure_worker(M11_GameViewState*s,unsigned char*fb)
  /* The live guard can still cut the northern passage at16,0 while
   * Manhattan distance is only two. First lead it into the observed eastern
   * corridor loop, then leave by the currently unoccupied side. */
- static const int east[][3]={{18,2,1},{20,2,2},{20,4,1},{21,4,2},{21,5,3},{20,5,0}};
+ /* The party is already at20,4 when the group blocks the north-west
+  * approach to18,2. Following that fixed point can trap the planner against
+  * a live guard. Start along the open eastern loop instead and let native
+  * group movement open the northern edge. */
+ static const int east[][3]={{21,4,2},{21,5,3},{20,5,0}};
  for(unsigned i=0;i<sizeof(east)/sizeof(east[0]);i++)if(!dm1g68_go(s,fb,east[i][0],east[i][1],east[i][2],1,&budget))return 0;
  while(1) {
   if(dm1g68_distance(s,&gx,&gy)<0||budget<=0)return 0;

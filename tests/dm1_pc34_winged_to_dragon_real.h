@@ -12,12 +12,19 @@ typedef struct Dm1Pc34WingedDragonEvidence {
 static int dm1_winged_dragon_inventory_guard(M11_GameViewState *s,
                                               int wingedKeyPresent)
 {
-    const unsigned short retained[] = {0x1467u, 0x141eu};
+    const unsigned short retained[] = {0x1467u};
     if (!s) return 0;
     for (size_t i = 0; i < sizeof(retained) / sizeof(retained[0]); ++i)
         if (!dm1fd_inventory_has_thing(s, retained[i]) ||
             dm1cavern_owners(s, retained[i]) != 1)
             return 0;
+    if (dm1cavern_owners(s, 0x141eu) != 1) return 0;
+    if (!dm1fd_inventory_has_thing(s, 0x141eu)) {
+        int axeOnFloor = 0;
+        for (int map = 0; map < s->world.dungeon->header.mapCount; ++map)
+            axeOnFloor |= find_floor_thing(s, map, 0x141eu, NULL, NULL);
+        if (!axeOnFloor) return 0;
+    }
     if (wingedKeyPresent) {
         if (!dm1fd_inventory_has_thing(s, 0x2884u) ||
             dm1cavern_owners(s, 0x2884u) != 1)

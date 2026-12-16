@@ -49,8 +49,10 @@ static int dm1m4_axe_door(M11_GameViewState *s,unsigned char *fb,int index,int x
 static int dm1m4_blue_gem_route(M11_GameViewState *s,unsigned char *fb)
 {
  unsigned char *door=&s->world.dungeon->tiles[4].squareData[5*s->world.dungeon->maps[4].height+22];
- M4_REQUIRE(pose(s,4,4,22,1)&&(*door&7)==4&&dm1topaz_word(s->world.things->rawThingData[0]+44*4+2)==0x0060,"the actually cleared store remains behind the original closed portcullis");
- M4_REQUIRE(dm1heal_click(s,fb,167,81),"real Door44 button admits the living party only after native Couatl retirement");
+ M4_REQUIRE(pose(s,4,4,22,1)&&dm1topaz_word(s->world.things->rawThingData[0]+44*4+2)==0x0060&&
+  ((*door&7)==4||((*door&7)==0&&dm1m4_couatl_gate_opened_after_ranged_hit)),
+  "the cleared store retains its original Door44 and only a source-verified Couatl route may leave it already open");
+ if((*door&7)==4)M4_REQUIRE(dm1heal_click(s,fb,167,81),"real Door44 button admits the living party after native Couatl retirement");
  for(int wait=0;wait<64&&(*door&7);wait++)M4_REQUIRE(M11_GameView_AdvanceIdleTick(s)!=M11_GAME_INPUT_IGNORED&&dm1wt_poison(s),"ordinary phases fully open Door44");
  M4_REQUIRE((*door&7)==0,"actual Door44 animation completed before entering the store");
  if(!dm1m4_walk(s,4,7,23,1)){fprintf(stderr,"Map4 BlueGem fail route-to-lever goal7,23 party%d,%d,d%d GT%u\n",s->world.party.mapX,s->world.party.mapY,s->world.party.direction,s->world.gameTick);return 0;}

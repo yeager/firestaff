@@ -89,7 +89,7 @@ static int dm1_pc34_tomb_winged_key_real(
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE ||
         !dm1fd_inventory_has_thing(s, firestaff) ||
         dm1cavern_owners(s, firestaff) != 1 ||
-        !dm1fd_inventory_has_thing(s, axe) || dm1cavern_owners(s, axe) != 1)
+        dm1cavern_owners(s, axe) != 1)
         return 0;
     memset(evidence, 0, sizeof(*evidence));
 
@@ -148,7 +148,6 @@ static int dm1_pc34_tomb_winged_key_real(
         dm1cavern_owners(s, firestaff) != 1 ||
         !dm1fd_inventory_has_thing(s, firestaff) ||
         dm1cavern_owners(s, axe) != 1 ||
-        !dm1fd_inventory_has_thing(s, axe) ||
         DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) != THING_NONE)
         return 0;
     fprintf(stderr,

@@ -1346,10 +1346,18 @@ static int dm1_pc34_late_keyb_to_level13_real(
                             s, fb, 10, clockwiseBlocker) &&
                         dm1fd_face_with_test_refill(s, 0),
                     "native combat clears a creature entering the Clockwise return pad");
-            DM1_LATE_REQUIRE(s,
-                    dm1fd_input_ticks_with_test_refill(s, M12_MENU_INPUT_DOWN, 5) &&
-                    pose(s, 10, 0, 2, 0),
-                "ordinary north-facing backward steps activate the fourth Clockwise teleporter");
+            int fourthTeleporterActivated = 0;
+            for (int attempt = 0; attempt < 256 && !fourthTeleporterActivated; ++attempt) {
+                if (!dm1fd_input_ticks_with_test_refill(
+                        s, M12_MENU_INPUT_DOWN, 5)) break;
+                fourthTeleporterActivated = pose(s, 10, 0, 2, 0);
+                if (!fourthTeleporterActivated && attempt % 16 == 15)
+                    fprintf(stderr, "CLOCKWISE_FOURTH waiting for native timer attempt%d tick%u pose%d:%d,%d,d%d\n",
+                        attempt + 1, s->world.gameTick, s->world.party.mapIndex,
+                        s->world.party.mapX, s->world.party.mapY, s->world.party.direction);
+            }
+            DM1_LATE_REQUIRE(s, fourthTeleporterActivated,
+                "ordinary north-facing backward steps activate the fourth Clockwise teleporter during its native timer window");
             fprintf(stderr, "CLOCKWISE_FOURTH pose%d:%d,%d,d%d\n",
                 s->world.party.mapIndex, s->world.party.mapX,
                 s->world.party.mapY, s->world.party.direction);

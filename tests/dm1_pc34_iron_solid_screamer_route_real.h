@@ -283,6 +283,9 @@ static int dm1iron_capture_drop_before(M11_GameViewState *s,int gx,int gy,
 static unsigned short dm1iron_reborn_copper_food=THING_NONE;
 static int dm1iron_153_food_floor_count,dm1iron_153_food_floors[4][2];
 static int dm1iron_last_food_group=-1,dm1iron_last_food_x=-1,dm1iron_last_food_y=-1;
+static unsigned short dm1iron_screamer_food_things[128];
+static unsigned char dm1iron_screamer_food_payload[128][2];
+static int dm1iron_screamer_food_count;
 /* F0166 can reuse the consumed Iron's JUNK slot for a new food Thing. */
 static int dm1iron_reused_iron_food_x=-1,dm1iron_reused_iron_food_y=-1;
 static int dm1iron_verify_screamer_food(M11_GameViewState *s,int group,int gx,int gy,
@@ -300,6 +303,10 @@ static int dm1iron_verify_screamer_food(M11_GameViewState *s,int group,int gx,in
             IRON_REQUIRE(before->unused[i]&&s->world.things->junks[i].type==33&&(raw[2]&0x7f)==33&&
                 dm1topaz_word(raw)==s->world.things->junks[i].next&&key_owner_count(s,t)==1,
                 "the newly materialized source food has matching raw/typed subtype33 and one real floor owner");
+            IRON_REQUIRE(dm1iron_screamer_food_count<128,
+                "the bounded campaign ledger records each genuinely created Screamer food lifetime");
+            dm1iron_screamer_food_things[dm1iron_screamer_food_count]=(unsigned short)(t&0x3fff);
+            memcpy(dm1iron_screamer_food_payload[dm1iron_screamer_food_count++],raw+2,2);
             if(i==16) { dm1iron_reused_iron_food_x=gx; dm1iron_reused_iron_food_y=gy; }
             if(i==10&&group==7)copperBirth=t;
             ++slices;

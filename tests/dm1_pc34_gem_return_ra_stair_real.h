@@ -62,14 +62,25 @@ static int dm1fd_campaign_gem_return_to_ra_stair(
     M11_GameViewState *s, unsigned char *fb, unsigned short greenGem,
     unsigned short *outRaKey)
 {
-    if (!s || !fb || !outRaKey ||
+    if (!s || !fb || !outRaKey) return 0;
+    const int completedGemReturnAtDoor =
+        (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") ||
+         getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_TO_LEVEL10_SNAKE") ||
+         getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB")) &&
+        s->world.party.mapX == 9 && s->world.party.mapY == 9 &&
+        s->world.things->sensors[253].sensorType == 0 &&
+        dm1fd_inventory_has_thing(s, greenGem);
+    if (
         s->world.party.mapIndex != 8 ||
         !((s->world.party.mapX == 10 && s->world.party.mapY == 5) ||
-          (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") &&
+          ((getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") ||
+            getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_TO_LEVEL10_SNAKE") ||
+            getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB")) &&
            s->world.party.mapX == 9 && s->world.party.mapY == 9 &&
            s->world.things->sensors[253].sensorType == 0)) ||
-        (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) & 0x3fffu) !=
-            (greenGem & 0x3fffu) ||
+        (!completedGemReturnAtDoor &&
+         (DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(s) & 0x3fffu) !=
+            (greenGem & 0x3fffu)) ||
         dm1cavern_owners(s, greenGem) != 1)
         return 0;
 #define GEM_TO_RA_KILL_FIREBALL(group) \
@@ -95,10 +106,13 @@ static int dm1fd_campaign_gem_return_to_ra_stair(
     } while (0)
     unsigned char *door98 = &s->world.dungeon->tiles[8].squareData[
         9 * s->world.dungeon->maps[8].height + 8];
-    if (getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") &&
+    if ((getenv("FIRESTAFF_TEST_DM1_LEVEL9_AXE_RUSTER_GEM_RETURN") ||
+         getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_TO_LEVEL10_SNAKE") ||
+         getenv("FIRESTAFF_TEST_DM1_CAMPAIGN_LEVEL10_KEYB")) &&
         s->world.things->sensors[253].sensorType == 0 && (*door98 & 7u) == 0) {
         GEM_TO_RA_REQUIRE(dm1fd_walk_with_native_route_combat(s, fb, 8, 9, 9) &&
-                dm1gem_store(s, fb) && dm1fd_inventory_has_thing(s, greenGem),
+                (dm1fd_inventory_has_thing(s, greenGem) || dm1gem_store(s, fb)) &&
+                dm1fd_inventory_has_thing(s, greenGem),
             "ordinary movement clears the opened door and stores the original gem");
         goto campaign_after_gem_door;
     }
@@ -255,10 +269,23 @@ GEM_TO_RA_KILL_FIREBALL(72),
         "ordinary movement clears Door98 with the Green Gem remaining uniquely on the pit");
 campaign_after_gem_door:
     ;
-    GEM_TO_RA_REQUIRE(dm1fd_recover_floor_item(
-                s, fb, 8, 0x2802u) &&
-            dm1fd_recover_floor_item(
-                s, fb, 8, 0x1827u),
+    int recoveredMap8Dropped = dm1fd_recover_floor_item(
+        s, fb, 8, 0x2802u) && dm1fd_recover_floor_item(
+        s, fb, 8, 0x1827u);
+    if (!recoveredMap8Dropped) {
+        fprintf(stderr, "NATURAL_GEM drops pose%d:%d,%d owners2802=%d owners1827=%d inventory=%d/%d\n",
+            s->world.party.mapIndex, s->world.party.mapX, s->world.party.mapY,
+            dm1cavern_owners(s, 0x2802u), dm1cavern_owners(s, 0x1827u),
+            dm1fd_inventory_has_thing(s, 0x2802u), dm1fd_inventory_has_thing(s, 0x1827u));
+        for (int map = 0; map < s->world.dungeon->header.mapCount; ++map) {
+            int x = -1, y = -1;
+            if (find_floor_thing(s, map, 0x2802u, &x, &y))
+                fprintf(stderr, "NATURAL_GEM floor2802 map%d:%d,%d\n", map, x, y);
+            if (find_floor_thing(s, map, 0x1827u, &x, &y))
+                fprintf(stderr, "NATURAL_GEM floor1827 map%d:%d,%d\n", map, x, y);
+        }
+    }
+    GEM_TO_RA_REQUIRE(recoveredMap8Dropped,
         "ordinary route and rendered floor pickup recover both authentic objects dropped at map8 (2,16)");
     static const int fireballPlates[6][2] = {
         {18, 3}, {19, 3}, {20, 3},

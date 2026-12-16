@@ -436,6 +436,15 @@ static int dm1cf_drive_f0446_draw_clock(M11_GameViewState *s,
 
 /* The shared main-loop owner runs the authenticated END animation after the
  * actual FUSE draw/clock handoff. Only a completed phase4 can pass. */
+static int dm1cf_axe_uniquely_owned(M11_GameViewState *s)
+{
+    if (!s || dm1cavern_owners(s, 0x141eu) != 1) return 0;
+    if (dm1fd_inventory_has_thing(s, 0x141eu)) return 1;
+    for (int map = 0; map < s->world.dungeon->header.mapCount; ++map)
+        if (find_floor_thing(s, map, 0x141eu, NULL, NULL)) return 1;
+    return 0;
+}
+
 static int dm1_pc34_chaos_fuse_real(M11_GameViewState *s, unsigned char *fb)
 {
     static const int dx[4] = {0, 1, 0, -1};
@@ -446,7 +455,7 @@ static int dm1_pc34_chaos_fuse_real(M11_GameViewState *s, unsigned char *fb)
         s->world.party.direction != 3 || !dm1iron_party_alive(s) ||
         !dm1fd_inventory_has_thing(s, 0x9450u) ||
         dm1cavern_owners(s, 0x9450u) != 1 ||
-        !dm1fd_inventory_has_thing(s, 0x141eu) ||
+        !dm1cf_axe_uniquely_owned(s) ||
         dm1cavern_owners(s, 0x141eu) != 1 ||
         !dm1cf_live_chaos(s, &chaosX, &chaosY))
         return dm1cf_failed(s, __func__, __LINE__, "entry guards rejected; no state was changed");
@@ -463,7 +472,7 @@ static int dm1_pc34_chaos_fuse_real(M11_GameViewState *s, unsigned char *fb)
     if (!dm1cf_equip_complete_staff_ui(s, fb) ||
         !dm1cf_live_chaos(s, &chaosX, &chaosY) ||
         !dm1iron_party_alive(s) || dm1cavern_owners(s, 0x9450u) != 1 ||
-        !dm1fd_inventory_has_thing(s, 0x141eu) ||
+        !dm1cf_axe_uniquely_owned(s) ||
         dm1cavern_owners(s, 0x141eu) != 1)
         return dm1cf_failed(s, __func__, __LINE__, "real inventory UI could not equip the carried complete staff");
 

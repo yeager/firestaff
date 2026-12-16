@@ -9181,6 +9181,22 @@ room's southern lure, then loses CHANI at tick28495; the assisted rerun stops
 in the earlier Teowand Worm bypass. These are negative replay results, not
 new ending proofs or completed normal-resource balance.
 
+2026-12-16 revalidation: the current `m11_dm1_pc34_assisted_full_ending_real`
+CTest passes through the original English PC34 HoC-to-END route, including
+again after rebasing onto the latest `main` and rebuilding: 354.27 seconds.
+The native Chaos Fuse and authenticated END complete at phase4, gameTick66804.
+The original ZIP hash remains
+`6d9ce72e827e066d5dd4a9294f0258801bbb32e7cdbe09a20e6b47308fd46a33` before
+and after; the runner reaped its child. A fresh no-refill campaign probe
+stops earlier at tick4758 in the live Mummy6 corridor before collecting the
+original Copper. IAIDO's real Katana Slash reaches the live encounter but
+several consecutive attempts do no damage; the bounded test controller then
+fails while the party is alive. This is a controller/combat-route gap, not
+proof of an engine balance defect. A complete normal-resource campaign,
+later-pose original viewport comparison, default native scheduler admission,
+expanded custom-dungeon capacities and independent other-edition parity
+remain open. No release was created.
+
 
 ### Optional pcrecomp reference-tool check
 
