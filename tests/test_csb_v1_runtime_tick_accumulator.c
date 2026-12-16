@@ -1111,6 +1111,93 @@ static void test_csb_f0412_torch(void)
     }
 }
 
+/* MENU.C F0412 / CHAMPION.C F0327/F0326. Verify source power,
+ * step energy, C48/C11, paid mana, facing and practice failure. */
+static void test_csb_f0412_fireball(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_FMTOWNS_EN};
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        for (int mana_max = 0; mana_max <= 64; mana_max += 64) {
+            CSB_V1_RuntimeProfile p;
+            CSB_V1_Champion *c;
+            CSB_V1_FireballCastReceiptPc34 receipt;
+            int slot, event;
+            csb_v1_runtime_init(&p, NULL);
+            p.variant_id = variants[v];
+            p.party_state_valid = p.csbwin_random_seed_valid = 1;
+            p.champion_count = p.party_state.ChampionCount = 1;
+            p.party_dir = 1;
+            p.game_time = 100;
+            p.csbwin_last_monster_attack_time = 0;
+            c = &p.party_state.Champions[0];
+            c->CurrentHealth = c->MaximumHealth = 100;
+            c->CurrentMana = 17;
+            c->MaximumMana = (int16_t)mana_max;
+            c->SkillExperienceValid = 1;
+            c->SkillExperience[16] = 4000; /* F0303 level four */
+            c->EnableActionEventIndex = -1;
+            c->ActionIndex = CSB_V1_ACTION_NONE;
+            c->Direction = 2; c->Cell = 3;
+            c->Incantation[0] = 0x60; c->Incantation[1] = 0x69;
+            c->Incantation[2] = 0x6f; c->SymbolStep = 3;
+            for (int j = 0; j < CSB_V1_SLOT_COUNT; ++j) c->Slots[j] = THING_NONE;
+            int cast_ok = csb_v1_runtime_cast_fireball_pc34(&p, 0, 0x00696f00u, 3, 16, 0xa802, &receipt);
+
+            CHECK(cast_ok &&
+                  receipt.result == 1 && receipt.experience == 80 &&
+                  receipt.kinetic_energy == (mana_max ? 36 : 39) &&
+                  receipt.step_energy == (mana_max ? 2 : 9) &&
+                  receipt.disabled_ticks == 42 && receipt.movement_disabled_ticks == 4 &&
+                  receipt.movement_direction == 1 && c->Direction == 1 &&
+                  c->CurrentMana == 17 && !c->Incantation[0] && !c->SymbolStep &&
+                  c->SkillExperience[16] == 4080 && c->SkillExperience[3] == 80 &&
+                  c->ActionIndex == CSB_V1_ACTION_NONE,
+                  "F0412 Fireball commits native XP, direction and source energy");
+            slot = receipt.projectile_slot;
+            CHECK(slot >= 0 && slot < PROJECTILE_LIST_CAPACITY &&
+                  p.projectiles.entries[slot].projectileSubtype == PROJECTILE_SUBTYPE_FIREBALL &&
+                  p.projectiles.entries[slot].kineticEnergy == (mana_max ? 36 : 39) &&
+                  p.projectiles.entries[slot].stepEnergy == (mana_max ? 2 : 9) &&
+                  p.projectiles.entries[slot].attack == 90 &&
+                  p.projectiles.entries[slot].direction == 1 &&
+                  p.projectiles.entries[slot].cell == 2 &&
+                  p.projectiles.entries[slot].firstMoveGraceFlag,
+                  "F0326 creates the source C14 at the champion cell");
+            event = c->EnableActionEventIndex;
+            CHECK(event >= 0 && p.timeline_queue.events[event].type == DM1_EVENT_ENABLE_CHAMPION_ACTION &&
+                  DM1_MAP_TIME_TIME(p.timeline_queue.events[event].map_time) == 142u,
+                  "F0330 schedules Fireball C11 at +42");
+            {
+                int found = 0;
+                for (int j = 0; j < p.timeline_queue.maxEvents; ++j)
+                    if (p.timeline_queue.events[j].type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS &&
+                        DM1_MAP_TIME_TIME(p.timeline_queue.events[j].map_time) == 101u) found++;
+                CHECK(found == 1, "F0212 schedules the first C48 at +1");
+            }
+            csb_v1_runtime_cleanup(&p);
+        }
+    }
+    {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_Champion *c;
+        CSB_V1_FireballCastReceiptPc34 receipt;
+        csb_v1_runtime_init(&p, NULL);
+        p.party_state_valid = p.csbwin_random_seed_valid = 1;
+        p.champion_count = p.party_state.ChampionCount = 1;
+        c = &p.party_state.Champions[0];
+        c->CurrentHealth = 100; c->SkillExperienceValid = 1;
+        c->EnableActionEventIndex = -1;
+        c->Incantation[0] = 0x60; c->Incantation[1] = 0x69;
+        c->Incantation[2] = 0x6f; c->SymbolStep = 3;
+        CHECK(csb_v1_runtime_cast_fireball_pc34(&p, 0, 0x00696f00u, 3, 16, 0xa802, &receipt) &&
+              receipt.result == 2 && receipt.projectile_slot == -1 &&
+              !c->Incantation[0] && !c->SymbolStep && c->EnableActionEventIndex == -1 &&
+              !p.projectiles.count && !p.timeline_queue.eventCount,
+              "F0412 Fireball practice failure has no C14 or C11");
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
 /* MENU.C F0412:1926-1942 and TIMELINE.C F0257. Test both native
  * word orders, exact C70 timing/sign and the C11 disabled duration. */
 static void test_csb_f0412_light_and_darkness(void)
@@ -4871,6 +4958,51 @@ static void test_c38_red_dragon_launches_source_projectile(void)
     }
 }
 
+static void test_csb_potion_shield_native_event(void)
+{
+    static const int variants[] = {
+        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_AMIGA35_EN,
+        CSB_V1_VARIANT_FMTOWNS_EN
+    };
+    size_t i;
+    for (i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
+        CSB_V1_DungeonData dungeon;
+        CSB_V1_RuntimeProfile profile;
+        uint8_t raw[160];
+        uint16_t thing = (uint16_t)(THING_TYPE_POTION << 10);
+        int tick, found = 0;
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        dungeon.thing_data_bases[THING_TYPE_POTION] = 82;
+        dungeon.thing_type_counts[THING_TYPE_POTION] = 1;
+        test_put_le16(raw, 82, THING_ENDOFLIST);
+        test_put_le16(raw, 84, (12u << 8) | 80u);
+        csb_v1_runtime_init(&profile, NULL);
+        profile.dungeon_handle = &dungeon;
+        profile.variant_id = variants[i];
+        profile.party_state_valid = 1;
+        profile.party_state.ChampionCount = 1;
+        profile.party_state.LeaderHandThing = thing;
+        profile.leader_index = 0;
+        profile.party_state.Champions[0].CurrentHealth = 100;
+        profile.party_state.Champions[0].Load = 100;
+        CHECK(csb_v1_runtime_consume_potion_from_leader_hand_pc34(&profile, 0),
+              "F0349 consumes the native shield potion");
+        for (tick = 0; tick < profile.timeline_queue.maxEvents; ++tick) {
+            const struct DM1_Event_V1 *event = &profile.timeline_queue.events[tick];
+            if (event->type != DM1_EVENT_CHAMPION_SHIELD) continue;
+            found = 1;
+            CHECK(event->b_mapX == (i == 2 ? 16 : 0) &&
+                  event->b_mapY == (i == 2 ? 0 : 16),
+                  "C72 stores defense in the platform's native byte order");
+        }
+        CHECK(found && profile.party_state.Champions[0].ShieldStrength == 16,
+              "F0349 installs a 16-point shield and schedules its expiry");
+        for (tick = 0; tick <= 256; ++tick) csb_v1_runtime_tick_v1(&profile);
+        CHECK(profile.party_state.Champions[0].ShieldStrength == 0,
+              "C72 removes exactly the potion's shield defense");
+    }
+}
+
 static void test_csb_f0349_candidate_hand_guard(void)
 {
     CSB_V1_DungeonData dungeon;
@@ -4978,6 +5110,66 @@ static void test_csb_f0297_f0298_floor_hand_load(void)
               leader->Load == 100 &&
               (leader->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_LOAD),
           "F0374/F0298 removes the held C09 weight from the leader");
+}
+
+static void test_csb_f0411_f0412_flask(void)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_Champion *champion;
+    uint8_t raw[160];
+    uint16_t ready = (uint16_t)(THING_TYPE_POTION << 10);
+    uint16_t action = (uint16_t)(ready | 1u);
+    uint16_t pack = (uint16_t)(ready | 2u);
+    uint16_t found = THING_NONE;
+
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.thing_data_bases[THING_TYPE_POTION] = 82;
+    dungeon.thing_type_counts[THING_TYPE_POTION] = 3;
+    for (int i = 0; i < 3; ++i) {
+        test_put_le16(raw, 82 + 4*i, THING_ENDOFLIST);
+        test_put_le16(raw, 84 + 4*i, (20u << 8) | 77u);
+    }
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    profile.variant_id = CSB_V1_VARIANT_ST_F20E;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 1;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 0;
+    champion = &profile.party_state.Champions[0];
+    for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) champion->Slots[i] = THING_NONE;
+    champion->Slots[CSB_V1_SLOT_READY_HAND] = ready;
+    champion->Slots[CSB_V1_SLOT_ACTION_HAND] = action;
+    champion->Slots[CSB_V1_SLOT_HEAD] = pack;
+    champion->Load = 100;
+    champion->Attributes = 0;
+    CHECK(csb_v1_runtime_find_empty_flask_f0411_pc34(&profile, 0, &found) &&
+              found == action && profile.csbwin_random_seed == 0,
+          "F0411 selects action before ready hand without drawing RNG");
+    CHECK(csb_v1_runtime_fill_flask_f0412_pc34(&profile, 0, 0, 6, 1, &found) &&
+              found == action && test_get_le16(raw, 88) == ((6u << 8) | 40u) &&
+              test_get_le16(raw, 84) == ((20u << 8) | 77u) &&
+              champion->Load == 102 &&
+              (champion->Attributes & CSB_V1_CHAMPION_ATTRIBUTE_LOAD) &&
+              profile.csbwin_random_seed == 11u,
+          "F0412 fills the same action-hand C08, charges weight and draws power");
+    CHECK(csb_v1_runtime_find_empty_flask_f0411_pc34(&profile, 0, &found) &&
+              found == ready,
+          "F0411 falls back to ready hand after action flask is filled");
+    CHECK(csb_v1_runtime_fill_flask_f0412_pc34(&profile, 0, -1, 15, 6, &found) &&
+              found == ready && champion->Load == 104 &&
+              ((test_get_le16(raw, 84) >> 8) & 127u) == 15u,
+          "F0412 fills ready hand with source potion type and weight");
+    {
+        uint32_t seed = profile.csbwin_random_seed;
+        CHECK(!csb_v1_runtime_find_empty_flask_f0411_pc34(&profile, 0, &found) &&
+                  found == THING_NONE &&
+                  !csb_v1_runtime_fill_flask_f0412_pc34(&profile, 0, 0, 6, 1, &found) &&
+                  profile.csbwin_random_seed == seed && champion->Load == 104 &&
+                  test_get_le16(raw, 92) == ((20u << 8) | 77u),
+              "F0411 never searches backpack and missing flask leaves RNG and records unchanged");
+    }
 }
 
 static void test_csb_f0216_champion_junk(void)
@@ -12286,7 +12478,9 @@ int main(void)
     test_csb_party_scents_decay_on_source_tick_boundaries();
     test_csb_f0331_temporary_experience_cadence();
     test_csb_f0331_needs_and_statistics();
+    test_csb_f0411_f0412_flask();
     test_csb_f0412_torch();
+    test_csb_f0412_fireball();
     test_csb_f0412_light_and_darkness();
     test_csb_c70_light_decay();
     test_timeline_events_fire_before_game_time_increment();
@@ -12322,6 +12516,7 @@ int main(void)
     test_csb_f0213_fire_resistance_uses_resistances_nibble();
     test_csb_f0213_giggler_death_has_no_fixed_drop_sound();
     test_csb_f0213_c19_nonmaterial_live_damage();
+    test_csb_potion_shield_native_event();
     test_csb_f0349_candidate_hand_guard();
     test_csb_f0297_f0298_floor_hand_load();
     test_csb_f0216_champion_junk();

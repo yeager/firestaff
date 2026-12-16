@@ -27910,11 +27910,13 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
         CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)state->csbBootProfile;
         CSB_V1_MagicSpellPc34 source_spell;
         CSB_V1_TorchCastReceiptPc34 receipt;
+        CSB_V1_FireballCastReceiptPc34 fireball;
         int known = -1;
         int caster = m11_dm1_spell_caster_index(state);
         uint8_t runes[4] = {0, 0, 0, 0};
         memset(&source_spell, 0, sizeof(source_spell));
         memset(&receipt, 0, sizeof(receipt));
+        memset(&fireball, 0, sizeof(fireball));
         for (int i = 0; i < state->spellBuffer.runeCount && i < 4; ++i)
             runes[i] = (uint8_t)state->spellBuffer.runes[i];
         if (state->spellBuffer.runeCount == 1) {
@@ -27947,7 +27949,17 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
                 source_spell.skill_kind, source_spell.descriptor, &receipt) ||
              csb_v1_runtime_cast_light_pc34(&profile->runtime, caster,
                 source_spell.spell_id, source_spell.skill_required,
-                source_spell.skill_kind, source_spell.descriptor, &receipt))) {
+                source_spell.skill_kind, source_spell.descriptor, &receipt) ||
+             (csb_v1_runtime_cast_fireball_pc34(&profile->runtime, caster,
+                source_spell.spell_id, source_spell.skill_required,
+                source_spell.skill_kind, source_spell.descriptor, &fireball) &&
+              (receipt.result = fireball.result,
+               receipt.experience = fireball.experience, 1)))) {
+            if (fireball.result == 1) {
+                /* CHAMPION.C F0326:2070-2074 gates movement after firing. */
+                state->world.projectileDisabledMovementTicks = fireball.movement_disabled_ticks;
+                state->world.lastProjectileDisabledMovementDirection = fireball.movement_direction;
+            }
             if (state->debugMovementTraceEnabled)
                 fprintf(stderr, "firestaff: csb cast caster=%d spell=%08x "
                         "result=%d xp=%d light=%d light_ticks=%d action_ticks=%d\n",
@@ -27968,6 +27980,7 @@ int M11_GameView_CastSpell(M11_GameViewState* state) {
                     m11_set_status(state, "CAST", "CSB SPELL NEEDS PRACTICE");
             } else {
                 m11_set_status(state, "CAST",
+                    source_spell.spell_id == UINT32_C(0x00696f00) ? "CSB FIREBALL CAST" :
                     source_spell.spell_id == UINT32_C(0x00686f76) ? "CSB LIGHT CAST" :
                     source_spell.spell_id == UINT32_C(0x006a6f77) ? "CSB DARKNESS CAST" :
                     "CSB TORCH CAST");

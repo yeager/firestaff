@@ -795,6 +795,116 @@ static void expect_amiga_native_torch(M11_GameViewState *view, const char *editi
     printf("PASS: %s native Torch rune/cast C70/C11 checked\n", edition);
 }
 
+/* Original Amiga G0485/G0486/G0487 through the production rune panel.
+ * This also checks the F0412 branch after M11 has paid the native rune costs. */
+static void expect_amiga_native_spell_families(M11_GameViewState *view, const char *edition)
+{
+    static const struct {
+        uint8_t rows[4], symbols[4];
+        int count, base, skill, descriptor;
+        uint32_t id;
+    } spells[] = {
+        {{0, 3, 3, 0}, {0x60, 0x69, 0x6f, 0}, 3, 3, 16, 0xa802, 0x00696f00u},
+        {{0, 2, 3, 4}, {0x60, 0x68, 0x6f, 0x76}, 4, 4, 17, 0x5803, 0x00686f76u},
+        {{0, 4, 3, 5}, {0x60, 0x6a, 0x6f, 0x77}, 4, 1, 15, 0x3013, 0x006a6f77u}
+    };
+    CSB_V1_BootProfile *profile = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    if (!profile || !profile->amiga_magic_rune_cost_table.valid) {
+        expect_true(0, "Amiga spell families require native source tables");
+        return;
+    }
+    CSB_V1_RuntimeProfile *runtime = &profile->runtime;
+    for (unsigned n = 0; n < sizeof(spells) / sizeof(spells[0]); ++n) {
+        int tick, caster, mana, cost_sum = 0, level, before_count, light;
+        uint32_t now, seed;
+        CSB_V1_Champion *champion;
+        const CSB_V1_MagicSpellPc34 *spell =
+            csb_v1_magic_spell_lookup_pc34(&profile->atari_magic_spell_table, spells[n].symbols);
+        expect_true(spell && spell->spell_id == spells[n].id &&
+            spell->skill_required == spells[n].base && spell->skill_kind == spells[n].skill &&
+            spell->descriptor == spells[n].descriptor, "Amiga G0487 owns the selected spell");
+        if (!spell) return;
+        for (tick = 0; tick < 256; ++tick) {
+            int pending = 0;
+            for (int j = 0; j < runtime->party_state.ChampionCount; ++j)
+                pending |= (runtime->party_state.Champions[j].Attributes & 8u) != 0;
+            if (!pending) break;
+            (void)M11_GameView_AdvanceIdleTick(view);
+        }
+        if (!view->spellPanelOpen && !M11_GameView_OpenSpellPanel(view)) {
+            expect_true(0, "Amiga opens native spell panel"); return;
+        }
+        caster = view->dm1SpellCasting.magicCasterIndex;
+        if (caster < 0 || caster >= runtime->party_state.ChampionCount) {
+            expect_true(0, "Amiga selects native caster"); return;
+        }
+        champion = &runtime->party_state.Champions[caster];
+        (void)M11_GameView_ClearSpell(view);
+        for (int j = 0; j < spells[n].count; ++j) {
+            int cost;
+            if (!csb_v1_magic_rune_cost_compute_pc34(&profile->amiga_magic_rune_cost_table,
+                    j, spells[n].rows[j], 0x60, &cost)) {
+                expect_true(0, "Amiga resolves original rune cost"); return;
+            }
+            cost_sum += cost;
+        }
+        mana = champion->CurrentMana;
+        expect_true(mana >= cost_sum, "Amiga source caster has sufficient mana");
+        if (mana < cost_sum) return;
+        for (int j = 0; j < spells[n].count; ++j)
+            expect_true(M11_GameView_EnterRune(view, spells[n].rows[j]), "Amiga accepts original rune");
+        expect_true(champion->CurrentMana == mana - cost_sum &&
+            memcmp(champion->Incantation, spells[n].symbols, spells[n].count) == 0,
+            "Amiga F0399 writes paid native runes");
+        level = csb_v1_runtime_get_champion_skill_level(runtime, caster, spells[n].skill);
+        /* Select a deterministic seed for which all F0412 practice rolls
+         * pass. The first draw determines XP, subsequent draws test wisdom. */
+        for (seed = 0; seed < 100000u; ++seed) {
+            uint32_t r = seed * UINT32_C(0xbb40e62d) + 11u;
+            int missing = spells[n].base + 1 - level;
+            int wisdom = champion->Statistics[CSB_V1_STAT_WIS][CSB_V1_STAT_CUR] + 15;
+            int ok = 1;
+            if (wisdom > 115) wisdom = 115;
+            while (missing-- > 0) {
+                r = r * UINT32_C(0xbb40e62d) + 11u;
+                if (((r >> 8) & 127u) > (unsigned)wisdom) ok = 0;
+            }
+            if (ok) break;
+        }
+        runtime->csbwin_random_seed = seed;
+        now = runtime->game_time;
+        light = runtime->party_state.MagicalLightAmount;
+        before_count = runtime->projectiles.count;
+        expect_true(M11_GameView_CastSpell(view) && champion->CurrentMana == mana - cost_sum &&
+            !champion->Incantation[0] && !champion->SymbolStep,
+            "Amiga native cast clears symbols without charging mana twice");
+        expect_true(champion->EnableActionEventIndex >= 0 &&
+            DM1_MAP_TIME_TIME(runtime->timeline_queue.events[champion->EnableActionEventIndex].map_time)
+                == now + (unsigned)(spells[n].descriptor >> 10) &&
+            view->actionDisabledTicks[caster] > 0, "Amiga native spell schedules C11 and gates actions");
+        if (n == 0) {
+            expect_true(runtime->projectiles.count == before_count + 1 &&
+                view->world.projectileDisabledMovementTicks == 4 &&
+                view->world.lastProjectileDisabledMovementDirection == (runtime->party_dir & 3),
+                "Amiga Fireball creates C14 and gates movement");
+            int found = 0;
+            for (int j = 0; j < runtime->timeline_queue.maxEvents; ++j)
+                if (runtime->timeline_queue.events[j].type == DM1_EVENT_MOVE_PROJECTILE_IGNORE_IMPACTS &&
+                    DM1_MAP_TIME_TIME(runtime->timeline_queue.events[j].map_time) == now + 1u) ++found;
+            expect_true(found == 1, "Amiga Fireball queues native first C48");
+        } else {
+            expect_true(n == 1 ? runtime->party_state.MagicalLightAmount > light :
+                                 runtime->party_state.MagicalLightAmount < light,
+                "Amiga Light/Darkness applies native light amount");
+            int found = 0;
+            for (int j = 0; j < runtime->timeline_queue.maxEvents; ++j)
+                if (runtime->timeline_queue.events[j].type == DM1_EVENT_LIGHT) ++found;
+            expect_true(found > 0, "Amiga Light/Darkness queues native C70");
+        }
+    }
+    printf("PASS: %s native Fireball/Light/Darkness rune casts checked\n", edition);
+}
+
 /* Controlled source scenario: the authenticated A31M map has original C04
  * 0x1003 at (1,10) and the open approach tile at (1,11). The party is placed
  * at that known melee stance after a native champion has been selected; all
@@ -6498,6 +6608,7 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
         &view, "A31M APPB handoff reaches a live native C127 mirror");
     expect_amiga_native_player_melee_damage(&view, "A31M");
     expect_amiga_native_torch(&view, "A31M");
+    expect_amiga_native_spell_families(&view, "A31M");
     expect_amiga_f0349_empty_hand_route(
         &view, "A31M C545 pointer opens the source food/water panel");
     {
@@ -6690,6 +6801,7 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
     expect_native_live_mirror_and_command_handoff(
         &view, "A35M APPB handoff reaches a live native C127 mirror");
     expect_amiga_native_torch(&view, "A35M");
+    expect_amiga_native_spell_families(&view, "A35M");
     expect_amiga_f0349_empty_hand_route(
         &view, "A35M C545 pointer opens the source food/water panel");
     M11_GameView_Shutdown(&view);

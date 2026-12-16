@@ -2918,6 +2918,16 @@ int csb_v1_runtime_schedule_enable_action_pc34(
 int csb_v1_runtime_mark_enable_action_slot_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index, int slot_ordinal);
 
+/* F0411 examines only action hand, then ready hand. F0412's potion
+ * branch fills the selected native record after the caller has resolved
+ * the spell and skill check. Neither operation searches the leader hand. */
+int csb_v1_runtime_find_empty_flask_f0411_pc34(
+    const CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint16_t *out_thing);
+int csb_v1_runtime_fill_flask_f0412_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index, int inventory_champion_index,
+    int potion_type, int power_ordinal, uint16_t *out_thing);
+
 /* Bounded F0412 Torch transaction. The caller must pass the selected
  * edition's authenticated G0487 record. Runes and paid mana belong to the
  * native champion. Returns 1 for a handled success or practice failure,
@@ -2941,6 +2951,24 @@ int csb_v1_runtime_cast_light_pc34(
     CSB_V1_RuntimeProfile *profile, int champion_index,
     uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
     uint16_t attributes, CSB_V1_TorchCastReceiptPc34 *out);
+
+/* F0412 Fireball uses the native F0327/F0326 projectile route. A
+ * handled practice failure clears the runes without creating a projectile. */
+typedef struct {
+    int result; /* 1 success, 2 needs practice */
+    int skill_index;
+    int experience;
+    int projectile_slot; /* -1 when no C14 was available */
+    int kinetic_energy;
+    int step_energy;
+    int disabled_ticks;
+    int movement_disabled_ticks;
+    int movement_direction;
+} CSB_V1_FireballCastReceiptPc34;
+int csb_v1_runtime_cast_fireball_pc34(
+    CSB_V1_RuntimeProfile *profile, int champion_index,
+    uint32_t spell_id, uint8_t base_skill, uint8_t skill_index,
+    uint16_t attributes, CSB_V1_FireballCastReceiptPc34 *out);
 
 /* Record the currently selected F0407 champion action in the CSB runtime party
  * snapshot.  This is the M11 action-row bridge for actions whose exact combat
