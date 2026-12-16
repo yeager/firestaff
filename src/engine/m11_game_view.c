@@ -47270,6 +47270,16 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
                 }
                 dm2_v1_asset_free_pixels(frame_pixels);
                 state->mapOverlayActive = 0;
+                if (!state->inventoryPanelActive &&
+                    (profile->platform == DM2_PLATFORM_PC_EN ||
+                     profile->platform == DM2_PLATFORM_PC_FR) &&
+                    dm2_v1_runtime_get_inventory_eye_champion_index() < 0) {
+                    /* The keyboard shortcut opens the selected DOS
+                     * CHARSHEET. Populate its source owner through the same
+                     * event_heroidx route as DM2_CLICK_INVENTORY_EYE; never
+                     * substitute the host active-champion mirror. */
+                    (void)dm2_v1_runtime_click_inventory_eye();
+                }
                 state->inventoryPanelActive = !state->inventoryPanelActive;
                 if (m11_dm2_is_mac_profile(profile) &&
                     !state->inventoryPanelActive)

@@ -634,26 +634,21 @@ static int dos_inventory_item_click_roundtrip(
     int champion;
     uint32_t held_before;
     if (!view || !profile) return 0;
-    /* DOS click-slot events consume v1e0976. Select a real source status
-     * portrait before opening CHARSHEET, just as the game's eye/status route
-     * does; the host inventory shortcut does not manufacture this owner. */
+    /* DOS click-slot events consume v1e0976. Opening CHARSHEET must select
+     * the authenticated event hero through the source inventory-eye route. */
     if (view->inventoryPanelActive && M11_GameView_HandleInput(
             view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
             M11_GAME_INPUT_REDRAW) return 0;
-    if (dm2_v1_runtime_get_inventory_eye_champion_index() < 0 &&
-        M11_GameView_HandlePointerButton(
-            view, 1, 1, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
-            M11_GAME_INPUT_REDRAW) return 0;
+    if (M11_GameView_HandleInput(
+            view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
+            M11_GAME_INPUT_REDRAW || !view->inventoryPanelActive) return 0;
     champion = dm2_v1_runtime_get_inventory_eye_champion_index();
     if (champion < 0 || champion >= 4) {
-        fputs("DM2 DOS inventory click test could not select source status hero\n",
+        fputs("DM2 DOS CHARSHEET shortcut did not select source inventory owner\n",
               stderr);
         return 0;
     }
     held_before = dm2_v1_runtime_get_leader_hand_object();
-    if (M11_GameView_HandleInput(
-            view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
-            M11_GAME_INPUT_REDRAW || !view->inventoryPanelActive) return 0;
     /* Backpack cells avoid equipment/body-part admission. Clicking the same
      * retail cell twice restores ownership in this in-memory save session. */
     for (int slot = 13; slot < 30; ++slot) {
@@ -716,14 +711,6 @@ static int dos_inventory_item_click_roundtrip(
                 view, M12_MENU_INPUT_INVENTORY_TOGGLE) !=
                 M11_GAME_INPUT_REDRAW || view->inventoryPanelActive) {
             fputs("DM2 DOS inventory click test could not close CHARSHEET\n",
-                  stderr);
-            return 0;
-        }
-        if (M11_GameView_HandlePointerButton(
-                view, 1, 1, DM1_V1_MOUSE_MASK_LEFT_PC34) !=
-                M11_GAME_INPUT_REDRAW ||
-            dm2_v1_runtime_get_inventory_eye_champion_index() != -1) {
-            fputs("DM2 DOS inventory click test could not close status owner\n",
                   stderr);
             return 0;
         }
