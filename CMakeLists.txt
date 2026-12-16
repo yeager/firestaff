@@ -71002,6 +71002,26 @@ if(BUILD_TESTING AND THERON_SOURCES)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_m11_theron_host_motion tests/test_m11_theron_host_motion.c)
+    target_link_libraries(test_m11_theron_host_motion PRIVATE
+        firestaff_m11 firestaff_theron firestaff_m12 SDL3::SDL3 m)
+    if(MSVC)
+        target_compile_options(test_m11_theron_host_motion PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_m11_theron_host_motion PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME m11_theron_host_motion COMMAND test_m11_theron_host_motion)
+    set_tests_properties(m11_theron_host_motion PROPERTIES LABELS "theron;input;runtime")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_test(NAME theron_v1_scene_scheduler_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_scheduler_trace.py")
+    set_tests_properties(theron_v1_scene_scheduler_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_v1_scene_host_irq tests/test_theron_v1_scene_host_irq.c)
     target_link_libraries(test_theron_v1_scene_host_irq PRIVATE firestaff_theron)
     if(MSVC)

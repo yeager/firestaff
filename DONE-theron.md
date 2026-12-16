@@ -13214,3 +13214,8 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Added the bounded VDC interrupt acceptance and status-read handoff.
   CPU timing and other interrupt sources remain caller-owned. See
   [host IRQ handoff](docs/theron-v1-scene-host-irq.md).
+- Verified the JP cold replay's IRQ1 origin, raw VDC status and timer
+  progression against pinned private traces. See
+  [scheduler evidence](docs/theron-v1-scene-scheduler-trace.md).
+- Added live SDL observation of held directional keys and the mouse
+  movement panel. The source IRQ does not yet consume this observation.

@@ -1287,6 +1287,9 @@ typedef struct M11_GameViewState {
     int pointerY;
     /* Host-side Button II modifier state for Theron's simplified movement. */
     int theronButtonIIHeld;
+    /* Host observation only. This is not a source IRQ latch. */
+    uint8_t theronHostMotionPad;
+    int theronHostMotionSampleValid;
     /* IO.C F0070/G0599: transient formation icon, never a G4055 item. */
     unsigned int dm1HeldChampionIconOrdinal;
     /* COMMAND.C G0449 selects the source slot on button-down; a later
@@ -2578,6 +2581,12 @@ M11_GameInputResult M11_GameView_HandlePointerButtonRelease(
     int x,
     int y,
     int buttonMask);
+/* Publish a host-loop observation of held directional controls. Mouse
+ * primary selects the current visible host panel cell. A false focus flag
+ * or an inactive gameplay view clears the observation. This does not
+ * dispatch input or advance either clock. */
+void M11_GameView_TheronObserveHostMotion(M11_GameViewState *state,
+    uint8_t keyboard_pad, int mouse_primary, int focused);
 int M11_GameView_MapTheronPresentedControlPointToSource(
     const M11_GameViewState* state,
     int presentedX,

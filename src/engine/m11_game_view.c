@@ -65,6 +65,7 @@ enum {
 #include "theron_v1_startup_runtime_entry.h"
 #include "theron_v1_srm_classifier.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_host_motion_pad.h"
 #include "theron_v1_timing_debug.h"
 #include "theron_v1_viewport.h"
 #include "theron_v1_world.h"
@@ -47889,6 +47890,33 @@ static M12_MenuInput m11_theron_mouse_control_input_at(
     row = (logical_y - M11_THERON_MOUSE_PANEL_Y) /
           M11_THERON_MOUSE_CELL_H;
     return g_m11_theron_mouse_inputs[row][column];
+}
+
+void M11_GameView_TheronObserveHostMotion(M11_GameViewState *state,
+    uint8_t keyboard_pad, int mouse_primary, int focused)
+{
+    if (!state) return;
+    state->theronHostMotionPad = 0;
+    state->theronHostMotionSampleValid = 0;
+    if (!focused || !state->active ||
+        state->sourceKind != M11_GAME_SOURCE_THERON_TRACK02 ||
+        state->theronState.startup_phase != THERON_STARTUP_PHASE_IN_DUNGEON ||
+        !state->theronState.level_loaded || state->gameWon || state->pauseReasons ||
+        state->dialogOverlayActive || state->mapOverlayActive ||
+        state->inventoryPanelActive || state->graphicsPopupActive)
+        return;
+
+    uint8_t pad = keyboard_pad & 0xf0u;
+    if (mouse_primary && state->pointerPositionKnown) {
+        M12_MenuInput input = m11_theron_mouse_control_input_at(
+            state, state->pointerX, state->pointerY);
+        uint8_t bit;
+        input = M11_TheronControlPanelInputWithButtonII(
+            input, state->theronButtonIIHeld);
+        if (theron_v1_host_motion_pad_bit(input, &bit)) pad |= bit;
+    }
+    state->theronHostMotionPad = pad;
+    state->theronHostMotionSampleValid = 1;
 }
 
 /* The window mapper returns an index in the configured content target, while

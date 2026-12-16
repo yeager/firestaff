@@ -12,3 +12,8 @@ explicitly. Strafing and other tokens are rejected without changing the
 output. The test does not establish movement, live IRQ sampling or SDL held
 state ownership. The host must still handle releases, focus and simultaneous
 controls before this binding can drive the live scene.
+
+The SDL loop now observes all held directional keyboard bindings and the
+primary button over the visible movement panel. The view clears the
+observation when focus or gameplay is inactive. The observation remains
+separate from compatibility input dispatch and source IRQ sampling.

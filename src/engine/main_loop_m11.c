@@ -88,6 +88,7 @@
 #include "dm2_v1_mac_input.h"
 #include "fs_gesture_navigation_gate.h"
 #include "theron_v1_world.h"
+#include "theron_v1_host_motion_pad.h"
 #include "theron_v1_viewport.h"
 #include "theron_v1_track02_creature_spawn.h"
 #include "nexus_v1_engine.h"
@@ -12981,6 +12982,37 @@ static M12_MenuInput m11_held_motion_input_from_gamepad(
     return M12_MENU_INPUT_NONE;
 }
 
+/* Observe all held Theron directional bindings without changing the
+ * compatibility command dispatch. Host loop iterations are not source
+ * IRQs. Sampling is unavailable while the SDL window lacks focus. */
+static void m11_theron_observe_host_motion(M11_GameViewState *view)
+{
+    if (!m11_game_view_is_theron(view)) {
+        M11_GameView_TheronObserveHostMotion(view, 0, 0, 0);
+        return;
+    }
+    int count = 0;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    const bool *keys = SDL_GetKeyboardState(&count);
+#else
+    const Uint8 *keys = SDL_GetKeyboardState(&count);
+#endif
+    uint8_t pad = 0;
+    int focused = SDL_GetKeyboardFocus() != NULL && keys != NULL;
+    if (focused) {
+        for (int sc = 0; sc < count; ++sc) {
+            uint8_t bit;
+            if (keys[sc] && theron_v1_host_motion_pad_bit(
+                    M11_TheronGameplayInputFromScancodeWithButtonII(
+                        sc, view->theronButtonIIHeld), &bit))
+                pad |= bit;
+        }
+    }
+    int mouse_primary = focused &&
+        (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON_LMASK) != 0;
+    M11_GameView_TheronObserveHostMotion(view, pad, mouse_primary, focused);
+}
+
 static M12_MenuInput m11_held_motion_input_from_keyboard(M11_GameViewState* gameView) {
     int count = 0;
     int i;
@@ -16976,6 +17008,7 @@ native_end_return_to_menu:
                 }
             }
         }
+        m11_theron_observe_host_motion(&gameView);
         if (input == M12_MENU_INPUT_NONE &&
             pointerResult == M11_GAME_INPUT_IGNORED &&
             m11_game_view_supports_held_motion_input(&gameView) &&
