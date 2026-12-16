@@ -1,5 +1,12 @@
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — model the JP map bit-4 lookup boundary
+
+The `$4FD4` branch now exposes its bank and indexed read addresses through
+a pure helper. Tests cover every map byte and X value, and the JP source
+verifier checks the repeated branch copies. The helper does not establish
+viewport ownership or execute the later lookup. See the [source analysis](docs/source-lock/theron-disassembly/theron-jp-map-bit4-lookup-20261216.md).
+
 ## 2026-12-16 — model the source area-damage roll
 
 The `$D352` pre-defense amount is now available as a source RNG helper.
