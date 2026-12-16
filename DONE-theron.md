@@ -13253,3 +13253,10 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
   in the shared launch probes.
 - Composed the direct and checked idle entries with the search initializer.
   JP/US BIN/ISO tests cover both $DB branches. The live host remains unbound.
+- Preserved held Button II and directional bindings in the desktop
+  observation. The observer remains separate from IRQ sampling. The JP/US
+  SDL input tests and host observation test pass.
+- Added one-step input search continuation with caller-owned bank state,
+  and authenticated record-pose decoding with a separately guarded copy.
+  See [search handoff](docs/theron-scene-input-search.md) and
+  [record pose](docs/theron-v1-scene-record-pose.md).

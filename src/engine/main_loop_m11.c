@@ -88,7 +88,8 @@
 #include "dm2_v1_mac_input.h"
 #include "fs_gesture_navigation_gate.h"
 #include "theron_v1_world.h"
-#include "theron_v1_host_motion_pad.h"
+#include "theron_v1_host_held_direction.h"
+#include "theron_v1_host_pad_adapter.h"
 #include "theron_v1_viewport.h"
 #include "theron_v1_track02_creature_spawn.h"
 #include "nexus_v1_engine.h"
@@ -12997,15 +12998,14 @@ static void m11_theron_observe_host_motion(M11_GameViewState *view)
 #else
     const Uint8 *keys = SDL_GetKeyboardState(&count);
 #endif
-    uint8_t pad = 0;
+    uint8_t pad = view->theronButtonIIHeld ? THERON_PAD_II : 0;
     int focused = SDL_GetKeyboardFocus() != NULL && keys != NULL;
     if (focused) {
         for (int sc = 0; sc < count; ++sc) {
-            uint8_t bit;
-            if (keys[sc] && theron_v1_host_motion_pad_bit(
-                    M11_TheronGameplayInputFromScancodeWithButtonII(
-                        sc, view->theronButtonIIHeld), &bit))
-                pad |= bit;
+            uint8_t next;
+            if (keys[sc] && theron_v1_host_held_direction_add(
+                    M11_TheronGameplayInputFromScancode(sc), pad, &next))
+                pad=next;
         }
     }
     int mouse_primary = focused &&

@@ -65,7 +65,8 @@ enum {
 #include "theron_v1_startup_runtime_entry.h"
 #include "theron_v1_srm_classifier.h"
 #include "theron_v1_track02.h"
-#include "theron_v1_host_motion_pad.h"
+#include "theron_v1_host_held_direction.h"
+#include "theron_v1_host_pad_adapter.h"
 #include "theron_v1_timing_debug.h"
 #include "theron_v1_viewport.h"
 #include "theron_v1_world.h"
@@ -48071,31 +48072,55 @@ static M12_MenuInput m11_theron_mouse_control_input_at(
     return g_m11_theron_mouse_inputs[row][column];
 }
 
+static void m11_theron_publish_host_motion(M11_GameViewState *state,
+    uint8_t pad, int valid)
+{
+    if (state->debugMovementTraceEnabled &&
+        (state->theronHostMotionPad != pad ||
+         state->theronHostMotionSampleValid != valid)) {
+        fprintf(stderr, "firestaff: theron-host-held valid=%d pad=%02x source_irq=unbound\n",
+                valid, (unsigned)pad);
+    }
+    state->theronHostMotionPad = pad;
+    state->theronHostMotionSampleValid = valid;
+}
+
+static bool m11_theron_host_motion_available(const M11_GameViewState *state)
+{
+    return state && state->active &&
+        state->sourceKind == M11_GAME_SOURCE_THERON_TRACK02 &&
+        state->theronState.startup_phase == THERON_STARTUP_PHASE_IN_DUNGEON &&
+        state->theronState.level_loaded && !state->gameWon && !state->pauseReasons &&
+        !state->dialogOverlayActive && !state->mapOverlayActive &&
+        !state->inventoryPanelActive && !state->graphicsPopupActive;
+}
+
 void M11_GameView_TheronObserveHostMotion(M11_GameViewState *state,
     uint8_t keyboard_pad, int mouse_primary, int focused)
 {
     if (!state) return;
-    state->theronHostMotionPad = 0;
-    state->theronHostMotionSampleValid = 0;
-    if (!focused || !state->active ||
-        state->sourceKind != M11_GAME_SOURCE_THERON_TRACK02 ||
-        state->theronState.startup_phase != THERON_STARTUP_PHASE_IN_DUNGEON ||
-        !state->theronState.level_loaded || state->gameWon || state->pauseReasons ||
-        state->dialogOverlayActive || state->mapOverlayActive ||
-        state->inventoryPanelActive || state->graphicsPopupActive)
+    if (!focused || !m11_theron_host_motion_available(state)) {
+        m11_theron_publish_host_motion(state, 0, 0);
         return;
+    }
 
-    uint8_t pad = keyboard_pad & 0xf0u;
+    uint8_t pad = keyboard_pad;
     if (mouse_primary && state->pointerPositionKnown) {
         M12_MenuInput input = m11_theron_mouse_control_input_at(
             state, state->pointerX, state->pointerY);
-        uint8_t bit;
-        input = M11_TheronControlPanelInputWithButtonII(
-            input, state->theronButtonIIHeld);
-        if (theron_v1_host_motion_pad_bit(input, &bit)) pad |= bit;
+        uint8_t next;
+        if (theron_v1_host_held_direction_add(input, pad, &next)) pad=next;
     }
-    state->theronHostMotionPad = pad;
-    state->theronHostMotionSampleValid = 1;
+    m11_theron_publish_host_motion(state, pad, 1);
+}
+
+TheronV1SceneLiveIrqResult M11_GameView_TheronPollHostPad(
+    const M11_GameViewState *state,TheronV1SceneLiveIrq *irq)
+{
+    if (!m11_theron_host_motion_available(state) ||
+        !state->theronHostMotionSampleValid)
+        return THERON_LIVE_IRQ_INVALID;
+    return theron_v1_host_irq_sample_pad(irq,state->theronHostMotionPad);
 }
 
 /* The window mapper returns an index in the configured content target, while

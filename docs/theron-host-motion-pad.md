@@ -20,3 +20,11 @@ separate from compatibility input dispatch. The host IRQ adapter can sample
 a held byte at the source's POLL_PAD continuation. The scan/IRQ test covers
 held directions and release at successive accepted interrupts. The live
 desktop scene does not yet invoke that continuation.
+
+The explicit `M11_GameView_TheronPollHostPad` bridge consumes the latest
+valid observation only when the caller reaches the source IRQ's
+`POLL_PAD` continuation. An inactive view or invalid observation leaves
+the pending IRQ untouched. The caller must handle that failure and own
+IRQ acceptance, timing and subsequent source work. The bridge does not
+advance the host clock or schedule an IRQ. The SDL observer must refresh
+focus and held state before a poll.

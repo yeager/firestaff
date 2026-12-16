@@ -23610,6 +23610,18 @@ endif()
         ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
     )
 
+    add_executable(test_theron_v1_host_motion_observation
+        tests/test_theron_v1_host_motion_observation.c)
+    target_link_libraries(test_theron_v1_host_motion_observation PRIVATE
+        firestaff_m11 firestaff_m12 firestaff_m10 SDL3::SDL3)
+    if(MSVC)
+        target_compile_options(test_theron_v1_host_motion_observation PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_host_motion_observation PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_host_motion_observation COMMAND test_theron_v1_host_motion_observation)
+    set_tests_properties(theron_v1_host_motion_observation PROPERTIES LABELS "theron;input")
+
     # -- M11 CLI Direct Launch Preparation Boundary ----------------
     # Skip-safe all-games gate: --game may bypass the visible launcher
     # surface, but must still prepare a normal selected M12 game entry
@@ -71098,6 +71110,20 @@ if(BUILD_TESTING AND THERON_SOURCES)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_scene_input_search tests/test_theron_v1_scene_input_search.c)
+    target_link_libraries(test_theron_v1_scene_input_search PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_scene_input_search PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_input_search PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_input_search PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_input_search COMMAND test_theron_v1_scene_input_search)
+    set_tests_properties(theron_v1_scene_input_search PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_v1_scene_input_idle tests/test_theron_v1_scene_input_idle.c)
     target_link_libraries(test_theron_v1_scene_input_idle PRIVATE firestaff_theron)
     target_include_directories(test_theron_v1_scene_input_idle PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
@@ -71304,6 +71330,19 @@ if(BUILD_TESTING AND THERON_SOURCES)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_host_held_direction tests/test_theron_v1_host_held_direction.c)
+    target_link_libraries(test_theron_v1_host_held_direction PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_host_held_direction PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_host_held_direction PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_host_held_direction COMMAND test_theron_v1_host_held_direction)
+    set_tests_properties(theron_v1_host_held_direction PROPERTIES
+        LABELS "theron;input" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_theron_v1_host_motion_pad tests/test_theron_v1_host_motion_pad.c)
     target_link_libraries(test_theron_v1_host_motion_pad PRIVATE firestaff_theron)
     if(MSVC)
@@ -71329,6 +71368,22 @@ if(BUILD_TESTING AND THERON_SOURCES)
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_boot_scene_present_media.py"
         "$<TARGET_FILE:test_theron_v1_boot_scene_present_jp>")
     set_tests_properties(theron_v1_boot_scene_present_jp PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_scene_record_pose tests/test_theron_v1_scene_record_pose.c)
+    target_link_libraries(test_theron_v1_scene_record_pose PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_scene_record_pose PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_record_pose PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_record_pose PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_record_pose COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_record_pose.py"
+        "$<TARGET_FILE:test_theron_v1_scene_record_pose>")
+    set_tests_properties(theron_v1_scene_record_pose PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 

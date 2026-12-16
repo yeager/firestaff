@@ -59,6 +59,7 @@
 #include "firestaff/dm1/v1/resurrection_rename_ui_gate_pc34_compat.h"
 #include "firestaff/dm1/v1/startup_sequence_pc34_compat.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_scene_live_irq_source.h"
 #include "theron_v1_runtime_admission.h"
 #include "theron_v1_track02_campaign_media_discovery.h"
 #include "theron_v1_track02_loader_trace_replay_consistency.h"
@@ -2587,6 +2588,11 @@ M11_GameInputResult M11_GameView_HandlePointerButtonRelease(
  * dispatch input or advance either clock. */
 void M11_GameView_TheronObserveHostMotion(M11_GameViewState *state,
     uint8_t keyboard_pad, int mouse_primary, int focused);
+/* Call only at an accepted native IRQ's POLL_PAD continuation. An invalid
+ * observation or inactive view leaves the IRQ untouched. The caller owns
+ * IRQ timing, recovery and subsequent source continuations. */
+TheronV1SceneLiveIrqResult M11_GameView_TheronPollHostPad(
+    const M11_GameViewState *state,TheronV1SceneLiveIrq *irq);
 int M11_GameView_MapTheronPresentedControlPointToSource(
     const M11_GameViewState* state,
     int presentedX,
