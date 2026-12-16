@@ -1,3 +1,6 @@
+- 2026-12-16: Restore Atari inventory F0339 object indicator from C018/C019.
+  The original-media HUD test checks transparent pixels for both states.
+
 - 2026-12-14: Add an original-media dynamic Atari CSB HUD assertion. The
   authenticated ST 2.1 C04 enters C6 and lands a C38 attack on the original
   C127 champion; the following production M11 frame is checked against the

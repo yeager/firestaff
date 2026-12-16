@@ -6133,6 +6133,34 @@ static int m11_csb_atari_st_draw_food_water_panel(M11_GameViewState *state,
     return 1;
 }
 
+/* ReDMCSB PANEL.C F0342:1472 finishes by calling F0339:504.
+ * DATA.C:315 places C018/C019 at viewport (83,57), 16x9.
+ * The object description indicator is separate from the C202/C203 eye button. */
+static int m11_csb_atari_st_draw_object_indicator(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile, uint8_t *pixels)
+{
+    const uint8_t *source = NULL;
+    uint16_t thing;
+    int owner, width = 0, height = 0;
+    if (!state || !profile || !pixels || !state->inventoryPanelActive ||
+        state->candidateMirrorPanelActive || state->dm1PressingMouth ||
+        !profile->runtime.party_state_valid) return 1;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount) return 1;
+    thing = state->v1EyePressActive ?
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) :
+        profile->runtime.party_state.Champions[owner].Slots[CSB_V1_SLOT_ACTION_HAND];
+    if (thing == THING_NONE || thing == THING_ENDOFLIST) return 1;
+    if (!m11_csb_csbwin_hud_source_resolver(
+            state, state->v1EyePressActive ? 19u : 18u, &source, &width, &height) ||
+        !source || width != 16 || height != 9) return 0;
+    for (int y = 0; y < 9; ++y)
+        for (int x = 0; x < 16; ++x)
+            if (source[y * 16 + x] != 8u)
+                pixels[(33 + 57 + y) * 320 + 48 + 83 + x] = source[y * 16 + x];
+    return 1;
+}
+
 /* Character.cpp::TAG014af6 keeps a fixed three-column field even when the
  * input would have a fourth digit: it returns byte 1 of its four-byte scratch
  * buffer. Keep the unusual source behavior rather than using host printf
@@ -6579,6 +6607,7 @@ static int m11_csb_present_atari_st_runtime_hud(
          * an open chest. The CSBWin text path has different glyph spacing. */
         (void)m11_csb_draw_atari_st_inventory_values(state, candidate);
         if (!m11_csb_compose_csbwin_chest(state, profile, &layout, candidate)) return 0;
+        if (!m11_csb_atari_st_draw_object_indicator(state, profile, candidate)) return 0;
     }
     memset(champion_bars, 0, sizeof(champion_bars));
     for (y = 0; y < state->world.party.championCount && y < 4; ++y) {

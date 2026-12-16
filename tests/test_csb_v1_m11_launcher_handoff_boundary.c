@@ -7054,6 +7054,83 @@ static void expect_atari_native_food_panel(M11_GameViewState *view)
     free(frame);
 }
 
+/* PANEL.C F0342/F0339: source arrow/eye is transparent C08 at
+ * G0033, independently of the C202/C203 eye button. */
+static void expect_atari_native_object_indicator(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    const CSB_V1_DungeonData *d;
+    unsigned char *frame = malloc(320u * 200u);
+    uint16_t saved_slot, saved_hand, thing = THING_NONE;
+    int inventory, food, eye, mouth, ordinal, hand_present;
+    unsigned int mismatch = 0, opaque = 0;
+    if (!profile || !profile->runtime.party_state_valid ||
+        profile->runtime.party_state.ChampionCount < 1 ||
+        !(d = profile->runtime.dungeon_handle) || !frame ||
+        !view->world.party.champions[0].present) {
+        expect_true(0, "Atari object indicator has native dungeon and champion");
+        free(frame);
+        return;
+    }
+    for (int i = 0; i < d->thing_type_counts[THING_TYPE_WEAPON]; ++i) {
+        int type = -1, size = 0;
+        uint16_t candidate = (uint16_t)((THING_TYPE_WEAPON << 10) | i);
+        const uint8_t *record = csb_v1_dungeon_get_thing_record(d, candidate, &type, NULL, &size);
+        if (record && type == THING_TYPE_WEAPON && size >= 4 &&
+            csb_v1_boot_runtime_object_icon_index_pc34(profile, candidate) >= 0) {
+            thing = candidate;
+            break;
+        }
+    }
+    expect_true(thing != THING_NONE, "Atari F0339 fixture uses an original weapon record");
+    if (thing == THING_NONE) { free(frame); return; }
+    saved_slot = profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND];
+    saved_hand = view->leaderHandThing;
+    hand_present = view->leaderHandObjectPresent;
+    inventory = view->inventoryPanelActive;
+    food = view->v1FoodWaterPanelActive;
+    eye = view->v1EyePressActive;
+    mouth = view->dm1PressingMouth;
+    ordinal = view->dm1InventoryChampionOrdinal;
+    view->inventoryPanelActive = 1;
+    view->v1FoodWaterPanelActive = 0;
+    view->dm1PressingMouth = 0;
+    view->dm1InventoryChampionOrdinal = 1;
+    profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = thing;
+    for (int mode = 0; mode < 2; ++mode) {
+        const M11_AssetSlot *asset;
+        view->v1EyePressActive = mode;
+        view->leaderHandThing = thing;
+        view->leaderHandObjectPresent = 1;
+        memset(frame, 0, 320u * 200u);
+        M11_GameView_Draw(view, frame, 320, 200);
+        asset = M11_AssetLoader_Load(&view->assetLoader, mode ? 19u : 18u);
+        if (!asset || !asset->loaded || !asset->pixels || asset->width != 16 || asset->height != 9) {
+            ++mismatch;
+            continue;
+        }
+        for (int y = 0; y < 9; ++y)
+            for (int x = 0; x < 16; ++x) {
+                unsigned char color = asset->pixels[y * 16 + x];
+                if (color != 8u) {
+                    ++opaque;
+                    mismatch += frame[(90 + y) * 320 + 131 + x] != color;
+                }
+            }
+    }
+    expect_true(opaque > 0 && mismatch == 0,
+        "Atari F0339 uses original transparent arrow and eye at G0033");
+    profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = saved_slot;
+    view->leaderHandThing = saved_hand;
+    view->leaderHandObjectPresent = hand_present;
+    view->inventoryPanelActive = inventory;
+    view->v1FoodWaterPanelActive = food;
+    view->v1EyePressActive = eye;
+    view->dm1PressingMouth = mouth;
+    view->dm1InventoryChampionOrdinal = ordinal;
+    free(frame);
+}
+
 static void expect_atari_native_spell_strip(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
@@ -7503,6 +7580,7 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
             expect_atari_first_mirror_from_fresh_start(&view);
             expect_atari_native_door_ornament(&view);
             expect_atari_native_food_panel(&view);
+            expect_atari_native_object_indicator(&view);
             expect_atari_native_spell_strip(&view);
             expect_atari_native_inventory_borders(&view);
             expect_atari_native_inventory_load(&view);

@@ -9,6 +9,7 @@
 - Restore FM Towns object and mouth controls, Atari load and food panels,
   and Amiga entrance geometry.
 - Avoid stack exhaustion in the Atari inventory HUD.
+- Draw the Atari inventory object indicator in its native position.
 - Reuse the Atari viewport between source ticks to avoid advancing random
   state on host repaint. Exact input wait cadence remains open.
 

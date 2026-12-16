@@ -2847,3 +2847,7 @@ captures are still needed for full opening-frame parity.
   does not include FMT_FNT.ROM; verify the F0340/F0644 glyph raster with
   an authenticated font source. The two ASCII scrolls are special
   MAGICMAP and CREANAME routes.
+
+The Atari F0339 object indicator now uses the native C018/C019 graphics at
+(83,57), independently of the eye button. Original-media tests check both
+transparent states. Full inventory parity remains unverified.
