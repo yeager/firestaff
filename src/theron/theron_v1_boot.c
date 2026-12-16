@@ -241,7 +241,7 @@ static int boot_init_source_theron_party(
     memset(&profile->compact_font, 0, sizeof profile->compact_font);
     memset(&profile->scene_record_payload_jp, 0, sizeof profile->scene_record_payload_jp);
     memset(&profile->scene_slot_source_jp, 0, sizeof profile->scene_slot_source_jp);
-    memset(&profile->scene_record_snapshot_us, 0, sizeof profile->scene_record_snapshot_us);
+    memset(&profile->scene_record_payload_us, 0, sizeof profile->scene_record_payload_us);
     if (initialized && (variant == THERON_TRACK02_VARIANT_JP_BIN ||
                         variant == THERON_TRACK02_VARIANT_US_BIN ||
                         variant == THERON_TRACK02_VARIANT_US_ISO ||
@@ -262,8 +262,8 @@ static int boot_init_source_theron_party(
     }
     if (initialized && (variant == THERON_TRACK02_VARIANT_US_BIN ||
                         variant == THERON_TRACK02_VARIANT_US_ISO))
-        (void)theron_v1_scene_record_snapshot_read_us(bytes, length,
-            profile->graphics_md5, &profile->scene_record_snapshot_us);
+        (void)theron_v1_scene_record_payload_read_us(bytes, length,
+            profile->graphics_md5, &profile->scene_record_payload_us);
     free(bytes);
     free(user_data);
     (void)sector_count;

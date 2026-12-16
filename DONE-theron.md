@@ -1,3 +1,12 @@
+## 2026-12-16 — retain regional scene text and prepare JP stages
+
+The JP stage owner composes the initial-ground text lookup, direction,
+random words, bounds and postprocessing through the successful allocation
+path. The US reader retains decoded text tails alongside the existing
+bounds projection. Both retain explicit caller-owned live inputs.
+See [JP stage ownership](docs/THERON_V1_SCENE_STAGE_OWNER_JP.md) and
+[US text payload](docs/THERON_V1_SCENE_RECORD_PAYLOAD_US.md).
+
 ## 2026-12-16 — coordinate source display startup
 
 The startup coordinator connects the bounded geometry and cold-display

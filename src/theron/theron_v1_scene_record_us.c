@@ -1,4 +1,5 @@
 #include "theron_v1_scene_record_us.h"
+#include "theron_v1_scene_text_us_internal.h"
 #include "theron_v1_map_chain_step.h"
 #include "theron_v1_scene_bounds.h"
 #include "theron_v1_track02.h"
@@ -152,16 +153,18 @@ static bool source_ready(const uint8_t *track, size_t size, const char *md5)
 /* $535F clears the low three bits and shifts right twice. The JP
  * routine shifts three times. $DBDF adds the resulting byte offset
  * directly to $71D8. $DB9F selects $0A for mode $82. */
-static bool decode_bounds(const uint8_t bank[8192], uint16_t packed,
-    uint16_t words[3])
+bool theron_v1_scene_text_decode_us(const uint8_t bank[8192], uint16_t packed,
+    uint16_t words[3], uint8_t tail[32], bool *tail_valid)
 {
     unsigned start = 0x11d8u + ((packed & 0xfff8u) >> 2u);
-    unsigned mode = 0, pos = 0;
+    unsigned mode = 0, pos = 0, fields_end = 0;
+    bool have_bounds = false;
     uint8_t text[256];
+    if (tail_valid) *tail_valid = false;
     if (start >= 8192u) return false;
     for (unsigned n = 0; pos < sizeof text; ++n) {
         unsigned at = start + 2u * (n / 3u);
-        if (at + 1u >= 8192u) return false;
+        if (at + 1u >= 8192u) return have_bounds;
         unsigned pair = bank[at] | (unsigned)bank[at + 1u] << 8u;
         unsigned symbol = (pair >> (10u - 5u * (n % 3u))) & 31u;
         if (mode) {
@@ -170,12 +173,12 @@ static bool decode_bounds(const uint8_t bank[8192], uint16_t packed,
             for (unsigned k = 0; k < count; ++k) {
                 uint8_t c = bank[0x1450u + index + k];
                 if (!c) break;
-                if (pos >= sizeof text) return false;
+                if (pos >= sizeof text) return have_bounds;
                 text[pos++] = c;
             }
             mode = 0;
         } else if (symbol == 31u) {
-            return false;
+            return have_bounds;
         } else if (symbol >= 29u) {
             mode = symbol;
         } else {
@@ -184,23 +187,35 @@ static bool decode_bounds(const uint8_t bank[8192], uint16_t packed,
                         symbol == 27u ? 0x2eu : 0x0au;
             text[pos++] = c;
         }
-        /* $D55F copies three newline-terminated fields, skips two
-         * bytes and reads three four-byte values via $D4BA. */
-        unsigned line = 0, i = 0;
-        for (; i < pos && line < 3u; ++i)
-            if (text[i] == 0x0au) ++line;
-        if (line != 3u || pos < i + 14u) continue;
-        if (!text[i] || !text[i+1u] || text[i] & 0x80u ||
-            text[i+1u] & 0x80u) return false;
-        i += 2u;
-        for (unsigned k = 0; k < 12u; ++k)
-            if (text[i+k] < 0x41u || text[i+k] > 0x50u) return false;
-        for (unsigned k = 0; k < 3u; ++k)
-            if (!theron_v1_scene_bounds_decode(text + i + 4u*k, &words[k]))
-                return false;
-        return true;
+        if (!have_bounds) {
+            unsigned line = 0, i = 0;
+            for (; i < pos && line < 3u; ++i)
+                if (text[i] == 0x0au) ++line;
+            if (line != 3u || pos < i + 14u) continue;
+            if (!text[i] || !text[i+1u] || text[i] & 0x80u ||
+                text[i+1u] & 0x80u) return false;
+            i += 2u;
+            for (unsigned k = 0; k < 12u; ++k)
+                if (text[i+k] < 0x41u || text[i+k] > 0x50u) return false;
+            for (unsigned k = 0; k < 3u; ++k)
+                if (!theron_v1_scene_bounds_decode(text + i + 4u*k, &words[k]))
+                    return false;
+            have_bounds = true;
+            fields_end = i + 12u;
+            /* Bounds retain the original reader's acceptance contract. */
+            if (!tail || !tail_valid) return true;
+        }
+        if (have_bounds && pos >= fields_end + 32u) {
+            for (unsigned i = 0; i < 32u; ++i) {
+                uint8_t c = text[fields_end+i];
+                if (!c || (c & 0x80u)) return true;
+            }
+            memcpy(tail, text + fields_end, 32u);
+            *tail_valid = true;
+            return true;
+        }
     }
-    return false;
+    return have_bounds;
 }
 
 static bool load_projection(const uint8_t *track, size_t size, const char *md5,
@@ -224,7 +239,7 @@ static bool load_projection(const uint8_t *track, size_t size, const char *md5,
             if (t == 2u) at += 2u;
             uint16_t word = (uint16_t)(bank74[at] | (uint16_t)bank74[at+1u] << 8u);
             result->entries[offsets[t]+i] = word;
-            if (t == 2u && decode_bounds(bank75,word,result->bounds[i]))
+            if (t == 2u && theron_v1_scene_text_decode_us(bank75,word,result->bounds[i],NULL,NULL))
                 result->valid_bounds[i] = 1;
         }
     }
@@ -297,7 +312,7 @@ bool theron_v1_scene_record_bounds_from_handle_us(const uint8_t *track,
         if (t == 2u) {
             uint16_t packed = (uint16_t)(fields[2] | (uint16_t)fields[3] << 8u);
             uint16_t words[3];
-            if (!decode_bounds(bank75,packed,words)) return false;
+            if (!theron_v1_scene_text_decode_us(bank75,packed,words,NULL,NULL)) return false;
             TheronV1SceneRecordReceipt result = {handle,(uint16_t)address,
                 packed,0x74,(uint8_t)(n-1u)};
             if (!theron_v1_scene_bounds_store(table,table_size,stage_offset,words))

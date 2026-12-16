@@ -69379,6 +69379,38 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
         SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_stage_owner_jp.c")
+    add_executable(test_theron_v1_scene_stage_owner_jp tests/test_theron_v1_scene_stage_owner_jp.c)
+    target_link_libraries(test_theron_v1_scene_stage_owner_jp PRIVATE firestaff_theron)
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_scene_stage_owner_jp PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_scene_stage_owner_jp PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_scene_stage_owner_jp_media COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_stage_owner_jp_media.py"
+        "$<TARGET_FILE:test_theron_v1_scene_stage_owner_jp>")
+    add_test(NAME theron_v1_scene_stage_owner_jp_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_stage_owner_jp_source.py")
+    set_tests_properties(theron_v1_scene_stage_owner_jp_media theron_v1_scene_stage_owner_jp_source
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_record_payload_us.c")
+    add_executable(test_theron_v1_scene_record_payload_us tests/test_theron_v1_scene_record_payload_us.c)
+    target_link_libraries(test_theron_v1_scene_record_payload_us PRIVATE firestaff_theron)
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_scene_record_payload_us PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_scene_record_payload_us PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_scene_record_payload_us_media COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_record_payload_us_media.py"
+        "$<TARGET_FILE:test_theron_v1_scene_record_payload_us>")
+    set_tests_properties(theron_v1_scene_record_payload_us_media
+        PROPERTIES SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
+endif()
+
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_slot.c")
     add_executable(test_theron_v1_scene_slot tests/test_theron_v1_scene_slot.c)
     target_link_libraries(test_theron_v1_scene_slot PRIVATE firestaff_theron)
