@@ -13312,3 +13312,7 @@ native scene or timing parity.
 - Composed the host pad sample with the bounded IRQ queue path. See [host IRQ queue](docs/theron-host-irq-queue.md).
 
 - Added the source-backed draw-cache clear to native VDC writes. See [draw cache clear](docs/theron-scene-draw-cache-clear.md).
+
+- Bound the US initial draw to validated stage-name RAM. The JP/US media test
+  checks ordered writes against the explicit text route. See
+  [cold composition](docs/theron-scene-cold-composition.md).

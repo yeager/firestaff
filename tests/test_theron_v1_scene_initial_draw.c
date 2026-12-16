@@ -37,6 +37,46 @@ int main(int argc, char **argv)
     bool jp = !strcmp(argv[2], "b7afb338ad31be1025b53f9aff12d73a") ||
               !strcmp(argv[2], "62a39bbf43415c9739c41c2481080a49");
     if (jp) assert(theron_v1_scene_stage_text_names_read_jp(raw, (size_t)length, argv[2], &names));
+    if (!jp) {
+        TheronV1SceneStageTextNamesUS us_names;
+        assert(theron_v1_scene_stage_text_names_read_us(raw, (size_t)length, argv[2], &us_names));
+        unsigned index = 0;
+        while (index < 17u && !us_names.valid[index]) ++index;
+        assert(index < 17u);
+        for (unsigned stage = 0; stage < 4u; ++stage) {
+            TheronV1SceneRecordPayload receipt = {0};
+            TheronV1SceneStageTextRamUS ram = {{0}};
+            TheronV1SceneStageSlot slots[4] = {{0}};
+            uint8_t rows[16] = {0}, af[6], ef[6], ap = 0xff, ep = 0xff;
+            receipt.stage = (uint8_t)stage;
+            receipt.record.selected_handle = (uint16_t)(0x0800u + index);
+            receipt.record.packed = us_names.packed[index];
+            assert(theron_v1_scene_stage_text_ram_write_us(&us_names, &receipt, &ram));
+            slots[stage].bound_2977 = 0xaf;
+            memcpy(af, assets.neighbors.initial_flags, sizeof af);
+            memcpy(ef, af, sizeof ef);
+            theron_v1_vdc_device_init(&actual);
+            theron_v1_vdc_device_init(&expected);
+            Writes a = {0, 0}, e = {0, 0};
+            theron_v1_vdc_device_set_vwr_observer(&actual, observe, &a);
+            theron_v1_vdc_device_set_vwr_observer(&expected, observe, &e);
+            assert(theron_v1_scene_initial_draw_with_text_to_vdc(&expected, &assets,
+                &font, &text_source, ram.bytes + 8u * stage, 8u, slots,
+                (uint8_t)(stage + 1u), &ep, (uint8_t)stage, ef, 0, rows));
+            assert(theron_v1_scene_initial_draw_with_ram_us(&actual, &assets, &font,
+                &text_source, &ram, slots, (uint8_t)(stage + 1u), &ap,
+                (uint8_t)stage, af, 0, rows));
+            assert(a.count && a.count == e.count && a.hash == e.hash && ap == ep);
+            assert(!memcmp(af, ef, sizeof af));
+            assert(!memcmp(actual.vram, expected.vram, sizeof actual.vram));
+            before = actual;
+            memset(ram.bytes + 8u * stage, 0x41, 8u);
+            assert(!theron_v1_scene_initial_draw_with_ram_us(&actual, &assets, &font,
+                &text_source, &ram, slots, (uint8_t)(stage + 1u), &ap,
+                (uint8_t)stage, af, 0, rows));
+            assert(!memcmp(&before, &actual, sizeof actual));
+        }
+    }
     free(raw);
 
     /* The cold JP trace supplies the live text for stage zero. */

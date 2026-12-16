@@ -29,3 +29,9 @@ The host scan interface also supports advancing a single physical line after
 frame begin. The caller owns CPU work, DMA and IRQ delivery through callbacks.
 The full-frame helper uses the same step operation and retains its bounded
 wrap limit. Partial failure requires caller recovery.
+
+The US initial-draw adapter resolves the name from the US stage RAM and
+validates its regional pointers and termination before composing the ordered
+VDC writes. The media test compares this route with the explicit text route
+for all four stages using names decoded from authentic US records. This does
+not establish US cold scheduling or a captured US screen.

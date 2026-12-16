@@ -114,3 +114,19 @@ bool theron_v1_scene_initial_draw_with_ram_jp(Theron_V1_VdcDevice *device,
         text_source, ram->bytes + 8u * stage, 8u, slots, active_count,
         previous_stage, stage, flags, direction, rows);
 }
+
+bool theron_v1_scene_initial_draw_with_ram_us(Theron_V1_VdcDevice *device,
+    const TheronV1SceneAssets *assets, const TheronV1CompactFont *font,
+    const TheronV1SceneStageTextSource *text_source,
+    const TheronV1SceneStageTextRamUS *ram,
+    const TheronV1SceneStageSlot slots[4], uint8_t active_count,
+    uint8_t *previous_stage, uint8_t stage, uint8_t flags[6],
+    uint8_t direction, const uint8_t rows[16])
+{
+    TheronV1SceneStageTextMeasureUS measure;
+    if (!theron_v1_scene_stage_text_measure_us(text_source, ram, stage, &measure))
+        return false;
+    return theron_v1_scene_initial_draw_with_text_to_vdc(device, assets, font,
+        text_source, ram->bytes + 8u * stage, 8u, slots, active_count,
+        previous_stage, stage, flags, direction, rows);
+}
