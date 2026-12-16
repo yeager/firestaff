@@ -24623,6 +24623,51 @@ static int csb_v1_runtime_door_hits_group(
     return 1;
 }
 
+/* TIMELINE.C F0241 calls F0324 before reopening an occupied door.
+ * Queue F0321 damage rather than changing health during the timeline pass. */
+static void csb_v1_runtime_door_hits_party(
+    CSB_V1_RuntimeProfile *profile)
+{
+    struct RngState_Compat rng;
+    int i;
+    if (!profile || !profile->party_state_valid) return;
+    if (profile->csbwin_random_seed_valid) rng.seed = profile->csbwin_random_seed;
+    else F0730_COMBAT_RngInit_Compat(&rng, profile->dungeon_seed ^
+        profile->game_time ^ UINT32_C(0xF0241));
+    for (i = 0; i < profile->party_state.ChampionCount &&
+                i < CSB_V1_MAX_CHAMPIONS; ++i) {
+        struct CombatantChampionSnapshot_Compat defender;
+        int attack = 4 + F0732_COMBAT_RngRandom_Compat(&rng, 2);
+        int damage = 0, wounds = 0;
+        /* F0241's unparenthesized expression evaluates to 0x0004
+         * (the original head wound bit), even for horizontal doors. */
+        if (!csb_v1_runtime_fill_defender_combat_snapshot(
+                profile, i, COMBAT_ATTACK_SELF, &defender) ||
+            !F0739b_COMBAT_ScaleChampionDamageF0321Rng_Compat(
+                COMBAT_ATTACK_SELF, attack, 0x0004, &defender, &rng,
+                &damage, NULL) || damage <= 0 ||
+            !F0739c_COMBAT_SelectChampionWoundsF0321ForSourceRng_Compat(
+                damage, 0x0004, &defender, &rng, &wounds, NULL) ||
+            damage > UINT16_MAX - profile->champion_pending_damage[i]) continue;
+        profile->champion_pending_damage[i] += (uint16_t)damage;
+        profile->champion_pending_wounds[i] |= (uint16_t)wounds;
+    }
+    if (profile->csbwin_random_seed_valid) profile->csbwin_random_seed = rng.seed;
+}
+
+static void csb_v1_runtime_door_sound(
+    CSB_V1_RuntimeProfile *profile,
+    const struct DM1_DispatchRecord_V1 *record, int sound_index)
+{
+    CsbV1AudioRequest sound;
+    memset(&sound, 0, sizeof(sound));
+    sound.soundIndex = (int16_t)sound_index;
+    sound.mapX = (int16_t)record->mapX;
+    sound.mapY = (int16_t)record->mapY;
+    sound.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+    (void)csb_v1_runtime_request_source_sound(profile, &sound);
+}
+
 static void csb_v1_runtime_apply_door_timeline_record(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record)
@@ -24649,6 +24694,16 @@ static void csb_v1_runtime_apply_door_timeline_record(
         effect = (door_state == 0) ? DM1_EFFECT_CLEAR : DM1_EFFECT_SET;
     }
     if (effect != DM1_EFFECT_SET && effect != DM1_EFFECT_CLEAR) return;
+    if (effect == DM1_EFFECT_CLEAR && door_state != 0 &&
+        profile->current_level == record->mapIndex &&
+        profile->party_x == record->mapX && profile->party_y == record->mapY &&
+        profile->party_state_valid && profile->party_state.ChampionCount > 0) {
+        *square = (uint8_t)(*square & (uint8_t)~0x07u);
+        csb_v1_runtime_door_hits_party(profile);
+        csb_v1_runtime_door_sound(profile, record, CSB_V1_SOUND_PARTY_DAMAGED);
+        csb_v1_runtime_schedule_door_animation_followup(profile, record, effect);
+        return;
+    }
     if (effect == DM1_EFFECT_CLEAR && csb_v1_runtime_door_hits_group(
             profile, record->mapIndex, record->mapX, record->mapY, door_state)) {
         next_state = door_state > 0 ? door_state - 1 : 0;
@@ -24665,6 +24720,7 @@ static void csb_v1_runtime_apply_door_timeline_record(
     if (next_state < 0) next_state = 0;
     if (next_state > 4) next_state = 4;
     *square = (uint8_t)((*square & (uint8_t)~0x07u) | (uint8_t)next_state);
+    csb_v1_runtime_door_sound(profile, record, CSB_V1_SOUND_DOOR_RATTLE);
     if ((effect == DM1_EFFECT_SET && next_state != 0) ||
         (effect == DM1_EFFECT_CLEAR && next_state != 4)) {
         csb_v1_runtime_schedule_door_animation_followup(

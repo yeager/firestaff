@@ -9522,6 +9522,27 @@ static const M11_GameViewState *m11_csb_v1_party_hud_source_state(
      * M11 party cannot paint names, bars, hands, or position icons. */
     *out_state = *state;
     out_state->world.party = receipt.party.party;
+    /* CHAMDRAW.C F0292 reads the live GAMEBLOCK shield fields and
+     * CHARDESC::ShieldDefense. A saved game may enter through this
+     * presenter before the M11 world has received any magic updates. */
+    {
+        const CSB_V1_RuntimeProfile *runtime =
+            &((const CSB_V1_BootProfile *)state->csbBootProfile)->runtime;
+        int index;
+        if (runtime->party_state_valid) {
+            out_state->world.magic.partyShieldDefense =
+                runtime->party_state.ShieldDefense;
+            out_state->world.magic.fireShieldDefense =
+                runtime->party_state.FireShieldDefense;
+            out_state->world.magic.spellShieldDefense =
+                runtime->party_state.SpellShieldDefense;
+            for (index = 0; index < receipt.party.party.championCount &&
+                            index < CHAMPION_MAX_PARTY; ++index) {
+                out_state->world.lifecycle.champions[index].shieldDefense =
+                    (int16_t)runtime->party_state.Champions[index].ShieldStrength;
+            }
+        }
+    }
     out_state->leaderHandObjectPresent = receipt.leader_hand_present;
     out_state->leaderHandThing = receipt.leader_hand_thing;
     out_state->leaderHandIconIndex = receipt.leader_hand_icon_index;
@@ -10092,6 +10113,8 @@ static void m11_draw_csb_fmtowns_inventory_values(
                 (unsigned char)values[i][c], 13u, 12, 1);
 }
 
+#include "m11_csb_magic_map.inc"
+
 static int m11_draw_csb_v1_inventory_surface(
     M11_GameViewState *state,
     unsigned char *framebuffer,
@@ -10211,6 +10234,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                     framebufferHeight);
         m11_draw_csb_fmtowns_inventory_values(state, framebuffer,
                                                framebufferWidth, framebufferHeight);
+        m11_draw_csb_fmtowns_magic_map_for_scroll(state, framebuffer,
+                                                  framebufferWidth, framebufferHeight);
         return 1;
     }
     /* CSB owns the C017/C040 composition and M11 receives only its completed
@@ -10239,6 +10264,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                 framebufferHeight);
     m11_draw_csb_fmtowns_inventory_values(state, framebuffer,
                                         framebufferWidth, framebufferHeight);
+    m11_draw_csb_fmtowns_magic_map_for_scroll(state, framebuffer,
+                                              framebufferWidth, framebufferHeight);
     return 1;
 }
 
@@ -85172,12 +85199,20 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                         const M11_AssetSlot* borderAsset = M11_AssetLoader_Load(
                             (M11_AssetLoader*)&state->assetLoader, borderGfx);
                         if (borderAsset &&
-                            DM1_ChampionPanel_AssetSurfaceAccepted(
+                            (DM1_ChampionPanel_AssetSurfaceAccepted(
                                 (int)borderGfx, (int)borderGfx,
                                 borderAsset->loaded,
                                 borderAsset->pixels != NULL,
                                 borderAsset->width, borderAsset->height,
-                                slotW, slotH)) {
+                                slotW, slotH) ||
+                             /* Atari native C037..C039 rows are padded to
+                              * 16 pixels. Their extra pixels are C10
+                              * transparent; the status box uses 67 pixels. */
+                             (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                              borderAsset->loaded && borderAsset->pixels &&
+                              borderAsset->graphicIndex == borderGfx &&
+                              borderAsset->width == ((slotW + 15) / 16) * 16 &&
+                              borderAsset->height == slotH))) {
                             int borderX;
                             int borderY;
                             int borderW;
@@ -85194,7 +85229,9 @@ static void m11_draw_party_panel(const M11_GameViewState* state,
                             M11_AssetLoader_BlitRegion(borderAsset,
                                 0, 0, borderW, borderH,
                                 framebuffer, framebufferWidth, framebufferHeight,
-                                borderX, borderY, 0); /* transparentColor=0 (black) */
+                                borderX, borderY,
+                                state->sourceKind == M11_GAME_SOURCE_CSB_BOOT
+                                    ? 10 : 0); /* F0659: C10 flesh is transparent */
                         }
                     }
                 }

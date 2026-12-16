@@ -93,4 +93,38 @@ typedef struct RedmcsbF0804Request_Compat {
 int F0804_DrawMagicMap_Compat(const RedmcsbF0804Request_Compat *request,
                               const RedmcsbF0804Callbacks_Compat *callbacks);
 
+/*
+ * PANEL.C F0341:912-960 composes C024, C615..C618 and the C614
+ * seven-by-seven grid through F0804. The host resolves the native zone
+ * origin and owns the graphics, font and map data.
+ */
+typedef struct RedmcsbMagicMapPanelRequest_Compat {
+    RedmcsbF0804Request_Compat tile;
+    int16_t mapIndex;
+    int16_t partyMapIndex;
+    int16_t priestDirectionOrdinal; /* zero means use the party pose */
+    int16_t priestMapIndex;
+    int16_t priestX;
+    int16_t priestY;
+    int16_t partyDirection;
+    int16_t panelGridX; /* F0636(C614), including its one-pixel margin */
+    int16_t panelGridY;
+} RedmcsbMagicMapPanelRequest_Compat;
+
+typedef struct RedmcsbMagicMapPanelHooks_Compat {
+    void *context;
+    int (*drawPanel)(void *context); /* C024 to C101, red transparent */
+    void (*drawSymbol)(void *context, int16_t zone, int16_t glyph,
+                       int16_t foreground, int16_t background);
+    int (*selectMap)(void *context, int16_t mapIndex);
+} RedmcsbMagicMapPanelHooks_Compat;
+
+/* Restores the party map after a priest view, including on tile failure.
+ * Tile callbacks must implement F0172 for the selected map, including the
+ * source's out-of-bounds wall behavior. Returns zero on missing material. */
+int redmcsb_f0341_draw_magic_map_panel_pc34_compat(
+    const RedmcsbMagicMapPanelRequest_Compat *request,
+    const RedmcsbMagicMapPanelHooks_Compat *panel,
+    const RedmcsbF0804Callbacks_Compat *tiles);
+
 #endif

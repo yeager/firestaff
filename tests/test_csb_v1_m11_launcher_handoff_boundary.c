@@ -6160,6 +6160,102 @@ static void expect_atari_mini_native_d1c_weapon(M11_GameViewState *view,
     free(save_bytes);
 }
 
+/* CHAMDRAW.C F0292 draws C037/C038/C039 from the live party and
+ * champion shield fields. Simulate a native loaded state with stale M11
+ * magic to check the actual Atari framebuffer against the decoded assets. */
+static void expect_atari_native_shield_borders(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    unsigned char *baseline = malloc(320u * 200u);
+    unsigned char *frame = malloc(320u * 200u);
+    int16_t fire, spell, party, old_fire, old_spell, old_party, old_champion;
+    uint16_t champion;
+    int graphic;
+    if (!profile || !profile->runtime.party_state_valid ||
+        profile->runtime.party_state.ChampionCount < 1 ||
+        profile->runtime.party_state.Champions[0].CurrentHealth <= 0) {
+        expect_true(0, "Atari shield test has a living native champion");
+        free(baseline);
+        free(frame);
+        return;
+    }
+    if (!baseline || !frame) {
+        expect_true(0, "Atari shield test allocates framebuffers");
+        free(baseline);
+        free(frame);
+        return;
+    }
+    fire = profile->runtime.party_state.FireShieldDefense;
+    spell = profile->runtime.party_state.SpellShieldDefense;
+    party = profile->runtime.party_state.ShieldDefense;
+    champion = profile->runtime.party_state.Champions[0].ShieldStrength;
+    profile->runtime.party_state.FireShieldDefense = 0;
+    profile->runtime.party_state.SpellShieldDefense = 0;
+    profile->runtime.party_state.ShieldDefense = 0;
+    profile->runtime.party_state.Champions[0].ShieldStrength = 0;
+    old_fire = view->world.magic.fireShieldDefense;
+    old_spell = view->world.magic.spellShieldDefense;
+    old_party = view->world.magic.partyShieldDefense;
+    old_champion = view->world.lifecycle.champions[0].shieldDefense;
+    view->world.magic.fireShieldDefense = 0;
+    view->world.magic.spellShieldDefense = 0;
+    view->world.magic.partyShieldDefense = 0;
+    view->world.lifecycle.champions[0].shieldDefense = 0;
+    memset(baseline, 0, 320u * 200u);
+    M11_GameView_Draw(view, baseline, 320, 200);
+    for (graphic = 37; graphic <= 39; ++graphic) {
+        const M11_AssetSlot *asset;
+        unsigned int matching = 0, changed = 0, transparent = 0, damaged = 0;
+        int x, y;
+        profile->runtime.party_state.ShieldDefense = graphic == 37 ? 30 : 0;
+        profile->runtime.party_state.FireShieldDefense = graphic == 38 ? 30 : 0;
+        profile->runtime.party_state.SpellShieldDefense = graphic == 39 ? 30 : 0;
+        memset(frame, 0, 320u * 200u);
+        M11_GameView_Draw(view, frame, 320, 200);
+        asset = M11_AssetLoader_Load(&view->assetLoader, (unsigned int)graphic);
+        if (asset && asset->loaded && asset->pixels &&
+            asset->width == 80 && asset->height == 29) {
+            for (y = 0; y < 29; ++y) {
+                for (x = 0; x < 67; ++x) {
+                    unsigned char source = asset->pixels[y * asset->width + x];
+                    size_t pixel = (size_t)y * 320u + (size_t)x;
+                    if (source != 10 && frame[pixel] == source &&
+                        baseline[pixel] != frame[pixel]) {
+                        ++matching;
+                    }
+                    if (source == 10 && baseline[pixel] != 10) {
+                        ++transparent;
+                        if (frame[pixel] != baseline[pixel]) ++damaged;
+                    }
+                    if (frame[pixel] != baseline[pixel]) ++changed;
+                }
+            }
+        }
+        expect_true(matching > 0 && changed > 0,
+                    "Atari F0292 native shield paints original C037/C038/C039 pixels");
+        expect_true(transparent > 0 && damaged == 0,
+                    "Atari F0659 preserves pixels under C10 flesh transparency");
+    }
+    profile->runtime.party_state.FireShieldDefense = 0;
+    profile->runtime.party_state.SpellShieldDefense = 0;
+    profile->runtime.party_state.ShieldDefense = 0;
+    profile->runtime.party_state.Champions[0].ShieldStrength = 1;
+    memset(frame, 0, 320u * 200u);
+    M11_GameView_Draw(view, frame, 320, 200);
+    expect_true(memcmp(frame, baseline, 67u) != 0,
+                "Atari F0292 individual native champion shield reaches the status box");
+    profile->runtime.party_state.FireShieldDefense = fire;
+    profile->runtime.party_state.SpellShieldDefense = spell;
+    profile->runtime.party_state.ShieldDefense = party;
+    profile->runtime.party_state.Champions[0].ShieldStrength = champion;
+    view->world.magic.fireShieldDefense = old_fire;
+    view->world.magic.spellShieldDefense = old_spell;
+    view->world.magic.partyShieldDefense = old_party;
+    view->world.lifecycle.champions[0].shieldDefense = old_champion;
+    free(baseline);
+    free(frame);
+}
+
 static void run_real_atari_st_launcher_handoffs_if_available(void) {
     static const int requested_modes[] = {
         M12_PRESENTATION_V1_ORIGINAL,
@@ -6477,6 +6573,7 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
                     "Atari ST runtime retains M12's resolved presentation mode");
         if (requested == M12_PRESENTATION_V1_ORIGINAL) {
             expect_atari_first_mirror_from_fresh_start(&view);
+            expect_atari_native_shield_borders(&view);
             expect_atari_f0349_empty_hand_route(&view);
         } else {
             expect_native_live_mirror_and_command_handoff(

@@ -243,3 +243,93 @@ int F0804_DrawMagicMap_Compat(const RedmcsbF0804Request_Compat *request,
     }
     return 1;
 }
+
+/* F0150 uses the direction table in DUNGEON.C:35-42. */
+static const int16_t f0341_dx[4] = { 0, 1, 0, -1 };
+static const int16_t f0341_dy[4] = { -1, 0, 1, 0 };
+
+int redmcsb_f0341_draw_magic_map_panel_pc34_compat(
+    const RedmcsbMagicMapPanelRequest_Compat *request,
+    const RedmcsbMagicMapPanelHooks_Compat *panel,
+    const RedmcsbF0804Callbacks_Compat *tiles)
+{
+    RedmcsbF0804Request_Compat tile;
+    int16_t x, y, direction, row_x, row_y;
+    int16_t party_icon_x = -1, party_icon_y = 0;
+    int16_t symbols[4];
+    int row, col, switched = 0, ok = 1;
+
+    if (!request || !panel || !tiles || !panel->drawPanel ||
+        !panel->drawSymbol || !tiles->getSquare ||
+        request->partyDirection < 0 || request->partyDirection > 3 ||
+        request->priestDirectionOrdinal < 0 ||
+        request->priestDirectionOrdinal > 4 ||
+        request->tile.iconWidth <= 0 || request->tile.iconHeight <= 0 ||
+        request->tile.zoneMarginX < 0 || request->tile.zoneMarginY < 0)
+        return 0;
+    if (request->priestDirectionOrdinal && !panel->selectMap) return 0;
+    if (!panel->drawPanel(panel->context)) return 0;
+
+    symbols[0] = request->tile.champion.fighterSpellCount;
+    symbols[1] = request->tile.champion.ninjaSpellCount;
+    symbols[2] = request->tile.champion.wizardSpellCount;
+    symbols[3] = request->priestDirectionOrdinal;
+    for (col = 0; col < 4; ++col)
+        panel->drawSymbol(panel->context, (int16_t)(615 + col),
+                          (int16_t)(114 + col), symbols[col] ? 8 : 0, 15);
+
+    if (request->priestDirectionOrdinal) {
+        if (!panel->selectMap(panel->context, request->priestMapIndex)) return 0;
+        switched = 1;
+        x = request->priestX;
+        y = request->priestY;
+        direction = (int16_t)(request->priestDirectionOrdinal - 1);
+    } else {
+        x = request->tile.partyX;
+        y = request->tile.partyY;
+        direction = request->partyDirection;
+    }
+    /* F0150(direction, 3, -3), then F0341 traverses right and back. */
+    row_x = (int16_t)(x + 3 * f0341_dx[direction] -
+                           3 * f0341_dx[(direction + 1) & 3]);
+    row_y = (int16_t)(y + 3 * f0341_dy[direction] -
+                           3 * f0341_dy[(direction + 1) & 3]);
+    tile = request->tile;
+    tile.direction = direction;
+    for (row = 0; row < 7 && ok; ++row) {
+        x = row_x;
+        y = row_y;
+        for (col = 0; col < 7; ++col) {
+            tile.x = x;
+            tile.y = y;
+            tile.iconX = (int16_t)(request->panelGridX +
+                col * (tile.iconWidth + tile.zoneMarginX));
+            tile.iconY = (int16_t)(request->panelGridY +
+                row * (tile.iconHeight + tile.zoneMarginY));
+            if ((switched ? request->priestMapIndex : request->mapIndex) ==
+                    request->partyMapIndex &&
+                x == tile.partyX && y == tile.partyY) {
+                /* The party square is drawn last, after all overlays. */
+                party_icon_x = tile.iconX;
+                party_icon_y = tile.iconY;
+            } else if (!F0804_DrawMagicMap_Compat(&tile, tiles)) {
+                ok = 0;
+                break;
+            }
+            x = (int16_t)(x + f0341_dx[(direction + 1) & 3]);
+            y = (int16_t)(y + f0341_dy[(direction + 1) & 3]);
+        }
+        row_x = (int16_t)(row_x + f0341_dx[(direction + 2) & 3]);
+        row_y = (int16_t)(row_y + f0341_dy[(direction + 2) & 3]);
+    }
+    if (ok && party_icon_x >= 0) {
+        tile.x = tile.partyX;
+        tile.y = tile.partyY;
+        tile.iconX = party_icon_x;
+        tile.iconY = party_icon_y;
+        ok = F0804_DrawMagicMap_Compat(&tile, tiles);
+    }
+    if (switched && !panel->selectMap(panel->context, request->partyMapIndex))
+        ok = 0;
+    return ok;
+}

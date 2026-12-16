@@ -5048,6 +5048,180 @@ int main(void)
         }
     }
 
+    /* Real F31 scroll, native C012/C024, and the M11 inventory dispatch. */
+    {
+        CSB_V1_BootProfile *bp = (CSB_V1_BootProfile *)view.csbBootProfile;
+        CSB_V1_DungeonData *d = bp->runtime.dungeon_handle;
+        int found = -1, n, x, y, matches = 0, mismatches = 0, vx, vy;
+        char decoded[256];
+        const M11_AssetSlot *panel = M11_AssetLoader_Load(&view.assetLoader, 24u);
+        const M11_AssetSlot *icons = M11_AssetLoader_Load(&view.assetLoader, 12u);
+        for (n = 0; d && n < d->thing_type_counts[7]; ++n) {
+            if (csb_v1_runtime_decode_scroll_text_pc34(&bp->runtime,
+                    (uint16_t)(0x1c00 | n), decoded, sizeof(decoded)) &&
+                (!strcmp(decoded, "MAGICMAP") || !strncmp(decoded, "MAGICMAP\n", 9))) {
+                found = n; break;
+            }
+        }
+        CHECK(panel && panel->pixels && panel->width == 144 && panel->height == 73 &&
+              icons && icons->pixels && icons->width >= 112 && icons->height >= 42,
+              "F31 native C012/C024 magic map graphics");
+        /* F31J has no MAGICMAP scroll in this campaign. Supply only the
+         * source-encoded text fixture in RAM; C012/C024/C696 and the map
+         * itself remain the authentic selected-language media. */
+        uint8_t saved_scroll[2], saved_text[2], saved_words[6];
+        uint8_t *scroll_word = NULL, *text_word = NULL, *words = NULL;
+        if (found < 0 && d && d->text_word_count >= 3 &&
+            d->thing_type_counts[7] > 0) {
+            int scroll_size = 0, text_size = 0;
+            uint8_t *scroll = (uint8_t *)csb_v1_dungeon_get_thing_record(
+                d, 0x1c00u, NULL, NULL, &scroll_size);
+            uint8_t *text = (uint8_t *)csb_v1_dungeon_get_thing_record(
+                d, 0x0800u, NULL, NULL, &text_size);
+            if (scroll && text && scroll_size >= 4 && text_size >= 4) {
+                unsigned codes[9] = {12, 0, 6, 8, 2, 12, 0, 15, 31};
+                scroll_word = scroll + 2; text_word = text + 2;
+                words = d->raw_data + d->text_data_base;
+                memcpy(saved_scroll, scroll_word, 2);
+                memcpy(saved_text, text_word, 2);
+                memcpy(saved_words, words, 6);
+                memset(scroll_word, 0, 2); memset(text_word, 0, 2);
+                for (int k = 0; k < 3; ++k) {
+                    unsigned word = (codes[k*3] << 10) |
+                        (codes[k*3+1] << 5) | codes[k*3+2];
+                    words[k*2] = (uint8_t)word;
+                    words[k*2+1] = (uint8_t)(word >> 8);
+                }
+                if (csb_v1_runtime_decode_scroll_text_pc34(&bp->runtime,
+                    0x1c00u, decoded, sizeof(decoded)) && !strcmp(decoded, "MAGICMAP"))
+                    found = 0;
+            }
+        }
+        /* F0435 may restore a campaign with no scroll Things at all.
+         * The new-game EN/JA cases exercise the map dispatch and pixels.
+         * Never fabricate a scroll record beyond the saved Thing table. */
+        CHECK(found >= 0 || (user_save_path && *user_save_path && d &&
+                             d->thing_type_counts[7] == 0),
+              "F31 MAGICMAP scroll decodes when a scroll record exists");
+        if (found >= 0 && panel && icons) {
+            M11_GameViewState *saved = malloc(sizeof(view));
+            if (saved) {
+                memcpy(saved, &view, sizeof(view));
+                view.dialogOverlayActive = view.mapOverlayActive = 0;
+                view.inventoryPanelActive = 1;
+                view.dm1InventoryChampionOrdinal = 1;
+                view.v1ObjectDescriptionPanelActive = 0;
+                view.v1ScrollPanelActive = 0;
+                view.world.party.championCount = 1;
+                view.world.party.champions[0].present = 1;
+                view.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] =
+                    (uint16_t)(0x1c00 | found);
+                uint8_t prior_priest = bp->runtime.party_state.Champions[0].MagicMapPriestSpellDirectionOrdinal;
+                bp->runtime.party_state.Champions[0].MagicMapPriestSpellDirectionOrdinal = 0;
+                csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+                memset(framebuffer, 0x5a, sizeof(framebuffer));
+                M11_GameView_Draw(&view, framebuffer, 320, 200);
+                for (y = 0; y < 5; ++y) for (x = 0; x < 144; ++x) {
+                    unsigned char c = panel->pixels[y * 144 + x];
+                    if (c == 8) continue;
+                    ++matches;
+                    if (framebuffer[(vy + 52 + y) * 320 + vx + 80 + x] != c) ++mismatches;
+                }
+                CHECK(matches > 50 && mismatches == 0,
+                      "F31 live inventory draws native C024 magic map panel");
+                CHECK(framebuffer[(vy + 84) * 320 + vx + 159] == 8,
+                      "F31 magic map marks the party square with source red");
+                /* Isolate one visible teleporter in the 7x7 view. F0029
+                 * advances the source seed once for its icon. Repainting
+                 * the same source frame must not advance the gameplay RNG. */
+                if (d->square_bytes == 1 && bp->runtime.current_level >= 0 &&
+                    bp->runtime.current_level < d->level_count &&
+                    d->level_widths[bp->runtime.current_level] >= 7 &&
+                    d->level_heights[bp->runtime.current_level] >= 7) {
+                    int level = bp->runtime.current_level;
+                    int stride = d->level_heights[level], base = d->level_offsets[level];
+                    int px = bp->runtime.party_x, py = bp->runtime.party_y;
+                    int dir = bp->runtime.party_dir, compared = 0, wrong = 0;
+                    uint32_t seed = bp->runtime.csbwin_random_seed;
+                    uint8_t saved_squares[49];
+                    uint32_t next = UINT32_C(31459) * UINT32_C(0xbb40e62d) + UINT32_C(11);
+                    int icon = 6 + (int)((next >> 8) & 3u);
+                    for (int xx = 0; xx < 7; ++xx) for (int yy = 0; yy < 7; ++yy) {
+                        int offset = base + xx * stride + yy;
+                        saved_squares[xx * 7 + yy] = d->raw_data[offset];
+                        d->raw_data[offset] = 0;
+                    }
+                    d->raw_data[base + 4 * stride + 3] = 0xacu;
+                    bp->runtime.party_x = 3; bp->runtime.party_y = 3;
+                    bp->runtime.party_dir = 0;
+                    bp->runtime.csbwin_random_seed = 31459u;
+                    for (int repaint = 0; repaint < 2; ++repaint) {
+                        memset(framebuffer, 0x5a, sizeof(framebuffer));
+                        M11_GameView_Draw(&view, framebuffer, 320, 200);
+                        for (int yy = 0; yy < 7; ++yy) for (int xx = 0; xx < 7; ++xx) {
+                            uint8_t pixel = icons->pixels[((icon >> 4) * 7 + yy) *
+                                icons->width + (icon & 15) * 7 + xx];
+                            if (pixel == 10u) continue;
+                            ++compared;
+                            if (framebuffer[(vy + 85 + yy) * 320 + vx + 168 + xx] != pixel)
+                                ++wrong;
+                        }
+                        if (bp->runtime.csbwin_random_seed != 31459u) ++wrong;
+                    }
+                    CHECK(compared > 0 && wrong == 0,
+                          "F31 F0029 teleporter icon uses a stable source RNG snapshot");
+                    for (int xx = 0; xx < 7; ++xx) for (int yy = 0; yy < 7; ++yy)
+                        d->raw_data[base + xx * stride + yy] = saved_squares[xx * 7 + yy];
+                    bp->runtime.party_x = px; bp->runtime.party_y = py;
+                    bp->runtime.party_dir = dir; bp->runtime.csbwin_random_seed = seed;
+                    /* F0151 returns an inward-facing wall at the immediate
+                     * corridor boundary and plain walls farther out. F0341
+                     * must complete the grid even with most cells outside. */
+                    {
+                        uint8_t corner = d->raw_data[base];
+                        int edge_compared = 0, edge_wrong = 0;
+                        d->raw_data[base] = 0x20u;
+                        CHECK(csb_v1_dungeon_f0151_get_square_pc34(d, level, -1, 0) == 4 &&
+                              csb_v1_dungeon_f0151_get_square_pc34(d, level, 0, -1) == 2 &&
+                              csb_v1_dungeon_f0151_get_square_pc34(d, level, -3, -3) == 0,
+                              "F31 F0151 boundary wall flags follow the source");
+                        bp->runtime.party_x = bp->runtime.party_y = 0;
+                        bp->runtime.party_dir = 0;
+                        memset(framebuffer, 0x5a, sizeof(framebuffer));
+                        M11_GameView_Draw(&view, framebuffer, 320, 200);
+                        for (int yy = 0; yy < 7; ++yy) for (int xx = 0; xx < 7; ++xx) {
+                            uint8_t pixel = icons->pixels[yy * icons->width + xx];
+                            if (pixel == 10u) continue;
+                            ++edge_compared;
+                            if (framebuffer[(vy + 61 + yy) * 320 + vx + 136 + xx] != pixel)
+                                ++edge_wrong;
+                        }
+                        CHECK(edge_compared > 0 && edge_wrong == 0,
+                              "F31 F0341 draws out-of-map wall tiles at the corner");
+                        d->raw_data[base] = corner;
+                        bp->runtime.party_x = px; bp->runtime.party_y = py;
+                        bp->runtime.party_dir = dir;
+                    }
+                }
+                view.dialogOverlayActive = saved->dialogOverlayActive;
+                view.mapOverlayActive = saved->mapOverlayActive;
+                view.inventoryPanelActive = saved->inventoryPanelActive;
+                view.dm1InventoryChampionOrdinal = saved->dm1InventoryChampionOrdinal;
+                view.v1ObjectDescriptionPanelActive = saved->v1ObjectDescriptionPanelActive;
+                view.v1ScrollPanelActive = saved->v1ScrollPanelActive;
+                view.world.party.championCount = saved->world.party.championCount;
+                view.world.party.champions[0] = saved->world.party.champions[0];
+                bp->runtime.party_state.Champions[0].MagicMapPriestSpellDirectionOrdinal = prior_priest;
+                free(saved);
+            }
+        }
+        if (scroll_word) {
+            memcpy(scroll_word, saved_scroll, 2);
+            memcpy(text_word, saved_text, 2);
+            memcpy(words, saved_words, 6);
+        }
+    }
+
     /* F0002 returns after a fatal F0320 before advancing G0313. M11
      * must publish the death without advancing its corresponding clock. */
     {

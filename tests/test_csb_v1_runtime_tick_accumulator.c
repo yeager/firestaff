@@ -2547,6 +2547,41 @@ static int expected_c38_shared_combat_damage(
         : 0;
 }
 
+static void test_csb_door_crush_reopens_on_party(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[128];
+    int i;
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    raw[real_format_square_offset(1, 0)] = (uint8_t)((4u << 5) | 2u);
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.party_x = 1;
+    profile.party_y = 0;
+    profile.party_state_valid = 1;
+    profile.champion_count = profile.party_state.ChampionCount = 2;
+    profile.csbwin_random_seed_valid = 1;
+    profile.csbwin_random_seed = 12345u;
+    for (i = 0; i < 2; ++i) {
+        CSB_V1_Champion *c = &profile.party_state.Champions[i];
+        memset(c->Slots, 0xff, sizeof(c->Slots));
+        c->CurrentHealth = c->MaximumHealth = 100;
+    }
+    queue_square_event(&profile, DM1_EVENT_DOOR, DM1_EFFECT_CLEAR, 1, 0);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          (raw[real_format_square_offset(1, 0)] & 7u) == 0u,
+          "F0241 reopens a closing door on the party");
+    CHECK(profile.party_state.Champions[0].CurrentHealth < 100 &&
+          profile.party_state.Champions[1].CurrentHealth < 100 &&
+          profile.timeline_queue.eventCount >= 1,
+          "F0241 applies F0324 damage to both champions and retries");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          (raw[real_format_square_offset(1, 0)] & 7u) == 1u,
+          "F0241 closes after the occupied door reopens");
+}
+
 static void test_timeline_square_events_mutate_real_format_map_bytes(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -13343,6 +13378,7 @@ int main(void)
     test_csb_c70_light_decay();
     test_csb_overlapping_spell_expiry();
     test_timeline_events_fire_before_game_time_increment();
+    test_csb_door_crush_reopens_on_party();
     test_timeline_square_events_mutate_real_format_map_bytes();
     test_timeline_corridor_text_and_generator_mutations();
     test_c37_group_approach_creates_empty_destination_thing_list();
