@@ -234,19 +234,23 @@ static int boot_init_source_theron_party(
             theron_v1_world_bind_track02_campaign_mask_source(
                 world, &campaign_source, regional_variant);
     }
-    /* The source readers require raw JP/US sectors. Retain their bounded
-     * copies before releasing the authenticated input. Other layouts keep
-     * this optional source route unavailable. */
+    /* Retain bounded source copies before releasing the authenticated input.
+     * The exact JP CUE ISO uses the same user-data addresses with its
+     * 224-sector INDEX 01 adjustment. Other layouts remain unavailable. */
     memset(&profile->scene_assets, 0, sizeof profile->scene_assets);
     memset(&profile->compact_font, 0, sizeof profile->compact_font);
     memset(&profile->scene_record_snapshot, 0, sizeof profile->scene_record_snapshot);
     if (initialized && (variant == THERON_TRACK02_VARIANT_JP_BIN ||
-                        variant == THERON_TRACK02_VARIANT_US_BIN)) {
+                        variant == THERON_TRACK02_VARIANT_US_BIN ||
+                        (variant == THERON_TRACK02_VARIANT_JP_REV1_ISO &&
+                         !strcmp(profile->graphics_md5, THERON_TRACK02_MD5_JP_ISO)))) {
         (void)theron_v1_scene_assets_read(bytes, length, profile->graphics_md5,
                                          &profile->scene_assets);
         (void)theron_v1_compact_font_read(bytes, length, profile->graphics_md5,
                                           &profile->compact_font);
-        if (variant == THERON_TRACK02_VARIANT_JP_BIN)
+        if (variant == THERON_TRACK02_VARIANT_JP_BIN ||
+            (variant == THERON_TRACK02_VARIANT_JP_REV1_ISO &&
+             !strcmp(profile->graphics_md5, THERON_TRACK02_MD5_JP_ISO)))
             (void)theron_v1_scene_record_snapshot_read_jp(bytes, length,
                 profile->graphics_md5, &profile->scene_record_snapshot);
     }

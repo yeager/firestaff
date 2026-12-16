@@ -1,14 +1,12 @@
 #include "theron_v1_scene_draw_dispatch.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_scene_media_internal.h"
 #include <string.h>
 
 static bool read_user(const uint8_t *track, size_t size, const char *md5,
     size_t user, uint8_t *out, size_t length)
 {
-    size_t ignored;
-    size_t raw = (user / 2048u) * 2352u + 16u + user % 2048u;
-    return theron_v1_track02_copy_raw_user_data_range(track, size, md5,
-        raw, length, out, length, &ignored) == THERON_TRACK02_SIGNAL_OK;
+    return scene_media_copy_user(track, size, md5, user, out, length);
 }
 
 bool theron_v1_scene_draw_dispatch_read(const uint8_t *track, size_t size,
@@ -30,7 +28,11 @@ bool theron_v1_scene_draw_dispatch_read(const uint8_t *track, size_t size,
     unsigned entry, table, first = 0xffffu, end = 0u;
     const uint8_t *expected;
     if (!track || !md5 || !out) return false;
+    if (!scene_media_authenticate_iso(track,size,md5)) return false;
     switch (theron_v1_track02_variant_for_md5(md5)) {
+    case THERON_TRACK02_VARIANT_JP_REV1_ISO:
+        if (!scene_media_jp_iso(md5)) return false;
+        /* fall through */
     case THERON_TRACK02_VARIANT_JP_BIN:
         base = 0x81800u; entry = 0x5c8cu; table = 0x94c5u;
         copy_user = base + 0x457au; expected = jp_code; break;

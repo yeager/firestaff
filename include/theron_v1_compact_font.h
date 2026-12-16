@@ -13,7 +13,7 @@ typedef struct {
 } TheronV1CompactFont;
 
 /* Retain the proven compact font from a complete authenticated JP/US raw
- * Track 02. Other layouts and altered images leave the output unchanged. */
+ * Track 02 or exact JP CUE ISO. Altered images leave the output unchanged. */
 bool theron_v1_compact_font_read(const uint8_t *track, size_t size,
     const char *md5_hex, TheronV1CompactFont *out);
 

@@ -1,17 +1,15 @@
 #include "theron_v1_scene_record_bounds.h"
 #include "theron_v1_scene_bounds.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_scene_media_internal.h"
 #include "theron_v1_dungeon_handoff.h"
 #include <string.h>
 
 static bool read_jp(const uint8_t *track, size_t size, const char *md5,
     unsigned bank, unsigned address, uint8_t *out, size_t length)
 {
-    size_t ignored;
     const size_t user = 0x81800u + (bank - 0x68u) * 0x2000u + (address & 0x1fffu);
-    const size_t raw = (user / 2048u) * 2352u + 16u + user % 2048u;
-    return theron_v1_track02_copy_raw_user_data_range(track, size, md5,
-        raw, length, out, length, &ignored) == THERON_TRACK02_SIGNAL_OK;
+    return scene_media_copy_user(track, size, md5, user, out, length);
 }
 
 bool theron_v1_scene_record_bounds_jp(const uint8_t *track, size_t size,
@@ -41,7 +39,7 @@ bool theron_v1_scene_record_bounds_jp(const uint8_t *track, size_t size,
     size_t pos = 0;
     unsigned lines = 0;
     if (!track || !md5 || !table ||
-        theron_v1_track02_variant_for_md5(md5) != THERON_TRACK02_VARIANT_JP_BIN ||
+        !scene_media_jp(md5) ||
         !theron_v1_track02_raw_bytes_match_md5(track, size, md5) ||
         (size_t)stage_offset + 44u >= table_size)
         return false;

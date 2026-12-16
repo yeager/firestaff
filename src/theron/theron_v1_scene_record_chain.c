@@ -2,30 +2,25 @@
 #include "theron_v1_map_chain_step.h"
 #include "theron_v1_scene_record_bounds.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_scene_media_internal.h"
 #include <string.h>
 
 static bool read_jp(const uint8_t *track, size_t size, const char *md5,
     unsigned bank, unsigned address, uint8_t *out, size_t length)
 {
-    size_t ignored;
     if (bank < 0x68u || bank > 0xffu || address < 0x6000u ||
         address >= 0x8000u || length > 0x8000u - address) return false;
     size_t user = 0x81800u + (bank - 0x68u) * 0x2000u + (address & 0x1fffu);
-    size_t raw = (user / 2048u) * 2352u + 16u + user % 2048u;
-    return theron_v1_track02_copy_raw_user_data_range(track, size, md5,
-        raw, length, out, length, &ignored) == THERON_TRACK02_SIGNAL_OK;
+    return scene_media_copy_user(track, size, md5, user, out, length);
 }
 
 static bool code_jp(const uint8_t *track, size_t size, const char *md5,
     unsigned address, const uint8_t *expected, size_t length)
 {
-    size_t ignored;
     uint8_t actual[32];
     if (length > sizeof actual) return false;
     size_t user = 0x81800u + (address & 0x1fffu);
-    size_t raw = (user / 2048u) * 2352u + 16u + user % 2048u;
-    return theron_v1_track02_copy_raw_user_data_range(track, size, md5,
-        raw, length, actual, sizeof actual, &ignored) == THERON_TRACK02_SIGNAL_OK &&
+    return scene_media_copy_user(track, size, md5, user, actual, length) &&
         !memcmp(actual, expected, length);
 }
 
@@ -44,7 +39,7 @@ bool theron_v1_scene_record_bounds_from_handle_jp(const uint8_t *track,
     uint8_t tables[0x34], seen_count = 0;
     uint16_t seen[64];
     if (!track || !md5 || !table || !receipt ||
-        theron_v1_track02_variant_for_md5(md5) != THERON_TRACK02_VARIANT_JP_BIN ||
+        !scene_media_jp(md5) ||
         !code_jp(track,size,md5,0x510c,type_code,sizeof type_code) ||
         !code_jp(track,size,md5,0x512a,select_code,sizeof select_code) ||
         !code_jp(track,size,md5,0x5146,address_code,sizeof address_code) ||

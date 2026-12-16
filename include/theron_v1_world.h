@@ -26,6 +26,7 @@ typedef struct Theron_Track02ObjectTable Theron_Track02ObjectTable;
 #include "theron_v1_track02_campaign_mask_source.h"
 #include "theron_v1_track02_text_decode.h"
 #include "theron_v1_track19_inventory.h"
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -627,6 +628,13 @@ struct Theron_V1_World {
     uint16_t source_column_thing_count_total[THERON_DUNGEON_COUNT];
     uint8_t source_thing_directory_verified[THERON_DUNGEON_COUNT];
 
+    /* Initial Track 02 media cache. These immutable words and column
+     * prefixes are not save state and do not track runtime object chains. */
+    uint16_t source_initial_ground_refs[THERON_DUNGEON_COUNT][2048];
+    uint16_t source_initial_ground_columns[THERON_DUNGEON_COUNT][256];
+    uint16_t source_initial_ground_ref_count[THERON_DUNGEON_COUNT];
+    uint8_t source_initial_ground_verified[THERON_DUNGEON_COUNT];
+
     /* Dungeon progression (quest items, dungeon sequence) */
     Theron_DungeonProgression progression;
 
@@ -869,6 +877,21 @@ int theron_v1_world_load_track02_dungeon(
     Theron_V1_World *world,
     int dungeon_id,
     const struct Theron_DungeonData *dd);
+
+/* Bind the initial source directory after decoding the same Track 02
+ * dungeon. Validates all column prefixes and flagged tiles. Failure
+ * invalidates this dungeon's cache. The caller owns media authentication. */
+bool theron_v1_world_bind_initial_ground_refs(Theron_V1_World *world,
+    int dungeon_id, const struct Theron_DungeonData *dd,
+    const uint16_t *refs, size_t count);
+
+/* Model $5034/$503B for the initial source map only. Unflagged and
+ * out-of-map coordinates return $FFFE. A flagged square returns its
+ * exact source word, including sentinels. Missing media returns false.
+ * Optional ordinal is $FFFF for coordinates with no ground entry.
+ * Runtime object changes do not update this initial-only cache. */
+bool theron_v1_world_initial_ground_ref(const Theron_V1_World *world,
+    int dungeon_id, int level, int x, int y, uint16_t *ref, uint16_t *ordinal);
 
 /* ── Timer API ───────────────────────────────────────────────────── */
 int  theron_v1_timer_add(Theron_V1_World *world,

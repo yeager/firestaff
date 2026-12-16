@@ -37,11 +37,11 @@ output=$(FIRESTAFF_DEBUG_HUD=1 \
     --boot-probe \
     --boot-probe-frames 0 \
     --debug \
-    --script 'enter,enter,action,up,right,down,left,up,up' \
+    --script 'enter,enter,action,right,right,up,left,down,up' \
     --boot-probe-expect-phase theron-runtime \
     --boot-probe-expect-runtime \
     --boot-probe-expect-level-loaded 1 \
-    --boot-probe-expect-party 2,3,0 \
+    --boot-probe-expect-party 1,2,1 \
     --boot-probe-expect-champions 1 \
     --boot-probe-expect-startup-active 0 \
     --duration 0 2>&1) || {
@@ -54,7 +54,7 @@ if ! grep -Fq 'FIRESTAFF BOOT PROBE READY: gameId=theron' <<<"$output" ||
    ! grep -Eq "assetMd5=($expected_md5_raw|$expected_md5_iso)" <<<"$output" ||
    ! grep -Fq 'phase=theron-runtime' <<<"$output" ||
    ! grep -Fq 'levelLoaded=1' <<<"$output" ||
-   ! grep -Fq 'party=2,3,0 champions=1' <<<"$output" ||
+   ! grep -Fq 'party=1,2,1 champions=1' <<<"$output" ||
    ! grep -Fq 'startupActive=0' <<<"$output" ||
    ! grep -Fq 'theronTrack01CddaReady=1' <<<"$output" ||
    ! grep -Fq 'theron Track 01 CDDA stream started=1' <<<"$output" ||
@@ -67,7 +67,10 @@ if ! grep -Fq 'FIRESTAFF BOOT PROBE READY: gameId=theron' <<<"$output" ||
     exit 1
 fi
 
-# The script enters the dungeon before issuing six movement and turn inputs.
+# The current parser fallback starts at the first floor in column order
+# (1,1), facing north. Two right turns and a forward step reach (1,2);
+# the remaining turn and blocked moves leave the party facing east.
+# This checks provisional native behavior. The retail spawn is unbound.
 # Check host receipts separately from the final pose and idle event stream.
 receipt_count=$(grep -cF 'firestaff: theron-input-receipt ' <<<"$output" || true)
 event_count=$(grep -cF 'firestaff: game-event-stream game=theron ' <<<"$output" || true)
@@ -87,11 +90,11 @@ directory_output=$(FIRESTAFF_DEBUG_HUD=1 \
     --boot-probe \
     --boot-probe-frames 0 \
     --debug \
-    --script 'enter,enter,action,up,right,down,left,up,up' \
+    --script 'enter,enter,action,right,right,up,left,down,up' \
     --boot-probe-expect-phase theron-runtime \
     --boot-probe-expect-runtime \
     --boot-probe-expect-level-loaded 1 \
-    --boot-probe-expect-party 2,3,0 \
+    --boot-probe-expect-party 1,2,1 \
     --boot-probe-expect-startup-active 0 \
     --duration 0 2>&1) || {
     printf '%s\n' "$directory_output" >&2

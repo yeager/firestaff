@@ -69189,3 +69189,48 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
     set_tests_properties(theron_v1_scene_record_snapshot_source PROPERTIES
         SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_initial_ground_ref.c")
+    add_executable(test_theron_v1_initial_ground_ref tests/test_theron_v1_initial_ground_ref.c)
+    target_link_libraries(test_theron_v1_initial_ground_ref PRIVATE firestaff_theron)
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_initial_ground_ref PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_initial_ground_ref PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_initial_ground_ref_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_initial_ground_ref_source.py"
+        "$<TARGET_FILE:test_theron_v1_initial_ground_ref>")
+    set_tests_properties(theron_v1_initial_ground_ref_source PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_jp_iso.c")
+    add_executable(test_theron_v1_scene_jp_iso tests/test_theron_v1_scene_jp_iso.c)
+    target_link_libraries(test_theron_v1_scene_jp_iso PRIVATE firestaff_theron)
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_scene_jp_iso PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_scene_jp_iso PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_scene_jp_iso_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_jp_iso_source.py"
+        "$<TARGET_FILE:test_theron_v1_scene_jp_iso>")
+    set_tests_properties(theron_v1_scene_jp_iso_source PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_ground_snapshot.c")
+    add_executable(test_theron_v1_scene_ground_snapshot tests/test_theron_v1_scene_ground_snapshot.c)
+    target_link_libraries(test_theron_v1_scene_ground_snapshot PRIVATE firestaff_theron)
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_scene_ground_snapshot PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_scene_ground_snapshot PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_scene_ground_snapshot_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_ground_snapshot_source.py"
+        "$<TARGET_FILE:test_theron_v1_scene_ground_snapshot>")
+    set_tests_properties(theron_v1_scene_ground_snapshot_source PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
+endif()

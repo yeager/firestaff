@@ -12787,3 +12787,27 @@ The boot profile retains a bounded JP descriptor snapshot for resolving scene
 bounds after the raw track buffer is released. The snapshot rejects handles
 outside its verified projection. See
 [JP scene record snapshot](docs/source-lock/theron-disassembly/theron-jp-scene-record-snapshot.md).
+
+## 2026-12-16 — initial ground references
+
+The loader retains the validated initial ground-reference words and column
+prefixes. The bounded lookup follows $5034 for source coordinates and returns
+the original word for flagged tiles. Runtime linked-list changes remain outside
+this initial-only cache. See
+[Initial ground references](docs/source-lock/theron-disassembly/theron-initial-ground-ref-20261216.md).
+
+## 2026-12-16 — JP CUE scene data
+
+The exact authenticated JP CUE ISO now retains the scene commands, compact
+font and descriptor snapshot from their source windows. Tests compare the
+retained values with the raw JP BIN and reject altered ISO data. Other ISO
+identities remain outside this path. See
+[JP CUE scene assets](docs/source-lock/theron-disassembly/theron-jp-cue-scene-assets.md).
+
+## 2026-12-16 — initial JP scene bounds
+
+The bounded adapter joins an initial ground reference to the retained JP
+scene snapshot using a caller-supplied stage offset. Authentic JP BIN and
+CUE ISO produce the same results. US remains unsupported for this scene
+route. Live object chains and stage selection remain open. See
+[JP scene ground snapshot](docs/source-lock/theron-disassembly/theron-jp-scene-ground-snapshot-20261216.md).

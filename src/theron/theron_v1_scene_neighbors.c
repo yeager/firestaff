@@ -1,16 +1,14 @@
 #include "theron_v1_scene_neighbors.h"
 #include "theron_v1_rect_vdc.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_scene_media_internal.h"
 #include <string.h>
 
 static bool read_window(const uint8_t *track, size_t size, const char *md5,
     size_t base, unsigned bank, unsigned address, uint8_t *out, size_t length)
 {
-    size_t ignored;
     size_t user = base + (bank - 0x68u) * 0x2000u + (address & 0x1fffu);
-    size_t raw = (user / 2048u) * 2352u + 16u + user % 2048u;
-    return theron_v1_track02_copy_raw_user_data_range(track, size, md5,
-        raw, length, out, length, &ignored) == THERON_TRACK02_SIGNAL_OK;
+    return scene_media_copy_user(track, size, md5, user, out, length);
 }
 
 bool theron_v1_scene_neighbors_read(const uint8_t *track, size_t size,
@@ -63,7 +61,12 @@ bool theron_v1_scene_neighbors_read(const uint8_t *track, size_t size,
         0x29,0x7f,0x05,0x8c,0x91,0x8a,0xca,0xf0,0x03,0xc8,0x80,0xe4,
         0x60,0xda,0x86,0x8d,0xe8,0x44,0xd5,0xfa,0x60};
     if (!track || !md5 || !source) return false;
+    if (!scene_media_authenticate_iso(track,size,md5)) return false;
     switch (theron_v1_track02_variant_for_md5(md5)) {
+    case THERON_TRACK02_VARIANT_JP_REV1_ISO:
+        if (!scene_media_jp_iso(md5)) return false;
+        /* The exact CUE ISO shares the JP BIN source addresses. */
+        /* fall through */
     case THERON_TRACK02_VARIANT_JP_BIN:
         base=0x81800u; branch_pc=0xc772; draw_pc=0x495d; mask_pc=0x46d4; commands_pc=0x4970;
         table_pc=0x7857; geometry_pc=0x499e;

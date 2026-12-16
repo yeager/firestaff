@@ -727,6 +727,14 @@ int theron_v1_track02_load_full_dungeon_for_variant(
     }
 
     free(pos_table);
+    /* Preserve the initial $5034 ground table before the temporary
+     * decoder is released. Runtime object chains remain separate. */
+    if (!theron_v1_world_bind_initial_ground_refs(
+            world, dungeon_id, &dd, td->ground_refs, td->ground_ref_count)) {
+        free(td);
+        return -1;
+    }
+
     free(td);
 
     /* Initial level entry and later transitions use the same source-owned

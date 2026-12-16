@@ -1140,6 +1140,8 @@ int theron_v1_world_load_track02_dungeon(
      * rebuilds its level directory.  Clear the complete slot first so a
      * reload from a real Track 02 bank with fewer maps cannot expose stale
      * level records from the previous bank. */
+    world->source_initial_ground_verified[slot] = 0;
+    world->source_initial_ground_ref_count[slot] = 0;
     memset(world->levels[slot], 0, sizeof(world->levels[slot]));
     memset(world->level_loaded[slot], 0, sizeof(world->level_loaded[slot]));
 
@@ -1200,6 +1202,94 @@ int theron_v1_world_load_track02_dungeon(
         loaded++;
     }
     return loaded;
+}
+
+/* $4FC2 uses the column-prefix word and counts bit $10 in the
+ * preceding rows. $503B indexes the separate ground-reference table.
+ * Keep the original table even for a sentinel or an unmaterialized record. */
+bool theron_v1_world_bind_initial_ground_refs(Theron_V1_World *world,
+    int dungeon_id, const struct Theron_DungeonData *dd,
+    const uint16_t *refs, size_t count)
+{
+    size_t column = 0, ground = 0;
+    if (!world || dungeon_id < 1 || dungeon_id > THERON_DUNGEON_COUNT)
+        return false;
+    unsigned slot = (unsigned)dungeon_id - 1u;
+    world->source_initial_ground_verified[slot] = 0;
+    world->source_initial_ground_ref_count[slot] = 0;
+    if (!dd || (!refs && count) || count > 2048u ||
+        !world->source_thing_directory_verified[slot] ||
+        dd->map_count == 0 || dd->map_count > THERON_MAX_LEVELS_PER_DUNGEON ||
+        dd->column_thing_count_total > 256u ||
+        dd->column_thing_count_total != world->source_column_thing_count_total[slot])
+        return false;
+    for (unsigned m = 0; m < dd->map_count; ++m) {
+        const Theron_Map *map = &dd->maps[m];
+        const Theron_V1_Level *level = &world->levels[slot][m];
+        unsigned width = map->header.x_dim, height = map->header.y_dim;
+        if (!world->level_loaded[slot][m] || !level->source_header_verified ||
+            !width || !height || width > THERON_MAX_MAP_SIZE ||
+            height > THERON_MAX_MAP_SIZE || level->width != (int)width ||
+            level->height != (int)height ||
+            dd->cumulative_column_items[m] != 2u * column ||
+            level->source_cumulative_column_items != 2u * column)
+            return false;
+        for (unsigned x = 0; x < width; ++x) {
+            if (column >= dd->column_thing_count_total ||
+                dd->column_thing_counts[column] != ground) return false;
+            ++column;
+            for (unsigned y = 0; y < height; ++y) {
+                uint8_t tile = map->tiles[x][y];
+                if (level->source_tiles[y][x] != tile) return false;
+                if (tile & 0x10u) {
+                    if (ground >= count) return false;
+                    ++ground;
+                }
+            }
+        }
+    }
+    if (column != dd->column_thing_count_total || ground != count)
+        return false;
+    memcpy(world->source_initial_ground_columns[slot], dd->column_thing_counts,
+           column * sizeof(uint16_t));
+    if (count) memcpy(world->source_initial_ground_refs[slot], refs,
+                      count * sizeof(uint16_t));
+    world->source_initial_ground_ref_count[slot] = (uint16_t)count;
+    world->source_initial_ground_verified[slot] = 1;
+    return true;
+}
+
+bool theron_v1_world_initial_ground_ref(const Theron_V1_World *world,
+    int dungeon_id, int level, int x, int y, uint16_t *ref, uint16_t *ordinal)
+{
+    if (!world || !ref || dungeon_id < 1 || dungeon_id > THERON_DUNGEON_COUNT ||
+        level < 0 || level >= THERON_MAX_LEVELS_PER_DUNGEON)
+        return false;
+    unsigned slot = (unsigned)dungeon_id - 1u;
+    const Theron_V1_Level *map = &world->levels[slot][level];
+    if (!world->source_initial_ground_verified[slot] ||
+        !world->level_loaded[slot][level] || !map->source_header_verified ||
+        map->width <= 0 || map->height <= 0 ||
+        map->width > THERON_MAX_MAP_SIZE || map->height > THERON_MAX_MAP_SIZE)
+        return false;
+    if (x < 0 || y < 0 || x >= map->width || y >= map->height ||
+        !(map->source_tiles[y][x] & 0x10u)) {
+        *ref = 0xfffeu;
+        if (ordinal) *ordinal = 0xffffu;
+        return true;
+    }
+    if (map->source_cumulative_column_items & 1u) return false;
+    unsigned column = map->source_cumulative_column_items / 2u + (unsigned)x;
+    if (column >= world->source_column_thing_count_total[slot] || column >= 256u)
+        return false;
+    unsigned index = world->source_initial_ground_columns[slot][column];
+    for (int row = 0; row < y; ++row)
+        if (map->source_tiles[row][x] & 0x10u) ++index;
+    if (index >= world->source_initial_ground_ref_count[slot] || index >= 2048u)
+        return false;
+    *ref = world->source_initial_ground_refs[slot][index];
+    if (ordinal) *ordinal = (uint16_t)index;
+    return true;
 }
 
 /* ── Square query ─────────────────────────────────────────────────── */
