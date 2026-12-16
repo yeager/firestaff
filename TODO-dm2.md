@@ -53,9 +53,12 @@ from `/dev/shm`; no game screenshot or source media was added to the repository.
 An original startup frame and Firestaff runtime frame now exist locally, but
 the original route does not certify its map/pose transition, so this is not a
 same-pose comparison. The viewport crops differ at 26,785 of 30,464 pixels
-(mean absolute RGB difference 33.9/29.2/10.8). Visible gaps include a
-yellow-green pixelated ceiling strip in Firestaff where retail is dark
-brown/black; Firestaff also shows two distant sprites absent from the capture.
+(mean absolute RGB difference 33.9/29.2/10.8), but the Firestaff crop is an
+indexed PNG whose embedded palette maps color 13 to bright green. The saved
+raw indexed frame and its palette-expanded PNG are not proof of the SDL
+presentation colors; `m11_game_view_draw_source` installs the DOS interface
+RGB6 palette before the DM2 frame. Firestaff also shows two distant sprites
+absent from the original capture.
 The top-left HUD differs (Firestaff portrait vs retail compact name/status)
 and the right panel differs (mostly black vs retail texture/item area). Do not
 claim parity from this pair. SKProject traces ceiling draw through
@@ -4047,8 +4050,10 @@ startup-to-dungeon input and capture. The Firestaff runtime frame was captured
 at map 0 `(1,8)`, facing north, game tick 0. The original route does not certify
 its map/pose transition, so these captures are not a same-pose pair. The
 viewport crop differs at 26,785 of 30,464 pixels (mean absolute RGB difference
-33.9/29.2/10.8); visible issues include the green ceiling strip, HUD content,
-and right panel. The images and numeric comparison remained in `/dev/shm` and
+33.9/29.2/10.8); HUD content and the right panel differ. The Firestaff indexed
+PNG maps index 13 to bright green, while the DOS interface RGB6 palette maps
+it to brown; the indexed export does not certify presentation colors. The
+images and numeric comparison remained in `/dev/shm` and
 are not promoted as repository assets. This closes the missing-capture gap,
 not the parity gap. DMWeb's HTTP DM2 platform comparison documents the PC
 256-color version. SKProject's `SKULLWIN/c_gui_vp.cpp:793-820` applies a local
@@ -4060,6 +4065,18 @@ remaps the U4 plane palette and preserves IMG9 index identity; the remaining
 ceiling color gap is not explained by this path. Verify the active light,
 source palette/display RGB6 and same-pose original frame before changing color
 handling. Do not change the shared display palette for this scene-only issue.
+The focused DOS real-media regression `test_dm2_v1_gdat_scene_plan_viewport_real_data`
+was rebuilt on source commit `6fb0591e13` and passes all six canonical G1
+GRAPHICSSET floor/ceiling plans against the local DOS-English archive. It
+verifies source pixel identity, clipping and plane presentation receipts; it
+does not compare the captured indexed PNG against SDL output or retail at the
+same pose. The apparent green strip may come from the PNG palette rather than
+the game frame. The DOS start-map ceiling is U4 with a DOS
+local palette; only the FM Towns U4 route uses physical palette indexes. The
+existing capture PNG's indexed palette maps color 13 to bright green, whereas
+the DOS interface RGB6 source maps index 13 to brown. Confirm the capture's
+actual presentation palette and get a same-pose reference before changing the
+DOS U4 material/light transform.
 SKProject confirms `0xD7` is New Game and that
 the new dungeon loader initializes the party view without another menu step;
 its initial champion marker comes from the dungeon at
