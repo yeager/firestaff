@@ -33,7 +33,7 @@ static int run(const char *path, const char *md5)
     assert(!memcmp(&source, &saved, sizeof source));
     free(bytes);
     static const int dx[4] = {0,1,0,-1}, dy[4] = {-1,0,1,0};
-    for (unsigned call = 0; call < 5; ++call)
+    for (unsigned call = 0; call < 8; ++call)
         for (unsigned facing = 0; facing < 4; ++facing)
             for (unsigned x = 0; x < 128; ++x)
                 for (unsigned y = 0; y < 128; ++y) {
@@ -57,7 +57,7 @@ static int run(const char *path, const char *md5)
     assert(!theron_v1_scene_a000_project(&source, 0, 10, 10, 0, 32, 32,
         tile_read, &reader, &out));
     assert(reader.calls == 1 && !memcmp(&out, &before, sizeof out));
-    assert(!theron_v1_scene_a000_project(&source, 5, 0, 0, 0, 32, 32, tile_read, &reader, &out));
+    assert(!theron_v1_scene_a000_project(&source, 8, 0, 0, 0, 32, 32, tile_read, &reader, &out));
     assert(!theron_v1_scene_a000_project(&source, 0, 0, 0, 4, 32, 32, tile_read, &reader, &out));
     return 0;
 }

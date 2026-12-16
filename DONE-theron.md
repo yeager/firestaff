@@ -13269,3 +13269,9 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Added the post-search idle continuation and its guarded search restart. See [idle continuation](docs/theron-scene-post-idle.md).
 
 - Added the five ordered display camera probes and their guarded return stores. See [display prelude](docs/theron-scene-a097-calls.md).
+
+- Added the source direction-return bridge to IRQ continuation. See [direction return](docs/theron-scene-direction-return.md).
+
+- Extended camera return handling through the eighth call and added bounded post-copy direction and chain continuation. See [camera probes](docs/theron-scene-a097-calls.md) and [pose continuation](docs/theron-scene-pose-continue.md).
+
+- Bound the first five camera probes to the authenticated live world map. Later probes and scratch timing remain caller-owned. See [world projection](docs/source-lock/theron-disassembly/theron-scene-a000-world-20261216.md).

@@ -1,6 +1,6 @@
 # Theron $A000 display probe
 
-The first five $A097 calls at $A0C6 and $A0CE carry two inline
+The first eight $A097 calls at $A0C6 and $A0CE carry two inline
 arguments each. $A000 uses $5981/$5983 to load these into $2F/$30.
 It calls $506A/$506F with live $40/$41/$3F, then $50F1/$50F6.
 The camera helper already projects the first transform for facing 0..3.
@@ -15,7 +15,7 @@ unsupported. The source's bank switching and scratch writes are outside
 this projection. No live map or pose is inferred from the call bytes.
 
 The reader authenticates the complete original Track 02 image and
-retains the five call instructions and camera source. The focused C test
+retains the eight call instructions and camera source. The focused C test
 uses controlled tile-reader inputs to check the arithmetic and bounds.
 The optional verifier checks the JP/US instruction spans. Both use
 private BINs through `FIRESTAFF_THERON_TRACK02_JP_RAW` and

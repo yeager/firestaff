@@ -1,4 +1,4 @@
-#include "theron_v1_scene_a097_calls.h"
+#include "theron_v1_scene_a097_tail.h"
 #include "theron_v1_track02.h"
 #ifdef NDEBUG
 #error Assertions required
@@ -45,6 +45,31 @@ static int run(const char *path,const char *md5)
     }
     assert(!s.active && s.next==5);
     assert(!theron_v1_scene_a097_calls_resume(&s,&source,&ram,0));
+    for (unsigned mask=0;mask<8;++mask) {
+        memset(bytes,0x55,sizeof bytes);
+        s=(TheronV1SceneA097Calls){0};
+        assert(theron_v1_scene_a097_calls_begin(&s,&source,&ram,0x68,false));
+        for (unsigned i=0;i<5;++i)
+            assert(theron_v1_scene_a097_calls_resume(&s,&source,&ram,1));
+        memcpy(before,bytes,sizeof bytes);
+        TheronV1SceneA097Tail tail={0};
+        assert(theron_v1_scene_a097_tail_begin(&tail,&source,&s,&ram,mask&1));
+        assert(bytes[0x15]==((mask&1)?before[0x15]:0x4f));
+        assert(bytes[0x12]==((mask&1)?before[0x12]:0x90));
+        assert(theron_v1_scene_a097_tail_resume(&tail,&ram,(mask>>1)&1));
+        assert(bytes[6]==((mask>>1)&1));
+        if (!(mask&2)) {
+            assert(bytes[0x14]==0x3f && bytes[0x15]==0x3f);
+            assert(bytes[0x11]==0xa0 && bytes[0x12]==0xa0);
+        }
+        assert(theron_v1_scene_a097_tail_resume(&tail,&ram,(mask>>2)&1));
+        assert(bytes[9]==((mask>>2)&1) && !tail.active && tail.next==7);
+        if (!(mask&4)) {
+            assert(bytes[0x13]==0x1f && bytes[0x14]==0x1f && bytes[0x15]==0x1f);
+            assert(bytes[0x10]==0xc0 && bytes[0x11]==0xc0 && bytes[0x12]==0xc0);
+        }
+        assert(!theron_v1_scene_a097_tail_resume(&tail,&ram,0));
+    }
     return 0;
 }
 int main(void)
