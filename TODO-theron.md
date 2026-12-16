@@ -1,3 +1,16 @@
+## 2026-12-16 — connect the live map route to the first-person view
+
+The cold JP trace verifies one pose commit. Its saved values have no
+observed subsequent consumer on the captured route. Follow the live map
+and descriptor inputs to the rendered pixels before binding a native view.
+See the [trace analysis](docs/source-lock/theron-disassembly/theron-jp-cold-party-pose-trace-20261216.md).
+
+## 2026-12-16 — resolve defense contributions
+
+The bounded defense tail is available. Verify the equipment and stat
+producers and their source RNG order before calling it from live combat.
+The wound branch still requires live bank mapping confirmation.
+
 ## 2026-12-16 — connect pending slots to live state
 
 Bind the source slot step to the verified party slot layout and preserve

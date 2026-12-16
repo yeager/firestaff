@@ -1,3 +1,17 @@
+## 2026-12-16 — trace the cold JP party-pose commit
+
+Added bounded reference instrumentation and a verifier for the observed
+map-selector and pose-commit sequence. The cold run reached first-person
+view. The saved pose has no observed subsequent consumer on this route.
+See the [trace analysis](docs/source-lock/theron-disassembly/theron-jp-cold-party-pose-trace-20261216.md).
+
+## 2026-12-16 — model the bounded defense tail
+
+The source projection preserves split-word carry, wound RNG demand and
+scratch, the literal low-byte subtraction, shift and cap. Earlier
+equipment and stat contributions remain unresolved. See the
+[defense analysis](docs/source-lock/theron-disassembly/theron-defense-tail-source-20261216.md).
+
 ## 2026-12-16 — model pending wound and damage slot processing
 
 The bounded $D5CD slot step merges and clears pending wounds before
