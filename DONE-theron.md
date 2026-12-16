@@ -13343,3 +13343,12 @@ native scene or timing parity.
 
 - Added the optional hash-pinned JP II+UP capture verifier. See
   [gameplay reference](docs/theron-gameplay-reference-iiup.md).
+
+- Added JP BIOS glyph lookup with an independent System Card instruction
+  comparison. See [JP glyphs](docs/source-lock/theron-disassembly/theron-jp-bios-glyph-20261217.md).
+
+- Added the US cold scene initialization gate with regional identity and
+  live RNG checks. Its test isolates the gate from the scene allocation.
+
+- Added the bounded JP open-teleporter capture verifier. See
+  [teleporter reference](docs/theron-gameplay-reference-teleport.md).

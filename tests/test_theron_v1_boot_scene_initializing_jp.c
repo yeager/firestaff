@@ -60,6 +60,9 @@ int main(int argc,char **argv)
         assert(!theron_v1_boot_scene_initializing_jp(p,world,runtime,&startup,&clock,override,false,&receipt));
         assert(theron_v1_scene_startup_wait_begin(&p->scene_startup_source,&timer,&startup,&clock,&ram)==THERON_STARTUP_CALL_4190);
         TheronV1SceneClock before=clock;
+        startup.region=2u;
+        assert(!theron_v1_boot_scene_initializing_jp(p,world,runtime,&startup,&clock,override,false,&receipt));
+        startup.region=1u;
         accept=false;
         assert(!theron_v1_boot_scene_initializing_jp(p,world,runtime,&startup,&clock,override,false,&receipt));
         assert(!memcmp(&clock,&before,sizeof clock) && !memcmp(runtime,zero,sizeof *runtime) && !memcmp(&receipt,&original,sizeof receipt));

@@ -9,7 +9,7 @@ bool theron_v1_boot_scene_initializing_jp(const Theron_V1_BootProfile *profile,
     TheronV1SceneRecordPayload *receipt)
 {
     if (!profile || !world || !runtime || !clock || !override_267c || !receipt ||
-        !theron_v1_scene_startup_in_4190(startup) ||
+        !theron_v1_scene_startup_in_4190(startup) || startup->region!=1u ||
         clock->irq.stage || clock->phase!=THERON_SCENE_CLOCK_SEEDED ||
         !profile->assets_verified ||
         !memchr(profile->graphics_md5,0,sizeof profile->graphics_md5) ||

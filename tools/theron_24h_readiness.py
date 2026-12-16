@@ -93,7 +93,10 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_draw_cache_clear",
     "theron_v1_scene_draw_record",
     "theron_v1_scene_cold_schedule_us",
+    "theron_v1_boot_scene_initializing_us",
+    "theron_v1_boot_scene_runtime_media",
     "theron_v1_scene_draw_us",
+    "theron_v1_scene_jp_bios_glyph",
     "theron_v1_scene_palette_publication",
     "theron_v1_scene_palette_publication_trace",
     "theron_v1_host_irq_queue",
@@ -103,6 +106,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_host_held_direction",
     "theron_jp_native_motion_route",
     "theron_v1_gameplay_iiup_jp",
+    "theron_v1_gameplay_teleport_jp",
 )
 
 CTEST_REQUIRED_TESTS = (

@@ -1,5 +1,6 @@
 #include "theron_v1_boot_scene_runtime.h"
 #include "theron_v1_boot_scene_initializing_jp.h"
+#include "theron_v1_boot_scene_initializing_us.h"
 #include "theron_v1_startup_runtime_entry.h"
 #include "theron_v1_track02.h"
 #include "theron_v1_map_chain_step.h"
@@ -161,7 +162,7 @@ int main(int argc, char **argv)
         assert(!theron_v1_boot_scene_begin_cold(profile, world, &cold_runtime, &clock,
             overrides, false, &cold_receipt));
         --world->party.leader_x;
-        if (jp) {
+        {
             TheronV1SceneStartupWait startup = {0};
             TheronV1SceneStartupWaitRam ram = {0};
             memset(&clock, 0, sizeof clock);
@@ -170,14 +171,15 @@ int main(int argc, char **argv)
             assert(theron_v1_scene_startup_wait_begin(&profile->scene_startup_source,
                 &profile->scene_vblank_wait_source, &startup, &clock, &ram) ==
                 THERON_STARTUP_CALL_4190);
-            assert(theron_v1_boot_scene_initializing_jp(profile, world, &cold_runtime,
-                &startup, &clock, overrides, false, &cold_receipt));
+            bool initialized = jp
+                ? theron_v1_boot_scene_initializing_jp(profile, world, &cold_runtime,
+                    &startup, &clock, overrides, false, &cold_receipt)
+                : theron_v1_boot_scene_initializing_us(profile, world, &cold_runtime,
+                    &startup, &clock, overrides, false, &cold_receipt);
+            assert(initialized);
             assert(clock.phase == THERON_SCENE_CLOCK_SEEDED);
             assert((uint16_t)(clock.rng.state_28b9 | clock.rng.state_28ba << 8u) ==
-                cold_runtime.owner.jp.random_seed);
-        } else {
-            assert(theron_v1_boot_scene_begin_cold(profile, world, &cold_runtime, &clock,
-                overrides, false, &cold_receipt));
+                (jp ? cold_runtime.owner.jp.random_seed : cold_runtime.owner.us.random_seed));
         }
         assert(cold_runtime.x == 0 && cold_runtime.y == 0 && cold_runtime.direction == 1);
         assert(cold_receipt.ground_ref == 0x0400u);

@@ -70892,7 +70892,7 @@ if(BUILD_TESTING AND THERON_SOURCES)
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
-foreach(scene_test IN ITEMS scene_startup_wait boot_scene_initializing_jp)
+foreach(scene_test IN ITEMS scene_startup_wait boot_scene_initializing_jp boot_scene_initializing_us)
     if(BUILD_TESTING AND THERON_SOURCES)
         add_executable(test_theron_v1_${scene_test} tests/test_theron_v1_${scene_test}.c)
         target_link_libraries(test_theron_v1_${scene_test} PRIVATE firestaff_theron)
@@ -71891,5 +71891,27 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
     add_test(NAME theron_v1_gameplay_iiup_jp COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_v1_gameplay_iiup_jp.py")
     set_tests_properties(theron_v1_gameplay_iiup_jp PROPERTIES
+        LABELS "theron;real_data;reference" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
+    add_executable(test_theron_v1_scene_jp_bios_glyph tests/test_theron_v1_scene_jp_bios_glyph.c)
+    target_link_libraries(test_theron_v1_scene_jp_bios_glyph PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_jp_bios_glyph PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_jp_bios_glyph PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_jp_bios_glyph COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_jp_bios_glyph_source.py"
+        --media "$<TARGET_FILE:test_theron_v1_scene_jp_bios_glyph>")
+    set_tests_properties(theron_v1_scene_jp_bios_glyph PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
+    add_test(NAME theron_v1_gameplay_teleport_jp COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_v1_gameplay_teleport_jp.py")
+    set_tests_properties(theron_v1_gameplay_teleport_jp PROPERTIES
         LABELS "theron;real_data;reference" SKIP_RETURN_CODE 77)
 endif()

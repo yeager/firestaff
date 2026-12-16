@@ -184,27 +184,16 @@ bool theron_v1_boot_scene_publish(const Theron_V1_BootProfile *profile,
         world->party.leader_y != runtime->world_y ||
         world->party.leader_dir != runtime->world_direction)
         return false;
-    const uint8_t *text;
-    size_t capacity;
-    if (region == 1u) {
-        TheronV1SceneStageTextMeasure measure;
-        if (!theron_v1_scene_stage_text_measure_jp(&profile->scene_stage_text_source,
-                &runtime->text_ram_jp, stage, &measure)) return false;
-        text = runtime->text_ram_jp.bytes + 8u * stage;
-        capacity = 8u;
-        slots = runtime->owner.jp.slots; count = runtime->owner.jp.active_count;
-    } else {
-        TheronV1SceneStageTextMeasureUS measure;
-        if (!theron_v1_scene_stage_text_measure_us(&profile->scene_stage_text_source,
-                &runtime->text_ram_us, stage, &measure)) return false;
-        text = runtime->text_ram_us.bytes + 8u * stage;
-        capacity = 8u;
-        slots = runtime->owner.us.slots; count = runtime->owner.us.active_count;
-    }
-    if (!theron_v1_scene_initial_draw_with_text_to_vdc(vdc,
-            &profile->scene_assets, &profile->compact_font,
-            &profile->scene_stage_text_source, text, capacity, slots, count,
-            previous_stage, stage, flags, direction, rows))
+    slots = region == 1u ? runtime->owner.jp.slots : runtime->owner.us.slots;
+    count = region == 1u ? runtime->owner.jp.active_count : runtime->owner.us.active_count;
+    bool drawn = region == 1u
+        ? theron_v1_scene_initial_draw_with_ram_jp(vdc, &profile->scene_assets,
+            &profile->compact_font, &profile->scene_stage_text_source,
+            &runtime->text_ram_jp, slots, count, previous_stage, stage, flags, direction, rows)
+        : theron_v1_scene_initial_draw_with_ram_us(vdc, &profile->scene_assets,
+            &profile->compact_font, &profile->scene_stage_text_source,
+            &runtime->text_ram_us, slots, count, previous_stage, stage, flags, direction, rows);
+    if (!drawn)
         return false;
     return theron_vp_publish_native_display_start(viewport, vdc, vce);
 }
