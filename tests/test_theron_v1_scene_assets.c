@@ -29,6 +29,18 @@ int main(int argc, char **argv)
     assert(theron_v1_scene_neighbors_read(raw, (size_t)length, argv[2], &neighbors));
     assert(theron_v1_scene_assets_read(raw, (size_t)length, argv[2], &assets));
     assert(assets.ready && !strcmp(assets.track02_md5, argv[2]));
+    TheronV1SceneBatInitSource bat_init;
+    assert(theron_v1_scene_bat_init_read(raw, (size_t)length, argv[2], &bat_init));
+    assert(!memcmp(&assets.bat_init, &bat_init, sizeof bat_init));
+    bool jp = !strcmp(argv[2], THERON_TRACK02_MD5_JP_BIN) ||
+              !strcmp(argv[2], THERON_TRACK02_MD5_JP_ISO);
+    assert(assets.object_selector_ready == jp);
+    if (jp) {
+        TheronV1SceneObjectSelector selected;
+        assert(theron_v1_scene_object_selector_resolve(&assets.object_selector,
+                                                      0xd806u, 0x84u, &selected));
+        assert(selected.selector == 0x35u && selected.descriptor_address == 0x7c4cu);
+    }
     before = assets;
     /* A change outside the decoded windows must fail whole-image identity. */
     raw[0] ^= 1u;

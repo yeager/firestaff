@@ -30,3 +30,8 @@ shifted first rectangle. An isolated cold trace observed the source
 VWR loop at $6D:D8F4 during frame 4225. The frame 4300 VRAM
 SHA-256 is
 6d640c063dfb0cdf0c767d650fb80b87d358fc43ef42064218eb5d33b6768f69.
+
+The production scene asset bundle retains the authenticated BAT records
+for all four supported images. It also retains the ordinary object
+selector tables for JP, with an explicit readiness flag. Retention does
+not establish when the runtime should start the device sequence.

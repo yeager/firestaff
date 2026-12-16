@@ -3132,5 +3132,8 @@ that route against native Firestaff. Preserve this evidence boundary in
 
 - Connect the stage initializer to the source-owned count and direction
   producers and resolve the remaining stage arrays.
-- Resolve live object records for the bounded selector, then implement
-  the state-dependent selector paths and connect geometry to rendering.
+- The initial JP object chain now joins the bounded selector. Resolve
+  runtime object mutations and the state-dependent selector paths, then
+  connect geometry to rendering.
+- Bind the stage seed and binary arithmetic state to the two source
+  stage-word writes, and establish the remaining stage array producers.

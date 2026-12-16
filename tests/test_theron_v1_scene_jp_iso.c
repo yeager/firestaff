@@ -35,6 +35,7 @@ int main(int argc, char **argv)
     assert(theron_v1_scene_assets_read(bin,bin_size,THERON_TRACK02_MD5_JP_BIN,&ba));
     assert(theron_v1_scene_assets_read(iso,iso_size,THERON_TRACK02_MD5_JP_ISO,&ia));
     assert(ba.ready && ia.ready);
+    assert(ba.object_selector_ready && ia.object_selector_ready);
     assert(!strcmp(ba.track02_md5,THERON_TRACK02_MD5_JP_BIN));
     assert(!strcmp(ia.track02_md5,THERON_TRACK02_MD5_JP_ISO));
     memcpy(ia.track02_md5,ba.track02_md5,sizeof ia.track02_md5);

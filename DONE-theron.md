@@ -12880,3 +12880,10 @@ order and exposes the VRAM copy and final shifted record separately.
 [BAT initialization](docs/THERON_V1_SCENE_BAT_INIT.md) documents the
 wait boundaries. All drawn JP rectangles match the private frame 4300
 VRAM capture. Display timing and live scene ownership remain open.
+
+The [initial JP chain](docs/THERON_V1_SCENE_INITIAL_CHAIN.md) now joins
+authenticated world records to the ordinary object selector. The
+[stage-word helper](docs/THERON_V1_SCENE_STAGE_WORDS.md) models the two
+source RNG calls and writes from a caller-owned binary seed. The source
+asset bundle retains BAT records and the JP selector tables at boot.
+Live mutation, seed ownership and the complete rendering route remain open.

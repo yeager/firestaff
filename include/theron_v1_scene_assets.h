@@ -2,6 +2,8 @@
 #define THERON_V1_SCENE_ASSETS_H
 
 #include "theron_v1_scene_initial.h"
+#include "theron_v1_scene_bat_init.h"
+#include "theron_v1_scene_object_selector.h"
 #include "theron_v1_scene_stage_bands.h"
 #include "theron_v1_scene_draw_dispatch.h"
 #include "theron_v1_scene_neighbors.h"
@@ -18,6 +20,10 @@ typedef struct {
     TheronV1SceneDrawDispatchSource draw_dispatch;
     TheronV1SceneNeighborSource neighbors;
     TheronV1SceneSurfaces surfaces;
+    TheronV1SceneBatInitSource bat_init;
+    /* The ordinary object selector is currently source-bound for JP only. */
+    bool object_selector_ready;
+    TheronV1SceneObjectSelectorSource object_selector;
 } TheronV1SceneAssets;
 
 /* Verify the complete image identity and copy the bounded source data.

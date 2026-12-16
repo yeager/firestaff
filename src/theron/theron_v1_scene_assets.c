@@ -23,8 +23,15 @@ bool theron_v1_scene_assets_read(const uint8_t *track, size_t size,
         !theron_v1_scene_stage_bands_read(track, size, md5_hex, &result.stage_bands) ||
         !theron_v1_scene_draw_dispatch_read(track, size, md5_hex, &result.draw_dispatch) ||
         !theron_v1_scene_neighbors_read(track, size, md5_hex, &result.neighbors) ||
-        !theron_v1_scene_read_surfaces(track, size, md5_hex, &result.surfaces))
+        !theron_v1_scene_read_surfaces(track, size, md5_hex, &result.surfaces) ||
+        !theron_v1_scene_bat_init_read(track, size, md5_hex, &result.bat_init))
         return false;
+    if (scene_media_jp(md5_hex)) {
+        if (!theron_v1_scene_object_selector_read(track, size, md5_hex,
+                                                  &result.object_selector))
+            return false;
+        result.object_selector_ready = true;
+    }
     memcpy(result.track02_md5, md5_hex, sizeof result.track02_md5);
     result.ready = 1;
     *out = result;
