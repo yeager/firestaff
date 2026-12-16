@@ -69279,6 +69279,37 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
         SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_stage_init.c")
+    add_executable(test_theron_v1_scene_stage_init tests/test_theron_v1_scene_stage_init.c)
+    target_link_libraries(test_theron_v1_scene_stage_init PRIVATE firestaff_theron)
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_scene_stage_init PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_scene_stage_init PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_scene_stage_init COMMAND test_theron_v1_scene_stage_init)
+    set_tests_properties(theron_v1_scene_stage_init PROPERTIES LABELS "theron;scene")
+    add_test(NAME theron_v1_scene_stage_init_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_stage_init_source.py")
+    set_tests_properties(theron_v1_scene_stage_init_source PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_object_selector.c")
+    add_executable(test_theron_v1_scene_object_selector tests/test_theron_v1_scene_object_selector.c)
+    target_link_libraries(test_theron_v1_scene_object_selector PRIVATE firestaff_theron)
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_scene_object_selector PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_scene_object_selector PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_scene_object_selector_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_object_selector_source.py"
+        "$<TARGET_FILE:test_theron_v1_scene_object_selector>")
+    set_tests_properties(theron_v1_scene_object_selector_source PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
+endif()
+
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_palette.c")
     add_executable(test_theron_v1_scene_palette tests/test_theron_v1_scene_palette.c)
     target_link_libraries(test_theron_v1_scene_palette PRIVATE firestaff_theron)

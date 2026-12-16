@@ -3127,3 +3127,10 @@ handoff. Continue tracing from the System Card/bootstrap boundary until an
 authenticated transfer reaches game-owned code and input polling, then compare
 that route against native Firestaff. Preserve this evidence boundary in
 `docs/source-lock/theron-disassembly/theron-jp-system-card-run-path-20261030.md`.
+
+## 2026-12-16 — remaining live scene integration
+
+- Connect the stage initializer to the source-owned count and direction
+  producers and resolve the remaining stage arrays.
+- Resolve live object records for the bounded selector, then implement
+  the state-dependent selector paths and connect geometry to rendering.

@@ -12864,3 +12864,13 @@ VRAM. The display-start adapter derives the active dimensions and scroll
 from the VDC registers. Selection and frame timing remain caller-owned.
 [Scene BAT and display](docs/THERON_V1_SCENE_BAT_DISPLAY.md) records the
 source checks and capture boundary.
+
+## 2026-12-16 — bounded stage direction and object selectors
+
+The [stage initializer](docs/THERON_V1_SCENE_STAGE_INIT.md) models the
+direction search and its stage-field writes. The
+[object selector](docs/THERON_V1_SCENE_OBJECT_SELECTOR.md) resolves the
+ordinary JP type-6 path from a caller-supplied live record byte. Both
+have source-backed tests; the selector also matches three cold-capture
+returns. Neither helper establishes the full live map traversal or
+native scene rendering.
