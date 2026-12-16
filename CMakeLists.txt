@@ -70131,3 +70131,117 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
     set_tests_properties(theron_v1_scene_stage_text_ram_us_media PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_chain.c")
+    add_executable(test_theron_v1_bitmap_chain tests/test_theron_v1_bitmap_chain.c)
+    target_link_libraries(test_theron_v1_bitmap_chain PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_bitmap_chain PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_bitmap_chain PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_bitmap_chain COMMAND test_theron_v1_bitmap_chain)
+    set_tests_properties(theron_v1_bitmap_chain PROPERTIES LABELS "theron;disassembly")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_draw_gate_source.c")
+    add_executable(test_theron_v1_scene_draw_gate_source tests/test_theron_v1_scene_draw_gate_source.c)
+    target_link_libraries(test_theron_v1_scene_draw_gate_source PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_draw_gate_source PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_draw_gate_source PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_draw_gate_source COMMAND test_theron_v1_scene_draw_gate_source)
+    set_tests_properties(theron_v1_scene_draw_gate_source PROPERTIES LABELS "theron;disassembly")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_record_stream.c")
+    add_executable(test_theron_v1_scene_record_stream tests/test_theron_v1_scene_record_stream.c)
+    target_link_libraries(test_theron_v1_scene_record_stream PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_record_stream PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_record_stream PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_record_stream_media COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_record_stream_media.py"
+        "$<TARGET_FILE:test_theron_v1_scene_record_stream>")
+    set_tests_properties(theron_v1_scene_record_stream_media PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_chain_trace.c")
+    add_executable(test_theron_v1_bitmap_chain_trace tests/test_theron_v1_bitmap_chain_trace.c)
+    target_link_libraries(test_theron_v1_bitmap_chain_trace PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_bitmap_chain_trace PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_bitmap_chain_trace PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_bitmap_chain_trace_media COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_chain_trace_media.py"
+        "$<TARGET_FILE:test_theron_v1_bitmap_chain_trace>")
+    set_tests_properties(theron_v1_bitmap_chain_trace_media PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_test(NAME theron_v1_bitmap_chain_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_chain_source.py")
+    set_tests_properties(theron_v1_bitmap_chain_source PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_test(NAME theron_v1_scene_draw_gate_disassembly COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_draw_gate_disassembly.py")
+    set_tests_properties(theron_v1_scene_draw_gate_disassembly PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_callsite.c")
+    add_executable(test_theron_v1_bitmap_callsite tests/test_theron_v1_bitmap_callsite.c)
+    target_link_libraries(test_theron_v1_bitmap_callsite PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_bitmap_callsite PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_bitmap_callsite PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_bitmap_callsite COMMAND test_theron_v1_bitmap_callsite)
+    set_tests_properties(theron_v1_bitmap_callsite PROPERTIES LABELS "theron;disassembly")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_clock_source.c")
+    add_executable(test_theron_v1_scene_clock_source tests/test_theron_v1_scene_clock_source.c)
+    target_link_libraries(test_theron_v1_scene_clock_source PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_clock_source PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_clock_source PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_clock_source COMMAND test_theron_v1_scene_clock_source)
+    set_tests_properties(theron_v1_scene_clock_source PROPERTIES LABELS "theron;disassembly")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_callsite_trace.c")
+    add_executable(test_theron_v1_bitmap_callsite_trace tests/test_theron_v1_bitmap_callsite_trace.c)
+    target_link_libraries(test_theron_v1_bitmap_callsite_trace PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_bitmap_callsite_trace PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_bitmap_callsite_trace PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_bitmap_callsite_trace_media COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_callsite_trace_media.py"
+        "$<TARGET_FILE:test_theron_v1_bitmap_callsite_trace>")
+    set_tests_properties(theron_v1_bitmap_callsite_trace_media PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_test(NAME theron_v1_bitmap_callsite_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_callsite_source.py")
+    set_tests_properties(theron_v1_bitmap_callsite_source PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()

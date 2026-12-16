@@ -23,6 +23,7 @@
 #include "theron_v1_scene_stage_text_source.h"
 #include "theron_v1_scene_stage_text_ram_jp.h"
 #include "theron_v1_scene_stage_text_ram_us.h"
+#include "theron_v1_scene_record_stream.h"
 #include "theron_v1_bitmap_bank_source.h"
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -204,6 +205,7 @@ typedef struct {
     TheronV1SceneStageTextSource scene_stage_text_source;
     TheronV1SceneStageTextNamesJP scene_stage_text_names_jp;
     TheronV1SceneStageTextNamesUS scene_stage_text_names_us;
+    TheronV1SceneRecordStreams scene_record_streams;
     TheronV1SceneRecordPayloadJP scene_record_payload_jp;
     TheronV1SceneSlotSource scene_slot_source_jp;
     TheronV1SceneSlotSource scene_slot_source_us;

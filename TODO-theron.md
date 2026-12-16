@@ -3151,3 +3151,11 @@ that route against native Firestaff. Preserve this evidence boundary in
 - Connect the bounded boot scene adapter to source-owned gate samples and
   display state. Resolve subsequent stage and object mutations before
   claiming complete native gameplay.
+- Bind the bitmap chain's fixed source call sites to the live VDC and
+  establish scene dispatch ownership. The draw-gate helper requires the
+  source entry and caller-owned interrupt and register state.
+- Determine the consumers of non-stage decoded messages and the remaining
+  stage metadata before using those records in scene rendering.
+- Bind the verified bitmap call sites and clock to their actual live scene
+  selectors and interrupt delivery. Fixed screen blits do not establish the
+  first-person world selector or host timing.

@@ -244,6 +244,7 @@ static int boot_init_source_theron_party(
     memset(&profile->scene_stage_text_source, 0, sizeof profile->scene_stage_text_source);
     memset(&profile->scene_stage_text_names_jp, 0, sizeof profile->scene_stage_text_names_jp);
     memset(&profile->scene_stage_text_names_us, 0, sizeof profile->scene_stage_text_names_us);
+    memset(&profile->scene_record_streams, 0, sizeof profile->scene_record_streams);
     memset(&profile->scene_record_payload_jp, 0, sizeof profile->scene_record_payload_jp);
     memset(&profile->scene_slot_source_jp, 0, sizeof profile->scene_slot_source_jp);
     memset(&profile->scene_slot_source_us, 0, sizeof profile->scene_slot_source_us);
@@ -266,6 +267,8 @@ static int boot_init_source_theron_party(
         if (variant == THERON_TRACK02_VARIANT_JP_BIN ||
             (variant == THERON_TRACK02_VARIANT_JP_REV1_ISO &&
              !strcmp(profile->graphics_md5, THERON_TRACK02_MD5_JP_ISO))) {
+            (void)theron_v1_scene_record_streams_read_jp(bytes, length,
+                profile->graphics_md5, &profile->scene_record_streams);
             (void)theron_v1_scene_stage_text_names_read_jp(bytes, length,
                 profile->graphics_md5, &profile->scene_stage_text_names_jp);
             (void)theron_v1_scene_record_payload_read_jp(bytes, length,
@@ -276,6 +279,8 @@ static int boot_init_source_theron_party(
     }
     if (initialized && (variant == THERON_TRACK02_VARIANT_US_BIN ||
                         variant == THERON_TRACK02_VARIANT_US_ISO)) {
+        (void)theron_v1_scene_record_streams_read_us(bytes, length,
+            profile->graphics_md5, &profile->scene_record_streams);
         (void)theron_v1_scene_stage_text_names_read_us(bytes, length,
             profile->graphics_md5, &profile->scene_stage_text_names_us);
         (void)theron_v1_scene_stage_source_read_us(bytes, length,

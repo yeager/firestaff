@@ -1,6 +1,7 @@
 #include "theron_v1_boot_scene_runtime.h"
 #include "theron_v1_startup_runtime_entry.h"
 #include "theron_v1_track02.h"
+#include "theron_v1_map_chain_step.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,7 +30,7 @@ int main(int argc, char **argv)
     Theron_V1_BootProfile *profile = launch.profile;
     Theron_V1_World *world = launch.world;
     assert(profile && world && profile->assets_verified &&
-        profile->scene_stage_text_source.ready);
+        profile->scene_stage_text_source.ready && profile->scene_record_streams.ready);
     if (jp) assert(profile->scene_stage_text_names_jp.ready);
     theron_v1_world_init(world);
     assert(theron_v1_startup_runtime_load_initial_level_verified_only(world, raw,
@@ -62,6 +63,9 @@ int main(int argc, char **argv)
     assert(found && runtime.region == (jp ? 1 : 2));
     assert(jp ? runtime.owner.jp.active_count == 1 : runtime.owner.us.active_count == 1);
     assert(!theron_v1_boot_scene_begin(profile, world, &runtime, &gate, &receipt));
+    Theron_V1_MapChainStep step = theron_v1_map_chain_step(receipt.record.selected_handle);
+    assert(step.type == 2 && step.index < 17 && profile->scene_record_streams.valid[step.index]);
+    assert(profile->scene_record_streams.packed[step.index] == receipt.record.packed);
     if (!jp) {
         TheronV1SceneStageTextMeasureUS measure;
         assert(theron_v1_scene_stage_text_measure_us(&profile->scene_stage_text_source,

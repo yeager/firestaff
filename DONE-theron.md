@@ -13027,3 +13027,16 @@ authenticated world pose, bounded scene preparation, regional text RAM and
 ordinary boot viewport publication. The [US text projection](docs/THERON_V1_STAGE_TEXT_RAM_US.md)
 covers eight bounded records and has an optional private cold-trace check.
 Live gate scheduling and later scene mutations remain caller-owned.
+
+The [bitmap chain](parity-evidence/theron_v1_bitmap_chain_20261216.md)
+models inline records and continuation for twelve observed cold JP calls.
+The [record streams](docs/THERON_V1_SCENE_RECORD_STREAMS.md) retain all
+seventeen regional decoded entries with bounded output. The
+[draw gate](docs/source-lock/theron-disassembly/theron-scene-draw-gate-20261216.md)
+models the source mode scope and busy-clear dispatch. Live source callers,
+interrupt state and subsequent drawing remain external to these helpers.
+
+The [bitmap call-site bridge](parity-evidence/theron_v1_bitmap_callsite_20261216.md)
+matches 1,248 cold JP VWR commits and the final VRAM for two calls. The
+[scene clock](docs/source-lock/theron-disassembly/theron-scene-clock-owner-20261216.md)
+models source counter, seed and wait boundaries with caller-delivered IRQs.
