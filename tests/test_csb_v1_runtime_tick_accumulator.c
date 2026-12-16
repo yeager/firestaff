@@ -4435,6 +4435,7 @@ static void test_csb_frozen_group_dispatch(void)
         event.type = (uint8_t)types[i];
         event.priority = 12;
         event.c_cell = 17;
+        event.c_effect = 73; /* F0209's pending behavior/aspect ticks. */
         event.map_time = DM1_MAP_TIME_MAKE(0, p.game_time);
         CHECK(csb_v1_runtime_add_timeline_event(&p, &event) >= 0 &&
               csb_v1_runtime_tick_v1(&p) == 1,
@@ -4444,8 +4445,9 @@ static void test_csb_frozen_group_dispatch(void)
               DM1_MAP_TIME_TIME(p.timeline_queue.events[next].map_time) == 4u &&
               p.timeline_queue.events[next].priority == 234u &&
               p.timeline_queue.events[next].c_cell == 17u &&
+              p.timeline_queue.events[next].c_effect == 73u &&
               p.party_state.FreezeLifeTicks == 1,
-              "F0209 retries frozen group events after four ticks");
+              "F0209 retries frozen group events after four ticks with C.Ticks intact");
     }
     /* Lord Chaos is immune to F0209's freeze gate. */
     {
@@ -6529,8 +6531,8 @@ static void test_c38_giggler_f0308_luck(void)
     static const struct { int variant; uint32_t seed; int expected; } cases[] = {
         { CSB_V1_VARIANT_AMIGA31_EN, 0u, 34 },
         { CSB_V1_VARIANT_AMIGA35_EN, 0u, 34 },
-        { CSB_V1_VARIANT_FMTOWNS_EN, 2654435761u, 36 },
-        { CSB_V1_VARIANT_FMTOWNS_JA, 2654435761u, 36 }
+        { CSB_V1_VARIANT_FMTOWNS_EN, 2654435761u, 38 },
+        { CSB_V1_VARIANT_FMTOWNS_JA, 2654435761u, 38 }
     };
     size_t i;
     for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
@@ -6546,8 +6548,10 @@ static void test_c38_giggler_f0308_luck(void)
         luck[CSB_V1_STAT_MIN] = 1;
         luck[CSB_V1_STAT_MAX] = 100;
         (void)csb_v1_runtime_tick_v1(&p);
-        /* The tick consumes four RNG draws before F0193. F0311's
-         * platform-specific bound order precedes the F0308 checks. */
+        /* F0311's platform-specific bound order precedes F0193's
+         * F0308 checks. F31 uses the undoubled Luck bound (CHAMPION.C
+         * F0308 MEDIA029), yielding four failed checks and Luck 38;
+         * A31/A35 use the doubled MEDIA722 bound. */
         CHECK(luck[CSB_V1_STAT_CUR] == cases[i].expected,
               "F0193 checks F0308 before each theft using the native luck range");
     }
@@ -8801,6 +8805,79 @@ static void test_c38_updates_only_attacking_creature_direction(void)
     CHECK(profile.party_state.Champions[0].CurrentHealth < 500 &&
               profile.party_state.Champions[1].CurrentHealth == 500,
           "C38 maps active creature cell to its source-ordered champion target");
+}
+
+/* GROUP.C F0207 MEDIA722 falls back to M542 when a casting creature
+ * has no attack sound. F31 has no fallback; Slime suppresses it explicitly. */
+static void test_csb_f0207_projectile_sound_fallback(void)
+{
+    static const CSB_V1_VariantId variants[] = {
+        CSB_V1_VARIANT_AMIGA31_EN, CSB_V1_VARIANT_AMIGA31_MULTI,
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_AMIGA35_MULTI,
+        CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_FMTOWNS_JA,
+        CSB_V1_VARIANT_ST21_EN
+    };
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        for (int slime = 0; slime < 2; ++slime) {
+            int launched = 0;
+            for (uint32_t seed = 1; seed <= 128u && !launched; ++seed) {
+                CSB_V1_RuntimeProfile p;
+                CSB_V1_DungeonData dungeon;
+                uint8_t raw[160];
+                make_c38_giggler_steal_fixture(&p, &dungeon, raw, sizeof(raw), 41u);
+                raw[86] = slime ? CSB_CREATURE_TYPE_SWAMP_SLIME : CSB_CREATURE_TYPE_WIZARD_EYE;
+                p.variant_id = variants[v];
+                p.csbwin_random_seed = seed;
+                p.csbwin_random_seed_valid = 1;
+                (void)csb_v1_runtime_tick_v1(&p);
+                if (!p.projectiles.count) continue;
+                launched = 1;
+                if (v < 4 && !slime) {
+                    CHECK(p.audio_runtime.totalRequests == 1u &&
+                          p.audio_runtime.lastPlayedSoundIndex == CSB_V1_SOUND_SPELL,
+                          "Amiga F0207 uses M542 for a silent-attack caster");
+                } else {
+                    CHECK(p.audio_runtime.totalRequests == 0u,
+                          "F0207 omits the fallback for Slime and non-MEDIA722 editions");
+                }
+            }
+            CHECK(launched, "F0207 sound fixture launches its source projectile");
+        }
+    }
+}
+
+/* F0205 opposite turns consume M006 from G0349 after F0228's
+ * cardinal-direction draw. A second creature keeps the party visible while
+ * creature zero faces away, without the lone-creature shuffle draw. */
+static void test_csb_f0205_opposite_turn_shared_rng(void)
+{
+    for (uint32_t seed = 0; seed < 16u; ++seed) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[160];
+        uint32_t first = seed * UINT32_C(0xbb40e62d) + 11u;
+        uint32_t second = first * UINT32_C(0xbb40e62d) + 11u;
+        int direction = (2 + 1 + ((second >> 8) & 2u)) & 3;
+        make_c38_giggler_steal_fixture(&p, &dungeon, raw, sizeof(raw), 41u);
+        raw[86] = 9u; /* Mummy, no side attack. */
+        raw[87] = 0x04u;
+        test_put_le16(raw, 90, 500u);
+        test_put_le16(raw, 96, (1u << 5) | 6u);
+        p.csbwin_random_seed = seed;
+        p.csbwin_random_seed_valid = 1;
+        p.active_group_state_count = 1;
+        p.active_group_state[0].valid = 1;
+        p.active_group_state[0].group_thing = (uint16_t)(4u << 10);
+        p.active_group_state[0].map_index = 0;
+        p.active_group_state[0].map_x = 1;
+        p.active_group_state[0].map_y = 1;
+        p.active_group_state[0].cells = 0x04u;
+        p.active_group_state[0].directions = 2u << 2;
+        CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+              (p.active_group_state[0].directions & 3u) == (unsigned)direction &&
+              p.csbwin_random_seed == second,
+              "F0205 opposite turn consumes one shared source random draw");
+    }
 }
 
 static void test_c38_attacking_aspect_continues_without_damage(void)
@@ -15766,8 +15843,45 @@ static void test_csb_c72_signed_shield_expiry(void)
     }
 }
 
+static void test_csb_f0207_attack_any_champion(void)
+{
+    CSB_V1_RuntimeProfile p;
+    unsigned seed;
+    csb_v1_runtime_init(&p, NULL);
+    p.party_state_valid = 1;
+    p.party_state.ChampionCount = 4;
+    for (int i = 0; i < 4; ++i) {
+        p.party_state.Champions[i].CurrentHealth = 100;
+        p.party_state.Champions[i].Cell = (uint8_t)(3 - i);
+    }
+    for (seed = 0; seed < 16; ++seed) {
+        uint32_t next = seed * UINT32_C(0xbb40e62d) + UINT32_C(11);
+        int start = (int)((next >> 8) & 3u);
+        p.csbwin_random_seed_valid = 1;
+        p.csbwin_random_seed = seed;
+        CHECK(csb_v1_runtime_f0207_target_any_champion_pc34(&p) == start &&
+              p.csbwin_random_seed == next,
+              "F0207 attack-any selects the source random slot, independent of cells");
+        p.party_state.Champions[start].CurrentHealth = 0;
+        p.csbwin_random_seed = seed;
+        CHECK(csb_v1_runtime_f0207_target_any_champion_pc34(&p) == ((start + 1) & 3) &&
+              p.csbwin_random_seed == next,
+              "F0207 attack-any skips a dead slot without drawing again");
+        p.party_state.Champions[start].CurrentHealth = 100;
+    }
+    for (int i = 0; i < 4; ++i) p.party_state.Champions[i].CurrentHealth = 0;
+    CHECK(csb_v1_runtime_f0207_target_any_champion_pc34(&p) == -1,
+          "F0207 attack-any returns no target when all champions are dead");
+    p.csbwin_random_seed_valid = 0;
+    CHECK(csb_v1_runtime_f0207_target_any_champion_pc34(&p) == -1,
+          "F0207 attack-any fails closed without source RNG");
+}
+
 int main(void)
 {
+    test_csb_f0205_opposite_turn_shared_rng();
+    test_csb_f0207_projectile_sound_fallback();
+    test_csb_f0207_attack_any_champion();
     test_csb_c72_signed_shield_expiry();
     test_f0224_c24_native_lifecycle();
     test_f0224_c29_chaos_reaction();

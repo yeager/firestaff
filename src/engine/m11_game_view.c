@@ -5911,6 +5911,16 @@ static int m11_csb_draw_atari_st_inventory_champion_portrait(
     M11_AssetLoader_BlitRegion(portraits, src_x, src_y, 32, 29,
                                framebuffer, 320, 200,
                                champion_index * 69 + 7, 0, -1);
+    /* PANEL.C F0354 hatches C175 after the opaque portrait when
+     * Event71Count_Invisibility is nonzero. Atari GRF1.C F1032 uses
+     * G3209_ (AA AA / 55 55) anchored to the screen. */
+    if (profile->runtime.csbwin_character_tail_invisible) {
+        const int left = champion_index * 69 + 7;
+        for (int y = 0; y < 29; ++y)
+            for (int x = left; x < left + 32; ++x)
+                if (((x ^ y) & 1) == 0)
+                    framebuffer[y * 320 + x] = 12u;
+    }
     return 1;
 }
 
@@ -5964,22 +5974,21 @@ static int m11_csb_compose_csbwin_inventory_icons(
     M11_GameViewState *state, const CSB_V1_BootProfile *profile,
     const CSB_V1_CSBWinLayout0232 *layout, uint8_t *pixels)
 {
-    const struct ChampionState_Compat *champion;
-    int source_slot;
+    const CSB_V1_Champion *champion;
+    int source_slot, owner;
 
     if (!state || !profile || !layout || !layout->valid || !pixels ||
-        state->world.party.activeChampionIndex < 0 ||
-        state->world.party.activeChampionIndex >= state->world.party.championCount ||
-        state->world.party.activeChampionIndex >= CHAMPION_MAX_PARTY) {
-        return 0;
-    }
-    champion = &state->world.party.champions[
-        state->world.party.activeChampionIndex];
-    if (!champion->present || champion->hp.current == 0u) return 0;
+        !profile->runtime.party_state_valid) return 0;
+    /* F0355/F0291 use G0423 (inventory owner), which can differ from
+     * G0411 (leader). The M11 party active index mirrors the leader. */
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
+        owner >= CSB_V1_MAX_CHAMPIONS) return 0;
+    champion = &profile->runtime.party_state.Champions[owner];
+    if (!champion->CurrentHealth) return 0;
     for (source_slot = 0;
          source_slot < (int)CSB_V1_CSBWIN_LAYOUT_0232_INVENTORY_SLOT_COUNT;
          ++source_slot) {
-        int m11_slot = m11_csb_mapped_inventory_slot(source_slot);
         unsigned short thing;
         unsigned int frame_graphic = 0u;
         int object_name_index;
@@ -5989,8 +5998,7 @@ static int m11_csb_compose_csbwin_inventory_icons(
         int source_height = 0;
         int row;
 
-        if (m11_slot < 0 || m11_slot >= CHAMPION_SLOT_COUNT) return 0;
-        thing = champion->inventory[m11_slot];
+        thing = champion->Slots[source_slot];
         /* Character.cpp::DisplayBackpackItem first overlays the source
          * C033 normal/C034 wounded 18x18 frame for C00..C05, then DrawItem
          * paints the 16x16 object on top. C017 owns the remaining empty-slot
@@ -6000,8 +6008,11 @@ static int m11_csb_compose_csbwin_inventory_icons(
             int frame_width = 0;
             int frame_height = 0;
 
-            frame_graphic = (champion->wounds & (1u << source_slot)) ?
-                34u : 33u;
+            /* F0291's acting action-hand frame overrides the wound frame,
+             * including when the slot contains an object. */
+            frame_graphic = source_slot == 1 &&
+                profile->runtime.acting_champion_ordinal == owner + 1
+                ? 35u : (champion->Wounds & (1u << source_slot)) ? 34u : 33u;
             if (!m11_csb_csbwin_hud_source_resolver(
                     state, (uint16_t)frame_graphic, &frame_pixels,
                     &frame_width, &frame_height) || !frame_pixels ||
@@ -6034,7 +6045,7 @@ static int m11_csb_compose_csbwin_inventory_icons(
              * These are object-name indices in the same real C232 atlas. */
             if (source_slot <= 5) {
                 object_name_index = 212 + 2 * source_slot +
-                    ((champion->wounds & (1u << source_slot)) ? 1 : 0);
+                    ((champion->Wounds & (1u << source_slot)) ? 1 : 0);
             } else if (source_slot >= 10 && source_slot <= 13) {
                 object_name_index = 208 + (source_slot - 10);
             } else {
@@ -13089,6 +13100,33 @@ static const char *m11_csb_amiga_f0351_text(
     return csb_v1_runtime_language_text_c700(&profile->runtime, index);
 }
 
+/* CHAMDRAW.C F0292 clears C159+n and prints C163+n for each
+ * living non-inventory champion. A31/A35 C696 uses (69*n,0) for
+ * C151+n, a 43x7 name box, and an x=1 text origin. */
+static void m11_csb_draw_amiga_status_names(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    unsigned char *fb, int width, int height)
+{
+    int i, c;
+    if (!state || !profile || !fb || width < 320 || height < 200 ||
+        !profile->runtime.party_state_valid || !state->originalFontAvailable ||
+        !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) != 695) return;
+    for (i = 0; i < profile->runtime.party_state.ChampionCount &&
+                i < CSB_V1_MAX_CHAMPIONS; ++i) {
+        const CSB_V1_Champion *champ = &profile->runtime.party_state.Champions[i];
+        unsigned char color;
+        if (!champ->CurrentHealth ||
+            (state->inventoryPanelActive && i == m11_inventory_champion_index(state)))
+            continue;
+        color = i == m11_csb_hud_leader_index(state) ? 9u : 13u;
+        m11_fill_rect(fb, width, height, 69 * i, 0, 43, 7, 1u);
+        for (c = 0; c < (int)sizeof(champ->Name) && champ->Name[c] && c < 7; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                69 * i + 1 + c * 6, 1, (unsigned char)champ->Name[c], color, 1, 1);
+    }
+}
+
 /* PANEL.C F0351 uses C020/C101 and C557/C559, then F0758
  * translates the base skill, rank and statistic labels for MEDIA736.
  * Keep the original Amiga M653 font and C696 layout as the sole owners.
@@ -13305,6 +13343,65 @@ static void m11_csb_draw_amiga_inventory_values(
     }
 }
 
+/* CASTER.C F0394 and SPELDRAW.C F0393/F0397/F0398 use F0660
+ * C009 plus the live font and C221..C264 zones on MEDIA720. C011's
+ * three raster lines belong to MEDIA009, not the Amiga branch.
+ * Coordinates below match C696 from A31/A33/A35 (screen space). */
+static void m11_csb_draw_amiga_spell_controls(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    unsigned char *pixels, int width, int height)
+{
+    static const int tab_left[4] = { 233, 280, 294, 308 };
+    static const int tab_width[4] = { 45, 12, 12, 12 };
+    const CSB_V1_RuntimeProfile *runtime = &profile->runtime;
+    const CSB_V1_Champion *caster;
+    int index = runtime->magic_caster_index;
+    int i, row, col;
+    if (!runtime->party_state_valid || index < 0 ||
+        index >= runtime->party_state.ChampionCount ||
+        index >= CSB_V1_MAX_CHAMPIONS) return;
+    caster = &runtime->party_state.Champions[index];
+    /* F0731/F0698 complements the source bitplane in each living tab. */
+    for (i = 0; i < runtime->party_state.ChampionCount && i < 4; ++i) {
+        if (!runtime->party_state.Champions[i].CurrentHealth) continue;
+        for (row = 42; row < 49 + (i == 0 ? 1 : 0); ++row)
+            for (col = tab_left[i]; col < tab_left[i] + tab_width[i]; ++col)
+                pixels[row * width + col] ^= 4u;
+    }
+    if (!state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) !=
+            695u) return;
+    /* F0650: F0644 uses six-pixel character cells.
+     * F0393's C228+5*caster name is left-anchored at baseline 48. */
+    for (i = 0; i < (int)sizeof(caster->Name) && caster->Name[i]; ++i) {
+        int x = 235 + 14 * index + 6 * i;
+        if (x + 6 > 320) break;
+        m11_fill_rect(pixels, width, height, x, 44, 6, 6, 4u);
+        (void)M11_Font_DrawChar(&state->originalFont, pixels, width, height,
+                                x, 44, (unsigned char)caster->Name[i], 0u, 4, 1);
+    }
+    if (caster->SymbolStep <= 3u) {
+        for (i = 0; i < 6; ++i) {
+            int x = 239 + 14 * i;
+            m11_fill_rect(pixels, width, height, x, 54, 6, 6, 0u);
+            (void)M11_Font_DrawChar(&state->originalFont, pixels, width, height,
+                x, 54, (unsigned char)(96 + 6 * caster->SymbolStep + i), 4u, 0, 1);
+        }
+    }
+    {
+      int ended = 0;
+      for (i = 0; i < 4; ++i) {
+        int x = 241 + 9 * i;
+        unsigned char ch = !ended && i < (int)sizeof(caster->Incantation)
+            ? caster->Incantation[i] : 0u;
+        if (!ch) { ended = 1; ch = ' '; }
+        m11_fill_rect(pixels, width, height, x, 66, 6, 6, 0u);
+        (void)M11_Font_DrawChar(&state->originalFont, pixels, width, height,
+                                x, 66, ch, 4u, 0, 1);
+      }
+    }
+}
+
 static int m11_csb_present_amiga_runtime_surface(
     M11_GameViewState *state, unsigned char *framebuffer,
     int framebuffer_width, int framebuffer_height)
@@ -13380,14 +13477,8 @@ static int m11_csb_present_amiga_runtime_surface(
         if (!inventory_surface || inventory_surface->width != 224u ||
             inventory_surface->height != 136u) goto done;
     }
-    /* ReDMCSB CASTER.C F0394 clears the G0000 spell box and then places
-     * the native C009 87x25 background at (233,42).  A31/A35 used to
-     * accept C100..C107 while this presenter kept only C013/C010 visible,
-     * leaving the real spell command surface visually absent.  C009 is an
-     * independently authenticated IMG1 record in the selected Amiga
-     * GRAPHICS.DAT, so compose it here rather than borrowing the PC34
-     * spell chrome.  The C011 symbol/cursor owner remains separately
-     * guarded until its native raster transaction is recovered. */
+    /* F0394 clears G0000 and places C009 in C013 at (233,50).
+     * The controls and glyphs are a separate F0393/F0397/F0398 pass. */
     if (state->spellPanelOpen && !state->inventoryPanelActive &&
         !state->candidateMirrorPanelActive &&
         !state->candidateMirrorRenameActive) {
@@ -13454,6 +13545,8 @@ static int m11_csb_present_amiga_runtime_surface(
             memcpy(destination, source, (size_t)expected_width);
         }
     }
+    m11_csb_draw_amiga_status_names(
+        state, profile, framebuffer, framebuffer_width, framebuffer_height);
     if (!m11_csb_draw_amiga_inventory_slots(
             state, profile, framebuffer, framebuffer_width, framebuffer_height))
         goto done;
@@ -13462,11 +13555,15 @@ static int m11_csb_present_amiga_runtime_surface(
     m11_csb_draw_amiga_language_statistics(
         state, profile, framebuffer, framebuffer_width, framebuffer_height);
     if (spell_surface) {
+        m11_fill_rect(framebuffer, framebuffer_width, framebuffer_height,
+                      224, 42, 96, 33, 0u);
         for (row = 0; row < 25; ++row) {
-            memcpy(framebuffer + (size_t)(42 + row) *
+            memcpy(framebuffer + (size_t)(50 + row) *
                    (size_t)framebuffer_width + 233u,
                    spell_surface->pixels + (size_t)row * 87u, 87u);
         }
+        m11_csb_draw_amiga_spell_controls(state, profile, framebuffer,
+                                          framebuffer_width, framebuffer_height);
     }
     if (state->candidateMirrorPanelActive || state->candidateMirrorRenameActive) {
         const int portrait_source_x = (portrait_index & 7) * 32;

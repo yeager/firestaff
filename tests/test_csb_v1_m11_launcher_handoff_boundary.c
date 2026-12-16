@@ -705,6 +705,46 @@ static void expect_amiga_c010_action_menu_source_frame(M11_GameViewState *view,
                                                  c013->height),
                 label);
     view->actingChampionOrdinal = 0u;
+    {
+        CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+        int ok = 0;
+        if (profile && view->originalFontAvailable &&
+            M11_Font_ResolvedGraphicIndex(&view->originalFont) == 695) {
+            CSB_V1_PartyState saved_party = profile->runtime.party_state;
+            int saved_valid = profile->runtime.party_state_valid;
+            int saved_inventory = view->inventoryPanelActive;
+            int saved_candidate = view->candidateMirrorPanelActive;
+            int saved_rename = view->candidateMirrorRenameActive;
+            int saved_spell = view->spellPanelOpen;
+            CSB_V1_Champion *c = &profile->runtime.party_state.Champions[0];
+            profile->runtime.party_state_valid = 1;
+            if (profile->runtime.party_state.ChampionCount < 1)
+                profile->runtime.party_state.ChampionCount = 1;
+            c->CurrentHealth = 1;
+            memset(c->Name, 0, sizeof(c->Name));
+            c->Name[0] = 'A';
+            view->inventoryPanelActive = 0;
+            view->candidateMirrorPanelActive = 0;
+            view->candidateMirrorRenameActive = 0;
+            view->spellPanelOpen = 0;
+            M11_GameView_Draw(view, framebuffer, 320, 200);
+            ok = 1;
+            for (int y = 0; y < 6; ++y)
+                for (int x = 0; x < 6; ++x) {
+                    int pixel = M11_Font_GetPixel(&view->originalFont,
+                        'A' * M11_FONT_CHAR_CELL_WIDTH + M11_FONT_X_OFFSET + x, y);
+                    unsigned char got = framebuffer[(1 + y) * 320 + 1 + x] & 15u;
+                    if (pixel ? (got != 9u && got != 13u) : got != 1u) ok = 0;
+                }
+            profile->runtime.party_state = saved_party;
+            profile->runtime.party_state_valid = saved_valid;
+            view->inventoryPanelActive = saved_inventory;
+            view->candidateMirrorPanelActive = saved_candidate;
+            view->candidateMirrorRenameActive = saved_rename;
+            view->spellPanelOpen = saved_spell;
+        }
+        expect_true(ok, "Amiga F0292 native status name uses C163 and M653");
+    }
 }
 
 /* ReDMCSB COORD.C F0638/F0635 resolves Amiga C696 C082..C084 as child
@@ -1489,7 +1529,7 @@ static void expect_amiga_native_player_melee_damage(M11_GameViewState *view,
 
 /* CASTER.C F0394 owns C009 independently of ACTIDRAW.C's C010/C013
  * selection.  The A31/A35 runtime must therefore expose the selected ADF's
- * 87x25 spell background at its native (233,42) position whenever C100 has
+ * 87x25 spell background at its native (233,50) position whenever C100 has
  * opened the spell area; retaining only C013 made the live C101..C107 cells
  * invisible even though their command routing was active. */
 static void expect_amiga_c009_spell_source_frame(M11_GameViewState *view,
@@ -1497,22 +1537,71 @@ static void expect_amiga_c009_spell_source_frame(M11_GameViewState *view,
 {
     unsigned char framebuffer[320 * 200];
     const M11_AssetSlot *c009;
-
-    if (!view) {
+    CSB_V1_BootProfile *profile;
+    CSB_V1_PartyState saved_party;
+    int old_caster, old_open, old_inventory, old_candidate, old_rename;
+    int old_valid, owner = 0, ok = 1;
+    if (!view || !(profile = (CSB_V1_BootProfile *)view->csbBootProfile) ||
+        !view->originalFontAvailable || !M11_Font_IsLoaded(&view->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&view->originalFont) != 695) {
         expect_true(0, label);
         return;
+    }
+    saved_party = profile->runtime.party_state;
+    old_valid = profile->runtime.party_state_valid;
+    old_caster = profile->runtime.magic_caster_index;
+    old_open = view->spellPanelOpen;
+    old_inventory = view->inventoryPanelActive;
+    old_candidate = view->candidateMirrorPanelActive;
+    old_rename = view->candidateMirrorRenameActive;
+    profile->runtime.party_state_valid = 1;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.party_state.Champions[owner].CurrentHealth = 1;
+    profile->runtime.magic_caster_index = owner;
+    view->inventoryPanelActive = 0;
+    view->candidateMirrorPanelActive = 0;
+    view->candidateMirrorRenameActive = 0;
+    {
+        CSB_V1_Champion *c = &profile->runtime.party_state.Champions[owner];
+        memset(c->Name, 0, sizeof(c->Name));
+        memcpy(c->Name, "ARI", 3);
+        memset(c->Incantation, 0, sizeof(c->Incantation));
+        c->Incantation[0] = 96;
+        c->SymbolStep = 1;
     }
     view->spellPanelOpen = 1;
     memset(framebuffer, 0xff, sizeof(framebuffer));
     M11_GameView_Draw(view, framebuffer, 320, 200);
     c009 = M11_AssetLoader_Load(&view->assetLoader, 9u);
-    expect_true(c009 && c009->loaded && c009->pixels &&
-                    c009->width == 87u && c009->height == 25u &&
-                    frame_region_matches_csb_amiga_bitmap(framebuffer, 320, 233, 42,
-                                                c009->pixels, c009->width,
-                                                c009->height),
-                label);
-    view->spellPanelOpen = 0;
+    if (!c009 || !c009->loaded || !c009->pixels ||
+        c009->width != 87u || c009->height != 25u) ok = 0;
+    /* C009's bottom three rows remain untouched at C013 (233,50).
+     * C221 is independently cleared and C224..C227 inverted for living
+     * champions, before F0393/F0397/F0398 print their source glyphs. */
+    if (ok && !frame_region_matches_csb_amiga_bitmap(framebuffer, 320, 233, 72,
+                c009->pixels + 22 * 87, 87, 3)) ok = 0;
+    if ((framebuffer[42 * 320 + 233] & 15u) !=
+        (profile->runtime.party_state.Champions[0].CurrentHealth ? 4u : 0u)) ok = 0;
+    for (int row = 0; row < M11_FONT_CHAR_VISIBLE_H; ++row)
+        for (int col = 0; col < M11_FONT_CHAR_VISIBLE_W; ++col) {
+            int font_x = (102 * M11_FONT_CHAR_CELL_WIDTH) + M11_FONT_X_OFFSET + col;
+            unsigned char expected = M11_Font_GetPixel(&view->originalFont, font_x, row)
+                ? 4u : 0u; /* F0397: 96 + 6*1, first available rune. */
+            if ((framebuffer[(54 + row) * 320 + 239 + col] & 15u) != expected)
+                ok = 0;
+            font_x = (96 * M11_FONT_CHAR_CELL_WIDTH) + M11_FONT_X_OFFSET + col;
+            expected = M11_Font_GetPixel(&view->originalFont, font_x, row) ? 4u : 0u;
+            if ((framebuffer[(66 + row) * 320 + 241 + col] & 15u) != expected)
+                ok = 0;
+        }
+    profile->runtime.party_state = saved_party;
+    profile->runtime.party_state_valid = old_valid;
+    view->inventoryPanelActive = old_inventory;
+    view->candidateMirrorPanelActive = old_candidate;
+    view->candidateMirrorRenameActive = old_rename;
+    profile->runtime.magic_caster_index = old_caster;
+    view->spellPanelOpen = old_open;
+    expect_true(ok, label);
 }
 
 /* DUNVIEW.C F0115 reaches these four native MEDIA720 families after the
@@ -7164,6 +7253,51 @@ static void expect_atari_native_shield_borders(M11_GameViewState *view)
 
 /* CASTER.C F0394 and MENU.C F0392: native C011 rows and M653
  * glyphs complete the static C009 background on the Atari HUD. */
+/* PANEL.C F0354 copies C026 and then hatches C175 with C12 while
+ * G0407.Event71Count_Invisibility is nonzero. The source GRF1.C hatch
+ * pattern is G3209_ = AA AA / 55 55, anchored to screen coordinates. */
+static void expect_atari_native_invisible_portrait(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    unsigned char *plain = malloc(320u * 200u);
+    unsigned char *hidden = malloc(320u * 200u);
+    int active = view->inventoryPanelActive;
+    int ordinal = view->dm1InventoryChampionOrdinal;
+    unsigned char count;
+    int mismatches = 0, changed = 0;
+    if (!profile || !profile->runtime.party_state_valid ||
+        profile->runtime.party_state.ChampionCount < 1 ||
+        !profile->runtime.party_state.Champions[0].CurrentHealth ||
+        !plain || !hidden) {
+        expect_true(0, "Atari F0354 has native champion and framebuffers");
+        free(plain); free(hidden);
+        return;
+    }
+    count = profile->runtime.csbwin_character_tail_invisible;
+    view->inventoryPanelActive = 1;
+    view->dm1InventoryChampionOrdinal = 1;
+    profile->runtime.csbwin_character_tail_invisible = 0;
+    memset(plain, 0, 320u * 200u);
+    M11_GameView_Draw(view, plain, 320, 200);
+    profile->runtime.csbwin_character_tail_invisible = 2;
+    memset(hidden, 0, 320u * 200u);
+    M11_GameView_Draw(view, hidden, 320, 200);
+    for (int y = 0; y < 29; ++y) {
+        for (int x = 7; x < 39; ++x) {
+            unsigned char before = plain[y * 320 + x];
+            unsigned char expected = ((x ^ y) & 1) == 0 ? 12u : before;
+            if (hidden[y * 320 + x] != expected) ++mismatches;
+            if (hidden[y * 320 + x] != before) ++changed;
+        }
+    }
+    expect_true(changed > 0 && mismatches == 0,
+                "Atari F0354 hatches only the source portrait with native C12 pattern");
+    profile->runtime.csbwin_character_tail_invisible = count;
+    view->inventoryPanelActive = active;
+    view->dm1InventoryChampionOrdinal = ordinal;
+    free(plain); free(hidden);
+}
+
 /* CHAMDRAW.C F0292 draws the load label at viewport (104,132)
  * and the padded decimal value at (148,132), using M653 and C12. */
 static void expect_atari_native_inventory_load(M11_GameViewState *view)
@@ -7274,6 +7408,97 @@ static void expect_atari_native_inventory_borders(M11_GameViewState *view)
     view->inventoryPanelActive = old_active;
     view->dm1InventoryChampionOrdinal = old_ordinal;
     view->v1MouthAnimationFrameCount = old_animation;
+}
+
+/* CHAMDRAW.C F0291/F0355 use the inventory champion, not the
+ * leader. Keep their distinct owners in this controlled native-party fixture
+ * and compare the selected slots with the original Atari graphics. */
+static void expect_atari_native_selected_inventory_slots(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    CSB_V1_CSBWinLayout0232 layout;
+    CSB_V1_CSBWinInventoryIconMaterial0232 material;
+    CSB_V1_Champion saved[2];
+    struct ChampionState_Compat saved_m11;
+    const M11_AssetSlot *atlas, *border;
+    unsigned char *frame = malloc(320u * 200u);
+    int count, active, inventory, ordinal, acting, food, eye, candidate;
+    unsigned int bad = 0, border_bad = 0;
+    if (!profile || !profile->runtime.party_state_valid ||
+        profile->runtime.party_state.ChampionCount < 1 || !frame ||
+        !csb_v1_csbwin_layout_0232_read_graphics_dat(profile->graphics_path, &layout) ||
+        !csb_v1_csbwin_layout_0232_build_inventory_icon_material(
+            &layout, 0u, 213u, &material) || !material.valid) {
+        expect_true(0, "Atari selected-inventory fixture has native party and C232");
+        free(frame);
+        return;
+    }
+    count = profile->runtime.party_state.ChampionCount;
+    active = view->world.party.activeChampionIndex;
+    inventory = view->inventoryPanelActive;
+    ordinal = view->dm1InventoryChampionOrdinal;
+    acting = profile->runtime.acting_champion_ordinal;
+    food = view->v1FoodWaterPanelActive;
+    eye = view->v1EyePressActive;
+    candidate = view->candidateMirrorPanelActive;
+    saved[0] = profile->runtime.party_state.Champions[0];
+    saved[1] = profile->runtime.party_state.Champions[1];
+    saved_m11 = view->world.party.champions[1];
+    profile->runtime.party_state.Champions[1] = saved[0];
+    profile->runtime.party_state.ChampionCount = 2;
+    profile->runtime.party_state.Champions[0].Wounds = 0;
+    profile->runtime.party_state.Champions[1].Wounds = 1;
+    for (int i = 0; i < 30; ++i)
+        profile->runtime.party_state.Champions[1].Slots[i] = THING_NONE;
+    view->world.party.champions[1] = view->world.party.champions[0];
+    view->world.party.championCount = 2;
+    view->world.party.activeChampionIndex = 0;
+    view->inventoryPanelActive = 1;
+    view->dm1InventoryChampionOrdinal = 2;
+    view->v1FoodWaterPanelActive = 0;
+    view->v1EyePressActive = 0;
+    view->candidateMirrorPanelActive = 0;
+    profile->runtime.acting_champion_ordinal = 2;
+    memset(frame, 0xff, 320u * 200u);
+    M11_GameView_Draw(view, frame, 320, 200);
+    atlas = M11_AssetLoader_Load(&view->assetLoader, material.graphic_index);
+    border = M11_AssetLoader_Load(&view->assetLoader, 35u);
+    if (!atlas || !atlas->pixels || !border || !border->pixels ||
+        material.source_x + 16 > atlas->width || material.source_y + 16 > atlas->height ||
+        border->width < 18 || border->height < 18) {
+        expect_true(0, "Atari selected-inventory fixture has native atlas and C035");
+    } else {
+        for (int y = 0; y < 16; ++y)
+            for (int x = 0; x < 16; ++x)
+                bad += frame[(33 + material.destination.pixel_y + y) * 320 +
+                             48 + material.destination.pixel_x + x] !=
+                       atlas->pixels[(material.source_y + y) * atlas->width + material.source_x + x];
+        {
+            int x = 48 + layout.icon_display[CSB_V1_CSBWIN_LAYOUT_0232_INVENTORY_SLOT_FIRST + 1].pixel_x - 1;
+            int y = 33 + layout.icon_display[CSB_V1_CSBWIN_LAYOUT_0232_INVENTORY_SLOT_FIRST + 1].pixel_y - 1;
+            for (int row = 0; row < 18; ++row)
+                for (int col = 0; col < 18; ++col)
+                    if ((row == 0 || row == 17 || col == 0 || col == 17) &&
+                        border->pixels[row * border->width + col] != 12u)
+                        border_bad += frame[(y + row) * 320 + x + col] !=
+                                      border->pixels[row * border->width + col];
+        }
+        expect_true(bad == 0, "Atari F0291 uses selected champion wounds instead of leader wounds");
+        expect_true(border_bad == 0, "Atari F0291 uses C035 for the selected acting hand");
+    }
+    profile->runtime.party_state.Champions[0] = saved[0];
+    profile->runtime.party_state.Champions[1] = saved[1];
+    profile->runtime.party_state.ChampionCount = count;
+    profile->runtime.acting_champion_ordinal = acting;
+    view->world.party.champions[1] = saved_m11;
+    view->world.party.championCount = count;
+    view->world.party.activeChampionIndex = active;
+    view->inventoryPanelActive = inventory;
+    view->dm1InventoryChampionOrdinal = ordinal;
+    view->v1FoodWaterPanelActive = food;
+    view->v1EyePressActive = eye;
+    view->candidateMirrorPanelActive = candidate;
+    free(frame);
 }
 
 /* ReDMCSB PANEL.C F0345/F0344 and DATA.C G0032/G0035..37.
@@ -8559,6 +8784,8 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
             expect_atari_native_food_panel(&view);
             expect_atari_native_object_indicator(&view);
             expect_atari_native_spell_strip(&view);
+            expect_atari_native_invisible_portrait(&view);
+            expect_atari_native_selected_inventory_slots(&view);
             expect_atari_native_inventory_borders(&view);
             expect_atari_native_inventory_load(&view);
             expect_atari_native_shield_borders(&view);

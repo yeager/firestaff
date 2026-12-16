@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB monster turn, targeting and freeze timing, and restore native Atari and Amiga HUD details.
+
 - Restore native CSB Amiga inventory slots, statistics and supported message wrapping and colors.
 
 - Restore native CSB skill and statistics panels, skill upgrade highlights and Atari ST scroll composition.

@@ -1,3 +1,14 @@
+## Native monster timing and platform HUDs (2026-12-17)
+
+ReDMCSB GROUP.C F0205 now consumes the shared random stream for opposite
+turns, F0207 selects attack-any targets by source slot order and retains the
+edition-specific projectile sound fallback, and F0209 preserves deferred
+event ticks while life is frozen. Atari inventory slots use the selected
+champion and the acting-hand frame; invisible portraits use the native hatch.
+Amiga F0292 status names and F0394 spell controls use native graphics and
+font material. Controlled original-media pixel checks cover the HUD paths;
+interactive frame comparisons and complete gameplay parity remain open.
+
 ## Native Amiga inventory and message rows (2026-12-17)
 
 ReDMCSB CHAMDRAW.C F0290/F0291/F0292 and PANEL.C F0355 now use the

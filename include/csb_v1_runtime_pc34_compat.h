@@ -1354,6 +1354,8 @@ int csb_v1_runtime_f0321_psychic_damage_pc34(int attack, int wisdom);
  * These return -1 when the stream is unavailable or the argument is invalid. */
 int csb_v1_runtime_main_random_mod(CSB_V1_RuntimeProfile *profile,
                                    int modulus);
+/* F0207 ATTACK_ANY_CHAMPION draws a starting slot, then scans cyclically. */
+int csb_v1_runtime_f0207_target_any_champion_pc34(CSB_V1_RuntimeProfile *profile);
 int csb_v1_runtime_main_random_mask(CSB_V1_RuntimeProfile *profile,
                                     int mask);
 /* ReDMCSB BASE.C F0024-F0026 signed 16-bit comparison helpers. These

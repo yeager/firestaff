@@ -1,3 +1,9 @@
+## CSB native timing and HUD follow-up
+
+Compare monster behavior and spell controls with matched original gameplay
+frames. The controlled source and original-media checks do not prove a full
+natural encounter or complete HUD parity on every edition.
+
 ## Native message presentation
 
 F31J F0819 Japanese message rendering and the continuous F0047 scroll

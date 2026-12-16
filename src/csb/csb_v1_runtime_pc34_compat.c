@@ -3653,6 +3653,10 @@ static int csb_v1_runtime_defer_frozen_group_event(
             next.b_mapX = (uint8_t)record->mapX;
             next.b_mapY = (uint8_t)record->mapY;
             next.c_cell = source_queue->events[source_index].c_cell;
+            /* F0209 preserves P0430_ui_Ticks when retrying a frozen
+             * event. C33..C38 use it for the deferred behavior/aspect
+             * deadline; dropping it changes the post-freeze cadence. */
+            next.c_effect = source_queue->events[source_index].c_effect;
             (void)dm1v1_event_add(&profile->timeline_queue, &next);
             return 1;
         }
@@ -5876,6 +5880,33 @@ static void csb_v1_runtime_request_creature_attack_sound(
      * CreatureInfo.AttackSoundOrdinal through DUNGEON.C
      * G2003_aauc_CreatureSounds[][C0_ATTACK_SOUND], then requests
      * SOUND.C F0064 with C01_MODE_PLAY_IF_PRIORITIZED. */
+    (void)csb_v1_runtime_request_source_sound(profile, &request);
+}
+
+/* F0207: MEDIA722 uses the creature attack sound when present,
+ * otherwise M542 for a cast. Swamp Slime explicitly clears that fallback.
+ * F31's MEDIA485 branch has no MEDIA722 fallback. */
+static void csb_v1_runtime_request_creature_projectile_sound(
+    CSB_V1_RuntimeProfile *profile, int creature_type, int map_x, int map_y)
+{
+    CsbV1AudioRequest request;
+    int sound_index;
+    if (!profile) return;
+    sound_index = csb_v1_runtime_creature_attack_sound_index(creature_type);
+    if (sound_index == CSB_V1_SOUND_NONE &&
+        (profile->variant_id == CSB_V1_VARIANT_AMIGA31_EN ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA35_EN ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) &&
+        creature_type != CSB_CREATURE_TYPE_SWAMP_SLIME) {
+        sound_index = CSB_V1_SOUND_SPELL;
+    }
+    if (sound_index == CSB_V1_SOUND_NONE) return;
+    memset(&request, 0, sizeof(request));
+    request.soundIndex = (int16_t)sound_index;
+    request.mapX = (int16_t)map_x;
+    request.mapY = (int16_t)map_y;
+    request.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
     (void)csb_v1_runtime_request_source_sound(profile, &request);
 }
 
@@ -12600,24 +12631,15 @@ static void csb_v1_runtime_set_active_group_direction_creature(
     csb_v1_runtime_write_u16(group_record + 14, flags);
 
     final_direction = direction;
-    /* ReDMCSB GROUP.C F0205 lines 1607-1621 changes opposite turns one step
-     * at a time.  This bounded bridge uses the deterministic CSB runtime
-     * stream seed instead of the process-global source RNG. */
+    /* ReDMCSB GROUP.C F0205:1608-1610 uses M006_RANDOM(65536)
+     * for an opposite turn. It advances the shared G0349 stream once;
+     * a locally reseeded roll changes both the turn and later AI draws. */
     if (csb_v1_runtime_direction_delta(
             csb_v1_runtime_group_direction_value(
-                state->directions,
-                creature_index),
-            direction) == 2) {
-        struct RngState_Compat rng;
-        F0730_COMBAT_RngInit_Compat(
-            &rng,
-            profile->dungeon_seed ^ profile->game_time ^
-                ((uint32_t)group_thing << 7) ^
-                ((uint32_t)creature_index << 17) ^
-                0xF0205u);
+                state->directions, creature_index), direction) == 2) {
         final_direction =
             (direction + 1 +
-             (F0732_COMBAT_RngRandom_Compat(&rng, 65536) & 0x0002)) & 3;
+             (csb_v1_runtime_main_random16(profile) & 0x0002)) & 3;
     }
 
     state->directions = csb_v1_runtime_group_directions_set_value(
@@ -14752,11 +14774,35 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                 }
                 target_cell = (target_cell + primary_direction) & 0x03;
             }
-            champion_index = csb_v1_runtime_target_champion_for_adjacent_attack(
-                profile,
-                record->mapX,
-                record->mapY,
-                target_cell);
+            /* F0207 branches to F0212 before choosing a champion. A
+             * ranged creature can fire from beyond the adjacent target
+             * cells and must not consume the attack-any target RNG. */
+            {
+                int projectile_result =
+                    csb_v1_runtime_try_launch_creature_projectile(
+                        profile, record, (uint16_t)thing, thing_record,
+                        creature_index, creature_count, primary_direction);
+                if (projectile_result >= 0) {
+                    csb_v1_runtime_request_creature_projectile_sound(
+                        profile, (int)thing_record[4], record->mapX, record->mapY);
+                    csb_v1_runtime_schedule_c38_after_attack(
+                        profile, record, (uint16_t)thing, thing_record,
+                        creature_count, creature_index);
+                    return;
+                }
+            }
+            {
+                struct DM1CreatureInfo_Compat target_info;
+                if (F0890d_ORCH_GetCreatureInfoPc34Compat(
+                        (int)thing_record[4], &target_info) &&
+                    (target_info.attributes & DM1_ATTR_ATTACK_ANY_CHAMPION)) {
+                    champion_index =
+                        csb_v1_runtime_f0207_target_any_champion_pc34(profile);
+                } else {
+                    champion_index = csb_v1_runtime_target_champion_for_adjacent_attack(
+                        profile, record->mapX, record->mapY, target_cell);
+                }
+            }
             /* ReDMCSB CHAMPION.C F0286 returns CM1_CHAMPION_NONE when the
              * party is no longer in one of F0229's ordered attack cells.
              * Do not turn that missed target into an attack on an arbitrary
@@ -14784,22 +14830,6 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                     creature_count,
                     creature_index);
                 return;
-            }
-            {
-                int projectile_result =
-                    csb_v1_runtime_try_launch_creature_projectile(
-                        profile, record, (uint16_t)thing, thing_record,
-                        creature_index, creature_count, primary_direction);
-                if (projectile_result >= 0) {
-                    csb_v1_runtime_schedule_c38_after_attack(
-                        profile,
-                        record,
-                        (uint16_t)thing,
-                        thing_record,
-                        creature_count,
-                        creature_index);
-                    return;
-                }
             }
             memset(&combat, 0, sizeof(combat));
             if (!csb_v1_runtime_fill_creature_combat_snapshot(
@@ -29083,6 +29113,24 @@ static int csb_v1_runtime_champion_index_in_cell(
             !csb_v1_champion_is_dead(champion) &&
             champion->CurrentHealth > 0) {
             return i;
+        }
+    }
+    return -1;
+}
+
+/* ReDMCSB GROUP.C F0207: M004_RANDOM(4), then M017_NEXT for
+ * at most four slots, ignoring cells and skipping zero-health champions. */
+int csb_v1_runtime_f0207_target_any_champion_pc34(CSB_V1_RuntimeProfile *profile)
+{
+    int start, i;
+    if (!profile || !profile->party_state_valid) return -1;
+    start = csb_v1_runtime_main_random_mask(profile, 3);
+    if (start < 0) return -1;
+    for (i = 0; i < CSB_V1_MAX_CHAMPIONS; ++i) {
+        int candidate = (start + i) & 3;
+        if (candidate < profile->party_state.ChampionCount &&
+            profile->party_state.Champions[candidate].CurrentHealth > 0) {
+            return candidate;
         }
     }
     return -1;
