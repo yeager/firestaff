@@ -1314,7 +1314,43 @@ static int dm2_runtime_map_wall_summary(DM2_V1_RuntimeState *rt,
     out->level = map; out->x = x; out->y = y; out->direction = direction;
     out->words[1] = tile;
     out->words[2] = root;
+    /* SKW_SUMMARIZE_STONE_ROOM clears wall ornaments on sides occupied
+     * by a door. The source checks the neighboring tile in view order. */
+    {
+        static const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+        for (int side = 0; side < 4; ++side) {
+            int dir = (direction + side) & 3;
+            int nx = x + dx[dir], ny = y + dy[dir], adjacent = -1;
+            if (nx < 0 || nx >= dungeon->level_widths[map] ||
+                ny < 0 || ny >= dungeon->level_heights[map]) continue;
+            if (owner && owner->map_tiles) {
+                size_t offset = (size_t)owner->map_tile_offsets[map] +
+                    (size_t)nx * (size_t)dungeon->level_heights[map] + (size_t)ny;
+                if (offset < owner->map_tiles_size) adjacent = owner->map_tiles[offset];
+            } else if (!owner) {
+                adjacent = dm2_v1_dungeon_get_tile_raw(dungeon, map, nx, ny);
+            }
+            if (adjacent >= 0 && (adjacent >> 5) == 4) out->words[3 + side] = 0xffu;
+        }
+    }
     out->valid = 1;
+    return 1;
+}
+
+/* SKW_0cee_1a46 skips DB0 and DB1 before handling text and actuators.
+ * DB2/DB3 need the full ornament query and remain unsupported here. */
+static int dm2_runtime_map_wall_root(DM2_V1_RuntimeState *rt, uint16_t *root)
+{
+    for (unsigned count = 0; *root != DM2_THING_END_MARKER; ++count) {
+        unsigned pool = (*root >> 10) & 15u;
+        int16_t next;
+        if (*root == 0xffffu || count >= 256u) return 0;
+        if (pool > 3u) return 1;
+        if (pool > 1u || !dm2_v1_record_pool_next_link(
+                &rt->record_pools, (int16_t)*root, &next) || (uint16_t)next == *root)
+            return 0;
+        *root = (uint16_t)next;
+    }
     return 1;
 }
 
@@ -1553,8 +1589,7 @@ int dm2_v1_runtime_collect_magic_map_grid(
                         else if (cell->tile_value & 0x10u) root_ok = 0;
                     }
                 }
-                if (root_ok && root != 0xffffu &&
-                    (root == DM2_THING_END_MARKER || ((root >> 10) & 15u) > 3u) &&
+                if (root_ok && dm2_runtime_map_wall_root(rt, &root) &&
                     dm2_runtime_map_wall_summary(rt, saved_map_owner, selected_map, x, y,
                         heading, cell->tile_value, root, &summary)) {
                     memcpy(cell->tile_summary_words, summary.words, sizeof(summary.words));

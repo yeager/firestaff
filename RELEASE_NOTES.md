@@ -2,6 +2,8 @@
 
 ## User-facing changes
 
+- `DM2 DOS`: Hide magic-map wall decorations on sides occupied by doors.
+
 - `DM2 DOS`: Read magic-map graphics styles from the resumed save’s map descriptors.
 
 - `DM2 DOS`: Resolve magic-map stair directions from world coordinates and the active saved map, including map borders.
