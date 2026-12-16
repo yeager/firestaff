@@ -278,3 +278,15 @@ The optional motion trace must come from the same deterministic input
 sequence. The analyzer compares final positions across captures and
 reports the observed changes. It does not infer collision rules or
 generalize the observed step to other directions or states.
+
+The placement-write analyzer joins each captured source record with the
+entity X/Z writes at the same VDP1 frame. For the Up sequence, all 30
+records match the native C calculation. The traces come from separate
+deterministic runs.
+
+```sh
+python3 scripts/analyze_nexus_ymir_placement_writes.py \
+  --placement-dump /path/to/placement/dumps \
+  --entity-dump /path/to/entity/dumps \
+  --position-library /path/to/native-position-library
+```
