@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import sys
 
-SHA256 = "27761df4a9af1d26eb6652fdf8a6cf97418effc87fa44d1ec033aa5c9df457af"
+SHA256 = "a32e24c845f875d0c5c44cc009632a58d2008e02da9f9a243a48280fba41b9a4"
 
 
 def main():
@@ -59,7 +59,7 @@ def main():
             if (r["queue"], r["selector"], r["count"], r["mpr3"]) != (
                     queue, selector, count, mpr3):
                 raise ValueError(f"unexpected live state at {i}")
-        if rows[2964]["x"] != "05" or rows[2965]["a"] != "00":
+        if rows[2964]["x"] != "00" or rows[2965]["a"] != "00":
             raise ValueError("unexpected base selection")
         if (rows[4295]["redraw"], rows[4295]["gate"], rows[4295]["busy"],
                 rows[4295]["da"]) != ("01", "01", "00", "01"):

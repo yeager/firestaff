@@ -31,8 +31,9 @@ bool theron_v1_scene_direction_check_read(const uint8_t *track,size_t size,
     return true;
 }
 
-bool theron_v1_scene_direction_check(const TheronV1SceneDirectionCheckSource *s,
+bool theron_v1_scene_direction_check_with_special(const TheronV1SceneDirectionCheckSource *s,
     const uint8_t *bank,size_t size,uint8_t mode,uint8_t aux,
+    const TheronV1SceneDirectionSpecialInputs *special,
     TheronV1SceneDirectionSprite *sprite,TheronV1SceneDirectionCheckReceipt *out)
 {
     if (!s || !s->ready || !bank || size!=8192u || !mode || mode>12u ||
@@ -41,15 +42,26 @@ bool theron_v1_scene_direction_check(const TheronV1SceneDirectionCheckSource *s,
     uint16_t pointer=(uint16_t)(bank[offset] | (uint16_t)bank[offset+1]<<8);
     if (pointer<0x6000u || pointer>0x7f00u) return false;
     const uint8_t *window=bank+(pointer&8191u);
-    /* $D530 calls $D588 for $FE. That path has additional effects. */
-    if (window[2]==0xfeu) return false;
+    uint8_t c8=window[2];
+    if (c8==0xfeu) {
+        TheronV1SceneDirectionSpecialResult result;
+        if (!special || !special->source ||
+            special->source->jp!=s->dispatch.coordinates.jp ||
+            special->sprite_x!=sprite->sprite_x_2e7a ||
+            !theron_v1_scene_direction_special(special->source,
+                special->live_table,special->table_size,special->sprite_x,
+                special->visibility,&result)) return false;
+        /* $D532 reloads Y=2; $D534 stores the returned A to C8.
+         * $D536 reloads X from aux. The coordinate reader starts at Y=2. */
+        c8=result.a;
+    }
     TheronV1SceneCoordinateResult coords;
     TheronV1SceneCoordinateRoute route=theron_v1_scene_direction_coordinates(
         &s->dispatch.coordinates,window,256,&coords);
     if (route==THERON_COORDINATES_INVALID) return false;
     TheronV1SceneDirectionSprite next=*sprite;
     TheronV1SceneDirectionCheckReceipt receipt={.pointer=pointer,
-        .c7=window[1],.c8=window[2]};
+        .c7=window[1],.c8=c8};
     if (route==THERON_COORDINATES_RETURN) {
         receipt.cpu=(TheronV1SceneDirectionDispatch){coords.c9,coords.ca,aux,coords.y,0};
     } else if (theron_v1_scene_direction_dispatch(&s->dispatch,window,256,
@@ -57,6 +69,14 @@ bool theron_v1_scene_direction_check(const TheronV1SceneDirectionCheckSource *s,
     *sprite=next;
     *out=receipt;
     return true;
+}
+
+bool theron_v1_scene_direction_check(const TheronV1SceneDirectionCheckSource *s,
+    const uint8_t *bank,size_t size,uint8_t mode,uint8_t aux,
+    TheronV1SceneDirectionSprite *sprite,TheronV1SceneDirectionCheckReceipt *out)
+{
+    return theron_v1_scene_direction_check_with_special(s,bank,size,mode,aux,
+        NULL,sprite,out);
 }
 
 static TheronV1SceneSearchCheck search_result(uint8_t a)

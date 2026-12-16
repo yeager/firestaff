@@ -71032,6 +71032,14 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_24h_readiness_tool COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_24h_readiness.py")
     set_tests_properties(theron_24h_readiness_tool PROPERTIES LABELS "theron;tooling")
+    add_test(NAME theron_v1_scene_cold_camera_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_cold_camera_trace.py")
+    set_tests_properties(theron_v1_scene_cold_camera_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_test(NAME theron_v1_scene_a000_return_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_a000_return_trace.py")
+    set_tests_properties(theron_v1_scene_a000_return_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
@@ -71051,6 +71059,34 @@ if(BUILD_TESTING AND THERON_SOURCES)
     endif()
     add_test(NAME theron_v1_host_scan_irq COMMAND test_theron_v1_host_scan_irq)
     set_tests_properties(theron_v1_host_scan_irq PROPERTIES LABELS "theron;display;interrupts")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_scene_direction_special_compose tests/test_theron_v1_scene_direction_special_compose.c)
+    target_link_libraries(test_theron_v1_scene_direction_special_compose PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_scene_direction_special_compose PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_direction_special_compose PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_direction_special_compose PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_direction_special_compose COMMAND test_theron_v1_scene_direction_special_compose)
+    set_tests_properties(theron_v1_scene_direction_special_compose PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_scene_direction_special tests/test_theron_v1_scene_direction_special.c)
+    target_link_libraries(test_theron_v1_scene_direction_special PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_scene_direction_special PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_direction_special PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_direction_special PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_direction_special COMMAND test_theron_v1_scene_direction_special)
+    set_tests_properties(theron_v1_scene_direction_special PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)

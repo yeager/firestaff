@@ -14,5 +14,14 @@ scene selected this bank or that collision and party movement succeeded.
 The direct $D4EC/$D4FA check composes the pointer setup, coordinate
 dispatch and existing search or turn continuation for modes 1 through 12.
 The authenticated table test drives the search to its return and checks
-the turn continuation in both regions. The $D588 special case remains
-unsupported. The caller supplies live MPR3 and sprite state.
+the turn continuation in both regions. The caller supplies live MPR3 and
+sprite state.
+
+The separate $D588/$D596 helper projects the $FE setup from live sprite X,
+visibility and the authenticated 14-byte table. Tests cover every sprite X
+and four visibility values in both regions. The helper leaves RAM writes
+and subsequent coordinate dispatch to its caller. The opt-in direct check
+can now use it with matching live inputs. The original check and its
+search and turn wrappers still reject $FE. The composition test redirects
+a private bank-directory copy to an authentic $FE record. It does not
+establish that a live scene selects that record.

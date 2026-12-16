@@ -80,10 +80,10 @@ static int run(const char *path,const char *md5,bool jp)
     TheronV1SceneMainDisplayRam ram={.redraw_2926=redraw};
     TheronV1SceneMainDisplay display={.route=THERON_MAIN_DISPLAY_DONE};
     uint8_t selector=0xff;
-    assert(bank74_bytes[index_offset+5u]==0); /* cold $29=5 */
+    assert(bank74_bytes[index_offset]==0); /* cold $29=0 */
     assert(theron_v1_palette_schedule_publish_begin(&schedule,&display,&ram,&queue)
         ==THERON_PALETTE_PUBLISH_INVALID);
-    assert(theron_v1_palette_schedule_base_zero(&schedule,&background,0x68,5,
+    assert(theron_v1_palette_schedule_base_zero(&schedule,&background,0x68,0,
         &bank74,&bank,&mpr3,&selector,scratch,&ram)==THERON_PALETTE_OWNER_DONE);
     assert(schedule.phase==THERON_PAL_BASE_DONE && selector==0 && mpr3==0x76);
     assert(ram.palette_2dfe==1 && !queue.count);
@@ -115,7 +115,7 @@ static int run(const char *path,const char *md5,bool jp)
     /* INC is byte-wide. A wrapped counter suppresses publication. */
     schedule.phase=THERON_PAL_BACKGROUND_DONE;
     ram.palette_2dfe=255;
-    assert(theron_v1_palette_schedule_base_zero(&schedule,&background,0x68,5,
+    assert(theron_v1_palette_schedule_base_zero(&schedule,&background,0x68,0,
         &bank74,&bank,&mpr3,&selector,scratch,&ram)==THERON_PALETTE_OWNER_DONE);
     assert(!ram.palette_2dfe);
     display.route=THERON_MAIN_DISPLAY_DONE;
@@ -127,9 +127,9 @@ static int run(const char *path,const char *md5,bool jp)
         ==THERON_PALETTE_PUBLISH_DONE);
     assert(schedule.phase==THERON_PAL_COMPLETE && !queue.count);
     /* Nonzero record takes the unimplemented $C1E4 branch. */
-    bank74_bytes[index_offset+5u]=1;
+    bank74_bytes[index_offset]=1;
     schedule.phase=THERON_PAL_BACKGROUND_DONE;
-    assert(theron_v1_palette_schedule_base_zero(&schedule,&background,0x68,5,
+    assert(theron_v1_palette_schedule_base_zero(&schedule,&background,0x68,0,
         &bank74,&bank,&mpr3,&selector,scratch,&ram)==THERON_PALETTE_OWNER_CONTINUE_C1E4);
     assert(schedule.phase==THERON_PAL_BASE_EXTERNAL && mpr3==0x74 && !ram.palette_2dfe);
     display.route=THERON_MAIN_DISPLAY_MERGE;

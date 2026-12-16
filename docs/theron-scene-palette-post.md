@@ -15,10 +15,10 @@ returns, the counter is cleared. IRQ delivery and any actual queue flush
 remain caller-owned. A queue can be serviced before the finish call. US
 addresses follow the existing regional main-display and palette owners.
 
-The optional private JP cold CPU trace is identified by SHA-256
-27761df4a9af1d26eb6652fdf8a6cf97418effc87fa44d1ec033aa5c9df457af.
+The optional private JP cold CPU trace uses the live PCE Fast X/Y registers and is identified by SHA-256
+a32e24c845f875d0c5c44cc009632a58d2008e02da9f9a243a48280fba41b9a4.
 It records the $D9B5 background handoff, two $435D IRQ flushes, the
-$C1D9 zero test with X=$05, $DA15 transfer and $DA1C counter increment,
+$C1D9 zero test with X=$00, $DA15 transfer and $DA1C counter increment,
 and the $C7DE draw entry with counter 1 and queue count 0. The trace ends
 at draw entry and does not establish subsequent IRQ timing or publication.
 Publication ordering is projected from the separately authenticated
@@ -48,3 +48,8 @@ interleavings and other scene paths remain unproven.
 
 Set FIRESTAFF_THERON_PALETTE_PUBLICATION_TRACE to the private capture and
 run the publication trace Python test. An unset variable exits 77.
+
+The earlier run41 capture sampled HuCPU.X/Y, which are stale while the
+PCE Fast CPU loop uses X_local/Y_local. The run47 capture above samples
+HU_X/HU_Y at the instruction boundary. Its other source and queue
+observations agree with run41.

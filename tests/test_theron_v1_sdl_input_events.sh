@@ -67,6 +67,7 @@ run_event_route() {
     local height=${5:-224}
     local presentation_mode=${6:-v1}
     local config_path=${7:-$touch_config}
+    local duration=${8:-2500}
     FIRESTAFF_AUTOTEST=1 \
     FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$probe" \
     FIRESTAFF_CONFIG_PATH="$config_path" \
@@ -78,7 +79,7 @@ run_event_route() {
         --data-dir "$data_root" \
         --debug \
         --lang en \
-        --duration 2500 \
+        --duration "$duration" \
         --script "$startup_script,wait-game-runtime,$gameplay_events" \
         >"$output" 2>&1
 }
@@ -91,7 +92,11 @@ run_event_route "$keypad_left_probe" "$keypad_left_output"     'key:down,wait:16
 run_event_route "$keypad_right_probe" "$keypad_right_output"     'key:down,wait:16,rightdown:40:40,key:kp3,wait:8'
 run_event_route "$panel_probe" "$panel_output"     'click:204:144,click:204:144,click:248:144,wait:32'
 # Walk to (3,5) facing south and reach the source item at (3,6).
-run_event_route "$item_probe" "$item_output"     'key:w,wait:16,key:e,wait:16,key:w,wait:16,key:w,wait:16,click:248:182,click:292:182,click:204:201,wait:32'
+# Script waits count host frames, while movement uses elapsed source time.
+# Leave room for the 200 ms input cadence and for each SDL click to dispatch.
+run_event_route "$item_probe" "$item_output" \
+    'key:w,wait:32,key:e,wait:32,key:w,wait:32,key:w,wait:32,click:248:182,wait:4,click:292:182,wait:4,click:204:201,wait:32' \
+    320 224 v1 "$touch_config" 8000
 run_event_route "$side_probe" "$side_output"     'key:down,wait:16,click:292:163,wait:16,click:204:163,wait:32'
 run_event_route "$action_probe" "$action_output"     'click:204:182,click:292:201,wait:8'
 run_event_route "$left_turn_probe" "$left_turn_output"     'click:204:144,wait:8'

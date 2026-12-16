@@ -2,6 +2,7 @@
 #define THERON_V1_SCENE_DIRECTION_CHECK_H
 
 #include "theron_v1_scene_direction_dispatch.h"
+#include "theron_v1_scene_direction_special.h"
 #include "theron_v1_scene_direction_search.h"
 #include "theron_v1_scene_turn_validate.h"
 
@@ -23,10 +24,29 @@ typedef struct {
 
 /* Execute the direct $D4EC/$D4FA -> $D515 route for live mode $290D
  * in 1..12. The caller supplies the currently mapped MPR3 bank and $290E.
- * The $D588 special case and other entry modes remain unsupported.
+ * The $D588 special case and other entry modes remain unsupported here.
  * On failure sprite and receipt are unchanged. No party movement occurs. */
 bool theron_v1_scene_direction_check(const TheronV1SceneDirectionCheckSource *,
     const uint8_t *mpr3,size_t size,uint8_t mode,uint8_t aux,
+    TheronV1SceneDirectionSprite *sprite,TheronV1SceneDirectionCheckReceipt *out);
+
+/* Optional live inputs at $D530. The table is the currently mapped
+ * $D5A7/$D5B5 code table, and sprite_x must match the sprite shadow.
+ * visibility is the live $2E1C/$2E1D byte, used only if the helper reads it.
+ * The regional source must be authenticated separately. */
+typedef struct {
+    const TheronV1SceneDirectionSpecialSource *source;
+    const uint8_t *live_table;
+    size_t table_size;
+    uint8_t sprite_x, visibility;
+} TheronV1SceneDirectionSpecialInputs;
+
+/* Opt in to the $FE path. Other paths behave like the original API.
+ * Missing, inconsistent or unsupported special inputs fail without writes.
+ * C8 in the receipt is the actual $D530 result, not the $FE marker. */
+bool theron_v1_scene_direction_check_with_special(
+    const TheronV1SceneDirectionCheckSource *,const uint8_t *mpr3,size_t size,
+    uint8_t mode,uint8_t aux,const TheronV1SceneDirectionSpecialInputs *,
     TheronV1SceneDirectionSprite *sprite,TheronV1SceneDirectionCheckReceipt *out);
 
 /* Call at a pending search check. Search's sprite shadows must match sprite

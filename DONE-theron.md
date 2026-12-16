@@ -13237,4 +13237,7 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
   Collision and live bank selection remain caller-owned. See
   [direction dispatch](docs/theron-direction-dispatch.md).
 - Composed the direct direction check with the search and turn returns.
-  Special $D588 handling and live collision acceptance remain open.
+  Live collision acceptance remains open. The separate $D588 helper
+  projects the special setup from caller-owned sprite state.
+- Added an opt-in $FE direction-check continuation. Corrected the palette
+  trace to use live CPU registers and verified the $A000 return boundary.
