@@ -354,3 +354,20 @@ passed the adapter comparison. The ordering check compares the adapter
 against the native ordering helper using the original source indices.
 The separate staging and ordering traces establish the captured
 intermediate results. No live draw or scene ownership is proven here.
+
+## Angular step
+
+The source-state trace records the SH-2 angular step at 0x06018c04 through
+0x06018c36. The native helper applies the signed rate and tick product,
+limits it using the remaining angular word, and wraps the heading.
+
+The Left and Right capture contains 60 complete steps. With the captured
+rate and remaining values and a tick multiplier of one, every heading
+and remaining-word store matches. Input decoding, acceleration and
+collision handling remain separate and unverified by this comparison.
+
+```sh
+python3 scripts/analyze_nexus_ymir_turn_step.py \
+  --dump /path/to/ymir/dumps --library /path/to/native-library \
+  --initial-heading 0x8000 --ticks 1
+```
