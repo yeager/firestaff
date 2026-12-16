@@ -69467,6 +69467,21 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
         PROPERTIES LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_intervening_draw.c")
+    add_executable(test_theron_v1_scene_intervening_draw tests/test_theron_v1_scene_intervening_draw.c)
+    target_link_libraries(test_theron_v1_scene_intervening_draw PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_intervening_draw PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_intervening_draw PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_intervening_draw COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_intervening_draw_media.py"
+        "$<TARGET_FILE:test_theron_v1_scene_intervening_draw>")
+    set_tests_properties(theron_v1_scene_intervening_draw PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_upload_transaction.c")
     add_executable(test_theron_v1_bitmap_upload_transaction tests/test_theron_v1_bitmap_upload_transaction.c)
     target_link_libraries(test_theron_v1_bitmap_upload_transaction PRIVATE firestaff_theron)
@@ -69476,6 +69491,14 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
         target_compile_options(test_theron_v1_bitmap_upload_transaction PRIVATE -UNDEBUG -Wall -Wextra -O2)
     endif()
     add_test(NAME theron_v1_bitmap_upload_transaction COMMAND test_theron_v1_bitmap_upload_transaction)
+    add_executable(test_theron_v1_bitmap_upload_transaction_trace tests/test_theron_v1_bitmap_upload_transaction_trace.c)
+    target_link_libraries(test_theron_v1_bitmap_upload_transaction_trace PRIVATE firestaff_theron)
+    add_test(NAME theron_v1_bitmap_upload_transaction_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_theron_v1_optional_capture.py"
+        FIRESTAFF_THERON_V1_BITMAP_TRANSACTION_TRACE
+        "$<TARGET_FILE:test_theron_v1_bitmap_upload_transaction_trace>")
+    set_tests_properties(theron_v1_bitmap_upload_transaction_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     set_tests_properties(theron_v1_bitmap_upload_transaction PROPERTIES
         LABELS "theron;disassembly")
 endif()
