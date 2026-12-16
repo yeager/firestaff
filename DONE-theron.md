@@ -212,6 +212,18 @@ or bind equipment to the live combat loop. See the [source analysis](docs/source
 
 # Firestaff DONE — Theron's Quest
 
+## 2026-12-16 — retain initial map text and project display geometry
+
+The JP boot profile retains authenticated initial-ground text payloads and
+the stage candidate mask table. Tests cover the observed cold selection,
+the source text tail and all descriptor masks. The geometry projection
+models the bounded wide-clock System Card path and subsequent game writes.
+These helpers do not yet drive the live scene or schedule display timing.
+See [record payload](docs/THERON_V1_SCENE_RECORD_PAYLOAD_JP.md),
+[stage candidates](docs/THERON_V1_SCENE_STAGE_CANDIDATE.md) and
+[display geometry](docs/theron-display-geometry.md).
+
+
 ## 2026-12-16 — model pending damage decisions
 
 Source helpers now model signed input clamping, 16-bit pending addition and
