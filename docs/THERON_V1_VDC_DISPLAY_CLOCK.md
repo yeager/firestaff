@@ -1,0 +1,40 @@
+# VDC display clock status ownership
+
+The host retains the Theron boot profile, world, viewport and
+asset bundle after detaching the startup receipt. The ordinary
+render callback presents a frame and can run more than once.
+The simulation idle tick is a separate host operation. Neither
+currently owns a persistent VDC or source scene clock.
+
+This adapter binds one VDC device to the existing scan clock.
+The host supplies physical frame and scanline boundaries and
+the live VCE control at line end. It keeps the VBlank ($20)
+and SAT completion ($08) status bits until a status read.
+At physical VBlank, line_begin performs the SAT copy and returns
+the event. The caller runs the lead-in CPU work, then calls
+vblank_sample to read CR bit 3 and latch VD when enabled. The
+caller runs the next two CPU cycles, then calls vblank_commit.
+Only a still-latched VD asserts the modeled IRQ line. A status
+read in those cycles can clear VD before assertion.
+
+VBlank status is set only when CR bit 3 enables its IRQ.
+SAT completion is reported by the existing scan clock when
+the DCR interrupt is enabled. Reading the modeled status
+clears the latch and the SAT pending indication.
+
+The status bits and enable checks follow the PCE Fast VDC
+behavior. Its VBlank event sets VDCS_VD=$20 when CR bit 3 is
+set, and SAT completion sets VDCS_DS=$08 when DCR bit 0 is
+set. A VDC status read acknowledges status bits and the VDC IRQ.
+
+The adapter does not generate CPU IRQ execution, advance the
+scene timer, schedule host time, or model raster, VRAM DMA,
+sprite collision or overflow status. The host must route
+the pending status through its CPU mask and source IRQ owner,
+provide other status sources, and advance DMA at the applicable
+boundaries. Call the clock only from the timing owner.
+A render callback must not advance it.
+
+The test covers enabled and disabled VBlank, SAT completion,
+status acknowledgement, frame lifetime, invalid ordering and CR changes
+across both sample and assertion boundaries.

@@ -1,0 +1,31 @@
+#ifndef THERON_V1_VDC_DISPLAY_CLOCK_H
+#define THERON_V1_VDC_DISPLAY_CLOCK_H
+#include "theron_v1_vdc_scan_clock.h"
+
+/* Zero initialize and bind to one device. This owns the VBlank/SAT
+ * interrupt status bits for scanline events. Other VDC interrupt
+ * sources, CPU masking, and host time remain caller owned. */
+typedef struct {
+    Theron_V1_VdcScanClock scan;
+    Theron_V1_VdcDevice *device;
+    uint8_t status, vblank_phase;
+    bool irq_asserted;
+} TheronV1VdcDisplayClock;
+
+bool theron_v1_vdc_display_frame_begin(TheronV1VdcDisplayClock *clock,
+    Theron_V1_VdcDevice *device);
+int theron_v1_vdc_display_line_begin(TheronV1VdcDisplayClock *clock);
+/* After lead-in CPU work on a VBlank line, sample CR bit 3. This
+ * latches VDCS_VD when enabled. The caller then runs the two CPU
+ * cycles before the VDC IRQ assertion point. */
+bool theron_v1_vdc_display_vblank_sample(TheronV1VdcDisplayClock *clock);
+/* Assert the modeled VDC IRQ line if VD remains latched. A status
+ * read during the intervening cycles can acknowledge it first. */
+bool theron_v1_vdc_display_vblank_commit(TheronV1VdcDisplayClock *clock);
+int theron_v1_vdc_display_line_end(TheronV1VdcDisplayClock *clock,
+    uint8_t live_vce_control);
+/* Acknowledge the modeled status bits and IRQ line. The caller routes
+ * the IRQ to the CPU and supplies other VDC status sources independently. */
+bool theron_v1_vdc_display_status_read(TheronV1VdcDisplayClock *clock,
+    uint8_t *status);
+#endif

@@ -1,0 +1,28 @@
+# Theron JP cold scene scan
+
+At $6A:CD3F the nonzero mode path sets $BB=$A0 and $BA=$DA-1.
+$CD8C clears $2DF9 and loads $40/$41 into X/Y. $CD93 calls
+$68:50AF with $3F. That routine adds the direction vector into
+$32/$33. $CD98 clears $B9. $CD9A scans $2C0B/$2C83 using
+$BA+4*$B9, up to 30 entries. Only $FFFF is empty. $CDBA saves Y
+and calls $5D8B for each occupied slot. $CDBD restores Y to $33
+before the cursor increment. The modeled return supports type 6
+only and relies on the far frame restoring $BA.
+
+At $CDC8 the code calls $5034 with $32/$33. $CDCF follows the
+ground chain and masks the type-3 attribute, or accepts $FFFE.
+For $DA=1, $CDF4 copies $292B..$292D to $292E..$2930 and calls
+$6D:CF02 then $6B:C7C6. The bounded cold path requires the
+existing post-ground helper's conditions and stops before $C807.
+
+The private JP replay at frame 4233 observed target (1,0), $BA=0,
+and type-6 handles $D808/$D807/$D806 at cursor 3/4/5. $5034
+returned $CC02. The scan test uses these observed handles in a
+controlled live slot array and authentic source bytes and bank
+tables. It does not execute $5D8B or claim the test's synthetic
+world or post-ground shadows are a complete gameplay state.
+
+The caller executes each handler, supplies the updated live slot
+RAM and $32, binds the live map column and references at the final
+coordinates, and owns the VDC draw and interrupt timing. Unsupported
+handler types and non-cold post-ground states stop the projection.

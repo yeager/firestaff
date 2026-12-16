@@ -13,7 +13,7 @@ VARIANTS = (
 
 
 def main():
-    if len(sys.argv) != 3 or sys.argv[2] not in ("scene_startup_wait", "scene_cold_schedule_jp", "boot_scene_initializing_jp"):
+    if len(sys.argv) != 3 or sys.argv[2] not in ("scene_startup_wait", "scene_cold_schedule_jp", "scene_cold_scan_jp", "boot_scene_initializing_jp"):
         return 2
     variants = VARIANTS if sys.argv[2] in ("scene_startup_wait", "scene_cold_schedule_jp") else VARIANTS[:2]
     args = [sys.argv[1]]

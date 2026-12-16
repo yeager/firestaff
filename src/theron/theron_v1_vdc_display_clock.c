@@ -1,0 +1,61 @@
+#include "theron_v1_vdc_display_clock.h"
+
+bool theron_v1_vdc_display_frame_begin(TheronV1VdcDisplayClock *clock,
+    Theron_V1_VdcDevice *device)
+{
+    if (!clock || !device || clock->vblank_phase ||
+        (clock->device && clock->device!=device)) return false;
+    if (!theron_v1_vdc_scan_frame_begin(&clock->scan,device)) return false;
+    clock->device=device;
+    return true;
+}
+
+int theron_v1_vdc_display_line_begin(TheronV1VdcDisplayClock *clock)
+{
+    if (!clock || !clock->device || clock->vblank_phase)
+        return THERON_V1_SCAN_INVALID;
+    int event=theron_v1_vdc_scan_line_begin(&clock->scan,clock->device);
+    if (event>=0 && (event & THERON_V1_SCAN_VBLANK))
+        clock->vblank_phase=1;
+    return event;
+}
+
+bool theron_v1_vdc_display_vblank_sample(TheronV1VdcDisplayClock *clock)
+{
+    if (!clock || !clock->device || !clock->scan.line_started ||
+        clock->vblank_phase!=1) return false;
+    if (clock->device->ports.registers[5]&0x08u) clock->status|=0x20u;
+    clock->vblank_phase=2;
+    return true;
+}
+
+bool theron_v1_vdc_display_vblank_commit(TheronV1VdcDisplayClock *clock)
+{
+    if (!clock || !clock->device || !clock->scan.line_started ||
+        clock->vblank_phase!=2) return false;
+    if (clock->status&0x20u) clock->irq_asserted=true;
+    clock->vblank_phase=0;
+    return true;
+}
+
+int theron_v1_vdc_display_line_end(TheronV1VdcDisplayClock *clock,uint8_t control)
+{
+    if (!clock || !clock->device || clock->vblank_phase)
+        return THERON_V1_SCAN_INVALID;
+    int event=theron_v1_vdc_scan_line_end(&clock->scan,clock->device,control);
+    if (event>=0 && (event & THERON_V1_SCAN_SAT_IRQ)) {
+        clock->status|=0x08u;
+        clock->irq_asserted=true;
+    }
+    return event;
+}
+
+bool theron_v1_vdc_display_status_read(TheronV1VdcDisplayClock *clock,uint8_t *status)
+{
+    if (!clock || !clock->device || !status) return false;
+    *status=clock->status;
+    if (clock->status&0x08u) clock->device->sat_dma.irq_pending=false;
+    clock->status=0;
+    clock->irq_asserted=false;
+    return true;
+}

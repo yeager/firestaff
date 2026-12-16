@@ -13186,3 +13186,9 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
   busy clear and first draw with authentic BIN/ISO media. It compares ordered
   VWR writes and VDC state. The intervening map scan and IRQ delivery remain
   explicit test inputs.
+
+- Added a VDC display status latch with separate VBlank sampling and IRQ
+  commitment. The caller supplies CPU timing and IRQ routing.
+- Added a bounded JP cold scan composition through the ground and post-ground
+  boundary. Type-6 handler execution and live source shadows remain
+  caller-owned.
