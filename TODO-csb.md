@@ -2870,3 +2870,8 @@ same-state original frames for the remaining platform presentation paths.
 Atari F0342 coverage now includes waterskin charge and compass direction.
 FM Towns C019 is independent of the description text. Japanese object text
 still needs a verified font source.
+
+Amiga language selection now switches the authenticated dungeon. Localized
+M564/C699/C700 graphics and UI text remain to be bound and checked against the
+original programs. F31J saved-campaign coverage does not establish a natural
+nonempty chest route.

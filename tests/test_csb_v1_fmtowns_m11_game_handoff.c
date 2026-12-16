@@ -2137,8 +2137,8 @@ static void check_f31_chest_pixels(M11_GameViewState *view, int saved_session)
     *view = saved;
 }
 /* Independent C696 C101/C503 record reader for the F0339 oracle. */
-static int f31_eye_zone(const CSB_V1_BootProfile *bp, int w, int h,
-                        int *x, int *y)
+static int f31_panel_child_zone(const CSB_V1_BootProfile *bp, unsigned zone,
+                                int w, int h, int *x, int *y)
 {
     const unsigned char *p = bp->fmtowns_layout696_bytes;
     size_t size = bp->fmtowns_layout696_size, off;
@@ -2158,7 +2158,7 @@ static int f31_eye_zone(const CSB_V1_BootProfile *bp, int w, int h,
                 px = (int16_t)(q[4] | q[5] << 8) - 72;
                 py = (int16_t)(q[6] | q[7] << 8) - 37;
             }
-            if (n == 503) {
+            if (n == zone) {
                 type = q[0] | q[1] << 8;
                 parent = q[2] | q[3] << 8;
                 ax = (int16_t)(q[4] | q[5] << 8);
@@ -2174,6 +2174,89 @@ static int f31_eye_zone(const CSB_V1_BootProfile *bp, int w, int h,
     if (type == 6) ax -= w-1;
     *x = px+ax; *y = py+ay;
     return *x >= 0 && *y >= 0 && *x+w <= 224 && *y+h <= 136;
+}
+
+static int f31_eye_zone(const CSB_V1_BootProfile *bp, int w, int h,
+                        int *x, int *y)
+{
+    return f31_panel_child_zone(bp, 503u, w, h, x, y);
+}
+
+/* F0342 draws the same C020/C029/C505 artwork in both F31 editions.
+ * Text is deliberately unavailable in this isolated presentation fixture. */
+static void check_f31_object_surfaces(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *bp = view ? view->csbBootProfile : NULL;
+    M11_GameViewState saved;
+    CSB_V1_FmtownsItemDecodeReceipt receipt = {0};
+    DM1_V1_ObjectIconSourceZonePc34 zone;
+    unsigned char panel[144*73], circle[26*26], atlas[256*32], frame[320*200];
+    uint16_t food;
+    int icon = -1, cx, cy, ix, iy, vx, vy, wrong = 0, checked = 0;
+    if (!bp || !bp->runtime.party_state_valid) return;
+    food = f31_find_original_food_thing(&bp->runtime, &icon);
+    CHECK(food != THING_NONE && icon >= 168 && icon <= 175 &&
+          dm1_v1_object_icon_source_zone_pc34(icon, &zone) &&
+          f31_panel_child_zone(bp, 504u, 26, 26, &cx, &cy) &&
+          f31_panel_child_zone(bp, 505u, 16, 16, &ix, &iy),
+          "F31 F0342 resolves original object and native C504/C505");
+    if (food == THING_NONE || icon < 0 ||
+        !dm1_v1_object_icon_source_zone_pc34(icon, &zone) ||
+        !f31_panel_child_zone(bp, 504u, 26, 26, &cx, &cy) ||
+        !f31_panel_child_zone(bp, 505u, 16, 16, &ix, &iy)) return;
+    CHECK(csb_v1_fmtowns_graphics_decode_item(bp->fmtowns_graphics_bytes,
+              bp->fmtowns_graphics_size, 20u, panel, sizeof(panel), &receipt) &&
+              receipt.valid && receipt.width == 144 && receipt.height == 73,
+          "F31 F0342 decodes C020");
+    if (!receipt.valid || receipt.width != 144 || receipt.height != 73) return;
+    memset(&receipt, 0, sizeof(receipt));
+    CHECK(csb_v1_fmtowns_graphics_decode_item(bp->fmtowns_graphics_bytes,
+              bp->fmtowns_graphics_size, 29u, circle, sizeof(circle), &receipt) &&
+              receipt.valid && receipt.width == 26 && receipt.height == 26,
+          "F31 F0342 decodes C029");
+    if (!receipt.valid || receipt.width != 26 || receipt.height != 26) return;
+    memset(&receipt, 0, sizeof(receipt));
+    CHECK(csb_v1_fmtowns_graphics_decode_item(bp->fmtowns_graphics_bytes,
+              bp->fmtowns_graphics_size, (uint16_t)zone.graphic_index,
+              atlas, sizeof(atlas), &receipt) && receipt.valid &&
+              receipt.width == 256 && receipt.height == 32,
+          "F31 F0332 resolves original object atlas");
+    if (!receipt.valid || receipt.width != 256 || receipt.height != 32) return;
+    saved = *view;
+    view->inventoryPanelActive = 1;
+    view->candidateMirrorPanelActive = view->dm1PressingMouth = 0;
+    view->v1FoodWaterPanelActive = view->v1ObjectDescriptionPanelActive = 0;
+    view->v1EyePressActive = 1;
+    view->leaderHandObjectPresent = 1;
+    view->leaderHandThing = food;
+    view->dialogOverlayActive = view->mapOverlayActive = 0;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    memset(frame, 0x5a, sizeof(frame));
+    f31_draw_source_frame(view, frame, 320, 200);
+    for (int y = 0; y < 73; ++y) for (int x = 0; x < 144; ++x) {
+        int px = x + 80, py = y + 52;
+        unsigned char pixel = panel[y*144+x];
+        if (pixel == 8 || (px >= cx && px < cx+26 && py >= cy && py < cy+26) ||
+            (px >= 80 && px < 103 && py >= 52 && py < 70)) continue;
+        ++checked;
+        if (frame[(vy+py)*320+vx+px] != pixel) ++wrong;
+    }
+    for (int y = 0; y < 26; ++y) for (int x = 0; x < 26; ++x) {
+        int px = cx+x, py = cy+y;
+        unsigned char pixel = circle[y*26+x];
+        if (pixel == 12 || (px >= ix && px < ix+16 && py >= iy && py < iy+16))
+            continue;
+        ++checked;
+        if (frame[(vy+py)*320+vx+px] != pixel) ++wrong;
+    }
+    for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x) {
+        ++checked;
+        if (frame[(vy+iy+y)*320+vx+ix+x] !=
+            (atlas[(zone.y+y)*256+zone.x+x] & 15u)) ++wrong;
+    }
+    CHECK(checked > 100 && !wrong,
+          "F31 F0342 presents native C020/C029/C505 without a text font");
+    *view = saved;
 }
 
 static void check_f31_object_panel_indicator(M11_GameViewState *view)
@@ -6827,6 +6910,7 @@ int main(void)
     }
 
     check_f31_object_panel_indicator(&view);
+    check_f31_object_surfaces(&view);
     check_f31_eye_button(&view);
     check_f31_chest_pixels(&view, user_save_path && user_save_path[0]);
     check_f31_english_scroll(&view);

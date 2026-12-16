@@ -11146,6 +11146,46 @@ static void m11_draw_csb_fmtowns_chest(
     }
 }
 
+/* PANEL.C F0342:1136-1145,1195-1196 paints C020, C029 and
+ * the opaque C505 object icon for every ordinary Thing. This artwork is
+ * independent of the F31E Latin text and F31J font availability. */
+static void m11_draw_csb_fmtowns_object_surfaces(
+    const M11_GameViewState *state, unsigned char *fb, int width, int height)
+{
+    const CSB_V1_BootProfile *bp;
+    const M11_AssetSlot *panel, *circle;
+    uint16_t thing;
+    int icon, cx, cy, ix, iy, vx, vy;
+    if (!state || !fb || !state->inventoryPanelActive ||
+        !state->v1EyePressActive || state->candidateMirrorPanelActive ||
+        state->dm1PressingMouth || !(bp = state->csbBootProfile) ||
+        !m11_csb_is_fmtowns_profile(bp) || !bp->runtime.party_state_valid)
+        return;
+    thing = DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state);
+    if (thing == THING_NONE || thing == THING_ENDOFLIST ||
+        THING_GET_TYPE(thing) == THING_TYPE_SCROLL ||
+        THING_GET_TYPE(thing) == THING_TYPE_CONTAINER) return;
+    icon = csb_v1_runtime_object_icon_index(&bp->runtime, thing);
+    if (icon < 0 ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          504u, 26, 26, &cx, &cy) ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          505u, 16, 16, &ix, &iy) ||
+        !m11_csb_install_runtime_source_graphic(state, 20u) ||
+        !m11_csb_install_runtime_source_graphic(state, 29u)) return;
+    panel = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 20u);
+    circle = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 29u);
+    if (!panel || !panel->pixels || panel->width != 144u || panel->height != 73u ||
+        !circle || !circle->pixels || circle->width != 26u || circle->height != 26u)
+        return;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    /* C101 is centered at (152,89) in both F31 editions. */
+    M11_AssetLoader_Blit(panel, fb, width, height, vx + 80, vy + 52, 8);
+    M11_AssetLoader_Blit(circle, fb, width, height, vx + cx, vy + cy, 12);
+    (void)m11_draw_dm_object_icon_index(state, fb, width, height,
+                                       icon, vx + ix, vy + iy, 0);
+}
+
 /* PANEL.C F0342/F0335/F0336: examined consumables replace
  * C017 with C020/C029, then print their source attributes and weight.
  * F31E uses the M653 Latin font. F31J has a separate font path. */
@@ -11533,6 +11573,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                     framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_magic_map_for_scroll(state, framebuffer,
                                                   framebufferWidth, framebufferHeight);
+        m11_draw_csb_fmtowns_object_surfaces(state, framebuffer,
+                                             framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_english_consumable_description(state, framebuffer,
                                                       framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_object_panel_indicator(state, framebuffer,
@@ -11579,6 +11621,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                 framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_magic_map_for_scroll(state, framebuffer,
                                               framebufferWidth, framebufferHeight);
+    m11_draw_csb_fmtowns_object_surfaces(state, framebuffer,
+                                             framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_english_consumable_description(state, framebuffer,
                                                       framebufferWidth, framebufferHeight);
     m11_draw_csb_fmtowns_object_panel_indicator(state, framebuffer,
@@ -13427,7 +13471,10 @@ static int m11_csb_complete_amiga_appb_language_handoff(M11_GameViewState *state
      * with parameter 0/1/2.  KAOS.FTL is therefore the authenticated native
      * continuation for all three A31M/A33M/A35M selector results, not an English
      * substitute.  Cross that C03_GAME boundary without a PC34 session. */
-    profile->amiga_language_index = language_index;
+    /* F0745 selects the language-specific dungeon before C03_GAME loads it.
+     * Rebind the boot-owned world while APPB still owns input. */
+    if (!csb_v1_boot_bind_amiga_startup_language(profile, language_index))
+        return 0;
     profile->runtime.state = CSB_STATE_GAME;
     state->csbState.startup_title_active = 0;
     state->csbState.startup_entrance_active = 1;

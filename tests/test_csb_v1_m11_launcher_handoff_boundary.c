@@ -8151,6 +8151,26 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
                                    DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
                     M11_GAME_INPUT_IGNORED && view.csbAmigaAppbSelectionActive,
                 "A31M APPB ignores simultaneous left/right buttons");
+    {
+        static const char *const language_hashes[2] = {
+            "5ece6270669693f7f48bd2e1e350cdb6",
+            "7926a41466c7113c082a8d766b2e5a16"
+        };
+        unsigned int language;
+        CSB_V1_BootProfile *mutable_profile = (CSB_V1_BootProfile *)profile;
+        for (language = 1u; language <= 2u; ++language) {
+            int bound = csb_v1_boot_bind_amiga_startup_language(
+                mutable_profile, (uint8_t)language);
+            expect_true(bound && mutable_profile->amiga_language_index == language &&
+                        mutable_profile->runtime.dungeon_handle &&
+                        asset_memory_matches_md5(mutable_profile->media_dungeon_bytes,
+                            mutable_profile->media_dungeon_size,
+                            language_hashes[language - 1u]) &&
+                        strcmp(mutable_profile->dungeon_md5,
+                               language_hashes[language - 1u]) == 0,
+                        "A31M APPB binds authenticated native language dungeon");
+        }
+    }
     expect_true(M11_GameView_HandlePointerButtonRelease(
                     &view, 99, 100, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_IGNORED && view.csbAmigaAppbSelectionActive,
@@ -8402,6 +8422,26 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
                                    DM1_V1_MOUSE_MASK_RIGHT_PC34) ==
                     M11_GAME_INPUT_IGNORED && view.csbAmigaAppbSelectionActive,
                 "A35M APPB ignores simultaneous left/right buttons");
+    {
+        static const char *const language_hashes[2] = {
+            "5ece6270669693f7f48bd2e1e350cdb6",
+            "7926a41466c7113c082a8d766b2e5a16"
+        };
+        unsigned int language;
+        CSB_V1_BootProfile *mutable_profile = (CSB_V1_BootProfile *)profile;
+        for (language = 1u; language <= 2u; ++language) {
+            int bound = csb_v1_boot_bind_amiga_startup_language(
+                mutable_profile, (uint8_t)language);
+            expect_true(bound && mutable_profile->amiga_language_index == language &&
+                        mutable_profile->runtime.dungeon_handle &&
+                        asset_memory_matches_md5(mutable_profile->media_dungeon_bytes,
+                            mutable_profile->media_dungeon_size,
+                            language_hashes[language - 1u]) &&
+                        strcmp(mutable_profile->dungeon_md5,
+                               language_hashes[language - 1u]) == 0,
+                        "A35M APPB binds authenticated native language dungeon");
+        }
+    }
     expect_true(M11_GameView_HandlePointerButtonRelease(
                     &view, 154, 147, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
                     M11_GAME_INPUT_IGNORED && view.csbAmigaAppbSelectionActive,

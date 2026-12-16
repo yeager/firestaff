@@ -2109,3 +2109,12 @@ compass facing from the live party direction, using source text and layout.
 FM Towns displays C019 for any held object while the eye is pressed,
 independently of the availability of English description text. Amiga APPB
 accepts only the source left-button event mask.
+
+Amiga multilingual startup now binds the selected original Dungeon.DAT,
+DungeonF.DAT or DungeonG.DAT before entering C03_GAME. Each sibling is
+verified against its native digest; failed reinitialization restores the prior
+boot owner. Original A31M and A35M handoff tests cover all three choices.
+The remaining localized graphics and UI text still require separate source
+binding. FM Towns F0342 now draws the native panel and object icon even when
+an English description is unavailable. The saved F31J route permits a
+campaign without a nonempty chest while the new-game test still requires one.

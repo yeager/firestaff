@@ -2195,6 +2195,12 @@ int csb_v1_boot_assume_no_dm1_runtime(const CSB_V1_BootProfile *profile);
 const char *csb_v1_boot_last_assumption_reason(void);
 
 int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile);
+
+/* Bind the selected multilingual Amiga dungeon before the C03_GAME handoff.
+ * Returns zero without publishing an unverified language file. */
+int csb_v1_boot_bind_amiga_startup_language(CSB_V1_BootProfile *profile,
+                                            uint8_t language_index);
+
 void csb_v1_boot_cleanup(CSB_V1_BootProfile *profile);
 size_t csb_v1_boot_diagnostic_report(const CSB_V1_BootProfile *profile,
                                      char *buf,

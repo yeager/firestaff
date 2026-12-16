@@ -21,6 +21,8 @@
 - Restore native Atari potion and torch inspection details and English FM Towns consumable panels.
 - Correct Amiga language selection bounds and preserve inventory input after inspecting food.
 - Show native Atari waterskin and compass descriptions and the FM Towns eye indicator.
+- Load the selected native Amiga dungeon for French and German startup.
+- Present FM Towns object inspection surfaces without requiring English text.
 
 ---
 

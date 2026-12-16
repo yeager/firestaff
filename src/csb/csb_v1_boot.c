@@ -10324,6 +10324,75 @@ int csb_v1_boot_enter_game(CSB_V1_BootProfile *profile)
     return 0;
 }
 
+static const char *csb_v1_boot_amiga_language_dungeon_md5(uint8_t index)
+{
+    static const char *const hashes[3] = {
+        "6695d2acebce49f95db1d8f3a5c733de",
+        "5ece6270669693f7f48bd2e1e350cdb6",
+        "7926a41466c7113c082a8d766b2e5a16"
+    };
+    return index < 3u ? hashes[index] : NULL;
+}
+
+/* ReDMCSB MAINLIB.C:22 and FILENAME.C:84-104 select Dungeon[ F/G ].DAT
+ * from the APPB parameter before LOADSAVE.C F0435. The host boot has already
+ * initialized the English world to establish the startup owner. Re-enter
+ * through the normal boot initializer while still at APPB, before gameplay
+ * can mutate that world. Read and authenticate the exact retained bytes first.
+ * The A33M original ADF contains these three dungeon members. */
+int csb_v1_boot_bind_amiga_startup_language(CSB_V1_BootProfile *profile,
+                                            uint8_t language_index)
+{
+    static const char *const names[3] = {
+        "DUNGEON.DAT", "DUNGEONF.DAT", "DUNGEONG.DAT"
+    };
+    const char *hash = csb_v1_boot_amiga_language_dungeon_md5(language_index);
+    char path[sizeof(profile->dungeon_path)];
+    char old_path[sizeof(profile->dungeon_path)];
+    char old_md5[sizeof(profile->dungeon_md5)];
+    uint8_t *bytes = NULL, *old_bytes;
+    size_t size = 0u, old_size;
+
+    if (!profile || language_index > 2u ||
+        (profile->variant_id != CSB_V1_VARIANT_AMIGA31_MULTI &&
+         profile->variant_id != CSB_V1_VARIANT_AMIGA35_MULTI) ||
+        profile->state != CSB_V1_BOOT_STATE_RUNTIME_READY ||
+        !profile->runtime.dungeon_handle ||
+        !csb_v1_amiga_selected_companion(profile->graphics_path,
+                                         names[language_index], path,
+                                         sizeof(path)) ||
+        !asset_read_path_alloc(path, &bytes, &size) || !bytes ||
+        size == 0u || size > 16u * 1024u * 1024u ||
+        !asset_memory_matches_md5(bytes, size, hash)) {
+        free(bytes);
+        return 0;
+    }
+    memcpy(old_path, profile->dungeon_path, sizeof(old_path));
+    memcpy(old_md5, profile->dungeon_md5, sizeof(old_md5));
+    old_bytes = profile->media_dungeon_bytes;
+    old_size = profile->media_dungeon_size;
+    csb_v1_boot_copy(profile->dungeon_path, sizeof(profile->dungeon_path), path);
+    csb_v1_boot_copy(profile->dungeon_md5, sizeof(profile->dungeon_md5),
+                     hash);
+    profile->media_dungeon_bytes = bytes;
+    profile->media_dungeon_size = size;
+    if (csb_v1_boot_enter_game(profile) != 0) {
+        /* No selected world was published. Restore the original startup
+         * owner so the selector remains usable after a failed rebind. */
+        csb_v1_runtime_cleanup(&profile->runtime);
+        memcpy(profile->dungeon_path, old_path, sizeof(old_path));
+        memcpy(profile->dungeon_md5, old_md5, sizeof(old_md5));
+        profile->media_dungeon_bytes = old_bytes;
+        profile->media_dungeon_size = old_size;
+        free(bytes);
+        (void)csb_v1_boot_enter_game(profile);
+        return 0;
+    }
+    free(old_bytes);
+    profile->amiga_language_index = language_index;
+    return 1;
+}
+
 void csb_v1_boot_cleanup(CSB_V1_BootProfile *profile)
 {
     if (!profile) return;
@@ -10755,6 +10824,23 @@ int csb_v1_boot_profile_m11_entry_gate(const CSB_V1_BootProfile *profile,
         csb_v1_boot_gate_set_reason(reason, reason_size,
             "CSB M11 entry guard: DUNGEON bytes changed after scan");
         return 0;
+    }
+    /* The multilingual Amiga variants retain the selected native dungeon
+     * only after APPB. Keep these hashes out of the general discovery
+     * registry so a standalone French/German dungeon cannot select an
+     * unrelated edition. Check the exact retained bytes as well. */
+    if ((profile->variant_id == CSB_V1_VARIANT_AMIGA31_MULTI ||
+         profile->variant_id == CSB_V1_VARIANT_AMIGA35_MULTI) &&
+        profile->amiga_language_index > 0u &&
+        profile->amiga_language_index <= 2u &&
+        csb_v1_md5_is_canonical_graphics(profile->graphics_md5) &&
+        strcmp(profile->dungeon_md5, csb_v1_boot_amiga_language_dungeon_md5(
+            profile->amiga_language_index)) == 0 &&
+        asset_memory_matches_md5(profile->media_dungeon_bytes,
+            profile->media_dungeon_size, profile->dungeon_md5)) {
+        csb_v1_boot_gate_set_reason(reason, reason_size,
+            "CSB M11 entry guard: authenticated Amiga language dungeon accepted");
+        return 1;
     }
     return csb_v1_boot_graphics_dungeon_m11_entry_gate(
         profile->graphics_md5, profile->dungeon_md5, reason, reason_size);
