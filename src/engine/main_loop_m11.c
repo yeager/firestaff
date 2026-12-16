@@ -12150,6 +12150,12 @@ static int m11_game_view_is_dm2_mac(const M11_GameViewState* gameView) {
                DM2_PLATFORM_MAC_EN;
 }
 
+/* Independent host sources may hold Theron Button II simultaneously. */
+enum {
+    M11_THERON_BUTTON_II_MOUSE = 1,
+    M11_THERON_BUTTON_II_KEYBOARD = 2
+};
+
 static int m11_game_view_is_theron(const M11_GameViewState* gameView) {
     return gameView && gameView->active &&
            gameView->sourceKind == M11_GAME_SOURCE_THERON_TRACK02;
@@ -12425,9 +12431,13 @@ static int m11_push_script_event_token(const char* token, size_t len) {
     }
 
     if (strncmp(buffer, "key:", 4) == 0 ||
-        strncmp(buffer, "repeat-key:", 11) == 0) {
+        strncmp(buffer, "repeat-key:", 11) == 0 ||
+        strncmp(buffer, "keydown:", 8) == 0 ||
+        strncmp(buffer, "keyup:", 6) == 0) {
         int repeat = strncmp(buffer, "repeat-key:", 11) == 0;
-        const char *keyName = buffer + (repeat ? 11 : 4);
+        int downOnly = strncmp(buffer, "keydown:", 8) == 0;
+        int upOnly = strncmp(buffer, "keyup:", 6) == 0;
+        const char *keyName = buffer + (repeat ? 11 : downOnly ? 8 : upOnly ? 6 : 4);
         int commandModifier = strncmp(keyName, "command+", 8) == 0;
         if (commandModifier) keyName += 8;
         /* A key: token is one complete press, as consecutive CLI key:
@@ -12471,8 +12481,8 @@ static int m11_push_script_event_token(const char* token, size_t len) {
         ev.key.keysym.scancode = SDL_GetScancodeFromKey(ev.key.keysym.sym);
         if (commandModifier) ev.key.keysym.mod = KMOD_GUI;
 #endif
-        if(SDL_PushEvent(&ev)<=0)return 0;
-        if (repeat) return 1;
+        if (!upOnly && SDL_PushEvent(&ev)<=0) return 0;
+        if (repeat || downOnly) return 1;
 #if SDL_VERSION_ATLEAST(3, 0, 0)
         ev.type = SDL_EVENT_KEY_UP;
         ev.key.down = false;
@@ -12567,9 +12577,13 @@ static int m11_script_event_token_is_valid(const char* token, size_t len) {
         return 1;
     }
     if (strncmp(buffer, "key:", 4) == 0 ||
-        strncmp(buffer, "repeat-key:", 11) == 0) {
+        strncmp(buffer, "repeat-key:", 11) == 0 ||
+        strncmp(buffer, "keydown:", 8) == 0 ||
+        strncmp(buffer, "keyup:", 6) == 0) {
         const char *keyName = buffer +
-            (strncmp(buffer, "repeat-key:", 11) == 0 ? 11 : 4);
+            (strncmp(buffer, "repeat-key:", 11) == 0 ? 11 :
+             strncmp(buffer, "keydown:", 8) == 0 ? 8 :
+             strncmp(buffer, "keyup:", 6) == 0 ? 6 : 4);
         if (strncmp(keyName, "command+", 8) == 0) keyName += 8;
         return keyName[0] != '\0' &&
                m11_script_keycode_from_name(keyName) != 0x7fffffff;
@@ -13950,11 +13964,10 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             if (m11_game_view_is_theron(gameView)) {
                 if (ev.button.button == SDL_BUTTON_RIGHT &&
                     !gameView->graphicsPopupActive) {
-                    gameView->theronButtonIIHeld =
-                        gameView->theronState.startup_phase ==
-                                THERON_STARTUP_PHASE_IN_DUNGEON &&
-                        gameView->theronState.level_loaded;
-                    if (gameView->theronButtonIIHeld) {
+                    if (gameView->theronState.startup_phase ==
+                            THERON_STARTUP_PHASE_IN_DUNGEON &&
+                        gameView->theronState.level_loaded) {
+                        gameView->theronButtonIIHeld |= M11_THERON_BUTTON_II_MOUSE;
                         /* The USA retail manual p. 5 defines Button II as the
                          * simplified-movement modifier. Do not also route its
                          * press through desktop Back, which opens a quit modal
@@ -14046,7 +14059,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
         if (ev.type == SDL_EVENT_MOUSE_BUTTON_UP && gameView &&
             m11_game_view_is_theron(gameView) &&
             ev.button.button == SDL_BUTTON_RIGHT) {
-            gameView->theronButtonIIHeld = 0;
+            gameView->theronButtonIIHeld &= ~M11_THERON_BUTTON_II_MOUSE;
             continue;
         }
         if (ev.type == SDL_EVENT_MOUSE_BUTTON_UP &&
@@ -14119,7 +14132,17 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
             if (heldInput != M12_MENU_INPUT_NONE) return heldInput;
             continue;
         }
+        if (ev.type == SDL_EVENT_KEY_UP && m11_game_view_is_theron(gameView) &&
+            (ev.key.scancode == SDL_SCANCODE_X || (ev.key.scancode == SDL_SCANCODE_UNKNOWN && ev.key.key == SDLK_X))) {
+            gameView->theronButtonIIHeld &= ~M11_THERON_BUTTON_II_KEYBOARD;
+        }
         if (ev.type == SDL_EVENT_KEY_DOWN) {
+            if (m11_game_view_is_theron(gameView) &&
+                gameView->theronState.startup_phase == THERON_STARTUP_PHASE_IN_DUNGEON &&
+                gameView->theronState.level_loaded && !gameView->graphicsPopupActive &&
+                (ev.key.scancode == SDL_SCANCODE_X || (ev.key.scancode == SDL_SCANCODE_UNKNOWN && ev.key.key == SDLK_X))) {
+                gameView->theronButtonIIHeld |= M11_THERON_BUTTON_II_KEYBOARD;
+            }
             /* Theron polls held movement separately. The JP $4747 / US
              * $474D low-button latch suppresses repeated action presses
              * until the button changes. SDL autorepeat must not create
@@ -14777,11 +14800,10 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                 }
                 if (ev.button.button == SDL_BUTTON_RIGHT &&
                     !gameView->graphicsPopupActive) {
-                    gameView->theronButtonIIHeld =
-                        gameView->theronState.startup_phase ==
-                                THERON_STARTUP_PHASE_IN_DUNGEON &&
-                        gameView->theronState.level_loaded;
-                    if (gameView->theronButtonIIHeld) {
+                    if (gameView->theronState.startup_phase ==
+                            THERON_STARTUP_PHASE_IN_DUNGEON &&
+                        gameView->theronState.level_loaded) {
+                        gameView->theronButtonIIHeld |= M11_THERON_BUTTON_II_MOUSE;
                         /* Keep the SDL2 path aligned with SDL3: Button II is
                          * a dungeon modifier, not a simultaneous Back action. */
                         continue;
@@ -14853,7 +14875,7 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
         if (ev.type == SDL_MOUSEBUTTONUP && gameView &&
             m11_game_view_is_theron(gameView) &&
             ev.button.button == SDL_BUTTON_RIGHT) {
-            gameView->theronButtonIIHeld = 0;
+            gameView->theronButtonIIHeld &= ~M11_THERON_BUTTON_II_MOUSE;
             continue;
         }
         if (ev.type == SDL_MOUSEBUTTONUP &&
@@ -14928,7 +14950,17 @@ static M12_MenuInput m11_poll_menu_input(M11_GameViewState* gameView,
                                                         gameViewResult)) {
             return M12_MENU_INPUT_NONE;
         }
+        if (ev.type == SDL_KEYUP && m11_game_view_is_theron(gameView) &&
+            (ev.key.keysym.scancode == SDL_SCANCODE_X || (ev.key.keysym.scancode == SDL_SCANCODE_UNKNOWN && ev.key.keysym.sym == SDLK_x))) {
+            gameView->theronButtonIIHeld &= ~M11_THERON_BUTTON_II_KEYBOARD;
+        }
         if (ev.type == SDL_KEYDOWN) {
+            if (m11_game_view_is_theron(gameView) &&
+                gameView->theronState.startup_phase == THERON_STARTUP_PHASE_IN_DUNGEON &&
+                gameView->theronState.level_loaded && !gameView->graphicsPopupActive &&
+                (ev.key.keysym.scancode == SDL_SCANCODE_X || (ev.key.keysym.scancode == SDL_SCANCODE_UNKNOWN && ev.key.keysym.sym == SDLK_x))) {
+                gameView->theronButtonIIHeld |= M11_THERON_BUTTON_II_KEYBOARD;
+            }
             if (ev.key.repeat &&
                 m11_game_view_is_theron(gameView) &&
                 m11_game_view_supports_held_motion_input(gameView))

@@ -33,7 +33,9 @@ Firestaff maps keyboard direction inputs directly to the same four movement
 commands. In a loaded dungeon, holding the right mouse button (host Button II)
 while pressing Left/Right Arrow or A/D maps those directions to turns instead
 of side-steps, matching the manual's simplified-movement chord. The modifier
-clears on right-button release or focus loss. A standalone Button II press,
+clears on right-button release or focus loss. Holding `X` supplies the same
+modifier for keyboard-only play. Releasing either input leaves the other
+modifier active until its own release. A standalone Button II press,
 long touch or cancel/back input must not advance the Theron world tick.
 `Z` selects the hovered desktop control through Button I. The same applies
 to a gamepad button bound to Accept during loaded gameplay. The host panel

@@ -98,7 +98,7 @@ run_event_route "$left_turn_probe" "$left_turn_output"     'click:204:144,wait:8
 # Button I selects the hovered control. Exercise both keyboard aliases
 # through the same source-backed turn controls used by mouse clicks.
 run_event_route "$keyboard_action_probe" "$keyboard_action_output" \
-    'key:tab,move:204:144,key:z,move:292:144,key:z,move:0:0,key:z,key:space,key:x,wait:8'
+    'key:tab,move:204:144,key:z,move:292:144,key:z,move:0:0,key:z,key:space,keydown:x,key:left,keyup:x,key:left,key:x,wait:8'
 run_event_route "$touch_forward_probe" "$touch_forward_output" \
     'touch-swipe-up,wait:8'
 run_event_route "$touch_turn_probe" "$touch_turn_output" \
@@ -214,6 +214,9 @@ for outcome in ("LEFT", "RIGHT"):
 if not any('input=accept result=1 action="WAIT" outcome="THERON TICK"' in line
            for line in game_events):
     raise SystemExit("FAIL: keyboard Space did not retain the host WAIT shortcut")
+for command in ("turn-left", "strafe-left"):
+    if not any(f"input={command} " in line for line in game_events):
+        raise SystemExit(f"FAIL: keyboard Button II chord did not dispatch {command}")
 if any('input=action result=1 action="WAIT"' in line for line in game_events):
     raise SystemExit("FAIL: keyboard Button I unexpectedly waited")
 back_index = next((index for index, line in enumerate(game_events)
