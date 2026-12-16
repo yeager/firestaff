@@ -25,6 +25,11 @@ The test does not exercise capture acquisition or the file admission path.
 
 ## Running privately
 
+The CTest target `theron_v1_frame3800_surface` reads the capture prefix from
+`FIRESTAFF_THERON_FRAME3800_PREFIX`. It reports a skip when the variable is
+unset and fails on missing or changed files. Build the corresponding
+`test_theron_v1_frame3800_surface` target before running CTest.
+
 Build the standalone test on macOS from the repository root, using a
 task-specific build directory.
 

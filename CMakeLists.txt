@@ -49497,6 +49497,22 @@ if(BUILD_TESTING AND THERON_SOURCES)
         SKIP_RETURN_CODE 77
         LABELS "theron;capture;real_data;opaque")
 
+    add_executable(test_theron_v1_frame3800_surface
+        tests/test_theron_v1_frame3800_surface.c
+        src/theron/theron_v1_vram_trace_loader.c
+        src/theron/theron_v1_palette.c)
+    target_link_libraries(test_theron_v1_frame3800_surface PRIVATE
+        firestaff_theron firestaff_m12)
+    target_include_directories(test_theron_v1_frame3800_surface PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME theron_v1_frame3800_surface
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_frame3800_surface.py
+            - $<TARGET_FILE:test_theron_v1_frame3800_surface>)
+    set_tests_properties(theron_v1_frame3800_surface PROPERTIES
+        SKIP_RETURN_CODE 77
+        LABELS "theron;capture;real_data")
+
     add_executable(test_theron_v1_srm_launch_discovery
         tests/test_theron_v1_srm_launch_discovery.c
     )

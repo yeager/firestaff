@@ -2,6 +2,7 @@
 """Verify private capture hashes before running the native frame regression."""
 import argparse
 import hashlib
+import os
 from pathlib import Path
 import subprocess
 
@@ -17,9 +18,14 @@ HASHES = {
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("prefix", type=Path, help="capture path without suffix")
+    parser.add_argument("prefix", help="capture path without suffix, or - for the CTest environment")
     parser.add_argument("executable", type=Path, help="compiled C regression")
     args = parser.parse_args()
+    if args.prefix == "-":
+        args.prefix = os.environ.get("FIRESTAFF_THERON_FRAME3800_PREFIX")
+        if not args.prefix:
+            print("SKIP: private Theron JP frame 3800 capture is not staged")
+            return 77
     for suffix, expected in HASHES.items():
         path = Path(f"{args.prefix}.{suffix}")
         try:
