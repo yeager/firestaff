@@ -22,7 +22,9 @@ int main(int argc, char **argv)
     };
     if (argc != 3) return 2;
     md5 = !strcmp(argv[1],"iso") ? THERON_TRACK02_MD5_JP_ISO :
-          !strcmp(argv[1],"bin") ? THERON_TRACK02_MD5_JP_BIN : NULL;
+          !strcmp(argv[1],"bin") ? THERON_TRACK02_MD5_JP_BIN :
+          !strcmp(argv[1],"us-iso") ? THERON_TRACK02_MD5_US_ISO :
+          !strcmp(argv[1],"us-bin") ? THERON_TRACK02_MD5_US_BIN : NULL;
     if (!md5 || !(f = fopen(argv[2],"rb"))) return 2;
     if (fseek(f,0,SEEK_END) || (length = ftell(f)) <= 0 ||
         fseek(f,0,SEEK_SET)) { fclose(f); return 2; }

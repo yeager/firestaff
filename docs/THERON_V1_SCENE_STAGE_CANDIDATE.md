@@ -27,3 +27,9 @@ the scan, candidate branch, occupancy routine and mask table.
 The standalone test checks the observed descriptors, all 65536
 mask combinations, invalid inputs and corrupted media. The
 caller owns the descriptor and must provide the current bytes.
+
+The US $6A:CCCA scan at $7788 uses the same masks and selection
+arithmetic. The reader checks the regional instructions and occupancy
+routine independently. Both BIN and ISO identities are supported.
+This establishes the bounded candidate scan for US, with slot resolution
+remaining JP-only.

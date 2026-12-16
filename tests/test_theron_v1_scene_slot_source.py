@@ -7,12 +7,12 @@ import sys
 
 def main():
     checked = 0
-    for kind, variable in (("bin", "FIRESTAFF_THERON_TRACK02_JP_RAW"),
-                           ("iso", "FIRESTAFF_THERON_TRACK02_JP_ISO")):
-        path = os.environ.get(variable)
-        if path:
-            subprocess.run([sys.argv[1], kind, path], check=True)
-            checked += 1
+    for region in ("jp", "us"):
+        for kind, suffix in (("bin", "RAW"), ("iso", "ISO")):
+            path = os.environ.get(f"FIRESTAFF_THERON_TRACK02_{region.upper()}_{suffix}")
+            if path:
+                subprocess.run([sys.argv[1], kind, path, region], check=True)
+                checked += 1
     return 0 if checked else 77
 
 

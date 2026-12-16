@@ -18,7 +18,7 @@ typedef enum {
     THERON_SCENE_SLOT_EXHAUSTED
 } TheronV1SceneSlotResult;
 
-/* Authenticate the JP stage and slot control flow. */
+/* Authenticate the JP or US stage and slot control flow. */
 bool theron_v1_scene_slot_read(const uint8_t *track, size_t size,
     const char *md5, TheronV1SceneSlotSource *out);
 

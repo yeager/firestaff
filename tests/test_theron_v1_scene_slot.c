@@ -22,9 +22,11 @@ int main(int argc, char **argv)
     TheronV1SceneSlotSource source, unchanged;
     TheronV1SceneSlotSelection out, before;
     uint8_t desc[5] = {0,0,0,0x24,0x04};
-    if (argc != 3) return 2;
-    md5 = !strcmp(argv[1],"iso") ? THERON_TRACK02_MD5_JP_ISO :
-          !strcmp(argv[1],"bin") ? THERON_TRACK02_MD5_JP_BIN : NULL;
+    if (argc != 3 && argc != 4) return 2;
+    bool us = argc == 4 && !strcmp(argv[3],"us");
+    if (argc == 4 && !us && strcmp(argv[3],"jp")) return 2;
+    md5 = !strcmp(argv[1],"iso") ? (us ? THERON_TRACK02_MD5_US_ISO : THERON_TRACK02_MD5_JP_ISO) :
+          !strcmp(argv[1],"bin") ? (us ? THERON_TRACK02_MD5_US_BIN : THERON_TRACK02_MD5_JP_BIN) : NULL;
     if (!md5 || !(f = fopen(argv[2],"rb"))) return 2;
     if (fseek(f,0,SEEK_END) || (length = ftell(f)) <= 0 ||
         fseek(f,0,SEEK_SET)) { fclose(f); return 2; }
@@ -33,6 +35,11 @@ int main(int argc, char **argv)
         free(bytes); fclose(f); return 2;
     }
     fclose(f);
+    memset(&source,0xa5,sizeof source);
+    unchanged=source;
+    assert(!theron_v1_scene_slot_read(bytes,(size_t)length,
+        us ? THERON_TRACK02_MD5_JP_BIN : THERON_TRACK02_MD5_US_BIN,&source));
+    assert(!memcmp(&source,&unchanged,sizeof source));
     assert(theron_v1_scene_slot_read(bytes,(size_t)length,md5,&source));
     memset(low,0xff,sizeof low);
     memset(high,0xff,sizeof high);

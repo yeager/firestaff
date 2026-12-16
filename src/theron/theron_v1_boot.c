@@ -238,15 +238,19 @@ static int boot_init_source_theron_party(
      * Exact JP and US ISOs use their regional user-data coordinates with
      * 224- and 225-sector adjustments respectively. */
     memset(&profile->scene_assets, 0, sizeof profile->scene_assets);
+    memset(&profile->scene_startup_source, 0, sizeof profile->scene_startup_source);
     memset(&profile->compact_font, 0, sizeof profile->compact_font);
     memset(&profile->scene_record_payload_jp, 0, sizeof profile->scene_record_payload_jp);
     memset(&profile->scene_slot_source_jp, 0, sizeof profile->scene_slot_source_jp);
+    memset(&profile->scene_slot_source_us, 0, sizeof profile->scene_slot_source_us);
     memset(&profile->scene_stage_source_us, 0, sizeof profile->scene_stage_source_us);
     if (initialized && (variant == THERON_TRACK02_VARIANT_JP_BIN ||
                         variant == THERON_TRACK02_VARIANT_US_BIN ||
                         variant == THERON_TRACK02_VARIANT_US_ISO ||
                         (variant == THERON_TRACK02_VARIANT_JP_REV1_ISO &&
                          !strcmp(profile->graphics_md5, THERON_TRACK02_MD5_JP_ISO)))) {
+        (void)theron_v1_scene_startup_source_read(bytes, length, profile->graphics_md5,
+                                                  &profile->scene_startup_source);
         (void)theron_v1_scene_assets_read(bytes, length, profile->graphics_md5,
                                          &profile->scene_assets);
         (void)theron_v1_compact_font_read(bytes, length, profile->graphics_md5,
@@ -261,9 +265,12 @@ static int boot_init_source_theron_party(
         }
     }
     if (initialized && (variant == THERON_TRACK02_VARIANT_US_BIN ||
-                        variant == THERON_TRACK02_VARIANT_US_ISO))
+                        variant == THERON_TRACK02_VARIANT_US_ISO)) {
         (void)theron_v1_scene_stage_source_read_us(bytes, length,
             profile->graphics_md5, &profile->scene_stage_source_us);
+        (void)theron_v1_scene_slot_read(bytes, length,
+            profile->graphics_md5, &profile->scene_slot_source_us);
+    }
     free(bytes);
     free(user_data);
     (void)sector_count;

@@ -12949,3 +12949,15 @@ bind native party poses to bounded source stage preparation.
 The [live stage helpers](docs/THERON_V1_SCENE_LIVE_STAGES.md) model
 visibility, flag updates and the beginning of dispatch at explicit source
 boundaries. The complete live draw and timing route remains open.
+
+The [cold scene transition](docs/THERON_V1_SCENE_STARTUP_TRANSITION.md)
+projects the observed startup gate and first allocation from caller-supplied
+timer samples and seed. The US stage candidate scan is source-verified.
+The [intervening command plan](docs/THERON_V1_SCENE_INTERVENING.md)
+describes the calls between initial bands and dispatch. Their pixel effects
+and live table ownership remain open.
+
+The US slot selector now verifies the regional retry and index paths
+against original media. The [bitmap block resolver](docs/source-lock/theron-disassembly/theron-bitmap-block-source-20261216.md)
+models the source address and MPR5 request for one eight-byte transfer.
+The live transfer and complete mapping remain caller-owned.

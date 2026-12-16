@@ -69379,6 +69379,51 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
         SKIP_RETURN_CODE 77 LABELS "theron;real_data;disassembly")
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_block_source.c")
+    add_executable(test_theron_v1_bitmap_block_source tests/test_theron_v1_bitmap_block_source.c)
+    target_link_libraries(test_theron_v1_bitmap_block_source PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_bitmap_block_source PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_bitmap_block_source PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_bitmap_block_source COMMAND test_theron_v1_bitmap_block_source)
+    add_test(NAME theron_v1_bitmap_block_disassembly COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_bitmap_block_disassembly.py")
+    set_tests_properties(theron_v1_bitmap_block_source theron_v1_bitmap_block_disassembly PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_intervening.c")
+    add_executable(test_theron_v1_scene_intervening tests/test_theron_v1_scene_intervening.c)
+    target_link_libraries(test_theron_v1_scene_intervening PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_intervening PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_intervening PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_intervening COMMAND test_theron_v1_scene_intervening)
+    add_test(NAME theron_v1_scene_intervening_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_intervening_source.py")
+    set_tests_properties(theron_v1_scene_intervening theron_v1_scene_intervening_source PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_startup_transition.c")
+    add_executable(test_theron_v1_scene_startup_transition tests/test_theron_v1_scene_startup_transition.c)
+    target_link_libraries(test_theron_v1_scene_startup_transition PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_startup_transition PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_startup_transition PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_startup_transition_media COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_startup_transition_media.py"
+        "$<TARGET_FILE:test_theron_v1_scene_startup_transition>")
+    set_tests_properties(theron_v1_scene_startup_transition_media PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_live_stages.c")
     add_executable(test_theron_v1_scene_live_stages tests/test_theron_v1_scene_live_stages.c)
     target_link_libraries(test_theron_v1_scene_live_stages PRIVATE firestaff_theron)
