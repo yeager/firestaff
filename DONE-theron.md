@@ -1,3 +1,11 @@
+## 2026-12-16 — render the source initial canvas
+
+The initial-canvas consumer reads the verified JP and US commands and
+writes their clear rectangle and five outlines through the native VDC.
+The source-gated test passed on TRV2 for both regions. The live stage
+commit and subsequent drawing remain caller-owned.
+See [initial canvas](docs/THERON_V1_SCENE_INITIAL.md).
+
 ## 2026-12-16 — publish native VDC frames to the viewport
 
 The viewport can publish a stable native VDC/VCE frame and hand its

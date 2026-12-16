@@ -57917,6 +57917,20 @@ endforeach()
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_outline_draw_source.py")
+    add_executable(test_theron_v1_scene_initial tests/test_theron_v1_scene_initial.c)
+    target_link_libraries(test_theron_v1_scene_initial PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_scene_initial PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    if(NOT MSVC)
+        target_compile_options(test_theron_v1_scene_initial PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    else()
+        target_compile_options(test_theron_v1_scene_initial PRIVATE /UNDEBUG)
+    endif()
+    add_test(NAME theron_v1_scene_initial_source
+        COMMAND "${CMAKE_COMMAND}" -E env
+            "FIRESTAFF_THERON_V1_SCENE_INITIAL_TEST_BINARY=$<TARGET_FILE:test_theron_v1_scene_initial>"
+            "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_initial_source.py")
+    set_tests_properties(theron_v1_scene_initial_source PROPERTIES
+        SKIP_RETURN_CODE 77 LABELS "theron;disassembly;real_data")
     add_test(NAME theron_v1_outline_list_source
         COMMAND "${CMAKE_COMMAND}" -E env
             "FIRESTAFF_THERON_V1_OUTLINE_LIST_TEST_BINARY=$<TARGET_FILE:test_theron_v1_outline_list_vdc>"
