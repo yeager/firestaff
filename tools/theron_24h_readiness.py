@@ -63,6 +63,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_input_current",
     "theron_v1_scene_input_idle",
     "theron_v1_scene_input_search",
+    "theron_v1_scene_post_search",
     "theron_v1_scene_palette_publication",
     "theron_v1_scene_palette_publication_trace",
     "theron_v1_host_scan_frame",

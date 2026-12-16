@@ -13260,3 +13260,6 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
   and authenticated record-pose decoding with a separately guarded copy.
   See [search handoff](docs/theron-scene-input-search.md) and
   [record pose](docs/theron-v1-scene-record-pose.md).
+- Added a bounded post-search mode-selection continuation with explicit
+  nested-search and fallback boundaries. See
+  [post-search selection](docs/theron-scene-post-search.md).
