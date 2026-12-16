@@ -12874,3 +12874,9 @@ ordinary JP type-6 path from a caller-supplied live record byte. Both
 have source-backed tests; the selector also matches three cold-capture
 returns. Neither helper establishes the full live map traversal or
 native scene rendering.
+
+The cold BAT initializer now draws the authenticated source records in
+order and exposes the VRAM copy and final shifted record separately.
+[BAT initialization](docs/THERON_V1_SCENE_BAT_INIT.md) documents the
+wait boundaries. All drawn JP rectangles match the private frame 4300
+VRAM capture. Display timing and live scene ownership remain open.
