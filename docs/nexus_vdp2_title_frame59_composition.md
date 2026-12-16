@@ -29,6 +29,13 @@ exactly (71,680/71,680). A separate 2x nearest-neighbor comparison against the
 hash-pinned 640x448 screenshot accepts all 286,720 samples within eight RGB
 levels; maximum channel error is eight.
 
+The captured `SPCTL=0x1536` enables the type-6 sprite window. Its `0x8000`
+code exposes the back screen at `0x7f000`, which is black in this frame.
+The regression also probes a nonblack back-screen word from the captured CRAM
+and verifies that a window pixel exposes that color. The probe changes the
+snapshot for diagnosis and does not establish a nonblack retail back screen.
+Indexed VDP1 sprites remain outside this replay's supported profile.
+
 Run the regression with the retained real capture:
 
 ```sh

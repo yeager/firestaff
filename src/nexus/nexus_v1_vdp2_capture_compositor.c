@@ -415,9 +415,21 @@ int nexus_v1_vdp2_capture_replay_ymir_title_prompt(
         TITLE_REG(0x74U) != 0U || TITLE_REG(0x76U) != 0U ||
         TITLE_REG(NEXUS_V1_VDP2_CRAOFA_OFFSET) != 0U ||
         TITLE_REG(0xe6U) != 0U || TITLE_REG(0xecU) != 0x0043U ||
+        TITLE_REG(0xe0U) != 0x1536U || TITLE_REG(0xacU) != 0x8003U ||
+        TITLE_REG(0xaeU) != 0xf800U ||
         TITLE_REG(0xf8U) != 0x0004U || TITLE_REG(0x100U) != 0x1000U) {
         if (out_receipt) *out_receipt = receipt;
         return 0;
+    }
+
+    /* This lane supports RGB sprites and the type-6 window transparent code.
+     * Indexed sprites require priority and palette decoding. */
+    for (y = 0U; y < NEXUS_V1_VDP2_YMIR_MENU_HEIGHT; ++y) {
+        for (x = 0U; x < NEXUS_V1_VDP2_YMIR_MENU_WIDTH; ++x) {
+            uint16_t sprite = read_be16(input->vdp1_framebuffers +
+                ((size_t)y * NEXUS_V1_VDP2_NBG0_BITMAP_WIDTH + x) * 2U);
+            if (sprite != 0U && (sprite & 0x8000U) == 0U) return 0;
+        }
     }
 
     receipt.registers_verified = 1;
@@ -438,6 +450,8 @@ int nexus_v1_vdp2_capture_replay_ymir_title_prompt(
             } else {
                 color = read_be16(input->vdp1_framebuffers +
                                   source_pixel * 2U);
+                if (color == 0U || color == 0x8000U)
+                    color = read_be16(input->vdp2_vram + 0x7f000U + y * 2U);
                 framebuffer->rgba_buffer[
                     (size_t)y * NEXUS_V1_VDP2_YMIR_MENU_WIDTH + x] =
                     capture_rgb555(color);

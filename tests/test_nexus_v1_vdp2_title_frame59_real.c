@@ -195,6 +195,38 @@ int main(void)
             goto done;
         }
     }
+    /* Probe the transparent sprite-window code against a nonblack back screen.
+     * The authentic frame's back table is black, so preserve its bytes. */
+    {
+        size_t source = 0U, color_offset = 0U, back;
+        uint8_t saved[2];
+        uint16_t color;
+        for (pixel = 0U; pixel < FRAME59_PIXELS; ++pixel) {
+            source = (pixel / FRAME59_WIDTH) * 512U + pixel % FRAME59_WIDTH;
+            if (vram.data[source] == 0U && fbs.data[source * 2U] == 0x80U &&
+                fbs.data[source * 2U + 1U] == 0U) break;
+        }
+        for (color_offset = 0U; color_offset + 1U < cram.size; color_offset += 2U)
+            if ((cram.data[color_offset] & 0x7fU) || cram.data[color_offset + 1U]) break;
+        if (pixel == FRAME59_PIXELS || color_offset + 1U >= cram.size) goto done;
+        color = (uint16_t)(((uint16_t)cram.data[color_offset] << 8U) |
+                           cram.data[color_offset + 1U]);
+        back = 0x7f000U + (pixel / FRAME59_WIDTH) * 2U;
+        saved[0] = vram.data[back]; saved[1] = vram.data[back + 1U];
+        vram.data[back] = cram.data[color_offset];
+        vram.data[back + 1U] = cram.data[color_offset + 1U];
+        if (!nexus_v1_vdp2_capture_replay_ymir_title_prompt(framebuffer, &input, &receipt) ||
+            framebuffer->rgba_buffer[pixel] != (UINT32_C(0xff000000) |
+                (((uint32_t)color & 0x1fU) << 19U) |
+                (((uint32_t)color & 0x03e0U) << 6U) |
+                (((uint32_t)color & 0x7c00U) >> 7U))) {
+            fprintf(stderr, "FAIL: frame-59 sprite window did not expose back screen\n");
+            goto done;
+        }
+        vram.data[back] = saved[0]; vram.data[back + 1U] = saved[1];
+        if (!nexus_v1_vdp2_capture_replay_ymir_title_prompt(framebuffer, &input, &receipt))
+            goto done;
+    }
     if (!write_rgb_output(output_path, framebuffer)) {
         fprintf(stderr, "FAIL: could not write frame-59 replay output\n");
         goto done;
