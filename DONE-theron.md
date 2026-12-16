@@ -13072,3 +13072,8 @@ order. Reset and external-call continuations remain caller-owned.
 The [JP object continuation](docs/THERON_V1_SCENE_OBJECT_CONTINUATION.md)
 uses the distinct source geometry table to update the direction pointer
 and reach the ordinary selector boundary. The special branch remains open.
+
+The [JP object render return](docs/THERON_V1_SCENE_OBJECT_RENDER_RETURN.md)
+projects the observed early-return path and redraw counter increment.
+The later world rendering path remains open. The [JP font boundary](docs/THERON_V1_JP_MESSAGE_FONT_BOUNDARY.md)
+records the authenticated glyph census and unresolved bitmap source.

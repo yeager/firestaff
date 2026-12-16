@@ -70373,3 +70373,31 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
     set_tests_properties(theron_v1_scene_object_continuation_media PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_object_render_return.c")
+    add_executable(test_theron_v1_scene_object_render_return tests/test_theron_v1_scene_object_render_return.c)
+    target_link_libraries(test_theron_v1_scene_object_render_return PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_scene_object_render_return PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_object_render_return PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_object_render_return PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_object_render_return_media COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_object_render_return_media.py" "$<TARGET_FILE:test_theron_v1_scene_object_render_return>")
+    set_tests_properties(theron_v1_scene_object_render_return_media PROPERTIES LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_jp_message_font_boundary.c")
+    add_executable(test_theron_v1_jp_message_font_boundary tests/test_theron_v1_jp_message_font_boundary.c)
+    target_link_libraries(test_theron_v1_jp_message_font_boundary PRIVATE firestaff_theron)
+    target_include_directories(test_theron_v1_jp_message_font_boundary PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/theron")
+    if(MSVC)
+        target_compile_options(test_theron_v1_jp_message_font_boundary PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_jp_message_font_boundary PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_jp_message_font_boundary COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_jp_message_font_boundary.py" "$<TARGET_FILE:test_theron_v1_jp_message_font_boundary>")
+    set_tests_properties(theron_v1_jp_message_font_boundary PROPERTIES LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
