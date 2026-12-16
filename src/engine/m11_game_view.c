@@ -89497,6 +89497,12 @@ static void m11_draw_dm2_source_inventory_icons(
         0x0213u, 0x0214u, 0x0215u, 0x0216u, 0x0217u, 0x0218u
     };
     const DM2_V1_BootProfile *profile;
+    DM2_V1_QueryGdatSummaryImageReceipt charsheet_summary;
+    DM2_V1_GdatGfxRawMaterialReceipt charsheet_material;
+    DM2_ImageFormat charsheet_format = DM2_IMG_FMT_UNKNOWN;
+    uint8_t *charsheet_pixels = NULL;
+    int charsheet_width = 0;
+    int charsheet_height = 0;
     int champion;
 
     if (!state || !framebuffer || !loader ||
@@ -89508,6 +89514,68 @@ static void m11_draw_dm2_source_inventory_icons(
      * Amiga, or Macintosh layouts before their own source tables are bound. */
     if (!profile || profile->platform != DM2_PLATFORM_PC_EN ||
         champion < 0 || champion >= 4) return;
+
+    /* SKProject DRAW_ITEM_ICON (skguidrw.cpp:2445-2462) restores each
+     * inventory cell from CHARSHEET/0/0 before drawing its slab or icon.
+     * Its source crop begins at the expanded rectangle's x/y and is placed
+     * at that same framebuffer coordinate. Keep this independent from the
+     * CHARSHEET/0/1 survey frame drawn by the caller. */
+    memset(&charsheet_summary, 0, sizeof(charsheet_summary));
+    memset(&charsheet_material, 0, sizeof(charsheet_material));
+    if (dm2_v1_query_gdat_summary_image_receipt(
+            loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0,
+            &charsheet_summary) && charsheet_summary.accepted &&
+        charsheet_summary.colors == 16u &&
+        dm2_v1_gdat_image_raw_material_receipt(
+            loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0,
+            &charsheet_material) && charsheet_material.accepted &&
+        charsheet_material.source_hash && charsheet_material.receipt_hash) {
+        charsheet_pixels = dm2_v1_asset_load_image_field(
+            loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0,
+            &charsheet_width, &charsheet_height, &charsheet_format);
+    }
+    if (charsheet_pixels && charsheet_width > 0 && charsheet_height > 0 &&
+        (charsheet_format == DM2_IMG_FMT_IMG3 ||
+         charsheet_format == DM2_IMG_FMT_U4)) {
+        for (int slot = 0; slot < 30; ++slot) {
+            DM2_V1_BootExpandedRectReceipt rect;
+            int valid = 1;
+            memset(&rect, 0, sizeof(rect));
+            if (!dm2_v1_boot_query_expanded_rect_receipt(
+                    profile, inventory_slot_rects[slot], &rect) ||
+                !rect.valid || rect.rect.x < 0 || rect.rect.y < 0 ||
+                rect.rect.w <= 0 || rect.rect.h <= 0 ||
+                rect.rect.x + rect.rect.w > charsheet_width ||
+                rect.rect.y + rect.rect.h > charsheet_height ||
+                rect.rect.x + rect.rect.w > framebuffer_width ||
+                rect.rect.y + rect.rect.h > framebuffer_height) continue;
+            for (int row = 0; valid && row < rect.rect.h; ++row) {
+                for (int column = 0; column < rect.rect.w; ++column) {
+                    if (charsheet_pixels[
+                            (size_t)(rect.rect.y + row) *
+                                (size_t)charsheet_width +
+                            (size_t)(rect.rect.x + column)] >= 16u) {
+                        valid = 0;
+                        break;
+                    }
+                }
+            }
+            if (!valid) continue;
+            for (int row = 0; valid && row < rect.rect.h; ++row) {
+                for (int column = 0; column < rect.rect.w; ++column) {
+                    const uint8_t index = charsheet_pixels[
+                        (size_t)(rect.rect.y + row) *
+                            (size_t)charsheet_width +
+                        (size_t)(rect.rect.x + column)];
+                    framebuffer[(size_t)(rect.rect.y + row) *
+                                    (size_t)framebuffer_width +
+                                (size_t)(rect.rect.x + column)] =
+                        charsheet_summary.palette16[index];
+                }
+            }
+        }
+    }
+    dm2_v1_asset_free_pixels(charsheet_pixels);
 
     /* SKProject DRAW_ITEMS_HANDS_OR_INVENTORY maps hero itemNo 0..29 to
      * DRAW_ITEM_ICON table slots 8..37. The first eight shared squad-hand

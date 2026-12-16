@@ -134,8 +134,60 @@ static int dos_inventory_icons_match_retail_gdat(
         profile ? dm2_v1_boot_asset_loader(profile) : NULL;
     int champion = dm2_v1_runtime_get_active_champion_index();
     unsigned int icons_checked = 0u;
+    unsigned int background_texels_checked = 0u;
 
     if (!loader || champion < 0 || champion >= 4) return 0;
+    {
+        DM2_V1_QueryGdatSummaryImageReceipt background_summary;
+        DM2_V1_GdatGfxRawMaterialReceipt background_material;
+        DM2_ImageFormat format = DM2_IMG_FMT_UNKNOWN;
+        uint8_t *background = NULL;
+        int width = 0;
+        int height = 0;
+        memset(&background_summary, 0, sizeof(background_summary));
+        memset(&background_material, 0, sizeof(background_material));
+        if (dm2_v1_query_gdat_summary_image_receipt(
+                loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0,
+                &background_summary) && background_summary.accepted &&
+            background_summary.colors == 16u &&
+            dm2_v1_gdat_image_raw_material_receipt(
+                loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0,
+                &background_material) && background_material.accepted &&
+            background_material.receipt_hash) {
+            background = dm2_v1_asset_load_image_field(
+                loader, DM2_GDAT_CATEGORY_INTERFACE_CHARSHEET, 0, 0,
+                &width, &height, &format);
+        }
+        if (background && width > 0 && height > 0 &&
+            (format == DM2_IMG_FMT_IMG3 || format == DM2_IMG_FMT_U4)) {
+            for (int slot = 14; slot < 30; ++slot) {
+                DM2_V1_BootExpandedRectReceipt rect;
+                int x, y;
+                uint8_t index;
+                memset(&rect, 0, sizeof(rect));
+                if (!dm2_v1_boot_query_expanded_rect_receipt(
+                        profile, inventory_slot_rects[slot], &rect) ||
+                    !rect.valid || rect.rect.w < 3 || rect.rect.h < 3 ||
+                    rect.rect.x < 0 || rect.rect.y < 0 ||
+                    rect.rect.x + rect.rect.w > width ||
+                    rect.rect.y + rect.rect.h > height ||
+                    rect.rect.x + rect.rect.w > M11_FB_WIDTH ||
+                    rect.rect.y + rect.rect.h > M11_FB_HEIGHT) continue;
+                /* Late inventory cells have no selection slab. The fixed
+                 * lower-right texel is outside the centered item glyph in
+                 * the resumed retail save and remains owned by CHARSHEET. */
+                x = rect.rect.x + rect.rect.w - 2;
+                y = rect.rect.y + rect.rect.h - 2;
+                index = background[(size_t)y * (size_t)width + (size_t)x];
+                if (index < 16u &&
+                    framebuffer[(size_t)y * M11_FB_WIDTH + (size_t)x] ==
+                        background_summary.palette16[index]) {
+                    ++background_texels_checked;
+                }
+            }
+        }
+        dm2_v1_asset_free_pixels(background);
+    }
     for (int slot = 0; slot < 30; ++slot) {
         DM2_V1_RuntimeInventoryIconSource source;
         DM2_V1_QueryGdatSummaryImageReceipt summary;
@@ -222,6 +274,16 @@ static int dos_inventory_icons_match_retail_gdat(
     }
     printf("PASS: DM2 DOS inventory displays %u source-mapped GDAT icons at retail slot rectangles\n",
            icons_checked);
+    if (background_texels_checked < 4u) {
+        fprintf(stderr,
+                "DM2 DOS inventory verified only %u retail CHARSHEET background texels in late slots\n",
+                background_texels_checked);
+        fputs("DM2 DOS inventory source background comparison is incomplete\n",
+              stderr);
+        return 0;
+    }
+    printf("PASS: DM2 DOS late inventory slots retain %u retail CHARSHEET background texels\n",
+           background_texels_checked);
     return 1;
 }
 

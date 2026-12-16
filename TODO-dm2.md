@@ -33,10 +33,15 @@ It uses `GET_ITEM_ICON_ANIM_FRAME` with the hero item number and draws available
 opens retail SKSAVE0 and compares opaque icon pixels against original GDAT
 images and local palettes; 14 populated icon routes passed. The source rows
 stay partial: shared hand slots 0–7 still need their button-group blitter,
-per-slot CHARSHEET/0/0 backdrops and selection slabs are not composed, assets
-without an admitted 16-colour receipt are skipped, and non-DOS M11 routes
-remain unverified. Earlier notes describing hero slots 8–29 as the inventory
-range were incorrect and are superseded by this correction.
+per-slot CHARSHEET/0/0 backdrops are now restored from their expanded
+rectangle crops before icons, following SKProject `DRAW_ITEM_ICON`
+(`skguidrw.cpp:2445-2462`). The DOS test compares late-slot background texels
+against that image and palette and passes four in the resumed save. Source
+rows remain partial: shared hand slots 0–7 still need their button-group
+blitter and selection slabs, item names and food/water/stat details remain
+open, assets without an admitted 16-colour receipt are skipped, and non-DOS
+M11 routes remain unverified. Earlier notes describing hero slots 8–29 as the
+inventory range were incorrect and are superseded by this correction.
 
 2026-12-16 current-source startup/runtime verification: commit `218b6edeb`
 was built as Firestaff v3.0.430 on TRV2 and tested locally against the original
