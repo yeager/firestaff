@@ -12941,3 +12941,11 @@ normal startup shadow writes and two caller-timed VBlank boundaries.
 JP/US instruction checks and the private System Card source checks pass.
 The native helper has no firmware runtime dependency. Geometry setup,
 IRQ delivery and SAT DMA scheduling remain caller-owned.
+
+The [JP object selector slots](docs/source-lock/theron-disassembly/theron-jp-object-selector-slots.md)
+retain the full source descriptor and select the observed initial slots.
+The JP and [US stage owners](docs/THERON_V1_SCENE_STAGE_OWNER_US.md)
+bind native party poses to bounded source stage preparation.
+The [live stage helpers](docs/THERON_V1_SCENE_LIVE_STAGES.md) model
+visibility, flag updates and the beginning of dispatch at explicit source
+boundaries. The complete live draw and timing route remains open.

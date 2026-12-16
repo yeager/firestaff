@@ -23,4 +23,12 @@ bool theron_v1_scene_stage_prepare_jp(TheronV1SceneStageOwnerJP *state,
     const TheronV1SceneRecordPayloadJP *snapshot, const Theron_V1_World *world,
     int dungeon, int level, int x, int y, const uint8_t override_267c[7],
     bool decimal_mode, TheronV1SceneRecordPayload *receipt);
+
+/* Bind $40/$41 to the current native party pose for the bounded JP path.
+ * The caller still owns $3F and the other source inputs in state. The
+ * world and snapshot must derive from the same authenticated media. */
+bool theron_v1_scene_stage_prepare_party_jp(TheronV1SceneStageOwnerJP *state,
+    const TheronV1SceneRecordPayloadJP *snapshot, const Theron_V1_World *world,
+    const char *authenticated_md5, const uint8_t override_267c[7],
+    bool decimal_mode, TheronV1SceneRecordPayload *receipt);
 #endif

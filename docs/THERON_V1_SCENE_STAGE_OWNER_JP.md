@@ -21,6 +21,10 @@ one. The random state changes from $2942 to $621A, the override is
 zero, and $CC02 observes count one and busy one. The complete modeled
 post-processing arrays and bounds are compared with private captures.
 
+The party adapter obtains the current square from the verified native
+world and checks the JP identity label. The source $3F direction remains
+caller-owned because drawing code can reuse that byte.
+
 The adapter stops before the later scene dispatch. It does not own
 the source that sets or clears the enable, busy, direction, random
 seed or override fields. It also omits other source arrays reset or

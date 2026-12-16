@@ -102,8 +102,12 @@ int main(int argc, char **argv)
     assert(!theron_v1_scene_stage_prepare_jp(&state, &snapshot, world,
         1, 0, -1, 0, override, false, &receipt));
     assert(!memcmp(&state, &before, sizeof state) && !memcmp(&receipt, &old, sizeof old));
-    assert(theron_v1_scene_stage_prepare_jp(&state, &snapshot, world,
-        1, 0, 0, 0, override, false, &receipt));
+    theron_v1_party_place(world, 0, 0, 1);
+    assert(!theron_v1_scene_stage_prepare_party_jp(&state, &snapshot, world,
+        THERON_TRACK02_MD5_US_BIN, override, false, &receipt));
+    assert(!memcmp(&state, &before, sizeof state) && !memcmp(&receipt, &old, sizeof old));
+    assert(theron_v1_scene_stage_prepare_party_jp(&state, &snapshot, world,
+        md5, override, false, &receipt));
     assert(receipt.ground_ref == 0x0400 && receipt.record.selected_handle == 0x0800);
     assert(state.active_count == 1 && state.busy == 1 && state.random_seed == 0x621a);
     assert(state.slots[0].direction == 1 && state.slots[0].flags == 4 &&

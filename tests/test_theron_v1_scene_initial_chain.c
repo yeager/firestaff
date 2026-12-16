@@ -54,6 +54,10 @@ int main(int argc, char **argv)
         assert(theron_v1_scene_object_selector_resolve(&selectors, result.handle,
                                                        result.record_byte2, &selected));
         assert(selected.selector == expected[i]);
+        static const uint8_t slots[] = {5,4,3};
+        uint8_t slot = 0xff;
+        assert(theron_v1_scene_object_selector_slot(&selectors,&selected,true,&slot));
+        assert(slot == slots[i]);
     }
     before = result;
     assert(!theron_v1_scene_initial_type6(world,1,0,1,0,3,&result));

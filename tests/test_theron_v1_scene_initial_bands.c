@@ -62,6 +62,32 @@ int main(int argc, char **argv)
             assert(a.count == e.count && !memcmp(a_flags, e_flags, sizeof a_flags));
         }
     }
+    /* Compare the live-slot bridge with the explicit source snapshots. */
+    for (unsigned count = 1; count <= 4; ++count) {
+        for (unsigned stage = 0; stage < count; ++stage) {
+            TheronV1SceneStageSlot slots[4] = {{0}};
+            uint8_t visible[4], af[6], ef[6], ap = 0xff, ep = 0xff;
+            for (unsigned i = 0; i < 4; ++i) {
+                slots[i].bound_2977 = (uint8_t)(i == stage ? 0xaf : i & 1u);
+                slots[i].bound_297b = (uint8_t)(i == stage ? 1 : 0);
+                visible[i] = (uint8_t)(i < count && (slots[i].bound_2977 || slots[i].bound_297b));
+            }
+            memcpy(af, assets.neighbors.initial_flags, sizeof af);
+            memcpy(ef, af, sizeof ef);
+            theron_v1_vdc_device_init(&actual);
+            theron_v1_vdc_device_init(&expected);
+            assert(theron_v1_scene_initial_bands_to_vdc(&expected, &assets, &ep,
+                (uint8_t)stage, 0x1af, visible, ef));
+            assert(theron_v1_scene_live_initial_bands_to_vdc(&actual, &assets,
+                slots, (uint8_t)count, &ap, (uint8_t)stage, af));
+            assert(ap == ep && !memcmp(af, ef, sizeof af));
+            assert(!memcmp(actual.vram, expected.vram, sizeof actual.vram));
+            before = actual;
+            assert(!theron_v1_scene_live_initial_bands_to_vdc(&actual, &assets,
+                slots, (uint8_t)count, &ap, (uint8_t)count, af));
+            assert(!memcmp(&actual, &before, sizeof actual));
+        }
+    }
     puts("PASS: ordered initial scene bands");
     return 0;
 }

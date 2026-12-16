@@ -1,6 +1,7 @@
 #include "theron_v1_scene_stage_owner_jp.h"
 #include "theron_v1_scene_bounds.h"
 #include "theron_v1_scene_stage_words.h"
+#include "theron_v1_scene_pose.h"
 #include <string.h>
 
 static void sync_bounds(TheronV1SceneStageOwnerJP *s)
@@ -73,4 +74,19 @@ bool theron_v1_scene_stage_prepare_jp(TheronV1SceneStageOwnerJP *state,
     *state = next;
     *receipt = payload;
     return true;
+}
+
+bool theron_v1_scene_stage_prepare_party_jp(TheronV1SceneStageOwnerJP *state,
+    const TheronV1SceneRecordPayloadJP *snapshot, const Theron_V1_World *world,
+    const char *authenticated_md5, const uint8_t override_267c[7],
+    bool decimal_mode, TheronV1SceneRecordPayload *receipt)
+{
+    TheronV1ScenePoseProbe pose;
+    /* $CBC4 uses the current square, before the separate $CC1D neighbor
+     * lookup. The live $3F value remains in state->direction. */
+    if (!theron_v1_scene_pose_probe_jp(world, authenticated_md5, 0, &pose))
+        return false;
+    return theron_v1_scene_stage_prepare_jp(state, snapshot, world,
+        world->current_dungeon, world->current_level, pose.x, pose.y,
+        override_267c, decimal_mode, receipt);
 }

@@ -1,4 +1,5 @@
 #include "theron_v1_scene_initial_bands.h"
+#include "theron_v1_scene_live_stages.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -45,4 +46,19 @@ bool theron_v1_scene_initial_bands_to_vdc(
     if (!valid) return false;
     return draw_bands(device, assets, previous_stage, stage, bounds,
                       visibility, flags);
+}
+
+bool theron_v1_scene_live_initial_bands_to_vdc(
+    Theron_V1_VdcDevice *device, const TheronV1SceneAssets *assets,
+    const TheronV1SceneStageSlot slots[4], uint8_t active_count,
+    uint8_t *previous_stage, uint8_t stage, uint8_t flags[6])
+{
+    uint8_t visibility[4];
+    if (!slots || stage >= active_count || active_count > 4u ||
+        !theron_v1_scene_stage_visibility(slots, active_count, visibility))
+        return false;
+    uint16_t bounds = (uint16_t)(slots[stage].bound_2977 |
+                               ((uint16_t)slots[stage].bound_297b << 8));
+    return theron_v1_scene_initial_bands_to_vdc(device, assets, previous_stage,
+                                               stage, bounds, visibility, flags);
 }
