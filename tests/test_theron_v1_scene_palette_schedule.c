@@ -22,10 +22,13 @@ static int run(const char *path,const char *md5,bool jp)
     assert(theron_v1_scene_sprite_palette_read(raw,(size_t)size,md5,&sprite));
     assert(theron_v1_scene_palette_owner_read(raw,(size_t)size,md5,&background));
     assert(theron_v1_scene_vblank_wait_source_read(raw,(size_t)size,md5,&timer));
-    uint8_t bank_bytes[8192]={0};
+    uint8_t bank_bytes[8192]={0}, bank74_bytes[8192]={0};
     size_t base=jp?0x81800u:0x82000u;
     assert(scene_media_copy_user(raw,(size_t)size,md5,base+14u*8192u+0xbf7u,
                                  bank_bytes+0xbf7u,0x80u));
+    size_t index_offset=jp ? 0x93du : 0x911u;
+    assert(scene_media_copy_user(raw,(size_t)size,md5,base+12u*8192u+index_offset,
+                                 bank74_bytes+index_offset,256u));
     free(raw);
     TheronV1ScenePaletteBank bank={0x76,bank_bytes,sizeof bank_bytes};
     TheronV1PaletteSchedule schedule={0};
@@ -71,6 +74,52 @@ static int run(const char *path,const char *md5,bool jp)
     assert(vce.colors[0x39]==0x82);
     assert(theron_v1_palette_schedule_wait_enter(&schedule,&timer,&irq_enabled)
         ==THERON_VBLANK_WAIT_INVALID);
+    TheronV1ScenePaletteBank bank74={0x74,bank74_bytes,sizeof bank74_bytes};
+    TheronV1SceneMainDisplayRam ram={.redraw_2926=redraw};
+    TheronV1SceneMainDisplay display={.route=THERON_MAIN_DISPLAY_DONE};
+    uint8_t selector=0xff;
+    assert(bank74_bytes[index_offset+5u]==0); /* cold $29=5 */
+    assert(theron_v1_palette_schedule_publish_begin(&schedule,&display,&ram,&queue)
+        ==THERON_PALETTE_PUBLISH_INVALID);
+    assert(theron_v1_palette_schedule_base_zero(&schedule,&background,0x68,5,
+        &bank74,&bank,&mpr3,&selector,scratch,&ram)==THERON_PALETTE_OWNER_DONE);
+    assert(schedule.phase==THERON_PAL_BASE_DONE && selector==0 && mpr3==0x76);
+    assert(ram.palette_2dfe==1 && !queue.count);
+    assert(!memcmp(scratch,bank_bytes+0xbf7,32));
+    assert(theron_v1_palette_schedule_publish_begin(&schedule,&display,&ram,&queue)
+        ==THERON_PALETTE_PUBLISH_INVALID);
+    /* The caller executes the scene and reaches the live main-display merge. */
+    display.route=THERON_MAIN_DISPLAY_MERGE;
+    ram.pending_27a0=4;
+    assert(theron_v1_palette_schedule_publish_begin(&schedule,&display,&ram,&queue)
+        ==THERON_PALETTE_PUBLISH_CLEAR_COUNTER);
+    assert(ram.redraw_2926==4 && !ram.pending_27a0 && ram.palette_2dfe==1);
+    assert(queue.source==0x28bc && !queue.destination && queue.count==16);
+    assert(theron_v1_scene_irq_palette_flush(&queue,scratch,sizeof scratch,&vce));
+    assert(theron_v1_palette_schedule_publish_finish(&schedule,&display,&ram)
+        ==THERON_PALETTE_PUBLISH_DONE);
+    assert(schedule.phase==THERON_PAL_COMPLETE && !ram.palette_2dfe && !queue.count);
+    assert(theron_v1_palette_schedule_publish_finish(&schedule,&display,&ram)
+        ==THERON_PALETTE_PUBLISH_INVALID);
+    /* INC is byte-wide. A wrapped counter suppresses publication. */
+    schedule.phase=THERON_PAL_BACKGROUND_DONE;
+    ram.palette_2dfe=255;
+    assert(theron_v1_palette_schedule_base_zero(&schedule,&background,0x68,5,
+        &bank74,&bank,&mpr3,&selector,scratch,&ram)==THERON_PALETTE_OWNER_DONE);
+    assert(!ram.palette_2dfe);
+    display.route=THERON_MAIN_DISPLAY_MERGE;
+    assert(theron_v1_palette_schedule_publish_begin(&schedule,&display,&ram,&queue)
+        ==THERON_PALETTE_PUBLISH_DONE);
+    assert(schedule.phase==THERON_PAL_COMPLETE && !queue.count);
+    /* Nonzero record takes the unimplemented $C1E4 branch. */
+    bank74_bytes[index_offset+5u]=1;
+    schedule.phase=THERON_PAL_BACKGROUND_DONE;
+    assert(theron_v1_palette_schedule_base_zero(&schedule,&background,0x68,5,
+        &bank74,&bank,&mpr3,&selector,scratch,&ram)==THERON_PALETTE_OWNER_CONTINUE_C1E4);
+    assert(schedule.phase==THERON_PAL_BASE_EXTERNAL && mpr3==0x74 && !ram.palette_2dfe);
+    display.route=THERON_MAIN_DISPLAY_MERGE;
+    assert(theron_v1_palette_schedule_publish_begin(&schedule,&display,&ram,&queue)
+        ==THERON_PALETTE_PUBLISH_INVALID);
     return 0;
 }
 

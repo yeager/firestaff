@@ -3,13 +3,16 @@
 
 #include "theron_v1_scene_sprite_palette.h"
 #include "theron_v1_scene_vblank_wait.h"
+#include "theron_v1_scene_palette_publication.h"
 
 typedef enum {
     THERON_PAL_SCHEDULE_INVALID = -1,
     THERON_PAL_SCHEDULE_IDLE,
     THERON_PAL_SPRITE_FIRST, THERON_PAL_SPRITE_SECOND,
     THERON_PAL_BACKGROUND_FIRST, THERON_PAL_BACKGROUND_SECOND,
-    THERON_PAL_SPRITE_DONE, THERON_PAL_BACKGROUND_DONE
+    THERON_PAL_SPRITE_DONE, THERON_PAL_BACKGROUND_DONE,
+    THERON_PAL_BASE_DONE, THERON_PAL_BASE_EXTERNAL,
+    THERON_PAL_PUBLISH_CLEAR, THERON_PAL_COMPLETE
 } TheronV1PaletteSchedulePhase;
 
 typedef struct {
@@ -49,5 +52,24 @@ TheronV1SceneVblankWaitResult theron_v1_palette_schedule_wait_poll(
 bool theron_v1_palette_schedule_resume(TheronV1PaletteSchedule *state,
     const uint8_t pair_411d[2], uint8_t scratch[64],
     TheronV1SceneIrqPalette *queue, uint8_t *redraw_2926);
+
+/* At $C1D1 after the caller executes the intervening scene work. The
+ * nonzero $C1E4 path remains caller-owned. scratch is live $28BC and
+ * ram->palette_2dfe is the live source counter. */
+TheronV1ScenePaletteOwnerRoute theron_v1_palette_schedule_base_zero(
+    TheronV1PaletteSchedule *state, const TheronV1ScenePaletteOwnerSource *source,
+    uint8_t base, uint8_t zp29, const TheronV1ScenePaletteBank *bank74,
+    const TheronV1ScenePaletteBank *bank76, uint8_t *mpr3, uint8_t *selector,
+    uint8_t scratch[32], TheronV1SceneMainDisplayRam *ram);
+
+/* Only after $A097 returns and the main-display owner reaches $43C5's
+ * merge. Drawing and IRQ delivery remain caller-owned. */
+TheronV1ScenePalettePublicationRoute theron_v1_palette_schedule_publish_begin(
+    TheronV1PaletteSchedule *state, TheronV1SceneMainDisplay *display,
+    TheronV1SceneMainDisplayRam *ram, TheronV1SceneIrqPalette *queue);
+/* At the return from $4398. An intervening IRQ may have flushed the queue. */
+TheronV1ScenePalettePublicationRoute theron_v1_palette_schedule_publish_finish(
+    TheronV1PaletteSchedule *state, TheronV1SceneMainDisplay *display,
+    TheronV1SceneMainDisplayRam *ram);
 
 #endif

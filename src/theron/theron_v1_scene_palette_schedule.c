@@ -92,3 +92,42 @@ bool theron_v1_palette_schedule_resume(TheronV1PaletteSchedule *s,
     s->entered=s->sampled=s->returned=false;
     return true;
 }
+
+TheronV1ScenePaletteOwnerRoute theron_v1_palette_schedule_base_zero(
+    TheronV1PaletteSchedule *s, const TheronV1ScenePaletteOwnerSource *source,
+    uint8_t base, uint8_t zp29, const TheronV1ScenePaletteBank *bank74,
+    const TheronV1ScenePaletteBank *bank76, uint8_t *mpr3, uint8_t *selector,
+    uint8_t scratch[32], TheronV1SceneMainDisplayRam *ram)
+{
+    if (!s || s->phase != THERON_PAL_BACKGROUND_DONE || !ram)
+        return THERON_PALETTE_OWNER_INVALID;
+    TheronV1ScenePaletteOwnerRoute r=theron_v1_scene_base_zero(source,base,zp29,
+        bank74,bank76,mpr3,selector,scratch,&ram->palette_2dfe);
+    if (r==THERON_PALETTE_OWNER_DONE) s->phase=THERON_PAL_BASE_DONE;
+    else if (r==THERON_PALETTE_OWNER_CONTINUE_C1E4) s->phase=THERON_PAL_BASE_EXTERNAL;
+    return r;
+}
+
+TheronV1ScenePalettePublicationRoute theron_v1_palette_schedule_publish_begin(
+    TheronV1PaletteSchedule *s, TheronV1SceneMainDisplay *display,
+    TheronV1SceneMainDisplayRam *ram, TheronV1SceneIrqPalette *queue)
+{
+    if (!s || s->phase != THERON_PAL_BASE_DONE)
+        return THERON_PALETTE_PUBLISH_INVALID;
+    TheronV1ScenePalettePublicationRoute r=
+        theron_v1_scene_palette_publish_begin(display,ram,queue);
+    if (r==THERON_PALETTE_PUBLISH_DONE) s->phase=THERON_PAL_COMPLETE;
+    else if (r==THERON_PALETTE_PUBLISH_CLEAR_COUNTER) s->phase=THERON_PAL_PUBLISH_CLEAR;
+    return r;
+}
+
+TheronV1ScenePalettePublicationRoute theron_v1_palette_schedule_publish_finish(
+    TheronV1PaletteSchedule *s, TheronV1SceneMainDisplay *display,
+    TheronV1SceneMainDisplayRam *ram)
+{
+    if (!s || s->phase != THERON_PAL_PUBLISH_CLEAR)
+        return THERON_PALETTE_PUBLISH_INVALID;
+    TheronV1ScenePalettePublicationRoute r=theron_v1_scene_palette_publish_finish(display,ram);
+    if (r==THERON_PALETTE_PUBLISH_DONE) s->phase=THERON_PAL_COMPLETE;
+    return r;
+}

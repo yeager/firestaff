@@ -13219,3 +13219,8 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
   [scheduler evidence](docs/theron-v1-scene-scheduler-trace.md).
 - Added live SDL observation of held directional keys and the mouse
   movement panel. The source IRQ does not yet consume this observation.
+- Added a bounded host scan-frame driver with explicit CPU and DMA
+  callback boundaries. See [scan-frame ownership](docs/theron-host-scan-frame.md).
+- Extended the palette schedule through the zero base-selector path and
+  deferred main-display publication. The cold trace ends at draw entry.
+  See [palette continuation](docs/theron-scene-palette-post.md).

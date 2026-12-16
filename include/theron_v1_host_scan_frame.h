@@ -1,0 +1,30 @@
+#ifndef THERON_V1_HOST_SCAN_FRAME_H
+#define THERON_V1_HOST_SCAN_FRAME_H
+
+#include "theron_v1_vdc_display_clock.h"
+
+typedef enum {
+    THERON_HOST_SCAN_BEFORE_LINE,
+    THERON_HOST_SCAN_LINE_STARTED,
+    THERON_HOST_SCAN_VBLANK_SAMPLED,
+    THERON_HOST_SCAN_VBLANK_COMMITTED,
+    THERON_HOST_SCAN_BEFORE_LINE_END,
+    THERON_HOST_SCAN_SAT_IRQ
+} TheronV1HostScanEvent;
+
+/* The callback owns CPU work, DMA cycles and interrupt delivery. In
+ * particular, it can acknowledge status between VBlank sample and commit.
+ * The line number is the physical line being processed. */
+typedef bool (*TheronV1HostScanCallback)(void *context,
+    TheronV1HostScanEvent event, unsigned line, int scan_event);
+
+/* Advance exactly one physical frame from a between-frame boundary.
+ * Read the live VCE control byte at each line end. The callback may update
+ * device state through normal device operations, but must not advance the
+ * scan clock itself. Failure after frame begin leaves partial progress;
+ * the caller must recover or discard that clock. No CPU timing is inferred. */
+bool theron_v1_host_scan_frame(TheronV1VdcDisplayClock *clock,
+    Theron_V1_VdcDevice *device, const uint8_t *vce_control,
+    TheronV1HostScanCallback callback, void *context);
+
+#endif

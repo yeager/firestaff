@@ -71015,6 +71015,25 @@ if(BUILD_TESTING AND THERON_SOURCES)
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
+    add_test(NAME theron_v1_scene_palette_post_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_palette_post_trace.py")
+    set_tests_properties(theron_v1_scene_palette_post_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_host_scan_frame tests/test_theron_v1_host_scan_frame.c)
+    target_link_libraries(test_theron_v1_host_scan_frame PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_host_scan_frame PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_host_scan_frame PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_host_scan_frame COMMAND test_theron_v1_host_scan_frame)
+    set_tests_properties(theron_v1_host_scan_frame PROPERTIES LABELS "theron;display;interrupts")
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
     add_executable(test_m11_theron_host_motion tests/test_m11_theron_host_motion.c)
     target_link_libraries(test_m11_theron_host_motion PRIVATE
         firestaff_m11 firestaff_theron firestaff_m12 SDL3::SDL3 m)
