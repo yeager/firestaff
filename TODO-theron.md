@@ -3161,3 +3161,5 @@ that route against native Firestaff. Preserve this evidence boundary in
   first-person world selector or host timing.
 - Connect accepted IRQ delivery and DMA progression to the source-owned
   display projection before scheduling live native frame publication.
+- Establish live $C2DC message selection and glyph rendering before using
+  the bounded message layout in native presentation.

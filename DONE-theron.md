@@ -13044,3 +13044,11 @@ models source counter, seed and wait boundaries with caller-delivered IRQs.
 The [IRQ display projection](docs/source-lock/theron-disassembly/theron-irq-display-owner-20261216.md)
 models the palette queue and VDC work in source order. The caller owns IRQ
 delivery, the intervening banked call, DMA progression and acknowledgement.
+
+The [IRQ dispatch](include/theron_v1_scene_irq_dispatch_source.h) composes
+the source clock and display work through the joypad boundary. The caller
+finishes the IRQ and owns hardware timing.
+
+The [message layout](docs/THERON_V1_SCENE_MESSAGE_LAYOUT.md) projects
+the bounded source coordinate tables and line commands. Six streams per
+region fit the table bounds. Live selection and glyph rendering remain open.
