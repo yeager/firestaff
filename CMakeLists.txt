@@ -70857,3 +70857,63 @@ if(BUILD_TESTING AND THERON_SOURCES)
     set_tests_properties(theron_v1_cold_scene_trace PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_scene_cold_schedule_jp tests/test_theron_v1_scene_cold_schedule_jp.c)
+    target_link_libraries(test_theron_v1_scene_cold_schedule_jp PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_cold_schedule_jp PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_cold_schedule_jp PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_cold_schedule_jp COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_startup_media.py"
+        "$<TARGET_FILE:test_theron_v1_scene_cold_schedule_jp>" scene_cold_schedule_jp)
+    set_tests_properties(theron_v1_scene_cold_schedule_jp PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_vdc_scan_clock tests/test_theron_v1_vdc_scan_clock.c)
+    target_link_libraries(test_theron_v1_vdc_scan_clock PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_vdc_scan_clock PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_vdc_scan_clock PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_vdc_scan_clock COMMAND test_theron_v1_vdc_scan_clock)
+    add_test(NAME theron_v1_vdc_scan_clock_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_vdc_scan_clock_source.py"
+        --native-test "$<TARGET_FILE:test_theron_v1_vdc_scan_clock>")
+    set_tests_properties(theron_v1_vdc_scan_clock PROPERTIES LABELS "theron;rendering")
+    set_tests_properties(theron_v1_vdc_scan_clock_source PROPERTIES
+        LABELS "theron;real_data;rendering" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_scene_nested_cold_jp tests/test_theron_v1_scene_nested_cold_jp.c)
+    target_link_libraries(test_theron_v1_scene_nested_cold_jp PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_nested_cold_jp PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_nested_cold_jp PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_nested_cold_jp COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_nested_cold_jp.py"
+        "$<TARGET_FILE:test_theron_v1_scene_nested_cold_jp>")
+    set_tests_properties(theron_v1_scene_nested_cold_jp PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES)
+    add_executable(test_theron_v1_boot_scene_cold_shadows_jp tests/test_theron_v1_boot_scene_cold_shadows_jp.c)
+    target_link_libraries(test_theron_v1_boot_scene_cold_shadows_jp PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_boot_scene_cold_shadows_jp PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_boot_scene_cold_shadows_jp PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_boot_scene_cold_shadows_jp COMMAND test_theron_v1_boot_scene_cold_shadows_jp)
+    set_tests_properties(theron_v1_boot_scene_cold_shadows_jp PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()

@@ -13173,3 +13173,16 @@ retains an authenticated starting snapshot for an explicitly owned live copy.
 - Added a bounded adapter for the first $C807 draw inside the $4200
   allocator. IRQ scheduling, SAT updates and display publication remain
   separate integration work.
+
+- Added a nested JP startup scheduling adapter that retains the $4190
+  owner and live $2EFB mode through the $4200 allocator callback.
+  IRQ delivery, intervening work and display publication remain caller-owned.
+
+- Added a host-boundary VDC scan clock for SAT DMA timing. An authenticated
+  69-frame JP capture verifies the VBlank and SAT completion sequence,
+  including the one-frame delay for staging writes.
+
+- The nested JP startup integration test now exercises the actual initializer,
+  busy clear and first draw with authentic BIN/ISO media. It compares ordered
+  VWR writes and VDC state. The intervening map scan and IRQ delivery remain
+  explicit test inputs.

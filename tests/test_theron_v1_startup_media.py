@@ -13,9 +13,9 @@ VARIANTS = (
 
 
 def main():
-    if len(sys.argv) != 3 or sys.argv[2] not in ("scene_startup_wait", "boot_scene_initializing_jp"):
+    if len(sys.argv) != 3 or sys.argv[2] not in ("scene_startup_wait", "scene_cold_schedule_jp", "boot_scene_initializing_jp"):
         return 2
-    variants = VARIANTS if sys.argv[2] == "scene_startup_wait" else VARIANTS[:2]
+    variants = VARIANTS if sys.argv[2] in ("scene_startup_wait", "scene_cold_schedule_jp") else VARIANTS[:2]
     args = [sys.argv[1]]
     for suffix, md5 in variants:
         path = os.environ.get("FIRESTAFF_THERON_TRACK02_" + suffix)
