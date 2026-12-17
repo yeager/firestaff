@@ -300,3 +300,12 @@ payload at two bases for all 16 hash-verified Japanese levels. Set
 `FIRESTAFF_NEXUS_DATA_DIR` to the extracted retail directory. The title
 placement test also binds the resulting source meshes against their original
 vertices and faces before constructing the traversal pool.
+
+## Title ground projection
+
+The first built-in title node owns the generated ground mesh. The title
+projection adapter accepts its composed camera transform and the selected
+scene window and texture flags. The real-data title test compares all 484
+projected vertices and 121 face flags with the flat-grid projector. It also
+checks that the trailing built-in node is rejected. Ceiling geometry, live
+window selection, and draw submission remain separate work.

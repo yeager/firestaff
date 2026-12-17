@@ -145,6 +145,29 @@ int main(int argc, char **argv)
     memset(bucket_heads, 0xff, sizeof(bucket_heads));
     memset(bucket_tails, 0xff, sizeof(bucket_tails));
     memset(links, 0xff, sizeof(links));
+    {
+        Nexus_V1_SceneWindow window;
+        Nexus_V1_FlatGridProjection ga = {0}, gb = {0};
+        uint16_t selector = (uint16_t)(((uint16_t)ram[0x49b0a] << 8) | ram[0x49b0b]);
+        if (!nexus_v1_scene_window(32, 31, 5, 64, 64, &window) ||
+            !nexus_v1_title_scene_project_ground(&transformed[0], dgn, (size_t)dgn_size,
+                &window, selector, grid_flags.flags, direction, -0x140000, -0x1999,
+                -0x3e800, -0x3e800, 256, 256, &ba, &ga) ||
+            !nexus_v1_flat_grid_project(dgn, (size_t)dgn_size, window.x, window.z,
+                window.width, window.height, selector, grid_flags.flags, transformed[0].view,
+                direction, -0x140000, -0x1999, -0x3e800, -0x3e800, 256, 256, &bb, &gb) ||
+            ga.vertex_count != 484 || ga.face_count != 121 ||
+            ga.vertex_count != gb.vertex_count || ga.face_count != gb.face_count ||
+            memcmp(a.camera, b.camera, ga.vertex_count * sizeof(*a.camera)) ||
+            memcmp(a.screen, b.screen, ga.vertex_count * sizeof(*a.screen)) ||
+            memcmp(a.masks, b.masks, ga.vertex_count * sizeof(*a.masks)) ||
+            memcmp(a.flags, b.flags, ga.face_count * sizeof(*a.flags))) return 24;
+        ga.vertex_count = 123;
+        if (nexus_v1_title_scene_project_ground(&transformed[count - 1], dgn,
+                (size_t)dgn_size, &window, selector, grid_flags.flags, direction,
+                -0x140000, -0x1999, -0x3e800, -0x3e800, 256, 256, &ba, &ga) ||
+            ga.vertex_count != 123) return 25;
+    }
     if (nexus_v1_title_scene_project_node(&nodes[0], parent, dm, (size_t)dm_size,
             &level, dgn, dgn_size, direction, -0x140000, -0x1999,
             -0x3e800, -0x3e800, 256, 256, &ba, &ra)) return 4;

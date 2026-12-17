@@ -3,6 +3,7 @@
 #include "nexus_v1_title_scene_graph.h"
 #include "nexus_v1_title_scene_transforms.h"
 #include "nexus_v1_scene_project_node.h"
+#include "nexus_v1_flat_grid_project.h"
 
 /* Project a retail-owned title node from its source placement and mesh.
  * The caller supplies the parent matrix and projection state. Built-in grid
@@ -23,4 +24,13 @@ int nexus_v1_title_scene_project_transformed(const Nexus_V1_TitleSceneTransform 
     int32_t scale_x, int32_t scale_y, int32_t dividend_x, int32_t dividend_y,
     Nexus_V1_SceneNodeProjectionBuffers *buffers,
     Nexus_V1_DgnStructure3MeshEntryReceipt *receipt);
+/* Project the generated ground mesh attached to the title graph root.
+ * The window and texture state must come from the same scene selection.
+ * The trailing built-in mesh is not supported by this entry point. */
+int nexus_v1_title_scene_project_ground(const Nexus_V1_TitleSceneTransform *node,
+    const uint8_t *dgn, size_t size, const Nexus_V1_SceneWindow *window,
+    uint16_t selector_base, const uint16_t render_flags[32],
+    const int32_t direction[3], int32_t depth_min, int32_t depth_max,
+    int32_t scale_x, int32_t scale_y, int32_t dividend_x, int32_t dividend_y,
+    Nexus_V1_SceneNodeProjectionBuffers *buffers, Nexus_V1_FlatGridProjection *receipt);
 #endif
