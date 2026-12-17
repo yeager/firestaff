@@ -1,3 +1,15 @@
+## DM1 wounded-hand throwing (2026-12-17)
+
+Native DM1 throwing now uses the original action-hand wound bit. A public action regression checks kinetic energy with a wounded hand.
+
+## DM1 rope descent capacity (2026-12-17)
+
+CLIMB DOWN now obtains current F0309 capacity before computing rope stamina. A public action regression covers a stale capacity cache.
+
+## DM1 live carrying capacity (2026-12-17)
+
+Native DM1 movement refreshes F0309 capacity before F0310 on every source edition. A public movement test covers stale capacity after stat changes.
+
 ## DM1 equipped speed boots (2026-12-17)
 
 The native movement pipeline now resolves equipped C194 boots before calculating movement delay. The public M11 movement regression checks the reduced delay.

@@ -785,6 +785,7 @@ typedef struct {
     uint8_t source_teleporter_source_direction;
     uint8_t source_teleporter_destination_direction;
     int source_display_pose_valid;
+    uint32_t source_last_champion_tick; /* saved v1e01a0 */
 } DM2_V1_GameLoadRuntimeSessionCandidate;
 
 /* Resolve SKULLWIN/c_querydb.cpp::DM2_QUERY_CREATURE_5x5_POS against the

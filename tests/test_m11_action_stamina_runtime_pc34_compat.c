@@ -6356,6 +6356,103 @@ static void test_leader_hand_throw_uses_f0328_temporary_action_hand(int difficul
               "leader-hand throw keeps F0330's zero enable-action slot ordinal");
 }
 
+static void test_native_wounded_throw_strength(void) {
+    static M11_GameViewState state;
+    struct DungeonDatState_Compat dungeon;
+    struct DungeonMapDesc_Compat maps[1];
+    struct DungeonThings_Compat things;
+    struct DungeonWeapon_Compat weapons[1];
+    unsigned char rawWeapon[4];
+    unsigned short thrownThing;
+    unsigned short actionHandThing;
+    uint32_t tickBefore;
+
+    seed_state(&state, 100, 100);
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(maps, 0, sizeof(maps));
+    int difficulty = 0;
+    if (difficulty > 0) {
+        /* CHAMPION.C F0304:870: map zero has nonzero difficulty.
+         * Header-only RAM fixture isolates the multiplier from media IO. */
+        dungeon.header.mapCount = 1;
+        dungeon.maps = maps;
+        maps[0].difficulty = difficulty;
+        state.world.dungeon = &dungeon;
+    }
+    memset(&things, 0, sizeof(things));
+    memset(weapons, 0, sizeof(weapons));
+    memset(rawWeapon, 0, sizeof(rawWeapon));
+    weapons[0].type = 8; /* Dagger: weight 5, class 2, kinetic 19. */
+    things.loaded = 1;
+    things.weapons = weapons;
+    things.weaponCount = 1;
+    things.rawThingData[THING_TYPE_WEAPON] = rawWeapon;
+    things.thingCounts[THING_TYPE_WEAPON] = 1;
+    rawWeapon[2] = 8;
+    state.world.things = &things;
+    state.world.lifecycle.lastCreatureAttackTime = 50;
+    state.world.party.direction = 1;
+    state.world.party.champions[0].cell = 0;
+    state.world.party.champions[0].attributes[CHAMPION_ATTR_STRENGTH] = 40;
+    state.world.party.champions[0].wounds = DM1_WOUND_ACTION_HAND;
+    state.world.party.champions[0].maxLoad = 420;
+    (void)F0730_COMBAT_RngInit_Compat(&state.world.masterRng, 1u);
+    thrownThing = make_thing(THING_TYPE_WEAPON, 0);
+    actionHandThing = make_thing(THING_TYPE_JUNK, 0);
+    state.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] =
+        actionHandThing;
+    ASSERT_EQ(M11_GameView_SetV1LeaderHandObject(&state, thrownThing), 1,
+              "leader hand accepts throw object");
+    tickBefore = state.world.gameTick;
+
+    /* ReDMCSB viewport origin is x=0,y=33.  Local x=120 selects the
+     * right-side F0329/F0328 throw route; local y=20 is the upper
+     * C080 throw zone from CLIKVIEW.C F0375. */
+    ASSERT_EQ(M11_GameView_HandlePointer(&state, 120, 53, 1),
+              M11_GAME_INPUT_REDRAW,
+              "leader-hand C080 click throws through F0329/F0328");
+    ASSERT_EQ(M11_GameView_GetProjectileCount(&state), 1,
+              "leader-hand throw creates one live projectile");
+    ASSERT_EQ(M11_GameView_GetV1LeaderHandThing(&state), THING_NONE,
+              "accepted leader-hand throw clears leader hand");
+    ASSERT_EQ(state.world.party.champions[0]
+                  .inventory[CHAMPION_SLOT_ACTION_HAND],
+              actionHandThing,
+              "leader-hand throw restores existing action-hand object");
+    ASSERT_EQ(state.world.party.champions[0].stamina.current, 98,
+              "leader-hand throw spends F0305 object-weight stamina");
+    ASSERT_EQ(state.world.lifecycle.champions[0]
+                  .skills20[LIFECYCLE_SKILL_THROW].experience,
+              ((8 + 4 + (19 >> 2)) >> 1) * (difficulty ? difficulty : 1),
+              "leader-hand dagger XP halves before actual map difficulty multiplier");
+    ASSERT_EQ(state.world.projectiles.entries[0].cell, 2,
+              "leader-hand throw uses explicit right-side launch cell");
+    ASSERT_EQ(state.world.projectiles.entries[0].direction, 1,
+              "leader-hand throw keeps projectile direction at party direction");
+    ASSERT_EQ(state.world.projectiles.entries[0].kineticEnergy, 56,
+              "leader-hand throw passes F0328 kinetic energy to projectile create");
+    ASSERT_EQ(state.world.projectiles.entries[0].attack, 40,
+              "leader-hand throw passes F0328 bounded attack to projectile create");
+    ASSERT_EQ(state.world.projectiles.entries[0].stepEnergy, 10,
+              "leader-hand throw passes F0328 step energy to projectile create");
+    ASSERT_EQ(state.world.projectiles.entries[0].reserved1, thrownThing,
+              "leader-hand throw preserves Thing identity on projectile");
+    ASSERT_EQ(state.world.gameTick, tickBefore + 1u,
+              "leader-hand throw consumes the PC34 stop-wait source tick");
+    ASSERT_EQ(state.world.projectileDisabledMovementTicks, 3,
+              "leader-hand throw ages F0328 movement-disable ticks on the consumed source tick");
+    ASSERT_EQ(state.world.lastProjectileDisabledMovementDirection, 1,
+              "leader-hand throw records source movement-disable direction");
+    ASSERT_EQ(state.audioState.lastSoundIndex, DM1_SND_COMBAT,
+              "leader-hand throw requests the F0328 M563 combat sound");
+    ASSERT_EQ(state.actionDisabledTicks[0], 3,
+              "leader-hand throw ages the F0328/F0330 action disable on the consumed source tick");
+    ASSERT_EQ(state.actionDisabledIndex[0], 0xFF,
+              "leader-hand throw has no F0407 action index override");
+    ASSERT_EQ(state.actionEnableSlotOrdinal[0], 0,
+              "leader-hand throw keeps F0330's zero enable-action slot ordinal");
+}
+
 static void test_leader_hand_throw_full_projectile_list_accepts_f0328(void) {
     static M11_GameViewState state;
     struct DungeonThings_Compat things;
@@ -9345,6 +9442,118 @@ static void test_climb_down_open_pit_moves_party_and_keeps_tail(void) {
               "F0391 clears acting champion after successful CLIMB DOWN");
 }
 
+static void test_climb_down_uses_current_capacity(void) {
+    static M11_GameViewState state;
+    struct DungeonDatState_Compat dungeon;
+    struct DungeonMapDesc_Compat maps[2];
+    struct DungeonMapTiles_Compat tiles[2];
+    unsigned char map0[9];
+    unsigned char map1[9];
+    struct DungeonThings_Compat things;
+    struct DungeonJunk_Compat junks[1];
+    unsigned char actions[3];
+    DM1_ActionXpRoute route;
+    int i;
+    int expectedXp;
+    int expectedStamina;
+
+    seed_state(&state, 100, 37);
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(maps, 0, sizeof(maps));
+    memset(tiles, 0, sizeof(tiles));
+    memset(&things, 0, sizeof(things));
+    memset(junks, 0, sizeof(junks));
+    for (i = 0; i < 9; ++i) {
+        map0[i] = square_for_test(DUNGEON_ELEMENT_CORRIDOR, 0);
+        map1[i] = square_for_test(DUNGEON_ELEMENT_CORRIDOR, 0);
+    }
+    map0[2 * 3 + 1] = square_for_test(DUNGEON_ELEMENT_PIT, 0x08);
+
+    dungeon.header.mapCount = 2;
+    dungeon.maps = maps;
+    dungeon.tiles = tiles;
+    dungeon.tilesLoaded = 1;
+    maps[0].width = 3;
+    maps[0].height = 3;
+    maps[0].level = 0;
+    maps[1].width = 3;
+    maps[1].height = 3;
+    maps[1].level = 1;
+    tiles[0].squareData = map0;
+    tiles[0].squareCount = 9;
+    tiles[1].squareData = map1;
+    tiles[1].squareCount = 9;
+    state.world.dungeon = &dungeon;
+    state.world.party.mapIndex = 0;
+    state.world.partyMapIndex = 0;
+    state.world.party.mapX = 1;
+    state.world.party.mapY = 1;
+    state.world.party.direction = 1;
+
+    junks[0].type = 45; /* Rope: ObjectInfo ActionSet 39 -> CLIMB DOWN. */
+    things.loaded = 1;
+    things.junks = junks;
+    things.junkCount = 1;
+    state.world.things = &things;
+    state.world.lifecycle.lastCreatureAttackTime = state.world.gameTick;
+    state.world.party.champions[0].inventory[CHAMPION_SLOT_ACTION_HAND] =
+        make_thing(THING_TYPE_JUNK, 0);
+
+    ASSERT_EQ(M11_GameView_SetActingChampion(&state, 0), 1,
+              "rope champion opens CLIMB DOWN action menu for open pit");
+    ASSERT_EQ(M11_GameView_GetActingActionIndices(&state, actions), 1,
+              "rope action menu resolves source action set for open pit");
+    ASSERT_EQ(actions[0], DM1_ACTION_CLIMB_DOWN,
+              "rope action set exposes CLIMB DOWN before open pit");
+    ASSERT_EQ(dm1_v1_action_xp_route(DM1_ACTION_CLIMB_DOWN, &route), 1,
+              "CLIMB DOWN open pit has a source G0496/G0497 route");
+    /* F0304:866 unsigned startup stale halve, then :883 recent double. */
+    expectedXp = (route.experienceGain >> 1) * 2;
+    state.sourceKind = M11_GAME_SOURCE_DIRECT_DUNGEON;
+    strcpy(state.sourceId, "dm1");
+    state.world.party.champions[0].attributes[CHAMPION_ATTR_STRENGTH] = 30;
+    state.world.party.champions[0].load = 100;
+    state.world.party.champions[0].maxLoad = 1000; /* stale before F0267 */
+    expectedStamina = 100 -
+        dm1_v1_graphic560_action_stamina_get_pc34(DM1_ACTION_CLIMB_DOWN) -
+        8; /* F0309 capacity 340: (100 * 25 / 340) + 1. */
+
+    {
+        uint32_t commandTime = state.world.gameTick;
+        ASSERT_EQ(M11_GameView_TriggerActionRow(&state, 0), 1,
+                  "CLIMB DOWN in front of an open pit returns success");
+        assert_public_c11_deadline(&state, commandTime,
+            action_disabled_ticks_for_test(DM1_ACTION_CLIMB_DOWN));
+    }
+    ASSERT_EQ(state.world.party.mapIndex, 1,
+              "successful CLIMB DOWN resolves pit fall to lower map");
+    ASSERT_EQ(state.world.partyMapIndex, 1,
+              "successful CLIMB DOWN keeps world partyMapIndex mirror current");
+    ASSERT_EQ(state.world.party.mapX, 2,
+              "successful CLIMB DOWN first moves party forward onto pit x");
+    ASSERT_EQ(state.world.party.mapY, 1,
+              "successful CLIMB DOWN preserves pit y after fall");
+    ASSERT_EQ(state.world.party.champions[0].hp.current, 100,
+              "successful CLIMB DOWN suppresses generic pit-fall damage");
+    ASSERT_EQ(state.world.party.champions[0].stamina.current, expectedStamina,
+              "successful CLIMB DOWN applies rope plus common action stamina costs");
+    ASSERT_EQ(state.actionDisabledTicks[0],
+              action_disabled_ticks_for_test(DM1_ACTION_CLIMB_DOWN) - 1,
+              "CLIMB C11=T+duration; post-End T+1 has duration-1 remaining");
+    ASSERT_EQ(state.actionDisabledIndex[0], DM1_ACTION_CLIMB_DOWN,
+              "successful CLIMB DOWN records disabled action index");
+    ASSERT_EQ(state.world.lifecycle.champions[0]
+                  .skills20[route.skillIndex].experience,
+              expectedXp,
+              "successful CLIMB DOWN awards G0497 XP");
+    ASSERT_EQ(state.world.lifecycle.champions[0]
+                  .skills20[route.baseSkillIndex].experience,
+              expectedXp,
+              "successful CLIMB DOWN XP propagates through F0304");
+    ASSERT_EQ(M11_GameView_GetActingChampionOrdinal(&state), 0,
+              "F0391 clears acting champion after successful CLIMB DOWN");
+}
+
 static void test_climb_down_closed_pit_moves_forward_without_fall(void) {
     static M11_GameViewState state;
     struct DungeonDatState_Compat dungeon;
@@ -11342,6 +11551,7 @@ int main(void) {
     test_normal_throw_wall_impact_preserves_weapon_properties(1);
     test_thrown_weapon_wall_impact_materializes_source_square();
     test_thrown_weapon_wall_impact_appends_source_square_raw_tail();
+    test_native_wounded_throw_strength();
     test_leader_hand_throw_uses_f0328_temporary_action_hand(0);
     test_leader_hand_throw_uses_f0328_temporary_action_hand(3);
     test_leader_hand_throw_full_projectile_list_accepts_f0328();
@@ -11385,6 +11595,7 @@ int main(void) {
     test_climb_down_failure_cancels_disable_but_keeps_xp();
     test_direct_climb_down_failure_cancels_disable_but_keeps_xp();
     test_climb_down_open_pit_moves_party_and_keeps_tail();
+    test_climb_down_uses_current_capacity();
     test_climb_down_closed_pit_moves_forward_without_fall();
     test_climb_down_group_over_pit_blocks_move_but_keeps_bug79_tail();
     test_action_defense_serializes_outside_v1_champion_blob();

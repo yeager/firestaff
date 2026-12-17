@@ -517,6 +517,41 @@ int main(void)
           y[0] == 48 && y[1] == 59 && y[2] == 73 && y[3] == 85,
           "MEDIA720 F0639 ranges publish C1000..C1003 center anchors");
     for (int be = 0; be <= 1; ++be) {
+        /* F31 C1500/C1501 have anchors -19 and 243; G379 is 96x9 in F31. COORD.C F0635
+         * clips the bitmap, not the anchor, against C004. */
+        unsigned char clipped[36] = {0};
+        void (*put)(unsigned char *, unsigned short) = be ? put16_be : put16;
+        int cx = 0, cy = 0;
+        int (*origin)(const uint8_t *, size_t, int, int, int, int, int *, int *) =
+            be ? csb_v1_media720_f0635_amiga_floor_ornament_origin
+               : csb_v1_fmtowns_media720_floor_ornament_layout_origin;
+        put(clipped, 0xfc0d); put(clipped + 2, 2);
+        put(clipped + 4, 3); put(clipped + 6, 4);
+        put(clipped + 8, 1500); put(clipped + 10, 1501);
+        put(clipped + 12, 9); put(clipped + 16, 224); put(clipped + 18, 136);
+        put(clipped + 20, 1); put(clipped + 22, 3);
+        put(clipped + 28, 0); put(clipped + 30, 4);
+        put(clipped + 32, (unsigned short)-19); put(clipped + 34, 69);
+        /* Second range's next record is provided separately below. */
+        {
+            unsigned char both[44] = {0};
+            memcpy(both, clipped, sizeof(clipped));
+            put(both + 36, 0); put(both + 38, 4);
+            put(both + 40, 243); put(both + 42, 69);
+            check(origin(
+                      both, sizeof(both), 379, 1500, 96, 9, &cx, &cy) &&
+                  cx == -67 && cy == 64,
+                  "F0635 retains a partially visible left-edge bitmap origin");
+            check(origin(
+                      both, sizeof(both), 379, 1501, 96, 9, &cx, &cy) &&
+                  cx == 195 && cy == 64,
+                  "F0635 retains a partially visible right-edge bitmap origin");
+            check(!origin(
+                      both, sizeof(both), 379, 1500, 16, 8, &cx, &cy),
+                  "F0635 rejects a bitmap wholly outside the viewport");
+        }
+    }
+    for (int be = 0; be <= 1; ++be) {
         unsigned char ceiling_layout[36] = {0};
         void (*put)(unsigned char *, unsigned short) = be ? put16_be : put16;
         put(ceiling_layout, 0xfc0d); put(ceiling_layout + 2, 2);

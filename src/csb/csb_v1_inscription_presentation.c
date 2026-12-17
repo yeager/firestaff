@@ -737,8 +737,7 @@ static int media720_f0635_bitmap_anchor(
             }
         }
     }
-    if (!found || anchor_x < 0 || anchor_x > 224 ||
-        anchor_y < 0 || anchor_y > 136) return 0;
+    if (!found) return 0;
 
     /* COORD.C F0635:0-8 resolves a bitmap against the selected viewport
      * anchor (parent record 4). Preserve each source edge/center alignment. */
@@ -782,6 +781,12 @@ static int media720_f0635_bitmap_anchor(
         default:
             return 0;
     }
+    /* COORD.C F0635 clips the positioned bitmap to the C004 viewport.
+     * An anchor outside it can still place part of the bitmap inside.
+     * Return the uncut origin so the rasterizer preserves source pixels. */
+    if (*out_x >= 224 || *out_y >= 136 ||
+        (int64_t)*out_x + bitmap_width <= 0 ||
+        (int64_t)*out_y + bitmap_height <= 0) return 0;
     return 1;
 }
 

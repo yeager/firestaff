@@ -1,5 +1,25 @@
 # Unreleased development notes
 
+- Prevent DM2 sleep during champion selection.
+
+- Restore DM2 health and ability recovery and correct DM1 wounded-hand throwing.
+
+- Clip CSB floor ornaments by their bitmap bounds at viewport edges.
+
+- Restore DM2 stamina and nutrition updates on the source stat cadence.
+
+- Connect the DM2 source mana-recovery branch to the native tick.
+
+- Preserve the CSB door-crush reopening delay and source event time.
+
+- Refresh DM1 rope descent stamina cost from current carrying capacity.
+
+- Preserve full DM2 skill experience when checking hand-action eligibility.
+
+- Route CSB shooting through the native prioritized combat sound request.
+
+- Correct CSB combat sound selection, DM1 movement capacity refresh, and DM2 spell skill lookup.
+
 - Apply DM1 Boots of Speed to native movement timing.
 
 - Restore the CSB leader-hand throw movement gate and correct DM2 spell HUD hand overlays.

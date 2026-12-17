@@ -21792,6 +21792,21 @@ static void csb_v1_runtime_finish_throw_f0300_pc34(
         csb_v1_runtime_f0337_refresh_torch_palette(profile);
 }
 
+/* DEFS.H M563: MEDIA019 Atari ST uses 16, MEDIA485 uses 13. */
+static int csb_v1_runtime_combat_sound_index(
+    const CSB_V1_RuntimeProfile *profile)
+{
+    switch (profile->variant_id) {
+    case CSB_V1_VARIANT_ST20_EN:
+    case CSB_V1_VARIANT_ST21_EN:
+    case CSB_V1_VARIANT_ST_F20E:
+    case CSB_V1_VARIANT_ST_F20J:
+        return 16;
+    default:
+        return CSB_V1_SOUND_COMBAT;
+    }
+}
+
 static int csb_v1_runtime_throw_action_hand_impl(
     CSB_V1_RuntimeProfile *profile,
     int champion_index,
@@ -21811,6 +21826,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
     uint8_t message_colors_before[4];
     uint8_t upgrades_before[CSB_V1_MAX_CHAMPIONS][4];
     struct DM1_EventQueue_V1 queue_before;
+    CsbV1AudioRuntime audio_before;
     uint16_t pending_before;
     uint32_t random_before;
     uint16_t thrown_thing;
@@ -21898,6 +21914,18 @@ static int csb_v1_runtime_throw_action_hand_impl(
            sizeof(message_colors_before));
     memcpy(upgrades_before, profile->skill_recently_upgraded, sizeof(upgrades_before));
     queue_before = profile->timeline_queue;
+    audio_before = profile->audio_runtime;
+    /* CHAMPION.C F0328:2166 requests M563 after F0312 and before
+     * stamina/skill changes. Atari ST uses sound 16; MEDIA485 uses 13. */
+    {
+        CsbV1AudioRequest sound;
+        memset(&sound, 0, sizeof(sound));
+        sound.soundIndex = (int16_t)csb_v1_runtime_combat_sound_index(profile);
+        sound.mapX = (int16_t)profile->party_x;
+        sound.mapY = (int16_t)profile->party_y;
+        sound.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+        (void)csb_v1_runtime_request_source_sound(profile, &sound);
+    }
     pending_before = profile->champion_pending_damage[champion_index];
     random_before = profile->csbwin_random_seed;
     /* F0328 computes F0312 strength first, then F0300 removes the
@@ -21924,6 +21952,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
                sizeof(message_colors_before));
         memcpy(profile->skill_recently_upgraded, upgrades_before, sizeof(upgrades_before));
         profile->timeline_queue = queue_before;
+        profile->audio_runtime = audio_before;
         profile->champion_pending_damage[champion_index] = pending_before;
         profile->csbwin_random_seed = random_before;
         return 0;
@@ -21947,6 +21976,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
                    sizeof(message_colors_before));
             memcpy(profile->skill_recently_upgraded, upgrades_before, sizeof(upgrades_before));
             profile->timeline_queue = queue_before;
+            profile->audio_runtime = audio_before;
             profile->champion_pending_damage[champion_index] = pending_before;
             profile->csbwin_random_seed = random_before;
             return 0;
@@ -22038,6 +22068,7 @@ static int csb_v1_runtime_throw_action_hand_impl(
                sizeof(message_colors_before));
         memcpy(profile->skill_recently_upgraded, upgrades_before, sizeof(upgrades_before));
         profile->timeline_queue = queue_before;
+        profile->audio_runtime = audio_before;
         profile->champion_pending_damage[champion_index] = pending_before;
         profile->csbwin_random_seed = random_before;
         return 0;
@@ -22121,6 +22152,8 @@ int csb_v1_runtime_throw_action_hand_from_side_pc34(
         profile, champion_index, throw_side, 0, out_projectile_slot);
 }
 
+static void csb_v1_runtime_request_combat_sound(CSB_V1_RuntimeProfile *profile);
+
 int csb_v1_runtime_shoot_ready_hand(
     CSB_V1_RuntimeProfile *profile,
     int champion_index,
@@ -22138,6 +22171,7 @@ int csb_v1_runtime_shoot_ready_hand(
     int kinetic_energy;
     int projectile_slot = -1;
     CSB_V1_Champion champion_before;
+    CsbV1AudioRuntime audio_before;
 
     if (out_projectile_slot) *out_projectile_slot = -1;
     if (!profile || !profile->party_state_valid) return 0;
@@ -22189,6 +22223,10 @@ int csb_v1_runtime_shoot_ready_hand(
         csb_v1_runtime_get_object_weight_pc34_compat(profile, ready_thing));
     champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
     champion->Slots[CSB_V1_SLOT_READY_HAND] = THING_NONE;
+    /* MENU.C F0407:1393-1395 requests M563 after F0300 and
+     * before F0326. F0326 itself does not request this sound. */
+    audio_before = profile->audio_runtime;
+    csb_v1_runtime_request_combat_sound(profile);
     if (!csb_v1_runtime_spawn_champion_projectile(
             profile,
             champion_index,
@@ -22241,6 +22279,7 @@ int csb_v1_runtime_shoot_ready_hand(
     return 1;
 
 shoot_failed:
+    profile->audio_runtime = audio_before;
     *champion = champion_before;
     return 0;
 }
@@ -23954,13 +23993,13 @@ static int csb_v1_runtime_door_defense_pc34(
     return (int)s_i34_door_defense[door_set & 3];
 }
 
-static void csb_v1_runtime_request_melee_sound(CSB_V1_RuntimeProfile *profile)
+static void csb_v1_runtime_request_combat_sound(CSB_V1_RuntimeProfile *profile)
 {
     CsbV1AudioRequest request;
 
     if (!profile) return;
     memset(&request, 0, sizeof(request));
-    request.soundIndex = CSB_V1_SOUND_COMBAT;
+    request.soundIndex = (int16_t)csb_v1_runtime_combat_sound_index(profile);
     request.mapX = (int16_t)profile->party_x;
     request.mapY = (int16_t)profile->party_y;
     request.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
@@ -23973,7 +24012,7 @@ static void csb_v1_runtime_request_closed_door_melee_sounds(
     CsbV1AudioRequest request;
 
     if (!profile) return;
-    csb_v1_runtime_request_melee_sound(profile);
+    csb_v1_runtime_request_combat_sound(profile);
 
     memset(&request, 0, sizeof(request));
     request.soundIndex = CSB_V1_SOUND_WOODEN_THUD_ATTACK_TROLIN_ANTMAN_STONE_GOLEM;
@@ -24270,7 +24309,7 @@ int csb_v1_runtime_perform_melee_action(
 
     /* MENU.C F0402 requests M563 even when the target square is empty or
      * the champion cannot reach. The closed-door branch requested it above. */
-    csb_v1_runtime_request_melee_sound(profile);
+    csb_v1_runtime_request_combat_sound(profile);
 
     first_thing = csb_v1_dungeon_get_first_thing(
         dungeon,
@@ -27018,15 +27057,13 @@ static void csb_v1_runtime_apply_explosion_timeline_record(
 static void csb_v1_runtime_schedule_door_animation_followup(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record,
-    int effect)
+    int effect, uint32_t source_map_time, unsigned int delay)
 {
     struct DM1_Event_V1 event;
 
     if (!profile || !record) return;
     memset(&event, 0, sizeof(event));
-    event.map_time = DM1_MAP_TIME_MAKE(
-        record->mapIndex,
-        profile->game_time + 1u);
+    event.map_time = source_map_time + delay;
     event.type = DM1_EVENT_DOOR_ANIMATION;
     event.b_mapX = (uint8_t)record->mapX;
     event.b_mapY = (uint8_t)record->mapY;
@@ -27145,7 +27182,7 @@ static void csb_v1_runtime_door_sound(
 
 static void csb_v1_runtime_apply_door_timeline_record(
     CSB_V1_RuntimeProfile *profile,
-    const struct DM1_DispatchRecord_V1 *record)
+    const struct DM1_DispatchRecord_V1 *record, uint32_t source_map_time)
 {
     uint8_t *square;
     int square_type;
@@ -27181,7 +27218,10 @@ static void csb_v1_runtime_apply_door_timeline_record(
         *square = (uint8_t)(*square & (uint8_t)~0x07u);
         if (csb_v1_runtime_door_hits_party(profile))
             csb_v1_runtime_door_sound(profile, record, CSB_V1_SOUND_PARTY_DAMAGED);
-        csb_v1_runtime_schedule_door_animation_followup(profile, record, effect);
+        /* TIMELINE.C F0241: the source first increments Map_Time,
+         * then increments it again when reopening on the party. */
+        csb_v1_runtime_schedule_door_animation_followup(
+            profile, record, effect, source_map_time, 2u);
         return;
     }
     if (effect == DM1_EFFECT_CLEAR && csb_v1_runtime_door_hits_group(
@@ -27190,7 +27230,8 @@ static void csb_v1_runtime_apply_door_timeline_record(
         *square = (uint8_t)((*square & (uint8_t)~0x07u) | (uint8_t)next_state);
         /* F0241 requeues the original CLEAR after a blocked closing step.
          * The next tick checks the obstruction again. */
-        csb_v1_runtime_schedule_door_animation_followup(profile, record, effect);
+        csb_v1_runtime_schedule_door_animation_followup(
+            profile, record, effect, source_map_time, 1u);
         return;
     }
     if ((effect == DM1_EFFECT_SET && door_state == 0) ||
@@ -27208,7 +27249,7 @@ static void csb_v1_runtime_apply_door_timeline_record(
         csb_v1_runtime_schedule_door_animation_followup(
             profile,
             record,
-            effect);
+            effect, source_map_time, 1u);
     }
 }
 
@@ -28964,7 +29005,8 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
             if (csb_v1_runtime_validate_square_thing_chain(
                     profile->dungeon_handle, record->mapIndex,
                     record->mapX, record->mapY)) {
-                csb_v1_runtime_apply_door_timeline_record(profile, record);
+                csb_v1_runtime_apply_door_timeline_record(
+                    profile, record, source_queue->events[event_indices[i]].map_time);
             }
             break;
         case DM1_EVENT_DOOR_DESTRUCTION:

@@ -1,3 +1,19 @@
+## CSB floor ornament clipping (2026-12-17)
+
+F0635 retains bitmap origins that overlap the viewport even when the anchor lies outside it. Both byte orders and fully clipped bitmaps have regression coverage.
+
+## CSB door crush cadence (2026-12-17)
+
+F0241 follow-up events preserve source Map_Time. An occupied door holds open for the additional source tick before closing again. A runtime regression covers the delay.
+
+## CSB shooting sound ownership (2026-12-17)
+
+F0407 now requests the native prioritized M563 sound after ammunition validation. The M11 direct playback is removed. Focused tests cover edition indices and rejected ammunition.
+
+## CSB combat sound ownership (2026-12-17)
+
+F0328 requests M563 for successful throws, with Atari's native index 16 and index 13 for the other supported editions. Failed transactions restore audio state. Focused tests cover edition selection.
+
 ## CSB leader-hand throw movement gate (2026-12-17)
 
 F0329 throws now publish the F0328 movement lock and party direction. A public viewport-click regression checks the lock after the click's source tick.

@@ -361,9 +361,9 @@ DM2_V1_SpellCastPlayerReceipt dm2_v1_spell_cast_player(
     r.bp08 = (int)rec->difficulty + cast_power;
     r.bp0c = (wizard_skill + DM2_CAST_SKILL_BONUS) - r.bp08;
 
-    /* Skill-gate: source queries QUERY_PLAYER_SKILL_LV; if the champion does
-     * not meet the required skill, the cast fails with class 0x10. */
-    if (wizard_skill < (int)rec->skill) {
+    /* Byte 5 is the skill index passed to QUERY_PLAYER_SKILL_LV,
+     * not a required level. Zero denotes a missing skill query here. */
+    if (wizard_skill <= 0) {
         r.cast_success = 0;
         r.skill_decay = DM2_SPELL_SKILL_DECAY_ON_FAIL;
         r.failure_class = 0x10;

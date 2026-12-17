@@ -1,6 +1,8 @@
 #include "dm2_v1_gdat_hud_m11_command.h"
 #include "dm2_v1_boot.h"
 #include "dm2_v1_runtime.h"
+#include "dm2_v1_spell_cast_player.h"
+#include "dm2_v1_skill_query_pc34_compat.h"
 #include "dm2_v1_sksave_game_load_owner.h"
 #include "dm2_v1_game_load_world_owner.h"
 #include "dm2_v1_skproject_core.h"
@@ -1026,6 +1028,290 @@ static int test_spell_hand_overlay(DM2_V1_BootProfile *profile)
     return memcmp(first, second, sizeof(first)) == 0;
 }
 
+/* The source skill array contains 32-bit experience values. Exercise the
+ * public cast owner with XP above INT16_MAX to catch narrowing at the bridge. */
+static int test_spell_skill_experience(const char *archive, const char *path)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_RuntimeSpellTable table;
+    DM2_V1_ExtendedSpellsReceipt ext = {0};
+    DM2_V1_RuntimeSpellCastReceipt receipt = {0};
+    DM2_V1_HeroSkills direct = {0};
+    const uint8_t runes[] = {DM2_RUNE_YA, DM2_RUNE_FUL, 0};
+    int ok = 0, index, skill, expected;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
+    DM2_V1_SksaveGameLoadOwner *source = launch.profile->sksave_game_load_source;
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate =
+        launch.profile->game_load_runtime_session_candidate;
+    dm2_v1_spell_cast_player_build_table(&ext, &table);
+    index = dm2_v1_spell_cast_player_find_by_runes(&table, runes);
+    if (!source || !candidate || index < 0) goto done;
+    skill = table.records[index].skill;
+    if (skill < 4 || skill >= DM2_V1_SKILL_ARRAY_SIZE) goto done;
+    memset(source->heroes[3].skill, 0, sizeof(source->heroes[3].skill));
+    memset(source->heroes[3].sbonus, 0, sizeof(source->heroes[3].sbonus));
+    source->heroes[3].skill[skill / 4][skill % 4] = 100000;
+    direct.skill[skill] = 100000;
+    expected = dm2_v1_query_player_skill_lv(&direct, skill, 1, 0);
+    dm2_v1_game_load_runtime_session_candidate_free(candidate);
+    if (!dm2_v1_game_load_runtime_session_candidate_init_from_sksave(candidate, source) ||
+        !dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
+        !dm2_v1_runtime_set_spell_runes(3, runes, 2) ||
+        !dm2_v1_runtime_cast_spell_player(3, 0, &receipt)) goto done;
+    ok = receipt.cast.wizard_skill == expected && expected == 8;
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
+/* SKProject IS_ITEM_HAND_ACTIVABLE queries the full 32-bit skill.
+ * A high XP value must not wrap to zero when selecting an action. */
+static int test_hand_skill_high_xp(const char *archive, const char *path)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_SksaveGameLoadOwner *source;
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    const uint16_t item = 0x140fu;
+    uint8_t *record;
+    int ok = 0;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
+    source = launch.profile->sksave_game_load_source;
+    candidate = launch.profile->game_load_runtime_session_candidate;
+    if (!source || !candidate) goto done;
+    record = dm2_v1_record_pool_address_mut(&source->record_pools, (int16_t)item);
+    if (!record || record[0] != 0xff || record[1] != 0xff) goto done;
+    /* Allocate this unused record in the isolated save fixture. */
+    memset(record, 0, (size_t)dm2_v1_record_pool_record_size(5));
+    record[0] = 0xfe;
+    record[1] = 0xff;
+    record[2] = 0x28;
+    record[3] = 0x3c;
+    for (int major = 0; major < 5; ++major)
+        for (int minor = 0; minor < 4; ++minor)
+            source->heroes[2].skill[major][minor] = 65536;
+    memset(source->heroes[2].sbonus, 0, sizeof(source->heroes[2].sbonus));
+    dm2_v1_game_load_runtime_session_candidate_free(candidate);
+    if (!dm2_v1_game_load_runtime_session_candidate_init_from_sksave(candidate, source) ||
+        !dm2_v1_boot_commit_sksave_resume_session(launch.profile) ||
+        dm2_v1_runtime_set_champion_inventory_object(2, 0, item) != 0) goto done;
+    ok = dm2_v1_runtime_is_item_hand_activable(2, 0);
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
+/* SKProject startend.cpp schedules UPDATE_CHAMPIONS_STATS every 64
+ * ticks awake and 16 asleep. skhero.cpp:1777-1838 owns the mana branch. */
+static int test_mana_recovery_ticks(const char *archive, const char *path)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_SksaveGameLoadOwner *source;
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    DM2_V1_RuntimeSourceHeroStateReceipt hero;
+    int ok = 0;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
+    source = launch.profile->sksave_game_load_source;
+    candidate = launch.profile->game_load_runtime_session_candidate;
+    if (!source || !candidate) goto done;
+    source->heroes[0].curHP = 100;
+    source->heroes[0].curMP = 10;
+    source->heroes[0].maxMP = 80;
+    source->heroes[0].curStamina = 100;
+    source->heroes[0].maxStamina = 100;
+    source->heroes[0].food = -1024;
+    source->heroes[0].water = -1024;
+    source->heroes[0].ability[3][0] = 60;
+    source->heroes[0].eability[3] = 0;
+    source->heroes[0].ench_power = 0;
+    memset(source->heroes[0].skill, 0, sizeof(source->heroes[0].skill));
+    memset(source->heroes[0].sbonus, 0, sizeof(source->heroes[0].sbonus));
+    dm2_v1_game_load_runtime_session_candidate_free(candidate);
+    if (!dm2_v1_game_load_runtime_session_candidate_init_from_sksave(candidate, source))
+        goto done;
+    candidate->source_game_tick = 0;
+    candidate->source_last_champion_tick = 0;
+    candidate->source_next_champion_number = 0;
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
+    dm2_v1_runtime_set_sleeping(0);
+    for (int tick = 1; tick <= 192; ++tick) {
+        int expected = tick < 64 ? 10 : tick < 192 ? 13 : 16;
+        dm2_v1_runtime_tick();
+        if (!dm2_v1_runtime_get_source_hero_state(0, &hero) ||
+            hero.cur_mp != expected ||
+            (tick == 64 && hero.cur_stamina != 50)) goto done;
+    }
+    dm2_v1_runtime_set_sleeping(1);
+    for (int tick = 193; tick <= 224; ++tick) {
+        int expected = tick < 224 ? 16 : 22;
+        dm2_v1_runtime_tick();
+        if (!dm2_v1_runtime_get_source_hero_state(0, &hero) ||
+            hero.cur_mp != expected) goto done;
+    }
+    ok = 1;
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
+/* SKWINSPX skhero.cpp:1839-1947 updates stamina, food and water
+ * together. Restore v1e01a0 from the save header before ticking. */
+static int test_stamina_recovery_ticks(const char *archive, const char *path)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_SksaveGameLoadOwner *source;
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    DM2_V1_RuntimeSourceHeroStateReceipt hero;
+    int ok = 0;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
+    source = launch.profile->sksave_game_load_source;
+    candidate = launch.profile->game_load_runtime_session_candidate;
+    if (!source || !candidate) goto done;
+    memset(source->savegame_buffer + 0x1a, 0, 4);
+    if (source->state.dungeon.words_big_endian) source->savegame_buffer[0x1d] = 40;
+    else source->savegame_buffer[0x1a] = 40;
+    source->heroes[0].curHP = 100;
+    source->heroes[0].curMP = source->heroes[0].maxMP;
+    source->heroes[0].curStamina = 50;
+    source->heroes[0].maxStamina = 100;
+    source->heroes[0].food = 100;
+    source->heroes[0].water = 100;
+    dm2_v1_game_load_runtime_session_candidate_free(candidate);
+    if (!dm2_v1_game_load_runtime_session_candidate_init_from_sksave(candidate, source) ||
+        candidate->source_last_champion_tick != 40) goto done;
+    candidate->source_game_tick = 0;
+    candidate->source_next_champion_number = 0;
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
+    dm2_v1_runtime_set_sleeping(0);
+    for (int tick = 1; tick <= 192; ++tick) {
+        int stamina = tick < 64 ? 50 : tick < 128 ? 58 : tick < 192 ? 74 : 90;
+        int food = tick < 64 ? 100 : tick < 128 ? 92 : tick < 192 ? 84 : 76;
+        int water = tick < 64 ? 100 : tick < 128 ? 96 : tick < 192 ? 92 : 88;
+        dm2_v1_runtime_tick();
+        if (!dm2_v1_runtime_get_source_hero_state(0, &hero) ||
+            hero.cur_stamina != stamina || hero.food != food || hero.water != water)
+            goto done;
+    }
+    ok = 1;
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
+/* skhero.cpp:1919-1927 tests projected stamina after each
+ * iteration, so food/water consumption stops at the projected cap. */
+static int test_stamina_recovery_cap(const char *archive, const char *path,
+                                     int initial, int food, int water)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_SksaveGameLoadOwner *source;
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    DM2_V1_RuntimeSourceHeroStateReceipt hero;
+    int ok = 0;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
+    source = launch.profile->sksave_game_load_source;
+    candidate = launch.profile->game_load_runtime_session_candidate;
+    if (!source || !candidate) goto done;
+    source->heroes[0].curHP = 100;
+    source->heroes[0].curMP = source->heroes[0].maxMP;
+    source->heroes[0].curStamina = (int16_t)initial;
+    source->heroes[0].maxStamina = 100;
+    source->heroes[0].food = 100;
+    source->heroes[0].water = 100;
+    dm2_v1_game_load_runtime_session_candidate_free(candidate);
+    if (!dm2_v1_game_load_runtime_session_candidate_init_from_sksave(candidate, source))
+        goto done;
+    candidate->source_game_tick = 0;
+    candidate->source_last_champion_tick = 0;
+    candidate->source_next_champion_number = 0;
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
+    dm2_v1_runtime_set_sleeping(0);
+    for (int tick = 0; tick < 64; ++tick) dm2_v1_runtime_tick();
+    ok = dm2_v1_runtime_get_source_hero_state(0, &hero) &&
+         hero.cur_stamina == 100 && hero.food == food && hero.water == water;
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
+/* SKWINDOS/dm2byf.cpp:1140-1179 restores HP using maximum HP
+ * and stamina, then recovers ability bytes on the 256/64 tick cadence. */
+static int test_health_ability_ticks(const char *archive, const char *path)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_SksaveGameLoadOwner *source;
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    DM2_V1_RuntimeSourceHeroStateReceipt hero;
+    int ok = 0;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
+    source = launch.profile->sksave_game_load_source;
+    candidate = launch.profile->game_load_runtime_session_candidate;
+    if (!source || !candidate) goto done;
+    source->heroes[0].curHP = 130;
+    source->heroes[0].maxHP = 400;
+    source->heroes[0].curMP = source->heroes[0].maxMP;
+    source->heroes[0].curStamina = 100;
+    source->heroes[0].maxStamina = 100;
+    source->heroes[0].ench_power = 0;
+    memset(source->heroes[0].eability, 0, sizeof(source->heroes[0].eability));
+    for (int a = 0; a < DM2_NUM_ABILITIES; ++a) {
+        source->heroes[0].ability[a][0] = 50;
+        source->heroes[0].ability[a][1] = 60;
+    }
+    source->heroes[0].ability[4][0] = 60;
+    source->heroes[0].ability[0][0] = 90;
+    dm2_v1_game_load_runtime_session_candidate_free(candidate);
+    if (!dm2_v1_game_load_runtime_session_candidate_init_from_sksave(candidate, source))
+        goto done;
+    candidate->source_game_tick = 0;
+    candidate->source_last_champion_tick = 0;
+    candidate->source_next_champion_number = 0;
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
+    dm2_v1_runtime_set_sleeping(0);
+    for (int tick = 1; tick <= 256; ++tick) {
+        int hp = tick < 64 ? 130 : tick < 192 ? 134 : 138;
+        dm2_v1_runtime_tick();
+        if (!dm2_v1_runtime_get_source_hero_state(0, &hero) ||
+            hero.cur_hp != hp ||
+            hero.ability_current[0] != (tick < 256 ? 90 : 89) ||
+            hero.ability_current[1] != (tick < 256 ? 50 : 51) ||
+            hero.ability_current[4] != 60) goto done;
+    }
+    ok = 1;
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
+/* UI event 142 cannot enter sleep while the source next-champion
+ * selection is pending. Exercise the same public setter used by M11. */
+static int test_sleep_selection_guard(const char *archive, const char *path,
+                                      int next_champion)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate;
+    int ok = 0;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
+    candidate = launch.profile->game_load_runtime_session_candidate;
+    if (!candidate) goto done;
+    candidate->source_next_champion_number = (int16_t)next_champion;
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
+    dm2_v1_runtime_set_sleeping(0);
+    dm2_v1_runtime_set_sleeping(1);
+    if (dm2_v1_runtime_is_sleeping() != (next_champion == 0)) goto done;
+    dm2_v1_runtime_set_sleeping(0);
+    ok = !dm2_v1_runtime_is_sleeping();
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -1162,6 +1448,33 @@ done:
         }
         return 1;
     }
+    if (!test_hand_skill_high_xp(archive, path)) {
+        fprintf(stderr, "FAIL: DM2 hand action with high skill XP\n");
+        return 1;
+    }
+    if (!test_sleep_selection_guard(archive, path, 1) ||
+        !test_sleep_selection_guard(archive, path, 0)) {
+        fprintf(stderr, "FAIL: DM2 sleep during champion selection\n");
+        return 1;
+    }
+    if (!test_health_ability_ticks(archive, path)) {
+        fprintf(stderr, "FAIL: DM2 scheduled health and ability recovery\n");
+        return 1;
+    }
+    if (!test_stamina_recovery_cap(archive, path, 100, 98, 99) ||
+        !test_stamina_recovery_cap(archive, path, 98, 98, 99) ||
+        !test_stamina_recovery_cap(archive, path, 95, 94, 97)) {
+        fprintf(stderr, "FAIL: DM2 stamina recovery cap\n");
+        return 1;
+    }
+    if (!test_stamina_recovery_ticks(archive, path)) {
+        fprintf(stderr, "FAIL: DM2 scheduled stamina recovery\n");
+        return 1;
+    }
+    if (!test_mana_recovery_ticks(archive, path)) {
+        fprintf(stderr, "FAIL: DM2 scheduled mana recovery\n");
+        return 1;
+    }
     if (!test_coin_round_trip(archive, path, 2) ||
         !test_coin_round_trip(archive, path, 1)) {
         fprintf(stderr, "FAIL: synthetic DOS moneybox coin round trip\n");
@@ -1178,6 +1491,10 @@ done:
         !test_magic_map_overlay(archive, path, 4) ||
         !test_magic_map_overlay(archive, path, 5)) {
         fprintf(stderr, "FAIL: retail DOS magic map panel fixture\n");
+        return 1;
+    }
+    if (!test_spell_skill_experience(archive, path)) {
+        fprintf(stderr, "FAIL: retail spell skill experience bridge\n");
         return 1;
     }
     puts("PASS: retail DOS moneybox ordering, coin round trip and magic map panel");

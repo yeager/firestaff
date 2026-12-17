@@ -180,6 +180,11 @@ static void test_cast_success_branches(void)
     memset(&ext, 0, sizeof(ext));
     dm2_v1_spell_cast_player_build_table(&ext, &table);
 
+    /* SPELL_DEF byte 5 is a skill index, not a minimum level.
+     * Light's skill index exceeds this valid queried level. */
+    r = dm2_v1_spell_cast_player(&table, light, 5, 100, 0);
+    expect_true(r.cast_success, "skill index is not a level threshold");
+
     /* Light (GENERAL) */
     r = dm2_v1_spell_cast_player(&table, light, 30, 100, 0);
     expect_true(r.valid && r.found, "Light lookup succeeded");

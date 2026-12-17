@@ -44472,7 +44472,8 @@ static int m11_process_dm1_v1_pipeline_tick(M11_GameViewState* state,
 
     /* F0310/F0312 consume F0309's current result, including any native
      * equipment, stamina or wound change since the previous command. */
-    if (state->dm1IigsActive) m11_dm1_refresh_carried_loads(state);
+    if (m11_is_dm1_source_kind(state->sourceKind))
+        m11_dm1_refresh_carried_loads(state);
     beforeParty = state->world.party;
     beforePipeline = state->dm1V1MovementPipeline;
     memset(&state->lastDm1V1MovementPipelineResult, 0,
@@ -73509,8 +73510,10 @@ static int m11_dm1_f0328_spawn_thrown_thing_with_owner_pc34(M11_GameViewState* s
         : (int)champ->maxLoad;
     throwIn.championCurrentStamina = (int)champ->stamina.current;
     throwIn.championMaximumStamina = (int)champ->stamina.maximum;
+    /* CHAMPION.C F0312 uses native DEFS.H bit 1 for the action hand.
+     * The legacy combat snapshot uses a different bit assignment. */
     throwIn.actionHandWounded =
-        (champ->wounds & COMBAT_WOUND_ACTION_HAND) != 0;
+        (champ->wounds & (m11_is_dm1_source_kind(state->sourceKind) ? 0x0002u : COMBAT_WOUND_ACTION_HAND)) != 0;
     throwIn.isWeapon = isWeapon;
     throwIn.hasWeaponInfo = hasWeaponInfo;
     throwIn.weaponClass = hasWeaponInfo ? weaponInfo.weaponClass : 0;
@@ -78481,8 +78484,8 @@ static int m11_perform_non_melee_action(M11_GameViewState* state,
                               "T%u: %s SHOOTS",
                               (unsigned int)state->world.gameTick,
                               champName);
-                m11_audio_emit_source_sound(
-                    state, 13, M11_AUDIO_MARKER_COMBAT);
+                /* Native F0407 owns M563; the CSB audio sync transports
+                 * its prioritized playback without a second host request. */
                 (void)projectileSlot;
                 return 1;
             }
@@ -78952,7 +78955,12 @@ static int m11_perform_climb_down_f0407(M11_GameViewState* state,
         int maximumLoad;
         int ropeStaminaCost;
         if (!champion->present || champion->hp.current == 0) continue;
-        maximumLoad = (int)champion->maxLoad;
+        maximumLoad = m11_is_dm1_source_kind(state->sourceKind)
+            ? (int)F0309_CHAMPION_GetMaximumLoadForSource_Compat(champion,
+                dm1_v1_dungeon_get_object_icon_index_pc34(state->world.things,
+                    champion->inventory[CHAMPION_SLOT_FEET], state->world.party.direction),
+                state->world.pc34F0306FirstOperandFirst)
+            : (int)champion->maxLoad;
         if (maximumLoad <= 0) {
             maximumLoad =
                 ((int)champion->attributes[CHAMPION_ATTR_STRENGTH] << 3) + 100;

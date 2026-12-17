@@ -558,9 +558,31 @@ static int speed_boots_step(void)
     return ok;
 }
 
+/* F0309/F0310 derive capacity from live champion stats before each step.
+ * Non-IIGS DM1 must also refresh after stamina or wound changes. */
+static int current_load_capacity_step(void)
+{
+    static Fixture f;
+    if (!setup(&f,0,0,0)) return 0;
+    f.state.world.timeline.count=0;
+    f.state.world.party.direction=1;
+    f.squares[5]=0x20;
+    struct ChampionState_Compat *champ=&f.state.world.party.champions[0];
+    champ->attributes[CHAMPION_ATTR_STRENGTH]=30;
+    champ->stamina.current=champ->stamina.maximum=100;
+    champ->maxLoad=0; /* stale cache after a stat change */
+    (void)M11_GameView_HandleInput(&f.state,M12_MENU_INPUT_UP);
+    int ok=expect(f.state.world.party.mapX==1 && f.state.world.party.mapY==2 &&
+                  champ->maxLoad==340 &&
+                  f.state.lastDm1V1MovementPipelineResult.core.timing.disabledMovementTicks==2,
+                  "public DM1 step refreshes source capacity before F0310");
+    M11_Audio_Shutdown(&f.state.audioState);
+    return ok;
+}
+
 int main(void)
 {
-    return speed_boots_step() && transport(1,1) && transport(0,0) && full_ring_and_rotation() &&
+    return current_load_capacity_step() && speed_boots_step() && transport(1,1) && transport(0,0) && full_ring_and_rotation() &&
            normal_step_turn_and_decay() && normal_teleporter_hops(0) &&
            normal_teleporter_hops(1) && map_entry_scents(1) &&
            map_entry_scents(0) && map_entry_scents(2) && step_off_stairs() &&

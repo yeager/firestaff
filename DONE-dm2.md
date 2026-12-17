@@ -1,3 +1,27 @@
+## DM2 sleep selection guard (2026-12-17)
+
+Sleep is deferred while champion selection is pending. A DOS-save regression covers both selection states.
+
+## DM2 health and ability recovery (2026-12-17)
+
+The native stat tick now updates health and ability recovery using the DOS source bounds. DOS-save regressions cover recovery cadence and ability adjustment.
+
+## DM2 stamina and nutrition ticks (2026-12-17)
+
+The native stat cadence now updates stamina, food and water using the saved last-champion timestamp. DOS-save regressions cover near-full stamina and the recovery cap. Health and ability recovery remain open.
+
+## DM2 mana recovery ticks (2026-12-17)
+
+The native tick now runs the source mana-recovery branch on its 64-tick cadence, or 16 ticks while sleeping. A DOS-save regression checks recovery timing. Stamina, food, water, health and ability recovery remain separate work.
+
+## DM2 hand-action experience width (2026-12-17)
+
+Hand-action skill queries now retain the full 32-bit experience value. A DOS-save regression exercises public item activation with 65,536 XP.
+
+## DM2 spell skill lookup (2026-12-17)
+
+Casting now queries the skill indexed by SPELL_DEF byte 5 using the full 32-bit experience values. A DOS original-save regression covers high experience. The source random cast loop remains unverified.
+
 ## DM2 spell HUD hand overlay (2026-12-17)
 
 The active-hand HUD overlay no longer draws during spell selection. A DOS original-media regression compares frames reached from different physical hands without advancing the game. The focused run used refreshed runtime, boot and renderer objects with other libraries reused.

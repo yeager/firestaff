@@ -141,6 +141,8 @@ typedef struct {
      * SKSAVE state to presentation/tests without giving callers a way to
      * fabricate a castable champion. */
     int16_t cur_mp;
+    int16_t cur_stamina;
+    uint8_t ability_current[DM2_NUM_ABILITIES];
     int8_t wizardry_skill;
     int8_t rune_count;
     int16_t weight;

@@ -263,6 +263,9 @@ struct DM2_V1_RuntimeState {
     int16_t source_selected_hand_2;
     int16_t source_spell_panel_flag;
     int16_t source_v1e0b6c;
+    /* SKProject ddat.v1e0ff8 is initialized with ddat, not serialized. */
+    int16_t source_stat_accumulator;
+    uint32_t source_last_champion_tick;
     int16_t source_v1e0b7c;
     int16_t source_v1e0b62;
     /* DRAW_MAJIC_MAP publishes the view used by CLICK_MAGICAL_MAP_AT. */
@@ -5226,6 +5229,7 @@ void dm2_v1_runtime_init(DM2_V1_BootProfile *boot_profile) {
     g_dm2_runtime.source_selected_hand_2 = 0;
     g_dm2_runtime.source_spell_panel_flag = 0;
     g_dm2_runtime.source_v1e0b6c = 0;
+    g_dm2_runtime.source_stat_accumulator = 0;
     g_dm2_runtime.source_v1e0b7c = 0;
     g_dm2_runtime.source_v1e0b62 = 0;
     g_dm2_runtime.source_v1e0b4e = 0;
@@ -6063,6 +6067,22 @@ static int dm2_runtime_spell_make_potion(
     return 1;
 }
 
+/* SKWINSPX/v5/skevents.cpp:2330 queries the skill indexed by
+ * SPELL_DEF byte 5. Ability 3 is wisdom and serves a different purpose. */
+static int dm2_runtime_spell_skill_level(const DM2_V1_RuntimeState *rt,
+                                         const DM2_V1_Hero *hero, int skill)
+{
+    DM2_V1_HeroSkills skills;
+    if (!rt || !hero || skill < 0 || skill >= DM2_V1_SKILL_ARRAY_SIZE)
+        return 0;
+    for (int major = 0; major < 5; ++major)
+        for (int minor = 0; minor < 4; ++minor) {
+            skills.skill[major * 4 + minor] = hero->skill[major][minor];
+            skills.sbonus[major * 4 + minor] = hero->sbonus[major][minor];
+        }
+    return dm2_v1_query_player_skill_lv(&skills, skill, 1, rt->source_sleeping != 0);
+}
+
 int dm2_v1_runtime_cast_spell_player(
     int hero_index, int hand_index,
     DM2_V1_RuntimeSpellCastReceipt *out_receipt)
@@ -6083,6 +6103,7 @@ int dm2_v1_runtime_cast_spell_player(
     int enchant_type;
     uint8_t enchant_mask;
     int empty_flask_hand = -1;
+    int spell_index, spell_skill = 0;
 
     memset(&receipt, 0, sizeof(receipt));
     receipt.hand_index = hand_index;
@@ -6110,10 +6131,14 @@ int dm2_v1_runtime_cast_spell_player(
      * as a source-owned table rather than reconstructed from a hash. */
     dm2_v1_spell_cast_player_build_table(&extended, &table);
     empty_flask_hand = dm2_runtime_spell_find_empty_flask(rt, hero);
+    spell_index = dm2_v1_spell_cast_player_find_by_runes(
+        &table, (const uint8_t *)hero->rune);
+    if (spell_index >= 0)
+        spell_skill = dm2_runtime_spell_skill_level(
+            rt, hero, table.records[spell_index].skill);
     receipt.cast = dm2_v1_spell_cast_player(
         &table, (const uint8_t *)hero->rune,
-        hero->ability[DM2_ABILITY_WIZARDRY][0], hero->curMP,
-        empty_flask_hand >= 0);
+        spell_skill, hero->curMP, empty_flask_hand >= 0);
     receipt.valid = receipt.cast.valid;
     receipt.source_owner_available = 0;
     receipt.mana_before = hero->curMP;
@@ -6735,6 +6760,7 @@ int dm2_v1_runtime_commit_source_game_load(DM2_V1_BootProfile *boot_profile)
     }
     rt->source_party_valid = 1;
     rt->source_next_champion_number = candidate->source_next_champion_number;
+    rt->source_last_champion_tick = candidate->source_last_champion_tick;
     rt->source_hero_ench_countdown = candidate->source_savegames1_valid &&
         candidate->source_savegames1[2] != 0u
         ? candidate->source_savegames1[2]
@@ -15288,6 +15314,8 @@ static void dm2_runtime_repeat_hand_commands(DM2_V1_RuntimeState *rt)
  *         SKULL.ASM T600 — outdoor tick
  *         skproject/SKULLWIN/c_render.cpp — projectile draw dispatch
  */
+static void dm2_runtime_update_mana_tick(DM2_V1_RuntimeState *rt);
+
 void dm2_v1_runtime_tick(void) {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
 
@@ -15301,6 +15329,11 @@ void dm2_v1_runtime_tick(void) {
         return;
     }
     rt->tick_count++;
+
+    /* SKWINSPX/startend.cpp:930-939 schedules champion stat updates on
+     * source game ticks. Only the mana portion is bound here. */
+    if (((uint32_t)rt->tick_count & (rt->source_sleeping ? 15u : 63u)) == 0)
+        dm2_runtime_update_mana_tick(rt);
 
     /* startend.cpp's source tick decrements these two restored c_move
      * globals before it polls input (lines 890-900).  They are independent
@@ -23934,6 +23967,185 @@ static void dm2_runtime_stamina_wound_player(
     }
 }
 
+/* SKWINSPX/src/v5/skhero.cpp:1839-1947, SKWINDOS/dm2byf.cpp:
+ * 1070-1140. Food and water change on each iteration. Stamina is
+ * adjusted once after the loop, using the pre-adjustment stamina. */
+static void dm2_runtime_update_stamina_tick(DM2_V1_RuntimeState *rt, int i)
+{
+    DM2_V1_Hero *hero = &rt->source_party.hero[i];
+    int iterations = 4, half = hero->maxStamina, delta = 0;
+    int rate = (hero->maxStamina >> 8) - 1;
+    uint16_t elapsed = (uint16_t)((uint16_t)rt->tick_count -
+                                  (uint16_t)rt->source_last_champion_tick);
+    DM2_RuntimeStaminaContext stamina;
+    DM2_V1_StaminaCallbacks callbacks;
+    if (hero->curStamina < 0 || hero->maxStamina < 0) return;
+    do {
+        half >>= 1;
+        if (half <= hero->curStamina) break;
+        iterations += 2;
+    } while (iterations < 32);
+    if (rate < 1) rate = 1;
+    if (rate > 6) rate = 6;
+    if (elapsed > 0x50) {
+        ++rate;
+        if (elapsed > 0xfa) ++rate;
+    }
+    if (rt->source_sleeping) rate *= 2;
+    do {
+        int final = iterations <= 4;
+        if (hero->food >= -512) {
+            if (hero->food >= 0) delta -= rate;
+            hero->food -= final ? 2 : iterations / 2;
+        } else if (final) {
+            delta += rate;
+            hero->food -= 2;
+        }
+        if (hero->water >= -512) {
+            if (hero->water >= 0) delta -= rate;
+            hero->water -= final ? 1 : iterations / 4;
+        } else if (final) {
+            delta += rate;
+            --hero->water;
+        }
+        --iterations;
+    } while (iterations != 0 &&
+             (int)hero->curStamina - delta < hero->maxStamina);
+    memset(&stamina, 0, sizeof(stamina));
+    stamina.runtime = rt;
+    stamina.hero_index = i;
+    stamina.hero_state.cur_stamina = hero->curStamina;
+    stamina.hero_state.max_stamina = hero->maxStamina;
+    stamina.hero_state.hero_flag = (uint16_t)hero->heroflag;
+    callbacks.get_hero = dm2_runtime_stamina_get_hero;
+    callbacks.wound_player = dm2_runtime_stamina_wound_player;
+    (void)dm2_v1_adjust_stamina(i, (int16_t)delta, &callbacks, &stamina);
+    hero->curStamina = stamina.hero_state.cur_stamina;
+    hero->heroflag = (int16_t)stamina.hero_state.hero_flag;
+    if (hero->food < -1024) hero->food = -1024;
+    if (hero->water < -1024) hero->water = -1024;
+    hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x0800u);
+    dm2_runtime_copy_source_hero_to_snapshot(&rt->session_snapshot, i, hero);
+}
+
+/* SKWINDOS/dm2byf.cpp:1140-1179 and SKWINSPX/v4/skchamp.cpp:
+ * 2554-2576 use maximum HP and stamina for the recovery bounds.
+ * The SPX v5 reconstruction differs at those two expressions. */
+static void dm2_runtime_update_health_ability_tick(DM2_V1_RuntimeState *rt, int i)
+{
+    DM2_V1_Hero *hero = &rt->source_party.hero[i];
+    if (hero->curHP < hero->maxHP &&
+        hero->curStamina >= (hero->maxStamina >> 2)) {
+        int vitality = hero->ability[4][0];
+        if (hero->ench_power != 0 && hero->ench_aura == 6) {
+            int power = hero->ench_power > 100 ? 100 : hero->ench_power;
+            int limit = ((power * vitality) >> 7) + 1;
+            if (limit > 0)
+                vitality += (int)dm2_v1_drops_rand16(&rt->session_rng,
+                                                     (uint16_t)limit) + 4;
+        }
+        vitality += hero->eability[4];
+        if (vitality < 10) vitality = 10;
+        if (vitality > 220) vitality = 220;
+        if (rt->source_stat_accumulator < vitality + 12) {
+            int gain = (hero->maxHP >> 7) + 1;
+            if (rt->source_sleeping) gain *= 2;
+            if (gain > hero->maxHP - hero->curHP)
+                gain = hero->maxHP - hero->curHP;
+            hero->curHP += (int16_t)gain;
+        }
+    }
+    if (((uint32_t)rt->tick_count & (rt->source_sleeping ? 63u : 255u)) == 0) {
+        for (int a = 0; a < DM2_NUM_ABILITIES; ++a) {
+            int current = (uint8_t)hero->ability[a][0];
+            int maximum = (uint8_t)hero->ability[a][1];
+            if (current < maximum)
+                ++current;
+            else if (current > maximum && maximum != 0)
+                current -= current / maximum;
+            hero->ability[a][0] = (int8_t)(uint8_t)current;
+        }
+    }
+    hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x0800u);
+    if (i + 1 == rt->source_v1e0976)
+        hero->heroflag = (int16_t)((uint16_t)hero->heroflag | 0x3000u);
+    dm2_runtime_copy_source_hero_to_snapshot(&rt->session_snapshot, i, hero);
+}
+
+/* SKWINSPX/src/v5/skhero.cpp:1777-1947. Health and ability recovery
+ * remain separate source branches. */
+static void dm2_runtime_update_mana_tick(DM2_V1_RuntimeState *rt)
+{
+    int accum;
+    if (!rt->source_party_valid || rt->source_party.heros_in_party <= 0 ||
+        rt->source_party.heros_in_party > DM2_MAX_HEROES) return;
+    accum = rt->source_stat_accumulator + 0x38;
+    if (accum > 0x80) accum -= 0x80;
+    rt->source_stat_accumulator = (int16_t)accum;
+    for (int i = 0; i < rt->source_party.heros_in_party; ++i) {
+        DM2_V1_Hero *hero = &rt->source_party.hero[i];
+        DM2_V1_HeroSkills skills;
+        int skill_sum, wisdom, gain, cost;
+        if (hero->curHP == 0 || i + 1 == rt->source_next_champion_number)
+            continue;
+        if (hero->curMP >= hero->maxMP) {
+            if (hero->curMP > hero->maxMP) {
+                --hero->curMP;
+                dm2_runtime_copy_source_hero_to_snapshot(
+                    &rt->session_snapshot, i, hero);
+            }
+            goto stamina_tick;
+        }
+        for (int a = 0; a < 5; ++a)
+            for (int b = 0; b < 4; ++b) {
+                skills.skill[a * 4 + b] = hero->skill[a][b];
+                skills.sbonus[a * 4 + b] = hero->sbonus[a][b];
+            }
+        skill_sum = dm2_v1_query_player_skill_lv(&skills, 3, 1, rt->source_sleeping != 0)
+                  + dm2_v1_query_player_skill_lv(&skills, 2, 1, rt->source_sleeping != 0);
+        /* get_adj_ability1(E_WIZARDRY, E_CUR), including its enchantment
+         * random draw only for the matching ability. */
+        wisdom = hero->ability[3][0];
+        if (hero->ench_power != 0 && hero->ench_aura == 5) {
+            int power = hero->ench_power > 100 ? 100 : hero->ench_power;
+            int limit = ((power * wisdom) >> 7) + 1;
+            if (limit > 0)
+                wisdom += (int)dm2_v1_drops_rand16(&rt->session_rng, (uint16_t)limit) + 4;
+        }
+        wisdom += hero->eability[3];
+        if (wisdom < 10) wisdom = 10;
+        if (wisdom > 220) wisdom = 220;
+        if (accum >= wisdom + skill_sum) goto stamina_tick;
+        gain = hero->maxMP / 40 + 1;
+        if (rt->source_sleeping) gain *= 2;
+        cost = 16 - skill_sum;
+        if (cost < 7) cost = 7;
+        cost *= gain;
+        {
+            DM2_RuntimeStaminaContext stamina;
+            DM2_V1_StaminaCallbacks callbacks;
+            memset(&stamina, 0, sizeof(stamina));
+            stamina.runtime = rt;
+            stamina.hero_index = i;
+            stamina.hero_state.cur_stamina = hero->curStamina;
+            stamina.hero_state.max_stamina = hero->maxStamina;
+            stamina.hero_state.hero_flag = (uint16_t)hero->heroflag;
+            callbacks.get_hero = dm2_runtime_stamina_get_hero;
+            callbacks.wound_player = dm2_runtime_stamina_wound_player;
+            (void)dm2_v1_adjust_stamina(i, (int16_t)cost, &callbacks, &stamina);
+            hero->curStamina = stamina.hero_state.cur_stamina;
+            hero->heroflag = (int16_t)stamina.hero_state.hero_flag;
+        }
+        if (gain > hero->maxMP - hero->curMP)
+            gain = hero->maxMP - hero->curMP;
+        hero->curMP += (int16_t)gain;
+        dm2_runtime_copy_source_hero_to_snapshot(&rt->session_snapshot, i, hero);
+stamina_tick:
+        dm2_runtime_update_stamina_tick(rt, i);
+        dm2_runtime_update_health_ability_tick(rt, i);
+    }
+}
+
 int dm2_v1_runtime_move(int dir) {
     DM2_V1_RuntimeState *rt = &g_dm2_runtime;
     DM2_V1_GameState *gs;
@@ -25207,9 +25419,9 @@ int dm2_v1_runtime_is_sleeping(void) {
 }
 
 void dm2_v1_runtime_set_sleeping(int sleeping) {
-    /* UI event 142/143 owns this one-bit source global. No timer or party
-     * state is invented here; the renderer only consumes the bit for the
-     * source gray overlay and the next source tick remains authoritative. */
+    /* SKWINSPX/v5/uiinput.cpp:459-485 admits event 142 only when
+     * glbNextChampionNumber is zero. Event 143 can still wake the party. */
+    if (sleeping && g_dm2_runtime.source_next_champion_number != 0) return;
     g_dm2_runtime.source_sleeping = sleeping != 0;
 }
 
@@ -26363,7 +26575,7 @@ static int16_t dm2_runtime_hand_skill_level(void *context,
     for (int major = 0; major < 5; ++major) {
         for (int minor = 0; minor < 4; ++minor) {
             int index = major * 4 + minor;
-            skills.skill[index] = (int16_t)hero->skill[major][minor];
+            skills.skill[index] = hero->skill[major][minor];
             skills.sbonus[index] = hero->sbonus[major][minor];
         }
     }
@@ -27676,6 +27888,9 @@ int dm2_v1_runtime_get_source_hero_state(
     out_state->absolute_direction = hero->absdir;
     out_state->hero_type = hero->herotype;
     out_state->cur_mp = hero->curMP;
+    out_state->cur_stamina = hero->curStamina;
+    for (int a = 0; a < DM2_NUM_ABILITIES; ++a)
+        out_state->ability_current[a] = (uint8_t)hero->ability[a][0];
     out_state->wizardry_skill = hero->ability[DM2_ABILITY_WIZARDRY][0];
     out_state->rune_count = hero->nrunes;
     out_state->weight = hero->weight;

@@ -3352,8 +3352,11 @@ static void test_csb_door_crush_reopens_on_party(void)
           profile.timeline_queue.eventCount >= 1,
           "F0241 applies F0324 damage to both champions and retries");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          (raw[real_format_square_offset(1, 0)] & 7u) == 0u,
+          "F0241 holds the reopened door for the extra source tick");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
           (raw[real_format_square_offset(1, 0)] & 7u) == 1u,
-          "F0241 closes after the occupied door reopens");
+          "F0241 resumes closing at source Map_Time plus two");
 }
 
 static void test_csb_door_closed_trigger_noop(void)
@@ -8454,7 +8457,7 @@ static void test_csb_f0326_shoot_pool_and_order(void)
     }
 }
 
-static void test_csb_f0406_shoot_facing(void)
+static void test_csb_f0406_shoot_facing_for_variant(int variant)
 {
     CSB_V1_RuntimeProfile profile;
     CSB_V1_DungeonData dungeon;
@@ -8470,6 +8473,7 @@ static void test_csb_f0406_shoot_facing(void)
     test_put_le16(raw, 86, THING_ENDOFLIST);
     raw[88] = 27; /* C05 arrow, class 10 */
     csb_v1_runtime_init(&profile, NULL);
+    profile.variant_id = variant;
     profile.dungeon_handle = &dungeon;
     profile.party_state_valid = 1;
     profile.party_state.ChampionCount = 1;
@@ -8482,8 +8486,9 @@ static void test_csb_f0406_shoot_facing(void)
     champion->Slots[CSB_V1_SLOT_READY_HAND] = THING_TYPE_WEAPON << 10;
     CHECK(!csb_v1_runtime_shoot_ready_hand(&profile, 0, &slot) &&
               champion->Direction == 1 && champion->Attributes == 0 &&
-              profile.projectiles.count == 0,
-          "F0407 invalid ammunition does not face the champion");
+              profile.projectiles.count == 0 &&
+              profile.audio_runtime.totalRequests == 0,
+          "F0407 invalid ammunition does not face the champion or request sound");
     champion->Slots[CSB_V1_SLOT_READY_HAND] = (THING_TYPE_WEAPON << 10) | 1;
     int fired = csb_v1_runtime_shoot_ready_hand(&profile, 0, &slot);
     CHECK(fired &&
@@ -8493,6 +8498,21 @@ static void test_csb_f0406_shoot_facing(void)
               profile.projectiles.entries[slot].reserved1 ==
                   ((THING_TYPE_WEAPON << 10) | 1),
           "F0407 valid SHOOT faces party before F0326 and preserves the C05");
+    CHECK(profile.audio_runtime.totalRequests == 1u &&
+              ((variant == CSB_V1_VARIANT_ST21_EN &&
+                profile.audio_runtime.pendingSoundIndex == 16) ||
+               (variant == CSB_V1_VARIANT_AMIGA31_EN &&
+                profile.audio_runtime.amigaPendingSoundIndex[0] == 13) ||
+               (variant == CSB_V1_VARIANT_FMTOWNS_EN &&
+                profile.audio_runtime.fmtownsPendingVolume[13] > 0)),
+          "F0407 SHOOT requests edition-specific M563 once after ammo validation");
+}
+
+static void test_csb_f0406_shoot_facing(void)
+{
+    test_csb_f0406_shoot_facing_for_variant(CSB_V1_VARIANT_ST21_EN);
+    test_csb_f0406_shoot_facing_for_variant(CSB_V1_VARIANT_AMIGA31_EN);
+    test_csb_f0406_shoot_facing_for_variant(CSB_V1_VARIANT_FMTOWNS_EN);
 }
 
 static void test_csb_f0216_natural_projectile_source_adapter(void)
@@ -17708,7 +17728,7 @@ static void test_native_champion_panel_is_not_death(void)
           "F0283 revival preserves the native PANEL flag");
 }
 
-static void test_csb_f0329_cursor_throw_ownership(void)
+static void test_csb_f0329_cursor_throw_ownership_for_variant(int variant)
 {
     CSB_V1_BootProfile *boot = calloc(1, sizeof(*boot));
     CSB_V1_DungeonData dungeon;
@@ -17722,6 +17742,7 @@ static void test_csb_f0329_cursor_throw_ownership(void)
     if (!boot) { CHECK(0, "F0329 fixture allocation"); return; }
     p = &boot->runtime;
     make_c38_giggler_steal_fixture(p, &dungeon, raw, sizeof(raw), 0);
+    p->variant_id = variant;
     dm1v1_event_queue_init(&p->timeline_queue, 0);
     dungeon.thing_data_bases[THING_TYPE_WEAPON] = 98;
     dungeon.thing_type_counts[THING_TYPE_WEAPON] = 1;
@@ -17749,12 +17770,27 @@ static void test_csb_f0329_cursor_throw_ownership(void)
           c->Load == 1 && c->Slots[CSB_V1_SLOT_ACTION_HAND] == keepsake &&
           restored == keepsake && p->party_state.LeaderHandThing == THING_NONE,
           "F0329 removes cursor weight exactly once and restores C01");
+    CHECK(p->audio_runtime.totalRequests == 1u &&
+              ((variant == CSB_V1_VARIANT_ST21_EN &&
+                p->audio_runtime.pendingSoundIndex == 16) ||
+               (variant == CSB_V1_VARIANT_AMIGA31_EN &&
+                p->audio_runtime.amigaPendingSoundIndex[0] == 13) ||
+               (variant == CSB_V1_VARIANT_FMTOWNS_EN &&
+                p->audio_runtime.fmtownsPendingVolume[13] > 0)),
+          "F0328 requests edition-specific M563 once through the native audio owner");
     CHECK(test_get_le16(raw, 100) == 0x8c02u &&
           p->acting_champion_ordinal == 1 && p->dungeon_view_palette_index == 4,
           "F0329 does not unequip or extinguish the cursor object");
     p->dungeon_handle = NULL;
     csb_v1_runtime_cleanup(p);
     free(boot);
+}
+
+static void test_csb_f0329_cursor_throw_ownership(void)
+{
+    test_csb_f0329_cursor_throw_ownership_for_variant(CSB_V1_VARIANT_ST21_EN);
+    test_csb_f0329_cursor_throw_ownership_for_variant(CSB_V1_VARIANT_AMIGA31_EN);
+    test_csb_f0329_cursor_throw_ownership_for_variant(CSB_V1_VARIANT_FMTOWNS_EN);
 }
 
 static void test_csb_f0338_torch_icon_tiers(void)

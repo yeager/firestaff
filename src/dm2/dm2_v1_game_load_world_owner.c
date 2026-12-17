@@ -230,6 +230,8 @@ static int dm2_v1_game_load_restore_saved_weather(
            sizeof(candidate->source_weather_chain));
     candidate->source_game_tick = dm2_v1_game_load_read_u32(saved + 0x00u,
                                                               big_endian);
+    candidate->source_last_champion_tick =
+        dm2_v1_game_load_read_u32(saved + 0x1au, big_endian);
     candidate->source_random_seed = dm2_v1_game_load_read_u32(saved + 0x04u,
                                                                 big_endian);
     candidate->source_weather_chain.zone_index = (int16_t)zone;
