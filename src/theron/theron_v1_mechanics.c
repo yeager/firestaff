@@ -17,6 +17,9 @@
  */
 
 #include "theron_v1_mechanics.h"
+#include "theron_v1_scene_motion_commit.h"
+#include "theron_v1_scene_world_source_internal.h"
+#include "theron_v1_scene_media_internal.h"
 #include "theron_v1_grid_step.h"
 #include "theron_v1_combat.h"
 #include "theron_v1_world.h"
@@ -933,6 +936,81 @@ Theron_MoveResult theron_v1_get_move_result(const Theron_V1_World *world, int di
 
 int theron_v1_move_party(Theron_V1_World *world, int direction) {
     return move_party_internal(world, direction);
+}
+
+#define MOTION_COMMIT_TAG UINT32_C(0x4d434631)
+
+bool theron_v1_scene_motion_commit_read(const uint8_t *track,size_t size,
+    const char *md5,TheronV1SceneMotionCommitSource *out)
+{
+    static const uint8_t transfer[]={0x73,0xb4,0x20,0x40,0x20,2,0,
+                                    0xa9,2,0x85,0xb3};
+    static const uint8_t facing[]={0xa5,0x3f,0x85,0xb1};
+    TheronV1SceneMotionCommitSource s={0};
+    uint8_t actual[sizeof transfer];
+    if (!out || !md5 || strlen(md5)!=32u ||
+        !theron_v1_scene_pose_owner_read(track,size,md5,&s.pose)) return false;
+    size_t base=(s.pose.jp?0x81800u:0x82000u)+6u*8192u;
+    if (!scene_media_copy_user(track,size,md5,base+0x1fcu,actual,sizeof transfer) ||
+        memcmp(actual,transfer,sizeof transfer) ||
+        !scene_media_copy_user(track,size,md5,base+0x212u,actual,sizeof facing) ||
+        memcmp(actual,facing,sizeof facing)) return false;
+    memcpy(s.md5,md5,33); s.tag=MOTION_COMMIT_TAG; *out=s; return true;
+}
+
+bool theron_v1_scene_motion_commit_floor(const TheronV1SceneMotionCommitSource *s,
+    Theron_V1_World *w,const TheronV1SceneRecordPoseAfterCalls *live,
+    const TheronV1SceneRecordPoseState *party_live,uint8_t high,uint8_t facing,
+    uint8_t command)
+{
+    TheronV1SceneRecordPoseXY xy;
+    TheronV1ScenePartyFields fields;
+    uint8_t tile;
+    if (!s || s->tag!=MOTION_COMMIT_TAG || !memchr(s->md5,0,sizeof s->md5) ||
+        !w || !live || !party_live || !theron_scene_world_source_matches(w,s->md5) ||
+        !theron_v1_source_level_requires_item_provenance(w) || w->transition_pending ||
+        command<THERON_ORIGINAL_COMMAND_MOVE_FORWARD ||
+        command>THERON_ORIGINAL_COMMAND_MOVE_LEFT || facing>3u ||
+        w->party.leader_dir!=facing ||
+        w->object_count<0 || w->object_count>THERON_MAX_OBJECTS ||
+        w->creature_count<0 || w->creature_count>THERON_MAX_CREATURES_PER_LEVEL ||
+        w->source_object_count>THERON_MAX_SOURCE_OBJECT_RECORDS ||
+        w->source_monster_count>THERON_MAX_SOURCE_MONSTERS ||
+        theron_v1_scene_record_pose_copy(&s->pose.pose,live,&xy)!=THERON_RECORD_POSE_COPIED ||
+        !theron_v1_scene_pose_party_store(&s->pose,party_live,high,&fields) ||
+        fields.x_27ee!=xy.x || fields.y_27ef!=xy.y) return false;
+    int direction=(facing+command-THERON_ORIGINAL_COMMAND_MOVE_FORWARD)&3;
+    int x=w->party.leader_x+g_theron_dir_dx[direction];
+    int y=w->party.leader_y+g_theron_dir_dy[direction];
+    if (x<0 || y<0 || x>255 || y>255 || xy.x!=x || xy.y!=y ||
+        !theron_v1_world_track02_runtime_tile(w,w->current_dungeon,w->current_level,x,y,&tile) ||
+        (tile>>5)!=THERON_TILE_OPEN || theron_v1_world_get_square(w,x,y)!=THERON_SQUARE_FLOOR)
+        return false;
+    for (int i=0;i<w->object_count;i++) {
+        const Theron_V1_Object *o=&w->objects[i];
+        if (o->dungeon_id==w->current_dungeon && o->level==w->current_level &&
+            o->x==x && o->y==y) return false;
+    }
+    for (unsigned i=0;i<w->source_object_count;i++) {
+        const Theron_V1_SourceObjectRecord *o=&w->source_objects[i];
+        if (o->dungeon_id==w->current_dungeon && o->level==w->current_level &&
+            o->x==x && o->y==y) return false;
+    }
+    for (unsigned i=0;i<w->source_monster_count;i++) {
+        const Theron_V1_SourceMonsterRecord *m=&w->source_monsters[i];
+        if (m->dungeon_id==w->current_dungeon && m->level==w->current_level &&
+            m->x==x && m->y==y) return false;
+    }
+    for (int i=0;i<w->creature_count;i++) {
+        const Theron_V1_Creature *c=&w->creatures[i];
+        if ((c->flags&THERON_CF_ACTIVE) && c->dungeon_id==w->current_dungeon &&
+            c->level==w->current_level && c->x==x && c->y==y) return false;
+    }
+    if (!queue_party_pose_change_events(w,w->current_level,w->party.leader_x,
+            w->party.leader_y,facing,1,w->current_level,x,y,facing,0)) return false;
+    w->party.leader_x=fields.x_27ee; w->party.leader_y=fields.y_27ef;
+    theron_v1_apply_post_move_effects(w);
+    return true;
 }
 
 int theron_v1_move_party_original_command(Theron_V1_World *world,

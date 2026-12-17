@@ -13560,3 +13560,24 @@ native scene or timing parity.
 - Added the source-backed nonraster IRQ timer and first joypad gate.
   See [IRQ tail](docs/source-lock/theron-disassembly/theron-host-irq-tail.md).
   The remaining joypad work and IRQ return remain explicit continuations.
+
+## 2026-12-17 — observed bitmap loop and directional IRQ
+
+- Added bounded $C515 tile and $C529 callback composition. The cold JP
+  stack identifies this as the observed bitmap route. See
+  [bitmap loop](docs/theron-v1-scene-bitmap-loop.md).
+- Corrected the mode-zero directional shadow's $D5C1 handoff and
+  mapped the $D26B entry through the authenticated bank selector.
+  The external call and nonzero mode remain explicit.
+
+- Connected the physical pad and IRQ timer tail to the live scene's
+  joypad continuation. See [live pad](docs/source-lock/theron-disassembly/theron-host-live-pad.md).
+
+- Verified $C529 register projections against 64 cold JP events. See
+  [bitmap loop trace](docs/theron-v1-scene-bitmap-loop-trace.md).
+- Added the source-backed $D5C1 display and $D2F9 refresh continuations.
+  The $D312 subroutine remains caller-owned. See
+  [direction display](docs/source-lock/theron-disassembly/theron-scene-direction-display-20261217.md).
+- Added a bounded ordinary-floor world commit for source-staged movement.
+  Its live coordinate producer remains unconnected. See
+  [floor commit](docs/source-lock/theron-disassembly/theron-native-floor-commit.md).

@@ -1,5 +1,6 @@
 #include "theron_v1_scene_direction_zero.h"
 #include "theron_v1_scene_media_internal.h"
+#include <string.h>
 
 static uint32_t fingerprint(const uint8_t *p,size_t n)
 {
@@ -18,9 +19,12 @@ bool theron_v1_scene_direction_zero_read(const uint8_t *track,size_t size,
     size_t bank=(jp?0x81800u:0x82000u)+3u*8192u;
     unsigned code=jp?0xd26bu:0xd279u, row=jp?0xd616u:0xd624u;
     unsigned table=jp?0xd626u:0xd634u;
-    uint8_t bytes[142];
+    uint8_t bytes[142], mapper[10];
+    static const uint8_t map_code[]={0x08,0x48,0x18,0x65,0x00,0x53,0x08,0x68,0x28,0x60};
     TheronV1SceneDirectionZeroSource s={0};
-    if (!scene_media_copy_user(track,size,md5,bank+(code&8191u),bytes,sizeof bytes) ||
+    if (!scene_media_copy_user(track,size,md5,bank-3u*8192u+(jp?0x4e7u:0x4edu),mapper,sizeof mapper) ||
+        memcmp(mapper,map_code,sizeof mapper) ||
+        !scene_media_copy_user(track,size,md5,bank+(code&8191u),bytes,sizeof bytes) ||
         fingerprint(bytes,sizeof bytes)!=(jp?UINT32_C(0x39ded82d):UINT32_C(0xb2258351)) ||
         !scene_media_copy_user(track,size,md5,bank+(row&8191u),s.rows,sizeof s.rows) ||
         fingerprint(s.rows,sizeof s.rows)!=UINT32_C(0x2b0759e7) ||
@@ -57,13 +61,13 @@ TheronV1SceneDirectionZeroRoute theron_v1_scene_direction_zero_begin(
     s.tmp_291f=(uint8_t)sum;
     sum=(unsigned)source->table[65u+x]+s.x_2e7a+(sum>>8u);
     s.x_2e7a=(uint8_t)sum;
-    s.x_hi_2e7b=(uint8_t)(s.x_hi_2e7b+(sum>>8u));
     ++s.step_2921;
     if (s.step_2921>=7u) {
         s.step_2921=0;
         uint8_t phase=(uint8_t)(s.phase_2920+8u);
         if (phase<0x20u) s.phase_2920=phase;
     }
+    /* Both the BCC at $D2D5 and the phase-update path reach $D2E7. */
     *state=s;
     return THERON_DIRECTION_ZERO_CALL_D5C1;
 }

@@ -47,6 +47,16 @@ typedef struct {
     TheronV1SceneLiveIrq *irq;
     unsigned stage;
 } TheronV1SceneDirectionZeroContinuation;
+/* Enter at the live IRQ's $D26B call. $44E7 maps $00+3 into MPR3
+ * before the mode-zero branch. This bounded route requires $00=$68,
+ * MPR1=$F8, MPR2=$68, MPR6=$6B, and binary arithmetic. MPR3 is
+ * updated on success only. Other modes/mappings remain caller-owned.
+ * The return identifies the $D5C1 external call or the negative-row
+ * return; finish with zero_finish after applying any external effects. */
+TheronV1SceneDirectionZeroRoute theron_v1_scene_direction_queue_d26b_zero_begin(
+    const TheronV1SceneDirectionQueueSource *,TheronV1SceneLiveIrq *,
+    TheronV1SceneDirectionZeroState *,TheronV1SceneDirectionZeroContinuation *,
+    uint8_t base_0000,uint8_t mpr[8],bool decimal_mode);
 TheronV1SceneDirectionZeroRoute theron_v1_scene_direction_queue_zero_begin(
     const TheronV1SceneDirectionQueueSource *,TheronV1SceneLiveIrq *,
     TheronV1SceneDirectionZeroState *,TheronV1SceneDirectionZeroContinuation *,

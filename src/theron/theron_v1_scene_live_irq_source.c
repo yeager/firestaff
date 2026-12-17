@@ -1,4 +1,5 @@
 #include "theron_v1_scene_live_irq_source.h"
+#include "theron_v1_host_live_pad.h"
 
 enum { IDLE, PAD, D26B, CC4D, BLOCKED, RESET };
 
@@ -62,6 +63,22 @@ TheronV1SceneLiveIrqResult theron_v1_scene_live_irq_begin(
     return THERON_LIVE_IRQ_POLL_PAD;
 }
 
+static TheronV1SceneLiveIrqResult joypad_continue(TheronV1SceneLiveIrq *irq)
+{
+    TheronV1SceneJoypadRoute route = theron_v1_scene_joypad_begin(irq->pad, irq->sprites);
+    if (route == THERON_JOYPAD_CALL_D26B) {
+        irq->stage = D26B;
+        return THERON_LIVE_IRQ_CALL_D26B;
+    }
+    if (route == THERON_JOYPAD_POST_READY) return post(irq);
+    if (route == THERON_JOYPAD_DONE) {
+        *irq = (TheronV1SceneLiveIrq){0};
+        return THERON_LIVE_IRQ_DONE;
+    }
+    irq->stage = BLOCKED;
+    return THERON_LIVE_IRQ_INVALID;
+}
+
 TheronV1SceneLiveIrqResult theron_v1_scene_live_irq_pad(
     TheronV1SceneLiveIrq *irq, uint8_t first, uint8_t second)
 {
@@ -77,18 +94,7 @@ TheronV1SceneLiveIrqResult theron_v1_scene_live_irq_pad(
         return THERON_LIVE_IRQ_INVALID;
     }
     /* $4349/$434C increments the timer before $4701/$4707. */
-    TheronV1SceneJoypadRoute route = theron_v1_scene_joypad_begin(irq->pad, irq->sprites);
-    if (route == THERON_JOYPAD_CALL_D26B) {
-        irq->stage = D26B;
-        return THERON_LIVE_IRQ_CALL_D26B;
-    }
-    if (route == THERON_JOYPAD_POST_READY) return post(irq);
-    if (route == THERON_JOYPAD_DONE) {
-        *irq = (TheronV1SceneLiveIrq){0};
-        return THERON_LIVE_IRQ_DONE;
-    }
-    irq->stage = BLOCKED;
-    return THERON_LIVE_IRQ_INVALID;
+    return joypad_continue(irq);
 }
 
 TheronV1SceneLiveIrqResult theron_v1_scene_live_irq_after_d26b(TheronV1SceneLiveIrq *irq)
@@ -104,4 +110,36 @@ TheronV1SceneLiveIrqResult theron_v1_scene_live_irq_after_cc4d(TheronV1SceneLive
         !theron_v1_scene_joypad_finish(irq->pad)) return THERON_LIVE_IRQ_INVALID;
     *irq = (TheronV1SceneLiveIrq){0};
     return THERON_LIVE_IRQ_DONE;
+}
+
+TheronV1SceneLiveIrqResult theron_v1_scene_live_irq_host_pad(
+    TheronV1SceneLiveIrq *irq,const TheronV1HostPadSource *pad_source,
+    const TheronV1HostIrqTailSource *tail_source,TheronV1SystemIrq1Cpu *cpu,
+    const TheronV1HostCpuIrqBus *bus)
+{
+    if (!irq || irq->stage!=PAD || !irq->clock || !irq->pad || !irq->sprites ||
+        irq->clock->irq.stage!=2 || !pad_source || !tail_source ||
+        !pad_source->ready || !tail_source->ready || pad_source->jp!=tail_source->jp)
+        return THERON_LIVE_IRQ_INVALID;
+    TheronV1HostPadResult sample;
+    TheronV1HostPadRoute pad_route=theron_v1_host_pad_irq(pad_source,cpu,bus,&sample);
+    if (pad_route==THERON_HOST_PAD_INVALID) return THERON_LIVE_IRQ_INVALID;
+    irq->pad->input_28b8=sample.latched;
+    if (pad_route==THERON_HOST_PAD_RESET) {
+        irq->stage=RESET;
+        return THERON_LIVE_IRQ_RESET_E000;
+    }
+    /* The physical pad has already latched $28B8 and executed RTS.
+     * Failure from here cannot be retried as a fresh pad poll. */
+    if (bus->peek(bus->context,0x28b8)!=sample.latched) {
+        irq->stage=BLOCKED; return THERON_LIVE_IRQ_INVALID;
+    }
+    TheronV1HostIrqTailRoute tail=theron_v1_host_irq_tail(
+        tail_source,cpu,bus,irq->clock,irq->sprites);
+    if (tail==THERON_IRQ_TAIL_GATE_RETURN) {
+        *irq=(TheronV1SceneLiveIrq){0}; return THERON_LIVE_IRQ_DONE;
+    }
+    if (tail==THERON_IRQ_TAIL_JOYPAD_CONTINUE) return joypad_continue(irq);
+    irq->stage=BLOCKED;
+    return THERON_LIVE_IRQ_INVALID;
 }

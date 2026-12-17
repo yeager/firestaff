@@ -43,6 +43,8 @@ MANIFEST = VERIFY_DIR / "manifest.json"
 REPORT = ROOT / "parity-evidence" / f"{PASS}.md"
 
 SCENE_EVIDENCE_TESTS = (
+    "theron_v1_scene_bitmap_loop",
+    "theron_v1_scene_bitmap_loop_trace",
     "theron_v1_scene_direct",
     "theron_v1_scene_plane",
     "theron_v1_scene_row_prefix",
@@ -50,6 +52,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_bitmap_advance_bus",
     "theron_v1_host_pad_irq",
     "theron_v1_host_irq_tail",
+    "theron_v1_host_live_pad",
     "theron_v1_scene_initial_slots_jp",
     "theron_v1_scene_initial_slots_trace",
     "theron_v1_scene_cold_camera_trace",
@@ -185,6 +188,8 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_square_scan",
     "theron_v1_scene_visibility_target",
     "theron_v1_scene_direction_zero_queue",
+    "theron_v1_scene_direction_display",
+    "theron_v1_scene_motion_commit",
     "theron_v1_bitmap_lookup_cold_trace",
     "theron_v1_boot_scene_draw_jp",
     "theron_v1_scene_ground_plain",

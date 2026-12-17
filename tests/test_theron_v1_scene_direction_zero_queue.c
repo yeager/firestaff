@@ -39,7 +39,24 @@ static void check(const TheronV1SceneDirectionQueueSource *src,unsigned held,
     assert(theron_v1_scene_direction_queue_zero_begin(src,&irq,&state,&call,true)==
         THERON_DIRECTION_ZERO_INVALID);
     assert(!memcmp(&state,&before,sizeof state) && !call.stage && !call.irq);
-    assert(theron_v1_scene_direction_queue_zero_begin(src,&irq,&state,&call,false)==want);
+    uint8_t mpr[8]={0xff,0xf8,0x68,0x72,0x79,0x70,0x6b,0};
+    uint8_t old_mpr[8]; memcpy(old_mpr,mpr,sizeof mpr);
+    assert(theron_v1_scene_direction_queue_d26b_zero_begin(src,&irq,&state,&call,
+        0x67,mpr,false)==THERON_DIRECTION_ZERO_INVALID);
+    assert(!memcmp(mpr,old_mpr,sizeof mpr) && !memcmp(&state,&before,sizeof state));
+    for (unsigned slot=1;slot<=6;slot++) {
+        if (slot!=1 && slot!=2 && slot!=6) continue;
+        mpr[slot]^=1;
+        assert(theron_v1_scene_direction_queue_d26b_zero_begin(src,&irq,&state,&call,
+            0x68,mpr,false)==THERON_DIRECTION_ZERO_INVALID);
+        mpr[slot]^=1;
+    }
+    assert(theron_v1_scene_direction_queue_d26b_zero_begin(src,&irq,&state,&call,
+        0x68,mpr,true)==THERON_DIRECTION_ZERO_INVALID);
+    assert(theron_v1_scene_direction_queue_d26b_zero_begin(src,&irq,&state,&call,
+        0x68,mpr,false)==want);
+    old_mpr[3]=0x6b;
+    assert(!memcmp(mpr,old_mpr,sizeof mpr));
     assert(!memcmp(&state,&expected,sizeof state));
     assert(pad.byte_2920==state.phase_2920 && pad.byte_2921==state.step_2921);
     assert(sprites.x_low[0]==state.x_2e7a && sprites.y_low[0]==state.y_2e3a &&

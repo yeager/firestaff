@@ -27,11 +27,10 @@ static TheronV1SceneDirectionZeroRoute reference(
     s->y_2e3a=y&255;
     s->flags_2eba=(s->flags_2eba+(src->table[offset+1]>=128)+(y>=256))&1;
     unsigned x=s->tmp_291f+src->table[offset+64]+
-        ((unsigned)s->x_2e7a<<8)+((unsigned)src->table[offset+65]<<8)+
-        ((unsigned)s->x_hi_2e7b<<16);
+        ((unsigned)s->x_2e7a<<8)+((unsigned)src->table[offset+65]<<8);
     s->tmp_291f=x&255;
     s->x_2e7a=(x>>8)&255;
-    s->x_hi_2e7b=(x>>16)&255;
+    /* $D2CA stores only the low sprite coordinate byte. */
     s->step_2921=(uint8_t)(s->step_2921+1);
     if (s->step_2921>=7) {
         s->step_2921=0;
