@@ -446,3 +446,15 @@ For Japanese frame 1605, all 108 projected candidates matched unique
 VDP1 records. Of these, 27 also passed the independent scene instance
 comparison. These are command matches in the capture and do not establish
 texture ownership, command-list ordering or full-frame parity.
+
+## VDP1 packet encoding
+
+`nexus_v1_scene_vdp1_packet` encodes a textured candidate into 32
+big-endian bytes. The caller supplies the link, Gouraud and reserved words.
+It rejects an invalid command type or short output buffer without writing.
+
+Add `--packet-library /path/to/packet.so` alongside `--vdp1` to verify
+the encoded bytes. The comparison supplies those three words from the
+matched VDP1 record. All 108 projected candidates and all 27 independently
+matched instances encoded to the captured words. Link generation and
+Gouraud state ownership remain open.

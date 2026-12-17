@@ -7,7 +7,7 @@ import csv
 import subprocess
 from pathlib import Path
 
-from nexus_ymir_vdp1_face_join import load_vdp1_faces, match_vdp1_face
+from nexus_ymir_vdp1_face_join import (load_vdp1_faces, match_vdp1_face, verify_vdp1_packet, PacketState)
 
 from verify_nexus_ymir_scene_clip_face import INITIAL, capture, signed32
 from verify_nexus_ymir_scene_face_candidate import Output, U8, P8
@@ -52,7 +52,16 @@ def main():
     parser.add_argument("--frame", type=int, required=True)
     parser.add_argument("--require-matches", type=int, default=1)
     parser.add_argument("--vdp1", type=Path, help="Optional VDP1 command trace directory")
+    parser.add_argument("--packet-library", type=Path, help="Optional native VDP1 packet encoder")
     args = parser.parse_args()
+    if args.packet_library and not args.vdp1:
+        parser.error("--packet-library requires --vdp1")
+    packet_fn = None
+    if args.packet_library:
+        from verify_nexus_ymir_scene_face_candidate import Texture
+        packet_lib = ctypes.CDLL(str(args.packet_library.resolve()))
+        packet_fn = packet_lib.nexus_v1_scene_vdp1_packet
+        packet_fn.argtypes = [ctypes.POINTER(Texture), ctypes.POINTER(PacketState), P8, ctypes.c_size_t]
     vdp1 = load_vdp1_faces(args.vdp1, args.frame) if args.vdp1 else None
     headers = load_headers(args.retail, args.repo, args.command)
     nodes = load_scene_nodes(args.scene, args.dm_bin, args.scene_library, args.frame, args.root)
@@ -258,6 +267,9 @@ def main():
             if exact and vdp1 is not None:
                 kind = match_vdp1_face(vdp1, words, out.texture.corners)
                 stats["vdp1_" + kind] += 1
+                if packet_fn and kind == "unique":
+                    verify_vdp1_packet(vdp1, words, out.texture, packet_fn)
+                    stats["packet_exact"] += 1
     print("Scene instance face candidates", dict(stats))
     return int(stats["exact"] < args.require_matches or stats["mismatch"] != 0 or
                (vdp1 is not None and (stats["vdp1_missing"] or stats["vdp1_ambiguous"])))

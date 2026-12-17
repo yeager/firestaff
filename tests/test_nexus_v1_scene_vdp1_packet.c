@@ -1,0 +1,29 @@
+#include "nexus_v1_scene_vdp1_packet.h"
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include <assert.h>
+#include <string.h>
+
+int main(void)
+{
+    Nexus_V1_SceneTextureFace face = {{0x12345678,0xabcdef01,0,0xffffffff},0,
+                                      {0x1002,0x1234,0x5678,0x9abc,0xdef0}};
+    Nexus_V1_SceneVdp1PacketState state = {0x1357,0x2468,0x9876};
+    const uint8_t expected[32] = {
+        0x10,0x02,0x13,0x57,0x12,0x34,0x56,0x78,0x9a,0xbc,0xde,0xf0,
+        0x12,0x34,0x56,0x78,0xab,0xcd,0xef,0x01,0,0,0,0,0xff,0xff,0xff,0xff,
+        0x24,0x68,0x98,0x76
+    };
+    uint8_t output[32], saved[32];
+    memset(output,0x5a,sizeof(output)); memcpy(saved,output,sizeof(output));
+    assert(!nexus_v1_scene_vdp1_packet(&face,&state,output,31));
+    assert(!memcmp(output,saved,sizeof(output)));
+    face.words.control=0x8002;
+    assert(!nexus_v1_scene_vdp1_packet(&face,&state,output,32));
+    assert(!memcmp(output,saved,sizeof(output)));
+    face.words.control=0x1002;
+    assert(nexus_v1_scene_vdp1_packet(&face,&state,output,32));
+    assert(!memcmp(output,expected,sizeof(output)));
+    return 0;
+}
