@@ -797,10 +797,80 @@ static TheronV1LoadedEntryResult loaded_setup_call(TheronV1SceneColdMappedBus *b
 #undef CHECK
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
+/* Bank-$80 helper called at $831E. Its nested BSRs initialize the
+ * parameter block and transfer the source palette to the live VCE. */
+static TheronV1LoadedEntryResult loaded_bank_helper(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
+        b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 ||
+        b->mpr[3]!=0x81 || b->mpr[4]!=0x84 || b->mpr[7]!=0)
+        return THERON_LOADED_ENTRY_INVALID;
+#define CHECK(x) do { if (!(x)) return THERON_LOADED_ENTRY_INVALID; } while (0)
+#define READ(a,v) theron_v1_scene_cold_bus_read(b,(a),(v))
+#define WRITE(a,v) theron_v1_scene_cold_bus_write(b,(a),(v))
+    uint8_t v,lo,hi;
+    CHECK(READ(0x831f,&v) && (v==0x57 || v==0x27));
+    uint16_t base=(uint16_t)(0x5e00u|v), palette=(uint16_t)(base+0x38u);
+    uint8_t code[]={0x9c,0x9c,0x4f,0x73,0x9c,0x4f,0x9d,0x4f,0x37,0,
+        0x44,0x1a,0x44,0x0b,0xa5,0x0c,0x8d,0xd9,0x4f,0xa5,0x0d,0x8d,0xda,0x4f,0x60,
+        0xad,0xdb,0x4f,0x8d,0xd5,0x4f,0xad,0xdc,0x4f,0x8d,0xd6,0x4f,0x60,
+        0xa9,0xe0,0x8d,0x02,0x04,0xa9,0,0x8d,0x03,0x04,
+        0xe3,(uint8_t)palette,(uint8_t)(palette>>8),0x04,0x04,0x40,0,0x60};
+    for (unsigned i=0;i<sizeof code;i++) CHECK(READ((uint16_t)(base+i),&v) && v==code[i]);
+    TheronV1ColdCpu c=*cpu;
+    unsigned off=(uint16_t)(c.pc-base),n=0;
+    bool sub1=off>=0x26u && off<=0x37u, sub2=off>=0x19u && off<=0x25u;
+    unsigned depth=sub1 || sub2 ? 2u : 0u;
+    if (depth) CHECK(dir_frame(b,c.sp,0,(uint16_t)(base+(sub1 ? 0x0bu : 0x0du))));
+    CHECK(dir_frame(b,c.sp,depth,0x8320) && dir_frame(b,c.sp,depth+2u,0x8023) &&
+        dir_frame(b,c.sp,depth+4u,0x4013));
+    switch (off) {
+    case 0: CHECK(WRITE(0x4f9c,0)); c.pc+=3; n=5; break;
+    case 3: case 0x30: {
+        uint16_t src=off==3 ? 0x4f9c : palette;
+        unsigned length=off==3 ? 55u : 64u;
+        CHECK(push(b,&c,c.y) && push(b,&c,c.a) && push(b,&c,c.x));
+        for (unsigned i=0;i<length;i++) {
+            CHECK(READ((uint16_t)(src+i),&v));
+            CHECK(WRITE(off==3 ? (uint16_t)(0x4f9du+i) : (uint16_t)(0x0404u+(i&1u)),v));
+        }
+        CHECK(dir_pop(b,&c,&c.x) && dir_pop(b,&c,&c.a) && dir_pop(b,&c,&c.y));
+        c.pc+=7; n=17u+6u*length; break;
+    }
+    case 0x0a: case 0x0c: {
+        uint16_t ret=(uint16_t)(c.pc+1u);
+        CHECK(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+        c.pc=(uint16_t)(base+(off==0x0a ? 0x26u : 0x19u)); n=8; break;
+    }
+    case 0x0e: case 0x13:
+        CHECK(READ(off==0x0e ? 0x200c : 0x200d,&c.a)); nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0x10: case 0x15:
+        CHECK(WRITE(off==0x10 ? 0x4fd9 : 0x4fda,c.a)); c.pc+=3; n=5; break;
+    case 0x19: case 0x1f:
+        CHECK(READ(off==0x19 ? 0x4fdb : 0x4fdc,&c.a)); nz(&c,c.a); c.pc+=3; n=5; break;
+    case 0x1c: case 0x22:
+        CHECK(WRITE(off==0x1c ? 0x4fd5 : 0x4fd6,c.a)); c.pc+=3; n=5; break;
+    case 0x26: case 0x2b:
+        c.a=off==0x26 ? 0xe0 : 0; nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x28: case 0x2d:
+        CHECK(WRITE(off==0x28 ? 0x0402 : 0x0403,c.a)); c.pc+=3; n=5; break;
+    case 0x18: case 0x25: case 0x37:
+        CHECK(dir_pop(b,&c,&lo) && dir_pop(b,&c,&hi));
+        c.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); n=7; break;
+    default: return THERON_LOADED_ENTRY_INVALID;
+    }
+#undef WRITE
+#undef READ
+#undef CHECK
+    *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
+}
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
     if (!cpu) return THERON_LOADED_ENTRY_INVALID;
+    if (cpu->pc>=0x5e27u && cpu->pc<=0x5e8eu)
+        return loaded_bank_helper(b,cpu,cycles);
     if (cpu->pc>=0x8302u && cpu->pc<=0x831eu)
         return loaded_setup_call(b,cpu,cycles);
     if (cpu->pc==0x8021u || (cpu->pc>=0x82f6u && cpu->pc<=0x8300u) ||

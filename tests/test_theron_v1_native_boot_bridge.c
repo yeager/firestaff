@@ -122,7 +122,7 @@ int main(int argc,char **argv)
     uint32_t *pixels=NULL;
     bool scan_active=false;
     bool mouse_checked=false;
-    bool checkpoint_seen=false, ram_call_seen=false;
+    bool checkpoint_seen=false, ram_call_seen=false, helper_seen=false;
     bool directory_seen=false, directory_helper_seen=false, response_seen=false, status_seen=false, return_seen=false;
     TheronV1BootBridgeResult r=THERON_BOOT_BRIDGE_STEP;
     while (steps++<20000000 && r!=THERON_BOOT_BRIDGE_BOUNDARY) {
@@ -164,6 +164,9 @@ int main(int argc,char **argv)
             assert(stage->runtime.host.cpu.sp==0xfc);
             assert(theron_v1_scene_cold_bus_read(bus,0x3172,&opcode) && opcode==0x44);
             assert(theron_v1_scene_cold_bus_read(bus,0x3173,&opcode) && opcode==3);
+        }
+        if (!helper_seen && stage->runtime.host.cpu.pc==(jp ? 0x5e57 : 0x5e27)) {
+            helper_seen=true;
         }
         if (stage->runtime.host.cpu.pc==0xeb8f) directory_seen=true;
         if (directory_seen && stage->runtime.host.cpu.pc==0xeff1) directory_helper_seen=true;
@@ -226,12 +229,17 @@ int main(int argc,char **argv)
             r,stage->runtime.host.cpu.pc,stage->runtime.host.cpu.p,stage->runtime.host.cpu.sp,
             ram[0x241],ram[0x249],steps,frames);
     assert(r==THERON_BOOT_BRIDGE_BOUNDARY && !theron_v1_native_boot_bridge_vector(bridge));
-    if (stage->runtime.host.cpu.pc!=(jp ? 0x5e57 : 0x5e27) || stage->runtime.host.cpu.sp!=0xf8)
+    if (stage->runtime.host.cpu.pc!=0x8321 || stage->runtime.host.cpu.sp!=0xfa)
         fprintf(stderr,"Unexpected boot boundary pc=%04x sp=%02x steps=%u\n",
             stage->runtime.host.cpu.pc,stage->runtime.host.cpu.sp,steps);
-    assert(checkpoint_seen && ram_call_seen && stage->runtime.host.cpu.pc==(jp ? 0x5e57 : 0x5e27) && stage->runtime.host.cpu.sp==0xf8);
+    assert(checkpoint_seen && ram_call_seen && stage->runtime.host.cpu.pc==0x8321 && stage->runtime.host.cpu.sp==0xfa);
     assert(stage->runtime.host.bus.mpr[2]==0x80);
-    assert(ram[0x1f9]==0x20 && ram[0x1fa]==0x83);
+    assert(helper_seen && vce.address==0x100);
+    for (unsigned i=0;i<32;i++) {
+        unsigned off=(jp ? 0x1e8fu : 0x1e5fu)+2u*i;
+        assert(vce.colors[0xe0u+i]==(uint16_t)(cd[24u*8192u+off] |
+            ((uint16_t)(cd[24u*8192u+off+1u]&1u)<<8)));
+    }
     assert(ram[0x1fb]==0x23 && ram[0x1fc]==0x80 &&
         ram[0x1fd]==0x13 && ram[0x1fe]==0x40);
     assert(ram[0x0c]==0x30 && ram[0x0d]==0x83);
@@ -240,7 +248,7 @@ int main(int argc,char **argv)
     for (unsigned i=0x100b;i<=0x100d;i++) assert(ram[i]==0);
     for (unsigned i=0x107a;i<=0x10a2;i++) assert(ram[i]==0);
     for (unsigned i=0x10a3;i<=0x10f2;i++) assert(ram[i]==0xff);
-    fprintf(stderr,"Native boot bridge reached the bank-$80 helper after %u steps and %u frames\n",steps,frames);
+    fprintf(stderr,"Native boot bridge reached $8321 after %u steps and %u frames\n",steps,frames);
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);

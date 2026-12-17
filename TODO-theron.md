@@ -3390,3 +3390,5 @@ Continue the scene reference after its live lookup call.
 Continue the loaded startup bank helper after the setup handoff.
 
 Continue the scene reference mapper and remaining trampoline boundaries.
+
+Continue loaded startup after $8321.
