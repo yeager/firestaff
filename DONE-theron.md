@@ -13724,3 +13724,5 @@ native scene or timing parity.
 - Source-backed reset execution now reaches $CB22, including the RAM clear transfers. The full reset-to-game boot remains open. Regional startup graphics polling and pointer dispatch continue through the next hardware boundary.
 
 - The [native TOC resolver](docs/theron-native-cd-toc.md) resolves the supported original per-track CUE layout, authenticates the data tracks, and checks malformed inputs. Reset now continues through the source-backed CD control toggle to $CB57.
+
+- Native reset continues through $CB63 with live CD control and hardware initialization I/O. The next reset service remains open.

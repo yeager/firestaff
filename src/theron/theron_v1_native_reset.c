@@ -160,7 +160,48 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
     case 0xe8ff:
         if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
         c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
-    case 0xcb57: return THERON_NATIVE_RESET_BOUNDARY;
+    case 0xcb57: case 0xcb5a:
+        if (!theron_v1_scene_cold_bus_write(r->bus,c.pc==0xcb57 ? 0x1802 : 0x180f,0)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xcb5d:
+        if (!call(r,&c,0xcb5f,0xf37f)) goto fault;
+        *cycles=7; break;
+    case 0xf37f: c.a=0x80; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xf381:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x180d,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xf384: case 0xf387: case 0xf38f:
+        if (!theron_v1_scene_cold_bus_write(r->bus,c.pc==0xf384 ? 0x180d : c.pc==0xf387 ? 0x180b : 0x180e,0)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xf38a: c.a=0x6f; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xf38c:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x1802,&lo) ||
+            !theron_v1_scene_cold_bus_write(r->bus,0x1802,(uint8_t)(lo|c.a))) goto fault;
+        c.p=(uint8_t)((c.p&~0xc2u)|(lo&0xc0u)|((lo&c.a) ? 0u : 2u));
+        c.pc+=3; *cycles=7; break;
+    case 0xf392:
+        if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
+    case 0xcb60:
+        if (!call(r,&c,0xcb62,0xf354)) goto fault;
+        *cycles=7; break;
+    case 0xf354:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x1803,&lo)) goto fault;
+        c.p=(uint8_t)((c.p&~0xc2u)|(lo&0xc0u)|((lo&0x10u) ? 0u : 2u));
+        c.pc+=4; *cycles=8; break;
+    case 0xf358: c.pc=(c.p&2u) ? 0xf362 : 0xf35a; *cycles=(c.p&2u) ? 4 : 2; break;
+    case 0xf35a:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x1807,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xf35d:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x227e,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xf360: c.p&=(uint8_t)~1u; c.pc++; *cycles=2; break;
+    case 0xf362: c.p|=1u; c.pc++; *cycles=2; break;
+    case 0xf361: case 0xf363:
+        if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
+    case 0xcb63: return THERON_NATIVE_RESET_BOUNDARY;
     default: goto fault;
     }
     *r->cpu=c; return THERON_NATIVE_RESET_STEP;

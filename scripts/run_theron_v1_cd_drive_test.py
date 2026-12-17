@@ -67,14 +67,16 @@ def main():
             raise ValueError("Unsupported CUE track mode")
     track19 = cue.parent / entries[-1][2]
     args.scratch.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(mode="w", dir=args.scratch, suffix=".toc") as toc:
+    with tempfile.TemporaryDirectory(dir=args.scratch) as temporary:
+        toc_path = Path(temporary) / "disc.toc"
+        toc = toc_path.open("w")
         toc.write(f"{len(rows)} {position}\n")
         for row in rows:
             toc.write("%d %d %d\n" % row)
-        toc.flush()
+        toc.close()
         command = [str(args.test), str(track), track_md5]
         if args.kind == "toc":
-            command += [str(track19), "f9f069a5e489b91207f3156059b756f1", str(cue), toc.name]
+            command += [str(track19), "f9f069a5e489b91207f3156059b756f1", str(cue), str(toc_path)]
             result = subprocess.run(command).returncode
             if result:
                 return result
@@ -100,9 +102,9 @@ def main():
                         return result
             return 0
         if args.kind == "launch":
-            command += [str(track19), "f9f069a5e489b91207f3156059b756f1", toc.name]
+            command += [str(track19), "f9f069a5e489b91207f3156059b756f1", str(toc_path)]
         else:
-            command.append(toc.name)
+            command.append(str(toc_path))
             if args.kind == "drive":
                 command.append(str(track19))
         return subprocess.run(command).returncode
