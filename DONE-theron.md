@@ -1,3 +1,10 @@
+## 2026-12-17 — extend IRQ1 mapping and restore
+
+IRQ1 executes the alternate mapped-memory prefix and reuses the reset
+controller poll. A separate timed epilogue restores the live stack.
+JP/US tests cover both IRQ1 paths and the restore adapter on trv2.
+The intervening service calls remain open.
+
 ## 2026-12-17 — execute the reset VRAM clear
 
 The $E5DA routine writes 256 words through the VDC ports and returns

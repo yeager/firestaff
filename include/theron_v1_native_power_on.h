@@ -39,4 +39,16 @@ typedef enum {
  * interrupted CPU state. A winning vector leaves reset suspended. */
 TheronV1PowerIrqResult theron_v1_native_power_on_irq_resume(
     TheronV1NativePowerOn *,uint8_t previous_p,uint16_t *vector);
+typedef enum {
+    THERON_POWER_RESTORE_INVALID=-1,
+    THERON_POWER_RESTORE_STEP=0,
+    THERON_POWER_RESTORE_FRAME,
+    THERON_POWER_RESTORE_READY
+} TheronV1PowerRestoreResult;
+/* Execute the verified System Card PLY/PLX/PLA/RTI epilogue at $E8DF.
+ * Keep remaining_master across calls and frame wraps. READY leaves the
+ * reset window suspended at $CB27. Sample again through irq_resume before
+ * running reset. The caller must execute the preceding handler first. */
+TheronV1PowerRestoreResult theron_v1_native_power_on_irq_restore(
+    TheronV1NativePowerOn *,uint64_t *remaining_master,uint64_t budget);
 #endif

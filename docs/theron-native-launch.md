@@ -41,3 +41,8 @@ remain separate operations.
 The power-on owner tracks the interrupt mask at the HuC6280 register
 mirrors. Status reads combine the live device lines, and timer acknowledgement
 clears only the timer latch. IRQ sampling does not read the hardware registers.
+
+IRQ1 can reuse the reset controller poll and execute the mapped-memory
+prefix through $E732. The $E8DF–$E8E2 epilogue restores registers and
+the interrupted PC with a resumable clock. The intervening IRQ services
+and other interrupt branches still need integration.

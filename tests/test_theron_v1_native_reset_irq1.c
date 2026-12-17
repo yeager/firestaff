@@ -81,20 +81,20 @@ int main(int argc,char **argv)
             assert(theron_v1_native_reset_irq_enter(owner,sample,&entry,200));
             assert(owner->cpu.pc==0xe870 && entry.entered);
             owner->line.display->status=0x20;
-            for (unsigned j=0;j<300;j++) {
+            for (unsigned j=0;j<700;j++) {
                 int step=theron_v1_native_reset_irq1_step(owner,&entry,200);
                 assert(step>=0);
                 if (step==1) {
                     if (alternate) {
-                        assert(owner->cpu.pc==0xe6e6);
-                        assert(owner->cpu.sp==(uint8_t)(initial_sp-11));
+                        assert(owner->cpu.pc==0xc2ef);
+                        assert(owner->cpu.sp==(uint8_t)(initial_sp-13));
                         assert(owner->bus.mpr[4]==0 && owner->bus.mpr[5]==0 && owner->bus.mpr[6]==2);
-                        assert(main[0x100u|(uint8_t)(owner->cpu.sp+1)]==1);
-                        assert(main[0x100u|(uint8_t)(owner->cpu.sp+2)]==0x83);
-                        assert(main[0x100u|(uint8_t)(owner->cpu.sp+3)]==0x82);
+                        assert(main[0x100u|(uint8_t)(owner->cpu.sp+3)]==1);
+                        assert(main[0x100u|(uint8_t)(owner->cpu.sp+4)]==0x83);
+                        assert(main[0x100u|(uint8_t)(owner->cpu.sp+5)]==0x82);
                     } else {
-                        assert(owner->cpu.pc==0xe4e0);
-                        assert(owner->cpu.sp==(uint8_t)(initial_sp-8));
+                        assert(owner->cpu.pc==0xe8b4);
+                        assert(owner->cpu.sp==(uint8_t)(initial_sp-6));
                     }
                     assert(owner->line.master.elapsed_master==drive.now);
                     free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);

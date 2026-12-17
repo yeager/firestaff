@@ -109,3 +109,52 @@ TheronV1PowerIrqResult theron_v1_native_power_on_irq_resume(
         return THERON_POWER_IRQ_INVALID;
     return THERON_POWER_IRQ_RESUMED;
 }
+
+TheronV1PowerRestoreResult theron_v1_native_power_on_irq_restore(
+    TheronV1NativePowerOn *o,uint64_t *remaining,uint64_t budget)
+{
+    if (!o || !o->bound || o->handed_off || !remaining || o->reset.faulted ||
+        o->reset.busy || o->reset.pending_master || !o->reset.reset.irq_window)
+        return THERON_POWER_RESTORE_INVALID;
+    if (o->line.between_frames) return THERON_POWER_RESTORE_FRAME;
+    if (!*remaining) {
+        TheronV1ColdCpu c=o->cpu;
+        if (c.pc==0xcb27u) return THERON_POWER_RESTORE_READY;
+        if (c.pc<0xe8dfu || c.pc>0xe8e2u) return THERON_POWER_RESTORE_INVALID;
+        unsigned cycles=c.pc==0xe8e2u ? 7u : 4u;
+        uint64_t ticks=cycles*(o->reset.speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+        if (!theron_v1_host_line_clock_can_advance(&o->line,ticks,budget))
+            return THERON_POWER_RESTORE_INVALID;
+        TheronV1AdpcmSchedule probe=*o->audio.audio;
+        if (theron_v1_adpcm_schedule_advance(&probe,ticks)!=THERON_V1_ADPCM_ADVANCE_OK)
+            return THERON_POWER_RESTORE_INVALID;
+        uint8_t v,lo,hi;
+        if (!theron_v1_scene_cold_bus_read(&o->bus,
+                (uint16_t)(0x2100u|++c.sp),&v)) return THERON_POWER_RESTORE_INVALID;
+        if (c.pc==0xe8e2u) {
+            c.p=v;
+            if (!theron_v1_scene_cold_bus_read(&o->bus,(uint16_t)(0x2100u|++c.sp),&lo) ||
+                !theron_v1_scene_cold_bus_read(&o->bus,(uint16_t)(0x2100u|++c.sp),&hi))
+                return THERON_POWER_RESTORE_INVALID;
+            c.pc=(uint16_t)(lo|((uint16_t)hi<<8));
+        } else {
+            if (c.pc==0xe8dfu) c.y=v;
+            else if (c.pc==0xe8e0u) c.x=v;
+            else c.a=v;
+            c.p=(uint8_t)((c.p&~0x82u)|(v&0x80u)|(v ? 0u : 2u));
+            c.pc++;
+        }
+        o->cpu=c;
+        *remaining=ticks;
+    }
+    uint64_t used=0;
+    TheronV1HostAudioClockResult r=theron_v1_host_audio_clock_advance(
+        &o->audio,*remaining,budget,&used);
+    if (used>*remaining) { o->reset.faulted=true; return THERON_POWER_RESTORE_INVALID; }
+    *remaining-=used;
+    if (r==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_POWER_RESTORE_FRAME;
+    if (r!=THERON_V1_CLOCK_BRIDGE_ADVANCED) {
+        o->reset.faulted=true; return THERON_POWER_RESTORE_INVALID;
+    }
+    return THERON_POWER_RESTORE_STEP;
+}

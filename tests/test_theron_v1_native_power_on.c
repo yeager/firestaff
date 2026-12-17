@@ -113,6 +113,23 @@ int main(int argc,char **argv)
             /* $1808 reads CD data but writes belong to the ADPCM device. */
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1808,0x53));
             assert(last_write_address==0x1ff808u && last_write_value==0x53);
+            owner->reset.reset.irq_window=true;
+            owner->cpu.pc=0xe8df; owner->cpu.sp=0xf0;
+            const uint8_t stack[]={0x11,0x22,0x33,0x20,0x27,0xcb};
+            for (unsigned j=0;j<sizeof stack;j++)
+                assert(theron_v1_scene_cold_bus_write(&owner->bus,(uint16_t)(0x21f1u+j),stack[j]));
+            uint64_t remaining=0;
+            for (unsigned j=0;;j++) {
+                assert(j<20);
+                TheronV1PowerRestoreResult rr=theron_v1_native_power_on_irq_restore(owner,&remaining,200);
+                if (rr==THERON_POWER_RESTORE_READY) break;
+                if (rr==THERON_POWER_RESTORE_FRAME)
+                    assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
+                else assert(rr==THERON_POWER_RESTORE_STEP);
+            }
+            assert(owner->cpu.pc==0xcb27 && owner->cpu.sp==0xf6 &&
+                owner->cpu.y==0x11 && owner->cpu.x==0x22 && owner->cpu.a==0x33 &&
+                owner->cpu.p==0x20 && owner->reset.reset.irq_window);
             free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
             free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;
         }
