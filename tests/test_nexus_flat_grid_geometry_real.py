@@ -75,6 +75,30 @@ def main():
         raise ValueError("Insufficient capacity changed output")
     if fn(dgn, len(dgn), 63, 63, 1, 1, vertices, 484, faces, 121):
         raise ValueError("Out-of-range grid accepted")
+    # The SH-2 height extraction masks the low ten bits of the word at +2.
+    # Perturb an authenticated flat cell to exercise the upper two bits.
+    raised = bytearray(dgn)
+    cell_offset = grid + 8 * (26 * 64 + 27)
+    raised[cell_offset + 2] |= 1
+    raised = bytes(raised)
+    if fn(raised, len(raised), 27, 26, 11, 11, vertices, 484, faces, 121):
+        raise ValueError("Nonzero high height bits accepted as flat")
+    if not material(raised[cell_offset:cell_offset + 8], 8, selector_base, flags, C.byref(result)):
+        raise ValueError("Height changed flat material selection")
+    level01 = os.environ.get("FIRESTAFF_NEXUS_GRID_LEVEL01")
+    if level01:
+        elevated = Path(level01).read_bytes()
+        if hashlib.sha256(elevated).hexdigest() != (
+                "b359a89ffa344439b6d0d15de223f3211caa7725b13dfdb4461b579c48f06723"):
+            raise ValueError("Unexpected LEV01 hash")
+        if not fn(elevated, len(elevated), 14, 6, 1, 1, vertices, 484, faces, 121):
+            raise ValueError("Uniform elevated retail cell rejected")
+        expected = ((14 * 0x14000, 0x10000, 6 * 0x14000),
+                    (15 * 0x14000, 0x10000, 6 * 0x14000),
+                    (15 * 0x14000, 0x10000, 7 * 0x14000),
+                    (14 * 0x14000, 0x10000, 7 * 0x14000))
+        if tuple((v.x, v.y, v.z) for v in vertices[:4]) != expected:
+            raise ValueError("Uniform elevated cell has incorrect vertices")
     print("484 vertices and 121 face indices, normals and materials match captured grid")
     return 0
 

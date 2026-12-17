@@ -463,3 +463,12 @@ four-corner RGB555 Gouraud tables. The real-data test reconstructs all
 `0x1814`. The loader accepts the verified level bytes and the scene's
 allocated table base. Live allocation and upload ownership remain to be
 connected to the runtime.
+
+## Uniform elevated grid cells
+
+The ground geometry helper accepts a uniform nonzero elevation when the
+sampled cells have no shape flags. The SH-2 extracts the signed low ten bits
+of the word at cell offset 2 and scales the value by 4096. The optional
+`FIRESTAFF_NEXUS_GRID_LEVEL01` test checks a hash-verified elevated LEV01
+cell. Material selection is independent of the height. Sloped cells,
+elevated object placement and live dungeon scene admission remain unimplemented.

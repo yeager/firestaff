@@ -55,7 +55,7 @@ int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
     for (dz = 0; dz < 2; ++dz) {
         for (dx = 0; dx < 2; ++dx) {
             const uint8_t *cell = grid + 8 * ((z + dz) * 64 + x + dx);
-            if (cell[3] || (cell[1] & 0x30)) return 0;
+            if ((cell[2] & 3) || cell[3] || (cell[1] & 0x30)) return 0;
         }
     }
     {

@@ -4,7 +4,7 @@
 
 typedef struct { size_t vertex_count, face_count; } Nexus_V1_FlatGridProjection;
 
-/* Generate and project the supported flat title grid from the DGN. The
+/* Generate and project a uniform-height flat grid from the DGN. The
  * caller supplies the scene matrix and the matching loaded texture state.
  * Scratch buffers may change on failure. The receipt changes only on success.
  * No VDP1 submission or palette ownership is implied. */

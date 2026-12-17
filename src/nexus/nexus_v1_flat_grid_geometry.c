@@ -17,6 +17,7 @@ int nexus_v1_flat_grid_geometry(const uint8_t *d, size_t size,
 {
     uint64_t start, bytes, offset;
     uint32_t x, z, k = 0;
+    int32_t elevation;
     const uint8_t *grid;
     if (!d || size < 20 || !vertices || !faces || !width || !height ||
         x0 >= 63 || z0 >= 63 || width > 63 - x0 || height > 63 - z0 ||
@@ -29,20 +30,25 @@ int nexus_v1_flat_grid_geometry(const uint8_t *d, size_t size,
     offset = longword(d + start + 0x14);
     if (offset > bytes || 64u * 64u * 8u > bytes - offset) return 0;
     grid = d + start + offset;
-    /* SH-2 0x06012cdc..0x06012cfa emits the cell vertices. The height
-     * and face path at 0x06012d34 onward is restricted here to flat cells. */
+    /* SH-2 06012d4c extracts a signed ten-bit height and shifts it
+     * left by 12. Uniform cells share the flat face normal. */
+    elevation = (int32_t)(word(grid + 8u * (z0 * 64u + x0) + 2) & 0x3ffu);
+    if (elevation & 0x200) elevation -= 0x400;
+    elevation *= 4096;
     for (z = z0; z <= z0 + height; ++z) {
         for (x = x0; x <= x0 + width; ++x) {
             const uint8_t *cell = grid + 8u * (z * 64u + x);
-            if (cell[3] || (cell[1] & 0x30u)) return 0;
+            int32_t sample = (int32_t)(word(cell + 2) & 0x3ffu);
+            if (sample & 0x200) sample -= 0x400;
+            if (sample * 4096 != elevation || (cell[1] & 0x30u)) return 0;
         }
     }
     for (z = z0; z < z0 + height; ++z) {
         for (x = x0; x < x0 + width; ++x, ++k) {
             int32_t xx = (int32_t)(x * 0x14000u), zz = (int32_t)(z * 0x14000u);
             Nexus_V1_GridVertex quad[4] = {
-                {xx,0,zz}, {xx+0x14000,0,zz},
-                {xx+0x14000,0,zz+0x14000}, {xx,0,zz+0x14000}
+                {xx,elevation,zz}, {xx+0x14000,elevation,zz},
+                {xx+0x14000,elevation,zz+0x14000}, {xx,elevation,zz+0x14000}
             };
             unsigned j, rotation = grid[8u * (z * 64u + x)] >> 6;
             memcpy(vertices + 4u*k, quad, sizeof(quad));
@@ -64,7 +70,7 @@ int nexus_v1_flat_grid_material(const uint8_t *cell, size_t cell_size,
     unsigned index;
     uint16_t selector;
     if (!cell || cell_size < 8 || !render_flags || !output ||
-        cell[3] || (cell[1] & 0x36u)) return 0;
+        (cell[1] & 0x36u)) return 0;
     /* SH-2 0x06012eac..0x06012f14 selects the texture slot and
      * adds the two source control bits to the selector. */
     index = ((unsigned)(cell[0] & 15u) << 1) | (cell[1] >> 7);
@@ -96,7 +102,7 @@ int nexus_v1_flat_grid_empty_ceiling(const uint8_t *d, size_t size,
     for (z = z0; z <= z0 + height; ++z) {
         for (x = x0; x <= x0 + width; ++x) {
             const uint8_t *cell = grid + 8u * (z * 64u + x);
-            if (cell[3] || (cell[1] & 0x38u)) return 0;
+            if ((cell[2] & 3u) || cell[3] || (cell[1] & 0x38u)) return 0;
         }
     }
     return 1;
