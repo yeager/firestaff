@@ -90,17 +90,21 @@ maps them to SKProject rectangle table entries 8–37 (RAW4 IDs 0x1FB–0x218).
 It uses `GET_ITEM_ICON_ANIM_FRAME` with the hero item number and draws available
 16-colour IMG3/U4 assets with transparent index 0x0C. The DOS real-media test
 opens retail SKSAVE0 and compares opaque icon pixels against original GDAT
-images and local palettes; 14 populated icon routes passed. The source rows
-stay partial: shared hand slots 0–7 still need their button-group blitter,
-per-slot CHARSHEET/0/0 backdrops are now restored from their expanded
-rectangle crops before icons, following SKProject `DRAW_ITEM_ICON`
-(`skguidrw.cpp:2445-2462`). The DOS test compares late-slot background texels
-against that image and palette and passes four in the resumed save. Source
-rows remain partial: shared hand slots 0–7 still need their button-group
-blitter and selection slabs, item names and food/water/stat details remain
-open, assets without an admitted 16-colour receipt are skipped, and non-DOS
-M11 routes remain unverified. Earlier notes describing hero slots 8–29 as the
-inventory range were incorrect and are superseded by this correction.
+images and local palettes; 14 populated icon routes passed. Shared squad hand
+slots 0–7 use the separate `DRAW_HAND_ACTION_ICONS` route, not the character
+inventory icon loop. The production HUD path resolves the authentic
+`INTERFACE_GENERAL/4` hand image, RAW4 placement, cooldown/death state, and held
+item wood-panel image; source mapping is in `dm2_v1_runtime.c` and consumption
+in `dm2_v1_viewport_renderer.c`. Existing media checks cover source receipts
+and isolated material rendering, but do not compare a complete presented M11
+HUD frame against an original capture. Per-slot CHARSHEET/0/0 backdrops are
+restored from their expanded rectangle crops before icons, following SKProject
+`DRAW_ITEM_ICON` (`skguidrw.cpp:2445-2462`). The DOS test compares late-slot
+background texels against that image and palette and passes four in the resumed
+save. Item names and food/water/stat details remain open, assets without an
+admitted 16-colour receipt are skipped, and non-DOS M11 inventory routes remain
+unverified. Earlier notes describing hero slots 8–29 as the inventory range
+were incorrect and are superseded by this correction.
 
 2026-12-16 current-source startup/runtime verification: commit `218b6edeb`
 was built as Firestaff v3.0.430 on TRV2 and tested locally against the original
