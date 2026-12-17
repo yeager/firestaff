@@ -2,6 +2,24 @@
 #include "theron_v1_track02.h"
 #include <string.h>
 
+/* The source CD_READ resolver uses the selected Track 02 directory
+ * address as its base ($2274..$2276). The direct boot replaces the
+ * firmware's preceding GET DIRECTORY operation with the bound disc TOC.
+ * Paired $4002 captures match Track 02 INDEX 01 for both regions. */
+static bool track02_base(const TheronV1CdDrive *drive,uint32_t *lba)
+{
+    if (!drive || !drive->bound || !lba || drive->toc.count>THERON_CD_DRIVE_TRACKS)
+        return false;
+    bool found=false;
+    for (unsigned i=0;i<drive->toc.count;i++) {
+        const TheronV1CdTocTrack *t=&drive->toc.tracks[i];
+        if (t->number!=2u) continue;
+        if (found || !(t->control&4u) || t->start_lba>0xffffffu) return false;
+        *lba=t->start_lba; found=true;
+    }
+    return found;
+}
+
 bool theron_v1_native_game_abi_power_init(TheronV1NativePowerOn *p,
     TheronV1ColdMemoryValidity *valid,const Theron_V1_BootProfile *profile,
     uint16_t phase,uint8_t mask)
@@ -19,6 +37,8 @@ bool theron_v1_native_game_abi_power_init(TheronV1NativePowerOn *p,
         p->line.display->status || p->line.display->irq_asserted ||
         (p->line.timer && (p->line.timer->enabled || p->line.timer->irq_pending)) ||
         phase>=THERON_MASTER_TICKS_PER_LINE || mask>7u) return false;
+    uint32_t base;
+    if (!track02_base(p->line.cd,&base)) return false;
     bool jp=!strcmp(receipt->track02_md5,THERON_TRACK02_MD5_JP_BIN) ||
         !strcmp(receipt->track02_md5,THERON_TRACK02_MD5_JP_ISO) ||
         !strcmp(receipt->track02_md5,THERON_TRACK02_MD5_JP_REV1_ISO);
@@ -27,6 +47,13 @@ bool theron_v1_native_game_abi_power_init(TheronV1NativePowerOn *p,
     unsigned counter=jp ? 228u : 221u;
     if (!theron_v1_native_game_abi_init(&p->bus,&p->cpu,valid,profile))
         return false;
+    for (unsigned i=0;i<3;i++)
+        if (!theron_v1_scene_cold_bus_write(&p->bus,(uint16_t)(0x2274u+i),
+            (uint8_t)(base>>(16u-8u*i)))) return false;
+    /* $E7D7 clears the CD IRQ busy flag on completion. The direct
+     * entry has no outstanding command. */
+    if (!theron_v1_scene_cold_bus_write(&p->bus,0x22a4,0) ||
+        !theron_v1_scene_cold_bus_write(&p->bus,0x2248,0)) return false;
     TheronV1VdcDisplayClock *display=p->line.display;
     if (!theron_v1_vdc_device_mark_unavailable(display->device,0,
         THERON_V1_VDC_VRAM_WORDS)) return false;

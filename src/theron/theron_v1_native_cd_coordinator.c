@@ -1,0 +1,98 @@
+#include "theron_v1_native_cd_coordinator.h"
+#include <string.h>
+
+static bool usable(const TheronV1ColdStage2Timed *t)
+{
+    return t && t->bound && t->host && t->host->bound && t->host->bus.bound &&
+        t->audio && t->audio->line && t->audio->audio && !t->faulted &&
+        !t->audio->faulted && !t->audio->line->faulted;
+}
+
+bool theron_v1_native_cd_begin(TheronV1NativeCdCoordinator *c,TheronV1ColdStage2Timed *t)
+{
+    if (!c || c->active || !usable(t) || !t->service_wait || t->busy ||
+        t->audio->busy || t->audio->line->between_frames || t->pending_master ||
+        t->bm_active || t->startup_service_active || t->cd_prefix_phase ||
+        (t->cd_exec_active && !t->cd_exec_read_wait)) return false;
+    uint16_t pc=t->host->cpu.pc;
+    if (pc!=0xe009 && pc!=0xec05 && pc!=0xf104) return false;
+    *c=(TheronV1NativeCdCoordinator){.stage=t,.active=true};
+    return true;
+}
+
+static void snapshot(TheronV1NativeCdCoordinator *c)
+{
+    c->interrupted=c->stage->host->cpu;
+    memcpy(c->mpr,c->stage->host->bus.mpr,8);
+}
+
+static bool restored(const TheronV1NativeCdCoordinator *c)
+{
+    const TheronV1ColdCpu *a=&c->interrupted,*b=&c->stage->host->cpu;
+    return a->pc==b->pc && a->a==b->a && a->x==b->x && a->y==b->y &&
+        a->p==b->p && a->sp==b->sp && !memcmp(c->mpr,c->stage->host->bus.mpr,8);
+}
+
+bool theron_v1_native_cd_irq_resume(TheronV1NativeCdCoordinator *c)
+{
+    if (!c || !c->active || !c->external || !usable(c->stage) ||
+        c->stage->audio->line->between_frames || !restored(c)) return false;
+    c->external=false; c->irq_active=false;
+    c->irq=(TheronV1NativeResetIrqEntry){0};
+    return true;
+}
+
+TheronV1NativeCdResult theron_v1_native_cd_step(TheronV1NativeCdCoordinator *c,
+    TheronV1CpuClockSpeed speed,TheronV1CpuIrqSample sample,uint64_t budget,uint16_t *vector)
+{
+    if (!c || !c->active || c->faulted || !usable(c->stage) || !vector ||
+        (speed!=THERON_CPU_CLOCK_HIGH && speed!=THERON_CPU_CLOCK_LOW))
+        return THERON_NATIVE_CD_ERROR;
+    *vector=0;
+    TheronV1ColdStage2Timed *t=c->stage;
+    if (t->busy || t->audio->busy || !t->service_wait) goto fault;
+    if (t->audio->line->between_frames) return THERON_NATIVE_CD_FRAME;
+    if (c->external) return THERON_NATIVE_CD_IRQ_EXTERNAL;
+    if (c->irq_active) {
+        int r=theron_v1_native_irq1_step_live(&t->host->bus,&t->host->cpu,
+            t->audio,speed,&c->irq,budget);
+        if (r<0) goto fault;
+        if (t->audio->line->between_frames) return THERON_NATIVE_CD_FRAME;
+        if (r==0) return THERON_NATIVE_CD_STEP;
+        if (!c->irq.completed) {
+            c->external=true; return THERON_NATIVE_CD_IRQ_EXTERNAL;
+        }
+        if (!restored(c)) goto fault;
+        c->irq_active=false;
+        c->irq=(TheronV1NativeResetIrqEntry){0};
+        return THERON_NATIVE_CD_STEP;
+    }
+    if (t->pending_master) {
+        TheronV1ColdStage2TimedResult r=theron_v1_cold_stage2_timed_drain(t,budget);
+        if (r==THERON_STAGE2_TIMED_FRAME) return THERON_NATIVE_CD_FRAME;
+        if (r!=THERON_STAGE2_TIMED_READY) goto fault;
+        return THERON_NATIVE_CD_STEP;
+    }
+    *vector=theron_v1_cpu_irq_vector(sample);
+    if (*vector) {
+        snapshot(c);
+        if (*vector!=0xfff8u) {
+            c->external=true; return THERON_NATIVE_CD_IRQ_EXTERNAL;
+        }
+        if (!theron_v1_native_irq1_enter_live(&t->host->bus,&t->host->cpu,
+            t->audio,speed,sample,&c->irq,budget)) goto fault;
+        c->irq_active=true;
+        return t->audio->line->between_frames ? THERON_NATIVE_CD_FRAME : THERON_NATIVE_CD_STEP;
+    }
+    TheronV1ColdStage2TimedResult r=theron_v1_cold_stage2_timed_cd_prefix_step(t,speed,budget);
+    if (r==THERON_STAGE2_TIMED_FRAME) return THERON_NATIVE_CD_FRAME;
+    if (r==THERON_STAGE2_TIMED_STEP) return THERON_NATIVE_CD_STEP;
+    if (r==THERON_STAGE2_TIMED_READY) {
+        c->active=false; return THERON_NATIVE_CD_READY;
+    }
+    if (r==THERON_STAGE2_TIMED_UNSUPPORTED || r==THERON_STAGE2_TIMED_CD_HARDWARE)
+        return THERON_NATIVE_CD_UNSUPPORTED;
+fault:
+    c->faulted=true; t->faulted=true;
+    return THERON_NATIVE_CD_ERROR;
+}
