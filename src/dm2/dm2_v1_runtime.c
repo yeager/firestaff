@@ -5914,6 +5914,8 @@ int dm2_v1_runtime_remove_spell_rune(int hero_index)
     if (rune_count <= 0 || rune_count > 4) return 0;
     hero->rune[rune_count - 1] = 0;
     hero->nrunes = (int8_t)(rune_count - 1);
+    /* SKWINSPX/v5/skevents.cpp:1931 sets v1e0b6c before updating the panel. */
+    rt->source_v1e0b6c = 1;
     return 1;
 }
 

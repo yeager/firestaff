@@ -1312,6 +1312,28 @@ done:
     return ok;
 }
 
+static int test_remove_rune_panel(const char *archive, const char *path)
+{
+    DM2_V1_BootStartupLaunch launch = {0};
+    uint8_t runes[] = {0x60, 0x66};
+    int ok = 0;
+    if (!dm2_v1_boot_startup_launch_alloc(archive, &launch) ||
+        !dm2_v1_boot_prepare_sksave_resume_path(&launch, path)) goto done;
+    DM2_V1_GameLoadRuntimeSessionCandidate *candidate =
+        launch.profile->game_load_runtime_session_candidate;
+    if (!candidate) goto done;
+    candidate->party.curacthero = 1;
+    candidate->party.hero[0].curHP = 100;
+    if (!dm2_v1_boot_commit_sksave_resume_session(launch.profile)) goto done;
+    int hero = dm2_v1_runtime_get_active_champion_index();
+    if (hero < 0 || !dm2_v1_runtime_set_spell_runes(hero, runes, 2) ||
+        !dm2_v1_runtime_remove_spell_rune(hero)) goto done;
+    ok = dm2_v1_runtime_active_hand_panel_visible();
+done:
+    dm2_v1_boot_startup_launch_cleanup(&launch);
+    return ok;
+}
+
 int main(void)
 {
     const char *archive = getenv("FIRESTAFF_DM2_DOS_ARCHIVE");
@@ -1455,6 +1477,10 @@ done:
     if (!test_sleep_selection_guard(archive, path, 1) ||
         !test_sleep_selection_guard(archive, path, 0)) {
         fprintf(stderr, "FAIL: DM2 sleep during champion selection\n");
+        return 1;
+    }
+    if (!test_remove_rune_panel(archive, path)) {
+        fprintf(stderr, "FAIL: DM2 rune removal panel redraw\n");
         return 1;
     }
     if (!test_health_ability_ticks(archive, path)) {

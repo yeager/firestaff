@@ -1,3 +1,7 @@
+## DM2 rune removal redraw (2026-12-17)
+
+Removing a rune now requests a panel redraw as in SKProject. A DOS-media runtime regression covers the change.
+
 ## DM2 sleep selection guard (2026-12-17)
 
 Sleep is deferred while champion selection is pending. A DOS-save regression covers both selection states.

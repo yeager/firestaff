@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Request a DM2 panel redraw when removing a rune.
+
 - Prevent DM2 sleep during champion selection.
 
 - Restore DM2 health and ability recovery and correct DM1 wounded-hand throwing.
