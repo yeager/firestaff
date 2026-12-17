@@ -31164,6 +31164,15 @@ m11_handle_dm1_spell_area_pointer(M11_GameViewState* state, int x, int y)
         return M11_GAME_INPUT_IGNORED;
     }
 
+    /* COMMAND.C F0380:2302-2306 admits C100 only with G0514
+     * selected. F0394(CM1_CHAMPION_NONE) clears C013 and the
+     * selector. A click cannot implicitly restore the party leader.
+     * Keep this guard on F31's native CSB source route. */
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile) &&
+        ((const CSB_V1_BootProfile *)state->csbBootProfile)->runtime.magic_caster_index < 0)
+        return M11_GAME_INPUT_IGNORED;
+
     /* C100_COMMAND_CLICK_IN_SPELL_AREA enters F0370.  Child zones are not
      * active until F0394 has installed the spell-area presentation. */
     if (!state->spellPanelOpen) {

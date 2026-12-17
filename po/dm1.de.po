@@ -2528,7 +2528,7 @@ msgstr "SPIEL EINGEFROREN"
 #: src/engine/m11_game_view.c:97111 src/engine/m11_game_view.c:97148
 #: src/engine/m11_game_view.c:97156 src/engine/m11_game_view.c:97165
 #: src/engine/m11_game_view.c:97200 src/engine/m11_game_view.c:97204
-#: src/engine/m11_game_view.c:97208
+#: src/engine/m11_game_view.c:97208 src/engine/m11_game_view.c:97217
 msgid "RESTART THIS GAME"
 msgstr "DIESES SPIEL NEU STARTEN"
 
@@ -2603,6 +2603,6 @@ msgstr "DIESES SPIEL NEU STARTEN"
 #: src/engine/m11_game_view.c:97112 src/engine/m11_game_view.c:97149
 #: src/engine/m11_game_view.c:97157 src/engine/m11_game_view.c:97166
 #: src/engine/m11_game_view.c:97201 src/engine/m11_game_view.c:97205
-#: src/engine/m11_game_view.c:97209
+#: src/engine/m11_game_view.c:97209 src/engine/m11_game_view.c:97218
 msgid "QUIT GAME"
 msgstr "SPIEL BEENDEN"

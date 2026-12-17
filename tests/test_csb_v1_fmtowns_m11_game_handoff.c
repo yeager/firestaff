@@ -7051,8 +7051,17 @@ int main(void)
                               sizeof(savedChampion)) == 0 &&
                               live_profile->runtime.csbwin_random_seed == savedRandom,
                           "F31 close and draw preserve the whole paid-rune champion and source RNG");
-                    (void)M11_GameView_HandlePointerButton(&view, 319, 74 + offsetY,
-                        DM1_V1_MOUSE_MASK_LEFT_PC34);
+                    CHECK(M11_GameView_HandlePointerButton(&view, 319, 74 + offsetY,
+                              DM1_V1_MOUSE_MASK_LEFT_PC34) == M11_GAME_INPUT_IGNORED &&
+                              !view.spellPanelOpen &&
+                              live_profile->runtime.magic_caster_index == -1 &&
+                              live_profile->runtime.party_state.MagicCasterIndex == -1,
+                          "F31 C100 cannot select a caster after F0394 clears G0514");
+                    /* Model a separate F0394 selection before the host
+                     * presentation is reopened; C100 itself cannot select. */
+                    CHECK(csb_v1_runtime_set_magic_caster(&((CSB_V1_BootProfile *)view.csbBootProfile)->runtime, caster) >= 0 &&
+                              M11_GameView_OpenSpellPanel(&view),
+                          "F31 explicit F0394 selection restores the source caster");
                     CHECK(view.spellPanelOpen &&
                               live_profile->runtime.magic_caster_index == caster &&
                               live_profile->runtime.party_state.MagicCasterIndex == caster &&

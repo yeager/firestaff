@@ -22943,6 +22943,8 @@ static int csb_v1_runtime_cast_light_family_pc34(
             (effect == 1 ? -light_amount[power] : light_amount[power])) & 0xffffu;
         staged->party_state.MagicalLightAmount = (int16_t)(word >= 32768u
             ? (int)word - 65536 : (int)word);
+        /* F0412 calls F0404, which invokes F0337 after adding C70. */
+        csb_v1_runtime_f0337_refresh_torch_palette(staged);
         event.type = DM1_EVENT_LIGHT;
         word = (unsigned)(-signed_power) & 0xffffu;
     }
@@ -22975,6 +22977,8 @@ finish:
     staged->party_state.Event73CountThievesEye = staged->csbwin_character_tail_see_thru_walls;
     staged->party_state.Event71CountInvisibility = staged->csbwin_character_tail_invisible;
     profile->party_state = staged->party_state;
+    if (receipt.result == 1 && (effect == 0 || effect == 1 || effect == 5))
+        profile->dungeon_view_palette_index = staged->dungeon_view_palette_index;
     profile->csb_party_text_rows_receipt = staged->csb_party_text_rows_receipt;
     memcpy(profile->csb_party_text_row_game_times, staged->csb_party_text_row_game_times,
            sizeof(profile->csb_party_text_row_game_times));
@@ -29095,6 +29099,9 @@ static void csb_v1_runtime_apply_timeline_dispatch_side_effects(
             break;
         case DM1_EVENT_LIGHT:
             csb_v1_runtime_apply_light_event(profile, record);
+            /* TIMELINE.C C70 calls F0337 after F0257, even on the
+             * final step. Recompute the viewport palette from the new light. */
+            csb_v1_runtime_f0337_refresh_torch_palette(profile);
             break;
         case DM1_EVENT_INVISIBILITY:
             /* TIMELINE.C C71 removes one overlapping invisibility effect. */

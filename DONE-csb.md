@@ -2579,3 +2579,9 @@ D1 and D2 side and center ceiling composition now follows native corridor classi
 ## CSB Amiga backgrounds and Japanese messages (2026-12-17)
 
 Amiga floor and ceiling backgrounds use native parity. D0C ceiling composition now also admits open and closed fake walls as in F0127; side stairs retain the native early return. F31J messages preserve Shift-JIS rows and render through the source glyph provider; missing ROM glyphs remain unavailable. Unbroken Japanese text follows F0646 wrapping, and inscriptions draw white ink over a transparent background. The collision fixture now crosses the source shield rounding boundary.
+
+## CSB side fields and spell selection (2026-12-17)
+
+D1L/R and D2L/R visible teleporters now draw their native fields after the side pass. Focused pixel and random-state tests cover visibility. F31 C100 clicks require the source caster selector; closing the spell panel cannot implicitly select the leader. Original-media interaction verification remains open.
+
+Light and darkness casts and C70 decay now refresh the native F0337 viewport palette. Tests cover immediate cast publication and the last decay step across the supported source routes.

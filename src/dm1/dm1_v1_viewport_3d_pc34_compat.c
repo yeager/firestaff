@@ -2370,6 +2370,10 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (side_result == 2)
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D2L, 5, 5, 0);
+        /* MEDIA720 F0119 draws C710/C711 after F0115. */
+        if (state->csb_native_door_floor_ornaments &&
+            d2l_element == DM1_VP_ELEMENT_TELEPORTER)
+            dm1_viewport_3d_draw_field(state, 2, -1, 0x1C);
         if (!side_result && d2l_element == DM1_VP_ELEMENT_DOOR_FRONT) {
             /* F0119 calls F0108 before the rear thing pass
              * and door frame. */
@@ -2417,6 +2421,10 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (side_result == 2)
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D2R, 7, 7, 1);
+        /* MEDIA720 F0120 draws C710/C711 after F0115. */
+        if (state->csb_native_door_floor_ornaments &&
+            d2r_element == DM1_VP_ELEMENT_TELEPORTER)
+            dm1_viewport_3d_draw_field(state, 2, 1, 0x1C);
         if (!side_result && d2r_element == DM1_VP_ELEMENT_DOOR_FRONT) {
             /* F0120 calls F0108 before the rear thing pass
              * and door frame. */
@@ -2534,6 +2542,10 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (side_result == 2)
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D1L, 8, 8, 0);
+        /* MEDIA720 F0122 draws C713/C714 after F0115. */
+        if (state->csb_native_door_floor_ornaments &&
+            d1l_element == DM1_VP_ELEMENT_TELEPORTER)
+            dm1_viewport_3d_draw_field(state, 1, -1, 0x1C);
         if (side_result == 0 && d1l_element == DM1_VP_ELEMENT_DOOR_FRONT) {
             /* F0122 calls F0108 before the rear thing pass
              * and door frame, even when the ornament comes from a sensor. */
@@ -2581,6 +2593,10 @@ void dm1_viewport_3d_draw_frame(DM1_Viewport3DState *state,
         if (side_result == 2)
             dm1_viewport_3d_draw_csb_f31_floor_ornament(
                 state, DM1_VIEW_SQUARE_D1R, 10, 10, 1);
+        /* MEDIA720 F0123 draws C713/C714 after F0115. */
+        if (state->csb_native_door_floor_ornaments &&
+            d1r_element == DM1_VP_ELEMENT_TELEPORTER)
+            dm1_viewport_3d_draw_field(state, 1, 1, 0x1C);
         if (side_result == 0 && d1r_element == DM1_VP_ELEMENT_DOOR_FRONT) {
             /* F0123 calls F0108 before the rear thing pass
              * and door frame, even when the ornament comes from a sensor. */

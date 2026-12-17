@@ -1,4 +1,6 @@
 # Unreleased development notes
+- Refresh CSB viewport palettes after light casts and C70 decay.
+- Restore CSB D1/D2 side teleporter fields and require the F31 caster selection before opening the spell panel.
 - Restore CSB F31 single rune cast input handling.
 - Restore CSB D1C teleporter fields and F31 spell rune positions.
 - Restore CSB D3C/D2C teleporter fields, held compass refresh and F31 hand label geometry.

@@ -1967,13 +1967,19 @@ static void test_csb_f0412_light_and_darkness(void)
     for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
         for (int darkness = 0; darkness < 2; ++darkness) {
             CSB_V1_RuntimeProfile p;
+            CSB_V1_DungeonData dungeon;
             CSB_V1_Champion *c;
             CSB_V1_TorchCastReceiptPc34 receipt;
             int light_event = -1, word, expected_power = darkness ? -3 : 5;
             int skill = darkness ? 15 : 17;
             int duration = darkness ? 98 : 12048;
             int disabled = darkness ? 12 : 22;
+            memset(&dungeon, 0, sizeof(dungeon));
+            dungeon.level_count = 1;
+            dungeon.map_difficulty[0] = 1;
             csb_v1_runtime_init(&p, NULL);
+            p.dungeon_handle = &dungeon; /* borrowed */
+            p.dungeon_view_palette_index = 2; /* 40 light */
             p.variant_id = variants[v];
             p.party_state_valid = 1;
             p.champion_count = p.party_state.ChampionCount = 1;
@@ -2003,6 +2009,8 @@ static void test_csb_f0412_light_and_darkness(void)
                   p.party_state.MagicalLightAmount == (darkness ? 16 : 80) &&
                   c->CurrentMana == 17 && !c->SymbolStep && !c->Incantation[0],
                   "F0412 Light/Darkness uses source skill scaling and paid runes");
+            CHECK(p.dungeon_view_palette_index == (darkness ? 4 : 1),
+                  "F0404 refreshes F0337 palette immediately after the cast");
             CHECK(c->EnableActionEventIndex >= 0 &&
                   DM1_MAP_TIME_TIME(p.timeline_queue.events[c->EnableActionEventIndex].map_time) ==
                       (unsigned)disabled, "F0412 Light/Darkness schedules source C11");
@@ -2027,6 +2035,7 @@ static void test_csb_f0412_light_and_darkness(void)
                 CHECK(p.party_state.MagicalLightAmount == 40,
                       "F0257 restores pre-cast light after decay");
             }
+            p.dungeon_handle = NULL;
             csb_v1_runtime_cleanup(&p);
         }
     }
@@ -2439,6 +2448,33 @@ static void test_csb_magic_map_expiry(void)
 
 static void test_csb_c70_light_decay(void)
 {
+    {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        struct DM1_Event_V1 event;
+        memset(&dungeon, 0, sizeof(dungeon));
+        dungeon.level_count = 1;
+        dungeon.map_difficulty[0] = 1;
+        csb_v1_runtime_init(&profile, NULL);
+        profile.dungeon_handle = &dungeon;
+        profile.variant_id = CSB_V1_VARIANT_ST20_EN;
+        profile.party_state_valid = 1;
+        profile.party_state.MagicalLightAmount = 26;
+        profile.dungeon_view_palette_index = 3;
+        memset(&event, 0, sizeof(event));
+        event.type = DM1_EVENT_LIGHT;
+        event.map_time = DM1_MAP_TIME_MAKE(0, 0);
+        event.b_mapX = 0xff;
+        event.b_mapY = 0xff; /* -1: final light step */
+        CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+              "C70 palette fixture queued");
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.party_state.MagicalLightAmount == 21 &&
+              profile.dungeon_view_palette_index == 4,
+              "C70 refreshes F0337 palette after final light decay");
+        profile.dungeon_handle = NULL; /* borrowed stack fixture */
+        csb_v1_runtime_cleanup(&profile);
+    }
     static const int variants[] = {
         CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_AMIGA35_EN,
         CSB_V1_VARIANT_FMTOWNS_EN

@@ -6917,6 +6917,124 @@ static void test_native_d1c_teleporter_field(void)
     check_true("teleporter.d1c.hidden_rng", random_state == UINT32_C(12345));
 }
 
+static int test_d1_side_field_graphic(void *user, int index,
+                                      const uint8_t **pixels, int *width, int *height)
+{
+    static uint8_t field[32 * 32], mask[128 * 128];
+    (void)user;
+    if (index != 76 && (index < 70 || index > 75)) return 0;
+    memset(field, 4, sizeof(field));
+    memset(mask, 15, sizeof(mask));
+    *pixels = index == 76 ? field : mask;
+    *width = *height = index == 76 ? 32 : 128;
+    return 1;
+}
+
+/* F0122/F0123 use C713/C714 for visible D1L/D1R teleporters. */
+static void test_native_d1_side_teleporter_fields(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[49], grid[49], aspects[49], screen[320 * 200];
+    uint32_t random_state = UINT32_C(12345), expected = random_state;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    raw[2 * 7 + 2] = raw[2 * 7 + 4] = 0xac;
+    aspects[2 * 7 + 2] = aspects[2 * 7 + 4] = 5;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_d1_side_field_graphic;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    for (int i = 0; i < 4; ++i)
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    check_int("teleporter.d1l.field_pixel", screen[30 * 320 + 20], 4);
+    check_int("teleporter.d1r.field_pixel", screen[30 * 320 + 190], 4);
+    check_true("teleporter.d1_sides.rng", random_state == expected);
+    aspects[2 * 7 + 2] = 1;
+    random_state = UINT32_C(12345);
+    memset(screen, 0x55, sizeof(screen));
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_true("teleporter.d1l.hidden", screen[30 * 320 + 20] != 4);
+    check_int("teleporter.d1r.visible", screen[30 * 320 + 190], 4);
+}
+
+static int test_d2_side_field_graphic(void *user, int index,
+                                      const uint8_t **pixels, int *width, int *height)
+{
+    static uint8_t field[32 * 32], mask[128 * 128];
+    (void)user;
+    if (index != 76 && (index < 70 || index > 75)) return 0;
+    memset(field, 4, sizeof(field));
+    memset(mask, 15, sizeof(mask));
+    *pixels = index == 76 ? field : mask;
+    *width = *height = index == 76 ? 32 : 128;
+    return 1;
+}
+
+/* F0119/F0120 use C710/C711 for visible D1L/D1R teleporters. */
+static void test_native_d2_side_teleporter_fields(void)
+{
+    CSB_V1_ViewportConfig cfg;
+    CSB_V1_RuntimeProfile runtime;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[49], grid[49], aspects[49], screen[320 * 200];
+    uint32_t random_state = UINT32_C(12345), expected = random_state;
+    memset(&runtime, 0, sizeof(runtime));
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0x20, sizeof(raw));
+    memset(grid, 0x20, sizeof(grid));
+    memset(aspects, 1, sizeof(aspects));
+    memset(screen, 0x55, sizeof(screen));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 7;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    runtime.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+    runtime.dungeon_handle = &dungeon;
+    runtime.party_x = runtime.party_y = 3;
+    raw[1 * 7 + 2] = raw[1 * 7 + 4] = 0xac;
+    aspects[1 * 7 + 2] = aspects[1 * 7 + 4] = 5;
+    csb_v1_viewport_init(&cfg);
+    cfg.viewport_pixels = screen;
+    cfg.viewport_stride = 320;
+    cfg.runtime_profile = &runtime;
+    cfg.field_random_state = &random_state;
+    cfg.graphic_provider_callback = test_d2_side_field_graphic;
+    csb_v1_viewport_set_dungeon_grid(&cfg, grid, 7, 7);
+    cfg.dungeon_aspect_grid = aspects;
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    for (int i = 0; i < 4; ++i)
+        expected = expected * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    check_int("teleporter.d2l.field_pixel", screen[30 * 320 + 20], 4);
+    check_int("teleporter.d2r.field_pixel", screen[30 * 320 + 190], 4);
+    check_true("teleporter.d2_sides.rng", random_state == expected);
+    aspects[1 * 7 + 2] = 1;
+    random_state = UINT32_C(12345);
+    memset(screen, 0x55, sizeof(screen));
+    csb_v1_viewport_render_frame(&cfg, 0, 3, 3);
+    check_true("teleporter.d2l.hidden", screen[30 * 320 + 20] != 4);
+    check_int("teleporter.d2r.visible", screen[30 * 320 + 190], 4);
+}
+
 static void test_source_evidence(void)
 {
     const char *e = csb_v1_viewport_source_evidence();
@@ -7032,6 +7150,8 @@ int main(void)
     test_native_d0c_door_ceiling();
     test_native_empty_d0_side_teleporters();
     test_native_d0_side_teleporter_before_party_object();
+    test_native_d1_side_teleporter_fields();
+    test_native_d2_side_teleporter_fields();
     test_native_d1c_teleporter_field();
     test_native_d2c_teleporter_field();
     test_native_d3c_teleporter_field();
