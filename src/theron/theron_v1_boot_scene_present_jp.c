@@ -27,6 +27,7 @@ bool theron_v1_boot_scene_present_draw_jp(TheronV1BootScenePresentationJP *p,
         launch->viewport->vram_trace_loaded) return false;
     TheronV1BootScenePresentationJP next={launch->profile,launch->world,runtime,
         launch->viewport,launch->assets,vdc,false};
+    if (!source) source=&launch->profile->scene_cold_shadows_source_jp;
     if (!current_pose(&next) ||
         !theron_v1_boot_scene_cold_draw_jp(source,launch->profile,launch->world,
             runtime,vdc,shadows,flags,mode,selected_bb)) return false;

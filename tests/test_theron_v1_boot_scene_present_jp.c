@@ -79,6 +79,7 @@ int main(int argc,char **argv)
     theron_v1_world_init(launch.world);
     assert(theron_v1_startup_runtime_load_initial_level_verified_only(launch.world,
         raw,(size_t)length,md5,THERON_DUNGEON_1_AKUTUBA,NULL,0));
+    assert(launch.profile->scene_cold_shadows_source_jp.tag==source.tag);
     free(raw);
     Theron_V1_BootStartupRuntimeReceipt receipt;
     assert(theron_v1_boot_startup_launch_detach_runtime(&launch,&receipt));
@@ -119,7 +120,14 @@ int main(int argc,char **argv)
     assert(theron_v1_scene_draw_gate_source(&gate,false,&call) &&
         call.route==THERON_SCENE_DRAW_GATE_CALL_50AF);
     runtime.owner.jp.busy=gate.busy;
-    assert(theron_v1_boot_scene_present_draw_jp(&present,&receipt,&runtime,&source,
+    /* The launch profile owns authenticated source evidence after raw
+     * media release. An unbound profile source must not publish. */
+    TheronV1SceneColdShadowsSource saved=receipt.profile->scene_cold_shadows_source_jp;
+    receipt.profile->scene_cold_shadows_source_jp=(TheronV1SceneColdShadowsSource){0};
+    assert(!theron_v1_boot_scene_present_draw_jp(&present,&receipt,&runtime,NULL,
+        &vdc,&shadows,flags,1,0));
+    receipt.profile->scene_cold_shadows_source_jp=saved;
+    assert(theron_v1_boot_scene_present_draw_jp(&present,&receipt,&runtime,NULL,
         &vdc,&shadows,flags,1,0));
     assert(present.drawn && shadows.previous_stage==0);
     ++receipt.world->party.leader_x;

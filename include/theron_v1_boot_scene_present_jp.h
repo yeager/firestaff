@@ -17,8 +17,10 @@ typedef struct {
     bool drawn;
 } TheronV1BootScenePresentationJP;
 
-/* Enter only at the source $C807 boundary. Failure can leave VDC writes
- * or source shadows from the underlying draw. No frame is published. */
+/* Enter only at the source $C807 boundary. A NULL source uses the
+ * authenticated JP source retained in the launch profile. Failure can
+ * leave VDC writes or source shadows from the underlying draw.
+ * No frame is published. */
 bool theron_v1_boot_scene_present_draw_jp(
     TheronV1BootScenePresentationJP *,const Theron_V1_BootStartupRuntimeReceipt *,
     const TheronV1BootSceneRuntime *,const TheronV1SceneColdShadowsSource *,

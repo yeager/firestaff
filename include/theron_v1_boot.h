@@ -22,6 +22,7 @@
 #include "theron_v1_scene_stage_owner_us.h"
 #include "theron_v1_scene_startup_transition.h"
 #include "theron_v1_scene_cold_pose.h"
+#include "theron_v1_scene_cold_shadows_source_jp.h"
 #include "theron_v1_scene_vblank_wait.h"
 #include "theron_v1_scene_post_ground.h"
 #include "theron_v1_scene_palette_initial.h"
@@ -233,6 +234,8 @@ typedef struct {
     TheronV1SceneSlotSource scene_slot_source_jp;
     TheronV1SceneSlotSource scene_slot_source_us;
     TheronV1SceneStageSourceUS scene_stage_source_us;
+    /* Value-owned JP source evidence survives the temporary media buffer. */
+    TheronV1SceneColdShadowsSource scene_cold_shadows_source_jp;
 } Theron_V1_BootProfile;
 
 /* ── Boot API ──────────────────────────────────────────────────────── */

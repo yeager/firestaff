@@ -2,16 +2,13 @@
 #define THERON_V1_BOOT_SCENE_COLD_SHADOWS_JP_H
 
 #include "theron_v1_boot_scene_c807_jp.h"
+#include "theron_v1_scene_cold_shadows_source_jp.h"
 
-typedef struct { uint32_t tag; } TheronV1SceneColdShadowsSource;
 typedef struct {
     uint8_t previous_stage; /* $2E39 */
     uint8_t direction[4];  /* $2957 */
     uint8_t rows[16];      /* $2CFB */
 } TheronV1SceneColdShadows;
-
-bool theron_v1_scene_cold_shadows_read_jp(const uint8_t *, size_t,
-    const char *, TheronV1SceneColdShadowsSource *);
 
 /* Apply only $4195..$419A's $2E39 initialization. Other shadows
  * retain their caller-supplied values. */

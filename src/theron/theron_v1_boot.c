@@ -242,6 +242,8 @@ static int boot_init_source_theron_party(
     memset(&profile->bitmap_banks, 0, sizeof profile->bitmap_banks);
     memset(&profile->scene_startup_source, 0, sizeof profile->scene_startup_source);
     memset(&profile->scene_cold_pose_source, 0, sizeof profile->scene_cold_pose_source);
+    memset(&profile->scene_cold_shadows_source_jp, 0,
+           sizeof profile->scene_cold_shadows_source_jp);
     memset(&profile->scene_vblank_wait_source, 0, sizeof profile->scene_vblank_wait_source);
     memset(&profile->scene_post_ground_source, 0, sizeof profile->scene_post_ground_source);
     memset(&profile->scene_palette_owner_source, 0, sizeof profile->scene_palette_owner_source);
@@ -308,6 +310,8 @@ static int boot_init_source_theron_party(
         if (variant == THERON_TRACK02_VARIANT_JP_BIN ||
             (variant == THERON_TRACK02_VARIANT_JP_REV1_ISO &&
              !strcmp(profile->graphics_md5, THERON_TRACK02_MD5_JP_ISO))) {
+            (void)theron_v1_scene_cold_shadows_read_jp(bytes,length,
+                profile->graphics_md5,&profile->scene_cold_shadows_source_jp);
             const char *card_path=getenv("FIRESTAFF_THERON_SYSTEM_CARD");
             if (card_path && card_path[0])
                 (void)theron_v1_boot_scene_jp_load_font(profile,bytes,length,card_path);
