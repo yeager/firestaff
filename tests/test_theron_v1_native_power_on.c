@@ -219,11 +219,12 @@ int main(int argc,char **argv)
                         machine.splash_opaque.nz_unknown));
                 } else {
                     uint8_t flag=0;
-                    assert(machine.splash_phase==5 && !machine.vector && owner->cpu.pc==0xc86b);
+                    assert(!machine.splash_phase && !machine.vector && owner->cpu.pc==0xc8c4);
                     assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f3,&flag) && (flag&0x80u));
                     assert(!machine.splash_opaque.a_unknown && !machine.splash_opaque.nz_unknown);
                     assert(vdc->unavailable_words>=0x1000u);
-                    assert(owner->cpu.y==0x90 && owner->cpu.a==0xff && (owner->cpu.p&3u)==3u);
+                    assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f8,&flag) && flag==0x9c);
+                    assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f9,&flag) && flag==0xca);
                 }
                 break;
             }

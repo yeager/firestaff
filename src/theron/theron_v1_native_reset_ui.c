@@ -10,12 +10,34 @@ static const UiRun runs[]={
     {0x4d,0x10,30,12,2}, {0x53,0x00,21,14,9},
     {0x60,0x00,6,23,20}, {0x78,0x00,6,25,20}
 };
-static bool table(uint8_t offset,uint8_t *value,bool *unknown)
+static const UiRun expansion_absent[]={
+    {0x00,0x00,8,5,15}, {0x13,0x00,8,6,16}, {0x27,0x00,17,7,2}
+};
+static const UiRun expansion_present[]={
+    {0x00,0x00,8,3,15}, {0x13,0x00,8,4,16}, {0x27,0x00,17,5,2},
+    {0x2d,0x00,11,7,10}, {0x3b,0x00,11,8,10}
+};
+static const UiRun counter_notice[]={{0x00,0x10,8,18,16}};
+static bool table(uint16_t base,uint8_t offset,uint8_t *value,bool *unknown)
 {
+    const UiRun *list;
+    unsigned count,end;
+    switch (base) {
+    case 0xc97b: list=runs; count=sizeof runs/sizeof runs[0]; end=0x90; break;
+    case 0xca56: list=expansion_absent; count=sizeof expansion_absent/sizeof expansion_absent[0]; end=0x2d; break;
+    case 0xca0c: list=expansion_present; count=sizeof expansion_present/sizeof expansion_present[0]; end=0x49; break;
+    case 0xca84: list=counter_notice; count=1; end=0x14; break;
+    case 0xca9c:
+        *unknown=offset<19;
+        if (*unknown) return true;
+        if (offset==19 || offset==20) { *value=0xff; return true; }
+        return false;
+    default: return false;
+    }
     *unknown=false;
-    if (offset==0x90) { *value=0xff; return true; }
-    for (unsigned i=0;i<sizeof runs/sizeof runs[0];i++) {
-        const UiRun *r=&runs[i];
+    if (offset==end) { *value=0xff; return true; }
+    for (unsigned i=0;i<count;i++) {
+        const UiRun *r=&list[i];
         unsigned d=(unsigned)offset-r->offset;
         if (d==0) { *value=r->high; return true; }
         if (d==1) { *value=r->x; return true; }
@@ -65,9 +87,9 @@ TheronV1ResetUiResult theron_v1_native_reset_ui_step(
     case 0xc950: c.y=0; c.pc++; n=2; break; /* CLY */
     case 0xc951: case 0xc95e: case 0xc962: case 0xc96a:
         if (!read8(b,0x20f8,&lo) || !read8(b,0x20f9,&hi) ||
-            lo!=0x7b || hi!=0xc9 || !table(c.y,&t,&unknown))
+            !table((uint16_t)((unsigned)hi<<8|lo),c.y,&t,&unknown))
             return THERON_RESET_UI_INVALID;
-        o.source=(uint16_t)(0xc97bu+c.y);
+        o.source=(uint16_t)(((unsigned)hi<<8|lo)+c.y);
         if (unknown) { o.a_unknown=o.nz_unknown=true; }
         else load(&c,&o,t);
         c.pc+=2; n=7; break;
@@ -154,7 +176,8 @@ TheronV1ResetUiResult theron_v1_native_reset_ui_step(
     case 0xc94f: case 0xc957:
         if (!pop(b,&c,&lo) || !pop(b,&c,&hi)) return THERON_RESET_UI_INVALID;
         c.pc=(uint16_t)(((unsigned)hi<<8|lo)+1u); n=7;
-        if (cpu->pc==0xc957) result=THERON_RESET_UI_RETURN;
+        if (cpu->pc==0xc957 || (cpu->pc==0xc94f && c.pc!=0xc968))
+            result=THERON_RESET_UI_RETURN;
         break;
     default: return THERON_RESET_UI_INVALID;
     }

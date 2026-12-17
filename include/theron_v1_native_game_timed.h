@@ -89,7 +89,7 @@ typedef struct {
     TheronV1NativeSceneSubbodySource scene_subbody;
     TheronV1NativeSceneSubwrapSource scene_subwrap;
     TheronV1NativeSceneTileHelperSource scene_tile_helper;
-    bool scene_subcalls_enabled,scene_reference_enabled;
+    bool scene_subcalls_enabled,scene_reference_enabled,scene_scan_enabled;
     TheronV1NativeSceneReferenceSource scene_reference;
     uint16_t scene_nested_return_pc;
     TheronV1NativeSceneRowResumeSource scene_row_resume;
@@ -199,6 +199,9 @@ bool theron_v1_native_game_timed_enable_scene_subcalls(TheronV1NativeGameTimed *
  * an external boundary. */
 bool theron_v1_native_game_timed_enable_scene_reference(TheronV1NativeGameTimed *,
     const TheronV1NativeSceneReferenceSource *);
+/* Continue the live tile family through its shared scan prefix.
+ * The next nested JSR, tile RTS or $5705/$5707 boundary remains external. */
+bool theron_v1_native_game_timed_enable_scene_scan_prefix(TheronV1NativeGameTimed *);
 /* After completing the external descriptor/clip or draw with its live
  * bus effects and clocks, accept the real RTS to $C1E5 or $C1F4.
  * The saved SP is checked. Supply the P preceding the next IRQ sample. */

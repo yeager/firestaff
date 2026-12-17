@@ -762,7 +762,75 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
     case 0xc868:
         if (!call(r,&c,0xc86a,0xc950)) goto fault;
         *cycles=7; break;
-    case 0xc950: return THERON_NATIVE_RESET_BOUNDARY;
+    /* $C86B probes the live expansion ports through $FE92. On a
+     * matching hardware signature, leave the expansion-specific path to
+     * its owner. No System Card ROM is read by this projection. */
+    case 0xc86b:
+        if (!call(r,&c,0xc86d,0xfe92)) goto fault;
+        *cycles=7; break;
+    case 0xfe92: case 0xfea5:
+        if (!theron_v1_scene_cold_bus_read(r->bus,c.pc==0xfe92 ? 0x18c5 : 0x18c1,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xfe95: case 0xfea8: case 0xfe9c: case 0xfeaf:
+        compare(&c,c.a,(c.pc==0xfe95 || c.pc==0xfea8) ? 0xaa : 0x55);
+        c.pc+=2; *cycles=2; break;
+    case 0xfe97: case 0xfeaa: case 0xfe9e: case 0xfeb1: {
+        uint16_t pc=c.pc;
+        c.pc=(c.p&2u) ? (pc==0xfe97 ? 0xfe99 : pc==0xfeaa ? 0xfeac :
+            pc==0xfe9e ? 0xfea0 : 0xfeb3) :
+            (pc==0xfe97 || pc==0xfe9e ? 0xfea5 : 0xfebf);
+        *cycles=(c.p&2u) ? 2 : 4; break;
+    }
+    case 0xfe99: case 0xfeac:
+        if (!theron_v1_scene_cold_bus_read(r->bus,c.pc==0xfe99 ? 0x18c6 : 0x18c2,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xfea0: case 0xfeb3: return THERON_NATIVE_RESET_BOUNDARY;
+    case 0xfebf: c.x=0; c.pc++; *cycles=2; break; /* CLX preserves P */
+    case 0xfec0: c.p|=1u; c.pc++; *cycles=2; break;
+    case 0xfec1:
+        if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
+    case 0xc86e:
+        c.pc=(c.p&1u) ? 0xc88c : 0xc870; *cycles=(c.p&1u) ? 4 : 2; break;
+    /* The expansion-present path can write its device and select a
+     * different table. Keep that live boundary explicit. */
+    case 0xc870: return THERON_NATIVE_RESET_BOUNDARY;
+    case 0xc88c: case 0xc890: case 0xc8a0: case 0xc8a4:
+        c.a=c.pc==0xc88c ? 0x56 : c.pc==0xc8a0 ? 0x84 : 0xca;
+        nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xc88e: case 0xc892: case 0xc8a2: case 0xc8a6:
+        if (!theron_v1_scene_cold_bus_write(r->bus,
+            (c.pc==0xc88e || c.pc==0xc8a2) ? 0x20f8 : 0x20f9,c.a)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xc894: case 0xc8a8:
+        if (!call(r,&c,(uint16_t)(c.pc+2u),0xc950)) goto fault;
+        *cycles=7; break;
+    case 0xc897:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x2241,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xc89a: c.a&=0x3f; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xc89c: compare(&c,c.a,0x20); c.pc+=2; *cycles=2; break;
+    case 0xc89e:
+        c.pc=(c.p&1u) ? 0xc8ad : 0xc8a0; *cycles=(c.p&1u) ? 4 : 2; break;
+    case 0xc8ab: c.pc=0xc8c4; *cycles=4; break;
+    case 0xc8ad: c.x=8; nz(&c,c.x); c.pc+=2; *cycles=2; break;
+    case 0xc8af: c.y=0x12; nz(&c,c.y); c.pc+=2; *cycles=2; break;
+    case 0xc8b1:
+        if (!call(r,&c,0xc8b3,0xc922)) goto fault;
+        *cycles=7; break;
+    case 0xc8b4: case 0xc8b9: case 0xc8bd:
+        c.a=c.pc==0xc8b4 ? 3 : c.pc==0xc8b9 ? 0x9c : 0xca;
+        nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xc8b6: case 0xc8bb: case 0xc8bf:
+        if (!theron_v1_scene_cold_bus_write(r->bus,
+            c.pc==0xc8b6 ? 0x20ff : c.pc==0xc8bb ? 0x20f8 : 0x20f9,c.a)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xc8b8: c.y=0; c.pc++; *cycles=2; break; /* CLY */
+    case 0xc8c1:
+        if (!call(r,&c,0xc8c3,0xc96a)) goto fault;
+        *cycles=7; break;
+    case 0xc8c4: case 0xc922: case 0xc950: case 0xc96a:
+        return THERON_NATIVE_RESET_BOUNDARY;
     default: goto fault;
     }
     *r->cpu=c; return THERON_NATIVE_RESET_STEP;

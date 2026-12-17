@@ -11,13 +11,16 @@ bool theron_v1_native_scene_tile_helper_read(const uint8_t *track,size_t n,
     size_t base=jp ? 0x81800u : 0x82000u;
     TheronV1NativeSceneTileHelperSource s={.entry_pc=jp?0x5527u:0x5529u,
         .trampoline_pc=jp?0x453au:0x4540u,.next_pc=jp?0x5034u:0x5039u,
-        .gate_pc=jp?0x50f1u:0x50f6u,.family_pc=jp?0x5629u:0x562bu,.tag=TAG};
+        .gate_pc=jp?0x50f1u:0x50f6u,.family_pc=jp?0x5629u:0x562bu,.type_pc=jp?0x510cu:0x5111u,.open_scan_pc=jp?0x57cbu:0x57cdu,.tag=TAG};
     const uint8_t prefix[]={0x20,(uint8_t)s.trampoline_pc,(uint8_t)(s.trampoline_pc>>8),
         0x06,0x64,0x4d,0x64,0x4e,0x64,0x4f,0x64,0x50,0x20,
         (uint8_t)s.next_pc,(uint8_t)(s.next_pc>>8)};
     if (!scene_media_copy_user(track,n,md5,base+(s.entry_pc&8191u),s.entry,sizeof s.entry) ||
         !scene_media_copy_user(track,n,md5,base+(s.trampoline_pc&8191u),
-            s.trampoline,sizeof s.trampoline) || memcmp(s.entry,prefix,sizeof prefix) || s.entry[15]!=0xa6u ||
+            s.trampoline,sizeof s.trampoline) ||
+        !scene_media_copy_user(track,n,md5,base+(s.type_pc&8191u),s.type,sizeof s.type) ||
+        !scene_media_copy_user(track,n,md5,base+(s.open_scan_pc&8191u),s.open_scan,sizeof s.open_scan) ||
+        memcmp(s.entry,prefix,sizeof prefix) || s.entry[15]!=0xa6u ||
         s.entry[16]!=0x42u || s.entry[17]!=0xa4u || s.entry[18]!=0x43u ||
         s.entry[19]!=0x20u || s.entry[20]!=(uint8_t)s.gate_pc ||
         s.entry[21]!=(uint8_t)(s.gate_pc>>8))
@@ -34,6 +37,8 @@ static bool fetch(const TheronV1NativeSceneTileHelperSource *s,
     uint8_t e; unsigned off=(uint16_t)(c->pc-s->trampoline_pc);
     if (off<sizeof s->trampoline) e=s->trampoline[off];
     else if ((off=(uint16_t)(c->pc-s->entry_pc))<sizeof s->entry) e=s->entry[off];
+    else if ((off=(uint16_t)(c->pc-s->type_pc))<sizeof s->type) e=s->type[off];
+    else if ((off=(uint16_t)(c->pc-s->open_scan_pc))<sizeof s->open_scan) e=s->open_scan[off];
     else return false;
     unsigned t=(uint16_t)(c->pc-s->trampoline_pc);
     bool patched=t==0x35u || t==0x37u || t==0x5au || t==0x5eu;
@@ -61,7 +66,7 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
         (cpu->p&0x28u) || b->mpr[2]!=0x68) return THERON_NATIVE_TILE_HELPER_INVALID;
 #define REQ(x) do { if (!(x)) return THERON_NATIVE_TILE_HELPER_INVALID; } while (0)
 #define F(v) REQ(fetch(s,b,&c,&(v)))
-    TheronV1ColdCpu c=*cpu; uint8_t op,l=0,h=0,v=0; unsigned n=0;
+    TheronV1ColdCpu c=*cpu; uint16_t at=c.pc; uint8_t op,l=0,h=0,v=0; unsigned n=0;
     TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
     F(op);
     switch (op) {
@@ -75,8 +80,9 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
         if (target==s->family_pc) r=THERON_NATIVE_TILE_HELPER_DISPATCH;
         break;
     }
-    case 0x80: case 0xf0: case 0xd0: {
-        F(l); bool take=op==0x80 || (op==0xf0 ? !!(c.p&2u) : !(c.p&2u));
+    case 0x80: case 0xf0: case 0xd0: case 0x90: case 0xb0: {
+        F(l); bool take=op==0x80 || (op==0x90 ? !(c.p&1u) :
+            op==0xb0 ? !!(c.p&1u) : op==0xf0 ? !!(c.p&2u) : !(c.p&2u));
         if (take) c.pc=(uint16_t)(c.pc+(int8_t)l);
         n=take?4:2; break;
     }
@@ -87,20 +93,43 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
     case 0x20: {
         F(l); F(h); uint16_t target=(uint16_t)(l|((unsigned)h<<8));
         REQ(target==s->trampoline_pc || target==s->next_pc || target==s->gate_pc ||
-            (c.pc>s->family_pc && (target==0x44e7u || target==0x44edu ||
-                target==0x5764u || target==0x5766u || target==0x510cu || target==0x5111u || target==0x503bu || target==0x5040u)));
+            (at>=s->entry_pc+136u && (target==0x44e7u || target==0x44edu ||
+                target==0x5764u || target==0x5766u || target==0x510cu || target==0x5111u || target==0x503bu || target==0x5040u ||
+                target==0x57cbu || target==0x57cdu || target==0x5142u ||
+                target==0x5147u || target==0x5179u || target==0x517eu ||
+                target==0x51a2u || target==0x51a7u || target==0x5192u || target==0x5197u)));
         uint16_t ret=(uint16_t)(c.pc-1u);
         REQ(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
         c.pc=target; n=7;
         if (target==s->next_pc) r=THERON_NATIVE_TILE_HELPER_CALL;
         if (target==s->gate_pc) r=THERON_NATIVE_TILE_HELPER_GATE;
-        if (target!=s->trampoline_pc && target!=s->next_pc && target!=s->gate_pc)
+        if (at>=s->open_scan_pc && at<s->open_scan_pc+sizeof s->open_scan &&
+            (target==0x44e7u || target==0x44edu)) r=THERON_NATIVE_TILE_HELPER_OPEN_MAPPER;
+        else if (target==s->type_pc) r=THERON_NATIVE_TILE_HELPER_TYPE_CALL;
+        else if (target==s->open_scan_pc) r=THERON_NATIVE_TILE_HELPER_OPEN_CALL;
+        else if (r==THERON_NATIVE_TILE_HELPER_STEP && target!=s->trampoline_pc &&
+            target!=s->next_pc && target!=s->gate_pc)
             r=THERON_NATIVE_TILE_HELPER_FAMILY_CALL;
         break;
     }
     case 0x85: case 0x84: case 0x86:
         F(l); REQ(wr(b,(uint16_t)(0x2000u|l),op==0x85 ? c.a : op==0x84 ? c.y : c.x)); n=4; break;
     case 0x68: REQ(pop(b,&c,&c.a)); nz(&c,c.a); n=4; break;
+    case 0xda: REQ(push(b,&c,c.x)); n=3; break;
+    case 0xfa: REQ(pop(b,&c,&c.x)); nz(&c,c.x); n=4; break;
+    case 0x1a: ++c.a; nz(&c,c.a); n=2; break;
+    case 0x3a: --c.a; nz(&c,c.a); n=2; break;
+    case 0xe6: {
+        F(l); uint16_t a=(uint16_t)(0x2000u|l);
+        REQ(rd(b,a,&v)); ++v; REQ(wr(b,a,v)); nz(&c,v); n=6; break;
+    }
+    case 0x44: {
+        F(l); uint16_t target=(uint16_t)(c.pc+(int8_t)l);
+        REQ(at>=s->open_scan_pc && at<s->open_scan_pc+sizeof s->open_scan);
+        uint16_t ret=(uint16_t)(c.pc-1u);
+        REQ(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+        c.pc=target; n=8; r=THERON_NATIVE_TILE_HELPER_OPEN_NESTED; break;
+    }
     case 0x48: REQ(push(b,&c,c.a)); n=3; break;
     case 0x18: c.p&=(uint8_t)~1u; n=2; break;
     case 0x38: c.p|=1u; n=2; break;
@@ -156,7 +185,11 @@ TheronV1NativeSceneTileHelperResult theron_v1_native_scene_tile_helper_step(
         n=17u+6u*len; break;
     }
     case 0x60: REQ(pop(b,&c,&l) && pop(b,&c,&h));
-        c.pc=(uint16_t)((l|((unsigned)h<<8))+1u); n=7; break;
+        c.pc=(uint16_t)((l|((unsigned)h<<8))+1u); n=7;
+        if (at==s->type_pc+6u) r=THERON_NATIVE_TILE_HELPER_TYPE_RETURN;
+        else if (at==s->open_scan_pc+55u) r=THERON_NATIVE_TILE_HELPER_OPEN_RETURN;
+        else if (at>=s->entry_pc+136u) r=THERON_NATIVE_TILE_HELPER_SCAN_RETURN;
+        break;
     default: return THERON_NATIVE_TILE_HELPER_INVALID;
     }
 #undef F

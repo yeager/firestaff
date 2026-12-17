@@ -237,6 +237,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_native_game_timed_enable_scene_subwrap(&game,&subbody,&subwrap) ||
         !theron_v1_native_game_timed_enable_scene_subcalls(&game,&tile_helper) ||
         !theron_v1_native_game_timed_enable_scene_reference(&game,&reference) ||
+        !theron_v1_native_game_timed_enable_scene_scan_prefix(&game) ||
         !theron_v1_native_game_timed_enable_colors_wait(&game) ||
         !theron_v1_native_game_timed_enable_raster(&game,&raster) ||
         !theron_v1_native_game_timed_enable_pad(&game,&pad,&pad_tail) ||

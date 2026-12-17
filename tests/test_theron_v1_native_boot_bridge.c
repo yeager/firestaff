@@ -230,7 +230,7 @@ int main(int argc,char **argv)
             ram[0x241],ram[0x249],steps,frames);
     assert(r==THERON_BOOT_BRIDGE_BOUNDARY && !theron_v1_native_boot_bridge_vector(bridge));
     assert(checkpoint_seen && ram_call_seen && stage->runtime.host.bus.mpr[2]==0x80);
-    assert(stage->runtime.host.cpu.sp==0xf2 && (stage->runtime.host.cpu.p&4u) &&
+    assert(stage->runtime.host.cpu.sp==0xec && (stage->runtime.host.cpu.p&4u) &&
         ram[0x1f9]==0x26 && ram[0x1fa]==0x83);
     assert(helper_seen && vce.address==0x100);
     for (unsigned i=0;i<32;i++) {
@@ -266,15 +266,43 @@ int main(int argc,char **argv)
     uint16_t table=jp ? 0x5810 : 0x5796;
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(table+index),&jlo));
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(table+index+1u),&jhi));
-    assert(stage->runtime.host.cpu.pc==(uint16_t)(jlo|((uint16_t)jhi<<8)) &&
+    uint16_t handler=(uint16_t)(jlo|((uint16_t)jhi<<8));
+    assert(handler==(jp ? 0x5915 : 0x589b) && stage->runtime.host.cpu.pc==(jp ? 0x53e8 : 0x536e) &&
         stage->runtime.host.cpu.x==index);
+    uint16_t service=jp ? 0x594e : 0x58d4;
+    uint16_t inner=jp ? 0x5557 : 0x54dd;
+    assert(ram[0x1ed]==(uint8_t)inner && ram[0x1ee]==(uint8_t)(inner>>8));
+    assert(ram[0x1ef]==(uint8_t)(service+2u) && ram[0x1f0]==(uint8_t)((service+2u)>>8));
+    assert(ram[0x1f1]==(uint8_t)(handler+3u) && ram[0x1f2]==(uint8_t)((handler+3u)>>8));
+    for (unsigned j=0;j<4;j++) {
+        uint8_t field;
+        assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(value+1u+j),&field));
+        assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(0x4f8bu+j),&opcode));
+        assert(opcode==field);
+    }
+    for (unsigned j=0;j<2;j++) {
+        uint8_t field;
+        uint16_t address=j ? 0x4f8a : 0x4f92;
+        assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(value+5u+j),&field));
+        assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,address,&opcode));
+        assert(opcode==field);
+    }
+    static const uint8_t offsets[]={0x89,0x8f,0x96,0x9a,0x9b};
+    for (unsigned j=0;j<5;j++) {
+        uint8_t field;
+        assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(value+7u+j),&field));
+        assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(0x4f00u|offsets[j]),&opcode));
+        assert(opcode==field);
+    }
+    assert(stage->runtime.host.cpu.y==11);
+    assert(ram[0x1f1]==(uint8_t)(handler+3u) && ram[0x1f2]==(uint8_t)((handler+3u)>>8));
 
     assert(cd[24u*8192u+0x0fdb]==0 && cd[24u*8192u+0x0fdc]==0xa0 &&
         cd[24u*8192u+0x0fd7]==0 && cd[24u*8192u+0x0fd8]==0x60);
     for (unsigned i=0x100b;i<=0x100d;i++) assert(ram[i]==0);
     for (unsigned i=0x107a;i<=0x10a2;i++) assert(ram[i]==0);
     for (unsigned i=0x10a3;i<=0x10f2;i++) assert(ram[i]==0xff);
-    fprintf(stderr,"Native boot bridge reached the indexed dispatch after %u steps and %u frames\n",steps,frames);
+    fprintf(stderr,"Native boot bridge reached the nested service after %u steps and %u frames\n",steps,frames);
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);

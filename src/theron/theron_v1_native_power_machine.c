@@ -116,7 +116,8 @@ TheronV1PowerMachineResult theron_v1_native_power_machine_step(
             /* $CBEC and its caller resume in the reset executor. */
             m->splash_phase=0;
         } else if (m->splash_phase==5) {
-            m->boundary=true; return THERON_POWER_MACHINE_BOUNDARY;
+            /* Resume the caller of the completed UI table. */
+            m->splash_phase=0;
         }
         if (m->splash_phase) {
         TheronV1CpuIrqSample idle={0};
@@ -167,7 +168,7 @@ TheronV1PowerMachineResult theron_v1_native_power_machine_step(
         if (o->cpu.pc==0xccbd) {
             m->splash_phase=1; return THERON_POWER_MACHINE_STEP;
         }
-        if (o->cpu.pc==0xc950) {
+        if (o->cpu.pc==0xc950 || o->cpu.pc==0xc922 || o->cpu.pc==0xc96a) {
             m->splash_phase=4; return THERON_POWER_MACHINE_STEP;
         }
         m->boundary=true; return THERON_POWER_MACHINE_BOUNDARY;

@@ -1,4 +1,5 @@
 #include "theron_v1_native_scene_tile_helper.h"
+#include "theron_v1_native_scene_tile_lookup.h"
 #include "../src/theron/theron_v1_scene_media_internal.h"
 #include <assert.h>
 #include <stdio.h>
@@ -94,8 +95,8 @@ static void run(const char *path,const char *md5,bool jp)
         if (r==THERON_NATIVE_TILE_HELPER_INVALID)
             fprintf(stderr,"dispatch invalid family=%u low=%u b9=%u pc=%04x\n",family,low,b9,cpu.pc);
         assert(r==THERON_NATIVE_TILE_HELPER_OPEN || r==THERON_NATIVE_TILE_HELPER_ROUTE ||
-            r==THERON_NATIVE_TILE_HELPER_FAMILY_CALL);
-        if (r==THERON_NATIVE_TILE_HELPER_FAMILY_CALL) {
+            r==THERON_NATIVE_TILE_HELPER_FAMILY_CALL || r==THERON_NATIVE_TILE_HELPER_TYPE_CALL);
+        if (r==THERON_NATIVE_TILE_HELPER_FAMILY_CALL || r==THERON_NATIVE_TILE_HELPER_TYPE_CALL) {
             assert(cpu.sp<=0xec);
             continue;
         }
@@ -105,6 +106,65 @@ static void run(const char *path,const char *md5,bool jp)
         else if (family==3 || (family==4 && !b9)) assert(offset==0x1c6u);
         else if (family==7) assert(offset==0x1deu);
         else assert(offset==0x166u);
+    }
+    for (unsigned route=0;route<3;route++) for (unsigned empty=0;empty<2;empty++) {
+        memset(ram,0,8192);
+        ram[0x36]=empty ? 0xfeu : 0u; ram[0x37]=empty ? 0xffu : 0u;
+        uint16_t off=route==0 ? 136u : route==1 ? 0x166u : 0x1c6u;
+        TheronV1ColdCpu cpu={.pc=(uint16_t)(s.entry_pc+off),.sp=0xee};
+        TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
+        unsigned n=0,steps=0;
+        while (r!=THERON_NATIVE_TILE_HELPER_FAMILY_CALL && r!=THERON_NATIVE_TILE_HELPER_OPEN_CALL &&
+            r!=THERON_NATIVE_TILE_HELPER_TYPE_CALL &&
+            r!=THERON_NATIVE_TILE_HELPER_SCAN_RETURN && steps++<40) {
+            r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&n);
+            if (r==THERON_NATIVE_TILE_HELPER_INVALID)
+                fprintf(stderr,"scan invalid route=%u empty=%u pc=%04x\n",route,empty,cpu.pc);
+            assert(r!=THERON_NATIVE_TILE_HELPER_INVALID && n);
+            if (cpu.pc==s.entry_pc+0x1deu) break;
+        }
+        assert(steps<40);
+        if (!empty) assert((r==THERON_NATIVE_TILE_HELPER_FAMILY_CALL ||
+            r==THERON_NATIVE_TILE_HELPER_TYPE_CALL || r==THERON_NATIVE_TILE_HELPER_OPEN_CALL) && cpu.sp==0xec);
+        else if (route==0) assert(r==THERON_NATIVE_TILE_HELPER_OPEN_CALL);
+        else assert(cpu.pc==s.entry_pc+0x1deu || r==THERON_NATIVE_TILE_HELPER_SCAN_RETURN);
+    }
+    for (unsigned value=0;value<256;value++) {
+        memset(ram,0,8192);
+        ram[0x37]=(uint8_t)value; ram[0x1ef]=0xff; ram[0x1f0]=0x8f;
+        TheronV1ColdCpu cpu={.pc=s.type_pc,.sp=0xee};
+        TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
+        unsigned n=0,steps=0;
+        while (r==THERON_NATIVE_TILE_HELPER_STEP && steps++<8)
+            r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&n);
+        assert(r==THERON_NATIVE_TILE_HELPER_TYPE_RETURN && cpu.pc==0x9000 &&
+            cpu.sp==0xf0 && cpu.a==((value&0x3cu)>>2u));
+    }
+    TheronV1NativeSceneTileLookupSource lookup;
+    assert(theron_v1_native_scene_tile_lookup_read(track,(size_t)len,md5,&lookup));
+    for (unsigned mask=0;mask<8;mask++) {
+        memset(ram,0,8192); ram[0]=0x68;
+        ram[0x3f]=2; ram[0x43]=12;
+        ram[0xb6]=mask&1u; ram[0xb7]=mask&2u; ram[0xb8]=mask&4u;
+        ram[0x1ef]=0xff; ram[0x1f0]=0x8f; bus.mpr[3]=0x69;
+        TheronV1ColdCpu cpu={.pc=s.open_scan_pc,.sp=0xee};
+        TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
+        unsigned n=0,steps=0;
+        while (r==THERON_NATIVE_TILE_HELPER_STEP && steps++<60) {
+            r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&n);
+            if (r==THERON_NATIVE_TILE_HELPER_OPEN_MAPPER) {
+                uint16_t ret=(uint16_t)((ram[0x100u+(uint8_t)(cpu.sp+1u)] |
+                    ((unsigned)ram[0x100u+(uint8_t)(cpu.sp+2u)]<<8))+1u);
+                unsigned k=0;
+                while (cpu.pc!=ret && k++<20)
+                    assert(theron_v1_native_scene_tile_lookup_step(&lookup,&bus,&cpu,&n)==THERON_NATIVE_TILE_LOOKUP_STEP);
+                assert(cpu.pc==ret); r=THERON_NATIVE_TILE_HELPER_STEP;
+            }
+        }
+        assert(steps<60);
+        if (mask) assert(r==THERON_NATIVE_TILE_HELPER_OPEN_NESTED);
+        else assert(r==THERON_NATIVE_TILE_HELPER_OPEN_RETURN && cpu.pc==0x9000 &&
+            cpu.sp==0xf0 && ram[0x3f]==2 && ram[0x43]==12);
     }
     free(track); free(ram); free(cd);
 }

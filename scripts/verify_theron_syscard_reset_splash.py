@@ -24,6 +24,8 @@ def main():
     # This verifies the bounded source and the bank $16 payload identity only.
     # It does not establish that the transferred pixels are unobservable.
     for lo, hi, digest in (
+        (0x1e92, 0x1ec2, "77cae5fef9cb3c119d59f5c5e21c732b5ec51e120606ad3955fb0cf57296117b"),
+        (0x286b, 0x28c4, "392d839c1340063cf245e98099511c753eec9bd7c254a8df0f7911aaf49396c6"),
         (0x2922, 0x297b, "0b442672901f5a4f632e16a0aba2151ede48de7370059d61caf283d0a3c4c43e"),
         (0x2cbd, 0x2cf9, "544b5bc50ac4fdd2b5600131426fb31463c96197e4425b33085e60032bfb9f3b"),
         (0x2c000, 0x2e000, "f6318015102f6982dbc4357cc492d213579c20f3112689d0195a8e62b2d5dbc8"),
@@ -36,23 +38,35 @@ def main():
     # $C950 reads a header (high byte, X, Y), followed by an $FF-
     # terminated stream. A second $FF terminates the record list.
     bank = rom[0x2000:0x4000]
-    offset = 0x97b
-    structure = []
-    while bank[offset] != 0xff:
-        start = offset
-        high, x, y = bank[offset:offset+3]
-        offset += 3
-        first = offset
+    expected = {
+        0x97b: [(0,0,1,11,29),(0x21,0,15,10,1),(0x26,0,1,12,29),
+                (0x47,16,30,11,2),(0x4d,16,30,12,2),(0x53,0,21,14,9),
+                (0x60,0,6,23,20),(0x78,0,6,25,20)],
+        0xa0c: [(0,0,8,3,15),(0x13,0,8,4,16),(0x27,0,17,5,2),
+                (0x2d,0,11,7,10),(0x3b,0,11,8,10)],
+        0xa56: [(0,0,8,5,15),(0x13,0,8,6,16),(0x27,0,17,7,2)],
+        0xa84: [(0,16,8,18,16)],
+    }
+    for start, records in expected.items():
+        offset = start
+        structure = []
         while bank[offset] != 0xff:
+            position = offset
+            high, x, y = bank[offset:offset+3]
+            offset += 3
+            first = offset
+            while bank[offset] != 0xff:
+                offset += 1
+            structure.append((position-start, high, x, y, offset-first))
             offset += 1
-        structure.append((start-0x97b, high, x, y, offset-first))
-        offset += 1
-        if len(structure) > 8:
-            raise ValueError("Unexpected UI record count")
-    if structure != [(0,0,1,11,29),(0x21,0,15,10,1),(0x26,0,1,12,29),
-                     (0x47,16,30,11,2),(0x4d,16,30,12,2),(0x53,0,21,14,9),
-                     (0x60,0,6,23,20),(0x78,0,6,25,20)] or offset != 0xa0b:
-        raise ValueError("Unexpected UI display structure")
+            if len(structure) > len(records):
+                raise ValueError("Unexpected UI record count")
+        if structure != records:
+            raise ValueError(f"Unexpected UI display structure at {start:04x}")
+    # $CA9C starts inside an existing run. Only its stream length and
+    # terminators are projected by the cold owner.
+    if bank[0xa9c:0xaaf].find(b"\xff") != -1 or bank[0xaaf:0xab1] != b"\xff\xff":
+        raise ValueError("Unexpected counter display continuation")
     print("PASS: authentic bounded splash code and UI structure")
     return 0
 

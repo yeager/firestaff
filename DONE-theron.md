@@ -14196,3 +14196,8 @@ Glyph payload remains unavailable and an opaque IRQ stops before mutation.
 
 The loaded loop now follows the actual BSR exchange, subsequent JSR and
 indexed dispatch. Timed tile dispatch continues to the next live call.
+
+Native reset now executes the expansion probe and the next opaque UI
+stream through $C8C4. The timed tile scan runs the type decoder and open
+scan through the next nested call. Loaded startup follows both item-copy
+branches and their live service calls. The full Debug executable builds.
