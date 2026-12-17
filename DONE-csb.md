@@ -1,3 +1,11 @@
+## F31J champion bone presentation (2026-12-17)
+
+F31J bone inspection uses the selected champion's native name and the
+source weight position. The ROM-dependent pixel fixture uses a controlled
+native junk record because the startup dungeon contains no bones. The
+production build passes on trv2; the original font ROM pixel check remains
+open.
+
 ## CSB wall action vitality (2026-12-17)
 
 F0313 now uses the actual current vitality, including zero, when resolving

@@ -12019,6 +12019,67 @@ static void m11_draw_csb_fmtowns_english_item_description(
         vx + tx, vy + ty + rows * 7, text);
 }
 
+/* PANEL.C F0342:1147-1150 forces F0952 for F31J champion bones
+ * with an ESC prefix. Unlike F31E it prints only the selected champion's
+ * name, without the object name. F0335 then prints weight at y=98. */
+static void m11_draw_csb_fmtowns_japanese_champion_bones(
+    const M11_GameViewState *state, unsigned char *fb, int width, int height)
+{
+    const CSB_V1_BootProfile *bp;
+    const CSB_V1_Champion *champ;
+    const uint8_t *record;
+    unsigned char name[CHAMPION_NAME_LENGTH + 2u];
+    char weight_text[32];
+    uint16_t thing;
+    unsigned index;
+    int size = 0, weight, text_width = 0, nx, ny, tx, ty, vx, vy;
+    if (!state || !fb || !state->inventoryPanelActive ||
+        !state->v1EyePressActive || !state->v1ObjectDescriptionPanelActive ||
+        state->candidateMirrorPanelActive || state->dm1PressingMouth ||
+        !(bp = state->csbBootProfile) || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_JA ||
+        !bp->runtime.party_state_valid || !state->originalFontAvailable ||
+        !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) != M11_FONT_GRAPHIC_INDEX_PC34 ||
+        !m11_csb_bind_fmtowns_font_rom()) return;
+    thing = state->v1ObjectDescriptionThing;
+    if (THING_GET_TYPE(thing) != THING_TYPE_JUNK ||
+        DM1_V1_M11Runtime_GetLeaderHandThingPc34Compat(state) != thing ||
+        csb_v1_runtime_object_icon_index(&bp->runtime, thing) != 147) return;
+    record = csb_v1_dungeon_get_thing_record(bp->runtime.dungeon_handle, thing,
+                                             NULL, NULL, &size);
+    if (!record || size < 4) return;
+    index = (record[3] >> 6) & 3u;
+    if (index >= CSB_V1_MAX_CHAMPIONS) return;
+    champ = &bp->runtime.party_state.Champions[index];
+    name[0] = 0x1bu;
+    memcpy(name + 1, champ->Name, CHAMPION_NAME_LENGTH);
+    name[CHAMPION_NAME_LENGTH + 1u] = 0;
+    for (size_t j = 1u; name[j]; ++j) {
+        unsigned c = name[j];
+        if (c == 0x1bu || c == 0x7cu) continue;
+        if ((c >= 0x81u && c <= 0x9fu) || (c >= 0xe0u && c <= 0xfcu)) {
+            if (!name[j + 1u]) return;
+            ++j;
+            text_width += 16;
+        } else text_width += 8;
+    }
+    weight = csb_v1_runtime_get_object_weight_pc34_compat(&bp->runtime, thing);
+    /* F0648 measures the forced Japanese string using 8/16px F0952
+     * glyphs, then resolves C506 with height 16. C556 supplies only X
+     * after F0342 sets the F0335 cursor to y=98 for this case. */
+    if (!text_width || weight < 0 || weight > 65535 ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          506u, text_width, 16, &nx, &ny) ||
+        !m11_csb_map_zone(bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+                          556u, 1, 1, &tx, &ty)) return;
+    csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+    if (!m11_draw_csb_fmtowns_japanese_label(state, fb, width, height,
+            vx + nx, vy + ny, name, 0, 13u, 12u)) return;
+    (void)snprintf(weight_text, sizeof(weight_text), " %d.%d KG.", weight / 10, weight % 10);
+    (void)m11_draw_dm1_pc34_interface_text(&state->originalFont, fb, width, height,
+        vx + tx, vy + 98, weight_text, 13u, 12u);
+}
+
 /* PANEL.C F0342/F0335/F0336: examined consumables replace
  * C017 with C020/C029, then print their source attributes and weight.
  * F31E uses the M653 Latin font. F31J has a separate font path. */
@@ -12414,6 +12475,8 @@ static int m11_draw_csb_v1_inventory_surface(
                                              framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_english_statistics(state, framebuffer,
                                                framebufferWidth, framebufferHeight);
+        m11_draw_csb_fmtowns_japanese_champion_bones(state, framebuffer,
+                                                       framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_english_item_description(state, framebuffer,
                                                        framebufferWidth, framebufferHeight);
         m11_draw_csb_fmtowns_english_consumable_description(state, framebuffer,

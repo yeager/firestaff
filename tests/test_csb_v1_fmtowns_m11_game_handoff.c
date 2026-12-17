@@ -1622,6 +1622,102 @@ static void check_f31_english_champion_bones(M11_GameViewState *view)
     }
 }
 
+/* F31J forces F0952 for the champion name; check when the user ROM is available. */
+static void check_f31_japanese_champion_bones(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *bp = view ? (CSB_V1_BootProfile *)view->csbBootProfile : NULL;
+    CSB_V1_F31InventorySlotRectangle face[2];
+    CSB_V1_DungeonData *d;
+    uint16_t thing = THING_NONE;
+    uint8_t *record = NULL;
+    int index = -1, vx, vy;
+    if (!bp || bp->variant_id != CSB_V1_VARIANT_FMTOWNS_JA ||
+        !getenv("FIRESTAFF_FMTOWNS_FONT_ROM")) return;
+    d = bp->runtime.dungeon_handle;
+    if (!d || !bp->runtime.party_state_valid ||
+        !csb_v1_media720_f0635_f31_face_rectangles(
+            bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size, 0, face)) {
+        CHECK(0, "F31 bones fixture resolves native party and eye");
+        return;
+    }
+    for (int i = 0; i < bp->runtime.party_state.ChampionCount &&
+                    i < CSB_V1_MAX_CHAMPIONS; ++i)
+        if (bp->runtime.party_state.Champions[i].Name[0]) index = i;
+    for (int i = 0; i < d->thing_type_counts[THING_TYPE_JUNK]; ++i) {
+        uint16_t candidate = (uint16_t)((THING_TYPE_JUNK << 10) | i);
+        int size = 0;
+        const uint8_t *r = csb_v1_dungeon_get_thing_record(d, candidate, NULL, NULL, &size);
+        if (r && size >= 4) {
+            thing = candidate; record = (uint8_t *)r; break;
+        }
+    }
+    CHECK(index >= 0 && record, "F31J dungeon supplies a native junk record");
+    if (index < 0 || !record) return;
+    {
+        unsigned char frame[320 * 200], name[CHAMPION_NAME_LENGTH + 1u];
+        const uint8_t lo = record[2], hi = record[3];
+        int nx, ny, tw = 0, wrong = 0, pixels = 0;
+        memcpy(name, bp->runtime.party_state.Champions[index].Name, CHAMPION_NAME_LENGTH);
+        name[CHAMPION_NAME_LENGTH] = 0u;
+        for (size_t j = 0; name[j]; ++j) {
+            unsigned c = name[j];
+            if (c == 0x1bu || c == 0x7cu) continue;
+            if ((c >= 0x81u && c <= 0x9fu) || (c >= 0xe0u && c <= 0xfcu)) {
+                if (!name[j + 1u]) return;
+                ++j; tw += 16;
+            } else tw += 8;
+        }
+        CHECK(tw > 0 && csb_v1_media720_f0635_object_origin(
+            bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+            506, tw, 16, 0, 0, &nx, &ny), "F31J bones resolves C506");
+        if (!tw || !csb_v1_media720_f0635_object_origin(
+            bp->fmtowns_layout696_bytes, bp->fmtowns_layout696_size,
+            506, tw, 16, 0, 0, &nx, &ny)) return;
+        record[2] = (uint8_t)((lo & 0x80u) | 5u);
+        record[3] = (uint8_t)((hi & 0x3fu) | ((unsigned)index << 6));
+        csb_v1_boot_viewport_origin_pc34(bp, &vx, &vy);
+        CHECK(DM1_V1_M11Runtime_SetLeaderHandObjectPc34Compat(view, thing),
+              "F31J bones fixture sets native hand");
+        CHECK(M11_GameView_HandlePointerButton(view, vx + face[1].x + 1,
+                  vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34) ==
+                  M11_GAME_INPUT_REDRAW && view->v1EyePressActive &&
+                  view->v1ObjectDescriptionThing == thing,
+              "F31J C071 inspects controlled champion bones");
+        memset(frame, 0, sizeof(frame));
+        f31_draw_source_frame(view, frame, 320, 200);
+        {
+            int x = nx;
+            for (size_t j = 0; name[j]; ++j) {
+                uint8_t glyph[32] = {0}, gw = 8, gh = 16;
+                size_t bytes = 0;
+                unsigned c = name[j];
+                int ok, w = 8;
+                if (c == 0x1bu || c == 0x7cu) continue;
+                if ((c >= 0x81u && c <= 0x9fu) || (c >= 0xe0u && c <= 0xfcu)) {
+                    w = 16;
+                    ok = fmtowns_bios_host_fetch_sjis_glyph_pc34((uint8_t)c,
+                        name[++j], glyph, sizeof(glyph), &bytes, &gw, &gh) == FMTOWNS_BIOS_HOST_OK;
+                } else ok = fmtowns_tbios_shim_fetch_ank_glyph_pc34((uint8_t)c, glyph);
+                CHECK(ok, "F31J bones source glyph is available");
+                if (!ok) continue;
+                for (int row = 0; row < 16; ++row)
+                    for (int col = 0; col < w; ++col) {
+                        int expected = glyph[row * 2 + col / 8] & (0x80u >> (col & 7)) ? 13 : 12;
+                        ++pixels;
+                        if (frame[(vy + ny + row) * 320 + vx + x + col] != expected) ++wrong;
+                    }
+                x += w;
+            }
+        }
+        CHECK(pixels > 0 && !wrong, "F31J bones uses native F0952 glyphs without a suffix");
+        (void)M11_GameView_HandlePointerButtonRelease(view, vx + face[1].x + 1,
+            vy + face[1].y + 1, DM1_V1_MOUSE_MASK_LEFT_PC34);
+        record[2] = lo;
+        record[3] = hi;
+        DM1_V1_M11Runtime_ClearLeaderHandObjectPc34Compat(view);
+    }
+}
+
 /* F0342:1250-1269 prints BURNT OUT before attributes for an
  * exhausted torch. Use a real native record and restore it afterward. */
 static void check_f31_english_burnt_torch(M11_GameViewState *view)
@@ -7139,6 +7235,7 @@ int main(void)
             check_f31_english_equipment_description(&view, THING_TYPE_ARMOUR);
             check_f31_english_burnt_torch(&view);
             check_f31_english_champion_bones(&view);
+            check_f31_japanese_champion_bones(&view);
             /* Inventory/eye presentation can refresh the native load. Measure
              * it at the pickup boundary, after those source operations. */
             load_before = leader->Load;

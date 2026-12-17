@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore F31J champion bone name and weight presentation.
+
 - Preserve zero CSB vitality when resolving wall actions.
 
 - Draw CSB D1 ceiling pits and restore F31E armour and champion bone descriptions.
