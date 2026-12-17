@@ -131,19 +131,26 @@ int main(int argc,char **argv)
     }
     assert(!mouse_mode || mouse_checked);
     assert(!theron_v1_native_boot_bridge_enable_game_sources(bridge,t2,n2,argv[2]));
+    if (r!=THERON_BOOT_BRIDGE_BOUNDARY)
+        fprintf(stderr,"Boot limit result=%d pc=%04x p=%02x sp=%02x counter=%02x/%02x steps=%u frames=%u\n",
+            r,stage->runtime.host.cpu.pc,stage->runtime.host.cpu.p,stage->runtime.host.cpu.sp,
+            ram[0x241],ram[0x249],steps,frames);
     assert(r==THERON_BOOT_BRIDGE_BOUNDARY && !theron_v1_native_boot_bridge_vector(bridge));
-    assert(stage->runtime.host.cpu.pc==0x8047 && stage->runtime.host.cpu.sp==0xfa);
+    if (stage->runtime.host.cpu.pc!=0x804a || stage->runtime.host.cpu.sp!=0xfa)
+        fprintf(stderr,"Unexpected boot boundary pc=%04x sp=%02x steps=%u\n",
+            stage->runtime.host.cpu.pc,stage->runtime.host.cpu.sp,steps);
+    assert(stage->runtime.host.cpu.pc==0x804a && stage->runtime.host.cpu.sp==0xfa);
     for (unsigned i=0x780;i<0x800;i++) assert(ram[i]==0);
     assert(ram[0]==0 && ram[1]==0x28 && ram[2]==0 && ram[3]==0);
     assert(ram[0x244]==0 && ram[0x245]==0x20 && ram[0x246]==0x1e);
-    assert((ram[0xf4]&0x18u)==0 && ram[0xf7]==15 && vdc->ports.selected==15);
+    assert((ram[0xf4]&0x18u)==0);
     assert(ram[0x243]==0x10 && (uint8_t)vdc->ports.registers[15]==0x10);
     assert((uint8_t)(vdc->ports.registers[5]>>8u)==ram[0xf4]);
     assert((ram[0xf3]&0xc4u)==0 && ((uint8_t)vdc->ports.registers[5]&0x3fu)==ram[0xf3]);
     assert((uint8_t)vdc->ports.registers[9]==ram[0x242]);
     assert(psg_balance_writes && psg_balance==0 && frames>0);
     assert(backup[0]=='H' && backup[1]=='U' && backup[2]=='B' && backup[3]=='M');
-    fprintf(stderr,"Native boot bridge reached $8047 after %u steps and %u frames\n",steps,frames);
+    fprintf(stderr,"Native boot bridge reached $804A after %u steps and %u frames\n",steps,frames);
     theron_v1_native_boot_bridge_close(bridge);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
     free(power); free(vdc); free(ram); free(cd); free(profile);

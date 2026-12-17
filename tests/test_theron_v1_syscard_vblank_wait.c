@@ -34,9 +34,12 @@ static bool run(void)
                 ram[0x241]=0x32;
             }
             unsigned pc=cpu.pc;
+            uint8_t prior_a=cpu.a;
+            bool branch_taken=pc==0xe3c4 && (cpu.p&2u);
             bool step=theron_v1_syscard_vblank_wait_step(&bus,&cpu,&cycles);
             if (!step) fprintf(stderr,"scenario %u pc %04x sp %02x\n",scenario,pc,cpu.sp);
             CHECK(step);
+            if (branch_taken) CHECK(cpu.pc==0xe3c1 && cpu.a==prior_a);
             total+=cycles;
         }
         CHECK(cpu.pc==0x40fa && cpu.sp==0xff && cpu.x==0x42 && cpu.y==0x24);

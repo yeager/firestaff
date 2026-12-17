@@ -69,7 +69,7 @@ bool theron_v1_syscard_vblank_wait_step(TheronV1SceneColdMappedBus *b,
         c.pc=0xe3c4; n=5; break;
     }
     case 0xe3c4:
-        c.pc=(c.p&2u) ? 0xe3be : 0xe3c6; n=(c.p&2u) ? 4 : 2; break;
+        c.pc=(c.p&2u) ? 0xe3c1 : 0xe3c6; n=(c.p&2u) ? 4 : 2; break;
     case 0xe3c6: case 0xe3e1:
         if (!pull(b,&c,&lo) || !pull(b,&c,&hi)) return false;
         c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); n=7; break;

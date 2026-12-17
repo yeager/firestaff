@@ -1,4 +1,5 @@
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_syscard_vblank_wait.h"
 
 static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v==0 ? 2u : 0u)); }
@@ -163,7 +164,7 @@ static TheronV1LoadedEntryResult video_control_call(TheronV1SceneColdMappedBus *
 {
     TheronV1ColdCpu c=*cpu;
     static const uint8_t call[]={0x20,0x78,0xe0,0x20,0x81,0xe0,0x20,0x99,0xe0,
-        0xa9,0x10,0x20,0x9c,0xe0};
+        0xa9,0x10,0x20,0x9c,0xe0,0x20,0x7b,0xe0};
     uint8_t v,lo,hi;
     unsigned n=0;
     for (unsigned i=0;i<sizeof call;i++)
@@ -209,7 +210,7 @@ static TheronV1LoadedEntryResult video_control_call(TheronV1SceneColdMappedBus *
         c.pc=0xe40a; n=5; break;
     case 0xe40a:
         c.sp=(uint8_t)(c.sp+2u); c.pc=0x8047; n=7;
-        *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_RETURN;
+        *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
     case 0xe099: c.pc=0xe3f3; n=4; break;
     case 0xe3f3: case 0xe3f5:
         if (!theron_v1_scene_cold_bus_read(b,0x20f3,&v) ||
@@ -252,6 +253,39 @@ static TheronV1LoadedEntryResult video_control_call(TheronV1SceneColdMappedBus *
     }
     *cpu=c; *cycles=n; return THERON_LOADED_ENTRY_STEP;
 }
+/* $8047 calls the source VBlank wait. Its nested $E3CF path shares
+ * $E3D5-$E3E1 with the earlier video call, so the actual return frame
+ * distinguishes the owners. The caller clocks and samples IRQs per step. */
+static TheronV1LoadedEntryResult startup_wait_call(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    TheronV1ColdCpu c=*cpu;
+    uint8_t v,lo,hi;
+    static const uint8_t call[]={0x20,0x7b,0xe0};
+    if (b->mpr[3]!=0x81 || b->mpr[4]!=0x84 || b->mpr[7]!=0)
+        return THERON_LOADED_ENTRY_INVALID;
+    for (unsigned i=0;i<sizeof call;i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x8047u+i),&v) || v!=call[i])
+            return THERON_LOADED_ENTRY_INVALID;
+    if (c.pc==0x8047) {
+        if (!push(b,&c,0x80) || !push(b,&c,0x49)) return THERON_LOADED_ENTRY_INVALID;
+        c.pc=0xe07b; *cpu=c; *cycles=7; return THERON_LOADED_ENTRY_STEP;
+    }
+    if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
+        !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi))
+        return THERON_LOADED_ENTRY_INVALID;
+    bool nested=c.pc>=0xe3cf && c.pc<=0xe3e1;
+    if (nested) {
+        if (lo!=0xbd || hi!=0xe3 ||
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+3u)),&lo) ||
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+4u)),&hi))
+            return THERON_LOADED_ENTRY_INVALID;
+    }
+    if (lo!=0x49 || hi!=0x80 ||
+        !theron_v1_syscard_vblank_wait_step(b,&c,cycles)) return THERON_LOADED_ENTRY_INVALID;
+    *cpu=c;
+    return c.pc==0x804a ? THERON_LOADED_ENTRY_RETURN : THERON_LOADED_ENTRY_STEP;
+}
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
@@ -264,6 +298,17 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
     for (unsigned i=0;i<sizeof code;i++)
         if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x4000u+i),&v) ||
             v!=code[i]) return THERON_LOADED_ENTRY_INVALID;
+    if (cpu->pc==0x8047 || cpu->pc==0xe07b ||
+        (cpu->pc>=0xe3b5 && cpu->pc<=0xe3c6) ||
+        (cpu->pc>=0xe3cf && cpu->pc<=0xe3d3))
+        return startup_wait_call(b,cpu,cycles);
+    if (cpu->pc>=0xe3d5 && cpu->pc<=0xe3e1) {
+        uint8_t lo,hi;
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+1u)),&lo) ||
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+2u)),&hi))
+            return THERON_LOADED_ENTRY_INVALID;
+        if (lo==0xbd && hi==0xe3) return startup_wait_call(b,cpu,cycles);
+    }
     if (cpu->pc==0x8039 || cpu->pc==0x803c || cpu->pc==0x803f ||
         cpu->pc==0x8042 || cpu->pc==0x8044 || cpu->pc==0xe09c ||
         cpu->pc==0xe078 || cpu->pc==0xe081 || cpu->pc==0xe099 ||

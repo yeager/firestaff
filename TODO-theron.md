@@ -3329,3 +3329,8 @@ $4002 handoff. The offline splash verifier checks the source only.
 The startup backup RAM read prefix, masked body and VBlank wait execute
 with live clocks. Complete the write path and subsequent loaded calls,
 then establish the live reset handoff and playable frontend.
+
+## 2026-12-17 — continue loaded startup
+
+The direct bridge reaches $804A after the live VBlank wait. Execute the next
+startup call and connect the live scene owners. Native gameplay remains unbound.

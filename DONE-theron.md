@@ -14007,3 +14007,10 @@ native scene or timing parity.
   VDC scroll-register selection in IRQ1 that disabled subsequent VBlank IRQs.
 - IRQ2 executes the CD interrupt-mask acknowledgement prefixes through their
   next service boundaries. The remaining service work is still open.
+
+## 2026-12-17 — loaded startup VBlank wait
+
+The loaded startup executes the fifth video call and its interruptible VBlank
+wait. Corrected the System Card wait branch to compare the original accumulator
+against the live counter until it changes. JP and US boot bridge tests and the
+VBlank regression test pass on trv2.

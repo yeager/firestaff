@@ -10,7 +10,7 @@ typedef enum {
 } TheronV1LoadedEntryResult;
 /* Source-checked CD_EXEC entry through the JSR $8000. CALL leaves the
  * destination unexecuted with the source return frame on the live stack.
- * The same owner executes the $804B and $823F calls. RETURN leaves $8047 unexecuted after the VDC register 15 call.
+ * The same owner executes the $804B and $823F calls. RETURN leaves $804A unexecuted after the live VBlank wait.
  * The caller owns instruction timing and interrupt sampling between steps.
  * $FFF5 is the verified System Card 3 vector-bank byte for this boot ABI. */
 TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
