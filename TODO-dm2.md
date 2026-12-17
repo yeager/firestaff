@@ -37,6 +37,16 @@ campaign data. References: SKProject `dme.h::Ax3`,
 `skgame.cpp::MOVE_RECORD_AT_WALL`; MOCAGH retail manual, “On Shopkeepers,”
 pp. 50–51.
 
+Follow-up runtime audit: XACT 82 has a source algorithm and compatibility
+handler, but there is no production call site. The live `THINK_CREATURE`
+body enters the CCM message loop; it does not dispatch creature XACT actions
+or construct `DM2_V1_SkprojectXactContext`. The standalone XACT 82 algorithm
+now checks the DOS accepted/rejected item-mask branches, but this proves
+neither a live merchant turn nor a completed sale. Binding the edition-owned
+record, CAII, item-mask, GDAT-price, and wallet callbacks to the authentic
+creature action path is still required before purchase, sale, change, or
+rejection can be called playable.
+
 2026-12-17 DM2 DOS merchant fixture census: the opt-in authentic-data CAII
 owner test now also walks the admitted DOS EN map record chains and reports
 only source AI type 33 and KAI AI type 12 (TRADING TABLE). Running it against

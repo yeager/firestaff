@@ -15,6 +15,7 @@ typedef struct {
     uint16_t can_handle_type;
     uint16_t can_handle_slot;
     uint16_t can_handle_possession;
+    int32_t can_handle_result;
 } Xact82TransferProbe;
 
 static int32_t xact82_probe_creature_at(int16_t x, int16_t y, void *user)
@@ -43,6 +44,16 @@ static int32_t xact82_probe_can_handle_item_in(
     probe->can_handle_slot = slot;
     probe->can_handle_possession = possession;
     return -1;
+}
+
+static int32_t xact82_probe_dos_can_handle_item(
+    uint16_t item_type, uint16_t slot, uint16_t possession, void *user)
+{
+    Xact82TransferProbe *probe = (Xact82TransferProbe *)user;
+    probe->can_handle_type = item_type;
+    probe->can_handle_slot = slot;
+    probe->can_handle_possession = possession;
+    return probe->can_handle_result;
 }
 
 static void xact82_probe_oversee(
@@ -10636,6 +10647,38 @@ int main(void)
                   probe.oversee_words[3] == 1 &&
                   probe.oversee_words[4] == 1,
               "xact_82 SPX v4 transfer preserves SKProject state-word order and facing slot");
+    }
+    {
+        Xact82TransferProbe probe = {0};
+        DM2_V1_SkprojectXactContext ctx;
+        DM2_V1_SkprojectXact82Receipt r;
+        memset(&ctx, 0, sizeof(ctx));
+        ctx.creature_word_e = 0u;
+        ctx.creature_at_fn = xact82_probe_creature_at;
+        ctx.record_fn = xact82_probe_record;
+        ctx.xact82_dos_can_handle_item_fn =
+            xact82_probe_dos_can_handle_item;
+        ctx.xact82_oversee_record_fn = xact82_probe_oversee;
+        ctx.xact82_variant = DM2_V1_XACT82_DOS;
+        ctx.user = &probe;
+        probe.can_handle_result = -1;
+        CHECK(dm2_v1_skproject_proceed_xact_82(&ctx, &r) && r.valid &&
+                  r.item_path_checked && r.item_can_handle_result == -1 &&
+                  r.item_transfer_result == -1 && r.result == -3 &&
+                  probe.can_handle_type == 0x3eu &&
+                  probe.can_handle_slot == 2u &&
+                  probe.can_handle_possession == 0x1234u &&
+                  probe.oversee_mode == 2u &&
+                  probe.oversee_words[1] == 0 &&
+                  probe.oversee_words[2] == 0x10 &&
+                  probe.oversee_words[3] == 1 &&
+                  probe.oversee_words[4] == 1,
+              "xact_82 DOS transfer uses DOS item-mask callback and facing slot");
+        probe.can_handle_result = 0;
+        CHECK(dm2_v1_skproject_proceed_xact_82(&ctx, &r) && r.valid &&
+                  r.item_path_checked && r.item_can_handle_result == 0 &&
+                  r.result == -2,
+              "xact_82 DOS item-mask rejection preserves source result");
     }
 
     /* ---- batch 21a: DM2_PROCEED_XACT_83 ---- */
