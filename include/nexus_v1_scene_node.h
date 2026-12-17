@@ -23,6 +23,14 @@ typedef struct {
 int nexus_v1_scene_node_decode(const uint8_t *bytes, size_t size,
                                Nexus_V1_SceneNode *node);
 
+/* Walk child before sibling, using a bounded, immutable Saturn memory view.
+ * A repeated address, invalid pointer or more than 4096 nodes is rejected.
+ * Passing NULL output with zero capacity queries the count. Output is unchanged
+ * on failure, including when capacity is insufficient. */
+int nexus_v1_scene_node_walk(const uint8_t *memory, size_t size, uint32_t base,
+                             uint32_t root, uint32_t *output, size_t capacity,
+                             size_t *count);
+
 /* Produce the sixteen node-local SCU input words. The first four are
  * translation and operation 3, followed by three rotation sequences.
  * The output remains untouched if the node or retail table is unavailable. */

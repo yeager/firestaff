@@ -11,6 +11,30 @@ int main(void)
     Nexus_V1_SceneNode node;
     uint32_t words[16] = {0};
     unsigned kind, i;
+    {
+        uint8_t memory[144] = {0};
+        uint32_t walked[4] = {99, 99, 99, 99};
+        size_t count = 0;
+        /* Root has a child and a sibling, and the child has a sibling. */
+        memory[30] = 0x10; memory[31] = 0x60;
+        memory[34] = 0x10; memory[35] = 0x24;
+        memory[0x24 + 30] = 0x10; memory[0x24 + 31] = 0x48;
+        if (!nexus_v1_scene_node_walk(memory, sizeof(memory), 0x1000, 0x1000,
+                                      NULL, 0, &count) || count != 4) return 1;
+        if (nexus_v1_scene_node_walk(memory, sizeof(memory), 0x1000, 0x1000,
+                                     walked, 3, &count) || count != 4 || walked[0] != 99)
+            return 1;
+        if (!nexus_v1_scene_node_walk(memory, sizeof(memory), 0x1000, 0x1000,
+                                     walked, 4, &count) || walked[0] != 0x1000 ||
+            walked[1] != 0x1024 || walked[2] != 0x1048 || walked[3] != 0x1060)
+            return 1;
+        memory[0x60 + 31] = 0; memory[0x60 + 30] = 0x10;
+        if (nexus_v1_scene_node_walk(memory, sizeof(memory), 0x1000, 0x1000,
+                                     walked, 4, &count) || count != 0) return 1;
+        memory[0x60 + 30] = 0; memory[35] = 0xff;
+        if (nexus_v1_scene_node_walk(memory, sizeof(memory), 0x1000, 0x1000,
+                                     walked, 4, &count)) return 1;
+    }
     bytes[4] = 0x12; bytes[5] = 0x34;
     bytes[6] = 0x56; bytes[7] = 0x78;
     bytes[8] = 0x9a; bytes[9] = 0xbc;

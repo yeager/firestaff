@@ -34,3 +34,17 @@ python3 scripts/analyze_nexus_ymir_scene_rotations.py CAPTURE_DUMPS DM.BIN --fra
 Pass `--native-library PATH` for a library containing both the scene-node
 and SH-2 trigonometry helpers. Node fields are read from capture-end WRAM,
 so captures with modified nodes can fail the comparison.
+
+## Scene traversal order
+
+The traversal recurses into the child at `0x06089ce0` and then follows
+the sibling loaded at `0x06089cec`. `nexus_v1_scene_node_walk` walks an
+immutable Saturn memory view in that order. It rejects invalid pointers,
+repeated addresses and trees larger than 4096 nodes. The count can be
+queried before allocating the output buffer.
+
+For Japanese retail frame 1605, starting at `0x06049b10` produces the
+same 18 rotating nodes in the same order as the SH-2 trace. Verify the
+order with `--root 0x06049b10` and `--native-library PATH` on the command
+above. This comparison uses capture-end node links and does not establish
+that the links were unchanged during traversal.

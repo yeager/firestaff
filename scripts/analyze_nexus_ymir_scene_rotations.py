@@ -43,7 +43,7 @@ def read_rows(path):
         return list(csv.DictReader(stream))
 
 
-def analyze(dump, dm_bin, frame, native_library=None):
+def analyze(dump, dm_bin, frame, native_library=None, root=None):
     trig = analyze_trig(dump, dm_bin, frame, native_library)
     if trig["mismatches"]:
         raise ValueError("DSP input mismatch")
@@ -80,6 +80,41 @@ def analyze(dump, dm_bin, frame, native_library=None):
                                  ctypes.POINTER(ctypes.c_uint32)]
         data = dm_bin.read_bytes()
         data_buffer = ctypes.create_string_buffer(data)
+    walked = None
+    if root is not None:
+        pending, visited, walked = [root], set(), []
+        while pending:
+            address = pending.pop()
+            offset = address - 0x06000000
+            if address % 4 or offset < 0 or offset + 36 > len(ram) or address in visited or len(visited) >= 4096:
+                raise ValueError("Invalid or repeated scene node address")
+            visited.add(address)
+            kind = struct.unpack_from(">H", ram, offset + 2)[0]
+            if kind < len(ORDERS):
+                walked.append(address)
+            sibling, child = struct.unpack_from(">II", ram, offset + 28)
+            if sibling:
+                pending.append(sibling)
+            if child:
+                pending.append(child)
+        observed = [number(reads[i]["r13"]) for i in range(0, len(reads), 3)]
+        if walked != observed:
+            raise ValueError("Scene walk differs from the observed rotation order")
+        if native:
+            walk = library.nexus_v1_scene_node_walk
+            walk.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.c_uint32,
+                             ctypes.POINTER(ctypes.c_uint32), ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)]
+            memory = ctypes.create_string_buffer(ram)
+            count = ctypes.c_size_t()
+            if not walk(memory, len(ram), 0x06000000, root, None, 0, ctypes.byref(count)):
+                raise ValueError("Native scene walk rejected the capture")
+            addresses = (ctypes.c_uint32 * count.value)()
+            if not walk(memory, len(ram), 0x06000000, root, addresses, count.value, ctypes.byref(count)):
+                raise ValueError("Native scene walk failed")
+            native_order = [address for address in addresses
+                            if struct.unpack_from(">H", ram, address - 0x06000000 + 2)[0] < len(ORDERS)]
+            if native_order != walked:
+                raise ValueError("Native scene walk differs from the observed rotation order")
     kinds = {}
     for start in range(0, len(reads), 3):
         group = reads[start:start + 3]
@@ -131,7 +166,8 @@ def analyze(dump, dm_bin, frame, native_library=None):
                             decoded.rotations[i].operation != operation):
                 raise ValueError("Native node decoder differs from capture")
     return {"frame": frame, "nodes": len(reads) // 3, "rotations": len(reads),
-            "kinds": kinds, "limits": "Node fields are taken from capture-end WRAM."}
+            "kinds": kinds, "walk_verified": walked is not None,
+            "limits": "Node fields are taken from capture-end WRAM."}
 
 
 def main():
@@ -140,8 +176,10 @@ def main():
     parser.add_argument("dm_bin", type=Path)
     parser.add_argument("--frame", required=True, type=int)
     parser.add_argument("--native-library", type=Path)
+    parser.add_argument("--root", type=lambda value: int(value, 0),
+                        help="Verify the complete traversal from this captured Saturn address")
     args = parser.parse_args()
-    print(json.dumps(analyze(args.dump, args.dm_bin, args.frame, args.native_library), indent=2))
+    print(json.dumps(analyze(args.dump, args.dm_bin, args.frame, args.native_library, args.root), indent=2))
 
 
 if __name__ == "__main__":

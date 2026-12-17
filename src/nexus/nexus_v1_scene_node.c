@@ -18,6 +18,48 @@ static int32_t signed_long(const uint8_t *p)
     return -1 - (int32_t)(UINT32_MAX - value);
 }
 
+int nexus_v1_scene_node_walk(const uint8_t *memory, size_t size, uint32_t base,
+                             uint32_t root, uint32_t *output, size_t capacity,
+                             size_t *count)
+{
+    enum { MAX_NODES = 4096 };
+    uint32_t pending[MAX_NODES], visited[MAX_NODES];
+    size_t pending_count = 0, visited_count = 0, i;
+    if (!count) return 0;
+    *count = 0;
+    if (!output && capacity) return 0;
+    if (!root) return 1;
+    if (!memory) return 0;
+    pending[pending_count++] = root;
+    while (pending_count) {
+        uint32_t address = pending[--pending_count], sibling, child;
+        size_t offset;
+        if ((address & 3u) || address < base || visited_count == MAX_NODES) return 0;
+        offset = (size_t)(address - base);
+        if (offset > size || size - offset < 36) return 0;
+        for (i = 0; i < visited_count; ++i)
+            if (visited[i] == address) return 0;
+        visited[visited_count++] = address;
+        sibling = longword(memory + offset + 28);
+        child = longword(memory + offset + 32);
+        /* The traversal recurses into the child at 0x06089ce0, then
+         * continues with the sibling loaded in its delay slot. */
+        if (sibling) {
+            if (pending_count == MAX_NODES) return 0;
+            pending[pending_count++] = sibling;
+        }
+        if (child) {
+            if (pending_count == MAX_NODES) return 0;
+            pending[pending_count++] = child;
+        }
+    }
+    *count = visited_count;
+    if (!output) return 1;
+    if (capacity < visited_count) return 0;
+    for (i = 0; i < visited_count; ++i) output[i] = visited[i];
+    return 1;
+}
+
 int nexus_v1_scene_node_decode(const uint8_t *bytes, size_t size,
                                Nexus_V1_SceneNode *node)
 {
