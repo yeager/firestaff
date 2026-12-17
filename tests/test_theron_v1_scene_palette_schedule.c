@@ -24,14 +24,17 @@ static int run(const char *path,const char *md5,bool jp)
     assert(theron_v1_scene_sprite_palette_read(raw,(size_t)size,md5,&sprite));
     assert(theron_v1_scene_palette_owner_read(raw,(size_t)size,md5,&background));
     assert(theron_v1_scene_vblank_wait_source_read(raw,(size_t)size,md5,&timer));
-    uint8_t bank_bytes[8192]={0}, bank74_bytes[8192]={0};
+    uint8_t bank_bytes[8192]={0}, bank74_bytes[8192]={0}, mpr2_bytes[0x11f]={0};
     size_t base=jp?0x81800u:0x82000u;
     assert(scene_media_copy_user(raw,(size_t)size,md5,base+14u*8192u+0xbf7u,
                                  bank_bytes+0xbf7u,0x80u));
     size_t index_offset=jp ? 0x93du : 0x911u;
     assert(scene_media_copy_user(raw,(size_t)size,md5,base+12u*8192u+index_offset,
                                  bank74_bytes+index_offset,256u));
+    assert(scene_media_copy_user(raw,(size_t)size,md5,base+0x11du,
+                                 mpr2_bytes+0x11du,2u));
     free(raw);
+    TheronV1ScenePaletteBank mpr2={0x68,mpr2_bytes,sizeof mpr2_bytes};
     TheronV1ScenePaletteBank bank={0x76,bank_bytes,sizeof bank_bytes};
     TheronV1PaletteSchedule schedule={0};
     TheronV1SceneClock clock={0};
@@ -39,7 +42,7 @@ static int run(const char *path,const char *md5,bool jp)
     TheronV1VcePalettePorts vce;
     theron_v1_vce_palette_init(&vce);
     uint8_t scratch[64]={0}, mpr3=0, redraw=255;
-    const uint8_t pair[2]={0,0};
+    const uint8_t *pair=mpr2_bytes+0x11du;
     bool irq_enabled=false;
     assert(!theron_v1_palette_schedule_background(&schedule,&background,0x68,&bank,
         &mpr3,scratch,&queue));
@@ -63,7 +66,40 @@ static int run(const char *path,const char *md5,bool jp)
         assert(theron_v1_palette_schedule_wait_poll(&schedule,&timer,&clock,&irq_enabled)
             ==THERON_VBLANK_WAIT_DONE && !irq_enabled);
         if (!i) assert(!theron_v1_palette_schedule_resume(&schedule,NULL,scratch,&queue,&redraw));
-        assert(theron_v1_palette_schedule_resume(&schedule,pair,scratch,&queue,&redraw));
+        if (!i) {
+            TheronV1ScenePaletteBank invalid=mpr2;
+            invalid.bank=0x69;
+            assert(!theron_v1_palette_schedule_resume_sprite_first(&schedule,0x68,
+                &invalid,scratch,&queue));
+            invalid=mpr2; invalid.size=0x11eu;
+            assert(!theron_v1_palette_schedule_resume_sprite_first(&schedule,0x68,
+                &invalid,scratch,&queue));
+            /* A live bank mutation must be observed at the resume boundary. */
+            TheronV1PaletteSchedule alternate=schedule;
+            TheronV1SceneIrqPalette alternate_queue=queue;
+            uint8_t alternate_scratch[64], alternate_bank[0x11f];
+            memcpy(alternate_scratch,scratch,sizeof alternate_scratch);
+            memcpy(alternate_bank,mpr2_bytes,sizeof alternate_bank);
+            alternate_bank[0x11d]=0x34; alternate_bank[0x11e]=1;
+            TheronV1ScenePaletteBank live={0x68,alternate_bank,sizeof alternate_bank};
+            assert(theron_v1_palette_schedule_resume_sprite_first(&alternate,0x68,
+                &live,alternate_scratch,&alternate_queue));
+            for (unsigned j=0;j<32u;j+=2u)
+                assert(alternate_scratch[j]==0x34 && alternate_scratch[j+1u]==1);
+            assert(theron_v1_palette_schedule_resume_sprite_first(&schedule,0x68,
+                &mpr2,scratch,&queue));
+        } else {
+            assert(theron_v1_palette_schedule_resume(&schedule,pair,scratch,&queue,&redraw));
+        }
+        if (i==1 && !jp) {
+            uint64_t hash=UINT64_C(14695981039346656037);
+            for (unsigned j=0;j<32u;++j) {
+                unsigned index=j<16u ? 0x100u+j : 0x120u+j-16u;
+                hash=(hash^(uint8_t)vce.colors[index])*UINT64_C(1099511628211);
+                hash=(hash^(uint8_t)(vce.colors[index]>>8u))*UINT64_C(1099511628211);
+            }
+            assert(hash==UINT64_C(0x2c3cb5f4b23efc64));
+        }
         if (i==1) {
             assert(schedule.phase==THERON_PAL_SPRITE_DONE && redraw==0);
             /* The caller has reached $D9B5 after any intervening work. */

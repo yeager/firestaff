@@ -1,5 +1,11 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — Theron sprite palette scheduling
+
+Bound the first sprite palette resume to the live mapped bank. The US
+cold reference matches 32 sprite colors alongside the verified background
+colors. The middle sprite block and IRQ timing remain caller-owned.
+
 ## 2026-12-17 — Theron world selector prefix
 
 Bound the source selector prefix to authenticated world extents and

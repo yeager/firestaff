@@ -93,6 +93,16 @@ bool theron_v1_palette_schedule_resume(TheronV1PaletteSchedule *s,
     return true;
 }
 
+bool theron_v1_palette_schedule_resume_sprite_first(
+    TheronV1PaletteSchedule *s,uint8_t base,const TheronV1ScenePaletteBank *mpr2,
+    uint8_t scratch[64],TheronV1SceneIrqPalette *queue)
+{
+    if (!s || s->phase!=THERON_PAL_SPRITE_FIRST || !mpr2 ||
+        mpr2->bank!=base || !mpr2->bytes || mpr2->size<0x11fu) return false;
+    const uint8_t pair[2]={mpr2->bytes[0x11du],mpr2->bytes[0x11eu]};
+    return theron_v1_palette_schedule_resume(s,pair,scratch,queue,NULL);
+}
+
 TheronV1ScenePaletteOwnerRoute theron_v1_palette_schedule_base_zero(
     TheronV1PaletteSchedule *s, const TheronV1ScenePaletteOwnerSource *source,
     uint8_t base, uint8_t zp29, const TheronV1ScenePaletteBank *bank74,

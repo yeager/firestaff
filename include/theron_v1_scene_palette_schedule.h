@@ -54,6 +54,14 @@ bool theron_v1_palette_schedule_resume(TheronV1PaletteSchedule *state,
     const uint8_t pair_411d[2], uint8_t scratch[64],
     TheronV1SceneIrqPalette *queue, uint8_t *redraw_2926);
 
+/* Resume the first sprite wait using the live MPR2 bank at $411D/$411E.
+ * The bank must match the source base and contain both bytes. The caller
+ * still owns IRQ delivery, wait completion and the live bank mapping. */
+bool theron_v1_palette_schedule_resume_sprite_first(
+    TheronV1PaletteSchedule *state, uint8_t base,
+    const TheronV1ScenePaletteBank *mpr2, uint8_t scratch[64],
+    TheronV1SceneIrqPalette *queue);
+
 /* At $C1D1 after the caller executes the intervening scene work. The
  * nonzero $C1E4 path remains caller-owned. scratch is live $28BC and
  * ram->palette_2dfe is the live source counter. */
