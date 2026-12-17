@@ -138,4 +138,9 @@ unsigned int csb_v1_atari_f0115_scaled_dimension(
 /* ReDMCSB DEFS.H C16_SCALE_D3/C20_SCALE_D2/C32_SCALE_D1. */
 unsigned int csb_v1_atari_f0115_scale_for_depth(int source_depth);
 
+/* MEDIA009 F0129 uses a 16.16 sampling step with a half-step origin. */
+int csb_v1_atari_f0115_scaled_pixel(unsigned int source_size,
+                                    unsigned int destination_size,
+                                    unsigned int destination_pixel);
+
 #endif

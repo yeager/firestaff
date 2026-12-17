@@ -59492,6 +59492,13 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_atari_native_asset_load
         LABELS "tier2;csb;atari;assets;real-media;skip-safe")
 endif()
 
+add_executable(test_csb_v1_atari_f0115_scaled_pixel
+    tests/test_csb_v1_atari_f0115_scaled_pixel.c
+    src/csb/csb_v1_atari_f0115_creature_plan.c)
+target_include_directories(test_csb_v1_atari_f0115_scaled_pixel PRIVATE include)
+add_test(NAME csb_v1_atari_f0115_scaled_pixel
+    COMMAND test_csb_v1_atari_f0115_scaled_pixel)
+
 add_executable(test_csb_v1_atari_f0115_projectile_slot_order
     tests/test_csb_v1_atari_f0115_projectile_slot_order.c
     src/csb/csb_v1_atari_f0115_projectile_plan.c)

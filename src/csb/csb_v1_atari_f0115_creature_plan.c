@@ -400,3 +400,17 @@ unsigned int csb_v1_atari_f0115_scale_for_depth(int source_depth)
     if (source_depth < 0 || source_depth > 2) return 0u;
     return scale_by_depth[source_depth];
 }
+
+int csb_v1_atari_f0115_scaled_pixel(unsigned int source_size,
+                                    unsigned int destination_size,
+                                    unsigned int destination_pixel)
+{
+    uint64_t step, position;
+    if (!source_size || !destination_size || destination_pixel >= destination_size)
+        return -1;
+    /* BLTSHRNK.C:258-276 divides at 10 fractional bits, shifts to 16,
+     * and begins sampling at half the step plus 0x7fff. */
+    step = (((uint64_t)source_size << 10) / destination_size) << 6;
+    position = (step / 2u + 0x7fffu + destination_pixel * step) >> 16;
+    return position < source_size ? (int)position : -1;
+}

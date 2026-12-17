@@ -2757,3 +2757,10 @@ across unit boundaries and mirrored masks.
 DUNVIEW.C F0115:5767 reflects lateral projectiles when their direction
 is the next party direction and the aspect lacks a back image. A
 source-plan test covers both lateral aspect types and all directions.
+
+## CSB Atari creature scaling (2026-12-17)
+
+MEDIA009 F0115 uses F0129 and BLTSHRNK.C for creature scaling.
+The renderer now samples the fixed-point half-step origin before
+reflecting the scaled image. A data-free test covers the sampling
+sequence. Matched original frames remain open.

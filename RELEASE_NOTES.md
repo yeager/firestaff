@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Atari creature scaling sample positions.
+
 - Correct CSB Atari lateral projectile reflection.
 
 - Restore CSB distant weapon reclamation and CSBWin field bitmap offsets.

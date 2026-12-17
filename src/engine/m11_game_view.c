@@ -7836,6 +7836,8 @@ static int m11_csb_atari_st_draw_creature_groups(
                     unsigned int pose_index;
                     unsigned char palette[16];
                     unsigned char transparent_color;
+                    int sampled_x[510];
+                    unsigned int sample_index;
                     int left;
                     int top;
                     int y;
@@ -7915,21 +7917,27 @@ static int m11_csb_atari_st_draw_creature_groups(
                     top = 33 + plan.anchor_y + shift[shift_set][
                         ((input.aspect[pose_index] >> 3) & 7u)] -
                         (int)draw_height + 1;
+                    if (draw_width > sizeof(sampled_x) / sizeof(sampled_x[0]))
+                        return -1;
+                    for (sample_index = 0u; sample_index < draw_width; ++sample_index)
+                        sampled_x[sample_index] = csb_v1_atari_f0115_scaled_pixel(
+                            width, draw_width, sample_index);
                     for (y = 0; y < (int)draw_height; ++y) {
                         const int destination_y = top + y;
-                        const unsigned int source_y =
-                            (unsigned int)y * height / draw_height;
+                        const int source_y = csb_v1_atari_f0115_scaled_pixel(
+                            height, draw_height, (unsigned int)y);
+                        if (source_y < 0) continue;
                         int x;
                         if (destination_y < 33 || destination_y >= 169 ||
                             destination_y >= framebuffer_height) continue;
                         for (x = 0; x < (int)draw_width; ++x) {
                             const int destination_x = left + x;
-                            unsigned int source_x =
-                                (unsigned int)x * width / draw_width;
+                            const int source_x = sampled_x[plan.mirrored
+                                ? draw_width - 1u - (unsigned int)x : (unsigned int)x];
                             unsigned char color;
                             if (destination_x < 48 || destination_x >= 272 ||
                                 destination_x >= framebuffer_width) continue;
-                            if (plan.mirrored) source_x = width - 1u - source_x;
+                            if (source_x < 0) continue;
                             color = bitmap->pixels[(size_t)source_y * width + source_x];
                             color = palette[color & 15u];
                             if (color == transparent_color) continue;
