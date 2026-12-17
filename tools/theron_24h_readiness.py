@@ -89,6 +89,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_ground_scan",
     "theron_v1_scene_ground_projection",
     "theron_v1_scene_ground_dispatch",
+    "theron_v1_scene_ground_return",
     "theron_v1_scene_draw_gates",
     "theron_v1_scene_draw_cache_clear",
     "theron_v1_scene_draw_record",

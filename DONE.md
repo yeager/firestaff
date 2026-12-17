@@ -1,5 +1,13 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — Theron scene boundaries
+
+Verified the live ground selector and square-scan scratch clear against
+regional media and trace evidence. Added the bounded ground return and
+regional draw-entry projection. Cold viewport publication now supports
+deferred host presentation and rejects a changed world pose. The source
+CPU and IRQ scheduler remain unconnected to M11.
+
 ## 2026-12-17 — Theron cold draw gate
 
 Bound the cold draw gate to the initialized regional owner and active
