@@ -78,7 +78,7 @@ static void loaded_entry(TheronV1ColdStage2Timed *t)
             assert(theron_v1_scene_cold_bus_read(&h->bus,0x21fe,&hi) && hi==0x40);
             assert(theron_v1_scene_cold_bus_read(&h->bus,0x21ff,&saved) && saved==0x84);
         }
-        if (r==THERON_LOADED_ENTRY_RETURN) {
+        if (h->cpu.pc==0x8006) {
             uint8_t cr,mask;
             assert(irq_setup_done && h->cpu.pc==0x8006 && h->cpu.sp==0xfc);
             assert(psg_balance_writes==balance_before+1 && psg_balance==0);

@@ -91,10 +91,12 @@ int main(int argc,char **argv)
     }
     assert(!theron_v1_native_boot_bridge_enable_game_sources(bridge,t2,n2,argv[2]));
     assert(r==THERON_BOOT_BRIDGE_BOUNDARY && !theron_v1_native_boot_bridge_vector(bridge));
-    assert(stage->runtime.host.cpu.pc==0x8006 && stage->runtime.host.cpu.sp==0xfc);
+    assert(stage->runtime.host.cpu.pc==0x8009 && stage->runtime.host.cpu.sp==0xfc);
+    for (unsigned i=0x780;i<0x800;i++) assert(ram[i]==0);
+    assert(ram[0]==0 && ram[1]==0x28 && ram[2]==0 && ram[3]==0);
     assert(psg_balance_writes && psg_balance==0 && frames>0);
     assert(backup[0]=='H' && backup[1]=='U' && backup[2]=='B' && backup[3]=='M');
-    fprintf(stderr,"Native boot bridge reached $8006 after %u steps and %u frames\n",steps,frames);
+    fprintf(stderr,"Native boot bridge reached $8009 after %u steps and %u frames\n",steps,frames);
     theron_v1_native_boot_bridge_close(bridge);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
     free(power); free(vdc); free(ram); free(cd); free(profile); free(t2); free(t19);
