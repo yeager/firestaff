@@ -1045,6 +1045,7 @@ struct CSB_V1_ViewportRuntimeProjectileOverlayPlacement {
     int sprite_w;
     int sprite_h;
     int sprite_aspect_index;
+    int kinetic_energy;
     int sprite_relative_dir;
     int sprite_relative_cell;
     int sprite_graphic_index;
@@ -1069,6 +1070,7 @@ struct CSB_V1_ViewportRuntimeProjectileSpriteBlit {
     int w;
     int h;
     int aspect_index;
+    int kinetic_energy;
     int graphic_index;
     int forward;
     int relative_dir;
@@ -1606,6 +1608,8 @@ int csb_v1_viewport_runtime_bind_projectile_material(
 int csb_v1_viewport_runtime_projectile_sprite_blit(
     const CSB_V1_ViewportRuntimeProjectileOverlayPlacement *placement,
     CSB_V1_ViewportRuntimeProjectileSpriteBlit *out_blit);
+int csb_v1_viewport_party_projectile_native_origin(
+    int view_cell, int sprite_width, int sprite_height, int *out_x, int *out_y);
 int csb_v1_viewport_runtime_projectile_object_sprite_blit(
     const CSB_V1_ViewportRuntimeProjectileOverlayPlacement *placement,
     CSB_V1_ViewportRuntimeProjectileObjectSpriteBlit *out_blit);

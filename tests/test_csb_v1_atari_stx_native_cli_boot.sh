@@ -493,7 +493,7 @@ if [ -n "$archive_data_root" ] && [ -e "$archive_path" ]; then
         exit 1
     }
     case "$default_output" in
-        *'CSB READY: gameId=csb'*variant=csb-fmtowns-en*route=startup*'FIRESTAFF BOOT PROBE READY: gameId=csb'*sourceId=csb*phase=csb-fmtowns-title*titleReady=1*levelLoaded=0*) ;;
+        *'CSB READY: gameId=csb'*variant=csb-fmtowns-en*route=startup*'FIRESTAFF BOOT PROBE READY: gameId=csb'*sourceId=csb*phase=csb-fmtowns-swoosh*titleReady=0*levelLoaded=0*) ;;
         *)
             echo "FAIL: default CSB library route did not reach an authenticated game startup"
             printf '%s\n' "$default_output" >&2

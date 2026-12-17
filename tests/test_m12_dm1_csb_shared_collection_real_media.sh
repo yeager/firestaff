@@ -39,7 +39,7 @@ HOME="$scratch/home" XDG_CONFIG_HOME="$scratch/home" APPDATA="$scratch/home" \
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
     "$app" --width 320 --height 200 --menu --game dm1 \
     --data-dir "$data_root/dm1" --debug \
-    --script 'enter,enter,enter,wait:12,key:escape,key:enter,wait:60,key:escape,key:escape,key:down,key:enter,key:enter,key:enter,wait:700,click:52:110,wait:10,click:250:50,wait:1000,back,wait:10,enter,wait:60' \
+    --script 'enter,enter,enter,wait:12,key:escape,key:enter,wait:60,key:escape,key:escape,key:down,key:enter,key:enter,key:enter,wait:896,click:52:110,wait:10,click:250:50,wait:1000,back,wait:10,enter,wait:60' \
     --duration 60000 >"$log" 2>&1 || {
         cat "$log" >&2
         exit 1

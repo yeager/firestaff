@@ -8404,6 +8404,7 @@ set(M11_SOURCES
     src/shared/firestaff_amiga_mfm.c
     src/csb/csb_v1_fmtowns_portrait.c
     src/csb/csb_v1_fmtowns_anm.c
+    src/csb/csb_v1_fmtowns_swoosh.c
     src/csb/csb_v1_fmtowns_switch.c
     src/csb/csb_v1_atari_switch_dat.c
     src/csb/csb_v1_fmtowns_game.c
@@ -61919,6 +61920,20 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_redmcsb_f0691_draw_compressed_
         target_compile_options(test_redmcsb_f0691_draw_compressed_img3_pc34_compat PRIVATE -std=gnu11 -Wall -Wextra -Werror -pedantic -O2)
     endif()
     add_test(NAME redmcsb_f0691_draw_compressed_img3_pc34_compat COMMAND test_redmcsb_f0691_draw_compressed_img3_pc34_compat)
+endif()
+
+if(BUILD_TESTING)
+    # F31 FTL intro source verification requires the user's ANIMTW.EXP.
+    add_executable(test_csb_v1_fmtowns_swoosh tests/test_csb_v1_fmtowns_swoosh.c
+        src/csb/csb_v1_fmtowns_swoosh.c)
+    target_include_directories(test_csb_v1_fmtowns_swoosh PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_v1_fmtowns_swoosh PRIVATE firestaff_m10)
+    add_test(NAME csb_v1_fmtowns_swoosh_synthetic COMMAND test_csb_v1_fmtowns_swoosh --synthetic)
+    set_tests_properties(csb_v1_fmtowns_swoosh_synthetic PROPERTIES LABELS "csb;fmtowns")
+    add_test(NAME csb_v1_fmtowns_swoosh COMMAND test_csb_v1_fmtowns_swoosh)
+    set_tests_properties(csb_v1_fmtowns_swoosh PROPERTIES
+        ENVIRONMENT "FIRESTAFF_CSB_FMTOWNS_ANIMTW=${FIRESTAFF_WORKSPACE_DATA_DIR}/csb/fmtowns_iso/ANIMTW.EXP"
+        LABELS "csb;fmtowns;real_data" SKIP_RETURN_CODE 77)
 endif()
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_csb_v1_fmtowns_portrait.c")

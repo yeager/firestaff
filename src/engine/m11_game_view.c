@@ -4946,6 +4946,43 @@ typedef struct {
     int framebuffer_height;
 } M11_CSB_RuntimeSpriteContext;
 
+static void m11_blit_scaled_flip(const M11_AssetSlot *slot,
+    unsigned char *framebuffer, int fbW, int fbH, int dstX, int dstY,
+    int dstW, int dstH, int transparentColor, int flipHorizontal, int flipVertical);
+
+/* F0115 D0C uses native object bitmaps at C2900's type-7 anchors.
+ * Clip to the viewport before compositing into the framebuffer. */
+static int m11_csb_draw_party_projectile_native(
+    const M11_GameViewState *state, uint8_t *pixels, int stride, int height,
+    int graphic_index, int cell, int scale, int flip)
+{
+    unsigned char viewport[DM1_VIEWPORT_W * DM1_VIEWPORT_H];
+    const M11_AssetSlot *slot;
+    int w, h, x, y;
+    if (!state || !pixels || stride < DM1_VIEWPORT_X + DM1_VIEWPORT_W ||
+        height < DM1_VIEWPORT_Y + DM1_VIEWPORT_H || scale <= 0 ||
+        !m11_csb_install_runtime_source_graphic(state, (unsigned int)graphic_index))
+        return 0;
+    slot = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader,
+                               (unsigned int)graphic_index);
+    if (!slot || !slot->loaded || !slot->pixels || !slot->width || !slot->height)
+        return 0;
+    w = (int)slot->width * scale / 32;
+    h = (int)slot->height * scale / 32;
+    if (!csb_v1_viewport_party_projectile_native_origin(cell, w, h, &x, &y))
+        return 0;
+    for (int row = 0; row < DM1_VIEWPORT_H; ++row)
+        memcpy(viewport + row * DM1_VIEWPORT_W,
+               pixels + (DM1_VIEWPORT_Y + row) * stride + DM1_VIEWPORT_X,
+               DM1_VIEWPORT_W);
+    m11_blit_scaled_flip(slot, viewport, DM1_VIEWPORT_W, DM1_VIEWPORT_H,
+                         x, y, w, h, 10, flip & 1, (flip >> 1) & 1);
+    for (int row = 0; row < DM1_VIEWPORT_H; ++row)
+        memcpy(pixels + (DM1_VIEWPORT_Y + row) * stride + DM1_VIEWPORT_X,
+               viewport + row * DM1_VIEWPORT_W, DM1_VIEWPORT_W);
+    return 1;
+}
+
 static int m11_csb_viewport_projectile_sprite_drawer(
     void *user,
     const CSB_V1_ViewportRuntimeProjectileSpriteBlit *blit,
@@ -4958,6 +4995,13 @@ static int m11_csb_viewport_projectile_sprite_drawer(
     if (!ctx || !ctx->state || !blit ||
         !screen_pixels || screen_stride <= 0 || !ctx->state->assetsAvailable) {
         return 0;
+    }
+    if (blit->forward == 0 && blit->source_zone_row == 11) {
+        int scale = dm1_v1_projectile_scale_units_for_energy(
+            0, blit->relative_cell, blit->aspect_index, blit->kinetic_energy);
+        return m11_csb_draw_party_projectile_native(
+            ctx->state, screen_pixels, screen_stride, ctx->framebuffer_height,
+            blit->graphic_index, blit->relative_cell, scale, blit->flip_flags);
     }
     /* ReDMCSB DUNVIEW.C F0115 lines 5710-5722 picks the scale row from
      * view depth/cell before the F0791 C10 projectile blit.  Reuse the
@@ -4996,6 +5040,13 @@ static int m11_csb_viewport_projectile_object_sprite_drawer(
     if (!ctx || !ctx->state || !blit || !screen_pixels ||
         screen_stride <= 0 || !ctx->state->assetsAvailable) {
         return 0;
+    }
+    if (blit->source_zone_row == 11) {
+        int flip = (dm1_object_aspect_graphic_info(blit->object_aspect_index) & 1u)
+            && blit->relative_cell == 1;
+        return m11_csb_draw_party_projectile_native(
+            ctx->state, screen_pixels, screen_stride, ctx->framebuffer_height,
+            blit->graphic_index, blit->relative_cell, 32, flip);
     }
     if (!m11_csb_install_runtime_source_graphic(ctx->state,
                                                 (unsigned int)blit->graphic_index)) {
@@ -18278,6 +18329,12 @@ static void m11_csb_update_fmtowns_game_music(M11_GameViewState *state)
 
 static void m11_csb_release_fmtowns_title(M11_GameViewState *state)
 {
+    if (state && state->csbFmtownsSwooshActive) {
+        (void)M11_Audio_StopDm2MacMovie(&state->audioState);
+        state->csbFmtownsSwooshActive = 0;
+        state->csbFmtownsSwooshPcm = NULL;
+        state->csbFmtownsSwooshAccumulatorUs = 0u;
+    }
     if (!state) return;
     /* F2275 ends in F0740_MUSIC_Pause (ANIM.C line 2329). The title owner
      * then releases its stream at the SWITCHTW boundary, so this is a stop,
@@ -19649,6 +19706,21 @@ M11_GameInputResult M11_GameView_HandleCsbFmtownsUtilityTextKey(
     return m11_csb_fmtowns_utility_redraw_text(state);
 }
 
+static int m11_csb_begin_fmtowns_swoosh(M11_GameViewState *state,
+                                          const CSB_V1_BootProfile *profile)
+{
+    size_t pcm_size;
+    if (!state || !profile || !profile->fmtowns_animtw_bytes) return 0;
+    if (!csb_v1_fmtowns_swoosh_init(&state->csbFmtownsSwoosh,
+            profile->fmtowns_animtw_bytes, profile->fmtowns_animtw_size,
+            state->csbFmtownsTitlePixels, sizeof(state->csbFmtownsTitlePixels),
+            &state->csbFmtownsSwooshPcm, &pcm_size) ||
+        pcm_size != CSB_FMTOWNS_SWOOSH_PCM_BYTES) return 0;
+    state->csbFmtownsSwooshAccumulatorUs = 0u;
+    state->csbFmtownsSwooshActive = 1;
+    return 1;
+}
+
 static int m11_csb_bind_fmtowns_title(M11_GameViewState *state,
                                       const char *animation_name,
                                       int ending_handoff)
@@ -19767,6 +19839,61 @@ static int m11_csb_activate_fmtowns_ending(M11_GameViewState *state)
     return 1;
 }
 
+static void m11_csb_advance_fmtowns_swoosh(M11_GameViewState *state,
+                                               uint32_t elapsed_us)
+{
+    uint64_t accumulator;
+    if (!state || !state->csbFmtownsSwooshActive) return;
+    accumulator = (uint64_t)state->csbFmtownsSwooshAccumulatorUs + elapsed_us;
+    /* F0693 waits for a display VBlank, not the ANM Timer-A event.
+     * The Towns 200-line display is nominally 60 Hz. */
+    while (accumulator >= 16667u && state->csbFmtownsSwooshActive) {
+        int event;
+        /* Probe ticks run without wall time. Advance the original PCM
+         * duration on the same VBlank clock instead of waiting for SDL. */
+        int drained = state->csbFmtownsSwoosh.audio_started &&
+            (state->bootProbeFastForward
+                ? state->csbFmtownsSwoosh.elapsed_vbl >= 19u +
+                    (CSB_FMTOWNS_SWOOSH_PCM_BYTES * 60u +
+                     CSB_FMTOWNS_SWOOSH_PCM_RATE - 1u) /
+                    CSB_FMTOWNS_SWOOSH_PCM_RATE
+                : M11_Audio_Dm2MacMovieDrained(&state->audioState));
+        accumulator -= 16667u;
+        event = csb_v1_fmtowns_swoosh_vbl(&state->csbFmtownsSwoosh, drained);
+        if ((event & CSB_FMTOWNS_SWOOSH_START_AUDIO) &&
+            !state->bootProbeFastForward) {
+            int8_t signed_pcm[CSB_FMTOWNS_SWOOSH_PCM_BYTES];
+            int16_t pcm16[CSB_FMTOWNS_SWOOSH_PCM_BYTES];
+            size_t i;
+            /* Reuse the host's independently drainable movie stream. No
+             * movie can coexist with the selected CSB startup. F0710 waits
+             * for this stream to drain rather than guessing a duration. */
+            (void)M11_Audio_StopDm2MacMovie(&state->audioState);
+            if (csb_v1_fmtowns_swoosh_signed_pcm(state->csbFmtownsSwooshPcm,
+                    CSB_FMTOWNS_SWOOSH_PCM_BYTES, signed_pcm, sizeof(signed_pcm))) {
+                for (i = 0; i < CSB_FMTOWNS_SWOOSH_PCM_BYTES; ++i)
+                    pcm16[i] = (int16_t)((int)signed_pcm[i] * 256);
+                if (!M11_Audio_PlayDm2MacMoviePcm(&state->audioState, pcm16,
+                        CSB_FMTOWNS_SWOOSH_PCM_BYTES, CSB_FMTOWNS_SWOOSH_PCM_RATE)) {
+                    /* A failed host audio device must not leave a partially
+                     * queued stream blocking F0710 indefinitely. */
+                    (void)M11_Audio_StopDm2MacMovie(&state->audioState);
+                    fprintf(stderr, "firestaff: CSB F31 swoosh audio unavailable\n");
+                }
+            }
+        }
+        if (event & CSB_FMTOWNS_SWOOSH_START_TITLE) {
+            (void)M11_Audio_StopDm2MacMovie(&state->audioState);
+            state->csbFmtownsSwooshActive = 0;
+            state->csbFmtownsSwooshPcm = NULL;
+            if (!m11_csb_bind_fmtowns_title(state, "TITLE.ANM", 0))
+                m11_set_status(state, "CSB FM TOWNS", "TITLE.ANM DECODE FAILED");
+        }
+    }
+    state->csbFmtownsSwooshAccumulatorUs =
+        state->csbFmtownsSwooshActive ? (uint32_t)accumulator : 0u;
+}
+
 static int m11_csb_present_fmtowns_title(M11_GameViewState *state,
                                          unsigned char *framebuffer,
                                          int framebuffer_width,
@@ -19774,6 +19901,19 @@ static int m11_csb_present_fmtowns_title(M11_GameViewState *state,
 {
     const CSB_V1_FmtownsAnmFrameReceipt *frame;
     uint8_t rgb8[256][3];
+    if (state && framebuffer && state->csbFmtownsSwooshActive) {
+        unsigned i, channel;
+        /* ANIMTOWN.C F2261 writes the six-bit swoosh palette << 2.
+         * ANM palette entries are four-bit and use a different conversion. */
+        for (i = 0u; i < 256u; ++i)
+            for (channel = 0u; channel < 3u; ++channel)
+                rgb8[i][channel] = (uint8_t)(
+                    state->csbFmtownsSwoosh.palette_rgb6[i & 15u][channel] << 2u);
+        if (M11_Render_SetIndexedPaletteRgb8(rgb8) != M11_RENDER_OK) return 0;
+        m11_csb_present_startup_raster(state->csbFmtownsTitlePixels, framebuffer,
+                                       framebuffer_width, framebuffer_height);
+        return 1;
+    }
     if (!state || !framebuffer || !state->csbFmtownsTitleBound ||
         !state->csbFmtownsTitleFrameReceipt.valid ||
         !state->csbFmtownsTitleFrameReceipt.palette_applied) return 0;
@@ -21752,8 +21892,8 @@ static int m11_csb_apply_boot_runtime_receipt(
             receipt->profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN
                 ? CSB_FMTOWNS_SWITCH_ENGLISH
                 : CSB_FMTOWNS_SWITCH_JAPANESE;
-        if (m11_csb_bind_fmtowns_title(state, "TITLE.ANM", 0)) return 1;
-        m11_set_status(state, "CSB FM TOWNS", "TITLE.ANM DECODE FAILED");
+        if (m11_csb_begin_fmtowns_swoosh(state, receipt->profile)) return 1;
+        m11_set_status(state, "CSB FM TOWNS", "ANIMTW.EXP SWOOSH REJECTED");
         return 0;
     }
     state->csbStartupRuntimeAssetSession = calloc(
@@ -35951,17 +36091,21 @@ static int m11_start_with_menu_newgame_policy(
                      * owner is admitted; it has not yet clicked SWITCHTW or
                      * loaded MINI.DAT.  Report that exact source boundary,
                      * not a generic CSB startup or a completed game handoff. */
-                    if (!state->csbFmtownsTitleBound ||
+                    if (state->csbFmtownsSwooshActive) {
+                        handoff = "f31-ftl-swoosh";
+                        handoff_hash = 0xb197c4d4u; /* verified F31 raster */
+                    } else if (!state->csbFmtownsTitleBound ||
                         !state->csbFmtownsTitleFrameReceipt.valid ||
                         !state->csbFmtownsTitleFrameReceipt.palette_applied ||
                         state->csbFmtownsTitleFrameReceipt.pixel_fnv1a == 0u) {
                         fprintf(stderr,
                                 "firestaff: CSB FM Towns TITLE.ANM handoff rejected\n");
                         return 0;
+                    } else {
+                        handoff = "f31-title-anm";
+                        handoff_hash =
+                            state->csbFmtownsTitleFrameReceipt.pixel_fnv1a;
                     }
-                    handoff = "f31-title-anm";
-                    handoff_hash =
-                        state->csbFmtownsTitleFrameReceipt.pixel_fnv1a;
                 }
             }
             fprintf(stderr,
@@ -37960,6 +38104,23 @@ static int m11_get_boot_receipt(const M11_GameViewState* state,
          *
          * ReDMCSB ANIMTOWN.C F2275 and AUTOEXEC.BAT: TITLE.ANM finishes
          * before SWITCHTW starts; it never falls through TITLE.C. */
+        if (m11_csb_is_fmtowns_profile(csb_profile) &&
+            state->csbFmtownsSwooshActive &&
+            state->csbState.startup_title_active) {
+            snprintf(out->startupPhase, sizeof(out->startupPhase), "%s",
+                     "csb-fmtowns-swoosh");
+            snprintf(out->startupAnimation, sizeof(out->startupAnimation), "%s",
+                     "ftl-swoosh");
+            out->startupActive = 1;
+            out->startupAnimationActive = 1;
+            /* The FTL logo is ready, but TITLE.ANM has not started. */
+            out->startupTitleReady = 0;
+            out->levelLoaded = 0;
+            out->mapIndex = out->partyX = out->partyY = out->partyDir = -1;
+            out->championCount = -1;
+            out->runtimeTick = 0;
+            return 1;
+        }
         if (m11_csb_is_fmtowns_profile(csb_profile) &&
             state->csbFmtownsTitleBound &&
             state->csbState.startup_title_active &&
@@ -42972,6 +43133,10 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
          * state-derived guard for a restored/captured F31 runtime whose
          * source game-won flag became visible at the M11 boundary first. */
         if (m11_csb_activate_fmtowns_ending(state)) {
+            return M11_GAME_INPUT_REDRAW;
+        }
+        if (state->csbFmtownsSwooshActive) {
+            m11_csb_advance_fmtowns_swoosh(state, 16000u);
             return M11_GAME_INPUT_REDRAW;
         }
         if (m11_csb_is_fmtowns_profile(csb_profile) &&

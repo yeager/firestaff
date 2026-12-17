@@ -122,12 +122,35 @@ int main(void)
                   &profile, record_id, &payload, &payload_size) == 0,
           "CSBWin Vi Altar consumes saved ChampionBones identity and queues C13");
 
+    profile.champion_count = 2;
+    profile.party_state.ChampionCount = 2;
+    profile.party_state.Champions[0].Cell = 2u;
+    profile.party_state.Champions[0].Load = 123u;
+    profile.party_state.Champions[1].Cell = 2u;
+    profile.party_state.Champions[1].CurrentHealth = 100;
+    {
+        int slot;
+        for (slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot)
+            profile.party_state.Champions[0].Slots[slot] = (uint16_t)(slot + 1);
+    }
     profile.game_time = profile.csbwin_timers[0].time;
     check(csb_v1_runtime_tick_v1(&profile) == 1 &&
               profile.party_state.Champions[0].MaximumHealth == 98 &&
               profile.party_state.Champions[0].CurrentHealth == 49 &&
               (profile.party_state.Champions[0].Attributes & 0x1000u) != 0u,
           "CSBWin Vi Altar fingerprint successor resurrects the matched champion");
+
+    check(profile.party_state.Champions[0].Cell == 0u &&
+              profile.party_state.Champions[1].Cell == 2u,
+          "restored F0283 relocates to the first free cell");
+    {
+        int slot, empty = 1;
+        for (slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot)
+            if (profile.party_state.Champions[0].Slots[slot] != 0xffffu)
+                empty = 0;
+        check(profile.party_state.Champions[0].Load == 0u && empty,
+              "restored F0283 clears load and every slot");
+    }
 
     profile.dungeon_handle = NULL;
     csb_v1_runtime_cleanup(&profile);

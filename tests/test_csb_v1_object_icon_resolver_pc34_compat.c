@@ -98,6 +98,38 @@ static void init_dungeon(CSB_V1_DungeonData *dungeon,
     dungeon->thing_data_bases[THING_TYPE_ARMOUR] = 40;
 }
 
+static void test_f0337_partial_torch_order(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    unsigned char raw[64];
+    /* Source order is action then ready for each champion. After F0338
+     * these become 2,5,5,5,3,4,0,3. F0337's four passes leave 2 in
+     * position five: 40 + 20 + 10 + 4 + 0 = 74, palette 2. */
+    static const unsigned char before[8] = {3, 6, 6, 6, 4, 5, 0, 4};
+    csb_v1_runtime_init(&profile, NULL);
+    init_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.thing_type_counts[THING_TYPE_WEAPON] = 8;
+    dungeon.level_count = 1;
+    dungeon.map_difficulty[0] = 1;
+    profile.current_level = 0;
+    profile.dungeon_handle = &dungeon;
+    profile.party_state_valid = 1;
+    profile.party_state.ChampionCount = 4;
+    profile.champion_count = 4;
+    for (int i = 0; i < 8; ++i) {
+        uint16_t thing = (uint16_t)((THING_TYPE_WEAPON << 10) | i);
+        int slot = (i & 1) ? CSB_V1_SLOT_READY_HAND : CSB_V1_SLOT_ACTION_HAND;
+        write_u16(raw + 4 * i + 2, (uint16_t)(2u | ((unsigned)before[i] << 10)));
+        profile.party_state.Champions[i / 2].Slots[slot] = thing;
+    }
+    profile.game_time = 511u;
+    check_int("F0337 partial-sort boundary", csb_v1_runtime_tick_v1(&profile), 1);
+    check_int("F0337 uses first remaining fifth torch", profile.dungeon_view_palette_index, 2);
+    profile.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&profile);
+}
+
 static void test_f0338_held_torch_decay(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -362,6 +394,7 @@ int main(void)
         check_str("fallback after rejected M564 table", name, "DAGGER");
     }
 
+    test_f0337_partial_torch_order();
     test_f0338_held_torch_decay();
     if (g_failures != 0) return 1;
     printf("PASS: csb_v1_object_icon_resolver_pc34_compat\n");

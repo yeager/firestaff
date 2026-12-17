@@ -208,6 +208,18 @@ int main(void) {
         view.csbFmtownsTitleBound = 1;
         expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 16u,
                         "FM Towns title wakes for its Timer-A accumulator");
+        view.csbFmtownsTitleBound = 0;
+        view.csbFmtownsSwitchBound = 1;
+        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 16u,
+                        "FM Towns SWITCHTW wakes for its source VBlanks");
+        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 400), 16u,
+                        "FM Towns SWITCHTW ignores gameplay speed");
+        profile.variant_id = CSB_V1_VARIANT_FMTOWNS_JA;
+        expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 16u,
+                        "Japanese SWITCHTW wakes for its source VBlanks");
+        profile.variant_id = CSB_V1_VARIANT_FMTOWNS_EN;
+        view.csbFmtownsSwitchBound = 0;
+        view.csbFmtownsTitleBound = 1;
         view.csbState.startup_title_active = 0;
         view.csbFmtownsEndingActive = 1;
         expect_interval(M11_GameView_IdleTickIntervalMs(&view, 100), 16u,

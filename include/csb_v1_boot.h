@@ -112,6 +112,9 @@ typedef struct CSB_V1_BootProfile {
     size_t fmtowns_executable_size;
     uint8_t *fmtowns_mini_bytes;
     size_t fmtowns_mini_size;
+    /* ANIMTW.EXP owns the F31 pre-title FTL image and PCM. */
+    uint8_t *fmtowns_animtw_bytes;
+    size_t fmtowns_animtw_size;
     uint8_t *fmtowns_title_bytes;
     size_t fmtowns_title_size;
     /* F31 reuses the same ANIMTW player for the story and ending.  Keep the

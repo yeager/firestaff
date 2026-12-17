@@ -2837,6 +2837,16 @@ int main(void)
     CHECK(view.v1FoodVblankHzNumerator == 60u &&
               view.v1FoodVblankHzDenominator == 1u,
           "F31 F0349 source waits bind to the Towns VSYNC cadence");
+    if (view.csbFmtownsSwooshActive) {
+        CHECK(!view.csbFmtownsTitleBound,
+              "F31 FTL owns the frame before TITLE.ANM");
+        /* This fixture advances source time without waiting on the host
+         * audio device. Use the same deterministic clock as CLI probes. */
+        M11_GameView_SetBootProbeMode(&view, 1);
+        for (tick = 0u; tick < 400u && view.csbFmtownsSwooshActive; ++tick)
+            (void)M11_GameView_AdvanceIdleTick(&view);
+        M11_GameView_SetBootProbeMode(&view, 0);
+    }
     CHECK(view.csbFmtownsTitleBound && !view.csbStartupRuntimeAssetSession,
           "FM Towns title remains separate from the Game entrance session");
     /* F31J C06 renders Shift-JIS through the user-authorised FMT_FNT.ROM.
@@ -2863,6 +2873,20 @@ int main(void)
         return 1;
     }
     memset(&boot_probe, 0, sizeof(boot_probe));
+    if (view.csbFmtownsSwooshActive) {
+        CHECK(M11_GameView_GetBootProbeReceipt(&view, &boot_probe) &&
+              strcmp(boot_probe.startupPhase, "csb-fmtowns-swoosh") == 0 &&
+              strcmp(boot_probe.startupAnimation, "ftl-swoosh") == 0 &&
+              !boot_probe.startupTitleReady && !boot_probe.levelLoaded,
+              "F31 boot probe reports the native FTL phase before TITLE");
+        /* This fixture advances source time without waiting on the host
+         * audio device. Use the same deterministic clock as CLI probes. */
+        M11_GameView_SetBootProbeMode(&view, 1);
+        for (tick = 0u; tick < 400u && view.csbFmtownsSwooshActive; ++tick)
+            (void)M11_GameView_AdvanceIdleTick(&view);
+        M11_GameView_SetBootProbeMode(&view, 0);
+        memset(&boot_probe, 0, sizeof(boot_probe));
+    }
     CHECK(M11_GameView_GetBootProbeReceipt(&view, &boot_probe) &&
               strcmp(boot_probe.startupPhase, "csb-fmtowns-title") == 0 &&
               strcmp(boot_probe.startupAnimation, "title-anm") == 0 &&

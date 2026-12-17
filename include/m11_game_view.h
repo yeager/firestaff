@@ -73,6 +73,7 @@
 #include "theron_v1_track02_g8_fifo_capture_binding.h"
 #include "csb_v1_boot.h"
 #include "csb_v1_fmtowns_anm.h"
+#include "csb_v1_fmtowns_swoosh.h"
 #include "csb_v1_fmtowns_game.h"
 #include "csb_v1_fmtowns_switch.h"
 #include "csb_v1_fmtowns_utility_render.h"
@@ -1859,6 +1860,10 @@ typedef struct M11_GameViewState {
     CSB_V1_FmtownsAnmPlayback csbFmtownsTitlePlayback;
     CSB_V1_FmtownsAnmFrameReceipt csbFmtownsTitleFrameReceipt;
     uint8_t csbFmtownsTitlePixels[CSB_FMTOWNS_ANM_FRAME_PIXELS];
+    CSB_V1_FmtownsSwoosh csbFmtownsSwoosh;
+    const uint8_t *csbFmtownsSwooshPcm;
+    int csbFmtownsSwooshActive;
+    uint32_t csbFmtownsSwooshAccumulatorUs;
     uint32_t csbFmtownsTimerAAccumulatorUs;
     uint16_t csbFmtownsFrameTimerARemaining;
     int csbFmtownsTitleBound;

@@ -162,7 +162,7 @@ run_theron_direct_selection_case() {
 run_selected_main_menu_runtime_case dm1 "$dm1_archive" fmtowns-en \
     'wait-scan-complete,wait20,key:enter,wait20,key:enter,wait20,key:enter' 60000
 run_selected_main_menu_runtime_case csb "$csb_archive" fmtowns-en \
-    'wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait700,click:52:110,wait10,click:250:50,wait240' 150000
+    'wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait896,click:52:110,wait10,click:250:50,wait240' 150000
 run_selected_main_menu_runtime_case dm2 "$dm2_archive" fmtowns-ja \
     'wait-scan-complete,wait20,key:down,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait-dm2-menu,click:dm2-new-game,wait-dm2-preselection,click:100:60' 180000
 

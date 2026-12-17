@@ -2904,3 +2904,7 @@ F31J saved-campaign coverage does not establish a natural nonempty chest route.
 
 Compare champion revival and scaled floor objects against matching interactive
 captures. The source and pixel fixtures do not establish full visual parity.
+
+Verify the complete FM Towns startup and dungeon handoff with a clean build
+and matching original media. The incremental Mac probe only covers the FTL,
+title and switch phases.

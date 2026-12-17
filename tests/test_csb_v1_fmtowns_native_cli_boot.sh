@@ -81,7 +81,7 @@ title_output="$(SDL_VIDEODRIVER=dummy run_firestaff \
 }
 
 case "$title_output" in
-    *"dataDir="*"$expected_media"*"phase=csb-fmtowns-title"*"startupActive=1"*"startupAnimation=title-anm"*"levelLoaded=0"*) ;;
+    *"dataDir="*"$expected_media"*"phase=csb-fmtowns-swoosh"*"startupActive=1"*"startupAnimation=ftl-swoosh"*"levelLoaded=0"*) ;;
     *)
         echo "FAIL: native FM Towns CSB CLI boot did not reach TITLE.ANM" >&2
         printf '%s\n' "$title_output" >&2
@@ -101,7 +101,7 @@ auto_title_output="$(SDL_VIDEODRIVER=dummy run_firestaff \
     exit 1
 }
 case "$auto_title_output" in
-    *"variant=csb-fmtowns-"*"handoff=f31-title-anm"*"phase=csb-fmtowns-title"*"startupAnimation=title-anm"*"levelLoaded=0"*) ;;
+    *"variant=csb-fmtowns-"*"handoff=f31-ftl-swoosh"*"phase=csb-fmtowns-swoosh"*"startupAnimation=ftl-swoosh"*"levelLoaded=0"*) ;;
     *)
         echo "FAIL: automatic CSB platform selection did not retain the original F31 title" >&2
         printf '%s\n' "$auto_title_output" >&2
@@ -126,9 +126,9 @@ renamed_title_output="$(SDL_VIDEODRIVER=dummy run_firestaff \
 if ! printf '%s\n' "$renamed_title_output" | grep -Fq \
     "CSB READY: gameId=csb dataDir=$renamed_archive variant=csb-fmtowns-$language" ||
    ! printf '%s\n' "$renamed_title_output" | grep -Fq \
-    'phase=csb-fmtowns-title' ||
+    'phase=csb-fmtowns-swoosh' ||
    ! printf '%s\n' "$renamed_title_output" | grep -Fq \
-    'handoff=f31-title-anm'; then
+    'handoff=f31-ftl-swoosh'; then
     echo 'FAIL: explicit renamed CSB FM Towns ZIP did not retain its authentic source owner' >&2
     printf '%s\n' "$renamed_title_output" >&2
     exit 1
@@ -137,7 +137,7 @@ echo 'PASS: explicit renamed CSB FM Towns ZIP authenticates from its contents'
 
 switch_output="$(SDL_VIDEODRIVER=dummy run_firestaff \
     --game csb --data-dir "$data_dir" --platform fm-towns $edition_arg --boot-probe \
-    --boot-probe-frames 700 --boot-probe-expect-phase csb-fmtowns-switch \
+    --boot-probe-frames 896 --boot-probe-expect-phase csb-fmtowns-switch \
     --boot-probe-expect-startup-active 1 \
     --duration 0 2>&1)" || {
     printf '%s\n' "$switch_output" >&2
@@ -162,8 +162,8 @@ case "$mode" in v1) expected_mode=0;; v20) expected_mode=1;; v21) expected_mode=
 runtime_output="$(SDL_VIDEODRIVER=dummy run_firestaff \
     --presentation-mode "$mode" \
     --width 320 --height 200 --scale-mode 4 --game csb --data-dir "$data_dir" --platform fm-towns $edition_arg --debug \
-    --boot-probe --boot-probe-frames 1200 \
-    --script 'wait700,click:52:110,wait10,click:250:50,wait240' \
+    --boot-probe --boot-probe-frames 1396 \
+    --script 'wait896,click:52:110,wait10,click:250:50,wait240' \
     --boot-probe-expect-phase inactive --boot-probe-expect-runtime \
     --boot-probe-expect-level-loaded 1 --boot-probe-expect-map 4 \
     --boot-probe-expect-party 22,18,2 --duration 0 2>&1)" || {
@@ -215,8 +215,8 @@ env FIRESTAFF_AUTOTEST_PRESENTED_SCREENSHOT_DIR="$entrance_capture_dir" \
     "$firestaff_cli" \
     --presentation-mode v1 --width 320 --height 200 \
     --game csb --data-dir "$data_dir" --platform fm-towns $edition_arg \
-    --boot-probe --boot-probe-frames 720 \
-    --script 'wait700,click:52:110,wait5' --duration 0 >/dev/null 2>&1
+    --boot-probe --boot-probe-frames 916 \
+    --script 'wait896,click:52:110,wait5' --duration 0 >/dev/null 2>&1
 python3 - "$entrance_capture_dir" <<'PY'
 import pathlib
 import struct
@@ -299,8 +299,8 @@ for modern_mode in v20 v21; do
         "$firestaff_cli" \
         --presentation-mode "$modern_mode" --width 320 --height 200 \
         --game csb --data-dir "$data_dir" --platform fm-towns $edition_arg \
-        --boot-probe --boot-probe-frames 720 \
-        --script 'wait700,click:52:110,wait5' --duration 0 >/dev/null 2>&1
+        --boot-probe --boot-probe-frames 916 \
+        --script 'wait896,click:52:110,wait5' --duration 0 >/dev/null 2>&1
 done
 python3 - "$entrance_capture_dir" <<'PY'
 import pathlib
@@ -399,7 +399,7 @@ menu_output="$(FIRESTAFF_FAIL_IF_NO_LAUNCH=1 FIRESTAFF_EXIT_AFTER_LAUNCH=1 \
 }
 
 case "$menu_output" in
-    *"CSB READY: gameId=csb"*"dataDir="*"$expected_media"*"variant=csb-fmtowns-$language"*"route=startup"*"handoff=f31-title-anm"*"handoffHash="*)
+    *"CSB READY: gameId=csb"*"dataDir="*"$expected_media"*"variant=csb-fmtowns-$language"*"route=startup"*"handoff=f31-ftl-swoosh"*"handoffHash="*)
         if ! printf '%s\n' "$menu_output" | grep -Eq 'handoffHash=[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'; then
             echo "FAIL: CSB FM Towns start-menu Enter did not publish TITLE.ANM source receipt" >&2
             printf '%s\n' "$menu_output" >&2
@@ -442,7 +442,7 @@ if [ -f "$data_dir" ]; then
     }
     if ! grep -Fq "CSB READY: gameId=csb dataDir=$default_archive" "$default_log" ||
        ! grep -Fq "variant=csb-fmtowns-$language" "$default_log" ||
-       ! grep -Fq 'route=startup handoff=f31-title-anm handoffHash=' "$default_log" ||
+       ! grep -Fq 'route=startup handoff=f31-ftl-swoosh handoffHash=' "$default_log" ||
        ! grep -Eq 'handoffHash=[0-9a-f]{8}' "$default_log"; then
         echo 'FAIL: CSB M12 did not discover and launch authentic FM Towns data from ~/.firestaff/data/csb without --data-dir' >&2
         cat "$default_log" >&2
@@ -494,7 +494,7 @@ PY
         FIRESTAFF_AUTOTEST_RUNTIME_PROBE_JSON="$default_runtime_probe" \
         SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$firestaff_cli" \
             --width 320 --height 200 --menu --game csb --platform fm-towns $edition_arg \
-            --script 'enter,enter,enter,wait700,click:52:110,wait10,click:250:50,wait240' \
+            --script 'enter,enter,enter,wait896,click:52:110,wait10,click:250:50,wait240' \
             --duration 30000
     ) >"$default_runtime_log" 2>&1 || {
         cat "$default_runtime_log" >&2
@@ -502,7 +502,7 @@ PY
     }
     if ! grep -Fq "CSB READY: gameId=csb dataDir=$default_archive" "$default_runtime_log" ||
        ! grep -Fq "variant=csb-fmtowns-$language" "$default_runtime_log" ||
-       ! grep -Fq 'handoff=f31-title-anm' "$default_runtime_log"; then
+       ! grep -Fq 'handoff=f31-ftl-swoosh' "$default_runtime_log"; then
         echo 'FAIL: CSB default-data M12 route did not retain the discovered FM Towns edition through launch' >&2
         cat "$default_runtime_log" >&2
         exit 1
@@ -541,7 +541,7 @@ mouse_output="$(FIRESTAFF_FAIL_IF_NO_LAUNCH=1 FIRESTAFF_EXIT_AFTER_LAUNCH=1 \
     exit 1
 }
 case "$mouse_output" in
-    *"CSB READY: gameId=csb"*"dataDir="*"$expected_media"*"variant=csb-fmtowns-$language"*"route=startup"*"handoff=f31-title-anm"*) ;;
+    *"CSB READY: gameId=csb"*"dataDir="*"$expected_media"*"variant=csb-fmtowns-$language"*"route=startup"*"handoff=f31-ftl-swoosh"*) ;;
     *)
         echo "FAIL: CSB FM Towns mouse card flow did not preserve the selected native edition" >&2
         printf '%s\n' "$mouse_output" >&2
@@ -560,13 +560,13 @@ menu_runtime_output="$(FIRESTAFF_FAIL_IF_NO_LAUNCH=1 \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy run_firestaff \
     --width 320 --height 200 --menu --game csb --data-dir "$data_dir" \
     --platform fm-towns $edition_arg \
-    --script 'enter,enter,enter,wait700,click:52:110,wait10,click:250:50,wait240' \
+    --script 'enter,enter,enter,wait896,click:52:110,wait10,click:250:50,wait240' \
     --duration 30000 2>&1)" || {
     printf '%s\n' "$menu_runtime_output" >&2
     exit 1
 }
 case "$menu_runtime_output" in
-    *"variant=csb-fmtowns-$language"*"route=startup"*"handoff=f31-title-anm"*) ;;
+    *"variant=csb-fmtowns-$language"*"route=startup"*"handoff=f31-ftl-swoosh"*) ;;
     *)
         echo "FAIL: CSB FM Towns M12 route did not reach the authentic MINI.DAT runtime" >&2
         printf '%s\n' "$menu_runtime_output" >&2
@@ -602,7 +602,7 @@ scaled_menu_runtime_output="$(FIRESTAFF_FAIL_IF_NO_LAUNCH=1 \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy run_firestaff \
     --width 1920 --height 1080 --scale-mode 4 --menu --game csb \
     --data-dir "$data_dir" --platform fm-towns $edition_arg \
-    --script 'enter,enter,enter,wait700,click:474:594,wait10,click:1554:270,wait240' \
+    --script 'enter,enter,enter,wait896,click:474:594,wait10,click:1554:270,wait240' \
     --duration 30000 2>&1)" || {
     printf '%s\n' "$scaled_menu_runtime_output" >&2
     exit 1
@@ -650,7 +650,7 @@ for loose_selected_name in GRAPHICS.DAT DUNGEON.DAT; do
         exit 1
     }
     case "$loose_menu_output" in
-        *"variant=csb-fmtowns-$language"*"handoff=f31-title-anm"*"phase=csb-fmtowns-title"*"animation=title-anm"*) ;;
+        *"variant=csb-fmtowns-$language"*"handoff=f31-ftl-swoosh"*"phase=csb-fmtowns-swoosh"*"animation=ftl-swoosh"*) ;;
         *)
             echo "FAIL: CSB FM Towns M12 lost the selected loose $loose_selected_name owner" >&2
             printf '%s\n' "$loose_menu_output" >&2
@@ -670,7 +670,7 @@ for loose_selected_name in GRAPHICS.DAT DUNGEON.DAT; do
         exit 1
     }
     case "$loose_cli_output" in
-        *"variant=csb-fmtowns-$language"*"phase=csb-fmtowns-title"*"startupAnimation=title-anm"*) ;;
+        *"variant=csb-fmtowns-$language"*"phase=csb-fmtowns-swoosh"*"startupAnimation=ftl-swoosh"*) ;;
         *)
             echo "FAIL: CSB FM Towns CLI lost the selected loose $loose_selected_name owner" >&2
             printf '%s\n' "$loose_cli_output" >&2
@@ -705,7 +705,7 @@ if [ -d "$loose_data_root" ] && [ -d "$loose_selected_dir" ]; then
             exit 1
         }
         case "$root_file_output" in
-            *"variant=csb-fmtowns-$language"*"phase=csb-fmtowns-title"*"startupAnimation=title-anm"*) ;;
+            *"variant=csb-fmtowns-$language"*"phase=csb-fmtowns-swoosh"*"startupAnimation=ftl-swoosh"*) ;;
             *)
                 echo "FAIL: CSB FM Towns CLI lost disc-root $loose_selected_name owner" >&2
                 printf '%s\n' "$root_file_output" >&2

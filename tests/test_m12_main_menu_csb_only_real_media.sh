@@ -54,7 +54,7 @@ log="$scratch/firestaff.log"
     HOME="$home" XDG_CONFIG_HOME="$home" APPDATA="$home" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
         "$app" --debug --width 320 --height 200 \
-        --script 'wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait700,click:52:110,wait10,click:250:50,wait240' \
+        --script 'wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait896,click:52:110,wait10,click:250:50,wait240' \
         --duration 60000
 ) >"$log" 2>&1 || {
     cat "$log" >&2
@@ -124,7 +124,7 @@ back_log="$scratch/back-firestaff.log"
     HOME="$back_home" XDG_CONFIG_HOME="$back_home" APPDATA="$back_home" \
     SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
         "$app" --debug --width 320 --height 200 \
-        --script 'wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:escape,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait700,click:52:110,wait10,click:250:50,wait240' \
+        --script 'wait-scan-complete,wait20,key:down,wait20,key:enter,wait20,key:escape,wait20,key:enter,wait20,key:enter,wait20,key:enter,wait896,click:52:110,wait10,click:250:50,wait240' \
         --duration 60000
 ) >"$back_log" 2>&1 || {
     cat "$back_log" >&2

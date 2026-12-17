@@ -249,10 +249,12 @@ uint32_t M11_GameView_IdleTickIntervalMs(const M11_GameViewState* gameView,
         if (profile &&
             (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_EN ||
              profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) &&
-            gameView->csbFmtownsTitleBound) {
+            (gameView->csbFmtownsTitleBound || gameView->csbFmtownsSwooshActive ||
+             gameView->csbFmtownsSwitchBound)) {
             /* TOWNSIO.C F2263 selects Timer A count 100. YM2612 Timer A is
              * 18*(1024-count) us (16,632 us here); M11's 16-ms wakeup is
-             * only a scheduler quantum. The state-side accumulator keeps
+             * only a scheduler quantum. SWITCHTW also needs this wakeup while
+             * waiting for its 60 source VBlanks. The accumulator keeps
              * the original Timer-A period for both startup and ending media. */
             return 16u;
         }

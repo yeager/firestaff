@@ -2351,5 +2351,22 @@ F0115 pile offsets are now counted per view cell. A two-cell fixture checks
 that the first object in each cell uses the first shift for that cell.
 F0319 now checks all champions for survival even when no leader is selected.
 F0127's D0C object pass now includes the two front cells of the party square,
-using the source C2544/C2545 zones. Other overlay families remain unverified
-for that square.
+using the source C2544/C2545 zones. D0C projectiles use C2944/C2945 and
+the source native anchors, with fixed Y=47. Group and explosion behavior
+remain unverified for that square. Full framebuffer comparison remains open.
+
+## F31 startup and restored Vi Altar
+
+FM Towns CSB now reads the FTL logo and PCM from the user's ANIMTW.EXP before
+TITLE.ANM. ReDMCSB `ANIMTOWN.C:F2261/F2275` and `SWSHGDAT.C` define the
+palette and timing. Synthetic tests cover timing and PCM conversion; a
+local original-media probe reached FTL, TITLE and SWITCHTW. The incremental
+Mac link does not establish a complete dungeon handoff.
+SWITCHTW also uses the Towns scheduler wake interval while its VBlank wait
+is active. The cadence remains quantized to the existing host scheduler.
+
+Native and restored Vi Altar events share the `REVIVE.C:F0283` rebirth
+mutations, including cell relocation and clearing the champion's load and slots.
+
+F0337 follows the source's four selection passes and hand order when
+choosing the fifth torch contribution to the dungeon palette.

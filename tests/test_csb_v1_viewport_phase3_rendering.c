@@ -2459,6 +2459,42 @@ static void test_csb_f0115_projectile_blit_contracts(void)
     {
         CSB_V1_ViewportRuntimeProjectileOverlayPlacement placement;
 
+        {
+            int x = 0, y = 0;
+            check_int("csb.party.native.left",
+                csb_v1_viewport_party_projectile_native_origin(0, 9, 13, &x, &y), 1);
+            check_int("csb.party.native.left.x", x, 61);
+            check_int("csb.party.native.left.y", y, 35);
+            check_int("csb.party.native.right",
+                csb_v1_viewport_party_projectile_native_origin(1, 10, 12, &x, &y), 1);
+            check_int("csb.party.native.right.x", x, 153);
+            check_int("csb.party.native.right.y", y, 36);
+            check_int("csb.party.native.hidden",
+                csb_v1_viewport_party_projectile_native_origin(2, 10, 12, &x, &y), 0);
+        }
+
+        /* F0127/F0115: D0C orders view cells 0/1 only. G2028
+         * maps D0C to 11; absolute thing cells rotate with party facing. */
+        for (int direction = 0; direction < 4; ++direction) {
+            for (int view_cell = 0; view_cell < 4; ++view_cell) {
+                int visible = csb_v1_viewport_runtime_projectile_overlay_placement(
+                    direction, 10, 10, 10, 10, (direction + view_cell) & 3,
+                    &placement);
+                check_int("csb.projectile_overlay.party.visible", visible,
+                          view_cell < 2);
+                if (visible && view_cell < 2) {
+                    check_int("csb.projectile_overlay.party.zone",
+                              placement.source_zone, 2944 + view_cell);
+                    check_int("csb.projectile_overlay.party.row",
+                              placement.source_zone_row, 11);
+                    check_int("csb.projectile_overlay.party.x",
+                              placement.viewport_x, view_cell == 0 ? 66 : 158);
+                    check_int("csb.projectile_overlay.party.y",
+                              placement.viewport_y, 47);
+                }
+            }
+        }
+
         memset(&placement, 0, sizeof(placement));
         check_int("csb.projectile_overlay.d3l2_cell2.visible",
                   csb_v1_viewport_runtime_projectile_overlay_placement(

@@ -3885,7 +3885,8 @@ static void csb_v1_runtime_f0331_apply_needs(CSB_V1_RuntimeProfile *profile)
  * appended mirror candidate. A depleted weapon loses DoNotDiscard. */
 /* PANEL.C F0337 selects G0304 from all eight hand slots, including
  * the candidate, after F0338 changes any torch charge. The source keeps
- * the five strongest contributions and then adds MagicalLightAmount. */
+ * the four strongest contributions and the first remaining one, then adds
+ * MagicalLightAmount. */
 static void csb_v1_runtime_f0337_refresh_torch_palette(CSB_V1_RuntimeProfile *profile)
 {
     static const uint8_t light[16] = {
@@ -3903,8 +3904,11 @@ static void csb_v1_runtime_f0337_refresh_torch_palette(CSB_V1_RuntimeProfile *pr
         profile->dungeon_view_palette_index = 0;
         return;
     }
+    /* PANEL.C F0337 scans action hand before ready hand, then performs
+     * four selection passes. The fifth contribution is the first remaining
+     * entry in that partially sorted array. */
     for (int i = 0; i < profile->party_state.ChampionCount; ++i) {
-        for (int slot = 0; slot < 2; ++slot) {
+        for (int slot = CSB_V1_SLOT_ACTION_HAND; slot >= CSB_V1_SLOT_READY_HAND; --slot) {
             uint16_t thing = profile->party_state.Champions[i].Slots[slot];
             const uint8_t *record;
             int type, size, icon;
@@ -3914,20 +3918,23 @@ static void csb_v1_runtime_f0337_refresh_torch_palette(CSB_V1_RuntimeProfile *pr
             record = csb_v1_dungeon_get_thing_record(profile->dungeon_handle,
                                                        thing, &type, NULL, &size);
             if (record && type == THING_TYPE_WEAPON && size >= 4)
-                charges[i * 2 + slot] = (uint8_t)((record[3] >> 2) & 15u);
+                charges[i * 2 + CSB_V1_SLOT_ACTION_HAND - slot] =
+                    (uint8_t)((record[3] >> 2) & 15u);
+        }
+    }
+    for (int i = 0; i < 4; ++i) {
+        for (int j = i + 1; j < 8; ++j) {
+            if (charges[j] > charges[i]) {
+                uint8_t value = charges[i];
+                charges[i] = charges[j];
+                charges[j] = value;
+            }
         }
     }
     total = profile->party_state.MagicalLightAmount;
     for (int i = 0; i < 5; ++i) {
-        int best = i;
-        for (int j = i + 1; j < 8; ++j)
-            if (charges[j] > charges[best]) best = j;
-        if (best != i) {
-            uint8_t value = charges[i];
-            charges[i] = charges[best];
-            charges[best] = value;
-        }
-        total += ((int)light[charges[i]] << (6 - i)) >> 6;
+        if (charges[i])
+            total += ((int)light[charges[i]] << (6 - i)) >> 6;
     }
     index = total > 0 ? 0 : 5;
     while (index < 5 && threshold[index] > total) ++index;
@@ -28415,6 +28422,31 @@ static void csb_v1_runtime_apply_wall_sensor_timeline_record(
     }
 }
 
+/* REVIVE.C F0283. Both native and restored C13 owners apply the same
+ * rebirth mutations after their own event validation. */
+static void csb_v1_runtime_vi_altar_rebirth_f0283(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_Champion *ch)
+{
+    unsigned occupied = 0;
+    int i, mh = ch->MaximumHealth;
+    for (i = 0; i < profile->party_state.ChampionCount &&
+                i < CSB_V1_MAX_CHAMPIONS; ++i)
+        if (profile->party_state.Champions[i].CurrentHealth)
+            occupied |= 1u << (profile->party_state.Champions[i].Cell & 3);
+    if (occupied & (1u << (ch->Cell & 3))) {
+        for (i = 0; i < 4; ++i)
+            if (!(occupied & (1u << i))) { ch->Cell = (uint8_t)i; break; }
+    }
+    ch->Load = 0;
+    for (i = 0; i < CSB_V1_SLOT_COUNT; ++i) ch->Slots[i] = THING_NONE;
+    mh -= (mh >> 6) + 1;
+    if (mh < 25) mh = 25;
+    ch->MaximumHealth = (int16_t)mh;
+    ch->CurrentHealth = (int16_t)(mh >> 1);
+    ch->Direction = (uint8_t)(profile->party_dir & 3);
+    ch->Attributes |= 0x8000u | 0x1000u | CSB_V1_CHAMPION_ATTRIBUTE_ICON;
+}
+
 static void csb_v1_runtime_process_vi_altar_event(
     CSB_V1_RuntimeProfile *profile, const struct DM1_Event_V1 *source)
 {
@@ -28428,26 +28460,8 @@ static void csb_v1_runtime_process_vi_altar_event(
     if (ci >= profile->party_state.ChampionCount || ci >= CSB_V1_MAX_CHAMPIONS)
         return;
     if (step == 0) {
-        CSB_V1_Champion *ch = &profile->party_state.Champions[ci];
-        unsigned occupied = 0;
-        int i, mh = ch->MaximumHealth;
-        /* REVIVE.C F0283 checks all party cells before choosing the first
-         * free one, clears the champion's slots and restores its health. */
-        for (i = 0; i < profile->party_state.ChampionCount; ++i)
-            if (profile->party_state.Champions[i].CurrentHealth)
-                occupied |= 1u << (profile->party_state.Champions[i].Cell & 3);
-        if (occupied & (1u << (ch->Cell & 3))) {
-            for (i = 0; i < 4; ++i)
-                if (!(occupied & (1u << i))) { ch->Cell = (uint8_t)i; break; }
-        }
-        ch->Load = 0;
-        for (i = 0; i < CSB_V1_SLOT_COUNT; ++i) ch->Slots[i] = THING_NONE;
-        mh -= (mh >> 6) + 1;
-        if (mh < 25) mh = 25;
-        ch->MaximumHealth = (int16_t)mh;
-        ch->CurrentHealth = (int16_t)(mh >> 1);
-        ch->Direction = (uint8_t)(profile->party_dir & 3);
-        ch->Attributes |= 0x8000u | 0x1000u | CSB_V1_CHAMPION_ATTRIBUTE_ICON;
+        csb_v1_runtime_vi_altar_rebirth_f0283(
+            profile, &profile->party_state.Champions[ci]);
         return;
     }
     next = *source;
@@ -37370,8 +37384,6 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
     if (timer->function == 13u) {
         CSB_V1_Champion *champion;
         int champion_index;
-        int maximum_health;
-
         /* CSBWin CSBCode.cpp:6469 dispatches TT_ViAltar to Timer.cpp:
          * 2663-2763. Retain only ProcessTT_ViAltar's final packedState()==0
          * step, which calls Character.cpp:804-825 BringCharacterToLife.
@@ -37543,14 +37555,8 @@ static int csb_v1_runtime_dispatch_saved_csbwin_timer_dsa(
             profile->party_state.ChampionCount == profile->champion_count &&
             champion_index < profile->party_state.ChampionCount) {
             champion = &profile->party_state.Champions[champion_index];
-            maximum_health = champion->MaximumHealth;
-            if (champion->CurrentHealth == 0 && maximum_health > 0) {
-                maximum_health -= maximum_health / 64 + 1;
-                if (maximum_health < 25) maximum_health = 25;
-                champion->MaximumHealth = (int16_t)maximum_health;
-                champion->CurrentHealth = (int16_t)(maximum_health / 2);
-                champion->Direction = (uint8_t)(profile->party_dir & 3);
-                champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_ICON | 0x9000u;
+            if (champion->CurrentHealth == 0 && champion->MaximumHealth > 0) {
+                csb_v1_runtime_vi_altar_rebirth_f0283(profile, champion);
             }
         }
         /* TT_13 overlaps the generic M10 Vi Altar event. Even a malformed

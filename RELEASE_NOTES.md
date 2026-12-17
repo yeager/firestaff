@@ -5,6 +5,11 @@
 - Count CSB floor object pile shifts separately for each view cell.
 - Detect a defeated CSB party even when no leader is selected.
 - Draw CSB floor objects in the front cells of the party square.
+- Restore native CSB projectile placement for the party square.
+- Restore the FM Towns CSB FTL splash before the title animation.
+- Use the Towns wake interval for CSB SWITCHTW.
+- Share native and restored CSB Vi Altar rebirth handling.
+- Correct CSB torch ordering in dungeon palette selection.
 
 - Correct CSB native floor object mirroring by source graphic and view lane.
 

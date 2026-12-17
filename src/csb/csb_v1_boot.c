@@ -78,6 +78,7 @@ static void csb_v1_boot_free_fmtowns_media(CSB_V1_BootProfile *profile)
     free(profile->fmtowns_dungeon_bytes);
     free(profile->fmtowns_executable_bytes);
     free(profile->fmtowns_mini_bytes);
+    free(profile->fmtowns_animtw_bytes);
     free(profile->fmtowns_title_bytes);
     free(profile->fmtowns_story_bytes);
     free(profile->fmtowns_ending_bytes);
@@ -95,6 +96,8 @@ static void csb_v1_boot_free_fmtowns_media(CSB_V1_BootProfile *profile)
     profile->fmtowns_executable_size = 0u;
     profile->fmtowns_mini_bytes = NULL;
     profile->fmtowns_mini_size = 0u;
+    profile->fmtowns_animtw_bytes = NULL;
+    profile->fmtowns_animtw_size = 0u;
     profile->fmtowns_title_bytes = NULL;
     profile->fmtowns_title_size = 0u;
     profile->fmtowns_story_bytes = NULL;
@@ -3048,6 +3051,8 @@ static int csb_v1_boot_load_fmtowns_loose_media_pc34(
                     &profile->fmtowns_executable_bytes, &profile->fmtowns_executable_size);
     READ_FMT_MEMBER("mini", data_directory, "MINI.DAT",
                     &profile->fmtowns_mini_bytes, &profile->fmtowns_mini_size);
+    READ_FMT_MEMBER("F31 animation player", disc_root, "ANIMTW.EXP",
+                    &profile->fmtowns_animtw_bytes, &profile->fmtowns_animtw_size);
     READ_FMT_MEMBER("title", disc_root, "TITLE.ANM",
                     &profile->fmtowns_title_bytes, &profile->fmtowns_title_size);
     READ_FMT_MEMBER("story", disc_root, "STORY.ANM",
@@ -3183,6 +3188,7 @@ static int csb_v1_boot_reselect_fmtowns_variant_pc34(
         const CSB_V1_FmtownsCdFile *dungeon_entry;
         const CSB_V1_FmtownsCdFile *executable_entry;
         const CSB_V1_FmtownsCdFile *mini_entry;
+        const CSB_V1_FmtownsCdFile *animtw_entry;
         const CSB_V1_FmtownsCdFile *title_entry;
         const CSB_V1_FmtownsCdFile *story_entry;
         const CSB_V1_FmtownsCdFile *ending_entry;
@@ -3230,6 +3236,7 @@ static int csb_v1_boot_reselect_fmtowns_variant_pc34(
         executable_entry = csb_v1_fmtowns_cd_find(&layout, NULL,
                                                    executable_name);
         mini_entry = csb_v1_fmtowns_cd_find(&layout, directory, mini_name);
+        animtw_entry = csb_v1_fmtowns_cd_find(&layout, NULL, "ANIMTW.EXP");
         title_entry = csb_v1_fmtowns_cd_find(&layout, NULL, "TITLE.ANM");
         story_entry = csb_v1_fmtowns_cd_find(&layout, NULL, "STORY.ANM");
         ending_entry = csb_v1_fmtowns_cd_find(&layout, NULL, "ENDING.ANM");
@@ -3297,6 +3304,19 @@ static int csb_v1_boot_reselect_fmtowns_variant_pc34(
                 image, image_size, image_mapped);
             return 0;
         }
+        /* ANIMTW.EXP owns the F31 pre-title logo and sound. Reject an
+         * incomplete CD rather than skipping the source startup sequence. */
+        if (!animtw_entry || animtw_entry->is_directory ||
+            animtw_entry->size == 0u || animtw_entry->size > 4000000u ||
+            !(profile->fmtowns_animtw_bytes = (uint8_t *)malloc(animtw_entry->size)) ||
+            csb_v1_fmtowns_cd_extract(image, image_size, animtw_entry,
+                profile->fmtowns_animtw_bytes, animtw_entry->size) != 0) {
+            csb_v1_boot_free_fmtowns_media(profile);
+            csb_v1_boot_free_fmtowns_archive_image_pc34(
+                image, image_size, image_mapped);
+            return 0;
+        }
+        profile->fmtowns_animtw_size = animtw_entry->size;
         profile->fmtowns_graphics_size = graphics_entry->size;
         profile->fmtowns_dungeon_size = dungeon_entry->size;
         profile->fmtowns_executable_size = executable_entry->size;

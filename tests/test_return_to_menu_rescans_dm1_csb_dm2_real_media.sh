@@ -271,7 +271,7 @@ run_direct_game_exit_case() {
             ;;
         csb)
             archive=$csb_archive
-            script='wait:700,click:52:110,wait:10,click:250:50,wait:240,wait-game-runtime,back,enter'
+            script='wait:896,click:52:110,wait:10,click:250:50,wait:240,wait-game-runtime,back,enter'
             ;;
         dm2)
             archive=$dm2_archive
@@ -480,7 +480,7 @@ if { [ "$test_mode" = all ] || [ "$test_mode" = returns ] ||
             sourcefile_platform=fm-towns
             sourcefile_archive=$csb_archive
             sourcefile_path="$sourcefile_root/csb/$(basename "$csb_archive")"
-            sourcefile_script='key:enter,key:enter,key:enter,wait:700,click:52:110,wait:10,click:250:50,wait:240,wait-game-runtime,back,wait:10'
+            sourcefile_script='key:enter,key:enter,key:enter,wait:896,click:52:110,wait:10,click:250:50,wait:240,wait-game-runtime,back,wait:10'
             sourcefile_duration=90000
             sourcefile_runtime='startup-frame game=csb .*phase=inactive .*level-loaded=1 map=4 party=22,18 dir=2 champions=1'
             sourcefile_launch='launch phase=game-handoff mode=menu game=csb platform=FM Towns edition=fmtowns-en source=.*/Dungeon-Master-Chaos-Strikes-Back-Expansion-Set-1_FM-Towns_JA-EN[.]zip::CDATA/GRAPHICS[.]DAT'
@@ -564,9 +564,9 @@ if [ "$test_mode" = all ] || [ "$test_mode" = returns ] ||
     # Scanning the complete real-media tree before the CSB FM Towns title
     # handoff can exceed the original 30s bound on software-rendered hosts.
     run_return_to_menu_case csb fm-towns \
-        'key:enter,key:enter,key:enter,wait:700,click:52:110,wait:10,click:250:50,wait:240,back,wait:10,enter' \
+        'key:enter,key:enter,key:enter,wait:896,click:52:110,wait:10,click:250:50,wait:240,back,wait:10,enter' \
         60000 'startup-frame game=csb .*phase=inactive .*level-loaded=1 map=4 party=22,18 dir=2 champions=1' \
-        'CSB READY: gameId=csb dataDir=.*/data/csb/.*variant=csb-fmtowns-en .*handoff=f31-title-anm'
+        'CSB READY: gameId=csb dataDir=.*/data/csb/.*variant=csb-fmtowns-en .*handoff=f31-ftl-swoosh'
     fi
     if [ "$test_mode" = all ] || [ "$test_mode" = returns ] ||
        [ "$test_mode" = mouse-return ]; then
@@ -576,9 +576,9 @@ if [ "$test_mode" = all ] || [ "$test_mode" = returns ] ||
             'DM1 READY: gameId=dm1 dataDir=.*/data/dm1/.*handoff=pc-img3' \
             "$data_root" 320 200 dm1-mouse-return
         run_return_to_menu_case csb fm-towns \
-            'key:enter,key:enter,key:enter,wait:700,click:52:110,wait:10,click:250:50,wait:240,wait-game-runtime,back,wait:10,click:110:109' \
+            'key:enter,key:enter,key:enter,wait:896,click:52:110,wait:10,click:250:50,wait:240,wait-game-runtime,back,wait:10,click:110:109' \
             60000 'startup-frame game=csb .*phase=inactive .*level-loaded=1 map=4 party=22,18 dir=2 champions=1' \
-            'CSB READY: gameId=csb dataDir=.*/data/csb/.*variant=csb-fmtowns-en .*handoff=f31-title-anm' \
+            'CSB READY: gameId=csb dataDir=.*/data/csb/.*variant=csb-fmtowns-en .*handoff=f31-ftl-swoosh' \
             "$data_root" 320 200 csb-mouse-return
     fi
     if { [ "$test_mode" = dm1-atari ] ||

@@ -2852,6 +2852,30 @@ int csb_v1_viewport_runtime_projectile_overlay_placement(
         return 0;
     }
 
+    if (placement.forward == 0 && placement.side == 0) {
+        /* ReDMCSB DUNVIEW.C:8294, 4830, 5668-5683: D0C
+         * processes only view cells 0/1. Thing cells are absolute; the
+         * C2900 zone uses the view-relative cell. G2028[D0C] is 11.
+         * G0218 set 0 supplies X; the projectile-as-object path uses
+         * fixed Y=47 (DUNVIEW.C:5898-5899). */
+        const int view_cell = (projectile_cell - party_dir) & 3;
+        placement.view_square = 0;
+        if (view_cell >= 2) {
+            if (out_placement) *out_placement = placement;
+            return 0;
+        }
+        placement.source_zone = 2900 + 11 * 4 + view_cell;
+        placement.viewport_x = view_cell == 0 ? 66 : 158;
+        placement.viewport_y = 47;
+        placement.visible = 1;
+        csb_v1_viewport_runtime_projectile_sprite_rect(
+            placement.source_zone, placement.viewport_x, placement.viewport_y,
+            &placement.source_zone_row, &placement.sprite_x, &placement.sprite_y,
+            &placement.sprite_w, &placement.sprite_h);
+        if (out_placement) *out_placement = placement;
+        return 1;
+    }
+
     if (placement.forward == 3 &&
         (placement.side == -2 || placement.side == 2)) {
         placement.view_square =
@@ -2944,6 +2968,7 @@ int csb_v1_viewport_runtime_bind_projectile_sprite(
     relative_dir = (projectile->direction - party_dir) & 3;
     relative_cell = (placement->view_cell - party_dir) & 3;
     placement->sprite_aspect_index = aspect;
+    placement->kinetic_energy = projectile->kineticEnergy;
     placement->sprite_relative_dir = relative_dir;
     placement->sprite_relative_cell = relative_cell;
     placement->sprite_graphic_index =
@@ -3007,6 +3032,19 @@ int csb_v1_viewport_runtime_bind_projectile_material(
     return placement->material_icon_index >= 0;
 }
 
+int csb_v1_viewport_party_projectile_native_origin(
+    int view_cell, int sprite_width, int sprite_height, int *out_x, int *out_y)
+{
+    /* ReDMCSB COORD.C:1201-1239 C2944/2945 are type-7 records:
+     * F0635:2344-2348 centers X and bottom-aligns Y. DUNVIEW.C:5898
+     * sets projectile Y to 47. Coordinates here are viewport-relative. */
+    if (view_cell < 0 || view_cell > 1 || sprite_width <= 0 ||
+        sprite_height <= 0 || !out_x || !out_y) return 0;
+    *out_x = (view_cell == 0 ? 66 : 158) - ((sprite_width + 1) >> 1);
+    *out_y = 47 - (sprite_height - 1);
+    return 1;
+}
+
 int csb_v1_viewport_runtime_projectile_object_sprite_blit(
     const CSB_V1_ViewportRuntimeProjectileOverlayPlacement *placement,
     CSB_V1_ViewportRuntimeProjectileObjectSpriteBlit *out_blit)
@@ -3020,7 +3058,9 @@ int csb_v1_viewport_runtime_projectile_object_sprite_blit(
         placement->material_thing_type < 0 ||
         placement->material_subtype_index < 0 ||
         placement->material_object_aspect_index < 0 ||
-        placement->forward < 1 || placement->source_zone_row < 0) {
+        (placement->forward < 1 &&
+         !(placement->forward == 0 && placement->source_zone_row == 11)) ||
+        placement->source_zone_row < 0) {
         if (out_blit) *out_blit = blit;
         return 0;
     }
@@ -3031,8 +3071,9 @@ int csb_v1_viewport_runtime_projectile_object_sprite_blit(
         return 0;
     }
     blit.object_aspect_index = placement->material_object_aspect_index;
-    blit.depth_index = placement->forward - 1;
-    blit.relative_cell = placement->view_cell;
+    blit.depth_index = placement->forward > 0 ? placement->forward - 1 : 0;
+    blit.relative_cell = placement->forward == 0
+        ? (placement->source_zone - 2900) % 4 : placement->view_cell;
     blit.view_lane = placement->side;
     blit.source_zone_row = placement->source_zone_row;
     *out_blit = blit;
@@ -3070,6 +3111,7 @@ int csb_v1_viewport_runtime_projectile_sprite_blit(
     blit.w = placement->sprite_w;
     blit.h = placement->sprite_h;
     blit.aspect_index = placement->sprite_aspect_index;
+    blit.kinetic_energy = placement->kinetic_energy;
     blit.graphic_index = placement->sprite_graphic_index;
     blit.forward = placement->forward;
     blit.relative_dir = placement->sprite_relative_dir;

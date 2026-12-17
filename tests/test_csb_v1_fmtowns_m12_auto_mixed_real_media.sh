@@ -34,7 +34,7 @@ HOME="$scratch" XDG_CONFIG_HOME="$scratch" APPDATA="$scratch" \
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
     "$app" --width 320 --height 200 --menu --game csb \
     --data-dir "$collection_root" --debug \
-    --script 'enter,enter,enter,wait700,click:52:110,wait10,click:250:50,wait240' \
+    --script 'enter,enter,enter,wait896,click:52:110,wait10,click:250:50,wait240' \
     --duration 30000 >"$scratch/firestaff.log" 2>&1 || {
         cat "$scratch/firestaff.log" >&2
         exit 1
@@ -61,7 +61,7 @@ for platform, edition in (("Amiga", "amiga31-multi"),
 
 ready = re.search(
     r"CSB READY: gameId=csb dataDir=" + re.escape(towns_archive) +
-    r" variant=csb-fmtowns-en route=startup handoff=f31-title-anm "
+    r" variant=csb-fmtowns-en route=startup handoff=f31-ftl-swoosh "
     r"handoffHash=[0-9a-f]{8}", trace)
 launch = re.search(
     r"launch phase=game-handoff mode=menu game=csb platform=FM Towns "
@@ -346,8 +346,8 @@ PY
 }
 
 explicit_platform_runtime fm-towns "FM Towns" fmtowns-en csb-fmtowns-en \
-    f31-title-anm "$amiga_media_root/$(basename "$towns_archive")" \
-    'enter,enter,enter,wait700,click:52:110,wait10,click:250:50,wait240' \
+    f31-ftl-swoosh "$amiga_media_root/$(basename "$towns_archive")" \
+    'enter,enter,enter,wait896,click:52:110,wait10,click:250:50,wait240' \
     '4,22,18,2,1' 320 200 30000
 explicit_platform_runtime atari-st "Atari ST" st20-21-en csb-st20-21-en \
     atari-st-animate-ftlcode "$amiga_media_root/$(basename "$atari_archive")" \
@@ -375,7 +375,7 @@ mixed_direct_cli_platform() {
     key=$(printf '%s' "$platform" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9-')
     runtime_log="$scratch/$key-direct-cli.log"
     case "$platform" in
-        fm-towns) startup_phase=csb-fmtowns-title ;;
+        fm-towns) startup_phase=csb-fmtowns-swoosh ;;
         atari-st) startup_phase=csb-atari-st-animation ;;
         amiga) startup_phase=csb-amiga-a31-titl ;;
         *) echo "FAIL: unsupported CSB direct CLI platform: $platform" >&2; return 1 ;;
@@ -434,7 +434,7 @@ towns_source="$towns_archive_link::CDATA/GRAPHICS.DAT"
 atari_source="$atari_archive_link::chaos_strikes_back.zip::Chaos Strikes Back.stx::GRAPHICS.DAT"
 amiga_source="$amiga_archive_link::DM Chaos Strikes Back/DM Chaos Strikes Back - Disk 1.adf::graphics.dat"
 mixed_direct_cli_platform fm-towns "FM Towns" fmtowns-en csb-fmtowns-en \
-    f31-title-anm 6fc7d5b9 title-anm 405b757038eea3c263e60f240854d6de \
+    f31-ftl-swoosh b197c4d4 ftl-swoosh 405b757038eea3c263e60f240854d6de \
     "$towns_archive_link" "$towns_source"
 mixed_direct_cli_platform atari-st "Atari ST" st20-21-en csb-st20-21-en \
     atari-st-animate-ftlcode d2818858 animate-scr ebf6a57af3f27782e358c0490bfd2f2e \
@@ -472,11 +472,11 @@ checks = (
      f"platform=FM Towns edition=fmtowns-en source={source_path}" in trace,
      "FM Towns AUTO selection"),
     (f"CSB READY: gameId=csb dataDir={archive} variant=csb-fmtowns-en "
-     "route=startup handoff=f31-title-anm handoffHash=6fc7d5b9" in trace,
+     "route=startup handoff=f31-ftl-swoosh handoffHash=b197c4d4" in trace,
      "authentic F31 startup handoff"),
     ("assetMd5=405b757038eea3c263e60f240854d6de" in trace,
      "original FM Towns graphics identity"),
-    ("phase=csb-fmtowns-title" in trace and "startupActive=1" in trace and
+    ("phase=csb-fmtowns-swoosh" in trace and "startupActive=1" in trace and
      "levelLoaded=0" in trace,
      "source-owned F31 title startup state"),
 )
@@ -524,11 +524,11 @@ checks = (
      f"platform=FM Towns edition=fmtowns-en source={source_path}" in trace,
      "default per-user data root and FM Towns AUTO selection"),
     (f"CSB READY: gameId=csb dataDir={archive} variant=csb-fmtowns-en "
-     "route=startup handoff=f31-title-anm handoffHash=6fc7d5b9" in trace,
+     "route=startup handoff=f31-ftl-swoosh handoffHash=b197c4d4" in trace,
      "authentic F31 startup handoff"),
     ("assetMd5=405b757038eea3c263e60f240854d6de" in trace,
      "original FM Towns graphics identity"),
-    ("phase=csb-fmtowns-title" in trace and "startupActive=1" in trace and
+    ("phase=csb-fmtowns-swoosh" in trace and "startupActive=1" in trace and
      "levelLoaded=0" in trace,
      "source-owned F31 title startup state"),
 )
