@@ -265,6 +265,8 @@ int main(void)
     Nexus_V1_StartupPresentationAnimationPackageGateInput title_package_input;
     Nexus_V1_TitleFrame long_title;
     Nexus_V1_BootFrame long_boot;
+    Nexus_V1_StartupMenu menu = {0};
+    char save_path[64];
 
     expect(nexus_v1_title_frame(INT_MAX, 224, &long_title) &&
                long_title.reveal_h == 224 && long_title.reveal_y0 == 0 &&
@@ -278,6 +280,19 @@ int main(void)
     expect(nexus_v1_boot_frame(INT_MAX, 224, &long_boot) &&
                long_boot.start_ready && long_boot.title.reveal_h == 224,
            "long-running boot remains ready");
+    menu.row_count = 3;
+    menu.selected_row = 2;
+    expect(nexus_v1_startup_menu_move_selected(&menu, INT_MAX) &&
+               menu.selected_row == 2 &&
+               nexus_v1_startup_menu_move_selected(&menu, INT_MIN) &&
+               menu.selected_row == 0,
+           "save selection clamps large input deltas");
+    menu.slot_mask = 1U;
+    expect(nexus_v1_startup_menu_selected_path(&menu, save_path, sizeof(save_path)) &&
+               strcmp(save_path, "./nexus_save_00.dat") == 0 &&
+               !nexus_v1_startup_menu_selected_path(&menu, save_path, 4U) &&
+               save_path[0] == '\0',
+           "save selection rejects truncated paths");
 
     check_receipt(1,
                   0,

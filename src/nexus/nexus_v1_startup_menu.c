@@ -642,6 +642,7 @@ int nexus_v1_startup_menu_selected_path(const Nexus_V1_StartupMenu *menu,
 {
     Nexus_V1_StartupRowKind kind = NEXUS_V1_STARTUP_ROW_NONE;
     int slot = -1;
+    int written;
 
     if (!menu || !out_path || out_path_size == 0u) {
         return 0;
@@ -655,28 +656,31 @@ int nexus_v1_startup_menu_selected_path(const Nexus_V1_StartupMenu *menu,
         slot < 0 || slot >= NEXUS_SAVE_MAX_SLOTS) {
         return 0;
     }
-    snprintf(out_path, out_path_size, "%s/nexus_save_%02d.dat",
-             menu->save_dir[0] ? menu->save_dir : ".",
-             slot);
+    written = snprintf(out_path, out_path_size, "%s/nexus_save_%02d.dat",
+                       menu->save_dir[0] ? menu->save_dir : ".", slot);
+    if (written < 0 || (size_t)written >= out_path_size) {
+        out_path[0] = '\0';
+        return 0;
+    }
     return 1;
 }
 
 int nexus_v1_startup_menu_move_selected(Nexus_V1_StartupMenu *menu,
                                         int delta)
 {
-    int next;
+    int64_t next;
 
     if (!menu || menu->row_count <= 0) {
         return 0;
     }
-    next = menu->selected_row + delta;
+    next = (int64_t)menu->selected_row + delta;
     if (next < 0) {
         next = 0;
     }
     if (next >= menu->row_count) {
         next = menu->row_count - 1;
     }
-    menu->selected_row = next;
+    menu->selected_row = (int)next;
     return 1;
 }
 
