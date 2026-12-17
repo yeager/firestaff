@@ -73892,6 +73892,7 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         src/nexus/nexus_v1_live_scene_pose.c
         src/nexus/nexus_v1_live_grid_center.c
         src/nexus/nexus_v1_title_scene_transforms.c
+        src/nexus/nexus_v1_scene_depth_bucket.c
     )
     target_include_directories(nexus_title_camera_test_bridge PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -73948,6 +73949,13 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_flat_placement_real.py
             $<TARGET_FILE:nexus_title_camera_test_bridge>)
     set_tests_properties(nexus_flat_placement_real PROPERTIES
+        LABELS "nexus;scene;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_scene_bucket_trace_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_scene_bucket_trace_real.py
+            $<TARGET_FILE:nexus_title_camera_test_bridge>)
+    set_tests_properties(nexus_scene_bucket_trace_real PROPERTIES
         LABELS "nexus;scene;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77)
     add_test(NAME nexus_title_scene_transforms_real
@@ -74186,4 +74194,14 @@ if(BUILD_TESTING AND THERON_SOURCES)
     add_test(NAME theron_v1_host_live_pad COMMAND test_theron_v1_host_live_pad)
     set_tests_properties(theron_v1_host_live_pad PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING)
+    add_executable(test_nexus_v1_scene_depth_bucket
+        tests/test_nexus_v1_scene_depth_bucket.c
+        src/nexus/nexus_v1_scene_depth_bucket.c)
+    target_include_directories(test_nexus_v1_scene_depth_bucket PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME nexus_v1_scene_depth_bucket COMMAND test_nexus_v1_scene_depth_bucket)
+    set_tests_properties(nexus_v1_scene_depth_bucket PROPERTIES LABELS "nexus;scene")
 endif()

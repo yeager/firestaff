@@ -1,0 +1,21 @@
+#ifndef NEXUS_V1_SCENE_DEPTH_BUCKET_H
+#define NEXUS_V1_SCENE_DEPTH_BUCKET_H
+#include <stdint.h>
+#include <stddef.h>
+/* SH-2 0608f16c..0608f35e. The four signed camera depths are
+ * 16.16 words. visibility is the 0608ef92 packed flag. mode is the
+ * explicit batch override at state+40, face_flags is source face+8.
+ * near_depth, shift and bucket_count are render state +0/+4/+8.
+ * Returns 1 for a bucket, 0 for a culled face or invalid arguments.
+ * Screen clipping and command admission are separate operations. */
+int nexus_v1_scene_depth_bucket(const int32_t depths[4], uint32_t visibility,
+    int backfaces_enabled, uint16_t face_flags, uint32_t mode,
+    int32_t near_depth, int32_t shift, uint32_t bucket_count, uint32_t *bucket);
+/* Append a command index to a bucket, matching 0608f328..0608f35e.
+ * heads/tails use signed 16-bit indices and -1 for an empty head.
+ * links is the command link-word array. Existing links remain untouched
+ * except for the previous tail. All arrays are caller initialized. */
+int nexus_v1_scene_bucket_append(int16_t *heads, int16_t *tails,
+    size_t bucket_count, int16_t *links, size_t command_count,
+    uint32_t bucket, uint32_t command);
+#endif
