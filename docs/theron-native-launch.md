@@ -7,8 +7,9 @@ Advance the timed reset owner and drain pending cycles across frame
 boundaries. Interrupt acceptance requires the live hardware sample and
 the corresponding source handler.
 
-The reset projection currently reaches the end of the indexed System Card
-pad scan at $E4E0. The separate IRQ1 projection executes the System Card
+The reset projection executes the System Card pad scan and controller
+dispatch test at $E4E0. It reaches the $E5DA call or a live indirect
+controller dispatch target. The separate IRQ1 projection executes the System Card
 handler prefix and its zero-status service return through the live pad strobe at $E4AE or the mapped-memory prefix at $E6E6. IRQ
 acknowledgement and the remaining handler paths are still open. The source verifier checks the pinned System Card image
 offline. Native execution does not load the BIOS. Reset continuation,

@@ -1,3 +1,10 @@
+## 2026-12-17 — continue the reset controller poll
+
+The reset projection executes the source-backed controller mask test,
+indirect dispatch and second pad scan. It reaches the $E5DA call with
+the live stack. Tests cover the idle path and a matching controller
+transition, with JP/US power-on tests and the System Card source lock.
+
 ## 2026-12-17 — own the IRQ mask
 
 The power-on owner now tracks the HuC6280 interrupt mask and exposes live

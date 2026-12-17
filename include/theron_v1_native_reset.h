@@ -9,7 +9,7 @@
 typedef struct {
     TheronV1SceneColdMappedBus *bus;
     TheronV1ColdCpu *cpu;
-    bool bound, faulted, irq_window;
+    bool bound, faulted, irq_window, poll_dispatched;
 } TheronV1NativeReset;
 
 typedef enum {
@@ -24,8 +24,8 @@ typedef enum {
 bool theron_v1_native_reset_bind(TheronV1NativeReset *,
     TheronV1SceneColdMappedBus *,TheronV1ColdCpu *);
 /* One source instruction. cycles is CPU cycles. speed_high changes on the
- * last cycle of CSH. The current boundary is $E4E0 after the indexed
- * System Card pad scan. No subsequent instructions are executed. */
+ * last cycle of CSH. The current boundary is the $E5DA call target or the live
+ * controller dispatch target. No subsequent instructions are executed. */
 TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *,
     unsigned *cycles,bool *speed_high);
 /* After CLI, advance its cycles and arbitrate with live hardware. If an IRQ

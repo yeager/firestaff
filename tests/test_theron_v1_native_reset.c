@@ -105,16 +105,30 @@ int main(void)
     for (unsigned n=0;;n++) {
         unsigned cycles; bool speed;
         if (cpu.pc==0xe4ae) scans++;
+        if (cpu.pc==0xe4e0 && scans==5) {
+            for (unsigned i=0;i<5;i++) assert(main_ram[0x22d+i]==0xef);
+        }
         TheronV1NativeResetResult result=theron_v1_native_reset_step(&reset,&cycles,&speed);
         if (result==THERON_NATIVE_RESET_BOUNDARY) break;
         assert(result==THERON_NATIVE_RESET_STEP && cycles && !speed && n<500);
     }
-    assert(cpu.pc==0xe4e0 && cpu.y==5 && scans==5);
+    assert(cpu.pc==0xe5da && cpu.y==5 && scans==10);
     for (unsigned i=0;i<5;i++) {
         assert(main_ram[0x228+i]==0xef);
-        assert(main_ram[0x22d+i]==0xef);
-        assert(main_ram[0x232+i]==0);
+        assert(main_ram[0x22d+i]==0);
+        assert(main_ram[0x232+i]==0xef);
     }
+    /* The source dispatch requires the enabled pad, transition and held bits. */
+    main_ram[0x227]=0x1f; main_ram[0x22d]=4; main_ram[0x228]=12;
+    main_ram[0x284]=0x34; main_ram[0x285]=0x12; cpu.pc=0xe4e0;
+    for (unsigned n=0;;n++) {
+        unsigned cycles; bool speed;
+        TheronV1NativeResetResult r=theron_v1_native_reset_step(&reset,&cycles,&speed);
+        if (r==THERON_NATIVE_RESET_BOUNDARY) break;
+        assert(r==THERON_NATIVE_RESET_STEP && cycles && !speed && n<30);
+    }
+    assert(cpu.pc==0x1234 && main_ram[0xe7]==0x80);
+    reset.poll_dispatched=false;
     /* Exercise the alternate width range with the same mapped source state. */
     saw_vdc_low_three=false;
     cpu.pc=0xe2fe;

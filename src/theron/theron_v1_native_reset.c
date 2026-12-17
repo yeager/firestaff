@@ -75,6 +75,7 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
         return THERON_NATIVE_RESET_FAULT;
     *cycles=0; *speed_high=false;
     if (r->irq_window) return THERON_NATIVE_RESET_IRQ_WINDOW;
+    if (r->poll_dispatched) return THERON_NATIVE_RESET_BOUNDARY;
     TheronV1ColdCpu c=*r->cpu;
     uint8_t lo,hi;
     switch (c.pc) {
@@ -550,7 +551,51 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
     case 0xe4de:
         c.pc=(c.p&1u) ? 0xe4e0 : 0xe4a5;
         *cycles=(c.p&1u) ? 2 : 4; break;
-    case 0xe4e0: return THERON_NATIVE_RESET_BOUNDARY;
+    case 0xe4e0: c.y=0; c.pc++; *cycles=2; break;
+    case 0xe4e1: case 0xe4e9: case 0xe4f0:
+        if (!theron_v1_scene_cold_bus_read(r->bus,
+            c.pc==0xe4e1 ? 0x2227u : (uint16_t)((c.pc==0xe4e9 ? 0x222du : 0x2228u)+c.y),&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xe4e4: {
+        /* $E504 is the five-byte source mask table, pinned by the ROM verifier.
+         * The runtime owns no System Card ROM. */
+        static const uint8_t masks[]={1,2,4,8,16};
+        if (c.y>=sizeof masks) goto fault;
+        c.a&=masks[c.y]; nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    }
+    case 0xe4e7:
+        c.pc=(c.p&2u) ? 0xe4fe : 0xe4e9; *cycles=(c.p&2u) ? 4 : 2; break;
+    case 0xe4ec: case 0xe4f3:
+        compare(&c,c.a,c.pc==0xe4ec ? 4 : 12); c.pc+=2; *cycles=2; break;
+    case 0xe4ee: case 0xe4f5:
+        c.pc=(c.p&2u) ? (uint16_t)(c.pc+2u) : 0xe4fe;
+        *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xe4f7: c.a=0x80; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe4f9:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x20e7,c.a)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xe4fb:
+        if (!theron_v1_scene_cold_bus_read(r->bus,0x2284,&lo) ||
+            !theron_v1_scene_cold_bus_read(r->bus,0x2285,&hi)) goto fault;
+        c.pc=(uint16_t)((uint16_t)hi<<8|lo); *cycles=7; r->poll_dispatched=true; break;
+    case 0xe4fe: c.y++; nz(&c,c.y); c.pc++; *cycles=2; break;
+    case 0xe4ff: compare(&c,c.y,5); c.pc+=2; *cycles=2; break;
+    case 0xe501:
+        c.pc=(c.p&1u) ? 0xe503 : 0xe4e1; *cycles=(c.p&1u) ? 2 : 4; break;
+    case 0xe503:
+        if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
+    case 0xcbb4:
+        if (!call(r,&c,0xcbb6,0xe49a)) goto fault;
+        *cycles=8; break;
+    case 0xcbb7: c.a=0x1f; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xcbb9:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x2227,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xcbbc:
+        if (!call(r,&c,0xcbbe,0xe5da)) goto fault;
+        *cycles=8; break;
+    case 0xe5da: return THERON_NATIVE_RESET_BOUNDARY;
     default: goto fault;
     }
     *r->cpu=c; return THERON_NATIVE_RESET_STEP;
