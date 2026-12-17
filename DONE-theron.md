@@ -1,3 +1,9 @@
+## 2026-12-17 — advance native reset through the pad scan entry
+
+The reset projection now executes the $CBB1 call and initial System Card
+VDC setup through $E4AE. Source byte windows and JP/US power-on tests pass
+on trv2. The indexed palette loop remains open.
+
 ## 2026-12-17 — finish the startup drawing return
 
 The timed startup owner now executes the post-draw pointer advance and
