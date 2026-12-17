@@ -22,4 +22,11 @@ int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *,
  * Other CD service branches remain live boundaries. */
 TheronV1PowerTimerResult theron_v1_native_reset_irq2_step(
     TheronV1NativePowerOn *,uint64_t *remaining_master,uint64_t budget);
+/* After CLI, sample live hardware at each instruction boundary. A winning
+ * nested interrupt leaves the CPU untouched and returns BOUNDARY. Drain any
+ * remaining clock ticks before sampling again. The caller owns nested entry
+ * and restoration. Stops at service calls and hardware polling loops. */
+TheronV1PowerTimerResult theron_v1_native_reset_irq2_cd_step(
+    TheronV1NativePowerOn *,uint64_t *remaining_master,uint64_t budget,
+    uint8_t previous_p);
 #endif

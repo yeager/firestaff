@@ -129,3 +129,10 @@ assert rom[512 + 8192 + 0xbe9:512 + 8192 + 0xbec] == bytes.fromhex("20 9e cc")
 assert rom[512 + 8192 + 0xc9e:512 + 8192 + 0xcbd] == bytes.fromhex(
     "a9 00 85 f7 8d 00 00 13 00 23 20 a9 02 85 f7 8d 00 00 "
     "a9 00 85 ec a9 c0 85 ed 64 ee a2 02 c2")
+
+# IRQ2 post-CLI service prefixes and live CD register accesses.
+assert window(0xe7bf, 0x0a) == bytes.fromhex("58 a9 02 8d 0b 18 5f f2 65 a9")
+assert window(0xe7d1, 0x17) == bytes.fromhex(
+    "58 ad a4 22 f0 03 9c 0b 18 ad 01 18 8d 7b 22 f0 06 9c a4 22 20 ce f6")
+assert window(0xe839, 4) == bytes.fromhex("58 20 5a f3")
+assert window(0xe84e, 0x0a) == bytes.fromhex("a9 60 1c 0d 18 20 ce f6 58 ad")

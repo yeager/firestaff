@@ -205,10 +205,10 @@ int main(int argc,char **argv)
                 else assert(mr==THERON_POWER_MACHINE_STEP);
             }
             uint8_t value;
-            assert(entered && owner->cpu.pc==0xe7bf);
+            assert(entered && owner->cpu.pc==0xe7c0 && !(owner->cpu.p&4u));
             assert(theron_v1_scene_cold_bus_read(&owner->bus,0x20f2,&value) && !(value&0x40));
             const uint16_t starts[]={0xe7b6,0xe7c8,0xe830,0xe845};
-            const uint16_t ends[]={0xe7bf,0xe7d1,0xe839,0xe84e};
+            const uint16_t ends[]={0xe7c0,0xe7d2,0xe83a,0xe853};
             const uint8_t masks[]={0x40,0x20,0x10,0x0c};
             const uint8_t flags[]={0x40,0x20,0x10,0x08};
             for (unsigned k=0;k<4;k++) {
@@ -227,6 +227,18 @@ int main(int argc,char **argv)
                     value==(uint8_t)(0x7f&~flags[k]));
                 assert(theron_v1_native_reset_irq2_step(owner,&remaining,200)==THERON_POWER_TIMER_BOUNDARY);
             }
+            /* CLI's previous P delays acceptance for one instruction. */
+            owner->cpu.pc=0xe7c0;
+            drive.irq_flags=0;
+            uint64_t remaining=0;
+            timer.irq_pending=true;
+            assert(theron_v1_native_reset_irq2_cd_step(owner,&remaining,200,4)==THERON_POWER_TIMER_STEP);
+            assert(owner->cpu.pc==0xe7c2 && owner->cpu.a==2 && !remaining);
+            assert(theron_v1_native_reset_irq2_cd_step(owner,&remaining,200,owner->cpu.p)==THERON_POWER_TIMER_BOUNDARY);
+            assert(owner->cpu.pc==0xe7c2 && !remaining);
+            theron_v1_huc_timer_ack(&timer);
+            assert(theron_v1_native_reset_irq2_cd_step(owner,&remaining,200,owner->cpu.p)==THERON_POWER_TIMER_STEP);
+            assert(owner->cpu.pc==0xe7c5 && last_write_address==0x1ff80bu && last_write_value==2);
             assert(owner->line.master.elapsed_master==drive.now);
             free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
             free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;

@@ -79,4 +79,6 @@ still needs a BIOS-free implementation before reset can continue.
 Cold power tests run the clock and drain audio at frame boundaries without
 injecting IRQs. They execute the first game callback at $E515 through palette setup to the dynamic transfer or return boundary. IRQ1 selects
 the VDC scroll register before transferring its values. IRQ2 acknowledges
-the selected CD service bits before its next service boundary.
+the selected CD service bits and can execute the post-CLI prefix with
+per-instruction interrupt sampling. Nested entry and the remaining CD calls
+remain caller-owned boundaries.

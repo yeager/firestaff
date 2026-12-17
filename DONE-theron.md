@@ -1,3 +1,7 @@
+## 2026-12-17 — extend native CD IRQ continuation
+
+- Execute the post-CLI CD IRQ prefixes with live interrupt sampling. Verify the source ranges and regional paths on trv2. Nested interrupt handling and the remaining service calls are still open.
+
 ## 2026-12-17 — execute native IRQ1 palette setup
 
 - Execute both palette setup entries against the live mapped bus through the generated transfer or return boundary. Cold JP/US and both palette branches are verified on trv2.
