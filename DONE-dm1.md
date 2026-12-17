@@ -1,3 +1,7 @@
+## DM1 F0311 PC disassembly (2026-12-17)
+
+The decompressed DOS FIRES executable confirms the F0311 random draw order: base, upper bound, then lower bound. File offsets including the MZ header are 0x10974, 0x109D1 and 0x109E4. The minimum dexterity clamp occurs at 0x109BF. Atari binary verification remains open.
+
 ## DM1 wounded-hand throwing (2026-12-17)
 
 Native DM1 throwing now uses the original action-hand wound bit. A public action regression checks kinetic energy with a wounded hand.
