@@ -69,6 +69,22 @@ int nexus_v1_gameplay_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     Nexus_V1_TitleSceneRenderWorkspace *workspace,
     Nexus_V1_GameplaySceneRenderReceipt *receipt);
 
+/* Select the source graph and camera from the same entity pose, then
+ * render with the gameplay compositor. The caller supplies the verified
+ * radius, hardware state and source ownership. Camera, window, frame and
+ * receipt change only on success. Scratch storage may change on failure. */
+int nexus_v1_live_gameplay_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
+    const Nexus_V1_TitleSceneRenderInput *scene_template,
+    Nexus_V1_TitleSceneRenderWorkspace *workspace, uint32_t radius,
+    const Nexus_V1_SceneCamera *previous_camera,
+    const int32_t entity_position[3], const uint16_t entity_angles[3],
+    int32_t height_offset, int16_t vertical_step,
+    const uint8_t *dm, size_t dm_size,
+    const int32_t camera_parent[12], const int32_t scene_parent[12],
+    Nexus_V1_TitleSceneTransform *transforms, size_t transform_capacity,
+    Nexus_V1_SceneCamera *camera, Nexus_V1_SceneWindow *window,
+    Nexus_V1_GameplaySceneRenderReceipt *receipt);
+
 /* Select and render the supported title scene from an entity pose. The
  * template supplies source and hardware state. Its nodes and window are
  * replaced by the pose-derived values. Scratch buffers may change on failure.

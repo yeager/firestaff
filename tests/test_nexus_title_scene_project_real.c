@@ -744,6 +744,26 @@ int main(int argc, char **argv)
                                         &work, &gameplay) || !gameplay.composition.valid ||
                                     gameplay.nodes != count || !gameplay.queued ||
                                     !gameplay.draws.commands) return 69;
+                                {
+                                    static Nexus_V1_Vdp2SceneFrame direct_frame;
+                                    static Nexus_V1_TitleSceneTransform live_nodes[128];
+                                    Nexus_V1_SceneCamera live_camera;
+                                    Nexus_V1_SceneWindow live_window;
+                                    direct_frame = pipeline_frame;
+                                    memset(a.camera, 0, sizeof(a.camera));
+                                    memset(a.screen, 0, sizeof(a.screen));
+                                    if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads,
+                                            queue_tails, 512, queue_links, queued_faces, 8192) ||
+                                        !nexus_v1_live_gameplay_scene_render(&pipeline_frame,
+                                            &scene, &work, 5, &camera,
+                                            camera.origin_translation, camera.angles, 0, 0,
+                                            dm, (size_t)dm_size, parent, parent, live_nodes, 128,
+                                            &live_camera, &live_window, &gameplay) ||
+                                        gameplay.nodes != count || !gameplay.composition.valid ||
+                                        memcmp(&pipeline_frame, &direct_frame, sizeof(direct_frame)) ||
+                                        live_window.x != window.x || live_window.z != window.z)
+                                        return 70;
+                                }
                                 scene.display = &base;
                                 for (k = 0; k < 3; ++k) free(parts[k]);
                             }
