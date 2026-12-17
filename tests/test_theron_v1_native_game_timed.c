@@ -54,6 +54,21 @@ static uint8_t *load(const char *path,size_t *size)
     assert(fread(p,1,(size_t)n,f)==(size_t)n); fclose(f);
     *size=(size_t)n; return p;
 }
+/* Project authenticated source bytes into the requested live CD RAM bank. */
+static void project(TheronV1SceneColdMappedBus *bus,const uint8_t *track,size_t n,
+    bool jp,bool iso,unsigned bank,uint16_t pc,size_t length,unsigned page)
+{
+    uint8_t saved=bus->mpr[page];
+    bus->mpr[page]=(uint8_t)bank;
+    size_t user=(jp?0x81800u:0x82000u)+(bank-0x68u)*8192u+(pc&8191u);
+    for(size_t i=0;i<length;i++) {
+        size_t u=user+i;
+        size_t raw=iso ? u-(jp?224u:225u)*2048u : u/2048u*2352u+16u+u%2048u;
+        assert(raw<n);
+        assert(theron_v1_scene_cold_bus_write(bus,(uint16_t)(page*8192u+(pc&8191u)+i),track[raw]));
+    }
+    bus->mpr[page]=saved;
+}
 int main(int argc,char **argv)
 {
     assert(argc==6);
@@ -643,6 +658,19 @@ int main(int argc,char **argv)
     TheronV1NativeSceneMainSource invalid_main={0};
     assert(!theron_v1_native_game_timed_enable_scene_main(&game,&invalid_main));
     assert(theron_v1_native_game_timed_enable_scene_main(&game,&main_gate));
+    uint8_t saved_main_ram[8192];
+    memcpy(saved_main_ram,ram,sizeof saved_main_ram);
+    TheronV1NativeMainInitSource init={0},bad_init={0};
+    assert(theron_v1_native_main_init_read(t2,n2,argv[2],&init));
+    assert(!theron_v1_native_game_timed_enable_scene_init(&game,&bad_init));
+    assert(theron_v1_native_game_timed_enable_scene_init(&game,&init));
+    project(&host->bus,t2,n2,jp,iso,0x68,0x411f,sizeof init.main,2);
+    project(&host->bus,t2,n2,jp,iso,0x68,init.wrapper_pc,sizeof init.wrapper,2);
+    project(&host->bus,t2,n2,jp,iso,0x68,init.palette_pc,sizeof init.palette,2);
+    project(&host->bus,t2,n2,jp,iso,0x68,init.mapper_pc,sizeof init.mapper,2);
+    project(&host->bus,t2,n2,jp,iso,0x6f,0xd570,sizeof init.first,6);
+    project(&host->bus,t2,n2,jp,iso,0x74,0x6000,8192,3);
+    host->bus.mpr[6]=0x6b;
     host->bus.mpr[2]=0x80;
     assert(!theron_v1_native_game_timed_scene_main_handoff(&game,host->cpu.p));
     host->bus.mpr[2]=0x68;
@@ -656,9 +684,14 @@ int main(int argc,char **argv)
             assert(theron_v1_scene_cold_bus_write(&host->bus,0x28b7,1));
         if (mr==THERON_NATIVE_GAME_TIMED_MAIN_CALL) {
             ++main_calls;
-            if (main_calls==1) assert(host->cpu.pc==0x411f);
-            if (main_calls==2) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x4210 : 0x4213));
-            if (main_calls==3) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x47d3 : 0x47d9));
+            if (main_calls==1) {
+                assert(host->cpu.pc==(jp?0xdbfc:0xddae) && game.scene_init_active);
+                assert(host->bus.mpr[3]==0x74 && host->bus.mpr[6]==0x6d);
+            }
+            if (main_calls==2) assert(host->cpu.pc==0xd57f && game.scene_init_active);
+            if (main_calls==3) assert(host->cpu.pc==0xc1cd && game.scene_init_active);
+            if (main_calls==4) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x4210 : 0x4213));
+            if (main_calls==5) assert(host->cpu.pc==(main_gate.display_pc==0x4222 ? 0x47d3 : 0x47d9));
             assert(!theron_v1_native_game_timed_scene_main_resume(&game,host->cpu.p));
             uint64_t paused=timed->audio->line->master.elapsed_master;
             assert(theron_v1_native_game_timed_step(&game,THERON_CPU_CLOCK_HIGH,8,&vector)==
@@ -679,7 +712,10 @@ int main(int argc,char **argv)
         while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
         if (host->cpu.pc==0xa097u) { main_reached=true; break; }
     }
-    assert(main_reached && main_calls==3 && !game.scene_main_active && host->bus.mpr[5]==0x70);
+    assert(main_reached && main_calls==5 && !game.scene_main_active && host->bus.mpr[5]==0x70);
+    /* Restore the independent scene fixture after executing the initializer. */
+    memcpy(ram,saved_main_ram,sizeof saved_main_ram);
+    host->bus.mpr[3]=0x70;
     host->cpu=(TheronV1ColdCpu){.pc=0xa097,.a=0x5a,.x=0x34,.y=0x12,.p=4,.sp=0xf0};
     samples=0;
     assert(theron_v1_native_game_timed_bind(&game,timed,count_irq,&samples,host->cpu.p));
