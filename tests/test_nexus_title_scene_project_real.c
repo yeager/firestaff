@@ -1573,19 +1573,16 @@ int main(int argc, char **argv)
                                                             if (getenv("FIRESTAFF_NEXUS_TURN_CAPTURE_DIR")) {
                                                                 /* The paired input capture records eight left turns,
                                                                  * with this accumulator increment and one tick each. */
-                                                                Nexus_V1_SaturnTurnState turn = {captured_camera.angles[1], 0};
-                                                                int32_t accumulator = 0x0a0000;
+                                                                Nexus_V1_SaturnTurnMotion motion = {
+                                                                    {captured_camera.angles[1], 0}, 0x0a0000
+                                                                };
                                                                 unsigned tick;
-                                                                for (tick = 0; tick < 8; ++tick) {
-                                                                    int16_t speed, rate;
-                                                                    if (nexus_v1_saturn_turn_speed(&accumulator, 0x3000, &speed) != 1 ||
-                                                                        !nexus_v1_saturn_turn_begin(&turn, speed, 1, 0, &rate) ||
-                                                                        !nexus_v1_saturn_turn_step(&turn, rate, 1))
-                                                                        return 130;
-                                                                }
-                                                                if (turn.angle != moved_camera.angles[1] || turn.remaining)
-                                                                    return 131;
-                                                                moved_angles[1] = turn.angle;
+                                                                for (tick = 0; tick < 8; ++tick)
+                                                                    if (nexus_v1_saturn_turn_input(&motion,
+                                                                            0, 0x3000, 1, 1) != 1) return 130;
+                                                                if (motion.turn.angle != moved_camera.angles[1] ||
+                                                                    motion.turn.remaining) return 131;
+                                                                moved_angles[1] = motion.turn.angle;
                                                             }
                                                             {
                                                                 uint32_t address = longword(moved_ram + 0x64564);

@@ -181,6 +181,25 @@ int nexus_v1_saturn_turn_step(Nexus_V1_SaturnTurnState *state,
     return 1;
 }
 
+int nexus_v1_saturn_turn_input(Nexus_V1_SaturnTurnMotion *motion,
+    int selector, int32_t increment, int16_t scale, int16_t ticks)
+{
+    Nexus_V1_SaturnTurnMotion next;
+    int16_t speed, rate;
+    if (!motion || selector < -1 || selector > 1) return -1;
+    next = *motion;
+    if (selector == -1) {
+        next.speed_accumulator = 0x0a0000;
+        *motion = next;
+        return 0;
+    }
+    if (nexus_v1_saturn_turn_speed(&next.speed_accumulator, increment, &speed) < 0 ||
+        !nexus_v1_saturn_turn_begin(&next.turn, speed, scale, (unsigned)selector, &rate) ||
+        !nexus_v1_saturn_turn_step(&next.turn, rate, ticks)) return -1;
+    *motion = next;
+    return 1;
+}
+
 /* 0601ac24 adds sin(angle) to X and cos(angle) to Z. The retail
  * North and East captures establish the signs of the grid axes. */
 int nexus_v1_saturn_heading_direction(uint16_t heading, int *direction)

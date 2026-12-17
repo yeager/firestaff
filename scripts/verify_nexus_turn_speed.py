@@ -2,6 +2,7 @@
 """Compare the native turn speed producer with paired retail SH-2 traces."""
 
 import argparse
+from bisect import bisect_left
 import csv
 import ctypes
 from pathlib import Path
@@ -81,20 +82,31 @@ def main():
         speed.argtypes = [ctypes.POINTER(ctypes.c_int32), ctypes.c_int32,
                           ctypes.POINTER(ctypes.c_int16)]
         speed.restype = ctypes.c_int
+        write_frames = sorted(writes)
+        stores = capped = 0
         for frame, row in registers.items():
-            previous = writes.get(frame - 1)
+            index = bisect_left(write_frames, frame)
             current = writes.get(frame)
-            if (previous is None or current is None or current[0] != 0x60100a2 or
-                    int(row["r5"], 0) != 0x60644ec):
+            if not index or int(row["r5"], 0) != 0x60644ec:
                 raise ValueError(f"missing accumulator join at {frame}")
-            accumulator = ctypes.c_int32(previous[1])
+            previous = writes[write_frames[index - 1]][1]
+            accumulator = ctypes.c_int32(previous)
             increment = ctypes.c_int32(inputs[frame]).value
             result = ctypes.c_int16()
-            if (speed(ctypes.byref(accumulator), increment, ctypes.byref(result)) != 1 or
-                    accumulator.value & 0xffffffff != current[1] or
-                    result.value != int(init[frame]["r12"], 0)):
+            status = speed(ctypes.byref(accumulator), increment, ctypes.byref(result))
+            if status == 1:
+                if current is None or current != (0x60100a2, accumulator.value & 0xffffffff):
+                    raise ValueError(f"native accumulator store differs at {frame}")
+                stores += 1
+            elif status == 0:
+                if current is not None or accumulator.value & 0xffffffff != previous:
+                    raise ValueError(f"native speed limit differs at {frame}")
+                capped += 1
+            else:
+                raise ValueError(f"native speed rejected frame {frame}")
+            if result.value != int(init[frame]["r12"], 0):
                 raise ValueError(f"native speed differs at {frame}")
-        print(f"native turn speed events matched: {len(registers)}")
+        print(f"native turn speed events matched: {len(registers)} ({stores} stores, {capped} capped)")
     except (ValueError, KeyError) as error:
         parser.error(str(error))
 

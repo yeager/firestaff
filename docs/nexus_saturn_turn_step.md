@@ -34,7 +34,9 @@ the independently captured increment stores and the initialization speed
 register. All 16 held-input events match. The observed increment is
 0x3000, and the first eight speeds are 100, 103, 107, 111, 115, 119, 123
 and 127. The source resets the accumulator to 0x0a0000 after each hold.
-The cap branch and the host input timing remain unverified in live play.
+A further 60-frame hold verifies 38 accumulator stores and 22 limit-path
+events. The accumulator remains at 0x112000 on the limit path and the
+returned speed is 288. The host input timing remains unverified in live play.
 
 Build the position library and run the verifier with a complete scoped
 placement-write capture containing high WRAM and its trace receipt.
@@ -57,3 +59,16 @@ python3 -B scripts/verify_nexus_turn_speed.py \
   --speed-dump /path/to/speed --input-dump /path/to/increment \
   --init-dump /path/to/initialization --position-library /path/to/position.so
 ```
+
+The native `nexus_v1_saturn_turn_input` combines the observed speed,
+initialization and active-step branches. Its idle branch restores the
+source accumulator value and preserves the angle. The caller supplies
+the selector, increment, scale and ticks. It covers the turn-only
+input path. The eight-frame viewport test uses this function to derive
+yaw before rendering the captured scene.
+
+The combined turn verifier accepts `--motion-input-dump /path/to/increment`
+alongside `--init-dump`. It replays the native turn-only input path from
+the independently captured increment stores and input selectors. The
+60-frame hold matches the source angle and remaining turn on every frame.
+Without a paired active-turn register capture the verifier infers one tick.

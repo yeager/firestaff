@@ -14,6 +14,10 @@ class TurnState(ctypes.Structure):
     _fields_ = [("angle", ctypes.c_uint16), ("remaining", ctypes.c_int16)]
 
 
+class TurnMotion(ctypes.Structure):
+    _fields_ = [("turn", TurnState), ("speed_accumulator", ctypes.c_int32)]
+
+
 def signed_word(value):
     return value - 65536 if value & 0x8000 else value
 
@@ -26,6 +30,8 @@ def main():
                         help="paired active-turn register capture for tick counts")
     parser.add_argument("--init-dump", type=Path,
                         help="paired turn initialization register capture")
+    parser.add_argument("--motion-input-dump", type=Path,
+                        help="paired source increment stores for the combined turn path")
     args = parser.parse_args()
     receipt, rows = read_rows(args.capture)
     if (receipt.get("trace_file_complete") != "1" or receipt.get("master_dropped") != "0"
@@ -95,6 +101,9 @@ def main():
         if set(ticks_by_frame) != set(rates):
             parser.error("turn register and write frames differ")
     lib = ctypes.CDLL(str(args.position_library.resolve()))
+    directions = {}
+    if args.motion_input_dump and not args.init_dump:
+        parser.error("combined motion requires initialization registers")
     if args.init_dump:
         receipt = read_receipt_file(args.init_dump / "sh2-memory-read-trace-bundle.txt",
                                     "ymir-sh2-memory-read-trace-bundle-v3")
@@ -134,21 +143,55 @@ def main():
                     (state.remaining & 0xffff) != fields_by_frame[frame]["initial_remaining"] or
                     (rate.value & 0xffff) != fields_by_frame[frame]["rate"]):
                 parser.error(f"native turn initialization differs at frame {frame}")
+            directions[frame] = (selector & 1, scale)
             seen.add(frame)
         if seen != set(fields_by_frame):
             parser.error("turn initialization and write frames differ")
     step = lib.nexus_v1_saturn_turn_step
     step.argtypes = [ctypes.POINTER(TurnState), ctypes.c_int16, ctypes.c_int16]
     step.restype = ctypes.c_int
+    motion = None
+    increments = {}
+    if args.motion_input_dump:
+        fields, rows = read_rows(args.motion_input_dump)
+        if (fields.get("trace_file_complete") != "1" or fields.get("master_dropped") != "0" or
+                fields.get("slave_dropped") != "0"):
+            parser.error("turn increment capture is incomplete")
+        for row in rows:
+            if int(row["instruction_pc"], 0) != 0x601007c:
+                continue
+            frame = int(row["vdp1_frame"])
+            if (row["sh2"] != "master" or row["origin"] != "cpu" or row["width"] != "4" or
+                    int(row["address"], 0) != 0x60fff58 or frame in increments):
+                parser.error("unexpected turn increment store")
+            increments[frame] = ctypes.c_int32(int(row["value"], 0)).value
+        if set(increments) != set(directions):
+            parser.error("turn increment and initialization frames differ")
+        update = lib.nexus_v1_saturn_turn_input
+        update.argtypes = [ctypes.POINTER(TurnMotion), ctypes.c_int, ctypes.c_int32,
+                           ctypes.c_int16, ctypes.c_int16]
+        update.restype = ctypes.c_int
+        motion = TurnMotion(TurnState(initial_angle, 0), 0x0a0000)
     angle = initial_angle
+    previous_frame = None
     for frame, fields in events:
         state = TurnState(angle, signed_word(fields["initial_remaining"]))
-        # A single active tick is inferred for these captured turn events.
-        if (not step(ctypes.byref(state), signed_word(fields["rate"]), 1) or
+        # Without a paired register trace, infer one active tick.
+        ticks = ticks_by_frame.get(frame, 1)
+        if (not step(ctypes.byref(state), signed_word(fields["rate"]), ticks) or
                 state.angle != fields["angle"] or
                 (state.remaining & 0xffff) != fields["remaining"]):
             parser.error(f"native turn differs at frame {frame}")
+        if motion is not None:
+            if previous_frame is not None and frame != previous_frame + 1:
+                if update(ctypes.byref(motion), -1, 0, 0, 0) != 0:
+                    parser.error("native turn idle failed")
+            direction, scale = directions[frame]
+            if (update(ctypes.byref(motion), direction, increments[frame], scale, ticks) != 1 or
+                    motion.turn.angle != state.angle or motion.turn.remaining != state.remaining):
+                parser.error(f"combined native turn differs at {frame}")
         angle = state.angle
+        previous_frame = frame
     print(f"native turn events matched: {len(events)}")
 
 

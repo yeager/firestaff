@@ -38,6 +38,15 @@ int nexus_v1_saturn_rebase_offset_high(const uint8_t *previous, size_t previous_
 int nexus_v1_saturn_normalize_placement(const uint8_t *record, size_t size,
     uint8_t map_width, uint8_t map_height, uint8_t *output, size_t capacity);
 
+/* Apply the source horizontal vector and normalize the placement.
+ * The 16-byte record uses Saturn bus byte order. The middle long is
+ * preserved. Return the normalizer's crossing status, or -1 on failure.
+ * Output changes only on success and may alias the input. Collision
+ * and input timing remain with the caller. */
+int nexus_v1_saturn_move_placement(const uint8_t *record, size_t size,
+    uint8_t map_width, uint8_t map_height, const uint8_t *dm, size_t dm_size,
+    uint16_t angle, int32_t scale, uint8_t *output, size_t capacity);
+
 typedef struct {
     uint16_t angle;
     int16_t remaining;
@@ -65,6 +74,19 @@ int nexus_v1_saturn_turn_begin(Nexus_V1_SaturnTurnState *state,
  * Angle and remaining wrap as source word stores do. */
 int nexus_v1_saturn_turn_step(Nexus_V1_SaturnTurnState *state,
                               int16_t rate, int16_t ticks);
+
+typedef struct {
+    Nexus_V1_SaturnTurnState turn;
+    int32_t speed_accumulator;
+} Nexus_V1_SaturnTurnMotion;
+
+/* Run the observed turn-only input path. selector is 0 for the
+ * positive branch, 1 for the negative branch, or -1 for no turn.
+ * The idle path resets the speed accumulator to the source value.
+ * The caller owns input selection, increment, scale and tick timing.
+ * Return 1 for a turn, 0 for idle, and -1 for invalid arguments. */
+int nexus_v1_saturn_turn_input(Nexus_V1_SaturnTurnMotion *motion,
+    int selector, int32_t increment, int16_t scale, int16_t ticks);
 
 /* Convert between the four source heading words and Firestaff's
  * N/E/S/W grid directions. Non-cardinal headings remain continuous

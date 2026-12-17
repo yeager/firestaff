@@ -64,9 +64,26 @@ int main(void)
             CHECK(accumulator == 0x0a3000 && speed == 100);
             CHECK(nexus_v1_saturn_turn_speed(&accumulator, 0x3000, &speed) == 1);
             CHECK(accumulator == 0x0a6000 && speed == 103);
+            /* Captured limit path after the 38th accumulator store. */
+            accumulator = 0x112000;
+            CHECK(nexus_v1_saturn_turn_speed(&accumulator, 0x3000, &speed) == 0);
+            CHECK(accumulator == 0x112000 && speed == 288);
             CHECK(nexus_v1_saturn_turn_speed(NULL, 0, &speed) == -1);
         }
         CHECK(!nexus_v1_saturn_turn_begin(&turn, 100, 1, 2, &rate));
+        {
+            Nexus_V1_SaturnTurnMotion motion = {{0x8000, 0}, 0x0a0000};
+            unsigned tick;
+            for (tick = 0; tick < 8; ++tick)
+                CHECK(nexus_v1_saturn_turn_input(&motion, 0, 0x3000, 1, 1) == 1);
+            CHECK(motion.turn.angle == 0x8389 && motion.turn.remaining == 0);
+            CHECK(motion.speed_accumulator == 0x0b8000);
+            CHECK(nexus_v1_saturn_turn_input(&motion, -1, 0x3000, 1, 1) == 0);
+            CHECK(motion.speed_accumulator == 0x0a0000 && motion.turn.angle == 0x8389);
+            CHECK(nexus_v1_saturn_turn_input(&motion, 1, 0x3000, 1, 1) == 1);
+            CHECK(motion.turn.angle == 0x8325 && motion.turn.remaining == 0);
+            CHECK(nexus_v1_saturn_turn_input(&motion, 2, 0x3000, 1, 1) == -1);
+        }
         CHECK(!nexus_v1_saturn_turn_step(NULL, 100, 1));
     }
     CHECK(!nexus_v1_saturn_position(0, 0, 0, 0, NULL));

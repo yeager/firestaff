@@ -2747,3 +2747,10 @@ increment and tick values. The computed yaw is checked against the
 captured camera and used to render both banks. Position, tilt and VDP2
 state still come from the capture. The production viewport still needs
 the live input, camera and display state connected.
+
+The native `nexus_v1_saturn_move_placement` combines horizontal movement
+and placement normalization. It preserves the separate middle long and
+publishes the updated record only on success. Link
+`nexus_v1_saturn_motion.c` with the position and SH-2 trigonometry sources
+and add `--composed-move` to the analyzer to verify the entry point against
+all 98 transitions. The movement scale remains supplied by the caller.

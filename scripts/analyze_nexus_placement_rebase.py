@@ -27,7 +27,11 @@ def main():
                         help="paired Ymir stack-write capture for normalization")
     parser.add_argument("--stack-read-dump", type=Path,
                         help="paired 0x0601942a read-register capture")
+    parser.add_argument("--composed-move", action="store_true",
+                        help="also check the native placement movement entry point")
     args = parser.parse_args()
+    if args.composed_move and not args.dm_bin:
+        parser.error("--composed-move requires --dm-bin")
     if bool(args.stack_dump) != bool(args.stack_read_dump):
         parser.error("provide both stack and stack-read dumps")
     receipt, rows = read_rows(args.placement_dump)
@@ -128,6 +132,14 @@ def main():
             parser.error("retail trigonometry table is unavailable")
         if sorted((abs(sine.value), abs(cosine.value))) != [0, 65536]:
             parser.error("captured heading is not cardinal")
+    move_placement = None
+    if args.composed_move:
+        move_placement = lib.nexus_v1_saturn_move_placement
+        move_placement.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_uint8,
+                                   ctypes.c_uint8, ctypes.c_char_p, ctypes.c_size_t,
+                                   ctypes.c_uint16, ctypes.c_int32, ctypes.c_void_p,
+                                   ctypes.c_size_t]
+        move_placement.restype = ctypes.c_int
     deltas = collections.Counter()
     scales = collections.Counter()
     normalized = collections.Counter()
@@ -209,6 +221,27 @@ def main():
             if (normalized_words[0], normalized_words[2], normalized_words[3]) != (
                     new[0], new[2], new[3]):
                 parser.error("composed movement differs from the placement trace")
+            if move_placement:
+                moved = ctypes.create_string_buffer(16)
+                if move_placement(previous, 16, 64, 64, dm, len(dm), heading,
+                                  scale, moved, 16) < 0:
+                    parser.error("native placement movement rejected the source data")
+                moved_words = struct.unpack(">4I", moved.raw)
+                if (moved_words[0], moved_words[2], moved_words[3]) != (
+                        new[0], new[2], new[3]):
+                    parser.error("native placement movement differs from the trace")
+                if moved_words[1] != old[1]:
+                    parser.error("native placement movement changed the middle long")
+                if not scales:
+                    alias = ctypes.create_string_buffer(previous, 16)
+                    for record_size, dm_size, capacity in ((15, len(dm), 16),
+                                                          (16, 0, 16), (16, len(dm), 15)):
+                        if (move_placement(alias, record_size, 64, 64, dm, dm_size, heading,
+                                           scale, alias, capacity) != -1 or alias.raw != previous):
+                            parser.error("invalid placement movement changed the output")
+                    if (move_placement(alias, 16, 64, 64, dm, len(dm), heading,
+                                       scale, alias, 16) < 0 or alias.raw != moved.raw):
+                        parser.error("in-place placement movement differs")
             scales[scale] += 1
         delta = tuple(signed_word(new_high[i] - result[i]) for i in range(2))
         deltas[delta] += 1
