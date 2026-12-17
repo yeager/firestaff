@@ -1,5 +1,4 @@
 #include "nexus_v1_flat_scene_placement.h"
-#include <string.h>
 
 static uint32_t word16(const uint8_t *p)
 {
@@ -16,6 +15,13 @@ static const uint8_t *span(const uint8_t *data, size_t size,
 {
     if (offset > size || length > (uint64_t)size - offset) return NULL;
     return data + (size_t)offset;
+}
+
+static int32_t signed_word32(const uint8_t *p)
+{
+    uint32_t value = word32(p);
+    if (value <= INT32_MAX) return (int32_t)value;
+    return -1 - (int32_t)(UINT32_MAX - value);
 }
 
 int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
@@ -54,20 +60,30 @@ int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
     }
     {
         const uint8_t *cell = grid + 8 * (z * 64 + x);
-        if (!(cell[4] & 0x80) || (cell[0] & 0xc0)) return 0;
+        if (!(cell[4] & 0x80)) return 0;
+        placement.grid_rotation = cell[0] >> 6;
         index = (((uint32_t)cell[5] << 4) | (cell[6] >> 4)) & 0xfff;
     }
     if (index >= count) return 0;
     model = structure + model_offset + (size_t)index * 24;
-    if (model[0] || model[2] || model[3] ||
-        memcmp(model + 4, "\0\0\0\0\0\0\0\0\0\0\0\0", 12) ||
-        word32(model + 20))
-        return 0;
+    if (model[0]) return 0;
     placement.structure1a_index = index;
     placement.structure3_index = model[1];
-    placement.position[0] = (int32_t)(x * 0x14000u + 0xa000u);
-    placement.position[1] = 0;
-    placement.position[2] = (int32_t)(z * 0x14000u + 0xa000u);
+    {
+        int64_t position[3] = {
+            (int64_t)x * 0x14000 + 0xa000 + signed_word32(model + 4),
+            signed_word32(model + 8),
+            (int64_t)z * 0x14000 + 0xa000 + signed_word32(model + 12)
+        };
+        unsigned i;
+        for (i = 0; i < 3; ++i) {
+            if (position[i] < INT32_MIN || position[i] > INT32_MAX) return 0;
+            placement.position[i] = (int32_t)position[i];
+        }
+    }
+    placement.angles[0] = (uint16_t)word16(model + 20);
+    placement.angles[1] = (uint16_t)word16(model + 2);
+    placement.angles[2] = (uint16_t)word16(model + 22);
     *output = placement;
     return 1;
 }

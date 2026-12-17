@@ -55,13 +55,15 @@ The verifier pins the source and trace hashes and checks trace receipts.
 The bounded flat-placement decoder follows a Structure1B grid cell to
 Structure1A and its Structure3 index. The SH2 stores at
 `0x06012ff8` through `0x06013032` establish the translation calculation
-using the grid stride and cell-center offset. The decoder accepts only
-zero local offsets and angles, zero grid rotation and four flat,
-zero-height corners.
+using the grid stride, cell-center offset and signed source offsets.
+The decoder retains the source angle words and grid rotation. It accepts
+Structure1A kind 0 and four flat, zero-height corners.
 
-Seven captured title nodes match the decoded source index and position.
-The other 52 directory-bound nodes remain outside this subset. The
-decoder does not construct links or establish the complete scene root.
+Twenty-five captured title nodes match the decoded source index, position
+and angles. The observed grid rotations include all four values. The
+remaining 34 directory-bound nodes reference procedural mesh entries
+outside this direct Structure1A subset. Their construction remains open.
+The decoder does not construct links or establish the complete scene root.
 
 Run `nexus_flat_placement_real` with the title camera evidence
 variables. The test checks the retail and WRAM hashes and rejects

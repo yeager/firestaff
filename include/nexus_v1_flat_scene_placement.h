@@ -8,10 +8,12 @@ typedef struct {
     uint32_t structure1a_index;
     uint32_t structure3_index;
     int32_t position[3];
+    uint16_t angles[3];
+    uint32_t grid_rotation;
 } Nexus_V1_FlatScenePlacement;
 
-/* Decode only a flat, zero-offset, zero-rotation Structure1A placement
- * referenced by a Structure1B cell. The caller authenticates the DGN.
+/* Decode a flat-ground Structure1A placement referenced by a Structure1B
+ * cell. The caller authenticates the DGN. Angles retain source words.
  * This does not construct a scene graph or establish draw ownership.
  * Output is unchanged on failure. */
 int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,

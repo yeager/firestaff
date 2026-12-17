@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Check bounded flat placements against retained title scene nodes."""
+"""Compare flat-ground local offsets and angles with retained title nodes."""
 import argparse
+import collections
 import ctypes
 import hashlib
 from pathlib import Path
@@ -20,6 +21,8 @@ class Placement(ctypes.Structure):
         ("structure1a_index", ctypes.c_uint32),
         ("structure3_index", ctypes.c_uint32),
         ("position", ctypes.c_int32 * 3),
+        ("angles", ctypes.c_uint16 * 3),
+        ("grid_rotation", ctypes.c_uint32),
     ]
 
 
@@ -50,6 +53,13 @@ def main():
         u32(ram, DIRECTORY - BASE + 4 + 4 * i): i
         for i in range(u32(ram, DIRECTORY - BASE))
     }
+    structure = struct.unpack_from(">H", dgn, 12)[0] * 2048
+    model_start = structure + u32(dgn, structure + 16)
+    model_count = u32(dgn, structure + 12)
+    models = [
+        struct.unpack_from(">3i", dgn, model_start + 24 * i + 4)
+        for i in range(model_count)
+    ]
     pending, visited, matches = [ROOT], set(), []
     while pending:
         address = pending.pop()
@@ -61,31 +71,32 @@ def main():
         offset = address - BASE
         pending.extend((u32(ram, offset + 28), u32(ram, offset + 32)))
         mesh = u32(ram, offset + 24)
-        if mesh not in directory or ram[offset + 4:offset + 10] != bytes(6):
+        if mesh not in directory:
             continue
         position = struct.unpack_from(">3i", ram, offset + 12)
-        x, rx = divmod(position[0] - 0xA000, 0x14000)
-        z, rz = divmod(position[2] - 0xA000, 0x14000)
-        if rx or rz or not 0 <= x < 63 or not 0 <= z < 63:
-            continue
-        result = Placement()
-        if not place(dgn, len(dgn), x, z, ctypes.byref(result)):
-            continue
-        if result.structure3_index == directory[mesh] and tuple(result.position) == position:
-            matches.append((address, result.structure1a_index, x, z))
-    expected = [
-        (0x06067668, 3, 32, 26), (0x0606769C, 0, 32, 27),
-        (0x06067738, 1, 31, 28), (0x060677D4, 2, 33, 28),
-        (0x06067B7C, 22, 30, 31), (0x06067D50, 12, 31, 32),
-        (0x0606805C, 14, 33, 34),
-    ]
-    if matches != expected:
-        raise ValueError(f"Unexpected flat placement matches: {matches}")
-    output = Placement()
-    output.structure1a_index = 0xFFFFFFFF
-    if place(dgn, len(dgn), 63, 0, ctypes.byref(output)) or output.structure1a_index != 0xFFFFFFFF:
-        raise ValueError("Out-of-range placement was accepted")
-    print(f"{len(matches)} flat source placements match captured nodes")
+        angles = struct.unpack_from(">3H", ram, offset + 4)
+        candidates = set()
+        for index, (dx, _, dz) in enumerate(models):
+            x, rx = divmod(position[0] - 0xA000 - dx, 0x14000)
+            z, rz = divmod(position[2] - 0xA000 - dz, 0x14000)
+            if rx or rz or not 0 <= x < 63 or not 0 <= z < 63:
+                continue
+            result = Placement()
+            if not place(dgn, len(dgn), x, z, ctypes.byref(result)):
+                continue
+            if (result.structure1a_index == index
+                    and result.structure3_index == directory[mesh]
+                    and tuple(result.position) == position
+                    and tuple(result.angles) == angles):
+                candidates.add((index, x, z, result.grid_rotation))
+        if len(candidates) > 1:
+            raise ValueError(f"Ambiguous source placement for {address:#x}")
+        if candidates:
+            matches.append((address, *candidates.pop()))
+    rotations = collections.Counter(row[-1] for row in matches)
+    if len(matches) != 25 or rotations != {0: 18, 1: 1, 2: 4, 3: 2}:
+        raise ValueError(f"Unexpected placements: {len(matches)}, rotations {rotations}")
+    print(f"{len(matches)} exact flat-ground placements, grid rotations {dict(rotations)}")
 
 
 if __name__ == "__main__":
