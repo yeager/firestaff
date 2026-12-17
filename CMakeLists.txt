@@ -44132,6 +44132,36 @@ add_executable(test_nexus_v1_dgn_material_raster
         COMMAND test_nexus_v1_vdp2_tilemap_capture_compositor
     )
 
+    add_executable(test_nexus_v1_vdp2_scene_gameplay_real
+        tests/test_nexus_v1_vdp2_scene_gameplay_real.c
+    )
+    target_include_directories(test_nexus_v1_vdp2_scene_gameplay_real PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+    )
+    target_link_libraries(test_nexus_v1_vdp2_scene_gameplay_real PRIVATE
+        firestaff_nexus
+    )
+    add_test(NAME nexus_v1_vdp2_scene_gameplay_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_v1_vdp2_scene_gameplay_real.py
+            $<TARGET_FILE:test_nexus_v1_vdp2_scene_gameplay_real>
+    )
+    set_tests_properties(nexus_v1_vdp2_scene_gameplay_real PROPERTIES
+        LABELS "nexus;saturn;ymir;vdp2;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77
+    )
+    add_test(NAME nexus_v1_vdp2_scene_gameplay_source_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_v1_vdp2_scene_gameplay_real.py
+            $<TARGET_FILE:test_nexus_v1_vdp2_scene_gameplay_real>
+            $<TARGET_FILE:test_nexus_v1_vdp1_frame300_dgn_stepper_real>
+    )
+    set_tests_properties(nexus_v1_vdp2_scene_gameplay_source_real PROPERTIES
+        LABELS "nexus;saturn;ymir;vdp1;vdp2;real-data;capture-only;skip-safe"
+        ENVIRONMENT "FIRESTAFF_TEST_BUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+        SKIP_RETURN_CODE 77
+    )
+
     add_executable(test_nexus_v1_vdp2_runtime_tilemap
         tests/test_nexus_v1_vdp2_runtime_tilemap.c
         src/shared/firestaff_x68k_media_classify.c
@@ -73074,6 +73104,28 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
     set_tests_properties(theron_v1_scene_gate_owner_trace PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
+if(BUILD_TESTING AND Python3_EXECUTABLE)
+    add_library(nexus_title_camera_test_bridge SHARED
+        src/nexus/nexus_v1_scene_view.c
+        src/nexus/nexus_v1_scene_camera.c
+        src/nexus/nexus_v1_scene_node.c
+        src/nexus/nexus_v1_fixed_projection.c
+        src/nexus/nexus_v1_sh2_trig.c
+        src/nexus/nexus_v1_scene_mesh_bind.c
+    )
+    target_include_directories(nexus_title_camera_test_bridge PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    set_target_properties(nexus_title_camera_test_bridge PROPERTIES
+        WINDOWS_EXPORT_ALL_SYMBOLS ON)
+    add_test(NAME nexus_title_scene_camera_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_title_scene_camera_real.py
+            $<TARGET_FILE:nexus_title_camera_test_bridge>)
+    set_tests_properties(nexus_title_scene_camera_real PROPERTIES
+        LABELS "nexus;projection;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
+endif()
+
 add_executable(test_nexus_v1_scene_camera
     tests/test_nexus_v1_scene_camera.c
     src/nexus/nexus_v1_scene_camera.c

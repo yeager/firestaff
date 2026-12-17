@@ -2,6 +2,7 @@
 #include "nexus_v1_bpk_archive.h"
 #include "nexus_v1_vdp1_dgn_material_resolver.h"
 #include "nexus_v1_vdp1_ymir_stepper_capture.h"
+#include "nexus_v1_vdp1_ymir_stepper_internal.h"
 
 #include <ctype.h>
 #include <limits.h>
@@ -48,6 +49,23 @@ static const char *row_source_kind_name(RowSourceKind kind)
     case ROW_RETAIL_MENU_BPK_MODE4: return "retail-menu-bpk-mode4";
     case ROW_UNSET: default: return "unset";
     }
+}
+
+static int write_native_words(const char *path,
+                              const Nexus_V1_SceneVdp1WordSurface *surface)
+{
+    FILE *f = fopen(path, "wb");
+    size_t i;
+    if (!f) return 0;
+    for (i = 0; i < (size_t)NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        uint8_t bytes[2] = {(uint8_t)(surface->words[i] >> 8U),
+                            (uint8_t)surface->words[i]};
+        if (fwrite(bytes, 1, sizeof(bytes), f) != sizeof(bytes)) {
+            fclose(f);
+            return 0;
+        }
+    }
+    return fclose(f) == 0;
 }
 
 static int write_owner_plane(const char *path,
@@ -286,6 +304,8 @@ int main(int argc, char **argv)
     uint16_t menu_palette[NEXUS_V1_BPK_PALT_ENTRY_COUNT];
     uint8_t *le_vram = NULL;
     Nexus_V1_Vdp1YmirCaptureSurface *surface = NULL;
+    Nexus_V1_SceneVdp1WordSurface *words = NULL;
+    unsigned long word_pixels = 0, word_matches = 0;
     Nexus_V1_Vdp1YmirCaptureReceipt receipt;
     Nexus_V1_Vdp1YmirCaptureInput input;
     Nexus_V1_Vdp1DgnMaterialResolverInput dgn_resolver = {0};
@@ -408,6 +428,11 @@ int main(int argc, char **argv)
     if (!trace_copy || !le_vram || !surface) { fprintf(stderr, "out of memory\n"); goto done; }
     for (i = 0U; i < (size_t)NEXUS_FB_W * NEXUS_FB_H; ++i)
         surface->command_owner[i] = NEXUS_V1_VDP1_YMIR_CAPTURE_NO_OWNER;
+    words = calloc(1U, sizeof(*words));
+    if (!words) goto done;
+    for (size_t p = 0; p < (size_t)NEXUS_FB_W * NEXUS_FB_H; ++p)
+        words->command_owner[p] = UINT16_MAX;
+
     /* Ymir dumps VRAM as big-endian words. Normalize word-oriented command,
      * palette, and Gouraud reads to LE; texture nibbles retain raw byte order. */
     for (i = 0U; i < blobs[1].size; i += 2U) {
@@ -529,6 +554,15 @@ int main(int argc, char **argv)
                         fprintf(stderr, "stepper rejected authentic frame-300 clear polygon row %lu\n", index);
                         goto done;
                     }
+                    input.command_capture_verified = 0;
+                    if (index != 2U ||
+                        nexus_v1_vdp1_ymir_rasterize_source_polygon_words(
+                            words, &input, 0, &receipt) ||
+                        !nexus_v1_vdp1_ymir_rasterize_source_polygon_words(
+                            words, &input, 1, &receipt) || !receipt.valid ||
+                        receipt.capture_only) {
+                        fprintf(stderr, "native source polygon rejected\n"); goto done;
+                    }
                     ++polygon_count;
                     row_sources[index] = ROW_CAPTURED_POLYGON;
                     continue;
@@ -576,6 +610,14 @@ int main(int argc, char **argv)
                             parsed.xd, parsed.yd, receipt.valid,
                             receipt.pixels_written);
                         goto done;
+                    }
+                    input.command_capture_verified = 0;
+                    if (nexus_v1_vdp1_ymir_rasterize_source_polyline_words(
+                            words, &input, 0, &receipt) ||
+                        !nexus_v1_vdp1_ymir_rasterize_source_polyline_words(
+                            words, &input, 1, &receipt) || !receipt.valid ||
+                        receipt.capture_only || receipt.pixels_written != 64) {
+                        fprintf(stderr, "native source polyline rejected\n"); goto done;
                     }
                     row_sources[index] = ROW_RETAIL_VDP1_POLYLINE;
                     continue;
@@ -637,6 +679,20 @@ int main(int argc, char **argv)
                         receipt.source_image_join_verified) {
                         fprintf(stderr, "stepper rejected authentic frame-300 normal sprite row %lu\n", index);
                         goto done;
+                    }
+                    input.texture_bytes = menu_sprite;
+                    input.texture_capture_verified = 0;
+                    input.source_image_join_verified = 0;
+                    if (nexus_v1_vdp1_ymir_rasterize_source_mode4_normal_words(
+                            words, &input, &receipt)) {
+                        fprintf(stderr, "unbound mode4 source admitted\n"); goto done;
+                    }
+                    input.source_image_join_verified = 1;
+                    if (!nexus_v1_vdp1_ymir_rasterize_source_mode4_normal_words(
+                            words, &input, &receipt) || !receipt.valid ||
+                        receipt.capture_only || !receipt.source_image_join_verified ||
+                        receipt.texture_capture_verified) {
+                        fprintf(stderr, "native source mode4 rejected\n"); goto done;
                     }
                     ++captured_mode4_count;
                     row_sources[index] = ROW_RETAIL_MENU_BPK_MODE4;
@@ -779,6 +835,13 @@ int main(int argc, char **argv)
                         receipt.renderer_permitted || !receipt.capture_only) {
                         fprintf(stderr,"stepper rejected authentic frame row %lu\n",index); goto done;
                     }
+                    input.command_capture_verified = 0;
+                    if (!nexus_v1_vdp1_ymir_rasterize_source_words_distorted(
+                            words, &input, &receipt, parsed.colour_mode) ||
+                        !receipt.valid || receipt.capture_only) {
+                        fprintf(stderr, "native DGN word replay rejected at %lu\n", index);
+                        goto done;
+                    }
                     if (parsed.colour_mode == 1U) mode1_count++;
                 }
             }
@@ -798,6 +861,24 @@ int main(int argc, char **argv)
             polygon_count,user_clip_updates,local_updates,system_clip_updates); goto done;
     }
     if (!is_frame_receipt(&blobs[5])) { fprintf(stderr,"frame receipt changed during validation\n"); goto done; }
+
+    for (int y = 0; y < NEXUS_FB_H; ++y) for (int x = 0; x < NEXUS_FB_W; ++x) {
+        size_t p = (size_t)y * NEXUS_FB_W + (size_t)x;
+        uint16_t expected = read_be16(blobs[0].bytes + ((size_t)y * 512U + (size_t)x) * 2U);
+        if (words->command_owner[p] == UINT16_MAX) {
+            fprintf(stderr, "native frame has no writer at %d,%d\n", x, y);
+            goto done;
+        }
+        ++word_pixels;
+        if (words->words[p] == expected) ++word_matches;
+        else if (word_pixels - word_matches <= 10) {
+            fprintf(stderr, "word mismatch at %d,%d owner=%u got=%04x expected=%04x\n",
+                    x, y, words->command_owner[p], words->words[p], expected);
+        }
+    }
+    fprintf(stdout, "Native full framebuffer words exact=%lu/%lu\n", word_matches, word_pixels);
+    if (word_pixels != (unsigned long)NEXUS_FB_W * NEXUS_FB_H ||
+        word_matches != word_pixels) goto done;
 
     /* FBS buffer 0 is 512x256 BGR555, big-endian. Compare the 320x224
      * captured viewport after the retail DGN sources, authenticated no-op
@@ -827,6 +908,13 @@ int main(int argc, char **argv)
             (unsigned long long)alpha_matches); goto done;
     }
     {
+        const char *word_path = getenv("FIRESTAFF_NEXUS_YMIR_STEPPER_WORDS_OUT");
+        if (word_path && *word_path && !write_native_words(word_path, words)) {
+            fprintf(stderr, "unable to write native VDP1 words\n");
+            goto done;
+        }
+    }
+    {
         const char *owner_path = getenv("FIRESTAFF_NEXUS_YMIR_STEPPER_OWNER_OUT");
         const char *source_path = getenv("FIRESTAFF_NEXUS_YMIR_STEPPER_SOURCE_RECEIPT_OUT");
         for (i = 0U; i < EXPECTED_FRAME_ROWS; ++i) {
@@ -852,7 +940,7 @@ int main(int argc, char **argv)
     printf("PASS: retail DGN and Japanese MENU.BPK source joins plus captured-VRAM Ymir-stepper replay match the authentic VDP1 framebuffer exactly at 320x224; production renderer admission remains blocked\n");
     result=0;
 done:
-    free(trace_copy); free(le_vram); free(surface); free_blob(&dgn);
+    free(trace_copy); free(le_vram); free(surface); free(words); free_blob(&dgn);
     free_blob(&menu); free_blob(&cram);
     for(i=0U;i<file_count;i++) free_blob(&blobs[i]);
     return result;

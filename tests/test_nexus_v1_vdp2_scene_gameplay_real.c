@@ -1,0 +1,87 @@
+#include "nexus_v1_vdp2_scene_compositor.h"
+#include "nexus_v1_vdp2_tilemap_capture_compositor.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int read_exact(const char *path, uint8_t *out, size_t size)
+{
+    FILE *f = fopen(path, "rb");
+    int ok;
+    if (!f) return 0;
+    ok = fread(out, 1, size, f) == size && fgetc(f) == EOF;
+    fclose(f);
+    return ok;
+}
+
+int main(int argc, char **argv)
+{
+    Nexus_V1_SceneVdp1WordSurface *display = malloc(sizeof(*display));
+    Nexus_V1_Vdp2SceneFrame *frame = malloc(sizeof(*frame));
+    uint8_t *fbs = malloc(NEXUS_V1_SATURN_VDP1_VRAM_BYTES);
+    uint8_t *vram = malloc(NEXUS_V1_SATURN_VDP2_VRAM_BYTES);
+    uint8_t *cram = malloc(NEXUS_V1_SATURN_VDP2_CRAM_BYTES);
+    uint8_t registers[512];
+    uint8_t *reference = malloc(NEXUS_FB_W * NEXUS_FB_H * 4U);
+    Nexus_V1_Vdp2SceneInput input = {0};
+    Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    size_t x, y, matches = 0;
+    int result = 1;
+    if ((argc != 6 && argc != 7) || !display || !frame || !fbs || !vram || !cram || !reference)
+        goto done;
+    if (!read_exact(argv[1], fbs, NEXUS_V1_SATURN_VDP1_VRAM_BYTES) ||
+        !read_exact(argv[2], vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES) ||
+        !read_exact(argv[3], cram, NEXUS_V1_SATURN_VDP2_CRAM_BYTES) ||
+        !read_exact(argv[4], registers, sizeof(registers)) ||
+        !read_exact(argv[5], reference, NEXUS_FB_W * NEXUS_FB_H * 4U))
+        goto done;
+    memset(display, 0, sizeof(*display));
+    /* Ymir stores the draw buffer first and the displayed buffer second. */
+    for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
+        size_t offset = NEXUS_V1_SATURN_VDP1_VRAM_BYTES / 2U + (y * 512U + x) * 2U;
+        display->words[y * NEXUS_FB_W + x] =
+            (uint16_t)(((uint16_t)fbs[offset] << 8U) | fbs[offset + 1U]);
+    }
+    if (argc == 7) {
+        const size_t bytes = (size_t)NEXUS_FB_W * NEXUS_FB_H * 2U;
+        uint8_t *native = malloc(bytes);
+        if (!native || !read_exact(argv[6], native, bytes)) {
+            free(native);
+            goto done;
+        }
+        for (x = 0; x < (size_t)NEXUS_FB_W * NEXUS_FB_H; ++x) {
+            uint16_t word = (uint16_t)(((uint16_t)native[x * 2U] << 8U) |
+                                      native[x * 2U + 1U]);
+            if (word != display->words[x]) {
+                free(native);
+                goto done;
+            }
+            display->words[x] = word;
+        }
+        free(native);
+    }
+    input.display = display;
+    input.vram = vram; input.vram_size = NEXUS_V1_SATURN_VDP2_VRAM_BYTES;
+    input.cram = cram; input.cram_size = NEXUS_V1_SATURN_VDP2_CRAM_BYTES;
+    input.registers = registers; input.registers_size = sizeof(registers);
+    memset(frame, 0x55, sizeof(*frame));
+    if (nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &receipt) ||
+        frame->rgba[0] != UINT32_C(0x55555555)) goto done;
+    input.display_state_verified = 1;
+    if (!nexus_v1_vdp2_scene_compose_gameplay(frame, &input, &receipt) ||
+        !receipt.valid || receipt.vdp1_rgb_pixels != 65500 ||
+        receipt.vdp1_palette_pixels != 491 || receipt.nbg0_pixels != 2110 ||
+        receipt.nbg1_pixels != 74 || receipt.nbg2_pixels != 3505) goto done;
+    for (x = 0; x < NEXUS_FB_W * NEXUS_FB_H; ++x) {
+        uint32_t color = frame->rgba[x];
+        if ((uint8_t)(color >> 16U) == reference[x * 4U] &&
+            (uint8_t)(color >> 8U) == reference[x * 4U + 1U] &&
+            (uint8_t)color == reference[x * 4U + 2U]) ++matches;
+    }
+    printf("Gameplay scene RGB matches: %zu/%u\n", matches,
+           (unsigned)(NEXUS_FB_W * NEXUS_FB_H));
+    if (matches == NEXUS_FB_W * NEXUS_FB_H) result = 0;
+done:
+    free(reference); free(cram); free(vram); free(fbs); free(frame); free(display);
+    return result;
+}

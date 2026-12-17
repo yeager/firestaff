@@ -19,4 +19,18 @@ int nexus_v1_vdp1_ymir_rasterize_source_bank_words(
     Nexus_V1_SceneVdp1WordSurface *surface,
     const Nexus_V1_Vdp1YmirCaptureInput *input,
     Nexus_V1_Vdp1YmirCaptureReceipt *receipt);
+/* Source-bound normal 8bpp banked sprite and flat polyline. */
+int nexus_v1_vdp1_ymir_rasterize_source_mode4_normal_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *input,
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt);
+int nexus_v1_vdp1_ymir_rasterize_source_polyline_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *input,
+    int command_source_verified, Nexus_V1_Vdp1YmirCaptureReceipt *receipt);
+/* Flat source-owned polygon, with color calculation disabled. */
+int nexus_v1_vdp1_ymir_rasterize_source_polygon_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *input,
+    int command_source_verified, Nexus_V1_Vdp1YmirCaptureReceipt *receipt);
 #endif

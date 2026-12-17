@@ -28,6 +28,21 @@ typedef struct {
 int nexus_v1_vdp2_scene_compose_title(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
     Nexus_V1_Vdp2SceneReceipt *receipt);
+typedef struct {
+    int valid;
+    int vdp1_rgb_pixels, vdp1_palette_pixels;
+    int nbg0_pixels, nbg1_pixels, nbg2_pixels;
+} Nexus_V1_Vdp2SceneGameplayReceipt;
+
+/* Compose the bounded zero-scroll NBG0/NBG1/NBG2 gameplay register profile.
+ * The caller supplies a source-rendered VDP1 word surface and independently
+ * verified, same-state VDP2 memory and registers. Unsupported profiles,
+ * shadows and color-calculation cases are rejected without changing output.
+ * This operation establishes no live source ownership or presentation rights. */
+int nexus_v1_vdp2_scene_compose_gameplay(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
+
 /* Convert the composed frame to SDL RGBA32 byte order for the host renderer.
  * The output buffer must not overlap the frame. */
 int nexus_v1_vdp2_scene_rgba_bytes(const Nexus_V1_Vdp2SceneFrame *frame,

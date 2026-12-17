@@ -1,4 +1,5 @@
 #include "nexus_v1_vdp2_tilemap_capture_compositor.h"
+#include "nexus_v1_vdp2_scene_compositor.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -473,13 +474,13 @@ int nexus_v1_vdp2_capture_decode_runtime_frame_nbg1_tilemap(
 
 static uint32_t ymir_rgb555_shift(uint16_t value);
 
-int nexus_v1_vdp2_capture_decode_ymir_nbg2_tilemap_plane(
+static int decode_verified_nbg2_tilemap_plane(
     Nexus_V1_Vdp2CapturePlane *plane,
     const uint8_t *vdp2_vram, size_t vdp2_vram_size,
     const uint8_t *vdp2_cram, size_t vdp2_cram_size,
     const uint8_t *vdp2_registers, size_t vdp2_registers_size,
     Nexus_V1_SaturnVdp2RegisterByteOrder register_byte_order,
-    int original_ymir_capture_verified,
+    int display_state_verified, int original_ymir_capture_verified,
     Nexus_V1_Vdp2Nbg2CapturePlaneReceipt *out_receipt)
 {
     Nexus_V1_Vdp2Nbg2CapturePlaneReceipt receipt;
@@ -506,7 +507,7 @@ int nexus_v1_vdp2_capture_decode_ymir_nbg2_tilemap_plane(
         vdp2_cram_size != NEXUS_V1_SATURN_VDP2_CRAM_BYTES ||
         vdp2_registers_size < 0x100U ||
         register_byte_order == NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_UNKNOWN ||
-        !original_ymir_capture_verified) return 0;
+        !display_state_verified) return 0;
 #define NBG2_REG(offset) read_register16_ordered( \
         vdp2_registers, (offset), register_byte_order)
     bgon = NBG2_REG(0x20U);
@@ -540,7 +541,7 @@ int nexus_v1_vdp2_capture_decode_ymir_nbg2_tilemap_plane(
     }
     memset(plane, 0, sizeof(*plane));
     receipt.registers_verified = 1;
-    receipt.original_ymir_capture_verified = 1;
+    receipt.original_ymir_capture_verified = original_ymir_capture_verified ? 1 : 0;
     receipt.nbg2_tilemap_mode = 1;
     receipt.pnd_size_two_words = 1;
     receipt.colour_code_256 = 1;
@@ -595,13 +596,28 @@ int nexus_v1_vdp2_capture_decode_ymir_nbg2_tilemap_plane(
     return 1;
 }
 
-int nexus_v1_vdp2_capture_decode_ymir_nbg0_bitmap_plane(
+int nexus_v1_vdp2_capture_decode_ymir_nbg2_tilemap_plane(
+    Nexus_V1_Vdp2CapturePlane *plane,
+    const uint8_t *vram, size_t vram_size,
+    const uint8_t *cram, size_t cram_size,
+    const uint8_t *registers, size_t registers_size,
+    Nexus_V1_SaturnVdp2RegisterByteOrder order,
+    int original_ymir_capture_verified,
+    Nexus_V1_Vdp2Nbg2CapturePlaneReceipt *receipt)
+{
+    return decode_verified_nbg2_tilemap_plane(plane, vram, vram_size, cram, cram_size,
+        registers, registers_size, order, original_ymir_capture_verified,
+        original_ymir_capture_verified, receipt);
+}
+
+
+static int decode_verified_nbg0_bitmap_plane(
     Nexus_V1_Vdp2CapturePlane *plane,
     const uint8_t *vdp2_vram, size_t vdp2_vram_size,
     const uint8_t *vdp2_cram, size_t vdp2_cram_size,
     const uint8_t *vdp2_registers, size_t vdp2_registers_size,
     Nexus_V1_SaturnVdp2RegisterByteOrder register_byte_order,
-    int original_ymir_capture_verified,
+    int display_state_verified, int original_ymir_capture_verified,
     Nexus_V1_Vdp2Nbg0CapturePlaneReceipt *out_receipt)
 {
     Nexus_V1_Vdp2Nbg0CapturePlaneReceipt receipt;
@@ -622,7 +638,7 @@ int nexus_v1_vdp2_capture_decode_ymir_nbg0_bitmap_plane(
         vdp2_cram_size != NEXUS_V1_SATURN_VDP2_CRAM_BYTES ||
         vdp2_registers_size < 0x100U ||
         register_byte_order == NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_UNKNOWN ||
-        !original_ymir_capture_verified) return 0;
+        !display_state_verified) return 0;
 #define NBG0_REG(offset) read_register16_ordered( \
         vdp2_registers, (offset), register_byte_order)
     bgon = NBG0_REG(0x20U);
@@ -642,7 +658,7 @@ int nexus_v1_vdp2_capture_decode_ymir_nbg0_bitmap_plane(
     }
     memset(plane, 0, sizeof(*plane));
     receipt.registers_verified = 1;
-    receipt.original_ymir_capture_verified = 1;
+    receipt.original_ymir_capture_verified = original_ymir_capture_verified ? 1 : 0;
     receipt.nbg0_bitmap_mode = 1;
     receipt.colour_code_256 = 1;
     receipt.bitmap_vram_offset = 0;
@@ -669,13 +685,28 @@ int nexus_v1_vdp2_capture_decode_ymir_nbg0_bitmap_plane(
     return 1;
 }
 
-int nexus_v1_vdp2_capture_decode_ymir_nbg1_tilemap_plane(
+int nexus_v1_vdp2_capture_decode_ymir_nbg0_bitmap_plane(
+    Nexus_V1_Vdp2CapturePlane *plane,
+    const uint8_t *vram, size_t vram_size,
+    const uint8_t *cram, size_t cram_size,
+    const uint8_t *registers, size_t registers_size,
+    Nexus_V1_SaturnVdp2RegisterByteOrder order,
+    int original_ymir_capture_verified,
+    Nexus_V1_Vdp2Nbg0CapturePlaneReceipt *receipt)
+{
+    return decode_verified_nbg0_bitmap_plane(plane, vram, vram_size, cram, cram_size,
+        registers, registers_size, order, original_ymir_capture_verified,
+        original_ymir_capture_verified, receipt);
+}
+
+
+static int decode_verified_nbg1_tilemap_plane(
     Nexus_V1_Vdp2CapturePlane *plane,
     const uint8_t *vdp2_vram, size_t vdp2_vram_size,
     const uint8_t *vdp2_cram, size_t vdp2_cram_size,
     const uint8_t *vdp2_registers, size_t vdp2_registers_size,
     Nexus_V1_SaturnVdp2RegisterByteOrder register_byte_order,
-    int original_ymir_capture_verified,
+    int display_state_verified, int original_ymir_capture_verified,
     Nexus_V1_Vdp2Nbg1CapturePlaneReceipt *out_receipt)
 {
     Nexus_V1_Vdp2Nbg1CapturePlaneReceipt receipt;
@@ -694,7 +725,7 @@ int nexus_v1_vdp2_capture_decode_ymir_nbg1_tilemap_plane(
         vdp2_cram_size != NEXUS_V1_SATURN_VDP2_CRAM_BYTES ||
         vdp2_registers_size < 0x100U ||
         register_byte_order == NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_UNKNOWN ||
-        !original_ymir_capture_verified) return 0;
+        !display_state_verified) return 0;
 #define NBG1_REG(offset) read_register16_ordered( \
         vdp2_registers, (offset), register_byte_order)
     bgon = NBG1_REG(0x20U); chctla = NBG1_REG(0x28U);
@@ -724,7 +755,8 @@ int nexus_v1_vdp2_capture_decode_ymir_nbg1_tilemap_plane(
     if (map_base != 0x5c000U || map_base > vdp2_vram_size - 64U*64U*4U)
         return 0;
     memset(plane, 0, sizeof(*plane));
-    receipt.registers_verified = receipt.original_ymir_capture_verified = 1;
+    receipt.registers_verified = 1;
+    receipt.original_ymir_capture_verified = original_ymir_capture_verified ? 1 : 0;
     receipt.nbg1_tilemap_mode = receipt.pnd_size_two_words = 1;
     receipt.colour_code_256 = bpp == 8;
     receipt.nbg1_enabled = (bgon & 0x0002U) != 0U;
@@ -771,6 +803,21 @@ int nexus_v1_vdp2_capture_decode_ymir_nbg1_tilemap_plane(
 #undef NBG1_REG
     return 1;
 }
+
+int nexus_v1_vdp2_capture_decode_ymir_nbg1_tilemap_plane(
+    Nexus_V1_Vdp2CapturePlane *plane,
+    const uint8_t *vram, size_t vram_size,
+    const uint8_t *cram, size_t cram_size,
+    const uint8_t *registers, size_t registers_size,
+    Nexus_V1_SaturnVdp2RegisterByteOrder order,
+    int original_ymir_capture_verified,
+    Nexus_V1_Vdp2Nbg1CapturePlaneReceipt *receipt)
+{
+    return decode_verified_nbg1_tilemap_plane(plane, vram, vram_size, cram, cram_size,
+        registers, registers_size, order, original_ymir_capture_verified,
+        original_ymir_capture_verified, receipt);
+}
+
 
 static uint32_t ymir_rgb555_shift(uint16_t value)
 {
@@ -912,14 +959,14 @@ static void ymir_stack_consider(
     plane->rgba_buffer[pixel] = rgba;
 }
 
-int nexus_v1_vdp2_capture_compose_ymir_priority_stack(
+static int compose_verified_priority_stack(
     Nexus_V1_Vdp2YmirPriorityStackPlane *plane,
     const uint8_t *vdp1_framebuffer, size_t vdp1_framebuffer_size,
     const uint8_t *vdp2_vram, size_t vdp2_vram_size,
     const uint8_t *vdp2_cram, size_t vdp2_cram_size,
     const uint8_t *vdp2_registers, size_t vdp2_registers_size,
     Nexus_V1_SaturnVdp2RegisterByteOrder register_byte_order,
-    int original_ymir_capture_verified,
+    int display_state_verified, int original_ymir_capture_verified,
     int vdp1_framebuffer_verified,
     Nexus_V1_Vdp2YmirPriorityStackReceipt *out_receipt)
 {
@@ -943,7 +990,7 @@ int nexus_v1_vdp2_capture_compose_ymir_priority_stack(
         vdp2_cram_size != NEXUS_V1_SATURN_VDP2_CRAM_BYTES ||
         vdp2_registers_size < 0x120U ||
         register_byte_order != NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG ||
-        !original_ymir_capture_verified || !vdp1_framebuffer_verified)
+        !display_state_verified || !vdp1_framebuffer_verified)
         return 0;
 #define STACK_REG(offset) read_register16_ordered( \
         vdp2_registers, (offset), register_byte_order)
@@ -983,15 +1030,15 @@ int nexus_v1_vdp2_capture_compose_ymir_priority_stack(
     nbg1 = (Nexus_V1_Vdp2CapturePlane *)malloc(sizeof(*nbg1));
     nbg2 = (Nexus_V1_Vdp2CapturePlane *)malloc(sizeof(*nbg2));
     if (!nbg0 || !nbg1 || !nbg2 ||
-        !nexus_v1_vdp2_capture_decode_ymir_nbg0_bitmap_plane(
+        !decode_verified_nbg0_bitmap_plane(
             nbg0, vdp2_vram, vdp2_vram_size, vdp2_cram, vdp2_cram_size,
-            vdp2_registers, vdp2_registers_size, register_byte_order, 1, &r0) ||
-        !nexus_v1_vdp2_capture_decode_ymir_nbg1_tilemap_plane(
+            vdp2_registers, vdp2_registers_size, register_byte_order, 1, original_ymir_capture_verified, &r0) ||
+        !decode_verified_nbg1_tilemap_plane(
             nbg1, vdp2_vram, vdp2_vram_size, vdp2_cram, vdp2_cram_size,
-            vdp2_registers, vdp2_registers_size, register_byte_order, 1, &r1) ||
-        !nexus_v1_vdp2_capture_decode_ymir_nbg2_tilemap_plane(
+            vdp2_registers, vdp2_registers_size, register_byte_order, 1, original_ymir_capture_verified, &r1) ||
+        !decode_verified_nbg2_tilemap_plane(
             nbg2, vdp2_vram, vdp2_vram_size, vdp2_cram, vdp2_cram_size,
-            vdp2_registers, vdp2_registers_size, register_byte_order, 1, &r2)) {
+            vdp2_registers, vdp2_registers_size, register_byte_order, 1, original_ymir_capture_verified, &r2)) {
         goto cleanup;
     }
     memset(plane->rgba_buffer, 0, sizeof(plane->rgba_buffer));
@@ -999,7 +1046,7 @@ int nexus_v1_vdp2_capture_compose_ymir_priority_stack(
            sizeof(plane->top_layer_buffer));
     memset(plane->priority_buffer, 0, sizeof(plane->priority_buffer));
     receipt.registers_verified = receipt.vdp1_framebuffer_verified = 1;
-    receipt.original_ymir_capture_verified = 1;
+    receipt.original_ymir_capture_verified = original_ymir_capture_verified ? 1 : 0;
     receipt.pixel_priority_stack_verified = 1;
 
     for (pixel = 0U; pixel < NEXUS_V1_VDP2_CAPTURE_PIXELS; ++pixel) {
@@ -1110,4 +1157,65 @@ cleanup:
     memset(plane->priority_buffer, 0, sizeof(plane->priority_buffer));
 #undef STACK_REG
     return 0;
+}
+
+int nexus_v1_vdp2_capture_compose_ymir_priority_stack(
+    Nexus_V1_Vdp2YmirPriorityStackPlane *plane,
+    const uint8_t *fbs, size_t fbs_size,
+    const uint8_t *vram, size_t vram_size,
+    const uint8_t *cram, size_t cram_size,
+    const uint8_t *registers, size_t registers_size,
+    Nexus_V1_SaturnVdp2RegisterByteOrder order,
+    int original_ymir_capture_verified, int vdp1_framebuffer_verified,
+    Nexus_V1_Vdp2YmirPriorityStackReceipt *receipt)
+{
+    return compose_verified_priority_stack(plane, fbs, fbs_size, vram, vram_size,
+        cram, cram_size, registers, registers_size, order,
+        original_ymir_capture_verified, original_ymir_capture_verified,
+        vdp1_framebuffer_verified, receipt);
+}
+
+int nexus_v1_vdp2_scene_compose_gameplay(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    Nexus_V1_Vdp2SceneGameplayReceipt *receipt)
+{
+    Nexus_V1_Vdp2SceneGameplayReceipt result = {0};
+    Nexus_V1_Vdp2YmirPriorityStackReceipt stack_receipt;
+    Nexus_V1_Vdp2YmirPriorityStackPlane *plane = NULL;
+    uint8_t *fbs = NULL;
+    size_t x, y;
+    int ok = 0;
+    if (!receipt) return 0;
+    *receipt = result;
+    if (!output || !input || !input->display || !input->display_state_verified)
+        return 0;
+    fbs = (uint8_t *)calloc(1U, NEXUS_V1_SATURN_VDP1_VRAM_BYTES);
+    plane = (Nexus_V1_Vdp2YmirPriorityStackPlane *)malloc(sizeof(*plane));
+    if (!fbs || !plane) goto done;
+    for (y = 0; y < NEXUS_FB_H; ++y) {
+        for (x = 0; x < NEXUS_FB_W; ++x) {
+            uint16_t word = input->display->words[y * NEXUS_FB_W + x];
+            size_t offset = (y * 512U + x) * 2U;
+            fbs[offset] = (uint8_t)(word >> 8U);
+            fbs[offset + 1U] = (uint8_t)word;
+        }
+    }
+    if (!compose_verified_priority_stack(plane, fbs,
+            NEXUS_V1_SATURN_VDP1_VRAM_BYTES, input->vram, input->vram_size,
+            input->cram, input->cram_size, input->registers, input->registers_size,
+            NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, 0, 1, &stack_receipt))
+        goto done;
+    memcpy(output->rgba, plane->rgba_buffer, sizeof(output->rgba));
+    result.valid = 1;
+    result.vdp1_rgb_pixels = stack_receipt.vdp1_rgb_pixels;
+    result.vdp1_palette_pixels = stack_receipt.vdp1_cram_pixels;
+    result.nbg0_pixels = stack_receipt.nbg0_pixels;
+    result.nbg1_pixels = stack_receipt.nbg1_pixels;
+    result.nbg2_pixels = stack_receipt.nbg2_pixels;
+    ok = 1;
+done:
+    free(plane);
+    free(fbs);
+    *receipt = result;
+    return ok;
 }

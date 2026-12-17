@@ -431,7 +431,8 @@ static int rasterize_distorted(
        in->command_size!=NEXUS_V1_VDP1_COMMAND_BYTES||in->texture_size<=0||
        (expected_color_mode == 1U && in->palette_size!=32)||
        (expected_color_mode == 5U && in->texture_size % 2 != 0)||
-       (expected_color_mode == 4U && !in->texture_capture_verified)||
+       (expected_color_mode == 4U && !native_source && !in->texture_capture_verified)||
+       (expected_color_mode == 4U && native_source && !in->source_image_join_verified)||
        (!native_source && !in->command_capture_verified)||
        (expected_color_mode == 0U && !in->source_image_join_verified)||
        (expected_color_mode == 1U && (!in->source_image_join_verified||!in->palette_join_verified))||
@@ -480,8 +481,9 @@ static int rasterize_distorted(
         *tmp=*surface;
     }
     rec.command_verified=1;
-    rec.texture_capture_verified = expected_color_mode == 4U;
-    rec.source_image_join_verified = expected_color_mode == 0U || expected_color_mode == 1U || expected_color_mode == 5U;
+    rec.texture_capture_verified = expected_color_mode == 4U && !native_source;
+    rec.source_image_join_verified = native_source || expected_color_mode == 0U ||
+        expected_color_mode == 1U || expected_color_mode == 5U;
     rec.palette_join_verified=expected_color_mode == 1U;
     rec.local_origin_verified=rec.system_clip_verified=1;
     rec.user_clip_verified=userclip?1:0; rec.single_density_verified=1;
@@ -609,14 +611,16 @@ int nexus_v1_vdp1_ymir_capture_rasterize_mode5_distorted(
     return rasterize_distorted(surface, input, out_receipt, 5U, 0, NULL);
 }
 
-int nexus_v1_vdp1_ymir_capture_rasterize_polygon(
+static int rasterize_polygon(
     Nexus_V1_Vdp1YmirCaptureSurface *surface,
+    Nexus_V1_SceneVdp1WordSurface *words,
     const Nexus_V1_Vdp1YmirCaptureInput *in,
-    Nexus_V1_Vdp1YmirCaptureReceipt *out)
+    Nexus_V1_Vdp1YmirCaptureReceipt *out, int source_verified)
 {
     Nexus_V1_Vdp1YmirCaptureReceipt rec;
     Nexus_V1_Vdp1TextureCommand cmd;
     Nexus_V1_Vdp1YmirCaptureSurface *tmp = NULL;
+    Nexus_V1_SceneVdp1WordSurface *word_tmp = NULL;
     Point p[4];
     Quad q;
     uint16_t color;
@@ -626,12 +630,12 @@ int nexus_v1_vdp1_ymir_capture_rasterize_polygon(
     int ok = 0;
 
     memset(&rec, 0, sizeof(rec));
-    rec.capture_only = 1;
+    rec.capture_only = !source_verified;
     if (!out) return 0;
     *out = rec;
-    if (!surface || !in || !in->command ||
+    if ((!surface && !words) || !in || !in->command ||
         in->command_size != NEXUS_V1_VDP1_COMMAND_BYTES ||
-        !in->command_capture_verified || !in->local_origin_verified ||
+        (!source_verified && !in->command_capture_verified) || !in->local_origin_verified ||
         !in->system_clip_verified || !in->single_density_verified ||
         in->sys_clip_h < 0 || in->sys_clip_h > 511 ||
         in->sys_clip_v < 0 || in->sys_clip_v > 511 ||
@@ -667,9 +671,15 @@ int nexus_v1_vdp1_ymir_capture_rasterize_polygon(
                    (int32_t)((int64_t)cmd.yd + in->local_origin_y)};
     memset(&q, 0, sizeof(q));
     quad_setup(&q, p[0], p[1], p[2], p[3]);
-    tmp = (Nexus_V1_Vdp1YmirCaptureSurface *)malloc(sizeof(*tmp));
-    if (!tmp) return 0;
-    *tmp = *surface;
+    if (words) {
+        word_tmp = (Nexus_V1_SceneVdp1WordSurface *)malloc(sizeof(*word_tmp));
+        if (!word_tmp) return 0;
+        *word_tmp = *words;
+    } else {
+        tmp = (Nexus_V1_Vdp1YmirCaptureSurface *)malloc(sizeof(*tmp));
+        if (!tmp) return 0;
+        *tmp = *surface;
+    }
     rec.command_verified = 1;
     rec.local_origin_verified = 1;
     rec.system_clip_verified = 1;
@@ -693,28 +703,49 @@ int nexus_v1_vdp1_ymir_capture_rasterize_polygon(
             if (paint_pixel(tmp, in, line.x, line.y, user_clip_enabled,
                             clip_mode, calc, 0, 0, rgba,
                             &rec.system_or_host_clipped_pixels,
-                            &rec.user_clipped_pixels, NULL, 0))
+                            &rec.user_clipped_pixels, word_tmp, color))
                 ++rec.pixels_written;
             if (aa && paint_pixel(tmp, in, line.x + line.aa_x_inc,
                                   line.y + line.aa_y_inc, user_clip_enabled,
                                   clip_mode, calc, 0, 0, rgba,
                                   &rec.system_or_host_clipped_pixels,
-                                  &rec.user_clipped_pixels, NULL, 0))
+                                  &rec.user_clipped_pixels, word_tmp, color))
                 ++rec.pixels_written;
         }
         quad_step(&q);
     }
     rec.valid = 1;
     rec.renderer_permitted = 0;
-    *surface = *tmp;
+    if (words) *words = *word_tmp;
+    else *surface = *tmp;
     ok = 1;
     free(tmp);
+    free(word_tmp);
     if (!ok) {
         rec.valid = 0;
         rec.renderer_permitted = 0;
     }
     *out = rec;
     return ok;
+}
+
+int nexus_v1_vdp1_ymir_capture_rasterize_polygon(
+    Nexus_V1_Vdp1YmirCaptureSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *in,
+    Nexus_V1_Vdp1YmirCaptureReceipt *out)
+{
+    return rasterize_polygon(surface, NULL, in, out, 0);
+}
+
+/* Flat source-owned polygons preserve the original VDP1 color word. */
+int nexus_v1_vdp1_ymir_rasterize_source_polygon_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *in,
+    int command_source_verified, Nexus_V1_Vdp1YmirCaptureReceipt *out)
+{
+    if (!out) return 0;
+    if (!command_source_verified) { memset(out, 0, sizeof(*out)); return 0; }
+    return rasterize_polygon(NULL, surface, in, out, 1);
 }
 
 static void write_le16(uint8_t *p, uint16_t value)
@@ -788,6 +819,31 @@ int nexus_v1_vdp1_ymir_rasterize_source_bank_words(
     return rasterize_distorted(NULL, &adapted, out, 0U, 1, surface);
 }
 
+/* The caller binds the 8-bit image to its authenticated retail source.
+ * Palette indices remain native VDP1 words for later VDP2 composition. */
+int nexus_v1_vdp1_ymir_rasterize_source_mode4_normal_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *in,
+    Nexus_V1_Vdp1YmirCaptureReceipt *out)
+{
+    Nexus_V1_Vdp1TextureCommand parsed;
+    Nexus_V1_Vdp1YmirCaptureInput adapted;
+    uint8_t command[32];
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (!surface || !in || !in->source_image_join_verified || !in->command ||
+        in->command_size != 32 || !in->texture_bytes ||
+        nexus_v1_vdp1_texture_command_parse(in->command, 32, &parsed) != 0 ||
+        !parsed.texture_command || parsed.command_type != 0U ||
+        parsed.colour_mode != 4U || !parsed.texture_source_range_valid ||
+        parsed.texture_byte_count != (uint32_t)in->texture_size ||
+        (parsed.draw_mode & 0x0100U) || !expand_normal_sprite(in, &parsed, command))
+        return 0;
+    adapted = *in;
+    adapted.command = command;
+    return rasterize_distorted(NULL, &adapted, out, 4U, 1, surface);
+}
+
 int nexus_v1_vdp1_ymir_capture_rasterize_mode5_normal(
     Nexus_V1_Vdp1YmirCaptureSurface *surface,
     const Nexus_V1_Vdp1YmirCaptureInput *in,
@@ -846,26 +902,28 @@ int nexus_v1_vdp1_ymir_capture_rasterize_mode4_normal_capture(
     return rasterize_normal_sprite_as_quad(surface, in, &parsed, 4U, out);
 }
 
-int nexus_v1_vdp1_ymir_capture_rasterize_polyline(
+static int rasterize_polyline(
     Nexus_V1_Vdp1YmirCaptureSurface *surface,
+    Nexus_V1_SceneVdp1WordSurface *words,
     const Nexus_V1_Vdp1YmirCaptureInput *in,
-    Nexus_V1_Vdp1YmirCaptureReceipt *out)
+    Nexus_V1_Vdp1YmirCaptureReceipt *out, int source_verified)
 {
     Nexus_V1_Vdp1YmirCaptureReceipt rec;
     Nexus_V1_Vdp1TextureCommand cmd;
-    Nexus_V1_Vdp1YmirCaptureSurface *tmp;
+    Nexus_V1_Vdp1YmirCaptureSurface *tmp = NULL;
+    Nexus_V1_SceneVdp1WordSurface *word_tmp = NULL;
     Point points[4];
     unsigned int segment;
     int userclip, clipmode, calc, ok = 0;
     uint32_t rgba;
     uint16_t color;
     memset(&rec, 0, sizeof(rec));
-    rec.capture_only = 1;
+    rec.capture_only = !source_verified;
     if (!out) return 0;
     *out = rec;
-    if (!surface || !in || !in->command ||
+    if ((!surface && !words) || !in || !in->command ||
         in->command_size != NEXUS_V1_VDP1_COMMAND_BYTES ||
-        !in->command_capture_verified || !in->local_origin_verified ||
+        (!source_verified && !in->command_capture_verified) || !in->local_origin_verified ||
         !in->system_clip_verified || !in->single_density_verified ||
         in->sys_clip_h < 0 || in->sys_clip_h > 511 ||
         in->sys_clip_v < 0 || in->sys_clip_v > 511 ||
@@ -878,7 +936,8 @@ int nexus_v1_vdp1_ymir_capture_rasterize_polyline(
     userclip = (cmd.draw_mode & 0x0400U) != 0U;
     clipmode = (cmd.draw_mode & 0x0200U) != 0U;
     calc = cmd.draw_mode & 3U;
-    if ((cmd.draw_mode & (0x0100U | 0x0004U)) != 0U ||
+    if ((source_verified && (cmd.draw_mode & 0x8003U)) ||
+        (cmd.draw_mode & (0x0100U | 0x0004U)) != 0U ||
         (userclip && (!in->user_clip_verified || in->user_clip_x0 < 0 ||
          in->user_clip_y0 < 0 || in->user_clip_x1 < in->user_clip_x0 ||
          in->user_clip_y1 < in->user_clip_y0))) return 0;
@@ -894,9 +953,15 @@ int nexus_v1_vdp1_ymir_capture_rasterize_polyline(
     color = le16(in->command + 6U);
     rgba = to_rgba_with_msb(color);
     if ((color & 0x8000U) == 0U) rgba &= UINT32_C(0x00ffffff);
-    tmp = (Nexus_V1_Vdp1YmirCaptureSurface *)malloc(sizeof(*tmp));
-    if (!tmp) return 0;
-    *tmp = *surface;
+    if (words) {
+        word_tmp = (Nexus_V1_SceneVdp1WordSurface *)malloc(sizeof(*word_tmp));
+        if (!word_tmp) return 0;
+        *word_tmp = *words;
+    } else {
+        tmp = (Nexus_V1_Vdp1YmirCaptureSurface *)malloc(sizeof(*tmp));
+        if (!tmp) return 0;
+        *tmp = *surface;
+    }
     rec.command_verified = rec.local_origin_verified = 1;
     rec.system_clip_verified = 1;
     rec.user_clip_verified = userclip ? 1 : 0;
@@ -914,16 +979,38 @@ int nexus_v1_vdp1_ymir_capture_rasterize_polyline(
             if (paint_pixel(tmp, in, line.x, line.y, userclip, clipmode,
                             calc, 0, (cmd.draw_mode & 0x8000U) != 0U, rgba,
                             &rec.system_or_host_clipped_pixels,
-                            &rec.user_clipped_pixels, NULL, 0))
+                            &rec.user_clipped_pixels, word_tmp, color))
                 ++rec.pixels_written;
         }
     }
     rec.valid = 1;
     rec.renderer_permitted = 0;
-    *surface = *tmp;
+    if (words) *words = *word_tmp;
+    else *surface = *tmp;
     ok = 1;
     free(tmp);
+    free(word_tmp);
     if (!ok) rec.valid = 0;
     *out = rec;
     return ok;
+}
+
+int nexus_v1_vdp1_ymir_capture_rasterize_polyline(
+    Nexus_V1_Vdp1YmirCaptureSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *in,
+    Nexus_V1_Vdp1YmirCaptureReceipt *out)
+{
+    return rasterize_polyline(surface, NULL, in, out, 0);
+}
+
+/* Flat source-owned command only. Color calculation and MSB-on are excluded
+ * until their source-state contracts are established for this route. */
+int nexus_v1_vdp1_ymir_rasterize_source_polyline_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *in,
+    int command_source_verified, Nexus_V1_Vdp1YmirCaptureReceipt *out)
+{
+    if (!out) return 0;
+    if (!command_source_verified) { memset(out, 0, sizeof(*out)); return 0; }
+    return rasterize_polyline(NULL, surface, in, out, 1);
 }

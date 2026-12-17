@@ -48,3 +48,29 @@ The pinned SH-2 write trace records 256 ordered word writes to the first
 CRAM bank at PC 0x060856ec in frame 6893. The words match the retail source
 and the final CRAM endpoint. The live source pointer is inferred from the
 matching WorkRAM snapshot. Other palette banks remain independently owned.
+
+## Gameplay priority stack
+
+`nexus_v1_vdp2_scene_compose_gameplay` accepts a native VDP1 word
+surface and independently verified, same-state VDP2 memory and registers.
+It uses the bounded zero-scroll NBG0/NBG1/NBG2 profile verified at gameplay
+frame 300. Unsupported color calculation and shadow cases are rejected.
+The scene API does not assert that its inputs were captured by Ymir and does
+not authorize presentation. Source ownership and live state construction remain
+the caller's responsibility.
+
+The real-data regression loads the displayed VDP1 bank from the pinned Ymir
+capture into the native word surface and checks all 71,680 RGB pixels against
+the same-pass output. This verifies the VDP2 adapter using captured VDP1 words.
+It does not establish a live VDP1 producer. Run it with
+`FIRESTAFF_NEXUS_FRAME300_EVIDENCE_DIR` pointing to the external
+`nexus_face_vdp2_hud_join_20261030` evidence root. Missing evidence skips
+the test, and changed evidence fails it.
+
+The source-replay variant first reconstructs VDP1 words with the native
+stepper using the captured command geometry, retail DGN and menu textures,
+and the verified flat commands. It checks all 71,680 words against the
+captured display bank before composing them through the scene API.
+The resulting RGB frame is compared with the same-pass Ymir reference.
+This establishes a capture-bound replay, with live command construction and
+source ownership still required for production presentation.
