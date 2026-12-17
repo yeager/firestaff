@@ -16,7 +16,9 @@ bool theron_v1_scene_visibility_descriptor_read(const uint8_t *track,size_t size
     const char *md5,TheronV1SceneVisibilityDescriptorSource *out)
 {
     TheronV1SceneVisibilitySampleSource sample;
-    if (!out || !theron_v1_scene_visibility_sample_read(track,size,md5,&sample))
+    TheronV1SceneGroundScanSource records;
+    if (!out || !theron_v1_scene_visibility_sample_read(track,size,md5,&sample) ||
+        !theron_v1_scene_ground_scan_read(track,size,md5,&records))
         return false;
     bool jp=scene_media_jp(md5);
     uint8_t index[]={0xa9,0x06,0x20,0xc5,0x51,0x60};
@@ -41,7 +43,7 @@ bool theron_v1_scene_visibility_descriptor_read(const uint8_t *track,size_t size
         !check(track,size,md5,jp,0x68,jp?0x5104:0x5109,facing,sizeof facing) ||
         !check(track,size,md5,jp,0x68,jp?0x44e7:0x44ed,mapping,sizeof mapping))
         return false;
-    *out=(TheronV1SceneVisibilityDescriptorSource){DESCRIPTOR_TAG,jp};
+    *out=(TheronV1SceneVisibilityDescriptorSource){DESCRIPTOR_TAG,jp,records};
     return true;
 }
 
@@ -80,4 +82,40 @@ TheronV1SceneVisibilityDescriptorRoute theron_v1_scene_visibility_descriptor(
     result.a=ad; result.x=ba; result.y=b8;
     *out=result;
     return THERON_VIS_DESC_TRAMPOLINE;
+}
+
+TheronV1SceneVisibilityDescriptorRoute theron_v1_scene_visibility_descriptor_resolve(
+    const TheronV1SceneVisibilityDescriptorSource *source,uint16_t handle,
+    uint8_t base,const uint8_t masks[4],uint8_t ad,uint8_t bb,uint8_t b9,
+    uint8_t ba,uint8_t b8,TheronV1SceneGroundBankView view,void *context,
+    TheronV1SceneVisibilityResolved *out)
+{
+    if (!source || source->tag!=DESCRIPTOR_TAG || !view || !out || !masks ||
+        base!=0x68u || handle==0xfffeu || ((handle>>10u)&15u)!=14u)
+        return THERON_VIS_DESC_INVALID;
+    TheronV1SceneGroundBank tables,record;
+    uint8_t table_bank=(uint8_t)(base+12u);
+    unsigned table=source->jp ? 0x9e3u : 0x9b7u;
+    unsigned type=(handle>>10u)&15u;
+    if (!view(context,table_bank,&tables) || tables.bank!=table_bank ||
+        !tables.bytes || tables.size>8192u || tables.size<=table+0x30u+type)
+        return THERON_VIS_DESC_INVALID;
+    uint8_t stride=tables.bytes[table+type];
+    uint16_t start=(uint16_t)(tables.bytes[table+0x10u+type] |
+        (unsigned)tables.bytes[table+0x20u+type]<<8u);
+    uint16_t pointer=(uint16_t)(start+(uint32_t)(handle&0x3ffu)*stride);
+    uint8_t bank=(uint8_t)(base+tables.bytes[table+0x30u+type]);
+    if (pointer<0x6000u || pointer>0x7ff9u ||
+        !view(context,bank,&record) || record.bank!=bank || !record.bytes ||
+        record.size>8192u || (size_t)(pointer-0x6000u)+6u>=record.size)
+        return THERON_VIS_DESC_INVALID;
+    TheronV1SceneVisibilityResolved result={0};
+    result.record_pointer=pointer;
+    result.record_bank=bank;
+    result.record_byte6=record.bytes[pointer-0x6000u+6u];
+    TheronV1SceneVisibilityDescriptorRoute route=theron_v1_scene_visibility_descriptor(
+        source,handle,result.record_byte6,base,masks,ad,bb,b9,ba,b8,view,context,
+        &result.descriptor);
+    if (route!=THERON_VIS_DESC_INVALID) *out=result;
+    return route;
 }

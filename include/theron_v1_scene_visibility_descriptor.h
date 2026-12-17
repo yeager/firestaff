@@ -2,11 +2,12 @@
 #define THERON_V1_SCENE_VISIBILITY_DESCRIPTOR_H
 
 #include "theron_v1_scene_visibility_sample.h"
-#include "theron_v1_scene_ground_chain.h"
+#include "theron_v1_scene_ground_scan.h"
 
 typedef struct {
     uint32_t tag;
     bool jp;
+    TheronV1SceneGroundScanSource records;
 } TheronV1SceneVisibilityDescriptorSource;
 
 typedef struct {
@@ -37,4 +38,18 @@ TheronV1SceneVisibilityDescriptorRoute theron_v1_scene_visibility_descriptor(
     TheronV1SceneGroundBankView view,void *context,
     TheronV1SceneVisibilityDescriptor *out);
 
+typedef struct {
+    uint16_t record_pointer;
+    uint8_t record_bank, record_byte6;
+    TheronV1SceneVisibilityDescriptor descriptor;
+} TheronV1SceneVisibilityResolved;
+
+/* Resolve $532C/$5331 through the live record tables and enter $C87B.
+ * The record and descriptor views must remain stable during the call.
+ * The final MPR3 mapping is descriptor.bank. Failure leaves out unchanged. */
+TheronV1SceneVisibilityDescriptorRoute theron_v1_scene_visibility_descriptor_resolve(
+    const TheronV1SceneVisibilityDescriptorSource *source,uint16_t handle,
+    uint8_t base,const uint8_t masks[4],uint8_t ad,uint8_t bb,uint8_t b9,
+    uint8_t ba,uint8_t b8,TheronV1SceneGroundBankView view,void *context,
+    TheronV1SceneVisibilityResolved *out);
 #endif

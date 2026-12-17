@@ -40,3 +40,9 @@ The standalone test checks each available JP/US raw track or ISO.
 It returns 77 when no path is provided. It checks all descriptor indexes and directions against
 authenticated media and exercises the $0E and missing-view cases with
 a deliberately modified live bank.
+
+The resolved adapter also projects the live $51C5/$51CA record lookup
+using the authenticated $5142/$5147 tables. It exposes the record
+pointer, bank and byte 6 before the descriptor result. It rejects
+records crossing the mapped bank window. Tests cover all type-$0E
+handles and directions against the regional source tables.
