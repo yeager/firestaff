@@ -172,13 +172,62 @@ static void startup_nz(TheronV1ColdCpu *c,uint8_t v)
  * boundary. All data, including stack frames, comes from the live bus. */
 /* Post-draw BSR advances the live source pointer, then returns to the
  * $47D1 caller with carry clear. */
-/* Save the live graphics zero-page registers before the nested operation. */
-static bool startup_graphics_target_pc(TheronV1SceneColdHost *h)
+/* The nested graphics operation clips against the live coordinate limits.
+ * Stop before the next graphics subroutine, or at the clipping RTS. */
+static bool startup_nested_pc(TheronV1SceneColdHost *h,bool boundary)
 {
     uint8_t region;
-    return theron_v1_scene_cold_bus_read(&h->bus,0x45c5,&region) &&
-        h->cpu.pc==(region==0xbc ? 0x4973 : 0x499b);
+    if (!theron_v1_scene_cold_bus_read(&h->bus,0x45c5,&region)) return false;
+    bool us=region==0xbc;
+    uint16_t base=us ? 0x4973 : 0x499b, pc=h->cpu.pc;
+    if (boundary) return pc==base+29u || pc==(us ? 0x499f : 0x49d5);
+    switch ((uint16_t)(pc-base)) {
+    case 0: case 3: case 5: case 7: case 9: case 12: case 14: case 16:
+    case 19: case 20: case 23: case 24: case 27: return true;
+    default: return false;
+    }
 }
+static TheronV1ColdHostResult startup_nested_step(TheronV1SceneColdHost *h,unsigned *cycles)
+{
+    static const uint8_t code[]={0xad,0x6d,0x47,0xc9,0x7f,0x90,0x07,0xd0,0x05,
+        0xad,0x6c,0x47,0xc9,0xc1,0xb0,0x2a,0xad,0x6c,0x47,0x48,
+        0xad,0x6d,0x47,0x48,0xad,0x4e,0x47,0x85,0xff,0x44,0x5a};
+    TheronV1SceneColdMappedBus *b=&h->bus;
+    TheronV1ColdCpu c=h->cpu;
+    uint8_t region,v;
+    if (!theron_v1_scene_cold_bus_read(b,0x45c5,&region) || !startup_nested_pc(h,false))
+        return THERON_COLD_HOST_INVALID;
+    bool us=region==0xbc;
+    uint16_t base=us ? 0x4973 : 0x499b;
+    for (unsigned i=0;i<sizeof code;i++) {
+        uint8_t expected=us && i==15 ? 0x1c : us && i==30 ? 0x3f : code[i];
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(base+i),&v) || v!=expected)
+            return THERON_COLD_HOST_INVALID;
+    }
+    unsigned off=(unsigned)(c.pc-base),n;
+    if (off==0 || off==9 || off==16 || off==20 || off==24) {
+        uint16_t addr=off==0 || off==20 ? 0x476d : off==24 ? 0x474e : 0x476c;
+        if (!theron_v1_scene_cold_bus_read(b,addr,&c.a)) return THERON_COLD_HOST_INVALID;
+        startup_nz(&c,c.a); c.pc+=3; n=5;
+    } else if (off==3 || off==12) {
+        v=off==3 ? 0x7f : 0xc1;
+        c.p=(uint8_t)((c.p&~1u)|(c.a>=v ? 1u : 0u));
+        startup_nz(&c,(uint8_t)(c.a-v)); c.pc+=2; n=2;
+    } else if (off==5 || off==7 || off==14) {
+        bool take=off==5 ? !(c.p&1u) : off==7 ? !(c.p&2u) : (c.p&1u)!=0;
+        int8_t delta=(int8_t)(off==14 && us ? 0x1c : code[off+1]);
+        c.pc=(uint16_t)(c.pc+2u+(take ? delta : 0)); n=take ? 4 : 2;
+    } else if (off==19 || off==23) {
+        if (!theron_v1_scene_cold_bus_write(b,(uint16_t)(0x2100u|c.sp),c.a))
+            return THERON_COLD_HOST_INVALID;
+        --c.sp; ++c.pc; n=3;
+    } else if (off==27) {
+        if (!theron_v1_scene_cold_bus_write(b,0x20ff,c.a)) return THERON_COLD_HOST_INVALID;
+        c.pc+=2; n=4;
+    } else return THERON_COLD_HOST_INVALID;
+    h->cpu=c; *cycles=n; return THERON_COLD_HOST_STEP;
+}
+/* Save the live graphics zero-page registers before the nested operation. */
 static bool startup_graphics_save_pc(TheronV1SceneColdHost *h)
 {
     uint8_t region;
@@ -1204,11 +1253,13 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_step(
     }
     if (t->startup_call_active) {
         uint16_t pc=t->host->cpu.pc;
-        if ((pc==0x4850 && !startup_post_draw_pc(t->host)) || pc==0x483e || startup_graphics_target_pc(t->host) || pc==0xe4fb || pc==0x45ce || pc==0x42fa) {
+        if ((pc==0x4850 && !startup_post_draw_pc(t->host)) || pc==0x483e || startup_nested_pc(t->host,true) || pc==0xe4fb || pc==0x45ce || pc==0x42fa) {
             t->busy=false; return THERON_STAGE2_TIMED_UNSUPPORTED;
         }
         TheronV1ColdHostResult hr;
-        if (startup_graphics_save_pc(t->host)) {
+        if (startup_nested_pc(t->host,false)) {
+            hr=startup_nested_step(t->host,&cycles);
+        } else if (startup_graphics_save_pc(t->host)) {
             hr=startup_graphics_save_step(t->host,&cycles);
         } else if (startup_marker_return_pc(pc)) {
             hr=startup_marker_return_step(t->host,&cycles);

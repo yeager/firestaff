@@ -1,3 +1,11 @@
+## 2026-12-17 — continue the nested graphics and IRQ calls
+
+The startup projection executes the nested regional graphics prefix
+through clipping and the next call boundary. IRQ1 executes the pad
+strobe and maps the saved memory pages on the alternate path.
+JP/US tests and source checks pass on trv2. The remaining call bodies
+and IRQ return still require integration.
+
 ## 2026-12-17 — add the HuC6280 interval timer
 
 The shared line clock supports a borrowed timer with master-tick
