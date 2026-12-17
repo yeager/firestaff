@@ -1,3 +1,7 @@
+## 2026-12-17 — restore native IRQ after palette transfer
+
+- Resume reset after the live palette transfer and IRQ epilogue. Authentic JP/US cold tests reach $CCBD, and the pinned capture comparison passes on trv2.
+
 ## 2026-12-17 — execute native palette transfer
 
 - Execute the generated TIA/TII transfer and return using live RAM and VCE ports. The reset palette matches the pinned authentic VCE capture. JP/US cold tests and the optional capture comparison pass on trv2.

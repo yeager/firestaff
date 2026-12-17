@@ -130,7 +130,10 @@ int main(int argc,char **argv)
         TheronV1NativePowerMachine machine={0};
         assert(theron_v1_native_power_machine_bind(&machine,owner));
         unsigned frames=0;
+        bool palette_return=false, irq_restore=false;
         for (unsigned j=0;;j++) {
+            palette_return |= owner->cpu.pc==0xe578 || owner->cpu.pc==0xe5d6;
+            irq_restore |= owner->cpu.pc==0xe8e2;
             if (j==1999999) {
                 uint8_t f3=0,f5=0;
                 theron_v1_scene_cold_bus_read(&owner->bus,0x20f3,&f3);
@@ -142,9 +145,8 @@ int main(int argc,char **argv)
             assert(j<2000000);
             TheronV1PowerMachineResult mr=theron_v1_native_power_machine_step(&machine,200);
             if (mr==THERON_POWER_MACHINE_BOUNDARY) {
-                assert((owner->cpu.pc==0xe54a || owner->cpu.pc==0xe572 || owner->cpu.pc==0xe578 ||
-                    owner->cpu.pc==0xe5a8 || owner->cpu.pc==0xe5d0 || owner->cpu.pc==0xe5d6) &&
-                    machine.vector==0xfff8 && frames>0);
+                assert(owner->cpu.pc==0xccbd && machine.vector==0 && frames>0 &&
+                    palette_return && irq_restore);
                 break;
             }
             if (mr==THERON_POWER_MACHINE_FRAME) {
@@ -188,17 +190,22 @@ int main(int argc,char **argv)
                 assert(theron_v1_scene_cold_bus_write(&owner->bus,(uint16_t)(0x2300u+j),j&1u ? 1 : 0x55));
                 assert(theron_v1_scene_cold_bus_write(&owner->bus,(uint16_t)(0x2400u+j),j&1u ? 1 : 0x55));
             }
+            uint8_t original_sp=owner->cpu.sp;
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x2100u|owner->cpu.sp,0xe8));
+            --owner->cpu.sp;
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x2100u|owner->cpu.sp,0xa4));
+            --owner->cpu.sp;
             owner->cpu.pc=alt ? 0xe579 : 0xe515;
             TheronV1NativeResetIrqEntry entry={.entered=true};
             int result=0;
-            for (unsigned j=0;!result;j++) {
+            for (unsigned j=0;!result && owner->cpu.pc!=0xe8a5;j++) {
                 assert(j<240);
                 if (owner->line.between_frames)
                     assert(theron_v1_native_reset_timed_next_frame(&owner->reset));
                 result=theron_v1_native_reset_irq1_step(owner,&entry,200);
                 assert(result>=0);
             }
-            assert(owner->cpu.pc==(alt ? 0xe5d6 : 0xe578));
+            assert(owner->cpu.pc==0xe8a5 && owner->cpu.sp==original_sp);
             uint8_t v;
             assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2286,&v) && v==(alt ? 0x73 : 0xe3));
             assert(theron_v1_scene_cold_bus_read(&owner->bus,0x2287,&v) && v==0);
@@ -349,9 +356,8 @@ int main(int argc,char **argv)
                     else assert(mr==THERON_POWER_MACHINE_STEP);
                 }
                 assert(saw_irq);
-                assert((owner->cpu.pc==0xe54a || owner->cpu.pc==0xe572 || owner->cpu.pc==0xe578 ||
-                    owner->cpu.pc==0xe5a8 || owner->cpu.pc==0xe5d0 || owner->cpu.pc==0xe5d6) &&
-                    machine.phase==1 && owner->reset.reset.irq_window);
+                assert(owner->cpu.pc==0xccbd && machine.vector==0 &&
+                    machine.phase==0 && !owner->reset.reset.irq_window);
                 assert(owner->line.master.elapsed_master==drive.now);
                 free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
                 free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;

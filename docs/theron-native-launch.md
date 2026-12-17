@@ -80,7 +80,9 @@ Cold power tests run the clock and drain audio at frame boundaries without
 injecting IRQs. They execute the first game callback at $E515 through the generated palette transfer.
 The observed reset colors are sourced from the authenticated VCE capture and
 are used only for the proven $C800 to VCE transfer. The runtime needs no ROM.
-Set `FIRESTAFF_THERON_RESET_VCE_CAPTURE` to verify the pinned capture offline. IRQ1 selects
+Set `FIRESTAFF_THERON_RESET_VCE_CAPTURE` to verify the pinned capture offline.
+The IRQ return now restores the interrupted CPU and resumes reset. Natural
+JP/US cold execution reaches the $CCBD reset boundary. IRQ1 selects
 the VDC scroll register before transferring its values. IRQ2 acknowledges
 the selected CD service bits and can execute the post-CLI prefix with
 per-instruction interrupt sampling. Nested entry and the remaining CD calls

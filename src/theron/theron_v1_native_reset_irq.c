@@ -305,7 +305,7 @@ int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *o,
         c.p=(uint8_t)((c.p&~0x82u)|(c.a&0x80u)|(c.a ? 0u : 2u));
         c.pc+=3; n=5; break;
     case 0xe50c: c.pc=(c.p&2u) ? 0xe50e : 0xe50f; n=(c.p&2u) ? 2 : 4; break;
-    case 0xe50e: {
+    case 0xe50e: case 0xe578: case 0xe5d6: {
         uint8_t lo,hi;
         if (!theron_v1_scene_cold_bus_read(&o->bus,0x2100u|++c.sp,&lo) ||
             !theron_v1_scene_cold_bus_read(&o->bus,0x2100u|++c.sp,&hi)) return -1;
@@ -496,7 +496,6 @@ int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *o,
             return -1;
         c.sp=(uint8_t)(c.sp-2u); c.pc=0x2286; n=7; break;
     }
-    case 0xe578: case 0xe5d6:
     case 0xcd12: case 0xc2ef: case 0xe4e0: case 0xe8e2: return 1;
     default: return -1;
     }
