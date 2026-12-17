@@ -73818,6 +73818,22 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 if(BUILD_TESTING AND Python3_EXECUTABLE)
+    add_executable(test_nexus_scene_texture_bank_real
+        tests/test_nexus_scene_texture_bank_real.c
+        src/nexus/nexus_v1_scene_texture_bank.c
+        src/nexus/nexus_v1_scene_texture_upload.c
+        src/nexus/nexus_v1_scene_vram_pool.c)
+    target_include_directories(test_nexus_scene_texture_bank_real PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME nexus_scene_texture_bank_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_scene_texture_upload_real.py
+            $<TARGET_FILE:test_nexus_scene_texture_bank_real>)
+    set_tests_properties(nexus_scene_texture_bank_real PROPERTIES
+        LABELS "nexus;scene;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
+endif()
+if(BUILD_TESTING AND Python3_EXECUTABLE)
     add_executable(test_nexus_scene_vram_pool_real
         tests/test_nexus_scene_vram_pool_real.c
         src/nexus/nexus_v1_scene_vram_pool.c)
