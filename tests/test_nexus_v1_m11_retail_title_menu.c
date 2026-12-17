@@ -27,13 +27,28 @@ static int check_live_japanese_menu_draw(M11_GameViewState *state,
         free(expected);
         return 1;
     }
-    for (row = 0; ok && row < 3U; ++row) {
-        state->nexusState.retail_title_menu.selection =
-            (Nexus_V1_RetailTitleMenuSelection)row;
+    for (row = 0; ok && row < 13U; ++row) {
+        Nexus_V1_RetailTitleMenuState *menu = &state->nexusState.retail_title_menu;
+        *menu = saved;
+        if (row < 3U) {
+            menu->selection = (Nexus_V1_RetailTitleMenuSelection)row;
+        } else {
+            unsigned configuration = row - 3U;
+            menu->selection = NEXUS_V1_RETAIL_TITLE_MENU_CONFIGURATION;
+            menu->configuration_active = 1;
+            menu->configuration_row = (Nexus_V1_RetailConfigurationRow)(configuration % 5U);
+            if (configuration >= 5U) {
+                menu->music_enabled = !saved.music_enabled;
+                menu->stereo_enabled = !saved.stereo_enabled;
+                menu->easy_level_enabled = !saved.easy_level_enabled;
+                menu->monster_gauge_enabled = !saved.monster_gauge_enabled;
+            }
+        }
         nexus_fb_init(expected);
         memset(actual, 0x5a, NEXUS_FB_W * NEXUS_FB_H);
         ok = nexus_v1_retail_title_menu_render(title,
-            &state->nexusState.retail_title_menu, expected, 0);
+            &state->nexusState.retail_title_menu, expected,
+            state->nexusState.title_frame - nexus_title_boot_warning_frames());
         if (ok) {
             M11_GameView_Draw(state, actual, NEXUS_FB_W, NEXUS_FB_H);
             uint8_t palette[256][3];
