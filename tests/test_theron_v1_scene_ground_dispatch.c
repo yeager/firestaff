@@ -46,6 +46,7 @@ static int run(const char *path,const char *md5)
     TheronV1SceneTileSetup setup={0};
     setup.gate.draw_entry=source.jp ? 0xb09e : 0xb121;
     for (unsigned dir=0;dir<4;++dir) {
+      for (unsigned selector=0;selector<4;++selector) {
         world->party.leader_dir=(int)dir;
         for (unsigned family=0x20;family<=0xe0;family+=0x20) {
             setup.value_47=(uint8_t)family;
@@ -54,11 +55,11 @@ static int run(const char *path,const char *md5)
                 for (unsigned value=0;value<256;++value) {
                     TheronV1SceneGroundDispatch out,before;
                     memset(&out,0x55,sizeof out); before=out;
-                    unsigned pointer=(unsigned)bank.bytes[(source.jp?0xa2bu:0x9ffu)+2*dir] |
-                        (unsigned)bank.bytes[(source.jp?0xa2cu:0xa00u)+2*dir]<<8;
+                    unsigned pointer=(unsigned)bank.bytes[(source.jp?0xa2bu:0x9ffu)+2*selector] |
+                        (unsigned)bank.bytes[(source.jp?0xa2cu:0xa00u)+2*selector]<<8;
                     unsigned addr=(pointer+value-1u)&65535u;
                     bool valid=!value || (addr>=0x6000u && addr<0x8000u);
-                    bool ok=theron_v1_scene_ground_dispatch(&source,&setup,world,0x68,
+                    bool ok=theron_v1_scene_ground_dispatch(&source,&setup,world,0x68,(uint8_t)selector,
                         (uint8_t)value,(uint8_t)family,(uint8_t)low,view,&bank,&out);
                     assert(ok==valid);
                     if (!ok) { assert(!memcmp(&out,&before,sizeof out)); continue; }
@@ -85,15 +86,17 @@ static int run(const char *path,const char *md5)
             }
         }
     }
+    }
     TheronV1SceneGroundDispatch out,before;
     memset(&out,0x55,sizeof out); before=out;
     bank.fail=true; setup.value_47=0x40;
-    assert(!theron_v1_scene_ground_dispatch(&source,&setup,world,0x68,1,0x40,0,view,&bank,&out));
+    assert(!theron_v1_scene_ground_dispatch(&source,&setup,world,0x68,4,0,0x40,0,view,&bank,&out));
+    assert(!theron_v1_scene_ground_dispatch(&source,&setup,world,0x68,0,1,0x40,0,view,&bank,&out));
     assert(!memcmp(&out,&before,sizeof out));
-    assert(theron_v1_scene_ground_dispatch(&source,&setup,world,0x68,0,0x40,0,view,&bank,&out));
+    assert(theron_v1_scene_ground_dispatch(&source,&setup,world,0x68,0,0,0x40,0,view,&bank,&out));
     assert(!out.descriptor_written);
     world->track02_spawn_source.source_md5[0]^=1;
-    assert(!theron_v1_scene_ground_dispatch(&source,&setup,world,0x68,0,0x40,0,view,&bank,&out));
+    assert(!theron_v1_scene_ground_dispatch(&source,&setup,world,0x68,0,0,0x40,0,view,&bank,&out));
     free(world); free(media);
     return 0;
 }

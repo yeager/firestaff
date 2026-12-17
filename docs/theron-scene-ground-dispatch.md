@@ -6,7 +6,8 @@ entry with nonzero $47, the source sets X=0 and calls $AC24 (US $AC32),
 then $B02D (US $B0B0) with an inline list of six tagged handlers.
 
 $AC24 returns immediately when $4D is zero. Otherwise it maps
-$00+$0C, loads the facing pointer from $6A2B (US $69FF), and reads
+$00+$0C, doubles the live $29 index, loads the pointer from $6A2B
+(US $69FF), and reads
 the byte at offset $4D-1. Three times that byte, reduced to eight
 bits, indexes the source tables after adding the first index-table
 byte. The four results are written to the inline slots after the
@@ -28,7 +29,8 @@ The caller supplies stable bank views, owns the inline slots and
 applies the ordered calls. Unavailable or out-of-page data is rejected.
 
 The optional test checks JP/US BIN and ISO instruction spans, all
-$4D values, facings, family values and low masks using a controlled
+$4D values, independent $29 indices and party facings, family values
+and low masks using a controlled
 authentic bank view. It checks ordered handler selection, rejected
 source data and unavailable bank behavior. These combinations are
 format tests and do not establish live gameplay reachability. Set

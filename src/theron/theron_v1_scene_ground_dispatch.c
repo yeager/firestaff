@@ -87,14 +87,14 @@ bool theron_v1_scene_ground_dispatch_read(const uint8_t *track,size_t size,
 }
 
 bool theron_v1_scene_ground_dispatch(const TheronV1SceneGroundDispatchSource *source,
-    const TheronV1SceneTileSetup *setup,const Theron_V1_World *world,uint8_t base,
+    const TheronV1SceneTileSetup *setup,const Theron_V1_World *world,uint8_t base,uint8_t index_29,
     uint8_t value_4d,uint8_t live_47,uint8_t live_48,TheronV1SceneGroundBankView view,void *context,
     TheronV1SceneGroundDispatch *out)
 {
     if (!source || source->tag!=DISPATCH_TAG || !setup || !world || !view || !out ||
         setup->gate.draw_entry!=(source->jp ? 0xb09eu : 0xb121u) ||
         !setup->value_47 || !theron_scene_world_source_matches(world,source->track02_md5) ||
-        world->party.leader_dir<0 || world->party.leader_dir>=4) return false;
+        index_29>3u) return false;
     uint8_t bank=(uint8_t)(base+12u);
     TheronV1SceneGroundDispatch r={0};
     if (value_4d) {
@@ -102,16 +102,17 @@ bool theron_v1_scene_ground_dispatch(const TheronV1SceneGroundDispatchSource *so
         if (!view(context,bank,&table) || table.bank!=bank || !table.bytes ||
             table.size>8192u) return false;
         r.mpr3_at_lookup=bank;
-        unsigned facing=(unsigned)world->party.leader_dir;
+        /* $AC24 loads X from $29, then doubles it. */
+        unsigned selector=index_29;
         unsigned pointers=source->jp ? 0xa2bu : 0x9ffu;
         unsigned indices=source->jp ? 0x1039u : 0x100du;
         unsigned d0=source->jp ? 0x1042u : 0x1016u;
         unsigned d1=source->jp ? 0x1048u : 0x101cu;
         unsigned d2=source->jp ? 0x104eu : 0x1022u;
         unsigned d3=source->jp ? 0x1054u : 0x1028u;
-        if (pointers+2u*facing+1u>=table.size || d3>=table.size) return false;
-        uint16_t ptr=(uint16_t)(table.bytes[pointers+2u*facing] |
-            (unsigned)table.bytes[pointers+2u*facing+1u]<<8u);
+        if (pointers+2u*selector+1u>=table.size || d3>=table.size) return false;
+        uint16_t ptr=(uint16_t)(table.bytes[pointers+2u*selector] |
+            (unsigned)table.bytes[pointers+2u*selector+1u]<<8u);
         uint16_t address=(uint16_t)(ptr+(unsigned)value_4d-1u);
         if (address<0x6000u || address>=0x8000u ||
             (unsigned)(address-0x6000u)>=table.size || indices>=table.size) return false;
