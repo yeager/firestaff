@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Authenticate the evidence before comparing title graph projections."""
+import csv
 import hashlib
+import struct
 import os
 from pathlib import Path
 import subprocess
@@ -88,6 +90,22 @@ def main():
         env = dict(os.environ, FIRESTAFF_NEXUS_RETAINED_QUEUE_CSV=queue)
         game_queue = str(Path(directory) / "new-game-queue.csv")
         if new_game:
+            packets = []
+            with (Path(new_game) / "vdp1-command-trace.csv").open(newline="") as trace_file:
+                for row in csv.DictReader(trace_file):
+                    if int(row["frame"]) != 1605 or int(row["word0"], 0) & 15 != 2:
+                        continue
+                    words = [int(row[f"word{i}"], 0) for i in range(16)]
+                    if (words[2] >> 3) & 7 not in (1, 5):
+                        raise ValueError("Unsupported captured texture mode")
+                    if (int(row["local_x"], 0), int(row["local_y"], 0)) != (160, 112):
+                        raise ValueError("Unexpected captured local coordinates")
+                    packets.append(struct.pack("<16H", *words))
+            if len(packets) != 138:
+                raise ValueError("Unexpected captured draw count")
+            packet_path = Path(directory) / "captured-packets.bin"
+            packet_path.write_bytes(b"".join(packets))
+            env["FIRESTAFF_NEXUS_NEW_GAME_PACKETS"] = str(packet_path)
             env["FIRESTAFF_NEXUS_NEW_GAME_QUEUE_CSV"] = game_queue
         result = subprocess.run([sys.argv[1], *map(str, paths)], env=env, check=False)
         if result.returncode:

@@ -15,6 +15,7 @@
 #include "nexus_v1_scene_depth_bucket.h"
 #include "nexus_v1_scene_vram_pool.h"
 #include "nexus_v1_scene_vdp1_raster.h"
+#include "nexus_v1_vdp1_ymir_stepper_internal.h"
 #include "nexus_v1_vdp2_scene_compositor.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -166,6 +167,78 @@ static int retail_extended_meshes(const char *directory)
 
 /* Export the native word surface for local capture comparison. The file is
  * explicitly requested by the test caller and is never part of the repository. */
+/* Replay authenticated capture packets in their original order. This isolates
+ * the stepper from source scene selection and grants no renderer admission. */
+static int replay_new_game_packets(const char *packet_path, const uint8_t *vram,
+    const uint8_t *vram_le, const uint8_t *fbs)
+{
+    static Nexus_V1_SceneVdp1WordSurface surface;
+    uint8_t palette[32];
+    uint8_t *packets;
+    int bytes, k;
+    size_t i;
+    if (!packet_path || !(packets = load(packet_path, &bytes))) return 0;
+    if (bytes != 138 * 32) { free(packets); return 0; }
+    memset(&surface, 0, sizeof(surface));
+    memset(surface.command_owner, 0xff, sizeof(surface.command_owner));
+    for (k = 0; k < 138; ++k) {
+        const uint8_t *p = packets + k * 32;
+        unsigned colour = p[6] | (unsigned)p[7] << 8;
+        unsigned source = p[8] | (unsigned)p[9] << 8;
+        unsigned size = p[10] | (unsigned)p[11] << 8;
+        unsigned mode = (p[4] >> 3) & 7u;
+        size_t image = (size_t)source * 8u, clut = (size_t)colour * 8u;
+        size_t length = ((size >> 8) & 63u) * 8u * (size & 255u);
+        Nexus_V1_Vdp1YmirCaptureInput input = {0};
+        Nexus_V1_Vdp1YmirCaptureReceipt receipt;
+        if (mode == 1) length /= 2u;
+        else if (mode == 5) length *= 2u;
+        else { free(packets); return 0; }
+        if (image > 0x80000u || length > 0x80000u - image ||
+            (mode == 1 && (clut > 0x80000u || 32u > 0x80000u - clut))) {
+            free(packets); return 0;
+        }
+        if (mode == 1) memcpy(palette, vram_le + clut, sizeof(palette));
+        input.command = p; input.command_size = 32;
+        input.texture_bytes = vram + image; input.texture_size = (int)length;
+        input.palette_bytes = mode == 1 ? palette : NULL;
+        input.palette_size = mode == 1 ? 32 : 0;
+        input.vdp1_vram = vram_le; input.vdp1_vram_size = 0x80000;
+        input.command_capture_verified = input.texture_capture_verified = 1;
+        input.vdp1_vram_hash_verified = input.local_origin_verified = 1;
+        input.system_clip_verified = input.user_clip_verified = 1;
+        input.even_odd_coord_select_verified = input.single_density_verified = 1;
+        input.local_origin_x = 160; input.local_origin_y = 112;
+        input.sys_clip_h = input.user_clip_x1 = 319;
+        input.sys_clip_v = input.user_clip_y1 = 223;
+        input.command_index = (uint16_t)k;
+        if (k == 0) {
+            input.texture_capture_verified = 0;
+            if (nexus_v1_vdp1_ymir_capture_rasterize_words_distorted(
+                    &surface, &input, &receipt, mode)) { free(packets); return 0; }
+            input.texture_capture_verified = 1;
+            input.command_capture_verified = 0;
+            if (nexus_v1_vdp1_ymir_capture_rasterize_words_distorted(
+                    &surface, &input, &receipt, mode)) { free(packets); return 0; }
+            input.command_capture_verified = 1;
+        }
+        if (!nexus_v1_vdp1_ymir_capture_rasterize_words_distorted(
+                &surface, &input, &receipt, mode) || !receipt.capture_only ||
+            receipt.source_image_join_verified || receipt.palette_join_verified ||
+            !receipt.texture_capture_verified || receipt.renderer_permitted) {
+            free(packets); return 0;
+        }
+    }
+    free(packets);
+    for (i = 0; i < NEXUS_FB_W * NEXUS_FB_H; ++i) {
+        size_t off = ((i / NEXUS_FB_W) * 512u + i % NEXUS_FB_W) * 2u;
+        uint16_t actual = (uint16_t)((uint16_t)fbs[off] << 8 | fbs[off + 1]);
+        if (surface.words[i] != actual) return 0;
+    }
+    puts("New Game captured VDP1 packet replay: 71680 exact words");
+    return 1;
+}
+
 static int dump_word_surface(const char *path, const Nexus_V1_SceneVdp1WordSurface *surface,
                              int owners)
 {
@@ -1404,6 +1477,9 @@ int main(int argc, char **argv)
                                                         if (written < 0 || (size_t)written >= sizeof(path) ||
                                                             !(fbs = load(path, &vram_bytes)) ||
                                                             vram_bytes != 0x80000) return 113;
+                                                        if (!replay_new_game_packets(
+                                                                getenv("FIRESTAFF_NEXUS_NEW_GAME_PACKETS"),
+                                                                captured_vram, level_vram_le, fbs)) return 117;
                                                         for (bank_index = 0; bank_index < 2; ++bank_index) {
                                                             size_t equal = 0, native_only = 0, captured_only = 0;
                                                             size_t different = 0;

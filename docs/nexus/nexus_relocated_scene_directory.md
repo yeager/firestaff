@@ -559,8 +559,9 @@ light direction, Gouraud tables and VDP2 state. It compares the source queue
 with the New Game frame-1605 command trace. All 132 generated textured packets
 match the capture, including Gouraud addresses. The capture contains 138
 textured commands and the source queue has 129 ordered matches. The six
-capture-only commands are identified as ceiling textures in the retained
-static-surface audit. The current native VDP1 surface has 63,153 equal nonzero
+capture-only commands use LEV01 texture descriptor 7. The retained static
+surface audit classified them by their screen positions as ceiling draws.
+Their source geometry ownership remains unverified. The current native VDP1 surface has 63,153 equal nonzero
 words, 7,373 differing nonzero words and 1,154 capture-only words. No native-only
 words occur in this test. The regression checks a minimum of 63,000 equal
 words and compares the generated packets. Ceiling generation, command order,
@@ -653,3 +654,13 @@ There are 1,154 capture-only words and no native-only words. The largest two
 native owners are ground faces 14 and 13 with 1,270 and 1,236 differing words.
 Their packets match the captured packets. The comparison identifies where to
 investigate rasterization and ordering and does not establish the cause.
+
+## Captured New Game packet replay
+
+The optional real-data test replays the 138 textured commands from the
+hash-verified frame-1605 trace in capture order, using the matching captured
+VDP1 image and palette spans. All 71,680 visible words match the captured
+framebuffer. The capture-only entry point reports no retail source join and
+grants no renderer permission. This comparison checks the integer stepper
+and captured command sequence. The source scene still needs to generate the
+six missing commands and establish their ordering.

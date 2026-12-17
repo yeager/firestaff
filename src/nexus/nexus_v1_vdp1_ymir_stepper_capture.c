@@ -435,8 +435,13 @@ static int rasterize_distorted(
        (expected_color_mode == 4U && native_source && !in->source_image_join_verified)||
        (!native_source && !in->command_capture_verified)||
        (expected_color_mode == 0U && !in->source_image_join_verified)||
-       (expected_color_mode == 1U && (!in->source_image_join_verified||!in->palette_join_verified))||
-       (expected_color_mode == 5U && !in->direct_source_join_verified)||
+       (expected_color_mode == 1U && (native_source
+           ? (!in->source_image_join_verified || !in->palette_join_verified)
+           : (!in->texture_capture_verified &&
+              (!in->source_image_join_verified || !in->palette_join_verified)))) ||
+       (expected_color_mode == 5U && (native_source
+           ? !in->direct_source_join_verified
+           : (!in->texture_capture_verified && !in->direct_source_join_verified))) ||
        !in->local_origin_verified||!in->system_clip_verified||
        !in->single_density_verified||in->sys_clip_h<0||in->sys_clip_h>511||
        in->sys_clip_v<0||in->sys_clip_v>511||
@@ -481,10 +486,11 @@ static int rasterize_distorted(
         *tmp=*surface;
     }
     rec.command_verified=1;
-    rec.texture_capture_verified = expected_color_mode == 4U && !native_source;
+    rec.texture_capture_verified = !native_source && in->texture_capture_verified;
     rec.source_image_join_verified = native_source || expected_color_mode == 0U ||
-        expected_color_mode == 1U || expected_color_mode == 5U;
-    rec.palette_join_verified=expected_color_mode == 1U;
+        (expected_color_mode == 1U && in->source_image_join_verified) ||
+        (expected_color_mode == 5U && in->direct_source_join_verified);
+    rec.palette_join_verified=expected_color_mode == 1U && in->palette_join_verified;
     rec.local_origin_verified=rec.system_clip_verified=1;
     rec.user_clip_verified=userclip?1:0; rec.single_density_verified=1;
     rec.gouraud_verified=gouraud?1:0; rec.gouraud_applied=gouraud?1:0;
@@ -593,6 +599,15 @@ int nexus_v1_vdp1_ymir_rasterize_source_words_distorted(
 {
     if (color_mode != 1U && color_mode != 5U) return 0;
     return rasterize_distorted(NULL, input, receipt, color_mode, 1, surface);
+}
+
+int nexus_v1_vdp1_ymir_capture_rasterize_words_distorted(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *input,
+    Nexus_V1_Vdp1YmirCaptureReceipt *receipt, unsigned int color_mode)
+{
+    if (!input || !input->texture_capture_verified || (color_mode != 1U && color_mode != 5U)) return 0;
+    return rasterize_distorted(NULL, input, receipt, color_mode, 0, surface);
 }
 
 int nexus_v1_vdp1_ymir_capture_rasterize_mode1_distorted(
