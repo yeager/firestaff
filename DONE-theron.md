@@ -1,3 +1,7 @@
+## 2026-12-17 — preserve peripherals through native handoff
+
+- Transfer the live timer, ADPCM DMA and peripheral register ownership to stage two. JP/US tests verify pending RAM writes and register access after handoff on trv2.
+
 ## 2026-12-17 — add native boot transport
 
 - Read the first three game sectors through the CD drive into live mapped RAM and verify each byte against the authentic regional receipt. JP/US tests pass on trv2. CPU handoff and full launch integration remain open.

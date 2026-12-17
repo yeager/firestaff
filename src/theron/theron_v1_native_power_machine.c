@@ -13,14 +13,14 @@ bool theron_v1_native_power_machine_bind(TheronV1NativePowerMachine *m,
 
 bool theron_v1_native_power_machine_next_frame(TheronV1NativePowerMachine *m)
 {
-    return m && m->bound && m->owner && !m->boundary && !m->owner->scanout.active &&
+    return m && m->bound && m->owner && !m->owner->handed_off && !m->boundary && !m->owner->scanout.active &&
         theron_v1_native_reset_timed_next_frame(&m->owner->reset);
 }
 
 TheronV1PowerMachineResult theron_v1_native_power_machine_step(
     TheronV1NativePowerMachine *m,uint64_t budget)
 {
-    if (!m || !m->bound || !m->owner || !m->owner->bound)
+    if (!m || !m->bound || !m->owner || !m->owner->bound || m->owner->handed_off)
         return THERON_POWER_MACHINE_INVALID;
     if (m->boundary) return THERON_POWER_MACHINE_BOUNDARY;
     TheronV1NativePowerOn *o=m->owner;

@@ -3,11 +3,11 @@
 static uint8_t live_irq_status(const TheronV1NativePowerOn *o,uint8_t fallback)
 {
     uint8_t status=fallback&4u;
-    if (o->line.timer) status=theron_v1_huc_timer_pending(o->line.timer) ? 4u : 0u;
-    if (o->line.display && o->line.display->irq_asserted) status|=2u;
-    if (o->line.cd && (theron_v1_cd_drive_irq_pending(o->line.cd) ||
-        (o->adpcm_bus.half && (o->line.cd->port2&4u)) ||
-        (o->adpcm_bus.end && (o->line.cd->port2&8u)))) status|=1u;
+    if (o->io_line->timer) status=theron_v1_huc_timer_pending(o->io_line->timer) ? 4u : 0u;
+    if (o->io_line->display && o->io_line->display->irq_asserted) status|=2u;
+    if (o->io_line->cd && (theron_v1_cd_drive_irq_pending(o->io_line->cd) ||
+        (o->adpcm_bus.half && (o->io_line->cd->port2&4u)) ||
+        (o->adpcm_bus.end && (o->io_line->cd->port2&8u)))) status|=1u;
     return status;
 }
 static bool irq_register(uint32_t a)
@@ -17,10 +17,10 @@ static bool irq_register(uint32_t a)
 static bool read_io(void *context,uint32_t a,uint8_t *v)
 {
     TheronV1NativePowerOn *o=context;
-    if (o->line.timer && a>=0x1fec00u && a<=0x1fefffu) {
+    if (o->io_line->timer && a>=0x1fec00u && a<=0x1fefffu) {
         uint8_t open_bus;
         if (!o->raw.read_other(o->raw.other_context,a,&open_bus)) return false;
-        return theron_v1_huc_timer_read(o->line.timer,(uint8_t)(a&1u),open_bus,v);
+        return theron_v1_huc_timer_read(o->io_line->timer,(uint8_t)(a&1u),open_bus,v);
     }
     if (irq_register(a)) {
         if (!(a&1u)) { *v=o->irq_disable_mask; return true; }
@@ -34,33 +34,33 @@ static bool read_io(void *context,uint32_t a,uint8_t *v)
     if (a==0x1ff80bu) { *v=o->adpcm_dma; return true; }
     if (a==0x1ff80au || a==0x1ff80cu || a==0x1ff80du)
         return theron_v1_adpcm_dma_read(&o->adpcm_bus,(uint8_t)a,
-            o->line.master.elapsed_master,v);
+            o->io_line->master.elapsed_master,v);
     if (a==0x1ff000u) return theron_v1_scene_physical_pad_read(&o->pad,a,v);
     if (a==0x1ff803u) {
         uint8_t other,cd;
         if (!o->raw.read_other(o->raw.other_context,a,&other) ||
-            !theron_v1_cd_drive_read(o->line.cd,a,&cd)) return false;
+            !theron_v1_cd_drive_read(o->io_line->cd,a,&cd)) return false;
         *v=(uint8_t)((other&~0x6eu)|(cd&0x62u)|
             (o->adpcm_bus.half ? 4u : 0u)|(o->adpcm_bus.end ? 8u : 0u));
         return true;
     }
     if (a==0x1ff800u || a==0x1ff801u || a==0x1ff802u ||
-        a==0x1ff804u || a==0x1ff808u) return theron_v1_cd_drive_read(o->line.cd,a,v);
+        a==0x1ff804u || a==0x1ff808u) return theron_v1_cd_drive_read(o->io_line->cd,a,v);
     return o->raw.read_other(o->raw.other_context,a,v);
 }
 static bool write_io(void *context,uint32_t a,uint8_t v)
 {
     TheronV1NativePowerOn *o=context;
-    if (o->line.timer && a>=0x1fec00u && a<=0x1fefffu)
-        return theron_v1_huc_timer_write(o->line.timer,(uint8_t)(a&1u),v);
+    if (o->io_line->timer && a>=0x1fec00u && a<=0x1fefffu)
+        return theron_v1_huc_timer_write(o->io_line->timer,(uint8_t)(a&1u),v);
     if (irq_register(a)) {
         if (!(a&1u)) { o->irq_disable_mask=v&7u; return true; }
-        if (o->line.timer) { theron_v1_huc_timer_ack(o->line.timer); return true; }
+        if (o->io_line->timer) { theron_v1_huc_timer_ack(o->io_line->timer); return true; }
     }
     if (a==0x1ff80bu) { o->adpcm_dma=v; return true; }
     if (a==0x1ff808u || a==0x1ff809u || a==0x1ff80au || a==0x1ff80du) {
         bool ok=theron_v1_adpcm_dma_write(&o->adpcm_bus,(uint8_t)a,
-            o->line.master.elapsed_master,v);
+            o->io_line->master.elapsed_master,v);
         if (ok && a==0x1ff80du && !o->adpcm_device.busy &&
             o->audio.audio->host.device==&o->adpcm_device)
             theron_v1_adpcm_host_reset(&o->audio.audio->host);
@@ -68,7 +68,7 @@ static bool write_io(void *context,uint32_t a,uint8_t v)
     }
     if (a==0x1ff000u) return theron_v1_scene_physical_pad_write(&o->pad,a,v);
     if (a==0x1ff800u || a==0x1ff801u || a==0x1ff802u ||
-        a==0x1ff804u) return theron_v1_cd_drive_write(o->line.cd,a,v);
+        a==0x1ff804u) return theron_v1_cd_drive_write(o->io_line->cd,a,v);
     return o->raw.write_other(o->raw.other_context,a,v);
 }
 bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *o,
@@ -80,6 +80,7 @@ bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *o,
         !cd || !cd->bound || cd->now || !display || !vce || !control || !audio || !scan)
         return false;
     *o=(TheronV1NativePowerOn){.raw=*raw};
+    o->io_line=&o->line;
     uint8_t mpr[8]={0};
     TheronV1SceneColdBusStorage mapped=*raw;
     mapped.read_other=theron_v1_scene_physical_video_io_read;
@@ -97,6 +98,27 @@ bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *o,
     if (!theron_v1_native_reset_timed_bind(&o->reset,&o->bus,&o->cpu,&o->audio,
         THERON_CPU_CLOCK_LOW)) return false;
     o->bound=true; return true;
+}
+
+bool theron_v1_native_power_on_stage2_handoff(TheronV1NativePowerOn *o,
+    TheronV1NativeColdStage2 *out,const Theron_V1_BootProfile *profile,
+    TheronColdServiceSpeed changed,void *context,TheronV1CpuClockSpeed speed)
+{
+    if (!o || !o->bound || o->handed_off || o->scanout.active ||
+        o->reset.busy || o->reset.pending_master || o->audio.busy ||
+        o->cpu.pc!=0x4002 || o->io_line!=&o->line) return false;
+    /* Preserve the non-video peripheral callbacks. The new runtime wraps
+     * these with its own CD and pad adapters. */
+    TheronV1SceneColdBusStorage raw=o->raw;
+    raw.read_other=read_io;
+    raw.write_other=write_io;
+    raw.other_context=o;
+    if (!theron_v1_native_stage2_handoff(out,profile,&o->bus,&o->cpu,&raw,
+            &o->pad,&o->audio,o->video.vce,o->video.vce_control,
+            changed,context,speed)) return false;
+    o->io_line=&out->runtime.line;
+    o->handed_off=true;
+    return true;
 }
 
 static void restore_power_scan_callback(TheronV1NativePowerOn *o,
@@ -149,14 +171,14 @@ Theron_V1_AdpcmDevice *theron_v1_native_power_on_adpcm_device(TheronV1NativePowe
 
 TheronV1ScenePhysicalPad *theron_v1_native_power_on_pad(TheronV1NativePowerOn *o)
 {
-    return o && o->bound ? &o->pad : NULL;
+    return o && o->bound && !o->handed_off ? &o->pad : NULL;
 }
 
 bool theron_v1_native_power_on_irq_sample(TheronV1NativePowerOn *o,
     uint8_t previous_p,TheronV1CpuIrqSample *sample)
 {
     uint8_t status=0;
-    if (!o || !o->bound || !sample || !o->line.display || !o->line.cd) return false;
+    if (!o || !o->bound || o->handed_off || !sample || !o->line.display || !o->line.cd) return false;
     if (!o->line.timer &&
         !o->raw.read_other(o->raw.other_context,0x1ff403u,&status)) return false;
     *sample=(TheronV1CpuIrqSample){previous_p,(uint8_t)(~o->irq_disable_mask&7u),

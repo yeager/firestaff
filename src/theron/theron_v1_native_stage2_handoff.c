@@ -10,6 +10,7 @@ bool theron_v1_native_stage2_handoff(TheronV1NativeColdStage2 *out,
     if (!out || !bus || !bus->bound || !cpu || cpu->pc!=0x4002 || !raw || !pad ||
         !control || !clock || !clock->line || clock->line->vce_control!=control || !clock->audio || clock->busy || clock->faulted ||
         !theron_v1_host_line_clock_can_advance(clock->line,0,0) ||
+        clock->line->callback==theron_v1_incremental_scanout_event ||
         !clock->line->cd || !clock->line->cd->bound ||
         clock->line->cd->now!=clock->line->master.elapsed_master ||
         raw->main_ram!=bus->storage.main_ram || raw->main_size!=bus->storage.main_size ||
@@ -26,6 +27,8 @@ bool theron_v1_native_stage2_handoff(TheronV1NativeColdStage2 *out,
     runtime->host.bus.backup_enabled=bus->backup_enabled;
     runtime->line.master.elapsed_master=old->master.elapsed_master;
     if (!theron_v1_native_cold_runtime_attach_cd(runtime,old->cd) ||
+        (old->timer && !theron_v1_host_line_clock_attach_timer(&runtime->line,old->timer)) ||
+        (old->adpcm_dma && !theron_v1_host_line_clock_attach_adpcm_dma(&runtime->line,old->adpcm_dma)) ||
         !theron_v1_native_cold_runtime_attach_pad(runtime)) {
         *out=(TheronV1NativeColdStage2){0}; return false;
     }

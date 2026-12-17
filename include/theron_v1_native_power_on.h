@@ -15,6 +15,8 @@ typedef struct {
     TheronV1ScenePhysicalVideoIo video;
     TheronV1ScenePhysicalPad pad;
     TheronV1HostLineClock line;
+    /* The peripheral callbacks follow the clock after stage-two handoff. */
+    TheronV1HostLineClock *io_line;
     TheronV1HostAudioClockBridge audio;
     TheronV1NativeResetTimed reset;
     TheronV1IncrementalScanout scanout;
@@ -29,6 +31,12 @@ bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *,
     const TheronV1SceneColdBusStorage *,TheronV1CdDrive *,
     TheronV1VdcDisplayClock *,TheronV1VcePalettePorts *,uint8_t *,
     TheronV1AdpcmSchedule *,TheronV1HostScanCallback,void *);
+/* Transfer at the drained $4002 entry. The power owner remains alive as
+ * the stage-two peripheral I/O owner. Its CPU and clock must not be used
+ * for execution after success. All live device latches and clocks survive. */
+bool theron_v1_native_power_on_stage2_handoff(TheronV1NativePowerOn *,
+    TheronV1NativeColdStage2 *,const Theron_V1_BootProfile *,
+    TheronColdServiceSpeed,void *,TheronV1CpuClockSpeed);
 /* Scan the live VDC/VCE during one power-on frame. Begin at frame origin,
  * finish after the power machine reports FRAME, then advance to the next
  * frame. Abort discards staging without rewinding hardware. */

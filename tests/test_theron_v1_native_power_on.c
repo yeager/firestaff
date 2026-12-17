@@ -36,6 +36,8 @@ static void advance_hardware(TheronV1NativePowerOn *o,uint64_t target)
             assert(theron_v1_host_audio_clock_next_frame(&o->audio));
     }
 }
+static bool speed_change(void *context,bool high)
+{ (void)context; (void)high; return true; }
 static uint8_t *load(const char *path,size_t *size)
 {
     FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
@@ -114,6 +116,40 @@ int main(int argc,char **argv)
     assert(theron_v1_scene_cold_bus_read(&owner->bus,0x1000,&value) && (value&15)==15);
     pad->select=0;
     assert(theron_v1_scene_cold_bus_set_mpr(&owner->bus,0,original_mpr));
+    if (getenv("THERON_TEST_POWER_HANDOFF")) {
+        /* Supply the authenticated loaded boundary to test peripheral ownership
+         * across the handoff independently of the boot sequence. */
+        const uint8_t mapping[]={0xff,0xf8,0x80,0x81,0x82,0x83,0x84,0};
+        for (unsigned i=0;i<8;i++)
+            assert(theron_v1_scene_cold_bus_set_mpr(&owner->bus,i,mapping[i]));
+        memcpy(cd+24u*8192u,p->scene_cold_bootstrap.bytes,sizeof p->scene_cold_bootstrap.bytes);
+        owner->cpu.pc=0x4002;
+        uint64_t used=0;
+        assert(theron_v1_host_audio_clock_advance(&owner->audio,900,1,&used)
+            ==THERON_V1_CLOCK_BRIDGE_ADVANCED && used==900);
+        TheronV1NativeColdStage2 *out=calloc(1,sizeof *out); assert(out);
+        assert(theron_v1_native_power_on_stage2_handoff(owner,out,p,speed_change,NULL,
+            THERON_CPU_CLOCK_HIGH));
+        assert(owner->handed_off && !theron_v1_native_power_on_pad(owner));
+        TheronV1CpuIrqSample sample;
+        assert(!theron_v1_native_power_on_irq_sample(owner,0,&sample));
+        assert(out->runtime.line.timer==&timer &&
+            out->runtime.line.adpcm_dma==&owner->adpcm_bus);
+        TheronV1SceneColdMappedBus *bus=&out->runtime.host.bus;
+        uint8_t v=0;
+        assert(theron_v1_scene_cold_bus_write(bus,0x1402,5));
+        assert(theron_v1_scene_cold_bus_read(bus,0x1402,&v) && v==5);
+        assert(theron_v1_scene_cold_bus_write(bus,0x180b,2));
+        assert(theron_v1_scene_cold_bus_read(bus,0x180b,&v) && v==2);
+        assert(theron_v1_scene_cold_bus_write(bus,0x180a,0x5a));
+        assert(owner->adpcm_bus.write_due>900);
+        assert(theron_v1_host_audio_clock_advance(&out->runtime.audio,300,1,&used)
+            ==THERON_V1_CLOCK_BRIDGE_ADVANCED && used==300);
+        assert(theron_v1_adpcm_read(&owner->adpcm_device,0,&v,1) && v==0x5a);
+        assert(theron_v1_scene_cold_bus_write(bus,0x180b,0));
+        free(out); free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
+        free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;
+    }
     if (getenv("THERON_TEST_POWER_SCANOUT")) {
         Theron_V1_Viewport viewport={0};
         viewport.initialized=1;

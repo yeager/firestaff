@@ -66,6 +66,15 @@ int main(int argc,char **argv)
     TheronV1HostLineClock line={0};
     assert(theron_v1_host_line_clock_bind(&line,&display,&control,0,0,scan,NULL));
     assert(theron_v1_host_line_clock_attach_cd(&line,&drive));
+    TheronV1HucTimer timer;
+    theron_v1_huc_timer_init(&timer);
+    assert(theron_v1_host_line_clock_attach_timer(&line,&timer));
+    Theron_V1_AdpcmDevice *device=calloc(1,sizeof *device); assert(device);
+    theron_v1_adpcm_init(device);
+    uint8_t dma_enabled=0;
+    TheronV1AdpcmDma dma;
+    assert(theron_v1_adpcm_dma_bind(&dma,device,&dma_enabled));
+    assert(theron_v1_host_line_clock_attach_adpcm_dma(&line,&dma));
     TheronV1HostAudioClockBridge clock={0};
     assert(theron_v1_host_audio_clock_bind(&clock,&line,&audio));
     uint64_t used=0;
@@ -73,6 +82,8 @@ int main(int argc,char **argv)
     assert(used==900 && drive.now==900);
     TheronV1SceneColdMappedBus bus={0};
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,true));
+    /* A pending ADPCM write crosses the clock handoff. */
+    assert(theron_v1_adpcm_dma_write(&dma,0x0a,line.master.elapsed_master,0x5a));
     TheronV1NativeColdStage2 *out=calloc(1,sizeof *out); assert(out);
     cpu.pc=0x4001;
     TheronV1ScenePhysicalPad pad={.held=0x91,.select=1};
@@ -82,11 +93,14 @@ int main(int argc,char **argv)
     assert(theron_v1_native_stage2_handoff(out,p,&bus,&cpu,&storage,&pad,&clock,&vce,&control,speed,NULL,THERON_CPU_CLOCK_HIGH));
     assert(!line.bound && clock.faulted && out->runtime.line.master.elapsed_master==900);
     assert(out->runtime.line.cd==&drive && out->runtime.host.bus.backup_enabled);
+    assert(out->runtime.line.timer==&timer && out->runtime.line.adpcm_dma==&dma);
     assert(out->runtime.pad_attached && out->runtime.pad.held==0x91 && out->runtime.pad.select==1);
     assert(out->runtime.host.cpu.pc==0x4002 && out->runtime.audio.audio==&audio);
     assert(theron_v1_host_audio_clock_advance(&out->runtime.audio,300,1,&used)==THERON_V1_CLOCK_BRIDGE_ADVANCED);
     assert(drive.now==1200);
+    uint8_t sample=0;
+    assert(!dma.write_pending && theron_v1_adpcm_read(device,0,&sample,1) && sample==0x5a);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
-    free(out); free(t2); free(t19); free(p); free(main); free(cd); free(vdc);
+    free(device); free(out); free(t2); free(t19); free(p); free(main); free(cd); free(vdc);
     return 0;
 }

@@ -6,7 +6,8 @@
  * The old clock must be drained, at an instruction boundary, and not between
  * frames. The caller has already arbitrated interrupts. raw_storage supplies
  * the original non-video I/O fallback and the identical backing memory.
- * The live CD drive and audio/display/palette owners are preserved. On
+ * The live CD drive, timer, ADPCM DMA and audio/display/palette owners are
+ * preserved as borrowed owners. Keep them alive after handoff. On
  * success the old clock is disabled and the CPU/bus state moves into out.
  * Do not use the old CPU, bus or clock for execution after success.
  * The pad latch and held buttons are preserved in the new runtime.
