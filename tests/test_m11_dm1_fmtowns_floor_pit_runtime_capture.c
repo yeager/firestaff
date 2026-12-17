@@ -158,6 +158,9 @@ static int check_live_pit_variant(M11_GameViewState *state,
     int expected_pixels = 0;
     int matched_pixels = 0;
     int floor_ornament_ordinal = -1;
+    /* COORD.C G2068 places F20J's C007 two rows above F20E's. */
+    const int viewport_y = state->dm1FmtownsStartupReceipt.language ==
+        DM1_FMTOWNS_LANG_JP ? 31 : 33;
     int row;
     int ok = 0;
 
@@ -210,7 +213,7 @@ static int check_live_pit_variant(M11_GameViewState *state,
             int source_x = blit.source_x + column;
             const int source_y = blit.source_y + row;
             const int screen_x = VIEWPORT_X + blit.destination_x + column;
-            const int screen_y = VIEWPORT_Y + blit.destination_y + row;
+            const int screen_y = viewport_y + blit.destination_y + row;
             unsigned char source;
             if (plan->flip_horizontally)
                 source_x = (int)asset->width - 1 - source_x;
