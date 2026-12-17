@@ -63,5 +63,10 @@ interrupt follows the reference's RAM operations.
 The native clock queues timestamped predictor changes for the host mixer.
 Events falling in the same host frame are coalesced. The existing logical
 BIOS playback adapter retains its host-driven clock and cannot start while
-the register player owns the decoder. Fading and analog filtering remain
-outside this model.
+the register player owns the decoder. The native $180F fader follows the pinned [ares I/O register](https://github.com/ares-emulator/ares/blob/43af5c298b70815aa23b165f344c38a8f37b7d97/ares/pce/pcd/io.cpp)
+and [fader clock](https://github.com/ares-emulator/ares/blob/43af5c298b70815aa23b165f344c38a8f37b7d97/ares/pce/pcd/fader.cpp).
+It steps every 9217 PCD clocks, with 1/6000 or 1/2500 volume steps.
+The ADPCM mixer applies the gain at each host frame. The shared CD-DA
+target gain is available to a CD-DA owner at the current clock boundary.
+The reference provides no analog filter response, so analog filtering
+remains unmodeled.

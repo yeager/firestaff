@@ -52,8 +52,11 @@ size_t theron_v1_adpcm_schedule_mix(TheronV1AdpcmSchedule *s,
     size_t n=frames;
     if (n>THERON_V1_ADPCM_MIX_MAX) n=THERON_V1_ADPCM_MIX_MAX;
     if (n>s->pending) n=s->pending;
-    if (s->clocked) theron_v1_adpcm_dma_mix(s->clocked,s->rate,stereo,n);
-    (void)theron_v1_adpcm_host_mix(&s->host,stereo,n);
+    if (s->clocked) {
+        int16_t logical[THERON_V1_ADPCM_MIX_MAX*2u]={0};
+        (void)theron_v1_adpcm_host_mix(&s->host,logical,n);
+        theron_v1_adpcm_dma_mix(s->clocked,s->rate,stereo,logical,n);
+    } else (void)theron_v1_adpcm_host_mix(&s->host,stereo,n);
     s->pending-=(uint32_t)n;
     return n;
 }

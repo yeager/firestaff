@@ -452,7 +452,8 @@ int main(int argc,char **argv)
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0));
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x1c));
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x3c));
-            uint64_t remaining_ticks=1800;
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180f,0x0e));
+            uint64_t remaining_ticks=25000;
             while (remaining_ticks) {
                 uint64_t used=0;
                 TheronV1HostAudioClockResult cr=theron_v1_host_audio_clock_advance(
@@ -471,8 +472,31 @@ int main(int argc,char **argv)
                 assert(pcm[2*j]==pcm[2*j+1]);
                 if (pcm[2*j]) audible=true;
             }
-            assert(audible && owner->adpcm_device.predictor==predicted);
+            assert(audible && frames && owner->adpcm_device.predictor==predicted);
+            uint16_t gain=theron_v1_adpcm_fade_gain(&owner->adpcm_bus,
+                owner->adpcm_bus.mix_tick,false);
+            assert(gain<30000 && pcm[2*(frames-1)]==
+                (int16_t)((int64_t)owner->adpcm_bus.mix_sample*16*gain/30000));
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180f,0));
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180d,0x1c));
+            /* $180F changes the shared fade target and rate on PCD
+             * fader edges. The register keeps its volume on a target
+             * switch and restores unity when disabled. */
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180f,0x0a));
+            uint64_t now=owner->line.master.elapsed_master;
+            const uint64_t den=UINT64_C(37500)*9217u;
+            uint64_t edge=((now*16093u/den+1u)*den+16092u)/16093u;
+            assert(theron_v1_adpcm_fade_gain(&owner->adpcm_bus,now,false)==30000);
+            advance_hardware(owner,edge);
+            assert(theron_v1_adpcm_fade_gain(&owner->adpcm_bus,edge,false)==29995);
+            assert(theron_v1_adpcm_fade_gain(&owner->adpcm_bus,edge,true)==30000);
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180f,0x0c));
+            uint64_t edge2=((edge*16093u/den+1u)*den+16092u)/16093u;
+            advance_hardware(owner,edge2);
+            assert(theron_v1_adpcm_fade_gain(&owner->adpcm_bus,edge2,true)==29983);
+            assert(theron_v1_adpcm_fade_gain(&owner->adpcm_bus,edge2,false)==30000);
+            assert(theron_v1_scene_cold_bus_write(&owner->bus,0x180f,0));
+            assert(theron_v1_adpcm_fade_gain(&owner->adpcm_bus,edge2,true)==30000);
             assert(owner->line.master.elapsed_master==drive.now);
             free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
             free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;

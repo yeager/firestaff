@@ -71,7 +71,7 @@ bool theron_v1_adpcm_dma_bind(TheronV1AdpcmDma *d,Theron_V1_AdpcmDevice *device,
 {
     if (!d || !device || !enabled || !host_rate) return false;
     *d=(TheronV1AdpcmDma){.device=device,.enabled=enabled,.host_rate=host_rate,
-        .divider=1,.bound=true};
+        .divider=1,.fade_live={.volume=30000},.fade_mix={.volume=30000},.bound=true};
     return true;
 }
 bool theron_v1_adpcm_dma_read(TheronV1AdpcmDma *d,uint8_t port,uint64_t now,uint8_t *v)
@@ -210,14 +210,58 @@ bool theron_v1_adpcm_dma_sync(TheronV1AdpcmDma *d,TheronV1CdDrive *cd,uint64_t n
     return true;
 }
 
-static int16_t mix_sample(int16_t input,int16_t sample)
+/* Ares PCD::main clocks the fader every 9217 PCD clocks. The
+ * reference steps by 1/6000 or 1/2500 per fader clock. */
+static uint64_t fade_index(uint64_t now)
 {
-    int32_t n=(int32_t)input+(int32_t)sample*16;
+    const uint64_t den=UINT64_C(37500)*9217u;
+    return (now/den)*16093u+((now%den)*16093u)/den;
+}
+static uint16_t fade_volume(TheronV1FadeState f,uint64_t now)
+{
+    if (!(f.control&8u) || now<=f.tick) return f.volume;
+    uint64_t ticks=fade_index(now)-fade_index(f.tick);
+    unsigned step=(f.control&4u) ? 12u : 5u;
+    if (ticks>=(f.volume+step-1u)/step) return 0;
+    return (uint16_t)(f.volume-ticks*step);
+}
+uint16_t theron_v1_adpcm_fade_gain(const TheronV1AdpcmDma *d,uint64_t now,bool cdda)
+{
+    if (!d || !d->bound || now<d->fade_live.tick) return 0;
+    uint8_t control=d->fade_live.control;
+    if (!(control&8u) || ((control&2u)==0)!=cdda) return 30000;
+    return fade_volume(d->fade_live,now);
+}
+bool theron_v1_adpcm_fade_write(TheronV1AdpcmDma *d,uint64_t now,uint8_t control)
+{
+    if (!d || !d->bound || now<d->fade_live.tick) return false;
+    if (control==d->fade_live.control) return true;
+    TheronV1FadeState next={.tick=now,.control=control,
+        .volume=(control&8u) ? fade_volume(d->fade_live,now) : 30000u};
+    if (d->fade_count) {
+        unsigned last=(d->fade_head+d->fade_count-1u)%THERON_V1_ADPCM_PCM_EVENTS;
+        uint64_t a,b;
+        if (!frame_at(d->fade_events[last].tick,d->host_rate,&a) ||
+            !frame_at(now,d->host_rate,&b) || a>b) return false;
+        if (a==b) {
+            d->fade_events[last]=next; d->fade_live=next; return true;
+        }
+    }
+    if (d->fade_count==THERON_V1_ADPCM_PCM_EVENTS) return false;
+    unsigned slot=(d->fade_head+d->fade_count++)%THERON_V1_ADPCM_PCM_EVENTS;
+    d->fade_events[slot]=next; d->fade_live=next;
+    return true;
+}
+static int16_t mix_sample(int16_t input,int16_t logical,int16_t sample,uint16_t gain)
+{
+    int64_t contribution=(int64_t)logical+(int64_t)sample*16;
+    int64_t n=input+contribution*gain/30000;
     return (int16_t)(n>INT16_MAX ? INT16_MAX : n<INT16_MIN ? INT16_MIN : n);
 }
-void theron_v1_adpcm_dma_mix(TheronV1AdpcmDma *d,uint32_t rate,int16_t *out,size_t frames)
+void theron_v1_adpcm_dma_mix(TheronV1AdpcmDma *d,uint32_t rate,int16_t *out,
+    const int16_t *logical,size_t frames)
 {
-    if (!d || !d->bound || !rate || !out) return;
+    if (!d || !d->bound || !rate || rate!=d->host_rate || !out) return;
     uint64_t denominator=(uint64_t)rate*11u;
     for (size_t i=0;i<frames;i++) {
         uint64_t phase=d->mix_remainder+UINT64_C(236250000);
@@ -229,7 +273,15 @@ void theron_v1_adpcm_dma_mix(TheronV1AdpcmDma *d,uint32_t rate,int16_t *out,size
             d->pcm_head=(d->pcm_head+1u)%THERON_V1_ADPCM_PCM_EVENTS;
             --d->pcm_count;
         }
-        out[2u*i]=mix_sample(out[2u*i],d->mix_sample);
-        out[2u*i+1u]=mix_sample(out[2u*i+1u],d->mix_sample);
+        while (d->fade_count && d->fade_events[d->fade_head].tick<=d->mix_tick) {
+            d->fade_mix=d->fade_events[d->fade_head];
+            d->fade_head=(d->fade_head+1u)%THERON_V1_ADPCM_PCM_EVENTS;
+            --d->fade_count;
+        }
+        uint16_t gain=((d->fade_mix.control&0x0au)==0x0au) ?
+            fade_volume(d->fade_mix,d->mix_tick) : 30000u;
+        out[2u*i]=mix_sample(out[2u*i],logical ? logical[2u*i] : 0,d->mix_sample,gain);
+        out[2u*i+1u]=mix_sample(out[2u*i+1u],logical ? logical[2u*i+1u] : 0,
+            d->mix_sample,gain);
     }
 }

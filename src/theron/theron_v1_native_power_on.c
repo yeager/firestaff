@@ -58,6 +58,8 @@ static bool write_io(void *context,uint32_t a,uint8_t v)
         if (o->io_line->timer) { theron_v1_huc_timer_ack(o->io_line->timer); return true; }
     }
     if (a==0x1ff80bu) { o->adpcm_dma=v; return true; }
+    if (a==0x1ff80fu)
+        return theron_v1_adpcm_fade_write(&o->adpcm_bus,o->io_line->master.elapsed_master,v);
     if (a==0x1ff808u || a==0x1ff809u || a==0x1ff80au ||
         a==0x1ff80du || a==0x1ff80eu) {
         if (a==0x1ff80du && (v&0x20u) && !o->adpcm_device.busy &&

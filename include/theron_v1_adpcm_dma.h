@@ -7,6 +7,8 @@
  * Time is measured in project master ticks from the common power-on epoch. */
 #define THERON_V1_ADPCM_PCM_EVENTS 8192u
 typedef struct { uint64_t tick; int16_t sample; } TheronV1AdpcmPcmEvent;
+/* Volume is in 1/30000 units, supporting both reference fade steps. */
+typedef struct { uint64_t tick; uint16_t volume; uint8_t control; } TheronV1FadeState;
 typedef struct TheronV1AdpcmDma {
     Theron_V1_AdpcmDevice *device;
     uint8_t *enabled;
@@ -20,6 +22,8 @@ typedef struct TheronV1AdpcmDma {
     int16_t mix_sample;
     bool playing,low_nibble;
     TheronV1AdpcmPcmEvent pcm[THERON_V1_ADPCM_PCM_EVENTS];
+    TheronV1FadeState fade_live,fade_mix,fade_events[THERON_V1_ADPCM_PCM_EVENTS];
+    unsigned fade_head,fade_count;
     bool write_pending,read_pending,dma_ack_pending,half,end,bound;
 } TheronV1AdpcmDma;
 
@@ -34,6 +38,11 @@ bool theron_v1_adpcm_dma_write(TheronV1AdpcmDma *,uint8_t port,
  * advances at RAM deadlines and CD request/acknowledge edges. */
 bool theron_v1_adpcm_dma_sync(TheronV1AdpcmDma *,TheronV1CdDrive *,uint64_t now);
 uint64_t theron_v1_adpcm_dma_next_event(const TheronV1AdpcmDma *);
-/* Consume native register-playback events at the host frame rate. */
-void theron_v1_adpcm_dma_mix(TheronV1AdpcmDma *,uint32_t rate,int16_t *,size_t frames);
+/* Write $180F at the current master boundary. Gain queries are valid at
+ * or after the last write. Units range from 0 to 30000. */
+bool theron_v1_adpcm_fade_write(TheronV1AdpcmDma *,uint64_t now,uint8_t control);
+uint16_t theron_v1_adpcm_fade_gain(const TheronV1AdpcmDma *,uint64_t now,bool cdda);
+/* Mix clocked and logical ADPCM contributions with the timed fade. */
+void theron_v1_adpcm_dma_mix(TheronV1AdpcmDma *,uint32_t rate,int16_t *,
+    const int16_t *logical,size_t frames);
 #endif
