@@ -26,7 +26,8 @@ int nexus_v1_scene_depth_bucket(const int32_t depths[4], uint32_t visibility,
         if (depths[i]>hi) hi=depths[i];
         sum+=(uint32_t)depths[i];
     }
-    if (hi<0) return 0;
+    /* 0608f1d2 branches to the visible path only for negative max Z. */
+    if (hi>=0) return 0;
     /* 0608f29c: batch modes 1/0x1001 override the face's 0x3000 bits.
      * With no override, 0 selects min, 0x1000 max, others mean. */
     if (mode) choice=mode==1 ? 1 : mode==0x1001u ? 2 : 3;
