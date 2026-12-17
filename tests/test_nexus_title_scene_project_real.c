@@ -1,5 +1,6 @@
 #include "nexus_v1_title_scene_project.h"
 #include "nexus_v1_title_scene_render.h"
+#include "nexus_v1_saturn_position.h"
 #include "nexus_v1_scene_project_bound_node.h"
 #include "nexus_v1_fixed_projection.h"
 #include "nexus_v1_scene_bank_candidates.h"
@@ -172,6 +173,35 @@ int main(int argc, char **argv)
         !nexus_v1_title_scene_transforms(dgn, (size_t)dgn_size, 32, 31, 5,
             &camera, dm, (size_t)dm_size, parent, parent, transformed, 128, &count))
         return 10;
+    /* Select gameplay geometry around the retail New Game starting cell.
+     * The Y value is supplied by the captured actor; it is not inferred
+     * from the grid. */
+    {
+        const char *path = getenv("FIRESTAFF_NEXUS_GRID_LEVEL01");
+        if (path && *path) {
+            static Nexus_V1_TitleSceneTransform game_nodes[128], direct[128];
+            Nexus_V1_SceneCamera next;
+            Nexus_V1_SceneWindow selected;
+            uint16_t angles[3] = {0, 0x8000, 0};
+            int32_t xz[2], position[3];
+            size_t game_count = 0, direct_count = 0;
+            int level_size;
+            uint8_t *level_data = load(path, &level_size);
+            if (!level_data || !nexus_v1_saturn_position(29, 47, 0, 0, xz))
+                return 73;
+            position[0] = xz[0]; position[1] = 0xe666; position[2] = xz[1];
+            if (!nexus_v1_scene_live_transforms(level_data, (size_t)level_size, 5,
+                    &camera, position, angles, 0, 0, dm, (size_t)dm_size, parent,
+                    parent, &next, &selected, game_nodes, 128, &game_count) ||
+                selected.x != 24 || selected.z != 42 || selected.width != 11 ||
+                selected.height != 11 || game_count != 17 ||
+                !nexus_v1_title_scene_transforms(level_data, (size_t)level_size,
+                    29, 47, 5, &next, dm, (size_t)dm_size, parent, parent,
+                    direct, 128, &direct_count) || direct_count != game_count ||
+                memcmp(game_nodes, direct, game_count * sizeof(*direct))) return 74;
+            free(level_data);
+        }
+    }
     {
         static Nexus_V1_TitleSceneTransform live[128];
         Nexus_V1_SceneCamera next;

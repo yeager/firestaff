@@ -40,6 +40,11 @@ def main():
     # Optional independent gameplay display fixture for the composition
     # dispatch test. The title geometry and gameplay display are deliberately
     # combined only to exercise the two stages, without a parity claim.
+    level01 = os.environ.get("FIRESTAFF_NEXUS_GRID_LEVEL01")
+    if level01 and hashlib.sha256(Path(level01).read_bytes()).hexdigest() != (
+        "b359a89ffa344439b6d0d15de223f3211caa7725b13dfdb4461b579c48f06723"
+    ):
+        raise ValueError(f"Unexpected LEV01 SHA-256: {level01}")
     gameplay_root = os.environ.get("FIRESTAFF_NEXUS_FRAME300_EVIDENCE_DIR")
     if gameplay_root:
         from test_nexus_v1_vdp2_scene_gameplay_real import FILES
