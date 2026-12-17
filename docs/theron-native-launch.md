@@ -362,3 +362,6 @@ self-modifying scratch operands and caller stack.
 The live held-Run path executes the $48AC stage stream and $48DE VCE
 countdown through $4433 on JP and US. Further startup dispatch and dungeon
 scanout remain to be connected.
+
+The held-Run path executes $4433 and the nested $4446 record reader through
+the $4440 far-call boundary. The far-call target remains to be connected.

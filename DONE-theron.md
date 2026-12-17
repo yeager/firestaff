@@ -1,3 +1,7 @@
+## 2026-12-17 — advance held-Run record dispatch
+
+- Execute $4433 and its nested record reader on live JP/US state through the $4440 far-call boundary.
+
 ## 2026-12-17 — compose JP post-ground initial draw
 
 - Verify the bounded $C7DE initial branch against original JP media, including VDC write order and counter wrapping.
