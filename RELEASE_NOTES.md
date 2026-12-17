@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB Atari lateral projectile reflection.
+
 - Restore CSB distant weapon reclamation and CSBWin field bitmap offsets.
 
 - Restore CSB chest possession, wall sensor and launcher behavior, and Atari D4 explosions.

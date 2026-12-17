@@ -2751,3 +2751,9 @@ cursor in existing profile padding. Controlled tests cover allocation
 and unlinking. BLITMASK.C F0132 reads the source offset M734_X in the
 temporary field and mask bitmaps. A planar bitmap test covers offsets
 across unit boundaries and mirrored masks.
+
+## CSB Atari projectile side reflection (2026-12-17)
+
+DUNVIEW.C F0115:5767 reflects lateral projectiles when their direction
+is the next party direction and the aspect lacks a back image. A
+source-plan test covers both lateral aspect types and all directions.

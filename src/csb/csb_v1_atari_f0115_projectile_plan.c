@@ -259,6 +259,11 @@ int csb_v1_atari_f0115_plan_projectile(
             flip_horizontal = input->view_cell == F0115_VIEW_CELL_FRONT_LEFT ||
                               input->view_cell == F0115_VIEW_CELL_BACK_LEFT;
             if (!flip_vertical) flip_horizontal = !flip_horizontal;
+        } else {
+            /* MEDIA009 F0115 uses M017_NEXT(party direction) for the
+             * rotated non-back-graphic cases (DUNVIEW.C:5767). */
+            flip_horizontal = input->projectile_direction ==
+                              ((input->party_direction + 1) & 3);
         }
     } else {
         if (out_plan->aspect_type >= F0115_TYPE_NO_BACK_AND_ROTATION ||
