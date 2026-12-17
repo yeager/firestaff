@@ -142,6 +142,23 @@ int main(void)
         parse_valid = payload && nexus_v1_saturn_bkr_parse(
             image, image_size, entries, NEXUS_V1_SATURN_BKR_MAX_ENTRIES,
             payload, image_size, &receipt);
+        if (parse_valid && receipt.entry_count == 1U) {
+            char label[32], rejected[32];
+            Nexus_V1_SaturnBkrEntry invalid = entries[0];
+            memset(label, 0, sizeof(label));
+            memset(rejected, 0x5a, sizeof(rejected));
+            invalid.comment[9] = '?';
+            if (!nexus_v1_saturn_bkr_format_slot_label(&entries[0], label,
+                                                        sizeof(label)) ||
+                strcmp(label, "B01  0:06 NORMAL") != 0 ||
+                nexus_v1_saturn_bkr_format_slot_label(&entries[0], rejected, 4U) ||
+                nexus_v1_saturn_bkr_format_slot_label(&invalid, rejected,
+                                                       sizeof(rejected)) ||
+                rejected[0] != 0x5a) {
+                fprintf(stderr, "FAIL: retail Load-panel label\n");
+                failed = 1;
+            }
+        }
         if (parse_valid && receipt.entry_count == 1U &&
             entries[0].payload_offset + entries[0].payload_bytes <= image_size) {
             payload_hash_valid =

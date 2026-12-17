@@ -50,3 +50,12 @@ running the projection test to exercise the level-cell checks. The test
 pins Japanese LEV01.DGN and checks valid saved positions, a mismatched level,
 an out-of-bounds coordinate and a blocked cell. The full Continue transition
 and other saved world fields remain unbound.
+
+## Load-panel slot label
+
+`nexus_v1_saturn_bkr_format_slot_label` formats the parsed directory comment
+using the retail callback's trailing difficulty suffix. All four authenticated
+cards exercise the observed `N` to ` NORMAL` path. The `E` to ` EASY`
+branch is supported by retail decompilation and still lacks an authentic
+runtime capture. Unknown suffixes and non-ASCII comments are rejected.
+The formatter does not draw the label or admit the Continue transition.

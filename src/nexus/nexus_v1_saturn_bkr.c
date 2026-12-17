@@ -153,6 +153,28 @@ done:
     return ok;
 }
 
+int nexus_v1_saturn_bkr_format_slot_label(
+    const Nexus_V1_SaturnBkrEntry *entry, char *out, size_t capacity)
+{
+    size_t length = 0, suffix_length;
+    const char *suffix;
+    if (!entry || !out) return 0;
+    while (length < 10U && entry->comment[length]) {
+        unsigned char ch = (unsigned char)entry->comment[length];
+        if (ch < 0x20U || ch > 0x7eU) return 0;
+        ++length;
+    }
+    if (!length) return 0;
+    if (entry->comment[length - 1U] == 'N') suffix = " NORMAL";
+    else if (entry->comment[length - 1U] == 'E') suffix = " EASY";
+    else return 0;
+    suffix_length = strlen(suffix);
+    if (capacity < length + suffix_length) return 0;
+    memcpy(out, entry->comment, length - 1U);
+    memcpy(out + length - 1U, suffix, suffix_length + 1U);
+    return 1;
+}
+
 int nexus_v1_saturn_bkr_parse(
     const uint8_t *image, size_t image_size,
     Nexus_V1_SaturnBkrEntry *entries, size_t entry_capacity,

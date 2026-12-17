@@ -82,6 +82,13 @@ typedef struct {
     Nexus_V1_SaturnBkrNexusPayloadReceipt nexus_payload;
 } Nexus_V1_SaturnBkrNexusFileReceipt;
 
+/* Format the retail Load-panel label from a parsed directory comment.
+ * The retail callback replaces a trailing N or E with NORMAL or EASY.
+ * Other suffixes and non-ASCII comments remain unverified and are rejected.
+ * Failure leaves the destination unchanged. */
+int nexus_v1_saturn_bkr_format_slot_label(
+    const Nexus_V1_SaturnBkrEntry *entry, char *out, size_t capacity);
+
 /* Parse a Saturn Backup RAM image and copy each game payload, in directory
  * order, to caller-owned storage. The destination must be at least image_size
  * bytes, which bounds the total copied payload for every valid card image.
