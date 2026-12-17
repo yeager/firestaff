@@ -32,14 +32,23 @@ bool theron_v1_boot_scene_present_draw_us(TheronV1BootScenePresentationUS *p,
     next.drawn=true; *p=next; return true;
 }
 
+bool theron_v1_boot_scene_present_publish_scan_start_us(
+    TheronV1BootScenePresentationUS *p,const TheronV1VdcDisplayClock *clock,
+    const TheronV1VcePalettePorts *vce)
+{
+    if (!p || !p->drawn || !current_pose(p) || !clock || p->vdc!=clock->device ||
+        !theron_v1_vdc_display_at_start(clock) || !vce ||
+        !theron_vp_publish_native_display_start(p->viewport,p->vdc,vce)) return false;
+    p->drawn=false;
+    return true;
+}
+
 bool theron_v1_boot_scene_present_scan_start_us(TheronV1BootScenePresentationUS *p,
     const TheronV1VdcDisplayClock *clock,const TheronV1VcePalettePorts *vce,
     int presentation_is_v2,int hud_launch_mode,unsigned char *framebuffer,int width,int height)
 {
-    if (!p || !p->drawn || !current_pose(p) || !clock || p->vdc!=clock->device ||
-        !theron_v1_vdc_display_at_start(clock) || !vce || !framebuffer || width<=0 || height<=0 ||
-        !theron_vp_publish_native_display_start(p->viewport,p->vdc,vce)) return false;
-    p->drawn=false;
+    if (!framebuffer || width<=0 || height<=0 ||
+        !theron_v1_boot_scene_present_publish_scan_start_us(p,clock,vce)) return false;
     return theron_v1_boot_runtime_render_frame(p->world,p->viewport,p->assets,
         presentation_is_v2,hud_launch_mode,framebuffer,width,height)!=0;
 }

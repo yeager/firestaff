@@ -15,14 +15,22 @@ static bool publish_at_start(SceneScanContext *ctx)
     bool ok;
     if (s->region==THERON_HOST_SCENE_JP) {
         if (!s->presentation.jp->drawn) return true;
-        ok=theron_v1_boot_scene_present_scan_start_jp(s->presentation.jp,
-            ctx->clock,s->vce,s->presentation_is_v2,s->hud_launch_mode,
-            s->framebuffer,s->width,s->height);
+        if (s->publish_only)
+            ok=theron_v1_boot_scene_present_publish_scan_start_jp(
+                s->presentation.jp,ctx->clock,s->vce);
+        else
+            ok=theron_v1_boot_scene_present_scan_start_jp(s->presentation.jp,
+                ctx->clock,s->vce,s->presentation_is_v2,s->hud_launch_mode,
+                s->framebuffer,s->width,s->height);
     } else {
         if (!s->presentation.us->drawn) return true;
-        ok=theron_v1_boot_scene_present_scan_start_us(s->presentation.us,
-            ctx->clock,s->vce,s->presentation_is_v2,s->hud_launch_mode,
-            s->framebuffer,s->width,s->height);
+        if (s->publish_only)
+            ok=theron_v1_boot_scene_present_publish_scan_start_us(
+                s->presentation.us,ctx->clock,s->vce);
+        else
+            ok=theron_v1_boot_scene_present_scan_start_us(s->presentation.us,
+                ctx->clock,s->vce,s->presentation_is_v2,s->hud_launch_mode,
+                s->framebuffer,s->width,s->height);
     }
     *ctx->publication=ok?THERON_HOST_SCENE_PUBLISHED:THERON_HOST_SCENE_PUBLICATION_FAILED;
     return ok;
@@ -45,7 +53,8 @@ bool theron_v1_host_scene_scan_frame(TheronV1HostSceneScan *s,
     if (!publication) return false;
     *publication=THERON_HOST_SCENE_NO_PUBLICATION;
     if (!s || !clock || !device || !callback || !s->vce ||
-        !s->vce_control || !s->framebuffer || s->width<=0 || s->height<=0)
+        !s->vce_control || (!s->publish_only &&
+        (!s->framebuffer || s->width<=0 || s->height<=0)))
         return false;
     if (s->region==THERON_HOST_SCENE_JP) {
         if (!s->presentation.jp ||

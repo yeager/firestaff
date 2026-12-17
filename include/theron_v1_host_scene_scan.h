@@ -29,6 +29,9 @@ typedef struct {
     int presentation_is_v2, hud_launch_mode;
     unsigned char *framebuffer;
     int width, height;
+    /* Publish to the viewport only. The host can render it later through
+     * theron_v1_boot_runtime_render_frame, with its own framebuffer. */
+    bool publish_only;
 } TheronV1HostSceneScan;
 
 /* Publish a pending draw at the first qualifying active line, before the

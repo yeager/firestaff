@@ -21,6 +21,12 @@ bool theron_v1_boot_scene_present_draw_us(TheronV1BootScenePresentationUS *,
     TheronV1SceneColdShadows *,uint8_t flags[6],uint8_t mode,uint8_t selected_bb);
 /* Publish only at the first active line, before CPU work. The caller owns
  * frame stability. A successful publication consumes the pending draw. */
+/* Publish the qualified VDC/VCE snapshot without accessing a host
+ * framebuffer. The ordinary boot render path can present it later, when the
+ * host owns its framebuffer. Success consumes the pending draw. */
+bool theron_v1_boot_scene_present_publish_scan_start_us(
+    TheronV1BootScenePresentationUS *,const TheronV1VdcDisplayClock *,
+    const TheronV1VcePalettePorts *);
 bool theron_v1_boot_scene_present_scan_start_us(TheronV1BootScenePresentationUS *,
     const TheronV1VdcDisplayClock *,const TheronV1VcePalettePorts *,
     int presentation_is_v2,int hud_launch_mode,unsigned char *,int width,int height);

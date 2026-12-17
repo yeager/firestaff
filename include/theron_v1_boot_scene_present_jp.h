@@ -40,6 +40,12 @@ bool theron_v1_boot_scene_present_display_start_jp(
  * at the first active line, before CPU work. The caller still owns
  * stability of the rest of the frame and palette. A mismatched device,
  * inactive display or unsupported geometry leaves the draw pending. */
+/* Publish the qualified VDC/VCE snapshot without accessing a host
+ * framebuffer. The ordinary boot render path can present it later, when the
+ * host owns its framebuffer. Success consumes the pending draw. */
+bool theron_v1_boot_scene_present_publish_scan_start_jp(
+    TheronV1BootScenePresentationJP *,const TheronV1VdcDisplayClock *,
+    const TheronV1VcePalettePorts *);
 bool theron_v1_boot_scene_present_scan_start_jp(
     TheronV1BootScenePresentationJP *,const TheronV1VdcDisplayClock *,
     const TheronV1VcePalettePorts *,int presentation_is_v2,int hud_launch_mode,

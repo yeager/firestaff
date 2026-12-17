@@ -182,7 +182,7 @@ int main(int argc,char **argv)
     uint8_t control=0;
     TheronV1HostSceneScan scene={.region=THERON_HOST_SCENE_JP,
         .presentation.jp=&present,.vce=&vce,.vce_control=&control,
-        .framebuffer=frame,.width=320,.height=200};
+        .publish_only=true};
     TheronV1HostScenePublication publication=THERON_HOST_SCENE_NO_PUBLICATION;
     ScanAudit audit={.clock=&scan,.presentation=&present,.expect_pending=true};
     publication=THERON_HOST_SCENE_PUBLISHED;
@@ -206,6 +206,9 @@ int main(int argc,char **argv)
     assert(audit.starts==1 && audit.samples==audit.commits && audit.samples==1);
     assert(audit.lines>=262 && audit.phase==0);
     assert(receipt.viewport->native_vdc_frame_ready);
+    /* The M11 draw path supplies its framebuffer after the scan. */
+    assert(theron_v1_boot_runtime_render_frame(receipt.world,receipt.viewport,
+        receipt.assets,0,0,frame,320,200));
     assert(receipt.viewport->fb.w==320 && receipt.viewport->fb.h==200);
     assert(!memcmp(frame,receipt.viewport->fb.data,320*200));
     audit=(ScanAudit){.clock=&scan,.presentation=&present};

@@ -161,7 +161,7 @@ static void run(const char *path,const char *md5)
     uint8_t control=0;
     TheronV1HostSceneScan scene={.region=THERON_HOST_SCENE_US,
         .presentation.us=&present,.vce=&vce,.vce_control=&control,
-        .framebuffer=frame,.width=320,.height=200};
+        .publish_only=true};
     TheronV1HostScenePublication publication=THERON_HOST_SCENE_NO_PUBLICATION;
     ScanAudit audit={.clock=&scan,.presentation=&present};
     ++receipt.world->party.leader_x;
@@ -176,6 +176,9 @@ static void run(const char *path,const char *md5)
     assert(publication==THERON_HOST_SCENE_PUBLISHED && !present.drawn);
     assert(audit.starts==1 && audit.samples==1 && audit.commits==1);
     assert(receipt.viewport->native_vdc_frame_ready);
+    /* The M11 draw path supplies its framebuffer after the scan. */
+    assert(theron_v1_boot_runtime_render_frame(receipt.world,receipt.viewport,
+        receipt.assets,0,0,frame,320,200));
     /* Compare the published indexed snapshot with the live VDC/VCE source. */
     unsigned width=((vdc.ports.registers[0x0b]&0x7fu)+1u)*8u;
     unsigned height=(vdc.ports.registers[0x0d]&0x1ffu)+1u;
