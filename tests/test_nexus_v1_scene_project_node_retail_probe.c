@@ -1,4 +1,5 @@
 #include "nexus_v1_scene_project_node.h"
+#include "nexus_v1_face_visibility.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,7 +29,8 @@ int main(int argc, char **argv)
     Nexus_V1_DgnStructure3MeshEntryReceipt receipt;
     FILE *nodes;
     int level_index;
-    int vertices_only = (argc == 5 || argc == 8) && !strcmp(argv[4], "--vertices");
+    int with_camera = argc == 8 && !strcmp(argv[4], "--camera");
+    int vertices_only = with_camera || ((argc == 5 || argc == 8) && !strcmp(argv[4], "--vertices"));
     int with_flags = argc == 8 && vertices_only;
     if (argc != 4 && !vertices_only) return 2;
     if (with_flags) {
@@ -66,14 +68,23 @@ int main(int argc, char **argv)
                 -0x3e800, -0x3e800, 256, 256, &b, &receipt)) {
             ++accepted; faces += receipt.face_count;
             if (with_flags) {
-                for (i = 0; i < receipt.face_count; ++i)
+                for (i = 0; i < receipt.face_count; ++i) {
+                    int32_t src[3] = {b.normals[i].x, b.normals[i].y, b.normals[i].z}, n[3];
+                    if (with_camera && !nexus_v1_face_transform_normal(node.matrix, src, n)) return 7;
                     printf("F %u %u %d %d %u\n", node.address, node.mesh_address,
                            receipt.entry_index, i, b.flags[i]);
+                    if (with_camera) printf("N %u %u %d %d %d %d %d\n", node.address, node.mesh_address,
+                           receipt.entry_index, i, n[0], n[1], n[2]);
+                }
             }
             if (vertices_only) {
-                for (i = 0; i < receipt.vertex_count; ++i)
+                for (i = 0; i < receipt.vertex_count; ++i) {
                     printf("V %u %u %d %d %u %u %u\n", node.address, node.mesh_address,
                            receipt.entry_index, i, b.masks[i], b.screen[i][0], b.screen[i][1]);
+                    if (with_camera) printf("C %u %u %d %d %d %d %d\n",
+                        node.address, node.mesh_address, receipt.entry_index, i,
+                        b.camera[i].x, b.camera[i].y, b.camera[i].z);
+                }
             }
         }
     }

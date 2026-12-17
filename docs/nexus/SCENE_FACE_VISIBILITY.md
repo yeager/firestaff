@@ -397,3 +397,39 @@ python3 scripts/verify_nexus_ymir_scene_visible_face.py \\
   --scene-library ./scene.so --projection-probe ./nexus_v1_scene_project_node_retail_probe \\
   --root 0x06049b10 --level 1 --frame 1605 --require-matches 108
 ```
+
+## Scene instance comparison
+
+The probe also accepts `--camera DX DY DZ` and emits transformed normals
+and camera-space vertices. The instance verifier reconstructs normal and
+vertex inputs from a visibility trace with a wider write range. It checks
+the first two MAC products against the read snapshot before using the
+record. The write range must include the camera workspace and stack.
+
+For Japanese frame 1605, 27 commands matched a unique scene instance
+using the observed normal, selected vertex and flag before comparing
+screen corners and command fields. Thirteen remained ambiguous and 68
+lacked a matching instance in the available trace. Thirty lacked a unique
+source binding. The scene and command traces are separate runs. Runtime
+selection still needs a source of instance identity independent of capture.
+
+Use the same arguments as the projected visibility verifier, with the
+visibility capture described above, and run
+`scripts/verify_nexus_ymir_scene_instance_face.py`. The probe target is
+unchanged.
+
+## Projected node candidates
+
+`nexus_v1_scene_projected_candidates` consumes a successful node
+projection and its receipt, then produces one candidate per source face
+in order. The caller supplies the material base, override, bounds and
+renderer context for that node. The function preflights every face
+before writing the candidate array. Culled faces retain no write-back.
+The caller owns command ordering and submission. A valid projection
+receipt alone cannot establish the supplied renderer state.
+
+For the instance verifier, include
+`nexus_v1_scene_projected_candidates.c` in the source-face shared library.
+The verifier supplies a bounded single-face view to the node candidate
+assembler. The separate unit test covers multi-face preflight and output
+preservation on failure.
