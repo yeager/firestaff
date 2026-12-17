@@ -45,12 +45,12 @@ static void make_archive(uint8_t *data, size_t size)
 static int verify_retail_load_base(void)
 {
     const char *path = getenv("FIRESTAFF_NEXUS_MENU_BPK_FILE");
+    const char *capture_path = getenv("FIRESTAFF_NEXUS_LOAD_VRAM_FILE");
     uint8_t archive[89060], plane[320 * 224];
     uint64_t hash = UINT64_C(14695981039346656037);
     FILE *file;
     size_t i;
     int x, y;
-    uint64_t span_hash = UINT64_C(14695981039346656037);
     if (!path || !*path) return 1;
     file = fopen(path, "rb");
     if (!file) return 0;
@@ -63,54 +63,35 @@ static int verify_retail_load_base(void)
     memset(plane, 0x7f, sizeof(plane));
     if (nexus_v1_bpk_load_panel_base(archive, sizeof(archive),
                                      plane, sizeof(plane) - 1)) return 0;
+    for (i = 0; i < sizeof(plane); ++i) if (plane[i] != 0x7f) return 0;
+    memset(plane, 0, sizeof(plane));
     if (!nexus_v1_bpk_load_panel_base(archive, sizeof(archive),
                                       plane, sizeof(plane))) return 0;
-    for (y = 0; y < 224; ++y) {
-        for (x = 0; x < 320; ++x) {
-            uint8_t value = plane[y * 320 + x];
-            if (x >= 16 && x < 244 && y >= 112 && y < 212) {
-                hash ^= value;
-                hash *= UINT64_C(1099511628211);
-            } else if (y == 7 && x >= 111 && x < 197) {
-                /* Index zero is skipped by the retail row writer. */
-                span_hash ^= value == 0x7f ? 0 : value;
-                span_hash *= UINT64_C(1099511628211);
-            } else if (value != 0x7f) return 0;
-        }
+    /* Independent Python PRS3 decoder and trace-joined source offsets. */
+    for (i = 0; i < sizeof(plane); ++i) {
+        hash ^= plane[i];
+        hash *= UINT64_C(1099511628211);
     }
-    if (span_hash != UINT64_C(0xd17d694aedbb5134)) return 0;
-    /* Optional retained Ymir VRAM snapshot, with a 512-byte row stride.
-     * Compare the exact source-owned rectangle against the runtime output. */
-    {
-        const char *capture_path = getenv("FIRESTAFF_NEXUS_LOAD_VRAM_FILE");
-        if (capture_path && *capture_path) {
-            uint8_t row[512];
-            FILE *capture = fopen(capture_path, "rb");
-            if (!capture) return 0;
-            for (y = 0; y < 212; ++y) {
-                if (fread(row, 1, sizeof(row), capture) != sizeof(row)) {
-                    fclose(capture);
-                    return 0;
-                }
-                if (y == 7) {
-                    for (x = 111; x < 197; ++x) {
-                        uint8_t value = plane[y * 320 + x];
-                        if (value != 0x7f && value != row[x]) {
-                            fclose(capture);
-                            return 0;
-                        }
-                    }
-                }
-                if (y >= 112 && memcmp(row + 16, plane + y * 320 + 16, 228)) {
-                    fclose(capture);
+    if (hash != UINT64_C(0x15c59ed35213d255)) return 0;
+    if (capture_path && *capture_path) {
+        uint8_t row[512];
+        file = fopen(capture_path, "rb");
+        if (!file) return 0;
+        for (y = 0; y < 224; ++y) {
+            if (fread(row, 1, sizeof(row), file) != sizeof(row)) {
+                fclose(file);
+                return 0;
+            }
+            for (x = 0; x < 320; ++x) {
+                uint8_t value = plane[y * 320 + x];
+                if (value && value != row[x]) {
+                    fclose(file);
                     return 0;
                 }
             }
-            fclose(capture);
         }
+        fclose(file);
     }
-    /* Independent Python PRS3 decoder over the SHA-256-pinned retail file. */
-    if (hash != UINT64_C(0x04dc06047450a7e9)) return 0;
     memset(plane, 0x7f, sizeof(plane));
     archive[100] ^= 1U;
     if (nexus_v1_bpk_load_panel_base(archive, sizeof(archive),

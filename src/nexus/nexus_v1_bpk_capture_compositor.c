@@ -174,6 +174,14 @@ int nexus_v1_bpk_capture_surface(
     return 1;
 }
 
+typedef struct {
+    uint16_t x, y, length, entry, offset;
+} Nexus_LoadNbg0Row;
+
+static const Nexus_LoadNbg0Row load_nbg0_rows[] = {
+#include "nexus_v1_load_nbg0_rows.inc"
+};
+
 int nexus_v1_bpk_load_panel_base(
     const uint8_t *archive, size_t archive_size,
     uint8_t *nbg0, size_t nbg0_size)
@@ -205,23 +213,57 @@ int nexus_v1_bpk_load_panel_base(
         free(pixels);
         return 0;
     }
-    /* The independent row-writer trace binds this span of entry 55
-     * to NBG0 byte 0xE6F. Decode it before modifying the destination. */
+    /* The remaining fragments are joined to both the SH-2 writer and
+     * VDP2 bus traces. Decode and validate every source before writing. */
     {
-        uint8_t span_surface[1600];
-        size_t span_written = 0;
-        Nexus_V1_BpkSurfaceEntry span_entry;
-        if (nexus_v1_bpk_archive_decode_surface(archive, archive_size, 55U,
-                span_surface, sizeof(span_surface), &span_entry,
-                &span_written) != NEXUS_V1_BPK_DECODE_OK ||
-            span_written != sizeof(span_surface)) {
+        static const uint32_t entries[] = {55U, 57U, 58U, 72U};
+        size_t sizes[4];
+        uint8_t *sources = (uint8_t *)malloc(4U * 9728U);
+        size_t j, k;
+        if (!sources) {
             free(pixels);
             return 0;
         }
+        for (j = 0; j < 4U; ++j) {
+            Nexus_V1_BpkSurfaceEntry entry;
+            if (nexus_v1_bpk_archive_decode_surface(archive, archive_size,
+                    entries[j], sources + j * 9728U, 9728U, &entry,
+                    &sizes[j]) != NEXUS_V1_BPK_DECODE_OK ||
+                entry.layout.surface_class != NEXUS_V1_BPK_SURFACE_INDEXED_8BPP) {
+                free(sources);
+                free(pixels);
+                return 0;
+            }
+        }
+        if (sizes[0] != 1600U || sizes[1] != 9728U ||
+            sizes[2] != 9728U || sizes[3] != 224U) {
+            free(sources);
+            free(pixels);
+            return 0;
+        }
+        for (k = 0; k < sizeof(load_nbg0_rows) / sizeof(load_nbg0_rows[0]); ++k) {
+            const Nexus_LoadNbg0Row *row = &load_nbg0_rows[k];
+            for (j = 0; j < 4U && entries[j] != row->entry; ++j) {}
+            if (j == 4U || row->y >= 224U || row->x + row->length > 320U ||
+                (size_t)row->offset + row->length > sizes[j]) {
+                free(sources);
+                free(pixels);
+                return 0;
+            }
+        }
         for (i = 0; i < 86U; ++i) {
-            uint8_t value = span_surface[0x4AU + i];
+            uint8_t value = sources[0x4AU + i];
             if (value) nbg0[7U * 320U + 111U + i] = value;
         }
+        for (k = 0; k < sizeof(load_nbg0_rows) / sizeof(load_nbg0_rows[0]); ++k) {
+            const Nexus_LoadNbg0Row *row = &load_nbg0_rows[k];
+            for (j = 0; entries[j] != row->entry; ++j) {}
+            for (i = 0; i < row->length; ++i) {
+                uint8_t value = sources[j * 9728U + row->offset + i];
+                if (value) nbg0[(size_t)row->y * 320U + row->x + i] = value;
+            }
+        }
+        free(sources);
     }
     for (y = 0; y < 100; ++y) {
         for (i = 0; i < 228U; ++i) {
