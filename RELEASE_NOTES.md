@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB door retry deadlines and F31 animated door panel orientation.
+
 - Preserve CSB Atari bones records and separate the F31 inventory and HUD palette banks.
 
 - Correct CSB F31 D1 viewport palette and native champion target ordering.

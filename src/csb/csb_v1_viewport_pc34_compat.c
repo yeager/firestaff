@@ -72,6 +72,7 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
     const uint8_t *panel_pixels = NULL;
     int panel_width = 0, panel_height = 0;
     int plan_depth, graphic_depth, panel_graphic, written = 0, i;
+    int door_set, random4 = 0, flip_mask, consumed = 0;
     uint16_t door_word;
 
     if (!cfg || !door_record || !cfg->viewport_pixels ||
@@ -82,6 +83,9 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
         (view_index == DM1_VIEW_DOOR_BUTTON_D2C ? 1 : 2);
     graphic_depth = 2 - plan_depth; /* G0693=D3, G0694=D2, G0695=D1. */
     door_word = (uint16_t)door_record[2] | ((uint16_t)door_record[3] << 8);
+    door_set = (door_word & 1u)
+        ? dungeon->map_door_set1[runtime->current_level]
+        : dungeon->map_door_set0[runtime->current_level];
     panel_graphic = csb_v1_viewport_door_graphic_index_from_map_pc34(
         dungeon->map_door_set0[runtime->current_level],
         dungeon->map_door_set1[runtime->current_level],
@@ -96,6 +100,16 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
     if (material.panelVisible &&
         !cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
             panel_graphic, &panel_pixels, &panel_width, &panel_height)) return 0;
+    /* F0111 consumes M004_RANDOM(4) for animated DoorSet 3 after
+     * the ornament pass, even when the resulting flip is zero. */
+    if (door_set == 3 && door_state != 0 &&
+        (!cfg->field_random_state ||
+         !csb_v1_f0247_launcher_next_random_masked_pc34_compat(
+             cfg->field_random_state, UINT16_C(3), &random4))) return 0;
+    flip_mask = dm1_v1_f0111_animated_door_flip_mask_pc34(
+        door_set, door_state, random4, &consumed);
+    if (flip_mask < 0 || consumed != (door_set == 3 && door_state != 0))
+        return 0;
     for (i = material.frameCount; i < material.blitCount; ++i) {
         const DM1_CenterDoorBlitPc34 *blit = &material.blits[i];
         int y;
@@ -109,9 +123,13 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
         for (y = 0; y < blit->height; ++y) {
             int x;
             for (x = 0; x < blit->width; ++x) {
-                uint8_t pixel = panel_pixels[
-                    (size_t)(blit->srcY + y) * (size_t)panel_width +
-                    (size_t)(blit->srcX + x)];
+                int sx, sy;
+                uint8_t pixel;
+                if (!dm1_v1_f0111_composed_source_xy_pc34(
+                        panel_width, panel_height, blit->srcX + x,
+                        blit->srcY + y, flip_mask, &sx, &sy)) return 0;
+                pixel = panel_pixels[(size_t)sy * (size_t)panel_width +
+                                     (size_t)sx];
                 if (pixel == CSB_V1_F0110_DOOR_BUTTON_PC34_TRANSPARENT_COLOR) continue;
                 cfg->viewport_pixels[(size_t)(blit->dstY + y) *
                     (size_t)cfg->viewport_stride + (size_t)blit->dstX +

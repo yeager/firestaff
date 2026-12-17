@@ -75126,3 +75126,10 @@ if(BUILD_TESTING)
     add_test(NAME csb_fmtowns_f0093_viewport_palette
         COMMAND test_csb_fmtowns_f0093_viewport_palette)
 endif()
+
+if(BUILD_TESTING)
+    add_executable(test_csb_f31_door_animation tests/test_csb_f31_door_animation.c)
+    target_include_directories(test_csb_f31_door_animation PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(test_csb_f31_door_animation PRIVATE firestaff_m12 firestaff_m11 firestaff_m10 SDL3::SDL3)
+    add_test(NAME csb_f31_door_animation COMMAND test_csb_f31_door_animation)
+endif()

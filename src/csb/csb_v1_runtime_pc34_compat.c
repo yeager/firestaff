@@ -27345,10 +27345,10 @@ static void csb_v1_runtime_apply_door_timeline_record(
             profile, record->mapIndex, record->mapX, record->mapY, door_state)) {
         next_state = door_state > 0 ? door_state - 1 : 0;
         *square = (uint8_t)((*square & (uint8_t)~0x07u) | (uint8_t)next_state);
-        /* F0241 requeues the original CLEAR after a blocked closing step.
-         * The next tick checks the obstruction again. */
+        /* F0241 adds a second tick on obstruction before checking
+         * the original CLEAR again. */
         csb_v1_runtime_schedule_door_animation_followup(
-            profile, record, effect, source_map_time, 1u);
+            profile, record, effect, source_map_time, 2u);
         return;
     }
     if ((effect == DM1_EFFECT_SET && door_state == 0) ||
@@ -27645,7 +27645,7 @@ static int csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
         record->mapIndex != timer->level || record->mapX != timer->ubyte6 ||
         record->mapY != timer->ubyte7 || record->cell != timer->ubyte8 ||
         record->effect != timer->ubyte9 || record->aux0 != timer->ubyte5 ||
-        timer->ubyte9 > 1u || profile->game_time >= 0x00ffffffu) {
+        timer->ubyte9 > 1u || timer->time > 0x00fffffdu) {
         return 0;
     }
     square = csb_v1_runtime_square_byte_ptr(
@@ -27661,10 +27661,10 @@ static int csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
 
     if (effect == DM1_EFFECT_CLEAR && door_state != 0 &&
         timer->level == profile->current_level &&
-        timer->ubyte6 == profile->party_x && timer->ubyte7 == profile->party_y &&
-        profile->party_state_valid && profile->party_state.ChampionCount > 0) {
+        timer->ubyte6 == profile->party_x && timer->ubyte7 == profile->party_y) {
         party_blocked = 1;
-        if (csb_v1_runtime_door_hits_party(profile))
+        if (profile->party_state_valid && profile->party_state.ChampionCount > 0 &&
+            csb_v1_runtime_door_hits_party(profile))
             csb_v1_runtime_door_sound(profile, record,
                                      CSB_V1_SOUND_PARTY_DAMAGED);
     }
@@ -27676,21 +27676,27 @@ static int csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
     if (!party_blocked && !group_blocked &&
         effect == DM1_EFFECT_CLEAR && door_state == 4) return 1;
     {
-        next_state = party_blocked ? 0 : group_blocked ?
+        next_state = party_blocked ?
+            ((profile->party_state_valid && profile->party_state.ChampionCount > 0)
+                ? 0 : door_state) : group_blocked ?
             (door_state > 0 ? door_state - 1 : 0) :
             door_state + (effect == DM1_EFFECT_SET ? -1 : 1);
         staged_square = (uint8_t)((*square & (uint8_t)~0x07u) |
                                   (uint8_t)next_state);
     }
 
-    if (!group_blocked &&
+    if (!party_blocked && !group_blocked &&
         ((effect == DM1_EFFECT_SET && (staged_square & 0x07u) == 0u) ||
          (effect == DM1_EFFECT_CLEAR && (staged_square & 0x07u) == 4u))) {
         *square = staged_square;
+        csb_v1_runtime_door_sound(profile, record, CSB_V1_SOUND_DOOR_RATTLE);
         return 1;
     }
     memset(&next, 0, sizeof(next));
-    next.map_time = DM1_MAP_TIME_MAKE(timer->level, profile->game_time + 1u);
+    /* F0241 increments Map_Time once on entry and again on either
+     * obstruction branch before re-adding the same event. */
+    next.map_time = DM1_MAP_TIME_MAKE(
+        timer->level, timer->time + ((party_blocked || group_blocked) ? 2u : 1u));
     next.type = 1u;
     next.priority = timer->ubyte5;
     next.b_mapX = timer->ubyte6;
@@ -27700,7 +27706,7 @@ static int csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
     event_index = csb_v1_runtime_add_timeline_event(profile, &next);
     if (event_index < 0 || event_index >= DM1_EVENT_MAX_COUNT) return 0;
     successor = *timer;
-    successor.time = profile->game_time + 1u;
+    successor.time = timer->time + ((party_blocked || group_blocked) ? 2u : 1u);
     successor.ubyte9 = (uint8_t)effect;
     if (!csb_v1_runtime_replace_dispatched_csbwin_timer(
             profile, queue_slot, timer_index, &successor, event_index)) {
@@ -27708,6 +27714,8 @@ static int csb_v1_runtime_apply_saved_csbwin_door_animation_timer(
         return 0;
     }
     *square = staged_square;
+    if (!party_blocked && !group_blocked)
+        csb_v1_runtime_door_sound(profile, record, CSB_V1_SOUND_DOOR_RATTLE);
     return 1;
 }
 

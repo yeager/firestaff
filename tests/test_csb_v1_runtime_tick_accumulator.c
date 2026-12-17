@@ -3327,6 +3327,7 @@ static void test_csb_f0311_dexterity(void)
 
 static void test_csb_door_empty_party_retries(void)
 {
+    for (int saved = 0; saved <= 1; ++saved) {
     CSB_V1_RuntimeProfile p;
     CSB_V1_DungeonData dungeon;
     uint8_t raw[128];
@@ -3340,7 +3341,27 @@ static void test_csb_door_empty_party_retries(void)
     p.party_y = 0;
     p.party_state_valid = 1;
     p.champion_count = p.party_state.ChampionCount = 0;
-    queue_square_event(&p, DM1_EVENT_DOOR_ANIMATION, DM1_EFFECT_CLEAR, 1, 0);
+    if (saved) {
+        CSB_V1_CSBWin512TimerSummary *timer = &p.csbwin_timers[0];
+        p.csbwin_body_runtime_summary_valid = 1;
+        p.csbwin_num_timer = 1;
+        p.csbwin_timer_summary_count = 1;
+        p.csbwin_timer_summary_total = 1;
+        p.csbwin_max_timers = 1;
+        p.csbwin_timer_queue_summary_total = 1;
+        p.csbwin_timer_queue_summary_count = 1;
+        p.csbwin_timer_queue[0] = 0;
+        timer->valid = 1;
+        timer->source_index = 0;
+        timer->function = DM1_EVENT_DOOR_ANIMATION;
+        timer->ubyte6 = 1;
+        timer->ubyte7 = 0;
+        timer->ubyte9 = DM1_EFFECT_CLEAR;
+        CHECK(csb_v1_runtime_materialize_csbwin_timer_queue(&p) == 1,
+              "F0241 empty-party saved timer materializes");
+    } else {
+        queue_square_event(&p, DM1_EVENT_DOOR_ANIMATION, DM1_EFFECT_CLEAR, 1, 0);
+    }
     CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
           (raw[real_format_square_offset(1, 0)] & 7u) == 2u,
           "F0241 holds a partially closed door at the empty party square");
@@ -3354,6 +3375,104 @@ static void test_csb_door_empty_party_retries(void)
           "F0241 continues retrying while the empty party occupies the square");
     CHECK(p.audio_runtime.totalRequests == 0,
           "F0241 does not request collision sound for the empty party");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+    }
+}
+
+static void test_csb_door_saved_overdue_deadline(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[128];
+    int event_index;
+    CSB_V1_CSBWin512TimerSummary *timer;
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    raw[real_format_square_offset(1, 0)] = (uint8_t)((4u << 5) | 2u);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.game_time = 10u;
+    p.current_level = 0;
+    p.party_x = 1;
+    p.party_y = 0;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 0;
+    timer = &p.csbwin_timers[0];
+    p.csbwin_body_runtime_summary_valid = 1;
+    p.csbwin_num_timer = 1;
+    p.csbwin_timer_summary_count = 1;
+    p.csbwin_timer_summary_total = 1;
+    p.csbwin_max_timers = 1;
+    p.csbwin_timer_queue_summary_total = 1;
+    p.csbwin_timer_queue_summary_count = 1;
+    p.csbwin_timer_queue[0] = 0;
+    timer->time = 5u;
+    timer->valid = 1;
+    timer->source_index = 0;
+    timer->function = DM1_EVENT_DOOR_ANIMATION;
+    timer->ubyte6 = 1;
+    timer->ubyte7 = 0;
+    timer->ubyte9 = DM1_EFFECT_CLEAR;
+    CHECK(csb_v1_runtime_materialize_csbwin_timer_queue(&p) == 1,
+          "F0241 empty-party saved timer materializes");
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+          (raw[real_format_square_offset(1, 0)] & 7u) == 2u,
+          "F0241 overdue empty-party timer keeps the door unchanged");
+    event_index = find_queued_event_type(&p, DM1_EVENT_DOOR_ANIMATION);
+    CHECK(event_index >= 0 && p.csbwin_timers[0].time == 11u &&
+          DM1_MAP_TIME_TIME(p.timeline_queue.events[event_index].map_time) == 11u,
+          "F0241 overdue timer catches up from its original deadline");
+    CHECK(p.timeline_dispatch_count == 3u,
+          "F0241 processes deadlines 5, 7 and 9 before waiting for 11");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
+static void test_csb_door_saved_rattle(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[128];
+    CSB_V1_CSBWin512TimerSummary *timer;
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    raw[real_format_square_offset(1, 0)] = (uint8_t)((4u << 5) | 2u);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.game_time = 0u;
+    p.current_level = 0;
+    p.party_x = 2;
+    p.party_y = 2;
+    p.party_state_valid = 1;
+    p.champion_count = p.party_state.ChampionCount = 0;
+    timer = &p.csbwin_timers[0];
+    p.csbwin_body_runtime_summary_valid = 1;
+    p.csbwin_num_timer = 1;
+    p.csbwin_timer_summary_count = 1;
+    p.csbwin_timer_summary_total = 1;
+    p.csbwin_max_timers = 1;
+    p.csbwin_timer_queue_summary_total = 1;
+    p.csbwin_timer_queue_summary_count = 1;
+    p.csbwin_timer_queue[0] = 0;
+    timer->time = 0u;
+    timer->valid = 1;
+    timer->source_index = 0;
+    timer->function = DM1_EVENT_DOOR_ANIMATION;
+    timer->ubyte6 = 1;
+    timer->ubyte7 = 0;
+    timer->ubyte9 = DM1_EFFECT_CLEAR;
+    CHECK(csb_v1_runtime_materialize_csbwin_timer_queue(&p) == 1,
+          "F0241 empty-party saved timer materializes");
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+          (raw[real_format_square_offset(1, 0)] & 7u) == 3u &&
+          p.audio_runtime.totalRequests == 1u,
+          "F0241 saved intermediate step requests door rattle");
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+          (raw[real_format_square_offset(1, 0)] & 7u) == 4u &&
+          p.audio_runtime.totalRequests == 2u,
+          "F0241 saved final step requests door rattle");
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+          p.audio_runtime.totalRequests == 2u,
+          "F0241 completed door has no further rattle");
     p.dungeon_handle = NULL;
     csb_v1_runtime_cleanup(&p);
 }
@@ -6388,12 +6507,15 @@ static void test_f0241_vertical_door_group_collision(void)
                   "F0241 damages the group and opens one step at its height");
             if (saved) {
                 CHECK(profile.csbwin_timers[0].ubyte9 == DM1_EFFECT_CLEAR &&
-                          profile.csbwin_timers[0].time == profile.game_time,
+                          profile.csbwin_timers[0].time == profile.game_time + 1u,
                       "F0241 saved collision retains CLEAR and next deadline");
             }
             CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                      (raw[real_format_square_offset(0, 1)] & 7u) == 1u,
+                  "F0241 waits one full tick after a creature collision");
+            CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
                       (raw[real_format_square_offset(0, 1)] & 7u) == 2u,
-                  "F0241 retries CLEAR after a creature collision");
+                  "F0241 retries CLEAR two ticks after a creature collision");
         }
     }
 }
@@ -19068,6 +19190,8 @@ int main(void)
     test_csb_overlapping_spell_expiry();
     test_timeline_events_fire_before_game_time_increment();
     test_csb_door_empty_party_retries();
+    test_csb_door_saved_overdue_deadline();
+    test_csb_door_saved_rattle();
     test_csb_door_crush_reopens_on_party();
     test_csb_f0311_dexterity();
     test_csb_door_closed_trigger_noop();

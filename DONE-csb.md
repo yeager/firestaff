@@ -2859,3 +2859,17 @@ A local original-media probe decoded all 87 native creature bitmap records
 from each F31 language edition and checked the D2/D3 sample coordinates
 for bounds. This verifies source decoding and sampling bounds, with
 interactive framebuffer parity still open.
+
+## CSB door timeline and F31 animation (2026-12-17)
+
+F0241 advances the original timer deadline once per step and twice
+when the party or a creature obstructs a closing door. Saved timers
+now retain their original deadline, including when dispatched late.
+Saved door steps also request the native rattle, including the final step.
+Controlled tests cover blocked, overdue, and audible events. The final two
+24-bit timestamps remain outside the verified scheduling range.
+
+F31 center doors now apply F0111's animated DoorSet 3 random flip
+after selecting the panel. A data-free test checks the shared random
+stream and composed pixels. Matched original framebuffer comparisons
+remain open.
