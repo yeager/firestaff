@@ -13703,3 +13703,5 @@ native scene or timing parity.
 - The timed startup owner continues the $42D1 call and supports the bounded $E057 service on the shared clock.
 
 - Timed CD input now continues the returned $EC51 status into the live data-in transfer. See [CD input](docs/theron-cold-cd-input.md).
+
+- Timed startup can return from $41AB/$4142 to the stage-two owner and execute the positive $4125 path and bounded $4512 service. The $412A and $42EE continuations remain open.

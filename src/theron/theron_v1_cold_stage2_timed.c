@@ -1,6 +1,7 @@
 #include "theron_v1_cold_stage2_timed.h"
 #include "theron_v1_cold_stage2_entry.h"
 #include "theron_v1_cold_startup_colors.h"
+#include "theron_v1_cold_startup_call.h"
 #include "theron_v1_syscard_vblank_wait.h"
 #include "theron_v1_syscard_cd_select.h"
 #include "theron_v1_syscard_cd_handshake.h"
@@ -42,6 +43,44 @@ fault:
     t->faulted=true;
     return THERON_STAGE2_TIMED_FAILED;
 }
+/* The cold host stops at these game instructions. Continue only the
+ * source-checked common return and the direct $4512 call. The other
+ * branches remain explicit handoffs. */
+static TheronV1ColdHostResult startup_boundary_step(TheronV1SceneColdHost *h,
+    unsigned *cycles)
+{
+    TheronV1SceneColdMappedBus *b=&h->bus;
+    TheronV1ColdCpu c=h->cpu;
+    static const uint8_t call[]={0x20,0x12,0x45,0x10,0x15};
+    static const uint8_t common[]={0x20,0x79,0x41,0x60};
+    uint8_t v,lo,hi;
+    for (unsigned i=0;i<sizeof call;i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x4125u+i),&v) || v!=call[i])
+            return THERON_COLD_HOST_INVALID;
+    for (unsigned i=0;i<sizeof common;i++)
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x413fu+i),&v) || v!=common[i])
+            return THERON_COLD_HOST_INVALID;
+    if (!theron_v1_scene_cold_bus_read(b,0x41ab,&v) || v!=0x60)
+        return THERON_COLD_HOST_INVALID;
+    unsigned n;
+    if (c.pc==0x4125) {
+        uint16_t hi_addr=(uint16_t)(0x2100u|c.sp);
+        uint16_t lo_addr=(uint16_t)(0x2100u|(uint8_t)(c.sp-1u));
+        if (!theron_v1_scene_cold_bus_write(b,hi_addr,0x41) ||
+            !theron_v1_scene_cold_bus_write(b,lo_addr,0x27)) return THERON_COLD_HOST_INVALID;
+        c.sp=(uint8_t)(c.sp-2u); c.pc=0x4512; n=7;
+    } else if (c.pc==0x4128) {
+        bool take=!(c.p&0x80u);
+        c.pc=take ? 0x413f : 0x412a; n=take ? 4 : 2;
+    } else if (c.pc==0x41ab || c.pc==0x4142) {
+        if (!theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+1u)),&lo) ||
+            !theron_v1_scene_cold_bus_read(b,(uint16_t)(0x2100u|(uint8_t)(c.sp+2u)),&hi) ||
+            (c.pc==0x41ab ? (lo!=0x41 || hi!=0x41) : (lo!=0x4f || hi!=0x40)))
+            return THERON_COLD_HOST_INVALID;
+        c.sp=(uint8_t)(c.sp+2u); c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); n=7;
+    } else return THERON_COLD_HOST_INVALID;
+    h->cpu=c; *cycles=n; return THERON_COLD_HOST_STEP;
+}
 bool theron_v1_cold_stage2_timed_bind(TheronV1ColdStage2Timed *t,
     TheronV1SceneColdHost *h,TheronV1HostAudioClockBridge *a)
 {
@@ -77,19 +116,27 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_step(
     unsigned cycles=0;
     TheronStage2DispatchResult r;
     if (t->host->cpu.pc==0x42d1 && !t->startup_call_active) {
-        uint8_t lo,hi,sp=t->host->cpu.sp;
-        if (!theron_v1_scene_cold_bus_read(&t->host->bus,(uint16_t)(0x2100u|(uint8_t)(sp+1u)),&lo) ||
-            !theron_v1_scene_cold_bus_read(&t->host->bus,(uint16_t)(0x2100u|(uint8_t)(sp+2u)),&hi) ||
-            lo!=0x20 || hi!=0x41) {
+        if (!theron_v1_cold_startup_call_bind(t->host,&t->host->bus,&t->host->cpu)) {
             t->faulted=true; t->busy=false; return THERON_STAGE2_TIMED_FAILED;
         }
         t->startup_call_active=true;
     }
     if (t->startup_call_active) {
-        if (!theron_v1_scene_cold_host_cycles(t->host,&cycles)) {
-            t->faulted=true; t->busy=false; return THERON_STAGE2_TIMED_FAILED;
+        uint16_t pc=t->host->cpu.pc;
+        if (pc==0x42ee || pc==0x412a) {
+            t->busy=false; return THERON_STAGE2_TIMED_UNSUPPORTED;
         }
-        TheronV1ColdHostResult hr=theron_v1_scene_cold_host_step(t->host);
+        TheronV1ColdHostResult hr;
+        if (pc==0x4125 || pc==0x4128 || pc==0x41ab || pc==0x4142) {
+            hr=startup_boundary_step(t->host,&cycles);
+            if (hr==THERON_COLD_HOST_STEP && t->host->cpu.pc==0x4050)
+                t->startup_call_active=false;
+        } else {
+            if (!theron_v1_scene_cold_host_cycles(t->host,&cycles)) {
+                t->faulted=true; t->busy=false; return THERON_STAGE2_TIMED_FAILED;
+            }
+            hr=theron_v1_scene_cold_host_step(t->host);
+        }
         if (hr==THERON_COLD_HOST_BOUNDARY) {
             t->busy=false;
             return THERON_STAGE2_TIMED_UNSUPPORTED;
