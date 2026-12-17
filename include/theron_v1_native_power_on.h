@@ -51,4 +51,13 @@ typedef enum {
  * running reset. The caller must execute the preceding handler first. */
 TheronV1PowerRestoreResult theron_v1_native_power_on_irq_restore(
     TheronV1NativePowerOn *,uint64_t *remaining_master,uint64_t budget);
+/* Execute the timer vector prefix through its acknowledged, non-nesting
+ * return path. BOUNDARY leaves indirect dispatch, CLI and the timer callback
+ * to their owners. Use irq_restore at $E6CB. */
+typedef enum {
+    THERON_POWER_TIMER_INVALID=-1, THERON_POWER_TIMER_STEP=0,
+    THERON_POWER_TIMER_FRAME, THERON_POWER_TIMER_BOUNDARY
+} TheronV1PowerTimerResult;
+TheronV1PowerTimerResult theron_v1_native_power_on_timer_irq_step(
+    TheronV1NativePowerOn *,uint64_t *remaining_master,uint64_t budget);
 #endif

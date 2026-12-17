@@ -4,6 +4,7 @@
 #include <string.h>
 
 static bool saw_vdc_low_three;
+static unsigned clear_high_writes;
 
 static bool io_read(void *ctx,uint32_t a,uint8_t *v)
 {
@@ -14,6 +15,7 @@ static bool io_write(void *ctx,uint32_t a,uint8_t v)
 {
     if (a<0x1fe000u || a>0x1fffffu) return false;
     if (a==0x1fe002u && v==3u) saw_vdc_low_three=true;
+    if (a==0x1fe003u && v==2u) clear_high_writes++;
     ((uint8_t *)ctx)[a-0x1fe000u]=v; return true;
 }
 int main(void)
@@ -104,6 +106,7 @@ int main(void)
     unsigned scans=0,clear_words=0;
     for (unsigned n=0;;n++) {
         unsigned cycles; bool speed;
+        if (cpu.pc==0xcbc3) break;
         if (cpu.pc==0xe4ae) scans++;
         if (cpu.pc==0xe5f5) clear_words++;
         if (cpu.pc==0xe4e0 && scans==5) {
@@ -119,6 +122,46 @@ int main(void)
         assert(main_ram[0x22d+i]==0);
         assert(main_ram[0x232+i]==0xef);
     }
+    /* Execute the live BSR, VDC clear and RTS, then initialize the
+     * source work area through the next vblank service boundary. */
+    clear_high_writes=0;
+    uint8_t before_sp=cpu.sp;
+    for (unsigned n=0;cpu.pc!=0xcbe6;n++) {
+        unsigned cycles; bool speed;
+        assert(theron_v1_native_reset_step(&reset,&cycles,&speed)==THERON_NATIVE_RESET_STEP);
+        assert(cycles && !speed && n<26000);
+    }
+    assert(clear_high_writes==4096 && cpu.sp==before_sp);
+    assert(main_ram[0x220]==0 && main_ram[0x221]==0xc8);
+    assert(main_ram[0x222]==4 && main_ram[0x223]==0 && main_ram[0x224]==0xc8);
+    assert(main_ram[0x225]==4 && main_ram[0x21f]==2);
+    unsigned boundary_cycles; bool boundary_speed;
+    /* Exercise both the busy and already-initialized VBlank paths. */
+    main_ram[0xf5]=0; main_ram[0xf3]=0x80; main_ram[0x241]=0x31;
+    for (unsigned n=0;;n++) {
+        unsigned cycles; bool speed;
+        if (cpu.pc==0xe3c1) main_ram[0x241]=0x32;
+        TheronV1NativeResetResult result=theron_v1_native_reset_step(&reset,&cycles,&speed);
+        if (result==THERON_NATIVE_RESET_IRQ_WINDOW) {
+            assert(cpu.pc==0xe3b9 && reset.irq_pc==cpu.pc);
+            TheronV1CpuIrqSample sample={.previous_p=cpu.p,.mask_delay=4,.pending=0};
+            assert(theron_v1_native_reset_irq_resume(&reset,sample)); continue;
+        }
+        if (result==THERON_NATIVE_RESET_BOUNDARY) break;
+        assert(result==THERON_NATIVE_RESET_STEP && cycles && !speed && n<50);
+    }
+    assert(cpu.pc==0xcbe9 && cpu.sp==before_sp && !(cpu.p&4u));
+    /* Direct busy branch skips CLI and returns to a real stack caller. */
+    cpu.pc=0xe3b5; cpu.p|=4u; main_ram[0xf5]=2;
+    main_ram[0x100u|((cpu.sp+1u)&255u)]=0xe8;
+    main_ram[0x100u|((cpu.sp+2u)&255u)]=0xcb;
+    for (unsigned n=0;cpu.pc!=0xcbe9;n++) {
+        unsigned cycles; bool speed;
+        assert(theron_v1_native_reset_step(&reset,&cycles,&speed)==THERON_NATIVE_RESET_STEP);
+        assert(cycles && !speed && n<5);
+    }
+    assert(cpu.p&4u);
+    assert(theron_v1_native_reset_step(&reset,&boundary_cycles,&boundary_speed)==THERON_NATIVE_RESET_BOUNDARY);
     /* The source dispatch requires the enabled pad, transition and held bits. */
     main_ram[0x227]=0x1f; main_ram[0x22d]=4; main_ram[0x228]=12;
     main_ram[0x284]=0x34; main_ram[0x285]=0x12; cpu.pc=0xe4e0;

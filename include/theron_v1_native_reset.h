@@ -10,6 +10,7 @@ typedef struct {
     TheronV1SceneColdMappedBus *bus;
     TheronV1ColdCpu *cpu;
     bool bound, faulted, irq_window, poll_dispatched;
+    uint16_t irq_pc;
 } TheronV1NativeReset;
 
 typedef enum {
@@ -28,9 +29,10 @@ bool theron_v1_native_reset_bind(TheronV1NativeReset *,
  * controller dispatch target. No subsequent instructions are executed. */
 TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *,
     unsigned *cycles,bool *speed_high);
-/* After CLI, advance its cycles and arbitrate with live hardware. If an IRQ
- * wins, the caller executes the existing IRQ entry/handler/RTI machinery first.
- * Resume only at the restored $CB27 instruction boundary with a fresh sample
- * that accepts no vector. Continue sampling after each subsequent instruction. */
+/* Advance the instruction's cycles and arbitrate with live hardware. If an
+ * IRQ wins, execute its handler and RTI before resuming at irq_pc with a fresh
+ * sample that accepts no vector. */
 bool theron_v1_native_reset_irq_resume(TheronV1NativeReset *,TheronV1CpuIrqSample);
+/* Suspend at a completed instruction boundary before entering an IRQ. */
+bool theron_v1_native_reset_irq_suspend(TheronV1NativeReset *);
 #endif

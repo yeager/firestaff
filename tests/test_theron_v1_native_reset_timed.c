@@ -41,7 +41,8 @@ int main(void)
     TheronV1NativeResetTimed timed={0};
     assert(theron_v1_native_reset_timed_bind(&timed,&bus,&cpu,&clock,THERON_CPU_CLOCK_LOW));
     unsigned frames=0,irq=0;
-    for (unsigned i=0;i<6000;i++) {
+    for (unsigned i=0;i<60000;i++) {
+        if (cpu.pc==0xe3c1) main_ram[0x241]++;
         TheronV1NativeResetTimedResult r=theron_v1_native_reset_timed_step(&timed,200);
         if (r==THERON_RESET_TIMED_FRAME) {
             frames++;
@@ -55,8 +56,8 @@ int main(void)
             irq++; continue;
         }
         if (r==THERON_RESET_TIMED_BOUNDARY) {
-            assert(cpu.pc==0xcbc3 && timed.speed==THERON_CPU_CLOCK_HIGH);
-            assert(frames && irq==1 && line.master.elapsed_master>100000);
+            assert(cpu.pc==0xcbe9 && timed.speed==THERON_CPU_CLOCK_HIGH);
+            assert(frames && irq==2 && line.master.elapsed_master>100000);
             free(vdc); free(cd); return 0;
         }
         assert(r==THERON_RESET_TIMED_STEP);

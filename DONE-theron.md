@@ -13895,3 +13895,12 @@ native scene or timing parity.
 - Native reset continues through $CB63 with live CD control and hardware initialization I/O. The next reset service remains open.
 
 - Reset now reaches $CB89 with source-backed hardware initialization and an explicit IRQ arbitration window after CLI.
+
+## 2026-12-17 — native reset continuation
+
+- Extended reset through the VDC word clear and the first VBlank wait.
+- Sampled live IRQs at reset instruction boundaries, including the delayed
+  effect of CLI. Regional tests cover the early IRQ dispatch boundary.
+- Added the timer IRQ prefix and shared register restoration. Indirect
+  dispatch, nested IRQ handling and the timer callback remain boundaries.
+- Extended the US timed startup tile copy through its return boundary.

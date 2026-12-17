@@ -56,3 +56,12 @@ Call `next_frame` when it reports a frame boundary. Other vectors and
 unimplemented service targets remain explicit boundaries with the live
 machine state preserved. JP and US tests exercise the reset/IRQ/RTI path
 using original media.
+
+### Reset continuation
+
+The native reset executes the VDC word clear and reaches the VBlank service
+at $CBE6. The power machine samples live interrupts after reset instructions
+using the previous interrupt flag. A dispatched game callback remains an
+explicit boundary. The timer prefix supports the acknowledged return path
+through $E6CB and leaves indirect dispatch, CLI and the callback to its caller.
+The reset continuation alone does not establish a playable game session.

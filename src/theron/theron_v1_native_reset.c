@@ -1,4 +1,5 @@
 #include "theron_v1_native_reset.h"
+#include "theron_v1_syscard_vblank_wait.h"
 
 static void nz(TheronV1ColdCpu *c,uint8_t v)
 {
@@ -61,10 +62,17 @@ bool theron_v1_native_reset_bind(TheronV1NativeReset *r,
     bus->mpr[7]=0; cpu->pc=0xe0f3u;
     return true;
 }
+bool theron_v1_native_reset_irq_suspend(TheronV1NativeReset *r)
+{
+    if (!r || !r->bound || r->faulted || r->irq_window || !r->cpu) return false;
+    r->irq_pc=r->cpu->pc;
+    r->irq_window=true;
+    return true;
+}
 bool theron_v1_native_reset_irq_resume(TheronV1NativeReset *r,TheronV1CpuIrqSample sample)
 {
     if (!r || !r->bound || r->faulted || !r->irq_window || !r->cpu ||
-        r->cpu->pc!=0xcb27 || theron_v1_cpu_irq_vector(sample)) return false;
+        r->cpu->pc!=r->irq_pc || theron_v1_cpu_irq_vector(sample)) return false;
     r->irq_window=false; return true;
 }
 TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
@@ -231,7 +239,7 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
         if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
         c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
     case 0xcb26:
-        c.p&=(uint8_t)~4u; c.pc++; *cycles=2; r->irq_window=true; break; /* CLI */
+        c.p&=(uint8_t)~4u; c.pc++; *cycles=2; r->irq_window=true; r->irq_pc=c.pc; break; /* CLI */
     case 0xcb27:
         if (!call(r,&c,0xcb28,0xcb64)) goto fault;
         *cycles=8; break;
@@ -652,7 +660,59 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
     case 0xcb2c:
         if (!call(r,&c,0xcb2e,0xcbc3)) goto fault;
         *cycles=7; break;
-    case 0xcbc3: return THERON_NATIVE_RESET_BOUNDARY;
+    case 0xcbc3: /* BSR $CBF0 */
+        if (!call(r,&c,0xcbc4,0xcbf0)) goto fault;
+        *cycles=8; break;
+    case 0xcbf0: case 0xcbfb: case 0xcc06:
+        c.a=c.pc==0xcbf0 ? 0 : c.pc==0xcbfb ? 2 : 0;
+        nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xcbf2: case 0xcbfd:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x20f7,c.a)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xcbf4: case 0xcbff:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xcbf7: case 0xcbf9:
+        if (!theron_v1_scene_cold_bus_write(r->bus,c.pc==0xcbf7 ? 2 : 3,0)) goto fault;
+        c.pc+=2; *cycles=4; break; /* ST1/ST2 */
+    case 0xcc02: c.y=0x40; nz(&c,c.y); c.pc+=2; *cycles=2; break;
+    case 0xcc04: c.x=0x40; nz(&c,c.x); c.pc+=2; *cycles=2; break;
+    case 0xcc08: case 0xcc0d:
+        if (!theron_v1_scene_cold_bus_write(r->bus,c.pc==0xcc08 ? 2 : 3,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xcc0b: c.a=2; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xcc10: c.x--; nz(&c,c.x); c.pc++; *cycles=2; break;
+    case 0xcc11:
+        c.pc=(c.p&2u) ? 0xcc13 : 0xcc06; *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xcc13: c.y--; nz(&c,c.y); c.pc++; *cycles=2; break;
+    case 0xcc14:
+        c.pc=(c.p&2u) ? 0xcc16 : 0xcc04; *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xcc16:
+        if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
+    case 0xcbc5: case 0xcbcf: c.a=0; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xcbca: case 0xcbd4: c.a=0xc8; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xcbd9: c.a=4; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xcbe1: c.a=2; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xcbc7: case 0xcbcc: case 0xcbd1: case 0xcbd6:
+    case 0xcbdb: case 0xcbde: case 0xcbe3: {
+        uint16_t a=c.pc==0xcbc7 ? 0x2220 : c.pc==0xcbcc ? 0x2221 :
+            c.pc==0xcbd1 ? 0x2223 : c.pc==0xcbd6 ? 0x2224 :
+            c.pc==0xcbdb ? 0x2222 : c.pc==0xcbde ? 0x2225 : 0x221f;
+        if (!theron_v1_scene_cold_bus_write(r->bus,a,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    }
+    case 0xcbe6:
+        if (!call(r,&c,0xcbe8,0xe3b5)) goto fault;
+        *cycles=7; break;
+    case 0xe3b5: case 0xe3b9: case 0xe3bc: case 0xe3be:
+    case 0xe3c1: case 0xe3c4: case 0xe3c6:
+        if (!theron_v1_syscard_vblank_wait_step(r->bus,&c,cycles)) goto fault;
+        break;
+    case 0xe3b8: /* CLI creates a live IRQ sampling boundary. */
+        c.p&=(uint8_t)~4u; c.pc++; *cycles=2;
+        r->irq_window=true; r->irq_pc=c.pc; break;
+    case 0xcbe9: return THERON_NATIVE_RESET_BOUNDARY; /* next CC9E service */
     case 0xcbc2:
         if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
         c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;

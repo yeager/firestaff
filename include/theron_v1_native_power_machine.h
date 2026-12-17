@@ -10,7 +10,8 @@ typedef struct {
     TheronV1NativeResetIrqEntry irq;
     uint64_t restore_remaining;
     unsigned phase;
-    bool bound, boundary;
+    bool bound, boundary, sample_due;
+    uint8_t previous_p;
     uint16_t vector;
 } TheronV1NativePowerMachine;
 

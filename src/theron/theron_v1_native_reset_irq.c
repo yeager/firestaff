@@ -10,7 +10,7 @@ bool theron_v1_native_reset_irq_enter(TheronV1NativePowerOn *o,
 {
     if (!o || !o->bound || o->handed_off || !entry || entry->entered ||
         o->reset.pending_master || o->reset.busy || o->reset.faulted ||
-        !o->reset.reset.irq_window || (o->cpu.p&4u)) return false;
+        !o->reset.reset.irq_window) return false;
     uint16_t vector=theron_v1_cpu_irq_vector(sample), target;
     /* System Card 3 vector words, verified by the offline source lock. */
     switch (vector) {

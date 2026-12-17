@@ -42,13 +42,19 @@ TheronV1PowerMachineResult theron_v1_native_power_machine_step(
         if (r!=THERON_POWER_RESTORE_READY) return THERON_POWER_MACHINE_FAILED;
         m->phase=POWER_RESET;
         m->vector=0;
+        m->sample_due=false;
+        m->irq=(TheronV1NativeResetIrqEntry){0};
     }
     if (m->phase!=POWER_RESET) return THERON_POWER_MACHINE_INVALID;
-    if (o->reset.reset.irq_window && !o->reset.pending_master) {
+    if ((m->sample_due || o->reset.reset.irq_window) && !o->reset.pending_master) {
         TheronV1CpuIrqSample sample;
-        if (!theron_v1_native_power_on_irq_sample(o,o->cpu.p,&sample))
+        if (!theron_v1_native_power_on_irq_sample(o,m->sample_due ? m->previous_p : o->cpu.p,&sample))
             return THERON_POWER_MACHINE_FAILED;
+        m->sample_due=false;
         m->vector=theron_v1_cpu_irq_vector(sample);
+        if (m->vector && !o->reset.reset.irq_window &&
+            !theron_v1_native_reset_irq_suspend(&o->reset.reset))
+            return THERON_POWER_MACHINE_FAILED;
         if (m->vector) {
             if (m->vector!=0xfff8u) {
                 m->boundary=true; return THERON_POWER_MACHINE_BOUNDARY;
@@ -58,12 +64,16 @@ TheronV1PowerMachineResult theron_v1_native_power_machine_step(
             m->phase=POWER_IRQ1;
             return o->line.between_frames ? THERON_POWER_MACHINE_FRAME : THERON_POWER_MACHINE_STEP;
         }
-        if (!theron_v1_native_reset_irq_resume(&o->reset.reset,sample))
+        if (o->reset.reset.irq_window && !theron_v1_native_reset_irq_resume(&o->reset.reset,sample))
             return THERON_POWER_MACHINE_FAILED;
     }
+    bool issuing=!o->reset.pending_master;
+    if (issuing) m->previous_p=o->cpu.p;
     TheronV1NativeResetTimedResult r=o->reset.pending_master ?
         theron_v1_native_reset_timed_drain(&o->reset,budget) :
         theron_v1_native_reset_timed_step(&o->reset,budget);
+    if (issuing && (r==THERON_RESET_TIMED_STEP || r==THERON_RESET_TIMED_IRQ ||
+                    r==THERON_RESET_TIMED_FRAME)) m->sample_due=true;
     switch (r) {
     case THERON_RESET_TIMED_STEP: case THERON_RESET_TIMED_IRQ:
         return THERON_POWER_MACHINE_STEP;
