@@ -1,4 +1,6 @@
 #include "theron_v1_native_scene_prelude.h"
+#include "theron_v1_native_scene_a000.h"
+#include "theron_v1_scene_a000.h"
 #include "theron_v1_scene_a097.h"
 #include <assert.h>
 #include <stdio.h>
@@ -48,6 +50,24 @@ static int run(const char *path,const char *md5)
     assert(cpu.x==0x34 && cpu.y==0x12 && bus.mpr[5]==view.mpr5);
     assert(ram[0x28]==view.zp28 && !memcmp(ram+0x70f,expected+0x0d,13));
     assert(ram[0x1ef]==0xc8 && ram[0x1f0]==0xa0 && total>100);
+    TheronV1NativeSceneA000Source call={0};
+    TheronV1SceneA000Source camera={0};
+    assert(theron_v1_native_scene_a000_read(track,(size_t)len,md5,&call));
+    assert(theron_v1_scene_a000_read(track,(size_t)len,md5,&camera));
+    memcpy(cd+8u*8192u,call.entry,sizeof call.entry);
+    memcpy(cd+(call.helper_pc&0x1fffu),call.inline_helper,sizeof call.inline_helper);
+    memcpy(cd+8u*8192u+0xc9u,camera.calls[0]+3,2);
+    unsigned call_cycles=0;
+    TheronV1NativeSceneA000Result cr=THERON_NATIVE_SCENE_A000_STEP;
+    for (unsigned i=0;i<100 && cr==THERON_NATIVE_SCENE_A000_STEP;i++) {
+        cr=theron_v1_native_scene_a000_step(&call,&bus,&cpu,&cycles);
+        assert(cr!=THERON_NATIVE_SCENE_A000_INVALID);
+        call_cycles+=cycles;
+    }
+    assert(cr==THERON_NATIVE_SCENE_A000_CALL && cpu.pc==call.camera_pc);
+    assert(cpu.a==1 && cpu.x==2 && cpu.y==3 && cpu.sp==0xec);
+    assert(ram[0x2f]==camera.calls[0][3] && ram[0x30]==camera.calls[0][4]);
+    assert(ram[0x1ed]==0x0f && ram[0x1ee]==0xa0 && call_cycles>100);
     cpu.pc=0xa097; cpu.p=0x08;
     assert(theron_v1_native_scene_prelude_step(&src,&bus,&cpu,&cycles)==THERON_NATIVE_SCENE_PRELUDE_INVALID);
     cpu.p=0; cd[8u*8192u+0x97u]^=1;

@@ -3334,3 +3334,8 @@ then establish the live reset handoff and playable frontend.
 
 The direct bridge reaches $804A after the live VBlank wait. Execute the next
 startup call and connect the live scene owners. Native gameplay remains unbound.
+
+## 2026-12-17 — connect live scene scheduling
+
+Connect the $A000 and camera owners to the timed scene scheduler, preserving
+IRQ boundaries and live bus state. Verify the complete path from direct startup.

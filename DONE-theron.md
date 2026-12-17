@@ -14014,3 +14014,9 @@ The loaded startup executes the fifth video call and its interruptible VBlank
 wait. Corrected the System Card wait branch to compare the original accumulator
 against the live counter until it changes. JP and US boot bridge tests and the
 VBlank regression test pass on trv2.
+
+## 2026-12-17 — live scene call and camera
+
+The scene prelude now composes with the $A000 call through the camera boundary.
+The camera owner executes the source instructions for all eight call arguments
+and four facings in JP/US tests. These owners still require live scheduling.
