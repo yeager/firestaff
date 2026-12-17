@@ -7,6 +7,7 @@
 #include "theron_v1_native_irq_5111.h"
 #include "theron_v1_native_irq_533d.h"
 #include "theron_v1_native_irq_53a8.h"
+#include "theron_v1_native_irq_dispatch.h"
 #include "theron_v1_cold_stage2_entry.h"
 #include "theron_v1_native_loaded_vdc.h"
 #include "theron_v1_native_loaded_video_init.h"
@@ -4731,6 +4732,15 @@ TheronV1LoadedEntryResult theron_v1_native_loaded_entry_step(
          dir_frame(b,cpu->sp,4,0x5165)))
         return theron_v1_native_irq_53a8_step(b,cpu,cycles) ?
             THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+    if (b && b->mpr[2]==0x82 &&
+        ((cpu->pc>=0x53cdu && cpu->pc<0x555eu) ||
+         (cpu->pc>=0x55ffu && cpu->pc<0x563du))) {
+        for (unsigned off=0;off<=6;off++)
+            if (dir_frame(b,cpu->sp,off,0x5165) &&
+                dir_frame(b,cpu->sp,off+3u,0x49ce))
+                return theron_v1_native_irq_dispatch_step(b,cpu,cycles) ?
+                    THERON_LOADED_ENTRY_STEP : THERON_LOADED_ENTRY_INVALID;
+    }
     if (b && b->mpr[2]==0x82 && cpu->pc>=0x533du && cpu->pc<=0x5385u &&
         ((dir_frame(b,cpu->sp,0,0x5165) && dir_frame(b,cpu->sp,3,0x49ce)) ||
          (dir_frame(b,cpu->sp,1,0x5165) && dir_frame(b,cpu->sp,4,0x49ce)) ||

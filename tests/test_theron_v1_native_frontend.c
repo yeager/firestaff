@@ -57,13 +57,14 @@ int main(int argc,char **argv)
     if (run_stage) {
         /* Hold Run at the live game handoff. Verify the source dispatch
          * reaches the tile routine selected by the original JP/US data. */
-        bool selected=false, cleared=false;
+        bool selected=false, cleared=false, trampoline=false;
         unsigned frames=0,steps=0;
         TheronV1NativeFrontendResult result=THERON_FRONTEND_STEP;
         while (steps++<5000000u && frames<150 && result==THERON_FRONTEND_STEP) {
             uint16_t pc=theron_v1_native_frontend_pc(s);
             if (pc==0x4910u) selected=true;
-            if (selected && pc==0x40e4u) { cleared=true; break; }
+            if (selected && pc==0x40e4u) cleared=true;
+            if (cleared && pc==0x464fu) { trampoline=true; break; }
             result=theron_v1_native_frontend_step(s,200);
             if (result==THERON_FRONTEND_AUDIO) {
                 int16_t samples[THERON_V1_ADPCM_MIX_MAX*2];
@@ -81,7 +82,7 @@ int main(int argc,char **argv)
         }
         fprintf(stderr,"Run stage frames=%u pc=%04x result=%d\n",
             frames,theron_v1_native_frontend_pc(s),result);
-        assert(frames && selected && cleared);
+        assert(frames && selected && cleared && trampoline);
         theron_v1_native_frontend_close(s);
         free(vp.fb.data); free(ram); free(cd); free(t2); free(t19);
         return 0;

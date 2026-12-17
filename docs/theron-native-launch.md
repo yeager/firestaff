@@ -294,3 +294,9 @@ dispatch, $5163/$517A record processing and the $555E record builder.
 The $533D command decoder and $53A8 command handler retain their live
 caller frames. Other computed command handlers require their own source
 owners.
+
+The command dispatch owner covers the source handlers at $53CD through
+$555D and their $55FF/$5617/$562A helpers. Routing requires the live IRQ
+caller frame. The held-Run regression also reaches the $4910 RAM clear,
+returns through $40E4 and arrives at the $464F bank trampoline. The
+trampoline and subsequent scene execution still require implementation.
