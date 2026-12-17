@@ -13378,3 +13378,17 @@ native scene or timing parity.
 - Added a pinned JP tile-activation and descriptor reference. See
   [activation reference](docs/theron-gameplay-activation-reference.md).
   The event queue allocation identity remains unproven.
+
+## 2026-12-17 — scene object clipping and bitmap execution
+
+- Connected $C1DF, $C200 and $C39E through the $C1E5 return.
+  Twelve cold JP frames match the joined descriptor, prefix and completion
+  captures. See [object pipeline](docs/theron-v1-scene-object-pipeline.md).
+- Added source-backed $C515 tile execution and explicit row handoffs.
+  The cold JP comparison covers 11 setups, 480 tiles and 40 row resumes.
+  See [scene bitmap](docs/theron-v1-scene-bitmap.md).
+- Added held SDL gamepad sampling and retained authenticated JP cold-shadow
+  evidence in the boot profile. Scan-qualified publication has a separate
+  source-clock test.
+- Added the source $DC09 refresh eligibility check. It does not execute
+  the later visibility and scene dispatch gates.

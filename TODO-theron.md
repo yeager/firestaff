@@ -3191,3 +3191,14 @@ that route against native Firestaff. Preserve this evidence boundary in
 - The first five $A097 camera returns now preserve the source store order.
   Bind the live world tile reader and resolve the $A0EE continuation before
   using the result for live display.
+
+## 2026-12-17 — remaining native scene ownership
+
+- Connect the $C529 row callback to the scene bitmap executor with its
+  source-owned VDC and RAM effects.
+- Resolve live $C761 visibility and subsequent scene dispatch before
+  applying a standing-teleporter refresh. The $DC09 eligibility result alone
+  does not establish a teleport.
+- Bind the scene and scan-clock publication to the native runtime's actual
+  IRQ, mutable bank state and display timing. Verify keyboard and mouse
+  through a playable native frame sequence.
