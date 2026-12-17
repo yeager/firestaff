@@ -3544,8 +3544,133 @@ static void expect_amiga_inventory_pointer_transactions(M11_GameViewState *view)
     free(saved_raw); free(saved_runtime); free(saved_view);
 }
 
-/* F0291/F0355: compare the actual Amiga inventory framebuffer with
- * independent decodes of the original C048 icon atlas and C035 frame. */
+/* Original C015/C016 and C696, exercised through the native M11
+ * presenter. F0623 centers in C155/C171, not the full status box. */
+static void expect_amiga_native_damage_popup(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    uint16_t saved_damage[CSB_V1_MAX_CHAMPIONS];
+    int saved_inventory = view->inventoryPanelActive;
+    int saved_ordinal = view->dm1InventoryChampionOrdinal;
+    int saved_candidate = view->candidateMirrorPanelActive;
+    int saved_rename = view->candidateMirrorRenameActive;
+    unsigned char *actual = malloc(320u * 200u);
+    unsigned char *expected = malloc(320u * 200u);
+    unsigned int bad = 0;
+    if (!profile || !profile->runtime.party_state_valid ||
+        profile->runtime.party_state.ChampionCount < 1 || !actual || !expected) {
+        expect_true(0, "Amiga F0623 has a native party and framebuffer");
+        free(actual); free(expected); return;
+    }
+    memcpy(saved_damage, profile->runtime.champion_display_damage, sizeof(saved_damage));
+    memset(profile->runtime.champion_display_damage, 0, sizeof(saved_damage));
+    view->candidateMirrorPanelActive = 0;
+    view->candidateMirrorRenameActive = 0;
+    for (int big = 0; big <= 1; ++big) {
+        const M11_AssetSlot *surface = M11_AssetLoader_Load(&view->assetLoader, big ? 16u : 15u);
+        view->inventoryPanelActive = big;
+        view->dm1InventoryChampionOrdinal = big ? 1 : 0;
+        if (!surface || !surface->pixels || surface->width != (big ? 32 : 45) ||
+            surface->height != (big ? 29 : 7)) { ++bad; continue; }
+        for (int k = 0; k < 3; ++k) {
+            static const unsigned amounts[] = {7u, 42u, 123u};
+            char digits[8];
+            int x = big ? 7 : 0, y = 0, w = big ? 32 : 43, h = big ? 29 : 7;
+            int source_x = big ? 0 : 1;
+            memset(expected, 0xff, 320u * 200u);
+            profile->runtime.champion_display_damage[0] = 0;
+            M11_GameView_Draw(view, expected, 320, 200);
+            for (int row = 0; row < h; ++row)
+                for (int col = 0; col < w; ++col) {
+                    unsigned char pixel = surface->pixels[row * surface->width + source_x + col];
+                    if (pixel != 10u) expected[(y + row) * 320 + x + col] = pixel;
+                }
+            snprintf(digits, sizeof(digits), "%u", amounts[k]);
+            for (int c = 0; digits[c]; ++c)
+                (void)M11_Font_DrawChar(&view->originalFont, expected, 320, 200,
+                    (big ? 7 + 16 : 22) - 3 * (int)strlen(digits) + 6 * c,
+                    big ? 12 : 1, (unsigned char)digits[c], 15u, 8, 1);
+            profile->runtime.champion_display_damage[0] = (uint16_t)amounts[k];
+            memset(actual, 0xff, 320u * 200u);
+            M11_GameView_Draw(view, actual, 320, 200);
+            for (int row = 0; row < h; ++row)
+                for (int col = 0; col < w; ++col)
+                    bad += actual[(y + row) * 320 + x + col] !=
+                           expected[(y + row) * 320 + x + col];
+        }
+    }
+    memcpy(profile->runtime.champion_display_damage, saved_damage, sizeof(saved_damage));
+    view->inventoryPanelActive = saved_inventory;
+    view->dm1InventoryChampionOrdinal = saved_ordinal;
+    view->candidateMirrorPanelActive = saved_candidate;
+    view->candidateMirrorRenameActive = saved_rename;
+    free(actual); free(expected);
+    expect_true(bad == 0, "Amiga F0623 draws native clipped C015/C016 and centered M653 digits");
+}
+
+/* ACTIDRAW.C F0386: the original C201 atlas crop is transformed
+ * by MEDIA609 G0498 before the C089 hatch is applied. */
+static void expect_amiga_native_action_icons(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    CSB_V1_Champion saved;
+    unsigned char *atlas = malloc(256u * 32u);
+    unsigned char *frame = malloc(320u * 200u);
+    uint16_t aw = 0, ah = 0;
+    int native_acting, native_candidate, sleeping, resting;
+    unsigned int acting, bad = 0;
+    const uint8_t *graphics = view->assetLoader.csbAmigaData;
+    size_t size = (size_t)view->assetLoader.csbAmigaDataSize;
+    if (!profile || !profile->runtime.party_state_valid ||
+        profile->runtime.party_state.ChampionCount < 1 || !atlas || !frame ||
+        !graphics || !csb_v1_amiga_graphics_decode_item(graphics, size, 48u,
+            atlas, 256u * 32u, &aw, &ah) || aw != 256u || ah != 32u) {
+        expect_true(0, "Amiga F0386 has native C048 and party");
+        free(atlas); free(frame); return;
+    }
+    saved = profile->runtime.party_state.Champions[0];
+    native_acting = profile->runtime.acting_champion_ordinal;
+    native_candidate = profile->runtime.candidate_champion_ordinal;
+    sleeping = profile->runtime.csbwin_party_sleeping;
+    resting = view->resting;
+    acting = view->actingChampionOrdinal;
+    profile->runtime.acting_champion_ordinal = 0;
+    profile->runtime.candidate_champion_ordinal = 0;
+    profile->runtime.csbwin_party_sleeping = 0;
+    view->resting = 0;
+    view->actingChampionOrdinal = 0;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+    for (int disabled = 0; disabled <= 1; ++disabled) {
+        profile->runtime.party_state.Champions[0].Attributes =
+            (saved.Attributes & (uint16_t)~0x0008u) | (disabled ? 0x0008u : 0u);
+        memset(frame, 0xff, 320u * 200u);
+        M11_GameView_Draw(view, frame, 320, 200);
+        for (int y = 0; y < 35; ++y)
+            for (int x = 0; x < 20; ++x) {
+                unsigned char pixel = 4;
+                int sx = 233 + x, sy = 86 + y;
+                if (x >= 2 && x < 18 && y >= 10 && y < 26) {
+                    unsigned char source = atlas[(y - 10) * 256 + 144 + x - 2];
+                    pixel = source == 11u ? 4u : 0u;
+                }
+                if (disabled && ((sx ^ sy) & 1) == 0) pixel = 0;
+                /* The native Amiga middle scanline band uses palette bank 1. */
+                pixel |= 16u;
+                bad += frame[sy * 320 + sx] != pixel;
+            }
+    }
+    profile->runtime.party_state.Champions[0] = saved;
+    profile->runtime.acting_champion_ordinal = native_acting;
+    profile->runtime.candidate_champion_ordinal = native_candidate;
+    profile->runtime.csbwin_party_sleeping = sleeping;
+    view->resting = resting;
+    view->actingChampionOrdinal = acting;
+    free(atlas); free(frame);
+    expect_true(bad == 0, "Amiga F0386 uses native action icon palette and disabled hatch");
+}
+
+/* F0291/F0355: compare the native inventory framebuffer with original assets. */
 static void expect_amiga_native_inventory_slots(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
@@ -9661,6 +9786,8 @@ static void run_real_amiga31_selected_package_handoff_if_available(void) {
         &view, "A31M candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
         &view, "A31M APPB handoff reaches a live native C127 mirror");
+    expect_amiga_native_damage_popup(&view);
+    expect_amiga_native_action_icons(&view);
     expect_amiga_native_inventory_slots(&view);
     expect_amiga_native_player_melee_damage(&view, "A31M");
     expect_amiga_native_torch(&view, "A31M");
@@ -9942,6 +10069,8 @@ static void run_real_amiga35_selected_package_handoff_if_available(void) {
         &view, "A35M candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
         &view, "A35M APPB handoff reaches a live native C127 mirror");
+    expect_amiga_native_damage_popup(&view);
+    expect_amiga_native_action_icons(&view);
     expect_amiga_native_torch(&view, "A35M");
     expect_amiga_native_spell_families(&view, "A35M");
     expect_amiga_native_fuse_no_chaos(&view);
@@ -10080,6 +10209,8 @@ static void run_real_amiga35_english_direct_handoff_if_available(void) {
         &view, "A35E candidate route presents original Amiga C026 without a PC34 portrait");
     expect_native_live_mirror_and_command_handoff(
         &view, "A35E direct APPB handoff reaches a live native C127 mirror");
+    expect_amiga_native_damage_popup(&view);
+    expect_amiga_native_action_icons(&view);
     expect_amiga_f0410_failure_feedback(&view);
     expect_amiga_f0412_potion_dispatch(&view);
     expect_amiga_f0399_rune_mana(&view);

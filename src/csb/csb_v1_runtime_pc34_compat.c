@@ -5680,7 +5680,8 @@ static int csb_v1_runtime_creature_properties(
     return (int)creature_properties[creature_type];
 }
 
-static int csb_v1_runtime_creature_attack_ticks(int creature_type)
+static int csb_v1_runtime_creature_attack_ticks(
+    const CSB_V1_RuntimeProfile *profile, int creature_type)
 {
     static const unsigned char attack_ticks[27] = {
         20, 32, 5, 21, 8, 18, 10, 15, 16,
@@ -5690,6 +5691,11 @@ static int csb_v1_runtime_creature_attack_ticks(int creature_type)
     /* C255_UNKNOWN in ReDMCSB DATA.C must not make an unrecognised C04
      * attackable through the C31 party-bump path. */
     if (creature_type < 0 || creature_type >= 27) return 255;
+    /* DUNGEON.C G0243[26] uses C255_UNKNOWN for AttackTicks in
+     * MEDIA720. MEDIA469 retains 22. F0209 C31 tests this only in
+     * MEDIA720 before entering C6. */
+    if (creature_type == 26 &&
+        csb_v1_runtime_uses_media720_creature_table(profile)) return 255;
     return (int)attack_ticks[creature_type];
 }
 
@@ -8770,8 +8776,9 @@ static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
              * C29..C41 work first; otherwise C31 only retargets the active
              * group at the party. */
             if (record->eventType == DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT) {
-                if (csb_v1_runtime_creature_attack_ticks((int)thing_record[4]) !=
-                        255 &&
+                if ((!csb_v1_runtime_uses_media720_creature_table(profile) ||
+                     csb_v1_runtime_creature_attack_ticks(
+                         profile, (int)thing_record[4]) != 255) &&
                     behavior != 6 && behavior != 5) {
                     csb_v1_runtime_delete_group_events_at_square(
                         profile, record->mapIndex, record->mapX, record->mapY);

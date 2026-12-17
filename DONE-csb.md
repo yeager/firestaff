@@ -1,3 +1,10 @@
+## Amiga damage popup and action icons; Atari attack ticks (2026-12-17)
+
+Native Amiga C696 damage popup zones and action icon composition now follow
+ReDMCSB placement, palette and hatch rules. Atari F0209 attack delays use
+the selected media's native values. Controlled geometry and timing fixtures
+and original Amiga framebuffer checks cover the restored routes.
+
 ## F31 scent and Atari shield borders (2026-12-17)
 
 F31 and F20 F0201 now check the nearby current party through F0198.

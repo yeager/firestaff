@@ -95,6 +95,24 @@ int csb_v1_media720_f0292_status_name_origin(
     const uint8_t *layout, size_t size, int big_endian, int champion_index,
     int *out_x, int *out_y);
 
+/* CHAMDRAW.C F0623/F0650 resolves C015/C016 and their centered
+ * damage text through the selected MEDIA720 C696 layout. */
+typedef struct CSB_V1_Media720DamageGeometry {
+    int x, y, source_x, width, height, text_x, text_y;
+} CSB_V1_Media720DamageGeometry;
+int csb_v1_media720_f0623_damage_geometry(
+    const uint8_t *layout, size_t size, int big_endian, int champion_index,
+    int inventory_champion, size_t text_length, CSB_V1_Media720DamageGeometry *out);
+
+/* ACTIDRAW.C F0386 resolves each C089/C093 action cell and icon
+ * through MEDIA720 C696, in screen coordinates. */
+typedef struct CSB_V1_Media720ActionIconGeometry {
+    int x, y, width, height, icon_x, icon_y;
+} CSB_V1_Media720ActionIconGeometry;
+int csb_v1_media720_f0386_action_icon_geometry(
+    const uint8_t *layout, size_t size, int big_endian, int champion_index,
+    CSB_V1_Media720ActionIconGeometry *out);
+
 /* F0292/F0648 resolves the C553 name/title against the native layout. */
 int csb_v1_media720_f0292_identity_origin(
     const uint8_t *layout, size_t size, int big_endian, size_t text_length,

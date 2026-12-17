@@ -291,6 +291,41 @@ static void test_f31_fountain_receipt(void)
 int main(void)
 {
     {
+        /* C696 status/name and inventory portrait anchors for champion 3. */
+        unsigned char layout[8 + 33 * 8] = {0};
+        CSB_V1_Media720DamageGeometry g;
+        put16_be(layout, 0xfc0d); put16_be(layout + 2, 1);
+        put16_be(layout + 4, 150); put16_be(layout + 6, 182);
+        #define DAMAGE_REC(id,t,p,a,b) do { \
+            unsigned char *q = layout + 8 + ((id) - 150) * 8; \
+            put16_be(q,t); put16_be(q+2,p); put16_be(q+4,a); put16_be(q+6,b); \
+        } while (0)
+        DAMAGE_REC(150,9,0,67,29);
+        DAMAGE_REC(154,1,150,207,0);
+        DAMAGE_REC(158,9,154,43,7);
+        DAMAGE_REC(162,1,158,0,0);
+        DAMAGE_REC(170,10,162,0,0);
+        DAMAGE_REC(174,9,154,32,29);
+        DAMAGE_REC(178,1,174,7,0);
+        DAMAGE_REC(182,10,178,0,0);
+        #undef DAMAGE_REC
+        check(csb_v1_media720_f0623_damage_geometry(
+                  layout, sizeof(layout), 1, 3, -1, 1, &g) &&
+              g.x == 207 && g.y == 0 && g.source_x == 1 &&
+              g.width == 43 && g.height == 7 && g.text_x == 226 && g.text_y == 1,
+              "F0623 clips the small damage surface to the native name zone");
+        check(csb_v1_media720_f0623_damage_geometry(
+                  layout, sizeof(layout), 1, 3, 3, 3, &g) &&
+              g.x == 214 && g.y == 0 && g.source_x == 0 &&
+              g.width == 32 && g.height == 29 && g.text_x == 221 && g.text_y == 12,
+              "F0623 centers inventory damage in the native portrait zone");
+        check(!csb_v1_media720_f0623_damage_geometry(
+                  layout, sizeof(layout) - 1, 1, 3, 3, 3, &g) &&
+              !csb_v1_media720_f0623_damage_geometry(
+                  layout, sizeof(layout), 1, 3, 3, 0, &g),
+              "F0623 rejects truncated layouts and empty damage");
+    }
+    {
         /* Native A31/A35 C696 C150..C206 bar hierarchy. */
         unsigned char layout[8 + 57 * 8] = {0};
         unsigned char *r = layout + 8;

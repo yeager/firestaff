@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore CSB Amiga native damage popups and action icons, and correct Atari attack timing.
+
 - Correct CSB F31 and F20 scent selection and restore Atari champion shield borders.
 
 - Restore native Amiga CSB champion shield borders.

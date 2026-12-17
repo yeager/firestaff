@@ -815,6 +815,89 @@ int csb_v1_media720_f0287_bar(const uint8_t *layout, size_t size, int be,
     return 1;
 }
 
+/* CHAMDRAW.C F0623:688-699, COORD.C F0635 and TEXT.C F0650.
+ * C167/C179 center the bitmap and text in C155/C171. C015 is 45x7
+ * and is clipped to the 43x7 status name zone, preserving its source offset. */
+int csb_v1_media720_f0623_damage_geometry(
+    const uint8_t *layout, size_t size, int be, int champion_index,
+    int inventory_champion, size_t text_length, CSB_V1_Media720DamageGeometry *out)
+{
+    CSB_V1_LayoutRecordView base, status, dimensions, origin, zone;
+    int big, image_width, image_height, left, text_width, center_x, center_y;
+    if (!out || champion_index < 0 || champion_index >= 4 ||
+        inventory_champion < -1 || inventory_champion >= 4 ||
+        text_length < 1u || text_length > 4u) return 0;
+    big = champion_index == inventory_champion;
+    image_width = big ? 32 : 45;
+    image_height = big ? 29 : 7;
+    if (!layout_record(layout, size, be, 150u, &base) ||
+        base.type != 9u || base.parent != 0u || base.data1 != 67 || base.data2 != 29 ||
+        !layout_record(layout, size, be, (uint16_t)(151 + champion_index), &status) ||
+        status.type != 1u || status.parent != 150u ||
+        status.data1 < 0 || status.data1 + base.data1 > 320 ||
+        status.data2 < 0 || status.data2 + base.data2 > 200 ||
+        !layout_record(layout, size, be, (uint16_t)((big ? 171 : 155) + champion_index), &dimensions) ||
+        dimensions.type != 9u || dimensions.parent != 151u + (unsigned)champion_index ||
+        dimensions.data1 != (big ? 32 : 43) || dimensions.data2 != image_height ||
+        !layout_record(layout, size, be, (uint16_t)((big ? 175 : 159) + champion_index), &origin) ||
+        origin.type != 1u || origin.parent != (big ? 171u : 155u) + (unsigned)champion_index ||
+        origin.data1 != (big ? 7 : 0) || origin.data2 != 0 ||
+        !layout_record(layout, size, be, (uint16_t)((big ? 179 : 167) + champion_index), &zone) ||
+        zone.type != 10u || zone.parent != (big ? 175u : 159u) + (unsigned)champion_index ||
+        zone.data1 != 0 || zone.data2 != 0) return 0;
+    center_x = status.data1 + origin.data1 + ((dimensions.data1 + 1) >> 1);
+    center_y = status.data2 + origin.data2 + ((dimensions.data2 + 1) >> 1);
+    left = center_x - ((image_width + 1) >> 1);
+    out->x = status.data1 + origin.data1;
+    out->source_x = out->x - left;
+    out->y = center_y - ((image_height + 1) >> 1);
+    out->width = dimensions.data1;
+    out->height = image_height;
+    text_width = (int)text_length * 6 - 1;
+    out->text_x = center_x - ((text_width + 1) >> 1);
+    /* F0650 passes the inclusive bottom to F0644, which writes six rows. */
+    out->text_y = center_y - ((5 + 1) >> 1) + (5 - 1) - 4;
+    return out->source_x >= 0 && out->source_x + out->width <= image_width &&
+           out->y >= 0 && out->y + out->height <= 200 &&
+           out->text_x >= out->x && out->text_x + text_width <= out->x + out->width &&
+           out->text_y >= out->y && out->text_y + 6 <= out->y + out->height;
+}
+
+/* ACTIDRAW.C F0386, COORD.C F0635/F0638. C011 is right
+ * anchored in C010; C089+n is the 20x35 cell and C093+n centers
+ * the 16x16 icon in that cell. */
+int csb_v1_media720_f0386_action_icon_geometry(
+    const uint8_t *layout, size_t size, int be, int champion_index,
+    CSB_V1_Media720ActionIconGeometry *out)
+{
+    CSB_V1_LayoutRecordView surface, area, dimensions, cell, icon;
+    int area_x;
+    if (!out || champion_index < 0 || champion_index >= 4 ||
+        !layout_record(layout, size, be, 10u, &surface) ||
+        surface.type != 9u || surface.parent != 2u ||
+        surface.data1 != 87 || surface.data2 != 45 ||
+        !layout_record(layout, size, be, 11u, &area) ||
+        area.type != 2u || area.parent != 10u || area.data1 != 319 || area.data2 != 77 ||
+        !layout_record(layout, size, be, 88u, &dimensions) ||
+        dimensions.type != 9u || dimensions.parent != 11u ||
+        dimensions.data1 != 20 || dimensions.data2 != 35 ||
+        !layout_record(layout, size, be, (uint16_t)(89 + champion_index), &cell) ||
+        cell.type != 1u || cell.parent != 88u ||
+        cell.data1 != 22 * champion_index || cell.data2 != 9 ||
+        !layout_record(layout, size, be, (uint16_t)(93 + champion_index), &icon) ||
+        icon.type != 10u || icon.parent != 89u + (unsigned)champion_index ||
+        icon.data1 != 0 || icon.data2 != 0) return 0;
+    area_x = area.data1 - surface.data1 + 1;
+    out->x = area_x + cell.data1;
+    out->y = area.data2 + cell.data2;
+    out->width = dimensions.data1;
+    out->height = dimensions.data2;
+    out->icon_x = out->x + ((out->width + 1) >> 1) - 8;
+    out->icon_y = out->y + ((out->height + 1) >> 1) - 8;
+    return out->x >= 0 && out->x + out->width <= 320 &&
+           out->y >= 0 && out->y + out->height <= 200;
+}
+
 int csb_v1_media720_f0292_status_name_origin(
     const uint8_t *layout, size_t size, int be, int champion_index,
     int *out_x, int *out_y)

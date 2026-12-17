@@ -4119,6 +4119,63 @@ static void test_c31_party_bump_enters_attack_and_clears_stale_group_work(void)
 /* ReDMCSB GROUP.C F0209:2040-2044,2154-2240: C29 starts with one absolute
  * M004 direction and escapes danger through the ordinary F0202/F0267 move
  * transaction, rather than entering the C37 perception state machine. */
+static void test_c31_grey_lord_attack_ticks_are_media_specific(void)
+{
+    const CSB_V1_VariantId variants[4] = {
+        CSB_V1_VARIANT_FMTOWNS_EN, CSB_V1_VARIANT_AMIGA31_EN,
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_ST_F20E
+    };
+    int index;
+    for (index = 0; index < 4; ++index) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[128];
+        struct DM1_Event_V1 event;
+        int can_attack = index == 3;
+        make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+        dungeon.square_first_thing_base = 66;
+        dungeon.square_first_thing_count = 1;
+        dungeon.thing_data_bases[4] = 70;
+        dungeon.thing_type_counts[4] = 1;
+        raw[real_format_square_offset(1, 1)] =
+            (uint8_t)((1u << 5) | 0x10u);
+        test_put_le16(raw, 60 + 1 * 2, 0);
+        test_put_le16(raw, 66, (uint16_t)(4u << 10));
+        test_put_le16(raw, 70, THING_ENDOFLIST);
+        test_put_le16(raw, 72, THING_ENDOFLIST);
+        raw[74] = 26u;
+        raw[75] = 0xffu;
+        test_put_le16(raw, 76, 180u);
+        test_put_le16(raw, 84, 0u);
+        csb_v1_runtime_init(&profile, NULL);
+        profile.variant_id = variants[index];
+        profile.chaos_magic.magic_initialized = 1;
+        profile.dungeon_handle = &dungeon;
+        profile.current_level = 0;
+        profile.party_x = 1;
+        profile.party_y = 2;
+        profile.champion_count = 1;
+        profile.party_state_valid = 1;
+        profile.party_state.ChampionCount = 1;
+        profile.party_state.LeaderIndex = 0;
+        profile.party_state.Champions[0].CurrentHealth = 100;
+        profile.party_state.Champions[0].MaximumHealth = 100;
+        memset(&event, 0, sizeof(event));
+        event.type = DM1_EVENT_GROUP_REACTION_PARTY_IS_ADJACENT;
+        event.map_time = DM1_MAP_TIME_MAKE(0, profile.game_time);
+        event.b_mapX = 1;
+        event.b_mapY = 1;
+        CHECK(csb_v1_runtime_add_timeline_event(&profile, &event) >= 0,
+              "Grey Lord C31 queues");
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1, "Grey Lord C31 dispatches");
+        CHECK(((test_get_le16(raw, 84) & 15u) == 6u) == can_attack &&
+                  (count_queued_event_type(
+                      &profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) > 0) ==
+                      can_attack,
+              "C31 respects the media-specific Grey Lord AttackTicks");
+    }
+}
+
 static void test_c29_danger_reaction_uses_absolute_escape_direction(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -16692,6 +16749,7 @@ int main(void)
     test_c37_group_approach_creates_empty_destination_thing_list();
     test_csb_bump_freeze_creation();
     test_c31_party_bump_enters_attack_and_clears_stale_group_work();
+    test_c31_grey_lord_attack_ticks_are_media_specific();
     test_c29_danger_reaction_uses_absolute_escape_direction();
     test_c30_projectile_reaction_ignores_attacking_group();
     test_c30_projectile_reaction_behind_facing_turns_without_moving();

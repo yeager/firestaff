@@ -13414,6 +13414,100 @@ void m11_csb_draw_amiga_inventory_status_portrait(
         profile->runtime.csbwin_character_tail_invisible != 0u);
 }
 
+/* F0320 schedules C12 and publishes F0623 damage. The native
+ * Amiga presenter must use that receipt even if the M11 party is stale. */
+static void m11_csb_draw_amiga_damage(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    uint8_t *fb, int width, int height)
+{
+    const CSB_V1_RuntimeProfile *runtime;
+    int inventory;
+    if (!state || !profile || !fb || width < 320 || height < 200 ||
+        !state->originalFontAvailable || !M11_Font_IsLoaded(&state->originalFont) ||
+        M11_Font_ResolvedGraphicIndex(&state->originalFont) != 695u ||
+        !profile->runtime.party_state_valid) return;
+    runtime = &profile->runtime;
+    inventory = state->inventoryPanelActive
+        ? (state->dm1InventoryChampionOrdinal > 0
+            ? state->dm1InventoryChampionOrdinal - 1 : m11_inventory_champion_index(state))
+        : -1;
+    for (int i = 0; i < runtime->party_state.ChampionCount && i < 4; ++i) {
+        CSB_V1_Media720DamageGeometry geometry;
+        const M11_AssetSlot *surface;
+        char number[8];
+        unsigned amount = runtime->champion_display_damage[i];
+        int big = i == inventory;
+        if (!amount || amount > 9999u ||
+            !csb_v1_media720_f0623_damage_geometry(state->csbAmigaLayout696,
+                state->csbAmigaLayout696Size, 1, i, inventory,
+                (size_t)snprintf(number, sizeof(number), "%u", amount), &geometry))
+            continue;
+        surface = M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader,
+                                      big ? 16u : 15u);
+        if (!surface || !surface->loaded || !surface->pixels ||
+            surface->graphicIndex != (unsigned)(big ? 16 : 15) ||
+            surface->width != (unsigned)(big ? 32 : 45) ||
+            surface->height != (unsigned)(big ? 29 : 7)) continue;
+        M11_AssetLoader_BlitRegion(surface, geometry.source_x, 0,
+            geometry.width, geometry.height, fb, width, height,
+            geometry.x, geometry.y, 10 /* C10_COLOR_FLESH */);
+        for (int c = 0; number[c]; ++c)
+            (void)M11_Font_DrawChar(&state->originalFont, fb, width, height,
+                geometry.text_x + 6 * c, geometry.text_y,
+                (unsigned char)number[c], 15u, 8, 1);
+    }
+}
+
+/* ACTIDRAW.C F0386/F0387: C089..C096 own the idle action
+ * cells. F0036 extracts the native icon, then F0662 applies the
+ * MEDIA413 G0498 palette. GRF1.C F1032 hatches disabled cells. */
+static int m11_csb_draw_amiga_action_icons(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    uint8_t *fb, int width, int height)
+{
+    const CSB_V1_RuntimeProfile *runtime;
+    if (!state || !profile || !fb || width < 320 || height < 200) return 0;
+    runtime = &profile->runtime;
+    if (!runtime->party_state_valid || runtime->acting_champion_ordinal != 0)
+        return 1;
+    /* F0387 clears C011 before calling F0386 for each champion. */
+    m11_fill_rect(fb, width, height, 233, 77, 87, 45, 0u);
+    for (int i = 0; i < runtime->party_state.ChampionCount && i < 4; ++i) {
+        const CSB_V1_Champion *champ = &runtime->party_state.Champions[i];
+        CSB_V1_Media720ActionIconGeometry g;
+        uint16_t hand = champ->Slots[CSB_V1_SLOT_ACTION_HAND];
+        int icon = 201, set = 1;
+        if (!csb_v1_media720_f0386_action_icon_geometry(state->csbAmigaLayout696,
+                state->csbAmigaLayout696Size, 1, i, &g)) return 0;
+        m11_fill_rect(fb, width, height, g.x, g.y, g.width, g.height,
+                      champ->CurrentHealth ? 4u : 0u);
+        if (!champ->CurrentHealth) continue;
+        if (hand != THING_NONE) {
+            set = csb_v1_boot_runtime_object_action_set_index_pc34(profile, hand);
+            if (set < 0) return 0;
+            if (set) icon = csb_v1_runtime_object_icon_index(runtime, hand);
+        }
+        if (set) {
+            if (icon < 0 || !m11_draw_dm_object_icon_index(state, fb, width, height,
+                    icon, g.icon_x, g.icon_y, 0)) return 0;
+            /* ACTIDRAW.C G0498 for MEDIA609 maps source color 11
+             * to 4 and every other source color to 0. */
+            for (int y = 0; y < 16; ++y)
+                for (int x = 0; x < 16; ++x) {
+                    uint8_t *pixel = fb + (size_t)(g.icon_y + y) * (size_t)width + g.icon_x + x;
+                    *pixel = *pixel == 11u ? 4u : 0u;
+                }
+        }
+        if ((champ->Attributes & 0x0008u) || runtime->candidate_champion_ordinal ||
+            runtime->csbwin_party_sleeping || state->resting) {
+            for (int y = g.y; y < g.y + g.height; ++y)
+                for (int x = g.x; x < g.x + g.width; ++x)
+                    if (((x ^ y) & 1) == 0) fb[y * width + x] = 0u;
+        }
+    }
+    return 1;
+}
+
 /* CHAMDRAW.C F0287 redraws three bottom-up bars in C195..C206.
  * C017 and the dungeon viewport do not contain these screen-space zones. */
 void m11_csb_draw_amiga_champion_bars(
@@ -13972,6 +14066,8 @@ static int m11_csb_present_amiga_runtime_surface(
         !m11_csb_blit_amiga_action_movement_arrows(
             M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 13u),
             framebuffer, framebuffer_width, framebuffer_height)) goto done;
+    if (!m11_csb_draw_amiga_action_icons(state, profile, framebuffer,
+                                          framebuffer_width, framebuffer_height)) goto done;
     m11_csb_draw_amiga_champion_bars(
         state, profile, framebuffer, framebuffer_width, framebuffer_height);
     m11_csb_draw_amiga_inventory_status_portrait(
@@ -14014,6 +14110,8 @@ static int m11_csb_present_amiga_runtime_surface(
                    32u);
         }
     }
+    m11_csb_draw_amiga_damage(state, profile, framebuffer,
+                              framebuffer_width, framebuffer_height);
     /* ReDMCSB DRAWVIEW.C F0565 and EXEC.C F0508 switch the
      * middle palette at scanlines 31/170. The top and bottom retain
      * G0347 (initialized from G0021[0]); inventory uses G0347 throughout.
