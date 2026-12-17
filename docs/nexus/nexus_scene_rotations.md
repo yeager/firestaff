@@ -48,3 +48,31 @@ same 18 rotating nodes in the same order as the SH-2 trace. Verify the
 order with `--root 0x06049b10` and `--native-library PATH` on the command
 above. This comparison uses capture-end node links and does not establish
 that the links were unchanged during traversal.
+
+## Matrix composition and DMA evidence
+
+`nexus_v1_scene_node_transform` applies the node translation and then each
+rotation to the parent matrix. Each operation stores its signed 16.16 result
+before the next operation. `nexus_v1_scene_node_transforms` walks the hierarchy
+and carries each computed matrix to its children. The caller supplies the
+initial parent matrix, the immutable memory view and the original `DM.BIN`.
+The output includes each node's Saturn address, mesh address and parent address.
+
+The Ymir fork's `--trace-scu-dsp-dma-frame-range BEGIN:END` option records DMA
+starts and transferred words with zero-drop receipts. Capture the SH-2 reads
+at `0x060426d2` and writes to `0x05fe008c..0x05fe0090` in the same frame.
+Then run
+
+```sh
+python3 scripts/analyze_nexus_ymir_scene_dma.py CAPTURE_DUMPS DM.BIN \
+  --frame 1605 --root 0x06049b10 --native-library PATH
+```
+
+The library must contain the scene-node, SH-2 trigonometry and fixed-projection
+sources. Japanese retail frame 1605 has 19 DMA pairs and 456 transferred words.
+The 18 scene nodes account for 432 matrix words. Their native hierarchy results
+match all 216 output coefficients, and 17 child inputs match the preceding
+parent outputs. The initial parent matrix is taken from the first scene DMA
+read. Observed nonzero rotations cover operation 5. Operations 4 and 6 follow
+the DSP instruction interpretation and still need nonzero retail captures.
+The capture does not establish visibility or rendering admission.

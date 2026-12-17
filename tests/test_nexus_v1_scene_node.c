@@ -12,6 +12,25 @@ int main(void)
     uint32_t words[16] = {0};
     unsigned kind, i;
     {
+        uint8_t memory[80] = {0};
+        const int32_t parent[12] = {65536, 0, 0, 0, 0, 65536, 0, 0, 0, 0, 65536, 0};
+        Nexus_V1_SceneTransform transforms[2] = {{0}};
+        size_t count = 0;
+        /* Nonrotating nodes exercise hierarchy composition without a trig table. */
+        memory[3] = 6; memory[15] = 1;
+        memory[34] = 0x10; memory[35] = 0x28;
+        memory[43] = 6; memory[55] = 2;
+        if (!nexus_v1_scene_node_transforms(memory, sizeof(memory), 0x1000, 0x1000,
+                NULL, 0, parent, NULL, 0, &count) || count != 2 ||
+            nexus_v1_scene_node_transforms(memory, sizeof(memory), 0x1000, 0x1000,
+                NULL, 0, parent, transforms, 1, &count) || transforms[0].address != 0 ||
+            !nexus_v1_scene_node_transforms(memory, sizeof(memory), 0x1000, 0x1000,
+                NULL, 0, parent, transforms, 2, &count) ||
+            transforms[0].address != 0x1000 || transforms[0].matrix[3] != 1 ||
+            transforms[1].address != 0x1028 || transforms[1].parent_address != 0x1000 ||
+            transforms[1].matrix[3] != 3) return 1;
+    }
+    {
         uint8_t memory[144] = {0};
         uint32_t walked[4] = {99, 99, 99, 99};
         size_t count = 0;

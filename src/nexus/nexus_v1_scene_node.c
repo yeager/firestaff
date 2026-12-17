@@ -1,5 +1,9 @@
 #include "nexus_v1_scene_node.h"
 #include "nexus_v1_sh2_trig.h"
+#include "nexus_v1_fixed_projection.h"
+
+#include <stdlib.h>
+#include <string.h>
 
 static uint16_t word(const uint8_t *p)
 {
@@ -112,4 +116,95 @@ int nexus_v1_scene_node_dsp_inputs(const Nexus_V1_SceneNode *node,
     }
     for (i = 0; i < 16; ++i) words[i] = result[i];
     return 1;
+}
+
+int nexus_v1_scene_node_transform(const Nexus_V1_SceneNode *node,
+                                  const uint8_t *dm_bin, size_t size,
+                                  const int32_t parent[12], int32_t output[12])
+{
+    static const int32_t identity[12] = {65536, 0, 0, 0, 0, 65536, 0, 0, 0, 0, 65536, 0};
+    int32_t local[12], current[12], next[12];
+    unsigned seen = 0;
+    size_t i;
+    if (!node || !parent || !output ||
+        (node->rotation_count != 3 && !(node->kind >= 6 && node->rotation_count == 0))) return 0;
+    for (i = 0; i < 12; ++i) local[i] = identity[i];
+    local[3] = node->translation[0];
+    local[7] = node->translation[1];
+    local[11] = node->translation[2];
+    if (!nexus_v1_fixed_compose(parent, local, current)) return 0;
+    for (i = 0; i < node->rotation_count; ++i) {
+        unsigned op = node->rotations[i].operation;
+        unsigned a, b;
+        int32_t cosine, sine;
+        size_t j;
+        if (op < 4 || op > 6 || (seen & (1u << op)) ||
+            !nexus_v1_sh2_dsp_trig(dm_bin, size, node->rotations[i].angle, &cosine, &sine))
+            return 0;
+        seen |= 1u << op;
+        a = (op - 4 + 1) % 3;
+        b = (op - 4 + 2) % 3;
+        for (j = 0; j < 12; ++j) local[j] = identity[j];
+        local[4 * a + a] = local[4 * b + b] = cosine;
+        local[4 * a + b] = -sine;
+        local[4 * b + a] = sine;
+        /* Each DSP operation stores its fixed-point result before the next. */
+        if (!nexus_v1_fixed_compose(current, local, next)) return 0;
+        for (j = 0; j < 12; ++j) current[j] = next[j];
+    }
+    for (i = 0; i < 12; ++i) output[i] = current[i];
+    return 1;
+}
+
+int nexus_v1_scene_node_transforms(const uint8_t *memory, size_t memory_size,
+                                   uint32_t base, uint32_t root,
+                                   const uint8_t *dm_bin, size_t dm_size,
+                                   const int32_t parent[12],
+                                   Nexus_V1_SceneTransform *output, size_t capacity,
+                                   size_t *count)
+{
+    typedef struct { uint32_t address; size_t parent_index; } Pending;
+    Pending *pending = NULL;
+    Nexus_V1_SceneTransform *result = NULL;
+    size_t n = 0, todo = 0, used = 0;
+    int ok = 0;
+    if (!count) return 0;
+    *count = 0;
+    if ((!output && capacity) || !parent ||
+        !nexus_v1_scene_node_walk(memory, memory_size, base, root, NULL, 0, &n)) return 0;
+    *count = n;
+    if (!output) return 1;
+    if (capacity < n) return 0;
+    if (!n) return 1;
+    pending = malloc(n * sizeof(*pending));
+    result = malloc(n * sizeof(*result));
+    if (!pending || !result) goto done;
+    pending[todo++] = (Pending){root, SIZE_MAX};
+    while (todo) {
+        Pending item = pending[--todo];
+        Nexus_V1_SceneNode node;
+        const int32_t *matrix = item.parent_index == SIZE_MAX ? parent : result[item.parent_index].matrix;
+        size_t offset = (size_t)(item.address - base);
+        if (used >= n || !nexus_v1_scene_node_decode(memory + offset, memory_size - offset, &node) ||
+            !nexus_v1_scene_node_transform(&node, dm_bin, dm_size, matrix, result[used].matrix)) goto done;
+        result[used].address = item.address;
+        result[used].mesh_address = node.mesh_address;
+        result[used].parent_address = item.parent_index == SIZE_MAX ? 0 : result[item.parent_index].address;
+        if (node.sibling_address) {
+            if (todo >= n) goto done;
+            pending[todo++] = (Pending){node.sibling_address, item.parent_index};
+        }
+        if (node.child_address) {
+            if (todo >= n) goto done;
+            pending[todo++] = (Pending){node.child_address, used};
+        }
+        ++used;
+    }
+    if (used != n) goto done;
+    memcpy(output, result, n * sizeof(*result));
+    ok = 1;
+done:
+    free(result);
+    free(pending);
+    return ok;
 }

@@ -38,4 +38,26 @@ int nexus_v1_scene_node_dsp_inputs(const Nexus_V1_SceneNode *node,
                                    const uint8_t *dm_bin, size_t size,
                                    uint32_t words[16]);
 
+/* Apply translation and each rotation to the parent matrix in traversal order.
+ * Matrices are row-major 3x4 signed 16.16. Output is unchanged on failure.
+ * Captured nonzero rotations currently cover operation 5. */
+int nexus_v1_scene_node_transform(const Nexus_V1_SceneNode *node,
+                                  const uint8_t *dm_bin, size_t size,
+                                  const int32_t parent[12], int32_t output[12]);
+
+typedef struct {
+    uint32_t address, mesh_address, parent_address;
+    int32_t matrix[12];
+} Nexus_V1_SceneTransform;
+
+/* Compose the hierarchy in traversal order. The root and its siblings use
+ * parent. Query count with NULL output and zero capacity. Output is unchanged
+ * on failure. Addresses refer to the supplied immutable memory view. */
+int nexus_v1_scene_node_transforms(const uint8_t *memory, size_t memory_size,
+                                   uint32_t base, uint32_t root,
+                                   const uint8_t *dm_bin, size_t dm_size,
+                                   const int32_t parent[12],
+                                   Nexus_V1_SceneTransform *output, size_t capacity,
+                                   size_t *count);
+
 #endif
