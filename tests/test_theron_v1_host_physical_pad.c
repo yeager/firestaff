@@ -23,6 +23,19 @@ int main(void)
     assert(theron_v1_host_physical_pad_add(THERON_HOST_PAD_DUNGEON,M12_MENU_INPUT_BACK,out,&out));
     assert(out==(THERON_PAD_LEFT|THERON_PAD_II));
     assert(!theron_v1_host_physical_pad_add((TheronV1HostPadMode)99,M12_MENU_INPUT_UP,0,&out));
+    out=0;
+    assert(theron_v1_host_mouse_button_add(THERON_HOST_PAD_TITLE_RUN,
+        M12_MENU_INPUT_ACCEPT,0,&out) && out==THERON_PAD_RUN);
+    assert(theron_v1_host_mouse_button_add(THERON_HOST_PAD_TITLE_RUN,
+        M12_MENU_INPUT_ACTION,out,&out) && out==(THERON_PAD_RUN|THERON_PAD_I));
+    assert(!theron_v1_host_mouse_button_add(THERON_HOST_PAD_DUNGEON,
+        M12_MENU_INPUT_TURN_LEFT,out,&out));
+    assert(!theron_v1_host_mouse_button_add(THERON_HOST_PAD_DUNGEON,
+        M12_MENU_INPUT_ACCEPT,out,&out));
+    for (unsigned held=0;held<256;held++) for (unsigned buttons=0;buttons<4;buttons++)
+        assert(theron_v1_host_mouse_buttons((uint8_t)held,buttons&1u,buttons&2u)==
+            ((held&15u)|buttons));
+    out=(uint8_t)(THERON_PAD_LEFT|THERON_PAD_II);
     TheronV1ScenePhysicalPad pad={.select=3};
     assert(theron_v1_host_physical_pad_publish(&pad,out,true));
     uint8_t v=0;

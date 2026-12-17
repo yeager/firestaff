@@ -183,6 +183,17 @@ TheronV1ScenePhysicalPad *theron_v1_native_cold_runtime_pad(TheronV1NativeColdRu
         r->video.read_fallback==theron_v1_scene_physical_pad_read &&
         r->video.write_fallback==theron_v1_scene_physical_pad_write ? &r->pad : NULL;
 }
+bool theron_v1_native_cold_runtime_set_mouse(TheronV1NativeColdRuntime *r,bool enabled)
+{
+    TheronV1ScenePhysicalPad *pad=theron_v1_native_cold_runtime_pad(r);
+    if (!pad || r->line.busy || r->audio.busy || r->cold.busy ||
+        r->startup.busy || r->execution.busy || r->cold.pending_master) return false;
+    if (enabled)
+        return theron_v1_scene_physical_pad_enable_master_mouse(pad,
+            &r->line.master.elapsed_master);
+    theron_v1_scene_physical_pad_disable_mouse(pad);
+    return true;
+}
 TheronV1CpuIrqSample theron_v1_native_cold_runtime_cd_irq_sample(
     const TheronV1NativeColdRuntime *r,TheronV1CpuIrqSample sample)
 {

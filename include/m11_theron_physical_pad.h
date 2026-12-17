@@ -13,6 +13,9 @@
 bool M11_TheronSamplePhysicalPad(const M11_GameViewState *,
     const M12_GamepadStatus *,const M12_GamepadMap *,TheronV1HostPadMode,
     TheronV1ScenePhysicalPad *);
+/* Explicit frontend device selection. Call at an idle native runtime
+ * boundary before sampling. The default device remains a standard pad. */
+bool M11_TheronSetNativeMouse(TheronV1NativeColdRuntime *,bool enabled);
 /* Sample into the live runtime port installed by the native launcher.
  * The caller owns mode selection and invokes this after SDL event pumping,
  * before source pad reads. It never advances CPU/device time. */

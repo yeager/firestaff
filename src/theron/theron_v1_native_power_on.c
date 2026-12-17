@@ -182,16 +182,11 @@ TheronV1ScenePhysicalPad *theron_v1_native_power_on_pad(TheronV1NativePowerOn *o
     return o && o->bound && !o->handed_off ? &o->pad : NULL;
 }
 
-/* The PCE high-speed clock divides the master oscillator by three. */
-static uint64_t mouse_clock(void *context)
-{
-    const TheronV1NativePowerOn *o=context;
-    return o->io_line->master.elapsed_master/3u;
-}
 bool theron_v1_native_power_on_enable_mouse(TheronV1NativePowerOn *o)
 {
     return o && o->bound && !o->handed_off &&
-        theron_v1_scene_physical_pad_enable_mouse(&o->pad,mouse_clock,o);
+        theron_v1_scene_physical_pad_enable_master_mouse(&o->pad,
+            &o->line.master.elapsed_master);
 }
 
 bool theron_v1_native_power_on_irq_sample(TheronV1NativePowerOn *o,

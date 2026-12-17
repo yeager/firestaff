@@ -43,6 +43,28 @@ int main(void)
     assert(theron_v1_scene_physical_pad_read(pad,0x1ff800u,&value) && value==0x5a);
     assert(theron_v1_scene_physical_pad_write(pad,0x1ff800u,0xa5) && cd==0xa5);
     assert(!theron_v1_scene_physical_pad_read(pad,0x1ff801u,&value));
+    /* The native frontend selects a mouse on the live master epoch. */
+    r.line.busy=true;
+    assert(!theron_v1_native_cold_runtime_set_mouse(&r,true));
+    r.line.busy=false; r.line.master.elapsed_master=90003u;
+    assert(theron_v1_native_cold_runtime_set_mouse(&r,true));
+    assert(theron_v1_native_cold_runtime_set_mouse(&r,true));
+    assert(pad->mouse_clock_context==&r.line.master.elapsed_master);
+    assert(theron_v1_scene_physical_pad_mouse_update(pad,20,-35,1));
+    assert(theron_v1_scene_physical_pad_write(pad,0x1ff000u,0));
+    assert(theron_v1_scene_physical_pad_write(pad,0x1ff000u,3));
+    assert(pad->mouse.last_latch==30001u);
+    assert(theron_v1_scene_physical_pad_read(pad,0x1ff000u,&value));
+    /* A transferred master-clock peripheral follows the new owner. */
+    uint64_t transferred=r.line.master.elapsed_master;
+    assert(theron_v1_scene_physical_pad_rebind_master_mouse(pad,
+        &r.line.master.elapsed_master,&transferred));
+    r.line.master.elapsed_master=1u;
+    transferred+=30u;
+    assert(theron_v1_scene_physical_pad_write(pad,0x1ff000u,0));
+    assert(pad->mouse.last_write==30011u);
+    assert(theron_v1_native_cold_runtime_set_mouse(&r,false));
+    assert(!pad->mouse_clock && !pad->mouse.buttons);
     r.video.fallback_context=NULL;
     assert(!theron_v1_native_cold_runtime_pad(&r));
     return 0;

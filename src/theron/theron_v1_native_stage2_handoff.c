@@ -38,6 +38,10 @@ bool theron_v1_native_stage2_handoff(TheronV1NativeColdStage2 *out,
     runtime->pad.mouse=pad->mouse;
     runtime->pad.mouse_clock=pad->mouse_clock;
     runtime->pad.mouse_clock_context=pad->mouse_clock_context;
+    if (!theron_v1_scene_physical_pad_rebind_master_mouse(&runtime->pad,
+            &old->master.elapsed_master,&runtime->line.master.elapsed_master)) {
+        *out=(TheronV1NativeColdStage2){0}; return false;
+    }
     old->bound=false;
     clock->faulted=true;
     return true;

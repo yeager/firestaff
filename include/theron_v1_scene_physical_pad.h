@@ -23,6 +23,16 @@ void theron_v1_scene_physical_pad_bind(TheronV1ScenePhysicalPad *,uint8_t held,
  * input remains the default. Mouse selection is a host configuration. */
 bool theron_v1_scene_physical_pad_enable_mouse(TheronV1ScenePhysicalPad *,
     TheronV1PadClock,void *);
+/* Select the PCE mouse using the shared 21.477 MHz master epoch. The
+ * referenced counter must remain live until the peripheral is detached.
+ * A custom-clock mouse cannot be replaced implicitly. */
+bool theron_v1_scene_physical_pad_enable_master_mouse(TheronV1ScenePhysicalPad *,
+    const uint64_t *master_ticks);
+/* Rebind only the standard master-clock mouse during an ownership transfer.
+ * Custom clocks and standard pads are preserved. Both epochs must agree. */
+bool theron_v1_scene_physical_pad_rebind_master_mouse(TheronV1ScenePhysicalPad *,
+    const uint64_t *old_master,const uint64_t *new_master);
+void theron_v1_scene_physical_pad_disable_mouse(TheronV1ScenePhysicalPad *);
 bool theron_v1_scene_physical_pad_mouse_update(TheronV1ScenePhysicalPad *,
     int16_t dx,int16_t dy,uint8_t buttons);
 bool theron_v1_scene_physical_pad_read(void *,uint32_t physical,uint8_t *);

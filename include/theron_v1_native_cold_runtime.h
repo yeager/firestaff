@@ -45,6 +45,10 @@ bool theron_v1_native_cold_runtime_attach_cd(TheronV1NativeColdRuntime *,
  * source IRQ latch. The returned pointer remains valid until runtime teardown. */
 bool theron_v1_native_cold_runtime_attach_pad(TheronV1NativeColdRuntime *);
 TheronV1ScenePhysicalPad *theron_v1_native_cold_runtime_pad(TheronV1NativeColdRuntime *);
+/* Select port 1's physical mouse or standard pad at an idle host boundary.
+ * This changes the peripheral only. SDL motion is published by the frontend
+ * after event pumping and consumed on the guest's serial reads. */
+bool theron_v1_native_cold_runtime_set_mouse(TheronV1NativeColdRuntime *,bool enabled);
 /* Add the live CD level to the CPU's supplied IRQ sample. The CPU owner
  * arbitrates the returned sample and executes the IRQ2 handler. */
 TheronV1CpuIrqSample theron_v1_native_cold_runtime_cd_irq_sample(

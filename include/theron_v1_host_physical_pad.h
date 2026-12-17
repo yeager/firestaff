@@ -13,6 +13,12 @@ typedef enum {
  * out unchanged. */
 bool theron_v1_host_physical_pad_add(TheronV1HostPadMode,M12_MenuInput,
     uint8_t held,uint8_t *out);
+/* Mouse port buttons use the same low nibble as the source pad. Only
+ * explicit button tokens are accepted; directional tokens remain motion.
+ * In title mode ACCEPT supplies the physical Run bit. */
+bool theron_v1_host_mouse_button_add(TheronV1HostPadMode,M12_MenuInput,
+    uint8_t held,uint8_t *out);
+uint8_t theron_v1_host_mouse_buttons(uint8_t held,bool left,bool right);
 /* Publish only the held bits. Preserve the physical port's select latch and
  * fallback owners. An unfocused sample releases all buttons. */
 bool theron_v1_host_physical_pad_publish(TheronV1ScenePhysicalPad *,

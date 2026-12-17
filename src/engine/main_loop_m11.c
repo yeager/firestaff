@@ -13144,21 +13144,6 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
             (void)theron_v1_scene_physical_pad_mouse_update(port,0,0,0);
         return false;
     }
-    if (port->mouse_clock) {
-        if (!SDL_GetMouseFocus())
-            return theron_v1_scene_physical_pad_mouse_update(port,0,0,0);
-#if SDL_VERSION_ATLEAST(3, 0, 0)
-        float dx=0,dy=0;
-        unsigned buttons=SDL_GetRelativeMouseState(&dx,&dy);
-#else
-        int dx=0,dy=0;
-        unsigned buttons=SDL_GetRelativeMouseState(&dx,&dy);
-#endif
-        uint8_t raw=(buttons&SDL_BUTTON_LMASK ? 1u : 0u) |
-            (buttons&SDL_BUTTON_RMASK ? 2u : 0u);
-        return theron_v1_scene_physical_pad_mouse_update(port,
-            m11_theron_mouse_delta((float)dx),m11_theron_mouse_delta((float)dy),raw);
-    }
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     const bool *keys=SDL_GetKeyboardState(&count);
 #else
@@ -13166,11 +13151,16 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
 #endif
     if (!keys) {
         (void)theron_v1_host_physical_pad_publish(port,0,false);
+        if (port->mouse_clock)
+            (void)theron_v1_scene_physical_pad_mouse_update(port,0,0,0);
         return false;
     }
+    bool (*add)(TheronV1HostPadMode,M12_MenuInput,uint8_t,uint8_t *)=
+        port->mouse_clock ? theron_v1_host_mouse_button_add :
+            theron_v1_host_physical_pad_add;
     for (int sc=0;sc<count;++sc) if (keys[sc]) {
         M12_MenuInput input=M11_TheronGameplayInputFromScancode(sc);
-        if (theron_v1_host_physical_pad_add(mode,input,held,&next)) held=next;
+        if (add(mode,input,held,&next)) held=next;
     }
     if (gamepad && gamepad->handle && map && map->enabled) {
         for (int action=0;action<M12_ACTION_COUNT;++action) {
@@ -13181,7 +13171,7 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
                 if (buttons[i]==SDL_GAMEPAD_BUTTON_INVALID ||
                     !SDL_GetGamepadButton(gamepad->handle,buttons[i])) continue;
                 M12_MenuInput input=m11_gamepad_button_input(map,buttons[i],1);
-                if (theron_v1_host_physical_pad_add(mode,input,held,&next)) held=next;
+                if (add(mode,input,held,&next)) held=next;
             }
         }
         static const SDL_GamepadAxis axes[]={SDL_GAMEPAD_AXIS_LEFTY,
@@ -13189,8 +13179,24 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
         for (unsigned i=0;i<sizeof axes/sizeof axes[0];++i) {
             M12_MenuInput input=m11_gamepad_axis_input(map,axes[i],
                 SDL_GetGamepadAxis(gamepad->handle,axes[i]),1);
-            if (theron_v1_host_physical_pad_add(mode,input,held,&next)) held=next;
+            if (add(mode,input,held,&next)) held=next;
         }
+    }
+    if (port->mouse_clock) {
+        if (!SDL_GetMouseFocus())
+            return theron_v1_scene_physical_pad_mouse_update(port,0,0,
+                theron_v1_host_mouse_buttons(held,false,false));
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+        float dx=0,dy=0;
+        unsigned buttons=SDL_GetRelativeMouseState(&dx,&dy);
+#else
+        int dx=0,dy=0;
+        unsigned buttons=SDL_GetRelativeMouseState(&dx,&dy);
+#endif
+        uint8_t raw=theron_v1_host_mouse_buttons(held,
+            (buttons&SDL_BUTTON_LMASK)!=0,(buttons&SDL_BUTTON_RMASK)!=0);
+        return theron_v1_scene_physical_pad_mouse_update(port,
+            m11_theron_mouse_delta((float)dx),m11_theron_mouse_delta((float)dy),raw);
     }
     unsigned mouse=SDL_GetMouseState(NULL,NULL);
     if (mouse&SDL_BUTTON_RMASK) held|=THERON_PAD_II;
@@ -13199,11 +13205,16 @@ bool M11_TheronSamplePhysicalPad(const M11_GameViewState *view,
             if (view->pointerPositionKnown) {
                 M12_MenuInput input=M11_GameView_TheronMouseControlInputAt(
                     view,view->pointerX,view->pointerY);
-                if (theron_v1_host_physical_pad_add(mode,input,held,&next)) held=next;
+                if (add(mode,input,held,&next)) held=next;
             }
         } else held|=THERON_PAD_I;
     }
     return theron_v1_host_physical_pad_publish(port,held,true);
+}
+
+bool M11_TheronSetNativeMouse(TheronV1NativeColdRuntime *runtime,bool enabled)
+{
+    return theron_v1_native_cold_runtime_set_mouse(runtime,enabled);
 }
 
 bool M11_TheronSampleNativePad(const M11_GameViewState *view,

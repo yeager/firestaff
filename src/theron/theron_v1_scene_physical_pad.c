@@ -15,6 +15,42 @@ bool theron_v1_scene_physical_pad_enable_mouse(TheronV1ScenePhysicalPad *p,
     p->mouse_clock_context=context;
     return true;
 }
+static uint64_t master_mouse_clock(void *context)
+{
+    /* HuC6280 high-speed cycles use three master ticks. */
+    return *(const uint64_t *)context/3u;
+}
+bool theron_v1_scene_physical_pad_enable_master_mouse(TheronV1ScenePhysicalPad *p,
+    const uint64_t *master)
+{
+    if (!p || !master) return false;
+    if (p->mouse_clock)
+        return p->mouse_clock==master_mouse_clock && p->mouse_clock_context==master;
+    if (!theron_v1_scene_physical_pad_enable_mouse(p,master_mouse_clock,(void *)master))
+        return false;
+    p->mouse.sel=(p->select&1u)!=0;
+    p->mouse.clr=(p->select&2u)!=0;
+    p->mouse.last_write=master_mouse_clock((void *)master);
+    p->held=0;
+    return true;
+}
+bool theron_v1_scene_physical_pad_rebind_master_mouse(TheronV1ScenePhysicalPad *p,
+    const uint64_t *old_master,const uint64_t *new_master)
+{
+    if (!p || !old_master || !new_master) return false;
+    if (p->mouse_clock!=master_mouse_clock) return true;
+    if (p->mouse_clock_context!=old_master || *old_master!=*new_master ||
+        p->mouse.last_write>*new_master/3u || p->mouse.last_latch>*new_master/3u)
+        return false;
+    p->mouse_clock_context=(void *)new_master;
+    return true;
+}
+void theron_v1_scene_physical_pad_disable_mouse(TheronV1ScenePhysicalPad *p)
+{
+    if (!p || !p->mouse_clock) return;
+    theron_v1_pce_mouse_port_init(&p->mouse);
+    p->mouse_clock=NULL; p->mouse_clock_context=NULL; p->held=0;
+}
 bool theron_v1_scene_physical_pad_mouse_update(TheronV1ScenePhysicalPad *p,
     int16_t dx,int16_t dy,uint8_t buttons)
 {
