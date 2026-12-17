@@ -261,3 +261,26 @@ python3 scripts/verify_nexus_ymir_scene_face_material.py \
   --dumps /path/to/command/dumps --library ./material.so \
   --frame 1605 --require-matches 138
 ```
+
+## Composed face candidates
+
+`nexus_v1_scene_face_candidate` resolves the material path and builds a
+textured candidate using the checked renderer context. It reports skipped,
+other-path and textured results separately. The caller handles any
+recorded write-back and decides whether to submit a command.
+
+The composed verifier checks material inputs, renderer context, four
+reordered corners and five command fields against the same captured
+sequence. All 138 frame-1605 candidates matched. The test uses captured
+screen words in a compact view and the selected descriptor from the
+captured table. It does not establish source geometry ownership or
+runtime submission. Other-path rendering and authentic remap and override
+coverage remain open.
+
+```sh
+cc -shared -fPIC -O2 -Iinclude src/nexus/nexus_v1_scene_{face_candidate,face_material,texture_context,texture_command,texture_face,face_gather,clip_face}.c -o candidate.so
+python3 scripts/verify_nexus_ymir_scene_face_candidate.py \
+  --bounds /path/to/bounds/dumps --result /path/to/result/dumps \
+  --command /path/to/command/dumps --library ./candidate.so \
+  --frame 1605 --require-matches 138
+```
