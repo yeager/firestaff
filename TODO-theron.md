@@ -1,7 +1,7 @@
 ## 2026-12-17 — continue the native held-Run path
 
-The paired live tests reach $401C through the $4440 far call. Continue
-the source-owned initializer from $401C and verify dungeon scanout and
+The paired live tests reach $401F through the $45A6 initializer. Continue
+the source-owned startup from $401F and verify dungeon scanout and
 keyboard and mouse interaction against original media. The US render-slot, handler-return and
 scan-resume readers remain standalone projections until the live scene owns them.
 

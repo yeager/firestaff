@@ -372,3 +372,6 @@ and does not establish when the game requests those tracks.
 
 The $4440 far call now enters bank $82 and reaches the $401C initializer call
 on both regions. The initializer continuation remains open.
+
+The $45A6 initializer now executes its live $A7-byte transfer and returns
+to $401F on JP and US.

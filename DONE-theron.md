@@ -1,3 +1,7 @@
+## 2026-12-17 — execute banked initializer
+
+- Verify the live $45A6 block transfer and return to $401F on JP and US.
+
 ## 2026-12-17 — execute banked initializer entry
 
 - Verify the live $4440 far call and bank-$82 entry through $401C on JP and US.

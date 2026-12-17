@@ -2090,7 +2090,8 @@ bool theron_v1_native_stage_bank82_init_owns(uint16_t pc)
     switch(pc) {
     case 0x4000: case 0x4002: case 0x4005: case 0x4008: case 0x400b:
     case 0x400e: case 0x4010: case 0x4012: case 0x4014: case 0x4016:
-    case 0x4018: case 0x401a: return true;
+    case 0x4018: case 0x401a: case 0x401c:
+    case 0x45a6: case 0x45a9: case 0x45b0: return true;
     default: return false;
     }
 }
@@ -2102,13 +2103,19 @@ bool theron_v1_native_stage_bank82_init_step(TheronV1SceneColdMappedBus *b,
         0x03,0x07,0x13,0x00,0x23,0x00,0x64,0x5a,0x20,0xa6,0x45};
     if (!b || !b->bound || !cpu || !cycles || (cpu->p&0x28u) ||
         b->mpr[0]!=0xff || b->mpr[1]!=0xf8 || b->mpr[2]!=0x82 || b->mpr[7]!=0 ||
-        !theron_v1_native_stage_bank82_init_owns(cpu->pc) ||
-        !stage_zero_frame(b,cpu->sp,0,0xd4,0x3a) ||
-        !stage_zero_frame(b,cpu->sp,7,0x42,0x44) ||
-        !theron_v1_native_stage_root_frame(b,cpu->sp,9)) return false;
+        !theron_v1_native_stage_bank82_init_owns(cpu->pc)) return false;
+    bool sub=cpu->pc>=0x45a6u;
+    unsigned off=sub ? 2u : 0u;
+    if ((sub && !stage_zero_frame(b,cpu->sp,0,0x1e,0x40)) ||
+        !stage_zero_frame(b,cpu->sp,off,0xd4,0x3a) ||
+        !stage_zero_frame(b,cpu->sp,off+7u,0x42,0x44) ||
+        !theron_v1_native_stage_root_frame(b,cpu->sp,off+9u)) return false;
     uint8_t v;
     for (unsigned i=0;i<sizeof code;i++)
         if (!rd(b,(uint16_t)(0x4000u+i),&v) || v!=code[i]) return false;
+    static const uint8_t clear[]={0x9c,0xb8,0x47,0x73,0xb8,0x47,0xb9,0x47,0xa7,0x00,0x60};
+    for (unsigned i=0;i<sizeof clear;i++)
+        if (!rd(b,(uint16_t)(0x45a6u+i),&v) || v!=clear[i]) return false;
     TheronV1ColdCpu c=*cpu;
     unsigned n;
     switch(c.pc) {
@@ -2131,6 +2138,26 @@ bool theron_v1_native_stage_bank82_init_step(TheronV1SceneColdMappedBus *b,
     case 0x401a:
         if (!wr(b,0x205a,0)) return false;
         c.pc+=2; n=4; break;
+    case 0x401c:
+        if (!boot_call(b,&c,0x401e,0x45a6)) return false;
+        n=7; break;
+    case 0x45a6:
+        if (!wr(b,0x47b8,0)) return false;
+        c.pc+=3; n=5; break;
+    case 0x45a9:
+        /* TII copies the preceding byte forward, propagating the zero.
+         * Its three temporary register pushes are visible on the stack. */
+        if (!boot_push(b,&c,c.y) || !boot_push(b,&c,c.a) || !boot_push(b,&c,c.x))
+            return false;
+        for (unsigned i=0;i<0xa7u;i++)
+            if (!rd(b,(uint16_t)(0x47b8u+i),&v) ||
+                !wr(b,(uint16_t)(0x47b9u+i),v)) return false;
+        if (!boot_pop(b,&c,&c.x) || !boot_pop(b,&c,&c.a) || !boot_pop(b,&c,&c.y))
+            return false;
+        c.pc+=7; n=17u+6u*0xa7u; break;
+    case 0x45b0:
+        if (!boot_return(b,&c,0x401e)) return false;
+        n=7; break;
     default: return false;
     }
     *cpu=c; *cycles=n; return true;
