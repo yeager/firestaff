@@ -135,7 +135,8 @@ def main():
                     raise ValueError("Boundary face rotation mismatch")
                 if (cell[1] & 0x20) and any(v.y != corners[0].y for v in corners):
                     raise ValueError("Boundary height did not clamp")
-                has_ceiling |= bool(cell[1] & 8)
+                texture = data[start + 8 + ((cell[1] >> 1) & 3)]
+                has_ceiling |= texture not in (0, 255)
             if bool(empty(data, len(data), x0, z0, width, height)) == has_ceiling:
                 raise ValueError("Boundary ceiling classification mismatch")
         if terrain(data, len(data), 63, 63, 2, 1, quad, 256, faces, 64):

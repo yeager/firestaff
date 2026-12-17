@@ -171,11 +171,12 @@ int nexus_v1_flat_grid_empty_ceiling(const uint8_t *d, size_t size,
     offset = longword(d + start + 0x14);
     if (offset > bytes || 64u * 64u * 8u > bytes - offset) return 0;
     grid = d + start + offset;
+    if (!nexus_v1_grid_empty_ceiling(d, size, x0, z0, width, height)) return 0;
     /* Include the corner cells used by the adjoining face tests. */
     for (z = z0; z <= z0 + height; ++z) {
         for (x = x0; x <= x0 + width; ++x) {
             const uint8_t *cell = grid + 8u * (z * 64u + x);
-            if ((cell[2] & 3u) || cell[3] || (cell[1] & 0x38u)) return 0;
+            if ((cell[2] & 3u) || cell[3] || (cell[1] & 0x30u)) return 0;
         }
     }
     return 1;
@@ -278,9 +279,13 @@ int nexus_v1_grid_empty_ceiling(const uint8_t *d, size_t size,
     offset = longword(d + start + 0x14);
     if (offset > bytes || 64u * 64u * 8u > bytes - offset) return 0;
     grid = d + start + offset;
-    /* SH-2 06013286..06013290 skips cells without bit 3. */
+    /* The source cell selects one of the four ceiling texture IDs in
+     * the level header. Zero and 0xff have no ceiling surface. */
     for (z = z0; z < z0 + height; ++z)
-        for (x = x0; x < x0 + width; ++x)
-            if (grid[8u * (z * 64u + x) + 1] & 8u) return 0;
+        for (x = x0; x < x0 + width; ++x) {
+            unsigned choice = (grid[8u * (z * 64u + x) + 1] >> 1) & 3u;
+            unsigned texture = d[start + 8u + choice];
+            if (texture && texture != 0xffu) return 0;
+        }
     return 1;
 }

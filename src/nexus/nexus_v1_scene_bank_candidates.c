@@ -109,7 +109,7 @@ int nexus_v1_scene_ground_bank_candidates(const Nexus_V1_FlatGridProjection *rec
     Nexus_V1_SceneBankCandidateState ground;
     if (!receipt || !state || !receipt->face_count ||
         receipt->face_count > SIZE_MAX / 4u ||
-        receipt->vertex_count != receipt->face_count * 4u) return 0;
+        receipt->vertex_count < receipt->face_count * 4u) return 0;
     ground = *state;
     ground.material_base = 0;
     return candidates(receipt->face_count, receipt->vertex_count, p, &ground,

@@ -265,7 +265,7 @@ int nexus_v1_scene_vdp1_rasterize_queue_shaded(
             visited[(unsigned)index / 8u] |= (uint8_t)(1u << ((unsigned)index & 7u));
             entry = &q->faces[index];
             face = &entry->face;
-            if (entry->node_index == ground_node) {
+            if (entry->node_index == ground_node || entry->generated_grid) {
                 candidate.path = NEXUS_V1_FACE_TEXTURED;
                 candidate.texture = entry->texture;
                 if (!nexus_v1_scene_ground_texture_face(face, &candidate, ground_base,

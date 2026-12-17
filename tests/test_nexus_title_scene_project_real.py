@@ -121,9 +121,9 @@ def main():
         if new_game:
             return subprocess.run([sys.executable, "-B", str(comparison), game_queue,
                                    str(Path(new_game) / "vdp1-command-trace.csv"),
-                                   "--frame", "1605", "--require-matches", "132",
-                                   "--require-ordered", "129", "--require-shading", "132",
-                                   "--require-packet", "132"], check=False).returncode
+                                   "--frame", "1605", "--require-matches", "138",
+                                   "--require-ordered", "135", "--require-shading", "138",
+                                   "--require-packet", "138"], check=False).returncode
         return 0
 
 

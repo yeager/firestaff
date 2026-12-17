@@ -125,6 +125,43 @@ static int retail_extended_meshes(const char *directory)
                 }
             }
         }
+        /* Check the generated ceiling list against every retail source cell.
+         * This checks decoding and bounds for all levels. Frame parity is
+         * established separately by the captured New Game comparison. */
+        {
+            Nexus_V1_GridTextureFlags flags = {{0}, 0, 0, 0};
+            size_t grid = start + longword(data + start + 20);
+            unsigned row;
+            if (!nexus_v1_scene_grid_texture_flags(data, (size_t)size, &flags) ||
+                grid > (size_t)size || 32768u > (size_t)size - grid) {
+                free(data); return 0;
+            }
+            for (row = 0; row < 64; ++row) {
+                Nexus_V1_FlatGridProjection ceiling;
+                size_t face = 0;
+                unsigned x;
+                if (!nexus_v1_grid_ceiling_project(data, (size_t)size, 0, row, 64, 1,
+                        0, flags.flags, matrix, direction, -0x140000, -0x1999,
+                        -0x3e800, -0x3e800, 256, 256, &buffers, &ceiling) ||
+                    ceiling.vertex_count != 256) { free(data); return 0; }
+                for (x = 0; x < 64; ++x) {
+                    const uint8_t *cell = data + grid + 8u * (row * 64u + x);
+                    unsigned texture = data[start + 8u + ((cell[1] >> 1) & 3u)], j;
+                    if (!texture || texture == 0xffu) continue;
+                    if (face >= ceiling.face_count ||
+                        workspace.faces[face].fill_selector != texture ||
+                        (((unsigned)workspace.faces[face].flags << 8) |
+                         workspace.faces[face].raw_byte_9) != flags.flags[texture]) {
+                        free(data); return 0;
+                    }
+                    for (j = 0; j < 4; ++j)
+                        if (workspace.faces[face].vertex_indexes[j] !=
+                            4u * x + ((4u - j) & 3u)) { free(data); return 0; }
+                    ++face;
+                }
+                if (face != ceiling.face_count) { free(data); return 0; }
+            }
+        }
         models = longword(data + start + 16);
         count = longword(data + start + 12);
         if (models > (size_t)size - start ||
@@ -621,7 +658,7 @@ int main(int argc, char **argv)
                             -0x140000, -0x1999, -0x3e800, -0x3e800, 256, 256,
                             &projection, &ground) || ground.vertex_count != 484 ||
                         ground.face_count != 121 ||
-                        !nexus_v1_title_scene_empty_ceiling(&game_nodes[game_count - 1],
+                        nexus_v1_title_scene_empty_ceiling(&game_nodes[game_count - 1],
                             level_data, (size_t)level_size, &selected)) return 78;
                     for (node = 0; node < ground.face_count; ++node) {
                         const uint8_t *cell = level_data + grid + 8u *
@@ -899,10 +936,15 @@ int main(int argc, char **argv)
                     (size_t)dgn_size, &window) ||
                 nexus_v1_title_scene_empty_ceiling(&transformed[0], dgn,
                     (size_t)dgn_size, &window)) return 31;
-            dgn[cell + 1] |= 8;
-            if (nexus_v1_title_scene_empty_ceiling(&transformed[count - 1], dgn,
-                    (size_t)dgn_size, &window)) return 32;
-            dgn[cell + 1] = old;
+            {
+                uint8_t old_texture = dgn[start + 9];
+                dgn[start + 9] = 1;
+                dgn[cell + 1] = (uint8_t)((old & ~6u) | 2u);
+                if (nexus_v1_title_scene_empty_ceiling(&transformed[count - 1], dgn,
+                        (size_t)dgn_size, &window)) return 32;
+                dgn[cell + 1] = old;
+                dgn[start + 9] = old_texture;
+            }
         }
         ga.vertex_count = 123;
         if (nexus_v1_title_scene_project_ground(&transformed[count - 1], dgn,
@@ -1498,7 +1540,8 @@ int main(int argc, char **argv)
                                                                    "%zu native only, %zu captured only, "
                                                                    "%zu different nonzero\n",
                                                                    bank_index, equal, native_only, captured_only, different);
-                                                            if (bank_index == 0 && (equal < 63000 || native_only))
+                                                            if (bank_index == 0 && (equal != NEXUS_FB_W * NEXUS_FB_H ||
+                                                                    native_only || captured_only || different))
                                                                 return 114;
                                                         }
                                                         free(fbs);

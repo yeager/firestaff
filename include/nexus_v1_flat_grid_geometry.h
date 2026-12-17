@@ -48,8 +48,8 @@ int nexus_v1_flat_grid_material(const uint8_t *cell, size_t cell_size,
     uint16_t selector_base, const uint16_t render_flags[32],
     Nexus_V1_GridMaterial *output);
 /* Return success only for a bounded flat window with no ceiling cells.
- * The ceiling pass at 0x060135xx tests bit 3 of the source cell flags.
- * This establishes an empty ceiling face list for this supported window. */
+ * The level header supplies the ceiling textures selected by the cell.
+ * The flat check also requires flat adjoining terrain corners. */
 int nexus_v1_flat_grid_empty_ceiling(const uint8_t *dgn, size_t size,
     uint32_t x, uint32_t z, uint32_t width, uint32_t height);
 /* Return success when the source ceiling pass emits no faces in the window.

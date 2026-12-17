@@ -132,6 +132,7 @@ int nexus_v1_scene_draw_queue_append(Nexus_V1_SceneDrawQueue *q,
                 size_t index = q->count++;
                 Nexus_V1_SceneQueuedFace *entry = &q->faces[index];
                 entry->node_index = node_index; entry->face_index = (uint32_t)i;
+                entry->generated_grid = 0;
                 entry->face = p->faces[i]; entry->texture = candidates[i].texture;
                 entry->visibility = p->flags[i];
                 for (j = 0; j < 4; ++j)

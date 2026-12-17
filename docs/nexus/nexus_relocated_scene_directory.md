@@ -324,14 +324,13 @@ the generated face records with the captured ground records and checks the
 candidate results for both. Command ordering and live scene ownership remain
 unverified.
 
-## Empty title ceiling
+## Title ceiling
 
 The second built-in title header shares the ground vertex pointer and has zero
-faces in the authenticated title capture. The supported flat-window check
-rejects ceiling-marked cells and non-flat corners, including the adjoining
-corner row and column. The title test verifies the captured header and rejects
-a source cell with the ceiling bit set. Windows containing ceiling cells require
-the separate ceiling face generation path.
+faces in the authenticated title capture. The source cell selects a ceiling
+texture from the four IDs in the level header. The flat-window check also
+requires flat adjoining corners. The title test verifies the captured header
+and exercises a marked cell with a nonzero header texture.
 
 ## Title scene selection from an entity pose
 
@@ -490,8 +489,9 @@ grid projector uses these vertices and normals for the ground pass.
 
 The real-data test compares the general generator with all 121 captured
 flat title faces and checks two LEV01 slopes against a fixed-point
-translation of the SH-2 routine. The empty-ceiling check follows bit 3 at
-`06013286..06013290` and checks LEV11 for a populated ceiling cell.
+translation of the SH-2 routine. The ceiling check decodes the source
+cell's two-bit selector and the corresponding level-header texture ID.
+The LEV11 test checks populated ceiling cells.
 
 For an independent instruction-level check, run
 `scripts/verify_nexus_terrain_sh2.py RAM DGN BRIDGE` with Capstone installed.
@@ -499,8 +499,7 @@ Use the authenticated title `wram-hi.bin`, LEV01 or LEV11, and the built
 `nexus_title_camera_test_bridge` shared library. The script executes the
 captured normal routine on each stepped cell's generated vertices and
 compares its output with the native generator. The current retail inputs
-cover 5 LEV01 and 58 LEV11 cells. Ceiling generation and live dungeon scene
-admission remain open.
+cover 5 LEV01 and 58 LEV11 cells. Live dungeon scene admission remains open.
 
 ## Gameplay scene composition
 
@@ -512,8 +511,8 @@ source transform path.
 
 The gameplay render entry point selects the source graph and uses the gameplay
 VDP2 compositor. Its caller must bind the live pose, radius, source textures
-and same-frame display state. The current graph requires an empty ceiling
-window. An optional test combines title geometry with an independently
+and same-frame display state. The graph generates ceiling faces from the
+source cell selectors and level-header texture IDs. An optional test combines title geometry with an independently
 authenticated frame-300 gameplay display to verify pipeline dispatch. This
 combination does not establish same-frame gameplay parity. The live engine
 still lacks the complete source-state binding and presentation path.
@@ -555,17 +554,13 @@ zero and the observed camera offset is `0xe666`. This checks the captured
 start pose. The offset policy for other elevations remains unverified.
 
 The same optional test binds the captured LEV01 texture bank, material remap,
-light direction, Gouraud tables and VDP2 state. It compares the source queue
-with the New Game frame-1605 command trace. All 132 generated textured packets
-match the capture, including Gouraud addresses. The capture contains 138
-textured commands and the source queue has 129 ordered matches. The six
-capture-only commands use LEV01 texture descriptor 7. The retained static
-surface audit classified them by their screen positions as ceiling draws.
-Their source geometry ownership remains unverified. The current native VDP1 surface has 63,153 equal nonzero
-words, 7,373 differing nonzero words and 1,154 capture-only words. No native-only
-words occur in this test. The regression checks a minimum of 63,000 equal
-words and compares the generated packets. Ceiling generation, command order,
-HUD and dynamic objects remain open. Full display parity is unverified.
+light direction, Gouraud tables and VDP2 state. It compares all 138 generated
+textured packets with the New Game frame-1605 trace. All packets match,
+including Gouraud addresses. The ordered comparison matches 135 packets.
+The native VDP1 surface matches all 71,680 visible words in both captured
+framebuffer banks. The remaining packet-order differences do not affect this
+frame's VDP1 words. Full VDP2 display, HUD and dynamic gameplay parity remain
+unverified.
 
 The LEV01 start-window test also projects all 121 ground cells and 15
 retail mesh instances, totaling 496 mesh vertices and 310 mesh faces.
@@ -649,11 +644,9 @@ differing nonzero words to native source faces. The default first command is 7
 for the New Game fixture. Use `--first-command` for other command offsets.
 The comparison accounts for the 512-word hardware framebuffer stride.
 
-For the LEV01 frame-1605 capture, 63,153 nonzero words match and 7,373 differ.
-There are 1,154 capture-only words and no native-only words. The largest two
-native owners are ground faces 14 and 13 with 1,270 and 1,236 differing words.
-Their packets match the captured packets. The comparison identifies where to
-investigate rasterization and ordering and does not establish the cause.
+The LEV01 frame-1605 comparison exposed six missing ceiling commands.
+Their source cells select texture 7 from the level header. Generating the
+reversed grid faces closes the VDP1 word differences for this capture.
 
 ## Captured New Game packet replay
 
@@ -662,5 +655,15 @@ hash-verified frame-1605 trace in capture order, using the matching captured
 VDP1 image and palette spans. All 71,680 visible words match the captured
 framebuffer. The capture-only entry point reports no retail source join and
 grants no renderer permission. This comparison checks the integer stepper
-and captured command sequence. The source scene still needs to generate the
-six missing commands and establish their ordering.
+and captured command sequence. The source scene independently generates all
+138 packets for this frame, including the six ceiling faces.
+
+## Source ceiling geometry
+
+The projector selects one of four header texture IDs using bits 1 and 2 of
+the source cell's second byte. IDs zero and 255 omit the face. The ceiling
+uses the grid vertices with reversed winding and normals and the ceiling
+node's transform. The all-level test checks the generated face indices,
+texture selectors and flags against the retail cell data. Exact frame
+parity is established for the LEV01 New Game capture only. Other levels and
+camera positions still require independent capture comparisons.

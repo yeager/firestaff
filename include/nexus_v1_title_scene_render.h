@@ -62,8 +62,8 @@ typedef struct {
 
 /* Render a source-bound scene using the gameplay VDP2 profile. The caller
  * supplies the live graph, matching hardware state and source ownership.
- * The supported graph currently requires an empty ceiling window. Frame
- * and receipt change only on success. Workspace may change on failure. */
+ * The graph generates ground and ceiling faces from source grid cells.
+ * Frame and receipt change only on success. Workspace may change on failure. */
 int nexus_v1_gameplay_scene_render(Nexus_V1_Vdp2SceneFrame *frame,
     const Nexus_V1_TitleSceneRenderInput *input,
     Nexus_V1_TitleSceneRenderWorkspace *workspace,

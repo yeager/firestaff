@@ -41,8 +41,26 @@ static int render_scene(Nexus_V1_Vdp2SceneFrame *frame,
             vertices = ground.vertex_count;
             faces = ground.face_count;
         } else if (i + 1 == in->node_count) {
-            if (!nexus_v1_title_scene_empty_ceiling(&in->nodes[i], in->dgn,
-                    (size_t)in->dgn_size, in->window)) return 0;
+            Nexus_V1_FlatGridProjection ceiling;
+            size_t first = ws->queue->count, j;
+            if (in->nodes[i].node.mesh_source != NEXUS_V1_SCENE_BUILTIN_MESH ||
+                in->nodes[i].node.mesh_index != 2u ||
+                !nexus_v1_grid_ceiling_project(in->dgn, (size_t)in->dgn_size,
+                    in->window->x, in->window->z, in->window->width, in->window->height,
+                    in->ground_selector_base, in->grid_flags, in->nodes[i].view,
+                    in->direction, in->depth_min, in->depth_max, in->scale_x,
+                    in->scale_y, in->dividend_x, in->dividend_y, ws->projection, &ceiling))
+                return 0;
+            if (!ceiling.face_count) { ++result.nodes; continue; }
+            if (!nexus_v1_scene_ground_bank_candidates(&ceiling, ws->projection,
+                    in->candidates, ws->candidates, ws->candidate_capacity, &count))
+                return 0;
+            vertices = ceiling.vertex_count;
+            faces = ceiling.face_count;
+            if (count != faces || !nexus_v1_scene_draw_queue_append(ws->queue, (uint32_t)i,
+                    vertices, faces, ws->projection, ws->candidates, in->backfaces_enabled,
+                    in->depth_mode, in->near_depth, in->depth_shift)) return 0;
+            for (j = first; j < ws->queue->count; ++j) ws->queue->faces[j].generated_grid = 1;
             ++result.nodes;
             continue;
         } else {
