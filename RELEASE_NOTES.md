@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Show newly visible CSB corridor messages at the party square.
+
 - Compose CSB F31 door ornaments and masks using native coordinates.
 
 - Preserve the CSB door command handoff through the timeline queue.

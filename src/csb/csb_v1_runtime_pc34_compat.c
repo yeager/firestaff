@@ -5289,6 +5289,55 @@ static int csb_v1_runtime_stage_openroom_text_message(
     return 1;
 }
 
+/* Publish each F0047 message in source order to the scrolling C015 rows. */
+static void csb_v1_runtime_publish_party_text_message(
+    CSB_V1_RuntimeProfile *profile,
+    const CSB_V1_RuntimeTextMessageReceipt *message_receipt)
+{
+    if (!profile || !message_receipt || !message_receipt->valid) return;
+    CSB_V1_RuntimePartyTextRowsReceipt *rows =
+        &profile->csb_party_text_rows_receipt;
+    char formatted[4][128];
+    int row, count;
+    if (!rows->valid ||
+        (uint32_t)(profile->game_time - rows->source_game_time) >= 70u) {
+        memset(rows, 0, sizeof(*rows));
+    }
+    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
+        count = csb_v1_runtime_format_f31j_message_rows_pc34(
+            message_receipt->text, formatted);
+        if (!count) {
+            /* An invalid source row must not leave stale text. */
+            memset(rows, 0, sizeof(*rows));
+            memset(profile->csb_party_text_row_colors, 0,
+                   sizeof(profile->csb_party_text_row_colors));
+        }
+    } else if (csb_v1_runtime_dungeon_text_uses_f0646_pc34(profile)) {
+        count = csb_v1_runtime_format_dungeon_text_rows_pc34(
+            message_receipt->text, formatted);
+    } else {
+        memset(formatted, 0, sizeof(formatted));
+        size_t length = strlen(message_receipt->text);
+        if (length >= sizeof(formatted[0])) length = sizeof(formatted[0]) - 1u;
+        memcpy(formatted[0], message_receipt->text, length);
+        count = 1;
+    }
+    for (int line = 0; line < count; ++line) {
+        for (row = 0; row < 3; ++row) {
+            memcpy(rows->rows[row], rows->rows[row + 1],
+                   sizeof(rows->rows[row]));
+            profile->csb_party_text_row_colors[row] = profile->csb_party_text_row_colors[row + 1];
+            profile->csb_party_text_row_game_times[row] = profile->csb_party_text_row_game_times[row + 1];
+        }
+        memcpy(rows->rows[3], formatted[line], sizeof(rows->rows[3]));
+        profile->csb_party_text_row_colors[3] = message_receipt->source_color;
+        profile->csb_party_text_row_game_times[3] = profile->game_time;
+    }
+    rows->valid = count > 0;
+    rows->source_game_time = profile->game_time;
+    profile->csbwin_text_message_receipt = *message_receipt;
+}
+
 int csb_v1_runtime_text_message_active_pc34(
     const CSB_V1_RuntimeProfile *profile)
 {
@@ -25058,47 +25107,8 @@ static void csb_v1_runtime_process_party_floor_sensors_at_level(
                         profile, (uint16_t)thing,
                         csb_v1_runtime_read_u16(record + 2),
                         &message_receipt)) {
-                    CSB_V1_RuntimePartyTextRowsReceipt *rows =
-                        &profile->csb_party_text_rows_receipt;
-                    char formatted[4][128];
-                    int row, count;
-                    if (!rows->valid ||
-                        (uint32_t)(profile->game_time - rows->source_game_time) >= 70u) {
-                        memset(rows, 0, sizeof(*rows));
-                    }
-                    if (profile->variant_id == CSB_V1_VARIANT_FMTOWNS_JA) {
-                        count = csb_v1_runtime_format_f31j_message_rows_pc34(
-                            message_receipt.text, formatted);
-                        if (!count) {
-                            /* An invalid source row must not leave stale text. */
-                            memset(rows, 0, sizeof(*rows));
-                            memset(profile->csb_party_text_row_colors, 0,
-                                   sizeof(profile->csb_party_text_row_colors));
-                        }
-                    } else if (csb_v1_runtime_dungeon_text_uses_f0646_pc34(profile)) {
-                        count = csb_v1_runtime_format_dungeon_text_rows_pc34(
-                            message_receipt.text, formatted);
-                    } else {
-                        memset(formatted, 0, sizeof(formatted));
-                        size_t length = strlen(message_receipt.text);
-                        if (length >= sizeof(formatted[0])) length = sizeof(formatted[0]) - 1u;
-                        memcpy(formatted[0], message_receipt.text, length);
-                        count = 1;
-                    }
-                    for (int line = 0; line < count; ++line) {
-                        for (row = 0; row < 3; ++row) {
-                            memcpy(rows->rows[row], rows->rows[row + 1],
-                                   sizeof(rows->rows[row]));
-                            profile->csb_party_text_row_colors[row] = profile->csb_party_text_row_colors[row + 1];
-                            profile->csb_party_text_row_game_times[row] = profile->csb_party_text_row_game_times[row + 1];
-                        }
-                        memcpy(rows->rows[3], formatted[line], sizeof(rows->rows[3]));
-                        profile->csb_party_text_row_colors[3] = message_receipt.source_color;
-                        profile->csb_party_text_row_game_times[3] = profile->game_time;
-                    }
-                    rows->valid = count > 0;
-                    rows->source_game_time = profile->game_time;
-                    profile->csbwin_text_message_receipt = message_receipt;
+                    csb_v1_runtime_publish_party_text_message(
+                        profile, &message_receipt);
                 }
             }
             thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
@@ -28433,10 +28443,22 @@ static void csb_v1_runtime_apply_corridor_timeline_record(
             &thing_size);
         if (!thing_record) break;
         if (thing_type == 2 && thing_size >= 4) {
-            uint16_t text_word = csb_v1_runtime_read_u16(thing_record + 2);
-            text_word = csb_v1_runtime_text_apply_effect(
-                text_word, record->effect);
+            uint16_t old_word = csb_v1_runtime_read_u16(thing_record + 2);
+            uint16_t text_word = csb_v1_runtime_text_apply_effect(
+                old_word, record->effect);
             csb_v1_runtime_write_u16(thing_record + 2, text_word);
+            /* F0245 calls F0168/F0047 only on a newly visible C02
+             * at the party's current map and square. F0248 has no print. */
+            if (!(old_word & CSB_V1_TEXT_VISIBLE) &&
+                (text_word & CSB_V1_TEXT_VISIBLE) &&
+                record->mapIndex == profile->current_level &&
+                record->mapX == profile->party_x &&
+                record->mapY == profile->party_y) {
+                CSB_V1_RuntimeTextMessageReceipt message;
+                if (csb_v1_runtime_stage_openroom_text_message(
+                        profile, (uint16_t)thing, text_word, &message))
+                    csb_v1_runtime_publish_party_text_message(profile, &message);
+            }
         } else if (thing_type == 3 && thing_size >= 8) {
             uint16_t type_data = csb_v1_runtime_read_u16(thing_record + 2);
             uint16_t flags_word = csb_v1_runtime_read_u16(thing_record + 4);

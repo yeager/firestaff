@@ -2895,3 +2895,10 @@ anchors. F0675 scaling and F0129 sampling use the F31 dimensions.
 A targeted test covers map ordinals, the final G0196 entry, corner
 anchors, transparency, scaling and the mask. Matched original gameplay
 frames remain necessary for full visual parity.
+
+## CSB corridor text messages (2026-12-17)
+
+F0245 now publishes newly visible corridor text at the party square
+through the same scrolling message rows as F0276. Repeated SET and
+off-party events do not print. F0248 changes wall text visibility
+without printing. Tick tests cover these routes and edition formatting.

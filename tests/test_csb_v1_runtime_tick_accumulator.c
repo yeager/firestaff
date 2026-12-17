@@ -4036,6 +4036,67 @@ static void make_real_format_corridor_text_generator_dungeon(
     test_put_le16(raw, 82, 0xffffu);
 }
 
+static void test_csb_f0245_party_text_message(void)
+{
+    static const int variants[] = {CSB_V1_VARIANT_ST20_EN,
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_FMTOWNS_EN};
+    for (unsigned v = 0; v < sizeof(variants) / sizeof(variants[0]); ++v) {
+        CSB_V1_RuntimeProfile p;
+        CSB_V1_DungeonData dungeon;
+        uint8_t raw[192];
+        CSB_V1_RuntimePartyTextRowsReceipt saved;
+        make_real_format_corridor_text_generator_dungeon(&dungeon, raw, sizeof(raw));
+        test_put_le16(raw, 70, 0xfffeu);
+        dungeon.text_data_base = 110;
+        dungeon.text_word_count = 3;
+        test_put_le16(raw, 110, (12u << 10) | 6u);
+        test_put_le16(raw, 112, (8u << 10) | (2u << 5) | 12u);
+        test_put_le16(raw, 114, (15u << 5) | 31u);
+        csb_v1_runtime_init(&p, NULL);
+        p.variant_id = variants[v];
+        p.dungeon_handle = &dungeon;
+        p.current_level = 0;
+        p.party_x = 1;
+        p.party_y = 0;
+        queue_square_event(&p, DM1_EVENT_CORRIDOR, DM1_EFFECT_SET, 1, 0);
+        CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+              p.csb_party_text_rows_receipt.valid &&
+              strcmp(p.csb_party_text_rows_receipt.rows[3], "MAGICMAP") == 0 &&
+              p.csb_party_text_row_colors[3] == 15,
+              "F0245 newly visible party-square text prints white");
+        saved = p.csb_party_text_rows_receipt;
+        queue_square_event(&p, DM1_EVENT_CORRIDOR, DM1_EFFECT_SET, 1, 0);
+        CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+              memcmp(&saved, &p.csb_party_text_rows_receipt, sizeof(saved)) == 0,
+              "F0245 already visible text does not print again");
+        queue_square_event(&p, DM1_EVENT_CORRIDOR, DM1_EFFECT_CLEAR, 1, 0);
+        CHECK(csb_v1_runtime_tick_v1(&p) == 1, "F0245 hides text");
+        p.party_x = 2;
+        queue_square_event(&p, DM1_EVENT_CORRIDOR, DM1_EFFECT_TOGGLE, 1, 0);
+        CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+              memcmp(&saved, &p.csb_party_text_rows_receipt, sizeof(saved)) == 0,
+              "F0245 off-party visibility does not print");
+        queue_square_event(&p, DM1_EVENT_CORRIDOR, DM1_EFFECT_CLEAR, 1, 0);
+        (void)csb_v1_runtime_tick_v1(&p);
+        p.party_x = 1;
+        queue_square_event(&p, DM1_EVENT_CORRIDOR, DM1_EFFECT_TOGGLE, 1, 0);
+        CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+              strcmp(p.csb_party_text_rows_receipt.rows[2], "MAGICMAP") == 0 &&
+              strcmp(p.csb_party_text_rows_receipt.rows[3], "MAGICMAP") == 0,
+              "F0245 toggle prints a second scrolling row");
+        memset(&p.csb_party_text_rows_receipt, 0, sizeof(p.csb_party_text_rows_receipt));
+        memset(&p.csbwin_text_message_receipt, 0, sizeof(p.csbwin_text_message_receipt));
+        test_put_le16(raw, 72, 0);
+        raw[real_format_square_offset(1, 0)] = 0x10u;
+        queue_square_cell_event(&p, DM1_EVENT_WALL, DM1_EFFECT_SET, 1, 0, 0);
+        CHECK(csb_v1_runtime_tick_v1(&p) == 1 && (raw[72] & 1u) &&
+              !p.csb_party_text_rows_receipt.valid && !p.csbwin_text_message_receipt.valid,
+              "F0248 wall visibility changes without printing");
+        p.dungeon_handle = NULL;
+        csb_v1_runtime_cleanup(&p);
+    }
+}
+
 static void test_timeline_corridor_text_and_generator_mutations(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -19262,6 +19323,7 @@ int main(void)
     test_csb_f0311_dexterity();
     test_csb_door_closed_trigger_noop();
     test_timeline_square_events_mutate_real_format_map_bytes();
+    test_csb_f0245_party_text_message();
     test_timeline_corridor_text_and_generator_mutations();
     test_c37_group_approach_without_champions();
     test_c37_group_approach_creates_empty_destination_thing_list();
