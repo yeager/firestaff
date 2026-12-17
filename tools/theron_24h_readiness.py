@@ -43,6 +43,7 @@ MANIFEST = VERIFY_DIR / "manifest.json"
 REPORT = ROOT / "parity-evidence" / f"{PASS}.md"
 
 SCENE_EVIDENCE_TESTS = (
+    "theron_v1_scene_direct",
     "theron_v1_scene_initial_slots_jp",
     "theron_v1_scene_initial_slots_trace",
     "theron_v1_scene_cold_camera_trace",

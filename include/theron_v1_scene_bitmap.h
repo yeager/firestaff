@@ -27,6 +27,11 @@ typedef enum {
 bool theron_v1_scene_bitmap_source_read(const uint8_t *track, size_t size,
     const char *md5, TheronV1SceneBitmapSource *out);
 
+/* Execute only $C4AB, leaving subsequent caller-specific drawing to
+ * the caller. The source operand patches must be writable. */
+bool theron_v1_scene_bitmap_prepare(const TheronV1SceneBitmapSource *,
+    const TheronV1BitmapBlockBus *,bool decimal_mode);
+
 /* Enter $C515: execute $C4AB and save the first row destination.
  * Source code and tables must be mapped and the $C4AB operand patches writable.
  * Bus accesses must be ordinary and non-failing, and source data must not

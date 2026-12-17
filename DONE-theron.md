@@ -13482,3 +13482,10 @@ native scene or timing parity.
 - Added bounded CMP and BEQ source wait steps with hardware-owned cycle
   and interrupt sampling. See [wait steps](docs/theron-wait-step.md).
   Interrupt entry and live scene scheduling remain caller-owned.
+
+## 2026-12-17 — direct scene dispatch
+
+- Added the source-backed $C19C direct display dispatch through the
+  $CBF9 plane and $CC9B row handoffs. See
+  [direct display dispatch](docs/theron-scene-direct.md).
+  The caller still executes the plane and row VDC routines.

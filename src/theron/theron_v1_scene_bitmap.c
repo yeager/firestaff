@@ -170,6 +170,13 @@ static void row_start(const TheronV1BitmapBlockBus *b,TheronV1SceneBitmapState *
     s->row_destination=ptr(b,0x21);
 }
 
+bool theron_v1_scene_bitmap_prepare(const TheronV1SceneBitmapSource *s,
+    const TheronV1BitmapBlockBus *b,bool decimal)
+{
+    if (!valid(s,b,decimal)) return false;
+    prepare(b); return true;
+}
+
 bool theron_v1_scene_bitmap_begin(const TheronV1SceneBitmapSource *source,
     const TheronV1BitmapBlockBus *b,bool decimal,TheronV1SceneBitmapState *state)
 {
