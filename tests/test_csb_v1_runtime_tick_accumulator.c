@@ -10370,8 +10370,8 @@ static void test_c38_centered_prefer_back_row_rng(void)
         uint32_t expected_seed = 25u; /* state immediately after F0228 */
         int draw;
         /* F0209 shuffle, range, PREFER_BACK_ROW, F0207 target,
-         * F0179 deadline, and F0209 attack delay. */
-        for (draw = 0; draw < 6; ++draw)
+         * F0286/F0228 target direction, F0179 deadline, and F0209 attack delay. */
+        for (draw = 0; draw < 7; ++draw)
             (void)test_source_random(&expected_seed, 65536);
         CHECK(profile.csbwin_random_seed == expected_seed,
               "F0209 consumes back-row M004 before the centered-cell test");
@@ -18930,8 +18930,35 @@ static void test_st_f20_alias_psg_queue(void)
     }
 }
 
+/* CHAMPION.C F0286 calls PROJEXPL.C F0229/F0228 for each target
+ * search. Even an axis-aligned attacker consumes one M006_RANDOM draw. */
+static void test_f0286_target_random_stream(void)
+{
+    CSB_V1_RuntimeProfile p;
+    uint32_t expected;
+    memset(&p, 0, sizeof(p));
+    p.party_state_valid = 1;
+    p.csbwin_random_seed_valid = 1;
+    p.csbwin_random_seed = 123u;
+    p.party_x = 5;
+    p.party_y = 5;
+    p.party_state.ChampionCount = 1;
+    p.party_state.Champions[0].CurrentHealth = 20;
+    p.party_state.Champions[0].Cell = 0;
+    expected = 123u * UINT32_C(0xbb40e62d) + UINT32_C(11);
+    CHECK(csb_v1_runtime_f0286_target_champion_pc34(&p, 5, 4, 0) == 0,
+                "F0286 selects the living champion");
+    CHECK(p.csbwin_random_seed == expected,
+                "F0286 advances G0349 for aligned target");
+    p.csbwin_random_seed = 123u;
+    CHECK(csb_v1_runtime_f0286_target_champion_pc34(&p, 4, 4, 0) == -1 &&
+                p.csbwin_random_seed == 123u,
+                "F0286 rejects diagonal distance before drawing");
+}
+
 int main(void)
 {
+    test_f0286_target_random_stream();
     test_st_f20_alias_psg_queue();
     test_f0261_zero_delay_remote_sensor();
     test_f0261_dispatch_limit();

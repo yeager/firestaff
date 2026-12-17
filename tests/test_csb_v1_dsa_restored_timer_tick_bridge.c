@@ -51,6 +51,7 @@ static void check_altar_bones_edition_ownership(void)
 {
     static const int variants[] = {
         CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
+        CSB_V1_VARIANT_ST_F20E, CSB_V1_VARIANT_ST_F20J,
         CSB_V1_VARIANT_FMTOWNS_EN
     };
     for (unsigned i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
@@ -86,7 +87,9 @@ static void check_altar_bones_edition_ownership(void)
         check(dm1v1_event_add(&p.timeline_queue, &event) >= 0 &&
                   csb_v1_runtime_tick_v1(&p) == 1 &&
                   raw[62] == 0xfe && raw[63] == 0xff &&
-                  raw[100] == (variants[i] == CSB_V1_VARIANT_ST20_EN ? 0xfe : 0xff) &&
+                  raw[100] == ((variants[i] == CSB_V1_VARIANT_ST20_EN ||
+                                   variants[i] == CSB_V1_VARIANT_ST_F20E ||
+                                   variants[i] == CSB_V1_VARIANT_ST_F20J) ? 0xfe : 0xff) &&
                   raw[101] == 0xff,
               "F0255 consumes bones with edition-specific record ownership");
         p.dungeon_handle = NULL;
@@ -771,8 +774,9 @@ int main(void)
               profile.timeline_queue.eventCount == 1,
           "nonterminal restored door timer retains source requeue");
 
-    /* ProcessTT_DOOR has no DSA side effects when its saved square has no
-     * type-47 DB3. It converts the same TIMER to TT_1 at the same time. */
+    /* CSBWin Timer.cpp ProcessTT_DOOR sets TT_1 at the same time.
+     * CSBCode.cpp ProcessTimers and Timer.cpp CheckForTimerEvent
+     * immediately dispatch it; ProcessTT_1 advances the next deadline. */
     memset(&profile.timeline_queue, 0, sizeof(profile.timeline_queue));
     memset(profile.csbwin_timeline_event_queue_slot, 0xff,
            sizeof(profile.csbwin_timeline_event_queue_slot));
@@ -787,19 +791,18 @@ int main(void)
     profile.csbwin_timers[0].source_index = 0u;
     profile.csbwin_timers[0].time = profile.game_time;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
-              csb_v1_runtime_tick_v1(&profile) == 1 && raw[80] == 0x82u &&
+              csb_v1_runtime_tick_v1(&profile) == 1 && raw[80] == 0x81u &&
               profile.csbwin_timers[0].function == 1u &&
               profile.csbwin_timers[0].ubyte9 == 0u &&
-              profile.csbwin_timers[0].time + 1u == profile.game_time &&
+              profile.csbwin_timers[0].time == profile.game_time &&
               profile.timeline_queue.eventCount == 1,
           "DSA-free restored TT_DOOR retains its TT_1 queue owner");
 
-    check(csb_v1_runtime_tick_v1(&profile) == 1 && raw[80] == 0x81u &&
-              profile.csbwin_timers[0].function == 1u &&
-              profile.csbwin_timers[0].time == profile.game_time &&
+    check(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              raw[80] == 0x80u &&
               profile.last_timeline_dispatch.records[0].eventType ==
                   DM1_EVENT_NONE &&
-              profile.timeline_queue.eventCount == 1,
+              profile.timeline_queue.eventCount == 0,
           "converted restored TT_DOOR keeps its TT_1 follow-up source-owned");
 
     profile.csbwin_character_tail_invisible = 2u;
@@ -1559,16 +1562,16 @@ int main(void)
     profile.csbwin_timers[1].time = profile.game_time;
     profile.csbwin_timer_queue[0] = 1u;
     check(csb_v1_runtime_materialize_csbwin_timer_queue(&profile) == 1 &&
-              csb_v1_runtime_tick_v1(&profile) == 1 && raw[80u] == 0x82u &&
+              csb_v1_runtime_tick_v1(&profile) == 1 && raw[80u] == 0x81u &&
               profile.timeline_queue.eventCount == 1 &&
               profile.csbwin_timer_queue[0] == 0u &&
               profile.csbwin_timers[0].function == 1u &&
               profile.csbwin_timers[0].source_index == 0u &&
-              profile.csbwin_timers[0].sequence == 31u &&
-              profile.csbwin_timers[0].time + 1u == profile.game_time &&
+              profile.csbwin_timers[0].sequence == 32u &&
+              profile.csbwin_timers[0].time == profile.game_time &&
               profile.csbwin_timers[1].function == DM1_EVENT_NONE &&
               profile.csbwin_first_avail_timer == 1u &&
-              profile.csbwin_timer_sequence == 32u,
+              profile.csbwin_timer_sequence == 33u,
           "TT_DOOR conversion uses Timer.cpp pool ownership");
     {
         struct DM1_Event_V1 altar = {0};

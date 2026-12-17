@@ -2837,3 +2837,25 @@ F31 derived creature surfaces now use F0675 pixel dimensions and
 F0129 fixed-point sample origins. The cold path installs the native
 source before materializing the derived cache entry. A data-free
 scaling test covers rounding and sample positions.
+
+## CSB F31 viewport palette and attack targeting (2026-12-17)
+
+F31 D1 creature pixels retain their source indices. DRAWVIEW.C F0695
+updates the viewport RGB6 palette for slots 9 and 10 using the last
+map-ordered replacement owners. A data-free test covers the palette
+banks and light rows. Matched original-frame comparisons remain open.
+
+CHAMPION.C F0286 uses Manhattan distance and F0229/F0228 to order
+attack targets. The runtime now advances the shared random stream for
+aligned target searches. Controlled tests cover the distance boundary
+and random state.
+
+F31 inventory uses the unchanged C08 palette and HUD pixels retain
+the UI bank at every light level. The host achievement overlay also
+uses that bank. F0255 preserves disconnected bones records for the
+Atari ST 2.0 data aliases as specified by MEDIA346.
+
+A local original-media probe decoded all 87 native creature bitmap records
+from each F31 language edition and checked the D2/D3 sample coordinates
+for bounds. This verifies source decoding and sampling bounds, with
+interactive framebuffer parity still open.

@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Preserve CSB Atari bones records and separate the F31 inventory and HUD palette banks.
+
+- Correct CSB F31 D1 viewport palette and native champion target ordering.
+
 - Correct CSB Atari animated door composition and FM Towns creature aspect selection and scaling.
 
 - Correct CSB FM Towns side creature bitmap orientation.

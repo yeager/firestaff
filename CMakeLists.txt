@@ -75118,3 +75118,11 @@ if(BUILD_TESTING)
     target_include_directories(test_csb_fmtowns_f0115_scale PRIVATE include)
     add_test(NAME csb_fmtowns_f0115_scale COMMAND test_csb_fmtowns_f0115_scale)
 endif()
+
+if(BUILD_TESTING)
+    add_executable(test_csb_fmtowns_f0093_viewport_palette
+        tests/test_fmtowns_f0093_viewport_palette.c)
+    target_include_directories(test_csb_fmtowns_f0093_viewport_palette PRIVATE include)
+    add_test(NAME csb_fmtowns_f0093_viewport_palette
+        COMMAND test_csb_fmtowns_f0093_viewport_palette)
+endif()

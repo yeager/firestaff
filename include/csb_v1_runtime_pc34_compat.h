@@ -1377,6 +1377,8 @@ int csb_v1_runtime_main_random_mod(CSB_V1_RuntimeProfile *profile,
                                    int modulus);
 /* F0207 ATTACK_ANY_CHAMPION draws a starting slot, then scans cyclically. */
 int csb_v1_runtime_f0207_target_any_champion_pc34(CSB_V1_RuntimeProfile *profile);
+int csb_v1_runtime_f0286_target_champion_pc34(
+    CSB_V1_RuntimeProfile *profile, int attacker_x, int attacker_y, int creature_cell);
 int csb_v1_runtime_main_random_mask(CSB_V1_RuntimeProfile *profile,
                                     int mask);
 /* ReDMCSB BASE.C F0024-F0026 signed 16-bit comparison helpers. These

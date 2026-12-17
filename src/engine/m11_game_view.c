@@ -1,3 +1,4 @@
+#include "csb_v1_fmtowns_f0093_viewport_palette.h"
 #include "csb_v1_fmtowns_f0115_scale.h"
 #include "csb_v1_fmtowns_f0115_aspect.h"
 #include "csb_v1_atari_media009_wall_ornament_route.h"
@@ -933,6 +934,16 @@ static int m11_creature_palette_for_depth(
     int i;
     src = depthIndex >= 2 ? dm1_creature_palette_d3() : dm1_creature_palette_d2();
     if (!src || !palette) return 0;
+    /* F31 F0115 copies D1 indices directly. F0093/F0695 changes
+     * the viewport palette globally, as applied when presenting the frame. */
+    if (depthIndex == 0 && state &&
+        state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        if (!palette) return 0;
+        for (i = 0; i < 16; ++i) palette[i] = (unsigned char)i;
+        return 1;
+    }
     /* Amiga F0109/F0115 copy the native D1 bitmap without a D2/D3
      * shrink palette. F0093 installs the map's RGB4 replacements. */
     if (depthIndex == 0 && state &&
@@ -16761,8 +16772,18 @@ static const M11_TextStyle* m11_chrome_remap_style(const M11_TextStyle* style,
         return src;
     }
     *scratch = *src;
-    scratch->color       = M11_HighContrast_RemapPresentedColor(src->color);
-    scratch->shadowColor = M11_HighContrast_RemapPresentedColor(src->shadowColor);
+    if (g_drawState && g_drawState->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        g_drawState->csbFmtownsDungeonPalettesValid &&
+        m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)g_drawState->csbBootProfile)) {
+        scratch->color = (src->color & 16u) |
+            M11_HighContrast_RemapPresentedColor(src->color & 15u);
+        scratch->shadowColor = (src->shadowColor & 16u) |
+            M11_HighContrast_RemapPresentedColor(src->shadowColor & 15u);
+    } else {
+        scratch->color = M11_HighContrast_RemapPresentedColor(src->color);
+        scratch->shadowColor = M11_HighContrast_RemapPresentedColor(src->shadowColor);
+    }
     return scratch;
 }
 
@@ -17940,10 +17961,16 @@ static void m11_draw_ra_overlay(const M11_GameViewState* state,
     size_t count;
     size_t i;
     M11_TextStyle style;
+    unsigned char ui_bank = 0u;
 
     if (!state || !framebuffer) {
         return;
     }
+    if (state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+        state->csbFmtownsDungeonPalettesValid &&
+        m11_csb_is_fmtowns_profile(
+            (const CSB_V1_BootProfile *)state->csbBootProfile))
+        ui_bank = 16u;
     count = firestaff_ra_overlay_build_commands(
         &state->retroAchievementsOverlay,
         framebufferWidth,
@@ -17952,7 +17979,7 @@ static void m11_draw_ra_overlay(const M11_GameViewState* state,
         sizeof(commands) / sizeof(commands[0]));
     for (i = 0; i < count; ++i) {
         Firestaff_RA_OverlayCommand* cmd = &commands[i];
-        unsigned char color = m11_ra_overlay_color(cmd->rgba, cmd->type);
+        unsigned char color = m11_ra_overlay_color(cmd->rgba, cmd->type) | ui_bank;
         if (cmd->type == FIRESTAFF_RA_OVERLAY_COMMAND_RECT ||
             cmd->type == FIRESTAFF_RA_OVERLAY_COMMAND_BADGE) {
             m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
@@ -17960,9 +17987,12 @@ static void m11_draw_ra_overlay(const M11_GameViewState* state,
             if (cmd->type == FIRESTAFF_RA_OVERLAY_COMMAND_BADGE) {
                 m11_fill_rect(framebuffer, framebufferWidth, framebufferHeight,
                               cmd->x + 2, cmd->y + 2,
-                              cmd->w - 4, cmd->h - 4, M11_COLOR_BLACK);
+                              cmd->w - 4, cmd->h - 4, M11_COLOR_BLACK | ui_bank);
+                style = g_text_small;
+                style.color |= ui_bank;
+                style.shadowColor |= ui_bank;
                 m11_draw_text(framebuffer, framebufferWidth, framebufferHeight,
-                              cmd->x + 7, cmd->y + 13, "RA", &g_text_small);
+                              cmd->x + 7, cmd->y + 13, "RA", &style);
             }
         } else if (cmd->type == FIRESTAFF_RA_OVERLAY_COMMAND_TEXT) {
             style = g_text_small;
@@ -95530,6 +95560,30 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
                        state->csbFmtownsDungeonPaletteRgb6[row][color & 15],
                        3u);
             }
+            /* F0097 case 0 selects C08_INVENTORY, which F0695
+             * leaves unchanged. The dungeon rows carry the replacements. */
+            if (!state->inventoryPanelActive) {
+                const struct DungeonMapDesc_Compat *map = NULL;
+                struct DungeonMapDesc_Compat runtime_map;
+                CSB_V1_F0093Graphics558ReceiptPc34 graphics;
+                CSB_V1_F0093ReplacementPaletteReceiptPc34 owners;
+                if (state->world.dungeon && state->world.party.mapIndex >= 0 &&
+                    state->world.party.mapIndex <
+                        (int)state->world.dungeon->header.mapCount)
+                    map = &state->world.dungeon->maps[state->world.party.mapIndex];
+                else if (m11_csb_runtime_f0093_map(state, &runtime_map))
+                    map = &runtime_map;
+                if (map && csb_v1_f0093_pc34_graphics558_receipt(&graphics) &&
+                    csb_v1_f0093_build_replacement_palette_receipt_pc34(
+                        map, &graphics, &owners)) {
+                    csb_v1_fmtowns_f0093_viewport_palette(
+                        rgb6, palette_level,
+                        owners.palette_9.assigned ?
+                            owners.palette_9.replacement_set_index : 8,
+                        owners.palette_10.assigned ?
+                            owners.palette_10.replacement_set_index : 12);
+                }
+            }
             (void)M11_Render_SetIndexedPaletteRgb6(rgb6);
             csb_v22_inplace_draw_clear_indexed_palette();
         } else if (csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
@@ -95984,8 +96038,7 @@ static void m11_game_view_draw_source(M11_GameViewState* state,
             }
             if (m11_csb_is_fmtowns_profile(
                     (const CSB_V1_BootProfile *)state->csbBootProfile) &&
-                !state->inventoryPanelActive &&
-                m11_compute_dungeon_palette_index(state) != 0) {
+                state->csbFmtownsDungeonPalettesValid) {
                 int vx, vy, x, y;
                 csb_v1_boot_viewport_origin_pc34(
                     (const CSB_V1_BootProfile *)state->csbBootProfile,

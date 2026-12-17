@@ -1455,8 +1455,8 @@ static int csb_v1_runtime_first_living_champion(
 static uint16_t csb_v1_runtime_normalize_leader_hand_thing(uint16_t thing);
 static uint16_t csb_v1_runtime_export_leader_hand_thing(
     const CSB_V1_RuntimeProfile *profile);
-static int csb_v1_runtime_target_champion_for_adjacent_attack(
-    const CSB_V1_RuntimeProfile *profile,
+int csb_v1_runtime_f0286_target_champion_pc34(
+    CSB_V1_RuntimeProfile *profile,
     int attacker_x,
     int attacker_y,
     int creature_cell);
@@ -15382,7 +15382,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                     champion_index =
                         csb_v1_runtime_f0207_target_any_champion_pc34(profile);
                 } else {
-                    champion_index = csb_v1_runtime_target_champion_for_adjacent_attack(
+                    champion_index = csb_v1_runtime_f0286_target_champion_pc34(
                         profile, record->mapX, record->mapY, target_cell);
                 }
             }
@@ -29048,9 +29048,11 @@ static void csb_v1_runtime_process_vi_altar_event(
                     dungeon, (uint16_t)thing, NULL, NULL);
                 if (!mutable_record) return;
                 /* TIMELINE.C F0255 marks consumed bones unused only
-                 * from S21E (CHANGE8_03_FIX). S20E leaves the unlinked
-                 * record at F0164's ENDOfLIST, so it remains allocated. */
-                if (profile->variant_id != CSB_V1_VARIANT_ST20_EN)
+                 * under MEDIA346 (CHANGE8_03_FIX). S20E and F20E/J
+                 * leave the unlinked record at F0164's ENDOfLIST. */
+                if (profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
+                    profile->variant_id != CSB_V1_VARIANT_ST_F20E &&
+                    profile->variant_id != CSB_V1_VARIANT_ST_F20J)
                     csb_v1_runtime_write_u16(mutable_record, THING_NONE);
                 next.map_time = DM1_MAP_TIME_MAKE(DM1_MAP_TIME_MAP(source->map_time),
                     DM1_MAP_TIME_TIME(source->map_time) + 1);
@@ -30236,52 +30238,33 @@ int csb_v1_runtime_f0207_target_any_champion_pc34(CSB_V1_RuntimeProfile *profile
     return -1;
 }
 
-static int csb_v1_runtime_target_champion_for_adjacent_attack(
-    const CSB_V1_RuntimeProfile *profile,
+int csb_v1_runtime_f0286_target_champion_pc34(
+    CSB_V1_RuntimeProfile *profile,
     int attacker_x,
     int attacker_y,
     int creature_cell)
 {
-    static const unsigned char ordered_cells[8][4] = {
-        { 0, 1, 3, 2 },
-        { 1, 0, 2, 3 },
-        { 1, 2, 0, 3 },
-        { 2, 1, 3, 0 },
-        { 3, 2, 0, 1 },
-        { 2, 3, 1, 0 },
-        { 0, 3, 1, 2 },
-        { 3, 0, 2, 1 }
-    };
-    int distance_x;
-    int distance_y;
-    int direction;
-    int table_index;
+    struct RngState_Compat rng;
+    int cells[4];
     int i;
 
-    if (!profile || !profile->party_state_valid) return -1;
-    distance_x = abs(profile->party_x - attacker_x);
-    distance_y = abs(profile->party_y - attacker_y);
-    if (distance_x > 1 || distance_y > 1) return -1;
-
-    /* ReDMCSB CHAMPION.C F0286 calls PROJEXPL.C F0229, which derives an
-     * ordered four-cell attack list from attacker/party coordinates and the
-     * source creature cell, then returns the first living champion in those
-     * cells. */
-    direction = csb_v1_runtime_direction_from_source_to_destination(
-        profile->party_x,
-        profile->party_y,
-        attacker_x,
-        attacker_y);
-    table_index = direction << 1;
-    if ((table_index & 0x0002) == 0) {
-        creature_cell++;
-    }
-    table_index += (creature_cell >> 1) & 0x0001;
-    table_index &= 7;
-    for (i = 0; i < 4; i++) {
+    /* CHAMPION.C F0286 tests M038_DISTANCE (Manhattan distance)
+     * before F0229 calls F0228. The aligned F0228 branch still draws
+     * M006_RANDOM for the secondary direction, even though F0229 only
+     * uses the primary direction to choose the ordered cells. */
+    if (!profile || !profile->party_state_valid ||
+        !profile->csbwin_random_seed_valid ||
+        profile->party_state.ChampionCount <= 0 ||
+        abs(profile->party_x - attacker_x) +
+            abs(profile->party_y - attacker_y) > 1) return -1;
+    rng.seed = profile->csbwin_random_seed;
+    if (!F0229_DM1_GROUP_SetOrderedCellsToAttack_Compat(
+            cells, profile->party_x, profile->party_y,
+            attacker_x, attacker_y, (unsigned)creature_cell, &rng)) return -1;
+    profile->csbwin_random_seed = rng.seed;
+    for (i = 0; i < 4; ++i) {
         int champion_index = csb_v1_runtime_champion_index_in_cell(
-            &profile->party_state,
-            ordered_cells[table_index][i]);
+            &profile->party_state, cells[i]);
         if (champion_index >= 0) return champion_index;
     }
     return -1;
