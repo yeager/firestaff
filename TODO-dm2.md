@@ -1,3 +1,17 @@
+2026-12-17 DM2 Mac shop panel click direction: SKWIN's
+`_32cb_00f1_DRAW_PICTURE` records signed vertical click offset, which
+`SHOP_GLASS` uses to step stock forward above the image center and backward
+at/below it; once-only panels always step forward. Firestaff now carries the
+pointer Y through the live M11 wall click and uses the rendered target bounds
+to select the direction. The authenticated Mac retail test routes actual
+upper and lower clicks through M11 and passes; DOS retail wall controls pass,
+and the shop suites pass (6/6, 10/10, and all shop/NPC checks). The Mac test
+checks the direction mapper and accepts both input actions, but it does not
+yet compare the selected GDAT item before and after each click. Stock image
+center alignment, rendered stock changes, purchase, and sale remain open.
+References: SKProject `SkWinCore.cpp::_32cb_00f1_DRAW_PICTURE`,
+`SkWinCore.cpp::_32cb_0f82_SHOP_GLASS`; authentic Mac retail shop panel census.
+
 2026-12-17 DM2 shop actuator coordinates: SKWIN `SkWinCore.cpp` resolves the
 wall panel from the rendered wall tile, then follows `Actuator::Xcoord()` /
 `Ycoord()` (W6 bits 6–10 and 11–15) to the floor shop actuator. Those

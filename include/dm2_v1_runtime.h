@@ -652,6 +652,7 @@ typedef struct DM2_V1_RuntimeMacWallButtonReceipt {
     int source_local_action;
     int blocked_unsupported_source_type;
     int local_actuator_list_rotated;
+    int shop_stock_direction;
     uint32_t source_receipt_hash;
 } DM2_V1_RuntimeMacWallButtonReceipt;
 
@@ -661,7 +662,9 @@ typedef struct DM2_V1_RuntimeMacWallButtonReceipt {
 int dm2_v1_runtime_activate_mac_wall_button(
     int column, DM2_V1_RuntimeMacWallButtonReceipt *out_receipt);
 int dm2_v1_runtime_activate_mac_wall_target(
-    int target_index, DM2_V1_RuntimeMacWallButtonReceipt *out_receipt);
+    int target_index, int pointer_y,
+    DM2_V1_RuntimeMacWallButtonReceipt *out_receipt);
+int dm2_v1_runtime_mac_shop_click_direction(int target_index, int pointer_y);
 uint32_t dm2_v1_runtime_frame_presentation_state_hash(
     uint32_t scene_light_hash, uint16_t ambient_light,
     uint32_t c_light_receipt_hash, uint32_t c_light_source_state_hash,

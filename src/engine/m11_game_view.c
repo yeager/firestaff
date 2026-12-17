@@ -58459,7 +58459,8 @@ static M11_GameInputResult m11_process_dm2_v1_c080_click(
         receipt.target_kind == 4 && receipt.rect.w > 0) {
         DM2_V1_RuntimeMacWallButtonReceipt wall_receipt;
         if (dm2_v1_runtime_activate_mac_wall_target(
-                receipt.target_index, &wall_receipt) && wall_receipt.accepted) {
+                receipt.target_index, y, &wall_receipt) &&
+            wall_receipt.accepted) {
             m11_sync_dm2_state_from_runtime(state);
             return M11_GAME_INPUT_REDRAW;
         }

@@ -407,6 +407,7 @@ struct DM2_V1_RuntimeState {
     DM2_V1_ViewportClickTarget source_click_targets[
         DM2_V1_VIEWPORT_CLICK_TARGET_COUNT];
     uint8_t source_click_target_count;
+    int8_t source_shop_click_y_sign;
     uint8_t source_click_item_pixels[DM2_VP_WIDTH * DM2_VP_HEIGHT];
     int source_click_scene_x;
     int source_click_scene_y;
@@ -16890,7 +16891,11 @@ static int dm2_runtime_shop_glass_transition(
         DM2_V1_ShopStockFilterContext filter;
         DM2_V1_ShopStockSelection selection;
         size_t item_count = 0u;
-        int direction = once_only ? 1 : -1;
+        /* SkWinCore::_32cb_00f1_DRAW_PICTURE records the pointer's signed
+         * vertical offset in _4976_5a96. SHOP_GLASS advances for a negative
+         * value and reverses for zero/positive; once-only always advances. */
+        int direction = once_only ? 1 :
+            (rt->source_shop_click_y_sign < 0 ? 1 : -1);
 
         memset(&mask, 0, sizeof(mask));
         have_mask = dm2_v1_query_creatures_item_mask_receipt(
@@ -22123,6 +22128,9 @@ int dm2_v1_runtime_activate_mac_wall_button(
             receipt.x = target_x;
             receipt.y = target_y;
             receipt.actuators_seen = 1;
+            receipt.shop_stock_direction =
+                (flags & 4u) ? 1 :
+                (rt->source_shop_click_y_sign < 0 ? 1 : -1);
             receipt.source_receipt_hash = hash ^ (uint32_t)source_handle;
             if (out_receipt) *out_receipt = receipt;
             return 1;
@@ -22253,8 +22261,28 @@ int dm2_v1_runtime_activate_mac_wall_button(
     return 1;
 }
 
+int dm2_v1_runtime_mac_shop_click_direction(int target_index, int pointer_y)
+{
+    const DM2_V1_ViewportClickTarget *target;
+    const uint8_t *record;
+    if (target_index < 0 ||
+        target_index >= (int)g_dm2_runtime.source_click_target_count)
+        return 0;
+    target = &g_dm2_runtime.source_click_targets[target_index];
+    if (target->target_kind != 4u || target->w <= 0 || target->h <= 0)
+        return 0;
+    record = dm2_v1_record_pool_address(&g_dm2_runtime.record_pools,
+                                        target->object_id);
+    if (!record || dm2_v1_record_handle_pool(target->object_id) != DM2_DB_ACTUATOR ||
+        (dm2_runtime_missile_rd16(&g_dm2_runtime.record_pools, record + 2) &
+            0x7fu) != DM2_ACTUATOR_TYPE_SHOP_PANEL)
+        return 0;
+    return pointer_y < target->y + target->h / 2 ? 1 : -1;
+}
+
 int dm2_v1_runtime_activate_mac_wall_target(
-    int target_index, DM2_V1_RuntimeMacWallButtonReceipt *out_receipt)
+    int target_index, int pointer_y,
+    DM2_V1_RuntimeMacWallButtonReceipt *out_receipt)
 {
     const DM2_V1_ViewportClickTarget *target;
     int centre_x;
@@ -22275,6 +22303,9 @@ int dm2_v1_runtime_activate_mac_wall_target(
     column = centre_x < DM2_VP_WIDTH / 3 ? 0 :
         (centre_x < (DM2_VP_WIDTH * 2) / 3 ? 1 : 2);
     g_dm2_mac_wall_requested_target = target_index;
+    g_dm2_runtime.source_shop_click_y_sign =
+        dm2_v1_runtime_mac_shop_click_direction(target_index, pointer_y) > 0
+            ? -1 : 1;
     result = dm2_v1_runtime_activate_mac_wall_button(column, out_receipt);
     g_dm2_mac_wall_requested_target = -1;
     return result;

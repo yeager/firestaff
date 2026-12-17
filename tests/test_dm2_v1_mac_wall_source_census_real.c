@@ -523,8 +523,35 @@ static int exercise_authentic_mac_shop_panel_click(
                                 if (dm2_v1_runtime_route_viewport_click(sx, sy, &hit) &&
                                     hit.target_kind == 4u &&
                                     (uint16_t)hit.object_id == (uint16_t)walk) {
+                                    int upper_x = hit.rect.x + hit.rect.w / 2;
+                                    int upper_y = hit.rect.y;
+                                    int lower_x = hit.rect.x + hit.rect.w / 2;
+                                    int lower_y = hit.rect.y + hit.rect.h - 1;
+                                    if (hit.rect.h < 2 || upper_y >= lower_y ||
+                                        !dm2_v1_runtime_route_viewport_click(
+                                            upper_x, upper_y, &hit) ||
+                                        hit.target_kind != 4u ||
+                                        (uint16_t)hit.object_id != (uint16_t)walk ||
+                                        dm2_v1_runtime_mac_shop_click_direction(
+                                            hit.target_index, upper_y) != 1)
+                                        return 0;
                                     if (M11_GameView_HandlePointerButton(
-                                            state, sx, sy,
+                                            state, upper_x, upper_y,
+                                            DM1_V1_MOUSE_MASK_LEFT_PC34) !=
+                                            M11_GAME_INPUT_REDRAW)
+                                        return 0;
+                                    memset(frame, 0, sizeof(frame));
+                                    M11_GameView_Draw(state, frame, 320, 200);
+                                    if (!dm2_v1_runtime_route_viewport_click(
+                                            lower_x, lower_y, &hit) ||
+                                        hit.target_kind != 4u ||
+                                        (uint16_t)hit.object_id != (uint16_t)walk ||
+                                        dm2_v1_runtime_mac_shop_click_direction(
+                                            hit.target_index, lower_y) != -1)
+                                        return 0;
+                                    puts("authenticated Mac shop panel maps upper/lower clicks to forward/backward stock");
+                                    if (M11_GameView_HandlePointerButton(
+                                            state, lower_x, lower_y,
                                             DM1_V1_MOUSE_MASK_LEFT_PC34) !=
                                             M11_GAME_INPUT_REDRAW)
                                         return 0;

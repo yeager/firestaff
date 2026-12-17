@@ -319,7 +319,8 @@ static int verify_missing_key(const char *archive)
             DM2_V1_RuntimeMacWallButtonReceipt action;
             if (dm2_v1_runtime_route_viewport_click(px, py, &hit) &&
                 hit.target_kind == 4 && (uint16_t)hit.object_id == selected) {
-                int result = dm2_v1_runtime_activate_mac_wall_target(hit.target_index, &action);
+                int result = dm2_v1_runtime_activate_mac_wall_target(
+                    hit.target_index, hit.rect.y + hit.rect.h / 2, &action);
                 const uint8_t *raw = dm2_v1_dungeon_get_thing_record(
                     dungeon, selected, NULL, NULL, NULL);
                 ok = result && action.accepted && raw &&
