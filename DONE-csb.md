@@ -1,3 +1,11 @@
+## CSB stolen light and D0C object ordering (2026-12-17)
+
+Giggler theft updates the light palette after changing a hand or Illumulet slot. D0C ceiling pixels are drawn before the verified object overlay, preserving the native order.
+
+## CSB native palette updates and D0C teleporter ceilings (2026-12-17)
+
+Inventory slot changes trigger F0337 immediately for torch and Illumulet changes. D0C teleporter ceilings draw before the native field when no other things occupy the square.
+
 ## CSB F31J scroll controls (2026-12-17)
 
 Correct odd line centering and Japanese glyph alignment. The F0952 separator skips one character rather than the rest of the line.

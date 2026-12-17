@@ -4207,7 +4207,8 @@ static void csb_v1_viewport_draw_native_d0_ceiling_pits(
         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) return;
     /* F0127 calls F0112 after its switch, including the stair, pit
      * and side-door frame branches (DUNVIEW.C:8185-8294). C17 has
-     * no D0C frame branch, but still reaches F0112. A door-only list
+     * no D0C frame branch, but still reaches F0112. A teleporter's
+     * F0113 field follows F0115 at the end of F0127. A door-only list
      * has no F0115 sprite to occlude. Other lists require the
      * per-square compositor. */
     raw = csb_v1_dungeon_get_raw_square(dungeon, runtime->current_level, x, y);
@@ -4223,9 +4224,24 @@ static void csb_v1_viewport_draw_native_d0_ceiling_pits(
             csb_v1_dungeon_f0159_get_next_thing_pc34(dungeon,
                                                      (uint16_t)thing) != 0xfffeu)
             return;
-    } else if ((raw & 0x10) ||
-               (((raw >> 5) & 7) != 1 && ((raw >> 5) & 7) != 3 &&
-                !(((raw >> 5) & 7) == 2 && (raw & 0x08)))) return;
+    } else {
+        int type = (raw >> 5) & 7;
+        if (type != 1 && type != 3 && type != 5 &&
+            !(type == 2 && (raw & 0x08))) return;
+        if (raw & 0x10) {
+            /* F0112 precedes F0115 for D0C. The overlay pass follows
+             * this ceiling pass. Admit only a completely bounded D0C
+             * overlay plan, so earlier squares cannot cover the ceiling. */
+            CSB_V1_ViewportRuntimeThingOverlay overlays[80];
+            size_t count = csb_v1_viewport_runtime_collect_thing_overlays(
+                runtime, overlays, sizeof(overlays) / sizeof(overlays[0]));
+            if (!count || count > sizeof(overlays) / sizeof(overlays[0]))
+                return;
+            for (size_t i = 0; i < count; ++i)
+                if (overlays[i].forward != 0 || overlays[i].side != 0)
+                    return;
+        }
+    }
     for (int side = -1; side <= 1; side += 2) {
         int sx, sy;
         csb_v1_viewport_runtime_map_from_relative(dir, x, y, 0, side, &sx, &sy);

@@ -6721,6 +6721,9 @@ static void test_csb_f0302_equipment_modifiers(void)
     p.party_state.ChampionCount = 1;
     c = &p.party_state.Champions[0];
     for (int i = 0; i < CSB_V1_SLOT_COUNT; ++i) c->Slots[i] = THING_NONE;
+    p.current_level = 0;
+    d.map_difficulty[0] = 1;
+    p.dungeon_view_palette_index = 5;
     c->MaximumMana = 10;
     c->Load = 0;
     CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
@@ -6752,11 +6755,25 @@ static void test_csb_f0302_equipment_modifiers(void)
           c->MaximumMana == 10 && p.party_state.MagicalLightAmount == 12 &&
           (test_get_le16(raw, 114) & 0xc000u) == 0x4000u,
           "F0300/F0301 swap neck modifiers and activate the Illumulet");
+    CHECK(p.dungeon_view_palette_index == 4,
+          "F0301 Illumulet immediately refreshes F0337 palette");
     CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
               &p, 0, CSB_V1_SLOT_NECK, THING_NONE) &&
           p.party_state.MagicalLightAmount == 0 &&
           (test_get_le16(raw, 114) & 0xc000u) == 0 && c->Load == 0,
           "F0300 removes Illumulet light, charge and weight");
+    CHECK(p.dungeon_view_palette_index == 5,
+          "F0300 Illumulet removal immediately restores F0337 palette");
+    test_put_le16(raw, 102, 0x0c02u); /* C004 torch, charge 3 */
+    CHECK(csb_v1_runtime_object_icon_index(&p, staff) == 4 &&
+          csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+              &p, 0, CSB_V1_SLOT_READY_HAND, staff) &&
+          p.dungeon_view_palette_index == 4,
+          "F0301 lighting a held torch immediately refreshes F0337");
+    CHECK(csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
+              &p, 0, CSB_V1_SLOT_READY_HAND, THING_NONE) &&
+          p.dungeon_view_palette_index == 5,
+          "F0300 removing a held torch immediately refreshes F0337");
     p.dungeon_handle = NULL;
     csb_v1_runtime_cleanup(&p);
 }
@@ -7089,7 +7106,7 @@ static void test_c38_giggler_action_hand_state(void)
 static void test_c38_giggler_stolen_neck_charge(void)
 {
     static const struct { unsigned subtype, icon; int light; } cases[] = {
-        {2, 11, 40}, {3, 13, 28}
+        {2, 11, 30}, {3, 13, 18}
     };
     size_t i;
     for (i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
@@ -7110,7 +7127,10 @@ static void test_c38_giggler_stolen_neck_charge(void)
             c = &p.party_state.Champions[0];
             for (slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot) c->Slots[slot] = THING_NONE;
             c->Slots[CSB_V1_SLOT_NECK] = thing;
-            p.party_state.MagicalLightAmount = 40;
+            p.party_state.MagicalLightAmount = 30;
+            p.current_level = 0;
+            dungeon.map_difficulty[0] = 1;
+            p.dungeon_view_palette_index = 3;
             if (csb_v1_runtime_object_icon_index(&p, thing) != (int)cases[i].icon) break;
             (void)csb_v1_runtime_tick_v1(&p);
             if (c->Slots[CSB_V1_SLOT_NECK] == THING_NONE) {
@@ -7119,6 +7139,8 @@ static void test_c38_giggler_stolen_neck_charge(void)
                       "F0300 stolen neck item loses its charge");
                 CHECK(p.party_state.MagicalLightAmount == cases[i].light,
                       "F0300 removes only the illumulet's power-2 light");
+                CHECK(p.dungeon_view_palette_index == (i == 0 ? 3 : 4),
+                      "F0300 stolen Illumulet immediately refreshes F0337");
             }
         }
         CHECK(found, "C38 steals the charged source neck item");

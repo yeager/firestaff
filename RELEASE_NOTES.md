@@ -1,4 +1,6 @@
 # Unreleased development notes
+- Correct CSB stolen-light palette updates and D0C ceiling composition under objects.
+- Update CSB light palettes on inventory changes and restore D0C teleporter ceilings.
 - Correct CSB F31J scroll centering and control characters.
 - Correct CSB D0C front door ceiling composition.
 - Restore CSB creature damage sounds and D0C side door ceiling composition.

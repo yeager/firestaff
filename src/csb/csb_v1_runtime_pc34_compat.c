@@ -12405,6 +12405,11 @@ static int csb_v1_runtime_apply_giggler_steal_timeline_record(
                 profile, stolen_thing);
             if (csb_v1_runtime_link_stolen_thing_to_group_slot(
                     dungeon, group_record, stolen_thing)) {
+                int stolen_icon = csb_v1_runtime_object_icon_index(profile, stolen_thing);
+                int refresh_light = (slot <= CSB_V1_SLOT_ACTION_HAND &&
+                                     stolen_icon >= 4 && stolen_icon <= 7) ||
+                                    (slot == CSB_V1_SLOT_NECK &&
+                                     stolen_icon >= 12 && stolen_icon <= 13);
                 csb_v1_runtime_object_modifiers_pc34(
                     profile, champion, slot, stolen_thing, -1);
                 /* CHAMPION.C F0300 clears the neck item's charge. The
@@ -12438,6 +12443,10 @@ static int csb_v1_runtime_apply_giggler_steal_timeline_record(
                     }
                 }
                 champion->Slots[slot] = 0xFFFFu;
+                /* F0193 removes the item through F0300. F0337 must see
+                 * the cleared slot and the updated magical light. */
+                if (refresh_light)
+                    csb_v1_runtime_f0337_refresh_torch_palette(profile);
                 champion->Load = (uint16_t)(champion->Load - stolen_weight);
                 champion->Attributes |= CSB_V1_CHAMPION_ATTRIBUTE_LOAD;
             }
@@ -18683,8 +18692,14 @@ int csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
                 profile->f0388_clear_acting_pending = 1;
             }
         }
-        if (slot <= CSB_V1_SLOT_ACTION_HAND)
+        if (slot <= CSB_V1_SLOT_ACTION_HAND) {
             csb_v1_runtime_hand_object_state_pc34(profile, slot, item, pass);
+            /* F0300/F0301 call F0337 immediately when a held torch
+             * is extinguished or an unlit torch is lit. The slot and
+             * object state must already reflect the change. */
+            if ((!pass && icon >= 4 && icon <= 7) || (pass && icon == 4))
+                csb_v1_runtime_f0337_refresh_torch_palette(profile);
+        }
         /* F0300/F0301 neck charge and Illumulet light. */
         if (slot == CSB_V1_SLOT_NECK && type == THING_TYPE_JUNK &&
             record && size >= 4 && icon >= 10 && icon <= 13) {
@@ -18696,6 +18711,9 @@ int csb_v1_runtime_set_inventory_slot_f0300_f0301_pc34(
                     profile->party_state.MagicalLightAmount + factor * 12) & 0xffffu;
                 profile->party_state.MagicalLightAmount = (int16_t)(
                     light >= 32768u ? (int)light - 65536 : (int)light);
+                /* CHAMPION.C F0300/F0301 refresh F0337 for the
+                 * Illumulet after changing MagicalLightAmount. */
+                csb_v1_runtime_f0337_refresh_torch_palette(profile);
             }
         }
     }
