@@ -309,10 +309,12 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
         else c.pc+=2;
         *cycles=branch ? 4 : 2; break;
     }
-    case 0xe292: case 0xe293: case 0xe295: case 0xe297:
-        /* Invalid dimensions return to the source caller via its retry
-         * path. Delegate the remaining display setup to its next owner. */
-        return THERON_NATIVE_RESET_BOUNDARY;
+    case 0xe292: c.a=0; c.pc++; *cycles=2; break; /* CLA */
+    case 0xe293: c.x=0x20; nz(&c,c.x); c.pc+=2; *cycles=2; break;
+    case 0xe295: c.y=0x1e; nz(&c,c.y); c.pc+=2; *cycles=2; break;
+    case 0xe297:
+        if (!call(r,&c,0xe298,0xe29d)) goto fault;
+        *cycles=8; break;
     case 0xe2b6:
         if (!theron_v1_scene_cold_bus_read(r->bus,0x2244,&lo)) goto fault;
         c.p=(uint8_t)((c.p&~0xc2u)|(lo&0xc0u)|((lo&1u) ? 0u : 2u));

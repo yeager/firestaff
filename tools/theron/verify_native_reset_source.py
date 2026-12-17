@@ -62,6 +62,7 @@ assert window(0xe341, 0x41) == bytes.fromhex(
     "8d 03 00 a9 0d 85 f7 8d 00 00 8e 02 00 23 00 "
     "a9 0e 85 f7 8d 00 00 8a 1a 1a 4a 69 7d 8d 02 00 23 00 "
     "ad 44 22 49 04 8d 00 04 60")
+assert window(0xe292, 0x0b) == bytes.fromhex("62 a2 20 a0 1e 44 04 a9 01 38 60")
 assert window(0xfff5, 1) == b"\x80"
 assert window(0xfffe, 2) == b"\xf3\xe0"
 print("System Card reset source verified")

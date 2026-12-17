@@ -81,6 +81,17 @@ int main(void)
     assert(saw_vdc_low_three);
     assert(cpu.pc==0xe33c && cpu.a==0x0a && cpu.x==0x1f);
     assert(control[0]==0x0b && control[2]==0x1f && control[3]==0x0c);
+    /* Retry is a live nested call. The original source reinitializes
+     * dimensions and pushes $E298 before entering $E29D. */
+    cpu.pc=0xe292; cpu.a=0x55; cpu.x=0; cpu.y=0;
+    for (unsigned i=0;i<4;i++) {
+        unsigned n; bool high;
+        assert(theron_v1_native_reset_step(&reset,&n,&high)==THERON_NATIVE_RESET_STEP);
+        assert(n && !high);
+    }
+    assert(cpu.pc==0xe29d && cpu.a==0 && cpu.x==0x20 && cpu.y==0x1e);
+    assert(main_ram[0x100u|((cpu.sp+1u)&255u)]==0x98);
+    assert(main_ram[0x100u|((cpu.sp+2u)&255u)]==0xe2);
     cpu.pc=0xdead;
     unsigned cycles; bool speed;
     assert(theron_v1_native_reset_step(&reset,&cycles,&speed)==THERON_NATIVE_RESET_FAULT);
