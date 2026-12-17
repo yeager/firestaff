@@ -14297,3 +14297,6 @@ Debug suite passes on trv2 with the US CloneCD audio skip.
 
 Loaded item geometry initialization now executes with the live source stack.
 JP/US keyboard and mouse Debug bridge tests pass on trv2.
+
+Loaded item geometry dispatch now enters the next live source call.
+JP/US keyboard and mouse Debug bridge tests pass on trv2.
