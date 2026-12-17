@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB centered creature movement and allow Fuse to move levitating Chaos across empty open pits.
+
 - Preserve CSB creature turn deadlines and allow Fuse relocation to empty closed or imaginary pits.
 
 - Restore the native Atari CSB highlight for recently upgraded skills.

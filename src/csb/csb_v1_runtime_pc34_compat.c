@@ -6057,36 +6057,6 @@ static int csb_v1_runtime_schedule_c37_group_event_with_movement_ticks(
     return dm1v1_event_add(&profile->timeline_queue, &event);
 }
 
-static void csb_v1_runtime_schedule_c38_attack_event(
-    CSB_V1_RuntimeProfile *profile,
-    int map_index,
-    int map_x,
-    int map_y,
-    int creature_type,
-    int creature_index,
-    uint32_t delay_ticks)
-{
-    struct DM1_Event_V1 event;
-    int movement_ticks;
-
-    if (!profile || creature_index < 0 ||
-        creature_index > 3) {
-        return;
-    }
-    movement_ticks = csb_v1_runtime_creature_movement_ticks(
-        profile, creature_type);
-    memset(&event, 0, sizeof(event));
-    event.map_time = DM1_MAP_TIME_MAKE(
-        map_index,
-        profile->game_time + delay_ticks);
-    event.type = (uint8_t)(DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0 +
-                           creature_index);
-    event.priority = (uint8_t)(255 - movement_ticks);
-    event.b_mapX = (uint8_t)map_x;
-    event.b_mapY = (uint8_t)map_y;
-    (void)dm1v1_event_add(&profile->timeline_queue, &event);
-}
-
 static void csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
     CSB_V1_RuntimeProfile *profile,
     int map_index,
@@ -6281,6 +6251,37 @@ static void csb_v1_runtime_schedule_c7_f0208_event(
     event.b_mapX = (uint8_t)map_x;
     event.b_mapY = (uint8_t)map_y;
     (void)dm1v1_event_add(&profile->timeline_queue, &event);
+}
+
+/* GROUP.C F0209 T0209135/136: a cell move (or a partial
+ * projectile kill) updates the whole group's aspect before F0208 orders
+ * the behavior and aspect deadlines. Preserve the incoming C.Ticks. */
+static void csb_v1_runtime_schedule_c38_after_cell_move(
+    CSB_V1_RuntimeProfile *profile,
+    const struct DM1_DispatchRecord_V1 *record,
+    uint16_t group_thing,
+    uint8_t *group_record,
+    int creature_index,
+    uint32_t movement_delay,
+    const struct DM1CreatureInfo_Compat *creature_info)
+{
+    CSB_V1_RuntimeActiveGroupState *active_group;
+    uint32_t aspect_time;
+    int creature_count;
+
+    if (!profile || !record || !group_record || !creature_info) return;
+    active_group = csb_v1_runtime_active_group_state_for_thing(
+        profile, group_thing);
+    creature_count =
+        (int)((csb_v1_runtime_read_u16(group_record + 14) >> 5) & 3u) + 1;
+    if (!active_group || creature_index >= creature_count) return;
+    aspect_time = csb_v1_runtime_update_creature_aspect_source(
+        profile, active_group, group_thing, group_record, creature_count,
+        -1, creature_info, 0);
+    csb_v1_runtime_schedule_c38_followup_event_with_aspect_delay(
+        profile, record->mapIndex, record->mapX, record->mapY,
+        (int)group_record[4], creature_index, movement_delay,
+        aspect_time - profile->game_time + (uint32_t)(record->effect & 0xff));
 }
 
 static void csb_v1_runtime_schedule_c38_after_attack(
@@ -14705,14 +14706,21 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                                 (int)csb_v1_runtime_main_random16(profile);
                             if ((group_cells_criteria & 0x00C0) == 0) {
                                 int current_cells = active_group->cells;
-                                if (current_cells != 0xFFu) {
-                                    if ((group_cells_criteria & 0x0038) != 0) {
-                                        active_group->cells = 0xFFu;
-                                        thing_record[5] = 0xFFu;
-                                    } else if (
+                                if (current_cells != 0xFFu &&
+                                    (group_cells_criteria & 0x0038) != 0) {
+                                    active_group->cells = 0xFFu;
+                                    thing_record[5] = 0xFFu;
+                                } else if ((group_cells_criteria & 0x0038) == 0 &&
+                                           visible_distance != 1 &&
                                            (source_info.attributes &
-                                            DM1_ATTR_SIZE_MASK) == 0 &&
-                                           visible_distance != 1) {
+                                            DM1_ATTR_SIZE_MASK) == 0) {
+                                    /* F0209:2365-2373 normalizes the
+                                     * criterion itself when already centered.
+                                     * F0218 compares the literal old Cells
+                                     * with a 0..3 projectile cell, so 0xff
+                                     * cannot produce an impact. */
+                                    int next_cell = group_cells_criteria & 3;
+                                    if (current_cells != 0xFFu) {
                                         int old_cell =
                                             csb_v1_runtime_group_cell_value(
                                                 current_cells, 0);
@@ -14722,14 +14730,13 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                                                 (uint16_t)thing, thing_record,
                                                 creature_count, creature_index,
                                                 old_cell);
-                                        int next_cell = old_cell +
-                                            ((group_cells_criteria & 1) ? 1 : 3);
                                         if (impact_result == 1) return;
                                         if (impact_result < 0) return;
-                                        active_group->cells =
-                                            (uint8_t)(next_cell & 3);
-                                        thing_record[5] = active_group->cells;
+                                        next_cell = (old_cell +
+                                            ((group_cells_criteria & 1) ? 1 : 3)) & 3;
                                     }
+                                    active_group->cells = (uint8_t)next_cell;
+                                    thing_record[5] = active_group->cells;
                                 }
                             }
                         }
@@ -14924,14 +14931,11 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                                             csb_v1_runtime_main_random1(profile);
                                         if (movement_delay < 1)
                                             movement_delay = 1;
-                                        csb_v1_runtime_schedule_c38_attack_event(
-                                            profile,
-                                            record->mapIndex,
-                                            record->mapX,
-                                            record->mapY,
-                                            (int)thing_record[4],
-                                            creature_index,
-                                            (uint32_t)movement_delay);
+                                        csb_v1_runtime_schedule_c38_after_cell_move(
+                                            profile, record, (uint16_t)thing,
+                                            thing_record, creature_index,
+                                            (uint32_t)movement_delay,
+                                            &source_info);
                                         return;
                                     }
                                     next_cells = (uint8_t)
@@ -14950,14 +14954,10 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                             movement_delay = (source_info.movementTicks >> 1) +
                                 csb_v1_runtime_main_random1(profile);
                             if (movement_delay < 1) movement_delay = 1;
-                            csb_v1_runtime_schedule_c38_attack_event(
-                                profile,
-                                record->mapIndex,
-                                record->mapX,
-                                record->mapY,
-                                (int)thing_record[4],
-                                creature_index,
-                                (uint32_t)movement_delay);
+                            csb_v1_runtime_schedule_c38_after_cell_move(
+                                profile, record, (uint16_t)thing,
+                                thing_record, creature_index,
+                                (uint32_t)movement_delay, &source_info);
                             return;
                         }
                     }
@@ -41461,7 +41461,8 @@ const char *csb_v1_runtime_source_evidence(void)
 
 
 /* PROJEXPL.C F0225 / F0221 / F0223. Limit native relocation to an
- * ordinary, unoccupied corridor on the current map. Other F0267 outcomes
+ * unoccupied corridor or a pit crossed by levitating Chaos on this map.
+ * Other F0267 outcomes
  * and the synchronous F0446 endgame require separate native ownership.
  * Return -1 before publishing anything for an unsupported route, -2 when
  * F0446 is required, 0 for invalid input, and 1 for a completed action. */
@@ -41541,16 +41542,18 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
     }
     if (chosen < 0) { free(preview); return -2; }
     if (csb_v1_dungeon_get_current() != d) { free(preview); return -1; }
-    /* F0223 admits pits as well as corridors. F0267 only falls through
-     * an open, non-imaginary pit for a non-levitating group. Handle an
-     * empty closed/imaginary pit as an ordinary same-map relocation; leave
-     * actual falls, teleporters, doors and sensor-bearing squares to their
-     * separate movement owners. */
+    /* F0264 reads the group's creature attributes. C23 Lord Chaos has
+     * LEVITATION (DUNGEON.C G0243[23]), so even an open pit does not
+     * cause F0267's fall. Keep sensor-bearing squares, doors and
+     * teleporters on their separate movement paths. */
     {
+        const struct CreatureBehaviorProfile_Compat *chaos =
+            CREATURE_GetProfile_Compat(23);
         int square = csb_v1_dungeon_get_raw_square(d, profile->current_level, nx, ny);
         int square_type = square < 0 ? 0 : (square >> 5) & 7;
         int ordinary = square_type == 1 ||
-            (square_type == 2 && (!(square & 0x08) || (square & 0x01)));
+            (square_type == 2 && chaos &&
+             (chaos->attributes & CREATURE_ATTR_MASK_LEVITATION));
         if (!ordinary || (square & 0x10) ||
             csb_v1_runtime_group_destination_has_party_or_group(
                 profile, profile->current_level, nx, ny)) {

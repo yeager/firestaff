@@ -1,3 +1,11 @@
+## CSB centered creature movement and levitating Fuse (2026-12-17)
+
+F0209 C38 cell changes retain group aspect deadlines, including after
+partial kills. Centered creatures normalize their cell before the
+source shuffle. F0225 also admits an empty open pit when Chaos has
+the native levitation attribute. Falls, teleporters and sensor-bearing
+destinations remain separate movement paths.
+
 ## CSB turn deadlines and Fuse destinations (2026-12-17)
 
 F0209 C38 turn paths retain the remaining aspect ticks through F0208.

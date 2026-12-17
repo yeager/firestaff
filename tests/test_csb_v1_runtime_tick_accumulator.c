@@ -9316,6 +9316,68 @@ static void queue_c14_fireball_for_black_flame(
     }
 }
 
+/* F0209 T0209135 updates F0179 for the whole group after a cell
+ * move, then adds the dispatched C.Ticks to the aspect deadline. */
+/* F0209:2365-2373 uses the low bits of GroupCellsCriteria
+ * directly when a centered quarter-square creature is not adjacent. */
+static void test_c38_centered_cell_shuffle(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+
+    printf("\n-- CSB C38 centered cell shuffle --\n");
+    make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 1, 200u, 0u);
+    profile.party_x = 2;
+    profile.party_y = 2;
+    profile.active_group_state[0].cells = 0xffu;
+    raw[87] = 0xffu;
+    profile.csbwin_random_seed = test_c38_seed_before_f0228(79u);
+    queue_square_event(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0, 0, 1, 1);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+          "centered C38 dispatches");
+    CHECK(profile.active_group_state[0].cells == 3u && raw[87] == 3u,
+          "F0209 normalizes centered cell from source criteria");
+}
+
+static void test_c38_cell_move_carries_aspect_deadline(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+    uint32_t aspect_deadline[2] = {0, 0};
+    uint32_t behavior_deadline[2] = {0, 0};
+    uint32_t seeds[2] = {0, 0};
+    int i;
+
+    printf("\n-- CSB C38 cell-move aspect deadline --\n");
+    for (i = 0; i < 2; ++i) {
+        int a, b;
+        const struct DM1_Event_V1 *event;
+        make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 1, 200u, 0u);
+        queue_square_event(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0,
+                           i ? 7 : 0, 1, 1);
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
+              "C38 cell movement dispatches");
+        CHECK(profile.active_group_state[0].cells == 3u && raw[87] == 3u,
+              "C38 moves the quarter-square creature before attacking");
+        a = find_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_0);
+        b = find_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0);
+        CHECK((a >= 0) != (b >= 0), "C38 queues one aspect/behavior boundary");
+        if (a < 0 && b < 0) continue;
+        event = &profile.timeline_queue.events[a >= 0 ? a : b];
+        aspect_deadline[i] = DM1_MAP_TIME_TIME(event->map_time) +
+            (a >= 0 ? 0u : event->c_effect);
+        behavior_deadline[i] = DM1_MAP_TIME_TIME(event->map_time) +
+            (a >= 0 ? event->c_effect : 0u);
+        seeds[i] = profile.csbwin_random_seed;
+    }
+    CHECK(aspect_deadline[1] == aspect_deadline[0] + 7u &&
+              behavior_deadline[1] == behavior_deadline[0],
+          "C38 carries C.Ticks only into the aspect deadline after moving");
+    CHECK(seeds[0] == seeds[1], "C.Ticks does not change source RNG draws");
+}
+
 static void test_c38_quarter_square_repositions_before_melee(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -16198,6 +16260,7 @@ int main(void)
     test_csb_f0225_chaos_square(0x20); /* corridor */
     test_csb_f0225_chaos_square(0x40); /* closed pit */
     test_csb_f0225_chaos_square(0x49); /* open but imaginary pit */
+    test_csb_f0225_chaos_square(0x48); /* open pit: C23 levitates */
     test_csb_f0446_preparation();
     test_csb_f0446_frames();
     test_csb_f0446_cleanup();
@@ -16286,6 +16349,8 @@ int main(void)
     test_c38_turn_preserves_aspect_deadline();
     test_c38_preserves_remaining_aspect_ticks();
     test_c38_attacking_aspect_continues_without_damage();
+    test_c38_centered_cell_shuffle();
+    test_c38_cell_move_carries_aspect_deadline();
     test_c38_quarter_square_repositions_before_melee();
     test_c38_invisibility_media_sight();
     test_c38_rechecks_group_sight_before_turning();
