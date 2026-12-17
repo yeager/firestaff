@@ -192,6 +192,7 @@ SCENE_EVIDENCE_TESTS = (
     "theron_v1_scene_direction_sub312",
     "theron_v1_scene_direction_flow",
     "theron_v1_scene_direction_follow",
+    "theron_v1_scene_post_search_default",
     "theron_v1_scene_ground_draw_step",
     "theron_v1_scene_motion_commit",
     "theron_v1_bitmap_lookup_cold_trace",

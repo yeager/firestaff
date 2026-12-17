@@ -54,13 +54,12 @@ static bool lookup_index(const TheronV1ScenePostSearchSource *p,uint8_t x,uint8_
     return true;
 }
 
-TheronV1ScenePostSearchRoute theron_v1_scene_post_search_begin(
+TheronV1ScenePostSearchRoute theron_v1_scene_post_search_begin_on_zero(
     const TheronV1ScenePostSearchSource *source,const TheronV1SceneModeSource *mode,
-    const TheronV1SceneInputSearchReceipt *r,
-    TheronV1SceneInputDispatchState *s,TheronV1ScenePostSearch *p)
+    bool z,TheronV1SceneInputDispatchState *s,TheronV1ScenePostSearch *p)
 {
-    if (!source || !source->ready || !mode || !mode->ready || source->jp!=mode->jp || !r || !r->returned || r->return_a || !s || !p)
-        return THERON_POST_SEARCH_INVALID;
+    if (!source || !source->ready || !mode || !mode->ready || source->jp!=mode->jp ||
+        !z || !s || !p) return THERON_POST_SEARCH_INVALID;
     TheronV1SceneModeState ms={s->gate.mode_290d,s->gate.aux_290e,
         s->gate.saved_290f,s->gate.saved_2910,s->gate.input_28b8};
     uint8_t x;
@@ -74,10 +73,20 @@ TheronV1ScenePostSearchRoute theron_v1_scene_post_search_begin(
     return p->fallback?THERON_POST_SEARCH_RECHECK:THERON_POST_SEARCH_LOOKUP;
 }
 
-TheronV1ScenePostSearchRoute theron_v1_scene_post_search_step(
+TheronV1ScenePostSearchRoute theron_v1_scene_post_search_begin(
+    const TheronV1ScenePostSearchSource *source,const TheronV1SceneModeSource *mode,
+    const TheronV1SceneInputSearchReceipt *r,
+    TheronV1SceneInputDispatchState *s,TheronV1ScenePostSearch *p)
+{
+    if (!r || !r->returned || r->return_a) return THERON_POST_SEARCH_INVALID;
+    return theron_v1_scene_post_search_begin_on_zero(source,mode,true,s,p);
+}
+
+TheronV1ScenePostSearchRoute theron_v1_scene_post_search_step_with_default(
     const TheronV1ScenePostSearchSource *source,const TheronV1SceneModeSource *mode,
     const TheronV1SceneDirectionCheckSource *check,
     const uint8_t *bank,size_t size,const TheronV1SceneDirectionSpecialInputs *special,
+    const TheronV1SceneDirectionDefaultInputs *defaults,
     TheronV1SceneInputDispatchState *state,TheronV1SceneDirectionSprite *sprite,
     TheronV1SceneSearchState *search,TheronV1ScenePostSearch *post,
     TheronV1ScenePostSearchReceipt *out)
@@ -96,9 +105,17 @@ TheronV1ScenePostSearchRoute theron_v1_scene_post_search_step(
          * The returned X, rather than the original X, indexes $D3F9. */
         s.gate.mode_290d=s.gate.saved_290f;
         s.gate.aux_290e=s.gate.saved_2910;
-        if (!theron_v1_scene_direction_check_with_special(check,bank,size,
-            s.gate.mode_290d,s.gate.aux_290e,special,&sp,&receipt.check) ||
-            receipt.check.cpu.x>=8u) return THERON_POST_SEARCH_INVALID;
+        bool checked;
+        if (defaults && (!s.gate.mode_290d || s.gate.mode_290d>=0x0du)) {
+            if (!defaults->source || defaults->source->jp!=source->jp)
+                return THERON_POST_SEARCH_INVALID;
+            checked=theron_v1_scene_direction_check_default(defaults,
+                &s.gate.mode_290d,&sp,&receipt.check);
+        } else {
+            checked=theron_v1_scene_direction_check_with_special(check,bank,size,
+                s.gate.mode_290d,s.gate.aux_290e,special,&sp,&receipt.check);
+        }
+        if (!checked || receipt.check.cpu.x>=8u) return THERON_POST_SEARCH_INVALID;
         receipt.checked=true;
         p.index=receipt.check.cpu.x;
         p.phase=LOOK_FALLBACK;
@@ -137,15 +154,34 @@ TheronV1ScenePostSearchRoute theron_v1_scene_post_search_step(
     return route;
 }
 
-TheronV1ScenePostSearchRoute theron_v1_scene_post_search_resume(
-    const TheronV1SceneInputSearchReceipt *r,TheronV1ScenePostSearch *p)
+TheronV1ScenePostSearchRoute theron_v1_scene_post_search_step(
+    const TheronV1ScenePostSearchSource *source,const TheronV1SceneModeSource *mode,
+    const TheronV1SceneDirectionCheckSource *check,
+    const uint8_t *bank,size_t size,const TheronV1SceneDirectionSpecialInputs *special,
+    TheronV1SceneInputDispatchState *state,TheronV1SceneDirectionSprite *sprite,
+    TheronV1SceneSearchState *search,TheronV1ScenePostSearch *post,
+    TheronV1ScenePostSearchReceipt *out)
+{
+    return theron_v1_scene_post_search_step_with_default(source,mode,check,
+        bank,size,special,NULL,state,sprite,search,post,out);
+}
+
+TheronV1ScenePostSearchRoute theron_v1_scene_post_search_resume_on_flags(
+    const TheronV1SceneInputSearchReceipt *r,bool z,TheronV1ScenePostSearch *p)
 {
     if (!r || !r->returned || !p || (p->phase!=WAIT_FIRST && p->phase!=WAIT_FALLBACK))
         return THERON_POST_SEARCH_INVALID;
-    if (r->return_a) {
+    if (!z) {
         p->phase=DONE;
         return THERON_POST_SEARCH_RETURN;
     }
     p->phase=p->fallback?LOOK_FALLBACK:LOOK_FIRST;
     return THERON_POST_SEARCH_LOOKUP;
+}
+
+TheronV1ScenePostSearchRoute theron_v1_scene_post_search_resume(
+    const TheronV1SceneInputSearchReceipt *r,TheronV1ScenePostSearch *p)
+{
+    if (!r) return THERON_POST_SEARCH_INVALID;
+    return theron_v1_scene_post_search_resume_on_flags(r,!r->return_a,p);
 }

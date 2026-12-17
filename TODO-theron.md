@@ -3240,3 +3240,15 @@ that route against native Firestaff. Preserve this evidence boundary in
   state and do not yet establish a playable scene loop.
 - Replace remaining controlled cold-entry inputs with their live script and
   save-memory producers, and verify movement and mouse input over native frames.
+
+## 2026-12-17 — native debug launch evidence
+
+- The rebuilt application passed the JP original-media
+  `--debug --boot-probe --expect-runtime` launch with
+  `enter,enter,action`. Its debug event stream still reported
+  `native-vdc-frame-ready=0` and a non-authoritative compatibility tick.
+  A second scripted run with forward and turn inputs reached party
+  (3,2,0) through the compatibility route, with runtime tick 2.
+  That receipt does not establish a native VDC frame or source input parity.
+  Bind the live scene RAM, CD bank loading and IRQ scheduler before
+  claiming native frame or movement parity.
