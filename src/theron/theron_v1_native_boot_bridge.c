@@ -209,6 +209,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     TheronV1GameRamIrqSource ram_irq_source={0};
     TheronV1NativeScenePreludeSource prelude={0};
     TheronV1NativeSceneMainSource scene_main={0};
+    TheronV1NativeMainInitSource scene_init={0};
     TheronV1NativeSceneA000ReturnSource scene_return={0};
     TheronV1NativeSceneFlagMapSource scene_flag_map={0};
     TheronV1NativeSceneA000Source a000={0};
@@ -247,6 +248,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     if (!theron_v1_native_game_ram_irq_source(track,n,md5,&ram_irq_source) ||
         !theron_v1_native_scene_prelude_read(track,n,md5,&prelude) ||
         !theron_v1_native_scene_main_read(track,n,md5,&scene_main) ||
+        !theron_v1_native_main_init_read(track,n,md5,&scene_init) ||
         !theron_v1_native_scene_a000_read(track,n,md5,&a000) ||
         !theron_v1_native_scene_a000_return_read(track,n,md5,&scene_return) ||
         !theron_v1_native_scene_flag_map_read(track,n,md5,&scene_flag_map) ||
@@ -285,6 +287,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     TheronV1NativeGameTimed game=b->game;
     if (!theron_v1_native_game_timed_enable_scene_prelude(&game,&prelude) ||
         !theron_v1_native_game_timed_enable_scene_main(&game,&scene_main) ||
+        !theron_v1_native_game_timed_enable_scene_init(&game,&scene_init) ||
         !theron_v1_native_game_timed_enable_scene_chain(&game,&a000,&camera,&gate,&lookup) ||
         !theron_v1_native_game_timed_enable_scene_tail(&game,&scene_return) ||
         !theron_v1_native_game_timed_enable_scene_setup(&game,&scene_flag_map) ||

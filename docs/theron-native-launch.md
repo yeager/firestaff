@@ -410,3 +410,6 @@ mapper through the next far-call boundary.
 
 The $45CA continuation now reaches $4C16 on both regions with live nested
 record and I/O state.
+
+The timed game owner now runs the supported $411F initialization and
+palette instructions. Unimplemented far callees remain explicit boundaries.

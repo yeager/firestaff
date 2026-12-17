@@ -14,6 +14,7 @@
 #include "theron_v1_native_game_map.h"
 #include "theron_v1_native_scene_prelude.h"
 #include "theron_v1_native_scene_main_gate.h"
+#include "theron_v1_native_scene_main_init.h"
 #include "theron_v1_native_scene_a000.h"
 #include "theron_v1_native_scene_a000_return.h"
 #include "theron_v1_native_scene_camera.h"
@@ -64,6 +65,11 @@ typedef struct {
     TheronV1NativeJoypadSource joy_source;
     TheronV1NativeGameMap map;
     TheronV1NativeSceneMainSource scene_main_source;
+    TheronV1NativeMainInitSource scene_init_source;
+    TheronV1NativeMainInit scene_init;
+    uint16_t scene_init_outer_pc;
+    uint8_t scene_init_outer_sp;
+    bool scene_init_enabled,scene_init_active;
     uint16_t scene_main_resume_pc;
     uint8_t scene_main_resume_sp;
     bool scene_main_enabled,scene_main_active,scene_main_waiting;
@@ -140,6 +146,10 @@ typedef enum {
  * caller to execute. The $A097 call passes directly to the scene owner. */
 bool theron_v1_native_game_timed_enable_scene_main(TheronV1NativeGameTimed *,
     const TheronV1NativeSceneMainSource *);
+/* Execute the $411F main initializer and its supported callees in the live
+ * timed owner. Unimplemented far callees remain explicit MAIN_CALL boundaries. */
+bool theron_v1_native_game_timed_enable_scene_init(TheronV1NativeGameTimed *,
+    const TheronV1NativeMainInitSource *);
 /* After executing the external subroutine and its RTS with real clocks,
  * verify the restored PC/SP. Supply P from before the last instruction for
  * the next IRQ sample. No service is executed by this function. */

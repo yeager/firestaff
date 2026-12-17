@@ -1,3 +1,7 @@
+## 2026-12-17 — time main initialization
+
+- Enable the $411F initializer in the native timed game owner and preserve external far-call boundaries.
+
 ## 2026-12-17 — advance nested banked record path
 
 - Verify live $45CA calls, nested record operations and I/O through $4C16 on JP and US.
