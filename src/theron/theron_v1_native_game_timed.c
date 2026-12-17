@@ -52,6 +52,18 @@ bool theron_v1_native_game_timed_enable_display_tail(TheronV1NativeGameTimed *g,
     return true;
 }
 
+bool theron_v1_native_game_timed_enable_irq_return(TheronV1NativeGameTimed *g,
+    const TheronV1NativeGameIrqReturnSource *source)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered ||
+        !source || !source->ready ||
+        (g->raster_enabled && source->jp!=g->raster_source.jp) ||
+        (g->pad_enabled && (source->jp ? 0x434fu : 0x4352u)!=(uint16_t)(g->pad_pc+9u)))
+        return false;
+    g->irq_return_source=*source; g->irq_return_enabled=true;
+    return true;
+}
+
 bool theron_v1_native_game_timed_service_resume(TheronV1NativeGameTimed *g,uint8_t p)
 {
     if (!g || !g->bound || g->faulted || !g->service_pending ||
@@ -443,6 +455,25 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     TheronV1ColdCpu *cpu=&t->host->cpu;
     if (t->audio->line->between_frames) return THERON_NATIVE_GAME_TIMED_FRAME;
     if (g->service_pending) return THERON_NATIVE_GAME_TIMED_SERVICE;
+    if (g->irq_return.active) {
+        bool instruction=!g->irq_return.remaining_master && !g->irq_return.returned;
+        uint8_t p=cpu->p;
+        if (speed!=g->irq_return.speed) goto fault;
+        TheronV1NativeGameIrqReturnResult r=theron_v1_native_game_irq_return_step(
+            &g->irq_return,budget);
+        if (instruction) g->previous_p=p;
+        if (r==THERON_GAME_IRQ_RETURN_ERROR) goto fault;
+        if (r==THERON_GAME_IRQ_RETURN_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (r==THERON_GAME_IRQ_RETURN_DONE) {
+            g->irq_return.active=false;
+            memset(&g->irq,0,sizeof g->irq);
+            g->game_irq_base=0; g->game_irq_end=0;
+            g->display_done=false; g->palette_done=false;
+            g->pad_active=false; g->pad_boundary=false;
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
+        return THERON_NATIVE_GAME_TIMED_STEP;
+    }
     if (g->map.active) {
         bool instruction=!g->map.remaining_master && !g->map.returned;
         uint8_t p=cpu->p;
@@ -472,6 +503,13 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
         int r=pad_step(g,budget);
         if (r<0) goto fault;
         if (t->audio->line->between_frames) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (r==1 && g->irq_return_enabled &&
+            cpu->pc==(g->irq_return_source.jp ? 0x434fu : 0x4352u)) {
+            if (!theron_v1_native_game_irq_return_begin(&g->irq_return,
+                &g->irq_return_source,t->host,t->audio,speed)) goto fault;
+            g->pad_active=false;
+            return THERON_NATIVE_GAME_TIMED_STEP;
+        }
         if (r==1 && g->joy_enabled && cpu->pc==joy_base(g->joy_source.jp)) {
             if (!joy_begin(g)) goto fault;
             g->pad_active=false;

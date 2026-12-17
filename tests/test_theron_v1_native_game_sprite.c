@@ -28,6 +28,7 @@ static void check(const char *path,const char *md5)
     TheronV1NativeGamePaletteSource palette_source={0};
     TheronV1NativeGameDisplaySource display_source={0};
     TheronV1NativeGameDisplayTailSource tail_source={0};
+    TheronV1NativeGameIrqReturnSource return_source={0};
     TheronV1SceneColdBanks68To6B *first=malloc(sizeof *first); assert(first);
     TheronV1SceneColdBanks6CTo6F *banks=malloc(sizeof *banks); assert(banks);
     assert(theron_v1_native_game_sprite_source(track,(size_t)length,md5,&source));
@@ -38,6 +39,7 @@ static void check(const char *path,const char *md5)
     assert(theron_v1_native_game_display_source(track,(size_t)length,md5,&display_source));
     assert(theron_v1_scene_cold_banks68_6b_read(track,(size_t)length,md5,first));
     assert(theron_v1_native_game_display_tail_source(track,(size_t)length,md5,&tail_source));
+    assert(theron_v1_native_game_irq_return_source(track,(size_t)length,md5,&return_source));
     free(track);
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
@@ -119,6 +121,28 @@ static void check(const char *path,const char *md5)
     assert(host.cpu.pc==(source.jp?0x4346u:0x4349u) && host.cpu.sp==0xee);
     assert(host.bus.mpr[6]==0x6d && game.display_done && vdc->ports.selected==2);
     assert(line.master.elapsed_master-before==(48u+15u+48u+23u+12u)*3u);
+    /* The pad/gate return owns the saved MPRs and hardware IRQ frame.
+     * Its live boundary transfers to the timed RTI owner. */
+    memset(ram,0,8192);
+    host.cpu=(TheronV1ColdCpu){source.jp?0x434fu:0x4352u,0x55,0x23,0x45,4,0xf0};
+    const uint8_t stack[]={0x84,0x81,0x12,0x34,0x56,0x81,0xf1,0x40};
+    memcpy(ram+0x1f1,stack,sizeof stack);
+    assert(theron_v1_native_game_timed_enable_irq_return(&game,&return_source));
+    game.irq.entered=true; game.irq.dispatched=true;
+    game.pad_active=true; game.pad_boundary=true; game.pad_speed=THERON_CPU_CLOCK_HIGH;
+    before=line.master.elapsed_master;
+    for (unsigned i=0;game.irq.entered;i++) {
+        assert(i<30);
+        uint16_t vector=0;
+        TheronV1NativeGameTimedResult r=theron_v1_native_game_timed_step(
+            &game,THERON_CPU_CLOCK_HIGH,8,&vector);
+        if (r==THERON_NATIVE_GAME_TIMED_FRAME) assert(theron_v1_host_audio_clock_next_frame(&bridge));
+        else assert(r==THERON_NATIVE_GAME_TIMED_STEP);
+    }
+    assert(host.cpu.pc==0x40f1 && host.cpu.p==0x81 && host.cpu.sp==0xf8);
+    assert(host.cpu.a==0x56 && host.cpu.x==0x12 && host.cpu.y==0x34);
+    assert(host.bus.mpr[6]==0x84 && host.bus.mpr[3]==0x81);
+    assert(line.master.elapsed_master-before==37u*3u);
     host.cpu=(TheronV1ColdCpu){0xd6ed,0,0,0,0x0c,0xf0};
     assert(!theron_v1_native_game_sprite_begin(&sprite,&source,&host,&bridge,THERON_CPU_CLOCK_HIGH));
     free(vdc); free(cd); free(ram);

@@ -7,6 +7,7 @@
 #include "theron_v1_native_game_display_call.h"
 #include "theron_v1_native_game_sprite.h"
 #include "theron_v1_native_game_display_tail.h"
+#include "theron_v1_native_game_irq_return.h"
 #include "theron_v1_host_pad_irq.h"
 #include "theron_v1_host_irq_tail.h"
 #include "theron_v1_native_pad_irq.h"
@@ -31,6 +32,8 @@ typedef struct {
     TheronV1NativeGameSprite sprite;
     TheronV1NativeGameDisplayTailSource display_tail_source;
     TheronV1NativeGameDisplayTail display_tail;
+    TheronV1NativeGameIrqReturnSource irq_return_source;
+    TheronV1NativeGameIrqReturn irq_return;
     TheronV1NativeJoypadSource joy_source;
     TheronV1NativeGameMap map;
     uint64_t joy_remaining;
@@ -43,7 +46,7 @@ typedef struct {
     uint16_t game_irq_base;
     unsigned game_irq_end;
     uint8_t previous_p;
-    bool bound,service_pending,faulted,raster_enabled,palette_enabled,palette_done,display_enabled,display_done,display_tail_enabled;
+    bool bound,service_pending,faulted,raster_enabled,palette_enabled,palette_done,display_enabled,display_done,display_tail_enabled,irq_return_enabled;
 } TheronV1NativeGameTimed;
 
 typedef enum {
@@ -89,6 +92,10 @@ bool theron_v1_native_game_timed_enable_display(TheronV1NativeGameTimed *,
  * writes. The pad owner takes over at the following JSR when enabled. */
 bool theron_v1_native_game_timed_enable_display_tail(TheronV1NativeGameTimed *,
     const TheronV1NativeGameDisplayTailSource *);
+/* Resume the raster IRQ epilogue after the pad/gate return, restoring
+ * the live MPRs and hardware IRQ frame through RTI. */
+bool theron_v1_native_game_timed_enable_irq_return(TheronV1NativeGameTimed *,
+    const TheronV1NativeGameIrqReturnSource *);
 /* FRAME requires timed_next_frame before retrying. SERVICE transfers exclusive
  * ownership to the caller until service_resume. IRQ_HANDLER and IRQ_OTHER
  * leave the CPU at the respective boundary. The authenticated game IRQ1
