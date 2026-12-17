@@ -1,4 +1,6 @@
 #include "theron_v1_native_power_machine.h"
+#include "theron_v1_host_physical_pad.h"
+#include "theron_v1_host_pad_adapter.h"
 #include "theron_v1_track02.h"
 #include <assert.h>
 #include <stdio.h>
@@ -78,6 +80,21 @@ int main(int argc,char **argv)
     assert(theron_v1_native_power_on_attach_timer(owner,&timer));
     assert(!theron_v1_native_power_on_attach_timer(owner,&timer));
     assert(owner->cpu.pc==0xe0f3 && owner->line.cd==&drive);
+    /* Host samples reach the same physical port used by the power CPU.
+     * Restore mapping and pad state before advancing the source machine. */
+    TheronV1ScenePhysicalPad *pad=theron_v1_native_power_on_pad(owner);
+    assert(pad && !theron_v1_native_power_on_pad(NULL));
+    uint8_t original_mpr=owner->bus.mpr[0],value;
+    assert(theron_v1_scene_cold_bus_set_mpr(&owner->bus,0,0xff));
+    assert(theron_v1_host_physical_pad_publish(pad,THERON_PAD_I|THERON_PAD_LEFT,true));
+    assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1000,0));
+    assert(theron_v1_scene_cold_bus_read(&owner->bus,0x1000,&value) && (value&15)==14);
+    assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1000,1));
+    assert(theron_v1_scene_cold_bus_read(&owner->bus,0x1000,&value) && (value&15)==7);
+    assert(theron_v1_host_physical_pad_publish(pad,0,false));
+    assert(theron_v1_scene_cold_bus_read(&owner->bus,0x1000,&value) && (value&15)==15);
+    pad->select=0;
+    assert(theron_v1_scene_cold_bus_set_mpr(&owner->bus,0,original_mpr));
     if (getenv("THERON_TEST_POWER_COLD")) {
         TheronV1NativePowerMachine machine={0};
         assert(theron_v1_native_power_machine_bind(&machine,owner));

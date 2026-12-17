@@ -77,6 +77,11 @@ bool theron_v1_native_power_on_bind(TheronV1NativePowerOn *o,
     o->bound=true; return true;
 }
 
+TheronV1ScenePhysicalPad *theron_v1_native_power_on_pad(TheronV1NativePowerOn *o)
+{
+    return o && o->bound ? &o->pad : NULL;
+}
+
 bool theron_v1_native_power_on_irq_sample(TheronV1NativePowerOn *o,
     uint8_t previous_p,TheronV1CpuIrqSample *sample)
 {
