@@ -1,0 +1,22 @@
+#ifndef NEXUS_V1_RELOCATED_SCENE_DIRECTORY_H
+#define NEXUS_V1_RELOCATED_SCENE_DIRECTORY_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+typedef enum {
+    NEXUS_SCENE_DIRECTORY_INVALID = 0,
+    NEXUS_SCENE_DIRECTORY_EXTERNAL = 1,
+    NEXUS_SCENE_DIRECTORY_BOUND = 2
+} Nexus_SceneDirectoryResult;
+
+/* Bind a captured mesh pointer to a relocated Structure3 directory entry.
+ * The caller authenticates the source payload and supplies its runtime base.
+ * No pointer is dereferenced outside the supplied immutable memory view.
+ * entry_index is written only on BOUND. */
+Nexus_SceneDirectoryResult nexus_v1_relocated_scene_directory_bind(
+    const uint8_t *memory, size_t memory_size, uint32_t memory_base,
+    uint32_t directory_address, const uint8_t *payload, size_t payload_size,
+    uint32_t mesh_address, uint32_t *entry_index);
+
+#endif

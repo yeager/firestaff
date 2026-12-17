@@ -73112,6 +73112,7 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         src/nexus/nexus_v1_fixed_projection.c
         src/nexus/nexus_v1_sh2_trig.c
         src/nexus/nexus_v1_scene_mesh_bind.c
+        src/nexus/nexus_v1_relocated_scene_directory.c
     )
     target_include_directories(nexus_title_camera_test_bridge PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -73122,6 +73123,18 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_title_scene_camera_real.py
             $<TARGET_FILE:nexus_title_camera_test_bridge>)
     set_tests_properties(nexus_title_scene_camera_real PROPERTIES
+        LABELS "nexus;projection;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
+    add_executable(probe_nexus_bound_node tests/probe_nexus_bound_node.c)
+    target_link_libraries(probe_nexus_bound_node PRIVATE firestaff_nexus)
+    target_include_directories(probe_nexus_bound_node PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME nexus_bound_projection_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_bound_projection_real.py
+            $<TARGET_FILE:nexus_title_camera_test_bridge>
+            $<TARGET_FILE:probe_nexus_bound_node>)
+    set_tests_properties(nexus_bound_projection_real PROPERTIES
         LABELS "nexus;projection;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77)
 endif()

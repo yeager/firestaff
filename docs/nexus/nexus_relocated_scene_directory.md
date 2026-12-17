@@ -1,0 +1,33 @@
+# Nexus relocated scene directory
+
+The Japanese frame 8037 WRAM capture contains the LEV00 Structure3
+directory at `0x060d0564`. Its 19 entries point to mesh headers in the
+relocated payload. The four pointer fields in each header resolve to the
+corresponding retail offsets relative to that directory.
+
+The scene root is at `0x06049b10` in this capture. In DM.BIN, the startup
+path at `0x06012ba4` calls `0x0601690e` and stores its result at
+`0x06012bb8`. The reset path returns the node array base
+`0x06067634`. The construction routine uses 52-byte records and writes
+the sibling and child links at `0x06016a4c` and `0x06016a52` through
+`0x06016a58`. The runtime population and subsequent mutations still
+require verification.
+
+The directory binder checks the relocated directory and headers, then
+compares the selected mesh vertices and source face fields. The bound
+projection API extracts the corresponding retail mesh and checks its
+normals before projecting. The caller must authenticate the DGN and
+supply the directory for the same memory snapshot. A successful
+projection grants no material or draw permission.
+
+## Verification
+
+Run the `nexus_bound_projection_real` CTest with the title camera evidence
+variables described in [Nexus title scene camera](nexus_title_scene_camera.md).
+The verifier checks the capture and retail hashes. Of 62 scene nodes,
+59 bind and project to 532 faces, two reference external meshes and one
+is meshless. Corrupt directory and vertex data are rejected.
+
+The projected face count verifies integration with the native projector.
+Independent vertex and pixel parity, live directory discovery and scene
+construction remain separate work.

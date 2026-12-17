@@ -1,0 +1,89 @@
+#include "nexus_v1_relocated_scene_directory.h"
+#include <string.h>
+
+/* Japanese LEV00 Structure3 is relocated in WRAM at 0x060d0564 in
+ * the frame 8037 capture. Directory entries and mesh header pointers
+ * retain the source offsets relative to the relocated payload base.
+ * See docs/nexus/nexus_relocated_scene_directory.md. */
+
+static uint32_t read16(const uint8_t *p)
+{
+    return ((uint32_t)p[0] << 8) | p[1];
+}
+
+static uint32_t read32(const uint8_t *p)
+{
+    return (read16(p) << 16) | read16(p + 2);
+}
+
+static const uint8_t *span(const uint8_t *data, size_t size,
+                           uint64_t offset, uint64_t length)
+{
+    if (offset > size || length > (uint64_t)size - offset) return NULL;
+    return data + (size_t)offset;
+}
+
+Nexus_SceneDirectoryResult nexus_v1_relocated_scene_directory_bind(
+    const uint8_t *memory, size_t memory_size, uint32_t memory_base,
+    uint32_t directory_address, const uint8_t *payload, size_t payload_size,
+    uint32_t mesh_address, uint32_t *entry_index)
+{
+    const uint8_t *src_dir, *dst_dir;
+    uint64_t base_offset;
+    uint32_t count, i, found = UINT32_MAX;
+    if (!memory || !payload || !entry_index || directory_address < memory_base ||
+        (directory_address & 3u) || payload_size < 4)
+        return NEXUS_SCENE_DIRECTORY_INVALID;
+    count = read32(payload);
+    if (!count || count > 4096) return NEXUS_SCENE_DIRECTORY_INVALID;
+    base_offset = (uint64_t)directory_address - memory_base;
+    src_dir = span(payload, payload_size, 0, 4 + (uint64_t)count * 4);
+    dst_dir = span(memory, memory_size, base_offset, 4 + (uint64_t)count * 4);
+    if (!src_dir || !dst_dir || read32(dst_dir) != count)
+        return NEXUS_SCENE_DIRECTORY_INVALID;
+    for (i = 0; i < count; ++i) {
+        uint32_t offset = read32(src_dir + 4 + (size_t)i * 4);
+        uint64_t address = (uint64_t)directory_address + offset;
+        const uint8_t *src, *dst;
+        uint32_t j;
+        if ((offset & 3u) || address > UINT32_MAX ||
+            read32(dst_dir + 4 + (size_t)i * 4) != address)
+            return NEXUS_SCENE_DIRECTORY_INVALID;
+        src = span(payload, payload_size, offset, 24);
+        dst = span(memory, memory_size, base_offset + offset, 24);
+        if (!src || !dst || read16(src + 2) != read16(dst + 2) ||
+            read32(src + 4) != read32(dst + 4))
+            return NEXUS_SCENE_DIRECTORY_INVALID;
+        /* The first word and face data can be modified by the loader.
+         * The four header pointer fields retain the source offsets. */
+        for (j = 8; j <= 20; j += 4) {
+            uint32_t source_offset = read32(src + j);
+            uint64_t relocated = source_offset ? (uint64_t)directory_address + source_offset : 0;
+            if (source_offset > payload_size || relocated > UINT32_MAX ||
+                read32(dst + j) != relocated)
+                return NEXUS_SCENE_DIRECTORY_INVALID;
+        }
+        if (address == mesh_address) {
+            if (found != UINT32_MAX) return NEXUS_SCENE_DIRECTORY_INVALID;
+            found = i;
+        }
+    }
+    if (found == UINT32_MAX) return NEXUS_SCENE_DIRECTORY_EXTERNAL;
+    {
+        uint32_t offset = read32(src_dir + 4 + (size_t)found * 4);
+        const uint8_t *header = span(payload, payload_size, offset, 24);
+        uint32_t vo = read32(header + 8), fo = read32(header + 16);
+        uint32_t nv = read16(header + 4), nf = read16(header + 6), j;
+        const uint8_t *sv = span(payload, payload_size, vo, (uint64_t)nv * 12);
+        const uint8_t *sf = span(payload, payload_size, fo, (uint64_t)nf * 12);
+        const uint8_t *rv = span(memory, memory_size, base_offset + vo, (uint64_t)nv * 12);
+        const uint8_t *rf = span(memory, memory_size, base_offset + fo, (uint64_t)nf * 12);
+        if (!nv || !nf || !vo || !fo || !sv || !sf || !rv || !rf ||
+            memcmp(sv, rv, (size_t)nv * 12)) return NEXUS_SCENE_DIRECTORY_INVALID;
+        for (j = 0; j < nf; ++j)
+            if (memcmp(sf + (size_t)j * 12, rf + (size_t)j * 12, 8))
+                return NEXUS_SCENE_DIRECTORY_INVALID;
+    }
+    *entry_index = found;
+    return NEXUS_SCENE_DIRECTORY_BOUND;
+}
