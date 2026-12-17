@@ -341,3 +341,12 @@ the source-verified VDP1 raster path. The adapter checks the candidate's
 descriptor index and rejects special selectors. The real-data title test
 renders a ground face against the loaded texture bank. This verifies a face
 handoff, with explicit raster state, and leaves frame submission open.
+
+## Projected face queue
+
+The scene draw queue retains face and texture command values across reuse of
+the projection workspace. It appends textured faces to SH-2 depth buckets in
+input order using caller-supplied depth state. The title test queues the
+generated ground and all supported retail nodes and verifies bucket links,
+capacity failure, and ownership indices. The test depth state is explicit.
+Live bucket configuration and final bucket traversal remain to be established.

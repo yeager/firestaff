@@ -75,3 +75,65 @@ int nexus_v1_scene_bucket_append(int16_t *heads, int16_t *tails,
     tails[bucket]=(int16_t)command;
     return 1;
 }
+
+int nexus_v1_scene_draw_queue_init(Nexus_V1_SceneDrawQueue *q,
+    int16_t *heads, int16_t *tails, size_t buckets, int16_t *links,
+    Nexus_V1_SceneQueuedFace *faces, size_t capacity)
+{
+    size_t i;
+    if (!q || !heads || !tails || !links || !faces || !buckets ||
+        buckets > 32768u || !capacity || capacity > 32768u) return 0;
+    for (i = 0; i < buckets; ++i) heads[i] = tails[i] = -1;
+    for (i = 0; i < capacity; ++i) links[i] = -1;
+    q->heads = heads; q->tails = tails; q->links = links; q->faces = faces;
+    q->bucket_count = buckets; q->capacity = capacity; q->count = 0;
+    return 1;
+}
+
+int nexus_v1_scene_draw_queue_append(Nexus_V1_SceneDrawQueue *q,
+    uint32_t node_index, size_t vertices, size_t faces,
+    const Nexus_V1_SceneNodeProjectionBuffers *p,
+    const Nexus_V1_SceneFaceCandidate *candidates, int backfaces_enabled,
+    uint32_t mode, int32_t near_depth, int32_t shift)
+{
+    size_t i, needed = 0;
+    uint32_t bucket;
+    unsigned pass, j;
+    if (!q || !q->heads || !q->tails || !q->links || !q->faces ||
+        !q->bucket_count || q->bucket_count > 32768u || q->capacity > 32768u ||
+        q->count > q->capacity || !p || !candidates || !p->faces ||
+        !p->camera || !p->flags || p->face_capacity < 0 || p->vertex_capacity < 0 ||
+        faces > (size_t)p->face_capacity || vertices > (size_t)p->vertex_capacity ||
+        faces > p->projected_face_capacity || vertices > p->projected_vertex_capacity ||
+        faces > UINT32_MAX) return 0;
+    /* Validate the entire input and existing bucket links before writing. */
+    for (i = 0; i < q->bucket_count; ++i) {
+        if (q->heads[i] == -1) {
+            if (q->tails[i] != -1) return 0;
+        } else if (q->heads[i] < 0 || q->tails[i] < q->heads[i] ||
+                   (size_t)q->tails[i] >= q->count || q->links[q->tails[i]] != -1) return 0;
+    }
+    for (pass = 0; pass < 2; ++pass) {
+        for (i = 0; i < faces; ++i) {
+            if (candidates[i].path != NEXUS_V1_FACE_TEXTURED) continue;
+            for (j = 0; j < 4; ++j)
+                if (p->faces[i].vertex_indexes[j] >= vertices) return 0;
+            if (!nexus_v1_scene_face_depth_bucket(&p->faces[i], p->camera, vertices,
+                    p->flags[i], backfaces_enabled, mode, near_depth, shift,
+                    (uint32_t)q->bucket_count, &bucket)) continue;
+            if (!pass) {
+                if (++needed > q->capacity - q->count) return 0;
+            } else {
+                size_t index = q->count++;
+                Nexus_V1_SceneQueuedFace *entry = &q->faces[index];
+                entry->node_index = node_index; entry->face_index = (uint32_t)i;
+                entry->face = p->faces[i]; entry->texture = candidates[i].texture;
+                /* Validated tail indices and monotonically increasing IDs
+                 * establish the append preconditions. */
+                nexus_v1_scene_bucket_append(q->heads, q->tails, q->bucket_count,
+                    q->links, q->capacity, bucket, (uint32_t)index);
+            }
+        }
+    }
+    return 1;
+}

@@ -64,6 +64,9 @@ int main(int argc, char **argv)
     Nexus_V1_SceneBankCandidateState bank_state = {0};
     size_t candidate_total = 0, queued = 0;
     int16_t bucket_heads[512], bucket_tails[512], links[8192];
+    static Nexus_V1_SceneQueuedFace queued_faces[8192];
+    static int16_t queue_heads[512], queue_tails[512], queue_links[8192];
+    Nexus_V1_SceneDrawQueue queue;
     static Nexus_V1_SceneVdp1WordSurface raster_a, raster_b, batch_scratch;
     static uint8_t decoded[504 * 255 * 2], packed[504 * 255 * 2];
     int raster_verified = 0, indexed_verified = 0, direct_verified = 0, batch_verified = 0;
@@ -165,6 +168,8 @@ int main(int argc, char **argv)
     bank_state.bank.first = bases.material_base;
     bank_state.bank.count = 82;
     count = 61;
+    if (!nexus_v1_scene_draw_queue_init(&queue, queue_heads, queue_tails, 512,
+            queue_links, queued_faces, 8192)) return 36;
     bind_workspace(&a, &ba); bind_workspace(&b, &bb);
     memset(bucket_heads, 0xff, sizeof(bucket_heads));
     memset(bucket_tails, 0xff, sizeof(bucket_tails));
@@ -227,6 +232,12 @@ int main(int argc, char **argv)
                       x->texture.words.size != y->texture.words.size))) return 27;
             }
             if (!textured || !skipped) return 29;
+            queue.capacity = 1;
+            if (nexus_v1_scene_draw_queue_append(&queue, 0, ga.vertex_count, ga.face_count,
+                    &ba, bank_candidates, 0, 0, -0x140000, 10) || queue.count) return 37;
+            queue.capacity = 8192;
+            if (!nexus_v1_scene_draw_queue_append(&queue, 0, ga.vertex_count, ga.face_count,
+                    &ba, bank_candidates, 0, 0, -0x140000, 10) || !queue.count) return 38;
             {
                 size_t rasterized = 0;
                 Nexus_V1_SceneVdp1Bank bank = {descriptors, bases.descriptor_count,
@@ -329,6 +340,9 @@ int main(int argc, char **argv)
             if (!nexus_v1_scene_bank_candidates(&ra, &ba, &bank_state, bank_candidates, CAP, &na) ||
                 !nexus_v1_scene_projected_candidates(&ra, &ba, &reference_state,
                     reference_candidates, CAP, &nb) || na != nb) return 14;
+            if (!nexus_v1_scene_draw_queue_append(&queue, (uint32_t)i, (size_t)ra.vertex_count,
+                    (size_t)ra.face_count, &ba, bank_candidates, 0, 0, -0x140000, 10))
+                return 39;
             for (j = 0; j < na; ++j) {
                 const Nexus_V1_SceneFaceCandidate *x = &bank_candidates[j], *y = &reference_candidates[j];
                 if (x->path != y->path || x->material.material_control != y->material.material_control ||
@@ -449,6 +463,22 @@ int main(int argc, char **argv)
             candidate_total += na;
         }
         ++projected;
+    }
+    {
+        size_t seen = 0, bucket;
+        for (bucket = 0; bucket < queue.bucket_count; ++bucket) {
+            int index = queue.heads[bucket], last = -1;
+            while (index != -1) {
+                if (index <= last || (size_t)index >= queue.count ||
+                    queue.faces[index].node_index >= count || ++seen > queue.count) return 40;
+                last = index;
+                index = queue.links[index];
+            }
+            if (last != queue.tails[bucket]) return 41;
+        }
+        if (seen != queue.count || seen <= queued) return 42;
+        printf("Source scene queue: %zu textured faces in %zu depth buckets\n",
+               seen, queue.bucket_count);
     }
     free(ram); free(dgn); free(dm);
     printf("PASS: %zu source graph nodes and %zu bank candidates match reference\n", projected, candidate_total);

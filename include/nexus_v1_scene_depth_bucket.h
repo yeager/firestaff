@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "nexus_v1_dungeon.h"
+#include "nexus_v1_scene_projected_candidates.h"
 /* SH-2 0608f16c..0608f35e. The four signed camera depths are
  * 16.16 words. visibility is the 0608ef92 packed flag. mode is the
  * explicit batch override at state+40, face_flags is source face+8.
@@ -26,4 +27,29 @@ int nexus_v1_scene_face_depth_bucket(const Nexus_V1_DgnStructure3Face *face,
 int nexus_v1_scene_bucket_append(int16_t *heads, int16_t *tails,
     size_t bucket_count, int16_t *links, size_t command_count,
     uint32_t bucket, uint32_t command);
+typedef struct {
+    uint32_t node_index, face_index;
+    Nexus_V1_DgnStructure3Face face;
+    Nexus_V1_SceneTextureFace texture;
+} Nexus_V1_SceneQueuedFace;
+
+typedef struct {
+    int16_t *heads, *tails, *links;
+    Nexus_V1_SceneQueuedFace *faces;
+    size_t bucket_count, capacity, count;
+} Nexus_V1_SceneDrawQueue;
+
+/* Initialize caller-owned arrays, then append projected textured faces in
+ * source order. The caller supplies the SH-2 depth state and node identity.
+ * The queue retains face and command values across projection workspace reuse.
+ * Append failure leaves the queue unchanged. Bucket traversal and submission
+ * remain the caller's responsibility. */
+int nexus_v1_scene_draw_queue_init(Nexus_V1_SceneDrawQueue *queue,
+    int16_t *heads, int16_t *tails, size_t buckets, int16_t *links,
+    Nexus_V1_SceneQueuedFace *faces, size_t capacity);
+int nexus_v1_scene_draw_queue_append(Nexus_V1_SceneDrawQueue *queue,
+    uint32_t node_index, size_t vertex_count, size_t face_count,
+    const Nexus_V1_SceneNodeProjectionBuffers *projection,
+    const Nexus_V1_SceneFaceCandidate *candidates, int backfaces_enabled,
+    uint32_t mode, int32_t near_depth, int32_t shift);
 #endif
