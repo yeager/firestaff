@@ -4,7 +4,7 @@
 
 typedef struct {
     uint64_t remaining_master;
-    bool entered,dispatched;
+    bool entered,dispatched,completed;
     /* HuC6280 block transfer state, retained across host frame boundaries. */
     uint32_t transfer_left;
     uint16_t transfer_source,transfer_destination;
@@ -18,6 +18,15 @@ typedef struct {
  * and IRQ acknowledgement remain caller owned. */
 bool theron_v1_native_reset_irq_enter(TheronV1NativePowerOn *,
     TheronV1CpuIrqSample,TheronV1NativeResetIrqEntry *,uint64_t budget);
+/* Accept a sampled IRQ1 on the live game-stage bus. The caller owns
+ * execution until the handler and RTI complete. A frame boundary leaves
+ * remaining_master for the next step. */
+bool theron_v1_native_irq1_enter_live(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,TheronV1HostAudioClockBridge *,TheronV1CpuClockSpeed,
+    TheronV1CpuIrqSample,TheronV1NativeResetIrqEntry *,uint64_t budget);
+int theron_v1_native_irq1_step_live(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,TheronV1HostAudioClockBridge *,TheronV1CpuClockSpeed,
+    TheronV1NativeResetIrqEntry *,uint64_t budget);
 /* Execute one System Card IRQ1 prefix instruction. Advance the shared
  * hardware clock, retaining any frame remainder in entry. Returns 1 at
  * the first transfer/call boundary, 0 after a step, -1 on failure. */
