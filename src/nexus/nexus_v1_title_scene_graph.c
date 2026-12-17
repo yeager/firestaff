@@ -56,7 +56,11 @@ int nexus_v1_title_scene_graph(const uint8_t *dgn, size_t size,
     out[0].next = UINT32_MAX;
     for (i = 0; i < n; ++i) {
         Nexus_V1_TitleSceneNode *node = &out[i + 1];
-        node->mesh_source = NEXUS_V1_SCENE_RETAIL_MESH;
+        /* Flat entries with a nonzero resource-key high byte need
+         * a separate resource-cache binding before mesh projection. */
+        node->mesh_source = placements[i].family == NEXUS_V1_PLACEMENT_FLAT &&
+            placements[i].mesh_index > 255u ? NEXUS_V1_SCENE_UNRESOLVED_RESOURCE :
+                                             NEXUS_V1_SCENE_RETAIL_MESH;
         node->mesh_index = placements[i].mesh_index;
         node->first_child = UINT32_MAX;
         node->next = (uint32_t)(i + 2);

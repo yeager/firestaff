@@ -252,10 +252,33 @@ int main(int argc, char **argv)
             {
                 uint16_t key = 0;
                 Nexus_V1_FlatScenePlacement unresolved;
+                Nexus_V1_TitleSceneNode nodes[16];
+                size_t n = 0, found = 0, j;
                 if (!nexus_v1_flat_scene_model_key(level_data, (size_t)level_size, 24, 36, &key) ||
                     key != 0x0122 ||
                     nexus_v1_flat_scene_placement(level_data, (size_t)level_size, 24, 36,
-                                                  &unresolved)) return 88;
+                                                  &unresolved) ||
+                    !nexus_v1_flat_scene_placement_keyed(level_data, (size_t)level_size,
+                        24, 36, &unresolved, &key) || key != 0x0122 ||
+                    unresolved.structure3_index != UINT32_MAX ||
+                    !nexus_v1_title_scene_graph(level_data, (size_t)level_size, 24, 36, 0,
+                        nodes, 16, &n)) return 88;
+                for (j = 1; j + 1 < n; ++j)
+                    if (nodes[j].mesh_source == NEXUS_V1_SCENE_UNRESOLVED_RESOURCE &&
+                        nodes[j].mesh_index == key) ++found;
+                if (found != 1) return 89;
+                {
+                    Nexus_V1_TitleSceneTransform transforms[16];
+                    size_t transformed_count = 0;
+                    if (!nexus_v1_title_scene_transforms(level_data, (size_t)level_size,
+                            24, 36, 0, &camera, dm, (size_t)dm_size, parent, parent,
+                            transforms, 16, &transformed_count) || transformed_count != n)
+                        return 90;
+                    for (j = 1; j + 1 < transformed_count; ++j)
+                        if (transforms[j].node.mesh_source == NEXUS_V1_SCENE_UNRESOLVED_RESOURCE &&
+                            transforms[j].node.mesh_index == key) break;
+                    if (j + 1 >= transformed_count) return 91;
+                }
             }
             if (!nexus_v1_scene_live_transforms(level_data, (size_t)level_size, 5,
                     &camera, position, angles, 0, 0, dm, (size_t)dm_size, parent,

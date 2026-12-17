@@ -18,8 +18,9 @@ typedef struct {
 
 /* Enumerate supported flat-ground source placements in the inclusive grid
  * rectangle. The order follows the title's observed row, cell and family
- * order. UINT32_MAX terminates the next-index chain. This excludes the root,
- * external meshes, and unsupported placement forms. The caller supplies
+ * order. UINT32_MAX terminates the next-index chain. Flat entries with a
+ * nonzero resource-key high byte carry the full key in mesh_index.
+ * This excludes the root and unsupported placement forms. The caller supplies
  * visibility bounds and authenticates the DGN. Query with NULL output and
  * zero capacity. An insufficient output capacity leaves output unchanged. */
 int nexus_v1_scene_placement_list(const uint8_t *dgn, size_t size,

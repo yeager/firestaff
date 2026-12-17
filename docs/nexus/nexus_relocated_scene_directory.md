@@ -542,3 +542,11 @@ further analysis without resolving it to a mesh. Retail LEV01 (24,36)
 contains 0122 and LEV11 (26,26) contains 0238. Their real-data tests check
 both keys and the current placement admission boundary. Resolving these
 resource keys and including their instances remains open.
+
+
+The keyed placement decoder now preserves the position and rotation of
+nonzero-high-byte entries. Scene graphs retain them as unresolved resources
+with the full key in the mesh index field. Projection and traversal-pool
+construction reject unresolved resources until the cache-to-mesh binding is
+established. The LEV01 test checks that key 0122 survives graph construction
+and transform composition.

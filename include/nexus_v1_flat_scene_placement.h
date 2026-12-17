@@ -18,6 +18,12 @@ typedef struct {
 int nexus_v1_flat_scene_model_key(const uint8_t *dgn, size_t size,
     unsigned x, unsigned z, uint16_t *key);
 
+/* Decode a placement and retain its full resource key. For a nonzero
+ * high byte, structure3_index is UINT32_MAX until resource binding resolves
+ * the key. Both outputs change only on success. */
+int nexus_v1_flat_scene_placement_keyed(const uint8_t *dgn, size_t size,
+    unsigned x, unsigned z, Nexus_V1_FlatScenePlacement *output, uint16_t *key);
+
 /* Decode a flat-ground Structure1A placement referenced by a Structure1B
  * cell. The caller authenticates the DGN. Angles retain source words.
  * This does not construct a scene graph or establish draw ownership.

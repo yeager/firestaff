@@ -77,15 +77,14 @@ int nexus_v1_flat_scene_model_key(const uint8_t *dgn, size_t size,
     return 1;
 }
 
-int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
-                                   unsigned x, unsigned z,
-                                   Nexus_V1_FlatScenePlacement *output)
+int nexus_v1_flat_scene_placement_keyed(const uint8_t *dgn, size_t size,
+    unsigned x, unsigned z, Nexus_V1_FlatScenePlacement *output, uint16_t *key)
 {
     const uint8_t *cell, *model;
     uint32_t index;
     int32_t elevation;
     Nexus_V1_FlatScenePlacement placement;
-    if (!output || !flat_source(dgn, size, x, z, &cell, &model, &index)) return 0;
+    if (!output || !key || !flat_source(dgn, size, x, z, &cell, &model, &index)) return 0;
     /* SH-2 0601300e..06013024 averages the four generated vertex heights.
      * Directional steps use the adjacent height when it exists. */
     elevation = grid_height(cell);
@@ -97,9 +96,8 @@ int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
         }
     }
     placement.grid_rotation = cell[0] >> 6;
-    if (model[0]) return 0;
     placement.structure1a_index = index;
-    placement.structure3_index = model[1];
+    placement.structure3_index = model[0] ? UINT32_MAX : model[1];
     {
         int64_t position[3] = {
             (int64_t)x * 0x14000 + 0xa000 + signed_word32(model + 4),
@@ -115,6 +113,18 @@ int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
     placement.angles[0] = (uint16_t)word16(model + 20);
     placement.angles[1] = (uint16_t)word16(model + 2);
     placement.angles[2] = (uint16_t)word16(model + 22);
+    *output = placement;
+    *key = (uint16_t)word16(model);
+    return 1;
+}
+
+int nexus_v1_flat_scene_placement(const uint8_t *dgn, size_t size,
+    unsigned x, unsigned z, Nexus_V1_FlatScenePlacement *output)
+{
+    Nexus_V1_FlatScenePlacement placement;
+    uint16_t key;
+    if (!output || !nexus_v1_flat_scene_placement_keyed(dgn, size, x, z,
+            &placement, &key) || (key >> 8)) return 0;
     *output = placement;
     return 1;
 }
