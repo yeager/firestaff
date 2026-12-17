@@ -1,5 +1,6 @@
 #include "theron_v1_native_scene_tile_helper.h"
 #include "theron_v1_native_scene_tile_lookup.h"
+#include "theron_v1_native_scene_clip_finish.h"
 #include "../src/theron/theron_v1_scene_media_internal.h"
 #include <assert.h>
 #include <stdio.h>
@@ -165,6 +166,30 @@ static void run(const char *path,const char *md5,bool jp)
         if (mask) assert(r==THERON_NATIVE_TILE_HELPER_OPEN_NESTED);
         else assert(r==THERON_NATIVE_TILE_HELPER_OPEN_RETURN && cpu.pc==0x9000 &&
             cpu.sp==0xf0 && ram[0x3f]==2 && ram[0x43]==12);
+    }
+    TheronV1NativeSceneClipFinishSource finish;
+    assert(theron_v1_native_scene_clip_finish_read(track,(size_t)len,md5,&finish));
+    for (unsigned facing=0;facing<4;facing++) for (unsigned x=0;x<256;x++) {
+        memset(ram,0,8192); ram[0x3f]=(uint8_t)facing; ram[0x29]=2;
+        cd[8192u+((jp ? 0x6935u : 0x6909u)&8191u)+2u]=0x5a;
+        bus.mpr[3]=0x69;
+        TheronV1ColdCpu cpu={.pc=(uint16_t)(s.open_scan_pc+56u),.x=(uint8_t)x,.sp=0xee};
+        TheronV1NativeSceneTileHelperResult r=THERON_NATIVE_TILE_HELPER_STEP;
+        unsigned n=0,steps=0;
+        while (r==THERON_NATIVE_TILE_HELPER_STEP && steps++<30) {
+            r=theron_v1_native_scene_tile_helper_step(&s,&bus,&cpu,&n);
+            if (r==THERON_NATIVE_TILE_HELPER_OPEN_MULTIPLY) {
+                uint16_t ret=(uint16_t)((ram[0x100u|(uint8_t)(cpu.sp+1u)] |
+                    ((unsigned)ram[0x100u|(uint8_t)(cpu.sp+2u)]<<8))+1u);
+                unsigned k=0;
+                while (cpu.pc!=ret && k++<200)
+                    assert(theron_v1_native_scene_clip_finish_step(&finish,&bus,&cpu,&n)==THERON_NATIVE_CLIP_FINISH_STEP);
+                assert(cpu.pc==ret); r=THERON_NATIVE_TILE_HELPER_STEP;
+            }
+        }
+        assert(r==THERON_NATIVE_TILE_HELPER_OPEN_TAIL && cpu.pc==(jp ? 0x5764u : 0x5766u));
+        assert(cpu.sp==0xee && ram[0x43]==(uint8_t)((facing+1u)*x));
+        assert(cpu.a==0x5a && cpu.x==0x1e);
     }
     free(track); free(ram); free(cd);
 }

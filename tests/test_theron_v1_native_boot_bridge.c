@@ -267,8 +267,18 @@ int main(int argc,char **argv)
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(table+index),&jlo));
     assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,(uint16_t)(table+index+1u),&jhi));
     uint16_t handler=(uint16_t)(jlo|((uint16_t)jhi<<8));
-    assert(handler==(jp ? 0x5915 : 0x589b) && stage->runtime.host.cpu.pc==(jp ? 0x53e8 : 0x536e) &&
-        stage->runtime.host.cpu.x==index);
+    assert(handler==(jp ? 0x5915 : 0x589b) && stage->runtime.host.cpu.pc==(jp ? 0x543e : 0x53c4));
+    uint8_t count, saved_x;
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4fb8,&count));
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4f8e,&saved_x));
+    assert(stage->runtime.host.cpu.x==ram[0x1ec] && ram[0x1ec]==(uint8_t)(((uint8_t)(count-1u)<<1)+1u));
+    uint8_t add;
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4f8d,&add));
+    uint8_t tablelo,tablehi;
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4fd5,&tablelo));
+    assert(theron_v1_scene_cold_bus_read(&stage->runtime.host.bus,0x4fd6,&tablehi));
+    uint16_t total=(uint16_t)(2u * (saved_x ? saved_x : 256u) * add + (tablelo|((uint16_t)tablehi<<8)));
+    assert(ram[0x0e]==(uint8_t)total && ram[0x0f]==(uint8_t)(total>>8));
     uint16_t service=jp ? 0x594e : 0x58d4;
     uint16_t inner=jp ? 0x5557 : 0x54dd;
     assert(ram[0x1ed]==(uint8_t)inner && ram[0x1ee]==(uint8_t)(inner>>8));
@@ -302,7 +312,7 @@ int main(int argc,char **argv)
     for (unsigned i=0x100b;i<=0x100d;i++) assert(ram[i]==0);
     for (unsigned i=0x107a;i<=0x10a2;i++) assert(ram[i]==0);
     for (unsigned i=0x10a3;i<=0x10f2;i++) assert(ram[i]==0xff);
-    fprintf(stderr,"Native boot bridge reached the nested service after %u steps and %u frames\n",steps,frames);
+    fprintf(stderr,"Native boot bridge reached the nested service range check after %u steps and %u frames\n",steps,frames);
     theron_v1_native_boot_bridge_close(bridge);
     assert(!drive.cdda && !power->adpcm_bus.cdda);
     theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);

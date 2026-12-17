@@ -282,13 +282,14 @@ static void run(const char *path,const char *md5,unsigned mode)
                     host.cpu.pc==0x5142u || host.cpu.pc==0x5147u || host.cpu.pc==0x5179u ||
                     host.cpu.pc==0x517eu || host.cpu.pc==0x51a2u || host.cpu.pc==0x51a7u ||
                     host.cpu.pc==0x5192u || host.cpu.pc==0x5197u || host.cpu.pc==0x5803u ||
-                    host.cpu.pc==0x5805u;
+                    host.cpu.pc==0x5805u || host.cpu.pc==0x5764u || host.cpu.pc==0x5766u;
                 bool scan_return=mode>=13 && (host.cpu.pc<tile_helper.entry_pc ||
                     host.cpu.pc>=tile_helper.entry_pc+sizeof tile_helper.entry);
                 assert(route || call || scan_return);
                 if (mode==14) assert(type_fixture && (phases & (UINT64_C(1)<<43)));
                 if (mode==15) assert(open_fixture && (phases & (UINT64_C(1)<<44)) &&
-                    (phases & (UINT64_C(1)<<45)));
+                    (phases & (UINT64_C(1)<<45)) && (phases & (UINT64_C(1)<<46)) &&
+                    (phases & (UINT64_C(1)<<47)));
                 if (mode>=13) assert(phases & (UINT64_C(1)<<42));
                 assert((phases & (UINT64_C(1)<<36)) && (phases & (UINT64_C(1)<<37)) &&
                     (phases & (UINT64_C(1)<<40)));

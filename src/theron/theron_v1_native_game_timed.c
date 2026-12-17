@@ -1341,7 +1341,28 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 g->scene_nested_return_pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
                 g->scene_phase=44;
             } else if (r==THERON_NATIVE_TILE_HELPER_OPEN_RETURN) g->scene_phase=42;
-            else if (r==THERON_NATIVE_TILE_HELPER_OPEN_NESTED) {
+            else if (r==THERON_NATIVE_TILE_HELPER_OPEN_NESTED) g->scene_phase=47; else if (r!=THERON_NATIVE_TILE_HELPER_STEP) goto fault;
+            break;
+        }
+        case 46: {
+            TheronV1NativeSceneClipFinishResult r=theron_v1_native_scene_clip_finish_step(
+                &g->scene_clip_finish,bus,cpu,&cycles);
+            if (r!=THERON_NATIVE_CLIP_FINISH_STEP) goto fault;
+            if (cpu->pc==g->scene_nested_return_pc) g->scene_phase=47;
+            break;
+        }
+        case 47: {
+            TheronV1NativeSceneTileHelperResult r=theron_v1_native_scene_tile_helper_step(
+                &g->scene_tile_helper,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_TILE_HELPER_OPEN_MULTIPLY) {
+                uint8_t lo,hi;
+                if (!g->scene_clip_chain_enabled ||
+                    !theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+1u)),&lo) ||
+                    !theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x2100u|(uint8_t)(cpu->sp+2u)),&hi))
+                    goto fault;
+                g->scene_nested_return_pc=(uint16_t)((lo|((unsigned)hi<<8))+1u);
+                g->scene_phase=46;
+            } else if (r==THERON_NATIVE_TILE_HELPER_OPEN_TAIL) {
                 g->scene_phase=35; g->scene_prelude_call=true;
             } else if (r!=THERON_NATIVE_TILE_HELPER_STEP) goto fault;
             break;

@@ -14201,3 +14201,7 @@ Native reset now executes the expansion probe and the next opaque UI
 stream through $C8C4. The timed tile scan runs the type decoder and open
 scan through the next nested call. Loaded startup follows both item-copy
 branches and their live service calls. The full Debug executable builds.
+
+The timed tile scan now executes its nested multiplier and resumes the tile
+kernel. Loaded startup reaches the live item-service range check. The Debug
+executable and JP/US power and boot-bridge tests pass on trv2.
