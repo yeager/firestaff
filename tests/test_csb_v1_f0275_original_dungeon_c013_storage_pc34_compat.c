@@ -120,6 +120,9 @@ static int find_c013_storage_route(const CSB_V1_DungeonData *dungeon,
                         }
                         if (stored_count != 1) goto next_thing;
                         for (dir = 0; dir < 4; ++dir) {
+                            /* F0377 supplies the opposite facing as the
+                             * clicked wall cell to F0275. */
+                            if (((dir + 2) & 3) != cell) continue;
                             int party_x = x - dx[dir];
                             int party_y = y - dy[dir];
                             int party_raw = csb_v1_dungeon_get_raw_square(

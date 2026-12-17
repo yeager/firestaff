@@ -10517,6 +10517,53 @@ static int m11_csb_present_atari_st_entrance_micro_viewport(
     return result;
 }
 
+/* ENTRANCE.C F0442 C005 / DATA.C G0019. The Atari ST credits
+ * page is C005, distinct from the animated C004 entrance background. */
+static int m11_csb_present_atari_st_credits(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    unsigned char *framebuffer, int width, int height)
+{
+    static const uint16_t palette[16] = {
+        0x003u, 0x055u, 0x773u, 0x420u, 0x774u, 0x000u, 0x040u, 0x500u,
+        0x642u, 0x775u, 0x742u, 0x760u, 0x750u, 0x000u, 0x310u, 0x776u
+    };
+    const M11_AssetSlot *slot = M11_AssetLoader_Load(&state->assetLoader, 5u);
+    CSB_V1_StartupGraphicDecodeReceipt_PC34 receipt;
+    unsigned char *decoded = NULL;
+    const unsigned char *pixels = NULL;
+    uint8_t rgb6[256][3];
+    int w = 0, h = 0, color;
+    if (slot && slot->loaded && slot->width == 320u &&
+        slot->height == 200u && slot->pixels) {
+        pixels = slot->pixels;
+    } else {
+        memset(&receipt, 0, sizeof(receipt));
+        if (!csb_v1_boot_decode_atari_st_graphics_dat_asset_pc34(
+                profile->graphics_path, 5u, &decoded, &w, &h, &receipt) ||
+            !receipt.valid || w != 320 || h != 200) {
+            free(decoded);
+            return 0;
+        }
+        pixels = decoded;
+    }
+    for (color = 0; color < 256; ++color) {
+        unsigned int c = palette[color & 15];
+        rgb6[color][0] = (uint8_t)(((c >> 8) & 7u) * 9u);
+        rgb6[color][1] = (uint8_t)(((c >> 4) & 7u) * 9u);
+        rgb6[color][2] = (uint8_t)((c & 7u) * 9u);
+    }
+    if (M11_Render_SetIndexedPaletteRgb6(rgb6) != M11_RENDER_OK) {
+        free(decoded);
+        return 0;
+    }
+    memset(framebuffer, 0, (size_t)width * (size_t)height);
+    for (int row = 0; row < 200; ++row)
+        memcpy(framebuffer + (size_t)row * (size_t)width,
+               pixels + (size_t)row * 320u, 320u);
+    free(decoded);
+    return 1;
+}
+
 /* ReDMCSB ENTRANCE.C F0439/F0807 MEDIA748 builds the Atari wait page from
  * C004, the F0797/F0128 aperture, and C002/C003 in C430/C431. The Atari ST
  * ANIM.C path has no PC34 startup asset session, so retain that source route
@@ -10551,6 +10598,9 @@ static int m11_csb_present_atari_st_entrance(
     if ((profile->variant_id != CSB_V1_VARIANT_ST20_EN &&
          profile->variant_id != CSB_V1_VARIANT_ST21_EN) ||
         !profile->graphics_verified || !profile->graphics_path[0]) return 0;
+    if (state->csbState.startup_entrance_credits_active)
+        return m11_csb_present_atari_st_credits(state, profile, framebuffer,
+                                               framebuffer_width, framebuffer_height);
     {
         const M11_AssetSlot *background_slot = M11_AssetLoader_Load(
             &state->assetLoader, 4u);
@@ -44044,6 +44094,12 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
         if ((csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
              csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
             state->csbState.startup_entrance_active) {
+            if (state->csbState.startup_entrance_credits_active) {
+                if (state->csbState.startup_entrance_credits_remaining_ticks > 0 &&
+                    --state->csbState.startup_entrance_credits_remaining_ticks == 0)
+                    state->csbState.startup_entrance_credits_active = 0;
+                return M11_GAME_INPUT_REDRAW;
+            }
             if (state->csbState.startup_entrance_opening_active) {
                 if (state->csbState.startup_entrance_opening_step == 0 &&
                     state->csbState.startup_entrance_opening_delay_ticks > 0) {
@@ -49798,6 +49854,12 @@ static M11_GameInputResult m11_handle_input_unchecked(M11_GameViewState* state,
             (csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
              csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
             state->csbState.startup_entrance_active) {
+            if (state->csbState.startup_entrance_credits_active) {
+                if (input == M12_MENU_INPUT_NONE) return M11_GAME_INPUT_IGNORED;
+                state->csbState.startup_entrance_credits_active = 0;
+                state->csbState.startup_entrance_credits_remaining_ticks = 0;
+                return M11_GAME_INPUT_REDRAW;
+            }
             /* The Atari media uses the same G0445 Enter Dungeon zone as the
              * verified ST entrance surface. Its Resume choice is inert until
              * an Atari MINI.DAT loader is bound; never misroute it into the
@@ -53845,6 +53907,23 @@ static M11_GameInputResult m11_handle_pointer_button_unchecked(M11_GameViewState
             (csb_profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
              csb_profile->variant_id == CSB_V1_VARIANT_ST21_EN) &&
             state->csbState.startup_entrance_active) {
+            if (state->csbState.startup_entrance_credits_active) {
+                if ((buttonMask & (DM1_V1_MOUSE_MASK_LEFT_PC34 |
+                                   DM1_V1_MOUSE_MASK_RIGHT_PC34)) == 0)
+                    return M11_GAME_INPUT_IGNORED;
+                state->csbState.startup_entrance_credits_active = 0;
+                state->csbState.startup_entrance_credits_remaining_ticks = 0;
+                return M11_GAME_INPUT_REDRAW;
+            }
+            /* Atari GRAPHICS.DAT item 561 binds C202 to M567. */
+            if (!state->csbState.startup_entrance_opening_active &&
+                (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
+                x >= 248 && x <= 293 && y >= 187 && y <= 199) {
+                state->csbState.startup_entrance_credits_active = 1;
+                state->csbState.startup_entrance_credits_remaining_ticks =
+                    csb_v1_startup_entrance_credits_ticks_pc34();
+                return M11_GAME_INPUT_REDRAW;
+            }
             if (!state->csbState.startup_entrance_opening_active &&
                 (buttonMask & DM1_V1_MOUSE_MASK_LEFT_PC34) != 0 &&
                 x >= 244 && x <= 298 && y >= 45 && y <= 58) {

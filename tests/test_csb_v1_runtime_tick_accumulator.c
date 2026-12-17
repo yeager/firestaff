@@ -19468,6 +19468,43 @@ static void test_f0274_chest_possession_sensor(void)
     }
 }
 
+/* CLIKVIEW.C F0377:25 passes M018_OPPOSITE(party direction) to
+ * F0275. Original Amiga/F31 prison C001 switches occupy all four faces. */
+static void test_f0377_front_wall_sensor_face(void)
+{
+    static const int dx[4] = { 0, 1, 0, -1 };
+    static const int dy[4] = { -1, 0, 1, 0 };
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_BootProfile boot;
+    uint8_t raw[256];
+    int direction;
+    for (direction = 0; direction < 4; ++direction) {
+        int face = (direction + 2) & 3;
+        make_real_format_sensor_dungeon(&dungeon, raw, sizeof(raw), 1, 1, 0,
+            1, (uint16_t)(DM1_EFFECT_SET << 3), make_sensor_target(2, 1, 0));
+        test_put_le16(raw, 66, (uint16_t)((3u << 10) | ((unsigned)face << 14)));
+        memset(&boot, 0, sizeof(boot));
+        csb_v1_runtime_init(&boot.runtime, NULL);
+        boot.runtime.dungeon_handle = &dungeon;
+        boot.runtime.current_level = 0;
+        boot.runtime.party_x = 1 - dx[direction];
+        boot.runtime.party_y = 1 - dy[direction];
+        boot.runtime.party_dir = direction;
+        boot.runtime.party_state_valid = 1;
+        boot.runtime.leader_index = 0;
+        raw[real_format_square_offset(2, 1)] = (uint8_t)(4u << 5);
+        csb_v1_dungeon_set_current(&dungeon);
+        csb_v1_dungeon_set_current_level(0);
+        CHECK(csb_v1_runtime_trigger_front_wall_ornament_click_from_boot_profile_pc34(
+                  &boot, 0xffffu, NULL) == 1,
+              "F0377 front wall passes opposite party direction to F0275");
+        CHECK(boot.runtime.timeline_queue.eventCount == 1,
+              "F0377 matching wall face queues its remote door event");
+        dungeon.raw_data = NULL; /* The fixture owns its stack-backed bytes. */
+        csb_v1_dungeon_set_current(NULL);
+    }
+}
+
 static void test_f0275_wall_click_requires_leader(void)
 {
     CSB_V1_DungeonData dungeon;
@@ -19897,6 +19934,7 @@ int main(void)
     test_f0275_generator_exhaustion();
     test_f0248_inactive_gate_without_remote_target();
     test_f0248_local_gate_without_remote_target();
+    test_f0377_front_wall_sensor_face();
     test_f0275_wall_click_requires_leader();
     test_f0274_chest_possession_sensor();
     test_f0276_floor_object_party_occupancy();

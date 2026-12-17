@@ -3013,3 +3013,12 @@ The bounded D0 side-teleporter pass now composes an open ceiling pit on
 the same side before the teleporter, matching F0125/F0126. Tests cover
 both sides, graphics, geometry and RNG order. Other mixed effects and
 matched original frames remain open.
+
+F0377 front-wall clicks now pass the opposite party direction as the
+F0275 wall face. Original Amiga and FM Towns prison data contain switches
+on all four faces. A focused tick test covers each direction.
+
+Atari ST 2.0/2.1 credits now use C005 and the G0019 palette, with
+source-zone clicks, input dismissal and the 1800-VBlank timeout. The
+original graphics table was checked locally. A synthetic presentation test
+covers both editions. Fade transitions remain unverified.

@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Restore CSB Atari entrance credits and their palette.
+
+- Correct CSB front-wall switch face selection.
+
 - Correct D0 ceiling and side-teleporter composition for CSB.
 
 - Correct CSB version-sensor thresholds for each edition.

@@ -571,7 +571,9 @@ int csb_v1_runtime_trigger_front_wall_ornament_click_from_boot_profile_pc34(
         runtime,
         runtime->party_x + dx,
         runtime->party_y + dy,
-        0);
+        /* CLIKVIEW.C F0377 passes M018_OPPOSITE(party direction)
+         * to F0275 for the clicked face of the front wall. */
+        (runtime->party_dir + 2) & 3);
     if (queued <= 0) return queued;
     if (out_leader_hand_thing) {
         *out_leader_hand_thing = runtime->party_state.LeaderHandThing;
