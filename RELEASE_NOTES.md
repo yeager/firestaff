@@ -1,5 +1,8 @@
 # Unreleased development notes
 
+- Request a DM2 panel redraw when adding a rune.
+- Request a DM2 panel redraw when removing a rune.
+
 - Request a DM2 panel redraw when removing a rune.
 
 - Prevent DM2 sleep during champion selection.
