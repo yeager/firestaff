@@ -4,6 +4,12 @@ Reviewed 2026-11-02. The items below track open work and include completed
 diagnostics as context. Verified evidence is also recorded in the Nexus capture
 and reverse-engineering records and in [DONE-nexus.md](DONE-nexus.md).
 
+## Current verification gaps
+
+- Capture direct South and West movement to complement the retail vector derivation.
+- Establish procedural placement for the 34 directory-bound title nodes outside the flat Structure1A subset, and verify scene links and live ownership.
+- Establish warning-time descriptor state and display timing before connecting the indexed VRAM helper to startup.
+
 ## Scene projection and ordering
 
 The source-owned candidate list covers the party, forward and side cells.

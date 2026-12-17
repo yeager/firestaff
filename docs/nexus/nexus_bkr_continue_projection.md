@@ -6,8 +6,12 @@ It provides a candidate native pose and applies the verified health, stamina
 and mana pairs and leader slot to a party whose roster order has already been established.
 
 The retail Continue transfer copies payload offsets `+0x10..+0x17` to
-WRAM-HI `0x06064544..0x0606454b`. The two traced movement directions map
-`0x8000` to North and `0x4000` to East. Other headings are rejected.
+WRAM-HI `0x06064544..0x0606454b`. Paired movement traces map `0x8000` to North and `0x4000` to East.
+The vector producer at `0x0601ac24` adds sine to the first horizontal
+component and cosine to the second. Its fixed multiply shifts the signed
+product by 16 bits. The retail trig table gives `0x0000` South and
+`0xc000` West using the same coordinate mapping. Noncardinal headings
+are rejected. Direct movement captures for South and West remain open.
 The pose bounds are checked against the native level and map limits. The
 caller still needs to validate the actual destination cell and level.
 

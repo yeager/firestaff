@@ -1,4 +1,5 @@
 #include "nexus_v1_bkr_continue_projection.h"
+#include "nexus_v1_movement.h"
 #include "firestaff_x68k_media_receipt.h"
 
 #include <stdio.h>
@@ -101,10 +102,22 @@ static int check_card(const char *root, const Corpus *c)
     if (nexus_v1_bkr_continue_apply_vitals(&invalid, &pool) ||
         memcmp(&pool, &before, sizeof(pool))) return 0;
     invalid = payload;
-    invalid.loader_tuple.heading = 0xc000;
+    invalid.loader_tuple.heading = 0x1234;
     unchanged = pose;
     if (nexus_v1_bkr_continue_pose(&invalid, &pose) ||
         memcmp(&pose, &unchanged, sizeof(pose))) return 0;
+    {
+        static const unsigned headings[] = {0x0000U, 0x4000U, 0x8000U, 0xc000U};
+        static const int directions[] = {NEXUS_DIR_SOUTH, NEXUS_DIR_EAST,
+                                         NEXUS_DIR_NORTH, NEXUS_DIR_WEST};
+        for (i = 0; i < 4; ++i) {
+            invalid = payload;
+            invalid.loader_tuple.heading = headings[i];
+            if (!nexus_v1_bkr_continue_pose(&invalid, &pose) ||
+                pose.direction != directions[i]) return 0;
+        }
+        pose = unchanged;
+    }
     invalid = payload;
     invalid.loader_tuple.x = 64;
     if (nexus_v1_bkr_continue_pose(&invalid, &pose) ||

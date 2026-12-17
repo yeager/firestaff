@@ -8,8 +8,9 @@ typedef struct {
     int level, x, y, direction;
 } Nexus_V1_BkrContinuePose;
 
-/* Decode only headings calibrated by paired retail movement traces. Failure
- * leaves the destination unchanged. The caller must validate the map cell
+/* Decode cardinal headings using the retail vector producer and paired
+ * movement captures. Noncardinal headings fail and leave the destination
+ * unchanged. The caller must validate the map cell
  * against the loaded level before entering gameplay. */
 int nexus_v1_bkr_continue_pose(
     const Nexus_V1_SaturnBkrNexusPayloadReceipt *payload,

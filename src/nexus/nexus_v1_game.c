@@ -89,10 +89,9 @@ int nexus_v1_game_parse_retail_start_entry(
     entry.retail_heading = nexus_v1_game_read_be16(record + 6);
     entry.party_dir = -1;
 
-    /* Retail Ymir captures calibrate these absolute headings against DGN
-     * coordinates: Up from 0x8000 decreases Y (North), and Up from 0x4000
-     * advances X (East). Leave the other source headings unmapped until a
-     * matching movement capture establishes their axes. */
+    /* The retail vector producer at 0x0601ac26 adds sin(angle) to X
+     * and cos(angle) to Y. Paired movement captures establish +X East
+     * and -Y North. See docs/nexus/nexus_bkr_continue_projection.md. */
     if (entry.level != level || entry.enabled != 1 ||
         entry.x >= NEXUS_MAX_MAP_SIZE || entry.y >= NEXUS_MAX_MAP_SIZE) {
         *out_entry = entry;
@@ -101,7 +100,11 @@ int nexus_v1_game_parse_retail_start_entry(
     if (entry.retail_heading == 0x8000U) {
         entry.party_dir = NEXUS_DIR_NORTH; /* DGN Y decreases. */
     } else if (entry.retail_heading == 0x4000U) {
-        entry.party_dir = NEXUS_DIR_EAST; /* DGN X increases. */
+        entry.party_dir = NEXUS_DIR_EAST;
+    } else if (entry.retail_heading == 0x0000U) {
+        entry.party_dir = NEXUS_DIR_SOUTH;
+    } else if (entry.retail_heading == 0xc000U) {
+        entry.party_dir = NEXUS_DIR_WEST;
     }
     *out_entry = entry;
     return 1;

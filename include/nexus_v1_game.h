@@ -71,7 +71,8 @@ void nexus_v1_game_init_with_debug(Nexus_V1_GameState *state,
 int nexus_v1_game_load_level(Nexus_V1_GameState *state, int level);
 /* Parse one entry from the authentic DM.BIN start table. The caller must
  * authenticate DM.BIN before passing its bytes. Direction is resolved only
- * for headings calibrated against retail input and map coordinates. */
+ * for cardinal headings established by the retail vector producer and
+ * paired movement captures. */
 int nexus_v1_game_parse_retail_start_entry(
     const uint8_t *dm_bin, size_t dm_bin_size, int level,
     Nexus_V1_RetailStartEntry *out_entry);

@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 int main(int argc, char **argv)
 {
@@ -33,6 +34,35 @@ int main(int argc, char **argv)
         !nexus_v1_sh2_trig(data, size, 0xc000, &c, &s) || c != 0 || s != -65536) {
         free(data);
         return 1;
+    }
+    /* Anchor the producer, fixed multiply and trig entry points in DM.BIN.
+     * The producer at loaded 0x0601ac26 adds sin(angle)*scale to +0
+     * and cos(angle)*scale to +8. The multiply at 0x060873b4 uses
+     * dmuls.l and xtrct to return the signed product shifted right 16. */
+    {
+        static const uint8_t producer[] = {0x60, 0x63, 0xd3, 0x55, 0x7f, 0xf0,
+                                            0x2f, 0x42, 0x1f, 0x51};
+        static const uint8_t multiply[] = {0x35, 0x4d, 0x03, 0x0a, 0x00, 0x1a,
+                                            0x41, 0x0a, 0x42, 0x1a, 0x00, 0x0b, 0x20, 0x3d};
+        static const uint8_t cosine[] = {0x07, 0x2a, 0x64, 0x4d, 0x44, 0x09};
+        static const uint8_t sine[] = {0x07, 0x2a, 0xd0, 0x01, 0xaf, 0xe7, 0x34, 0x0c};
+        unsigned i;
+        if (memcmp(data + 0xac26, producer, sizeof(producer)) ||
+            memcmp(data + 0x773b4, multiply, sizeof(multiply)) ||
+            memcmp(data + 0x77424, cosine, sizeof(cosine)) ||
+            memcmp(data + 0x77450, sine, sizeof(sine))) {
+            free(data);
+            return 1;
+        }
+        for (i = 0; i < 4; ++i) {
+            static const int32_t dx[] = {0, 65536, 0, -65536};
+            static const int32_t dy[] = {65536, 0, -65536, 0};
+            if (!nexus_v1_sh2_trig(data, size, (uint16_t)(i * 0x4000u), &c, &s) ||
+                s != dx[i] || c != dy[i]) {
+                free(data);
+                return 1;
+            }
+        }
     }
     /* Values at non-cardinal angles from the retail table and SH-2 shifts. */
     if (!nexus_v1_sh2_trig(data, size, 0x1234, &c, &s) || c != 59112 || s != 28292 ||

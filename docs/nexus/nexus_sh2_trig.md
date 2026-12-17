@@ -45,3 +45,14 @@ traces and checks the port-write order.
 
 Run `ctest -R nexus_v1_sh2_trig_retail` to verify the native helpers
 against the installed retail data. The test skips if `DM.BIN` is absent.
+
+## Movement vector
+
+The producer at `0x0601ac24` calls the sine and cosine routines,
+multiplies each by the supplied scale using `0x060873b4`, and adds the
+results to the horizontal components at offsets 0 and 8. The multiply
+uses the signed product shifted right by 16. The retail table yields
+`(sin, cos)` of `(0, 65536)`, `(65536, 0)`, `(0, -65536)`, and
+`(-65536, 0)` for the four quarter turns. Paired movement captures
+establish the North and East signs in DGN coordinates. South and West
+are derived from this arithmetic and await direct movement captures.

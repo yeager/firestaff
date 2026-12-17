@@ -15,8 +15,8 @@ static int verify_retail_headings(const uint8_t *dm_bin, size_t dm_bin_size)
     } cases[] = {
         {1, 0x8000U, NEXUS_DIR_NORTH},
         {3, 0x4000U, NEXUS_DIR_EAST},
-        {8, 0x0000U, -1},
-        {11, 0xc000U, -1}
+        {8, 0x0000U, NEXUS_DIR_SOUTH},
+        {11, 0xc000U, NEXUS_DIR_WEST}
     };
     size_t i;
 

@@ -1,5 +1,12 @@
 # Firestaff DONE — Nexus
 
+## 2026-12-17 — Retail heading and scene evidence
+
+- The SH2 vector producer and retail trig table resolve all four cardinal headings. North and East are calibrated by paired movement captures. South and West follow from the verified vector arithmetic.
+- The relocated Structure3 directory binds 59 of 62 captured title nodes. Flat-ground source placement reproduces 25 node positions and angle words.
+- Native projection matches all vertices for three uniquely matched LEV01 groups in the frame-1605 trace. This comparison does not establish temporal ownership.
+- Japanese warning layout, decision branches and bounded indexed VRAM writes pass real-data checks. Live warning timing and descriptor state remain open.
+
 ## 2026-12-17 — Same-frame scene projection analysis
 
 - The Ymir analysis tool joins vertex reads to hash-verified retail mesh

@@ -25,9 +25,11 @@ runtime loading, and Firestaff engine handoff remain unimplemented or
 unverified. A paired Continue movement trace now also maps heading `0x4000`
 to Firestaff East: Up moves the authentic start cell from X 20 to X 21, while
 the same cold-boot/menu schedule without Up retains X 20. Together with the
-New Game `0x8000` North capture, these calibrate two retail headings; `0x0000`
-and `0xc000` remain unmapped. See the Continue loader and movement evidence
-notes below.
+New Game `0x8000` North capture, these calibrate two retail headings.
+The retail vector producer and trig table establish the remaining
+`0x0000` South and `0xc000` West mappings. Direct movement captures
+for those headings remain open. See the Continue loader and movement
+evidence notes below and [the vector analysis](nexus_sh2_trig.md).
 Separate 2026-10-29 cold boots installed
 the authentic two-champion retail-written BKR before power-on, reached the
 Load panel with `B01  0:06 NORMAL`, accepted that entry, and entered a dungeon
@@ -1797,7 +1799,9 @@ Enabled table entries use angle words `0x0000`, `0x4000`, `0x8000`, and
 `0xc000`, consistent with quarter-turns in a 16-bit angle field.
 `FUN_0601f584` stores the value in an object field. Static analysis alone does
 not name its axis. Paired retail input captures now map `0x8000` to North and
-`0x4000` to East; the `0x0000` and `0xc000` rows remain unmapped and rejected.
+`0x4000` to East. At this stage the `0x0000` and `0xc000` rows
+were unmapped. The later [vector analysis](nexus_sh2_trig.md) establishes
+South and West from the retail arithmetic.
 Raw Ymir traces and Ghidra exports are retained externally in
 `nexus_new_game_capture_20261028/config-struct-sh2-trace-1800/` with the
 no-input control beside it.
@@ -1827,8 +1831,9 @@ the retail heading `0x8000` maps to North. The one-frame left/right angle
 changes (`+100`/`-100`) are consistent with that mapping. A later paired
 Continue capture separately maps `0x4000` to East by observing an Up-driven
 cell change from `(20,26)` to `(21,26)` with an unchanged no-up control. The
-other two source headings and the complete gameplay ownership path remain
-unverified.
+other two headings are now derived from the retail vector producer.
+Their direct movement captures and the complete gameplay ownership path
+remain open.
 
 The launcher now parses the selected eight-byte record from hash-verified
 `DM.BIN` and admits only this calibrated level-1 heading to a New Game start.
@@ -1836,8 +1841,9 @@ It loads the hash-verified `LEV01.DGN`, checks `(29,47)` against the loaded
 cell geometry, and creates the dungeon-start receipt before producing the
 runtime handoff. The New Game table uses heading `0x8000`, which resolves to
 North. The independently calibrated `0x4000` heading resolves to East, but
-the BKR Continue flow is not wired to this start parser. Headings `0x0000`
-and `0xc000` remain unmapped and rejected. The viewport, material, and HUD
+the BKR Continue flow is not wired to this start parser. The source vector
+also maps `0x0000` to South and `0xc000` to West. Noncardinal headings
+remain rejected. The viewport, material, and HUD
 routes retain their independent evidence gates; this loader change does not
 establish complete playability. The `firestaff` target compiled successfully
 on TRV2. The real-data
