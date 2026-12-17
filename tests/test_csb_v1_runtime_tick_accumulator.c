@@ -17487,8 +17487,9 @@ static void test_csb_f0446_frames(void)
 static void test_csb_f0377_fountain(void)
 {
     static const int variants[] = {
-        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_AMIGA35_EN,
-        CSB_V1_VARIANT_FMTOWNS_EN
+        CSB_V1_VARIANT_ST20_EN, CSB_V1_VARIANT_ST21_EN,
+        CSB_V1_VARIANT_ST_F20E, CSB_V1_VARIANT_ST_F20J,
+        CSB_V1_VARIANT_AMIGA35_EN, CSB_V1_VARIANT_FMTOWNS_EN
     };
     size_t i;
     for (i = 0; i < sizeof(variants) / sizeof(variants[0]); ++i) {
@@ -17515,10 +17516,17 @@ static void test_csb_f0377_fountain(void)
         profile.party_state.Champions[0].Water = 100;
         profile.party_state.Champions[0].Load = 1;
         sounds = profile.audio_runtime.totalRequests;
-        CHECK(csb_v1_runtime_use_facing_fountain_pc34(&profile) &&
-                  profile.party_state.Champions[0].Water == 2048 &&
-                  profile.audio_runtime.totalRequests == sounds + 1,
-              "F0377 empty hand drinks to full and requests one swallow");
+        if (i < 4) {
+            CHECK(!csb_v1_runtime_use_facing_fountain_pc34(&profile) &&
+                      profile.party_state.Champions[0].Water == 100 &&
+                      profile.audio_runtime.totalRequests == sounds,
+                  "F0377 Atari empty hand does not directly drink");
+        } else {
+            CHECK(csb_v1_runtime_use_facing_fountain_pc34(&profile) &&
+                      profile.party_state.Champions[0].Water == 2048 &&
+                      profile.audio_runtime.totalRequests == sounds + 1,
+                  "F0377 MEDIA720 empty hand drinks and requests one swallow");
+        }
         profile.party_state.LeaderHandThing = (uint16_t)(THING_TYPE_POTION << 10);
         sounds = profile.audio_runtime.totalRequests;
         CHECK(csb_v1_runtime_use_facing_fountain_pc34(&profile) &&

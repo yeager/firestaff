@@ -1,3 +1,7 @@
+## CSB fountain edition behavior (2026-12-17)
+
+Atari editions no longer refill the leader's water or request a swallow for an empty-hand fountain click. The front-wall sensor remains dispatched separately, and filled-container routes remain available. ReDMCSB CLIKVIEW.C:419–430 and focused runtime tests cover the edition split.
+
 ## CSB rope descent stamina (2026-12-17)
 
 F0267 consumes stamina instead of fall damage on the first open pit during F0407 climb down, following ReDMCSB MOVESENS.C:579–603. The native input regression also retains the ordinary fall path.

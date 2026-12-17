@@ -18141,9 +18141,14 @@ int csb_v1_runtime_use_facing_fountain_pc34(CSB_V1_RuntimeProfile *profile)
         profile->leader_index >= CSB_V1_MAX_CHAMPIONS) return 0;
     leader = &profile->party_state.Champions[profile->leader_index];
     thing = csb_v1_runtime_export_leader_hand_thing(profile);
-    /* F0377:419-423 fills the leader's Water, irrespective of its old
-     * value, and requests C08 immediately only for an empty hand. */
+    /* CLIKVIEW.C F0377:419-423 places direct drinking under
+     * MEDIA720. Atari editions still touch the front wall sensor via
+     * the caller, but do not refill Water or request C08 here. */
     if (thing == THING_NONE) {
+        if (profile->variant_id == CSB_V1_VARIANT_ST20_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST21_EN ||
+            profile->variant_id == CSB_V1_VARIANT_ST_F20E ||
+            profile->variant_id == CSB_V1_VARIANT_ST_F20J) return 0;
         leader->Water = 2048;
         (void)csb_v1_runtime_request_food_swallow_pc34(profile);
         return 1;

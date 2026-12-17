@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Match CSB fountain drinking behavior to the original Atari and MEDIA720 editions.
+
 - Correct CSB rope descent stamina, DM1 PC fuse text routing, and DM2 spell selection and hand highlighting.
 
 - Preserve the CSB leader and held-object load on the final knockout, following ReDMCSB F0319.
