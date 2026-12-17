@@ -1,3 +1,9 @@
+## 2026-12-17 — execute the reset VRAM clear
+
+The $E5DA routine writes 256 words through the VDC ports and returns
+through the live stack to $CBBF. JP/US power-on tests check the cleared
+VRAM range, and the System Card source verifier checks the routine bytes.
+
 ## 2026-12-17 — extend graphics and IRQ pad processing
 
 The startup projection continues through the regional graphics pointer

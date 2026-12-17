@@ -8,7 +8,8 @@ boundaries. Interrupt acceptance requires the live hardware sample and
 the corresponding source handler.
 
 The reset projection executes the System Card pad scan and controller
-dispatch test at $E4E0. It reaches the $E5DA call or a live indirect
+dispatch test at $E4E0 and the $E5DA VRAM clear. It reaches the
+$CBBF continuation or a live indirect
 controller dispatch target. The separate IRQ1 projection executes the System Card
 handler prefix and its zero-status service return through the live pad scan at $E4E0 or the mapped-memory prefix at $E6E6. IRQ
 acknowledgement and the remaining handler paths are still open. The source verifier checks the pinned System Card image

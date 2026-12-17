@@ -101,18 +101,19 @@ int main(void)
     assert(cpu.pc==0xe4ae && cpu.a==1 && cpu.y==0);
     assert(main_ram[0x100u|((cpu.sp+1u)&255u)]==0xb3);
     assert(main_ram[0x100u|((cpu.sp+2u)&255u)]==0xcb);
-    unsigned scans=0;
+    unsigned scans=0,clear_words=0;
     for (unsigned n=0;;n++) {
         unsigned cycles; bool speed;
         if (cpu.pc==0xe4ae) scans++;
+        if (cpu.pc==0xe5f5) clear_words++;
         if (cpu.pc==0xe4e0 && scans==5) {
             for (unsigned i=0;i<5;i++) assert(main_ram[0x22d+i]==0xef);
         }
         TheronV1NativeResetResult result=theron_v1_native_reset_step(&reset,&cycles,&speed);
         if (result==THERON_NATIVE_RESET_BOUNDARY) break;
-        assert(result==THERON_NATIVE_RESET_STEP && cycles && !speed && n<500);
+        assert(result==THERON_NATIVE_RESET_STEP && cycles && !speed && n<2500);
     }
-    assert(cpu.pc==0xe5da && cpu.y==5 && scans==10);
+    assert(cpu.pc==0xcbbf && cpu.y==5 && scans==10 && clear_words==256);
     for (unsigned i=0;i<5;i++) {
         assert(main_ram[0x228+i]==0xef);
         assert(main_ram[0x22d+i]==0);

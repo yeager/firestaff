@@ -595,7 +595,34 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
     case 0xcbbc:
         if (!call(r,&c,0xcbbe,0xe5da)) goto fault;
         *cycles=8; break;
-    case 0xe5da: return THERON_NATIVE_RESET_BOUNDARY;
+    case 0xe5da: case 0xe5ed:
+        c.a=c.pc==0xe5da ? 0 : 2; nz(&c,c.a); c.pc+=2; *cycles=2; break;
+    case 0xe5dc: case 0xe5ef:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x20f7,c.a)) goto fault;
+        c.pc+=2; *cycles=4; break;
+    case 0xe5de: case 0xe5f1:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe5e1: case 0xe5e7:
+        if (!theron_v1_scene_cold_bus_read(r->bus,c.pc==0xe5e1 ? 0x2214 : 0x2215,&c.a)) goto fault;
+        nz(&c,c.a); c.pc+=3; *cycles=5; break;
+    case 0xe5e4: case 0xe5ea:
+        if (!theron_v1_scene_cold_bus_write(r->bus,c.pc==0xe5e4 ? 2 : 3,c.a)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe5f4: c.x=0; c.pc++; *cycles=2; break; /* CLX */
+    case 0xe5f5: case 0xe5f7:
+        if (!theron_v1_scene_cold_bus_write(r->bus,c.pc==0xe5f5 ? 2 : 3,0)) goto fault;
+        c.pc+=2; *cycles=5; break; /* ST1/ST2 include the VDC access cycle */
+    case 0xe5f9: c.x--; nz(&c,c.x); c.pc++; *cycles=2; break;
+    case 0xe5fa:
+        c.pc=(c.p&2u) ? 0xe5fc : 0xe5f5; *cycles=(c.p&2u) ? 2 : 4; break;
+    case 0xe5fc:
+        if (!theron_v1_scene_cold_bus_write(r->bus,0x2216,0)) goto fault;
+        c.pc+=3; *cycles=5; break;
+    case 0xe5ff:
+        if (!pop(r,&c,&lo) || !pop(r,&c,&hi)) goto fault;
+        c.pc=(uint16_t)(((uint16_t)hi<<8|lo)+1u); *cycles=7; break;
+    case 0xcbbf: return THERON_NATIVE_RESET_BOUNDARY;
     default: goto fault;
     }
     *r->cpu=c; return THERON_NATIVE_RESET_STEP;

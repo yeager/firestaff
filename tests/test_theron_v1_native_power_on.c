@@ -57,6 +57,7 @@ int main(int argc,char **argv)
     vdc->ports.registers[5]=0x80; vdc->ports.registers[0x0b]=1;
     vdc->ports.registers[0x0d]=1; vdc->ports.registers[0x0c]=0x2302;
     vdc->ports.registers[0x0e]=0xe2; vdc->vram[0]=4;
+    for (unsigned i=0x2000;i<0x2200;i++) vdc->vram[i]=0x5555;
     assert(theron_v1_vdc_display_frame_begin(&display,vdc));
     assert(theron_v1_adpcm_schedule_init(&audio,44100));
 
@@ -106,7 +107,8 @@ int main(int argc,char **argv)
             ++irq; continue;
         }
         if (r==THERON_RESET_TIMED_BOUNDARY) {
-            assert(owner->cpu.pc==0xe5da && irq==1);
+            assert(owner->cpu.pc==0xcbbf && irq==1);
+            for (unsigned i=0x2000;i<0x2200;i++) assert(vdc->vram[i]==0);
             assert(drive.now==owner->line.master.elapsed_master && drive.now>0);
             /* $1808 reads CD data but writes belong to the ADPCM device. */
             assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1808,0x53));
