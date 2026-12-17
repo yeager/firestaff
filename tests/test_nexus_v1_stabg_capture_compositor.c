@@ -1,5 +1,6 @@
 #include "nexus_v1_stabg_capture_compositor.h"
 #include "nexus_v1_ui_surfaces.h"
+#include "nexus_v1_engine.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -55,6 +56,66 @@ static uint8_t *make_stabg(void)
     return data;
 }
 
+static int test_retail_maps(void)
+{
+    static const uint64_t expected[] = {
+        UINT64_C(0xdd6dcd8ab343a21f), UINT64_C(0xeff0729785954875),
+        UINT64_C(0x2db71f8f45968825), UINT64_C(0x469edcb4b1e2ff45),
+        UINT64_C(0x936c6921488cc6f5), UINT64_C(0xb7c904a9ddbbd9ef),
+        UINT64_C(0xd671fec1ba7124ef), UINT64_C(0x2eabb6ae5bac672f),
+        UINT64_C(0xa90f1717fbbb0f4f), UINT64_C(0x5989f5a334b0cd23),
+        UINT64_C(0x996a4f5199d775c1)
+    };
+    const char *path = getenv("FIRESTAFF_NEXUS_STABG_FILE");
+    uint8_t source[ARCHIVE_SIZE + 4096U], pixels[320U * 168U];
+    uint16_t palette[256];
+    Nexus_UI_StabgPixelDecodeReceipt receipt;
+    FILE *file;
+    size_t size, map;
+    if (!path || !*path) return 1;
+    file = fopen(path, "rb");
+    if (!file) { perror(path); return 0; }
+    size = fread(source, 1, sizeof(source), file);
+    if (ferror(file) || !feof(file)) {
+        fprintf(stderr, "STABG read size=%zu capacity=%zu\n", size, sizeof(source));
+        fclose(file); return 0;
+    }
+    fclose(file);
+    if (!nexus_v1_dgn_bytes_match_canonical_md5(source, (int)size,
+            "e77d4dd48dd280ec299cfc8ee8851114")) {
+        fprintf(stderr, "STABG retail hash mismatch, size=%zu\n", size);
+        return 0;
+    }
+    for (map = 0; map < sizeof(expected) / sizeof(expected[0]); ++map) {
+        uint64_t hash = UINT64_C(1469598103934665603);
+        size_t i, count;
+        if (nexus_ui_stabg_decode_map(source, (int)size, (int)map, pixels,
+                sizeof(pixels), palette, &receipt) != 0 || !receipt.valid) {
+            fprintf(stderr, "STABG map %zu decode failed\n", map);
+            return 0;
+        }
+        count = (size_t)receipt.width * (size_t)receipt.height;
+        for (i = 0; i < count; ++i) {
+            hash ^= pixels[i];
+            hash *= UINT64_C(1099511628211);
+        }
+        if (hash != expected[map]) {
+            fprintf(stderr, "STABG map %zu hash=%llx expected=%llx\n", map,
+                    (unsigned long long)hash, (unsigned long long)expected[map]);
+            return 0;
+        }
+    }
+    if (nexus_ui_stabg_decode_map(source, (int)size, -1, pixels,
+            sizeof(pixels), palette, &receipt) == 0 ||
+        nexus_ui_stabg_decode_map(source, (int)size, 11, pixels,
+            sizeof(pixels), palette, &receipt) == 0) {
+        fprintf(stderr, "STABG invalid map index accepted\n");
+        return 0;
+    }
+    puts("PASS: all eleven retail STABG maps");
+    return 1;
+}
+
 int main(void)
 {
     uint8_t *stabg = make_stabg();
@@ -65,8 +126,24 @@ int main(void)
     Nexus_V1_StabgCaptureInput input;
     Nexus_V1_StabgCaptureReceipt receipt;
     Nexus_Framebuffer framebuffer;
+    Nexus_UI_StabgDmwebReceipt directory;
 
-    if (!stabg) return 1;
+    if (!test_retail_maps() || !stabg) {
+        fprintf(stderr, "FAIL: retail STABG map decode or allocation\n");
+        free(stabg);
+        return 1;
+    }
+    /* Reject overflowing directory offsets and cell counts before reading. */
+    wb32(stabg + 32, UINT32_C(0xfffffffe));
+    if (nexus_ui_stabg_dmweb_decode_receipt(stabg, ARCHIVE_SIZE, &directory) == 0)
+        return 1;
+    wb32(stabg + 32, 48U);
+    wb16(stabg + 40, UINT16_MAX);
+    wb16(stabg + 42, UINT16_MAX);
+    if (nexus_ui_stabg_dmweb_decode_receipt(stabg, ARCHIVE_SIZE, &directory) == 0)
+        return 1;
+    wb16(stabg + 40, 40U);
+    wb16(stabg + 42, 21U);
     if (nexus_ui_stabg_decode_first_map(stabg, ARCHIVE_SIZE, pixels,
                                         sizeof(pixels), decoded_palette,
                                         &decoded) != 0 || !decoded.valid) {

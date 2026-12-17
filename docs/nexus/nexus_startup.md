@@ -2555,3 +2555,21 @@ The host route for an admitted rendered mesh now preserves all eight bits of
 each framebuffer colour channel when setting the indexed display palette.
 The viewport palette test covers all 256 entries and the host-route test checks
 the palette handoff. This does not admit a blocked scene or supply HUD pixels.
+
+### Retail status-panel maps
+
+The STABG decoder can now decode each of the eleven directory maps, including the
+eight 64x48 champion-panel variants. Set `FIRESTAFF_NEXUS_STABG_FILE` to the
+catalogued retail member when running `nexus_v1_stabg_capture_compositor` to
+check all eleven decoded maps against independent pixel hashes.
+
+The pinned Japanese Ymir frame 300 contains STABG map 1 at NBG2 cell (1,0)
+and map 6 at (9,0). A second four-panel capture also matches maps 7 and 8 at
+(17,0) and (25,0). All 48 tiles of each panel match, including the source
+palette words used by each panel. Reproduce the join with
+`python3 scripts/verify_nexus_stabg_nbg2_maps.py <STABG.BIN> <capture-301/dumps>`.
+Pass `--four-panel-dumps <dumps>` for the second capture. The script checks
+the source and capture hashes. The decoder now consumes the directory
+terminator before reading map cells, correcting the previous two-word shift.
+The observed placements do not establish live champion-slot selection or
+other HUD states.

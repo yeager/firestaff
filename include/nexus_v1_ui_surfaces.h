@@ -178,6 +178,12 @@ int nexus_ui_stabg_dmweb_decode_receipt(const uint8_t *data,
                                         int data_size,
                                         Nexus_UI_StabgDmwebReceipt *out);
 
+/* Decode any directory map, including the champion panel variants. */
+int nexus_ui_stabg_decode_map(const uint8_t *data, int data_size, int map_index,
+                              uint8_t *out_pixels, size_t out_pixel_capacity,
+                              uint16_t *out_palette_le,
+                              Nexus_UI_StabgPixelDecodeReceipt *out);
+
 int nexus_ui_stabg_decode_first_map(const uint8_t *data,
                                     int data_size,
                                     uint8_t *out_pixels,

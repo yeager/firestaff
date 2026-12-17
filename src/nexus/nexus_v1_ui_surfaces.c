@@ -651,7 +651,13 @@ int nexus_ui_stabg_dmweb_decode_receipt(const uint8_t *data,
     part2_size = nexus_ui_read_be32_u(data + 20);
     part3_off = nexus_ui_read_be32_u(data + 24);
     part3_size = nexus_ui_read_be32_u(data + 28);
-    if (part1_off < 0x20U || part2_off != part1_off + part1_size ||
+    if (part1_off < 0x20U || part1_off > (uint32_t)data_size ||
+        part1_size > (uint32_t)data_size - part1_off ||
+        part2_off > (uint32_t)data_size ||
+        part2_size > (uint32_t)data_size - part2_off ||
+        part3_off > (uint32_t)data_size ||
+        part3_size > (uint32_t)data_size - part3_off ||
+        part2_off != part1_off + part1_size ||
         part3_off != part2_off + part2_size || part2_size != 0x200U ||
         part3_off + part3_size != (uint32_t)data_size ||
         part1_size < 8U || (part1_size & 1U) != 0U ||
@@ -684,15 +690,16 @@ int nexus_ui_stabg_dmweb_decode_receipt(const uint8_t *data,
         if (map_offsets[i] < 48U ||
             (map_offsets[i] - 48U) & 1U)
             return -1;
+        if (map_offsets[i] - 48U > part2_off - cursor) return -1;
         word_index = (map_offsets[i] - 48U) / 2U;
         word_addr = cursor + word_index * 2U;
-        if (word_addr + 4U > part2_off)
+        if (part2_off - word_addr < 4U)
             return -1;
         width = nexus_ui_read_be16(data + word_addr);
         height = nexus_ui_read_be16(data + word_addr + 2U);
         cells = (uint32_t)width * (uint32_t)height;
         if (width == 0U || height == 0U ||
-            word_addr + 4U + cells * 2U > part2_off)
+            cells > (part2_off - word_addr - 4U) / 2U)
             return -1;
         out->map_offsets[i] = map_offsets[i];
         out->map_widths[i] = width;
@@ -729,8 +736,8 @@ int nexus_ui_stabg_dmweb_decode_receipt(const uint8_t *data,
     return 0;
 }
 
-int nexus_ui_stabg_decode_first_map(const uint8_t *data,
-                                    int data_size,
+int nexus_ui_stabg_decode_map(const uint8_t *data,
+                                    int data_size, int map_index,
                                     uint8_t *out_pixels,
                                     size_t out_pixel_capacity,
                                     uint16_t *out_palette_le,
@@ -746,11 +753,11 @@ int nexus_ui_stabg_decode_first_map(const uint8_t *data,
     if (!out_pixels || !out_palette_le ||
         nexus_ui_stabg_dmweb_decode_receipt(data, data_size, &receipt) != 0)
         return -1;
-    if (receipt.vertical_flip_bits_seen != 0 || receipt.first_map_width <= 0 ||
-        receipt.first_map_height <= 0)
+    if (map_index < 0 || map_index >= receipt.map_count ||
+        receipt.vertical_flip_bits_seen != 0)
         return -1;
-    width = (uint16_t)receipt.first_map_width;
-    height = (uint16_t)receipt.first_map_height;
+    width = receipt.map_widths[map_index];
+    height = receipt.map_heights[map_index];
     cells = (uint32_t)width * (uint32_t)height;
     if ((size_t)width * 8U * (size_t)height * 8U > out_pixel_capacity)
         return -1;
@@ -760,8 +767,11 @@ int nexus_ui_stabg_decode_first_map(const uint8_t *data,
     while (cursor + 4U <= receipt.part2_offset &&
            nexus_ui_read_be32_u(data + cursor) != 0U)
         cursor += 4U;
-    if (cursor + 2U > receipt.part2_offset) return -1;
-    map_offset = nexus_ui_read_be32_u(data + receipt.part1_offset);
+    /* The directory terminator precedes the map dimensions. The receipt
+     * parser consumes this dword before resolving DMWeb's map offsets. */
+    if (cursor + 4U > receipt.part2_offset) return -1;
+    cursor += 4U;
+    map_offset = receipt.map_offsets[map_index];
     if (map_offset < 48U || ((map_offset - 48U) & 1U) != 0U) return -1;
     word_addr = cursor + ((map_offset - 48U) / 2U) * 2U;
     if (word_addr + 4U + cells * 2U > receipt.part2_offset) return -1;
@@ -789,6 +799,15 @@ int nexus_ui_stabg_decode_first_map(const uint8_t *data,
     out->height = height * 8;
     out->vertical_flip_bits_seen = receipt.vertical_flip_bits_seen;
     return 0;
+}
+
+int nexus_ui_stabg_decode_first_map(const uint8_t *data, int data_size,
+                                    uint8_t *out_pixels, size_t out_pixel_capacity,
+                                    uint16_t *out_palette_le,
+                                    Nexus_UI_StabgPixelDecodeReceipt *out)
+{
+    return nexus_ui_stabg_decode_map(data, data_size, 0, out_pixels,
+                                     out_pixel_capacity, out_palette_le, out);
 }
 
 /* STABG.BIN has verified source identity, STMP framing, and a DMWeb-derived
