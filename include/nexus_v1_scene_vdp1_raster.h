@@ -58,6 +58,30 @@ typedef struct {
     uint16_t command_owner[NEXUS_FB_W * NEXUS_FB_H];
 } Nexus_V1_SceneVdp1WordSurface;
 
+typedef struct {
+    const uint8_t *descriptors;
+    size_t count;
+    uint16_t first;
+    uint32_t palette_vram_base;
+    const uint8_t *vram_bus;
+    size_t vram_size;
+} Nexus_V1_SceneVdp1Bank;
+
+/* Rasterize a static face only after its command, loaded descriptor, image
+ * and active CLUT agree with the authenticated source. VRAM uses Saturn bus
+ * byte order. The caller binds the bank and raster state to the same frame.
+ * A failed join leaves the surface unchanged. */
+int nexus_v1_scene_vdp1_rasterize_bank_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const uint8_t *dgn, int dgn_size, int source_hash_verified,
+    const Nexus_V1_DgnStructure3Face *source_face,
+    const Nexus_V1_SceneTextureFace *command,
+    const Nexus_V1_SceneVdp1Bank *bank,
+    const Nexus_V1_SceneVdp1PacketState *packet_state,
+    const Nexus_V1_SceneVdp1RasterState *state,
+    Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    Nexus_V1_SceneVdp1RasterReceipt *receipt);
+
 int nexus_v1_scene_vdp1_rasterize_words(
     Nexus_V1_SceneVdp1WordSurface *surface,
     const uint8_t *dgn, int dgn_size, int source_hash_verified,

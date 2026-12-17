@@ -5,11 +5,17 @@
 #include <limits.h>
 #include <string.h>
 
+static uint16_t bus_word(const uint8_t *p)
+{
+    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+}
+
 static int rasterize(
     Nexus_V1_SceneVdp1Surface *surface, Nexus_V1_SceneVdp1WordSurface *words,
     const uint8_t *dgn, int dgn_size, int source_hash_verified,
     const Nexus_V1_DgnStructure3Face *source_face,
     const Nexus_V1_SceneTextureFace *command,
+    const Nexus_V1_SceneVdp1Bank *bank,
     const Nexus_V1_SceneVdp1PacketState *packet_state,
     const Nexus_V1_SceneVdp1RasterState *state,
     Nexus_V1_SceneVdp1RasterWorkspace *workspace,
@@ -57,6 +63,34 @@ static int rasterize(
             decoded_bytes, palette, 16, workspace->packed_image,
             workspace->packed_capacity, palette_bus, sizeof(palette_bus), &packed) ||
         packed.image_bytes > INT_MAX) return 0;
+    if (bank) {
+        size_t index, image, clut;
+        const uint8_t *descriptor;
+        if (!bank->descriptors || !bank->vram_bus || bank->vram_size != 0x80000u ||
+            bank->first > 0x7ffu || bank->count > 0x800u - bank->first ||
+            bank->palette_vram_base > bank->vram_size ||
+            !source_face || !command || (source_face->fill_selector & 0xff00u) ||
+            command->descriptor_index < bank->first ||
+            (size_t)bank->first + source_face->fill_selector != command->descriptor_index)
+            return 0;
+        index = (size_t)command->descriptor_index - bank->first;
+        if (index >= bank->count || index > SIZE_MAX / 10u) return 0;
+        descriptor = bank->descriptors + index * 10u;
+        if (bus_word(descriptor) != command->words.source ||
+            bus_word(descriptor + 2) != command->words.size ||
+            bus_word(descriptor + 4) != (mode == 1u ? 8u : 40u)) return 0;
+        image = (size_t)command->words.source * 8u;
+        if (image > bank->vram_size || packed.image_bytes > bank->vram_size - image ||
+            memcmp(bank->vram_bus + image, workspace->packed_image, packed.image_bytes))
+            return 0;
+        if (mode == 1u) {
+            clut = (size_t)command->words.colour * 8u;
+            if ((size_t)bus_word(descriptor + 6) * 32u > bank->vram_size - bank->palette_vram_base ||
+                clut != (size_t)bank->palette_vram_base + (size_t)bus_word(descriptor + 6) * 32u ||
+                clut > bank->vram_size || 32u > bank->vram_size - clut ||
+                memcmp(bank->vram_bus + clut, palette_bus, 32u)) return 0;
+        }
+    }
     if (mode == 1u) {
         for (i = 0; i < sizeof(palette_le); i += 2) {
             palette_le[i] = palette_bus[i + 1];
@@ -115,7 +149,7 @@ int nexus_v1_scene_vdp1_rasterize(
     Nexus_V1_SceneVdp1RasterReceipt *receipt)
 {
     return rasterize(surface, NULL, dgn, dgn_size, source_hash_verified,
-                     source_face, command, packet_state, state, workspace, receipt);
+                     source_face, command, NULL, packet_state, state, workspace, receipt);
 }
 
 int nexus_v1_scene_vdp1_rasterize_words(
@@ -129,5 +163,20 @@ int nexus_v1_scene_vdp1_rasterize_words(
     Nexus_V1_SceneVdp1RasterReceipt *receipt)
 {
     return rasterize(NULL, surface, dgn, dgn_size, source_hash_verified,
-                     source_face, command, packet_state, state, workspace, receipt);
+                     source_face, command, NULL, packet_state, state, workspace, receipt);
+}
+
+int nexus_v1_scene_vdp1_rasterize_bank_words(Nexus_V1_SceneVdp1WordSurface *surface,
+    const uint8_t *dgn, int dgn_size, int verified,
+    const Nexus_V1_DgnStructure3Face *face, const Nexus_V1_SceneTextureFace *command,
+    const Nexus_V1_SceneVdp1Bank *bank, const Nexus_V1_SceneVdp1PacketState *packet,
+    const Nexus_V1_SceneVdp1RasterState *state, Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    Nexus_V1_SceneVdp1RasterReceipt *receipt)
+{
+    if (!bank) {
+        if (receipt) memset(receipt, 0, sizeof(*receipt));
+        return 0;
+    }
+    return rasterize(NULL, surface, dgn, dgn_size, verified, face, command, bank,
+                     packet, state, workspace, receipt);
 }

@@ -4,6 +4,7 @@
 #include "nexus_v1_scene_bank_candidates.h"
 #include "nexus_v1_scene_texture_bank.h"
 #include "nexus_v1_scene_vram_pool.h"
+#include "nexus_v1_scene_vdp1_raster.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -50,12 +51,15 @@ static uint32_t longword(const uint8_t *p)
 int main(int argc, char **argv)
 {
     static Workspace a, b;
-    static uint8_t vram[0x80000], descriptors[82 * 10];
+    static uint8_t vram[0x80000], vram_le[0x80000], descriptors[82 * 10];
     static Nexus_V1_SceneFaceCandidate bank_candidates[CAP], reference_candidates[CAP];
     uint8_t context[64] = {0};
     Nexus_V1_SceneCandidateState reference_state = {0};
     Nexus_V1_SceneBankCandidateState bank_state = {0};
     size_t candidate_total = 0;
+    static Nexus_V1_SceneVdp1WordSurface raster_a, raster_b;
+    static uint8_t decoded[504 * 255 * 2], packed[504 * 255 * 2];
+    int raster_verified = 0, indexed_verified = 0, direct_verified = 0;
     static Nexus_V1_Level level;
     Nexus_V1_SceneNodeProjectionBuffers ba, bb;
     Nexus_V1_TitleSceneNode nodes[128];
@@ -104,6 +108,14 @@ int main(int argc, char **argv)
     if (!nexus_v1_scene_texture_bank_load(dgn, (size_t)dgn_size, 1, 0, 82, palette, 0x2a,
             vram, sizeof(vram), &head, descriptors, sizeof(descriptors)) ||
         memcmp(descriptors, ram + 0x4be44 + 0x14cu * 10u, sizeof(descriptors))) return 19;
+    for (i = 0; i < sizeof(vram); i += 2) {
+        vram_le[i] = vram[i + 1]; vram_le[i + 1] = vram[i];
+    }
+    context[60] = (uint8_t)(palette >> 27);
+    context[61] = (uint8_t)(palette >> 19);
+    context[62] = (uint8_t)(palette >> 11);
+    context[63] = (uint8_t)(palette >> 3);
+    bank_state.bank.colour_base = palette / 8u;
     context[32] = 0x06; context[33] = 0x04; context[34] = 0xbe; context[35] = 0x44;
     reference_state.bounds = (Nexus_V1_SceneClipBounds){-320, 320, -224, 224};
     reference_state.material_base = 0x14c;
@@ -182,6 +194,49 @@ int main(int argc, char **argv)
                      x->texture.words.colour != y->texture.words.colour ||
                      x->texture.words.source != y->texture.words.source ||
                      x->texture.words.size != y->texture.words.size)) return 16;
+                if (raster_verified < 8 && x->path == NEXUS_V1_FACE_TEXTURED &&
+                    !(ba.faces[j].fill_selector & 0xff00u)) {
+                    Nexus_V1_SceneVdp1RasterState rs = {0};
+                    Nexus_V1_SceneVdp1RasterWorkspace ws = {decoded, sizeof(decoded), packed, sizeof(packed)};
+                    Nexus_V1_SceneVdp1PacketState ps = {0};
+                    Nexus_V1_SceneVdp1RasterReceipt rr;
+                    Nexus_V1_SceneVdp1Bank bank = {descriptors, 82, 0x14c, palette, vram, sizeof(vram)};
+                    rs.state_verified = rs.source_palette_active = rs.single_density = 1;
+                    rs.local_x = 160; rs.local_y = 112;
+                    rs.sys_clip_h = 319; rs.sys_clip_v = 223;
+                    rs.command_index = 7;
+                    rs.user_clip_verified = rs.even_odd_verified = rs.vram_verified = 1;
+                    rs.user_clip_x1 = 319; rs.user_clip_y1 = 223;
+                    rs.vram_le = vram_le; rs.vram_size = sizeof(vram_le);
+                    memset(&raster_a, 0, sizeof(raster_a));
+                    memset(raster_a.command_owner, 0xff, sizeof(raster_a.command_owner));
+                    raster_b = raster_a;
+                    if (nexus_v1_scene_vdp1_rasterize_words(&raster_a, dgn, dgn_size, 1,
+                            &ba.faces[j], &x->texture, &ps, &rs, &ws, &rr) && rr.pixels_written > 0) {
+                        if (!nexus_v1_scene_vdp1_rasterize_bank_words(&raster_b, dgn, dgn_size, 1,
+                                &ba.faces[j], &x->texture, &bank, &ps, &rs, &ws, &rr) ||
+                            memcmp(&raster_a, &raster_b, sizeof(raster_a))) return 20;
+                        {
+                            size_t image = (size_t)x->texture.words.source * 8u;
+                            vram[image] ^= 1u;
+                            if (nexus_v1_scene_vdp1_rasterize_bank_words(&raster_b, dgn, dgn_size, 1,
+                                    &ba.faces[j], &x->texture, &bank, &ps, &rs, &ws, &rr) ||
+                                memcmp(&raster_a, &raster_b, sizeof(raster_a))) return 21;
+                            vram[image] ^= 1u;
+                            if (((x->texture.words.pmod >> 3) & 7u) == 1u) {
+                                size_t clut = (size_t)x->texture.words.colour * 8u;
+                                vram[clut] ^= 1u;
+                                if (nexus_v1_scene_vdp1_rasterize_bank_words(&raster_b, dgn, dgn_size, 1,
+                                        &ba.faces[j], &x->texture, &bank, &ps, &rs, &ws, &rr) ||
+                                    memcmp(&raster_a, &raster_b, sizeof(raster_a))) return 22;
+                                vram[clut] ^= 1u;
+                            }
+                        }
+                        ++raster_verified;
+                        if (((x->texture.words.pmod >> 3) & 7u) == 1u) ++indexed_verified;
+                        else ++direct_verified;
+                    }
+                }
             }
             candidate_total += na;
         }
@@ -189,5 +244,6 @@ int main(int argc, char **argv)
     }
     free(ram); free(dgn); free(dm);
     printf("PASS: %zu source graph nodes and %zu bank candidates match reference\n", projected, candidate_total);
-    return projected == 59 ? 0 : 9;
+    printf("Raster comparisons: %d indexed, %d direct\n", indexed_verified, direct_verified);
+    return projected == 59 && raster_verified >= 8 && indexed_verified >= 4 ? 0 : 9;
 }
