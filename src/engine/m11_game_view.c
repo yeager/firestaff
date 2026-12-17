@@ -22976,6 +22976,12 @@ static void m11_csb_startup_apply_entrance_action_state_receipt(
     if (!state || !receipt || !receipt->handled) {
         return;
     }
+    if (receipt->state_receipt.opening_active &&
+        !state->csbState.startup_entrance_opening_active &&
+        m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+        state->csbFmtownsTimerAAccumulatorUs = 0u;
+        state->csbFmtownsFrameTimerARemaining = 0u;
+    }
     state->csbState.startup_entrance_last_command =
         receipt->command_receipt.command_id;
     if (receipt->sync_profile_state) {
@@ -44154,6 +44160,27 @@ static M11_GameInputResult m11_advance_idle_tick_unchecked(M11_GameViewState* st
             return M11_GAME_INPUT_IGNORED;
         }
         if (m11_csb_boot_startup_active_from_capture(state)) {
+            /* F31 ENTRANCE.C F0441 delays 20 Timer-A ticks before
+             * F0438. F0438 MEDIA674 then waits three G0317 ticks
+             * between composites. The 16 ms host wake is a scheduler
+             * quantum; TOWNSIO.C F2262 increments G0317 every 16632 us. */
+            if (m11_csb_is_fmtowns_profile(csb_profile) &&
+                state->csbState.startup_entrance_opening_active) {
+                uint32_t elapsed =
+                    state->csbFmtownsTimerAAccumulatorUs + 16000u;
+                if (elapsed < M11_CSB_FMTOWNS_TIMER_A_TICK_US) {
+                    state->csbFmtownsTimerAAccumulatorUs = elapsed;
+                    return M11_GAME_INPUT_REDRAW;
+                }
+                state->csbFmtownsTimerAAccumulatorUs =
+                    elapsed - M11_CSB_FMTOWNS_TIMER_A_TICK_US;
+                if (state->csbState.startup_entrance_opening_step > 0) {
+                    if (state->csbFmtownsFrameTimerARemaining == 0u)
+                        state->csbFmtownsFrameTimerARemaining = 3u;
+                    if (--state->csbFmtownsFrameTimerARemaining != 0u)
+                        return M11_GAME_INPUT_REDRAW;
+                }
+            }
             CSB_V1_StartupIdleReceipt_PC34 startup_receipt;
             M11_GameInputResult idle_result;
             (void)m11_csb_boot_runtime_startup_idle(
@@ -82728,8 +82755,14 @@ static int m11_draw_v1_status_hand_slot(const M11_GameViewState* state,
             }
             return 0;
         }
+        /* CHAMDRAW.C F0291:652-668 passes C12 for the native F31
+         * slot frame. Black pixels are opaque and C12 preserves the box. */
+        const int transparent =
+            state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+            m11_csb_is_fmtowns_profile(
+                (const CSB_V1_BootProfile *)state->csbBootProfile) ? 12 : 0;
         M11_AssetLoader_Blit(box, framebuffer, framebufferWidth,
-                             framebufferHeight, dstX, dstY, 0);
+                             framebufferHeight, dstX, dstY, transparent);
     }
 
     iconIndex = m11_dm1_get_slot_box_icon_index(

@@ -1286,6 +1286,45 @@ static int f31_check_inventory_identity(M11_GameViewState *view)
  * M653's six-pixel cells and F0644's six rows ending at 132. */
 /* CHAMDRAW.C F0292 blits C033/C034 with C12 transparent
  * at the C545/C546 border, one pixel outside the 16x16 controls. */
+/* CHAMDRAW.C F0291:652-668 uses C12 transparency for C033/C034.
+ * Compare the outer border of a live status hand, outside its object icon. */
+static int f31_check_status_hand_frame(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile;
+    const M11_AssetSlot *frame;
+    DM1_V1_ChampionStatusRectPc34 rect;
+    uint8_t actual[320 * 200];
+    int owner = -1, graphic, checked = 0, saved_inventory;
+    if (!view || !(profile = (CSB_V1_BootProfile *)view->csbBootProfile) ||
+        !profile->runtime.party_state_valid) return 0;
+    for (int i = 0; i < profile->runtime.party_state.ChampionCount && i < 4; ++i)
+        if (profile->runtime.party_state.Champions[i].CurrentHealth) {
+            owner = i;
+            break;
+        }
+    if (owner < 0 ||
+        !dm1_v1_champion_status_hand_slot_box_rect_pc34(owner, 0, &rect) ||
+        rect.x < 0 || rect.y < 0 || rect.x + 18 > 320 || rect.y + 18 > 200)
+        return 0;
+    graphic = (profile->runtime.party_state.Champions[owner].Wounds & 1u) ? 34 : 33;
+    frame = M11_AssetLoader_Load(&view->assetLoader, (unsigned int)graphic);
+    if (!frame || !frame->loaded || !frame->pixels ||
+        frame->width != 18 || frame->height != 18) return 0;
+    saved_inventory = view->inventoryPanelActive;
+    view->inventoryPanelActive = 0;
+    f31_draw_source_frame(view, actual, 320, 200);
+    view->inventoryPanelActive = saved_inventory;
+    for (int y = 0; y < 18; ++y) for (int x = 0; x < 18; ++x) {
+        uint8_t pixel;
+        if (x != 0 && x != 17 && y != 0 && y != 17) continue;
+        pixel = frame->pixels[y * 18 + x];
+        if (pixel == 12) continue;
+        ++checked;
+        if (actual[(rect.y + y) * 320 + rect.x + x] != pixel) return 0;
+    }
+    return checked > 0;
+}
+
 static int f31_check_inventory_face_borders(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *profile;
@@ -7407,6 +7446,8 @@ int main(void)
               "F31 F0292 C553 presents the selected name and title in source colors");
         CHECK(f31_check_inventory_load(&view),
               "F31 F0292 C554/C555 present native load and maximum in source colors");
+        CHECK(f31_check_status_hand_frame(&view),
+              "F31 F0291 presents native status-hand frame pixels with C12 transparency");
         CHECK(f31_check_inventory_face_borders(&view),
               "F31 F0292 C545/C546 present native normal and wounded borders");
         {

@@ -1,5 +1,9 @@
 # Unreleased development notes
 
+- Correct CSB FM Towns status-hand frame transparency.
+
+- Correct CSB FM Towns entrance opening cadence using the Timer-A clock.
+
 - Correct CSB Atari entrance opening cadence and door edge increments.
 
 - Preserve CSB public object-move sensor ordering through transit chains.
