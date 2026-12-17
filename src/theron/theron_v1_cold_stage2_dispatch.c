@@ -9,6 +9,7 @@
 #include "theron_v1_cold_stage2_cd_return.h"
 #include "theron_v1_cold_startup_tiles.h"
 #include "theron_v1_cold_startup_colors.h"
+#include "theron_v1_cold_startup_boot.h"
 
 TheronStage2DispatchResult theron_v1_cold_stage2_dispatch_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,unsigned *cycles)
@@ -54,7 +55,15 @@ TheronStage2DispatchResult theron_v1_cold_stage2_dispatch_step(
         if (r==THERON_STAGE2_VIDEO_STEP) return THERON_STAGE2_DISPATCH_STEP;
         return THERON_STAGE2_DISPATCH_INVALID;
     }
-    case 0x40f7: case 0x40fa: case 0xe07b: case 0x4b4d: case 0x4b4e: case 0x4b4f:
+    case 0x40fa: case 0x40fd: case 0x4100: case 0x4102: case 0x4105: case 0x4107:
+    case 0x410a: case 0x410c: case 0x410f: case 0x4111: case 0x4114: case 0x4116:
+    case 0x4119: case 0x411b: case 0x411e: case 0x42d1: {
+        TheronV1ColdHostResult r=theron_v1_cold_startup_boot_step(b,c,cycles);
+        if (r==THERON_COLD_HOST_STEP) return THERON_STAGE2_DISPATCH_STEP;
+        if (r==THERON_COLD_HOST_BOUNDARY && c->pc==0x42d1) return THERON_STAGE2_DISPATCH_UNSUPPORTED;
+        return THERON_STAGE2_DISPATCH_INVALID;
+    }
+    case 0x40f7: case 0xe07b: case 0x4b4d: case 0x4b4e: case 0x4b4f:
     case 0x4b50: case 0x4b53: case 0x4b54: case 0x4b57: case 0x4b5a: case 0x4b5b:
     case 0x4b5e: case 0x4b61: case 0x4b68: case 0x4b69: case 0x4b6a: case 0x4b6b:
     case 0x4bb2: case 0x4bb3: case 0x4bb4: case 0x4bb5: case 0x4bb8: case 0x4bb9:

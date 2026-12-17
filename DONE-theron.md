@@ -13695,3 +13695,5 @@ native scene or timing parity.
 - The timed stage-two owner can continue a source-initialized $F104 through the CD command builder, read prefix and hardware selection prefix. It stops before the remaining hardware handshake.
 
 - Source-backed regional startup color initialization is dispatched through the live bus, with an explicit System Card wait boundary and a 64-byte VCE transfer.
+
+- The timed owner executes the source-checked System Card vertical blank wait and regional startup stores through $42D1. CD selection executes live status branches and delay loops to the next hardware call. See [CD selection](docs/theron-cold-cd-selection.md).

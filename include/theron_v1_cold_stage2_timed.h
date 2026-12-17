@@ -16,6 +16,7 @@ typedef struct {
     bool bm_active;
     bool cd_exec_active, cd_exec_read_wait, cd_exec_handoff;
     unsigned cd_prefix_phase;
+    bool colors_wait_active;
     bool bound,busy,faulted,service_wait;
 } TheronV1ColdStage2Timed;
 
@@ -88,6 +89,10 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_exec_step(
 /* Apply the independently completed nested CD_READ RTS to $EBF8. */
 bool theron_v1_cold_stage2_timed_cd_exec_read_resume(
     TheronV1ColdStage2Timed *,const TheronV1ColdCpu *returned);
+/* Execute one live System Card $E07B wait instruction on the shared clock.
+ * READY denotes the validated return to the regional initializer. */
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_colors_wait_step(
+    TheronV1ColdStage2Timed *,TheronV1CpuClockSpeed,uint64_t boundary_budget);
 /* Resume after the actual System Card $E07B wait has returned. */
 bool theron_v1_cold_stage2_timed_colors_resume(
     TheronV1ColdStage2Timed *,const TheronV1ColdCpu *returned);

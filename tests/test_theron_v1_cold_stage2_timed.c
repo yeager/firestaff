@@ -12,9 +12,9 @@ static bool scan(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
 static bool scan_fail(void *ctx,TheronV1HostScanEvent event,unsigned line,int flags)
 { (void)ctx; (void)event; (void)line; (void)flags; return false; }
 static bool read_io(void *ctx,uint32_t addr,uint8_t *v)
-{ (void)ctx; if (addr==0x1ff800u) { *v=0x80; return true; } if (addr==0x1ff803u) { *v=0; return true; } return false; }
+{ (void)ctx; if (addr==0x1ff800u) { *v=0xc0; return true; } if (addr==0x1ff802u) { *v=0xff; return true; } if (addr==0x1ff803u) { *v=0; return true; } return false; }
 static bool write_io(void *ctx,uint32_t addr,uint8_t v)
-{ (void)ctx; (void)v; return addr==0x1ff801u; }
+{ (void)ctx; (void)v; return addr==0x1ff801u || addr==0x1ff800u || addr==0x1ff802u; }
 static bool speed(void *ctx,bool high) { (void)ctx; (void)high; return true; }
 static bool speed_probe(void *ctx,bool high)
 {
@@ -32,7 +32,16 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
     assert(theron_v1_scene_cold_bootstrap_read(track,(size_t)size,md5,&boot)); free(track);
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc); assert(ram && cd && vdc);
-    TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,sizeof backup,NULL,0,read_io,write_io,NULL};
+    uint8_t *rom=NULL;
+    const char *rom_path=getenv("THERON_SYSTEM_CARD");
+    if (rom_path) {
+        FILE *firmware=fopen(rom_path,"rb"); assert(firmware);
+        uint8_t header[512]; rom=malloc(0x40000); assert(rom);
+        assert(fread(header,1,sizeof header,firmware)==sizeof header);
+        assert(fread(rom,1,0x40000,firmware)==0x40000); fclose(firmware);
+    }
+    TheronV1SceneColdBusStorage storage={ram,8192,cd,262144,backup,sizeof backup,rom,
+        rom ? 0x40000u : 0u,read_io,write_io,NULL};
     uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x82,0x83,0x84,0};
     TheronV1ColdCpu cpu={0x4002,0x51,0x23,0x45,0xc0,0x01};
     Theron_V1_BootProfile *profile=calloc(1,sizeof *profile);
@@ -73,13 +82,21 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
             THERON_STAGE2_TIMED_INVALID && !memcmp(&initial,&host->cpu,sizeof initial));
         uint64_t elapsed=line->master.elapsed_master;
         TheronV1ColdStage2TimedResult r=THERON_STAGE2_TIMED_STEP;
-        for (unsigned i=0;i<100 && r==THERON_STAGE2_TIMED_STEP;i++)
+        for (unsigned i=0;i<100000 && r==THERON_STAGE2_TIMED_STEP;i++) {
             r=theron_v1_cold_stage2_timed_cd_prefix_step(timed,THERON_CPU_CLOCK_HIGH,8);
-        assert(r==THERON_STAGE2_TIMED_CD_HARDWARE && host->cpu.pc==0xe913);
-        assert(timed->service_wait && timed->cd_prefix_phase==3 && !timed->faulted);
+            if (r==THERON_STAGE2_TIMED_FRAME) {
+                assert(theron_v1_cold_stage2_timed_next_frame(timed));
+                int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+                while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+                assert(theron_v1_cold_stage2_timed_drain(timed,8)==THERON_STAGE2_TIMED_READY);
+                r=THERON_STAGE2_TIMED_STEP;
+            }
+        }
+        assert(r==THERON_STAGE2_TIMED_CD_HARDWARE && host->cpu.pc==0xe933);
+        assert(timed->service_wait && timed->cd_prefix_phase==4 && !timed->faulted);
         assert(line->master.elapsed_master>elapsed && ram[0x280]==2 && ram[0xf9]==16);
         assert(!theron_v1_cold_stage2_timed_cd_exec_read_resume(timed,&initial));
-        free(native); free(profile); free(vdc); free(cd); free(ram); return;
+        free(native); free(profile); free(vdc); free(cd); free(ram); free(rom); return;
     }
     if (bm_case) {
         /* Start at the authenticated caller, using a controlled formatted
@@ -215,11 +232,29 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
         for (unsigned i=0;i<8 && color==THERON_STAGE2_TIMED_STEP;i++)
             color=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
         assert(color==THERON_STAGE2_TIMED_SERVICE && host->cpu.pc==0xe07b);
-        /* The wait is owned externally until the firmware wait is bound. */
-        TheronV1ColdCpu after_wait=host->cpu;
-        after_wait.pc=(uint16_t)((boot.bytes[0xf8]==0xb2 ? 0x4bb2 : 0x4b4d)+6u);
-        after_wait.sp+=2;
-        assert(theron_v1_cold_stage2_timed_colors_resume(timed,&after_wait));
+        if (rom) {
+        /* Advance the real firmware wait against the live mapped timer.
+         * Change the timer after the first read to release the polling loop. */
+        TheronV1ColdStage2TimedResult wait=THERON_STAGE2_TIMED_STEP;
+        for (unsigned i=0;i<64 && wait==THERON_STAGE2_TIMED_STEP;i++) {
+            if (host->cpu.pc==0xe3c1) ram[0x241]++;
+            wait=theron_v1_cold_stage2_timed_colors_wait_step(timed,THERON_CPU_CLOCK_HIGH,8);
+            if (wait==THERON_STAGE2_TIMED_FRAME) {
+                assert(theron_v1_cold_stage2_timed_next_frame(timed));
+                int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+                while (audio.pending) assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+                assert(theron_v1_cold_stage2_timed_drain(timed,8)==THERON_STAGE2_TIMED_READY);
+                wait=THERON_STAGE2_TIMED_STEP;
+            }
+        }
+        assert(wait==THERON_STAGE2_TIMED_READY && !timed->service_wait);
+        } else {
+            /* The optional firmware reference is unavailable for this test. */
+            TheronV1ColdCpu after_wait=host->cpu;
+            after_wait.pc=(uint16_t)((boot.bytes[0xf8]==0xb2 ? 0x4bb2 : 0x4b4d)+6u);
+            after_wait.sp+=2;
+            assert(theron_v1_cold_stage2_timed_colors_resume(timed,&after_wait));
+        }
         for (unsigned i=0;i<16 && host->cpu.pc!=0x40fa;i++) {
             TheronV1ColdStage2TimedResult step=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
             if (step==THERON_STAGE2_TIMED_FRAME) {
@@ -230,8 +265,9 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
             } else assert(step==THERON_STAGE2_TIMED_STEP);
         }
         assert(host->cpu.pc==0x40fa);
-        assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_UNSUPPORTED);
-        free(native); free(profile); free(vdc); free(cd); free(ram); return;
+        assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_STEP);
+        assert(host->cpu.pc==0x40fd);
+        free(native); free(profile); free(vdc); free(cd); free(ram); free(rom); return;
     }
     TheronV1ColdCpu before=host->cpu;
     assert(theron_v1_cold_stage2_timed_step(timed,99,4)==THERON_STAGE2_TIMED_INVALID);
@@ -327,7 +363,7 @@ static void check(const char *path,const char *md5,bool bm_case,bool cd_case)
     assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_FAILED);
     assert(timed->faulted && timed->pending_master && host->cpu.pc==0x4010);
     assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_FAILED);
-    free(native); free(profile);
+    free(native); free(profile); free(rom);
     free(vdc); free(cd); free(ram);
 }
 int main(void)
