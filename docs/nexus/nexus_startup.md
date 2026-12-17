@@ -2505,3 +2505,12 @@ The M11 title callback uploads the composed eight-bit RGB channels directly.
 The retail M11 input test compares the host pixels and all palette entries
 for each Japanese menu selection with the source-bound renderer. This
 checks the host handoff and does not establish gameplay viewport parity.
+
+### Native Japanese menu presentation
+
+The Japanese menu and Configuration foreground are presented at 320x224
+through the RGBA host path. Mouse and touch coordinates use the presented
+native dimensions. Other title phases retain their existing route. The
+retail host test compares every RGBA pixel across menu selections and
+Configuration rows, including insufficient output capacity. The native
+route preserves the current source-bound composition limits.

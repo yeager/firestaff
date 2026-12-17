@@ -18,6 +18,7 @@
 #include "dm1_v1_raw_keyboard_pc34_compat.h"
 #include "m11_dm1_cli_source_ui_wait.h"
 #include "nexus_v1_engine.h"
+#include "nexus_v1_retail_title_menu_renderer.h"
 #include "nexus_v1_hud_hit_rects.h"
 #include "dm1_entrance_m11.h"
 #include "firestaff_po_loader.h"
@@ -344,6 +345,19 @@ static int m11_dm2_host_save_log_allowed(const M11_GameViewState* gameView)
 
 int M11_ResolveScaleModeForWindowMode(int requestedScaleMode, int windowMode);
 static int m11_running_from_macos_app_bundle(void);
+/* The admitted Japanese menu is presented at Saturn's full 320x224 size. */
+static int m11_nexus_native_title_menu_active(const M11_GameViewState *view)
+{
+    const Nexus_TitleScreen *title;
+    if (!view || view->sourceKind != M11_GAME_SOURCE_NEXUS_DGN ||
+        !view->nexusState.title_active ||
+        !view->nexusState.retail_title_menu.menu_active ||
+        !view->nexusTitleScreen) return 0;
+    title = (const Nexus_TitleScreen *)view->nexusTitleScreen;
+    return title->retail_menu_source_region == NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE &&
+           title->retail_menu_layout_valid && title->retail_menu_nbg0_bitmap;
+}
+
 static int m11_map_window_pointer_to_game_source(const M11_GameViewState* gameView,
                                                  int windowX,
                                                  int windowY,
@@ -1570,6 +1584,11 @@ static int m11_map_window_pointer_to_game_source(
                                            &framebufferX, &framebufferY)) {
         return 0;
     }
+    if (m11_nexus_native_title_menu_active(gameView)) {
+        *outX = framebufferX;
+        *outY = framebufferY;
+        return 1;
+    }
     /* F31J C06 owns an observed native 640x400 selector.  Its coordinates
      * are already the renderer's source coordinates; M11's 320x200 mapping
      * must not halve its hit rectangles. */
@@ -1687,6 +1706,11 @@ static int m11_map_window_touch_to_game_source(
         !M11_Render_MapWindowToFramebuffer(windowX, windowY,
                                            &framebufferX, &framebufferY)) {
         return 0;
+    }
+    if (m11_nexus_native_title_menu_active(gameView)) {
+        *outX = framebufferX;
+        *outY = framebufferY;
+        return 1;
     }
     /* F31J C06 owns an observed native 640x400 selector. Keep its
      * source-native touch coordinates just like the mouse route. */
@@ -1902,6 +1926,19 @@ static int m11_present_game_frame(const M11_GameViewState* gameView,
 
     if (outPresentedFrame) {
         *outPresentedFrame = NULL;
+    }
+    if (m11_nexus_native_title_menu_active(gameView)) {
+        static unsigned char nexus_title_rgba[NEXUS_FB_W * NEXUS_FB_H * 4];
+        if (nexus_v1_retail_title_menu_render_native_rgba(
+                (const Nexus_TitleScreen *)gameView->nexusTitleScreen,
+                &gameView->nexusState.retail_title_menu,
+                gameView->nexusState.title_frame - nexus_title_boot_warning_frames(),
+                nexus_title_rgba, sizeof(nexus_title_rgba))) {
+            M11_Render_SetV2PresentationActive(0);
+            M11_Render_SetModernPresentationActive(0);
+            result = M11_Render_PresentRGBA(nexus_title_rgba, NEXUS_FB_W, NEXUS_FB_H);
+            return result == M11_RENDER_OK;
+        }
     }
     /* QuickTime Cinepak is a 24-bit true-colour source. Keep its decoded
      * channels intact instead of reducing every movie frame to RGB332 before

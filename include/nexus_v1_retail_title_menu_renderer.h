@@ -21,6 +21,12 @@ int nexus_v1_retail_title_menu_render(const Nexus_TitleScreen *title,
                                      Nexus_Framebuffer *framebuffer,
                                      int animation_frame);
 
+/* Render the admitted Japanese menu at its full 320x224 native size.
+ * The caller supplies RGBA32 storage. Failure leaves it unchanged. */
+int nexus_v1_retail_title_menu_render_native_rgba(
+    const Nexus_TitleScreen *title, const Nexus_V1_RetailTitleMenuState *state,
+    int animation_frame, uint8_t *rgba, size_t capacity);
+
 #ifdef __cplusplus
 }
 #endif

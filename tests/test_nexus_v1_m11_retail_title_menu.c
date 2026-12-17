@@ -19,10 +19,12 @@ static int check_live_japanese_menu_draw(M11_GameViewState *state,
 {
     Nexus_Framebuffer *expected = malloc(sizeof(*expected));
     uint8_t *actual = malloc(NEXUS_FB_W * NEXUS_FB_H);
+    uint8_t *native = malloc(NEXUS_FB_W * NEXUS_FB_H * 4U);
     Nexus_V1_RetailTitleMenuState saved = state->nexusState.retail_title_menu;
     unsigned row;
-    int ok = expected && actual;
+    int ok = expected && actual && native;
     if (ok && title->retail_menu_source_region != NEXUS_V1_TITLE_MENU_SOURCE_JAPANESE) {
+        free(native);
         free(actual);
         free(expected);
         return 1;
@@ -50,6 +52,22 @@ static int check_live_japanese_menu_draw(M11_GameViewState *state,
             &state->nexusState.retail_title_menu, expected,
             state->nexusState.title_frame - nexus_title_boot_warning_frames());
         if (ok) {
+            size_t pixel;
+            int frame = state->nexusState.title_frame - nexus_title_boot_warning_frames();
+            memset(native, 0x5a, NEXUS_FB_W * NEXUS_FB_H * 4U);
+            ok = !nexus_v1_retail_title_menu_render_native_rgba(title, menu, frame,
+                     native, NEXUS_FB_W * NEXUS_FB_H * 4U - 1U) && native[0] == 0x5a &&
+                 nexus_v1_retail_title_menu_render_native_rgba(title, menu, frame,
+                     native, NEXUS_FB_W * NEXUS_FB_H * 4U);
+            for (pixel = 0; ok && pixel < NEXUS_FB_W * NEXUS_FB_H; ++pixel) {
+                uint32_t color = expected->palette[expected->color_buffer[pixel]];
+                ok = native[pixel * 4U] == (uint8_t)(color >> 16) &&
+                     native[pixel * 4U + 1U] == (uint8_t)(color >> 8) &&
+                     native[pixel * 4U + 2U] == (uint8_t)color &&
+                     native[pixel * 4U + 3U] == 255U;
+            }
+        }
+        if (ok) {
             M11_GameView_Draw(state, actual, NEXUS_FB_W, NEXUS_FB_H);
             uint8_t palette[256][3];
             unsigned color;
@@ -65,6 +83,7 @@ static int check_live_japanese_menu_draw(M11_GameViewState *state,
         }
     }
     state->nexusState.retail_title_menu = saved;
+    free(native);
     free(actual);
     free(expected);
     return ok;
