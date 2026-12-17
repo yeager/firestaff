@@ -13400,6 +13400,23 @@ void m11_csb_draw_amiga_champion_bars(
     }
 }
 
+/* CHAMDRAW.C F0292 blits the C037/C039/C038 shield borders in
+ * reverse list order, treating C10 (flesh) as transparent. */
+int m11_csb_blit_amiga_shield_border(const M11_AssetSlot *border,
+    unsigned char *fb, int width, int height, int champion)
+{
+    if (!border || !border->loaded || !border->pixels ||
+        border->width != 67u || border->height != 29u ||
+        !fb || width < 320 || height < 200 || champion < 0 || champion >= 4)
+        return 0;
+    for (int y = 0; y < 29; ++y)
+        for (int x = 0; x < 67; ++x) {
+            unsigned char pixel = border->pixels[y * 67 + x];
+            if (pixel != 10u) fb[(size_t)y * (size_t)width + 69u * (unsigned)champion + x] = pixel;
+        }
+    return 1;
+}
+
 /* CHAMDRAW.C F0292 fills the living C151..C154 status zone with
  * C12, or blits the opaque C008 dead-champion graphic into that zone. */
 int m11_csb_paint_amiga_status_box(const M11_AssetSlot *dead,
@@ -13871,6 +13888,22 @@ static int m11_csb_present_amiga_runtime_surface(
                 M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, 8u);
             if (!m11_csb_paint_amiga_status_box(dead, framebuffer, framebuffer_width,
                                                 framebuffer_height, i, alive)) goto done;
+            if (alive) {
+                const CSB_V1_PartyState *party = &profile->runtime.party_state;
+                /* F0292 collects fire, spell, physical, then pops the list.
+                 * The physical border therefore lies beneath the other two. */
+                const unsigned int borders[3] = {37u, 39u, 38u};
+                const int enabled[3] = {
+                    party->ShieldDefense > 0 ||
+                        (int16_t)party->Champions[i].ShieldStrength != 0,
+                    party->SpellShieldDefense > 0, party->FireShieldDefense > 0
+                };
+                for (int j = 0; j < 3; ++j) {
+                    if (enabled[j] && !m11_csb_blit_amiga_shield_border(
+                        M11_AssetLoader_Load((M11_AssetLoader *)&state->assetLoader, borders[j]),
+                        framebuffer, framebuffer_width, framebuffer_height, i)) goto done;
+                }
+            }
         }
     }
     for (row = 0; row < expected_height; ++row) {

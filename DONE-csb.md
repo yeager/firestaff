@@ -1,3 +1,9 @@
+## Amiga champion shield borders (2026-12-17)
+
+F0292 now composites the native physical, spell and fire shield borders
+in source order with C10 transparency. A raster fixture checks bounds and
+overlap.
+
 ## Amiga status boxes and creature sight (2026-12-17)
 
 F0292 restores native living and dead champion status boxes. F0202 rejects

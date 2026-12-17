@@ -22,6 +22,8 @@ void m11_csb_draw_amiga_champion_bars(
 static void put16_be(unsigned char *p, unsigned int v)
 { p[0] = (unsigned char)(v >> 8); p[1] = (unsigned char)v; }
 
+int m11_csb_blit_amiga_shield_border(const M11_AssetSlot *, unsigned char *,
+                                      int, int, int);
 int m11_csb_paint_amiga_status_box(const M11_AssetSlot *, unsigned char *,
                                     int, int, int, int);
 
@@ -71,6 +73,24 @@ int main(void)
         CHECK(!m11_csb_paint_amiga_status_box(&dead, frame, 320, 200, 4, 0));
         dead.width = 66;
         CHECK(!m11_csb_paint_amiga_status_box(&dead, frame, 320, 200, 0, 0));
+    }
+    memset(frame, 0xEE, sizeof(frame));
+    {
+        M11_AssetSlot border = {0};
+        unsigned char pixels[67 * 29];
+        memset(pixels, 10, sizeof(pixels));
+        pixels[0] = 3; pixels[67 * 29 - 1] = 6;
+        border.loaded = 1; border.width = 67; border.height = 29; border.pixels = pixels;
+        memset(frame, 12, sizeof(frame));
+        CHECK(m11_csb_blit_amiga_shield_border(&border, frame, 320, 200, 1));
+        CHECK(frame[69] == 3 && frame[28 * 320 + 135] == 6);
+        CHECK(frame[70] == 12 && frame[68] == 12 && frame[136] == 12);
+        pixels[0] = 10; pixels[1] = 7;
+        CHECK(m11_csb_blit_amiga_shield_border(&border, frame, 320, 200, 1));
+        CHECK(frame[69] == 3 && frame[70] == 7);
+        border.width = 66;
+        CHECK(!m11_csb_blit_amiga_shield_border(&border, frame, 320, 200, 1));
+        CHECK(!m11_csb_blit_amiga_shield_border(NULL, frame, 320, 200, 1));
     }
     memset(frame, 0xEE, sizeof(frame));
     view->candidateMirrorPanelActive = 1;
