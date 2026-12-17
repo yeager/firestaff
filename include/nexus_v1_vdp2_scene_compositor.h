@@ -43,6 +43,22 @@ int nexus_v1_vdp2_scene_compose_gameplay(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
     Nexus_V1_Vdp2SceneGameplayReceipt *receipt);
 
+typedef struct {
+    Nexus_V1_SceneVdp1BatchReceipt draws;
+    Nexus_V1_Vdp2SceneGameplayReceipt composition;
+} Nexus_V1_SceneFrameReceipt;
+
+/* Render ordered source-bound VDP1 draws over input->display, then compose
+ * with the same frame's VDP2 state. A zero draw count composes the supplied
+ * display directly. The caller owns ordering, base contents and state binding.
+ * Output and receipt are unchanged if either stage fails. */
+int nexus_v1_vdp2_scene_render_gameplay(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    const uint8_t *dgn, int dgn_size, int source_hash_verified,
+    const Nexus_V1_SceneVdp1Bank *bank, const Nexus_V1_SceneVdp1Draw *draws,
+    size_t count, Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    Nexus_V1_SceneFrameReceipt *receipt);
+
 /* Convert the composed frame to SDL RGBA32 byte order for the host renderer.
  * The output buffer must not overlap the frame. */
 int nexus_v1_vdp2_scene_rgba_bytes(const Nexus_V1_Vdp2SceneFrame *frame,

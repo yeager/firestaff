@@ -18,6 +18,7 @@ int main(int argc, char **argv)
 {
     Nexus_V1_SceneVdp1WordSurface *display = malloc(sizeof(*display));
     Nexus_V1_Vdp2SceneFrame *frame = malloc(sizeof(*frame));
+    Nexus_V1_Vdp2SceneFrame *composed = malloc(sizeof(*composed));
     uint8_t *fbs = malloc(NEXUS_V1_SATURN_VDP1_VRAM_BYTES);
     uint8_t *vram = malloc(NEXUS_V1_SATURN_VDP2_VRAM_BYTES);
     uint8_t *cram = malloc(NEXUS_V1_SATURN_VDP2_CRAM_BYTES);
@@ -25,9 +26,10 @@ int main(int argc, char **argv)
     uint8_t *reference = malloc(NEXUS_FB_W * NEXUS_FB_H * 4U);
     Nexus_V1_Vdp2SceneInput input = {0};
     Nexus_V1_Vdp2SceneGameplayReceipt receipt;
+    Nexus_V1_SceneFrameReceipt frame_receipt = {0};
     size_t x, y, matches = 0;
     int result = 1;
-    if ((argc != 6 && argc != 7) || !display || !frame || !fbs || !vram || !cram || !reference)
+    if ((argc != 6 && argc != 7) || !display || !frame || !composed || !fbs || !vram || !cram || !reference)
         goto done;
     if (!read_exact(argv[1], fbs, NEXUS_V1_SATURN_VDP1_VRAM_BYTES) ||
         !read_exact(argv[2], vram, NEXUS_V1_SATURN_VDP2_VRAM_BYTES) ||
@@ -72,6 +74,15 @@ int main(int argc, char **argv)
         !receipt.valid || receipt.vdp1_rgb_pixels != 65500 ||
         receipt.vdp1_palette_pixels != 491 || receipt.nbg0_pixels != 2110 ||
         receipt.nbg1_pixels != 74 || receipt.nbg2_pixels != 3505) goto done;
+    memset(composed, 0x55, sizeof(*composed));
+    if (!nexus_v1_vdp2_scene_render_gameplay(composed, &input, NULL, 0, 0,
+            NULL, NULL, 0, NULL, &frame_receipt) ||
+        !frame_receipt.composition.valid || frame_receipt.draws.commands ||
+        memcmp(frame, composed, sizeof(*frame))) goto done;
+    input.display_state_verified = 0;
+    if (nexus_v1_vdp2_scene_render_gameplay(composed, &input, NULL, 0, 0,
+            NULL, NULL, 0, NULL, &frame_receipt) ||
+        memcmp(frame, composed, sizeof(*frame))) goto done;
     for (x = 0; x < NEXUS_FB_W * NEXUS_FB_H; ++x) {
         uint32_t color = frame->rgba[x];
         if ((uint8_t)(color >> 16U) == reference[x * 4U] &&
@@ -82,6 +93,6 @@ int main(int argc, char **argv)
            (unsigned)(NEXUS_FB_W * NEXUS_FB_H));
     if (matches == NEXUS_FB_W * NEXUS_FB_H) result = 0;
 done:
-    free(reference); free(cram); free(vram); free(fbs); free(frame); free(display);
+    free(reference); free(cram); free(vram); free(fbs); free(composed); free(frame); free(display);
     return result;
 }

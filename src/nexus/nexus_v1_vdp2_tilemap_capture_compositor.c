@@ -1219,3 +1219,37 @@ done:
     *receipt = result;
     return ok;
 }
+
+int nexus_v1_vdp2_scene_render_gameplay(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    const uint8_t *dgn, int dgn_size, int verified,
+    const Nexus_V1_SceneVdp1Bank *bank, const Nexus_V1_SceneVdp1Draw *draws,
+    size_t count, Nexus_V1_SceneVdp1RasterWorkspace *workspace,
+    Nexus_V1_SceneFrameReceipt *receipt)
+{
+    Nexus_V1_SceneFrameReceipt result = {0};
+    Nexus_V1_SceneVdp1WordSurface *display = NULL, *scratch = NULL;
+    Nexus_V1_Vdp2SceneInput composed;
+    int ok = 0;
+    if (!output || !input || !input->display || !input->display_state_verified ||
+        !receipt) return 0;
+    composed = *input;
+    if (count) {
+        display = malloc(sizeof(*display));
+        scratch = malloc(sizeof(*scratch));
+        if (!display || !scratch) goto done;
+        *display = *input->display;
+        if (!nexus_v1_scene_vdp1_rasterize_bank_batch(display, scratch, dgn,
+                dgn_size, verified, bank, draws, count, workspace, &result.draws))
+            goto done;
+        composed.display = display;
+    }
+    if (!nexus_v1_vdp2_scene_compose_gameplay(output, &composed,
+                                               &result.composition)) goto done;
+    *receipt = result;
+    ok = 1;
+done:
+    free(scratch);
+    free(display);
+    return ok;
+}

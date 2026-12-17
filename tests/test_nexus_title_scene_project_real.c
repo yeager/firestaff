@@ -7,6 +7,7 @@
 #include "nexus_v1_scene_depth_bucket.h"
 #include "nexus_v1_scene_vram_pool.h"
 #include "nexus_v1_scene_vdp1_raster.h"
+#include "nexus_v1_vdp2_scene_compositor.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -292,6 +293,19 @@ int main(int argc, char **argv)
                         dgn, dgn_size, 1, &bank, draws, 2, &ws, &br) ||
                     br.commands != 2 || memcmp(&raster_a, &raster_b, sizeof(raster_a))) return 25;
                 unchanged = br;
+                {
+                    static Nexus_V1_Vdp2SceneFrame frame;
+                    Nexus_V1_Vdp2SceneInput input = {0};
+                    Nexus_V1_SceneFrameReceipt fr = {0}, before = fr;
+                    input.display = &raster_a;
+                    input.display_state_verified = 1;
+                    memset(&frame, 0x55, sizeof(frame));
+                    /* A valid source batch cannot publish without VDP2 state. */
+                    if (nexus_v1_vdp2_scene_render_gameplay(&frame, &input, dgn,
+                            dgn_size, 1, &bank, draws, 2, &ws, &fr) ||
+                        frame.rgba[0] != UINT32_C(0x55555555) ||
+                        memcmp(&fr, &before, sizeof(fr))) return 27;
+                }
                 draws[1].face = NULL;
                 if (nexus_v1_scene_vdp1_rasterize_bank_batch(&raster_b, &batch_scratch,
                         dgn, dgn_size, 1, &bank, draws, 2, &ws, &br) ||

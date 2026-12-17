@@ -2396,3 +2396,12 @@ draw passes its source and VRAM checks. The retail title projection test compare
 two draws against individual submissions, including a failed second draw that
 must leave the output and receipt unchanged. The caller still owns ordering and
 same-frame state; this batch path does not infer either from the title test.
+
+The gameplay frame entry point combines the ordered VDP1 batch with the
+bounded VDP2 compositor. It starts from the caller's VDP1 display surface and
+publishes the composed frame only when both stages succeed. A zero-draw call
+composes an already populated surface. The frame-300 retail capture test checks
+that route against all 71,680 reference pixels. The title projection test
+checks that a valid source batch cannot publish when VDP2 state is missing.
+The live engine still needs to supply a complete ordered draw list and
+same-frame VDP2 state.
