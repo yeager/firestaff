@@ -390,6 +390,12 @@ static void test_real_data(void) {
 }
 
 int main(void) {
+    /* Independent source oracle: ACTIDRAW.C MEDIA609 G0498. */
+    for (unsigned int color = 0; color < 256u; ++color) {
+        ASSERT(csb_v1_fmtowns_action_icon_color((uint8_t)color) ==
+                   (color == 11u ? 4u : 0u),
+               "F31 action palette uses native G0498");
+    }
     test_probe_null();
     test_probe_wrong_marker();
     test_probe_wrong_count();

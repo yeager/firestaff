@@ -2447,3 +2447,7 @@ For native Amiga and FM Towns D0 side corridors, visible teleporter fields
 now draw in left-to-right source order when the lanes have no dynamic effects
 or ceiling pits. Focused pixel tests cover visible and hidden fields. Other
 side-field combinations and original-frame comparisons remain open.
+
+F31 action icons now use the native MEDIA609 G0498 palette mapping rather
+than the DM1 action mapping. A focused test checks all source color values;
+the original-media final-pixel test is updated but still requires F31 media.

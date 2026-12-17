@@ -1,6 +1,7 @@
 # Unreleased development notes
 
 - Draw visible native CSB teleporters in empty D0 side corridors.
+- Correct CSB FM Towns action icon colors using the native palette.
 
 - Correct CSB native field and projectile drawing order, F31J champion names,
   SWITCHTW timing and stamina underflow handling.

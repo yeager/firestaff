@@ -5865,8 +5865,8 @@ int main(void)
                         if (!decoded.valid || decoded.width != 256 || decoded.height != 32) continue;
                     }
                     /* OBJECT.C F0036:32 icons per atlas,16 per row;
-                     * ACTIDRAW.C F0386:264-281 uses G0498's12->4 action
-                     * palette rewrite, then centers16x16 in C089..C092. */
+                     * ACTIDRAW.C F0386:264-281 uses MEDIA609 G0498:
+                     * 11 becomes 4, every other color becomes 0. */
                     for (int y = 0; y < cellH; ++y)
                         for (int x = 0; x < 20; ++x) {
                             uint8_t expected = champ->hp.current ? 4 : 0;
@@ -5874,8 +5874,7 @@ int main(void)
                             if (icon >= 0 && x >= 2 && x < 18 && iy >= 0 && iy < 16) {
                                 int sx = (icon % 16) * 16 + x - 2;
                                 int sy = ((icon % 32) / 16) * 16 + iy;
-                                expected = atlas[sy * 256 + sx];
-                                if (expected == 12) expected = 4;
+                                expected = atlas[sy * 256 + sx] == 11u ? 4u : 0u;
                             }
                             if (framebuffer[(cellY + y) * 320 + 233 + 22 * slot + x] != expected)
                                 ++mismatch;

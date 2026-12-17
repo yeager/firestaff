@@ -70514,13 +70514,16 @@ static int m11_draw_dm_object_icon_index(const M11_GameViewState* state,
             if (fbX < 0 || fbX >= framebufferWidth) continue;
             px = (unsigned char)(slot->pixels[
                 (srcY + y) * (int)slot->width + srcX + x] & M11_FB_INDEX_MASK);
-            /* ACTIDRAW.C applies G0498 palette changes only for
-             * action-area object icons: color 12 is remapped to C04 cyan.
-             * Inventory slot icons use F0038_OBJECT_DrawIconInSlotBox and
-             * are blitted directly, without this palette rewrite. */
-            px = (unsigned char)
-                dm1_v1_champion_panel_action_icon_map_palette_color_pc34(
-                    px, applyActionPalette ? true : false);
+            if (applyActionPalette && state->sourceKind == M11_GAME_SOURCE_CSB_BOOT &&
+                m11_csb_is_fmtowns_profile((const CSB_V1_BootProfile *)state->csbBootProfile)) {
+                px = csb_v1_fmtowns_action_icon_color(px);
+            } else {
+                /* The DM1 action palette maps 12 to cyan. Inventory slot
+                 * icons are blitted without this palette rewrite. */
+                px = (unsigned char)
+                    dm1_v1_champion_panel_action_icon_map_palette_color_pc34(
+                        px, applyActionPalette ? true : false);
+            }
             framebuffer[fbY * framebufferWidth + fbX] = px;
         }
     }
