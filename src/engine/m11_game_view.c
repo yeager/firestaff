@@ -6861,6 +6861,67 @@ static int m11_csb_atari_st_draw_spell_area(
     return 1;
 }
 
+/* ReDMCSB ACTIDRAW.C F0387:323-326 and F0386:235-288 (S20/S21).
+ * The idle action area is a separate screen surface from C232's movement
+ * and spell boxes. F0036 extracts the native 16x16 icon; G0498 maps only
+ * source color 12 to cyan and all other source colors to black. */
+static int m11_csb_atari_st_draw_idle_action_area(
+    M11_GameViewState *state, const CSB_V1_BootProfile *profile, uint8_t *pixels)
+{
+    const uint8_t *sources[4] = {NULL, NULL, NULL, NULL};
+    DM1_V1_ObjectIconSourceZonePc34 zones[4];
+    int count, i;
+    if (!state || !profile || !pixels || !profile->runtime.party_state_valid ||
+        profile->runtime.acting_champion_ordinal) return 0;
+    count = profile->runtime.party_state.ChampionCount;
+    if (count < 0 || count > 4) return 0;
+    /* Resolve all source material before changing the page. */
+    for (i = 0; i < count; ++i) {
+        const CSB_V1_Champion *champion = &profile->runtime.party_state.Champions[i];
+        uint16_t hand = champion->Slots[CSB_V1_SLOT_ACTION_HAND];
+        int icon = 201, width = 0, height = 0;
+        if (!champion->CurrentHealth) continue;
+        if (hand != THING_NONE && hand != THING_ENDOFLIST) {
+            if (!csb_v1_boot_runtime_object_action_set_index_pc34(profile, hand)) {
+                icon = -1; /* F0386 leaves the cyan bitmap for non-actions. */
+            } else {
+                icon = csb_v1_boot_runtime_object_icon_index_pc34(profile, hand);
+            }
+        }
+        if (icon < 0) continue;
+        if (!dm1_v1_object_icon_source_zone_pc34(icon, &zones[i]) ||
+            !m11_csb_csbwin_hud_source_resolver(state, zones[i].graphic_index,
+                                               &sources[i], &width, &height) ||
+            !sources[i] || zones[i].x + 16 > width || zones[i].y + 16 > height)
+            return 0;
+        /* Native atlas rows are 256 pixels wide for all seven F0036 pages. */
+        if (width != 256) return 0;
+    }
+    for (int y = 77; y <= 121; ++y) memset(pixels + y * 320 + 224, 0, 96u);
+    for (i = 0; i < count; ++i) {
+        const CSB_V1_Champion *champion = &profile->runtime.party_state.Champions[i];
+        int left = 233 + 22 * i;
+        if (!champion->CurrentHealth) continue;
+        for (int y = 86; y <= 120; ++y)
+            memset(pixels + y * 320 + left, 4, 20u);
+        if (sources[i]) {
+            for (int y = 0; y < 16; ++y)
+                for (int x = 0; x < 16; ++x) {
+                    unsigned char color = sources[i][(zones[i].y + y) * 256 + zones[i].x + x];
+                    pixels[(95 + y) * 320 + left + 2 + x] = color == 12u ? 4u : 0u;
+                }
+        }
+        if ((champion->Attributes & 0x0008u) ||
+            profile->runtime.candidate_champion_ordinal || state->resting ||
+            profile->runtime.csbwin_party_sleeping) {
+            for (int y = 86; y <= 120; ++y)
+                for (int x = left; x < left + 20; ++x)
+                    if (((x ^ y) & 1) != 0) pixels[y * 320 + x] = 0;
+        }
+    }
+    return 1;
+}
+
 static int m11_csb_present_atari_st_runtime_hud(
     M11_GameViewState *state, unsigned char *framebuffer,
     int framebuffer_width, int framebuffer_height)
@@ -6924,6 +6985,7 @@ static int m11_csb_present_atari_st_runtime_hud(
     }
     /* C232's static magic material is completed by the live F0394 pass. */
     (void)m11_csb_atari_st_draw_spell_area(state, profile, candidate);
+    (void)m11_csb_atari_st_draw_idle_action_area(state, profile, candidate);
     if (state->inventoryPanelActive) {
         const uint8_t *inventory_pixels = NULL;
         int inventory_width = 0;
@@ -13145,6 +13207,28 @@ static const char *m11_csb_amiga_f0351_text(
     return csb_v1_runtime_language_text_c700(&profile->runtime, index);
 }
 
+/* PANEL.C F0354 redraws the inventory champion's own portrait, then
+ * hatches C175 while Event71Count_Invisibility is nonzero. The saved
+ * CHAMPION.Portrait is authoritative even for a custom portrait. */
+static void m11_csb_draw_amiga_inventory_status_portrait(
+    const M11_GameViewState *state, const CSB_V1_BootProfile *profile,
+    unsigned char *fb, int width, int height)
+{
+    int owner;
+    const CSB_V1_Champion *champ;
+    if (!state || !profile || !fb || !state->inventoryPanelActive ||
+        state->candidateMirrorPanelActive || state->candidateMirrorRenameActive ||
+        !profile->runtime.party_state_valid) return;
+    owner = m11_inventory_champion_index(state);
+    if (owner < 0 || owner >= profile->runtime.party_state.ChampionCount ||
+        owner >= CSB_V1_MAX_CHAMPIONS) return;
+    champ = &profile->runtime.party_state.Champions[owner];
+    if (!champ->CurrentHealth) return;
+    (void)CSB_ChampionPanel_BlitPackedStatusPortrait(
+        champ->Portrait, sizeof(champ->Portrait), fb, width, height, owner,
+        profile->runtime.csbwin_character_tail_invisible != 0u);
+}
+
 /* CHAMDRAW.C F0292 clears C159+n and prints C163+n for each
  * living non-inventory champion. A31/A35 C696 uses (69*n,0) for
  * C151+n, a 43x7 name box, and an x=1 text origin. */
@@ -13592,6 +13676,8 @@ static int m11_csb_present_amiga_runtime_surface(
             memcpy(destination, source, (size_t)expected_width);
         }
     }
+    m11_csb_draw_amiga_inventory_status_portrait(
+        state, profile, framebuffer, framebuffer_width, framebuffer_height);
     m11_csb_draw_amiga_status_names(
         state, profile, framebuffer, framebuffer_width, framebuffer_height);
     if (!m11_csb_draw_amiga_inventory_slots(

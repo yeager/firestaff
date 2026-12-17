@@ -1,3 +1,28 @@
+## CSB Fuse sensors and projectile cell matching (2026-12-17)
+
+Atari F0387/F0386 now composes the idle action area from native icon
+material and the original G0498 palette. Disabled, candidate and resting
+icons use the source hatch phase. The viewport retention test excludes
+this independently updated overlay.
+Amiga F0354 now draws the selected champion's packed portrait and applies
+the native invisibility hatch. The portrait compositor has a bounded pixel
+test; a matched original gameplay capture remains open.
+
+F0225 can move an isolated Chaos group onto a single remote
+C001, C002 or C007 sensor. The existing F0276 sensor route applies its effect after
+linking the group. Other sensor chains remain unsupported. F0209 passes
+the packed ActiveGroup.Cells to F0218 as in the source; values above
+three cannot match a projectile cell.
+F0209 also performs the preferred back-row random gate before checking
+creature size and position, preserving the source random sequence.
+An audible sensor requests its switch sound before applying its effect.
+F0209 clears group aspects and pending group events before entering C7
+from an unsuccessful attack or lost group sight.
+Its direct approach route skips a second perception check. F0272 handles
+the bounded local C10 experience effect without queuing a remote event.
+The final failed approach direction also checks the party square before
+choosing whether to enter the blocked branch.
+
 ## Atari formation and CSB creature movement (2026-12-17)
 
 Atari C028 retains its 80-pixel storage width while F0622 reads packed

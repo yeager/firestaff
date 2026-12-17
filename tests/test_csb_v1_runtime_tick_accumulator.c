@@ -6755,11 +6755,10 @@ static void test_c38_red_dragon_launches_source_projectile(void)
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C38 red-dragon failed range roll dispatches through approach");
     CHECK(profile.projectiles.count == 0 &&
-              (test_get_le16(raw, 96) & 0x000Fu) == 6u &&
-              count_queued_event_type(
-                  &profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) == 1 &&
+              (test_get_le16(raw, 96) & 0x000Fu) == 7u &&
+              find_queued_group_boundary(&profile) >= 0 &&
               profile.party_state.Champions[0].CurrentHealth == 500,
-          "failed C38 M003 roll follows C7 rules and re-enters C6 without damage");
+          "failed C38 M003 roll runs toward the party without damage");
 
     make_c38_giggler_steal_fixture(
         &profile, &dungeon, raw, sizeof(raw), 41u);
@@ -9343,6 +9342,141 @@ static void queue_c14_fireball_for_black_flame(
 }
 
 /* F0209 checks the aspect before rejecting an obsolete ordinal. */
+/* F0209:2404 passes packed Cells to F0218, which compares it
+ * directly to the projectile's single cell (the source BUG0_70). */
+/* F0209's final F0202 probe can hit the party while walking
+ * toward an older target, even though F0200 cannot see the party. */
+static void test_c38_last_probe_blocked_by_party(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+
+    printf("\n-- CSB C38 party-blocked final probe --\n");
+    make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 1, 200u, 0u);
+    profile.party_x = 1;
+    profile.party_y = 0;
+    profile.active_group_state[0].directions = 2u; /* South, away from party. */
+    profile.active_group_state[0].target_map_x = 2;
+    profile.active_group_state[0].target_map_y = 1;
+    raw[real_format_square_offset(2, 1)] = 0;
+    raw[real_format_square_offset(1, 2)] = 0;
+    raw[real_format_square_offset(0, 1)] = 0;
+    profile.csbwin_random_seed = test_c38_seed_before_f0228(1u);
+    queue_square_event(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0, 0, 1, 1);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              (test_get_le16(raw, 96) & 0x000fu) == 6u &&
+              find_queued_event_type(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0) >= 0,
+          "C38 last movement probe blocked by the party enters C6");
+}
+
+static void test_c38_walk_to_reached_target(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+
+    printf("\n-- CSB C38 reached last target --\n");
+    make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 1, 200u, 0u);
+    profile.active_group_state[0].directions = 0u;
+    profile.active_group_state[0].target_map_x = 1;
+    profile.active_group_state[0].target_map_y = 1;
+    profile.csbwin_random_seed = test_c38_seed_before_f0228(8u);
+    queue_square_event(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0, 0, 1, 1);
+    {
+        uint32_t expected_seed = 8u; /* Immediately after F0228. */
+        int draw;
+        for (draw = 0; draw < 9; ++draw)
+            (void)test_source_random(&expected_seed, 65536);
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+                  (test_get_le16(raw, 96) & 0x000fu) == 0u &&
+                  (profile.active_group_state[0].directions & 3u) == 3u &&
+                  profile.csbwin_random_seed == expected_seed,
+              "C38 reaching the last target chooses facing without repeating F0228 or F0200");
+    }
+}
+
+static void test_c38_lost_sight_stops_group_attack(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+
+    printf("\n-- CSB C38 lost sight --\n");
+    make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 2, 200u, 100u);
+    profile.active_group_state[0].directions = 0u; /* North, party south. */
+    profile.active_group_state[0].aspect[1] = 0x80u;
+    queue_future_creature_event(
+        &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE,
+        1, 1, profile.game_time + 5u);
+    queue_square_event(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0, 0, 1, 1);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              find_queued_event_type(
+                  &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) < 0 &&
+              (profile.active_group_state[0].aspect[1] & 0x80u) == 0u,
+          "C38 losing whole-group sight calls F0182 before approaching");
+    make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 2, 200u, 100u);
+    raw[86] = CSB_CREATURE_TYPE_RED_DRAGON;
+    profile.active_group_state[0].directions = 0x0au; /* Both south. */
+    profile.active_group_state[0].aspect[1] = 0x80u;
+    profile.csbwin_random_seed = test_c38_seed_before_f0228(8u);
+    queue_future_creature_event(
+        &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE,
+        1, 1, profile.game_time + 5u);
+    queue_square_event(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0, 0, 1, 1);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              find_queued_event_type(
+                  &profile, DM1_EVENT_GROUP_REACTION_DANGER_ON_SQUARE) < 0 &&
+              (profile.active_group_state[0].aspect[1] & 0x80u) == 0u,
+          "C38 failed ranged attack stops the whole group before approaching");
+}
+
+static void test_c38_centered_prefer_back_row_rng(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+
+    printf("\n-- CSB C38 back-row RNG --\n");
+    make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 1, 200u, 0u);
+    raw[86] = 6u; /* Screamer: PREFER_BACK_ROW, quarter-square, no ATTACK_ANY. */
+    profile.active_group_state[0].cells = 0xffu;
+    raw[87] = 0xffu;
+    profile.party_state.Champions[0].Cell = 0u;
+    profile.csbwin_random_seed = test_c38_seed_before_f0228(25u);
+    queue_square_event(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0, 0, 1, 1);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1, "centered Screamer dispatches");
+    {
+        uint32_t expected_seed = 25u; /* state immediately after F0228 */
+        int draw;
+        /* F0209 shuffle, range, PREFER_BACK_ROW, F0207 target,
+         * F0179 deadline, and F0209 attack delay. */
+        for (draw = 0; draw < 6; ++draw)
+            (void)test_source_random(&expected_seed, 65536);
+        CHECK(profile.csbwin_random_seed == expected_seed,
+              "F0209 consumes back-row M004 before the centered-cell test");
+    }
+}
+
+static void test_c38_packed_group_impact_cell(void)
+{
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[160];
+
+    printf("\n-- CSB C38 packed group impact cell --\n");
+    make_c38_wasp_projectile_fixture(&profile, &dungeon, raw, 2, 8u, 100u);
+    profile.active_group_state[0].cells = 4u; /* cells 0 and 1 */
+    raw[87] = 4u;
+    queue_c14_move_for_slot(&profile, raw, 255);
+    queue_square_event(&profile, DM1_EVENT_UPDATE_BEHAVIOR_CREATURE_0, 0, 1, 1);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+              profile.projectiles.count == 1 &&
+              ((test_get_le16(raw, 96) >> 5) & 3u) == 1u &&
+              test_get_le16(raw, 88) == 8u,
+          "C38 packed Cells above 3 cannot match an F0218 projectile cell");
+}
+
 static void test_c38_stale_creature_ordinal(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -15918,8 +16052,9 @@ static void test_f0224_c29_chaos_reaction(void)
 
 /* F0225 picks east first with seed 6; F0267 moves the native C04,
  * then F0180 clears the unusable behavior and schedules C37 at +1. */
-static void test_csb_f0225_chaos_square(uint8_t target_square)
+static void test_csb_f0225_chaos_square(uint8_t target_square, int sensor_type)
 {
+    static uint32_t quiet_requests;
     CSB_V1_RuntimeProfile p;
     CSB_V1_DungeonData *d = calloc(1, sizeof(*d));
     uint8_t *raw = malloc(128);
@@ -15940,9 +16075,28 @@ static void test_csb_f0225_chaos_square(uint8_t target_square)
         test_put_le16(raw, 100, 0xfffe); /* C00 door */
         test_put_le16(raw, 68, 0x0000); /* destination C00 */
     }
+    if (target_square == 0x30) {
+        d->square_first_thing_count = 3;
+        d->thing_data_bases[3] = 100; d->thing_type_counts[3] = 1;
+        test_put_le16(raw, 68, 0x0c00);
+        test_put_le16(raw, 100, 0xfffe);
+        test_put_le16(raw, 102, sensor_type < 0 ? DM1_SENSOR_FLOOR_CREATURE : (uint16_t)sensor_type);
+        test_put_le16(raw, 104, (1 << 2) | (DM1_EFFECT_HOLD << 3) | (3 << 7));
+        if (sensor_type == -1) test_put_le16(raw, 104,
+            (1 << 6) | (1 << 2) | (DM1_EFFECT_HOLD << 3) | (3 << 7));
+        if (sensor_type == -2) test_put_le16(raw, 104, 1 << 11); /* unsupported local */
+        if (sensor_type == -3) {
+            test_put_le16(raw, 104, (1 << 11) | (1 << 2) |
+                (DM1_EFFECT_HOLD << 3) | (3 << 7));
+            test_put_le16(raw, 106, 10 << 4); /* C10 local Steal XP */
+        }
+        if (sensor_type != -3)
+            test_put_le16(raw, 106, 1 << 6); /* door at (1,0) */
+        raw[real_format_square_offset(1, 0)] = 0x80;
+    }
     test_put_le16(raw, 60, 0); test_put_le16(raw, 62, 0); test_put_le16(raw, 64, 1);
     test_put_le16(raw, 66, 0x1000);
-    if ((target_square >> 5) != 4) test_put_le16(raw, 68, 0xffff);
+    if ((target_square >> 5) != 4 && target_square != 0x30) test_put_le16(raw, 68, 0xffff);
     test_put_le16(raw, 70, 0xfffe); raw[74] = 23; raw[75] = 0xff;
     test_put_le16(raw, 84, 0x0207);
     csb_v1_dungeon_set_current(d);
@@ -15951,13 +16105,39 @@ static void test_csb_f0225_chaos_square(uint8_t target_square)
     p.champion_count = p.party_state.ChampionCount = 1;
     p.party_x = 0; p.party_y = 1; p.party_dir = 1; p.game_time = 100;
     p.party_state.Champions[0].CurrentHealth = 100;
+    p.csbwin_last_monster_attack_time = 0;
     p.csbwin_random_seed_valid = 1; p.csbwin_random_seed = 6;
+    if (sensor_type == -2) {
+        CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == -1 &&
+              p.csbwin_random_seed == 6 && p.explosions.count == 0 &&
+              csb_v1_dungeon_get_first_thing(d, 0, 1, 1) == 0x1000 &&
+              csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x0c00,
+              "F0225 leaves local sensor routes unpublished");
+        p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
+        return;
+    }
     CHECK(csb_v1_runtime_fuse_pc34(&p, 0) == 1, "F0225 moves Chaos to the selected non-falling square");
     if ((target_square >> 5) == 4) {
         CHECK(csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0 &&
               test_get_le16(raw, 100) == 0x1000 &&
               test_get_le16(raw, 70) == 0xfffe,
               "F0267 retains the C00 door before the relocated C04");
+    } else if (target_square == 0x30) {
+        int sensor_events = 0;
+        CHECK(csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x0c00 &&
+              test_get_le16(raw, 100) == 0x1000 &&
+              test_get_le16(raw, 102) == 0,
+              "F0276 links Chaos after the floor sensor and disables it");
+        for (i = 0; i < p.timeline_queue.maxEvents; ++i) {
+            const struct DM1_Event_V1 *e = &p.timeline_queue.events[i];
+            if (e->type == DM1_EVENT_DOOR && e->b_mapX == 1 && e->b_mapY == 0 &&
+                e->c_effect == DM1_EFFECT_SET && DM1_MAP_TIME_TIME(e->map_time) == 103)
+                ++sensor_events;
+        }
+        if (sensor_type == -3)
+            CHECK(sensor_events == 0, "F0272 local C10 does not queue a remote event");
+        else
+            CHECK(sensor_events == 1, "F0276 schedules the floor sensor HOLD set at its native delay");
     } else {
         CHECK(csb_v1_dungeon_get_first_thing(d, 0, 1, 1) < 0 &&
               csb_v1_dungeon_get_first_thing(d, 0, 2, 1) == 0x1000,
@@ -15973,6 +16153,16 @@ static void test_csb_f0225_chaos_square(uint8_t target_square)
             p.timeline_queue.events[i].b_mapX == 2 &&
             p.timeline_queue.events[i].b_mapY == 1) ++events;
     CHECK(events == 1, "F0180 schedules destination C37 with source movement priority");
+    if (sensor_type == DM1_SENSOR_FLOOR_CREATURE)
+        quiet_requests = p.audio_runtime.totalRequests;
+    if (sensor_type == -3)
+        CHECK(p.party_state.Champions[0].SkillExperience[8] == 300 &&
+              p.party_state.Champions[0].SkillExperience[1] == 300 &&
+              p.party_state.Champions[0].SkillTemporaryExperience[8] == 37,
+              "F0270 C10 immediately awards Steal and Ninja XP through F0304");
+    if (sensor_type == -1)
+        CHECK(p.audio_runtime.totalRequests == quiet_requests + 1,
+              "F0276 requests one additional switch sound for an audible C007");
     p.dungeon_handle = NULL; csb_v1_runtime_cleanup(&p); csb_v1_dungeon_unload();
 }
 
@@ -16323,12 +16513,18 @@ int main(void)
     test_csb_f0412_weaken();
     test_csb_detached_runtime_cleanup();
     test_csb_f0225_no_chaos();
-    test_csb_f0225_chaos_square(0x20); /* corridor */
-    test_csb_f0225_chaos_square(0x40); /* closed pit */
-    test_csb_f0225_chaos_square(0x49); /* open but imaginary pit */
-    test_csb_f0225_chaos_square(0x48); /* open pit: C23 levitates */
-    test_csb_f0225_chaos_square(0x90); /* C00 door, closed */
-    test_csb_f0225_chaos_square(0x95); /* C00 door, open */
+    test_csb_f0225_chaos_square(0x30, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT);
+    test_csb_f0225_chaos_square(0x30, DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE);
+    test_csb_f0225_chaos_square(0x30, DM1_SENSOR_FLOOR_CREATURE);
+    test_csb_f0225_chaos_square(0x30, -1);
+    test_csb_f0225_chaos_square(0x30, -2);
+    test_csb_f0225_chaos_square(0x30, -3);
+    test_csb_f0225_chaos_square(0x20, 0); /* corridor */
+    test_csb_f0225_chaos_square(0x40, 0); /* closed pit */
+    test_csb_f0225_chaos_square(0x49, 0); /* open but imaginary pit */
+    test_csb_f0225_chaos_square(0x48, 0); /* open pit: C23 levitates */
+    test_csb_f0225_chaos_square(0x90, 0); /* C00 door, closed */
+    test_csb_f0225_chaos_square(0x95, 0); /* C00 door, open */
     test_csb_f0446_preparation();
     test_csb_f0446_frames();
     test_csb_f0446_cleanup();
@@ -16417,6 +16613,11 @@ int main(void)
     test_c38_turn_preserves_aspect_deadline();
     test_c38_preserves_remaining_aspect_ticks();
     test_c38_attacking_aspect_continues_without_damage();
+    test_c38_last_probe_blocked_by_party();
+    test_c38_walk_to_reached_target();
+    test_c38_lost_sight_stops_group_attack();
+    test_c38_centered_prefer_back_row_rng();
+    test_c38_packed_group_impact_cell();
     test_c38_stale_creature_ordinal();
     test_c38_centered_cell_shuffle();
     test_c38_cell_move_carries_aspect_deadline();

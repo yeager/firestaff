@@ -575,6 +575,25 @@ static void test_null_safety(void)
     printf("  null_safety OK\n");
 }
 
+static void test_packed_status_portrait(void)
+{
+    uint8_t portrait[464], frame[320 * 200];
+    memset(portrait, 0xA5, sizeof(portrait));
+    memset(frame, 0xEE, sizeof(frame));
+    assert(CSB_ChampionPanel_BlitPackedStatusPortrait(
+        portrait, sizeof(portrait), frame, 320, 200, 1, 0));
+    assert(frame[76] == 10 && frame[77] == 5 && frame[75] == 0xEE);
+    assert(frame[28 * 320 + 107] == 5);
+    assert(CSB_ChampionPanel_BlitPackedStatusPortrait(
+        portrait, sizeof(portrait), frame, 320, 200, 1, 1));
+    assert(frame[76] == 12 && frame[77] == 5);
+    assert(frame[320 + 76] == 10 && frame[320 + 77] == 12);
+    assert(!CSB_ChampionPanel_BlitPackedStatusPortrait(
+        portrait, sizeof(portrait) - 1, frame, 320, 200, 1, 0));
+    assert(!CSB_ChampionPanel_BlitPackedStatusPortrait(
+        portrait, sizeof(portrait), frame, 80, 200, 1, 0));
+}
+
 int main(void)
 {
     printf("test_csb_v1_champion_panel_hud_pc34_compat:\n");
@@ -606,6 +625,7 @@ int main(void)
     test_format_load_value();
     test_food_water_poison_blit();
     test_portrait_blit_model();
+    test_packed_status_portrait();
     test_damage_flash_model();
     test_spell_area_model();
     test_clock_tick_repaint_model();

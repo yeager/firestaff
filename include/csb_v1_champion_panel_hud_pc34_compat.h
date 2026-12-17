@@ -224,6 +224,11 @@ int CSB_ChampionPanel_SlotBoxGraphic(int slotIndex, uint16_t wounds,
                                      int isActingChampion);
 
 /* ── Portrait screen X — CHAMDRAW.C F0354 ── */
+/* F0354 copies the selected champion's packed 32x29 portrait to C175.
+ * Native Amiga F0136 hatches that zone when invisibility is active. */
+int CSB_ChampionPanel_BlitPackedStatusPortrait(
+    const uint8_t *portrait, size_t portrait_size, uint8_t *framebuffer,
+    int width, int height, int champion_index, int invisible);
 int CSB_ChampionPanel_PortraitScreenX(int champIdx);
 
 /* ── Name zone X — layout-696 C159..C162 ── */

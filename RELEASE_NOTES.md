@@ -1,5 +1,11 @@
 # Unreleased development notes
 
+- Restore the selected Amiga CSB inventory portrait and invisibility hatch.
+
+- Restore the Atari CSB idle action area and its disabled icon hatch.
+
+- Restore bounded CSB Fuse sensor routes, projectile cell matching and creature back-row random timing.
+
 - Restore Atari CSB formation icons and acting-hand frames; correct CSB creature projectile targeting and movement branches, including empty door tiles.
 
 - Correct CSB centered creature movement and allow Fuse to move levitating Chaos across empty open pits.

@@ -8096,6 +8096,7 @@ static int csb_v1_runtime_c7_select_f0202_direction(
     }
     if (out_primary) *out_primary = primary;
     if (out_secondary) *out_secondary = secondary;
+    *out_direction = primary;
     if (csb_v1_runtime_c7_direction_is_possible(
             profile, dungeon, creature, level, source_x, source_y,
             primary, 1, &flux_cage)) {
@@ -8109,6 +8110,7 @@ static int csb_v1_runtime_c7_select_f0202_direction(
     /* GROUP.C passes M005_RANDOM(2) as F0202's imaginary-pit/fakewall flag;
      * that draw occurs before F0202 even when the candidate is ordinary floor. */
     secondary_allow = csb_v1_runtime_main_random_mod(profile, 2) != 0;
+    *out_direction = secondary;
     if (csb_v1_runtime_c7_direction_is_possible(
             profile, dungeon, creature, level, source_x, source_y,
             secondary, secondary_allow, &flux_cage)) {
@@ -8120,6 +8122,7 @@ static int csb_v1_runtime_c7_select_f0202_direction(
     tested_directions |= 1u << secondary;
     if (flux_cage) flux_cage_mask |= 1u << secondary;
     opposite_secondary = (secondary + 2) & 3;
+    *out_direction = opposite_secondary;
     if (csb_v1_runtime_c7_direction_is_possible(
             profile, dungeon, creature, level, source_x, source_y,
             opposite_secondary, 0, &flux_cage)) {
@@ -8133,6 +8136,7 @@ static int csb_v1_runtime_c7_select_f0202_direction(
     {
         int try_opposite_primary =
             csb_v1_runtime_main_random_mod(profile, 4) == 0;
+        if (try_opposite_primary) *out_direction = (primary + 2) & 3;
         if (try_opposite_primary &&
         csb_v1_runtime_c7_direction_is_possible(
             profile, dungeon, creature, level, source_x, source_y,
@@ -8503,9 +8507,10 @@ static void csb_v1_runtime_apply_c5_flee_behavior(
         0);
 }
 
-static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
+static void csb_v1_runtime_apply_group_behavior_with_approach_mode(
     CSB_V1_RuntimeProfile *profile,
-    const struct DM1_DispatchRecord_V1 *record)
+    const struct DM1_DispatchRecord_V1 *record,
+    int c38_approach_mode)
 {
     CSB_V1_DungeonData *dungeon;
     int thing;
@@ -9008,7 +9013,11 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                             record->mapIndex, record->mapX, record->mapY,
                             1, 0);
                     }
-                    visible_distance =
+                    /* C38 has already resolved F0200. T0209081 runs
+                     * toward the party and T0209082 walks to the stored
+                     * target without another visibility test. */
+                    visible_distance = c38_approach_mode == 2 ? 1 :
+                        c38_approach_mode == 1 ? 0 :
                         csb_v1_runtime_f0200_visible_party_distance(
                             profile, creature_profile, group_thing,
                             creature_count, record->mapIndex,
@@ -9017,13 +9026,14 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                 /* ReDMCSB GROUP.C F0209 calls F0200 before the C7-to-C6
                  * transition. Axis alignment alone is insufficient: use its
                  * facing, invisibility, sight-range and F0199 route result. */
-                if (party_visible &&
+                if (!c38_approach_mode && party_visible &&
                     visible_distance > 0 &&
                     visible_distance <= ((source_info.ranges >> 12) & 0x0f) &&
                     (!distance_x || !distance_y) &&
                     (!csb_v1_runtime_variant_uses_media720_attack_ticks(
                          profile->variant_id) ||
                      source_info.attackTicks != 255)) {
+                c7_set_attack_after_party_block:
                     flags = (uint16_t)((flags & 0xFFF0u) | 6u);
                     csb_v1_runtime_write_u16(thing_record + 14, flags);
                     csb_v1_runtime_set_active_group_target(
@@ -9078,15 +9088,17 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                     approach_target_y = active_state->target_map_y;
                     if (approach_target_x == record->mapX &&
                         approach_target_y == record->mapY) {
-                        int party_primary;
-                        int party_secondary;
                         int wander_direction;
                         /* F0209 calls F0228 toward the party before reaching
                          * T0209082, including its shared RNG draw. */
-                        (void)csb_v1_runtime_c7_f0228_directions(
-                            profile, record->mapX, record->mapY,
-                            profile->party_x, profile->party_y,
-                            &party_primary, &party_secondary);
+                        if (!c38_approach_mode) {
+                            int party_primary;
+                            int party_secondary;
+                            (void)csb_v1_runtime_c7_f0228_directions(
+                                profile, record->mapX, record->mapY,
+                                profile->party_x, profile->party_y,
+                                &party_primary, &party_secondary);
+                        }
                         wander_direction =
                             csb_v1_runtime_main_random2(profile);
                         /* GROUP.C T0209082 reaches T0209073: the group
@@ -9115,6 +9127,28 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
                         &primary_move_direction,
                         &secondary_move_direction,
                         &flux_cage_mask)) {
+                    /* F0209 tests G0390 after the final failed F0202
+                     * probe. A party-blocked step can enter C6 even when
+                     * the earlier visibility/attack test failed. */
+                    if (c38_approach_mode && !is_archenemy) {
+                        static const int step_x[4] = { 0, 1, 0, -1 };
+                        static const int step_y[4] = { -1, 0, 1, 0 };
+                        int bx = record->mapX + step_x[selected_move_direction & 3];
+                        int by = record->mapY + step_y[selected_move_direction & 3];
+                        if (profile->current_level == record->mapIndex &&
+                            bx == profile->party_x && by == profile->party_y &&
+                            profile->champion_count > 0 &&
+                            F0890d_ORCH_GetCreatureInfoPc34Compat(
+                                (int)thing_record[4], &source_info) &&
+                            (source_info.attackTicks != 255 ||
+                             !csb_v1_runtime_variant_uses_media720_attack_ticks(
+                                 profile->variant_id)) &&
+                            !csb_v1_runtime_f0202_destination_is_blocked(
+                                profile, dungeon, record->mapIndex, bx, by,
+                                creature_profile, 0)) {
+                            goto c7_set_attack_after_party_block;
+                        }
+                    }
                     static const int dx[4] = { 0, 1, 0, -1 };
                     static const int dy[4] = { -1, 0, 1, 0 };
                     /* GROUP.C F0209 falls through to the archenemy double
@@ -9389,6 +9423,13 @@ static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
         }
         thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
     }
+}
+
+static void csb_v1_runtime_apply_group_behavior_timeline_record_internal(
+    CSB_V1_RuntimeProfile *profile,
+    const struct DM1_DispatchRecord_V1 *record)
+{
+    csb_v1_runtime_apply_group_behavior_with_approach_mode(profile, record, 0);
 }
 
 static void csb_v1_runtime_apply_group_behavior_timeline_record(
@@ -14525,6 +14566,22 @@ static int csb_v1_runtime_try_launch_creature_projectile(
     return 0;
 }
 
+/* GROUP.C F0182 clears all four attack aspects and deletes the
+ * C29..C41 events at this square. F0209 invokes it on the C38-to-C7
+ * transition only when the source's Count (N-1) is nonzero. */
+static void csb_v1_runtime_c38_stop_attacking(
+    CSB_V1_RuntimeProfile *profile,
+    CSB_V1_RuntimeActiveGroupState *active_group,
+    const struct DM1_DispatchRecord_V1 *record,
+    int creature_count)
+{
+    int i;
+    if (!profile || !active_group || !record || creature_count <= 1) return;
+    for (i = 0; i < 4; ++i) active_group->aspect[i] &= 0x7fu;
+    csb_v1_runtime_delete_group_events_at_square(
+        profile, record->mapIndex, record->mapX, record->mapY);
+}
+
 static void csb_v1_runtime_apply_creature_attack_timeline_record(
     CSB_V1_RuntimeProfile *profile,
     const struct DM1_DispatchRecord_V1 *record)
@@ -14772,8 +14829,10 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                         if (!group_distance) {
                             flags = (uint16_t)((flags & 0xFFF0u) | 7u);
                             csb_v1_runtime_write_u16(thing_record + 14, flags);
-                            csb_v1_runtime_apply_group_behavior_timeline_record_internal(
-                                profile, record);
+                            csb_v1_runtime_c38_stop_attacking(
+                                profile, active_group, record, creature_count);
+                            csb_v1_runtime_apply_group_behavior_with_approach_mode(
+                                profile, record, 1);
                             return;
                         }
                         if (active_group) {
@@ -14849,16 +14908,28 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                              * and immediately runs the visible pursuit path. */
                             flags = (uint16_t)((flags & 0xFFF0u) | 7u);
                             csb_v1_runtime_write_u16(thing_record + 14, flags);
+                            csb_v1_runtime_c38_stop_attacking(
+                                profile, active_group, record, creature_count);
                             csb_v1_runtime_set_active_group_target(
                                 profile, (uint16_t)thing,
                                 record->mapIndex, record->mapX, record->mapY,
                                 profile->party_x, profile->party_y);
-                            csb_v1_runtime_apply_group_behavior_timeline_record_internal(
-                                profile, record);
+                            csb_v1_runtime_apply_group_behavior_with_approach_mode(
+                                profile, record, 2);
                             return;
                         }
                     }
 
+                    /* F0209 evaluates PREFER_BACK_ROW and its M004 draw
+                     * before checking size, centered cells or adjacency. */
+                    int prefer_back_row = 0;
+                    if (has_source_info && source_range == 1 &&
+                        (source_info.attributes & DM1_ATTR_PREFER_BACK_ROW)) {
+                        prefer_back_row =
+                            csb_v1_runtime_main_random2(profile) != 0 &&
+                            (source_info.attributes &
+                             DM1_ATTR_ATTACK_ANY_CHAMPION) != 0;
+                    }
                     /* ReDMCSB GROUP.C F0209:2388-2413 moves a non-centered
                      * quarter-square melee creature to an attackable cell
                      * before F0207 applies damage. It requeues the same C38
@@ -14871,15 +14942,7 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                         int current_cell =
                             csb_v1_runtime_group_cell_value(
                                 active_group->cells, creature_index);
-                        int target_cell_direction = 0;
-                        if (source_info.attributes &
-                            DM1_ATTR_PREFER_BACK_ROW) {
-                            target_cell_direction =
-                                csb_v1_runtime_main_random2(profile) != 0 &&
-                                (source_info.attributes &
-                                 DM1_ATTR_ATTACK_ANY_CHAMPION) != 0;
-                        }
-                        if (!target_cell_direction &&
+                        if (!prefer_back_row &&
                             current_cell != primary_direction &&
                             current_cell != ((primary_direction + 1) & 3)) {
                             int next_cell = current_cell;
@@ -14923,15 +14986,20 @@ static void csb_v1_runtime_apply_creature_attack_timeline_record(
                                     }
                                 }
                                 if (!occupied) {
-                                    int impact_result =
-                                        csb_v1_runtime_f0218_group_cell_impacts(
-                                            profile,
-                                            record,
-                                            (uint16_t)thing,
-                                            thing_record,
-                                            creature_count,
-                                            creature_index,
-                                            current_cell);
+                                    int impact_result = 0;
+                                    /* F0209:2404 passes the literal packed
+                                     * ActiveGroup.Cells to F0218 (BUG0_70).
+                                     * F0218 compares it with a single 0..3
+                                     * projectile cell. Packed values above
+                                     * 3 cannot match any projectile. */
+                                    if (active_group->cells <= 3u) {
+                                        impact_result =
+                                            csb_v1_runtime_f0218_group_cell_impacts(
+                                                profile, record,
+                                                (uint16_t)thing, thing_record,
+                                                creature_count, creature_index,
+                                                active_group->cells);
+                                    }
                                     if (impact_result == 1) return;
                                     if (impact_result < 0) return;
                                     if (impact_result == 2) {
@@ -15381,6 +15449,17 @@ static void csb_v1_runtime_process_group_creature_floor_sensors_at(
         } else if (!trigger) {
             thing = csb_v1_runtime_sensor_next_thing(dungeon, (uint16_t)thing);
             continue;
+        }
+        /* MOVESENS.C F0276 requests C01_SOUND_SWITCH before F0272,
+         * including for HOLD's clear transition on removal. */
+        if ((flags_word >> 6) & 0x01u) {
+            CsbV1AudioRequest request;
+            memset(&request, 0, sizeof(request));
+            request.soundIndex = CSB_V1_SOUND_SWITCH;
+            request.mapX = (int16_t)map_x;
+            request.mapY = (int16_t)map_y;
+            request.mode = CSB_V1_MODE_PLAY_IF_PRIORITIZED;
+            (void)csb_v1_runtime_request_source_sound(profile, &request);
         }
         if ((flags_word >> 2) & 0x01u) {
             uint8_t *mutable_sensor = csb_v1_runtime_mutable_thing_record(
@@ -41508,6 +41587,45 @@ static int csb_v1_runtime_f0225_plain_door(
         csb_v1_runtime_read_u16(record) == THING_ENDOFLIST;
 }
 
+/* F0267 links the group through F0276, which handles C001/C002/C007 floor
+ * sensors after the link. Restrict this path to one sensor and an
+ * otherwise isolated source group. Only the directly supported C10
+ * local effect is admitted. Mixed chains need additional ownership. */
+static int csb_v1_runtime_f0225_floor_sensor(
+    const CSB_V1_DungeonData *d, int level, int x, int y, int nx, int ny,
+    uint16_t group)
+{
+    int source = csb_v1_dungeon_get_first_thing(d, level, x, y);
+    int target = csb_v1_dungeon_get_first_thing(d, level, nx, ny);
+    int type, size;
+    const uint8_t *record;
+    uint16_t flags, sensor_type;
+    if (source < 0 || (uint16_t)source != group || target < 0 ||
+        target == THING_ENDOFLIST || target == THING_NONE) return 0;
+    record = csb_v1_dungeon_get_thing_record(d, group, &type, NULL, &size);
+    if (!record || type != THING_TYPE_GROUP || size < 16 ||
+        csb_v1_runtime_read_u16(record) != THING_ENDOFLIST) return 0;
+    record = csb_v1_dungeon_get_thing_record(d, (uint16_t)target, &type, NULL, &size);
+    if (!record || type != CSB_THING_TYPE_SENSOR || size < 8 ||
+        csb_v1_runtime_read_u16(record) != THING_ENDOFLIST) return 0;
+    sensor_type = csb_v1_runtime_read_u16(record + 2) & 0x7fu;
+    /* With no party, object or other group on this square, C001 and
+     * C002 have the same occupancy transition as C007 (F0276:1666-1673,
+     * 1706-1708). The isolated lists above establish those conditions. */
+    if (sensor_type != DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE_OBJECT &&
+        sensor_type != DM1_SENSOR_FLOOR_THERON_PARTY_CREATURE &&
+        sensor_type != DM1_SENSOR_FLOOR_CREATURE) return 0;
+    flags = csb_v1_runtime_read_u16(record + 4);
+    /* F0276 requests C01_SOUND_SWITCH before F0272 for audible
+     * sensors. The group-sensor handler owns that request. */
+    if (flags & (1u << 11)) {
+        /* F0272 dispatches local Multiple to F0270. C10 returns after
+         * awarding Steal XP; other local effects may rotate sensor lists. */
+        return (csb_v1_runtime_read_u16(record + 6) >> 4) == 10;
+    }
+    return 1;
+}
+
 int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
 {
     static const int dx[4] = {-1, 1, 0, 0};
@@ -41599,7 +41717,11 @@ int csb_v1_runtime_fuse_pc34(CSB_V1_RuntimeProfile *profile, int champion_index)
         int plain_door = square_type == 4 && (square & 0x10) &&
             csb_v1_runtime_f0225_plain_door(d, profile->current_level, nx, ny) &&
             !csb_v1_runtime_f0225_source_has_projectile(d, profile->current_level, x, y);
-        if ((!ordinary && !plain_door) || (ordinary && (square & 0x10)) ||
+        int floor_sensor = ordinary && (square & 0x10) &&
+            csb_v1_runtime_f0225_floor_sensor(
+                d, profile->current_level, x, y, nx, ny, group);
+        if ((!ordinary && !plain_door) ||
+            (ordinary && (square & 0x10) && !floor_sensor) ||
             csb_v1_runtime_group_destination_has_party_or_group(
                 profile, profile->current_level, nx, ny)) {
             free(preview);

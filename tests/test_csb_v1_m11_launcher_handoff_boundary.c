@@ -6541,8 +6541,11 @@ static void expect_atari_mini_teleporter_field(
         M11_GameView_TestPrepareCsbAtariSourceFrame(view);
         memset(repaint, 0, sizeof(repaint));
         M11_GameView_Draw(view, repaint, 320, 200);
+        /* F0387 overlays the action area on the cached viewport while
+         * resting. Its hatch is checked independently by the HUD test. */
         for (int y = 33; y < 169; ++y)
-            if (memcmp(visible + y * 320 + 48, repaint + y * 320 + 48, 224u))
+            if (memcmp(visible + y * 320 + 48, repaint + y * 320 + 48,
+                       y >= 77 && y <= 121 ? 176u : 224u))
                 retained = 0;
         expect_true(profile->runtime.csbwin_random_seed == frame_seed && retained,
                     "Atari resting retains the source viewport without RNG");
@@ -7629,6 +7632,97 @@ static void expect_atari_native_inventory_borders(M11_GameViewState *view)
 
 /* CHAMDRAW.C F0291:643-655 uses G0506 for the action-hand
  * frame, including a champion whose inventory is closed. */
+/* ACTIDRAW.C F0386 uses the original C201 atlas crop and G0498
+ * palette mapping on the idle action cell. Check the actual Atari page. */
+static void expect_atari_native_idle_action_area(M11_GameViewState *view)
+{
+    CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
+    DM1_V1_ObjectIconSourceZonePc34 zone;
+    CSB_V1_Champion saved;
+    const M11_AssetSlot *atlas;
+    unsigned char *frame = malloc(320u * 200u);
+    int count, acting, inventory, candidate, resting, sleeping;
+    unsigned int bad = 0;
+    if (!profile || !profile->runtime.party_state_valid ||
+        profile->runtime.party_state.ChampionCount < 1 || !frame ||
+        !dm1_v1_object_icon_source_zone_pc34(201, &zone)) {
+        expect_true(0, "Atari F0386 has a native party and C201 source");
+        free(frame);
+        return;
+    }
+    saved = profile->runtime.party_state.Champions[0];
+    count = profile->runtime.party_state.ChampionCount;
+    acting = profile->runtime.acting_champion_ordinal;
+    inventory = view->inventoryPanelActive;
+    candidate = view->candidateMirrorPanelActive;
+    resting = view->resting;
+    sleeping = profile->runtime.csbwin_party_sleeping;
+    profile->runtime.party_state.ChampionCount = 1;
+    profile->runtime.acting_champion_ordinal = 0;
+    profile->runtime.party_state.Champions[0].CurrentHealth = 100;
+    profile->runtime.party_state.Champions[0].Attributes &= (uint16_t)~0x0008u;
+    profile->runtime.party_state.Champions[0].Slots[CSB_V1_SLOT_ACTION_HAND] = THING_NONE;
+    view->inventoryPanelActive = 0;
+    view->candidateMirrorPanelActive = 0;
+    view->resting = 0;
+    profile->runtime.csbwin_party_sleeping = 0;
+    memset(frame, 0xff, 320u * 200u);
+    M11_GameView_Draw(view, frame, 320, 200);
+    atlas = M11_AssetLoader_Load(&view->assetLoader, (unsigned)zone.graphic_index);
+    if (!atlas || !atlas->pixels || atlas->width != 256 ||
+        zone.x + 16 > atlas->width || zone.y + 16 > atlas->height) ++bad;
+    else {
+        for (int y = 86; y <= 120; ++y)
+            for (int x = 233; x <= 252; ++x) {
+                unsigned char expected = 4;
+                if (y >= 95 && y < 111 && x >= 235 && x < 251) {
+                    unsigned char source = atlas->pixels[
+                        (zone.y + y - 95) * atlas->width + zone.x + x - 235];
+                    expected = source == 12u ? 4u : 0u;
+                }
+                bad += frame[y * 320 + x] != expected;
+            }
+        for (int y = 77; y <= 121; ++y)
+            for (int x = 224; x < 233; ++x) bad += frame[y * 320 + x] != 0;
+    }
+    /* F0135 hatches every other pixel in screen coordinates. F0386
+     * applies it for disabled champions, recruitment and party rest. */
+    {
+        unsigned char *idle = malloc(320u * 200u);
+        int candidate_ordinal = profile->runtime.candidate_champion_ordinal;
+        if (!idle) {
+            ++bad;
+        } else {
+            memcpy(idle, frame, 320u * 200u);
+            for (int mode = 0; mode < 3; ++mode) {
+                profile->runtime.party_state.Champions[0].Attributes =
+                    (uint16_t)((saved.Attributes & ~0x0008u) |
+                               (mode == 0 ? 0x0008u : 0u));
+                profile->runtime.candidate_champion_ordinal = mode == 1 ? 1 : 0;
+                view->resting = mode == 2;
+                M11_GameView_Draw(view, frame, 320, 200);
+                for (int y = 86; y <= 120; ++y)
+                    for (int x = 233; x <= 252; ++x) {
+                        unsigned char expected = ((x ^ y) & 1) ?
+                            0 : idle[y * 320 + x];
+                        bad += frame[y * 320 + x] != expected;
+                    }
+            }
+            free(idle);
+        }
+        profile->runtime.candidate_champion_ordinal = candidate_ordinal;
+    }
+    profile->runtime.party_state.Champions[0] = saved;
+    profile->runtime.party_state.ChampionCount = count;
+    profile->runtime.acting_champion_ordinal = acting;
+    profile->runtime.csbwin_party_sleeping = sleeping;
+    view->inventoryPanelActive = inventory;
+    view->candidateMirrorPanelActive = candidate;
+    view->resting = resting;
+    free(frame);
+    expect_true(bad == 0, "Atari F0386 draws the source C201 idle action cell");
+}
+
 static void expect_atari_native_acting_status_hand(M11_GameViewState *view)
 {
     CSB_V1_BootProfile *profile = (CSB_V1_BootProfile *)view->csbBootProfile;
@@ -9138,6 +9232,7 @@ static void run_real_atari_st_launcher_handoffs_if_available(void) {
             expect_atari_native_object_indicator(&view);
             expect_atari_native_spell_strip(&view);
             expect_atari_native_invisible_portrait(&view);
+            expect_atari_native_idle_action_area(&view);
             expect_atari_native_acting_status_hand(&view);
             expect_atari_native_selected_inventory_slots(&view);
             expect_atari_native_inventory_borders(&view);
