@@ -331,9 +331,18 @@ static void run(const char *path,const char *md5,unsigned mode)
         assert(sprite_fixture && sprite_seen && ram[0xbb]==0 && ram[0xb9]==2);
         if (mode==21) assert((r==THERON_NATIVE_GAME_TIMED_STEP || r==THERON_NATIVE_GAME_TIMED_FRAME) &&
             game.scene_phase==42 && host.cpu.sp==sprite_sp);
-        else assert(r==THERON_NATIVE_GAME_TIMED_SCENE_CALL && game.scene_phase==35 &&
-            host.cpu.pc==(tile_helper.entry_pc==0x5527u ? 0x5dd3u : 0x5dd5u) &&
-            host.cpu.sp==(uint8_t)(sprite_sp-4u));
+        else {
+            assert(r==THERON_NATIVE_GAME_TIMED_SCENE_CALL && game.scene_phase==35 &&
+                host.cpu.pc==(tile_helper.entry_pc==0x5527u ? 0x49b4u : 0x49bau) &&
+                host.cpu.sp<sprite_sp && (phases&(UINT64_C(1)<<62)) &&
+                (phases&(UINT64_C(1)<<63)));
+            uint8_t lo,hi;
+            assert(theron_v1_scene_cold_bus_read(&host.bus,
+                (uint16_t)(0x2100u|(uint8_t)(host.cpu.sp+1u)),&lo));
+            assert(theron_v1_scene_cold_bus_read(&host.bus,
+                (uint16_t)(0x2100u|(uint8_t)(host.cpu.sp+2u)),&hi));
+            assert((uint16_t)(lo|((unsigned)hi<<8))==(uint16_t)(row_call.trampoline_pc+0x44u));
+        }
         free(track); free(ram); free(cd); free(vdc);
         puts("Timed native sprite clear: live RAM prefix and nested boundary"); return;
     }

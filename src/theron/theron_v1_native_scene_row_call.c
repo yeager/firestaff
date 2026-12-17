@@ -58,7 +58,7 @@ TheronV1NativeRowCallResult theron_v1_native_scene_row_call_step(
         (b->mpr[6]!=0x69 && b->mpr[6]!=0x6d)) return THERON_NATIVE_ROW_CALL_INVALID;
 #define REQ(x) do { if (!(x)) return THERON_NATIVE_ROW_CALL_INVALID; } while (0)
     TheronV1ColdCpu c=*cpu;
-    uint8_t op,l=0,h=0,v=0; uint16_t a=0; unsigned n=0;
+    uint8_t op,l=0,h=0,v=0; uint16_t a=0; unsigned n=0; bool far=false;
 #define F() REQ(fetch(s,b,&c,&l))
 #define ABS() do { F(); REQ(fetch(s,b,&c,&h)); a=(uint16_t)(l|((unsigned)h<<8)); } while (0)
 #define ZP() do { F(); a=(uint16_t)(0x2000u|l); } while (0)
@@ -78,7 +78,10 @@ TheronV1NativeRowCallResult theron_v1_native_scene_row_call_step(
         F(); unsigned port=op==0x03 ? 0u : op==0x13 ? 2u : 3u;
         REQ(b->storage.write_other && b->storage.write_other(b->storage.other_context,0x1fe000u+port,l)); n=4; break; }
     case 0x20: {
-        ABS(); REQ(a==s->trampoline_pc || a==0xd657u);
+        ABS();
+        bool patched=c.pc==(uint16_t)(s->trampoline_pc+0x45u);
+        REQ(a==s->trampoline_pc || a==0xd657u || (patched && a>=0x4000u && a<0xe000u));
+        far=patched && a!=0xd657u;
         uint16_t ret=(uint16_t)(c.pc-1u);
         REQ(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret)); c.pc=a; n=7; break;
     }
@@ -140,6 +143,6 @@ TheronV1NativeRowCallResult theron_v1_native_scene_row_call_step(
 #undef F
 #undef REQ
     *cpu=c; *cycles=n;
-    return c.pc==0xc522u ? THERON_NATIVE_ROW_CALL_TILE :
+    return far ? THERON_NATIVE_ROW_CALL_FAR : c.pc==0xc522u ? THERON_NATIVE_ROW_CALL_TILE :
         c.pc==0xc52eu ? THERON_NATIVE_ROW_CALL_RETURN : THERON_NATIVE_ROW_CALL_STEP;
 }

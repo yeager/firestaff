@@ -9,7 +9,7 @@ typedef enum {
     THERON_NATIVE_ROW_CALL_INVALID=-1,
     THERON_NATIVE_ROW_CALL_STEP,
     THERON_NATIVE_ROW_CALL_TILE,
-    THERON_NATIVE_ROW_CALL_RETURN
+    THERON_NATIVE_ROW_CALL_RETURN, THERON_NATIVE_ROW_CALL_FAR
 } TheronV1NativeRowCallResult;
 /* Execute $C525 and the live $45DD/$45E3 trampoline and $D657 callback.
  * TILE stops before $C522; RETURN stops at $C52E. MPR0=$FF, MPR2=$68,
