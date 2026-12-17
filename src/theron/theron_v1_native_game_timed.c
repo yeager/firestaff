@@ -171,11 +171,27 @@ bool theron_v1_native_game_timed_enable_scene_tile_planes(TheronV1NativeGameTime
     return true;
 }
 
+bool theron_v1_native_game_timed_enable_scene_tile_render(TheronV1NativeGameTimed *g,
+    const TheronV1NativeSceneTileAddressSource *address,
+    const TheronV1NativeSceneVdcKernelSource *kernel,const TheronV1NativeSceneTileCursorSource *cursor)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !g->scene_tile_planes_enabled ||
+        g->scene_prelude_active || g->scene_phase || !address || !kernel || !cursor ||
+        address->tag!=UINT32_C(0x54414431) || kernel->tag!=UINT32_C(0x564b5231) ||
+        cursor->tag!=UINT32_C(0x54435531) ||
+        address->map3_pc!=g->scene_tile_planes.map3_pc ||
+        address->map5_pc!=g->scene_tile_planes.map5_pc)
+        return false;
+    g->scene_tile_address=*address; g->scene_vdc_kernel=*kernel;
+    g->scene_tile_cursor=*cursor; g->scene_tile_render_enabled=true;
+    return true;
+}
+
 bool theron_v1_native_game_timed_scene_far_resume(TheronV1NativeGameTimed *g,uint8_t p)
 {
     if (!g || !g->bound || g->faulted || !g->scene_far_enabled ||
         !g->scene_prelude_call || g->irq.entered || g->scene_prelude_remaining ||
-        (g->scene_phase!=13 && g->scene_phase!=14 && g->scene_phase!=20 && g->scene_phase!=22) ||
+        (g->scene_phase!=13 && g->scene_phase!=14 && g->scene_phase!=20 && g->scene_phase!=22 && g->scene_phase!=26) ||
         (g->scene_phase==14 && g->scene_bitmap_chain_enabled) ||
         (g->scene_phase==13 && g->scene_clip_chain_enabled)) return false;
     TheronV1ColdCpu *c=&g->timed->host->cpu;
@@ -874,7 +890,7 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     if (g->scene_chain_enabled && g->scene_phase) {
         uint64_t ratio=speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u;
         unsigned max_cycles=g->scene_phase==12 ? 209u : g->scene_phase==8 ? 137u :
-            g->scene_phase==11 ? 41u : g->scene_phase==21 ? 65u : 8u;
+            g->scene_phase==11 ? 41u : (g->scene_phase==21 || g->scene_phase==23) ? 65u : 8u;
         if (!theron_v1_host_line_clock_can_advance(t->audio->line,max_cycles*ratio,budget)) goto fault;
         TheronV1AdpcmSchedule probe=*t->audio->audio;
         if (theron_v1_adpcm_schedule_advance(&probe,max_cycles*ratio)!=THERON_V1_ADPCM_ADVANCE_OK)
@@ -1041,6 +1057,8 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 if (cpu->pc!=(r==THERON_NATIVE_TILE_ENTRY_EMPTY ? 0xc612u : 0xc64du)) goto fault;
                 if (r==THERON_NATIVE_TILE_ENTRY_PLANES && g->scene_tile_planes_enabled)
                     g->scene_phase=21;
+                else if (r==THERON_NATIVE_TILE_ENTRY_EMPTY && g->scene_tile_render_enabled)
+                    g->scene_phase=25;
                 else { g->scene_phase=20; g->scene_prelude_call=true; }
             }
             break;
@@ -1051,7 +1069,38 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
             if (r==THERON_NATIVE_TILE_PLANES_INVALID) goto fault;
             if (r==THERON_NATIVE_TILE_PLANES_READY) {
                 if (cpu->pc!=0xc6b2u) goto fault;
-                g->scene_phase=22; g->scene_prelude_call=true;
+                if (g->scene_tile_render_enabled) g->scene_phase=23;
+                else { g->scene_phase=22; g->scene_prelude_call=true; }
+            }
+            break;
+        }
+        case 23: {
+            TheronV1NativeTileAddressResult r=theron_v1_native_scene_tile_address_step(
+                &g->scene_tile_address,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_TILE_ADDRESS_INVALID) goto fault;
+            if (r==THERON_NATIVE_TILE_ADDRESS_TRANSFER) {
+                if (cpu->pc!=0xc70du) goto fault;
+                g->scene_phase=24;
+            }
+            break;
+        }
+        case 24: {
+            TheronV1NativeVdcKernelResult r=theron_v1_native_scene_vdc_kernel_step(
+                &g->scene_vdc_kernel,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_VDC_KERNEL_INVALID) goto fault;
+            if (r==THERON_NATIVE_VDC_KERNEL_DONE) {
+                if (cpu->pc!=0xc71au) goto fault;
+                g->scene_phase=25;
+            }
+            break;
+        }
+        case 25: {
+            TheronV1NativeTileCursorResult r=theron_v1_native_scene_tile_cursor_step(
+                &g->scene_tile_cursor,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_TILE_CURSOR_INVALID) goto fault;
+            if (r==THERON_NATIVE_TILE_CURSOR_RETURN) {
+                if (cpu->pc!=0xc525u || cpu->sp!=(uint8_t)(g->scene_far_return_sp-4u)) goto fault;
+                g->scene_phase=26; g->scene_prelude_call=true;
             }
             break;
         }

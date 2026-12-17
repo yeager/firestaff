@@ -16,11 +16,14 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
 }
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
-    return (frame(b,sp,off,0xcf,0x40) && frame(b,sp,off+2u,0x6b,0x40)) ||
+    return (frame(b,sp,off,0xa8,0xeb) && frame(b,sp,off+2u,0xe2,0x81) &&
+            frame(b,sp,off+4u,0x11,0x80) && frame(b,sp,off+6u,0x13,0x40)) ||
+        (frame(b,sp,off,0xcf,0x40) && frame(b,sp,off+2u,0x6b,0x40)) ||
         (frame(b,sp,off,0xf7,0xeb) && frame(b,sp,off+2u,0xa6,0x40));
 }
 static bool statusframe(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
-{ return frame(b,sp,off,0x61,0xec) && outer(b,sp,off+2u); }
+{ return (frame(b,sp,off,0x61,0xec) || frame(b,sp,off,0x18,0xf0)) &&
+    outer(b,sp,off+2u); }
 static bool waitframe(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 { return frame(b,sp,off,0xd5,0xe9) && statusframe(b,sp,off+2u); }
 static bool poppc(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c)

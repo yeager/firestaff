@@ -10,6 +10,17 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
     return rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+1u)),&x) &&
         rd(b,(uint16_t)(0x2100u|(uint8_t)(sp+off+2u)),&y) && x==lo && y==hi;
 }
+static bool cd_frame(TheronV1SceneColdMappedBus *b,uint8_t sp)
+{
+    if (frame(b,sp,0,0x08,0xf0))
+        return frame(b,sp,2,0xa8,0xeb) && frame(b,sp,4,0xe2,0x81) &&
+            frame(b,sp,6,0x11,0x80) && frame(b,sp,8,0x13,0x40);
+    return frame(b,sp,0,0x50,0xec) &&
+        ((frame(b,sp,2,0xcf,0x40) && frame(b,sp,4,0x6b,0x40)) ||
+         (frame(b,sp,2,0xf7,0xeb) && frame(b,sp,4,0xa6,0x40)) ||
+         (frame(b,sp,2,0xe2,0x81) && frame(b,sp,4,0x11,0x80) &&
+          frame(b,sp,6,0x13,0x40)));
+}
 static void nz(TheronV1ColdCpu *c,uint8_t v)
 { c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v==0 ? 2u : 0u)); }
 static void compare(TheronV1ColdCpu *c,uint8_t v)
@@ -26,11 +37,7 @@ TheronV1CdSelectResult theron_v1_syscard_cd_select_step(
 {
     if (!b || !b->bound || !cpu || !cycles || b->mpr[0]!=0xff ||
         b->mpr[1]!=0xf8 || b->mpr[7]!=0 || (cpu->p&0x28u) ||
-        !frame(b,cpu->sp,0,0x50,0xec) ||
-        !((frame(b,cpu->sp,2,0xcf,0x40) && frame(b,cpu->sp,4,0x6b,0x40)) ||
-          (frame(b,cpu->sp,2,0xf7,0xeb) && frame(b,cpu->sp,4,0xa6,0x40)) ||
-          (frame(b,cpu->sp,2,0xe2,0x81) && frame(b,cpu->sp,4,0x11,0x80) &&
-           frame(b,cpu->sp,6,0x13,0x40))))
+        !cd_frame(b,cpu->sp))
         return THERON_CD_SELECT_INVALID;
     TheronV1ColdCpu c=*cpu;
     uint8_t v;

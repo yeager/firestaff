@@ -14120,3 +14120,8 @@ projection for 32 control cases.
 
 Tile cursor execution now includes the partial VDC transfer and the live
 return to $C525. JP/US tests compare VRAM and cursor state for 640 cases.
+
+The loaded CD_GET_DIR owner now executes the command, restores the caller state,
+and resumes at $8012. The timed scene scheduler can execute tile address setup,
+the VDC kernel and cursor return to $C525. The following tile loop remains an
+explicit boundary. JP boot and regional timed scene tests passed on trv2.

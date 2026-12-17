@@ -3362,3 +3362,8 @@ Continue the loaded $E900 CD_GET_DIR command through its real return to $81E3.
 Complete live scene rendering and verify the full native boot and gameplay
 path with original media. US boot and CD-DA integration require the original
 US disc layout on the test host.
+
+## 2026-12-17 — remaining tile loop
+
+Execute the $C525 tile loop and connect the complete render path to native boot.
+Verify the resulting gameplay with original media and live input.

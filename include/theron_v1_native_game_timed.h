@@ -29,6 +29,9 @@
 #include "theron_v1_native_scene_bitmap_setup.h"
 #include "theron_v1_native_scene_tile_entry.h"
 #include "theron_v1_native_scene_tile_planes.h"
+#include "theron_v1_native_scene_tile_address.h"
+#include "theron_v1_native_scene_vdc_kernel.h"
+#include "theron_v1_native_scene_tile_cursor.h"
 
 /* The sampler observes live interrupt sources and the supplied preceding P.
  * It must not advance clocks or mutate the CPU. */
@@ -69,7 +72,11 @@ typedef struct {
     TheronV1NativeSceneBitmapSetupSource scene_bitmap_setup;
     TheronV1NativeSceneTileEntrySource scene_tile_entry;
     TheronV1NativeSceneTilePlanesSource scene_tile_planes;
+    TheronV1NativeSceneTileAddressSource scene_tile_address;
+    TheronV1NativeSceneVdcKernelSource scene_vdc_kernel;
+    TheronV1NativeSceneTileCursorSource scene_tile_cursor;
     bool scene_clip_chain_enabled,scene_bitmap_chain_enabled,scene_tile_planes_enabled;
+    bool scene_tile_render_enabled;
     uint8_t scene_far_return_sp;
     TheronV1NativeSceneCameraSource scene_camera;
     TheronV1NativeSceneTileGateSource scene_gate;
@@ -148,6 +155,11 @@ bool theron_v1_native_game_timed_enable_scene_bitmap_chain(TheronV1NativeGameTim
  * hand off at $C612. The remaining plane transfer/return is external. */
 bool theron_v1_native_game_timed_enable_scene_tile_planes(TheronV1NativeGameTimed *,
     const TheronV1NativeSceneTilePlanesSource *);
+/* Continue the empty or nonempty tile through VDC writes and the cursor
+ * RTS. SCENE_CALL leaves $C525 unexecuted for the remaining row loop. */
+bool theron_v1_native_game_timed_enable_scene_tile_render(TheronV1NativeGameTimed *,
+    const TheronV1NativeSceneTileAddressSource *,const TheronV1NativeSceneVdcKernelSource *,
+    const TheronV1NativeSceneTileCursorSource *);
 /* After completing the external descriptor/clip or draw with its live
  * bus effects and clocks, accept the real RTS to $C1E5 or $C1F4.
  * The saved SP is checked. Supply the P preceding the next IRQ sample. */

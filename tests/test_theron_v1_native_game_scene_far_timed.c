@@ -1,5 +1,6 @@
 #include "theron_v1_scene_a097.h"
 #include "theron_v1_native_game_timed.h"
+#include "theron_v1_vdc_device.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,6 +10,17 @@ static bool scan(void *c,TheronV1HostScanEvent e,unsigned line,int f)
 { (void)c; (void)e; (void)line; (void)f; return true; }
 static bool irq(void *c,uint8_t p,TheronV1CpuIrqSample *s)
 { (void)c; *s=(TheronV1CpuIrqSample){p,0,0}; return true; }
+static bool vdc_read(void *ctx,uint32_t a,uint8_t *v)
+{
+    return a>=0x1fe002u && a<=0x1fe003u &&
+        theron_v1_vdc_device_read_vrr(ctx,a&3u,v);
+}
+static bool vdc_write(void *ctx,uint32_t a,uint8_t v)
+{
+    if (a<0x1fe000u || a>0x1fe003u) return false;
+    (void)theron_v1_vdc_device_write(ctx,a&3u,v,NULL);
+    return true;
+}
 static void block(TheronV1SceneColdMappedBus *b,uint16_t a,const uint8_t *p,size_t n)
 {
     for (size_t i=0;i<n;i++)
@@ -31,6 +43,9 @@ static void run(const char *path,const char *md5,unsigned mode)
     TheronV1NativeSceneBitmapSetupSource bitmap;
     TheronV1NativeSceneTileEntrySource tile;
     TheronV1NativeSceneTilePlanesSource planes;
+    TheronV1NativeSceneTileAddressSource address;
+    TheronV1NativeSceneVdcKernelSource kernel;
+    TheronV1NativeSceneTileCursorSource cursor;
     TheronV1SceneA097Source prelude;
     assert(theron_v1_native_scene_far_call_read(track,(size_t)len,md5,&far));
     assert(theron_v1_native_scene_clip_entry_read(track,(size_t)len,md5,&clip));
@@ -44,6 +59,9 @@ static void run(const char *path,const char *md5,unsigned mode)
     assert(theron_v1_native_scene_bitmap_setup_read(track,(size_t)len,md5,&bitmap));
     assert(theron_v1_native_scene_tile_entry_read(track,(size_t)len,md5,&tile));
     assert(theron_v1_native_scene_tile_planes_read(track,(size_t)len,md5,&planes));
+    assert(theron_v1_native_scene_tile_address_read(track,(size_t)len,md5,&address));
+    assert(theron_v1_native_scene_vdc_kernel_read(track,(size_t)len,md5,&kernel));
+    assert(theron_v1_native_scene_tile_cursor_read(track,(size_t)len,md5,&cursor));
     uint8_t *ram=calloc(1,8192),*cd=calloc(1,262144),backup[2048]={0};
     Theron_V1_VdcDevice *vdc=calloc(1,sizeof *vdc);
     assert(ram && cd && vdc);
@@ -53,6 +71,9 @@ static void run(const char *path,const char *md5,unsigned mode)
     uint8_t initial[]={0xff,0xf8,0x80,0,0,0,0,0};
     assert(theron_v1_scene_cold_bus_bind(&host.bus,&storage,initial,false));
     host.bound=true; host.cpu=(TheronV1ColdCpu){.pc=0x4002,.sp=0xf0,.p=4};
+    host.bus.storage.read_other=vdc_read;
+    host.bus.storage.write_other=vdc_write;
+    host.bus.storage.other_context=vdc;
     theron_v1_vdc_device_init(vdc);
     TheronV1VdcDisplayClock display={0};
     assert(theron_v1_vdc_display_frame_begin(&display,vdc));
@@ -80,6 +101,9 @@ static void run(const char *path,const char *md5,unsigned mode)
     TheronV1NativeSceneTilePlanesSource bad_planes={0};
     assert(!theron_v1_native_game_timed_enable_scene_tile_planes(&game,&bad_planes));
     assert(theron_v1_native_game_timed_enable_scene_tile_planes(&game,&planes));
+    TheronV1NativeSceneTileAddressSource bad_address={0};
+    assert(!theron_v1_native_game_timed_enable_scene_tile_render(&game,&bad_address,&kernel,&cursor));
+    assert(theron_v1_native_game_timed_enable_scene_tile_render(&game,&address,&kernel,&cursor));
     host.bus.mpr[2]=0x68; host.bus.mpr[5]=0x70; host.bus.mpr[6]=0x69;
     block(&host.bus,0xa1d1,far.caller,sizeof far.caller);
     block(&host.bus,0xc1df,far.dispatch,sizeof far.dispatch);
@@ -107,6 +131,12 @@ static void run(const char *path,const char *md5,unsigned mode)
     block(&host.bus,0xc5e1,planes.helper,sizeof planes.helper);
     block(&host.bus,planes.map3_pc,planes.map3,sizeof planes.map3);
     block(&host.bus,planes.map5_pc,planes.map5,sizeof planes.map5);
+    block(&host.bus,0xc6b2,address.code,sizeof address.code);
+    block(&host.bus,0xc70d,kernel.kernel,sizeof kernel.kernel);
+    block(&host.bus,0xc5a5,kernel.mask,sizeof kernel.mask);
+    block(&host.bus,0xc71a,cursor.cursor,sizeof cursor.cursor);
+    block(&host.bus,0xc612,cursor.empty,sizeof cursor.empty);
+    block(&host.bus,0xca98,cursor.partial,sizeof cursor.partial);
     ram[0]=0x68; ram[1]=0x76; ram[2]=0x98;
     if (mode) { ram[0xa0]=0; ram[0xa1]=0x22; host.bus.mpr[3]=0x69; ram[0x200]=(mode==2 ? 1 : 0); }
     /* Source $A1C7/$A1C9 sets the right edge before this call. */
@@ -117,7 +147,7 @@ static void run(const char *path,const char *md5,unsigned mode)
     TheronV1NativeGameTimedResult r=THERON_NATIVE_GAME_TIMED_STEP;
     unsigned phases=0;
     bool bounds_return=false;
-    for (unsigned i=0;i<10000 && r!=THERON_NATIVE_GAME_TIMED_SCENE_CALL;i++) {
+    for (unsigned i=0;i<100000 && r!=THERON_NATIVE_GAME_TIMED_SCENE_CALL;i++) {
         if (game.scene_phase) phases|=1u<<game.scene_phase;
         if (game.scene_phase==16 && host.cpu.pc==0xc3f5u) bounds_return=true;
         uint16_t vector=0;
@@ -135,10 +165,13 @@ static void run(const char *path,const char *md5,unsigned mode)
         const unsigned draw_phases=(1u<<11)|(1u<<14)|(1u<<19);
         assert((phases & draw_phases)==draw_phases);
         assert(game.scene_prelude_call);
+        assert(game.scene_phase==26 && host.cpu.pc==0xc525u && host.cpu.sp==0xecu);
+        assert(phases & (1u<<25));
         if (mode==2) {
-            assert((phases & (1u<<21)) && game.scene_phase==22 && host.cpu.pc==0xc6b2u);
+            const unsigned nonempty=(1u<<21)|(1u<<23)|(1u<<24);
+            assert((phases & nonempty)==nonempty);
         } else {
-            assert(!(phases & (1u<<21)) && game.scene_phase==20 && host.cpu.pc==0xc612u);
+            assert(!(phases & ((1u<<21)|(1u<<23)|(1u<<24))));
         }
         assert(!theron_v1_native_game_timed_scene_far_resume(&game,host.cpu.p));
         free(track); free(ram); free(cd); free(vdc);

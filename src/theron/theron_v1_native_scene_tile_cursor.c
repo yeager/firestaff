@@ -109,6 +109,7 @@ TheronV1NativeTileCursorResult theron_v1_native_scene_tile_cursor_step(
     case 0xa6: ZP(); READ(); c.x=v; nz(&c,v); n=4; break;
     case 0xa4: ZP(); READ(); c.y=v; nz(&c,v); n=4; break;
     case 0xb4: ZPX(); READ(); c.y=v; nz(&c,v); n=4; break;
+    case 0x84: ZP(); REQ(wr(b,a,c.y)); n=4; break;
     case 0x85: ZP(); REQ(wr(b,a,c.a)); n=4; break;
     case 0xad: ABS(); READ(); c.a=v; nz(&c,v); n=5; break;
     case 0xbd: ABS(); a=(uint16_t)(a+c.x); READ(); c.a=v; nz(&c,v); n=5; break;
