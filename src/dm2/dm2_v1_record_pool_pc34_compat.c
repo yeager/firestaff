@@ -1430,6 +1430,22 @@ const uint8_t *dm2_v1_record_pool_address(const DM2_V1_RecordPoolSet *set,
     return dm2_v1_record_pool_address_mut((DM2_V1_RecordPoolSet *)set, handle);
 }
 
+int dm2_v1_record_pool_creature_direction(const DM2_V1_RecordPoolSet *set,
+                                           int16_t handle)
+{
+    const uint8_t *record;
+    uint16_t word;
+    if (!set || dm2_v1_record_handle_pool(handle) != 4 ||
+        set->pools[4].record_size < 16 ||
+        !(record = dm2_v1_record_pool_address(set, handle))) return -1;
+    /* SKWIN/SkWinCore.cpp:11090-11116 uses the creature's
+     * word 0x0e, bits 8..9 for map orientation. */
+    word = set->source_words_big_endian
+        ? (uint16_t)(((uint16_t)record[14] << 8) | record[15])
+        : (uint16_t)(record[14] | ((uint16_t)record[15] << 8));
+    return (word >> 8) & 3;
+}
+
 int dm2_v1_record_pool_next_link(const DM2_V1_RecordPoolSet *set,
                                  int16_t handle,
                                  int16_t *out_next)

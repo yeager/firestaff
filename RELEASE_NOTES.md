@@ -1,4 +1,5 @@
 # Unreleased development notes
+- Correct DM2 magic-map creature facing for big-endian source records.
 - Correct CSB center-cell and closed-door object order, projectile cast gates and F31 acting-owner state.
 - Correct CSB square overlay order, eligible D1C fields, F31 action filtering, dead-caster handling and invisibility icon refresh.
 - Refresh CSB viewport palettes after light casts and C70 decay.

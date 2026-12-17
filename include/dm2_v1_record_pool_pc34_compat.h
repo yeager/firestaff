@@ -295,6 +295,11 @@ const uint8_t *dm2_v1_record_pool_address(const DM2_V1_RecordPoolSet *set,
 uint8_t *dm2_v1_record_pool_address_mut(DM2_V1_RecordPoolSet *set,
                                         int16_t handle);
 
+/* Read the DB4 facing field from source word 0x0e, in the edition's
+ * byte order. Returns -1 for a missing or non-creature record. */
+int dm2_v1_record_pool_creature_direction(const DM2_V1_RecordPoolSet *set,
+                                           int16_t handle);
+
 /* DM2_GET_NEXT_RECORD_LINK equivalent: the record's first word is the next
  * link.  Returns 0 and leaves *out_next untouched when the handle cannot
  * resolve (fail-closed). */

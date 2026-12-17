@@ -1493,3 +1493,7 @@ magical-map panel draws those selected actions' container-GDAT icons in the
 source command-slot rectangles. The English DOS map-panel regression and the
 authentic SKSave1 WIELD regression pass. Unimplemented command types remain
 fail-closed, and other platform variants remain open.
+
+## Creature direction on the magic map (2026-12-17)
+
+The map and scout centering now read DB4 direction from the source word in the edition's byte order. The record-pool regression covers all four directions in both byte orders. Original frame comparison remains open.

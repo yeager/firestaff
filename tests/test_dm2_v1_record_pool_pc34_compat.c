@@ -511,6 +511,32 @@ static void test_sksave_owner_replacement_is_atomic(void)
 
 int main(void)
 {
+    /* A DB4 direction lives in bits 8..9 of the source word 0x0e.
+     * Exercise both source byte orders with differing neighboring bits. */
+    {
+        DM2_V1_RecordPoolSet directions;
+        uint8_t record[16] = {0};
+        memset(&directions, 0, sizeof(directions));
+        directions.valid = 1;
+        directions.pools[4].bytes = record;
+        directions.pools[4].record_count = 1;
+        directions.pools[4].record_size = sizeof(record);
+        for (int direction = 0; direction < 4; ++direction) {
+            directions.source_words_big_endian = 0;
+            record[14] = 0x55;
+            record[15] = (uint8_t)(0xa0 | direction);
+            CHECK(dm2_v1_record_pool_creature_direction(&directions,
+                      mk_handle(4, 0)) == direction, "little endian DB4 facing");
+            directions.source_words_big_endian = 1;
+            record[14] = (uint8_t)(0xa0 | direction);
+            record[15] = 0x55;
+            CHECK(dm2_v1_record_pool_creature_direction(&directions,
+                      mk_handle(4, 0)) == direction, "big endian DB4 facing");
+        }
+        CHECK(dm2_v1_record_pool_creature_direction(&directions,
+                  mk_handle(4, 1)) == -1, "invalid DB4 facing rejected");
+    }
+
     DM2_V1_RecordPoolSet set;
     int16_t next;
     int16_t head_a;

@@ -18563,21 +18563,22 @@ static void dm2_map_scout_view_center(DM2_V1_RuntimeState *rt, uint16_t item,
     static const int8_t pixel_shift[5] = {-2, -3, 0, -1, -2};
     static const int8_t dx[4] = {0, 1, 0, -1};
     static const int8_t dy[4] = {-1, 0, 1, 0};
-    const uint8_t *map_record, *creature;
+    const uint8_t *map_record;
     uint16_t creature_handle;
+    int facing;
     uint8_t pos = 12;
     *offset_x = 0; *offset_y = 0;
     if (!rt->game_load_candidate || dir < 0 || dir > 3 ||
         !(map_record = dm2_v1_record_pool_address(&rt->record_pools, (int16_t)item)) ||
         (dm2_runtime_record_rd16(rt, map_record + 4) >> 13) != 1u) return;
     creature_handle = dm2_runtime_record_rd16(rt, map_record + 2);
-    if (dm2_v1_record_handle_pool((int16_t)creature_handle) != 4 ||
-        !(creature = dm2_v1_record_pool_address(&rt->record_pools,
-                                                (int16_t)creature_handle))) return;
+    facing = dm2_v1_record_pool_creature_direction(&rt->record_pools,
+                                                    (int16_t)creature_handle);
+    if (facing < 0) return;
     if (!dm2_v1_game_load_query_creature_5x5_pos(&rt->record_pools, &rt->caii,
             &rt->game_load_candidate->caii_source,
             rt->game_load_candidate->asset_loader, (int16_t)creature_handle,
-            (uint8_t)((dir + direction_turn[creature[15] & 3]) & 3),
+            (uint8_t)((dir + direction_turn[facing]) & 3),
             (uint32_t)rt->tick_count, &pos) || pos > 24) return;
     if (pos % 5 > 2) { *x += dx[(dir + 1) & 3]; *y += dy[(dir + 1) & 3]; }
     if (pos / 5 > 2) { *x += dx[(dir + 2) & 3]; *y += dy[(dir + 2) & 3]; }
@@ -18954,7 +18955,8 @@ static void dm2_map_draw_creature(DM2_MagicMapDraw *d,
         if (a && a->width >= 14) {
             int frames = a->width / 7;
             int frame;
-            int facing = (dir - creature[15]) & 3;
+            int facing = (dir - dm2_v1_record_pool_creature_direction(
+                &rt->record_pools, (int16_t)selected)) & 3;
             static const uint8_t flips[4] = {0, 0, 3, 3};
             if (selected_flags & DM2_AIFLAG_STATIC) {
                 frame = facing & 1;
