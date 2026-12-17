@@ -555,3 +555,6 @@ and the title camera test bridge. The verifier authenticates the capture
 and retail manifest, checks the SH-2 instructions, and compares native
 placement decoding with the source records for all 16 levels.
 The retail run checks 14,758 placements, including 91 extended keys.
+Set `FIRESTAFF_NEXUS_RETAIL_DIRECTORY` to the same directory when running
+`nexus_title_scene_project_real` to extract the mesh for every extended
+Structure1A record across the 16 levels.

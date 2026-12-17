@@ -55,6 +55,57 @@ static uint32_t longword(const uint8_t *p)
            ((uint32_t)p[2] << 8) | p[3];
 }
 
+static int retail_extended_meshes(const char *directory)
+{
+    static Nexus_V1_Level level;
+    static Workspace workspace;
+    unsigned number, checked = 0;
+    for (number = 0; number < 16; ++number) {
+        char path[4096];
+        uint8_t *data;
+        size_t start, models;
+        uint32_t count, i;
+        int size;
+        if (snprintf(path, sizeof(path), "%s/LEV%02u.DGN", directory, number) < 0 ||
+            strlen(path) >= sizeof(path) - 1) return 0;
+        data = load(path, &size);
+        if (!data || size < 20 || nexus_v1_level_load(&level, data, size, 1)) {
+            free(data);
+            return 0;
+        }
+        start = (size_t)(((unsigned)data[12] << 8) | data[13]) * 2048u;
+        if (start > (size_t)size || (size_t)size - start < 0x38u) {
+            free(data);
+            return 0;
+        }
+        models = longword(data + start + 16);
+        count = longword(data + start + 12);
+        if (models > (size_t)size - start ||
+            count > ((size_t)size - start - models) / 24u) {
+            free(data);
+            return 0;
+        }
+        for (i = 0; i < count; ++i) {
+            const uint8_t *record = data + start + models + (size_t)i * 24u;
+            Nexus_V1_DgnStructure3MeshEntryReceipt mesh;
+            if (!record[0]) continue;
+            if (nexus_v1_level_extract_structure3_mesh_entry(&level, data, size,
+                    record[1], workspace.vertices, CAP, workspace.faces, CAP,
+                    workspace.normals, CAP, &mesh) != 0 || !mesh.source_identity_valid ||
+                !mesh.vertex_count || !mesh.face_count) {
+                fprintf(stderr, "LEV%02u source %u key %02x%02x failed\n",
+                        number, i, record[0], record[1]);
+                free(data);
+                return 0;
+            }
+            ++checked;
+        }
+        free(data);
+    }
+    printf("Retail extended resource records: %u meshes extracted\n", checked);
+    return checked != 0;
+}
+
 static int dump_frame(const char *path, const Nexus_V1_Vdp2SceneFrame *frame)
 {
     FILE *f;
@@ -110,6 +161,9 @@ static int dump_queue(const char *path, const Nexus_V1_SceneDrawQueue *queue,
 
 int main(int argc, char **argv)
 {
+    const char *retail_directory = getenv("FIRESTAFF_NEXUS_RETAIL_DIRECTORY");
+    if (retail_directory && *retail_directory && !retail_extended_meshes(retail_directory))
+        return 96;
     static Workspace a, b;
     static uint8_t vram[0x80000], vram_le[0x80000], descriptors[82 * 10];
     static Nexus_V1_SceneFaceCandidate bank_candidates[CAP], reference_candidates[CAP];
