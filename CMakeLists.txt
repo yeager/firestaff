@@ -70921,6 +70921,19 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_boot_scene_draw_gate.c")
+    add_executable(test_theron_v1_boot_scene_draw_gate tests/test_theron_v1_boot_scene_draw_gate.c)
+    target_link_libraries(test_theron_v1_boot_scene_draw_gate PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_boot_scene_draw_gate PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_boot_scene_draw_gate PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_boot_scene_draw_gate COMMAND test_theron_v1_boot_scene_draw_gate)
+    set_tests_properties(theron_v1_boot_scene_draw_gate PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
 if(BUILD_TESTING AND THERON_SOURCES)
     foreach(region IN ITEMS jp us)
         add_executable(test_theron_v1_host_scene_scan_${region}

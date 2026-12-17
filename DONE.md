@@ -1,5 +1,11 @@
 # Firestaff DONE — cross-game completed work
 
+## 2026-12-17 — Theron cold draw gate
+
+Bound the cold draw gate to the initialized regional owner and active
+nested schedule. The adapter verifies the world snapshot and clears
+the source busy byte. The caller owns entry and IRQ delivery.
+
 ## 2026-12-17 — Theron host scene scan
 
 Bound pending regional scene publication to the host scan start event.
