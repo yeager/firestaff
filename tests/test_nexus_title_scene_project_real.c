@@ -1568,6 +1568,21 @@ int main(int argc, char **argv)
                                                                 !nexus_v1_scene_camera_decode(moved_ram + 0x9707c,
                                                                     (size_t)ram_bytes - 0x9707c, &moved_camera))
                                                                 return 121;
+                                                            {
+                                                                uint32_t address = longword(moved_ram + 0x64564);
+                                                                size_t offset;
+                                                                int32_t position[3];
+                                                                if (address < 0x06000000u) return 128;
+                                                                offset = (size_t)(address - 0x06000000u);
+                                                                if (offset > (size_t)ram_bytes - 16u ||
+                                                                    !nexus_v1_saturn_placement_position(moved_ram + offset,
+                                                                        (size_t)ram_bytes - offset,
+                                                                        moved_camera.origin_translation[1], position) ||
+                                                                    memcmp(position, moved_camera.origin_translation,
+                                                                        sizeof(position)) ||
+                                                                    nexus_v1_saturn_placement_position(moved_ram + offset,
+                                                                        15, 0, position)) return 129;
+                                                            }
                                                             memcpy(level_vram, moved_vram, sizeof(level_vram));
                                                             if (!nexus_v1_scene_shade_tables_load(dm + 0x3a180, 32, 1,
                                                                     shade.table_base, level_vram, sizeof(level_vram)) ||

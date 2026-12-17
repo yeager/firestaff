@@ -28,6 +28,34 @@ int nexus_v1_saturn_position(int16_t grid_x, int16_t grid_z,
     return 1;
 }
 
+static int32_t placement_long(const uint8_t *p)
+{
+    uint32_t value = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) |
+                     ((uint32_t)p[2] << 8) | p[3];
+    return value <= INT32_MAX ? (int32_t)value :
+        (int32_t)((int64_t)value - INT64_C(4294967296));
+}
+
+static int16_t placement_word(const uint8_t *p)
+{
+    unsigned value = ((unsigned)p[0] << 8) | p[1];
+    return (int16_t)(value < 0x8000u ? (int)value : (int)value - 65536);
+}
+
+int nexus_v1_saturn_placement_position(const uint8_t *record, size_t size,
+                                      int32_t height, int32_t position[3])
+{
+    int32_t xz[2];
+    if (!record || size < 16 || !position ||
+        !nexus_v1_saturn_position(placement_word(record), placement_word(record + 2),
+                                  placement_long(record + 8), placement_long(record + 12), xz))
+        return 0;
+    position[0] = xz[0];
+    position[1] = height;
+    position[2] = xz[1];
+    return 1;
+}
+
 /* 0601ac24 adds sin(angle) to X and cos(angle) to Z. The retail
  * North and East captures establish the signs of the grid axes. */
 int nexus_v1_saturn_heading_direction(uint16_t heading, int *direction)

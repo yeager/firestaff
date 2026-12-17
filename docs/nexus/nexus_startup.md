@@ -2655,3 +2655,11 @@ party cell, then selects the scene window from the supplied world position.
 This allows the window to follow the pose during a step. The paired Up
 capture exercises this entry point and checks both VDP1 banks. The caller
 must still supply the movement-owned position, angles and display state.
+
+The source placement adapter `nexus_v1_saturn_placement_position` reads
+the 16-byte Saturn placement record consumed by SH-2 routine `0x0601abc0`.
+It converts the signed grid and offset fields through the existing fixed-point
+X/Z calculation. The height is supplied separately. The paired Up test
+resolves the record pointer in captured WRAM and checks the resulting X/Z
+against the captured camera origin. The movement producer and height owner
+remain to be connected to the live game.

@@ -2,6 +2,7 @@
 #define NEXUS_V1_SATURN_POSITION_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 /*
  * Convert the signed grid words and signed offset longs consumed by the
@@ -13,6 +14,13 @@
 int nexus_v1_saturn_position(int16_t grid_x, int16_t grid_z,
                               int32_t offset_x, int32_t offset_z,
                               int32_t output_xz[2]);
+
+/* Decode the source placement record consumed by 0x0601abc0.
+ * The record contains signed grid words at 0/2 and signed offset longs
+ * at 8/12 in Saturn byte order. Height is supplied by its separate owner.
+ * Output is unchanged on failure. */
+int nexus_v1_saturn_placement_position(const uint8_t *record, size_t size,
+                                      int32_t height, int32_t position[3]);
 
 /* Convert between the four source heading words and Firestaff's
  * N/E/S/W grid directions. Non-cardinal headings remain continuous
