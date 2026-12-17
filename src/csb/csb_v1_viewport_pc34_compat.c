@@ -62,6 +62,125 @@ int csb_v1_viewport_amiga_wall_ornament_palette_map_pc34(
     return 1;
 }
 
+/* F31 C696 C2000..C2008 anchors in the temporary door bitmap.
+ * CDATA and CJDATA share these records. F0109 uses C09 as transparent;
+ * F0675 scales native IMG2 pixels before F0791 places them. */
+static int csb_v1_viewport_f31_ornament_layer_pc34(
+    uint8_t *panel, int pw, int ph, const uint8_t *src, int sw, int sh,
+    int coord_set, int depth)
+{
+    static const uint8_t widths[3] = {96, 64, 44};
+    static const uint8_t heights[3] = {88, 61, 38};
+    static const int8_t dx[3][3] = {{0,0,0},{0,0,0},{12,8,6}};
+    static const int8_t dy[3][3] = {{22,17,13},{0,-2,0},{-8,-8,-1}};
+    static const uint8_t pal3[16] = {0,12,1,3,4,3,0,6,3,9,10,11,0,2,0,13};
+    static const uint8_t pal2[16] = {0,1,2,3,4,3,6,7,5,9,10,11,0,2,14,13};
+    int dw, dh, x0, y0, x, y, scale;
+    uint32_t rx, ry, ax, ay;
+    if (!panel || !src || coord_set < 0 || coord_set > 2 ||
+        depth < 0 || depth > 2 || sw <= 0 || sh <= 0 ||
+        sw > 96 || sh > 88 || pw != widths[depth] || ph != heights[depth])
+        return 0;
+    /* depth 0=D1, 1=D2, 2=D3; M078 uses the scale's half as rounding. */
+    scale = depth == 0 ? 32 : depth == 1 ? 21 : 14;
+    dw = depth == 0 ? sw : (sw * scale + (scale >> 1)) >> 5;
+    dh = depth == 0 ? sh : (sh * scale + (scale >> 1)) >> 5;
+    if (dw <= 0 || dh <= 0) return 0;
+    x0 = ((pw + 1) >> 1) + dx[coord_set][depth] - ((dw + 1) >> 1);
+    if (coord_set == 0) y0 = dy[0][depth]; /* type 15, top aligned */
+    else if (coord_set == 1)
+        y0 = ((ph + 1) >> 1) + dy[1][depth] - ((dh + 1) >> 1);
+    else
+        y0 = ph - 1 + dy[2][depth] - (dh - 1); /* type 17, bottom aligned */
+    /* F0129 MEDIA551 (F31E/J) uses 6-bit fixed-point increments,
+     * starting at half the truncated increment. */
+    rx = ((unsigned)sw << 6) / (unsigned)dw;
+    ry = ((unsigned)sh << 6) / (unsigned)dh;
+    ax = rx >> 1;
+    ay = ry >> 1;
+    for (y = 0; y < dh; ++y) {
+        unsigned sy = depth ? (ay + (unsigned)y * ry) >> 6 : (unsigned)y;
+        if (sy >= (unsigned)sh) return 0;
+        for (x = 0; x < dw; ++x) {
+            unsigned sx = depth ? (ax + (unsigned)x * rx) >> 6 : (unsigned)x;
+            uint8_t color;
+            int px = x0 + x, py = y0 + y;
+            if (sx >= (unsigned)sw) return 0;
+            color = src[(size_t)sy * (size_t)sw + sx];
+            if (color > 15u) return 0;
+            if (depth) color = depth == 2 ? pal3[color] : pal2[color];
+            if (color != 9u && px >= 0 && px < pw && py >= 0 && py < ph)
+                panel[(size_t)py * (size_t)pw + (size_t)px] = color;
+        }
+    }
+    return 1;
+}
+
+static int csb_v1_viewport_f31_door_ornaments_pc34(
+    CSB_V1_ViewportConfig *cfg, uint16_t door_word, int door_state, int depth,
+    const uint8_t *source_panel, int pw, int ph, uint8_t *out_panel)
+{
+    static const uint8_t coord_sets[12] = {0,1,1,1,0,1,2,1,1,1,1,1};
+    const CSB_V1_RuntimeProfile *runtime;
+    const CSB_V1_DungeonData *dungeon;
+    const uint8_t *pixels;
+    int ordinal, graphic, coord, w, h, layer;
+    size_t descriptor, offset, count, cells;
+    if (!cfg || !(runtime = cfg->runtime_profile) ||
+        (runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_EN &&
+         runtime->variant_id != CSB_V1_VARIANT_FMTOWNS_JA) ||
+        !(dungeon = runtime->dungeon_handle) || !source_panel || !out_panel ||
+        !cfg->graphic_provider_callback || pw <= 0 || ph <= 0 ||
+        pw > 96 || ph > 88 || depth < 0 || depth > 2 ||
+        runtime->current_level < 0 || runtime->current_level >= dungeon->level_count)
+        return 0;
+    memcpy(out_panel, source_panel, (size_t)pw * (size_t)ph);
+    ordinal = (door_word >> 1) & 15;
+    for (layer = 0; layer < 3; ++layer) {
+        if (layer == 0) {
+            unsigned global;
+            int level = runtime->current_level;
+            if (!ordinal) continue;
+            if (!dungeon->raw_data || dungeon->square_bytes != 1 ||
+                dungeon->raw_size < 44)
+                return 0;
+            descriptor = 44u + (size_t)level * 16u;
+            if (descriptor + 16u > (size_t)dungeon->raw_size) return 0;
+            count = dungeon->raw_data[descriptor + 12u] & 15u;
+            if ((size_t)ordinal > count || dungeon->level_offsets[level] < 0 ||
+                dungeon->level_widths[level] <= 0 || dungeon->level_heights[level] <= 0 ||
+                dungeon->map_creature_type_count[level] < 0 ||
+                dungeon->map_wall_ornament_count[level] < 0 ||
+                dungeon->map_floor_ornament_count[level] < 0) return 0;
+            cells = (size_t)dungeon->level_widths[level] *
+                    (size_t)dungeon->level_heights[level];
+            offset = (size_t)dungeon->level_offsets[level] + cells +
+                (size_t)dungeon->map_creature_type_count[level] +
+                (size_t)dungeon->map_wall_ornament_count[level] +
+                (size_t)dungeon->map_floor_ornament_count[level];
+            if (offset > (size_t)dungeon->raw_size ||
+                count > (size_t)dungeon->raw_size - offset) return 0;
+            global = dungeon->raw_data[offset + (size_t)ordinal - 1u];
+            if (global >= 12u) return 0;
+            graphic = 441 + (int)global;
+            coord = coord_sets[global];
+        } else if (layer == 1) {
+            if (depth != 0 || !runtime->party_state.Event73CountThievesEye) continue;
+            graphic = 440;
+            coord = 1;
+        } else {
+            if (door_state != 5) continue;
+            graphic = 439;
+            coord = 1;
+        }
+        if (!cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
+                graphic, &pixels, &w, &h) ||
+            !csb_v1_viewport_f31_ornament_layer_pc34(
+                out_panel, pw, ph, pixels, w, h, coord, depth)) return 0;
+    }
+    return 1;
+}
+
 static int csb_v1_viewport_draw_f31_door_panel_pc34(
     CSB_V1_ViewportConfig *cfg, const uint8_t *door_record,
     int door_state, int view_index)
@@ -74,6 +193,7 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
     int plan_depth, graphic_depth, panel_graphic, written = 0, i;
     int door_set, random4 = 0, flip_mask, consumed = 0;
     uint16_t door_word;
+    uint8_t composed_panel[96 * 88];
 
     if (!cfg || !door_record || !cfg->viewport_pixels ||
         !cfg->graphic_provider_callback || !(runtime = cfg->runtime_profile) ||
@@ -100,6 +220,12 @@ static int csb_v1_viewport_draw_f31_door_panel_pc34(
     if (material.panelVisible &&
         !cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
             panel_graphic, &panel_pixels, &panel_width, &panel_height)) return 0;
+    if (material.panelVisible) {
+        if (!csb_v1_viewport_f31_door_ornaments_pc34(cfg, door_word,
+                door_state, plan_depth, panel_pixels, panel_width, panel_height,
+                composed_panel)) return 0;
+        panel_pixels = composed_panel;
+    }
     /* F0111 consumes M004_RANDOM(4) for animated DoorSet 3 after
      * the ornament pass, even when the resulting flip is zero. */
     if (door_set == 3 && door_state != 0 &&
@@ -198,6 +324,7 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
             : dungeon->map_door_set0[runtime->current_level];
         int panel_graphic, random4 = 0;
         int i;
+        uint8_t composed_panel[96 * 88];
 
         /* D3R is the side-square route. Its G0208 button zone is D3R, but
          * F0111 owns the side-door plan (G0181), never the center D3C panel.
@@ -214,6 +341,12 @@ static void csb_v1_viewport_f31_door_front_transaction_pc34(
             !cfg->graphic_provider_callback(cfg->graphic_provider_user_data,
                 panel_graphic, &panel_pixels, &panel_width, &panel_height) ||
             !panel_pixels || panel_width <= 0 || panel_height <= 0) return;
+        if (door_state != 0) {
+            if (!csb_v1_viewport_f31_door_ornaments_pc34(cfg, door_word,
+                    door_state, 2, panel_pixels, panel_width, panel_height,
+                    composed_panel)) return;
+            panel_pixels = composed_panel;
+        }
         if (door_set == 3 && door_state != 0 &&
             (!cfg->field_random_state ||
              !csb_v1_f0247_launcher_next_random_masked_pc34_compat(

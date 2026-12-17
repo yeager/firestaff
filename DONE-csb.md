@@ -2884,3 +2884,14 @@ closes the wall after the party moves away.
 F0244 now requeues the door command as C01 at the original deadline.
 This preserves event ordering and F0238 merge behavior before F0241
 animates the door. The tick test covers both dispatches.
+
+## CSB F31 door ornament composition (2026-12-17)
+
+F0109 now composes the map-local door ornament, Thieves' Eye and
+destroyed-door mask into the native F31 panel before F0111 flips and
+clips it. DUNVIEW.C G0196 and C696 determine the coordinate sets and
+anchors. F0675 scaling and F0129 sampling use the F31 dimensions.
+
+A targeted test covers map ordinals, the final G0196 entry, corner
+anchors, transparency, scaling and the mask. Matched original gameplay
+frames remain necessary for full visual parity.
