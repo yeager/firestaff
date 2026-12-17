@@ -57,6 +57,22 @@ static void run(void)
     for (unsigned i=0;i<32 && r==THERON_CD_HANDSHAKE_STEP;i++)
         r=theron_v1_syscard_cd_handshake_step(&b,&c,&n);
     assert(r==THERON_CD_HANDSHAKE_BOUNDARY && c.pc==0xec51 && c.sp==0xf9);
+    /* The loaded $383E caller retains both real JSR return frames. */
+    setup(&b,&d,false);
+    ram[0x1fb]=0x42; ram[0x1fc]=0x38;
+    ram[0x1fd]=0x40; ram[0x1fe]=0x48;
+    c=(TheronV1ColdCpu){.pc=0xec51,.sp=0xfa};
+    assert(theron_v1_syscard_cd_handshake_step(&b,&c,&n)==THERON_CD_HANDSHAKE_BOUNDARY && !n);
+    ram[0x1fe]=0x49;
+    assert(theron_v1_syscard_cd_handshake_step(&b,&c,&n)==THERON_CD_HANDSHAKE_INVALID);
+    /* PCE Fast BIT #$40 takes N/V from the operand. */
+    setup(&b,&d,false);
+    c=(TheronV1ColdCpu){.pc=0xe9af,.sp=0xf7,.a=0x40,.p=0x83};
+    assert(theron_v1_syscard_cd_handshake_step(&b,&c,&n)==THERON_CD_HANDSHAKE_STEP);
+    assert(c.pc==0xe9b1 && n==2 && (c.p&0xc3u)==0x41u);
+    c=(TheronV1ColdCpu){.pc=0xe9af,.sp=0xf7,.a=0,.p=0x81};
+    assert(theron_v1_syscard_cd_handshake_step(&b,&c,&n)==THERON_CD_HANDSHAKE_STEP);
+    assert((c.p&0xc3u)==0x43u);
     setup(&b,&d,false); d.status=0x40; ram[0x241]=1;
     c=(TheronV1ColdCpu){.pc=0xe98a,.sp=0xf7};
     for (unsigned i=0;i<64 && c.pc!=0xec51;i++)

@@ -18,18 +18,37 @@ int main(void)
     for (unsigned held=0;held<256;held++) {
         p.held=(uint8_t)held;
         for (unsigned sel=0;sel<4;sel++) {
+            assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,1));
+            assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,3));
             assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,(uint8_t)sel));
             assert(theron_v1_scene_physical_pad_read(&p,0x1ff000u,&v));
             unsigned nibble=(sel&1u) ? held>>4 : held&15u;
             assert(v==(uint8_t)(0x30u|((~nibble)&15u)));
         }
     }
+    /* SEL rising advances the tap, while SEL+CLR resets it. Other ports
+     * have no held buttons, even when port one has a button held. */
+    p.held=8;
+    assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,1));
+    assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,3));
+    assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,1));
+    assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,0));
+    for (unsigned port=0;port<5;port++) {
+        assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,1));
+        assert(theron_v1_scene_physical_pad_read(&p,0x1ff000u,&v) &&
+            v==(port<4 ? 0x3f : 0x30));
+        assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,0));
+    }
+    assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,1));
+    assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,3));
     /* The host adapter is sampled on the guest read, with no mutation of
      * the underlying keyboard state and no effect on the mouse protocol. */
     uint8_t extra=0x81;
     p.held=0x02; p.sample_held=sample_held; p.sample_context=&extra;
     assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,0));
     assert(theron_v1_scene_physical_pad_read(&p,0x1ff000u,&v) && v==0x3c);
+    assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,1));
+    assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,3));
     assert(theron_v1_scene_physical_pad_write(&p,0x1ff000u,1));
     assert(theron_v1_scene_physical_pad_read(&p,0x1ff000u,&v) && v==0x37);
     assert(p.held==0x02);
@@ -45,6 +64,8 @@ int main(void)
     TheronV1SceneColdMappedBus bus;
     assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
     p.held=0x81;
+    assert(theron_v1_scene_cold_bus_write(&bus,0x1000,1));
+    assert(theron_v1_scene_cold_bus_write(&bus,0x1000,3));
     assert(theron_v1_scene_cold_bus_write(&bus,0x1000,1));
     assert(theron_v1_scene_cold_bus_read(&bus,0x7000,&v) && v==0x37);
     assert(theron_v1_scene_cold_bus_write(&bus,0x7000,0));

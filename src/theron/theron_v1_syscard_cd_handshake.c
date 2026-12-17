@@ -17,6 +17,13 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
 }
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
+    if (frame(b,sp,off,0x50,0xec) && frame(b,sp,off+2u,0x42,0x38) &&
+        frame(b,sp,off+4u,0x40,0x48)) return true;
+    /* $383E calls $E009 after its local transfer returns to $3843.
+     * The enclosing game JSR $383E returns to $4841. */
+    if (frame(b,sp,off,0x42,0x38) && frame(b,sp,off+2u,0x40,0x48))
+        return true;
+
     /* Cold game loader: JSR $E009, inside $2B26, inside $E11D. */
     if (frame(b,sp,off,0x50,0xec) && frame(b,sp,off+2u,0xc9,0x2c) &&
         frame(b,sp,off+4u,0x08,0xe2) && frame(b,sp,off+6u,0x1c,0xe1)) return true;
@@ -69,11 +76,9 @@ TheronV1CdHandshakeResult theron_v1_syscard_cd_handshake_step(
         return THERON_CD_HANDSHAKE_INVALID;
     uint16_t pc=cpu->pc;
     if (pc==0xec51u) {
-        if (!((frame(b,cpu->sp,0,0xc9,0x2c) && frame(b,cpu->sp,2,0x08,0xe2) &&
-              frame(b,cpu->sp,4,0x1c,0xe1)) ||
-            (frame(b,cpu->sp,0,0xa3,0xe1) && frame(b,cpu->sp,2,0x1c,0xe1)) ||
-            (frame(b,cpu->sp,0,0xcf,0x40) && frame(b,cpu->sp,2,0x6b,0x40)) ||
-            (frame(b,cpu->sp,0,0xf7,0xeb) && frame(b,cpu->sp,2,0xa6,0x40))))
+        if (!outer(b,cpu->sp,0) &&
+            !(frame(b,cpu->sp,0,0xcf,0x40) && frame(b,cpu->sp,2,0x6b,0x40)) &&
+            !(frame(b,cpu->sp,0,0xf7,0xeb) && frame(b,cpu->sp,2,0xa6,0x40)))
             return THERON_CD_HANDSHAKE_INVALID;
         *cycles=0; return THERON_CD_HANDSHAKE_BOUNDARY;
     }
@@ -140,7 +145,7 @@ TheronV1CdHandshakeResult theron_v1_syscard_cd_handshake_step(
     case 0xe9ac:
         if (!wr(b,0x227a,c.a)) return THERON_CD_HANDSHAKE_INVALID;
         c.pc=0xe9af; n=5; break;
-    case 0xe9af: c.p=(uint8_t)((c.p&~2u)|((c.a&0x40u) ? 0u : 2u)); c.pc=0xe9b1; n=2; break;
+    case 0xe9af: c.p=(uint8_t)((c.p&~0xc2u)|0x40u|((c.a&0x40u) ? 0u : 2u)); c.pc=0xe9b1; n=2; break;
     case 0xe9b1: c.pc=(c.p&2u) ? 0xe9b3 : 0xe9c4; n=(c.p&2u) ? 2 : 4; break;
     case 0xe9b3: c.a=c.x; nz(&c,c.a); c.pc=0xe9b4; n=2; break;
     case 0xe9b4: c.p|=1u; c.pc=0xe9b5; n=2; break;

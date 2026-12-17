@@ -6,6 +6,7 @@
 #include "theron_v1_native_boot_bridge.h"
 #include "theron_v1_native_loaded_entry.h"
 #include "theron_v1_native_boot_pointer.h"
+#include "theron_v1_startup_transfer.h"
 #include "theron_v1_native_game_entry_io.h"
 #include "theron_v1_syscard_cd_exec.h"
 #include "theron_v1_boot.h"
@@ -161,6 +162,8 @@ int main(int argc,char **argv)
     } else {
         assert(theron_v1_host_physical_pad_publish(pad,0x91,true));
         assert(theron_v1_scene_cold_bus_read(bus,0x1000,&port) && port==0x3e);
+        assert(theron_v1_scene_cold_bus_write(bus,0x1000,1));
+        assert(theron_v1_scene_cold_bus_write(bus,0x1000,3));
         assert(theron_v1_scene_cold_bus_write(bus,0x1000,1));
         assert(theron_v1_scene_cold_bus_read(bus,0x1000,&port) && port==0x36);
         assert(theron_v1_scene_cold_bus_write(bus,0x1000,0));
@@ -404,6 +407,232 @@ int main(int argc,char **argv)
         assert(ram[0]==0xd3 && ram[1]==0x37 && ram[2]==0);
         assert(ram[0x20]==0 && ram[0x21]==0x28 && ram[0x22]==0 &&
             ram[0x23]==3 && ram[0x24]==0xff && ram[0x25]==1 && ram[0x1e]==1);
+        for (unsigned n=0;n<100 && cpu->pc!=0x4841;n++) {
+            unsigned cycles=0;
+            TheronV1StartupTransferResult result=theron_v1_startup_transfer_step(bus,cpu,&cycles);
+            assert(result!=THERON_STARTUP_TRANSFER_INVALID);
+            if (result==THERON_STARTUP_TRANSFER_CD) {
+                /* The CD service has its own integration tests. Return
+                 * successfully from its actual JSR frame for this unit test. */
+                uint8_t lo,hi;
+                ++cpu->sp; assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x2100u|cpu->sp),&lo));
+                ++cpu->sp; assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x2100u|cpu->sp),&hi));
+                cpu->pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u); cpu->a=0;
+            }
+        }
+        assert(cpu->pc==0x4841);
+        for (unsigned n=0;n<200 && cpu->pc!=0x40cf;n++) {
+            unsigned cycles=0; uint16_t pc=cpu->pc;
+            if (pc==0x3114) {
+                uint8_t opcode;
+                assert(theron_v1_scene_cold_bus_read(bus,pc,&opcode));
+                assert(theron_v1_scene_cold_bus_write(bus,pc,(uint8_t)(opcode^1u)));
+                TheronV1ColdCpu copy=*cpu;
+                assert(!theron_v1_native_boot_return_step(bus,&copy,&cycles));
+                assert(theron_v1_scene_cold_bus_write(bus,pc,opcode));
+            }
+            if (!theron_v1_native_boot_return_step(bus,cpu,&cycles)) {
+                fprintf(stderr,"boot return rejected %04x sp=%02x\n",pc,cpu->sp); abort();
+            }
+            assert(cycles);
+        }
+        assert(cpu->pc==0x40cf && cpu->sp==0xfd && bus->mpr[2]==0x80 &&
+            bus->mpr[3]==0x81 && bus->mpr[4]==0x69 && bus->mpr[5]==0x6a && bus->mpr[6]==0x6b);
+        assert(ram[0x1c]==0 && ram[0x1d]==0x60);
+        for (unsigned n=0;n<300 && cpu->pc!=0x40d2;n++) {
+            unsigned cycles=0;
+            if (theron_v1_native_loaded_entry_step(bus,cpu,&cycles)!=THERON_LOADED_ENTRY_STEP) {
+                fprintf(stderr,"joy rejected pc=%04x sp=%02x\n",cpu->pc,cpu->sp); abort();
+            }
+            assert(cycles);
+        }
+        assert(cpu->pc==0x40d2 && cpu->sp==0xfd);
+        TheronV1ColdCpu after_joy=*cpu;
+        for (unsigned branch=0;branch<2;branch++) {
+            *cpu=after_joy;
+            assert(theron_v1_scene_cold_bus_write(bus,0x2228,branch ? 0x0c : 0));
+            unsigned nops=0;
+            for (unsigned n=0;n<20 && theron_v1_native_joy_dispatch_owns(cpu->pc);n++) {
+                if (cpu->pc>=0x40d9 && cpu->pc<=0x40db) ++nops;
+                unsigned cycles=0;
+                if (theron_v1_native_loaded_entry_step(bus,cpu,&cycles)!=THERON_LOADED_ENTRY_STEP) {
+                    fprintf(stderr,"stage dispatch rejected pc=%04x x=%02x\n",cpu->pc,cpu->x); abort();
+                }
+                assert(cycles);
+            }
+            assert(nops==(branch ? 3u : 0u) && cpu->sp==0xfd && cpu->pc==0x41c5);
+        }
+        uint8_t low,high;
+        assert(theron_v1_scene_cold_bus_read(bus,0x6001,&low));
+        assert(theron_v1_scene_cold_bus_read(bus,0x6002,&high));
+        for (unsigned n=0;n<40 && cpu->pc!=0x40cc;n++) {
+            if (cpu->pc==0x41b9) {
+                assert(cpu->sp==0xfb);
+                assert(ram[0x1fc]==0xc6 && ram[0x1fd]==0x41);
+            }
+            unsigned cycles=0;
+            if (theron_v1_native_loaded_entry_step(bus,cpu,&cycles)!=THERON_LOADED_ENTRY_STEP) {
+                fprintf(stderr,"stage zero rejected %04x sp=%02x\n",cpu->pc,cpu->sp); abort();
+            }
+            assert(cycles);
+        }
+        assert(cpu->pc==0x40cc && cpu->sp==0xfd);
+        assert(ram[0x1c]==low && ram[0x1d]==high);
+        for (unsigned n=0;n<30 && cpu->pc!=0x40cf;n++) {
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(bus,cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(cycles);
+        }
+        assert(cpu->pc==0x40cf && bus->mpr[3]==0x81 && cpu->sp==0xfd);
+        for (unsigned n=0;n<300 && cpu->pc!=0x40d2;n++) {
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(bus,cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(cycles);
+        }
+        assert(cpu->pc==0x40d2 && cpu->sp==0xfd);
+        uint16_t stream=(uint16_t)(ram[0x1c]|((uint16_t)ram[0x1d]<<8));
+        uint8_t index,lo,hi;
+        assert(theron_v1_scene_cold_bus_read(bus,stream,&index) && index<27);
+        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x410d+2u*index),&lo));
+        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x410e + 2u*index),&hi));
+        for (unsigned n=0;n<20 && theron_v1_native_joy_dispatch_owns(cpu->pc);n++) {
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(bus,cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(cycles);
+        }
+        assert(cpu->pc==(uint16_t)(lo|((uint16_t)hi<<8)) && cpu->sp==0xfd);
+        fprintf(stderr,"stage zero next index=%u target=%04x\n",index,cpu->pc);
+        assert(cpu->pc==0x41cb);
+        for (unsigned n=0;n<20 && cpu->pc!=0x41cd;n++) {
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(bus,cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(cycles);
+        }
+        assert(cpu->pc==0x41cd && cpu->sp==0xfd);
+        TheronV1ColdCpu comparison=*cpu;
+        uint8_t original_low=ram[0x1c],original_high=ram[0x1d];
+        uint16_t original=(uint16_t)(original_low|((uint16_t)original_high<<8));
+        uint8_t next_low,next_high;
+        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(original+3u),&next_low));
+        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(original+4u),&next_high));
+        for (unsigned equal=0;equal<2;equal++) {
+            *cpu=comparison;
+            cpu->p=(uint8_t)((cpu->p&~2u)|(equal ? 2u : 0u));
+            ram[0x1c]=original_low; ram[0x1d]=original_high;
+            for (unsigned n=0;n<40 && cpu->pc!=0x40cc;n++) {
+                unsigned cycles=0;
+                if (cpu->pc==0x41b9) {
+                    assert(cpu->sp==0xfb && ram[0x1fc]==0xd0 && ram[0x1fd]==0x41);
+                }
+                assert(theron_v1_native_loaded_entry_step(bus,cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+                assert(cycles);
+            }
+            assert(cpu->pc==0x40cc && cpu->sp==0xfd);
+            uint16_t expected=equal ? (uint16_t)(next_low|((uint16_t)next_high<<8)) :
+                (uint16_t)(original+5u);
+            assert((uint16_t)(ram[0x1c]|((uint16_t)ram[0x1d]<<8))==expected);
+        }
+        *cpu=comparison; ram[0x1c]=original_low; ram[0x1d]=original_high;
+        for (unsigned n=0;n<40 && cpu->pc!=0x40cc;n++) {
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(bus,cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        }
+        assert(cpu->pc==0x40cc);
+        for (unsigned n=0;n<400 && cpu->pc!=0x40d2;n++) {
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(bus,cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        }
+        assert(cpu->pc==0x40d2);
+        uint16_t stream2=(uint16_t)(ram[0x1c]|((uint16_t)ram[0x1d]<<8));
+        uint8_t idx2,l2,h2;
+        assert(theron_v1_scene_cold_bus_read(bus,stream2,&idx2) && idx2<27);
+        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x410du+2u*idx2),&l2));
+        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x410f + 2u*idx2 - 1u),&h2));
+        for (unsigned n=0;n<20 && theron_v1_native_joy_dispatch_owns(cpu->pc);n++) {
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(bus,cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        }
+        assert(cpu->pc==(uint16_t)(l2|((uint16_t)h2<<8)) && cpu->sp==0xfd);
+        fprintf(stderr,"stage one next index=%u target=%04x\n",idx2,cpu->pc);
+        assert(cpu->pc==0x4319);
+        uint16_t oldptr=(uint16_t)(ram[0x1c]|((uint16_t)ram[0x1d]<<8));
+        uint8_t calllo,callhi;
+        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(oldptr+1u),&calllo));
+        assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(oldptr+2u),&callhi));
+        for (unsigned n=0;n<40 && (theron_v1_native_stage_call_owns(cpu->pc) || (cpu->pc>=0x41b9u && cpu->pc<=0x41c4u));n++) {
+            if (cpu->pc==0x41b9)
+                assert(cpu->sp==0xf9 && ram[0x1fa]==0x21 && ram[0x1fb]==0x43);
+            unsigned cycles=0;
+            if (theron_v1_native_loaded_entry_step(bus,cpu,&cycles)!=THERON_LOADED_ENTRY_STEP) {
+                fprintf(stderr,"stage call rejected %04x sp=%02x\n",cpu->pc,cpu->sp); abort();
+            }
+            assert(cycles);
+        }
+        assert(cpu->pc==(uint16_t)(calllo|((uint16_t)callhi<<8)) && cpu->sp==0xf9);
+        assert(ram[0x1fa]==0x2a && ram[0x1fb]==0x43 &&
+            ram[0x1fc]==(uint8_t)(oldptr>>8) && ram[0x1fd]==(uint8_t)oldptr);
+        uint8_t first;
+        assert(theron_v1_scene_cold_bus_read(bus,cpu->pc,&first));
+        fprintf(stderr,"stage call target=%04x opcode=%02x\n",cpu->pc,first);
+        assert(cpu->pc==0x6138);
+        for (unsigned n=0;n<40 && cpu->pc!=0x40cc;n++) {
+            unsigned cycles=0;
+            if (theron_v1_native_loaded_entry_step(bus,cpu,&cycles)!=THERON_LOADED_ENTRY_STEP) {
+                fprintf(stderr,"stage install rejected %04x sp=%02x\n",cpu->pc,cpu->sp); abort();
+            }
+            assert(cycles);
+        }
+        assert(cpu->pc==0x40cc && cpu->sp==0xfd);
+        assert(ram[0x1c]==(uint8_t)(oldptr+3u) &&
+            ram[0x1d]==(uint8_t)((oldptr+3u)>>8));
+        uint8_t retry[3];
+        for (unsigned i=0;i<3;i++)
+            assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x40d9u+i),&retry[i]));
+        assert(retry[0]==0x4c && retry[1]==0x48 && retry[2]==0x61);
+        for (unsigned n=0;n<400 && cpu->pc!=0x40d7;n++) {
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(bus,cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+        }
+        assert(cpu->pc==0x40d7);
+        TheronV1ColdCpu at_branch=*cpu;
+        for (unsigned zero=0;zero<2;zero++) {
+            *cpu=at_branch; cpu->p=(uint8_t)((cpu->p&~2u)|(zero ? 2u : 0u));
+            unsigned cycles=0;
+            assert(theron_v1_native_loaded_entry_step(bus,cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+            assert(cpu->pc==(zero ? 0x40dc : 0x40d9));
+            if (!zero) {
+                assert(theron_v1_native_loaded_entry_step(bus,cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+                assert(cpu->pc==0x6148 && cpu->sp==0xfd);
+                for (unsigned n=0;n<40 && cpu->pc!=0x40dc;n++) {
+                    if (cpu->pc==0x614e) assert(cpu->p&4u);
+                    unsigned cycles=0;
+                    if (theron_v1_native_loaded_entry_step(bus,cpu,&cycles)!=THERON_LOADED_ENTRY_STEP) {
+                        fprintf(stderr,"stage restart rejected %04x sp=%02x\n",cpu->pc,cpu->sp); abort();
+                    }
+                    assert(cycles);
+                }
+                assert(cpu->pc==0x40dc && cpu->sp==0xff && !(cpu->p&4u));
+                assert(ram[0x1c]==0x40 && ram[0x1d]==0x60);
+                for (unsigned i=0;i<3;i++) {
+                    uint8_t op;
+                    assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x40d9u+i),&op) && op==0xea);
+                }
+                uint8_t idx,lo,hi;
+                assert(theron_v1_scene_cold_bus_read(bus,0x6040,&idx) && idx<27);
+                assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x410du+2u*idx),&lo));
+                assert(theron_v1_scene_cold_bus_read(bus,(uint16_t)(0x410e + 2u*idx),&hi));
+                for (unsigned n=0;n<10 && theron_v1_native_joy_dispatch_owns(cpu->pc);n++) {
+                    unsigned cycles=0;
+                    assert(theron_v1_native_loaded_entry_step(bus,cpu,&cycles)==THERON_LOADED_ENTRY_STEP);
+                }
+                assert(cpu->pc==(uint16_t)(lo|((uint16_t)hi<<8)) && cpu->sp==0xff);
+                fprintf(stderr,"restart dispatch index=%u target=%04x\n",idx,cpu->pc);
+            }
+        }
+        puts("PASS: authentic stage install and live joy retry jump");
+        puts("PASS: authentic stage call trampoline");
+        puts("PASS: authentic stage one branches and next dispatch");
+        puts("PASS: authentic stage zero and next joy scan");
         goto cleanup_case;
     }
     assert(probe_absent && !probe_present && !probe_io_swapped);

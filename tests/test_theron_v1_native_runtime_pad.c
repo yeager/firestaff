@@ -38,7 +38,8 @@ int main(void)
     assert(pad==&r.pad && pad->held==0 && pad->select==0);
     pad->held=0x91; /* I, Up, Left */
     assert(theron_v1_scene_physical_pad_read(pad,0x1ff000u,&value) && value==0x3e);
-    assert(theron_v1_scene_physical_pad_write(pad,0x1ff000u,1));
+    /* Reset the multitap index while selecting the high nibble. */
+    assert(theron_v1_scene_physical_pad_write(pad,0x1ff000u,3));
     assert(theron_v1_scene_physical_pad_read(pad,0x1ff000u,&value) && value==0x36);
     assert(theron_v1_scene_physical_pad_read(pad,0x1ff800u,&value) && value==0x5a);
     assert(theron_v1_scene_physical_pad_write(pad,0x1ff800u,0xa5) && cd==0xa5);

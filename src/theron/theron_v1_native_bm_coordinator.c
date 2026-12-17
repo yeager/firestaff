@@ -49,7 +49,7 @@ static bool restored(const TheronV1NativeBmCoordinator *c)
 {
     const TheronV1ColdCpu *a=&c->interrupted,*b=&c->stage->host->cpu;
     return a->pc==b->pc && a->a==b->a && a->x==b->x && a->y==b->y &&
-        a->p==b->p && a->sp==b->sp && !memcmp(c->mpr,c->stage->host->bus.mpr,8);
+        !((a->p^b->p)&~0x10u) && a->sp==b->sp && !memcmp(c->mpr,c->stage->host->bus.mpr,8);
 }
 
 bool theron_v1_native_bm_irq_resume(TheronV1NativeBmCoordinator *c,

@@ -63,8 +63,18 @@ static void unit(void)
     assert(theron_v1_scene_cold_bus_write(&cold,2,0x34));
     assert(theron_v1_scene_cold_bus_write(&cold,3,0x12));
     assert(vdc.vram[0]==0x34 && vdc.vram[1]==0x12);
+    /* $0200/$0201 are VDC mirrors used by the source TIA. */
+    assert(theron_v1_scene_cold_bus_write(&cold,0x200,0));
+    assert(vdc.ports.selected==0);
+    assert(theron_v1_scene_cold_bus_write(&cold,0x202,4));
+    assert(theron_v1_scene_cold_bus_write(&cold,0x203,0));
+    assert(theron_v1_scene_cold_bus_write(&cold,0x200,2));
+    assert(theron_v1_scene_cold_bus_write(&cold,0x201,0xff));
+    assert(theron_v1_scene_cold_bus_write(&cold,0x202,0x78));
+    assert(theron_v1_scene_cold_bus_write(&cold,0x203,0x56));
+    assert(vdc.vram[8]==0x78 && vdc.vram[9]==0x56);
     display.status=0x20; display.irq_asserted=true;
-    assert(theron_v1_scene_cold_bus_read(&cold,0,&v) && v==0x20);
+    assert(theron_v1_scene_cold_bus_read(&cold,0x200,&v) && v==0x20);
     assert(!display.status && !display.irq_asserted);
     assert(theron_v1_scene_cold_bus_write(&cold,0x2001,0x99));
     assert(theron_v1_scene_cold_bus_read(&cold,0x2001,&v) && v==0xff);
@@ -79,7 +89,7 @@ static void unit(void)
         !cold.backup_enabled && fallback.last==IO(0x1803));
     assert(theron_v1_scene_cold_bus_read(&cold,0x2001,&v) && v==0xff);
     assert(theron_v1_scene_cold_bus_read(&cold,0x4000,&v) && fallback.last==0x80000);
-    assert(theron_v1_scene_cold_bus_write(&cold,0x406,1) && fallback.last==IO(0x406));
+    assert(theron_v1_scene_cold_bus_write(&cold,0x406,1) && fallback.last==0x80000); /* unused VCE port */
     assert(theron_v1_scene_physical_video_io_bind(&video,&cold,&display,&vce,&control,
         NULL,NULL,NULL));
     assert(!theron_v1_scene_cold_bus_read(&cold,0x1803,&v));

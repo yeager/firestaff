@@ -24,9 +24,13 @@ bool theron_v1_scene_physical_video_io_read(void *context,uint32_t physical,
         !s->display->device || !s->vce || !value || physical>0x1fffffu) return false;
     uint16_t offset;
     if (io_offset(physical,&offset)) {
-        if (offset==0) return theron_v1_vdc_display_status_read(s->display,value);
-        if (offset==2 || offset==3)
-            return theron_v1_vdc_device_read_vrr(s->display->device,(uint8_t)offset,value);
+        /* HuC6270 registers mirror every four bytes in $0000-$03FF. */
+        if (offset<0x400u) {
+            uint8_t port=(uint8_t)(offset&3u);
+            if (port==0) return theron_v1_vdc_display_status_read(s->display,value);
+            if (port==2 || port==3)
+                return theron_v1_vdc_device_read_vrr(s->display->device,port,value);
+        }
         if (offset==0x404u || offset==0x405u)
             return theron_v1_vce_palette_read(s->vce,(uint8_t)(offset&7u),value);
         /* $1803 disables backup RAM on a read. Its data belongs to
@@ -51,11 +55,14 @@ bool theron_v1_scene_physical_video_io_write(void *context,uint32_t physical,
         return false;
     uint16_t offset;
     if (io_offset(physical,&offset)) {
-        if (offset==0 || offset==2 || offset==3) {
+        /* HuC6270 registers mirror every four bytes in $0000-$03FF. */
+        if (offset<0x400u) {
+            uint8_t port=(uint8_t)(offset&3u);
+            if (port==1) return true; /* unused port */
             if (s->display->device->ports.selected>=32u) return false;
             /* The return value reports a VRAM commit, not whether the
              * register write was accepted. */
-            (void)theron_v1_vdc_device_write(s->display->device,(uint8_t)offset,value,NULL);
+            (void)theron_v1_vdc_device_write(s->display->device,port,value,NULL);
             return true;
         }
         /* HuC6260 is selected throughout $0400-$07FF. Its low three

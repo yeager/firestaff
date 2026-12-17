@@ -1,0 +1,79 @@
+#include "theron_v1_native_irq_graphics.h"
+#include "theron_v1_track02.h"
+#include "theron_v1_dungeon_handoff.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+static bool read_io(void *ctx,uint32_t address,uint8_t *v)
+{
+    if ((address>>13)!=0xff || (address&0x1fffu)!=0) return false;
+    *v=*(uint8_t *)ctx; return true;
+}
+static bool write_io(void *ctx,uint32_t address,uint8_t v)
+{
+    (void)ctx; (void)v;
+    return (address>>13)==0xff && (address&0x1fffu)<4;
+}
+static void check(const char *path,const char *md5,unsigned sector)
+{
+    FILE *f=fopen(path,"rb"); assert(f && !fseek(f,0,SEEK_END));
+    long len=ftell(f); assert(len>0 && !fseek(f,0,SEEK_SET));
+    uint8_t *raw=malloc((size_t)len); assert(raw);
+    assert(fread(raw,1,(size_t)len,f)==(size_t)len); fclose(f);
+    assert(theron_v1_track02_raw_bytes_match_md5(raw,(size_t)len,md5));
+    assert((size_t)len>((size_t)sector+1u)*2352u);
+    uint8_t ram[8192]={0},backup[2048]={0},status=0;
+    uint8_t *cd=calloc(1,THERON_COLD_BUS_CD_BYTES); assert(cd);
+    memcpy(cd+(0x82u-0x68u)*8192u+0x943u,
+        raw+(size_t)sector*2352u+0x153u,183);
+    TheronV1SceneColdBusStorage storage={ram,sizeof ram,cd,THERON_COLD_BUS_CD_BYTES,
+        backup,sizeof backup,NULL,0,read_io,write_io,&status};
+    uint8_t mpr[]={0xff,0xf8,0x82,0x81,0x84,0x85,0x86,0};
+    TheronV1SceneColdMappedBus bus;
+    assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+    ram[0x100a]=0x90; ram[0x1fe]=0x46; ram[0x1ff]=0x3b;
+    TheronV1ColdCpu cpu={.pc=0x4943,.sp=0xfd,.p=4,.a=0x12,.x=0x34,.y=0x56};
+    unsigned cycles=0,steps=0;
+    while (cpu.pc!=0x3b47 && steps++<100) {
+        if (!theron_v1_native_irq_graphics_step(&bus,&cpu,&cycles))
+            fprintf(stderr,"graphics step failed at %04x, SP=%02x\n",cpu.pc,cpu.sp);
+        else continue;
+        abort();
+    }
+    assert(steps<100 && cpu.sp==0xff && !memcmp(bus.mpr,mpr,8));
+    status=4; cpu=(TheronV1ColdCpu){.pc=0x4943,.sp=0xfd,.p=4};
+    steps=0;
+    while (cpu.pc!=0x5e2b && steps++<100)
+        assert(theron_v1_native_irq_graphics_step(&bus,&cpu,&cycles));
+    assert(steps<100 && cpu.sp==0xf6 && ram[0x1f7]==0x71 && ram[0x1f8]==0x49);
+    assert(!theron_v1_native_irq_graphics_step(&bus,&cpu,&cycles));
+    /* Exercise the main graphics path. External source calls return through
+     * their real stack frames here; their own owners have separate tests. */
+    memcpy(bus.mpr,mpr,8);
+    status=0x20; ram[0x1fe]=0x46; ram[0x1ff]=0x3b;
+    cpu=(TheronV1ColdCpu){.pc=0x4943,.sp=0xfd,.p=4};
+    const uint16_t calls[]={0x4bb0,0x56de,0x563d,0x50f1,0x5111,0x570a};
+    unsigned called=0; steps=0;
+    while (cpu.pc!=0x3b47 && steps++<200) {
+        if (cpu.pc<0x4943 || cpu.pc>=0x49fa) {
+            assert(called<sizeof calls/sizeof calls[0] && cpu.pc==calls[called++]);
+            uint8_t lo=ram[0x100u+(uint8_t)(cpu.sp+1u)];
+            uint8_t hi=ram[0x100u+(uint8_t)(cpu.sp+2u)];
+            cpu.sp+=2; cpu.pc=(uint16_t)((lo|((uint16_t)hi<<8))+1u);
+        } else assert(theron_v1_native_irq_graphics_step(&bus,&cpu,&cycles) && cycles);
+    }
+    assert(steps<200 && called==sizeof calls/sizeof calls[0] &&
+        cpu.sp==0xff && !memcmp(bus.mpr,mpr,8));
+    free(cd); free(raw);
+}
+int main(void)
+{
+    const char *jp=getenv("FIRESTAFF_THERON_TRACK02_JP_RAW");
+    const char *us=getenv("FIRESTAFF_THERON_TRACK02_RAW");
+    if (!jp && !us) return 77;
+    if (jp) check(jp,THERON_TRACK02_MD5_JP_BIN,0x4d0);
+    if (us) check(us,THERON_TRACK02_MD5_US_BIN,0x4d1);
+    puts("PASS: authentic IRQ graphics dispatcher and bank restoration");
+    return 0;
+}

@@ -2052,7 +2052,16 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_prefix_step(
         return THERON_STAGE2_TIMED_BLOCKED;
     if (t->audio->line->between_frames) return THERON_STAGE2_TIMED_FRAME;
     if (t->cd_prefix_phase==8u) {
-        if (t->host->cpu.pc!=(t->cd_exec_active ? 0xebf8u : 0x40d0u)) {
+        /* A loaded $383E caller receives the same CD result at $3843.
+         * Require its enclosing live $4840 return frame. */
+        uint8_t lo=0,hi=0;
+        bool ram_return=!t->cd_exec_active && t->host->cpu.pc==0x3843u &&
+            theron_v1_scene_cold_bus_read(&t->host->bus,
+                (uint16_t)(0x2100u|(uint8_t)(t->host->cpu.sp+1u)),&lo) &&
+            theron_v1_scene_cold_bus_read(&t->host->bus,
+                (uint16_t)(0x2100u|(uint8_t)(t->host->cpu.sp+2u)),&hi) &&
+            lo==0x40 && hi==0x48;
+        if (!ram_return && t->host->cpu.pc!=(t->cd_exec_active ? 0xebf8u : 0x40d0u)) {
             t->faulted=true; return THERON_STAGE2_TIMED_FAILED;
         }
         t->cd_prefix_phase=0;

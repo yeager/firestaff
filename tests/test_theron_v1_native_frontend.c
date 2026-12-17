@@ -54,12 +54,13 @@ int main(int argc,char **argv)
     assert(theron_v1_native_frontend_pad(s,0,true));
     assert(theron_v1_native_frontend_mouse(s,1,-1,0,true));
     unsigned frames=0,game_frames=0,ready_frames=0,steps=0;
-    bool loaded_bank_return=false,boot_pointer_call=false;
+    bool loaded_bank_return=false,boot_pointer_call=false,transfer_return=false;
     TheronV1NativeFrontendResult r=THERON_FRONTEND_STEP;
     while (steps++<600000000 && r==THERON_FRONTEND_STEP) {
         r=theron_v1_native_frontend_step(s,200);
         if (theron_v1_native_frontend_pc(s)==0x40b7u) loaded_bank_return=true;
         if (theron_v1_native_frontend_pc(s)==0x383eu) boot_pointer_call=true;
+        if (theron_v1_native_frontend_pc(s)==0x4841u) transfer_return=true;
         if (r==THERON_FRONTEND_AUDIO) {
             int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2]={0};
             assert(theron_v1_native_frontend_mix(s,stereo,THERON_V1_ADPCM_MIX_MAX));
@@ -92,8 +93,12 @@ int main(int argc,char **argv)
     fprintf(stderr,"native frontend result=%d frames=%u ready=%u steps=%u pc=%04x vector=%04x\n",
         r,frames,ready_frames,steps,theron_v1_native_frontend_pc(s),
         theron_v1_native_frontend_vector(s));
+    fprintf(stderr,"game_frames=%u started=%d loaded_return=%d pointer_call=%d transfer_return=%d backup=%02x%02x%02x%02x\n",
+        game_frames,theron_v1_native_frontend_game_started(s),loaded_bank_return,
+        boot_pointer_call,transfer_return,backup[0],backup[1],backup[2],backup[3]);
     assert(game_frames>=2 && ready_frames>=2 && !memcmp(backup,"HUBM",4) &&
-        theron_v1_native_frontend_game_started(s) && loaded_bank_return && boot_pointer_call);
+        theron_v1_native_frontend_game_started(s) && loaded_bank_return && boot_pointer_call &&
+        transfer_return);
     /* Optional pre-existing Mednafen JP .sav reference. The native cold
      * source path writes backup RAM in place. Compare the complete image
      * before closing the session, without modifying the reference file. */

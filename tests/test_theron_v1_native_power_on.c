@@ -111,11 +111,12 @@ int main(int argc,char **argv)
     assert(theron_v1_host_physical_pad_publish(pad,THERON_PAD_I|THERON_PAD_LEFT,true));
     assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1000,0));
     assert(theron_v1_scene_cold_bus_read(&owner->bus,0x1000,&value) && (value&15)==14);
-    assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1000,1));
+    /* SEL+CLR resets the multitap index while selecting the high nibble. */
+    assert(theron_v1_scene_cold_bus_write(&owner->bus,0x1000,3));
     assert(theron_v1_scene_cold_bus_read(&owner->bus,0x1000,&value) && (value&15)==7);
     assert(theron_v1_host_physical_pad_publish(pad,0,false));
     assert(theron_v1_scene_cold_bus_read(&owner->bus,0x1000,&value) && (value&15)==15);
-    pad->select=0;
+    pad->select=0; pad->read_index=0;
     assert(theron_v1_scene_cold_bus_set_mpr(&owner->bus,0,original_mpr));
     if (getenv("THERON_TEST_POWER_HANDOFF")) {
         /* Supply the authenticated loaded boundary to test peripheral ownership

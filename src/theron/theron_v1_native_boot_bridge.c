@@ -4,13 +4,15 @@
 #include "theron_v1_native_bm_coordinator.h"
 #include "theron_v1_native_cd_coordinator.h"
 #include "theron_v1_native_loaded_entry.h"
+#include "theron_v1_native_game_ram_irq.h"
+#include "theron_v1_native_irq_graphics.h"
 #include "theron_v1_native_cdda.h"
 #include "theron_v1_track02.h"
 #include <stdlib.h>
 #include <string.h>
 
 enum { BOOT_GAME, BOOT_STARTUP, BOOT_COLORS, BOOT_BM, BOOT_BM_WAIT,
-       BOOT_CD, BOOT_LOADED, BOOT_LOADED_DRAIN };
+       BOOT_CD, BOOT_LOADED, BOOT_LOADED_DRAIN, BOOT_RAM_IRQ };
 struct TheronV1NativeBootBridge {
     TheronV1NativePowerOn *power;
     TheronV1NativeCdda cdda;
@@ -20,12 +22,15 @@ struct TheronV1NativeBootBridge {
     TheronV1NativeBmCoordinator bm;
     TheronV1NativeCdCoordinator cd;
     TheronV1NativeResetIrqEntry irq;
+    TheronV1GameRamIrqSource ram_irq_source;
+    TheronV1GameRamIrq ram_irq;
     TheronV1ColdCpu interrupted;
     uint8_t mpr[8],previous;
     uint64_t remaining;
     uint16_t vector;
     TheronV1CpuClockSpeed speed;
-    unsigned phase;
+    unsigned phase,irq_return_phase;
+    bool ram_graphics,ram_done;
     bool irq_active,boundary,failed,poll_due,started;
     char track_md5[33];
 };
@@ -66,6 +71,15 @@ static bool resume_game(TheronV1NativeBootBridge *b)
     b->phase=BOOT_GAME;
     return true;
 }
+/* Borrow the interrupted live CPU until the game RAM IRQ returns. */
+static bool begin_ram_irq(TheronV1NativeBootBridge *b,unsigned return_phase)
+{
+    if (!theron_v1_native_game_ram_irq_begin(&b->ram_irq,&b->ram_irq_source,
+            &b->stage.runtime.host)) return false;
+    b->irq_return_phase=return_phase;
+    b->ram_graphics=false; b->ram_done=false; b->phase=BOOT_RAM_IRQ;
+    return true;
+}
 /* IRQ1 arbitration for source fragments outside the game timed owner. */
 static TheronV1BootBridgeResult fragment_irq(TheronV1NativeBootBridge *b,
     TheronV1CpuIrqSample *sample,bool *handled,uint64_t budget)
@@ -78,10 +92,15 @@ static TheronV1BootBridgeResult fragment_irq(TheronV1NativeBootBridge *b,
         if (r<0) return fail(b);
         if (t->audio->line->between_frames) return THERON_BOOT_BRIDGE_FRAME;
         if (r==1) {
-            if (!b->irq.completed) return boundary(b,0);
+            if (!b->irq.completed) {
+                if (h->cpu.pc==0x3b36u && begin_ram_irq(b,b->phase))
+                    return THERON_BOOT_BRIDGE_STEP;
+                return boundary(b,0);
+            }
             TheronV1ColdCpu *a=&b->interrupted,*c=&h->cpu;
+            /* Hardware IRQ pushes B clear, so RTI may clear the synthetic B bit. */
             if (a->pc!=c->pc || a->sp!=c->sp || a->a!=c->a || a->x!=c->x ||
-                a->y!=c->y || a->p!=c->p || memcmp(b->mpr,h->bus.mpr,8)) return fail(b);
+                a->y!=c->y || ((a->p^c->p)&~0x10u) || memcmp(b->mpr,h->bus.mpr,8)) return fail(b);
             b->irq_active=false; b->irq=(TheronV1NativeResetIrqEntry){0};
             b->previous=c->p;
         }
@@ -186,6 +205,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
 {
     if (!b || b->started || !track || !md5 || strlen(md5)!=32 ||
         memcmp(b->track_md5,md5,33)) return false;
+    TheronV1GameRamIrqSource ram_irq_source={0};
     TheronV1NativeScenePreludeSource prelude={0};
     TheronV1NativeSceneA000ReturnSource scene_return={0};
     TheronV1NativeSceneFlagMapSource scene_flag_map={0};
@@ -222,7 +242,8 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
     TheronV1HostPadSource pad={0};
     TheronV1HostIrqTailSource pad_tail={0};
     TheronV1NativeJoypadSource joy={0};
-    if (!theron_v1_native_scene_prelude_read(track,n,md5,&prelude) ||
+    if (!theron_v1_native_game_ram_irq_source(track,n,md5,&ram_irq_source) ||
+        !theron_v1_native_scene_prelude_read(track,n,md5,&prelude) ||
         !theron_v1_native_scene_a000_read(track,n,md5,&a000) ||
         !theron_v1_native_scene_a000_return_read(track,n,md5,&scene_return) ||
         !theron_v1_native_scene_flag_map_read(track,n,md5,&scene_flag_map) ||
@@ -285,6 +306,7 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_native_game_timed_enable_display_tail(&game,&tail) ||
         !theron_v1_native_game_timed_enable_irq_return(&game,&irq_return)) return false;
     b->game=game;
+    b->ram_irq_source=ram_irq_source;
     return true;
 }
 bool theron_v1_native_boot_bridge_bind_cdda_cue(TheronV1NativeBootBridge *b,const char *cue)
@@ -394,11 +416,71 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         b->previous=p;
         if (r==THERON_NATIVE_CD_FRAME) return THERON_BOOT_BRIDGE_FRAME;
         if (r==THERON_NATIVE_CD_STEP) return THERON_BOOT_BRIDGE_STEP;
-        if (r==THERON_NATIVE_CD_READY) return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
+        if (r==THERON_NATIVE_CD_READY) {
+            /* The RAM helper resumes in its own timed source owner. */
+            if (h->cpu.pc==0x3843u) {
+                b->phase=BOOT_LOADED; b->previous=h->cpu.p;
+                return THERON_BOOT_BRIDGE_STEP;
+            }
+            return resume_game(b) ? THERON_BOOT_BRIDGE_STEP : fail(b);
+        }
         if (r==THERON_NATIVE_CD_HANDOFF) { b->previous=h->cpu.p; b->phase=BOOT_LOADED; return THERON_BOOT_BRIDGE_STEP; }
-        if (r==THERON_NATIVE_CD_IRQ_EXTERNAL) return boundary(b,vec);
+        if (r==THERON_NATIVE_CD_IRQ_EXTERNAL) {
+            if (!vec && h->cpu.pc==0x3b36u && begin_ram_irq(b,BOOT_CD))
+                return THERON_BOOT_BRIDGE_STEP;
+            return boundary(b,vec);
+        }
         if (r==THERON_NATIVE_CD_UNSUPPORTED) return boundary(b,0);
         return fail(b);
+    }
+    if (b->phase==BOOT_RAM_IRQ) {
+        if (b->remaining) {
+            uint64_t used=0;
+            TheronV1HostAudioClockResult z=theron_v1_host_audio_clock_advance(
+                t->audio,b->remaining,budget,&used);
+            if (used>b->remaining) return fail(b);
+            b->remaining-=used;
+            if (z==THERON_V1_CLOCK_BRIDGE_FRAME) return THERON_BOOT_BRIDGE_FRAME;
+            if (z!=THERON_V1_CLOCK_BRIDGE_ADVANCED) return fail(b);
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        if (b->ram_done) {
+            if (b->irq_return_phase==BOOT_CD) {
+                if (!theron_v1_native_cd_irq_resume(&b->cd)) return fail(b);
+            } else {
+                TheronV1ColdCpu *a=&b->interrupted,*c=&h->cpu;
+                /* B is cleared in the hardware IRQ's stacked status. */
+                if (a->pc!=c->pc || a->sp!=c->sp || a->a!=c->a || a->x!=c->x ||
+                    a->y!=c->y || ((a->p^c->p)&~0x10u) || memcmp(b->mpr,h->bus.mpr,8))
+                    return fail(b);
+                b->irq_active=false; b->irq=(TheronV1NativeResetIrqEntry){0};
+            }
+            b->phase=b->irq_return_phase; b->previous=h->cpu.p;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
+        uint8_t p=h->cpu.p;
+        unsigned cycles=0;
+        if (b->ram_graphics && h->cpu.pc!=0x3b47u) {
+            if (h->cpu.pc>=0x4943u && h->cpu.pc<=0x49f9u) {
+                if (!theron_v1_native_irq_graphics_step(&h->bus,&h->cpu,&cycles))
+                    return boundary(b,0);
+            } else {
+                TheronV1LoadedEntryResult r=theron_v1_native_loaded_entry_step(
+                    &h->bus,&h->cpu,&cycles);
+                if (r==THERON_LOADED_ENTRY_INVALID) return boundary(b,0);
+            }
+        } else {
+            b->ram_graphics=false;
+            TheronV1GameRamIrqResult r=theron_v1_native_game_ram_irq_step(
+                &b->ram_irq,&h->bus,&h->cpu,&cycles);
+            if (r==THERON_GAME_RAM_IRQ_INVALID) return boundary(b,0);
+            if (r==THERON_GAME_RAM_IRQ_CALL) b->ram_graphics=true;
+            if (r==THERON_GAME_RAM_IRQ_RETURN) b->ram_done=true;
+        }
+        if (!cycles) return fail(b);
+        b->previous=p;
+        b->remaining=(uint64_t)cycles*(b->speed==THERON_CPU_CLOCK_HIGH ? 3u : 12u);
+        return THERON_BOOT_BRIDGE_STEP;
     }
     if (b->phase==BOOT_COLORS || b->phase==BOOT_LOADED) {
         if (t->pending_master) {
@@ -419,6 +501,21 @@ TheronV1BootBridgeResult theron_v1_native_boot_bridge_step(TheronV1NativeBootBri
         TheronV1BootBridgeResult q=fragment_irq(b,&s,&handled,budget);
         if (handled) return q;
         uint8_t p=h->cpu.p;
+        if (b->phase==BOOT_LOADED && h->cpu.pc==0xe009u) {
+            uint8_t v[4];
+            for (unsigned i=0;i<4;i++)
+                if (!theron_v1_scene_cold_bus_read(&h->bus,
+                    (uint16_t)(0x2100u|(uint8_t)(h->cpu.sp+1u+i)),&v[i]))
+                    return fail(b);
+            if (v[0]!=0x42 || v[1]!=0x38 || v[2]!=0x40 || v[3]!=0x48 ||
+                t->service_wait) return fail(b);
+            t->service_wait=true;
+            if (!theron_v1_native_cd_begin(&b->cd,t)) {
+                t->service_wait=false; return fail(b);
+            }
+            b->phase=BOOT_CD; b->previous=p;
+            return THERON_BOOT_BRIDGE_STEP;
+        }
         if (b->phase==BOOT_COLORS) {
             TheronV1ColdStage2TimedResult r=theron_v1_cold_stage2_timed_colors_wait_step(t,b->speed,budget);
             b->previous=p;

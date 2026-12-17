@@ -8,7 +8,7 @@
  * Unhandled physical accesses are passed to the optional fallback. */
 typedef uint64_t (*TheronV1PadClock)(void *);
 typedef struct {
-    uint8_t held, select;
+    uint8_t held, select, read_index;
     TheronColdBusReadOther read_fallback;
     TheronColdBusWriteOther write_fallback;
     void *fallback_context;

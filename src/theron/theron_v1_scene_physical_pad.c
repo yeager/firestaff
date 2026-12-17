@@ -63,6 +63,12 @@ bool theron_v1_scene_physical_pad_read(void *context,uint32_t address,uint8_t *v
     TheronV1ScenePhysicalPad *p=context;
     if (!p || !value || address>0x1fffffu) return false;
     if (address==0x1ff000u) {
+        /* Only the first port is connected. SEL advances the multitap
+         * index, and SEL+CLR resets it to the first port. */
+        if (p->read_index) {
+            /* Unpressed pads 2..5 and an exhausted tap. */
+            *value=p->read_index<5u ? 0x3f : 0x30; return true;
+        }
         if (p->mouse_clock) {
             *value=(uint8_t)(0x30u|theron_v1_pce_mouse_port_read(&p->mouse));
             return true;
@@ -82,6 +88,9 @@ bool theron_v1_scene_physical_pad_write(void *context,uint32_t address,uint8_t v
         if (p->mouse_clock && !theron_v1_pce_mouse_port_write(&p->mouse,
             p->mouse_clock(p->mouse_clock_context),(value&1u)!=0,(value&2u)!=0))
             return false;
+        if ((value&1u) && !(p->select&2u) && (value&2u)) p->read_index=0;
+        else if ((value&1u) && !(p->select&1u) && p->read_index<255u)
+            ++p->read_index;
         p->select=value&3u; return true;
     }
     return p->write_fallback && p->write_fallback(p->fallback_context,address,value);

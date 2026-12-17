@@ -1116,7 +1116,7 @@ TheronV1NativeResetResult theron_v1_native_reset_step(TheronV1NativeReset *r,
     case 0xe9ac:
         if (!theron_v1_scene_cold_bus_write(r->bus,0x227a,c.a)) goto fault;
         c.pc+=3; *cycles=5; break;
-    case 0xe9af: c.p=(uint8_t)((c.p&~2u)|((c.a&0x40u) ? 0u : 2u)); c.pc+=2; *cycles=2; break;
+    case 0xe9af: c.p=(uint8_t)((c.p&~0xc2u)|0x40u|((c.a&0x40u) ? 0u : 2u)); c.pc+=2; *cycles=2; break;
     case 0xe9b1: c.pc=(c.p&2u) ? 0xe9b3 : 0xe9c4; *cycles=(c.p&2u) ? 2 : 4; break;
     case 0xe9b3: c.a=c.x; nz(&c,c.a); c.pc++; *cycles=2; break;
     case 0xe9b4: c.p|=1u; c.pc++; *cycles=2; break;

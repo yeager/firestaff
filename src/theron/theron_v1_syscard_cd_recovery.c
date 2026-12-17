@@ -33,6 +33,11 @@ static bool frame(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off,uint8_t 
 }
 static bool outer(TheronV1SceneColdMappedBus *b,uint8_t sp,unsigned off)
 {
+    /* $383E calls $E009 after its local transfer returns to $3843.
+     * The enclosing game JSR $383E returns to $4841. */
+    if (frame(b,sp,off,0x42,0x38) && frame(b,sp,off+2u,0x40,0x48))
+        return true;
+
     /* Cold game loader: JSR $E009, inside $2B26, inside $E11D. */
     if (frame(b,sp,off,0x50,0xec) && frame(b,sp,off+2u,0xc9,0x2c) &&
         frame(b,sp,off+4u,0x08,0xe2) && frame(b,sp,off+6u,0x1c,0xe1)) return true;

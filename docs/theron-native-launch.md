@@ -238,3 +238,40 @@ execution requires no firmware image. JP and US boot-bridge tests exercise
 the loaded return and bank mapping with original media.
 The subsequent $40B7 and $4814 routines initialize the next pointers and
 call $383E. The live frontend tests verify that both regions reach this call.
+
+The $383E helper executes the writable block transfer at $3836 and calls
+the System Card CD entry at $E009. Its retry and return paths use the live
+CPU stack and the timed CD service. The helper also patches its own
+transfer operands from $384A and $384F. JP and US unit tests use the original
+loaded bytes and verify the resulting memory and CPU state. Live frontend
+coverage must additionally verify the interrupt and CD return path before
+the loaded startup can be considered complete.
+
+## Game RAM interrupt and controller scan
+
+The live CD wait can dispatch the game RAM interrupt at $3B36. The native
+owner preserves the interrupted CPU and bank state, executes the $4943
+bank dispatcher and restores the interrupted service after RTI. Nested
+graphics calls retain their actual stack frames and require source owners.
+The dispatcher and interrupt source are checked against original JP and US
+Track 02 bytes.
+
+The controller port tracks SEL rising edges and the SEL+CLR reset. The
+first port supplies the host keyboard or mouse input and subsequent ports
+remain disconnected. A five-slot scan must preserve the separate port
+values. Original JP and US scan captures were used to check the native
+scan's CPU and RAM results.
+
+## Loaded startup and graphics interrupt
+
+The $383E return continues through the loaded pointer, joystick dispatch,
+stage scans and indirect stage call. JP and US bridge tests check the source
+bytes, bank mapping and stack frames along this path. The native interrupt
+owner executes the loaded VDC setup, tile gate and block transfers with
+source-specific timing and bank ownership. The VDC data ports are mirrored
+across the physical video I/O range.
+
+The live frontend test remains the integration check for the complete
+sequence. Reaching an individual source routine does not establish dungeon
+rendering or interactive gameplay. Unsupported branches stop at their
+current CPU address.

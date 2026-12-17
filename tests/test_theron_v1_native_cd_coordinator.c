@@ -96,8 +96,33 @@ static void loaded_entry(TheronV1ColdStage2Timed *t)
     }
     assert(!"loaded entry did not reach JSR");
 }
+/* IRQ entry pushes P with B clear. All other restored state remains strict. */
+static void test_irq_resume_status(void)
+{
+    TheronV1SceneColdHost host={0};
+    TheronV1HostAudioClockBridge *audio=calloc(1,sizeof *audio);
+    TheronV1HostLineClock *line=calloc(1,sizeof *line);
+    TheronV1AdpcmSchedule schedule={0};
+    TheronV1ColdStage2Timed stage={0};
+    assert(audio && line);
+    host.bound=true; host.bus.bound=true;
+    audio->line=line; audio->audio=&schedule;
+    stage.bound=true; stage.host=&host; stage.audio=audio;
+    host.cpu=(TheronV1ColdCpu){.pc=0x1234,.p=0x80,.sp=0xfe};
+    TheronV1ColdCpu before=host.cpu; before.p=0x90;
+    TheronV1NativeCdCoordinator cd={.stage=&stage,.interrupted=before,.active=true,.external=true};
+    TheronV1NativeBmCoordinator bm={.stage=&stage,.interrupted=before,.active=true,.external=true};
+    host.cpu.p=0x81;
+    assert(!theron_v1_native_cd_irq_resume(&cd));
+    assert(!theron_v1_native_bm_irq_resume(&bm,THERON_CPU_CLOCK_HIGH));
+    host.cpu.p=0x80;
+    assert(theron_v1_native_cd_irq_resume(&cd));
+    assert(theron_v1_native_bm_irq_resume(&bm,THERON_CPU_CLOCK_HIGH));
+    free(line); free(audio);
+}
 int main(int argc,char **argv)
 {
+    test_irq_resume_status();
     assert(argc==6);
     size_t n2,n19;
     uint8_t *t2=load(argv[1],&n2),*t19=load(argv[3],&n19);

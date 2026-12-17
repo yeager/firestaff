@@ -7,4 +7,42 @@
  * The final JSR leaves $4840 on the stack and PC at $383E. */
 bool theron_v1_native_boot_pointer_step(TheronV1SceneColdMappedBus *,
     TheronV1ColdCpu *,unsigned *cycles);
+/* One instruction of the first $4841 return through $40CF. The caller
+ * owns clock/IRQ arbitration and routes $40CF to the CD service owner.
+ * The RAM trampoline is checked against the authentic game instruction
+ * stream, with its source/destination operands written by the game. */
+bool theron_v1_native_boot_return_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_native_boot_return_owns(uint16_t pc);
+/* Post-joy test and indexed stage dispatch. The caller clocks each
+ * instruction and owns IRQ arbitration. The final JMP leaves the live
+ * selected stage address in PC without changing the stack. */
+bool theron_v1_native_joy_dispatch_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
+bool theron_v1_native_joy_dispatch_owns(uint16_t pc);
+/* Stage zero reads its next pointer from the live game stream, then
+ * advances it and loops back to the joy scan. */
+bool theron_v1_native_stage_zero_owns(uint16_t pc);
+bool theron_v1_native_stage_zero_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
+/* Stage one compares a live stream value against the game work table.
+ * Stage zero's pointer reader also serves the second BSR. */
+bool theron_v1_native_stage_one_owns(uint16_t pc);
+bool theron_v1_native_stage_one_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
+/* Stage $4319 calls a live stream pointer through the game's
+ * stack trampoline. Stops after the indirect JMP at the target. */
+bool theron_v1_native_stage_call_owns(uint16_t pc);
+bool theron_v1_native_stage_call_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
+/* Stage $6138 installs the joy retry jump, returns through the
+ * stack trampoline and advances the caller's saved stream. */
+bool theron_v1_native_stage_install_owns(uint16_t pc);
+bool theron_v1_native_stage_install_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
+/* Live $6148 retry resets the hardware stack and returns to the
+ * game's initial stream. The caller clocks SEI/CLI and arbitrates IRQs. */
+bool theron_v1_native_stage_restart_owns(uint16_t pc);
+bool theron_v1_native_stage_restart_step(TheronV1SceneColdMappedBus *,
+    TheronV1ColdCpu *,unsigned *cycles);
 #endif
