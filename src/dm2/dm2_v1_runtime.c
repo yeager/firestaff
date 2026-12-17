@@ -17653,6 +17653,18 @@ static void dm2_runtime_bind_wall_ornament_plan(
 
         if (receipt.alcove_type == 2u) {
             DM2_V1_ShopGlassActuatorPair pair;
+            DM2_V1_GdatEntryQueryReceipt shop_overlay;
+            /* SKWIN DRAW_WALL_ORNATE enters SHOP_GLASS only when the
+             * overlay image (WALL_GFX/dtImage/0x0f) is loadable. Keep that
+             * source gate ahead of merchandise selection/actuator mutation. */
+            memset(&shop_overlay, 0, sizeof(shop_overlay));
+            if (!dm2_v1_query_gdat_entry_if_loadable(
+                    loader, DM2_GDAT_CATEGORY_WALL_GFX,
+                    surface->wall_ornate_gfx_index,
+                    DM2_GDAT_ENTRY_TYPE_IMAGE,
+                    DM2_V1_WALL_ORNATE_OVERLAY_IMAGE_FIELD,
+                    &shop_overlay) || !shop_overlay.loadable_raw)
+                continue;
             int pair_result = dm2_runtime_shop_glass_actuator_pair_at(
                 rt, dungeon, viewport->dungeon_level,
                 surface->source_map_x, surface->source_map_y, &pair);
