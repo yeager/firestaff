@@ -40,6 +40,30 @@ int main(void)
                        plan.center_y == 50 && plan.transparent_color == 10,
                        "D3C fireball matches MEDIA020 G0211/G0216/G0225");
 
+    /* F0128's D4L/R/C calls precede D3. G0225/G0226 rows
+     * 0..2 and G0216[0] remain active for ordinary C15 explosions. */
+    {
+        static const int x[3] = {111, 57, 167};
+        int square;
+        for (square = -3; square <= -1; ++square) {
+            input.view_square = square;
+            failures += expect(
+                csb_v1_atari_f0115_plan_explosion(&input, &plan) ==
+                    CSB_V1_ATARI_F0115_EXPLOSION_SPRITE &&
+                plan.explosion_coordinate_index == square + 3 &&
+                plan.center_x == x[square + 3] && plan.center_y == 47 &&
+                plan.scale_32 == 10 && plan.draw_byte_width == 25 &&
+                plan.draw_height == 34,
+                "D4 centered fireball matches G0225/G0216");
+            input.explosion_type = 100;
+            failures += expect(
+                csb_v1_atari_f0115_plan_explosion(&input, &plan) ==
+                    CSB_V1_ATARI_F0115_EXPLOSION_NOT_DRAWN,
+                "D4 rebirth is outside G0228");
+            input.explosion_type = 0;
+        }
+    }
+
     input.explosion_type = 40; /* C040 smoke reuses poison pixels. */
     input.attack = 127;
     input.centered = 0;

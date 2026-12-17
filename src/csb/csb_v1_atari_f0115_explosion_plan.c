@@ -89,7 +89,7 @@ int csb_v1_atari_f0115_plan_explosion(
     int scale;
     int cell_index;
 
-    if (!input || !out_plan || input->view_square < MEDIA020_M600_D3C ||
+    if (!input || !out_plan || input->view_square < -3 ||
         input->view_square > MEDIA020_M611_D0R || input->cell < 0 ||
         input->cell > 3 || input->party_direction < 0 ||
         input->party_direction > 3 || input->attack < 0 ||
@@ -104,7 +104,8 @@ int csb_v1_atari_f0115_plan_explosion(
         const uint8_t *aspect;
         int cell;
         int scale;
-        if (input->view_square > 6 || input->last_view_cell < 0 ||
+        if (input->view_square < 0 || input->view_square > 6 ||
+            input->last_view_cell < 0 ||
             input->last_view_cell > 3) {
             out_plan->kind = CSB_V1_ATARI_F0115_EXPLOSION_NOT_DRAWN;
             return out_plan->kind;
@@ -150,7 +151,8 @@ int csb_v1_atari_f0115_plan_explosion(
     if (input->explosion_type == C101_EXPLOSION_REBIRTH_STEP2) {
         int scale;
         int cell;
-        if (input->view_square > 6 || input->last_view_cell < 0 ||
+        if (input->view_square < 0 || input->view_square > 6 ||
+            input->last_view_cell < 0 ||
             input->last_view_cell > 3) {
             out_plan->kind = CSB_V1_ATARI_F0115_EXPLOSION_NOT_DRAWN;
             return out_plan->kind;
@@ -215,7 +217,7 @@ int csb_v1_atari_f0115_plan_explosion(
                                         : s_g0226_cell[index][cell_index][1];
     out_plan->flip_horizontal = input->flip_horizontal != 0;
     out_plan->flip_vertical = input->flip_vertical != 0;
-    if (index < 3 || index >= 15) {
+    if (index < 0 || index >= 15) {
         return CSB_V1_ATARI_F0115_EXPLOSION_INVALID;
     }
     depth = index / 3;

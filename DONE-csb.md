@@ -2733,3 +2733,13 @@ groups and objects. DUNVIEW.C F0115 scans projectiles
 in square-list order for each cell. The Atari renderer now preserves
 that order, with a fallback for unlinked runtime slots. Focused tests
 cover ordering and overlapping pixels. Interactive comparison remains open.
+## CSB sensor inventory, wall events and D4 explosions (2026-12-17)
+
+ReDMCSB MOVESENS.C F0274 checks closed chests in equipped slots and
+the leader hand. F0275 requires a selected leader for ordinary wall
+clicks and continues generator effects when allocation fails. TIMELINE.C
+F0248 handles local targets and filters launcher cells before allocating
+objects. Controlled tick tests cover these paths and F0165 junk reuse.
+DUNVIEW.C F0128 dispatches F0115 for D4 explosions before D3. The
+Atari renderer and explosion planner now include those three squares.
+Matched interactive frame comparisons remain open.

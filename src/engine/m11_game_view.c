@@ -8500,7 +8500,7 @@ static int m11_csb_atari_st_draw_explosions_for_square(
 
     if (!state || !dungeon || !runtime || !framebuffer ||
         framebuffer_width < 320 || framebuffer_height < 200 ||
-        view_square < 0 || view_square > 11 || forward < 0 || forward > 3 ||
+        view_square < -3 || view_square > 11 || forward < 0 || forward > 4 ||
         side < -1 || side > 1 ||
         !state->csbAtariStRuntimeHandoffComplete ||
         !m11_dm1_media009_metadata(state)) return -1;
@@ -9591,7 +9591,7 @@ static int m11_csb_atari_st_draw_scheduled_cell(
     int row;
 
     if (!state || !dungeon || !runtime || !viewport ||
-        source_function < 116u || source_function > 127u || pass > 2u) {
+        source_function < 115u || source_function > 127u || pass > 2u) {
         return -1;
     }
     memset(frame, 0, sizeof(frame));
@@ -9612,6 +9612,23 @@ static int m11_csb_atari_st_draw_scheduled_cell(
         uint16_t order;
 
         if (entry->source_function != source_function) continue;
+        if (source_function == 115u) {
+            /* F0128:8470-8477 calls F0115 for D4L/R/C before
+             * F0116. At D4 only the C15 scan can draw. Its G0225/G0226
+             * rows and G0216 scale precede D3C. */
+            map_x = runtime->party_x +
+                (int[]){0,1,0,-1}[runtime->party_dir & 3] * entry->forward +
+                (int[]){1,0,-1,0}[runtime->party_dir & 3] * entry->right;
+            map_y = runtime->party_y +
+                (int[]){-1,0,1,0}[runtime->party_dir & 3] * entry->forward +
+                (int[]){0,1,0,-1}[runtime->party_dir & 3] * entry->right;
+            result = m11_csb_atari_st_draw_explosions_for_square(
+                state, dungeon, runtime, frame, 320, 200,
+                entry->forward, entry->right, entry->view_square, 0,
+                entry->normal_orders[0]);
+            if (result < 0) return result;
+            continue;
+        }
         if (entry->view_square < 0 || entry->view_square > 11 ||
             entry->normal_order_count == 0u) return -1;
         map_x = runtime->party_x +
@@ -9661,7 +9678,7 @@ static int m11_csb_atari_st_draw_scheduled_cell(
         if (result < 0) return result;
         break;
     }
-    if (index == count) return -1;
+    if (index == count && source_function != 115u) return -1;
     for (row = 0; row < 136; ++row) {
         memcpy(viewport + (size_t)row * 224u,
                frame + (size_t)(33 + row) * FRAME_WIDTH + 48, 224u);
@@ -9845,6 +9862,9 @@ static int m11_csb_present_atari_st_runtime_viewport(
             CEILING_HEIGHT, BLACK_HEIGHT, FLOOR_HEIGHT,
             profile->runtime.party_x, profile->runtime.party_y,
             profile->runtime.party_dir))
+        return 0;
+    if (m11_csb_atari_st_draw_scheduled_cell(
+            state, dungeon, &profile->runtime, viewport, 115u, 0u) < 0)
         return 0;
     for (draw_index = 0u; draw_index < material_plan.wall_command_count;
          ++draw_index) {

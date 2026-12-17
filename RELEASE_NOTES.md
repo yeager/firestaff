@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Restore CSB chest possession, wall sensor and launcher behavior, and Atari D4 explosions.
+
 - Restore CSB local floor sensor rotation and Atari projectile drawing order.
 
 - Restore CSB wall sensor sound, one-shot and delayed/local effects.

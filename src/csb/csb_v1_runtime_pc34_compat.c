@@ -12120,7 +12120,12 @@ int csb_v1_runtime_f0167_new_object_receipt_pc34(
     return 1;
 }
 
+static uint16_t csb_v1_runtime_reclaim_launcher_junk_pc34(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
+    uint16_t source_sensor_thing);
+
 static uint16_t csb_v1_runtime_allocate_new_object_launcher_thing(
+    CSB_V1_RuntimeProfile *profile,
     CSB_V1_DungeonData *dungeon,
     uint16_t source_sensor_thing)
 {
@@ -12128,7 +12133,8 @@ static uint16_t csb_v1_runtime_allocate_new_object_launcher_thing(
 
     if (!csb_v1_runtime_f0167_new_object_receipt_pc34(
             dungeon, source_sensor_thing, &receipt)) {
-        return THING_NONE;
+        return csb_v1_runtime_reclaim_launcher_junk_pc34(
+            profile, dungeon, source_sensor_thing);
     }
     return receipt.allocated_thing;
 }
@@ -16773,23 +16779,17 @@ static int csb_v1_runtime_trigger_wall_ornament_click_core(
             object_type = -1;
         } else if (storage_action == 4) {
             generated_thing = csb_v1_runtime_allocate_new_object_launcher_thing(
-                dungeon,
+                profile, dungeon,
                 (uint16_t)thing);
-            /* ReDMCSB DUNGEON.C F0167 is the materialization boundary for
-             * C012.  No object means no completed sensor action: do not
-             * rotate the source cell or publish F0272/F0268 for a launcher
-             * that could not allocate a real dungeon record. */
-            if (generated_thing == 0xFFFFu || generated_thing == 0xFFFEu) {
-                previous_thing = thing;
-                thing = csb_v1_runtime_sensor_next_thing(
-                    dungeon, (uint16_t)thing);
-                continue;
+            /* MOVESENS.C F0275 rotates and calls F0272 even when
+             * F0167 cannot allocate an object. Leave the hand empty in
+             * that case and continue the sensor's effects. */
+            if (generated_thing != THING_NONE && generated_thing != THING_ENDOFLIST) {
+                *leader_hand_thing = generated_thing;
+                leader_hand_empty = 0;
+                object_type = csb_v1_runtime_object_type_from_thing(
+                    dungeon, generated_thing);
             }
-            *leader_hand_thing = generated_thing;
-            leader_hand_empty = 0;
-            object_type = csb_v1_runtime_object_type_from_thing(
-                dungeon,
-                generated_thing);
         } else if (storage_action == 5) {
             uint16_t stored_thing;
             if (!csb_v1_runtime_unlink_thing_from_square(
@@ -16928,7 +16928,11 @@ int csb_v1_runtime_trigger_wall_ornament_click_runtime_hand(
     uint16_t leader_hand;
     int queued;
 
-    if (!profile || !profile->party_state_valid) return 0;
+    /* MOVESENS.C F0275:1397-1398 skips every wall sensor except
+     * C127 champion portraits while no leader is selected. This entry
+     * point handles ordinary wall clicks. */
+    if (!profile || !profile->party_state_valid || profile->leader_index < 0)
+        return 0;
     leader_hand = csb_v1_runtime_normalize_leader_hand_thing(
         profile->party_state.LeaderHandThing);
     queued = csb_v1_runtime_trigger_wall_ornament_click_core(
@@ -22663,6 +22667,35 @@ static uint16_t csb_v1_runtime_discard_junk_f0165_pc34(uint16_t type, void *user
     }
 }
 
+static uint16_t csb_v1_runtime_reclaim_launcher_junk_pc34(
+    CSB_V1_RuntimeProfile *profile, CSB_V1_DungeonData *dungeon,
+    uint16_t source_sensor_thing)
+{
+    CSB_V1_DiscardJunkContextPc34 discard;
+    const uint8_t *source;
+    uint8_t *record;
+    uint16_t thing;
+    int type, size;
+
+    if (!profile || !dungeon || profile->dungeon_handle != dungeon) return THING_NONE;
+    source = csb_v1_dungeon_get_thing_record(
+        dungeon, source_sensor_thing, &type, NULL, &size);
+    if (!source || type != THING_TYPE_SENSOR || size < 8 ||
+        (csb_v1_runtime_read_u16(source + 2) >> 7) != 128) return THING_NONE;
+    /* DUNGEON.C F0167 maps C128 to JUNK_Boulder and calls F0166
+     * without the champion-bones reservation flag. F0166 can reclaim
+     * an eligible distant JUNK through F0165 when ordinary slots fill. */
+    discard.profile = profile;
+    discard.invalid = 0;
+    thing = csb_v1_dungeon_f0166_get_unused_thing_pc34(
+        dungeon, THING_TYPE_JUNK, csb_v1_runtime_discard_junk_f0165_pc34, &discard);
+    if (thing == THING_NONE || discard.invalid) return THING_NONE;
+    record = csb_v1_runtime_mutable_thing_record(dungeon, thing, NULL, NULL);
+    if (!record) return THING_NONE;
+    csb_v1_runtime_write_u16(record + 2, 25u); /* C25_JUNK_BOULDER */
+    return thing;
+}
+
 /* CHAMPION.C F0319 calls F0166 with CHAMPION_BONES after F0318.
  * The native JUNK word stores type 5, DoNotDiscard and champion index. */
 static void csb_v1_runtime_create_champion_bones_f0319(
@@ -24810,6 +24843,30 @@ int csb_v1_runtime_object_name(
     return out[0] != '\0';
 }
 
+/* MOVESENS.C F0274 checks the slot object itself, then follows
+ * CONTAINER.Slot only for C144 closed chests. */
+static int csb_v1_runtime_possessed_object_matches(
+    const CSB_V1_DungeonData *dungeon,
+    uint16_t thing,
+    int object_type)
+{
+    const uint8_t *record;
+    int thing_type;
+    int size;
+    int possessed_type;
+
+    if (!dungeon || thing == THING_NONE || thing == THING_ENDOFLIST)
+        return 0;
+    possessed_type = csb_v1_runtime_object_type_from_thing(dungeon, thing);
+    if (possessed_type == object_type) return 1;
+    if (possessed_type != 144) return 0;
+    record = csb_v1_dungeon_get_thing_record(
+        dungeon, thing, &thing_type, NULL, &size);
+    if (!record || thing_type != THING_TYPE_CONTAINER || size < 8) return 0;
+    return csb_v1_runtime_scan_thing_chain_for_object_type(
+        dungeon, csb_v1_runtime_read_u16(record + 2), object_type);
+}
+
 int csb_v1_runtime_f0274_is_object_in_party_possession_pc34(
     const CSB_V1_RuntimeProfile *profile,
     int object_type)
@@ -24849,42 +24906,15 @@ int csb_v1_runtime_f0274_is_object_in_party_possession_pc34(
             if (slot_thing == 0xFFFEu || slot_thing == 0xFFFFu) {
                 continue;
             }
-            if (csb_v1_runtime_scan_thing_chain_for_object_type(
-                    dungeon,
-                    slot_thing,
-                    object_type)) {
+            if (csb_v1_runtime_possessed_object_matches(
+                    dungeon, slot_thing, object_type)) {
                 return 1;
             }
         }
     }
-    /* ReDMCSB MOVESENS.C F0274 lines 1271-1306 checks G4055's leader-hand
-     * object once after the loaded CHARDESC slots.  The runtime owns that
-     * GAMEBLOCK2/party mirror as LeaderHandThing; a held C144 follows only
-     * its source CONTAINER.Slot chain, never an M11 inventory projection. */
-    {
-        uint16_t leader_hand = csb_v1_runtime_export_leader_hand_thing(profile);
-
-        if (leader_hand != THING_NONE && leader_hand != THING_ENDOFLIST) {
-            if (csb_v1_runtime_scan_thing_chain_for_object_type(
-                    dungeon, leader_hand, object_type)) {
-                return 1;
-            }
-            if (THING_GET_TYPE(leader_hand) == THING_TYPE_CONTAINER) {
-                uint16_t slots[8];
-                int count = csb_v1_runtime_read_container_slots(
-                    profile, leader_hand, slots);
-                int slot_index;
-
-                for (slot_index = 0; slot_index < count; ++slot_index) {
-                    if (csb_v1_runtime_scan_thing_chain_for_object_type(
-                            dungeon, slots[slot_index], object_type)) {
-                        return 1;
-                    }
-                }
-            }
-        }
-    }
-    return 0;
+    /* F0274 checks the leader hand after the living champion slots. */
+    return csb_v1_runtime_possessed_object_matches(
+        dungeon, csb_v1_runtime_export_leader_hand_thing(profile), object_type);
 }
 
 static int csb_v1_runtime_f0276_pc34_version_checker_passes(
@@ -28583,11 +28613,9 @@ static void csb_v1_runtime_apply_wall_sensor_timeline_record(
                 struct SensorTriggerResult_Compat gate_result;
                 int target_square_type = -1;
 
-                /* F0248 reads the destination square before it delegates
-                 * the C005 bit-mask mutation and F0272 dispatch to F0730.
-                 * Do not manufacture a target event when live DUNGEON.DAT
-                 * cannot supply that square type. */
-                if (!csb_v1_runtime_square_byte_ptr(
+                /* TIMELINE.C F0248 mutates C005 before F0272.
+                 * Local effects never address a remote square. */
+                if (!local_effect && !csb_v1_runtime_square_byte_ptr(
                         profile, record->mapIndex, target_x, target_y,
                         &target_square_type)) {
                     thing = csb_v1_runtime_sensor_next_thing(
@@ -28644,7 +28672,7 @@ static void csb_v1_runtime_apply_wall_sensor_timeline_record(
                     profile->victory = endgame_receipt.game_won;
                     profile->state = CSB_STATE_VICTORY;
                 }
-            } else if (csb_v1_runtime_wall_sensor_matches_dispatch(
+            } else if ((csb_v1_runtime_wall_sensor_matches_dispatch(
                            record, (uint16_t)thing, sensor_type,
                            DM1_SENSOR_WALL_DOUBLE_PROJ_LAUNCHER_EXPLOSION) ||
                        (csb_v1_runtime_sensor_type_is_explosion_launcher(
@@ -28654,7 +28682,9 @@ static void csb_v1_runtime_apply_wall_sensor_timeline_record(
                        csb_v1_runtime_sensor_type_is_new_object_launcher(
                            sensor_type) ||
                        csb_v1_runtime_sensor_type_is_square_object_launcher(
-                           sensor_type)) {
+                           sensor_type)) &&
+                       csb_v1_teleporter_rotation_thing_cell_pc34_compat(
+                           (uint16_t)thing) == (record->cell & 3)) {
                 struct DungeonSensor_Compat decoded_sensor;
                 struct ProjectileLauncherContext_Compat launcher_ctx;
                 struct ProjectileLauncherResult_Compat launcher_result;
@@ -28685,13 +28715,13 @@ static void csb_v1_runtime_apply_wall_sensor_timeline_record(
                 if (is_new_object_launcher) {
                     launcher_ctx.newObjectThings[0] =
                         csb_v1_runtime_allocate_new_object_launcher_thing(
-                            dungeon,
+                            profile, dungeon,
                             (uint16_t)thing);
                     if (sensor_type ==
                         DM1_SENSOR_WALL_DOUBLE_PROJ_LAUNCHER_NEW_OBJ) {
                         launcher_ctx.newObjectThings[1] =
                             csb_v1_runtime_allocate_new_object_launcher_thing(
-                                dungeon,
+                                profile, dungeon,
                                 (uint16_t)thing);
                     }
                 }

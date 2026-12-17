@@ -13664,6 +13664,8 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
     profile.party_state_valid = 1;
+    profile.leader_index = 0;
+    profile.party_state.ChampionCount = 1;
     profile.party_state.LeaderHandThing = 0xffffu;
     profile.csbwin_gameblock2_summary_valid = 1;
     profile.csbwin_object_in_hand = 0xffffu;
@@ -13729,6 +13731,8 @@ static void test_timeline_wall_gate_and_generator_sensor_mutations(void)
     profile.chaos_magic.magic_initialized = 1;
     profile.dungeon_handle = &dungeon;
     profile.party_state_valid = 1;
+    profile.leader_index = 0;
+    profile.party_state.ChampionCount = 1;
     profile.party_state.LeaderHandThing = (uint16_t)(5u << 10);
     profile.csbwin_gameblock2_summary_valid = 1;
     profile.csbwin_object_in_hand = (uint16_t)(5u << 10);
@@ -18545,8 +18549,229 @@ static void test_f0276_floor_object_party_occupancy(void)
     }
 }
 
+static void test_f0274_chest_possession_sensor(void)
+{
+    int held;
+    for (held = 0; held <= 1; ++held) {
+        CSB_V1_DungeonData dungeon;
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_PartyState party;
+        CSB_V1_InputCommandRuntimeResult result;
+        struct Dm1V1InputCommandQueuePc34Compat queue;
+        uint8_t raw[256];
+        uint16_t chest = (uint16_t)(9u << 10);
+        uint16_t junk = (uint16_t)(10u << 10);
+        int slot;
+        make_real_format_sensor_dungeon(&dungeon, raw, sizeof(raw), 0, 1,
+            (uint8_t)(1u << 5), (uint16_t)((8u << 7) | 8u),
+            (uint16_t)((DM1_EFFECT_SET << 3) | 4u | 0x0800u), 0u);
+        dungeon.thing_data_bases[9] = 160;
+        dungeon.thing_type_counts[9] = 1;
+        dungeon.thing_data_bases[10] = 180;
+        dungeon.thing_type_counts[10] = 1;
+        test_put_le16(raw, 160, THING_ENDOFLIST);
+        test_put_le16(raw, 162, junk);
+        test_put_le16(raw, 164, 0u); /* C144 closed chest. */
+        test_put_le16(raw, 180, THING_ENDOFLIST);
+        test_put_le16(raw, 182, 1u); /* C08 object type. */
+        csb_v1_runtime_init(&profile, NULL);
+        profile.chaos_magic.magic_initialized = 1;
+        profile.dungeon_handle = &dungeon;
+        seed_two_champion_party(&party);
+        party.ChampionCount = 1;
+        party.Champions[0].CurrentHealth = 100;
+        for (slot = 0; slot < CSB_V1_SLOT_COUNT; ++slot)
+            party.Champions[0].Slots[slot] = THING_NONE;
+        party.LeaderHandThing = held ? chest : THING_NONE;
+        if (!held) party.Champions[0].Slots[0] = chest;
+        CHECK(csb_v1_runtime_set_party_state(&profile, &party) == 0,
+              "F0274 chest fixture imports party");
+        profile.party_x = 0;
+        profile.party_y = 0;
+        profile.party_dir = CSB_V1_DIR_SOUTH;
+        CHECK(csb_v1_runtime_f0274_is_object_in_party_possession_pc34(&profile, 8),
+              "F0274 finds the C08 object inside the equipped or held C144 chest");
+        DM1_V1_InputCommandQueue_InitPc34Compat(&queue);
+        CHECK(DM1_V1_InputCommandQueue_EnqueueEventPc34Compat(
+                  &queue, (struct Dm1V1InputEventPc34Compat){
+                      DM1_V1_INPUT_KIND_KEY, 0xAB35, 0, 0, 0 }) == 1,
+              "F0274 chest fixture queues movement");
+        CHECK(csb_v1_runtime_process_input_queue(
+                  &profile, &queue, 0, 0, 0, &result) == 1 &&
+                  result.movement_step_applied,
+              "F0274 chest fixture moves onto C008");
+        CHECK(result.sensor_trigger_count == 1 && (test_get_le16(raw, 70) & 0x7fu) == 0,
+              "F0276 C008 triggers for the object in a carried chest");
+    }
+}
+
+static void test_f0275_wall_click_requires_leader(void)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_PartyState party;
+    uint8_t raw[256];
+    int leader;
+
+    for (leader = 0; leader <= 1; ++leader) {
+        make_real_format_sensor_dungeon(&dungeon, raw, sizeof(raw), 0, 0,
+            0, 1, (uint16_t)((DM1_EFFECT_SET << 3) | 4u | 0x0800u), 0u);
+        csb_v1_runtime_init(&profile, NULL);
+        profile.chaos_magic.magic_initialized = 1;
+        profile.dungeon_handle = &dungeon;
+        seed_two_champion_party(&party);
+        party.ChampionCount = 1;
+        party.Champions[0].CurrentHealth = 100;
+        CHECK(csb_v1_runtime_set_party_state(&profile, &party) == 0,
+              "F0275 fixture imports party");
+        CHECK(csb_v1_runtime_set_leader(&profile, leader ? 0 : -1) == 0,
+              "F0275 fixture sets leader selection");
+        CHECK(csb_v1_runtime_trigger_wall_ornament_click_runtime_hand(
+                  &profile, 0, 0, 0) == leader,
+              "F0275 ordinary wall click requires a selected leader");
+        CHECK((test_get_le16(raw, 70) & 0x7fu) == (leader ? 0u : 1u),
+              "F0275 no-leader click leaves the sensor enabled");
+    }
+}
+
+static void test_f0248_local_gate_without_remote_target(void)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    uint8_t raw[256];
+
+    make_real_format_sensor_dungeon(&dungeon, raw, sizeof(raw), 0, 0,
+        0, (uint16_t)((0x10u << 7) | 5u),
+        (uint16_t)((DM1_EFFECT_HOLD << 3) | 4u | 0x0800u),
+        (uint16_t)(10u << 4)); /* Local steal XP, no remote coordinates. */
+    dungeon.level_widths[0] = 2; /* Interpreting local value as X=2 is invalid. */
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    queue_square_cell_event(&profile, DM1_EVENT_WALL, DM1_EFFECT_SET, 0, 0, 0);
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1, "F0248 dispatches the wall event");
+    /* TIMELINE.C F0248 updates the gate before F0272 handles its local effect. */
+    CHECK((test_get_le16(raw, 70) >> 7) == 0x11u,
+          "F0248 updates a local gate without a remote target square");
+    CHECK((test_get_le16(raw, 70) & 0x7fu) == 0,
+          "F0272 disables a triggered once-only local gate");
+}
+
+static void test_f0275_generator_exhaustion(void)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    uint8_t raw[256];
+    uint16_t hand = THING_NONE;
+
+    make_real_format_c012_generator_dungeon(&dungeon, raw, sizeof(raw));
+    dungeon.thing_type_counts[3] = 2;
+    dungeon.thing_type_counts[5] = 0; /* F0166 cannot allocate a weapon. */
+    test_put_le16(raw, 68, (uint16_t)((3u << 10) | 1u));
+    test_put_le16(raw, 70, 0u); /* Disabled preceding sensor. */
+    test_put_le16(raw, 76, THING_ENDOFLIST);
+    test_put_le16(raw, 78, (uint16_t)((51u << 7) | DM1_SENSOR_WALL_OBJECT_GENERATOR_ROTATE));
+    test_put_le16(raw, 80, (uint16_t)((DM1_EFFECT_SET << 3) | 4u));
+    test_put_le16(raw, 82, make_sensor_target(2, 0, 0));
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    /* MOVESENS.C F0275 C012 calls F0270 before F0167 and F0272
+     * afterward even when F0167 returns THING_NONE. */
+    CHECK(csb_v1_runtime_trigger_wall_ornament_click_ex(&profile, 0, 0, 0, &hand) == 1,
+          "F0275 exhausted generator still triggers");
+    CHECK(hand == THING_NONE, "F0167 exhaustion leaves the leader hand empty");
+    CHECK(test_get_le16(raw, 66) == (uint16_t)((3u << 10) | 1u),
+          "F0271 rotates the generator after allocation failure");
+    CHECK((test_get_le16(raw, 78) & 0x7fu) == 0 &&
+          profile.timeline_queue.eventCount == 1,
+          "F0272 disables the once-only generator and queues its remote effect");
+}
+
+static void test_f0247_launcher_cell_before_allocation(void)
+{
+    int cell;
+    for (cell = 0; cell <= 1; ++cell) {
+        CSB_V1_DungeonData dungeon;
+        CSB_V1_RuntimeProfile profile;
+        uint8_t raw[256];
+        make_real_format_sensor_dungeon(&dungeon, raw, sizeof(raw), 0, 0,
+            0, (uint16_t)((51u << 7) | DM1_SENSOR_WALL_SINGLE_PROJ_LAUNCHER_NEW_OBJ),
+            4u, 0u);
+        dungeon.thing_data_bases[5] = 100;
+        dungeon.thing_type_counts[5] = 1;
+        test_put_le16(raw, 100, THING_NONE); /* Free weapon record. */
+        test_put_le16(raw, 102, 0u);
+        csb_v1_runtime_init(&profile, NULL);
+        profile.chaos_magic.magic_initialized = 1;
+        profile.dungeon_handle = &dungeon;
+        queue_square_cell_event(&profile, DM1_EVENT_WALL, DM1_EFFECT_SET, 0, 0, cell);
+        CHECK(csb_v1_runtime_tick_v1(&profile) == 1, "F0248 dispatches the launcher wall event");
+        /* TIMELINE.C F0248:1312-1315 calls F0247 only for the event cell. */
+        CHECK((test_get_le16(raw, 102) & 0x7fu) == (cell == 0 ? 27u : 0u),
+              "F0247 allocates a weapon only for the matching sensor cell");
+        CHECK((test_get_le16(raw, 70) & 0x7fu) == (cell == 0 ? 0u : 7u),
+              "F0248 disables only the matching once-only launcher");
+    }
+}
+
+static void test_f0165_boulder_generator_reclaims_junk(void)
+{
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    uint8_t raw[600];
+    uint16_t hand = THING_NONE;
+    int x;
+
+    memset(&dungeon, 0, sizeof(dungeon));
+    memset(raw, 0, sizeof(raw));
+    dungeon.level_count = 1;
+    dungeon.level_widths[0] = dungeon.level_heights[0] = 8;
+    dungeon.level_offsets[0] = 100;
+    dungeon.square_bytes = 1;
+    dungeon.raw_data = raw;
+    dungeon.raw_size = sizeof(raw);
+    dungeon.square_first_thing_base = 300;
+    dungeon.square_first_thing_count = 2;
+    dungeon.thing_data_bases[THING_TYPE_JUNK] = 400;
+    dungeon.thing_type_counts[THING_TYPE_JUNK] = 4;
+    dungeon.thing_data_bases[THING_TYPE_SENSOR] = 440;
+    dungeon.thing_type_counts[THING_TYPE_SENSOR] = 1;
+    raw[100 + 1 * 8 + 1] = 0x10u; /* Wall generator beside party. */
+    raw[100 + 2 * 8] = (uint8_t)(6u << 5);
+    raw[100 + 7 * 8 + 7] = 0x30u; /* Distant junk. */
+    for (x = 2; x < 8; ++x) test_put_le16(raw, 60 + x * 2, 1u);
+    test_put_le16(raw, 300, (uint16_t)(THING_TYPE_SENSOR << 10));
+    test_put_le16(raw, 302, (uint16_t)(THING_TYPE_JUNK << 10));
+    test_put_le16(raw, 400, THING_ENDOFLIST);
+    test_put_le16(raw, 402, 29u);
+    for (x = 1; x < 4; ++x) test_put_le16(raw, 400 + x * 4, THING_NONE);
+    test_put_le16(raw, 440, THING_ENDOFLIST);
+    test_put_le16(raw, 442, (uint16_t)((128u << 7) | DM1_SENSOR_WALL_OBJECT_GENERATOR_ROTATE));
+    test_put_le16(raw, 444, (uint16_t)(DM1_EFFECT_SET << 3));
+    test_put_le16(raw, 446, make_sensor_target(2, 0, 0));
+    csb_v1_runtime_init(&profile, NULL);
+    profile.chaos_magic.magic_initialized = 1;
+    profile.dungeon_handle = &dungeon;
+    profile.party_x = profile.party_y = 1;
+    CHECK(csb_v1_runtime_trigger_wall_ornament_click_ex(&profile, 1, 1, 0, &hand) == 1,
+          "C012 boulder generator triggers");
+    /* DUNGEON.C F0167 calls F0166 without the bones flag, then F0165
+     * reclaims eligible distant junk when only the reserved slots are free. */
+    CHECK(hand == (uint16_t)(THING_TYPE_JUNK << 10) && test_get_le16(raw, 402) == 25u,
+          "F0165 reuses distant junk for the generated boulder");
+    CHECK(!(raw[100 + 7 * 8 + 7] & 0x10u),
+          "F0165 unlinks the reclaimed junk from its square");
+}
+
 int main(void)
 {
+    test_f0165_boulder_generator_reclaims_junk();
+    test_f0247_launcher_cell_before_allocation();
+    test_f0275_generator_exhaustion();
+    test_f0248_local_gate_without_remote_target();
+    test_f0275_wall_click_requires_leader();
+    test_f0274_chest_possession_sensor();
     test_f0276_floor_object_party_occupancy();
     test_f0276_group_floor_object_occupancy();
     test_f0276_group_local_rotation();
