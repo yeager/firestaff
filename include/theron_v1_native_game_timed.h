@@ -2,6 +2,7 @@
 #define THERON_V1_NATIVE_GAME_TIMED_H
 #include "theron_v1_cold_stage2_timed.h"
 #include "theron_v1_native_reset_irq.h"
+#include "theron_v1_native_game_raster.h"
 
 /* The sampler observes live interrupt sources and the supplied preceding P.
  * It must not advance clocks or mutate the CPU. */
@@ -12,11 +13,13 @@ typedef struct {
     TheronV1NativeGameIrqSample sample;
     void *context;
     TheronV1NativeResetIrqEntry irq;
+    TheronV1NativeGameRasterSource raster_source;
+    TheronV1NativeGameRaster raster;
     uint64_t game_irq_remaining;
     uint16_t game_irq_base;
     unsigned game_irq_end;
     uint8_t previous_p;
-    bool bound,service_pending,faulted;
+    bool bound,service_pending,faulted,raster_enabled;
 } TheronV1NativeGameTimed;
 
 typedef enum {
@@ -34,6 +37,11 @@ typedef enum {
  * execution and unsupported IRQ handlers. No concurrent CPU/clock execution. */
 bool theron_v1_native_game_timed_bind(TheronV1NativeGameTimed *,
     TheronV1ColdStage2Timed *,TheronV1NativeGameIrqSample,void *,uint8_t previous_p);
+/* Opt in to the authenticated regional raster prefix. The timed owner
+ * executes it after the game status branch and stops at its JMP/BSR target.
+ * The caller owns all work after that boundary and the eventual RTI. */
+bool theron_v1_native_game_timed_enable_raster(TheronV1NativeGameTimed *,
+    const TheronV1NativeGameRasterSource *);
 /* FRAME requires timed_next_frame before retrying. SERVICE transfers exclusive
  * ownership to the caller until service_resume. IRQ_HANDLER and IRQ_OTHER
  * leave the CPU at the respective boundary. The authenticated game IRQ1

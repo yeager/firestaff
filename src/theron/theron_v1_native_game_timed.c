@@ -12,6 +12,16 @@ bool theron_v1_native_game_timed_bind(TheronV1NativeGameTimed *g,
     return true;
 }
 
+bool theron_v1_native_game_timed_enable_raster(TheronV1NativeGameTimed *g,
+    const TheronV1NativeGameRasterSource *source)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !source || !source->ready)
+        return false;
+    g->raster_source=*source;
+    g->raster_enabled=true;
+    return true;
+}
+
 bool theron_v1_native_game_timed_service_resume(TheronV1NativeGameTimed *g,uint8_t p)
 {
     if (!g || !g->bound || g->faulted || !g->service_pending ||
@@ -136,11 +146,29 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
     TheronV1ColdCpu *cpu=&t->host->cpu;
     if (t->audio->line->between_frames) return THERON_NATIVE_GAME_TIMED_FRAME;
     if (g->service_pending) return THERON_NATIVE_GAME_TIMED_SERVICE;
+    if (g->raster.active) {
+        bool instruction=!g->raster.remaining_master && !g->raster.boundary;
+        uint8_t p=cpu->p;
+        if (speed!=g->raster.speed) goto fault;
+        TheronV1NativeGameRasterResult r=theron_v1_native_game_raster_step(&g->raster,budget);
+        if (instruction) g->previous_p=p;
+        if (r==THERON_GAME_RASTER_ERROR) goto fault;
+        if (r==THERON_GAME_RASTER_FRAME) return THERON_NATIVE_GAME_TIMED_FRAME;
+        if (r==THERON_GAME_RASTER_BOUNDARY) return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;
+        return THERON_NATIVE_GAME_TIMED_STEP;
+    }
     if (g->irq.entered && g->irq.dispatched && !g->irq.remaining_master) {
         int r=game_irq_step(g,speed,budget);
         if (r<0) goto fault;
         if (t->audio->line->between_frames) return THERON_NATIVE_GAME_TIMED_FRAME;
-        if (r==1) return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;
+        if (r==1) {
+            if (g->raster_enabled && cpu->pc==(g->raster_source.jp ? 0x42cau : 0x42cdu)) {
+                if (!theron_v1_native_game_raster_begin(&g->raster,&g->raster_source,
+                    t->host,t->audio,speed)) goto fault;
+                return THERON_NATIVE_GAME_TIMED_STEP;
+            }
+            return THERON_NATIVE_GAME_TIMED_IRQ_HANDLER;
+        }
         if (r==2) {
             memset(&g->irq,0,sizeof g->irq);
             g->game_irq_base=0; g->game_irq_end=0;
