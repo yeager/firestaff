@@ -14061,3 +14061,6 @@ timed tests reach the live $A1D1 far-call boundary with clock and IRQ sampling.
 
 The scene setup TII now preserves the live HuC6280 block-move stack writes.
 Timed JP/US tests verify the saved Y/A/X bytes and restored registers.
+
+Loaded startup executes the $800F/$81D4 CD base setup through the $E006
+service boundary. Paired boot tests verify the live stack and RAM writes.
