@@ -1,3 +1,22 @@
+2026-12-17 DM2 DOS inventory food/water panel: production M11 now binds
+the source inventory-eye champion's live food, water, and poison values,
+draws category-7 food/water labels and source-scaled bars, and draws the
+poison label only while PoisonValue is nonzero. PC DOS source explicitly
+omits the poison bar because its required rectangle is unavailable. Label
+placement now follows the GDAT image dimensions through QUERY_BLIT_RECT;
+bar placement follows the linked RAW4 RECT_9 through SCALE_RECT. IMG9 8bpp
+labels retain direct palette indices; 4bpp labels use their GDAT palette.
+The DOS-English real-media test compares label pixels and transparency
+underlay, food/water fill and two-pixel black bar offsets, and the panel
+background outside those overlays. It passes. This proves the current DOS
+English New Game panel; it does not verify active poison text, French DOS,
+other platforms, same-pose screenshot parity, food consumption in this New
+Game party (it has no edible inventory item), or HP/stamina/mana text. Those
+remain open alongside item names and non-DOS inventory presentation.
+References: SKProject `SKWINSPX/src/v4/skguidrw.cpp` (`DRAW_FOOD_WATER_POISON_PANEL`,
+`DRAW_POWER_STAT_BAR`), `skbltgfx.cpp` (`SCALE_RECT`), and
+`c_xrect.cpp`/Firestaff's translated RAW4 query path.
+
 2026-12-17 DM2 shop input: corrected GDAT mask loading to decode compressed
 text and to ignore separator characters the same way SKWIN does. Authentic
 DOS masks now resolve for all eight type-2 `SHOP_GLASS` panels. The DOS
@@ -101,10 +120,12 @@ HUD frame against an original capture. Per-slot CHARSHEET/0/0 backdrops are
 restored from their expanded rectangle crops before icons, following SKProject
 `DRAW_ITEM_ICON` (`skguidrw.cpp:2445-2462`). The DOS test compares late-slot
 background texels against that image and palette and passes four in the resumed
-save. Item names and food/water/stat details remain open, assets without an
-admitted 16-colour receipt are skipped, and non-DOS M11 inventory routes remain
-unverified. Earlier notes describing hero slots 8–29 as the inventory range
-were incorrect and are superseded by this correction.
+save. Food/water labels and bars are now verified for the DOS-English
+inventory view (see the 2026-12-17 entry at the top). Item names and HP,
+stamina, and mana detail remain open; assets without an admitted palette
+receipt are skipped, and non-DOS M11 inventory routes remain unverified.
+Earlier notes describing hero slots 8–29 as the inventory range were
+incorrect and are superseded by this correction.
 
 2026-12-16 current-source startup/runtime verification: commit `218b6edeb`
 was built as Firestaff v3.0.430 on TRV2 and tested locally against the original
