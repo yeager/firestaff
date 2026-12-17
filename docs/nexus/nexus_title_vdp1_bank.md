@@ -42,3 +42,10 @@ the result is nonpositive, and advances the marker index modulo 15.
 The continuous Ymir command trace shows two or three frames per marker
 step and a 37- or 38-frame cycle. The host menu clock still needs a bound
 elapsed-time source before the main-menu marker animation can follow it.
+
+The bounded marker timer and source-span helpers implement that rule and
+map the runtime IDs to their authenticated TITLE.BIN image and palette spans.
+The trace verifier checks all 15 descriptor joins and 40 consecutive frames.
+Its initial phase and elapsed value are inferred from the observed cadence.
+Run `scripts/verify_nexus_title_marker_frames.py` with the title trace root
+and the pr212 frame-8037 evidence root.

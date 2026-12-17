@@ -49,3 +49,33 @@ int nexus_v1_title_menu_layout(
     memcpy(output, sprites, sizeof(sprites));
     return 1;
 }
+
+int nexus_v1_title_menu_marker_advance(
+    Nexus_V1_TitleMenuMarkerClock *clock, unsigned int elapsed)
+{
+    int timer;
+    if (!clock || clock->frame >= NEXUS_V1_TITLE_MENU_MARKER_FRAMES ||
+        clock->timer > 5U || elapsed > 5U) return 0;
+    timer = (int)clock->timer - (int)elapsed;
+    if (timer <= 0) {
+        timer += 5;
+        clock->frame = (uint16_t)((clock->frame + 1U) %
+                                  NEXUS_V1_TITLE_MENU_MARKER_FRAMES);
+    }
+    clock->timer = (uint16_t)timer;
+    return 1;
+}
+
+int nexus_v1_title_menu_marker_span(
+    unsigned int frame, size_t *image_offset, size_t *palette_offset)
+{
+    size_t image;
+    if (frame >= NEXUS_V1_TITLE_MENU_MARKER_FRAMES ||
+        !image_offset || !palette_offset || image_offset == palette_offset)
+        return 0;
+    /* Runtime descriptor IDs 0x336..0x344 join consecutive retail spans. */
+    image = 0xb76U + (size_t)frame * 0x150U;
+    *image_offset = image;
+    *palette_offset = image - 32U;
+    return 1;
+}

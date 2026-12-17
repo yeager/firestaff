@@ -29,6 +29,30 @@ int main(void)
     if (firestaff_x68k_media_receipt_sha256_hex(dm, sizeof(dm), sha, sizeof(sha)) ||
         strcmp(sha, "3bbca125e0bfb486897e4926541e7c31adbff010d01a9b0c736637f432aad124"))
         return 1;
+    {
+        /* Frame boundaries observed in the continuous Ymir command trace. */
+        static const int starts[] = {
+            7980,7982,7985,7987,7990,7992,7995,7997,
+            8000,8002,8005,8007,8010,8012,8015,8017
+        };
+        Nexus_V1_TitleMenuMarkerClock clock = {1, 4};
+        int frame;
+        size_t step = 0, image, palette;
+        for (frame = 7980; frame < 8020; ++frame) {
+            if (step + 1 < sizeof(starts)/sizeof(starts[0]) &&
+                frame == starts[step + 1]) ++step;
+            if (clock.frame != (1U + step) % 15U ||
+                !nexus_v1_title_menu_marker_span(clock.frame, &image, &palette) ||
+                image != 0xb76U + clock.frame * 0x150U || palette + 32U != image ||
+                !nexus_v1_title_menu_marker_advance(&clock, 2)) return 1;
+        }
+        clock.frame = 14; clock.timer = 1;
+        if (!nexus_v1_title_menu_marker_advance(&clock, 2) ||
+            clock.frame != 0 || clock.timer != 4 ||
+            nexus_v1_title_menu_marker_advance(&clock, 6) ||
+            clock.frame != 0 || clock.timer != 4 ||
+            nexus_v1_title_menu_marker_span(15, &image, &palette)) return 1;
+    }
     for (row = 0; row < 3; ++row) {
         for (frame = 0; frame < NEXUS_V1_TITLE_MENU_MARKER_FRAMES; ++frame) {
             if (!nexus_v1_title_menu_layout(dm, sizeof(dm), row, frame, sprites, 5))

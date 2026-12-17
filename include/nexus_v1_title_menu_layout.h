@@ -24,4 +24,19 @@ int nexus_v1_title_menu_layout(
     unsigned int marker_frame, Nexus_V1_TitleMenuLayoutSprite *output,
     size_t output_count);
 
+typedef struct {
+    uint16_t frame;
+    uint16_t timer;
+} Nexus_V1_TitleMenuMarkerClock;
+
+/* Advance the SH-2 marker timer for a bounded elapsed value (0 through 5).
+ * The original adds five once on expiry and wraps the frame at 15. */
+int nexus_v1_title_menu_marker_advance(
+    Nexus_V1_TitleMenuMarkerClock *clock, unsigned int elapsed);
+
+/* Return the Japanese TITLE.BIN image and palette offsets for a marker ID.
+ * The caller authenticates the source file before consuming these spans. */
+int nexus_v1_title_menu_marker_span(
+    unsigned int frame, size_t *image_offset, size_t *palette_offset);
+
 #endif
