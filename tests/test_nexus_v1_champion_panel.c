@@ -155,6 +155,33 @@ int main(void) {
                 return 1;
             }
         }
+        /* Verify the complete screen against the retail rectangle order,
+         * including overlaps and the exclusive right/bottom edges. */
+        {
+            int x, y;
+            for (y = 0; y < 224; ++y) {
+                for (x = 0; x < 320; ++x) {
+                    size_t expected = 0U, actual = 0U;
+                    Nexus_HitRect rect;
+                    int hit;
+                    while (expected < hud_hit_rect_count) {
+                        const Nexus_HitRect *r = &hud_hit_rects[expected];
+                        if (x >= r->x1 && x < r->x2 &&
+                            y >= r->y1 && y < r->y2) break;
+                        ++expected;
+                    }
+                    hit = nexus_v1_hud_raw_hit_test(&engine, x, y, &actual, &rect);
+                    if (hit != (expected < hud_hit_rect_count) ||
+                        (hit && (actual != expected ||
+                         memcmp(&rect, &hud_hit_rects[expected], sizeof(rect)) != 0))) {
+                        nexus_v1_shutdown(&engine);
+                        free(data);
+                        fprintf(stderr, "FAIL: HUD hit test at %d,%d\n", x, y);
+                        return 1;
+                    }
+                }
+            }
+        }
         nexus_v1_shutdown(&engine);
     }
 
