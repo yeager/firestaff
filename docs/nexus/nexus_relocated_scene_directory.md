@@ -49,3 +49,20 @@ Run `nexus_captured_vertices_real` with
 `FIRESTAFF_NEXUS_VERTEX_CAPTURE` pointing to the frame-1605 dump
 directory and `FIRESTAFF_NEXUS_VERTEX_LEV01` pointing to LEV01.DGN.
 The verifier pins the source and trace hashes and checks trace receipts.
+
+## Flat source placement
+
+The bounded flat-placement decoder follows a Structure1B grid cell to
+Structure1A and its Structure3 index. The SH2 stores at
+`0x06012ff8` through `0x06013032` establish the translation calculation
+using the grid stride and cell-center offset. The decoder accepts only
+zero local offsets and angles, zero grid rotation and four flat,
+zero-height corners.
+
+Seven captured title nodes match the decoded source index and position.
+The other 52 directory-bound nodes remain outside this subset. The
+decoder does not construct links or establish the complete scene root.
+
+Run `nexus_flat_placement_real` with the title camera evidence
+variables. The test checks the retail and WRAM hashes and rejects
+out-of-range coordinates.
