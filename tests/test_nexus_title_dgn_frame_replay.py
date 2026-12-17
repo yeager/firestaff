@@ -30,6 +30,29 @@ class TitleDgnFrameReplayTest(unittest.TestCase):
         self.assertEqual(result["different_pixels"], 1552)
         self.assertFalse(result["presentation_permitted"])
 
+    @unittest.skipUnless(
+        os.environ.get("FIRESTAFF_NEXUS_TITLE_BIN"),
+        "requires authenticated Japanese TITLE.BIN",
+    )
+    @unittest.skipUnless(
+        all(os.environ.get(key) for key in (
+            "FIRESTAFF_NEXUS_TITLE_REPLAY_CAPTURE",
+            "FIRESTAFF_NEXUS_DATA_DIR",
+            "FIRESTAFF_NEXUS_TITLE_REPLAY_BUILD_DIR")),
+        "requires authenticated capture, retail data and external build directory",
+    )
+    def test_frame_8037_later_overwrites(self):
+        library = build_stepper(Path(os.environ["FIRESTAFF_NEXUS_TITLE_REPLAY_BUILD_DIR"]))
+        result = replay(Path(os.environ["FIRESTAFF_NEXUS_TITLE_REPLAY_CAPTURE"]),
+                        Path(os.environ["FIRESTAFF_NEXUS_DATA_DIR"]), library,
+                        Path(os.environ["FIRESTAFF_NEXUS_TITLE_BIN"]))
+        self.assertEqual(result["later_overwrites"], {
+            "polygons_replayed": 29, "menu_exact_later": 1056,
+            "polygon_exact_later": 496, "unexplained": 0,
+        })
+        self.assertEqual(result["different_pixels"], 1552)
+        self.assertFalse(result["presentation_permitted"])
+
 
 if __name__ == "__main__":
     required = ("FIRESTAFF_NEXUS_TITLE_REPLAY_CAPTURE", "FIRESTAFF_NEXUS_DATA_DIR",

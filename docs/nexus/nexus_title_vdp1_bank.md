@@ -115,6 +115,9 @@ The retained capture has 105 replayable face-owned draws, 16 material
 matches without face ownership, and 11 transparent draws. Of 69,089 pixels
 written by the subset, 67,537 match the captured VDP1 framebuffer and
 1,552 differ. Omitted draws can overwrite those pixels in the full scene.
+The optional title source check attributes all 1,552 differences to later
+writes. The five authenticated menu sprites account for 1,056 pixels and
+captured flat polygons for 496. The polygons are capture-only geometry.
 The diagnostic does not establish live projection or authorize presentation.
 
 The optional CTest `nexus_title_dgn_frame_replay_real` uses

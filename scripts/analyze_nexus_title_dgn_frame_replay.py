@@ -23,6 +23,7 @@ from analyze_nexus_vdp1_dgn_command_sequence_join import (
 from analyze_nexus_vdp1_dgn_material_join import dgn_structure3_face_owners
 from analyze_nexus_vdp1_source_join import ymir_commands
 from analyze_nexus_vdp1_command_sequence import Record
+from verify_nexus_title_sprite_screenshot import title_menu_draws
 
 ROOT = Path(__file__).resolve().parents[1]
 HASHES = {
@@ -36,6 +37,8 @@ HASHES = {
 }
 PIXELS = 320 * 224
 ENTRY = "nexus_v1_vdp1_ymir_rasterize_source_words_distorted"
+POLYGON_ENTRY = "nexus_v1_vdp1_ymir_capture_rasterize_polygon"
+TITLE_SHA256 = "51f1f18b68acf5993b00ffcb458ef2a7372b21595656f3ed5b95520c9a305fc3"
 
 
 def build_stepper(directory: Path) -> Path:
@@ -54,11 +57,13 @@ def build_stepper(directory: Path) -> Path:
         objects.append(str(obj))
     if sys.platform == "darwin":
         output = directory / "stepper.dylib"
-        link = ["-dynamiclib", "-Wl,-dead_strip", "-Wl,-exported_symbol,_" + ENTRY]
+        link = ["-dynamiclib", "-Wl,-dead_strip", "-Wl,-exported_symbol,_" + ENTRY,
+                "-Wl,-exported_symbol,_" + POLYGON_ENTRY]
     elif sys.platform.startswith("linux"):
         output = directory / "stepper.so"
         exports = directory / "stepper.exports"
-        exports.write_text("{ global: " + ENTRY + "; local: *; };\n")
+        exports.write_text("{ global: " + ENTRY + "; " + POLYGON_ENTRY +
+                           "; local: *; };\n")
         link = ["-shared", "-Wl,--gc-sections", "-Wl,--version-script=" + str(exports),
                 "-Wl,-z,defs"]
     else:
@@ -69,6 +74,10 @@ def build_stepper(directory: Path) -> Path:
 
 class Surface(C.Structure):
     _fields_ = [("words", C.c_uint16 * PIXELS), ("owner", C.c_uint16 * PIXELS)]
+
+
+class RgbaSurface(C.Structure):
+    _fields_ = [("rgba", C.c_uint32 * PIXELS), ("owner", C.c_uint16 * PIXELS)]
 
 
 class Input(C.Structure):
@@ -137,7 +146,7 @@ def verified_capture(root: Path) -> tuple[bytes, int, list, bytes]:
     return vram, frame, commands, fbs
 
 
-def replay(root: Path, data: Path, library: Path) -> dict:
+def replay(root: Path, data: Path, library: Path, title: Path | None = None) -> dict:
     vram, frame, commands, fbs = verified_capture(root)
     images, palettes = dgn_match_index(data, ymir_byte_order=True)
     owners = {}
@@ -248,6 +257,7 @@ def replay(root: Path, data: Path, library: Path) -> dict:
             counts["unsupported"] += 1
             continue
         counts["replayed"] += 1
+    differences = {}
     compared = matches = 0
     for y in range(224):
         for x in range(320):
@@ -257,9 +267,96 @@ def replay(root: Path, data: Path, library: Path) -> dict:
             compared += 1
             expected = struct.unpack_from(">H", fbs, (y * 512 + x) * 2)[0]
             matches += surface.words[p] == expected
-    return {"frame": frame, "commands": counts, "owned_pixels": compared,
-            "matching_pixels": matches, "different_pixels": compared - matches,
-            "presentation_permitted": False}
+            if surface.words[p] != expected and title is not None:
+                differences[(x, y)] = (surface.owner[p], expected)
+    result = {"frame": frame, "commands": counts, "owned_pixels": compared,
+              "matching_pixels": matches, "different_pixels": compared - matches,
+              "presentation_permitted": False}
+    if title is not None:
+        result["later_overwrites"] = attribute_overwrites(
+            vram, commands, differences, title, lib)
+    return result
+
+
+def attribute_overwrites(vram: bytes, commands: list, differences: dict,
+                         title: Path, lib: C.CDLL) -> dict:
+    """Identify later captured polygons and source-owned menu writes.
+
+    A matching later word is evidence of an overwrite at that pixel. This
+    remains a capture diagnostic and grants no live scene admission.
+    """
+    source = title.read_bytes()
+    if hashlib.sha256(source).hexdigest() != TITLE_SHA256:
+        raise ValueError("TITLE.BIN does not match the authenticated Japanese source")
+    _, roles, menu_draws = title_menu_draws(commands, vram, source)
+    menu = {}
+    for _, (index, _, words, offset, texture) in zip(roles, menu_draws):
+        if source[offset:offset + len(texture)] != texture:
+            raise ValueError("menu texture does not match its retail span")
+        width, height = ((words[5] >> 8) & 63) * 8, words[5] & 255
+        for y in range(height):
+            for x in range(width):
+                u = width - 1 - x if words[0] & 16 else x
+                v = height - 1 - y if words[0] & 32 else y
+                texel_index = v * width + u
+                packed = source[offset + texel_index // 2]
+                texel = (packed >> (0 if texel_index & 1 else 4)) & 15
+                if texel:
+                    menu[(words[6] + x, words[7] + y)] = (
+                        index, (words[3] & 0xfff0) | texel)
+
+    polygon = getattr(lib, POLYGON_ENTRY)
+    polygon.argtypes = [C.POINTER(RgbaSurface), C.POINTER(Input), C.POINTER(Receipt)]
+    polygon.restype = C.c_int
+    surface = RgbaSurface()
+    surface.owner[:] = [65535] * PIXELS
+    local, system, user = (0, 0), (319, 223), None
+    polygon_count = 0
+    for index, (_, words) in enumerate(commands):
+        control = words[0]
+        if control & 0xc000 == 0x4000:
+            continue
+        kind = control & 15
+        if kind == 8:
+            user = tuple(signed13(words[i]) for i in (6, 7, 10, 11))
+            continue
+        if kind == 9:
+            system = tuple(signed13(words[i]) for i in (10, 11))
+            continue
+        if kind == 10:
+            local = tuple(signed13(words[i]) for i in (6, 7))
+            continue
+        if kind != 4:
+            continue
+        command = C.create_string_buffer(struct.pack("<16H", *words))
+        inp = Input()
+        inp.command = C.addressof(command)
+        inp.command_size = 32
+        inp.command_capture_verified = 1
+        inp.command_index = index
+        inp.local_origin_verified = inp.system_clip_verified = 1
+        inp.single_density_verified = 1
+        inp.local_origin_x, inp.local_origin_y = local
+        inp.sys_clip_h, inp.sys_clip_v = system
+        inp.user_clip_verified = int(user is not None)
+        if user:
+            inp.user_clip_x0, inp.user_clip_y0, inp.user_clip_x1, inp.user_clip_y1 = user
+        receipt = Receipt()
+        if not polygon(C.byref(surface), C.byref(inp), C.byref(receipt)) or not receipt.valid:
+            raise ValueError(f"captured polygon {index} rejected by native stepper")
+        polygon_count += 1
+    counts = {"menu_exact_later": 0, "polygon_exact_later": 0, "unexplained": 0}
+    for (x, y), (source_owner, expected) in differences.items():
+        menu_write = menu.get((x, y))
+        if menu_write and menu_write[0] > source_owner and menu_write[1] == expected:
+            counts["menu_exact_later"] += 1
+            continue
+        owner = surface.owner[y * 320 + x]
+        if owner != 65535 and owner > source_owner and commands[owner][1][3] == expected:
+            counts["polygon_exact_later"] += 1
+        else:
+            counts["unexplained"] += 1
+    return {"polygons_replayed": polygon_count, **counts}
 
 
 def main() -> int:
@@ -267,9 +364,11 @@ def main() -> int:
     parser.add_argument("capture", type=Path, help="authenticated dumps directory")
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--build-dir", type=Path, required=True, help="external scratch directory")
+    parser.add_argument("--title-bin", type=Path,
+                        help="authenticated Japanese TITLE.BIN for overwrite attribution")
     args = parser.parse_args()
     library = build_stepper(args.build_dir.resolve())
-    print(json.dumps(replay(args.capture, args.data_dir, library), indent=2))
+    print(json.dumps(replay(args.capture, args.data_dir, library, args.title_bin), indent=2))
     return 0
 
 
