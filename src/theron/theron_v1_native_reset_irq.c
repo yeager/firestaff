@@ -146,7 +146,13 @@ int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *o,
         c.p=(uint8_t)((c.p&~0x83u)|(v&0x80u)|(v ? 0u : 2u)|(c.a>=1u ? 1u : 0u));
         c.pc+=2; n=2; break;
     case 0xe8ac: c.pc=(c.p&2u) ? 0xe8ae : 0xe8b1; n=(c.p&2u) ? 2 : 4; break;
-    case 0xe86d: case 0xe515: case 0xe579: case 0xe8ae: case 0xe8b1: case 0xe8b4: case 0xe8b9: return 1;
+    case 0xe8ae: case 0xe8b1: {
+        uint16_t ret=c.pc==0xe8ae ? 0xe8b0 : 0xe8b3;
+        uint16_t dst=c.pc==0xe8ae ? 0xe6cf : 0xe49a;
+        if (!push(o,ret>>8) || !push(o,(uint8_t)ret)) return -1;
+        c.sp=o->cpu.sp; c.pc=dst; n=7; break;
+    }
+    case 0xe86d: case 0xe515: case 0xe579: case 0xe6cf: case 0xe49a: case 0xe8b4: case 0xe8b9: return 1;
     default: return -1;
     }
     o->cpu=c;

@@ -83,9 +83,9 @@ int main(int argc,char **argv)
                 int step=theron_v1_native_reset_irq1_step(owner,&entry,200);
                 assert(step>=0);
                 if (step==1) {
-                    assert(owner->cpu.pc==0xe8b1 || owner->cpu.pc==0xe8ae || owner->cpu.pc==0xe8b4 || owner->cpu.pc==0xe8b9);
+                    assert(owner->cpu.pc==0xe49a || owner->cpu.pc==0xe6cf || owner->cpu.pc==0xe8b4 || owner->cpu.pc==0xe8b9);
                     assert(owner->line.master.elapsed_master==drive.now);
-                    assert(owner->cpu.sp==(uint8_t)(initial_sp-6));
+                    assert(owner->cpu.sp==(uint8_t)(initial_sp-8));
                     free(owner); theron_v1_cd_media_close(m19); theron_v1_cd_media_close(m2);
                     free(t2); free(t19); free(p); free(main); free(cd); free(vdc); return 0;
                 }
