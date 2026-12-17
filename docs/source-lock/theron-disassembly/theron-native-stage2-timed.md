@@ -62,3 +62,33 @@ No record is changed. The same live VDC wait applies. Poll validates
 the return to $4175; SEC / RTS then returns to $40E6. The caller owns
 clock advancement and interrupt arbitration. Nonempty directories and
 other call sites remain unsupported.
+
+## Post-delete geometry mode
+
+The $40E6 carry branch enters $40E9 (LDA #$01 / JSR $E069).
+System Card $E069 jumps to $E267. The mode-one path updates the live
+$2242 MWR shadow, $20F7 selection shadow and VDC register 9, then
+returns to $40EE.
+The source projection advances one instruction at a time using the
+existing cycle clock and live stack and bus. It requires the caller's
+existing shadow and does not invent a display state.
+
+## Timed CD_EXEC ownership
+
+At $E00F, `theron_v1_cold_stage2_timed_cd_exec_step` advances the
+System Card source projection on the shared clocks. It stops at nested
+$EC05 CD_READ. Supply that service's real effects and elapsed ticks, then
+validate its return with `theron_v1_cold_stage2_timed_cd_exec_read_resume`.
+A successful source jump reports HANDOFF at $4000. The error handler
+$E0F3 remains unsupported. CD data events, device status, IRQs and service
+time remain caller-owned. A frame crossing requires a drain before retry.
+
+## Post-geometry VRAM clear
+
+$40EE calls $44CD. The source routine masks interrupts, clears the VDC
+display bits, writes 32,768 zero words from MAWR zero, resets MAWR,
+then writes 2,048 words of $0100. It restores the background-enable bit,
+executes CLI and returns to $40F1. The next $447C call remains unsupported.
+The $44E5/$44FB ST1/ST2/DEX/BNE groups advance at most 14 CPU cycles
+per word. The caller retains frame debt and owns IRQ arbitration. VDC
+address increments and writes use the live device transport.

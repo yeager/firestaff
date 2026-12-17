@@ -16,9 +16,169 @@ static bool push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
     if (!wr(b,(uint16_t)(0x2100u|c->sp),v)) return false;
     --c->sp; return true;
 }
+/* $40E9 calls System Card $E069 ($E267). The firmware path is
+ * source-locked separately. Each step retains the actual live shadows,
+ * stack and VDC bus effects. $40EE remains the next game-call boundary. */
+static bool geometry_frame(TheronV1SceneColdMappedBus *b,uint8_t sp,
+    unsigned off,uint8_t lo,uint8_t hi)
+{ return frame(b,sp,off,lo,hi); }
+static void geometry_nz(TheronV1ColdCpu *c,uint8_t v)
+{ c->p=(uint8_t)((c->p&~0x82u)|(v&0x80u)|(v==0 ? 2u : 0u)); }
+static bool geometry_push(TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *c,uint8_t v)
+{
+    if (!wr(b,(uint16_t)(0x2100u|c->sp),v)) return false;
+    --c->sp; return true;
+}
+static TheronStage2EntryResult geometry_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t caller[]={0xa9,0x01,0x20,0x69,0xe0,0x20,0xcd,0x44,0x20,0x7c,0x44};
+    uint8_t v;
+    if (!b || !b->bound || !cpu || !cycles || b->mpr[0]!=0xff ||
+        b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 || b->mpr[7]!=0 || (cpu->p&0x28u))
+        return THERON_STAGE2_ENTRY_INVALID;
+    for (unsigned i=0;i<sizeof caller;i++)
+        if (!rd(b,(uint16_t)(0x40e9u+i),&v) || v!=caller[i])
+            return THERON_STAGE2_ENTRY_INVALID;
+    bool game=cpu->pc==0x40e9 || cpu->pc==0x40eb || cpu->pc==0x40ee;
+    if (game ? !geometry_frame(b,cpu->sp,0,0x4f,0x40) :
+        (!geometry_frame(b,cpu->sp,0,0xed,0x40) ||
+         !geometry_frame(b,cpu->sp,2,0x4f,0x40)))
+        return THERON_STAGE2_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch (c.pc) {
+    case 0x40e9: c.a=1; geometry_nz(&c,c.a); c.pc=0x40eb; n=2; break;
+    case 0x40eb:
+        if (c.a!=1 || !geometry_push(b,&c,0x40) || !geometry_push(b,&c,0xed))
+            return THERON_STAGE2_ENTRY_INVALID;
+        c.pc=0xe069; n=7; break;
+    case 0xe069: c.pc=0xe267; n=4; break;
+    case 0xe267:
+        if (c.a!=1) return THERON_STAGE2_ENTRY_INVALID;
+        c.a&=7u; geometry_nz(&c,c.a); c.pc=0xe269; n=2; break;
+    case 0xe269: case 0xe26a: case 0xe26b: case 0xe26c:
+        c.p=(uint8_t)((c.p&~1u)|(c.a>>7)); c.a=(uint8_t)(c.a<<1);
+        geometry_nz(&c,c.a); ++c.pc; n=2; break;
+    case 0xe26d: c.y=c.a; geometry_nz(&c,c.y); ++c.pc; n=2; break;
+    case 0xe26e: c.a=0x8f; geometry_nz(&c,c.a); c.pc=0xe270; n=2; break;
+    case 0xe270: c.pc=0xe277; n=4; break; /* BRA */
+    case 0xe277:
+        if (!rd(b,0x2242,&v)) return THERON_STAGE2_ENTRY_INVALID;
+        c.a&=v; geometry_nz(&c,c.a); c.pc=0xe27a; n=5; break;
+    case 0xe27a: case 0xe281:
+        if (!wr(b,0x2242,c.a)) return THERON_STAGE2_ENTRY_INVALID;
+        c.pc=c.pc==0xe27a ? 0xe27d : 0xe284; n=5; break;
+    case 0xe27d: c.a=c.y; geometry_nz(&c,c.a); ++c.pc; n=2; break;
+    case 0xe27e:
+        if (!rd(b,0x2242,&v)) return THERON_STAGE2_ENTRY_INVALID;
+        c.a|=v; geometry_nz(&c,c.a); c.pc=0xe281; n=5; break;
+    case 0xe284: c.a=9; geometry_nz(&c,c.a); c.pc=0xe286; n=2; break;
+    case 0xe286:
+        if (!wr(b,0x20f7,c.a)) return THERON_STAGE2_ENTRY_INVALID;
+        c.pc=0xe288; n=4; break;
+    case 0xe288:
+        if (!wr(b,0,c.a)) return THERON_STAGE2_ENTRY_INVALID;
+        c.pc=0xe28b; n=5; break;
+    case 0xe28b:
+        if (!rd(b,0x2242,&c.a)) return THERON_STAGE2_ENTRY_INVALID;
+        geometry_nz(&c,c.a); c.pc=0xe28e; n=5; break;
+    case 0xe28e:
+        if (!wr(b,2,c.a)) return THERON_STAGE2_ENTRY_INVALID;
+        c.pc=0xe291; n=5; break;
+    case 0xe291:
+        c.sp=(uint8_t)(c.sp+2u); c.pc=0x40ee; n=7; break;
+    case 0x40ee:
+        if (!geometry_push(b,&c,0x40) || !geometry_push(b,&c,0xf0))
+            return THERON_STAGE2_ENTRY_INVALID;
+        c.pc=0x44cd; n=7; break;
+    default: return THERON_STAGE2_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n; return THERON_STAGE2_ENTRY_STEP;
+}
+
+/* $44CD clears VRAM and initializes the first BAT words. The two
+ * ST1/ST2/DEX/BNE loops are grouped per word. IRQs are masked during
+ * the writes; the caller owns clock advancement and scanout. */
+static TheronStage2EntryResult clear_step(TheronV1SceneColdMappedBus *b,
+    TheronV1ColdCpu *cpu,unsigned *cycles)
+{
+    static const uint8_t code[]={0x78,0x03,0x05,0xa5,0xf3,0x29,0x3f,0x85,0xf3,0x8d,0x02,0x00,0x03,0x00,0x13,0x00,0x23,0x00,0x03,0x02,0xa2,0x00,0xa0,0x80,0x13,0x00,0x23,0x00,0xca,0xd0,0xf9,0x88,0xd0,0xf6,0x03,0x00,0x13,0x00,0x23,0x00,0x03,0x02,0xa2,0x00,0xa0,0x08,0x13,0x00,0x23,0x01,0xca,0xd0,0xf9,0x88,0xd0,0xf6,0x03,0x05,0xa5,0xf3,0x09,0x80,0x85,0xf3,0x8d,0x02,0x00,0x58,0x60};
+    static const uint8_t caller[]={0x20,0xcd,0x44,0x20,0x7c,0x44};
+    uint8_t v;
+    if (!b || !b->bound || !cpu || !cycles || b->mpr[0]!=0xff ||
+        b->mpr[1]!=0xf8 || b->mpr[2]!=0x80 || b->mpr[7]!=0 || (cpu->p&0x28u))
+        return THERON_STAGE2_ENTRY_INVALID;
+    for (unsigned i=0;i<sizeof caller;i++)
+        if (!rd(b,(uint16_t)(0x40eeu+i),&v) || v!=caller[i])
+            return THERON_STAGE2_ENTRY_INVALID;
+    for (unsigned i=0;i<sizeof code;i++)
+        if (!rd(b,(uint16_t)(0x44cdu+i),&v) || v!=code[i])
+            return THERON_STAGE2_ENTRY_INVALID;
+    if (cpu->pc==0x40f1) {
+        if (!frame(b,cpu->sp,0,0x4f,0x40)) return THERON_STAGE2_ENTRY_INVALID;
+        *cycles=0; return THERON_STAGE2_ENTRY_BOUNDARY;
+    }
+    if (!frame(b,cpu->sp,0,0xf0,0x40) || !frame(b,cpu->sp,2,0x4f,0x40))
+        return THERON_STAGE2_ENTRY_INVALID;
+    TheronV1ColdCpu c=*cpu;
+    unsigned n;
+    switch (c.pc) {
+    case 0x44cd: c.p|=4u; ++c.pc; n=2; break; /* SEI */
+    case 0x44ce: case 0x44d9: case 0x44df: case 0x44ef: case 0x44f5: case 0x4505: {
+        uint8_t reg=c.pc==0x44ce || c.pc==0x4505 ? 5 :
+            c.pc==0x44df || c.pc==0x44f5 ? 2 : 0;
+        if (!wr(b,0,reg)) return THERON_STAGE2_ENTRY_INVALID;
+        c.pc+=2; n=4; break;
+    }
+    case 0x44d0: case 0x4507:
+        if (!rd(b,0x20f3,&c.a)) return THERON_STAGE2_ENTRY_INVALID;
+        geometry_nz(&c,c.a); c.pc+=2; n=4; break;
+    case 0x44d2: c.a&=0x3f; geometry_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x4509: c.a|=0x80; geometry_nz(&c,c.a); c.pc+=2; n=2; break;
+    case 0x44d4: case 0x450b:
+        if (!wr(b,0x20f3,c.a)) return THERON_STAGE2_ENTRY_INVALID;
+        c.pc+=2; n=4; break;
+    case 0x44d6: case 0x450d:
+        if (!wr(b,2,c.a)) return THERON_STAGE2_ENTRY_INVALID;
+        c.pc+=3; n=5; break;
+    case 0x44db: case 0x44dd: case 0x44f1: case 0x44f3:
+        if (!wr(b,(c.pc==0x44db || c.pc==0x44f1) ? 2 : 3,0))
+            return THERON_STAGE2_ENTRY_INVALID;
+        c.pc+=2; n=4; break;
+    case 0x44e1: case 0x44f7: c.x=0; geometry_nz(&c,c.x); c.pc+=2; n=2; break;
+    case 0x44e3: case 0x44f9:
+        c.y=c.pc==0x44e3 ? 0x80 : 8;
+        geometry_nz(&c,c.y); c.pc+=2; n=2; break;
+    case 0x44e5: case 0x44fb: {
+        bool bat=c.pc==0x44fb;
+        /* ST1 #$00, ST2 #$00/#$01, DEX, BNE. */
+        if (!wr(b,2,0) || !wr(b,3,bat ? 1 : 0)) return THERON_STAGE2_ENTRY_INVALID;
+        --c.x; geometry_nz(&c,c.x);
+        c.pc=c.x ? c.pc : bat ? 0x4502 : 0x44ec;
+        n=c.x ? 14 : 12; break;
+    }
+    case 0x44ec: case 0x4502: --c.y; geometry_nz(&c,c.y); ++c.pc; n=2; break;
+    case 0x44ed: case 0x4503: {
+        bool bat=c.pc==0x4503;
+        c.pc=c.y ? (bat ? 0x44fb : 0x44e5) : (bat ? 0x4505 : 0x44ef);
+        n=c.y ? 4 : 2; break;
+    }
+    case 0x4510: c.p&=(uint8_t)~4u; ++c.pc; n=2; break; /* CLI */
+    case 0x4511: c.sp=(uint8_t)(c.sp+2u); c.pc=0x40f1; n=7; break;
+    default: return THERON_STAGE2_ENTRY_INVALID;
+    }
+    *cpu=c; *cycles=n; return THERON_STAGE2_ENTRY_STEP;
+}
+
 TheronStage2EntryResult theron_v1_cold_stage2_entry_step(
     TheronV1SceneColdMappedBus *b,TheronV1ColdCpu *cpu,unsigned *cycles)
 {
+    if (cpu && ((cpu->pc>=0x44cd && cpu->pc<=0x4511) || cpu->pc==0x40f1))
+        return clear_step(b,cpu,cycles);
+    if (cpu && (cpu->pc==0x40e9 || cpu->pc==0x40eb || cpu->pc==0x40ee ||
+        cpu->pc==0xe069 || (cpu->pc>=0xe267 && cpu->pc<=0xe291)))
+        return geometry_step(b,cpu,cycles);
     static const uint8_t caller[]={0x20,0x43,0x41,0xb0,0x01,0x60};
     static const uint8_t code[]={
         0xa9,0xac,0x85,0xf8,0xa9,0x41,0x85,0xf9,

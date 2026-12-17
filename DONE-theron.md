@@ -13682,3 +13682,10 @@ native scene or timing parity.
 - Added the opt-in [held desktop controls sampler](docs/source-lock/theron-disassembly/theron-host-physical-pad.md) for the physical pad. The launcher remains unbound.
 - Added the source-backed [CD data and CD_EXEC projections](docs/theron-cold-cd-exec.md), including validated stage-two returns. The live CD timing owner remains open.
 - Connected the empty-directory BM_DELETE path through its validated return.
+- Added the source-backed [native pad IRQ fragment](docs/source-lock/theron-disassembly/theron-native-pad-irq.md) and [IRQ tail](docs/source-lock/theron-disassembly/theron-native-irq-tail.md). Interrupt acceptance remains caller-owned.
+- Extended timed stage two through the post-delete geometry setup.
+- Connected timed CD_EXEC source steps and validated nested CD_READ return through the loaded entry handoff.
+- Added the source-backed [native IRQ restore](docs/theron-native-irq-restore.md) through RTI.
+- Added [CD command resolution](docs/theron-cold-cd-command.md) through the hardware handoff.
+- Extended the timed stage-two path through the VRAM clear and BAT initialization.
+- Added the source-backed [joypad IRQ prefix](docs/theron-native-joypad-prefix.md) through the next callee handoff.

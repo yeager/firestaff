@@ -14,6 +14,7 @@ typedef struct {
     TheronV1BmReadEmpty bm_read;
     TheronV1ColdCpu bm_entry;
     bool bm_active;
+    bool cd_exec_active, cd_exec_read_wait, cd_exec_handoff;
     bool bound,busy,faulted,service_wait;
 } TheronV1ColdStage2Timed;
 
@@ -28,7 +29,8 @@ typedef enum {
     THERON_STAGE2_TIMED_STEP,
     THERON_STAGE2_TIMED_SERVICE,
     THERON_STAGE2_TIMED_FRAME,
-    THERON_STAGE2_TIMED_WAIT
+    THERON_STAGE2_TIMED_WAIT,
+    THERON_STAGE2_TIMED_HANDOFF
 } TheronV1ColdStage2TimedResult;
 
 bool theron_v1_cold_stage2_timed_bind(TheronV1ColdStage2Timed *,
@@ -67,12 +69,21 @@ TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_delete_advance(
     TheronV1ColdStage2Timed *,uint64_t ticks,uint64_t boundary_budget,uint64_t *consumed);
 TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_bm_delete_poll(
     TheronV1ColdStage2Timed *);
-/* Resume only from a real externally executed $E04E return. The $4172
- * $E054 boundary remains unsupported until a separate owner handles it. */
+/* Resume from a real external $E04E or $E054 return when the bounded
+ * empty-directory owner does not apply. */
 bool theron_v1_cold_stage2_timed_resume(TheronV1ColdStage2Timed *,
     const TheronV1ColdCpu *returned);
-/* Resume only after the external CD_READ or returning CD_EXEC has
- * applied its actual effects and elapsed time. */
+/* Resume after external CD_READ or a returning CD_EXEC has applied
+ * its actual effects and elapsed time. */
 bool theron_v1_cold_stage2_timed_cd_resume(TheronV1ColdStage2Timed *,
     const TheronV1ColdCpu *returned);
+/* Execute the source-owned $E00F prefix and return path at the pending
+ * CD_EXEC service. SERVICE stops at nested $EC05 CD_READ. UNSUPPORTED
+ * leaves $E0F3 unexecuted. HANDOFF means the loaded $4000 entry is ready.
+ * Drain and acknowledge frames before retrying after FRAME. */
+TheronV1ColdStage2TimedResult theron_v1_cold_stage2_timed_cd_exec_step(
+    TheronV1ColdStage2Timed *,TheronV1CpuClockSpeed,uint64_t boundary_budget);
+/* Apply the independently completed nested CD_READ RTS to $EBF8. */
+bool theron_v1_cold_stage2_timed_cd_exec_read_resume(
+    TheronV1ColdStage2Timed *,const TheronV1ColdCpu *returned);
 #endif

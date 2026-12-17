@@ -97,6 +97,18 @@ static void check(const char *path,const char *md5,bool bm_case)
         for (unsigned i=0;i<10 && r==THERON_STAGE2_TIMED_STEP;i++)
             r=theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8);
         assert(r==THERON_STAGE2_TIMED_SERVICE && host->cpu.pc==0xe054);
+        /* A caller may also supply a real external delete return. Check
+         * its frame validation, then restore this controlled fixture to test
+         * the owned empty-directory path below. */
+        TheronV1ColdCpu delete_entry=host->cpu;
+        TheronV1ColdCpu delete_return=delete_entry;
+        delete_return.pc=0x4175; delete_return.sp=(uint8_t)(delete_entry.sp+2u);
+        delete_return.a=1;
+        TheronV1ColdCpu wrong_delete=delete_return; wrong_delete.sp++;
+        assert(!theron_v1_cold_stage2_timed_resume(timed,&wrong_delete));
+        assert(theron_v1_cold_stage2_timed_resume(timed,&delete_return));
+        assert(host->cpu.pc==0x4175 && !timed->service_wait);
+        host->cpu=delete_entry; timed->service_wait=true;
         speeds=0;
         assert(theron_v1_cold_stage2_timed_bm_read_begin(timed,speed_probe,&speeds)==
             THERON_STAGE2_TIMED_UNSUPPORTED);
@@ -124,6 +136,35 @@ static void check(const char *path,const char *md5,bool bm_case)
         assert(host->cpu.pc==0x4176);
         assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_STEP);
         assert(host->cpu.pc==0x40e6 && (host->cpu.p&1));
+        /* The caller's BCS enters the geometry setup after deletion. */
+        ram[0x242]=0xa5;
+        for (unsigned i=0;i<32 && host->cpu.pc!=0x40ee;i++)
+            assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==
+                THERON_STAGE2_TIMED_STEP);
+        assert(host->cpu.pc==0x40ee && host->cpu.a==0x95 && host->cpu.y==0x10);
+        assert(ram[0x242]==0x95 && ram[0xf7]==9 && vdc->ports.selected==9 &&
+            (vdc->ports.registers[9]&0xffu)==0x95);
+        memset(vdc->vram,0xa5,sizeof vdc->vram);
+        unsigned steps=0;
+        while (host->cpu.pc!=0x40f1 && steps++<40000) {
+            TheronV1ColdStage2TimedResult step=theron_v1_cold_stage2_timed_step(
+                timed,THERON_CPU_CLOCK_HIGH,8);
+            if (step==THERON_STAGE2_TIMED_FRAME) {
+                assert(theron_v1_cold_stage2_timed_next_frame(timed));
+                int16_t stereo[THERON_V1_ADPCM_MIX_MAX*2];
+                while (audio.pending)
+                    assert(theron_v1_adpcm_schedule_mix(&audio,stereo,THERON_V1_ADPCM_MIX_MAX));
+                assert(theron_v1_cold_stage2_timed_drain(timed,8)==THERON_STAGE2_TIMED_READY);
+            } else assert(step==THERON_STAGE2_TIMED_STEP);
+        }
+        assert(steps<40000 && host->cpu.pc==0x40f1 && !(host->cpu.p&4));
+        assert(ram[0xf3]==0xa7 && vdc->ports.selected==5 &&
+            (vdc->ports.registers[5]&0xffu)==0xa7);
+        for (unsigned i=0;i<THERON_V1_VDC_VRAM_WORDS;i++) {
+            assert(vdc->vram[2*i]==0 && vdc->vram[2*i+1]==(i<2048 ? 1 : 0));
+        }
+        assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==
+            THERON_STAGE2_TIMED_UNSUPPORTED && host->cpu.pc==0x40f1);
         free(native); free(profile); free(vdc); free(cd); free(ram); return;
     }
     TheronV1ColdCpu before=host->cpu;
@@ -172,6 +213,31 @@ static void check(const char *path,const char *md5,bool bm_case)
     assert(theron_v1_cold_stage2_timed_cd_resume(timed,&returned));
     assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_STEP);
     assert(host->cpu.pc==0x4080);
+    /* A second explicit CD_EXEC call exercises the native nested CD_READ
+     * boundary. The test supplies the service result and RTS state. */
+    host->cpu.pc=0xe00f; host->cpu.sp=0xfb;
+    ram[0x1fc]=0xa6; ram[0x1fd]=0x40;
+    ram[0xfa]=0; ram[0xfb]=0x40;
+    assert(theron_v1_cold_stage2_timed_step(timed,THERON_CPU_CLOCK_HIGH,8)==THERON_STAGE2_TIMED_SERVICE);
+    before=host->cpu;
+    assert(theron_v1_cold_stage2_timed_cd_exec_step(timed,99,8)==THERON_STAGE2_TIMED_INVALID);
+    assert(!memcmp(&before,&host->cpu,sizeof before));
+    cd_result=THERON_STAGE2_TIMED_STEP;
+    for (unsigned i=0;i<16 && cd_result==THERON_STAGE2_TIMED_STEP;i++)
+        cd_result=theron_v1_cold_stage2_timed_cd_exec_step(timed,THERON_CPU_CLOCK_HIGH,8);
+    assert(cd_result==THERON_STAGE2_TIMED_SERVICE && host->cpu.pc==0xec05 &&
+        timed->cd_exec_read_wait && host->cpu.sp==0xf9);
+    assert(!theron_v1_cold_stage2_timed_cd_resume(timed,&returned));
+    returned=host->cpu; returned.pc=0xebf8; returned.sp=0xfb; returned.a=0;
+    TheronV1ColdCpu wrong=returned;
+    wrong.sp=0xfc;
+    assert(!theron_v1_cold_stage2_timed_cd_exec_read_resume(timed,&wrong));
+    assert(theron_v1_cold_stage2_timed_cd_exec_read_resume(timed,&returned));
+    cd_result=THERON_STAGE2_TIMED_STEP;
+    for (unsigned i=0;i<16 && cd_result==THERON_STAGE2_TIMED_STEP;i++)
+        cd_result=theron_v1_cold_stage2_timed_cd_exec_step(timed,THERON_CPU_CLOCK_HIGH,8);
+    assert(cd_result==THERON_STAGE2_TIMED_HANDOFF && host->cpu.pc==0x4000 &&
+        host->cpu.sp==0xff && !timed->service_wait && !timed->cd_exec_active);
     /* Controlled entry at the source-authenticated $4055 TII. */
     host->cpu.pc=0x4055; host->cpu.a=0x80; host->bus.mpr[3]=0x80;
     before=host->cpu;

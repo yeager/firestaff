@@ -52,7 +52,18 @@ TheronStage2DispatchResult theron_v1_cold_stage2_dispatch_step(
         if (r==THERON_STAGE2_VIDEO_STEP) return THERON_STAGE2_DISPATCH_STEP;
         return THERON_STAGE2_DISPATCH_INVALID;
     }
-    case 0x40e3: case 0x40e6: case 0x40e8:
+    case 0x40e3: case 0x40e6: case 0x40e8: case 0x40e9: case 0x40eb: case 0x40ee:
+    case 0x40f1: case 0x44cd: case 0x44ce: case 0x44d0: case 0x44d2:
+    case 0x44d4: case 0x44d6: case 0x44d9: case 0x44db: case 0x44dd:
+    case 0x44df: case 0x44e1: case 0x44e3: case 0x44e5: case 0x44ec:
+    case 0x44ed: case 0x44ef: case 0x44f1: case 0x44f3: case 0x44f5:
+    case 0x44f7: case 0x44f9: case 0x44fb: case 0x4502: case 0x4503:
+    case 0x4505: case 0x4507: case 0x4509: case 0x450b: case 0x450d:
+    case 0x4510: case 0x4511:
+    case 0xe069: case 0xe267: case 0xe269: case 0xe26a: case 0xe26b:
+    case 0xe26c: case 0xe26d: case 0xe26e: case 0xe270: case 0xe277:
+    case 0xe27a: case 0xe27d: case 0xe27e: case 0xe281: case 0xe284:
+    case 0xe286: case 0xe288: case 0xe28b: case 0xe28e: case 0xe291:
     case 0x4143: case 0x4145: case 0x4147: case 0x4149: case 0x414b:
     case 0x414d: case 0x414f: case 0x4151: case 0x4153: case 0x4155:
     case 0x4157: case 0x4159: case 0x415b: case 0x415d: case 0x415f:
@@ -61,6 +72,7 @@ TheronStage2DispatchResult theron_v1_cold_stage2_dispatch_step(
     case 0x4177: case 0x4178: {
         TheronStage2EntryResult r=theron_v1_cold_stage2_entry_step(b,c,cycles);
         if (r==THERON_STAGE2_ENTRY_STEP) return THERON_STAGE2_DISPATCH_STEP;
+        if (r==THERON_STAGE2_ENTRY_BOUNDARY && c->pc==0x40f1) return THERON_STAGE2_DISPATCH_UNSUPPORTED;
         if (r==THERON_STAGE2_ENTRY_BOUNDARY && (c->pc==0xe04e || c->pc==0xe054))
             return THERON_STAGE2_DISPATCH_SERVICE;
         return THERON_STAGE2_DISPATCH_INVALID;

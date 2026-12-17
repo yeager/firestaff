@@ -17,6 +17,8 @@ static bool write_byte(void *ctx,uint16_t a,uint8_t v)
     if (written>=sizeof out) return false;
     out[written++]=v; return true;
 }
+static bool mapped_write(void *ctx,uint16_t address,uint8_t value)
+{ return theron_v1_scene_cold_bus_write(ctx,address,value); }
 static bool fail_write(void *ctx,uint16_t a,uint8_t v)
 { (void)ctx; (void)a; (void)v; return false; }
 static uint8_t user_byte(const uint8_t *raw,size_t offset)
@@ -54,6 +56,31 @@ static void run(const char *path,const char *md5,bool jp,bool iso)
     assert(theron_v1_cd_transfer_begin(&t,m,start,start,1,2,0x3000));
     assert(!theron_v1_cd_transfer_byte(&t,fail_write,NULL) && t.failed);
     assert(!theron_v1_cd_transfer_byte(&t,fail_write,NULL));
+    /* The same authenticated bytes must reach the actual logical bus
+     * destinations under the live MPR mapping, including bank crossings. */
+    {
+        memset(mainram,0,sizeof mainram); memset(cdram,0,sizeof cdram);
+        TheronV1SceneColdBusStorage storage={mainram,sizeof mainram,cdram,sizeof cdram,
+            backup,sizeof backup,NULL,0,NULL,NULL,NULL};
+        uint8_t mpr[]={0xff,0xf8,0x80,0x81,0x82,0x83,0x84,0};
+        TheronV1SceneColdMappedBus bus;
+        assert(theron_v1_scene_cold_bus_bind(&bus,&storage,mpr,false));
+        for (unsigned pass=0;pass<2;pass++) {
+            uint16_t dest=pass ? 0x4000 : 0x3000;
+            unsigned count=pass ? 17u : 2u;
+            assert(theron_v1_cd_transfer_begin(&t,m,start+995u,start,1,count,dest));
+            for (unsigned i=0;i<count*2048u;i++)
+                assert(theron_v1_cd_transfer_byte(&t,mapped_write,&bus));
+            for (unsigned i=0;i<count*2048u;i++) {
+                uint8_t value;
+                size_t sector=995u+i/2048u;
+                size_t offset=iso ? sector*2048u+i%2048u :
+                    (sector+(jp ? 224u : 225u))*2352u+16u+i%2048u;
+                assert(theron_v1_scene_cold_bus_read(&bus,(uint16_t)(dest+i),&value));
+                assert(value==raw[offset]);
+            }
+        }
+    }
     theron_v1_cd_media_close(m);
     if (!iso) {
         size_t base=jp ? 0x241800u : 0x242000u;
