@@ -1,5 +1,6 @@
 #include "firestaff_x68k_media_receipt.h"
 #include "nexus_v1_vdp2_capture_compositor.h"
+#include "nexus_v1_vdp2_scene_compositor.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -80,6 +81,58 @@ int main(void)
     input.nbg1_transparency_verified = 1;
     if (!nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(fb, &input, &receipt) || !receipt.valid || !receipt.capture_only || receipt.renderer_permitted || !receipt.nbg1_transparency_verified || receipt.uncovered_rows != 0 || receipt.nbg0_pixels != 21455 || receipt.vdp1_pixels != 50225 || receipt.vdp1_sprite_pixels != 41341 || receipt.back_screen_pixels != 8884) {
         fprintf(stderr, "FAIL: live-row replay receipt nbg0=%d vdp1=%d uncovered=%d\n", receipt.nbg0_pixels, receipt.vdp1_pixels, receipt.uncovered_rows); goto done;
+    }
+    /* The scene path must match every pixel of the authentic capture replay.
+     * Its admission also checks NBG1 from VRAM rather than trusting a flag. */
+    {
+        Nexus_V1_SceneVdp1WordSurface *surface = malloc(sizeof(*surface));
+        Nexus_V1_Vdp2SceneFrame *scene = malloc(sizeof(*scene));
+        Nexus_V1_Vdp2SceneInput scene_input = {0};
+        Nexus_V1_Vdp2StartupRowsReceipt scene_receipt;
+        size_t x, y;
+        int scene_ok = 0;
+        if (!surface || !scene) { free(surface); free(scene); goto done; }
+        for (y = 0; y < 224U; ++y) for (x = 0; x < 320U; ++x) {
+            size_t offset = 512U * 256U * 2U + (y * 512U + x) * 2U;
+            surface->words[y * 320U + x] =
+                (uint16_t)(((uint16_t)fbs.data[offset] << 8U) | fbs.data[offset + 1U]);
+        }
+        scene_input.display = surface; scene_input.display_state_verified = 1;
+        scene_input.vram = vram.data; scene_input.vram_size = vram.size;
+        scene_input.cram = cram.data; scene_input.cram_size = cram.size;
+        scene_input.registers = regs.data; scene_input.registers_size = regs.size;
+        memset(scene, 0xa5, sizeof(*scene));
+        if (nexus_v1_vdp2_scene_compose_startup_rows(scene, &scene_input, rows, 1U, 0, &scene_receipt) ||
+            nexus_v1_vdp2_scene_compose_startup_rows(scene, &scene_input, rows, 1U, 1, &scene_receipt) == 0 ||
+            !scene_receipt.valid || scene_receipt.nbg0_pixels != 21455U ||
+            scene_receipt.sprite_pixels != 41341U || scene_receipt.back_pixels != 8884U ||
+            memcmp(scene->rgba, fb->rgba_buffer, sizeof(scene->rgba)) != 0) goto scene_done;
+        {
+            Nexus_V1_Vdp2YmirNbg0RowState incomplete = rows[0];
+            incomplete.row_count = 223U;
+            memset(scene, 0xa5, sizeof(*scene));
+            if (nexus_v1_vdp2_scene_compose_startup_rows(scene, &scene_input, &incomplete, 1U, 1, &scene_receipt) ||
+                scene->rgba[0] != UINT32_C(0xa5a5a5a5) ||
+                scene->rgba[320U * 224U - 1U] != UINT32_C(0xa5a5a5a5)) goto scene_done;
+        }
+        {
+            uint8_t *probe = malloc(vram.size);
+            size_t character = (((size_t)vram.data[0x5c002U] << 8U) |
+                                vram.data[0x5c003U]) << 5U;
+            if (!probe) goto scene_done;
+            memcpy(probe, vram.data, vram.size);
+            probe[character & 0x7ffffU] = 0xffU;
+            scene_input.vram = probe;
+            if (nexus_v1_vdp2_scene_compose_startup_rows(scene, &scene_input, rows, 1U, 1, &scene_receipt) ||
+                scene->rgba[0] != UINT32_C(0xa5a5a5a5)) {
+                free(probe); goto scene_done;
+            }
+            free(probe);
+        }
+        scene_ok = 1;
+scene_done:
+        free(scene); free(surface);
+        if (!scene_ok) { fprintf(stderr, "FAIL: startup scene scanline parity or admission\n"); goto done; }
     }
     /* Probe the ninth horizontal pixel bit and live fractional accumulators
      * using authentic VRAM. Row 50 contains visible bitmap differences. */

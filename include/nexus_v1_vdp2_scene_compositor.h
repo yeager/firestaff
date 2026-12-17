@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include "nexus_v1_scene_vdp1_raster.h"
+#include "nexus_v1_vdp2_capture_compositor.h"
 
 typedef struct {
     uint32_t rgba[NEXUS_FB_W * NEXUS_FB_H];
@@ -28,6 +29,19 @@ typedef struct {
 int nexus_v1_vdp2_scene_compose_title(
     Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
     Nexus_V1_Vdp2SceneReceipt *receipt);
+typedef struct {
+    int valid;
+    unsigned int nbg0_pixels, sprite_pixels, back_pixels;
+} Nexus_V1_Vdp2StartupRowsReceipt;
+
+/* Compose the startup profile with live NBG0 row accumulators. NBG1 is
+ * decoded and checked for transparency from the supplied VRAM. All state
+ * must describe the same frame and row span. Output is unchanged on failure. */
+int nexus_v1_vdp2_scene_compose_startup_rows(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    const Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t row_count,
+    int row_state_verified, Nexus_V1_Vdp2StartupRowsReceipt *receipt);
+
 typedef struct {
     int valid;
     int vdp1_rgb_pixels, vdp1_palette_pixels;

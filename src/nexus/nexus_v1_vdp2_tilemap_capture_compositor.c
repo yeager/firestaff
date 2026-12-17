@@ -1269,3 +1269,65 @@ done:
     free(display);
     return ok;
 }
+
+/* Shared scanline renderer. Capture admission is enforced by its public
+ * replay wrapper; scene admission is established from the supplied state. */
+extern int nexus_v1_vdp2_render_nbg0_scanlines(
+    Nexus_V1_Vdp2YmirMenuCaptureFramebuffer *,
+    const Nexus_V1_Vdp2YmirNbg0ScanlineCaptureInput *,
+    Nexus_V1_Vdp2YmirNbg0ScanlineCaptureReceipt *);
+
+int nexus_v1_vdp2_scene_compose_startup_rows(
+    Nexus_V1_Vdp2SceneFrame *output, const Nexus_V1_Vdp2SceneInput *input,
+    const Nexus_V1_Vdp2YmirNbg0RowState *rows, size_t row_count,
+    int row_state_verified, Nexus_V1_Vdp2StartupRowsReceipt *receipt)
+{
+    Nexus_V1_Vdp2CapturePlane *nbg1 = NULL;
+    Nexus_V1_Vdp2YmirMenuCaptureFramebuffer *frame = NULL;
+    Nexus_V1_SceneVdp1WordSurface const *display;
+    Nexus_V1_Vdp2Nbg1CapturePlaneReceipt layer;
+    Nexus_V1_Vdp2YmirNbg0ScanlineCaptureInput scan = {0};
+    Nexus_V1_Vdp2YmirNbg0ScanlineCaptureReceipt rendered;
+    uint8_t *fbs = NULL;
+    size_t x, y;
+    int ok = 0;
+    if (!receipt) return 0;
+    memset(receipt, 0, sizeof(*receipt));
+    if (!output || !input || !input->display || !input->display_state_verified ||
+        !rows || !row_count || !row_state_verified) return 0;
+    nbg1 = malloc(sizeof(*nbg1));
+    frame = malloc(sizeof(*frame));
+    fbs = calloc(1U, NEXUS_V1_VDP1_YMIR_FRAMEBUFFER_BYTES);
+    if (!nbg1 || !frame || !fbs) goto done;
+    if (!decode_verified_nbg1_tilemap_plane(nbg1, input->vram, input->vram_size,
+            input->cram, input->cram_size, input->registers, input->registers_size,
+            NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG, 1, 0, &layer) ||
+        !layer.valid || layer.written_pixels != 0) goto done;
+    display = input->display;
+    for (y = 0; y < NEXUS_FB_H; ++y) for (x = 0; x < NEXUS_FB_W; ++x) {
+        uint16_t word = display->words[y * NEXUS_FB_W + x];
+        size_t offset = (y * 512U + x) * 2U;
+        fbs[offset] = (uint8_t)(word >> 8U);
+        fbs[offset + 1U] = (uint8_t)word;
+    }
+    scan.vdp1_display_framebuffer = fbs;
+    scan.vdp1_display_framebuffer_size = NEXUS_V1_VDP1_YMIR_FRAMEBUFFER_BYTES;
+    scan.vdp2_vram = input->vram; scan.vdp2_vram_size = input->vram_size;
+    scan.vdp2_cram = input->cram; scan.vdp2_cram_size = input->cram_size;
+    scan.vdp2_registers = input->registers;
+    scan.vdp2_registers_size = input->registers_size;
+    scan.register_byte_order = NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG;
+    scan.row_states = rows; scan.row_state_count = row_count;
+    scan.row_states_verified = 1; scan.nbg1_transparency_verified = 1;
+    if (!nexus_v1_vdp2_render_nbg0_scanlines(frame, &scan, &rendered) ||
+        !rendered.valid || rendered.uncovered_rows) goto done;
+    memcpy(output->rgba, frame->rgba_buffer, sizeof(output->rgba));
+    receipt->valid = 1;
+    receipt->nbg0_pixels = (unsigned int)rendered.nbg0_pixels;
+    receipt->back_pixels = (unsigned int)rendered.back_screen_pixels;
+    receipt->sprite_pixels = (unsigned int)rendered.vdp1_sprite_pixels;
+    ok = 1;
+done:
+    free(fbs); free(frame); free(nbg1);
+    return ok;
+}

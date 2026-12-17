@@ -466,7 +466,7 @@ int nexus_v1_vdp2_capture_replay_ymir_title_prompt(
     return 1;
 }
 
-int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
+int nexus_v1_vdp2_render_nbg0_scanlines(
     Nexus_V1_Vdp2YmirMenuCaptureFramebuffer *framebuffer,
     const Nexus_V1_Vdp2YmirNbg0ScanlineCaptureInput *input,
     Nexus_V1_Vdp2YmirNbg0ScanlineCaptureReceipt *out_receipt)
@@ -494,8 +494,7 @@ int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
         input->vdp2_cram_size != NEXUS_V1_SATURN_VDP2_CRAM_BYTES ||
         input->vdp2_registers_size < 0x120U ||
         input->register_byte_order != NEXUS_V1_SATURN_VDP2_REGISTER_ORDER_BIG ||
-        !input->original_ymir_capture_verified || !input->row_states_verified ||
-        !input->nbg1_transparency_verified) return 0;
+        !input->row_states_verified || !input->nbg1_transparency_verified) return 0;
 
     registers = input->vdp2_registers;
 #define SCAN_REG(offset) read_register16_ordered(registers, (offset), input->register_byte_order)
@@ -595,7 +594,7 @@ int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
             }
         }
     }
-    receipt.original_ymir_capture_verified = 1;
+    receipt.original_ymir_capture_verified = input->original_ymir_capture_verified ? 1 : 0;
     receipt.row_states_verified = 1;
     receipt.nbg1_transparency_verified = 1;
     receipt.valid = 1;
@@ -603,6 +602,18 @@ int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
     if (out_receipt) *out_receipt = receipt;
 #undef SCAN_REG
     return 1;
+}
+
+int nexus_v1_vdp2_capture_replay_ymir_nbg0_scanlines(
+    Nexus_V1_Vdp2YmirMenuCaptureFramebuffer *framebuffer,
+    const Nexus_V1_Vdp2YmirNbg0ScanlineCaptureInput *input,
+    Nexus_V1_Vdp2YmirNbg0ScanlineCaptureReceipt *receipt)
+{
+    if (!input || !input->original_ymir_capture_verified) {
+        if (receipt) memset(receipt, 0, sizeof(*receipt));
+        return 0;
+    }
+    return nexus_v1_vdp2_render_nbg0_scanlines(framebuffer, input, receipt);
 }
 
 int nexus_v1_vdp2_capture_replay_ymir_title_menu(

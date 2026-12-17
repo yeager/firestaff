@@ -52,6 +52,22 @@ ctest --test-dir <build-dir> -R '^nexus_v1_vdp2_nbg0_live_rows_real$' --output-o
 
 CTest returns a skip when either evidence path is absent. A CI pass where the external capture is unavailable is not proof that this real-data replay ran. The run above used the SHA-256-pinned bundle and retained its inputs outside Git.
 
+## Scene composition
+
+`nexus_v1_vdp2_scene_compose_startup_rows` accepts a source-rendered VDP1
+surface and same-frame NBG0 row accumulators. It decodes the enabled NBG1
+tilemap from VRAM and requires its visible pixels to be transparent.
+Incomplete or overlapping row spans and unsupported register profiles are
+rejected without changing the output. The caller must establish the
+provenance and timing of the supplied row state.
+
+The frame 7486 real-data test also exercises this scene entry point and
+compares its full output with the independently verified capture replay.
+The Python wrapper compares that replay with the pinned Ymir framebuffer.
+A modified copy of the captured VRAM checks rejection of visible NBG1
+content. This establishes composition for the supplied state, with no
+claim that the game currently produces the required live row accumulators.
+
 ## Scope limits
 
 The capture proves one authentic startup frame's NBG0 bitmap/CRAM output and full Ymir-frame composition. It does not prove NBG1 output, interactive menu transitions, dungeon/HUD states, other frames, original-Saturn hardware parity, or parity through Firestaff's production renderer. The retained SH-2 memory-write trace is truncated and does not establish exclusive final-writer attribution.
