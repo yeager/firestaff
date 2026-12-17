@@ -335,7 +335,9 @@ static int read_texel(const TextureStepper *us,int32_t v,int width,int height,
         }
         t.end_code=t.texel==15U && !(draw_mode&0x80U);
         t.transparent=t.texel==0U && !(draw_mode&0x40U);
-        t.word=le16(palette+(size_t)t.texel*2U);
+        t.word = colour_mode == 0U
+            ? (uint16_t)((colour_control & 0xfff0U) | t.texel)
+            : le16(palette+(size_t)t.texel*2U);
     }
     *out=t;
     return 1;
@@ -431,6 +433,7 @@ static int rasterize_distorted(
        (expected_color_mode == 5U && in->texture_size % 2 != 0)||
        (expected_color_mode == 4U && !in->texture_capture_verified)||
        (!native_source && !in->command_capture_verified)||
+       (expected_color_mode == 0U && !in->source_image_join_verified)||
        (expected_color_mode == 1U && (!in->source_image_join_verified||!in->palette_join_verified))||
        (expected_color_mode == 5U && !in->direct_source_join_verified)||
        !in->local_origin_verified||!in->system_clip_verified||
@@ -478,7 +481,7 @@ static int rasterize_distorted(
     }
     rec.command_verified=1;
     rec.texture_capture_verified = expected_color_mode == 4U;
-    rec.source_image_join_verified = expected_color_mode == 1U || expected_color_mode == 5U;
+    rec.source_image_join_verified = expected_color_mode == 0U || expected_color_mode == 1U || expected_color_mode == 5U;
     rec.palette_join_verified=expected_color_mode == 1U;
     rec.local_origin_verified=rec.system_clip_verified=1;
     rec.user_clip_verified=userclip?1:0; rec.single_density_verified=1;
@@ -720,26 +723,18 @@ static void write_le16(uint8_t *p, uint16_t value)
     p[1] = (uint8_t)(value >> 8U);
 }
 
-static int rasterize_normal_sprite_as_quad(
-    Nexus_V1_Vdp1YmirCaptureSurface *surface,
+static int expand_normal_sprite(
     const Nexus_V1_Vdp1YmirCaptureInput *in,
-    const Nexus_V1_Vdp1TextureCommand *parsed,
-    unsigned int expected_color_mode,
-    Nexus_V1_Vdp1YmirCaptureReceipt *out)
+    const Nexus_V1_Vdp1TextureCommand *parsed, uint8_t command[32])
 {
-    Nexus_V1_Vdp1YmirCaptureInput adapted;
-    uint8_t command[NEXUS_V1_VDP1_COMMAND_BYTES];
-    int32_t x0 = parsed->xa;
-    int32_t y0 = parsed->ya;
+    int32_t x0 = parsed->xa, y0 = parsed->ya;
     int32_t x1 = x0 + (int32_t)parsed->texture_width - 1;
     int32_t y1 = y0 + (int32_t)parsed->texture_height - 1;
     uint16_t control;
-
     if (x1 < -4096 || x1 > 4095 || y1 < -4096 || y1 > 4095)
         return 0;
-
     /* Ymir expands a normal sprite's origin and size to an A-B-C-D quad. */
-    memcpy(command, in->command, sizeof(command));
+    memcpy(command, in->command, 32);
     control = (uint16_t)((le16(command) & (uint16_t)~0x000fU) | 2U);
     write_le16(command, control);
     write_le16(command + 12U, (uint16_t)x0);
@@ -750,9 +745,47 @@ static int rasterize_normal_sprite_as_quad(
     write_le16(command + 22U, (uint16_t)y1);
     write_le16(command + 24U, (uint16_t)x0);
     write_le16(command + 26U, (uint16_t)y1);
+    return 1;
+}
+
+static int rasterize_normal_sprite_as_quad(
+    Nexus_V1_Vdp1YmirCaptureSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *in,
+    const Nexus_V1_Vdp1TextureCommand *parsed,
+    unsigned int expected_color_mode,
+    Nexus_V1_Vdp1YmirCaptureReceipt *out)
+{
+    Nexus_V1_Vdp1YmirCaptureInput adapted;
+    uint8_t command[32];
+    if (!expand_normal_sprite(in, parsed, command)) return 0;
     adapted = *in;
     adapted.command = command;
     return rasterize_distorted(surface, &adapted, out, expected_color_mode, 0, NULL);
+}
+
+/* The caller binds the image bytes to an authenticated retail source. */
+int nexus_v1_vdp1_ymir_rasterize_source_bank_words(
+    Nexus_V1_SceneVdp1WordSurface *surface,
+    const Nexus_V1_Vdp1YmirCaptureInput *in,
+    Nexus_V1_Vdp1YmirCaptureReceipt *out)
+{
+    Nexus_V1_Vdp1TextureCommand parsed;
+    Nexus_V1_Vdp1YmirCaptureInput adapted;
+    uint8_t command[32];
+    if (!out) return 0;
+    memset(out, 0, sizeof(*out));
+    if (!surface || !in || !in->source_image_join_verified ||
+        !in->command || in->command_size != 32 ||
+        nexus_v1_vdp1_texture_command_parse(in->command, 32, &parsed) != 0 ||
+        !parsed.texture_command || parsed.colour_mode != 0U ||
+        !parsed.texture_source_range_valid) return 0;
+    if (parsed.command_type == 2U)
+        return rasterize_distorted(NULL, in, out, 0U, 1, surface);
+    if (parsed.command_type != 0U || !expand_normal_sprite(in, &parsed, command))
+        return 0;
+    adapted = *in;
+    adapted.command = command;
+    return rasterize_distorted(NULL, &adapted, out, 0U, 1, surface);
 }
 
 int nexus_v1_vdp1_ymir_capture_rasterize_mode5_normal(
