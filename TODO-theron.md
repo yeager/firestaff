@@ -1,3 +1,12 @@
+## 2026-12-17 — connect live gate execution
+
+Bind the source-owned $5527 scan and drawing entries to the gate owner,
+then connect the descriptor trampoline to live scene and VDC state.
+Establish the full US $5039 runtime instruction and RAM-page provenance.
+The US static candidate and cold JP trace do not prove live US execution.
+See [gate ownership](docs/theron-scene-gate-owner.md) and
+[US candidate](docs/theron-us-ground-candidate.md).
+
 ## 2026-12-17 — bind live scene dispatch
 
 Connect the source-owned draw gate to object entry and establish the live

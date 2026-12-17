@@ -70053,7 +70053,7 @@ if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test
 endif()
 
 if(BUILD_TESTING AND THERON_SOURCES)
-    foreach(scene_test IN ITEMS scene_descriptor scene_object_draw scene_direction_zero_queue scene_clip_finish scene_clip_pipeline scene_object_pipeline scene_bitmap scene_activation_refresh scene_row_callback scene_object_render scene_visibility scene_object_entry scene_visibility_sample scene_visibility_follow)
+    foreach(scene_test IN ITEMS scene_descriptor scene_object_draw scene_direction_zero_queue scene_clip_finish scene_clip_pipeline scene_object_pipeline scene_bitmap scene_activation_refresh scene_row_callback scene_object_render scene_visibility scene_object_entry scene_visibility_sample scene_visibility_follow scene_gate_owner scene_visibility_descriptor)
         if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_${scene_test}.c")
             add_executable(test_theron_v1_${scene_test} tests/test_theron_v1_${scene_test}.c)
             target_link_libraries(test_theron_v1_${scene_test} PRIVATE firestaff_theron)
@@ -72140,3 +72140,26 @@ add_executable(test_nexus_v1_scene_mesh_bind
 target_include_directories(test_nexus_v1_scene_mesh_bind PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 add_test(NAME nexus_v1_scene_mesh_bind COMMAND test_nexus_v1_scene_mesh_bind)
 set_tests_properties(nexus_v1_scene_mesh_bind PROPERTIES LABELS "nexus;projection")
+
+if(BUILD_TESTING AND THERON_SOURCES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_ground_candidate_us.c")
+    add_executable(test_theron_v1_scene_ground_candidate_us tests/test_theron_v1_scene_ground_candidate_us.c)
+    target_link_libraries(test_theron_v1_scene_ground_candidate_us PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_scene_ground_candidate_us PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_scene_ground_candidate_us PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    add_test(NAME theron_v1_scene_ground_candidate_us COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_theron_v1_scene_ground_candidate_us_media.py"
+        "$<TARGET_FILE:test_theron_v1_scene_ground_candidate_us>")
+    set_tests_properties(theron_v1_scene_ground_candidate_us PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()
+
+if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
+    add_test(NAME theron_v1_scene_gate_owner_trace COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_scene_gate_owner_trace.py"
+        --test "$<TARGET_FILE:test_theron_v1_scene_gate_owner>")
+    set_tests_properties(theron_v1_scene_gate_owner_trace PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+endif()

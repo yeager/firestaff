@@ -1,3 +1,14 @@
+## 2026-12-17 — resolve scene gates and regional lookup candidates
+
+The gate owner projects the inline dispatch and its return, with an
+object-entry bridge after the caller completes $5527. Six cold JP calls
+verify the RAM and operand effects. The visibility descriptor gate
+projects its two source branches using caller-owned live state.
+The US bank-$68 ground lookup remains a static candidate pending
+complete live-code provenance. See [gate ownership](docs/theron-scene-gate-owner.md),
+[descriptor](docs/source-lock/theron-disassembly/theron-scene-visibility-descriptor.md)
+and [US candidate](docs/theron-us-ground-candidate.md).
+
 ## 2026-12-17 — resolve visibility record continuation
 
 The $C8C0 continuation resolves the next handle through the regional

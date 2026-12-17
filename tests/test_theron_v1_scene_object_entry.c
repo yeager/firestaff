@@ -61,13 +61,13 @@ static void trace(const TheronV1SceneObjectEntrySource *s,
     for (unsigned i=0;i<32;++i)
         assert(scene_media_copy_user(track,size,md5,0x81800u+8192u*i,image->banks[i],8192));
     FILE *f=fopen(path,"r"); assert(f);
-    char *line=NULL; size_t cap=0;
+    char *line=malloc(20000); assert(line);
     char *before=calloc(1,20000),*c1df=calloc(1,20000),*c200=calloc(1,20000),
          *c515=calloc(1,20000);
     assert(before && c1df && c200 && c515);
     unsigned calls=0;
-    while (getline(&line,&cap,f)>0) {
-        assert(strlen(line)<20000);
+    while (fgets(line,20000,f)) {
+        assert(strlen(line)<19999 || feof(f));
         unsigned pc=num(line,"pc=");
         if (pc==0xb29f || pc==0xb368 || pc==0xb431) strcpy(before,line);
         else if (pc==0xc1df) strcpy(c1df,line);
