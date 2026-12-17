@@ -10789,6 +10789,17 @@ static void test_csb_f0213_giggler_death_has_no_fixed_drop_sound(void)
           "F0213 emits its explosion sound without an inapplicable fixed-drop thud");
 }
 
+/* Give controlled C25 damage/drop fixtures an explicit shared source seed. */
+static void seed_csb_c25_damage_fixture(
+    CSB_V1_RuntimeProfile *profile,
+    const struct ExplosionCreateInput_Compat *input,
+    const struct TimelineEvent_Compat *first)
+{
+    profile->csbwin_random_seed = profile->dungeon_seed ^
+        (uint32_t)first->fireAtTick ^
+        ((uint32_t)input->mapX << 8) ^ ((uint32_t)input->mapY << 16);
+}
+
 static void test_csb_f0213_c19_nonmaterial_live_damage(void)
 {
     CSB_V1_RuntimeProfile profile;
@@ -10836,10 +10847,22 @@ static void test_csb_f0213_c19_nonmaterial_live_damage(void)
 
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C19 F0213 fixture dispatches the first fireball movement");
-    /* The next step passes through C19 and hits its co-located closed door;
-     * the live C49/C15 path then applies F0213 using G0243 metadata. */
+    /* F0219 advances between the two cells of the launch square,
+     * then enters the nonmaterial group's square. F0217 rejects
+     * the group impact, so the door is tested on the following
+     * within-square step. F0213 then bursts on that square. */
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          profile.projectiles.entries[0].mapX == 1 &&
+          profile.projectiles.entries[0].mapY == 0 &&
+          profile.explosions.count == 0,
+          "C19 fireball advances across the launch square");
+    CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
+          profile.projectiles.entries[0].mapX == 1 &&
+          profile.projectiles.entries[0].mapY == 1 &&
+          profile.explosions.count == 0 && test_get_le16(raw, 88) == 1000u,
+          "C19 nonmaterial group admits the fireball onto the door square");
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
-          "C19 fireball passes through the group and creates C15 at its door");
+          "C19 fireball hits the door on its next within-square step");
     CHECK(profile.explosions.count > 0 &&
               profile.explosions.entries[0].sourceC25Priority ==
                   EXPLOSION_CSB_INITIAL_BURST_APPLIED_PC34,
@@ -12230,6 +12253,7 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
               &first_advance) == 1 &&
               slot == 0,
           "CSB C25 F0190 fear fixture creates an explosion slot");
+    seed_csb_c25_damage_fixture(&profile, &input, &first_advance);
     queue_explosion_advance_event(&profile, &first_advance);
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C25 F0190 fear fixture reaches the scheduled boundary");
@@ -12369,6 +12393,7 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
             if (!F0732_COMBAT_RngRandom_Compat(&rng, 4))
                 expected_fixed_cells[i] = F0732_COMBAT_RngRandom_Compat(&rng, 4);
     }
+    seed_csb_c25_damage_fixture(&profile, &input, &first_advance);
     queue_explosion_advance_event(&profile, &first_advance);
     CHECK(count_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_0) == 1 &&
               count_queued_event_type(&profile, DM1_EVENT_UPDATE_ASPECT_CREATURE_1) == 1 &&
@@ -12529,6 +12554,7 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
               &first_advance) == 1 &&
               slot == 0,
           "CSB C25 final-creature group fixture creates an explosion slot");
+    seed_csb_c25_damage_fixture(&profile, &input, &first_advance);
     queue_explosion_advance_event(&profile, &first_advance);
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C25 final-creature group reaches the scheduled boundary");
@@ -12626,6 +12652,7 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
               &first_advance) == 1 &&
               slot == 0,
           "CSB C25 cross-map object teleporter fixture creates an explosion slot");
+    seed_csb_c25_damage_fixture(&profile, &input, &first_advance);
     queue_explosion_advance_event(&profile, &first_advance);
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C25 cross-map object teleporter reaches the scheduled boundary");
@@ -12701,6 +12728,7 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
               &first_advance) == 1 &&
               slot == 0,
           "CSB C25 final-creature pit-drop fixture creates an explosion slot");
+    seed_csb_c25_damage_fixture(&profile, &input, &first_advance);
     queue_explosion_advance_event(&profile, &first_advance);
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C25 final-creature pit-drop reaches the scheduled boundary");
@@ -12782,6 +12810,7 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
               &first_advance) == 1 &&
               slot == 0,
           "CSB C25 offset-map pit-drop fixture creates an explosion slot");
+    seed_csb_c25_damage_fixture(&profile, &input, &first_advance);
     queue_explosion_advance_event(&profile, &first_advance);
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C25 offset-map pit-drop reaches the scheduled boundary");
@@ -12857,6 +12886,7 @@ static void test_explosion_c25_party_damage_and_group_hp_writeback(void)
               &first_advance) == 1 &&
               slot == 0,
           "CSB C25 final-creature stairs-drop fixture creates an explosion slot");
+    seed_csb_c25_damage_fixture(&profile, &input, &first_advance);
     queue_explosion_advance_event(&profile, &first_advance);
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "C25 final-creature stairs-drop reaches the scheduled boundary");
@@ -12971,6 +13001,7 @@ static void test_f0190_death_transaction_rolls_back_bad_slot_chain(void)
         attack = result.outActionGroup.rawAttackValue;
         (void)F0732_COMBAT_RngRandom_Compat(&rng, ((attack >> 3) + 1) * 2);
         expected_cell = F0732_COMBAT_RngRandom_Compat(&rng, 4);
+        seed_csb_c25_damage_fixture(&profile, &input, &first_advance);
         queue_explosion_advance_event(&profile, &first_advance);
         CHECK(csb_v1_runtime_tick_v1(&profile) == 1 &&
               csb_v1_runtime_tick_v1(&profile) == 1, "carried drop death dispatches");

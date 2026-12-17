@@ -1338,8 +1338,102 @@ static void test_party_teleporter_chain_variant_limit(void)
     }
 }
 
+/* MOVESENS.C F0267:752-770 compares the final teleporter target
+ * with the original square before scent and sensor processing. */
+static void test_teleporter_return_to_source(void)
+{
+    for (int rotation = 0; rotation <= 1; ++rotation) {
+        CSB_V1_RuntimeProfile profile;
+        CSB_V1_DungeonData dungeon;
+        CSB_V1_InputCommandRuntimeResult result;
+        struct Dm1V1InputCommandQueuePc34Compat queue;
+        uint8_t *record;
+        uint16_t word;
+        memset(&dungeon, 0, sizeof(dungeon));
+        if (load_real_format_teleporter_dungeon(&dungeon) != 0) {
+            CHECK(0, "F0267 return fixture loads");
+            continue;
+        }
+        record = (uint8_t *)csb_v1_dungeon_get_thing_record(
+            &dungeon, 1u << 10, NULL, NULL, NULL);
+        if (!record) {
+            CHECK(0, "F0267 return fixture has teleporter");
+            csb_v1_dungeon_free(&dungeon);
+            continue;
+        }
+        word = (uint16_t)(1u | (1u << 5) | ((unsigned)rotation << 10) |
+                          (2u << 13));
+        record[2] = (uint8_t)word;
+        record[3] = (uint8_t)(word >> 8);
+        record[4] = record[5] = 0;
+        csb_v1_runtime_init(&profile, NULL);
+        profile.dungeon_handle = &dungeon;
+        seed_center_party(&profile);
+        queue_forward_or_fail(&queue, "F0267 return queues movement");
+        CHECK(csb_v1_runtime_process_input_queue(
+                  &profile, &queue, 0, 0, 0, &result) == 1 &&
+              result.teleporter_transition_applied &&
+              profile.current_level == 0 &&
+              profile.party_x == 1 && profile.party_y == 1 &&
+              profile.party_dir == rotation,
+              "F0267 teleporter returns to source with requested facing");
+        CHECK(profile.pc34_party_scents.count == 0,
+              "F0267 does not record scent for a return to the source square");
+        csb_v1_dungeon_free(&dungeon);
+    }
+}
+
+/* CLIKMENU.C F0366:151-155 removes the source and enters F0364.
+ * F0364:135 removes the entered stair without an intervening arrival. */
+static void test_stair_entry_sensor_departure_only(void)
+{
+    uint8_t buf[116] = {0};
+    CSB_V1_DungeonData dungeon;
+    CSB_V1_RuntimeProfile profile;
+    CSB_V1_InputCommandRuntimeResult result;
+    struct Dm1V1InputCommandQueuePc34Compat queue;
+    const uint16_t dimensions = (uint16_t)(((3u - 1u) << 6) |
+                                             ((3u - 1u) << 11));
+    put_le16(buf, 2, 18);
+    buf[4] = 2;
+    put_le16(buf, 10, 1);
+    put_le16(buf, 12 + 3 * 2, 1);
+    put_le16(buf, 44 + 8, dimensions);
+    put_le16(buf, 60, 9);
+    put_le16(buf, 60 + 8, (uint16_t)(dimensions | 1u));
+    put_le16(buf, 76 + 2, 0);
+    put_le16(buf, 88, (uint16_t)(3u << 10));
+    put_le16(buf, 90, 0xfffeu);
+    put_le16(buf, 92, 5); /* C005 floor party on stairs */
+    put_le16(buf, 94, (uint16_t)(3u << 3)); /* HOLD */
+    put_le16(buf, 96, (uint16_t)((1u << 6) | (1u << 11)));
+    memset(buf + 98, (uint8_t)(1u << 5), 18);
+    buf[98 + 3] = (uint8_t)((3u << 5) | 0x10u);
+    buf[98 + 9 + 3] = (uint8_t)((3u << 5) | 0x04u);
+    if (csb_v1_dungeon_load(&dungeon, buf, sizeof(buf)) != 0) {
+        CHECK(0, "F0366 stair sensor fixture loads");
+        return;
+    }
+    csb_v1_runtime_init(&profile, NULL);
+    profile.dungeon_handle = &dungeon;
+    seed_center_party(&profile);
+    queue_forward_or_fail(&queue, "F0366 stair sensor queues movement");
+    CHECK(csb_v1_runtime_process_input_queue(
+              &profile, &queue, 0, 0, 0, &result) == 1 &&
+          result.stair_transition_applied && profile.current_level == 1,
+          "F0366 enters stairs and F0364 changes level");
+    CHECK(result.sensor_trigger_count == 1 && result.sensor_event_count == 1,
+          "F0364 processes only the entered stair departure sensor");
+    CHECK(profile.timeline_queue.eventCount == 1 &&
+          profile.timeline_queue.events[0].c_effect == DM1_EFFECT_CLEAR,
+          "F0364 queues only the stair HOLD clear");
+    csb_v1_dungeon_free(&dungeon);
+}
+
 int main(void)
 {
+    test_teleporter_return_to_source();
+    test_stair_entry_sensor_departure_only();
     test_party_teleporter_chain_variant_limit();
     test_climb_down_uses_rope_stamina();
     test_pit_fall_uses_shared_random_stream();

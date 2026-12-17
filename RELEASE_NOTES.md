@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Correct CSB stair sensor ordering and teleporter returns to the source square.
+
 - Preserve edition-specific CSB chained movement limits.
 
 - Preserve CSB door retries on the empty party square.

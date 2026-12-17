@@ -25236,17 +25236,32 @@ static void csb_v1_runtime_process_party_floor_sensors_at(
         result);
 }
 
+static int csb_v1_runtime_party_at_move_source(
+    const CSB_V1_RuntimeProfile *profile,
+    const CSB_V1_InputCommandRuntimeResult *result)
+{
+    return profile->current_level == result->old_party_level &&
+           profile->party_x == result->old_party_x &&
+           profile->party_y == result->old_party_y;
+}
+
 static void csb_v1_runtime_remove_party_floor_sensors(
     CSB_V1_RuntimeProfile *profile,
     CSB_V1_InputCommandRuntimeResult *result)
 {
     if (!profile || !result || result->sensor_source_remove_checked) return;
-    /* F0267 removes the source before adding the destination. In particular,
-     * F0364 removes the party before changing maps or facing on stairs. */
+    /* F0267:752-770,799-804 resolves chained moves before testing
+     * the source square. A return with unchanged facing exits early. */
     result->sensor_source_remove_checked = 1;
-    csb_v1_runtime_process_party_floor_sensors_at_level(
-        profile, result->old_party_level, result->old_party_x,
-        result->old_party_y, 0, 0, result);
+    {
+        int same = result->movement_step_applied &&
+                   csb_v1_runtime_party_at_move_source(profile, result);
+        if (same && (profile->party_dir & 3) == result->old_party_dir)
+            return;
+        csb_v1_runtime_process_party_floor_sensors_at_level(
+            profile, result->old_party_level, result->old_party_x,
+            result->old_party_y, 0, same, result);
+    }
 }
 
 static void csb_v1_runtime_apply_party_floor_sensor_consequences(
@@ -25259,19 +25274,17 @@ static void csb_v1_runtime_apply_party_floor_sensor_consequences(
     }
 
     csb_v1_runtime_remove_party_floor_sensors(profile, result);
-    /* On a map change MOVESENS.C F0267 defers the destination pass.
-     * GAMELOOP.C:58-63 runs F0003, then F0267 with no source square
-     * on the new party map. The runtime has already switched maps and
-     * initialized their groups, so perform that arrival pass here.
-     * Retain the deferred-map receipt for callers observing the boundary. */
+    /* F0267 passes PartySquare for a return to the source with a new
+     * facing. With unchanged facing it returns before either sensor pass. */
     result->sensor_destination_add_checked = 1;
-    csb_v1_runtime_process_party_floor_sensors_at(
-        profile,
-        profile->party_x,
-        profile->party_y,
-        1,
-        0,
-        result);
+    {
+        int same = !result->stair_transition_applied &&
+                   csb_v1_runtime_party_at_move_source(profile, result);
+        if (same && (profile->party_dir & 3) == result->old_party_dir)
+            return;
+        csb_v1_runtime_process_party_floor_sensors_at(
+            profile, profile->party_x, profile->party_y, 1, same, result);
+    }
 }
 
 static void csb_v1_runtime_apply_party_turn_floor_sensor_add_consequences(
@@ -41700,28 +41713,17 @@ int csb_v1_runtime_process_input_queue(
                     F0357_COMMAND_DiscardAllInputWithPendingResolverPc34Compat(
                         queue, NULL, NULL);
                 }
+                csb_v1_runtime_apply_destination_chain(profile, &local_result, 0);
                 if (local_result.movement_step_applied) {
                     csb_v1_runtime_remove_party_floor_sensors(profile, &local_result);
                 }
-                csb_v1_runtime_apply_destination_chain(profile, &local_result, 0);
                 if (local_result.movement_step_applied &&
                     local_result.movement_destination_square_type ==
                         DM1_SQUARE_STAIRS) {
-                    /* MOVESENS.C F0267 reaches F0276 for the entered C03
-                     * square before CLIKMENU.C F0366 hands that party to
-                     * F0364.  C005 must therefore see the source stair
-                     * square, not the post-transition level. */
+                    /* CLIKMENU.C F0366:151-155 removes the source, then
+                     * F0364:135 removes the entered stair. No F0267 arrival
+                     * occurs on this stair before its removal. */
                     local_result.sensor_destination_add_checked = 1;
-                    csb_v1_runtime_process_party_floor_sensors_at_level(
-                        profile,
-                        local_result.old_party_level,
-                        local_result.movement_destination_x,
-                        local_result.movement_destination_y,
-                        1,
-                        0,
-                        &local_result);
-                    /* F0364 immediately removes the party from this stair
-                     * square before F0284 changes its facing. */
                     csb_v1_runtime_process_party_floor_sensors_at_level(
                         profile, local_result.old_party_level,
                         local_result.movement_destination_x,
@@ -41745,6 +41747,7 @@ int csb_v1_runtime_process_input_queue(
      * destination X = -1. MOVESENS.C records scent only when
      * destination X >= 0, so stairs do not append a scent. */
     if (!local_result.stair_transition_applied &&
+        !csb_v1_runtime_party_at_move_source(profile, &local_result) &&
         (local_result.movement_step_applied ||
          local_result.teleporter_transition_applied ||
          local_result.pit_fall_applied)) {

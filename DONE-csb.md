@@ -1,3 +1,12 @@
+## CSB stair sensors and returns to the source square (2026-12-17)
+
+ReDMCSB CLIKMENU.C F0366 and F0364 remove the entered stair without
+an intervening arrival pass. MOVESENS.C F0267 checks the final square
+and facing after resolving a chain. A return to the same square follows
+the source sensor and scent rules. Controlled input tests cover these
+paths. C19 projectile tests now check the intermediate cell steps, and
+C25 damage fixtures explicitly seed the shared random stream.
+
 ## CSB chained party movement limits (2026-12-17)
 
 ReDMCSB MOVESENS.C F0267:468–472 predecrements 1000 in ST 2.0/2.1
