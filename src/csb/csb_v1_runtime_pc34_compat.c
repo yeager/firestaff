@@ -27327,6 +27327,22 @@ static void csb_v1_runtime_apply_door_timeline_record(
     if (record->eventType == DM1_EVENT_DOOR &&
         ((effect == DM1_EFFECT_CLEAR && door_state == 4) ||
          (effect == DM1_EFFECT_SET && door_state == 0))) return;
+    /* F0244 changes C10 to C01 and re-adds it at the same Map_Time.
+     * F0238 can merge it with another door event, and C01 must wait
+     * behind higher-type events at this deadline. */
+    if (record->eventType == DM1_EVENT_DOOR) {
+        struct DM1_Event_V1 next;
+        memset(&next, 0, sizeof(next));
+        next.map_time = source_map_time;
+        next.type = DM1_EVENT_DOOR_ANIMATION;
+        next.priority = (uint8_t)record->aux0;
+        next.b_mapX = (uint8_t)record->mapX;
+        next.b_mapY = (uint8_t)record->mapY;
+        next.c_cell = (uint8_t)record->cell;
+        next.c_effect = (uint8_t)effect;
+        (void)csb_v1_runtime_add_timeline_event(profile, &next);
+        return;
+    }
     if (effect == DM1_EFFECT_CLEAR && door_state != 0 &&
         profile->current_level == record->mapIndex &&
         profile->party_x == record->mapX && profile->party_y == record->mapY) {

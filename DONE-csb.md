@@ -2880,3 +2880,7 @@ F0242 checks the party coordinates even before a champion joins.
 A blocked closing event retains its effect and advances its original
 deadline by one tick. A controlled test covers an overdue toggle and
 closes the wall after the party moves away.
+
+F0244 now requeues the door command as C01 at the original deadline.
+This preserves event ordering and F0238 merge behavior before F0241
+animates the door. The tick test covers both dispatches.

@@ -1,5 +1,7 @@
 # Unreleased development notes
 
+- Preserve the CSB door command handoff through the timeline queue.
+
 - Preserve CSB fake wall retry deadlines and party occupancy.
 
 - Correct CSB door retry deadlines and F31 animated door panel orientation.

@@ -3365,6 +3365,29 @@ static void test_csb_fakewall_empty_party_overdue(void)
     csb_v1_runtime_cleanup(&p);
 }
 
+static void test_csb_door_command_hands_off_to_animation(void)
+{
+    CSB_V1_RuntimeProfile p;
+    CSB_V1_DungeonData dungeon;
+    uint8_t raw[128];
+    make_real_format_square_event_dungeon(&dungeon, raw, sizeof(raw));
+    raw[real_format_square_offset(1, 0)] = (uint8_t)((4u << 5) | 2u);
+    csb_v1_runtime_init(&p, NULL);
+    p.dungeon_handle = &dungeon;
+    p.current_level = 0;
+    p.party_x = 2;
+    p.party_y = 2;
+    queue_square_event(&p, DM1_EVENT_DOOR, DM1_EFFECT_CLEAR, 1, 0);
+    CHECK(csb_v1_runtime_tick_v1(&p) == 1 &&
+          (raw[real_format_square_offset(1, 0)] & 7u) == 3u &&
+          p.timeline_dispatch_count == 2u,
+          "F0244 requeues C01 at the same deadline before F0241 steps");
+    CHECK(count_queued_event_type(&p, DM1_EVENT_DOOR_ANIMATION) == 1,
+          "F0241 leaves one next-step animation");
+    p.dungeon_handle = NULL;
+    csb_v1_runtime_cleanup(&p);
+}
+
 static void test_csb_door_empty_party_retries(void)
 {
     for (int saved = 0; saved <= 1; ++saved) {
@@ -3649,11 +3672,12 @@ static void test_timeline_square_events_mutate_real_format_map_bytes(void)
           "SET door event steps a closed door state 4 -> 3");
     CHECK(profile.timeline_queue.eventCount == 1,
           "partly opened door schedules a follow-up animation event");
-    CHECK(csb_v1_runtime_get_last_timeline_dispatch(&profile, &dispatch) == 1,
-          "door event remains visible in last timeline dispatch result");
+    CHECK(csb_v1_runtime_get_last_timeline_dispatch(&profile, &dispatch) == 2,
+          "door command and animation remain visible in the dispatch result");
     CHECK(dispatch.records[0].dispatchKind == DM1_DISPATCH_SQUARE_EFFECT &&
-              dispatch.records[0].eventType == DM1_EVENT_DOOR,
-          "door square event dispatches through the C10 square-effect boundary");
+              dispatch.records[0].eventType == DM1_EVENT_DOOR &&
+              dispatch.records[1].eventType == DM1_EVENT_DOOR_ANIMATION,
+          "door square event hands off to the C01 animation boundary");
 
     CHECK(csb_v1_runtime_tick_v1(&profile) == 1,
           "first follow-up door animation tick fires");
@@ -19230,6 +19254,7 @@ int main(void)
     test_csb_overlapping_spell_expiry();
     test_timeline_events_fire_before_game_time_increment();
     test_csb_fakewall_empty_party_overdue();
+    test_csb_door_command_hands_off_to_animation();
     test_csb_door_empty_party_retries();
     test_csb_door_saved_overdue_deadline();
     test_csb_door_saved_rattle();
