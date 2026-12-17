@@ -7,7 +7,7 @@ and reverse-engineering records and in [DONE-nexus.md](DONE-nexus.md).
 ## Current verification gaps
 
 - Capture direct South and West movement to complement the retail vector derivation.
-- Construct the live scene root and links from source placements. The 59 directory-bound title nodes now match 25 flat placements, 32 floor decorations and two Structure1E placements.
+- Bind live scene selection and the built-in root/tail meshes. The source placement list reproduces the 59 directory-bound title nodes and their sibling order in the captured window.
 - Establish warning-time descriptor state and display timing before connecting the indexed VRAM helper to startup.
 
 ## Scene projection and ordering

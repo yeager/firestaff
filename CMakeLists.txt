@@ -73818,6 +73818,30 @@ if(BUILD_TESTING AND THERON_SOURCES AND Python3_EXECUTABLE)
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
 endif()
 if(BUILD_TESTING AND Python3_EXECUTABLE)
+    add_executable(test_nexus_scene_vram_pool_real
+        tests/test_nexus_scene_vram_pool_real.c
+        src/nexus/nexus_v1_scene_vram_pool.c)
+    target_include_directories(test_nexus_scene_vram_pool_real PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME nexus_scene_vram_pool_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_scene_texture_upload_real.py
+            $<TARGET_FILE:test_nexus_scene_vram_pool_real>)
+    set_tests_properties(nexus_scene_vram_pool_real PROPERTIES
+        LABELS "nexus;scene;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
+    add_executable(test_nexus_scene_texture_upload_real
+        tests/test_nexus_scene_texture_upload_real.c
+        src/nexus/nexus_v1_scene_texture_upload.c)
+    target_include_directories(test_nexus_scene_texture_upload_real PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME nexus_scene_texture_upload_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_scene_texture_upload_real.py
+            $<TARGET_FILE:test_nexus_scene_texture_upload_real>)
+    set_tests_properties(nexus_scene_texture_upload_real PROPERTIES
+        LABELS "nexus;scene;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
     add_executable(test_nexus_scene_static_face_binding_real
         tests/test_nexus_scene_static_face_binding_real.c
         src/nexus/nexus_v1_scene_static_face_binding.c
@@ -73844,6 +73868,7 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
         src/nexus/nexus_v1_flat_scene_placement.c
         src/nexus/nexus_v1_floor_decoration_placement.c
         src/nexus/nexus_v1_structure1e_placement.c
+        src/nexus/nexus_v1_scene_placement_list.c
     )
     target_include_directories(nexus_title_camera_test_bridge PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -73880,6 +73905,13 @@ if(BUILD_TESTING AND Python3_EXECUTABLE)
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_flat_placement_real.py
             $<TARGET_FILE:nexus_title_camera_test_bridge>)
     set_tests_properties(nexus_flat_placement_real PROPERTIES
+        LABELS "nexus;scene;real-data;capture-only;skip-safe"
+        SKIP_RETURN_CODE 77)
+    add_test(NAME nexus_scene_placement_list_real
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_nexus_scene_placement_list_real.py
+            $<TARGET_FILE:nexus_title_camera_test_bridge>)
+    set_tests_properties(nexus_scene_placement_list_real PROPERTIES
         LABELS "nexus;scene;real-data;capture-only;skip-safe"
         SKIP_RETURN_CODE 77)
     add_test(NAME nexus_structure1e_real

@@ -1,0 +1,34 @@
+#ifndef NEXUS_V1_SCENE_PLACEMENT_LIST_H
+#define NEXUS_V1_SCENE_PLACEMENT_LIST_H
+#include <stddef.h>
+#include <stdint.h>
+
+typedef enum {
+    NEXUS_V1_PLACEMENT_FLAT = 0,
+    NEXUS_V1_PLACEMENT_STRUCTURE1E = 1,
+    NEXUS_V1_PLACEMENT_FLOOR_DECORATION = 2
+} Nexus_V1_PlacementFamily;
+
+typedef struct {
+    uint32_t family, source_index, mesh_index, next;
+    uint32_t grid_x, grid_z, grid_rotation;
+    int32_t position[3];
+    uint16_t angles[3];
+} Nexus_V1_ScenePlacement;
+
+/* Enumerate supported flat-ground source placements in the inclusive grid
+ * rectangle. The order follows the title's observed row, cell and family
+ * order. UINT32_MAX terminates the next-index chain. This excludes the root,
+ * external meshes, and unsupported placement forms. The caller supplies
+ * visibility bounds and authenticates the DGN. Query with NULL output and
+ * zero capacity. An insufficient output capacity leaves output unchanged. */
+int nexus_v1_scene_placement_list(const uint8_t *dgn, size_t size,
+    unsigned x0, unsigned z0, unsigned x1, unsigned z1,
+    Nexus_V1_ScenePlacement *output, size_t capacity, size_t *count);
+/* Compose a supported placement with the supplied parent matrix using the
+ * source node's rotation order. The caller supplies the retail DM.BIN trig
+ * table. Output is unchanged on failure. */
+int nexus_v1_scene_placement_transform(const Nexus_V1_ScenePlacement *placement,
+    const uint8_t *dm_bin, size_t dm_size, const int32_t parent[12],
+    int32_t output[12]);
+#endif

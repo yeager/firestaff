@@ -126,3 +126,50 @@ the flat and floor-decoration decoders, these placements account for all
 ownership remain open.
 
 Run `nexus_structure1e_real` with the title camera evidence variables.
+
+## Source texture upload
+
+The native upload helper reads Structure2 image and palette data and emits
+the 10-byte runtime descriptor. The caller supplies allocated image and
+palette addresses. The helper validates source and destination bounds,
+32-byte alignment of image storage, and overlap for the individual upload
+before writing any bytes.
+
+The retail title test supplies addresses from the authenticated frame-8037
+descriptor table. All 82 descriptors and images and 81 indexed CLUTs match
+the captured VDP1 VRAM, including after all uploads complete. Allocation
+and lifetime management remain caller responsibilities.
+
+Run `nexus_scene_texture_upload_real` with the title camera evidence
+variables and `FIRESTAFF_NEXUS_TITLE_CAMERA_VDP1_VRAM` pointing to the
+matching VDP1 VRAM capture.
+
+## VDP1 free-list operations
+
+The bounded pool helper follows the SH-2 allocation and release routines
+at `0x06083cfa` and `0x06083d8c`. It validates the sorted, disjoint free list,
+allocates from the end of the best-fit block and coalesces released blocks.
+The caller supplies the initialized pool and owns allocation lifetimes.
+
+The real-data test starts from the authenticated frame-8037 free-list
+metadata. It checks allocation, release, coalescing, exhaustion and cyclic
+list rejection. Pool initialization and the live scene's allocation order
+remain to be established.
+
+## Source placement list
+
+The native list enumerates the supported flat, Structure1E and floor
+decoration records over a caller-supplied inclusive grid rectangle. It
+retains source indices, grid coordinates, mesh indices, angles and sibling
+indices. The placement transform composes the type-zero node rotations with
+a caller-supplied parent matrix and the retail trigonometric table.
+
+For the frame-8037 window (27..37, 26..36), the test matches all 59
+directory-owned nodes in sibling order and compares their transforms.
+The window is consistent with the retail radius-five bounds calculation.
+The list excludes the root and trailing built-in mesh, unsupported placement
+forms, and dynamic scene state. Live selection of the center and the
+built-in mesh generation remain separate.
+
+Run `nexus_scene_placement_list_real` with the title camera evidence
+variables.

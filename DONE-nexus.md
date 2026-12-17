@@ -1,5 +1,13 @@
 # Firestaff DONE — Nexus
 
+## 2026-12-17 — Source scene placement list
+
+- The bounded source placement list reproduces the order and transforms of all 59 directory-bound title nodes in the captured grid window. The root and built-in tail remain open.
+
+## 2026-12-17 — Source texture uploads
+
+- The native Structure2 upload helper reproduces 82 descriptor/image spans and 81 indexed CLUTs against the authenticated title VRAM capture. Addresses are supplied by the caller; allocation and lifetime remain open.
+
 ## 2026-12-17 — Static scene face binding
 
 - Authentic title evidence binds 498 static textured faces across 59 source-owned nodes. The test verifies source selectors and runtime relocation and rejects a changed selector. Live VDP1 allocation and submission remain open.
