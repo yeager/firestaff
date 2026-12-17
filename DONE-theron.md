@@ -1,3 +1,15 @@
+## 2026-12-17 — execute native reset IRQ1 prefix
+
+The separate IRQ1 projection uses the live stack and hardware bus for
+the System Card handler prefix and the zero-status service return through
+$E8A5. Original JP/US media tests exercise the handler with an explicit
+IRQ sample. Live IRQ arbitration and the remaining handler paths are open.
+
+## 2026-12-17 — continue the startup marker return
+
+The timed startup owner preserves the live stack and prepares the
+graphics call at $4783. Focused JP/US tests cover the marker return.
+
 ## 2026-12-17 — verify startup marker checks
 
 The timed startup owner now checks the live regional marker, advances

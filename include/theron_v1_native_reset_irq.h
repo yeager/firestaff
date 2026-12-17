@@ -1,0 +1,21 @@
+#ifndef THERON_V1_NATIVE_RESET_IRQ_H
+#define THERON_V1_NATIVE_RESET_IRQ_H
+#include "theron_v1_native_power_on.h"
+
+typedef struct {
+    uint64_t remaining_master;
+    bool entered;
+} TheronV1NativeResetIrqEntry;
+/* Enter the selected System Card IRQ using the live stack and clock.
+ * The sample must come from the hardware at the instruction boundary.
+ * On a frame wrap, acknowledge the next frame and drain remaining_master
+ * through the audio clock before executing the handler. Handler execution
+ * and IRQ acknowledgement remain caller owned. */
+bool theron_v1_native_reset_irq_enter(TheronV1NativePowerOn *,
+    TheronV1CpuIrqSample,TheronV1NativeResetIrqEntry *,uint64_t budget);
+/* Execute one System Card IRQ1 prefix instruction. Advance the shared
+ * hardware clock, retaining any frame remainder in entry. Returns 1 at
+ * the first transfer/call boundary, 0 after a step, -1 on failure. */
+int theron_v1_native_reset_irq1_step(TheronV1NativePowerOn *,
+    TheronV1NativeResetIrqEntry *,uint64_t budget);
+#endif

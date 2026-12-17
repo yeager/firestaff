@@ -8,7 +8,9 @@ boundaries. Interrupt acceptance requires the live hardware sample and
 the corresponding source handler.
 
 The reset projection currently reaches the end of the indexed System Card
-pad scan at $E4E0. The source verifier checks the pinned System Card image
+pad scan at $E4E0. The separate IRQ1 projection executes the System Card
+handler prefix and its zero-status service return through $E8A5. IRQ
+acknowledgement and the remaining handler paths are still open. The source verifier checks the pinned System Card image
 offline. Native execution does not load the BIOS. Reset continuation,
 bootstrap transfer and a playable native loop remain open.
 
@@ -19,5 +21,6 @@ media and drive. It requires the caller's completed bootstrap state and
 resolved original TOC. Advance the drive through the runtime clock.
 
 The timed startup owner covers the two button waits and the post-draw
-return and marker check through $47E9. Focused JP/US tests verify source paths using original
+return and marker check through $47E9, then the marker return and
+graphics call setup through $4783. Focused JP/US tests verify source paths using original
 media. These boundaries do not establish complete native gameplay.

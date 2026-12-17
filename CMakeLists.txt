@@ -70966,6 +70966,30 @@ if(BUILD_TESTING AND THERON_SOURCES)
         "${CMAKE_CURRENT_SOURCE_DIR}/scripts/verify_theron_syscard_cd_recovery.py")
     set_tests_properties(theron_syscard_cd_recovery_bios PROPERTIES
         LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    add_executable(test_theron_v1_native_reset_irq1 tests/test_theron_v1_native_reset_irq1.c)
+    target_link_libraries(test_theron_v1_native_reset_irq1 PRIVATE firestaff_theron)
+    if(MSVC)
+        target_compile_options(test_theron_v1_native_reset_irq1 PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(test_theron_v1_native_reset_irq1 PRIVATE -UNDEBUG -Wall -Wextra -O2)
+    endif()
+    foreach(region IN ITEMS jp us)
+        if(region STREQUAL "us")
+            set(handoff_kind handoff-us)
+        else()
+            set(handoff_kind handoff)
+        endif()
+        add_test(NAME theron_v1_native_reset_irq1_${region} COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_theron_v1_cd_drive_test.py"
+            --kind ${handoff_kind} --test "$<TARGET_FILE:test_theron_v1_native_reset_irq1>"
+            --scratch "${CMAKE_BINARY_DIR}/test-runtime/theron-cd-drive")
+        set_tests_properties(theron_v1_native_reset_irq1_${region} PROPERTIES
+            LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
+    endforeach()
+    add_test(NAME theron_v1_native_reset_irq_source COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/theron/verify_native_reset_irq_source.py")
+    set_tests_properties(theron_v1_native_reset_irq_source PROPERTIES
+        LABELS "theron;real_data;disassembly" SKIP_RETURN_CODE 77)
     add_executable(test_theron_v1_native_power_on tests/test_theron_v1_native_power_on.c)
     target_link_libraries(test_theron_v1_native_power_on PRIVATE firestaff_theron)
     if(MSVC)
