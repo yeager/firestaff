@@ -215,6 +215,16 @@ bool theron_v1_native_game_timed_enable_scene_far_sequence(TheronV1NativeGameTim
     return true;
 }
 
+bool theron_v1_native_game_timed_enable_scene_subentry(TheronV1NativeGameTimed *g,
+    const TheronV1NativeSceneSubentrySource *source)
+{
+    if (!g || !g->bound || g->faulted || g->irq.entered || !g->scene_far_sequence_enabled ||
+        g->scene_prelude_active || g->scene_phase || !source || source->tag!=UINT32_C(0x53554231))
+        return false;
+    g->scene_subentry=*source; g->scene_subentry_enabled=true;
+    return true;
+}
+
 bool theron_v1_native_game_timed_scene_far_resume(TheronV1NativeGameTimed *g,uint8_t p)
 {
     if (!g || !g->bound || g->faulted || !g->scene_far_enabled ||
@@ -1007,7 +1017,9 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 if (r==THERON_NATIVE_FAR_DRAW && !g->scene_bitmap_chain_enabled) g->scene_prelude_call=true;
             }
             if (r==THERON_NATIVE_FAR_RETURN) {
-                if (g->scene_far_sequence_enabled &&
+                if (g->scene_subentry_enabled && cpu->pc==g->scene_subentry.caller_pc)
+                    g->scene_phase=30;
+                else if (g->scene_far_sequence_enabled &&
                     theron_v1_native_scene_far_call_is_caller(&g->scene_far,cpu->pc))
                     g->scene_phase=11;
                 else { g->scene_phase=0; g->scene_prelude_call=true; }
@@ -1173,6 +1185,16 @@ TheronV1NativeGameTimedResult theron_v1_native_game_timed_step(
                 &g->scene_bitmap_setup,bus,cpu,&cycles);
             if (r==THERON_NATIVE_BITMAP_SETUP_INVALID || r==THERON_NATIVE_BITMAP_SETUP_TILE) goto fault;
             if (cpu->pc==0xc540u) g->scene_phase=28;
+            break;
+        }
+        case 30: {
+            TheronV1NativeSceneSubentryResult r=theron_v1_native_scene_subentry_step(
+                &g->scene_subentry,&g->scene_far,bus,cpu,&cycles);
+            if (r==THERON_NATIVE_SUBENTRY_INVALID) goto fault;
+            if (r==THERON_NATIVE_SUBENTRY_CALL) {
+                if (cpu->pc!=0xa01bu) goto fault;
+                g->scene_phase=31; g->scene_prelude_call=true;
+            }
             break;
         }
         case 5: {

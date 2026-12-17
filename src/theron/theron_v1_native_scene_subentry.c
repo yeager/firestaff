@@ -48,7 +48,12 @@ TheronV1NativeSceneSubentryResult theron_v1_native_scene_subentry_step(
         return THERON_NATIVE_SUBENTRY_INVALID;
 #define REQ(x) do { if (!(x)) return THERON_NATIVE_SUBENTRY_INVALID; } while (0)
     TheronV1ColdCpu c=*cpu; unsigned n=0;
-    if (c.pc>=far->enter_pc && c.pc<far->enter_pc+sizeof far->enter) {
+    if (c.pc==s->caller_pc) {
+        REQ(matches(b,s->caller_pc,s->caller,sizeof s->caller));
+        uint16_t ret=(uint16_t)(c.pc+2u);
+        REQ(push(b,&c,(uint8_t)(ret>>8)) && push(b,&c,(uint8_t)ret));
+        c.pc=s->wrapper_pc; n=7;
+    } else if (c.pc>=far->enter_pc && c.pc<far->enter_pc+sizeof far->enter) {
         TheronV1NativeSceneFarCallResult r=theron_v1_native_scene_far_call_step(far,b,&c,&n);
         REQ(r==THERON_NATIVE_FAR_STEP);
     } else {

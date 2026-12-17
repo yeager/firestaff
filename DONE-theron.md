@@ -14135,3 +14135,7 @@ opt-in continuation. Its row return remains an explicit boundary.
 The timed renderer now continues through the row callback and row loop.
 Authenticated regional far-call sequences and the following scene subentry
 have source owners. The subentry remains an explicit boundary at $A01B.
+
+The timed scene can now enter the authenticated regional banked subroutine
+and reach its live $A01B call frame. JP/US timed tests cover successive
+far calls, the subentry, and the independent subroutine body.
