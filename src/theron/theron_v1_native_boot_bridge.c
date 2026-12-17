@@ -137,7 +137,8 @@ bool theron_v1_native_boot_bridge_enable_game_sources(
         !theron_v1_host_irq_tail_source_read(track,n,md5,&pad_tail) ||
         !theron_v1_native_joypad_source_read(track,n,md5,&joy)) return false;
     TheronV1NativeGameTimed game=b->game;
-    if (!theron_v1_native_game_timed_enable_raster(&game,&raster) ||
+    if (!theron_v1_native_game_timed_enable_colors_wait(&game) ||
+        !theron_v1_native_game_timed_enable_raster(&game,&raster) ||
         !theron_v1_native_game_timed_enable_pad(&game,&pad,&pad_tail) ||
         !theron_v1_native_game_timed_enable_joypad(&game,&joy) ||
         !theron_v1_native_game_timed_enable_palette(&game,&palette) ||
